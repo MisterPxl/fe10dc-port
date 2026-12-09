@@ -81,7 +81,11 @@ class KA : public KB {
 public:
     KA(const char* s) : KB(s, 0x1f, 4) { vt = lbl_8038C7B8; }
 };
+#if TARGET_PC
+inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
+#else
 inline void* operator new(unsigned long, void* p) { return p; }
+#endif
 
 
 class KC : public KB {

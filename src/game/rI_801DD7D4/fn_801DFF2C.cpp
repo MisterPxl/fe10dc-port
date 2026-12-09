@@ -83,7 +83,11 @@ class KA : public KB {
 public:
     KA(const char* s) : KB(s, 0x1f, 4) { vt = lbl_8038C7B8; }
 };
+#if TARGET_PC
+inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
+#else
 inline void* operator new(unsigned long, void* p) { return p; }
+#endif
 
 
 class KC : public KB {
@@ -102,7 +106,7 @@ static inline KBw* kbInit(KBw* o, char* vt, const char* s) {
 extern "C++" { template <class... A> static inline int kbCall(KBw* o, unsigned slot, A... a) { return fe10_vcall_vt<int>((void*)o, o->vt, slot, a...); } }
 #endif
 #if TARGET_PC
-extern "C" KBw kbw_a __asm__("_lbl_8041EFB0"); extern "C" KBw kbw_b __asm__("_lbl_8041EFC0");
+extern "C" KBw kbw_a FE10_ASM_SYM("lbl_8041EFB0"); extern "C" KBw kbw_b FE10_ASM_SYM("lbl_8041EFC0");
 #endif
 Win* fn_801DFF2C(void* a) {
     Win* w;

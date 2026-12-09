@@ -26,6 +26,34 @@ set(FE10_GAME_FLAGS ${FE10_COMMON} -fms-extensions -fms-compatibility -include m
     -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-implicit-function-declaration
     -Wno-return-type -Wno-main-return-type -Wno-pointer-sign -Wno-register
     -Wpointer-to-int-cast -Wint-to-pointer-cast -Wvoid-pointer-to-int-cast)
+if(WIN32)
+  list(APPEND FE10_GAME_FLAGS -fgnuc-version=4.2.1 -Wno-ignored-attributes)
+  include(FetchContent)
+  set(ZYDIS_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+  set(ZYDIS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(ZYDIS_BUILD_MAN OFF CACHE BOOL "" FORCE)
+  set(ZYDIS_BUILD_DOXYGEN OFF CACHE BOOL "" FORCE)
+  set(ZYDIS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(ZYDIS_BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
+  set(ZYCORE_BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    Zydis
+    GIT_REPOSITORY https://github.com/zyantific/zydis.git
+    GIT_TAG v4.1.0
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(Zydis)
+
+  set(FE10_NM_EXE "${CMAKE_NM}")
+  if(NOT FE10_NM_EXE)
+    get_filename_component(_fe10_cc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    find_program(FE10_NM_EXE NAMES llvm-nm nm HINTS "${_fe10_cc_dir}")
+  endif()
+  set(FE10_WIN_LINK_ENV ${CMAKE_COMMAND} -E env
+      "FE10_CC=${CMAKE_C_COMPILER}"
+      "FE10_NM=${FE10_NM_EXE}"
+      "FE10_TARGET_OS=windows")
+endif()
 
 # M1 game sources: call closure of fn_80109B18 (tools/port/closure.py), plus the
 # functions it reaches only through vtables/function pointers and the init it needs.
@@ -84,6 +112,9 @@ target_compile_options(fe10game PRIVATE ${FE10_GAME_FLAGS} $<$<COMPILE_LANGUAGE:
 add_library(fe10host STATIC rvl-extra/os_min.cpp rvl-extra/m1_mem.cpp rvl-extra/dvd_folder.cpp)
 target_include_directories(fe10host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(fe10host PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti -DFE10_M1_LOADER=1)
+if(WIN32)
+  target_link_libraries(fe10host PUBLIC Zydis dbghelp)
+endif()
 
 add_library(fe10dumpobj OBJECT tools/fe10data_dump.cpp)
 target_include_directories(fe10dumpobj PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -91,10 +122,14 @@ target_compile_options(fe10dumpobj PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtt
 
 # Data objects and abort stubs for whatever the objects above leave undefined.
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
+set(FE10_M1_ENV)
+if(WIN32)
+  set(FE10_M1_ENV ${FE10_WIN_LINK_ENV} "FE10_WIN_BASE=0")
+endif()
 add_custom_command(
   OUTPUT ${GEN}/m1_data.c ${GEN}/m1_stubs.c ${GEN}/m1_report.txt
   COMMAND ${CMAKE_COMMAND} -E make_directory ${GEN}
-  COMMAND ${Python3_EXECUTABLE} -I ${FE10_ROOT}/tools/port/gen_data.py
+  COMMAND ${FE10_M1_ENV} ${Python3_EXECUTABLE} -I ${FE10_ROOT}/tools/port/gen_data.py
           --out-data ${GEN}/m1_data.c --out-stubs ${GEN}/m1_stubs.c --report ${GEN}/m1_report.txt
           $<TARGET_FILE:fe10game> $<TARGET_FILE:fe10host> $<TARGET_OBJECTS:fe10dumpobj>
   DEPENDS fe10game fe10host fe10dumpobj ${FE10_ROOT}/tools/port/gen_data.py
@@ -105,8 +140,15 @@ target_compile_options(fe10gen PRIVATE ${FE10_COMMON} -Wno-pointer-to-int-cast)
 
 add_executable(fe10data_dump $<TARGET_OBJECTS:fe10dumpobj>)
 # the generated data references game functions and vice versa: link the archives as a group
-target_link_libraries(fe10data_dump PRIVATE
-  -Wl,-all_load fe10game fe10host fe10gen)
+if(WIN32)
+  target_link_libraries(fe10data_dump PRIVATE
+    -Wl,--whole-archive fe10game fe10host fe10gen -Wl,--no-whole-archive Zydis dbghelp)
+  target_link_options(fe10data_dump PRIVATE
+    -Wl,--image-base,0x40000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va)
+else()
+  target_link_libraries(fe10data_dump PRIVATE
+    -Wl,-all_load fe10game fe10host fe10gen)
+endif()
 
 # ---------------------------------------------------------------------------------------
 # P2: the whole game linked natively (fe10_host). Off by default so the M1 build above
@@ -144,6 +186,9 @@ if(FE10_HOST)
               rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
+  if(WIN32)
+    target_link_libraries(fe10_host_rt PRIVATE Zydis)
+  endif()
   set(FE10_ICLOUD_CONTAINER "iCloud.local.fe10.host" CACHE STRING "iCloud container of the cloud saves (cloud.cpp)")
   set_source_files_properties(rvl-extra/cloud.cpp PROPERTIES COMPILE_DEFINITIONS "FE10_ICLOUD_CONTAINER=\"${FE10_ICLOUD_CONTAINER}\"")
   if(IOS)
@@ -165,13 +210,19 @@ if(FE10_HOST)
   target_compile_options(fe10_host_sdk PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -std=gnu99 -fms-extensions
                          -Wno-macro-redefined -Wno-ignored-pragmas -Wno-incompatible-library-redeclaration
                          -Wno-int-to-void-pointer-cast -Wno-return-type)
+  if(WIN32)
+    target_compile_options(fe10_host_sdk PRIVATE -fcommon -fgnu89-inline)
+  endif()
 
   # P4: graphics through Aurora (docs/port/P4_GFX.md): -DFE10_AURORA_DIR=<aurora checkout>
   set(FE10_AURORA_DIR "" CACHE PATH "Aurora checkout (GX/VI on WebGPU/Metal); empty: inert GX stubs")
+  set(FE10_AURORA_FETCHCONTENT_DIR "" CACHE PATH "Pre-populated FetchContent _deps directory for Aurora")
   set(FE10_GFX_OBJECTS)
   set(FE10_EXTERN_LIBS)
   if(FE10_AURORA_DIR)
-    enable_language(OBJC OBJCXX)
+    if(APPLE)
+      enable_language(OBJC OBJCXX)
+    endif()
     set(AURORA_RVL ON CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_DVD OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_CARD OFF CACHE BOOL "" FORCE)
@@ -179,11 +230,22 @@ if(FE10_HOST)
     set(AURORA_ENABLE_RMLUI OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+    if(WIN32)
+      set(AURORA_CACHE_USE_ZSTD OFF CACHE BOOL "" FORCE)
+      set(TRACY_ENABLE OFF CACHE BOOL "" FORCE)
+    endif()
     if(IOS)
       # the prebuilt Dawn package links Threads::Threads (docs/port/IOS.md)
       find_package(Threads REQUIRED)
     endif()
+    if(FE10_AURORA_FETCHCONTENT_DIR)
+      set(_fe10_saved_fc_base "${FETCHCONTENT_BASE_DIR}")
+      set(FETCHCONTENT_BASE_DIR "${FE10_AURORA_FETCHCONTENT_DIR}" CACHE PATH "" FORCE)
+    endif()
     add_subdirectory(${FE10_AURORA_DIR} aurora EXCLUDE_FROM_ALL)
+    if(FE10_AURORA_FETCHCONTENT_DIR)
+      set(FETCHCONTENT_BASE_DIR "${_fe10_saved_fc_base}" CACHE PATH "" FORCE)
+    endif()
     add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp)
     set_target_properties(fe10_gfx PROPERTIES CXX_STANDARD 20)
     target_compile_options(fe10_gfx PRIVATE ${FE10_COMMON} -fno-rtti)
@@ -195,14 +257,27 @@ if(FE10_HOST)
       target_link_libraries(fe10_host_rt PRIVATE ${AURORA_SDL3_TARGET})
     endif()
     set(FE10_GFX_OBJECTS $<TARGET_OBJECTS:fe10_gfx>)
-    set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:aurora_gx> $<TARGET_FILE:aurora_thp> $<TARGET_FILE:aurora_vi> $<TARGET_FILE:aurora_mtx> $<TARGET_FILE:aurora_kpad> $<TARGET_FILE:aurora_wpad> $<TARGET_FILE:aurora_pad> $<TARGET_FILE:aurora_core> $<TARGET_FILE:imgui>
-        $<TARGET_FILE:${AURORA_SDL3_TARGET}>)   # touch.cpp / iOS main call SDL directly
+    if(WIN32)
+      set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:aurora_gx> $<TARGET_FILE:aurora_thp> $<TARGET_FILE:aurora_vi> $<TARGET_FILE:aurora_mtx> $<TARGET_FILE:aurora_kpad> $<TARGET_FILE:aurora_wpad> $<TARGET_FILE:aurora_pad> $<TARGET_FILE:aurora_core> $<TARGET_FILE:imgui>
+          $<TARGET_LINKER_FILE:${AURORA_SDL3_TARGET}>)
+    else()
+      set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:aurora_gx> $<TARGET_FILE:aurora_thp> $<TARGET_FILE:aurora_vi> $<TARGET_FILE:aurora_mtx> $<TARGET_FILE:aurora_kpad> $<TARGET_FILE:aurora_wpad> $<TARGET_FILE:aurora_pad> $<TARGET_FILE:aurora_core> $<TARGET_FILE:imgui>
+          $<TARGET_FILE:${AURORA_SDL3_TARGET}>)   # touch.cpp / iOS main call SDL directly
+    endif()
+  endif()
+
+  if(WIN32)
+    if(FE10_EXTERN_LIBS)
+      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
+    else()
+      set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
+    endif()
   endif()
 
   set(HGEN ${CMAKE_CURRENT_BINARY_DIR}/hostgen)
   file(GENERATE OUTPUT ${HGEN}/game_objects.txt CONTENT "$<JOIN:$<TARGET_OBJECTS:fe10_game_all>,\n>\n")
   set(FE10_LINK_ENV)
-  if(FE10_WIN_BASE)
+  if(NOT "${FE10_WIN_BASE}" STREQUAL "")
     # game window address (fe10/host.h; gen_data.py reads it from the environment)
     set(FE10_LINK_ENV ${CMAKE_COMMAND} -E env FE10_WIN_BASE=${FE10_WIN_BASE})
     foreach(t fe10_host_rt fe10_host_sdk fe10_gfx)
@@ -210,6 +285,14 @@ if(FE10_HOST)
         target_compile_definitions(${t} PRIVATE FE10_WIN_BASE=${FE10_WIN_BASE}ull)
       endif()
     endforeach()
+  endif()
+  if(WIN32)
+    set(FE10_LINK_ENV ${FE10_WIN_LINK_ENV})
+    if(NOT "${FE10_WIN_BASE}" STREQUAL "")
+      list(APPEND FE10_LINK_ENV "FE10_WIN_BASE=${FE10_WIN_BASE}")
+    else()
+      list(APPEND FE10_LINK_ENV "FE10_WIN_BASE=0")
+    endif()
   endif()
   if(IOS)
     # docs/port/IOS.md: system symbols from the iOS SDK, marker objects for the iOS target
@@ -240,6 +323,9 @@ if(FE10_HOST)
     # P4 audio output (snd_output.cpp): CoreAudio output unit
     target_link_libraries(fe10_host PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")
   endif()
+  if(WIN32)
+    target_link_libraries(fe10_host PRIVATE Zydis dbghelp winmm ole32 shell32 bcrypt comdlg32 user32)
+  endif()
   if(IOS)
     # iOS/iPadOS app bundle (docs/port/IOS.md, tools/ios/ios_build.sh)
     set(FE10_IOS_BUNDLE_ID "local.fe10.host" CACHE STRING "bundle identifier of the iOS app")
@@ -253,6 +339,12 @@ if(FE10_HOST)
     add_dependencies(fe10_host_prep aurora_gx aurora_vi aurora_mtx aurora_kpad aurora_wpad aurora_pad aurora_core)
   endif()
   add_dependencies(fe10_host fe10_host_prep)
-  target_link_options(fe10_host PRIVATE -Wl,-filelist,${HGEN}/objects.txt)
+  if(WIN32)
+    target_link_options(fe10_host PRIVATE
+      "@${HGEN}/objects.txt"
+      -Wl,--image-base,0x40000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va)
+  else()
+    target_link_options(fe10_host PRIVATE -Wl,-filelist,${HGEN}/objects.txt)
+  endif()
   set_target_properties(fe10_host PROPERTIES LINK_DEPENDS ${HGEN}/objects.txt)
 endif()

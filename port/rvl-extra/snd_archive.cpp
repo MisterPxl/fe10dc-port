@@ -5,10 +5,17 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 namespace snd {
 namespace {
@@ -18,6 +25,25 @@ inline int16_t bes16(const uint8_t* p) { return (int16_t)be16(p); }
 }  // namespace
 
 bool MappedFile::map(const std::string& path) {
+#ifdef _WIN32
+    HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER sz{};
+    if (!GetFileSizeEx(hFile, &sz) || sz.QuadPart <= 0) {
+        CloseHandle(hFile);
+        return false;
+    }
+    HANDLE hMap = CreateFileMappingA(hFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
+    CloseHandle(hFile);
+    if (!hMap) return false;
+    void* m = MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
+    CloseHandle(hMap);
+    if (!m) return false;
+    p = (const uint8_t*)m;
+    n = (size_t)sz.QuadPart;
+    return true;
+#else
     int fd = ::open(path.c_str(), O_RDONLY);
     if (fd < 0) return false;
     struct stat st;
@@ -31,10 +57,15 @@ bool MappedFile::map(const std::string& path) {
     p = (const uint8_t*)m;
     n = (size_t)st.st_size;
     return true;
+#endif
 }
 
 void MappedFile::unmap() {
+#ifdef _WIN32
+    if (p) UnmapViewOfFile(p);
+#else
     if (p) munmap((void*)p, n);
+#endif
     p = nullptr;
     n = 0;
 }
@@ -48,7 +79,8 @@ bool Archive::open(const std::string& hostPath) {
     raw = mf.p;
     size = mf.n;
     path = hostPath;
-    dir = hostPath.substr(0, hostPath.rfind('/') + 1);
+    size_t sl = hostPath.find_last_of("/\\");
+    dir = sl == std::string::npos ? std::string() : hostPath.substr(0, sl + 1);
     if (memcmp(raw, "RSAR", 4) != 0) {
         fprintf(stderr, "fe10-snd: %s is not an RSAR\n", hostPath.c_str());
         return false;

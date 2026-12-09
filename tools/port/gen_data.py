@@ -25,10 +25,12 @@ Data objects are emitted by kind:
 
 usage: gen_data.py --out-data F.c --out-stubs G.c [--nm nm] OBJ_OR_LIB...
 """
-import argparse, glob, hashlib, json, os, re, struct, subprocess, sys
+import argparse, glob, hashlib, json, os, re, shutil, struct, subprocess, sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 LIB_START = 0x8028BC54
+IS_WIN = (sys.platform == 'win32') or (os.environ.get('FE10_TARGET_OS') == 'windows')
+SYM_PFX = '' if IS_WIN else '_'
 
 
 def nm_symbols(nm, files):
@@ -39,8 +41,12 @@ def nm_symbols(nm, files):
             parts = line.split()
             if len(parts) == 2 and parts[0] == 'U':
                 undefined.add(parts[1])
-            elif len(parts) == 3:
+            elif len(parts) == 3 and (not IS_WIN or parts[1] in ('T', 'D', 'B', 'R', 'W', 'C', 'S', 'A', 'V')):
                 defined.add(parts[2])
+            elif IS_WIN and len(parts) == 2 and parts[0] in ('T', 'D', 'B', 'R', 'W', 'C', 'S', 'A', 'V'):
+                defined.add(parts[1])
+    if IS_WIN:
+        return defined, undefined
     strip = lambda s: s[1:] if s.startswith('_') else s
     return {strip(s) for s in defined}, {strip(s) for s in undefined}
 
@@ -193,7 +199,7 @@ def cbytes(b):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('files', nargs='+')
-    ap.add_argument('--nm', default='nm')
+    ap.add_argument('--nm', default=os.environ.get('FE10_NM') or ('llvm-nm' if IS_WIN else 'nm'))
     ap.add_argument('--version', default='RFEE01')
     ap.add_argument('--out-data', required=True)
     ap.add_argument('--out-stubs', required=True)
@@ -384,7 +390,7 @@ DATA_SECS = ('.data', '.rodata', '.sdata', '.sdata2', '.bss', '.sbss', '.sbss2')
 BSS_SECS = ('.bss', '.sbss', '.sbss2')
 CIDENT = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 # P3 window (port/include/fe10/host.h FE10_WIN_BASE): data objects are absolute symbols
-WIN_BASE = int(os.environ.get('FE10_WIN_BASE') or '0x500000000000', 0)   # CMake option FE10_WIN_BASE
+WIN_BASE = int(os.environ.get('FE10_WIN_BASE') or ('0' if IS_WIN else '0x500000000000'), 0)   # CMake option FE10_WIN_BASE
 WIDE_BASE, WIDE_END = 0x84000000, 0x88000000
 # P3: stubs of these SDK groups (lib/map.json source path) return 0 and log once instead of
 # aborting (graphics, input, sound, card, banner, matrices: not needed to boot to the first
@@ -441,8 +447,87 @@ def wii_pools():
     return out
 
 
+def _win_system_symbols():
+    """C/C++/Win32 names exported by LLVM-MinGW's UCRT, libc++, runtime, and system import libs."""
+    out = {
+        '__ImageBase', '__image_base__', '__chkstk', '___chkstk_ms',
+        '_tls_index', '_tls_used', '_CRT_MT', '__dso_handle', '_GLOBAL_OFFSET_TABLE_',
+    }
+    cc = os.environ.get('FE10_CC') or shutil.which('clang') or 'clang'
+    nm = os.environ.get('FE10_NM')
+    if not nm:
+        cc_dir = os.path.dirname(shutil.which(cc) or cc)
+        cand = os.path.join(cc_dir, 'llvm-nm.exe' if sys.platform == 'win32' else 'llvm-nm') if cc_dir else ''
+        nm = cand if cand and os.path.exists(cand) else (shutil.which('llvm-nm') or 'llvm-nm')
+    lib_dirs = []
+    try:
+        r = subprocess.run([cc, '-print-search-dirs'], capture_output=True, text=True, check=True)
+        for line in r.stdout.splitlines():
+            if line.startswith('libraries:'):
+                raw = line.split('=', 1)[-1].strip()
+                for d in raw.split(os.pathsep):
+                    d = d.strip()
+                    if d and os.path.isdir(d) and d not in lib_dirs:
+                        lib_dirs.append(d)
+    except Exception:
+        pass
+    cc_path = shutil.which(cc) or (cc if os.path.exists(cc) else '')
+    if cc_path:
+        tc_root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(cc_path)), '..'))
+        for sub in (os.path.join(tc_root, 'x86_64-w64-mingw32', 'lib'), os.path.join(tc_root, 'lib')):
+            if os.path.isdir(sub) and sub not in lib_dirs:
+                lib_dirs.append(sub)
+        for p in glob.glob(os.path.join(tc_root, 'lib', 'clang', '*', 'lib', 'windows')):
+            if os.path.isdir(p) and p not in lib_dirs:
+                lib_dirs.append(p)
+    wanted = (
+        'libucrt.a', 'libucrtbase.a', 'libmingwex.a', 'libmingw32.a', 'libmoldname.a', 'libm.a',
+        'libc++.a', 'libc++.dll.a', 'libc++abi.a', 'libunwind.a', 'libunwind.dll.a',
+        'libwinpthread.a', 'libwinpthread.dll.a', 'libpthread.a',
+        'crt2.o', 'crtbegin.o', 'crtend.o',
+        'libkernel32.a', 'libuser32.a', 'libgdi32.a', 'libadvapi32.a',
+        'libshell32.a', 'libole32.a', 'liboleaut32.a', 'libuuid.a',
+        'libwinmm.a', 'libdbghelp.a', 'libshlwapi.a', 'libws2_32.a',
+        'libbcrypt.a', 'libversion.a', 'libimm32.a', 'libsetupapi.a',
+        'libd3d12.a', 'libd3d11.a', 'libdxgi.a', 'libdxguid.a', 'libd3dcompiler.a',
+        'libopengl32.a', 'libxinput.a', 'libxaudio2_8.a', 'libxaudio2_9.a',
+        'libdsound.a', 'libcomdlg32.a', 'libpsapi.a', 'libuserenv.a', 'libshcore.a',
+        'libdwmapi.a', 'libuxtheme.a', 'libcfgmgr32.a', 'libhid.a', 'libpowrprof.a',
+        'libmmdevapi.a', 'libavrt.a', 'libksuser.a', 'libntdll.a',
+        'libclang_rt.builtins-x86_64.a',
+    )
+    paths, seen = [], set()
+    for d in lib_dirs:
+        for name in wanted:
+            p = os.path.join(d, name)
+            if os.path.exists(p) and name not in seen:
+                seen.add(name)
+                paths.append(p)
+        for p in glob.glob(os.path.join(d, 'lib', 'windows', 'libclang_rt.builtins-x86_64.a')):
+            if os.path.exists(p) and 'libclang_rt.builtins-x86_64.a' not in seen:
+                seen.add('libclang_rt.builtins-x86_64.a')
+                paths.append(p)
+    if not paths:
+        return out
+    try:
+        res = subprocess.run([nm, '--defined-only', '-g', '--no-sort'] + paths,
+                             capture_output=True, text=True, errors='replace')
+        for line in res.stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 3 and parts[1] in ('T', 'D', 'B', 'R', 'W', 'C', 'A', 'S', 'V'):
+                out.add(parts[2])
+            elif len(parts) == 2 and parts[0] in ('T', 'D', 'B', 'R', 'W', 'C', 'A', 'S', 'V'):
+                out.add(parts[1])
+    except Exception:
+        pass
+    return out
+
+
 def system_symbols():
-    """C-level names exported by libSystem / libc++ / libc++abi of the macOS SDK (.tbd)."""
+    """C-level names exported by libSystem / libc++ / libc++abi of the macOS SDK (.tbd),
+    or LLVM-MinGW UCRT/libc++/Win32 archives on Windows."""
+    if IS_WIN:
+        return _win_system_symbols()
     try:   # $SDKROOT (iOS build) is honoured by xcrun
         sdk = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True, check=True).stdout.strip()
     except Exception:
@@ -630,7 +715,7 @@ class HostGen:
 
     @staticmethod
     def asm_label(n):
-        return '' if CIDENT.match(n) else ' __asm__("_%s")' % n.replace('"', '\\"')
+        return '' if CIDENT.match(n) else ' __asm__("%s%s")' % (SYM_PFX, n.replace('"', '\\"'))
 
     # --- pass 1: classify every object to emit, following relocations
     def want(self, t, add=0):
@@ -917,13 +1002,15 @@ class HostGen:
             return '/* %s: %s pointer table, %d slots widened to host pointers */\n%s = { %s };\n' % (
                 n, sec, e['nwords'], head, ', '.join(slots))
         if k == 'vptmf':
-            return ('/* %s: %s MWCC pointer to virtual member function {%d, 0x%X, 0x%X}: host form {thunk, 2*delta} */\n'
-                    '%s = { (void*)&%s, %d };\n' % (n, sec, e['delta'], e['voff'], e['vpo'], head, self.vthunk(e),
-                                                    2 * e['delta']))
+            adj = e['delta'] if IS_WIN else 2 * e['delta']
+            return ('/* %s: %s MWCC pointer to virtual member function {%d, 0x%X, 0x%X}: host form {thunk, %s} */\n'
+                    '%s = { (void*)&%s, %d };\n' % (n, sec, e['delta'], e['voff'], e['vpo'],
+                                                    'delta' if IS_WIN else '2*delta', head, self.vthunk(e), adj))
         if k == 'ptmf':
-            return ('/* %s: %s MWCC pointer to member function {%d, -1, %s}: host form {function, 2*delta} */\n'
-                    '%s = { %s, %d };\n' % (n, sec, e['delta'], e['relocs'][8][0], head, self.ref(*e['relocs'][8]),
-                                             2 * e['delta']))
+            adj = e['delta'] if IS_WIN else 2 * e['delta']
+            return ('/* %s: %s MWCC pointer to member function {%d, -1, %s}: host form {function, %s} */\n'
+                    '%s = { %s, %d };\n' % (n, sec, e['delta'], e['relocs'][8][0],
+                                            'delta' if IS_WIN else '2*delta', head, self.ref(*e['relocs'][8]), adj))
         inits = [self.ref(*m[1]) if m[0] == 'p' else '{ %s }' % cbytes(m[1]) for m in e['members']]
         return ('/* %s: %s mixed object, Wii size 0x%X, %d pointer word(s) widened (Wii->host offsets: %s) */\n%s = { %s };\n'
                 % (n, sec, size, sum(1 for m in e['members'] if m[0] == 'p'),
@@ -954,18 +1041,27 @@ class HostGen:
         return 'fe10_vptmf_%X_%X' % (e['voff'], e['vpo'])
 
     def vthunks_asm(self):
-        """arm64 thunks for the vptmf kind: x0 = this (delta already applied by the caller);
-        load the 32-bit vptr at this+vpo, slot (voff-8)/4 of the host vtable at fe10_win+vt,
-        tail jump with every argument register untouched"""
+        """thunks for the vptmf kind: this (x0 on arm64, rcx on Win64 x86-64, delta already
+        applied by the caller); load the 32-bit vptr at this+vpo, slot (voff-8)/4 of the host
+        vtable at fe10_win+vt, tail jump with every argument register untouched"""
         out = []
         for key in sorted({(e['voff'], e['vpo']) for e in self.objs.values() if e['kind'] == 'vptmf'}):
             off, vpo = key
             name = 'fe10_vptmf_%X_%X' % key
-            out.append('__asm__(".text\\n.p2align 2\\n.globl _%s\\n_%s:\\n'
-                       'ldr w16, [x0, #%d]\\n'
-                       'adrp x17, _fe10_win@GOTPAGE\\nldr x17, [x17, _fe10_win@GOTPAGEOFF]\\nldr x17, [x17]\\n'
-                       'add x16, x17, x16\\nldr x16, [x16, #%d]\\nbr x16\\n");\n'
-                       % (name, name, vpo, (off - 8) // 4 * 8))
+            slot_off = (off - 8) // 4 * 8
+            if IS_WIN:
+                out.append('__asm__(".text\\n.p2align 4\\n.globl %s\\n%s:\\n'
+                           'movl %d(%%rcx), %%eax\\n'
+                           'addq fe10_win(%%rip), %%rax\\n'
+                           'movq %d(%%rax), %%rax\\n'
+                           'jmpq *%%rax\\n");\n'
+                           % (name, name, vpo, slot_off))
+            else:
+                out.append('__asm__(".text\\n.p2align 2\\n.globl _%s\\n_%s:\\n'
+                           'ldr w16, [x0, #%d]\\n'
+                           'adrp x17, _fe10_win@GOTPAGE\\nldr x17, [x17, _fe10_win@GOTPAGEOFF]\\nldr x17, [x17]\\n'
+                           'add x16, x17, x16\\nldr x16, [x16, #%d]\\nbr x16\\n");\n'
+                           % (name, name, vpo, slot_off))
             out.append('extern void %s(void);\n' % name)
         return ''.join(out)
 
@@ -1001,8 +1097,11 @@ class HostGen:
                     self.asm[n] = self.asm[al]
         self.queue = sorted(universe - self.defined) + sorted(n for n in need if self.is_data(n))
         for n in need:
-            if not self.is_data(n) and n not in self.sysyms and n not in ('fe10_ctors', 'fe10_ctor_names', '__dso_handle') \
-                    and not re.match(r'^(_+(asan|ubsan|sanitizer)|section\$|segment\$)', n):
+            if not self.is_data(n) and n not in self.sysyms and n not in (
+                    'fe10_ctors', 'fe10_ctor_names', '__dso_handle',
+                    'fe10_stubs_text_begin', 'fe10_stubs_text_end',
+                    'fe10_game_text_begin', 'fe10_game_text_end') \
+                    and not re.match(r'^(_+(asan|ubsan|sanitizer)|section\$|segment\$|\.refptr\.)', n):
                 # (sanitizer runtime; section$start$... symbols are made by the linker)
                 self.stubs.add(n)
         while self.queue:
@@ -1067,7 +1166,7 @@ class HostGen:
         with open(out_data, 'w') as f:
             f.write('/* GENERATED by tools/port/gen_data.py (host mode) from the dtk asm split and main.dol. '
                     'Do not commit. */\n#include <stdint.h>\n#define FE10_DATA __attribute__((aligned(16)))\n')
-            f.write('struct fe10_ptmf { void* fn; long adj; };\n')
+            f.write('struct fe10_ptmf { void* fn; intptr_t adj; };\n')
             f.write(self.vthunks_asm())
             for n in sorted(self.objs):
                 if self.objs[n]['kind'] == 'mixed':
@@ -1084,7 +1183,7 @@ class HostGen:
             f.write('\n' + '\n'.join(bodies))
             f.write('\n/* window addresses (absolute symbols, FE10_WIN_BASE 0x%X + address) */\n' % WIN_BASE)
             for n in sorted(self.objs):
-                f.write('__asm__(".globl \\"_%s\\"\\n\\"_%s\\" = 0x%X\\n");\n' % (n, n, WIN_BASE + place[n]))
+                f.write('__asm__(".globl \\"%s%s\\"\\n\\"%s%s\\" = 0x%X\\n");\n' % (SYM_PFX, n, SYM_PFX, n, WIN_BASE + place[n]))
             f.write('\n/* templates to copy into the window (fe10_host_init, = __init_data) */\n'
                     'struct fe10_win_image { unsigned addr, size; const void* src; };\n'
                     'const struct fe10_win_image fe10_win_images[] = {\n')
@@ -1147,7 +1246,12 @@ class HostGen:
         with open(out_data, 'a') as f:
             f.write('\n/* SDK memory-mapped globals: absolute window addresses */\n')
             for n in mm:
-                f.write('__asm__(".globl _%s\\n_%s = 0x%X\\n");\n' % (n, n, WIN_BASE + self.mmio[n]))
+                f.write('__asm__(".globl \\"%s%s\\"\\n\\"%s%s\\" = 0x%X\\n");\n' % (SYM_PFX, n, SYM_PFX, n, WIN_BASE + self.mmio[n]))
+        def fwd_asm(name, target):
+            if IS_WIN:
+                return '__asm__(".text\\n.globl %s\\n.p2align 4\\n%s:\\n\\tjmp %s\\n");  /* %s */\n' % (name, name, target, target)
+            return '__asm__(".text\\n.globl _%s\\n.p2align 2\\n_%s:\\n\\tb _%s\\n");  /* %s */\n' % (name, name, target, target)
+
         self.forwards = {}
         with open(out_stubs, 'w') as f:
             f.write('/* GENERATED by tools/port/gen_data.py (host mode): stubs for unresolved symbols. Do not commit. */\n'
@@ -1161,24 +1265,24 @@ class HostGen:
                     # P4: host shim with the Wii ABI (port/rvl-extra/gx_aurora.cpp: GX objects whose
                     # host size differs, GXSetArray, VIFlush) wins over the SDK-named host function
                     self.forwards[n] = 'fe10_' + ln
-                    f.write('__asm__(".text\\n.globl _%s\\n.p2align 2\\n_%s:\\n\\tb _fe10_%s\\n");  /* fe10_%s */\n' % (n, n, ln, ln))
+                    f.write(fwd_asm(n, 'fe10_' + ln))
                     continue
                 if ln and ln.startswith('PS') and ln not in self.defined and ('C_' + ln[2:]) in self.defined \
                         and CIDENT.match(n):
                     # P4: paired-single MTX/VEC/QUAT functions -> Aurora's C versions (same ABI)
                     self.forwards[n] = 'C_' + ln[2:]
-                    f.write('__asm__(".text\\n.globl _%s\\n.p2align 2\\n_%s:\\n\\tb _C_%s\\n");  /* C_%s */\n' % (n, n, ln[2:], ln[2:]))
+                    f.write(fwd_asm(n, 'C_' + ln[2:]))
                     continue
                 if ln and ln in self.defined and CIDENT.match(n) and CIDENT.match(ln):
                     # SDK function called by its address name, implemented on the host under
                     # its SDK name (port/rvl-extra, lib/ sources compiled for the host)
                     self.forwards[n] = ln
-                    f.write('__asm__(".text\\n.globl _%s\\n.p2align 2\\n_%s:\\n\\tb _%s\\n");  /* %s */\n' % (n, n, ln, ln))
+                    f.write(fwd_asm(n, ln))
                     continue
                 if ln and ln in self.sysyms and 'MSL' in self.libsrc.get(n, '') and CIDENT.match(n):
                     # MSL function called by its address name: forward to the host C library
                     self.forwards[n] = ln
-                    f.write('__asm__(".text\\n.globl _%s\\n.p2align 2\\n_%s:\\n\\tb _%s\\n");  /* %s */\n' % (n, n, ln, ln))
+                    f.write(fwd_asm(n, ln))
                     continue
                 label = ('%s (%s)' % (n, ln) if ln else n).replace('\\', '\\\\').replace('"', '\\"')
                 src = self.libsrc.get(n, self.libsrc.get(ln, '')) if ln else self.libsrc.get(n, '')

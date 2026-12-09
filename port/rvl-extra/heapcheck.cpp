@@ -7,10 +7,27 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <dlfcn.h>
 #include <execinfo.h>
+#endif
 #include <algorithm>
 #include <vector>
+
+#ifdef _WIN32
+static void* fe10_dlsym_self(const char* name) {
+    return (void*)GetProcAddress(GetModuleHandleA(nullptr), name);
+}
+#else
+static void* fe10_dlsym_self(const char* name) {
+    return dlsym(RTLD_DEFAULT, name);
+}
+#endif
 
 extern "C" uintptr_t fe10_win;
 /* FE10_HEAPCHECK=2 (fn_800879C0): the process script and function that ran last */
@@ -30,15 +47,25 @@ static bool checkList(const uint8_t* h, uint32_t lo, uint32_t hi, int off, const
                    (size & 0x1F);
         if (bad || ++n > 100000) {
             if (fe10_hc_fn) {
+#ifdef _WIN32
+                fprintf(stderr, "fe10: HEAPCHECK after process script %p call %p\n", fe10_hc_script, fe10_hc_fn);
+#else
                 Dl_info di{};
                 fprintf(stderr, "fe10: HEAPCHECK after process script %p call %s\n", fe10_hc_script,
                         dladdr(fe10_hc_fn, &di) && di.dli_sname ? di.dli_sname : "?");
+#endif
             }
             if (fe10_hc_level >= 3) {
                 void* bt[20];
+#ifdef _WIN32
+                USHORT k = CaptureStackBackTrace(0, 20, bt, nullptr);
+                fprintf(stderr, "fe10: HEAPCHECK call stack (%u frames):\n", (unsigned)k);
+                for (USHORT fi = 0; fi < k; fi++) fprintf(stderr, "  #%u %p\n", (unsigned)fi, bt[fi]);
+#else
                 int k = backtrace(bt, 20);
                 fprintf(stderr, "fe10: HEAPCHECK call stack:\n");
                 backtrace_symbols_fd(bt, k, 2);
+#endif
             }
             fprintf(stderr, "fe10: HEAPCHECK frame %d heap %.12s (%#x..%#x) %s list: block %#x after %#x: prev %#x next %#x size %#x heap %#x\n",
                     frame, (const char*)h + 4, lo, hi, what, b, prev, b >= lo && b < hi ? ld(p, 8) : 0,
@@ -104,7 +131,7 @@ extern "C" void fe10_heapcheck(int frame) {
     static int on = getenv("FE10_HEAPCHECK") ? (fe10_hc_level = atoi(getenv("FE10_HEAPCHECK")), 1) : 0;
     static bool reported;
     if (!on || reported) return;
-    static uint8_t** heaps = (uint8_t**)dlsym(RTLD_DEFAULT, "lbl_803CD868");
+    static uint8_t** heaps = (uint8_t**)fe10_dlsym_self("lbl_803CD868");
     if (!heaps) {
         fprintf(stderr, "fe10: HEAPCHECK: lbl_803CD868 not found\n");
         reported = true;
@@ -112,7 +139,7 @@ extern "C" void fe10_heapcheck(int frame) {
     }
     static int once = (fprintf(stderr, "fe10: HEAPCHECK on, heap table %p\n", (void*)heaps), 0);
     (void)once;
-    static uint8_t** extra = (uint8_t**)dlsym(RTLD_DEFAULT, "lbl_804CB5B0");   /* the GActor heap */
+    static uint8_t** extra = (uint8_t**)fe10_dlsym_self("lbl_804CB5B0");   /* the GActor heap */
     for (int i = 0; i < 17; i++) {
         const uint8_t* h = i < 16 ? heaps[i] : (extra ? *extra : nullptr);
         if (!h || (uintptr_t)h < fe10_win || (uintptr_t)h >= fe10_win + 0x100000000ull) continue;
@@ -136,8 +163,13 @@ extern "C" void fe10_heapcheck(int frame) {
                         (const char*)h + 4, v[k - 1].first, v[k - 1].second, v[k].first);
                 if (fe10_hc_level >= 3) {
                     void* bt[20];
+#ifdef _WIN32
+                    USHORT nb = CaptureStackBackTrace(0, 20, bt, nullptr);
+                    for (USHORT fi = 0; fi < nb; fi++) fprintf(stderr, "  #%u %p\n", (unsigned)fi, bt[fi]);
+#else
                     int nb = backtrace(bt, 20);
                     backtrace_symbols_fd(bt, nb, 2);
+#endif
                 }
                 reported = true;
                 return;

@@ -25,7 +25,11 @@ void fn_801798A8(void* p, int a);
 void fn_80179A7C(void* p, int a);
 void fn_8017980C(void* p, int a, int b, int c);
 }
+#if TARGET_PC
+inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
+#else
 inline void* operator new(unsigned long, void* p) { return p; }
+#endif
 
 #pragma pool_strings on
 

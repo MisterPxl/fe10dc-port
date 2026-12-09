@@ -77,7 +77,7 @@ void fn_80312DB4(void* m, Vec3i* a, Vec3i* b);
 #ifndef FE10_SRET_fn_800622B8
 #define FE10_SRET_fn_800622B8
 struct fe10_ret_fn_800622B8 { f32 x, y, z; };
-extern "C" fe10_ret_fn_800622B8 fe10_sret_fn_800622B8(void* p) __asm__("_fn_800622B8");
+extern "C" fe10_ret_fn_800622B8 fe10_sret_fn_800622B8(void* p) FE10_ASM_SYM("fn_800622B8");
 #define fn_800622B8(o, ...) ((void)(*(fe10_ret_fn_800622B8*)(o) = fe10_sret_fn_800622B8(__VA_ARGS__)))
 #endif
 #else

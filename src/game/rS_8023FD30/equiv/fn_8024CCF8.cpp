@@ -33,7 +33,7 @@ void fn_802B17BC(void*);
 /* The sound manager statics (lbl_8042E798 pool) as far as this function needs them. */
 #if TARGET_PC
 /* Host: views of the Wii object lbl_8042E798 (split file statics, tools/port/statics_map.py) */
-extern "C" u8 fe10_snd_base[] __asm__("_lbl_8042E798");   /* = lbl_8042E798 */
+extern "C" u8 fe10_snd_base[] FE10_ASM_SYM("lbl_8042E798");   /* = lbl_8042E798 */
 typedef u8 fe10_t_sMutex[0x28];
 #define sMutex (*(fe10_t_sMutex*)(fe10_snd_base + 0x0))
 #define sLdr (*(Ldr*)(fe10_snd_base + 0x28))

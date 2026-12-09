@@ -55,7 +55,7 @@ u32 fn_8028C1A0(f32);
 #ifndef FE10_SRET_fn_800B38F0
 #define FE10_SRET_fn_800B38F0
 struct fe10_ret_fn_800B38F0 { f32 x, y, z; };
-extern "C" fe10_ret_fn_800B38F0 fe10_sret_fn_800B38F0(Ch*, int) __asm__("_fn_800B38F0");
+extern "C" fe10_ret_fn_800B38F0 fe10_sret_fn_800B38F0(Ch*, int) FE10_ASM_SYM("fn_800B38F0");
 #define fn_800B38F0(o, ...) ((void)(*(fe10_ret_fn_800B38F0*)(o) = fe10_sret_fn_800B38F0(__VA_ARGS__)))
 #endif
 #else

@@ -25,7 +25,7 @@ extern void* fn_800E3810(const char*, void*);
 #ifndef FE10_SRET_fn_801CA5D4
 #define FE10_SRET_fn_801CA5D4
 struct fe10_ret_fn_801CA5D4 { f32 x, y, z; };
-extern "C" fe10_ret_fn_801CA5D4 fe10_sret_fn_801CA5D4(Mesh*) __asm__("_fn_801CA5D4");
+extern "C" fe10_ret_fn_801CA5D4 fe10_sret_fn_801CA5D4(Mesh*) FE10_ASM_SYM("fn_801CA5D4");
 #define fn_801CA5D4(o, ...) ((void)(*(fe10_ret_fn_801CA5D4*)(o) = fe10_sret_fn_801CA5D4(__VA_ARGS__)))
 #endif
 #else

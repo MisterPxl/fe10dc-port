@@ -30,6 +30,14 @@
 
 #include "fe10/host.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <string>
+#endif
+
 #if defined(__APPLE__) && !defined(FE10_IOS)
 /* standalone Radiant Dawn.app (docs/port/MAC_APP.md, tools/macos/make_app.sh) */
 #include <limits.h>
@@ -49,10 +57,17 @@
 
 extern "C" {
 extern void (*const fe10_ctors[])(void);
-/* clang-emitted static initialisers of the game objects, moved out of __mod_init_func by
-   tools/port/host_link.py so that dyld does not run them before this main */
+/* clang-emitted static initialisers of the game objects, moved out of __mod_init_func / .CRT$XCU
+   by tools/port/host_link.py so that the loader does not run them before this main */
+#ifdef _WIN32
+extern void (*const fe10_init_start[1])(void);
+extern void (*const fe10_init_end[1])(void);
+__attribute__((used, section(".fe10$a"))) void (*const fe10_init_start[1])(void) = { nullptr };
+__attribute__((used, section(".fe10$z"))) void (*const fe10_init_end[1])(void) = { nullptr };
+#else
 extern void (*const fe10_init_start[])(void) __asm("section$start$__DATA$__fe10_initfn");
 extern void (*const fe10_init_end[])(void) __asm("section$end$__DATA$__fe10_initfn");
+#endif
 extern const char* const fe10_ctor_names[];
 int fe10_game_main(void);
 extern "C" int fe10_crash_dialog_main(int argc, char** argv);   /* crashreport.cpp: the crash alert process */
@@ -75,12 +90,27 @@ static int boot(void) {
     if (getenv("FE10_SKIP_INIT")) {  /* diagnostics: go straight to main */
         fprintf(stderr, "fe10-boot: __init_cpp skipped (FE10_SKIP_INIT)\n");
     } else {
+#ifdef _WIN32
+        uintptr_t cur = (uintptr_t)fe10_init_start;
+        uintptr_t end = (uintptr_t)fe10_init_end;
+        int ninit = 0;
+        for (uintptr_t q = cur; q < end; q += sizeof(void (*)(void)))
+            if (*(void (*const*)(void))q) ninit++;
+        fprintf(stderr, "fe10-boot: __init_cpp: %d C++ static initialisers of the game objects\n", ninit);
+        for (; cur < end; cur += sizeof(void (*)(void))) {
+            void (*fn)(void) = *(void (*const*)(void))cur;
+            if (!fn) continue;
+            if (getenv("FE10_TRACE_INIT")) fprintf(stderr, "fe10-boot:   init %p\n", (void*)fn);
+            fn();
+        }
+#else
         fprintf(stderr, "fe10-boot: __init_cpp: %d C++ static initialisers of the game objects\n",
                 (int)(fe10_init_end - fe10_init_start));
         for (void (*const* p)(void) = fe10_init_start; p < fe10_init_end; p++) {
             if (getenv("FE10_TRACE_INIT")) fprintf(stderr, "fe10-boot:   init %p\n", (void*)*p);
             (*p)();
         }
+#endif
         for (int i = 0; fe10_ctors[i]; i++) {
             fprintf(stderr, "fe10-boot: __init_cpp: %s\n", fe10_ctor_names[i]);
             fe10_ctors[i]();
@@ -137,6 +167,28 @@ static const char* appBundleSetup(void) {
 }
 #endif
 
+#ifdef _WIN32
+static void winDefaultDirs(void) {
+    if (!getenv("FE10_USER_DIR")) {
+        const char* ad = getenv("APPDATA");
+        std::string base = (ad && *ad) ? std::string(ad) : ".";
+        std::string user = base + "\\Radiant Dawn";
+        std::error_code ec;
+        std::filesystem::create_directories(user, ec);
+        _putenv_s("FE10_USER_DIR", user.c_str());
+    }
+    if (!getenv("FE10_NAND_DIR")) {
+        const char* u = getenv("FE10_USER_DIR");
+        if (u && *u) {
+            std::string nand = std::string(u) + "\\nand";
+            std::error_code ec;
+            std::filesystem::create_directories(nand, ec);
+            _putenv_s("FE10_NAND_DIR", nand.c_str());
+        }
+    }
+}
+#endif
+
 int main(int argc, char** argv) {
     if (argc > 1 && !strcmp(argv[1], "--fe10-crash-dialog")) return fe10_crash_dialog_main(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--fe10-install-texpack")) {   /* texpack.cpp: copy an HD pack into mods/ */
@@ -146,9 +198,14 @@ int main(int argc, char** argv) {
         if (!getenv("FE10_USER_DIR") && _NSGetExecutablePath(raw, &n) == 0 && strstr(raw, ".app/Contents/MacOS/"))
             setenv("FE10_USER_DIR", (std::string(getenv("HOME") ? getenv("HOME") : ".") +
                                      "/Library/Application Support/Radiant Dawn").c_str(), 1);
+#elif defined(_WIN32)
+        winDefaultDirs();
 #endif
         return fe10_texpack_main(argc, argv);
     }
+#ifdef _WIN32
+    winDefaultDirs();
+#endif
     const char* files = argc > 1 ? argv[1] : "orig/RFEE01/files";
 #if defined(__APPLE__) && !defined(FE10_IOS)
     if (argc <= 1 || !strncmp(argv[1], "-psn", 4) || !strcmp(argv[1], "-NSDocumentRevisionsDebugMode")) {
@@ -169,7 +226,7 @@ int main(int argc, char** argv) {
     fe10_host_init();
     fe10_set_files_root(files);
     fe10_dvd_set_root(files);
-    fprintf(stderr, "fe10-boot: window at %#lx, files from %s\n", (unsigned long)fe10_win, files);
+    fprintf(stderr, "fe10-boot: window at %#llx, files from %s\n", (unsigned long long)fe10_win, files);
 #ifdef FE10_AURORA
     fe10_gfx_init(argc, argv);   /* window + GX (gx_aurora.cpp); FE10_HEADLESS=1: none */
 #endif

@@ -52,7 +52,7 @@ void* fn_800A7460(void*, const char*);
 #ifndef FE10_SRET_fn_800A4D88
 #define FE10_SRET_fn_800A4D88
 struct fe10_ret_fn_800A4D88 { f32 x, y, z; };
-extern "C" fe10_ret_fn_800A4D88 fe10_sret_fn_800A4D88(Body*) __asm__("_fn_800A4D88");
+extern "C" fe10_ret_fn_800A4D88 fe10_sret_fn_800A4D88(Body*) FE10_ASM_SYM("fn_800A4D88");
 #define fn_800A4D88(o, ...) ((void)(*(fe10_ret_fn_800A4D88*)(o) = fe10_sret_fn_800A4D88(__VA_ARGS__)))
 #endif
 #else

@@ -33,7 +33,16 @@
 #include <mutex>
 #include <string>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <sys/utime.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <sys/time.h>
+#endif
 #include <vector>
 
 #ifndef FE10_ICLOUD_CONTAINER
@@ -53,8 +62,14 @@ time_t gLastSync;
 
 bool isFile(const std::string& p, struct stat* st) { return stat(p.c_str(), st) == 0 && S_ISREG(st->st_mode); }
 void mkdirs(const std::string& p) {
-    for (size_t i = 1; i <= p.size(); i++)
+    for (size_t i = 1; i <= p.size(); i++) {
+#ifdef _WIN32
+        if (i == 2 && p.size() >= 2 && p[1] == ':') continue;
+        if (i == p.size() || p[i] == '/' || p[i] == '\\') _mkdir(p.substr(0, i).c_str());
+#else
         if (i == p.size() || p[i] == '/') mkdir(p.substr(0, i).c_str(), 0755);
+#endif
+    }
 }
 std::vector<std::string> files(const std::string& dir) {
     std::vector<std::string> v;
@@ -84,12 +99,23 @@ bool copyFile(const std::string& src, const std::string& dst, time_t mt) {
     while ((n = fread(buf, 1, sizeof buf, in)) > 0) ok &= fwrite(buf, 1, n, out) == n;
     fclose(in);
     ok &= fclose(out) == 0;
+#ifdef _WIN32
+    if (!ok || !MoveFileExA(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        remove(tmp.c_str());
+        return false;
+    }
+    struct _utimbuf ut;
+    ut.actime = mt;
+    ut.modtime = mt;
+    _utime(dst.c_str(), &ut);
+#else
     if (!ok || rename(tmp.c_str(), dst.c_str()) != 0) {
         remove(tmp.c_str());
         return false;
     }
     struct timeval tv[2] = {{mt, 0}, {mt, 0}};
     utimes(dst.c_str(), tv);
+#endif
     return true;
 }
 

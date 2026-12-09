@@ -7,7 +7,7 @@
 
 /* Plain 0x40 widget with its own vtable (lbl_8038BD90) directly over HbWidget. */
 #if TARGET_PC
-extern "C" char fe10_vt_panel[] __asm__("_lbl_8038BD90");
+extern "C" char fe10_vt_panel[] FE10_ASM_SYM("lbl_8038BD90");
 #endif
 #if TARGET_PC   /* Wii layout (helpbar.h): no C++ virtuals, the game vtable label */
 class HbPanel : public HbWidget {

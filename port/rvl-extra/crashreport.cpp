@@ -23,6 +23,361 @@
    FE10_CRASH_CONTINUE=1 continues a continuable fault without asking (tests). */
 #include "fe10/mods.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <direct.h>
+#include <shellapi.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include <atomic>
+#include <filesystem>
+#include <mutex>
+#include <string>
+
+extern "C" {
+extern uintptr_t fe10_win;
+extern const void* fe10_last_proc;
+extern uint32_t fe10_last_fn;
+extern uint8_t lbl_803CAB38[];   /* GameData: +0x10 chapter, +0x11 phase side, +0x12 turn (s16) */
+}
+
+namespace {
+namespace fs = std::filesystem;
+char gDir[1024];
+char gSession[40];
+char gNand[1024];
+char gUser[1024];
+char gExe[1024];
+bool gReady, gInteractive, gAutoContinue;
+time_t gStart;
+std::atomic<int> gFrame{0};
+std::atomic<int> gRecovered{0};
+std::atomic<unsigned long> gSkipped{0};
+std::atomic<int> gNewAt{-1};
+char gLastReport[1200];
+int gReports;
+std::mutex gCrashMu;
+thread_local int tDepth;
+
+bool safeRead(uintptr_t a, void* out, size_t n) {
+    if (!a || !out || !n) return false;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery((LPCVOID)a, &mbi, sizeof mbi)) return false;
+    if (mbi.State != MEM_COMMIT) return false;
+    DWORD prot = mbi.Protect & 0xFFu;
+    if (prot == PAGE_NOACCESS || (mbi.Protect & PAGE_GUARD)) return false;
+    uintptr_t regionEnd = (uintptr_t)mbi.BaseAddress + mbi.RegionSize;
+    if (a + n > regionEnd) return false;
+    memcpy(out, (const void*)a, n);
+    return true;
+}
+
+const char* excName(int code) {
+    switch ((DWORD)code) {
+    case EXCEPTION_ACCESS_VIOLATION: return "EXCEPTION_ACCESS_VIOLATION";
+    case EXCEPTION_ILLEGAL_INSTRUCTION: return "EXCEPTION_ILLEGAL_INSTRUCTION";
+    case EXCEPTION_BREAKPOINT: return "EXCEPTION_BREAKPOINT";
+    case EXCEPTION_INT_DIVIDE_BY_ZERO: return "EXCEPTION_INT_DIVIDE_BY_ZERO";
+    case EXCEPTION_FLT_DIVIDE_BY_ZERO: return "EXCEPTION_FLT_DIVIDE_BY_ZERO";
+    case EXCEPTION_STACK_OVERFLOW: return "EXCEPTION_STACK_OVERFLOW";
+    case SIGSEGV: return "SIGSEGV";
+    case SIGILL: return "SIGILL";
+    case SIGFPE: return "SIGFPE";
+    case SIGABRT: return "SIGABRT";
+    }
+    return "exception";
+}
+
+void classify(char* b, size_t n, int sig, uintptr_t a, uintptr_t pc, DWORD exCode) {
+    if (sig == SIGABRT) { snprintf(b, n, "the port stopped on an internal check (abort)"); return; }
+    if (sig == SIGILL || exCode == EXCEPTION_ILLEGAL_INSTRUCTION || exCode == EXCEPTION_BREAKPOINT) {
+        snprintf(b, n, "a trap / illegal instruction (code %#lx)", (unsigned long)exCode);
+        return;
+    }
+    if (sig == SIGFPE || exCode == EXCEPTION_INT_DIVIDE_BY_ZERO || exCode == EXCEPTION_FLT_DIVIDE_BY_ZERO) {
+        snprintf(b, n, "an arithmetic error (code %#lx)", (unsigned long)exCode);
+        return;
+    }
+    if (exCode == EXCEPTION_STACK_OVERFLOW) {
+        snprintf(b, n, "stack overflow");
+        return;
+    }
+    if (a && a == pc) { snprintf(b, n, "a call through a bad function pointer (%#llx)", (unsigned long long)a); return; }
+    if (a < 0x10000) { snprintf(b, n, "a NULL pointer access (address %#llx)", (unsigned long long)a); return; }
+    if (fe10_win && a >= fe10_win && a - fe10_win < 0x100000000ull)
+        snprintf(b, n, "a bad game pointer: Wii address %#x is not mapped (garbage or uninitialised 32-bit value used as a pointer)",
+                 (unsigned)(a - fe10_win));
+    else if ((a >> 32) == 0)
+        snprintf(b, n, "a 32-bit value %#llx used directly as a host pointer (missing window base / truncated pointer)",
+                 (unsigned long long)a);
+    else if ((a >> 32) == 0xFFFFFFFFu)
+        snprintf(b, n, "a sign-extended 32-bit value %#llx used as a pointer", (unsigned long long)a);
+    else
+        snprintf(b, n, "an invalid host pointer %#llx", (unsigned long long)a);
+}
+
+FILE* openReport(char* dir, size_t n) {
+    if (!gReady || gReports >= 30) return nullptr;
+    std::error_code ec;
+    fs::create_directories(gDir, ec);
+    for (int k = 0; k < 100; k++) {
+        snprintf(dir, n, "%s\\%s_%d", gDir, gSession, ++gReports);
+        if (_mkdir(dir) != 0) continue;
+        char p[1200];
+        snprintf(p, sizeof p, "%s\\report.txt", dir);
+        FILE* f = fopen(p, "wb");
+        if (f) return f;
+    }
+    return nullptr;
+}
+
+void dumpMem1(const char* dir) {
+    if (!fe10_win) return;
+    char p[1200];
+    snprintf(p, sizeof p, "%s\\mem1.bin", dir);
+    FILE* f = fopen(p, "wb");
+    if (!f) return;
+    const uint8_t* base = (const uint8_t*)(fe10_win + 0x80000000u);
+    const size_t total = 0x01800000u;
+    uint8_t zero[4096]{};
+    for (size_t off = 0; off < total; off += sizeof zero) {
+        uint8_t buf[4096];
+        if (safeRead((uintptr_t)(base + off), buf, sizeof buf)) fwrite(buf, 1, sizeof buf, f);
+        else fwrite(zero, 1, sizeof zero, f);
+    }
+    fclose(f);
+}
+
+void copyExtras(const char* dir) {
+    std::error_code ec;
+    if (gNand[0] && fs::is_directory(gNand, ec)) {
+        fs::copy(gNand, fs::path(dir) / "nand",
+                 fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+    }
+    fs::path ini = fs::path(gUser) / "settings.ini";
+    if (fs::is_regular_file(ini, ec)) {
+        fs::copy_file(ini, fs::path(dir) / "settings.ini", fs::copy_options::overwrite_existing, ec);
+    }
+}
+
+void writeReport(FILE* f, int sig, const EXCEPTION_RECORD* er, const CONTEXT* c, const char* what, const char* outcome) {
+    DWORD exCode = er ? er->ExceptionCode : (DWORD)sig;
+    uintptr_t faultAddr = 0;
+    if (er) {
+        if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
+            faultAddr = (uintptr_t)er->ExceptionInformation[1];
+        else
+            faultAddr = (uintptr_t)er->ExceptionAddress;
+    }
+#if defined(_M_X64) || defined(__x86_64__)
+    uintptr_t pc = c ? (uintptr_t)c->Rip : (er ? (uintptr_t)er->ExceptionAddress : 0);
+#else
+    uintptr_t pc = er ? (uintptr_t)er->ExceptionAddress : 0;
+#endif
+    fprintf(f, "Fire Emblem: Radiant Dawn (native port, Win64) - crash report\n");
+    fprintf(f, "=============================================================\n\n");
+    fprintf(f, "What happened: %s\n", what);
+    fprintf(f, "Outcome:       %s\n\n", outcome);
+    fprintf(f, "Signal/Code:   %#lx (%s), fault address %#llx\n",
+            (unsigned long)exCode, excName((int)exCode), (unsigned long long)faultAddr);
+    fprintf(f, "PC:            %#llx\n", (unsigned long long)pc);
+    fprintf(f, "Program:       %s\n", gExe);
+    struct stat st;
+    if (gExe[0] && stat(gExe, &st) == 0)
+        fprintf(f, "Build time:    %lld (unix time of the executable)\n", (long long)st.st_mtime);
+    fprintf(f, "Session:       started %s, %lld s ago\n\n", gSession, (long long)(time(nullptr) - gStart));
+
+    fprintf(f, "Game state\n----------\n");
+    uint8_t gd[0x16]{};
+    if (safeRead((uintptr_t)lbl_803CAB38, gd, sizeof gd)) {
+        int16_t turn = 0;
+        memcpy(&turn, gd + 0x12, 2);
+        fprintf(f, "frame %d, chapter id %u, turn %d, phase %u (0 player, 1 enemy, 2 other)\n",
+                gFrame.load(), gd[0x10], (int)turn, gd[0x11]);
+    } else {
+        fprintf(f, "frame %d (GameData not readable)\n", gFrame.load());
+    }
+    if (fe10_last_proc) {
+        uint32_t scr = 0;
+        safeRead((uintptr_t)fe10_last_proc, &scr, 4);
+        fprintf(f, "last process callback: proc %p script %#x fn %#x\n", fe10_last_proc, scr, fe10_last_fn);
+    }
+    fprintf(f, "recovered faults so far this session: %d sites, %lu skipped accesses\n\n",
+            gRecovered.load(), gSkipped.load());
+
+    fprintf(f, "Handler backtrace\n-----------------\n");
+    void* bt[64];
+    USHORT nb = CaptureStackBackTrace(0, 64, bt, nullptr);
+    for (USHORT i = 0; i < nb; i++) fprintf(f, "  #%-2u %p\n", (unsigned)i, bt[i]);
+
+#if defined(_M_X64) || defined(__x86_64__)
+    if (c) {
+        fprintf(f, "\nRegisters\n---------\n");
+        fprintf(f, "rip %016llx rsp %016llx rbp %016llx efl %08lx\n",
+                (unsigned long long)c->Rip, (unsigned long long)c->Rsp, (unsigned long long)c->Rbp, (unsigned long)c->EFlags);
+        fprintf(f, "rax %016llx rbx %016llx rcx %016llx rdx %016llx\n",
+                (unsigned long long)c->Rax, (unsigned long long)c->Rbx, (unsigned long long)c->Rcx, (unsigned long long)c->Rdx);
+        fprintf(f, "rsi %016llx rdi %016llx r8  %016llx r9  %016llx\n",
+                (unsigned long long)c->Rsi, (unsigned long long)c->Rdi, (unsigned long long)c->R8, (unsigned long long)c->R9);
+        fprintf(f, "r10 %016llx r11 %016llx r12 %016llx r13 %016llx\n",
+                (unsigned long long)c->R10, (unsigned long long)c->R11, (unsigned long long)c->R12, (unsigned long long)c->R13);
+        fprintf(f, "r14 %016llx r15 %016llx\n",
+                (unsigned long long)c->R14, (unsigned long long)c->R15);
+    }
+#endif
+    fprintf(f, "window base %#llx\n", (unsigned long long)fe10_win);
+}
+}  // namespace
+
+extern "C" {
+
+void fe10_crash_init(void) {
+    gStart = time(nullptr);
+    struct tm tmv{};
+    localtime_s(&tmv, &gStart);
+    strftime(gSession, sizeof gSession, "%Y-%m-%d_%H-%M-%S", &tmv);
+    snprintf(gUser, sizeof gUser, "%s", fe10_user_dir());
+    snprintf(gDir, sizeof gDir, "%s\\crash_reports", gUser);
+    const char* nd = getenv("FE10_NAND_DIR");
+    if (nd && *nd) snprintf(gNand, sizeof gNand, "%s", nd);
+    else snprintf(gNand, sizeof gNand, "%s\\nand", gUser);
+    if (!GetModuleFileNameA(nullptr, gExe, sizeof gExe)) gExe[0] = 0;
+    static const char* const autoVars[] = {"FE10_BOT", "FE10_OFFSCREEN", "FE10_FAST", "FE10_HEADLESS", "FE10_AUTOPRESS", "FE10_INPUT_SIM",
+                                           "FE10_QUIT_FRAME", "FE10_CLOSE_FRAME", "FE10_VPAD_PRESS", "FE10_MOUSE_SIM", "FE10_TOUCH_SIM",
+                                           "FE10_STATEDUMP_AT", "FE10_SHOT", "FE10_SET_AT", "FE10_TEX_FLIP"};
+    gInteractive = true;
+    for (const char* v : autoVars)
+        if (getenv(v)) gInteractive = false;
+    if (const char* e = getenv("FE10_CRASH_DIALOG")) gInteractive = atoi(e) != 0;
+    gAutoContinue = getenv("FE10_CRASH_CONTINUE") && atoi(getenv("FE10_CRASH_CONTINUE"));
+    gReady = true;
+}
+
+__attribute__((noinline)) void fe10_crash_test(const char* kind) {
+    volatile uint32_t* bad = (volatile uint32_t*)(fe10_win + 0x4FC0B780u);
+    fprintf(stderr, "fe10: crash test '%s'\n", kind);
+    if (!strcmp(kind, "read")) fprintf(stderr, "fe10: crash test read gave %u\n", *bad);
+    else if (!strcmp(kind, "write")) *bad = 1;
+    else if (!strcmp(kind, "null")) {
+        static volatile uintptr_t zero;
+        fprintf(stderr, "fe10: crash test null read gave %u\n", *(volatile uint32_t*)zero);
+    }
+    else if (!strcmp(kind, "call")) fprintf(stderr, "fe10: crash test call gave %d\n", ((int (*)(void))(uintptr_t)bad)());
+    else if (!strcmp(kind, "abort")) abort();
+    fprintf(stderr, "fe10: crash test '%s' continued\n", kind);
+}
+
+void fe10_crash_frame(int frame) {
+    gFrame.store(frame, std::memory_order_relaxed);
+    static const char* t = getenv("FE10_CRASH_TEST");
+    if (t && atoi(t) == frame && strchr(t, ':')) fe10_crash_test(strchr(t, ':') + 1);
+}
+
+int fe10_crash_try_continue(int sig, void* si, void* uc) {
+    (void)sig; (void)si; (void)uc;
+    return 0;
+}
+
+void fe10_crash_fatal(int sig, void* si, void* uc) {
+    if (!gReady) return;
+    if (tDepth) {
+        fprintf(stderr, "fe10: crash: second fault while writing the report\n");
+        _exit(128 + (sig & 0x7F));
+    }
+    tDepth++;
+    std::lock_guard<std::mutex> lk(gCrashMu);
+    const EXCEPTION_RECORD* er = (const EXCEPTION_RECORD*)si;
+    const CONTEXT* c = (const CONTEXT*)uc;
+    DWORD exCode = er ? er->ExceptionCode : (DWORD)sig;
+    uintptr_t faultAddr = 0;
+    if (er) {
+        if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
+            faultAddr = (uintptr_t)er->ExceptionInformation[1];
+        else
+            faultAddr = (uintptr_t)er->ExceptionAddress;
+    }
+#if defined(_M_X64) || defined(__x86_64__)
+    uintptr_t pc = c ? (uintptr_t)c->Rip : (er ? (uintptr_t)er->ExceptionAddress : 0);
+#else
+    uintptr_t pc = er ? (uintptr_t)er->ExceptionAddress : 0;
+#endif
+    char what[512], cls[300];
+    classify(cls, sizeof cls, sig, faultAddr, pc, exCode);
+    snprintf(what, sizeof what, "%s at %#llx", cls, (unsigned long long)pc);
+    char dir[1100] = "";
+    FILE* f = openReport(dir, sizeof dir);
+    if (f) {
+        writeReport(f, sig, er, c, what, "fatal: the game was closed");
+        fclose(f);
+        if (gInteractive) {
+            dumpMem1(dir);
+            copyExtras(dir);
+        }
+        snprintf(gLastReport, sizeof gLastReport, "%s", dir);
+    }
+    fprintf(stderr, "fe10: crash report: %s\n", dir[0] ? dir : "not written");
+    fflush(stderr);
+    if (gInteractive) {
+        char msg[1600];
+        snprintf(msg, sizeof msg,
+                 "The game ran into an error it cannot recover from and has to close:\n%s.\n\n"
+                 "A crash report was saved to:\n%s\n\n"
+                 "Open the crash report folder in Explorer?",
+                 what, dir[0] ? dir : "(could not be written)");
+        if (MessageBoxA(nullptr, msg, "Radiant Dawn has crashed", MB_YESNO | MB_ICONERROR) == IDYES && dir[0]) {
+            HMODULE sh = LoadLibraryA("shell32.dll");
+            if (sh) {
+                using ShellExecFn = HINSTANCE(WINAPI*)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
+                auto pExec = (ShellExecFn)GetProcAddress(sh, "ShellExecuteA");
+                if (pExec) pExec(nullptr, "open", dir, nullptr, nullptr, SW_SHOWNORMAL);
+            }
+        }
+    }
+}
+
+int fe10_crash_recovered(void) { return gRecovered.load(); }
+unsigned long fe10_crash_skipped(void) { return gSkipped.load(); }
+int fe10_crash_new_frame(void) { return gNewAt.load(); }
+int fe10_crash_frame_now(void) { return gFrame.load(); }
+const char* fe10_crash_last_report(void) { return gLastReport; }
+
+int fe10_crash_dialog_main(int argc, char** argv) {
+    if (argc < 6) return 2;
+    bool fatal = !strcmp(argv[2], "fatal");
+    int r = MessageBoxA(nullptr, argv[4], argv[3], (fatal ? MB_YESNO : MB_OKCANCEL) | MB_ICONERROR);
+    bool first = (r == IDYES || r == IDOK);
+    if (!fatal) {
+        printf("%s", first ? "Continue" : "Quit");
+        fflush(stdout);
+    }
+    if (fatal && first && argv[5][0]) {
+        HMODULE sh = LoadLibraryA("shell32.dll");
+        if (sh) {
+            using ShellExecFn = HINSTANCE(WINAPI*)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
+            auto pExec = (ShellExecFn)GetProcAddress(sh, "ShellExecuteA");
+            if (pExec) pExec(nullptr, "open", argv[5], nullptr, nullptr, SW_SHOWNORMAL);
+        }
+    }
+    return 0;
+}
+
+}  // extern "C"
+
+#else  /* !_WIN32 */
+
 #include <atomic>
 #include <errno.h>
 #include <fcntl.h>
@@ -663,3 +1018,4 @@ int fe10_crash_dialog_main(int argc, char** argv) {
     return 0;
 }
 }
+#endif  /* !_WIN32 */

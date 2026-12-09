@@ -6,7 +6,7 @@
 #include "game/helpbar.h"
 
 #if TARGET_PC
-extern "C" char fe10_vt_infopanel[] __asm__("_lbl_8038E070");
+extern "C" char fe10_vt_infopanel[] FE10_ASM_SYM("lbl_8038E070");
 #endif
 /* 0x48 panel: HbWidget plus two pointers; its constructor calls slot 9 (vtable +0x2C). */
 #if TARGET_PC

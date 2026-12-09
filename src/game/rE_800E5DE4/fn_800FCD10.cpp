@@ -103,7 +103,7 @@ extern double fn_80295940(double);
 extern f32 fn_8001EF44(f32, f32, int, int);
 extern f32 fn_8001EF30(f32, f32, f32, f32);
 #if TARGET_PC   /* returns the colour packed r<<24|g<<16|b<<8|a (fn_80175E7C_b.cpp) */
-extern u32 fe10_lerp_rgba(GXColor, GXColor, f32) __asm__("_fn_80175E7C");
+extern u32 fe10_lerp_rgba(GXColor, GXColor, f32) FE10_ASM_SYM("fn_80175E7C");
 static inline GXColor fn_80175E7C(GXColor a, GXColor b, f32 t) {
     u32 v = fe10_lerp_rgba(a, b, t);
     GXColor c = {(u8)(v >> 24), (u8)(v >> 16), (u8)(v >> 8), (u8)v};

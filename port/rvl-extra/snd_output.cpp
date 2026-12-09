@@ -24,6 +24,19 @@
 #if defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #include <TargetConditionals.h>
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <mmreg.h>
+#include <mmsystem.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+#include <condition_variable>
 #endif
 
 #include "fe10/host.h"
@@ -256,11 +269,263 @@ bool openDevice() {
     if (AudioOutputUnitStart(gUnit) != noErr) return false;
     return true;
 }
-#else
+#endif
+std::atomic<bool> gQuit{false};
+
+#if defined(_WIN32)
+const char* gWinBackend = "none";
+
+void drainRingF32(float* out, uint32_t frames) {
+    if (gFastMute.load()) {
+        memset(out, 0, (size_t)frames * 8);
+        gRd.store(gWr.load(std::memory_order_acquire), std::memory_order_release);
+        return;
+    }
+    size_t have = ringFill();
+    size_t r = gRd.load(std::memory_order_relaxed);
+    for (uint32_t i = 0; i < frames; i++) {
+        if (i < have) {
+            size_t k = (r + i) % kRingFrames;
+            out[2 * i] = gRing[2 * k];
+            out[2 * i + 1] = gRing[2 * k + 1];
+        } else {
+            out[2 * i] = out[2 * i + 1] = 0.0f;
+        }
+    }
+    gRd.store(r + std::min<size_t>(have, frames), std::memory_order_release);
+}
+
+void drainRingS16(int16_t* out, uint32_t frames) {
+    if (gFastMute.load()) {
+        memset(out, 0, (size_t)frames * 4);
+        gRd.store(gWr.load(std::memory_order_acquire), std::memory_order_release);
+        return;
+    }
+    size_t have = ringFill();
+    size_t r = gRd.load(std::memory_order_relaxed);
+    for (uint32_t i = 0; i < frames; i++) {
+        if (i < have) {
+            size_t k = (r + i) % kRingFrames;
+            float l = gRing[2 * k], ri = gRing[2 * k + 1];
+            if (l > 1.0f) l = 1.0f; else if (l < -1.0f) l = -1.0f;
+            if (ri > 1.0f) ri = 1.0f; else if (ri < -1.0f) ri = -1.0f;
+            out[2 * i] = (int16_t)lrintf(l * 32767.0f);
+            out[2 * i + 1] = (int16_t)lrintf(ri * 32767.0f);
+        } else {
+            out[2 * i] = out[2 * i + 1] = 0;
+        }
+    }
+    gRd.store(r + std::min<size_t>(have, frames), std::memory_order_release);
+}
+
+#ifndef AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+#define AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM 0x80000000u
+#endif
+#ifndef AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY
+#define AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY 0x08000000u
+#endif
+
+static const GUID kCLSID_MMDeviceEnumerator = {
+    0xBCDE0395, 0xE52F, 0x467C, {0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E}};
+static const GUID kIID_IMMDeviceEnumerator = {
+    0xA95664D2, 0x9614, 0x4F35, {0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6}};
+static const GUID kIID_IAudioClient = {
+    0x1CB9AD4C, 0xDBFA, 0x4C32, {0xB1, 0x78, 0xC2, 0xF5, 0x68, 0xA7, 0x03, 0xB2}};
+static const GUID kIID_IAudioRenderClient = {
+    0xF294ACFC, 0x3146, 0x4483, {0xA7, 0xBF, 0xAD, 0xDC, 0xA7, 0xC2, 0x60, 0xE2}};
+
+bool openWasapi() {
+    HMODULE ole = LoadLibraryA("ole32.dll");
+    if (!ole) return false;
+    using CoInitExFn = HRESULT(WINAPI*)(LPVOID, DWORD);
+    using CoCreateFn = HRESULT(WINAPI*)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
+    using CoUninitFn = void(WINAPI*)(void);
+    auto pCoInitEx = (CoInitExFn)GetProcAddress(ole, "CoInitializeEx");
+    auto pCoCreate = (CoCreateFn)GetProcAddress(ole, "CoCreateInstance");
+    auto pCoUninit = (CoUninitFn)GetProcAddress(ole, "CoUninitialize");
+    if (!pCoInitEx || !pCoCreate || !pCoUninit) return false;
+
+    std::mutex mu;
+    std::condition_variable cv;
+    bool ready = false;
+    bool ok = false;
+
+    std::thread([pCoInitEx, pCoCreate, pCoUninit, &mu, &cv, &ready, &ok]() {
+        HRESULT hrCo = pCoInitEx(nullptr, COINIT_MULTITHREADED);
+        bool didCo = SUCCEEDED(hrCo);
+        IMMDeviceEnumerator* en = nullptr;
+        IMMDevice* dev = nullptr;
+        IAudioClient* client = nullptr;
+        IAudioRenderClient* rc = nullptr;
+        HANDLE ev = nullptr;
+        UINT32 bufFrames = 0;
+        bool useEvent = false;
+
+        auto cleanup = [&]() {
+            if (client) client->Stop();
+            if (rc) rc->Release();
+            if (client) client->Release();
+            if (dev) dev->Release();
+            if (en) en->Release();
+            if (ev) CloseHandle(ev);
+            if (didCo) pCoUninit();
+        };
+
+        HRESULT hr = pCoCreate(kCLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, kIID_IMMDeviceEnumerator, (void**)&en);
+        if (SUCCEEDED(hr) && en) hr = en->GetDefaultAudioEndpoint(eRender, eConsole, &dev);
+        if (SUCCEEDED(hr) && dev) hr = dev->Activate(kIID_IAudioClient, CLSCTX_ALL, nullptr, (void**)&client);
+        if (SUCCEEDED(hr) && client) {
+            WAVEFORMATEX fmt{};
+            fmt.wFormatTag = WAVE_FORMAT_IEEE_FLOAT;
+            fmt.nChannels = 2;
+            fmt.nSamplesPerSec = snd::kRate;
+            fmt.wBitsPerSample = 32;
+            fmt.nBlockAlign = fmt.nChannels * (fmt.wBitsPerSample / 8);
+            fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
+            fmt.cbSize = 0;
+
+            REFERENCE_TIME dur = 400000; /* 40 ms in 100 ns units */
+            DWORD flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            ev = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+            if (ev) {
+                hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags | AUDCLNT_STREAMFLAGS_EVENTCALLBACK, dur, 0, &fmt, nullptr);
+                if (SUCCEEDED(hr) && SUCCEEDED(client->SetEventHandle(ev))) {
+                    useEvent = true;
+                } else {
+                    /* fall back to polling mode on drivers that dislike event+autoconvert */
+                    client->Release();
+                    client = nullptr;
+                    if (SUCCEEDED(dev->Activate(kIID_IAudioClient, CLSCTX_ALL, nullptr, (void**)&client)) && client) {
+                        hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, dur, 0, &fmt, nullptr);
+                    } else {
+                        hr = E_FAIL;
+                    }
+                }
+            } else {
+                hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, dur, 0, &fmt, nullptr);
+            }
+            if (SUCCEEDED(hr)) hr = client->GetBufferSize(&bufFrames);
+            if (SUCCEEDED(hr)) hr = client->GetService(kIID_IAudioRenderClient, (void**)&rc);
+            if (SUCCEEDED(hr) && rc && bufFrames > 0) {
+                BYTE* dst = nullptr;
+                if (SUCCEEDED(rc->GetBuffer(bufFrames, &dst)) && dst) {
+                    memset(dst, 0, (size_t)bufFrames * 8);
+                    rc->ReleaseBuffer(bufFrames, 0);
+                }
+                hr = client->Start();
+            }
+        }
+
+        bool started = SUCCEEDED(hr) && client && rc && bufFrames > 0;
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            ok = started;
+            ready = true;
+        }
+        cv.notify_one();
+
+        if (!started) {
+            cleanup();
+            return;
+        }
+
+        while (!gQuit.load()) {
+            if (useEvent && ev) {
+                WaitForSingleObject(ev, 20);
+            } else {
+                Sleep(4);
+            }
+            if (gQuit.load()) break;
+            UINT32 pad = 0;
+            if (FAILED(client->GetCurrentPadding(&pad))) break;
+            UINT32 avail = bufFrames > pad ? bufFrames - pad : 0;
+            if (avail == 0) continue;
+            BYTE* dst = nullptr;
+            if (SUCCEEDED(rc->GetBuffer(avail, &dst)) && dst) {
+                drainRingF32((float*)dst, avail);
+                rc->ReleaseBuffer(avail, 0);
+            }
+        }
+        cleanup();
+    }).detach();
+
+    std::unique_lock<std::mutex> lk(mu);
+    cv.wait(lk, [&]() { return ready; });
+    if (ok) gWinBackend = "WASAPI 32 kHz";
+    return ok;
+}
+
+bool openWaveOut() {
+    HMODULE winmm = LoadLibraryA("winmm.dll");
+    if (!winmm) return false;
+    using OpenFn = MMRESULT(WINAPI*)(LPHWAVEOUT, UINT, LPCWAVEFORMATEX, DWORD_PTR, DWORD_PTR, DWORD);
+    using PrepFn = MMRESULT(WINAPI*)(HWAVEOUT, LPWAVEHDR, UINT);
+    using WriteFn = MMRESULT(WINAPI*)(HWAVEOUT, LPWAVEHDR, UINT);
+    using UnprepFn = MMRESULT(WINAPI*)(HWAVEOUT, LPWAVEHDR, UINT);
+    using ResetFn = MMRESULT(WINAPI*)(HWAVEOUT);
+    using CloseFn = MMRESULT(WINAPI*)(HWAVEOUT);
+    auto pOpen = (OpenFn)GetProcAddress(winmm, "waveOutOpen");
+    auto pPrep = (PrepFn)GetProcAddress(winmm, "waveOutPrepareHeader");
+    auto pWrite = (WriteFn)GetProcAddress(winmm, "waveOutWrite");
+    auto pUnprep = (UnprepFn)GetProcAddress(winmm, "waveOutUnprepareHeader");
+    auto pReset = (ResetFn)GetProcAddress(winmm, "waveOutReset");
+    auto pClose = (CloseFn)GetProcAddress(winmm, "waveOutClose");
+    if (!pOpen || !pPrep || !pWrite || !pUnprep || !pReset || !pClose) return false;
+
+    HANDLE ev = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+    if (!ev) return false;
+    WAVEFORMATEX fmt{};
+    fmt.wFormatTag = WAVE_FORMAT_PCM;
+    fmt.nChannels = 2;
+    fmt.nSamplesPerSec = snd::kRate;
+    fmt.wBitsPerSample = 16;
+    fmt.nBlockAlign = 4;
+    fmt.nAvgBytesPerSec = snd::kRate * 4;
+    HWAVEOUT hwo = nullptr;
+    if (pOpen(&hwo, WAVE_MAPPER, &fmt, (DWORD_PTR)ev, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR || !hwo) {
+        CloseHandle(ev);
+        return false;
+    }
+
+    std::thread([hwo, ev, pPrep, pWrite, pUnprep, pReset, pClose]() {
+        constexpr int kNumBufs = 4;
+        constexpr uint32_t kBufFrames = 320; /* 10 ms at 32 kHz */
+        std::vector<int16_t> pcm(kNumBufs * kBufFrames * 2, 0);
+        WAVEHDR hdrs[kNumBufs]{};
+        for (int i = 0; i < kNumBufs; i++) {
+            hdrs[i].lpData = (LPSTR)&pcm[(size_t)i * kBufFrames * 2];
+            hdrs[i].dwBufferLength = kBufFrames * 4;
+            pPrep(hwo, &hdrs[i], sizeof(WAVEHDR));
+            pWrite(hwo, &hdrs[i], sizeof(WAVEHDR));
+        }
+        while (!gQuit.load()) {
+            WaitForSingleObject(ev, 20);
+            if (gQuit.load()) break;
+            for (int i = 0; i < kNumBufs; i++) {
+                if (hdrs[i].dwFlags & WHDR_DONE) {
+                    drainRingS16(&pcm[(size_t)i * kBufFrames * 2], kBufFrames);
+                    pWrite(hwo, &hdrs[i], sizeof(WAVEHDR));
+                }
+            }
+        }
+        pReset(hwo);
+        for (int i = 0; i < kNumBufs; i++) pUnprep(hwo, &hdrs[i], sizeof(WAVEHDR));
+        pClose(hwo);
+        CloseHandle(ev);
+    }).detach();
+
+    gWinBackend = "waveOut 32 kHz";
+    return true;
+}
+
+bool openDevice() {
+    if (openWasapi()) return true;
+    return openWaveOut();
+}
+#elif !defined(__APPLE__)
 bool openDevice() { return false; }
 #endif
 
-std::atomic<bool> gQuit{false};
 void onExit() {
     gQuit.store(true);
 #if defined(__APPLE__)
@@ -335,8 +600,16 @@ void fe10_snd_output_start(void) {
     const char* o = getenv("FE10_SND_OUT");
     gDevice = !(o && strcmp(o, "null") == 0) && openDevice();
     atexit(onExit);
+#if defined(__APPLE__)
     fprintf(stderr, "fe10-snd: output %s%s\n", gDevice ? "CoreAudio 32 kHz" : "none (real-time null)",
             gWav ? ", WAV copy" : "");
+#elif defined(_WIN32)
+    fprintf(stderr, "fe10-snd: output %s%s\n", gDevice ? gWinBackend : "none (real-time null)",
+            gWav ? ", WAV copy" : "");
+#else
+    fprintf(stderr, "fe10-snd: output %s%s\n", gDevice ? "device 32 kHz" : "none (real-time null)",
+            gWav ? ", WAV copy" : "");
+#endif
     std::thread(mixerThread).detach();
 }
 

@@ -59,16 +59,22 @@ static inline u16 rnd(void)
 }
 
 #if TARGET_PC   /* FE10_TRACE_RNG=1: every chance roll with its caller (docs/port/MODS.md "Level-ups") */
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 static void trng(const char* f, void* ra, int v) {
     static int on = -1;
     if (on < 0) on = getenv("FE10_TRACE_RNG") != NULL;
     if (!on) return;
+#ifndef _WIN32
     Dl_info di;
     const char* n = dladdr(ra, &di) && di.dli_sname ? di.dli_sname : "?";
     fprintf(stderr, "RNG %s(%d) from %s+%ld\n", f, v, n, (long)((char*)ra - (char*)di.dli_saddr));
+#else
+    fprintf(stderr, "RNG %s(%d) from %p\n", f, v, ra);
+#endif
 }
 #define TR(f, v) trng(f, __builtin_return_address(0), v)
 #endif

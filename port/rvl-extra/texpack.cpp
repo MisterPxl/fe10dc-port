@@ -18,14 +18,27 @@
 
    Only libSystem (no Objective-C, no Aurora): the host link stubs unknown external names. */
 #include <errno.h>
-#include <fcntl.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#include <shlobj.h>
+#include <shellapi.h>
+#else
+#include <fcntl.h>
+#include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 #include <atomic>
 #include <filesystem>
@@ -36,11 +49,81 @@
 
 #include "fe10/mods.h"
 
+#ifndef _WIN32
 extern char** environ;
+#endif
 
 namespace {
 namespace fs = std::filesystem;
 
+#ifdef _WIN32
+std::string quoteArg(const std::string& a) {
+    if (!a.empty() && a.find_first_of(" \t\n\v\"") == std::string::npos) return a;
+    std::string o = "\"";
+    for (size_t i = 0; i < a.size(); i++) {
+        size_t bs = 0;
+        while (i < a.size() && a[i] == '\\') { bs++; i++; }
+        if (i == a.size()) o.append(bs * 2, '\\');
+        else if (a[i] == '"') { o.append(bs * 2 + 1, '\\'); o.push_back('"'); }
+        else { o.append(bs, '\\'); o.push_back(a[i]); }
+    }
+    o.push_back('"');
+    return o;
+}
+
+int run(const std::vector<std::string>& args, std::string* out) {
+    if (args.empty()) return -1;
+    std::string cmd;
+    for (size_t i = 0; i < args.size(); i++) {
+        if (i) cmd.push_back(' ');
+        cmd += quoteArg(args[i]);
+    }
+    HANDLE rPipe = nullptr, wPipe = nullptr, nul = nullptr;
+    STARTUPINFOA si{};
+    si.cb = sizeof(si);
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    nul = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+    if (out) {
+        if (!CreatePipe(&rPipe, &wPipe, &sa, 0)) {
+            if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+            return -1;
+        }
+        SetHandleInformation(rPipe, HANDLE_FLAG_INHERIT, 0);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = wPipe;
+        si.hStdError = nul != INVALID_HANDLE_VALUE ? nul : wPipe;
+    } else if (nul != INVALID_HANDLE_VALUE) {
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = nul;
+        si.hStdError = nul;
+    }
+    PROCESS_INFORMATION pi{};
+    std::vector<char> cmdBuf(cmd.begin(), cmd.end());
+    cmdBuf.push_back('\0');
+    BOOL ok = CreateProcessA(nullptr, cmdBuf.data(), nullptr, nullptr, TRUE,
+                             CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    if (wPipe) CloseHandle(wPipe);
+    if (nul && nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    if (!ok) {
+        if (rPipe) CloseHandle(rPipe);
+        return -1;
+    }
+    if (out && rPipe) {
+        char buf[4096];
+        DWORD got = 0;
+        while (ReadFile(rPipe, buf, sizeof buf, &got, nullptr) && got > 0) out->append(buf, got);
+        CloseHandle(rPipe);
+    }
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+#else
 int run(const std::vector<std::string>& args, std::string* out) {
     std::vector<char*> av;
     for (auto& a : args) av.push_back(const_cast<char*>(a.c_str()));
@@ -73,6 +156,7 @@ int run(const std::vector<std::string>& args, std::string* out) {
     }
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
+#endif
 
 bool isTexName(const std::string& n) {
     if (n.compare(0, 5, "tex1_") != 0) return false;
@@ -92,7 +176,9 @@ size_t countTextures(const fs::path& root) {
 }
 std::string safeName(std::string s) {
     for (auto& c : s)
-        if (c == '/' || c == ':' || (unsigned char)c < 32) c = '_';
+        if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' ||
+            (unsigned char)c < 32)
+            c = '_';
     while (!s.empty() && (s[0] == '.' || s[0] == ' ')) s.erase(0, 1);
     return s.empty() ? std::string("texture-pack") : s;
 }
@@ -118,7 +204,10 @@ int fe10_texpack_install(const char* srcC, char* msg, size_t msgLen) {
         return 0;
     };
     std::string src = srcC ? srcC : "";
-    while (src.size() > 1 && src.back() == '/') src.pop_back();
+    while (src.size() > 1 && (src.back() == '/' || src.back() == '\\')) {
+        if (src.size() == 3 && src[1] == ':') break;
+        src.pop_back();
+    }
     std::error_code ec;
     if (src.empty() || !fs::exists(src, ec)) return fail("Not found: " + src);
     std::string mods = fe10_mods_dir();
@@ -139,10 +228,27 @@ int fe10_texpack_install(const char* srcC, char* msg, size_t msgLen) {
     if (zip) {
         fs::path x = tmp / "unzip";
         fs::create_directories(x, ec);
+#ifdef _WIN32
+        int uz = run({"tar.exe", "-xf", src, "-C", x.string()}, nullptr);
+        if (uz != 0) {
+            auto psEsc = [](std::string s) {
+                std::string r;
+                for (char c : s) { if (c == '\'') r += "''"; else r.push_back(c); }
+                return r;
+            };
+            std::string cmd = "Expand-Archive -LiteralPath '" + psEsc(src) + "' -DestinationPath '" + psEsc(x.string()) + "' -Force";
+            uz = run({"powershell.exe", "-NoProfile", "-Command", cmd}, nullptr);
+        }
+        if (uz != 0) {
+            fs::remove_all(tmp, ec);
+            return fail("The ZIP file could not be extracted.");
+        }
+#else
         if (run({"/usr/bin/ditto", "-x", "-k", src, x.string()}, nullptr) != 0) {
             fs::remove_all(tmp, ec);
             return fail("The ZIP file could not be extracted.");
         }
+#endif
         fs::remove_all(x / "__MACOSX", ec);
         packRoot = x;
         /* a ZIP usually holds one top folder: use it */
@@ -174,35 +280,58 @@ int fe10_texpack_install(const char* srcC, char* msg, size_t msgLen) {
         }
         rc = ec ? 1 : 0;
     } else if (modStyle) {
+#ifdef _WIN32
+        fs::create_directories(stage, ec);
+        fs::copy(packRoot, stage, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+        rc = ec ? 1 : 0;
+#else
         rc = run({"/bin/cp", "-cRL", packRoot.string(), stage.string()}, nullptr);
         if (rc != 0) rc = run({"/bin/cp", "-RL", packRoot.string(), stage.string()}, nullptr);
+#endif
     } else {
         fs::create_directories(stage, ec);
+#ifdef _WIN32
+        fs::create_directories(stage / "textures", ec);
+        fs::copy(packRoot, stage / "textures", fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+        rc = ec ? 1 : 0;
+#else
         rc = run({"/bin/cp", "-cRL", packRoot.string(), (stage / "textures").string()}, nullptr);
         if (rc != 0) rc = run({"/bin/cp", "-RL", packRoot.string(), (stage / "textures").string()}, nullptr);
+#endif
     }
     if (rc != 0 || !fs::is_directory(stage, ec)) {
         fs::remove_all(tmp, ec);
         return fail("Copying the pack failed (disk full?).");
     }
     if (!fs::exists(stage / "mod.ini", ec)) {
-        if (FILE* f = fopen((stage / "mod.ini").c_str(), "w")) {
+        if (FILE* f = fopen((stage / "mod.ini").string().c_str(), "w")) {
             fprintf(f, "[mod]\nname = %s\ndescription = HD texture pack added from %s (%zu textures)\ndefault = on\n",
-                    dest.filename().c_str(), fs::path(src).filename().c_str(), n);
+                    dest.filename().string().c_str(), fs::path(src).filename().string().c_str(), n);
             fclose(f);
         }
     }
     fs::rename(stage, dest, ec);
     fs::remove_all(tmp, ec);
     if (ec) return fail("Could not move the pack into " + dest.string() + ".");
-    snprintf(msg, msgLen, "Added \"%s\": %zu textures.", dest.filename().c_str(), n);
+    snprintf(msg, msgLen, "Added \"%s\": %zu textures.", dest.filename().string().c_str(), n);
     return (int)(n > 0x7fffffff ? 0x7fffffff : n);
 }
 
 void fe10_texpack_open_mods_dir(void) {
     std::error_code ec;
     fs::create_directories(fe10_mods_dir(), ec);
+#ifdef _WIN32
+    std::string dir = fe10_mods_dir();
+    std::thread([dir] {
+        HMODULE sh = LoadLibraryA("shell32.dll");
+        if (!sh) return;
+        using ShellExecFn = HINSTANCE(WINAPI*)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
+        auto pExec = (ShellExecFn)GetProcAddress(sh, "ShellExecuteA");
+        if (pExec) pExec(nullptr, "open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }).detach();
+#else
     std::thread([] { run({"/usr/bin/open", fe10_mods_dir()}, nullptr); }).detach();
+#endif
 }
 
 /* the mod menu's "Add texture pack...": dialog + install on a worker thread */
@@ -214,7 +343,60 @@ void fe10_texpack_pick_async(void) {
     }
     std::thread([] {
         std::string out;
-        int rc = run({"/usr/bin/osascript", "-e",
+        int rc = 0;
+#ifdef _WIN32
+        int choice = MessageBoxA(
+            nullptr,
+            "Add an HD texture pack (tex1_*.png / .dds, Dolphin format, for Fire Emblem: Radiant Dawn RFEE01).\n"
+            "It is copied into the mods folder.\n\n"
+            "Yes: Choose a Folder\n"
+            "No: Choose a .zip File\n"
+            "Cancel: Cancel",
+            "Radiant Dawn",
+            MB_YESNOCANCEL | MB_ICONINFORMATION);
+        if (choice == IDYES) {
+            HMODULE sh = LoadLibraryA("shell32.dll");
+            HMODULE ole = LoadLibraryA("ole32.dll");
+            if (sh) {
+                using BrowseFn = PIDLIST_ABSOLUTE(WINAPI*)(LPBROWSEINFOA);
+                using PathFn = BOOL(WINAPI*)(PCIDLIST_ABSOLUTE, LPSTR);
+                using FreeFn = void(WINAPI*)(LPVOID);
+                auto pBrowse = (BrowseFn)GetProcAddress(sh, "SHBrowseForFolderA");
+                auto pPath = (PathFn)GetProcAddress(sh, "SHGetPathFromIDListA");
+                auto pFree = ole ? (FreeFn)GetProcAddress(ole, "CoTaskMemFree") : nullptr;
+                if (pBrowse && pPath) {
+                    BROWSEINFOA bi{};
+                    bi.lpszTitle = "Choose the texture pack folder:";
+                    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+                    if (PIDLIST_ABSOLUTE pidl = pBrowse(&bi)) {
+                        char path[MAX_PATH] = "";
+                        if (pPath(pidl, path)) out = path;
+                        if (pFree) pFree(pidl);
+                    }
+                }
+            }
+        } else if (choice == IDNO) {
+            HMODULE cd = LoadLibraryA("comdlg32.dll");
+            if (cd) {
+                using OpenFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
+                auto pOpen = (OpenFn)GetProcAddress(cd, "GetOpenFileNameA");
+                if (pOpen) {
+                    char file[MAX_PATH] = "";
+                    OPENFILENAMEA ofn{};
+                    ofn.lStructSize = sizeof(ofn);
+                    ofn.lpstrFilter = "ZIP Archives (*.zip)\0*.zip\0All Files (*.*)\0*.*\0";
+                    ofn.lpstrFile = file;
+                    ofn.nMaxFile = sizeof(file);
+                    ofn.lpstrTitle = "Choose the texture pack ZIP file";
+                    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+                    if (pOpen(&ofn)) out = file;
+                }
+            }
+        } else {
+            rc = 1;
+        }
+#else
+        rc = run({"/usr/bin/osascript", "-e",
                       "set k to button returned of (display dialog \"Add an HD texture pack: a folder or a .zip file with "
                       "replacement textures (tex1_*.png / .dds, Dolphin format, for Fire Emblem: Radiant Dawn RFEE01). "
                       "It is copied into the mods folder.\" buttons {\"Cancel\", \"ZIP File...\", \"Folder...\"} "
@@ -226,6 +408,7 @@ void fe10_texpack_pick_async(void) {
                       "end if"},
                      &out);
         while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+#endif
         std::string status;
         if (rc != 0 || out.empty()) {
             status = "";

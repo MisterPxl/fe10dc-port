@@ -12,6 +12,13 @@
 #include <string>
 #include <sys/stat.h>
 #include <vector>
+#ifdef _WIN32
+#include <direct.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 struct Entry {
@@ -44,8 +51,14 @@ Entry* find(const std::string& sec, const std::string& key) {
 }
 std::string path() { return std::string(fe10_user_dir()) + "/settings.ini"; }
 void mkdirs(const std::string& p) {
-    for (size_t i = 1; i <= p.size(); i++)
+    for (size_t i = 1; i <= p.size(); i++) {
+#ifdef _WIN32
+        if (i == 2 && p.size() >= 2 && p[1] == ':') continue;
+        if (i == p.size() || p[i] == '/' || p[i] == '\\') _mkdir(p.substr(0, i).c_str());
+#else
         if (i == p.size() || p[i] == '/') mkdir(p.substr(0, i).c_str(), 0755);
+#endif
+    }
 }
 void loadLocked() {
     gLoaded = true;
@@ -75,10 +88,19 @@ void loadLocked() {
 extern "C" {
 const char* fe10_user_dir(void) {
     if (gDir.empty()) {
-        if (const char* d = getenv("FE10_USER_DIR")) gDir = d;
+        if (const char* d = getenv("FE10_USER_DIR"); d && *d) gDir = d;
         else {
+#ifdef _WIN32
+            const char* a = getenv("APPDATA");
+            if (a && *a) gDir = std::string(a) + "\\fe10_host";
+            else {
+                const char* u = getenv("USERPROFILE");
+                gDir = std::string(u && *u ? u : ".") + "\\fe10_host";
+            }
+#else
             const char* h = getenv("HOME");
             gDir = std::string(h ? h : ".") + "/Library/Application Support/fe10_host";
+#endif
         }
     }
     return gDir.c_str();
@@ -114,7 +136,11 @@ void fe10_settings_save(void) {
             if (e.section == s) fprintf(f, "%s = %s\n", e.key.c_str(), e.value.c_str());
     }
     fclose(f);
+#ifdef _WIN32
+    MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING);
+#else
     rename(tmp.c_str(), path().c_str());
+#endif
 }
 const char* fe10_setting(const char* full, const char* def) {
     std::lock_guard lk{gMu};

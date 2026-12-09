@@ -24,7 +24,11 @@ void fn_80006F20(u32* p);
 void* fn_801246A4(u8* u);
 u8* fn_800C6210(void* p, int a);
 }
+#if TARGET_PC
+inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
+#else
 inline void* operator new(unsigned long, void* p) { return p; }
+#endif
 
 #pragma pool_strings on
 struct W2a { u32 w[2]; };

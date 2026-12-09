@@ -132,7 +132,7 @@ static_assert(sizeof(Unit) == 0x3F0 && __builtin_offsetof(Unit, u390) == 0x390, 
 /* fn_80107864 (biorhythm bonus, 7 bytes) takes its result buffer as the first argument. Callers that
    declare it as returning a struct with a copy constructor would pass the buffer in x8 (AArch64
    indirect result), so they call it through this helper: `#define fn_80107864(s, b) FE10_BONUS7(Bonus, s, b)` */
-extern "C" void fe10_fn_80107864_raw(void* out, u8* skills, f32 bio) __asm__("_fn_80107864");
+extern "C" void fe10_fn_80107864_raw(void* out, u8* skills, f32 bio) FE10_ASM_SYM("fn_80107864");
 static inline const void* fe10_bonus7buf(u8* skills, f32 bio) {
     static u8 r[8];
     fe10_fn_80107864_raw(r, skills, bio);

@@ -344,4 +344,369 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         if (alert("This copy cannot be used", err, "Choose Again", "Quit", nullptr, true) != 0) exit(0);
     }
 }
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#include <shlobj.h>
+#include <bcrypt.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "fe10/mods.h"
+
+namespace {
+namespace fs = std::filesystem;
+const char kGameId[] = "RFEE01";
+const char kDolSha1[] = "d1b8deabfec5a96bf38945665ffe203867612c1c";   /* US Rev 1 main.dol */
+const double kNeedBytes = 3.2e9;                                       /* extracted disc + margin */
+
+bool isDir(const std::string& p) {
+    DWORD a = GetFileAttributesA(p.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+bool isFile(const std::string& p) {
+    DWORD a = GetFileAttributesA(p.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+std::string trimSlash(std::string s) {
+    while (s.size() > 1 && (s.back() == '/' || s.back() == '\\')) {
+        if (s.size() == 3 && s[1] == ':') break;
+        s.pop_back();
+    }
+    return s;
+}
+std::string parentOf(const std::string& p) {
+    std::string s = trimSlash(p);
+    size_t i = s.find_last_of("/\\");
+    return i == std::string::npos ? "." : i == 0 ? "/" : s.substr(0, i);
+}
+std::string baseOf(const std::string& p) {
+    std::string s = trimSlash(p);
+    size_t i = s.find_last_of("/\\");
+    return i == std::string::npos ? s : s.substr(i + 1);
+}
+
+bool automated() {
+    static const char* const vars[] = {"FE10_BOT", "FE10_OFFSCREEN", "FE10_FAST", "FE10_HEADLESS", "FE10_AUTOPRESS",
+                                       "FE10_QUIT_FRAME", "FE10_INPUT_SIM", "FE10_SHOT"};
+    for (const char* v : vars)
+        if (getenv(v)) return true;
+    return false;
+}
+
+std::string quoteArg(const std::string& a) {
+    if (!a.empty() && a.find_first_of(" \t\n\v\"") == std::string::npos) return a;
+    std::string o = "\"";
+    for (size_t i = 0; i < a.size(); i++) {
+        size_t bs = 0;
+        while (i < a.size() && a[i] == '\\') { bs++; i++; }
+        if (i == a.size()) {
+            o.append(bs * 2, '\\');
+        } else if (a[i] == '"') {
+            o.append(bs * 2 + 1, '\\');
+            o.push_back('"');
+        } else {
+            o.append(bs, '\\');
+            o.push_back(a[i]);
+        }
+    }
+    o.push_back('"');
+    return o;
+}
+
+int run(const std::vector<std::string>& args, std::string* out) {
+    if (args.empty()) return -1;
+    std::string cmd;
+    for (size_t i = 0; i < args.size(); i++) {
+        if (i) cmd.push_back(' ');
+        cmd += quoteArg(args[i]);
+    }
+    HANDLE rPipe = nullptr, wPipe = nullptr, nul = nullptr;
+    STARTUPINFOA si{};
+    si.cb = sizeof(si);
+    if (out) {
+        SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+        if (!CreatePipe(&rPipe, &wPipe, &sa, 0)) return -1;
+        SetHandleInformation(rPipe, HANDLE_FLAG_INHERIT, 0);
+        nul = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = wPipe;
+        si.hStdError = nul != INVALID_HANDLE_VALUE ? nul : wPipe;
+    }
+    PROCESS_INFORMATION pi{};
+    std::vector<char> cmdBuf(cmd.begin(), cmd.end());
+    cmdBuf.push_back('\0');
+    BOOL ok = CreateProcessA(nullptr, cmdBuf.data(), nullptr, nullptr, out != nullptr,
+                             CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    if (wPipe) CloseHandle(wPipe);
+    if (nul && nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+    if (!ok) {
+        if (rPipe) CloseHandle(rPipe);
+        return -1;
+    }
+    if (out && rPipe) {
+        char buf[4096];
+        DWORD got = 0;
+        while (ReadFile(rPipe, buf, sizeof buf, &got, nullptr) && got > 0) out->append(buf, got);
+        CloseHandle(rPipe);
+    }
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+
+std::string sha1File(const std::string& path) {
+    HMODULE bc = LoadLibraryA("bcrypt.dll");
+    if (!bc) return "";
+    using OpenAlgFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE*, LPCWSTR, LPCWSTR, ULONG);
+    using CloseAlgFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE, ULONG);
+    using CreateHashFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE*, PUCHAR, ULONG, PUCHAR, ULONG, ULONG);
+    using HashDataFn = NTSTATUS(WINAPI*)(BCRYPT_HASH_HANDLE, PUCHAR, ULONG, ULONG);
+    using FinishHashFn = NTSTATUS(WINAPI*)(BCRYPT_HASH_HANDLE, PUCHAR, ULONG, ULONG);
+    using DestroyHashFn = NTSTATUS(WINAPI*)(BCRYPT_HASH_HANDLE);
+    auto pOpen = (OpenAlgFn)GetProcAddress(bc, "BCryptOpenAlgorithmProvider");
+    auto pClose = (CloseAlgFn)GetProcAddress(bc, "BCryptCloseAlgorithmProvider");
+    auto pCreate = (CreateHashFn)GetProcAddress(bc, "BCryptCreateHash");
+    auto pData = (HashDataFn)GetProcAddress(bc, "BCryptHashData");
+    auto pFinish = (FinishHashFn)GetProcAddress(bc, "BCryptFinishHash");
+    auto pDestroy = (DestroyHashFn)GetProcAddress(bc, "BCryptDestroyHash");
+    if (!pOpen || !pClose || !pCreate || !pData || !pFinish || !pDestroy) return "";
+
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return "";
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    if (pOpen(&alg, BCRYPT_SHA1_ALGORITHM, nullptr, 0) < 0) { fclose(f); return ""; }
+    if (pCreate(alg, &hash, nullptr, 0, nullptr, 0, 0) < 0) { pClose(alg, 0); fclose(f); return ""; }
+    std::vector<unsigned char> buf(1 << 16);
+    size_t n;
+    while ((n = fread(buf.data(), 1, buf.size(), f)) > 0) pData(hash, buf.data(), (ULONG)n, 0);
+    fclose(f);
+    unsigned char d[20]{};
+    NTSTATUS st = pFinish(hash, d, sizeof d, 0);
+    pDestroy(hash);
+    pClose(alg, 0);
+    if (st < 0) return "";
+    char hex[41];
+    for (int i = 0; i < 20; i++) snprintf(hex + i * 2, 3, "%02x", d[i]);
+    return hex;
+}
+
+std::string regionText(const std::string& id) {
+    if (id.size() >= 4 && id.compare(0, 3, "RFE") == 0) {
+        switch (id[3]) {
+            case 'P': return "the European version (" + id + ")";
+            case 'J': return "the Japanese version (" + id + ")";
+            default: return "another version (" + id + ")";
+        }
+    }
+    return "not Fire Emblem: Radiant Dawn (game ID " + (id.empty() ? std::string("unknown") : id) + ")";
+}
+
+std::string checkTree(const std::string& root, bool full) {
+    std::string sys = root + "/sys";
+    if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
+        return "The folder does not look like an extracted Wii disc (it needs files/ and sys/ with boot.bin, fst.bin and main.dol).";
+    if (!full) return "";
+    char id[7] = {0};
+    if (FILE* f = fopen((sys + "/boot.bin").c_str(), "rb")) {
+        if (fread(id, 1, 6, f) != 6) id[0] = 0;
+        fclose(f);
+    }
+    if (strcmp(id, kGameId) != 0)
+        return "This is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
+    std::string h = sha1File(sys + "/main.dol");
+    if (!h.empty() && h != kDolSha1)
+        return "This is RFEE01, but its main.dol is not the one of revision 1 (SHA-1 " + h +
+               "). Only the US release revision 1 (\"Rev 1\") is supported; other revisions are not.";
+    return "";
+}
+
+std::string findTree(const std::string& dir) {
+    std::string d = trimSlash(dir);
+    std::vector<std::string> cands = {d, d + "/DATA", d + "/P-RFEE"};
+    std::string b = baseOf(d);
+    if (b == "files" || b == "sys") cands.push_back(parentOf(d));
+    for (auto& c : cands)
+        if (isDir(c + "/files") && isDir(c + "/sys")) return c;
+    return d;
+}
+
+std::string findDtk(const std::string& exeDir) {
+    if (const char* e = getenv("FE10_DTK"); e && *e) return e;
+    for (std::string c : {exeDir + "/dtk.exe", exeDir + "/../Helpers/dtk.exe", exeDir + "/dtk"})
+        if (isFile(c)) return c;
+    return "dtk.exe";
+}
+
+std::string choose(bool folder) {
+    if (folder) {
+        HMODULE sh = LoadLibraryA("shell32.dll");
+        HMODULE ole = LoadLibraryA("ole32.dll");
+        if (!sh) return "";
+        using BrowseFn = PIDLIST_ABSOLUTE(WINAPI*)(LPBROWSEINFOA);
+        using PathFn = BOOL(WINAPI*)(PCIDLIST_ABSOLUTE, LPSTR);
+        using FreeFn = void(WINAPI*)(LPVOID);
+        auto pBrowse = (BrowseFn)GetProcAddress(sh, "SHBrowseForFolderA");
+        auto pPath = (PathFn)GetProcAddress(sh, "SHGetPathFromIDListA");
+        auto pFree = ole ? (FreeFn)GetProcAddress(ole, "CoTaskMemFree") : nullptr;
+        if (!pBrowse || !pPath) return "";
+        BROWSEINFOA bi{};
+        bi.lpszTitle = "Choose the extracted Radiant Dawn disc (the folder with files and sys):";
+        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+        PIDLIST_ABSOLUTE pidl = pBrowse(&bi);
+        if (!pidl) return "";
+        char path[MAX_PATH] = "";
+        BOOL ok = pPath(pidl, path);
+        if (pFree) pFree(pidl);
+        return ok ? std::string(path) : std::string();
+    }
+    HMODULE cd = LoadLibraryA("comdlg32.dll");
+    if (!cd) return "";
+    using OpenFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
+    auto pOpen = (OpenFn)GetProcAddress(cd, "GetOpenFileNameA");
+    if (!pOpen) return "";
+    char file[MAX_PATH] = "";
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.lpstrFilter = "Wii Disc Images (*.wbfs;*.iso;*.rvz;*.wia;*.ciso;*.gcz)\0*.wbfs;*.iso;*.rvz;*.wia;*.ciso;*.gcz\0All Files (*.*)\0*.*\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = sizeof(file);
+    ofn.lpstrTitle = "Choose your Fire Emblem: Radiant Dawn disc image (US, RFEE01)";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    return pOpen(&ofn) ? std::string(file) : std::string();
+}
+
+void removeTree(const std::string& p) {
+    std::error_code ec;
+    fs::remove_all(p, ec);
+}
+
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk) {
+    std::string info;
+    int rc = run({dtk, "disc", "info", image}, &info);
+    if (rc == -1)
+        return "The disc tool (dtk.exe) could not be started. Place dtk.exe next to fe10_host.exe or set FE10_DTK.";
+    if (rc != 0) return "This file could not be read as a Wii disc image.";
+    std::string id, rev;
+    if (size_t i = info.find("Game ID: "); i != std::string::npos) id = info.substr(i + 9, 6);
+    if (size_t i = info.find("Revision "); i != std::string::npos) {
+        size_t e = info.find_first_of("\r\n", i);
+        rev = info.substr(i + 9, e == std::string::npos ? std::string::npos : e - i - 9);
+    }
+    if (id != kGameId)
+        return "This disc is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
+    if (rev != "1")
+        return "This is RFEE01 revision " + (rev.empty() ? std::string("?") : rev) +
+               ". Only the US release revision 1 (\"Rev 1\") is supported; other revisions are not.";
+    ULARGE_INTEGER avail{};
+    if (GetDiskFreeSpaceExA(user.c_str(), &avail, nullptr, nullptr) && (double)avail.QuadPart < kNeedBytes)
+        return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
+    std::string part = user + "/game.partial", dest = user + "/game";
+    removeTree(part);
+    fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), dest.c_str());
+    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr);
+    if (rc != 0) {
+        removeTree(part);
+        return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
+    }
+    std::string err = checkTree(part, true);
+    if (!err.empty()) {
+        removeTree(part);
+        return err;
+    }
+    removeTree(dest);
+    if (!MoveFileExA(part.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING))
+        return "Could not move the extracted files to " + dest + ".";
+    return "";
+}
+
+void remember(const std::string& root, const std::string& source) {
+    fe10_setting_set("game.root", root.c_str());
+    fe10_setting_set("game.source", source.c_str());
+    fe10_settings_save();
+}
+}  // namespace
+
+extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) {
+    static std::string files;
+    std::string user = userDir ? userDir : fe10_user_dir();
+    std::string dtk = findDtk(exeDir ? exeDir : ".");
+    std::string root = fe10_setting("game.root", "");
+    const char* disc = getenv("FE10_DISC");
+    if (!disc || !*disc) {
+        for (const std::string& r : {root, user + "/game"}) {
+            if (!r.empty() && checkTree(r, false).empty()) {
+                if (r != root) remember(r, fe10_setting("game.source", ""));
+                files = r + "/files";
+                return files.c_str();
+            }
+        }
+    }
+    bool ui = (!disc || !*disc) && !automated();
+    if (!ui && (!disc || !*disc)) {
+        fprintf(stderr, "fe10-setup: no game files configured; set FE10_DISC=<RFEE01 disc image or extracted folder> "
+                        "or start the app normally to choose them\n");
+        exit(1);
+    }
+    std::string msg =
+        "Radiant Dawn needs your own copy of Fire Emblem: Radiant Dawn for the Wii "
+        "(US version, game ID RFEE01, revision 1). No game data comes with this app.\n\n"
+        "Yes: Choose a disc image (.wbfs, .iso, .rvz, ...)\n"
+        "No: Choose an already extracted disc folder (files and sys)\n"
+        "Cancel: Quit\n\n"
+        "A disc image is extracted once to:\n" + user + "\\game";
+    for (;;) {
+        std::string src;
+        bool folder = false;
+        if (ui) {
+            int b = MessageBoxA(nullptr, msg.c_str(), "Welcome to Radiant Dawn", MB_YESNOCANCEL | MB_ICONINFORMATION);
+            if (b == IDCANCEL || b == 0) exit(0);
+            folder = (b == IDNO);
+            src = choose(folder);
+            if (src.empty()) continue;
+        } else {
+            src = disc;
+            folder = isDir(src);
+        }
+        std::string err;
+        if (folder || isDir(src)) {
+            std::string r = findTree(src);
+            err = checkTree(r, true);
+            if (err.empty()) {
+                remember(r, src);
+                fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
+                files = r + "/files";
+                return files.c_str();
+            }
+        } else {
+            err = extractImage(src, user, dtk);
+            if (err.empty()) {
+                remember(user + "/game", src);
+                files = user + "/game/files";
+                return files.c_str();
+            }
+        }
+        fprintf(stderr, "fe10-setup: %s: %s\n", src.c_str(), err.c_str());
+        if (!ui) exit(1);
+        if (MessageBoxA(nullptr, err.c_str(), "This copy cannot be used", MB_RETRYCANCEL | MB_ICONERROR) != IDRETRY)
+            exit(0);
+    }
+}
 #endif

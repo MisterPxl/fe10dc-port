@@ -27,7 +27,9 @@
 #include <dolphin/gx/GXAurora.h>
 
 #include <algorithm>
+#ifndef _WIN32
 #include <dlfcn.h>
+#endif
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -311,10 +313,15 @@ void fe10_mouse_hand(int x, int y, const float* m) {
     for (int i = 0; i < gPrevN; i++)
         if (gPrevFrame >= gFrame - 2 && std::fabs(gPrev[i].x - X) < 40 && std::fabs(gPrev[i].y - Y) < 40) born = gPrev[i].born;
     if (gTrace && born == gFrame) {
+#ifdef _WIN32
+        void* ra = __builtin_return_address(1);
+        fprintf(stderr, "fe10: mouse hand new at %.0f,%.0f (raw %d,%d, frame %d) from %p\n", X, Y, x, y, gFrame, ra);
+#else
         Dl_info di{};
         void* ra = __builtin_return_address(1);   /* who drew the gauntlet (fn_800712E8's caller) */
         fprintf(stderr, "fe10: mouse hand new at %.0f,%.0f (raw %d,%d, frame %d) from %s\n", X, Y, x, y, gFrame,
                 dladdr(ra, &di) && di.dli_sname ? di.dli_sname : "?");
+#endif
     }
     gCur[gCurN++] = {X, Y, born};
     gHandFrame = gFrame;

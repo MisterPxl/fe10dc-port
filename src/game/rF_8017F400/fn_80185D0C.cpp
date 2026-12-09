@@ -130,7 +130,7 @@ extern void fn_800E49AC(void*, f32);
 #ifndef FE10_SRET_fn_800B377C
 #define FE10_SRET_fn_800B377C
 struct fe10_ret_fn_800B377C { f32 x, y, z; };
-extern "C" fe10_ret_fn_800B377C fe10_sret_fn_800B377C(void*, int) __asm__("_fn_800B377C");
+extern "C" fe10_ret_fn_800B377C fe10_sret_fn_800B377C(void*, int) FE10_ASM_SYM("fn_800B377C");
 #define fn_800B377C(o, ...) ((void)(*(fe10_ret_fn_800B377C*)(o) = fe10_sret_fn_800B377C(__VA_ARGS__)))
 #endif
 #else

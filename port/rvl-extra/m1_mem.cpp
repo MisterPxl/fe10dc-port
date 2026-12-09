@@ -64,5 +64,19 @@ void* fn_8030E344(uint32_t heap, uint32_t size, int align) {
 }
 void fn_8030E3F4(uint32_t heap, void* p) { (void)heap; (void)p; }
 
+#ifdef _WIN32
+/* COFF does not resolve undefined weak references to NULL like Mach-O N_WEAK_REF;
+   provide M1-only defaults for hooks that fe10_host supplies in other units. */
+int fe10_rng_force = 0;
+extern const unsigned fe10_data_count = 0;
+extern const struct { unsigned addr; unsigned size; } fe10_data_table[] = {{0, 0}};
+void fe10_verify_note_file(const void* p, unsigned n, const char* name) { (void)p; (void)n; (void)name; }
+void* fe10_heap_overflow_alloc(void* h, unsigned size, int align, int tail) { (void)h; (void)size; (void)align; (void)tail; return NULL; }
+int fe10_heap_overflow_free(void* p) { (void)p; return 0; }
+void fe10_heap_overflow_drop(void* h) { (void)h; }
+void fe10_trace_alloc(void* p, unsigned size, int isFree) { (void)p; (void)size; (void)isFree; }
+void fe10_mem2_extend(void* h, unsigned extra) { (void)h; (void)extra; }
+void fe10_bm_heap_reset(void* h) { (void)h; }
+#endif
 
 } /* extern "C" */

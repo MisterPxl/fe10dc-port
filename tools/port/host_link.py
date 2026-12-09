@@ -36,6 +36,11 @@ import gen_data  # noqa: E402
 
 GAME_LO, GAME_HI = 0x800068A0, 0x8028BC54
 N_WEAK_DEF = 0x80
+IMAGE_FILE_MACHINE_AMD64 = 0x8664
+IMAGE_SCN_LNK_COMDAT = 0x1000
+IMAGE_SCN_MEM_WRITE = 0x80000000
+IMAGE_SYM_CLASS_EXTERNAL = 2
+IMAGE_SYM_CLASS_WEAK_EXTERNAL = 105
 RENAMED = {'fe10_game_main': 'main'}   # host name -> game symbol (host_sources.FILE_DEFS)
 
 
@@ -85,12 +90,152 @@ def macho_symbols(path):
     return defs, undefs
 
 
+def _coff_sym_name(d, off, strtab):
+    nb = d[off:off + 8]
+    if struct.unpack_from('<I', nb, 0)[0] == 0:
+        so = struct.unpack_from('<I', nb, 4)[0]
+        e = d.index(b'\0', strtab + so)
+        return d[strtab + so:e].decode('latin-1')
+    return nb.rstrip(b'\0').decode('latin-1')
+
+
+def _coff_sect_name(d, so, strtab):
+    raw = d[so:so + 8].rstrip(b'\0')
+    if raw.startswith(b'/') and strtab:
+        try:
+            off = int(raw[1:])
+            e = d.index(b'\0', strtab + off)
+            return bytes(d[strtab + off:e])
+        except ValueError:
+            pass
+    return bytes(raw)
+
+
+def _is_coff_init_sect(name):
+    return name == b'.CRT$XCU' or name.startswith(b'.CRT$XCU') or name == b'.ctors' or name.startswith(b'.ctors.')
+
+
+def _is_coff_file(path):
+    with open(path, 'rb') as f:
+        hdr = f.read(4)
+    if len(hdr) < 4:
+        return False
+    if struct.unpack_from('<I', hdr, 0)[0] == 0xfeedfacf:
+        return False
+    return struct.unpack_from('<H', hdr, 0)[0] == IMAGE_FILE_MACHINE_AMD64
+
+
+def coff_symbols(path):
+    """-> (defs {name: (weak, size)}, undefs set); COFF x86-64 (no leading '_' stripping)"""
+    d = open(path, 'rb').read()
+    machine, nsects, _ts, symoff, nsyms, opthdr, _chars = struct.unpack_from('<HHIIIHH', d, 0)
+    assert machine == IMAGE_FILE_MACHINE_AMD64, path
+    sects = [None]
+    for k in range(nsects):
+        so = 20 + opthdr + 40 * k
+        raw_size = struct.unpack_from('<I', d, so + 16)[0]
+        chars = struct.unpack_from('<I', d, so + 36)[0]
+        sects.append((raw_size, chars))
+    defs, undefs, allsyms = {}, set(), []
+    if not symoff or not nsyms:
+        return defs, undefs
+    strtab = symoff + 18 * nsyms
+    i = 0
+    while i < nsyms:
+        o = symoff + 18 * i
+        val, sect, _typ, sc, naux = struct.unpack_from('<IhHBB', d, o + 8)
+        name = _coff_sym_name(d, o, strtab)
+        if sect > 0:
+            allsyms.append((sect, val, name, sc))
+        if sc == IMAGE_SYM_CLASS_EXTERNAL:
+            if sect == 0:
+                if val == 0:
+                    undefs.add(name)
+                else:
+                    defs[name] = (True, val)   # common symbol
+            elif sect == -1:
+                defs[name] = (False, 0)        # absolute symbol
+        elif sc == IMAGE_SYM_CLASS_WEAK_EXTERNAL:
+            is_def = True
+            if naux >= 1:
+                tag_idx = struct.unpack_from('<I', d, o + 18)[0]
+                if tag_idx < nsyms:
+                    tag_sect = struct.unpack_from('<h', d, symoff + 18 * tag_idx + 12)[0]
+                    is_def = tag_sect > 0
+            if is_def:
+                defs[name] = (True, 0)
+            else:
+                undefs.add(name)
+        i += 1 + naux
+    allsyms.sort()
+    for j, (sect, val, name, sc) in enumerate(allsyms):
+        if sc != IMAGE_SYM_CLASS_EXTERNAL:
+            continue
+        end = sects[sect][0] if sect < len(sects) else val
+        for s2, v2, *_r in allsyms[j + 1:]:
+            if s2 == sect and v2 > val:
+                end = v2
+                break
+            if s2 != sect:
+                break
+        weak = bool(sects[sect][1] & IMAGE_SCN_LNK_COMDAT) if sect < len(sects) else False
+        defs[name] = (weak, max(0, end - val))
+    return defs, undefs
+
+
+def obj_symbols(path):
+    return coff_symbols(path) if _is_coff_file(path) else macho_symbols(path)
+
+
 INIT_SECT = b'__fe10_initfn'   # host main runs these (section$start/end$__DATA$__fe10_initfn)
+COFF_INIT_SECT = b'.fe10$m\0'  # PE sorts .fe10$a < .fe10$m < .fe10$z (host_main.cpp)
 
 
 def has_mod_init(path):
+    if _is_coff_file(path):
+        d = open(path, 'rb').read()
+        _mach, nsects, _ts, symoff, nsyms, opthdr, _chars = struct.unpack_from('<HHIIIHH', d, 0)
+        strtab = symoff + 18 * nsyms if symoff and nsyms else 0
+        for k in range(nsects):
+            so = 20 + opthdr + 40 * k
+            if _is_coff_init_sect(_coff_sect_name(d, so, strtab)):
+                return True
+        return False
     d = open(path, 'rb').read(8192)
     return b'__mod_init_func' in d
+
+
+def coff_weaken(src, dst, names, move_init=False):
+    """copy COFF src to dst, turning duplicate strong external definitions in `names` into
+    undefined external references (Value=0, SectionNumber=0) so ld.lld binds them to the
+    selected strong definition; with move_init, rename .CRT$XCU / .ctors to .fe10$m."""
+    d = bytearray(open(src, 'rb').read())
+    machine, nsects, _ts, symoff, nsyms, opthdr, _chars = struct.unpack_from('<HHIIIHH', d, 0)
+    assert machine == IMAGE_FILE_MACHINE_AMD64, src
+    strtab = symoff + 18 * nsyms if symoff and nsyms else 0
+    done = 0
+    if move_init:
+        for k in range(nsects):
+            so = 20 + opthdr + 40 * k
+            if _is_coff_init_sect(_coff_sect_name(d, so, strtab)):
+                d[so:so + 8] = COFF_INIT_SECT
+                # Clear IMAGE_SCN_MEM_WRITE so MinGW .ctors (RW) matches const .fe10$a/.fe10$z (RO)
+                chars = struct.unpack_from('<I', d, so + 36)[0]
+                struct.pack_into('<I', d, so + 36, chars & ~IMAGE_SCN_MEM_WRITE)
+                done += 1
+    if names and symoff and nsyms:
+        i = 0
+        while i < nsyms:
+            o = symoff + 18 * i
+            _val, sect, _typ, sc, naux = struct.unpack_from('<IhHBB', d, o + 8)
+            if sc == IMAGE_SYM_CLASS_EXTERNAL and sect > 0:
+                if _coff_sym_name(d, o, strtab) in names:
+                    struct.pack_into('<Ih', d, o + 8, 0, 0)
+                    done += 1
+            i += 1 + naux
+    with open(dst, 'wb') as f:
+        f.write(d)
+    return done
 
 
 def weaken(src, dst, names, move_init=False):
@@ -98,6 +243,8 @@ def weaken(src, dst, names, move_init=False):
     move_init, the C++ static initialiser list (__DATA,__mod_init_func) becomes a plain
     data section __DATA,__fe10_initfn, so dyld does not run game initialisers before the
     host main (the Wii runs them from __init_cpp after OSInit)."""
+    if _is_coff_file(src):
+        return coff_weaken(src, dst, names, move_init=move_init)
     d = bytearray(open(src, 'rb').read())
     ncmds = struct.unpack_from('<I', d, 16)[0]
     off, done = 32, 0
@@ -131,11 +278,15 @@ def weaken(src, dst, names, move_init=False):
 
 
 def src_of(obj):
+    obj = obj.replace('\\', '/')
     i = obj.find('/src/game/')
     if i < 0:
         return None
     rel = obj[i + 1:]
-    rel = rel[:-2] if rel.endswith('.o') else rel
+    if rel.endswith('.obj'):
+        rel = rel[:-4]
+    elif rel.endswith('.o'):
+        rel = rel[:-2]
     return rel[:-4] if rel.endswith('.c.cpp') else rel   # P4: C file compiled as C++ (cxxwrap)
 
 
@@ -177,7 +328,7 @@ def main():
 
     info = {}
     for o in objs + a.host:
-        info[o] = macho_symbols(o)
+        info[o] = obj_symbols(o)
     host = set(a.host)
 
     def game_name(n):
@@ -256,6 +407,10 @@ def main():
             files.append(o)
     # P4: markers around the game objects (ld64 lays __text out in input order): the OS layer
     # preempts a spinning thread only while its pc is game code (os_rvl.cpp preemptHandler)
+    is_win = (sys.platform == 'win32') or (os.environ.get('FE10_TARGET_OS') == 'windows')
+    cc = os.environ.get('FE10_CC') or ('clang' if is_win else 'cc')
+    default_cflags = '' if is_win else '-arch arm64'
+    flags = os.environ.get('FE10_MARKER_CFLAGS', default_cflags).split()
     marks = []
     for nm_ in ('fe10_game_text_begin', 'fe10_game_text_end'):
         src = os.path.join(out, nm_ + '.c')
@@ -263,12 +418,18 @@ def main():
         with open(src, 'w') as f:
             f.write('/* GENERATED by host_link.py */\nvoid %s(void) {}\n' % nm_)
         # iOS (tools/ios/ios_build.sh): FE10_MARKER_CFLAGS carries -target/-isysroot
-        flags = os.environ.get('FE10_MARKER_CFLAGS', '-arch arm64').split()
-        subprocess.run(['cc', '-c', '-O0'] + flags + [src, '-o', obj], check=True)
+        subprocess.run([cc, '-c', '-O0'] + flags + [src, '-o', obj], check=True)
         marks.append(obj)
     files = [marks[0]] + files + [marks[1]]
     with open(os.path.join(out, 'objects.txt'), 'w') as f:
-        f.write('\n'.join(files) + '\n')
+        if is_win:
+            lines = []
+            for p in files:
+                p = p.replace('\\', '/')
+                lines.append('"%s"' % p if ' ' in p else p)
+            f.write('\n'.join(lines) + '\n')
+        else:
+            f.write('\n'.join(files) + '\n')
 
     # symbol sets of what is linked -> data + stubs
     defined, undefined = set(), set()
@@ -276,11 +437,18 @@ def main():
         defined |= set(info[o][0])
         undefined |= info[o][1]
     defined |= {game_name(n) for n in defined if n in RENAMED}
+    nm_tool = os.environ.get('FE10_NM') or ('llvm-nm' if is_win else 'nm')
     for lib in a.extern_libs:
-        out_ = subprocess.run(['nm', '-gU', lib], capture_output=True, text=True).stdout
+        nm_args = [nm_tool, '--defined-only', '-g', lib] if is_win else [nm_tool, '-gU', lib]
+        out_ = subprocess.run(nm_args, capture_output=True, text=True).stdout
         for line in out_.splitlines():
             parts = line.split()
-            if len(parts) == 3 and parts[1] in ('T', 'D', 'S', 'B'):
+            if is_win:
+                if len(parts) == 3 and parts[1] in ('T', 'D', 'S', 'B', 'R', 'W'):
+                    defined.add(parts[2])
+                elif len(parts) == 2 and parts[0] in ('T', 'D', 'S', 'B', 'R', 'W'):
+                    defined.add(parts[1])
+            elif len(parts) == 3 and parts[1] in ('T', 'D', 'S', 'B'):
                 defined.add(parts[2][1:] if parts[2].startswith('_') else parts[2])
     g = gen_data.HostGen(defined, undefined - defined, version=a.version)
     res = g.run(os.path.join(out, 'host_data.c'), os.path.join(out, 'host_stubs.c'), os.path.join(out, 'data_report.txt'))

@@ -16,7 +16,11 @@ int fn_8006041C(void* p);
 void fn_80060528(void* p, int i, u8* a, u16* b, u32* c);
 u8* fn_8024BCA0(void);
 }
+#if TARGET_PC
+inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
+#else
 inline void* operator new(unsigned long, void* p) { return p; }
+#endif
 
 #pragma pool_strings on
 /* The original strings of this file's pool (lbl_8037387C), in order. */

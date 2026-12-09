@@ -39,16 +39,33 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <fcntl.h>
 #include <functional>
 #include <mutex>
-#include <spawn.h>
 #include <string>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
+
+#if defined(_WIN32)
+#include <direct.h>
+#include <filesystem>
+#include <io.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <bcrypt.h>
+#include <commdlg.h>
+#include <shellapi.h>
+#else
+#include <fcntl.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #if defined(__APPLE__)
 #include <CommonCrypto/CommonCryptor.h>
@@ -60,7 +77,9 @@
 extern "C" const char* fe10_nand_data_dir(void);              /* nand_host.cpp */
 extern "C" int fe10_nand_busy(void);
 extern "C" int fe10_nand_backup(const char* why, char* out, int size);
+#ifndef _WIN32
 extern char** environ;
+#endif
 
 namespace {
 constexpr size_t kSys = 0x4000, kSlot = 0x18000, kDat = 0x124000, kBanner = 0xF0A0;
@@ -171,13 +190,30 @@ bool writeFile(const std::string& p, const uint8_t* d, size_t n) {
     FILE* f = fopen(tmp.c_str(), "wb");
     if (!f) return false;
     bool ok = fwrite(d, 1, n, f) == n;
+#ifdef _WIN32
+    ok &= fflush(f) == 0 && _commit(_fileno(f)) == 0;
+    ok &= fclose(f) == 0;
+    if (!ok || !MoveFileExA(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        remove(tmp.c_str());
+        return false;
+    }
+#else
     ok &= fflush(f) == 0 && fsync(fileno(f)) == 0;
     ok &= fclose(f) == 0;
     if (!ok || rename(tmp.c_str(), p.c_str()) != 0) {
         remove(tmp.c_str());
         return false;
     }
+#endif
     return true;
+}
+void makeDir(const std::string& p) {
+#ifdef _WIN32
+    std::error_code ec;
+    std::filesystem::create_directories(p, ec);
+#else
+    mkdir(p.c_str(), 0755);
+#endif
 }
 bool isDir(const std::string& p) {
     struct stat st;
@@ -188,11 +224,11 @@ bool isFile(const std::string& p) {
     return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 std::string dirOf(const std::string& p) {
-    size_t k = p.find_last_of('/');
+    size_t k = p.find_last_of("/\\");
     return k == std::string::npos ? "." : k == 0 ? "/" : p.substr(0, k);
 }
 std::string baseOf(const std::string& p) {
-    size_t k = p.find_last_of('/');
+    size_t k = p.find_last_of("/\\");
     return k == std::string::npos ? p : p.substr(k + 1);
 }
 std::string lower(std::string s) {
@@ -208,7 +244,7 @@ std::string checkDat(const std::vector<uint8_t>& d) {
     return {};
 }
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(_WIN32)
 /* Wii SD export (data.bin), same layout as tools/formats/wiisave.py / Dolphin WiiSave.cpp.
    The SD key and IV belong to Nintendo and are NOT part of this project: the player supplies them
    (FE10_WII_SD_KEY / FE10_WII_SD_IV, or settings.ini [saves] wii_sd_key / wii_sd_iv, 32 hex
@@ -243,8 +279,39 @@ bool sdKeys(uint8_t key[16], uint8_t iv[16]) {
 }
 bool aesDec(const uint8_t* key, const uint8_t* in, size_t n, const uint8_t* iv, std::vector<uint8_t>& out) {
     out.resize(n);
+#if defined(__APPLE__)
     size_t moved = 0;
     return CCCrypt(kCCDecrypt, kCCAlgorithmAES128, 0, key, 16, iv, in, n, out.data(), n, &moved) == kCCSuccess && moved == n;
+#elif defined(_WIN32)
+    HMODULE bc = LoadLibraryA("bcrypt.dll");
+    if (!bc) return false;
+    using OpenAlgFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE*, LPCWSTR, LPCWSTR, ULONG);
+    using CloseAlgFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE, ULONG);
+    using SetPropFn = NTSTATUS(WINAPI*)(BCRYPT_HANDLE, LPCWSTR, PUCHAR, ULONG, ULONG);
+    using GenKeyFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE, BCRYPT_KEY_HANDLE*, PUCHAR, ULONG, PUCHAR, ULONG, ULONG);
+    using DestroyKeyFn = NTSTATUS(WINAPI*)(BCRYPT_KEY_HANDLE);
+    using DecryptFn = NTSTATUS(WINAPI*)(BCRYPT_KEY_HANDLE, PUCHAR, ULONG, VOID*, PUCHAR, ULONG, PUCHAR, ULONG, ULONG*, ULONG);
+    auto pOpen = (OpenAlgFn)GetProcAddress(bc, "BCryptOpenAlgorithmProvider");
+    auto pClose = (CloseAlgFn)GetProcAddress(bc, "BCryptCloseAlgorithmProvider");
+    auto pSetProp = (SetPropFn)GetProcAddress(bc, "BCryptSetProperty");
+    auto pGenKey = (GenKeyFn)GetProcAddress(bc, "BCryptGenerateSymmetricKey");
+    auto pDestroy = (DestroyKeyFn)GetProcAddress(bc, "BCryptDestroyKey");
+    auto pDec = (DecryptFn)GetProcAddress(bc, "BCryptDecrypt");
+    if (!pOpen || !pClose || !pSetProp || !pGenKey || !pDestroy || !pDec) return false;
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_KEY_HANDLE hKey = nullptr;
+    if (pOpen(&alg, BCRYPT_AES_ALGORITHM, nullptr, 0) < 0) return false;
+    const wchar_t mode[] = BCRYPT_CHAIN_MODE_CBC;
+    if (pSetProp(alg, BCRYPT_CHAINING_MODE, (PUCHAR)mode, sizeof mode, 0) < 0) { pClose(alg, 0); return false; }
+    if (pGenKey(alg, &hKey, nullptr, 0, (PUCHAR)key, 16, 0) < 0) { pClose(alg, 0); return false; }
+    uint8_t ivCopy[16];
+    memcpy(ivCopy, iv, 16);
+    ULONG moved = 0;
+    NTSTATUS st = pDec(hKey, (PUCHAR)in, (ULONG)n, nullptr, ivCopy, 16, out.data(), (ULONG)n, &moved, 0);
+    pDestroy(hKey);
+    pClose(alg, 0);
+    return st >= 0 && moved == n;
+#endif
 }
 std::string readDataBin(const std::vector<uint8_t>& d, Source& s) {
     if (d.size() < 0xF140) return "The file is too short for a Wii save export (data.bin).";
@@ -291,7 +358,7 @@ std::string readDataBin(const std::vector<uint8_t>& d, Source& s) {
 /* everything the player may pick: a folder or file of FE10_US.dat, banner.bin, a .rdsave, data.bin */
 Source readSource(std::string path) {
     Source s;
-    while (path.size() > 1 && path.back() == '/') path.pop_back();
+    while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
     if (isDir(path)) {
         if (isFile(path + "/" + kDatName)) path += std::string("/") + kDatName;
         else {
@@ -327,7 +394,7 @@ Source readSource(std::string path) {
         if (readFile(dirOf(path) + "/" + kBannerName, b) && b.size() == kBanner && memcmp(b.data(), "WIBN", 4) == 0) s.banner = b;
         return s;
     }
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(_WIN32)
     if (d.size() >= 0xF140) {
         s.what = "Wii save export";
         s.err = readDataBin(d, s);
@@ -348,20 +415,36 @@ bool readLocal(std::vector<uint8_t>& dat) { return readFile(localDir() + "/" + k
 /* the menu asks every frame: read the file again only when it changed */
 std::vector<std::string> localSlotTexts() {
     static std::mutex mu;
+#if defined(__APPLE__)
     static struct timespec lastM;
+#else
+    static time_t lastM = 0;
+#endif
     static off_t lastSize = -1;
     static std::vector<std::string> cache;
     std::lock_guard lk{mu};
     struct stat st;
     bool have = stat((localDir() + "/" + kDatName).c_str(), &st) == 0;
+#if defined(__APPLE__)
     if (!have) st.st_size = -2, st.st_mtimespec = {};
-    if (cache.empty() || st.st_size != lastSize || st.st_mtimespec.tv_sec != lastM.tv_sec || st.st_mtimespec.tv_nsec != lastM.tv_nsec) {
+    bool changed = cache.empty() || st.st_size != lastSize || st.st_mtimespec.tv_sec != lastM.tv_sec ||
+                   st.st_mtimespec.tv_nsec != lastM.tv_nsec;
+#else
+    if (!have) st.st_size = -2, st.st_mtime = 0;
+    bool changed = cache.empty() || st.st_size != lastSize || st.st_mtime != lastM;
+#endif
+    if (changed) {
         std::vector<uint8_t> d;
         bool ok = have && readLocal(d);
         cache.clear();
         for (int i = 0; i < 6; i++)
             cache.push_back(ok ? slotText(d.data() + kSys + i * kSlot, d.data() + kSys + (6 + i) * kSlot) : "empty");
-        lastSize = st.st_size, lastM = st.st_mtimespec;
+        lastSize = st.st_size;
+#if defined(__APPLE__)
+        lastM = st.st_mtimespec;
+#else
+        lastM = st.st_mtime;
+#endif
     }
     return cache;
 }
@@ -372,9 +455,9 @@ std::string exportAll(std::string dst) {
     std::vector<uint8_t> d, b;
     if (!readLocal(d)) return "!There are no saves to export yet.";
     readFile(localDir() + "/" + kBannerName, b);
-    while (dst.size() > 1 && dst.back() == '/') dst.pop_back();
+    while (dst.size() > 1 && (dst.back() == '/' || dst.back() == '\\')) dst.pop_back();
     if (isFile(dst)) return "!" + dst + " is a file, not a folder.";
-    mkdir(dst.c_str(), 0755);
+    makeDir(dst);
     if (!isDir(dst)) return "!The folder could not be created: " + dst;
     if (!writeFile(dst + "/" + kDatName, d.data(), d.size())) return "!Writing " + dst + "/" + kDatName + " failed.";
     if (b.size() == kBanner && !writeFile(dst + "/" + kBannerName, b.data(), b.size())) return "!Writing banner.bin failed.";
@@ -473,7 +556,7 @@ std::string importSaves(const std::string& path, int from, int to) {
         if (!fe10_nand_backup("import", bk, sizeof bk) || !bk[0]) return "!The current saves could not be backed up, so nothing was imported.";
         gBackupDir = bk;
     }
-    mkdir(dir.c_str(), 0755);
+    makeDir(dir);
     if (!banner.empty() && !writeFile(dir + "/" + kBannerName, banner.data(), banner.size()))
         return "!Writing banner.bin failed; nothing else was changed. Backup: " + std::string(bk);
     if (!writeFile(dir + "/" + kDatName, dat.data(), dat.size()))
@@ -489,6 +572,27 @@ std::string importSaves(const std::string& path, int from, int to) {
     fprintf(stderr, "fe10-saves: restart\n");
     fflush(nullptr);
     if (getenv("FE10_SAVES_NO_RESTART")) _exit(0);
+#if defined(_WIN32)
+    _putenv_s("FE10_SAVES_AT", "");
+    _putenv_s("FE10_NAND_TEMPLATE", "");
+    _putenv_s("FE10_SAVES_PICK", "");
+    _putenv_s("FE10_SAVES_ANSWER", "");
+    char exe[4096] = "";
+    if (GetModuleFileNameA(nullptr, exe, sizeof exe) > 0) {
+        const char* cl = GetCommandLineA();
+        std::vector<char> cmd(cl, cl + strlen(cl) + 1);
+        STARTUPINFOA si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        if (CreateProcessA(exe, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        } else {
+            fprintf(stderr, "fe10-saves: restart failed (%lu)\n", (unsigned long)GetLastError());
+        }
+    }
+    _exit(0);
+#else
     unsetenv("FE10_SAVES_AT");          /* tests: do not import again */
     unsetenv("FE10_NAND_TEMPLATE");     /* tests: keep the imported saves */
     unsetenv("FE10_SAVES_PICK");
@@ -503,10 +607,12 @@ std::string importSaves(const std::string& path, int from, int to) {
     }
 #endif
     _exit(0);
+#endif
 }
 
 /* ------------------------------------------------------------------ dialogs (helper thread) */
 
+#if !defined(_WIN32)
 int run(const std::vector<std::string>& args, std::string* out) {
 #if defined(FE10_IOS)
     (void)args, (void)out;
@@ -552,9 +658,27 @@ std::string asQuote(const std::string& s) {
     }
     return o + "\"";
 }
+#endif
 /* open (save = false) or save panel; "" = cancelled */
 std::string pickFile(bool save, const std::string& prompt, const std::string& defName = {}) {
     if (const char* e = getenv("FE10_SAVES_PICK"); e && *e) return e;
+#if defined(_WIN32)
+    HMODULE cd = LoadLibraryA("comdlg32.dll");
+    if (!cd) return "";
+    using DlgFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
+    auto pDlg = (DlgFn)GetProcAddress(cd, save ? "GetSaveFileNameA" : "GetOpenFileNameA");
+    if (!pDlg) return "";
+    char file[MAX_PATH] = "";
+    if (!defName.empty()) snprintf(file, sizeof file, "%s", defName.c_str());
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.lpstrFilter = "Radiant Dawn Saves (*.dat;*.rdsave;*.bin)\0*.dat;*.rdsave;*.bin\0All Files (*.*)\0*.*\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = sizeof(file);
+    ofn.lpstrTitle = prompt.c_str();
+    ofn.Flags = (save ? OFN_OVERWRITEPROMPT : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST)) | OFN_NOCHANGEDIR;
+    return pDlg(&ofn) ? std::string(file) : std::string();
+#else
     std::string script = save ? "POSIX path of (choose file name with prompt " + asQuote(prompt) + " default name " + asQuote(defName) +
                                     " default location (path to documents folder))"
                               : "POSIX path of (choose file with prompt " + asQuote(prompt) + " default location (path to documents folder))";
@@ -562,6 +686,7 @@ std::string pickFile(bool save, const std::string& prompt, const std::string& de
     if (run({"/usr/bin/osascript", "-e", "tell me to activate", "-e", script}, &out) != 0) return "";
     while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
     return out;
+#endif
 }
 
 #if defined(__APPLE__) && !defined(FE10_IOS)
@@ -620,6 +745,26 @@ int alert(const std::string& title, const std::string& msg, const char* b0, cons
         case kCFUserNotificationOtherResponse: return 2;
         default: return -1;
     }
+}
+#elif defined(_WIN32)
+int alert(const std::string& title, const std::string& msg, const char* b0, const char* b1, const char* b2 = nullptr,
+          const std::vector<std::string>* popup = nullptr, int* pick = nullptr, int def = 0, bool caution = false) {
+    (void)b0;
+    std::string text = msg;
+    if (popup && !popup->empty()) {
+        int sel = std::clamp(def, 0, (int)popup->size() - 1);
+        if (pick) *pick = sel;
+        text += "\n\nSelected: " + (*popup)[sel];
+    }
+    UINT flags = (caution ? MB_ICONWARNING : MB_ICONINFORMATION);
+    if (!b1) flags |= MB_OK;
+    else if (b2) flags |= MB_YESNOCANCEL;
+    else flags |= MB_OKCANCEL;
+    int r = MessageBoxA(nullptr, text.c_str(), title.c_str(), flags);
+    if (r == IDOK || r == IDYES) return 0;
+    if (r == IDNO) return 2;
+    if (r == IDCANCEL) return 1;
+    return -1;
 }
 #else
 int alert(const std::string&, const std::string&, const char*, const char*, const char* = nullptr,
@@ -681,10 +826,19 @@ void askExportSlot(int i) {
 
 std::string slotLine(int i, const std::string& t) { return "Slot " + std::to_string(i + 1) + ": " + t; }
 
-/* Dolphin's own copy of the game's save folder (macOS) */
+/* Dolphin's own copy of the game's save folder */
 std::string dolphinDat() {
+#if defined(_WIN32)
+    if (const char* a = getenv("APPDATA"); a && *a) {
+        std::string p = std::string(a) + "\\Dolphin Emulator\\Wii\\title\\00010000\\52464545\\data\\" + kDatName;
+        if (isFile(p)) return p;
+    }
+    const char* u = getenv("USERPROFILE");
+    return std::string(u ? u : "") + "\\Documents\\Dolphin Emulator\\Wii\\title\\00010000\\52464545\\data\\" + kDatName;
+#else
     const char* h = getenv("HOME");
     return std::string(h ? h : "") + "/Library/Application Support/Dolphin/Wii/title/00010000/52464545/data/" + kDatName;
+#endif
 }
 
 void askImport(const std::string& given = {}) {
@@ -809,8 +963,18 @@ std::string status(bool* warn) {
 }
 
 void openInFinder(const std::string& p) {
-    mkdir(p.c_str(), 0755);
+    makeDir(p);
+#if defined(_WIN32)
+    std::thread([p] {
+        HMODULE sh = LoadLibraryA("shell32.dll");
+        if (!sh) return;
+        using ShellExecFn = HINSTANCE(WINAPI*)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
+        auto pExec = (ShellExecFn)GetProcAddress(sh, "ShellExecuteA");
+        if (pExec) pExec(nullptr, "open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }).detach();
+#else
     std::thread([p] { run({"/usr/bin/open", p}, nullptr); }).detach();
+#endif
 }
 std::string backupsDir() { return dirOf(dirOf(dirOf(dirOf(dirOf(localDir()))))) + "/save_backups"; }
 } // namespace

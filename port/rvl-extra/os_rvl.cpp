@@ -23,16 +23,13 @@
  * object address and does not write into them, except the OSThread fields game code may
  * read (state 0x2C8, suspend 0x2CC, priority 0x2D0/0x2D4, native byte order).
  */
-#include <pthread.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <time.h>
-#include <unistd.h>
-#include <dlfcn.h>
 #include <errno.h>
 #include <atomic>
 #include <deque>
@@ -41,22 +38,216 @@
 #include <vector>
 
 #include "fe10/host.h"
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <timeapi.h>
+#else
+#include <pthread.h>
+#include <strings.h>
+#include <unistd.h>
+#include <dlfcn.h>
 #include <signal.h>
 #include <mach-o/getsect.h>
 #include <mach-o/dyld.h>
+#endif
 
 /* P3 round 2: this layer's code lives in its own section (preemption only interrupts game code) */
+#if defined(__APPLE__)
 #pragma clang section text="__TEXT,__fe10os"
+#elif defined(_WIN32)
+#pragma clang section text=".fe10os"
+#endif
+
+#if defined(_WIN32) && defined(__x86_64__)
+struct Win64StackCtx {
+    void* stackLow;       /* +0x00 */
+    void* stackHigh;      /* +0x08 */
+    void (*body)(void*);  /* +0x10 */
+    void* arg;            /* +0x18 */
+    uint64_t savedRsp;    /* +0x20 */
+    uint64_t savedBase;   /* +0x28 */
+    uint64_t savedLimit;  /* +0x30 */
+};
+static_assert(offsetof(Win64StackCtx, stackLow)   == 0x00, "Win64StackCtx layout");
+static_assert(offsetof(Win64StackCtx, stackHigh)  == 0x08, "Win64StackCtx layout");
+static_assert(offsetof(Win64StackCtx, body)       == 0x10, "Win64StackCtx layout");
+static_assert(offsetof(Win64StackCtx, arg)        == 0x18, "Win64StackCtx layout");
+static_assert(offsetof(Win64StackCtx, savedRsp)   == 0x20, "Win64StackCtx layout");
+static_assert(offsetof(Win64StackCtx, savedBase)  == 0x28, "Win64StackCtx layout");
+static_assert(offsetof(Win64StackCtx, savedLimit) == 0x30, "Win64StackCtx layout");
+
+extern "C" {
+void fe10_win64_run_on_stack(Win64StackCtx* c);
+[[noreturn]] void fe10_win64_exit_stack(Win64StackCtx* c);
+void fe10_win64_preempt_trampoline(void);
+void fe10_win64_preempt_poll(void);
+void fe10_game_text_begin(void);
+void fe10_game_text_end(void);
+void fe10_stubs_text_begin(void);
+void fe10_stubs_text_end(void);
+}
+
+__asm__(
+    ".section .fe10os,\"xr\"\n"
+    ".globl fe10_win64_run_on_stack\n"
+    "fe10_win64_run_on_stack:\n"
+    "    pushq %rbp\n"
+    "    pushq %rbx\n"
+    "    pushq %rsi\n"
+    "    pushq %rdi\n"
+    "    pushq %r12\n"
+    "    pushq %r13\n"
+    "    pushq %r14\n"
+    "    pushq %r15\n"
+    "    subq  $8, %rsp\n"
+    "    movq  %rsp, 0x20(%rcx)\n"
+    "    movq  %gs:0x08, %rax\n"
+    "    movq  %rax, 0x28(%rcx)\n"
+    "    movq  %gs:0x10, %rax\n"
+    "    movq  %rax, 0x30(%rcx)\n"
+    "    movq  %rcx, %r12\n"
+    "    movq  0x00(%r12), %rdx\n"
+    "    movq  0x08(%r12), %rax\n"
+    "    andq  $-16, %rax\n"
+    "    movq  %rax, %gs:0x08\n"
+    "    movq  %rdx, %gs:0x10\n"
+    "    subq  $64, %rax\n"
+    "    movq  %rax, %rsp\n"
+    "    movq  0x18(%r12), %rcx\n"
+    "    movq  0x10(%r12), %rax\n"
+    "    callq *%rax\n"
+    "    movq  %r12, %rcx\n"
+    ".globl fe10_win64_exit_stack\n"
+    "fe10_win64_exit_stack:\n"
+    "    movq  0x20(%rcx), %rsp\n"
+    "    movq  0x28(%rcx), %rax\n"
+    "    movq  %rax, %gs:0x08\n"
+    "    movq  0x30(%rcx), %rax\n"
+    "    movq  %rax, %gs:0x10\n"
+    "    addq  $8, %rsp\n"
+    "    popq  %r15\n"
+    "    popq  %r14\n"
+    "    popq  %r13\n"
+    "    popq  %r12\n"
+    "    popq  %rdi\n"
+    "    popq  %rsi\n"
+    "    popq  %rbx\n"
+    "    popq  %rbp\n"
+    "    retq\n"
+    ".globl fe10_win64_preempt_trampoline\n"
+    "fe10_win64_preempt_trampoline:\n"
+    "    pushfq\n"
+    "    pushq %rax\n"
+    "    pushq %rcx\n"
+    "    pushq %rdx\n"
+    "    pushq %r8\n"
+    "    pushq %r9\n"
+    "    pushq %r10\n"
+    "    pushq %r11\n"
+    "    pushq %rbp\n"
+    "    movq  %rsp, %rbp\n"
+    "    andq  $-16, %rsp\n"
+    "    subq  $128, %rsp\n"
+    "    movdqa %xmm0, 32(%rsp)\n"
+    "    movdqa %xmm1, 48(%rsp)\n"
+    "    movdqa %xmm2, 64(%rsp)\n"
+    "    movdqa %xmm3, 80(%rsp)\n"
+    "    movdqa %xmm4, 96(%rsp)\n"
+    "    movdqa %xmm5, 112(%rsp)\n"
+    "    callq fe10_win64_preempt_poll\n"
+    "    movdqa 32(%rsp), %xmm0\n"
+    "    movdqa 48(%rsp), %xmm1\n"
+    "    movdqa 64(%rsp), %xmm2\n"
+    "    movdqa 80(%rsp), %xmm3\n"
+    "    movdqa 96(%rsp), %xmm4\n"
+    "    movdqa 112(%rsp), %xmm5\n"
+    "    movq  %rbp, %rsp\n"
+    "    popq  %rbp\n"
+    "    popq  %r11\n"
+    "    popq  %r10\n"
+    "    popq  %r9\n"
+    "    popq  %r8\n"
+    "    popq  %rdx\n"
+    "    popq  %rcx\n"
+    "    popq  %rax\n"
+    "    popfq\n"
+    "    retq\n"
+    ".text\n"
+);
+#endif
 
 namespace {
+
+/* ---------------- platform sync / time primitives ---------------- */
+#ifdef _WIN32
+using OsMutex = SRWLOCK;
+using OsCond = CONDITION_VARIABLE;
+using OsThread = HANDLE;
+#define OS_MUTEX_INIT SRWLOCK_INIT
+#define OS_COND_INIT CONDITION_VARIABLE_INIT
+inline void osMutexLock(OsMutex* m) { AcquireSRWLockExclusive(m); }
+inline void osMutexUnlock(OsMutex* m) { ReleaseSRWLockExclusive(m); }
+inline bool osMutexTryLock(OsMutex* m) { return TryAcquireSRWLockExclusive(m) != 0; }
+inline void osCondInit(OsCond* c) { InitializeConditionVariable(c); }
+inline void osCondSignal(OsCond* c) { WakeConditionVariable(c); }
+inline void osCondWait(OsCond* c, OsMutex* m) { SleepConditionVariableSRW(c, m, INFINITE, 0); }
+inline void osCondTimedWaitNs(OsCond* c, OsMutex* m, uint64_t ns) {
+    DWORD ms = (DWORD)(ns / 1000000ull);
+    if (ms == 0 && ns >= 500000ull) ms = 1;
+    if (ms == 0) {
+        ReleaseSRWLockExclusive(m);
+        SwitchToThread();
+        AcquireSRWLockExclusive(m);
+    } else {
+        SleepConditionVariableSRW(c, m, ms, 0);
+    }
+}
+inline void osSleepUs(unsigned us) {
+    DWORD ms = (us + 999u) / 1000u;
+    if (ms == 0) SwitchToThread();
+    else Sleep(ms);
+}
+#else
+using OsMutex = pthread_mutex_t;
+using OsCond = pthread_cond_t;
+using OsThread = pthread_t;
+#define OS_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
+#define OS_COND_INIT PTHREAD_COND_INITIALIZER
+inline void osMutexLock(OsMutex* m) { pthread_mutex_lock(m); }
+inline void osMutexUnlock(OsMutex* m) { pthread_mutex_unlock(m); }
+inline bool osMutexTryLock(OsMutex* m) { return pthread_mutex_trylock(m) == 0; }
+inline void osCondInit(OsCond* c) { pthread_cond_init(c, NULL); }
+inline void osCondSignal(OsCond* c) { pthread_cond_signal(c); }
+inline void osCondWait(OsCond* c, OsMutex* m) { pthread_cond_wait(c, m); }
+inline void osCondTimedWaitNs(OsCond* c, OsMutex* m, uint64_t ns) {
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    uint64_t t = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec + ns;
+    ts.tv_sec = (time_t)(t / 1000000000ull);
+    ts.tv_nsec = (long)(t % 1000000000ull);
+    pthread_cond_timedwait(c, m, &ts);
+}
+inline void osSleepUs(unsigned us) { usleep(us); }
+#endif
 
 /* ---------------- time ---------------- */
 const uint64_t kTimerHz = 243000000 / 4;   /* OS_TIMER_CLOCK: bus clock / 4 */
 uint64_t sTimeBase;                          /* OSTime at host start (ticks since 2000-01-01) */
 uint64_t monoNs() {
+#ifdef _WIN32
+    static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
+    LARGE_INTEGER c;
+    QueryPerformanceCounter(&c);
+    return (uint64_t)((unsigned __int128)(uint64_t)c.QuadPart * 1000000000ull / (uint64_t)freq.QuadPart);
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+#endif
 }
 uint64_t sMono0;
 /* FE10_SPEED=N (testing): the console clock runs N times faster than the host clock (retrace,
@@ -109,24 +300,27 @@ struct HThread {
     int state;
     int suspend;
     uint64_t seq;              /* FIFO order among equal priorities */
-    pthread_cond_t cv;
-    pthread_t host;
+    OsCond cv;
+    OsThread host;
     bool started;
     void* (*fn)(void*);
     void* arg;
     void* val;
     bool detached;
-    bool exited = false;      /* host thread called pthread_exit (exitThread) */
+    bool exited = false;      /* host thread called pthread_exit / exited custom stack */
     bool recycled = false;    /* its window stack went to a newer thread */
     HQueue* waitq;
     void* stack;
     size_t stackSize;
     const char* name;
     bool intr = true;          /* saved interrupt-enable state (MSR[EE] of the context) */
+#if defined(_WIN32) && defined(__x86_64__)
+    Win64StackCtx winCtx{};
+#endif
 };
 struct HQueue { std::vector<HThread*> t; };
 
-pthread_mutex_t gCpu = PTHREAD_MUTEX_INITIALIZER;
+OsMutex gCpu = OS_MUTEX_INIT;
 HThread* gCur;                         /* owner of the CPU (NULL: idle) */
 std::vector<HThread*> gThreads;
 std::unordered_map<uintptr_t, HThread*> gByWii;
@@ -136,7 +330,7 @@ bool gIntrEnabled = true;
 bool gInIrq;
 std::atomic<int> gPending;
 thread_local HThread* tSelf;
-pthread_cond_t gIdleCv = PTHREAD_COND_INITIALIZER;
+OsCond gIdleCv = OS_COND_INIT;
 
 template <class T> T& side(std::unordered_map<uintptr_t, T*>& m, const void* key) {
     T*& p = m[(uintptr_t)fe10_wptr(key)];
@@ -173,12 +367,16 @@ void makeReady(HThread* t) {
     mirror(t);
 }
 
+#ifdef _WIN32
+DWORD WINAPI winThreadEntry(LPVOID p);
+#else
 void* threadMain(void* p);
+#endif
 void exitThread(void* val);
 std::unordered_map<uintptr_t, HQueue*> gJoin;   /* OSThread* -> OSJoinThread waiters */
 
 /* give the CPU to n (may be NULL: idle). Called with gCpu held. */
-pthread_cond_t gTimerCv = PTHREAD_COND_INITIALIZER;   /* wakes the timer thread (timerMain) */
+OsCond gTimerCv = OS_COND_INIT;   /* wakes the timer thread (timerMain) */
 HThread* gIdleThr;   /* the OSSetIdleFunction thread (priority 31) */
 void handTo(HThread* n) {
     HThread* old = gCur;
@@ -186,7 +384,7 @@ void handTo(HThread* n) {
     if (old && old->state == ST_RUNNING) makeReady(old);
     gCur = n;
     if (!n) {
-        pthread_cond_signal(&gIdleCv);
+        osCondSignal(&gIdleCv);
         return;
     }
     n->state = ST_RUNNING;
@@ -194,22 +392,27 @@ void handTo(HThread* n) {
     /* fast forward: the CPU goes to the spinning idle thread, so wake the timer thread now: it
        pokes the idle thread (preemptIfSpinning -> idleSkip) instead of sleeping until the next
        alarm's real time first (that wait was more than half of a fast frame) */
-    if (n == gIdleThr && gFast.load(std::memory_order_relaxed)) pthread_cond_signal(&gTimerCv);
+    if (n == gIdleThr && gFast.load(std::memory_order_relaxed)) osCondSignal(&gTimerCv);
     if (!n->started) {
         n->started = true;
+#ifdef _WIN32
+        n->host = CreateThread(NULL, 0, winThreadEntry, n, 0, NULL);
+        if (!n->host) { fprintf(stderr, "fe10: CreateThread failed (%lu)\n", (unsigned long)GetLastError()); abort(); }
+#else
         pthread_attr_t at;
         pthread_attr_init(&at);
         pthread_attr_setstack(&at, n->stack, n->stackSize);
         if (pthread_create(&n->host, &at, threadMain, n)) { perror("pthread_create"); abort(); }
         pthread_attr_destroy(&at);
+#endif
     } else {
-        pthread_cond_signal(&n->cv);
+        osCondSignal(&n->cv);
     }
 }
 
 /* wait until this thread owns the CPU again. Called with gCpu held. */
 void waitCpu(HThread* self) {
-    while (gCur != self) pthread_cond_wait(&self->cv, &gCpu);
+    while (gCur != self) osCondWait(&self->cv, &gCpu);
     gIntrEnabled = self->intr;
     self->state = ST_RUNNING;
     mirror(self);
@@ -261,7 +464,7 @@ struct HAlarm {
     uint32_t userData;
     uint64_t tag;
 };
-pthread_mutex_t gTimerMx = PTHREAD_MUTEX_INITIALIZER;
+OsMutex gTimerMx = OS_MUTEX_INIT;
 std::unordered_map<uintptr_t, HAlarm*> gAlarms;   /* OSAlarm* -> state (guarded by gTimerMx) */
 uint8_t gDummyContext[0x2C8];
 
@@ -274,10 +477,10 @@ std::atomic<unsigned> gPollSeq;
    moves on to the next alarm and the handlers run right away (gCpu held, interrupts on) */
 void idleSkip() {
     uint64_t next = UINT64_MAX;
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     for (auto& kv : gAlarms)
         if (kv.second->armed && kv.second->fire < next) next = kv.second->fire;
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
     if (next == UINT64_MAX) return;
     uint64_t now = ticksNow();
     if (next > now) {
@@ -319,18 +522,18 @@ void poll() {
 }
 
 /* deferred interrupt callbacks (DVD completion etc.: fe10_irq_post) */
-pthread_mutex_t gPostMx = PTHREAD_MUTEX_INITIALIZER;
+OsMutex gPostMx = OS_MUTEX_INIT;
 std::vector<std::pair<void (*)(void*), void*>> gPosted;
 
 void deliver() {
     gPending = 0;
     std::vector<std::pair<void (*)(void*), void*>> posted;
-    pthread_mutex_lock(&gPostMx);
+    osMutexLock(&gPostMx);
     posted.swap(gPosted);
-    pthread_mutex_unlock(&gPostMx);
+    osMutexUnlock(&gPostMx);
     uint64_t now = ticksNow();
     std::vector<std::pair<void*, AlarmHandler>> due;
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     for (auto& kv : gAlarms) {
         HAlarm* a = kv.second;
         if (a->armed && a->fire <= now) {
@@ -342,7 +545,7 @@ void deliver() {
             }
         }
     }
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
     bool en = gIntrEnabled;
     gInIrq = true;
     gIntrEnabled = false;
@@ -356,11 +559,88 @@ void deliver() {
 /* Preemption (P3 round 2): a game thread that spins without calling into this layer (the
    rT/rJ process-tree thread fn_800227BC runs `for (;;) fn_80083B58(9);`) would hold the CPU
    forever; on the Wii the next interrupt preempts it. When interrupts are pending and the
-   running thread has not polled for 2 ms, the timer thread sends it SIGUSR2; the handler
-   polls (runs the handlers, may switch threads) if the thread was interrupted in game code:
-   a pc in the main image outside this layer's section (__TEXT,__fe10os). Host library code
-   (malloc, pthread) and this layer are never interrupted that way. */
+   running thread has not polled for 2 ms, the timer thread interrupts it (SIGUSR2 on macOS,
+   SuspendThread + GetThreadContext/SetThreadContext trampoline on Win64); the handler
+   polls (runs the handlers, may switch threads) only if the thread was interrupted in game
+   code outside this layer's section. Host library code (malloc, CRT) and this layer are
+   never interrupted that way. */
 uintptr_t sOsLo, sOsHi, sImgLo, sImgHi, sGameLo, sGameHi, sStubLo, sStubHi;
+#ifdef _WIN32
+void pokeThreadWin64(HThread* c) {
+    if (!c || !c->started || c->exited || !c->host || !sGameLo) return;
+    if (SuspendThread(c->host) == (DWORD)-1) return;
+    CONTEXT ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.ContextFlags = CONTEXT_CONTROL;
+    if (GetThreadContext(c->host, &ctx)) {
+        uintptr_t pc = (uintptr_t)ctx.Rip;
+        bool inGame = (pc >= sGameLo && pc < sGameHi) ||
+                      (sStubLo && pc >= sStubLo && pc < sStubHi);
+        bool inOs = sOsLo && pc >= sOsLo && pc < sOsHi;
+        uintptr_t sp = (uintptr_t)ctx.Rsp;
+        uintptr_t stkLo = (uintptr_t)c->stack;
+        uintptr_t stkHi = stkLo + c->stackSize;
+        if (inGame && !inOs && gCur == c && !gInIrq && gIntrEnabled &&
+            sp >= stkLo + 4096 && sp <= stkHi) {
+            ctx.Rsp -= 8;
+            *(uint64_t*)(uintptr_t)ctx.Rsp = ctx.Rip;
+            ctx.Rip = (DWORD64)(uintptr_t)&fe10_win64_preempt_trampoline;
+            SetThreadContext(c->host, &ctx);
+        }
+    }
+    ResumeThread(c->host);
+}
+void initPreempt() {
+    HMODULE mod = GetModuleHandleA(NULL);
+    if (mod) {
+        const uint8_t* base = (const uint8_t*)mod;
+        const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)base;
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE) {
+            const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+            if (nt->Signature == IMAGE_NT_SIGNATURE) {
+                const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+                for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++) {
+                    uintptr_t s = (uintptr_t)base + sec[i].VirtualAddress;
+                    uintptr_t sz = sec[i].Misc.VirtualSize ? sec[i].Misc.VirtualSize : sec[i].SizeOfRawData;
+                    if (strncmp((const char*)sec[i].Name, ".fe10os", 8) == 0) {
+                        sOsLo = s;
+                        sOsHi = s + sz;
+                    } else if (strncmp((const char*)sec[i].Name, ".text", 8) == 0) {
+                        sImgLo = s;
+                        sImgHi = s + sz;
+                    }
+                }
+            }
+        }
+    }
+    uintptr_t sb = (uintptr_t)&fe10_stubs_text_begin;
+    uintptr_t se = (uintptr_t)&fe10_stubs_text_end;
+    if (sb && se && sb < se) {
+        sStubLo = sb;
+        sStubHi = se;
+    }
+    uintptr_t b = (uintptr_t)&fe10_game_text_begin;
+    uintptr_t e = (uintptr_t)&fe10_game_text_end;
+    if (b && e && b < e) {
+        sGameLo = b;
+        sGameHi = e;
+    } else {
+        fprintf(stderr, "fe10: game text markers missing or out of order: Win64 preemption disabled\n");
+    }
+}
+void preemptIfSpinning() {
+    static unsigned lastSeq;
+    static uint64_t since;
+    if (!gPending.load() || getenv("FE10_NO_PREEMPT")) return;
+    unsigned q = gPollSeq.load();
+    uint64_t now = monoNs();
+    if (q != lastSeq) { lastSeq = q; since = now; return; }
+    if (now - since < 2000000ull) return;
+    HThread* c = gCur;
+    if (c && c->started) pokeThreadWin64(c);
+    since = now;
+}
+#else
 void preemptHandler(int, siginfo_t*, void* uc) {
     HThread* self = tSelf;
     if (!self || gCur != self || gInIrq || !gIntrEnabled) return;
@@ -420,29 +700,30 @@ void preemptIfSpinning() {
     if (c && c->started) pthread_kill(c->host, SIGUSR2);
     since = now;
 }
+#endif
 
 /* fast forward: CPU idle -> jump the clock by `dt` ticks (timer thread, gTimerMx held). Only
    while no game thread owns the CPU and nothing is pending, so no game code sees the jump
    happen in the middle of its work. */
 bool skipIdle(uint64_t dt) {
-    if (pthread_mutex_trylock(&gCpu) != 0) return false;
+    if (!osMutexTryLock(&gCpu)) return false;
     bool idle = !gCur && !gPending.load();
     if (idle) {
-        pthread_mutex_lock(&gPostMx);
+        osMutexLock(&gPostMx);
         idle = gPosted.empty();
-        pthread_mutex_unlock(&gPostMx);
+        osMutexUnlock(&gPostMx);
     }
     if (idle) {
         gSkip.fetch_add(dt, std::memory_order_acq_rel);
         gSkipCount++;
     }
-    pthread_mutex_unlock(&gCpu);
+    osMutexUnlock(&gCpu);
     return idle;
 }
 
 extern uint32_t gRetraceCount;   /* VI section below */
-void* timerMain(void*) {
-    pthread_mutex_lock(&gTimerMx);
+void timerLoop() {
+    osMutexLock(&gTimerMx);
     for (;;) {
         uint64_t next = UINT64_MAX;
         for (auto& kv : gAlarms)
@@ -454,7 +735,7 @@ void* timerMain(void*) {
             uint64_t ns = next == UINT64_MAX ? 50000000ull : ticksToNs((int64_t)(next - now));
             if (ns > 50000000ull) ns = 50000000ull;
             /* fast forward: the idle thread spins in game code without calling into this layer;
-               make it poll (preemptHandler -> poll -> idleSkip), retry every 50 us */
+               make it poll (preempt -> poll -> idleSkip), retry every 50 us */
             HThread* idle = gIdleThr;
             if (gFast.load() && idle && gCur == idle && idle->started) {
                 /* FE10_FAST_IDLE_US=N: let the idle function (background process tree, rJ
@@ -467,55 +748,55 @@ void* timerMain(void*) {
                 }();
                 uint64_t m = monoNs();
                 if (idleRetrace != gRetraceCount) { idleRetrace = gRetraceCount; idleSince = m; }
-                if (m - idleSince >= idleNs) pthread_kill(idle->host, SIGUSR2);
+                if (m - idleSince >= idleNs) {
+#ifdef _WIN32
+                    pokeThreadWin64(idle);
+#else
+                    pthread_kill(idle->host, SIGUSR2);
+#endif
+                }
                 /* FE10_FAST_POKE_NS=N: how long the timer waits before poking the spinning idle thread again */
                 static const uint64_t pokeNs = [] { const char* e = getenv("FE10_FAST_POKE_NS"); return (uint64_t)(e ? atoi(e) : 50000); }();
                 if (ns > pokeNs) ns = pokeNs;
             }
-            struct timespec ts;
-            clock_gettime(CLOCK_REALTIME, &ts);
-            uint64_t t = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec + ns;
-            ts.tv_sec = (time_t)(t / 1000000000ull);
-            ts.tv_nsec = (long)(t % 1000000000ull);
-            pthread_cond_timedwait(&gTimerCv, &gTimerMx, &ts);
+            osCondTimedWaitNs(&gTimerCv, &gTimerMx, ns);
             continue;
         }
         gPending = 1;
-        pthread_mutex_unlock(&gTimerMx);
+        osMutexUnlock(&gTimerMx);
         /* idle CPU: deliver here; otherwise the running thread polls */
-        if (pthread_mutex_trylock(&gCpu) == 0) {
+        if (osMutexTryLock(&gCpu)) {
             if (!gCur) {
                 deliver();
                 HThread* n = pickReady();
                 if (n) handTo(n);
             }
-            pthread_mutex_unlock(&gCpu);
+            osMutexUnlock(&gCpu);
         }
         if (gFast.load()) {
             /* fast forward: a 200 us sleep here was most of a fast frame (the idle thread had
                just jumped the clock and delivered; the next poke waited for this sleep). Wait
                briefly on gTimerCv instead: handTo wakes it when the CPU goes to the idle thread. */
-            pthread_mutex_lock(&gTimerMx);
-            struct timespec ts;
-            clock_gettime(CLOCK_REALTIME, &ts);
-            uint64_t t = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec + 20000;
-            ts.tv_sec = (time_t)(t / 1000000000ull);
-            ts.tv_nsec = (long)(t % 1000000000ull);
-            pthread_cond_timedwait(&gTimerCv, &gTimerMx, &ts);
-            pthread_mutex_unlock(&gTimerMx);
+            osMutexLock(&gTimerMx);
+            osCondTimedWaitNs(&gTimerCv, &gTimerMx, 20000);
+            osMutexUnlock(&gTimerMx);
         } else {
-            usleep(200);   /* let the running thread poll */
+            osSleepUs(200);   /* let the running thread poll */
         }
         preemptIfSpinning();
-        pthread_mutex_lock(&gTimerMx);
+        osMutexLock(&gTimerMx);
     }
-    return NULL;
 }
+#ifdef _WIN32
+DWORD WINAPI timerMainWin(LPVOID) { timerLoop(); return 0; }
+#else
+void* timerMain(void*) { timerLoop(); return NULL; }
+#endif
 
 /* new clock rate (x1000); wakes the timer thread so it re-plans its sleep */
 void setClockRate(uint64_t rate) {
-    static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER;
-    pthread_mutex_lock(&mx);
+    static OsMutex mx = OS_MUTEX_INIT;
+    osMutexLock(&mx);
     uint64_t mono = monoNs();
     ClockSeg old = clockSeg();
     if (old.rate != rate) {
@@ -523,33 +804,53 @@ void setClockRate(uint64_t rate) {
         gSegSeq.fetch_add(1, std::memory_order_acq_rel);
         gSeg = n;
         gSegSeq.fetch_add(1, std::memory_order_release);
-        pthread_mutex_lock(&gTimerMx);
-        pthread_cond_signal(&gTimerCv);
-        pthread_mutex_unlock(&gTimerMx);
+        osMutexLock(&gTimerMx);
+        osCondSignal(&gTimerCv);
+        osMutexUnlock(&gTimerMx);
     }
-    pthread_mutex_unlock(&mx);
+    osMutexUnlock(&mx);
 }
 
 void setAlarm(void* alarm, uint64_t fire, uint64_t period, AlarmHandler h) {
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     HAlarm& a = side(gAlarms, alarm);
     a.handler = h;
     a.fire = fire;
     a.period = period;
     a.armed = true;
-    pthread_cond_signal(&gTimerCv);
-    pthread_mutex_unlock(&gTimerMx);
+    osCondSignal(&gTimerCv);
+    osMutexUnlock(&gTimerMx);
 }
 
+#ifdef _WIN32
+void threadBodyWin64(void* p) {
+    HThread* self = (HThread*)p;
+    osMutexLock(&gCpu);
+    waitCpu(self);
+    void* r = self->fn(self->arg);
+    exitThread(r);
+}
+DWORD WINAPI winThreadEntry(LPVOID p) {
+    HThread* self = (HThread*)p;
+    tSelf = self;
+    self->winCtx.stackLow = self->stack;
+    self->winCtx.stackHigh = (uint8_t*)self->stack + self->stackSize;
+    self->winCtx.body = threadBodyWin64;
+    self->winCtx.arg = self;
+    fe10_win64_run_on_stack(&self->winCtx);
+    return 0;
+}
+#else
 void* threadMain(void* p) {
     HThread* self = (HThread*)p;
     tSelf = self;
-    pthread_mutex_lock(&gCpu);
+    osMutexLock(&gCpu);
     waitCpu(self);
     void* r = self->fn(self->arg);
     exitThread(r);
     return NULL;
 }
+#endif
 
 /* ---------------- VI ---------------- */
 typedef void (*VIRetraceCallback)(uint32_t count);
@@ -587,24 +888,40 @@ void exitThread(void* val) {
     }
     self->exited = true;
     handTo(pickReady());
-    pthread_mutex_unlock(&gCpu);
+    osMutexUnlock(&gCpu);
+#if defined(_WIN32) && defined(__x86_64__)
+    fe10_win64_exit_stack(&self->winCtx);
+#else
     pthread_exit(NULL);
+#endif
 }
 
 } /* namespace */
+
+#if defined(_WIN32) && defined(__x86_64__)
+extern "C" void fe10_win64_preempt_poll(void) {
+    HThread* self = tSelf;
+    if (!self || gCur != self || gInIrq || !gIntrEnabled) return;
+    DWORD err = GetLastError();
+    int e = errno;
+    poll();
+    errno = e;
+    SetLastError(err);
+}
+#endif
 
 extern "C" {
 
 /* Queue `fn(arg)` to run as an interrupt handler (next poll point of the running thread,
    or the timer thread if the CPU is idle). Used by the DVD layer for completions. */
 void fe10_irq_post(void (*fn)(void*), void* arg) {
-    pthread_mutex_lock(&gPostMx);
+    osMutexLock(&gPostMx);
     gPosted.push_back({fn, arg});
-    pthread_mutex_unlock(&gPostMx);
+    osMutexUnlock(&gPostMx);
     gPending = 1;
-    pthread_mutex_lock(&gTimerMx);
-    pthread_cond_signal(&gTimerCv);
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexLock(&gTimerMx);
+    osCondSignal(&gTimerCv);
+    osMutexUnlock(&gTimerMx);
 }
 
 /* ---------------- host entry ---------------- */
@@ -619,11 +936,15 @@ extern "C" int fe10_gfx_pump(void);
    by game code is finished first: the game holds the CPU while it writes), stop the sound
    output and leave with _exit. If the game does not give the CPU back within 2 s, leave
    anyway. */
+#ifdef _WIN32
+extern "C" __attribute__((weak)) void fe10_snd_output_stop(void) {}
+#else
 extern "C" __attribute__((weak)) void fe10_snd_output_stop(void);
+#endif
 [[noreturn]] static void quitClean(void) {
     for (int i = 0; i < 200; i++) {
-        if (pthread_mutex_trylock(&gCpu) == 0) break;
-        usleep(10000);
+        if (osMutexTryLock(&gCpu)) break;
+        osSleepUs(10000);
     }
     if (fe10_snd_output_stop) fe10_snd_output_stop();
     fflush(NULL);
@@ -631,6 +952,9 @@ extern "C" __attribute__((weak)) void fe10_snd_output_stop(void);
 }
 
 void fe10_os_run_main(int (*fn)(void)) {
+#ifdef _WIN32
+    timeBeginPeriod(1);
+#endif
     sMono0 = monoNs();
     sTimeBase = ((uint64_t)time(NULL) - 946684800ull) * kTimerHz;
     if (const char* f = getenv("FE10_FAST"); f && atoi(f) > 0) {
@@ -638,10 +962,16 @@ void fe10_os_run_main(int (*fn)(void)) {
         fprintf(stderr, "fe10: fast forward on (FE10_FAST)\n");
     }
     initPreempt();
+#ifdef _WIN32
+    HANDLE tt = CreateThread(NULL, 0, timerMainWin, NULL, 0, NULL);
+    if (!tt) { fprintf(stderr, "fe10: CreateThread(timer) failed (%lu)\n", (unsigned long)GetLastError()); abort(); }
+    CloseHandle(tt);
+#else
     pthread_t tt;
     pthread_create(&tt, NULL, timerMain, NULL);
+#endif
     HThread* t = new HThread();
-    pthread_cond_init(&t->cv, NULL);
+    osCondInit(&t->cv);
     t->wii = fe10_alloc(0x318, 32);
     t->prio = t->basePrio = 16;
     t->stackSize = 16u << 20;
@@ -653,22 +983,22 @@ void fe10_os_run_main(int (*fn)(void)) {
     gByWii[(uintptr_t)t->wii] = t;
     /* VI retrace interrupt */
     setAlarm(gViAlarm, ticksNow() + kTimerHz / 60, kTimerHz * 1001 / 60000, viInterrupt);
-    pthread_mutex_lock(&gCpu);
+    osMutexLock(&gCpu);
     handTo(t);
 #ifdef FE10_AURORA
     if (fe10_gfx_active()) {
         /* P4: the process main thread owns the window: pump its events (gx_aurora.cpp) */
-        pthread_mutex_unlock(&gCpu);
+        osMutexUnlock(&gCpu);
         for (;;) {
             if (!fe10_gfx_pump()) {
                 fprintf(stderr, "fe10: window closed\n");
                 quitClean();
             }
-            usleep(4000);
+            osSleepUs(4000);
         }
     }
 #endif
-    for (;;) pthread_cond_wait(&gIdleCv, &gCpu);  /* never returns: exit() ends the process */
+    for (;;) osCondWait(&gIdleCv, &gCpu);  /* never returns: exit() ends the process */
 }
 
 /* ---------------- interrupts ---------------- */
@@ -708,7 +1038,7 @@ int OSCreateThread(void* thread, void* (*fn)(void*), void* arg, void* stackTop, 
                    uint16_t attr) {
     if (prio < 0 || prio > 31) return 0;
     HThread* t = new HThread();
-    pthread_cond_init(&t->cv, NULL);
+    osCondInit(&t->cv);
     thread = fe10_wptr(thread);
     t->wii = thread;
     t->prio = t->basePrio = prio;
@@ -725,7 +1055,13 @@ int OSCreateThread(void* thread, void* (*fn)(void*), void* arg, void* stackTop, 
        each filled the window after a few chapters) */
     for (HThread* o : gThreads)
         if (o->exited && !o->recycled && o->started && o->stackSize == t->stackSize) {
+#ifdef _WIN32
+            WaitForSingleObject(o->host, INFINITE);
+            CloseHandle(o->host);
+            o->host = NULL;
+#else
             pthread_join(o->host, NULL);   /* it has called pthread_exit: returns at once */
+#endif
             o->recycled = true;
             t->stack = o->stack;
             break;
@@ -831,15 +1167,15 @@ void OSSleepTicks(int64_t ticks) {
     OSRestoreInterrupts(lvl);
     while (self->state != ST_MORIBUND) {
         sleepOn(q);
-        pthread_mutex_lock(&gTimerMx);
+        osMutexLock(&gTimerMx);
         bool armed = gAlarms[(uintptr_t)alarm]->armed;
-        pthread_mutex_unlock(&gTimerMx);
+        osMutexUnlock(&gTimerMx);
         if (!armed) break;
     }
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     delete gAlarms[(uintptr_t)alarm];
     gAlarms.erase((uintptr_t)alarm);
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
     lvl = OSDisableInterrupts();
     sSleepQ.erase((uintptr_t)alarm);
     OSRestoreInterrupts(lvl);
@@ -982,11 +1318,11 @@ int OSReceiveMessage(void* mq, void** msg, int32_t flags) {
 
 /* ---------------- alarms ---------------- */
 void OSCreateAlarm(void* alarm) {
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     HAlarm& a = side(gAlarms, alarm);
     a.armed = false;
     a.handler = NULL;
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
 }
 void OSSetAlarm(void* alarm, int64_t tick, void (*h)(void*, void*)) {
     setAlarm(alarm, ticksNow() + (uint64_t)(tick > 0 ? tick : 0), 0, h);
@@ -998,20 +1334,20 @@ void OSSetPeriodicAlarm(void* alarm, int64_t start, int64_t period, void (*h)(vo
     setAlarm(alarm, f, (uint64_t)period, h);
 }
 void OSCancelAlarm(void* alarm) {
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     auto it = gAlarms.find((uintptr_t)fe10_wptr(alarm));
     if (it != gAlarms.end()) it->second->armed = false;
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
 }
 void OSSetAlarmUserData(void* alarm, uint32_t d) {
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     side(gAlarms, alarm).userData = d;
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
 }
 uint32_t OSGetAlarmUserData(void* alarm) {
-    pthread_mutex_lock(&gTimerMx);
+    osMutexLock(&gTimerMx);
     uint32_t d = side(gAlarms, alarm).userData;
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexUnlock(&gTimerMx);
     return d;
 }
 
@@ -1168,7 +1504,11 @@ float fn_8028C764(int64_t a) { return (float)a; }                               
 uint32_t fn_8028C1A0(float f) { double d = f; return d <= 0 ? 0 : d >= 4294967295.0 ? 0xFFFFFFFFu : (uint32_t)d; }
 uint64_t fn_8028C818(double d) { return d <= 0 ? 0 : (uint64_t)d; }           /* __cvt_dbl_usll */
 uint64_t fn_8028C8E4(double d) { return d <= 0 ? 0 : (uint64_t)d; }           /* __cvt_dbl_ull */
+#ifdef _WIN32
+int fn_80291C44(const char* a, const char* b) { return _stricmp(a, b); }       /* stricmp */
+#else
 int fn_80291C44(const char* a, const char* b) { return strcasecmp(a, b); }      /* stricmp */
+#endif
 char* fn_80291CEC(int v, char* s, int radix) {                                 /* itoa */
     char tmp[40];
     unsigned u = (v < 0 && radix == 10) ? (unsigned)-v : (unsigned)v;
@@ -1189,9 +1529,9 @@ int __close_console(int h) { (void)h; return 0; }
 extern "C" void fe10_os_set_fast(int on) {
     if (gFast.exchange(on ? 1 : 0) == (on ? 1 : 0)) return;
     fprintf(stderr, "fe10: fast forward %s\n", on ? "on" : "off");
-    pthread_mutex_lock(&gTimerMx);
-    pthread_cond_signal(&gTimerCv);
-    pthread_mutex_unlock(&gTimerMx);
+    osMutexLock(&gTimerMx);
+    osCondSignal(&gTimerCv);
+    osMutexUnlock(&gTimerMx);
 }
 extern "C" int fe10_os_fast(void) { return gFast.load(); }
 /* console time since start in ns (clock rate, turbo and fast-forward jumps included): the

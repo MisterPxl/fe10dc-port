@@ -303,7 +303,7 @@ public:
 #endif
 #if TARGET_PC   /* the definition (rH fn_8012BA20.cpp) takes the result as `u8* d`, MWCC's struct-return
    pointer; a `Mask` result would come back through x8 on arm64 and `u` would land in `d` */
-extern "C" void fe10_raw_8012C5D8(u8* d, Unit* u) __asm__("_fn_8012C5D8");
+extern "C" void fe10_raw_8012C5D8(u8* d, Unit* u) FE10_ASM_SYM("fn_8012C5D8");
 static inline Mask fe10_mask_8012C5D8(Unit* u) { Mask m; fe10_raw_8012C5D8(&m.v, u); return m; }
 #define fn_8012C5D8(u) fe10_mask_8012C5D8(u)
 #else

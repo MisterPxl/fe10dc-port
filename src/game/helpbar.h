@@ -14,17 +14,21 @@
    Field names are guesses. */
 /* Standalone: plain C types, so any region can include it next to its own types.h. */
 
+#if TARGET_PC
+void* operator new(__SIZE_TYPE__);
+#else
 void* operator new(unsigned long);
+#endif
 
 #if TARGET_PC && defined(__cplusplus)
 /* host: the Wii layout (rI window family, fn_wf.h WF): 32-bit vptr word at 0 holding the
    game's vtable (gen_data kind vtable = host slot array; virtual calls through fe10_vcall_vt),
    32-bit pointer slots, game-heap operator new. No C++ virtuals: the constructors store the
    vtable labels the MWCC build maps __vt__ to. */
-extern "C" void* fe10_hb_alloc(unsigned long) __asm__("_fn_80079150");   /* game operator new */
-extern "C" void fe10_hb_free(void*) __asm__("_fn_80079210");
-extern "C" char fe10_hb_vt_widget[] __asm__("_lbl_8038CB1C");
-extern "C" char fe10_hb_vt_helpbar[] __asm__("_lbl_8038C1C0");
+extern "C" void* fe10_hb_alloc(unsigned long) FE10_ASM_SYM("fn_80079150");   /* game operator new */
+extern "C" void fe10_hb_free(void*) FE10_ASM_SYM("fn_80079210");
+extern "C" char fe10_hb_vt_widget[] FE10_ASM_SYM("lbl_8038CB1C");
+extern "C" char fe10_hb_vt_helpbar[] FE10_ASM_SYM("lbl_8038C1C0");
 #define FE10_HB_VT(t) (this->fe10_vt = fe10_c32((const void*)(t)))
 class HbStr {
 public:
@@ -33,7 +37,7 @@ public:
 };
 
 class HbObj { public: unsigned int fe10_vt;
-    static void* operator new(unsigned long n) { return fe10_hb_alloc(n); }
+    static void* operator new(__SIZE_TYPE__ n) { return fe10_hb_alloc(n); }
     static void operator delete(void* p) { fe10_hb_free(p); } };
 class HbRc : public HbObj { public: int rc; HbRc() { rc = 0; } };
 

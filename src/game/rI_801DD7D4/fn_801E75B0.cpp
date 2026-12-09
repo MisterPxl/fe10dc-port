@@ -2,7 +2,11 @@
 #include "game/rI_801DD7D4/rlist.h"
 #pragma use_lmw_stmw on
 #pragma auto_inline off
+#if TARGET_PC
+inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
+#else
 inline void* operator new(unsigned long, void* p) { return p; }
+#endif
 extern "C" {
 void fn_80011CBC(void*, void*);
 extern char fn_80006EE0[];

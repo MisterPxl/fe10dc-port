@@ -20,7 +20,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <strings.h>
+#else
+#define strcasecmp _stricmp
+#define strncasecmp _strnicmp
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 #include <algorithm>
 #include <string>
 #include <unordered_map>
@@ -67,9 +76,33 @@ std::string hostName(const std::string& sjis) {
         CFRelease(cf);
         if (ok) return buf;
     }
+#elif defined(_WIN32)
+    int wlen = MultiByteToWideChar(932 /* Shift-JIS */, 0, sjis.data(), (int)sjis.size(), nullptr, 0);
+    if (wlen > 0) {
+        std::wstring ws((size_t)wlen, L'\0');
+        MultiByteToWideChar(932, 0, sjis.data(), (int)sjis.size(), &ws[0], wlen);
+        int ulen = WideCharToMultiByte(CP_UTF8, 0, ws.data(), wlen, nullptr, 0, nullptr, nullptr);
+        if (ulen > 0) {
+            std::string out((size_t)ulen, '\0');
+            WideCharToMultiByte(CP_UTF8, 0, ws.data(), wlen, &out[0], ulen, nullptr, nullptr);
+            return out;
+        }
+    }
 #endif
     fprintf(stderr, "fe10: DVD: cannot convert the Shift-JIS name %s\n", sjis.c_str());
     return sjis;
+}
+FILE* openUtf8Read(const std::string& path) {
+#ifdef _WIN32
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+    if (wlen > 0) {
+        std::wstring wp((size_t)wlen, L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, &wp[0], wlen);
+        FILE* f = _wfopen(wp.c_str(), L"rb");
+        if (f) return f;
+    }
+#endif
+    return fopen(path.c_str(), "rb");
 }
 std::string gRoot = "orig/RFEE01/files";
 uint32_t gCurDir;
@@ -163,7 +196,7 @@ bool fe10_dvd_read_disc(const std::string& path, std::vector<uint8_t>& out) {
         mem = x.mem;
     }
     if (mem) { out = *mem; return true; }
-    FILE* f = fopen((x.host.empty() ? gRoot + "/" + x.path : x.host).c_str(), "rb");
+    FILE* f = openUtf8Read(x.host.empty() ? gRoot + "/" + x.path : x.host);
     if (!f) return false;
     out.resize(x.length);
     size_t got = fread(out.data(), 1, out.size(), f);
@@ -325,7 +358,7 @@ int32_t readEntry(uint32_t ent, void* dst, int32_t len, int32_t off) {
         return want;
     }
     std::string path = x.host.empty() ? gRoot + "/" + x.path : x.host;
-    FILE* f = fopen(path.c_str(), "rb");
+    FILE* f = openUtf8Read(path);
     if (!f) {
         fprintf(stderr, "fe10: DVD: cannot open %s\n", path.c_str());
         return -1;

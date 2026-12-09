@@ -25,6 +25,39 @@
    code is recognised on re-runs, and the text stays distinct from the original declarations,
    which tools/build/gen_tu.py de-duplicates across the files of a C unit. */
 #define FE10_PROTO
+#ifdef _WIN32
+#define FE10_ASM_SYM(s) __asm__(s)
+#ifdef __cplusplus
+#define FE10_EXT_C extern "C"
+static inline uintptr_t fe10_abi_i(const void* p) { return (uintptr_t)p; }
+static inline uintptr_t fe10_abi_i(const volatile void* p) { return (uintptr_t)p; }
+static inline uintptr_t fe10_abi_i(p32arg p) { return (uintptr_t)p.p; }
+static inline uintptr_t fe10_abi_i(i32arg v) { return (uintptr_t)v.v; }
+template <class T> static inline uintptr_t fe10_abi_i(ptr32<T> p) { return (uintptr_t)p.v; }
+static inline uintptr_t fe10_abi_i(fe10_rgba c) {
+    uint32_t v = (uint32_t)c.r | ((uint32_t)c.g << 8) | ((uint32_t)c.b << 16) | ((uint32_t)c.a << 24);
+    return (uintptr_t)v;
+}
+template <class T> static inline uintptr_t fe10_abi_i(const T& v) {
+    if constexpr (__is_class(T)) {
+        if constexpr (sizeof(T) <= sizeof(uintptr_t)) {
+            uintptr_t r = 0;
+            __builtin_memcpy(&r, &v, sizeof(T));
+            return r;
+        } else {
+            return (uintptr_t)&v;
+        }
+    } else {
+        return (uintptr_t)v;
+    }
+}
+#else
+#define FE10_EXT_C extern
+#define fe10_abi_i(v) ((uintptr_t)(v))
+#endif
+#else
+#define FE10_ASM_SYM(s) __asm__("_" s)
+#endif
 
 /* MWCC keywords */
 #define __declspec(x)

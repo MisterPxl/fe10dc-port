@@ -15,15 +15,24 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <new>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <dbghelp.h>
+#include <Zydis/Zydis.h>
+#else
 #include <dlfcn.h>
 #include <sys/mman.h>
 #include <signal.h>
 #include <sys/ucontext.h>
 #include <execinfo.h>
 #include <unistd.h>
-#include <new>
-#include <mutex>
-#include <unordered_map>
 #include <mach/mach.h>
 #include <TargetConditionals.h>
 #if TARGET_OS_IPHONE
@@ -36,6 +45,7 @@
 #endif
 #include <mach-o/dyld.h>
 #include <mach-o/getsect.h>
+#endif
 
 #include "fe10/host.h"
 
@@ -60,16 +70,65 @@
 extern "C" {
 
 uintptr_t fe10_win;
+#ifdef _WIN32
+uintptr_t fe10_text_lo, fe10_text_hi;
+#endif
 uint32_t fe10_gqr[8];       /* Gekko GQR0-7 (fe10/gekko.h) */
 static uint8_t* sBump;      /* host allocator for SDK heaps (exp heap) */
 static uint8_t* sBumpEnd;
 
+#ifdef _WIN32
+static std::mutex sSymMu;
+static bool sSymInited = false;
+static void ensureSyms(void) {
+    if (!sSymInited) {
+        SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+        SymInitialize(GetCurrentProcess(), NULL, TRUE);
+        sSymInited = true;
+    }
+}
+static bool winLookupSym(uintptr_t addr, char* outName, size_t outCap, uintptr_t* outDisp) {
+    std::lock_guard<std::mutex> g(sSymMu);
+    ensureSyms();
+    alignas(SYMBOL_INFO) uint8_t buf[sizeof(SYMBOL_INFO) + 256];
+    SYMBOL_INFO* sym = (SYMBOL_INFO*)buf;
+    memset(sym, 0, sizeof(SYMBOL_INFO));
+    sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+    sym->MaxNameLen = 255;
+    DWORD64 disp = 0;
+    if (SymFromAddr(GetCurrentProcess(), (DWORD64)addr, &disp, sym)) {
+        snprintf(outName, outCap, "%s", sym->Name);
+        if (outDisp) *outDisp = (uintptr_t)disp;
+        return true;
+    }
+    snprintf(outName, outCap, "?");
+    if (outDisp) *outDisp = 0;
+    return false;
+}
+static void printBacktrace(void) {
+    void* bt[64];
+    USHORT n = CaptureStackBackTrace(1, 64, bt, NULL);
+    for (USHORT i = 0; i < n; i++) {
+        char name[256];
+        uintptr_t disp = 0;
+        if (winLookupSym((uintptr_t)bt[i], name, sizeof name, &disp))
+            fprintf(stderr, "  #%02u %p %s+%#llx\n", (unsigned)i, bt[i], name, (unsigned long long)disp);
+        else
+            fprintf(stderr, "  #%02u %p\n", (unsigned)i, bt[i]);
+    }
+}
+#endif
+
 void fe10_p32_fail(const void* p) {
-    fprintf(stderr, "fe10: pointer %p is outside the 32-bit game window [%#lx, +4G)\n", p,
-            (unsigned long)fe10_win);
+    fprintf(stderr, "fe10: pointer %p is outside the 32-bit game window [%#llx, +4G)\n", p,
+            (unsigned long long)fe10_win);
+#ifdef _WIN32
+    printBacktrace();
+#else
     void* bt[64];
     int n = backtrace(bt, 64);
     backtrace_symbols_fd(bt, n, 2);
+#endif
     abort();
 }
 
@@ -86,9 +145,13 @@ void fe10_stub_called(const char* name) {
         return;
     }
     fprintf(stderr, "fe10: unimplemented function %s called\n", name);
+#ifdef _WIN32
+    printBacktrace();
+#else
     void* bt[64];
     int n = backtrace(bt, 64);
     backtrace_symbols_fd(bt, n, 2);
+#endif
     abort();
 }
 
@@ -98,7 +161,11 @@ void fe10_stub_inert(const char* name) {
     static const char* seen[4096];
     static int nseen;
     if (getenv("FE10_STUB_STRICT")) {
+#ifdef _WIN32
+        _putenv_s("FE10_STUB_CONTINUE", "");
+#else
         unsetenv("FE10_STUB_CONTINUE");
+#endif
         fe10_stub_called(name);
         return;
     }
@@ -305,6 +372,703 @@ static bool emulateHw(siginfo_t* si, void* ucv) {
 #endif
 
 extern "C" { const void* fe10_last_proc; uint32_t fe10_last_fn; }
+#ifdef _WIN32
+extern "C" {   /* crashreport.cpp (weak fallbacks allow M1 to link without crashreport.cpp) */
+__attribute__((weak)) void fe10_crash_init(void) {}
+__attribute__((weak)) int fe10_crash_try_continue(int code, void* excRecord, void* ctx) {
+    (void)code; (void)excRecord; (void)ctx; return 0;
+}
+__attribute__((weak)) void fe10_crash_fatal(int code, void* excRecord, void* ctx) {
+    (void)code; (void)excRecord; (void)ctx;
+}
+}
+
+static uintptr_t sPipePc[1024];
+static unsigned long long sPipeN[1024];
+static void countPipe(uintptr_t pc) {
+    unsigned h = (unsigned)(pc >> 2) * 2654435761u >> 22;
+    for (unsigned i = 0; i < 1024; i++, h = (h + 1) & 1023) {
+        uintptr_t e = __atomic_load_n(&sPipePc[h], __ATOMIC_RELAXED);
+        if (!e && __atomic_compare_exchange_n(&sPipePc[h], &e, pc, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) e = pc;
+        if (e == pc) { __atomic_fetch_add(&sPipeN[h], 1, __ATOMIC_RELAXED); return; }
+    }
+}
+extern "C" void fe10_wgpipe_report(void) {
+    if (!getenv("FE10_TRACE_WGPIPE")) return;
+    struct Entry { std::string fn; unsigned long long n; };
+    Entry f[1024];
+    int nf = 0;
+    unsigned long long tot = 0;
+    for (int i = 0; i < 1024; i++) {
+        if (!sPipePc[i]) continue;
+        char name[256];
+        winLookupSym(sPipePc[i], name, sizeof name, NULL);
+        int j = 0;
+        while (j < nf && f[j].fn != name) j++;
+        if (j == nf) { f[nf].fn = name; f[nf].n = 0; nf++; }
+        f[j].n += sPipeN[i];
+        tot += sPipeN[i];
+    }
+    fprintf(stderr, "fe10: wgpipe fault stores: %llu total\n", tot);
+    for (int k = 0; k < nf; k++)
+        for (int j = k + 1; j < nf; j++)
+            if (f[j].n > f[k].n) { auto t = f[k]; f[k] = f[j]; f[j] = t; }
+    for (int k = 0; k < nf; k++) fprintf(stderr, "fe10: wgpipe %12llu %s\n", f[k].n, f[k].fn.c_str());
+}
+
+static ZydisDecoder sZydisDecoder;
+
+static DWORD64* gprBasePtr(CONTEXT* ctx, ZydisRegister reg, unsigned* bits, bool* high8) {
+    *high8 = false;
+    switch (reg) {
+        case ZYDIS_REGISTER_RAX: *bits = 64; return &ctx->Rax;
+        case ZYDIS_REGISTER_RCX: *bits = 64; return &ctx->Rcx;
+        case ZYDIS_REGISTER_RDX: *bits = 64; return &ctx->Rdx;
+        case ZYDIS_REGISTER_RBX: *bits = 64; return &ctx->Rbx;
+        case ZYDIS_REGISTER_RSP: *bits = 64; return &ctx->Rsp;
+        case ZYDIS_REGISTER_RBP: *bits = 64; return &ctx->Rbp;
+        case ZYDIS_REGISTER_RSI: *bits = 64; return &ctx->Rsi;
+        case ZYDIS_REGISTER_RDI: *bits = 64; return &ctx->Rdi;
+        case ZYDIS_REGISTER_R8:  *bits = 64; return &ctx->R8;
+        case ZYDIS_REGISTER_R9:  *bits = 64; return &ctx->R9;
+        case ZYDIS_REGISTER_R10: *bits = 64; return &ctx->R10;
+        case ZYDIS_REGISTER_R11: *bits = 64; return &ctx->R11;
+        case ZYDIS_REGISTER_R12: *bits = 64; return &ctx->R12;
+        case ZYDIS_REGISTER_R13: *bits = 64; return &ctx->R13;
+        case ZYDIS_REGISTER_R14: *bits = 64; return &ctx->R14;
+        case ZYDIS_REGISTER_R15: *bits = 64; return &ctx->R15;
+
+        case ZYDIS_REGISTER_EAX:  *bits = 32; return &ctx->Rax;
+        case ZYDIS_REGISTER_ECX:  *bits = 32; return &ctx->Rcx;
+        case ZYDIS_REGISTER_EDX:  *bits = 32; return &ctx->Rdx;
+        case ZYDIS_REGISTER_EBX:  *bits = 32; return &ctx->Rbx;
+        case ZYDIS_REGISTER_ESP:  *bits = 32; return &ctx->Rsp;
+        case ZYDIS_REGISTER_EBP:  *bits = 32; return &ctx->Rbp;
+        case ZYDIS_REGISTER_ESI:  *bits = 32; return &ctx->Rsi;
+        case ZYDIS_REGISTER_EDI:  *bits = 32; return &ctx->Rdi;
+        case ZYDIS_REGISTER_R8D:  *bits = 32; return &ctx->R8;
+        case ZYDIS_REGISTER_R9D:  *bits = 32; return &ctx->R9;
+        case ZYDIS_REGISTER_R10D: *bits = 32; return &ctx->R10;
+        case ZYDIS_REGISTER_R11D: *bits = 32; return &ctx->R11;
+        case ZYDIS_REGISTER_R12D: *bits = 32; return &ctx->R12;
+        case ZYDIS_REGISTER_R13D: *bits = 32; return &ctx->R13;
+        case ZYDIS_REGISTER_R14D: *bits = 32; return &ctx->R14;
+        case ZYDIS_REGISTER_R15D: *bits = 32; return &ctx->R15;
+
+        case ZYDIS_REGISTER_AX:   *bits = 16; return &ctx->Rax;
+        case ZYDIS_REGISTER_CX:   *bits = 16; return &ctx->Rcx;
+        case ZYDIS_REGISTER_DX:   *bits = 16; return &ctx->Rdx;
+        case ZYDIS_REGISTER_BX:   *bits = 16; return &ctx->Rbx;
+        case ZYDIS_REGISTER_SP:   *bits = 16; return &ctx->Rsp;
+        case ZYDIS_REGISTER_BP:   *bits = 16; return &ctx->Rbp;
+        case ZYDIS_REGISTER_SI:   *bits = 16; return &ctx->Rsi;
+        case ZYDIS_REGISTER_DI:   *bits = 16; return &ctx->Rdi;
+        case ZYDIS_REGISTER_R8W:  *bits = 16; return &ctx->R8;
+        case ZYDIS_REGISTER_R9W:  *bits = 16; return &ctx->R9;
+        case ZYDIS_REGISTER_R10W: *bits = 16; return &ctx->R10;
+        case ZYDIS_REGISTER_R11W: *bits = 16; return &ctx->R11;
+        case ZYDIS_REGISTER_R12W: *bits = 16; return &ctx->R12;
+        case ZYDIS_REGISTER_R13W: *bits = 16; return &ctx->R13;
+        case ZYDIS_REGISTER_R14W: *bits = 16; return &ctx->R14;
+        case ZYDIS_REGISTER_R15W: *bits = 16; return &ctx->R15;
+
+        case ZYDIS_REGISTER_AL:   *bits = 8; return &ctx->Rax;
+        case ZYDIS_REGISTER_CL:   *bits = 8; return &ctx->Rcx;
+        case ZYDIS_REGISTER_DL:   *bits = 8; return &ctx->Rdx;
+        case ZYDIS_REGISTER_BL:   *bits = 8; return &ctx->Rbx;
+        case ZYDIS_REGISTER_SPL:  *bits = 8; return &ctx->Rsp;
+        case ZYDIS_REGISTER_BPL:  *bits = 8; return &ctx->Rbp;
+        case ZYDIS_REGISTER_SIL:  *bits = 8; return &ctx->Rsi;
+        case ZYDIS_REGISTER_DIL:  *bits = 8; return &ctx->Rdi;
+        case ZYDIS_REGISTER_R8B:  *bits = 8; return &ctx->R8;
+        case ZYDIS_REGISTER_R9B:  *bits = 8; return &ctx->R9;
+        case ZYDIS_REGISTER_R10B: *bits = 8; return &ctx->R10;
+        case ZYDIS_REGISTER_R11B: *bits = 8; return &ctx->R11;
+        case ZYDIS_REGISTER_R12B: *bits = 8; return &ctx->R12;
+        case ZYDIS_REGISTER_R13B: *bits = 8; return &ctx->R13;
+        case ZYDIS_REGISTER_R14B: *bits = 8; return &ctx->R14;
+        case ZYDIS_REGISTER_R15B: *bits = 8; return &ctx->R15;
+
+        case ZYDIS_REGISTER_AH: *bits = 8; *high8 = true; return &ctx->Rax;
+        case ZYDIS_REGISTER_CH: *bits = 8; *high8 = true; return &ctx->Rcx;
+        case ZYDIS_REGISTER_DH: *bits = 8; *high8 = true; return &ctx->Rdx;
+        case ZYDIS_REGISTER_BH: *bits = 8; *high8 = true; return &ctx->Rbx;
+        default: return nullptr;
+    }
+}
+
+static bool readGpr(CONTEXT* ctx, ZydisRegister reg, uint64_t* outVal) {
+    unsigned bits = 0;
+    bool high8 = false;
+    DWORD64* p = gprBasePtr(ctx, reg, &bits, &high8);
+    if (!p) return false;
+    if (high8) { *outVal = (*p >> 8) & 0xFFull; return true; }
+    switch (bits) {
+        case 8:  *outVal = *p & 0xFFull; break;
+        case 16: *outVal = *p & 0xFFFFull; break;
+        case 32: *outVal = *p & 0xFFFFFFFFull; break;
+        case 64: *outVal = *p; break;
+        default: return false;
+    }
+    return true;
+}
+
+static bool writeGpr(CONTEXT* ctx, ZydisRegister reg, uint64_t val) {
+    unsigned bits = 0;
+    bool high8 = false;
+    DWORD64* p = gprBasePtr(ctx, reg, &bits, &high8);
+    if (!p) return false;
+    if (high8) { *p = (*p & ~0xFF00ull) | ((val & 0xFFull) << 8); return true; }
+    switch (bits) {
+        case 8:  *p = (*p & ~0xFFull) | (val & 0xFFull); break;
+        case 16: *p = (*p & ~0xFFFFull) | (val & 0xFFFFull); break;
+        case 32: *p = val & 0xFFFFFFFFull; break; /* x86-64: 32-bit write zero-extends to 64-bit */
+        case 64: *p = val; break;
+        default: return false;
+    }
+    return true;
+}
+
+static M128A* xmmPtr(CONTEXT* ctx, ZydisRegister reg) {
+    if (reg >= ZYDIS_REGISTER_XMM0 && reg <= ZYDIS_REGISTER_XMM15)
+        return &ctx->FltSave.XmmRegisters[reg - ZYDIS_REGISTER_XMM0];
+    return nullptr;
+}
+
+static void setFlagsLogic(CONTEXT* ctx, uint64_t res, unsigned bits) {
+    uint64_t mask = bits == 64 ? ~0ull : ((1ull << bits) - 1ull);
+    uint64_t sign = 1ull << (bits - 1);
+    uint64_t r = res & mask;
+    DWORD f = ctx->EFlags & ~(0x001u | 0x004u | 0x040u | 0x080u | 0x800u);
+    if (r == 0) f |= 0x040u;                                          /* ZF */
+    if (r & sign) f |= 0x080u;                                        /* SF */
+    if ((__builtin_popcount((unsigned)(r & 0xFFu)) & 1) == 0) f |= 0x004u; /* PF */
+    ctx->EFlags = f;
+}
+
+static void setFlagsSub(CONTEXT* ctx, uint64_t lhs, uint64_t rhs, unsigned bits) {
+    uint64_t mask = bits == 64 ? ~0ull : ((1ull << bits) - 1ull);
+    uint64_t sign = 1ull << (bits - 1);
+    uint64_t a = lhs & mask, b = rhs & mask, r = (a - b) & mask;
+    DWORD f = ctx->EFlags & ~(0x001u | 0x004u | 0x010u | 0x040u | 0x080u | 0x800u);
+    if (a < b) f |= 0x001u;                                           /* CF */
+    if (r == 0) f |= 0x040u;                                          /* ZF */
+    if (r & sign) f |= 0x080u;                                        /* SF */
+    if ((__builtin_popcount((unsigned)(r & 0xFFu)) & 1) == 0) f |= 0x004u; /* PF */
+    if (((a ^ b) & (a ^ r)) & sign) f |= 0x800u;                      /* OF */
+    if ((a ^ b ^ r) & 0x10u) f |= 0x010u;                             /* AF */
+    ctx->EFlags = f;
+}
+
+static void setFlagsAdd(CONTEXT* ctx, uint64_t lhs, uint64_t rhs, unsigned bits) {
+    uint64_t mask = bits == 64 ? ~0ull : ((1ull << bits) - 1ull);
+    uint64_t sign = 1ull << (bits - 1);
+    uint64_t a = lhs & mask, b = rhs & mask, r = (a + b) & mask;
+    DWORD f = ctx->EFlags & ~(0x001u | 0x004u | 0x010u | 0x040u | 0x080u | 0x800u);
+    if (r < a) f |= 0x001u;                                           /* CF */
+    if (r == 0) f |= 0x040u;                                          /* ZF */
+    if (r & sign) f |= 0x080u;                                        /* SF */
+    if ((__builtin_popcount((unsigned)(r & 0xFFu)) & 1) == 0) f |= 0x004u; /* PF */
+    if ((~(a ^ b) & (a ^ r)) & sign) f |= 0x800u;                     /* OF */
+    if ((a ^ b ^ r) & 0x10u) f |= 0x010u;                             /* AF */
+    ctx->EFlags = f;
+}
+
+static bool emulateHwWin64(PEXCEPTION_POINTERS ep) {
+    EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    CONTEXT* ctx = ep->ContextRecord;
+    if (!er || !ctx || er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2)
+        return false;
+    ULONG_PTR accessType = er->ExceptionInformation[0];
+    uintptr_t a = (uintptr_t)er->ExceptionInformation[1];
+    /* Skip instruction-fetch faults (DEP/execute or fault at RIP) */
+    if (accessType == 8 || a == (uintptr_t)ctx->Rip) return false;
+
+    /* On x86-64 Windows, #GP(0) from misaligned SSE (movaps/movapd/movdqa on 4/8-byte aligned
+       Wii globals like lbl_8036DE28) arrives as ACCESS_VIOLATION with fault address ~0ull.
+       Decode the instruction early to compute the true effective address. */
+    ZydisDecodedInstruction instr;
+    ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
+    bool decoded = false;
+    bool gpAlign = false;
+    if (a == ~(uintptr_t)0) {
+        if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&sZydisDecoder, (const void*)ctx->Rip, 15, &instr, operands)))
+            return false;
+        decoded = true;
+        for (ZyanU8 i = 0; i < instr.operand_count_visible; i++) {
+            if (operands[i].type == ZYDIS_OPERAND_TYPE_MEMORY) {
+                uint64_t ea = 0;
+                if (operands[i].mem.base == ZYDIS_REGISTER_RIP) {
+                    ea = ctx->Rip + instr.length;
+                } else if (operands[i].mem.base != ZYDIS_REGISTER_NONE) {
+                    uint64_t b = 0;
+                    if (!readGpr(ctx, operands[i].mem.base, &b)) return false;
+                    ea = b;
+                }
+                if (operands[i].mem.index != ZYDIS_REGISTER_NONE) {
+                    uint64_t idx = 0;
+                    if (!readGpr(ctx, operands[i].mem.index, &idx)) return false;
+                    ea += idx * operands[i].mem.scale;
+                }
+                if (operands[i].mem.disp.has_displacement)
+                    ea = (uint64_t)((int64_t)ea + operands[i].mem.disp.value);
+                a = (uintptr_t)ea;
+                gpAlign = true;
+                break;
+            }
+        }
+        if (!gpAlign) return false;
+    }
+
+    /* Sign-extended Wii address (an s32 that held a pointer, sign-extended to 64-bit) */
+    if ((a >> 32) == 0xFFFFFFFFu && (uint32_t)a >= 0x80000000u && (uint32_t)a < 0xD8000000u) {
+        if (getenv("FE10_TRACE_RAWPTR")) {
+            static uintptr_t seen[256];
+            static int nseen;
+            uintptr_t pc = (uintptr_t)ctx->Rip;
+            bool found = false;
+            for (int i = 0; i < nseen; i++) found |= seen[i] == pc;
+            if (!found && nseen < 256) {
+                seen[nseen++] = pc;
+                char name[256];
+                uintptr_t disp = 0;
+                if (winLookupSym(pc, name, sizeof name, &disp))
+                    fprintf(stderr, "fe10: sign-extended Wii address %#llx used at %s+%#llx\n",
+                            (unsigned long long)a, name, (unsigned long long)disp);
+            }
+        }
+        a = (uint32_t)a;
+    }
+
+    bool ram = (a >= 0x80000000u && a < 0x81800000u) ||
+               (a >= 0x84000000u && a < 0x88000000u) ||
+               (a >= 0x90000000u && a < 0x98000000u) ||
+               (a >= 0xC0000000u && a < 0xC1800000u) ||
+               (a >= 0xD0000000u && a < 0xD4000000u) ||
+               (gpAlign && ((a >= FE10_HOSTMEM_LO && a < FE10_HOSTMEM_HI) ||
+                            (a >= 0x40000000u && a < 0x48000000u) ||
+                            (a >= 0xA0000000u && a < 0xB0000000u)));
+
+    /* NULL + small offset page (reads return 0, writes discarded) */
+    bool low = (a >= 0x4u && a < 0x10000u) ||
+               (fe10_win && a >= fe10_win && (a - fe10_win) >= 0x4u && (a - fe10_win) < 0x10000u);
+    if (low && fe10_win && a >= fe10_win) a -= fe10_win;
+    if (low) {
+        static uintptr_t seen[64];
+        static int nseen;
+        uintptr_t pc = (uintptr_t)ctx->Rip;
+        bool found = false;
+        for (int i = 0; i < nseen; i++) found |= seen[i] == pc;
+        if (!found && nseen < 64) {
+            seen[nseen++] = pc;
+            char name[256];
+            uintptr_t disp = 0;
+            if (winLookupSym(pc, name, sizeof name, &disp))
+                fprintf(stderr, "fe10: null-page access %#llx at %s+%#llx (emulated as a read of 0)\n",
+                        (unsigned long long)a, name, (unsigned long long)disp);
+        }
+    }
+
+    bool hw = (a >= 0xCC000000u && a < 0xCD000000u);
+    if (!ram && !low && !hw) return false;
+
+    if (!decoded && !ZYAN_SUCCESS(ZydisDecoderDecodeFull(&sZydisDecoder, (const void*)ctx->Rip, 15, &instr, operands)))
+        return false;
+
+    auto memRead = [&](void* dst, size_t n) {
+        if (ram) {
+            memcpy(dst, (const void*)(fe10_win + a), n);
+        } else {
+            memset(dst, 0, n);
+        }
+    };
+    auto memWrite = [&](const void* src, size_t n) {
+        if (ram) {
+            memcpy((void*)(fe10_win + a), src, n);
+        } else if (hw && a >= 0xCC008000u && a < 0xCC008008u) {
+            unsigned long long v = 0;
+            size_t nb = n > 8 ? 8 : n;
+            memcpy(&v, src, nb);
+            static const bool trace = getenv("FE10_TRACE_WGPIPE") != nullptr;
+            if (trace) countPipe((uintptr_t)ctx->Rip);
+            fe10_wgpipe_write((unsigned)nb, v);
+        }
+    };
+    auto immVal = [](const ZydisDecodedOperand& op) -> uint64_t {
+        return op.imm.is_signed ? (uint64_t)op.imm.value.s : op.imm.value.u;
+    };
+
+    /* String instructions (LODS* / STOS*) */
+    switch (instr.mnemonic) {
+        case ZYDIS_MNEMONIC_LODSB:
+        case ZYDIS_MNEMONIC_LODSW:
+        case ZYDIS_MNEMONIC_LODSD:
+        case ZYDIS_MNEMONIC_LODSQ: {
+            size_t sz = instr.mnemonic == ZYDIS_MNEMONIC_LODSB ? 1 :
+                        instr.mnemonic == ZYDIS_MNEMONIC_LODSW ? 2 :
+                        instr.mnemonic == ZYDIS_MNEMONIC_LODSD ? 4 : 8;
+            ZydisRegister dstReg = sz == 1 ? ZYDIS_REGISTER_AL :
+                                   sz == 2 ? ZYDIS_REGISTER_AX :
+                                   sz == 4 ? ZYDIS_REGISTER_EAX : ZYDIS_REGISTER_RAX;
+            bool rep = (instr.attributes & ZYDIS_ATTRIB_HAS_REP) != 0;
+            if (rep && ctx->Rcx == 0) { ctx->Rip += instr.length; return true; }
+            uint64_t v = 0;
+            memRead(&v, sz);
+            writeGpr(ctx, dstReg, v);
+            int64_t delta = (ctx->EFlags & 0x400u) ? -(int64_t)sz : (int64_t)sz;
+            ctx->Rsi = (DWORD64)((int64_t)ctx->Rsi + delta);
+            if (!rep || --ctx->Rcx == 0) ctx->Rip += instr.length;
+            return true;
+        }
+        case ZYDIS_MNEMONIC_STOSB:
+        case ZYDIS_MNEMONIC_STOSW:
+        case ZYDIS_MNEMONIC_STOSD:
+        case ZYDIS_MNEMONIC_STOSQ: {
+            size_t sz = instr.mnemonic == ZYDIS_MNEMONIC_STOSB ? 1 :
+                        instr.mnemonic == ZYDIS_MNEMONIC_STOSW ? 2 :
+                        instr.mnemonic == ZYDIS_MNEMONIC_STOSD ? 4 : 8;
+            bool rep = (instr.attributes & ZYDIS_ATTRIB_HAS_REP) != 0;
+            if (rep && ctx->Rcx == 0) { ctx->Rip += instr.length; return true; }
+            uint64_t v = ctx->Rax;
+            memWrite(&v, sz);
+            int64_t delta = (ctx->EFlags & 0x400u) ? -(int64_t)sz : (int64_t)sz;
+            ctx->Rdi = (DWORD64)((int64_t)ctx->Rdi + delta);
+            if (!rep || --ctx->Rcx == 0) ctx->Rip += instr.length;
+            return true;
+        }
+        default: break;
+    }
+
+    if (instr.operand_count_visible < 2) return false;
+    const ZydisDecodedOperand& op0 = operands[0];
+    const ZydisDecodedOperand& op1 = operands[1];
+
+    /* Loads: reg <- [mem] */
+    if (op0.type == ZYDIS_OPERAND_TYPE_REGISTER && op1.type == ZYDIS_OPERAND_TYPE_MEMORY) {
+        size_t bytes = op1.size / 8;
+        switch (instr.mnemonic) {
+            case ZYDIS_MNEMONIC_MOV:
+            case ZYDIS_MNEMONIC_MOVZX: {
+                uint64_t v = 0;
+                if (bytes == 0 || bytes > 8) return false;
+                memRead(&v, bytes);
+                if (!writeGpr(ctx, op0.reg.value, v)) return false;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVSX:
+            case ZYDIS_MNEMONIC_MOVSXD: {
+                uint64_t v = 0;
+                if (bytes == 0 || bytes > 4) return false;
+                memRead(&v, bytes);
+                int sh = 64 - 8 * (int)bytes;
+                v = (uint64_t)((int64_t)(v << sh) >> sh);
+                if (!writeGpr(ctx, op0.reg.value, v)) return false;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVSS:
+            case ZYDIS_MNEMONIC_VMOVSS:
+            case ZYDIS_MNEMONIC_MOVD:
+            case ZYDIS_MNEMONIC_VMOVD: {
+                M128A* x = xmmPtr(ctx, op0.reg.value);
+                if (!x) return false;
+                uint32_t v = 0;
+                memRead(&v, 4);
+                x->Low = v;
+                x->High = 0;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVSD:
+            case ZYDIS_MNEMONIC_VMOVSD:
+            case ZYDIS_MNEMONIC_MOVQ:
+            case ZYDIS_MNEMONIC_VMOVQ: {
+                M128A* x = xmmPtr(ctx, op0.reg.value);
+                if (!x) return false;
+                uint64_t v = 0;
+                memRead(&v, 8);
+                x->Low = v;
+                x->High = 0;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVAPS:
+            case ZYDIS_MNEMONIC_VMOVAPS:
+            case ZYDIS_MNEMONIC_MOVUPS:
+            case ZYDIS_MNEMONIC_VMOVUPS:
+            case ZYDIS_MNEMONIC_MOVDQA:
+            case ZYDIS_MNEMONIC_VMOVDQA:
+            case ZYDIS_MNEMONIC_MOVDQU:
+            case ZYDIS_MNEMONIC_VMOVDQU:
+            case ZYDIS_MNEMONIC_LDDQU:
+            case ZYDIS_MNEMONIC_VLDDQU: {
+                M128A* x = xmmPtr(ctx, op0.reg.value);
+                if (!x) return false;
+                M128A v{};
+                memRead(&v, 16);
+                *x = v;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVLPS:
+            case ZYDIS_MNEMONIC_MOVLPD: {
+                M128A* x = xmmPtr(ctx, op0.reg.value);
+                if (!x) return false;
+                uint64_t v = 0;
+                memRead(&v, 8);
+                x->Low = v;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVHPS:
+            case ZYDIS_MNEMONIC_MOVHPD: {
+                M128A* x = xmmPtr(ctx, op0.reg.value);
+                if (!x) return false;
+                int64_t v = 0;
+                memRead(&v, 8);
+                x->High = v;
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_CMP:
+            case ZYDIS_MNEMONIC_TEST:
+            case ZYDIS_MNEMONIC_ADD:
+            case ZYDIS_MNEMONIC_SUB:
+            case ZYDIS_MNEMONIC_AND:
+            case ZYDIS_MNEMONIC_OR:
+            case ZYDIS_MNEMONIC_XOR: {
+                uint64_t lhs = 0, rhs = 0;
+                if (bytes == 0 || bytes > 8 || !readGpr(ctx, op0.reg.value, &lhs)) return false;
+                memRead(&rhs, bytes);
+                unsigned bits = (unsigned)(bytes * 8);
+                if (instr.mnemonic == ZYDIS_MNEMONIC_CMP) {
+                    setFlagsSub(ctx, lhs, rhs, bits);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_TEST) {
+                    setFlagsLogic(ctx, lhs & rhs, bits);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_ADD) {
+                    setFlagsAdd(ctx, lhs, rhs, bits);
+                    writeGpr(ctx, op0.reg.value, lhs + rhs);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_SUB) {
+                    setFlagsSub(ctx, lhs, rhs, bits);
+                    writeGpr(ctx, op0.reg.value, lhs - rhs);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_AND) {
+                    uint64_t r = lhs & rhs;
+                    setFlagsLogic(ctx, r, bits);
+                    writeGpr(ctx, op0.reg.value, r);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_OR) {
+                    uint64_t r = lhs | rhs;
+                    setFlagsLogic(ctx, r, bits);
+                    writeGpr(ctx, op0.reg.value, r);
+                } else { /* XOR */
+                    uint64_t r = lhs ^ rhs;
+                    setFlagsLogic(ctx, r, bits);
+                    writeGpr(ctx, op0.reg.value, r);
+                }
+                ctx->Rip += instr.length;
+                return true;
+            }
+            default: break;
+        }
+    }
+
+    /* Stores and memory-dst compares/ALU: [mem] <- reg / imm */
+    if (op0.type == ZYDIS_OPERAND_TYPE_MEMORY) {
+        size_t bytes = op0.size / 8;
+        switch (instr.mnemonic) {
+            case ZYDIS_MNEMONIC_MOV: {
+                uint64_t v = 0;
+                if (bytes == 0 || bytes > 8) return false;
+                if (op1.type == ZYDIS_OPERAND_TYPE_REGISTER) {
+                    if (!readGpr(ctx, op1.reg.value, &v)) return false;
+                } else if (op1.type == ZYDIS_OPERAND_TYPE_IMMEDIATE) {
+                    v = immVal(op1);
+                } else {
+                    return false;
+                }
+                memWrite(&v, bytes);
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVSS:
+            case ZYDIS_MNEMONIC_VMOVSS:
+            case ZYDIS_MNEMONIC_MOVD:
+            case ZYDIS_MNEMONIC_VMOVD: {
+                if (op1.type != ZYDIS_OPERAND_TYPE_REGISTER) return false;
+                M128A* x = xmmPtr(ctx, op1.reg.value);
+                if (!x) return false;
+                uint32_t v = (uint32_t)x->Low;
+                memWrite(&v, 4);
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVSD:
+            case ZYDIS_MNEMONIC_VMOVSD:
+            case ZYDIS_MNEMONIC_MOVQ:
+            case ZYDIS_MNEMONIC_VMOVQ: {
+                if (op1.type != ZYDIS_OPERAND_TYPE_REGISTER) return false;
+                M128A* x = xmmPtr(ctx, op1.reg.value);
+                if (!x) return false;
+                uint64_t v = x->Low;
+                memWrite(&v, 8);
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVAPS:
+            case ZYDIS_MNEMONIC_VMOVAPS:
+            case ZYDIS_MNEMONIC_MOVUPS:
+            case ZYDIS_MNEMONIC_VMOVUPS:
+            case ZYDIS_MNEMONIC_MOVDQA:
+            case ZYDIS_MNEMONIC_VMOVDQA:
+            case ZYDIS_MNEMONIC_MOVDQU:
+            case ZYDIS_MNEMONIC_VMOVDQU: {
+                if (op1.type != ZYDIS_OPERAND_TYPE_REGISTER) return false;
+                M128A* x = xmmPtr(ctx, op1.reg.value);
+                if (!x) return false;
+                memWrite(x, 16);
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVLPS:
+            case ZYDIS_MNEMONIC_MOVLPD: {
+                if (op1.type != ZYDIS_OPERAND_TYPE_REGISTER) return false;
+                M128A* x = xmmPtr(ctx, op1.reg.value);
+                if (!x) return false;
+                uint64_t v = x->Low;
+                memWrite(&v, 8);
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_MOVHPS:
+            case ZYDIS_MNEMONIC_MOVHPD: {
+                if (op1.type != ZYDIS_OPERAND_TYPE_REGISTER) return false;
+                M128A* x = xmmPtr(ctx, op1.reg.value);
+                if (!x) return false;
+                int64_t v = x->High;
+                memWrite(&v, 8);
+                ctx->Rip += instr.length;
+                return true;
+            }
+            case ZYDIS_MNEMONIC_CMP:
+            case ZYDIS_MNEMONIC_TEST:
+            case ZYDIS_MNEMONIC_ADD:
+            case ZYDIS_MNEMONIC_SUB:
+            case ZYDIS_MNEMONIC_AND:
+            case ZYDIS_MNEMONIC_OR:
+            case ZYDIS_MNEMONIC_XOR: {
+                if (bytes == 0 || bytes > 8) return false;
+                uint64_t lhs = 0, rhs = 0;
+                memRead(&lhs, bytes);
+                if (op1.type == ZYDIS_OPERAND_TYPE_REGISTER) {
+                    if (!readGpr(ctx, op1.reg.value, &rhs)) return false;
+                } else if (op1.type == ZYDIS_OPERAND_TYPE_IMMEDIATE) {
+                    rhs = immVal(op1);
+                } else {
+                    return false;
+                }
+                unsigned bits = (unsigned)(bytes * 8);
+                if (instr.mnemonic == ZYDIS_MNEMONIC_CMP) {
+                    setFlagsSub(ctx, lhs, rhs, bits);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_TEST) {
+                    setFlagsLogic(ctx, lhs & rhs, bits);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_ADD) {
+                    uint64_t r = lhs + rhs;
+                    setFlagsAdd(ctx, lhs, rhs, bits);
+                    memWrite(&r, bytes);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_SUB) {
+                    uint64_t r = lhs - rhs;
+                    setFlagsSub(ctx, lhs, rhs, bits);
+                    memWrite(&r, bytes);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_AND) {
+                    uint64_t r = lhs & rhs;
+                    setFlagsLogic(ctx, r, bits);
+                    memWrite(&r, bytes);
+                } else if (instr.mnemonic == ZYDIS_MNEMONIC_OR) {
+                    uint64_t r = lhs | rhs;
+                    setFlagsLogic(ctx, r, bits);
+                    memWrite(&r, bytes);
+                } else { /* XOR */
+                    uint64_t r = lhs ^ rhs;
+                    setFlagsLogic(ctx, r, bits);
+                    memWrite(&r, bytes);
+                }
+                ctx->Rip += instr.length;
+                return true;
+            }
+            default: break;
+        }
+    }
+
+    return false;
+}
+
+static LONG CALLBACK vehHandler(PEXCEPTION_POINTERS ep) {
+    if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) return EXCEPTION_CONTINUE_SEARCH;
+    EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    CONTEXT* ctx = ep->ContextRecord;
+    DWORD code = er->ExceptionCode;
+    switch (code) {
+        case EXCEPTION_ACCESS_VIOLATION:
+        case EXCEPTION_ILLEGAL_INSTRUCTION:
+        case EXCEPTION_INT_DIVIDE_BY_ZERO:
+        case EXCEPTION_FLT_DIVIDE_BY_ZERO:
+        case EXCEPTION_PRIV_INSTRUCTION:
+        case EXCEPTION_STACK_OVERFLOW:
+        case EXCEPTION_IN_PAGE_ERROR:
+        case EXCEPTION_DATATYPE_MISALIGNMENT:
+            break;
+        default:
+            /* Let benign Windows / C++ / debugger / OutputDebugString exceptions pass through */
+            return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    if (code == EXCEPTION_ACCESS_VIOLATION) {
+        if (emulateHwWin64(ep)) {
+            static unsigned long nHw;
+            if (++nHw == 100000 || nHw == 1000000) {
+                void* fa = er->NumberParameters >= 2 ? (void*)er->ExceptionInformation[1] : NULL;
+                fprintf(stderr, "fe10: %lu emulated hardware accesses, last at %p\n", nHw, fa);
+                if (fe10_last_proc)
+                    fprintf(stderr, "fe10: last process callback: proc %p script %#x fn %#x\n", fe10_last_proc,
+                            *(const uint32_t*)fe10_last_proc, fe10_last_fn);
+            }
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
+        if (fe10_crash_try_continue((int)code, (void*)er, (void*)ctx))
+            return EXCEPTION_CONTINUE_EXECUTION;
+    }
+
+    void* faultAddr = (code == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2)
+                          ? (void*)er->ExceptionInformation[1]
+                          : er->ExceptionAddress;
+    char symName[256];
+    uintptr_t disp = 0;
+    winLookupSym((uintptr_t)ctx->Rip, symName, sizeof symName, &disp);
+    fprintf(stderr, "fe10: exception %#lx at address %p (rip %#llx %s+%#llx), backtrace:\n",
+            (unsigned long)code, faultAddr, (unsigned long long)ctx->Rip, symName, (unsigned long long)disp);
+    printBacktrace();
+    if (fe10_last_proc)
+        fprintf(stderr, "fe10: last process callback: proc %p script %#x fn %#x\n", fe10_last_proc,
+                *(const uint32_t*)fe10_last_proc, fe10_last_fn);
+    fprintf(stderr, "fe10: rip %016llx rsp %016llx rbp %016llx eflags %08lx\n",
+            (unsigned long long)ctx->Rip, (unsigned long long)ctx->Rsp,
+            (unsigned long long)ctx->Rbp, (unsigned long)ctx->EFlags);
+    fprintf(stderr, "rax %016llx  rbx %016llx  rcx %016llx  rdx %016llx\n",
+            (unsigned long long)ctx->Rax, (unsigned long long)ctx->Rbx,
+            (unsigned long long)ctx->Rcx, (unsigned long long)ctx->Rdx);
+    fprintf(stderr, "rsi %016llx  rdi %016llx  r8  %016llx  r9  %016llx\n",
+            (unsigned long long)ctx->Rsi, (unsigned long long)ctx->Rdi,
+            (unsigned long long)ctx->R8,  (unsigned long long)ctx->R9);
+    fprintf(stderr, "r10 %016llx  r11 %016llx  r12 %016llx  r13 %016llx\n",
+            (unsigned long long)ctx->R10, (unsigned long long)ctx->R11,
+            (unsigned long long)ctx->R12, (unsigned long long)ctx->R13);
+    fprintf(stderr, "r14 %016llx  r15 %016llx\n",
+            (unsigned long long)ctx->R14, (unsigned long long)ctx->R15);
+    fe10_crash_fatal((int)code, (void*)er, (void*)ctx);
+    fflush(stderr);
+    _exit(128 + 11);
+}
+#else
 extern "C" {   /* crashreport.cpp */
 void fe10_crash_init(void);
 int fe10_crash_try_continue(int sig, siginfo_t* si, void* uc);
@@ -371,6 +1135,7 @@ static void crash(int sig, siginfo_t* si, void* uc) {
     fe10_crash_fatal(sig, si, uc);   /* report folder + alert (crashreport.cpp) */
     _exit(128 + sig);
 }
+#endif
 
 /* Generated tables (fe10_host: hostgen/host_data.c; weak so that M1 links without them):
    templates of the static data objects and the function handle table. */
@@ -381,6 +1146,65 @@ __attribute__((weak)) extern const struct fe10_fn_ent fe10_fn_table[] = {{0, 0}}
 __attribute__((weak)) extern const unsigned fe10_fn_count = 0;
 static struct fe10_fn_ent* sFnByHost;   /* fe10_fn_table sorted by host address */
 
+static void fe10_locale_init(void);
+#ifdef _WIN32
+static HANDLE sMem1Map, sMem2Map;
+static void winAllocRegion(uint32_t lo, uint32_t hi, const char* label) {
+    size_t sz = (size_t)(hi - lo);
+    void* want = (void*)(fe10_win + lo);
+    void* p = VirtualAlloc(want, sz, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (p != want) {
+        fprintf(stderr, "fe10: VirtualAlloc %s at %p (%zu bytes) failed (got %p, err %lu)\n",
+                label, want, sz, p, (unsigned long)GetLastError());
+        exit(1);
+    }
+}
+static HANDLE winMapMirror(uint32_t cached, uint32_t uncached, uint32_t size, const char* label) {
+    HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, size, NULL);
+    if (!h) {
+        fprintf(stderr, "fe10: CreateFileMapping %s (%u bytes) failed (err %lu)\n",
+                label, size, (unsigned long)GetLastError());
+        exit(1);
+    }
+    void* p1 = MapViewOfFileEx(h, FILE_MAP_ALL_ACCESS, 0, 0, size, (void*)(fe10_win + cached));
+    if (p1 != (void*)(fe10_win + cached)) {
+        fprintf(stderr, "fe10: MapViewOfFileEx %s cached at %p failed (got %p, err %lu)\n",
+                label, (void*)(fe10_win + cached), p1, (unsigned long)GetLastError());
+        exit(1);
+    }
+    void* p2 = MapViewOfFileEx(h, FILE_MAP_ALL_ACCESS, 0, 0, size, (void*)(fe10_win + uncached));
+    if (p2 != (void*)(fe10_win + uncached)) {
+        fprintf(stderr, "fe10: MapViewOfFileEx %s uncached at %p failed (got %p, err %lu)\n",
+                label, (void*)(fe10_win + uncached), p2, (unsigned long)GetLastError());
+        exit(1);
+    }
+    return h;
+}
+static void initTextBoundsWin(void) {
+    HMODULE mod = GetModuleHandleA(NULL);
+    if (!mod) return;
+    const uint8_t* base = (const uint8_t*)mod;
+    const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    uintptr_t lo = ~(uintptr_t)0, hi = 0;
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++) {
+        if ((sec[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) &&
+            memcmp(sec[i].Name, ".text\0\0\0", 8) == 0) {
+            uintptr_t s = (uintptr_t)base + sec[i].VirtualAddress;
+            uintptr_t sz = sec[i].Misc.VirtualSize ? sec[i].Misc.VirtualSize : sec[i].SizeOfRawData;
+            if (s < lo) lo = s;
+            if (s + sz > hi) hi = s + sz;
+        }
+    }
+    if (lo < hi) {
+        fe10_text_lo = lo;
+        fe10_text_hi = hi;
+    }
+}
+#else
 static void aliasData(void);
 static void commit(uint32_t lo, uint32_t hi) {
     if (mprotect((void*)(fe10_win + lo), hi - lo, PROT_READ | PROT_WRITE)) { perror("mprotect"); exit(1); }
@@ -392,12 +1216,22 @@ static void mirror(uint32_t from, uint32_t to, uint32_t size) {
                                      mach_task_self(), fe10_win + from, FALSE, &cur, &max, VM_INHERIT_NONE);
     if (kr != KERN_SUCCESS) fprintf(stderr, "fe10: uncached mirror %#x -> %#x failed (%d)\n", from, to, kr);
 }
+#endif
 static void wr32(uint32_t a, uint32_t v) { *(uint32_t*)(fe10_win + a) = v; }
 
 /* The 4 GB window at FE10_WIN_BASE (docs/port/P3_BOOT.md 1): reserved with a hint (never
    MAP_FIXED, which could replace an existing mapping) and checked. Regions committed: host
    memory, MEM1 (low memory, DOL data, arena), widened statics, MEM2. */
 void fe10_host_init(void) {
+#ifdef _WIN32
+    initTextBoundsWin();
+    fe10_win = FE10_WIN_BASE;
+    winAllocRegion(FE10_HOSTMEM_LO, FE10_HOSTMEM_HI, "HOSTMEM");
+    winAllocRegion(FE10_WIDE_LO, FE10_WIDE_HI, "WIDE");
+    sMem1Map = winMapMirror(0x80000000u, 0xC0000000u, FE10_MEM1_HI - 0x80000000u, "MEM1");
+    sMem2Map = winMapMirror(0x90000000u, 0xD0000000u, FE10_MEM2_HI - 0x90000000u, "MEM2");
+    fe10_locale_init();
+#else
     const uintptr_t G4 = 0x100000000ull;
     void* r = mmap((void*)FE10_WIN_BASE, G4, PROT_NONE, MAP_ANON | MAP_PRIVATE, -1, 0);
     if (r != (void*)FE10_WIN_BASE) {
@@ -414,6 +1248,7 @@ void fe10_host_init(void) {
        0xC0000000 / 0xD0000000 (`(u32)p + 0x40000000`); same physical pages */
     mirror(0x80000000u, 0xC0000000u, FE10_MEM1_HI - 0x80000000u);
     mirror(0x90000000u, 0xD0000000u, FE10_MEM2_HI - 0x90000000u);
+#endif
     sBump = (uint8_t*)FE10_WII(FE10_HOSTMEM_LO);
     sBumpEnd = (uint8_t*)FE10_WII(FE10_HOSTMEM_HI);
     FE10_POISON(sBump, (size_t)(sBumpEnd - sBump));
@@ -440,6 +1275,13 @@ void fe10_host_init(void) {
     if (getenv("FE10_TRACE_INIT"))
         fprintf(stderr, "fe10: %d static data images copied, %u function handles\n", nimg,
                 fe10_fn_count);
+#ifdef _WIN32
+    ZydisDecoderInit(&sZydisDecoder, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
+    if (!getenv("FE10_NO_CRASH_HANDLER")) {
+        fe10_crash_init();
+        AddVectoredExceptionHandler(1, vehHandler);
+    }
+#else
     if (!getenv("FE10_NO_CRASH_HANDLER")) {  /* sanitizer builds report on their own */
         fe10_crash_init();
         struct sigaction sa;
@@ -449,15 +1291,16 @@ void fe10_host_init(void) {
         static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP, SIGABRT};
         for (int sg : sigs) sigaction(sg, &sa, NULL);
     }
+#endif
 }
 
+#ifndef _WIN32
 /* Data alias (docs/port/P3_BOOT.md 2): the host image's __DATA_CONST and __DATA segments
    (C globals and statics of game and host objects, M1's generated data) are mapped a
    second time into the window at FE10_ALIAS_LO (same physical pages), so that a pointer to
    a host global has a 32-bit form: fe10_c32 gives the alias address, fe10_p32 of it points
    at the same memory. Raw `(u32)&global` truncation still does not work (site to fix). */
 static uintptr_t sAliasLo, sAliasHi;
-static void fe10_locale_init(void);
 static void aliasData(void) {
     const struct mach_header_64* mh = (const struct mach_header_64*)_dyld_get_image_header(0);
     unsigned long n1 = 0, n2 = 0;
@@ -511,16 +1354,25 @@ static uint32_t internString(const void* p) {
     }
     return w;
 }
+#endif
 
 uint32_t fe10_c32_slow(const void* p) {
     uintptr_t a = (uintptr_t)p;
     /* a sign-extended Wii address (s32 that held a pointer) or a raw zero-extended one: the
        address itself (see emulateHw) */
-    if (((a >> 32) == 0xFFFFFFFFu || (a >> 32) == 0) && (uint32_t)a >= 0x80000000u && (uint32_t)a < 0x94000000u)
+    if (((a >> 32) == 0xFFFFFFFFu || (a >> 32) == 0) &&
+        (((uint32_t)a >= 0x80000000u && (uint32_t)a < 0x94000000u) ||
+         ((uint32_t)a >= 0xC0000000u && (uint32_t)a < 0xD4000000u)))
         return (uint32_t)a;
+#ifndef _WIN32
     if (a - sAliasLo < sAliasHi - sAliasLo) return (uint32_t)(FE10_ALIAS_LO + (a - sAliasLo));
+#endif
     uint32_t h = fe10_fn2wii(p);
+#ifndef _WIN32
     if (!h) h = internString(p);
+#else
+    if (!h && a - fe10_win < 0x100000000ull) h = (uint32_t)(a - fe10_win);
+#endif
     if (!h) fe10_p32_fail(p);
     return h;
 }
@@ -694,9 +1546,16 @@ static void fe10_locale_init(void) {
         sLower[i] = (uint8_t)(i >= 'A' && i <= 'Z' ? i + 32 : i);
         sCls[i] = (uint16_t)(i >= 'A' && i <= 'Z' ? 0x200 : 0);
     }
+#ifdef _WIN32
+    /* PE .bss lives inside [0, 4GB) at 0x40xxxxxx; no alias segment needed */
+    sLoc.cls = (uint32_t)((uintptr_t)sCls - fe10_win);
+    sLoc.lower = (uint32_t)((uintptr_t)sLower - fe10_win);
+    lbl_80393728.c = (uint32_t)((uintptr_t)&sLoc - fe10_win);
+#else
     sLoc.cls = fe10_c32_slow(sCls);
     sLoc.lower = fe10_c32_slow(sLower);
     lbl_80393728.c = fe10_c32_slow(&sLoc);
+#endif
 }
 
 /* Pooled data access (MWCC addresses several objects of a unit through one base, base+off
@@ -723,3 +1582,8 @@ extern "C" void* fe10_pool(const void* base, unsigned off) {
     if (a >= e.wii + e.size) return (char*)base + off;
     return (void*)(fe10_win + e.win + (a - e.wii));
 }
+
+#if defined(_WIN32) && !defined(FE10_AURORA)
+/* Headless builds do not compile gx_aurora.cpp; provide a no-op default for this weak hook. */
+extern "C" void fe10_trace_alloc(void*, unsigned) {}
+#endif

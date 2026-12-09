@@ -14,7 +14,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 #include <mutex>
 #include <unordered_set>
 
@@ -44,10 +51,17 @@ static_assert(sizeof(Block) == 0x20, "Block");
 
 bool init() {
     if (gHeap) return true;
+#ifdef _WIN32
+    if (!VirtualAlloc((void*)(fe10_win + kLo), kSize, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) {
+        fprintf(stderr, "fe10: heap overflow region VirtualAlloc failed (%lu)\n", (unsigned long)GetLastError());
+        return false;
+    }
+#else
     if (mprotect((void*)(fe10_win + kLo), kSize, PROT_READ | PROT_WRITE)) {
         perror("fe10: heap overflow region");
         return false;
     }
+#endif
     gHeap = MEMCreateExpHeapEx(FE10_WII(kLo), kSize, 0);
     return gHeap != nullptr;
 }
@@ -139,10 +153,17 @@ extern "C" void fe10_mem2_extend(void* heap) {
     bool on = env ? atoi(env) != 0 : fe10_setting_bool("map.battle_models_on_map", 1) != 0;
     if (!on || !heap) return;
     constexpr uint32_t lo = 0x94000000u, size = 0x04000000u;
+#ifdef _WIN32
+    if (!VirtualAlloc((void*)(fe10_win + lo), size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) {
+        fprintf(stderr, "fe10: MEM2 file cache extension VirtualAlloc failed (%lu)\n", (unsigned long)GetLastError());
+        return;
+    }
+#else
     if (mprotect((void*)(fe10_win + lo), size, PROT_READ | PROT_WRITE)) {
         perror("fe10: MEM2 file cache extension");
         return;
     }
+#endif
     fe10_expheap_add((MEMiHeapHead*)heap, FE10_WII(lo), size);
     fprintf(stderr, "fe10: MEM2 file cache +%u MB (battle models on the map)\n", size >> 20);
 }

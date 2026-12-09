@@ -88,7 +88,7 @@ public:
    by fn_8025EBF0, fn_802577F8, ...); every file that includes this header must see the same
    memory, so they are views of it (offsets as on the Wii). The player pools keep host
    pointers (8 bytes) and stay per-file statics. */
-extern "C" u8 fe10_snd_base[] __asm__("_lbl_8042E798");   /* = lbl_8042E798 */
+extern "C" u8 fe10_snd_base[] FE10_ASM_SYM("lbl_8042E798");   /* = lbl_8042E798 */
 #define sMutex (*(SndLockable*)(fe10_snd_base + 0x0))
 /* P4 merge: the names main's fn_8025EBF0.cpp (__sinit) uses for the same block */
 #define sMutexRaw (*(SndLockRaw*)(fe10_snd_base + 0x0))

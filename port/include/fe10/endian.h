@@ -30,6 +30,9 @@
 extern "C" {
 #endif
 extern uintptr_t fe10_win;              /* base of the 4 GB game window */
+#ifdef _WIN32
+extern uintptr_t fe10_text_lo, fe10_text_hi; /* PE .text bounds: function pointers map via fe10_fn2wii */
+#endif
 void fe10_p32_fail(const void* p);      /* aborts: pointer outside the window */
 uint32_t fe10_fn2wii(const void* fn);   /* P3 handle table: host function -> Wii address */
 void* fe10_wii2fn(uint32_t wii);        /* Wii text address -> host function */
@@ -59,6 +62,9 @@ static inline uint32_t fe10_c32(const void* p) {
     if (a + 0x10000u < 0x20000u) return (uint32_t)a;   /* NULL and small integers (also -1 and
                                                          other small negative sentinels) kept in
                                                          pointer slots */
+#ifdef _WIN32
+    if (a >= fe10_text_lo && a < fe10_text_hi) return fe10_c32_slow(p);
+#endif
     if (a - fe10_win >= 0x100000000ull) return fe10_c32_slow(p);
     return (uint32_t)(a - fe10_win);
 }
@@ -202,10 +208,14 @@ struct p32arg {
     p32arg(uint32_t v) : p(fe10_p32(v)) {}
     p32arg(const void* q) : p((void*)q) {}
     p32arg(const be32& b) : p(fe10_p32(fe10_ld32(b.b))) {}   /* big-endian data word holding a Wii address */
-    /* exact matches, so that `0`, `s32`, `u16`, LP64 `long` arguments are not ambiguous */
+    /* exact matches, so that `0`, `s32`, `u16`, LP64 `long`, LLP64 `long long` arguments are not ambiguous */
     p32arg(int v) : p(fe10_p32((uint32_t)v)) {}
     p32arg(long v) : p(fe10_p32((uint32_t)v)) {}
     p32arg(unsigned long v) : p(fe10_p32((uint32_t)v)) {}
+#ifdef _WIN32
+    p32arg(long long v) : p(fe10_p32((uint32_t)v)) {}
+    p32arg(unsigned long long v) : p(fe10_p32((uint32_t)v)) {}
+#endif
     /* callbacks passed where a 32-bit value was declared */
     template <class R, class... A> p32arg(R (*f)(A...)) : p((void*)f) {}
     template <class R, class... A> p32arg(R (*f)(A..., ...)) : p((void*)f) {}
@@ -229,6 +239,10 @@ struct i32arg {
     i32arg(int x) : v((uint32_t)x) {}
     i32arg(long x) : v((uint32_t)x) {}
     i32arg(unsigned long x) : v((uint32_t)x) {}
+#ifdef _WIN32
+    i32arg(long long x) : v((uint32_t)x) {}
+    i32arg(unsigned long long x) : v((uint32_t)x) {}
+#endif
     i32arg(const void* q) : v(fe10_c32(q)) {}
     template <class T> i32arg(const ptr32<T>& q) : v(q.v) {}
 };
@@ -239,7 +253,16 @@ struct fe10_sw {
     uint32_t v;
     fe10_sw(int x) : v((uint32_t)x) {}
     fe10_sw(long x) : v((uint32_t)x) {}
+#ifdef _WIN32
+    fe10_sw(long long x) : v((uint32_t)x) {}
+    fe10_sw(unsigned long long x) : v((uint32_t)x) {}
+    fe10_sw(const void* p)
+        : v(((uintptr_t)p >= fe10_text_lo && (uintptr_t)p < fe10_text_hi)
+                ? fe10_c32(p)
+                : ((uintptr_t)p < 0x100000000ull ? (uint32_t)(uintptr_t)p : fe10_c32(p))) {}
+#else
     fe10_sw(const void* p) : v((uintptr_t)p < 0x100000000ull ? (uint32_t)(uintptr_t)p : fe10_c32(p)) {}
+#endif
     template <class R, class... A> fe10_sw(R (*f)(A...)) : v(fe10_c32((const void*)f)) {}
 };
 #define FE10_SW fe10_sw

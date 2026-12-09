@@ -11,7 +11,11 @@
    FE10_WIN_BASE). iOS devices cannot map anything this high: their build moves the window
    below their address-space ceiling (docs/port/IOS.md "Real devices"). */
 #ifndef FE10_WIN_BASE
+#ifdef _WIN32
+#define FE10_WIN_BASE 0ull
+#else
 #define FE10_WIN_BASE 0x500000000000ull
+#endif
 #endif
 #define FE10_MEM1_LO 0x80000000u
 #define FE10_MEM1_HI 0x81800000u
@@ -42,6 +46,9 @@ static inline void* fe10_wptr(const void* p) {
 extern "C" {
 #endif
 extern uintptr_t fe10_win;
+#ifdef _WIN32
+extern uintptr_t fe10_text_lo, fe10_text_hi;
+#endif
 void fe10_host_init(void);                 /* window, arena, lock objects, static data */
 void fe10_locks_init(void);
 void* fe10_alloc(size_t size, size_t align); /* zeroed memory inside the window */

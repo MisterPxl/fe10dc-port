@@ -30,8 +30,25 @@
 #include "fe10/input.h"
 
 #include <atomic>
+#ifdef _WIN32
+#include <direct.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+struct Dl_info { const char* dli_fname; void* dli_fbase; const char* dli_sname; void* dli_saddr; };
+static inline int dladdr(const void*, Dl_info* di) { if (di) { di->dli_fname = nullptr; di->dli_fbase = nullptr; di->dli_sname = nullptr; di->dli_saddr = nullptr; } return 0; }
+#ifndef RTLD_DEFAULT
+#define RTLD_DEFAULT ((void*)0)
+#endif
+static inline void* dlsym(void*, const char* name) { return (void*)GetProcAddress(GetModuleHandleA(nullptr), name); }
+#else
 #include <dlfcn.h>
 #include <unistd.h>
+#endif
 #include <sys/stat.h>
 #include <string>
 #include <cstddef>
@@ -182,7 +199,11 @@ int fe10_gfx_init(int argc, char** argv) {
     static std::string appCache;
     if (!cfg.cachePath && getenv("FE10_APP")) {
         appCache = std::string(fe10_user_dir()) + "/cache";
+#ifdef _WIN32
+        _mkdir(appCache.c_str());
+#else
         mkdir(appCache.c_str(), 0755);
+#endif
         cfg.cachePath = appCache.c_str();
     }
     fe10_mods_gfx_config(&cfg);   /* settings.ini [graphics]: msaa, anisotropy, vsync */
@@ -1050,7 +1071,9 @@ extern "C" int fe10_strap_screen(void) {
 
 /* FE10_TRACE_ALLOC=ADDR (Wii address of a game-heap block header): print the call stack of
    the allocation that returns it (heap-overrun hunting) */
+#ifndef _WIN32
 #include <execinfo.h>
+#endif
 extern "C" int fe10_hc_level;
 extern "C" void fe10_heapcheck(int frame);
 extern "C" void fe10_trace_alloc(void* blk, int n) {
@@ -1062,8 +1085,13 @@ extern "C" void fe10_trace_alloc(void* blk, int n) {
     if (!hit) return;
     fprintf(stderr, "fe10: alloc %#x size %#x at frame %d:\n", a, n, gFrameNo);
     void* bt[24];
+#ifdef _WIN32
+    USHORT k = CaptureStackBackTrace(0, 24, bt, nullptr);
+    for (USHORT fi = 0; fi < k; fi++) fprintf(stderr, "  #%u %p\n", (unsigned)fi, bt[fi]);
+#else
     int k = backtrace(bt, 24);
     backtrace_symbols_fd(bt, k, 2);
+#endif
 }
 
 /* FE10_WATCH=ADDR (window offset): report the first process function after which the 8-byte
