@@ -256,6 +256,10 @@ def _classify_param_list(args_str):
     if not s or s == 'void':
         return [], ''
     parts = _split_params(s)
+    variadic = False
+    if parts and parts[-1] == '...':
+        variadic = True
+        parts = parts[:-1]
     if len(parts) < 2:
         return [], ''
     kinds = []
@@ -267,6 +271,8 @@ def _classify_param_list(args_str):
     sig = ''.join(kinds)
     if 'I' not in sig or ('F' not in sig and 'D' not in sig):
         return [], ''
+    if variadic:
+        sig += 'V'
     return list(zip(parts, kinds)), sig
 
 
@@ -396,6 +402,8 @@ def collect_canonical(root, rel_files):
 
 def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, orig_file_esc):
     """Generate a static inline reordering wrapper + function-like macro."""
+    is_variadic = canon_sig.endswith('V')
+    canon_fixed = canon_sig[:-1] if is_variadic else canon_sig
     decl_kinds = [k for _, k in decl_params]
     i_indices = [idx for idx, k in enumerate(decl_kinds) if k == 'I']
     f_indices = [idx for idx, k in enumerate(decl_kinds) if k in ('F', 'D')]
@@ -404,7 +412,7 @@ def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, 
     i_pos = 0
     f_pos = 0
     call_order = []
-    for ck in canon_sig:
+    for ck in canon_fixed:
         if ck == 'I':
             if i_pos < len(i_indices):
                 call_order.append((i_indices[i_pos], 'I'))
@@ -426,13 +434,15 @@ def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, 
         param_names.append(pn)
 
     canon_proto_params = []
-    for idx, ck in enumerate(canon_sig):
+    for idx, ck in enumerate(canon_fixed):
         if ck == 'I':
             canon_proto_params.append(f'uintptr_t _a{idx}')
         elif ck == 'D':
             canon_proto_params.append(f'double _a{idx}')
         else:
             canon_proto_params.append(f'float _a{idx}')
+    if is_variadic:
+        canon_proto_params.append('...')
 
     call_args = []
     for src_idx, ck in call_order:
@@ -448,9 +458,50 @@ def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, 
     ret_clean = ret.strip()
     is_void = (ret_clean == 'void')
     ext_kw = 'extern "C"' if is_cpp else 'extern'
-    decl_sig = ''.join(decl_kinds)
+    decl_sig = ''.join(decl_kinds) + ('V' if is_variadic else '')
     guard = f'_FE10_W64ABI_{sym}_{decl_sig}'
     shim_name = f'_fe10_w64_{sym}_{decl_sig}'
+
+    if is_variadic:
+        if is_cpp:
+            va_call_args = call_args + ['_w64_va...']
+            call_expr = f'({sym})({", ".join(va_call_args)})'
+            body = f'{call_expr};' if is_void else f'return {call_expr};'
+            macro_params = ', '.join(param_names)
+            c_call_args = call_args + ['##__VA_ARGS__']
+            c_call_expr = f'({sym})({", ".join(c_call_args)})'
+            return (
+                f'#ifndef {guard}\n'
+                f'#define {guard}\n'
+                f'{ext_kw} {ret_clean} {sym}({", ".join(canon_proto_params)});\n'
+                f'#ifdef __cplusplus\n'
+                f'extern "C++" {{\n'
+                f'template <typename... _W64Va>\n'
+                f'static inline {ret_clean} {shim_name}({", ".join(named_decls)}, _W64Va... _w64_va) {{ {body} }}\n'
+                f'}}\n'
+                f'#endif\n'
+                f'#endif\n'
+                f'#undef {sym}\n'
+                f'#ifdef __cplusplus\n'
+                f'#define {sym}(...) {shim_name}(__VA_ARGS__)\n'
+                f'#else\n'
+                f'#define {sym}({macro_params}, ...) {c_call_expr}\n'
+                f'#endif\n'
+                f'#line {next_line} "{orig_file_esc}"'
+            )
+        macro_params = ', '.join(param_names)
+        c_call_args = call_args + ['##__VA_ARGS__']
+        c_call_expr = f'({sym})({", ".join(c_call_args)})'
+        return (
+            f'#ifndef {guard}\n'
+            f'#define {guard}\n'
+            f'{ext_kw} {ret_clean} {sym}({", ".join(canon_proto_params)});\n'
+            f'#endif\n'
+            f'#undef {sym}\n'
+            f'#define {sym}({macro_params}, ...) {c_call_expr}\n'
+            f'#line {next_line} "{orig_file_esc}"'
+        )
+
     call_expr = f'({sym})({", ".join(call_args)})'
     body = f'{call_expr};' if is_void else f'return {call_expr};'
 
@@ -496,6 +547,8 @@ def rewrite_text(text, orig_rel, canonical, defined_syms, is_cpp):
             continue
         canon_sig = canonical[sym]
         if decl_sig == canon_sig:
+            continue
+        if decl_sig.endswith('V') != canon_sig.endswith('V'):
             continue
         # Only rewrite if counts match OR it's a clear F/I permutation with compatible counts
         # (Wait: if a caller passes fewer args than canon, we pad trailing 0; if more, we drop extras

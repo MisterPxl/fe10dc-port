@@ -78,7 +78,11 @@ void fn_80080AA8(f32);
 void fn_80080ABC(int, f32);
 void fn_80080B70(int, f32);
 extern const f32 lbl_804CD648, lbl_804CD610;
+#if TARGET_PC
+void fn_800CB278(s16 x, s16 y, u8 col, const char* fmt, ...) {
+#else
 void fn_800CB278(int x, int y, int col, const char* fmt, ...) {
+#endif
 #if TARGET_PC
     /* Host: a host va_list; fn_80290C84 (vsprintf) gets the host va_list itself (vsprintf) */
     __builtin_va_list ap;
@@ -101,7 +105,11 @@ void fn_800CB278(int x, int y, int col, const char* fmt, ...) {
     fn_80080C24(buf);
     fn_80080308();
 }
+#if TARGET_PC
+void fn_800CB3A8(f32 a, f32 b, s16 x, s16 y, u8 col, int k1, int k2, const char* fmt, ...) {
+#else
 void fn_800CB3A8(f32 a, f32 b, int x, int y, int col, int k1, int k2, const char* fmt, ...) {
+#endif
 #if TARGET_PC
     /* Host: a host va_list; fn_80290C84 (vsprintf) gets the host va_list itself (vsprintf) */
     __builtin_va_list ap;
@@ -128,7 +136,11 @@ void fn_800CB3A8(f32 a, f32 b, int x, int y, int col, int k1, int k2, const char
     fn_80080C24(buf);
     fn_80080308();
 }
+#if TARGET_PC
+void fn_800CB520(f32 a, f32 b, int mode, s16 x, s16 y, u8 col, int k1, int k2, const char* fmt, ...) {
+#else
 void fn_800CB520(f32 a, f32 b, int mode, int x, int y, int col, int k1, int k2, const char* fmt, ...) {
+#endif
 #if TARGET_PC
     /* Host: a host va_list; fn_80290C84 (vsprintf) gets the host va_list itself (vsprintf) */
     __builtin_va_list ap;
