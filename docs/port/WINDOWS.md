@@ -1,0 +1,142 @@
+# Windows x64 Native Port (`win64`)
+
+Status: **builds, runs, and passes differential gameplay verification on Windows x64** (LLVM-MinGW Clang + LLD, Aurora D3D12, Zydis v4.1.0 VEH, WASAPI 32 kHz).
+
+Verified on `win64`:
+- **Build**: 3,425 objects compiled (`2,652/2,652` exact), 9,186 game functions linked, 0 link errors.
+- **Automated playthrough**: 8,000-frame offscreen D3D12 + WASAPI 32 kHz run from boot through Title Screen, Main Menu, Tellius intro, and Part 1 Prologue 3D battlefield.
+- **Gameplay parity**: `0 / 3,718` differences against Unicorn PPC (`ppcdiff`) after Win64 ABI fixes (`win64_abi.py` + explicit `r3`/`x0` pass-through fixes).
+
+---
+
+## 1. Requirements
+
+- Windows 10/11 x64
+- [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) (UCRT x86_64 — provides `clang`, `clang++`, `lld`, `llvm-objcopy`, `llvm-nm`, `libc++.dll`, `libunwind.dll`)
+- CMake (3.20+), Ninja, Python 3, Git
+- `dtk.exe` ([decomp-toolkit](https://github.com/encounter/decomp-toolkit)) — needed to split `main.dol` and optionally extract disc images
+- Your own US Rev 1 copy of *Fire Emblem: Radiant Dawn* (`RFEE01`, `main.dol` SHA-1 `d1b8deabfec5a96bf38945665ffe203867612c1c`)
+
+---
+
+## 2. Building
+
+```powershell
+.\tools\windows\build.ps1 -Disc C:\path\to\RFEE01 -LlvmBin C:\llvm-mingw\bin
+```
+
+`tools/windows/build.ps1` runs each step (skipping already-completed ones):
+1. Links/extracts the disc into `orig\RFEE01` and verifies `sys\main.dol` SHA-1.
+2. Splits `main.dol` with `dtk` into `build\RFEE01\asm`.
+3. Clones Aurora at pinned commit `f77492f7` into `deps\aurora` and applies `port\aurora-patches\*.patch` (including `0007-mingw-compat.patch`).
+4. Runs `tools\port\host_sources.py` to generate `build\port-host\sources.cmake` and shadowed Win64 ABI headers/sources (`tools\port\win64_abi.py`).
+5. Configures and builds `build\port-gfx\fe10_host.exe` with LLVM-MinGW + Ninja.
+6. Copies runtime DLLs (`webgpu_dawn.dll`, `dxcompiler.dll`, `dxil.dll`, `SDL3.dll`, `libpng16.dll`, `libzlib.dll`, `libc++.dll`, `libunwind.dll`) alongside `fe10_host.exe`.
+
+Run directly:
+```powershell
+.\build\port-gfx\fe10_host.exe orig\RFEE01\files
+```
+
+---
+
+## 3. Architecture & Differences vs. macOS ARM64
+
+### 3.1 Toolchain & C++ ABI (LLVM-MinGW)
+`fe10dc-port` relies on Clang flags (`-fms-extensions -fms-compatibility -fno-strict-aliasing -fwrapv`) and the **Itanium C++ ABI** (mangling `_Z...`, Itanium vtable layouts, Itanium PTMF `{fn, 2*delta}`). Compiling with **LLVM-MinGW (`x86_64-w64-mingw32`, UCRT)** preserves the exact same C++ ABI as macOS while producing native Windows PE/COFF x64 binaries.
+
+Key cross-platform source adjustments:
+- `FE10_ASM_SYM()` replaces hardcoded Mach-O leading-`_` asm labels (Win64 COFF C symbols have no leading underscore).
+- LLP64 (`sizeof(long) == 4` on Windows vs. `8` on macOS): `operator new` declarations in `src/game/` use `__SIZE_TYPE__` instead of `unsigned long`.
+
+### 3.2 Memory Model (`FE10_WIN_BASE = 0`, Fixed Image Base `0x40000000`)
+Unlike macOS ARM64 (where `__PAGEZERO` occupies the low 4 GB and forces `FE10_WIN_BASE = 0x500000000000`), Windows x64 allows mapping addresses directly below 4 GB:
+- **`FE10_WIN_BASE = 0ull`** (`port/include/fe10/host.h`), so every 32-bit Wii address is literally its host virtual address.
+- **`fe10_host.exe` is linked at fixed image base `0x40000000`** (inside the unused gap between `HOSTMEM_HI = 0x30000000` and `MEM1_LO = 0x80000000`):
+  - Every Wii region sits well within x86-64's ±2 GB `REL32` range from `.text`.
+  - PE/COFF `IMAGE_SYM_ABSOLUTE` symbols (`uint32_t` value) hold the exact 32-bit Wii addresses directly with zero linker workarounds.
+  - All C globals/statics in the `.exe` are already below 4 GB — no `mach_vm_remap` data alias is required.
+- At startup (`port/rvl-extra/os_min.cpp`), regions are mapped via `VirtualAlloc` and `CreateFileMappingA` + `MapViewOfFileEx`:
+  - `HOSTMEM` (`0x10000000–0x30000000`)
+  - `MEM1` (`0x80000000`) + uncached mirror `MEM1_UC` (`0xC0000000`) backed by the same mapping
+  - `WIDE` (`0x84000000–0x88000000`)
+  - `MEM2` (`0x90000000`) + uncached mirror `MEM2_UC` (`0xD0000000`) + 64 MB MEM2 cache extension
+- `fe10_text_lo` / `fe10_text_hi` are discovered from the PE `.text` section header at init for `fe10_c32()` / `fe10_fn2wii()` code-pointer handle translation.
+
+### 3.3 PE/COFF Link Preparation (`host_link.py` & `gen_data.py`)
+- **`tools/port/host_link.py`**:
+  - Parses COFF x86-64 object symbol tables directly (no Mach-O dependency).
+  - Resolves duplicate strong definitions across `exact`/`equiv`/`wip` objects by weakening non-winning symbols.
+  - Renames game C++ static initializer sections (`.CRT$XCU*` / `.ctors*`) into `.fe10init` bracketed by start/end markers so `host_main.cpp` executes them inside `boot()` after `fe10_host_init()`.
+- **`tools/port/gen_data.py`**:
+  - Emits COFF `IMAGE_SYM_ABSOLUTE` labels for `lbl_*` and SDK MMIO globals.
+  - Emits x86-64 `jmp` forwarder thunks and Win64 `vptmf` thunks.
+  - Filters MinGW / Win32 / UCRT system symbols so they are not turned into abort stubs.
+
+### 3.4 Win64 ABI Compatibility (`tools/port/win64_abi.py`)
+Windows x64 has three ABI differences from PowerPC EABI and ARM64 AAPCS64 that break cross-TU mismatched declarations in decompiled code:
+
+1. **Positional float/int argument slots**:
+   - PPC (`r3..r10` / `f1..f8`) and ARM64 (`x0..x7` / `v0..v7`) pass integers and floats in separate register files, so a caller declaring `(f32, f32, f32, f32*)` calling a callee defined as `(Mtx, f32, f32, f32)` works silently on Wii and macOS.
+   - Win64 shares 4 positional slots (`rcx/xmm0`, `rdx/xmm1`, `r8/xmm2`, `r9/xmm3`, then stack).
+   - `tools/port/win64_abi.py` scans all active `TARGET_PC=1` declarations against canonical definitions (game + forwarded SDK) and emits shadowed copies under `build/port-host/win64_abi/` with zero-overhead `static inline` reordering wrappers and `#line` directives — **without modifying upstream `src/game/` files**.
+2. **Narrow-to-wide integer parameter mismatches**:
+   - On x86-64, a caller declaring `u8`/`u16` may leave garbage in the upper bits of a 32/64-bit register when the callee expects `int`/`u16`/`u32` (e.g., `fn_8002A780`, `fn_80115DEC`).
+   - `win64_abi.py` automatically shims these via `FE10_ASM_SYM` aliases widening arguments to `uintptr_t`, prepended via `FE10_WIN64_ABI_INC`.
+3. **Return-to-arg0 implicit pass-through (`r3`/`x0` vs. `rax`/`rcx`)**:
+   - On PPC (`r3`) and ARM64 (`x0`), the return register is the same register as argument 0; a few decompiled calls omitted arguments expecting the prior return value to still sit in `r3`/`x0`.
+   - On x86-64, return is `rax` while arg0 is `rcx`, so those sites pass arguments explicitly under `#if TARGET_PC` (e.g., `fn_80053A80 -> fn_800679EC(u)`, `fn_80062454 -> fn_80138FF8(fn_8013B9A8())`, `fn_8004CF18`/`fn_8004D0AC -> fn_8006A144(a, b, c)`).
+4. **Variadic text formatting (`fn_800CB278` / `3A8` / `520`)**:
+   - Fixed with explicit Win64 variadic shims so text rendering receives arguments cleanly.
+
+### 3.5 Fault Emulation (`port/rvl-extra/os_min.cpp`, Zydis v4.1.0 VEH)
+Replaces the macOS ARM64 `SIGSEGV`/`SIGBUS` decoder with a Windows Vectored Exception Handler (`AddVectoredExceptionHandler`) backed by **Zydis v4.1.0**:
+- Sign-extended Wii pointers (`0xFFFFFFFF8xxxxxxx`)
+- Null-page reads (`0x4..0xFFFF`, e.g., non-laguz job records, Hammerne `NULL+8`)
+- Unported GX write-gather pipe writes (`0xCC008000`) & hardware register reads (`0xCC00xxxx`)
+- Misaligned SSE instructions (`movaps`/`movapd`/`movdqa` `#GP` faults on Wii-aligned structs)
+
+### 3.6 Threads, Window Stacks & Preemption (`port/rvl-extra/os_rvl.cpp`)
+- Synchronization uses Win32 `SRWLOCK` and `CONDITION_VARIABLE` + `QueryPerformanceCounter`.
+- Because `CreateThread` does not accept a custom stack address, each OS thread allocates its stack inside `FE10_HOSTMEM` and pivots onto it via a trampoline that swaps `RSP` and updates the Win32 TEB `StackBase`/`StackLimit` bounds (keeping VEH/SEH/`__chkstk` valid).
+- Implements deadlock-free Win32 watchdog preemption alongside cooperative OS/VI polling.
+
+### 3.7 Audio, Graphics & Platform Services
+- **Graphics**: Aurora D3D12 (Dawn) + SDL3 (`port/aurora-patches/0007-mingw-compat.patch`).
+- **Audio**: Native **WASAPI** 32 kHz float32 output (`port/rvl-extra/snd_output.cpp`, with `waveOut` fallback) and `MapViewOfFile` BRSAR streaming (`snd_archive.cpp`).
+- **OS/UX**: Win32 file/dialog APIs, `bcrypt.dll` for SHA-1 (`gamesetup.cpp`) and AES-128-CBC (`savetransfer.cpp`), and Win32 ports across `dvd_rvl.cpp`, `nand_host.cpp`, `settings.cpp`, `cloud.cpp`, `crashreport.cpp`, `mods.cpp`, `mouse.cpp`, `touch.cpp`, and `texpack.cpp`.
+
+---
+
+## 4. Verification & Debugging
+
+### Fast offscreen smoke test
+```powershell
+$env:FE10_FAST = "1"
+$env:FE10_OFFSCREEN = "1"
+$env:FE10_RENDER_EVERY = "8"
+$env:FE10_QUIT_FRAME = "8000"
+.\build\port-gfx\fe10_host.exe orig\RFEE01\files
+```
+
+### Differential gameplay checks (`oracle.py` & `ppcdiff.py`)
+- Compare state dumps produced by `FE10_BOT` / `FE10_STATEDUMP_AT` against Dolphin RAM dumps with `tools\port\oracle\oracle.py compare`.
+- Run battle/level-up differential tests against Unicorn PPC (`tools\port\verify\ppcdiff.py`) to catch any remaining Win64 ABI mismatches.
+
+### Useful diagnostic environment variables
+- `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.
+- `FE10_TRACE_WGPIPE=1`: count write-gather pipe stores still taking the VEH fault path.
+- `FE10_NULLPAGE_BT=1`: print backtraces for null-page emulated reads.
+- `FE10_SND_OUT=null` / `FE10_SND_WAV=out.wav`: test or record 32 kHz stereo mixer output.
+- `FE10_TRACE_FRAMES=1` / `FE10_TRACE_DVD=1` / `FE10_TRACE_NAND=1`: subsystem tracing.
+
+---
+
+## 5. Remaining Work & Release Checklist
+
+- [ ] **End-to-end interactive playtest** across Parts I–IV (menus, battle animations, THP cutscenes, base conversations, shops, convoy, save/load, rewind, mod menu, HD texture packs, mouse + Xbox/PlayStation/Switch controllers).
+- [ ] **Broaden `oracle.py` & `ppcdiff.py` sweeps** on Windows across additional chapters (1-2 chests, 1-5 enemy phase, Part II–IV base saves, Endgame) to confirm zero remaining Win64 ABI / `r3->rax` mismatches.
+- [ ] **Enhancement mod scripts on Windows**: test/adapt `tools/mods/` (`sharp-font`, `button-icons`, `refined-props`, `battle-models`) with Windows font paths / TeX Gyre Pagella fallback.
+- [ ] **Standalone packaging**: verify self-contained `dist\Radiant Dawn\` distribution (clean machine test without LLVM-MinGW installed, first-start `gamesetup.cpp` disc extraction with bundled `dtk.exe`, `crashreport.cpp` dialog, `texpack.cpp` ZIP extraction).
+- [ ] **Clean-window shutdown**: check window-close behavior during maps and confirm no dangling WASAPI / D3D12 shutdown crashes.
+- [ ] **macOS regression check**: verify `tools/macos/build.sh` and `tools/port/ppcheck.py` remain 100% green before opening an upstream PR to `Cenzo239/fe10dc-port`.
