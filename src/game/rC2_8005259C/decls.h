@@ -519,7 +519,11 @@ FE10_PROTO struct Sc * fn_8013B9A8(void);
 #else
 int fn_8013B9A8(void);
 #endif
+#if TARGET_PC
+void fn_80138FF8(void* mm);
+#else
 void fn_80138FF8(void);
+#endif
 void fn_8012FF30(void);
 u8 fn_801E7164(void* p);
 u8 fn_801E7114(void* p);
@@ -564,7 +568,11 @@ void fn_800811E4(void* script, void* p);
 #endif
 void fn_8010E7F4(void* p, int n);
 Unit* fn_800677E4(void);
+#if TARGET_PC
+void fn_800679EC(Unit* u);
+#else
 void fn_800679EC(void);
+#endif
 s8 fn_8012408C(Unit* u);
 void fn_8014083C(s8 x, s8 y, s8 z);
 void fn_80122460(Unit* u);

@@ -165,6 +165,9 @@ if(FE10_HOST)
   include(${FE10_HOST_SOURCES_FILE})
   # every compilable src/game file (exact, equiv/, wip/); duplicates are resolved at link prep
   add_library(fe10_game_all OBJECT ${FE10_HOST_SOURCES})
+  if(FE10_WIN64_ABI_INC)
+    target_include_directories(fe10_game_all PRIVATE ${FE10_WIN64_ABI_INC})
+  endif()
   target_include_directories(fe10_game_all PRIVATE ${FE10_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
   # zero-initialised globals in __data, not zerofill: ld64 ignores N_WEAK_DEF on zerofill
   # (__common) symbols, and host_link.py resolves duplicate definitions by weakening

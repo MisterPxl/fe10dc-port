@@ -15,7 +15,11 @@ extern "C" void fn_80053A80(void) {
     s8 y;
     s8 x;
     Unit* u = fn_800677E4();
+#if TARGET_PC
+    fn_800679EC(u);
+#else
     fn_800679EC();
+#endif
     y = u->y103;
     x = u->x102;
     {

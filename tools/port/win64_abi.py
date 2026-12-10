@@ -21,6 +21,7 @@ Without modifying upstream `src/game/` files on disk, this pass:
      function-like `#define fn_XXXXXXXX(...) _fe10_w64_<sym>(__VA_ARGS__)`.
   3. Preserves original file/line info via `#line` directives.
 """
+import hashlib
 import os
 import re
 
@@ -76,6 +77,10 @@ _INT_TYPE_RE = re.compile(
 )
 _DBL_RE = re.compile(r'\b(?:f64|double)\b')
 _FLT_RE = re.compile(r'\b(?:f32|float)\b')
+_W1_RE = re.compile(r'\b(?:u8|s8|uint8_t|int8_t|char|bool)\b')
+_W2_RE = re.compile(r'\b(?:u16|s16|uint16_t|int16_t|short)\b')
+_W4_RE = re.compile(r'\b(?:u32|s32|uint32_t|int32_t|int|BOOL|long|signed|unsigned|i32arg|fe10_rgba|GXColor|Color|C4)\b')
+_W8_RE = re.compile(r'\b(?:u64|s64|uint64_t|int64_t|size_t|uintptr_t|intptr_t|p32arg|Mtx|Mtx44|MtxPtr|Vec|VecPtr|Quaternion|QuaternionPtr)\b')
 
 _KEYWORDS_NOT_NAME = {
     'const', 'volatile', 'restrict', 'signed', 'unsigned', 'short', 'long',
@@ -365,10 +370,70 @@ def _valid_ret(ret):
     return True
 
 
+def _mask_inactive_preserve_offsets(text, active):
+    """Replace inactive preprocessor lines with spaces of identical length to preserve byte offsets."""
+    lines = text.splitlines(keepends=True)
+    out = []
+    for i, line in enumerate(lines):
+        if i < len(active) and not active[i]:
+            nl = '\r\n' if line.endswith('\r\n') else ('\n' if line.endswith('\n') else '')
+            out.append(' ' * (len(line) - len(nl)) + nl)
+        else:
+            out.append(line)
+    return ''.join(out)
+
+
+def _classify_param_width(p):
+    """Classify a C/C++ parameter as (kind, byte_width): ('I'|'F'|'D', 1|2|4|8) or (None, 0)."""
+    p = p.split('=')[0].strip()
+    if not p or p == '...':
+        return None, 0
+    if '(' in p or '*' in p or '[' in p or '&' in p:
+        return 'I', 8
+    if _DBL_RE.search(p):
+        return 'D', 8
+    if _FLT_RE.search(p):
+        return 'F', 4
+    if re.search(r'\blong\s+long\b', p) or _W8_RE.search(p):
+        return 'I', 8
+    if _W1_RE.search(p):
+        return 'I', 1
+    if _W2_RE.search(p):
+        return 'I', 2
+    if _W4_RE.search(p) or _INT_TYPE_RE.search(p):
+        return 'I', 4
+    if re.match(r'^[A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)?$', p):
+        return 'I', 4
+    return None, 0
+
+
+def _classify_param_list_widths(args_str):
+    """Return ([(param_text, kind, width), ...], is_variadic) for any non-empty parameter list."""
+    s = args_str.strip()
+    if not s or s == 'void':
+        return [], False
+    parts = _split_params(s)
+    variadic = False
+    if parts and parts[-1] == '...':
+        variadic = True
+        parts = parts[:-1]
+    if not parts:
+        return [], False
+    out = []
+    for p in parts:
+        k, w = _classify_param_width(p)
+        if k is None:
+            return [], False
+        out.append((p, k, w))
+    return out, variadic
+
+
 def collect_canonical(root, rel_files):
-    """Collect canonical I/F/D signatures from SDK table and selected game definitions."""
+    """Collect canonical I/F/D signatures and integer param widths from SDK table and game defs."""
     canonical = dict(SDK_CANONICAL)
     prio = {k: -1 for k in SDK_CANONICAL}
+    canonical_w = {}  # sym -> ([(kind, width), ...], is_variadic)
+    prio_w = {}
     defined_in = {}  # sym -> set of rel paths defining it
 
     for rel in rel_files:
@@ -380,24 +445,24 @@ def collect_canonical(root, rel_files):
         if 'fn_80' not in text:
             continue
         active = _active_lines(text)
-        clean = _strip_comments_preserve_lines(text)
+        masked = _mask_inactive_preserve_offsets(text, active)
+        clean = _strip_comments_preserve_lines(masked)
         for m in _DEF_RE.finditer(clean):
             sym = m.group('sym')
             ret = m.group('ret')
             if not _valid_ret(ret):
                 continue
-            line_no = clean.count('\n', 0, m.start())
-            if line_no < len(active) and not active[line_no]:
-                continue
             defined_in.setdefault(sym, set()).add(rel)
-            _, sig = _classify_param_list(m.group('args'))
-            if not sig:
-                continue
             pr = _kind_prio(rel)
-            if sym not in prio or pr < prio[sym]:
+            _, sig = _classify_param_list(m.group('args'))
+            if sig and (sym not in prio or pr < prio[sym]):
                 canonical[sym] = sig
                 prio[sym] = pr
-    return canonical, defined_in
+            pw, pvar = _classify_param_list_widths(m.group('args'))
+            if pw and (sym not in prio_w or pr < prio_w[sym]):
+                canonical_w[sym] = ([(k, w) for _, k, w in pw], pvar)
+                prio_w[sym] = pr
+    return canonical, canonical_w, defined_in
 
 
 def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, orig_file_esc):
@@ -518,88 +583,203 @@ def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, 
     )
 
 
-def rewrite_text(text, orig_rel, canonical, defined_syms, is_cpp):
-    """Rewrite mismatched mixed-F+I declarations in `text`. Returns (new_text, count)."""
+def _build_widen_shim(sym, ret, decl_params_w, widen_slots, is_variadic, is_cpp, orig_decl, next_line, orig_file_esc):
+    """Generate a static inline widening wrapper for narrow-caller -> wide-callee integer mismatches.
+
+    On Windows x64, passing a narrow integer (u8/s8/u16/s16) to a callee expecting a wider
+    integer (u16/s16/int/u32/s32/void*) emits a 1- or 2-byte store (especially on stack args 5+),
+    leaving uninitialized garbage in the upper bytes. Widening those slots to uintptr_t via a
+    FE10_ASM_SYM alias forces a full 64-bit sign/zero-extended write with zero redeclaration risk.
+    """
+    named_decls = []
+    param_names = []
+    for idx, (ptxt, _, _) in enumerate(decl_params_w):
+        nd, pn = _name_param(ptxt, idx)
+        named_decls.append(nd)
+        param_names.append(pn)
+
+    raw_proto_params = []
+    call_args = []
+    for idx, (nd, pn) in enumerate(zip(named_decls, param_names)):
+        if idx in widen_slots:
+            raw_proto_params.append(f'uintptr_t {pn}')
+            call_args.append(f'(uintptr_t)({pn})')
+        else:
+            raw_proto_params.append(nd)
+            call_args.append(pn)
+    if is_variadic:
+        raw_proto_params.append('...')
+
+    ret_clean = ret.strip()
+    is_void = (ret_clean == 'void')
+    sig_key = f'{ret_clean}|{",".join(named_decls)}|{sorted(widen_slots)}|{is_variadic}'
+    tag = hashlib.md5(sig_key.encode('utf-8')).hexdigest()[:8]
+    guard = f'_FE10_W64W_{sym}_{tag}'
+    raw_name = f'_fe10_raw_{sym}_{tag}'
+    shim_name = f'_fe10_w64w_{sym}_{tag}'
+
+    if is_variadic:
+        if is_cpp:
+            va_call_args = call_args + ['_w64_va...']
+            call_expr = f'{raw_name}({", ".join(va_call_args)})'
+            body = f'{call_expr};' if is_void else f'return {call_expr};'
+            macro_params = ', '.join(param_names)
+            c_call_args = call_args + ['##__VA_ARGS__']
+            c_call_expr = f'{raw_name}({", ".join(c_call_args)})'
+            return (
+                f'#undef {sym}\n'
+                f'{orig_decl}\n'
+                f'#ifndef {guard}\n'
+                f'#define {guard}\n'
+                f'FE10_EXT_C {ret_clean} {raw_name}({", ".join(raw_proto_params)}) FE10_ASM_SYM("{sym}");\n'
+                f'#ifdef __cplusplus\n'
+                f'extern "C++" {{\n'
+                f'template <typename... _W64Va>\n'
+                f'static inline {ret_clean} {shim_name}({", ".join(named_decls)}, _W64Va... _w64_va) {{ {body} }}\n'
+                f'}}\n'
+                f'#endif\n'
+                f'#endif\n'
+                f'#ifdef __cplusplus\n'
+                f'#define {sym}(...) {shim_name}(__VA_ARGS__)\n'
+                f'#else\n'
+                f'#define {sym}({macro_params}, ...) {c_call_expr}\n'
+                f'#endif\n'
+                f'#line {next_line} "{orig_file_esc}"',
+                shim_name,
+            )
+        macro_params = ', '.join(param_names)
+        c_call_args = call_args + ['##__VA_ARGS__']
+        c_call_expr = f'{raw_name}({", ".join(c_call_args)})'
+        return (
+            f'#undef {sym}\n'
+            f'{orig_decl}\n'
+            f'#ifndef {guard}\n'
+            f'#define {guard}\n'
+            f'FE10_EXT_C {ret_clean} {raw_name}({", ".join(raw_proto_params)}) FE10_ASM_SYM("{sym}");\n'
+            f'#endif\n'
+            f'#define {sym}({macro_params}, ...) {c_call_expr}\n'
+            f'#line {next_line} "{orig_file_esc}"',
+            shim_name,
+        )
+
+    call_expr = f'{raw_name}({", ".join(call_args)})'
+    body = f'{call_expr};' if is_void else f'return {call_expr};'
+    act = f'_FE10_W64_ACT_{sym}'
+    return (
+        f'#if !defined({sym}) || defined({act})\n'
+        f'#undef {sym}\n'
+        f'{orig_decl}\n'
+        f'#ifndef {guard}\n'
+        f'#define {guard}\n'
+        f'FE10_EXT_C {ret_clean} {raw_name}({", ".join(raw_proto_params)}) FE10_ASM_SYM("{sym}");\n'
+        f'static inline {ret_clean} {shim_name}({", ".join(named_decls)}) {{ {body} }}\n'
+        f'#endif\n'
+        f'#define {act} 1\n'
+        f'#define {sym}(...) {shim_name}(__VA_ARGS__)\n'
+        f'#else\n'
+        f'{orig_decl}\n'
+        f'#endif\n'
+        f'#line {next_line} "{orig_file_esc}"',
+        shim_name,
+    )
+
+
+def rewrite_text(text, orig_rel, canonical, canonical_w, defined_syms, is_cpp):
+    """Rewrite mismatched mixed-F+I and narrow->wide int declarations in `text`. Returns (new_text, count)."""
     if 'fn_80' not in text:
         return text, 0
     active = _active_lines(text)
-    clean = _strip_comments_preserve_lines(text)
+    masked = _mask_inactive_preserve_offsets(text, active)
+    clean = _strip_comments_preserve_lines(masked)
     orig_esc = orig_rel.replace('\\', '/')
 
     edits = []
     for m in _DECL_RE.finditer(clean):
         sym = m.group('sym')
-        if sym not in canonical or sym in defined_syms:
+        if sym in defined_syms:
+            continue
+        if sym not in canonical and sym not in canonical_w:
             continue
         ret = m.group('ret')
         if not _valid_ret(ret):
             continue
-        # Ensure all lines of the match are active under TARGET_PC=1
         start_line = clean.count('\n', 0, m.start())
         end_line = clean.count('\n', 0, m.end())
-        if any(ln < len(active) and not active[ln] for ln in range(start_line, end_line + 1)):
-            continue
-        # Use the original (non-comment-stripped) parameter text so types stay intact
-        orig_args = text[m.start('args'):m.end('args')]
-        orig_ret = text[m.start('ret'):m.end('ret')]
-        decl_params, decl_sig = _classify_param_list(orig_args)
-        if not decl_sig:
-            continue
-        canon_sig = canonical[sym]
-        if decl_sig == canon_sig:
-            continue
-        if decl_sig.endswith('V') != canon_sig.endswith('V'):
-            continue
-        # Only rewrite if counts match OR it's a clear F/I permutation with compatible counts
-        # (Wait: if a caller passes fewer args than canon, we pad trailing 0; if more, we drop extras
-        # only when the F/I relative order actually differs, i.e. prefix differs.)
-        if decl_sig.count('I') != canon_sig.count('I') or (
-            decl_sig.count('F') + decl_sig.count('D') != canon_sig.count('F') + canon_sig.count('D')
-        ):
-            # Still check if it's a genuine F/I swap (not just an extra trailing arg on same prefix)
-            min_len = min(len(decl_sig), len(canon_sig))
-            if decl_sig[:min_len] == canon_sig[:min_len]:
-                continue
+        # Use active-masked, comment-stripped args so #if TARGET_PC inside param lists is resolved cleanly
+        clean_args = clean[m.start('args'):m.end('args')]
+        orig_ret = clean[m.start('ret'):m.end('ret')].strip()
         next_line = end_line + 2  # 1-based line number of the line following the declaration
-        shim = _build_shim(sym, orig_ret, decl_params, canon_sig, is_cpp,
-                           text[m.start():m.end()], next_line, orig_esc)
-        edits.append((m.start(), m.end(), shim, sym, decl_sig, canon_sig))
+
+        # Case 1: Mixed F+I parameter order mismatch (existing shim already widens all int args to uintptr_t)
+        if sym in canonical:
+            decl_params, decl_sig = _classify_param_list(clean_args)
+            canon_sig = canonical[sym]
+            if decl_sig and decl_sig != canon_sig and (decl_sig.endswith('V') == canon_sig.endswith('V')):
+                need_fi = True
+                if decl_sig.count('I') != canon_sig.count('I') or (
+                    decl_sig.count('F') + decl_sig.count('D') != canon_sig.count('F') + canon_sig.count('D')
+                ):
+                    min_len = min(len(decl_sig), len(canon_sig))
+                    if decl_sig[:min_len] == canon_sig[:min_len]:
+                        need_fi = False
+                if need_fi:
+                    shim = _build_shim(sym, orig_ret, decl_params, canon_sig, is_cpp,
+                                       text[m.start():m.end()], next_line, orig_esc)
+                    shim_name = f'_fe10_w64_{sym}_{decl_sig}'
+                    edits.append((m.start(), m.end(), shim, sym, shim_name))
+                    continue
+
+        # Case 2: Same F/I order, narrow-caller -> wide-callee integer parameter mismatch
+        if sym in canonical_w:
+            decl_params_w, d_var = _classify_param_list_widths(clean_args)
+            canon_params_w, c_var = canonical_w[sym]
+            if decl_params_w and d_var == c_var and len(decl_params_w) == len(canon_params_w):
+                if [k for _, k, _ in decl_params_w] == [k for k, _ in canon_params_w]:
+                    widen_slots = {
+                        idx for idx, ((_, dk, dw), (ck, cw)) in enumerate(zip(decl_params_w, canon_params_w))
+                        if dk == 'I' and ck == 'I' and dw < cw and dw < 4
+                    }
+                    if widen_slots:
+                        shim, shim_name = _build_widen_shim(
+                            sym, orig_ret, decl_params_w, widen_slots, d_var, is_cpp,
+                            text[m.start():m.end()], next_line, orig_esc,
+                        )
+                        edits.append((m.start(), m.end(), shim, sym, shim_name))
 
     if not edits:
         return text, 0
 
     out = []
     pos = 0
-    for s, e, rep, _, _, _ in edits:
+    for s, e, rep, _, _ in edits:
         out.append(text[pos:s])
         out.append(rep)
         pos = e
     out.append(text[pos:])
     merged = ''.join(out)
-    # If the file also defines a self-wrapping `#define fn_80XXXXXX(...) ... fn_80XXXXXX(...)`,
+    # If the original file also defines a self-wrapping `#define fn_80XXXXXX(...) ... fn_80XXXXXX(...)`,
     # redirect its RHS call to the shim and drop our conflicting `#define fn_80XXXXXX(...)`
-    for _, _, _, sym, decl_sig, _ in edits:
-        shim_name = f'_fe10_w64_{sym}_{decl_sig}'
+    for _, _, _, sym, shim_name in edits:
         macro_re = re.compile(
             r'(?m)^([ \t]*#[ \t]*define[ \t]+' + re.escape(sym) + r'\s*\([^)]*\)\s*)(.*)$'
         )
-        def _fix_macro(mm):
-            lhs, rhs = mm.group(1), mm.group(2)
-            if shim_name in rhs:
-                return mm.group(0)
-            rhs2 = re.sub(r'\b' + re.escape(sym) + r'\s*\(', shim_name + '(', rhs)
-            return lhs + rhs2
-        has_user_macro = any(shim_name not in mm.group(2) for mm in macro_re.finditer(merged))
-        if has_user_macro:
+        if any(True for _ in macro_re.finditer(text)):
+            def _fix_macro(mm):
+                lhs, rhs = mm.group(1), mm.group(2)
+                if shim_name in rhs or f'({sym})(' in rhs:
+                    return mm.group(0)
+                rhs2 = re.sub(r'\b' + re.escape(sym) + r'\s*\(', shim_name + '(', rhs)
+                return lhs + rhs2
             merged = macro_re.sub(_fix_macro, merged)
             merged = merged.replace(f'#undef {sym}\n#define {sym}(...) {shim_name}(__VA_ARGS__)\n', '')
+            merged = merged.replace(f'#define {sym}(...) {shim_name}(__VA_ARGS__)\n', '')
     # Prepend #line 1 so debug info points to the real source file
     result = f'#line 1 "{orig_esc}"\n' + merged
     return result, len(edits)
 
 
 def apply_win64_abi(root, ok_files, out_dir, cxx_c_set):
-    """Generate shadowed files under `<out_dir>/win64_abi/` for mismatched mixed-F+I decls.
+    """Generate shadowed files under `<out_dir>/win64_abi/` for mismatched F+I and narrow->wide decls.
 
     Returns:
       shadow_map: dict of rel -> absolute shadowed path (forward slashes) for any .c/.cpp
@@ -608,7 +788,7 @@ def apply_win64_abi(root, ok_files, out_dir, cxx_c_set):
                   for shadowed files so relative #includes of sibling headers still work.
       stats:      (n_hdrs, n_srcs, n_edits)
     """
-    canonical, defined_in = collect_canonical(root, ok_files)
+    canonical, canonical_w, defined_in = collect_canonical(root, ok_files)
     abi_root = os.path.join(out_dir, 'win64_abi')
 
     # Step 1: Scan and shadow any headers under src/game/ that have mismatched declarations
@@ -623,17 +803,21 @@ def apply_win64_abi(root, ok_files, out_dir, cxx_c_set):
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root).replace('\\', '/')
             text = open(full, encoding='utf-8', errors='ignore').read()
-            # Headers in src/game are almost all C++; handle both via __cplusplus in shim?
-            # Actually C++ headers only get included by C++ files in fe10dc-port, let's check:
-            # Using `#ifdef __cplusplus\nextern "C"\n#else\nextern\n#endif` works in BOTH C and C++!
-            new_text, cnt = rewrite_text(text, rel, canonical, set(), is_cpp=True)
+            new_text, cnt = rewrite_text(text, rel, canonical, canonical_w, set(), is_cpp=True)
             if cnt > 0:
                 dst = os.path.join(abi_root, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 # Make extern "C" safe for C files too
                 new_text = new_text.replace('extern "C" ', 'FE10_EXT_C ')
-                with open(dst, 'w', encoding='utf-8') as f:
-                    f.write(new_text)
+                old = None
+                if os.path.exists(dst):
+                    try:
+                        old = open(dst, encoding='utf-8').read()
+                    except OSError:
+                        pass
+                if old != new_text:
+                    with open(dst, 'w', encoding='utf-8') as f:
+                        f.write(new_text)
                 shadowed_hdr_dirs.add(os.path.dirname(rel))
                 n_hdrs += 1
                 n_edits += cnt
@@ -647,7 +831,7 @@ def apply_win64_abi(root, ok_files, out_dir, cxx_c_set):
         text = open(full, encoding='utf-8', errors='ignore').read()
         is_cpp = rel.endswith('.cpp') or (rel in cxx_c_set)
         def_syms = {s for s, files in defined_in.items() if rel in files}
-        new_text, cnt = rewrite_text(text, rel, canonical, def_syms, is_cpp=is_cpp)
+        new_text, cnt = rewrite_text(text, rel, canonical, canonical_w, def_syms, is_cpp=is_cpp)
         rel_dir = os.path.dirname(rel)
         need_copy_for_hdr = (rel_dir in shadowed_hdr_dirs)
         if cnt > 0 or need_copy_for_hdr:
@@ -681,13 +865,13 @@ if __name__ == '__main__':
         for p in glob.glob(os.path.join(root, 'src/game/**/*.c*'), recursive=True)
         if p.endswith(('.c', '.cpp'))
     )
-    canon, def_in = collect_canonical(root, files)
-    print(f'Canonical mixed F+I functions: {len(canon)}')
+    canon, canon_w, def_in = collect_canonical(root, files)
+    print(f'Canonical mixed F+I functions: {len(canon)}, total width-tracked: {len(canon_w)}')
     hits = {}
     for rel in files:
         txt = open(os.path.join(root, rel), encoding='utf-8', errors='ignore').read()
         ds = {s for s, fs in def_in.items() if rel in fs}
-        _, cnt = rewrite_text(txt, rel, canon, ds, rel.endswith('.cpp'))
+        _, cnt = rewrite_text(txt, rel, canon, canon_w, ds, rel.endswith('.cpp'))
         if cnt:
             hits[rel] = cnt
     print(f'Files needing Win64 ABI shims: {len(hits)}, total decls: {sum(hits.values())}')

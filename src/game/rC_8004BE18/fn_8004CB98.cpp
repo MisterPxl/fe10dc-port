@@ -99,7 +99,11 @@ extern "C" int fn_8004CEF4(void) {
     return 0x0;
 }
 
+#if TARGET_PC
+extern "C" int fn_8004CF18(void* a, void* b, void* c) {
+#else
 extern "C" int fn_8004CF18(void) {
+#endif
     Unit* u;
     u8 v1;
     MapThing* r;
@@ -107,7 +111,11 @@ extern "C" int fn_8004CF18(void) {
     s8 b0;
     ItemData* x;
     u8 v2;
+#if TARGET_PC
+    fn_8006A144(a, b, c);
+#else
     fn_8006A144();
+#endif
     r = fn_80066130(lbl_803CB770, lbl_803CA870.x11, lbl_803CA870.y12, 7);
     x = fn_8010B204(r->b4);
     u = lbl_803CA870.unit;
@@ -146,7 +154,11 @@ extern "C" int fn_8004D0AC(void* a, void* b, MenuEntry* c) {
     Unit* u;
     u8 v2;
     u8 v1;
+#if TARGET_PC
+    fn_8006A144(a, b, c);
+#else
     fn_8006A144();
+#endif
     if (c->active) {
         return 0;
     }

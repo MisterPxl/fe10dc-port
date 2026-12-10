@@ -71,7 +71,11 @@ extern "C" int fn_8012C998(Unit* u, ItemData* d);
 extern "C" int fn_8012C8BC(Unit* u, ItemData* d);
 extern "C" int fn_8012BC2C(Unit* u, ItemData* d);
 extern "C" int fn_8012C7BC(Unit* u, ItemData* d);
+#if TARGET_PC
+extern "C" void fn_8006A144(void* a, void* b, void* c);
+#else
 extern "C" void fn_8006A144(void);
+#endif
 extern "C" MapThing* fn_80066130(void* p, s8 x, s8 y, int n);
 extern "C" ItemSlot* fn_80066D18(MapThing* m);
 extern "C" ItemData* fn_8010B204(u8 id);
