@@ -105,7 +105,7 @@ extern "C" int fe10_verify_cmd(const char* op, const char* text);   /* verify.cp
 namespace {
 struct Cmd {
     std::string op;
-    long a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    long long a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;   /* long long: person addresses 0x8xxxxxxx do not fit a Windows (LLP64) long */
     std::string text;
 };
 std::vector<Cmd> gCmds;
@@ -152,12 +152,12 @@ void load() {
         while (*rest == ' ') rest++;
         c.text = rest;
         char* e;
-        c.a = strtol(rest, &e, 0);
-        c.b = strtol(e, &e, 0);
-        c.c = strtol(e, &e, 0);
-        c.d = strtol(e, &e, 0);
-        c.e = strtol(e, &e, 0);
-        c.f = strtol(e, &e, 0);
+        c.a = strtoll(rest, &e, 0);
+        c.b = strtoll(e, &e, 0);
+        c.c = strtoll(e, &e, 0);
+        c.d = strtoll(e, &e, 0);
+        c.e = strtoll(e, &e, 0);
+        c.f = strtoll(e, &e, 0);
         gCmds.push_back(c);
     }
     fclose(f);
@@ -390,7 +390,7 @@ void actStep(const Cmd& c) {
         return;
     }
     if (gStepFrames == 1 && c.e > 0 && (int8_t)u[0x114] < c.e) {   /* MINHP: hold back */
-        fprintf(stderr, "fe10-bot: act %d: hp %d below %ld, stays\n", me, (int8_t)u[0x114], c.e);
+        fprintf(stderr, "fe10-bot: act %d: hp %d below %lld, stays\n", me, (int8_t)u[0x114], c.e);
         next();
         return;
     }
@@ -706,7 +706,7 @@ void step() {
     if (c.op == "act" || c.op == "goto") {
         /* watchdog: an event (talk, cut scene) can hold the act; OK through it, give up after a while */
         if (gStepFrames > 8000 && gStepFrames % 150 == 0) press(0x100, 4);
-        if (gStepFrames > 30000) { fprintf(stderr, "fe10-bot: act %ld: stuck, skipped (frame %d)\n", c.a, gFrame); gQueue.clear(); next(); return; }
+        if (gStepFrames > 30000) { fprintf(stderr, "fe10-bot: act %lld: stuck, skipped (frame %d)\n", c.a, gFrame); gQueue.clear(); next(); return; }
         actStep(c);
         return;
     }
@@ -806,7 +806,7 @@ void step() {
                     if (occupied(x, y) && r != 0) continue;   /* r 0: the unit's own tile */
                     best = dist[x + y * 64], bx = x, by = y;
                 }
-            fprintf(stderr, "fe10-bot: toward %ld,%ld: tile %d,%d (remaining cost %d)\n", c.a, c.b, bx, by, best);
+            fprintf(stderr, "fe10-bot: toward %lld,%lld: tile %d,%d (remaining cost %d)\n", c.a, c.b, bx, by, best);
             if (bx < 0) { skipBlock(); return; }
         }
         int r = cursorStep(bx, by, false);
@@ -815,7 +815,7 @@ void step() {
     } else if (c.op == "side") {
         gStable = phaseSide() == c.a ? gStable + 1 : 0;
         if (gStable >= 90 || (c.b > 0 && gStepFrames >= c.b)) {
-            if (gStable < 90) fprintf(stderr, "fe10-bot: side %ld timeout\n", c.a);
+            if (gStable < 90) fprintf(stderr, "fe10-bot: side %lld timeout\n", c.a);
             next();
         }
     } else if (c.op == "settle") {
@@ -847,7 +847,7 @@ void step() {
         long period = c.c > 0 ? c.c : 120;
         if (gStable >= 120) { next(); return; }
         if (phaseSide() != c.a && gStepFrames % period == 0) press((uint32_t)c.b, 4);
-        if (gStepFrames > 40000) { fprintf(stderr, "fe10-bot: until %ld timeout\n", c.a); next(); }
+        if (gStepFrames > 40000) { fprintf(stderr, "fe10-bot: until %lld timeout\n", c.a); next(); }
     } else if (c.op == "untilmenu") {
         /* untilmenu MASK PERIOD WORD: press MASK every PERIOD frames until a menu with an entry
            WORD opens (e.g. OK through tutorial dialogs until the first free unit menu) */
@@ -881,7 +881,7 @@ void step() {
         if (u && *(uint32_t*)(u + 0xEC) && phaseSide() == 0) { gStable++; } else gStable = 0;
         /* a unit without 0x400 (fallback match) may still stand on the battle preparations
            screen, whose menu can open a few hundred frames later: wait longer for it */
-        if (gStable >= ((u && !(*(uint32_t*)(u + 0x10C) & 0x400)) ? 2400 : 60)) { fprintf(stderr, "fe10-bot: need %#lx met (frame %d) at %d,%d flags %#x\n", c.a, gFrame, (int8_t)u[0x102], (int8_t)u[0x103], *(uint32_t*)(u + 0x10C)); next(); return; }
+        if (gStable >= ((u && !(*(uint32_t*)(u + 0x10C) & 0x400)) ? 2400 : 60)) { fprintf(stderr, "fe10-bot: need %#llx met (frame %d) at %d,%d flags %#x\n", c.a, gFrame, (int8_t)u[0x102], (int8_t)u[0x103], *(uint32_t*)(u + 0x10C)); next(); return; }
         if (prepCheck()) return;
         if (c.d == 1) { if (gStepFrames == 1) gMapStart++; gChapterSerial = gMenuSerial; }   /* need U PERIOD TIMEOUT 1: chapter start, the base menu was just left */
         else if (baseJump()) return;
@@ -897,7 +897,7 @@ void step() {
         if (pf % 6000 == 3000 && phaseSide() == 0 && c.a == 0) { fprintf(stderr, "fe10-bot: need 0: no deployed player unit yet\n"); dump(); gShotReq = true; }
         if (pf > (c.c > 0 ? c.c : 70000)) {
             /* the unit never came back: chapter over (or lost); continue at "label tail" if the script has one */
-            fprintf(stderr, "fe10-bot: need %ld timeout\n", c.a);
+            fprintf(stderr, "fe10-bot: need %lld timeout\n", c.a);
             size_t t = gPc;
             for (size_t i = gPc + 1; i < gCmds.size(); i++)
                 if (gCmds[i].op == "label" && gCmds[i].text == "tail") { t = i; break; }
@@ -918,7 +918,7 @@ void step() {
             int want = std::max(b, (int)c.b);   /* heal ARMY HP: at least HP (above the maximum: survives an enemy phase) */
             if (hp < want) { v[0x114] = (uint8_t)want; n++; }
         }
-        if (n) fprintf(stderr, "fe10-bot: heal: %d units of army %ld\n", n, c.a);
+        if (n) fprintf(stderr, "fe10-bot: heal: %d units of army %lld\n", n, c.a);
         next();
     } else if (c.op == "weaken") {   /* weaken ARMY HP: test shortcut, cap the hp of every unit of that army */
         int n = 0;
@@ -928,7 +928,7 @@ void step() {
             v[0x114] = (uint8_t)c.b;
             n++;
         }
-        if (n) fprintf(stderr, "fe10-bot: weaken: %d units of army %ld to %ld hp\n", n, c.a, c.b);
+        if (n) fprintf(stderr, "fe10-bot: weaken: %d units of army %lld to %lld hp\n", n, c.a, c.b);
         next();
     } else if (c.op == "gone") {
         if (!unitAlive((int)c.a) || (c.b > 0 && gStepFrames >= c.b)) next();
@@ -984,7 +984,7 @@ void step() {
             queue(0x100, 4, 90); queue(0x100, 4, 60);
         }
         if (phaseSide() == c.a && gStepFrames > 400) {
-            fprintf(stderr, "fe10-bot: phase %ld (frame %d)\n", c.a, gFrame);
+            fprintf(stderr, "fe10-bot: phase %lld (frame %d)\n", c.a, gFrame);
             next();
         } else {
             if (phaseSide() != 0 && gStepFrames % 40 == 0) {   /* dialogs: OK through them quickly (not skipped) */
@@ -996,7 +996,7 @@ void step() {
         }
         if (gStepFrames % 20000 == 10000) { fprintf(stderr, "fe10-bot: nextturn: still waiting, phase %d turn %d\n", phaseSide(), (int)*(uint16_t*)(lbl_803CAB38 + 0x12)); gShotReq = true; }   /* a hang shows up in the shots */
             if (gStepFrames > (c.b > 0 ? c.b : 20000)) {
-                fprintf(stderr, "fe10-bot: phase %ld timeout (phase %d)\n", c.a, phaseSide());
+                fprintf(stderr, "fe10-bot: phase %lld timeout (phase %d)\n", c.a, phaseSide());
                 next();
             }
         }
@@ -1067,7 +1067,7 @@ void step() {
         if (base < 0 || turn < last || gMapStart != serial) base = turn, serial = gMapStart;
         last = turn;
         int played = turn - base + 1;
-        if (played >= c.a) { fprintf(stderr, "fe10-bot: winafter %ld: turn %d (%d on this map), setflag gf_complete\n", c.a, turn, played); fn_8009317C("gf_complete"); }
+        if (played >= c.a) { fprintf(stderr, "fe10-bot: winafter %lld: turn %d (%d on this map), setflag gf_complete\n", c.a, turn, played); fn_8009317C("gf_complete"); }
         next();
     } else if (c.op == "rnglow") {
         fe10_rng_force = c.a != 0;
@@ -1087,13 +1087,13 @@ void step() {
         if (uint8_t* u = unitPtr((int)c.a)) u[0x114] = (uint8_t)c.b;
         next();
     } else if (c.op == "mem") {   /* mem OFF LEN: bytes of lbl_803CAB38 */
-        fprintf(stderr, "fe10-bot: mem %#lx:", c.a);
+        fprintf(stderr, "fe10-bot: mem %#llx:", c.a);
         for (long i = 0; i < c.b; i++) fprintf(stderr, "%s%02x", i % 16 ? "" : " ", lbl_803CAB38[c.a + i]);
         fprintf(stderr, "\n");
         next();
     } else if (c.op == "grid") {   /* grid OFF SIZE X0 Y0: 14x10 tiles of a Map layer (lbl_803EC898+OFF, SIZE 1 or 2 bytes) */
         for (long y = c.d; y < c.d + 10; y++) {
-            fprintf(stderr, "fe10-bot: grid %#lx y=%2ld:", c.a, y);
+            fprintf(stderr, "fe10-bot: grid %#llx y=%2ld:", c.a, y);
             for (long x = c.c; x < c.c + 14; x++) {
                 long i = x + y * 64;
                 int v = c.b == 2 ? *(int16_t*)(lbl_803EC898 + c.a + 2 * i) : lbl_803EC898[c.a + i];
@@ -1189,7 +1189,7 @@ void step() {
     } else if (c.op == "rewind") {   /* rewind STEPS [TIMEOUT]: once the rewind is ready, go back STEPS snapshots */
         if (fe10_rewind_ready() && fe10_rewind_count() > c.a) {
             int to = fe10_rewind_count() - 1 - (int)c.a;
-            fprintf(stderr, "fe10-bot: rewind %ld -> %d: %s\n", c.a, to, fe10_rewind_restore(to) ? "ok" : "refused");
+            fprintf(stderr, "fe10-bot: rewind %lld -> %d: %s\n", c.a, to, fe10_rewind_restore(to) ? "ok" : "refused");
             next();
         } else if (gStepFrames > (c.b > 0 ? c.b : 3000)) {
             fprintf(stderr, "fe10-bot: rewind timeout (ready %d, %d snapshots)\n", fe10_rewind_ready(), fe10_rewind_count());
@@ -1199,7 +1199,7 @@ void step() {
         /* door|instdoor|chest X Y: test setups for map scenery, the script commands DoorOpen /
            InstantDoorOpen / TBoxOpen (rK fn_800DDAB8 / fn_800DD7C4 / fn_800DDDAC) */
         int r = c.op == "door" ? fn_800DDAB8((int)c.a, (int)c.b) : c.op == "instdoor" ? fn_800DD7C4((int)c.a, (int)c.b) : fn_800DDDAC((int)c.a, (int)c.b);
-        fprintf(stderr, "fe10-bot: %s %ld,%ld -> %d\n", c.op.c_str(), c.a, c.b, r);
+        fprintf(stderr, "fe10-bot: %s %lld,%lld -> %d\n", c.op.c_str(), c.a, c.b, r);
         next();
     } else if (c.op == "rewindopen") {   /* rewindopen: as the rewind button (opens the overlay) */
         fe10_rewind_request();

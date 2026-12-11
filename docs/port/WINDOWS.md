@@ -160,6 +160,30 @@ differences (Windows, Prologue map, 2026-12-11). A limit of the dump, not of the
 The harness was checked by changing one level-up
 result by hand: `ppcdiff` reported it.
 
+#### Playing forward with the bot (2026-12-11): blocked in the Prologue's first enemy phase
+
+`tools/port/bot/chapter.py --chapters 3 --turns 20` after `tutno 1`, from a new game (the
+`FE10_AUTOPRESS` of the example above, Dolphin save as `FE10_NAND_TEMPLATE`):
+
+- `bot.cpp` read its numeric arguments with `strtol` into `long`, 32 bits on Windows (LLP64):
+  person addresses such as `0x80908440` became `2147483647`, so `need PERSON` never matched and
+  the script skipped every chapter. The command arguments are now `long long` (`strtoll`).
+- `chapter.py --need` defaults to `0x80908440` (Micaiah's person record in the macOS runs it was
+  written from); a new game on Windows has her at `0x808f4b40` (bot `dump`, unit 9 of the
+  Prologue). Not checked whether the default came from a different start (chapter save) or the
+  address differs between the platforms.
+- **Open crash**, deterministic (5 runs: `FE10_FAST` on and off, preemption on and off, with and
+  without the bot's above-maximum `heal`): Prologue, turn 1, enemy phase, frame 18854 of the bot
+  run; `EXCEPTION_ILLEGAL_INSTRUCTION` at `0x40160A0C`, one byte before the return address of
+  `call fn_8007E164` in `fn_80074718` (`src/game/rO_80065D64/fn_8006E278.cpp:303`, a window drawn
+  with `fn_8007E154/E174/E164` on the draw context `lbl_804CB5C0`). Execution returns to
+  return address − 1 (`ff b9 05 …` decodes as invalid). The VEH had recovered no fault before
+  (`recovered faults: 0`), so no emulated access is involved; in some runs the preemption
+  trampoline shows in the context only because the hijack landed during the exception dispatch.
+  Last process callback: script `0x803879f8`, fn `0x80177270`. Next: find what writes the
+  return-address slot (hardware watchpoint on `[rsp-8]` at the call, or compare the same frame on
+  macOS: if macOS passes, a Win64 ABI mismatch in a callee of the enemy-phase drawing path).
+
 ### Useful diagnostic environment variables
 - `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.
 - `FE10_TRACE_WGPIPE=1`: count write-gather pipe stores still taking the VEH fault path.
