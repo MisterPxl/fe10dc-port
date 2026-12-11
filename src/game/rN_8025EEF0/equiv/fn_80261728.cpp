@@ -144,6 +144,19 @@ void fn_80261728(void) {
     held = lbl_804CB5B8->v3C();
     page = lbl_804CC004->page;
     q = &PAGES[page];
+    {   /* mouse pointing (port/rvl-extra/mouse.cpp): the row under the mouse (9 rows of 0x1C from 0x18,0x78) */
+        extern int fe10_mouse_point(float* x, float* y, const float* m60);
+        extern void fe10_mouse_confirm(void);
+        float mx, my;
+        int mr = fe10_mouse_point(&mx, &my, 0);
+        if (mr && q->f10 == q->f18 && my >= 0x78 && mx >= 0x18 - 24 && mx < 0x18 + 200) {
+            int i = (int)q->f18 + (int)((my - 0x78) / 0x1C);
+            if ((int)((my - 0x78) / 0x1C) < 9 && i < lbl_804CC004->count) {
+                if (i != q->cur) { fn_80264204(page, i, 0); fn_80253EE4(lbl_80372C90 + 0x143, 0.0f); }
+                if (mr == 2) fe10_mouse_confirm();
+            }
+        }
+    }
     if ((pr & 0x400) && page == 0) {
         if (fn_800C7F90() == 0) {
             if ((s16)fe10_ld16(dsEnt(lbl_804CC004->sel) + 0xC) >= 0) {

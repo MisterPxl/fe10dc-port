@@ -63,8 +63,12 @@ void fn_801E82D4(GR* o, Ctx* a) {
             extern f32* fn_8007E4C4(f32*);
             extern void fn_801E77E8(void*, int);
             int vis = o->x5e > 0 ? ((s16)(o->x18 - o->x14) - o->x20) / o->x5e : 0;
+            extern void fe10_mouse_grid_defer(const void* o, int t);
+            extern int fe10_mouse_grid_stale(const void* o);
+            int t1 = fe10_mouse_grid_stale(o);   /* no input step of fn_801E8680 took it: set it here */
+            if (t1 >= 0 && t1 != o->x52) fn_801E77E8(o, t1);
             int t2 = fe10_mouse_grid(o, o->x1e, o->x20, cw, o->x5e, o->x5c, o->x5a, o->x70, vis, fn_8007E4C4(0));
-            if (t2 >= 0 && t2 != o->x52) fn_801E77E8(o, t2);
+            if (t2 >= 0 && t2 != o->x52) fe10_mouse_grid_defer(o, t2);
         }
 #endif
         fn_8007E154();

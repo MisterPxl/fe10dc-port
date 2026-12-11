@@ -142,6 +142,26 @@ void fn_8018F4F4(Cfg* c) {
     int step;
     int v;
 /*E*/
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the option row under the mouse (line l at
+                   y 96 + 32 * (l - scroll), 9 lines, x 22..560, frame buffer space); a click on the
+                   values (right of x 250) steps the value like screen-right */
+    if (c->x44 == 0 && c->x49 == 0) {
+        extern int fe10_mouse_rows_at(int x0, int y0, int w, int rh, int vis, const float* m60, int* lx);
+        extern void fe10_mouse_step_right(void);
+        int top = (int)c->x3c, vis = 9, lx = -1;
+        if (vis > c->x7c - top) vis = c->x7c - top;
+        int r = fe10_mouse_rows_at(22, 96, 560 - 22, 32, vis, 0, &lx);
+        if (r >= 0 && Vis(EntAt(c->x7D[top + r]))) {
+            if (top + r != c->x48) {
+                c->x48 = top + r;
+                c->x42 = top;
+                MOVED;
+                fn_80253EE4("SFX_SYS_CURSOR_WINDOW_MOVE1", 0.0f);
+            }
+            if (lx > 250 - 22) fe10_mouse_step_right();
+        }
+    }
+#endif
     trig = lbl_804CB5B8->v48();
     rep = lbl_804CB5B8->v3C();
     press = lbl_804CB5B8->v34();

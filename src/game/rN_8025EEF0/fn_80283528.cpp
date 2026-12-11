@@ -104,6 +104,32 @@ void fn_80283528(void) {
 }
 
 void fn_802836C0(void* p) {
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): Yes / No under the mouse. The dialog is
+                   centred (304, 244); Yes label at m20, No at m24 (x, screen space); the choice is the
+                   side of the mouse from the middle between the end of Yes and the start of No */
+    if (lbl_804CC0CA == 2 || lbl_804CC0CA == 3) {
+        extern int fe10_mouse_point(float* x, float* y, const float* m60);
+        extern void fe10_mouse_confirm(void);
+        extern int fn_800CA3DC(const char* s, int a, f32 v);
+        float mx, my;
+        int mr = fe10_mouse_point(&mx, &my, 0);
+        extern int fe10_mouse_hand_pos(float* x, float* y);
+        float hx, hy;
+        /* the gauntlet (drawn at the cursor m2, m4) ties the dialog's space to the screen */
+        if (mr && fe10_mouse_hand_pos(&hx, &hy) && my >= hy - 24 && my < hy + 24) {
+            int a = fn_800CA3DC(fn_800D0864(lbl_80373AA0), -1, 1.0f);
+            int c = (lbl_80430920.m20 + a + lbl_80430920.m24) / 2;
+            int ch = mx - hx + lbl_80430920.m2 < c ? 0 : 1;
+            if (ch != lbl_804CC0C4) {
+                fn_80253EE4(lbl_80373AA0 + 0x31, 0.0f);
+                lbl_804CC0C4 = ch;
+                if (ch == 0) { int y = lbl_80430920.m22; int x = lbl_80430920.m20; setPos(&lbl_80430920, y, 4, x); }
+                else { int y = lbl_80430920.m26; int x = lbl_80430920.m24; setPos(&lbl_80430920, y, 4, x); }
+            }
+            if (mr == 2) fe10_mouse_confirm();
+        }
+    }
+#endif
     u32 k = lbl_804CB5B8->v48();
     switch (lbl_804CC0CA) {
     case 0:

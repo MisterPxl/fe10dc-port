@@ -409,3 +409,20 @@ align2). Check: build/bm/tools/shcheck.py MAP BATTLE PAK compares both shield no
   battle shields (torn/spiked foot). `_plane_normal(top=...)` now signs it by the shield's top in
   an upright pose (map rest pose, battle bind pose: world +y), carried over by the third moment.
   Only these four folders change (build/bm/tools/shflip.py); `BM_SHIELD_TOP=0` = old rule.
+
+## 1-8 tent talk: event folders, Izuka keeps his map model (2026-12-10)
+
+* In the 1-8 tent talk Sothe and Tauroneo are drawn from event-only folders, `ymu/thief2_s_no`
+  (Sothe without weapons) and `ymu/armor_2_ta_ev`, which no battle record names, so they stayed
+  map models. build_mapping now maps such folders to the plan of the unit's regular folder
+  (`EVENT_FOLDERS`: thief2_s_no -> thief2_s = thiUs, armor_2_ta_ev -> armor_2_ta~ = armUt; every
+  texture of the event folder onto the main battle texture). Micaiah's scene model is the regular
+  mikaya1 (already a battle model). Tauroneo's battle mesh carries its shield (the event map model
+  has none).
+* Izuka's set `AID_SUMMONER` (ymu/summoner) has no FE10BAnimData record of its own; the class
+  record for `JID_SUMMONER` (召喚士イズカ -> zu/izka) carries the AID `AID_SHAMAN2`, which names no
+  set in FE10Anim. build_mapping now also takes a class record whose AID is unknown to FE10Anim
+  (new: archsage folders mage3_c Calill magfSc, mage3_e Ilyana magtSe, mage3_s Soren magwSs,
+  mage3_t Tormod magfSt). His map model is preferred, so `KEEP_MAP` drops summoner again.
+* Install: `battle_retarget.py OUT --only <folders>`, copy the folders into the installed motions
+  and append their units.txt lines, then `tools/macos/update_mods.sh battle-models`.

@@ -1130,6 +1130,12 @@ def _str(b, off):
         return None
 
 
+# 2026-12-10: Izuka's map model looks better than his battle model -> keeps it
+KEEP_MAP = {"summoner"}
+# event folder -> plan key of the same unit's regular folder
+EVENT_FOLDERS = {"thief2_s_no": "thief2_s", "armor_2_ta_ev": "armor_2_ta~"}
+
+
 def build_mapping(files):
     """Like the game picks a battle unit, for every map model folder ymu/<dir>/:
     FE10Anim.cms FE10AnimData: AID -> map texture name (ymu/<dir>/<tex>.tpl);
@@ -1158,6 +1164,11 @@ def build_mapping(files):
         if aid and aid not in by_aid:
             by_aid[aid] = unit
         if jid and not aid and not pid and jid not in by_jid:
+            by_jid[jid] = unit
+    # a class record whose AID names no animation set of FE10Anim (Izuka: AID_SHAMAN2 +
+    # JID_SUMMONER -> izka, while his map set is AID_SUMMONER): the record of that class
+    for aid, pid, jid, unit in banim:
+        if jid and aid and not pid and aid not in aid_tex and jid not in by_jid:
             by_jid[jid] = unit
     jid_of_aid = {}
     for j in jobs:
@@ -1313,6 +1324,18 @@ def build_mapping(files):
             if ntex:
                 out[d + "~"] = {"zu": nzu, "tex": ntex, "aid": named[0][2], "unit": named[0][4],
                                 "only": True, "dir": d}
+    # event-only folders of a named unit (cutscene models: Sothe without weapons, Tauroneo in the
+    # 1-8 tent talk): the battle model of the unit's regular folder, every texture of the event
+    # folder onto its main battle texture
+    for d, src in EVENT_FOLDERS.items():
+        if d in out or src not in out or not os.path.exists(os.path.join(ymu, d, "pack.cmp")):
+            continue
+        p = out[src]
+        main = next(iter(p["tex"].values()), p["zu"])
+        tex = {f[:-4]: main for f in os.listdir(os.path.join(ymu, d)) if f.endswith(".tpl")}
+        out[d] = {"zu": p["zu"], "tex": tex, "aid": p["aid"], "unit": p["unit"], "only": False}
+    for d in KEEP_MAP:
+        out.pop(d, None)
     return out
 
 

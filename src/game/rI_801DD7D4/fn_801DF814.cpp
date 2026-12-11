@@ -104,6 +104,12 @@ void fn_801DF814(Scr* o, List* l) {
     s16 x;
     s16 y;
     Ent* p;
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): this menu's labels are centred on the entry x */
+    {
+        extern void fe10_mouse_menu_centered(void);
+        fe10_mouse_menu_centered();
+    }
+#endif
     p = (Ent*)fn_80085EF8(l->ids[l->sel]);
     x = p->x;
     y = p->y;

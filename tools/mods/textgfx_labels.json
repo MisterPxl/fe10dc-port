@@ -1,0 +1,493 @@
+{
+ "window_filemenu_filemenu_en_14": {
+  "lines": [
+   "Time"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_filemenu_filemenu_en_15": {
+  "lines": [
+   "Clear"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_clearrecord_en_7": {
+  "lines": [
+   "Time"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_clearrecord_en_8": {
+  "lines": [
+   "Turn"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_ranking_en_5": {
+  "lines": [
+   "Turn"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_ranking_en_6": {
+  "lines": [
+   "Time"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_jyokyo_jyokyo_en_10": {
+  "lines": [
+   "Partner"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_jyokyo_jyokyo_en_7": {
+  "lines": [
+   "Player"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_jyokyo_jyokyo_en_8": {
+  "lines": [
+   "Enemy"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_jyokyo_jyokyo_en_9": {
+  "lines": [
+   "Other"
+  ],
+  "font": "rounded",
+  "shadow": [
+   1,
+   1
+  ],
+  "crisp": 2.4
+ },
+ "window_jyokyo_jyokyo_en_3": {
+  "lines": [
+   "Victory"
+  ],
+  "font": "helvnm"
+ },
+ "window_jyokyo_jyokyo_en_4": {
+  "lines": [
+   "Defeat"
+  ],
+  "font": "helvnm"
+ },
+ "window_jyokyo_jyokyo_en_18": {
+  "lines": [
+   "Commander"
+  ],
+  "font": "helvnm"
+ },
+ "window_krbtlwin_en_28": {
+  "lines": [
+   "Hit",
+   "Dmg",
+   "Crt"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_xinfo_xinfo_en_24": {
+  "lines": [
+   "Items"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_25": {
+  "lines": [
+   "Ability"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_26": {
+  "lines": [
+   "Weapon Level"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_27": {
+  "lines": [
+   "Transform Gauge"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_28": {
+  "lines": [
+   "Skills"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_29": {
+  "lines": [
+   "Support"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_30": {
+  "lines": [
+   "Bonuses"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_31": {
+  "lines": [
+   "Personal Data"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_32": {
+  "lines": [
+   "Biorhythm"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_xinfo_xinfo_en_33": {
+  "lines": [
+   "Associations"
+  ],
+  "font": "avenird",
+  "shadow": [
+   1,
+   1
+  ],
+  "fill": "dark"
+ },
+ "window_ctrlinfo_8": {
+  "lines": [
+   "Sit"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_9": {
+  "lines": [
+   "Next",
+   "Unit"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_10": {
+  "lines": [
+   "Other",
+   "unit"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_11": {
+  "lines": [
+   "Map Menu"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_12": {
+  "lines": [
+   "Map Menu"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_13": {
+  "lines": [
+   "Move"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_14": {
+  "lines": [
+   "Status"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_15": {
+  "lines": [
+   "Range : On"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_16": {
+  "lines": [
+   "Range",
+   ": Off"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_17": {
+  "lines": [
+   "Show Range"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_18": {
+  "lines": [
+   "Order"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_19": {
+  "lines": [
+   "Back"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_20": {
+  "lines": [
+   "End"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_21": {
+  "lines": [
+   "Cancel"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_ctrlinfo_22": {
+  "lines": [
+   "Help"
+  ],
+  "font": "rounded",
+  "outline": 1
+ },
+ "window_terrain_terrain_en_10": {
+  "parts": [
+   {
+    "box": [
+     1,
+     0,
+     23,
+     26
+    ],
+    "text": "0"
+   },
+   {
+    "box": [
+     27,
+     0,
+     43,
+     26
+    ],
+    "text": "1"
+   },
+   {
+    "box": [
+     47,
+     0,
+     68,
+     26
+    ],
+    "text": "2"
+   },
+   {
+    "box": [
+     71,
+     0,
+     90,
+     26
+    ],
+    "text": "3"
+   },
+   {
+    "box": [
+     92,
+     0,
+     116,
+     26
+    ],
+    "text": "4"
+   },
+   {
+    "box": [
+     116,
+     0,
+     137,
+     26
+    ],
+    "text": "5"
+   },
+   {
+    "box": [
+     140,
+     0,
+     160,
+     26
+    ],
+    "text": "6"
+   },
+   {
+    "box": [
+     163,
+     0,
+     183,
+     26
+    ],
+    "text": "7"
+   },
+   {
+    "box": [
+     186,
+     0,
+     206,
+     26
+    ],
+    "text": "8"
+   },
+   {
+    "box": [
+     209,
+     0,
+     229,
+     26
+    ],
+    "text": "9"
+   },
+   {
+    "box": [
+     0,
+     26,
+     35,
+     40
+    ],
+    "text": "Turn",
+    "font": "helvb"
+   },
+   {
+    "box": [
+     36,
+     26,
+     90,
+     40
+    ],
+    "text": "Victory",
+    "font": "helvb"
+   }
+  ],
+  "font": "palab",
+  "outline": 1,
+  "uniform": true,
+  "smooth": 3
+ },
+ "window_fukidasi_fukidasi_en_6": {
+  "lines": [
+   "Lv"
+  ],
+  "font": "palabi"
+ },
+ "window_fukidasi_fukidasi_en_7": {
+  "lines": [
+   "HP"
+  ],
+  "font": "palabi"
+ },
+ "window_fukidasi_fukidasi_en_8": {
+  "lines": [
+   "Exp"
+  ],
+  "font": "palabi"
+ }
+}

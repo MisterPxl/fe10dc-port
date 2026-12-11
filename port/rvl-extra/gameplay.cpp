@@ -95,6 +95,7 @@ extern "C" uintptr_t fe10_win;
 namespace {
 struct Cfg {
     int hidden = 0, sure = 0, mapFast = 0, anims = 0, instant = 0, autoMode = 0, skipRead = 0, danger = 0, enemyButton = 1;
+    unsigned dangerRgb = 0;   /* 0 = the game's orange; else 0xRRGGBB for the global danger zone */
     float enemy = 1.f, battle = 1.f, windows = 1.f;
 };
 Cfg gCfg;
@@ -116,6 +117,12 @@ void refresh() {
     c.autoMode = strcmp(m, "slow") == 0 ? 1 : strcmp(m, "normal") == 0 ? 2 : strcmp(m, "fast") == 0 ? 3 : 0;
     c.skipRead = fe10_setting_bool("text.skip_read", 0);
     c.danger = fe10_setting_bool("map.danger_zone", 0);
+    {   /* own colour for the global danger zone: the game draws marked areas and the attack
+           tiles of a selected enemy in nearly the same orange */
+        const char* dc = fe10_setting("map.danger_color", "yellow");
+        c.dangerRgb = strcmp(dc, "yellow") == 0 ? 0xFFE000u : strcmp(dc, "green") == 0 ? 0x30FF50u
+                    : strcmp(dc, "pink") == 0 ? 0xFF40D0u : strcmp(dc, "white") == 0 ? 0xFFFFFFu : 0u;
+    }
     c.hidden = fe10_setting_bool("map.hidden_items", 0);
     c.sure = fe10_setting_bool("map.treasure_sure", 0);
     c.enemy = factor("speed.enemy", 5.f);
@@ -275,6 +282,13 @@ int fe10_animopt(int mode) {
 }
 int fe10_text_instant(void) { return cfg().instant; }
 int fe10_danger_zone(void) { return cfg().danger; }
+/* rL fn_8013F238 / fn_8013F3D8: colour register 4 of the marked-area pass (game: 0xFF6000) */
+int fe10_danger_rgb(unsigned char* rgb) {
+    const Cfg& c = cfg();
+    if (!c.danger || !c.dangerRgb) return 0;
+    rgb[0] = c.dangerRgb >> 16; rgb[1] = c.dangerRgb >> 8; rgb[2] = c.dangerRgb;
+    return 1;
+}
 /* free map cursor, Wii B (Y) tapped alone (rC2 fn_80052B64): switch the global danger zone like
    the mod menu does (saved; fe10_gameplay_frame redraws the marked area next frame) */
 int fe10_map_danger_toggle(void) {

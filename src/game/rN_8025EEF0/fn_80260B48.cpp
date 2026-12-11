@@ -30,6 +30,24 @@ void fn_80260B48(void) {
 /*E*/
     lbl_804CB5B8->v48();
     lbl_804CB5B8->v3C();
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp), tab mode: the tabs Characters / Terms (0x46, 0x42 + i * 0x18)
+                   switch by one d-pad press; a click on the shown tab or its list enters the list */
+    if (*(int*)(lbl_804CC004 + 4) == 0) {
+        extern int fe10_mouse_point(float* x, float* y, const float* m60);
+        extern void fe10_mouse_confirm(void);
+        extern void fe10_mouse_step_v(int dir);
+        float mx, my;
+        int mr = fe10_mouse_point(&mx, &my, 0);
+        int pg = *(s16*)(lbl_804CC004 + 0x18);
+        if (mr && mx >= 0x46 - 24 && mx < 0x46 + 150 && my >= 0x42 - 4 && my < 0x42 - 4 + 2 * 0x18) {
+            int i = (int)(my - (0x42 - 4)) / 0x18;
+            if (i != pg) fe10_mouse_step_v(i < pg ? -1 : 1);
+            else if (mr == 2) fe10_mouse_confirm();
+        } else if (mr == 2 && mx >= 0x18 - 24 && mx < 0x18 + 200 && my >= 0x78 && my < 0x78 + 9 * 0x1C) {
+            fe10_mouse_confirm();
+        }
+    }
+#endif
     switch (*(int*)(lbl_804CC004 + 4)) {
     case 0: fn_80260E58(); break;
     case 1: fn_80261728(); break;

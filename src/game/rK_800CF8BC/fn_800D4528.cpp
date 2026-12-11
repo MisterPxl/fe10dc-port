@@ -226,10 +226,35 @@ void fn_800D4FAC(MenuProc* p) {
             if (mr) {
                 int hit = -1;
                 int rowH = m->v5C();
+                /* entries on the mouse's row. One: the row highlight from a bit left of the entry
+                   (icons) to the menu width. Several side by side: labels centred on the entry x
+                   (Yes / No, cursor drawn by rI fn_801DF814): the nearest; labels left-aligned
+                   (two-column command menus): the last entry starting left of the mouse */
+                extern int fe10_mouse_menu_is_centered(void);
+                int centred = fe10_mouse_menu_is_centered();
+                int onRow = 0, minX = 0x7fff, maxX = -0x7fff;
                 for (int i = 0; i < p->n && rowH > 0; i++) {
                     ItemProc* it = fn_80085EF8(p->items[i]);
-                    /* the row highlight starts a bit left of the entry (icons) */
-                    if (it && lx >= it->x - 32 && lx < it->x + p->w + 8 && ly >= it->y && ly < it->y + rowH) hit = i;
+                    if (!it) continue;
+                    if (it->x < minX) minX = it->x;
+                    if (it->x > maxX) maxX = it->x;
+                    if (ly >= it->y && ly < it->y + rowH) onRow++;
+                }
+                f32 best = 1e9f;
+                for (int i = 0; i < p->n && rowH > 0; i++) {
+                    ItemProc* it = fn_80085EF8(p->items[i]);
+                    if (!it || ly < it->y || ly >= it->y + rowH) continue;
+                    if (onRow > 1 && centred) {
+                        f32 d = lx - it->x;
+                        if (d < 0) d = -d;
+                        if (lx >= minX - 64 && lx < maxX + 64 && d < best) best = d, hit = i;
+                    } else if (onRow > 1) {
+                        f32 d = lx - (it->x - 10);
+                        if (d >= 0 && d < best && (it->x != maxX || lx < it->x + p->w + 8)) best = d, hit = i;
+                        else if (it->x == minX && lx >= it->x - 32 && lx < it->x - 10 && hit < 0) hit = i;
+                    } else if (lx >= it->x - 32 && lx < it->x + p->w + 8) {
+                        hit = i;
+                    }
                 }
                 {
                     extern void fe10_mouse_menu_entry(int i, int x, int y, int rowH, int w, int hit);

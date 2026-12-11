@@ -154,8 +154,52 @@ void fn(MW* o, KB* a) { \
     fn_8007E7E8(0x80); \
     fn_8007E164(); \
 }
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the game's draws become *_game, the wrappers below
+   put the list cursor on the row under the mouse first */
+#define fn_801FF6D4 fn_801FF6D4_game
+#define fn_801ED8FC fn_801ED8FC_game
+#define fn_801EE904 fn_801EE904_game
+#define fn_801EF90C fn_801EF90C_game
+#endif
 DRAWL(fn_801FF6D4, lbl_8038DDA4, 0x98, 0x70, 0x88)
 DRAWL(fn_801ED8FC, lbl_8038D064, 0x88, 0x68, 0x78)
 DRAWL(fn_801EE904, lbl_8038D088, 0x74, 0x5e, 0x64)
 DRAWL(fn_801EF90C, lbl_8038D0E4, 0x80, 0x64, 0x70)
+#if TARGET_PC
+#undef fn_801FF6D4
+#undef fn_801ED8FC
+#undef fn_801EE904
+#undef fn_801EF90C
+/* tabbed item lists (shop, convoy, ...): tab i = v34(), cursor s16 at +CU + 2i, top row +0x58 + 2i,
+   count int at +SZ + 12i, visible rows s16 at +RW, scroll animation f32 at +SM (the input handlers
+   fn_801FF9F0 / fn_801EDC18 / fn_801EEC20 / fn_801EFC28 use the same fields), rows 0x1c high from
+   +0x20, gauntlet x +0x1e */
+int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
+void fe10_mouse_other(void);
+f32* fn_8007E4C4(f32*);
+static void mouseList(MW* o, KB* a, int SZ, int CU, int RW, int SM, const char* snd) {
+    if (!*((u8*)o + 0x51)) return;
+    if (kbTest(a) || (a->l.size != 0 ? a->l.prev->val : NULL) != (RObj*)o) {   /* not the focused list (a prompt over it) */
+        fe10_mouse_other();
+        return;
+    }
+    int i = o->v34();
+    u8* c = (u8*)o + i * 2;
+    int n = *(u32*)((u8*)o + i * 12 + SZ);
+    int top = F16(c, 0x58), vis = F16(o, RW);
+    if (n <= 0 || (s16)(int)*(f32*)((u8*)o + SM) != 0) vis = 0;   /* empty, or scrolling: no row */
+    if (vis > n - top) vis = n - top;
+    o->v18(a);   /* the list's 2D transform (the draw sets it again) */
+    int r = fe10_mouse_rows(F16(o, 0x1e), F16(o, 0x20), (s16)(F16(o, 0x16) - F16(o, 0x12)), 0x1c, vis, fn_8007E4C4(0));
+    if (r < 0 || top + r == F16(c, CU)) return;
+    F16(c, CU) = top + r;
+    fn_80253EE4(snd, 0.0f);
+}
+#define MOUSEL(fn, SZ, CU, RW, SM, SND) \
+void fn(MW* o, KB* a) { mouseList(o, a, SZ, CU, RW, SM, SND); fn##_game(o, a); }
+MOUSEL(fn_801FF6D4, 0x98, 0x70, 0x8e, 0x90, lbl_8036F03C + 0x2af)
+MOUSEL(fn_801ED8FC, 0x88, 0x68, 0x7e, 0x80, lbl_8036EFBC + 0xd)
+MOUSEL(fn_801EE904, 0x74, 0x5e, 0x6a, 0x6c, lbl_8036EFBC + 0xd)
+MOUSEL(fn_801EF90C, 0x80, 0x64, 0x76, 0x78, lbl_8036EFBC + 0xd)
+#endif
 }

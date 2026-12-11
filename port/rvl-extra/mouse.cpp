@@ -47,6 +47,8 @@ extern uint8_t lbl_803EC898[];                            /* Map: w, h, x0 y0 x1
 extern uint8_t lbl_803CAB38[];                            /* GameData: cursor target +0x934/+0x938 */
 extern uint8_t lbl_803CA870[];                            /* UnitCmdState (rC): action id +0x0C */
 extern uint32_t lbl_804CB700;                             /* map state flags (0x80 cursor locked, 0x400 restricted) */
+extern uint8_t lbl_803E7320[];                            /* tile list of the current map selection (rK) */
+void* fn_800CFCB4(void* list, signed char x, signed char y); /* its entry for a tile, or null */
 }
 
 namespace {
@@ -99,6 +101,7 @@ int gOptFrame = -1000;
 int gEdgeDir = -1, gEdgeFrame = -1000;   /* edge click: screen left/right press */
 int gWheelDir = -1, gWheelFrame = -1000; /* wheel notch: screen up/down press */      /* the options list was drawn (rF fn_8018732C) */
 int gStepFrame = -1000;     /* a click on an option value: one press right from here */
+int gStepDir = 1;           /* that press: 1 = screen right, -1 = screen left */
 bool gBlocked;              /* the last press did not move the gauntlet (a number prompt, a
                                dialog over the list): no chase until the gauntlet moves */
 Hand gBlockAt;
@@ -327,6 +330,20 @@ void fe10_mouse_hand(int x, int y, const float* m) {
     gHandFrame = gFrame;
 }
 
+/* the newest gauntlet of the last drawn frame (2D, y = middle of its row); 0 = none */
+int fe10_mouse_hand_pos(float* x, float* y) {
+    std::lock_guard lk{gM};
+    const Hand* hs = gCurFrame < gFrame ? gCur : gPrev;
+    int n = gCurFrame < gFrame ? gCurN : gPrevN;
+    int hf = gCurFrame < gFrame ? gCurFrame : gPrevFrame;
+    if (n == 0 || gFrame - hf > 2) return 0;
+    int ai = 0;
+    for (int i = 1; i < n; i++)
+        if (hs[i].born >= hs[ai].born) ai = i;
+    *x = hs[ai].x, *y = hs[ai].y;
+    return 1;
+}
+
 /* ---- map selections without cursor control (attack/staff/trade target, rescue, ...): the d-pad
    jumps the map cursor between the candidates. A click (or, once a press has moved the cursor
    in this mode, a hover) on a tile presses the d-pad toward it, one press at a time, until the
@@ -426,9 +443,15 @@ extern "C" {
 /* rI list/grid widget (fn_801E82D4 draw, focused widget only): cell origin x0, y0, cell size
    cw x rh, cols per row, first visible row top, n cells, vis visible rows, all in the 2D space of
    the rJ matrix m60. Returns the cell under the mouse when it moved / was clicked, else -1. */
+static int gridAt(int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m, int* lx);
 int fe10_mouse_grid(const void* o, int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m) {
     (void)o;
+    return gridAt(x0, y0, cw, rh, cols, top, n, vis, m, nullptr);
+}
+/* lx: x of a click relative to x0 (else -1) */
+static int gridAt(int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m, int* lx) {
     std::lock_guard lk{gM};
+    if (lx) *lx = -1;
     gMenuFrame = gFrame;   /* no gauntlet chase over this widget */
     if (!gEnabled || cw <= 0 || rh <= 0 || cols <= 0 || n <= 0) return -1;
     bool click = gClick == kPending;
@@ -451,7 +474,60 @@ int fe10_mouse_grid(const void* o, int x0, int y0, int cw, int rh, int cols, int
     if (gTrace) fprintf(stderr, "fe10: mouse grid local %.0f,%.0f cell %d (%dx%d at %d,%d, %d cols, top %d, %d cells, %d rows)%s (frame %d)\n", X, Y, idx, cw, rh, x0, y0,
                         cols, top, n, vis, click ? " click" : "", gFrame);
     if (click) gClick = idx >= 0 ? kReady : kIdle, gClickFrame = gFrame;   /* beside the cells: nothing */
+    if (click && lx) *lx = (int)(X - x0);
     return idx;
+}
+
+/* rI grids: the draw finds the cell, the next input step (fn_801E8680) sets it, so the screen
+   notices the move like a d-pad step; a grid without that input step gets it from its draw */
+static struct { const void* o; int t, frame; } gGridPend;
+void fe10_mouse_grid_defer(const void* o, int t) { std::lock_guard lk{gM}; gGridPend = {o, t, gFrame}; }
+int fe10_mouse_grid_take(const void* o) {
+    std::lock_guard lk{gM};
+    if (gGridPend.o != o) return -1;
+    gGridPend.o = nullptr;
+    return gGridPend.t;
+}
+int fe10_mouse_grid_stale(const void* o) {
+    std::lock_guard lk{gM};
+    if (gGridPend.o != o || gFrame - gGridPend.frame < 2) return -1;
+    gGridPend.o = nullptr;
+    return gGridPend.t;
+}
+
+/* lists that know their own rows (direct pointing, no d-pad presses): rows at local y0 + r * rh
+   (r = 0 .. vis - 1), x0 .. x0 + w (plus the gauntlet margin left of it), 2D space of the rJ matrix
+   m (may be null). Returns the visible row under the mouse when it moved or clicked there, else -1;
+   the caller moves its cursor there in the same frame. A click on a row then reaches the game as
+   Confirm, a click beside the rows is dropped. */
+int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m) {
+    return gridAt(x0, y0, w, rh, 1, 0, vis, vis, m, nullptr);
+}
+int fe10_mouse_rows_at(int x0, int y0, int w, int rh, int vis, const float* m, int* lx) {
+    return gridAt(x0, y0, w, rh, 1, 0, vis, vis, m, lx);
+}
+/* the click was on a value (options): one screen-right press instead of Confirm */
+void fe10_mouse_step_right(void) {
+    std::lock_guard lk{gM};
+    gClick = kIdle;
+    gStepFrame = gFrame, gStepDir = 1;
+}
+/* trace line for a game-side hook */
+void fe10_mouse_log(const char* what, int a, int b, int c, int d) {
+    if (gTrace) fprintf(stderr, "fe10: mouse %s %d %d %d %d (frame %d)\n", what, a, b, c, d, gFrame);
+}
+/* a click on a left/right arrow: one screen-left (dir < 0) or screen-right press */
+void fe10_mouse_step(int dir) {
+    std::lock_guard lk{gM};
+    gClick = kIdle;
+    gStepFrame = gFrame, gStepDir = dir < 0 ? -1 : 1;
+}
+/* one screen-up (dir < 0) or screen-down press (tabs that only the d-pad switches) */
+void fe10_mouse_step_v(int dir) {
+    std::lock_guard lk{gM};
+    if (gFrame - gStepFrame < 8) return;   /* one press at a time */
+    gClick = kIdle;
+    gStepFrame = gFrame, gStepDir = dir < 0 ? -2 : 2;
 }
 
 void fe10_mouse_option_row(void) {
@@ -543,6 +619,8 @@ uint32_t fe10_mouse_pad(void) {
     if (!gEnabled) return 0;
     if (gFrame - gEdgeFrame < 3) return cycBtn(gEdgeDir);
     if (gFrame - gWheelFrame < 3) return cycBtn(gWheelDir);
+    if (gFrame - gStepFrame < 3)
+        return gStepDir == 2 ? FE10_BTN_LEFT : gStepDir == -2 ? FE10_BTN_RIGHT : gStepDir < 0 ? FE10_BTN_UP : FE10_BTN_DOWN;   /* a click on a value: screen right/left, held 3 frames */
     if (gFrame - gIdx.frame <= 2) return idxPad();
     /* the gauntlets of the last complete frame */
     const Hand* hs = gCurFrame < gFrame ? gCur : gPrev;
@@ -559,7 +637,6 @@ uint32_t fe10_mouse_pad(void) {
     }
     gCyc.on = gCyc.ok = false;
     gHandsSeen = n;
-    if (gFrame - gStepFrame < 3) return FE10_BTN_DOWN;   /* screen right, held 3 frames */
     /* the active gauntlet: the one the chase follows, else the newest (a dialog over a list) */
     int ai = -1;
     if (gChase.on) {
@@ -657,7 +734,7 @@ uint32_t fe10_mouse_pad(void) {
         if (!dir) {
             handTrace("there");
             if (gChase.click && gFrame - gOptFrame <= 3 && gChase.tx > 250.f) {
-                gStepFrame = gFrame;   /* options: a click on the values = next value */
+                gStepFrame = gFrame, gStepDir = 1;   /* options: a click on the values = next value */
                 gChase.on = false;
                 return 0;
             }
@@ -671,6 +748,10 @@ uint32_t fe10_mouse_pad(void) {
         return btn(dir);
     }
 }
+
+/* rK fn_800CFEC0 (map selection) runs the cursor update between fe10_mouse_select(1) and (0) */
+static bool gSelect;
+void fe10_mouse_select(int on) { std::lock_guard lk{gM}; gSelect = on != 0; }
 
 /* rL fn_8013F3D8 (map tile pass, while the map camera is current) */
 void fe10_mouse_map_drawn(const float* view) {
@@ -716,9 +797,16 @@ int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
         return 0;
     }
     if (fn_80118098(lbl_803EC898, (signed char)tx, (signed char)ty) == 0xA7) return 0;
+    /* a map selection (rK fn_800CFEC0: attack / staff / trade / rescue / drop target, ...): only the
+       tiles in its list lbl_803E7320 */
+    if (gSelect && !fn_800CFCB4(lbl_803E7320, (signed char)tx, (signed char)ty)) {
+        if (gTrace) fprintf(stderr, "fe10: mouse selection: %d,%d is not a choice (frame %d)\n", tx, ty, gFrame);
+        if (gClick == kReady && gClickFrame == gFrame) gClick = kIdle;   /* a click there does nothing */
+        return 0;
+    }
     /* choosing a target (an action picked, UnitCmdState +0x0C; range shown, flag 0x400): only
        tiles with a unit (map unit layer +0x0D), the game's d-pad jumps between those too */
-    if ((lbl_804CB700 & 0x400) && lbl_803CA870[0xC] && !lbl_803EC898[0x0D + tx + ty * 64]) {
+    if (!gSelect && (lbl_804CB700 & 0x400) && lbl_803CA870[0xC] && !lbl_803EC898[0x0D + tx + ty * 64]) {
         if (gTrace) fprintf(stderr, "fe10: mouse target mode: no unit on %d,%d (frame %d)\n", tx, ty, gFrame);
         if (gClick == kReady && gClickFrame == gFrame) gClick = kIdle;   /* a click there does nothing */
         return 0;
@@ -785,6 +873,15 @@ int fe10_mouse_menu_local(int x, int y, float* lx, float* ly) {
 void fe10_mouse_menu_entry(int i, int x, int y, int rowH, int w, int hit) {
     if (gTrace) fprintf(stderr, "fe10: mouse menu entry %d at %d,%d (row %d, width %d)%s\n", i, x, y, rowH, w, hit ? " <- mouse" : "");
 }
+/* rI fn_801DF814 drew the cursor of a menu whose labels are centred on the entry x (Yes / No) */
+static int gCentredFrame = -1000;
+void fe10_mouse_menu_centered(void) { std::lock_guard lk{gM}; gCentredFrame = gFrame; }
+int fe10_mouse_menu_is_centered(void) { std::lock_guard lk{gM}; return gFrame - gCentredFrame <= 2; }
+
+/* a screen with its own pointing is up but has nothing under the mouse this frame (an unfocused
+   list under a prompt): no gauntlet chase, clicks are plain buttons */
+void fe10_mouse_other(void) { std::lock_guard lk{gM}; gMenuFrame = gFrame; }
+
 /* a click in a menu hit no entry: swallow it */
 void fe10_mouse_menu_miss(void) {
     std::lock_guard lk{gM};

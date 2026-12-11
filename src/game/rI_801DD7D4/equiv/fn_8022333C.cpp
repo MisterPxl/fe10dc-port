@@ -50,6 +50,19 @@ static inline BOOL active(Menu* o, Ctx* c) {
     return r;
 }
 static inline int gx(Menu* o) { return o->tx; }
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the row under the mouse, set by the input step
+                   fn_80223580 (the only class with this draw: the skill list, rows = fn_8011AB30) */
+extern "C" int fn_8011AB30(void*);
+extern "C" int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
+extern "C" void fe10_mouse_grid_defer(const void* o, int t);
+extern "C" f32* fn_8007E4C4(f32*);
+static void mouseRows(Menu* o) {
+    u8* l = (u8*)fe10_p32(*(u32*)((u8*)o + 0x5c));
+    int n = l ? (u8)fn_8011AB30(l + 0x12c) : 0;
+    int t = fe10_mouse_rows(o->tx, o->ty, o->ix1 - o->ix0, o->rowH, n, fn_8007E4C4(0));
+    if (t >= 0 && t != o->sel) fe10_mouse_grid_defer(o, t);
+}
+#endif
 extern "C" void fn_8022333C(Menu* o, Ctx* c) {
     s16 rowH;
     int x;
@@ -70,6 +83,9 @@ extern "C" void fn_8022333C(Menu* o, Ctx* c) {
         }
         if (o->a4c) {
             BOOL act = active(o, c);
+#if TARGET_PC
+            if (act) mouseRows(o);
+#endif
             s16 h;
             fn_8007E154();
             fn_8007E720(-2.0f);

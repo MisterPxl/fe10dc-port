@@ -1,0 +1,299 @@
+{
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_4": {
+  "lines": [
+   "P"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_5": {
+  "lines": [
+   "l"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_6": {
+  "lines": [
+   "a"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_7": {
+  "lines": [
+   "y"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_8": {
+  "lines": [
+   "e"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_9": {
+  "lines": [
+   "r"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_10": {
+  "lines": [
+   "h"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPLAYER_E.cmp_EID_PHASEPLAYER_E_11": {
+  "lines": [
+   "s"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_4": {
+  "lines": [
+   "E"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_5": {
+  "lines": [
+   "n"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_6": {
+  "lines": [
+   "e"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_7": {
+  "lines": [
+   "m"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_8": {
+  "lines": [
+   "y"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_9": {
+  "lines": [
+   "P"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_10": {
+  "lines": [
+   "h"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_11": {
+  "lines": [
+   "a"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEENEMY_E.cmp_EID_PHASEENEMY_E_12": {
+  "lines": [
+   "s"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_4": {
+  "lines": [
+   "A"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_5": {
+  "lines": [
+   "l"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_6": {
+  "lines": [
+   "y"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_7": {
+  "lines": [
+   "P"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_8": {
+  "lines": [
+   "h"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_9": {
+  "lines": [
+   "a"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_10": {
+  "lines": [
+   "s"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEPARTNER_E.cmp_EID_PHASEPARTNER_E_11": {
+  "lines": [
+   "e"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_4": {
+  "lines": [
+   "O"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_5": {
+  "lines": [
+   "t"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_6": {
+  "lines": [
+   "h"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_7": {
+  "lines": [
+   "e"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_8": {
+  "lines": [
+   "r"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_9": {
+  "lines": [
+   "P"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_10": {
+  "lines": [
+   "a"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ },
+ "yme_EID_PHASEOTHER_E.cmp_EID_PHASEOTHER_E_11": {
+  "lines": [
+   "s"
+  ],
+  "font": [
+   "baskbi"
+  ],
+  "gain": 0.75
+ }
+}

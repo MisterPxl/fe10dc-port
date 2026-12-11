@@ -37,6 +37,7 @@ illustrations = hd
 fonts = hd
 other = hd
 icons = hd
+labels = hd
 [mods]
 hd-textures = on        ; one line per mod folder, default on
 [speed] / [battle] / [text] / [map]   placeholders the menu already stores (MOD_HOOKS.md)
@@ -248,6 +249,7 @@ Everything defaults to the original behaviour; all switches are live.
 | `text.auto` | off, slow, normal, fast | fn_80151AA0 (`[A]` wait) gives its wait proc (fn_801519B8, advances when its counter reaches 1) a timeout: 75/45/20 frames + 5/4/2 frames per character printed on the page |
 | `text.skip_read` | off, on | each conversation text is hashed (FNV-1a 64) when it starts (fn_8014BC80, fn_8014BED4, fn_8014C148) and added to `$FE10_USER_DIR/read_text.bin` when the next text starts or the Talk proc is gone; a text already in the set makes fn_8014D220 act as if the skip button (pad 0x800, Wii A) was pressed, so the game's own skip runs (flag rules such as `[sd]` still apply) |
 | `map.danger_zone` | off, on | fn_80117A84 (part of the per-move grid rebuild fn_80114D00) marks the threat area of every enemy unit as if the player had marked each one (unit flag 0x800, the game's own orange-bordered tiles drawn by fn_8013F3D8). Switching it calls fn_80114D00 at the next free map cursor of the player phase |
+| `map.danger_color` | yellow (default), green, pink, white, original | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
 | `map.battle_models_on_map` | off, on | Prototype, restart needed: chosen map units are drawn with their battle-scene model (zu/) instead of the map model (ymu/); see [BATTLE_MODELS.md](BATTLE_MODELS.md). `map.battle_models_scale` (default 1.8) and `map.battle_models_units` (`<ymu>=<zu>:<weapon pak>,...`) tune it; `map.battle_models_motions` = map (default: map-model motions retargeted by tools/mods/battle_retarget.py, mod folder `battle-models/motions`) or battle; env `FE10_BATTLE_MODELS=0/1`, `FE10_BATTLE_MODELS_SCALE`, `FE10_BATTLE_MODELS_UNITS`, `FE10_BATTLE_MODELS_MOTIONS`; `map.battle_models_weapons` = `<ymu>=<xwp>@<node>[*scale],...` overrides the weapon of the equipped item |
 
 The clock factors are 1 while a conversation is on screen, and the turbo key wins over them.
@@ -372,3 +374,30 @@ follows the switch too, a mod folder may hold `textures/<cat>-original/`: mods.c
 of `textures/<cat>/` while that category is set to original (button-icons: its glyphs on the
 original icons, 4x bilinear). Mods without `categories = ignore` simply drop out as before.
 The game-style menu loads its icon.cms glyphs with category 4 (gamemenu.cpp).
+
+## Text label category (2026-12-10)
+
+Many UI words are not font text but small pictures in the window/ sheets: "Time"/"Clear" on the
+save slots, "Turn"/"Victory" on the map, Hit/Dmg/Crt, Lv/HP/Exp in the unit window, the status
+screen tabs (Items, Ability, ...), Conditions labels, the map help words (Move, End, Cancel ...).
+They are 1x pixel lettering (8-12 px high, 1 px outline or drop shadow); the AI upscale of the HD
+pack turned them into soft blobs. `tools/mods/textgfx.py` re-sets them with a real font instead:
+per text line it fits font size, horizontal scale, letter spacing, position, outline width and
+shadow offset to the original's coverage, takes the colours (vertical fill gradient, outline,
+shadow, opacity) from the original pixels and renders at 4x. Spec: `tools/mods/textgfx_labels.json`
+(43 textures + their 16:9 `_w` twins, fonts Arial Rounded Bold, Helvetica Neue Medium, Avenir
+Next Demi Bold (status tabs), Helvetica Bold, Palatino Italic: macOS system fonts, the PNGs are not shipped in
+the repo). "parts" re-sets only boxes of a sheet (terrain_en #10: Turn/Victory and the turn digits 0-9,
+digits as a `uniform` set in Palatino Bold with one shared gradient). Fits keep 3 px off the left/right
+texture edge (the game's filtering eats the outer texels), outlines take one dark colour per label,
+`crisp` steepens the alpha ramp of the save-file style labels (Time/Clear).
+
+Phase banner (Player/Enemy/Partner/Other Phase, `yme/EID_PHASE*_E.cmp`): every letter is its own
+64x64 texture (#4-#12) that flies in separately. `tools/mods/textgfx_phase.json` re-sets the 33
+letters in Baskerville SemiBold Italic; `gain` 0.75 lowers the opacity because the sharp glyphs
+carry more light than the soft originals in the additive glow. Source dir for that spec is the
+extracted `yme/` folder.
+
+Category `labels` (`[textures] labels = hd | original`, menu row "Text labels (Time, Turn, HP ...)",
+also flipped by F2): the hd-textures pack holds them in `textures/labels/` and no longer in
+`other/`, so Original shows the game's own pixel lettering.

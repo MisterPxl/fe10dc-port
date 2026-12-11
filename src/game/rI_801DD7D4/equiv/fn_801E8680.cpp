@@ -24,8 +24,17 @@ class Grid { public: virtual void v08(); virtual void v0C(); virtual void v10();
     u8 p4[0x48]; void* bar; u8 p50[2]; s16 cur; u8 p54[6]; s16 top; s16 cols; s16 rowH; f32 scroll; u8 p64[0xc]; int n; };
 #endif
 #define SND fn_80253EE4(lbl_8036EEE0 + 0xa, 0.0f)
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the cell the draw (fn_801E82D4) found under the
+                   mouse is set here, in the input step, so the screen sees the cursor move (unit/item panels) */
+extern "C" int fe10_mouse_grid_take(const void* o);
+extern "C" void fn_801E77E8(void*, int);
+#define MOUSE_TAKE(o) { int t_ = fe10_mouse_grid_take(o); if (t_ >= 0 && t_ != o->cur) { fn_801E77E8(o, t_); SND; } }
+#else
+#define MOUSE_TAKE(o)
+#endif
 #define BODY(T, FN) \
 extern "C" void FN(T* o) { \
+    MOUSE_TAKE(o) \
     int vis = o->v4C(); \
     s16 cols = o->cols; \
     int m1 = cols - 1; \

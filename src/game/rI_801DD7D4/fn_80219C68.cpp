@@ -29,7 +29,23 @@ static inline void sfx(void) { fn_80253EE4(lbl_80371974 + 0x108, 0.0f); }
 #define GET(p, f) ((p)->fl ? (p)->f : 0)
 #define UP(p, f, mx, st) { int fl = (p)->fl; if ((fl ? (p)->f : 0) < (mx)) { s16 t = (fl ? (p)->f : 0) + (st); if (t > (mx)) t = (mx); (p)->f = t; sfx(); } }
 #define DN(p, f, mx, st, chk) { if (GET(p, f) > -(mx) && chk) { s16 t = GET(p, f) - (st); if (t < -(mx)) t = -(mx); (p)->f = t; sfx(); } }
+#if TARGET_PC   /* mouse pointing: the row / colour the draw (fn_8021991C) found under the mouse */
+int fe10_mouse_grid_take(const void* o);
+#endif
 void fn_80219C68(MO* o) {
+#if TARGET_PC
+    {
+        int t = fe10_mouse_grid_take(o);
+        if (t >= 0 && t != ((VO0N*)o)->v34()) { *(s16*)((u8*)o + 0x4e) = t; fn_80253EE4(lbl_80371974 + 0x34, 0.0f); }
+        t = fe10_mouse_grid_take((u8*)o + 0x74);
+        if (t >= 0 && t < 12 && t != o->a74 && ((VO0N*)o)->v34() == 4) {
+            o->a74 = t;
+            It* p = o->a70;
+            s16 i = ((VO0N*)o)->v64(); p->c.r = lbl_80371930[i].r; p->c.g = lbl_80371930[i].g; p->c.b = lbl_80371930[i].b; p->c.a = lbl_80371930[i].a;
+            sfx();
+        }
+    }
+#endif
     ((VO0N*)o)->v24();
     if (!inputBlocked()) {
         It* p = o->a70;

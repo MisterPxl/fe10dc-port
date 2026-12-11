@@ -53,6 +53,8 @@ int fe10_animopt(int mode);            /* Attack Animations option as fn_801220A
 int fe10_text_instant(void);           /* 1: Message Speed acts as "Max" */
 int fe10_danger_zone(void);            /* 1: fn_80117A84 marks the area of every enemy */
 int fe10_map_danger_toggle(void);      /* Y tapped on the free map cursor: toggle it, returns new state */
+int fe10_danger_rgb(unsigned char* rgb); /* 1: draw the marked danger area in rgb[3] instead of the
+                                          game's orange (global danger zone on, map.danger_color) */
 void fe10_talk_begin(const char* text);
 void fe10_talk_end(void);
 int fe10_talk_autoskip(void);          /* 1: skip this conversation (already read) */

@@ -456,7 +456,7 @@ Art gArt;
 
 std::string texSignature() {
     std::string s;
-    for (const char* k : {"textures.fonts", "textures.other", "textures.icons", "mods.hd-textures", "mods.sharp-font", "mods.button-icons",
+    for (const char* k : {"textures.fonts", "textures.other", "textures.icons", "textures.labels", "mods.hd-textures", "mods.sharp-font", "mods.button-icons",
                           "mods.button-icons.variant"})
         s += std::string(fe10_setting(k, "")) + "|";
     return s;

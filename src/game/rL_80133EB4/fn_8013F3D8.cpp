@@ -10,6 +10,7 @@ struct Map { s32 w, h; u8 pad8[0x1318E - 8]; u16 tile[64][64]; };
 #endif
 #if TARGET_PC
 extern "C" int fe10_hidden_begin(unsigned char* mask);
+extern "C" int fe10_danger_rgb(unsigned char* rgb);
 extern "C" char* getenv(const char*);
 extern "C" int atoi(const char*);
 static int sHidFrame;
@@ -159,7 +160,11 @@ static void Veil(u8* tex) {
             }
         }
     }
-    Col(0xFF, 0x60, 0, 255);
+    {   /* back to the marked-area colour of fn_8013F238 */
+        u8 c[3] = {0xFF, 0x60, 0};
+        fe10_danger_rgb(c);
+        Col(c[0], c[1], c[2], 255);
+    }
 }
 #undef V
 #endif

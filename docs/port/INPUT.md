@@ -136,16 +136,44 @@ map tile for touch (the mouse code below has the transform).
 - **Target selection** (Attack, staves, Trade partner: an action picked, UnitCmdState
   `lbl_803CA870+0x0C` != 0 with the range flag 0x400): the cursor goes only onto tiles with a
   unit (map unit layer +0x0D); a click elsewhere does nothing, a click on the target confirms
-  (forecast -> battle). Map selections where the cursor hook does not run but the cursor is shown:
+  (forecast -> battle). Map selections run by rK `fn_800CFEC0` (MapSelProc) wrap the cursor
+  update in `fe10_mouse_select(1/0)`: then only tiles in the candidate TileList `lbl_803E7320`
+  (`fn_800CFCB4`) count, hover elsewhere leaves the cursor, a click there is dropped. Map selections where the cursor hook does not run but the cursor is shown:
   `cycle()` presses the d-pad toward the clicked tile until the cursor is there.
 - **rI grid lists** (`fn_801E82D4`, focused widget: Support unit grid, other unit/item lists):
   `fe10_mouse_grid` maps the mouse to a cell (origin +0x1E/+0x20, cell v44() x +0x5E, columns
   +0x5C, top row +0x5A, count +0x70) and the game's own `fn_801E77E8` sets the cursor.
-- **Trade** (rC2 `fn_80063DFC`, slots `lbl_803CB4D0[2][7]`): `fe10_mouse_point` +
-  `fe10_mouse_index` report the slot under the mouse and the cursor slot; d-pad presses walk
-  there (side first), a click confirms.
-- **Options** (rF `fn_8018732C` list): the gauntlet chase picks the row; a click on the values
-  column (right of x 250) steps the value once to the right (wraps).
+- **Direct pointing (2026-12-10, no d-pad walk, no jumping):** these screens set their cursor
+  straight to the entry under the mouse (only when the mouse moved or clicked, so keys and pad
+  keep working) and play the game's cursor sound; a click selects and then confirms:
+  - Trade (rC2 `fn_80063DFC`, slots `lbl_803CB4D0[2][7]`, enabled slots only, help panel updated).
+  - Tabbed item lists, rI DRAWL `fn_801FF6D4/fn_801ED8FC/fn_801EE904/fn_801EF90C` (shop
+    buy/sell, convoy, Items): `mouseList` reads the tab's cursor/top/count/visible rows, rows
+    of 0x1C at the widget's +0x1E/+0x20; not while the list scrolls or a prompt is over it.
+  - Choose Units / unit list (rF `fn_801B8DB4`, 9 rows of 32 at 0x28,0x68, cursor +0x62).
+  - Options (rF `fn_8018F4F4`, 9 rows of 32 at 22,96, cursor +0x48/top +0x42); a click on the
+    values column (local x > 228) steps the value once to the right (`fe10_mouse_step_right`).
+  - rK menus with several entries on one row (Items command menu 2 columns, Yes/No): the
+    nearest entry column; centred Yes/No menus (rI `fn_801DF814` reports
+    `fe10_mouse_menu_centered`) by nearest x.
+  - Confirm dialogs of rN `fn_802836C0` ("Is it OK to save?"): Yes/No split at the middle
+    between the two labels, located through the gauntlet drawn at the cursor
+    (`fe10_mouse_hand_pos`); before, the gauntlet chase confirmed Yes when No was clicked.
+  - File menu slot lists (rF `fn_8019AEA8` NAVL/NAVL39 and the two save NAVW, wrapped as
+    `MSLOT`): 6 rows of 0x38 from y 0x3e; a slot the game would skip (empty on load) is not
+    taken, a click there is dropped. The top-level file menu windows still use the chase.
+  - rI unit/item grids (`fn_801E82D4` draw): the cell is found in the draw and set in the next
+    input step `fn_801E8680` (`fe10_mouse_grid_defer/_take`), so the screen notices the move like
+    a d-pad step (base Items/Skills/Award Exp unit panel follows the hover, a click picks that
+    unit); grids without that input step get it from the draw two frames later (`_stale`).
+  - Forge (rI `fn_802135E0` type/material lists, input `fn_80216F84`; tuning `fn_8021991C` with
+    input `fn_80219C68`: rows Mt/Hit/Crit/Wt, Color y 0x98, OK 0xc4, Return 0xe5, arrow clicks at
+    x 0xb2/0xf2 step the value (`fe10_mouse_step`), a swatch click picks the colour).
+  - Skill list (rI `fn_8022333C` draw, input `fn_80223580`), base Info conversations (rS
+    `fn_802410C0`, input `fn_802412A8`), top file menu windows (`NAVWW`, x 0x98, 0x38 apart),
+    Library Terms list (rN `fn_80261728`, 9 rows of 0x1C at 0x18,0x78) and its tabs (hover = one
+    d-pad press, `fe10_mouse_step_v`; a click on the list enters it).
+  `fe10_mouse_rows[_at]` is the shared row hit test (2D space, optional rJ matrix).
 - **Relation chart** (Library, rN `fn_80262744`): the free chart cursor (+0x2A/+0x2C in chart
   space, screen = chart * zoom - scroll) goes under the mouse; a click there opens the unit.
 - **Status screen and other pagers:** when no mouse handler is active, a click on the left/right

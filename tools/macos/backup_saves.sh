@@ -10,6 +10,17 @@ set -euo pipefail
 USER_DIR="${FE10_USER_DIR:-$HOME/Library/Application Support/Radiant Dawn}"
 BACKUPS="${FE10_BACKUP_DIR:-$HOME/Library/Application Support/Radiant Dawn Backups}"
 [[ -d "$USER_DIR" ]] || { echo "no user folder yet, nothing to back up"; exit 0; }
+# nothing changed since the newest backup (same saves and settings): keep that one, no new copy
+last=$(ls -1d "$BACKUPS"/*(N/) 2>/dev/null | sort | tail -1)
+if [[ -n "$last" ]]; then
+  same=1
+  for item in nand settings.ini rewind_uses.txt read_text.bin; do
+    if [[ -e "$USER_DIR/$item" || -e "$last/$item" ]]; then
+      diff -rq "$USER_DIR/$item" "$last/$item" >/dev/null 2>&1 || { same=0; break; }
+    fi
+  done
+  if (( same )); then echo "saves unchanged since the last backup: $last"; exit 0; fi
+fi
 dst="$BACKUPS/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$dst"
 n=0

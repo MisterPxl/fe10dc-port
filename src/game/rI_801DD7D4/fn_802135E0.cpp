@@ -861,7 +861,25 @@ u32 fn_80217BC4(const LW* o) {
 }
 
 extern char lbl_80371974[];
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the draw (fn_80216DA0 / fn_80218448) finds the
+                   row under the mouse, this input step sets it so the screen sees the move */
+extern "C" int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
+extern "C" void fe10_mouse_grid_defer(const void* o, int t);
+extern "C" int fe10_mouse_grid_take(const void* o);
+extern "C" int fe10_mouse_grid_stale(const void* o);
+extern "C" f32* fn_8007E4C4(f32*);
+static void mouseLW(LW* o, int x0, int y0, int w) {
+    int n = o->v54();
+    int t = fe10_mouse_grid_stale(o);   /* no input step took it */
+    if (t >= 0 && t < n && t != o->cur) o->cur = t;
+    t = fe10_mouse_rows(x0, y0, w, o->rowH, n, fn_8007E4C4(0));
+    if (t >= 0 && t != o->cur) fe10_mouse_grid_defer(o, t);
+}
+#endif
 void fn_80216F84(LW* o, void* a) {
+#if TARGET_PC
+    { int t = fe10_mouse_grid_take(o); if (t >= 0 && t < o->v54() && t != o->cur) { o->cur = t; fn_80253EE4(lbl_80371974 + 0x34, 0.0f); } }
+#endif
     s16 n = o->v54();
     s16 c = o->v34();
     if (!inputBlocked()) {
@@ -1013,6 +1031,9 @@ void fn_80216DA0(LW* o, Ctx* c) {
     }
     if (((VO0N*)o)->v3C() != 0) {
         sel = 0; if (!ctxBusy(c)) { if (ctxTop(c) == o) sel = 1; }
+#if TARGET_PC
+        if (sel) mouseLW(o, tx, o->ty, w);
+#endif
         fn_8007E154();
         fn_8007E720(-2.0f);
         fn_8007E164();
@@ -1048,6 +1069,9 @@ void fn_80218448(LW* o, Ctx* c) {
     }
     if (((VO0N*)o)->v3C() != 0) {
         sel = ctxSel(c, o);
+#if TARGET_PC
+        if (sel) mouseLW(o, 0, 8, o->ix1 - o->ix0);
+#endif
         fn_8007E154();
         fn_8007E720(-2.0f);
         fn_8007E164();

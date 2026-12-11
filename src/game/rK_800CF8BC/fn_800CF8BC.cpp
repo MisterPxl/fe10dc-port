@@ -335,7 +335,16 @@ static inline BOOL Moved(MapSelProc* p) {
 
 void fn_800CFEC0(Menu* m, MapSelProc* p) {
     if ((lbl_804CB5B8->v34() & 0xF) == 0) {
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): only the tiles of this selection */
+        {
+            extern void fe10_mouse_select(int on);
+            fe10_mouse_select(1);
+            fn_80131DE4();
+            fe10_mouse_select(0);
+        }
+#else
         fn_80131DE4();
+#endif
         f32 y = lbl_803CAB38.y;
         f32 x = lbl_803CAB38.x;
         SetPos(p, x, y);

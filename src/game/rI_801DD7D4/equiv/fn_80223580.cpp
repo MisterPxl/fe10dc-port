@@ -21,7 +21,13 @@ struct Lst { u8 p[0x50]; s16 cur; u8 p52[0xa]; FE10_P32(u8) x5c; };
 struct Lst { u8 p[0x50]; s16 cur; u8 p52[0xa]; u8* x5c; };
 #endif
 static inline int gcur(Lst* o) { return o->cur; }
+#if TARGET_PC
+extern "C" int fe10_mouse_grid_take(const void* o);
+#endif
 extern "C" void fn_80223580(Lst* o) {
+#if TARGET_PC   /* mouse pointing: the row the draw fn_8022333C found under the mouse */
+    { int t = fe10_mouse_grid_take(o); if (t >= 0 && o->cur >= 0 && t != o->cur) { o->cur = t; fn_80253EE4(lbl_80371DCC, 0.0f); } }
+#endif
     if (!inputBlocked()) {
         int held = lbl_804CB5B8->v3C();
         int trig = lbl_804CB5B8->v48();

@@ -170,6 +170,37 @@ extern void fn_8019F50C(void*, int);
     { old = G->F; \
     if ((trig & UP) || (held & UP)) { do { G->F--; if (G->F < 0) { if (held & UP) G->F = 5; else { G->F = old; break; } } } while (fn_8019F39C(fn_80194800(G->F)) == 0); } \
     if (trig & DN) { do { G->F++; if (G->F > 5) { if (held & DN) G->F = 0; else { G->F = old; break; } } } while (fn_8019F39C(fn_80194800(G->F)) == 0); } }
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the slot under the mouse, rows of 0x38 from y 0x3e */
+extern "C" int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
+extern "C" void fe10_mouse_menu_miss(void);
+#define MSLOT(F, OK) \
+    { int r_ = fe10_mouse_rows(0x38, 0x3e - 2, 0x205, 0x38, 6, 0); \
+      if (r_ >= 0) { if (OK) G->F = r_; else fe10_mouse_menu_miss(); } }
+#undef NAVW
+#undef NAVL
+#undef NAVL39
+#define NAVW(F, LAST, old) \
+    { old = G->F; \
+    if ((trig & UP) || (held & UP)) { G->F--; if (G->F < 0) { if (held & UP) G->F = LAST; else G->F = 0; } } \
+    if ((trig & DN) || (held & DN)) { G->F++; if (G->F > LAST) { if (held & DN) G->F = 0; else G->F = LAST; } } }
+#define NAVWS(F, LAST, old) NAVW(F, LAST, old) MSLOT(F, 1)
+/* the menu windows (Start Chapter, Copy File, ..., Extras): G->x18 of them, 0x38 apart from y 0xe6 - x18 * 0x1c */
+#define NAVWW(F, LAST, old) NAVW(F, LAST, old) \
+    { int r_ = fe10_mouse_rows(0x98, 0xe6 - G->x18 * 0x1c - 4, 300, 0x38, G->x18, 0); if (r_ >= 0) G->F = r_; }
+#define NAVL(F, PRED, old) \
+    { old = G->F; \
+    if ((trig & UP) || (held & UP)) { do { G->F--; if (G->F < 0) { if (held & UP) G->F = 5; else { G->F = old; break; } } } while (PRED(fn_80194800(G->F))); } \
+    if (trig & DN) { do { G->F++; if (G->F > 5) { if (held & DN) G->F = 0; else { G->F = old; break; } } } while (PRED(fn_80194800(G->F))); } \
+    MSLOT(F, !PRED(fn_80194800(r_))) }
+#define NAVL39(F, old) \
+    { old = G->F; \
+    if ((trig & UP) || (held & UP)) { do { G->F--; if (G->F < 0) { if (held & UP) G->F = 5; else { G->F = old; break; } } } while (fn_8019F39C(fn_80194800(G->F)) == 0); } \
+    if (trig & DN) { do { G->F++; if (G->F > 5) { if (held & DN) G->F = 0; else { G->F = old; break; } } } while (fn_8019F39C(fn_80194800(G->F)) == 0); } \
+    MSLOT(F, fn_8019F39C(fn_80194800(r_)) != 0) }
+#else
+#define NAVWS NAVW
+#define NAVWW NAVW
+#endif
 #define MOVEE(F, e, old) \
     if (old != G->F) { \
         e = fn_80194800(G->F); fn_80197880(fn_80194820(0), e, 4); \
@@ -398,7 +429,7 @@ int A28;
         if (a_7e4) { G->st = 0x7ee; SND("SFX_SYS_SELECT1"); fn_801945E8(0xf, P); break; }
         }
         if (held & 0x800) { G->st = 0x7f8; SND("SFX_SYS_CANCEL1"); fn_801945E8(0xf, P); fn_800C835C(3, 0xfa); break; }
-        NAVW(x15, G->x18 - 1, old_7e4)
+        NAVWW(x15, G->x18 - 1, old_7e4)
         if (old_7e4 != G->x15) {
             { w_7e4 = fn_801947EC(G->x15); fn_8019F288(fn_80194820(0), w_7e4, 4); }
             fn_8019F260(fn_801947EC(old_7e4), 0);
@@ -493,7 +524,7 @@ int A28;
             fn_801945E8(0xf, P);
             break;
         }
-        NAVW(x16, G->x18 - 1, old_bcc)
+        NAVWW(x16, G->x18 - 1, old_bcc)
         if (old_bcc != G->x16) {
             { w_bcc = fn_801947EC(G->x16); fn_8019F288(fn_80194820(0), w_bcc, 4); }
             fn_8019F260(fn_801947EC(old_bcc), 0);
@@ -848,7 +879,7 @@ int A28;
             break;
         }
         if (held & 0x800) { G->st = 0x1b9e; SND("SFX_SYS_CANCEL1"); break; }
-        NAVW(x16, 5, old_1b6c)
+        NAVWS(x16, 5, old_1b6c)
         MOVEE(x16, e_1b6c, old_1b6c)
         break;
     }
@@ -940,7 +971,7 @@ int A28;
     case 0x1f54: {int old_1f54; void* e_1f54;
 
         if (held & 0x800) { G->st = 0x1f5e; SND("SFX_SYS_CANCEL1"); break; }
-        NAVW(x16, 5, old_1f54)
+        NAVWS(x16, 5, old_1f54)
         MOVEE(x16, e_1f54, old_1f54)
         break;
     }

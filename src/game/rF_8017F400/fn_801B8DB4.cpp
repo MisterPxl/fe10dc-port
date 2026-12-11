@@ -173,6 +173,19 @@ static inline BOOL NextPage(LView* p) {
 }
 
 void fn_801B8DB4(LView* p) {
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the unit row under the mouse (9 rows from y
+                   0x68, 32 high, x 0x28 + 0x1B8, frame buffer space; top row x6A / 32 when not sliding) */
+    {
+        extern int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
+        int top = p->x6A / 32, vis = p->x6A % 32 ? 0 : 9;
+        if (vis > p->n - top) vis = p->n - top;
+        int r = fe10_mouse_rows(0x28, 0x68, 0x1B8, 32, vis, 0);
+        if (r >= 0 && top + r != p->x62) {
+            p->x62 = top + r;
+            SFX(0x114);
+        }
+    }
+#endif
     u32 held = lbl_804CB5B8->held();
     u32 rep = lbl_804CB5B8->rep();
     if (lbl_804CB5B8->trig() & 0x1000) {

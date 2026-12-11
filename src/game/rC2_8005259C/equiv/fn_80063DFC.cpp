@@ -109,11 +109,16 @@ void fn_80063DFC(O* o) {
     fn_8007E7DC(0xff);
     fn_8007E164();
     if (o->phase == 0) {
-#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the slot under the mouse, d-pad walk there */
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the cursor goes to the slot under the mouse
+                    (only slots the d-pad could reach: enabled), like the input handler fn_80064AF4 */
         {
             extern int fe10_mouse_point(float* x, float* y, const float* m60);
-            extern void fe10_mouse_index(int ca, int cb, int ta, int tb, int mr);
+            extern void fe10_mouse_confirm(void);
             extern f32* fn_8007E4C4(f32*);
+            extern char lbl_8037F914[];
+            extern void fn_80253EE4(const char*, f32);
+            extern void fn_801A1F64(void*, void*, f32, f32);
+            extern void fn_801A1CFC(void*);
             float mx, my;
             int mr = fe10_mouse_point(&mx, &my, fn_8007E4C4(0));
             int ts = -1, ti = -1;
@@ -126,7 +131,19 @@ void fn_80063DFC(O* o) {
                         if (mx >= q->x - 40 && mx < q->x + 250 && my >= q->y && my < q->y + row) ts = sd, ti = k;
                     }
             }
-            fe10_mouse_index(o->side, o->index, ts, ti, mr);
+            if (ts >= 0 && lbl_803CB4D0[ts][ti].enabled) {
+                if (ts != o->side || ti != o->index) {
+                    o->side = ts;
+                    o->index = ti;
+                    fn_80253EE4(lbl_8037F914, 0.0f);
+                    if (fn_801A2224(lbl_8041EB20)) {   /* item help open: follow the cursor */
+                        Slot* q = &lbl_803CB4D0[ts][ti];
+                        if (*(unsigned int*)q->item) fn_801A1F64(lbl_8041EB20, q->item, q->x, q->y + 0x28);
+                        else fn_801A1CFC(lbl_8041EB20);
+                    }
+                }
+                if (mr == 2) fe10_mouse_confirm();   /* a click on a slot: Confirm there */
+            }
         }
 #endif
         setZ(-1.0f);

@@ -1,6 +1,9 @@
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
+#if TARGET_PC
+extern "C" int fe10_danger_rgb(unsigned char* rgb);
+#endif
 extern "C" {
 struct Cl4 { u8 r, g, b, a; };
 extern u8 lbl_803EC898[];
@@ -36,6 +39,9 @@ void fn_8013F238(void) {
     fn_80021A08(4, 0, 0, 0, 0, 0, 2);
     {
         Cl4 c = {0xFF, 0x60, 0, 0xFF};
+#if TARGET_PC   /* mod menu: own colour for the global danger zone (port/rvl-extra/gameplay.cpp) */
+        fe10_danger_rgb(&c.r);
+#endif
         fn_80021958(4, c);
     }
     {

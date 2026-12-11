@@ -69,10 +69,10 @@ void fe10_texpack_open_mods_dir(void);
 }
 
 namespace {
-constexpr const char* kCats[] = {"portraits", "illustrations", "fonts", "other", "icons"};
+constexpr const char* kCats[] = {"portraits", "illustrations", "fonts", "other", "icons", "labels"};
 constexpr const char* kCatNames[] = {"Portraits", "Illustrations", "Fonts", "Other (map, menus, 3D)",
-                                     "Icons (items, weapons, skills)"};
-constexpr int kNumCats = 5;
+                                     "Icons (items, weapons, skills)", "Text labels (Time, Turn, HP ...)"};
+constexpr int kNumCats = 6;
 constexpr int kOther = 3;
 constexpr const char* kButtonIcons = "button-icons"; /* tools/mods/button_icons */
 
@@ -207,11 +207,11 @@ void scan() {
             a = b + 1;
         }
         fill(m);
-        fprintf(stderr, "fe10: mod '%s' (%s)%s%s%s%s%s%s%s\n", id.c_str(), m.name.c_str(),
+        fprintf(stderr, "fe10: mod '%s' (%s)%s%s%s%s%s%s%s%s\n", id.c_str(), m.name.c_str(),
                 m.variant.empty() ? "" : " variant ", m.variant.c_str(), m.catDir[0].empty() ? "" : " portraits",
                 m.catDir[1].empty() ? "" : " illustrations", m.catDir[2].empty() ? "" : " fonts",
                 m.catDir[kOther].empty() && m.extraDirs.empty() ? "" : " other",
-                m.catDir[4].empty() && m.origDir[4].empty() ? "" : " icons");
+                m.catDir[4].empty() && m.origDir[4].empty() ? "" : " icons", m.catDir[5].empty() ? "" : " labels");
         gMods.push_back(std::move(m));
     }
 }
@@ -335,6 +335,12 @@ void mapMenu(bool& changed) {
                      "Shows every tile any enemy can attack on its next turn "
                      "(like marking single enemies in the game, but for all of them).");
     ImGui::TextDisabled("Drawn the next time the map cursor is free; updated after every move.");
+    static const char* kDcV[] = {"yellow", "green", "pink", "white", "original"};
+    static const char* kDcN[] = {"Yellow", "Green", "Pink", "White", "Orange (game)"};
+    changed |= radioRow("Danger zone colour", "map.danger_color", kDcV, kDcN, 5);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Colour of the danger zone border and tiles. Orange is the game's own colour, the same "
+                          "as the attack range of a selected enemy.");
     changed |= onOff("Hidden items", "map.hidden_items",
                      "Marks tiles with buried treasure (not found yet) with a soft golden glow. "
                      "Spoiler: shows every hidden item in the chapter.");
@@ -873,6 +879,8 @@ void fe10_rows_textures(GRows& r) {
         row.help = c == 2   ? "Sharp font sheets (from the HD pack or a font mod)."
                    : c == 3 ? "Maps, menus, windows, 3D models and effects."
                    : c == 4 ? "Item, weapon, skill and affinity icons: smoothly redrawn (HD) or the original pixel icons."
+                   : c == 5 ? "Words drawn as pictures (Time, Clear, Turn, Hit/Dmg/Crt, HP, status tabs, map help): "
+                              "re-set with a matching font (HD) or the original small pixel lettering."
                             : "Upscaled artwork from the HD pack.";
         r.push_back(row);
     }
@@ -985,6 +993,10 @@ void fe10_rows_text(GRows& r) {
 void fe10_rows_map(GRows& r) {
     r.push_back(grow_toggle("Danger zone", "map.danger_zone",
                             "Shows every tile any enemy can attack on its next turn (like marking every enemy)."));
+    r.push_back(grow_choice("Danger zone colour", "map.danger_color", {"yellow", "green", "pink", "white", "original"},
+                            {"Yellow", "Green", "Pink", "White", "Orange"},
+                            "Orange is the game's own colour, the same as the attack range of a selected enemy; "
+                            "the others keep the two apart."));
     r.push_back(grow_toggle("Hidden items", "map.hidden_items",
                             "Marks tiles with buried treasure with a soft golden glow. Spoiler: shows every hidden item."));
     r.push_back(grow_toggle("Always find treasure", "map.treasure_sure",

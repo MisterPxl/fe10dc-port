@@ -168,6 +168,36 @@ void fn_8021991C(LW* o, Ctx* c) {
     if (((VO0N*)o)->v3C() != 0) {
         sel = 0;
         if (!ctxBusy(c)) { if (ctxTop(c) == o) sel = 1; }
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): forge tuning rows Mt/Hit/Crit/Wt, Color, OK, Return;
+                   the arrows step the value, a colour swatch picks the colour; set in the input step fn_80219C68 */
+        if (sel) {
+            extern int fe10_mouse_point(float* x, float* y, const float* m60);
+            extern void fe10_mouse_grid_defer(const void* o, int t);
+            extern void fe10_mouse_step(int dir);
+            extern void fe10_mouse_confirm(void);
+            extern f32* fn_8007E4C4(f32*);
+            float mx, my;
+            int mr = fe10_mouse_point(&mx, &my, fn_8007E4C4(0));
+            if (mr) {
+                static const s16 ry[3] = {0x98, 0xc4, 0xe5};
+                int r = -1, k;
+                if (mx >= o->tx - 24 && mx < o->tx + (o->ix1 - o->ix0)) {
+                    for (k = 0; k < 4; k++) if (my >= o->ty + k * h && my < o->ty + (k + 1) * h) r = k;
+                    for (k = 0; k < 3; k++) if (my >= ry[k] - 6 && my < ry[k] + h - 6) r = 4 + k;
+                }
+                extern void fe10_mouse_log(const char* what, int a, int b, int c, int d);
+                fe10_mouse_log("forge x,y,row,ty", (int)mx, (int)my, r, o->ty);
+                if (r >= 0) fe10_mouse_grid_defer(o, r);
+                if (mr == 2 && r >= 0 && r < 4) {
+                    if (mx >= 0xb2 - 16 && mx < 0xb2 + 16) fe10_mouse_step(-1);
+                    else if (mx >= 0xf2 - 16 && mx < 0xf2 + 16) fe10_mouse_step(1);
+                } else if (mr == 2 && r == 4) {
+                    int q = (int)(mx - (o->tx + 0x4d) + 7 + 140) / 14 - 10;
+                    if (q >= 0 && q < 12) fe10_mouse_grid_defer((u8*)o + 0x74, q);
+                } else if (mr == 2 && r >= 5) fe10_mouse_confirm();
+            }
+        }
+#endif
         fn_8007E154();
         fn_8007E720(-2.0f);
         fn_8007E164();
