@@ -55,7 +55,7 @@ jobs:
             echo "files macOS builds:"; echo "${other:-(none)}"
           fi
           win='{"os":"windows-latest","name":"Windows x64","variant":"core"},{"os":"windows-latest","name":"Windows x64","variant":"gfx"}'
-          macj='{"os":"macos-latest","name":"macOS arm64","variant":"gfx"}'
+          macj='{"os":"macos-15","name":"macOS arm64","variant":"gfx"}'
           if [ $mac = 1 ]; then inc="[$win,$macj]"; else inc="[$win]"; fi
           echo "matrix={\"include\":$inc}" >> "$GITHUB_OUTPUT"
           echo "macOS job: $mac"
