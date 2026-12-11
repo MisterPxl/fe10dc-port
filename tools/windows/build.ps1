@@ -79,16 +79,33 @@ try {
 
     # --- 3. Aurora checkout + patches ---
     $AuroraDir = Join-Path $Root "deps\aurora"
-    if (-not (Test-Path (Join-Path $AuroraDir ".git"))) {
-        Write-Host "== 3. cloning Aurora ($AuroraCommit)"
+    # Written only after every patch applied, so an interrupted step 3 is redone on the next run.
+    $AuroraMarker = Join-Path $AuroraDir ".fe10-patched"
+    if (-not (Test-Path $AuroraMarker)) {
+        Write-Host "== 3. preparing Aurora ($AuroraCommit)"
         New-Item -ItemType Directory -Force -Path (Join-Path $Root "deps") | Out-Null
-        git clone $AuroraRepo $AuroraDir
-        if ($LASTEXITCODE -ne 0) { throw "git clone Aurora failed" }
-        git -C $AuroraDir checkout --force $AuroraCommit
-        foreach ($p in (Get-ChildItem (Join-Path $Root "port\aurora-patches\*.patch") | Sort-Object Name)) {
-            Write-Host "   applying $($p.Name)"
-            git -C $AuroraDir apply $p.FullName
-            if ($LASTEXITCODE -ne 0) { throw "Failed to apply $($p.Name)" }
+        # git writes progress to stderr; with $ErrorActionPreference = "Stop", Windows PowerShell 5.1
+        # turns that into a terminating error when output is redirected. Check exit codes instead.
+        $PrevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            if (-not (Test-Path (Join-Path $AuroraDir ".git"))) {
+                git clone --quiet $AuroraRepo $AuroraDir
+                if ($LASTEXITCODE -ne 0) { throw "git clone Aurora failed" }
+            }
+            # Reset any partially applied patches before applying the series again.
+            git -C $AuroraDir checkout --quiet --force $AuroraCommit
+            if ($LASTEXITCODE -ne 0) { throw "git checkout $AuroraCommit failed" }
+            git -C $AuroraDir clean --quiet -fd
+            if ($LASTEXITCODE -ne 0) { throw "git clean in deps\aurora failed" }
+            foreach ($p in (Get-ChildItem (Join-Path $Root "port\aurora-patches\*.patch") | Sort-Object Name)) {
+                Write-Host "   applying $($p.Name)"
+                git -C $AuroraDir apply $p.FullName
+                if ($LASTEXITCODE -ne 0) { throw "Failed to apply $($p.Name)" }
+            }
+            Set-Content -Path $AuroraMarker -Value $AuroraCommit -Encoding ascii
+        } finally {
+            $ErrorActionPreference = $PrevEap
         }
     } else {
         Write-Host "== 3. deps\aurora already present"
