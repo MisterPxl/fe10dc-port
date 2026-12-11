@@ -123,6 +123,41 @@ $env:FE10_QUIT_FRAME = "8000"
 - Compare state dumps produced by `FE10_BOT` / `FE10_STATEDUMP_AT` against Dolphin RAM dumps with `tools\port\oracle\oracle.py compare`.
 - Run battle/level-up differential tests against Unicorn PPC (`tools\port\verify\ppcdiff.py`) to catch any remaining Win64 ABI mismatches.
 
+Example (needs `pip install unicorn`; `tutno 1` declines the tutorials, `ready` plays the
+intro and the opening scenes until the map cursor answers):
+```powershell
+@"
+tutno 1
+wait 3000
+ready 30000
+vtest out\p1 200
+btest out\p1b 20 20
+tabledump out\tables.txt
+quit
+"@ | Set-Content -Encoding ascii prologue.bot
+New-Item -ItemType Directory -Force out | Out-Null
+$env:FE10_BOT = "prologue.bot"; $env:FE10_FAST = "1"; $env:FE10_OFFSCREEN = "1"
+.\build\port-gfx\fe10_host.exe orig\RFEE01\files
+python tools\port\verify\ppcdiff.py out\p1
+python tools\port\verify\ppcdiff.py out\p1b
+$env:PYTHONIOENCODING = "utf-8"; python tools\port\verify\tables.py orig\RFEE01\files\FE10Data.cms out\tables.txt
+```
+
+Results on `win64` after the merge of upstream `0ea8472` (2026-12-11, Part 1 Prologue map, 4
+player and 11 enemy units):
+
+| Check | Calls | Differences |
+|---|---|---|
+| `vtest`: roll / get / lv / bexp / auto | 10,352 / 975 / 3,000 / 3,000 / 3,000 | 0 |
+| `btest`: setup / sim / full (40 pairs) | 40 / 400 / 400 | 0 |
+| `tabledump` vs. `FE10Data.cms` | 31,701 fields | 12 (see below) |
+
+The 12 table differences are the Japanese names of the laguz classes (`JID_BEASTTRIBE_*`,
+`JID_BIRDTRIBE_*`, `JID_DRAGONTRIBE_*`): they contain a space, and `str()` in
+`port/rvl-extra/verify_tables.cpp` rejects strings with a space, so the dump writes no value.
+This is a limit of the dump, not of the port. The harness was checked by changing one level-up
+result by hand: `ppcdiff` reported it.
+
 ### Useful diagnostic environment variables
 - `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.
 - `FE10_TRACE_WGPIPE=1`: count write-gather pipe stores still taking the VEH fault path.

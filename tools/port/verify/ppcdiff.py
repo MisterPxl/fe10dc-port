@@ -73,7 +73,8 @@ def load_symbols(path):
 
 
 def load_placement(path):
-    rx = re.compile(r'^__asm__\("\.globl \\"_([^\\]+)\\"\\n\\"_[^\\]+\\" = 0x([0-9A-Fa-f]+)')
+    # Mach-O (macOS) symbols carry a leading underscore, COFF x64 (Windows) symbols do not.
+    rx = re.compile(r'^__asm__\("\.globl \\"_?([^\\]+)\\"\\n\\"_?[^\\]+\\" = 0x([0-9A-Fa-f]+)')
     out = {}
     for line in open(path):
         m = rx.match(line)
