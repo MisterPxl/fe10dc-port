@@ -10,9 +10,14 @@
 # plus ppcheck (tools/port/ppcheck.py) on pull requests: host-only edits must not change what
 # MWCC compiles. Playability and match with the original (ppcdiff, oracle) stay local checks.
 name: build
+#
+# macOS arm64 runners are scarce, so the macOS job runs on pull requests, on a manual run
+# (workflow_dispatch) and on pushes that change something macOS builds: a push whose files are
+# all Windows-only or documentation (see `plan`) runs Windows only.
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -24,7 +29,38 @@ env:
   AURORA_COMMIT: f77492f74b0a81895511220bafa6bdc7e8bb9734
   LLVM_MINGW_TAG: "20261202"
 jobs:
+  plan:
+    # Windows core + gfx always; macOS gfx only (gfx builds everything core does) unless the push
+    # touches nothing macOS builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: m
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          mac=1
+          if [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            # files macOS does not build: Windows-only tools, docs, the other workflow
+            other=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" \
+              | grep -vE '^(tools/windows/|docs/|\.github/workflows/game-data-guard\.yml$)|\.md$' || true)
+            [ -z "$other" ] && mac=0
+            echo "files macOS builds:"; echo "${other:-(none)}"
+          fi
+          win='{"os":"windows-latest","name":"Windows x64","variant":"core"},{"os":"windows-latest","name":"Windows x64","variant":"gfx"}'
+          macj='{"os":"macos-latest","name":"macOS arm64","variant":"gfx"}'
+          if [ $mac = 1 ]; then inc="[$win,$macj]"; else inc="[$win]"; fi
+          echo "matrix={\"include\":$inc}" >> "$GITHUB_OUTPUT"
+          echo "macOS job: $mac"
   host:
+    needs: plan
     name: ${{ matrix.name }} (${{ matrix.variant }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -33,19 +69,7 @@ jobs:
         shell: bash
     strategy:
       fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-        variant: [core, gfx]
-        include:
-          - os: macos-latest
-            name: macOS arm64
-          - os: windows-latest
-            name: Windows x64
-        # gfx builds everything core does; macOS arm64 runners are scarce (jobs time out in
-        # the queue), so macOS runs gfx only
-        exclude:
-          - os: macos-latest
-            variant: core
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
