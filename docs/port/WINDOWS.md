@@ -176,6 +176,14 @@ result by hand: `ppcdiff` reported it.
 - [~] **Enhancement mod scripts on Windows**: `tools\windows\make_mods.ps1` (options mirror `tools/macos/make_mods.sh`:
   `-Files -Out -Only -Font -Python -VenvOnly`; output default `%APPDATA%\Radiant Dawn\mods`, the folder the host reads)
   generates `sharp-font`, `button-icons`, `refined-props` and `battle-models` from `orig\RFEE01\files` (2026-12-11).
+  Loaded in game 2026-12-11 (bot run to the Prologue map, `FE10_MODS_DIR` = the generated folder, all four on by
+  default): the host lists the four mods, overlays the `refined-props` `bf.cmp` files (rounder barrels on the
+  screenshots) and retargets the battle models (`ymu/sworder1`, `fighter1`, `soldier1`). That run first exited with
+  code 3, `heap overflow region VirtualAlloc failed (487)`: `heapover.cpp` put its overflow region at 0x40000000, where
+  `fe10_host.exe` is linked. On Windows it now sits at 0x50000000..0x60000000 (also an alignment-fixup range in
+  `os_min.cpp`), reserved at start with the 0x94000000 MEM2 cache extension and committed on first use; the same run
+  then reaches the map and exits 0. Not checked yet: the fonts and button icons on screen (no text on those shots),
+  battle animations with the mod, the mod menu (F1).
   Latin font: Palatino Linotype (`pala.ttf`/`palab.ttf`), else TeX Gyre Pagella downloaded from CTAN; Japanese: Yu Gothic,
   else Meiryo, else MS Gothic. Python needs Pillow, numpy, `xxhash` (replaces the macOS C-compiler helper) and `resvg_py`
   when cairo is absent (the script installs them into the venv named by `FE10_MODS_PYTHON`, else `build\venv`).
@@ -183,6 +191,20 @@ result by hand: `ppcdiff` reported it.
   game; the Palatino Linotype / Yu Gothic rendering is not compared with the macOS output; `button-icons` was rendered with resvg,
   not cairo (anti-aliasing may differ slightly); texture keys are not compared with the macOS table.
 - [ ] **Standalone packaging**: verify self-contained `dist\Radiant Dawn\` distribution (clean machine test without LLVM-MinGW installed, first-start `gamesetup.cpp` disc extraction with bundled `dtk.exe`, `crashreport.cpp` dialog, `texpack.cpp` ZIP extraction).
+  Packaging: `tools\windows\package.ps1` (options `-BuildDir`, `-OutDir`, `-DtkExe`, `-IncludeMods`) stages
+  `dist\Radiant Dawn\` from an existing build: `fe10_host.exe`, every DLL of the build folder, `dtk.exe`, `LICENSE` and a
+  `README.txt`. No game data goes in; `-IncludeMods` adds `build\mods-out` as `mods-optional` and is for local use only.
+  It also copies the VC++ runtime (`vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`,
+  `msvcp140_atomic_wait.dll`) from System32, app-local: `dtk.exe`, `SDL3.dll`, `dxcompiler.dll`, `dxil.dll` and
+  `webgpu_dawn.dll` import them (`-NoVcRuntime` skips them).
+  First start: until 2026-12-11 the Windows `main` never called `fe10_game_setup` (only the macOS app bundle did), so a
+  dist could not find or extract the game. `host_main.cpp` `winGameSetup` now calls it when there is no command line and
+  either `FE10_DISC` is set or `.\orig\RFEE01\files` is absent (a run from the repository root keeps the old default),
+  then makes the user folder the working folder. Checked 2026-12-11 on the development machine: dist staged by the
+  script, `PATH` reduced to `C:\Windows\System32;C:\Windows`, fresh `FE10_USER_DIR`, `FE10_DISC` = the Rev 1 ISO:
+  the bundled `dtk.exe` extracted the disc (2.81 GB into `<user>\game`), the game ran to `FE10_QUIT_FRAME` 3000,
+  exit 0. Not covered: a machine without LLVM-MinGW or the VC++ redistributable, the interactive picker
+  (`MessageBox` + file dialog), the crash dialog and texture pack install.
 - [ ] **Clean-window shutdown**: check window-close behavior during maps and confirm no dangling WASAPI / D3D12 shutdown crashes.
   Checked 2026-12-11: a real `WM_CLOSE` (D3D12 window, WASAPI on) in a title-screen menu, and `FE10_CLOSE_FRAME`
   (offscreen) on the Prologue map, both print `fe10: window closed` and exit 0 without a crash report. Quitting goes

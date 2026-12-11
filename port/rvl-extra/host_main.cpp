@@ -187,6 +187,28 @@ static void winDefaultDirs(void) {
         }
     }
 }
+
+/* No command line: a developer run from the repository root uses orig/RFEE01/files as before;
+   otherwise (packaged dist\Radiant Dawn\, or FE10_DISC set) gamesetup.cpp finds the game the
+   player chose before, or asks for their own disc image / extracted disc and remembers it.
+   As on macOS, the working folder becomes the user folder, never the (maybe read-only) app
+   folder. Returns the files folder, or nullptr to keep the default. */
+extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir);
+static const char* winGameSetup(void) {
+    const char* disc = getenv("FE10_DISC");
+    std::error_code ec;
+    if ((!disc || !*disc) && std::filesystem::is_directory("orig/RFEE01/files", ec)) return nullptr;
+    static std::string files;
+    char raw[MAX_PATH];
+    DWORD n = GetModuleFileNameA(nullptr, raw, MAX_PATH);
+    std::string exeDir = (n > 0 && n < MAX_PATH) ? std::string(raw, n) : std::string(".\\fe10_host.exe");
+    size_t slash = exeDir.find_last_of("\\/");
+    exeDir = slash == std::string::npos ? std::string(".") : exeDir.substr(0, slash);
+    std::string user = getenv("FE10_USER_DIR") ? getenv("FE10_USER_DIR") : ".";
+    files = fe10_game_setup(user.c_str(), exeDir.c_str());
+    SetCurrentDirectoryA(user.c_str());
+    return files.c_str();
+}
 #endif
 
 int main(int argc, char** argv) {
@@ -210,6 +232,11 @@ int main(int argc, char** argv) {
 #if defined(__APPLE__) && !defined(FE10_IOS)
     if (argc <= 1 || !strncmp(argv[1], "-psn", 4) || !strcmp(argv[1], "-NSDocumentRevisionsDebugMode")) {
         if (const char* f = appBundleSetup()) files = f;
+    }
+#endif
+#ifdef _WIN32
+    if (argc <= 1) {
+        if (const char* f = winGameSetup()) files = f;
     }
 #endif
 #if defined(FE10_IOS)

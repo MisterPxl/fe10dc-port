@@ -4,7 +4,8 @@
  * Mods that load bigger data (battle models on the map: ~300 KB of skinning buffers per unit,
  * docs/port/BATTLE_MODELS.md) run them out; on the Wii the allocator then calls the fatal
  * out-of-memory handler. On the host a failed allocation takes a block from a separate region
- * of the game window instead (0x40000000.., 256 MB, committed on first use), with the same
+ * of the game window instead (0x40000000.., 256 MB, committed on first use; 0x50000000.. on
+ * Windows, where fe10_host.exe itself is linked at 0x40000000), with the same
  * 32-byte block header so callers see a normal block. The header marks it: heap = the region
  * base (no game heap lives there), +0x04 = the game heap it was meant for. fn_80078E24 (free)
  * returns such blocks here; when a game heap is created again at an address (fn_800785FC,
@@ -19,6 +20,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include <psapi.h>
 #else
 #include <sys/mman.h>
 #endif
@@ -35,7 +37,21 @@ void MEMFreeToExpHeap(MEMiHeapHead* heap, void* p);
 }
 
 namespace {
-constexpr uint32_t kLo = 0x40000000u, kSize = 0x10000000u;
+#ifdef _WIN32
+constexpr uint32_t kLo = 0x50000000u;   /* 0x40000000.. holds the .exe image (--image-base) */
+#else
+constexpr uint32_t kLo = 0x40000000u;
+#endif
+constexpr uint32_t kSize = 0x10000000u;
+constexpr uint32_t kMem2ExtLo = 0x94000000u, kMem2ExtSize = 0x04000000u;
+#ifdef _WIN32
+/* Commit a region reserved by fe10_heapover_reserve; reserve it here if that failed. */
+bool winCommit(uint32_t lo, uint32_t size) {
+    void* p = (void*)(fe10_win + lo);
+    return VirtualAlloc(p, size, MEM_COMMIT, PAGE_READWRITE) == p ||
+           VirtualAlloc(p, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == p;
+}
+#endif
 MEMiHeapHead* gHeap;
 std::mutex gMu;   /* game heaps are used from the main and the file loader threads */
 std::unordered_set<uint8_t*> gBlocks;
@@ -52,7 +68,7 @@ static_assert(sizeof(Block) == 0x20, "Block");
 bool init() {
     if (gHeap) return true;
 #ifdef _WIN32
-    if (!VirtualAlloc((void*)(fe10_win + kLo), kSize, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) {
+    if (!winCommit(kLo, kSize)) {
         fprintf(stderr, "fe10: heap overflow region VirtualAlloc failed (%lu)\n", (unsigned long)GetLastError());
         return false;
     }
@@ -152,9 +168,9 @@ extern "C" void fe10_mem2_extend(void* heap) {
     const char* env = getenv("FE10_BATTLE_MODELS");
     bool on = env ? atoi(env) != 0 : fe10_setting_bool("map.battle_models_on_map", 1) != 0;
     if (!on || !heap) return;
-    constexpr uint32_t lo = 0x94000000u, size = 0x04000000u;
+    constexpr uint32_t lo = kMem2ExtLo, size = kMem2ExtSize;
 #ifdef _WIN32
-    if (!VirtualAlloc((void*)(fe10_win + lo), size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) {
+    if (!winCommit(lo, size)) {
         fprintf(stderr, "fe10: MEM2 file cache extension VirtualAlloc failed (%lu)\n", (unsigned long)GetLastError());
         return;
     }
@@ -167,3 +183,33 @@ extern "C" void fe10_mem2_extend(void* heap) {
     fe10_expheap_add((MEMiHeapHead*)heap, FE10_WII(lo), size);
     fprintf(stderr, "fe10: MEM2 file cache +%u MB (battle models on the map)\n", size >> 20);
 }
+
+#ifdef _WIN32
+/* Windows: os_min.cpp maps the game window region by region (FE10_WIN_BASE 0, no 4 GB
+   reservation). The overflow region first sat at 0x40000000, where fe10_host.exe is linked, so
+   committing it failed with ERROR_INVALID_ADDRESS (487) as soon as a mod overflowed a game heap
+   (all four mods of make_mods.ps1 on the Prologue map: exit 3). It now sits at 0x50000000, and
+   both regions are reserved at start (fe10_host_init) so that no later allocation of the process
+   (GPU driver, mod textures) can take them; they are committed on first use. */
+extern "C" void fe10_heapover_reserve(void) {
+    const uint32_t regions[][2] = {{kLo, kSize}, {kMem2ExtLo, kMem2ExtSize}};
+    for (const auto& r : regions) {
+        void* p = (void*)(fe10_win + r[0]);
+        if (VirtualAlloc(p, r[1], MEM_RESERVE, PAGE_NOACCESS) == p) continue;
+        fprintf(stderr, "fe10: cannot reserve %#x..%#x of the game window (%lu); in use:\n", r[0], r[0] + r[1],
+                (unsigned long)GetLastError());
+        for (uintptr_t a = fe10_win + r[0], e = a + r[1]; a < e;) {   /* what holds it */
+            MEMORY_BASIC_INFORMATION mi;
+            if (!VirtualQuery((void*)a, &mi, sizeof mi)) break;
+            if (mi.State != MEM_FREE) {
+                char mod[MAX_PATH] = "";
+                GetMappedFileNameA(GetCurrentProcess(), mi.AllocationBase, mod, sizeof mod);
+                fprintf(stderr, "fe10:   %p..%p alloc %p type %#lx %s\n", mi.BaseAddress,
+                        (void*)((uintptr_t)mi.BaseAddress + mi.RegionSize), mi.AllocationBase,
+                        (unsigned long)mi.Type, mod);
+            }
+            a = (uintptr_t)mi.BaseAddress + mi.RegionSize;
+        }
+    }
+}
+#endif

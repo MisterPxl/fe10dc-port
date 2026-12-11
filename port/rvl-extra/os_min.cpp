@@ -647,6 +647,7 @@ static bool emulateHwWin64(PEXCEPTION_POINTERS ep) {
                (a >= 0xD0000000u && a < 0xD4000000u) ||
                (gpAlign && ((a >= FE10_HOSTMEM_LO && a < FE10_HOSTMEM_HI) ||
                             (a >= 0x40000000u && a < 0x48000000u) ||
+                            (a >= 0x50000000u && a < 0x60000000u) ||   /* heapover.cpp */
                             (a >= 0xA0000000u && a < 0xB0000000u)));
 
     /* NULL + small offset page (reads return 0, writes discarded) */
@@ -1149,6 +1150,7 @@ static struct fe10_fn_ent* sFnByHost;   /* fe10_fn_table sorted by host address 
 static void fe10_locale_init(void);
 #ifdef _WIN32
 static HANDLE sMem1Map, sMem2Map;
+extern "C" void fe10_heapover_reserve(void);   /* heapover.cpp */
 static void winAllocRegion(uint32_t lo, uint32_t hi, const char* label) {
     size_t sz = (size_t)(hi - lo);
     void* want = (void*)(fe10_win + lo);
@@ -1230,6 +1232,7 @@ void fe10_host_init(void) {
     winAllocRegion(FE10_WIDE_LO, FE10_WIDE_HI, "WIDE");
     sMem1Map = winMapMirror(0x80000000u, 0xC0000000u, FE10_MEM1_HI - 0x80000000u, "MEM1");
     sMem2Map = winMapMirror(0x90000000u, 0xD0000000u, FE10_MEM2_HI - 0x90000000u, "MEM2");
+    fe10_heapover_reserve();   /* heapover.cpp: regions committed on first use */
     fe10_locale_init();
 #else
     const uintptr_t G4 = 0x100000000ull;
