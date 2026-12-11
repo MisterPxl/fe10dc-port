@@ -160,7 +160,7 @@ differences (Windows, Prologue map, 2026-12-11). A limit of the dump, not of the
 The harness was checked by changing one level-up
 result by hand: `ppcdiff` reported it.
 
-#### Playing forward with the bot (2026-12-11): blocked in the Prologue's first enemy phase
+#### Playing forward with the bot (2026-12-11)
 
 `tools/port/bot/chapter.py --chapters 3 --turns 20` after `tutno 1`, from a new game (the
 `FE10_AUTOPRESS` of the example above, Dolphin save as `FE10_NAND_TEMPLATE`):
@@ -172,17 +172,45 @@ result by hand: `ppcdiff` reported it.
   written from); a new game on Windows has her at `0x808f4b40` (bot `dump`, unit 9 of the
   Prologue). Not checked whether the default came from a different start (chapter save) or the
   address differs between the platforms.
-- **Open crash**, deterministic (5 runs: `FE10_FAST` on and off, preemption on and off, with and
-  without the bot's above-maximum `heal`): Prologue, turn 1, enemy phase, frame 18854 of the bot
-  run; `EXCEPTION_ILLEGAL_INSTRUCTION` at `0x40160A0C`, one byte before the return address of
-  `call fn_8007E164` in `fn_80074718` (`src/game/rO_80065D64/fn_8006E278.cpp:303`, a window drawn
-  with `fn_8007E154/E174/E164` on the draw context `lbl_804CB5C0`). Execution returns to
-  return address − 1 (`ff b9 05 …` decodes as invalid). The VEH had recovered no fault before
-  (`recovered faults: 0`), so no emulated access is involved; in some runs the preemption
-  trampoline shows in the context only because the hijack landed during the exception dispatch.
-  Last process callback: script `0x803879f8`, fn `0x80177270`. Next: find what writes the
-  return-address slot (hardware watchpoint on `[rsp-8]` at the call, or compare the same frame on
-  macOS: if macOS passes, a Win64 ABI mismatch in a callee of the enemy-phase drawing path).
+- **Fixed: return address overwritten by a visitor's tile coordinates** (Prologue, turn 1, enemy
+  phase, bot frame 18854; deterministic with `FE10_FAST` on and off and preemption on and off).
+  `EXCEPTION_ILLEGAL_INSTRUCTION` at `0x40160A0C`, the last byte of `call fn_8007E164` in
+  `fn_80074718`. That function was not on the stack and the registers did not fit a return from
+  `fn_8007E164`: a function had returned to an address whose two low bytes had been replaced.
+  A hardware write watchpoint on the slot (DR0/DR7 set from a temporary VEH hook, armed by a
+  `RaiseException` from game code on the crashing thread) showed `fn_8016CF78` storing tile
+  coordinates into its low bytes: `fn_8016CB18` builds an `F3` visitor (vtable, unit, filter:
+  3 pointers) on its stack and walks the map with it; the visitor callbacks of `lbl_80387790` /
+  `lbl_803877C0` (`fn_8016CF78`, `fn_8017293C`) take the object as an `FF`, which has `s8 x, y`
+  after the 3 pointers, and write them. On the Wii (12-byte object) the 2 bytes land in stack
+  padding; on Win64 (24-byte object) they landed on `fn_8016CB18`'s return address, which then
+  returned to `0x4016yyxx` (`yy`,`xx` = the last tile visited). `F3` (`fn_8016D070.cpp`) and `F3b`
+  (`fn_8016CDEC.cpp`) now have the two bytes under `TARGET_PC`. Neither the preemption hijack
+  (a ring buffer of hijacks showed none near the slot) nor the VEH emulation was involved. Why
+  macOS did not crash was not checked (arm64 frame layout: probably padding after the object).
+- **Fixed: integer division by zero** (Prologue, turn 3, enemy phase, frame 95105):
+  `fn_80009454` (GActor_CreateTrail) sets the trail list's `x2` to 0 and then runs the inlined
+  trail-colour update, which divides by `x2`. PPC `divw` by 0 gives 0 for a non-negative dividend
+  (no exception; Dolphin does the same), arm64 gives 0 too; x86 `div` raises
+  `EXCEPTION_INT_DIVIDE_BY_ZERO`, so only Windows (and a future Linux x64) crashed. The
+  three compiled copies of the loop (`equiv/fn_80009454.c`, `equiv/fn_80009A2C.c`,
+  `fn_80006CF8.c` `fn_8000987C`) use 0 when `x2` is 0 under `TARGET_PC`. Other divisions with a
+  possibly zero divisor were not swept; the same pattern may exist elsewhere.
+- Debugging method that worked for a corrupted return address: a hardware write watchpoint set
+  through the `CONTEXT` a VEH returns (`ContextFlags |= CONTEXT_DEBUG_REGISTERS`, `Dr0` = the
+  slot, `Dr7` = write, 8 bytes), each `EXCEPTION_SINGLE_STEP` logged with `Rip` and the new value.
+  Debug registers are per thread: arm them from code that runs on the crashing thread.
+- After both fixes: Prologue `vtest` / `btest` unchanged (roll / get / lv / bexp / auto 10,352 /
+  975 / 3,000 / 3,000 / 3,000 calls, setup / sim / full 40 / 400 / 400, 0 differences), and the
+  bot run has no crash up to frame 82,310. **Open, next blocker:** the Prologue goes back to
+  turn 1 after an enemy phase. The bot's phase log shows `side 0 turn 16` then `side 0 turn 1`,
+  the same pair as at the chapter's first load (frame 1587), after the enemy phase of turn 1
+  (frame 23263) and of turn 3 (frame 60809); the second time `chapter.py`'s check stops the run
+  ("game over: turn 1 came back after the enemy phase"). No player unit was dead in the last
+  `dump` (Micaiah 16 HP, enemies at 3 HP from `weaken`), and the bot's player attacks often fail
+  ("no Attack in the menu", "Battle Save: not in the menu"). Not investigated: whether it is a
+  game over (which unit, which condition), a chapter restart the bot's presses trigger, or a port
+  bug. Next: screenshots (`shot`) around frames 18,700–23,300 of the same run.
 
 ### Useful diagnostic environment variables
 - `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.

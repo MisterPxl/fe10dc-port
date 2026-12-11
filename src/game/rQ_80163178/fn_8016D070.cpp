@@ -50,6 +50,16 @@ struct F3 {
     void* vt;
     void* a;
     void* b;
+#if TARGET_PC
+    /* port: the walks of fn_8016CB18 (vtable lbl_80387790) and fn_8017244C (lbl_803877C0) call
+       fn_8016CF78 / fn_8017293C, which take this object as an FF and store the tile they reach
+       in FF::x/y, the 2 bytes after these 3 pointers. On the Wii they land in the caller's stack
+       padding; on Win64 (3 x 8-byte pointers) they landed on fn_8016CB18's return address, which
+       then returned into the middle of an instruction (EXCEPTION_ILLEGAL_INSTRUCTION in the
+       Prologue's first enemy phase, docs/port/WINDOWS.md). Keep room for them. */
+    s8 x;
+    s8 y;
+#endif
     F3(void* v, void* x, void* y) {
         b = y;
         a = x;

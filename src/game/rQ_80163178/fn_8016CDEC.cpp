@@ -148,7 +148,12 @@ BOOL fn_8016EDE8(Filter* f, Unit* u, s16* ox, s16* oy);
 }
 
 
+#if TARGET_PC
+/* port: fn_8016CF78 writes FF::x/y past the 3 pointers (see F3 in fn_8016D070.cpp) */
+struct F3b { void* vt; void* a; void* b; s8 x; s8 y; F3b(void* v, void* x, void* y) { b = y; vt = v; a = x; } };
+#else
 struct F3b { void* vt; void* a; void* b; F3b(void* v, void* x, void* y) { b = y; vt = v; a = x; } };
+#endif
 /* ---- fn_8016CDEC ---- */
 /* from fn_80174C2C.cpp */
 u8 fn_8016CDEC(Unit* u, void* f) {

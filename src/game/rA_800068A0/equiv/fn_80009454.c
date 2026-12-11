@@ -587,7 +587,14 @@ static inline void GActor_SetTrailColorP(GActor* a, const GColor* c) {
     }
     list->color = *c;
     for (i = 0; i < list->count; i++) {
+#if TARGET_PC
+    /* port: GActor_CreateTrail (fn_80009454) sets x2 to 0 and then calls this; PPC divw by 0
+       gives 0 for a non-negative dividend (Dolphin, no trap), x86 idiv raises
+       EXCEPTION_INT_DIVIDE_BY_ZERO (Prologue turn 3 enemy phase, docs/port/WINDOWS.md) */
+        s32 al = a->color.a - (list->x2 ? (a->color.a * i) / list->x2 : 0);
+#else
         s32 al = a->color.a - (a->color.a * i) / list->x2;
+#endif
         al = al * c->a / 255;
         fn_80008F20(list->items[i], al);
         fn_80008F10(list->items[i], c->r, c->g, c->b);

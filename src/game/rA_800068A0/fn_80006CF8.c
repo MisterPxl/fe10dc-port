@@ -1245,7 +1245,12 @@ void fn_8000987C(GActor* a, const GColor* c) {
     }
     list->color = *c;
     for (i = 0; i < list->count; i++) {
+#if TARGET_PC
+    /* port: x2 can be 0 (see fn_80009454): PPC divw by 0 gives 0, x86 traps */
+        s32 al = a->color.a - (list->x2 ? (a->color.a * i) / list->x2 : 0);
+#else
         s32 al = a->color.a - (a->color.a * i) / list->x2;
+#endif
         al = al * c->a / 255;
         fn_80008F20(list->items[i], al);
         fn_80008F10(list->items[i], c->r, c->g, c->b);
