@@ -146,6 +146,7 @@ def main():
     shadow_map, shadow_incs = {}, {}
     win64_abi_inc = ''
     if sys.platform == 'win32':
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python -I drops the script dir
         import win64_abi
         out_dir = os.path.dirname(os.path.abspath(a.out))
         shadow_map, shadow_incs, (nh, ns, ne) = win64_abi.apply_win64_abi(

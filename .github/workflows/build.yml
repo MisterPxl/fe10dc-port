@@ -34,10 +34,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        os: [macos-latest, windows-latest]
         variant: [core, gfx]
         include:
-          - os: macos-14
+          - os: macos-latest
             name: macOS arm64
           - os: windows-latest
             name: Windows x64
