@@ -1,0 +1,28 @@
+# macOS arm64 build check (host-objects.yml, gfx: it builds everything core does). Apart from
+# build.yml because macOS arm64 runners are scarce: the job often waits 15 minutes and fails
+# without having run ("not acquired by Runner"). Such a red run says nothing about the code;
+# look for a real result before an upstream PR.
+name: build-macos
+on:
+  push:
+    # files macOS does not build: Windows-only tools, docs, the other workflows
+    paths-ignore:
+      - "tools/windows/**"
+      - "docs/**"
+      - "**.md"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/game-data-guard.yml"
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos:
+    name: macOS arm64
+    uses: ./.github/workflows/host-objects.yml
+    with:
+      os: macos-15
+      variant: gfx
