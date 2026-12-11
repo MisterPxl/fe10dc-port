@@ -25,7 +25,8 @@ Files that differ only in their extension (window/butai.cms and window/butai.tpl
 extension ("window_butai.cms_4.png"), or their upscaled images would overwrite each other.
 
 Usage: texkeys.py [--files DIR] OUT.tsv [prefix ...]
-Needs a C compiler (builds a tiny XXH64 helper from Aurora's vendored xxhash.h).
+Needs the `xxhash` Python package (pip, BSD-2), else a C compiler (builds a tiny XXH64 helper
+from Aurora's vendored xxhash.h).
 """
 import ctypes
 import os
@@ -70,10 +71,16 @@ def _xxh_lib():
 
 
 _lib = None
+try:
+    import xxhash as _xxhash   # pip install xxhash: same XXH64 (seed 0), no compiler needed (Windows)
+except ImportError:
+    _xxhash = None
 
 
 def xxh64(b):
     global _lib
+    if _xxhash is not None:
+        return _xxhash.xxh64_intdigest(bytes(b))
     if _lib is None:
         _lib = _xxh_lib()
     return _lib.fe10_xxh64(bytes(b), len(b))
@@ -146,7 +153,7 @@ def main(argv):
     tpls = []
     rels = []
     for label, raw in _iter_tpls(files):
-        rel = os.path.relpath(label, files)
+        rel = os.path.relpath(label, files).replace(os.sep, "/")
         rels.append(rel)
         if prefixes and not rel.startswith(tuple(prefixes)):
             continue

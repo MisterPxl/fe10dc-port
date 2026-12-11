@@ -20,6 +20,7 @@ layout squeezed to 18x24 cells for the game's 16:9 mode. Mapping: mapping.tsv (W
 controller position) and styles.tsv (position -> glyph per style) next to this file.
 
 Needs Pillow and cairosvg (cairo from Homebrew: DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib).
+Where cairo is not available (Windows), the resvg_py package (pip, wraps resvg, MPL-2.0) is used instead.
 No game data is stored in the repo; everything game-derived is written to --out only.
 """
 import argparse
@@ -29,7 +30,11 @@ import os
 import shutil
 import sys
 
-import cairosvg
+try:
+    import cairosvg
+except (ImportError, OSError):  # no native cairo (e.g. Windows): use resvg
+    cairosvg = None
+    import resvg_py
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -68,7 +73,10 @@ def read_styles():
 
 
 def render_svg(path, size):
-    png = cairosvg.svg2png(url=path, output_width=size, output_height=size)
+    if cairosvg:
+        png = cairosvg.svg2png(url=path, output_width=size, output_height=size)
+    else:
+        png = bytes(resvg_py.svg_to_bytes(svg_path=path, width=size, height=size))
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 

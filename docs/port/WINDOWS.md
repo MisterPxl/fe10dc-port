@@ -150,12 +150,14 @@ player and 11 enemy units):
 |---|---|---|
 | `vtest`: roll / get / lv / bexp / auto | 10,352 / 975 / 3,000 / 3,000 / 3,000 | 0 |
 | `btest`: setup / sim / full (40 pairs) | 40 / 400 / 400 | 0 |
-| `tabledump` vs. `FE10Data.cms` | 31,701 fields | 12 (see below) |
+| `tabledump` vs. `FE10Data.cms` | 31,701 fields | 0 |
 
-The 12 table differences are the Japanese names of the laguz classes (`JID_BEASTTRIBE_*`,
-`JID_BIRDTRIBE_*`, `JID_DRAGONTRIBE_*`): they contain a space, and `str()` in
-`port/rvl-extra/verify_tables.cpp` rejects strings with a space, so the dump writes no value.
-This is a limit of the dump, not of the port. The harness was checked by changing one level-up
+The first run showed 12 table differences: the Japanese names of the laguz classes
+(`JID_BEASTTRIBE_*`, `JID_BIRDTRIBE_*`, `JID_DRAGONTRIBE_*`) contain a space, and `str()` in
+`port/rvl-extra/verify_tables.cpp` rejected strings with a space (the dump is space-separated).
+The dump now writes spaces as `%20` (and `%` as `%25`) and `tables.py` decodes them: 0
+differences (Windows, Prologue map, 2026-12-11). A limit of the dump, not of the port.
+The harness was checked by changing one level-up
 result by hand: `ppcdiff` reported it.
 
 ### Useful diagnostic environment variables
@@ -171,7 +173,19 @@ result by hand: `ppcdiff` reported it.
 
 - [ ] **End-to-end interactive playtest** across Parts I–IV (menus, battle animations, THP cutscenes, base conversations, shops, convoy, save/load, rewind, mod menu, HD texture packs, mouse + Xbox/PlayStation/Switch controllers).
 - [ ] **Broaden `oracle.py` & `ppcdiff.py` sweeps** on Windows across additional chapters (1-2 chests, 1-5 enemy phase, Part II–IV base saves, Endgame) to confirm zero remaining Win64 ABI / `r3->rax` mismatches.
-- [ ] **Enhancement mod scripts on Windows**: test/adapt `tools/mods/` (`sharp-font`, `button-icons`, `refined-props`, `battle-models`) with Windows font paths / TeX Gyre Pagella fallback.
+- [~] **Enhancement mod scripts on Windows**: `tools\windows\make_mods.ps1` (options mirror `tools/macos/make_mods.sh`:
+  `-Files -Out -Only -Font -Python -VenvOnly`; output default `%APPDATA%\Radiant Dawn\mods`, the folder the host reads)
+  generates `sharp-font`, `button-icons`, `refined-props` and `battle-models` from `orig\RFEE01\files` (2026-12-11).
+  Latin font: Palatino Linotype (`pala.ttf`/`palab.ttf`), else TeX Gyre Pagella downloaded from CTAN; Japanese: Yu Gothic,
+  else Meiryo, else MS Gothic. Python needs Pillow, numpy, `xxhash` (replaces the macOS C-compiler helper) and `resvg_py`
+  when cairo is absent (the script installs them into the venv named by `FE10_MODS_PYTHON`, else `build\venv`).
+  Limits: this checks that the files are *generated* (sizes, `mod.ini`, texture keys), not that they look right or load in
+  game; the Palatino Linotype / Yu Gothic rendering is not compared with the macOS output; `button-icons` was rendered with resvg,
+  not cairo (anti-aliasing may differ slightly); texture keys are not compared with the macOS table.
 - [ ] **Standalone packaging**: verify self-contained `dist\Radiant Dawn\` distribution (clean machine test without LLVM-MinGW installed, first-start `gamesetup.cpp` disc extraction with bundled `dtk.exe`, `crashreport.cpp` dialog, `texpack.cpp` ZIP extraction).
 - [ ] **Clean-window shutdown**: check window-close behavior during maps and confirm no dangling WASAPI / D3D12 shutdown crashes.
+  Checked 2026-12-11: a real `WM_CLOSE` (D3D12 window, WASAPI on) in a title-screen menu, and `FE10_CLOSE_FRAME`
+  (offscreen) on the Prologue map, both print `fe10: window closed` and exit 0 without a crash report. Quitting goes
+  through `quitClean()` in `port/rvl-extra/os_rvl.cpp` (take the CPU, stop the sound output, `_exit`), so D3D12 is
+  never torn down. Still open: a real close on a map, during a battle animation, and while a save is written.
 - [ ] **macOS regression check**: verify `tools/macos/build.sh` and `tools/port/ppcheck.py` remain 100% green before opening an upstream PR to `Cenzo239/fe10dc-port`.

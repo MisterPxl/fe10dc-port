@@ -166,6 +166,8 @@ try {
         }
     }
     Write-Host "== Done: $(Join-Path $StageDir 'fe10_host.exe')"
+    Write-Host "Optional enhancement mods (sharp font, button icons, battle models, round props):"
+    Write-Host "  .\tools\windows\make_mods.ps1"
 } finally {
     Pop-Location
 }

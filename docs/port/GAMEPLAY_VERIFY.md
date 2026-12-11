@@ -11,7 +11,7 @@ Branch port-verify. Goal: the native port plays exactly like the Wii original.
 ## Results
 | Check | Sample | Result |
 |---|---|---|
-| FE10Data persons/classes/items/skills | 461/171/296/142 records, 31,688 fields | equal |
+| FE10Data persons/classes/items/skills | 461/171/296/142 records, 31,701 fields (2026-12-11, JP names with a space now dumped) | equal |
 | level-up roll fn_8006D2C8 | 16,504 calls | identical |
 | level-up fn_8006D380 / BEXP fn_8006D790 | ch1_5 7 units x200, endgame 94 units x100 | identical (37,600 calls) |
 | auto-level fn_8011F70C | 10,800 calls | identical |

@@ -32,9 +32,9 @@ def main(argv):
     files = os.path.realpath(files)
     os.makedirs(out, exist_ok=True)
     n = skipped = 0
-    stems = png_stems([os.path.relpath(label, files) for label, _raw in _iter_tpls(files)])
+    stems = png_stems([os.path.relpath(label, files).replace(os.sep, "/") for label, _raw in _iter_tpls(files)])
     for label, raw in _iter_tpls(files):
-        rel = os.path.relpath(label, files)
+        rel = os.path.relpath(label, files).replace(os.sep, "/")
         if rel.startswith("Fonts/") or (prefixes and not rel.startswith(prefixes)):
             continue
         try:

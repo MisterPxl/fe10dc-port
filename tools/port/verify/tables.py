@@ -30,7 +30,7 @@ def load_dump(path):
         refs = {}
         for r in parts[4:]:
             o, v = r.split("=", 1)
-            refs[int(o, 16)] = v
+            refs[int(o, 16)] = v.replace("%20", " ").replace("%25", "%")   # verify_tables.cpp str()
         tabs[tag][idx] = (bytes.fromhex(hexs), refs)
     return tabs
 

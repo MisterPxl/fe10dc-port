@@ -40,13 +40,18 @@ std::string str(uint32_t a) {
     if (!inWin(a)) return "";
     const uint8_t* p = (const uint8_t*)FE10_WII(a);
     std::string s;
+    size_t n = 0;
     for (int i = 0; i < 64; i++) {
         uint8_t c = p[i];
         if (!c) break;
-        if (c < 0x20 || c == '|' || c == ' ' ) return "";
-        s += (char)c;
+        if (c < 0x20 || c == '|') return "";
+        /* the dump is space-separated: escape spaces (JP laguz class names have one) */
+        if (c == ' ') s += "%20";
+        else if (c == '%') s += "%25";
+        else s += (char)c;
+        n++;
     }
-    return s.size() >= 2 && strlen((const char*)p) == s.size() ? s : "";
+    return n >= 2 && strlen((const char*)p) == n ? s : "";
 }
 uint32_t nat(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
 /* a record of one of the tables: its ID string (first word, native or file form) */

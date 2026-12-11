@@ -1,0 +1,146 @@
+# Build checks that need no game data. CI has no disc files (no orig/RFEE01, no main.dol), so it
+# cannot run the DOL split, tools/port/gen_data.py or host_link.py (they read main.dol and the
+# dtk asm split) and therefore cannot link or run fe10_host. What it can do, on macOS arm64 and
+# Windows x64:
+#   core: compile every src/game file with the host flags (tools/port/host_sources.py, also the
+#         Windows ABI shims), then build the object libraries fe10_game_all, fe10_host_rt and
+#         fe10_host_sdk of port/CMakeLists.txt (everything fe10_host is made of, minus Aurora)
+#   gfx:  the same plus Aurora at the pinned commit with port/aurora-patches, so fe10_gfx and the
+#         Aurora libraries compile too
+# plus ppcheck (tools/port/ppcheck.py) on pull requests: host-only edits must not change what
+# MWCC compiles. Playability and match with the original (ppcdiff, oracle) stay local checks.
+name: build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # keep in sync with tools/windows/build.ps1 and tools/macos/build.sh
+  AURORA_URL: https://github.com/encounter/aurora.git
+  AURORA_COMMIT: f77492f74b0a81895511220bafa6bdc7e8bb9734
+  LLVM_MINGW_TAG: "20261202"
+jobs:
+  host:
+    name: ${{ matrix.name }} (${{ matrix.variant }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+        variant: [core, gfx]
+        include:
+          - os: macos-14
+            name: macOS arm64
+          - os: windows-latest
+            name: Windows x64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake ninja pkg-config
+          if [ "${{ matrix.variant }}" = gfx ]; then
+            brew install sdl3 libpng freetype zstd abseil cairo
+          fi
+      - name: Tools (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python -m pip install cmake ninja
+          url="https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_TAG}/llvm-mingw-${LLVM_MINGW_TAG}-ucrt-x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/llvm-mingw.zip" "$url"
+          7z x -y -o"$RUNNER_TEMP" "$RUNNER_TEMP/llvm-mingw.zip" >/dev/null
+          echo "$(cygpath -w "$RUNNER_TEMP/llvm-mingw-${LLVM_MINGW_TAG}-ucrt-x86_64/bin")" >> "$GITHUB_PATH"
+      - name: Toolchain versions
+        run: |
+          clang --version
+          cmake --version
+          ninja --version
+          python --version
+      - name: Aurora checkout and patches
+        if: matrix.variant == 'gfx'
+        run: |
+          mkdir -p deps/aurora
+          git -C deps/aurora init -q
+          git -C deps/aurora remote add origin "$AURORA_URL"
+          git -C deps/aurora fetch -q --depth 1 origin "$AURORA_COMMIT"
+          git -C deps/aurora checkout -q --force "$AURORA_COMMIT"
+          for p in port/aurora-patches/*.patch; do
+            git -C deps/aurora apply "$GITHUB_WORKSPACE/$p"
+            echo "applied $(basename "$p")"
+          done
+      - name: Cache Aurora dependencies
+        if: matrix.variant == 'gfx'
+        uses: actions/cache@v4
+        with:
+          path: build/ci-deps
+          key: aurora-deps-${{ runner.os }}-${{ env.AURORA_COMMIT }}-${{ hashFiles('port/aurora-patches/*.patch') }}
+      - name: Compile check of src/game (host_sources.py)
+        run: |
+          ROOT="$PWD"; [ "$RUNNER_OS" = Windows ] && ROOT="$(cygpath -m "$PWD")"
+          mkdir -p "build/ci-${{ matrix.variant }}"
+          python -I tools/port/host_sources.py --out "$ROOT/build/ci-${{ matrix.variant }}/sources.cmake" -j 4
+          grep -c '^  "' "build/ci-${{ matrix.variant }}/sources.cmake" || true
+      - name: Configure
+        run: |
+          ROOT="$PWD"; [ "$RUNNER_OS" = Windows ] && ROOT="$(cygpath -m "$PWD")"
+          B="build/ci-${{ matrix.variant }}"
+          args=(-S port -B "$B" -G Ninja -DFE10_HOST=ON "-DFE10_HOST_SOURCES_FILE=$ROOT/$B/sources.cmake")
+          if [ "$RUNNER_OS" = Windows ]; then
+            args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
+          fi
+          if [ "${{ matrix.variant }}" = gfx ]; then
+            args+=("-DFE10_AURORA_DIR=$ROOT/deps/aurora" "-DFE10_AURORA_FETCHCONTENT_DIR=$ROOT/build/ci-deps")
+          fi
+          cmake "${args[@]}"
+      - name: Build object libraries (no link)
+        run: |
+          B="build/ci-${{ matrix.variant }}"
+          targets="fe10_game_all fe10_host_rt fe10_host_sdk"
+          if [ "${{ matrix.variant }}" = gfx ]; then targets="$targets fe10_gfx"; fi
+          ninja -C "$B" -k 0 $targets
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.os }}-${{ matrix.variant }}
+          path: |
+            build/ci-${{ matrix.variant }}/.ninja_log
+            build/ci-${{ matrix.variant }}/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci-${{ matrix.variant }}/sources.cmake
+          if-no-files-found: ignore
+
+  ppcheck:
+    # Host-only edits must not change the preprocessed MWCC token streams of src/game. HEAD is
+    # moved to the base commit (the work tree stays at the change), which is what ppcheck.py
+    # compares against by default.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ppcheck against the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          clang --version | head -1
+          git reset -q --mixed "$BASE_SHA"
+          git diff --stat HEAD -- src/game | tail -1
+          python tools/port/ppcheck.py -v
