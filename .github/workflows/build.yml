@@ -41,6 +41,11 @@ jobs:
             name: macOS arm64
           - os: windows-latest
             name: Windows x64
+        # gfx builds everything core does; macOS arm64 runners are scarce (jobs time out in
+        # the queue), so macOS runs gfx only
+        exclude:
+          - os: macos-latest
+            variant: core
     steps:
       - uses: actions/checkout@v4
         with:
