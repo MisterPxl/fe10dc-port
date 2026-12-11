@@ -359,6 +359,7 @@ static bool prepCheck() {   /* battle preparations (Choose Units ... Save|Fight)
 }
 #undef SH
 static int gChapterSerial = -1;
+static int gActTurn = -1;   /* turn counter at the last act of this player phase (-1: no act since nextturn) */
 static bool baseJump() {
     bool base = false, save = false;
     for (auto& m : gMenu) { if (m == "Library") base = true; if (m == "Save") save = true; }
@@ -377,10 +378,12 @@ void actStep(const Cmd& c) {
     static int ph, origX, origY, tIdx, menuSerial0, waitMenu;
     static size_t ci;
     static std::vector<std::pair<int, int>> cand;
-    const bool go = c.op == "goto";   /* goto U X Y: walk unit U toward tile X,Y (Seize when the menu offers it) */
+    const bool go = c.op == "goto";   /* goto U X Y: walk unit U toward tile X,Y (Seize / Arrive when the menu offers it) */
     static bool stay;   /* no enemy left: the unit just waits */
     int me = (int)c.a, rmin = c.b > 0 ? (int)c.b : 1, rmax = c.c > 0 ? (int)c.c : rmin;
     if (go) rmin = rmax = 99;
+    if (go && c.f && lbl_803CAB38[0x10] != c.f) { next(); return; }   /* goto U X Y PERSON MINHP CHAPTER: only in that chapter (GameData +0x10) */
+    const bool hold = !go && c.f > 0;
     uint8_t* u = unitPtr(me);
     if (gStepFrames == 1) ph = 0;
     if (!u || !*(uint32_t*)(u + 0xEC) || unitSide(u) != 0 || (*(uint32_t*)(u + 0x10C) & 0x4010) || (go && c.d && *(uint32_t*)(u + 0xEC) != (uint32_t)c.d)) {   /* goto U X Y PERSON: only while U is that person (chapter changed) */
@@ -446,7 +449,7 @@ void actStep(const Cmd& c) {
             if (c.d > 0 && i == c.d) continue;   /* act U RMIN RMAX AVOID: leave that unit to the others */
             if (gUnreach.count(me * 1000 + i)) continue;   /* this unit cannot get there */
             int d = dist(ux, uy, (int8_t)v[0x102], (int8_t)v[0x103]);
-            if (c.f <= 0) {   /* by walking cost; enemies with no path (closed rooms) last */
+            if (!hold) {   /* by walking cost; enemies with no path (closed rooms) last */
                 std::vector<int> P;
                 pathField((int8_t)v[0x102], (int8_t)v[0x103], unitSide(u), P, true);
                 int pc = P[ux + uy * 64];
@@ -491,7 +494,7 @@ void actStep(const Cmd& c) {
                     else if (!(x == ux && y == uy)) app.push_back({x, y});
                 }
         };
-        if (c.f > 0) {   /* HOLD: attack the nearest enemy reachable this turn, else stay */
+        if (hold) {   /* HOLD: attack the nearest enemy reachable this turn, else stay */
             std::vector<std::pair<int, int>> foes;
             for (int i = 1; i <= 0xFE; i++) {
                 uint8_t* v = unitPtr(i);
@@ -518,7 +521,7 @@ void actStep(const Cmd& c) {
         }
         uint8_t* t = (go || stay) ? nullptr : unitPtr(tIdx);
         int tx = go ? (int)c.b : stay ? ux : (int8_t)t[0x102], ty = go ? (int)c.c : stay ? uy : (int8_t)t[0x103];
-        if (c.f <= 0) scan(tx, ty);
+        if (!hold) scan(tx, ty);
         std::sort(cand.begin(), cand.end(), [&](auto& a, auto& b) { return dist(a.first, a.second, ux, uy) < dist(b.first, b.second, ux, uy); });
         std::vector<int> D;
         pathField(tx, ty, unitSide(u), D, true);
@@ -612,9 +615,9 @@ void actStep(const Cmd& c) {
         for (size_t i = 0; i < gMenu.size(); i++) {
             if (gMenu[i] == "Attack") ai = (int)i;
             if (gMenu[i] == "Wait") wi = (int)i;
-            if (gMenu[i] == "Seize") si = (int)i;
+            if (gMenu[i] == "Seize" || gMenu[i] == "Arrive" || gMenu[i] == "Escape") si = (int)i;   /* C0102 (1-1): Micaiah arrives */
         }
-        if (si >= 0 && !att) { fprintf(stderr, "fe10-bot: act %d: Seize at %d,%d\n", me, ux, uy); wi = si; }
+        if (si >= 0 && !att) { fprintf(stderr, "fe10-bot: act %d: %s at %d,%d\n", me, gMenu[si].c_str(), ux, uy); wi = si; }
         if (att && ai < 0) {   /* not attackable from here after all: back to move mode, next tile */
             fprintf(stderr, "fe10-bot: act %d: no Attack in the menu at %d,%d, next tile\n", me, ux, uy);
             static int noAttShots;
@@ -704,6 +707,7 @@ void step() {
     gStepFrames++;
     if ((c.op == "act" || c.op == "goto" || (c.op == "pick" && c.a)) && gQueue.empty() && (baseJump() || prepCheck())) return;   /* preparations that showed up late */   /* the map ended while the turn script ran (Part 3 opens in the base) */
     if (c.op == "act" || c.op == "goto") {
+        if (gStepFrames == 1 && phaseSide() == 0) gActTurn = *(uint16_t*)(lbl_803CAB38 + 0x12);
         /* watchdog: an event (talk, cut scene) can hold the act; OK through it, give up after a while */
         if (gStepFrames > 8000 && gStepFrames % 150 == 0) press(0x100, 4);
         if (gStepFrames > 30000) { fprintf(stderr, "fe10-bot: act %lld: stuck, skipped (frame %d)\n", c.a, gFrame); gQueue.clear(); next(); return; }
@@ -938,7 +942,7 @@ void step() {
         if (baseJump() || prepCheck()) return;
         static int startTurn, sawOther;
         int turn = *(uint16_t*)(lbl_803CAB38 + 0x12);
-        if (gStepFrames == 1) startTurn = turn, sawOther = 0;
+        if (gStepFrames == 1) startTurn = gActTurn >= 0 ? gActTurn : turn, sawOther = 0, gActTurn = -1;   /* the turn may have ended during the acts */
         if (phaseSide() != 0) sawOther = 1;
         else if (sawOther && turn == startTurn && *(uint16_t*)(lbl_803CAB38 + 0x12) != 0) {
             /* the other phases ran and the player phase came back with the same turn: a game over
@@ -1126,6 +1130,14 @@ void step() {
            an entry WORD, move down to it and press OK */
         static int idx, at, serial0, fx, fy, pressed;
         std::string word = c.a ? c.text.substr(c.text.find(' ') + 1) : c.text;   /* may contain spaces (Battle Save) */
+        if (c.a == 0x800 && word == "End" && gActTurn >= 0 && gQueue.empty()
+            && (phaseSide() != 0 || *(uint16_t*)(lbl_803CAB38 + 0x12) != gActTurn)) {
+            /* the turn ended by itself after the last unit acted: do not wait for the next player phase
+               and end that one too (it would run without `heal` and without moves) */
+            fprintf(stderr, "fe10-bot: pick End: turn %d already ended (frame %d)\n", gActTurn, gFrame);
+            next();
+            return;
+        }
         if (gStepFrames == 1) {
             idx = -1, at = 0, serial0 = gMenuSerial, pressed = 0, fx = -1;
             /* the map menu opens on an empty tile only: on a unit (Part 2 maps start with the cursor on one)
@@ -1150,6 +1162,14 @@ void step() {
             if (gMenuSerial != serial0 || !c.a)
                 for (size_t k = 0; k < gMenu.size(); k++) if (gMenu[k] == word) idx = (int)k;
             if (idx < 0) {
+                if (gMenuSerial != serial0 && word == "Battle Save" && !gMenu.empty() && gMenu.back() == "End") {
+                    /* the map menu is open and has no such entry: Hard mode has no Battle Save */
+                    fprintf(stderr, "fe10-bot: pick Battle Save: the map menu has none (Hard mode)\n");
+                    queue(0x200, 4, 60);
+                    next();
+                    while (gPc < gCmds.size() && (gCmds[gPc].op == "press" || gCmds[gPc].op == "wait" || gCmds[gPc].op == "shot")) gPc++;   /* the prompt's answers */
+                    return;
+                }
                 if (gStepFrames > at + 300) {
                     /* an animation or a unit menu was in the way: close it and try again a few times */
                     static size_t retryPc = (size_t)-1; static int retries;
@@ -1280,7 +1300,7 @@ uint32_t fe10_bot_buttons(int frame, uint32_t* trig) {
             static int lastSide = -1, lastTurn = -1;
             int side = phaseSide(), turn = lbl_803CAB38[0x12];
             if (side != lastSide || turn != lastTurn) {
-                fprintf(stderr, "fe10-bot: phase side %d turn %d (frame %d)\n", side, turn, frame);
+                fprintf(stderr, "fe10-bot: phase side %d turn %d (frame %d) chapter %d\n", side, turn, frame, lbl_803CAB38[0x10]);
                 lastSide = side, lastTurn = turn;
             }
         }

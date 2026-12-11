@@ -1003,6 +1003,55 @@ static bool emulateHwWin64(PEXCEPTION_POINTERS ep) {
     return false;
 }
 
+/* Integer division by 0 in game code. PPC divw / divwu do not trap: the quotient is 0, or -1 for a
+   negative signed dividend (from memory of Dolphin's divwx, not checked), and the game's remainder (a - q * b) is a. arm64
+   returns 0. x86 raises #DE, so give the PPC result and go on; each site is logged once. Only for
+   code of this executable: a division by 0 in a DLL is not the game's. */
+static bool emulateDivByZero(PEXCEPTION_POINTERS ep) {
+    CONTEXT* ctx = ep->ContextRecord;
+    static uintptr_t lo, hi;
+    if (!hi) {
+        lo = (uintptr_t)GetModuleHandleW(NULL);
+        const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(lo + ((const IMAGE_DOS_HEADER*)lo)->e_lfanew);
+        hi = lo + nt->OptionalHeader.SizeOfImage;
+    }
+    if (ctx->Rip < lo || ctx->Rip >= hi) return false;
+    ZydisDecodedInstruction in;
+    ZydisDecodedOperand ops[ZYDIS_MAX_OPERAND_COUNT];
+    if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&sZydisDecoder, (const void*)ctx->Rip, 15, &in, ops))) return false;
+    if (in.mnemonic != ZYDIS_MNEMONIC_DIV && in.mnemonic != ZYDIS_MNEMONIC_IDIV) return false;
+    const unsigned bits = ops[0].size;   /* the divisor; the dividend is twice as wide (ax, dx:ax, edx:eax, rdx:rax) */
+    const bool sgn = in.mnemonic == ZYDIS_MNEMONIC_IDIV;
+    uint64_t& ax = *(uint64_t*)&ctx->Rax;
+    uint64_t& dx = *(uint64_t*)&ctx->Rdx;
+    if (bits == 8) {
+        const uint64_t q = sgn && (ax & 0x8000) ? 0xFF : 0;
+        ax = (ax & ~0xFFFFull) | (ax & 0xFF) << 8 | q;   /* ah = remainder, al = quotient */
+    } else if (bits == 16 || bits == 32 || bits == 64) {
+        const uint64_t mask = bits == 64 ? ~0ull : (1ull << bits) - 1;
+        const uint64_t keep = bits == 16 ? ~mask : 0;   /* 32-bit results clear the upper half */
+        const uint64_t q = sgn && (dx >> (bits - 1) & 1) ? mask : 0, rem = ax & mask;
+        ax = (ax & keep) | q;
+        dx = (dx & keep) | rem;
+    } else {
+        return false;
+    }
+    static uintptr_t seen[64];
+    static unsigned nSeen;
+    bool known = false;
+    for (unsigned i = 0; i < nSeen; i++) known |= seen[i] == ctx->Rip;
+    if (!known && nSeen < 64) {
+        seen[nSeen++] = ctx->Rip;
+        char sym[256];
+        uintptr_t disp = 0;
+        winLookupSym(ctx->Rip, sym, sizeof sym, &disp);
+        fprintf(stderr, "fe10: integer division by 0 at %#llx %s+%#llx: PPC result used (reported once)\n",
+                (unsigned long long)ctx->Rip, sym, (unsigned long long)disp);
+    }
+    ctx->Rip += in.length;
+    return true;
+}
+
 static LONG CALLBACK vehHandler(PEXCEPTION_POINTERS ep) {
     if (!ep || !ep->ExceptionRecord || !ep->ContextRecord) return EXCEPTION_CONTINUE_SEARCH;
     EXCEPTION_RECORD* er = ep->ExceptionRecord;
@@ -1023,6 +1072,7 @@ static LONG CALLBACK vehHandler(PEXCEPTION_POINTERS ep) {
             return EXCEPTION_CONTINUE_SEARCH;
     }
 
+    if (code == EXCEPTION_INT_DIVIDE_BY_ZERO && emulateDivByZero(ep)) return EXCEPTION_CONTINUE_EXECUTION;
     if (code == EXCEPTION_ACCESS_VIOLATION) {
         if (emulateHwWin64(ep)) {
             static unsigned long nHw;

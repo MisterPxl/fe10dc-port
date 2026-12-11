@@ -428,6 +428,47 @@ def _classify_param_list_widths(args_str):
     return out, variadic
 
 
+_MACRO_RE = re.compile(
+    r'(?m)^[ \t]*#[ \t]*define[ \t]+(?P<name>[A-Za-z_]\w*)\((?P<params>[^)\n]*)\)(?P<body>[^\n]*)'
+)
+
+
+def _expand_def_macros(clean):
+    """Text of the function definitions made by macros of this file, such as `WRAP(fn_800CC8AC, 2)`.
+
+    _DEF_RE cannot see them, so callers that declared another float/int order were left alone.
+    """
+    out = []
+    clean = re.sub(r'\\\r?\n', '\x01', clean)   # one line per macro; \x01 stands for the continuation
+    for m in _MACRO_RE.finditer(clean):
+        body = m.group('body').replace('\x01', '\n')
+        if '{' not in body:
+            continue
+        params = [x.strip() for x in m.group('params').split(',')]
+        for c in re.finditer(r'(?m)^[ \t]*' + m.group('name') + r'\((?P<args>[^()\n]*)\)', clean[m.end():]):
+            args = [x.strip() for x in c.group('args').split(',')]
+            if len(args) != len(params):
+                continue
+            sub = dict(zip(params, args))
+            text = re.sub(r'[A-Za-z_]\w*', lambda t: sub.get(t.group(0), t.group(0)), body)
+            # `fn_##addr`: the pasted name may carry the argument glued to ## only after substitution
+            text = re.sub(r'[ \t]*##[ \t]*', '', text)
+            if 'fn_80' in text:
+                out.append(text)
+    return '\n'.join(out)
+
+
+def _classify_def(args_str):
+    """Signature of a definition, float-only and int-only ones included: a caller that declares an
+    extra argument in front of them (`fn_80006D00(void*, f32)` for a `(f32)` function) is off by a slot."""
+    _, sig = _classify_param_list(args_str)
+    if sig:
+        return sig
+    parts = [p for p in _split_params(args_str.strip()) if p.strip() and p.strip() != 'void']
+    kinds = [_classify_param(p) for p in parts]
+    return ''.join(kinds) if kinds and None not in kinds else ''
+
+
 def collect_canonical(root, rel_files):
     """Collect canonical I/F/D signatures and integer param widths from SDK table and game defs."""
     canonical = dict(SDK_CANONICAL)
@@ -447,14 +488,14 @@ def collect_canonical(root, rel_files):
         active = _active_lines(text)
         masked = _mask_inactive_preserve_offsets(text, active)
         clean = _strip_comments_preserve_lines(masked)
-        for m in _DEF_RE.finditer(clean):
+        for m in list(_DEF_RE.finditer(clean)) + list(_DEF_RE.finditer(_expand_def_macros(clean))):
             sym = m.group('sym')
             ret = m.group('ret')
             if not _valid_ret(ret):
                 continue
             defined_in.setdefault(sym, set()).add(rel)
             pr = _kind_prio(rel)
-            _, sig = _classify_param_list(m.group('args'))
+            sig = _classify_def(m.group('args'))
             if sig and (sym not in prio or pr < prio[sym]):
                 canonical[sym] = sig
                 prio[sym] = pr
@@ -514,7 +555,9 @@ def _build_shim(sym, ret, decl_params, canon_sig, is_cpp, orig_text, next_line, 
         if src_idx is None:
             call_args.append('0' if ck == 'I' else '0.0f')
         elif ck == 'I':
-            call_args.append(f'fe10_abi_i({param_names[src_idx]})')
+            # a reference is an address: fe10_abi_i(x) would pass the content of a small struct
+            ref = re.search(r'&\s*(?:[A-Za-z_]\w*)?\s*$', named_decls[src_idx]) is not None
+            call_args.append(f'fe10_abi_i({"&" if ref else ""}{param_names[src_idx]})')
         elif ck == 'D':
             call_args.append(f'(double)({param_names[src_idx]})')
         else:

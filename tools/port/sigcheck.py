@@ -116,6 +116,9 @@ COMMON = ["-fsyntax-only", "-fms-extensions", "-fms-compatibility", "-include", 
           "-Wno-implicit-function-declaration", "-Wno-return-type", "-Wno-main-return-type",
           "-Wno-pointer-sign", "-Wno-register", "-fno-strict-aliasing", "-fwrapv",
           "-fno-exceptions", "-w", "-ferror-limit=0"]
+if sys.platform == "win32":
+    # as in host_sources.py: -fms-compatibility clears __GNUC__, which breaks MinGW's <vadefs.h>
+    COMMON.append("-fgnuc-version=4.2.1")
 DUMP = ["-Xclang", "-ast-dump", "-Xclang", "-ast-dump-filter=_8", "-Xclang",
         "-ast-dump-decl-types", "-Xclang", "-fdump-record-layouts-complete"]
 JDUMP = ["-Xclang", "-ast-dump=json", "-Xclang", "-ast-dump-filter=_8"]

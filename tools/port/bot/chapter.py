@@ -15,7 +15,7 @@ import argparse
 ap = argparse.ArgumentParser()
 ap.add_argument('--base', action='store_true')
 ap.add_argument('--chapters', type=int, default=1)
-ap.add_argument('--goto', default='', help='"U X Y": walk unit U to the Seize tile X,Y each turn (C01xx event[location ...] gf_complete)')
+ap.add_argument('--goto', default='', help='"U X Y [PERSON [MINHP [CHAPTER]]];...": walk unit U to the Seize / Arrive tile X,Y each turn (C01xx event[location ...] gf_complete); CHAPTER: only in that chapter id (C0102 = 1-1 = 2)')
 ap.add_argument('--turns', type=int, default=40)   # chapters can follow each other without a base: the loop just goes on
 ap.add_argument('--weaken', type=int, default=3)
 ap.add_argument('--winafter', type=int, default=0, help='test shortcut: from that turn of a map on (game turn counter), set gf_complete at the start of every player phase (maps the bot cannot win)')
@@ -46,8 +46,8 @@ for ch in range(a.chapters):
               'press 0x100 4 900', 'shot', 'press 0x100 4 300', 'shot', 'press 0x200 4 200', 'press 0x200 4 200']
         if a.winafter:
             L.append(f'winafter {a.winafter}')   # by the game's turn counter: a new chapter starts over
-        if a.goto:
-            L.append(f'goto {a.goto}')
+        for g in filter(None, a.goto.split(';')):
+            L.append(f'goto {g}')
         for act in a.acts.split(';'):
             L.append(f'act {act}')
         if a.weaken:   # once more right before the enemy phase (c41: Micaiah died in it)

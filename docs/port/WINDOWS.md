@@ -162,15 +162,19 @@ result by hand: `ppcdiff` reported it.
 
 #### Playing forward with the bot (2026-12-11)
 
-`tools/port/bot/chapter.py --chapters 3 --turns 20` after `tutno 1`, from a new game (the
-`FE10_AUTOPRESS` of the example above, Dolphin save as `FE10_NAND_TEMPLATE`):
+`tools/port/bot/chapter.py` after `tutno 1`, with the `FE10_AUTOPRESS` of the example above and the
+Dolphin save as `FE10_NAND_TEMPLATE`.
+
+**Which map it is:** these presses choose Start Chapter and file 1, "Prologue [Clear]", in Hard mode
+(checked with screenshots). The run is therefore chapter **1-1** (`C0102`, chapter id 2), not a new
+game and not the Prologue, here and in the results above; notes of 2026-12-11 that say "Prologue"
+mean this map. Hard mode has no Battle Save entry in the map menu.
 
 - `bot.cpp` read its numeric arguments with `strtol` into `long`, 32 bits on Windows (LLP64):
   person addresses such as `0x80908440` became `2147483647`, so `need PERSON` never matched and
   the script skipped every chapter. The command arguments are now `long long` (`strtoll`).
 - `chapter.py --need` defaults to `0x80908440` (Micaiah's person record in the macOS runs it was
-  written from); a new game on Windows has her at `0x808f4b40` (bot `dump`, unit 9 of the
-  Prologue). Not checked whether the default came from a different start (chapter save) or the
+  written from); this save on Windows has her at `0x808f4b40` (bot `dump`, unit 9 of 1-1). Not checked whether the default came from a different start (chapter save) or the
   address differs between the platforms.
 - **Fixed: return address overwritten by a visitor's tile coordinates** (Prologue, turn 1, enemy
   phase, bot frame 18854; deterministic with `FE10_FAST` on and off and preemption on and off).
@@ -188,7 +192,7 @@ result by hand: `ppcdiff` reported it.
   (`fn_8016CDEC.cpp`) now have the two bytes under `TARGET_PC`. Neither the preemption hijack
   (a ring buffer of hijacks showed none near the slot) nor the VEH emulation was involved. Why
   macOS did not crash was not checked (arm64 frame layout: probably padding after the object).
-- **Fixed: integer division by zero** (Prologue, turn 3, enemy phase, frame 95105):
+- **Fixed: integer division by zero** (1-1, turn 3, enemy phase, frame 95105, and at the end of 1-1):
   `fn_80009454` (GActor_CreateTrail) sets the trail list's `x2` to 0 and then runs the inlined
   trail-colour update, which divides by `x2`. PPC `divw` by 0 gives 0 for a non-negative dividend
   (no exception; Dolphin does the same), arm64 gives 0 too; x86 `div` raises
@@ -200,17 +204,44 @@ result by hand: `ppcdiff` reported it.
   through the `CONTEXT` a VEH returns (`ContextFlags |= CONTEXT_DEBUG_REGISTERS`, `Dr0` = the
   slot, `Dr7` = write, 8 bytes), each `EXCEPTION_SINGLE_STEP` logged with `Rip` and the new value.
   Debug registers are per thread: arm them from code that runs on the crashing thread.
-- After both fixes: Prologue `vtest` / `btest` unchanged (roll / get / lv / bexp / auto 10,352 /
-  975 / 3,000 / 3,000 / 3,000 calls, setup / sim / full 40 / 400 / 400, 0 differences), and the
-  bot run has no crash up to frame 82,310. **Open, next blocker:** the Prologue goes back to
-  turn 1 after an enemy phase. The bot's phase log shows `side 0 turn 16` then `side 0 turn 1`,
-  the same pair as at the chapter's first load (frame 1587), after the enemy phase of turn 1
-  (frame 23263) and of turn 3 (frame 60809); the second time `chapter.py`'s check stops the run
-  ("game over: turn 1 came back after the enemy phase"). No player unit was dead in the last
-  `dump` (Micaiah 16 HP, enemies at 3 HP from `weaken`), and the bot's player attacks often fail
-  ("no Attack in the menu", "Battle Save: not in the menu"). Not investigated: whether it is a
-  game over (which unit, which condition), a chapter restart the bot's presses trigger, or a port
-  bug. Next: screenshots (`shot`) around frames 18,700–23,300 of the same run.
+  `vehHandler` (`os_min.cpp`) now also gives `div` / `idiv` by 0 in the executable the PPC result
+  (quotient 0, or -1 for a negative signed dividend; remainder = dividend) and logs each site once:
+  `fe10: integer division by 0 at ...`. Checked by removing the source guard: the run logged the
+  site and went on past the former crash.
+- **Build trap, fixed:** Windows compiles generated copies of about 670 game sources
+  (`build/port-host/win64_abi/`). Only `host_sources.py` refreshes them, so `ninja fe10_host` alone
+  silently ignored edits under `src/game`: the three division guards above were never in a binary
+  before this was found. `port/CMakeLists.txt` now has a rule for `sources.cmake`, and ninja reruns
+  the generator when a game source or the generator changes (about 12 s; nothing when unchanged).
+- **Not a bug: "back to turn 1".** `turn 16` then `turn 1` in the phase log is file 1 being loaded
+  again after a game over (its header says turn 16). 1-1 is lost when a main character dies or when
+  turn 10 ends (`C0102`: `event[turn 10, 10, 1]` sets `gf_gameover`), and won when Micaiah takes
+  Escape at 10,5 or 11,5. The bot lost because `pick End` waited through the enemy phase when the
+  turn had already ended by itself, and then ended the next player turn too, without healing.
+  Fixed in `bot.cpp`; `goto` accepts Arrive / Escape and a chapter id, and the phase log prints the
+  chapter id.
+- **Fixed: crash in 1-2** (turn 2, enemy phase, frame 89917, read of `0xFF000000` in `fn_800CB69C`,
+  called through `fn_800CC8AC` from `fn_801CDD5C`, which draws a text label). Three causes at this call:
+  1. two colours declared by value where the definition takes their address (PATTERNS.md no. 6);
+  2. integers declared before floats where the definition has the floats first. `win64_abi.py` should
+     have handled it, but it only saw definitions written out in the source, not those made by a macro
+     (`WRAP(fn_800CC8AC, 2)`). It now expands such macros, and also compares with float-only or
+     int-only definitions.
+  3. the generated shim passed a `const C4&` argument as the 4 bytes of the colour instead of its
+     address. Also fixes `fn_801BE154` (filled rectangle, 5 linked callers), not seen crashing yet.
+- The second cause above affected 42 more declarations, all silently wrong on Windows only: sound play and
+  fade functions (`fn_80250D64`, `fn_80250E38`, `fn_80251838`, `fn_80253EE4`, `fn_802549C4`; name,
+  channel, volume and time in the wrong registers) and `fn_80006D00`. Not checked by ear.
+- `sigcheck.py` now runs on Windows (same `-fgnuc-version` flag as `host_sources.py`). Its remaining
+  `struct-byval` parameter rows in linked files were read: no other harmful one found.
+- `vtest` / `btest` on 1-1 after all this: roll / get / lv / bexp / auto 10,352 / 975 / 3,000 / 3,000 /
+  3,000 calls, setup / sim / full 40 / 400 / 400, 0 differences; `ppcheck` identical.
+- **Result:** the bot run wins 1-1 (Escape), passes 1-2 (the test shortcut `--winafter 5` sets
+  `gf_complete` on turn 5: the bot did not win it by itself) and plays 1-3 (`C0104`, chapter id 4)
+  without a crash up to turn 3 (frame 167982). Weakened enemies and healed units: a crash test, not a
+  proof of balance or of correct events.
+- Command for 1-1 (won on turn 4) and the next maps:
+  `chapter.py --chapters 5 --turns 12 --winafter 5 --need 0x808f4b40 --goto "9 10 5 0x808f4b40 0 2"`.
 
 ### Useful diagnostic environment variables
 - `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.

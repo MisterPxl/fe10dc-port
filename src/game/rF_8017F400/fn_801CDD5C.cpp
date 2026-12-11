@@ -33,7 +33,14 @@ extern void fn_80021CB4(int, int, int, int);
 extern void fn_80021EF8(int, int);
 extern void fn_80021958(int, C4);
 extern void fn_800218A8(int, C4);
+#if TARGET_PC
+/* port: the definition (fn_800CC71C.cpp -> fn_800CB69C) takes four colour addresses. The Wii ABI passes
+   the two by-value colours as the address of a copy, a host register gets the colour itself
+   (chapter 1-2, enemy phase: read of 0xFF000000) */
+extern FE10_PROTO void fn_800CC8AC(int, int, int, f32, f32, f32, f32, f32, const C4&, const C4&, const C4&, const C4&, const char*);
+#else
 extern void fn_800CC8AC(int, int, int, f32, f32, f32, f32, f32, const C4&, const C4&, C4, C4, const char*);
+#endif
 extern void fn_8001F4D8(int, int, int, int, int, int, void*, int, int);
 #if TARGET_PC
 extern FE10_PROTO void fn_800104DC(p32arg);

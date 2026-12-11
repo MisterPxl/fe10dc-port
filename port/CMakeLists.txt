@@ -169,6 +169,18 @@ if(FE10_HOST)
     target_include_directories(fe10_game_all PRIVATE ${FE10_WIN64_ABI_INC})
   endif()
   target_include_directories(fe10_game_all PRIVATE ${FE10_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  if(WIN32)
+    # Windows compiles generated copies of many game sources (build/port-host/win64_abi,
+    # tools/port/win64_abi.py), so an edit under src/game only counts once host_sources.py has run
+    # again. This rule makes ninja do it: sources.cmake is included above, so ninja regenerates it
+    # (and runs CMake again) before it looks at the rest of the build.
+    file(GLOB_RECURSE FE10_GAME_INPUTS ${FE10_ROOT}/src/game/*.c ${FE10_ROOT}/src/game/*.cpp ${FE10_ROOT}/src/game/*.h)
+    add_custom_command(OUTPUT ${FE10_HOST_SOURCES_FILE}
+      COMMAND ${Python3_EXECUTABLE} ${FE10_ROOT}/tools/port/host_sources.py --clang ${CMAKE_C_COMPILER} --out ${FE10_HOST_SOURCES_FILE}
+      DEPENDS ${FE10_GAME_INPUTS} ${FE10_ROOT}/tools/port/host_sources.py ${FE10_ROOT}/tools/port/win64_abi.py
+      COMMENT "Game sources changed: regenerating the Win64 copies (host_sources.py)" VERBATIM)
+    add_custom_target(fe10_host_sources DEPENDS ${FE10_HOST_SOURCES_FILE})
+  endif()
   # zero-initialised globals in __data, not zerofill: ld64 ignores N_WEAK_DEF on zerofill
   # (__common) symbols, and host_link.py resolves duplicate definitions by weakening
   # -Wno-#warnings: -fms-compatibility leaves __GNUC__ undefined, so the SDK's sys/cdefs.h
