@@ -54,8 +54,8 @@ jobs:
             [ -z "$other" ] && mac=0
             echo "files macOS builds:"; echo "${other:-(none)}"
           fi
-          win='{"os":"windows-latest","name":"Windows x64","variant":"core"},{"os":"windows-latest","name":"Windows x64","variant":"gfx"}'
-          macj='{"os":"macos-15","name":"macOS arm64","variant":"gfx"}'
+          win='{"os":"windows-latest","name":"Windows x64","variant":"core","optional":false},{"os":"windows-latest","name":"Windows x64","variant":"gfx","optional":false}'
+          macj='{"os":"macos-15","name":"macOS arm64","variant":"gfx","optional":true}'
           if [ $mac = 1 ]; then inc="[$win,$macj]"; else inc="[$win]"; fi
           echo "matrix={\"include\":$inc}" >> "$GITHUB_OUTPUT"
           echo "macOS job: $mac"
@@ -64,6 +64,9 @@ jobs:
     name: ${{ matrix.name }} (${{ matrix.variant }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    # macOS arm64 runners are often unavailable (the job waits ~15 min, then fails without
+    # running): the macOS job does not fail the run. Check its own result before an upstream PR.
+    continue-on-error: ${{ matrix.optional }}
     defaults:
       run:
         shell: bash
