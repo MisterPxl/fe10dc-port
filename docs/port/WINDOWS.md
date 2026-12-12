@@ -290,6 +290,33 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
   script command, then exit with code 124. For hangs in unattended bot runs (no debugger in
   llvm-mingw). Symbolize addresses with `llvm-symbolizer --obj=fe10_host.exe ADDR` when the
   printed name is `?`. Keep `S` above the longest loading pause (30 s is safe with `FE10_FAST`).
+- `FE10_PROFILE=S[,F]`: from presented frame `F` on, sample every thread for `S` seconds, then
+  print the frames/s of that window and, per thread above 2 % of a core, its CPU time, the most
+  frequent top-of-stack functions (`self`) and the first frame inside `fe10_host.exe` (`exe`).
+  The exe has no PDB: symbolize `?ADDR` with `llvm-symbolizer --obj=fe10_host.exe 0xADDR`.
+
+### Fast mode speed (2026-12-12)
+
+Bot runs on a Ryzen 7 9800X3D, `FE10_FAST=1 FE10_OFFSCREEN=1280x830 FE10_RENDER_EVERY=8` (the
+setting P4_GFX.md recommends for bots), Ch.4 base save, `FE10_PROFILE=25,5000` (chapter id 5:
+player phase, btest, enemy phase). The game logic is single-threaded, so more cores do not help.
+
+| Build | frames/s |
+|---|---|
+| full-size offscreen, every frame drawn (old bot kit) | ~140 |
+| 1280x830, 1 frame in 8 drawn | 247 |
+| + `getenv` cached on hot paths | 405 |
+| + fast-mode idle poke every 1 ms instead of 50 us | 877 |
+
+- `getenv` locks and scans the environment on Windows (`strchr` was 27 % of the game thread):
+  `GXBegin`, `flushArrays`, `GXCallDisplayList`, `OSSendMessage` and the timer thread's
+  `preemptIfSpinning` called it on every draw / message / loop. Cached in statics now.
+- The fast-mode timer pokes the idle thread so it skips to the next alarm. On Win64 a poke is
+  `SuspendThread` + `GetThreadContext` (+ `SetThreadContext`), which stalls the idle thread;
+  every 50 us the game thread spent ~47 % of its time waiting for the CPU (`waitCpu`). The
+  Windows default is now 1 ms (`FE10_FAST_POKE_NS` still overrides it); `fe10_idle_pass` polls
+  by itself when the background process tree is empty. After both, the game thread runs at
+  ~87 % of a core. The Mac does 1500-2600 frames/s in the scenes of P4_GFX.md (different scenes).
 
 ---
 

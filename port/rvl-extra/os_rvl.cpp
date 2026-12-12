@@ -631,7 +631,8 @@ void initPreempt() {
 void preemptIfSpinning() {
     static unsigned lastSeq;
     static uint64_t since;
-    if (!gPending.load() || getenv("FE10_NO_PREEMPT")) return;
+    static const bool noPreempt = getenv("FE10_NO_PREEMPT") != nullptr;   /* getenv locks and scans the environment */
+    if (!gPending.load() || noPreempt) return;
     unsigned q = gPollSeq.load();
     uint64_t now = monoNs();
     if (q != lastSeq) { lastSeq = q; since = now; return; }
@@ -691,7 +692,8 @@ void initPreempt() {
 void preemptIfSpinning() {
     static unsigned lastSeq;
     static uint64_t since;
-    if (!gPending.load() || getenv("FE10_NO_PREEMPT")) return;
+    static const bool noPreempt = getenv("FE10_NO_PREEMPT") != nullptr;   /* getenv locks and scans the environment */
+    if (!gPending.load() || noPreempt) return;
     unsigned q = gPollSeq.load();
     uint64_t now = monoNs();
     if (q != lastSeq) { lastSeq = q; since = now; return; }
@@ -755,8 +757,17 @@ void timerLoop() {
                     pthread_kill(idle->host, SIGUSR2);
 #endif
                 }
-                /* FE10_FAST_POKE_NS=N: how long the timer waits before poking the spinning idle thread again */
-                static const uint64_t pokeNs = [] { const char* e = getenv("FE10_FAST_POKE_NS"); return (uint64_t)(e ? atoi(e) : 50000); }();
+                /* FE10_FAST_POKE_NS=N: how long the timer waits before poking the spinning idle thread again.
+                   Win64: a poke suspends the thread and reads its context (no signals), which stalls it;
+                   every 50 us that held fast mode at ~400 frames/s, every 1 ms gives ~880 (bot, chapter
+                   id 5: player phase, enemy phase and btest); the idle pass polls by itself anyway when
+                   the background tree is empty (fe10_idle_pass) */
+#ifdef _WIN32
+                static const uint64_t pokeDefault = 1000000;
+#else
+                static const uint64_t pokeDefault = 50000;
+#endif
+                static const uint64_t pokeNs = [] { const char* e = getenv("FE10_FAST_POKE_NS"); return (uint64_t)(e ? atoi(e) : pokeDefault); }();
                 if (ns > pokeNs) ns = pokeNs;
             }
             osCondTimedWaitNs(&gTimerCv, &gTimerMx, ns);
@@ -1276,7 +1287,8 @@ void OSInitMessageQueue(void* mq, void* array, int32_t count) {
 }
 int OSSendMessage(void* mq, void* msg, int32_t flags) {
     poll();
-    if (getenv("FE10_TRACE_MSG")) {
+    static const bool traceMsg = getenv("FE10_TRACE_MSG") != nullptr;
+    if (traceMsg) {
         uintptr_t m = (uintptr_t)msg;
         fprintf(stderr, "fe10: msg %p <- %p", mq, msg);
         if (m - fe10_win < 0x100000000ull)

@@ -25,6 +25,10 @@
 #endif
 #include <windows.h>
 #include <dbghelp.h>
+#include <tlhelp32.h>
+#include <map>
+#include <vector>
+#include <algorithm>
 #include <Zydis/Zydis.h>
 #else
 #include <dlfcn.h>
@@ -435,12 +439,123 @@ static DWORD WINAPI wdMain(LPVOID arg) {
     }
 }
 #endif
+
+/* FE10_PROFILE=S[,F] (Windows): from presented frame F (default 0) on, sample every thread of the
+   process at each Sleep(1) wake-up (1 to 16 ms) for S seconds, then print, for each thread that used at least 2 % of
+   one core, its CPU time and the functions most often on top of its stack ("self") and the first
+   frame inside fe10_host.exe ("exe", the game or port code that called into a DLL or the
+   system). The game keeps running. A sampling profiler without external tools. */
+#ifdef _WIN32
+static DWORD WINAPI profMain(LPVOID arg) {
+    const DWORD secs = (DWORD)(uintptr_t)arg;
+    const char* e = getenv("FE10_PROFILE");
+    const char* comma = e ? strchr(e, ',') : NULL;
+    const LONG startFrame = comma ? atol(comma + 1) : 0;
+    while (sWdTicks < startFrame) Sleep(50);
+    uintptr_t exeLo = (uintptr_t)GetModuleHandleW(NULL), exeHi = exeLo;
+    {
+        const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)exeLo;
+        const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(exeLo + dos->e_lfanew);
+        exeHi = exeLo + nt->OptionalHeader.SizeOfImage;
+    }
+    struct Th {
+        HANDLE h = NULL;
+        ULONGLONG cpu0 = 0;
+        unsigned n = 0;
+        std::map<uintptr_t, unsigned> self, exe;
+    };
+    std::map<DWORD, Th> ths;
+    const DWORD me = GetCurrentThreadId(), pid = GetCurrentProcessId();
+    auto cpuOf = [](HANDLE h) -> ULONGLONG {
+        FILETIME c, x, k, u;
+        if (!GetThreadTimes(h, &c, &x, &k, &u)) return 0;
+        return ((ULONGLONG)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((ULONGLONG)u.dwHighDateTime << 32 | u.dwLowDateTime);
+    };
+    auto refresh = [&]() {
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (snap == INVALID_HANDLE_VALUE) return;
+        THREADENTRY32 te;
+        te.dwSize = sizeof te;
+        for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+            if (te.th32OwnerProcessID != pid || te.th32ThreadID == me || ths.count(te.th32ThreadID)) continue;
+            HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+            if (!h) continue;
+            Th& t = ths[te.th32ThreadID];
+            t.h = h;
+            t.cpu0 = cpuOf(h);
+        }
+        CloseHandle(snap);
+    };
+    fprintf(stderr, "fe10: profile: %lu s from frame %ld\n", (unsigned long)secs, (long)sWdTicks);
+    const ULONGLONG t0 = GetTickCount64();
+    const LONG f0 = sWdTicks;
+    ULONGLONG lastRefresh = 0;
+    while (GetTickCount64() - t0 < secs * 1000ull) {
+        if (GetTickCount64() - lastRefresh >= 1000) { refresh(); lastRefresh = GetTickCount64(); }
+        for (auto& [tid, t] : ths) {
+            if (SuspendThread(t.h) == (DWORD)-1) continue;
+            CONTEXT ctx;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.ContextFlags = CONTEXT_FULL;
+            if (GetThreadContext(t.h, &ctx)) {
+                t.n++;
+                t.self[ctx.Rip]++;
+                for (int i = 0; i < 24 && ctx.Rip; i++) {   /* first frame inside the exe */
+                    if (ctx.Rip >= exeLo && ctx.Rip < exeHi) { t.exe[ctx.Rip]++; break; }
+                    DWORD64 base = 0;
+                    PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(ctx.Rip, &base, NULL);
+                    if (fe) {
+                        PVOID hd = NULL;
+                        DWORD64 est = 0;
+                        RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fe, &ctx, &hd, &est, NULL);
+                    } else {
+                        if (IsBadReadPtr((const void*)ctx.Rsp, 8)) break;
+                        ctx.Rip = *(const DWORD64*)ctx.Rsp;
+                        ctx.Rsp += 8;
+                    }
+                }
+            }
+            ResumeThread(t.h);
+        }
+        Sleep(1);
+    }
+    const double wall = (GetTickCount64() - t0) / 1000.0;
+    const LONG frames = sWdTicks - f0;
+    fprintf(stderr, "fe10: profile: %.1f s, %ld frames (%.0f frames/s)\n", wall, (long)frames, frames / wall);
+    auto top = [&](const char* what, const std::map<uintptr_t, unsigned>& m, unsigned n) {
+        std::map<std::string, unsigned> byName;
+        for (auto& [a, c] : m) {
+            char name[256];
+            if (!winLookupSym(a, name, sizeof name, NULL)) snprintf(name, sizeof name, "?%llx", (unsigned long long)a);
+            byName[name] += c;
+        }
+        std::vector<std::pair<unsigned, std::string>> v;
+        for (auto& [k, c] : byName) v.push_back({c, k});
+        std::sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.first > y.first; });
+        for (size_t i = 0; i < v.size() && i < 20; i++)
+            fprintf(stderr, "    %s %5.1f%% %s\n", what, 100.0 * v[i].first / n, v[i].second.c_str());
+    };
+    for (auto& [tid, t] : ths) {
+        double cpu = (cpuOf(t.h) - t.cpu0) / 1e7;
+        if (t.n == 0 || cpu < 0.02 * wall) continue;
+        fprintf(stderr, "fe10: profile thread %lu: cpu %.1f s (%.0f %% of a core), %u samples\n", (unsigned long)tid, cpu,
+                100.0 * cpu / wall, t.n);
+        top("self", t.self, t.n);
+        top("exe ", t.exe, t.n);
+    }
+    fflush(stderr);
+    for (auto& [tid, t] : ths) CloseHandle(t.h);
+    return 0;
+}
+#endif
 /* game thread, once per presented frame (mods.cpp) */
 extern "C" void fe10_watchdog_tick(void) {
 #ifdef _WIN32
     static bool sStarted;
     if (!sStarted) {
         sStarted = true;
+        if (const char* p = getenv("FE10_PROFILE"))
+            if (atoi(p) > 0) CloseHandle(CreateThread(NULL, 0, profMain, (LPVOID)(uintptr_t)atoi(p), 0, NULL));
         const char* e = getenv("FE10_WATCHDOG");
         int secs = e ? atoi(e) : 0;
         if (secs > 0 && DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sWdThread,

@@ -512,7 +512,8 @@ static void flushArrays();
 /* counts draws for FE10_TRACE_FRAMES */
 void fe10_GXBegin(GXPrimitive p, GXVtxFmt f, u16 n) {
     gBegins++;
-    if (const char* t = getenv("FE10_TRACE_BEGIN"); t && gFrameNo >= atoi(t)) {
+    static const char* const traceBegin = getenv("FE10_TRACE_BEGIN");   /* per draw: getenv locks and scans the environment */
+    if (const char* t = traceBegin; t && gFrameNo >= atoi(t)) {
         Dl_info di{};
         static unsigned long lastBytes;
         fprintf(stderr, "fe10: begin f%d prim %#x fmt %d n %u <- %s (pipe bytes since last begin %lu)\n", gFrameNo, p, f, n,
@@ -628,7 +629,8 @@ static void flushArrays() {
             static const bool nb = getenv("FE10_ARRAY_NOBOUND") != nullptr;   /* testing: heap-block bound only */
             if (!nb && it != gBases.end() && it->first - p < size) size = (u32)(it->first - p);
         }
-        if (const char* ta = getenv("FE10_TRACE_ARR"); ta && gFrameNo >= atoi(ta))
+        static const char* const traceArr = getenv("FE10_TRACE_ARR");
+        if (const char* ta = traceArr; ta && gFrameNo >= atoi(ta))
             fprintf(stderr, "fe10: arr %d %p stride %d size %u\n", i, a.data, a.stride, size);
         GXSetArray((GXAttr)i, a.data, size, a.stride, false);
     }
@@ -665,7 +667,8 @@ void fe10_GXInitFogAdjTable(GXFogAdjTable* table, u16 width, const f32 proj[4][4
     }
 }
 void fe10_GXCallDisplayList(const void* list, u32 nbytes) {
-    if (const char* t = getenv("FE10_TRACE_DL"); t && (atoi(t) < 0 ? gFrameNo >= -atoi(t) : nbytes == (u32)atoi(t))) {
+    static const char* const traceDl = getenv("FE10_TRACE_DL");
+    if (const char* t = traceDl; t && (atoi(t) < 0 ? gFrameNo >= -atoi(t) : nbytes == (u32)atoi(t))) {
         Dl_info di{};
         fprintf(stderr, "fe10: DL %p size %u pos %p <- %s\n", list, nbytes, gPend[9].data,
                 dladdr(__builtin_return_address(0), &di) && di.dli_sname ? di.dli_sname : "?");
