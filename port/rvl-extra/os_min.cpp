@@ -371,7 +371,7 @@ static bool emulateHw(siginfo_t* si, void* ucv) {
 }
 #endif
 
-extern "C" { const void* fe10_last_proc; uint32_t fe10_last_fn; }
+extern "C" { const void* fe10_last_proc; uint32_t fe10_last_fn; const void* fe10_last_cmd; uint32_t fe10_last_cmd_word; }
 #ifdef _WIN32
 extern "C" {   /* crashreport.cpp (weak fallbacks allow M1 to link without crashreport.cpp) */
 __attribute__((weak)) void fe10_crash_init(void) {}
@@ -1101,6 +1101,8 @@ static LONG CALLBACK vehHandler(PEXCEPTION_POINTERS ep) {
     if (fe10_last_proc)
         fprintf(stderr, "fe10: last process callback: proc %p script %#x fn %#x\n", fe10_last_proc,
                 *(const uint32_t*)fe10_last_proc, fe10_last_fn);
+    if (fe10_last_cmd)
+        fprintf(stderr, "fe10: last script command: %p word %#x\n", fe10_last_cmd, fe10_last_cmd_word);
     fprintf(stderr, "fe10: rip %016llx rsp %016llx rbp %016llx eflags %08lx\n",
             (unsigned long long)ctx->Rip, (unsigned long long)ctx->Rsp,
             (unsigned long long)ctx->Rbp, (unsigned long)ctx->EFlags);

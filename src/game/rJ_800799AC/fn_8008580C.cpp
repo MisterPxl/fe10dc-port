@@ -51,6 +51,10 @@ Proc* fn_80085EF8(int i) {
     return &lbl_803D9A58[i];
 }
 
+#if TARGET_PC   /* the script command that ran last, for the crash report (os_min.cpp) */
+extern const void* fe10_last_cmd;
+extern u32 fe10_last_cmd_word;
+#endif
 /* RunProcessScript */
 void fn_80085F0C(Proc* p) {
     typedef int (*Cmd)(Proc*);
@@ -70,6 +74,9 @@ void fn_80085F0C(Proc* p) {
     t = lbl_803E4EA8;
     do {
         u32 w = *p->cur;
+#if TARGET_PC
+        fe10_last_cmd = t[(w >> 8) & 7][w & 0xFF], fe10_last_cmd_word = w;
+#endif
         if (((Cmd)t[(w >> 8) & 7][w & 0xFF])(p) == 0) {
             return;
         }

@@ -83,6 +83,10 @@ Windows x64 has three ABI differences from PowerPC EABI and ARM64 AAPCS64 that b
 2. **Narrow-to-wide integer parameter mismatches**:
    - On x86-64, a caller declaring `u8`/`u16` may leave garbage in the upper bits of a 32/64-bit register when the callee expects `int`/`u16`/`u32` (e.g., `fn_8002A780`, `fn_80115DEC`).
    - `win64_abi.py` automatically shims these via `FE10_ASM_SYM` aliases widening arguments to `uintptr_t`, prepended via `FE10_WIN64_ABI_INC`.
+   - From the 5th argument on (stack slots) a 4-byte `int` store also leaves the upper half of an 8-byte callee
+     slot (pointer, `long long`) as it was. Those slots are widened too, zero-extended (a Wii address in an
+     `int` must not become `0xFFFFFFFF8xxxxxxx`). Found when `fn_800FDDE8` called `fn_80102928(..., int)`
+     whose 5th parameter is `void* parent`: the parent arrived as `0xC2808F5C00000000` (2026-12-12, 22 files).
 3. **Return-to-arg0 implicit pass-through (`r3`/`x0` vs. `rax`/`rcx`)**:
    - On PPC (`r3`) and ARM64 (`x0`), the return register is the same register as argument 0; a few decompiled calls omitted arguments expecting the prior return value to still sit in `r3`/`x0`.
    - On x86-64, return is `rax` while arg0 is `rcx`, so those sites pass arguments explicitly under `#if TARGET_PC` (e.g., `fn_80053A80 -> fn_800679EC(u)`, `fn_80062454 -> fn_80138FF8(fn_8013B9A8())`, `fn_8004CF18`/`fn_8004D0AC -> fn_8006A144(a, b, c)`).
@@ -242,6 +246,38 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
   proof of balance or of correct events.
 - Command for 1-1 (won on turn 4) and the next maps:
   `chapter.py --chapters 5 --turns 12 --winafter 5 --need 0x808f4b40 --goto "9 10 5 0x808f4b40 0 2"`.
+
+#### Playing forward past 1-3 (2026-12-12)
+
+- **Bot fixes** (`bot.cpp`, `chapter.py`), each found by a run that stalled, not crashed:
+  - `need`: an OK that lands as the map becomes playable selects the unit under the cursor; its menu
+    hides the unit from `need`, which then pressed OK forever (item lists). A unit menu (`Wait`) in the
+    player phase now means the map is playable: the bot backs out and presses no more OK.
+  - `tutno` answered No to every Yes/No menu, also "Is it OK to save?" after the base, which the game
+    asks again at once. The 4th Yes/No prompt in a row, each within 5000 frames, now gets Yes.
+  - `chapter.py --need-later 0`: Micaiah is not deployed in every Part I map; from the 2nd chapter on
+    `need` accepts any deployed player unit.
+  - Two bot runs at the same time do not play the same game (the start of 1-1 diverged), and even one
+    run alone is not frame-exact from one run to the next.
+  - `chapter.py --base` does not leave the Ch.4 base (the next-chapter prompt ends in the Items menu);
+    starting with `untilmenu 0 300 1 End` and the `SAVE_END` tail (Save, then End) works.
+- **Fixed: crash in chapter id 7**, frame 160887, enemy phase: `fn_80081050` stored the parent
+  `0xC2808F5C00000000` (see 3.4, stack slots). The low half was 0, so the proc was put on root layer 0
+  with a 64-bit garbage parent.
+- **Not found: crash in chapter id 5**, turn 4, enemy phase, frame 51259, seen once in four runs:
+  `fn_80085F0C` (script interpreter) got `rbx` = `0xbff9ddde411772df` (two floats, -1.95 and 9.47) and
+  `rdi` = a heap address back from a script command: a callee overwrote its saved registers. The crash
+  log now names the last script command (`fe10: last script command:` address and word; symbolize the
+  address with `llvm-symbolizer --obj=fe10_host.exe`). Declarations with fewer arguments than a
+  definition with stack arguments were listed: none harmful (`fn_8006E098` is its struct-return form).
+- `vtest` / `btest` at the first player phase, 0 differences on every line: 1-3 (chapter id 4), chapter
+  ids 5 and 6. After the stack-slot widening, 1-1 again 0 differences; `ppcheck` identical.
+- **Open: hang at the start of chapter id 7** (opening scene, Jarod "I need a volunteer", frame 151244),
+  in the first run after the stack-slot widening: no more frames (the bot's `need` would have logged
+  every 20,000), the process kept using CPU. The run before the widening (b9g) went through that scene.
+  Not known yet whether the widening causes it (a negative `int` now zero-extended in an 8-byte slot)
+  or whether it is one more run-to-run difference. The chapter id 7 crash fix is therefore not
+  verified on that map yet.
 
 ### Useful diagnostic environment variables
 - `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.

@@ -889,7 +889,20 @@ void step() {
         if (prepCheck()) return;
         if (c.d == 1) { if (gStepFrames == 1) gMapStart++; gChapterSerial = gMenuSerial; }   /* need U PERIOD TIMEOUT 1: chapter start, the base menu was just left */
         else if (baseJump()) return;
-        if (gStepFrames % (c.b > 0 ? c.b : 40) == 0) {
+        /* an OK that lands as the map becomes playable selects the unit under the cursor: its unit menu
+           (and OK again, its item lists) hides the unit from the test above, and the OKs went on forever.
+           A unit menu in the player phase means the map is playable: back out and press no more OK */
+        static int needMenu; static bool onMap;
+        if (gStepFrames == 1) needMenu = gMenuSerial, onMap = false;
+        if (phaseSide() == 0 && gMenuSerial != needMenu) {
+            needMenu = gMenuSerial;
+            for (auto& m : gMenu)
+                if (m == "Wait") {   /* map unit menu; the base Items menu also has Drop */
+                    if (!onMap) fprintf(stderr, "fe10-bot: need: unit menu open (frame %d), backing out\n", gFrame);
+                    onMap = true; queue(0x200, 4, 30); queue(0x200, 4, 30); queue(0x200, 4, 30); break;
+                }
+        }
+        if (!onMap && gStepFrames % (c.b > 0 ? c.b : 40) == 0) {
             /* every 4th time left first: a Yes/No prompt that starts on No ("Is it OK to save?" after the
                AI-only Part 3 prologue) would otherwise be answered No forever */
             if (gStepFrames > 6000 && (gStepFrames / (c.b > 0 ? c.b : 40)) % 8 == 7) press(0x200, 4);   /* left in a dialog opens the text log: close it */
@@ -1276,10 +1289,15 @@ extern "C" void fe10_bot_menu(const char* const* names, int n) {
     for (int i = 0; i < n; i++) gMenu.push_back(names[i] ? names[i] : "");
     gMenuSerial++;
     if (gTutNo && gMenu.size() == 2 && gMenu[0] == "Yes" && gMenu[1] == "No") {
+        /* "Is it OK to save?" after a chapter is a Yes/No menu too: answered No, the game asks again at once,
+           forever. A tutorial offer does not come back: the 4th prompt in a row, each within 5000 frames, gets Yes */
+        static int lastFrame = -100000, streak;
+        streak = gFrame - lastFrame < 5000 ? streak + 1 : 0;
+        lastFrame = gFrame;
         queue(0xFFFFFFFFu & 0, 0, 30);   /* settle */
-        queue(0x4, 4, 30);
+        queue(streak >= 3 ? 0x8 : 0x4, 4, 30);
         queue(0x100, 4, 60);
-        fprintf(stderr, "fe10-bot: tutno: answered No\n");
+        fprintf(stderr, "fe10-bot: tutno: answered %s (frame %d)\n", streak >= 3 ? "Yes (the prompt keeps coming back)" : "No", gFrame);
     }
     if (getenv("FE10_BOT")) {
         std::string all;

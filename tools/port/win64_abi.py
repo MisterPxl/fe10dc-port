@@ -646,7 +646,10 @@ def _build_widen_shim(sym, ret, decl_params_w, widen_slots, is_variadic, is_cpp,
     for idx, (nd, pn) in enumerate(zip(named_decls, param_names)):
         if idx in widen_slots:
             raw_proto_params.append(f'uintptr_t {pn}')
-            call_args.append(f'(uintptr_t)({pn})')
+            # a 4-byte int in an 8-byte slot holds a Wii address (the callee takes a pointer): zero-extend
+            # it, so 0x80xxxxxx does not become 0xFFFFFFFF80xxxxxx
+            w = decl_params_w[idx][2]
+            call_args.append(f'(uintptr_t)(uint32_t)({pn})' if w == 4 else f'(uintptr_t)({pn})')
         else:
             raw_proto_params.append(nd)
             call_args.append(pn)
@@ -778,9 +781,12 @@ def rewrite_text(text, orig_rel, canonical, canonical_w, defined_syms, is_cpp):
             canon_params_w, c_var = canonical_w[sym]
             if decl_params_w and d_var == c_var and len(decl_params_w) == len(canon_params_w):
                 if [k for _, k, _ in decl_params_w] == [k for k, _ in canon_params_w]:
+                    # from the 5th argument on (stack slots), a 4-byte int store leaves the upper half of an
+                    # 8-byte callee slot (pointer, long long) as it was: fn_800FDDE8 declared fn_80102928's
+                    # `void* parent` as int and the parent arrived as 0xC2808F5C00000000 (a float left there)
                     widen_slots = {
                         idx for idx, ((_, dk, dw), (ck, cw)) in enumerate(zip(decl_params_w, canon_params_w))
-                        if dk == 'I' and ck == 'I' and dw < cw and dw < 4
+                        if dk == 'I' and ck == 'I' and dw < cw and (dw < 4 or idx >= 4)
                     }
                     if widen_slots:
                         shim, shim_name = _build_widen_shim(

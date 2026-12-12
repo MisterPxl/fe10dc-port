@@ -7,6 +7,8 @@
             "label tail", which picks End again (no saving needed)
 --need      person record address (from dump) of a unit that is deployed once the map is playable
             (default Micaiah); waits through tutorial demos, which swap the unit table
+--need-later  the same for the 2nd chapter on (default: --need); 0 = any deployed player unit
+            (Micaiah is not deployed in every Part I map)
 --weaken    test shortcuts: cap the hp of army 1 and refill the player units before every turn (0 = off)
 --acts      unit list; units that are missing or not on the player side are skipped
 """
@@ -21,6 +23,7 @@ ap.add_argument('--weaken', type=int, default=3)
 ap.add_argument('--winafter', type=int, default=0, help='test shortcut: from that turn of a map on (game turn counter), set gf_complete at the start of every player phase (maps the bot cannot win)')
 ap.add_argument('--rnglow', action='store_true', help='test shortcut: the game RNG returns 0 (every hit lands; 2-1 carriers must not escape)')
 ap.add_argument('--need', default='0x80908440')   # Micaiah (her death ends the game anyway); 0 = any deployed player unit (Part 2 on)
+ap.add_argument('--need-later', default=None)
 ap.add_argument('--acts', default=';'.join(f'{u} 1 2 0 8' for u in range(1, 41)))
 a = ap.parse_args()
 
@@ -37,7 +40,8 @@ if a.base:
 for ch in range(a.chapters):
     if ch:
         L += ['label tail', 'log next chapter'] + SAVE_END   # need jumped here from the base camp menu
-    L += [f'need {a.need} 40 60000 1'] + ['press 0x200 4 60'] * 3 + ['shot', 'dump']
+    need = a.need if ch == 0 or a.need_later is None else a.need_later
+    L += [f'need {need} 40 60000 1'] + ['press 0x200 4 60'] * 3 + ['shot', 'dump']
     for t in range(a.turns):
         if a.weaken:
             L += [f'weaken 1 {a.weaken}', 'heal 0 120', 'heal 2 120']   # green allies count too (Tauroneo, Frieda in 1-7)
@@ -52,6 +56,6 @@ for ch in range(a.chapters):
             L.append(f'act {act}')
         if a.weaken:   # once more right before the enemy phase (c41: Micaiah died in it)
             L += ['heal 0 120', 'heal 2 120']
-        L += ['dump', 'press 0x200 4 40', 'press 0x200 4 40', 'pick 0x800 End', 'press 0x100 4 60', 'nextturn 60000', f'need {a.need}', 'dump', 'shot']
+        L += ['dump', 'press 0x200 4 40', 'press 0x200 4 40', 'pick 0x800 End', 'press 0x100 4 60', 'nextturn 60000', f'need {need}', 'dump', 'shot']
 L += ['label tail', 'shot', 'wait 60', 'dump', 'quit']
 print('\n'.join(L))
