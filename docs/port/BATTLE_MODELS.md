@@ -30,8 +30,9 @@ lbl_804CA4AC` (unkC6 = 100 %).
     `skeleton.g`, `.tpl` and mapped motions under the original entry names.
   * loose `.tpl` -> battle texture; loose `<motion>_<n>.ga` -> battle motion:
     wait/poise -> `pois`, twait -> `tpoi`, move/walk -> `move` (only swords have one, else
-    `pois`), atk/tack/mag/rod/flip/arc5 -> `att1`, atk2/mag2/flip2 -> `att2`, avoid -> `dog1`,
-    damage -> `dam1`, dead -> `dead`; everything else -> `pois`.
+    `pois`), atk/tack/mag/rod/arc5 -> `att1`, atk2/mag2 -> `att2`, avoid -> `dog1`,
+    damage/flip/flip2 -> `dam1` (`flip` is the recoil after a 0-damage hit; with `att1`, which has a
+    hit event, `fn_800ED24C` restarted it at every hit and the map battle never ended), dead -> `dead`; everything else -> `pois`.
 * `fn_800F7A98` multiplies the scale by `fe10_battle_model_scale(fn_800F43F0(m))` (1.8 for
   replaced models). A scale on the battle skeleton's root node "all" had no visible effect
   (no motion animates node 0, but the instance rebuilds it), hence the matrix hook.

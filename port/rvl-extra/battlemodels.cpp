@@ -169,8 +169,11 @@ const Bytes* motionFor(const Battle& b, const std::string& file) {
         {"wait", {"pois"}}, {"twait", {"tpoi", "pois"}}, {"poise", {"pois"}},
         {"move", {"move", "pois"}}, {"walk", {"move", "pois"}},
         {"atk", {"att1"}}, {"atk2", {"att2", "att1"}}, {"atkd", {"att1"}}, {"atku", {"att1"}},
-        {"atk2d", {"att2", "att1"}}, {"atk2u", {"att2", "att1"}}, {"tack", {"att1"}}, {"flip", {"att1"}},
-        {"flip2", {"att2", "att1"}}, {"mag", {"att1"}}, {"mag2", {"att2", "att1"}}, {"rod", {"att1"}},
+        {"atk2d", {"att2", "att1"}}, {"atk2u", {"att2", "att1"}}, {"tack", {"att1"}},
+        /* recoil after a hit for 0 damage: the game starts it at the hit event (id 0) of the attack and
+           waits for its end, so it must not have a hit event itself. An attack motion here hits again and
+           starts over forever. */
+        {"flip", {"dam1"}}, {"flip2", {"dam1"}}, {"mag", {"att1"}}, {"mag2", {"att2", "att1"}}, {"rod", {"att1"}},
         {"arc5", {"att1"}}, {"avoid", {"dog1"}}, {"damage", {"dam1"}}, {"dead", {"dead"}},
     };
     for (auto& e : kMap) {
