@@ -19,6 +19,8 @@
      gone I [TIMEOUT]       wait until unit I is dead or removed
      heal ARMY              test shortcut: restore that army's units to the most hp seen on them
      weaken ARMY HP         test shortcut: cap the hp of every unit of that army (game logic and battles still run)
+     guard 1|0              test shortcut, outside the player phase only: max hp of the player and allied
+                            units at their class maximum, hp refilled once (see guardFrame)
      need U [PERIOD]        OK every PERIOD frames until unit U is on the map in the player phase
      untilmenu MASK PERIOD [N] WORD  press MASK every PERIOD frames until the Nth menu with entry WORD opens
      until S MASK [PERIOD]  press MASK every PERIOD frames (120) while the phase side is not S;
@@ -72,6 +74,7 @@
 
 extern "C" {
 extern uint8_t lbl_803CAB38[];
+extern uint8_t lbl_803E7320[];   /* target list of the attack selection, see aimTarget */
 extern uint8_t* lbl_804CB810;
 extern uint8_t lbl_803EC898[];
 }
@@ -113,6 +116,7 @@ std::set<int> gUnreach;   /* unit*1000+enemy: enemies the approach never gets cl
 size_t gPc;
 bool gActive, gLoaded;
 int gFrame = -1;
+bool gGuard;   /* guard command, see guardFrame */
 /* current step state */
 int gWait;          /* frames to idle */
 uint32_t gHold;     /* mask being held */
@@ -374,6 +378,50 @@ static bool baseJump() {
         }
     return false;
 }
+/* act: attacks that took no hp off their target (no damage, or a miss). That unit then prefers any
+   other enemy; the others may still try this one. Keyed by person records, so a unit index reused by
+   the next chapter does not inherit it. */
+struct ActHit { int me, target; uint32_t mePerson, targetPerson; int hp; };
+ActHit gActHit;   /* the last attack, not checked yet (me 0: none) */
+std::set<std::pair<uint32_t, uint64_t>> gNoDamage;   /* attacker person, target person << 8 | target index */
+std::pair<uint32_t, uint64_t> noDamageKey(uint32_t who, uint32_t target, int idx) { return {who, (uint64_t)target << 8 | (unsigned)idx}; }
+void actCheckHit() {
+    if (!gActHit.me) return;
+    uint8_t* t = unitPtr(gActHit.target);
+    if (t && *(uint32_t*)(t + 0xEC) == gActHit.targetPerson && (int8_t)t[0x114] == gActHit.hp) {
+        gNoDamage.insert(noDamageKey(gActHit.mePerson, gActHit.targetPerson, gActHit.target));
+        fprintf(stderr, "fe10-bot: act %d: no damage to unit %d (hp %d), prefers other targets from now on\n", gActHit.me, gActHit.target, gActHit.hp);
+    }
+    gActHit.me = 0;
+}
+
+/* act, before each OK of an attack: in the game's target selection, move the highlight onto the
+   intended target (the game starts on the first of its list, not always that one). The list
+   (lbl_803E7320: count, then 0x24-byte entries at +8: s8 x, s8 y, u8 unit) is a ring, d-pad 0x4 is
+   the next entry, and the map cursor stands on the highlighted one (fn_800CFEC0, fn_800D042C); in
+   the menus before it the cursor is on the attacker. A target out of the weapon's reach is not in
+   the list: the game's choice is attacked then, and remembered as the target. */
+int gAimLeft;
+void aimTarget() {
+    if (!gActHit.me) return;
+    int cx, cy, n = *(int*)lbl_803E7320, on = 0;
+    bool listed = false;
+    cursorPos(cx, cy);
+    for (int i = 0; i < n && i < 128; i++) {
+        const uint8_t* e = lbl_803E7320 + 8 + i * 0x24;
+        if ((int8_t)e[0] == cx && (int8_t)e[1] == cy) on = e[2];
+        if (e[2] == gActHit.target) listed = true;
+    }
+    uint8_t* t = on ? unitPtr(on) : nullptr;
+    if (!t || on == gActHit.target || unitSide(t) != 1) return;
+    if (listed && gAimLeft-- > 0) {
+        gQueue.insert(gQueue.begin(), {{0x4, 4, 20}, {0xFFFFFFFBu, 0, 0}});
+        return;
+    }
+    fprintf(stderr, "fe10-bot: act %d: unit %d is not selectable, attacks unit %d\n", gActHit.me, gActHit.target, on);
+    gActHit.target = on, gActHit.targetPerson = *(uint32_t*)(t + 0xEC), gActHit.hp = (int8_t)t[0x114];
+}
+
 void actStep(const Cmd& c) {
     static int ph, origX, origY, tIdx, menuSerial0, waitMenu;
     static size_t ci;
@@ -385,7 +433,7 @@ void actStep(const Cmd& c) {
     if (go && c.f && lbl_803CAB38[0x10] != c.f) { next(); return; }   /* goto U X Y PERSON MINHP CHAPTER: only in that chapter (GameData +0x10) */
     const bool hold = !go && c.f > 0;
     uint8_t* u = unitPtr(me);
-    if (gStepFrames == 1) ph = 0;
+    if (gStepFrames == 1) { ph = 0; actCheckHit(); }
     if (!u || !*(uint32_t*)(u + 0xEC) || unitSide(u) != 0 || (*(uint32_t*)(u + 0x10C) & 0x4010) || (go && c.d && *(uint32_t*)(u + 0xEC) != (uint32_t)c.d)) {   /* goto U X Y PERSON: only while U is that person (chapter changed) */
         if (u && *(uint32_t*)(u + 0xEC) && unitSide(u) != 0 && gStepFrames == 1) fprintf(stderr, "fe10-bot: act: unit %d is not a player unit\n", me);
         else fprintf(stderr, "fe10-bot: act: unit %d not present\n", me);
@@ -455,6 +503,7 @@ void actStep(const Cmd& c) {
                 int pc = P[ux + uy * 64];
                 d = pc < (1 << 29) ? pc : 1000 + d;
             }
+            if (gNoDamage.count(noDamageKey(*(uint32_t*)(u + 0xEC), *(uint32_t*)(v + 0xEC), i))) d += 2000;
             if (*(uint32_t*)(v + 0x10C) & 0x2) d -= 900;   /* it carries one of ours off (2-1 Leanne): first */
             if (d < best) best = d, tIdx = i;
         }
@@ -629,9 +678,11 @@ void actStep(const Cmd& c) {
         }
         if (att) {
             fprintf(stderr, "fe10-bot: act %d: attack unit %d from %d,%d\n", me, tIdx, ux, uy);
+            gActHit = {me, tIdx, *(uint32_t*)(u + 0xEC), *(uint32_t*)(t + 0xEC), (int8_t)t[0x114]};
             queue(0xFFFFFFFFu, 0, 3);
             for (int i = 0; i < ai; i++) queue(0x1, 4, 40);
-            for (int i = 0; i < 4; i++) { queue(0x100, 4, 50); queue(0xFFFFFFFFu, 0, 3); }   /* Attack, weapon, target, confirm */
+            gAimLeft = 16;
+            for (int i = 0; i < 4; i++) { queue(0xFFFFFFFBu, 0, 0); queue(0x100, 4, 50); queue(0xFFFFFFFFu, 0, 3); }   /* Attack, weapon, target, confirm */
             queue(0xFFFFFFFEu, 0, 900);
             for (int i = 0; i < 8; i++) queue(0xFFFFFFFDu, 4, 120);  /* battle, exp, level up; no OK on the map afterwards */
         } else {
@@ -673,6 +724,7 @@ void step() {
         gQueue.erase(gQueue.begin());
         if (q.mask == 0xFFFFFFFFu) { if (getenv("FE10_BOT_SHOTS")) gShotReq = true; }
         else if (q.mask == 0xFFFFFFFCu) gShotReq = true;   /* screenshot */
+        else if (q.mask == 0xFFFFFFFBu) aimTarget();
         else if (q.mask == 0xFFFFFFF9u) {   /* move the menu cursor to entry gPickIdx (pick) */
             std::vector<QP> w2; for (int k = downsTo(gPickIdx); k > 0; k--) w2.push_back({0x1, 4, 40});
             gQueue.insert(gQueue.begin(), w2.begin(), w2.end());
@@ -921,6 +973,10 @@ void step() {
             if (t != gPc) { fprintf(stderr, "fe10-bot: skipping to the tail\n"); gPc = t; }
             next();
         }
+    } else if (c.op == "guard") {   /* guard 1|0: see guardFrame */
+        if (gGuard != (c.a != 0)) fprintf(stderr, "fe10-bot: guard %s\n", c.a ? "on" : "off");
+        gGuard = c.a != 0;
+        next();
     } else if (c.op == "heal") {   /* heal ARMY: test shortcut, restore every unit of that army to the most hp the bot has seen on it */
         static std::map<uint32_t, int> best;   /* person -> hp */
         int n = 0;
@@ -1306,6 +1362,37 @@ extern "C" void fe10_bot_menu(const char* const* names, int n) {
     }
 }
 
+/* guard 1: test shortcut for the enemy and allied phases. heal alone does not last there: a battle
+   brings hp above the maximum back to it, and Micaiah (17 max hp) died that way in chapter id 7
+   (run b9j). Outside the player phase, set the hp gain (+0x119, s8) of the player and allied units to
+   +100 (the getter caps at the class maximum, job +0x104) and refill once; back in the player phase,
+   put the saved gain back, so saves, vtest and btest see the real stats. Damage is left alone. */
+static void guardFrame(void) {
+    struct Saved { uint32_t who; uint8_t gain; };
+    static std::map<int, Saved> saved;   /* unit index -> person, original hp gain */
+    if (!gGuard || phaseSide() == 0) {
+        for (auto& [i, sv] : saved) {
+            uint8_t* v = unitPtr(i);
+            if (v && *(uint32_t*)(v + 0xEC) == sv.who) v[0x119] = sv.gain;
+        }
+        saved.clear();
+        return;
+    }
+    for (int i = 1; i <= 0xFE; i++) {
+        uint8_t* v = unitPtr(i);
+        if (!v || !*(uint32_t*)(v + 0xEC) || (int8_t)v[0x114] <= 0) continue;
+        int side = unitSide(v);
+        if (side != 0 && side != 2) continue;
+        auto it = saved.find(i);
+        if (it != saved.end() && it->second.who == *(uint32_t*)(v + 0xEC)) continue;
+        saved[i] = {*(uint32_t*)(v + 0xEC), v[0x119]};
+        v[0x119] = 100;
+        const uint32_t jw = *(uint32_t*)(v + 0xF0);
+        const uint8_t* job = jw ? (const uint8_t*)fe10_p32(jw) : nullptr;
+        if (job) v[0x114] = job[0x104];
+    }
+}
+
 extern "C" {
 /* buttons to OR into channel 0 for this read; `frame` advances once per game frame */
 uint32_t fe10_bot_buttons(int frame, uint32_t* trig) {
@@ -1322,6 +1409,7 @@ uint32_t fe10_bot_buttons(int frame, uint32_t* trig) {
                 lastSide = side, lastTurn = turn;
             }
         }
+        guardFrame();
         if (gHoldLeft <= 0) step();
     }
     if (gHoldLeft > 0) {
