@@ -285,6 +285,11 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
 - `FE10_NULLPAGE_BT=1`: print backtraces for null-page emulated reads.
 - `FE10_SND_OUT=null` / `FE10_SND_WAV=out.wav`: test or record 32 kHz stereo mixer output.
 - `FE10_TRACE_FRAMES=1` / `FE10_TRACE_DVD=1` / `FE10_TRACE_NAND=1`: subsystem tracing.
+- `FE10_WATCHDOG=S`: if the game thread presents no frame for `S` seconds, print four unwound
+  stacks of it (250 ms apart; a loop repeats the same frames), the last process callback and
+  script command, then exit with code 124. For hangs in unattended bot runs (no debugger in
+  llvm-mingw). Symbolize addresses with `llvm-symbolizer --obj=fe10_host.exe ADDR` when the
+  printed name is `?`. Keep `S` above the longest loading pause (30 s is safe with `FE10_FAST`).
 
 ---
 

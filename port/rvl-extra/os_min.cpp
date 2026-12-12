@@ -372,6 +372,87 @@ static bool emulateHw(siginfo_t* si, void* ucv) {
 #endif
 
 extern "C" { const void* fe10_last_proc; uint32_t fe10_last_fn; const void* fe10_last_cmd; uint32_t fe10_last_cmd_word; }
+
+/* FE10_WATCHDOG=S (Windows): when the game thread presents no frame for S seconds, suspend it, print
+   a few unwound stacks of it (a loop shows up as the same frames), then exit with code 124. For
+   hangs in unattended bot runs, where no debugger is attached. */
+#ifdef _WIN32
+static volatile LONG sWdTicks;
+static HANDLE sWdThread;
+static void wdDumpStack(HANDLE th, int sample) {
+    CONTEXT ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.ContextFlags = CONTEXT_FULL;
+    if (!GetThreadContext(th, &ctx)) {
+        fprintf(stderr, "fe10: watchdog: GetThreadContext failed (%lu)\n", GetLastError());
+        return;
+    }
+    fprintf(stderr, "fe10: watchdog sample %d: rip %016llx rsp %016llx rax %016llx rcx %016llx rdx %016llx\n",
+            sample, (unsigned long long)ctx.Rip, (unsigned long long)ctx.Rsp, (unsigned long long)ctx.Rax,
+            (unsigned long long)ctx.Rcx, (unsigned long long)ctx.Rdx);
+    for (int i = 0; i < 48 && ctx.Rip; i++) {
+        char name[256];
+        uintptr_t disp = 0;
+        winLookupSym((uintptr_t)ctx.Rip, name, sizeof name, &disp);
+        fprintf(stderr, "  #%02d %016llx %s+%#llx\n", i, (unsigned long long)ctx.Rip, name, (unsigned long long)disp);
+        DWORD64 imageBase = 0;
+        PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(ctx.Rip, &imageBase, NULL);
+        if (fe) {
+            PVOID handlerData = NULL;
+            DWORD64 establisher = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, ctx.Rip, fe, &ctx, &handlerData, &establisher, NULL);
+        } else {   /* leaf function: the return address is on top of the stack */
+            if (IsBadReadPtr((const void*)ctx.Rsp, 8)) break;
+            ctx.Rip = *(const DWORD64*)ctx.Rsp;
+            ctx.Rsp += 8;
+        }
+    }
+}
+static DWORD WINAPI wdMain(LPVOID arg) {
+    const DWORD limitMs = (DWORD)(uintptr_t)arg * 1000;
+    LONG last = sWdTicks;
+    DWORD still = 0;
+    for (;;) {
+        Sleep(500);
+        LONG now = sWdTicks;
+        if (now != last) { last = now; still = 0; continue; }
+        if ((still += 500) < limitMs) continue;
+        fprintf(stderr, "fe10: watchdog: no frame for %lu s (frame %ld), game thread stacks:\n",
+                (unsigned long)(limitMs / 1000), (long)now);
+        for (int s = 0; s < 4; s++) {
+            if (SuspendThread(sWdThread) == (DWORD)-1) break;
+            wdDumpStack(sWdThread, s);
+            ResumeThread(sWdThread);
+            Sleep(250);
+        }
+        if (fe10_last_proc)
+            fprintf(stderr, "fe10: last process callback: proc %p script %#x fn %#x\n", fe10_last_proc,
+                    *(const uint32_t*)fe10_last_proc, fe10_last_fn);
+        if (fe10_last_cmd)
+            fprintf(stderr, "fe10: last script command: %p word %#x\n", fe10_last_cmd, fe10_last_cmd_word);
+        fflush(stderr);
+        _exit(124);
+    }
+}
+#endif
+/* game thread, once per presented frame (mods.cpp) */
+extern "C" void fe10_watchdog_tick(void) {
+#ifdef _WIN32
+    static bool sStarted;
+    if (!sStarted) {
+        sStarted = true;
+        const char* e = getenv("FE10_WATCHDOG");
+        int secs = e ? atoi(e) : 0;
+        if (secs > 0 && DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sWdThread,
+                                        THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                                        FALSE, 0)) {
+            CloseHandle(CreateThread(NULL, 0, wdMain, (LPVOID)(uintptr_t)secs, 0, NULL));
+            fprintf(stderr, "fe10: watchdog armed (%d s)\n", secs);
+        }
+    }
+    InterlockedIncrement(&sWdTicks);
+#endif
+}
 #ifdef _WIN32
 extern "C" {   /* crashreport.cpp (weak fallbacks allow M1 to link without crashreport.cpp) */
 __attribute__((weak)) void fe10_crash_init(void) {}

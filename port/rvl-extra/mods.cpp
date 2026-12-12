@@ -748,7 +748,9 @@ void fe10_mods_gfx_config(void* c) {
     cfg->maxTextureAnisotropy = (uint16_t)gStartAniso;
     cfg->vsync = fe10_setting_bool("graphics.vsync", 0) != 0 && !getenv("FE10_FAST");
 }
+extern "C" void fe10_watchdog_tick(void);   /* os_min.cpp */
 void fe10_mods_frame(void) {
+    fe10_watchdog_tick();
     if (!gInit) return;
     /* FE10_TEX_FLIP=N[,M..]: press F2 at these frames (tests without a keyboard) */
     static int frame;
