@@ -11,7 +11,11 @@ M2C_UNK fn_8010E27C();
 extern s8 *lbl_804CB814;
 
 void fn_800231E4(void) {
+#if TARGET_PC
+    u32 sp8[3];   /* unit list head: first, last, side (12 bytes) */
+#else
     s8 *sp8;
+#endif
     s8 *temp_r31;
     s8 *temp_r31_2;
     s8 *temp_r31_3;
@@ -74,7 +78,11 @@ loop_8:
         goto block_6;
     }
 block_9:
+#if TARGET_PC
+    var_r30_3 = ((s8 *)fe10_p32(sp8[0]));
+#else
     var_r30_3 = sp8;
+#endif
     goto loop_11;
 block_10:
 #if TARGET_PC

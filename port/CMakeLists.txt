@@ -10,6 +10,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 get_filename_component(FE10_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 option(FE10_SANITIZE "build with -fsanitize=address,undefined" OFF)
+option(FE10_STACK_CHECK "diagnostic: name the function whose stack frame is overrun (rvl-extra/stackcheck.c)" OFF)
 
 # Honest-experiment flags: optimised, no strict aliasing, wrapping signed overflow.
 # char is signed on Apple arm64, as with MWCC (no -char unsigned in configure.py).
@@ -17,6 +18,9 @@ set(FE10_COMMON -O2 -g -fno-strict-aliasing -fwrapv -fno-exceptions)
 if(FE10_SANITIZE)
   list(APPEND FE10_COMMON -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
   add_link_options(-fsanitize=address,undefined)
+endif()
+if(FE10_STACK_CHECK)
+  list(APPEND FE10_COMMON -fstack-protector-strong)
 endif()
 
 # MWCC dialect for the game sources: MS extensions (pointer truncation casts are
@@ -354,6 +358,9 @@ if(FE10_HOST)
     add_dependencies(fe10_host_prep aurora_gx aurora_vi aurora_mtx aurora_kpad aurora_wpad aurora_pad aurora_core)
   endif()
   add_dependencies(fe10_host fe10_host_prep)
+  if(FE10_STACK_CHECK AND WIN32)
+    target_sources(fe10_host PRIVATE rvl-extra/stackcheck.c)
+  endif()
   if(WIN32)
     target_link_options(fe10_host PRIVATE
       "@${HGEN}/objects.txt"

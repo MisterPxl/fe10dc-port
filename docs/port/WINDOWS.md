@@ -87,6 +87,12 @@ Windows x64 has three ABI differences from PowerPC EABI and ARM64 AAPCS64 that b
      slot (pointer, `long long`) as it was. Those slots are widened too, zero-extended (a Wii address in an
      `int` must not become `0xFFFFFFFF8xxxxxxx`). Found when `fn_800FDDE8` called `fn_80102928(..., int)`
      whose 5th parameter is `void* parent`: the parent arrived as `0xC2808F5C00000000` (2026-12-12, 22 files).
+   - Calls through a function pointer are not covered by the tool: a callback type must have the width of
+     the functions behind it (`fe10_ctordtor`, `os_min.cpp`: `short` flag, `s32` in the destructors).
+   - **Not covered yet, the same problem for return values**: a function defined with a narrow return
+     (`u8`, `s8`, `u16`) and declared `int` elsewhere. Clang's arm64 macOS callee extends the result, its
+     Win64 callee does not. Static count on 2026-12-12: 360 declarations of 124 functions; the machine code
+     of 42 of them can leave other bits above the narrow part (a linear scan, not checked one by one).
 3. **Return-to-arg0 implicit pass-through (`r3`/`x0` vs. `rax`/`rcx`)**:
    - On PPC (`r3`) and ARM64 (`x0`), the return register is the same register as argument 0; a few decompiled calls omitted arguments expecting the prior return value to still sit in `r3`/`x0`.
    - On x86-64, return is `rax` while arg0 is `rcx`, so those sites pass arguments explicitly under `#if TARGET_PC` (e.g., `fn_80053A80 -> fn_800679EC(u)`, `fn_80062454 -> fn_80138FF8(fn_8013B9A8())`, `fn_8004CF18`/`fn_8004D0AC -> fn_8006A144(a, b, c)`).
@@ -264,20 +270,42 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
 - **Fixed: crash in chapter id 7**, frame 160887, enemy phase: `fn_80081050` stored the parent
   `0xC2808F5C00000000` (see 3.4, stack slots). The low half was 0, so the proc was put on root layer 0
   with a 64-bit garbage parent.
-- **Not found: crash in chapter id 5**, turn 4, enemy phase, frame 51259, seen once in four runs:
-  `fn_80085F0C` (script interpreter) got `rbx` = `0xbff9ddde411772df` (two floats, -1.95 and 9.47) and
-  `rdi` = a heap address back from a script command: a callee overwrote its saved registers. The crash
-  log now names the last script command (`fe10: last script command:` address and word; symbolize the
-  address with `llvm-symbolizer --obj=fe10_host.exe`). Declarations with fewer arguments than a
-  definition with stack arguments were listed: none harmful (`fn_8006E098` is its struct-return form).
+- **Fixed: crash in chapter id 5**, turn 4, enemy phase, frame 51259 (one run in five): `fn_80085F0C`
+  (script interpreter) got `rbx` = `0xbff9ddde411772df` (two floats, -1.95 and 9.47). Found with a
+  `FE10_STACK_CHECK` build, which stopped in the same place and named the function: the m2c draft
+  `fn_801024F4` calls `fn_800F7790(&sp8, ...)`, which returns a `Vec` (12 bytes) by value, with a
+  4-byte `sp8`; 8 bytes of its caller's saved registers were overwritten. Not only Windows: on arm64 a
+  `Vec` comes back in s0-s2, so that call passed `&sp8` as the unit. The same list of small locals
+  showed `fn_800231E4`: a unit list head (12 bytes, `fn_8010DF10`) in an 8-byte local, then its first
+  two words read as one host pointer. That one was found by reading, no run had hit it.
+- **Fixed: heap corruption after a class change** (chapter id 11, enemy phase of turn 1). In one run the game thread waited for ever for a file
+  (`fn_8023BF78`), in the next `fn_80079210` unlinked a heap block with a `next` of `0xB5C00000`.
+  `__destroy_arr` (`fn_8028C0D0`, `os_min.cpp`) called the destructors with a `short` flag of -1; the
+  destructors take an `s32`, Win64 leaves the upper half of a narrow argument undefined (`movw $0xffff,
+  %dx`), so 65535 > 0 and `fn_80111C24` freed the array elements inside the unit. arm64 macOS extends
+  narrow arguments in the caller: Windows only. The flag is an `int` now. With the fix the same save plays on
+  to chapter id 12. The hang of the first run may have been the open one below instead.
+- **Open: intermittent hang while the next map loads.** Twice: end of chapter id 11 (g3, frame 219375)
+  and start of chapter id 14 (g5, frame 116249, with the fixes above and the stack check). The game
+  thread waits for ever in `waitLoaded` (`fn_8023BF78` <- `fn_8023F1A4` <- `fn_80139A7C`) for a file entry
+  that never gets flag 0x200000. The stacks of all threads (g5) show the loader threads waiting for
+  messages, four threads suspended in `fn_80237B78` (line 239), and the sound thread running: the
+  system is alive and the file request is lost, or one of its steps is. Three more loads of the same
+  map from its base save went through. Next step: log the state of that entry (name, flags, queue
+  messages) from the watchdog.
+- Chapter ids 9 to 14 played by the bot (maps ended by `winafter`); `vtest` / `btest` on ids 9, 10 and
+  11: 0 differences. Ids 5 to 8 again on the stack-check build: no overrun.
 - `vtest` / `btest` at the first player phase, 0 differences on every line: 1-3 (chapter id 4), chapter
   ids 5 and 6. After the stack-slot widening, 1-1 again 0 differences; `ppcheck` identical.
-- **Open: hang at the start of chapter id 7** (opening scene, Jarod "I need a volunteer", frame 151244),
-  in the first run after the stack-slot widening: no more frames (the bot's `need` would have logged
-  every 20,000), the process kept using CPU. The run before the widening (b9g) went through that scene.
-  Not known yet whether the widening causes it (a negative `int` now zero-extended in an 8-byte slot)
-  or whether it is one more run-to-run difference. The chapter id 7 crash fix is therefore not
-  verified on that map yet.
+- **Seen once, not explained: hang at the start of chapter id 7** (opening scene, Jarod "I need a
+  volunteer", frame 151244), in the first run after the stack-slot widening: no more frames, the process
+  kept using CPU. Later runs (c2, c3, f2, s2) all went through that scene.
+
+### Stack overruns: `-DFE10_STACK_CHECK=ON`
+A separate diagnostic build (same arguments as step 5 of `tools/windows/build.ps1`, other `-B` folder,
+plus this option): `-fstack-protector-strong` on the game and the port. When a function returns with its
+frame overrun, `port/rvl-extra/stackcheck.c` prints the address of that function and goes into the crash
+handler. Use it when saved registers or locals hold values of another type (floats in `rbx`).
 
 ### Useful diagnostic environment variables
 - `FE10_TRACE_RAWPTR=1`: log sign-extended Wii pointer accesses handled by VEH.
@@ -286,7 +314,8 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
 - `FE10_SND_OUT=null` / `FE10_SND_WAV=out.wav`: test or record 32 kHz stereo mixer output.
 - `FE10_TRACE_FRAMES=1` / `FE10_TRACE_DVD=1` / `FE10_TRACE_NAND=1`: subsystem tracing.
 - `FE10_WATCHDOG=S`: if the game thread presents no frame for `S` seconds, print four unwound
-  stacks of it (250 ms apart; a loop repeats the same frames), the last process callback and
+  stacks of it (250 ms apart; a loop repeats the same frames), one stack of every other thread
+  (the file loader, for a wait in `fn_8023BF78`), the last process callback and
   script command, then exit with code 124. For hangs in unattended bot runs (no debugger in
   llvm-mingw). Symbolize addresses with `llvm-symbolizer --obj=fe10_host.exe ADDR` when the
   printed name is `?`. Keep `S` above the longest loading pause (30 s is safe with `FE10_FAST`).

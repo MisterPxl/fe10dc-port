@@ -10,6 +10,8 @@
 --need-later  the same for the 2nd chapter on (default: --need); 0 = any deployed player unit
             (Micaiah is not deployed in every Part I map)
 --weaken    test shortcuts: cap the hp of army 1 and refill the player units before every turn (0 = off)
+            (also `guard 1`, which keeps them alive through the enemy phase; --no-guard turns that off)
+--verify    write vtest / btest data for ppcdiff.py at the start of chapter N to DIR/mN and DIR/mNb
 --acts      unit list; units that are missing or not on the player side are skipped
 """
 import argparse
@@ -21,6 +23,8 @@ ap.add_argument('--goto', default='', help='"U X Y [PERSON [MINHP [CHAPTER]]];..
 ap.add_argument('--turns', type=int, default=40)   # chapters can follow each other without a base: the loop just goes on
 ap.add_argument('--weaken', type=int, default=3)
 ap.add_argument('--winafter', type=int, default=0, help='test shortcut: from that turn of a map on (game turn counter), set gf_complete at the start of every player phase (maps the bot cannot win)')
+ap.add_argument('--no-guard', action='store_true')
+ap.add_argument('--verify', default='', metavar='DIR')
 ap.add_argument('--rnglow', action='store_true', help='test shortcut: the game RNG returns 0 (every hit lands; 2-1 carriers must not escape)')
 ap.add_argument('--need', default='0x80908440')   # Micaiah (her death ends the game anyway); 0 = any deployed player unit (Part 2 on)
 ap.add_argument('--need-later', default=None)
@@ -42,9 +46,11 @@ for ch in range(a.chapters):
         L += ['label tail', 'log next chapter'] + SAVE_END   # need jumped here from the base camp menu
     need = a.need if ch == 0 or a.need_later is None else a.need_later
     L += [f'need {need} 40 60000 1'] + ['press 0x200 4 60'] * 3 + ['shot', 'dump']
+    if a.verify:
+        L += [f'vtest {a.verify}/m{ch + 1} 200', f'btest {a.verify}/m{ch + 1}b 20 20']
     for t in range(a.turns):
         if a.weaken:
-            L += [f'weaken 1 {a.weaken}', 'heal 0 120', 'heal 2 120']   # green allies count too (Tauroneo, Frieda in 1-7)
+            L += [f'weaken 1 {a.weaken}'] + ([] if a.no_guard else ['guard 1']) + ['heal 0 120', 'heal 2 120']   # green allies count too (Tauroneo, Frieda in 1-7)
         # battle save at the start of each player phase (later the turn may already have ended by itself) (map menu, Battle Save, 'Battle Save?' starts on No: left is Yes)
         L += ['press 0x200 4 40', 'press 0x200 4 40', 'pick 0x800 Battle Save', 'wait 300', 'press 0x8 4 60', 'shot',
               'press 0x100 4 900', 'shot', 'press 0x100 4 300', 'shot', 'press 0x200 4 200', 'press 0x200 4 200']

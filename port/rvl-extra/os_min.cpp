@@ -429,6 +429,26 @@ static DWORD WINAPI wdMain(LPVOID arg) {
             ResumeThread(sWdThread);
             Sleep(250);
         }
+        /* the other threads once each: the game thread often waits for one of them (file loader) */
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (snap != INVALID_HANDLE_VALUE) {
+            const DWORD pid = GetCurrentProcessId(), me = GetCurrentThreadId(), game = GetThreadId(sWdThread);
+            THREADENTRY32 te;
+            te.dwSize = sizeof te;
+            for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+                if (te.th32OwnerProcessID != pid || te.th32ThreadID == me || te.th32ThreadID == game) continue;
+                HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+                if (!h) continue;
+                fprintf(stderr, "fe10: watchdog: thread %lu\n", te.th32ThreadID);
+                fflush(stderr);
+                if (SuspendThread(h) != (DWORD)-1) {
+                    wdDumpStack(h, 0);
+                    ResumeThread(h);
+                }
+                CloseHandle(h);
+            }
+            CloseHandle(snap);
+        }
         if (fe10_last_proc)
             fprintf(stderr, "fe10: last process callback: proc %p script %#x fn %#x\n", fe10_last_proc,
                     *(const uint32_t*)fe10_last_proc, fe10_last_fn);
@@ -1724,7 +1744,9 @@ void* fn_8028BE18(void* block, void* (*ctor)(void*), void* dtor, uint32_t size, 
 /* ---- __construct_array / __destroy_arr (MWCC runtime, NMWException.cpp) and
         __register_global_object (global_destructor_chain.c) ----
    MWCC constructor/destructor pointers take (object, flag): ctor flag 1, dtor flag -1. */
-typedef void* (*fe10_ctordtor)(void*, short);
+/* the flag is an int here: many game destructors take it as s32, and a Win64 caller leaves the upper
+   bits of a short argument undefined (-1 arrived as 65535, "> 0": the destructor freed the element) */
+typedef void* (*fe10_ctordtor)(void*, int);
 void fn_8028BFD8(void* p, fe10_ctordtor ctor, fe10_ctordtor dtor, uint32_t size, uint32_t n) {
     (void)dtor;
     if (ctor)
