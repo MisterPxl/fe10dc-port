@@ -44,7 +44,8 @@ class DiscProgress {
     }
 
 public:
-    explicit DiscProgress() : partial(std::filesystem::path(fe10_user_dir()) / "game.partial") {}
+    explicit DiscProgress(const std::filesystem::path& path = std::filesystem::path(fe10_user_dir()) / "game.partial")
+        : partial(path) {}
 
     // Called off the UI thread. A negative value means the byte total is unavailable.
     int sample() {

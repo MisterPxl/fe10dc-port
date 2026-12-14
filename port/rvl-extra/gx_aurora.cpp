@@ -31,6 +31,11 @@
 
 #include "fe10/mods.h"
 #include "fe10/input.h"
+#ifdef FE10_PRELAUNCH
+#include "appearance.hpp"
+#include "desktop.hpp"
+#include "fe10/prelaunch.hpp"
+#endif
 
 #include <atomic>
 #ifdef _WIN32
@@ -256,7 +261,7 @@ int fe10_gfx_init(int argc, char** argv) {
     cfg.logCallback = &logCb;
     /* FE10_TEX_DUMP=DIR: Aurora writes every bound texture without a replacement to
        DIR/texture_dumps/tex1_*.dds (replacement keys; docs/port/MODS.md) */
-    if (const char* d = getenv("FE10_TEX_DUMP")) {
+    if (const char* d = getenv("FE10_TEX_DUMP"); d && *d) {
         cfg.cachePath = d;
         cfg.allowTextureDumps = true;
     }
@@ -264,11 +269,16 @@ int fe10_gfx_init(int argc, char** argv) {
        caches in the same user profile as the launcher and game settings. */
     static std::string appCache;
     if (!cfg.cachePath && getenv("FE10_APP")) {
-        appCache = std::string(fe10_user_dir()) + "/cache";
+        const auto nativeCache = std::string(fe10_user_dir()) + "/cache";
 #ifdef _WIN32
-        _mkdir(appCache.c_str());
+        _mkdir(nativeCache.c_str());
 #else
-        mkdir(appCache.c_str(), 0755);
+        mkdir(nativeCache.c_str(), 0755);
+#endif
+#ifdef FE10_PRELAUNCH
+        appCache = fe10::ui::desktopShaderCachePath();
+#else
+        appCache = nativeCache;
 #endif
         cfg.cachePath = appCache.c_str();
     }
@@ -292,6 +302,11 @@ int fe10_gfx_init(int argc, char** argv) {
     }
     pipelineStart = std::chrono::steady_clock::now();
     aurora_initialize(argc, argv, &cfg);
+#ifdef FE10_PRELAUNCH
+    if (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
+                      !strcmp(argv[1], fe10::disc::unmoddedSessionArgument)))
+        fe10::ui::applyGameIcon(aurora_get_window());
+#endif
     if (getenv("FE10_TRACE_PIPELINES")) tracePipelines(0);
 #if defined(FE10_IOS)
     /* phone/tablet screens are wider than 4:3: keep the game's aspect (pillarbox; the touch

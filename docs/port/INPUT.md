@@ -52,9 +52,27 @@ sees Wii/GC button masks; everything below happens in the port.
 Independent of game progress: steps 1, 2 (menu capture, keyboard/controller defaults, virtual
 gamepad) and 4 can be built now; touch-to-tile and pinch need the map camera.
 
+## Desktop controls
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Move launcher focus | Up/Down | D-pad Up/Down or left stick |
+| Select in the launcher | Enter or Space | Confirm, usually Xbox A, PlayStation Cross or Switch A |
+| Go back in the launcher | Escape | Cancel, usually Xbox B, PlayStation Circle or Switch B |
+| Adjust launcher values | Left/Right | D-pad Left/Right |
+| Switch Settings tabs | Tab / Shift+Tab | Right / left shoulder |
+| Move in game | Arrows or WASD | D-pad or left stick |
+| Confirm / cancel in game | Space or Enter / Escape or Backspace | Confirm / Cancel |
+| Open Mod Settings | F1 | Guide, or hold Select+Start for half a second |
+| Switch windowed / fullscreen during play | F11 | |
+
+Mouse users can click launcher rows, tabs and adjustment arrows. Back on Home
+focuses **Quit**. The table shows default game bindings. See the controller screen
+below for device-specific bindings and on-screen prompts.
+
 ## Desktop controller setup
 
-The RmlUi launcher's **Controllers** screen shows the gamepad assigned to Port 1. Automatic
+The RmlUi launcher's **Settings → Tools → Controllers** screen shows the gamepad assigned to Port 1. Automatic
 assignment uses the first connected SDL gamepad. Open a device and choose **Assign to Port 1**
 to keep that choice across sessions. An explicitly assigned pad can disconnect and reconnect
 without assigning a different pad in its place. Keyboard and mouse remain available.

@@ -127,6 +127,7 @@ void overlayDir(const std::string& root, int& count) {
 }
 
 void applyOverlay() {
+    if (fe10_session_mods_disabled()) return;
     const std::string directory = fe10_mods_dir();
     auto mods = fe10::mods::discover(directory);
     fe10::mods::order_by_priority(mods, fe10::mods::read_order(), true);

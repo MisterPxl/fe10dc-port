@@ -6,6 +6,9 @@ write the same console-format files.
 
 ## Desktop launcher
 
+Open **Settings → Tools → Saves** in the launcher, before or after selecting the disc.
+To find your local save files, use **Settings → General → Open folder → Saves**.
+
 - **Import file** accepts `FE10_US.dat`, `.rdsave`, or Wii SD `data.bin`. **Import folder**
   accepts the directory containing `FE10_US.dat` and, when available, `banner.bin`.
 - **Import from Dolphin** appears when the launcher finds the US save in a standard Dolphin
@@ -18,6 +21,26 @@ write the same console-format files.
 - **Export all saves** creates a dated subfolder inside the chosen folder with `FE10_US.dat`
   and its `banner.bin` when available. **Export .rdsave** writes the selected slot with its
   battle save. Choose a new filename if the export already exists.
+
+### Restore an automatic backup
+
+Choose **Settings → Tools → Saves → Save backups** or **Session recovery → Save
+backups**. The launcher lists dated folders from `save_backups/` beside the local
+NAND, newest first. Focus an entry for a slot summary. Select it to review all six
+slots, battle saves, current local slots and the destination folder. Back cancels.
+
+Restoration replaces the complete `FE10_US.dat` and `banner.bin` pair. The launcher
+checks the system block, each occupied slot, and the matching banner checksum. It
+rejects linked or changed source files, checks the destination again and makes a
+verified safety copy of any current save before writing. A failed backup cancels
+the restore. If the second write fails, the launcher attempts to roll back the
+first. The safety copy can temporarily take the backup count above 60 until normal
+game backup rotation resumes. The next Play reads the restored bytes.
+
+On macOS ARM64, synthetic save tests compared both restored files and the safety
+copy byte for byte. They also covered empty destinations, stale previews,
+mismatched banners, symlinks and a blocked backup directory. These tests use an
+isolated NAND and do not establish cloud synchronization behavior.
 
 ## In-game menus
 

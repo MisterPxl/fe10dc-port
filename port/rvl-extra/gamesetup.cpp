@@ -3,7 +3,7 @@
    The app ships without any game data. On the first start it asks for the player's own copy
    of Fire Emblem: Radiant Dawn (US, game ID RFEE01, revision 0 or 1):
      - a disc image (.wbfs, .iso, .rvz, .wia, .ciso, .gcz, ...): checked with `dtk disc info`,
-       then extracted with `dtk disc extract` into <user dir>/game (about 2.9 GB), or
+       then extracted with `dtk disc extract` into <user dir>/disc-images (about 2.9 GB), or
      - an already extracted disc (a folder with files/ and sys/, e.g. Dolphin's "Extract Entire
        Disc" or "Data Partition -> Extract Entire Partition"): used where it is, not copied.
    The folder is remembered in settings.ini ([game] root = ..., source = ...). Every tree is
@@ -19,10 +19,14 @@
 #include "fe10/prelaunch.hpp"
 
 #if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+#include <chrono>
+#include <filesystem>
 #include <stdio.h>
 #include <string>
+#include <system_error>
 
 namespace {
+namespace fs = std::filesystem;
 constexpr char kGameId[] = "RFEE01";
 constexpr const char* kDolSha1[] = {
     "1accc9a2d2dfaa00ba7aed41b53823876e328eb0",  // US Rev 0
@@ -33,6 +37,66 @@ constexpr double kNeedBytes = 3.2e9;  // extracted disc + margin
 bool isDir(const std::string& p);
 bool isFile(const std::string& p);
 std::string sha1File(const std::string& path);
+unsigned long processId();
+
+fs::path imageDirectory(const std::string& user) {
+    return fs::path(user) / "disc-images";
+}
+
+const std::string& stagingName() {
+    static const std::string name = "game.partial-" + std::to_string(processId()) + "-" +
+        std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
+    return name;
+}
+
+std::string stagingPath(const std::string& user) {
+    return (imageDirectory(user) / stagingName() / "disc").string();
+}
+
+void removeTree(const std::string& path) {
+    std::error_code error;
+    fs::remove_all(path, error);
+    if (error) fprintf(stderr, "fe10-setup: could not remove old extraction (%s)\n", error.message().c_str());
+}
+
+std::string stageImage(const std::string& user, std::string& partial) {
+    std::error_code error;
+    const auto images = imageDirectory(user);
+    fs::create_directories(images, error);
+    if (error) return "Could not create the disc extraction folder (" + error.message() + ").";
+    if (!fs::is_directory(fs::symlink_status(images, error)))
+        return "The disc extraction path is not a profile folder.";
+    partial = stagingPath(user);
+    if (!fs::create_directory(fs::path(partial).parent_path(), error)) {
+        partial.clear();
+        return error ? "Could not create a temporary disc extraction folder (" + error.message() + ")."
+                     : "The temporary extraction folder already exists. Restart the app before trying again.";
+    }
+    return {};
+}
+
+void removePartial(const std::string& part) {
+    removeTree(fs::path(part).parent_path().string());
+}
+
+std::string managedPrefix() {
+    return "game-" + std::to_string(processId()) + "-";
+}
+
+std::string finishImage(const std::string& part, const std::string& user, std::string& root) {
+    // Keep the previous extraction reachable until settings point to the replacement.
+    const auto now = std::chrono::system_clock::now().time_since_epoch().count();
+    const auto destination = imageDirectory(user) / (managedPrefix() + std::to_string(now));
+    std::error_code error;
+    fs::rename(part, destination, error);
+    if (error) {
+        removePartial(part);
+        return "Could not move the validated extraction into place (" + error.message() + ").";
+    }
+    removePartial(part);
+    root = destination.string();
+    return {};
+}
 
 std::string regionText(const std::string& id) {
     if (id.size() >= 4 && id.compare(0, 3, "RFE") == 0) {
@@ -59,10 +123,8 @@ std::string checkImage(const std::string& info, int& revision) {
     return "";
 }
 
-std::string checkTree(const std::string& root, int expectedRevision = -1) {
+std::string checkHeader(const std::string& root, int& revision) {
     const std::string sys = root + "/sys";
-    if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
-        return "The folder does not look like an extracted Wii disc (it needs files/ and sys/ with boot.bin, fst.bin and main.dol).";
     char header[8];
     FILE* f = fopen((sys + "/boot.bin").c_str(), "rb");
     if (!f) return "Could not open sys/boot.bin.";
@@ -72,8 +134,17 @@ std::string checkTree(const std::string& root, int expectedRevision = -1) {
     const std::string id(header, 6);
     if (id != kGameId)
         return "This is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
-    const int revision = static_cast<unsigned char>(header[7]);
+    revision = static_cast<unsigned char>(header[7]);
     if (revision > 1) return "Only RFEE01 revisions 0 and 1 are supported.";
+    return {};
+}
+
+std::string checkTree(const std::string& root, int expectedRevision = -1) {
+    const std::string sys = root + "/sys";
+    if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
+        return "The folder does not look like an extracted Wii disc (it needs files/ and sys/ with boot.bin, fst.bin and main.dol).";
+    int revision;
+    if (auto error = checkHeader(root, revision); !error.empty()) return error;
     if (expectedRevision >= 0 && revision != expectedRevision)
         return "The extracted revision does not match the disc image.";
     const auto hash = sha1File(sys + "/main.dol");
@@ -81,6 +152,15 @@ std::string checkTree(const std::string& root, int expectedRevision = -1) {
     if (hash != kDolSha1[revision])
         return "sys/main.dol does not match RFEE01 revision " + std::to_string(revision) + " (SHA-1 " + hash + ").";
     return "";
+}
+
+std::string absolutePath(const std::string& path, std::string& result) {
+    if (path.empty()) return "Choose a disc image or extracted folder.";
+    std::error_code error;
+    const auto absolute = fs::absolute(fs::path(path), error);
+    if (error) return "Could not resolve the disc path (" + error.message() + ").";
+    result = absolute.string();
+    return {};
 }
 }  // namespace
 #endif
@@ -108,6 +188,7 @@ std::string checkTree(const std::string& root, int expectedRevision = -1) {
 extern char** environ;
 
 namespace {
+unsigned long processId() { return static_cast<unsigned long>(getpid()); }
 bool isDir(const std::string& p) {
     struct stat st;
     return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
@@ -188,7 +269,9 @@ std::string sha1File(const std::string& path) {
     std::vector<unsigned char> buf(1 << 16);
     size_t n;
     while ((n = fread(buf.data(), 1, buf.size(), f)) > 0) CC_SHA1_Update(&c, buf.data(), (CC_LONG)n);
+    const bool readFailed = ferror(f) != 0;
     fclose(f);
+    if (readFailed) return {};
     unsigned char d[CC_SHA1_DIGEST_LENGTH];
     CC_SHA1_Final(d, &c);
     char hex[CC_SHA1_DIGEST_LENGTH * 2 + 1];
@@ -268,12 +351,7 @@ struct Notice {   /* a "please wait" note while dtk extracts */
     }
 };
 
-void removeTree(const std::string& p) {
-    if (isDir(p)) run({"/bin/rm", "-rf", p}, nullptr);
-}
-
-/* Image -> <user>/game. Returns "" or an error text. */
-std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk,
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, std::string& root,
                          const std::function<void()>& poll = {}, bool ui = false) {
     std::string info;
     int rc = run({dtk, "disc", "info", image}, &info);
@@ -286,9 +364,9 @@ std::string extractImage(const std::string& image, const std::string& user, cons
     struct statfs fs;
     if (statfs(user.c_str(), &fs) == 0 && (double)fs.f_bavail * fs.f_bsize < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
-    std::string part = user + "/game.partial", dest = user + "/game";
-    removeTree(part);
-    fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), dest.c_str());
+    std::string part;
+    if (auto error = stageImage(user, part); !error.empty()) return error;
+    fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), part.c_str());
     {
         std::unique_ptr<Notice> note;
         if (ui)
@@ -298,23 +376,15 @@ std::string extractImage(const std::string& image, const std::string& user, cons
         rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll);
     }
     if (rc != 0) {
-        removeTree(part);
+        removePartial(part);
         return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
     }
     std::string err = checkTree(part, revision);
     if (!err.empty()) {
-        removeTree(part);
+        removePartial(part);
         return err;
     }
-    removeTree(dest);
-    if (rename(part.c_str(), dest.c_str()) != 0) return "Could not move the extracted files to " + dest + ".";
-    return "";
-}
-
-void remember(const std::string& root, const std::string& source) {
-    fe10_setting_set("game.root", root.c_str());
-    fe10_setting_set("game.source", source.c_str());
-    fe10_settings_save();
+    return finishImage(part, user, root);
 }
 }  // namespace
 
@@ -329,7 +399,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
     if (!disc || !*disc) {
         for (const std::string& r : {root, user + "/game"}) {
             if (!r.empty() && checkTree(r).empty()) {
-                if (r != root) remember(r, fe10_setting("game.source", ""));
+                if (r != root) fe10::disc::save(r, fe10_setting("game.source", ""));
                 files = r + "/files";
                 return files.c_str();
             }
@@ -345,7 +415,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         "Radiant Dawn needs your own copy of Fire Emblem: Radiant Dawn for the Wii "
         "(US version, game ID RFEE01, revision 0 or 1). No game data comes with this app.\n\n"
         "Choose a disc image (.wbfs, .iso, .rvz, ...) made from your disc, or a folder with "
-        "the extracted disc (files and sys). A disc image is extracted once to\n" + user + "/game.";
+        "the extracted disc (files and sys). A disc image is extracted once under\n" + user + "/disc-images.";
     for (;;) {
         std::string src;
         bool folder = false;
@@ -359,24 +429,23 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
             src = disc;
             folder = isDir(src);
         }
-        std::string err;
-        if (folder || isDir(src)) {
-            std::string r = findTree(src);
-            err = checkTree(r);
-            if (err.empty()) {
-                remember(r, src);
-                fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
-                files = r + "/files";
-                return files.c_str();
+        std::string r;
+        auto err = absolutePath(src, src);
+        if (err.empty()) {
+            if (folder) {
+                r = findTree(src);
+                err = checkTree(r);
+            } else {
+                err = extractImage(src, user, dtk, r, {}, ui);
             }
-        } else {
-            err = extractImage(src, user, dtk, {}, ui);
-            if (err.empty()) {
-                remember(user + "/game", src);
-                files = user + "/game/files";
-                return files.c_str();
-            }
+            if (err.empty()) err = fe10::disc::save(r, src);
         }
+        if (err.empty()) {
+            fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
+            files = r + "/files";
+            return files.c_str();
+        }
+        fe10::disc::discardPrepared(r, folder);
         fprintf(stderr, "fe10-setup: %s: %s\n", src.c_str(), err.c_str());
         if (!ui) exit(1);
         if (alert("This copy cannot be used", err, "Choose Again", "Quit", nullptr, true) != 0) exit(0);
@@ -405,7 +474,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
 #include "fe10/mods.h"
 
 namespace {
-namespace fs = std::filesystem;
+unsigned long processId() { return GetCurrentProcessId(); }
 bool isDir(const std::string& p) {
     DWORD a = GetFileAttributesA(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
@@ -530,13 +599,16 @@ std::string sha1File(const std::string& path) {
     if (pCreate(alg, &hash, nullptr, 0, nullptr, 0, 0) < 0) { pClose(alg, 0); fclose(f); return ""; }
     std::vector<unsigned char> buf(1 << 16);
     size_t n;
-    while ((n = fread(buf.data(), 1, buf.size(), f)) > 0) pData(hash, buf.data(), (ULONG)n, 0);
+    NTSTATUS st = 0;
+    while ((n = fread(buf.data(), 1, buf.size(), f)) > 0 && st >= 0)
+        st = pData(hash, buf.data(), (ULONG)n, 0);
+    const bool readFailed = ferror(f) != 0;
     fclose(f);
     unsigned char d[20]{};
-    NTSTATUS st = pFinish(hash, d, sizeof d, 0);
+    if (!readFailed && st >= 0) st = pFinish(hash, d, sizeof d, 0);
     pDestroy(hash);
     pClose(alg, 0);
-    if (st < 0) return "";
+    if (readFailed || st < 0) return "";
     char hex[41];
     for (int i = 0; i < 20; i++) snprintf(hex + i * 2, 3, "%02x", d[i]);
     return hex;
@@ -597,12 +669,7 @@ std::string choose(bool folder) {
     return pOpen(&ofn) ? std::string(file) : std::string();
 }
 
-void removeTree(const std::string& p) {
-    std::error_code ec;
-    fs::remove_all(p, ec);
-}
-
-std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk,
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, std::string& root,
                          const std::function<void()>& poll = {}) {
     std::string info;
     int rc = run({dtk, "disc", "info", image}, &info);
@@ -614,29 +681,20 @@ std::string extractImage(const std::string& image, const std::string& user, cons
     ULARGE_INTEGER avail{};
     if (GetDiskFreeSpaceExA(user.c_str(), &avail, nullptr, nullptr) && (double)avail.QuadPart < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
-    std::string part = user + "/game.partial", dest = user + "/game";
-    removeTree(part);
-    fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), dest.c_str());
+    std::string part;
+    if (auto error = stageImage(user, part); !error.empty()) return error;
+    fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), part.c_str());
     rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll);
     if (rc != 0) {
-        removeTree(part);
+        removePartial(part);
         return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
     }
     std::string err = checkTree(part, revision);
     if (!err.empty()) {
-        removeTree(part);
+        removePartial(part);
         return err;
     }
-    removeTree(dest);
-    if (!MoveFileExA(part.c_str(), dest.c_str(), MOVEFILE_REPLACE_EXISTING))
-        return "Could not move the extracted files to " + dest + ".";
-    return "";
-}
-
-void remember(const std::string& root, const std::string& source) {
-    fe10_setting_set("game.root", root.c_str());
-    fe10_setting_set("game.source", source.c_str());
-    fe10_settings_save();
+    return finishImage(part, user, root);
 }
 }  // namespace
 
@@ -649,7 +707,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
     if (!disc || !*disc) {
         for (const std::string& r : {root, user + "/game"}) {
             if (!r.empty() && checkTree(r).empty()) {
-                if (r != root) remember(r, fe10_setting("game.source", ""));
+                if (r != root) fe10::disc::save(r, fe10_setting("game.source", ""));
                 files = r + "/files";
                 return files.c_str();
             }
@@ -667,7 +725,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         "Yes: Choose a disc image (.wbfs, .iso, .rvz, ...)\n"
         "No: Choose an already extracted disc folder (files and sys)\n"
         "Cancel: Quit\n\n"
-        "A disc image is extracted once to:\n" + user + "\\game";
+        "A disc image is extracted once under:\n" + user + "\\disc-images";
     for (;;) {
         std::string src;
         bool folder = false;
@@ -681,24 +739,23 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
             src = disc;
             folder = isDir(src);
         }
-        std::string err;
-        if (folder || isDir(src)) {
-            std::string r = findTree(src);
-            err = checkTree(r);
-            if (err.empty()) {
-                remember(r, src);
-                fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
-                files = r + "/files";
-                return files.c_str();
+        std::string r;
+        auto err = absolutePath(src, src);
+        if (err.empty()) {
+            if (folder) {
+                r = findTree(src);
+                err = checkTree(r);
+            } else {
+                err = extractImage(src, user, dtk, r);
             }
-        } else {
-            err = extractImage(src, user, dtk);
-            if (err.empty()) {
-                remember(user + "/game", src);
-                files = user + "/game/files";
-                return files.c_str();
-            }
+            if (err.empty()) err = fe10::disc::save(r, src);
         }
+        if (err.empty()) {
+            fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
+            files = r + "/files";
+            return files.c_str();
+        }
+        fe10::disc::discardPrepared(r, folder);
         fprintf(stderr, "fe10-setup: %s: %s\n", src.c_str(), err.c_str());
         if (!ui) exit(1);
         if (MessageBoxA(nullptr, err.c_str(), "This copy cannot be used", MB_RETRYCANCEL | MB_ICONERROR) != IDRETRY)
@@ -711,8 +768,10 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
 namespace fe10::disc {
 // Reuse the platform's argument quoting and wait for the game to release
 // the profile before exposing save imports and mod changes again.
-int runSession(const std::string& executable, const std::string& files, const std::function<void()>& poll) {
-    return run({executable, "--fe10-game-session", files}, nullptr, poll, 50);
+int runSession(const std::string& executable, const std::string& files, const std::function<void()>& poll,
+               bool withoutMods) {
+    return run({executable, withoutMods ? unmoddedSessionArgument : gameSessionArgument, files},
+               nullptr, poll, 50);
 }
 
 bool interactive() {
@@ -722,22 +781,34 @@ bool interactive() {
 
 std::string installed(std::string& root) {
     root.clear();
-    std::string error;
-    const std::string saved = fe10_setting("game.root", "");
-    for (const auto& candidate : {saved, std::string(fe10_user_dir()) + "/game"}) {
-        if (candidate.empty() || !isDir(candidate)) continue;
-        error = checkTree(candidate);
-        if (error.empty()) {
-            root = candidate;
-            if (root != saved) remember(root, fe10_setting("game.source", ""));
-            break;
-        }
+    std::string candidate = fe10_setting("game.root", "");
+    if (candidate.empty()) {
+        candidate = std::string(fe10_user_dir()) + "/game"; // original extraction location
+        if (!isDir(candidate)) return {};
     }
-    return error;
+    if (!isDir(candidate)) return "The installed game folder is missing or inaccessible. Choose it again to continue.";
+    if (auto error = checkTree(candidate); !error.empty()) return error;
+    root = candidate;
+    return {};
+}
+
+int revision(const std::string& root) {
+    int number = -1;
+    return !root.empty() && checkHeader(root, number).empty() ? number : -1;
+}
+
+std::string source() {
+    const auto path = fs::path(fe10_setting("game.source", "")).generic_u8string();
+    return {path.begin(), path.end()};
+}
+
+std::string partialPath() {
+    return stagingPath(fe10_user_dir());
 }
 
 std::string prepare(std::string& source, bool folder, const std::string& exeDir, std::string& root,
                     const std::function<void()>& poll) {
+    root.clear();
 #ifdef _WIN32
     // SDL returns UTF-8. Existing setup, settings and dtk use the process code page.
     if (GetACP() != CP_UTF8) {
@@ -755,17 +826,43 @@ std::string prepare(std::string& source, bool folder, const std::string& exeDir,
         source = std::move(native);
     }
 #endif
+    if (auto error = absolutePath(source, source); !error.empty()) return error;
     if (folder) {
-        root = findTree(source);
-        return checkTree(root);
+        auto candidate = findTree(source);
+        if (auto error = checkTree(candidate); !error.empty()) return error;
+        root = std::move(candidate);
+        return {};
     }
-    std::string user = fe10_user_dir();
-    root = user + "/game";
-    return extractImage(source, user, findDtk(exeDir), poll);
+    return extractImage(source, fe10_user_dir(), findDtk(exeDir), root, poll);
 }
 
-void save(const std::string& root, const std::string& source) {
-    remember(root, source);
+std::string save(const std::string& root, const std::string& source) {
+    for (const auto* path : {&root, &source}) {
+        if ((!path->empty() && path->find_last_of(" \t") == path->size() - 1) ||
+            path->find_first_of("\r\n") != std::string::npos || path->find(" ;") != std::string::npos)
+            return "This disc path contains characters that cannot be stored in settings.ini.";
+    }
+    const std::string oldRoot = fe10_setting("game.root", "");
+    const std::string oldSource = fe10_setting("game.source", "");
+    fe10_setting_set("game.root", root.c_str());
+    fe10_setting_set("game.source", source.c_str());
+    if (!fe10_settings_save()) {
+        fe10_setting_set("game.root", oldRoot.c_str());
+        fe10_setting_set("game.source", oldSource.c_str());
+        return "Could not save the selected disc. Check the profile folder permissions.";
+    }
+    return {};
+}
+
+void discardPrepared(const std::string& root, bool folder) {
+    if (folder || root.empty() || root == fe10_setting("game.root", "")) return;
+    const fs::path path(root);
+    const auto parent = imageDirectory(fe10_user_dir());
+    const auto prefix = managedPrefix();
+    std::error_code error;
+    if (path.parent_path() == parent && path.filename().string().compare(0, prefix.size(), prefix) == 0 &&
+        fs::is_directory(fs::symlink_status(parent, error)) &&
+        fs::is_directory(fs::symlink_status(path, error))) removeTree(root);
 }
 } // namespace fe10::disc
 #endif

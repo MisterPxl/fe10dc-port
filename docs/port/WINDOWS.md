@@ -22,7 +22,7 @@ Verified on `win64`:
 ## 2. Building
 
 ```powershell
-.\tools\windows\build.ps1 -Disc C:\path\to\RFEE01 -LlvmBin C:\llvm-mingw\bin
+.\tools\windows\build.ps1 -Disc C:\path\to\RFEE01 -LlvmBin C:\llvm-mingw\bin -Dtk C:\tools\dtk.exe
 ```
 
 `tools/windows/build.ps1` runs each step (skipping already-completed ones):
@@ -37,6 +37,26 @@ Run directly:
 ```powershell
 .\build\port-gfx\fe10_host.exe orig\RFEE01\files
 ```
+
+### Packaging and first launch
+
+From the checkout, stage the build in `dist\Radiant Dawn`. Use the same `dtk.exe`
+as the build, or omit `-DtkExe` if it is in `build\tools`.
+
+```powershell
+.\tools\windows\package.ps1 -LlvmBin C:\llvm-mingw\bin -DtkExe C:\tools\dtk.exe
+```
+
+In Explorer, open the package folder and double-click `fe10_host.exe`. Move the
+whole folder together so the bundled DLLs and `dtk.exe` stay beside the executable.
+On the launcher home screen, choose **Set up game**, select a local RFEE01 Rev 0 or 1
+image or extracted folder and wait for **Play**. Image import needs 3.2 GB free in the
+profile. The build contains tables generated from your own copy and is for personal use.
+
+Settings, disc imports, mods, saves and reports live under `%APPDATA%\Radiant Dawn`.
+Use **Settings → General → Open folder** to find them in Explorer. See the [launcher
+guide](../../README.md#first-start) for controls, settings, mods and recovery. Use the
+[release checks](RELEASE_CHECKS.md) to track verification on a clean Windows system.
 
 ---
 
@@ -476,7 +496,7 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
 - [ ] **Standalone packaging**: verify self-contained `dist\Radiant Dawn\` distribution (clean machine test without LLVM-MinGW installed, first-start `gamesetup.cpp` disc extraction with bundled `dtk.exe`, `crashreport.cpp` dialog, `texpack.cpp` ZIP extraction).
   Packaging: `tools\windows\package.ps1` (options `-BuildDir`, `-OutDir`, `-DtkExe`, `-IncludeMods`) stages
   `dist\Radiant Dawn\` from an existing build: `fe10_host.exe`, every DLL of the build folder, `dtk.exe`, `LICENSE` and a
-  `README.txt`. No game data goes in; `-IncludeMods` adds `build\mods-out` as `mods-optional` and is for local use only.
+  `README.txt`. The package omits disc files by default. `-IncludeMods` adds `build\mods-out` as `mods-optional` for personal use.
   It also copies the VC++ runtime (`vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`,
   `msvcp140_atomic_wait.dll`) from System32, app-local: `dtk.exe`, `SDL3.dll`, `dxcompiler.dll`, `dxil.dll` and
   `webgpu_dawn.dll` import them (`-NoVcRuntime` skips them).
@@ -527,9 +547,9 @@ the current checkout first, or pass `-PackageDir <folder>` to use another packag
 prints the manual checklist and preserves the test profile with any logs and crash reports.
 
 The graphics CI job links the standalone launcher and runs the settings/catalog,
-ZIP/folder and scratch-NAND suites. A green build alone does not establish D3D12
+desktop, session, ZIP/folder and scratch-NAND suites. A green build alone does not establish D3D12
 or native dialog behavior. On a packaged x64 build, use a fresh test profile and
-a separate NAND directory. Check the following before closing the Windows items.
+a separate NAND directory. Record the results in the [release checks](RELEASE_CHECKS.md).
 
 1. Select the local RFEE01 tree. Drop a folder and a ZIP from Explorer, cancel one
    installation, then install it. Drag a row, change a variant and verify the order
@@ -542,9 +562,14 @@ a separate NAND directory. Check the following before closing the Windows items.
    only to the assigned controller, then unplug and reconnect it. Check the Xbox, PlayStation
    and Switch prompts in the launcher and switch back to the keyboard.
 4. Open Diagnostics before selecting a disc. With a scratch profile, trigger a fatal
-   test crash after Play and verify that the launcher opens the new report, lists the game
-   log and can page and copy the text. Check the Cloud setting with and without a local
-   `FE10_CLOUD_DIR` override.
+   test crash after Play and verify that Session recovery links to the new report.
+   Preview and save a redacted report. Retry without mods, then check the next normal
+   launch. Restore a scratch backup and compare both files. Under General, test an invalid
+   replacement, Explorer folder shortcuts, cache clearing and Shift bypass on direct launch.
+   Check Appearance audio, reduced motion and focus after returning from fullscreen.
+   Choose a custom PNG for each of the background, title logo and running icon. Restart
+   and confirm the choices persisted, then restore the defaults. Check the Cloud setting
+   with and without a local `FE10_CLOUD_DIR` override.
 5. Package the same build twice, once without a seed and once with `-PipelineCache`
    pointing to a descriptor cache captured on that Windows build. Use D3D12 for
    the capture and play far enough to encounter the materials under test. Packaged

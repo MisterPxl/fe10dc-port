@@ -439,7 +439,7 @@ void fe10_battle_models_apply() {
     const char* env = getenv("FE10_BATTLE_MODELS");
     bool on = env ? atoi(env) != 0 : fe10_setting_bool("map.battle_models_on_map", 1) != 0;
     if (!on) return;
-    if (strcmp(fe10_setting("map.battle_models_motions", "map"), "battle") != 0) {
+    if (!fe10_session_mods_disabled() && strcmp(fe10_setting("map.battle_models_motions", "map"), "battle") != 0) {
         const char* md = getenv("FE10_BATTLE_MODELS_MOTIONS");
         std::string mods = std::string(fe10_mods_dir()) + "/";
         if (md) gMotionDir = md;

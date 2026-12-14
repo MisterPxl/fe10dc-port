@@ -1,5 +1,6 @@
 // Exercise the packaged launcher's real setup path without linking game data.
 #include "fe10/prelaunch.hpp"
+#include "desktop.hpp"
 #include <aurora/aurora.h>
 #include <SDL3/SDL.h>
 #include <cstdio>
@@ -24,7 +25,14 @@ int main(int argc, char** argv) {
     user = std::getenv("FE10_USER_DIR");
     AuroraConfig config{};
     config.appName = "FE10 Launcher Preview";
-    config.cachePath = user;
+    if (auto error = fe10::ui::consumeShaderCacheClear(); !error.empty())
+        std::fprintf(stderr, "fe10: %s\n", error.c_str());
+    const auto cache = fe10::ui::desktopShaderCachePath();
+    if (!SDL_CreateDirectory(cache.c_str())) {
+        std::fprintf(stderr, "Could not create the preview shader cache. %s\n", SDL_GetError());
+        return 1;
+    }
+    config.cachePath = cache.c_str();
     config.vsync = true;
     config.windowWidth = 860;
     config.windowHeight = 680;

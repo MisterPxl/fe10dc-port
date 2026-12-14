@@ -1,4 +1,5 @@
 #include "mod_manager.hpp"
+#include "ui_markup.hpp"
 
 #include "fe10/mods.h"
 
@@ -16,21 +17,6 @@ namespace {
 namespace fs = std::filesystem;
 using namespace std::string_view_literals;
 
-std::string escape(std::string_view text) {
-    std::string result;
-    for (char c : text) {
-        switch (c) {
-        case '&': result += "&amp;"; break;
-        case '<': result += "&lt;"; break;
-        case '>': result += "&gt;"; break;
-        case '"': result += "&quot;"; break;
-        case '\'': result += "&#39;"; break;
-        default: result += c; break;
-        }
-    }
-    return result;
-}
-
 bool read_index(std::string_view text, size_t& index) {
     if (text.empty()) return false;
     const auto end = text.data() + text.size();
@@ -39,8 +25,7 @@ bool read_index(std::string_view text, size_t& index) {
 }
 
 std::string button(const std::string& id, const std::string& label, bool selected = false) {
-    return "<button class='manager-button" + std::string(selected ? " mod-selected" : "") +
-        "' id='mod-" + id + "'>" + escape(label) + "</button>";
+    return managerButton("mod-" + id, label, {.classes = selected ? "mod-selected" : ""});
 }
 
 using TextureKey = std::tuple<uint64_t, uint64_t, uint32_t, uint32_t, uint32_t, bool>;
@@ -56,7 +41,7 @@ void add_owner(std::map<Key, std::vector<size_t>>& entries, const Key& key, size
 std::string ModManager::html() {
     if (!loaded_) refresh();
     std::string html;
-    if (!status_.empty()) html += "<p class='mod-conflict'>" + escape(status_) + "</p>";
+    if (!status_.empty()) html += "<p class='mod-conflict'>" + escapeMarkup(status_) + "</p>";
     if (rows_.empty()) return html + "<p>No mods installed.</p>";
 
     if (rows_.size() > 1) {
@@ -69,8 +54,8 @@ std::string ModManager::html() {
         html += "<div class='mod-row' id='mod-row-" + index + "'>";
         if (rows_.size() > 1)
             html += "<span class='mod-handle' id='mod-drag-" + index + "'>Drag</span>";
-        html += "<strong>" + escape(row.manifest.name) + "</strong>";
-        if (!row.manifest.description.empty()) html += "<p>" + escape(row.manifest.description) + "</p>";
+        html += "<strong>" + escapeMarkup(row.manifest.name) + "</strong>";
+        if (!row.manifest.description.empty()) html += "<p>" + escapeMarkup(row.manifest.description) + "</p>";
         html += "<div class='mod-options'>";
         html += button("toggle-" + index, row.enabled ? "Disable" : "Enable");
         if (i > 0) html += button("up-" + index, "Move up");

@@ -84,12 +84,14 @@ Write-Host "Game log     $(Join-Path $profileDir 'last_run.log')"
 Write-Host "Reports      $(Join-Path $profileDir 'crash_reports')"
 Write-Host @'
 
-1. Open the disc picker, cancel once, then select your US RFEE01 Rev 0 or 1 disc.
+1. Open Set up game, cancel the picker once, then choose your US RFEE01 Rev 0 or 1 image.
 2. Wait for verification and check that Play becomes available.
-3. In Controllers, check Port 1 and remap a button if a controller is connected.
-4. Select Play, check input at the title screen, then minimize and restore the game.
+3. In Settings > Tools > Controllers, check Port 1 and remap a button if a pad is connected.
+4. Select Play, check input at the title screen, use F11, then minimize and restore the game.
 5. Press F1 and select Return to launcher, then End session and return.
 6. Confirm the disc is still selected, relaunch once, then quit.
+
+See docs\port\RELEASE_CHECKS.md for the full interactive checklist and result fields.
 
 '@
 

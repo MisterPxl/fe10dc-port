@@ -29,6 +29,17 @@ Source readSource(std::filesystem::path path);
 Source localSaves();
 std::filesystem::path dolphinDat();
 
+struct RestorePreview {
+    Source source, current;
+    std::filesystem::path destination;
+    bool hasCurrentSave = false, hasCurrentBanner = false;
+    std::string err;
+};
+
+std::vector<std::filesystem::path> saveBackups();
+RestorePreview previewRestore(const std::filesystem::path& folder);
+std::string restoreBackup(const RestorePreview& preview, std::string* backup = nullptr);
+
 // A leading '!' indicates a transfer error. An import returns an empty string on success.
 std::string exportAll(const std::filesystem::path& dst);
 std::string exportAllToNewFolder(const std::filesystem::path& parent);

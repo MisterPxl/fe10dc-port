@@ -29,6 +29,7 @@ bool gTried, gOn = true, gLoaded;
 
 /* look for the replacement PNG in an enabled mod (textures/<sub>/ or textures/) */
 std::string findPng() {
+    if (fe10_session_mods_disabled()) return {};
     std::string mods = fe10_mods_dir();
     DIR* d = opendir(mods.c_str());
     if (!d) return {};

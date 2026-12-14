@@ -2,13 +2,18 @@
 
 `tools/macos/build.sh` builds everything from a fresh checkout and ends with
 `tools/macos/make_app.sh`, which wraps the game binary into **Radiant Dawn.app**
-(default output `dist/`). See README.md for the user-facing steps.
+(default output `dist/`). See the [build guide](../../README.md#build-and-package)
+for prerequisites and [first start](../../README.md#first-start) for setup.
 
 ```sh
 tools/macos/build.sh <disc image or extracted folder>   # all steps
 tools/macos/make_app.sh [-o DIR] [-b BIN] [-d DTK]       # only the app, from build/port-gfx/fe10_host
 tools/macos/make_mods.sh [--only font,icons,props,models]  # optional mods into the user folder
 ```
+
+Open the packaged app in Finder. To check the signature before testing,
+run `codesign --verify --deep --strict "dist/Radiant Dawn.app"` from the checkout.
+Use the [release checks](RELEASE_CHECKS.md) to record fresh-profile results.
 
 ## Bundle layout
 
@@ -32,7 +37,7 @@ When `fe10_host` runs from an `.app` bundle without a files argument (host_main.
 `appBundleSetup`), it:
 
 - uses its own user folder **`~/Library/Application Support/Radiant Dawn`** (`$FE10_USER_DIR`):
-  saves (`nand/`), `settings.ini`, `mods/`, the extracted game (`game/`), `cache/` (Aurora pipeline
+  saves (`nand/`), `settings.ini`, `mods/`, extracted images (`disc-images/`), `cache/` (Aurora pipeline
   caches), `crash_reports/`, `save_backups/`, `read_text.bin`, `rewind_uses.txt`;
 - finds the game files with `fe10_game_setup` (gamesetup.cpp, below);
 - changes into the user folder, so nothing relative ever lands in the bundle.
@@ -49,31 +54,31 @@ Aurora window before game input and the first game frame. The RmlUi document and
 are embedded at configure time. The focus and document lifetime follow the CC0
 [Dusklight UI](https://github.com/TwilitRealm/dusklight/tree/cc279a3/src/dusk/ui) pattern.
 
-1. The launcher checks the saved `[game] root` and then `<user dir>/game`. **Play** appears
+1. The launcher checks the saved `[game] root`. If no root is set, it checks the
+   original extraction location `<user dir>/game` for older profiles. **Play** appears
    when a tree passes validation. Play hides the launcher and runs the same executable
    in a child process with the verified files directory. The launcher stays alive.
    In the game, choose **F1 → Return to launcher → End session and return**.
    Unsaved progress is lost. After the game exits, the launcher reloads the profile
    and checks the disc again. Closing the game window quits both processes.
-2. On first use, select **Choose disc image** or **Use extracted folder**. SDL opens the
+2. On first use, open **Set up game**, then **Choose disc image** or **Use extracted folder**. SDL opens the
    corresponding system picker. Cancellation returns to the menu. Validation errors appear
-   above the buttons.
+   below the buttons.
 3. For an image, a worker checks `dtk disc info` for `RFEE01` revision 0 or 1 and checks for
-   3.2 GB of free space. It runs `dtk disc extract` into `<user dir>/game.partial` and
-   verifies the result before moving it to `<user dir>/game`. The worker periodically
-   compares the logical file sizes in `game.partial/files` with the sum of file lengths
+   3.2 GB of free space. It runs `dtk disc extract` in a temporary directory under
+   `<user dir>/disc-images/` and verifies the result before moving it to a new
+   `game-<pid>-<timestamp>` folder there. The worker periodically compares the
+   logical file sizes in the new `files/` tree with the sum of file lengths
    in `sys/fst.bin`. The bar stays below 100% until verification finishes. Without a
    readable file table, the launcher shows a status message. Closing during extraction
-   waits for the worker to finish.
+   waits for the worker and discards the uncommitted replacement.
 4. A folder is accepted as it is (or its `DATA/` partition folder, or the parent of a picked
    `files/`/`sys/` folder) and not copied.
 5. Every tree must have `sys/boot.bin` starting with `RFEE01`, `sys/fst.bin`, `files/`, and a
    `sys/main.dol` whose [SHA-1 matches the revision byte](DISC_REVISIONS.md). On success
    `[game] root` and `[game] source` are saved.
 
-Use Up/Down, Tab or Shift+Tab to move, Enter or Space to select, and Escape to focus
-**Quit**. The D-pad and left stick move focus. The south button selects and the east button
-focuses **Quit**. Mouse hover and click use the same focus.
+See [desktop controls](INPUT.md#desktop-controls) for the launcher and game shortcuts.
 
 `FE10_DISC=<image or folder>` bypasses prelaunch. Automated runs (`FE10_OFFSCREEN`,
 `FE10_BOT`, `FE10_FAST`, etc.) exit with a message when nothing is configured.
@@ -82,6 +87,73 @@ focuses **Quit**. Mouse hover and click use the same focus.
 The [Mods manager](MODS.md#launcher-mod-manager) accepts folders and ZIP packages.
 The [Saves manager](SAVE_TRANSFER.md#desktop-launcher) handles local slots and imports
 before Play. Both screens are accessible before disc selection.
+
+### General and direct launch
+
+**Settings → General** shows the installed revision and the active files location.
+**Recheck installation** repeats the tree checks above. It checks for the file table,
+without hashing every data file. If validation fails, Home offers setup. **Change game
+image or folder** shows the selected source. A valid choice is saved immediately.
+Cancellation, failed validation or a settings write error leaves the previous selection
+in place. Previous successful image extracts stay on disk, about 3 GB each. Confirm
+which folder is active before removing an old copy.
+
+**Open folder** reveals game files, mods, local saves or the profile in Finder or
+Explorer. It respects profile, mods and NAND overrides. Missing folders are reported
+without creating a save. **Clear shader cache** shows the current size of Aurora's
+pipeline and Dawn databases, including SQLite sidecar files. Confirmation writes
+`clear-shader-cache` to the profile. Close the app and reopen it to clear those
+files before Aurora initializes. The launcher keeps its databases open while a child
+runs, so Play alone does not consume the request. A failed clear is logged and retried
+at the next app startup. Texture dumps, settings and saves are outside the file list.
+
+**Direct launch** defaults to off. Enable it and choose **Save and return** to store
+`[launcher] direct_launch = on`. Hold **Shift** while opening the packaged app to
+bypass it. The standalone preview always opens Home. The shortcut is sampled before
+graphics initialization. A failed child opens [Session recovery](CRASH.md#desktop-diagnostics)
+and a confirmed F1 return opens Home. Neither automatically launches a second session.
+
+### Launcher appearance
+
+Before setup, the launcher uses a gradient and system fonts. After validation,
+`port/ui/launcher_art.cpp` reads the local tree and serves in-memory textures to
+Aurora through `fe10ui://`. The looping panorama slowly pans and zooms over the local river still `s/emn`
+(see [background records](../formats/containers.md)). The crest, frame corners,
+mirrored cursor and scrollwork use images 4, 11, 29 and 38 from
+`window/always/always_en.cms`. English labels use the I4 glyphs and advances in
+`Fonts/system.cms`. The title uses a scalable display face with a shadow at framebuffer resolution. Values and descriptive text retain system fonts.
+Missing artwork falls back independently. No disc artwork ships in the launcher.
+
+**Settings → Tools → Appearance** saves launcher preferences immediately. **Reduce
+motion** freezes the panorama and disables cursor motion, panel fades and the Play
+transition. A custom PNG remains still. The F1 overlay also respects reduced motion.
+**Launcher music** defaults to 35% and changes in five-point steps. At 0% the
+navigation cues remain audible. **Mute launcher** silences both. These settings use
+`[launcher] reduce_motion`, `music_volume` and `mute`, independently of game audio.
+`launcher_audio.cpp` synthesizes a short original loop and navigation cues, releases
+the SDL device before starting a game and reopens it on return. A missing playback
+device leaves the launcher usable.
+
+The macOS preview was checked with a local RFEE01 tree. The session test uses
+no game data and checks navigation and draft retention, not GPU rendering.
+
+#### Custom artwork
+
+Open **Settings → Tools → Appearance** before or after disc setup. Each **Choose PNG**
+button saves a private copy under the profile's `appearance/` directory. Changes
+are independent of the settings draft. **Restore** removes only that profile copy.
+Moving the original source file has no effect. Invalid replacements leave the
+current image intact. The size limit is 32 MiB per file.
+
+| Profile file | Recommended image | Display |
+| --- | --- | --- |
+| `background.png` | Landscape, up to 4096 × 4096 | Centered and cropped to fill the window |
+| `logo.png` | Wide transparent PNG, up to 4096 × 4096 | Fits above the menu in place of the title and crest |
+| `icon.png` | Square, up to 1024 × 1024 | SDL window icon for the launcher and game process |
+
+Restart the launcher after restoring the default running icon. The installed
+bundle, executable and shortcut icons are unchanged. The operating system
+controls which running icons it displays.
 
 ### Prelaunch settings
 
@@ -92,6 +164,9 @@ tab's defaults in the draft. **Save and return** writes all changed tabs togethe
 **Cancel** or Escape discards the entire draft. Unknown keys and untouched custom
 values survive a save. A failed write keeps the draft open for retry.
 
+- **Tools** opens **Controllers**, **Saves**, **Diagnostics** or **Appearance**. Back returns to the
+  same selection and preserves pending edits on other tabs. Actions performed inside
+  the managers are independent of the settings draft.
 - Graphics, Speed, Gameplay, Map, Rewind and Textures share keys with the game.
   Fullscreen at startup, MSAA and anisotropy are read before prelaunch, so changing
   them applies to the game on the next Play. HD texture switches require installed packs.
@@ -149,12 +224,13 @@ Finder launches use the separate `FE10 Launcher Preview` application support dir
 **Play** prints the selected folder and exits.
 
 ```sh
-cmake --build build/ci-gfx --target fe10_launcher fe10_launcher_tests fe10_mod_install_tests fe10_save_manager_tests
-build/ci-gfx/fe10_launcher_tests
-build/ci-gfx/fe10_mod_install_tests
-build/ci-gfx/fe10_save_manager_tests
+cmake --build build/ci-gfx --target fe10_launcher fe10_graphics_tests
+ctest --test-dir build/ci-gfx -L '^graphics$' --output-on-failure --no-tests=error
 FE10_USER_DIR="$PWD/build/launcher-test" build/ci-gfx/fe10_launcher
 ```
+
+The five graphics tests run without a disc. To also check desktop folder validation
+with your own local extract, run `build/ci-gfx/fe10_desktop_tests orig/RFEE01`.
 
 On 2026-12-14 the macOS ARM64 preview rendered on Metal. Resizing, keyboard navigation,
 mouse selection, cancelling the SDL picker, rejecting an incomplete folder and
@@ -176,8 +252,14 @@ newest copy (newest 60 kept). `tools/macos/backup_saves.sh` copies `nand/`, `set
 
 ## Testing an app build
 
+Run `tools/macos/test-package.sh` from the checkout for an interactive test with a
+fresh profile and NAND. The script runs the packaged executable in an isolated
+working directory with a system-only PATH. Pass an app bundle path to test a
+different build. For Finder launch and clean-machine verification, follow the
+[release checks](RELEASE_CHECKS.md).
+
 `sandbox-exec` with a profile that denies reading the checkout, the extracted disc and Homebrew
-proves the app is self-contained:
+provides a separate offscreen check for runtime dependencies:
 
 ```
 (version 1)
@@ -212,6 +294,32 @@ The log reported vertex and index writes outside a frame before a fault in
 events. With SDL minimize and restore events injected between frame end and begin,
 the test observed the unavailable surface, waited, resumed rendering and reached
 the confirmed return at frame 115. Native fullscreen transitions still need testing.
+
+### Desktop and recovery checks (2026-12-14)
+
+On macOS ARM64 with Metal and RFEE01 Rev 0, the packaged app entered the game
+directly from a scratch profile. It consumed the pending cache clear, rebuilt both
+databases and left an unrelated file intact. The linked binary imports
+`CGEventSourceKeyState` from CoreGraphics. The dummy SDL session test exercised the
+bypass flag, invalid installation, failure after direct launch and manual retries.
+Physical Shift at startup still needs a manual check.
+
+A local RmlUi test driver checked layout bounds for Home, General, the setup choices
+and Appearance, launched the packaged game with Play, simulated F1, confirmed return
+and checked restored Play focus after exit 42. The 760 × 540 window used disc artwork.
+The 3456 × 2234 fullscreen run used synthetic custom PNGs, mute and reduced motion.
+SDL reported fullscreen before Play and after return with
+`SDL_VIDEO_MAC_FULLSCREEN_SPACES=0`. The default Spaces run stayed windowed despite
+a successful fullscreen request. Native Spaces transitions and visual readability
+still need manual inspection. The tests checked geometry and state, without a
+pixel-by-pixel comparison. An SDL disk recording contained music at 35%, navigation
+at music volume zero, and silence under launcher mute.
+
+With the no-mods session argument, the game skipped a test disc overlay. The next
+normal session loaded it from the same profile. The desktop tests checked two
+validated roots, a rejected replacement and a forced settings-write failure.
+A substitute disc tool exercised image staging and cancellation with local Rev 0
+system files. A real replacement image and Rev 1 remain to be tested.
 
 ### Finder and save dialogs (2026-12-14)
 

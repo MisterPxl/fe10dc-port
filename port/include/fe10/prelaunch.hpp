@@ -4,15 +4,23 @@
 #include <string>
 
 namespace fe10::disc {
+inline constexpr char gameSessionArgument[] = "--fe10-game-session";
+inline constexpr char unmoddedSessionArgument[] = "--fe10-game-session-without-mods";
 bool interactive();
-int runSession(const std::string& executable, const std::string& files, const std::function<void()>& poll);
+int runSession(const std::string& executable, const std::string& files, const std::function<void()>& poll,
+               bool withoutMods = false);
 // An empty root with no error means the player has not selected a disc yet.
 std::string installed(std::string& root);
+int revision(const std::string& root);
+// The originally selected image or folder, as UTF-8 for display.
+std::string source();
+std::string partialPath();
 // Validate an SDL path on a worker thread. On success, source and root are
 // in the host filesystem encoding and can be saved on the main thread.
 std::string prepare(std::string& source, bool folder, const std::string& exeDir, std::string& root,
                     const std::function<void()>& poll = {});
-void save(const std::string& root, const std::string& source);
+std::string save(const std::string& root, const std::string& source);
+void discardPrepared(const std::string& root, bool folder);
 }
 
 // Only a session entered through Play can return to this launcher.
@@ -23,5 +31,5 @@ inline constexpr int fe10_return_to_launcher = 42;
 
 namespace fe10::ui {
 // Run between Aurora initialization and the first game frame. Empty on quit.
-std::string prelaunch(const std::string& exeDir, const std::string& executable = {});
+std::string prelaunch(const std::string& exeDir, const std::string& executable = {}, bool bypassDirectLaunch = false);
 }

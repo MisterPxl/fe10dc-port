@@ -185,13 +185,100 @@ void run(const fs::path& base) {
     check(std::equal(updated.dat.begin(), updated.dat.begin() + systemSize, dat.begin()), "slot import preserves system block");
     check(read(dolphin / "FE10_US.dat") == dat, "Dolphin source is unchanged");
 
+    auto currentBanner = banner;
+    currentBanner[4] = 1;
+    auto currentDat = updated.dat;
+    put32(currentDat.data() + 0x3b0, crc(currentBanner.data(), currentBanner.size()));
+    checksum(currentDat.data(), systemSize);
+    write(local / "banner.bin", currentBanner);
+    write(local / "FE10_US.dat", currentDat);
+    const auto backups = saveBackups();
+    check(backups.size() == 1, "list automatic backups");
+    const auto preview = previewRestore(backups.front());
+    check(preview.err.empty() && preview.destination == local && preview.hasCurrentSave &&
+          preview.source.dat == dat && preview.current.dat == currentDat,
+          "restore preview shows source bytes, existing save and destination");
+    check(preview.source.slotText(1).find("Battle Save") != std::string::npos, "restore preview describes save slots");
+    check(!previewRestore(dolphin).err.empty(), "restore must be sourced from its own backup directory");
+
+    auto newer = currentDat;
+    makeSlot(newer, 3, 10);
+    write(local / "FE10_US.dat", newer);
+    check(restoreBackup(preview).find("current saves changed") != std::string::npos,
+          "restore requires a fresh destination preview");
+    check(read(local / "FE10_US.dat") == newer, "stale confirmation preserves the destination");
+    write(local / "FE10_US.dat", currentDat);
+
+    auto updatedBanner = banner;
+    updatedBanner[4] = 2;
+    write(backups.front() / "banner.bin", updatedBanner);
+    check(!previewRestore(backups.front()).err.empty(), "restore rejects a mismatched banner");
+    write(backups.front() / "banner.bin", banner);
+    auto differentSource = dat;
+    makeSlot(differentSource, 3, 10);
+    write(backups.front() / "FE10_US.dat", differentSource);
+    check(restoreBackup(preview).find("selected backup changed") != std::string::npos,
+          "restore requires a fresh source preview");
+    write(backups.front() / "FE10_US.dat", dat);
+
+#ifndef _WIN32
+    const auto linked = backupRoot / "symlink";
+    fs::create_directory_symlink(dolphin, linked);
+    check(saveBackups().size() == 1 && !previewRestore(linked).err.empty(), "backup directory symlinks are refused");
+    fs::remove(linked);
+
+    fs::remove(backups.front() / "banner.bin");
+    fs::create_symlink(dolphin / "banner.bin", backups.front() / "banner.bin");
+    check(!previewRestore(backups.front()).err.empty(), "backup file symlinks are refused");
+    fs::remove(backups.front() / "banner.bin");
+    write(backups.front() / "banner.bin", banner);
+
+    fs::remove(local / "FE10_US.dat");
+    fs::create_symlink(dolphin / "FE10_US.dat", local / "FE10_US.dat");
+    check(!previewRestore(backups.front()).err.empty(), "restore does not write through a local save symlink");
+    fs::remove(local / "FE10_US.dat");
+    write(local / "FE10_US.dat", currentDat);
+
+    const auto oldPermissions = fs::status(backupRoot).permissions();
+    fs::permissions(backupRoot, fs::perms::owner_write, fs::perm_options::remove);
+    const auto probe = backupRoot / "write-test";
+    std::error_code ec;
+    const bool couldWrite = fs::create_directory(probe, ec);
+    const auto attempt = couldWrite ? std::string{} : restoreBackup(preview);
+    fs::permissions(backupRoot, oldPermissions);
+    if (!couldWrite) {
+        check(attempt.find("could not be backed up") != std::string::npos, "failed backup blocks restore");
+        check(read(local / "FE10_US.dat") == currentDat && read(local / "banner.bin") == currentBanner,
+              "failed backup preserves current save and banner");
+    } else {
+        fs::remove(probe);
+    }
+#endif
+
+    std::string beforeRestore;
+    check(restoreBackup(preview, &beforeRestore).empty() && !beforeRestore.empty(), "restore creates a safety backup");
+    check(read(local / "FE10_US.dat") == dat && read(local / "banner.bin") == banner,
+          "restored save and banner are byte-for-byte identical");
+    const fs::path safetyCopy(std::u8string(beforeRestore.begin(), beforeRestore.end()));
+    check(read(safetyCopy / "FE10_US.dat") == currentDat &&
+          read(safetyCopy / "banner.bin") == currentBanner, "safety backup contains the prior save and banner");
+    check(read(backups.front() / "FE10_US.dat") == dat, "restoring keeps the selected backup");
+
+    fs::remove_all(local);
+    backup.clear();
+    const auto emptyPreview = previewRestore(backups.front());
+    check(emptyPreview.err.empty() && !emptyPreview.hasCurrentSave && !emptyPreview.hasCurrentBanner,
+          "an empty destination can be previewed");
+    check(restoreBackup(emptyPreview, &backup).empty() && backup.empty(), "restore to an empty destination");
+    check(read(local / "FE10_US.dat") == dat && read(local / "banner.bin") == banner, "empty destination gets the original bytes");
+
     check(!exportAllToNewFolder(exports).starts_with('!'), "export all to a new folder");
     check(!exportAllToNewFolder(exports).starts_with('!'), "second export all to a different folder");
     int count = 0;
     for (const auto& entry : fs::directory_iterator(exports)) {
         if (!entry.is_directory()) continue;
         ++count;
-        check(read(entry.path() / "FE10_US.dat") == updated.dat, "whole export preserves current save bytes");
+        check(read(entry.path() / "FE10_US.dat") == dat, "whole export preserves current save bytes");
         check(read(entry.path() / "banner.bin") == banner, "whole export preserves banner bytes");
     }
     check(count == 2, "whole exports use distinct folders");

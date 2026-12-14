@@ -31,6 +31,7 @@
 #include "fe10/host.h"
 #ifdef FE10_PRELAUNCH
 #include "fe10/prelaunch.hpp"
+#include "../ui/desktop.hpp"
 #include <atomic>
 extern "C" void aurora_shutdown(void);
 #endif
@@ -263,8 +264,17 @@ int main(int argc, char** argv) {
     winDefaultDirs();
 #endif
 #ifdef FE10_PRELAUNCH
-    gameSession = argc == 3 && !strcmp(argv[1], "--fe10-game-session");
+    const bool noModsSession = argc == 3 && !strcmp(argv[1], fe10::disc::unmoddedSessionArgument);
+    gameSession = noModsSession || (argc == 3 && !strcmp(argv[1], fe10::disc::gameSessionArgument));
+    const bool bypassDirectLaunch = !gameSession && fe10::ui::startupShiftHeld();
     if (gameSession) fe10_crash_use_launcher();
+    if (noModsSession) {
+#ifdef _WIN32
+        _putenv_s("FE10_SESSION_NO_MODS", "1");
+#else
+        setenv("FE10_SESSION_NO_MODS", "1", 1);
+#endif
+    }
 #endif
     const char* files = argc > 1 ? argv[1] : "orig/RFEE01/files";
 #if defined(__APPLE__) && !defined(FE10_IOS)
@@ -290,11 +300,19 @@ int main(int argc, char** argv) {
     fprintf(stderr, "fe10-boot: host init (window, arena, static data, locks)\n");
     fe10_host_init();
 #ifdef FE10_AURORA
+#ifdef FE10_PRELAUNCH
+    // The launcher keeps its Aurora databases open during a game session.
+    // Clear them only on a fresh app startup, before Aurora opens them.
+    if (!launcherDir.empty()) {
+        const auto error = fe10::ui::consumeShaderCacheClear();
+        if (!error.empty()) fprintf(stderr, "fe10: %s\n", error.c_str());
+    }
+#endif
     bool graphics = fe10_gfx_init(argc, argv) != 0;
 #ifdef FE10_PRELAUNCH
     if (gameSession) files = argv[2];
     if (!launcherDir.empty()) {
-        fe10::ui::prelaunch(launcherDir, launcherExecutable);
+        fe10::ui::prelaunch(launcherDir, launcherExecutable, bypassDirectLaunch);
         aurora_shutdown();
         return 0;
     }

@@ -1,0 +1,72 @@
+# Desktop release checks
+
+A packaged session must reach the game and return to the same launcher. The
+standalone `fe10_launcher` exits on Play. It cannot verify that handoff.
+The [Phase 2 checklist](ROADMAP.md#phase-2-release-checklist) remains open.
+
+## 2026-12-14 · M2.7 · macOS
+
+Tested the local working tree based on `adc82402f8d3`, including the uncommitted
+launcher changes, on macOS 26.5.1 (25F80), Apple M2 Max, ARM64, Metal. The app
+was built with [RFEE01 Rev 0](DISC_REVISIONS.md) and bundled dtk 1.8.3.
+SHA-256 of the signed `Contents/MacOS/fe10_host` was
+`23b69d98f94072b01380aa546d7267bc7e6688a5864835579bb0be91af07d5cd`.
+
+| Check | Disc used at runtime | Result | Limits |
+| --- | --- | --- | --- |
+| Local graphics CI commands | None | All five CTest suites passed. The registration check found all five. | Local macOS run. Hosted CI and Windows are unverified. |
+| Desktop disc replacement | Rev 0 extract | Accepted a valid folder and rejected invalid data. Rollback and cancellation tests passed. | Folder checks only. No image extraction in this test. |
+| App integrity and first start | None | Strict deep signature verification and bundled dtk version check passed. A blank profile opened with **Set up game** focused. | Ad hoc signature. The test stopped the launcher after observing focus. |
+| Packaged boot and return | Rev 0 extract | A second fresh profile remembered the folder, entered game main and closed normally. Reopening with direct launch enabled started the game through the launcher. A virtual Xbox pad opened the menu and confirmed return. The child exited with status 42 and the parent focused **Play**. | Folder supplied through `FE10_DISC` on first boot only. Null audio output, preset confirmation page and simulated controls. The test stopped the parent after return. |
+| RmlUi layout and Play | Rev 0 extract | A local Metal driver checked Home, General, setup choices and Appearance. Play started the packaged game. Simulated F1 and confirmation restored Play focus in a 760 × 540 window and at 3456 × 2234 fullscreen with custom PNGs and reduced motion. | Instrumented launcher, real game child. Geometry and state checks only. Fullscreen used `SDL_VIDEO_MAC_FULLSCREEN_SPACES=0`. |
+
+For the package checks the app and extracted folder were outside the checkout.
+The runtime had a new home, profile, NAND and working directory, a system-only
+PATH and a macOS sandbox denying reads from the checkout, Homebrew, `/usr/local`,
+Xcode and `/Library/Developer`. This checks runtime dependencies on a development
+Mac. A clean-machine Finder run, a real image import on this build, native
+Spaces, physical controllers, signed iCloud, Rev 1 and Windows x64 remain open.
+The runs establish startup and return only. Gameplay parity requires the
+[separate verification procedure](GAMEPLAY_VERIFY.md).
+
+## Repeat the checks
+
+On a configured graphics build, run the same suites as the shared
+[CI workflow](../../.github/workflows/host-objects.yml).
+
+```sh
+cmake --build build/ci-gfx --target fe10_launcher fe10_graphics_tests
+ctest --test-dir build/ci-gfx -L '^graphics$' --output-on-failure --no-tests=error
+```
+
+The desktop, launcher, launcher session, mod install and save manager suites run
+without game files. Session tests cover pending audio and direct launch edits,
+keyboard focus after leaving each tool, appearance persistence, recovery report
+selection and successful or failed one-shot launches. To include real folder
+validation, run `build/ci-gfx/fe10_desktop_tests orig/RFEE01` separately.
+
+After [building the Mac app](MAC_APP.md), run either command from the checkout.
+Both accept an optional final app path and print the temporary folder to inspect
+or remove after testing. Use only disposable saves in that folder.
+
+```sh
+tools/macos/test-package.sh
+tools/macos/test-package.sh --smoke orig/RFEE01
+```
+
+The first command is interactive. The second runs the boot and return check
+above using an extracted disc. It writes `first.log` and `return.log`. The
+script clears inherited environment variables for the app. It does not impose
+the additional filesystem sandbox used for the recorded run.
+
+For release sign-off, copy the package to a machine without development tools
+and start from Finder or Explorer in a new OS account. Select the disc through
+the picker, configure a controller, install a ZIP mod and verify Play, F1 return,
+relaunch and normal quit. Follow the [Mac checks](MAC_APP.md#testing-an-app-build)
+or [Windows checklist](WINDOWS.md#phase-2-launcher-validation-still-required).
+Keep local paths, saves, game files and binaries out of this log.
+
+Add a dated entry for each build. Include the commit and any local changes,
+package or executable hash, OS version, architecture, graphics backend, disc
+revision and input format. For each check record the observed result, how inputs
+were provided, remaining limitations and any failure that needs a retest.

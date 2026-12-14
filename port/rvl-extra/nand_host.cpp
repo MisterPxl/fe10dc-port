@@ -92,58 +92,105 @@ void applyTemplate(const std::string& r) {
 namespace fs = std::filesystem;
 bool sameFile(const fs::path& a, const fs::path& b) {
     std::error_code ec;
-    if (fs::file_size(a, ec) != fs::file_size(b, ec) || ec) return false;
+    auto size = fs::file_size(a, ec);
+    if (ec || fs::file_size(b, ec) != size || ec) return false;
     std::ifstream x(a, std::ios::binary), y(b, std::ios::binary);
-    return std::equal(std::istreambuf_iterator<char>(x), {}, std::istreambuf_iterator<char>(y));
+    return x && y && std::equal(std::istreambuf_iterator<char>(x), {}, std::istreambuf_iterator<char>(y), {});
+}
+fs::path backupDir(const std::string& nandRoot) {
+    auto path = fs::path(nandRoot).lexically_normal();
+    if (!path.has_filename()) path = path.parent_path();
+    return path.parent_path() / "save_backups";
 }
 /* returns the backup folder (or the newest one when the files are identical to it); "" when there
    was nothing to back up. force: also in test runs (save import, savetransfer.cpp); *ok = false
    when a file could not be copied. */
-std::string backupSaves(const std::string& nandRoot, const char* why, bool force = false, bool* ok = nullptr) {
+std::string backupSaves(const std::string& nandRoot, const char* why, bool force = false,
+                        bool* ok = nullptr, bool recovery = false) {
     if (ok) *ok = true;
     if (!force && (getenv("FE10_NAND_TEMPLATE") || getenv("FE10_NO_SAVE_BACKUP"))) return {};
     std::error_code ec;
     fs::path data = fs::path(nandRoot + kHome);
-    if (!fs::is_directory(data, ec)) return {};
+    const auto dataStatus = fs::symlink_status(data, ec);
+    if (ec == std::errc::no_such_file_or_directory) return {};
+    if (ec || !fs::is_directory(dataStatus)) {
+        if (ok) *ok = false;
+        return {};
+    }
     std::vector<fs::path> files;
-    for (auto& e : fs::directory_iterator(data, ec))
-        if (e.is_regular_file(ec) && e.path().filename().string().find(".fe10tmp") == std::string::npos) files.push_back(e.path());
+    for (fs::directory_iterator it(data, ec), end; it != end && !ec; it.increment(ec)) {
+        if (fs::is_regular_file(it->symlink_status(ec)) &&
+            it->path().filename().string().find(".fe10tmp") == std::string::npos)
+            files.push_back(it->path());
+        if (ec) break;
+    }
+    if (ec) {
+        if (ok) *ok = false;
+        return {};
+    }
     if (files.empty()) return {};
-    fs::path base = fs::path(nandRoot).parent_path() / "save_backups";
+    fs::path base = backupDir(nandRoot);
+    fs::create_directories(base, ec);
+    if (ec || !fs::is_directory(fs::symlink_status(base, ec))) {
+        if (ok) *ok = false;
+        return {};
+    }
     std::vector<fs::path> dirs;
-    for (auto& e : fs::directory_iterator(base, ec))
-        if (e.is_directory(ec)) dirs.push_back(e.path());
+    for (fs::directory_iterator it(base, ec), end; it != end && !ec; it.increment(ec)) {
+        if (fs::is_directory(it->symlink_status(ec))) dirs.push_back(it->path());
+        if (ec) break;
+    }
+    if (ec) {
+        if (ok) *ok = false;
+        return {};
+    }
     std::sort(dirs.begin(), dirs.end());
-    if (!dirs.empty()) {   /* identical to the newest backup: nothing to do */
+    if (!recovery && !dirs.empty()) {   /* identical to the newest backup: nothing to do */
         bool same = true;
         for (auto& f : files)
-            if (!fs::exists(dirs.back() / f.filename(), ec) || !sameFile(f, dirs.back() / f.filename())) same = false;
+            if (!fs::is_regular_file(fs::symlink_status(dirs.back() / f.filename(), ec)) ||
+                !sameFile(f, dirs.back() / f.filename())) same = false;
         if (same) return dirs.back().string();
     }
     char ts[32];
     time_t t = time(nullptr);
     strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", localtime(&t));
-    fs::path dst = base / (std::string(ts) + "-" + why);
-    if (fs::exists(dst, ec)) dst += "-2";   /* two backups in the same second */
-    fs::create_directories(dst, ec);
+    const auto name = std::string(ts) + "-" + why;
+    ec.clear();
+    fs::path dst;
+    for (unsigned suffix = 1; !ec; ++suffix) {
+        dst = base / (suffix == 1 ? name : name + "-" + std::to_string(suffix));
+        if (fs::create_directory(dst, ec)) break;
+    }
+    if (ec) {
+        if (ok) *ok = false;
+        return {};
+    }
+    bool complete = true;
     for (auto& f : files) {
         std::error_code ce;
         fs::copy_file(f, dst / f.filename(), fs::copy_options::skip_existing, ce);
         if (ce || !sameFile(f, dst / f.filename())) {
-            if (ok) *ok = false;
+            complete = false;
             fprintf(stderr, "fe10: save backup of %s FAILED (%s)\n", f.string().c_str(), ce.message().c_str());
         }
     }
+    if (!complete) {
+        if (ok) *ok = false;
+        fs::remove_all(dst, ec);
+        return {};
+    }
     fprintf(stderr, "fe10: save backup %s (%zu files)\n", dst.string().c_str(), files.size());
     dirs.push_back(dst);
-    while (dirs.size() > 60) {   /* oldest first */
+    // Keep the selected source available even when it is the oldest backup.
+    while (dirs.size() > 60 && !recovery) {
         fs::remove_all(dirs.front(), ec);
         dirs.erase(dirs.begin());
     }
     return dst.string();
 }
-const std::string& root() {
-    static std::string r = [] {
+const std::string& localRoot() {
+    static const std::string root = [] {
         const char* e = getenv("FE10_NAND_DIR");
         std::string s;
         if (e && *e) s = e;
@@ -164,11 +211,17 @@ const std::string& root() {
             s = std::string(h ? h : ".") + "/Library/Application Support/fe10_host/nand";
 #endif
         }
-        applyTemplate(s);
-        backupSaves(s, "start");
         return s;
     }();
-    return r;
+    return root;
+}
+const std::string& root() {
+    static const bool initialized = [] {
+        applyTemplate(localRoot());
+        backupSaves(localRoot(), "start");
+        return true;
+    }();
+    return localRoot();
 }
 std::string nandPath(const char* p) {
     std::string s = p && p[0] == '/' ? std::string(p) : gCwd + "/" + (p ? p : "");
@@ -373,9 +426,17 @@ void NANDInitBanner(void* banner, uint32_t flag, const uint16_t* title, const ui
 }
 
 /* save export / import (savetransfer.cpp) */
-extern "C" const char* fe10_nand_data_dir(void) {
-    static std::string d = root() + kHome;
+extern "C" const char* fe10_nand_local_data_dir(void) {
+    static const std::string d = localRoot() + kHome;
     return d.c_str();
+}
+extern "C" const char* fe10_nand_data_dir(void) {
+    root(); // Preserve normal save initialization.
+    return fe10_nand_local_data_dir();
+}
+extern "C" const char* fe10_nand_backup_dir(void) {
+    static const std::string folder = backupDir(localRoot()).string();
+    return folder.c_str();
 }
 /* 1 while the game has a save file open (an import must wait) */
 extern "C" int fe10_nand_busy(void) {
@@ -389,6 +450,16 @@ extern "C" int fe10_nand_backup(const char* why, char* out, int size) {
     bool ok = true;
     std::string d = backupSaves(root(), why, true, &ok);
     if (out && size > 0) snprintf(out, size, "%s", d.c_str());
+    return ok ? 1 : 0;
+}
+extern "C" int fe10_nand_backup_before_restore(char* out, int size) {
+    bool ok = true;
+    std::string folder = backupSaves(localRoot(), "restore", true, &ok, true);
+    if (out && size > 0) {
+        *out = '\0';
+        if (folder.size() >= static_cast<size_t>(size)) return 0;
+        std::memcpy(out, folder.c_str(), folder.size() + 1);
+    }
     return ok ? 1 : 0;
 }
 

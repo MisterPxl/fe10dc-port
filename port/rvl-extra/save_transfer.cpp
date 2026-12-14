@@ -3,12 +3,14 @@
 #include "fe10/mods.h"
 
 #include <array>
+#include <algorithm>
 #include <atomic>
 #include <ctime>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <utility>
 
 #if defined(_WIN32)
@@ -30,8 +32,11 @@
 #endif
 
 extern "C" const char* fe10_nand_data_dir(void);
+extern "C" const char* fe10_nand_local_data_dir(void);
+extern "C" const char* fe10_nand_backup_dir(void);
 extern "C" int fe10_nand_busy(void);
 extern "C" int fe10_nand_backup(const char* why, char* out, int size);
+extern "C" int fe10_nand_backup_before_restore(char* out, int size);
 
 namespace fe10::saves {
 namespace fs = std::filesystem;
@@ -559,6 +564,140 @@ std::string importSaves(const Source& s, int from, int to, std::string* backup) 
 
 std::string importSaves(const fs::path& path, int from, int to) {
     return importSaves(readSource(path), from, to);
+}
+
+namespace {
+fs::file_status entryStatus(const fs::path& path, std::error_code& ec) {
+    auto status = fs::symlink_status(path, ec);
+    if (ec == std::errc::no_such_file_or_directory) ec.clear();
+    return status;
+}
+
+bool readSaveFile(const fs::path& path, std::vector<uint8_t>& bytes, bool& present) {
+    std::error_code ec;
+    const auto status = entryStatus(path, ec);
+    present = fs::exists(status);
+    return !ec && (!present || (fs::is_regular_file(status) && readFile(path, bytes)));
+}
+
+bool matchesSaveFile(const fs::path& path, const std::vector<uint8_t>& expected, bool exists) {
+    std::vector<uint8_t> bytes;
+    bool present = false;
+    return readSaveFile(path, bytes, present) && present == exists && bytes == expected;
+}
+
+bool backupPath(const fs::path& folder) {
+    const fs::path root = fe10_nand_backup_dir();
+    if (folder.parent_path() != root || folder.filename() == "." || folder.filename() == "..") return false;
+    std::error_code ec;
+    return fs::is_directory(fs::symlink_status(root, ec)) &&
+           fs::is_directory(fs::symlink_status(folder, ec));
+}
+} // namespace
+
+std::vector<fs::path> saveBackups() {
+    const fs::path root = fe10_nand_backup_dir();
+    std::error_code ec;
+    std::vector<fs::path> folders;
+    if (!fs::is_directory(fs::symlink_status(root, ec))) return folders;
+    for (fs::directory_iterator it(root, ec), end; it != end && !ec; it.increment(ec)) {
+        std::error_code statusError;
+        if (fs::is_directory(it->symlink_status(statusError))) folders.push_back(it->path());
+    }
+    std::sort(folders.rbegin(), folders.rend());
+    return folders;
+}
+
+RestorePreview previewRestore(const fs::path& folder) {
+    RestorePreview preview;
+    preview.source.path = folder;
+    preview.destination = fe10_nand_local_data_dir();
+    if (!backupPath(folder)) {
+        preview.err = "The backup folder is unavailable.";
+        return preview;
+    }
+    auto& source = preview.source;
+    bool hasSave = false, hasBanner = false;
+    if (!readSaveFile(folder / kDatName, source.dat, hasSave) || !hasSave) {
+        preview.err = "The backup save is missing or unreadable.";
+        return preview;
+    }
+    source.err = checkDat(source.dat);
+    if (!source.err.empty()) {
+        preview.err = source.err;
+        return preview;
+    }
+    if (!readSaveFile(folder / kBannerName, source.banner, hasBanner) || !hasBanner ||
+        source.banner.size() != kBanner || memcmp(source.banner.data(), "WIBN", 4) != 0 ||
+        crc32(source.banner.data(), kBanner) != be32(source.dat.data() + 0x3B0)) {
+        preview.err = "The backup needs a readable banner.bin that matches its save.";
+        return preview;
+    }
+    for (int i = 0; i < 12; ++i) {
+        const uint8_t* block = source.dat.data() + kSys + i * kSlot;
+        if (!slotEmpty(block) && !slotOk(block)) {
+            preview.err = "The backup contains a damaged save or battle save.";
+            return preview;
+        }
+    }
+
+    std::error_code ec;
+    const auto status = entryStatus(preview.destination, ec);
+    auto& current = preview.current;
+    if (ec || (fs::exists(status) && !fs::is_directory(status)) ||
+        !readSaveFile(preview.destination / kDatName, current.dat, preview.hasCurrentSave) ||
+        !readSaveFile(preview.destination / kBannerName, current.banner, preview.hasCurrentBanner)) {
+        preview.err = "The current save folder or files could not be checked.";
+        return preview;
+    }
+    if (preview.hasCurrentSave) current.err = checkDat(current.dat);
+    return preview;
+}
+
+std::string restoreBackup(const RestorePreview& preview, std::string* backup) {
+    if (backup) backup->clear();
+    if (!preview.err.empty()) return "!" + preview.err;
+
+    static std::mutex restoreMutex;
+    const std::lock_guard lock(restoreMutex);
+    if (fe10_nand_busy()) return "!The game is saving right now. Try again.";
+    const auto review = previewRestore(preview.source.path);
+    if (!review.err.empty()) return "!" + review.err;
+    if (review.source.dat != preview.source.dat || review.source.banner != preview.source.banner)
+        return "!The selected backup changed. Review it and try again.";
+    if (review.destination != preview.destination || review.current.dat != preview.current.dat ||
+        review.current.banner != preview.current.banner || review.hasCurrentSave != preview.hasCurrentSave ||
+        review.hasCurrentBanner != preview.hasCurrentBanner)
+        return "!The current saves changed. Review them and try again.";
+
+    char copy[4096] = {};
+    if (!fe10_nand_backup_before_restore(copy, sizeof copy) ||
+        ((review.hasCurrentSave || review.hasCurrentBanner) && !copy[0]))
+        return "!The current saves could not be backed up. Restore cancelled.";
+    const auto backupPathText = displayPath(fs::path(copy));
+    if (backup) *backup = backupPathText;
+    if (copy[0] &&
+        (!matchesSaveFile(fs::path(copy) / kDatName, review.current.dat, review.hasCurrentSave) ||
+         !matchesSaveFile(fs::path(copy) / kBannerName, review.current.banner, review.hasCurrentBanner)))
+        return "!The current saves could not be verified in the safety backup. Restore cancelled.";
+
+    std::error_code ec;
+    fs::create_directories(review.destination, ec);
+    if (ec) return "!The save folder could not be created.";
+    const auto banner = review.destination / kBannerName;
+    const auto dat = review.destination / kDatName;
+    if (!matchesSaveFile(dat, review.current.dat, review.hasCurrentSave) ||
+        !matchesSaveFile(banner, review.current.banner, review.hasCurrentBanner))
+        return "!The current saves changed. Review them and try again.";
+    if (!writeFile(banner, review.source.banner.data(), review.source.banner.size()))
+        return "!Writing banner.bin failed. No save files were replaced.";
+    if (writeFile(dat, review.source.dat.data(), review.source.dat.size())) return {};
+
+    const bool rolledBack = review.hasCurrentBanner
+        ? writeFile(banner, review.current.banner.data(), review.current.banner.size())
+        : fs::remove(banner, ec);
+    if (rolledBack) return "!Writing FE10_US.dat failed. No save files were replaced.";
+    return "!Writing FE10_US.dat failed, and the original banner could not be restored. Backup: " + backupPathText;
 }
 
 /* Dolphin's own copy of the game's save folder */

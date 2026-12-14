@@ -9,7 +9,11 @@ three hooks in `port/rvl-extra/gx_aurora.cpp` (init, SDL events, frame start), t
 
 ## User folder
 
-`$FE10_USER_DIR`, default `~/Library/Application Support/fe10_host/`:
+Packaged macOS and Windows apps use the same mod layout. Open **Settings → General
+→ Open folder → Mods** to locate the active directory. It defaults to `mods/` under
+`~/Library/Application Support/Radiant Dawn/` on macOS and
+`%APPDATA%\Radiant Dawn\` on Windows. Developer runs may use a different profile
+(`FE10_USER_DIR`) or mods directory (`FE10_MODS_DIR`).
 
 ```
 settings.ini                    all switches (written by the menu; INI, keys "section.key")
@@ -52,7 +56,7 @@ as the game. It uses `name`, `description`, `default`, and the ordered `variants
 `labels` lists. Variant choices use the folder name in `settings.ini`, so changing a
 display label keeps the existing selection.
 
-Drop one folder or ZIP on the home or Mods screen and choose **Install**.
+Drop one folder or ZIP on Home or **Mods** and choose **Install**.
 The package must contain a root `mod.ini`, optionally inside one enclosing folder.
 The installer accepts stored and deflated single-volume ZIP32 archives, checks CRCs,
 rejects links and unsafe paths, and stages files before publishing a new folder.

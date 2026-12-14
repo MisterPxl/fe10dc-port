@@ -5,7 +5,11 @@
 #include "diagnostics.hpp"
 #include "prelaunch_rml.hpp"
 #include "launcher_runtime.hpp"
+#include "launcher_art.hpp"
+#include "launcher_audio.hpp"
+#include "desktop.hpp"
 #include "rml_fonts.hpp"
+#include "rml_controls.hpp"
 #include "settings_draft.hpp"
 #include "disc_progress.hpp"
 #include "mod_manager.hpp"
@@ -34,9 +38,24 @@ namespace {
 using namespace aurora::input;
 
 enum class Action {
-    None, Play, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics, Manage,
-    Reorder, Quit, Tab, Option, Save, Reset, Cancel,
+    None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics, Manage,
+    Reorder, Quit, Option, Save, Reset, Cancel,
+    ChangeDisc, Recheck, Folders, ClearCache, Direct, Recovery, ResetGraphics, PlayWithoutMods,
 };
+
+constexpr const char* validationHelp =
+    "Checks the RFEE01 header, revision (0 or 1), files folder, file table and main.dol SHA-1. "
+    "Individual data files are not verified.";
+
+std::string cacheLabel(const ShaderCache& cache) {
+    if (!cache.error.empty()) return "Unavailable";
+    if (cache.clearPending) return "Clear scheduled";
+    if (cache.bytes < 1024) return std::to_string(cache.bytes) + " B";
+    if (cache.bytes < 1024 * 1024) return std::to_string(cache.bytes / 1024) + " KiB";
+    char size[48];
+    std::snprintf(size, sizeof(size), "%.1f MiB", cache.bytes / 1048576.);
+    return size;
+}
 
 // The input layer and listeners live exactly as long as the visible document.
 // Keyboard and mouse share a focus list for the current screen.
@@ -47,7 +66,51 @@ class Launcher final : public Rml::EventListener {
         int index = 0;
     };
     Rml::ElementDocument* document;
-    std::vector<Button> buttons, visible;
+    std::vector<Button> buttons;
+    FocusList<Button> visible;
+    TabStrip tabs;
+    LauncherArt art;
+    LauncherAudio audio;
+    const std::string& root;
+    bool direct = false;
+    bool launching = false;
+    std::string artRoot;
+    uint64_t toastUntil = 0;
+    struct SettingsFocus {
+        int page = -1;
+        std::string id;
+    };
+    SettingsFocus settingsFocus;
+    std::string recoveryFocus, managerHelp;
+    ShaderCache cache;
+
+    void configurePresentation() {
+        const auto& prefs = art.appearance.preferences();
+        audio.configure(prefs);
+        get("sky")->SetClass("reduced-motion", prefs.reduceMotion);
+    }
+
+    void toast(const std::string& text) {
+        auto* el = get("toast");
+        el->SetInnerRML(Rml::StringUtilities::EncodeRml(text));
+        el->SetClass("hidden", text.empty());
+        toastUntil = SDL_GetTicks() + 2600;
+    }
+
+    SDL_Window* window;
+    Artwork picked = Artwork::Background;
+    bool pickingArtwork = false;
+    Rml::Vector2i sceneSize{};
+    void refreshArt() {
+        bool custom = art.appearance.get(Artwork::Background) != nullptr;
+        get("scene")->SetInnerRML(custom ? "<img class='landscape' src='fe10ui://background'/>" : art.image("landscape"));
+        get("scene")->SetClass("animated", !custom && !art.image("landscape").empty());
+        sceneSize = {};
+        auto logo = art.appearance.preview(Artwork::Logo, 420, 136);
+        get("custom-logo")->SetInnerRML(logo);
+        get("custom-logo")->SetClass("hidden", logo.empty());
+        get("branding")->SetClass("hidden", !logo.empty());
+    }
     SettingsDraft draft;
     ModManager mods;
     SaveManager saves;
@@ -73,15 +136,65 @@ class Launcher final : public Rml::EventListener {
         auto* status = get("manager-notice");
         const char* title = "";
         std::string managerNotice, content;
-        const bool confirm = !dropped.empty();
+        const bool confirm = !dropped.empty() || manager == Action::ClearCache || manager == Action::ResetGraphics;
+        const char* help = "";
         using Rml::StringUtilities::EncodeRml;
         switch (manager) {
+        case Action::Folders:
+            title = "Open folder";
+            managerNotice = notice;
+            help = "Open a folder in your system file manager.";
+            content = managerButton("open-game", "Game files") + managerButton("open-mods", "Mods") +
+                      managerButton("open-saves", "Saves") + managerButton("open-profile", "Profile");
+            break;
+        case Action::ClearCache:
+            title = "Clear shader cache?";
+            managerNotice = cache.error;
+            if (managerNotice.empty()) {
+                content = confirmationMarkup("Clear " + cacheLabel(cache) +
+                    " when you close and reopen the app? Shaders will rebuild as needed. "
+                    "The first launch may take longer. Settings and saves are kept.",
+                    "confirm-clear", "Clear on next app startup");
+            }
+            break;
+        case Action::Recovery:
+            title = "Session recovery";
+            managerNotice = notice;
+            help = "Launching once without mods keeps your selections and load order.";
+            if (!root.empty())
+                content = managerButton("retry", "Try again") + managerButton("retry-clean", "Play once without mods");
+            else content = managerButton("retry-setup", "Set up game");
+            content += managerButton("reset-graphics", "Reset graphics") +
+                       managerButton("recovery-diagnostics", "Diagnostics") +
+                       managerButton("recovery-backups", "Save backups");
+            break;
+        case Action::ResetGraphics:
+            title = "Reset graphics?";
+            content = confirmationMarkup("Restore the default graphics settings for your next game session? "
+                "This will replace your saved graphics preferences.", "confirm-graphics", "Reset graphics");
+            break;
+        case Action::Appearance:
+            help = "Changes apply immediately to this profile.";
+            title = "Appearance";
+            managerNotice = notice;
+            content = art.appearance.rows();
+            break;
+        case Action::Setup:
+            title = root.empty() ? "Set up game" : "Change game";
+            help = validationHelp;
+            managerNotice = "Use your US Wii disc (RFEE01, revision 0 or 1).";
+            if (!root.empty()) {
+                const auto source = disc::source();
+                if (!source.empty()) content = "<p>Current source<br/>" + EncodeRml(source) + "</p>";
+            }
+            content += managerButton("image", "Choose disc image") + managerButton("folder", "Use extracted folder");
+            break;
         case Action::Mods:
             title = "Mods";
+            help = "Drop a folder or ZIP to install. Drag the handles to change priority.";
             managerNotice = notice;
             if (confirm) {
-                content = "<p>Install this mod?<br/>" + EncodeRml(dropped) +
-                          "</p><button class='manager-button' id='install'>Install</button>";
+                content = confirmationMarkup("Install this mod?\n" + dropped, "install", "Install");
             } else if (installation.valid()) {
                 content = "Installing mod...";
             } else {
@@ -91,51 +204,123 @@ class Launcher final : public Rml::EventListener {
             break;
         case Action::Saves:
             title = "Saves";
+            help = "Review the destination before replacing a save.";
             managerNotice = notice;
             content = saves.html();
             break;
         case Action::Controllers:
             title = "Controllers";
+            help = "Select a controller or assign buttons for Port 1.";
             managerNotice = controllers.notice();
             content = controllers.html();
             break;
         case Action::Diagnostics:
             title = "Diagnostics";
+            help = "Use Left and Right to turn pages. Review the report before exporting.";
             managerNotice = diagnostics.notice();
             content = diagnostics.html();
             break;
         default: break;
         }
-        get("manager-title")->SetInnerRML(title);
+        get("manager-title")->SetInnerRML(art.label(title, 34));
+        managerHelp = help;
         status->SetInnerRML(EncodeRml(managerNotice));
         body->SetInnerRML(content);
         Rml::ElementList items;
         // Query in document order so nested import actions precede Export all.
         body->QuerySelectorAll(items, ".manager-button");
-        selected = 0;
         for (auto* item : items) {
-            if (item->GetId() == keep) selected = (int)visible.size();
-            visible.push_back({item, Action::Manage});
+            Action action = Action::Manage;
+            if (manager == Action::Setup) action = item->GetId() == "image" ? Action::Image : Action::Folder;
+            if (manager == Action::Appearance && item->GetId().starts_with("pick-")) action = Action::PickArt;
+            if (manager == Action::Recovery) {
+                if (item->GetId() == "retry") action = Action::Play;
+                if (item->GetId() == "retry-clean") action = Action::PlayWithoutMods;
+            }
+            visible.add({item, action});
         }
         auto* back = get("manager-back");
         back->SetInnerRML(confirm || (manager == Action::Controllers && controllers.isCapturing()) ? "Cancel" : "Back");
         back->SetClass("hidden", busy());
-        back->SetClass("selected", false);
-        if (!busy()) visible.push_back({back, Action::Cancel});
-        if (confirm) selected = (int)visible.size() - 1;
+        if (confirm) back->SetAttribute("data-confirm-cancel", true);
+        else back->RemoveAttribute("data-confirm-cancel");
+        if (!busy()) visible.add({back, Action::Cancel});
         // The rebuilt rows need their layout before focus can scroll to one.
         document->UpdateDocument();
-        focus(selected);
+        if (visible.empty()) setHelp(*get("manager-help"), managerHelp);
+        else focus(visible.initialIndex(keep));
+    }
+
+    void recovery(std::string message, const std::string& keep = {}) {
+        manager = Action::Recovery;
+        notice = std::move(message);
+        recoveryFocus.clear();
+        renderManager(keep);
     }
 
     void manage(std::string id) {
+        if (manager == Action::Recovery) {
+            recoveryFocus = id;
+            if (id == "reset-graphics") manager = Action::ResetGraphics;
+            else if (id == "recovery-diagnostics") manager = Action::Diagnostics;
+            else if (id == "retry-setup") manager = Action::Setup;
+            else if (id == "recovery-backups") {
+                manager = Action::Saves;
+                saves.openBackups();
+            }
+            notice.clear();
+            renderManager();
+            return;
+        }
+        if (manager == Action::ResetGraphics) {
+            recovery(resetRecoveryGraphics() ? "Graphics defaults saved." : "Could not save graphics defaults.",
+                     "reset-graphics");
+            return;
+        }
+        if (manager == Action::ClearCache) {
+            auto error = scheduleShaderCacheClear();
+            if (error.empty()) {
+                returnToSettings();
+                toast("Close and reopen the app to clear the shader cache.");
+            } else {
+                cache.error = error;
+                renderManager();
+            }
+            return;
+        }
+        if (manager == Action::Folders) {
+            const auto folder = id == "open-game" ? DesktopFolder::GameFiles : id == "open-mods" ? DesktopFolder::Mods :
+                                id == "open-saves" ? DesktopFolder::Saves : DesktopFolder::Profile;
+            notice = openDesktopFolder(folder, root);
+            if (notice.empty()) notice = desktopFolderPath(folder, root);
+            renderManager(id);
+            return;
+        }
+        if (manager == Action::Appearance) {
+            if (auto message = art.appearance.changePreference(id)) {
+                configurePresentation();
+                notice = *message;
+                renderManager(id);
+                return;
+            }
+            for (auto item : artworkItems) {
+                if (id == std::string("reset-") + artworkName(item)) {
+                    notice = art.appearance.change(item, {}, window);
+                    refreshArt();
+                    renderManager(std::string("pick-") + artworkName(item));
+                    return;
+                }
+            }
+            return;
+        }
         if (manager == Action::Controllers) {
             controllers.action(id);
             renderManager(controllers.isCapturing() ? "" : id);
             return;
         }
-        if (manager == Action::Saves) saves.action(id);
-        else if (manager == Action::Diagnostics) diagnostics.action(id);
+        if (manager == Action::Saves) {
+            if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
+        } else if (manager == Action::Diagnostics) diagnostics.action(id);
         else if (id == "install") {
             installation = std::async(std::launch::async, installMod, std::exchange(dropped, {}));
         } else {
@@ -145,8 +330,11 @@ class Launcher final : public Rml::EventListener {
         renderManager(id);
     }
 
+    // General precedes the game settings in the tab strip. Keep the indices into
+    // the shared game options unchanged for both RmlUi documents.
+    const int toolsPage = int(pages.size());
+    const int generalPage = toolsPage + 1;
     int page = -1;
-    int selected = 0;
     bool stickHeld = false;
 #ifdef __APPLE__
     SDL_FPoint mousePosition{};
@@ -161,35 +349,47 @@ class Launcher final : public Rml::EventListener {
 
     void hint() {
         if (page < 0) return;
-        const auto& button = visible[selected];
+        const auto& button = visible.current();
         const char* text = "";
+        const char* title = "Settings";
         switch (button.action) {
         case Action::Option: {
             const auto& option = pages[page].options[button.index];
             const char* unavailable = option.unavailable ? option.unavailable() : nullptr;
+            title = option.label;
             text = unavailable ? unavailable : option.hint;
             break;
         }
+        case Action::ChangeDisc: title = "Game installation"; text = "Choose a new disc image or extracted folder. The change is saved after validation."; break;
+        case Action::Recheck: title = "Recheck installation"; text = validationHelp; break;
+        case Action::Folders: title = "Open folder"; text = "Find your game files, mods, saves or profile on disk."; break;
+        case Action::ClearCache: title = "Shader cache"; text = "Clear cached shaders on the next app startup. You will be asked to confirm."; break;
+        case Action::Direct: title = "Direct launch"; text = "Go straight to the game when the installation is valid. Hold Shift while opening the app to show the launcher."; break;
+        case Action::Appearance: title = "Appearance"; text = "Adjust motion, launcher audio, background, title logo and app icon."; break;
+        case Action::Controllers: title = "Controllers"; text = "Assign devices and configure button mappings."; break;
+        case Action::Saves: title = "Saves"; text = "Manage local saves and transfers."; break;
+        case Action::Diagnostics: title = "Diagnostics"; text = "Review session logs and crash reports."; break;
         case Action::Save: text = "Save changes from all tabs to settings.ini."; break;
         case Action::Reset: text = "Restore the defaults for this tab. Choose Save to keep them."; break;
         case Action::Cancel: text = "Discard changes from all tabs."; break;
         default: break;
         }
-        get("hint")->SetClass("error", false);
-        get("hint")->SetInnerRML(text);
+        get("hint-title")->SetInnerRML(art.label(title, 24));
+        setHelp(*get("hint"), text);
     }
 
     void focus(int index) {
         if (visible.empty()) return;
-        visible[selected].element->SetClass("selected", false);
-        const int count = (int)visible.size();
-        selected = (index + count) % count;
-        visible[selected].element->SetClass("selected", true);
-        visible[selected].element->Focus();
+        if (visible.select(index, manager != Action::None)) audio.play(LauncherSound::Move);
+        const auto* item = visible.current().element;
         if (std::getenv("FE10_TRACE_LAUNCHER"))
-            std::fprintf(stderr, "fe10-launcher: focus %s\n", visible[selected].element->GetId().c_str());
-        if (manager != Action::None)
-            visible[selected].element->ScrollIntoView(Rml::ScrollIntoViewOptions(Rml::ScrollAlignment::Nearest));
+            std::fprintf(stderr, "fe10-launcher: focus %s\n", item->GetId().c_str());
+        if (manager != Action::None) {
+            auto help = item->GetAttribute<Rml::String>("data-help", managerHelp);
+            if (manager == Action::Saves && item->GetId().starts_with("save-backup-"))
+                help = saves.backupHint(item->GetId());
+            setHelp(*get("manager-help"), help);
+        }
         hint();
     }
 
@@ -199,29 +399,63 @@ class Launcher final : public Rml::EventListener {
         get("row" + id)->SetClass("changed", draft.changed(page, row));
     }
 
-    void openTab(int index) {
-        const int count = (int)pages.size();
-        page = (index + count) % count;
+    void renderDirect() {
+        get("direct-value")->SetInnerRML(direct ? "On" : "Off");
+        get("direct")->SetClass("changed", direct != directLaunchEnabled());
+    }
+
+    void refreshGeneral() {
+        const int rev = disc::revision(root);
+        std::string info = root.empty() ? "No verified installation" :
+            (rev < 0 ? "Game files" : "RFEE01 · Revision " + std::to_string(rev)) +
+            "<br/>" + Rml::StringUtilities::EncodeRml(desktopFolderPath(DesktopFolder::GameFiles, root));
+        get("game-location")->SetInnerRML(info);
+        cache = shaderCache();
+        get("cache-size")->SetInnerRML(cacheLabel(cache));
+        renderDirect();
+    }
+
+    void returnToSettings() {
+        manager = Action::None;
+        get("manager")->SetClass("hidden", true);
+        const auto origin = std::exchange(settingsFocus, {});
+        openTab(origin.page, origin.id);
+    }
+
+    void openTab(int index, std::string_view keep = {}) {
+        page = index;
+        tabs.activate(page);
+        const bool tools = page == toolsPage;
+        const bool general = page == generalPage;
+        get("general")->SetClass("hidden", !general);
+        if (general) refreshGeneral();
+        get("tools")->SetClass("hidden", !tools);
+        get("rows")->SetClass("hidden", tools || general);
+        get("reset")->SetClass("hidden", tools || general);
+        get("sky")->SetClass("settings", true);
         get("menu")->SetClass("hidden", true);
         get("preferences")->SetClass("hidden", false);
         visible.clear();
         for (auto button : buttons) {
-            button.element->SetClass("selected", false);
-            if (button.action == Action::Tab) {
-                button.element->SetClass("active", button.index == page);
-            } else if (button.action == Action::Option) {
-                bool hidden = button.index >= (int)pages[page].options.size();
+            if (button.action == Action::Option) {
+                bool hidden = general || tools || button.index >= (int)pages[page].options.size();
                 button.element->SetClass("hidden", hidden);
                 if (hidden) continue;
-                get("label" + std::to_string(button.index))->SetInnerRML(pages[page].options[button.index].label);
+                get("label" + std::to_string(button.index))->SetInnerRML(
+                    art.image("pointer") + art.label(pages[page].options[button.index].label, 20));
                 renderValue(button.index);
-                visible.push_back(button);
-            } else if (button.action == Action::Save || button.action == Action::Reset || button.action == Action::Cancel) {
-                visible.push_back(button);
+                visible.add(button);
+            } else if (general && button.element->GetParentNode() == get("general")) {
+                visible.add(button);
+            } else if (tools && (button.action == Action::Controllers || button.action == Action::Saves ||
+                                 button.action == Action::Diagnostics || button.action == Action::Appearance)) {
+                visible.add(button);
+            } else if (button.action == Action::Save || (!general && !tools && button.action == Action::Reset) ||
+                       button.action == Action::Cancel) {
+                visible.add(button);
             }
         }
-        selected = 0;
-        focus(0);
+        focus(visible.initialIndex(keep));
     }
 
     void adjust(int direction) {
@@ -229,25 +463,37 @@ class Launcher final : public Rml::EventListener {
             if (diagnostics.turnPage(direction)) renderManager();
             return;
         }
-        if (visible[selected].action != Action::Option) return;
-        int row = visible[selected].index;
+        if (visible.current().action == Action::Direct) {
+            direct = !direct;
+            renderDirect();
+            audio.play(LauncherSound::Move);
+            return;
+        }
+        if (visible.current().action != Action::Option) return;
+        audio.play(LauncherSound::Move);
+        int row = visible.current().index;
         draft.step(page, row, direction);
         renderValue(row);
         hint();
     }
 
     void activate(int direction = 1) {
-        if (visible[selected].action == Action::Option) adjust(direction);
-        else pending = visible[selected].action;
+        const auto action = visible.current().action;
+        if (action == Action::Option || action == Action::Direct) adjust(direction);
+        else {
+            audio.play(action == Action::Cancel ? LauncherSound::Back : LauncherSound::Confirm);
+            pending = action;
+        }
     }
 
     void back() {
+        audio.play(LauncherSound::Back);
         if (page >= 0 || manager != Action::None) pending = Action::Cancel;
         else focus((int)visible.size() - 1);
     }
 
     void input(const InputEvent& event) {
-        if (visible.empty() || pending != Action::None || busy()) return;
+        if (launching || pickingArtwork || visible.empty() || pending != Action::None || busy()) return;
         const auto id = event.source.kind == InputSource::Kind::Controller ? gamepad_for_source(event.source.id) : 0;
         const bool capture = manager == Action::Controllers && controllers.isCapturing();
         if (auto key = event.payload.get_if<InputEvent::KeyChanged>()) {
@@ -259,14 +505,14 @@ class Launcher final : public Rml::EventListener {
                 return;
             }
             switch (key->scancode) {
-            case SDL_SCANCODE_UP: focus(selected - 1); break;
-            case SDL_SCANCODE_DOWN: focus(selected + 1); break;
+            case SDL_SCANCODE_UP: focus(visible.index() - 1); break;
+            case SDL_SCANCODE_DOWN: focus(visible.index() + 1); break;
             case SDL_SCANCODE_LEFT: adjust(-1); break;
             case SDL_SCANCODE_RIGHT: adjust(1); break;
             case SDL_SCANCODE_TAB: {
                 int step = key->modifiers & SDL_KMOD_SHIFT ? -1 : 1;
-                if (page >= 0) openTab(page + step);
-                else focus(selected + step);
+                if (page >= 0) openTab(tabs.adjacentPage(step));
+                else focus(visible.index() + step);
                 break;
             }
             case SDL_SCANCODE_RETURN:
@@ -286,12 +532,12 @@ class Launcher final : public Rml::EventListener {
             }
             auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
             switch (fe10::input::bindingButton(pad, button->button, fe10::input::padByLabel())) {
-            case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(selected - 1); break;
-            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(selected + 1); break;
+            case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(visible.index() - 1); break;
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(visible.index() + 1); break;
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT: adjust(-1); break;
             case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: adjust(1); break;
-            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: if (page >= 0) openTab(page - 1); break;
-            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: if (page >= 0) openTab(page + 1); break;
+            case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: if (page >= 0) openTab(tabs.adjacentPage(-1)); break;
+            case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: if (page >= 0) openTab(tabs.adjacentPage(1)); break;
             case SDL_GAMEPAD_BUTTON_SOUTH: activate(); break;
             case SDL_GAMEPAD_BUTTON_EAST: back(); break;
             default: break;
@@ -309,7 +555,7 @@ class Launcher final : public Rml::EventListener {
             if (axis->axis != SDL_GAMEPAD_AXIS_LEFTY) return;
             if (stickPad == id && std::abs(axis->value) < kAxisNeutral) stickHeld = false;
             if ((!stickHeld || stickPad != id) && std::abs(axis->value) > 0.6f) {
-                focus(selected + (axis->value > 0 ? 1 : -1));
+                focus(visible.index() + (axis->value > 0 ? 1 : -1));
                 stickHeld = true;
                 stickPad = id;
             }
@@ -347,7 +593,7 @@ class Launcher final : public Rml::EventListener {
     }
 
     void ProcessEvent(Rml::Event& event) override {
-        if (pending != Action::None) return;
+        if (launching || pickingArtwork || pending != Action::None) return;
         auto* current = event.GetCurrentElement();
         if (current == get("manager")) {
             if (manager == Action::None || busy()) return;
@@ -363,51 +609,64 @@ class Launcher final : public Rml::EventListener {
                 }
                 return;
             }
-            while (current && current != get("manager-back") && !current->IsClassSet("manager-button"))
-                current = current->GetParentNode();
+            current = closestElement(current, get("manager"), [](const Rml::Element& element) {
+                return element.GetId() == "manager-back" || element.IsClassSet("manager-button");
+            });
             if (!current) return;
         }
         bool click = event.GetId() == Rml::EventId::Click;
-        if (current->IsClassSet("tab")) {
-            if (click && page >= 0) openTab(current->GetAttribute<int>("data-page", 0));
+        if (const int chosenPage = tabs.pageFor(*current); chosenPage >= 0) {
+            if (std::getenv("FE10_TRACE_LAUNCHER"))
+                std::fprintf(stderr, "fe10-launcher: %s %s\n", click ? "click" : "hover", current->GetId().c_str());
+            if (click && page >= 0) openTab(chosenPage);
             return;
         }
-        for (int i = 0; i < (int)visible.size(); ++i) {
-            if (current != visible[i].element) continue;
-            if (i != selected) focus(i);
-            if (click) {
-                // RmlUi dispatches Click to the focusable row, even over a child arrow.
-                auto* hover = document->GetContext()->GetHoverElement();
-                activate(hover && hover->IsClassSet("previous") ? -1 : 1);
-            }
-            return;
-        }
+        const int index = visible.indexOf(current);
+        if (index < 0) return;
+        if (index != visible.index()) focus(index);
+        if (click) activate(adjustmentDirection(*current, 1));
     }
 
 public:
-    explicit Launcher(Rml::ElementDocument* doc) : document(doc), buttons{
-        {get("play"), Action::Play}, {get("image"), Action::Image},
-        {get("folder"), Action::Folder}, {get("settings"), Action::Settings},
+    Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot)
+        : document(doc), buttons{
+        {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("settings"), Action::Settings},
         {get("controllers"), Action::Controllers},
         {get("mods"), Action::Mods}, {get("saves"), Action::Saves},
-        {get("diagnostics"), Action::Diagnostics}, {get("quit"), Action::Quit},
-    } {
-        std::string tabs, rows;
+        {get("diagnostics"), Action::Diagnostics}, {get("appearance"), Action::Appearance}, {get("quit"), Action::Quit},
+    }, tabs(*get("tabs")), root(gameRoot), window(hostWindow) {
+        art.appearance.load(window);
+        configurePresentation();
+        refreshArt();
+        get("general")->SetInnerRML(
+            "<div class='location' id='game-location'></div>"
+            + buttonMarkup("change-disc", "option", "<div class='label'>Change game image or folder</div>")
+            + buttonMarkup("recheck", "option", "<div class='label'>Recheck installation</div>")
+            + buttonMarkup("folders", "option", "<div class='label'>Open folder</div>")
+            + buttonMarkup("cache", "option", "<div class='label'>Clear shader cache</div>"
+                                              "<div class='choice' id='cache-size'></div>")
+            + buttonMarkup("direct", "option", "<div class='label'>Direct launch</div><div class='choice'>" +
+                adjustmentArrow(-1, "arrow previous") + "<div class='value' id='direct-value'></div>" +
+                adjustmentArrow(1, "arrow") + "</div>"));
+        buttons.push_back({get("change-disc"), Action::ChangeDisc});
+        buttons.push_back({get("recheck"), Action::Recheck});
+        buttons.push_back({get("folders"), Action::Folders});
+        buttons.push_back({get("cache"), Action::ClearCache});
+        buttons.push_back({get("direct"), Action::Direct});
+        tabs.add("general-tab", generalPage, "General");
+        std::string rows;
         size_t maxRows = 0;
         for (int i = 0; i < (int)pages.size(); ++i) {
-            auto id = std::to_string(i);
-            tabs += "<button class='tab' id='tab" + id + "' data-page='" + id + "'>" + pages[i].title + "</button>";
+            tabs.add("tab" + std::to_string(i), i, pages[i].title);
             maxRows = std::max(maxRows, pages[i].options.size());
         }
-        get("tabs")->SetInnerRML(tabs);
-        for (int i = 0; i < (int)pages.size(); ++i)
-            buttons.push_back({get("tab" + std::to_string(i)), Action::Tab, i});
+        tabs.add("tools-tab", toolsPage, "Tools");
+        tabs.mount(*this);
         for (size_t i = 0; i < maxRows; ++i) {
-            auto id = std::to_string(i);
-            rows += "<button class='option' id='row" + id + "'>"
-                    "<div class='label' id='label" + id + "'></div><div class='choice'>"
-                    "<div class='arrow previous'>&lt;</div><div class='value' id='value" + id + "'></div>"
-                    "<div class='arrow'>&gt;</div></div></button>";
+            const auto id = std::to_string(i);
+            rows += buttonMarkup("row" + id, "option", "<div class='label' id='label" + id +
+                "'></div><div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
+                "<div class='value' id='value" + id + "'></div>" + adjustmentArrow(1, "arrow") + "</div>");
         }
         get("rows")->SetInnerRML(rows);
         for (int i = 0; i < (int)maxRows; ++i)
@@ -416,6 +675,9 @@ public:
         buttons.push_back({get("reset"), Action::Reset});
         buttons.push_back({get("cancel"), Action::Cancel});
         for (auto button : buttons) {
+            auto* el = button.element;
+            if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("tools"))
+                el->SetAttribute("data-label", el->GetInnerRML());
             button.element->AddEventListener(Rml::EventId::Mouseover, this);
             button.element->AddEventListener(Rml::EventId::Click, this);
         }
@@ -436,6 +698,7 @@ public:
     }
 
     ~Launcher() override {
+        audio.stop();
         unregister_layer(layer);
         for (auto button : buttons) {
             button.element->RemoveEventListener(Rml::EventId::Mouseover, this);
@@ -443,11 +706,39 @@ public:
         }
         for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop})
             get("manager")->RemoveEventListener(type, this);
+        tabs.unmount(*this);
         document->Close();
+    }
+
+    void loadArt() {
+        if (root == artRoot) return;
+        artRoot = root;
+        art.load(root);
+        refreshArt();
+        get("ornament")->SetInnerRML(art.image("crest"));
+        get("rule")->SetInnerRML("<div id='star'></div>");
+        if (auto vine = art.image("vine"); !vine.empty())
+            get("rule")->SetInnerRML("<div class='left-vine'>" + vine + "</div><div id='star'></div>"
+                                      "<div class='right-vine'>" + vine + "</div>");
+        std::string corners;
+        for (auto side : {"tl", "tr", "bl", "br"})
+            corners += std::string("<div class='") + side + "'>" + art.image("corner") + "</div>";
+        get("frame")->SetInnerRML(corners);
+        for (auto button : buttons) {
+            auto* el = button.element;
+            if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("tools")) {
+                el->SetInnerRML(art.image("pointer") + art.label(el->GetAttribute<Rml::String>("data-label", ""), 30));
+            }
+        }
+        tabs.renderLabels([this](const std::string& label) { return art.label(label, 20); });
+        get("heading")->SetInnerRML(art.label("Settings", 40));
     }
 
     void show(bool ready, const std::string& error = "", const std::string& busy = "") {
         Action returning = page >= 0 ? Action::Settings : manager;
+        get("sky")->SetClass("settings", false);
+        if (busy.empty()) settingsFocus = {};
+        recoveryFocus.clear();
         manager = Action::None;
         get("manager")->SetClass("hidden", true);
         page = -1;
@@ -455,8 +746,7 @@ public:
         get("menu")->SetClass("hidden", false);
         get("progress")->SetClass("hidden", true);
         auto* status = get("status");
-        std::string message = ready ? "US disc verified  /  RFEE01"
-                                    : "Select your Wii disc image or its extracted folder.<br/>US edition  /  RFEE01  /  Revision 0 or 1";
+        std::string message;
         if (!error.empty()) message = Rml::StringUtilities::EncodeRml(error);
         if (!busy.empty()) message = busy;
         status->SetInnerRML(message);
@@ -464,23 +754,15 @@ public:
         visible.clear();
         int initial = 0;
         for (auto button : buttons) {
-            if (button.action != Action::Play && button.action != Action::Image && button.action != Action::Folder &&
-                button.action != Action::Settings && button.action != Action::Controllers &&
-                button.action != Action::Mods && button.action != Action::Saves &&
-                button.action != Action::Diagnostics && button.action != Action::Quit)
-                continue;
+            if (button.element->GetParentNode() != get("actions")) continue;
             bool enabled = busy.empty() && (button.action == Action::Quit || button.action == Action::Settings ||
-                                           button.action == Action::Controllers || button.action == Action::Mods ||
-                                           button.action == Action::Saves || button.action == Action::Diagnostics ||
-                                           (ready ? button.action == Action::Play :
-                                                    button.action == Action::Image || button.action == Action::Folder));
+                                            button.action == Action::Mods ||
+                                            button.action == (ready ? Action::Play : Action::Setup));
             button.element->SetClass("hidden", !enabled);
-            button.element->SetClass("selected", false);
             if (!enabled) continue;
             if (button.action == returning) initial = (int)visible.size();
-            visible.push_back(button);
+            visible.add(button);
         }
-        selected = 0;
         focus(initial);
     }
 
@@ -492,7 +774,7 @@ public:
 
     void drop(const char* path) {
         if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
-        if (!path || !*path || page >= 0 || visible.empty() || busy() || !dropped.empty() ||
+        if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || !dropped.empty() ||
             (manager != Action::None && manager != Action::Mods) || pending != Action::None) return;
         dropped = path;
         notice.clear();
@@ -503,7 +785,10 @@ public:
     bool pollJobs() {
         if (installation.valid() && installation.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             notice = installation.get();
-            if (notice.empty()) notice = "Mod installed.";
+            if (notice.empty()) {
+                notice = "Mod installed.";
+                toast(notice);
+            }
             mods.refresh();
             renderManager();
         }
@@ -514,12 +799,32 @@ public:
         return busy();
     }
 
+    void fitBackground() {
+        const auto imageSize = art.backgroundSize();
+        if (!imageSize.x || !imageSize.y) return;
+        const auto size = document->GetContext()->GetDimensions();
+        if (size == sceneSize) return;
+        sceneSize = size;
+        auto* layer = get("scene")->GetFirstChild();
+        bool wide = size.x * imageSize.y > size.y * imageSize.x;
+        layer->SetProperty("width", wide ? "100%" : "auto");
+        layer->SetProperty("height", wide ? "auto" : "100%");
+    }
+
+    void finishArtwork(const std::string& path, const std::string& error) {
+        pickingArtwork = false;
+        if (path.empty() && error.empty()) return; // Cancellation never means restore.
+        notice = error.empty() ? art.appearance.change(picked, path, window) : error;
+        refreshArt();
+        renderManager(std::string("pick-") + artworkName(picked));
+    }
+
     void updateControllers() {
         const auto now = SDL_GetTicks();
         if (now >= nextControllers) {
             nextControllers = now + 150;
             const auto focused = manager == Action::Controllers && !visible.empty()
-                ? visible[selected].element->GetId() : "";
+                ? visible.current().element->GetId() : "";
             if (controllers.refresh() && manager == Action::Controllers)
                 renderManager(focused == "manager-back" ? controllers.focusId() : focused);
             auto status = controllers.status();
@@ -536,12 +841,52 @@ public:
         }
     }
 
-    void startSession() { diagnostics.startSession(); }
+    void updatePresentation() {
+        audio.update();
+        if (toastUntil && SDL_GetTicks() >= toastUntil) {
+            get("toast")->SetClass("hidden", true);
+            toastUntil = 0;
+        }
+    }
+
+    void resume() {
+        launching = false;
+        configurePresentation();
+        get("sky")->SetClass("launching", false);
+        audio.start();
+    }
+
+    bool beginTransition() {
+        launching = true;
+        if (art.appearance.preferences().reduceMotion) return false;
+        get("sky")->SetClass("launching", true);
+        return true;
+    }
+
+    void startSession() {
+        audio.stop();
+        diagnostics.startSession();
+    }
 
     void showSessionFailure() {
-        manager = Action::Diagnostics;
         diagnostics.showFailure();
-        renderManager();
+        recovery(diagnostics.notice());
+    }
+
+    void finishDiscChange(const std::string& error) {
+        if (settingsFocus.page < 0) {
+            show(!root.empty(), error);
+            return;
+        }
+        returnToSettings();
+        if (!error.empty()) setHelp(*get("hint"), error, true);
+    }
+
+    void rechecked(const std::string& error) {
+        refreshGeneral();
+        setHelp(*get("hint"), !error.empty() ? error :
+            root.empty() ? "No installation found. Choose an image or extracted folder." : "Installation verified.",
+            root.empty());
     }
 
     void resetInput() {
@@ -569,20 +914,39 @@ public:
     Action takeAction(bool ready) {
         auto action = std::exchange(pending, Action::None);
         switch (action) {
+        case Action::PickArt:
+            for (auto item : artworkItems) {
+                if (visible.current().element->GetId() == std::string("pick-") + artworkName(item)) {
+                    picked = item;
+                    pickingArtwork = true;
+                    return action;
+                }
+            }
+            break;
+        case Action::ChangeDisc:
+        case Action::Folders:
+        case Action::ClearCache:
+        case Action::Appearance:
+        case Action::Setup:
         case Action::Mods:
         case Action::Saves:
         case Action::Controllers:
         case Action::Diagnostics:
-            manager = action;
+            if (page >= 0) {
+                settingsFocus = {page, visible.focusedId()};
+                page = -1;
+                get("preferences")->SetClass("hidden", true);
+            }
+            manager = action == Action::ChangeDisc ? Action::Setup : action;
             notice.clear();
             if (manager == Action::Mods) mods.refresh();
             else if (manager == Action::Saves) saves.refresh();
             else if (manager == Action::Controllers) controllers.open();
-            else diagnostics.open();
+            else if (manager == Action::Diagnostics) diagnostics.open();
             renderManager();
             break;
         case Action::Manage:
-            manage(visible[selected].element->GetId());
+            manage(visible.current().element->GetId());
             break;
         case Action::Reorder:
             mods.reorder(source, target);
@@ -590,21 +954,30 @@ public:
             break;
         case Action::Settings:
             draft.load();
-            openTab(0);
+            direct = directLaunchEnabled();
+            openTab(generalPage);
             break;
         case Action::Reset:
             draft.reset(page);
             for (int i = 0; i < (int)pages[page].options.size(); ++i) renderValue(i);
             focus(0);
             break;
-        case Action::Save:
-            if (!draft.save()) {
-                get("hint")->SetClass("error", true);
-                get("hint")->SetInnerRML("Could not save settings.ini. Check folder permissions and try again.");
+        case Action::Save: {
+            const bool directChanged = direct != directLaunchEnabled();
+            if (directChanged) fe10_setting_set(directLaunchKey, direct ? "on" : "off");
+            if (!draft.save(directChanged)) {
+                setHelp(*get("hint"), "Could not save settings.ini. Check folder permissions and try again.", true);
                 break;
             }
-            [[fallthrough]];
+            toast("Settings saved.");
+            show(ready);
+            break;
+        }
         case Action::Cancel:
+            if (manager == Action::Saves && saves.back()) {
+                renderManager();
+                break;
+            }
             if (manager == Action::Controllers && controllers.back()) {
                 renderManager(controllers.focusId());
                 break;
@@ -617,6 +990,11 @@ public:
                 dropped.clear();
                 mods.refresh();
                 renderManager();
+            } else if (!recoveryFocus.empty()) {
+                const auto keep = recoveryFocus;
+                recovery("Choose how to continue.", keep);
+            } else if (settingsFocus.page >= 0) {
+                returnToSettings();
             } else show(ready);
             break;
         default: return action;
@@ -640,12 +1018,14 @@ struct Selection {
 };
 
 bool frame(Launcher& home, const LauncherRuntime& runtime) {
+    home.updatePresentation();
     home.pollJobs();
     home.pipelines();
     for (auto* event = runtime.pollEvents(); event && event->type != AURORA_NONE; ++event)
         if (event->type == AURORA_EXIT) return false;
         else if (event->type == AURORA_SDL_EVENT && event->sdl.type == SDL_EVENT_DROP_FILE)
             home.drop(event->sdl.drop.data);
+    home.fitBackground();
     home.updateControllers();
     runtime.present();
     return true;
@@ -653,7 +1033,7 @@ bool frame(Launcher& home, const LauncherRuntime& runtime) {
 
 void presentLauncher() {
     const auto size = aurora_get_window_size();
-    aurora::rmlui::set_ui_scale(std::min(size.native_fb_width / 760.f, size.native_fb_height / 680.f));
+    aurora::rmlui::set_ui_scale(std::min(size.native_fb_width / 1100.f, size.native_fb_height / 680.f));
     if (aurora_begin_frame()) aurora_end_frame();
     SDL_Delay(12);
 }
@@ -680,7 +1060,7 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
         std::atomic<int> percent{-1};
         int shown = -1;
         std::thread worker([&] {
-            DiscProgress progress;
+            DiscProgress progress(disc::partialPath());
             selection.error = disc::prepare(selection.source, folder, exeDir, selection.root, [&] {
                 percent = progress.sample();
             });
@@ -695,12 +1075,15 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
             if (!frame(home, runtime)) closing = true;
         }
         worker.join();
-        if (selection.error.empty()) {
+        if (!closing && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
+        if (!closing && selection.error.empty()) {
             root = selection.root;
-            disc::save(root, selection.source);
+            home.loadArt();
+        } else if (!selection.root.empty()) {
+            disc::discardPrepared(selection.root, folder);
         }
     }
-    home.show(!root.empty(), selection.error);
+    home.finishDiscChange(selection.error);
     return !closing;
 }
 } // namespace
@@ -710,20 +1093,46 @@ Rml::ElementDocument* loadLauncherDocument(Rml::Context& context) {
 }
 
 std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& runtime,
-                        const std::string& exeDir, const std::string& executable) {
+                        const std::string& exeDir, const std::string& executable, bool bypassDirectLaunch) {
     SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, true);
     SDL_SetWindowTitle(runtime.window, "Radiant Dawn");
-    Launcher home(&document);
     std::string root;
+    Launcher home(&document, runtime.window, root);
     auto error = runtime.installedDisc(root);
+    home.loadArt();
     home.show(!root.empty(), error);
-    while (frame(home, runtime)) {
-        auto action = home.takeAction(!root.empty());
+    bool direct = !bypassDirectLaunch && !executable.empty() && !root.empty() && error.empty() && directLaunchEnabled();
+    if (!direct) home.resume();
+    while (direct || frame(home, runtime)) {
+        // Only the first session can bypass home, even if a failed child leaves direct launch enabled.
+        const bool automatic = std::exchange(direct, false);
+        auto action = automatic ? Action::Play : home.takeAction(!root.empty());
+        if (action == Action::Recheck) {
+            error = runtime.installedDisc(root);
+            home.loadArt();
+            home.rechecked(error);
+        }
         if (action == Action::Quit) break;
-        if (action == Action::Play && !root.empty()) {
+        if (action == Action::PickArt) {
+            static constexpr SDL_DialogFileFilter png{"PNG image", "png"};
+            Selection selection;
+            SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, &png, 1, nullptr, false);
+            bool closing = false;
+            while (!selection.done)
+                if (!frame(home, runtime)) closing = true;
+            if (closing) break;
+            home.finishArtwork(selection.source, selection.error);
+        }
+        if ((action == Action::Play || action == Action::PlayWithoutMods) && !root.empty()) {
             if (executable.empty()) return root + "/files"; // standalone preview
             // The launcher keeps its document, GPU and event loop. Each game
             // owns a fresh Wii scheduler and process-global game state.
+            if (!automatic && home.beginTransition()) {
+                const auto end = SDL_GetTicks() + 180;
+                while (SDL_GetTicks() < end) {
+                    if (!frame(home, runtime)) return {};
+                }
+            }
             home.startSession();
             SDL_HideWindow(runtime.window);
             std::vector<SDL_Event> controllerChanges;
@@ -736,12 +1145,14 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
                         event.type == SDL_EVENT_GAMEPAD_REMAPPED)
                         controllerChanges.push_back(event);
                 }
-            });
+            }, action == Action::PlayWithoutMods);
             if (result == 0) break;
             home.resetInput();
             fe10_settings_load();
+            home.resume();
             error = runtime.installedDisc(root);
             std::fprintf(stderr, "fe10: back at launcher (game exit %d)\n", result);
+            home.loadArt();
             home.show(!root.empty(), error);
             if (result != fe10_return_to_launcher) home.showSessionFailure();
             SDL_ShowWindow(runtime.window);
@@ -760,7 +1171,7 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
     return {};
 }
 
-std::string prelaunch(const std::string& exeDir, const std::string& executable) {
+std::string prelaunch(const std::string& exeDir, const std::string& executable, bool bypassDirectLaunch) {
     auto* context = aurora::rmlui::get_context();
     auto* document = context ? loadLauncherDocument(*context) : nullptr;
     if (!document) {
@@ -774,6 +1185,6 @@ std::string prelaunch(const std::string& exeDir, const std::string& executable) 
         .pollEvents = aurora_update,
         .present = presentLauncher,
     };
-    return runLauncher(*document, runtime, exeDir, executable);
+    return runLauncher(*document, runtime, exeDir, executable, bypassDirectLaunch);
 }
 } // namespace fe10::ui

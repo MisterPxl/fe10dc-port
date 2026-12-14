@@ -7,9 +7,9 @@ clang and linked into one native program. Graphics go through
 [Aurora](https://github.com/encounter/aurora) (the Wii's GX on WebGPU), sound through a native
 mixer, input through SDL3 (keyboard, mouse, Xbox/PlayStation/Switch controllers).
 
-**Platforms:** the first supported platform is **macOS on Apple Silicon** (Metal). Linux and
-Windows are planned; Aurora and SDL3 already run there, but the build scripts, the first-start
-setup and the app packaging are macOS-only for now.
+Build and package locally on **macOS 13 or later on Apple Silicon** (Metal) or
+**Windows 10/11 x64** (D3D12). Track interactive Windows and macOS package verification in
+the [release checks](docs/port/RELEASE_CHECKS.md). Linux is planned.
 
 On top of the original game there is an in-game mod menu with optional extras: rewind, turbo
 and enemy-phase speed, mouse control, sharper fonts, controller button icons, battle models on
@@ -31,9 +31,12 @@ do not share it**, and do not share game files or mods made from them.
 This project is not affiliated with, endorsed or sponsored by Nintendo or Intelligent Systems.
 *Fire Emblem* is a trademark of Nintendo.
 
-## Requirements
+## Build and package
 
-- A Mac with Apple Silicon and macOS 13 or later (tested on macOS 26).
+Run the build and packaging commands from your checkout of the desktop launcher source.
+
+### macOS on Apple Silicon
+
 - Xcode Command Line Tools (`xcode-select --install`) and [Homebrew](https://brew.sh):
 
   ```sh
@@ -48,11 +51,7 @@ This project is not affiliated with, endorsed or sponsored by Nintendo or Intell
   commit, and Aurora's CMake configure fetches its dependencies (Dawn, imgui, fmt, ...; about
   250 MB).
 
-## Building
-
 ```sh
-git clone https://github.com/Cenzo239/fe10dc-port.git
-cd fe10dc-port
 tools/macos/build.sh "/path/to/Fire Emblem - Radiant Dawn (USA) (Rev 1).wbfs"
 ```
 
@@ -67,30 +66,68 @@ extracted disc (`files/` and `sys/`). It runs these steps, each skipped when alr
    a few minutes on the first run);
 5. `tools/macos/make_app.sh`: creates `dist/Radiant Dawn.app`.
 
-Move `dist/Radiant Dawn.app` to `/Applications` if you like. The app is self-contained (the
-Homebrew libraries are copied into it) and signed ad hoc for your own Mac.
+Double-click `dist/Radiant Dawn.app` in Finder. You can move it to `/Applications`.
+The app bundles the required Homebrew libraries and is signed ad hoc for your Mac.
+After pulling updates, rerun `tools/macos/build.sh`. To package an existing build,
+run `tools/macos/make_app.sh`. [macOS packaging](docs/port/MAC_APP.md)
 
-To update later: `git pull`, then run `tools/macos/build.sh` again.
+### Windows x64
+
+Install the build tools listed in [Windows requirements](docs/port/WINDOWS.md#1-requirements).
+From PowerShell in the checkout, build with your local disc image or extracted folder and
+stage the package with the same disc tool.
+
+```powershell
+.\tools\windows\build.ps1 -Disc 'D:\Wii\Radiant Dawn.iso' -LlvmBin 'C:\llvm-mingw\bin' -Dtk 'C:\tools\dtk.exe'
+.\tools\windows\package.ps1 -LlvmBin 'C:\llvm-mingw\bin' -DtkExe 'C:\tools\dtk.exe'
+```
+
+Open `dist\Radiant Dawn\fe10_host.exe` from Explorer. If you move the game, move the
+entire `Radiant Dawn` folder so the executable can find its DLLs and disc tool.
+[Windows packaging](docs/port/WINDOWS.md#packaging-and-first-launch)
 
 ## First start
 
-The app holds no game data. On its first start it asks for your copy of the game:
+1. Select **Set up game → Choose disc image** for an ISO, WBFS or RVZ. Image import
+   requires 3.2 GB of free space and extracts under `disc-images/` in your profile.
+   Choose **Use extracted folder** to use an existing folder with `files/` and `sys/`
+   in place, such as `orig/RFEE01` from the build.
+2. Connect a controller, if using one. Open **Settings → Tools → Controllers** to check
+   the Port 1 assignment, choose a specific device or remap a button or axis.
+   [Controller setup and default controls](docs/port/INPUT.md#desktop-controls)
+3. Select **Play** when disc verification completes. To end the game and return, save
+   your progress in-game first, then choose **F1 → Return to launcher → End session and return**.
 
-- **Choose disc image**: your `.wbfs`/`.iso`/`.rvz` file. The app checks it (game ID `RFEE01`,
-  revision 0 or 1) and extracts it once to `~/Library/Application Support/Radiant Dawn/game`
-  (about 3 GB, a minute or two).
-- **Use extracted folder**: a folder with `files/` and `sys/` – for example `orig/RFEE01`
-  of your checkout – which is used where it is, without a copy.
+The profile holds `settings.ini`, saves, mods, artwork, caches and reports. The defaults are
+`~/Library/Application Support/Radiant Dawn/` on macOS and `%APPDATA%\Radiant Dawn\` on
+Windows. **Settings → General → Open folder** opens the active profile and related folders.
 
-Open **Settings** to adjust graphics, audio, speed, gameplay, map aids, rewind
-and textures. Tab switches pages, Left/Right changes a value, and Escape discards
-pending edits. **Save and return** applies the changes to the game. Startup fullscreen,
-anti-aliasing and texture filtering take effect the next time you open the app.
+## Customize the launcher and game
 
-Select **Play** after verification. The launcher remembers the choice in `~/Library/Application Support/Radiant Dawn/settings.ini`
-(`[game] root = ...`); delete that line (and the `game/` folder) to choose again.
-Everything the game writes stays in that folder: saves (`nand/`), settings, mods, caches and
-crash reports.
+- **Settings** covers graphics, game audio, speed, rules, map aids, rewind and textures.
+  Tab switches pages, Left/Right changes a value, and Escape discards pending edits.
+  Choose **Save and return** to apply the draft. Startup fullscreen, anti-aliasing and
+  anisotropy apply the next time the game starts.
+- **Settings → General** lets you change or recheck the installation and queue a shader-cache
+  clear for the next app startup. Enable **Direct launch** there to go straight to the game.
+  Hold **Shift** while opening the app to show the launcher.
+- **Settings → Tools → Appearance** adjusts launcher music, mute and motion. Use **Choose PNG**
+  to set a background, title logo or running window icon, and **Restore** to return to the
+  default for that item. [Artwork dimensions and behavior](docs/port/MAC_APP.md#custom-artwork)
+- Drop a mod folder or ZIP containing `mod.ini` on Home or **Mods**, then confirm **Install**.
+  Use the mod list to toggle mods, choose variants and set priority.
+  [Package requirements and priority rules](docs/port/MODS.md#launcher-mod-manager)
+- Open **Settings → Tools → Saves** to import Wii or Dolphin saves and export all saves or a
+  single slot. [Save transfer](docs/port/SAVE_TRANSFER.md#desktop-launcher)
+
+## Recover a session
+
+After a game failure, **Session recovery** offers a retry, one session without mods, a
+graphics reset and diagnostics. Use **Save backups** in recovery or in **Settings → Tools
+→ Saves** to review and restore a previous save. **Settings → Tools → Diagnostics**
+opens reports and the last game log and can save a redacted report locally.
+[Session recovery and diagnostics](docs/port/CRASH.md#desktop-diagnostics) ·
+[Restore a save backup](docs/port/SAVE_TRANSFER.md#restore-an-automatic-backup)
 
 ## Features
 
@@ -119,14 +156,14 @@ the title's file menu. Everything below is off or set to the original behaviour 
 
 ### Enhancement mods (made from your game files)
 
-Some extras need files generated from your own copy. Build them with:
+Some extras need files generated from your own copy. On macOS, build them with:
 
 ```sh
 tools/macos/make_mods.sh               # all; or --only font,icons,props,models
 ```
 
-They go to `~/Library/Application Support/Radiant Dawn/mods` and can be switched in the mod
-menu (Textures / Mods pages):
+On Windows, run `.\tools\windows\make_mods.ps1`. Both scripts install into the default
+profile's `mods` folder. Switch the enhancements on in the launcher or in the mod menu.
 
 | mod | what it does | time |
 |---|---|---|
@@ -155,8 +192,8 @@ replacement textures in **Dolphin's format** (`tex1_<w>x<h>_<hash>_<fmt>.png` or
 - **In the game:** mod menu → **Mods** → **Add texture pack…**, then choose the pack's folder or
   `.zip` file. It is copied into the mods folder (an APFS clone when it is on the same disk, so a
   big pack costs no extra space) and turned on.
-- **By hand:** put the pack folder into
-  `~/Library/Application Support/Radiant Dawn/mods/` (**Mods** → **Open mods folder** shows it),
+- **By hand:** put the pack folder into the profile's `mods/` directory
+  (**Settings → General → Open folder → Mods** opens it),
   then **Mods** → **Rescan mods folder** or restart. Any layout works: a Dolphin `RFEE01/` folder
   with subfolders, or a mod folder with `textures/portraits|illustrations|fonts|other/` and an
   optional `mod.ini` (name, description, `default = on|off`).
@@ -194,8 +231,8 @@ takes many hours. Packs made from the game are game data: keep them to yourself.
 - Movies (THP) play at their original resolution.
 - Some rarely used code paths still run from functions that are not fully decompiled yet; if
   one is hit, the crash dialog explains what happened and where the report is.
-- Only macOS on Apple Silicon is supported so far; Linux and Windows are planned. Intel Macs
-  and the iOS build (`docs/port/IOS.md`, experimental) are not supported by the build script.
+- The desktop build scripts target Apple Silicon and Windows x64. The
+  [experimental iOS build](docs/port/IOS.md) uses a separate workflow.
 
 ## Repository layout
 

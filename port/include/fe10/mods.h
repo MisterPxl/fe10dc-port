@@ -15,6 +15,8 @@ extern "C" {
 const char* fe10_user_dir(void);
 /* mod folder: $FE10_MODS_DIR, else <user dir>/mods (read only) */
 const char* fe10_mods_dir(void);
+/* Set by the host for one recovery child session. */
+int fe10_session_mods_disabled(void);
 void fe10_settings_load(void);
 int fe10_settings_save(void);  /* nonzero when the file was replaced */
 const char* fe10_setting(const char* key, const char* def);

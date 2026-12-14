@@ -9,7 +9,7 @@ registers, raw / sign-extended Wii addresses, the wide area, NULL+4..0xFFFF). On
 
 **Fatal crash** (abort, trap, illegal instruction, a fault inside a system library, an
 instruction the handler cannot decode, or "Quit" chosen below). The desktop launcher opens
-[Diagnostics](#desktop-diagnostics) when the game exits. A standalone macOS game shows an
+[Session recovery](#desktop-diagnostics) when the game exits. A standalone macOS game shows an
 alert with the reason and report folder, which **Show Report** reveals in Finder. The game
 exits with the same exit code as before (128 + signal).
 
@@ -40,20 +40,36 @@ goes through a pipe to the terminal, a ring buffer and that file; capped at 64 M
 
 ## Desktop Diagnostics
 
-Open **Diagnostics** in the RmlUi launcher to read reports in reverse session order or
+Open **Settings → Tools → Diagnostics** in the RmlUi launcher to read reports in reverse session order or
 inspect **Last recorded game log**. Previous and Next page (or Left/Right) move through
 the text. **Copy text** copies the open report or log to the clipboard. The viewer reads
 the first 256 KiB of a report or the last 256 KiB of a log and labels excerpts.
 
-After a failed session started by the launcher, Diagnostics opens the newest report
-created during that session. If the game wrote no new report, the viewer says so and
-lists existing reports and logs separately. The launcher handles the fatal notification
-for its child game processes. Standalone runs retain the existing alerts, as does the
-macOS Continue/Quit prompt for a recoverable fault. The viewer reads only report and log
-text. Save copies, memory dumps and settings stay in the report folder.
+After a failed launch or session, **Session recovery** offers **Try again** and
+**Play once without mods** when the installation is valid. Select **Set up game**
+if the launcher cannot validate the installation. **Play once without mods**
+starts a child with the no-mods flag. It skips file overlays, replacement textures,
+custom pointers and external model motions. Stored mod selections, variants and
+priority remain available for the next normal launch. **Reset graphics** asks for
+confirmation before saving the defaults for the six `graphics.*` controls.
+[Save backups](SAVE_TRANSFER.md#restore-an-automatic-backup) opens the restore list.
+
+**Diagnostics** opens the newest report created during the failed session, or
+explains that there was no new report. Unchanged older logs are excluded from
+that failure. Standalone runs retain their existing alerts, as does the macOS
+Continue/Quit prompt for a recoverable fault.
+
+**Preview bug report** shows build information and redacted excerpts from the
+available session log and matching report. When browsing an older report, the
+preview excludes unrelated logs. **Save bug report** writes the preview locally to
+`<profile>/bug_reports/<unique folder>/bug-report.txt`. Nothing is uploaded.
+Only these text sources are read. Save files, disc data, settings and memory
+dumps are excluded. The path filter drops text from a path-like token through
+the end of its line. This can hide useful details and cannot identify every
+personal detail in free text. Inspect the preview before sharing.
 
 On 2026-12-14, a macOS ARM64 Metal preview launched RFEE01 Rev 0 with a scratch profile.
-An injected abort at frame 450 exited with code 134. The launcher reopened on the new
+An injected abort at frame 450 exited with code 134. That earlier build reopened on the new
 report, and the log viewer showed the crash after paging back from the end. Launcher tests
 also cover report ordering, missing new reports, escaped text and the log size limit.
 
@@ -63,7 +79,9 @@ The graphics CI job runs `fe10_launcher_session` on macOS and Windows. It drives
 launcher RmlUi document with SDL's dummy video driver and launches a fixture process
 through the regular Play subprocess path. The fixture returns to the launcher, fails
 with a new report, fails with only a log, then exits normally. The test checks restored
-window visibility, reloaded settings, fresh report selection, log access and clean exit.
+window visibility, reloaded settings, report selection, log access and clean exit.
+It also covers General, direct startup and bypass, a cancelled and confirmed reset,
+one launch without mods, normal retry and the presentation preferences.
 It uses only a temporary profile and an empty game folder.
 
 ```sh

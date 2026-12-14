@@ -66,8 +66,8 @@ public:
             values[page][row].current = pages[page].options[row].defaultIndex;
     }
 
-    bool save() const {
-        bool dirty = false;
+    // Include any launcher-only setting staged by the caller in the same write.
+    bool save(bool dirty = false) const {
         for (int p = 0; p < (int)pages.size(); ++p) {
             for (int r = 0; r < (int)values[p].size(); ++r) {
                 if (!changed(p, r)) continue;

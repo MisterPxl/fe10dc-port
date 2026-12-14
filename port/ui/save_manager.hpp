@@ -21,17 +21,19 @@ public:
 
     explicit SaveManager(AfterImport afterImport = AfterImport::Stay) : afterImport(afterImport) {}
     void refresh();
+    void openBackups();
+    std::string backupHint(std::string_view id) const;
     std::vector<Row> rows() const;
     std::string html() const;
-    bool action(std::string_view id); // true after a successful import
-    bool back(); // consume Back during import or while the native dialog is open
+    bool action(std::string_view id); // true after a successful import or restore
+    bool back(); // consume Back while reviewing a transfer or while the native dialog is open
     void poll();
     bool busy() const;
     bool browsing() const;
     bool dirty();
 
 private:
-    enum class Page { Browse, Source, Destination, Confirm };
+    enum class Page { Browse, Source, Destination, Confirm, Backups, Restore };
     enum class Dialog { None, ImportFile, ImportFolder, ExportAll, ExportSlot };
 
     Page page = Page::Browse;
@@ -42,7 +44,10 @@ private:
     int exportIndex = -1;
     bool changed = false;
     bool dolphinAvailable = false;
+    bool backupsFromBrowse = false;
     saves::Source local, incoming;
+    std::vector<std::filesystem::path> backups;
+    saves::RestorePreview restore;
     std::string status;
 
     // SDL can complete a native dialog on a different thread from the event loop.

@@ -110,6 +110,7 @@ void fill(Mod& m, std::string variant) {
 
 void scan() {
     gMods.clear();
+    if (fe10_session_mods_disabled()) return;
     gModsDir = fe10_mods_dir();
     for (auto& manifest : mods::discover(gModsDir)) {
         Mod m;
@@ -470,7 +471,9 @@ void menu() {
         ImGui::SameLine();
         ImGui::TextDisabled("Hold Select+Start on a controller, F1 on the keyboard");
         if (header("Graphics")) graphicsMenu(changed);
-        if (header("Textures")) {
+        const bool disabled = fe10_session_mods_disabled();
+        if (disabled) ImGui::TextDisabled("Mods are disabled for this recovery session.");
+        if (!disabled && header("Textures")) {
             for (int c = 0; c < kNumCats; c++) {
                 int v = catOn(c) ? 1 : 0;
                 ImGui::TextUnformatted(kCatNames[c]);
@@ -509,7 +512,7 @@ void menu() {
                 ImGui::PopID();
             }
         }
-        if (header("Mods")) {
+        if (!disabled && header("Mods")) {
             if (gMods.empty()) ImGui::TextDisabled("No mods in %s", gModsDir.c_str());
             for (Mod& m : gMods) {
                 bool on = modOn(m);
@@ -650,7 +653,7 @@ void fe10_mods_frame(void) {
         p = strchr(p, ',');
         if (p) p++;
     }
-    if (gFlip.exchange(false)) {
+    if (gFlip.exchange(false) && !fe10_session_mods_disabled()) {
         flipAll();
         fe10_settings_save();
         gDirty = true;
@@ -756,6 +759,10 @@ void fe10_rows_graphics(GRows& r) {
 }
 
 void fe10_rows_textures(GRows& r) {
+    if (fe10_session_mods_disabled()) {
+        r.push_back(grow_info("Mods are disabled for this recovery session."));
+        return;
+    }
     for (int c = 0; c < kNumCats; c++) {
         GRow row = grow_choice(kCatNames[c], (std::string("textures.") + kCats[c]).c_str(), {"original", "hd"},
                                {"Original", "HD"}, "");
@@ -797,6 +804,10 @@ void fe10_rows_textures(GRows& r) {
 }
 
 void fe10_rows_mods(GRows& r) {
+    if (fe10_session_mods_disabled()) {
+        r.push_back(grow_info("Mods are disabled for this recovery session."));
+        return;
+    }
     if (gMods.empty()) r.push_back(grow_info("No mods in " + gModsDir));
     for (Mod& m : gMods) {
         GRow row;

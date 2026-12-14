@@ -24,6 +24,6 @@ struct LauncherRuntime {
 
 Rml::ElementDocument* loadLauncherDocument(Rml::Context& context);
 std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& runtime,
-                        const std::string& exeDir, const std::string& executable);
+                        const std::string& exeDir, const std::string& executable, bool bypassDirectLaunch = false);
 
 } // namespace fe10::ui

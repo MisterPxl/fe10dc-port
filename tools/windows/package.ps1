@@ -5,7 +5,8 @@ Stages a self-contained Windows x64 distribution folder from an existing build.
 .\tools\windows\package.ps1 -BuildDir build\port-gfx -OutDir "dist\Radiant Dawn"
 
 The folder holds fe10_host.exe, its DLLs, dtk.exe (used on first start to extract the user's own
-disc image), LICENSE and README.txt. It never contains game data.
+disc image), LICENSE and README.txt. The executable contains tables generated from the
+builder's disc, so keep the package for personal use.
 
 .PARAMETER BuildDir     build folder with fe10_host.exe (default build\port-gfx)
 .PARAMETER OutDir       output folder (default dist\Radiant Dawn); files are copied over it
@@ -15,7 +16,7 @@ disc image), LICENSE and README.txt. It never contains game data.
 .PARAMETER LlvmBin      folder with llvm-strip.exe (default: PATH). The packaged exe has no debug info: it is 12 MB
                         instead of 55 and does not carry the build paths of this machine
 .PARAMETER IncludeMods  also copy build\mods-out\* to mods-optional\. Those mods are generated from the
-                        user's own game files and must not be shared; leave this off for anything you distribute.
+                        user's own game files for personal use.
 #>
 param(
     [string]$BuildDir = "build\port-gfx",
@@ -70,20 +71,34 @@ $readme = @'
 Radiant Dawn (native PC port, Windows x64)
 ==========================================
 
-This folder does NOT contain the game. You need your own copy of Fire Emblem: Radiant Dawn
-(Wii, USA, region code RFEE01, revision 0 or 1).
+You need your own copy of Fire Emblem: Radiant Dawn (Wii, USA, game ID RFEE01, revision 0 or 1).
+The executable includes tables generated from the builder's disc. Keep this package for personal use.
 
 How to start
-  1. Run fe10_host.exe.
-  2. On first start it asks for your disc image (.iso, .wbfs, ...) or an already extracted
-     disc folder, and extracts the game files with the bundled dtk.exe. This takes a few minutes
-     and needs about 3 GB of free space.
-  3. Select Play once the disc is verified. Later starts remember your disc.
+  1. Double-click fe10_host.exe in Explorer. Keep the whole package folder together.
+  2. Open Set up game. Choose disc image imports your ISO, WBFS or RVZ using the bundled dtk.exe
+     and needs 3.2 GB free in your profile. Use extracted folder selects your files/ and sys/
+     folder in place.
+  3. Open Settings > Tools > Controllers to check or change the device assigned to Port 1.
+  4. Select Play after verification. Save your progress in-game before choosing
+     F1 > Return to launcher > End session and return.
+
+Controls and customization
+  Move focus with Up/Down, D-pad or left stick. Press Enter or Confirm to select and Escape
+  or Cancel to go back. F11 toggles fullscreen during play.
+  Drop a folder or ZIP with mod.ini on Home or Mods, then choose Install.
+  Open Settings > Tools > Appearance for launcher audio, motion and custom PNGs.
+  Hold Shift while opening the app to bypass Direct launch.
 
 User folder (settings, game files, saves, caches, crash reports, mods):
   %APPDATA%\Radiant Dawn
-Set the FE10_USER_DIR environment variable to use another folder. The program does not write
-next to the exe.
+Open Settings > General > Open folder to find these locations in Explorer.
+Set the FE10_USER_DIR environment variable to use another profile folder.
+
+Recovery
+  After a failed session, use Session recovery to retry, play once without mods, reset graphics
+  or view diagnostics. Open Settings > Tools > Saves to transfer saves or restore a backup.
+  Settings > Tools > Diagnostics can preview and save a redacted report.
 
 Automation / tests: set FE10_DISC=<disc image or extracted folder> to skip the launcher.
 Errors then go to stderr as "fe10-setup: ...".

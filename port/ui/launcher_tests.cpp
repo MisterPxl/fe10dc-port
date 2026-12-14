@@ -24,6 +24,11 @@ using namespace fe10::ui;
     return false; \
 } } while (false)
 
+static std::string readText(const fs::path& path) {
+    std::ifstream file(path);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
 static bool settings(const fs::path& dir) {
     std::ofstream(dir / "settings.ini") << "[other]\nkey = preserved\n"
         "[graphics]\nresolution = custom\naspect = wide\nfullscreen = yes\n";
@@ -188,6 +193,26 @@ static bool mod_manager(const fs::path& dir) {
     CHECK(fe10_settings_save());
     fe10_settings_load();
     CHECK(mods::read_order() == order);
+
+    const auto persisted = readText(dir / "settings.ini");
+#ifdef _WIN32
+    CHECK(_putenv_s("FE10_SESSION_NO_MODS", "1") == 0);
+#else
+    CHECK(setenv("FE10_SESSION_NO_MODS", "1", 1) == 0);
+#endif
+    CHECK(fe10_session_mods_disabled());
+    CHECK(!fe10_mod_enabled(fe10_mods_dir(), "zeta"));
+    CHECK(!fe10_mod_enabled(fe10_mods_dir(), "alpha, pack"));
+    CHECK(readText(dir / "settings.ini") == persisted && mods::read_order() == order);
+#ifdef _WIN32
+    CHECK(_putenv_s("FE10_SESSION_NO_MODS", "") == 0);
+#else
+    CHECK(unsetenv("FE10_SESSION_NO_MODS") == 0);
+#endif
+    CHECK(!fe10_session_mods_disabled());
+    CHECK(fe10_mod_enabled(fe10_mods_dir(), "zeta"));
+    CHECK(fe10_mod_enabled(fe10_mods_dir(), "alpha, pack"));
+    CHECK(std::string(fe10_mod_variant(fe10_mods_dir(), "alpha, pack")) == "Xbox");
     return true;
 }
 
@@ -271,11 +296,6 @@ static bool controllers(const fs::path& dir) {
     return true;
 }
 
-static std::string readText(const fs::path& path) {
-    std::ifstream file(path);
-    return {std::istreambuf_iterator<char>(file), {}};
-}
-
 static bool cloud(const fs::path& dir) {
     const auto local = dir / "cloud-local";
     const auto remote = dir / "cloud-remote";
@@ -341,14 +361,23 @@ static bool diagnostics(const fs::path& dir) {
     const auto latest = reports / "2026-12-14_12-00-00_10";
     fs::create_directories(old);
     std::ofstream(old / "report.txt") << "Previous report\n";
+    std::ofstream(dir / "last_run.log") << "A log from a prior session\n";
     viewer.startSession();
     viewer.showFailure();
     CHECK(viewer.notice().find("No new crash report") != std::string::npos);
+    viewer.action("diagnostics-export");
+    CHECK(!fs::exists(dir / "bug_reports"));
+    viewer.action("diagnostics-preview-export");
+    CHECK(viewer.html().find("No new game log") != std::string::npos);
+    CHECK(viewer.html().find("No new crash report") != std::string::npos);
+    CHECK(viewer.html().find("Previous report") == std::string::npos);
+    CHECK(viewer.html().find("prior session") == std::string::npos);
 
     fs::create_directories(latest);
     {
         std::ofstream out(latest / "report.txt");
         out << "Fault at <unknown> & report\n";
+        out << "Program: /Volumes/Private User/game.app/Contents/MacOS/fe10_host\n";
         for (int i = 0; i < 32; ++i) out << "Frame " << i << '\n';
     }
     viewer.showFailure();
@@ -361,13 +390,57 @@ static bool diagnostics(const fs::path& dir) {
 
     {
         std::ofstream log(dir / "last_run.log");
-        log << "Old log text\n" << std::string(300 * 1024, 'x') << "\nMost recent log line\n";
+        log << "Old log text\n" << std::string(300 * 1024, 'x') << "\nMost recent log line\n"
+            << "Opened C:\\Users\\PersonalName\\game with spaces.iso\n"
+            << "Read \\\\server\\private\\backup.dat\n"
+            << "Root: ~/Private Folder/disc\n"
+            << "Selected 'Private Local Folder/disc'\n";
     }
     viewer.open();
     viewer.action("diagnostics-log");
     CHECK(viewer.notice().find("Last 256 KiB") != std::string::npos);
     CHECK(viewer.html().find("Most recent log line") != std::string::npos);
     CHECK(viewer.html().find("Old log text") == std::string::npos);
+    std::ofstream(latest / "mem1.bin") << "Memory dump";
+    std::ofstream(latest / "settings.ini") << "Private settings";
+    viewer.action("diagnostics-preview-export");
+    const auto preview = viewer.html();
+    CHECK(preview.find("Diagnostics build") != std::string::npos);
+    CHECK(preview.find("Crash report") != std::string::npos);
+    CHECK(preview.find("Most recent log line") != std::string::npos);
+    CHECK(preview.find("[path redacted]") != std::string::npos);
+    CHECK(preview.find("Private") == std::string::npos &&
+          preview.find("PersonalName") == std::string::npos &&
+          preview.find("server") == std::string::npos);
+    // Saving must use the exact preview even if the log is later overwritten.
+    std::ofstream(dir / "last_run.log") << "New text after preview\n";
+    viewer.action("diagnostics-export");
+    CHECK(viewer.notice().find("Saved to ") != std::string::npos);
+    const auto exports = dir / "bug_reports";
+    CHECK(std::distance(fs::directory_iterator(exports), fs::directory_iterator{}) == 1);
+    const auto exported = fs::directory_iterator(exports)->path();
+    CHECK(std::distance(fs::directory_iterator(exported), fs::directory_iterator{}) == 1);
+    const auto report = readText(exported / "bug-report.txt");
+    CHECK(report.find("Fault at <unknown> & report") != std::string::npos);
+    CHECK(report.find("Most recent log line") != std::string::npos);
+    CHECK(report.find("[path redacted]") != std::string::npos);
+    CHECK(report.find("Private") == std::string::npos &&
+          report.find("PersonalName") == std::string::npos &&
+          report.find("server") == std::string::npos &&
+          report.find("Memory dump") == std::string::npos &&
+          report.find("Previous report") == std::string::npos &&
+          report.find("New text after preview") == std::string::npos);
+
+    fe10_setting_set("graphics.msaa", "4");
+    fe10_setting_set("graphics.fullscreen", "off");
+    fe10_setting_set("map.battle_models_on_map", "off");
+    fe10_setting_set("mods.test-pack", "on");
+    CHECK(resetRecoveryGraphics());
+    fe10_settings_load();
+    CHECK(std::string(fe10_setting("graphics.msaa", "")) == "1");
+    CHECK(std::string(fe10_setting("graphics.fullscreen", "")) == "on");
+    CHECK(std::string(fe10_setting("map.battle_models_on_map", "")) == "off");
+    CHECK(std::string(fe10_setting("mods.test-pack", "")) == "on");
     return true;
 }
 

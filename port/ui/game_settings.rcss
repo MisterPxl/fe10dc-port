@@ -7,15 +7,16 @@ body { background-color: transparent; }
 #settings-panel {
     width: 640dp;
     padding: 18dp 24dp 16dp;
-    border: 1dp #c4a774;
-    border-radius: 6dp;
-    decorator: linear-gradient(to bottom, #193347, #0d1d2c 60%, #091626);
 }
+#settings-scrim.open #settings-panel { animation: 0.14s sine-out panel-enter; }
+#settings-scrim.reduced-motion #settings-panel { animation: none; }
+#settings-scrim.reduced-motion button { transition: none; }
 #settings-title {
     font-family: display;
     font-size: 34dp; line-height: 48dp;
     margin-bottom: 10dp;
     border-bottom: 1dp #dbb87876;
+    color: #ffe0a2;
 }
 #settings-rows {
     min-height: 82dp; max-height: 365dp; overflow-y: auto;
@@ -25,8 +26,14 @@ body { background-color: transparent; }
 #settings-rows button {
     height: auto; min-height: 36dp;
     line-height: 20dp;
-    padding: 5dp 10dp;
+    padding: 5dp 10dp 5dp 28dp;
 }
+.settings-pointer {
+    position: absolute; top: 50%; left: 10dp; width: 7dp; height: 7dp;
+    transform: translateY(-50%) rotate(45deg);
+    background-color: #ffdf99; visibility: hidden; pointer-events: none;
+}
+.selected .settings-pointer { visibility: visible; }
 .settings-label { flex: 1; margin-right: 8dp; word-break: break-word; }
 .settings-value { width: 152dp; text-align: center; word-break: break-word; }
 .settings-value.binding { width: 118dp; padding: 3dp; }
@@ -41,17 +48,13 @@ body { background-color: transparent; }
 }
 .settings-note.warning { color: #ffceaa; }
 #settings-help {
-    height: 50dp; overflow-y: auto;
+    height: 50dp;
     margin: 7dp 8dp 5dp;
     padding-top: 6dp;
-    border-top: 1dp #dbb87876;
-    text-align: left;
-    font-size: 16dp; line-height: 21dp;
-    color: #e2edf2; word-break: break-word;
 }
 #settings-back {
-    width: 170dp; height: 35dp;
-    line-height: 35dp; font-size: 17dp;
+    width: 164dp; height: 36dp;
+    line-height: 36dp; font-size: 17dp;
     margin: 0dp auto;
 }
 #settings-back:hover { background-color: #ae88405a; }

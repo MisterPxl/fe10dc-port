@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <system_error>
 #include <cstdlib>
@@ -114,6 +115,10 @@ const char* fe10_mods_dir(void) {
         else d = std::string(fe10_user_dir()) + "/mods";
     }
     return d.c_str();
+}
+int fe10_session_mods_disabled(void) {
+    const char* value = getenv("FE10_SESSION_NO_MODS");
+    return value && std::strcmp(value, "1") == 0;
 }
 void fe10_settings_load(void) {
     std::lock_guard lk{gMu};
@@ -416,7 +421,7 @@ void order_by_priority(std::vector<Manifest>& mods, const std::vector<std::strin
 
 extern "C" {
 int fe10_mod_enabled(const char* modsDir, const char* id) {
-    return fe10::mods::enabled(fe10::mods::read_manifest(modsDir, id));
+    return !fe10_session_mods_disabled() && fe10::mods::enabled(fe10::mods::read_manifest(modsDir, id));
 }
 const char* fe10_mod_variants(const char* modsDir, const char* id) {
     thread_local std::string variants;

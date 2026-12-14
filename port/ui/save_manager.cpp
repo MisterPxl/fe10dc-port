@@ -1,8 +1,10 @@
 #include "save_manager.hpp"
+#include "ui_markup.hpp"
 
 #include <aurora/aurora.h>
 #include <SDL3/SDL.h>
 
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <string_view>
@@ -11,25 +13,6 @@
 namespace fe10::ui {
 namespace {
 namespace fs = std::filesystem;
-
-std::string markup(std::string_view text) {
-    std::string out;
-    for (char c : text) {
-        switch (c) {
-        case '&': out += "&amp;"; break;
-        case '<': out += "&lt;"; break;
-        case '>': out += "&gt;"; break;
-        case '\n': out += "<br/>"; break;
-        default: out += c; break;
-        }
-    }
-    return out;
-}
-
-std::string button(std::string_view id, std::string_view label) {
-    return "<button class='manager-button' id='" + std::string(id) + "'>" +
-           markup(label) + "</button>";
-}
 
 std::string slotName(int slot) { return "Slot " + std::to_string(slot + 1); }
 
@@ -42,15 +25,61 @@ int slotIndex(std::string_view id, std::string_view prefix) {
         return id.back() - '0';
     return -1;
 }
+
+size_t backupIndex(std::string_view id) {
+    constexpr std::string_view prefix = "save-backup-";
+    if (!id.starts_with(prefix)) return std::string_view::npos;
+    id.remove_prefix(prefix.size());
+    size_t index = 0;
+    const auto result = std::from_chars(id.data(), id.data() + id.size(), index);
+    return result.ec == std::errc{} && result.ptr == id.data() + id.size() ? index : std::string_view::npos;
+}
+
+std::string backupLabel(const fs::path& path) {
+    const auto name = saves::displayPath(path.filename());
+    if (name.size() < 15 || name[8] != '-') return name;
+    return name.substr(0, 4) + "-" + name.substr(4, 2) + "-" + name.substr(6, 2) +
+           " " + name.substr(9, 2) + ":" + name.substr(11, 2) + ":" + name.substr(13, 2) +
+           (name.size() > 16 ? " (" + name.substr(16) + ")" : "");
+}
 } // namespace
 
 void SaveManager::refresh() {
     local = saves::localSaves();
     incoming = {};
+    restore = {};
+    backups.clear();
+    backupsFromBrowse = false;
     page = Page::Browse;
     status.clear();
     std::error_code ec;
     dolphinAvailable = fs::is_regular_file(saves::dolphinDat(), ec);
+}
+
+void SaveManager::openBackups() {
+    if (busy() || afterImport != AfterImport::Stay) return;
+    page = Page::Backups;
+    backups = saves::saveBackups();
+    restore = {};
+    status.clear();
+}
+
+// Inspect only the highlighted entry. Reading every DAT on open would stall
+// the list on profiles with dozens of backups or a slow external disk.
+std::string SaveManager::backupHint(std::string_view id) const {
+    const auto index = backupIndex(id);
+    if (page != Page::Backups || index >= backups.size()) return {};
+    const auto preview = saves::previewRestore(backups[index]);
+    if (!preview.err.empty()) return preview.err;
+    int count = 0;
+    std::string first;
+    for (int slot = 0; slot < 6; ++slot) {
+        if (!preview.source.has(slot)) continue;
+        if (count++ == 0) first = slotLine(preview.source, slot);
+    }
+    if (!count) return "All six slots are empty.";
+    if (count == 1) return first;
+    return first + " · " + std::to_string(count) + " occupied slots";
 }
 
 bool SaveManager::busy() const { return dialog != Dialog::None; }
@@ -107,9 +136,43 @@ std::vector<SaveManager::Row> SaveManager::rows() const {
         return out;
     }
 
+    if (page == Page::Backups) {
+        if (backups.empty()) out.push_back({Row::Note, "No automatic save backups found."});
+        for (size_t i = 0; i < backups.size(); ++i)
+            action("backup-" + std::to_string(i), backupLabel(backups[i]));
+        return out;
+    }
+
+    if (page == Page::Restore) {
+        action("cancel-restore", "Back to backups");
+        out.push_back({Row::Note, "Backup from " + backupLabel(restore.source.path)});
+        if (!restore.err.empty()) out.push_back({Row::Error, restore.err});
+        if (restore.source.full() && restore.source.err.empty())
+            for (int i = 0; i < 6; ++i) out.push_back({Row::Slot, slotLine(restore.source, i)});
+        if (restore.err.empty()) {
+            std::string destination = "Restore to " + saves::displayPath(restore.destination) +
+                                      "\nFiles: FE10_US.dat and banner.bin";
+            if (restore.hasCurrentSave || restore.hasCurrentBanner)
+                destination += "\nYour current save files will be backed up before replacement.";
+            else
+                destination += "\nThere are no current save files at this location.";
+            out.push_back({Row::Note, std::move(destination)});
+            if (restore.hasCurrentSave && restore.current.err.empty()) {
+                for (int i = 0; i < 6; ++i)
+                    out.push_back({Row::Note, "Current " + slotLine(restore.current, i)});
+            } else if (restore.hasCurrentSave) {
+                out.push_back({Row::Error, restore.current.err});
+            }
+            action("confirm-restore", restore.hasCurrentSave || restore.hasCurrentBanner
+                ? "Replace current saves with this backup" : "Restore these saves");
+        }
+        return out;
+    }
+
     action("file", "Import file...", Row::ImportPicker);
     action("folder", "Import folder...", Row::ImportPicker);
     if (dolphinAvailable) action("dolphin", "Import from Dolphin...", Row::ImportPicker);
+    if (afterImport == AfterImport::Stay) action("backups", "Save backups...");
     if (!local.err.empty()) {
         out.push_back({Row::Error, local.err});
         return out;
@@ -135,13 +198,17 @@ std::string SaveManager::html() const {
             inPickers = picker;
         }
         switch (row.kind) {
-        case Row::Note: out += "<p>" + markup(row.text) + "</p>"; break;
-        case Row::Error: out += "<p class='mod-conflict'>" + markup(row.text) + "</p>"; break;
+        case Row::Note: out += "<p>" + escapeMarkup(row.text, true) + "</p>"; break;
+        case Row::Error: out += "<p class='mod-conflict'>" + escapeMarkup(row.text, true) + "</p>"; break;
         case Row::Action:
-        case Row::ImportPicker: out += button(row.id, row.text); break;
+        case Row::ImportPicker:
+            out += managerButton(row.id, row.text, {.cancelConfirmation =
+                (page == Page::Confirm && row.id == "save-cancel") ||
+                (page == Page::Restore && row.id == "save-cancel-restore")});
+            break;
         case Row::Slot:
-            out += "<div class='mod-row mod-options save-row'><div class='slot-summary'>" + markup(row.text) + "</div>";
-            if (!row.id.empty()) out += button(row.id, "Export .rdsave...");
+            out += "<div class='mod-row mod-options save-row'><div class='slot-summary'>" + escapeMarkup(row.text, true) + "</div>";
+            if (!row.id.empty()) out += managerButton(row.id, "Export .rdsave...");
             out += "</div>";
             break;
         }
@@ -235,6 +302,11 @@ bool SaveManager::confirm() {
 bool SaveManager::back() {
     if (busy()) return true;
     if (page == Page::Browse) return false;
+    if (page == Page::Restore) {
+        openBackups();
+        return true;
+    }
+    if (page == Page::Backups && !backupsFromBrowse) return false;
     refresh();
     return true;
 }
@@ -243,7 +315,7 @@ bool SaveManager::action(std::string_view id) {
     if (busy()) return false;
     if (std::getenv("FE10_TRACE_MENU"))
         std::fprintf(stderr, "fe10-saves: action %.*s\n", (int)id.size(), id.data());
-    if (id == "save-cancel") {
+    if (id == "save-cancel" || id == "save-cancel-restore") {
         back();
         return false;
     }
@@ -253,6 +325,10 @@ bool SaveManager::action(std::string_view id) {
         if (id == "save-file") choose(Dialog::ImportFile);
         else if (id == "save-folder") choose(Dialog::ImportFolder);
         else if (id == "save-dolphin") inspect(saves::dolphinDat());
+        else if (id == "save-backups" && afterImport == AfterImport::Stay) {
+            openBackups();
+            backupsFromBrowse = true;
+        }
         else if (id == "save-export-all") choose(Dialog::ExportAll);
         else if (const int which = slotIndex(id, "save-export-"); which >= 0 && local.has(which)) {
             exportIndex = which;
@@ -276,6 +352,27 @@ bool SaveManager::action(std::string_view id) {
         break;
     case Page::Confirm:
         if (id == "save-confirm") return confirm();
+        break;
+    case Page::Backups:
+        if (const auto index = backupIndex(id); index < backups.size()) {
+            status.clear();
+            restore = saves::previewRestore(backups[index]);
+            page = Page::Restore;
+        }
+        break;
+    case Page::Restore:
+        if (id == "save-confirm-restore" && restore.err.empty()) {
+            std::string backup;
+            auto result = saves::restoreBackup(restore, &backup);
+            openBackups();
+            if (!result.empty()) {
+                status = std::move(result);
+                return false;
+            }
+            status = "Save backup restored.";
+            if (!backup.empty()) status += "\nPrevious saves backed up to " + backup;
+            return true;
+        }
         break;
     }
     return false;

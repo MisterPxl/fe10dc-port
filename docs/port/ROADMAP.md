@@ -52,32 +52,85 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 
 ## Phase 2 — Dusklight-Grade Launcher & Desktop UX (`RmlUi`)
 
-**Goal**: Clicking `Radiant Dawn.exe` / `Radiant Dawn.app` opens a polished, controller-first native GPU launcher (no OS popups, no terminal required) matching Dusklight's UX quality.
+**Goal** — Open the packaged app directly into a native, controller-friendly launcher. Keep the home screen to four actions: **Play** (or **Set up game**), **Settings**, **Mods** and **Quit**. Use native pickers for files and folders and RmlUi for the rest of the flow.
+
+**Status (2026-12-14)** — Phase 2 remains open. M2.1–M2.7 are implemented with the verification limits below. See the [release checks](RELEASE_CHECKS.md) for the current macOS results. Track Windows and physical controllers separately in the [release checklist](#phase-2-release-checklist). A partial mark (`[~]`) means implementation or verification is still outstanding.
 
 ### M2.1 — Enable Aurora's `RmlUi` & Core UI Framework
-- [x] Enable `AURORA_ENABLE_RMLUI` for desktop Aurora builds in `port/CMakeLists.txt`. The iOS build keeps it off.
-  The Windows and macOS launcher shares the same document, input layer and disc checks. See [the launch flow and preview](MAC_APP.md#desktop-prelaunch).
-- [~] Port the CC0 UI shell foundation from `TwilitRealm/dusklight` (`src/dusk/ui/`: `Document`, `NavGroup`, `Button`, `List`, `Modal`, `TabBar`, `Popover`, `Tooltip`, `.rcss` theme engine) into `port/ui/`.
-- [~] Design a dedicated *Radiant Dawn* visual theme (`.rcss`, fonts, background artwork hook, full gamepad + keyboard + mouse focus navigation).
-- [~] **Return to Prelaunch** keeps the launcher alive while a child process runs the game. A confirmed F1 return restores the launcher. Verified with a macOS test driver and Rev 0 game process. Check the Windows window lifecycle and fullscreen transitions.
+
+- [x] Enable `AURORA_ENABLE_RMLUI` for desktop Aurora builds in `port/CMakeLists.txt`. The iOS build keeps it off. Windows and macOS share the [launcher document, input layer and disc checks](MAC_APP.md#desktop-prelaunch).
+- [x] Adapt Dusklight's CC0 shell patterns in `port/ui/`. M2.7 extracted common controls and markup into [rml_controls.hpp](../../port/ui/rml_controls.hpp) and [ui_markup.hpp](../../port/ui/ui_markup.hpp).
+- [~] The [Radiant Dawn theme](MAC_APP.md#launcher-appearance) uses a left-aligned menu, disc font, cursor and ornaments, with panoramic settings and contextual help. The macOS preview rendered these assets. M2.6 extends these styles to the secondary screens.
+- [~] **Return to launcher** keeps the launcher alive during a child game session. A confirmed F1 return restored the launcher in [macOS Rev 0 tests](MAC_APP.md#session-lifecycle-checks-2026-12-14). Native fullscreen transitions remain open.
 
 ### M2.2 — Prelaunch Home Screen
-- [~] **Disc Image Selector & Validator**:
-  - The SDL3 file and folder dialogs validate RFEE01 Rev 0 or 1. The launcher shows extraction progress based on bytes written. macOS ARM64 checks cover an invalid folder, interactive Rev 0 ISO import in the preview, and Play in the packaged app using the resulting files. Repeat on Windows and with Rev 1.
-- [~] **Controller Assignment & Port Status**:
-  - The launcher shows the active Port 1 device and supports automatic or explicit assignment. Each controller can override its game bindings with buttons, sticks and triggers. Launcher prompts and mapping rows use SDL's Xbox, PlayStation and Switch labels, with keyboard prompts when using the keyboard or mouse. See [desktop controller setup](INPUT.md#desktop-controller-setup) and [Windows validation](WINDOWS.md#phase-2-launcher-validation-still-required).
-- [~] **Background Shader Precompilation**:
-  - Aurora queues cached or bundled descriptors at startup and the launcher shows the remaining job count without delaying Play. The packaged Windows launch uses a per-profile cache and can be rebuilt with or without a descriptor seed. The [packaged Metal comparison](MAC_APP.md#cold-pipeline-precompilation) covers 15 descriptors. Run the [same comparison on D3D12](WINDOWS.md#phase-2-launcher-validation-still-required).
-- [~] **Unified Settings Menu**:
-  - [Prelaunch settings](MAC_APP.md#prelaunch-settings) and [in-game RmlUi settings](MOD_MENU.md#desktop-settings-in-rmlui-2026-12-14) use the same `settings.ini`. In-game volume and mute apply live. The desktop overlay passed keyboard and mouse checks on macOS ARM64. Verify the overlay on Windows. The launcher has a separate Saves screen. Controller assignment is available from the launcher. [Cloud saves](MODS.md#cloud-saves-item-16-2026-11-19) share one setting between the launcher and the game. Check a signed iCloud setup with real saves.
-  - Keep ImGui available as an optional developer/debug overlay (`F12` / debug flag).
+
+- [~] **Set up game** accepts an RFEE01 Rev 0 or 1 image or extracted folder. The macOS preview rejected an invalid folder, imported a Rev 0 ISO and displayed extraction progress. The packaged app launched with the resulting files. Repeat with [Rev 1](DISC_REVISIONS.md).
+- [~] **Port 1** shows the active device and supports automatic assignment, explicit selection and per-device mappings. See [desktop controller setup](INPUT.md#desktop-controller-setup).
+- [~] **Shader precompilation** queues cached or bundled descriptors in the background. The launcher shows pending jobs and keeps Play available. The [Metal comparison](MAC_APP.md#cold-pipeline-precompilation) covered 15 descriptors. Repeat on D3D12.
+- [~] [Launcher settings](MAC_APP.md#prelaunch-settings) and the [F1 overlay](MOD_MENU.md#desktop-settings-in-rmlui-2026-12-14) share `settings.ini`. Live volume and mute passed keyboard and mouse checks on macOS. Keep ImGui accessible through **Advanced View** for debugging.
+- [~] **Settings → Tools → Appearance** imports a background, title logo and running app icon independently. [Profile copies and defaults](MAC_APP.md#custom-artwork) work before disc setup. macOS tests covered PNG validation, persistence and restore. Verify the native picker through to import and the running icon in both processes.
 
 ### M2.3 — Polished Mod Manager UI & Crash UX
-- [~] [Mods Manager](MODS.md#launcher-mod-manager) supports toggles, drag priority, variants, conflict counts and confirmed ZIP or folder drops. The macOS preview installed a ZIP and a folder dragged from Finder. RmlUi reordering and runtime disc priority also passed. Check Explorer drops on Windows.
-- [~] The launcher and [in-game RmlUi Save Manager](SAVE_TRANSFER.md#in-game-menus) share the SDL3 dialogs, slot selection and transfer code. The macOS launcher preview passed native file and folder imports and exports with synthetic saves. Check Windows dialogs. The legacy fallback and Advanced View still have their original dialogs.
-- [~] The launcher [Diagnostics viewer](CRASH.md#desktop-diagnostics) opens new crash reports after a failed game session and shows the last recorded game log. Verify the crash return and viewer in the Windows package.
 
-**Exit criterion**: Fresh users on Windows and macOS can double-click the app, pick their disc, configure their controller, drop a `.zip` mod onto the window, and launch directly into the game with zero platform-specific hack dialogs.
+- [~] [Mods](MODS.md#launcher-mod-manager) supports toggles, drag priority, variants, conflict counts and confirmed ZIP or folder drops. [Finder installs](MAC_APP.md#finder-and-save-dialogs-2026-12-14), reordering and runtime priority passed on macOS.
+- [~] [Settings → Tools → Saves](SAVE_TRANSFER.md#desktop-launcher) and [in-game Saves](SAVE_TRANSFER.md#in-game-menus) share slot selection, native pickers and transfer code. macOS imports and exports passed with synthetic saves. Legacy fallback and Advanced View retain their own dialogs.
+- [~] [Diagnostics](CRASH.md#desktop-diagnostics) is available from Session recovery and shows a matching crash report and game log when present. The [session test](CRASH.md#automated-launcher-session-test) covers failures with and without a new report.
+
+### M2.4 — Desktop essentials
+
+- [~] [Settings → General](MAC_APP.md#general-and-direct-launch) displays the installed revision and location. Change the image or folder, recheck the installation and review the validator's scope. Repeat the new image replacement flow with a real disc image.
+- [~] Open game files, mods, saves and profile folders. Missing paths and permissions have dedicated feedback. Verify Finder and Explorer behavior on packaged builds.
+- [x] Show the shader cache size and confirm a clear before the next app startup. Scratch tests verified the file list and unchanged settings and save bytes.
+- [~] Direct launch is opt-in. Hold **Shift** during startup to bypass it. The session test covered bypass, invalid setup and recovery after failure. Verify the physical key on both platforms.
+
+**Checks** — [macOS Rev 0 results](MAC_APP.md#desktop-and-recovery-checks-2026-12-14) include cancelled, rejected and successful folder replacements, settings rollback and packaged direct launch. Run `fe10_desktop_tests` with an optional extracted root to repeat the folder checks.
+
+### M2.5 — Recovery
+
+- [x] [Session recovery](CRASH.md#desktop-diagnostics) offers normal retry, one session without mods, confirmed graphics reset, save backups and Diagnostics. The next normal Rev 0 session loaded the test overlay again.
+- [x] [Automatic backup restore](SAVE_TRANSFER.md#restore-an-automatic-backup) shows dates, save details and the destination, then verifies a safety backup before replacement. Synthetic saves and banners matched byte for byte.
+- [x] [Local bug reports](CRASH.md#desktop-diagnostics) preview the redacted build information, relevant log and matching report. Save data, game files and dumps are excluded.
+
+**Checks** — macOS scratch suites covered failures with and without a fresh report, mod order, graphics reset and cancellation, restore refusal, path redaction and the exported text. Repeat on Windows in the release checklist.
+
+### M2.6 — Visual and audio polish
+
+- [~] Setup, Mods, Saves, Controllers, Diagnostics, Appearance and the F1 overlay share typography, selection, spacing, help and Back behavior. Review visual readability and controller focus on both platforms.
+- [x] Cursor and highlight motion, short transitions, temporary notifications, a Play transition and **Reduce motion** are available.
+- [x] [Launcher audio](MAC_APP.md#launcher-appearance) has navigation cues, independent music volume and mute, with device teardown before game startup. SDL recordings checked mute and volume independently.
+- [x] The local panorama loops behind a scalable title. First launch, missing media, reduced motion and custom PNGs have static fallbacks.
+
+**Checks** — [Metal layout and session checks](MAC_APP.md#desktop-and-recovery-checks-2026-12-14) covered Play → F1 → launcher in a small window and fullscreen with macOS Spaces disabled. Native Spaces transitions, physical devices and Windows remain open.
+
+### M2.7 — Release readiness
+
+- [x] Extract repeated RmlUi navigation, button, list, tab, confirmation and help behavior into shared components. Preserve focus and pending settings when returning from a tool.
+- [x] Run `fe10_launcher_tests`, `fe10_launcher_session_tests`, `fe10_mod_install_tests` and `fe10_save_manager_tests` in graphics CI. Extend coverage for direct launch, recovery and appearance changes.
+- [x] Refresh setup, controls, customization, recovery and packaging instructions. Record the build, platform, disc revision, results and remaining limitations for each release check.
+
+**Checks** — [Five local suites and the packaged Rev 0 session](RELEASE_CHECKS.md) passed on macOS ARM64. The app ran with a fresh profile and developer paths blocked. The game returned to Play with exit status 42. A clean-machine test and Windows validation remain open.
+
+### Phase 2 release checklist
+
+**macOS and shared flows**
+
+- [ ] Repeat the complete first-run path with [RFEE01 Rev 1](DISC_REVISIONS.md). Recheck Rev 0 after the final UI changes.
+- [ ] Exercise native fullscreen, minimize, restore, return, relaunch and quit. Import each PNG through the native picker, restart, verify the running icon and restore defaults.
+- [ ] Verify [signed iCloud sync](MODS.md#cloud-saves-item-16-2026-11-19) using backed-up copies of real saves. The local provider override only tests the transfer logic.
+
+**Windows x64**
+
+- [ ] Run the [packaged Windows checklist](WINDOWS.md#phase-2-launcher-validation-still-required) with a fresh profile. Cover disc import, Explorer drops, mod order, appearance, save transfer, F1 settings, fullscreen, session return and crash recovery.
+- [ ] Compare cold D3D12 startup with and without a descriptor seed. Record queued jobs and confirm Play remains available.
+
+**Physical controllers on both platforms**
+
+- [ ] Test two devices, automatic and explicit Port 1 selection, button and axis remapping, disconnect and reconnect. Verify Xbox, PlayStation and Switch prompts, keyboard handoff and focus through setup, launch and return.
+
+**Exit criterion** — On both Windows and macOS, a new user can double-click the packaged app, select a disc, configure a controller, install a ZIP mod and enter the game without a terminal or platform-specific workarounds. Record the results before closing Phase 2.
+
+**Optional follow-up** — Configuration profiles, launcher localization, update notifications, a changelog, play statistics, extra theme presets and a credits screen can follow independently. Advanced mod profiles and automatic mod updates belong with Phase 3.
 
 ---
 
@@ -160,6 +213,6 @@ Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLL
 | Phase | Focus | Primary Dependencies | Key Milestone Output |
 |---|---|---|---|
 | **Phase 1** | Windows x64 parity, CI & packaging | Current `win64` branch | Feature-complete, verified macOS + Windows builds |
-| **Phase 2** | Dusklight-grade `RmlUi` Launcher & UX | Aurora `RmlUi`, Dusklight `src/dusk/ui/` (CC0) | Unified Prelaunch, Controller setup, Shader precompile, Drag & Drop UI |
+| **Phase 2** | Dusklight-grade `RmlUi` Launcher & UX | Aurora `RmlUi`, Dusklight `src/dusk/ui/` (CC0) | Packaged launcher, setup, customization, mod and save management, recovery |
 | **Phase 3** | Modding Platform (VFS + Services + Luau) | Phase 2 UI, Dusklight `mods/svc` + `luau_runtime` (CC0) | Cross-platform `mod.json` + VFS + `fe10.d.luau` modding SDK |
 | **Phase 4** | Multi-Game Fire Emblem Editor | Phase 3 VFS + Versioned FE10 Services | Campaign package format, visual editor, first non-FE10 playable slice |

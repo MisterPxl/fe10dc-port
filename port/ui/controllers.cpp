@@ -1,4 +1,5 @@
 #include "controllers.hpp"
+#include "ui_markup.hpp"
 #include "fe10/input_bindings.hpp"
 
 #include <RmlUi/Core/StringUtilities.h>
@@ -68,8 +69,8 @@ std::string axisGlyph(SDL_Gamepad* pad, const In& in) {
 }
 
 std::string row(const std::string& id, const std::string& label, const std::string& value = {}) {
-    return "<button class='manager-button controller-row' id='" + id + "'><span>" +
-           EncodeRml(label) + "</span><span class='controller-value'>" + EncodeRml(value) + "</span></button>";
+    return buttonMarkup(id, "manager-button controller-row", "<span>" + EncodeRml(label) +
+        "</span><span class='controller-value'>" + EncodeRml(value) + "</span>");
 }
 
 } // namespace

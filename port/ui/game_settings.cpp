@@ -1,6 +1,9 @@
 #include "game_settings.hpp"
+#include "appearance.hpp"
 #include "game_settings_rml.hpp"
 #include "rml_fonts.hpp"
+#include "rml_controls.hpp"
+#include "fe10/mods.h"
 
 #include <aurora/input.hpp>
 #include <aurora/rmlui.hpp>
@@ -30,10 +33,10 @@ public:
 
     void ProcessEvent(Rml::Event& event) override {
         const bool click = event.GetId() == Rml::EventId::Click;
-        auto* node = event.GetTargetElement();
-        while (node && node != document && !node->HasAttribute("data-row") && node->GetId() != "settings-back")
-            node = node->GetParentNode();
-        if (!node || node == document) return;
+        auto* node = closestElement(event.GetTargetElement(), document, [](const Rml::Element& element) {
+            return element.HasAttribute("data-row") || element.GetId() == "settings-back";
+        });
+        if (!node) return;
         if (node->GetId() == "settings-back") {
             if (click) pending.back = true;
             return;
@@ -43,14 +46,7 @@ public:
             return;
         }
         pending.clicked = node->GetAttribute<int>("data-row", -1);
-        pending.direction = 0;
-        // RmlUi can dispatch Click to the focusable row instead of its arrow.
-        for (auto* hit = document->GetContext()->GetHoverElement(); hit && hit != node; hit = hit->GetParentNode()) {
-            if (hit->HasAttribute("data-direction")) {
-                pending.direction = hit->GetAttribute<int>("data-direction", 0);
-                break;
-            }
-        }
+        pending.direction = adjustmentDirection(*node);
     }
 
     EventResult pointer(const InputEvent& event) {
@@ -118,21 +114,21 @@ std::string rowMarkup(const GRows& rows) {
             continue;
         }
         const auto index = std::to_string(i);
-        result += "<button class='option settings-option" + std::string(row.enabled ? "" : " unavailable") +
-                  "' id='setting-" + index + "' data-row='" + index + "'><div class='settings-label'>" +
-                  EncodeRml(row.label) + "</div>";
+        auto contents = "<div class='settings-pointer'></div><div class='settings-label'>" +
+                        EncodeRml(row.label) + "</div>";
         if (row.kind == GRow::Toggle || row.kind == GRow::Choice) {
-            result += "<div class='settings-chevron' data-direction='-1'>&lt;</div>"
-                      "<div class='settings-value'>" + value(row, row.cur) + "</div>"
-                      "<div class='settings-chevron' data-direction='1'>&gt;</div>";
+            contents += adjustmentArrow(-1, "settings-chevron") +
+                        "<div class='settings-value'>" + value(row, row.cur) + "</div>" +
+                        adjustmentArrow(1, "settings-chevron");
         } else if (row.kind == GRow::Binding) {
             for (int column = 0; column < 2; ++column)
-                result += "<div class='settings-value binding" + std::string(row.cur == column ? " active" : "") +
-                          "' data-direction='" + (column == 0 ? "-1" : "1") + "'>" + value(row, column) + "</div>";
+                contents += "<div class='settings-value binding" + std::string(row.cur == column ? " active" : "") +
+                            "' data-direction='" + (column == 0 ? "-1" : "1") + "'>" + value(row, column) + "</div>";
         } else if (row.kind == GRow::Section) {
-            result += "<div class='settings-chevron'>&gt;</div>";
+            contents += "<div class='settings-chevron'>&gt;</div>";
         }
-        result += "</button>";
+        result += buttonMarkup("setting-" + index, "option settings-option", contents,
+                               {.classes = row.enabled ? "" : "unavailable", .row = i});
     }
     return result;
 }
@@ -161,6 +157,9 @@ bool open() {
         .onEvent = [](const InputEvent& event, void*) { return view.pointer(event); },
         .pointerMode = [](void*) { return PointerMode::Visible; },
     });
+    auto* scrim = view.get("settings-scrim");
+    scrim->SetClass("reduced-motion", fe10_setting_bool(reduceMotionSetting, false) != 0);
+    scrim->SetClass("open", true);
     view.document->Show();
     return true;
 }
@@ -170,6 +169,7 @@ void hide() {
     aurora::rmlui::process_input({{.kind = InputSource::Kind::Mouse}, 0, InputEvent::Cancelled{}});
     unregister_layer(view.layer);
     view.layer = kInvalidLayerId;
+    view.get("settings-scrim")->SetClass("open", false);
     view.document->Hide();
     view.pressed = false;
     view.pending = {};
@@ -204,19 +204,13 @@ void show(int page, const char* title, bool atRoot, const GRows& rows, int selec
     }
     if (pageChanged || resetScroll) list->SetScrollTop(0);
     if (rebuilt || pageChanged || view.selected != selected) {
-        if (auto* prior = view.get("setting-" + std::to_string(view.selected))) prior->SetClass("selected", false);
-        if (auto* item = view.get("setting-" + std::to_string(selected))) {
-            item->SetClass("selected", true);
-            if (revealSelection || pageChanged)
-                item->ScrollIntoView({Rml::ScrollAlignment::Nearest, Rml::ScrollAlignment::Nearest,
-                                      Rml::ScrollBehavior::Instant, Rml::ScrollParentage::Closest});
-        }
+        selectRow(view.get("setting-" + std::to_string(view.selected)),
+                  view.get("setting-" + std::to_string(selected)), false, revealSelection || pageChanged);
         view.selected = selected;
     }
-    const auto& help = rows[selected].help;
+    const std::string help = selected >= 0 && selected < (int)rows.size() ? rows[selected].help : "";
     if (help != view.help) {
-        view.get("settings-help")->SetInnerRML(EncodeRml(help));
-        view.get("settings-help")->SetScrollTop(0);
+        setHelp(*view.get("settings-help"), help);
         view.help = help;
     }
 }

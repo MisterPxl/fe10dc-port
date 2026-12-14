@@ -1,13 +1,18 @@
 #include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 #include "launcher_runtime.hpp"
+#include "appearance.hpp"
+#include "desktop.hpp"
 
 #include <RmlUi/Core.h>
 #include <SDL3/SDL.h>
+#include <aurora/input.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -17,7 +22,6 @@
 
 namespace {
 namespace fs = std::filesystem;
-using namespace std::string_view_literals;
 
 constexpr char oldReport[] = "2026-01-01_00-00-00_1";
 constexpr char newReport[] = "2026-01-01_00-01-00_1";
@@ -58,13 +62,14 @@ std::string read(const fs::path& path) {
 
 fs::path gameRoot(const fs::path& profile) { return profile / "empty game folder"; }
 
-int runFakeGame(const char* files) {
+int runFakeGame(const char* files, bool clean) {
     const fs::path profile(fe10_user_dir());
     require(fs::path(files).lexically_normal() == gameRoot(profile) / "files",
             "The launcher passed the wrong game directory.");
     int session = -1;
     std::ifstream(profile / "session-case") >> session;
     require(session >= ReturnToLauncher && session < Done, "Unknown child fixture.");
+    require(clean == (session == FailWithoutReport), "The one-session mod override leaked or was omitted.");
     auto log = read(profile / "session-history");
     log += std::to_string(session) + "\n";
     write(profile / "session-history", log);
@@ -73,7 +78,8 @@ int runFakeGame(const char* files) {
 
     switch (session) {
     case ReturnToLauncher:
-        write(profile / "settings.ini", "[audio]\nvolume = 70\n");
+        fe10_setting_set_int("audio.volume", 70);
+        require(fe10_settings_save(), "Could not save child settings.");
         return fe10_return_to_launcher;
     case FailWithReport: {
         const auto report = profile / "crash_reports" / newReport;
@@ -89,6 +95,68 @@ int runFakeGame(const char* files) {
     default:
         throw std::runtime_error("Unhandled child fixture.");
     }
+}
+
+void appearanceTest(SDL_Window& window, const fs::path& profile) {
+    using namespace fe10::ui;
+    const auto source = profile / "custom image.png";
+    auto bytes = source.u8string();
+    const std::string path(bytes.begin(), bytes.end());
+    auto makePng = [&](int width, int height) {
+        auto* surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
+        require(surface != nullptr, "Could not allocate PNG fixture.");
+        SDL_FillSurfaceRect(surface, nullptr, 0x80553311);
+        bool saved = SDL_SavePNG(surface, path.c_str());
+        SDL_DestroySurface(surface);
+        require(saved, "Could not write PNG fixture.");
+    };
+    Appearance art;
+    makePng(16, 16);
+    for (auto item : artworkItems) {
+        art.change(item, path, &window);
+        require(art.get(item) && art.get(item)->w == 16, "Could not import artwork.");
+    }
+    makePng(40, 20);
+    require(art.change(Artwork::Icon, path, &window).find("square PNG") != std::string::npos,
+            "Invalid icon dimensions produced no explanation.");
+    require(art.get(Artwork::Icon)->w == 16, "Non-square icon replaced the previous one.");
+    art.change(Artwork::Logo, path, &window);
+    require(art.preview(Artwork::Logo, 100, 100).find("height:50dp") != std::string::npos, "Logo aspect ratio changed.");
+    write(source, "invalid PNG");
+    require(art.change(Artwork::Background, path, &window).find("valid PNG") != std::string::npos,
+            "Invalid background produced no explanation.");
+    fs::remove(source);
+    Appearance loaded;
+    loaded.load(&window);
+    require(loaded.get(Artwork::Background) && loaded.get(Artwork::Logo) && loaded.get(Artwork::Icon) &&
+            loaded.get(Artwork::Background)->w == 16 && loaded.get(Artwork::Logo)->w == 40 &&
+            loaded.get(Artwork::Icon)->w == 16, "Profile copies did not survive reload or invalid replacements.");
+    for (auto item : artworkItems) loaded.change(item, {}, &window);
+    art.load(&window);
+    for (auto item : artworkItems) require(!art.get(item), "Restore left a custom image behind.");
+    makePng(40, 20);
+    require(art.change(Artwork::Logo, path, &window) == "Saved to this profile.",
+            "Could not seed the launcher with a custom logo.");
+    fs::remove(source);
+}
+
+// Catch assertions inside the callback, before they cross the no-exceptions UI objects.
+std::string checkedLauncher(Rml::ElementDocument& document, fe10::ui::LauncherRuntime runtime,
+                            const std::string& dir, const std::string& exe, bool bypass = false) {
+    std::exception_ptr failure;
+    auto poll = runtime.pollEvents;
+    const AuroraEvent quit{.type = AURORA_EXIT};
+    runtime.pollEvents = [&]() -> const AuroraEvent* {
+        try {
+            return poll();
+        } catch (...) {
+            failure = std::current_exception();
+            return &quit;
+        }
+    };
+    auto files = fe10::ui::runLauncher(document, runtime, dir, exe, bypass);
+    if (failure) std::rethrow_exception(failure);
+    return files;
 }
 
 void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path& profile,
@@ -111,8 +179,100 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 "Expected the launcher Diagnostics screen.");
     };
 
+    auto checkRecovery = [&] {
+        require(visible("manager") && contains("manager-title", "Session recovery") &&
+                visible("retry") && visible("retry-clean") && visible("reset-graphics") && visible("recovery-diagnostics"),
+                "Recovery options were unavailable.");
+    };
+
+    auto* context = document.GetContext();
+    context->SetDensityIndependentPixelRatio(760.f / 1100.f);
+    auto click = [&](const char* id) {
+        context->Update();
+        auto& target = element(id);
+        const auto center = target.GetAbsoluteOffset() + target.GetBox().GetSize(Rml::BoxArea::Content) * 0.5f;
+        context->ProcessMouseMove(int(center.x), int(center.y), 0);
+        if (std::getenv("FE10_TRACE_LAUNCHER")) {
+            auto* hover = context->GetHoverElement();
+            std::fprintf(stderr, "test: click %s at %.1f,%.1f -> %s\n", id, center.x, center.y,
+                         hover ? hover->GetId().c_str() : "none");
+        }
+        context->ProcessMouseButtonDown(0, 0);
+        context->ProcessMouseButtonUp(0, 0);
+    };
     int step = 0;
     const AuroraEvent quit{.type = AURORA_EXIT};
+    const fe10::ui::LauncherRuntime setup{
+        .window = &window,
+        .installedDisc = [](std::string&) { return std::string{}; },
+        .pollEvents = [&]() -> const AuroraEvent* {
+            switch (step++) {
+            case 0:
+                require(!visible("play") && visible("setup") && visible("mods"), "Unexpected first-run actions.");
+                require(visible("custom-logo") && contains("custom-logo", "fe10ui://logo"),
+                        "The launcher did not load the saved logo.");
+                click("setup");
+                break;
+            case 1:
+                require(visible("manager") && !visible("menu") && visible("image") && visible("folder"),
+                        "Missing first-run import choices.");
+                click("manager-back");
+                break;
+            case 2:
+                require(visible("menu") && element("setup").IsClassSet("selected"), "Setup did not restore focus.");
+                click("settings");
+                break;
+            case 3:
+                click("tools-tab");
+                click("appearance");
+                break;
+            case 4:
+                require(visible("manager") && visible("pick-background") && visible("pick-logo") && visible("pick-icon"),
+                        "Missing appearance options before disc setup.");
+                click("music-more");
+                break;
+            case 5:
+                require(contains("manager-content", "40%") && fe10_setting_int("audio.volume", -1) == 40,
+                        "Launcher music did not change independently.");
+                click("audio-toggle");
+                break;
+            case 6:
+                require(fe10_setting_bool("launcher.mute", 0), "Launcher mute was not saved.");
+                click("motion-toggle");
+                break;
+            case 7:
+                require(element("sky").IsClassSet("reduced-motion"), "Reduced motion did not apply immediately.");
+                click("motion-toggle");
+                break;
+            case 8:
+                require(!element("sky").IsClassSet("reduced-motion"), "Motion was not restored.");
+                element("reset-logo").Click();
+                break;
+            case 9:
+                require(!visible("custom-logo") && !fs::exists(profile / "appearance" / "logo.png") &&
+                        element("pick-logo").IsClassSet("selected"),
+                        "Restoring the default logo did not update the document, profile and focus.");
+                click("manager-back");
+                break;
+            default:
+                require(visible("tools") && element("appearance").IsClassSet("selected"), "Appearance did not return to Tools.");
+                return &quit;
+            }
+            return nullptr;
+        },
+        .present = [] {},
+    };
+    if (executable.empty()) {
+        checkedLauncher(document, setup, "", "");
+        require(step == 11, "Incomplete first-run test.");
+        return;
+    }
+    using namespace aurora::input;
+    const auto keyboard = create_source(InputSource::Kind::Keyboard, "Launcher test keyboard");
+    const std::array tools{"diagnostics", "controllers", "saves", "appearance"};
+    const std::array toolTitles{"Diagnostics", "Controllers", "Saves", "Appearance"};
+    size_t toolIndex = 0;
+    Rml::String pendingVolume;
     const fe10::ui::LauncherRuntime runtime{
         .window = &window,
         .installedDisc = [&](std::string& root) {
@@ -121,10 +281,70 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
         },
         .pollEvents = [&]() -> const AuroraEvent* {
             require(windowIsShown(), "The launcher window was not restored.");
+            if (element("sky").IsClassSet("launching")) {
+                SDL_Delay(5);
+                return nullptr;
+            }
+            require(SDL_WasInit(SDL_INIT_AUDIO) != 0, "Audio did not resume in the launcher.");
             switch (step++) {
             case 0:
                 checkHome();
-                require(fe10_setting_int("audio.volume", -1) == 40, "Unexpected initial settings.");
+                require(!visible("setup") && visible("mods"), "Unexpected installed-game actions.");
+                require(!visible("custom-logo") && fe10_setting_bool("launcher.mute", 0) &&
+                        fe10_setting_int("launcher.music_volume", -1) == 40,
+                        "Appearance changes did not survive reopening the launcher.");
+                click("settings");
+                break;
+            case 1:
+                require(visible("preferences") && !visible("menu"), "Settings did not open.");
+                require(visible("general") && contains("game-location", "empty game folder"), "Missing game location.");
+                click("direct");
+                require(contains("direct-value", "On"), "Direct launch did not toggle.");
+                click("tab1");
+                require(element("tab1").IsClassSet("active"), "Audio tab did not open.");
+                click("row0");
+                break;
+            case 2:
+                require(element("row0").IsClassSet("changed"), "Volume did not change.");
+                pendingVolume = element("value0").GetInnerRML();
+                click("tools-tab");
+                require(visible("tools") && !visible("rows") && !visible("reset"), "Tools tab did not open.");
+                element(tools[toolIndex]).Click();
+                break;
+            case 3:
+                require(visible("manager") && !visible("preferences") &&
+                        contains("manager-title", toolTitles[toolIndex]), tools[toolIndex]);
+                inject({.source = keyboard, .payload = InputEvent::KeyChanged{
+                    .scancode = SDL_SCANCODE_ESCAPE, .pressed = true}});
+                inject({.source = keyboard, .payload = InputEvent::KeyChanged{
+                    .scancode = SDL_SCANCODE_ESCAPE, .pressed = false}});
+                break;
+            case 4:
+                require(!visible("manager") && visible("preferences") && visible("tools") &&
+                        element("tools-tab").IsClassSet("active") &&
+                        element(tools[toolIndex]).IsClassSet("selected") &&
+                        context->GetFocusElement() == &element(tools[toolIndex]), tools[toolIndex]);
+                if (++toolIndex < tools.size()) {
+                    element(tools[toolIndex]).Click();
+                    step = 3;
+                    break;
+                }
+                click("tab1");
+                require(element("row0").IsClassSet("changed") && element("value0").GetInnerRML() == pendingVolume,
+                        "Opening Tools discarded the pending audio edit.");
+                click("general-tab");
+                require(element("direct").IsClassSet("changed") && contains("direct-value", "On"),
+                        "Opening Tools discarded the pending direct launch edit.");
+                click("cancel");
+                break;
+            case 5:
+                checkHome();
+                require(element("settings").IsClassSet("selected"), "Cancel did not restore Settings focus.");
+                break;
+            case 6:
+                checkHome();
+                require(fe10_setting_int("audio.volume", -1) == 40 && !fe10::ui::directLaunchEnabled(),
+                        "Cancelled settings were saved.");
                 write(profile / "session-case", std::to_string(ReturnToLauncher));
                 {
                     SDL_Event key{};
@@ -136,50 +356,98 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 }
                 element("play").Click();
                 break;
-            case 1:
+            case 7:
                 checkHome();
                 require(!SDL_HasEvent(SDL_EVENT_KEY_DOWN), "Stale input survived the hidden session.");
                 require(fe10_setting_int("audio.volume", -1) == 70, "Settings were not reloaded after return.");
                 write(profile / "session-case", std::to_string(FailWithReport));
                 element("play").Click();
                 break;
-            case 2:
+            case 8:
+                checkRecovery();
+                require(contains("manager-notice", newReport), "The failure did not identify the new report.");
+                click("recovery-diagnostics");
+                break;
+            case 9:
                 checkDiagnostics();
-                require(contains("manager-notice", newReport) && contains("manager-content", reportText),
-                        "The new report did not open after failure.");
+                require(contains("manager-content", reportText), "The matching crash report did not open.");
                 element("manager-back").Click();
                 break;
-            case 3:
+            case 10:
                 checkDiagnostics();
                 require(contains("manager-content", oldReport) && contains("manager-content", newReport),
                         "Expected both reports in the history.");
                 element("manager-back").Click();
                 break;
-            case 4:
-                checkHome();
-                write(profile / "session-case", std::to_string(FailWithoutReport));
-                element("play").Click();
+            case 11:
+                checkRecovery();
+                click("reset-graphics");
                 break;
-            case 5:
+            case 12:
+                require(element("manager-back").IsClassSet("selected"), "Reset did not default to Cancel.");
+                element("manager-back").Click();
+                break;
+            case 13:
+                checkRecovery();
+                require(fe10_setting_int("graphics.msaa", -1) == 4 && element("reset-graphics").IsClassSet("selected"),
+                        "Cancelling graphics reset changed settings or lost recovery focus.");
+                click("reset-graphics");
+                break;
+            case 14:
+                click("confirm-graphics");
+                break;
+            case 15:
+                checkRecovery();
+                require(fe10_setting_int("graphics.msaa", -1) == 1 && fe10_setting_int("audio.volume", -1) == 70,
+                        "Reset affected unrelated settings or failed.");
+                write(profile / "session-case", std::to_string(FailWithoutReport));
+                click("retry-clean");
+                break;
+            case 16:
+                checkRecovery();
+                require(contains("manager-notice", "No new crash report was found"), "Mistook a previous report for a new one.");
+                click("recovery-diagnostics");
+                break;
+            case 17:
                 checkDiagnostics();
-                require(contains("manager-notice", "No new crash report was found") &&
-                        contains("manager-content", newReport) && !contains("manager-content", reportText),
+                require(contains("manager-content", newReport) && !contains("manager-content", reportText),
                         "A past report was opened for a failure without a new report.");
                 element("diagnostics-log").Click();
                 break;
-            case 6:
+            case 18:
                 checkDiagnostics();
                 require(contains("manager-content", logText), "The failed session's log was unavailable.");
                 element("manager-back").Click();
                 break;
-            case 7:
+            case 19:
                 checkDiagnostics();
                 element("manager-back").Click();
                 break;
-            case 8:
-                checkHome();
+            case 20:
+                checkRecovery();
+                fs::create_directories(profile / "save_backups/20261214-113200-start");
+                click("recovery-backups");
+                break;
+            case 21:
+                require(contains("manager-content", "2026-12-14") && contains("manager-help", "missing"),
+                        "Missing save details were not shown in the backup list.");
+                click("save-backup-0");
+                break;
+            case 22:
+                require(document.GetElementById("save-confirm-restore") == nullptr &&
+                        element("save-cancel-restore").IsClassSet("selected"),
+                        "An invalid backup offered replacement.");
+                click("manager-back");
+                break;
+            case 23:
+                require(visible("save-backup-0"), "Back did not restore the backups list.");
+                click("manager-back");
+                break;
+            case 24:
+                checkRecovery();
+                require(element("recovery-backups").IsClassSet("selected"), "Backup manager lost recovery focus.");
                 write(profile / "session-case", std::to_string(QuitGame));
-                element("play").Click();
+                click("retry");
                 break;
             default:
                 return &quit;
@@ -189,23 +457,141 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
         .present = [] {},
     };
 
-    require(fe10::ui::runLauncher(document, runtime, executable.parent_path().string(), executable.string()).empty(),
+    const auto files = checkedLauncher(document, runtime, executable.parent_path().string(), executable.string());
+    destroy_source(keyboard.id);
+    require(files.empty(),
             "The launcher returned a game directory instead of running the sessions.");
-    require(step == 9 && !windowIsShown(), "A clean game exit should close the launcher.");
+    require(step == 25 && !windowIsShown(), "A clean game exit should close the launcher.");
     require(read(profile / "session-history") == "0\n1\n2\n3\n", "Not all four game sessions ran.");
+}
+
+void testGeneral(SDL_Window& window, Rml::Context& context, const fs::path& profile, const fs::path& executable) {
+    using namespace fe10::ui;
+    const AuroraEvent quit{.type = AURORA_EXIT};
+    auto nextDocument = [&]() {
+        context.Update();
+        auto* doc = loadLauncherDocument(context);
+        require(doc != nullptr, "Could not reload launcher for direct startup.");
+        return doc;
+    };
+    auto* document = nextDocument();
+    auto item = [&](const char* id) {
+        auto* button = document->GetElementById(id);
+        require(button != nullptr, id);
+        return button;
+    };
+    int step = 0, checks = 0;
+    LauncherRuntime runtime{
+        .window = &window,
+        .installedDisc = [&](std::string& root) {
+            ++checks;
+            root = gameRoot(profile).string();
+            return std::string{};
+        },
+        .pollEvents = [&]() -> const AuroraEvent* {
+            switch (step++) {
+            case 0: item("settings")->Click(); break;
+            case 1: item("recheck")->Click(); break;
+            case 2:
+                require(checks == 2, "Recheck skipped the validator.");
+                item("change-disc")->Click();
+                break;
+            case 3: item("manager-back")->Click(); break;
+            case 4:
+                require(item("change-disc")->IsClassSet("selected"), "Change did not restore General focus.");
+                item("cache")->Click();
+                break;
+            case 5:
+                require(item("manager-back")->IsClassSet("selected"), "Clear did not default to Cancel.");
+                item("manager-back")->Click();
+                break;
+            case 6:
+                require(!shaderCache().clearPending, "Cancelled cache clear was persisted.");
+                item("cache")->Click();
+                break;
+            case 7: item("confirm-clear")->Click(); break;
+            case 8:
+                require(shaderCache().clearPending, "Cache clear was not scheduled.");
+                item("direct")->Click();
+                item("save")->Click();
+                break;
+            default: return &quit;
+            }
+            return nullptr;
+        },
+        .present = [] {},
+    };
+    const auto exe = executable.string();
+    checkedLauncher(*document, runtime, "", exe);
+    require(directLaunchEnabled(), "Direct launch did not persist.");
+    const auto history = read(profile / "session-history");
+    runtime.pollEvents = [&]() -> const AuroraEvent* {
+        require(!item("menu")->IsClassSet("hidden"), "Bypass did not open home.");
+        return &quit;
+    };
+    document = nextDocument();
+    checkedLauncher(*document, runtime, "", exe, true);
+    require(read(profile / "session-history") == history, "Bypass unexpectedly launched a child.");
+    document = nextDocument();
+    auto validated = runtime.installedDisc;
+    runtime.installedDisc = [](std::string& root) {
+        root.clear();
+        return std::string("Invalid installation");
+    };
+    runtime.pollEvents = [&]() -> const AuroraEvent* {
+        require(!item("setup")->IsClassSet("hidden"), "Invalid direct launch did not return to setup.");
+        return &quit;
+    };
+    checkedLauncher(*document, runtime, "", exe);
+    require(read(profile / "session-history") == history, "Invalid installation reached a child.");
+    document = nextDocument();
+    runtime.installedDisc = validated;
+    write(profile / "session-case", std::to_string(ReturnToLauncher));
+    runtime.pollEvents = [&]() -> const AuroraEvent* {
+        require(!(SDL_GetWindowFlags(&window) & SDL_WINDOW_HIDDEN) &&
+                !item("menu")->IsClassSet("hidden") && item("play")->IsClassSet("selected"),
+                "Successful direct launch did not return to home and restore Play focus.");
+        require(read(profile / "session-history") == history + "0\n",
+                "Direct launch did not run exactly once before opening home.");
+        return &quit;
+    };
+    checkedLauncher(*document, runtime, "", exe);
+    require(directLaunchEnabled(), "Returning from direct launch disabled the preference.");
+
+    document = nextDocument();
+    fs::remove_all(profile / "crash_reports" / newReport);
+    write(profile / "session-case", std::to_string(FailWithReport));
+    runtime.pollEvents = [&]() -> const AuroraEvent* {
+        require(!item("manager")->IsClassSet("hidden") &&
+                item("manager-title")->GetInnerRML().find("Session recovery") != Rml::String::npos &&
+                item("manager-notice")->GetInnerRML().find(newReport) != Rml::String::npos &&
+                item("retry")->IsClassSet("selected"), "Failed direct launch skipped recovery or lost its report.");
+        return &quit;
+    };
+    checkedLauncher(*document, runtime, "", exe);
+    require(read(profile / "session-history") == history + "0\n1\n", "Automatic retry loop or missing direct launch.");
 }
 
 void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     fs::create_directories(profile / "crash_reports" / oldReport);
     fs::create_directories(gameRoot(profile) / "files");
     write(profile / "crash_reports" / oldReport / "report.txt", "Report from a prior session.");
-    write(profile / "settings.ini", "[audio]\nvolume = 40\n");
+    write(profile / "settings.ini", "[audio]\nvolume = 40\n[graphics]\nmsaa = 4\n[mods]\norder = festive,classic\n");
 
+    auto environment = [](const char* key, const std::string& value) {
 #ifdef _WIN32
-    require(_putenv_s("FE10_USER_DIR", profile.string().c_str()) == 0, "Could not set the fixture profile.");
+        const int result = _putenv_s(key, value.c_str());
 #else
-    require(setenv("FE10_USER_DIR", profile.c_str(), 1) == 0, "Could not set the fixture profile.");
+        const int result = value.empty() ? unsetenv(key) : setenv(key, value.c_str(), 1);
 #endif
+        require(result == 0, key);
+    };
+    environment("FE10_USER_DIR", profile.string());
+    environment("FE10_NAND_DIR", (profile / "nand").string());
+    environment("FE10_MODS_DIR", (profile / "mods").string());
+    environment("FE10_CLOUD_DIR", (profile / "cloud").string());
+    for (auto key : {"FE10_NAND_TEMPLATE", "FE10_TEX_DUMP", "FE10_SESSION_NO_MODS"}) environment(key, "");
+    SDL_SetHintWithPriority(SDL_HINT_AUDIO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
     SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE);
     require(SDL_Init(SDL_INIT_VIDEO), SDL_GetError());
     auto* window = SDL_CreateWindow("Launcher session test", 760, 680, 0);
@@ -220,7 +606,16 @@ void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     require(document != nullptr, "Could not load the launcher document.");
 
     try {
+        appearanceTest(*window, profile);
+        runTest(*window, *document, profile, {});
+        context->Update();
+        document = fe10::ui::loadLauncherDocument(*context);
+        require(document != nullptr, "Could not reload the launcher after setup.");
         runTest(*window, *document, profile, executable);
+        require(SDL_WasInit(SDL_INIT_AUDIO) == 0, "The launcher left its audio device open.");
+        require(std::string_view(fe10_setting("mods.order", "")) == "festive,classic", "Mod order changed during recovery.");
+        SDL_ShowWindow(window);
+        testGeneral(*window, *context, profile, executable);
     } catch (...) {
         Rml::Shutdown();
         SDL_DestroyWindow(window);
@@ -234,9 +629,10 @@ void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 3 && argv[1] == "--fe10-game-session"sv) {
+    const std::string_view command = argc == 3 ? argv[1] : "";
+    if (command == fe10::disc::gameSessionArgument || command == fe10::disc::unmoddedSessionArgument) {
         try {
-            return runFakeGame(argv[2]);
+            return runFakeGame(argv[2], command == fe10::disc::unmoddedSessionArgument);
         } catch (const std::exception& e) {
             std::fprintf(stderr, "Fake game: %s\n", e.what());
             return 125;
@@ -248,7 +644,7 @@ int main(int argc, char** argv) {
     int status = 0;
     try {
         launcherSessionTest(profile, fs::absolute(argv[0]));
-        std::puts("Launcher session return, crash with report, crash without report, and clean quit passed.");
+        std::puts("Launcher settings, presentation, session return, recovery, direct launch and bypass passed.");
     } catch (const std::exception& e) {
         std::fprintf(stderr, "Launcher session test: %s\n", e.what());
         status = 1;

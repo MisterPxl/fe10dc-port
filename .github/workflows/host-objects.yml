@@ -6,7 +6,7 @@
 #         Windows ABI shims), then build the object libraries fe10_game_all, fe10_host_rt and
 #         fe10_host_sdk of port/CMakeLists.txt (everything fe10_host is made of, minus Aurora)
 #   gfx:  the same plus Aurora at the pinned commit with port/aurora-patches, so fe10_gfx and the
-#         Aurora libraries compile too. Link the standalone launcher to check UI dependencies.
+#         Aurora libraries compile too. Link the standalone launcher and run the desktop tests.
 # Called by build.yml (Windows) and build-macos.yml. Playability and match with the original (ppcdiff, oracle) stay local checks.
 name: host-objects
 on:
@@ -102,7 +102,7 @@ jobs:
         run: |
           B="build/ci-${{ inputs.variant }}"
           targets="fe10_game_all fe10_host_rt fe10_host_sdk"
-          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_launcher_tests fe10_launcher_session_tests fe10_mod_install_tests fe10_save_manager_tests"; fi
+          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_graphics_tests"; fi
           ninja -C "$B" -k 0 $targets
       - name: Test launcher sessions, settings, mods and saves without a game
         if: inputs.variant == 'gfx'
@@ -111,10 +111,19 @@ jobs:
             # The mod catalog test links Aurora's real texture parser.
             export PATH="$PWD/build/ci-deps/dawn_prebuilt-src/bin:$PWD/build/ci-deps/sdl3_prebuilt-src/bin:$PWD/build/ci-deps/png-build:$PWD/build/ci-deps/zlib-build:$PWD/build/ci-gfx/aurora/extern:$PATH"
           fi
-          build/ci-gfx/fe10_launcher_tests
-          ctest --test-dir build/ci-gfx --output-on-failure --no-tests=error -R '^fe10_launcher_session$'
-          build/ci-gfx/fe10_mod_install_tests
-          build/ci-gfx/fe10_save_manager_tests
+          ctest --test-dir build/ci-gfx -L '^graphics$' --show-only=json-v1 > build/ci-gfx/graphics-tests.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          expected = {"fe10_desktop", "fe10_launcher", "fe10_launcher_session",
+                      "fe10_mod_install", "fe10_save_manager"}
+          tests = json.loads(Path("build/ci-gfx/graphics-tests.json").read_text(encoding="utf-8"))
+          missing = expected - {test["name"] for test in tests["tests"]}
+          if missing:
+              raise SystemExit("Missing graphics tests: " + ", ".join(sorted(missing)))
+          PY
+          ctest --test-dir build/ci-gfx -L '^graphics$' --output-on-failure --no-tests=error
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4

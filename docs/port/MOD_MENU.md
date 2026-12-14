@@ -17,8 +17,10 @@ arrows beside values, and scroll longer pages. The help text follows the selecte
 The game applies changes immediately where supported and writes them to the same
 `settings.ini` as the launcher. Settings that require a restart still display a note.
 The Audio page sets master volume and mute for music, effects and movies during the
-session. **Advanced View** still opens the ImGui settings and debug tools. The
-game-style renderer described below continues to serve iOS and desktop fallback.
+session. To leave a session started from the launcher, save in the game and choose
+**Return to launcher → End session and return**. **Advanced View** opens the ImGui
+settings and debug tools. The game-style renderer described below continues to
+serve iOS and desktop fallback.
 
 On macOS ARM64 with the packaged build and RFEE01 Rev 0, keyboard navigation opened
 Audio, changed volume and mute, closed the overlay, and reopened it with F1. On a
