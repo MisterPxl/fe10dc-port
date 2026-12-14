@@ -59,7 +59,8 @@ def validate_tree():
     rev = revision(DOL)
     with DOL.with_name('boot.bin').open('rb') as f:
         header = f.read(8)
-    if len(header) != 8 or header[:6] != b'RFEE01' or header[7] != rev:
+    # sys/boot.bin is the partition header: its version byte stays 0 on a Rev 1 disc.
+    if len(header) != 8 or header[:6] != b'RFEE01' or header[7] > rev:
         raise SystemExit(f'Expected RFEE01 Rev {rev} in sys/boot.bin to match sys/main.dol.')
     return rev
 

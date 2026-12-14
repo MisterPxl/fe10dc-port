@@ -134,6 +134,8 @@ std::string checkImage(const std::string& info, int& revision) {
     return "";
 }
 
+// The revision is the one sys/main.dol identifies. sys/boot.bin holds the partition
+// header, whose version byte (7) stays 0 on a Rev 1 disc.
 std::string checkHeader(const std::string& root, int& revision) {
     const std::string sys = root + "/sys";
     char header[8];
@@ -145,8 +147,13 @@ std::string checkHeader(const std::string& root, int& revision) {
     const std::string id(header, 6);
     if (id != kGameId)
         return "This is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
-    revision = static_cast<unsigned char>(header[7]);
-    if (revision > 1) return "Only RFEE01 revisions 0 and 1 are supported.";
+    const int stamped = static_cast<unsigned char>(header[7]);
+    if (stamped > 1) return "Only RFEE01 revisions 0 and 1 are supported.";
+    const auto hash = sha1File(sys + "/main.dol");
+    if (hash.empty()) return "Could not verify sys/main.dol. Check that the file is readable.";
+    revision = hash == kDolSha1[1] ? 1 : hash == kDolSha1[0] ? 0 : -1;
+    if (revision < 0 || stamped > revision)
+        return "sys/main.dol does not match RFEE01 (SHA-1 " + hash + ").";
     return {};
 }
 
@@ -180,10 +187,6 @@ std::string checkTree(const std::string& root, int expectedRevision = -1) {
     if (auto error = checkHeader(root, revision); !error.empty()) return error;
     if (expectedRevision >= 0 && revision != expectedRevision)
         return "The extracted revision does not match the disc image.";
-    const auto hash = sha1File(sys + "/main.dol");
-    if (hash.empty()) return "Could not verify sys/main.dol. Check that the file is readable.";
-    if (hash != kDolSha1[revision])
-        return "sys/main.dol does not match RFEE01 revision " + std::to_string(revision) + " (SHA-1 " + hash + ").";
     return checkBuildRevision(revision);
 }
 

@@ -1,8 +1,12 @@
 # RFEE01 disc revisions
 
 The native desktop build and launcher accept the following US discs. The first six
-bytes of `sys/boot.bin` must be `RFEE01`. Byte 7 (zero-based) selects the expected
-SHA-1 of `sys/main.dol`. An image must also report the same revision in `dtk disc info`.
+bytes of `sys/boot.bin` must be `RFEE01`. The SHA-1 of `sys/main.dol` selects the
+revision. An image must also report the same revision in `dtk disc info`.
+
+Byte 7 (zero-based) of `sys/boot.bin` is not the disc revision. On a local Rev 1
+extract (Windows, 2026-12-14) it is 0, while `disc/header.bin` has 1. A byte higher
+than the executable's revision is still refused.
 
 | Revision | main.dol SHA-1 | Native assembly |
 | --- | --- | --- |
