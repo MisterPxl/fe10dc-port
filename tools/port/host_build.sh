@@ -3,8 +3,8 @@
 #   tools/port/host_build.sh [--sanitize] [--aurora DIR] [-j N]
 # --aurora DIR: P4 graphics build with Aurora (docs/port/P4_GFX.md), build dir build/port-gfx.
 # Build dir: build/port-host (build/port-host-san with --sanitize). The compiler output
-# (warnings) goes to <build>/build.log. Needs the MWCC build's asm split
-# (build/RFEE01/asm, from `python3 configure.py && ninja`) for the data generator.
+# (warnings) goes to <build>/build.log. Needs a verified RFEE01 split
+# from the platform build script or tools/port/rfee01.py.
 # Extra CMake arguments: $FE10_CMAKE_ARGS (e.g. FETCHCONTENT_SOURCE_DIR_<DEP>=... for offline builds).
 # Run: <build>/fe10_host [orig/RFEE01/files]
 set -e
@@ -23,7 +23,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ -d build/RFEE01/asm ] || { echo "build/RFEE01/asm missing: run python3 configure.py && ninja first"; exit 2; }
+python3 -I tools/port/rfee01.py --dtk build/tools/dtk
 mkdir -p "$BUILD"
 python3 -I tools/port/host_sources.py --out "$BUILD/sources.cmake" -j "$JOBS"
 cmake -S port -B "$BUILD" -G Ninja -DFE10_HOST=ON -DFE10_HOST_SOURCES_FILE="$PWD/$BUILD/sources.cmake" "-DFE10_AURORA_DIR=$AURORA" $FLAGS ${FE10_CMAKE_ARGS:-} >/dev/null

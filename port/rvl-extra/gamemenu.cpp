@@ -17,6 +17,9 @@
    Pages are lists of rows (fe10/gamemenu.h) built every frame by the code that owns the
    settings. */
 #include "fe10/gamemenu.h"
+#ifdef FE10_PRELAUNCH
+#include "fe10/prelaunch.hpp"
+#endif
 #include "fe10/input.h"
 #include "fe10/mods.h"
 #include "fe10/rewind.h"
@@ -561,6 +564,9 @@ void rowsSpeed(GRows& r) {
     fe10_rows_tempo(r);
 }
 void rowsMain(GRows& r);
+#ifdef FE10_PRELAUNCH
+void rowsLauncher(GRows& r);
+#endif
 void rowsControls(GRows& r);
 const Page kPages[] = {
     {"Mod Settings", rowsMain},
@@ -576,6 +582,9 @@ const Page kPages[] = {
     {"Button Bindings", fe10_rows_bindings},
     {"Touch", fe10_rows_touch},
     {"Saves", fe10_rows_saves},
+#ifdef FE10_PRELAUNCH
+    {"Return to launcher", rowsLauncher},
+#endif
 };
 constexpr int kNumPages = sizeof kPages / sizeof kPages[0];
 enum { P_MAIN = 0, P_BINDINGS = 10, P_SAVES = 12 };
@@ -593,10 +602,20 @@ float gLastMouseX = -1, gLastMouseY = -1;
 int gAnim;   /* frames since open (fade/slide in) */
 
 void go(int page) {
+#ifdef FE10_PRELAUNCH
+    if (page == kNumPages - 1) gSel[page] = 0;
+#endif
     gStack.push_back(gPage);
     gPage = page;
     sound("SFX_SYS_SELECT1");
 }
+#ifdef FE10_PRELAUNCH
+void rowsLauncher(GRows& r) {
+    r.push_back(grow_info("Unsaved progress will be lost.", true));
+    r.push_back(grow_action("Keep playing", [] { fe10_mods_menu_toggle(); }));
+    r.push_back(grow_action("End session and return", fe10_launcher_request));
+}
+#endif
 void rowsMain(GRows& r) {
     auto sec = [&](int p, const char* help) {
         GRow s;
@@ -622,6 +641,9 @@ void rowsMain(GRows& r) {
     sec(11, "On-screen touch controls.");
 #else
     if (fe10_touch_enabled()) sec(11, "On-screen touch controls.");
+#endif
+#ifdef FE10_PRELAUNCH
+    if (fe10_launcher_available()) sec(kNumPages - 1, "End this session and return to the launcher.");
 #endif
     r.push_back(grow_action("Advanced View", [] {
         gClassic = true;

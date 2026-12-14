@@ -1,0 +1,40 @@
+#ifndef FE10_SAVE_TRANSFER_HPP
+#define FE10_SAVE_TRANSFER_HPP
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace fe10::saves {
+
+struct Source {
+    std::string err;
+    std::string what;
+    std::filesystem::path path;
+    std::vector<uint8_t> dat;
+    std::vector<uint8_t> banner;
+    int rdSlot = -1;
+    std::vector<uint8_t> rdSave, rdSusp;
+
+    bool full() const { return !dat.empty(); }
+    const uint8_t* save(int slot) const;
+    const uint8_t* susp(int slot) const;
+    bool has(int slot) const;
+    std::string slotText(int slot) const;
+};
+
+std::string displayPath(const std::filesystem::path& path);
+Source readSource(std::filesystem::path path);
+Source localSaves();
+std::filesystem::path dolphinDat();
+
+// A leading '!' indicates a transfer error. An import returns an empty string on success.
+std::string exportAll(const std::filesystem::path& dst);
+std::string exportAllToNewFolder(const std::filesystem::path& parent);
+std::string exportSlot(int slot, std::filesystem::path dst, bool replace = true);
+std::string importSaves(const Source& source, int from, int to, std::string* backup = nullptr);
+std::string importSaves(const std::filesystem::path& path, int from, int to);
+
+} // namespace fe10::saves
+#endif

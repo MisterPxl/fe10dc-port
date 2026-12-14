@@ -6,7 +6,7 @@
 #         Windows ABI shims), then build the object libraries fe10_game_all, fe10_host_rt and
 #         fe10_host_sdk of port/CMakeLists.txt (everything fe10_host is made of, minus Aurora)
 #   gfx:  the same plus Aurora at the pinned commit with port/aurora-patches, so fe10_gfx and the
-#         Aurora libraries compile too
+#         Aurora libraries compile too. Link the standalone launcher to check UI dependencies.
 # Called by build.yml (Windows) and build-macos.yml. Playability and match with the original (ppcdiff, oracle) stay local checks.
 name: host-objects
 on:
@@ -98,12 +98,22 @@ jobs:
             args+=("-DFE10_AURORA_DIR=$ROOT/deps/aurora" "-DFE10_AURORA_FETCHCONTENT_DIR=$ROOT/build/ci-deps")
           fi
           cmake "${args[@]}"
-      - name: Build object libraries (no link)
+      - name: Build host objects and link the launcher for graphics builds
         run: |
           B="build/ci-${{ inputs.variant }}"
           targets="fe10_game_all fe10_host_rt fe10_host_sdk"
-          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx"; fi
+          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_launcher_tests fe10_mod_install_tests fe10_save_manager_tests"; fi
           ninja -C "$B" -k 0 $targets
+      - name: Test launcher settings, mods, saves and disc progress without a game
+        if: inputs.variant == 'gfx'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            # The mod catalog test links Aurora's real texture parser.
+            export PATH="$PWD/build/ci-deps/dawn_prebuilt-src/bin:$PWD/build/ci-deps/sdl3_prebuilt-src/bin:$PWD/build/ci-deps/png-build:$PWD/build/ci-deps/zlib-build:$PWD/build/ci-gfx/aurora/extern:$PATH"
+          fi
+          build/ci-gfx/fe10_launcher_tests
+          build/ci-gfx/fe10_mod_install_tests
+          build/ci-gfx/fe10_save_manager_tests
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -15,7 +15,7 @@ Verified on `win64`:
 - [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) (UCRT x86_64 — provides `clang`, `clang++`, `lld`, `llvm-objcopy`, `llvm-nm`, `libc++.dll`, `libunwind.dll`)
 - CMake (3.20+), Ninja, Python 3, Git
 - `dtk.exe` ([decomp-toolkit](https://github.com/encounter/decomp-toolkit)) — needed to split `main.dol` and optionally extract disc images
-- Your own US Rev 1 copy of *Fire Emblem: Radiant Dawn* (`RFEE01`, `main.dol` SHA-1 `d1b8deabfec5a96bf38945665ffe203867612c1c`)
+- Your own US copy of *Fire Emblem: Radiant Dawn* ([RFEE01 Rev 0 or 1](DISC_REVISIONS.md))
 
 ---
 
@@ -27,7 +27,7 @@ Verified on `win64`:
 
 `tools/windows/build.ps1` runs each step (skipping already-completed ones):
 1. Links/extracts the disc into `orig\RFEE01` and verifies `sys\main.dol` SHA-1.
-2. Splits `main.dol` with `dtk` into `build\RFEE01\asm`.
+2. Splits `main.dol` with `dtk` into `build\RFEE01\asm` (Rev 1) or `build\RFEE01-rev0\asm` (Rev 0).
 3. Clones Aurora at pinned commit `f77492f7` into `deps\aurora` and applies `port\aurora-patches\*.patch` (including `0007-mingw-compat.patch`).
 4. Runs `tools\port\host_sources.py` to generate `build\port-host\sources.cmake` and shadowed Win64 ABI headers/sources (`tools\port\win64_abi.py`).
 5. Configures and builds `build\port-gfx\fe10_host.exe` with LLVM-MinGW + Ninja.
@@ -513,3 +513,21 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
   Found on the way: the count of rewinds used in a chapter was saved only the first time on Windows, where `rename()` does not replace a
   file; a restart gave the uses back. Fixed and checked: two rewinds leave 2 in `rewind_uses.txt`, 1 before.
 - [ ] **macOS regression check**: verify `tools/macos/build.sh` and `tools/port/ppcheck.py` remain 100% green before opening an upstream PR to `Cenzo239/fe10dc-port`.
+
+### Phase 2 launcher validation still required
+
+The graphics CI job links the standalone launcher and runs the settings/catalog,
+ZIP/folder and scratch-NAND suites. A green build alone does not establish D3D12
+or native dialog behavior. On a packaged x64 build, use a fresh test profile and
+a separate NAND directory. Check the following before closing the Windows items.
+
+1. Select the local RFEE01 tree. Drop a folder and a ZIP from Explorer, cancel one
+   installation, then install it. Drag a row, change a variant and verify the order
+   survives Play and **F1 → Return to launcher**.
+2. Export a slot and all saves into a temporary directory. Cancel an import, then
+   import into a different scratch slot and verify the backup. Repeat Play, minimize,
+   restore, return and finally close the game window.
+3. Compare a cold run with no cache, a fresh run packaged with `-PipelineCache` and
+   a warm run. Set `FE10_APP=1` for these measurements to isolate the cache under
+   `FE10_USER_DIR/cache`. Record `FE10_TRACE_PIPELINES=1` counters at the same frames
+   using the [Metal measurement protocol](MAC_APP.md#cold-pipeline-precompilation).

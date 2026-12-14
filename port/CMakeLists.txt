@@ -249,7 +249,11 @@ if(FE10_HOST)
     set(AURORA_ENABLE_DVD OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_CARD OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_THP ON CACHE BOOL "" FORCE)   # movies: rvl-extra/thp_host.cpp
-    set(AURORA_ENABLE_RMLUI OFF CACHE BOOL "" FORCE)
+    if(IOS)
+      set(AURORA_ENABLE_RMLUI OFF CACHE BOOL "" FORCE)
+    else()
+      set(AURORA_ENABLE_RMLUI ON CACHE BOOL "" FORCE)
+    endif()
     set(AURORA_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(AURORA_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
     if(WIN32)
@@ -268,12 +272,68 @@ if(FE10_HOST)
     if(FE10_AURORA_FETCHCONTENT_DIR)
       set(FETCHCONTENT_BASE_DIR "${_fe10_saved_fc_base}" CACHE PATH "" FORCE)
     endif()
-    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp)
+    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp rvl-extra/save_transfer.cpp)
     set_target_properties(fe10_gfx PROPERTIES CXX_STANDARD 20)
     target_compile_options(fe10_gfx PRIVATE ${FE10_COMMON} -fno-rtti)
     target_include_directories(fe10_gfx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(fe10_gfx PRIVATE aurora::gx aurora::thp aurora::vi aurora::mtx aurora::kpad aurora::wpad aurora::pad aurora::core)
     target_compile_definitions(fe10_host_rt PRIVATE FE10_AURORA=1)
+    if(AURORA_ENABLE_RMLUI AND (APPLE OR WIN32))
+      # Embed the document and theme so packaged launches do not depend on the cwd.
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ui/theme.rcss ui/prelaunch.rml)
+      file(READ ui/theme.rcss FE10_THEME)
+      file(READ ui/prelaunch.rml FE10_HOME)
+      string(CONFIGURE "${FE10_HOME}" FE10_HOME)
+      configure_file(ui/prelaunch_rml.hpp.in prelaunch_rml.hpp @ONLY)
+      add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/mod_manager.cpp ui/mod_install.cpp ui/save_manager.cpp)
+      set_target_properties(fe10_ui PROPERTIES CXX_STANDARD 20)
+      target_compile_options(fe10_ui PRIVATE ${FE10_COMMON} -fno-rtti)
+      target_include_directories(fe10_ui PRIVATE include ${CMAKE_CURRENT_BINARY_DIR})
+      target_link_libraries(fe10_ui PRIVATE aurora::core ZLIB::ZLIB)
+      target_compile_definitions(fe10_host_rt PRIVATE FE10_PRELAUNCH=1)
+      target_compile_definitions(fe10_gfx PRIVATE FE10_PRELAUNCH=1)
+      set(launcher_saves rvl-extra/save_transfer.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
+      add_executable(fe10_launcher EXCLUDE_FROM_ALL ${launcher_saves} ui/preview.cpp rvl-extra/settings.cpp
+                     rvl-extra/gamesetup.cpp $<TARGET_OBJECTS:fe10_ui>)
+      # No game, GPU, SDL window or external test framework required.
+      add_executable(fe10_launcher_tests EXCLUDE_FROM_ALL ui/launcher_tests.cpp ui/mod_manager.cpp rvl-extra/settings.cpp)
+      target_link_libraries(fe10_launcher_tests PRIVATE aurora::gx aurora::vi aurora::core)
+      add_executable(fe10_mod_install_tests EXCLUDE_FROM_ALL ui/mod_install_tests.cpp ui/mod_install.cpp)
+      target_include_directories(fe10_mod_install_tests PRIVATE include)
+      target_compile_features(fe10_mod_install_tests PRIVATE cxx_std_20)
+      target_link_libraries(fe10_mod_install_tests PRIVATE ZLIB::ZLIB)
+      target_include_directories(fe10_launcher_tests PRIVATE include)
+      target_compile_features(fe10_launcher_tests PRIVATE cxx_std_20)
+      add_executable(fe10_save_manager_tests EXCLUDE_FROM_ALL ui/save_manager_tests.cpp
+                     rvl-extra/settings.cpp ${launcher_saves})
+      target_include_directories(fe10_save_manager_tests PRIVATE include)
+      target_compile_features(fe10_save_manager_tests PRIVATE cxx_std_20)
+      target_include_directories(fe10_launcher PRIVATE include)
+      target_compile_features(fe10_launcher PRIVATE cxx_std_20)
+      target_link_libraries(fe10_launcher PRIVATE aurora::gx aurora::vi aurora::core ZLIB::ZLIB)
+      # The standalone preview skips the game's DOL split, which normally
+      # installs dtk. Stage the same disc reader beside the preview executable.
+      set(launcher_dtk "${CMAKE_CURRENT_BINARY_DIR}/dtk${CMAKE_EXECUTABLE_SUFFIX}")
+      set(build_dtk "${FE10_ROOT}/build/tools/dtk${CMAKE_EXECUTABLE_SUFFIX}")
+      if(EXISTS "${build_dtk}")
+        add_custom_command(OUTPUT "${launcher_dtk}"
+          COMMAND ${CMAKE_COMMAND} -E copy "${build_dtk}" "${launcher_dtk}"
+          DEPENDS "${build_dtk}" VERBATIM)
+      else()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FE10_ROOT}/configure.py")
+        file(STRINGS "${FE10_ROOT}/configure.py" dtk_version REGEX "^config[.]dtk_tag = ")
+        string(REGEX MATCH "v[0-9.]+" dtk_tag "${dtk_version}")
+        add_custom_command(OUTPUT "${launcher_dtk}"
+          COMMAND ${Python3_EXECUTABLE} "${FE10_ROOT}/tools/download_tool.py" dtk "${launcher_dtk}.tmp" --tag "${dtk_tag}"
+          COMMAND ${CMAKE_COMMAND} -E rename "${launcher_dtk}.tmp" "${launcher_dtk}"
+          DEPENDS "${FE10_ROOT}/tools/download_tool.py" VERBATIM)
+      endif()
+      add_custom_target(fe10_launcher_dtk DEPENDS "${launcher_dtk}")
+      add_dependencies(fe10_launcher fe10_launcher_dtk)
+      if(APPLE)
+        target_link_libraries(fe10_launcher PRIVATE "-framework CoreFoundation")
+      endif()
+    endif()
     if(IOS)
       target_compile_definitions(fe10_gfx PRIVATE FE10_IOS=1)
       target_link_libraries(fe10_host_rt PRIVATE ${AURORA_SDL3_TARGET})
@@ -286,6 +346,16 @@ if(FE10_HOST)
       set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:aurora_gx> $<TARGET_FILE:aurora_thp> $<TARGET_FILE:aurora_vi> $<TARGET_FILE:aurora_mtx> $<TARGET_FILE:aurora_kpad> $<TARGET_FILE:aurora_wpad> $<TARGET_FILE:aurora_pad> $<TARGET_FILE:aurora_core> $<TARGET_FILE:imgui>
           $<TARGET_FILE:${AURORA_SDL3_TARGET}>)   # touch.cpp / iOS main call SDL directly
     endif()
+    if(TARGET fe10_ui)
+      list(APPEND FE10_GFX_OBJECTS $<TARGET_OBJECTS:fe10_ui>)
+      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:rmlui_core>)
+      # On Windows scan the import library, not the DLL, for host symbols.
+      if(WIN32)
+        list(APPEND FE10_EXTERN_LIBS $<TARGET_LINKER_FILE:ZLIB::ZLIB>)
+      else()
+        list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:ZLIB::ZLIB>)
+      endif()
+    endif()
   endif()
 
   if(WIN32)
@@ -297,6 +367,15 @@ if(FE10_HOST)
   endif()
 
   set(HGEN ${CMAKE_CURRENT_BINARY_DIR}/hostgen)
+  # A different extract may have older timestamps. Key the generated tables
+  # on DOL contents when configuring a native build. Object-only CI has no disc.
+  set(FE10_DOL "${FE10_ROOT}/orig/RFEE01/sys/main.dol")
+  if(EXISTS "${FE10_DOL}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FE10_DOL}")
+    file(SHA1 "${FE10_DOL}" FE10_DOL_HASH)
+    file(GENERATE OUTPUT ${HGEN}/disc.sha1 CONTENT "${FE10_DOL_HASH}")
+    set(FE10_DISC_DEPS ${HGEN}/disc.sha1 "${FE10_DOL}")
+  endif()
   file(GENERATE OUTPUT ${HGEN}/game_objects.txt CONTENT "$<JOIN:$<TARGET_OBJECTS:fe10_game_all>,\n>\n")
   set(FE10_LINK_ENV)
   if(NOT "${FE10_WIN_BASE}" STREQUAL "")
@@ -329,7 +408,10 @@ if(FE10_HOST)
             ${FE10_EXTERN_LIBS}
     DEPENDS $<TARGET_OBJECTS:fe10_game_all> $<TARGET_OBJECTS:fe10_host_rt> $<TARGET_OBJECTS:fe10_host_sdk>
             ${FE10_GFX_OBJECTS}
-            ${HGEN}/game_objects.txt
+            ${HGEN}/game_objects.txt ${FE10_DISC_DEPS}
+            ${FE10_ROOT}/tools/port/rfee01.py
+            ${FE10_ROOT}/config/RFEE01/config.yml ${FE10_ROOT}/config/RFEE01/splits.txt
+            ${FE10_ROOT}/config/RFEE01/symbols.txt
             ${FE10_ROOT}/tools/port/host_link.py ${FE10_ROOT}/tools/port/gen_data.py
             ${FE10_ROOT}/tools/port/wii_data.txt ${FE10_ROOT}/tools/port/wii_pools.txt
     COMMAND_EXPAND_LISTS
@@ -341,6 +423,9 @@ if(FE10_HOST)
 
   add_executable(fe10_host $<TARGET_OBJECTS:fe10_host_rt> $<TARGET_OBJECTS:fe10_host_sdk>
                  $<TARGET_OBJECTS:fe10_host_gen> ${FE10_GFX_OBJECTS})
+  if(TARGET fe10_ui)
+    target_link_libraries(fe10_host PRIVATE ZLIB::ZLIB)
+  endif()
   if(APPLE)
     # P4 audio output (snd_output.cpp): CoreAudio output unit
     target_link_libraries(fe10_host PRIVATE "-framework AudioToolbox" "-framework CoreFoundation")

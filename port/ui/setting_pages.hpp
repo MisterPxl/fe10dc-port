@@ -1,0 +1,119 @@
+#pragma once
+
+#include <vector>
+
+namespace fe10::ui {
+
+struct Choice {
+    const char* value;
+    const char* label;
+};
+
+struct Option {
+    const char* key;
+    const char* label;
+    const char* hint;
+    std::vector<Choice> choices;
+    int defaultIndex = 0;
+};
+
+struct Page {
+    const char* title;
+    std::vector<Option> options;
+};
+
+// Match the runtime defaults. Keep numeric steps in ascending order.
+inline const std::vector<Page> pages = {
+    {"Graphics", {
+        {"graphics.resolution", "Internal resolution", "Higher scales sharpen 3D rendering and cost GPU time.",
+         {{"window", "Window"}, {"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"6", "6x"}, {"8", "8x"}}},
+        {"graphics.aspect", "Aspect ratio", "16:9 uses the game's widescreen mode when play begins.",
+         {{"16:9", "16:9"}, {"4:3", "4:3"}, {"stretch", "Fill window"}}},
+        {"graphics.fullscreen", "Start in fullscreen", "Takes effect the next time you open the app.",
+         {{"on", "On"}, {"off", "Off"}}},
+        {"graphics.msaa", "Anti-aliasing", "Smooths jagged model edges. Restart the app to apply.",
+         {{"1", "Off"}, {"4", "4x MSAA"}}},
+        {"graphics.anisotropy", "Texture filtering", "Sharpens textures at shallow angles. Restart the app to apply.",
+         {{"1", "Bilinear"}, {"4", "4x anisotropic"}, {"16", "16x anisotropic"}}, 2},
+        {"graphics.vsync", "VSync", "Reduces screen tearing. Turbo temporarily disables it.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"map.battle_models_on_map", "Battle models on the map", "Use detailed battle models on the map when play begins.",
+         {{"on", "On"}, {"off", "Off"}}},
+    }},
+    {"Audio", {
+        {"audio.volume", "Master volume", "Adjust the overall volume of music, effects, and dialogue.",
+         {{"0", "0%"}, {"10", "10%"}, {"20", "20%"}, {"30", "30%"}, {"40", "40%"},
+          {"50", "50%"}, {"60", "60%"}, {"70", "70%"}, {"80", "80%"}, {"90", "90%"}, {"100", "100%"}}, 10},
+        {"audio.mute", "Mute audio", "Silence the game while keeping your master volume setting.",
+         {{"off", "Off"}, {"on", "On"}}},
+    }},
+    {"Speed", {
+        {"speed.map", "Units on the map", "Fast makes units always move at the game's faster speed.",
+         {{"original", "Game option"}, {"fast", "Fast"}}},
+        {"speed.battle", "Battle scenes", "Sets the speed of full battle scenes outside dialogue.",
+         {{"1", "1x"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}},
+        {"speed.enemy", "Enemy and allied phases", "Sets the speed of other armies' turns, including their battles.",
+         {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"5", "5x"}}},
+        {"speed.enemy_button", "Confirm changes enemy speed", "Cycle speeds with Confirm during another army's turn.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"speed.windows", "EXP and level-ups", "Sets the speed of the EXP bar and the level-up window.",
+         {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}}},
+        {"speed.turbo_factor", "Turbo speed", "Max runs as fast as your computer can go and mutes audio.",
+         {{"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"max", "Max"}}, 2},
+        {"speed.turbo_mode", "Turbo activation", "Hold the turbo button or press it to toggle turbo.",
+         {{"hold", "Hold"}, {"toggle", "Toggle"}}},
+    }},
+    {"Gameplay", {
+        {"battle.anims", "Battle animations", "Map only shows short map animations. Off shows the result.",
+         {{"game", "Game option"}, {"map", "Map only"}, {"off", "Off"}}},
+        {"text.instant", "Instant text", "Show the entire dialogue page at once.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"text.auto", "Auto-advance dialogue", "Advance pages after a reading pause based on page length.",
+         {{"off", "Off"}, {"slow", "Slow"}, {"normal", "Normal"}, {"fast", "Fast"}}},
+        {"text.skip_read", "Skip read dialogue", "Skip conversations you have already seen in full.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"rules.levelups", "Level-up growth", "Choose random rolls, fixed growth, or maximum gains.",
+         {{"original", "Random"}, {"fixed", "Fixed"}, {"max", "Maximum"}}},
+        {"rules.unlock_hard", "Unlock Hard on new game", "Make Hard difficulty available when starting a new game.",
+         {{"on", "On"}, {"off", "Off"}}},
+        {"ui.prep_portraits", "Portraits in base panels", "Use portraits in the base Items and Skills panels.",
+         {{"on", "On"}, {"off", "Off"}}},
+    }},
+    {"Map", {
+        {"map.danger_zone", "Danger zone", "Show tiles enemies can attack on their next turn.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"map.danger_color", "Danger zone colour", "Set the colour used for the combined enemy attack range.",
+         {{"yellow", "Yellow"}, {"green", "Green"}, {"pink", "Pink"}, {"white", "White"}, {"original", "Orange"}}},
+        {"map.hidden_items", "Show hidden items", "Mark tiles with buried treasure.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"map.treasure_sure", "Always find treasure", "Guarantee that a unit waiting on buried treasure finds it.",
+         {{"off", "Off"}, {"on", "On"}}},
+    }},
+    {"Rewind", {
+        {"rewind.enabled", "Enable rewind", "Undo actions during the player phase, including previous turns.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"rewind.per_chapter", "Uses per chapter", "Set how often you can rewind in a chapter.",
+         {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}, {"6", "6"},
+          {"7", "7"}, {"8", "8"}, {"9", "9"}, {"10", "10"}, {"0", "Unlimited"}}, 2},
+        {"rewind.rng", "Random rolls after rewind", "Choose Keep to repeat the same rolls for the same actions.",
+         {{"new", "Reroll"}, {"same", "Keep"}}},
+        {"rewind.gameover", "Rewind on Game Over", "Rewind one step when a lord falls if you have uses left.",
+         {{"on", "On"}, {"off", "Off"}}},
+    }},
+    {"Textures", {
+        {"textures.portraits", "Portraits", "Use installed HD portraits for character artwork.",
+         {{"hd", "HD"}, {"original", "Original"}}},
+        {"textures.illustrations", "Illustrations", "Use installed HD illustrations for story artwork.",
+         {{"hd", "HD"}, {"original", "Original"}}},
+        {"textures.fonts", "Fonts", "Use installed high-resolution font sheets.",
+         {{"hd", "HD"}, {"original", "Original"}}},
+        {"textures.other", "Maps, models and effects", "Use installed HD textures for maps, menus, models and effects.",
+         {{"hd", "HD"}, {"original", "Original"}}},
+        {"textures.icons", "Icons", "Use installed replacements for item, weapon, skill and affinity icons.",
+         {{"hd", "HD"}, {"original", "Original"}}},
+        {"textures.labels", "Image labels", "Use installed replacements for labels drawn as pictures.",
+         {{"hd", "HD"}, {"original", "Original"}}},
+    }},
+};
+
+} // namespace fe10::ui

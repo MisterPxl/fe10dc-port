@@ -1,0 +1,210 @@
+#include "mod_install.hpp"
+
+#include "fe10/mods.h"
+
+#include <zlib.h>
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string_view>
+#include <vector>
+
+namespace fs = std::filesystem;
+using fe10::ui::installMod;
+
+static std::string modsDir;
+extern "C" const char* fe10_mods_dir() { return modsDir.c_str(); }
+
+#define CHECK(condition) do { if (!(condition)) { \
+    std::fprintf(stderr, "Mod install test failed on line %d: %s\n", __LINE__, #condition); \
+    return false; \
+} } while (false)
+
+static void write(const fs::path& path, std::string_view contents) {
+    std::ofstream(path, std::ios::binary).write(contents.data(), contents.size());
+}
+
+static std::string read(const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+static std::string pathArgument(const fs::path& path) {
+    const auto bytes = path.u8string();
+    return {bytes.begin(), bytes.end()};
+}
+
+static void word(std::string& bytes, uint16_t value) {
+    bytes += char(value & 255);
+    bytes += char(value >> 8);
+}
+
+static void dword(std::string& bytes, uint32_t value) {
+    word(bytes, uint16_t(value));
+    word(bytes, uint16_t(value >> 16));
+}
+
+struct Entry {
+    std::string_view name, contents;
+    uint32_t attributes = 0;
+    bool deflate = false;
+    bool descriptor = false;
+    bool badCrc = false;
+    std::string_view localName{};
+};
+
+static bool makeZip(const fs::path& path, const std::vector<Entry>& entries) {
+    std::string payload, index;
+    for (const auto& entry : entries) {
+        const auto start = uint32_t(payload.size());
+        auto contents = std::string(entry.contents);
+        auto crc = uint32_t(crc32(0, reinterpret_cast<const Bytef*>(contents.data()), contents.size()));
+        if (entry.badCrc) crc ^= 1;
+        if (entry.deflate) {
+            z_stream stream{};
+            CHECK(deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8,
+                               Z_DEFAULT_STRATEGY) == Z_OK);
+            std::string compressed(deflateBound(&stream, contents.size()), '\0');
+            stream.next_in = reinterpret_cast<Bytef*>(contents.data());
+            stream.avail_in = contents.size();
+            stream.next_out = reinterpret_cast<Bytef*>(compressed.data());
+            stream.avail_out = compressed.size();
+            const auto result = deflate(&stream, Z_FINISH);
+            compressed.resize(stream.total_out);
+            deflateEnd(&stream);
+            CHECK(result == Z_STREAM_END);
+            contents = std::move(compressed);
+        }
+
+        const auto localName = entry.localName.empty() ? entry.name : entry.localName;
+        const unsigned flags = entry.descriptor ? 8 : 0;
+        const unsigned method = entry.deflate ? 8 : 0;
+        dword(payload, 0x04034b50);
+        word(payload, 20);
+        word(payload, flags);
+        word(payload, method);
+        dword(payload, 0);
+        dword(payload, entry.descriptor ? 0 : crc);
+        dword(payload, entry.descriptor ? 0 : contents.size());
+        dword(payload, entry.descriptor ? 0 : entry.contents.size());
+        word(payload, localName.size());
+        word(payload, 0);
+        payload += localName;
+        payload += contents;
+        if (entry.descriptor) {
+            dword(payload, 0x08074b50);
+            dword(payload, crc);
+            dword(payload, contents.size());
+            dword(payload, entry.contents.size());
+        }
+
+        dword(index, 0x02014b50);
+        word(index, 0x0314);
+        word(index, 20);
+        word(index, flags);
+        word(index, method);
+        dword(index, 0);
+        dword(index, crc);
+        dword(index, contents.size());
+        dword(index, entry.contents.size());
+        word(index, entry.name.size());
+        index.append(8, '\0');
+        dword(index, entry.attributes);
+        dword(index, start);
+        index += entry.name;
+    }
+
+    const auto indexStart = uint32_t(payload.size());
+    payload += index;
+    dword(payload, 0x06054b50);
+    dword(payload, 0);
+    word(payload, entries.size());
+    word(payload, entries.size());
+    dword(payload, index.size());
+    dword(payload, indexStart);
+    word(payload, 7);
+    payload += "comment";
+    write(path, payload);
+    return true;
+}
+
+static bool testInstall(const fs::path& sandbox) {
+    const auto mods = fs::path(modsDir);
+    const auto folder = sandbox / "Folder Mod";
+    fs::create_directories(folder / "Style A/files");
+    write(folder / "mod.ini", "[mod]\r\nname = Folder display name\r\nvariants = Style A");
+    write(folder / "Style A/files/payload.bin", "overlay");
+    CHECK(installMod(pathArgument(folder) + "/").empty());
+    CHECK(read(mods / "Folder-Mod/mod.ini") == read(folder / "mod.ini"));
+    CHECK(read(mods / "Folder-Mod/Style A/files/payload.bin") == "overlay");
+    write(folder / "Style A/files/payload.bin", "updated bytes");
+    CHECK(!installMod(pathArgument(folder)).empty());
+    CHECK(read(mods / "Folder-Mod/Style A/files/payload.bin") == "overlay");
+    CHECK(!installMod(pathArgument(sandbox)).empty());
+
+    const auto zip = sandbox / fs::path(u8"Über CRC.ZIP");
+    // More than one input and output chunk, with readily reproducible data.
+    std::string data(300000, '\0');
+    uint32_t bits = 1;
+    for (auto& ch : data) {
+        bits = bits * 1664525u + 1013904223u;
+        ch = char(bits >> 24);
+    }
+    CHECK(makeZip(zip, {{"__MACOSX/._wrapped", "metadata"}, {"wrapped/", "", 0x10, true},
+                        {"wrapped/mod.ini", "[mod]\nname = Wrapped\n"},
+                        {"wrapped/textures/payload.png", data, 0, true, true},
+                        {"wrapped/README", "hello"}}));
+    CHECK(installMod(pathArgument(zip)).empty());
+    CHECK(read(mods / "wrapped/textures/payload.png") == data);
+    CHECK(read(mods / "wrapped/README") == "hello");
+    CHECK(!fs::exists(mods / "wrapped/__MACOSX"));
+
+    const auto bad = sandbox / "broken.zip";
+    const auto reject = [&](const Entry& entry) {
+        return makeZip(bad, {{"mod.ini", "[mod]\nname = Test\n"}, entry}) &&
+               !installMod(pathArgument(bad)).empty() && !fs::exists(mods / "broken");
+    };
+    for (auto name : {"../escaped", "/escape", "files\\..\\escaped", "C:/escaped",
+                      "files/COM1.bin", "files/payload:stream", "files//payload", "files/sub/..",
+                      "MOD.INI"}) {
+        CHECK(reject({name, "payload"}));
+    }
+    CHECK(reject({"files/link", "../escaped", 0120777u << 16}));
+    CHECK(reject({"files/bad-crc", "damage", 0, true, false, true}));
+    CHECK(reject({"good-name", "payload", 0, false, false, false, "../escape"}));
+    CHECK(!fs::exists(mods / "escaped"));
+    CHECK(!fs::exists(sandbox / "escaped"));
+    CHECK(makeZip(bad, {{"mod.ini", "[mod]\nvariants = Good, ../unsafe\n"}}));
+    CHECK(!installMod(pathArgument(bad)).empty());
+    CHECK(makeZip(bad, {{"readme", "no mod.ini here"}}));
+    CHECK(!installMod(pathArgument(bad)).empty());
+
+    const auto linked = sandbox / "linked";
+    fs::create_directory(linked);
+    write(linked / "mod.ini", "[mod]\n");
+    std::error_code ec;
+    fs::create_symlink(folder / "mod.ini", linked / "link", ec);
+    if (!ec) CHECK(!installMod(pathArgument(linked)).empty());
+#ifndef _WIN32
+    CHECK(!ec);
+#endif
+
+    CHECK(std::distance(fs::directory_iterator(mods), fs::directory_iterator()) == 2);
+    return true;
+}
+
+int main() {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto sandbox = fs::temp_directory_path() / ("fe10-mod-install-" + std::to_string(stamp));
+    if (!fs::create_directory(sandbox)) return 1;
+    modsDir = (sandbox / "mods").string();
+    const bool ok = testInstall(sandbox);
+    fs::remove_all(sandbox);
+    if (!ok) return 1;
+    std::puts("Mod folder and ZIP installation tests passed.");
+    return 0;
+}

@@ -1,0 +1,48 @@
+<rml>
+<head>
+    <title>Radiant Dawn</title>
+    <style>
+${FE10_THEME}
+    </style>
+</head>
+<body>
+    <div id="sky">
+        <div id="frame"></div>
+        <div id="menu">
+            <div id="series">FIRE EMBLEM</div>
+            <div id="title">Radiant Dawn</div>
+            <div id="rule"><div id="star"></div></div>
+            <div id="status"></div>
+            <div id="progress" class="hidden"><div id="fill"></div></div>
+            <div id="actions">
+                <button id="play">Play</button>
+                <button id="image">Choose disc image</button>
+                <button id="folder">Use extracted folder</button>
+                <button id="settings">Settings</button>
+                <button id="mods">Mods</button>
+                <button id="saves">Saves</button>
+                <button id="quit">Quit</button>
+            </div>
+        </div>
+        <div id="preferences" class="hidden">
+            <div id="heading">Settings</div>
+            <div id="tabs"></div>
+            <div id="rows"></div>
+            <div id="hint"></div>
+            <div id="footer">
+                <button id="save">Save and return</button>
+                <button id="reset">Reset tab</button>
+                <button id="cancel">Cancel</button>
+            </div>
+            <div id="shortcuts">Tab to switch tabs &#160; &#183; &#160; Left and Right to change &#160; &#183; &#160; Esc to cancel</div>
+        </div>
+        <div id="manager" class="hidden">
+            <div id="manager-title"></div>
+            <div id="manager-notice"></div>
+            <div id="manager-content"></div>
+            <button id="manager-back">Back</button>
+        </div>
+        <div id="pipelines" class="hidden"></div>
+    </div>
+</body>
+</rml>

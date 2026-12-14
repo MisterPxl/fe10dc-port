@@ -1,0 +1,5 @@
+#pragma once
+
+namespace fe10::ui {
+constexpr char homeDocument[] = R"FE10(@FE10_HOME@)FE10";
+}

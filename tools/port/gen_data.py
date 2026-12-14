@@ -632,9 +632,18 @@ class HostGen:
     def __init__(self, defined, undefined, root=ROOT, version='RFEE01'):
         self.defined = set(defined)
         self.undefined = set(undefined)
-        self.asm = parse_asm_objects(asm_dir(root, version), typed=True)
+        import rfee01
+        dol = os.path.join(root, 'orig', version, 'sys', 'main.dol')
+        self.rev0 = version == 'RFEE01' and rfee01.revision(dol) == 0
+        directory = os.path.join(root, rfee01.SPLIT, 'asm') if self.rev0 else asm_dir(root, version)
+        if not os.path.isdir(directory):
+            raise SystemExit(f'Missing DOL split: {directory}. Run the platform build script first.')
+        self.asm = parse_asm_objects(directory, typed=True)
         self.syms = load_symbols(os.path.join(root, 'config', version, 'symbols.txt'))
-        self.rd = dol_reader(os.path.join(root, 'orig', version, 'sys', 'main.dol'))
+        self.physical = rfee01.physical if self.rev0 else lambda address: address
+        self.canonical = rfee01.canonical if self.rev0 else lambda address: address
+        read_dol = dol_reader(dol)
+        self.rd = lambda address, size: read_dol(self.physical(address), size)
         self.tiny = {}   # Wii address -> return value (None: void) of merged tiny functions
         self.libname, self.libsrc = {}, {}
         for src, v in json.load(open(os.path.join(root, 'lib', 'map.json')))['sources'].items():
@@ -675,7 +684,8 @@ class HostGen:
                 a = self.addr_of(t)
                 if not add or a is None or not self.is_func(t):
                     return []
-                w = (a + add) & 0xFFFFFFFF
+                # Recover the exact word dtk misidentified as a pointer.
+                w = (self.physical(a) + add) & 0xFFFFFFFF
                 fixed.append((pos, w))
             else:
                 w = struct.unpack('>I', bytes(blob[pos:pos + 4]))[0]
@@ -742,7 +752,7 @@ class HostGen:
                 t, add = v
                 if isinstance(add, str):      # .rel sym, .L_addr
                     ta = self.addr_of(t)
-                    add = int(add[3:], 16) - ta if ta is not None else 0
+                    add = int(add[3:], 16) - self.physical(ta) if ta is not None else 0
                 relocs[len(blob)] = (t, add)
                 blob += b'\0\0\0\0'
             else:
@@ -765,6 +775,10 @@ class HostGen:
                 self.warns.append('%s: taken from main.dol without relocations' % n)
             return
         blob, relocs = self.flatten(o)
+        # In Rev 0 dtk treats words in two string pools and an RGBA table
+        # as pointers into functions. These objects contain only raw data.
+        if self.rev0 and n in ('lbl_803674B4', 'lbl_80367AF0', 'lbl_803680E8'):
+            blob, relocs = self.rd(self.syms[n][1], len(blob)), {}
         e['size'] = len(blob)
         e['blob'], e['relocs'] = blob, relocs
         if sec in BSS_SECS:
@@ -1118,6 +1132,7 @@ class HostGen:
                 v = struct.unpack('>I', w)[0] if w else 0
                 if v == 0:
                     break
+                v = self.canonical(v)
                 fn = self.faddr.get(v, 'fn_%08X' % v)
                 (ctors if GAME_TEXT[0] <= v < GAME_TEXT[1] else ctors_lib).append(fn)
                 a += 4

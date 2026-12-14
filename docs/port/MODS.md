@@ -45,6 +45,35 @@ hd-textures = on        ; one line per mod folder, default on
 
 Unknown keys survive a save, so older and newer builds can share the file.
 
+## Launcher mod manager
+
+The launcher's **Mods** screen reads the same installed folders and `mod.ini` files
+as the game. It uses `name`, `description`, `default`, and the ordered `variants` and
+`labels` lists. Variant choices use the folder name in `settings.ini`, so changing a
+display label keeps the existing selection.
+
+Drop one folder or ZIP on the home or Mods screen and choose **Install**.
+The package must contain a root `mod.ini`, optionally inside one enclosing folder.
+The installer accepts stored and deflated single-volume ZIP32 archives, checks CRCs,
+rejects links and unsafe paths, and stages files before publishing a new folder.
+An existing mod with the same folder ID is never overwritten. For a raw Dolphin
+texture pack without a manifest, use the separate in-game installer below.
+
+Drag a row by its handle or use **Move up** and **Move down** to set priority. Once a
+custom order is saved, higher rows take precedence for both disc files and texture
+replacements with the same source key. Mods installed later start below the saved list.
+Until the first reorder, the game keeps its existing defaults. A higher `mod.ini`
+`priority` wins for textures, and later folder names alphabetically win for disc files.
+The launcher initially lists mods in texture priority order.
+
+The conflict count covers matching disc paths and matching Aurora replacement keys across
+enabled mods, using each mod's selected variant and active texture categories. Disc paths
+are compared case-insensitively for ASCII letters. A disc match indicates that the packs
+contain the same path under `files/`; only paths in the selected disc's FST can be replaced.
+Texture counts include different filename extensions that resolve to the same replacement
+key. The count describes exact replacement keys, including identical wildcard keys.
+Disc file changes are applied at game startup.
+
 ## Adding texture packs (texpack.cpp, 2026-11-28)
 
 Mod menu "Mods": **Add texture pack...** (osascript Folder/ZIP dialog, then
@@ -332,8 +361,8 @@ otherwise it generates stubs for the ImGui symbols and the link fails with dupli
 
 `dvd_rvl.cpp` now serves `<user dir>/mods/<mod>/files/<disc path>` instead of the disc file
 for every enabled mod (FST entry number kept, length taken from the new file; applied at
-DVDInit, so it needs a restart; later mods alphabetically win). `settings.cpp` moved into
-`fe10_host_rt` for that.
+DVDInit, so it needs a restart). The launcher order governs overlapping replacements.
+Without a saved order, later mod folder names alphabetically win.
 
 `tools/mods/font_build.py FONT.cms MODDIR VECTOR_FONT [--latin VECTOR_FONT]` builds a complete
 replacement font: new glyph boxes that fit the vector glyphs (the original boxes are cut tight

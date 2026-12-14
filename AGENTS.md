@@ -8,7 +8,7 @@ Later explicit instructions from the user take precedence over both.
 
 [MisterPxl/fe10dc-port](https://github.com/MisterPxl/fe10dc-port) is a fork of
 [Cenzo239/fe10dc-port](https://github.com/Cenzo239/fe10dc-port), the native PC port of
-*Fire Emblem: Radiant Dawn* (Wii, `RFEE01`, revision 1). The game code comes from the
+*Fire Emblem: Radiant Dawn* (Wii, `RFEE01`, revision 0 or 1). The game code comes from the
 [Radiant Dawn decompilation](https://github.com/Cenzo239/radiant-dawn-decomp), is compiled with
 clang and linked into one native program (`fe10_host`), on top of Aurora (GX on WebGPU) and SDL3.
 
@@ -53,7 +53,7 @@ infrastructure ahead of time.
 
 - **Bring your own game.** The repository carries source code only: no disc image, `main.dol`,
   extracted files, generated tables, saves or prebuilt app. The build checks the user's own
-  `RFEE01` revision 1 (`main.dol` SHA-1 `d1b8deabfec5a96bf38945665ffe203867612c1c`).
+  `RFEE01` revision 0 or 1 against the [expected executable hashes](docs/port/DISC_REVISIONS.md).
   The local disc extract goes in `orig/RFEE01/`, which is ignored.
 - **Console-compatible saves.** Save files keep the console's bytes, order and endianness, and
   the port imports existing saves from Dolphin and the Wii (see `docs/port/SAVE.md`,

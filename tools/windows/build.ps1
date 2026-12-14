@@ -8,8 +8,8 @@ One-step Windows x64 build of the native Fire Emblem: Radiant Dawn PC port.
 
 .DESCRIPTION
 Steps (each skipped when already present):
-  1. Verify orig\RFEE01\sys\main.dol (US Rev 1 SHA-1: d1b8deabfec5a96bf38945665ffe203867612c1c).
-  2. Split main.dol with dtk (build\RFEE01\asm).
+  1. Verify orig\RFEE01\sys\main.dol (US Rev 0 or 1).
+  2. Split main.dol with dtk (revision-specific assembly).
   3. Checkout Aurora at the pinned commit and apply port\aurora-patches\*.patch.
   4. Generate build\port-host\sources.cmake (with Win64 F/I ABI shims via win64_abi.py).
   5. Configure and build build\port-gfx\fe10_host.exe with LLVM-MinGW (Clang + lld + Ninja).
@@ -31,7 +31,6 @@ param(
 
 $ErrorActionPreference = "Stop"
 $AuroraCommit = "f77492f74b0a81895511220bafa6bdc7e8bb9734"
-$DolSha1 = "D1B8DEABFEC5A96BF38945665FFE203867612C1C"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Push-Location $Root
@@ -59,23 +58,10 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "dtk disc extract failed ($LASTEXITCODE)" }
         }
     }
-    $ActualSha1 = (Get-FileHash -Algorithm SHA1 $DolPath).Hash
-    if ($ActualSha1 -ne $DolSha1) {
-        throw "orig\RFEE01\sys\main.dol SHA-1 mismatch ($ActualSha1 != $DolSha1). US Rev 1 (RFEE01) is required."
-    }
-    Write-Host "== 1. game files: orig\RFEE01 (main.dol = US Rev 1)"
-
-    # --- 2. DOL split ---
-    $AsmDir = Join-Path $Root "build\RFEE01\asm"
-    if (-not (Test-Path $AsmDir)) {
-        if (-not $Dtk) { $Dtk = Join-Path $Root "build\tools\dtk.exe" }
-        if (-not (Test-Path $Dtk)) { throw "dtk.exe not found at $Dtk; pass -Dtk <path>" }
-        Write-Host "== 2. splitting main.dol with dtk"
-        & $Dtk dol split (Join-Path $Root "config\RFEE01\config.yml") (Join-Path $Root "build\RFEE01")
-        if ($LASTEXITCODE -ne 0) { throw "dtk dol split failed ($LASTEXITCODE)" }
-    } else {
-        Write-Host "== 2. build\RFEE01\asm already present"
-    }
+    # --- 2. Verify and split the native build's DOL ---
+    if (-not $Dtk) { $Dtk = Join-Path $Root "build\tools\dtk.exe" }
+    & $Python -I (Join-Path $Root "tools\port\rfee01.py") --dtk $Dtk
+    if ($LASTEXITCODE -ne 0) { throw "Disc verification or DOL split failed ($LASTEXITCODE)" }
 
     # --- 3. Aurora checkout + patches ---
     $AuroraDir = Join-Path $Root "deps\aurora"

@@ -1,7 +1,30 @@
-# Save export / import (mod menu page "Saves", 2026-11-28)
+# Save export and import
 
-`port/rvl-extra/savetransfer.cpp`. Mod menu → **Saves** (game-style menu) or the **Saves**
-section of the Advanced View. macOS only (the page is hidden on iOS: no file dialogs there yet).
+The desktop launcher's **Saves** screen works before the game starts on Windows and macOS.
+Both the launcher and the in-game **Saves** menus use `port/rvl-extra/save_transfer.cpp` to
+validate and write the same console-format files.
+
+## Desktop launcher
+
+- **Import file** accepts `FE10_US.dat`, `.rdsave`, or Wii SD `data.bin`. **Import folder**
+  accepts the directory containing `FE10_US.dat` and, when available, `banner.bin`.
+- **Import from Dolphin** appears when the launcher finds the US save in a standard Dolphin
+  directory. For a portable installation or a different user directory, right-click the game
+  in Dolphin, choose **Open Wii Save Folder**, then select that folder in the launcher with
+  Dolphin closed.
+- The launcher shows the import scope and the current destination before the confirmation.
+  A slot import lists the six available destinations. The player can cancel without changing
+  the saves. The game reads the imported saves the next time it starts.
+- **Export all saves** creates a dated subfolder inside the chosen folder with `FE10_US.dat`
+  and its `banner.bin` when available. **Export .rdsave** writes the selected slot with its
+  battle save. Choose a new filename if the export already exists.
+
+## In-game menus
+
+The in-game **Saves** page and the Advanced View use `port/rvl-extra/savetransfer.cpp`.
+After a successful in-game import, a Windows session started with Play returns to the
+launcher so the parent keeps track of the active game. Select Play again to load the
+imported saves. Standalone sessions and macOS use the existing restart path.
 
 | Row | What it does |
 |---|---|
@@ -11,7 +34,7 @@ section of the Advanced View. macOS only (the page is hidden on iOS: no file dia
 | Import from Dolphin... | only when `~/Library/Application Support/Dolphin/Wii/title/00010000/52464545/data/FE10_US.dat` exists: the same import from Dolphin's copy (read only). |
 | Show Backups in Finder / Show Save Folder in Finder | `save_backups/` next to `nand/`, and the game's data folder. |
 
-## Import
+## Import formats and writes
 
 Accepted: a `FE10_US.dat` (from an export, Dolphin's save folder, a Wii NAND dump; `banner.bin` next
 to it is used when its CRC matches), a folder that contains one, a `.rdsave`, or a Wii SD save export
@@ -22,10 +45,8 @@ included:** the player puts them into `settings.ini` (`[saves] wii_sd_key = …`
 refused with a message that says so, everything else works. Other regions (`FE10_EU.dat` ..., other title
 ids) and anything else are refused with a message.
 
-Dialogs (CFUserNotification, from a helper thread): for a whole save file first **what** (all
-saves, or one of its used slots, each with chapter, difficulty, play time and battle save), then
-for one slot **into which slot** (the current six slots are listed). Both say that the current saves
-are backed up first and that the game restarts.
+The in-game menus use native dialogs to ask which slots to import. Imports can replace the
+entire local save file or one slot and its battle save.
 
 What is written:
 - **All saves:** the file as is. Every used block must pass its CRC (else: refused, import the good
@@ -37,14 +58,23 @@ What is written:
   target's battle save (an old one belonged to another game). System block and the other slots are
   unchanged. Needs an existing local save file.
 
-Safety: before anything is written, `fe10_nand_backup("import")` (nand_host.cpp) copies every save
-file to `save_backups/<time>-import` (or names the newest backup when it is identical) and checks
-the copies; if that fails nothing is imported. Files are written as `name.fe10tmp` + fsync +
-rename. The import runs on the game thread from `fe10_saves_frame` (never while the game has a save
-file open, `fe10_nand_busy`). Then the program restarts itself (`execv` of the same executable and
-arguments) so the game reads the new saves from the start.
+Before replacing existing local save files, `fe10_nand_backup("import")` copies them to
+`save_backups/<time>-import` or names the newest backup when its contents match. The importer
+checks that the backup succeeded before writing. Each destination is written to a temporary file,
+flushed, and renamed into place. If the save file write fails after the banner has been written,
+the importer attempts to restore the prior banner. The in-game import runs on the game thread
+from `fe10_saves_frame` when the game has no NAND files open.
 
-## Tests (offscreen, silent, scratch NAND copies; 2026-11-28)
+## Launcher transfer tests
+
+The `fe10_save_manager_tests` target uses synthetic save blocks in a temporary NAND profile.
+The tests cover whole-save and slot transfers, chapter and battle-save summaries, Unicode export
+paths, duplicate export names, CRC errors, backup refusal, banner rollback, and the Wii SD key message. The macOS
+test also decrypts a synthetic Wii export created with fixture keys and rejects an oversized Wii
+archive entry. These tests exercise the transfer backend independently of the SDL dialogs and
+gameplay.
+
+## In-game tests (offscreen, silent, scratch NAND copies, 2026-11-28)
 
 `FE10_SAVES_AT=F:cmd;...` runs `export_all:PATH`, `export:SLOT:PATH`, `import:PATH:FROM:TO`
 (FROM 0 = all) or the menu's path `ask_export_all`, `ask_export:SLOT`, `ask_import`,

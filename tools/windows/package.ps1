@@ -10,6 +10,7 @@ disc image), LICENSE and README.txt. It never contains game data.
 .PARAMETER BuildDir     build folder with fe10_host.exe (default build\port-gfx)
 .PARAMETER OutDir       output folder (default dist\Radiant Dawn); files are copied over it
 .PARAMETER DtkExe       dtk.exe to bundle (default build\tools\dtk.exe)
+.PARAMETER PipelineCache  optional local Aurora pipeline_cache.db to seed a cold start
 .PARAMETER NoVcRuntime  do not copy the app-local VC++ runtime DLLs (vcruntime140, msvcp140, ...) from System32
 .PARAMETER LlvmBin      folder with llvm-strip.exe (default: PATH). The packaged exe has no debug info: it is 12 MB
                         instead of 55 and does not carry the build paths of this machine
@@ -20,6 +21,7 @@ param(
     [string]$BuildDir = "build\port-gfx",
     [string]$OutDir = "dist\Radiant Dawn",
     [string]$DtkExe = "build\tools\dtk.exe",
+    [string]$PipelineCache = "",
     [string]$LlvmBin = "",
     [switch]$IncludeMods,
     [switch]$NoVcRuntime
@@ -53,29 +55,34 @@ if (-not $NoVcRuntime) {
         else { Write-Warning "$n not found in System32; install the VC++ 2015-2022 x64 redistributable or copy it by hand" }
     }
 }
+if ($PipelineCache) {
+    python -I (Join-Path $Root "tools/port/pipeline_seed.py") (Resolve-InRoot $PipelineCache) (Join-Path $OutDir "initial_pipeline_cache.db")
+    if ($LASTEXITCODE -ne 0) { throw "Could not export initial pipeline cache" }
+}
 Copy-Item -LiteralPath $DtkExe -Destination (Join-Path $OutDir "dtk.exe") -Force
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination $OutDir -Force
+Copy-Item -LiteralPath (Join-Path $Root "port/ui/RmlUi-LICENSE.txt") -Destination $OutDir -Force
 
 $readme = @'
 Radiant Dawn (native PC port, Windows x64)
 ==========================================
 
 This folder does NOT contain the game. You need your own copy of Fire Emblem: Radiant Dawn
-(Wii, USA, region code RFEE01, revision 1).
+(Wii, USA, region code RFEE01, revision 0 or 1).
 
 How to start
   1. Run fe10_host.exe.
   2. On first start it asks for your disc image (.iso, .wbfs, ...) or an already extracted
      disc folder, and extracts the game files with the bundled dtk.exe. This takes a few minutes
      and needs about 3 GB of free space.
-  3. Later starts go straight to the game.
+  3. Select Play once the disc is verified. Later starts remember your disc.
 
 User folder (settings, game files, saves, caches, crash reports, mods):
   %APPDATA%\Radiant Dawn
 Set the FE10_USER_DIR environment variable to use another folder. The program does not write
 next to the exe.
 
-Automation / tests: set FE10_DISC=<disc image or extracted folder> to skip the dialogs.
+Automation / tests: set FE10_DISC=<disc image or extracted folder> to skip the launcher.
 Errors then go to stderr as "fe10-setup: ...".
 
 Optional enhancement mods (sharper font, button icons, ...) are generated from your own game

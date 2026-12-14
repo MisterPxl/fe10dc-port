@@ -1,0 +1,40 @@
+// Exercise the packaged launcher's real setup path without linking game data.
+#include "fe10/prelaunch.hpp"
+#include <aurora/aurora.h>
+#include <SDL3/SDL.h>
+#include <cstdio>
+#include <cstdlib>
+
+int main(int argc, char** argv) {
+    const char* user = std::getenv("FE10_USER_DIR");
+#ifdef __APPLE__
+    // Finder launches do not inherit a terminal's test directory.
+    if (!user || !*user) {
+        char* path = SDL_GetPrefPath(nullptr, "FE10 Launcher Preview");
+        if (path && setenv("FE10_USER_DIR", path, 1) == 0) user = std::getenv("FE10_USER_DIR");
+        SDL_free(path);
+    }
+#endif
+    if (!user || !*user || !SDL_CreateDirectory(user)) {
+        std::fprintf(stderr, "Set FE10_USER_DIR to a writable test directory.\n");
+        return 1;
+    }
+    if (!std::getenv("FE10_NAND_DIR"))
+        SDL_setenv_unsafe("FE10_NAND_DIR", (std::string(user) + "/nand").c_str(), 1);
+    user = std::getenv("FE10_USER_DIR");
+    AuroraConfig config{};
+    config.appName = "FE10 Launcher Preview";
+    config.cachePath = user;
+    config.vsync = true;
+    config.windowWidth = 860;
+    config.windowHeight = 680;
+    config.logCallback = [](AuroraLogLevel level, const char* module, const char* message, unsigned len) {
+        if (level >= LOG_WARNING) std::fprintf(stderr, "%s: %.*s\n", module, (int)len, message);
+    };
+    aurora_initialize(argc, argv, &config);
+    const char* base = SDL_GetBasePath();
+    auto files = fe10::ui::prelaunch(base ? base : ".");
+    if (!files.empty()) std::printf("Selected %s\n", files.c_str());
+    aurora_shutdown();
+    return 0;
+}

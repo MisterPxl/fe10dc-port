@@ -14,7 +14,7 @@
  * (or <mod>/<variant>/files/, see mod.ini "variants") replaces that disc file for every
  * enabled mod ([mods] <mod> = on; default from mod.ini "default", else on); the entry
  * keeps its number, only its data and length change. Applied once at DVDInit, so switching
- * such a mod takes effect at the next start. Later mods (alphabetical) win.
+ * such a mod takes effect at the next start. The launcher can override alphabetical order.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -39,9 +39,8 @@
 
 #include "fe10/host.h"
 #include "fe10/mods.h"
+#include "fe10/mod_catalog.hpp"
 
-#include <dirent.h>
-#include <sys/stat.h>
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #endif
@@ -110,45 +109,32 @@ bool gInit;
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
-void overlayDir(const std::string& base, const std::string& rel, int& n) {
-    DIR* d = opendir((base + rel).c_str());
-    if (!d) return;
-    std::vector<std::string> names;
-    while (dirent* e = readdir(d))
-        if (e->d_name[0] != '.') names.push_back(e->d_name);
-    closedir(d);
-    for (const std::string& nm : names) {
-        std::string r = rel.empty() ? nm : rel + "/" + nm;
-        struct stat st;
-        if (stat((base + r).c_str(), &st)) continue;
-        if (S_ISDIR(st.st_mode)) {
-            overlayDir(base, r, n);
-            continue;
+void overlayDir(const std::string& root, int& count) {
+    const auto base = fe10::mods::path_from_text(root);
+    fe10::mods::visit_files(base, true, [&](const std::filesystem::directory_entry& entry) {
+        const auto relative = fe10::mods::path_text(entry.path().lexically_relative(base));
+        std::error_code ec;
+        const auto size = entry.file_size(ec);
+        if (ec) return;
+        for (auto& disc : gFst) {
+            if (disc.dir || strcasecmp(disc.path.c_str(), relative.c_str())) continue;
+            disc.host = fe10::mods::path_text(entry.path());
+            disc.length = static_cast<uint32_t>(size);
+            fprintf(stderr, "fe10: mod file %s -> %s\n", disc.path.c_str(), disc.host.c_str());
+            ++count;
         }
-        for (Entry& x : gFst) {
-            if (x.dir || strcasecmp(x.path.c_str(), r.c_str())) continue;
-            x.host = base + r;
-            x.length = (uint32_t)st.st_size;
-            fprintf(stderr, "fe10: mod file %s -> %s\n", x.path.c_str(), x.host.c_str());
-            n++;
-        }
-    }
+    });
 }
 
 void applyOverlay() {
-    std::string mods = std::string(fe10_mods_dir()) + "/";
-    DIR* d = opendir(mods.c_str());
-    if (!d) return;
-    std::vector<std::string> ids;
-    while (dirent* e = readdir(d))
-        if (e->d_name[0] != '.') ids.push_back(e->d_name);
-    closedir(d);
-    std::sort(ids.begin(), ids.end());
+    const std::string directory = fe10_mods_dir();
+    auto mods = fe10::mods::discover(directory);
+    fe10::mods::order_by_priority(mods, fe10::mods::read_order(), true);
     int n = 0;
-    for (const std::string& id : ids)
-        if (fe10_mod_enabled(mods.c_str(), id.c_str())) {
-            std::string v = fe10_mod_variant(mods.c_str(), id.c_str());
-            overlayDir(mods + id + (v.empty() ? "" : "/" + v) + "/files/", "", n);
+    for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod)
+        if (fe10::mods::enabled(*mod)) {
+            const auto root = fe10::mods::active_root(directory, *mod, fe10::mods::selected_variant(*mod));
+            overlayDir(root + "/files", n);
         }
     if (n) fprintf(stderr, "fe10: %d disc files replaced by mods\n", n);
 }

@@ -55,6 +55,10 @@
 #include <mach-o/dyld.h>
 #endif
 
+#ifdef FE10_PRELAUNCH
+#include "fe10/prelaunch.hpp"
+#endif
+
 /* P3 round 2: this layer's code lives in its own section (preemption only interrupts game code) */
 #if defined(__APPLE__)
 #pragma clang section text="__TEXT,__fe10os"
@@ -959,6 +963,9 @@ extern "C" __attribute__((weak)) void fe10_snd_output_stop(void);
     }
     if (fe10_snd_output_stop) fe10_snd_output_stop();
     fflush(NULL);
+#ifdef FE10_PRELAUNCH
+    if (fe10_launcher_requested()) _exit(fe10_return_to_launcher);
+#endif
     _exit(0);
 }
 
@@ -1001,6 +1008,9 @@ void fe10_os_run_main(int (*fn)(void)) {
         /* P4: the process main thread owns the window: pump its events (gx_aurora.cpp) */
         osMutexUnlock(&gCpu);
         for (;;) {
+#ifdef FE10_PRELAUNCH
+            if (fe10_launcher_requested()) quitClean();
+#endif
             if (!fe10_gfx_pump()) {
                 fprintf(stderr, "fe10: window closed\n");
                 quitClean();

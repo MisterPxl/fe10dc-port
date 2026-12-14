@@ -28,6 +28,10 @@
      FE10_SAVES_NO_RESTART=1      after an import print "fe10-saves: restart" and exit(0) */
 #include "fe10/gamemenu.h"
 #include "fe10/mods.h"
+#include "fe10/save_transfer.hpp"
+#ifdef FE10_PRELAUNCH
+#include "fe10/prelaunch.hpp"
+#endif
 
 #include <imgui.h>
 
@@ -39,6 +43,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <filesystem>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -48,7 +53,6 @@
 
 #if defined(_WIN32)
 #include <direct.h>
-#include <filesystem>
 #include <io.h>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -57,7 +61,6 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <bcrypt.h>
 #include <commdlg.h>
 #include <shellapi.h>
 #else
@@ -68,7 +71,6 @@
 #endif
 
 #if defined(__APPLE__)
-#include <CommonCrypto/CommonCryptor.h>
 #include <CoreFoundation/CoreFoundation.h>   /* CFUserNotification (macOS only) */
 #include <crt_externs.h>
 #include <mach-o/dyld.h>
@@ -81,342 +83,22 @@
 #endif
 
 extern "C" const char* fe10_nand_data_dir(void);              /* nand_host.cpp */
-extern "C" int fe10_nand_busy(void);
-extern "C" int fe10_nand_backup(const char* why, char* out, int size);
 #ifndef _WIN32
 extern char** environ;
 #endif
 
 namespace {
-constexpr size_t kSys = 0x4000, kSlot = 0x18000, kDat = 0x124000, kBanner = 0xF0A0;
-constexpr size_t kRd = 0x40 + 2 * kSlot;   /* .rdsave */
-const char* kDatName = "FE10_US.dat";
-const char* kBannerName = "banner.bin";
+using namespace fe10::saves;
 
-/* ------------------------------------------------------------------ format */
-
-uint32_t crc32(const uint8_t* p, size_t n, uint32_t skipAt = UINT32_MAX) {
-    static uint32_t t[256];
-    if (!t[1])
-        for (uint32_t i = 0; i < 256; i++) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            t[i] = c;
-        }
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; i++) {
-        uint8_t b = (i >= skipAt && i < (size_t)skipAt + 4) ? 0 : p[i];
-        c = t[(c ^ b) & 0xFF] ^ (c >> 8);
-    }
-    return c ^ 0xFFFFFFFFu;
-}
-uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
-uint64_t be64(const uint8_t* p) { return (uint64_t)be32(p) << 32 | be32(p + 4); }
-void put32(uint8_t* p, uint32_t v) { p[0] = v >> 24, p[1] = v >> 16, p[2] = v >> 8, p[3] = v; }
-
-/* block with its CRC at +0x18 over the whole block */
-bool blockOk(const uint8_t* b, size_t n, const char* magic) {
-    return memcmp(b, magic, 8) == 0 && crc32(b, n, 0x18) == be32(b + 0x18);
-}
-void blockFix(uint8_t* b, size_t n) { put32(b + 0x18, crc32(b, n, 0x18)); }
-bool slotOk(const uint8_t* b) { return blockOk(b, kSlot, "FE10ADAT"); }
-bool slotEmpty(const uint8_t* b) {
-    for (size_t i = 0; i < 0x60; i++)
-        if (b[i] != 0xFF) return false;
-    return true;
-}
-
-std::string chapterName(int c) {
-    char b[32];
-    if (c == 1) return "Prologue";
-    if (c >= 2 && c <= 10) return snprintf(b, sizeof b, "1-%d", c - 1), b;
-    if (c == 11) return "1-E";
-    if (c == 12) return "2-P";
-    if (c >= 13 && c <= 15) return snprintf(b, sizeof b, "2-%d", c - 12), b;
-    if (c == 16) return "2-E";
-    if (c == 17) return "3-P";
-    if (c >= 18 && c <= 30) return snprintf(b, sizeof b, "3-%d", c - 17), b;
-    if (c == 31) return "3-E";
-    if (c >= 32 && c <= 34) return "4-P";
-    if (c >= 35 && c <= 49) return snprintf(b, sizeof b, "4-%d", (c - 35) / 3 + 1), b;
-    if (c >= 50 && c <= 54) return snprintf(b, sizeof b, "4-E-%d", c - 49), b;
-    if (c == 55) return "Endgame";
-    return snprintf(b, sizeof b, "chapter %d", c), b;
-}
-const char* diffName(int d) { return d == 0 ? "Easy" : d == 1 ? "Normal" : d == 2 ? "Hard" : "?"; }
-
-/* "1-4, Normal, 3:12 h" (+ ", Battle Save 1-5 turn 3") */
-std::string slotText(const uint8_t* save, const uint8_t* susp) {
-    std::string s;
-    char b[96];
-    bool hs = save && slotOk(save), hb = susp && slotOk(susp);
-    if (hs) {
-        uint64_t secs = be64(save + 0x28) / 60750000ull;
-        snprintf(b, sizeof b, "%s, %s, %llu:%02llu h", chapterName(save[0x36]).c_str(), diffName(save[0x35]),
-                 (unsigned long long)(secs / 3600), (unsigned long long)(secs / 60 % 60));
-        s = b;
-    }
-    if (hb) {
-        unsigned turn = (unsigned)(susp[0x38] << 8 | susp[0x39]);
-        if (hs && susp[0x36] == save[0x36]) snprintf(b, sizeof b, " + Battle Save, turn %u", turn);
-        else snprintf(b, sizeof b, "%sBattle Save %s, turn %u", hs ? " + " : "", chapterName(susp[0x36]).c_str(), turn);
-        s += b;
-    }
-    if (s.empty()) s = (save && !slotEmpty(save)) || (susp && !slotEmpty(susp)) ? "damaged" : "empty";
-    return s;
-}
-
-/* a set of saves read from somewhere: a whole FE10_US.dat (+ banner) or one .rdsave slot */
-struct Source {
-    std::string err;                 /* why it cannot be used */
-    std::string what;                /* "Dolphin / Wii save data" ... */
-    std::vector<uint8_t> dat;        /* whole FE10_US.dat (kDat) or empty */
-    std::vector<uint8_t> banner;     /* banner.bin or empty */
-    int rdSlot = -1;                 /* .rdsave: the slot it was exported from */
-    std::vector<uint8_t> rdSave, rdSusp;
-    bool full() const { return !dat.empty(); }
-    const uint8_t* save(int i) const { return full() ? dat.data() + kSys + i * kSlot : rdSave.data(); }
-    const uint8_t* susp(int i) const { return full() ? dat.data() + kSys + (6 + i) * kSlot : rdSusp.data(); }
-    bool has(int i) const { return slotOk(save(i)) || slotOk(susp(i)); }
-};
-
-bool readFile(const std::string& p, std::vector<uint8_t>& out, size_t max = 64u << 20) {
-    FILE* f = fopen(p.c_str(), "rb");
-    if (!f) return false;
-    out.clear();
-    uint8_t buf[1 << 16];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0 && out.size() <= max) out.insert(out.end(), buf, buf + n);
-    fclose(f);
-    return out.size() <= max;
-}
-/* write through name.fe10tmp + rename (a crash never leaves half a save) */
-bool writeFile(const std::string& p, const uint8_t* d, size_t n) {
-    std::string tmp = p + ".fe10tmp";
-    FILE* f = fopen(tmp.c_str(), "wb");
-    if (!f) return false;
-    bool ok = fwrite(d, 1, n, f) == n;
-#ifdef _WIN32
-    ok &= fflush(f) == 0 && _commit(_fileno(f)) == 0;
-    ok &= fclose(f) == 0;
-    if (!ok || !MoveFileExA(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        remove(tmp.c_str());
-        return false;
-    }
-#else
-    ok &= fflush(f) == 0 && fsync(fileno(f)) == 0;
-    ok &= fclose(f) == 0;
-    if (!ok || rename(tmp.c_str(), p.c_str()) != 0) {
-        remove(tmp.c_str());
-        return false;
-    }
-#endif
-    return true;
-}
-void makeDir(const std::string& p) {
-#ifdef _WIN32
-    std::error_code ec;
-    std::filesystem::create_directories(p, ec);
-#else
-    mkdir(p.c_str(), 0755);
-#endif
-}
-bool isDir(const std::string& p) {
-    struct stat st;
-    return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+std::string localDir() { return fe10_nand_data_dir(); }
+std::string dirOf(const std::string& p) {
+    size_t k = p.find_last_of("/\\");
+    return k == std::string::npos ? "." : k == 0 ? "/" : p.substr(0, k);
 }
 bool isFile(const std::string& p) {
     struct stat st;
     return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
-std::string dirOf(const std::string& p) {
-    size_t k = p.find_last_of("/\\");
-    return k == std::string::npos ? "." : k == 0 ? "/" : p.substr(0, k);
-}
-std::string baseOf(const std::string& p) {
-    size_t k = p.find_last_of("/\\");
-    return k == std::string::npos ? p : p.substr(k + 1);
-}
-std::string lower(std::string s) {
-    for (char& c : s) c = (char)tolower((unsigned char)c);
-    return s;
-}
-
-/* check a whole FE10_US.dat */
-std::string checkDat(const std::vector<uint8_t>& d) {
-    if (d.size() != kDat) return "The file has the wrong size for FE10_US.dat (Fire Emblem: Radiant Dawn, US version).";
-    if (memcmp(d.data(), "FE10ASYS", 8) != 0) return "This is not a Fire Emblem: Radiant Dawn save file (FE10_US.dat).";
-    if (!blockOk(d.data(), kSys, "FE10ASYS")) return "The save file is damaged (system block checksum wrong).";
-    return {};
-}
-
-#if defined(__APPLE__) || defined(_WIN32)
-/* Wii SD export (data.bin), same layout as tools/formats/wiisave.py / Dolphin WiiSave.cpp.
-   The SD key and IV belong to Nintendo and are NOT part of this project: the player supplies them
-   (FE10_WII_SD_KEY / FE10_WII_SD_IV, or settings.ini [saves] wii_sd_key / wii_sd_iv, 32 hex
-   digits each). Without them only data.bin import is unavailable; FE10_US.dat files work. */
-const char* kNoSdKey =
-    "Importing a Wii save export (data.bin) needs the Wii SD key and IV. They belong to Nintendo and "
-    "are not included. Add them to settings.ini in your Radiant Dawn folder:\n[saves]\nwii_sd_key = "
-    "<32 hex digits>\nwii_sd_iv = <32 hex digits>\nSaves as FE10_US.dat (Dolphin's save folder, an "
-    "export) import without them.";
-bool hexKey(const char* s, uint8_t out[16]) {
-    if (!s) return false;
-    int n = 0;
-    for (const char* p = s; *p && n < 32; p++) {
-        int v;
-        if (*p >= '0' && *p <= '9') v = *p - '0';
-        else if (*p >= 'a' && *p <= 'f') v = *p - 'a' + 10;
-        else if (*p >= 'A' && *p <= 'F') v = *p - 'A' + 10;
-        else if (*p == ' ' || *p == ':' || *p == '-') continue;
-        else return false;
-        if (n % 2 == 0) out[n / 2] = (uint8_t)(v << 4);
-        else out[n / 2] |= (uint8_t)v;
-        n++;
-    }
-    return n == 32;
-}
-bool sdKeys(uint8_t key[16], uint8_t iv[16]) {
-    const char* k = getenv("FE10_WII_SD_KEY");
-    const char* i = getenv("FE10_WII_SD_IV");
-    std::string ks = k ? k : fe10_setting("saves.wii_sd_key", "");
-    std::string is = i ? i : fe10_setting("saves.wii_sd_iv", "");
-    return hexKey(ks.c_str(), key) && hexKey(is.c_str(), iv);
-}
-bool aesDec(const uint8_t* key, const uint8_t* in, size_t n, const uint8_t* iv, std::vector<uint8_t>& out) {
-    out.resize(n);
-#if defined(__APPLE__)
-    size_t moved = 0;
-    return CCCrypt(kCCDecrypt, kCCAlgorithmAES128, 0, key, 16, iv, in, n, out.data(), n, &moved) == kCCSuccess && moved == n;
-#elif defined(_WIN32)
-    HMODULE bc = LoadLibraryA("bcrypt.dll");
-    if (!bc) return false;
-    using OpenAlgFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE*, LPCWSTR, LPCWSTR, ULONG);
-    using CloseAlgFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE, ULONG);
-    using SetPropFn = NTSTATUS(WINAPI*)(BCRYPT_HANDLE, LPCWSTR, PUCHAR, ULONG, ULONG);
-    using GenKeyFn = NTSTATUS(WINAPI*)(BCRYPT_ALG_HANDLE, BCRYPT_KEY_HANDLE*, PUCHAR, ULONG, PUCHAR, ULONG, ULONG);
-    using DestroyKeyFn = NTSTATUS(WINAPI*)(BCRYPT_KEY_HANDLE);
-    using DecryptFn = NTSTATUS(WINAPI*)(BCRYPT_KEY_HANDLE, PUCHAR, ULONG, VOID*, PUCHAR, ULONG, PUCHAR, ULONG, ULONG*, ULONG);
-    auto pOpen = (OpenAlgFn)GetProcAddress(bc, "BCryptOpenAlgorithmProvider");
-    auto pClose = (CloseAlgFn)GetProcAddress(bc, "BCryptCloseAlgorithmProvider");
-    auto pSetProp = (SetPropFn)GetProcAddress(bc, "BCryptSetProperty");
-    auto pGenKey = (GenKeyFn)GetProcAddress(bc, "BCryptGenerateSymmetricKey");
-    auto pDestroy = (DestroyKeyFn)GetProcAddress(bc, "BCryptDestroyKey");
-    auto pDec = (DecryptFn)GetProcAddress(bc, "BCryptDecrypt");
-    if (!pOpen || !pClose || !pSetProp || !pGenKey || !pDestroy || !pDec) return false;
-    BCRYPT_ALG_HANDLE alg = nullptr;
-    BCRYPT_KEY_HANDLE hKey = nullptr;
-    if (pOpen(&alg, BCRYPT_AES_ALGORITHM, nullptr, 0) < 0) return false;
-    const wchar_t mode[] = BCRYPT_CHAIN_MODE_CBC;
-    if (pSetProp(alg, BCRYPT_CHAINING_MODE, (PUCHAR)mode, sizeof mode, 0) < 0) { pClose(alg, 0); return false; }
-    if (pGenKey(alg, &hKey, nullptr, 0, (PUCHAR)key, 16, 0) < 0) { pClose(alg, 0); return false; }
-    uint8_t ivCopy[16];
-    memcpy(ivCopy, iv, 16);
-    ULONG moved = 0;
-    NTSTATUS st = pDec(hKey, (PUCHAR)in, (ULONG)n, nullptr, ivCopy, 16, out.data(), (ULONG)n, &moved, 0);
-    pDestroy(hKey);
-    pClose(alg, 0);
-    return st >= 0 && moved == n;
-#endif
-}
-std::string readDataBin(const std::vector<uint8_t>& d, Source& s) {
-    if (d.size() < 0xF140) return "The file is too short for a Wii save export (data.bin).";
-    uint8_t key[16], sdIv[16];
-    if (!sdKeys(key, sdIv)) return kNoSdKey;
-    std::vector<uint8_t> hdr;
-    if (!aesDec(key, d.data(), 0xF0C0, sdIv, hdr)) return "data.bin could not be decrypted.";
-    if (be64(hdr.data()) != 0x0001000052464545ull) {
-        if (memcmp(hdr.data(), "\0\1\0\0", 4) == 0) {
-            char id[5] = {(char)hdr[4], (char)hdr[5], (char)hdr[6], (char)hdr[7], 0};
-            return std::string("This Wii save export belongs to another game or region (") + id +
-                   "). Only the US version of Radiant Dawn (RFEE) is supported.";
-        }
-        return "This is not a Wii save export (data.bin), or the Wii SD key/IV in settings.ini are wrong.";
-    }
-    const uint8_t* bk = d.data() + 0xF0C0;
-    if (memcmp(bk + 4, "Bk\0\1", 4) != 0) return "This is not a Wii save export (Bk header missing).";
-    uint32_t bsize = be32(hdr.data() + 8);
-    if (bsize >= kBanner && 0x20 + bsize <= hdr.size()) s.banner.assign(hdr.begin() + 0x20, hdr.begin() + 0x20 + kBanner);
-    uint32_t files = be32(bk + 12);
-    size_t pos = 0xF140;
-    for (uint32_t i = 0; i < files && pos + 0x80 <= d.size(); i++) {
-        const uint8_t* fh = d.data() + pos;
-        if (be32(fh) != 0x03ADF17E) return "data.bin is damaged (file header).";
-        uint32_t size = be32(fh + 4);
-        uint8_t type = fh[10];
-        std::string name((const char*)fh + 11, strnlen((const char*)fh + 11, 0x45));
-        pos += 0x80;
-        if (type != 1) continue;
-        size_t padded = (size + 0x3F) & ~(size_t)0x3F;
-        if (pos + padded > d.size()) return "data.bin is cut off.";
-        if (name == kDatName) {
-            std::vector<uint8_t> plain;
-            if (!aesDec(key, d.data() + pos, padded, fh + 0x50, plain)) return "data.bin could not be decrypted.";
-            s.dat.assign(plain.begin(), plain.begin() + size);
-        }
-        pos += padded;
-    }
-    if (s.dat.empty()) return "data.bin has no FE10_US.dat inside.";
-    return checkDat(s.dat);
-}
-#endif
-
-/* everything the player may pick: a folder or file of FE10_US.dat, banner.bin, a .rdsave, data.bin */
-Source readSource(std::string path) {
-    Source s;
-    while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
-    if (isDir(path)) {
-        if (isFile(path + "/" + kDatName)) path += std::string("/") + kDatName;
-        else {
-            s.err = "This folder has no FE10_US.dat. Choose an exported saves folder, Dolphin's save folder of the game "
-                    "(Wii/title/00010000/52464545/data), a .rdsave file or a Wii data.bin.";
-            return s;
-        }
-    }
-    std::string name = lower(baseOf(path));
-    if (name == "banner.bin" && isFile(dirOf(path) + "/" + kDatName)) path = dirOf(path) + "/" + kDatName, name = lower(kDatName);
-    std::vector<uint8_t> d;
-    if (!readFile(path, d)) {
-        s.err = "The file could not be read: " + path;
-        return s;
-    }
-    if (d.size() == kRd && memcmp(d.data(), "RDSAVE01", 8) == 0) {
-        s.what = "slot file";
-        s.rdSlot = d[0x0F];
-        s.rdSave.assign(d.begin() + 0x40, d.begin() + 0x40 + kSlot);
-        s.rdSusp.assign(d.begin() + 0x40 + kSlot, d.end());
-        if (!s.has(0)) s.err = "The slot file is damaged (checksum wrong) or holds no save.";
-        return s;
-    }
-    if (name.size() == 11 && name.compare(0, 5, "fe10_") == 0 && name.compare(7, 4, ".dat") == 0 && name != lower(kDatName)) {
-        s.err = "This save is from another region (" + baseOf(path) + "). Only the US version of Radiant Dawn (FE10_US.dat) is supported.";
-        return s;
-    }
-    if (d.size() == kDat) {
-        s.what = "save file";
-        s.err = checkDat(d);
-        s.dat = std::move(d);
-        std::vector<uint8_t> b;
-        if (readFile(dirOf(path) + "/" + kBannerName, b) && b.size() == kBanner && memcmp(b.data(), "WIBN", 4) == 0) s.banner = b;
-        return s;
-    }
-#if defined(__APPLE__) || defined(_WIN32)
-    if (d.size() >= 0xF140) {
-        s.what = "Wii save export";
-        s.err = readDataBin(d, s);
-        return s;
-    }
-#endif
-    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".dat") == 0 && name != lower(kDatName))
-        s.err = "Only the US version of Radiant Dawn (FE10_US.dat) is supported.";
-    else
-        s.err = "This is not a Radiant Dawn save: choose FE10_US.dat, an exported saves folder, a .rdsave file or a Wii data.bin.";
-    return s;
-}
-
-/* local saves */
-std::string localDir() { return fe10_nand_data_dir(); }
-bool readLocal(std::vector<uint8_t>& dat) { return readFile(localDir() + "/" + kDatName, dat) && checkDat(dat).empty(); }
 
 /* the menu asks every frame: read the file again only when it changed */
 std::vector<std::string> localSlotTexts() {
@@ -430,7 +112,7 @@ std::vector<std::string> localSlotTexts() {
     static std::vector<std::string> cache;
     std::lock_guard lk{mu};
     struct stat st;
-    bool have = stat((localDir() + "/" + kDatName).c_str(), &st) == 0;
+    bool have = stat((localDir() + "/FE10_US.dat").c_str(), &st) == 0;
 #if defined(__APPLE__)
     if (!have) st.st_size = -2, st.st_mtimespec = {};
     bool changed = cache.empty() || st.st_size != lastSize || st.st_mtimespec.tv_sec != lastM.tv_sec ||
@@ -440,11 +122,10 @@ std::vector<std::string> localSlotTexts() {
     bool changed = cache.empty() || st.st_size != lastSize || st.st_mtime != lastM;
 #endif
     if (changed) {
-        std::vector<uint8_t> d;
-        bool ok = have && readLocal(d);
+        const Source saves = localSaves();
         cache.clear();
         for (int i = 0; i < 6; i++)
-            cache.push_back(ok ? slotText(d.data() + kSys + i * kSlot, d.data() + kSys + (6 + i) * kSlot) : "empty");
+            cache.push_back(saves.full() && saves.err.empty() ? saves.slotText(i) : "empty");
         lastSize = st.st_size;
 #if defined(__APPLE__)
         lastM = st.st_mtimespec;
@@ -455,129 +136,15 @@ std::vector<std::string> localSlotTexts() {
     return cache;
 }
 
-/* ------------------------------------------------------------------ actions (game thread) */
-
-std::string exportAll(std::string dst) {
-    std::vector<uint8_t> d, b;
-    if (!readLocal(d)) return "!There are no saves to export yet.";
-    readFile(localDir() + "/" + kBannerName, b);
-    while (dst.size() > 1 && (dst.back() == '/' || dst.back() == '\\')) dst.pop_back();
-    if (isFile(dst)) return "!" + dst + " is a file, not a folder.";
-    makeDir(dst);
-    if (!isDir(dst)) return "!The folder could not be created: " + dst;
-    if (!writeFile(dst + "/" + kDatName, d.data(), d.size())) return "!Writing " + dst + "/" + kDatName + " failed.";
-    if (b.size() == kBanner && !writeFile(dst + "/" + kBannerName, b.data(), b.size())) return "!Writing banner.bin failed.";
-    fprintf(stderr, "fe10-saves: exported all saves to %s\n", dst.c_str());
-    return "Exported all saves to " + dst;
-}
-
-std::string exportSlot(int i, std::string dst) {
-    std::vector<uint8_t> d;
-    if (!readLocal(d)) return "!There are no saves to export yet.";
-    const uint8_t* sv = d.data() + kSys + i * kSlot;
-    const uint8_t* sp = d.data() + kSys + (6 + i) * kSlot;
-    if (!slotOk(sv) && !slotOk(sp)) return "!Slot " + std::to_string(i + 1) + " is empty.";
-    if (lower(dst).size() < 7 || lower(dst).compare(dst.size() - 7, 7, ".rdsave") != 0) dst += ".rdsave";
-    std::vector<uint8_t> o(kRd, 0);
-    memcpy(o.data(), "RDSAVE01", 8);
-    o[0x0B] = (slotOk(sv) ? 1 : 0) | (slotOk(sp) ? 2 : 0);
-    o[0x0F] = (uint8_t)i;
-    snprintf((char*)o.data() + 0x10, 0x30, "%s", slotText(sv, sp).c_str());
-    if (slotOk(sv)) memcpy(o.data() + 0x40, sv, kSlot);
-    else memset(o.data() + 0x40, 0xFF, kSlot);
-    if (slotOk(sp)) memcpy(o.data() + 0x40 + kSlot, sp, kSlot);
-    else memset(o.data() + 0x40 + kSlot, 0xFF, kSlot);
-    if (!writeFile(dst, o.data(), o.size())) return "!Writing " + dst + " failed.";
-    fprintf(stderr, "fe10-saves: exported slot %d to %s\n", i + 1, dst.c_str());
-    return "Exported slot " + std::to_string(i + 1) + " to " + dst;
-}
-
-std::string gBackupDir;   /* last import backup */
-
-/* from: source slot 0..5 or -1 = everything; to: target slot 0..5 */
-std::string importSaves(const std::string& path, int from, int to) {
-    Source s = readSource(path);
-    if (!s.err.empty()) return "!" + s.err;
-    if (!s.full()) from = 0;
-    if (from >= 0 && !s.has(from)) return "!The chosen slot of the import is empty.";
-    if (from >= 0 && (to < 0 || to > 5)) return "!No target slot.";
-    if (fe10_nand_busy()) return "!The game is saving right now. Try again.";
-    std::string dir = localDir();
-    std::vector<uint8_t> local, localBanner;
-    bool haveLocal = readLocal(local);
-    readFile(dir + "/" + kBannerName, localBanner);
-    if (localBanner.size() != kBanner) localBanner.clear();
-
-    std::vector<uint8_t> dat;
-    std::vector<uint8_t> banner;   /* written too when not empty */
-    if (from < 0) {
-        for (int i = 0; i < 12; i++) {
-            const uint8_t* bl = s.dat.data() + kSys + i * kSlot;
-            if (!slotEmpty(bl) && !slotOk(bl))
-                return "!" + std::string(i < 6 ? "Save" : "Battle save") + " slot " + std::to_string(i % 6 + 1) +
-                       " of the import is damaged (checksum wrong). Import the other slots one by one instead.";
-        }
-        dat = s.dat;
-        uint32_t want = be32(dat.data() + 0x3B0);
-        if (!s.banner.empty() && crc32(s.banner.data(), kBanner) == want) banner = s.banner;
-        else if (!localBanner.empty()) {
-            put32(dat.data() + 0x3B0, crc32(localBanner.data(), kBanner));   /* the game checks it at boot */
-            blockFix(dat.data(), kSys);
-        } else if (!s.banner.empty()) {
-            banner = s.banner;
-            put32(dat.data() + 0x3B0, crc32(banner.data(), kBanner));
-            blockFix(dat.data(), kSys);
-        } else
-            return "!The import has no banner.bin and there is none here yet: start a new game once, then import again.";
-    } else {
-        if (!haveLocal) {
-            if (!s.full()) return "!There is no save file here yet: start a new game once (or import all saves), then import the slot.";
-            return "!There is no save file here yet: choose \"all saves\" for the first import.";
-        }
-        if (localBanner.empty()) return "!banner.bin is missing in the save folder.";
-        dat = local;
-        uint8_t* sv = dat.data() + kSys + to * kSlot;
-        uint8_t* sp = dat.data() + kSys + (6 + to) * kSlot;
-        const uint8_t* fs = s.save(from);
-        const uint8_t* fp = s.susp(from);
-        if (slotOk(fs)) {
-            memcpy(sv, fs, kSlot);
-            sv[0x30] = (uint8_t)to;
-            blockFix(sv, kSlot);
-        } else
-            memset(sv, 0xFF, kSlot);
-        if (slotOk(fp)) {   /* the battle save of this slot comes along; an old one would belong to another game */
-            memcpy(sp, fp, kSlot);
-            sp[0x30] = (uint8_t)to;
-            sp[0x32] = (uint8_t)to;
-            blockFix(sp, kSlot);
-        } else
-            memset(sp, 0xFF, kSlot);
-    }
-    if (checkDat(dat) != "") return "!Internal check failed, nothing was changed.";
-
-    /* never lose a save: copy everything that is there first */
-    char bk[1024] = "";
-    if (haveLocal || !localBanner.empty() || isFile(dir + "/" + kDatName)) {
-        if (!fe10_nand_backup("import", bk, sizeof bk) || !bk[0]) return "!The current saves could not be backed up, so nothing was imported.";
-        gBackupDir = bk;
-    }
-    makeDir(dir);
-    if (!banner.empty() && !writeFile(dir + "/" + kBannerName, banner.data(), banner.size()))
-        return "!Writing banner.bin failed; nothing else was changed. Backup: " + std::string(bk);
-    if (!writeFile(dir + "/" + kDatName, dat.data(), dat.size()))
-        return "!Writing the save file failed. Your saves are in " + std::string(bk);
-    fprintf(stderr, "fe10-saves: imported %s from %s into %s (backup %s)\n",
-            from < 0 ? "all saves" : ("slot " + std::to_string(from + 1) + " -> slot " + std::to_string(to + 1)).c_str(),
-            path.c_str(), dir.c_str(), bk);
-    return "";
-}
-
 /* restart the program so that the game reads the imported saves from the beginning */
 [[noreturn]] void restart() {
     fprintf(stderr, "fe10-saves: restart\n");
     fflush(nullptr);
     if (getenv("FE10_SAVES_NO_RESTART")) _exit(0);
+#if defined(_WIN32) && defined(FE10_PRELAUNCH)
+    // CreateProcess would leave the parent waiting on the old process handle.
+    if (fe10_launcher_available()) _exit(fe10_return_to_launcher);
+#endif
 #if defined(_WIN32)
     _putenv_s("FE10_SAVES_AT", "");
     _putenv_s("FE10_NAND_TEMPLATE", "");
@@ -832,21 +399,6 @@ void askExportSlot(int i) {
 
 std::string slotLine(int i, const std::string& t) { return "Slot " + std::to_string(i + 1) + ": " + t; }
 
-/* Dolphin's own copy of the game's save folder */
-std::string dolphinDat() {
-#if defined(_WIN32)
-    if (const char* a = getenv("APPDATA"); a && *a) {
-        std::string p = std::string(a) + "\\Dolphin Emulator\\Wii\\title\\00010000\\52464545\\data\\" + kDatName;
-        if (isFile(p)) return p;
-    }
-    const char* u = getenv("USERPROFILE");
-    return std::string(u ? u : "") + "\\Documents\\Dolphin Emulator\\Wii\\title\\00010000\\52464545\\data\\" + kDatName;
-#else
-    const char* h = getenv("HOME");
-    return std::string(h ? h : "") + "/Library/Application Support/Dolphin/Wii/title/00010000/52464545/data/" + kDatName;
-#endif
-}
-
 void askImport(const std::string& given = {}) {
     dialogThread([given] {
         std::string p = !given.empty() ? given
@@ -878,7 +430,7 @@ void askImport(const std::string& given = {}) {
             std::vector<int> map = {-1};
             for (int i = 0; i < 6; i++)
                 if (s.has(i)) {
-                    items.push_back(slotLine(i, slotText(s.save(i), s.susp(i))));
+                    items.push_back(slotLine(i, s.slotText(i)));
                     map.push_back(i);
                 }
             int pick = 0;
@@ -902,7 +454,7 @@ void askImport(const std::string& given = {}) {
         for (int i = 0; i < 6; i++) items.push_back(slotLine(i, mine[i]));
         int pick = def;
         int b = alert("Import into which slot?",
-                      "Import: " + slotText(s.save(from), s.susp(from)) +
+                      "Import: " + s.slotText(from) +
                           "\n\nThe slot you choose is replaced (with its battle save)." + safe,
                       "Import", "Cancel", nullptr, &items, &pick, def, true);
         if (b != 0) return;
@@ -956,7 +508,7 @@ void testCommands(int frame) {
         else if (field(0) == "ask_export_all") askExportAll();
         else if (field(0) == "ask_export") askExportSlot(atoi(field(1).c_str()) - 1);
         else if (field(0) == "ask_import") askImport();
-        else if (field(0) == "ask_import_dolphin") askImport(dolphinDat());
+        else if (field(0) == "ask_import_dolphin") askImport(dolphinDat().string());
         fprintf(stderr, "fe10-saves: test command at frame %d: %s\n", frame, cmd.c_str());
         doJob(j);
     }
@@ -969,7 +521,8 @@ std::string status(bool* warn) {
 }
 
 void openInFinder(const std::string& p) {
-    makeDir(p);
+    std::error_code ec;
+    std::filesystem::create_directories(p, ec);
 #if defined(_WIN32)
     std::thread([p] {
         HMODULE sh = LoadLibraryA("shell32.dll");
@@ -1013,9 +566,9 @@ void fe10_rows_saves(GRows& r) {
                           "Your saves are backed up first; the game restarts.");
     im.enabled = !gBusy;
     r.push_back(im);
-    static bool sDolphin = isFile(dolphinDat());   /* once: the page is built every frame */
+    static bool sDolphin = isFile(dolphinDat().string());   /* once: the page is built every frame */
     if (sDolphin) {
-        GRow d = grow_action("Import from Dolphin...", [] { askImport(dolphinDat()); },
+        GRow d = grow_action("Import from Dolphin...", [] { askImport(dolphinDat().string()); },
                              "Your Dolphin saves of this game (Dolphin's Wii save folder on this Mac): all or one slot. "
                              "Your saves here are backed up first; the game restarts.");
         d.enabled = !gBusy;
@@ -1045,10 +598,10 @@ void fe10_saves_menu(void) {
     if (ImGui::Button("Export all saves...")) askExportAll();
     ImGui::SameLine();
     if (ImGui::Button("Import saves...")) askImport();
-    static bool sDolphin = isFile(dolphinDat());
+    static bool sDolphin = isFile(dolphinDat().string());
     if (sDolphin) {
         ImGui::SameLine();
-        if (ImGui::Button("Import from Dolphin...")) askImport(dolphinDat());
+        if (ImGui::Button("Import from Dolphin...")) askImport(dolphinDat().string());
     }
     std::vector<std::string> t = localSlotTexts();
     for (int i = 0; i < 6; i++) {

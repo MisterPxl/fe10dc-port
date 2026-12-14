@@ -1,0 +1,205 @@
+#include "mod_manager.hpp"
+
+#include "fe10/mods.h"
+
+#include <dolphin/gx.h>
+#include <aurora/texture.hpp>
+
+#include <algorithm>
+#include <charconv>
+#include <map>
+#include <string_view>
+#include <tuple>
+
+namespace fe10::ui {
+namespace {
+namespace fs = std::filesystem;
+using namespace std::string_view_literals;
+
+std::string escape(std::string_view text) {
+    std::string result;
+    for (char c : text) {
+        switch (c) {
+        case '&': result += "&amp;"; break;
+        case '<': result += "&lt;"; break;
+        case '>': result += "&gt;"; break;
+        case '"': result += "&quot;"; break;
+        case '\'': result += "&#39;"; break;
+        default: result += c; break;
+        }
+    }
+    return result;
+}
+
+bool read_index(std::string_view text, size_t& index) {
+    if (text.empty()) return false;
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, index);
+    return result.ec == std::errc{} && result.ptr == end;
+}
+
+std::string button(const std::string& id, const std::string& label, bool selected = false) {
+    return "<button class='manager-button" + std::string(selected ? " mod-selected" : "") +
+        "' id='mod-" + id + "'>" + escape(label) + "</button>";
+}
+
+using TextureKey = std::tuple<uint64_t, uint64_t, uint32_t, uint32_t, uint32_t, bool>;
+
+template<typename Key>
+void add_owner(std::map<Key, std::vector<size_t>>& entries, const Key& key, size_t row) {
+    auto& owners = entries[key];
+    // Multiple folders in one mod can provide the same replacement.
+    if (owners.empty() || owners.back() != row) owners.push_back(row);
+}
+} // namespace
+
+std::string ModManager::html() {
+    if (!loaded_) refresh();
+    std::string html;
+    if (!status_.empty()) html += "<p class='mod-conflict'>" + escape(status_) + "</p>";
+    if (rows_.empty()) return html + "<p>No mods installed.</p>";
+
+    if (rows_.size() > 1) {
+        html += ordered_ ? "<p>Mods higher in the list take priority.</p>"
+                         : "<p>Drag a mod to set priority. Mods higher in the list will take priority.</p>";
+    }
+    for (size_t i = 0; i < rows_.size(); ++i) {
+        const auto& row = rows_[i];
+        const auto index = std::to_string(i);
+        html += "<div class='mod-row' id='mod-row-" + index + "'>";
+        if (rows_.size() > 1)
+            html += "<span class='mod-handle' id='mod-drag-" + index + "'>Drag</span>";
+        html += "<strong>" + escape(row.manifest.name) + "</strong>";
+        if (!row.manifest.description.empty()) html += "<p>" + escape(row.manifest.description) + "</p>";
+        html += "<div class='mod-options'>";
+        html += button("toggle-" + index, row.enabled ? "Disable" : "Enable");
+        if (i > 0) html += button("up-" + index, "Move up");
+        if (i + 1 < rows_.size()) html += button("down-" + index, "Move down");
+        html += "</div>";
+        if (!row.manifest.variants.empty()) {
+            html += "<div class='mod-options'><span>Variant</span>";
+            for (size_t v = 0; v < row.manifest.variants.size(); ++v) {
+                const bool selected = row.manifest.variants[v] == row.variant;
+                html += button("variant-" + index + "-" + std::to_string(v),
+                               row.manifest.labels[v] + (selected ? " (selected)" : ""), selected);
+            }
+            html += "</div>";
+        }
+        if (row.discConflicts || row.textureConflicts) {
+            html += "<p class='mod-conflict'>Shares ";
+            if (row.discConflicts)
+                html += std::to_string(row.discConflicts) + (row.discConflicts == 1 ? " disc file" : " disc files");
+            if (row.discConflicts && row.textureConflicts) html += " and ";
+            if (row.textureConflicts)
+                html += std::to_string(row.textureConflicts) + (row.textureConflicts == 1 ? " texture" : " textures");
+            html += " with other enabled mods.</p>";
+        }
+        html += "</div>";
+    }
+    return html;
+}
+
+void ModManager::refresh() {
+    loaded_ = true;
+    const std::string directory = fe10_mods_dir();
+    auto manifests = mods::discover(directory);
+    const auto order = mods::read_order();
+    ordered_ = !order.empty();
+    mods::order_by_priority(manifests, order, false);
+    rows_.clear();
+    std::map<std::string, std::vector<size_t>> discOwners;
+    std::map<TextureKey, std::vector<size_t>> textureOwners;
+    for (auto& manifest : manifests) {
+        const size_t index = rows_.size();
+        const auto variant = mods::selected_variant(manifest);
+        const bool enabled = mods::enabled(manifest);
+        if (enabled) {
+            const auto root = mods::active_root(directory, manifest, variant);
+            const auto files = mods::path_from_text(root + "/files");
+            mods::visit_files(files, true, [&](const fs::directory_entry& entry) {
+                auto key = mods::path_text(entry.path().lexically_relative(files));
+                for (auto& c : key)
+                    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+                add_owner(discOwners, key, index);
+            });
+            const auto layout = mods::texture_layout(manifest, root);
+            for (int c = 0; c < mods::categoryCount; ++c) {
+                for (const auto& folder : mods::texture_folders(manifest, layout, c)) {
+                    mods::visit_files(mods::path_from_text(folder), false, [&](const fs::directory_entry& entry) {
+                        auto key = aurora::texture::parse_replacement_filename(
+                            mods::path_text(entry.path().filename()));
+                        if (!key) return;
+                        add_owner(textureOwners, TextureKey{key->textureHash, key->tlutHash, key->width,
+                                                            key->height, key->format, key->hasTlut}, index);
+                    });
+                }
+            }
+        }
+        rows_.push_back({std::move(manifest), variant, enabled});
+    }
+    for (const auto& [key, owners] : discOwners)
+        if (owners.size() > 1)
+            for (size_t row : owners) ++rows_[row].discConflicts;
+    for (const auto& [key, owners] : textureOwners)
+        if (owners.size() > 1)
+            for (size_t row : owners) ++rows_[row].textureConflicts;
+}
+
+void ModManager::save(const std::string& key, const std::string& value) {
+    status_.clear();
+    fe10_setting_set(key.c_str(), value.c_str());
+    if (!fe10_settings_save()) {
+        fe10_settings_load();
+        status_ = "Mod settings could not be saved.";
+    }
+    refresh();
+}
+
+void ModManager::action(std::string id) {
+    const std::string_view action = "mod-"sv;
+    std::string_view input = id;
+    if (!input.starts_with(action)) return;
+    input.remove_prefix(action.size());
+    const auto separator = input.find('-');
+    if (separator == std::string_view::npos) return;
+    const auto verb = input.substr(0, separator);
+    input.remove_prefix(separator + 1);
+    const auto extra = input.find('-');
+    size_t index = 0;
+    if (!read_index(input.substr(0, extra), index) || index >= rows_.size()) return;
+    const auto& row = rows_[index];
+    if (verb == "variant") {
+        size_t variant = 0;
+        if (extra != std::string_view::npos && read_index(input.substr(extra + 1), variant) &&
+            variant < row.manifest.variants.size() && row.variant != row.manifest.variants[variant])
+            save("mods." + row.manifest.id + ".variant", row.manifest.variants[variant]);
+    } else if (extra == std::string_view::npos) {
+        if (verb == "toggle") save("mods." + row.manifest.id, row.enabled ? "off" : "on");
+        if (verb == "up" && index > 0)
+            reorder("mod-drag-" + std::to_string(index), "mod-row-" + std::to_string(index - 1));
+        if (verb == "down" && index + 1 < rows_.size())
+            reorder("mod-drag-" + std::to_string(index), "mod-row-" + std::to_string(index + 1));
+    }
+}
+
+void ModManager::reorder(std::string from, std::string to) {
+    size_t source = 0, target = 0;
+    if (!from.starts_with("mod-drag-") || !to.starts_with("mod-row-") ||
+        !read_index(std::string_view(from).substr(9), source) ||
+        !read_index(std::string_view(to).substr(8), target) ||
+        source >= rows_.size() || target >= rows_.size() || source == target) return;
+
+    std::vector<std::string> ids;
+    for (const auto& row : rows_) ids.push_back(row.manifest.id);
+    std::string moved = ids[source];
+    ids.erase(ids.begin() + source);
+    ids.insert(ids.begin() + target, std::move(moved));
+
+    // Keep entries for temporarily missing mods.
+    for (auto& id : mods::read_order())
+        if (std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(std::move(id));
+
+    save("mod-order.ids", mods::encode_order(ids));
+}
+
+} // namespace fe10::ui

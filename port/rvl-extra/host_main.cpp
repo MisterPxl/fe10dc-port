@@ -29,6 +29,11 @@
 #include <string.h>
 
 #include "fe10/host.h"
+#ifdef FE10_PRELAUNCH
+#include "fe10/prelaunch.hpp"
+#include <atomic>
+extern "C" void aurora_shutdown(void);
+#endif
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -84,6 +89,7 @@ extern "C" const char* __asan_default_options(void) { return "detect_odr_violati
 
 #ifdef FE10_AURORA
 extern "C" int fe10_gfx_init(int argc, char** argv);
+extern "C" void fe10_gfx_start_game(void);
 #endif
 /* __init_cpp and the game's main, run as the default OS thread (os_rvl.cpp) */
 static int boot(void) {
@@ -122,6 +128,28 @@ static int boot(void) {
     exit(r);
 }
 
+#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir);
+#ifdef FE10_PRELAUNCH
+static std::string launcherDir, launcherExecutable;
+static bool gameSession;
+static std::atomic<bool> returnRequested{false};
+
+bool fe10_launcher_available() { return gameSession; }
+void fe10_launcher_request() { if (gameSession) returnRequested = true; }
+bool fe10_launcher_requested() { return returnRequested.load(); }
+#endif
+static const char* setupFiles(const std::string& user, const std::string& exeDir) {
+#ifdef FE10_PRELAUNCH
+    if (fe10::disc::interactive()) {
+        launcherDir = exeDir;  // defer the choice until we have a window
+        return "";
+    }
+#endif
+    return fe10_game_setup(user.c_str(), exeDir.c_str());
+}
+#endif
+
 #if defined(__APPLE__) && !defined(FE10_IOS)
 /* Radiant Dawn.app (docs/port/MAC_APP.md, tools/macos/make_app.sh): the executable is
    <app>/Contents/MacOS/fe10_host. The app holds no game data: on the first start
@@ -132,7 +160,6 @@ static int boot(void) {
    Variables already set in the environment win (tests: FE10_USER_DIR, FE10_MODS_DIR,
    FE10_NAND_DIR, FE10_DISC).
    Returns the files folder, or nullptr when not running from an app bundle. */
-extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir);
 static bool isDir(const std::string& p) {
     struct stat st;
     return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
@@ -143,6 +170,9 @@ static const char* appBundleSetup(void) {
     char raw[PATH_MAX];
     uint32_t n = sizeof raw;
     if (_NSGetExecutablePath(raw, &n) != 0 || raw[0] != '/') return nullptr;
+#ifdef FE10_PRELAUNCH
+    launcherExecutable = raw;
+#endif
     std::string exe = raw;
     std::string macos = exe.substr(0, exe.rfind('/'));              /* .../Contents/MacOS */
     std::string contents = macos.substr(0, macos.rfind('/'));       /* .../Contents */
@@ -161,7 +191,7 @@ static const char* appBundleSetup(void) {
     /* mods: <user dir>/mods (tools/macos/make_mods.sh); a bundle with its own mods wins */
     if (!getenv("FE10_MODS_DIR") && isDir(res + "/mods")) setenv("FE10_MODS_DIR", (res + "/mods").c_str(), 1);
     if (isDir(res + "/game/files") && !getenv("FE10_DISC")) files = res + "/game/files";
-    else files = fe10_game_setup(user.c_str(), macos.c_str());
+    else files = setupFiles(user, macos);
     chdir(user.c_str());   /* anything relative lands in the user folder, never the bundle */
     return files.c_str();
 }
@@ -193,7 +223,6 @@ static void winDefaultDirs(void) {
    player chose before, or asks for their own disc image / extracted disc and remembers it.
    As on macOS, the working folder becomes the user folder, never the (maybe read-only) app
    folder. Returns the files folder, or nullptr to keep the default. */
-extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir);
 static const char* winGameSetup(void) {
     const char* disc = getenv("FE10_DISC");
     std::error_code ec;
@@ -202,10 +231,13 @@ static const char* winGameSetup(void) {
     char raw[MAX_PATH];
     DWORD n = GetModuleFileNameA(nullptr, raw, MAX_PATH);
     std::string exeDir = (n > 0 && n < MAX_PATH) ? std::string(raw, n) : std::string(".\\fe10_host.exe");
+#ifdef FE10_PRELAUNCH
+    launcherExecutable = exeDir;
+#endif
     size_t slash = exeDir.find_last_of("\\/");
     exeDir = slash == std::string::npos ? std::string(".") : exeDir.substr(0, slash);
     std::string user = getenv("FE10_USER_DIR") ? getenv("FE10_USER_DIR") : ".";
-    files = fe10_game_setup(user.c_str(), exeDir.c_str());
+    files = setupFiles(user, exeDir);
     SetCurrentDirectoryA(user.c_str());
     return files.c_str();
 }
@@ -227,6 +259,9 @@ int main(int argc, char** argv) {
     }
 #ifdef _WIN32
     winDefaultDirs();
+#endif
+#ifdef FE10_PRELAUNCH
+    gameSession = argc == 3 && !strcmp(argv[1], "--fe10-game-session");
 #endif
     const char* files = argc > 1 ? argv[1] : "orig/RFEE01/files";
 #if defined(__APPLE__) && !defined(FE10_IOS)
@@ -251,11 +286,22 @@ int main(int argc, char** argv) {
     setvbuf(stderr, NULL, _IONBF, 0);
     fprintf(stderr, "fe10-boot: host init (window, arena, static data, locks)\n");
     fe10_host_init();
+#ifdef FE10_AURORA
+    bool graphics = fe10_gfx_init(argc, argv) != 0;
+#ifdef FE10_PRELAUNCH
+    if (gameSession) files = argv[2];
+    if (!launcherDir.empty()) {
+        fe10::ui::prelaunch(launcherDir, launcherExecutable);
+        aurora_shutdown();
+        return 0;
+    }
+#endif
+#endif
     fe10_set_files_root(files);
     fe10_dvd_set_root(files);
     fprintf(stderr, "fe10-boot: window at %#llx, files from %s\n", (unsigned long long)fe10_win, files);
 #ifdef FE10_AURORA
-    fe10_gfx_init(argc, argv);   /* window + GX (gx_aurora.cpp); FE10_HEADLESS=1: none */
+    if (graphics) fe10_gfx_start_game();
 #endif
     fe10_os_run_main(boot);   /* never returns */
 }

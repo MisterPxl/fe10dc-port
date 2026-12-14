@@ -1,9 +1,10 @@
 #!/bin/zsh
 # Builds "Radiant Dawn.app" from the game binary (docs/port/MAC_APP.md).
 #
-#   tools/macos/make_app.sh [-o OUTPUT_DIR] [-b FE10_HOST] [-d DTK]
+#   tools/macos/make_app.sh [-o OUTPUT_DIR] [-b FE10_HOST] [-d DTK] [-p PIPELINE_DB]
 #     -o  where the app goes (default <checkout>/dist)
 #     -b  game binary (default <checkout>/build/port-gfx/fe10_host)
+#     -p  optional local Aurora pipeline_cache.db to seed a cold start
 #     -d  decomp-toolkit binary to bundle for the first-start disc extraction
 #         (default <checkout>/build/tools/dtk)
 #
@@ -24,10 +25,12 @@ ROOT="${HERE:h:h}"
 OUT="$ROOT/dist"
 BIN="$ROOT/build/port-gfx/fe10_host"
 DTK="$ROOT/build/tools/dtk"
-while getopts "o:b:d:" opt; do
+SEED=""
+while getopts "o:b:d:p:" opt; do
   case $opt in
     o) OUT="${OPTARG:A}" ;;
     b) BIN="${OPTARG:A}" ;;
+    p) SEED="${OPTARG:A}" ;;
     d) DTK="${OPTARG:A}" ;;
     *) sed -n '2,20p' "$0" >&2; exit 2 ;;
   esac
@@ -52,7 +55,11 @@ cp "$BIN" "$B/MacOS/fe10_host"
 cp "$DTK" "$B/Helpers/dtk"
 chmod 755 "$B/MacOS/fe10_host" "$B/Helpers/dtk"
 /usr/bin/python3 -I "$HERE/bundle_dylibs.py" "$B" "$B/MacOS/fe10_host"
+if [[ -n "$SEED" ]]; then
+  /usr/bin/python3 -I "$ROOT/tools/port/pipeline_seed.py" "$SEED" "$B/Resources/initial_pipeline_cache.db"
+fi
 cp "$ROOT/LICENSE" "$B/Resources/LICENSE.txt"
+cp "$ROOT/port/ui/RmlUi-LICENSE.txt" "$B/Resources/"
 cp "$HERE/THIRD_PARTY.txt" "$B/Resources/THIRD_PARTY.txt"
 
 # --- icon (drawn by make_icon.py; needs Pillow + numpy, e.g. the venv of make_mods.sh) ----

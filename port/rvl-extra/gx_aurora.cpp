@@ -20,6 +20,9 @@
 #include <unordered_set>
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/gfx.h>
+#include <chrono>
+#include <thread>
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 #include <dolphin/vi.h>
@@ -235,6 +238,16 @@ extern "C" {
 
 /* ---- lifecycle (host_main.cpp / os_rvl.cpp) ---- */
 extern void (*fe10_on_dcflush)(const void*, uint32_t);  /* os_rvl.cpp */
+static std::chrono::steady_clock::time_point pipelineStart;
+static void tracePipelines(int frame) {
+    const auto* stats = aurora_get_stats();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - pipelineStart).count();
+    fprintf(stderr, "fe10-pipelines: frame=%d ms=%lld queued=%u created=%u\n", frame, (long long)ms,
+            __atomic_load_n(&stats->queuedPipelines, __ATOMIC_RELAXED),
+            __atomic_load_n(&stats->createdPipelines, __ATOMIC_RELAXED));
+}
+
 int fe10_gfx_init(int argc, char** argv) {
     if (getenv("FE10_HEADLESS")) return 0;
     fe10_on_dcflush = onFlush;
@@ -277,21 +290,32 @@ int fe10_gfx_init(int argc, char** argv) {
         cfg.vsync = false;
         fprintf(stderr, "fe10: offscreen %ux%u\n", w, h);
     }
+    pipelineStart = std::chrono::steady_clock::now();
     aurora_initialize(argc, argv, &cfg);
+    if (getenv("FE10_TRACE_PIPELINES")) tracePipelines(0);
 #if defined(FE10_IOS)
     /* phone/tablet screens are wider than 4:3: keep the game's aspect (pillarbox; the touch
        overlay sits on the side bars) instead of stretching it (docs/port/IOS.md) */
     AuroraSetViewportPolicy(AURORA_VIEWPORT_FIT);
 #endif
+    return 1;
+}
+
+/* The launcher owns the window until the disc and DVD roots are ready. */
+void fe10_gfx_start_game(void) {
     fe10_mods_init();
     fe10_input_init();
     fe10_touch_init();
     VISetWindowTitle("Fire Emblem: Radiant Dawn (fe10_host)");
     gActive = true;
-    std::lock_guard lk{gGfx};
-    aurora_update();
-    gInFrame = aurora_begin_frame();
-    return 1;
+    // No game thread exists yet. Pump the window here until the first
+    // drawable is ready, including startup with a minimized window.
+    do {
+        for (auto* event = aurora_update(); event && event->type != AURORA_NONE; ++event)
+            if (event->type == AURORA_EXIT) _exit(0);
+        gInFrame = aurora_begin_frame();
+        if (!gInFrame) std::this_thread::sleep_for(std::chrono::milliseconds(12));
+    } while (!gInFrame);
 }
 int fe10_gfx_active(void) { return gActive; }
 
@@ -462,12 +486,19 @@ void fe10_gfx_frame(void) {
     tracePad();
     if (!gActive) return;
     static int sFrames;
-    std::lock_guard lk{gGfx};
+    std::unique_lock lk{gGfx};
     if (gInFrame) shots(sFrames, !gSkipping);
     if (!gSkipping) {
         gRendered++;
         if (gInFrame) aurora_end_frame();
-        gInFrame = aurora_begin_frame();
+        // Minimize or a surface transition can reject begin_frame. Returning
+        // to the game now would send GX draws to a closed FIFO frame. Let
+        // the main thread process restore/quit events between attempts.
+        while (!(gInFrame = aurora_begin_frame())) {
+            lk.unlock();
+            std::this_thread::sleep_for(std::chrono::milliseconds(12));
+            lk.lock();
+        }
     } else {
         gSkipped++;   /* the Aurora frame stays open; its command processor keeps up on its own thread */
     }
@@ -475,6 +506,8 @@ void fe10_gfx_frame(void) {
     if (gInFrame) fe10_mods_frame();
     ++sFrames;
     gFrameNo = sFrames;
+    if (static bool trace = getenv("FE10_TRACE_PIPELINES") != nullptr; trace && (sFrames == 1 || sFrames % 300 == 0))
+        tracePipelines(sFrames);
     fe10_crash_frame(sFrames);   /* crash reports name the frame */
     /* FE10_TRACE_RETRACE=1: frame number and VI retrace count per frame (determinism checks: in
        fast forward a slow host frame, mostly at boot, can let an extra retrace pass, which

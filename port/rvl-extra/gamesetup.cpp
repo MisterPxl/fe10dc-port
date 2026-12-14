@@ -1,24 +1,94 @@
 /* gamesetup.cpp: where Radiant Dawn.app finds the game files (docs/port/MAC_APP.md).
 
    The app ships without any game data. On the first start it asks for the player's own copy
-   of Fire Emblem: Radiant Dawn (US, game ID RFEE01, revision 1):
+   of Fire Emblem: Radiant Dawn (US, game ID RFEE01, revision 0 or 1):
      - a disc image (.wbfs, .iso, .rvz, .wia, .ciso, .gcz, ...): checked with `dtk disc info`,
        then extracted with `dtk disc extract` into <user dir>/game (about 2.9 GB), or
      - an already extracted disc (a folder with files/ and sys/, e.g. Dolphin's "Extract Entire
        Disc" or "Data Partition -> Extract Entire Partition"): used where it is, not copied.
    The folder is remembered in settings.ini ([game] root = ..., source = ...). Every tree is
    checked before use: sys/boot.bin starts with RFEE01, sys/fst.bin and files/ exist, and
-   sys/main.dol has the SHA-1 of the US Rev 1 executable this port is built from.
+   sys/main.dol has the SHA-1 of the corresponding US executable.
 
    Non-interactive (tests): FE10_DISC=<image or folder> replaces the dialogs; errors go to
    stderr and the process exits. Automated runs (FE10_OFFSCREEN, FE10_BOT, ...) never show a
    dialog either.
 
-   Only CoreFoundation, CommonCrypto and libSystem are used (no Objective-C): the host link
-   turns unknown external names into stubs (tools/port/gen_data.py system_symbols()). */
+   port/ui/prelaunch.cpp drives the interactive desktop flow. The native dialogs
+   below remain available to builds without Aurora. */
+#include "fe10/prelaunch.hpp"
+
+#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+#include <stdio.h>
+#include <string>
+
+namespace {
+constexpr char kGameId[] = "RFEE01";
+constexpr const char* kDolSha1[] = {
+    "1accc9a2d2dfaa00ba7aed41b53823876e328eb0",  // US Rev 0
+    "d1b8deabfec5a96bf38945665ffe203867612c1c",  // US Rev 1
+};
+constexpr double kNeedBytes = 3.2e9;  // extracted disc + margin
+
+bool isDir(const std::string& p);
+bool isFile(const std::string& p);
+std::string sha1File(const std::string& path);
+
+std::string regionText(const std::string& id) {
+    if (id.size() >= 4 && id.compare(0, 3, "RFE") == 0) {
+        switch (id[3]) {
+            case 'P': return "the European version (" + id + ")";
+            case 'J': return "the Japanese version (" + id + ")";
+            default: return "another version (" + id + ")";
+        }
+    }
+    return "not Fire Emblem: Radiant Dawn (game ID " + (id.empty() ? std::string("unknown") : id) + ")";
+}
+
+std::string checkImage(const std::string& info, int& revision) {
+    const auto game = info.find("Game ID: ");
+    const auto id = game == std::string::npos ? std::string() : info.substr(game + 9, 6);
+    if (id != kGameId)
+        return "This disc is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
+    const auto pos = info.find("Revision ");
+    if (pos == std::string::npos) return "Could not read the disc revision.";
+    const auto start = pos + 9;
+    const auto rev = info.substr(start, info.find_first_of("\r\n", start) - start);
+    if (rev != "0" && rev != "1") return "Only RFEE01 revisions 0 and 1 are supported.";
+    revision = rev[0] - '0';
+    return "";
+}
+
+std::string checkTree(const std::string& root, int expectedRevision = -1) {
+    const std::string sys = root + "/sys";
+    if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
+        return "The folder does not look like an extracted Wii disc (it needs files/ and sys/ with boot.bin, fst.bin and main.dol).";
+    char header[8];
+    FILE* f = fopen((sys + "/boot.bin").c_str(), "rb");
+    if (!f) return "Could not open sys/boot.bin.";
+    const auto count = fread(header, 1, sizeof(header), f);
+    fclose(f);
+    if (count != sizeof(header)) return "Could not read the disc header in sys/boot.bin.";
+    const std::string id(header, 6);
+    if (id != kGameId)
+        return "This is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
+    const int revision = static_cast<unsigned char>(header[7]);
+    if (revision > 1) return "Only RFEE01 revisions 0 and 1 are supported.";
+    if (expectedRevision >= 0 && revision != expectedRevision)
+        return "The extracted revision does not match the disc image.";
+    const auto hash = sha1File(sys + "/main.dol");
+    if (hash.empty()) return "Could not verify sys/main.dol. Check that the file is readable.";
+    if (hash != kDolSha1[revision])
+        return "sys/main.dol does not match RFEE01 revision " + std::to_string(revision) + " (SHA-1 " + hash + ").";
+    return "";
+}
+}  // namespace
+#endif
+
 #if defined(__APPLE__) && !defined(FE10_IOS)
 #include <CommonCrypto/CommonDigest.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -38,10 +108,6 @@
 extern char** environ;
 
 namespace {
-const char kGameId[] = "RFEE01";
-const char kDolSha1[] = "d1b8deabfec5a96bf38945665ffe203867612c1c";   /* US Rev 1 main.dol */
-const double kNeedBytes = 3.2e9;                                       /* extracted disc + margin */
-
 bool isDir(const std::string& p) {
     struct stat st;
     return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
@@ -73,7 +139,7 @@ bool automated() {
 
 /* argv[0] is looked up in PATH when it has no '/'. Returns the exit status (-1: could not
    start). out: the child's stdout (stderr goes to /dev/null then). */
-int run(const std::vector<std::string>& args, std::string* out) {
+int run(const std::vector<std::string>& args, std::string* out, const std::function<void()>& poll = {}, int intervalMs = 500) {
     std::vector<char*> av;
     for (auto& a : args) av.push_back(const_cast<char*>(a.c_str()));
     av.push_back(nullptr);
@@ -101,7 +167,15 @@ int run(const std::vector<std::string>& args, std::string* out) {
     }
     if (rc != 0) return -1;
     int st = 0;
-    while (waitpid(pid, &st, 0) < 0) {
+    for (;;) {
+        const auto result = waitpid(pid, &st, poll ? WNOHANG : 0);
+        if (result > 0) break;
+        if (result < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        poll();
+        usleep(intervalMs * 1000);
     }
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
@@ -120,37 +194,6 @@ std::string sha1File(const std::string& path) {
     char hex[CC_SHA1_DIGEST_LENGTH * 2 + 1];
     for (int i = 0; i < CC_SHA1_DIGEST_LENGTH; i++) snprintf(hex + i * 2, 3, "%02x", d[i]);
     return hex;
-}
-
-std::string regionText(const std::string& id) {
-    if (id.size() >= 4 && id.compare(0, 3, "RFE") == 0) {
-        switch (id[3]) {
-            case 'P': return "the European version (" + id + ")";
-            case 'J': return "the Japanese version (" + id + ")";
-            default: return "another version (" + id + ")";
-        }
-    }
-    return "not Fire Emblem: Radiant Dawn (game ID " + (id.empty() ? std::string("unknown") : id) + ")";
-}
-
-/* A disc tree: <root>/sys/{boot.bin,fst.bin,main.dol} and <root>/files. "" = fine. */
-std::string checkTree(const std::string& root, bool full) {
-    std::string sys = root + "/sys";
-    if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
-        return "The folder does not look like an extracted Wii disc (it needs files/ and sys/ with boot.bin, fst.bin and main.dol).";
-    if (!full) return "";
-    char id[7] = {0};
-    if (FILE* f = fopen((sys + "/boot.bin").c_str(), "rb")) {
-        if (fread(id, 1, 6, f) != 6) id[0] = 0;
-        fclose(f);
-    }
-    if (strcmp(id, kGameId) != 0)
-        return "This is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
-    std::string h = sha1File(sys + "/main.dol");
-    if (h != kDolSha1)
-        return "This is RFEE01, but its main.dol is not the one of revision 1 (SHA-1 " + h +
-               "). Only the US release revision 1 (\"Rev 1\") is supported; other revisions are not.";
-    return "";
 }
 
 /* the extracted-disc root for a folder the player picked (the root itself, its DATA/
@@ -230,21 +273,16 @@ void removeTree(const std::string& p) {
 }
 
 /* Image -> <user>/game. Returns "" or an error text. */
-std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, bool ui) {
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk,
+                         const std::function<void()>& poll = {}, bool ui = false) {
     std::string info;
     int rc = run({dtk, "disc", "info", image}, &info);
     if (rc == -1)
         return "The disc tool (dtk) could not be started. It is normally inside the app (Contents/Helpers/dtk); "
                "rebuild the app with tools/macos/make_app.sh.";
     if (rc != 0) return "This file could not be read as a Wii disc image.";
-    std::string id, rev;
-    if (size_t i = info.find("Game ID: "); i != std::string::npos) id = info.substr(i + 9, 6);
-    if (size_t i = info.find("Revision "); i != std::string::npos) rev = info.substr(i + 9, info.find('\n', i) - i - 9);
-    if (id != kGameId)
-        return "This disc is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
-    if (rev != "1")
-        return "This is RFEE01 revision " + (rev.empty() ? std::string("?") : rev) +
-               ". Only the US release revision 1 (\"Rev 1\") is supported; other revisions are not.";
+    int revision;
+    if (auto error = checkImage(info, revision); !error.empty()) return error;
     struct statfs fs;
     if (statfs(user.c_str(), &fs) == 0 && (double)fs.f_bavail * fs.f_bsize < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
@@ -257,13 +295,13 @@ std::string extractImage(const std::string& image, const std::string& user, cons
             note.reset(new Notice("Radiant Dawn: first start",
                                   "Extracting the game files from your disc (about 3 GB).\n"
                                   "This takes a minute or two; the game starts by itself when it is done."));
-        rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr);
+        rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll);
     }
     if (rc != 0) {
         removeTree(part);
         return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
     }
-    std::string err = checkTree(part, true);
+    std::string err = checkTree(part, revision);
     if (!err.empty()) {
         removeTree(part);
         return err;
@@ -290,7 +328,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
     const char* disc = getenv("FE10_DISC");
     if (!disc || !*disc) {
         for (const std::string& r : {root, user + "/game"}) {
-            if (!r.empty() && checkTree(r, false).empty()) {
+            if (!r.empty() && checkTree(r).empty()) {
                 if (r != root) remember(r, fe10_setting("game.source", ""));
                 files = r + "/files";
                 return files.c_str();
@@ -305,7 +343,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
     }
     std::string msg =
         "Radiant Dawn needs your own copy of Fire Emblem: Radiant Dawn for the Wii "
-        "(US version, game ID RFEE01, revision 1). No game data comes with this app.\n\n"
+        "(US version, game ID RFEE01, revision 0 or 1). No game data comes with this app.\n\n"
         "Choose a disc image (.wbfs, .iso, .rvz, ...) made from your disc, or a folder with "
         "the extracted disc (files and sys). A disc image is extracted once to\n" + user + "/game.";
     for (;;) {
@@ -324,7 +362,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         std::string err;
         if (folder || isDir(src)) {
             std::string r = findTree(src);
-            err = checkTree(r, true);
+            err = checkTree(r);
             if (err.empty()) {
                 remember(r, src);
                 fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
@@ -332,7 +370,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
                 return files.c_str();
             }
         } else {
-            err = extractImage(src, user, dtk, ui);
+            err = extractImage(src, user, dtk, {}, ui);
             if (err.empty()) {
                 remember(user + "/game", src);
                 files = user + "/game/files";
@@ -368,10 +406,6 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
 
 namespace {
 namespace fs = std::filesystem;
-const char kGameId[] = "RFEE01";
-const char kDolSha1[] = "d1b8deabfec5a96bf38945665ffe203867612c1c";   /* US Rev 1 main.dol */
-const double kNeedBytes = 3.2e9;                                       /* extracted disc + margin */
-
 bool isDir(const std::string& p) {
     DWORD a = GetFileAttributesA(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
@@ -426,7 +460,7 @@ std::string quoteArg(const std::string& a) {
     return o;
 }
 
-int run(const std::vector<std::string>& args, std::string* out) {
+int run(const std::vector<std::string>& args, std::string* out, const std::function<void()>& poll = {}, int intervalMs = 500) {
     if (args.empty()) return -1;
     std::string cmd;
     for (size_t i = 0; i < args.size(); i++) {
@@ -463,7 +497,7 @@ int run(const std::vector<std::string>& args, std::string* out) {
         while (ReadFile(rPipe, buf, sizeof buf, &got, nullptr) && got > 0) out->append(buf, got);
         CloseHandle(rPipe);
     }
-    WaitForSingleObject(pi.hProcess, INFINITE);
+    while (WaitForSingleObject(pi.hProcess, poll ? intervalMs : INFINITE) == WAIT_TIMEOUT) poll();
     DWORD code = 1;
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread);
@@ -506,36 +540,6 @@ std::string sha1File(const std::string& path) {
     char hex[41];
     for (int i = 0; i < 20; i++) snprintf(hex + i * 2, 3, "%02x", d[i]);
     return hex;
-}
-
-std::string regionText(const std::string& id) {
-    if (id.size() >= 4 && id.compare(0, 3, "RFE") == 0) {
-        switch (id[3]) {
-            case 'P': return "the European version (" + id + ")";
-            case 'J': return "the Japanese version (" + id + ")";
-            default: return "another version (" + id + ")";
-        }
-    }
-    return "not Fire Emblem: Radiant Dawn (game ID " + (id.empty() ? std::string("unknown") : id) + ")";
-}
-
-std::string checkTree(const std::string& root, bool full) {
-    std::string sys = root + "/sys";
-    if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
-        return "The folder does not look like an extracted Wii disc (it needs files/ and sys/ with boot.bin, fst.bin and main.dol).";
-    if (!full) return "";
-    char id[7] = {0};
-    if (FILE* f = fopen((sys + "/boot.bin").c_str(), "rb")) {
-        if (fread(id, 1, 6, f) != 6) id[0] = 0;
-        fclose(f);
-    }
-    if (strcmp(id, kGameId) != 0)
-        return "This is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
-    std::string h = sha1File(sys + "/main.dol");
-    if (!h.empty() && h != kDolSha1)
-        return "This is RFEE01, but its main.dol is not the one of revision 1 (SHA-1 " + h +
-               "). Only the US release revision 1 (\"Rev 1\") is supported; other revisions are not.";
-    return "";
 }
 
 std::string findTree(const std::string& dir) {
@@ -598,35 +602,27 @@ void removeTree(const std::string& p) {
     fs::remove_all(p, ec);
 }
 
-std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk) {
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk,
+                         const std::function<void()>& poll = {}) {
     std::string info;
     int rc = run({dtk, "disc", "info", image}, &info);
     if (rc == -1)
         return "The disc tool (dtk.exe) could not be started. Place dtk.exe next to fe10_host.exe or set FE10_DTK.";
     if (rc != 0) return "This file could not be read as a Wii disc image.";
-    std::string id, rev;
-    if (size_t i = info.find("Game ID: "); i != std::string::npos) id = info.substr(i + 9, 6);
-    if (size_t i = info.find("Revision "); i != std::string::npos) {
-        size_t e = info.find_first_of("\r\n", i);
-        rev = info.substr(i + 9, e == std::string::npos ? std::string::npos : e - i - 9);
-    }
-    if (id != kGameId)
-        return "This disc is " + regionText(id) + ". Only the US version of Fire Emblem: Radiant Dawn (RFEE01) is supported.";
-    if (rev != "1")
-        return "This is RFEE01 revision " + (rev.empty() ? std::string("?") : rev) +
-               ". Only the US release revision 1 (\"Rev 1\") is supported; other revisions are not.";
+    int revision;
+    if (auto error = checkImage(info, revision); !error.empty()) return error;
     ULARGE_INTEGER avail{};
     if (GetDiskFreeSpaceExA(user.c_str(), &avail, nullptr, nullptr) && (double)avail.QuadPart < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
     std::string part = user + "/game.partial", dest = user + "/game";
     removeTree(part);
     fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), dest.c_str());
-    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr);
+    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll);
     if (rc != 0) {
         removeTree(part);
         return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
     }
-    std::string err = checkTree(part, true);
+    std::string err = checkTree(part, revision);
     if (!err.empty()) {
         removeTree(part);
         return err;
@@ -652,7 +648,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
     const char* disc = getenv("FE10_DISC");
     if (!disc || !*disc) {
         for (const std::string& r : {root, user + "/game"}) {
-            if (!r.empty() && checkTree(r, false).empty()) {
+            if (!r.empty() && checkTree(r).empty()) {
                 if (r != root) remember(r, fe10_setting("game.source", ""));
                 files = r + "/files";
                 return files.c_str();
@@ -667,7 +663,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
     }
     std::string msg =
         "Radiant Dawn needs your own copy of Fire Emblem: Radiant Dawn for the Wii "
-        "(US version, game ID RFEE01, revision 1). No game data comes with this app.\n\n"
+        "(US version, game ID RFEE01, revision 0 or 1). No game data comes with this app.\n\n"
         "Yes: Choose a disc image (.wbfs, .iso, .rvz, ...)\n"
         "No: Choose an already extracted disc folder (files and sys)\n"
         "Cancel: Quit\n\n"
@@ -688,7 +684,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         std::string err;
         if (folder || isDir(src)) {
             std::string r = findTree(src);
-            err = checkTree(r, true);
+            err = checkTree(r);
             if (err.empty()) {
                 remember(r, src);
                 fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
@@ -709,4 +705,67 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
             exit(0);
     }
 }
+#endif
+
+#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+namespace fe10::disc {
+// Reuse the platform's argument quoting and wait for the game to release
+// the profile before exposing save imports and mod changes again.
+int runSession(const std::string& executable, const std::string& files, const std::function<void()>& poll) {
+    return run({executable, "--fe10-game-session", files}, nullptr, poll, 50);
+}
+
+bool interactive() {
+    const char* disc = getenv("FE10_DISC");
+    return (!disc || !*disc) && !automated();
+}
+
+std::string installed(std::string& root) {
+    root.clear();
+    std::string error;
+    const std::string saved = fe10_setting("game.root", "");
+    for (const auto& candidate : {saved, std::string(fe10_user_dir()) + "/game"}) {
+        if (candidate.empty() || !isDir(candidate)) continue;
+        error = checkTree(candidate);
+        if (error.empty()) {
+            root = candidate;
+            if (root != saved) remember(root, fe10_setting("game.source", ""));
+            break;
+        }
+    }
+    return error;
+}
+
+std::string prepare(std::string& source, bool folder, const std::string& exeDir, std::string& root,
+                    const std::function<void()>& poll) {
+#ifdef _WIN32
+    // SDL returns UTF-8. Existing setup, settings and dtk use the process code page.
+    if (GetACP() != CP_UTF8) {
+        const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source.c_str(), -1, nullptr, 0);
+        std::wstring wide(length, L'\0');
+        if (!length || !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source.c_str(), -1, wide.data(), length))
+            return "Windows could not read this path.";
+        BOOL substituted = FALSE;
+        const int bytes = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, wide.c_str(), -1, nullptr, 0, nullptr, nullptr);
+        std::string native(bytes, '\0');
+        if (!bytes || !WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, wide.c_str(), -1, native.data(), bytes,
+                                          nullptr, &substituted) || substituted)
+            return "Choose a path that uses characters supported by your Windows system locale.";
+        native.pop_back();
+        source = std::move(native);
+    }
+#endif
+    if (folder) {
+        root = findTree(source);
+        return checkTree(root);
+    }
+    std::string user = fe10_user_dir();
+    root = user + "/game";
+    return extractImage(source, user, findDtk(exeDir), poll);
+}
+
+void save(const std::string& root, const std::string& source) {
+    remember(root, source);
+}
+} // namespace fe10::disc
 #endif

@@ -5,8 +5,13 @@
    on save in its original order; keys the menu does not know are kept, so a newer build's
    settings survive an older build. Accessed as "section.key". */
 #include "fe10/mods.h"
+#include "fe10/mod_catalog.hpp"
 
+#include <algorithm>
+#include <charconv>
 #include <cstdio>
+#include <fstream>
+#include <system_error>
 #include <cstdlib>
 #include <mutex>
 #include <string>
@@ -63,12 +68,10 @@ void mkdirs(const std::string& p) {
 void loadLocked() {
     gLoaded = true;
     gEntries.clear();
-    FILE* f = fopen(path().c_str(), "r");
-    if (!f) return;
-    char buf[1024];
-    std::string sec = "general";
-    while (fgets(buf, sizeof buf, f)) {
-        std::string l = trim(buf);
+    std::ifstream file(fe10::mods::path_from_text(path()));
+    std::string sec = "general", line;
+    while (std::getline(file, line)) {
+        std::string l = trim(line);
         if (l.empty() || l[0] == ';' || l[0] == '#') continue;
         if (l[0] == '[') {
             sec = trim(l.substr(1, l.find(']') - 1));
@@ -81,7 +84,6 @@ void loadLocked() {
         if (c != std::string::npos) v = trim(v.substr(0, c));
         gEntries.push_back({sec, trim(l.substr(0, eq)), v});
     }
-    fclose(f);
 }
 } // namespace
 
@@ -117,12 +119,12 @@ void fe10_settings_load(void) {
     std::lock_guard lk{gMu};
     loadLocked();
 }
-void fe10_settings_save(void) {
+int fe10_settings_save(void) {
     std::lock_guard lk{gMu};
     mkdirs(fe10_user_dir());
     std::string tmp = path() + ".tmp";
     FILE* f = fopen(tmp.c_str(), "w");
-    if (!f) return;
+    if (!f) return 0;
     fprintf(f, "; fe10_host settings (written by the game; edit while it is not running)\n");
     std::vector<std::string> secs;
     for (auto& e : gEntries) {
@@ -135,12 +137,15 @@ void fe10_settings_save(void) {
         for (auto& e : gEntries)
             if (e.section == s) fprintf(f, "%s = %s\n", e.key.c_str(), e.value.c_str());
     }
-    fclose(f);
+    bool ok = !ferror(f);
+    if (fclose(f) != 0) ok = false;
 #ifdef _WIN32
-    MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING);
+    if (ok) ok = MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 #else
-    rename(tmp.c_str(), path().c_str());
+    if (ok) ok = rename(tmp.c_str(), path().c_str()) == 0;
 #endif
+    if (!ok) std::remove(tmp.c_str());
+    return ok;
 }
 const char* fe10_setting(const char* full, const char* def) {
     std::lock_guard lk{gMu};
@@ -191,52 +196,240 @@ int fe10_aspect_boot(void) {
 }
 }
 
-/* ---- mod switches shared by the DVD overlay (dvd_rvl.cpp) and the menu (mods.cpp) ----
-   mod.ini keys: default = on|off (when settings.ini has no [mods] line for it),
-   variants = a,b,... (subfolders <mod>/<variant>/; the first is the default). */
+namespace fe10::mods {
+namespace fs = std::filesystem;
+
 namespace {
-std::string modIni(const char* dir, const char* id, const char* key) {
-    std::string path = std::string(dir) + "/" + id + "/mod.ini";
-    FILE* f = fopen(path.c_str(), "r");
-    if (!f) return "";
-    char buf[512];
-    std::string out;
-    while (fgets(buf, sizeof buf, f)) {
-        std::string l = trim(buf);
-        size_t eq = l.find('=');
-        if (eq == std::string::npos || l[0] == ';' || l[0] == '#' || l[0] == '[') continue;
-        if (trim(l.substr(0, eq)) == key) out = trim(l.substr(eq + 1));
+std::vector<std::string> split_list(const std::string& text) {
+    std::vector<std::string> values;
+    for (size_t start = 0; start <= text.size();) {
+        size_t end = text.find(',', start);
+        if (end == std::string::npos) end = text.size();
+        values.push_back(trim(text.substr(start, end - start)));
+        start = end + 1;
     }
-    fclose(f);
-    return out;
+    return values;
 }
+
+std::vector<std::string> directories(const std::string& root) {
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (fs::directory_iterator it(path_from_text(root), fs::directory_options::skip_permission_denied, ec), end;
+         it != end && !ec; it.increment(ec)) {
+        auto name = path_text(it->path().filename());
+        std::error_code entryError;
+        if (!name.empty() && name.front() != '.' && it->is_directory(entryError))
+            names.push_back(std::move(name));
+    }
+    std::sort(names.begin(), names.end());
+    return names;
 }
+
+bool directory_exists(const std::string& path) {
+    std::error_code ec;
+    return fs::is_directory(path_from_text(path), ec);
+}
+} // namespace
+
+fs::path path_from_text(const std::string& path) {
+#ifdef __cpp_char8_t
+    return fs::path(std::u8string(path.begin(), path.end()));
+#else
+    return fs::u8path(path);
+#endif
+}
+
+std::string path_text(const fs::path& path) {
+    auto utf8 = path.generic_u8string();
+    return {utf8.begin(), utf8.end()};
+}
+
+Manifest read_manifest(const std::string& directory, const std::string& id) {
+    Manifest info;
+    info.id = info.name = id;
+    std::ifstream file(path_from_text(directory + "/" + id + "/mod.ini"));
+    info.present = file.is_open();
+    std::string variants, labels, line;
+    while (std::getline(file, line)) {
+        line = trim(line);
+        if (line.empty() || line.front() == '#' || line.front() == ';' || line.front() == '[') continue;
+        size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        auto key = trim(line.substr(0, eq));
+        auto value = trim(line.substr(eq + 1));
+        if (key == "name") info.name = value.empty() ? id : value;
+        else if (key == "description") info.description = value;
+        else if (key == "priority") {
+            int priority = 0;
+            const char* start = value.c_str();
+            if (*start == '+') ++start;
+            if (std::from_chars(start, value.c_str() + value.size(), priority).ec == std::errc{})
+                info.priority = priority;
+        } else if (key == "default") info.defaultEnabled = value != "off" && value != "0" && value != "false";
+        else if (key == "categories") info.ignoreCategories = value == "ignore";
+        else if (key == "variants") variants = value;
+        else if (key == "labels") labels = value;
+    }
+    const auto names = split_list(variants);
+    const auto display = split_list(labels);
+    for (size_t i = 0; i < names.size(); ++i) {
+        const auto& name = names[i];
+        if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+            continue;
+        info.variants.push_back(name);
+        info.labels.push_back(i < display.size() && !display[i].empty() ? display[i] : name);
+    }
+    return info;
+}
+
+std::vector<Manifest> discover(const std::string& directory) {
+    std::vector<Manifest> result;
+    for (const auto& id : directories(directory)) result.push_back(read_manifest(directory, id));
+    return result;
+}
+
+bool enabled(const Manifest& manifest) {
+    return fe10_setting_bool(("mods." + manifest.id).c_str(), manifest.defaultEnabled);
+}
+
+std::string selected_variant(const Manifest& manifest) {
+    if (manifest.variants.empty()) return {};
+    std::string selected = fe10_setting(("mods." + manifest.id + ".variant").c_str(), "");
+    if (std::find(manifest.variants.begin(), manifest.variants.end(), selected) != manifest.variants.end())
+        return selected;
+    return manifest.variants.front();
+}
+
+std::string active_root(const std::string& directory, const Manifest& manifest, const std::string& variant) {
+    return directory + "/" + manifest.id + (variant.empty() ? "" : "/" + variant);
+}
+
+void visit_files(const fs::path& root, bool skipHidden,
+                 const std::function<void(const fs::directory_entry&)>& visit) {
+    std::error_code ec;
+    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied |
+                                                fs::directory_options::follow_directory_symlink, ec), end;
+         it != end && !ec; it.increment(ec)) {
+        const auto& path = it->path();
+        if (skipHidden && path.filename().native().front() == '.') {
+            it.disable_recursion_pending();
+            continue;
+        }
+        std::error_code entryError;
+        if (it->is_regular_file(entryError)) {
+            visit(*it);
+        } else if (it->is_symlink(entryError) && it->is_directory(entryError)) {
+            // Texture and overlay packs may use linked directories. Skip only a link back to an ancestor.
+            const auto target = fs::canonical(path, entryError);
+            for (auto ancestor = path.parent_path(); !entryError; ancestor = ancestor.parent_path()) {
+                if (fs::canonical(ancestor, entryError) == target) {
+                    it.disable_recursion_pending();
+                    break;
+                }
+                if (ancestor == root || ancestor == ancestor.parent_path()) break;
+            }
+            if (entryError) it.disable_recursion_pending();
+        }
+    }
+}
+
+TextureLayout texture_layout(const Manifest& manifest, const std::string& root) {
+    TextureLayout layout;
+    auto textures = root + "/textures";
+    if (directory_exists(textures)) {
+        const auto subs = directories(textures);
+        for (const auto& sub : subs) {
+            bool recognized = false;
+            for (int c = 0; c < categoryCount; ++c) {
+                if (sub == categories[c]) layout.hd[c] = textures + "/" + sub;
+                else if (sub == std::string(categories[c]) + "-original") layout.original[c] = textures + "/" + sub;
+                else continue;
+                recognized = true;
+                break;
+            }
+            if (!recognized) layout.extra.push_back(textures + "/" + sub);
+        }
+        // Loose files are used only when there are no category folders.
+        if (subs.empty()) layout.hd[otherCategory] = textures;
+    } else if (!manifest.present && manifest.variants.empty() && !directory_exists(root + "/files")) {
+        layout.hd[otherCategory] = root;
+    }
+    return layout;
+}
+
+bool category_hd(int category) {
+    return std::string(fe10_setting((std::string("textures.") + categories[category]).c_str(), "hd")) != "original";
+}
+
+std::vector<std::string> texture_folders(const Manifest& manifest, const TextureLayout& layout, int category) {
+    if (!category_hd(category)) {
+        if (!manifest.ignoreCategories) return {};
+        if (!layout.original[category].empty()) return {layout.original[category]};
+    }
+    std::vector<std::string> paths;
+    if (!layout.hd[category].empty()) paths.push_back(layout.hd[category]);
+    if (category == otherCategory) paths.insert(paths.end(), layout.extra.begin(), layout.extra.end());
+    return paths;
+}
+
+std::string encode_order(const std::vector<std::string>& ids) {
+    // Delimit hexadecimal UTF-8 bytes so commas, spaces and INI punctuation can be used in folder names.
+    constexpr char hex[] = "0123456789abcdef";
+    std::string value;
+    for (const auto& id : ids) {
+        if (!value.empty()) value += ',';
+        for (unsigned char byte : id) {
+            value += hex[byte >> 4];
+            value += hex[byte & 15];
+        }
+    }
+    return value;
+}
+
+std::vector<std::string> read_order() {
+    std::vector<std::string> ids;
+    for (const auto& token : split_list(fe10_setting("mod-order.ids", ""))) {
+        if (token.empty() || token.size() % 2) continue;
+        std::string id;
+        for (size_t i = 0; i < token.size(); i += 2) {
+            unsigned byte = 0;
+            auto end = token.data() + i + 2;
+            if (std::from_chars(end - 2, end, byte, 16).ptr != end) break;
+            id += static_cast<char>(byte);
+        }
+        if (id.size() == token.size() / 2 && std::find(ids.begin(), ids.end(), id) == ids.end())
+            ids.push_back(std::move(id));
+    }
+    return ids;
+}
+
+void order_by_priority(std::vector<Manifest>& mods, const std::vector<std::string>& order, bool disc) {
+    std::sort(mods.begin(), mods.end(), [&](const Manifest& a, const Manifest& b) {
+        auto ia = std::find(order.begin(), order.end(), a.id);
+        auto ib = std::find(order.begin(), order.end(), b.id);
+        if (ia != ib) return ia < ib;
+        if (!disc && a.priority != b.priority) return a.priority > b.priority;
+        return a.id > b.id;
+    });
+}
+} // namespace fe10::mods
+
 extern "C" {
 int fe10_mod_enabled(const char* modsDir, const char* id) {
-    std::string d = modIni(modsDir, id, "default");
-    int def = !(d == "off" || d == "0" || d == "false");
-    return fe10_setting_bool((std::string("mods.") + id).c_str(), def);
+    return fe10::mods::enabled(fe10::mods::read_manifest(modsDir, id));
 }
 const char* fe10_mod_variants(const char* modsDir, const char* id) {
-    thread_local std::string v;
-    v = modIni(modsDir, id, "variants");
-    return v.c_str();
+    thread_local std::string variants;
+    variants.clear();
+    for (const auto& name : fe10::mods::read_manifest(modsDir, id).variants) {
+        if (!variants.empty()) variants += ',';
+        variants += name;
+    }
+    return variants.c_str();
 }
 const char* fe10_mod_variant(const char* modsDir, const char* id) {
-    thread_local std::string cur;
-    std::string list = fe10_mod_variants(modsDir, id);
-    if (list.empty()) return "";
-    std::string first = trim(list.substr(0, list.find(',')));
-    cur = fe10_setting((std::string("mods.") + id + ".variant").c_str(), first.c_str());
-    /* unknown value: fall back to the first variant (names may contain spaces) */
-    bool known = false;
-    for (size_t a = 0; a <= list.size();) {
-        size_t b = list.find(',', a);
-        if (b == std::string::npos) b = list.size();
-        known |= trim(list.substr(a, b - a)) == cur;
-        a = b + 1;
-    }
-    if (!known) cur = first;
-    return cur.c_str();
+    thread_local std::string selected;
+    selected = fe10::mods::selected_variant(fe10::mods::read_manifest(modsDir, id));
+    return selected.c_str();
 }
 }

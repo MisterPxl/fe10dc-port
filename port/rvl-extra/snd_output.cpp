@@ -8,9 +8,12 @@
    Environment:
      FE10_SND_OUT=null     no device; frames are produced in real time anyway
      FE10_SND_WAV=path     also write everything that is played to a 32 kHz stereo WAV
-     FE10_SND_VOLUME=x     master volume (default 1.0)
+     FE10_SND_VOLUME=x     override settings.ini [audio] volume and mute (1.0 = 100%)
      FE10_NO_SOUND=1       no mixer thread at all */
 #include "snd_engine.h"
+#include "fe10/mods.h"
+
+#include <algorithm>
 
 #include <atomic>
 #include <chrono>
@@ -593,6 +596,8 @@ void fe10_snd_output_start(void) {
     if (gStarted.exchange(true)) return;
     if (getenv("FE10_NO_SOUND")) return;
     if (const char* v = getenv("FE10_SND_VOLUME")) gMaster = (float)atof(v);
+    else if (fe10_setting_bool("audio.mute", 0)) gMaster = 0.f;
+    else gMaster = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100) / 100.f;
     if (const char* w = getenv("FE10_SND_WAV")) {
         gWav = fopen(w, "wb");
         if (gWav) wavHeader(gWav, 0);

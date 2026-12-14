@@ -1,7 +1,7 @@
 # Fire Emblem: Radiant Dawn – native port
 
 An unofficial native PC port of *Fire Emblem: Radiant Dawn* (Wii, US release `RFEE01`,
-revision 1). The game code comes from the
+revision 0 or 1). The game code comes from the
 [Radiant Dawn decompilation](https://github.com/Cenzo239/radiant-dawn-decomp), compiled with
 clang and linked into one native program. Graphics go through
 [Aurora](https://github.com/encounter/aurora) (the Wii's GX on WebGPU), sound through a native
@@ -20,10 +20,10 @@ the map and more (see [Features](#features)).
 This repository contains **source code only**: no disc image, no `main.dol`, no textures,
 models, audio, video, text or saves, and no prebuilt app. To build and play it you need **your
 own, legally obtained copy** of *Fire Emblem: Radiant Dawn* for the Wii (US version, game ID
-`RFEE01`, revision 1), dumped from your disc (e.g. with CleanRip on a Wii, as `.iso` or
-`.wbfs`). Other regions (`RFEP01`, `RFEJ01`) and other revisions are not supported; the build
-and the app check the game ID and the SHA-1 of `main.dol`
-(`d1b8deabfec5a96bf38945665ffe203867612c1c`).
+`RFEE01`, revision 0 or 1), dumped from your disc (e.g. with CleanRip on a Wii, as `.iso` or
+`.wbfs`). The build and launcher verify the US game ID, revision byte and matching
+[`main.dol` SHA-1](docs/port/DISC_REVISIONS.md). Both revisions run the same native
+game code based on Rev 1. Other regions (`RFEP01`, `RFEJ01`) are unsupported.
 
 The build generates data tables from your `main.dol`, so **a built app is for your own use:
 do not share it**, and do not share game files or mods made from them.
@@ -60,8 +60,8 @@ tools/macos/build.sh "/path/to/Fire Emblem - Radiant Dawn (USA) (Rev 1).wbfs"
 extracted disc (`files/` and `sys/`). It runs these steps, each skipped when already done:
 
 1. extracts the disc to `orig/RFEE01/` (a folder is linked instead) and checks `main.dol`;
-2. `python3 configure.py` and `ninja build/RFEE01/config.json`: downloads decomp-toolkit and
-   splits `main.dol` (no CodeWarrior compiler is needed for the port);
+2. `tools/port/rfee01.py` splits `main.dol` with decomp-toolkit for the detected revision
+   (no CodeWarrior compiler is needed for the port);
 3. clones Aurora into `deps/aurora` at the pinned commit and applies `port/aurora-patches/`;
 4. `tools/port/host_build.sh --aurora deps/aurora`: compiles the game (`build/port-gfx/fe10_host`,
    a few minutes on the first run);
@@ -76,13 +76,18 @@ To update later: `git pull`, then run `tools/macos/build.sh` again.
 
 The app holds no game data. On its first start it asks for your copy of the game:
 
-- **Choose Disc Image…**: your `.wbfs`/`.iso`/`.rvz` file. The app checks it (game ID `RFEE01`,
-  revision 1) and extracts it once to `~/Library/Application Support/Radiant Dawn/game`
+- **Choose disc image**: your `.wbfs`/`.iso`/`.rvz` file. The app checks it (game ID `RFEE01`,
+  revision 0 or 1) and extracts it once to `~/Library/Application Support/Radiant Dawn/game`
   (about 3 GB, a minute or two).
-- **Choose Extracted Folder…**: a folder with `files/` and `sys/` – for example `orig/RFEE01`
+- **Use extracted folder**: a folder with `files/` and `sys/` – for example `orig/RFEE01`
   of your checkout – which is used where it is, without a copy.
 
-The choice is remembered in `~/Library/Application Support/Radiant Dawn/settings.ini`
+Open **Settings** to adjust graphics, audio, speed, gameplay, map aids, rewind
+and textures. Tab switches pages, Left/Right changes a value, and Escape discards
+pending edits. **Save and return** applies the changes to the game. Startup fullscreen,
+anti-aliasing and texture filtering take effect the next time you open the app.
+
+Select **Play** after verification. The launcher remembers the choice in `~/Library/Application Support/Radiant Dawn/settings.ini`
 (`[game] root = ...`); delete that line (and the `game/` folder) to choose again.
 Everything the game writes stays in that folder: saves (`nand/`), settings, mods, caches and
 crash reports.

@@ -23,7 +23,7 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
         │  RmlUi Prelaunch/Overlay + Aurora (Metal/D3D12/Vulkan) + SDL3 + WASAPI/CoreAudio
    ```
 4. **Open/closed extensibility**: Prefer typed service registration, asset-driven definitions, and mod-local hooks over central switch/enum edits in shared core code.
-5. **Bring your own game**: Never ship copyrighted assets; every build validates the user's own `RFEE01` Rev 1 disc.
+5. **Bring your own game**: Never ship copyrighted assets; every build validates the user's own [RFEE01 Rev 0 or 1 disc](DISC_REVISIONS.md).
 
 ---
 
@@ -55,26 +55,26 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 **Goal**: Clicking `Radiant Dawn.exe` / `Radiant Dawn.app` opens a polished, controller-first native GPU launcher (no OS popups, no terminal required) matching Dusklight's UX quality.
 
 ### M2.1 — Enable Aurora's `RmlUi` & Core UI Framework
-- [ ] Switch `AURORA_ENABLE_RMLUI ON` in `port/CMakeLists.txt` (shared across macOS, Windows, Linux).
-- [ ] Port the CC0 UI shell foundation from `TwilitRealm/dusklight` (`src/dusk/ui/`: `Document`, `NavGroup`, `Button`, `List`, `Modal`, `TabBar`, `Popover`, `Tooltip`, `.rcss` theme engine) into `port/ui/`.
-- [ ] Design a dedicated *Radiant Dawn* visual theme (`.rcss`, fonts, background artwork hook, full gamepad + keyboard + mouse focus navigation).
-- [ ] Support **return to Prelaunch** from in-game without killing/restarting the executable.
+- [x] Enable `AURORA_ENABLE_RMLUI` for desktop Aurora builds in `port/CMakeLists.txt`. The iOS build keeps it off.
+  The Windows and macOS launcher shares the same document, input layer and disc checks. See [the launch flow and preview](MAC_APP.md#desktop-prelaunch).
+- [~] Port the CC0 UI shell foundation from `TwilitRealm/dusklight` (`src/dusk/ui/`: `Document`, `NavGroup`, `Button`, `List`, `Modal`, `TabBar`, `Popover`, `Tooltip`, `.rcss` theme engine) into `port/ui/`.
+- [~] Design a dedicated *Radiant Dawn* visual theme (`.rcss`, fonts, background artwork hook, full gamepad + keyboard + mouse focus navigation).
+- [~] **Return to Prelaunch** keeps the launcher alive while a child process runs the game. A confirmed F1 return restores the launcher. Verified with a macOS test driver and Rev 0 game process. Check the Windows window lifecycle and fullscreen transitions.
 
 ### M2.2 — Prelaunch Home Screen
-- [ ] **Disc Image Selector & Validator**:
-  - Replace macOS `osascript` / Win32 setup dialogs (`gamesetup.cpp`) with an in-app Prelaunch disc picker (SDL3 native file/folder dialog + visual validation status for `RFEE01` Rev 1).
-  - Evaluate direct streaming from `.iso`/`.wbfs`/`.rvz` (via `nod` / Aurora DVD) alongside extracted folder support, or integrated progress bar during one-time extraction.
+- [~] **Disc Image Selector & Validator**:
+  - The SDL3 file and folder dialogs validate RFEE01 Rev 0 or 1. The launcher shows extraction progress based on bytes written. macOS ARM64 checks cover an invalid folder, interactive Rev 0 ISO import in the preview, and Play in the packaged app using the resulting files. Repeat on Windows and with Rev 1.
 - [ ] **Controller Assignment & Port Status**:
   - Live device banner (e.g., *"No device assigned — Configure Port 1 in Settings"*), per-device remapping UI, automatic glyph detection (Xbox / PlayStation / Switch / Keyboard+Mouse).
-- [ ] **Background Shader Precompilation**:
-  - Precompile Aurora/Dawn pipeline shaders on startup with a non-blocking progress badge (*"Compiling N shaders"*) to eliminate in-game shader stutter.
-- [ ] **Unified Settings Menu**:
-  - Migrate all ImGui mod menu tabs (`Graphics`, `Audio`, `Controls`, `Speed/Tempo`, `Gameplay/Rules`, `Saves`, `Cloud`, `Textures`) into cohesive RmlUi screens backed by `settings.ini`.
+- [~] **Background Shader Precompilation**:
+  - Aurora queues pipelines from its local cache on startup. The launcher shows the remaining job count without delaying Play. Packaging can include a local descriptor seed. [Cold and warm Metal measurements](MAC_APP.md#cold-pipeline-precompilation) cover 15 descriptors. Repeat on Windows D3D12.
+- [~] **Unified Settings Menu**:
+  - [Prelaunch settings](MAC_APP.md#prelaunch-settings) cover Graphics, Audio, Speed, Gameplay, Map, Rewind and Textures using the same `settings.ini` as the game. Saves has a separate launcher screen. Controls, Cloud and the in-game RmlUi migration remain open.
   - Keep ImGui available as an optional developer/debug overlay (`F12` / debug flag).
 
 ### M2.3 — Polished Mod Manager UI & Crash UX
-- [ ] In-app **Mods Manager** screen: enable/disable toggles, drag-to-reorder priority, variant selector (`Xbox`/`PlayStation`/`Switch`), conflict indicators, and **drag & drop `.zip` / folder installation** (`drop_install_modal` pattern from Dusklight).
-- [ ] Unified in-app Save Manager (export/import `.rdsave`, Dolphin `FE10_US.dat`, Wii `data.bin` via SDL3 dialogs — removing `osascript`/platform-specific modal scripts).
+- [~] [Mods Manager](MODS.md#launcher-mod-manager) supports toggles, drag priority, variants, conflict counts and confirmed ZIP or folder drops. The macOS preview installed a ZIP and a folder dragged from Finder. RmlUi reordering and runtime disc priority also passed. Check Explorer drops on Windows.
+- [~] [Save Manager](SAVE_TRANSFER.md#desktop-launcher) uses SDL3 dialogs and shares transfer code with the game. The macOS preview passed native file and folder imports and exports with synthetic saves. Check Windows dialogs and retire the legacy in-game platform dialogs.
 - [ ] Cross-platform crash report viewer & log console.
 
 **Exit criterion**: Fresh users on Windows and macOS can double-click the app, pick their disc, configure their controller, drop a `.zip` mod onto the window, and launch directly into the game with zero platform-specific hack dialogs.

@@ -32,6 +32,7 @@
    Hotkeys (main thread, SDL): F1 opens/closes the menu, F2 flips all texture categories between
    hd and original (A/B comparison). */
 #include "fe10/mods.h"
+#include "fe10/mod_catalog.hpp"
 #include "fe10/input.h"
 #include "fe10/rewind.h"
 #include "fe10/gamemenu.h"
@@ -56,7 +57,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <dirent.h>
 #include <string>
 #include <sys/stat.h>
 #include <vector>
@@ -69,30 +69,21 @@ void fe10_texpack_open_mods_dir(void);
 }
 
 namespace {
-constexpr const char* kCats[] = {"portraits", "illustrations", "fonts", "other", "icons", "labels"};
+namespace mods = fe10::mods;
+constexpr auto& kCats = mods::categories;
 constexpr const char* kCatNames[] = {"Portraits", "Illustrations", "Fonts", "Other (map, menus, 3D)",
                                      "Icons (items, weapons, skills)", "Text labels (Time, Turn, HP ...)"};
-constexpr int kNumCats = 6;
-constexpr int kOther = 3;
+constexpr int kNumCats = mods::categoryCount;
 constexpr const char* kButtonIcons = "button-icons"; /* tools/mods/button_icons */
 
-struct Mod {
-    std::string id;   /* folder name */
-    std::string name, description;
-    int priority = 0;
-    bool ignoreCats = false; /* mod.ini "categories = ignore": own switch only (xbox-buttons) */
-    std::string catDir[kNumCats]; /* empty = no textures in this category */
-    std::string origDir[kNumCats]; /* textures/<cat>-original: ignoreCats mods, category set to original */
-    std::string loadedDir[kNumCats]; /* the folder the group was loaded from ("" = none) */
-    std::vector<std::string> extraDirs; /* unknown subfolders of textures/: counted as "other" */
-    bool loaded[kNumCats] = {};
+struct Mod : mods::Manifest {
+    mods::TextureLayout layout;
+    int effectivePriority = 0;
+    std::vector<std::string> loadedDirs[kNumCats];
     aurora::texture::ReplacementGroup group[kNumCats];
     size_t files[kNumCats] = {};
-    std::vector<std::string> variants; /* mod.ini "variants": subfolders <mod>/<variant>/ */
-    std::vector<std::string> labels;   /* mod.ini "labels": menu names of the variants (same order;
-                                          folder names stay stable so settings.ini keeps working) */
-    std::string variant;               /* the one the texture groups were scanned from */
-    bool hasFiles = false;             /* <mod>[/<variant>]/files: game file overlay (restart) */
+    std::string variant;   /* the one the texture groups were scanned from */
+    bool hasFiles = false; /* file overlays apply at the next boot */
 };
 
 std::vector<Mod> gMods;
@@ -101,171 +92,65 @@ std::atomic<bool> gDirty{true}, gMenu{false}, gFlip{false};
 std::string gPackStatus;   /* last "Add texture pack..." result (texpack.cpp) */
 bool gInit;
 
-bool isFile(const std::string& p) {
-    struct stat st;
-    return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
-}
-bool isDir(const std::string& p) {
-    struct stat st;
-    return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
-}
-std::vector<std::string> listDir(const std::string& p, bool dirs) {
-    std::vector<std::string> out;
-    if (DIR* d = opendir(p.c_str())) {
-        while (dirent* e = readdir(d)) {
-            if (e->d_name[0] == '.') continue;
-            if (isDir(p + "/" + e->d_name) == dirs) out.push_back(e->d_name);
-        }
-        closedir(d);
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-void readModIni(Mod& m, const std::string& path) {
-    FILE* f = fopen(path.c_str(), "r");
-    if (!f) return;
-    char buf[512];
-    while (fgets(buf, sizeof buf, f)) {
-        std::string l(buf);
-        while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
-        size_t eq = l.find('=');
-        if (eq == std::string::npos || l[0] == ';' || l[0] == '#' || l[0] == '[') continue;
-        auto t = [](std::string s) {
-            size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
-            return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
-        };
-        std::string k = t(l.substr(0, eq)), v = t(l.substr(eq + 1));
-        if (k == "name") m.name = v;
-        else if (k == "description") m.description = v;
-        else if (k == "priority") m.priority = atoi(v.c_str());
-        else if (k == "categories") m.ignoreCats = v == "ignore";
-        else if (k == "labels")
-            for (size_t a = 0; a <= v.size();) {
-                size_t b = v.find(',', a);
-                if (b == std::string::npos) b = v.size();
-                m.labels.push_back(t(v.substr(a, b - a)));
-                a = b + 1;
-            }
-    }
-    fclose(f);
-}
-
 void scan();
 void rescanMods() {
     for (Mod& m : gMods)
-        for (int c = 0; c < kNumCats; c++) aurora::texture::unregister_replacements(m.group[c]);
+        for (auto& group : m.group) aurora::texture::unregister_replacements(group);
     scan();
     gDirty = true;
 }
 
-void fill(Mod& m) {
-    for (int c = 0; c < kNumCats; c++) m.catDir[c].clear(), m.origDir[c].clear();
-    m.extraDirs.clear();
-    m.variant = fe10_mod_variant(gModsDir.c_str(), m.id.c_str());
-    std::string root = gModsDir + "/" + m.id + (m.variant.empty() ? "" : "/" + m.variant);
-    std::string tex = root + "/textures";
-    m.hasFiles = isDir(root + "/files");
-    if (isDir(tex)) {
-        for (const std::string& sub : listDir(tex, true)) {
-            int c = -1;
-            int o = -1;
-            for (int i = 0; i < kNumCats; i++) {
-                if (sub == kCats[i]) c = i;
-                if (sub == std::string(kCats[i]) + "-original") o = i;
-            }
-            if (c >= 0) m.catDir[c] = tex + "/" + sub;
-            else if (o >= 0) m.origDir[o] = tex + "/" + sub;
-            else m.extraDirs.push_back(tex + "/" + sub);
-        }
-        /* loose files in textures/ belong to "other" (only when there is no category folder) */
-        bool any = !m.extraDirs.empty();
-        for (int c = 0; c < kNumCats; c++) any |= !m.catDir[c].empty() || !m.origDir[c].empty();
-        if (!any) m.catDir[kOther] = tex;
-    } else if (!m.hasFiles && !isFile(gModsDir + "/" + m.id + "/mod.ini") && m.variant.empty()) {
-        /* a texture pack dropped in as it is (e.g. a Dolphin pack folder): the whole folder,
-           searched recursively for tex1_*.png/.dds, counts as "other" */
-        m.catDir[kOther] = root;
-    }
+void fill(Mod& m, std::string variant) {
+    m.variant = std::move(variant);
+    const auto root = mods::active_root(gModsDir, m, m.variant);
+    m.layout = mods::texture_layout(m, root);
+    std::error_code ec;
+    m.hasFiles = std::filesystem::is_directory(mods::path_from_text(root + "/files"), ec);
 }
 
 void scan() {
     gMods.clear();
     gModsDir = fe10_mods_dir();
-    for (const std::string& id : listDir(gModsDir, true)) {
+    for (auto& manifest : mods::discover(gModsDir)) {
         Mod m;
-        m.id = id;
-        m.name = id;
-        readModIni(m, gModsDir + "/" + id + "/mod.ini");
-        std::string vl = fe10_mod_variants(gModsDir.c_str(), id.c_str());
-        for (size_t a = 0; a < vl.size();) {
-            size_t b = vl.find(',', a);
-            if (b == std::string::npos) b = vl.size();
-            std::string v = vl.substr(a, b - a);
-            v.erase(0, v.find_first_not_of(' '));
-            v.erase(v.find_last_not_of(' ') + 1);
-            if (!v.empty()) m.variants.push_back(v);
-            a = b + 1;
-        }
-        fill(m);
-        fprintf(stderr, "fe10: mod '%s' (%s)%s%s%s%s%s%s%s%s\n", id.c_str(), m.name.c_str(),
-                m.variant.empty() ? "" : " variant ", m.variant.c_str(), m.catDir[0].empty() ? "" : " portraits",
-                m.catDir[1].empty() ? "" : " illustrations", m.catDir[2].empty() ? "" : " fonts",
-                m.catDir[kOther].empty() && m.extraDirs.empty() ? "" : " other",
-                m.catDir[4].empty() && m.origDir[4].empty() ? "" : " icons", m.catDir[5].empty() ? "" : " labels");
+        static_cast<mods::Manifest&>(m) = std::move(manifest);
+        fill(m, mods::selected_variant(m));
+        fprintf(stderr, "fe10: mod '%s' (%s)%s%s\n", m.id.c_str(), m.name.c_str(),
+                m.variant.empty() ? "" : " variant ", m.variant.c_str());
         gMods.push_back(std::move(m));
     }
 }
 
-bool catOn(int c) { return strcmp(fe10_setting((std::string("textures.") + kCats[c]).c_str(), "hd"), "original") != 0; }
-bool modOn(const Mod& m) { return fe10_mod_enabled(gModsDir.c_str(), m.id.c_str()); }
-/* the folder (mod, category) is loaded from now: "" = nothing. A "categories = ignore" mod keeps
-   its textures when the category is set to original, from <cat>-original/ when it has one. */
-std::string wantDir(const Mod& m, int c) {
-    if (!modOn(m)) return "";
-    if (catOn(c)) return m.catDir[c].empty() && (c != kOther || m.extraDirs.empty()) ? "" : m.catDir[c] + "|hd";
-    if (!m.ignoreCats) return "";
-    if (!m.origDir[c].empty()) return m.origDir[c];
-    return m.catDir[c].empty() && (c != kOther || m.extraDirs.empty()) ? "" : m.catDir[c] + "|hd";
-}
+bool catOn(int c) { return mods::category_hd(c); }
+bool modOn(const Mod& m) { return mods::enabled(m); }
 
 void apply() {
+    const auto order = mods::read_order();
+    std::vector<mods::Manifest> ranked(gMods.begin(), gMods.end());
+    mods::order_by_priority(ranked, order, false);
     for (Mod& m : gMods) {
-        if (!m.variants.empty() && m.variant != fe10_mod_variant(gModsDir.c_str(), m.id.c_str())) {
-            for (int c = 0; c < kNumCats; c++) {
-                aurora::texture::unregister_replacements(m.group[c]);
-                m.group[c] = {};
-                m.loaded[c] = false;
-                m.loadedDir[c].clear();
-            }
-            fill(m);
-        }
+        const auto rank = std::find_if(ranked.begin(), ranked.end(), [&](const auto& entry) {
+            return entry.id == m.id;
+        });
+        const int priority = order.empty() ? m.priority : static_cast<int>(ranked.end() - rank);
+        const bool changedPriority = priority != m.effectivePriority;
+        m.effectivePriority = priority;
+        auto variant = mods::selected_variant(m);
+        if (m.variant != variant) fill(m, std::move(variant));
+        const bool enabled = modOn(m);
         for (int c = 0; c < kNumCats; c++) {
-            std::string dir = wantDir(m, c);
-            if (dir == m.loadedDir[c]) continue;
-            if (m.loaded[c]) {
-                aurora::texture::unregister_replacements(m.group[c]);
-                m.group[c] = {};
+            auto folders = enabled ? mods::texture_folders(m, m.layout, c) : std::vector<std::string>{};
+            if (!changedPriority && folders == m.loadedDirs[c]) continue;
+            aurora::texture::unregister_replacements(m.group[c]);
+            m.group[c] = {};
+            aurora::texture::ReplacementOptions opt{.priority = priority};
+            for (const auto& folder : folders) {
+                auto group = aurora::texture::load_replacement_directory(mods::path_from_text(folder), opt);
+                m.group[c].registrations.insert(m.group[c].registrations.end(), group.registrations.begin(),
+                                                group.registrations.end());
             }
-            bool want = !dir.empty();
-            bool hd = want && dir.size() > 3 && dir.compare(dir.size() - 3, 3, "|hd") == 0;
-            if (want) {
-                aurora::texture::ReplacementOptions opt{.priority = m.priority};
-                m.group[c] = {};
-                std::string d0 = hd ? m.catDir[c] : dir;
-                if (!d0.empty()) m.group[c] = aurora::texture::load_replacement_directory(d0, opt);
-                if (c == kOther && hd)
-                    for (auto& d : m.extraDirs) {
-                        auto g = aurora::texture::load_replacement_directory(d, opt);
-                        m.group[c].registrations.insert(m.group[c].registrations.end(), g.registrations.begin(),
-                                                        g.registrations.end());
-                    }
-                m.files[c] = m.group[c].registrations.size();
-            } else {
-                aurora::texture::unregister_replacements(m.group[c]);
-                m.group[c] = {};
-            }
-            m.loaded[c] = want;
-            m.loadedDir[c] = dir;
+            m.files[c] = m.group[c].registrations.size();
+            m.loadedDirs[c] = std::move(folders);
         }
     }
 }
@@ -607,7 +492,7 @@ void menu() {
                 ImGui::SameLine(200);
                 ImGui::TextDisabled("Original (mod \"%s\" not installed)", kButtonIcons);
             } else {
-                std::string cur = modOn(*bi) ? std::string(fe10_mod_variant(gModsDir.c_str(), kButtonIcons)) : "";
+                std::string cur = modOn(*bi) ? mods::selected_variant(*bi) : "";
                 ImGui::PushID(kButtonIcons);
                 ImGui::Indent();
                 if (ImGui::RadioButton("Original", cur.empty())) fe10_setting_set("mods.button-icons", "off"), changed = true;
@@ -636,7 +521,7 @@ void menu() {
                 ImGui::TextDisabled("%zu/%zu/%zu/%zu/%zu", m.files[0], m.files[1], m.files[2], m.files[3], m.files[4]);
                 if (!m.description.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", m.description.c_str());
                 if (!m.variants.empty()) {
-                    std::string cur = fe10_mod_variant(gModsDir.c_str(), m.id.c_str());
+                    std::string cur = mods::selected_variant(m);
                     ImGui::Indent();
                     ImGui::PushID(m.id.c_str());
                     for (size_t vi = 0; vi < m.variants.size(); vi++) {
@@ -823,22 +708,15 @@ void fe10_mods_menu_toggle(void) { gMenu = !gMenu.load(); }
 /* ---------------- game-style menu (gamemenu.cpp): pages owned by the mod layer ---------------- */
 
 std::string fe10_mods_find_texture(const std::string& key, int cat) {
-    if (cat < 0 || cat >= kNumCats) cat = kOther;
+    if (cat < 0 || cat >= kNumCats) cat = mods::otherCategory;
     const Mod* best = nullptr;
     std::string hit;
     for (const Mod& m : gMods) {
-        std::string want = wantDir(m, cat);
-        if (want.empty()) continue;
-        if (best && m.priority <= best->priority) continue;
-        std::vector<std::string> dirs;
-        bool hd = want.size() > 3 && want.compare(want.size() - 3, 3, "|hd") == 0;
-        if (!hd) dirs.push_back(want);
-        else if (!m.catDir[cat].empty()) dirs.push_back(m.catDir[cat]);
-        if (hd && cat == kOther) dirs.insert(dirs.end(), m.extraDirs.begin(), m.extraDirs.end());
-        for (const std::string& d : dirs) {
-            std::string p = d + "/" + key + ".png";
-            struct stat st;
-            if (stat(p.c_str(), &st) == 0) {
+        if (!modOn(m) || (best && m.effectivePriority <= best->effectivePriority)) continue;
+        for (const auto& dir : mods::texture_folders(m, m.layout, cat)) {
+            std::string p = dir + "/" + key + ".png";
+            std::error_code ec;
+            if (std::filesystem::is_regular_file(mods::path_from_text(p), ec)) {
                 best = &m;
                 hit = p;
                 break;
@@ -901,7 +779,7 @@ void fe10_rows_textures(GRows& r) {
         row.label = "Button icons";
         row.names = {"Original"};
         std::vector<std::string> vals = {""};
-        std::string cur = modOn(*bi) ? std::string(fe10_mod_variant(gModsDir.c_str(), kButtonIcons)) : "";
+        std::string cur = modOn(*bi) ? mods::selected_variant(*bi) : "";
         for (const std::string& v : bi->variants) row.names.push_back(v), vals.push_back(v);
         for (size_t i = 0; i < vals.size(); i++)
             if (vals[i] == cur) row.cur = (int)i;
@@ -938,7 +816,7 @@ void fe10_rows_mods(GRows& r) {
             GRow v;
             v.kind = GRow::Choice;
             v.label = "   Variant";
-            std::string cur = fe10_mod_variant(gModsDir.c_str(), m.id.c_str());
+            std::string cur = mods::selected_variant(m);
             for (size_t i = 0; i < m.variants.size(); i++) {
                 v.names.push_back(i < m.labels.size() && !m.labels[i].empty() ? m.labels[i] : m.variants[i]);
                 if (m.variants[i] == cur) v.cur = (int)i;
