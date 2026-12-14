@@ -183,7 +183,8 @@ PointerInput takePointerInput() {
     return input;
 }
 
-void show(int page, const char* title, bool atRoot, const GRows& rows, int selected, bool revealSelection) {
+void show(int page, const char* title, bool atRoot, const GRows& rows, int selected,
+          bool revealSelection, bool resetScroll) {
     const auto size = view.document->GetContext()->GetDimensions();
     aurora::rmlui::set_ui_scale(std::min(size.x / 740.f, size.y / 590.f));
     auto* list = view.get("settings-rows");
@@ -201,7 +202,7 @@ void show(int page, const char* title, bool atRoot, const GRows& rows, int selec
         list->SetScrollTop(scroll);
         view.markup = std::move(markup);
     }
-    if (pageChanged) list->SetScrollTop(0);
+    if (pageChanged || resetScroll) list->SetScrollTop(0);
     if (rebuilt || pageChanged || view.selected != selected) {
         if (auto* prior = view.get("setting-" + std::to_string(view.selected))) prior->SetClass("selected", false);
         if (auto* item = view.get("setting-" + std::to_string(selected))) {

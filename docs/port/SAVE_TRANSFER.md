@@ -1,8 +1,8 @@
 # Save export and import
 
-The desktop launcher's **Saves** screen works before the game starts on Windows and macOS.
-Both the launcher and the in-game **Saves** menus use `port/rvl-extra/save_transfer.cpp` to
-validate and write the same console-format files.
+On Windows and macOS, the launcher and the in-game RmlUi **Saves** page share the transfer
+workflow and SDL3 file dialogs. Both use `port/rvl-extra/save_transfer.cpp` to validate and
+write the same console-format files.
 
 ## Desktop launcher
 
@@ -21,10 +21,16 @@ validate and write the same console-format files.
 
 ## In-game menus
 
-The in-game **Saves** page and the Advanced View use `port/rvl-extra/savetransfer.cpp`.
-After a successful in-game import, a Windows session started with Play returns to the
-launcher so the parent keeps track of the active game. Select Play again to load the
-imported saves. Standalone sessions and macOS use the existing restart path.
+Open **Mod Settings → Saves** to use the launcher’s file and folder import, slot selection,
+confirmation and exports from the in-game overlay. The source and destination prompts are
+shown in RmlUi. Paths are chosen in native SDL3 dialogs. The Wii save menus remain available
+through the game’s usual commands.
+
+Before a successful import, the overlay warns that unsaved progress will be lost. The game
+restarts to reread the NAND. A Windows session started with Play returns to the launcher so
+the parent keeps track of the active game. Select Play again to load the imported saves.
+
+The legacy game-style fallback and Advanced View still offer the original transfer dialogs.
 
 | Row | What it does |
 |---|---|
@@ -33,6 +39,14 @@ imported saves. Standalone sessions and macOS use the existing restart path.
 | Import Saves... | open panel → see "Import" below. |
 | Import from Dolphin... | only when `~/Library/Application Support/Dolphin/Wii/title/00010000/52464545/data/FE10_US.dat` exists: the same import from Dolphin's copy (read only). |
 | Show Backups in Finder / Show Save Folder in Finder | `save_backups/` next to `nand/`, and the game's data folder. |
+
+On 2026-12-14, the packaged macOS ARM64 build with RFEE01 Rev 0 exported a full save and a
+`.rdsave` through native SDL3 dialogs. The exported data matched the scratch NAND. An import
+cancelled at confirmation left the local files byte-for-byte identical. The folder picker
+loaded the full export and offered its source slots in RmlUi. A confirmed single-slot import
+from a scratch Dolphin directory restarted the game and populated slot 4 with a valid checksum.
+The other slots, source data and pre-import backup contents were verified. Windows runtime
+validation remains open.
 
 ## Import formats and writes
 
@@ -45,8 +59,7 @@ included:** the player puts them into `settings.ini` (`[saves] wii_sd_key = …`
 refused with a message that says so, everything else works. Other regions (`FE10_EU.dat` ..., other title
 ids) and anything else are refused with a message.
 
-The in-game menus use native dialogs to ask which slots to import. Imports can replace the
-entire local save file or one slot and its battle save.
+Imports can replace the entire local save file or one slot and its battle save.
 
 What is written:
 - **All saves:** the file as is. Every used block must pass its CRC (else: refused, import the good
@@ -62,8 +75,9 @@ Before replacing existing local save files, `fe10_nand_backup("import")` copies 
 `save_backups/<time>-import` or names the newest backup when its contents match. The importer
 checks that the backup succeeded before writing. Each destination is written to a temporary file,
 flushed, and renamed into place. If the save file write fails after the banner has been written,
-the importer attempts to restore the prior banner. The in-game import runs on the game thread
-from `fe10_saves_frame` when the game has no NAND files open.
+the importer attempts to restore the prior banner. In-game imports run on the game thread
+and require that the game have no NAND files open. The RmlUi workflow also rechecks the
+local files against the preview before it writes them.
 
 ## Launcher transfer tests
 

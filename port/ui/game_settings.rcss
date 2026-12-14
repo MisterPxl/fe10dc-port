@@ -37,7 +37,7 @@ body { background-color: transparent; }
 .settings-note {
     margin: 0dp 10dp 8dp;
     font-size: 16dp; line-height: 21dp;
-    color: #d5e0e6; word-break: break-word;
+    color: #d5e0e6; white-space: pre-line; word-break: break-word;
 }
 .settings-note.warning { color: #ffceaa; }
 #settings-help {

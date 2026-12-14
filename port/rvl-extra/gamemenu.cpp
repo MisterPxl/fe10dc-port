@@ -19,6 +19,7 @@
 #include "fe10/gamemenu.h"
 #ifdef FE10_PRELAUNCH
 #include "game_settings.hpp"
+#include "save_manager.hpp"
 #include "snd_engine.h"
 #endif
 #ifdef FE10_PRELAUNCH
@@ -610,6 +611,49 @@ int gOpenHow;
 float gLastMouseX = -1, gLastMouseY = -1;
 int gAnim;   /* frames since open (fade/slide in) */
 
+#ifdef FE10_PRELAUNCH
+using fe10::ui::SaveManager;
+
+SaveManager& rmlSaves() {
+#ifdef _WIN32
+    static SaveManager manager(fe10_launcher_available() ? SaveManager::AfterImport::ReturnToLauncher
+                                                        : SaveManager::AfterImport::Restart);
+#else
+    static SaveManager manager(SaveManager::AfterImport::Restart);
+#endif
+    return manager;
+}
+
+bool gRmlSavesOpen;
+bool gRmlSaveRowsChanged;
+
+void resetRmlSaveSelection() {
+    gSel[P_SAVES] = 0;
+    gRmlSaveRowsChanged = true;
+}
+
+void rowsRmlSaves(GRows& rows) {
+    auto& manager = rmlSaves();
+    if (!gRmlSavesOpen) {
+        if (!manager.busy()) manager.refresh();
+        gRmlSavesOpen = true;
+        resetRmlSaveSelection();
+    }
+    for (auto& row : manager.rows()) {
+        if (row.id.empty()) {
+            rows.push_back(grow_info(row.text, row.kind == SaveManager::Row::Error));
+        } else {
+            auto label = row.kind == SaveManager::Row::Slot ? "Export " + row.text : std::move(row.text);
+            rows.push_back(grow_action(label, [id = std::move(row.id)] {
+                if (rmlSaves().action(id)) fe10_saves_restart();
+                resetRmlSaveSelection();
+            }));
+        }
+    }
+    if (manager.browsing()) fe10_rows_save_folders(rows);
+}
+#endif
+
 void go(int page) {
 #ifdef FE10_PRELAUNCH
     if (page == kNumPages - 1) gSel[page] = 0;
@@ -785,6 +829,15 @@ void activate(GRow& r) {
     }
 }
 void back() {
+#ifdef FE10_PRELAUNCH
+    if (gRmlSavesOpen && rmlSaves().back()) {
+        if (!rmlSaves().busy()) {
+            resetRmlSaveSelection();
+            sound("SFX_SYS_CANCEL1");
+        }
+        return;
+    }
+#endif
     sound("SFX_SYS_CANCEL1");
     if (gStack.empty()) {
         closeMenu();
@@ -802,9 +855,9 @@ struct Layout {
     float sc, rowH, helpY;
 };
 
-GRows buildRows(int& selected) {
+GRows buildRows(int& selected, void (*build)(GRows&)) {
     GRows rows;
-    kPages[gPage].build(rows);
+    build(rows);
     if (rows.empty()) rows.push_back(grow_info("(nothing here)"));
     if (selected < 0 || selected >= (int)rows.size() || !selectable(rows[selected])) selected = firstSel(rows);
     return rows;
@@ -842,14 +895,23 @@ bool handleKeys(GRows& rows, int& sel, bool mouseClick) {
 }
 
 #ifdef FE10_PRELAUNCH
+GRows buildRmlRows(int& selected) {
+    if (gPage == P_SAVES) return buildRows(selected, rowsRmlSaves);
+    gRmlSavesOpen = false;
+    return buildRows(selected, kPages[gPage].build);
+}
+
 void rmlFrame() {
     namespace view = fe10::ui::game_settings;
     const int oldPage = gPage;
     int& sel = gSel[oldPage];
-    auto rows = buildRows(sel);
+    auto rows = buildRmlRows(sel);
     auto pointer = view::takePointerInput();
-    const bool reveal = handleKeys(rows, sel, pointer.primary);
-    if (gPage == oldPage && fe10_mods_menu_open() && !gClassic) {
+    // A native dialog may have been dismissed with Confirm. Drop its input
+    // before showing the next set of actions, especially import confirmation.
+    if (gRmlSaveRowsChanged) gPrev = fe10_input_actions();
+    const bool reveal = !gRmlSaveRowsChanged && handleKeys(rows, sel, pointer.primary);
+    if (!gRmlSaveRowsChanged && gPage == oldPage && fe10_mods_menu_open() && !gClassic) {
         if (pointer.back) {
             back();
         } else {
@@ -873,18 +935,21 @@ void rmlFrame() {
     }
     if (!fe10_mods_menu_open() || gClassic) {
         view::hide();
+        gRmlSavesOpen = false;
+        gRmlSaveRowsChanged = false;
         return;
     }
     int& selected = gSel[gPage];
-    if (gPage != oldPage) rows = buildRows(selected);
-    view::show(gPage, kPages[gPage].title, gStack.empty(), rows, selected, reveal);
+    if (gPage != oldPage || gRmlSaveRowsChanged) rows = buildRmlRows(selected);
+    view::show(gPage, kPages[gPage].title, gStack.empty(), rows, selected, reveal, gRmlSaveRowsChanged);
+    gRmlSaveRowsChanged = false;
 }
 #endif
 
 void drawAndHandle(bool drawUi) {
     int oldPage = gPage;
     int& sel = gSel[gPage];
-    auto rows = buildRows(sel);
+    auto rows = buildRows(sel, kPages[gPage].build);
     ImGuiIO& io = ImGui::GetIO();
     handleKeys(rows, sel, io.MouseDown[0] || io.MouseReleased[0]);
     if (gPage != oldPage || !fe10_mods_menu_open() || gClassic) return;   /* drawn next frame */
@@ -1363,7 +1428,14 @@ void fe10_gamemenu_frame(int drawUi) {
     }
 #ifdef FE10_PRELAUNCH
     namespace view = fe10::ui::game_settings;
-    if (!open || gClassic) view::hide();
+    auto& saves = rmlSaves();
+    saves.poll();
+    if (saves.dirty() && gRmlSavesOpen) resetRmlSaveSelection();
+    if (!open || gClassic) {
+        view::hide();
+        gRmlSavesOpen = false;
+        gRmlSaveRowsChanged = false;
+    }
 #endif
     if (!open || gClassic) return;
 #ifdef FE10_PRELAUNCH

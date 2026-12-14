@@ -3,6 +3,8 @@
 #include <aurora/aurora.h>
 #include <SDL3/SDL.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <string_view>
 #include <utility>
 
@@ -25,7 +27,7 @@ std::string markup(std::string_view text) {
 }
 
 std::string button(std::string_view id, std::string_view label) {
-    return "<button class='manager-button' id='save-" + std::string(id) + "'>" +
+    return "<button class='manager-button' id='" + std::string(id) + "'>" +
            markup(label) + "</button>";
 }
 
@@ -47,74 +49,121 @@ void SaveManager::refresh() {
     incoming = {};
     page = Page::Browse;
     status.clear();
+    std::error_code ec;
+    dolphinAvailable = fs::is_regular_file(saves::dolphinDat(), ec);
 }
 
 bool SaveManager::busy() const { return dialog != Dialog::None; }
+bool SaveManager::browsing() const { return page == Page::Browse && !busy(); }
 
 bool SaveManager::dirty() { return std::exchange(changed, false); }
 
-std::string SaveManager::html() {
-    if (busy()) return "<p>Waiting for the file dialog...</p>";
+std::vector<SaveManager::Row> SaveManager::rows() const {
+    if (busy()) return {{Row::Note, "Waiting for the file dialog..."}};
 
-    std::string out;
+    std::vector<Row> out;
+    auto action = [&out](std::string id, std::string label, Row::Kind kind = Row::Action) {
+        out.push_back({kind, std::move(label), "save-" + id});
+    };
     if (!status.empty()) {
         const bool error = status.starts_with('!');
-        out += std::string(error ? "<p class='mod-conflict'>" : "<p>") +
-               markup(error ? std::string_view(status).substr(1) : status) + "</p>";
+        out.push_back({error ? Row::Error : Row::Note, error ? status.substr(1) : status});
     }
 
     if (page == Page::Source) {
-        out += "<p>" + markup(saves::displayPath(incoming.path.filename())) + "</p>";
-        out += button("cancel", "Cancel import");
-        out += button("source-all", "Import all slots");
+        out.push_back({Row::Note, saves::displayPath(incoming.path.filename())});
+        action("cancel", "Cancel import");
+        action("source-all", "Import all slots");
         if (local.full() && local.err.empty() && !local.banner.empty()) {
             for (int i = 0; i < 6; ++i)
-                if (incoming.has(i)) out += button("source-" + std::to_string(i), slotLine(incoming, i));
+                if (incoming.has(i)) action("source-" + std::to_string(i), slotLine(incoming, i));
         }
         return out;
     }
 
     if (page == Page::Destination) {
-        out += "<p>Choose the local slot to replace.</p>" + button("cancel", "Cancel import");
+        out.push_back({Row::Note, "Choose the local slot to replace."});
+        action("cancel", "Cancel import");
         for (int i = 0; i < 6; ++i)
-            out += button("destination-" + std::to_string(i), slotLine(local, i));
+            action("destination-" + std::to_string(i), slotLine(local, i));
         return out;
     }
 
     if (page == Page::Confirm) {
         if (from < 0) {
-            out += "<p>Replace all six local slots and their battle saves with the selected save file?</p>";
+            out.push_back({Row::Note, "Replace all six local slots and their battle saves with the selected save file?"});
         } else {
-            const auto imported = incoming.slotText(from);
-            const auto current = local.slotText(to);
-            out += "<p>Replace local " + markup(slotName(to)) + " and its battle save?</p>"
-                   "<p>Current save: " + markup(current) + "<br/>Incoming save: " + markup(imported) + "</p>";
+            out.push_back({Row::Note, "Replace local " + slotName(to) + " and its battle save?"});
+            out.push_back({Row::Note, "Current save: " + local.slotText(to) + "\nIncoming save: " + incoming.slotText(from)});
         }
-        out += "<p>Existing save files are backed up to save_backups before import.</p>";
-        return out + button("cancel", "Cancel import") +
-               button("confirm", from < 0 ? "Replace all saves" : "Replace " + slotName(to));
+        out.push_back({Row::Note, "Existing save files are backed up to save_backups before import."});
+        if (afterImport != AfterImport::Stay) {
+            out.push_back({Row::Error, afterImport == AfterImport::ReturnToLauncher
+                ? "The game will return to the launcher. Unsaved progress will be lost. Select Play to load the imported saves."
+                : "The game will restart to load the imported saves. Unsaved progress will be lost."});
+        }
+        action("cancel", "Cancel import");
+        action("confirm", from < 0 ? "Replace all saves" : "Replace " + slotName(to));
+        return out;
     }
 
-    out += "<div class='mod-options'>";
-    out += button("file", "Import file...") + button("folder", "Import folder...");
-    std::error_code ec;
-    if (fs::is_regular_file(saves::dolphinDat(), ec))
-        out += button("dolphin", "Import from Dolphin...");
-    out += "</div>";
-    if (!local.err.empty()) return out + "<p class='mod-conflict'>" + markup(local.err) + "</p>";
-    if (!local.full()) return out + "<p>No local saves yet.</p>";
-    out += button("export-all", "Export all saves...");
+    action("file", "Import file...", Row::ImportPicker);
+    action("folder", "Import folder...", Row::ImportPicker);
+    if (dolphinAvailable) action("dolphin", "Import from Dolphin...", Row::ImportPicker);
+    if (!local.err.empty()) {
+        out.push_back({Row::Error, local.err});
+        return out;
+    }
+    if (!local.full()) {
+        out.push_back({Row::Note, "No local saves yet."});
+        return out;
+    }
+    action("export-all", "Export all saves...");
     for (int i = 0; i < 6; ++i) {
-        // RmlUi needs an element for text inside a flex container.
-        out += "<div class='mod-row mod-options save-row'><div class='slot-summary'>" +
-               markup(slotLine(local, i)) + "</div>";
-        if (local.has(i)) out += button("export-" + std::to_string(i), "Export .rdsave...");
-        out += "</div>";
+        out.push_back({Row::Slot, slotLine(local, i), local.has(i) ? "save-export-" + std::to_string(i) : ""});
     }
     return out;
 }
 
+std::string SaveManager::html() const {
+    std::string out;
+    bool inPickers = false;
+    for (const auto& row : rows()) {
+        const bool picker = row.kind == Row::ImportPicker;
+        if (picker != inPickers) {
+            out += picker ? "<div class='mod-options'>" : "</div>";
+            inPickers = picker;
+        }
+        switch (row.kind) {
+        case Row::Note: out += "<p>" + markup(row.text) + "</p>"; break;
+        case Row::Error: out += "<p class='mod-conflict'>" + markup(row.text) + "</p>"; break;
+        case Row::Action:
+        case Row::ImportPicker: out += button(row.id, row.text); break;
+        case Row::Slot:
+            out += "<div class='mod-row mod-options save-row'><div class='slot-summary'>" + markup(row.text) + "</div>";
+            if (!row.id.empty()) out += button(row.id, "Export .rdsave...");
+            out += "</div>";
+            break;
+        }
+    }
+    if (inPickers) out += "</div>";
+    return out;
+}
+
 void SaveManager::choose(Dialog kind) {
+    pick.done = false;
+    pick.path.clear();
+    pick.error.clear();
+    dialog = kind;
+    // The launcher already runs on the main thread. The game menu runs on the Wii scheduler.
+    if (!SDL_RunOnMainThread([](void* data) { static_cast<SaveManager*>(data)->showDialog(); }, this, false)) {
+        dialog = Dialog::None;
+        status = "!The file dialog could not open: " + std::string(SDL_GetError());
+    }
+}
+
+void SaveManager::showDialog() {
+    if (std::getenv("FE10_TRACE_MENU")) std::fprintf(stderr, "fe10-saves: opening SDL file dialog\n");
     static constexpr SDL_DialogFileFilter importFilters[] = {
         {"Radiant Dawn saves", "rdsave;dat;bin"}, {"All files", "*"}
     };
@@ -129,12 +178,8 @@ void SaveManager::choose(Dialog kind) {
         }
         result.done = true;
     };
-    pick.done = false;
-    pick.path.clear();
-    pick.error.clear();
-    dialog = kind;
     auto* window = aurora_get_window();
-    switch (kind) {
+    switch (dialog) {
     case Dialog::ImportFile:
         SDL_ShowOpenFileDialog(callback, &pick, window, importFilters, 2, nullptr, false);
         break;
@@ -168,29 +213,39 @@ void SaveManager::inspect(const fs::path& path) {
     page = Page::Destination;
 }
 
-void SaveManager::confirm() {
+bool SaveManager::confirm() {
     const auto current = saves::localSaves();
     if (current.dat != local.dat || current.banner != local.banner || current.err != local.err) {
         refresh();
         status = "!The local saves changed during import. Review the current slots and try again.";
-        return;
+        return false;
     }
     std::string backup;
     const auto result = saves::importSaves(incoming, from, to, &backup);
     refresh();
     if (!result.empty()) {
         status = result;
-        return;
+        return false;
     }
     status = "Saves imported.";
     if (!backup.empty()) status += "\nBackup: " + backup;
+    return true;
 }
 
-void SaveManager::action(std::string id) {
-    if (busy()) return;
+bool SaveManager::back() {
+    if (busy()) return true;
+    if (page == Page::Browse) return false;
+    refresh();
+    return true;
+}
+
+bool SaveManager::action(std::string_view id) {
+    if (busy()) return false;
+    if (std::getenv("FE10_TRACE_MENU"))
+        std::fprintf(stderr, "fe10-saves: action %.*s\n", (int)id.size(), id.data());
     if (id == "save-cancel") {
-        refresh();
-        return;
+        back();
+        return false;
     }
     switch (page) {
     case Page::Browse:
@@ -220,15 +275,20 @@ void SaveManager::action(std::string id) {
         }
         break;
     case Page::Confirm:
-        if (id == "save-confirm") confirm();
+        if (id == "save-confirm") return confirm();
         break;
     }
+    return false;
 }
 
 void SaveManager::poll() {
     if (!busy() || !pick.done) return;
     const Dialog finished = std::exchange(dialog, Dialog::None);
     changed = true;
+    if (std::getenv("FE10_TRACE_MENU"))
+        std::fprintf(stderr, "fe10-saves: SDL file dialog %s\n",
+                     !pick.error.empty() ? "failed" : pick.path.empty() ? "cancelled" : "accepted");
+    SDL_RunOnMainThread([](void*) { SDL_RaiseWindow(aurora_get_window()); }, nullptr, false);
     if (!pick.error.empty()) {
         status = "!The file dialog could not open: " + pick.error;
         return;

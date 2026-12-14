@@ -5,16 +5,29 @@
 
 #include <atomic>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace fe10::ui {
 
 class SaveManager {
 public:
+    enum class AfterImport { Stay, Restart, ReturnToLauncher };
+    struct Row {
+        enum Kind { Note, Error, Action, ImportPicker, Slot } kind;
+        std::string text;
+        std::string id = {};
+    };
+
+    explicit SaveManager(AfterImport afterImport = AfterImport::Stay) : afterImport(afterImport) {}
     void refresh();
-    std::string html();
-    void action(std::string id);
+    std::vector<Row> rows() const;
+    std::string html() const;
+    bool action(std::string_view id); // true after a successful import
+    bool back(); // consume Back during import or while the native dialog is open
     void poll();
     bool busy() const;
+    bool browsing() const;
     bool dirty();
 
 private:
@@ -23,10 +36,12 @@ private:
 
     Page page = Page::Browse;
     Dialog dialog = Dialog::None;
+    AfterImport afterImport;
     int from = -1;
     int to = -1;
     int exportIndex = -1;
     bool changed = false;
+    bool dolphinAvailable = false;
     saves::Source local, incoming;
     std::string status;
 
@@ -37,8 +52,9 @@ private:
     } pick;
 
     void choose(Dialog kind);
+    void showDialog();
     void inspect(const std::filesystem::path& path);
-    void confirm();
+    bool confirm();
 };
 
 } // namespace fe10::ui

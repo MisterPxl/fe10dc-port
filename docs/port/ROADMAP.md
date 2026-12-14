@@ -74,7 +74,7 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 
 ### M2.3 — Polished Mod Manager UI & Crash UX
 - [~] [Mods Manager](MODS.md#launcher-mod-manager) supports toggles, drag priority, variants, conflict counts and confirmed ZIP or folder drops. The macOS preview installed a ZIP and a folder dragged from Finder. RmlUi reordering and runtime disc priority also passed. Check Explorer drops on Windows.
-- [~] [Save Manager](SAVE_TRANSFER.md#desktop-launcher) uses SDL3 dialogs and shares transfer code with the game. The macOS preview passed native file and folder imports and exports with synthetic saves. Check Windows dialogs and retire the legacy in-game platform dialogs.
+- [~] The launcher and [in-game RmlUi Save Manager](SAVE_TRANSFER.md#in-game-menus) share the SDL3 dialogs, slot selection and transfer code. The macOS launcher preview passed native file and folder imports and exports with synthetic saves. Check Windows dialogs. The legacy fallback and Advanced View still have their original dialogs.
 - [ ] Cross-platform crash report viewer & log console.
 
 **Exit criterion**: Fresh users on Windows and macOS can double-click the app, pick their disc, configure their controller, drop a `.zip` mod onto the window, and launch directly into the game with zero platform-specific hack dialogs.

@@ -574,15 +574,21 @@ void fe10_rows_saves(GRows& r) {
         d.enabled = !gBusy;
         r.push_back(d);
     }
-    r.push_back(grow_action("Show Backups in " FE10_FILE_MANAGER, [] { openInFinder(backupsDir()); },
-                            "Copies of your saves: made at every start, before saving (every 10 minutes) and before every import."));
-    r.push_back(grow_action("Show Save Folder in " FE10_FILE_MANAGER, [] { openInFinder(localDir()); },
-                            "The folder the game saves to (FE10_US.dat, banner.bin)."));
+    fe10_rows_save_folders(r);
     GRow n = grow_info("Dolphin: right-click the game, Open Wii Save Folder, and copy FE10_US.dat (and banner.bin) "
                        "from or into it while Dolphin is closed.");
     n.wrap = true;
     r.push_back(n);
 }
+
+void fe10_rows_save_folders(GRows& r) {
+    r.push_back(grow_action("Show Backups in " FE10_FILE_MANAGER, [] { openInFinder(backupsDir()); },
+                            "Copies of your saves: made at every start, before saving (every 10 minutes) and before every import."));
+    r.push_back(grow_action("Show Save Folder in " FE10_FILE_MANAGER, [] { openInFinder(localDir()); },
+                            "The folder the game saves to (FE10_US.dat, banner.bin)."));
+}
+
+[[noreturn]] void fe10_saves_restart() { restart(); }
 
 /* Advanced View (mods.cpp) */
 void fe10_saves_menu(void) {

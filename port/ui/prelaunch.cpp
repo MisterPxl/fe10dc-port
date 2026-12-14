@@ -418,10 +418,7 @@ public:
         }
         if (manager == Action::Saves) {
             saves.poll();
-            if (saves.dirty()) {
-                SDL_RaiseWindow(aurora_get_window());
-                renderManager();
-            }
+            if (saves.dirty()) renderManager();
         }
         return busy();
     }

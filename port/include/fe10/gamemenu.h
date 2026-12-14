@@ -83,6 +83,8 @@ void fe10_rows_bindings(GRows& r);
 void fe10_rows_touch(GRows& r);       /* touch.cpp */
 void fe10_rows_rewind(GRows& r);      /* rewind_ui.cpp */
 void fe10_rows_saves(GRows& r);       /* savetransfer.cpp */
+void fe10_rows_save_folders(GRows& r);
+[[noreturn]] void fe10_saves_restart();
 void fe10_saves_menu(void);           /* savetransfer.cpp: Advanced View section */
 
 /* replacement PNG for a texture key "tex1_..." in the enabled mods (mods.cpp), honouring the

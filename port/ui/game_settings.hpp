@@ -15,6 +15,7 @@ struct PointerInput {
 bool open();
 void hide();
 PointerInput takePointerInput();
-void show(int page, const char* title, bool atRoot, const GRows& rows, int selected, bool revealSelection);
+void show(int page, const char* title, bool atRoot, const GRows& rows, int selected,
+          bool revealSelection, bool resetScroll);
 
 } // namespace fe10::ui::game_settings
