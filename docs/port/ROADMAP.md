@@ -67,7 +67,7 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 - [ ] **Controller Assignment & Port Status**:
   - Live device banner (e.g., *"No device assigned — Configure Port 1 in Settings"*), per-device remapping UI, automatic glyph detection (Xbox / PlayStation / Switch / Keyboard+Mouse).
 - [~] **Background Shader Precompilation**:
-  - Aurora queues pipelines from its local cache on startup. The launcher shows the remaining job count without delaying Play. Packaging can include a local descriptor seed. [Cold and warm Metal measurements](MAC_APP.md#cold-pipeline-precompilation) cover 15 descriptors. Repeat on Windows D3D12.
+  - Aurora queues cached or bundled descriptors at startup and the launcher shows the remaining job count without delaying Play. The packaged Windows launch uses a per-profile cache and can be rebuilt with or without a descriptor seed. The [packaged Metal comparison](MAC_APP.md#cold-pipeline-precompilation) covers 15 descriptors. Run the [same comparison on D3D12](WINDOWS.md#phase-2-launcher-validation-still-required).
 - [~] **Unified Settings Menu**:
   - [Prelaunch settings](MAC_APP.md#prelaunch-settings) cover Graphics, Audio, Speed, Gameplay, Map, Rewind and Textures using the same `settings.ini` as the game. Saves has a separate launcher screen. Controls, Cloud and the in-game RmlUi migration remain open.
   - Keep ImGui available as an optional developer/debug overlay (`F12` / debug flag).

@@ -237,6 +237,7 @@ static const char* winGameSetup(void) {
     size_t slash = exeDir.find_last_of("\\/");
     exeDir = slash == std::string::npos ? std::string(".") : exeDir.substr(0, slash);
     std::string user = getenv("FE10_USER_DIR") ? getenv("FE10_USER_DIR") : ".";
+    _putenv_s("FE10_APP", "1");
     files = setupFiles(user, exeDir);
     SetCurrentDirectoryA(user.c_str());
     return files.c_str();

@@ -115,19 +115,29 @@ learns pipelines as they appear. New materials and render settings can still nee
 
 Set `FE10_TRACE_PIPELINES=1` to log elapsed milliseconds from Aurora initialization,
 the queued count and the created count. Frame 0 is the return from initialization.
-For a repeatable comparison use separate empty cache directories for cold runs,
-then reuse the unseeded run's cache. On macOS ARM64, Metal, RFEE01 Rev 0,
-640×480 offscreen with fast forward, one run per case on 2026-12-14 gave the following
-results. These timings cover the game process only and exclude launcher dwell time.
+`tools/port/pipeline_bench.py` runs two packaged builds with separate scratch profiles
+and copies the unseeded run's cache into a fresh profile for the warm pass.
+
+```sh
+python3 -I tools/port/pipeline_bench.py \
+  "build/pipeline-cold/Radiant Dawn.app" "build/pipeline-seeded/Radiant Dawn.app" \
+  orig/RFEE01 build/pipeline-results --backend Metal
+```
+
+On 2026-12-14, the packaged comparison on macOS ARM64 used Metal, RFEE01 Rev 0,
+640×480 offscreen, fast forward and a local Prologue input replay. The seeded package
+imported all 15 descriptors. These are game-process timings. The cold profiles began
+with an empty application cache while OS and driver caches could already be warm.
 
 | Cache | Init (ms) | Queued at init | Queued at frame 6,600 | Created by frame 6,600 |
 |---|---:|---:|---:|---:|
-| Empty | 3,136 | 0 | 12 | 3 |
-| Empty with 15 local descriptors | 3,159 | 15 | 0 | 15 |
-| Reused | 87 | 15 | 0 | 15 |
+| Empty | 77 | 0 | 10 | 5 |
+| Empty with 15 local descriptors | 76 | 15 | 0 | 15 |
+| Reused | 58 | 15 | 0 | 15 |
 
-The seed moved compilation earlier. This sample establishes neither a faster cold boot
-nor coverage beyond the captured materials. Windows D3D12 timings remain open.
+The seed moved compilation earlier for the captured materials. An earlier unseeded
+measurement took 3,136 ms to initialize, so elapsed times vary between runs. The
+[Windows D3D12 comparison](WINDOWS.md#phase-2-launcher-validation-still-required) remains open.
 
 ### Preview without a game build
 

@@ -55,9 +55,12 @@ if (-not $NoVcRuntime) {
         else { Write-Warning "$n not found in System32; install the VC++ 2015-2022 x64 redistributable or copy it by hand" }
     }
 }
+$seed = Join-Path $OutDir "initial_pipeline_cache.db"
 if ($PipelineCache) {
-    python -I (Join-Path $Root "tools/port/pipeline_seed.py") (Resolve-InRoot $PipelineCache) (Join-Path $OutDir "initial_pipeline_cache.db")
+    python -I (Join-Path $Root "tools/port/pipeline_seed.py") (Resolve-InRoot $PipelineCache) $seed
     if ($LASTEXITCODE -ne 0) { throw "Could not export initial pipeline cache" }
+} elseif (Test-Path -LiteralPath $seed -PathType Leaf) {
+    Remove-Item -LiteralPath $seed -Force
 }
 Copy-Item -LiteralPath $DtkExe -Destination (Join-Path $OutDir "dtk.exe") -Force
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination $OutDir -Force

@@ -527,7 +527,20 @@ a separate NAND directory. Check the following before closing the Windows items.
 2. Export a slot and all saves into a temporary directory. Cancel an import, then
    import into a different scratch slot and verify the backup. Repeat Play, minimize,
    restore, return and finally close the game window.
-3. Compare a cold run with no cache, a fresh run packaged with `-PipelineCache` and
-   a warm run. Set `FE10_APP=1` for these measurements to isolate the cache under
-   `FE10_USER_DIR/cache`. Record `FE10_TRACE_PIPELINES=1` counters at the same frames
-   using the [Metal measurement protocol](MAC_APP.md#cold-pipeline-precompilation).
+3. Package the same build twice, once without a seed and once with `-PipelineCache`
+   pointing to a descriptor cache captured on that Windows build. Use D3D12 for
+   the capture and play far enough to encounter the materials under test. Packaged
+   runs keep Aurora's caches in `FE10_USER_DIR/cache`. Repackaging without the
+   option removes the generated seed from the output folder.
+
+   ```powershell
+   .\tools\windows\package.ps1 -OutDir build\pipeline-cold
+   .\tools\windows\package.ps1 -OutDir build\pipeline-seeded -PipelineCache path\to\cache\pipeline_cache.db
+   python -I tools\port\pipeline_bench.py build\pipeline-cold build\pipeline-seeded orig\RFEE01 build\pipeline-results --backend D3D12
+   ```
+
+   The runner requires a fresh results directory and a local RFEE01 extract. It
+   checks the active backend and seed import, then records initialization and frame
+   6,600 counters in three 640×480 offscreen runs. The warm run copies only the
+   cold run's cache to a fresh profile. Pass `--bot` to replay the same local
+   input script each time. See the [Metal measurements](MAC_APP.md#cold-pipeline-precompilation).

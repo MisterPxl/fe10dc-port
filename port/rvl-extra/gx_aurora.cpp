@@ -260,8 +260,8 @@ int fe10_gfx_init(int argc, char** argv) {
         cfg.cachePath = d;
         cfg.allowTextureDumps = true;
     }
-    /* Radiant Dawn.app (host_main.cpp sets FE10_APP): Aurora's caches (pipeline, Dawn) go to
-       <user dir>/cache instead of ~/Library/Application Support/FE10 */
+    /* Packaged desktop app (host_main.cpp sets FE10_APP): keep Aurora's pipeline and Dawn
+       caches in the same user profile as the launcher and game settings. */
     static std::string appCache;
     if (!cfg.cachePath && getenv("FE10_APP")) {
         appCache = std::string(fe10_user_dir()) + "/cache";
