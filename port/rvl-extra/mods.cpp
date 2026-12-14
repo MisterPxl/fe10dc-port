@@ -221,8 +221,8 @@ void mapMenu(bool& changed) {
                      "Shows every tile any enemy can attack on its next turn "
                      "(like marking single enemies in the game, but for all of them).");
     ImGui::TextDisabled("Drawn the next time the map cursor is free; updated after every move.");
-    static const char* kDcV[] = {"yellow", "green", "pink", "white", "original"};
-    static const char* kDcN[] = {"Yellow", "Green", "Pink", "White", "Orange (game)"};
+    static const char* kDcV[] = {"original", "yellow", "green", "pink", "white"};
+    static const char* kDcN[] = {"Orange (game)", "Yellow", "Green", "Pink", "White"};
     changed |= radioRow("Danger zone colour", "map.danger_color", kDcV, kDcN, 5);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Colour of the danger zone border and tiles. Orange is the game's own colour, the same "
@@ -888,8 +888,8 @@ void fe10_rows_text(GRows& r) {
 void fe10_rows_map(GRows& r) {
     r.push_back(grow_toggle("Danger zone", "map.danger_zone",
                             "Shows every tile any enemy can attack on its next turn (like marking every enemy)."));
-    r.push_back(grow_choice("Danger zone colour", "map.danger_color", {"yellow", "green", "pink", "white", "original"},
-                            {"Yellow", "Green", "Pink", "White", "Orange"},
+    r.push_back(grow_choice("Danger zone colour", "map.danger_color", {"original", "yellow", "green", "pink", "white"},
+                            {"Orange", "Yellow", "Green", "Pink", "White"},
                             "Orange is the game's own colour, the same as the attack range of a selected enemy; "
                             "the others keep the two apart."));
     r.push_back(grow_toggle("Hidden items", "map.hidden_items",

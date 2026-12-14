@@ -86,7 +86,7 @@ inline const std::vector<Page> pages = {
         {"map.danger_zone", "Danger zone", "Show tiles enemies can attack on their next turn.",
          {{"off", "Off"}, {"on", "On"}}},
         {"map.danger_color", "Danger zone colour", "Set the colour used for the combined enemy attack range.",
-         {{"yellow", "Yellow"}, {"green", "Green"}, {"pink", "Pink"}, {"white", "White"}, {"original", "Orange"}}},
+         {{"original", "Orange"}, {"yellow", "Yellow"}, {"green", "Green"}, {"pink", "Pink"}, {"white", "White"}}},
         {"map.hidden_items", "Show hidden items", "Mark tiles with buried treasure.",
          {{"off", "Off"}, {"on", "On"}}},
         {"map.treasure_sure", "Always find treasure", "Guarantee that a unit waiting on buried treasure finds it.",

@@ -427,8 +427,12 @@ A portrait (`Face/*.cms` image 0) has transparent holes where the eyes and the m
 `fn_800C57B0` draw these as sprites exactly the size of the hole. Above 1:1 scale a pixel centre can lie exactly on the
 common edge (at 1440 lines the scale is 45/14: every 14th line of the 608x448 picture): the sprite does not cover its
 bottom edge, the portrait samples the hole, and the background shows as a one-pixel line. Seen with `MICAIAH_B` at
-3440x1440, under one eye and under the mouth. The sprites are now 1/32 unit larger on each side (`TARGET_PC`).
-Before / after with the same dialogue at 3440x1440: 84 of 87 pictures with a line / 0.
+3440x1440, under one eye and under the mouth.
+
+The first fix (sprites 1/32 unit larger on each side; 84 of 87 pictures with a line before, 0 after) drew the
+overlapped pixels twice: a translucent portrait (dimmed behind the Items menu, `IKE`) showed a one-pixel bright
+line there instead. Sprites are exactly the size of the hole again, and the portrait and its sprites are both moved
+by 1/64 unit (`FACE_POS`, `TARGET_PC`), so that no pixel centre lies on the common edge (2026-12-14).
 
 ## Textures rewritten in place (2026-12-13)
 

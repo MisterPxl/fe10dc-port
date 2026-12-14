@@ -18,4 +18,11 @@ typedef int BOOL;
 #define VP4(a) VP2(a##0) VP2(a##1)
 #define VP8(a) VP4(a##0) VP4(a##1)
 #define VP16(a) VP8(a##0) VP8(a##1)
+/* Screen position of a face portrait and of its eye and mouth sprites: both move by the same small
+   amount on the host, see docs/port/P4_GFX.md "Dark lines across portraits". */
+#if TARGET_PC
+#define FACE_POS(v) ((v) + 0.015625f)
+#else
+#define FACE_POS(v) (v)
+#endif
 #endif

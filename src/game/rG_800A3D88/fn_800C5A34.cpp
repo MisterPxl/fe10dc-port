@@ -86,23 +86,13 @@ int h;
     fn_8007E164();
     z = tw;
     fn_800800D4(1);
-#if TARGET_PC
-    /* overlap the edge of the portrait's transparent hole, see fn_800C57B0 */
-    fn_80080388(bx - 0.03125f, by - 0.03125f, z + 0.0625f, th + 0.0625f);
     if (f->m48 & 1) {
+        fn_80080388(FACE_POS(bx), FACE_POS(by), z, th);
         fn_80080410(tw, 0.0f, 0.0f, th);
     } else {
+        fn_80080388(FACE_POS(bx), FACE_POS(by), z, th);
         fn_80080410(0.0f, 0.0f, tw, th);
     }
-#else
-    if (f->m48 & 1) {
-        fn_80080388(bx, by, z, th);
-        fn_80080410(tw, 0.0f, 0.0f, th);
-    } else {
-        fn_80080388(bx, by, z, th);
-        fn_80080410(0.0f, 0.0f, tw, th);
-    }
-#endif
     fn_800804D4(g, g, g, a);
     fn_80080308();
 }

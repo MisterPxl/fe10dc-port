@@ -259,6 +259,9 @@ int fe10_gfx_init(int argc, char** argv) {
     AuroraConfig cfg{};
     cfg.appName = "FE10";
     cfg.logCallback = &logCb;
+    /* Negative: let SDL place the window. The zero default puts the client area at the
+       screen corner, with the title bar (minimise / maximise / close) above the screen. */
+    cfg.windowPosX = cfg.windowPosY = -1;
     /* FE10_TEX_DUMP=DIR: Aurora writes every bound texture without a replacement to
        DIR/texture_dumps/tex1_*.dds (replacement keys; docs/port/MODS.md) */
     if (const char* d = getenv("FE10_TEX_DUMP"); d && *d) {

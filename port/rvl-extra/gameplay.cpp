@@ -117,9 +117,9 @@ void refresh() {
     c.autoMode = strcmp(m, "slow") == 0 ? 1 : strcmp(m, "normal") == 0 ? 2 : strcmp(m, "fast") == 0 ? 3 : 0;
     c.skipRead = fe10_setting_bool("text.skip_read", 0);
     c.danger = fe10_setting_bool("map.danger_zone", 0);
-    {   /* own colour for the global danger zone: the game draws marked areas and the attack
+    {   /* optional own colour for the global danger zone (default: the game's): it draws marked areas and the attack
            tiles of a selected enemy in nearly the same orange */
-        const char* dc = fe10_setting("map.danger_color", "yellow");
+        const char* dc = fe10_setting("map.danger_color", "original");
         c.dangerRgb = strcmp(dc, "yellow") == 0 ? 0xFFE000u : strcmp(dc, "green") == 0 ? 0x30FF50u
                     : strcmp(dc, "pink") == 0 ? 0xFF40D0u : strcmp(dc, "white") == 0 ? 0xFFFFFFu : 0u;
     }

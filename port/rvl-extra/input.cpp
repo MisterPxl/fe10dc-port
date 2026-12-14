@@ -665,6 +665,12 @@ static void virtualPad(int frame) {
     }
 }
 
+/* main thread, from SDL's event pump */
+static void SDLCALL toggleFullscreen(void*) {
+    if (SDL_Window* w = aurora_get_window())
+        SDL_SetWindowFullscreen(w, !(SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN));
+}
+
 /* game thread, once per frame (fe10_mods_frame): fullscreen requests, test input */
 void fe10_input_frame(void) {
     static int sFrame;
@@ -681,12 +687,10 @@ void fe10_input_frame(void) {
     fe10_mouse_frame();
     if (sFrame == 10 && getenv("FE10_POINTER_DUMP")) fe10_pointer_update(0);   /* test: build the pointer once */
     virtualPad(sFrame);
-    if (gWantFullscreen.exchange(false)) {
-        if (SDL_Window* w = aurora_get_window()) {
-            bool fs = (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) != 0;
-            SDL_SetWindowFullscreen(w, !fs);
-        }
-    }
+    /* The toggle must run on the main thread: the game thread holds gGfx here, and Win32
+       window changes from another thread wait for the window's thread, which may be waiting
+       for gGfx in fe10_gfx_pump (deadlock, "not responding"). Queue it without waiting. */
+    if (gWantFullscreen.exchange(false)) SDL_RunOnMainThread(toggleFullscreen, nullptr, false);
 }
 
 static int takeStamp(int& f) {

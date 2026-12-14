@@ -141,6 +141,11 @@ Replaces the macOS ARM64 `SIGSEGV`/`SIGBUS` decoder with a Windows Vectored Exce
 - Synchronization uses Win32 `SRWLOCK` and `CONDITION_VARIABLE` + `QueryPerformanceCounter`.
 - Because `CreateThread` does not accept a custom stack address, each OS thread allocates its stack inside `FE10_HOSTMEM` and pivots onto it via a trampoline that swaps `RSP` and updates the Win32 TEB `StackBase`/`StackLimit` bounds (keeping VEH/SEH/`__chkstk` valid).
 - Implements deadlock-free Win32 watchdog preemption alongside cooperative OS/VI polling.
+- Window changes from the game thread go through `SDL_RunOnMainThread` without waiting. A direct
+  `SDL_SetWindowFullscreen` there deadlocked (2026-12-14, F11 gave `AppHangB1`): the caller held
+  `gGfx` while Win32 waited for the main thread, which was blocked on `gGfx` in `fe10_gfx_pump`.
+  Checked with `FE10_INPUT_SIM` F11 twice (old build hangs, fixed build exits normally); not
+  checked on macOS.
 
 ### 3.7 Audio, Graphics & Platform Services
 - **Graphics**: Aurora D3D12 (Dawn) + SDL3 (`port/aurora-patches/0007-mingw-compat.patch`).

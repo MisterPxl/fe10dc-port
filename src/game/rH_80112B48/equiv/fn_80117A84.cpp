@@ -14,7 +14,10 @@ static inline u8 IC(u16 v) { return (v & 0x2000) ? 0 : 1; }
    menu's danger zone (map.danger_zone, port/rvl-extra/gameplay.cpp) marks every enemy. */
 #if TARGET_PC
 extern int fe10_danger_zone(void);
-#define MARKED(v) ((v)->flags10C & 0x800 || fe10_danger_zone())
+extern u8 lbl_803CAB38[];   /* +0x11: side whose phase it is */
+/* tbl (below) = hostile to the side whose phase it is: in the enemy phase that is the player's army.
+   Single marks only exist on enemies, the global zone must check the player's side itself. */
+#define MARKED(v) ((v)->flags10C & 0x800 || (zone && foe[(v)->team[8]]))
 #else
 #define MARKED(v) (v->flags10C & 0x800)
 #endif
@@ -24,6 +27,16 @@ void fn_80117A84(Map* m) {
     OSGetTick();
     fn_80114B44(m, 10, 0);
     fn_8010E41C(tbl, 1);
+#if TARGET_PC
+    u8 foe[0x18];   /* hostile to the player (side 0) */
+    int zone = fe10_danger_zone();
+    if (zone) {
+        u8 side = lbl_803CAB38[0x11];
+        lbl_803CAB38[0x11] = 0;
+        fn_8010E41C(foe, 1);
+        lbl_803CAB38[0x11] = side;
+    }
+#endif
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]] && MARKED(v) && !(v->flags10C & 0x10000dc)) {
