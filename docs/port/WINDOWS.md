@@ -516,6 +516,16 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
 
 ### Phase 2 launcher validation still required
 
+Run the existing package with a fresh profile and a Windows-only runtime PATH.
+
+```powershell
+.\tools\windows\test-package.ps1
+```
+
+Add `-Build -Disc <image-or-folder> -LlvmBin <directory> -DtkExe <path>` to build and package
+the current checkout first, or pass `-PackageDir <folder>` to use another package. The script
+prints the manual checklist and preserves the test profile with any logs and crash reports.
+
 The graphics CI job links the standalone launcher and runs the settings/catalog,
 ZIP/folder and scratch-NAND suites. A green build alone does not establish D3D12
 or native dialog behavior. On a packaged x64 build, use a fresh test profile and
