@@ -123,7 +123,9 @@ class Launcher final : public Rml::EventListener {
     std::string portStatus, shortcuts;
     Action manager = Action::None;
     std::string source, target, dropped, notice;
-    std::future<std::string> installation;
+    // A dropped package: awaiting Install, being installed, or awaiting Replace.
+    std::string installing, replacing, replaceId;
+    std::future<ModInstall> installation;
 
     bool busy() { return saves.busy() || installation.valid(); }
 
@@ -136,7 +138,9 @@ class Launcher final : public Rml::EventListener {
         auto* status = get("manager-notice");
         const char* title = "";
         std::string managerNotice, content;
-        const bool confirm = !dropped.empty() || manager == Action::ClearCache || manager == Action::ResetGraphics;
+        const bool confirm = !dropped.empty() || !replacing.empty() || manager == Action::ClearCache ||
+                             manager == Action::ResetGraphics ||
+                             (manager == Action::Mods && mods.confirming());
         const char* help = "";
         using Rml::StringUtilities::EncodeRml;
         switch (manager) {
@@ -182,7 +186,9 @@ class Launcher final : public Rml::EventListener {
         case Action::Setup:
             title = root.empty() ? "Set up game" : "Change game";
             help = validationHelp;
-            managerNotice = "Use your US Wii disc (RFEE01, revision 0 or 1).";
+            managerNotice = disc::buildRevision() < 0 ? "Use your US Wii disc (RFEE01, revision 0 or 1)."
+                : "Use your US Wii disc (RFEE01, revision " + std::to_string(disc::buildRevision()) +
+                  "). This build was made for that revision.";
             if (!root.empty()) {
                 const auto source = disc::source();
                 if (!source.empty()) content = "<p>Current source<br/>" + EncodeRml(source) + "</p>";
@@ -191,10 +197,14 @@ class Launcher final : public Rml::EventListener {
             break;
         case Action::Mods:
             title = "Mods";
-            help = "Drop a folder or ZIP to install. Drag the handles to change priority.";
+            help = "Drop a folder or ZIP to install. Drag the handles to change priority. Remove deletes a mod's folder.";
             managerNotice = notice;
-            if (confirm) {
+            if (!dropped.empty()) {
                 content = confirmationMarkup("Install this mod?\n" + dropped, "install", "Install");
+            } else if (!replacing.empty()) {
+                content = confirmationMarkup("A mod named " + replaceId + " is already installed. Replace it with this "
+                    "package?\n" + replacing + "\nThe installed folder is deleted once the new package has been "
+                    "checked and put in its place. Your settings for the mod are kept.", "replace-mod", "Replace mod");
             } else if (installation.valid()) {
                 content = "Installing mod...";
             } else {
@@ -322,7 +332,13 @@ class Launcher final : public Rml::EventListener {
             if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
         } else if (manager == Action::Diagnostics) diagnostics.action(id);
         else if (id == "install") {
-            installation = std::async(std::launch::async, installMod, std::exchange(dropped, {}));
+            installing = std::exchange(dropped, {});
+            installation = std::async(std::launch::async, installModPackage, installing, false);
+        } else if (id == "replace-mod") {
+            if (replacing.empty()) return;
+            installing = std::exchange(replacing, {});
+            replaceId.clear();
+            installation = std::async(std::launch::async, installModPackage, installing, true);
         } else {
             notice.clear();
             mods.action(id);
@@ -409,6 +425,8 @@ class Launcher final : public Rml::EventListener {
         std::string info = root.empty() ? "No verified installation" :
             (rev < 0 ? "Game files" : "RFEE01 · Revision " + std::to_string(rev)) +
             "<br/>" + Rml::StringUtilities::EncodeRml(desktopFolderPath(DesktopFolder::GameFiles, root));
+        if (const auto mismatch = disc::revisionNotice(root); !mismatch.empty())
+            info += "<br/>" + Rml::StringUtilities::EncodeRml(mismatch);
         get("game-location")->SetInnerRML(info);
         cache = shaderCache();
         get("cache-size")->SetInnerRML(cacheLabel(cache));
@@ -748,6 +766,7 @@ public:
         auto* status = get("status");
         std::string message;
         if (!error.empty()) message = Rml::StringUtilities::EncodeRml(error);
+        else if (ready) message = Rml::StringUtilities::EncodeRml(disc::revisionNotice(root));
         if (!busy.empty()) message = busy;
         status->SetInnerRML(message);
         status->SetClass("error", !error.empty());
@@ -775,19 +794,29 @@ public:
     void drop(const char* path) {
         if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
         if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || !dropped.empty() ||
+            !replacing.empty() ||
             (manager != Action::None && manager != Action::Mods) || pending != Action::None) return;
         dropped = path;
         notice.clear();
+        mods.back(); // A pending removal gives way to the dropped package.
         manager = Action::Mods;
         renderManager();
     }
 
     bool pollJobs() {
         if (installation.valid() && installation.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-            notice = installation.get();
-            if (notice.empty()) {
-                notice = "Mod installed.";
+            auto result = installation.get();
+            const auto package = std::exchange(installing, {});
+            if (!result.existing.empty()) {
+                // Ask before touching the installed mod.
+                replacing = package;
+                replaceId = std::move(result.existing);
+                notice.clear();
+            } else if (result.error.empty()) {
+                notice = result.replaced ? "Mod replaced." : "Mod installed.";
                 toast(notice);
+            } else {
+                notice = std::move(result.error);
             }
             mods.refresh();
             renderManager();
@@ -986,6 +1015,17 @@ public:
                 renderManager();
                 break;
             }
+            if (!replacing.empty()) {
+                replacing.clear();
+                replaceId.clear();
+                mods.refresh();
+                renderManager();
+                break;
+            }
+            if (manager == Action::Mods && dropped.empty() && mods.back()) {
+                renderManager();
+                break;
+            }
             if (!dropped.empty()) {
                 dropped.clear();
                 mods.refresh();
@@ -1072,7 +1112,10 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
                 shown = value;
                 home.progress(value);
             }
-            if (!frame(home, runtime)) closing = true;
+            if (!frame(home, runtime) && !closing) {
+                closing = true;
+                disc::cancelPrepare(); // Stop dtk now. The partial extraction is removed.
+            }
         }
         worker.join();
         if (!closing && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
@@ -1136,6 +1179,7 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             home.startSession();
             SDL_HideWindow(runtime.window);
             std::vector<SDL_Event> controllerChanges;
+            bool quitRequested = false;
             const int result = disc::runSession(executable, root + "/files", [&] {
                 // Aurora blocks in SDL_WaitEvent when hidden. Poll without waiting so
                 // the child can exit even when the launcher receives no window input.
@@ -1144,9 +1188,11 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
                     if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED ||
                         event.type == SDL_EVENT_GAMEPAD_REMAPPED)
                         controllerChanges.push_back(event);
+                    else if (event.type == SDL_EVENT_QUIT)
+                        quitRequested = true; // Honoured once the game has closed and saved.
                 }
             }, action == Action::PlayWithoutMods);
-            if (result == 0) break;
+            if (result == 0 || quitRequested) break;
             home.resetInput();
             fe10_settings_load();
             home.resume();
@@ -1176,6 +1222,11 @@ std::string prelaunch(const std::string& exeDir, const std::string& executable, 
     auto* document = context ? loadLauncherDocument(*context) : nullptr;
     if (!document) {
         std::fprintf(stderr, "fe10: could not initialize the launcher document or fonts\n");
+        // A double-clicked app has no terminal to show this.
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Radiant Dawn",
+                                 "The launcher could not load its interface or a system font.\n"
+                                 "Check that the system fonts are installed, then open the app again.",
+                                 aurora_get_window());
         aurora_shutdown();
         std::exit(1);
     }

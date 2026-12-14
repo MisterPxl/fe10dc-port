@@ -213,6 +213,24 @@ static bool mod_manager(const fs::path& dir) {
     CHECK(fe10_mod_enabled(fe10_mods_dir(), "zeta"));
     CHECK(fe10_mod_enabled(fe10_mods_dir(), "alpha, pack"));
     CHECK(std::string(fe10_mod_variant(fe10_mods_dir(), "alpha, pack")) == "Xbox");
+
+    // Removal asks first, can be cancelled, and deletes only the chosen folder.
+    ModManager removal;
+    html = removal.html();
+    CHECK(html.find("mod-remove-1") != std::string::npos && html.find("Shares") != std::string::npos);
+    removal.action("mod-remove-confirm"); // Ignored without a pending request.
+    removal.action("mod-remove-1");
+    CHECK(removal.confirming() && removal.html().find("mod-remove-confirm") != std::string::npos);
+    CHECK(removal.back() && !removal.confirming() && !removal.back());
+    CHECK(fs::is_directory(zeta) && fs::is_directory(alpha));
+    removal.action("mod-remove-1");
+    removal.action("mod-toggle-0"); // Other actions wait for the answer.
+    CHECK(removal.confirming() && fe10_mod_enabled(fe10_mods_dir(), "alpha, pack"));
+    removal.action("mod-remove-confirm");
+    CHECK(!removal.confirming() && !fs::exists(zeta) && fs::is_directory(alpha));
+    html = removal.html();
+    CHECK(html.find("zeta") == std::string::npos && html.find("Shares") == std::string::npos);
+    CHECK(html.find("Alpha &amp; player") != std::string::npos);
     return true;
 }
 

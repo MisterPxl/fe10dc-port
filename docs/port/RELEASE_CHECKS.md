@@ -29,6 +29,21 @@ Spaces, physical controllers, signed iCloud, Rev 1 and Windows x64 remain open.
 The runs establish startup and return only. Gameplay parity requires the
 [separate verification procedure](GAMEPLAY_VERIFY.md).
 
+## 2026-12-14 · review fixes · not yet rebuilt
+
+A code review of the launcher changed the following after the M2.7 run above. None
+of it has been built or run on macOS or Windows yet, so the table above does not
+cover it. Repeat the five suites and the packaged session before relying on them.
+
+| Change | Checked so far | Still open |
+| --- | --- | --- |
+| Host-encoded paths for `settings.ini`, the mod catalog and Diagnostics on Windows | Compiles on Linux, where the conversion is the identity. | A Windows profile path with a non-ASCII character. |
+| A disc of another revision than the build's is refused, `FE10_ALLOW_REVISION_MISMATCH=1` allows it with a notice | Compiles on Linux for the UI part. | CMake definition, both platforms, a real mixed pair. |
+| Replaced and stale extractions are deleted, a closed window stops dtk | The folder sweep and the POSIX process runner passed scratch tests on Linux. | A real image import on macOS, all of it on Windows. |
+| **Replace mod** when the ID is already installed | `fe10_mod_install_tests` with the new replacement cases passed on Linux. | The confirmation in the launcher, a locked folder on Windows. |
+| **Remove** in Mods, cached conflict scan | The extended `mod_manager` case of `fe10_launcher_tests` passed on Linux with a stand-in for Aurora's filename parser. | The real suite, focus and Back in the launcher. |
+| Redacted **Copy text**, slot export over an existing file, quit during a session, font fallbacks and startup alert | Compiles on Linux. | All behavior. |
+
 ## Repeat the checks
 
 On a configured graphics build, run the same suites as the shared

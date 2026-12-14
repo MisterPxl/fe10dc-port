@@ -60,8 +60,21 @@ Drop one folder or ZIP on Home or **Mods** and choose **Install**.
 The package must contain a root `mod.ini`, optionally inside one enclosing folder.
 The installer accepts stored and deflated single-volume ZIP32 archives, checks CRCs,
 rejects links and unsafe paths, and stages files before publishing a new folder.
-An existing mod with the same folder ID is never overwritten. For a raw Dolphin
-texture pack without a manifest, use the separate in-game installer below.
+For a raw Dolphin texture pack without a manifest, use the separate in-game
+installer below.
+
+When a mod with the same folder ID is already installed, the launcher asks whether to
+replace it. The ID is the name of the folder that holds `mod.ini`, or the ZIP or
+folder name when `mod.ini` is at the package root, so keep that name between versions.
+On **Replace mod** the new package is copied and checked again. The installed folder is
+then set aside under a hidden name, the new one takes its place, and the old one is
+deleted. If the new package fails a check, the installed mod is untouched. If the
+final move fails, the old folder is put back.
+
+**Remove** on a row asks for confirmation and then deletes that mod's folder from the
+mods folder. A linked folder loses its link and keeps the target's files. Replacing or
+removing a mod keeps its entries in `settings.ini`, so its switch, variant and place
+in the order carry over to the next version.
 
 Drag a row by its handle or use **Move up** and **Move down** to set priority. Once a
 custom order is saved, higher rows take precedence for both disc files and texture
@@ -77,6 +90,10 @@ contain the same path under `files/`; only paths in the selected disc's FST can 
 Texture counts include different filename extensions that resolve to the same replacement
 key. The count describes exact replacement keys, including identical wildcard keys.
 Disc file changes are applied at game startup.
+
+The launcher walks each active mod root once when the screen opens or a package is
+installed. Toggles, variants and reordering reuse those file lists. Files changed on
+disk while the screen stays open are counted the next time it opens.
 
 ## Adding texture packs (texpack.cpp, 2026-11-28)
 

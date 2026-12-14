@@ -394,8 +394,7 @@ std::string_view trim(std::string_view text) {
 
 bool validManifest(const fs::path& path) {
     std::ifstream ini(path, std::ios::binary);
-    // The game reads 511 bytes at a time. Reject longer lines so path
-    // directives cannot begin in the middle of a line only for the game.
+    // Reject very long lines and NUL bytes, then check each variant folder name.
     std::array<char, 512> line;
     while (ini.getline(line.data(), line.size())) {
         const size_t size = ini.gcount() - !ini.eof();
@@ -430,7 +429,22 @@ std::string modId(const fs::path& package, const fs::path& source, bool zipped) 
 
 } // namespace
 
+namespace {
+std::string install(const std::string& utf8Path, bool replace, ModInstall& result);
+}
+
+ModInstall installModPackage(const std::string& utf8Path, bool replace) {
+    ModInstall result;
+    result.error = install(utf8Path, replace, result);
+    return result;
+}
+
 std::string installMod(const std::string& utf8Path) {
+    return installModPackage(utf8Path, false).error;
+}
+
+namespace {
+std::string install(const std::string& utf8Path, bool replace, ModInstall& result) {
     if (utf8Path.empty() || utf8Path.find('\0') != std::string::npos || !validUtf8(utf8Path))
         return "Choose a mod folder or ZIP file.";
 
@@ -474,8 +488,30 @@ std::string installMod(const std::string& utf8Path) {
         if (package == stage.path) stage.path.clear();
         return "";
     }
-    if (fs::exists(fs::symlink_status(destination, ec))) return "A mod named " + id + " is already installed.";
-    return "Could not move the package into the mods folder.";
+    if (!fs::exists(fs::symlink_status(destination, ec))) return "Could not move the package into the mods folder.";
+    if (!replace) {
+        result.existing = id;
+        return "A mod named " + id + " is already installed.";
+    }
+
+    // Set the installed folder aside under a hidden name, which the game and the
+    // launcher skip. It is deleted only after the new package has taken its place.
+    Stage previous;
+    if (!makeStage(mods, previous)) return "Could not prepare the mod replacement.";
+    const auto aside = previous.path / "previous";
+    if (!publish(destination, aside))
+        return "Could not replace " + id + ". Check that none of its files are open.";
+    if (publish(package, destination)) {
+        if (package == stage.path) stage.path.clear();
+        result.replaced = true;
+        return "";
+    }
+    if (publish(aside, destination)) return "Could not move the package into the mods folder. " + id + " was kept.";
+    // Keep the only copy rather than let the staging folder delete it.
+    const auto kept = previous.path;
+    previous.path.clear();
+    return "Could not move the package into the mods folder. The installed " + id + " is now in " + utf8(kept) + ".";
 }
+} // namespace
 
 } // namespace fe10::ui

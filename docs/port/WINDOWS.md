@@ -551,6 +551,14 @@ desktop, session, ZIP/folder and scratch-NAND suites. A green build alone does n
 or native dialog behavior. On a packaged x64 build, use a fresh test profile and
 a separate NAND directory. Record the results in the [release checks](RELEASE_CHECKS.md).
 
+Run one pass with a profile whose path has a non-ASCII character in the system code
+page, for example `FE10_USER_DIR=%TEMP%\fe10-qa-é`. The profile, mods folder and saved
+disc root are narrow strings in the process code page. `settings.ini`, `mod.ini`, the
+mod folders and Diagnostics now open them through `fe10::mods::host_path`. Before
+that change those readers decoded the same strings as UTF-8, while the writers used
+the code page. This path has only been compiled for macOS and Linux so far. Check
+that the disc selection, mod list, mod order and crash reports survive a restart.
+
 1. Select the local RFEE01 tree. Drop a folder and a ZIP from Explorer, cancel one
    installation, then install it. Drag a row, change a variant and verify the order
    survives Play and **F1 → Return to launcher**.

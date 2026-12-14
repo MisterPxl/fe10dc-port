@@ -19,9 +19,11 @@
 #include "fe10/prelaunch.hpp"
 
 #if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string>
 #include <system_error>
 
@@ -33,6 +35,15 @@ constexpr const char* kDolSha1[] = {
     "d1b8deabfec5a96bf38945665ffe203867612c1c",  // US Rev 1
 };
 constexpr double kNeedBytes = 3.2e9;  // extracted disc + margin
+// CMake records the executable that the native tables were generated from.
+#ifdef FE10_BUILD_DOL_SHA1
+constexpr const char* kBuildDolSha1 = FE10_BUILD_DOL_SHA1;
+#else
+constexpr const char* kBuildDolSha1 = "";
+#endif
+// Set from the UI thread to stop a running extraction.
+std::atomic<bool> gCancelPrepare{false};
+constexpr int kCancelled = -2;
 
 bool isDir(const std::string& p);
 bool isFile(const std::string& p);
@@ -139,6 +150,28 @@ std::string checkHeader(const std::string& root, int& revision) {
     return {};
 }
 
+int builtRevision() {
+    for (int revision = 0; revision < 2; ++revision)
+        if (std::string(kDolSha1[revision]) == kBuildDolSha1) return revision;
+    return -1;
+}
+
+// The native tables come from one revision's executable. The other revision's disc
+// has not been verified with them, so refuse it. FE10_ALLOW_REVISION_MISMATCH=1
+// lets a developer run that pair to verify it.
+bool mismatchAllowed() {
+    const char* value = getenv("FE10_ALLOW_REVISION_MISMATCH");
+    return value && std::string(value) == "1";
+}
+
+std::string checkBuildRevision(int revision) {
+    const int built = builtRevision();
+    if (built < 0 || revision == built || mismatchAllowed()) return {};
+    return "This build was made for RFEE01 revision " + std::to_string(built) + ". Your disc is revision " +
+           std::to_string(revision) + ". Use a revision " + std::to_string(built) +
+           " disc, or a build made from your disc.";
+}
+
 std::string checkTree(const std::string& root, int expectedRevision = -1) {
     const std::string sys = root + "/sys";
     if (!isDir(root + "/files") || !isFile(sys + "/boot.bin") || !isFile(sys + "/fst.bin") || !isFile(sys + "/main.dol"))
@@ -151,7 +184,21 @@ std::string checkTree(const std::string& root, int expectedRevision = -1) {
     if (hash.empty()) return "Could not verify sys/main.dol. Check that the file is readable.";
     if (hash != kDolSha1[revision])
         return "sys/main.dol does not match RFEE01 revision " + std::to_string(revision) + " (SHA-1 " + hash + ").";
-    return "";
+    return checkBuildRevision(revision);
+}
+
+// Empty when the disc matches the build, or when either revision is unknown.
+std::string revisionMismatch(const std::string& root) {
+    int revision = -1;
+    const int built = builtRevision();
+    if (built < 0 || root.empty() || !checkHeader(root, revision).empty() || revision == built) return {};
+    return "This build was made for RFEE01 revision " + std::to_string(built) + ". Your revision " +
+           std::to_string(revision) + " disc is allowed for testing and has not been verified with it.";
+}
+
+void warnRevision(const std::string& root) {
+    const auto warning = revisionMismatch(root);
+    if (!warning.empty()) fprintf(stderr, "fe10-setup: warning: %s\n", warning.c_str());
 }
 
 std::string absolutePath(const std::string& path, std::string& result) {
@@ -170,6 +217,7 @@ std::string absolutePath(const std::string& path, std::string& result) {
 #include <CoreFoundation/CoreFoundation.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -219,8 +267,10 @@ bool automated() {
 }
 
 /* argv[0] is looked up in PATH when it has no '/'. Returns the exit status (-1: could not
-   start). out: the child's stdout (stderr goes to /dev/null then). */
-int run(const std::vector<std::string>& args, std::string* out, const std::function<void()>& poll = {}, int intervalMs = 500) {
+   start, kCancelled: stopped because *cancel became true). out: the child's stdout (stderr
+   goes to /dev/null then). */
+int run(const std::vector<std::string>& args, std::string* out, const std::function<void()>& poll = {}, int intervalMs = 500,
+        const std::atomic<bool>* cancel = nullptr) {
     std::vector<char*> av;
     for (auto& a : args) av.push_back(const_cast<char*>(a.c_str()));
     av.push_back(nullptr);
@@ -249,13 +299,18 @@ int run(const std::vector<std::string>& args, std::string* out, const std::funct
     if (rc != 0) return -1;
     int st = 0;
     for (;;) {
-        const auto result = waitpid(pid, &st, poll ? WNOHANG : 0);
+        const auto result = waitpid(pid, &st, (poll || cancel) ? WNOHANG : 0);
         if (result > 0) break;
         if (result < 0) {
             if (errno == EINTR) continue;
             return -1;
         }
-        poll();
+        if (cancel && cancel->load()) {
+            kill(pid, SIGKILL);
+            while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+            return kCancelled;
+        }
+        if (poll) poll();
         usleep(intervalMs * 1000);
     }
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
@@ -361,6 +416,7 @@ std::string extractImage(const std::string& image, const std::string& user, cons
     if (rc != 0) return "This file could not be read as a Wii disc image.";
     int revision;
     if (auto error = checkImage(info, revision); !error.empty()) return error;
+    if (auto error = checkBuildRevision(revision); !error.empty()) return error;
     struct statfs fs;
     if (statfs(user.c_str(), &fs) == 0 && (double)fs.f_bavail * fs.f_bsize < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
@@ -373,10 +429,11 @@ std::string extractImage(const std::string& image, const std::string& user, cons
             note.reset(new Notice("Radiant Dawn: first start",
                                   "Extracting the game files from your disc (about 3 GB).\n"
                                   "This takes a minute or two; the game starts by itself when it is done."));
-        rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll);
+        rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 500, &gCancelPrepare);
     }
     if (rc != 0) {
         removePartial(part);
+        if (rc == kCancelled) return "The disc import was cancelled.";
         return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
     }
     std::string err = checkTree(part, revision);
@@ -400,6 +457,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         for (const std::string& r : {root, user + "/game"}) {
             if (!r.empty() && checkTree(r).empty()) {
                 if (r != root) fe10::disc::save(r, fe10_setting("game.source", ""));
+                warnRevision(r);
                 files = r + "/files";
                 return files.c_str();
             }
@@ -442,6 +500,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         }
         if (err.empty()) {
             fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
+            warnRevision(r);
             files = r + "/files";
             return files.c_str();
         }
@@ -529,7 +588,8 @@ std::string quoteArg(const std::string& a) {
     return o;
 }
 
-int run(const std::vector<std::string>& args, std::string* out, const std::function<void()>& poll = {}, int intervalMs = 500) {
+int run(const std::vector<std::string>& args, std::string* out, const std::function<void()>& poll = {}, int intervalMs = 500,
+        const std::atomic<bool>* cancel = nullptr) {
     if (args.empty()) return -1;
     std::string cmd;
     for (size_t i = 0; i < args.size(); i++) {
@@ -566,7 +626,16 @@ int run(const std::vector<std::string>& args, std::string* out, const std::funct
         while (ReadFile(rPipe, buf, sizeof buf, &got, nullptr) && got > 0) out->append(buf, got);
         CloseHandle(rPipe);
     }
-    while (WaitForSingleObject(pi.hProcess, poll ? intervalMs : INFINITE) == WAIT_TIMEOUT) poll();
+    while (WaitForSingleObject(pi.hProcess, (poll || cancel) ? intervalMs : INFINITE) == WAIT_TIMEOUT) {
+        if (cancel && cancel->load()) {
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, INFINITE);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            return kCancelled;
+        }
+        if (poll) poll();
+    }
     DWORD code = 1;
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread);
@@ -678,15 +747,17 @@ std::string extractImage(const std::string& image, const std::string& user, cons
     if (rc != 0) return "This file could not be read as a Wii disc image.";
     int revision;
     if (auto error = checkImage(info, revision); !error.empty()) return error;
+    if (auto error = checkBuildRevision(revision); !error.empty()) return error;
     ULARGE_INTEGER avail{};
     if (GetDiskFreeSpaceExA(user.c_str(), &avail, nullptr, nullptr) && (double)avail.QuadPart < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
     std::string part;
     if (auto error = stageImage(user, part); !error.empty()) return error;
     fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), part.c_str());
-    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll);
+    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 500, &gCancelPrepare);
     if (rc != 0) {
         removePartial(part);
+        if (rc == kCancelled) return "The disc import was cancelled.";
         return "Extracting the disc failed (dtk exit code " + std::to_string(rc) + ").";
     }
     std::string err = checkTree(part, revision);
@@ -708,6 +779,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         for (const std::string& r : {root, user + "/game"}) {
             if (!r.empty() && checkTree(r).empty()) {
                 if (r != root) fe10::disc::save(r, fe10_setting("game.source", ""));
+                warnRevision(r);
                 files = r + "/files";
                 return files.c_str();
             }
@@ -752,6 +824,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         }
         if (err.empty()) {
             fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", r.c_str());
+            warnRevision(r);
             files = r + "/files";
             return files.c_str();
         }
@@ -797,6 +870,12 @@ int revision(const std::string& root) {
     return !root.empty() && checkHeader(root, number).empty() ? number : -1;
 }
 
+int buildRevision() { return builtRevision(); }
+
+std::string revisionNotice(const std::string& root) { return revisionMismatch(root); }
+
+void cancelPrepare() { gCancelPrepare = true; }
+
 std::string source() {
     const auto path = fs::path(fe10_setting("game.source", "")).generic_u8string();
     return {path.begin(), path.end()};
@@ -809,6 +888,7 @@ std::string partialPath() {
 std::string prepare(std::string& source, bool folder, const std::string& exeDir, std::string& root,
                     const std::function<void()>& poll) {
     root.clear();
+    gCancelPrepare = false;
 #ifdef _WIN32
     // SDL returns UTF-8. Existing setup, settings and dtk use the process code page.
     if (GetACP() != CP_UTF8) {
@@ -836,6 +916,40 @@ std::string prepare(std::string& source, bool folder, const std::string& exeDir,
     return extractImage(source, fe10_user_dir(), findDtk(exeDir), root, poll);
 }
 
+namespace {
+// Extractions are caches inside the profile. Once settings point elsewhere, remove
+// the one they replaced and leftovers too old to belong to a running import.
+void removeStaleExtractions(const std::string& current, const std::string& previous) {
+    const auto images = imageDirectory(fe10_user_dir());
+    std::error_code error;
+    // Without a readable selection there is nothing to compare against. Keep everything.
+    if (current.empty() || !fs::exists(fs::path(current), error) || error) return;
+    if (!fs::is_directory(fs::symlink_status(images, error))) return;
+    const auto cutoff = fs::file_time_type::clock::now() - std::chrono::hours(24);
+    std::vector<fs::path> stale;
+    for (fs::directory_iterator it(images, error), end; !error && it != end; it.increment(error)) {
+        const auto& path = it->path();
+        const auto name = path.filename().string();
+        const bool extraction = name.compare(0, 5, "game-") == 0;
+        const bool partial = name.compare(0, 13, "game.partial-") == 0;
+        std::error_code entryError;
+        if ((!extraction && !partial) || name == stagingName() ||
+            !fs::is_directory(it->symlink_status(entryError)) || entryError) continue;
+        // Never guess about the folder in use: skip the entry if the comparison fails.
+        const bool inUse = fs::equivalent(path, fs::path(current), entryError);
+        if (inUse || entryError) continue;
+        const bool replaced = extraction && !previous.empty() && fs::equivalent(path, fs::path(previous), entryError);
+        entryError.clear();
+        const auto modified = fs::last_write_time(path, entryError);
+        if (replaced || (!entryError && modified < cutoff)) stale.push_back(path);
+    }
+    for (const auto& path : stale) {
+        fprintf(stderr, "fe10-setup: removing unused extraction %s\n", path.filename().string().c_str());
+        removeTree(path.string());
+    }
+}
+} // namespace
+
 std::string save(const std::string& root, const std::string& source) {
     for (const auto* path : {&root, &source}) {
         if ((!path->empty() && path->find_last_of(" \t") == path->size() - 1) ||
@@ -851,6 +965,7 @@ std::string save(const std::string& root, const std::string& source) {
         fe10_setting_set("game.source", oldSource.c_str());
         return "Could not save the selected disc. Check the profile folder permissions.";
     }
+    removeStaleExtractions(root, oldRoot);
     return {};
 }
 

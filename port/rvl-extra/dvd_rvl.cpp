@@ -110,7 +110,7 @@ bool gInit;
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
 void overlayDir(const std::string& root, int& count) {
-    const auto base = fe10::mods::path_from_text(root);
+    const auto base = fe10::mods::host_path(root);
     fe10::mods::visit_files(base, true, [&](const std::filesystem::directory_entry& entry) {
         const auto relative = fe10::mods::path_text(entry.path().lexically_relative(base));
         std::error_code ec;

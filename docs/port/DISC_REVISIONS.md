@@ -14,6 +14,18 @@ tables from the disc in `orig/RFEE01`. A launcher selection supplies the game fi
 at runtime and does not regenerate the tables. To build from a different revision,
 move the previous extract aside before running the platform build script again.
 
+CMake passes the SHA-1 of the build's `main.dol` to `gamesetup.cpp`. The launcher and
+`FE10_DISC` refuse a disc of the other revision and name both revisions in the error.
+An image is refused before extraction. A saved root of the other revision is refused
+at startup and the launcher returns to **Set up game**. Builds configured without
+`orig/RFEE01`, such as object-only CI, accept both revisions as before.
+
+A mixed build and disc pair has not been verified. To verify one, set
+`FE10_ALLOW_REVISION_MISMATCH=1`. The disc is then accepted, and the launcher shows a
+notice on Home and under **Settings → General** (stderr for `FE10_DISC` runs). Once a
+pair passes the [gameplay verification](GAMEPLAY_VERIFY.md), record the result here and
+remove the refusal for that pair.
+
 ## Native addresses
 
 `config/RFEE01`, the decompiled source and the native handle table use Rev 1 names

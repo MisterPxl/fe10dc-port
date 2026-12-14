@@ -11,6 +11,7 @@
 #include <map>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 namespace fe10::ui {
 namespace {
@@ -28,8 +29,6 @@ std::string button(const std::string& id, const std::string& label, bool selecte
     return managerButton("mod-" + id, label, {.classes = selected ? "mod-selected" : ""});
 }
 
-using TextureKey = std::tuple<uint64_t, uint64_t, uint32_t, uint32_t, uint32_t, bool>;
-
 template<typename Key>
 void add_owner(std::map<Key, std::vector<size_t>>& entries, const Key& key, size_t row) {
     auto& owners = entries[key];
@@ -42,6 +41,15 @@ std::string ModManager::html() {
     if (!loaded_) refresh();
     std::string html;
     if (!status_.empty()) html += "<p class='mod-conflict'>" + escapeMarkup(status_) + "</p>";
+    if (confirming()) {
+        for (const auto& row : rows_) {
+            if (row.manifest.id != removing_) continue;
+            return html + confirmationMarkup("Remove " + row.manifest.name + "?\nIts folder will be deleted from "
+                                             "your mods folder. This cannot be undone.",
+                                             "mod-remove-confirm", "Remove mod");
+        }
+        removing_.clear();
+    }
     if (rows_.empty()) return html + "<p>No mods installed.</p>";
 
     if (rows_.size() > 1) {
@@ -60,6 +68,7 @@ std::string ModManager::html() {
         html += button("toggle-" + index, row.enabled ? "Disable" : "Enable");
         if (i > 0) html += button("up-" + index, "Move up");
         if (i + 1 < rows_.size()) html += button("down-" + index, "Move down");
+        html += button("remove-" + index, "Remove");
         html += "</div>";
         if (!row.manifest.variants.empty()) {
             html += "<div class='mod-options'><span>Variant</span>";
@@ -85,6 +94,18 @@ std::string ModManager::html() {
 }
 
 void ModManager::refresh() {
+    scans_.clear();
+    removing_.clear();
+    rebuild();
+}
+
+bool ModManager::back() {
+    if (!confirming()) return false;
+    removing_.clear();
+    return true;
+}
+
+void ModManager::rebuild() {
     loaded_ = true;
     const std::string directory = fe10_mods_dir();
     auto manifests = mods::discover(directory);
@@ -100,25 +121,38 @@ void ModManager::refresh() {
         const bool enabled = mods::enabled(manifest);
         if (enabled) {
             const auto root = mods::active_root(directory, manifest, variant);
-            const auto files = mods::path_from_text(root + "/files");
-            mods::visit_files(files, true, [&](const fs::directory_entry& entry) {
-                auto key = mods::path_text(entry.path().lexically_relative(files));
-                for (auto& c : key)
-                    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-                add_owner(discOwners, key, index);
-            });
             const auto layout = mods::texture_layout(manifest, root);
+            std::vector<std::string> folders;
+            std::string scanKey = root;
             for (int c = 0; c < mods::categoryCount; ++c) {
-                for (const auto& folder : mods::texture_folders(manifest, layout, c)) {
-                    mods::visit_files(mods::path_from_text(folder), false, [&](const fs::directory_entry& entry) {
+                for (auto& folder : mods::texture_folders(manifest, layout, c)) {
+                    scanKey += '\n' + folder;
+                    folders.push_back(std::move(folder));
+                }
+            }
+            // Large texture packs hold thousands of files. Walk each active root once per refresh.
+            const auto [cached, fresh] = scans_.try_emplace(scanKey);
+            auto& scan = cached->second;
+            if (fresh) {
+                const auto files = mods::host_path(root + "/files");
+                mods::visit_files(files, true, [&](const fs::directory_entry& entry) {
+                    auto key = mods::path_text(entry.path().lexically_relative(files));
+                    for (auto& c : key)
+                        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+                    scan.disc.push_back(std::move(key));
+                });
+                for (const auto& folder : folders) {
+                    mods::visit_files(mods::host_path(folder), false, [&](const fs::directory_entry& entry) {
                         auto key = aurora::texture::parse_replacement_filename(
                             mods::path_text(entry.path().filename()));
                         if (!key) return;
-                        add_owner(textureOwners, TextureKey{key->textureHash, key->tlutHash, key->width,
-                                                            key->height, key->format, key->hasTlut}, index);
+                        scan.textures.push_back(TextureKey{key->textureHash, key->tlutHash, key->width,
+                                                           key->height, key->format, key->hasTlut});
                     });
                 }
             }
+            for (const auto& key : scan.disc) add_owner(discOwners, key, index);
+            for (const auto& key : scan.textures) add_owner(textureOwners, key, index);
         }
         rows_.push_back({std::move(manifest), variant, enabled});
     }
@@ -137,10 +171,30 @@ void ModManager::save(const std::string& key, const std::string& value) {
         fe10_settings_load();
         status_ = "Mod settings could not be saved.";
     }
+    rebuild();
+}
+
+void ModManager::remove() {
+    const auto id = std::exchange(removing_, {});
+    status_.clear();
+    const auto row = std::find_if(rows_.begin(), rows_.end(), [&](const Row& entry) { return entry.manifest.id == id; });
+    // IDs are folder names read from the mods folder. Refuse anything that could leave it.
+    if (row == rows_.end() || id.empty() || id == "." || id == ".." ||
+        id.find_first_of("/\\") != std::string::npos) return;
+    const auto folder = mods::host_path(fe10_mods_dir()) / mods::host_path(id);
+    std::error_code ec;
+    fs::remove_all(folder, ec); // A linked mod folder loses its link, not the target's files.
+    if (ec || fs::exists(fs::symlink_status(folder, ec)))
+        status_ = "Could not remove " + row->manifest.name + ". Check the mods folder permissions.";
     refresh();
 }
 
 void ModManager::action(std::string id) {
+    if (id == "mod-remove-confirm") {
+        if (confirming()) remove();
+        return;
+    }
+    if (confirming()) return;
     const std::string_view action = "mod-"sv;
     std::string_view input = id;
     if (!input.starts_with(action)) return;
@@ -160,6 +214,11 @@ void ModManager::action(std::string id) {
             save("mods." + row.manifest.id + ".variant", row.manifest.variants[variant]);
     } else if (extra == std::string_view::npos) {
         if (verb == "toggle") save("mods." + row.manifest.id, row.enabled ? "off" : "on");
+        if (verb == "remove") {
+            status_.clear();
+            removing_ = row.manifest.id;
+            return;
+        }
         if (verb == "up" && index > 0)
             reorder("mod-drag-" + std::to_string(index), "mod-row-" + std::to_string(index - 1));
         if (verb == "down" && index + 1 < rows_.size())

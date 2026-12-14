@@ -69,7 +69,7 @@ void mkdirs(const std::string& p) {
 void loadLocked() {
     gLoaded = true;
     gEntries.clear();
-    std::ifstream file(fe10::mods::path_from_text(path()));
+    std::ifstream file(fe10::mods::host_path(path()));
     std::string sec = "general", line;
     while (std::getline(file, line)) {
         std::string l = trim(line);
@@ -219,9 +219,9 @@ std::vector<std::string> split_list(const std::string& text) {
 std::vector<std::string> directories(const std::string& root) {
     std::vector<std::string> names;
     std::error_code ec;
-    for (fs::directory_iterator it(path_from_text(root), fs::directory_options::skip_permission_denied, ec), end;
+    for (fs::directory_iterator it(host_path(root), fs::directory_options::skip_permission_denied, ec), end;
          it != end && !ec; it.increment(ec)) {
-        auto name = path_text(it->path().filename());
+        auto name = host_text(it->path().filename());
         std::error_code entryError;
         if (!name.empty() && name.front() != '.' && it->is_directory(entryError))
             names.push_back(std::move(name));
@@ -232,7 +232,7 @@ std::vector<std::string> directories(const std::string& root) {
 
 bool directory_exists(const std::string& path) {
     std::error_code ec;
-    return fs::is_directory(path_from_text(path), ec);
+    return fs::is_directory(host_path(path), ec);
 }
 } // namespace
 
@@ -249,10 +249,43 @@ std::string path_text(const fs::path& path) {
     return {utf8.begin(), utf8.end()};
 }
 
+// The profile, mods folder and settings values come from the environment and
+// the CRT. On Windows they use the process code page, not UTF-8.
+fs::path host_path(const std::string& path) {
+#ifdef _WIN32
+    const int size = MultiByteToWideChar(CP_ACP, 0, path.c_str(), -1, nullptr, 0);
+    if (size <= 0) return {};
+    std::wstring wide(static_cast<size_t>(size), L'\0');
+    if (!MultiByteToWideChar(CP_ACP, 0, path.c_str(), -1, &wide[0], size)) return {};
+    wide.pop_back();
+    return fs::path(wide);
+#else
+    return fs::path(path);
+#endif
+}
+
+std::string host_text(const fs::path& path) {
+#ifdef _WIN32
+    const auto wide = path.generic_wstring();
+    if (wide.empty()) return {};
+    const int size = WideCharToMultiByte(CP_ACP, 0, wide.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    if (size <= 0) return {};
+    std::string text(static_cast<size_t>(size), '\0');
+    if (!WideCharToMultiByte(CP_ACP, 0, wide.c_str(), -1, &text[0], size, nullptr, nullptr)) return {};
+    text.pop_back();
+    return text;
+#else
+    return path.generic_string();
+#endif
+}
+
 Manifest read_manifest(const std::string& directory, const std::string& id) {
     Manifest info;
-    info.id = info.name = id;
-    std::ifstream file(path_from_text(directory + "/" + id + "/mod.ini"));
+    info.id = id;
+    // The folder name keeps the host encoding as an identifier. Show it as UTF-8.
+    const auto folderName = path_text(host_path(id));
+    info.name = folderName;
+    std::ifstream file(host_path(directory + "/" + id + "/mod.ini"));
     info.present = file.is_open();
     std::string variants, labels, line;
     while (std::getline(file, line)) {
@@ -262,7 +295,7 @@ Manifest read_manifest(const std::string& directory, const std::string& id) {
         if (eq == std::string::npos) continue;
         auto key = trim(line.substr(0, eq));
         auto value = trim(line.substr(eq + 1));
-        if (key == "name") info.name = value.empty() ? id : value;
+        if (key == "name") info.name = value.empty() ? folderName : value;
         else if (key == "description") info.description = value;
         else if (key == "priority") {
             int priority = 0;

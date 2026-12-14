@@ -35,6 +35,15 @@ size_t backupIndex(std::string_view id) {
     return result.ec == std::errc{} && result.ptr == id.data() + id.size() ? index : std::string_view::npos;
 }
 
+// The native dialog asks before replacing the file it shows. A name without the
+// extension becomes a different file, which the player has not confirmed.
+bool confirmedExportPath(const fs::path& path) {
+    auto extension = saves::displayPath(path.extension());
+    for (char& ch : extension)
+        if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+    return extension == ".rdsave";
+}
+
 std::string backupLabel(const fs::path& path) {
     const auto name = saves::displayPath(path.filename());
     if (name.size() < 15 || name[8] != '-') return name;
@@ -392,7 +401,7 @@ void SaveManager::poll() {
     }
     if (pick.path.empty()) return;
     const fs::path path(std::u8string(pick.path.begin(), pick.path.end()));
-    if (finished == Dialog::ExportSlot) status = saves::exportSlot(exportIndex, path, false);
+    if (finished == Dialog::ExportSlot) status = saves::exportSlot(exportIndex, path, confirmedExportPath(path));
     else if (finished == Dialog::ExportAll) status = saves::exportAllToNewFolder(path);
     else inspect(path);
 }

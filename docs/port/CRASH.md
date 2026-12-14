@@ -42,7 +42,8 @@ goes through a pipe to the terminal, a ring buffer and that file; capped at 64 M
 
 Open **Settings → Tools → Diagnostics** in the RmlUi launcher to read reports in reverse session order or
 inspect **Last recorded game log**. Previous and Next page (or Left/Right) move through
-the text. **Copy text** copies the open report or log to the clipboard. The viewer reads
+the text. **Copy text** copies the open report or log to the clipboard with the same
+path redaction as a saved bug report. The viewer itself shows the file unchanged. It reads
 the first 256 KiB of a report or the last 256 KiB of a log and labels excerpts.
 
 After a failed launch or session, **Session recovery** offers **Try again** and

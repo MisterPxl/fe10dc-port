@@ -105,7 +105,7 @@ void fill(Mod& m, std::string variant) {
     const auto root = mods::active_root(gModsDir, m, m.variant);
     m.layout = mods::texture_layout(m, root);
     std::error_code ec;
-    m.hasFiles = std::filesystem::is_directory(mods::path_from_text(root + "/files"), ec);
+    m.hasFiles = std::filesystem::is_directory(mods::host_path(root + "/files"), ec);
 }
 
 void scan() {
@@ -146,7 +146,7 @@ void apply() {
             m.group[c] = {};
             aurora::texture::ReplacementOptions opt{.priority = priority};
             for (const auto& folder : folders) {
-                auto group = aurora::texture::load_replacement_directory(mods::path_from_text(folder), opt);
+                auto group = aurora::texture::load_replacement_directory(mods::host_path(folder), opt);
                 m.group[c].registrations.insert(m.group[c].registrations.end(), group.registrations.begin(),
                                                 group.registrations.end());
             }
@@ -719,7 +719,7 @@ std::string fe10_mods_find_texture(const std::string& key, int cat) {
         for (const auto& dir : mods::texture_folders(m, m.layout, cat)) {
             std::string p = dir + "/" + key + ".png";
             std::error_code ec;
-            if (std::filesystem::is_regular_file(mods::path_from_text(p), ec)) {
+            if (std::filesystem::is_regular_file(mods::host_path(p), ec)) {
                 best = &m;
                 hit = p;
                 break;

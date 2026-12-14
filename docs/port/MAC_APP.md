@@ -71,12 +71,23 @@ are embedded at configure time. The focus and document lifetime follow the CC0
    logical file sizes in the new `files/` tree with the sum of file lengths
    in `sys/fst.bin`. The bar stays below 100% until verification finishes. Without a
    readable file table, the launcher shows a status message. Closing during extraction
-   waits for the worker and discards the uncommitted replacement.
+   stops dtk and removes the temporary directory. Once settings point to a new root,
+   the launcher deletes the `game-*` extraction it replaced. It also deletes `game-*`
+   and `game.partial-*` folders in `disc-images/` that are more than a day old and
+   not in use, such as leftovers from an interrupted import. Folders chosen with
+   **Use extracted folder** are never deleted.
 4. A folder is accepted as it is (or its `DATA/` partition folder, or the parent of a picked
    `files/`/`sys/` folder) and not copied.
 5. Every tree must have `sys/boot.bin` starting with `RFEE01`, `sys/fst.bin`, `files/`, and a
    `sys/main.dol` whose [SHA-1 matches the revision byte](DISC_REVISIONS.md). On success
    `[game] root` and `[game] source` are saved.
+
+The launcher uses system fonts: Arial for text and Georgia for titles, then Segoe UI,
+Tahoma and Times New Roman on Windows, or Helvetica, Geneva and Times on macOS. If no
+font or the document loads, an alert explains why the app closes.
+
+A quit request that reaches the hidden launcher during a session, such as **Quit** in
+the Dock, takes effect when the game exits. It does not interrupt the game.
 
 See [desktop controls](INPUT.md#desktop-controls) for the launcher and game shortcuts.
 

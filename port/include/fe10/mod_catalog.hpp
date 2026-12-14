@@ -26,8 +26,13 @@ struct TextureLayout {
     std::vector<std::string> extra;
 };
 
+// UTF-8 text, as used by SDL, RmlUi and Aurora.
 std::filesystem::path path_from_text(const std::string& path);
 std::string path_text(const std::filesystem::path& path);
+// Host narrow text, as returned by fe10_user_dir(), fe10_mods_dir() and settings.ini.
+// The catalog's directories, mod IDs and texture folders use this encoding.
+std::filesystem::path host_path(const std::string& path);
+std::string host_text(const std::filesystem::path& path);
 Manifest read_manifest(const std::string& directory, const std::string& id);
 std::vector<Manifest> discover(const std::string& directory);
 bool enabled(const Manifest& manifest);

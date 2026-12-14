@@ -5,7 +5,19 @@
 
 namespace fe10::ui {
 
-// Install a folder or ZIP containing one mod.ini package. An empty result means success.
+struct ModInstall {
+    std::string error;    // empty on success
+    std::string existing; // folder ID already installed, when that is why a plain install stopped
+    bool replaced = false;
+};
+
+// Install a folder or ZIP containing one mod.ini package. Without replace, an installed
+// mod with the same folder ID is left alone and named in the result. With replace, the
+// new package is copied and checked first, then swapped with the installed folder. If the
+// swap fails, the installed folder is put back.
+ModInstall installModPackage(const std::string& utf8Path, bool replace);
+
+// A plain install. An empty result means success.
 std::string installMod(const std::string& utf8Path);
 
 } // namespace fe10::ui

@@ -15,6 +15,7 @@
 
 namespace fs = std::filesystem;
 using fe10::ui::installMod;
+using fe10::ui::installModPackage;
 
 static std::string modsDir;
 extern "C" const char* fe10_mods_dir() { return modsDir.c_str(); }
@@ -162,6 +163,29 @@ static bool testInstall(const fs::path& sandbox) {
     CHECK(read(mods / "wrapped/textures/payload.png") == data);
     CHECK(read(mods / "wrapped/README") == "hello");
     CHECK(!fs::exists(mods / "wrapped/__MACOSX"));
+
+    // A plain install names the installed mod. A replacement swaps in the new folder.
+    const auto conflict = installModPackage(pathArgument(folder), false);
+    CHECK(!conflict.error.empty() && conflict.existing == "Folder-Mod" && !conflict.replaced);
+    write(mods / "Folder-Mod/stale.txt", "from the old version");
+    const auto swapped = installModPackage(pathArgument(folder), true);
+    CHECK(swapped.error.empty() && swapped.replaced && swapped.existing.empty());
+    CHECK(read(mods / "Folder-Mod/Style A/files/payload.bin") == "updated bytes");
+    CHECK(!fs::exists(mods / "Folder-Mod/stale.txt"));
+    // A package that fails its checks never touches the installed mod.
+    const auto update = sandbox / "Folder-Mod.zip";
+    CHECK(makeZip(update, {{"mod.ini", "[mod]\nvariants = ../unsafe\n"}}));
+    const auto refused = installModPackage(pathArgument(update), true);
+    CHECK(!refused.error.empty() && !refused.replaced && refused.existing.empty());
+    CHECK(read(mods / "Folder-Mod/Style A/files/payload.bin") == "updated bytes");
+    CHECK(makeZip(update, {{"mod.ini", "[mod]\nname = From ZIP\n"}, {"files/new.bin", "v2"}}));
+    CHECK(installModPackage(pathArgument(update), false).existing == "Folder-Mod");
+    CHECK(installModPackage(pathArgument(update), true).replaced);
+    CHECK(read(mods / "Folder-Mod/files/new.bin") == "v2" && !fs::exists(mods / "Folder-Mod/Style A"));
+    // Replacing a mod that is not installed is an ordinary install.
+    CHECK(fs::remove_all(mods / "Folder-Mod") > 0);
+    const auto fresh = installModPackage(pathArgument(update), true);
+    CHECK(fresh.error.empty() && !fresh.replaced && read(mods / "Folder-Mod/files/new.bin") == "v2");
 
     const auto bad = sandbox / "broken.zip";
     const auto reject = [&](const Entry& entry) {

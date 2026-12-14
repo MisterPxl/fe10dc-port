@@ -73,6 +73,7 @@ Radiant Dawn (native PC port, Windows x64)
 
 You need your own copy of Fire Emblem: Radiant Dawn (Wii, USA, game ID RFEE01, revision 0 or 1).
 The executable includes tables generated from the builder's disc. Keep this package for personal use.
+It accepts only the disc revision it was built from. Set up game names that revision.
 
 How to start
   1. Double-click fe10_host.exe in Explorer. Keep the whole package folder together.

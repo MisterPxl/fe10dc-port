@@ -2,7 +2,10 @@
 
 #include "fe10/mod_catalog.hpp"
 
+#include <cstdint>
+#include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace fe10::ui {
@@ -12,7 +15,11 @@ public:
     std::string html();
     void action(std::string id);
     void reorder(std::string from, std::string to);
+    // Read the mods folder again, including the files behind the conflict counts.
     void refresh();
+    // True while html() asks to confirm a removal. back() cancels it.
+    bool confirming() const { return !removing_.empty(); }
+    bool back();
 
 private:
     struct Row {
@@ -23,9 +30,19 @@ private:
         size_t textureConflicts = 0;
     };
 
+    using TextureKey = std::tuple<uint64_t, uint64_t, uint32_t, uint32_t, uint32_t, bool>;
+    // Files of one active mod root. Toggling or reordering mods does not change them.
+    struct Scan {
+        std::vector<std::string> disc;
+        std::vector<TextureKey> textures;
+    };
+
     void save(const std::string& key, const std::string& value);
+    void rebuild();
+    void remove();
     std::vector<Row> rows_;
-    std::string status_;
+    std::map<std::string, Scan> scans_;
+    std::string status_, removing_;
     bool loaded_ = false;
     bool ordered_ = false;
 };

@@ -12,6 +12,11 @@ int runSession(const std::string& executable, const std::string& files, const st
 // An empty root with no error means the player has not selected a disc yet.
 std::string installed(std::string& root);
 int revision(const std::string& root);
+// Revision of the disc the native tables were generated from, or -1 when unknown.
+int buildRevision();
+// installed() and prepare() refuse a disc whose revision differs from the build.
+// With FE10_ALLOW_REVISION_MISMATCH=1 they accept it and this returns a warning.
+std::string revisionNotice(const std::string& root);
 // The originally selected image or folder, as UTF-8 for display.
 std::string source();
 std::string partialPath();
@@ -19,6 +24,9 @@ std::string partialPath();
 // in the host filesystem encoding and can be saved on the main thread.
 std::string prepare(std::string& source, bool folder, const std::string& exeDir, std::string& root,
                     const std::function<void()>& poll = {});
+// Stop the extraction started by prepare(). It then returns an error.
+void cancelPrepare();
+// On success, also removes the managed extraction this choice replaced.
 std::string save(const std::string& root, const std::string& source);
 void discardPrepared(const std::string& root, bool folder);
 }

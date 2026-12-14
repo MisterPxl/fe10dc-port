@@ -20,7 +20,8 @@ To find your local save files, use **Settings → General → Open folder → Sa
   the saves. The game reads the imported saves the next time it starts.
 - **Export all saves** creates a dated subfolder inside the chosen folder with `FE10_US.dat`
   and its `banner.bin` when available. **Export .rdsave** writes the selected slot with its
-  battle save. Choose a new filename if the export already exists.
+  battle save. The system dialog asks before replacing an existing `.rdsave`. A name typed
+  without the extension gets `.rdsave` added and never replaces an existing file.
 
 ### Restore an automatic backup
 

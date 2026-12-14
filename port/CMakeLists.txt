@@ -427,6 +427,9 @@ if(FE10_HOST)
     file(SHA1 "${FE10_DOL}" FE10_DOL_HASH)
     file(GENERATE OUTPUT ${HGEN}/disc.sha1 CONTENT "${FE10_DOL_HASH}")
     set(FE10_DISC_DEPS ${HGEN}/disc.sha1 "${FE10_DOL}")
+    # The launcher compares the selected disc with the one behind these tables.
+    set_source_files_properties(rvl-extra/gamesetup.cpp PROPERTIES
+      COMPILE_DEFINITIONS "FE10_BUILD_DOL_SHA1=\"${FE10_DOL_HASH}\"")
   endif()
   file(GENERATE OUTPUT ${HGEN}/game_objects.txt CONTENT "$<JOIN:$<TARGET_OBJECTS:fe10_game_all>,\n>\n")
   set(FE10_LINK_ENV)

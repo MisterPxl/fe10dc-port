@@ -22,7 +22,7 @@ using Rml::StringUtilities::EncodeRml;
 constexpr std::streamoff maxBytes = 256 * 1024;
 constexpr size_t linesPerPage = 16;
 
-fs::path userDir() { return fe10::mods::path_from_text(fe10_user_dir()); }
+fs::path userDir() { return fe10::mods::host_path(fe10_user_dir()); }
 
 bool regularFile(const fs::path& path) {
     std::error_code ec;
@@ -314,7 +314,10 @@ void Diagnostics::action(const std::string& id) {
     } else if (id == "diagnostics-next") {
         turnPage(1);
     } else if (id == "diagnostics-copy") {
-        message = SDL_SetClipboardText(text.c_str()) ? "Copied to clipboard." : "Could not copy to clipboard.";
+        // Copied text usually ends up in a public issue. Apply the same redaction as the export.
+        const auto shared = previewingExport ? text : redactPaths(text);
+        message = SDL_SetClipboardText(shared.c_str()) ? "Copied to clipboard. Paths are redacted."
+                                                       : "Could not copy to clipboard.";
     } else if (id.starts_with("diagnostics-report-")) {
         const auto first = id.data() + sizeof "diagnostics-report-" - 1;
         const auto last = id.data() + id.size();
