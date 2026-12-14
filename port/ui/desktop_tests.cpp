@@ -33,15 +33,21 @@ static std::string read(const fs::path& path) {
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
 
+// desktopFolderPath() returns UTF-8, a narrow fs::path on Windows reads the code page.
+static fs::path folder(DesktopFolder which) {
+    const auto text = desktopFolderPath(which, {});
+    return fs::path(std::u8string(text.begin(), text.end())).lexically_normal();
+}
+
 static bool cacheAndFolders(const fs::path& scratch) {
     const auto cache = scratch / "cache";
     const auto saves = scratch / "sandbox NAND" / "title/00010000/52464545/data";
     environment("FE10_NAND_DIR", (scratch / "sandbox NAND").string());
     environment("FE10_MODS_DIR", (scratch / "mods override").string());
     environment("FE10_TEX_DUMP", {});
-    CHECK(fs::path(desktopFolderPath(DesktopFolder::Saves, {})).lexically_normal() == saves);
-    CHECK(fs::path(desktopFolderPath(DesktopFolder::Mods, {})).lexically_normal() == scratch / "mods override");
-    CHECK(fs::path(desktopFolderPath(DesktopFolder::Profile, {})).lexically_normal() == scratch);
+    CHECK(folder(DesktopFolder::Saves) == saves);
+    CHECK(folder(DesktopFolder::Mods) == scratch / "mods override");
+    CHECK(folder(DesktopFolder::Profile) == scratch);
     CHECK(openDesktopFolder(DesktopFolder::Saves, {}).find("created when the game first needs it") != std::string::npos);
     CHECK(!fs::exists(saves));
     CHECK(!openDesktopFolder(DesktopFolder::Mods, {}).empty());
@@ -85,6 +91,12 @@ static bool cacheAndFolders(const fs::path& scratch) {
     return true;
 }
 
+// prepare() takes the UTF-8 path of the native picker.
+static std::string pickerPath(const fs::path& path) {
+    const auto text = path.u8string();
+    return {text.begin(), text.end()};
+}
+
 static bool discSelection(const fs::path& scratch, const fs::path& localDisc) {
     std::string installed;
     CHECK(disc::installed(installed).empty() && installed.empty());
@@ -94,18 +106,18 @@ static bool discSelection(const fs::path& scratch, const fs::path& localDisc) {
     std::ofstream(invalid / "sys/boot.bin", std::ios::binary).write("RFEP01\0\0", 8);
     std::ofstream(invalid / "sys/fst.bin");
     std::ofstream(invalid / "sys/main.dol");
-    auto invalidSource = invalid.string();
+    auto invalidSource = pickerPath(invalid);
     std::string prepared;
     CHECK(disc::prepare(invalidSource, true, {}, prepared).find("European version") != std::string::npos);
     CHECK(prepared.empty());
 
     if (localDisc.empty()) {
-        fe10_setting_set("game.root", invalidSource.c_str());
+        fe10_setting_set("game.root", invalid.string().c_str());
         CHECK(!disc::installed(installed).empty() && installed.empty());
         return true;
     }
 
-    auto first = fs::absolute(localDisc).lexically_normal().string();
+    auto first = pickerPath(fs::absolute(localDisc).lexically_normal());
     CHECK(disc::prepare(first, true, {}, prepared).empty());
     const int revision = disc::revision(prepared);
     CHECK(revision == 0 || revision == 1);
@@ -125,7 +137,7 @@ static bool discSelection(const fs::path& scratch, const fs::path& localDisc) {
     fs::create_directories(alternate / "sys");
     for (const auto* name : {"boot.bin", "fst.bin", "main.dol"})
         fs::copy_file(fs::path(savedRoot) / "sys" / name, alternate / "sys" / name);
-    auto second = alternate.parent_path().string();
+    auto second = pickerPath(alternate.parent_path());
     CHECK(disc::prepare(second, true, {}, prepared).empty());
     disc::discardPrepared(prepared, true); // Cancelling leaves the selected root alone.
     CHECK(fs::exists(alternate / "sys/main.dol"));

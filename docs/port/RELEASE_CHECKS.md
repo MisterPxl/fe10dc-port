@@ -29,6 +29,56 @@ Spaces, physical controllers, signed iCloud, Rev 1 and Windows x64 remain open.
 The runs establish startup and return only. Gameplay parity requires the
 [separate verification procedure](GAMEPLAY_VERIFY.md).
 
+## 2026-12-15 · manual checks · Windows x64
+
+Reported as passing by the tester. Disc image format, controller
+models, per-step observations and the build used before the General checks were not recorded.
+
+| Check | Result |
+| --- | --- |
+| Disc image import, Explorer and save transfer | Passed |
+| F1 and return to the launcher, fullscreen | Passed |
+| Crash and session recovery | Passed |
+| Controllers | Passed |
+| Play available while shaders compile | Passed |
+| Appearance images, launcher audio and Reduce motion | Passed |
+| General: wrong disc, recheck, folders, cache clearing, direct launch and Shift | Passed |
+
+The General settings were checked last, with a package whose `fe10_host.exe` has SHA-256
+`443a1d348dc67ea0fd25f7c91dfea9a1971ac11ae8ca8bc28457850667173008`.
+
+Not covered by this report: a machine without development tools, and macOS.
+
+## 2026-12-14 · automated checks · Windows x64
+
+Tested `0f2ff14` plus uncommitted launcher changes on Windows 10.0.26300.10251, Ryzen 7
+9800X3D, RX 9070 XT, D3D12, built with LLVM-MinGW from [RFEE01 Rev 1](DISC_REVISIONS.md).
+SHA-256 of the packaged `fe10_host.exe` was
+`443a1d348dc67ea0fd25f7c91dfea9a1971ac11ae8ca8bc28457850667173008`.
+No launcher window was driven by hand. Everything in the
+[Windows checklist](WINDOWS.md#phase-2-launcher-validation-still-required) that needs
+Explorer, a native dialog or a controller remains open.
+
+| Check | Result | Limits |
+| --- | --- | --- |
+| Five graphics suites | All passed. | Local run, no hosted CI. |
+| Desktop disc replacement | Passed with the Rev 1 extract. | Folder only, no image extraction. |
+| Non-ASCII profile path (`é`, ANSI code page) | The five suites passed with an accented temporary folder. The packaged game booted from an accented profile, read a mod named `Épée` and closed normally. | The launcher window was not opened on that profile. The first run failed in `fe10_desktop_tests`: the test mixed UTF-8 and code page paths. Only the test was changed. |
+| Descriptor seed on D3D12 | See below. No failed run. | Offscreen 640x480, fast forward, intro loop. Play availability in the launcher was not observed. |
+
+`pipeline_bench.py --backend D3D12 --frame 21000`, values as (ms, queued, created):
+
+| Run | Initialization | Frame 21,000 |
+| --- | --- | --- |
+| Cold | 853, 0, 0 | 28745, 0, 215 |
+| Seeded, 5,537 descriptors | 1109, 5537, 0 | 30016, 0, 5708 |
+| Warm | 413, 215, 0 | 26786, 0, 215 |
+
+The seed was drained between frames 6,000 and 9,000, 12 to 17 s after start. The
+seeded run still created 171 pipelines during the intro loop, so that seed did not
+cover most of these scenes. The cause was not investigated. The default frame 6,600
+is too early on Windows: the cold run had created only 2 pipelines.
+
 ## 2026-12-14 · review fixes · not yet rebuilt
 
 A code review of the launcher changed the following after the M2.7 run above. None
