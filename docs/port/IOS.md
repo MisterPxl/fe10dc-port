@@ -113,7 +113,7 @@ Two things differ from the simulator:
    embedded provisioning profile, and `xcrun devicectl device install app`. Not done yet: needs
    your team id and a connected iPhone.
 
-### iCloud (cloud saves, mod menu "Cloud saves")
+### iCloud save sync
 
 `port/rvl-extra/cloud.cpp` mirrors the NAND save files to `<iCloud container>/Documents/Saves`
 (iOS: `URLForUbiquityContainerIdentifier`, `cloud_apple.mm`; Mac: the same container under
@@ -128,7 +128,7 @@ folder "Radiant Dawn". What the app needs on top of the device signing above:
 3. Sign with `port/ios/fe10-icloud.entitlements` (container id and TEAMID filled in) and a
    provisioning profile that includes iCloud.
 
-Without the entitlement the switch reports "iCloud not available"; local saves are untouched.
+Without the entitlement, iCloud sync is unavailable. The iOS setting can be set in `settings.ini` as `[cloud]` with `saves = icloud`.
 The simulator can test it when signed into an Apple ID with the same signing.
 
 Game files on a device: copy the extracted disc's `files` and `sys` folders into the app's

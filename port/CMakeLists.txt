@@ -290,7 +290,7 @@ if(FE10_HOST)
       file(READ ui/game_settings.rml FE10_GAME_SETTINGS)
       string(CONFIGURE "${FE10_GAME_SETTINGS}" FE10_GAME_SETTINGS)
       configure_file(ui/game_settings_rml.hpp.in game_settings_rml.hpp @ONLY)
-      add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/mod_manager.cpp ui/mod_install.cpp ui/save_manager.cpp)
+      add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/controllers.cpp ui/diagnostics.cpp ui/mod_manager.cpp ui/mod_install.cpp ui/save_manager.cpp)
       set_target_properties(fe10_ui PROPERTIES CXX_STANDARD 20)
       target_compile_options(fe10_ui PRIVATE ${FE10_COMMON} -fno-rtti)
       target_include_directories(fe10_ui PRIVATE include ${CMAKE_CURRENT_BINARY_DIR})
@@ -303,7 +303,8 @@ if(FE10_HOST)
       add_executable(fe10_launcher EXCLUDE_FROM_ALL ${launcher_saves} ui/preview.cpp rvl-extra/settings.cpp
                      rvl-extra/gamesetup.cpp $<TARGET_OBJECTS:fe10_ui>)
       # No game, GPU, SDL window or external test framework required.
-      add_executable(fe10_launcher_tests EXCLUDE_FROM_ALL ui/launcher_tests.cpp ui/mod_manager.cpp rvl-extra/settings.cpp)
+      add_executable(fe10_launcher_tests EXCLUDE_FROM_ALL ui/launcher_tests.cpp ui/controllers.cpp ui/diagnostics.cpp
+                     ui/mod_manager.cpp rvl-extra/cloud.cpp rvl-extra/settings.cpp)
       target_link_libraries(fe10_launcher_tests PRIVATE aurora::gx aurora::vi aurora::core)
       add_executable(fe10_mod_install_tests EXCLUDE_FROM_ALL ui/mod_install_tests.cpp ui/mod_install.cpp)
       target_include_directories(fe10_mod_install_tests PRIVATE include)

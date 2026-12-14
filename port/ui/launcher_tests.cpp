@@ -1,12 +1,20 @@
 // Exercise the same settings store as the launcher in an isolated profile.
+#include "controllers.hpp"
+#include "diagnostics.hpp"
 #include "disc_progress.hpp"
+#include "fe10/input_bindings.hpp"
+
+#include <SDL3/SDL_init.h>
 #include "mod_manager.hpp"
 #include "settings_draft.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <set>
+#include <string_view>
 
 namespace fs = std::filesystem;
 using namespace fe10::ui;
@@ -40,6 +48,11 @@ static bool settings(const fs::path& dir) {
                 continue;
             }
             CHECK(std::string(draft.label(p, r)) == option.choices[option.defaultIndex].label);
+            if (option.unavailable && option.unavailable()) {
+                draft.step(p, r, 1);
+                CHECK(!draft.changed(p, r));
+                continue;
+            }
             draft.step(p, r, 1);
             CHECK(draft.changed(p, r));
             draft.step(p, r, -1);
@@ -178,6 +191,186 @@ static bool mod_manager(const fs::path& dir) {
     return true;
 }
 
+static bool controllers(const fs::path& dir) {
+    using namespace fe10::input;
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    auto attach = [&](const char* name, Uint16 vendor, Uint16 product) {
+        desc.name = name;
+        desc.vendor_id = vendor;
+        desc.product_id = product;
+        const auto id = SDL_AttachVirtualJoystick(&desc);
+        return SDL_OpenGamepad(id);
+    };
+    auto* xbox = attach("Test Xbox", 0x045e, 0x0b12);
+    auto* ps = attach("Test PlayStation", 0x054c, 0x0ce6);
+    auto* sw = attach("Test Switch", 0x057e, 0x2009);
+    CHECK(xbox && ps && sw);
+    const auto xboxId = SDL_GetGamepadID(xbox);
+    const auto psId = SDL_GetGamepadID(ps);
+    const auto swId = SDL_GetGamepadID(sw);
+    const auto xboxProfile = profileId(xboxId, xbox);
+    const auto psProfile = profileId(psId, ps);
+    CHECK(xboxProfile != psProfile);
+    CHECK(Controllers::shortcuts(0, false).find("Enter Select") != std::string::npos);
+    CHECK(Controllers::shortcuts(0, false, true).find("Click Select") != std::string::npos);
+    CHECK(Controllers::shortcuts(xboxId, true).find("LB / RB Tabs") != std::string::npos);
+    CHECK(Controllers::shortcuts(psId, true).find("L1 / R1 Tabs · × Select · ○ Back") != std::string::npos);
+    CHECK(Controllers::shortcuts(swId, true).find("L / R Tabs · A Select · B Back") != std::string::npos);
+
+    Controllers manager;
+    manager.open();
+    const auto automatic = manager.status();
+    manager.action("device-" + std::to_string(psId));
+    manager.action("controller-assign");
+    CHECK(manager.status().find("Test PlayStation") != std::string::npos);
+    CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);
+
+    const auto confirm = "bind-" + std::to_string(FE10_ACT_CONFIRM);
+    manager.action(confirm);
+    CHECK(manager.isCapturing());
+    CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_WEST));
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_WEST));
+    fe10_settings_load();
+    CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "west");
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
+    CHECK(manager.html().find("□") != std::string::npos);
+
+    CHECK(fs::create_directory(dir / "settings.ini.tmp"));
+    manager.action(confirm);
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
+    CHECK(manager.notice().find("Could not save") != std::string::npos);
+    CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "west");
+    fs::remove(dir / "settings.ini.tmp");
+    manager.action(confirm);
+    CHECK(manager.captureAxis(psId, SDL_GAMEPAD_AXIS_RIGHTX, -0.8f));
+    CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-");
+
+    manager.action("controller-reset");
+    CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "south");
+    manager.action(confirm);
+    CHECK(SDL_DetachVirtualJoystick(psId));
+    CHECK(manager.refresh());
+    CHECK(!manager.isCapturing());
+    CHECK(manager.status().find("disconnected") != std::string::npos);
+    SDL_CloseGamepad(ps);
+    ps = attach("Test PlayStation", 0x054c, 0x0ce6);
+    CHECK(ps && manager.refresh());
+    CHECK(manager.status().find("Test PlayStation") != std::string::npos);
+    manager.action("controller-auto");
+    CHECK(manager.status() == automatic);
+
+    SDL_CloseGamepad(ps);
+    SDL_CloseGamepad(sw);
+    SDL_CloseGamepad(xbox);
+    SDL_Quit();
+    return true;
+}
+
+static std::string readText(const fs::path& path) {
+    std::ifstream file(path);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+static bool cloud(const fs::path& dir) {
+    const auto local = dir / "cloud-local";
+    const auto remote = dir / "cloud-remote";
+    fs::create_directories(local);
+    fs::create_directories(remote);
+#ifdef _WIN32
+    CHECK(_putenv_s("FE10_CLOUD_DIR", remote.string().c_str()) == 0);
+#else
+    CHECK(setenv("FE10_CLOUD_DIR", remote.c_str(), 1) == 0);
+#endif
+    CHECK(fe10_cloud_unavailable() == nullptr);
+    const auto save = local / "FE10_US.dat";
+    const auto mirror = remote / save.filename();
+    const auto savePath = local.string() + "/" + save.filename().string();
+    std::ofstream(save) << "local save";
+    std::ofstream(mirror) << "remote save";
+    fs::last_write_time(save, fs::last_write_time(mirror) - std::chrono::minutes(5));
+    fe10_cloud_init(local.string().c_str());
+    CHECK(readText(save) == "local save");
+
+    const auto page = std::find_if(pages.begin(), pages.end(), [](const Page& candidate) {
+        return std::string_view(candidate.title) == "Cloud";
+    });
+    CHECK(page != pages.end());
+    const int cloudPage = static_cast<int>(page - pages.begin());
+    SettingsDraft draft;
+    draft.load();
+    CHECK(std::string_view(draft.label(cloudPage, 0)) == "Off");
+    draft.step(cloudPage, 0, 1);
+    CHECK(draft.save());
+    fe10_settings_load();
+    CHECK(std::string_view(fe10_setting(fe10::cloud::key, "")) == "icloud");
+    fe10_cloud_saved(savePath.c_str());
+    CHECK(readText(mirror) == "remote save");
+    CHECK(readText(save) == "local save");
+
+    fe10_cloud_init(local.string().c_str());
+    CHECK(readText(save) == "remote save");
+    const auto backup = fs::directory_iterator(local / "backup");
+    CHECK(backup != fs::directory_iterator());
+    CHECK(readText(backup->path()) == "local save");
+    std::ofstream(save) << "next save";
+    fe10_cloud_saved(savePath.c_str());
+    CHECK(readText(mirror) == "next save");
+
+    draft.load();
+    draft.reset(cloudPage);
+    CHECK(draft.save());
+    fe10_cloud_init(local.string().c_str());
+    std::ofstream(save) << "unsynced save";
+    fe10_cloud_saved(savePath.c_str());
+    CHECK(readText(mirror) == "next save");
+    return true;
+}
+
+static bool diagnostics(const fs::path& dir) {
+    Diagnostics viewer;
+    viewer.open();
+    CHECK(viewer.html().find("No crash reports") != std::string::npos);
+
+    const auto reports = dir / "crash_reports";
+    const auto old = reports / "2026-12-14_12-00-00_2";
+    const auto latest = reports / "2026-12-14_12-00-00_10";
+    fs::create_directories(old);
+    std::ofstream(old / "report.txt") << "Previous report\n";
+    viewer.startSession();
+    viewer.showFailure();
+    CHECK(viewer.notice().find("No new crash report") != std::string::npos);
+
+    fs::create_directories(latest);
+    {
+        std::ofstream out(latest / "report.txt");
+        out << "Fault at <unknown> & report\n";
+        for (int i = 0; i < 32; ++i) out << "Frame " << i << '\n';
+    }
+    viewer.showFailure();
+    CHECK(viewer.notice().find(latest.filename().string()) != std::string::npos);
+    CHECK(viewer.html().find("&lt;unknown&gt; &amp; report") != std::string::npos);
+    CHECK(viewer.turnPage(1));
+    CHECK(viewer.html().find("Page 2 / 3") != std::string::npos);
+    CHECK(viewer.back());
+    CHECK(viewer.html().find(latest.filename().string()) < viewer.html().find(old.filename().string()));
+
+    {
+        std::ofstream log(dir / "last_run.log");
+        log << "Old log text\n" << std::string(300 * 1024, 'x') << "\nMost recent log line\n";
+    }
+    viewer.open();
+    viewer.action("diagnostics-log");
+    CHECK(viewer.notice().find("Last 256 KiB") != std::string::npos);
+    CHECK(viewer.html().find("Most recent log line") != std::string::npos);
+    CHECK(viewer.html().find("Old log text") == std::string::npos);
+    return true;
+}
+
 int main() {
     auto dir = fs::temp_directory_path() /
         ("fe10-launcher-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -187,9 +380,9 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && progress(dir) && mod_manager(dir);
+    bool ok = settings(dir) && progress(dir) && mod_manager(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
-    std::puts("Launcher settings, extraction progress and mod management passed.");
+    std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");
     return 0;
 }

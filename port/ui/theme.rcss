@@ -45,6 +45,10 @@ body {
     margin: 0dp auto 26dp;
     max-height: 125dp; overflow-y: auto;
 }
+#port-one {
+    font-size: 15dp; line-height: 20dp; color: #ffdf9e;
+    margin: -12dp auto 12dp; max-height: 40dp; overflow-y: auto;
+}
 #status.error { color: #ffceaa; }
 button {
     display: block;
@@ -128,7 +132,7 @@ button.option {
     margin: 0dp 6dp;
     font-size: 17dp;
 }
-#shortcuts { font-size: 14dp; margin-top: 15dp; color: #fbebcf; }
+#shortcuts { position: absolute; left: 33dp; bottom: 28dp; font-size: 14dp; color: #fbebcf; }
 button.option.hidden { display: none; }
 
 #actions button { height: 42dp; line-height: 42dp; margin: 7dp auto; }
@@ -157,3 +161,21 @@ scrollbarvertical { width: 12dp; background-color: #09162690; }
 scrollbarvertical slidertrack { width: 12dp; }
 scrollbarvertical sliderbar { width: 10dp; min-height: 25dp; background-color: #c4b38c; }
 scrollbarvertical sliderbar:hover { background-color: #ffdf9e; }
+
+#manager-content > button.controller-row {
+    display: flex; justify-content: space-between; align-items: center;
+    width: 100%; box-sizing: border-box; padding: 3dp 12dp; text-align: left;
+    line-height: 23dp;
+}
+.controller-row span { flex-shrink: 1; }
+.controller-value { margin-left: 12dp; text-align: right; }
+
+.diagnostics-toolbar {
+    display: flex; justify-content: center; align-items: center;
+    flex-wrap: wrap; margin-bottom: 12dp; font-size: 15dp;
+}
+.diagnostics-toolbar button.manager-button { width: auto; padding: 0dp 10dp; margin: 3dp 5dp; }
+.diagnostics-text {
+    white-space: pre-wrap; word-break: break-word; text-align: left;
+    line-height: 19dp; font-size: 14dp; color: #e2edf2;
+}

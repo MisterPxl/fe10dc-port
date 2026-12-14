@@ -14,13 +14,16 @@ ${FE10_THEME}
             <div id="rule"><div id="star"></div></div>
             <div id="status"></div>
             <div id="progress" class="hidden"><div id="fill"></div></div>
+            <div id="port-one"></div>
             <div id="actions">
                 <button id="play">Play</button>
                 <button id="image">Choose disc image</button>
                 <button id="folder">Use extracted folder</button>
                 <button id="settings">Settings</button>
+                <button id="controllers">Controllers</button>
                 <button id="mods">Mods</button>
                 <button id="saves">Saves</button>
+                <button id="diagnostics">Diagnostics</button>
                 <button id="quit">Quit</button>
             </div>
         </div>
@@ -34,7 +37,6 @@ ${FE10_THEME}
                 <button id="reset">Reset tab</button>
                 <button id="cancel">Cancel</button>
             </div>
-            <div id="shortcuts">Tab to switch tabs &#160; &#183; &#160; Left and Right to change &#160; &#183; &#160; Esc to cancel</div>
         </div>
         <div id="manager" class="hidden">
             <div id="manager-title"></div>
@@ -42,6 +44,7 @@ ${FE10_THEME}
             <div id="manager-content"></div>
             <button id="manager-back">Back</button>
         </div>
+        <div id="shortcuts"></div>
         <div id="pipelines" class="hidden"></div>
     </div>
 </body>

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fe10/cloud.h"
+
 #include <vector>
 
 namespace fe10::ui {
@@ -15,6 +17,7 @@ struct Option {
     const char* hint;
     std::vector<Choice> choices;
     int defaultIndex = 0;
+    const char* (*unavailable)() = nullptr;
 };
 
 struct Page {
@@ -113,6 +116,10 @@ inline const std::vector<Page> pages = {
          {{"hd", "HD"}, {"original", "Original"}}},
         {"textures.labels", "Image labels", "Use installed replacements for labels drawn as pictures.",
          {{"hd", "HD"}, {"original", "Original"}}},
+    }},
+    {"Cloud", {
+        {fe10::cloud::key, "Cloud saves", fe10::cloud::help,
+         {{"off", "Off"}, {"icloud", "On"}}, 0, fe10_cloud_unavailable},
     }},
 };
 

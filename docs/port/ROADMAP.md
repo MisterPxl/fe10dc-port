@@ -64,18 +64,18 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 ### M2.2 — Prelaunch Home Screen
 - [~] **Disc Image Selector & Validator**:
   - The SDL3 file and folder dialogs validate RFEE01 Rev 0 or 1. The launcher shows extraction progress based on bytes written. macOS ARM64 checks cover an invalid folder, interactive Rev 0 ISO import in the preview, and Play in the packaged app using the resulting files. Repeat on Windows and with Rev 1.
-- [ ] **Controller Assignment & Port Status**:
-  - Live device banner (e.g., *"No device assigned — Configure Port 1 in Settings"*), per-device remapping UI, automatic glyph detection (Xbox / PlayStation / Switch / Keyboard+Mouse).
+- [~] **Controller Assignment & Port Status**:
+  - The launcher shows the active Port 1 device and supports automatic or explicit assignment. Each controller can override its game bindings with buttons, sticks and triggers. Launcher prompts and mapping rows use SDL's Xbox, PlayStation and Switch labels, with keyboard prompts when using the keyboard or mouse. See [desktop controller setup](INPUT.md#desktop-controller-setup) and [Windows validation](WINDOWS.md#phase-2-launcher-validation-still-required).
 - [~] **Background Shader Precompilation**:
   - Aurora queues cached or bundled descriptors at startup and the launcher shows the remaining job count without delaying Play. The packaged Windows launch uses a per-profile cache and can be rebuilt with or without a descriptor seed. The [packaged Metal comparison](MAC_APP.md#cold-pipeline-precompilation) covers 15 descriptors. Run the [same comparison on D3D12](WINDOWS.md#phase-2-launcher-validation-still-required).
 - [~] **Unified Settings Menu**:
-  - [Prelaunch settings](MAC_APP.md#prelaunch-settings) and [in-game RmlUi settings](MOD_MENU.md#desktop-settings-in-rmlui-2026-12-14) use the same `settings.ini`. In-game volume and mute apply live. The desktop overlay passed keyboard and mouse checks on macOS ARM64. Verify the overlay on Windows. The launcher has a separate Saves screen. Controller assignment and Cloud remain open.
+  - [Prelaunch settings](MAC_APP.md#prelaunch-settings) and [in-game RmlUi settings](MOD_MENU.md#desktop-settings-in-rmlui-2026-12-14) use the same `settings.ini`. In-game volume and mute apply live. The desktop overlay passed keyboard and mouse checks on macOS ARM64. Verify the overlay on Windows. The launcher has a separate Saves screen. Controller assignment is available from the launcher. [Cloud saves](MODS.md#cloud-saves-item-16-2026-11-19) share one setting between the launcher and the game. Check a signed iCloud setup with real saves.
   - Keep ImGui available as an optional developer/debug overlay (`F12` / debug flag).
 
 ### M2.3 — Polished Mod Manager UI & Crash UX
 - [~] [Mods Manager](MODS.md#launcher-mod-manager) supports toggles, drag priority, variants, conflict counts and confirmed ZIP or folder drops. The macOS preview installed a ZIP and a folder dragged from Finder. RmlUi reordering and runtime disc priority also passed. Check Explorer drops on Windows.
 - [~] The launcher and [in-game RmlUi Save Manager](SAVE_TRANSFER.md#in-game-menus) share the SDL3 dialogs, slot selection and transfer code. The macOS launcher preview passed native file and folder imports and exports with synthetic saves. Check Windows dialogs. The legacy fallback and Advanced View still have their original dialogs.
-- [ ] Cross-platform crash report viewer & log console.
+- [~] The launcher [Diagnostics viewer](CRASH.md#desktop-diagnostics) opens new crash reports after a failed game session and shows the last recorded game log. Verify the crash return and viewer in the Windows package.
 
 **Exit criterion**: Fresh users on Windows and macOS can double-click the app, pick their disc, configure their controller, drop a `.zip` mod onto the window, and launch directly into the game with zero platform-specific hack dialogs.
 

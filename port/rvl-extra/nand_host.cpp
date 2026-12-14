@@ -31,8 +31,7 @@
 #include <unistd.h>
 #endif
 
-extern "C" void fe10_cloud_init(const char* localDir);
-extern "C" void fe10_cloud_saved(const char* localPath);
+#include "fe10/cloud.h"
 
 namespace {
 enum {
@@ -167,7 +166,6 @@ const std::string& root() {
         }
         applyTemplate(s);
         backupSaves(s, "start");
-        fe10_cloud_init((s + kHome).c_str());   /* cloud.cpp: pull newer saves (when on) */
         return s;
     }();
     return r;
@@ -176,7 +174,16 @@ std::string nandPath(const char* p) {
     std::string s = p && p[0] == '/' ? std::string(p) : gCwd + "/" + (p ? p : "");
     return s;
 }
-std::string hostPath(const char* p) { return root() + nandPath(p); }
+const std::string& gameRoot() {
+    // The launcher also reads root() for local import/export. Only game NAND calls sync.
+    static const auto& path = []() -> const std::string& {
+        const auto& local = root();
+        fe10_cloud_init((local + kHome).c_str());
+        return local;
+    }();
+    return path;
+}
+std::string hostPath(const char* p) { return gameRoot() + nandPath(p); }
 void mkdirs(const std::string& path) {
     for (size_t i = 1; i < path.size(); i++) {
 #ifdef _WIN32
@@ -258,7 +265,7 @@ typedef void (*NANDCallback)(int32_t, void*);
 
 int32_t NANDGetHomeDir(char* out) {
     strcpy(out, kHome);
-    mkdirs(root() + kHome);
+    mkdirs(gameRoot() + kHome);
     return NAND_OK;
 }
 int32_t NANDChangeDir(const char* p) {

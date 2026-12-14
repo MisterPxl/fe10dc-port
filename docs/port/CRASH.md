@@ -8,8 +8,9 @@ registers, raw / sign-extended Wii addresses, the wide area, NULL+4..0xFFFF). On
 ## What a player sees
 
 **Fatal crash** (abort, trap, illegal instruction, a fault inside a system library, an
-instruction the handler cannot decode, or "Quit" chosen below): an alert "Radiant Dawn has
-crashed" with the reason and the report folder; "Show Report" reveals it in Finder. The game
+instruction the handler cannot decode, or "Quit" chosen below). The desktop launcher opens
+[Diagnostics](#desktop-diagnostics) when the game exits. A standalone macOS game shows an
+alert with the reason and report folder, which **Show Report** reveals in Finder. The game
 exits with the same exit code as before (128 + signal).
 
 **Bad pointer in game code** (a load/store through an invalid address: an unmapped Wii address
@@ -36,6 +37,25 @@ accesses (a loop over garbage) end the game with a fatal report.
 
 Interactive runs also write the whole log to `$FE10_USER_DIR/last_run.log` (log tee: stderr
 goes through a pipe to the terminal, a ring buffer and that file; capped at 64 MB).
+
+## Desktop Diagnostics
+
+Open **Diagnostics** in the RmlUi launcher to read reports in reverse session order or
+inspect **Last recorded game log**. Previous and Next page (or Left/Right) move through
+the text. **Copy text** copies the open report or log to the clipboard. The viewer reads
+the first 256 KiB of a report or the last 256 KiB of a log and labels excerpts.
+
+After a failed session started by the launcher, Diagnostics opens the newest report
+created during that session. If the game wrote no new report, the viewer says so and
+lists existing reports and logs separately. The launcher handles the fatal notification
+for its child game processes. Standalone runs retain the existing alerts, as does the
+macOS Continue/Quit prompt for a recoverable fault. The viewer reads only report and log
+text. Save copies, memory dumps and settings stay in the report folder.
+
+On 2026-12-14, a macOS ARM64 Metal preview launched RFEE01 Rev 0 with a scratch profile.
+An injected abort at frame 450 exited with code 134. The launcher reopened on the new
+report, and the log viewer showed the crash after paging back from the end. Launcher tests
+also cover report ordering, missing new reports, escaped text and the log size limit.
 
 No emergency save of the running state: running game code (the suspend-save writer) inside a
 fault handler on possibly corrupt state would risk overwriting a good save with a broken one.

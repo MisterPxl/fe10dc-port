@@ -23,6 +23,11 @@
    FE10_CRASH_CONTINUE=1 continues a continuable fault without asking (tests). */
 #include "fe10/mods.h"
 
+namespace {
+bool gLauncherHandlesFatal;
+}
+extern "C" void fe10_crash_use_launcher(void) { gLauncherHandlesFatal = true; }
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -402,7 +407,7 @@ void fe10_crash_fatal(int sig, void* si, void* uc) {
     }
     fprintf(stderr, "fe10: crash report: %s\n", dir[0] ? dir : "not written");
     fflush(stderr);
-    if (gInteractive) {
+    if (gInteractive && !gLauncherHandlesFatal) {
         char msg[1600];
         snprintf(msg, sizeof msg,
                  "The game ran into an error it cannot recover from and has to close:\n%s.\n\n"
@@ -1039,7 +1044,7 @@ void fe10_crash_fatal(int sig, siginfo_t* si, void* ucv) {
         if (gInteractive) dumpMem1(dir);
     }
     pf(gOrigErr >= 0 ? gOrigErr : 2, "fe10: crash report: %s\n", dir[0] ? dir : "not written");
-    if (gInteractive) {
+    if (gInteractive && !gLauncherHandlesFatal) {
         char msg[1600];
         snprintf(msg, sizeof msg,
                  "The game ran into an error it cannot recover from and has to close:\n%s.\n\n"

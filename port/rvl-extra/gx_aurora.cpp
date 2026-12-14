@@ -311,8 +311,14 @@ void fe10_gfx_start_game(void) {
     // No game thread exists yet. Pump the window here until the first
     // drawable is ready, including startup with a minimized window.
     do {
-        for (auto* event = aurora_update(); event && event->type != AURORA_NONE; ++event)
+        for (auto* event = aurora_update(); event && event->type != AURORA_NONE; ++event) {
             if (event->type == AURORA_EXIT) _exit(0);
+            if (event->type != AURORA_SDL_EVENT) continue;
+            const auto type = event->sdl.type;
+            if (type == SDL_EVENT_GAMEPAD_ADDED || type == SDL_EVENT_GAMEPAD_REMOVED ||
+                type == SDL_EVENT_GAMEPAD_REMAPPED)
+                fe10_input_event(&event->sdl);
+        }
         gInFrame = aurora_begin_frame();
         if (!gInFrame) std::this_thread::sleep_for(std::chrono::milliseconds(12));
     } while (!gInFrame);

@@ -75,6 +75,7 @@ extern void (*const fe10_init_end[])(void) __asm("section$end$__DATA$__fe10_init
 #endif
 extern const char* const fe10_ctor_names[];
 int fe10_game_main(void);
+extern "C" void fe10_crash_use_launcher(void);
 extern "C" int fe10_crash_dialog_main(int argc, char** argv);   /* crashreport.cpp: the crash alert process */
 extern "C" int fe10_texpack_main(int argc, char** argv);        /* texpack.cpp: install an HD texture pack */
 void fe10_os_run_main(int (*fn)(void));
@@ -263,6 +264,7 @@ int main(int argc, char** argv) {
 #endif
 #ifdef FE10_PRELAUNCH
     gameSession = argc == 3 && !strcmp(argv[1], "--fe10-game-session");
+    if (gameSession) fe10_crash_use_launcher();
 #endif
     const char* files = argc > 1 ? argv[1] : "orig/RFEE01/files";
 #if defined(__APPLE__) && !defined(FE10_IOS)

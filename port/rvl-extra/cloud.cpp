@@ -4,7 +4,7 @@
    game's NAND data folder (FE10_US.dat, banner.bin, i.e. every plain file there) are mirrored
    to a folder in the player's iCloud and back:
 
-   - pull: when the NAND folder is first used (game start) and when the switch is turned on,
+   - pull: when the game first uses the NAND folder,
      every cloud file that is newer than the local one (by modification time) replaces it; the
      local file is kept as backup/<name>.<time> first.
    - push: after the game closes a save file it wrote (NANDClose) the file is copied to the
@@ -23,6 +23,7 @@
    The container must exist on the account (created by the signed iOS app) for iCloud to sync
    it between devices. */
 #include "fe10/mods.h"
+#include "fe10/cloud.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -59,6 +60,7 @@ std::mutex gMu;
 std::string gLocal;     /* NAND data folder (set by nand_host.cpp) */
 std::string gStatus = "off";
 time_t gLastSync;
+bool gSyncThisSession;
 
 bool isFile(const std::string& p, struct stat* st) { return stat(p.c_str(), st) == 0 && S_ISREG(st->st_mode); }
 void mkdirs(const std::string& p) {
@@ -97,6 +99,7 @@ bool copyFile(const std::string& src, const std::string& dst, time_t mt) {
     size_t n;
     bool ok = true;
     while ((n = fread(buf, 1, sizeof buf, in)) > 0) ok &= fwrite(buf, 1, n, out) == n;
+    ok &= !ferror(in);
     fclose(in);
     ok &= fclose(out) == 0;
 #ifdef _WIN32
@@ -128,29 +131,43 @@ std::string cloudDir() {
     const char* h = getenv("HOME");
     std::string md = std::string(h ? h : ".") + "/Library/Mobile Documents";
     struct stat st;
-    if (stat(md.c_str(), &st) != 0) return std::string();   /* iCloud Drive off */
     std::string id = FE10_ICLOUD_CONTAINER;
     for (char& ch : id) if (ch == '.') ch = '~';
-    return md + "/" + id + "/Documents/Saves";
+    const std::string container = md + "/" + id;
+    if (stat(container.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) return {};
+    return container + "/Documents/Saves";
 #else
     return std::string();
 #endif
 }
 
-bool enabled() { return strcmp(fe10_setting("cloud.saves", "off"), "icloud") == 0; }
+bool enabled() { return strcmp(fe10_setting(fe10::cloud::key, "off"), "icloud") == 0; }
+
+bool testSave() {
+    const char* dir = getenv("FE10_CLOUD_DIR");
+    return getenv("FE10_NAND_TEMPLATE") && (!dir || !*dir);
+}
 
 void pullLocked() {
     if (gLocal.empty()) return;
     std::string cd = cloudDir();
     if (cd.empty()) {
         gStatus = "iCloud not available";
+        gSyncThisSession = false;
         return;
     }
     mkdirs(cd);
+    struct stat folder;
+    if (stat(cd.c_str(), &folder) != 0 || !S_ISDIR(folder.st_mode)) {
+        gStatus = "could not open the sync folder";
+        gSyncThisSession = false;
+        return;
+    }
 #if defined(FE10_IOS)
     fe10_cloud_download(cd.c_str());   /* evicted files: start downloading, wait a little */
 #endif
     int got = 0;
+    bool ok = true;
     for (const std::string& n : files(cd)) {
         if (n.find(".fe10tmp") != std::string::npos) continue;
         struct stat cs, ls;
@@ -161,22 +178,29 @@ void pullLocked() {
             mkdirs(gLocal + "/backup");
             char suf[32];
             snprintf(suf, sizeof suf, ".%ld", (long)ls.st_mtime);
-            copyFile(gLocal + "/" + n, gLocal + "/backup/" + n + suf, ls.st_mtime);
+            if (!copyFile(gLocal + "/" + n, gLocal + "/backup/" + n + suf, ls.st_mtime)) {
+                fprintf(stderr, "fe10: cloud: could not back up %s before sync\n", n.c_str());
+                ok = false;
+                continue;
+            }
         }
         if (copyFile(cd + "/" + n, gLocal + "/" + n, cs.st_mtime)) {
             got++;
             fprintf(stderr, "fe10: cloud: %s from iCloud\n", n.c_str());
-        }
+        } else ok = false;
     }
     /* local saves the cloud does not have yet (first use on this device) go up */
     for (const std::string& n : files(gLocal)) {
+        if (n.find(".fe10tmp") != std::string::npos) continue;
         struct stat cs, ls;
         if (!isFile(gLocal + "/" + n, &ls)) continue;
         if (isFile(cd + "/" + n, &cs) && cs.st_mtime >= ls.st_mtime - 1) continue;
-        if (copyFile(gLocal + "/" + n, cd + "/" + n, ls.st_mtime)) fprintf(stderr, "fe10: cloud: %s to iCloud\n", n.c_str());
+        if (copyFile(gLocal + "/" + n, cd + "/" + n, ls.st_mtime))
+            fprintf(stderr, "fe10: cloud: %s to iCloud\n", n.c_str());
+        else ok = false;
     }
-    gLastSync = time(nullptr);
-    gStatus = got ? "synced (saves loaded from iCloud)" : "synced";
+    if (ok) gLastSync = time(nullptr);
+    gStatus = !ok ? "sync incomplete" : got ? "synced (downloaded saves)" : "synced";
 }
 } // namespace
 
@@ -186,17 +210,15 @@ void fe10_cloud_init(const char* localDir) {
     std::lock_guard lk{gMu};
     gLocal = localDir;
     mkdirs(gLocal);
-    if (getenv("FE10_NAND_TEMPLATE") && !getenv("FE10_CLOUD_DIR")) {   /* test saves never sync */
-        gStatus = "off (test save)";
-        return;
-    }
-    if (enabled()) pullLocked();
+    gSyncThisSession = enabled() && !testSave();
+    gLastSync = 0;
+    gStatus = testSave() ? "off (test save)" : "off";
+    if (gSyncThisSession) pullLocked();
 }
 /* nand_host.cpp: a file the game wrote was closed */
 void fe10_cloud_saved(const char* localPath) {
     std::lock_guard lk{gMu};
-    if (gLocal.empty() || !enabled()) return;
-    if (getenv("FE10_NAND_TEMPLATE") && !getenv("FE10_CLOUD_DIR")) return;
+    if (gLocal.empty() || !gSyncThisSession) return;
     std::string p = localPath;
     for (size_t k; (k = p.find("/./")) != std::string::npos;) p.erase(k, 2);   /* NAND paths keep "./" */
     if (p.compare(0, gLocal.size() + 1, gLocal + "/") != 0) return;
@@ -218,22 +240,26 @@ void fe10_cloud_saved(const char* localPath) {
         gStatus = std::string("Upload failed: ") + strerror(errno);
     }
 }
-/* menu: switch turned on / "sync now" */
-void fe10_cloud_sync(void) {
-    std::lock_guard lk{gMu};
-    if (enabled()) pullLocked();
-    else gStatus = "off";
+const char* fe10_cloud_unavailable(void) {
+    if (testSave()) return "Cloud sync is unavailable for test saves.";
+    if (!cloudDir().empty()) return nullptr;
+#ifdef _WIN32
+    return "iCloud save sync is unavailable on Windows.";
+#else
+    return "The Radiant Dawn iCloud container is unavailable.";
+#endif
 }
-/* menu: status line (copied into buf) and the cloud folder */
+
+/* The status describes the running session. The setting is read again at the next NAND startup. */
 void fe10_cloud_status(char* buf, int n, char* dir, int dn) {
     std::lock_guard lk{gMu};
-    std::string s = enabled() ? gStatus : "off";
-    if (enabled() && gLastSync) {
+    std::string s = gStatus;
+    if (gLastSync) {
         char t[32];
         strftime(t, sizeof t, " (%H:%M)", localtime(&gLastSync));
         s += t;
     }
     snprintf(buf, n, "%s", s.c_str());
-    snprintf(dir, dn, "%s", cloudDir().c_str());
+    if (dir && dn > 0) snprintf(dir, dn, "%s", cloudDir().c_str());
 }
 }

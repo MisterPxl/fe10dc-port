@@ -52,6 +52,38 @@ sees Wii/GC button masks; everything below happens in the port.
 Independent of game progress: steps 1, 2 (menu capture, keyboard/controller defaults, virtual
 gamepad) and 4 can be built now; touch-to-tile and pinch need the map camera.
 
+## Desktop controller setup
+
+The RmlUi launcher's **Controllers** screen shows the gamepad assigned to Port 1. Automatic
+assignment uses the first connected SDL gamepad. Open a device and choose **Assign to Port 1**
+to keep that choice across sessions. An explicitly assigned pad can disconnect and reconnect
+without assigning a different pad in its place. Keyboard and mouse remain available.
+
+Open a device, select a game action and press a button, move a stick or pull a trigger on that
+device. Esc or **Cancel** cancels capture, which expires after ten seconds. A change replaces
+that action's controller binding for the selected device. **Restore shared bindings** returns
+that device to the game's shared bindings, including alternatives and chords. The launcher's
+navigation has its own controls, and its prompts follow the most recently used controller or
+keyboard and mouse. SDL supplies the physical button labels, with PlayStation shapes and
+Switch or Xbox lettering. The existing `input.pad_labels` setting also governs Nintendo
+face-button orientation in the launcher.
+
+The desktop game reads the selection from `[input] port1` in `settings.ini`. A blank selection
+uses automatic assignment. Entries under `[controller]` are keyed by SDL GUID and serial
+number when available, or by GUID and SDL device path. A device with neither a serial number
+nor a path shares a profile with devices reporting the same GUID. A changed path on a
+controller without a serial number can require a new assignment. A missing or empty
+per-device entry inherits `[input] pad.<action>`. Assigning a specific device or recording a
+binding enables the port's **Custom bindings** input layer.
+
+On 2026-12-14, the launcher tests passed on macOS ARM64 with SDL virtual Xbox,
+PlayStation and Switch controllers. They cover glyph selection, assignment, reconnection,
+per-device button and axis bindings, and rollback after a settings write error. A Metal
+preview test navigated the controller screen with a virtual Xbox pad and remapped the game
+menu to X. In an offscreen RFEE01 Rev 0 game session, pressing X opened the menu with the
+saved override. The same replay with shared bindings kept the menu closed. The Windows
+package and physical controllers still need verification.
+
 ## Implementation (2026-11-16, `port/rvl-extra/input.cpp`)
 
 Built: steps 1, 2 (menu capture, keyboard/controller/mouse defaults, touch), 3 (turbo) and 4.

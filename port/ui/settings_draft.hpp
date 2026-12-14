@@ -56,7 +56,9 @@ public:
         auto& current = values[page][row].current;
         const auto& option = pages[page].options[row];
         const int count = (int)option.choices.size();
-        current = current < 0 ? option.defaultIndex : (current + direction + count) % count;
+        const int next = current < 0 ? option.defaultIndex : (current + direction + count) % count;
+        if (next != option.defaultIndex && option.unavailable && option.unavailable()) return;
+        current = next;
     }
 
     void reset(int page) {

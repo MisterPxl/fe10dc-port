@@ -527,7 +527,15 @@ a separate NAND directory. Check the following before closing the Windows items.
 2. Export a slot and all saves into a temporary directory. Cancel an import, then
    import into a different scratch slot and verify the backup. Repeat Play, minimize,
    restore, return and finally close the game window.
-3. Package the same build twice, once without a seed and once with `-PipelineCache`
+3. Connect two controllers and verify the Port 1 banner in Automatic mode. Assign the second
+   controller, remap a button and an axis, and launch the game. Check that the remap applies
+   only to the assigned controller, then unplug and reconnect it. Check the Xbox, PlayStation
+   and Switch prompts in the launcher and switch back to the keyboard.
+4. Open Diagnostics before selecting a disc. With a scratch profile, trigger a fatal
+   test crash after Play and verify that the launcher opens the new report, lists the game
+   log and can page and copy the text. Check the Cloud setting with and without a local
+   `FE10_CLOUD_DIR` override.
+5. Package the same build twice, once without a seed and once with `-PipelineCache`
    pointing to a descriptor cache captured on that Windows build. Use D3D12 for
    the capture and play far enough to encounter the materials under test. Packaged
    runs keep Aurora's caches in `FE10_USER_DIR/cache`. Repackaging without the

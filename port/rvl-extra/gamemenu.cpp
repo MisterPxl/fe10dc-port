@@ -19,6 +19,7 @@
 #include "fe10/gamemenu.h"
 #ifdef FE10_PRELAUNCH
 #include "game_settings.hpp"
+#include "fe10/cloud.h"
 #include "save_manager.hpp"
 #include "snd_engine.h"
 #endif
@@ -571,6 +572,7 @@ void rowsSpeed(GRows& r) {
 void rowsMain(GRows& r);
 #ifdef FE10_PRELAUNCH
 void rowsAudio(GRows& r);
+void rowsCloud(GRows& r);
 void rowsLauncher(GRows& r);
 #endif
 void rowsControls(GRows& r);
@@ -590,13 +592,15 @@ const Page kPages[] = {
     {"Saves", fe10_rows_saves},
 #ifdef FE10_PRELAUNCH
     {"Audio", rowsAudio},
+    {"Cloud", rowsCloud},
     {"Return to launcher", rowsLauncher},
 #endif
 };
 constexpr int kNumPages = sizeof kPages / sizeof kPages[0];
 enum { P_MAIN = 0, P_BINDINGS = 10, P_SAVES = 12 };
 #ifdef FE10_PRELAUNCH
-constexpr int P_AUDIO = kNumPages - 2;
+constexpr int P_AUDIO = kNumPages - 3;
+constexpr int P_CLOUD = kNumPages - 2;
 #endif
 
 int gPage;
@@ -688,6 +692,30 @@ void rowsAudio(GRows& r) {
     applyLive(grow_toggle("Mute audio", "audio.mute", "Silence the game and keep your master volume setting."));
 }
 
+void rowsCloud(GRows& r) {
+    static bool saveFailed;
+    const char* unavailable = fe10_cloud_unavailable();
+    auto row = grow_choice("Cloud saves", fe10::cloud::key, {"off", "icloud"}, {"Off", "On"},
+                           unavailable ? unavailable : fe10::cloud::help);
+    // Allow turning off a previously enabled setting even if the provider is unavailable.
+    row.enabled = !unavailable || row.cur != 0;
+    row.set = [](int v) {
+        if (v && fe10_cloud_unavailable()) return;
+        const std::string previous = fe10_setting(fe10::cloud::key, "off");
+        fe10_setting_set(fe10::cloud::key, v ? "icloud" : "off");
+        saveFailed = !fe10_settings_save();
+        if (saveFailed) {
+            fe10_setting_set(fe10::cloud::key, previous.c_str());
+            fprintf(stderr, "fe10: cloud: could not save settings.ini\n");
+        }
+    };
+    r.push_back(std::move(row));
+    if (saveFailed) r.push_back(grow_info("Could not save settings.ini.", true));
+    char status[128];
+    fe10_cloud_status(status, sizeof status, nullptr, 0);
+    r.push_back(grow_info(std::string("This session · ") + status));
+}
+
 void rowsLauncher(GRows& r) {
     r.push_back(grow_info("Unsaved progress will be lost.", true));
     r.push_back(grow_action("Keep playing", [] { fe10_mods_menu_toggle(); }));
@@ -724,6 +752,7 @@ void rowsMain(GRows& r) {
     if (fe10_touch_enabled()) sec(11, "On-screen touch controls.");
 #endif
 #ifdef FE10_PRELAUNCH
+    sec(P_CLOUD, "Sync saves in the next game session.");
     if (fe10_launcher_available()) sec(kNumPages - 1, "End this session and return to the launcher.");
 #endif
     r.push_back(grow_action("Advanced View", [] {

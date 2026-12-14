@@ -1,5 +1,8 @@
 #include "fe10/prelaunch.hpp"
 #include "fe10/mods.h"
+#include "fe10/input_bindings.hpp"
+#include "controllers.hpp"
+#include "diagnostics.hpp"
 #include "prelaunch_rml.hpp"
 #include "rml_fonts.hpp"
 #include "settings_draft.hpp"
@@ -29,7 +32,10 @@ namespace fe10::ui {
 namespace {
 using namespace aurora::input;
 
-enum class Action { None, Play, Image, Folder, Settings, Mods, Saves, Manage, Reorder, Quit, Tab, Option, Save, Reset, Cancel };
+enum class Action {
+    None, Play, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics, Manage,
+    Reorder, Quit, Tab, Option, Save, Reset, Cancel,
+};
 
 // The input layer and listeners live exactly as long as the visible document.
 // Keyboard and mouse share a focus list for the current screen.
@@ -44,6 +50,13 @@ class Launcher final : public Rml::EventListener {
     SettingsDraft draft;
     ModManager mods;
     SaveManager saves;
+    Controllers controllers;
+    Diagnostics diagnostics;
+    SDL_JoystickID shortcutPad = 0;
+    bool shortcutMouse = false;
+    SDL_JoystickID stickPad = 0;
+    uint64_t nextControllers = 0;
+    std::string portStatus, shortcuts;
     Action manager = Action::None;
     std::string source, target, dropped, notice;
     std::future<std::string> installation;
@@ -55,21 +68,46 @@ class Launcher final : public Rml::EventListener {
         get("menu")->SetClass("hidden", true);
         get("manager")->SetClass("hidden", false);
         get("manager-content")->SetScrollTop(0);
-        get("manager-title")->SetInnerRML(manager == Action::Mods ? "Mods" : "Saves");
         auto* body = get("manager-content");
         auto* status = get("manager-notice");
-        status->SetInnerRML(manager == Action::Mods && notice.empty() && dropped.empty() && !installation.valid()
-            ? "Drop a mod folder or .zip here to install it."
-            : Rml::StringUtilities::EncodeRml(notice));
+        const char* title = "";
+        std::string managerNotice, content;
         const bool confirm = !dropped.empty();
-        if (confirm) {
-            body->SetInnerRML("<p>Install this mod?<br/>" + Rml::StringUtilities::EncodeRml(dropped) +
-                              "</p><button class='manager-button' id='install'>Install</button>");
-        } else if (installation.valid()) {
-            body->SetInnerRML("Installing mod...");
-        } else {
-            body->SetInnerRML(manager == Action::Mods ? mods.html() : saves.html());
+        using Rml::StringUtilities::EncodeRml;
+        switch (manager) {
+        case Action::Mods:
+            title = "Mods";
+            managerNotice = notice;
+            if (confirm) {
+                content = "<p>Install this mod?<br/>" + EncodeRml(dropped) +
+                          "</p><button class='manager-button' id='install'>Install</button>";
+            } else if (installation.valid()) {
+                content = "Installing mod...";
+            } else {
+                if (managerNotice.empty()) managerNotice = "Drop a mod folder or .zip here to install it.";
+                content = mods.html();
+            }
+            break;
+        case Action::Saves:
+            title = "Saves";
+            managerNotice = notice;
+            content = saves.html();
+            break;
+        case Action::Controllers:
+            title = "Controllers";
+            managerNotice = controllers.notice();
+            content = controllers.html();
+            break;
+        case Action::Diagnostics:
+            title = "Diagnostics";
+            managerNotice = diagnostics.notice();
+            content = diagnostics.html();
+            break;
+        default: break;
         }
+        get("manager-title")->SetInnerRML(title);
+        status->SetInnerRML(EncodeRml(managerNotice));
+        body->SetInnerRML(content);
         Rml::ElementList items;
         // Query in document order so nested import actions precede Export all.
         body->QuerySelectorAll(items, ".manager-button");
@@ -79,16 +117,24 @@ class Launcher final : public Rml::EventListener {
             visible.push_back({item, Action::Manage});
         }
         auto* back = get("manager-back");
-        back->SetInnerRML(confirm ? "Cancel" : "Back");
+        back->SetInnerRML(confirm || (manager == Action::Controllers && controllers.isCapturing()) ? "Cancel" : "Back");
         back->SetClass("hidden", busy());
         back->SetClass("selected", false);
         if (!busy()) visible.push_back({back, Action::Cancel});
         if (confirm) selected = (int)visible.size() - 1;
+        // The rebuilt rows need their layout before focus can scroll to one.
+        document->UpdateDocument();
         focus(selected);
     }
 
     void manage(std::string id) {
+        if (manager == Action::Controllers) {
+            controllers.action(id);
+            renderManager(controllers.isCapturing() ? "" : id);
+            return;
+        }
         if (manager == Action::Saves) saves.action(id);
+        else if (manager == Action::Diagnostics) diagnostics.action(id);
         else if (id == "install") {
             installation = std::async(std::launch::async, installMod, std::exchange(dropped, {}));
         } else {
@@ -117,7 +163,12 @@ class Launcher final : public Rml::EventListener {
         const auto& button = visible[selected];
         const char* text = "";
         switch (button.action) {
-        case Action::Option: text = pages[page].options[button.index].hint; break;
+        case Action::Option: {
+            const auto& option = pages[page].options[button.index];
+            const char* unavailable = option.unavailable ? option.unavailable() : nullptr;
+            text = unavailable ? unavailable : option.hint;
+            break;
+        }
         case Action::Save: text = "Save changes from all tabs to settings.ini."; break;
         case Action::Reset: text = "Restore the defaults for this tab. Choose Save to keep them."; break;
         case Action::Cancel: text = "Discard changes from all tabs."; break;
@@ -173,6 +224,10 @@ class Launcher final : public Rml::EventListener {
     }
 
     void adjust(int direction) {
+        if (manager == Action::Diagnostics) {
+            if (diagnostics.turnPage(direction)) renderManager();
+            return;
+        }
         if (visible[selected].action != Action::Option) return;
         int row = visible[selected].index;
         draft.step(page, row, direction);
@@ -192,8 +247,16 @@ class Launcher final : public Rml::EventListener {
 
     void input(const InputEvent& event) {
         if (visible.empty() || pending != Action::None || busy()) return;
+        const auto id = event.source.kind == InputSource::Kind::Controller ? gamepad_for_source(event.source.id) : 0;
+        const bool capture = manager == Action::Controllers && controllers.isCapturing();
         if (auto key = event.payload.get_if<InputEvent::KeyChanged>()) {
             if (!key->pressed) return;
+            shortcutPad = 0;
+            shortcutMouse = false;
+            if (capture) {
+                if (key->scancode == SDL_SCANCODE_ESCAPE && !key->repeat) back();
+                return;
+            }
             switch (key->scancode) {
             case SDL_SCANCODE_UP: focus(selected - 1); break;
             case SDL_SCANCODE_DOWN: focus(selected + 1); break;
@@ -215,7 +278,13 @@ class Launcher final : public Rml::EventListener {
             }
         } else if (auto button = event.payload.get_if<InputEvent::ButtonChanged>()) {
             if (!button->pressed) return;
-            switch (button->button) {
+            if (id) shortcutPad = id;
+            if (capture) {
+                if (controllers.captureButton(id, button->button)) renderManager(controllers.focusId());
+                return;
+            }
+            auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
+            switch (fe10::input::bindingButton(pad, button->button, fe10::input::padByLabel())) {
             case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(selected - 1); break;
             case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(selected + 1); break;
             case SDL_GAMEPAD_BUTTON_DPAD_LEFT: adjust(-1); break;
@@ -227,14 +296,30 @@ class Launcher final : public Rml::EventListener {
             default: break;
             }
         } else if (auto axis = event.payload.get_if<InputEvent::AxisChanged>()) {
+            if (id && std::abs(axis->value) > 0.6f) shortcutPad = id;
+            if (capture) {
+                if (controllers.captureAxis(id, axis->axis, axis->value)) {
+                    stickHeld = axis->axis == SDL_GAMEPAD_AXIS_LEFTY;
+                    stickPad = id;
+                    renderManager(controllers.focusId());
+                }
+                return;
+            }
             if (axis->axis != SDL_GAMEPAD_AXIS_LEFTY) return;
-            if (std::abs(axis->value) < kAxisNeutral) stickHeld = false;
-            if (!stickHeld && std::abs(axis->value) > 0.6f) {
+            if (stickPad == id && std::abs(axis->value) < kAxisNeutral) stickHeld = false;
+            if ((!stickHeld || stickPad != id) && std::abs(axis->value) > 0.6f) {
                 focus(selected + (axis->value > 0 ? 1 : -1));
                 stickHeld = true;
+                stickPad = id;
             }
         } else {
             if (event.payload.is<InputEvent::Cancelled>()) stickHeld = false;
+            if (const auto* pointer = event.payload.get_if<InputEvent::PointerChanged>();
+                pointer && pointer->phase == InputEvent::PointerChanged::Phase::Down &&
+                event.source.kind == InputSource::Kind::Mouse) {
+                shortcutPad = 0;
+                shortcutMouse = true;
+            }
 #ifdef __APPLE__
             // Captured macOS releases can report a different coordinate space.
             // Use the last motion in window coordinates, or the press for a click.
@@ -302,7 +387,9 @@ public:
     explicit Launcher(Rml::ElementDocument* doc) : document(doc), buttons{
         {get("play"), Action::Play}, {get("image"), Action::Image},
         {get("folder"), Action::Folder}, {get("settings"), Action::Settings},
-        {get("mods"), Action::Mods}, {get("saves"), Action::Saves}, {get("quit"), Action::Quit},
+        {get("controllers"), Action::Controllers},
+        {get("mods"), Action::Mods}, {get("saves"), Action::Saves},
+        {get("diagnostics"), Action::Diagnostics}, {get("quit"), Action::Quit},
     } {
         std::string tabs, rows;
         size_t maxRows = 0;
@@ -377,10 +464,13 @@ public:
         int initial = 0;
         for (auto button : buttons) {
             if (button.action != Action::Play && button.action != Action::Image && button.action != Action::Folder &&
-                button.action != Action::Settings && button.action != Action::Mods &&
-                button.action != Action::Saves && button.action != Action::Quit) continue;
+                button.action != Action::Settings && button.action != Action::Controllers &&
+                button.action != Action::Mods && button.action != Action::Saves &&
+                button.action != Action::Diagnostics && button.action != Action::Quit)
+                continue;
             bool enabled = busy.empty() && (button.action == Action::Quit || button.action == Action::Settings ||
-                                           button.action == Action::Mods || button.action == Action::Saves ||
+                                           button.action == Action::Controllers || button.action == Action::Mods ||
+                                           button.action == Action::Saves || button.action == Action::Diagnostics ||
                                            (ready ? button.action == Action::Play :
                                                     button.action == Action::Image || button.action == Action::Folder));
             button.element->SetClass("hidden", !enabled);
@@ -402,7 +492,7 @@ public:
     void drop(const char* path) {
         if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
         if (!path || !*path || page >= 0 || visible.empty() || busy() || !dropped.empty() ||
-            manager == Action::Saves || pending != Action::None) return;
+            (manager != Action::None && manager != Action::Mods) || pending != Action::None) return;
         dropped = path;
         notice.clear();
         manager = Action::Mods;
@@ -421,6 +511,44 @@ public:
             if (saves.dirty()) renderManager();
         }
         return busy();
+    }
+
+    void updateControllers() {
+        const auto now = SDL_GetTicks();
+        if (now >= nextControllers) {
+            nextControllers = now + 150;
+            const auto focused = manager == Action::Controllers && !visible.empty()
+                ? visible[selected].element->GetId() : "";
+            if (controllers.refresh() && manager == Action::Controllers)
+                renderManager(focused == "manager-back" ? controllers.focusId() : focused);
+            auto status = controllers.status();
+            if (status != portStatus) {
+                portStatus = std::move(status);
+                get("port-one")->SetInnerRML(Rml::StringUtilities::EncodeRml(portStatus));
+            }
+        }
+        auto hints = manager == Action::Controllers && controllers.isCapturing()
+            ? "Esc Cancel" : Controllers::shortcuts(shortcutPad, page >= 0, shortcutMouse);
+        if (hints != shortcuts) {
+            shortcuts = std::move(hints);
+            get("shortcuts")->SetInnerRML(Rml::StringUtilities::EncodeRml(shortcuts));
+        }
+    }
+
+    void startSession() { diagnostics.startSession(); }
+
+    void showSessionFailure() {
+        manager = Action::Diagnostics;
+        diagnostics.showFailure();
+        renderManager();
+    }
+
+    void resetInput() {
+        stickHeld = false;
+        nextControllers = 0;
+#ifdef __APPLE__
+        mouseHeld = false;
+#endif
     }
 
     void pipelines() {
@@ -442,10 +570,14 @@ public:
         switch (action) {
         case Action::Mods:
         case Action::Saves:
+        case Action::Controllers:
+        case Action::Diagnostics:
             manager = action;
             notice.clear();
             if (manager == Action::Mods) mods.refresh();
-            else saves.refresh();
+            else if (manager == Action::Saves) saves.refresh();
+            else if (manager == Action::Controllers) controllers.open();
+            else diagnostics.open();
             renderManager();
             break;
         case Action::Manage:
@@ -472,6 +604,14 @@ public:
             }
             [[fallthrough]];
         case Action::Cancel:
+            if (manager == Action::Controllers && controllers.back()) {
+                renderManager(controllers.focusId());
+                break;
+            }
+            if (manager == Action::Diagnostics && diagnostics.back()) {
+                renderManager();
+                break;
+            }
             if (!dropped.empty()) {
                 dropped.clear();
                 mods.refresh();
@@ -505,6 +645,7 @@ bool frame(Launcher& home) {
         if (event->type == AURORA_EXIT) return false;
         else if (event->type == AURORA_SDL_EVENT && event->sdl.type == SDL_EVENT_DROP_FILE)
             home.drop(event->sdl.drop.data);
+    home.updateControllers();
     const auto size = aurora_get_window_size();
     aurora::rmlui::set_ui_scale(std::min(size.native_fb_width / 760.f, size.native_fb_height / 680.f));
     if (aurora_begin_frame()) aurora_end_frame();
@@ -581,20 +722,30 @@ std::string prelaunch(const std::string& exeDir, const std::string& executable) 
             // The launcher keeps its document, GPU and event loop. Each game
             // owns a fresh Wii scheduler and process-global game state.
             auto* window = aurora_get_window();
+            home.startSession();
             SDL_HideWindow(window);
-            const int result = disc::runSession(executable, root + "/files", [] {
+            std::vector<SDL_Event> controllerChanges;
+            const int result = disc::runSession(executable, root + "/files", [&] {
+                // Aurora blocks in SDL_WaitEvent when hidden. Poll without waiting so
+                // the child can exit even when the launcher receives no window input.
                 SDL_Event event;
-                while (SDL_PollEvent(&event)) {} // drain stale input while hidden
+                while (SDL_PollEvent(&event)) {
+                    if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED ||
+                        event.type == SDL_EVENT_GAMEPAD_REMAPPED)
+                        controllerChanges.push_back(event);
+                }
             });
             if (result == 0) break;
+            home.resetInput();
             fe10_settings_load();
             error = disc::installed(root);
-            if (result != fe10_return_to_launcher)
-                error = "The game could not start or ended unexpectedly. Check the game log.";
             std::fprintf(stderr, "fe10: back at launcher (game exit %d)\n", result);
             home.show(!root.empty(), error);
+            if (result != fe10_return_to_launcher) home.showSessionFailure();
             SDL_ShowWindow(window);
             SDL_RaiseWindow(window);
+            // Replay device changes through Aurora after restoring the launcher.
+            for (auto& event : controllerChanges) SDL_PushEvent(&event);
         }
         if (action == Action::Image || action == Action::Folder) {
             if (!choose(home, action == Action::Folder, exeDir, root)) break;

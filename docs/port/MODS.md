@@ -329,24 +329,31 @@ action `rewind`) or the map menu entry "Rewind". Details and tests: [REWIND.md](
 
 ## Cloud saves (item 16, 2026-11-19)
 
-`port/rvl-extra/cloud.cpp`, settings.ini `cloud.saves = off | icloud` (default off). Since
-2026-11-28 there is no menu entry any more; the code and the settings key still work when set
-by hand in settings.ini (iCloud needs an app signed with an iCloud entitlement, see IOS.md).
+`port/rvl-extra/cloud.cpp` uses `cloud.saves = off | icloud` (default off) in
+`settings.ini`. On desktop, open **Settings → Cloud** in the launcher or **Cloud** in
+the in-game settings. Changes apply when the next game session starts. Browsing local
+saves in the launcher does not start synchronization. Windows has no built-in iCloud
+provider. The existing `FE10_CLOUD_DIR` directory override works on both platforms.
+The macOS iCloud provider requires the configured container to be present in iCloud Drive.
+See [iCloud setup](IOS.md#icloud-save-sync) for the signed app and container configuration.
 The NAND data folder's files (`FE10_US.dat`, `banner.bin`) are mirrored
 to the iCloud container's `Documents/Saves`:
 
-- at the first NAND use (game start) and when the switch is turned on: cloud files newer than
+- at the first game NAND use: cloud files newer than
   the local ones (modification time) replace them, the local file goes to `backup/<name>.<mtime>`
-  first; local files the cloud does not have (or has older) go up;
+  first. If backup fails, the local file stays in place. Local files the cloud does not have (or has older) go up;
 - after the game closes a save file it wrote (`NANDClose`, mode not read-only): copy up
   (temporary name + rename, same modification time).
 
-Last save wins; conflicting saves from two devices survive in `backup/`. Folder: iOS = the
-app's container (needs signing with iCloud, [IOS.md](IOS.md) "iCloud"), Mac =
+The iOS build uses the app's container (see [iCloud setup](IOS.md#icloud-save-sync)). The macOS path is
 `~/Library/Mobile Documents/<container with ~>/Documents/Saves`, tests = `$FE10_CLOUD_DIR`.
 Runs with `FE10_NAND_TEMPLATE` never sync unless `FE10_CLOUD_DIR` is set. Tested on the Mac
 with a scratch folder: first run pushes the template saves, a Battle Save is pushed after its
 `NANDClose`, a second run with newer cloud files pulls them and keeps the old ones in backup/.
+On 2026-12-14, the macOS ARM64 launcher saved the Cloud setting and opened its Saves
+screen without copying the scratch mirror. The Rev 0 game then pulled the fixture at
+startup, and the in-game Cloud page reported the session status. This used a local folder
+override. The signed iCloud provider still needs verification.
 
 ## Input (items 13, 14, 11)
 
