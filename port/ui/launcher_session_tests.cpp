@@ -232,7 +232,8 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("music-more");
                 break;
             case 5:
-                require(contains("manager-content", "40%") && fe10_setting_int("audio.volume", -1) == 40,
+                require(contains("manager-content", "5%") && fe10_setting_int("launcher.music_volume", -1) == 5 &&
+                        fe10_setting_int("audio.volume", -1) == 40,
                         "Launcher music did not change independently.");
                 click("audio-toggle");
                 break;
@@ -291,7 +292,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 checkHome();
                 require(!visible("setup") && visible("mods"), "Unexpected installed-game actions.");
                 require(!visible("custom-logo") && fe10_setting_bool("launcher.mute", 0) &&
-                        fe10_setting_int("launcher.music_volume", -1) == 40,
+                        fe10_setting_int("launcher.music_volume", -1) == 5,
                         "Appearance changes did not survive reopening the launcher.");
                 click("settings");
                 break;

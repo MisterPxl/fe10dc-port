@@ -17,6 +17,7 @@
 #include "save_manager.hpp"
 #include <future>
 #include <chrono>
+#include <optional>
 #include <aurora/gfx.h>
 
 #include <aurora/aurora.h>
@@ -74,7 +75,7 @@ class Launcher final : public Rml::EventListener {
     const std::string& root;
     bool direct = false;
     bool launching = false;
-    std::string artRoot;
+    std::optional<std::string> artRoot; // Unset until the first loadArt().
     uint64_t toastUntil = 0;
     struct SettingsFocus {
         int page = -1;
@@ -429,7 +430,7 @@ class Launcher final : public Rml::EventListener {
             info += "<br/>" + Rml::StringUtilities::EncodeRml(mismatch);
         get("game-location")->SetInnerRML(info);
         cache = shaderCache();
-        get("cache-size")->SetInnerRML(cacheLabel(cache));
+        get("cache-size")->SetInnerRML("<span>" + cacheLabel(cache) + "</span>");
         renderDirect();
     }
 
@@ -658,12 +659,12 @@ public:
         refreshArt();
         get("general")->SetInnerRML(
             "<div class='location' id='game-location'></div>"
-            + buttonMarkup("change-disc", "option", "<div class='label'>Change game image or folder</div>")
-            + buttonMarkup("recheck", "option", "<div class='label'>Recheck installation</div>")
-            + buttonMarkup("folders", "option", "<div class='label'>Open folder</div>")
-            + buttonMarkup("cache", "option", "<div class='label'>Clear shader cache</div>"
+            + buttonMarkup("change-disc", "option", "<div class='label'><span>Change game image or folder</span></div>")
+            + buttonMarkup("recheck", "option", "<div class='label'><span>Recheck installation</span></div>")
+            + buttonMarkup("folders", "option", "<div class='label'><span>Open folder</span></div>")
+            + buttonMarkup("cache", "option", "<div class='label'><span>Clear shader cache</span></div>"
                                               "<div class='choice' id='cache-size'></div>")
-            + buttonMarkup("direct", "option", "<div class='label'>Direct launch</div><div class='choice'>" +
+            + buttonMarkup("direct", "option", "<div class='label'><span>Direct launch</span></div><div class='choice'>" +
                 adjustmentArrow(-1, "arrow previous") + "<div class='value' id='direct-value'></div>" +
                 adjustmentArrow(1, "arrow") + "</div>"));
         buttons.push_back({get("change-disc"), Action::ChangeDisc});

@@ -134,7 +134,8 @@ std::string LauncherArt::label(const std::string& text, int height) {
     auto key = "fe10ui://label-" + text;
     std::replace(key.begin(), key.end(), ' ', '_');
     auto title = Rml::StringUtilities::EncodeRml(text);
-    if (!images.contains(key) && !compose(key, text)) return title;
+    // RmlUi does not lay out bare text inside a flex box, so text needs an element.
+    if (!images.contains(key) && !compose(key, text)) return "<span>" + title + "</span>";
     auto width = (images.at(key).width * height + 12) / 24;
     return "<img class='ink' alt='" + title + "' src='" + key + "' style='width:" +
            std::to_string(width) + "dp; height:" + std::to_string(height) + "dp;'/>";

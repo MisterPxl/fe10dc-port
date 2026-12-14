@@ -138,7 +138,7 @@ Missing artwork falls back independently. No disc artwork ships in the launcher.
 **Settings → Tools → Appearance** saves launcher preferences immediately. **Reduce
 motion** freezes the panorama and disables cursor motion, panel fades and the Play
 transition. A custom PNG remains still. The F1 overlay also respects reduced motion.
-**Launcher music** defaults to 35% and changes in five-point steps. At 0% the
+**Launcher music** is off by default (0%) and changes in five-point steps. At 0% the
 navigation cues remain audible. **Mute launcher** silences both. These settings use
 `[launcher] reduce_motion`, `music_volume` and `mute`, independently of game audio.
 `launcher_audio.cpp` synthesizes a short original loop and navigation cues, releases

@@ -17,7 +17,7 @@ void applyGameIcon(SDL_Window* window);
 
 struct LauncherPreferences {
     bool reduceMotion = false;
-    int volume = 35;
+    int volume = 0; // Music is opt-in.
     bool muted = false;
 };
 
