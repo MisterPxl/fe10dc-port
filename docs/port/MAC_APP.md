@@ -18,7 +18,7 @@ Radiant Dawn.app/Contents/
   Helpers/dtk                decomp-toolkit, reads the player's disc image on the first start
   Frameworks/*.dylib         SDL3, libpng, zstd, freetype, brotli, abseil (from Homebrew,
                              rewritten to @executable_path/../Frameworks by bundle_dylibs.py)
-  Resources/AppIcon.icns     original icon drawn by make_icon.py (a sword before a rising sun)
+  Resources/AppIcon.icns     launcher portrait from assets/launcher/AppIcon.png
   Resources/LICENSE.txt, THIRD_PARTY.txt
 ```
 

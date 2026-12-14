@@ -115,10 +115,6 @@ tools/port/host_build.sh --aurora "$A" -j "$JOBS"
 
 # --- 5. the app -------------------------------------------------------------------------------------
 echo "== 5. Radiant Dawn.app"
-# the app icon is drawn by make_icon.py (Pillow + numpy): set up build/venv once if needed
-if ! "$ROOT/build/venv/bin/python3" -c "import numpy, PIL" >/dev/null 2>&1 && ! python3 -c "import numpy, PIL" >/dev/null 2>&1; then
-  tools/macos/make_mods.sh --venv-only || echo "note: no Python venv; the app gets the default icon"
-fi
 tools/macos/make_app.sh -o "$OUT"
 echo
 echo "Done. Start \"$OUT/Radiant Dawn.app\" (or move it to /Applications first)."

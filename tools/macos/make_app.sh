@@ -14,7 +14,7 @@
 #   Contents/MacOS/fe10_host      the game
 #   Contents/Helpers/dtk          decomp-toolkit (disc image reader)
 #   Contents/Frameworks/*.dylib   Homebrew libraries (SDL3, libpng, ...), see bundle_dylibs.py
-#   Contents/Resources/AppIcon.icns  original icon drawn by make_icon.py
+#   Contents/Resources/AppIcon.icns  launcher portrait
 #
 # Note: the game binary contains tables generated from YOUR main.dol at build time. The app is
 # for your own use: do not share it.
@@ -62,24 +62,15 @@ cp "$ROOT/LICENSE" "$B/Resources/LICENSE.txt"
 cp "$ROOT/port/ui/RmlUi-LICENSE.txt" "$B/Resources/"
 cp "$HERE/THIRD_PARTY.txt" "$B/Resources/THIRD_PARTY.txt"
 
-# --- icon (drawn by make_icon.py; needs Pillow + numpy, e.g. the venv of make_mods.sh) ----
+# --- icon ------------------------------------------------------------------------------
+ICON="$ROOT/assets/launcher/AppIcon.png"
 ICONSET="$TMP/AppIcon.iconset"
 mkdir -p "$ICONSET"
-PY=""
-for c in "${FE10_ICON_PYTHON:-}" "$ROOT/build/venv/bin/python3" python3; do
-  [[ -n "$c" ]] || continue
-  if "$c" -c "import numpy, PIL" >/dev/null 2>&1; then PY="$c"; break; fi
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$ICON" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) "$ICON" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
-if [[ -n "$PY" ]]; then
-  "$PY" "$HERE/make_icon.py" "$TMP/AppIcon.png"
-  for s in 16 32 128 256 512; do
-    sips -z $s $s "$TMP/AppIcon.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-    sips -z $((s * 2)) $((s * 2)) "$TMP/AppIcon.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-  done
-  iconutil -c icns "$ICONSET" -o "$B/Resources/AppIcon.icns"
-else
-  echo "note: no python3 with Pillow and numpy (run tools/macos/make_mods.sh --venv-only); the app gets the default icon" >&2
-fi
+iconutil -c icns "$ICONSET" -o "$B/Resources/AppIcon.icns"
 
 # --- Info.plist ---------------------------------------------------------------------------
 VERSION="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
