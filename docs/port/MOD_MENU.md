@@ -6,6 +6,29 @@ a controller. The old Dear ImGui window stays available as **Advanced View** (la
 main page; also `settings.ini [menu] style = classic`, and with `FE10_MENU_ONLY` for the old
 screenshot tooling).
 
+## Desktop settings in RmlUi (2026-12-14)
+
+On macOS and Windows, **Mod Settings** uses the launcher theme and fonts in an
+overlay over the game. The existing shortcuts and menu entries all open it. Arrow
+keys move between rows or adjust a value, Confirm opens a page or activates a row,
+and Escape goes back or closes the overlay. Mouse users can click rows, click the
+arrows beside values, and scroll longer pages. The help text follows the selected row.
+
+The game applies changes immediately where supported and writes them to the same
+`settings.ini` as the launcher. Settings that require a restart still display a note.
+The Audio page sets master volume and mute for music, effects and movies during the
+session. **Advanced View** still opens the ImGui settings and debug tools. The
+game-style renderer described below continues to serve iOS and desktop fallback.
+
+On macOS ARM64 with the packaged build and RFEE01 Rev 0, keyboard navigation opened
+Audio, changed volume and mute, closed the overlay, and reopened it with F1. On a
+scratch profile, the on-screen arrows changed a saved 55% to 50% and then 60%, and
+the Back button returned to Mod Settings. Scrolling exposed the last entries,
+including Advanced View, which opened ImGui. A WAV capture contained nonzero samples
+before and after a mute interval with zero samples. The confirmed return action
+produced the launcher return code (42) in a game session. Windows runtime validation
+and controller assignment remain open.
+
 ## Opening it
 
 | Where | How |

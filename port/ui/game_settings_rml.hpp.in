@@ -1,0 +1,5 @@
+#pragma once
+
+namespace fe10::ui {
+constexpr char gameSettingsDocument[] = R"FE10(@FE10_GAME_SETTINGS@)FE10";
+}

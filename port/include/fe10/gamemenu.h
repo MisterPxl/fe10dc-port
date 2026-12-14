@@ -1,9 +1,8 @@
-/* Game-styled mod menu (port/rvl-extra/gamemenu.cpp, docs/port/MOD_MENU.md).
+/* In-game mod settings (port/rvl-extra/gamemenu.cpp, docs/port/MOD_MENU.md).
 
    The menu is a list of pages; a page is a list of rows that the code owning the settings builds
-   fresh every frame (so a row always shows the current value). gamemenu.cpp draws them with the
-   game's own window frame, font and pointer, and moves through them with the port's input
-   actions (D-pad / left stick / arrow keys, Confirm, Cancel) and the mouse. C++ only. */
+   fresh every frame (so a row always shows the current value). The desktop RmlUi view and the
+   game-style fallback share the rows and the port's input actions. C++ only. */
 #ifndef FE10_GAMEMENU_H
 #define FE10_GAMEMENU_H
 

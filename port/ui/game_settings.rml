@@ -1,0 +1,19 @@
+<rml>
+<head>
+    <title>Mod Settings</title>
+    <style>
+@FE10_THEME@
+@FE10_GAME_STYLE@
+    </style>
+</head>
+<body>
+    <div id="settings-scrim">
+        <div id="settings-panel">
+            <div id="settings-title"></div>
+            <div id="settings-rows"></div>
+            <div id="settings-help"></div>
+            <button id="settings-back">Close</button>
+        </div>
+    </div>
+</body>
+</rml>

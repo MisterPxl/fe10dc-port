@@ -56,7 +56,7 @@ size_t ringFill() { return gWr.load(std::memory_order_acquire) - gRd.load(std::m
 
 std::atomic<bool> gStarted{false};
 std::atomic<bool> gFastMute{false};
-float gMaster = 1.0f;
+std::atomic<float> gMaster{1.0f};
 FILE* gWav = nullptr;
 uint32_t gWavBytes = 0;
 bool gDevice = false;
@@ -193,8 +193,9 @@ void produceFrame() {
         snd::mixFrame(buf);
     }
     mixAi(buf);
+    const float master = gMaster.load(std::memory_order_relaxed);
     for (float& v : buf) {
-        v *= gMaster;
+        v *= master;
         v = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
     }
     if (gWav) {
@@ -592,12 +593,18 @@ void mixerThread() {
 }  // namespace
 
 extern "C" {
+void fe10_snd_output_apply_settings(void) {
+    float master;
+    if (const char* v = getenv("FE10_SND_VOLUME")) master = (float)atof(v);
+    else if (fe10_setting_bool("audio.mute", 0)) master = 0.f;
+    else master = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100) / 100.f;
+    gMaster.store(master, std::memory_order_relaxed);
+}
+
 void fe10_snd_output_start(void) {
     if (gStarted.exchange(true)) return;
     if (getenv("FE10_NO_SOUND")) return;
-    if (const char* v = getenv("FE10_SND_VOLUME")) gMaster = (float)atof(v);
-    else if (fe10_setting_bool("audio.mute", 0)) gMaster = 0.f;
-    else gMaster = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100) / 100.f;
+    fe10_snd_output_apply_settings();
     if (const char* w = getenv("FE10_SND_WAV")) {
         gWav = fopen(w, "wb");
         if (gWav) wavHeader(gWav, 0);

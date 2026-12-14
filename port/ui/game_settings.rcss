@@ -1,0 +1,57 @@
+body { background-color: transparent; }
+#settings-scrim {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background-color: #050c16a8;
+}
+#settings-panel {
+    width: 640dp;
+    padding: 18dp 24dp 16dp;
+    border: 1dp #c4a774;
+    border-radius: 6dp;
+    decorator: linear-gradient(to bottom, #193347, #0d1d2c 60%, #091626);
+}
+#settings-title {
+    font-family: display;
+    font-size: 34dp; line-height: 48dp;
+    margin-bottom: 10dp;
+    border-bottom: 1dp #dbb87876;
+}
+#settings-rows {
+    min-height: 82dp; max-height: 365dp; overflow-y: auto;
+    padding: 1dp 8dp 0dp;
+    text-align: left;
+}
+#settings-rows button {
+    height: auto; min-height: 36dp;
+    line-height: 20dp;
+    padding: 5dp 10dp;
+}
+.settings-label { flex: 1; margin-right: 8dp; word-break: break-word; }
+.settings-value { width: 152dp; text-align: center; word-break: break-word; }
+.settings-value.binding { width: 118dp; padding: 3dp; }
+.settings-value.active { border-bottom: 2dp #b98948; }
+.settings-chevron { width: 30dp; text-align: center; }
+.settings-chevron:hover, .binding:hover { background-color: #ae88405a; }
+.settings-option.unavailable { opacity: 0.62; }
+.settings-note {
+    margin: 0dp 10dp 8dp;
+    font-size: 16dp; line-height: 21dp;
+    color: #d5e0e6; word-break: break-word;
+}
+.settings-note.warning { color: #ffceaa; }
+#settings-help {
+    height: 50dp; overflow-y: auto;
+    margin: 7dp 8dp 5dp;
+    padding-top: 6dp;
+    border-top: 1dp #dbb87876;
+    text-align: left;
+    font-size: 16dp; line-height: 21dp;
+    color: #e2edf2; word-break: break-word;
+}
+#settings-back {
+    width: 170dp; height: 35dp;
+    line-height: 35dp; font-size: 17dp;
+    margin: 0dp auto;
+}
+#settings-back:hover { background-color: #ae88405a; }

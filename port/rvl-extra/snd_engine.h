@@ -161,6 +161,7 @@ void mixFrame(float* out /* kFrame * 2 interleaved */);
 /* snd_output.cpp */
 extern "C" {
 void fe10_snd_output_start(void);
+void fe10_snd_output_apply_settings(void);
 /* AI DMA (THP movie audio): the game's buffer is mixed into the output */
 void fe10_snd_ai_set(uint32_t wiiAddr, uint32_t len);
 void fe10_snd_ai_start(int on);

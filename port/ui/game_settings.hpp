@@ -1,0 +1,20 @@
+#pragma once
+
+#include "fe10/gamemenu.h"
+
+namespace fe10::ui::game_settings {
+
+struct PointerInput {
+    int hover = -1;
+    int clicked = -1;
+    int direction = 0;
+    bool back = false;
+    bool primary = false;
+};
+
+bool open();
+void hide();
+PointerInput takePointerInput();
+void show(int page, const char* title, bool atRoot, const GRows& rows, int selected, bool revealSelection);
+
+} // namespace fe10::ui::game_settings

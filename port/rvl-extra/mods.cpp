@@ -466,7 +466,7 @@ void menu() {
     }
     if (ImGui::Begin("FE10 Mods (F1)", &open)) {
         bool changed = false;
-        if (ImGui::Button("Back to the game-style menu")) fe10_gamemenu_set_classic(0);
+        if (ImGui::Button("Back to Mod Settings")) fe10_gamemenu_set_classic(0);
         ImGui::SameLine();
         ImGui::TextDisabled("Hold Select+Start on a controller, F1 on the keyboard");
         if (header("Graphics")) graphicsMenu(changed);

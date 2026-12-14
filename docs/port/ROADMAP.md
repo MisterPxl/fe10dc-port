@@ -69,7 +69,7 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 - [~] **Background Shader Precompilation**:
   - Aurora queues cached or bundled descriptors at startup and the launcher shows the remaining job count without delaying Play. The packaged Windows launch uses a per-profile cache and can be rebuilt with or without a descriptor seed. The [packaged Metal comparison](MAC_APP.md#cold-pipeline-precompilation) covers 15 descriptors. Run the [same comparison on D3D12](WINDOWS.md#phase-2-launcher-validation-still-required).
 - [~] **Unified Settings Menu**:
-  - [Prelaunch settings](MAC_APP.md#prelaunch-settings) cover Graphics, Audio, Speed, Gameplay, Map, Rewind and Textures using the same `settings.ini` as the game. Saves has a separate launcher screen. Controls, Cloud and the in-game RmlUi migration remain open.
+  - [Prelaunch settings](MAC_APP.md#prelaunch-settings) and [in-game RmlUi settings](MOD_MENU.md#desktop-settings-in-rmlui-2026-12-14) use the same `settings.ini`. In-game volume and mute apply live. The desktop overlay passed keyboard and mouse checks on macOS ARM64. Verify the overlay on Windows. The launcher has a separate Saves screen. Controller assignment and Cloud remain open.
   - Keep ImGui available as an optional developer/debug overlay (`F12` / debug flag).
 
 ### M2.3 — Polished Mod Manager UI & Crash UX

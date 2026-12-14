@@ -18,6 +18,10 @@
    settings. */
 #include "fe10/gamemenu.h"
 #ifdef FE10_PRELAUNCH
+#include "game_settings.hpp"
+#include "snd_engine.h"
+#endif
+#ifdef FE10_PRELAUNCH
 #include "fe10/prelaunch.hpp"
 #endif
 #include "fe10/input.h"
@@ -565,6 +569,7 @@ void rowsSpeed(GRows& r) {
 }
 void rowsMain(GRows& r);
 #ifdef FE10_PRELAUNCH
+void rowsAudio(GRows& r);
 void rowsLauncher(GRows& r);
 #endif
 void rowsControls(GRows& r);
@@ -583,11 +588,15 @@ const Page kPages[] = {
     {"Touch", fe10_rows_touch},
     {"Saves", fe10_rows_saves},
 #ifdef FE10_PRELAUNCH
+    {"Audio", rowsAudio},
     {"Return to launcher", rowsLauncher},
 #endif
 };
 constexpr int kNumPages = sizeof kPages / sizeof kPages[0];
 enum { P_MAIN = 0, P_BINDINGS = 10, P_SAVES = 12 };
+#ifdef FE10_PRELAUNCH
+constexpr int P_AUDIO = kNumPages - 2;
+#endif
 
 int gPage;
 int gSel[kNumPages];
@@ -610,6 +619,31 @@ void go(int page) {
     sound("SFX_SYS_SELECT1");
 }
 #ifdef FE10_PRELAUNCH
+void rowsAudio(GRows& r) {
+    std::vector<std::string> values, labels;
+    const int volume = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100);
+    int current = 0;
+    for (int step = 0; step <= 100; ++step) {
+        if (step % 10 == 0 || step == volume) {
+            if (step == volume) current = (int)values.size();
+            values.push_back(std::to_string(step));
+            labels.push_back(values.back() + "%");
+        }
+    }
+    auto applyLive = [&r](GRow row) {
+        row.set = [set = std::move(row.set)](int value) {
+            set(value);
+            fe10_snd_output_apply_settings();
+        };
+        r.push_back(std::move(row));
+    };
+    auto master = grow_choice("Master volume", "audio.volume", std::move(values), std::move(labels),
+                              "Adjust music, effects, and dialogue together.", "100");
+    master.cur = current;
+    applyLive(std::move(master));
+    applyLive(grow_toggle("Mute audio", "audio.mute", "Silence the game and keep your master volume setting."));
+}
+
 void rowsLauncher(GRows& r) {
     r.push_back(grow_info("Unsaved progress will be lost.", true));
     r.push_back(grow_action("Keep playing", [] { fe10_mods_menu_toggle(); }));
@@ -626,6 +660,9 @@ void rowsMain(GRows& r) {
         r.push_back(s);
     };
     sec(1, "Resolution, aspect ratio, anti-aliasing, VSync, battle models on the map.");
+#ifdef FE10_PRELAUNCH
+    sec(P_AUDIO, "Master volume and mute.");
+#endif
     sec(2, "HD textures per category and the button icons.");
     sec(3, "Installed mods and their variants (fonts, battle models, ...).");
     sec(4, "Turbo button and the speed of battles, enemy phases and windows.");
@@ -648,7 +685,7 @@ void rowsMain(GRows& r) {
     r.push_back(grow_action("Advanced View", [] {
         gClassic = true;
         sound("SFX_SYS_SELECT1");
-    }, "The complete settings window for mouse and keyboard (every option on one page)."));
+    }, "Open the ImGui settings and debug tools."));
 }
 
 void rowsControls(GRows& r) {
@@ -765,18 +802,18 @@ struct Layout {
     float sc, rowH, helpY;
 };
 
-void drawAndHandle(bool drawUi) {
+GRows buildRows(int& selected) {
     GRows rows;
     kPages[gPage].build(rows);
     if (rows.empty()) rows.push_back(grow_info("(nothing here)"));
-    int& sel = gSel[gPage];
-    if (sel < 0 || sel >= (int)rows.size() || !selectable(rows[sel])) sel = firstSel(rows);
+    if (selected < 0 || selected >= (int)rows.size() || !selectable(rows[selected])) selected = firstSel(rows);
+    return rows;
+}
 
-    /* ---- input: actions with auto-repeat for the directions ---- */
+/* Both renderers use the game's input actions and directional repeat. */
+bool handleKeys(GRows& rows, int& sel, bool mouseClick) {
     uint32_t now = fe10_input_actions();
     if (gAnim == 0) gPrev = now;   /* whatever opened the menu is not a press inside it */
-    ImGuiIO& io = ImGui::GetIO();
-    bool mouseClick = io.MouseDown[0] || io.MouseReleased[0];
     int dir = 0;
     {
         static const int kDirs[4] = {FE10_ACT_UP, FE10_ACT_DOWN, FE10_ACT_LEFT, FE10_ACT_RIGHT};
@@ -792,7 +829,6 @@ void drawAndHandle(bool drawUi) {
         if (held < 0) gRepeatAct = -1;
     }
     int oldSel = sel;
-    int oldPage = gPage;
     if (dir == FE10_ACT_UP + 1) sel = step(rows, sel, -1);
     else if (dir == FE10_ACT_DOWN + 1) sel = step(rows, sel, 1);
     else if (dir == FE10_ACT_LEFT + 1 || dir == FE10_ACT_RIGHT + 1) {
@@ -802,6 +838,55 @@ void drawAndHandle(bool drawUi) {
     else if (edge(now, FE10_ACT_CONFIRM) && !mouseClick) activate(rows[sel]);
     if (sel != oldSel) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
     gPrev = now;
+    return sel != oldSel;
+}
+
+#ifdef FE10_PRELAUNCH
+void rmlFrame() {
+    namespace view = fe10::ui::game_settings;
+    const int oldPage = gPage;
+    int& sel = gSel[oldPage];
+    auto rows = buildRows(sel);
+    auto pointer = view::takePointerInput();
+    const bool reveal = handleKeys(rows, sel, pointer.primary);
+    if (gPage == oldPage && fe10_mods_menu_open() && !gClassic) {
+        if (pointer.back) {
+            back();
+        } else {
+            const int hit = pointer.clicked >= 0 ? pointer.clicked : pointer.hover;
+            if (hit >= 0 && hit < (int)rows.size() && selectable(rows[hit])) {
+                if (hit != sel) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
+                sel = hit;
+                if (pointer.clicked >= 0) {
+                    auto& row = rows[sel];
+                    if (row.enabled && pointer.direction && row.kind == GRow::Binding) {
+                        if (row.set) row.set(pointer.direction < 0 ? 0 : 1);
+                        sound("SFX_SYS_SELECT1");
+                    } else if (pointer.direction && (row.kind == GRow::Choice || row.kind == GRow::Toggle)) {
+                        if (change(row, pointer.direction)) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
+                    } else {
+                        activate(row);
+                    }
+                }
+            }
+        }
+    }
+    if (!fe10_mods_menu_open() || gClassic) {
+        view::hide();
+        return;
+    }
+    int& selected = gSel[gPage];
+    if (gPage != oldPage) rows = buildRows(selected);
+    view::show(gPage, kPages[gPage].title, gStack.empty(), rows, selected, reveal);
+}
+#endif
+
+void drawAndHandle(bool drawUi) {
+    int oldPage = gPage;
+    int& sel = gSel[gPage];
+    auto rows = buildRows(sel);
+    ImGuiIO& io = ImGui::GetIO();
+    handleKeys(rows, sel, io.MouseDown[0] || io.MouseReleased[0]);
     if (gPage != oldPage || !fe10_mods_menu_open() || gClassic) return;   /* drawn next frame */
 
     /* ---- layout ---- */
@@ -1276,10 +1361,21 @@ void fe10_gamemenu_frame(int drawUi) {
         }
         sPrevMinus = m;
     }
+#ifdef FE10_PRELAUNCH
+    namespace view = fe10::ui::game_settings;
+    if (!open || gClassic) view::hide();
+#endif
     if (!open || gClassic) return;
-    if (drawUi && (!gArt.loaded || gArt.sig != texSignature())) loadArt();
-    if (!gArt.loaded) return;   /* no ImGui frame yet */
-    drawAndHandle(drawUi != 0);
+#ifdef FE10_PRELAUNCH
+    if (view::open()) {
+        rmlFrame();
+    } else
+#endif
+    {
+        if (drawUi && (!gArt.loaded || gArt.sig != texSignature())) loadArt();
+        if (!gArt.loaded) return;   /* no ImGui frame yet */
+        drawAndHandle(drawUi != 0);
+    }
     if (getenv("FE10_TRACE_MENU")) {
         static int lastPage = -1, lastSel = -1;
         if (gPage != lastPage || gSel[gPage] != lastSel) {
