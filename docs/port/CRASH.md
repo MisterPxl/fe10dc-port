@@ -57,6 +57,20 @@ An injected abort at frame 450 exited with code 134. The launcher reopened on th
 report, and the log viewer showed the crash after paging back from the end. Launcher tests
 also cover report ordering, missing new reports, escaped text and the log size limit.
 
+### Automated launcher session test
+
+The graphics CI job runs `fe10_launcher_session` on macOS and Windows. It drives the
+launcher RmlUi document with SDL's dummy video driver and launches a fixture process
+through the regular Play subprocess path. The fixture returns to the launcher, fails
+with a new report, fails with only a log, then exits normally. The test checks restored
+window visibility, reloaded settings, fresh report selection, log access and clean exit.
+It uses only a temporary profile and an empty game folder.
+
+```sh
+cmake --build build/ci-gfx --target fe10_launcher_session_tests
+ctest --test-dir build/ci-gfx --output-on-failure --no-tests=error -R '^fe10_launcher_session$'
+```
+
 No emergency save of the running state: running game code (the suspend-save writer) inside a
 fault handler on possibly corrupt state would risk overwriting a good save with a broken one.
 After "Continue" the player can make a Battle Save in a new slot themselves.

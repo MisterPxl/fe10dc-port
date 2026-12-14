@@ -4,6 +4,7 @@
 #include "controllers.hpp"
 #include "diagnostics.hpp"
 #include "prelaunch_rml.hpp"
+#include "launcher_runtime.hpp"
 #include "rml_fonts.hpp"
 #include "settings_draft.hpp"
 #include "disc_progress.hpp"
@@ -638,35 +639,39 @@ struct Selection {
     }
 };
 
-bool frame(Launcher& home) {
+bool frame(Launcher& home, const LauncherRuntime& runtime) {
     home.pollJobs();
     home.pipelines();
-    for (auto* event = aurora_update(); event && event->type != AURORA_NONE; ++event)
+    for (auto* event = runtime.pollEvents(); event && event->type != AURORA_NONE; ++event)
         if (event->type == AURORA_EXIT) return false;
         else if (event->type == AURORA_SDL_EVENT && event->sdl.type == SDL_EVENT_DROP_FILE)
             home.drop(event->sdl.drop.data);
     home.updateControllers();
+    runtime.present();
+    return true;
+}
+
+void presentLauncher() {
     const auto size = aurora_get_window_size();
     aurora::rmlui::set_ui_scale(std::min(size.native_fb_width / 760.f, size.native_fb_height / 680.f));
     if (aurora_begin_frame()) aurora_end_frame();
     SDL_Delay(12);
-    return true;
 }
 
-bool choose(Launcher& home, bool folder, const std::string& exeDir, std::string& root) {
+bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const std::string& exeDir, std::string& root) {
     Selection selection;
     home.show(false, "", "Waiting for your selection...");
     static constexpr SDL_DialogFileFilter filters[] = {
         {"Wii disc images", "wbfs;iso;rvz;wia;ciso;gcz"}, {"All files", "*"}
     };
     if (folder)
-        SDL_ShowOpenFolderDialog(Selection::chosen, &selection, aurora_get_window(), nullptr, false);
+        SDL_ShowOpenFolderDialog(Selection::chosen, &selection, runtime.window, nullptr, false);
     else
-        SDL_ShowOpenFileDialog(Selection::chosen, &selection, aurora_get_window(), filters, 2, nullptr, false);
+        SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, filters, 2, nullptr, false);
 
     bool closing = false;
     while (!selection.done) {
-        if (!frame(home)) closing = true;
+        if (!frame(home, runtime)) closing = true;
     }
     if (closing) return false;
     if (!selection.source.empty()) {
@@ -687,7 +692,7 @@ bool choose(Launcher& home, bool folder, const std::string& exeDir, std::string&
                 shown = value;
                 home.progress(value);
             }
-            if (!frame(home)) closing = true;
+            if (!frame(home, runtime)) closing = true;
         }
         worker.join();
         if (selection.error.empty()) {
@@ -700,30 +705,27 @@ bool choose(Launcher& home, bool folder, const std::string& exeDir, std::string&
 }
 } // namespace
 
-std::string prelaunch(const std::string& exeDir, const std::string& executable) {
-    auto* context = aurora::rmlui::get_context();
-    auto* document = context && loadFonts() ? context->LoadDocumentFromMemory(homeDocument) : nullptr;
-    if (!document) {
-        std::fprintf(stderr, "fe10: could not initialize the launcher document or fonts\n");
-        aurora_shutdown();
-        std::exit(1);
-    }
+Rml::ElementDocument* loadLauncherDocument(Rml::Context& context) {
+    return loadFonts() ? context.LoadDocumentFromMemory(homeDocument) : nullptr;
+}
+
+std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& runtime,
+                        const std::string& exeDir, const std::string& executable) {
     SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, true);
-    SDL_SetWindowTitle(aurora_get_window(), "Radiant Dawn");
-    Launcher home(document);
+    SDL_SetWindowTitle(runtime.window, "Radiant Dawn");
+    Launcher home(&document);
     std::string root;
-    auto error = disc::installed(root);
+    auto error = runtime.installedDisc(root);
     home.show(!root.empty(), error);
-    while (frame(home)) {
+    while (frame(home, runtime)) {
         auto action = home.takeAction(!root.empty());
         if (action == Action::Quit) break;
         if (action == Action::Play && !root.empty()) {
             if (executable.empty()) return root + "/files"; // standalone preview
             // The launcher keeps its document, GPU and event loop. Each game
             // owns a fresh Wii scheduler and process-global game state.
-            auto* window = aurora_get_window();
             home.startSession();
-            SDL_HideWindow(window);
+            SDL_HideWindow(runtime.window);
             std::vector<SDL_Event> controllerChanges;
             const int result = disc::runSession(executable, root + "/files", [&] {
                 // Aurora blocks in SDL_WaitEvent when hidden. Poll without waiting so
@@ -738,17 +740,17 @@ std::string prelaunch(const std::string& exeDir, const std::string& executable) 
             if (result == 0) break;
             home.resetInput();
             fe10_settings_load();
-            error = disc::installed(root);
+            error = runtime.installedDisc(root);
             std::fprintf(stderr, "fe10: back at launcher (game exit %d)\n", result);
             home.show(!root.empty(), error);
             if (result != fe10_return_to_launcher) home.showSessionFailure();
-            SDL_ShowWindow(window);
-            SDL_RaiseWindow(window);
+            SDL_ShowWindow(runtime.window);
+            SDL_RaiseWindow(runtime.window);
             // Replay device changes through Aurora after restoring the launcher.
             for (auto& event : controllerChanges) SDL_PushEvent(&event);
         }
         if (action == Action::Image || action == Action::Folder) {
-            if (!choose(home, action == Action::Folder, exeDir, root)) break;
+            if (!choose(home, runtime, action == Action::Folder, exeDir, root)) break;
         }
     }
     while (home.pollJobs()) {
@@ -756,5 +758,22 @@ std::string prelaunch(const std::string& exeDir, const std::string& executable) 
         SDL_Delay(12);
     }
     return {};
+}
+
+std::string prelaunch(const std::string& exeDir, const std::string& executable) {
+    auto* context = aurora::rmlui::get_context();
+    auto* document = context ? loadLauncherDocument(*context) : nullptr;
+    if (!document) {
+        std::fprintf(stderr, "fe10: could not initialize the launcher document or fonts\n");
+        aurora_shutdown();
+        std::exit(1);
+    }
+    const LauncherRuntime runtime{
+        .window = aurora_get_window(),
+        .installedDisc = disc::installed,
+        .pollEvents = aurora_update,
+        .present = presentLauncher,
+    };
+    return runLauncher(*document, runtime, exeDir, executable);
 }
 } // namespace fe10::ui

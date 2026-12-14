@@ -102,9 +102,9 @@ jobs:
         run: |
           B="build/ci-${{ inputs.variant }}"
           targets="fe10_game_all fe10_host_rt fe10_host_sdk"
-          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_launcher_tests fe10_mod_install_tests fe10_save_manager_tests"; fi
+          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_launcher_tests fe10_launcher_session_tests fe10_mod_install_tests fe10_save_manager_tests"; fi
           ninja -C "$B" -k 0 $targets
-      - name: Test launcher settings, mods, saves and disc progress without a game
+      - name: Test launcher sessions, settings, mods and saves without a game
         if: inputs.variant == 'gfx'
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
@@ -112,6 +112,7 @@ jobs:
             export PATH="$PWD/build/ci-deps/dawn_prebuilt-src/bin:$PWD/build/ci-deps/sdl3_prebuilt-src/bin:$PWD/build/ci-deps/png-build:$PWD/build/ci-deps/zlib-build:$PWD/build/ci-gfx/aurora/extern:$PATH"
           fi
           build/ci-gfx/fe10_launcher_tests
+          ctest --test-dir build/ci-gfx --output-on-failure --no-tests=error -R '^fe10_launcher_session$'
           build/ci-gfx/fe10_mod_install_tests
           build/ci-gfx/fe10_save_manager_tests
       - name: Upload build log on failure
