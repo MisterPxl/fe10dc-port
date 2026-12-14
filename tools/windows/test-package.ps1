@@ -23,6 +23,9 @@ Directory containing LLVM-MinGW. With -Build, defaults to discovery via PATH.
 
 .PARAMETER DtkExe
 Disc tool used and bundled by -Build. Defaults to build\tools\dtk.exe.
+
+.PARAMETER PipelineCache
+With -Build, a pipeline_cache.db captured on this machine to bundle as the shader seed.
 #>
 [CmdletBinding()]
 param(
@@ -30,7 +33,8 @@ param(
     [switch]$Build,
     [string]$Disc = "",
     [string]$LlvmBin = "",
-    [string]$DtkExe = ""
+    [string]$DtkExe = "",
+    [string]$PipelineCache = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,6 +49,7 @@ if (-not [System.IO.Path]::IsPathRooted($PackageDir)) {
 
 if ($Build) {
     if ($Disc) { $Disc = (Resolve-Path -LiteralPath $Disc).Path }
+    if ($PipelineCache) { $PipelineCache = (Resolve-Path -LiteralPath $PipelineCache).Path }
     if ($LlvmBin) { $LlvmBin = (Resolve-Path -LiteralPath $LlvmBin).Path }
     if ($DtkExe) {
         $DtkExe = (Resolve-Path -LiteralPath $DtkExe).Path
@@ -52,7 +57,7 @@ if ($Build) {
         $DtkExe = Join-Path $repoDir "build\tools\dtk.exe"
     }
     & (Join-Path $PSScriptRoot "build.ps1") -Disc $Disc -LlvmBin $LlvmBin -Dtk $DtkExe
-    & (Join-Path $PSScriptRoot "package.ps1") -OutDir $PackageDir -LlvmBin $LlvmBin -DtkExe $DtkExe
+    & (Join-Path $PSScriptRoot "package.ps1") -OutDir $PackageDir -LlvmBin $LlvmBin -DtkExe $DtkExe -PipelineCache $PipelineCache
 }
 
 $launcherExe = Join-Path $PackageDir "fe10_host.exe"

@@ -539,6 +539,23 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
   file; a restart gave the uses back. Fixed and checked: two rewinds leave 2 in `rewind_uses.txt`, 1 before.
 - [ ] **macOS regression check**: verify `tools/macos/build.sh` and `tools/port/ppcheck.py` remain 100% green before opening an upstream PR to `Cenzo239/fe10dc-port`.
 
+### Models popping in on a new profile
+
+Aurora skips a draw until its pipeline is compiled, so the first battle on an empty
+cache shows models appearing piece by piece. `0008-parallel-pipeline-workers.patch`
+compiles on half the logical CPUs (at most 8) on Windows. Other platforms keep one
+thread until it is tested there. Measured on 2026-12-14 with D3D12, a Ryzen 7 9800X3D,
+an RX 9070 XT, 640x480 offscreen, fast forward and the intro loop without input:
+
+| Cache | 1 thread | 8 threads |
+| --- | --- | --- |
+| Empty, 215 pipelines | queue busy for about 7 s, peak 108 in the samples | drained between most samples, peak 48 |
+| Seed of 5,537 descriptors | 2,728 compiled after 42 s | all compiled within 17 s |
+
+The test profile starts empty each time. Pass `-PipelineCache` to `test-package.ps1 -Build`
+or `package.ps1` to bundle a seed. An existing `deps\aurora` with `.fe10-patched` is not
+patched again: delete that marker before building to pick up a new patch.
+
 ### Phase 2 launcher validation still required
 
 Run the existing package with a fresh profile and a Windows-only runtime PATH.
