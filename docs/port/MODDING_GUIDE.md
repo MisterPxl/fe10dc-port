@@ -39,6 +39,13 @@ code and the format documents allow, not tested recipes.
   own output; neither is a data editor.) A package could carry a rebuilt file under `files/`,
   and a C++ tool could patch the bytes in memory with `fe10::vfs::add_buffer()`, but nothing
   produces the bytes. Several fields are still unknown (fe10data.md, "Open questions").
+- **Runtime edits by script.** A script mod ([SCRIPTING.md](SCRIPTING.md)) can now change a
+  list of numeric fields of the person, job and item tables in memory (`fe10.data` `set`),
+  and a few unit fields, as the game runs, without a writer for `FE10Data.cms`. Limits: the
+  change lives in memory only (nothing on disc changes, and it ends with the game), it is not
+  checked against the game's own computations in long play, saves keep nothing of it, and
+  only the listed fields are writable (skills, terrain, text and the other tables are not).
+  [`mods/growth_randomizer/`](../../mods/growth_randomizer/README.md) is a worked example.
 - Switches for some rules (level-ups, speed, danger zone) are port settings, not mods; see
   MODS.md.
 

@@ -7,7 +7,7 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 
 Status: the script runtime, the five generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`) and the Fire Emblem services (`fe10.data`,
-`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle`; all 1.0 except `fe10.data`
+`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`); all 1.0 except `fe10.data`
 1.1 and `fe10.units` 1.2) are implemented in `port/mods/luau_runtime.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_services.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
@@ -61,6 +61,15 @@ my-mod/
    removed, none of its callbacks runs again and its VM is closed. Other mods and the game
    continue. Files the game had already loaded from a buffer keep that data until they are
    opened again. Settings already stored and files already in `storage` stay.
+
+**Order between mods.** Every kind of callback (`on_update`, the watchers, `on_talk`,
+`on_levelup_gain`, `on_forecast`) runs mod by mod in start order, that is the lowest-priority
+mod first, and in registration order inside a mod. A mod that wants to see the changes of
+another mod must therefore have a **higher** priority (it runs later in each frame, so it
+sees what the earlier mod did in that frame), or read state in a later frame. Changes made
+by several mods to the same value are applied in that order and the last one stays. In
+`on_levelup_gain` and `on_forecast` each handler sees the result of the previous ones. Ask the
+user to put such a mod higher in the Mods screen, or use `load_order` in `mod.json`.
 
 Setting changes made with `config.set` are written to `settings.ini` at the end of start, about
 every 120 frames and at a clean quit. A crash can lose the last two seconds of changes.
@@ -154,6 +163,15 @@ return { name = "rules", double = util.double }
 
 ## Modules
 
+A worked reference: [`mods/growth_randomizer/`](../../mods/growth_randomizer/README.md) is
+a script mod written from this document alone and run in a game session. It uses manifest
+settings, `data.get` and `data.set`, `storage`, `require("./prng")` and one `on_update`. It
+shows a larger mod than `mods/template_mod/`, the minimal starting point. Its own README states
+what was tested (seed 12345, spread 20, keep_total on: 187 of 461 person records changed,
+every growth within 20 and 0 to 255, every sum kept, 0 mismatches on the other fields
+against `tools/formats/fe10data.py`; the same seed twice gave the same result; the pass took
+about 4 ms) and what was not.
+
 Every function below is called with a dot (`log.info("x")`), not a colon. A wrong argument
 type raises an argument error from the Luau library. Strings given to the port cannot hold
 a NUL byte (error: "the string contains a NUL byte"). When a service refuses a call, the
@@ -233,6 +251,8 @@ anything the user should change.
   be finite.
 - Declaring the same name again with the same type replaces the default. With another type it
   is refused.
+- A stored value that is outside a manifest setting's `min`, `max` or `options` reads as the
+  default, silently: nothing is logged and the file is not corrected.
 - The returned value is the stored one when `settings.ini` holds a value that parses as the
   type, else the default. Booleans in the file may be `on`, `true`, `1`, `yes` or `off`,
   `false`, `0`, `no`. Declaring does not write anything.
@@ -282,6 +302,10 @@ the boundary as `buffer` values.
   bytes, not a parser. See [MODDING_GUIDE.md](MODDING_GUIDE.md) for what is known.
 
 ### fe10.storage
+
+Reading gives a `buffer`. To get text: `buffer.readstring(b, 0, buffer.len(b))` (or
+`buffer.tostring(b)`; both exist in Luau 0.750). `vfs.read` and `vfs.resource` give buffers
+the same way. `storage.write` and `vfs.add_buffer` accept a string directly.
 
 Files the mod keeps between sessions, in `<user dir>/mod-data/<folder>/<name>`. They are not
 tied to a save slot and not part of the console-compatible save file.
@@ -363,6 +387,10 @@ Fields per table (numbers, then strings):
 
 `prev_job`, `next_job` and `alt_job` give the ID of the other job (`"JID_..."`); `skill_n`
 gives the skill's ID. The record counts are those of the verified run.
+
+The record counts in the table (461, 171, 296) are what the verified `FE10Data.cms` held, not
+a guarantee of the API: always use `data.count`. The number of person records that carry
+growths is data-dependent too.
 
 Evidence and limits (2026-12-14, macOS ARM64, RFEE01 Rev 0, one fast-forward session): a
 script logged every record of the three tables after the game loaded them, and the values
@@ -479,6 +507,7 @@ reading the state does not change it.
 | Function | Behaviour |
 |---|---|
 | `battle.on_levelup_gain(callback: (roll: LevelupRoll) -> number?)` | Registers a function that can replace the gain of one stat in a level-up. |
+| `battle.on_forecast(callback: (info: Forecast) -> ForecastChange?)` | Registers a function that can change the numbers of a strike before they are used. |
 
 When the game decides the gain of one stat at a level-up, the port first computes its own
 result (the original rule, or the rule chosen in `settings.ini` under `[rules] levelups`),
@@ -502,6 +531,33 @@ or without handlers.
   and every other formula are not reachable.
 - Verification: only with the port's self-test (`FE10_SCRIPT_SELFTEST=1`, where the host calls
   the hook with fixed arguments). Not verified in a real battle level-up.
+
+**`on_forecast`.** The hook sits at the end of the game function that prepares the numbers of
+one strike. That function runs for the preview window (twice), at the start of a battle and
+before every exchange, so **a handler is called several times per battle and must be
+idempotent**: derive its result from the numbers it is given and never accumulate.
+
+- The callback receives `{ attacker = side, defender = side }`. `attacker` is the striking side
+  of that call. A side is `{ unit, attack, defense, speed, hit, avoid, hit_rate, crit,
+  crit_avoid, crit_rate }`: `unit` is the unit number (as in `fe10.units`, absent when it
+  cannot be resolved) and the rest are signed 16-bit numbers. `speed` comes from its formula
+  only and is not independently confirmed. The number of strikes and the damage are not
+  available (the damage is computed later, per exchange).
+- It may return `{ attacker = {...}, defender = {...} }` with whole-number replacements from
+  -32768 to 32767 for any of the nine fields. The changes are applied only if the handler
+  returns without error. A key that is not a field, or a value that is not such a number, is
+  ignored, with one warning in the log per mod and name.
+- The game's roll reads `hit_rate` and `crit_rate` directly. Changing `hit`, `avoid`, `crit`
+  or `crit_avoid` does **not** recompute the rates: set the rates to change the odds.
+- Handlers run in mod start order and registration order; each sees the changes of the
+  previous ones. 250 ms each; a handler that raises stops its mod and its changes are not
+  applied. At most 64 per mod.
+- Evidence (2026-12-15, macOS ARM64, Rev 0, battles reached by scripted input): 13 forecast
+  calls were logged; in one battle the 20 values the script saw (9 stats and the unit, both
+  sides) equalled the port's state dump (0 mismatches). A handler forcing `hit_rate = 100`
+  and `crit_rate = 0` showed in the dump (from 90 and 9), the defender was untouched, and the
+  battle ran to its end. The outcomes of the runs were the same, so an effect on an outcome
+  was not shown. A handler failing mid-battle was not run.
 
 ## Examples
 
@@ -705,6 +761,11 @@ signed byte) raises an error and stops the mod.
 
 ## Open points
 
+- Battle: `on_forecast` exists (the numbers of a strike, see `fe10.battle`). Still missing:
+  the number of strikes, damage, EXP formulas, the weapon triangle, skill activation hooks,
+  unit spawn, `.cmb` event script hooks, map writes, random draws, per-save-slot data, texture
+  and UI services. `game.on_phase` and `battle.on_levelup_gain` have never fired in a real
+  session; units with `side = 1` have now been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the

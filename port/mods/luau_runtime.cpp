@@ -28,6 +28,7 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -40,6 +41,7 @@ constexpr size_t memoryLimit = size_t(64) << 20;
 constexpr size_t sourceLimit = size_t(4) << 20;
 constexpr milliseconds startBudget{5000}, callbackBudget{250};
 constexpr size_t maxCallbacks = 64;
+constexpr size_t maxWarned = 32;
 constexpr double maxInteger = 9007199254740992.0; // 2^53: every integer below is exact in a number
 
 struct Vm {
@@ -49,7 +51,8 @@ struct Vm {
     Clock::time_point deadline{};
     bool timed = false, expired = false;
     unsigned ticks = 0;
-    std::vector<int> updates, shutdowns, levelups, chapters, turns, phases, talks; // lua_ref of the registered callbacks
+    std::vector<int> updates, shutdowns, levelups, chapters, turns, phases, talks, forecasts; // lua_ref of the callbacks
+    std::set<std::string> warned; // on_forecast keys already reported (at most maxWarned, each cut to 64 bytes)
     const Fe10LogService* log = nullptr;
     const Fe10HostService* host = nullptr;
     const Fe10ConfigService* config = nullptr;
@@ -64,7 +67,7 @@ struct Vm {
 
 std::vector<std::unique_ptr<Vm>> gVms;
 std::thread::id gThread;
-unsigned gGameWatchers, gTalkHandlers; // registered on_chapter/on_turn/on_phase and on_talk handlers
+unsigned gGameWatchers, gTalkHandlers, gForecastHandlers; // registered on_chapter/on_turn/on_phase and on_talk handlers
 unsigned gLevelupHandlers; // handlers ever registered: 0 keeps fe10_scripts_levelup_gain a single branch
 unsigned gFrame;
 
@@ -219,6 +222,11 @@ int l_on_chapter(lua_State* L) { ++gGameWatchers; return add_callback(L, vm_of(L
 int l_on_turn(lua_State* L) { ++gGameWatchers; return add_callback(L, vm_of(L)->turns); }
 int l_on_phase(lua_State* L) { ++gGameWatchers; return add_callback(L, vm_of(L)->phases); }
 int l_on_talk(lua_State* L) { ++gTalkHandlers; return add_callback(L, vm_of(L)->talks); }
+int l_on_forecast(lua_State* L) {
+    add_callback(L, vm_of(L)->forecasts);
+    ++gForecastHandlers;
+    return 0;
+}
 int l_on_levelup_gain(lua_State* L) {
     add_callback(L, vm_of(L)->levelups);
     ++gLevelupHandlers;
@@ -829,6 +837,7 @@ void install_modules(Vm& vm) {
     end_module(L, "fe10.events");
     lua_newtable(L);
     add_function(L, "on_levelup_gain", l_on_levelup_gain);
+    add_function(L, "on_forecast", l_on_forecast);
     end_module(L, "fe10.battle");
     if (vm.map) {
         lua_newtable(L);
@@ -858,6 +867,7 @@ void close(Vm& vm) {
     vm.turns.clear();
     vm.phases.clear();
     vm.talks.clear();
+    vm.forecasts.clear();
 }
 
 // Stops the mod and frees its VM. Only called between calls into the VM.
@@ -980,6 +990,69 @@ void poll_game() {
     }
 }
 
+// Pushes {unit = n|nil, <stat> = number ...} for one combatant.
+void push_combatant(lua_State* L, void* bu) {
+    lua_createtable(L, 0, FE10_FORECAST_FIELDS + 1);
+    const int unit = fe10_fe_forecast_unit(bu);
+    if (unit > 0) {
+        lua_pushnumber(L, unit);
+        lua_setfield(L, -2, "unit");
+    }
+    for (int f = 0; f < FE10_FORECAST_FIELDS; ++f) {
+        int value = 0;
+        if (!fe10_fe_forecast_get(bu, f, &value)) continue;
+        lua_pushnumber(L, value);
+        lua_setfield(L, -2, fe10_fe_forecast_name(f));
+    }
+}
+
+// The returned table of a forecast handler (on top of the stack): applies the known fields.
+void apply_forecast(Vm& vm, lua_State* L, void* bus[2]) {
+    static const char* const sides[2] = {"attacker", "defender"};
+    for (int side = 0; side < 2; ++side) {
+        lua_getfield(L, -1, sides[side]);
+        if (lua_type(L, -1) == LUA_TTABLE) {
+            lua_pushnil(L);
+            while (lua_next(L, -2)) {
+                int field = -1;
+                std::string key = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "<key>";
+                if (lua_type(L, -2) == LUA_TSTRING)
+                    for (int f = 0; f < FE10_FORECAST_FIELDS; ++f)
+                        if (key == fe10_fe_forecast_name(f)) field = f;
+                const bool ok = field >= 0 && lua_type(L, -1) == LUA_TNUMBER &&
+                                fe10_fe_forecast_set(bus[side], field, lua_tonumber(L, -1));
+                // This set lives outside the VM's memory cap: bound what a script can put in it.
+                if (key.size() > 64) key.resize(64);
+                if (!ok && vm.log && vm.warned.size() < maxWarned && vm.warned.insert(key).second)
+                    vm.log->write(&vm.mod, FE10_LOG_WARN, ("on_forecast: ignored '" + key + "' (unknown field, or not an integer in range)").c_str());
+                lua_pop(L, 1);
+            }
+        }
+        lua_pop(L, 1);
+    }
+}
+
+// One mod's forecast handlers in registration order; a handler's changes count when it returns.
+void run_forecast(Vm& vm, void* attacker, void* defender) {
+    void* bus[2] = {attacker, defender};
+    for (size_t i = 0; i < vm.forecasts.size() && vm.L && !vm.mod.failed; ++i) {
+        lua_State* L = vm.L;
+        lua_getref(L, vm.forecasts[i]);
+        lua_createtable(L, 0, 2);
+        push_combatant(L, attacker);
+        lua_setfield(L, -2, "attacker");
+        push_combatant(L, defender);
+        lua_setfield(L, -2, "defender");
+        std::string error;
+        if (!call(vm, L, 1, 1, callbackBudget, error)) {
+            fe10::script::fail(vm.mod, error);
+            return;
+        }
+        if (lua_type(L, -1) == LUA_TTABLE) apply_forecast(vm, L, bus);
+        lua_pop(L, 1);
+    }
+}
+
 // Runs one mod's level-up handlers in registration order; each sees the gain so far.
 void run_levelup(Vm& vm, int growth, int blossom, int level, int stat, int& gain) {
     for (size_t i = 0; i < vm.levelups.size() && vm.L && !vm.mod.failed; ++i) {
@@ -1029,6 +1102,13 @@ void selftest_levelup() {
 } // namespace
 
 extern "C" {
+
+void fe10_scripts_forecast(void* battle, void* attacker, void* defender) {
+    (void)battle;
+    if (!gForecastHandlers || std::this_thread::get_id() != gThread) return;
+    for (auto& vm : gVms)
+        if (vm->L && !vm->forecasts.empty()) guarded(*vm, [&] { run_forecast(*vm, attacker, defender); });
+}
 
 void fe10_scripts_talk(const char* text) {
     if (!gTalkHandlers || !text || std::this_thread::get_id() != gThread) return;

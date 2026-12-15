@@ -27,6 +27,11 @@ int fe10_scripts_levelup_gain(int growth, int blossom, int level, int stat, int 
    the game's message body (NUL-terminated, read up to 4096 bytes), read-only. One branch when no
    handler is registered; nothing from any thread but the script thread. */
 void fe10_scripts_talk(const char* text);
+/* The battle stats of two combatants are final (the tail of fn_800282A0 in game code: forecast
+   preview, battle start and every exchange). `battle`, `attacker` and `defender` are the Battle
+   and two of its BU structs. fe10.battle on_forecast handlers may change the stats; one branch
+   when none is registered, no-op from any thread but the script thread. */
+void fe10_scripts_forecast(void* battle, void* attacker, void* defender);
 
 #ifdef __cplusplus
 }

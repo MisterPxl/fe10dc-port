@@ -103,6 +103,17 @@ typedef struct Fe10RngService {
 } Fe10RngService;
 #define FE10_RNG_SERVICE "fe10.rng"
 
+/* ---- battle stats of a combatant (fn_800282A0's BU), for the fe10.battle forecast hook ----
+   Not a service: accessors the script runtime calls with the BU pointers the game hands to
+   fe10_scripts_forecast. Nine s16 fields of the BU at +0x448..+0x458, named as the game's code
+   uses them (see docs/port/SCRIPTING.md): attack, defense, speed, hit, avoid, hit_rate,
+   crit, crit_avoid, crit_rate. */
+enum { FE10_FORECAST_FIELDS = 9 };
+const char* fe10_fe_forecast_name(int field);                /* NULL outside 0..8 */
+int fe10_fe_forecast_unit(const void* bu);                    /* unit number 1..254, 0 = none or not a Battle BU */
+int fe10_fe_forecast_get(const void* bu, int field, int* out); /* 1 = ok */
+int fe10_fe_forecast_set(void* bu, int field, double value);   /* 1 = written; integer in -32768..32767 only */
+
 #ifdef __cplusplus
 }
 #endif

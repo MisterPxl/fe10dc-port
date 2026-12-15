@@ -243,10 +243,55 @@ export type LevelupRoll = {
 	gain: number,
 }
 
+--- The numbers of one combatant of a strike. Signed 16-bit values.
+export type ForecastSide = {
+	--- Unit number (as in fe10.units); absent when it cannot be resolved.
+	unit: number?,
+	attack: number,
+	defense: number,
+	--- From its formula only; not independently confirmed.
+	speed: number,
+	hit: number,
+	avoid: number,
+	--- The game's roll reads this directly.
+	hit_rate: number,
+	crit: number,
+	crit_avoid: number,
+	--- The game's roll reads this directly.
+	crit_rate: number,
+}
+
+--- What on_forecast handlers are told. attacker is the striking side of that call.
+export type Forecast = {
+	attacker: ForecastSide,
+	defender: ForecastSide,
+}
+
+--- Replacements a handler may return: whole numbers -32768..32767. Changing hit, avoid, crit or crit_avoid does not recompute the rates.
+export type ForecastSideChange = {
+	attack: number?,
+	defense: number?,
+	speed: number?,
+	hit: number?,
+	avoid: number?,
+	hit_rate: number?,
+	crit: number?,
+	crit_avoid: number?,
+	crit_rate: number?,
+}
+
+--- The table an on_forecast handler may return.
+export type ForecastChange = {
+	attacker: ForecastSideChange?,
+	defender: ForecastSideChange?,
+}
+
 --- Battle rules scripts can change.
 export type BattleModule = {
 	--- Registers a handler per stat roll of a level-up. A number result replaces the gain (rounded, clamped 0..3); nil keeps it. At most 64.
 	on_levelup_gain: (callback: (roll: LevelupRoll) -> number?) -> (),
+	--- Registers a handler called several times per battle (preview twice, battle start, each exchange): it must be idempotent. Changes apply only if it returns without error. At most 64.
+	on_forecast: (callback: (info: Forecast) -> ForecastChange?) -> (),
 }
 
 --- Writes its arguments, converted with tostring and joined by tabs, as one info log line.

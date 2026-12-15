@@ -8,7 +8,7 @@ bindings), `port/mods/services_tests.cpp` (unit tests). Mod authors: [SCRIPTING.
 
 Status: the registry, the five generic services, the Fire Emblem services
 (`fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`; `fe10.battle` is a Luau module
-with a host hook, not a service) and the Luau bindings are implemented and compile and link into
+with host hooks (level-up gain, forecast), not a service) and the Luau bindings are implemented and compile and link into
 `fe10_host` on macOS ARM64. The generic service layer has a unit-test suite
 (`fe10_services_tests`, built with the graphics tests); `fe_services.cpp` is not in it,
 because it reads the game's memory (see below). The verification record is in
@@ -212,6 +212,15 @@ Two more callback paths are Luau-only (the service structs did not change; `fe10
   script thread, cuts the text at 4096 bytes, and calls each mod's `on_talk` handlers with
   the text as a Lua string. It is observation only: the return value is ignored and the
   game's text is not changed.
+
+- **Forecast.** `fe10_scripts_forecast(battle, attacker, defender)` is called from a line the
+  port adds to the game's own source (`#if TARGET_PC`, at the end of the function that
+  prepares a strike's numbers; `tools/port/ppcheck.py` reports the unit identical). It is
+  one branch with no handler, and a no-op off the script thread. `fe_services.cpp`
+  (`fe10_fe_forecast_unit`, `_get`, `_set`) accepts only the three BU structs of the game's
+  Battle (address and stride checked), reads and writes 16-bit stat fields at +0x448 and
+  limits writes to integers of -32768 to 32767. The runtime applies a handler's returned
+  changes only when the handler returned without error.
 
 ## Exceptions and the build
 

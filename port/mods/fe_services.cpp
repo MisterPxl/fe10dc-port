@@ -24,6 +24,7 @@ extern uint8_t* lbl_804CB79C; // jobs, 0x11C bytes each
 extern int lbl_804CB7A0;      // item count
 extern uint8_t* lbl_804CB7A4; // items, 0x50 bytes each
 extern uint16_t lbl_804CB5D0[3]; // game RNG state
+extern uint8_t lbl_803C8E80[]; // Battle: three BU of 0x4A0
 extern uint8_t* lbl_804CB810; // units, 254 x 0x3F0
 extern uint8_t lbl_803EC898[]; // battle map: w, h (s32), layers of 0x1000 from +0x0D
 extern uint8_t lbl_803CAB38[]; // GameData: +0x10 chapter, +0x11 phase side, +0x12 turn (s16)
@@ -533,7 +534,51 @@ void rng_state(Fe10RngState* out) {
 }
 Fe10RngService gRng = {FE10_SERVICE_HEADER(Fe10RngService, 1, 0), rng_state};
 Fe10MapService gMap = {FE10_SERVICE_HEADER(Fe10MapService, 1, 0), map_size, map_terrain, map_unit};
+
+/* ---------------------------------------------------------------- battle stats (forecast hook) */
+const char* const forecastNames[FE10_FORECAST_FIELDS] = {"attack", "defense", "speed", "hit", "avoid",
+                                                         "hit_rate", "crit", "crit_avoid", "crit_rate"};
+constexpr int buSize = 0x4A0, statsOff = 0x448;
+
+// The BU if it is one of the three of the game's Battle, else null.
+uint8_t* battle_bu(const void* bu) {
+    const uintptr_t a = reinterpret_cast<uintptr_t>(bu), b = reinterpret_cast<uintptr_t>(lbl_803C8E80);
+    if (!bu || a < b || a >= b + 3 * buSize || (a - b) % buSize) return nullptr;
+    return const_cast<uint8_t*>(static_cast<const uint8_t*>(bu));
+}
 } // namespace
+
+extern "C" {
+const char* fe10_fe_forecast_name(int field) {
+    return field >= 0 && field < FE10_FORECAST_FIELDS ? forecastNames[field] : nullptr;
+}
+
+int fe10_fe_forecast_unit(const void* bu) {
+    const uint8_t* p = battle_bu(bu);
+    if (!p || !lbl_804CB810) return 0;
+    const uintptr_t a = fe10_win + u32at(p + 0x3F0), b = reinterpret_cast<uintptr_t>(lbl_804CB810);
+    if (a < b || a >= b + size_t(unitCount) * unitSize || (a - b) % unitSize) return 0;
+    return static_cast<int>((a - b) / unitSize) + 1;
+}
+
+int fe10_fe_forecast_get(const void* bu, int field, int* out) {
+    const uint8_t* p = battle_bu(bu);
+    if (!p || !out || field < 0 || field >= FE10_FORECAST_FIELDS) return 0;
+    int16_t v;
+    memcpy(&v, p + statsOff + 2 * field, 2);
+    *out = v;
+    return 1;
+}
+
+int fe10_fe_forecast_set(void* bu, int field, double value) {
+    uint8_t* p = battle_bu(bu);
+    if (!p || field < 0 || field >= FE10_FORECAST_FIELDS) return 0;
+    if (!(value >= -32768 && value <= 32767) || value != static_cast<int>(value)) return 0;
+    const int16_t v = static_cast<int16_t>(static_cast<int>(value));
+    memcpy(p + statsOff + 2 * field, &v, 2);
+    return 1;
+}
+}
 
 extern "C" void fe10_fe_services_init(void) {
     static bool done;

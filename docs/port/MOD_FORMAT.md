@@ -151,6 +151,19 @@ mod.
 - **Game and installer.** The game and the launcher are lenient: an invalid or duplicate
   entry, an entry after the 32nd, or a `settings` that is not an array is skipped. The
   installer is strict and refuses the package for the first problem.
+- **Setting the value by hand.** In `settings.ini` the key `mod-config.<folder>.<name>` is a
+  line under a `[mod-config]` section, with the folder name, a dot and the setting name. With
+  the example above and a mod folder `my-mod`:
+
+  ```ini
+  [mod-config]
+  my-mod.speed = 4
+  my-mod.mode = safe
+  ```
+
+  A boolean is `on` or `off` (`true`, `1`, `yes`, `false`, `0`, `no` also read). A value that
+  is not valid for the type, outside `min` and `max`, or not among the `options` reads as the
+  default, silently: nothing is logged and the file is not corrected.
 - **In the launcher** (shown while the mod is switched on): a `bool` is an On/Off button; a
   setting with `options` is one button per option; an `int` or `float` without options has
   minus and plus buttons (step 1 for an `int`; for a `float` one twentieth of the range, or
@@ -169,6 +182,15 @@ mod.
 
 ## Identity and IDs
 
+- A mod whose manifest says `"default": false` starts switched off. To switch it on by hand,
+  add `<folder> = on` under `[mods]` in `settings.ini` (or use the launcher's Mods screen):
+
+  ```ini
+  [mods]
+  growth_randomizer = on
+  ```
+
+  `off` switches it off. The key is the folder name, not the package `id`.
 - The **folder name** is the mod's identity for the user: `[mods] <folder> = on|off`, the
   chosen variant (`<folder>.variant`) and the saved order in `settings.ini` all use it. Keep
   the folder name the same between versions so the user's choices carry over.
