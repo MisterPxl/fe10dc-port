@@ -45,7 +45,7 @@ code and the format documents allow, not tested recipes.
   change lives in memory only (nothing on disc changes, and it ends with the game), it is not
   checked against the game's own computations in long play, saves keep nothing of it, and
   only the listed fields are writable (skills, terrain, text and the other tables are not).
-  [`mods/growth_randomizer/`](../../mods/growth_randomizer/README.md) is a worked example.
+  [`sdk/examples/growth_randomizer/`](../../sdk/examples/growth_randomizer/README.md) is a worked example.
 - Switches for some rules (level-ups, speed, danger zone) are port settings, not mods; see
   MODS.md.
 
@@ -155,7 +155,7 @@ and [SAVE_TRANSFER.md](SAVE_TRANSFER.md).
 
 ## Packaging your mod
 
-1. Copy `mods/template_mod/` and edit `mod.json` ([MOD_FORMAT.md](MOD_FORMAT.md)).
+1. Copy `sdk/examples/template_mod/` and edit `mod.json` ([MOD_FORMAT.md](MOD_FORMAT.md)).
 2. Put your changed files under `files/<disc path>`, textures under `textures/`.
 3. Test by placing the folder in the mods folder (Settings, General, Open folder, Mods) and
    pressing Play. Check the launcher's Mods screen for warnings.

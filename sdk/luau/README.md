@@ -33,12 +33,12 @@ record of the runtime is in [docs/port/ROADMAP.md](../../docs/port/ROADMAP.md).
    With an older version, use `"luau-lsp.types.definitionFiles": ["sdk/luau/fe10.d.luau"]`.
 3. `luau-lsp.platform.type` is `standard`: the scripts run in the port's own VM, not in
    Roblox, so no Roblox globals should be loaded.
-4. Start a mod from `mods/template_mod/` (copy the folder, rename it, edit `mod.json` and
+4. Start a mod from `sdk/examples/template_mod/` (copy the folder, rename it, edit `mod.json` and
    `res/main.luau`). Put `--!strict` on the first line of each script.
 
 ## Reference mod
 
-`mods/growth_randomizer/` is a complete script mod written from the documentation: manifest
+`sdk/examples/growth_randomizer/` is a complete script mod written from the documentation: manifest
 settings, the data and storage modules, a relative `require` and one `on_update`. Read it
 after the template. See its README for what was tested.
 

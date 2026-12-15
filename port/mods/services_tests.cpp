@@ -596,7 +596,8 @@ void test_config_injection_and_flush() {
     while (pos < text.size()) {
         size_t end = text.find('\n', pos);
         if (end == std::string::npos) end = text.size();
-        const std::string line = text.substr(pos, end - pos);
+        std::string line = text.substr(pos, end - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back(); // text mode on Windows
         if (!line.empty() && line[0] == '[') CHECK(line == "[mod-config]");
         pos = end + 1;
     }

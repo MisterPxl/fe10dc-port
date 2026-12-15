@@ -5,7 +5,7 @@ Reference for mod authors. It describes what the code in `port/rvl-extra/setting
 `port/ui/mod_install.cpp` does. The mod layer itself (settings, texture categories, launcher
 screen) is in [MODS.md](MODS.md); the file system behind `files/` is in [VFS.md](VFS.md); a
 practical guide per kind of mod is in [MODDING_GUIDE.md](MODDING_GUIDE.md). A ready-to-copy
-package is in `mods/template_mod/`.
+package is in `sdk/examples/template_mod/`.
 
 Status: this format is milestone M3.1 of [ROADMAP.md](ROADMAP.md). Checks so far
 (2026-12-14, macOS ARM64, RFEE01 Rev 0): the six graphics suites pass, including the

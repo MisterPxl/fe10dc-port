@@ -163,10 +163,10 @@ return { name = "rules", double = util.double }
 
 ## Modules
 
-A worked reference: [`mods/growth_randomizer/`](../../mods/growth_randomizer/README.md) is
+A worked reference: [`sdk/examples/growth_randomizer/`](../../sdk/examples/growth_randomizer/README.md) is
 a script mod written from this document alone and run in a game session. It uses manifest
 settings, `data.get` and `data.set`, `storage`, `require("./prng")` and one `on_update`. It
-shows a larger mod than `mods/template_mod/`, the minimal starting point. Its own README states
+shows a larger mod than `sdk/examples/template_mod/`, the minimal starting point. Its own README states
 what was tested (seed 12345, spread 20, keep_total on: 187 of 461 person records changed,
 every growth within 20 and 0 to 255, every sum kept, 0 mismatches on the other fields
 against `tools/formats/fe10data.py`; the same seed twice gave the same result; the pass took
@@ -556,8 +556,12 @@ idempotent**: derive its result from the numbers it is given and never accumulat
   calls were logged; in one battle the 20 values the script saw (9 stats and the unit, both
   sides) equalled the port's state dump (0 mismatches). A handler forcing `hit_rate = 100`
   and `crit_rate = 0` showed in the dump (from 90 and 9), the defender was untouched, and the
-  battle ran to its end. The outcomes of the runs were the same, so an effect on an outcome
-  was not shown. A handler failing mid-battle was not run.
+  battle ran to its end. A handler failing mid-battle was not run.
+- Outcome (2026-12-15, same setup, prologue enemy phase, two runs with the same input): without
+  a handler a bandit hit Micaiah (15 -> 7 HP) and she hit back (25 -> 15). With a handler that
+  returned `hit_rate = 0, crit_rate = 0` for the enemy and `hit_rate = 100, crit_rate = 100`
+  for the player, Micaiah took no damage and the bandit fell (25 -> 0); she gained 47 EXP
+  instead of 19. Handlers are told the game's values before any handler's change.
 
 ## Examples
 
@@ -764,8 +768,7 @@ signed byte) raises an error and stops the mod.
 - Battle: `on_forecast` exists (the numbers of a strike, see `fe10.battle`). Still missing:
   the number of strikes, damage, EXP formulas, the weapon triangle, skill activation hooks,
   unit spawn, `.cmb` event script hooks, map writes, random draws, per-save-slot data, texture
-  and UI services. `game.on_phase` and `battle.on_levelup_gain` have never fired in a real
-  session; units with `side = 1` have now been seen in `units.get`.
+  and UI services. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
@@ -773,10 +776,17 @@ signed byte) raises an error and stops the mod.
   writes; current stats and maximum HP; map writes; battle formulas other than the level-up
   gain; event scripts (only the talk text is observed); random draws; per-save-slot data;
   texture and UI services. Skills, terrain and the other data tables are not exposed.
-- `data.set` and `units.set` have not been checked against the game's own computations (no
-  battle or level-up was played with changed values), saves, or rewind. `data.set` after a
-  soft reset is unknown.
-- Turn and phase watchers: phase and the order of simultaneous changes are untested.
+- Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
+  to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on
+  both sides instead of 10. After `units.set(unit, "exp", 99)`, the unit's next fight gave a
+  real level-up (level 1 -> 2): `on_levelup_gain` was called once per stat (8 calls, the
+  unit's level and growths), and the unit's `gain_*` after the level-up equalled the logged
+  gains without a handler and 2 for every stat with a handler returning 2. Saves, rewind and a
+  soft reset after script writes are still untested.
+- Turn and phase watchers (same run): ending the player turn gave `on_phase` 3, then 1 four
+  updates later, then 2 and, with `on_turn(2)`, 0 at the start of turn 2. Each time
+  `game.state().phase` inside the callback equalled the argument. Phase 3 and 2 lasted four
+  updates each with no unit of those sides on the map.
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.
@@ -784,8 +794,8 @@ signed byte) raises an error and stops the mod.
 - Windows x64 is not built yet, so nothing here has run there. The `storage` name rules
   reject Windows device names and trailing dots, but no Windows file system has seen them.
 - `fe10.data` strings are Shift-JIS bytes with no conversion helper yet.
-- `fe10.game` chapter, phase and turn were read in the prologue map only (chapter 1, phase 0,
-  turn 1). The turn counter became 1 before the map existed, so also check `map.size()`.
+- `fe10.game` chapter, phase and turn were read in the prologue map and in the tutorial
+  maps it opens (chapter 80) only. The turn counter became 1 before the map existed, so also check `map.size()`.
 - Units and map were compared with the port's own state dump (7 units, 133 field values, 3
   inventory items, a 32 by 30 map, 1,920 cells, 0 mismatches), which reads the same offsets
   with independent code but not independently derived offsets. Only sides 0 and 2 were

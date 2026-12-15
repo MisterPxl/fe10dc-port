@@ -27,7 +27,7 @@ record of what is done and what was verified; this file is how to pick the work 
 | Script runtime and all Luau bindings | `port/mods/luau_runtime.cpp` (`script_stub.cpp` when `FE10_LUAU=OFF`), entry points in `port/include/fe10/scripts.h` |
 | Calls into the runtime | `dvd_rvl.cpp` (`fe10_scripts_init`, end of `loadFst`), `mods.cpp` (`fe10_scripts_frame`), `os_rvl.cpp` `quitClean` (`fe10_scripts_shutdown`), `gameplay.cpp` (`fe10_levelup_gain`, `fe10_talk_begin`), `src/game/rB_8002E1C4/fn_80027AE0.cpp` (`fe10_scripts_forecast`) |
 | Launcher | `port/ui/mod_install.cpp` (package checks), `port/ui/mod_manager.cpp` (Mods screen, setting controls) |
-| SDK and examples | `sdk/luau/fe10.d.luau`, `mods/template_mod/`, `mods/growth_randomizer/` |
+| SDK and examples | `sdk/luau/fe10.d.luau`, `sdk/examples/template_mod/`, `sdk/examples/growth_randomizer/` |
 | Docs | [MOD_FORMAT.md](MOD_FORMAT.md), [VFS.md](VFS.md), [SCRIPTING.md](SCRIPTING.md), [SERVICES.md](SERVICES.md), [MODDING_GUIDE.md](MODDING_GUIDE.md) |
 
 Script modules today: `fe10.log`, `host`, `config`, `vfs`, `storage` (generic); `data` 1.1,
@@ -57,14 +57,19 @@ FE10_USER_DIR=$S/user FE10_NAND_DIR=$S/nand FE10_MODS_DIR=$S/mods FE10_FAST=1 FE
 ```
 
 - It never exits by itself: run it in the background, wait for a marker line in the log,
-  then kill it. A session ended by a signal does not run `on_shutdown`.
+  then kill it, or set `FE10_CLOSE_FRAME=N` (acts as a window close: clean quit, runs
+  `on_shutdown`) with `FE10_QUIT_FRAME` a little later as a backstop. A session ended by a
+  signal does not run `on_shutdown`.
 - A script mod's log lines look like `fe10: mod '<folder>' info: ...`. A mod that is off by
   default needs `[mods] <folder> = on` in `$S/user/settings.ini`.
 - The game's data tables load between about 3,900 and 11,400 frames after boot.
 - Reaching a map: `tools/port/playtest/` drives input with `FE10_AUTOPRESS`. The
-  `prologue_attack` scenario needs a save template that is not on this machine; the earlier
-  runs replayed the `new_game` presses and then pressed `2` every 70 frames, which reached
-  the prologue map near update 16,000 and real battles after about 19,500.
+  `prologue_attack` scenario needs a save template that is not on this machine. Pressing `2`
+  every 70 frames after New Game goes through the prologue, two tutorial maps (chapter 80)
+  and back to the prologue map (player control near frame 29,100), but never ends a turn.
+  `tools/port/script_checks/run.sh` adds Wait, map menu > End and the enemy phase. The
+  d-pad bits are raw (remote held sideways): screen down is `LEFT` 0x1, screen up `RIGHT` 0x2.
+  `FE10_SHOT=f1,f2` with `FE10_SHOT_DIR` saves frames; `sips -s format png -Z 480` shrinks them.
 - Independent reference for unit, map, RNG and battle state: `FE10_STATEDUMP_AT=<frame>`
   (`statedump.cpp`) writes a raw memory dump of that frame; compare it with what a script
   logged at the same update. For the data tables, compare with
@@ -72,9 +77,10 @@ FE10_USER_DIR=$S/user FE10_NAND_DIR=$S/nand FE10_MODS_DIR=$S/mods FE10_FAST=1 FE
 - Self-tests: `FE10_VFS_SELFTEST=1` (or a `:`-separated path list), `FE10_SCRIPT_SELFTEST=1`
   (level-up hook dispatch).
 
-The test mods and comparison scripts of the earlier sessions lived in a scratch directory and
-are gone. The acceptance pattern is worth rebuilding: one scratch script mod whose checks log
-`PASS <name>` / `FAIL <name>`, counted with `grep -c`.
+In-game acceptance: `tools/port/script_checks/run.sh OUT_DIR MODE` (about one minute) plays
+that input with the check mod `tools/port/script_checks/accept/` and prints its `PASS`/`FAIL`
+lines: 6 in mode 0 (observe), 9 in mode 1 (data.set, forced rates, level-up gains of 2). Add
+new checks there.
 
 ## Rules that cost time when broken
 
@@ -110,15 +116,16 @@ are gone. The acceptance pattern is worth rebuilding: one scratch script mod who
 
 Cheapest first:
 
-- `game.on_phase` and `battle.on_levelup_gain` have never fired in a real session (the
-  scripted runs never ended a player phase or levelled a unit). A longer input script that
-  ends a turn and wins a fight would settle both.
-- `battle.on_forecast`: no run has shown a changed battle outcome, and a handler failing in
-  the middle of a battle was not run. `speed` rests on its formula only.
-- `data.set`: not shown that the game's own computations pick up a changed value (no battle
-  was played after a change); behaviour across saves, rewind and a soft reset is unknown.
-- `on_shutdown` at a clean quit; the launcher's setting controls seen in the real window; a
-  script mod installed through the launcher; `fe10.d.luau` in luau-lsp.
+- Settled on 2026-12-15 (ROADMAP.md, "In-game checks"): `on_phase`, a real level-up through
+  `on_levelup_gain`, an outcome changed by `on_forecast`, `data.set` used by the game's
+  attack, `on_shutdown` at a clean quit.
+- `battle.on_forecast`: a handler failing in the middle of a battle was not run. `speed`
+  rests on its formula only.
+- Two control runs with the same input rolled different level-up gains for two stats: the
+  runs are not bit-reproducible there. Not investigated.
+- Saves, rewind and a soft reset after `data.set` / `units.set`.
+- The launcher's setting controls seen in the real window; a script mod installed through the
+  launcher; `fe10.d.luau` in luau-lsp.
 - Revision 1 of the disc. Everything on Windows x64.
 
 ## What to do next
