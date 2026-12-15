@@ -18,10 +18,13 @@ body {
 }
 #scene { overflow: hidden; }
 .landscape { display: block; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 100%; width: auto; min-width: 100%; }
-#scene.animated .landscape { animation: 28s sine-in-out infinite alternate drift; }
+/* Animate the full-size layer, not the centred image: RmlUi resolved the percentages
+   of an animated translate to zero, which pushed the landscape to the lower right. */
+.drift { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#scene.animated .drift { animation: 28s sine-in-out infinite alternate drift; }
 @keyframes drift {
-    from { transform: translate(-51%, -50%) scale(1.055); }
-    to { transform: translate(-49%, -50%) scale(1.12); }
+    from { transform: translateX(-12dp) scale(1.055); }
+    to { transform: translateX(12dp) scale(1.12); }
 }
 #shade {
     decorator: linear-gradient(to right, #031225ea, #06172dbc 29%, #04152a18 72%),
@@ -280,7 +283,7 @@ scrollbarvertical sliderbar:hover { background-color: #ffdf9e; }
     transition: opacity 0.16s sine-out;
 }
 #sky.launching #launch-curtain { opacity: 1; }
-#sky.reduced-motion #scene .landscape,
+#sky.reduced-motion #scene .drift,
 #sky.reduced-motion .selected .pointer,
 #sky.reduced-motion #preferences,
 #sky.reduced-motion #manager,

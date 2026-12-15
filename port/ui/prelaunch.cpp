@@ -105,7 +105,8 @@ class Launcher final : public Rml::EventListener {
     Rml::Vector2i sceneSize{};
     void refreshArt() {
         bool custom = art.appearance.get(Artwork::Background) != nullptr;
-        get("scene")->SetInnerRML(custom ? "<img class='landscape' src='fe10ui://background'/>" : art.image("landscape"));
+        const auto landscape = custom ? "<img class='landscape' src='fe10ui://background'/>" : art.image("landscape");
+        get("scene")->SetInnerRML(landscape.empty() ? "" : "<div class='drift'>" + landscape + "</div>");
         get("scene")->SetClass("animated", !custom && !art.image("landscape").empty());
         sceneSize = {};
         auto logo = art.appearance.preview(Artwork::Logo, 420, 136);
@@ -865,7 +866,8 @@ public:
         const auto size = document->GetContext()->GetDimensions();
         if (size == sceneSize) return;
         sceneSize = size;
-        auto* layer = get("scene")->GetFirstChild();
+        auto* layer = get("scene")->QuerySelector(".landscape");
+        if (!layer) return;
         bool wide = size.x * imageSize.y > size.y * imageSize.x;
         layer->SetProperty("width", wide ? "100%" : "auto");
         layer->SetProperty("height", wide ? "auto" : "100%");
