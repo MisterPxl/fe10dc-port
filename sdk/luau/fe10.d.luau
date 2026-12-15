@@ -1,0 +1,268 @@
+-- Type definitions for the Luau script runtime of the FE10 port ("fe10.luau@1").
+-- Source of truth: port/mods/luau_runtime.cpp and port/mods/services.cpp.
+-- Reference: docs/port/SCRIPTING.md. Only what the runtime installs is declared here.
+--
+-- Errors: every function can raise. A wrong argument type raises a Luau argument error;
+-- a refused name, path, type or size raises "<function>: invalid name, path, type or size".
+
+--- The five levels of fe10.log. Each takes one message line.
+export type LogModule = {
+	--- Writes a debug line to stderr: fe10: mod '<folder>' debug: <message>.
+	debug: (message: string) -> (),
+	--- Writes an info line to stderr.
+	info: (message: string) -> (),
+	--- Writes a warning line to stderr.
+	warn: (message: string) -> (),
+	--- Writes an error line to stderr. It does not stop the mod.
+	error: (message: string) -> (),
+}
+
+--- Facts about the port and this mod, plus the callback hooks. All strings are fixed at start.
+export type HostModule = {
+	--- Version of the mod interface of this port build, for example "1.0.0".
+	port_version: string,
+	--- The mod's folder name: the key of its switches and settings in settings.ini.
+	mod_folder: string,
+	--- The package ID from mod.json (the folder name when mod.json has no id).
+	mod_id: string,
+	--- The display name from mod.json.
+	mod_name: string,
+	--- The version string from mod.json.
+	mod_version: string,
+	--- Registers a function called once per frame on the game thread. At most 64.
+	on_update: (callback: () -> ()) -> (),
+	--- Registers a function called when the game quits cleanly. At most 64.
+	on_shutdown: (callback: () -> ()) -> (),
+	--- Stops this mod at once (its buffers are removed) and raises an error with the message.
+	fail: (message: string?) -> never,
+}
+
+--- The kinds of setting a mod can declare.
+export type ConfigType = "bool" | "int" | "float" | "string"
+
+--- A setting value: boolean for "bool", number for "int" and "float", string for "string".
+export type ConfigValue = boolean | number | string
+
+--- The table passed to config.declare.
+export type ConfigDesc = {
+	--- 1 to 64 characters of A-Z a-z 0-9 _ -.
+	name: string,
+	--- The value type. It cannot change once declared.
+	type: ConfigType,
+	--- The value used until the user stores another one. Omitted: false, 0, 0 or "".
+	default: ConfigValue?,
+}
+
+--- Typed settings of this mod, kept in settings.ini under mod-config.<folder>.<name>.
+export type ConfigModule = {
+	--- Declares a setting and returns its current value (stored value, else the default).
+	declare: (desc: ConfigDesc) -> ConfigValue,
+	--- Returns the current value of a declared setting. Raises "not found" for an unknown name.
+	get: (name: string) -> ConfigValue,
+	--- Stores a value of the declared type. Written to settings.ini a little later.
+	set: (name: string, value: ConfigValue) -> (),
+}
+
+--- The game's files by disc path (for example "Mess/e_common.m") and this mod's res/ folder.
+export type VfsModule = {
+	--- Whether a file exists on the disc or was added by a mod or buffer. An invalid path gives false.
+	exists: (path: string) -> boolean,
+	--- Current data of a disc path (buffers and mods applied), or nil when there is no such file.
+	read: (path: string) -> buffer?,
+	--- The disc's own data of a path, ignoring buffers and mods, or nil.
+	read_original: (path: string) -> buffer?,
+	--- Replaces or adds a file in memory (the data is copied). Removed when the mod stops.
+	add_buffer: (path: string, data: buffer | string) -> (),
+	--- Removes a buffer this mod added. Returns whether there was one.
+	remove_buffer: (path: string) -> boolean,
+	--- Reads a file of this mod's res/ folder (relative path with "/"), or nil when missing.
+	resource: (path: string) -> buffer?,
+}
+
+--- Files this mod keeps between sessions: <user dir>/mod-data/<folder>/<name>.
+export type StorageModule = {
+	--- Reads a stored file, or nil when there is none. Name: 1 to 64 of A-Z a-z 0-9 . _ -, not starting with ".".
+	read: (name: string) -> buffer?,
+	--- Writes a stored file (replacing it). At most 16 MiB per file and 64 files. Name: no trailing ".", no Windows device name.
+	write: (name: string, data: buffer | string) -> (),
+	--- Deletes a stored file. Returns whether there was one.
+	remove: (name: string) -> boolean,
+}
+
+--- The data tables the game exposes: persons, jobs (classes) and items.
+export type DataTable = "person" | "job" | "item"
+
+--- One record: numeric fields (numbers) and string fields (strings, the game's own bytes,
+--- Shift-JIS). String fields whose slot is empty are absent. Also holds "index" (the record number).
+export type DataRecord = { [string]: number | string }
+
+--- Read-only view of the game's data tables. Until the game has loaded FE10Data.cms, count is 0 and find and get give nil.
+export type DataModule = {
+	--- Number of records of a table (0 until the tables are loaded). Raises for another table name.
+	count: (table: DataTable) -> number,
+	--- The record number (from 1) of an ID such as "PID_...", "JID_..." or "IID_...", or nil.
+	find: (table: DataTable, id: string) -> number?,
+	--- The record with this number (from 1) as a new table, or nil when out of range or not loaded.
+	get: (table: DataTable, index: number) -> DataRecord?,
+	--- Writes one plain numeric field of the live table (whole number within the field's width and sign). No undo. Only in service 1.1 or later.
+	set: (table: DataTable, index: number, field: string, value: number) -> (),
+}
+
+--- Where the game is.
+export type GameState = {
+	--- Whether the person, job and item tables are loaded.
+	tables_loaded: boolean,
+	--- Chapter ID of the game data (0 on the title screen).
+	chapter: number,
+	--- 0 player, 1 enemy, 2 allied, 3 other.
+	phase: number,
+	--- Turn number.
+	turn: number,
+}
+
+--- Game state and change watchers.
+export type GameModule = {
+	--- A snapshot of the state, as a new table.
+	state: () -> GameState,
+	--- Called with the new chapter ID when it changes (only while tables are loaded; not for the first value). At most 64.
+	on_chapter: (callback: (chapter: number) -> ()) -> (),
+	--- Called with the new turn number when it changes. At most 64.
+	on_turn: (callback: (turn: number) -> ()) -> (),
+	--- Called with the new phase when it changes. At most 64.
+	on_phase: (callback: (phase: number) -> ()) -> (),
+}
+
+--- Observation of conversations. Read-only.
+export type EventsModule = {
+	--- Called with the resolved message body (the game's raw bytes, Shift-JIS, at most 4096) when a conversation starts or continues with a new text. At most 64.
+	on_talk: (callback: (text: string) -> ()) -> (),
+}
+
+--- One inventory entry of a unit.
+export type UnitItem = {
+	--- Stored inventory slot, 1 to 7.
+	slot: number,
+	--- Item ID, such as "IID_...".
+	iid: string,
+	--- Uses left.
+	uses: number,
+	--- The game's item flag byte.
+	flags: number,
+}
+
+--- A unit as a snapshot. Strings are absent when they cannot be resolved.
+export type Unit = {
+	--- Unit number, 1 to 254.
+	index: number,
+	--- Army ID, -1 without one.
+	side: number,
+	level: number,
+	exp: number,
+	--- The hp byte of the game's unit record (not documented as current or maximum HP).
+	hp: number,
+	x: number,
+	y: number,
+	--- The 64-bit unit flags, high word first.
+	flags_hi: number,
+	flags_lo: number,
+	gain_hp: number,
+	gain_str: number,
+	gain_mag: number,
+	gain_skl: number,
+	gain_spd: number,
+	gain_lck: number,
+	gain_def: number,
+	gain_res: number,
+	--- Person ID, such as "PID_...".
+	pid: string?,
+	--- Job ID, such as "JID_...".
+	jid: string?,
+	--- The non-empty inventory slots in slot order (an index is not a slot number).
+	items: { UnitItem },
+}
+
+--- The two fields units.set can write.
+export type UnitWritable = "hp" | "exp" | "gain_hp" | "gain_str" | "gain_mag" | "gain_skl" | "gain_spd" | "gain_lck" | "gain_def" | "gain_res"
+
+--- The units of the current map. Read-only except for units.set.
+export type UnitsModule = {
+	--- Number of unit slots (254), not of units present.
+	count: () -> number,
+	--- The unit with this number (1 to 254) as a new table, or nil for an empty slot.
+	get: (unit: number) -> Unit?,
+	--- The number of the unit on a tile, or nil.
+	at: (x: number, y: number) -> number?,
+	--- Writes one byte of an occupied slot: "hp" 0..127, "exp" 0..99, "gain_*" -128..127 (gain_* from 1.2). Calls no game function. No undo. Only in service 1.1 or later.
+	set: (unit: number, field: UnitWritable, value: number) -> (),
+	--- Sets the uses (0..255) of the stored inventory slot 1..7 if it holds an item. Calls no game function. Only in service 1.2 or later.
+	set_item_uses: (unit: number, slot: number, uses: number) -> (),
+}
+
+--- The size of the battle map.
+export type MapSize = {
+	--- Width in tiles, 0 when no map is loaded.
+	w: number,
+	--- Height in tiles, 0 when no map is loaded.
+	h: number,
+}
+
+--- The battle map. Read-only.
+export type MapModule = {
+	--- The map size, 0 by 0 when no map is loaded.
+	size: () -> MapSize,
+	--- Terrain ID of a tile, or nil outside the map.
+	terrain: (x: number, y: number) -> number?,
+	--- Number of the unit on a tile, or nil.
+	unit: (x: number, y: number) -> number?,
+}
+
+--- The three 16-bit words of the game's random number generator.
+export type RngState = {
+	a: number,
+	b: number,
+	c: number,
+}
+
+--- The game's random number generator, read-only. There is no draw function.
+export type RngModule = {
+	--- The current state.
+	state: () -> RngState,
+}
+
+--- What a level-up handler is told about one stat roll.
+export type LevelupRoll = {
+	--- The stat's growth value as the game passes it.
+	growth: number,
+	--- The game's "blossom" argument.
+	blossom: number,
+	--- The unit's level.
+	level: number,
+	--- 0 HP, 1 Str, 2 Mag, 3 Skl, 4 Spd, 5 Lck, 6 Def, 7 Res.
+	stat: number,
+	--- The gain so far (the port's rule, then earlier handlers).
+	gain: number,
+}
+
+--- Battle rules scripts can change.
+export type BattleModule = {
+	--- Registers a handler per stat roll of a level-up. A number result replaces the gain (rounded, clamped 0..3); nil keeps it. At most 64.
+	on_levelup_gain: (callback: (roll: LevelupRoll) -> number?) -> (),
+}
+
+--- Writes its arguments, converted with tostring and joined by tabs, as one info log line.
+declare function print(...: any): ()
+
+declare function require(name: "fe10.log"): LogModule
+declare function require(name: "fe10.host"): HostModule
+declare function require(name: "fe10.config"): ConfigModule
+declare function require(name: "fe10.vfs"): VfsModule
+declare function require(name: "fe10.storage"): StorageModule
+declare function require(name: "fe10.data"): DataModule
+declare function require(name: "fe10.game"): GameModule
+declare function require(name: "fe10.units"): UnitsModule
+declare function require(name: "fe10.map"): MapModule
+declare function require(name: "fe10.rng"): RngModule
+declare function require(name: "fe10.battle"): BattleModule
+declare function require(name: "fe10.events"): EventsModule
+--- Relative modules of this mod: "./name" or "../name" below res/, without extension.
+declare function require(name: string): any

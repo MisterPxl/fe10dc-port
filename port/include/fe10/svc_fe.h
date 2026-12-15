@@ -1,0 +1,110 @@
+/* Fire Emblem domain services of the mod platform, read-only (see fe10/svc.h for the
+   registry and the contract). Implementation: port/mods/fe_services.cpp.
+   Both services are registered by fe10_fe_services_init (the script runtime calls it). */
+#ifndef FE10_SVC_FE_H
+#define FE10_SVC_FE_H
+
+#include "fe10/svc.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void fe10_fe_services_init(void);
+
+/* ---- fe10.data 1.0: the game's data tables, read-only ----
+   The runtime tables the game builds from FE10Data.cms. They do not exist until the game has
+   loaded that file (some frames after start): until then count is 0 and every lookup fails.
+   Records are numbered from 1, as the game's own accessors do. Field names are lower_snake_case;
+   an array field is one name per element (growth_hp ... growth_res, weapon_ranks_rt_1 ...).
+   Names ending in _rt are the game's transformed value (an index, a bit mask, a rank EXP),
+   not the file's text. 64-bit attribute flags are two 32-bit numbers (flags_hi, flags_lo).
+   Strings are the game's own bytes (Shift-JIS; IDs are ASCII). */
+enum { FE10_DATA_PERSON = 0, FE10_DATA_JOB = 1, FE10_DATA_ITEM = 2, FE10_DATA_TABLES };
+typedef struct Fe10DataService {
+    Fe10ServiceHeader header;
+    int (*count)(int table);                /* records; 0 until the tables are loaded */
+    int (*find)(int table, const char* id); /* 1-based index of "PID_..." / "JID_..." / "IID_...", 0 = none */
+    const char* const* (*fields)(int table);        /* NULL-terminated list of numeric field names */
+    const char* const* (*string_fields)(int table); /* NULL-terminated list of string field names */
+    /* FE10_NOT_FOUND: no such record or tables not loaded; FE10_INVALID_ARGUMENT: unknown table or field */
+    Fe10Result (*number)(int table, int index, const char* field, double* out);
+    /* FE10_NOT_FOUND also when the record has no string in that field (the game's slot is null).
+       The text is valid while the tables are loaded. */
+    Fe10Result (*string)(int table, int index, const char* field, const char** out);
+    /* since 1.1: writes one plain numeric field of the runtime table (not the file: it lasts
+       until the game reloads the tables). Only person base_* growth_* level con authority;
+       job base_* cap_* growth_* promo_gain_* move con skill_capacity; item might hit crit weight
+       uses wexp range_min range_max price_per_use stat_bonus_* growth_bonus_*. FE10_INVALID_ARGUMENT
+       for any other field, an unknown table, or a value that is not an integer in the field's
+       own width and sign; FE10_NOT_FOUND for no such record. */
+    Fe10Result (*set)(int table, int index, const char* field, double value);
+} Fe10DataService;
+#define FE10_DATA_SERVICE "fe10.data"
+
+/* ---- fe10.game 1.0: where the game is ---- */
+typedef struct Fe10GameState {
+    int tablesLoaded;
+    int chapter; /* GameData chapter id */
+    int phase;   /* 0 player, 1 enemy, 2 allied, 3 other */
+    int turn;
+} Fe10GameState;
+typedef struct Fe10GameService {
+    Fe10ServiceHeader header;
+    void (*state)(Fe10GameState* out);
+} Fe10GameService;
+#define FE10_GAME_SERVICE "fe10.game"
+
+/* ---- fe10.units 1.0: the units of the current map, read-only ----
+   Unit numbers 1..254 (the game's own numbering, slot + 1). An empty slot is FE10_NOT_FOUND.
+   Numbers: side (army id, -1 without one), level, exp, hp, x, y, flags_hi, flags_lo (the
+   unit's 64-bit flags, high word first), gain_hp .. gain_res. Strings: pid, jid.
+   The inventory has 7 slots. */
+typedef struct Fe10UnitItem {
+    const char* iid; /* valid while the tables are loaded */
+    int uses;
+    int flags;
+} Fe10UnitItem;
+typedef struct Fe10UnitsService {
+    Fe10ServiceHeader header;
+    int (*count)(void); /* number of unit slots (254) */
+    const char* const* (*fields)(void);
+    const char* const* (*string_fields)(void);
+    Fe10Result (*number)(int unit, const char* field, double* out);
+    Fe10Result (*string)(int unit, const char* field, const char** out);
+    Fe10Result (*item)(int unit, int slot /* 1..7 */, Fe10UnitItem* out); /* NOT_FOUND: empty slot */
+    int (*at)(int x, int y); /* unit number on a tile, 0 = none or outside the map */
+    /* since 1.1: the only writes: "hp" (integer 0..127) and "exp" (integer 0..99) of an occupied
+       slot. FE10_INVALID_ARGUMENT for an empty slot, another field, or a value that is not an
+       integer in range. */
+    Fe10Result (*set)(int unit, const char* field, double value);
+    /* since 1.2: set also takes gain_hp .. gain_res (integer -128..127).
+       set_item_uses: inventory slot 1..7 as stored (not compacted) that holds an item, uses 0..255 */
+    Fe10Result (*set_item_uses)(int unit, int slot, double uses);
+} Fe10UnitsService;
+#define FE10_UNITS_SERVICE "fe10.units"
+
+/* ---- fe10.map 1.0: the battle map ----
+   Tiles are x (0..w-1), y (0..h-1). Before a map is loaded the size is 0 x 0. */
+typedef struct Fe10MapService {
+    Fe10ServiceHeader header;
+    void (*size)(int* w, int* h);
+    int (*terrain)(int x, int y); /* terrain id, -1 outside the map */
+    int (*unit)(int x, int y);    /* unit number, 0 = none */
+} Fe10MapService;
+#define FE10_MAP_SERVICE "fe10.map"
+
+/* ---- fe10.rng 1.0: the game's random number generator, read-only ----
+   The state only; no draw function, a script cannot advance the game's stream. */
+typedef struct Fe10RngState { int a, b, c; } Fe10RngState; /* the three u16 words */
+typedef struct Fe10RngService {
+    Fe10ServiceHeader header;
+    void (*state)(Fe10RngState* out);
+} Fe10RngService;
+#define FE10_RNG_SERVICE "fe10.rng"
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

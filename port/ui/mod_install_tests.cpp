@@ -221,6 +221,14 @@ static bool testInstall(const fs::path& sandbox) {
     return true;
 }
 
+// `count` valid settings named s0, s1, ...
+static std::string manySettings(int count) {
+    std::string list;
+    for (int i = 0; i < count; ++i)
+        list += std::string(i ? "," : "") + R"({"name": "s)" + std::to_string(i) + R"(", "type": "bool", "default": true})";
+    return list;
+}
+
 static bool testJsonManifest(const fs::path& sandbox) {
     const auto mods = fs::path(modsDir);
     const auto count = [&] { return std::distance(fs::directory_iterator(mods), fs::directory_iterator()); };
@@ -264,11 +272,72 @@ static bool testJsonManifest(const fs::path& sandbox) {
         R"({"variants": [{"folder": 1}]})", R"({"variants": [{"folder": "A", "label": 2}]})",
         R"({"variants": ["../unsafe"]})", R"({"variants": [{"folder": "a/b"}]})",
         R"({"variants": ["Good", "COM1"]})", R"({"variants": [""]})",
+        R"({"settings": {}})", R"({"settings": "a"})", R"({"settings": [1]})", R"({"settings": [{}]})",
+        R"({"settings": [{"name": "", "type": "bool", "default": true}]})",
+        R"({"settings": [{"name": "a b", "type": "bool", "default": true}]})",
+        R"({"settings": [{"name": "a.b", "type": "bool", "default": true}]})",
+        R"({"settings": [{"name": ")" + std::string(65, 'a') + R"(", "type": "bool", "default": true}]})",
+        R"({"settings": [{"name": "a", "type": "color", "default": true}]})",
+        R"({"settings": [{"name": "a", "default": true}]})",
+        R"({"settings": [{"name": "a", "type": "bool"}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": 1}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1.5}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": "1"}]})",
+        R"({"settings": [{"name": "a", "type": "float", "default": true}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": 5}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": " x"}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": "x ;y"}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": "x\ny"}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": ")" + std::string(1025, 'a') + R"("}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": true, "label": 1}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": true, "description": []}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": true, "min": 0}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": "x", "max": 3}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "min": "0"}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "min": 5, "max": 2}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 9, "max": 5}]})",
+        R"({"settings": [{"name": "a", "type": "float", "default": -1, "min": 0}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "options": 1}]})",
+        R"({"settings": [{"name": "a", "type": "float", "default": 1, "options": [1]}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": true, "options": [true]}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "options": [1, 2.5]}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "options": [1, 1]}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 3, "options": [1, 2]}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "options": [{"label": "x"}]}]})",
+        R"({"settings": [{"name": "a", "type": "int", "default": 1, "options": [{"value": 1, "label": 2}]}]})",
+        R"({"settings": [{"name": "a", "type": "string", "default": "x", "options": ["x", 5]}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": true}, {"name": "a", "type": "int", "default": 1}]})",
+        R"({"settings": [{"name": "a", "type": "bool", "default": true}, 3]})",
+        "{\"settings\": [" + manySettings(33) + "]}",
     };
     for (const auto& manifest : invalid) {
         CHECK(makeZip(bad, {{"mod.json", manifest}, {"files/x.bin", "x"}}));
         CHECK(installMod(pathArgument(bad)) == "The package contains an invalid mod.json file.");
         CHECK(!fs::exists(mods / "bad"));
+    }
+    CHECK(count() == 3);
+
+    // Settings: valid declarations install, including the limits.
+    const std::string valid[] = {
+        R"({"settings": []})",
+        R"({"settings": [{"name": "A_b-9", "type": "bool", "default": false},
+            {"name": "speed", "type": "int", "default": 2, "min": 0, "max": 5, "label": "Speed", "description": "d",
+             "options": [1, {"value": 2, "label": "Two"}, 5]},
+            {"name": "gain", "type": "float", "default": 0.5, "min": 0, "max": 1},
+            {"name": "name", "type": "string", "default": "", "options": ["", "a b", {"value": "c"}]},
+            {"name": "free", "type": "string", "default": "plain text"}], "future": 1})",
+        "{\"settings\": [" + manySettings(32) + "]}",
+        R"({"settings": [{"name": ")" + std::string(64, 'a') + R"(", "type": "string", "default": ")" +
+            std::string(1024, 'a') + R"("}]})",
+    };
+    for (const auto& manifest : valid) {
+        const auto good = sandbox / "settings-ok";
+        fs::remove_all(good);
+        fs::create_directories(good);
+        write(good / "mod.json", manifest);
+        CHECK(installMod(pathArgument(good)).empty());
+        CHECK(count() == 4);
+        fs::remove_all(mods / "settings-ok");
     }
     CHECK(count() == 3);
 

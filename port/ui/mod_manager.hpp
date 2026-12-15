@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -39,6 +40,8 @@ private:
         std::vector<TextureKey> textures;
     };
 
+    // One control of the mod's settings: `spec` is "<setting index>-<toggle|o<option>|inc|dec>".
+    void change(size_t row, std::string_view spec);
     void save(const std::string& key, const std::string& value);
     void rebuild();
     void remove();

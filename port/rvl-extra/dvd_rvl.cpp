@@ -44,6 +44,7 @@
 #include "fe10/host.h"
 #include "fe10/mods.h"
 #include "fe10/mod_catalog.hpp"
+#include "fe10/scripts.h"
 #include "fe10/vfs.hpp"
 
 #ifdef __APPLE__
@@ -418,6 +419,8 @@ void loadFst() {
     }
     fprintf(stderr, "fe10: DVD: %u FST entries from %sfst.bin\n", count, sys.c_str());
     if (const char* paths = getenv("FE10_VFS_SELFTEST")) vfsSelfTest(paths);
+    /* script mods start here: their buffers are in place before the game reads a file */
+    fe10_scripts_init();
 }
 
 /* a path the FST walk did not find below directory `dir`: a new file? `rest` is the part of

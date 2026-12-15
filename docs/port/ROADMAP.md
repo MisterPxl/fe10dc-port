@@ -156,21 +156,26 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 **Immediate payoff**: Balance mods, translation patches, HD texture/UI packs, custom music, custom maps, and script mods become one-click drag & drop `.zip` packages.
 
 ### M3.2 — Modding v2: Versioned Service Registry & Luau Scripting Runtime
-Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLLs first, build a **stable, versioned service architecture** inspired by `TwilitRealm/dusklight/src/dusk/mods/svc/` + `mods/luau_runtime`:
+Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLLs first, build a **stable, versioned service architecture** inspired by `TwilitRealm/dusklight/src/dusk/mods/svc/` + `mods/luau_runtime` ([SERVICES.md](SERVICES.md), [SCRIPTING.md](SCRIPTING.md)):
 
-- [ ] **Core Generic Services** (reusable CC0 patterns from Dusklight):
-  - `registry` (versioned service lookup), `config` (typed mod settings persisted in `settings.ini`), `vfs`/`overlay`, `texture`, `ui` (mods can register panels/controls in RmlUi), `save` (mod-scoped persistent data), `log`.
-- [ ] **Fire Emblem Domain Services** (clean abstraction over FE10 engine internals):
-  - `data`: read/modify `PersonData`, `JobData`, `ItemData`, `SkillData`, `RelianceData`, `KiznaData`, `BioData`, `TerrainData`.
-  - `units`: inspect/spawn/modify live `Unit` records (stats, growth rates, inventory, skills, flags, supports, position, allegiance).
-  - `map`: inspect/edit 64×64 map layers, terrain, danger zone, deployment (`dispos`), fog, chests/doors, turn & phase hooks.
-  - `battle`: hooks for battle forecast, damage/hit/crit/skill activation formulas, EXP gain, level-up rolls, weapon triangle, affinity/biorhythm.
-  - `events`: hook `.cmb` event script execution, dialogue messages, chapter transitions, base/prep/shop hooks.
-  - `rng`: inspect/hook RNG stream cleanly (respecting rewind snapshots).
+- [ ] **Core Generic Services** (reusable CC0 patterns from Dusklight; `port/include/fe10/svc.h`, `port/mods/`):
+  - [x] `registry` (versioned service lookup: ID, major, minor), `config` (typed mod settings persisted in `settings.ini`), `vfs` (files, in-memory buffers, the mod's `res/`), `storage` (mod-scoped persistent files), `log`, `host`.
+  - [x] Mod settings in the launcher: a manifest's `settings` list becomes controls on the Mods screen and is readable by the script through `config` ([MOD_FORMAT.md](MOD_FORMAT.md)). Free-text settings are read-only there.
+  - [ ] `texture`, `ui` (mods register their own panels in RmlUi), `save` (data tied to a save slot).
+- [ ] **Fire Emblem Domain Services** (clean abstraction over FE10 engine internals; `port/include/fe10/svc_fe.h`):
+  - [ ] `data`: read `PersonData`, `JobData`, `ItemData` by index or ID string, and write a whitelist of their plain numeric fields in the runtime tables (done). Still open: strings, flags and pointer fields, new records, `SkillData`, `RelianceData`, `KiznaData`, `BioData`, `TerrainData` (these stay big-endian in file form).
+  - [x] `game`: tables loaded, chapter, phase, turn, and `on_chapter` / `on_turn` / `on_phase` callbacks (polled each frame).
+  - [ ] `units`: read live units (IDs, side, level, EXP, HP, position, flags, stat gains, inventory) and unit by tile; write HP, EXP, stat gains and an item's uses (done). Still open: current stats and max HP (the game's getters write into the unit), spawn/remove/move, items, skills, supports.
+  - [ ] `map`: size, terrain id and unit per tile (done, read-only). Still open: edits, danger zone, deployment (`dispos`), fog, chests/doors, turn & phase hooks.
+  - [ ] `battle`: `on_levelup_gain` rule hook over the existing level-up hook (done). Still open: forecast, damage/hit/crit/skill activation formulas, EXP gain, weapon triangle, affinity/biorhythm.
+  - [ ] `events`: `on_talk` observes a conversation's text (done, read-only). Still open: `.cmb` event script hooks, changing or showing messages, chapter transitions, base/prep/shop hooks.
+  - [ ] `rng`: read the state (done). Still open: draws and hooks that respect rewind snapshots and the Dolphin comparison.
 - [ ] **Embedded Luau Runtime + Type Definitions (`fe10.d.luau`)**:
-  - Sandboxed, fast, strict-typed Luau scripts inside any `mod.json` package.
-  - Ship `sdk/luau/fe10.d.luau` + `mods/template_mod/` so modders get full IDE autocompletion in VS Code.
-  - **100% cross-platform**: a Luau randomizer, custom skill pack, difficulty overhaul, or custom chapter mod runs identically on Windows, macOS, and Linux without compiling native code.
+  - [x] Sandboxed Luau 0.750 (MIT, fetched at configure time by pinned archive hash; `FE10_LUAU`), one VM per mod, `"runtime": "fe10.luau@1"` and `res/main.luau`, 64 MiB memory cap, time budget per call, `require` for `fe10.*` modules and for files below `res/`.
+  - [x] `sdk/luau/fe10.d.luau` + `mods/template_mod/`. Open: confirm the definitions in luau-lsp.
+  - [ ] **100% cross-platform**: Windows x64 is not built yet with the runtime.
+
+**Checks (2026-12-14 and 2026-12-15, macOS ARM64, RFEE01 Rev 0)** — Seven graphics suites pass (`fe10_services` is new: registry, generic services, settings injection, path escapes; the launcher and installer suites cover manifest settings). Runtime, one fast-forward session with script test mods: 47 script-side checks passed and none failed (modules, read-only sandbox, `require` rules and cycles, config and manifest settings, buffers and new files, `res/` and storage escapes); a mod looping forever inside `pcall` was stopped by the 5-second start budget, one allocating without end by the memory cap, one raising in `on_update` was stopped while the others kept running, each stopped mod lost its buffers, a mod naming another runtime did not load, and `mods/template_mod` and the four examples of SCRIPTING.md ran. `fe10.data`: every record read by a script matched the Python reader `tools/formats/fe10data.py` (461 persons, 171 jobs, 296 items, 61,762 field values, 0 mismatches). `fe10.units`, `fe10.map`, `fe10.game`, `fe10.rng`, in the prologue map reached by scripted input: 7 units (133 field values, 3 items), the 32x30 terrain and unit layers and the random state matched the port's own state dump of the same frame, chapter 1 / phase 0 / turn 1 were read, and `units.set` of HP and EXP showed in a later dump with the game still running. `battle.on_levelup_gain`: dispatch, chaining, clamping and failure handling through `FE10_SCRIPT_SELFTEST=1`. Second prologue run: `on_chapter(1)` and `on_turn(1)` fired once each at the update where the script's own polling saw the change; three `on_talk` texts arrived; a negative stat gain and an item's uses written by a script showed in the state dump; after `data.set` on one field per table, the full comparison with `fe10data.py` differed in exactly those three values and the game kept running with them. Still open: `on_phase` (the phase never changed in these runs), whether the game's computations use a value changed by `data.set` as expected (no battle was played), saves and rewind after script writes, a real battle level-up with a handler, an enemy unit (`side` 1), `on_shutdown` at a clean quit (sessions were ended by a signal), the Mods-screen controls seen in the window, a script mod installed through the launcher, luau-lsp with the definitions file, Rev 1, and Windows x64.
 
 ### M3.3 — Mod Ecosystem Tooling & Optional Native Code Mods
 - [ ] In-app **Mod Browser & Auto-Updater** (optional curated JSON catalog, reusing Dusklight's `mod_browser.cpp` / `updates.cpp`).

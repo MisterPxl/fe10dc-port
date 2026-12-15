@@ -29,7 +29,9 @@ A package is one folder. Its name is the mod's identity in `settings.ini` (see
   overlay/              same, Dusklight's folder name; applied after files/
   textures/             texture replacement, see MODS.md (portraits/, illustrations/, fonts/,
                         other/, icons/, <category>-original/)
-  <variant>/            only when the manifest lists variants: the three folders above
+  res/                  script mods only ("runtime": "fe10.luau@1"): res/main.luau and the
+                        Luau modules and data it reads, see SCRIPTING.md
+  <variant>/            only when the manifest lists variants: the four folders above
                         live inside the variant folder, mod.json stays at the root
 ```
 
@@ -68,7 +70,8 @@ is stricter and refuses the package (see [Installer checks](#zip-packaging-and-t
 | `priority` | integer | `0` | Texture priority: a higher number wins among mods the user has not ordered. Not used for disc files. Clamped to plus or minus 1,000,000. |
 | `categories` | string | none | `"ignore"`: the mod's textures follow only its own switch, not the texture categories (MODS.md, button-icons). Any other value is the same as none. |
 | `update_url` | string | empty | Stored. Not used yet. |
-| `runtime` | string | empty | Stored. Reserved for the Luau runtime of M3.2. |
+| `runtime` | string | empty | The script runtime the mod needs. `"fe10.luau@1"` (or `"fe10.luau@1.0"`) makes the mod a script mod that starts at `res/main.luau` ([SCRIPTING.md](SCRIPTING.md)). Empty means no script. Any other value, including a minor version above the port's, makes the mod refuse to load. |
+| `settings` | array | none | Settings the user can change in the launcher and a script reads with `config.get`. See [Settings](#settings). |
 
 `icon` and `banner` are Dusklight keys. They are ignored here for now.
 
@@ -119,6 +122,50 @@ installer still checks that an accompanying `mod.ini` is sound.
 `mod.ini` has no `id`, `version`, `author`, `dependencies`, `conflicts`, `load_order`,
 `min_port_version`, `update_url` or `runtime`. A mod with only a `mod.ini` has no package ID
 beyond its folder name and cannot declare dependencies.
+
+## Settings
+
+`settings` lists values of the mod that the user changes on the launcher's **Mods** screen.
+They are stored in `settings.ini` as `mod-config.<folder>.<name>`. A script mod reads them
+with `config.get` ([SCRIPTING.md](SCRIPTING.md#fe10config)) without declaring them. Source:
+`port/include/fe10/mod_catalog.hpp` (`parse_setting`, `setting_value`).
+
+| Sub-key | Type | Meaning |
+|---|---|---|
+| `name` | string | Required. 1 to 64 of `A-Z a-z 0-9 _ -`. Unique in the mod. |
+| `type` | string | Required: `"bool"`, `"int"`, `"float"` or `"string"`. |
+| `default` | same type | Required. A boolean, a whole number (absolute value at most 2^53), a finite number, or a string. |
+| `label` | string | Name shown in the launcher. Default: `name`. |
+| `description` | string | Text shown under the control. |
+| `min`, `max` | number | Bounds, `int` and `float` only. `min` must not exceed `max`, and the default must lie inside. |
+| `options` | array | A fixed list of values, `int` and `string` only, at most 64. Each item is a value or `{"value": ..., "label": "..."}`. The values are unique, have the type, lie within `min` and `max`, and the default is one of them. |
+
+A string value is at most 1024 bytes, has no control characters, no space at either end and
+no ` ;`, because `settings.ini` would not give the same text back. At most 32 settings per
+mod.
+
+- **Which value counts.** The stored value when it is valid for the type, within `min` and
+  `max`, and among the `options` if there are some. Otherwise the default. The launcher and the
+  script runtime use the same rule (`setting_value`), so a hand-edited out-of-range value
+  reads as unset in both.
+- **Game and installer.** The game and the launcher are lenient: an invalid or duplicate
+  entry, an entry after the 32nd, or a `settings` that is not an array is skipped. The
+  installer is strict and refuses the package for the first problem.
+- **In the launcher** (shown while the mod is switched on): a `bool` is an On/Off button; a
+  setting with `options` is one button per option; an `int` or `float` without options has
+  minus and plus buttons (step 1 for an `int`; for a `float` one twentieth of the range, or
+  0.1 without both bounds), kept within `min` and `max`; a `string` without options is
+  shown but **read-only** (the text says to edit `settings.ini`). When the folder name
+  cannot be part of a settings key, a note says the settings cannot be edited.
+
+```json
+"settings": [
+  { "name": "verbose", "type": "bool", "default": false, "label": "Verbose log" },
+  { "name": "speed", "type": "int", "default": 2, "min": 1, "max": 5, "label": "Speed" },
+  { "name": "mode", "type": "string", "default": "fast",
+    "options": [ "fast", { "value": "safe", "label": "Safe" } ] }
+]
+```
 
 ## Identity and IDs
 
@@ -178,6 +225,9 @@ launcher shows the reason.
   1 MiB.
 - `id` is present but invalid (wrong characters, too long, empty, not a string).
 - `min_port_version` is higher than the port's version.
+- `runtime` is not empty and names a script runtime this build does not have (an unknown
+  name, another major version, a minor version above the port's, or a build made without the
+  Luau runtime). The launcher shows "Needs the script runtime ...".
 - A required dependency is not installed, is older than the `version` asked for, or cannot
   load itself (this follows chains).
 - A required dependency (direct or indirect) is switched off in the launcher.
@@ -213,7 +263,7 @@ taken from `port/ui/mod_install.cpp`:
   `default` is a boolean; `priority` is an integer; `dependencies` and `conflicts` are arrays
   whose items are strings or objects with a string `id`; every `variants` item is a string or
   an object with a string `folder` (and string `label`), each folder a valid file name. It
-  does not check `load_order`, `categories`, `runtime` or `min_port_version` against the port.
+  checks `settings` entry by entry (see [Settings](#settings)). It does not check `load_order`, `categories`, `runtime` or `min_port_version` against the port.
 - A `mod.ini` is checked for lines that are too long (512 bytes), NUL bytes and variant names.
 - An installed folder with the same name asks for a replace. The new package is checked and
   staged first; a failed check leaves the installed mod untouched. Settings are kept.
@@ -234,4 +284,5 @@ points below were read from its source on 2026-12-14: `src/dusk/mods/loader/mani
   `runtime` (`"<service id>@<major>.<minor>"`), not manifest keys. It has no conflict or load
   order keys, and no user-defined order was found in its loader.
 - Dusklight's folders are `res/`, `overlay/`, `textures/` and `lib/`. Here `files/` is the
-  disc overlay, `overlay/` is accepted as an alias, and there is no `res/` or `lib/`.
+  disc overlay, `overlay/` is accepted as an alias, `res/` holds the Luau files of a script
+  mod ([SCRIPTING.md](SCRIPTING.md)), and there is no `lib/` (no native mods).

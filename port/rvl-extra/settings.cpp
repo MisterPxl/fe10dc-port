@@ -360,12 +360,34 @@ void read_json(Manifest& info, std::ifstream& file, const std::string& folderNam
             if (reference(item, dependency)) info.dependencies.push_back(std::move(dependency));
         }
     info.conflicts = id_list(doc.find("conflicts"));
+    parse_settings(doc.find("settings"), false, info.settings);
     if (const auto* order = doc.find("load_order"); order && order->is_object()) {
         info.loadAfter = id_list(order->find("after"));
         info.loadBefore = id_list(order->find("before"));
     }
 }
 } // namespace
+
+bool script_runtime(const std::string& runtime) {
+#if defined(FE10_LUAU) && !FE10_LUAU
+    (void)runtime;
+    return false; // built without the script runtime
+#else
+    const size_t at = runtime.find('@');
+    if (at == std::string::npos || runtime.compare(0, at, scriptRuntimeId) != 0) return false;
+    int major = -1, minor = 0;
+    const char* text = runtime.c_str() + at + 1;
+    const char* end = runtime.c_str() + runtime.size();
+    auto parsed = std::from_chars(text, end, major);
+    if (parsed.ec != std::errc{}) return false;
+    if (parsed.ptr != end) {
+        if (*parsed.ptr != '.') return false;
+        parsed = std::from_chars(parsed.ptr + 1, end, minor);
+        if (parsed.ec != std::errc{} || parsed.ptr != end) return false;
+    }
+    return major == scriptRuntimeMajor && minor >= 0 && minor <= scriptRuntimeMinor;
+#endif
+}
 
 int compare_versions(const std::string& a, const std::string& b) {
     const char *pa = a.c_str(), *pb = b.c_str();
@@ -443,6 +465,8 @@ void resolve(std::vector<Manifest>& mods) {
         mod.required.clear();
         if (mod.error.empty() && !mod.minPortVersion.empty() && compare_versions(mod.minPortVersion, portVersion) > 0)
             mod.error = "Needs version " + mod.minPortVersion + " of the port or later (this is " + portVersion + ").";
+        if (mod.error.empty() && !mod.runtime.empty() && !script_runtime(mod.runtime))
+            mod.error = "Needs the script runtime \"" + mod.runtime + "\", which this version of the port does not have.";
         for (const auto& dependency : mod.dependencies) {
             if (!mod.error.empty() || dependency.optional) continue;
             const int target = find_mod(mods, dependency.id);
@@ -550,6 +574,55 @@ std::string selected_variant(const Manifest& manifest) {
     if (std::find(manifest.variants.begin(), manifest.variants.end(), selected) != manifest.variants.end())
         return selected;
     return manifest.variants.front();
+}
+
+std::string setting_key(const Manifest& manifest, const std::string& name) {
+    const auto& folder = manifest.id;
+    if (folder.empty() || folder.front() == ' ' || folder.back() == ' ' ||
+        folder.find_first_of("=[];#") != std::string::npos) return {};
+    for (unsigned char c : folder)
+        if (c < 0x20 || c == 0x7F) return {};
+    return "mod-config." + folder + "." + name;
+}
+
+std::string setting_value(const Manifest& manifest, const Manifest::Setting& setting) {
+    const auto key = setting_key(manifest, setting.name);
+    const char* stored = key.empty() ? nullptr : fe10_setting(key.c_str(), nullptr);
+    if (!stored) return setting.fallback;
+    const std::string text = stored;
+    std::string value;
+    switch (setting.type) {
+    case settingBool:
+        if (text == "on" || text == "true" || text == "1" || text == "yes") value = "on";
+        else if (text == "off" || text == "false" || text == "0" || text == "no") value = "off";
+        else return setting.fallback;
+        break;
+    case settingInt: {
+        long long parsed = 0;
+        const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed);
+        if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
+            !setting_in_range(setting, static_cast<double>(parsed))) return setting.fallback;
+        value = std::to_string(parsed);
+        break;
+    }
+    case settingFloat: {
+        if (text.empty()) return setting.fallback;
+        char* end = nullptr;
+        const double parsed = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() + text.size() || !std::isfinite(parsed) || !setting_in_range(setting, parsed))
+            return setting.fallback;
+        value = setting_float_text(parsed);
+        break;
+    }
+    default:
+        if (!valid_setting_string(text)) return setting.fallback;
+        value = text;
+        break;
+    }
+    if (!setting.options.empty() &&
+        std::none_of(setting.options.begin(), setting.options.end(),
+                     [&](const Manifest::Option& option) { return option.value == value; })) return setting.fallback;
+    return value;
 }
 
 std::string active_root(const std::string& directory, const Manifest& manifest, const std::string& variant) {

@@ -461,6 +461,8 @@ bool validJsonManifest(const fs::path& path) {
                 (label && !label->is_string())) return false;
         }
     }
+    std::vector<mods::Manifest::Setting> settings;
+    if (!mods::parse_settings(manifest->find("settings"), true, settings)) return false;
     return true;
 }
 

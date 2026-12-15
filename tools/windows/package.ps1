@@ -66,6 +66,7 @@ if ($PipelineCache) {
 Copy-Item -LiteralPath $DtkExe -Destination (Join-Path $OutDir "dtk.exe") -Force
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination $OutDir -Force
 Copy-Item -LiteralPath (Join-Path $Root "port/ui/RmlUi-LICENSE.txt") -Destination $OutDir -Force
+Copy-Item -LiteralPath (Join-Path $Root "port/mods/Luau-LICENSE.txt") -Destination $OutDir -Force
 
 $readme = @'
 Radiant Dawn (native PC port, Windows x64)

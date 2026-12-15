@@ -32,6 +32,7 @@
    Hotkeys (main thread, SDL): F1 opens/closes the menu, F2 flips all texture categories between
    hd and original (A/B comparison). */
 #include "fe10/mods.h"
+#include "fe10/scripts.h"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/input.h"
 #include "fe10/rewind.h"
@@ -691,6 +692,7 @@ void fe10_mods_frame(void) {
         }
     }
     fe10_input_frame();
+    fe10_scripts_frame();
     gSceneFactor = fe10_gameplay_frame();
     fe10_input_set_scene_speed(gSceneFactor);
     fe10_rewind_ui_frame(ui);

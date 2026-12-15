@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "fe10/host.h"
+#include "fe10/scripts.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -957,10 +958,12 @@ extern "C" __attribute__((weak)) void fe10_snd_output_stop(void) {}
 extern "C" __attribute__((weak)) void fe10_snd_output_stop(void);
 #endif
 [[noreturn]] static void quitClean(void) {
-    for (int i = 0; i < 200; i++) {
-        if (osMutexTryLock(&gCpu)) break;
-        osSleepUs(10000);
+    int parked = 0; /* 1: this thread holds the CPU lock, so no game thread is running */
+    for (int i = 0; i < 200 && !parked; i++) {
+        parked = osMutexTryLock(&gCpu) ? 1 : 0;
+        if (!parked) osSleepUs(10000);
     }
+    fe10_scripts_shutdown(parked);
     if (fe10_snd_output_stop) fe10_snd_output_stop();
     fflush(NULL);
 #ifdef FE10_PRELAUNCH

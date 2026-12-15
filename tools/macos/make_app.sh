@@ -60,6 +60,7 @@ if [[ -n "$SEED" ]]; then
 fi
 cp "$ROOT/LICENSE" "$B/Resources/LICENSE.txt"
 cp "$ROOT/port/ui/RmlUi-LICENSE.txt" "$B/Resources/"
+cp "$ROOT/port/mods/Luau-LICENSE.txt" "$B/Resources/"
 cp "$HERE/THIRD_PARTY.txt" "$B/Resources/THIRD_PARTY.txt"
 
 # --- icon ------------------------------------------------------------------------------

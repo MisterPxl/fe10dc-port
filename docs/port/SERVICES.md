@@ -1,0 +1,254 @@
+# Service registry and generic services
+
+For port developers. Source: `port/include/fe10/svc.h` (contract and the five service
+structs), `port/mods/registry.cpp` (registry), `port/mods/services.cpp` (implementation and
+validation), `port/include/fe10/svc_fe.h` and `port/mods/fe_services.cpp` (the Fire Emblem services),
+`port/mods/script_mod.hpp` (`Fe10Mod`), `port/mods/luau_runtime.cpp` (Luau
+bindings), `port/mods/services_tests.cpp` (unit tests). Mod authors: [SCRIPTING.md](SCRIPTING.md).
+
+Status: the registry, the five generic services, the Fire Emblem services
+(`fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`; `fe10.battle` is a Luau module
+with a host hook, not a service) and the Luau bindings are implemented and compile and link into
+`fe10_host` on macOS ARM64. The generic service layer has a unit-test suite
+(`fe10_services_tests`, built with the graphics tests); `fe_services.cpp` is not in it,
+because it reads the game's memory (see below). The verification record is in
+[ROADMAP.md](ROADMAP.md). Windows x64 is not built. Units, map, battle, events, rng and all writes to game data are
+planned, not present.
+
+## The contract
+
+A service is a C struct of function pointers that starts with a header:
+
+```c
+typedef struct Fe10ServiceHeader { uint32_t size; uint16_t major, minor; } Fe10ServiceHeader;
+```
+
+It is registered under a string ID with `fe10_service_register(id, &service.header)` and
+found with `fe10_service_find(id, major, minMinor)`. `fe10_services_init()` registers the
+five generic services, once. Rules:
+
+- **ID:** 1 to 63 of `a-z 0-9 . _ -` (`fe10.log`). A bad ID, or a header smaller than the
+  header itself, gives `FE10_INVALID_ARGUMENT`. The same ID and major version twice gives
+  `FE10_ERROR`.
+- **Major version:** a new major version is a different service. Two majors of one ID can be
+  registered side by side. `fe10_service_find` returns the one with exactly the major asked
+  for.
+- **Minor version:** a new minor version only appends fields at the end of the struct and
+  never changes or removes an older field. A user that asked for minor N (`minMinor`) may
+  call every field of minor N and below. A user that wants a newer field must check it with
+  `FE10_SERVICE_HAS(service, Type, field)`, which compares the field's end offset with the
+  `size` the provider stored. `fe10_service_find` returns `NULL` when the minor is too old.
+- **Lifetime:** the registered struct must stay valid for the life of the process (the
+  generic services are `const` globals in `services.cpp`).
+- **Thread:** the registry is guarded by a mutex. Service calls are made on the game thread
+  only (see [Threading](#threading-and-shutdown)).
+- **Results:** `Fe10Result` is `FE10_OK`, `FE10_ERROR` (I/O, full table), `FE10_UNAVAILABLE`,
+  `FE10_INVALID_ARGUMENT` or `FE10_NOT_FOUND`. Every call that acts for a mod takes the
+  `Fe10Mod*` of that mod as its first argument.
+- **Byte results:** reads give their bytes to an `Fe10ByteSink` callback. The data is valid
+  only during the call, so the caller copies it.
+
+## The services
+
+| ID | Functions | Limits and rules enforced in `services.cpp` |
+|---|---|---|
+| `fe10.log` | `write(mod, level, text)` | Level clamped to debug..error. Text cut at 4096 bytes; control characters become spaces (one call is one line). Output on stderr with the mod's folder name. |
+| `fe10.host` | `port_version`, `mod_folder`, `mod_id`, `mod_name`, `mod_version`, `fail(mod, message)` | `fail` marks the mod failed, logs, and removes its buffers. It does not touch a VM. Idempotent: the first message wins. |
+| `fe10.config` | `declare`, `get`, `set` | Name: 1 to 64 of `A-Z a-z 0-9 _ -`. Stored as `mod-config.<folder>.<name>` in `settings.ini`; a folder name with control characters, leading or trailing space, or any of `= [ ] ; #` gives `FE10_UNAVAILABLE`. Strings: at most 1024 bytes, no control characters, no space at either end, no ` ;`. Floats finite. A name keeps its declared type (`set` and a second `declare` with another type give `FE10_INVALID_ARGUMENT`). `get` falls back to the default when the stored text does not parse. A string from `get` is valid until the next call on the thread. Writes set a dirty flag; `fe10::script::flush_settings` saves. |
+| `fe10.vfs` | `exists`, `read`, `add_buffer`, `remove_buffer`, `read_resource` | Disc path: 1 to 512 bytes, no control characters. Reads refuse files over 256 MiB. `add_buffer`: at most 256 MiB, refused for a stopped mod, copies the data, tracks the owner of each path (the latest buffer wins and the earlier owner is told by a log line). `remove_buffer` only removes the calling mod's own buffer. `read_resource`: path below the mod's `res/`, `/` separators, no empty, `.` or `..` part, no `\` or `:`; the real path (links resolved) must stay inside `res/`; at most 64 MiB. |
+| `fe10.storage` | `read`, `write`, `remove` | `<user dir>/mod-data/<folder>/<name>`; name 1 to 64 of `A-Z a-z 0-9 . _ -`, not starting with `.`. At most 16 MiB per file and 64 files per mod. Not ending with `.`, and not a Windows device name (`NUL`, `CON`, `PRN`, `AUX`, `COM1-9`, `LPT1-9`, judged on the part before the first dot, any case). `write` gives `FE10_UNAVAILABLE` for a stopped mod and goes through `.<name>.tmp` and a rename; names starting with `.` are not counted in the 64 files. `remove` gives `FE10_ERROR` on an I/O error, `FE10_NOT_FOUND` when there was no file. |
+| `fe10.data` **1.1** | `count`, `find`, `fields`, `string_fields`, `number`, `string`, and since 1.1 `set` | Tables `person`, `job`, `item`. `set` writes one plain numeric field of the runtime table (`writable()` whitelist in `fe_services.cpp`; integer within the field's width and sign; not the file). `count` is 0 and every lookup fails until the game has built the tables. Records from 1. `number` and `string` give `FE10_INVALID_ARGUMENT` for an unknown table or field and `FE10_NOT_FOUND` for no such record, tables not loaded, or (strings) an empty slot. IDs for `find`: 1 to 64 printable ASCII characters. Field names are fixed lists (see `fe_services.cpp`). |
+| `fe10.units` **1.2** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses` | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
+| `fe10.map` | `size`, `terrain`, `unit` | Size 0 x 0 unless the battle map holds a size of 1 to 64 in both directions. Tiles outside it: terrain -1, unit 0. |
+| `fe10.rng` | `state(out)` | The three 16-bit words, read-only. No draw function. |
+| `fe10.game` | `state(out)` | Fills `tablesLoaded`, `chapter`, `phase`, `turn`. No arguments to check beyond a null pointer. |
+
+`fe10::vfs` (see [VFS.md](VFS.md)) does the file work for `fe10.vfs`; `services.cpp` adds
+the checks and the ownership of buffers.
+
+The services of `fe_services.cpp` take no `Fe10Mod*` (their calls do not act for a mod), so
+they cannot tell a stopped mod from a running one. A stopped mod's VM is closed, so a script
+cannot reach them; a native caller could.
+
+Changed error codes: a stopped mod gets `FE10_UNAVAILABLE` (not `FE10_INVALID_ARGUMENT`)
+from `add_buffer` and `storage.write`, which a script sees as "not available for this mod".
+`read_resource` is limited to 64 MiB (stated in `svc.h`). `storage.remove` no longer hides an
+I/O error as "not found".
+
+## Reading the game's memory (`fe_services.cpp`)
+
+`fe10.data` and `fe10.game` are views of host memory that the game's own code fills, so
+`fe_services.cpp` treats every address as possibly not ready or not valid:
+
+- The three tables are the globals `lbl_804CB790` to `lbl_804CB7A4` (count and array pointer
+  per table). They are zero until the game has built the tables. `live()` returns "nothing"
+  for a null pointer or a count of 0, so `count` is 0 and lookups return not found.
+- A record is reached only through `record()`, which checks `1 <= index <= count` and
+  multiplies by the table's stride (person 0xFC, job 0x11C, item 0x50). Numeric fields are
+  read with `memcpy` at fixed offsets and widths (the offsets of `tools/fe10data_dump.cpp`,
+  which was compared with `tools/formats/fe10data.py`).
+- A string field is a 32-bit Wii address stored in the record. A zero slot means "no string"
+  (`FE10_NOT_FOUND`). A text is only used when it ends within 256 bytes. A job reference
+  (`prev_job` and the like) must point at a record boundary inside the job array. A skill
+  slot points at a skill record whose first word is a big-endian address of its ID (skill
+  files keep their file form).
+- `find` compares the ID string in the first field of each record. It does not call the
+  game's name hash or registry, which holds records of every table and can be in an
+  unspecified state while the game builds it.
+- Units are `lbl_804CB810` (254 records of 0x3F0 bytes); a slot is occupied when its person
+  word is non-zero. The `side` is read through the unit's team pointer after a size check.
+  Person and job IDs are only given for an address that is a record boundary of the data
+  table (`id_of`). The map is `lbl_803EC898`: size words, then layers of 0x1000 bytes with a
+  row stride of 64. `map_cell` checks the size (1 to 64) and the tile before reading.
+- The only write is `units_set`: it checks field, range, integer and an occupied slot, then
+  stores one byte, as `bot.cpp` does for test setups. It does not call the game, so values the
+  game derives from it are not refreshed. Treat any new write the same way: one named field,
+  a range, and a stated limit.
+- The field lists are built once, by `fe10_fe_services_init`, and are never changed.
+- `fe10_fe_services_init` is called from `fe10_scripts_init` in `luau_runtime.cpp`, not from
+  `fe10_services_init` in `services.cpp`, because `fe_services.cpp` references the game's
+  globals (`lbl_*`, `fe10_win`). The `fe10_services_tests` target links `services.cpp`
+  without the game, and would not link if `services.cpp` called it.
+
+## Security rules
+
+The script runtime validates nothing itself except what Luau needs to type its arguments
+(string or buffer, no NUL byte in a string). A script is untrusted, so the services must:
+
+- check every name, path, size and string they receive, before using it;
+- never build a host path from script text without the checks above (`res/` links are
+  resolved and compared with the real path of `res/`; storage names cannot contain `/`, `\`
+  or `:` and cannot start with `.`);
+- bound memory and file counts (the limits in the table);
+- refuse a stopped mod (`mod->failed`) when it adds buffers or stores files;
+- keep a failing mod from leaving state behind (`fail` and `release` remove its buffers);
+- return results through the sink or the struct, never a pointer into service-owned memory
+  that outlives the call.
+
+A new service must follow the same rules. The unit tests in `services_tests.cpp` are the
+place to prove each one.
+
+## Adding a service
+
+1. **Declare the struct** in `fe10/svc.h`: start with `Fe10ServiceHeader header;`, add the
+   function pointers (every call that acts for a mod takes `Fe10Mod* mod`), and define the
+   ID macro (`#define FE10_FOO_SERVICE "fe10.foo"`). Never reorder or remove fields of a
+   released minor version; for a new minor, append.
+2. **Implement it** in `services.cpp` (or a new file listed in `port/CMakeLists.txt` next to
+   `mods/registry.cpp mods/services.cpp`, and in the `fe10_services_tests` target). Validate
+   every input. Define the `const` struct with `FE10_SERVICE_HEADER(Type, 1, 0)` and register
+   it in `fe10_services_init`. Keep it free of C++ exceptions: this code is built without
+   them.
+3. **Add tests** in `services_tests.cpp`: good input, every refusal, limits, a stopped mod.
+4. **Bind it in `luau_runtime.cpp`:**
+   - add a `const Fe10FooService* foo` pointer to `Vm`, and set it in `start()` with
+     `service<Fe10FooService>(FE10_FOO_SERVICE)`;
+   - write the `l_foo_*` functions: check arguments with `luaL_check*` (`check_text` for
+     strings, `check_bytes` for buffer or string), call the service, then convert the
+     `Fe10Result` with `raise(L, result, "foo.name")`, or return `nil`/`false` for the
+     "normal absence" cases as the existing ones do (`finish_read`, `remove_buffer`);
+   - add the module in `install_modules`: a table, the functions with `add_function`, then
+     `end_module(L, "fe10.foo")` (read-only). Do it inside `if (vm.foo)`, so a build without
+     the service simply has no module;
+   - add the declaration to `sdk/luau/fe10.d.luau` (type and `require` overload) and a
+     section to [SCRIPTING.md](SCRIPTING.md).
+5. **The rule for callbacks.** No VM call that can raise may be made inside a service
+   callback, and a service must never call into the VM. The VM raises script errors as C++
+   exceptions, and `services.cpp` is built without exceptions, so an exception that unwinds
+   through it would be undefined behaviour. The services only report a result; the binding
+   in `luau_runtime.cpp` raises after the service returned. This is also why
+   `fe10.host.fail` only marks the mod as failed: the VM is closed later, between calls
+   (`guarded` in the runtime), never while it is running.
+
+## The minor-version bumps (`fe10.units`, `fe10.data`)
+
+`fe10.units` is the worked example of `FE10_SERVICE_HAS`. Version 1.0 had `count`, `fields`,
+`string_fields`, `number`, `string`, `item` and `at`. Version 1.1 appended `set` at the end of
+`Fe10UnitsService`, and `gUnits` is registered with `FE10_SERVICE_HEADER(Fe10UnitsService, 1, 1)`.
+A user that asked for minor 0 (`fe10_service_find(id, 1, 0)`, as `luau_runtime.cpp` does) gets
+the service, and the provider's `size` says whether `set` is there. `install_modules` adds
+`units.set` to the Luau module only when
+`FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)` is true, so a script on a provider older
+than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, and `fe10.data` 1.1 appended `set`; both
+are bound only under their own `FE10_SERVICE_HAS` check. Never call a field newer than the
+minor you asked for without that check.
+
+## The level-up hook (`fe10_scripts_levelup_gain`)
+
+`fe10.battle` is not a service. The host function `fe10_levelup_gain` (`gameplay.cpp`, called
+for each stat roll of a level-up) computes the port's own result and passes it to
+`fe10_scripts_levelup_gain(growth, blossom, level, stat, gain)` in `luau_runtime.cpp`:
+
+1. Returns `gain` unchanged at once when no handler was ever registered (one branch), or when
+   the caller is not the thread that started the scripts (`gThread`).
+2. Otherwise, for each running VM with handlers, in start order, `guarded` runs
+   `run_levelup`: for each handler in registration order it builds the argument table
+   `{growth, blossom, level, stat, gain}` and calls it with the 250 ms callback budget.
+3. A number result becomes the gain: rounded, clamped to 0 to 3, NaN ignored. Another result
+   keeps the gain.
+4. A handler that raises or times out calls `fe10::script::fail` and stops the loop of that
+   mod; the gain stays what it was; `guarded` then closes the VM, between calls. The game
+   continues.
+
+The hook runs inside the game's level-up code on the game thread, not inside a service
+callback, so the rule of not entering the VM from a service does not apply. It must still
+not throw out of the host: `guarded` catches everything. `FE10_SCRIPT_SELFTEST=1` makes the
+first frame call the host hook with fixed arguments (restoring the game's RNG state after
+each call) and log the results; it is a development check, and it was the only check of the
+hook so far.
+
+## Watchers and the talk hook
+
+Two more callback paths are Luau-only (the service structs did not change; `fe10.game` stays
+1.0):
+
+- **Chapter, turn and phase.** `poll_game` in `luau_runtime.cpp` runs from
+  `fe10_scripts_frame` before the update callbacks, only when some mod registered a watcher.
+  It reads `fe10.game` `state`, remembers the first values after the tables load, and on a
+  change calls the registered callbacks (chapter, then turn, then phase) through `guarded`
+  with the 250 ms budget.
+- **Talk text.** `fe10_talk_begin` in `gameplay.cpp` calls `fe10_scripts_talk(text)` after it
+  has released its own lock. `fe10_scripts_talk` returns at once without handlers or off the
+  script thread, cuts the text at 4096 bytes, and calls each mod's `on_talk` handlers with
+  the text as a Lua string. It is observation only: the return value is ignored and the
+  game's text is not changed.
+
+## Exceptions and the build
+
+`port/mods/luau_runtime.cpp` is the only file built with `-fexceptions -frtti` (the rest of
+the host is built with `-fno-rtti`, and `services.cpp` without exceptions). Luau reports
+errors with C++ exceptions, and binding functions here hold RAII objects (`std::string`,
+`std::vector`) while they raise one. Nothing is thrown out of the `fe10_scripts_*` entry
+points: `guarded` catches everything and stops the mod. The Luau libraries (`Luau.VM`,
+`Luau.Compiler`) come from the 0.750 release archive of `luau-lang/luau`, fetched by
+`port/CMakeLists.txt` and checked against a SHA256 hash.
+`-DFETCHCONTENT_SOURCE_DIR_LUAU=<checkout of the same tag>` builds offline. The option
+`FE10_LUAU` (default ON, OFF on iOS) selects the runtime or `port/mods/script_stub.cpp`,
+where the `fe10_scripts_*` functions do nothing and a script mod refuses to load.
+
+## Threading and shutdown
+
+- `fe10_scripts_init` runs at the end of `loadFst` in `dvd_rvl.cpp`, before the game's first
+  file read, and returns at once when the session disables mods. `fe10_scripts_frame` runs
+  from `fe10_mods_frame` in `mods.cpp` on the game thread, and returns at once when called
+  from any other thread.
+- `fe10_scripts_shutdown(parked)` runs from `quitClean` in `os_rvl.cpp`. `quitClean` tries
+  for about two seconds to take the CPU lock (`gCpu`). With the lock (`parked = 1`) no game
+  thread runs, so the shutdown callbacks run on the quitting thread, the buffers are
+  released and the VMs are closed. Without it (`parked = 0`) the game thread may be inside a
+  VM, so the VMs are left alone and only pending settings are written.
+- `fe10::vfs` functions may be called from any thread once `DVDInit` ran, but the services
+  and the VMs are for the game thread (or the parked quitting thread) only. The runtime does
+  not lock them.
+
+## Compared with Dusklight
+
+[Dusklight](https://github.com/TwilitRealm/dusklight) (CC0) is the model.
+
+- Same contract: services are C structs that start with a header (Dusklight's
+  `ServiceHeader {struct_size, major, minor}`), identified by a string ID, and a new minor
+  version only appends fields.
+- Ours has no native mods, so there is no import and export metadata in a manifest and no
+  loading of native libraries. The users of the registry are the script runtime and the port.
+- Ours are generic services first. The FE10 domain services are read-only so far (data, game), and
+  Dusklight's own services were not re-read for this document.

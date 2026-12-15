@@ -3,20 +3,18 @@
   "name": "Template Mod",
   "version": "1.0.0",
   "author": "Your Name",
-  "description": "A starting point for a mod package. It changes nothing.",
+  "description": "A minimal script mod. It logs a line at start and changes nothing in the game.",
   "min_port_version": "1.0.0",
-  "dependencies": [
-    { "id": "com.example.base-pack", "version": "1.0", "optional": true }
-  ],
-  "conflicts": ["com.example.other-pack"],
+  "dependencies": [],
+  "conflicts": [],
   "load_order": {
-    "after": ["com.example.base-pack"],
+    "after": [],
     "before": []
   },
   "variants": [],
   "default": true,
   "priority": 0,
   "categories": "",
-  "update_url": "https://example.com/template-mod/update.json",
-  "runtime": ""
+  "update_url": "",
+  "runtime": "fe10.luau@1"
 }

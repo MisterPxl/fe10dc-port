@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string_view>
 #include <tuple>
@@ -27,6 +30,37 @@ bool read_index(std::string_view text, size_t& index) {
 
 std::string button(const std::string& id, const std::string& label, bool selected = false) {
     return managerButton("mod-" + id, label, {.classes = selected ? "mod-selected" : ""});
+}
+
+// The "Settings" lines of a switched-on mod: one control per setting declared in its mod.json.
+// Every manifest string is escaped by managerButton() or escapeMarkup().
+std::string settingsMarkup(const mods::Manifest& manifest, const std::string& index) {
+    if (manifest.settings.empty()) return {};
+    if (mods::setting_key(manifest, manifest.settings.front().name).empty())
+        return "<p class='mod-conflict'>Settings cannot be edited: the folder name cannot be used in settings.ini.</p>";
+    std::string html;
+    for (size_t k = 0; k < manifest.settings.size(); ++k) {
+        const auto& setting = manifest.settings[k];
+        const auto value = mods::setting_value(manifest, setting);
+        const auto id = "cfg-" + index + "-" + std::to_string(k) + "-";
+        html += "<div class='mod-options'><span>" + escapeMarkup(setting.label) + "</span>";
+        if (setting.type == mods::settingBool) {
+            html += button(id + "toggle", value == "on" ? "On" : "Off", value == "on");
+        } else if (!setting.options.empty()) {
+            for (size_t o = 0; o < setting.options.size(); ++o) {
+                const bool selected = setting.options[o].value == value;
+                html += button(id + "o" + std::to_string(o),
+                               setting.options[o].label + (selected ? " (selected)" : ""), selected);
+            }
+        } else if (setting.type == mods::settingString) {
+            html += "<span>" + escapeMarkup(value) + "</span><span>Edit it in settings.ini.</span>";
+        } else {
+            html += button(id + "dec", "\xE2\x88\x92") + "<span>" + escapeMarkup(value) + "</span>" + button(id + "inc", "+");
+        }
+        html += "</div>";
+        if (!setting.description.empty()) html += "<p>" + escapeMarkup(setting.description) + "</p>";
+    }
+    return html;
 }
 
 template<typename Key>
@@ -87,6 +121,7 @@ std::string ModManager::html() {
             }
             html += "</div>";
         }
+        if (row.switchedOn) html += settingsMarkup(row.manifest, index);
         for (const auto& issue : row.issues)
             html += std::string("<p class='") + (issue.blocking ? "mod-conflict mod-blocked" : "mod-conflict") + "'>" +
                     escapeMarkup(issue.text) + "</p>";
@@ -198,6 +233,51 @@ void ModManager::save(const std::string& key, const std::string& value) {
     rebuild();
 }
 
+void ModManager::change(size_t index, std::string_view spec) {
+    const auto& manifest = rows_[index].manifest;
+    const auto separator = spec.find('-');
+    size_t k = 0;
+    if (!rows_[index].switchedOn || separator == std::string_view::npos ||
+        !read_index(spec.substr(0, separator), k) || k >= manifest.settings.size()) return;
+    const auto& setting = manifest.settings[k];
+    const auto operation = spec.substr(separator + 1);
+    const auto key = mods::setting_key(manifest, setting.name);
+    if (key.empty()) return;
+    const auto current = mods::setting_value(manifest, setting);
+    std::string next;
+    size_t option = 0;
+    if (setting.type == mods::settingBool && operation == "toggle") {
+        next = current == "on" ? "off" : "on";
+    } else if (!setting.options.empty() && operation.starts_with("o") && read_index(operation.substr(1), option) &&
+               option < setting.options.size()) {
+        next = setting.options[option].value;
+    } else if (setting.options.empty() && (operation == "inc" || operation == "dec") &&
+               (setting.type == mods::settingInt || setting.type == mods::settingFloat)) {
+        const double sign = operation == "inc" ? 1 : -1;
+        double value = std::strtod(current.c_str(), nullptr);
+        if (setting.type == mods::settingInt) {
+            value += sign;
+            if (setting.hasMin) value = std::max(value, std::ceil(setting.min));
+            if (setting.hasMax) value = std::min(value, std::floor(setting.max));
+            next = std::to_string(static_cast<long long>(value));
+        } else {
+            const double step = setting.hasMin && setting.hasMax && setting.max > setting.min
+                                    ? (setting.max - setting.min) / 20 : 0.1;
+            // Round to a few digits below the step: repeated steps would drift (0.1 + 0.2).
+            const double scale = std::pow(10.0, std::ceil(-std::log10(step)) + 3);
+            value = std::round((value + sign * step) * scale) / scale;
+            if (!std::isfinite(value)) return;
+            if (value == 0) value = 0;   // not "-0"
+            if (setting.hasMin) value = std::max(value, setting.min);
+            if (setting.hasMax) value = std::min(value, setting.max);
+            next = mods::setting_float_text(value);
+        }
+    } else {
+        return;
+    }
+    if (next != current) save(key, next);
+}
+
 void ModManager::remove() {
     const auto id = std::exchange(removing_, {});
     status_.clear();
@@ -236,6 +316,8 @@ void ModManager::action(std::string id) {
         if (extra != std::string_view::npos && read_index(input.substr(extra + 1), variant) &&
             variant < row.manifest.variants.size() && row.variant != row.manifest.variants[variant])
             save("mods." + row.manifest.id + ".variant", row.manifest.variants[variant]);
+    } else if (verb == "cfg") {
+        if (extra != std::string_view::npos) change(index, input.substr(extra + 1));
     } else if (extra == std::string_view::npos) {
         if (verb == "toggle") save("mods." + row.manifest.id, row.switchedOn ? "off" : "on");
         if (verb == "remove") {

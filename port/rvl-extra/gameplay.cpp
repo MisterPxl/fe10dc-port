@@ -16,6 +16,7 @@
      Hard, the third choice of the new-game difficulty window, normally needs a game cleared
      on Normal (system data +0x20 bit 2, set by fn_80245614). On: it can be picked anyway. */
 #include "fe10/mods.h"
+#include "fe10/scripts.h"
 
 #include <cstring>
 
@@ -33,8 +34,7 @@ extern "C" int fe10_levelup_mode(void) {
    it until system flags bit 2 is set; the save is not changed. */
 extern "C" int fe10_unlock_hard(void) { return fe10_setting_bool("rules.unlock_hard", 1); }
 
-extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
-    (void)stat;
+static int levelup_gain_rule(int growth, int blossom, int level) {
     int mode = fe10_levelup_mode();
     if (mode == FE10_LEVELUP_ORIGINAL) return fn_8006D2C8((short)growth, blossom);
     if (growth <= 0) return 0;
@@ -49,6 +49,11 @@ extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
     if (level < 1) level = 1;
     int now = (rest * level + 50) / 100, before = (rest * (level - 1) + 50) / 100;
     return whole + (now - before);
+}
+
+/* the rule above, then the script mods' on_levelup_gain handlers (fe10/scripts.h) */
+extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
+    return fe10_scripts_levelup_gain(growth, blossom, level, stat, levelup_gain_rule(growth, blossom, level));
 }
 
 /* ===== Tempo, text and skips (mod menu "Speed" and "Text and battles", docs/port/MODS.md "Tempo and text")
@@ -307,6 +312,7 @@ int fe10_treasure_sure(void) {
 
 /* a conversation starts (fn_8014BC80 / fn_8014BED4) or continues with a new text (fn_8014C148) */
 void fe10_talk_begin(const char* text) {
+    {
     std::lock_guard lk{gReadMu};
     loadRead();
     if (gTalkHash) addRead(gTalkHash);   /* the previous text of the same conversation was shown */
@@ -316,6 +322,8 @@ void fe10_talk_begin(const char* text) {
     if (getenv("FE10_TRACE_TALK"))
         fprintf(stderr, "fe10: talk %016llx %s (%zu read)\n", (unsigned long long)gTalkHash,
                 gTalkWasRead ? "read" : "new", gRead.size());
+    }
+    fe10_scripts_talk(text);   /* observers only, outside the lock */
 }
 /* the conversation ends (TalkEnd, fn_80148B90) */
 void fe10_talk_end(void) {

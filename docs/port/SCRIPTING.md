@@ -1,0 +1,745 @@
+# Script mods (Luau)
+
+For mod authors. A script mod is a mod package ([MOD_FORMAT.md](MOD_FORMAT.md)) that carries
+Luau code. The code runs inside the game, in a sandbox, and reaches the port only through a
+few small modules. Developers who want to add a module: [SERVICES.md](SERVICES.md). Editor
+setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md).
+
+Status: the script runtime, the five generic services (`fe10.log`, `fe10.host`,
+`fe10.config`, `fe10.vfs`, `fe10.storage`) and the Fire Emblem services (`fe10.data`,
+`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle`; all 1.0 except `fe10.data`
+1.1 and `fe10.units` 1.2) are implemented in `port/mods/luau_runtime.cpp`,
+`port/mods/services.cpp` and `port/mods/fe_services.cpp` and are linked into `fe10_host` on
+macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
+not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
+available yet (see [Open points](#open-points)).
+The verification record is in [ROADMAP.md](ROADMAP.md).
+
+## What a script mod is
+
+A package whose `mod.json` has `"runtime": "fe10.luau@1"` and whose active folder contains
+`res/main.luau`:
+
+```
+my-mod/
+  mod.json            { "id": "...", "runtime": "fe10.luau@1", ... }
+  res/
+    main.luau         entry point, run once at start
+    util.luau         optional modules, loaded with require("./util")
+  files/              optional: disc overlay, as for any mod
+```
+
+- `"fe10.luau@1.0"` is accepted too. A major version other than 1, or a minor version above
+  0, makes the mod refuse to load (the launcher shows why).
+- With variants, `res/` is read from the selected variant folder, like `files/`.
+- A script mod can also ship `files/` and `textures/`. They work as in any other mod.
+- A mod is a script mod only when it is switched on and loadable (no blocking error, its
+  required dependencies on). A recovery session that disables mods starts no scripts.
+- A port built with `FE10_LUAU=OFF` has no script runtime: script mods then refuse to load.
+
+## Lifecycle
+
+1. **Start.** At the end of the game's file system setup, before the game reads its first
+   file, every script mod starts. Mods start in reverse mod order: the lowest-priority mod
+   first, so that when two mods add a buffer for the same path, the higher-priority mod's
+   buffer comes last and wins (same rule as for `files/`). Each mod gets its own VM, runs
+   `res/main.luau` once, and has 5 seconds for it. Whatever `main.luau` returns is ignored.
+   The port prints `fe10: script mod '<folder>' started` or `... failed to start` on stderr.
+2. **`on_update`.** Functions registered with `host.on_update` run once per frame, on the
+   game thread, from the port's per-frame hook right after the frame begins. They run in mod
+   start order, and in registration order inside a mod. A function registered while the
+   callbacks run is called in the same pass. Each call has 250 ms.
+3. **`on_shutdown`.** Functions registered with `host.on_shutdown` run when the game quits
+   cleanly (the window is closed, or the launcher is requested), in the reverse order of
+   start. Each has 250 ms. Then the mod's buffers are removed and its VM is closed. They do
+   **not** run after a crash, a kill, or when the game thread cannot be stopped within about
+   two seconds of the quit request. Do not rely on them for data you cannot lose: write with
+   `storage.write` when the data changes.
+4. **A failing mod stops.** An error that nothing catches (in `main.luau`, in a callback, or
+   in a module), an exhausted time budget, a memory error, or a call to `host.fail` stops the
+   mod: the error is logged (`fe10: mod '<folder>' error: stopped: ...`), its buffers are
+   removed, none of its callbacks runs again and its VM is closed. Other mods and the game
+   continue. Files the game had already loaded from a buffer keep that data until they are
+   opened again. Settings already stored and files already in `storage` stay.
+
+Setting changes made with `config.set` are written to `settings.ini` at the end of start, about
+every 120 frames and at a clean quit. A crash can lose the last two seconds of changes.
+
+## The sandbox
+
+Each mod's script runs in its own Luau VM. Nothing is shared between mods.
+
+- **Available:** the Luau base functions (`assert`, `error`, `pcall`, `xpcall`, `select`,
+  `pairs`, `ipairs`, `next`, `type`, `typeof`, `tostring`, `tonumber`, `rawget`, `rawset`,
+  `rawequal`, `rawlen`, `setmetatable`, `getmetatable`, `newproxy`, `collectgarbage`,
+  `gcinfo`, `_G`, `_VERSION`), and the libraries `coroutine`, `table`, `string`, `math`,
+  `utf8`, `bit32`, `buffer`, `vector`, `debug` (`info`, `traceback`) and `os` (`clock`,
+  `date`, `difftime`, `time`).
+- **Removed:** `getfenv` and `setfenv`, because they reach the globals of other functions on
+  the call stack. The Luau library has no `io`, `loadstring`, `dofile`, `package` or
+  `os.execute`, and the port adds none: a script cannot open a file, start a program or use
+  the network except through the services.
+- **Replaced:** `print` writes its arguments (converted with `tostring`, joined by tabs) as one
+  info log line. `require` is the port's own (see [require](#require)).
+- **Read-only:** the global table, every library table, the string metatable and the module
+  tables. Assigning to an existing global, or to a field of a library, raises an error.
+- **Per-file globals:** assigning to a name that is not a global creates a global that only
+  this file (`main.luau`, or one module) sees. `_G` is the shared read-only table, so
+  `_G.x = 1` fails. Use `local` and return tables from modules instead.
+- **Wall clock:** `os.time`, `os.date` and `os.clock` give real time. There is no frame
+  counter or game time yet. Count frames in an `on_update` callback.
+- Type annotations are optional and ignored at run time. Luau compiles the script without a
+  type check, so a type error in the editor does not stop a mod from running.
+
+## Limits
+
+| What | Limit | When exceeded |
+|---|---|---|
+| Memory of one VM (all Luau values, buffers included) | 64 MiB | A "not enough memory" error. `pcall` can catch it. Uncaught, the mod stops. |
+| Time of `main.luau` (with the modules it requires) | 5 s | "the script ran for too long": the mod stops. |
+| Time of one callback (`on_update` or `on_shutdown`) | 250 ms | Same. |
+| Size of one script file | 4 MiB | "<path> is larger than 4 MiB". |
+| Callbacks per mod | 64 `on_update`, 64 `on_shutdown` | An error from the registering call. |
+| File of the mod's `res/` read with `vfs.resource` or `require` | 64 MiB | "the operation failed". |
+| Game file read with `vfs.read` or `vfs.read_original` | 256 MiB | "invalid name, path, type or size". |
+| Data given to `vfs.add_buffer` | 256 MiB | Same. |
+| Disc path | 512 bytes, no control characters | `exists` gives false, other calls refuse it. |
+| New files in the game's file table (all mods) | 32768 | `add_buffer`: "the operation failed". |
+| Setting name | 1 to 64 of `A-Z a-z 0-9 _ -` | Refused. |
+| Setting string value | 1024 bytes, see `config.set` | Refused. |
+| Stored file name | 1 to 64 of `A-Z a-z 0-9 . _ -`, not starting or ending with `.`, not a Windows device name | Refused. |
+| Stored file size | 16 MiB | Refused. |
+| Stored files per mod (names starting with `.` are not counted) | 64 | A new file fails with "the operation failed". |
+| Log line | 4096 bytes | Cut. |
+
+How the time budget works: the VM checks the clock at loops and calls (about every 1024 of
+them). Once the budget is spent, every following check raises, so `pcall` cannot hide it.
+A single long call into the library, such as a pathological `string.find` pattern or a huge
+`buffer.fill`, runs to its end before the check can happen. Keep work per frame small.
+
+A file larger than the memory limit cannot be read at all: `vfs.read` raises a memory error,
+because the buffer would not fit in the VM. Big files are for the game, not for scripts.
+
+## require
+
+`require` has two forms.
+
+- `require("fe10.log")`, `"fe10.host"`, `"fe10.config"`, `"fe10.vfs"`, `"fe10.storage"`,
+  `"fe10.data"`, `"fe10.game"`, `"fe10.units"`, `"fe10.map"`, `"fe10.rng"`,
+  `"fe10.battle"` and `"fe10.events"` return the module table. Any other name that starts with `fe10.` raises "this version of
+  the port has no module". A module is only there when the port build has its service.
+- `require("./name")` and `require("../name")` load a Luau file of the mod, relative to the
+  file that calls `require`, without extension. `./util` finds `res/util.luau`, else
+  `res/util/init.luau`. A name that does not start with `./` or `../`, or that leaves
+  `res/`, raises an error. Writing `.luau` in the name does not work (`./util.luau` looks for
+  `util.luau.luau`).
+
+```lua
+-- res/main.luau
+local util = require("./util")            -- res/util.luau
+local rules = require("./rules")          -- res/rules/init.luau
+```
+
+```lua
+-- res/rules/init.luau
+local util = require("../util")           -- from res/rules/ back to res/util.luau
+return { name = "rules", double = util.double }
+```
+
+- A module returns exactly one value that is not `nil`. It runs once per VM, the result is
+  cached, and it has its own per-file globals.
+- Two modules that require each other raise an error naming the cycle.
+- A module cannot yield. A failed module is not cached: requiring it again retries.
+- The time of a module counts against the budget of the call that required it.
+
+## Modules
+
+Every function below is called with a dot (`log.info("x")`), not a colon. A wrong argument
+type raises an argument error from the Luau library. Strings given to the port cannot hold
+a NUL byte (error: "the string contains a NUL byte"). When a service refuses a call, the
+error text is `<function>: <reason>`, with one of these reasons:
+
+| Reason | Cause |
+|---|---|
+| `invalid name, path, type or size` | The service refused the name, path, type or size. |
+| `not found` | The setting does not exist (config functions only). |
+| `not available for this mod` | The mod's folder name cannot be used in a settings key, or the mod has been stopped (`vfs.add_buffer`, `storage.write`). |
+| `the operation failed` | An I/O error, a full table, or a file over its size limit. |
+
+Luau normally adds the file and line of the calling script to these messages.
+
+### fe10.log
+
+Lines go to stderr as `fe10: mod '<folder>' <level>: <message>`. Control characters in the
+message become spaces, so one call is one line. The port does not filter by level.
+
+| Function | Behaviour |
+|---|---|
+| `log.debug(message: string)` | A debug line. |
+| `log.info(message: string)` | An info line. |
+| `log.warn(message: string)` | A warning line. |
+| `log.error(message: string)` | An error line. It does not stop the mod. |
+
+`message` can also be a number (Luau converts it). Returns nothing.
+
+### fe10.host
+
+| Member | Behaviour |
+|---|---|
+| `host.port_version: string` | The mod interface version of this build (`"1.0.0"` now). Compare it yourself. |
+| `host.mod_folder: string` | The folder name of the mod. |
+| `host.mod_id: string` | The package ID (`id` of `mod.json`; the folder name when none). |
+| `host.mod_name: string` | The `name` of `mod.json`. |
+| `host.mod_version: string` | The `version` of `mod.json`. |
+| `host.on_update(callback: () -> ())` | Registers a per-frame function. |
+| `host.on_shutdown(callback: () -> ())` | Registers a function for a clean quit. |
+| `host.fail(message: string?): never` | Stops the mod now, see below. |
+
+`on_update` and `on_shutdown` raise an argument error when the value is not a function, and
+"too many callbacks (the limit is 64)" at the 65th. Callbacks take no arguments and their
+results are ignored. There is no way to unregister one.
+
+`host.fail(message)` marks the mod as stopped, logs the message (default "the mod stopped
+itself"), removes the mod's buffers, and raises an error to unwind the script. The first
+failure message is the one logged. If the script catches that error with `pcall`, the mod is
+still stopped: the code after the `pcall` can run until the current call ends, but
+`vfs.add_buffer` and `storage.write` are refused, and no callback runs again.
+
+### fe10.config
+
+Typed settings of the mod, stored in `settings.ini` as `mod-config.<folder>.<name>`. The
+launcher and the game read the same file.
+
+There are two ways to have a setting. **Manifest settings** are listed in the `settings` key
+of `mod.json` ([MOD_FORMAT.md](MOD_FORMAT.md#settings)). The launcher's Mods screen shows a
+control for each, and the script reads them with `config.get` without declaring them.
+**Declared settings** come from `config.declare` in the script; the launcher does not show
+them, so a user changes them by editing `settings.ini`. Prefer manifest settings for
+anything the user should change.
+
+| Function | Behaviour |
+|---|---|
+| `config.declare(desc: ConfigDesc): ConfigValue` | Declares a setting and returns its current value. |
+| `config.get(name: string): ConfigValue` | The current value of a declared setting. |
+| `config.set(name: string, value: ConfigValue)` | Stores a value. |
+
+`desc` is a table `{ name = "...", type = "bool" | "int" | "float" | "string", default = ... }`.
+
+- `name` and `type` must be strings. An unknown type raises "config: unknown type 'x' (bool,
+  int, float or string)".
+- `default` is optional and must match the type: a boolean, a number, or a string. Left out,
+  it is `false`, `0`, `0` or `""`. An `int` default must be a whole number with an absolute
+  value of at most 2^53, else "config: an int setting needs a whole number". A `float` must
+  be finite.
+- Declaring the same name again with the same type replaces the default. With another type it
+  is refused.
+- The returned value is the stored one when `settings.ini` holds a value that parses as the
+  type, else the default. Booleans in the file may be `on`, `true`, `1`, `yes` or `off`,
+  `false`, `0`, `no`. Declaring does not write anything.
+- `get` and `set` raise "not found" for a name that was not declared in this run. Declare
+  settings at the top of `main.luau`.
+- `set` takes the type of the declaration: a boolean, a number or a string. A number for an
+  `int` must be whole. A `float` must be finite. A string must be at most 1024 bytes, have no
+  control characters, no space at either end and no ` ;` (`settings.ini` could not give the
+  same text back). Anything else raises "invalid name, path, type or size".
+- Integers come back as Luau numbers, so values beyond 2^53 lose precision.
+- **Manifest settings.** `config.declare` of a name that is in the manifest returns the
+  current value and keeps the manifest's default (the script's `default` is ignored); its
+  `type` must equal the manifest's. `config.get` returns the stored value only when it is
+  valid for the type, within the manifest's `min` and `max` and among its `options`;
+  otherwise the manifest default (the same rule as the launcher). `config.set` checks the
+  type and format only, not `min`, `max` or `options`: a value it stores outside them reads
+  back as the default.
+
+### fe10.vfs
+
+The game's files, by disc path (`Mess/e_common.m`, `FE10Data.cms`; case-insensitive for ASCII
+letters, see [VFS.md](VFS.md)), and the files of the mod's own `res/` folder. Data crosses
+the boundary as `buffer` values.
+
+| Function | Behaviour |
+|---|---|
+| `vfs.exists(path: string): boolean` | Whether the file exists (disc, mod files, buffers). A path that is empty, longer than 512 bytes or has control characters gives `false`. |
+| `vfs.read(path: string): buffer?` | The current data (buffers and mods applied). `nil` when there is no such file. |
+| `vfs.read_original(path: string): buffer?` | The disc's own file, ignoring buffers and mods. `nil` for a file the disc does not have. |
+| `vfs.add_buffer(path: string, data: buffer \| string)` | Replaces or adds a file in memory. |
+| `vfs.remove_buffer(path: string): boolean` | Removes a buffer this mod added. `true` when there was one, `false` otherwise. |
+| `vfs.resource(path: string): buffer?` | A file of this mod's `res/` folder. `nil` when missing. |
+
+- `read` and `read_original` return a new buffer each time. Changing it changes nothing
+  until you pass it to `add_buffer`. Reading is on the game thread and blocks the frame.
+- `add_buffer` copies the data. The buffer belongs to the mod and is removed when the mod
+  stops or quits. If another mod already has a buffer on the path, this one replaces it and
+  the port logs a line naming both mods. The previous owner's buffer is not restored if this
+  mod removes its own later. A file the game has already loaded keeps its old data until the
+  game opens it again, so patch in `main.luau`, which runs before the game's first read. A
+  path that names a directory, or a full table of new files, raises "the operation failed".
+- `remove_buffer`: the file returns to its mod or disc data. A buffer that only existed as a
+  new file disappears.
+- `resource` paths are relative to `res/`, use `/`, and have no empty, `.` or `..` part, no
+  `\` and no `:`. A link inside `res/` that leads outside it is refused.
+- A `FE10Data.cms` or similar file is compressed and structured. The port gives you its
+  bytes, not a parser. See [MODDING_GUIDE.md](MODDING_GUIDE.md) for what is known.
+
+### fe10.storage
+
+Files the mod keeps between sessions, in `<user dir>/mod-data/<folder>/<name>`. They are not
+tied to a save slot and not part of the console-compatible save file.
+
+| Function | Behaviour |
+|---|---|
+| `storage.read(name: string): buffer?` | The file's bytes, or `nil` when there is none. |
+| `storage.write(name: string, data: buffer \| string)` | Writes the file. |
+| `storage.remove(name: string): boolean` | Deletes the file. `true` when there was one. |
+
+`name` is 1 to 64 of `A-Z a-z 0-9 . _ -`. It does not start or end with `.` and is not a
+Windows device name (`NUL`, `CON`, `PRN`, `AUX`, `COM1` to `COM9`, `LPT1` to `LPT9`, judged
+on the part before the first dot, in any letter case), so a mod's files are valid on every
+platform. At most 16 MiB per file and 64 files per mod (leftover temporary files, which
+start with `.`, are not counted). `storage.remove` raises "the operation failed" on an I/O
+error, and returns `false` only when there was no such file. `write` goes through a temporary file and a rename, so a crash
+does not leave half a file. Names that differ only by letter case may be the same file on
+macOS and Windows: keep names lower case.
+
+### fe10.data
+
+A view of three of the game's data tables: `"person"`, `"job"` (class) and `"item"`. They are
+the tables the game builds in memory from `FE10Data.cms`. Skills, terrain and the other
+tables are not exposed. Since version 1.1 a list of plain numeric fields can be written
+(`data.set`, below). The other way to change data is to patch `FE10Data.cms` with `fe10.vfs`
+before the game loads it (example (b)).
+
+| Function | Behaviour |
+|---|---|
+| `data.count(table: DataTable): number` | Number of records. `0` until the game has loaded the tables. |
+| `data.find(table: DataTable, id: string): number?` | The record number of an ID string (`"PID_..."`, `"JID_..."`, `"IID_..."`), or `nil`. |
+| `data.get(table: DataTable, index: number): DataRecord?` | The record as a new table, or `nil`. |
+| `data.set(table: DataTable, index: number, field: string, value: number)` | Writes one numeric field of the live table. Present only when the service is 1.1 or later. |
+
+- **Timing.** The tables do not exist until the game has loaded the file, some time after
+  start. Until then `count` is 0 and `find` and `get` give `nil`. In one measured run it took
+  about 11,400 frames after boot. Do not read them in `main.luau`: wait with `game.state()`
+  (example (d)).
+- **Numbering.** Records are numbered from 1, as the game's own accessors do. `get` returns
+  `nil` for a number below 1, above `count`, or not whole. A table name other than the three
+  raises an argument error.
+- **The record table** has one number per numeric field, one string per string field, and
+  `index` (the record number). A string field whose slot is empty in that record is absent.
+  Strings are the game's own bytes (Shift-JIS; IDs are plain ASCII), not UTF-8. `get` builds
+  a fresh table each call; keep what you need instead of calling it every frame.
+  `find` scans the table, so cache its result too.
+- **Names.** Field names are lower case with underscores. An array field has one name per
+  element (`growth_hp`, `growth_str`, ... or `weapon_ranks_rt_1` ... `_12`). Stat suffixes
+  are `hp str mag skl spd lck def res` (item `stat_bonus_*` adds `mov con`). A name ending in
+  `_rt` is the game's transformed value (an index, a bit mask, a rank EXP), not the file's
+  text. `unk_*` fields are raw values whose meaning is unknown or is given in
+  [../formats/fe10data.md](../formats/fe10data.md). A 64-bit flag word is two numbers,
+  `flags_hi` and `flags_lo`.
+
+**`data.set`.** It writes into the game's runtime table, not into the file. The writable
+fields are: person `base_<stat>`, `growth_<stat>`, `level`, `con`, `authority`; job
+`base_<stat>`, `cap_<stat>`, `growth_<stat>`, `promo_gain_<stat>`, `move`, `con`,
+`skill_capacity`; item `might`, `hit`, `crit`, `weight`, `uses`, `wexp`, `range_min`,
+`range_max`, `price_per_use`, `stat_bonus_<stat>`, `growth_bonus_<stat>`. The value must be
+a whole number within the field's width and sign (0 to 255 for an unsigned byte, -128 to 127
+for a signed one, 0 to 65535 for a 16-bit field). Any other field, a table other than the
+three, or a bad value raises "data.set: invalid name, path, type or size". A record number
+that does not exist, or tables that are not loaded yet, raises "data.set: not found". Records
+are numbered from 1. The change lasts until the game rebuilds the tables. No reload path was
+found in the source (the loader runs at boot only), and what happens across a soft reset is
+unknown.
+
+`data.set` and `units.set` change live game state. There is no undo and no check that the
+new value is consistent with the rest of the game (a lower `uses` than the game expects, a
+growth the game never produces). Keep the old value if you may want it back.
+
+Fields per table (numbers, then strings):
+
+| Table | Records | Number fields | String fields |
+|---|---|---|---|
+| `person` | 461 | `record_index`, `level`, `authority`, `con`, `biorhythm`, `affinity_rt`, `base_<stat>` (8), `growth_<stat>` (8), `weapon_ranks_rt_1..12`, `laguz_turn_gain`, `laguz_battle_gain`, `laguz_turn_loss`, `laguz_battle_loss`, `unk_b1`, `unk_b2`, `unk_b3`, `unk_b18` | `pid`, `name_msg`, `help_msg`, `face`, `job`, `anim_1..4`, `skill_1..18` |
+| `job` | 171 | `record_index`, `con`, `move`, `skill_capacity`, `class_types_rt`, `max_level_rt`, `base_<stat>` (8), `cap_<stat>` (8), `growth_<stat>` (8), `promo_gain_<stat>` (8), `base_ranks_rt_1..12`, `max_ranks_rt_1..12`, `unk_b1`..`unk_b4`, `unk_b7`, `unk_b8`, `unk_b11`, `unk_b12` | `jid`, `name_msg`, `name_jp`, `help_msg`, `prev_job`, `next_job`, `alt_job`, `natural_weapon`, `anim`, `base_ranks_str`, `extra_skill`, `skill_1..18` |
+| `item` | 296 | `record_index`, `type_rt`, `type2_rt`, `category_rt`, `rank_rt`, `icon`, `price_per_use`, `might`, `hit`, `crit`, `weight`, `uses`, `wexp`, `range_min`, `range_max`, `effective_vs_rt`, `flags_hi`, `flags_lo`, `stat_bonus_<stat>` (10), `growth_bonus_<stat>` (8), `unk_b12`, `unk_x0` | `iid`, `name_msg`, `help_msg`, `effect1..3` |
+
+`prev_job`, `next_job` and `alt_job` give the ID of the other job (`"JID_..."`); `skill_n`
+gives the skill's ID. The record counts are those of the verified run.
+
+Evidence and limits (2026-12-14, macOS ARM64, RFEE01 Rev 0, one fast-forward session): a
+script logged every record of the three tables after the game loaded them, and the values
+were compared with the independent Python reader `tools/formats/fe10data.py` on the same
+`FE10Data.cms`: person 461 records and 69 fields, job 171 and 99, item 296 and 44, 61,762
+field values in all, 0 mismatches. Not checked: Rev 1, Windows, and any value after the
+game has changed a table during play. The tables are read from the game's memory as it is
+at the moment of the call.
+
+### fe10.game
+
+| Function | Behaviour |
+|---|---|
+| `game.state(): GameState` | A new table `{ tables_loaded, chapter, phase, turn }`. |
+| `game.on_chapter(callback: (chapter: number) -> ())` | Called when the chapter ID changes. |
+| `game.on_turn(callback: (turn: number) -> ())` | Called when the turn number changes. |
+| `game.on_phase(callback: (phase: number) -> ())` | Called when the phase changes. |
+
+The three `on_*` functions are watchers. The port compares `chapter`, `turn` and `phase`
+once per frame, before the `on_update` functions run, and only while the tables are loaded.
+The values at the first frame with loaded tables are remembered, not announced, so nothing is
+called for the initial values. A change calls the callbacks with the new value, in the order
+chapter, then turn, then phase, in mod start order. Each callback has 250 ms and is limited to
+64 per kind per mod. A callback that raises stops its mod. Evidence (2026-12-15, macOS ARM64,
+Rev 0, prologue run): `on_chapter(1)` and `on_turn(1)` each fired once, in the same update
+in which a script's own polling saw the change, and nothing fired at table load. `on_phase`
+never fired (the phase stayed 0), and no two values changed in one frame, so phase and the
+ordering are untested. These functions exist only in the Luau module; the service stays 1.0.
+
+`tables_loaded` is true when the person, job and item tables are loaded. `chapter` is the
+chapter ID of the game data, `phase` is 0 player, 1 enemy, 2 allied, 3 other, and `turn` is
+the turn number. Limits: `chapter`, `phase` and `turn` were read on the title screen
+(all 0) and in the prologue map (chapter 1, phase 0, turn 1). Their locations come from host
+code that already uses them (`rewind.cpp`, `gameplay.cpp`); they were confirmed for the
+prologue only. The turn counter became 1 before the map existed, so also check `map.size()`. They are not a promise
+about menus, cutscenes or battles.
+
+### fe10.units
+
+The units of the current map, by unit number 1 to 254 (the game's own slot number plus one).
+Numbers are those of the game's unit array; an empty slot has no unit.
+
+| Function | Behaviour |
+|---|---|
+| `units.count(): number` | The number of unit **slots** (254), not of units present. |
+| `units.get(unit: number): Unit?` | The unit as a new table, or `nil` for an empty slot or a number out of range or not whole. |
+| `units.at(x: number, y: number): number?` | The number of the unit on a tile, or `nil` (no unit, outside the map, or a coordinate that is not a whole number). |
+| `units.set(unit: number, field: UnitWritable, value: number)` | Writes one byte of an occupied slot: `hp`, `exp` or `gain_*`. Present only when the service is 1.1 or later. |
+| `units.set_item_uses(unit: number, slot: number, uses: number)` | Sets the uses of an inventory slot that holds an item. Present only when the service is 1.2 or later. |
+
+- A `Unit` has the numbers `side` (army ID, `-1` without one), `level`, `exp`, `hp`, `x`, `y`,
+  `flags_hi`, `flags_lo` (the 64-bit unit flags, high word first) and `gain_hp`, `gain_str`,
+  `gain_mag`, `gain_skl`, `gain_spd`, `gain_lck`, `gain_def`, `gain_res`; the strings `pid`
+  and `jid` (IDs of the person and job, absent when they cannot be resolved); `index` (the
+  unit number); and `items`, an array of `{ slot, iid, uses, flags }`. The inventory has 7
+  slots, but `items` lists only the non-empty ones, in slot order, so an index of `items` is
+  not a slot number: use the `slot` field. Signed fields (`gain_*`, and `hp`, `x`, `y`) read
+  as negative numbers when negative (an earlier build returned them as large positive
+  numbers). `hp` is the field at the game's unit offset 0x114; it is not documented here
+  as current or maximum HP, and current stats and maximum HP are not exposed.
+- `units.set` accepts `hp` (a whole number 0 to 127), `exp` (0 to 99) and, since version 1.2,
+  `gain_hp`, `gain_str`, `gain_mag`, `gain_skl`, `gain_spd`, `gain_lck`, `gain_def`,
+  `gain_res` (-128 to 127), of an occupied slot. It writes one byte, as the port's test bot
+  does. **No game function is
+  called**, so anything the game derives from the value (a displayed HP bar, a death check,
+  a level-up) is not refreshed or triggered by it. Every other field, an empty slot, a value
+  that is not a whole number in range, or NaN raises "units.set: invalid name, path, type or
+  size" and changes nothing. A unit number that is not a whole number at least 1 is an
+  argument error.
+- `units.set_item_uses(unit, slot, uses)`: `slot` is the stored slot 1 to 7 (the `slot` field of
+  `items`, not an index into `items`), `uses` a whole number 0 to 255. An empty slot, a slot
+  out of range or a bad value raises "units.set_item_uses: invalid name, path, type or
+  size". The unit number rule is the one of `units.set`; a slot number that is not a whole
+  number from 0 to 1000 is an argument error. As with `set`, no game function is called.
+- The numbers change while the game runs. `get` is a snapshot.
+
+### fe10.events
+
+| Function | Behaviour |
+|---|---|
+| `events.on_talk(callback: (text: string) -> ())` | Called when a conversation starts or continues with a new text. |
+
+`text` is the resolved message body as the game's raw bytes (Shift-JIS, game control codes
+included), not a message ID, cut at 4096 bytes. It is a read-only observation: the
+callback cannot change the text. The callback runs inside the game's talk hook, on the game
+thread, with 250 ms; a callback that raises stops its mod, and a slow one stalls the
+conversation. At most 64 per mod. Evidence (same run): 3 texts arrived (1671, 142 and 94
+bytes), all after the map was up. Cutscenes, other kinds of event and the event scripts
+themselves are not covered.
+
+### fe10.map
+
+| Function | Behaviour |
+|---|---|
+| `map.size(): { w: number, h: number }` | The size of the battle map, `0` by `0` when no map is loaded. |
+| `map.terrain(x: number, y: number): number?` | The terrain ID of a tile, or `nil` outside the map. |
+| `map.unit(x: number, y: number): number?` | The unit number on a tile, or `nil`. |
+
+Tiles are `x` from 0 to `w - 1` and `y` from 0 to `h - 1`. A coordinate that is not a whole
+number gives `nil`. Terrain IDs are the game's own; their meaning is in the format notes,
+not given by this module. The map cannot be written.
+
+### fe10.rng
+
+| Function | Behaviour |
+|---|---|
+| `rng.state(): { a: number, b: number, c: number }` | The three 16-bit words of the game's random number generator. |
+
+Read-only. There is no draw function: a script cannot advance the game's random stream, and
+reading the state does not change it.
+
+### fe10.battle
+
+| Function | Behaviour |
+|---|---|
+| `battle.on_levelup_gain(callback: (roll: LevelupRoll) -> number?)` | Registers a function that can replace the gain of one stat in a level-up. |
+
+When the game decides the gain of one stat at a level-up, the port first computes its own
+result (the original rule, or the rule chosen in `settings.ini` under `[rules] levelups`),
+then calls the registered functions. The game's random draws are therefore the same with
+or without handlers.
+
+- The callback receives a table `{ growth, blossom, level, stat, gain }`: the stat's growth
+  value and the `blossom` argument as the game passes them, the unit's level, the stat
+  (0 HP, 1 Str, 2 Mag, 3 Skl, 4 Spd, 5 Lck, 6 Def, 7 Res) and `gain`, the result so far.
+- It returns a number to replace the gain. The number is rounded to the nearest whole value
+  and clamped to 0 to 3 (the game's own range). Returning `nil`, anything that is not a number,
+  or NaN keeps the gain.
+- Handlers run in mod start order and, inside a mod, in registration order. Each one sees the
+  gain left by the previous one. A level-up asks for each of the 8 stats, so a handler is
+  called up to 8 times per level-up, each call with its 250 ms budget.
+- A handler that raises, or runs out of time, stops its mod. The gain stays what it was
+  before that handler.
+- At most 64 handlers per mod (the same limit as the other callbacks). `battle.on_levelup_gain`
+  is available in every build that has the script runtime.
+- Limit: this is the only battle rule scripts can change. Hit, damage, critical, experience
+  and every other formula are not reachable.
+- Verification: only with the port's self-test (`FE10_SCRIPT_SELFTEST=1`, where the host calls
+  the hook with fixed arguments). Not verified in a real battle level-up.
+
+## Examples
+
+Each example is a complete `res/main.luau`. (a) to (d) were run as written in a game session
+(2026-12-14, macOS ARM64, RFEE01 Rev 0), (b) with its setting switched on and `PATH` set to
+another disc file; they ran to the end and logged what they describe. The session was ended
+by a signal, so the `on_shutdown` part of (c) did not run. (e) started and its handler was
+called through `FE10_SCRIPT_SELFTEST=1` without error (2026-12-15); no call in that test had
+a Strength gain of 0, and no real level-up was played, so its effect was not observed.
+
+### (a) Declare a setting and log it
+
+```lua
+--!strict
+local log = require("fe10.log")
+local host = require("fe10.host")
+local config = require("fe10.config")
+
+local greeting = config.declare({ name = "greeting", type = "string", default = "hello" }) :: string
+local loud = config.declare({ name = "loud", type = "bool", default = false }) :: boolean
+
+local text = greeting
+if loud then
+	text = string.upper(text)
+end
+log.info(string.format("%s %s: %s", host.mod_name, host.mod_version, text))
+```
+
+To change the values, edit `settings.ini` while the game is closed, for example
+`mod-config.<folder>.loud = on`.
+
+### (b) Patch a game file in memory at start
+
+This copies a game file, changes one byte and gives it back to the game before the game
+opens it. `PATH`, `OFFSET` and `NEW_BYTE` are placeholders: replace them with a real
+location in a file whose format you know. The setting `apply_patch` is off by default, so
+the example does nothing until the user turns it on.
+
+```lua
+--!strict
+local log = require("fe10.log")
+local config = require("fe10.config")
+local vfs = require("fe10.vfs")
+
+local PATH = "Mess/e_common.m" -- placeholder: the disc path to patch
+local OFFSET = 16              -- placeholder: byte offset in that file
+local NEW_BYTE = 0             -- placeholder: the new value, 0 to 255
+
+local apply = config.declare({ name = "apply_patch", type = "bool", default = false }) :: boolean
+if apply then
+	local data = vfs.read(PATH)
+	if data == nil then
+		log.warn(PATH .. " does not exist")
+	elseif OFFSET >= buffer.len(data) then
+		log.warn(PATH .. " is too short for the patch")
+	else
+		local old = buffer.readu8(data, OFFSET)
+		buffer.writeu8(data, OFFSET, NEW_BYTE)
+		vfs.add_buffer(PATH, data)
+		log.info(string.format("%s: byte %d changed from %d to %d", PATH, OFFSET, old, NEW_BYTE))
+	end
+end
+```
+
+The buffer is removed again when the mod stops, so the next session starts from the original
+data unless the mod patches again.
+
+### (c) Keep a counter across sessions
+
+```lua
+--!strict
+local log = require("fe10.log")
+local host = require("fe10.host")
+local storage = require("fe10.storage")
+
+local function read_number(name: string): number
+	local data = storage.read(name)
+	if data == nil then
+		return 0
+	end
+	return tonumber(buffer.tostring(data)) or 0
+end
+
+local sessions = read_number("sessions.txt") + 1
+local total_frames = read_number("frames.txt")
+storage.write("sessions.txt", tostring(sessions))
+log.info(string.format("session %d, %d frames in earlier sessions", sessions, total_frames))
+
+local frames = 0
+host.on_update(function()
+	frames += 1
+end)
+
+-- Only runs at a clean quit. If the game crashes, this session's frames are not counted.
+host.on_shutdown(function()
+	storage.write("frames.txt", tostring(total_frames + frames))
+end)
+```
+
+### (d) Wait until the game's tables are loaded
+
+The tables do not exist when `main.luau` runs. This registers an `on_update` function that
+checks once per frame, reads the tables when they are there, and then stops checking.
+
+```lua
+--!strict
+local log = require("fe10.log")
+local host = require("fe10.host")
+local data = require("fe10.data")
+local game = require("fe10.game")
+
+local done = false
+
+host.on_update(function()
+	if done then
+		return
+	end
+	if not game.state().tables_loaded then
+		return
+	end
+	done = true -- read once, then stop checking
+
+	local first = data.get("person", 1)
+	if first == nil then
+		return
+	end
+	log.info(string.format("%d persons; first: %s, level %d, base hp %d", data.count("person"),
+		tostring(first.pid), first.level :: number, first.base_hp :: number))
+	-- data.find("person", "PID_...") gives a record number from an ID string.
+end)
+```
+
+The record has the fields listed above. The values are the game's runtime values, so read
+`_rt` fields with care. `first.level :: number` narrows the union type of a record field for
+`--!strict`.
+
+### (e) A level-up rule: at least one point in Strength
+
+Every Strength gain of at least 1 point, for every unit that levels up. A growth of 0 stays
+0 for the other stats.
+
+```lua
+--!strict
+local battle = require("fe10.battle")
+local log = require("fe10.log")
+
+local STR = 1
+
+battle.on_levelup_gain(function(roll)
+	if roll.stat == STR and roll.gain < 1 then
+		return 1
+	end
+	return nil -- keep the game's result for everything else
+end)
+
+log.info("level-up rule: Strength gains at least 1")
+```
+
+Limits: the rule applies to every unit, including enemies if the game rolls their level-ups
+through the same function (not checked). The result is clamped to 0 to 3. The hook was only
+tested with fixed arguments, not in a real level-up, and a mod that changes gains makes a
+run differ from a run without it, so it is not "console-identical".
+
+### (f) A balance tweak with `data.set`
+
+Raises one class's base Strength by one point once the tables are loaded. It was not run.
+`JID_...` stands for a real job ID: replace it with one read from `data.get("job", n).jid`.
+
+```lua
+--!strict
+local log = require("fe10.log")
+local host = require("fe10.host")
+local data = require("fe10.data")
+local game = require("fe10.game")
+
+local JOB_ID = "JID_..." -- placeholder: a real job ID
+local done = false
+
+host.on_update(function()
+	if done or not game.state().tables_loaded then
+		return
+	end
+	done = true -- apply once
+	local index = data.find("job", JOB_ID)
+	if index == nil then
+		log.warn(JOB_ID .. " not found")
+		return
+	end
+	local job = data.get("job", index)
+	if job == nil then
+		return
+	end
+	local old = job.base_str :: number
+	data.set("job", index, "base_str", old + 1)
+	log.info(string.format("%s base_str %d -> %d", JOB_ID, old, old + 1))
+end)
+```
+
+The change is in memory only and is not undone. A value outside -128 to 127 (`base_str` is a
+signed byte) raises an error and stops the mod.
+
+## Open points
+
+- Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
+  `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
+  `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
+  level-up gain of a stat and nothing else. Still missing: unit spawn, move, item and skill
+  writes; current stats and maximum HP; map writes; battle formulas other than the level-up
+  gain; event scripts (only the talk text is observed); random draws; per-save-slot data;
+  texture and UI services. Skills, terrain and the other data tables are not exposed.
+- `data.set` and `units.set` have not been checked against the game's own computations (no
+  battle or level-up was played with changed values), saves, or rewind. `data.set` after a
+  soft reset is unknown.
+- Turn and phase watchers: phase and the order of simultaneous changes are untested.
+- Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
+  `mod.json` are. A string manifest setting without options is read-only there.
+- No hot reload: scripts are read at start. Restart the game to change one.
+- `storage` is per mod, not per save slot, and is not part of the save file.
+- Windows x64 is not built yet, so nothing here has run there. The `storage` name rules
+  reject Windows device names and trailing dots, but no Windows file system has seen them.
+- `fe10.data` strings are Shift-JIS bytes with no conversion helper yet.
+- `fe10.game` chapter, phase and turn were read in the prologue map only (chapter 1, phase 0,
+  turn 1). The turn counter became 1 before the map existed, so also check `map.size()`.
+- Units and map were compared with the port's own state dump (7 units, 133 field values, 3
+  inventory items, a 32 by 30 map, 1,920 cells, 0 mismatches), which reads the same offsets
+  with independent code but not independently derived offsets. Only sides 0 and 2 were
+  present, so `side = 1` is untested.
+- `units.set` was confirmed for `hp` and `exp` in a session, and `gain_*` (-3 and 127) and an
+  item's uses (7) in the port's state dump (neighbouring slot untouched, 11 refusals). A
+  changed HP is not refreshed by the game. `data.set`: one field changed in each table, then
+  all records were re-compared with `tools/formats/fe10data.py`: exactly 3 mismatches (the
+  changed fields) out of 61,762 values, 10 refusals, and the new values were still read back
+  12,000+ updates later.
+- No per-frame time or frame number is given to callbacks.
+- The time budget cannot interrupt one long call into a library function.
+- A script cannot read a file larger than about 64 MiB, although the services allow 256 MiB.
+- There is no way to unregister a callback or to stop another mod.
+- Error messages for refused calls are generic: they do not say which rule was broken. A
+  stopped mod gets "not available for this mod" from `vfs.add_buffer` and `storage.write`.
+- `host.mod_*` values are fixed when the VM starts and do not change if `mod.json` changes.
+- Type definitions have not been tried in luau-lsp (see the SDK README).

@@ -213,9 +213,42 @@ if(FE10_HOST)
               rvl-extra/host_main.cpp rvl-extra/nand_host.cpp rvl-extra/heapcheck.cpp rvl-extra/fmt_gs.cpp rvl-extra/game_ps.cpp
               rvl-extra/snd_nw4r.cpp rvl-extra/snd_engine.cpp rvl-extra/snd_archive.cpp rvl-extra/snd_output.cpp rvl-extra/snd_fx.cpp
               rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/battlemodels.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp
-              rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp)
+              rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp
+              mods/registry.cpp mods/services.cpp mods/fe_services.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
+
+  # Script runtime for mods (docs/port/SCRIPTING.md): Luau, MIT, pinned by archive hash.
+  # Offline builds: -DFETCHCONTENT_SOURCE_DIR_LUAU=<checkout of the same tag>.
+  if(IOS)
+    option(FE10_LUAU "embed the Luau script runtime for mods" OFF)
+  else()
+    option(FE10_LUAU "embed the Luau script runtime for mods" ON)
+  endif()
+  if(FE10_LUAU)
+    include(FetchContent)
+    set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+    set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    # SOURCE_SUBDIR names no CMake project, so MakeAvailable only downloads; the subdirectory
+    # is added by hand to keep Luau's unused targets (analysis, CLI) out of the default build.
+    FetchContent_Declare(luau
+      URL https://github.com/luau-lang/luau/archive/refs/tags/0.750.tar.gz
+      URL_HASH SHA256=a9606cd79527923a1c9fb05678e81bee8fa4b3acc7e15085b965ebfbec2bf99c
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+      SOURCE_SUBDIR fe10-no-cmake-project)
+    FetchContent_MakeAvailable(luau)
+    add_subdirectory(${luau_SOURCE_DIR} ${luau_BINARY_DIR} EXCLUDE_FROM_ALL)
+    target_sources(fe10_host_rt PRIVATE mods/luau_runtime.cpp)
+    # The VM reports script errors with C++ exceptions. Only this file talks to the VM, so
+    # only it is built with exceptions; nothing is thrown across its entry points.
+    set_source_files_properties(mods/luau_runtime.cpp PROPERTIES COMPILE_OPTIONS "-fexceptions;-frtti")
+    target_link_libraries(fe10_host_rt PRIVATE Luau.VM Luau.Compiler)
+    target_compile_definitions(fe10_host_rt PRIVATE FE10_LUAU=1)
+  else()
+    target_sources(fe10_host_rt PRIVATE mods/script_stub.cpp)
+    target_compile_definitions(fe10_host_rt PRIVATE FE10_LUAU=0)
+  endif()
+  target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mods)
   if(WIN32)
     target_link_libraries(fe10_host_rt PRIVATE Zydis)
   endif()
@@ -351,6 +384,13 @@ if(FE10_HOST)
       target_include_directories(fe10_mod_install_tests PRIVATE include)
       target_compile_features(fe10_mod_install_tests PRIVATE cxx_std_20)
       target_link_libraries(fe10_mod_install_tests PRIVATE ZLIB::ZLIB)
+      add_executable(fe10_services_tests EXCLUDE_FROM_ALL mods/services_tests.cpp mods/registry.cpp mods/services.cpp
+                     rvl-extra/settings.cpp)
+      target_include_directories(fe10_services_tests PRIVATE include mods)
+      target_compile_features(fe10_services_tests PRIVATE cxx_std_17)
+      if(WIN32)
+        target_link_libraries(fe10_services_tests PRIVATE shell32)
+      endif()
       add_executable(fe10_json_tests EXCLUDE_FROM_ALL ui/json_tests.cpp)
       target_include_directories(fe10_json_tests PRIVATE include)
       target_compile_features(fe10_json_tests PRIVATE cxx_std_17)
@@ -361,7 +401,8 @@ if(FE10_HOST)
       target_include_directories(fe10_save_manager_tests PRIVATE include)
       target_compile_features(fe10_save_manager_tests PRIVATE cxx_std_20)
       set(fe10_graphics_tests fe10_desktop_tests fe10_launcher_tests fe10_launcher_session_tests
-                             fe10_mod_install_tests fe10_save_manager_tests fe10_json_tests)
+                             fe10_mod_install_tests fe10_save_manager_tests fe10_json_tests
+                             fe10_services_tests)
       enable_testing()
       add_custom_target(fe10_graphics_tests DEPENDS ${fe10_graphics_tests})
       foreach(suite IN LISTS fe10_graphics_tests)
@@ -418,6 +459,14 @@ if(FE10_HOST)
       list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
     else()
       set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
+    endif()
+  endif()
+  if(FE10_LUAU)
+    # host_link.py stubs every symbol it cannot find: it must see the VM and the compiler.
+    if(FE10_EXTERN_LIBS)
+      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:Luau.VM> $<TARGET_FILE:Luau.Compiler>)
+    else()
+      set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:Luau.VM> $<TARGET_FILE:Luau.Compiler>)
     endif()
   endif()
 
@@ -506,6 +555,10 @@ if(FE10_HOST)
   if(FE10_AURORA_DIR)
     target_link_libraries(fe10_host PRIVATE aurora::gx aurora::thp aurora::vi aurora::mtx aurora::kpad aurora::wpad aurora::pad aurora::core)
     add_dependencies(fe10_host_prep aurora_gx aurora_vi aurora_mtx aurora_kpad aurora_wpad aurora_pad aurora_core)
+  endif()
+  if(FE10_LUAU)
+    target_link_libraries(fe10_host PRIVATE Luau.VM Luau.Compiler)
+    add_dependencies(fe10_host_prep Luau.VM Luau.Compiler)
   endif()
   add_dependencies(fe10_host fe10_host_prep)
   if(FE10_STACK_CHECK AND WIN32)

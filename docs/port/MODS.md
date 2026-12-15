@@ -60,6 +60,11 @@ The launcher's **Mods** screen reads the same installed folders and manifests
 ordered `variants` and labels. Keys, IDs, dependencies and load order: [MOD_FORMAT.md](MOD_FORMAT.md). Variant choices use the folder name in `settings.ini`, so changing a
 display label keeps the existing selection.
 
+A mod whose `mod.json` has `settings` shows its controls under its row while it is switched
+on: On/Off buttons, option buttons, and minus and plus buttons for numbers. A string setting
+without options is shown but is edited in `settings.ini`. The rules are in
+[MOD_FORMAT.md](MOD_FORMAT.md#settings).
+
 Drop one folder or ZIP on Home or **Mods** and choose **Install**.
 The package must contain a root `mod.json` or `mod.ini`, optionally inside one enclosing folder.
 The installer accepts stored and deflated single-volume ZIP32 archives, checks CRCs,
