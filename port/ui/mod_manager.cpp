@@ -64,8 +64,16 @@ std::string ModManager::html() {
             html += "<span class='mod-handle' id='mod-drag-" + index + "'>Drag</span>";
         html += "<strong>" + escapeMarkup(row.manifest.name) + "</strong>";
         if (!row.manifest.description.empty()) html += "<p>" + escapeMarkup(row.manifest.description) + "</p>";
+        if (!row.manifest.version.empty() || !row.manifest.author.empty()) {
+            html += "<p>";
+            if (!row.manifest.version.empty()) html += "Version " + escapeMarkup(row.manifest.version);
+            if (!row.manifest.version.empty() && !row.manifest.author.empty()) html += " \xC2\xB7 ";
+            if (!row.manifest.author.empty()) html += "by " + escapeMarkup(row.manifest.author);
+            html += "</p>";
+        }
         html += "<div class='mod-options'>";
-        html += button("toggle-" + index, row.enabled ? "Disable" : "Enable");
+        if (row.switchedOn && !row.enabled) html += "<span class='mod-conflict mod-blocked'>Not loaded</span>";
+        html += button("toggle-" + index, row.switchedOn ? "Disable" : "Enable");
         if (i > 0) html += button("up-" + index, "Move up");
         if (i + 1 < rows_.size()) html += button("down-" + index, "Move down");
         html += button("remove-" + index, "Remove");
@@ -79,6 +87,9 @@ std::string ModManager::html() {
             }
             html += "</div>";
         }
+        for (const auto& issue : row.issues)
+            html += std::string("<p class='") + (issue.blocking ? "mod-conflict mod-blocked" : "mod-conflict") + "'>" +
+                    escapeMarkup(issue.text) + "</p>";
         if (row.discConflicts || row.textureConflicts) {
             html += "<p class='mod-conflict'>Shares ";
             if (row.discConflicts)
@@ -119,6 +130,7 @@ void ModManager::rebuild() {
         const size_t index = rows_.size();
         const auto variant = mods::selected_variant(manifest);
         const bool enabled = mods::enabled(manifest);
+        const bool switchedOn = mods::switched_on(manifest);
         if (enabled) {
             const auto root = mods::active_root(directory, manifest, variant);
             const auto layout = mods::texture_layout(manifest, root);
@@ -134,13 +146,18 @@ void ModManager::rebuild() {
             const auto [cached, fresh] = scans_.try_emplace(scanKey);
             auto& scan = cached->second;
             if (fresh) {
-                const auto files = mods::host_path(root + "/files");
-                mods::visit_files(files, true, [&](const fs::directory_entry& entry) {
-                    auto key = mods::path_text(entry.path().lexically_relative(files));
-                    for (auto& c : key)
-                        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-                    scan.disc.push_back(std::move(key));
-                });
+                for (const auto& folder : mods::disc_folders(root)) {
+                    const auto files = mods::host_path(folder);
+                    mods::visit_files(files, true, [&](const fs::directory_entry& entry) {
+                        auto key = mods::path_text(entry.path().lexically_relative(files));
+                        for (auto& c : key)
+                            if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+                        scan.disc.push_back(std::move(key));
+                    });
+                }
+                // A path in both folders counts once for this mod.
+                std::sort(scan.disc.begin(), scan.disc.end());
+                scan.disc.erase(std::unique(scan.disc.begin(), scan.disc.end()), scan.disc.end());
                 for (const auto& folder : folders) {
                     mods::visit_files(mods::host_path(folder), false, [&](const fs::directory_entry& entry) {
                         auto key = aurora::texture::parse_replacement_filename(
@@ -154,7 +171,14 @@ void ModManager::rebuild() {
             for (const auto& key : scan.disc) add_owner(discOwners, key, index);
             for (const auto& key : scan.textures) add_owner(textureOwners, key, index);
         }
-        rows_.push_back({std::move(manifest), variant, enabled});
+        rows_.push_back({std::move(manifest), variant, enabled, switchedOn});
+    }
+    // Cheap: reads settings only, so every toggle, variant change and reorder can redo it.
+    std::vector<mods::Manifest> catalog;
+    for (const auto& row : rows_) catalog.push_back(row.manifest);
+    for (auto& issue : mods::issues(catalog)) {
+        const auto row = std::find_if(rows_.begin(), rows_.end(), [&](const Row& r) { return r.manifest.id == issue.mod; });
+        if (row != rows_.end()) row->issues.push_back(std::move(issue));
     }
     for (const auto& [key, owners] : discOwners)
         if (owners.size() > 1)
@@ -213,7 +237,7 @@ void ModManager::action(std::string id) {
             variant < row.manifest.variants.size() && row.variant != row.manifest.variants[variant])
             save("mods." + row.manifest.id + ".variant", row.manifest.variants[variant]);
     } else if (extra == std::string_view::npos) {
-        if (verb == "toggle") save("mods." + row.manifest.id, row.enabled ? "off" : "on");
+        if (verb == "toggle") save("mods." + row.manifest.id, row.switchedOn ? "off" : "on");
         if (verb == "remove") {
             status_.clear();
             removing_ = row.manifest.id;

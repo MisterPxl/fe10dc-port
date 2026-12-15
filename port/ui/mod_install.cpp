@@ -1,5 +1,7 @@
 #include "mod_install.hpp"
 
+#include "fe10/json.hpp"
+#include "fe10/mod_catalog.hpp"
 #include "fe10/mods.h"
 
 #include <zlib.h>
@@ -8,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -372,7 +375,7 @@ std::string unpackZip(const fs::path& source, const fs::path& target) {
 fs::path findPackage(fs::path root) {
     for (;;) {
         std::error_code ec;
-        if (fs::is_regular_file(root / "mod.ini", ec)) return root;
+        if (fs::is_regular_file(root / "mod.json", ec) || fs::is_regular_file(root / "mod.ini", ec)) return root;
         fs::path child;
         fs::directory_iterator item(root, ec), end;
         for (; !ec && item != end; item.increment(ec)) {
@@ -411,6 +414,54 @@ bool validManifest(const fs::path& path) {
         }
     }
     return ini.eof() && !ini.bad();
+}
+
+constexpr uintmax_t kMaxJsonManifestBytes = 1 << 20;
+
+// An array whose items are each a string or an object with a string "id".
+bool validReferenceList(const json::Value& list) {
+    if (!list.is_array()) return false;
+    for (const auto& item : list.array) {
+        if (item.is_string()) continue;
+        const auto* id = item.find("id");
+        if (!item.is_object() || !id || !id->is_string()) return false;
+    }
+    return true;
+}
+
+bool validJsonManifest(const fs::path& path) {
+    std::error_code ec;
+    const auto size = fs::file_size(path, ec);
+    if (ec || size > kMaxJsonManifestBytes) return false;
+    std::ifstream file(path, std::ios::binary);
+    const std::string text{std::istreambuf_iterator<char>(file), {}};
+    if (file.bad() || text.size() != size) return false;
+    const auto manifest = json::parse(text);
+    if (!manifest || !manifest->is_object()) return false;
+
+    if (const auto* id = manifest->find("id"); id && (!id->is_string() || !mods::valid_package_id(id->string)))
+        return false;
+    for (const char* key : {"name", "version", "author", "description", "min_port_version", "update_url"})
+        if (const auto* value = manifest->find(key); value && !value->is_string()) return false;
+    if (const auto* value = manifest->find("default"); value && !value->is_bool()) return false;
+    if (const auto* value = manifest->find("priority");
+        value && (!value->is_number() || value->number != std::floor(value->number))) return false;
+    for (const char* key : {"dependencies", "conflicts"})
+        if (const auto* value = manifest->find(key); value && !validReferenceList(*value)) return false;
+    if (const auto* variants = manifest->find("variants")) {
+        if (!variants->is_array()) return false;
+        for (const auto& item : variants->array) {
+            if (item.is_string()) {
+                if (!portableComponent(item.string)) return false;
+                continue;
+            }
+            const auto* folder = item.find("folder");
+            const auto* label = item.find("label");
+            if (!item.is_object() || !folder || !folder->is_string() || !portableComponent(folder->string) ||
+                (label && !label->is_string())) return false;
+        }
+    }
+    return true;
 }
 
 std::string modId(const fs::path& package, const fs::path& source, bool zipped) {
@@ -479,8 +530,13 @@ std::string install(const std::string& utf8Path, bool replace, ModInstall& resul
     if (!error.empty()) return error;
 
     const auto package = findPackage(stage.path);
-    if (package.empty()) return "The package must contain a mod.ini file at its mod root.";
-    if (!validManifest(package / "mod.ini")) return "The package contains an invalid mod.ini file.";
+    if (package.empty()) return "The package must contain a mod.json or mod.ini file at its mod root.";
+    // The game reads mod.json first; an accompanying mod.ini must still be sound.
+    std::error_code manifestEc;
+    if (fs::is_regular_file(package / "mod.json", manifestEc) && !validJsonManifest(package / "mod.json"))
+        return "The package contains an invalid mod.json file.";
+    if (fs::is_regular_file(package / "mod.ini", manifestEc) && !validManifest(package / "mod.ini"))
+        return "The package contains an invalid mod.ini file.";
 
     const auto id = modId(package == stage.path ? fs::path{} : package, source, !folder);
     const auto destination = mods / id;

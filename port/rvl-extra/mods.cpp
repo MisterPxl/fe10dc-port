@@ -104,8 +104,7 @@ void fill(Mod& m, std::string variant) {
     m.variant = std::move(variant);
     const auto root = mods::active_root(gModsDir, m, m.variant);
     m.layout = mods::texture_layout(m, root);
-    std::error_code ec;
-    m.hasFiles = std::filesystem::is_directory(mods::host_path(root + "/files"), ec);
+    m.hasFiles = !mods::disc_folders(root).empty();
 }
 
 void scan() {

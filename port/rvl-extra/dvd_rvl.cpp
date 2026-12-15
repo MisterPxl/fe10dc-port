@@ -10,11 +10,15 @@
  * length (0x34). Reads are synchronous host reads; the asynchronous variants complete
  * through fe10_irq_post, i.e. the callback runs later as an interrupt handler, as on the Wii.
  *
- * Mod file overlay (docs/port/MODS.md): a file at <user dir>/mods/<mod>/files/<disc path>
- * (or <mod>/<variant>/files/, see mod.ini "variants") replaces that disc file for every
- * enabled mod ([mods] <mod> = on; default from mod.ini "default", else on); the entry
- * keeps its number, only its data and length change. Applied once at DVDInit, so switching
- * such a mod takes effect at the next start. The launcher can override alphabetical order.
+ * Virtual file system (fe10/vfs.hpp, docs/port/VFS.md): a file at
+ * <user dir>/mods/<mod>/files/<disc path> (or <mod>/<variant>/files/, see the manifest's
+ * "variants"; "overlay" is accepted in place of "files") replaces that disc file for every
+ * enabled mod; the entry keeps its number,
+ * only its data and length change. A path the FST does not have becomes a new entry after
+ * the FST's own, found by its full path. Mods are applied once at DVDInit, lowest priority
+ * first, so switching such a mod takes effect at the next game session. In-memory buffers
+ * (fe10::vfs::add_buffer, battlemodels.cpp) replace or add files at any time and win over
+ * mod files.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -40,6 +44,7 @@
 #include "fe10/host.h"
 #include "fe10/mods.h"
 #include "fe10/mod_catalog.hpp"
+#include "fe10/vfs.hpp"
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -51,13 +56,24 @@ struct Entry {
     uint32_t parent;   /* dir: parent entry */
     uint32_t next;     /* dir: first entry after the directory */
     uint32_t offset;   /* file: disc offset >> 2 */
-    uint32_t length;   /* file: bytes */
+    uint32_t length;   /* file: bytes of the current data (mem, else host, else the disc file) */
+    uint32_t discLength;  /* file: bytes of the disc file; 0 for a new file */
+    uint32_t hostLength;  /* file: bytes of the mod file `host` */
+    bool gone;         /* new file whose only data, a buffer, was removed: not found any more */
     std::string name;
     std::string path;  /* host path relative to the files root */
     std::string host;  /* mod overlay: absolute host path replacing the disc file, or empty */
-    std::shared_ptr<const std::vector<uint8_t>> mem;  /* in-memory replacement (battlemodels.cpp), or null */
+    std::shared_ptr<const std::vector<uint8_t>> mem;  /* in-memory replacement (fe10::vfs::add_buffer), or null */
 };
+/* Entries 0..gDiscCount-1 are the disc's FST. New files follow; their strings never change
+   once created, and the vector never reallocates (capacity reserved at load), so readers
+   only need gDvdMu for mem, length and gone. */
 std::vector<Entry> gFst;
+uint32_t gDiscCount;
+enum { kNewFiles = 32768 };
+/* fe10::vfs::key(path) -> entry: the disc's files (fixed after load) and the new files */
+std::unordered_multimap<std::string, uint32_t> gIndex;
+std::unordered_map<std::string, uint32_t> gVirtual;
 
 /* FST names are Shift-JIS (e.g. ymu/knight1_sp_\x82\x86); the extracted disc folder and the
    mods folder use UTF-8 names (knight1_sp_ｆ). Entry.path is the host (UTF-8) form; lookups
@@ -109,19 +125,31 @@ bool gInit;
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
-void overlayDir(const std::string& root, int& count) {
+bool setNewFile(const std::string& path, const std::string* host, uint32_t hostLength,
+                std::shared_ptr<const std::vector<uint8_t>> mem);
+
+void overlayDir(const std::string& root, int& replaced, int& added) {
     const auto base = fe10::mods::host_path(root);
     fe10::mods::visit_files(base, true, [&](const std::filesystem::directory_entry& entry) {
         const auto relative = fe10::mods::path_text(entry.path().lexically_relative(base));
         std::error_code ec;
         const auto size = entry.file_size(ec);
         if (ec) return;
-        for (auto& disc : gFst) {
-            if (disc.dir || strcasecmp(disc.path.c_str(), relative.c_str())) continue;
-            disc.host = fe10::mods::path_text(entry.path());
-            disc.length = static_cast<uint32_t>(size);
+        const auto host = fe10::mods::path_text(entry.path());
+        const auto range = gIndex.equal_range(fe10::vfs::key(relative));
+        if (range.first == range.second) {
+            if (setNewFile(relative, &host, static_cast<uint32_t>(size), nullptr)) {
+                fprintf(stderr, "fe10: mod file %s (new) -> %s\n", relative.c_str(), host.c_str());
+                ++added;
+            }
+            return;
+        }
+        for (auto it = range.first; it != range.second; ++it) {
+            Entry& disc = gFst[it->second];
+            disc.host = host;
+            disc.hostLength = disc.length = static_cast<uint32_t>(size);
             fprintf(stderr, "fe10: mod file %s -> %s\n", disc.path.c_str(), disc.host.c_str());
-            ++count;
+            ++replaced;
         }
     });
 }
@@ -131,28 +159,26 @@ void applyOverlay() {
     const std::string directory = fe10_mods_dir();
     auto mods = fe10::mods::discover(directory);
     fe10::mods::order_by_priority(mods, fe10::mods::read_order(), true);
-    int n = 0;
+    int replaced = 0, added = 0;
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod)
         if (fe10::mods::enabled(*mod)) {
             const auto root = fe10::mods::active_root(directory, *mod, fe10::mods::selected_variant(*mod));
-            overlayDir(root + "/files", n);
+            for (const auto& folder : fe10::mods::disc_folders(root)) overlayDir(folder, replaced, added);
         }
-    if (n) fprintf(stderr, "fe10: %d disc files replaced by mods\n", n);
+    if (replaced || added) fprintf(stderr, "fe10: mods replace %d disc files and add %d\n", replaced, added);
 }
-int32_t lookup(const char* path);
-/* the helpers below take host (UTF-8) paths from battlemodels.cpp (units.txt keys such as
-   ymu/knight1_sp_ｆ, Fiona): the game's lookup compares the Shift-JIS FST names, so a
+int32_t lookupPath(const char* path, bool hostForm);
+int32_t lookup(const char* path) { return lookupPath(path, false); }
+/* the helpers below take host (UTF-8) paths (fe10::vfs, battlemodels.cpp: units.txt keys such
+   as ymu/knight1_sp_ｆ, Fiona): the game's lookup compares the Shift-JIS FST names, so a
    non-ASCII path is found by its host form instead */
 int32_t lookupHost(const std::string& path) {
-    int32_t e = lookup(path.c_str());
+    int32_t e = lookupPath(path.c_str(), true);
     if (e >= 0) return e;
-    std::string p = path[0] == '/' ? path.substr(1) : path;
-    while (!p.empty() && p.back() == '/') p.pop_back();
-    for (unsigned char c : p)
+    for (unsigned char c : path)
         if (c >= 0x80) {
-            for (size_t i = 1; i < gFst.size(); i++)
-                if (gFst[i].path == p) return (int32_t)i;
-            break;
+            const auto it = gIndex.find(fe10::vfs::key(path));
+            return it == gIndex.end() ? -1 : (int32_t)it->second;
         }
     return -1;
 }
@@ -171,24 +197,54 @@ static std::mutex gDvdMu;
 void fe10_battle_models_apply();   /* battlemodels.cpp */
 void fe10_battle_models_touch(const std::string& path);
 
-/* helpers for in-memory replacements (battlemodels.cpp): original disc data (mod files
-   win), the names in a disc folder, and replacing an entry's data */
-bool fe10_dvd_read_disc(const std::string& path, std::vector<uint8_t>& out) {
-    int32_t e = lookupHost(path);
-    if (e < 0 || gFst[(uint32_t)e].dir) return false;
-    const Entry& x = gFst[(uint32_t)e];
-    std::shared_ptr<const std::vector<uint8_t>> mem;
-    {
-        std::lock_guard<std::mutex> g(gDvdMu);
-        mem = x.mem;
-    }
-    if (mem) { out = *mem; return true; }
-    FILE* f = openUtf8Read(x.host.empty() ? gRoot + "/" + x.path : x.host);
+namespace {
+bool readFile(const std::string& path, uint32_t length, std::vector<uint8_t>& out) {
+    FILE* f = openUtf8Read(path);
     if (!f) return false;
-    out.resize(x.length);
-    size_t got = fread(out.data(), 1, out.size(), f);
+    out.resize(length);
+    size_t got = length ? fread(out.data(), 1, out.size(), f) : 0;
     fclose(f);
     return got == out.size();
+}
+
+/* a new file: created, or given new data. The caller does not hold gDvdMu. */
+bool setNewFile(const std::string& path, const std::string* host, uint32_t hostLength,
+                std::shared_ptr<const std::vector<uint8_t>> mem) {
+    const std::string p = fe10::vfs::normalize(path);
+    const std::string k = fe10::vfs::key(p);
+    if (k.empty()) return false;
+    std::lock_guard<std::mutex> g(gDvdMu);
+    auto it = gVirtual.find(k);
+    if (it == gVirtual.end()) {
+        if (gFst.size() >= (size_t)gDiscCount + kNewFiles) {
+            fprintf(stderr, "fe10: DVD: no room for the new file %s\n", p.c_str());
+            return false;
+        }
+        Entry x{};
+        x.path = p;
+        x.name = p.substr(p.rfind('/') + 1);
+        gFst.push_back(std::move(x));
+        it = gVirtual.emplace(k, (uint32_t)gFst.size() - 1).first;
+    }
+    Entry& x = gFst[it->second];
+    if (host) {   /* only at load, before the game's threads read entries */
+        x.host = *host;
+        x.hostLength = hostLength;
+    }
+    if (mem) x.mem = std::move(mem);
+    x.length = x.mem ? (uint32_t)x.mem->size() : x.hostLength;
+    x.gone = false;
+    return true;
+}
+}  // namespace
+
+/* helpers for in-memory replacements (battlemodels.cpp): current data of a file (buffers
+   and mod files win), the names in a disc folder, and replacing an entry's data */
+bool fe10_dvd_read_disc(const std::string& path, std::vector<uint8_t>& out) {
+    fe10::vfs::Source source;
+    if (!fe10::vfs::resolve(path, source)) return false;
+    if (source.memory) { out = *source.memory; return true; }
+    return readFile(source.host, source.length, out);
 }
 std::vector<std::string> fe10_dvd_list(const std::string& dir) {
     std::vector<std::string> r;
@@ -200,23 +256,10 @@ std::vector<std::string> fe10_dvd_list(const std::string& dir) {
     }
     return r;
 }
-/* virtual files (battlemodels.cpp: "ymu/<model>~/..." for units that alone get a battle model
-   out of a shared folder): extra entries after the FST, found by full path in lookup() */
-static std::unordered_map<std::string, uint32_t> gVirtual;
+/* new files by exact name (battlemodels.cpp: "ymu/<model>~/..." for units that alone get a
+   battle model out of a shared folder) */
 void fe10_dvd_add_virtual(const std::string& path, std::vector<uint8_t>&& data) {
-    std::string p = path[0] == '/' ? path.substr(1) : path;
-    Entry x{};
-    x.dir = false;
-    x.path = p;
-    x.name = p.substr(p.rfind('/') + 1);
-    x.length = (uint32_t)data.size();
-    x.mem = std::make_shared<const std::vector<uint8_t>>(std::move(data));
-    std::lock_guard<std::mutex> g(gDvdMu);
-    auto it = gVirtual.find(p);
-    if (it != gVirtual.end()) { gFst[it->second] = std::move(x); return; }
-    if (gFst.size() == gFst.capacity()) { fprintf(stderr, "fe10: DVD: no room for virtual %s\n", p.c_str()); return; }
-    gFst.push_back(std::move(x));   /* capacity reserved at load: no reallocation under readers */
-    gVirtual[p] = (uint32_t)gFst.size() - 1;
+    setNewFile(path, nullptr, 0, std::make_shared<const std::vector<uint8_t>>(std::move(data)));
 }
 void fe10_dvd_replace(const std::string& path, std::vector<uint8_t>&& data) {
     int32_t e = lookupHost(path);
@@ -226,9 +269,107 @@ void fe10_dvd_replace(const std::string& path, std::vector<uint8_t>&& data) {
     Entry& x = gFst[(uint32_t)e];
     x.length = (uint32_t)mem->size();
     x.mem = std::move(mem);
+    x.gone = false;
 }
 
+namespace fe10::vfs {
+bool resolve(const std::string& path, Source& out) {
+    int32_t e = lookupHost(path);
+    if (e < 0 || gFst[(uint32_t)e].dir) return false;
+    const Entry& x = gFst[(uint32_t)e];
+    out.fromMod = !x.host.empty();
+    out.host = x.host.empty() ? gRoot + "/" + x.path : x.host;
+    std::lock_guard<std::mutex> g(gDvdMu);
+    out.memory = x.mem;
+    out.length = x.length;
+    return !x.gone;
+}
+bool exists(const std::string& path) {
+    Source source;
+    return resolve(path, source);
+}
+bool read(const std::string& path, std::vector<uint8_t>& out) { return fe10_dvd_read_disc(path, out); }
+bool read_original(const std::string& path, std::vector<uint8_t>& out) {
+    int32_t e = lookupHost(path);
+    if (e < 0 || (uint32_t)e >= gDiscCount || gFst[(uint32_t)e].dir) return false;
+    return readFile(gRoot + "/" + gFst[(uint32_t)e].path, gFst[(uint32_t)e].discLength, out);
+}
+bool add_buffer(const std::string& path, std::vector<uint8_t>&& bytes) {
+    int32_t e = lookupHost(path);
+    if (e >= 0 && gFst[(uint32_t)e].dir) return false;
+    if (e >= 0) {
+        fe10_dvd_replace(path, std::move(bytes));
+        return true;
+    }
+    return setNewFile(path, nullptr, 0, std::make_shared<const std::vector<uint8_t>>(std::move(bytes)));
+}
+bool remove_buffer(const std::string& path) {
+    int32_t e = lookupHost(path);
+    if (e < 0 || gFst[(uint32_t)e].dir) return false;
+    std::lock_guard<std::mutex> g(gDvdMu);
+    Entry& x = gFst[(uint32_t)e];
+    if (!x.mem) return false;
+    x.mem.reset();
+    x.length = x.host.empty() ? x.discLength : x.hostLength;
+    x.gone = (uint32_t)e >= gDiscCount && x.host.empty();
+    return true;
+}
+}  // namespace fe10::vfs
+
 namespace {
+
+/* FE10_VFS_SELFTEST=1: exercise fe10::vfs against the loaded disc and print one result line.
+   FE10_VFS_SELFTEST=<path>:<path>...: also print where each of these disc paths resolves. */
+void vfsSelfTest(const char* paths) {
+    namespace vfs = fe10::vfs;
+    int failed = 0;
+    const auto check = [&](bool ok, const char* what) {
+        if (ok) return;
+        fprintf(stderr, "fe10: VFS self-test FAILED: %s\n", what);
+        ++failed;
+    };
+    uint32_t file = 1;
+    while (file < gDiscCount && (gFst[file].dir || !gFst[file].discLength)) ++file;
+    if (file < gDiscCount) {
+        const std::string path = "/" + gFst[file].path;
+        std::vector<uint8_t> before, now, original;
+        check(vfs::read(path, before) && before.size() == gFst[file].length, "read a disc file");
+        check(vfs::add_buffer(path, {1, 2, 3}), "buffer over a disc file");
+        check(lookupHost(path) == (int32_t)file, "the entry number stays");
+        check(vfs::read(path, now) && now == std::vector<uint8_t>({1, 2, 3}), "read the buffer");
+        check(vfs::read_original(path, original) && original.size() == gFst[file].discLength, "read the original");
+        check(vfs::remove_buffer(path) && !vfs::remove_buffer(path), "remove the buffer once");
+        check(vfs::read(path, now) && now == before, "data restored");
+    }
+    const std::string fresh = "zz_vfs_selftest/New File.bin";
+    check(!vfs::exists(fresh) && lookup("/zz_vfs_selftest/New File.bin") < 0, "new file absent at first");
+    check(vfs::add_buffer(fresh, {9, 8, 7, 6}), "add a new file");
+    const int32_t entry = lookup("/ZZ_VFS_SELFTEST/new file.BIN");
+    check(entry >= (int32_t)gDiscCount, "game lookup finds the new file, any case");
+    check(lookup("zz_vfs_selftest//New File.bin") == entry, "relative lookup");
+    std::vector<uint8_t> data;
+    check(vfs::read(fresh, data) && data == std::vector<uint8_t>({9, 8, 7, 6}), "read the new file");
+    check(!vfs::read_original(fresh, data), "a new file has no original");
+    check(vfs::remove_buffer(fresh) && !vfs::exists(fresh) && lookup("/zz_vfs_selftest/New File.bin") < 0,
+          "removed new file is gone");
+    check(vfs::add_buffer(fresh, {5}) && lookup("/zz_vfs_selftest/New File.bin") == entry, "re-added in its old entry");
+    vfs::remove_buffer(fresh);
+    uint32_t folder = 1;
+    while (folder < gDiscCount && !gFst[folder].dir) ++folder;
+    check(!vfs::add_buffer("", {1}), "empty path refused");
+    if (folder < gDiscCount) check(!vfs::add_buffer(gFst[folder].path, {1}), "directory refused");
+    fprintf(stderr, failed ? "fe10: VFS self-test: %d checks FAILED\n" : "fe10: VFS self-test passed\n", failed);
+    for (std::string rest = strcmp(paths, "1") ? paths : ""; !rest.empty();) {
+        const size_t colon = rest.find(':');
+        const std::string path = rest.substr(0, colon);
+        rest = colon == std::string::npos ? "" : rest.substr(colon + 1);
+        vfs::Source source;
+        if (!vfs::resolve(path, source)) fprintf(stderr, "fe10: VFS %s: missing\n", path.c_str());
+        else
+            fprintf(stderr, "fe10: VFS %s: entry %d, %u bytes, %s %s\n", path.c_str(), lookup(("/" + path).c_str()),
+                    source.length, source.memory ? "buffer" : source.fromMod ? "mod" : "disc", source.host.c_str());
+    }
+}
 
 void loadFst() {
     if (gInit) return;
@@ -246,8 +387,9 @@ void loadFst() {
     fclose(f);
     uint32_t count = be32(&d[8]);
     const char* strs = (const char*)&d[count * 12];
-    gFst.reserve(count + 8192);   /* room for virtual entries (fe10_dvd_add_virtual) */
+    gFst.reserve(count + kNewFiles);   /* room for new files: no reallocation under readers */
     gFst.resize(count);
+    gDiscCount = count;
     std::vector<uint32_t> stack;   /* open directories */
     for (uint32_t i = 0; i < count; i++) {
         const uint8_t* e = &d[i * 12];
@@ -263,7 +405,8 @@ void loadFst() {
             stack.push_back(i);
         } else {
             x.offset = be32(e + 4);
-            x.length = be32(e + 8);
+            x.length = x.discLength = be32(e + 8);
+            gIndex.emplace(fe10::vfs::key(x.path), i);
         }
     }
     applyOverlay();
@@ -274,16 +417,26 @@ void loadFst() {
         fclose(f);
     }
     fprintf(stderr, "fe10: DVD: %u FST entries from %sfst.bin\n", count, sys.c_str());
+    if (const char* paths = getenv("FE10_VFS_SELFTEST")) vfsSelfTest(paths);
 }
 
-int32_t lookup(const char* path) {
+/* a path the FST walk did not find below directory `dir`: a new file? `rest` is the part of
+   the path from the missing name on, in the game's Shift-JIS form unless hostForm */
+int32_t lookupNew(uint32_t dir, const char* rest, bool hostForm) {
+    std::string full = gFst[dir].path;
+    if (!full.empty()) full += '/';
+    full += hostForm ? std::string(rest) : hostName(rest);
+    std::lock_guard<std::mutex> g(gDvdMu);
+    auto it = gVirtual.find(fe10::vfs::key(full));
+    return it == gVirtual.end() || gFst[it->second].gone ? -1 : (int32_t)it->second;
+}
+
+int32_t lookupPath(const char* path, bool hostForm) {
     loadFst();
     if (strstr(path, "~/")) {   /* virtual battle-model folder (battlemodels.cpp) */
         std::string p = path[0] == '/' ? path + 1 : path;
         fe10_battle_models_touch(p);
-        std::lock_guard<std::mutex> g(gDvdMu);
-        auto it = gVirtual.find(p);
-        return it == gVirtual.end() ? -1 : (int32_t)it->second;
+        return lookupNew(0, p.c_str(), true);
     }
     uint32_t dir = *path == '/' ? 0 : gCurDir;
     const char* p = path;
@@ -305,7 +458,7 @@ int32_t lookup(const char* path) {
                 }
                 i = gFst[i].dir ? gFst[i].next : i + 1;
             }
-            if (!found) return -1;
+            if (!found) return lookupNew(dir, p, hostForm);
             if (!*e) return (int32_t)found;
             if (!gFst[found].dir) return -1;
             dir = found;

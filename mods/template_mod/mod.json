@@ -1,0 +1,22 @@
+{
+  "id": "com.example.template-mod",
+  "name": "Template Mod",
+  "version": "1.0.0",
+  "author": "Your Name",
+  "description": "A starting point for a mod package. It changes nothing.",
+  "min_port_version": "1.0.0",
+  "dependencies": [
+    { "id": "com.example.base-pack", "version": "1.0", "optional": true }
+  ],
+  "conflicts": ["com.example.other-pack"],
+  "load_order": {
+    "after": ["com.example.base-pack"],
+    "before": []
+  },
+  "variants": [],
+  "default": true,
+  "priority": 0,
+  "categories": "",
+  "update_url": "https://example.com/template-mod/update.json",
+  "runtime": ""
+}

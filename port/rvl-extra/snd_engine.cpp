@@ -213,7 +213,7 @@ struct Strm {
 };
 
 bool Strm::open(const std::string& path) {
-    if (!file.map(path)) return false;
+    if (!file.mapDisc(path)) return false;
     const uint8_t* r = file.p;
     if (file.n < 0x40 || memcmp(r, "RSTM", 4) != 0) return false;
     uint32_t headOff = be32(r + 0x10), adpcOff = be32(r + 0x18), dataOff = be32(r + 0x20);
@@ -1410,10 +1410,10 @@ void updateParams(Sound* s) {
 std::mutex& lock() { return gLock; }
 Archive* archive() { return gReady ? &gArchive : nullptr; }
 
-bool init(const char* brsarPath) {
+bool init(const char* brsarDiscPath) {
     gTrace = getenv("FE10_TRACE_SND") != nullptr;
     if (gReady) return true;
-    if (!gArchive.open(brsarPath)) return false;
+    if (!gArchive.open(brsarDiscPath)) return false;
     gReady = true;
     return true;
 }

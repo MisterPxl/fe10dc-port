@@ -25,9 +25,11 @@ private:
     struct Row {
         mods::Manifest manifest;
         std::string variant;
-        bool enabled;
+        bool enabled;           // The mod loads.
+        bool switchedOn;        // The user's switch, which can be on for a mod that does not load.
         size_t discConflicts = 0;
         size_t textureConflicts = 0;
+        std::vector<mods::Issue> issues;
     };
 
     using TextureKey = std::tuple<uint64_t, uint64_t, uint32_t, uint32_t, uint32_t, bool>;

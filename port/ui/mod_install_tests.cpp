@@ -221,12 +221,87 @@ static bool testInstall(const fs::path& sandbox) {
     return true;
 }
 
+static bool testJsonManifest(const fs::path& sandbox) {
+    const auto mods = fs::path(modsDir);
+    const auto count = [&] { return std::distance(fs::directory_iterator(mods), fs::directory_iterator()); };
+    const auto json = sandbox / "json-only";
+    fs::create_directories(json / "files");
+    write(json / "mod.json", R"({"id": "json-mod", "name": "J", "priority": 3, "default": true,
+        "dependencies": ["a", {"id": "b"}], "conflicts": [], "future": {"x": [1]},
+        "variants": ["Style A", {"folder": "Style B", "label": "B"}]})");
+    write(json / "files/payload.bin", "json");
+    CHECK(installMod(pathArgument(json)).empty());
+    CHECK(read(mods / "json-only/files/payload.bin") == "json");
+
+    const auto zip = sandbox / "json-wrapped.zip";
+    CHECK(makeZip(zip, {{"wrapped/", "", 0x10, true}, {"wrapped/mod.json", "{}"}, {"wrapped/a.bin", "z"}}));
+    CHECK(installMod(pathArgument(zip)).empty());
+    CHECK(read(mods / "wrapped/a.bin") == "z");
+
+    // Both manifests: each must pass its own check.
+    const auto both = sandbox / "both";
+    fs::create_directories(both);
+    write(both / "mod.json", "{}");
+    write(both / "mod.ini", "[mod]\nname = Both\n");
+    CHECK(installMod(pathArgument(both)).empty());
+    const auto bad = sandbox / "bad.zip";
+    CHECK(makeZip(bad, {{"mod.json", "{}"}, {"mod.ini", "[mod]\nvariants = ../unsafe\n"}}));
+    CHECK(installMod(pathArgument(bad)) == "The package contains an invalid mod.ini file.");
+    CHECK(makeZip(bad, {{"mod.json", "[]"}, {"mod.ini", "[mod]\nname = Fine\n"}}));
+    CHECK(installMod(pathArgument(bad)) == "The package contains an invalid mod.json file.");
+
+    const std::string big = R"({"description": ")" + std::string(1 << 20, 'a') + R"("})";
+    const std::string invalid[] = {
+        "{", "", "[]", "\"text\"", "42", big,
+        R"({"id": 5})", R"({"id": ""})", R"({"id": "Upper"})", R"({"id": "-lead"})", R"({"id": ".lead"})",
+        R"({"id": "a b"})", R"({"id": "a/b"})", R"({"id": ")" + std::string(65, 'a') + R"("})",
+        R"({"name": 1})", R"({"version": null})", R"({"author": []})", R"({"description": {}})",
+        R"({"min_port_version": 2})", R"({"update_url": false})",
+        R"({"default": "yes"})", R"({"default": 1})", R"({"priority": "1"})", R"({"priority": 1.5})",
+        R"({"dependencies": "a"})", R"({"dependencies": [1]})", R"({"dependencies": [{"id": 1}]})",
+        R"({"dependencies": [{}]})", R"({"conflicts": {"id": "a"}})", R"({"conflicts": [["a"]]})",
+        R"({"variants": "A"})", R"({"variants": [1]})", R"({"variants": [{}]})",
+        R"({"variants": [{"folder": 1}]})", R"({"variants": [{"folder": "A", "label": 2}]})",
+        R"({"variants": ["../unsafe"]})", R"({"variants": [{"folder": "a/b"}]})",
+        R"({"variants": ["Good", "COM1"]})", R"({"variants": [""]})",
+    };
+    for (const auto& manifest : invalid) {
+        CHECK(makeZip(bad, {{"mod.json", manifest}, {"files/x.bin", "x"}}));
+        CHECK(installMod(pathArgument(bad)) == "The package contains an invalid mod.json file.");
+        CHECK(!fs::exists(mods / "bad"));
+    }
+    CHECK(count() == 3);
+
+    // Replacing with a mod.json package; an invalid one leaves the installed mod alone.
+    CHECK(makeZip(bad, {{"mod.json", "{}"}, {"files/v2.bin", "v2"}}));
+    CHECK(installModPackage(pathArgument(bad), false).error.empty());
+    CHECK(count() == 4);
+    CHECK(installModPackage(pathArgument(bad), false).existing == "bad");
+    CHECK(makeZip(bad, {{"mod.json", "{"}, {"files/v3.bin", "v3"}}));
+    const auto refused = installModPackage(pathArgument(bad), true);
+    CHECK(!refused.error.empty() && !refused.replaced && !fs::exists(mods / "bad/files/v3.bin"));
+    CHECK(read(mods / "bad/files/v2.bin") == "v2");
+    CHECK(makeZip(bad, {{"mod.json", R"({"name": "v4"})"}, {"files/v4.bin", "v4"}}));
+    const auto swapped = installModPackage(pathArgument(bad), true);
+    CHECK(swapped.error.empty() && swapped.replaced);
+    CHECK(read(mods / "bad/files/v4.bin") == "v4" && !fs::exists(mods / "bad/files/v2.bin"));
+
+    CHECK(makeZip(bad, {{"readme", "neither manifest"}}));
+    CHECK(installMod(pathArgument(bad)) == "The package must contain a mod.json or mod.ini file at its mod root.");
+    CHECK(count() == 4);
+    return true;
+}
+
 int main() {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto sandbox = fs::temp_directory_path() / ("fe10-mod-install-" + std::to_string(stamp));
     if (!fs::create_directory(sandbox)) return 1;
     modsDir = (sandbox / "mods").string();
-    const bool ok = testInstall(sandbox);
+    bool ok = testInstall(sandbox);
+    if (ok) {
+        modsDir = (sandbox / "json-mods").string();
+        ok = testJsonManifest(sandbox);
+    }
     fs::remove_all(sandbox);
     if (!ok) return 1;
     std::puts("Mod folder and ZIP installation tests passed.");

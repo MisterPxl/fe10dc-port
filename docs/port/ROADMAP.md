@@ -139,19 +139,19 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 **Goal**: Turn `fe10dc-port` from a single-game port with static overrides into an open, cross-platform Fire Emblem modding ecosystem where **one mod package works identically on Windows, macOS, and Linux**.
 
 ### M3.1 — Modding v1: Package Manifest & Full Virtual File System (VFS)
-Current state: `dvd_rvl.cpp` already supports basic static file replacement (`mods/<mod>/files/<disc path>`) applied once at `DVDInit` in alphabetical order.
-
-Upgrades to build:
-- [ ] **`mod.json` Package Format** (adapted from Dusklight, keeping backward compatibility with legacy `mod.ini` and bare Dolphin `tex1_*` packs):
+- [x] **`mod.json` Package Format** ([MOD_FORMAT.md](MOD_FORMAT.md); adapted from Dusklight, keeping backward compatibility with legacy `mod.ini` and bare Dolphin `tex1_*` packs):
   - Metadata: `id`, `name`, `version`, `author`, `description`, `min_port_version`, `dependencies`, `conflicts`, `load_order`, `variants`, `update_url`.
-- [ ] **Prioritized Virtual File System (VFS)** in `port/rvl-extra/dvd_rvl.cpp` / `dvd_folder.cpp`:
-  - Explicit user-controlled load order (instead of alphabetical).
-  - **In-memory buffer overlays** (`add_buffer(disc_path, bytes)`) so runtime tools/randomizers can patch `FE10Data.cms`, `Mess/*.m`, `Scripts/*.cmb`, or maps without writing modified disc files to disk.
-  - **Virtual / new files** beyond the original `fst.bin` entries (critical for custom chapters, extra portraits, custom music `.brstm`, and new scripts).
-  - Clean reload on return-to-Prelaunch without restarting the process.
+  - A mod with a missing, outdated or switched-off required dependency, or a `min_port_version` above the port's, does not load. Conflicts are warnings. `update_url` and `runtime` are stored for M3.3 and M3.2.
+- [x] **Prioritized Virtual File System (VFS)** in `port/rvl-extra/dvd_rvl.cpp` ([VFS.md](VFS.md), `port/include/fe10/vfs.hpp`):
+  - Explicit user-controlled load order (launcher Mods screen), with manifest hints for mods the user has not placed.
+  - **In-memory buffer overlays** (`fe10::vfs::add_buffer(disc_path, bytes)`) so runtime tools/randomizers can patch `FE10Data.cms`, `Mess/*.m`, `Scripts/*.cmb`, or maps without writing modified disc files to disk. C++ only until the M3.2 services expose it.
+  - **Virtual / new files** beyond the original `fst.bin` entries, from a mod's `files/` or `overlay/` folder or from a buffer. New folders are not directory entries.
+  - Clean reload on return-to-Prelaunch: every game session is a child process of the launcher, so the mod set is read again at each Play.
 - [ ] **Audio & Data Overlays**:
-  - Route `snd_archive.cpp` `.brstm` stream lookups through the VFS so custom music/voice mods work seamlessly.
-  - Document mod creation guides for FE10 formats (`docs/formats/` already covers `FE10Data`, `text`, `sound`, `graphics`, `save`, `cmb`).
+  - [x] `sound_us.brsar` and its external `.brstm` streams are opened through the VFS (`snd_archive.cpp`, `snd_engine.cpp`).
+  - [ ] Mod creation guides for FE10 formats ([MODDING_GUIDE.md](MODDING_GUIDE.md) is the first pass; most formats in `docs/formats/` have readers but no writers yet).
+
+**Checks (2026-12-14, macOS ARM64, RFEE01 Rev 0)** — The six graphics suites pass (`fe10_json` is new). `FE10_VFS_SELFTEST=1` passes against the real FST: buffer over a disc file, new file found by the game's lookup in any letter case, removal, re-use of the entry. A 50-second fast-forward session with three test mods loaded a `mod.json` mod (one replaced stream, one replaced data file, one new file under `overlay/`), a legacy `mod.ini` mod (one new file under `files/`), skipped the mod with a missing dependency, opened the sound archive and prepared the title stream through the VFS. Still open: a session where the game itself opens a mod-added file or plays a replaced stream, the launcher Mods screen with real packages, and the whole of M3.1 on Windows x64.
 
 **Immediate payoff**: Balance mods, translation patches, HD texture/UI packs, custom music, custom maps, and script mods become one-click drag & drop `.zip` packages.
 
