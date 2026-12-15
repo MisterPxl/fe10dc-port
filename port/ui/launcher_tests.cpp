@@ -10,9 +10,11 @@
 #include "settings_draft.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <iterator>
 #include <set>
 #include <string_view>
@@ -94,27 +96,46 @@ static bool progress(const fs::path& dir) {
     const auto fstPath = working / "sys/fst.bin";
     const auto files = working / "files";
     DiscProgress progress;
-    CHECK(progress.sample() == -1);
+    const auto sample = [&](std::uint64_t done, std::uint64_t total) {
+        const auto bytes = progress.sample();
+        return bytes.done == done && bytes.total == total;
+    };
+    CHECK(sample(0, 0));
     fs::create_directories(working / "sys");
     fs::create_directories(files / "nested");
-    // Root directory and two files of 256 and 768 bytes, all big endian.
-    std::array<char, 36> fst{};
-    fst[0] = 1;
-    fst[11] = 3;
-    fst[22] = 1;
-    fst[34] = 3;
-    std::ofstream(fstPath, std::ios::binary).write(fst.data(), fst.size() - 1);
-    CHECK(progress.sample() == -1);
+    // Big endian file table: root, a (256), nested/ {"\x82\x86" (256), b (512)}.
+    // The Shift JIS name stands for one whose extracted name cannot be predicted.
+    const char names[] = "a\0nested\0\x82\x86\0b";
+    std::array<char, 5 * 12 + sizeof(names)> fst{};
+    const auto entry = [&](int index, char type, int name, std::uint32_t value) {
+        auto* bytes = fst.data() + index * 12;
+        bytes[0] = type;
+        bytes[3] = char(name);
+        for (int i = 0; i < 4; ++i) bytes[8 + i] = char(value >> (24 - 8 * i));
+    };
+    entry(0, 1, 0, 5);
+    entry(1, 0, 0, 256);
+    entry(2, 1, 2, 5);
+    entry(3, 0, 9, 256);
+    entry(4, 0, 12, 512);
+    std::copy(std::begin(names), std::end(names), fst.begin() + 60);
+    std::ofstream(fstPath, std::ios::binary).write(fst.data(), 59);
+    CHECK(sample(0, 0));
     std::ofstream(fstPath, std::ios::binary).write(fst.data(), fst.size());
-    CHECK(progress.sample() == 0);
+    CHECK(sample(0, 1024));
     std::ofstream(files / "a").close();
+    fs::resize_file(files / "a", 100);
+    CHECK(sample(100, 1024));
     fs::resize_file(files / "a", 256);
-    CHECK(progress.sample() == 25);
+    CHECK(sample(256, 1024));
     std::ofstream(files / "nested/b").close();
-    fs::resize_file(files / "nested/b", 768);
-    CHECK(progress.sample() == 99);
+    CHECK(sample(512, 1024));
+    fs::resize_file(files / "nested/b", 300);
+    CHECK(sample(812, 1024));
+    fs::resize_file(files / "nested/b", 512);
+    CHECK(sample(1024, 1024));
     fs::rename(working, dir / "game");
-    CHECK(progress.sample() == -1);
+    CHECK(sample(0, 0));
     return true;
 }
 
