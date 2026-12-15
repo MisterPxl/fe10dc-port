@@ -126,7 +126,8 @@ Cheapest first:
   rests on its formula only.
 - Two control runs with the same input rolled different level-up gains for two stats: the
   runs are not bit-reproducible there. Not investigated.
-- Saves, rewind and a soft reset after `data.set` / `units.set`.
+- Settled on 2026-12-15 (ROADMAP.md, "Rewind and save checks"): rewind and Battle Save after
+  `units.set` / `data.set`; the port has no soft reset. Open: writes outside the free cursor.
 - The launcher's setting controls seen in the real window; a script mod installed through the
   launcher; `fe10.d.luau` in luau-lsp.
 - Revision 1 of the disc. Everything on Windows x64.

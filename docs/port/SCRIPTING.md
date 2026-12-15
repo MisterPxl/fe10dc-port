@@ -459,12 +459,21 @@ for a signed one, 0 to 65535 for a 16-bit field). Any other field, a table other
 three, or a bad value raises "data.set: invalid name, path, type or size". A record number
 that does not exist, or tables that are not loaded yet, raises "data.set: not found". Records
 are numbered from 1. The change lasts until the game rebuilds the tables. No reload path was
-found in the source (the loader runs at boot only), and what happens across a soft reset is
-unknown.
+found in the source (the loader runs at boot only). A rewind does not undo it and a Battle Save
+does not store it: the tables are not part of either, so a resumed save starts from the disc's
+values and a mod that wants its change back applies it again (for example in `game.on_chapter`).
+The port has no in-game soft reset: the Wii's (HOME menu > Reset, `OSRestart`) is a stub, and
+"Return to launcher" ends the game process, so the next session loads the tables from the disc.
 
 `data.set` and `units.set` change live game state. There is no undo and no check that the
 new value is consistent with the rest of the game (a lower `uses` than the game expects, a
 growth the game never produces). Keep the old value if you may want it back.
+
+`units.set` writes into the unit records, which the rewind snapshots and the Battle Save
+store. A write on the free map cursor of the player phase is a change of the units like an
+action, so the rewind takes a new step for it ("Something changed"). Rewinding to that step
+keeps the write; rewinding past it undoes it. A Battle Save after the write keeps it, and the
+resumed game has the written values (checks: "Rewind and Battle Save" below).
 
 Fields per table (numbers, then strings):
 
@@ -919,8 +928,17 @@ signed byte) raises an error and stops the mod.
   both sides instead of 10. After `units.set(unit, "exp", 99)`, the unit's next fight gave a
   real level-up (level 1 -> 2): `on_levelup_gain` was called once per stat (8 calls, the
   unit's level and growths), and the unit's `gain_*` after the level-up equalled the logged
-  gains without a handler and 2 for every stat with a handler returning 2. Saves, rewind and a
-  soft reset after script writes are still untested.
+  gains without a handler and 2 for every stat with a handler returning 2.
+- Rewind and Battle Save (2026-12-15, prologue, Rev 0, `tools/port/script_checks/rewind_save.sh`):
+  on the free cursor after Micaiah waited, a script set Edward's HP 19 -> 15, Micaiah's EXP
+  0 -> 42 and Edward's weapon `might` 6 -> 13. The rewind took a new step "Something changed"
+  for it; Edward's next forecast attack used the new might (21). After the attack and the enemy
+  phase, rewinding to that step gave HP 15 / EXP 42 / might 13, and one more step back (Micaiah
+  waited) gave HP 19 / EXP 0 with might still 13. A second write (HP 13, EXP 77), then a Battle
+  Save: the suspend slot read by `tools/formats/savegame.py` holds HP 13 and EXP 77 with valid
+  CRCs, and a second session that resumed it read HP 13, EXP 77 and might 6 (the disc value).
+  Not run: a write during the enemy phase or a battle (no snapshot is taken there), saving in
+  the preparations screen, Rev 1, Windows.
 - Turn and phase watchers (same run): ending the player turn gave `on_phase` 3, then 1 four
   updates later, then 2 and, with `on_turn(2)`, 0 at the start of turn 2. Each time
   `game.state().phase` inside the callback equalled the argument. Phase 3 and 2 lasted four

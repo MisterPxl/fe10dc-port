@@ -1,0 +1,13 @@
+{
+  "id": "local.test.rewind_save",
+  "name": "Rewind and save checks",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "Script writes across rewind and Battle Save (tools/port/script_checks/rewind_save.sh).",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}
