@@ -432,7 +432,7 @@ std::string extractImage(const std::string& image, const std::string& user, cons
             note.reset(new Notice("Radiant Dawn: first start",
                                   "Extracting the game files from your disc (about 3 GB).\n"
                                   "This takes a minute or two; the game starts by itself when it is done."));
-        rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 500, &gCancelPrepare);
+        rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 100, &gCancelPrepare);
     }
     if (rc != 0) {
         removePartial(part);
@@ -757,7 +757,7 @@ std::string extractImage(const std::string& image, const std::string& user, cons
     std::string part;
     if (auto error = stageImage(user, part); !error.empty()) return error;
     fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), part.c_str());
-    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 500, &gCancelPrepare);
+    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 100, &gCancelPrepare);
     if (rc != 0) {
         removePartial(part);
         if (rc == kCancelled) return "The disc import was cancelled.";

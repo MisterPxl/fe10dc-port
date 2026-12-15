@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <thread>
@@ -127,6 +128,9 @@ class Launcher final : public Rml::EventListener {
     // A dropped package: awaiting Install, being installed, or awaiting Replace.
     std::string installing, replacing, replaceId;
     std::future<ModInstall> installation;
+    double progressShown = 0., progressTarget = 0.;
+    uint64_t progressTicks = 0;
+    std::string progressText;
 
     bool busy() { return saves.busy() || installation.valid(); }
 
@@ -754,6 +758,9 @@ public:
     }
 
     void show(bool ready, const std::string& error = "", const std::string& busy = "") {
+        progressShown = progressTarget = 0.;
+        progressTicks = 0;
+        progressText.clear();
         Action returning = page >= 0 ? Action::Settings : manager;
         get("sky")->SetClass("settings", false);
         if (busy.empty()) settingsFocus = {};
@@ -786,10 +793,33 @@ public:
         focus(initial);
     }
 
-    void progress(int percent) {
-        get("status")->SetInnerRML("Extracting game files  /  " + std::to_string(percent) + "%");
+    // Samples arrive a few times per second. Ease the bar toward the latest one
+    // every frame so it moves continuously, and never let it run backwards.
+    void progress(DiscBytes bytes) {
+        const auto now = SDL_GetTicksNS();
+        const double elapsed = progressTicks ? double(now - progressTicks) / 1e9 : 0.;
+        progressTicks = now;
+        if (bytes.total) progressTarget = std::max(progressTarget, std::min(1., double(bytes.done) / double(bytes.total)));
+        if (art.appearance.preferences().reduceMotion) progressShown = progressTarget;
+        else progressShown += (progressTarget - progressShown) * (1. - std::exp(-std::min(elapsed, .25) / .18));
+        if (progressTarget - progressShown < 1e-4) progressShown = progressTarget;
+
+        char text[160];
+        if (!bytes.total)
+            std::snprintf(text, sizeof(text), "Reading your disc...<br/>This may take a few minutes.");
+        else if (bytes.done >= bytes.total)
+            std::snprintf(text, sizeof(text), "Checking the extracted files...");
+        else
+            std::snprintf(text, sizeof(text), "Extracting game files · %d%%<br/>%.1f of %.1f GB",
+                          int(progressShown * 100.), progressShown * double(bytes.total) / 1e9, bytes.total / 1e9);
+        if (text != progressText) {
+            progressText = text;
+            get("status")->SetInnerRML(progressText);
+        }
+        char width[24];
+        std::snprintf(width, sizeof(width), "%.2f%%", progressShown * 100.);
         get("progress")->SetClass("hidden", false);
-        get("fill")->SetProperty("width", std::to_string(percent) + "%");
+        get("fill")->SetProperty("width", width);
     }
 
     void drop(const char* path) {
@@ -1098,20 +1128,21 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
     if (!selection.source.empty()) {
         home.show(false, "", folder ? "Checking game files..." : "Checking and extracting your disc...<br/>This may take a few minutes.");
         selection.done = false;
-        std::atomic<int> percent{-1};
-        int shown = -1;
+        std::atomic<std::uint64_t> done{0}, total{0};
         std::thread worker([&] {
             DiscProgress progress(disc::partialPath());
             selection.error = disc::prepare(selection.source, folder, exeDir, selection.root, [&] {
-                percent = progress.sample();
+                const auto bytes = progress.sample();
+                done = bytes.done;
+                total = bytes.total;
             });
             selection.done = true;
         });
         while (!selection.done) {
-            const int value = percent.load();
-            if (value > shown) {
-                shown = value;
-                home.progress(value);
+            if (!folder) {
+                // The worker stores done before total: a total read first never outruns its bytes.
+                const auto bytes = total.load();
+                home.progress({done.load(), bytes});
             }
             if (!frame(home, runtime) && !closing) {
                 closing = true;

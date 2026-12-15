@@ -300,7 +300,7 @@ if(FE10_HOST)
       configure_file(ui/game_settings_rml.hpp.in game_settings_rml.hpp @ONLY)
       add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/desktop.cpp ui/launcher_art.cpp ui/launcher_audio.cpp
                   ui/appearance.cpp ui/controllers.cpp ui/diagnostics.cpp ui/mod_manager.cpp
-                  ui/mod_install.cpp ui/save_manager.cpp)
+                  ui/mod_install.cpp ui/save_manager.cpp ui/disc_progress.cpp)
       set_target_properties(fe10_ui PROPERTIES CXX_STANDARD 20)
       target_compile_options(fe10_ui PRIVATE ${FE10_COMMON} -fno-rtti)
       target_include_directories(fe10_ui PRIVATE include ${CMAKE_CURRENT_BINARY_DIR})
@@ -337,7 +337,7 @@ if(FE10_HOST)
       endif()
       # No game, GPU, SDL window or external test framework required.
       add_executable(fe10_launcher_tests EXCLUDE_FROM_ALL ui/launcher_tests.cpp ui/controllers.cpp ui/diagnostics.cpp
-                     ui/mod_manager.cpp rvl-extra/cloud.cpp rvl-extra/settings.cpp)
+                     ui/disc_progress.cpp ui/mod_manager.cpp rvl-extra/cloud.cpp rvl-extra/settings.cpp)
       target_link_libraries(fe10_launcher_tests PRIVATE aurora::gx aurora::vi aurora::core)
       # Source archives may not include a Git checkout.
       execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY "${FE10_ROOT}"
