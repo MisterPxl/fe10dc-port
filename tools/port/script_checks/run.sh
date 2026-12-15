@@ -2,7 +2,8 @@
 # In-game checks of the script services (docs/port/ROADMAP.md, M3.2 "In-game checks").
 # usage: tools/port/script_checks/run.sh OUT_DIR MODE [END_FRAME]
 #   OUT_DIR    scratch directory outside the repository (profile, NAND, mods, game.log)
-#   MODE       0: observe only; 1: also data.set (+5 might), forced rates, level-up gains of 2
+#   MODE       0: observe only; 1: also data.set (+5 might), forced rates, level-up gains of 2,
+#              player strike damage 3, battle EXP 50 (from the second prologue entry on)
 #   END_FRAME  frame of the simulated window close (default 32000)
 # Needs build/ci-gfx/fe10_host and the disc extract in orig/RFEE01/files. Rev 0 timing.
 # Prints the PASS/FAIL lines of the check mod. FE10_SHOT=frames,... adds screenshots to OUT_DIR.

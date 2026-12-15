@@ -1,5 +1,7 @@
 # Game functions for the planned mod switches
 
+Partly stale research notes. The hooks scripts can use today are listed in [SCRIPTING.md](SCRIPTING.md).
+
 Research for the mod menu (plans/mod_menu_features.md, items 5–8, 10, 17). Documentation only:
 nothing here is patched yet. Addresses are RFEE01 Rev 1; pseudo-code references are
 `build/ghidra_c/<page>.c` of the main checkout, decompiled sources are under `src/game/`.
@@ -14,7 +16,7 @@ Confidence: **verified** = read in the code with a consistent picture from sever
 | config menu items | table `lbl_803881E8` (0x1D entries × 0x10: id, visibility, name `MCFG_*`, help `MCFG_*_EX`) | menu: read `fn_8018EB3C`, write back `fn_8018ED90`, input `fn_8018F4F4`, draw `fn_801875CC` (wip) | verified |
 | apply options | `fn_801097FC` (volumes, sound mode, rumble, …) | called after load and after the menu | verified |
 | RNG | state `lbl_804CB5D0/D2/D4` (3 × u16) | `fn_80089C88(n)` = 0..n-1, `fn_80089C1C()` = 0..99, `fn_80089CF4(a,b)` = a..b, `fn_80089D68(p)` = 1 with p % chance (one roll). `DAT_803ca46c & 0x4000` forces rolls (debug/fixed results, see `fn_8002D8D8`) | verified |
-| unit record | table `lbl_804CB810`, 0x3F0 bytes per unit, index from the map's unit layer | +0xEC person, +0xF0 class, +0xF4 army/team (`+8` = side; 1 = enemy side in the checks below), +0x102/+0x103 x/y, +0x10C status bits, +0x114 level?, +0x119..+0x120 stat increments HP..Res, +0x12C skill list | verified (offsets) |
+| unit record | table `lbl_804CB810`, 0x3F0 bytes per unit, index from the map's unit layer | +0xEC person, +0xF0 class, +0xF4 army/team (`+8` = side; 1 = enemy side in the checks below), +0x102/+0x103 x/y, +0x10C status bits, +0x114 current HP (s8; level is +0xFE), +0x119..+0x120 stat increments HP..Res, +0x12C skill list | verified (offsets) |
 | stat getters | `fn_80122770` (Str), `fn_80122880` (Mag), … `fn_8012386C` (Str incl. bonuses) | person base + unit increment + class base, capped by class cap (+0x105..), doubled when transformed (laguz) | verified |
 | map grid | `lbl_803EC898` (0x15867 bytes) | 64×64 layers: 0 units (+0x0D, 1-based unit index), 1–4 byte layers (+0x100D … +0x400D), 6/7 u16 layers (+0x708E, +0x910E), 8–10 u16 layers (+0xB18E, +0xD18E, +0x1318E), 12 = current u16 layer pointer (+0x15190). Clear/fill: `fn_80114B44(map, layer, value)` | verified |
 
@@ -76,7 +78,7 @@ into a host-side 64×64 mask and draw it as an overlay quad per tile. Re-run whe
 | growth rates | person +0x2A..0x31 (HP Str Mag Skl Spd Lck Def Res), class +0x10C..0x113 (formats/fe10data.md) | verified |
 | auto-level (enemies, recruits joining at higher level) | `fn_8011F70C(unit)`: for each stat, levels × growth × (90..109 %) / 10000 added to unit +0x119.. (generic units use the class growths) | verified |
 | unit creation from dispos | `fn_8011D580` (called 7× from `fn_8010C000` area) | verified |
-| battle flow | `fn_800285CC` (simulate + apply), `fn_80028A68` (combat rounds, 27 rolls), `fn_8002A780` (EXP), `fn_80027D9C` (post-battle) | likely |
+| battle flow | `fn_800285CC` (simulate + apply), `fn_80028A68` (combat rounds, 27 rolls), `fn_8002A780` (applies damage: subtracts HP and logs, rT `fn_80026950.cpp:92-116`; EXP is CalcExp in rO `fn_8006C2D0.cpp`), `fn_80027D9C` (post-battle) | likely |
 | player level-up roll | `fn_8006D2C8(growth, blossom)` per stat, from `fn_8006D380` (8 stats, caps, at least one) and `fn_8006D790` (BEXP: three stats); growths = person +0x2A.. plus unit +0x121.. (GrowOf). Hooked: MODS.md "Level-ups" | verified |
 
 Enemy stat scaling for custom difficulty can hook `fn_8011F70C` (auto-level) and the base stat

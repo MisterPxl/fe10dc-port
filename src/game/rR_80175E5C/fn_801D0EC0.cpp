@@ -66,6 +66,7 @@ static inline int Fetch32_(VM* vm) {
 extern "C" {
 extern int* lbl_804CB6A8;
 #if TARGET_PC
+void fe10_scripts_event_end(const void* header, int result); /* port/mods: a top-level script function returned */
 FE10_PROTO void fn_800C3584(p32arg);
 #else
 void fn_800C3584(int);
@@ -331,6 +332,7 @@ void fn_801D0EC0(VM* vm) {
         case 0x39:
             ret = Pop();
         common: {
+            u8* done = vm->fn; /* the returning function's header (port/mods event end) */
             int n = F(vm->fn, s16, 0x12) * 4;
             vm->sp = (int*)((u8*)vm->locals + n) + 3;
             vm->locals = IP(int*, *vm->sp--);
@@ -340,6 +342,7 @@ void fn_801D0EC0(VM* vm) {
             vm->sp = (int*)((u8*)vm->sp - n);
             Push(ret);
             if (vm->pc != NULL) continue;
+            fe10_scripts_event_end(done, ret);
             return;
         }
         case 0x45:

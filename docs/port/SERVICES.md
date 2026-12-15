@@ -58,7 +58,7 @@ five generic services, once. Rules:
 | `fe10.vfs` | `exists`, `read`, `add_buffer`, `remove_buffer`, `read_resource` | Disc path: 1 to 512 bytes, no control characters. Reads refuse files over 256 MiB. `add_buffer`: at most 256 MiB, refused for a stopped mod, copies the data, tracks the owner of each path (the latest buffer wins and the earlier owner is told by a log line). `remove_buffer` only removes the calling mod's own buffer. `read_resource`: path below the mod's `res/`, `/` separators, no empty, `.` or `..` part, no `\` or `:`; the real path (links resolved) must stay inside `res/`; at most 64 MiB. |
 | `fe10.storage` | `read`, `write`, `remove` | `<user dir>/mod-data/<folder>/<name>`; name 1 to 64 of `A-Z a-z 0-9 . _ -`, not starting with `.`. At most 16 MiB per file and 64 files per mod. Not ending with `.`, and not a Windows device name (`NUL`, `CON`, `PRN`, `AUX`, `COM1-9`, `LPT1-9`, judged on the part before the first dot, any case). `write` gives `FE10_UNAVAILABLE` for a stopped mod and goes through `.<name>.tmp` and a rename; names starting with `.` are not counted in the 64 files. `remove` gives `FE10_ERROR` on an I/O error, `FE10_NOT_FOUND` when there was no file. |
 | `fe10.data` **1.1** | `count`, `find`, `fields`, `string_fields`, `number`, `string`, and since 1.1 `set` | Tables `person`, `job`, `item`. `set` writes one plain numeric field of the runtime table (`writable()` whitelist in `fe_services.cpp`; integer within the field's width and sign; not the file). `count` is 0 and every lookup fails until the game has built the tables. Records from 1. `number` and `string` give `FE10_INVALID_ARGUMENT` for an unknown table or field and `FE10_NOT_FOUND` for no such record, tables not loaded, or (strings) an empty slot. IDs for `find`: 1 to 64 printable ASCII characters. Field names are fixed lists (see `fe_services.cpp`). |
-| `fe10.units` **1.2** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses` | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
+| `fe10.units` **1.3** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses`; since 1.3 `stats` | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `stats(unit, int out[10])` fills the current stats in the order of the `FE10_UNIT_STAT_*` enum (`HP_MAX`, `STR`, `MAG`, `SKL`, `SPD`, `LCK`, `DEF`, `RES`, `MOV`, `CON`; `FE10_UNIT_STAT_COUNT` = 10) by calling the game's getters (rH `fn_801237EC` to `fn_8012408C`: bases, gains, job caps, laguz doubling, item bonuses, auras, biorhythm, difficulty bonus); a pure read, game thread only; `FE10_NOT_FOUND` for an empty slot or a unit whose person or job is not a table record. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
 | `fe10.map` | `size`, `terrain`, `unit` | Size 0 x 0 unless the battle map holds a size of 1 to 64 in both directions. Tiles outside it: terrain -1, unit 0. |
 | `fe10.rng` | `state(out)` | The three 16-bit words, read-only. No draw function. |
 | `fe10.game` | `state(out)` | Fills `tablesLoaded`, `chapter`, `phase`, `turn`. No arguments to check beyond a null pointer. |
@@ -169,7 +169,7 @@ A user that asked for minor 0 (`fe10_service_find(id, 1, 0)`, as `luau_runtime.c
 the service, and the provider's `size` says whether `set` is there. `install_modules` adds
 `units.set` to the Luau module only when
 `FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)` is true, so a script on a provider older
-than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, and `fe10.data` 1.1 appended `set`; both
+than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats` (`gUnits` is now registered as 1.3, bound as `units.stats` only under its `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set`; both
 are bound only under their own `FE10_SERVICE_HAS` check. Never call a field newer than the
 minor you asked for without that check.
 
@@ -221,6 +221,22 @@ Two more callback paths are Luau-only (the service structs did not change; `fe10
   Battle (address and stride checked), reads and writes 16-bit stat fields at +0x448 and
   limits writes to integers of -32768 to 32767. The runtime applies a handler's returned
   changes only when the handler returned without error.
+
+- **Damage, EXP and events.** `fe10_scripts_damage(battle, attacker, defender, damage, result)`
+  (called from rB `fn_80028A68` for a strike that hit, result 0x6E, or crit, 0x6F) and
+  `fe10_scripts_exp(unit, opponent, exp)` (rO `fn_8006C2D0`, CalcExp) run the `on_damage` and
+  `on_exp` handlers and return the final value, clamped to 0..127 and 0..100; they return the
+  argument unchanged with no handler or off the script thread. `fe10_scripts_event_begin(header)`
+  (rR `fn_801D0D58`) and `fe10_scripts_event_end(header, result)` (`fn_801D0EC0`) feed
+  `on_event`; observation only, kind 0 functions are not reported. To read the BU structs and
+  the event header, `fe_services.cpp` exports two extern C helpers that are not services:
+  - `int fe10_fe_bu_hp(const void* bu, int* out)`: the current HP byte of a Battle BU (+0x114),
+    for `defender_hp` and `killed`; 1 = ok.
+  - `int fe10_fe_event_info(const void* header, Fe10EventInfo* out)`: reads a `.cmb` function
+    header inside MEM1/MEM2; 1 = ok. `Fe10EventInfo` is `{ int kind; int index; char script[21]; }`:
+    `kind` is header +0x0C (0 = plain function), `index` header +0x10, `script` the owning
+    script's own file name (`char[20]` at +0x04, `""` when unreadable). See
+    docs/formats/maps_events.md 4.1.
 
 ## Exceptions and the build
 

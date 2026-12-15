@@ -32,6 +32,21 @@ void fe10_scripts_talk(const char* text);
    and two of its BU structs. fe10.battle on_forecast handlers may change the stats; one branch
    when none is registered, no-op from any thread but the script thread. */
 void fe10_scripts_forecast(void* battle, void* attacker, void* defender);
+/* The damage of one strike that hit (result 0x6E) or crit (0x6F), after the crit multiplier and
+   the skill procs, before the 0 HP log, drain, Miracle-type caps and the HP subtraction (game
+   code: fn_80028A68 in rB). fe10.battle on_damage handlers may replace it; returns the final
+   damage clamped to 0..127. `damage` unchanged with no handler or from another thread. */
+int fe10_scripts_damage(void* battle, void* attacker, void* defender, int damage, int result);
+/* The EXP a unit gains after a battle (CalcExp in rO fn_8006C2D0.cpp), after the game's formula,
+   multiplier and cap. fe10.battle on_exp handlers may replace it; returns 0..100 (the game caps
+   it again). `unit` and `opponent` are Battle BU structs. */
+int fe10_scripts_exp(void* unit, void* opponent, int exp);
+/* Event scripts: a .cmb function with a trigger kind starts at the top level of a VM
+   (fn_801D0D58), and a top-level function returns (fn_801D0EC0, `result` is its return value).
+   fe10.events on_event handlers observe both; nothing can be changed. Plain functions (kind 0)
+   are not reported. */
+void fe10_scripts_event_begin(const void* header);
+void fe10_scripts_event_end(const void* header, int result);
 
 #ifdef __cplusplus
 }

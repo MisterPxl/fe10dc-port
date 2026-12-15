@@ -51,7 +51,7 @@ struct Vm {
     Clock::time_point deadline{};
     bool timed = false, expired = false;
     unsigned ticks = 0;
-    std::vector<int> updates, shutdowns, levelups, chapters, turns, phases, talks, forecasts; // lua_ref of the callbacks
+    std::vector<int> updates, shutdowns, levelups, chapters, turns, phases, talks, forecasts, damages, exps, events; // lua_ref of the callbacks
     std::set<std::string> warned; // on_forecast keys already reported (at most maxWarned, each cut to 64 bytes)
     const Fe10LogService* log = nullptr;
     const Fe10HostService* host = nullptr;
@@ -69,6 +69,8 @@ std::vector<std::unique_ptr<Vm>> gVms;
 std::thread::id gThread;
 unsigned gGameWatchers, gTalkHandlers, gForecastHandlers; // registered on_chapter/on_turn/on_phase and on_talk handlers
 unsigned gLevelupHandlers; // handlers ever registered: 0 keeps fe10_scripts_levelup_gain a single branch
+unsigned gDamageHandlers, gExpHandlers; // the same for fe10_scripts_damage and fe10_scripts_exp
+unsigned gEventHandlers; // registered on_event handlers
 unsigned gFrame;
 
 Vm* vm_of(lua_State* L) { return static_cast<Vm*>(lua_getthreaddata(lua_mainthread(L))); }
@@ -222,9 +224,20 @@ int l_on_chapter(lua_State* L) { ++gGameWatchers; return add_callback(L, vm_of(L
 int l_on_turn(lua_State* L) { ++gGameWatchers; return add_callback(L, vm_of(L)->turns); }
 int l_on_phase(lua_State* L) { ++gGameWatchers; return add_callback(L, vm_of(L)->phases); }
 int l_on_talk(lua_State* L) { ++gTalkHandlers; return add_callback(L, vm_of(L)->talks); }
+int l_on_event(lua_State* L) { ++gEventHandlers; return add_callback(L, vm_of(L)->events); }
 int l_on_forecast(lua_State* L) {
     add_callback(L, vm_of(L)->forecasts);
     ++gForecastHandlers;
+    return 0;
+}
+int l_on_damage(lua_State* L) {
+    add_callback(L, vm_of(L)->damages);
+    ++gDamageHandlers;
+    return 0;
+}
+int l_on_exp(lua_State* L) {
+    add_callback(L, vm_of(L)->exps);
+    ++gExpHandlers;
     return 0;
 }
 int l_on_levelup_gain(lua_State* L) {
@@ -590,6 +603,24 @@ int l_units_set_item_uses(lua_State* L) {
     return 0;
 }
 
+int l_units_stats(lua_State* L) {
+    const double n = luaL_checknumber(L, 1);
+    if (!(n >= 1 && n <= 2147483647.0) || n != std::floor(n)) luaL_argerror(L, 1, "not a unit number");
+    int stats[FE10_UNIT_STAT_COUNT];
+    if (vm_of(L)->units->stats(static_cast<int>(n), stats) != FE10_OK) {
+        lua_pushnil(L);
+        return 1;
+    }
+    static const char* const names[FE10_UNIT_STAT_COUNT] = {"hp_max", "str", "mag", "skl", "spd",
+                                                            "lck",    "def", "res", "mov", "con"};
+    lua_createtable(L, 0, FE10_UNIT_STAT_COUNT);
+    for (int i = 0; i < FE10_UNIT_STAT_COUNT; ++i) {
+        lua_pushnumber(L, stats[i]);
+        lua_setfield(L, -2, names[i]);
+    }
+    return 1;
+}
+
 int l_data_set(lua_State* L) {
     const int table = check_table(L, 1);
     const double index = luaL_checknumber(L, 2);
@@ -825,6 +856,7 @@ void install_modules(Vm& vm) {
         if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)) add_function(L, "set", l_units_set);
         if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set_item_uses))
             add_function(L, "set_item_uses", l_units_set_item_uses);
+        if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, stats)) add_function(L, "stats", l_units_stats);
         end_module(L, "fe10.units");
     }
     if (vm.rng) {
@@ -834,10 +866,13 @@ void install_modules(Vm& vm) {
     }
     lua_newtable(L);
     add_function(L, "on_talk", l_on_talk);
+    add_function(L, "on_event", l_on_event);
     end_module(L, "fe10.events");
     lua_newtable(L);
     add_function(L, "on_levelup_gain", l_on_levelup_gain);
     add_function(L, "on_forecast", l_on_forecast);
+    add_function(L, "on_damage", l_on_damage);
+    add_function(L, "on_exp", l_on_exp);
     end_module(L, "fe10.battle");
     if (vm.map) {
         lua_newtable(L);
@@ -868,6 +903,9 @@ void close(Vm& vm) {
     vm.phases.clear();
     vm.talks.clear();
     vm.forecasts.clear();
+    vm.damages.clear();
+    vm.exps.clear();
+    vm.events.clear();
 }
 
 // Stops the mod and frees its VM. Only called between calls into the VM.
@@ -1053,6 +1091,39 @@ void run_forecast(Vm& vm, void* attacker, void* defender) {
     }
 }
 
+// Unit number of a Battle BU into field `name` of the table on top (absent when unknown).
+void set_bu_unit(lua_State* L, const void* bu, const char* name) {
+    const int unit = fe10_fe_forecast_unit(bu);
+    if (!unit) return;
+    lua_pushnumber(L, unit);
+    lua_setfield(L, -2, name);
+}
+
+// Runs one mod's handlers of a hook that passes one table and takes back a whole number:
+// `push` fills the table, `value` is the running value (each handler sees the previous result),
+// a numeric result replaces it (rounded, clamped to lo..hi), nil keeps it.
+template <class Push> void run_value_hook(Vm& vm, const std::vector<int>& list, const char* field, int lo, int hi,
+                                          int& value, Push push) {
+    for (size_t i = 0; i < list.size() && vm.L && !vm.mod.failed; ++i) {
+        lua_State* L = vm.L;
+        lua_getref(L, list[i]);
+        lua_createtable(L, 0, 6);
+        push(L);
+        lua_pushnumber(L, value);
+        lua_setfield(L, -2, field);
+        std::string error;
+        if (!call(vm, L, 1, 1, callbackBudget, error)) {
+            fe10::script::fail(vm.mod, error);
+            return;
+        }
+        if (lua_type(L, -1) == LUA_TNUMBER) {
+            const double v = lua_tonumber(L, -1);
+            if (std::isfinite(v)) value = static_cast<int>(std::fmin(hi, std::fmax(lo, std::floor(v + 0.5))));
+        }
+        lua_pop(L, 1);
+    }
+}
+
 // Runs one mod's level-up handlers in registration order; each sees the gain so far.
 void run_levelup(Vm& vm, int growth, int blossom, int level, int stat, int& gain) {
     for (size_t i = 0; i < vm.levelups.size() && vm.L && !vm.mod.failed; ++i) {
@@ -1117,6 +1188,77 @@ void fe10_scripts_talk(const char* text) {
     for (auto& vm : gVms)
         if (vm->L && !vm->talks.empty())
             guarded(*vm, [&] { run_with(*vm, vm->talks, [&](lua_State* L) { lua_pushlstring(L, text, length); }); });
+}
+
+namespace {
+void report_event(const void* header, bool ended, int result) {
+    if (!gEventHandlers || std::this_thread::get_id() != gThread) return;
+    Fe10EventInfo info;
+    if (!fe10_fe_event_info(header, &info) || info.kind == 0) return;
+    for (auto& vm : gVms)
+        if (vm->L && !vm->events.empty())
+            guarded(*vm, [&] {
+                run_with(*vm, vm->events, [&](lua_State* L) {
+                    lua_createtable(L, 0, 5);
+                    lua_pushnumber(L, info.kind);
+                    lua_setfield(L, -2, "kind");
+                    lua_pushnumber(L, info.index);
+                    lua_setfield(L, -2, "index");
+                    lua_pushstring(L, info.script);
+                    lua_setfield(L, -2, "script");
+                    lua_pushboolean(L, ended);
+                    lua_setfield(L, -2, "ended");
+                    if (ended) {
+                        lua_pushnumber(L, result);
+                        lua_setfield(L, -2, "result");
+                    }
+                });
+            });
+}
+} // namespace
+
+void fe10_scripts_event_begin(const void* header) { report_event(header, false, 0); }
+void fe10_scripts_event_end(const void* header, int result) { report_event(header, true, result); }
+
+int fe10_scripts_damage(void* battle, void* attacker, void* defender, int damage, int result) {
+    (void)battle;
+    if (!gDamageHandlers || std::this_thread::get_id() != gThread) return damage;
+    int hp = 0;
+    const bool hpKnown = fe10_fe_bu_hp(defender, &hp) != 0;
+    for (auto& vm : gVms)
+        if (vm->L && !vm->damages.empty())
+            guarded(*vm, [&] {
+                run_value_hook(*vm, vm->damages, "damage", 0, 127, damage, [&](lua_State* L) {
+                    set_bu_unit(L, attacker, "attacker");
+                    set_bu_unit(L, defender, "defender");
+                    lua_pushboolean(L, result == 0x6F);
+                    lua_setfield(L, -2, "crit");
+                    if (hpKnown) {
+                        lua_pushnumber(L, hp);
+                        lua_setfield(L, -2, "defender_hp");
+                    }
+                });
+            });
+    return damage;
+}
+
+int fe10_scripts_exp(void* unit, void* opponent, int exp) {
+    if (!gExpHandlers || std::this_thread::get_id() != gThread) return exp;
+    int hp = 1;
+    const bool hpKnown = fe10_fe_bu_hp(opponent, &hp) != 0;
+    for (auto& vm : gVms)
+        if (vm->L && !vm->exps.empty())
+            guarded(*vm, [&] {
+                run_value_hook(*vm, vm->exps, "exp", 0, 100, exp, [&](lua_State* L) {
+                    set_bu_unit(L, unit, "unit");
+                    set_bu_unit(L, opponent, "opponent");
+                    if (hpKnown) {
+                        lua_pushboolean(L, hp <= 0);
+                        lua_setfield(L, -2, "killed");
+                    }
+                });
+            });
+    return exp;
 }
 
 int fe10_scripts_levelup_gain(int growth, int blossom, int level, int stat, int gain) {

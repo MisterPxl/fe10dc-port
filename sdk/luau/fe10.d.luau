@@ -132,10 +132,26 @@ export type GameModule = {
 	on_phase: (callback: (phase: number) -> ()) -> (),
 }
 
---- Observation of conversations. Read-only.
+--- One event script function that started or ended at the top level of a script VM.
+export type EventInfo = {
+	--- Trigger kind of the function (docs/formats/maps_events.md 4.2). Plain functions (0) are not reported.
+	kind: number,
+	--- Function index in its script.
+	index: number,
+	--- File name of the owning .cmb script, "" if unreadable.
+	script: string,
+	--- false when the function starts, true when it returns.
+	ended: boolean,
+	--- The function's return value. Only when ended is true.
+	result: number?,
+}
+
+--- Observation of conversations and event scripts. Read-only.
 export type EventsModule = {
 	--- Called with the resolved message body (the game's raw bytes, Shift-JIS, at most 4096) when a conversation starts or continues with a new text. At most 64.
 	on_talk: (callback: (text: string) -> ()) -> (),
+	--- Called when an event script function with a trigger kind starts at the top level of a VM and when it returns. Events that wait (dialogue) end later. Observation only: it cannot change or skip an event. Events run by other entry points may not be reported. At most 64.
+	on_event: (callback: (ev: EventInfo) -> ()) -> (),
 }
 
 --- One inventory entry of a unit.
@@ -181,6 +197,20 @@ export type Unit = {
 	items: { UnitItem },
 }
 
+--- The current stats of a unit as the game computes them (bases, gains, job caps, laguz doubling, item bonuses, auras, biorhythm, difficulty bonus). Current HP is Unit.hp.
+export type UnitStats = {
+	hp_max: number,
+	str: number,
+	mag: number,
+	skl: number,
+	spd: number,
+	lck: number,
+	def: number,
+	res: number,
+	mov: number,
+	con: number,
+}
+
 --- The two fields units.set can write.
 export type UnitWritable = "hp" | "exp" | "gain_hp" | "gain_str" | "gain_mag" | "gain_skl" | "gain_spd" | "gain_lck" | "gain_def" | "gain_res"
 
@@ -196,6 +226,8 @@ export type UnitsModule = {
 	set: (unit: number, field: UnitWritable, value: number) -> (),
 	--- Sets the uses (0..255) of the stored inventory slot 1..7 if it holds an item. Calls no game function. Only in service 1.2 or later.
 	set_item_uses: (unit: number, slot: number, uses: number) -> (),
+	--- The unit's current stats as a new table, or nil for an empty slot or a unit whose person or job is not a table record. Pure read. Only in service 1.3 or later.
+	stats: (unit: number) -> UnitStats?,
 }
 
 --- The size of the battle map.
@@ -286,12 +318,42 @@ export type ForecastChange = {
 	defender: ForecastSideChange?,
 }
 
+--- The argument of an on_damage handler.
+export type DamageInfo = {
+	--- Unit number of the attacker, if known.
+	attacker: number?,
+	--- Unit number of the defender, if known.
+	defender: number?,
+	--- Damage of this strike after the crit multiplier and skill procs.
+	damage: number,
+	--- true when the strike was a critical hit.
+	crit: boolean,
+	--- The defender's HP before this strike.
+	defender_hp: number?,
+}
+
+--- The argument of an on_exp handler.
+export type ExpInfo = {
+	--- Unit number of the unit that gains EXP, if known.
+	unit: number?,
+	--- Unit number of the opponent, if known.
+	opponent: number?,
+	--- The EXP the game computed (formula, Paragon/Blossom multiplier, cap).
+	exp: number,
+	--- true when the opponent's HP is 0.
+	killed: boolean?,
+}
+
 --- Battle rules scripts can change.
 export type BattleModule = {
 	--- Registers a handler per stat roll of a level-up. A number result replaces the gain (rounded, clamped 0..3); nil keeps it. At most 64.
 	on_levelup_gain: (callback: (roll: LevelupRoll) -> number?) -> (),
 	--- Registers a handler called several times per battle (preview twice, battle start, each exchange): it must be idempotent. Changes apply only if it returns without error. At most 64.
 	on_forecast: (callback: (info: Forecast) -> ForecastChange?) -> (),
+	--- Registers a handler per strike that hit or crit, after the crit multiplier and skill procs, before drain, Miracle-type caps and the HP subtraction. Not called for misses, nullified strikes, 1-HP Miracle returns or counter/Pavise-type damage. A number result replaces the damage (rounded, clamped 0..127); nil keeps it. The whole battle is computed when it starts, so HP changes show after the animation. At most 64.
+	on_damage: (callback: (info: DamageInfo) -> number?) -> (),
+	--- Registers a handler called after a battle with the EXP the game computed. A number result replaces it (rounded, clamped 0..100) and the game's cap applies again. Not called for staff or other EXP sources, nor when the opponent gives 0 EXP by skill. At most 64.
+	on_exp: (callback: (info: ExpInfo) -> number?) -> (),
 }
 
 --- Writes its arguments, converted with tostring and joined by tabs, as one info log line.

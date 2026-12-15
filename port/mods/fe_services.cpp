@@ -26,6 +26,17 @@ extern uint8_t* lbl_804CB7A4; // items, 0x50 bytes each
 extern uint16_t lbl_804CB5D0[3]; // game RNG state
 extern uint8_t lbl_803C8E80[]; // Battle: three BU of 0x4A0
 extern uint8_t* lbl_804CB810; // units, 254 x 0x3F0
+// current stats of a unit (rH fn_80122460.cpp): reads only
+int16_t fn_801237EC(void*); // max HP
+int16_t fn_8012386C(void*); // str
+int16_t fn_80123998(void*); // mag
+int16_t fn_80123AC4(void*); // skl
+int16_t fn_80123BF0(void*); // spd
+int16_t fn_80123D1C(void*); // lck
+int16_t fn_80123DC4(void*); // def
+int16_t fn_80123EF0(void*); // res
+int8_t fn_8012408C(void*);  // mov
+int8_t fn_8012401C(void*);  // con
 extern uint8_t lbl_803EC898[]; // battle map: w, h (s32), layers of 0x1000 from +0x0D
 extern uint8_t lbl_803CAB38[]; // GameData: +0x10 chapter, +0x11 phase side, +0x12 turn (s16)
 }
@@ -522,9 +533,30 @@ Fe10Result units_set_item_uses(int n, int slot, double uses) {
     return FE10_OK;
 }
 
-Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 2), units_count, units_fields,
+// The game's own stat getters. They dereference the person, job and inventory records, so
+// both must be records of the tables before any is called.
+Fe10Result units_stats(int n, int out[FE10_UNIT_STAT_COUNT]) {
+    if (!out) return FE10_INVALID_ARGUMENT;
+    const uint8_t* u = unit_rec(n);
+    if (!u || !id_of(FE10_DATA_PERSON, u32at(u + 0xEC)) || !id_of(FE10_DATA_JOB, u32at(u + 0xF0)))
+        return FE10_NOT_FOUND;
+    void* unit = const_cast<uint8_t*>(u);
+    out[FE10_UNIT_STAT_HP_MAX] = fn_801237EC(unit);
+    out[FE10_UNIT_STAT_STR] = fn_8012386C(unit);
+    out[FE10_UNIT_STAT_MAG] = fn_80123998(unit);
+    out[FE10_UNIT_STAT_SKL] = fn_80123AC4(unit);
+    out[FE10_UNIT_STAT_SPD] = fn_80123BF0(unit);
+    out[FE10_UNIT_STAT_LCK] = fn_80123D1C(unit);
+    out[FE10_UNIT_STAT_DEF] = fn_80123DC4(unit);
+    out[FE10_UNIT_STAT_RES] = fn_80123EF0(unit);
+    out[FE10_UNIT_STAT_MOV] = fn_8012408C(unit);
+    out[FE10_UNIT_STAT_CON] = fn_8012401C(unit);
+    return FE10_OK;
+}
+
+Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 3), units_count, units_fields,
                            units_string_fields, units_number, units_string, units_item, map_unit, units_set,
-                           units_set_item_uses};
+                           units_set_item_uses, units_stats};
 
 void rng_state(Fe10RngState* out) {
     if (!out) return;
@@ -567,6 +599,39 @@ int fe10_fe_forecast_get(const void* bu, int field, int* out) {
     int16_t v;
     memcpy(&v, p + statsOff + 2 * field, 2);
     *out = v;
+    return 1;
+}
+
+int fe10_fe_bu_hp(const void* bu, int* out) {
+    const uint8_t* p = battle_bu(bu);
+    if (!p || !out) return 0;
+    *out = static_cast<int8_t>(p[0x114]);
+    return 1;
+}
+
+int fe10_fe_event_info(const void* header, Fe10EventInfo* out) {
+    if (!header || !out) return 0;
+    const uintptr_t a = reinterpret_cast<uintptr_t>(header);
+    if (a < fe10_win || a - fe10_win > 0xFFFFFFFFu) return 0;
+    const uint32_t wii = static_cast<uint32_t>(a - fe10_win);
+    if (room_at(wii) < 0x14) return 0;
+    const uint8_t* h = static_cast<const uint8_t*>(header);
+    out->kind = h[0x0C];
+    uint16_t index;
+    memcpy(&index, h + 0x10, 2);
+    out->index = index;
+    out->script[0] = 0;
+    const uint32_t script = u32at(h + 0x08);
+    if (room_at(script) >= 0x18) {
+        const uint8_t* name = reinterpret_cast<const uint8_t*>(fe10_win + script) + 4;
+        int n = 0;
+        while (n < 20 && name[n] >= 0x20 && name[n] < 0x7F) {
+            out->script[n] = static_cast<char>(name[n]);
+            ++n;
+        }
+        if (n < 20 && name[n] != 0) n = 0; // not a plain ASCII name
+        out->script[n] = 0;
+    }
     return 1;
 }
 

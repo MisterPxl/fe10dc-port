@@ -7,8 +7,8 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 
 Status: the script runtime, the five generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`) and the Fire Emblem services (`fe10.data`,
-`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`); all 1.0 except `fe10.data`
-1.1 and `fe10.units` 1.2) are implemented in `port/mods/luau_runtime.cpp`,
+`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`); all 1.0 except `fe10.data`
+1.1 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_services.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
 not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
@@ -440,6 +440,7 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 | `units.at(x: number, y: number): number?` | The number of the unit on a tile, or `nil` (no unit, outside the map, or a coordinate that is not a whole number). |
 | `units.set(unit: number, field: UnitWritable, value: number)` | Writes one byte of an occupied slot: `hp`, `exp` or `gain_*`. Present only when the service is 1.1 or later. |
 | `units.set_item_uses(unit: number, slot: number, uses: number)` | Sets the uses of an inventory slot that holds an item. Present only when the service is 1.2 or later. |
+| `units.stats(unit: number): UnitStats?` | The unit's current stats as a new table, or `nil`. Present only when the service is 1.3 or later. |
 
 - A `Unit` has the numbers `side` (army ID, `-1` without one), `level`, `exp`, `hp`, `x`, `y`,
   `flags_hi`, `flags_lo` (the 64-bit unit flags, high word first) and `gain_hp`, `gain_str`,
@@ -450,7 +451,8 @@ Numbers are those of the game's unit array; an empty slot has no unit.
   not a slot number: use the `slot` field. Signed fields (`gain_*`, and `hp`, `x`, `y`) read
   as negative numbers when negative (an earlier build returned them as large positive
   numbers). `hp` is the field at the game's unit offset 0x114; it is not documented here
-  as current or maximum HP, and current stats and maximum HP are not exposed.
+  as current or maximum HP in the first builds; it is the current HP (a signed byte at unit +0x114). The
+  level is at +0xFE. Maximum HP is not stored by the game, only computed: read it with `units.stats`.
 - `units.set` accepts `hp` (a whole number 0 to 127), `exp` (0 to 99) and, since version 1.2,
   `gain_hp`, `gain_str`, `gain_mag`, `gain_skl`, `gain_spd`, `gain_lck`, `gain_def`,
   `gain_res` (-128 to 127), of an occupied slot. It writes one byte, as the port's test bot
@@ -465,6 +467,16 @@ Numbers are those of the game's unit array; an empty slot has no unit.
   out of range or a bad value raises "units.set_item_uses: invalid name, path, type or
   size". The unit number rule is the one of `units.set`; a slot number that is not a whole
   number from 0 to 1000 is an argument error. As with `set`, no game function is called.
+- `units.stats(unit)` returns a new table `{ hp_max, str, mag, skl, spd, lck, def, res, mov, con }`,
+  or `nil` for an empty slot or a unit whose person or job is not a record of the tables. The
+  values come from the game's own getters (the status-screen and battle functions, rH
+  `fn_801237EC` to `fn_8012408C`): person and job bases, gains, job caps, laguz doubling,
+  equipped and carried item bonuses, auras, biorhythm and the difficulty bonus. It is a pure read.
+  Current HP stays `units.get(u).hp`. A unit number that is not a whole number at least 1 is an
+  argument error. Evidence: 11 units in the prologue and tutorial maps, 110 of 110 values equal
+  person base + job base + unit gains capped at the job cap, computed from `FE10Data.cms` with
+  `tools/formats/fe10data.py`. None of those units had item, aura or biorhythm bonuses, so that
+  part of the computation is not compared.
 - The numbers change while the game runs. `get` is a snapshot.
 
 ### fe10.events
@@ -472,14 +484,27 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 | Function | Behaviour |
 |---|---|
 | `events.on_talk(callback: (text: string) -> ())` | Called when a conversation starts or continues with a new text. |
+| `events.on_event(callback: (ev: EventInfo) -> ())` | Called when an event script function starts or ends. |
 
 `text` is the resolved message body as the game's raw bytes (Shift-JIS, game control codes
 included), not a message ID, cut at 4096 bytes. It is a read-only observation: the
 callback cannot change the text. The callback runs inside the game's talk hook, on the game
 thread, with 250 ms; a callback that raises stops its mod, and a slow one stalls the
 conversation. At most 64 per mod. Evidence (same run): 3 texts arrived (1671, 142 and 94
-bytes), all after the map was up. Cutscenes, other kinds of event and the event scripts
-themselves are not covered.
+bytes), all after the map was up.
+
+**`on_event`.** The callback receives `{ kind, index, script, ended, result }`: `kind` is the
+trigger kind (docs/formats/maps_events.md 4.2), `index` the function index in its script,
+`script` the owning `.cmb` file name (`""` if unreadable), `ended` false at the start and true at
+the end, and `result` (only when `ended`) the return value. It fires when a `.cmb` function with a
+trigger kind other than 0 starts at the top level of a VM (`fn_801D0D58`) and when a top-level
+function returns (`fn_801D0EC0`). Events that wait (dialogue) end later. Plain functions (kind
+0) are not reported. Events run by other entry points (kind 0x0E and others, run directly by
+`fn_800A08F0` and `fn_800A0D20`) may not be reported; none were seen in the tutorial maps.
+Observation only: a callback cannot change or skip an event. The budget, error rule and limit of 64
+are those of `on_talk`. Evidence: in the prologue map, `C0101.cmb` gave turn events (kind 3) at
+turn start and enemy phase, after_action (7) after Wait, unit_action (15) and battle_talk (9) that
+ended 630 frames later after its dialogue; 8 begins and 8 ends, all paired.
 
 ### fe10.map
 
@@ -508,6 +533,8 @@ reading the state does not change it.
 |---|---|
 | `battle.on_levelup_gain(callback: (roll: LevelupRoll) -> number?)` | Registers a function that can replace the gain of one stat in a level-up. |
 | `battle.on_forecast(callback: (info: Forecast) -> ForecastChange?)` | Registers a function that can change the numbers of a strike before they are used. |
+| `battle.on_damage(callback: (info: DamageInfo) -> number?)` | Registers a function that can replace the damage of a strike that hit. |
+| `battle.on_exp(callback: (info: ExpInfo) -> number?)` | Registers a function that can replace the EXP gained after a battle. |
 
 When the game decides the gain of one stat at a level-up, the port first computes its own
 result (the original rule, or the rule chosen in `settings.ini` under `[rules] levelups`),
@@ -527,10 +554,31 @@ or without handlers.
   before that handler.
 - At most 64 handlers per mod (the same limit as the other callbacks). `battle.on_levelup_gain`
   is available in every build that has the script runtime.
-- Limit: this is the only battle rule scripts can change. Hit, damage, critical, experience
-  and every other formula are not reachable.
+- Limit: with `on_forecast`, `on_damage` and `on_exp` these are the battle rules scripts can
+  change. Other formulas are not reachable.
 - Verification: only with the port's self-test (`FE10_SCRIPT_SELFTEST=1`, where the host calls
   the hook with fixed arguments). Not verified in a real battle level-up.
+
+**`on_damage`.** `info` is `{ attacker, defender, damage, crit, defender_hp }`: `attacker` and
+`defender` are unit numbers (or `nil`), `damage` the strike's damage, `crit` a boolean and
+`defender_hp` the defender's HP before this strike. It is called per strike that hit or crit,
+after the crit multiplier and the skill procs (rB `fn_80028A68`), before the 0-damage log, drain,
+Miracle-type caps and the HP subtraction. It is not called for misses, nullified strikes, the
+1-HP Miracle returns, or counter or Pavise-type damage. A number result replaces the damage
+(rounded, clamped 0 to 127); `nil` keeps it. Handlers chain like `on_levelup_gain`. The whole
+battle is computed when it starts, before its animation, so HP changes show later. Evidence: in
+the prologue, 5 strikes compared: the defender's HP after the animation equalled `defender_hp`
+minus the damage (clamped at 0) every time; a handler replacing a 45 crit with 3 left the bandit
+at 22 of 25 HP.
+
+**`on_exp`.** `info` is `{ unit, opponent, exp, killed }`: unit numbers (or `nil`), the EXP the
+game computed and `killed` (the opponent's HP is 0). It is called after a battle with the result
+of CalcExp (rO `fn_8006C2D0`: formula, Paragon/Blossom multiplier, cap). A number result
+replaces it (rounded, clamped 0 to 100) and the game's cap applies again, so a unit at max level
+still gets 0. It is not called for staff or other EXP sources, nor when the opponent has the
+skill that gives 0 EXP. Handlers chain. Evidence: 4 battles, the unit's EXP gain (counting a
+level-up as 100) equalled the hook value every time; returning 50 gave exactly 50 (level-up from
+99).
 
 **`on_forecast`.** The hook sits at the end of the game function that prepares the numbers of
 one strike. That function runs for the preview window (twice), at the start of a battle and
@@ -765,16 +813,18 @@ signed byte) raises an error and stops the mod.
 
 ## Open points
 
-- Battle: `on_forecast` exists (the numbers of a strike, see `fe10.battle`). Still missing:
-  the number of strikes, damage, EXP formulas, the weapon triangle, skill activation hooks,
-  unit spawn, `.cmb` event script hooks, map writes, random draws, per-save-slot data, texture
-  and UI services. Units with `side = 1` have been seen in `units.get`.
+- Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
+  `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
+  hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, changing or skipping
+  events, map writes, random draws, per-save-slot data, texture and UI services. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
-  level-up gain of a stat and nothing else. Still missing: unit spawn, move, item and skill
-  writes; current stats and maximum HP; map writes; battle formulas other than the level-up
-  gain; event scripts (only the talk text is observed); random draws; per-save-slot data;
+  level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
+  current stats and maximum HP, and `events.on_event` observes event script functions. Still
+  missing: unit spawn, move, item and skill writes; map writes; battle formulas other than
+  those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
+  host builtins; changing or skipping events; random draws; per-save-slot data;
   texture and UI services. Skills, terrain and the other data tables are not exposed.
 - Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
   to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on

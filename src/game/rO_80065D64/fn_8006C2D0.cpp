@@ -231,6 +231,9 @@ static inline BOOL ApplyExp(Battle* b, BU* u, u8 exp) {
     return 0;
 }
 
+#if TARGET_PC
+int fe10_scripts_exp(void* unit, void* opponent, int exp); /* port/mods */
+#endif
 static inline u8 CalcExp(BU* w, BU* l) {
     u8 exp;
     if (fn_8011B77C(l->u.skills, lbl_804CA4FC)) {
@@ -245,6 +248,9 @@ static inline u8 CalcExp(BU* w, BU* l) {
             base = r + v;
         }
         exp = CapExp(w, fn_801207B4(w, base));
+#if TARGET_PC
+        exp = CapExp(w, (u8)fe10_scripts_exp(w, l, exp));
+#endif
         w->gain = exp;
     }
     return exp;

@@ -127,7 +127,9 @@ extern "C" {
 extern "C" {
 static inline void push_(VM* vm, int v) { *vm->sp++ = v; }
 #define PU(v) push_(vm, v)
+void fe10_scripts_event_begin(const void* header); /* port/mods: an event (trigger kind != 0) starts */
 void fn_801D0D58(VM* vm, u8* fn) {
+    if (vm->pc == NULL && F(fn, u8, 0xC) != 0) fe10_scripts_event_begin(fn); /* top-level entry */
     int n = F(fn, s16, 0x12);
     int* args = vm->sp - (s8)F(fn, u8, 0xD);
     vm->sp = args + n;

@@ -31,7 +31,7 @@ record of what is done and what was verified; this file is how to pick the work 
 | Docs | [MOD_FORMAT.md](MOD_FORMAT.md), [VFS.md](VFS.md), [SCRIPTING.md](SCRIPTING.md), [SERVICES.md](SERVICES.md), [MODDING_GUIDE.md](MODDING_GUIDE.md) |
 
 Script modules today: `fe10.log`, `host`, `config`, `vfs`, `storage` (generic); `data` 1.1,
-`game`, `units` 1.2, `map`, `rng`, `battle`, `events` (game). SCRIPTING.md lists every
+`game`, `units` 1.3, `map`, `rng`, `battle`, `events` (game). SCRIPTING.md lists every
 function with its limits.
 
 ## Build, test, run
@@ -79,7 +79,7 @@ FE10_USER_DIR=$S/user FE10_NAND_DIR=$S/nand FE10_MODS_DIR=$S/mods FE10_FAST=1 FE
 
 In-game acceptance: `tools/port/script_checks/run.sh OUT_DIR MODE` (about one minute) plays
 that input with the check mod `tools/port/script_checks/accept/` and prints its `PASS`/`FAIL`
-lines: 6 in mode 0 (observe), 9 in mode 1 (data.set, forced rates, level-up gains of 2). Add
+lines: 10 in mode 0 (observe), 13 in mode 1 (data.set, forced rates, level-up gains, damage, EXP). Add
 new checks there.
 
 ## Rules that cost time when broken
@@ -102,7 +102,10 @@ new checks there.
    word first. Read signed bytes as signed: a mixed-type ternary once turned every negative
    `s8` into 4294967xxx.
 5. **`src/game` edits** go inside `#if TARGET_PC`, one call site per hook, and `ppcheck.py`
-   must report the unit identical with no WARN-CHUNKS. There is one such edit so far.
+   must report the unit identical with no WARN-CHUNKS. Hooks so far: forecast (`rB fn_80027AE0`),
+   damage (`rB fn_80028A68`), EXP (`rO fn_8006C2D0`), event begin/end (inside the existing
+   `TARGET_PC` blocks of `fn_801D0D58` and `fn_801D0EC0`). Several files hold a PC version and
+   the original of the same function: edit the PC one.
 6. **Service versions:** a new function is appended at the end of its struct with a minor
    bump, and its binding is installed only behind `FE10_SERVICE_HAS`.
 7. **Evidence before API.** Expose only fields backed by existing host code or a comparison
@@ -132,27 +135,32 @@ Cheapest first:
 
 In roadmap order. Each item names what is known and what must be found first.
 
-1. **Windows x64 build and the checks above.** No new feature is worth more than this:
-   Phase 1 and 2 already require Windows parity, and three commits of platform code are
-   untested there.
-2. **Battle (M3.2):** damage is computed per exchange in `fn_800285CC` (attack minus the
-   target's defence), the number of strikes and the EXP gain (`fn_8002A780`) are not hooked,
-   and the weapon triangle reader for `3SukumiData` was not found in the tree. The same
-   function as the forecast hook is the natural place for a damage hook; EXP needs its
-   parameters identified first.
-3. **Units (M3.2):** current stats and max HP need a read path that does not write into the
-   unit (the `fn_80122xxx` getters call `fn_80106DD0`, which does). Spawn, removal, movement,
-   items and skills have no identified host-callable function; `fn_8011D580(Unit*, UDef*)`
-   takes a dispos record.
-4. **Events (M3.2):** `.cmb` builtins are registered with `fn_800C3C3C(name, func, argc)`;
-   a host-registered builtin is plausible and untried. Trigger kinds and their dispatch
-   functions are listed in `docs/formats/maps_events.md`.
+1. **Windows x64.** CI builds and passes the suites on Windows (`27fae32`); nothing has run
+   the game there with script mods. `tools/port/script_checks/run.sh` on a Windows machine
+   with the disc is the next check (the script is zsh; a PowerShell twin may be needed).
+2. **Battle (M3.2):** `on_damage` and `on_exp` exist. `fn_8002A780` applies damage (HP
+   subtraction and log); it is not the EXP function. Open: number of strikes (`fn_80027D9C`
+   is compiled from an inexact `wip/` unit, so a hook there is riskier; follow-ups are decided
+   in `fn_8002B828` and already move with `on_forecast` speed), damage of misses, nullified
+   strikes and counters, staff EXP (`fn_8006C8E0`, `fn_8006CCAC`), the weapon triangle reader
+   for `3SukumiData` (not found).
+3. **Units (M3.2):** `units.stats` uses the game's getters (pure reads; the old note that they
+   write into the unit was wrong: only `fn_80122460`, a set-team helper in the same file,
+   calls `fn_80106DD0`). Writes are next: `fn_80126EB0` (move; the map unit layer at
+   `lbl_803EC898`, cell `x + y*64`, is separate), `fn_8011AEA0` / `fn_8011B430` (skills;
+   add writes through null when the 18 slots are full), `fn_8012A80C` (remove an item). No
+   "give item" function found yet; `fn_8011D580` was not located.
+4. **Events (M3.2):** `on_event` observes. Skipping belongs in `fn_8009E900` (and
+   `fn_8009E554`), not in the VM. Host builtins need a sentinel handle (e.g. `0xFE10xxxx`) in
+   the builtin table and a `TARGET_PC` branch in `fn_801D20D4`: `fe10_c32` of a host function
+   aborts on macOS. Builtin names share one hash table with script functions, compared by
+   hash only: use a prefix such as `Mod_`.
 5. **Generic services still missing:** `texture` (Aurora replacement from a script), `ui`
    (a mod's own panel), `save` (data tied to a save slot: host-only work in `save_io.cpp`,
    the console save bytes must not change).
 6. **M3.3:** a `dispos` overlay for the randomizer (the VFS can already replace
    `dispos_*.bin` before load; `tools/formats/dispos.py` reads the format), a custom skill
-   demo (needs item 2), the mod browser.
+   demo (`on_damage` exists now; skill activation does not), the mod browser.
 
 ## Known problems outside this work
 

@@ -81,7 +81,18 @@ typedef struct Fe10UnitsService {
     /* since 1.2: set also takes gain_hp .. gain_res (integer -128..127).
        set_item_uses: inventory slot 1..7 as stored (not compacted) that holds an item, uses 0..255 */
     Fe10Result (*set_item_uses)(int unit, int slot, double uses);
+    /* since 1.3: the unit's current stats as the game computes them for its status screen and
+       battles (rH fn_801237EC .. fn_8012408C: person and job bases, gains, job caps, the
+       laguz doubling, equipped and carried item bonuses, auras, biorhythm, difficulty bonus).
+       Pure reads, game thread only. Order: FE10_UNIT_STAT_* below. FE10_NOT_FOUND for an empty
+       slot or a unit whose person or job is not a record of the tables. */
+    Fe10Result (*stats)(int unit, int out[10]);
 } Fe10UnitsService;
+enum {
+    FE10_UNIT_STAT_HP_MAX, FE10_UNIT_STAT_STR, FE10_UNIT_STAT_MAG, FE10_UNIT_STAT_SKL,
+    FE10_UNIT_STAT_SPD, FE10_UNIT_STAT_LCK, FE10_UNIT_STAT_DEF, FE10_UNIT_STAT_RES,
+    FE10_UNIT_STAT_MOV, FE10_UNIT_STAT_CON, FE10_UNIT_STAT_COUNT
+};
 #define FE10_UNITS_SERVICE "fe10.units"
 
 /* ---- fe10.map 1.0: the battle map ----
@@ -113,6 +124,15 @@ const char* fe10_fe_forecast_name(int field);                /* NULL outside 0..
 int fe10_fe_forecast_unit(const void* bu);                    /* unit number 1..254, 0 = none or not a Battle BU */
 int fe10_fe_forecast_get(const void* bu, int field, int* out); /* 1 = ok */
 int fe10_fe_forecast_set(void* bu, int field, double value);   /* 1 = written; integer in -32768..32767 only */
+int fe10_fe_bu_hp(const void* bu, int* out);                   /* current HP byte of a Battle BU (+0x114); 1 = ok */
+
+/* ---- event scripts (.cmb function headers in the game window, docs/formats/maps_events.md 4.1) ---- */
+typedef struct Fe10EventInfo {
+    int kind;        /* trigger kind, header +0x0C (0 = plain function) */
+    int index;       /* index in its script's function table, header +0x10 */
+    char script[21]; /* the owning script's own file name (char[20] at +0x04), "" when unreadable */
+} Fe10EventInfo;
+int fe10_fe_event_info(const void* header, Fe10EventInfo* out); /* 1 = ok: a header inside MEM1/MEM2 */
 
 #ifdef __cplusplus
 }

@@ -10,4 +10,8 @@ int fe10_scripts_running(void) { return 0; }
 int fe10_scripts_levelup_gain(int, int, int, int, int gain) { return gain; }
 void fe10_scripts_talk(const char*) {}
 void fe10_scripts_forecast(void*, void*, void*) {}
+int fe10_scripts_damage(void*, void*, void*, int damage, int) { return damage; }
+int fe10_scripts_exp(void*, void*, int exp) { return exp; }
+void fe10_scripts_event_begin(const void*) {}
+void fe10_scripts_event_end(const void*, int) {}
 }

@@ -121,6 +121,9 @@ static inline int rollP(int n) {
 static inline int wtype(Slot* s) { return s->data ? s->data->x13 : 0x13; }
 #define NZ(v) if (a->x45a < 0) a->x45a = 0
 #pragma use_lmw_stmw on
+#if TARGET_PC
+int fe10_scripts_damage(void* battle, void* attacker, void* defender, int damage, int result); /* port/mods */
+#endif
 void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
     /*P*/
     int fail;
@@ -337,6 +340,9 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
         LOG(0x67);
         flag = 1;
     }
+#if TARGET_PC
+    a->x45a = (s16)fe10_scripts_damage(b, a, d, a->x45a, a->x445); /* hit or crit, skills applied */
+#endif
     if (a->x45a == 0) LOG(0x6d);
     if (flag && a->x45a > 0) a->x45c = a->x45a;
     if ((s8)d->x114 <= a->x45a) {
