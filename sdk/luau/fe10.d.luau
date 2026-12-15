@@ -89,6 +89,56 @@ export type StorageModule = {
 	remove: (name: string) -> boolean,
 }
 
+export type SaveSlot = {
+	--- "save": a save file; "suspend": its battle save.
+	kind: "save" | "suspend",
+	--- 1 to 6, the file's position in the game's file list.
+	slot: number,
+}
+
+export type SaveInfo = {
+	kind: "save" | "suspend",
+	slot: number,
+	--- on_save only: the slot holds another playthrough than the one loaded before (every mod's data was emptied).
+	new_playthrough: boolean?,
+}
+
+--- Data that follows the game's save slots (host files; FE10_US.dat is never changed). Names as in fe10.storage.
+export type SaveModule = {
+	--- The slot the data belongs to (last loaded or written), or nil before any.
+	current: () -> SaveSlot?,
+	--- A value, or nil.
+	get: (name: string) -> buffer?,
+	--- Keeps a value; it is written with the game's next save. At most 64 names and 1 MiB per mod.
+	set: (name: string, data: buffer | string) -> (),
+	--- Removes a value. Returns whether there was one.
+	remove: (name: string) -> boolean,
+	--- Removes every value of this mod.
+	clear: () -> (),
+	--- Runs at the next update after the game loaded a slot.
+	on_load: (callback: (info: SaveInfo) -> ()) -> (),
+	--- Runs at the next update after the game wrote a slot.
+	on_save: (callback: (info: SaveInfo) -> ()) -> (),
+}
+
+--- Replacement textures (Dolphin texture pack names: tex1_<w>x<h>[_m]_<texhash>[_<tluthash>|_$]_<fmt>[_arb].png|.dds).
+export type TextureModule = {
+	--- Replaces the textures `name` addresses with a PNG or DDS file. At most 32 MiB, 512 textures, 256 MiB per mod.
+	replace: (name: string, data: buffer | string) -> (),
+	--- Removes one of this mod's textures. Returns whether there was one.
+	remove: (name: string) -> boolean,
+	--- Removes all of this mod's textures.
+	clear: () -> (),
+}
+
+--- Values shown by the "status" items of the mod's launcher panel (mod.json "panel").
+export type UiModule = {
+	--- Key: 1 to 64 of A-Z a-z 0-9 _ -. Text: UTF-8, at most 256 bytes, no control characters. At most 32 keys.
+	set_status: (key: string, text: string) -> (),
+	--- Returns whether the key had a value.
+	clear_status: (key: string) -> boolean,
+}
+
 --- The data tables the game exposes: persons, jobs (classes) and items.
 export type DataTable = "person" | "job" | "item"
 
@@ -364,6 +414,9 @@ declare function require(name: "fe10.host"): HostModule
 declare function require(name: "fe10.config"): ConfigModule
 declare function require(name: "fe10.vfs"): VfsModule
 declare function require(name: "fe10.storage"): StorageModule
+declare function require(name: "fe10.save"): SaveModule
+declare function require(name: "fe10.texture"): TextureModule
+declare function require(name: "fe10.ui"): UiModule
 declare function require(name: "fe10.data"): DataModule
 declare function require(name: "fe10.game"): GameModule
 declare function require(name: "fe10.units"): UnitsModule

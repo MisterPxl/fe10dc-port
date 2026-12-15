@@ -12,6 +12,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fe10::mods {
@@ -257,6 +258,167 @@ inline bool parse_settings(const json::Value* list, bool strict, std::vector<Man
     }
     return true;
 }
+// ---- The launcher panel: "panel" in mod.json and the status values a script leaves for it ----
+// docs/port/MOD_FORMAT.md, "Panel". The launcher shows the panel on the Mods screen; scripts do not
+// run there, so a "status" item shows the last value the mod's script wrote, read back from
+// <user dir>/mod-ui/<folder>.json (parse_panel_values).
+inline constexpr size_t maxPanelItems = 64, maxPanelTitle = 64, maxPanelText = 1024;
+inline constexpr size_t maxPanelValues = 32, maxPanelValue = 256, maxPanelValuesFile = 64 * 1024;
+inline constexpr int panelHeading = 0, panelText = 1, panelSetting = 2, panelStatus = 3;
+
+struct PanelItem {
+    int type = panelHeading;
+    std::string text;       // heading, text
+    std::string name;       // setting: the setting's name; status: the key
+    std::string label;      // status: shown before the value; empty: the key
+    std::string fallback;   // status: shown without a value; empty: an em dash
+};
+struct Panel {
+    bool present = false;
+    std::string title;      // empty: the mod's name
+    std::vector<PanelItem> items;
+};
+
+// At most `limit` bytes, no control characters except a line feed when `newlines` allows it.
+inline bool valid_panel_text(std::string_view text, size_t limit, bool newlines) {
+    if (text.size() > limit) return false;
+    for (unsigned char c : text)
+        if ((c < 0x20 && !(newlines && c == '\n')) || c == 0x7F) return false;
+    return true;
+}
+// A status key follows the setting name rule: 1 to 64 of A-Z a-z 0-9 _ -.
+inline bool valid_status_key(std::string_view key) { return valid_setting_name(key); }
+// A status value: a string of at most 256 bytes without control characters.
+inline bool valid_status_value(std::string_view value) { return valid_panel_text(value, maxPanelValue, false); }
+
+// One entry of "items". False, with the reason in English, for an unknown type, a missing or
+// invalid text, a setting not among `settings`, an invalid key, label or fallback.
+inline bool parse_panel_item(const json::Value& item, const std::vector<Manifest::Setting>& settings,
+                             PanelItem& out, std::string& problem) {
+    out = {};
+    if (!item.is_object()) {
+        problem = "not an object";
+        return false;
+    }
+    const auto* type = item.find("type");
+    const auto text = [&](const char* key, bool required, bool newlines, std::string& field) {
+        const auto* value = item.find(key);
+        if (!value) {
+            if (required) problem = std::string("no \"") + key + "\"";
+            return !required;
+        }
+        if (!value->is_string() || (required && value->string.empty()) ||
+            !valid_panel_text(value->string, maxPanelText, newlines)) {
+            problem = std::string("invalid \"") + key + "\"";
+            return false;
+        }
+        field = value->string;
+        return true;
+    };
+    if (!type || !type->is_string()) {
+        problem = "no \"type\"";
+        return false;
+    }
+    if (type->string == "heading" || type->string == "text") {
+        const bool paragraph = type->string == "text";
+        out.type = paragraph ? panelText : panelHeading;
+        return text("text", true, paragraph, out.text);
+    }
+    if (type->string == "setting") {
+        out.type = panelSetting;
+        const auto* name = item.find("name");
+        if (!name || !name->is_string() || !valid_setting_name(name->string)) {
+            problem = "invalid \"name\"";
+            return false;
+        }
+        if (std::none_of(settings.begin(), settings.end(), [&](const auto& s) { return s.name == name->string; })) {
+            problem = "unknown setting \"" + name->string + "\"";
+            return false;
+        }
+        out.name = name->string;
+        return true;
+    }
+    if (type->string == "status") {
+        out.type = panelStatus;
+        const auto* key = item.find("key");
+        if (!key || !key->is_string() || !valid_status_key(key->string)) {
+            problem = "invalid \"key\"";
+            return false;
+        }
+        out.name = key->string;
+        return text("label", false, false, out.label) && text("fallback", false, false, out.fallback);
+    }
+    problem = "unknown type";
+    return false;
+}
+// The "panel" member of a mod.json, checked against the manifest's valid `settings`. Lenient
+// (`strict` false): a member that is not an object gives no panel, an invalid title gives the
+// default, an invalid item or one past the 64th is skipped, and each case adds one English
+// sentence to `problems` (several bad items share one). Strict: false for the first problem.
+inline bool parse_panel(const json::Value* member, const std::vector<Manifest::Setting>& settings, bool strict,
+                        Panel& out, std::vector<std::string>* problems) {
+    out = {};
+    const auto report = [&](std::string text) {
+        if (problems) problems->push_back(std::move(text));
+        return !strict;
+    };
+    if (!member) return true;
+    if (!member->is_object()) return report("Its mod.json \"panel\" is not an object, so it has no panel.");
+    out.present = true;
+    if (const auto* title = member->find("title")) {
+        if (title->is_string() && valid_panel_text(title->string, maxPanelTitle, false)) out.title = title->string;
+        else if (!report("Its panel title is not text of at most 64 bytes; the mod's name is used.")) return false;
+    }
+    const auto* items = member->find("items");
+    if (!items) return true;
+    if (!items->is_array()) return report("Its panel \"items\" is not an array, so the panel is empty.");
+    size_t skipped = 0;
+    std::string first;
+    for (size_t i = 0; i < items->array.size(); ++i) {
+        PanelItem item;
+        std::string problem;
+        if (i >= maxPanelItems) {
+            if (!report("Its panel has more than 64 items; the rest are not shown.")) return false;
+            break;
+        }
+        if (parse_panel_item(items->array[i], settings, item, problem)) {
+            out.items.push_back(std::move(item));
+            continue;
+        }
+        if (strict) return false;
+        if (!skipped++) first = "item " + std::to_string(i + 1) + ": " + problem;
+    }
+    if (skipped)
+        report("Its panel skips " + std::to_string(skipped) + (skipped == 1 ? " invalid item (" : " invalid items (first: ") +
+               first + ").");
+    return true;
+}
+// The status values file, <user dir>/mod-ui/<folder>.json: {"version": 1, "values": {"<key>": "<text>"}}.
+// Written by the game, read by the launcher as untrusted. False, with `out` empty, when the whole
+// file is refused: above 64 KiB, not JSON, not an object, "version" not 1, "values" present and
+// not an object. A member with an invalid key or a value that is not a valid string is skipped,
+// and so is a new key past the 32nd. A repeated key keeps its last value.
+inline bool parse_panel_values(std::string_view text, std::vector<std::pair<std::string, std::string>>& out) {
+    out.clear();
+    if (text.size() > maxPanelValuesFile) return false;
+    const auto document = json::parse(text);
+    if (!document || !document->is_object()) return false;
+    const auto* version = document->find("version");
+    if (!version || !version->is_number() || version->number != 1) return false;
+    const auto* values = document->find("values");
+    if (!values) return true;
+    if (!values->is_object()) return false;
+    for (const auto& member : values->object) {
+        const auto& key = member.first;
+        const auto& value = member.second;
+        if (!valid_status_key(key) || !value.is_string() || !valid_status_value(value.string)) continue;
+        const auto known = std::find_if(out.begin(), out.end(), [&](const auto& entry) { return entry.first == key; });
+        if (known != out.end()) known->second = value.string;
+        else if (out.size() < maxPanelValues) out.emplace_back(key, value.string);
+    }
+    return true;
+}
+
 // The settings.ini key of a setting, "mod-config.<folder>.<name>"; empty when the folder name
 // cannot be part of a key (it has any of = [ ] ; #, a control character, or a space at either end).
 std::string setting_key(const Manifest& manifest, const std::string& name);

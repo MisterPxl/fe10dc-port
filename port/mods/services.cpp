@@ -2,6 +2,7 @@
 // Everything a script passes in is untrusted: names, paths, sizes and text are checked here,
 // not in the script runtime.
 #include "script_mod.hpp"
+#include "service_util.hpp"
 
 #include "fe10/mods.h"
 #include "fe10/vfs.hpp"
@@ -30,32 +31,9 @@ constexpr size_t maxStringBytes = 1024;
 std::map<std::string, Fe10Mod*> gBufferOwner; // fe10::vfs::key -> the mod whose buffer is current
 bool gSettingsDirty;
 
-bool has_control(const char* text) {
-    for (const char* c = text; *c; ++c)
-        if (static_cast<unsigned char>(*c) < 0x20 || *c == 0x7F) return true;
-    return false;
-}
-
-bool word(const char* name, const char* extra, size_t maxLength) {
-    if (!name) return false;
-    const size_t length = strlen(name);
-    if (length < 1 || length > maxLength) return false;
-    for (const char* c = name; *c; ++c)
-        if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr(extra, *c)))
-            return false;
-    return true;
-}
-
-bool read_file(const fs::path& path, size_t limit, std::vector<uint8_t>& out) {
-    std::error_code ec;
-    if (!fs::is_regular_file(path, ec)) return false;
-    const auto size = fs::file_size(path, ec);
-    if (ec || size > limit) return false;
-    std::ifstream file(path, std::ios::binary);
-    out.resize(static_cast<size_t>(size));
-    if (size) file.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(size));
-    return file.good() || (file.eof() && static_cast<size_t>(file.gcount()) == out.size());
-}
+using fe10::script::util::has_control;
+using fe10::script::util::read_file;
+using fe10::script::util::word;
 
 /* ---------------------------------------------------------------- log */
 void log_write(Fe10Mod* mod, int level, const char* text) {
@@ -269,15 +247,7 @@ fs::path storage_dir(const Fe10Mod& mod) {
 }
 
 // Also valid as a file name on Windows: no trailing dot, no device name (NUL, COM1.txt, ...).
-bool storage_name(const char* name) {
-    if (!word(name, "._-", 64) || name[0] == '.' || name[strlen(name) - 1] == '.') return false;
-    std::string stem(name, strcspn(name, "."));
-    for (char& c : stem)
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    if (stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL") return false;
-    const bool port = stem.size() == 4 && (stem.compare(0, 3, "COM") == 0 || stem.compare(0, 3, "LPT") == 0);
-    return !(port && stem[3] >= '1' && stem[3] <= '9');
-}
+bool storage_name(const char* name) { return fe10::script::util::file_name(name); }
 
 Fe10Result storage_read(Fe10Mod* mod, const char* name, Fe10ByteSink sink, void* user) {
     if (!mod || !sink || !storage_name(name)) return FE10_INVALID_ARGUMENT;
@@ -351,6 +321,7 @@ void release(Fe10Mod& mod) {
         fe10::vfs::remove_buffer(key);
     }
     mod.buffers.clear();
+    texture_release(mod);
 }
 
 void fail(Fe10Mod& mod, const std::string& message) {
@@ -369,6 +340,7 @@ void declare_manifest_settings(Fe10Mod& mod) {
 }
 
 void flush_settings() {
+    flush_ui();
     if (!gSettingsDirty) return;
     gSettingsDirty = false;
     fe10_settings_save();
@@ -385,4 +357,7 @@ extern "C" void fe10_services_init(void) {
     fe10_service_register(FE10_CONFIG_SERVICE, &gConfig.header);
     fe10_service_register(FE10_VFS_SERVICE, &gVfs.header);
     fe10_service_register(FE10_STORAGE_SERVICE, &gStorage.header);
+    fe10::script::register_texture_service();
+    fe10::script::register_save_service();
+    fe10::script::register_ui_service();
 }

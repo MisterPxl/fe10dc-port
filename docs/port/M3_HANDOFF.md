@@ -30,7 +30,7 @@ record of what is done and what was verified; this file is how to pick the work 
 | SDK and examples | `sdk/luau/fe10.d.luau`, `sdk/examples/template_mod/`, `sdk/examples/growth_randomizer/` |
 | Docs | [MOD_FORMAT.md](MOD_FORMAT.md), [VFS.md](VFS.md), [SCRIPTING.md](SCRIPTING.md), [SERVICES.md](SERVICES.md), [MODDING_GUIDE.md](MODDING_GUIDE.md) |
 
-Script modules today: `fe10.log`, `host`, `config`, `vfs`, `storage` (generic); `data` 1.1,
+Script modules today: `fe10.log`, `host`, `config`, `vfs`, `storage`, `save`, `texture`, `ui` (generic); `data` 1.1,
 `game`, `units` 1.3, `map`, `rng`, `battle`, `events` (game). SCRIPTING.md lists every
 function with its limits.
 
@@ -155,9 +155,11 @@ In roadmap order. Each item names what is known and what must be found first.
    the builtin table and a `TARGET_PC` branch in `fn_801D20D4`: `fe10_c32` of a host function
    aborts on macOS. Builtin names share one hash table with script functions, compared by
    hash only: use a prefix such as `Mod_`.
-5. **Generic services still missing:** `texture` (Aurora replacement from a script), `ui`
-   (a mod's own panel), `save` (data tied to a save slot: host-only work in `save_io.cpp`,
-   the console save bytes must not change).
+5. **Generic services `texture`, `save`, `ui`: done** (ROADMAP.md "Generic services checks",
+   [MOD_SAVES.md](MOD_SAVES.md)). Open: the launcher panel seen in the real window; the file
+   menu's copy and erase with sidecars in a real session; rewind does not carry save data;
+   the launcher parses `panel` itself (`ModManager::rebuild` reads `mod.json` a second time)
+   instead of `read_manifest` in `settings.cpp`.
 6. **M3.3:** a `dispos` overlay for the randomizer (the VFS can already replace
    `dispos_*.bin` before load; `tools/formats/dispos.py` reads the format), a custom skill
    demo (`on_damage` exists now; skill activation does not), the mod browser.

@@ -130,6 +130,67 @@ typedef struct Fe10StorageService {
 } Fe10StorageService;
 #define FE10_STORAGE_SERVICE "fe10.storage"
 
+/* ---- fe10.texture 1.0: replacement textures from a script (port/mods/texture_service.cpp) ----
+   `name` is a file name of the Dolphin texture pack scheme
+   (tex1_<w>x<h>[_m]_<texhash>[_<tluthash>|_$]_<fmt>[_arb].png|.dds, at most 128 bytes); `data`
+   is the encoded PNG or DDS file, copied. Aurora decodes it when the game binds a matching
+   texture. A script texture wins over every texture pack; between scripts the latest wins.
+   At most 32 MiB per texture, 512 textures and 256 MiB per mod. Removed when the mod stops.
+   FE10_UNAVAILABLE: a stopped mod, or a build without Aurora's texture replacement. */
+typedef struct Fe10TextureService {
+    Fe10ServiceHeader header;
+    /* Replaces the texture `name` (a second call with the same name replaces the first). */
+    Fe10Result (*replace)(Fe10Mod* mod, const char* name, const uint8_t* data, size_t size);
+    /* FE10_NOT_FOUND when this mod has no texture of that name. */
+    Fe10Result (*remove)(Fe10Mod* mod, const char* name);
+    /* Removes all of this mod's textures. */
+    Fe10Result (*clear)(Fe10Mod* mod);
+} Fe10TextureService;
+#define FE10_TEXTURE_SERVICE "fe10.texture"
+
+/* ---- fe10.save 1.0: data that follows the game's save slots (port/mods/save_service.cpp) ----
+   Host-only: kept in <user dir>/mod-saves/<folder>/<save|suspend><1-6>.bin, written when the
+   game writes a slot and read when the game loads one. FE10_US.dat is never changed. Names as
+   in fe10.storage; at most 64 names and 1 MiB (names and data) per mod. docs/port/MOD_SAVES.md. */
+enum { FE10_SAVE_NONE = 0, FE10_SAVE_SLOT = 1, FE10_SAVE_SUSPEND = 2 };
+enum { FE10_SAVE_EVENT_LOAD = 1, FE10_SAVE_EVENT_SAVE = 2 };
+typedef struct Fe10SaveSlot {
+    int kind;  /* FE10_SAVE_SLOT (a save file) or FE10_SAVE_SUSPEND (its battle save) */
+    int index; /* 1 to 6, the file's position in the game's file list */
+} Fe10SaveSlot;
+typedef struct Fe10SaveEvent {
+    int type; /* FE10_SAVE_EVENT_LOAD: the game loaded `slot`; _SAVE: it wrote `slot` */
+    Fe10SaveSlot slot;
+    int newPlaythrough; /* SAVE: the slot holds another playthrough than the one loaded before,
+                           so the data of every mod was emptied before the write */
+} Fe10SaveEvent;
+typedef struct Fe10SaveService {
+    Fe10ServiceHeader header;
+    /* The slot the current data belongs to (the last one loaded or written), or FE10_NOT_FOUND. */
+    Fe10Result (*current)(Fe10Mod* mod, Fe10SaveSlot* out);
+    Fe10Result (*get)(Fe10Mod* mod, const char* name, Fe10ByteSink sink, void* user);
+    /* Kept in memory until the game writes a slot. FE10_UNAVAILABLE for a stopped mod. */
+    Fe10Result (*set)(Fe10Mod* mod, const char* name, const uint8_t* data, size_t size);
+    Fe10Result (*remove)(Fe10Mod* mod, const char* name);
+    Fe10Result (*clear)(Fe10Mod* mod);
+    /* The oldest event this mod has not seen yet (at most 16 are kept), or FE10_NOT_FOUND. */
+    Fe10Result (*next_event)(Fe10Mod* mod, Fe10SaveEvent* out);
+} Fe10SaveService;
+#define FE10_SAVE_SERVICE "fe10.save"
+
+/* ---- fe10.ui 1.0: values a mod shows in its launcher panel (port/mods/ui_service.cpp) ----
+   <user dir>/mod-ui/<folder>.json, read by the launcher's Mods screen for the "status" items of
+   the mod's "panel" (docs/port/MOD_FORMAT.md). Values stay until cleared. `key`: 1 to 64 of
+   A-Z a-z 0-9 _ -; `text`: UTF-8, at most 256 bytes, no control characters; at most 32 keys
+   per mod. Written to disk at most every two seconds and at a clean quit. */
+typedef struct Fe10UiService {
+    Fe10ServiceHeader header;
+    Fe10Result (*set_status)(Fe10Mod* mod, const char* key, const char* text);
+    /* FE10_NOT_FOUND when the key has no value. */
+    Fe10Result (*clear_status)(Fe10Mod* mod, const char* key);
+} Fe10UiService;
+#define FE10_UI_SERVICE "fe10.ui"
+
 #ifdef __cplusplus
 }
 #endif

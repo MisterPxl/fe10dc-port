@@ -1,11 +1,15 @@
 // Tests of the service registry and the generic services (fe10/svc.h, port/mods/services.cpp).
 // The real virtual file system needs the whole game, so this file defines a fake of the
 // non-inline fe10::vfs functions: a map of "disc" files with a buffer layer on top.
-// Build: services_tests.cpp registry.cpp services.cpp rvl-extra/settings.cpp (which also defines
+// Build: services_tests.cpp registry.cpp services.cpp save_service.cpp texture_service.cpp ui_service.cpp
+// rvl-extra/settings.cpp (which also defines
 // fe10::mods::host_path and path_from_text), -Iport/include -Iport/mods.
 #include "script_mod.hpp"
 
+#include "fe10/json.hpp"
 #include "fe10/mods.h"
+#include "fe10/nand_observer.h"
+#include "fe10/texture_backend.h"
 #include "fe10/vfs.hpp"
 
 #include <cfloat>
@@ -156,6 +160,9 @@ const Fe10HostService* gHost;
 const Fe10ConfigService* gConfig;
 const Fe10VfsService* gVfs;
 const Fe10StorageService* gStorage;
+const Fe10TextureService* gTexture;
+const Fe10SaveService* gSave;
+const Fe10UiService* gUi;
 
 fs::path gSandbox;
 fs::path gUserDir;
@@ -282,7 +289,8 @@ void test_registry() {
 void test_services_init() {
     fe10_services_init();
     fe10_services_init(); // idempotent
-    const char* ids[] = {FE10_LOG_SERVICE, FE10_HOST_SERVICE, FE10_CONFIG_SERVICE, FE10_VFS_SERVICE, FE10_STORAGE_SERVICE};
+    const char* ids[] = {FE10_LOG_SERVICE,     FE10_HOST_SERVICE,    FE10_CONFIG_SERVICE, FE10_VFS_SERVICE,
+                         FE10_STORAGE_SERVICE, FE10_TEXTURE_SERVICE, FE10_SAVE_SERVICE,   FE10_UI_SERVICE};
     for (const char* id : ids) {
         const auto* service = fe10_service_find(id, 1, 0);
         CHECK(service != nullptr);
@@ -302,6 +310,12 @@ void test_services_init() {
     CHECK(gConfig && gConfig->header.size == sizeof(Fe10ConfigService));
     CHECK(gVfs && gVfs->header.size == sizeof(Fe10VfsService));
     CHECK(gStorage && gStorage->header.size == sizeof(Fe10StorageService));
+    gTexture = reinterpret_cast<const Fe10TextureService*>(fe10_service_find(FE10_TEXTURE_SERVICE, 1, 0));
+    gSave = reinterpret_cast<const Fe10SaveService*>(fe10_service_find(FE10_SAVE_SERVICE, 1, 0));
+    gUi = reinterpret_cast<const Fe10UiService*>(fe10_service_find(FE10_UI_SERVICE, 1, 0));
+    CHECK(gTexture && gTexture->header.size == sizeof(Fe10TextureService));
+    CHECK(gSave && gSave->header.size == sizeof(Fe10SaveService));
+    CHECK(gUi && gUi->header.size == sizeof(Fe10UiService));
 }
 
 /* ------------------------------------------------------------ log */
@@ -931,6 +945,329 @@ void test_storage() {
     CHECK(gStorage->write(&dead, "x.dat", one.data(), 1) == FE10_UNAVAILABLE);
     CHECK(!fs::exists(gUserDir / "mod-data" / "dead" / "x.dat"));
 }
+
+/* ------------------------------------------------------------ fe10.texture */
+struct FakeTextures {
+    std::map<uint64_t, std::pair<std::string, V>> live;
+    uint64_t next = 0;
+    int adds = 0, removes = 0;
+    bool failAdd = false;
+} gFakeTex;
+int fake_valid(void*, const char* name) { return strstr(name, "bad") == nullptr; }
+uint64_t fake_add(void*, const char* path, const uint8_t* data, size_t size) {
+    ++gFakeTex.adds;
+    if (gFakeTex.failAdd) return 0;
+    gFakeTex.live[++gFakeTex.next] = {path, V(data, data + size)};
+    return gFakeTex.next;
+}
+void fake_remove(void*, uint64_t handle) {
+    ++gFakeTex.removes;
+    gFakeTex.live.erase(handle);
+}
+const Fe10TextureBackend gFakeBackend = {nullptr, fake_valid, fake_add, fake_remove};
+
+V png(size_t size = 16) {
+    V v(size, 0);
+    const uint8_t magic[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    memcpy(v.data(), magic, 8);
+    return v;
+}
+
+void test_texture() {
+    const char* name = "tex1_32x32_0123456789abcdef_3.png";
+    const V file = png();
+    {
+        TestMod mod("tex");
+        // no backend yet: valid calls are unavailable, bad ones still refused
+        CHECK(gTexture->replace(&mod, name, file.data(), file.size()) == FE10_UNAVAILABLE);
+        CHECK(gTexture->replace(&mod, "x.png", file.data(), file.size()) == FE10_INVALID_ARGUMENT);
+    }
+    fe10_texture_set_backend(&gFakeBackend);
+    TestMod mod("tex"), other("tex2");
+    CHECK(gTexture->replace(&mod, name, file.data(), file.size()) == FE10_OK);
+    CHECK(gFakeTex.live.size() == 1 && gFakeTex.live.begin()->second.first == std::string("tex/") + name &&
+          gFakeTex.live.begin()->second.second == file);
+    // the same name again replaces: new registration first, then the old one goes
+    const V file2 = png(32);
+    CHECK(gTexture->replace(&mod, name, file2.data(), file2.size()) == FE10_OK);
+    CHECK(gFakeTex.live.size() == 1 && gFakeTex.live.begin()->second.second == file2 && gFakeTex.removes == 1);
+    // names and data
+    for (const char* bad : {static_cast<const char*>(nullptr), "", "x.png", "tex1_a.png.png", "tex1_32x32_ab_3.jpg",
+                            "tex1/../a.png", "tex1_a b.png", "tex1_a\n.png", "tex1_bad_3.png", ".png"})
+        CHECK(gTexture->replace(&mod, bad, file.data(), file.size()) == FE10_INVALID_ARGUMENT);
+    CHECK(gTexture->replace(&mod, std::string(200, 'a').insert(0, "tex1_").append(".png").c_str(), file.data(), file.size()) ==
+          FE10_INVALID_ARGUMENT);
+    V dds(128, 0);
+    memcpy(dds.data(), "DDS ", 4);
+    CHECK(gTexture->replace(&mod, name, dds.data(), dds.size()) == FE10_INVALID_ARGUMENT); // .png name, DDS bytes
+    CHECK(gTexture->replace(&mod, "tex1_8x8_00_14.dds", dds.data(), dds.size()) == FE10_OK);
+    CHECK(gTexture->replace(&mod, "tex1_8x8_01_14.dds", dds.data(), 127) == FE10_INVALID_ARGUMENT);
+    CHECK(gTexture->replace(&mod, name, nullptr, 0) == FE10_INVALID_ARGUMENT);
+    CHECK(gTexture->replace(&mod, "tex1_8x8_$_14.png", file.data(), 7) == FE10_INVALID_ARGUMENT);
+    // backend failure
+    gFakeTex.failAdd = true;
+    CHECK(gTexture->replace(&mod, "tex1_8x8_02_14.png", file.data(), file.size()) == FE10_ERROR);
+    gFakeTex.failAdd = false;
+    // remove and clear touch only the caller's textures
+    CHECK(gTexture->replace(&other, name, file.data(), file.size()) == FE10_OK);
+    CHECK(gTexture->remove(&other, "tex1_8x8_00_14.dds") == FE10_NOT_FOUND);
+    CHECK(gTexture->remove(&mod, "tex1_8x8_00_14.dds") == FE10_OK);
+    CHECK(gTexture->remove(&mod, "tex1_8x8_00_14.dds") == FE10_NOT_FOUND);
+    CHECK(gTexture->remove(&mod, "x.png") == FE10_INVALID_ARGUMENT);
+    CHECK(gTexture->clear(&mod) == FE10_OK && gFakeTex.live.size() == 1);
+    // count limit
+    for (int i = 0; i < 512; ++i) {
+        const std::string n = "tex1_8x8_" + std::to_string(i) + "_14.png";
+        CHECK(gTexture->replace(&mod, n.c_str(), file.data(), file.size()) == FE10_OK);
+    }
+    CHECK(gTexture->replace(&mod, "tex1_8x8_x_14.png", file.data(), file.size()) == FE10_ERROR);
+    CHECK(gTexture->replace(&mod, "tex1_8x8_0_14.png", file2.data(), file2.size()) == FE10_OK); // a replacement still fits
+    // a stopped mod loses its textures and cannot add more
+    Capture capture;
+    capture.begin(gSandbox / "stderr-tex.txt");
+    fe10::script::fail(mod, "gone");
+    capture.end();
+    CHECK(gFakeTex.live.size() == 1);
+    CHECK(gTexture->replace(&mod, name, file.data(), file.size()) == FE10_UNAVAILABLE);
+    fe10::script::release(other);
+    CHECK(gFakeTex.live.empty());
+    fe10_texture_set_backend(nullptr);
+}
+
+/* ------------------------------------------------------------ fe10.save */
+const char* kSavePath = "/nand/title/00010000/52464545/data/./FE10_US.dat";
+const uint8_t* gLoadBuffer;
+int probe(const void* data) { return data == gLoadBuffer; }
+
+V slot_block(uint8_t playthrough, uint8_t crc) {
+    V v(0x18000, 0);
+    memcpy(v.data(), "FE10ADAT", 8);
+    memset(v.data() + 0x10, playthrough, 8);
+    memset(v.data() + 0x18, crc, 4);
+    return v;
+}
+long slot_at(int index) { return 0x4000 + (index - 1) * 0x18000L; }
+long suspend_at(int index) { return 0x94000 + (index - 1) * 0x18000L; }
+
+int gFd = 100;
+// The game writes one block and closes (committed or not).
+void game_write(long offset, const V& block, bool commit = true) {
+    const Fe10NandObserver* o = fe10_save_nand_observer();
+    const int fd = ++gFd;
+    o->write(fd, kSavePath, 0, block.data(), 0x4000); // the system block: ignored
+    o->write(fd, kSavePath, offset, block.data(), block.size());
+    o->close(fd, commit);
+}
+void game_load(long offset, const V& block) {
+    const Fe10NandObserver* o = fe10_save_nand_observer();
+    const int fd = ++gFd;
+    gLoadBuffer = block.data();
+    o->read(fd, kSavePath, offset, block.data(), block.size());
+    o->close(fd, 0);
+}
+void menu_read(long offset, const V& block) {
+    const Fe10NandObserver* o = fe10_save_nand_observer();
+    const int fd = ++gFd;
+    o->read(fd, kSavePath, offset, block.data(), block.size());
+    o->close(fd, 0);
+}
+V get(Fe10Mod& mod, const char* name, Fe10Result want = FE10_OK) {
+    Bytes out;
+    CHECK(gSave->get(&mod, name, sink, &out) == want);
+    return out.data;
+}
+bool event(Fe10Mod& mod, int type, int kind, int index, int fresh = 0) {
+    Fe10SaveEvent ev{};
+    return gSave->next_event(&mod, &ev) == FE10_OK && ev.type == type && ev.slot.kind == kind && ev.slot.index == index &&
+           ev.newPlaythrough == fresh;
+}
+
+void test_save() {
+    fe10_save_set_load_probe(probe);
+    TestMod mod("sv"), keep("keep");
+    const fs::path dir = gUserDir / "mod-saves" / "sv";
+    Fe10SaveSlot slot{};
+    CHECK(gSave->current(&mod, &slot) == FE10_NOT_FOUND);
+    Fe10SaveEvent ev{};
+    CHECK(gSave->next_event(&mod, &ev) == FE10_NOT_FOUND);
+
+    // names, sizes
+    const V one = {1};
+    for (const char* bad : {static_cast<const char*>(nullptr), "", ".x", "a/b", "a b", "NUL", "x."})
+        CHECK(gSave->set(&mod, bad, one.data(), 1) == FE10_INVALID_ARGUMENT);
+    CHECK(gSave->set(&mod, "big", nullptr, 1) == FE10_INVALID_ARGUMENT);
+    get(mod, "seed", FE10_NOT_FOUND);
+    CHECK(gSave->set(&mod, "seed", one.data(), 1) == FE10_OK && get(mod, "seed") == one);
+    CHECK(gSave->set(&keep, "k", one.data(), 1) == FE10_OK);
+
+    // New game (nothing loaded): the data set during the session goes to save1
+    const V p1a = slot_block(0x11, 0xA1);
+    game_write(slot_at(1), p1a);
+    CHECK(fs::exists(dir / "save1.bin") && fs::exists(gUserDir / "mod-saves" / "keep" / "save1.bin"));
+    CHECK(gSave->current(&mod, &slot) == FE10_OK && slot.kind == FE10_SAVE_SLOT && slot.index == 1);
+    CHECK(event(mod, FE10_SAVE_EVENT_SAVE, FE10_SAVE_SLOT, 1));
+    CHECK(gSave->next_event(&mod, &ev) == FE10_NOT_FOUND);
+    CHECK(event(keep, FE10_SAVE_EVENT_SAVE, FE10_SAVE_SLOT, 1)); // each mod reads its own events
+
+    // an uncommitted write changes nothing on disk
+    const V two = {2, 2};
+    CHECK(gSave->set(&mod, "seed", two.data(), 2) == FE10_OK);
+    const std::string before = read_text(dir / "save1.bin");
+    game_write(slot_at(1), slot_block(0x11, 0xA2), false);
+    CHECK(read_text(dir / "save1.bin") == before);
+
+    // the file menu reads every slot: not a load
+    menu_read(slot_at(1), p1a);
+    CHECK(get(mod, "seed") == two);
+    // a load brings back what was written with that slot
+    game_load(slot_at(1), p1a);
+    CHECK(get(mod, "seed") == one && get(keep, "k") == one);
+    CHECK(event(mod, FE10_SAVE_EVENT_LOAD, FE10_SAVE_SLOT, 1));
+
+    // a suspend save of the same playthrough keeps the data
+    const V s1 = slot_block(0x11, 0xB1);
+    game_write(suspend_at(2), s1);
+    CHECK(fs::exists(dir / "suspend2.bin"));
+    CHECK(event(mod, FE10_SAVE_EVENT_SAVE, FE10_SAVE_SUSPEND, 2));
+    // a sidecar only counts for the slot bytes it was written with
+    game_load(suspend_at(2), slot_block(0x11, 0xB9));
+    get(mod, "seed", FE10_NOT_FOUND);
+    get(keep, "k", FE10_NOT_FOUND);
+    game_load(suspend_at(2), s1);
+    CHECK(get(mod, "seed") == one && get(keep, "k") == one);
+
+    // a mod that does not touch its data still keeps it through load and save
+    const V p1b = slot_block(0x11, 0xA3);
+    game_write(slot_at(3), p1b);
+    CHECK(fs::exists(gUserDir / "mod-saves" / "keep" / "save3.bin"));
+
+    // another playthrough: the data loaded before is not carried into it
+    const V p2 = slot_block(0x22, 0xC1);
+    game_write(slot_at(4), p2);
+    CHECK(!fs::exists(dir / "save4.bin") && !fs::exists(gUserDir / "mod-saves" / "keep" / "save4.bin"));
+    get(mod, "seed", FE10_NOT_FOUND);
+    while (gSave->next_event(&mod, &ev) == FE10_OK && ev.type != FE10_SAVE_EVENT_SAVE) {}
+    while (gSave->next_event(&mod, &ev) == FE10_OK) {}
+    CHECK(ev.type == FE10_SAVE_EVENT_SAVE && ev.slot.index == 4 && ev.newPlaythrough == 1);
+    // writing a slot whose data is now empty removes its old sidecar
+    game_load(slot_at(1), p1a);
+    CHECK(get(mod, "seed") == one);
+    CHECK(gSave->clear(&mod) == FE10_OK);
+    game_write(slot_at(1), slot_block(0x11, 0xA4));
+    CHECK(!fs::exists(dir / "save1.bin") && fs::exists(gUserDir / "mod-saves" / "keep" / "save1.bin"));
+
+    // copy: a block read into a buffer and that buffer written to another slot, one open
+    {
+        const Fe10NandObserver* o = fe10_save_nand_observer();
+        V buffer = p1b;
+        const int fd = ++gFd;
+        o->read(fd, kSavePath, slot_at(3), buffer.data(), buffer.size());
+        memset(buffer.data() + 0x18, 0xD5, 4); // the copy is sealed again
+        o->write(fd, kSavePath, slot_at(5), buffer.data(), buffer.size());
+        o->close(fd, 1);
+        game_load(slot_at(5), buffer);
+        CHECK(get(keep, "k") == one);
+    }
+    // erase: the block rewritten with 0xFF
+    game_write(slot_at(5), V(0x18000, 0xFF));
+    CHECK(!fs::exists(gUserDir / "mod-saves" / "keep" / "save5.bin"));
+    // other files, short or partial writes, other offsets are ignored
+    {
+        const Fe10NandObserver* o = fe10_save_nand_observer();
+        const V b = slot_block(0x11, 0xEE);
+        o->write(++gFd, "/nand/data/banner.bin", slot_at(1), b.data(), b.size());
+        o->write(gFd, kSavePath, slot_at(1) + 0x10, b.data(), b.size());
+        o->write(gFd, kSavePath, slot_at(1), b.data(), 0x60);
+        o->write(gFd, kSavePath, suspend_at(7), b.data(), b.size()); // past the last block
+        o->close(gFd, 1);
+        CHECK(fs::exists(gUserDir / "mod-saves" / "keep" / "save1.bin"));
+    }
+
+    // a damaged or foreign sidecar is ignored
+    write_file(gUserDir / "mod-saves" / "keep" / "save6.bin", "FE10MSV1 garbage");
+    write_file(gUserDir / "mod-saves" / "bad name" / "save6.bin", "x");
+    const V p6 = slot_block(0x11, 0xF6);
+    Capture capture;
+    capture.begin(gSandbox / "stderr-save.txt");
+    game_load(slot_at(6), p6);
+    capture.end();
+    get(keep, "k", FE10_NOT_FOUND);
+
+    // limits
+    V half(512 * 1024, 7);
+    CHECK(gSave->set(&mod, "a", half.data(), half.size()) == FE10_OK);
+    CHECK(gSave->set(&mod, "b", half.data(), half.size()) == FE10_ERROR); // names count too
+    CHECK(gSave->set(&mod, "a", half.data(), half.size() - 1) == FE10_OK);  // replacing frees the old size
+    V over((size_t(1) << 20) + 1, 0);
+    CHECK(gSave->set(&mod, "c", over.data(), over.size()) == FE10_INVALID_ARGUMENT);
+    CHECK(gSave->clear(&mod) == FE10_OK);
+    for (int i = 0; i < 64; ++i) CHECK(gSave->set(&mod, ("n" + std::to_string(i)).c_str(), one.data(), 1) == FE10_OK);
+    CHECK(gSave->set(&mod, "n64", one.data(), 1) == FE10_ERROR);
+    CHECK(gSave->remove(&mod, "n3") == FE10_OK && gSave->remove(&mod, "n3") == FE10_NOT_FOUND);
+    CHECK(gSave->set(&mod, "n64", one.data(), 1) == FE10_OK);
+    // round trip of 64 names through a sidecar
+    const V p6b = slot_block(0x11, 0xF7);
+    game_write(slot_at(6), p6b);
+    CHECK(gSave->clear(&mod) == FE10_OK);
+    game_load(slot_at(6), p6b);
+    CHECK(get(mod, "n63") == one && get(mod, "n64") == one);
+    get(mod, "n3", FE10_NOT_FOUND);
+    // a stopped mod keeps its data but cannot change it
+    capture.begin(gSandbox / "stderr-save2.txt");
+    fe10::script::fail(mod, "gone");
+    capture.end();
+    CHECK(gSave->set(&mod, "x", one.data(), 1) == FE10_UNAVAILABLE);
+    CHECK(gSave->remove(&mod, "n1") == FE10_UNAVAILABLE && gSave->clear(&mod) == FE10_UNAVAILABLE);
+    CHECK(get(mod, "n1") == one);
+    fe10_save_set_load_probe(nullptr);
+}
+
+/* ------------------------------------------------------------ fe10.ui */
+void test_ui() {
+    TestMod mod("uim");
+    const fs::path file = gUserDir / "mod-ui" / "uim.json";
+    CHECK(gUi->set_status(&mod, "last_seed", "1234") == FE10_OK);
+    CHECK(!fs::exists(file)); // written by flush, not by each call
+    fe10::script::flush_settings();
+    auto doc = fe10::json::parse(read_text(file));
+    CHECK(doc && doc->number_or("version", 0) == 1 && doc->find("values") &&
+          doc->find("values")->string_or("last_seed") == "1234");
+    for (const char* bad : {static_cast<const char*>(nullptr), "", "a b", "a.b", "a/b"})
+        CHECK(gUi->set_status(&mod, bad, "x") == FE10_INVALID_ARGUMENT);
+    for (const char* bad : {static_cast<const char*>(nullptr), "a\nb", "\x7f", "\xff", "\xc0\xaf", "\xed\xa0\x80"})
+        CHECK(gUi->set_status(&mod, "k", bad) == FE10_INVALID_ARGUMENT);
+    CHECK(gUi->set_status(&mod, "k", std::string(257, 'a').c_str()) == FE10_INVALID_ARGUMENT);
+    CHECK(gUi->set_status(&mod, "k", std::string(256, 'a').c_str()) == FE10_OK);
+    CHECK(gUi->set_status(&mod, "accent", "\xc3\xa9t\xc3\xa9 \"quoted\" \\") == FE10_OK);
+    CHECK(gUi->clear_status(&mod, "nope") == FE10_NOT_FOUND);
+    CHECK(gUi->clear_status(&mod, "k") == FE10_OK);
+    for (int i = 0; i < 30; ++i) CHECK(gUi->set_status(&mod, ("s" + std::to_string(i)).c_str(), "v") == FE10_OK);
+    CHECK(gUi->set_status(&mod, "one_more", "v") == FE10_ERROR); // 32 keys
+    CHECK(gUi->set_status(&mod, "s0", "changed") == FE10_OK);
+    fe10::script::flush_settings();
+    doc = fe10::json::parse(read_text(file));
+    const auto* values = doc ? doc->find("values") : nullptr;
+    CHECK(values && values->object.size() == 32 && values->string_or("accent") == "\xc3\xa9t\xc3\xa9 \"quoted\" \\" &&
+          values->string_or("s0") == "changed" && !values->find("k"));
+
+    // values of an earlier session are kept; bad entries of the file are dropped
+    write_file(gUserDir / "mod-ui" / "uip.json",
+               "{\"version\": 1, \"values\": {\"old\": \"kept\", \"bad key\": \"x\", \"num\": 3, \"ctl\": \"a\\u0001\"}}");
+    TestMod prev("uip");
+    CHECK(gUi->clear_status(&prev, "old") == FE10_OK);
+    CHECK(gUi->clear_status(&prev, "num") == FE10_NOT_FOUND);
+    CHECK(gUi->set_status(&prev, "old", "again") == FE10_OK && gUi->set_status(&prev, "new", "n") == FE10_OK);
+    fe10::script::flush_settings();
+    doc = fe10::json::parse(read_text(gUserDir / "mod-ui" / "uip.json"));
+    values = doc ? doc->find("values") : nullptr;
+    CHECK(values && values->object.size() == 2 && values->string_or("old") == "again");
+
+    Capture capture;
+    capture.begin(gSandbox / "stderr-ui.txt");
+    fe10::script::fail(mod, "gone");
+    capture.end();
+    CHECK(gUi->set_status(&mod, "x", "y") == FE10_UNAVAILABLE && gUi->clear_status(&mod, "s0") == FE10_UNAVAILABLE);
+}
 } // namespace
 
 int main() {
@@ -953,6 +1290,11 @@ int main() {
         test_vfs();
         test_vfs_resources();
         test_storage();
+    }
+    if (gTexture && gSave && gUi) {
+        test_texture();
+        test_save();
+        test_ui();
     }
     fs::remove_all(gSandbox);
     if (gFailures) {

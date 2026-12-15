@@ -72,6 +72,7 @@ is stricter and refuses the package (see [Installer checks](#zip-packaging-and-t
 | `update_url` | string | empty | Stored. Not used yet. |
 | `runtime` | string | empty | The script runtime the mod needs. `"fe10.luau@1"` (or `"fe10.luau@1.0"`) makes the mod a script mod that starts at `res/main.luau` ([SCRIPTING.md](SCRIPTING.md)). Empty means no script. Any other value, including a minor version above the port's, makes the mod refuse to load. |
 | `settings` | array | none | Settings the user can change in the launcher and a script reads with `config.get`. See [Settings](#settings). |
+| `panel` | object | none | A page of the mod in the launcher's Mods screen: text, setting controls and values the mod's script left. See [Panel](#panel). |
 
 `icon` and `banner` are Dusklight keys. They are ignored here for now.
 
@@ -180,6 +181,71 @@ mod.
 ]
 ```
 
+## Panel
+
+`panel` gives the mod its own page in the launcher's **Mods** screen: the mod's row gets a
+**Panel** button, and Back returns to the list. Scripts do not run in the launcher (they start
+with the game), so the page is declared here; a `status` item shows a value the mod's script
+wrote during the last game session. Source: `port/include/fe10/mod_catalog.hpp`
+(`parse_panel`, `parse_panel_values`) and `port/ui/mod_manager.cpp`.
+
+```json
+"panel": {
+  "title": "Growth randomizer",
+  "items": [
+    { "type": "heading", "text": "Seed" },
+    { "type": "text", "text": "Free text.\nA second line." },
+    { "type": "setting", "name": "seed" },
+    { "type": "status", "key": "last_seed", "label": "Last seed", "fallback": "not played yet" }
+  ]
+}
+```
+
+| Sub-key | Type | Meaning |
+|---|---|---|
+| `title` | string | Shown at the top of the page. Default: the mod's `name`. At most 64 bytes, no control characters. |
+| `items` | array | What the page shows, in order. At most 64 items. |
+
+| Item `type` | Other keys | Shows |
+|---|---|---|
+| `heading` | `text` (required, not empty) | A bold line. |
+| `text` | `text` (required, not empty) | A paragraph. `\n` starts a new line. |
+| `setting` | `name` (required) | The control of that setting, the same as on the mod's row. `name` must be a valid entry of the mod's `settings`. |
+| `status` | `key` (required), `label`, `fallback` | `label` (default: the key), then the value of `key` from the status file, or `fallback` when there is none (an em dash when `fallback` is missing or empty). `key`: 1 to 64 of `A-Z a-z 0-9 _ -`. |
+
+- **Text limits.** `text`, `label` and `fallback` are at most 1024 bytes with no control
+  characters; only `text` of a `text` item may contain line feeds. Every string is shown as
+  plain text (escaped): no markup, images or file paths. Unknown keys are ignored.
+- **Game and installer.** The game ignores `panel`. The launcher is lenient and shows a
+  warning on the mod's row: a `panel` that is not an object gives no panel; an invalid
+  `title` gives the default; an `items` that is not an array gives an empty page; an invalid
+  item (unknown `type`, missing or invalid text, a `setting` not among the valid settings, an
+  invalid `key`, `label` or `fallback`, not an object) is skipped, and items after the 64th are
+  not shown. The installer is strict and refuses the package for any of these.
+- **Settings on the page** follow the rules of [Settings](#settings): they change and save
+  the same `settings.ini` keys, and while the mod is switched off they show their value
+  without controls and the page says to enable the mod.
+
+### Status values file
+
+The game side (the script module `fe10.ui`, [SCRIPTING.md](SCRIPTING.md)) writes
+`<user dir>/mod-ui/<folder>.json`, where `<folder>` is the mod's folder name and the user
+dir is the profile folder that holds `settings.ini`:
+
+```json
+{ "version": 1, "values": { "last_seed": "12345" } }
+```
+
+The launcher reads it each time the panel page opens and when the Mods screen is refreshed,
+and checks it as untrusted:
+
+- The whole file is ignored when it is above 64 KiB, is not valid JSON, its top level is not
+  an object, `version` is not the number 1, or `values` is present and not an object.
+- An entry is skipped when its key breaks the `key` rule above or its value is not a string
+  of at most 256 bytes without control characters. At most 32 keys are kept (the first 32
+  valid ones); a repeated key keeps its last value.
+- A missing file means no values: every `status` item shows its fallback.
+
 ## Identity and IDs
 
 - A mod whose manifest says `"default": false` starts switched off. To switch it on by hand,
@@ -285,7 +351,8 @@ taken from `port/ui/mod_install.cpp`:
   `default` is a boolean; `priority` is an integer; `dependencies` and `conflicts` are arrays
   whose items are strings or objects with a string `id`; every `variants` item is a string or
   an object with a string `folder` (and string `label`), each folder a valid file name. It
-  checks `settings` entry by entry (see [Settings](#settings)). It does not check `load_order`, `categories`, `runtime` or `min_port_version` against the port.
+  checks `settings` entry by entry (see [Settings](#settings)) and `panel` item by item (see
+  [Panel](#panel)). It does not check `load_order`, `categories`, `runtime` or `min_port_version` against the port.
 - A `mod.ini` is checked for lines that are too long (512 bytes), NUL bytes and variant names.
 - An installed folder with the same name asks for a replace. The new package is checked and
   staged first; a failed check leaves the installed mod untouched. Settings are kept.

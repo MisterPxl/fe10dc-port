@@ -8,6 +8,7 @@
 #include "fe10/svc_fe.h"
 
 #include "fe10/host.h"
+#include "fe10/nand_observer.h"
 
 #include <cstdint>
 #include <cstring>
@@ -39,6 +40,7 @@ int8_t fn_8012408C(void*);  // mov
 int8_t fn_8012401C(void*);  // con
 extern uint8_t lbl_803EC898[]; // battle map: w, h (s32), layers of 0x1000 from +0x0D
 extern uint8_t lbl_803CAB38[]; // GameData: +0x10 chapter, +0x11 phase side, +0x12 turn (s16)
+extern uint8_t* lbl_804CBFD0; // the save buffer that a real load reads a slot into (fn_802488B8)
 }
 
 namespace {
@@ -645,6 +647,10 @@ int fe10_fe_forecast_set(void* bu, int field, double value) {
 }
 }
 
+// fe10.save (save_service.cpp): a slot read into the game's own save buffer is a load; the
+// file menu reads every slot into fresh buffers.
+static int save_load_probe(const void* data) { return data && data == lbl_804CBFD0; }
+
 extern "C" void fe10_fe_services_init(void) {
     static bool done;
     if (done) return;
@@ -655,4 +661,6 @@ extern "C" void fe10_fe_services_init(void) {
     fe10_service_register(FE10_UNITS_SERVICE, &gUnits.header);
     fe10_service_register(FE10_MAP_SERVICE, &gMap.header);
     fe10_service_register(FE10_RNG_SERVICE, &gRng.header);
+    fe10_save_set_load_probe(save_load_probe);
+    fe10_nand_set_observer(fe10_save_nand_observer());
 }

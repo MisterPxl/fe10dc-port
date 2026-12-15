@@ -463,6 +463,8 @@ bool validJsonManifest(const fs::path& path) {
     }
     std::vector<mods::Manifest::Setting> settings;
     if (!mods::parse_settings(manifest->find("settings"), true, settings)) return false;
+    mods::Panel panel;
+    if (!mods::parse_panel(manifest->find("panel"), settings, true, panel, nullptr)) return false;
     return true;
 }
 

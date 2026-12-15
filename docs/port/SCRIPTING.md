@@ -5,8 +5,8 @@ Luau code. The code runs inside the game, in a sandbox, and reaches the port onl
 few small modules. Developers who want to add a module: [SERVICES.md](SERVICES.md). Editor
 setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md).
 
-Status: the script runtime, the five generic services (`fe10.log`, `fe10.host`,
-`fe10.config`, `fe10.vfs`, `fe10.storage`) and the Fire Emblem services (`fe10.data`,
+Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
+`fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
 `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`); all 1.0 except `fe10.data`
 1.1 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_services.cpp` and are linked into `fe10_host` on
@@ -134,6 +134,7 @@ because the buffer would not fit in the VM. Big files are for the game, not for 
 `require` has two forms.
 
 - `require("fe10.log")`, `"fe10.host"`, `"fe10.config"`, `"fe10.vfs"`, `"fe10.storage"`,
+  `"fe10.save"`, `"fe10.texture"`, `"fe10.ui"`,
   `"fe10.data"`, `"fe10.game"`, `"fe10.units"`, `"fe10.map"`, `"fe10.rng"`,
   `"fe10.battle"` and `"fe10.events"` return the module table. Any other name that starts with `fe10.` raises "this version of
   the port has no module". A module is only there when the port build has its service.
@@ -324,6 +325,94 @@ start with `.`, are not counted). `storage.remove` raises "the operation failed"
 error, and returns `false` only when there was no such file. `write` goes through a temporary file and a rename, so a crash
 does not leave half a file. Names that differ only by letter case may be the same file on
 macOS and Windows: keep names lower case.
+
+### fe10.save
+
+Data that follows the game's save slots: written when the game writes a save, a new game or a
+battle save, and read back when the game loads one. The game's save file (`FE10_US.dat`) is
+never changed; the port keeps one file per mod and slot in
+`<user dir>/mod-saves/<folder>/save<1-6>.bin` or `suspend<1-6>.bin`. How the port follows the
+slots, and its limits: [MOD_SAVES.md](MOD_SAVES.md).
+
+| Function | Behaviour |
+|---|---|
+| `save.current(): {kind: "save" \| "suspend", slot: number}?` | The slot the data belongs to: the last one the game loaded or wrote, `nil` before any. `slot` is 1 to 6. |
+| `save.get(name: string): buffer?` | The value, or `nil`. |
+| `save.set(name: string, data: buffer \| string)` | Keeps the value in memory; it reaches the disk with the game's next save. |
+| `save.remove(name: string): boolean` | `true` when there was a value. |
+| `save.clear()` | Removes every value of this mod. |
+| `save.on_load(fn: (info) -> ())` | After the game loaded a slot: `info = {kind, slot}`. |
+| `save.on_save(fn: (info) -> ())` | After the game wrote a slot: `info = {kind, slot, new_playthrough}`. |
+
+Names follow the rules of `fe10.storage`. At most 64 names and 1 MiB per mod (names count).
+`set`, `remove` and `clear` raise "not available for this mod" once the mod has been stopped;
+a stopped mod's values stay and follow the saves.
+
+- The data is the mod's in memory. A load replaces it with the files of the loaded slot
+  (nothing when the slot has none, or when its file was written for other slot bytes, for
+  example a save imported from Dolphin). A save writes it to the files of that slot.
+- `on_load` and `on_save` run at the next update after the game's save thread did the work,
+  so `units` and `game` already show the loaded state. Each mod sees at most the last 16
+  events.
+- A new game started after a load of another playthrough starts empty: the save that creates
+  it gets `new_playthrough = true`, and every mod's data was emptied before it was written.
+  Without an earlier load (a new game right after boot) the values set during the session
+  are kept.
+- Values are not part of rewind snapshots. Copying a file in the game's file menu copies the
+  mods' files too; erasing one erases them.
+
+```luau
+local save = require("fe10.save")
+save.on_load(function(info)
+    local seed = save.get("seed")
+    print("loaded", info.kind, info.slot, seed and buffer.tostring(seed) or "no seed")
+end)
+save.on_save(function(info)
+    if info.new_playthrough then save.set("seed", tostring(os.time())) end
+end)
+```
+
+### fe10.texture
+
+Replacement textures from a script, through the renderer's texture replacement (the same
+mechanism as texture packs, docs/port/MODS.md).
+
+| Function | Behaviour |
+|---|---|
+| `texture.replace(name: string, data: buffer \| string)` | Replaces the textures that `name` addresses with the PNG or DDS file `data`. The same name again replaces the earlier data. |
+| `texture.remove(name: string): boolean` | `true` when this mod had a texture of that name. |
+| `texture.clear()` | Removes all of this mod's textures. |
+
+`name` is a file name of the Dolphin texture pack scheme,
+`tex1_<w>x<h>[_m]_<texhash>[_<tluthash>\|_$]_<fmt>[_arb].png` or `.dds`, at most 128 bytes;
+`$` as the texture hash matches every texture of that size and format. `FE10_TEX_DUMP=DIR`
+writes the names of the textures the game binds. The data must start like a PNG or DDS file;
+it is decoded when the game next binds a matching texture. A script texture wins over every
+texture pack; between scripts the latest call wins. At most 32 MiB per texture, 512 textures
+and 256 MiB per mod. A stopped mod's textures are removed. Mip sidecars (`_mip1`) are not
+supported. "not available for this mod" also means a build without the renderer's texture
+replacement.
+
+```luau
+local texture = require("fe10.texture")
+local vfs = require("fe10.vfs")
+texture.replace("tex1_128x128_$_14.png", vfs.resource("red.png") :: buffer)
+```
+
+### fe10.ui
+
+Values the mod shows in its panel in the launcher's Mods screen. The panel itself is declared
+in `mod.json` (`"panel"`, [MOD_FORMAT.md](MOD_FORMAT.md)), because the launcher runs before
+any script; its `status` items show what a script stored here in an earlier session.
+
+| Function | Behaviour |
+|---|---|
+| `ui.set_status(key: string, text: string)` | Stores the value shown by the panel's `status` item `key`. |
+| `ui.clear_status(key: string): boolean` | `true` when the key had a value. |
+
+`key` is 1 to 64 of `A-Z a-z 0-9 _ -`; `text` is UTF-8, at most 256 bytes, without control
+characters; at most 32 keys per mod. Values stay until cleared. They are written to
+`<user dir>/mod-ui/<folder>.json` every two seconds when changed and at a clean quit.
 
 ### fe10.data
 
@@ -816,7 +905,7 @@ signed byte) raises an error and stops the mod.
 - Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
   `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
   hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, changing or skipping
-  events, map writes, random draws, per-save-slot data, texture and UI services. Units with `side = 1` have been seen in `units.get`.
+  events, map writes, random draws. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
@@ -824,8 +913,7 @@ signed byte) raises an error and stops the mod.
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
   missing: unit spawn, move, item and skill writes; map writes; battle formulas other than
   those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
-  host builtins; changing or skipping events; random draws; per-save-slot data;
-  texture and UI services. Skills, terrain and the other data tables are not exposed.
+  host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
 - Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
   to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on
   both sides instead of 10. After `units.set(unit, "exp", 99)`, the unit's next fight gave a

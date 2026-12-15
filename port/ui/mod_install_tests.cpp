@@ -229,6 +229,13 @@ static std::string manySettings(int count) {
     return list;
 }
 
+// `count` valid panel headings.
+static std::string manyPanelItems(int count) {
+    std::string list;
+    for (int i = 0; i < count; ++i) list += std::string(i ? "," : "") + R"({"type": "heading", "text": "h"})";
+    return list;
+}
+
 static bool testJsonManifest(const fs::path& sandbox) {
     const auto mods = fs::path(modsDir);
     const auto count = [&] { return std::distance(fs::directory_iterator(mods), fs::directory_iterator()); };
@@ -309,6 +316,17 @@ static bool testJsonManifest(const fs::path& sandbox) {
         R"({"settings": [{"name": "a", "type": "bool", "default": true}, {"name": "a", "type": "int", "default": 1}]})",
         R"({"settings": [{"name": "a", "type": "bool", "default": true}, 3]})",
         "{\"settings\": [" + manySettings(33) + "]}",
+        R"({"panel": 1})", R"({"panel": []})", R"({"panel": {"title": 5}})",
+        R"({"panel": {"title": ")" + std::string(65, 't') + R"("}})", R"({"panel": {"items": {}}})",
+        R"({"panel": {"items": [{"type": "picture"}]}})", R"({"panel": {"items": [1]}})",
+        R"({"panel": {"items": [{"type": "heading", "text": "a\nb"}]}})",
+        R"({"panel": {"items": [{"type": "text", "text": ")" + std::string(1025, 'a') + R"("}]}})",
+        R"({"panel": {"items": [{"type": "setting", "name": "seed"}]}})",
+        R"({"settings": [{"name": "seed", "type": "int", "default": 1}],
+            "panel": {"items": [{"type": "setting", "name": "other"}]}})",
+        R"({"panel": {"items": [{"type": "status", "key": "a b"}]}})",
+        R"({"panel": {"items": [{"type": "status", "key": "k", "fallback": 3}]}})",
+        "{\"panel\": {\"items\": [" + manyPanelItems(65) + "]}}",
     };
     for (const auto& manifest : invalid) {
         CHECK(makeZip(bad, {{"mod.json", manifest}, {"files/x.bin", "x"}}));
@@ -329,6 +347,12 @@ static bool testJsonManifest(const fs::path& sandbox) {
         "{\"settings\": [" + manySettings(32) + "]}",
         R"({"settings": [{"name": ")" + std::string(64, 'a') + R"(", "type": "string", "default": ")" +
             std::string(1024, 'a') + R"("}]})",
+        R"({"panel": {}})",
+        R"({"settings": [{"name": "seed", "type": "int", "default": 1}], "panel": {"title": ")" + std::string(64, 't') +
+            R"(", "items": [{"type": "heading", "text": "Seed"}, {"type": "text", "text": "a\nb <c>"},
+            {"type": "setting", "name": "seed"}, {"type": "status", "key": "last_seed", "label": "Last", "fallback": "-"},
+            {"type": "status", "key": "k", "future": 1}], "future": 1}})",
+        "{\"panel\": {\"items\": [" + manyPanelItems(64) + "]}}",
     };
     for (const auto& manifest : valid) {
         const auto good = sandbox / "settings-ok";

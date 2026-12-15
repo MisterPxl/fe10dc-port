@@ -63,11 +63,16 @@ struct Vm {
     const Fe10UnitsService* units = nullptr;
     const Fe10MapService* map = nullptr;
     const Fe10RngService* rng = nullptr;
+    const Fe10TextureService* texture = nullptr;
+    const Fe10SaveService* save = nullptr;
+    const Fe10UiService* ui = nullptr;
+    std::vector<int> saveLoads, saveSaves; // fe10.save on_load / on_save callbacks
 };
 
 std::vector<std::unique_ptr<Vm>> gVms;
 std::thread::id gThread;
 unsigned gGameWatchers, gTalkHandlers, gForecastHandlers; // registered on_chapter/on_turn/on_phase and on_talk handlers
+unsigned gSaveHandlers; // fe10.save on_load / on_save handlers ever registered
 unsigned gLevelupHandlers; // handlers ever registered: 0 keeps fe10_scripts_levelup_gain a single branch
 unsigned gDamageHandlers, gExpHandlers; // the same for fe10_scripts_damage and fe10_scripts_exp
 unsigned gEventHandlers; // registered on_event handlers
@@ -392,6 +397,106 @@ int l_vfs_resource(lua_State* L) {
     std::vector<uint8_t> data;
     const Fe10Result result = vm->vfs->read_resource(&vm->mod, check_text(L, 1), collect, &data);
     return finish_read(L, result, data, "vfs.resource");
+}
+
+/* ---------------------------------------------------------------- fe10.texture */
+int l_texture_replace(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const char* name = check_text(L, 1);
+    size_t size = 0;
+    const uint8_t* data = check_bytes(L, 2, size);
+    const Fe10Result result = vm->texture->replace(&vm->mod, name, data, size);
+    if (result != FE10_OK) raise(L, result, "texture.replace");
+    return 0;
+}
+
+int l_texture_remove(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const Fe10Result result = vm->texture->remove(&vm->mod, check_text(L, 1));
+    if (result != FE10_OK && result != FE10_NOT_FOUND) raise(L, result, "texture.remove");
+    lua_pushboolean(L, result == FE10_OK);
+    return 1;
+}
+
+int l_texture_clear(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const Fe10Result result = vm->texture->clear(&vm->mod);
+    if (result != FE10_OK) raise(L, result, "texture.clear");
+    return 0;
+}
+
+/* ---------------------------------------------------------------- fe10.save */
+void push_slot(lua_State* L, const Fe10SaveSlot& slot) {
+    lua_createtable(L, 0, 2);
+    lua_pushstring(L, slot.kind == FE10_SAVE_SUSPEND ? "suspend" : "save");
+    lua_setfield(L, -2, "kind");
+    lua_pushnumber(L, slot.index);
+    lua_setfield(L, -2, "slot");
+}
+
+int l_save_current(lua_State* L) {
+    Vm* vm = vm_of(L);
+    Fe10SaveSlot slot{};
+    const Fe10Result result = vm->save->current(&vm->mod, &slot);
+    if (result == FE10_NOT_FOUND) {
+        lua_pushnil(L);
+        return 1;
+    }
+    if (result != FE10_OK) raise(L, result, "save.current");
+    push_slot(L, slot);
+    return 1;
+}
+
+int l_save_get(lua_State* L) {
+    Vm* vm = vm_of(L);
+    std::vector<uint8_t> data;
+    const Fe10Result result = vm->save->get(&vm->mod, check_text(L, 1), collect, &data);
+    return finish_read(L, result, data, "save.get");
+}
+
+int l_save_set(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const char* name = check_text(L, 1);
+    size_t size = 0;
+    const uint8_t* data = check_bytes(L, 2, size);
+    const Fe10Result result = vm->save->set(&vm->mod, name, data, size);
+    if (result != FE10_OK) raise(L, result, "save.set");
+    return 0;
+}
+
+int l_save_remove(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const Fe10Result result = vm->save->remove(&vm->mod, check_text(L, 1));
+    if (result != FE10_OK && result != FE10_NOT_FOUND) raise(L, result, "save.remove");
+    lua_pushboolean(L, result == FE10_OK);
+    return 1;
+}
+
+int l_save_clear(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const Fe10Result result = vm->save->clear(&vm->mod);
+    if (result != FE10_OK) raise(L, result, "save.clear");
+    return 0;
+}
+
+int l_save_on_load(lua_State* L) { ++gSaveHandlers; return add_callback(L, vm_of(L)->saveLoads); }
+int l_save_on_save(lua_State* L) { ++gSaveHandlers; return add_callback(L, vm_of(L)->saveSaves); }
+
+/* ---------------------------------------------------------------- fe10.ui */
+int l_ui_set_status(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const char* key = check_text(L, 1);
+    const Fe10Result result = vm->ui->set_status(&vm->mod, key, check_text(L, 2));
+    if (result != FE10_OK) raise(L, result, "ui.set_status");
+    return 0;
+}
+
+int l_ui_clear_status(lua_State* L) {
+    Vm* vm = vm_of(L);
+    const Fe10Result result = vm->ui->clear_status(&vm->mod, check_text(L, 1));
+    if (result != FE10_OK && result != FE10_NOT_FOUND) raise(L, result, "ui.clear_status");
+    lua_pushboolean(L, result == FE10_OK);
+    return 1;
 }
 
 /* ---------------------------------------------------------------- fe10.storage */
@@ -832,6 +937,30 @@ void install_modules(Vm& vm) {
         add_function(L, "remove", l_storage_remove);
         end_module(L, "fe10.storage");
     }
+    if (vm.texture) {
+        lua_newtable(L);
+        add_function(L, "replace", l_texture_replace);
+        add_function(L, "remove", l_texture_remove);
+        add_function(L, "clear", l_texture_clear);
+        end_module(L, "fe10.texture");
+    }
+    if (vm.save) {
+        lua_newtable(L);
+        add_function(L, "current", l_save_current);
+        add_function(L, "get", l_save_get);
+        add_function(L, "set", l_save_set);
+        add_function(L, "remove", l_save_remove);
+        add_function(L, "clear", l_save_clear);
+        add_function(L, "on_load", l_save_on_load);
+        add_function(L, "on_save", l_save_on_save);
+        end_module(L, "fe10.save");
+    }
+    if (vm.ui) {
+        lua_newtable(L);
+        add_function(L, "set_status", l_ui_set_status);
+        add_function(L, "clear_status", l_ui_clear_status);
+        end_module(L, "fe10.ui");
+    }
     if (vm.data) {
         lua_newtable(L);
         add_function(L, "count", l_data_count);
@@ -906,6 +1035,8 @@ void close(Vm& vm) {
     vm.damages.clear();
     vm.exps.clear();
     vm.events.clear();
+    vm.saveLoads.clear();
+    vm.saveSaves.clear();
 }
 
 // Stops the mod and frees its VM. Only called between calls into the VM.
@@ -938,6 +1069,9 @@ void start(Vm& vm) {
     vm.units = service<Fe10UnitsService>(FE10_UNITS_SERVICE);
     vm.map = service<Fe10MapService>(FE10_MAP_SERVICE);
     vm.rng = service<Fe10RngService>(FE10_RNG_SERVICE);
+    vm.texture = service<Fe10TextureService>(FE10_TEXTURE_SERVICE);
+    vm.save = service<Fe10SaveService>(FE10_SAVE_SERVICE);
+    vm.ui = service<Fe10UiService>(FE10_UI_SERVICE);
     if (!vm.vfs) {
         stop(vm, "the file service is missing");
         return;
@@ -1024,6 +1158,28 @@ void poll_game() {
             const std::vector<int>& list = k == 0 ? vm->chapters : k == 1 ? vm->turns : vm->phases;
             if (list.empty()) continue;
             guarded(*vm, [&] { run_with(*vm, list, [&](lua_State* L) { lua_pushnumber(L, now[k]); }); });
+        }
+    }
+}
+
+// fe10.save events (the game loaded or wrote a slot, on its save thread): delivered here, on
+// the game thread, at the next frame. {kind, slot} for on_load; also new_playthrough for on_save.
+void poll_saves() {
+    for (auto& vm : gVms) {
+        if (!vm->L || !vm->save || (vm->saveLoads.empty() && vm->saveSaves.empty())) continue;
+        Fe10SaveEvent ev{};
+        for (int n = 0; n < 16 && vm->L && vm->save->next_event(&vm->mod, &ev) == FE10_OK; ++n) {
+            const std::vector<int>& list = ev.type == FE10_SAVE_EVENT_LOAD ? vm->saveLoads : vm->saveSaves;
+            if (list.empty()) continue;
+            guarded(*vm, [&] {
+                run_with(*vm, list, [&](lua_State* L) {
+                    push_slot(L, ev.slot);
+                    if (ev.type == FE10_SAVE_EVENT_SAVE) {
+                        lua_pushboolean(L, ev.newPlaythrough);
+                        lua_setfield(L, -2, "new_playthrough");
+                    }
+                });
+            });
         }
     }
 }
@@ -1298,6 +1454,7 @@ void fe10_scripts_frame(void) {
     if (std::this_thread::get_id() == gThread) selftest_levelup();
     if (gVms.empty() || std::this_thread::get_id() != gThread) return;
     if (gGameWatchers) poll_game();
+    if (gSaveHandlers) poll_saves();
     for (auto& vm : gVms)
         if (vm->L) guarded(*vm, [&] { run_callbacks(*vm, vm->updates); });
     if (++gFrame % 120 == 0) fe10::script::flush_settings();

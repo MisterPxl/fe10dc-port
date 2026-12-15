@@ -31,7 +31,17 @@ void release(Fe10Mod& mod);
 // Declares the settings of the mod's manifest ("settings" in mod.json), so a script reads
 // them with fe10.config without declaring them itself. Called before the script starts.
 void declare_manifest_settings(Fe10Mod& mod);
-// Writes settings.ini when a config value changed since the last call.
+// Writes settings.ini when a config value changed since the last call, and the launcher
+// panel values (fe10.ui) that changed.
 void flush_settings();
+
+// The services of their own files, registered by fe10_services_init.
+void register_save_service();    // save_service.cpp
+void register_texture_service(); // texture_service.cpp
+void register_ui_service();      // ui_service.cpp
+// Removes the mod's script textures (also part of release()).
+void texture_release(Fe10Mod& mod);
+// Writes the fe10.ui values that changed (part of flush_settings()).
+void flush_ui();
 
 } // namespace fe10::script

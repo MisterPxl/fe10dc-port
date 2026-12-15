@@ -214,7 +214,8 @@ if(FE10_HOST)
               rvl-extra/snd_nw4r.cpp rvl-extra/snd_engine.cpp rvl-extra/snd_archive.cpp rvl-extra/snd_output.cpp rvl-extra/snd_fx.cpp
               rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/battlemodels.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp
               rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp
-              mods/registry.cpp mods/services.cpp mods/fe_services.cpp)
+              mods/registry.cpp mods/services.cpp mods/fe_services.cpp mods/save_service.cpp mods/texture_service.cpp
+              mods/ui_service.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
 
@@ -385,6 +386,7 @@ if(FE10_HOST)
       target_compile_features(fe10_mod_install_tests PRIVATE cxx_std_20)
       target_link_libraries(fe10_mod_install_tests PRIVATE ZLIB::ZLIB)
       add_executable(fe10_services_tests EXCLUDE_FROM_ALL mods/services_tests.cpp mods/registry.cpp mods/services.cpp
+                     mods/save_service.cpp mods/texture_service.cpp mods/ui_service.cpp
                      rvl-extra/settings.cpp)
       target_include_directories(fe10_services_tests PRIVATE include mods)
       target_compile_features(fe10_services_tests PRIVATE cxx_std_17)

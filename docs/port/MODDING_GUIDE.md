@@ -153,6 +153,14 @@ Saves are not mods. `tools/formats/savegame.py` reads and rewrites the NAND save
 recomputed checksums ([save.md](../formats/save.md)); save import is in [SAVE.md](SAVE.md)
 and [SAVE_TRANSFER.md](SAVE_TRANSFER.md).
 
+## A page in the launcher
+
+A mod can have its own page in the launcher's Mods screen, declared with `panel` in
+`mod.json` ([MOD_FORMAT.md](MOD_FORMAT.md#panel)): headings, text, the controls of its
+`settings`, and `status` lines. Scripts do not run in the launcher, so a status line shows the
+value the mod's script last wrote while the game ran (or a fallback text). The page is plain
+text and controls only: no markup, images or files.
+
 ## Packaging your mod
 
 1. Copy `sdk/examples/template_mod/` and edit `mod.json` ([MOD_FORMAT.md](MOD_FORMAT.md)).

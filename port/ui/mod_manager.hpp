@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace fe10::ui {
@@ -20,6 +21,8 @@ public:
     void refresh();
     // True while html() asks to confirm a removal. back() cancels it.
     bool confirming() const { return !removing_.empty(); }
+    // True while html() shows one mod's panel ("mod-panel-<row>"). back() returns to the list.
+    bool showingPanel() const { return !panel_.empty(); }
     bool back();
 
 private:
@@ -31,6 +34,7 @@ private:
         size_t discConflicts = 0;
         size_t textureConflicts = 0;
         std::vector<mods::Issue> issues;
+        mods::Panel panel;      // From mod.json, which read_manifest() does not keep.
     };
 
     using TextureKey = std::tuple<uint64_t, uint64_t, uint32_t, uint32_t, uint32_t, bool>;
@@ -45,9 +49,15 @@ private:
     void save(const std::string& key, const std::string& value);
     void rebuild();
     void remove();
+    // The page of the panel of `panel_`, the row at `index`.
+    std::string panelHtml(size_t index) const;
+    void loadPanelValues();
     std::vector<Row> rows_;
     std::map<std::string, Scan> scans_;
     std::string status_, removing_;
+    // The folder whose panel is open, and the status values read when it opened.
+    std::string panel_;
+    std::vector<std::pair<std::string, std::string>> panelValues_;
     bool loaded_ = false;
     bool ordered_ = false;
 };
