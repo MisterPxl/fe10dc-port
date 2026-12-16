@@ -153,15 +153,22 @@ class ProjectTests(unittest.TestCase):
         self.invalid(DB, [
             ("classes/1/id", "runner", "duplicate ID runner"),
             ("classes/0/move", -1, "#/classes/0/move"),
+            ("classes/1/radiant", "../bad", "#/classes/1/radiant"),
             ("characters/0/hp", 0, "#/characters/0/hp"),
             ("characters/1/class", "unknown", "unknown class"),
             ("items/0/uses", 2147483648, "#/items/0/uses"),
+            ("items/0/radiant", 31, "#/items/0/radiant"),
             ("terrain/0/name", None, "#/terrain/0/name"),
             ("terrain", [], "unknown terrain"),
         ])
 
     def test_chapter(self):
         self.invalid(MAP, [
+            ("radiant", None, "#/radiant"),
+            ("radiant", {"map": "bmap0101", "x": 1}, "missing field y"),
+            ("radiant/map", "../scene", "#/radiant/map"),
+            ("radiant/x", -1, "#/radiant/x"),
+            ("radiant/y", 1.5, "expected an integer literal"),
             ("map", [], "at least one row"),
             ("map", [[]], "rectangular"),
             ("map/1", ["bank"], "rectangular"),

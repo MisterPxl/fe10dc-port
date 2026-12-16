@@ -15,14 +15,18 @@ int main() {
     CHECK(project && error.empty());
     CHECK(project->id == "river-post" && project->name == "The River Post" && project->revision == 1);
     CHECK(project->classes.size() == 2 && project->classes[0].move == 5);
+    CHECK(project->classes[0].radiant == "myrmidon" && project->classes[1].radiant == "bandit");
     CHECK(project->characters.size() == 2 && project->characters[0].class_id == "runner");
     CHECK(project->items.size() == 1 && project->items[0].uses == 3);
+    CHECK(project->items[0].radiant == "herb");
     CHECK(project->terrain.size() == 3 && project->terrain[1].id == "ford");
     CHECK(project->overlays.size() == 1 && project->overlays[0] == "river/sign.txt");
     CHECK(project->modules.size() == 1 && project->modules[0] == "main.luau");
     CHECK(project->chapters.size() == 2);
     const auto& first = project->chapters[0];
     CHECK(first.id == "crossing" && first.name == "Across the ford");
+    CHECK(first.radiant && first.radiant->map == "bmap0101");
+    CHECK(first.radiant->origin.x == 15 && first.radiant->origin.y == 17);
     CHECK(first.map.size() == 3 && first.map[1].size() == 5 && first.map[1][2] == "ford");
     CHECK(first.units.size() == 2 && first.units[0].character == "nell");
     CHECK(first.units[0].items.size() == 1 && first.units[0].items[0] == "lamp");

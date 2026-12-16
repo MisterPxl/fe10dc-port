@@ -11,12 +11,18 @@ namespace fe10::campaign {
 struct Record {
     std::string id, name;
 };
-struct Class : Record { int move; };
+struct Class : Record {
+    int move;
+    std::string radiant{}; // Optional projection preset, never a game pointer.
+};
 struct Character : Record {
     std::string class_id;
     int hp;
 };
-struct Item : Record { int uses; };
+struct Item : Record {
+    int uses;
+    std::string radiant{};
+};
 
 struct Tile { int x, y; };
 struct Unit {
@@ -31,12 +37,17 @@ struct Reach {
 struct Dialogue {
     std::string trigger, speaker, text;
 };
+struct Scene {
+    std::string map;
+    Tile origin;
+};
 struct Chapter : Record {
     std::vector<std::vector<std::string>> map;
     std::vector<Unit> units;
     std::optional<Reach> reach; // absent for rout
     std::string lose_if_lost;
     std::vector<Dialogue> events;
+    std::optional<Scene> radiant{};
 };
 
 struct Project : Record {

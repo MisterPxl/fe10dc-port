@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(fe10_campaign LANGUAGES CXX)
 
-add_library(fe10_campaign STATIC campaign.cpp fe10_limits.cpp)
+add_library(fe10_campaign STATIC campaign.cpp encode.cpp save.cpp fe10_limits.cpp)
 target_compile_features(fe10_campaign PUBLIC cxx_std_17)
 target_include_directories(fe10_campaign PUBLIC . PRIVATE ../include)
 

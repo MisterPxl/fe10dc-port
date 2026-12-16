@@ -1,5 +1,6 @@
 {
   "name": "The beacon",
+  "radiant": {"map": "bmap0101", "x": 15, "y": 16},
   "map": [
     ["bank", "path", "bank"],
     ["bank", "path", "bank"],

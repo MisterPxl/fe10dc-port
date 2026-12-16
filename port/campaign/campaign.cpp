@@ -1,4 +1,4 @@
-#include "campaign.hpp"
+#include "project_io.hpp"
 #include "fe10/json.hpp"
 #include "fe10/vfs.hpp"
 #include "../mods/service_util.hpp"
@@ -128,6 +128,8 @@ bool portable_path(const std::string& path) {
 struct Source {
     const fs::path& root;
     std::string& error;
+    const Documents* edits;
+    Documents* snapshot;
     size_t remaining = 32u << 20; // total JSON bytes
     std::map<fs::path, std::set<fs::path>> children{};
 
@@ -156,17 +158,30 @@ struct Source {
 
     template<class F>
     bool document(const std::string& name, F read) {
-        if (!regular(name)) {
-            error = name + ": expected a regular file with exact spelling and no links";
-            return false;
-        }
-        std::vector<uint8_t> bytes;
-        if (!script::util::read_file(root / name, std::min<size_t>(remaining, 2u << 20), bytes)) {
-            error = name + ": unreadable or over the JSON size limit";
-            return false;
+        const size_t limit = std::min<size_t>(remaining, 2u << 20);
+        std::string bytes;
+        if (edits) {
+            auto it = edits->find(name);
+            if (it == edits->end() || it->second.size() > limit) {
+                error = name + ": missing or over the JSON size limit";
+                return false;
+            }
+            bytes = it->second;
+        } else {
+            if (!regular(name)) {
+                error = name + ": expected a regular file with exact spelling and no links";
+                return false;
+            }
+            std::vector<uint8_t> data;
+            if (!script::util::read_file(root / name, limit, data)) {
+                error = name + ": unreadable or over the JSON size limit";
+                return false;
+            }
+            bytes.assign(data.begin(), data.end());
         }
         remaining -= bytes.size();
-        auto doc = json::parse(std::string(bytes.begin(), bytes.end()), &error, json::NumberSyntax::IntegerOnly);
+        auto doc = json::parse(bytes, &error, json::NumberSyntax::IntegerOnly);
+        if (snapshot) snapshot->emplace(name, std::move(bytes));
         if (!doc) {
             error = name + ": " + error;
             return false;
@@ -200,8 +215,9 @@ struct Catalog {
     void database(Field db, Project& project) {
         db.object({"classes", "characters", "items", "terrain"});
         db["classes"].each([&](Field c) {
-            c.object({"id", "name", "move"});
+            c.object({"id", "name", "move"}, {"radiant"});
             project.classes.push_back({{c["id"].define(classes), c["name"].text()}, c["move"].number()});
+            if (c.value.find("radiant")) project.classes.back().radiant = c["radiant"].id();
         });
         db["characters"].each([&](Field c) {
             c.object({"id", "name", "class", "hp"});
@@ -209,8 +225,9 @@ struct Catalog {
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"});
+            i.object({"id", "name", "uses"}, {"radiant"});
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
+            if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
         });
         db["terrain"].each([&](Field t) {
             t.object({"id", "name"});
@@ -219,8 +236,13 @@ struct Catalog {
     }
 
     void chapter(Field doc, Chapter& out) const {
-        doc.object({"name", "map", "units", "victory", "defeat", "events"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant"});
         out.name = doc["name"].text();
+        if (doc.value.find("radiant")) {
+            auto scene = doc["radiant"];
+            scene.object({"map", "x", "y"});
+            out.radiant = Scene{scene["map"].id(), {scene["x"].number(), scene["y"].number()}};
+        }
         doc["map"].each([&](Field row) {
             if (row.value.array.empty() || (!out.map.empty() && row.value.array.size() != out.map.front().size()))
                 return row.fail("expected a non-empty rectangular map");
@@ -271,11 +293,11 @@ struct Catalog {
         });
     }
 };
-} // namespace
 
-std::optional<Project> load(const fs::path& root, std::string& error) {
+std::optional<Project> read_project(const fs::path& root, std::string& error,
+                                    const Documents* edits, Documents* snapshot) {
     error.clear();
-    Source source{root, error};
+    Source source{root, error, edits, snapshot};
     Project project{};
     if (!source.document("campaign.json", [&](Field manifest) {
         manifest.object({"format", "id", "name", "revision", "chapters"}, {"overlays", "rules"});
@@ -304,6 +326,29 @@ std::optional<Project> load(const fs::path& root, std::string& error) {
         if (!source.document("chapters/" + chapter.id + ".json", [&](Field doc) {
             catalog.chapter(doc, chapter);
         })) return std::nullopt;
+    }
+    return project;
+}
+
+} // namespace
+
+std::optional<Project> load(const fs::path& root, std::string& error) {
+    return read_project(root, error, nullptr, nullptr);
+}
+
+std::string validate(const Project& project, const fs::path& root) {
+    const auto docs = encode(project);
+    std::string error;
+    read_project(root, error, &docs, nullptr);
+    return error;
+}
+
+std::optional<Project> ProjectFiles::open(const fs::path& path, std::string& error) {
+    Documents input;
+    auto project = read_project(path, error, nullptr, &input);
+    if (project) {
+        directory = path;
+        originals = std::move(input);
     }
     return project;
 }

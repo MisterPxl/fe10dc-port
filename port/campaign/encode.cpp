@@ -1,0 +1,92 @@
+#include "project_io.hpp"
+#include "fe10/json.hpp"
+
+namespace fe10::campaign {
+namespace {
+using std::string;
+using std::to_string;
+
+// Keep one row per record, placement, dialogue or map row in source control.
+// The shared JSON writer handles escaping, including multiline dialogue.
+string quote(const string& s) {
+    json::Value value;
+    value.type = json::Value::Type::String;
+    value.string = s;
+    return json::dump(value);
+}
+
+template<class T, class F>
+string list(const std::vector<T>& values, F render, bool lines = true) {
+    if (values.empty()) return "[]";
+    string result = lines ? "[\n    " : "[";
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (i) result += lines ? ",\n    " : ", ";
+        result += render(values[i]);
+    }
+    return result + (lines ? "\n  ]" : "]");
+}
+
+string ids(const std::vector<string>& values) {
+    return list(values, quote, false);
+}
+
+string record(const Record& r) {
+    return "{\"id\": " + quote(r.id) + ", \"name\": " + quote(r.name);
+}
+
+string position(Tile p) {
+    return ", \"x\": " + to_string(p.x) + ", \"y\": " + to_string(p.y);
+}
+
+string preset(const string& id) {
+    return id.empty() ? "" : ", \"radiant\": " + quote(id);
+}
+
+string chapter(const Chapter& c) {
+    string win = "{\"kind\": \"rout\"}";
+    if (c.reach)
+        win = "{\"kind\": \"reach\", \"unit\": " + quote(c.reach->unit) + position(c.reach->target) + "}";
+    string scene;
+    if (c.radiant)
+        scene = ",\n  \"radiant\": {\"map\": " + quote(c.radiant->map) + position(c.radiant->origin) + "}";
+    return "{\n  \"name\": " + quote(c.name) + scene +
+           ",\n  \"map\": " + list(c.map, ids) +
+           ",\n  \"units\": " + list(c.units, [](const Unit& u) {
+               return "{\"id\": " + quote(u.id) + ", \"character\": " + quote(u.character) +
+                      ", \"side\": " + quote(u.side) + position(u.position) +
+                      ", \"items\": " + ids(u.items) + "}";
+           }) +
+           ",\n  \"victory\": " + win +
+           ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) + "}" +
+           ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
+               return "{\"on\": " + quote(e.trigger) + ", \"speaker\": " + quote(e.speaker) +
+                      ", \"text\": " + quote(e.text) + "}";
+           }) + "\n}\n";
+}
+} // namespace
+
+Documents encode(const Project& p) {
+    Documents docs;
+    string manifest = "{\n  \"format\": 1,\n  \"id\": " + quote(p.id) +
+                      ",\n  \"name\": " + quote(p.name) +
+                      ",\n  \"revision\": " + to_string(p.revision) +
+                      ",\n  \"chapters\": " + list(p.chapters, [](const Chapter& c) { return quote(c.id); }, false);
+    if (!p.overlays.empty()) manifest += ",\n  \"overlays\": " + ids(p.overlays);
+    if (!p.modules.empty())
+        manifest += ",\n  \"rules\": {\n    \"runtime\": \"fe10.luau@1\",\n    \"modules\": " + ids(p.modules) + "\n  }";
+    docs["campaign.json"] = manifest + "\n}\n";
+    docs["database.json"] =
+        "{\n  \"classes\": " + list(p.classes, [](const Class& c) {
+            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + "}";
+        }) +
+        ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
+            return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) + "}";
+        }) +
+        ",\n  \"items\": " + list(p.items, [](const Item& i) {
+            return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) + "}";
+        }) +
+        ",\n  \"terrain\": " + list(p.terrain, [](const Record& t) { return record(t) + "}"; }) + "\n}\n";
+    for (const auto& c : p.chapters) docs["chapters/" + c.id + ".json"] = chapter(c);
+    return docs;
+}
+} // namespace fe10::campaign

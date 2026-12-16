@@ -6,6 +6,16 @@
   "required": ["name", "map", "units", "victory", "defeat", "events"],
   "properties": {
     "name": {"$ref": "common.schema.json#/definitions/text"},
+    "radiant": {
+      "description": "Optional RD scene. The origin translates chapter tiles to absolute scene tiles.",
+      "type": "object", "additionalProperties": false,
+      "required": ["map", "x", "y"],
+      "properties": {
+        "map": {"$ref": "common.schema.json#/definitions/id"},
+        "x": {"$ref": "common.schema.json#/definitions/natural"},
+        "y": {"$ref": "common.schema.json#/definitions/natural"}
+      }
+    },
     "map": {
       "description": "Terrain IDs in rows. The top left cell is (0, 0).",
       "type": "array", "minItems": 1,

@@ -13,7 +13,8 @@
         "properties": {
           "id": {"$ref": "common.schema.json#/definitions/id"},
           "name": {"$ref": "common.schema.json#/definitions/text"},
-          "move": {"$ref": "common.schema.json#/definitions/natural"}
+          "move": {"$ref": "common.schema.json#/definitions/natural"},
+          "radiant": {"$ref": "common.schema.json#/definitions/id"}
         }
       }
     },
@@ -38,7 +39,8 @@
         "properties": {
           "id": {"$ref": "common.schema.json#/definitions/id"},
           "name": {"$ref": "common.schema.json#/definitions/text"},
-          "uses": {"$ref": "common.schema.json#/definitions/positive"}
+          "uses": {"$ref": "common.schema.json#/definitions/positive"},
+          "radiant": {"$ref": "common.schema.json#/definitions/id"}
         }
       }
     },
