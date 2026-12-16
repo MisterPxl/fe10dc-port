@@ -1,0 +1,234 @@
+#include "session.hpp"
+#include "radiant.hpp"
+#include <SDL3/SDL.h>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
+namespace fe10::editor {
+namespace {
+string utf8(const fs::path& path) {
+    auto u = path.u8string();
+    return {u.begin(), u.end()};
+}
+fs::path path_of(const char* s) {
+    return s ? fs::path(reinterpret_cast<const char8_t*>(s)) : fs::path{};
+}
+bool file(const fs::path& path) {
+    std::error_code ec;
+    return fs::is_regular_file(path, ec);
+}
+fs::path base_path() {
+    auto base = path_of(SDL_GetBasePath());
+    if (base.filename().empty()) base = base.parent_path();
+#ifdef __APPLE__
+    if (base.parent_path().filename() == "Contents") base = base.parent_path().parent_path().parent_path();
+#endif
+    return base;
+}
+
+// Do not search PATH, a dropped project or the working directory for code.
+fs::path locate_host(fs::path base) {
+    if (auto* env = SDL_getenv("FE10_EDITOR_HOST")) return path_of(env);
+#ifdef _WIN32
+    const auto name = "fe10_host.exe";
+#else
+    const auto name = "fe10_host";
+#endif
+    if (file(base / name)) return base / name;
+    if (base.filename() == "editor") {
+        auto parent = base.parent_path();
+        if (file(parent / name)) return parent / name;
+        // The standalone development build lives in build/editor. Its
+        // sibling graphics build contains the matching desktop host.
+        if (parent.filename() == "build") return parent / "ci-gfx" / name;
+    }
+    if (base.parent_path().filename() == "editor")
+        return base.parent_path().parent_path() / base.filename() / name;
+    return {};
+}
+fs::path locate_files(const fs::path& host) {
+    if (auto* env = SDL_getenv("FE10_EDITOR_FILES")) return path_of(env);
+    auto base = host.parent_path();
+    for (int i = 0; i < 5 && !base.empty(); ++i, base = base.parent_path()) {
+        auto path = base / "orig/RFEE01/files";
+        if (file(path / "FE10Data.cms")) return path;
+    }
+    return {};
+}
+
+fs::path scratch() {
+    std::error_code ec;
+    auto tmp = fs::temp_directory_path(ec);
+    if (ec) return {};
+#ifdef _WIN32
+    for (int i = 0; i < 32; ++i) {
+        auto dir = tmp / ("fe10-editor-" + std::to_string(SDL_GetTicksNS()) + "-" + std::to_string(i));
+        if (fs::create_directory(dir, ec)) return dir;
+        if (ec) return {};
+    }
+    return {};
+#else
+    auto pattern = (tmp / "fe10-editor-XXXXXX").string();
+    return mkdtemp(pattern.data()) ? fs::path(pattern) : fs::path{};
+#endif
+}
+} // namespace
+
+Session::Session(fs::path executable, fs::path extract) {
+    host = executable.empty() ? locate_host(base_path()) : std::move(executable);
+    select_disc(extract.empty() ? locate_files(host) : std::move(extract));
+}
+
+void Session::select_disc(const fs::path& root) {
+    files = root;
+    if (files.empty()) { disc.clear(); return; }
+    if (files.filename().empty()) files = files.parent_path();
+    if (files.filename() != "files") files /= "files";
+    disc = utf8(files.parent_path().filename());
+}
+
+bool Session::spawn() {
+    auto env = SDL_CreateEnvironment(true);
+    if (!env) return false;
+    auto vars = SDL_GetEnvironmentVariables(env);
+    bool ok = vars != nullptr;
+    for (auto v = vars; v && *v; ++v) {
+        if (SDL_strncasecmp(*v, "FE10_", 5) != 0) continue;
+        string key(*v);
+        ok &= SDL_UnsetEnvironmentVariable(env, key.substr(0, key.find('=')).c_str());
+    }
+    SDL_free(vars);
+    auto set = [&](const char* key, const string& value) {
+        ok &= SDL_SetEnvironmentVariable(env, key, value.c_str(), true);
+    };
+    set("FE10_EDITOR_SESSION", utf8(temporary));
+    set("FE10_USER_DIR", utf8(temporary / "profile"));
+    set("FE10_NAND_DIR", utf8(temporary / "nand"));
+    set("FE10_MODS_DIR", utf8(temporary / "mods"));
+    set("FE10_SESSION_NO_MODS", "1");
+    set("FE10_NO_SAVE_BACKUP", "1");
+    set("FE10_CRASH_DIALOG", "0");
+    set("FE10_OFFSCREEN", "1280x800");
+
+    auto program = utf8(host), source = utf8(files);
+    const char* args[] = {program.c_str(), source.c_str(), nullptr};
+    auto props = SDL_CreateProperties();
+    ok &= SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args);
+    ok &= SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env);
+    ok &= SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, utf8(temporary).c_str());
+    if (ok) child = SDL_CreateProcessWithProperties(props);
+    SDL_DestroyProperties(props);
+    SDL_DestroyEnvironment(env);
+    return child != nullptr;
+}
+
+void Session::start(const Project& p, int index, bool play) {
+    stop();
+    if (!host.is_absolute() || !file(host))
+        return fail("Build fe10_host beside the editor or set FE10_EDITOR_HOST to its absolute path.");
+    if (!files.is_absolute() || !file(files / "FE10Data.cms") || !file(files.parent_path() / "sys/main.dol"))
+        return fail("Choose the RFEE01 folder containing files and sys from your own copy of Radiant Dawn.");
+    if (index < 0 || size_t(index) >= p.chapters.size()) return fail("Choose a chapter.");
+    // Snapshot the selected chapter, including unsaved edits. Drop optional
+    // resources before validation. Never execute a project's code on open.
+    Project snapshot{{p.id, p.name}, p.revision, p.classes, p.characters, p.items, p.terrain,
+                     {p.chapters[index]}, {}, {}};
+    if (!play) snapshot.chapters[0].events.clear(); // scene editing starts on the map
+    if (auto why = validate(snapshot, {}); !why.empty()) return fail(why);
+    rd::Plan layout;
+    if (auto why = rd::plan(snapshot, 0, layout); !why.empty()) return fail(why);
+    temporary = scratch();
+    if (temporary.empty()) return fail("Cannot create a private RD preview folder.");
+    std::error_code ec;
+    for (auto sub : {"profile", "nand", "mods", "source/chapters"})
+        if (!fs::create_directories(temporary / sub, ec)) return fail("Cannot prepare the RD preview folder.");
+    for (auto& f : encode(snapshot)) {
+        std::ofstream out(temporary / "source" / f.first, std::ios::binary);
+        out << f.second;
+        out.close();
+        if (!out) return fail("Cannot write the RD preview snapshot.");
+    }
+    if (!channel.open(temporary, true)) return fail("Cannot create the RD framebuffer.");
+    if (!spawn()) return fail("Cannot start fe10_host. " + string(SDL_GetError()));
+    state = Booting;
+    launched = SDL_GetTicks();
+}
+
+void Session::input(uint32_t held, uint32_t taps) {
+    auto* box = channel.get();
+    if (!box || state != Live) return;
+    box->buttons.store(held);
+    if (taps) box->taps.fetch_or(taps);
+}
+
+void Session::update(const Upload& upload) {
+    auto* box = channel.get();
+    if (!box) return;
+    box->heartbeat.fetch_add(1);
+    boot = box->boot.load();
+    if (box->failed.load()) return fail(string(box->problem, strnlen(box->problem, sizeof box->problem)));
+    if (auto result = box->outcome.load()) {
+        state = result == 1 ? Victory : Defeat;
+        cleanup();
+        return;
+    }
+    int code;
+    if (SDL_WaitProcess(child, false, &code)) {
+        SDL_DestroyProcess(child);
+        child = nullptr;
+        return fail("fe10_host stopped (exit " + std::to_string(code) + "). Check the build and RFEE01 game files.");
+    }
+    if (state == Booting && SDL_GetTicks() - launched > 45000)
+        return fail("RD did not return an image. Rebuild fe10_host with the desktop editor bridge.");
+    if (!box->ready.load(std::memory_order_acquire)) return;
+    frame = box->frame;
+    if (!frame.width || !frame.height || frame.width > rd::max_width || frame.height > rd::max_height)
+        return fail("Bad image size returned by fe10_host.");
+    image = upload(frame, box->rgba);
+    box->ready.store(0, std::memory_order_release);
+    if (!image) return fail("Cannot display the RD image on this graphics device.");
+    state = Live;
+}
+
+void Session::cleanup() {
+    if (child) {
+        channel.get()->close.store(1);
+        auto deadline = SDL_GetTicks() + 200;
+        int code;
+        while (!SDL_WaitProcess(child, false, &code)) {
+            if (SDL_GetTicks() >= deadline) {
+                SDL_KillProcess(child, true);
+                SDL_WaitProcess(child, true, &code);
+                break;
+            }
+            SDL_Delay(4);
+        }
+        SDL_DestroyProcess(child);
+        child = nullptr;
+    }
+    channel.reset();
+    if (!temporary.empty()) {
+        std::error_code ec;
+        fs::remove_all(temporary, ec);
+        temporary.clear();
+    }
+}
+
+void Session::stop() {
+    cleanup();
+    error.clear();
+    frame = {};
+    boot = image = 0;
+    state = Idle;
+}
+
+void Session::fail(string why) {
+    stop();
+    state = Error;
+    error = std::move(why);
+}
+} // namespace fe10::editor

@@ -4,14 +4,18 @@ Decision record for [Phase 4](ROADMAP.md#phase-4--fire-emblem-campaign--multi-ga
 2026-12-16. The branch `feature/editor` starts at `feature/modding` (`43dae4f`). This work
 leaves the earlier phases and their Windows checks open.
 
-**First workflow** — Create a campaign by hand, place units on a painted grid, write
-dialogue, check the project, then preview it in a separate game session. Start with
+**First workflow** — Design a game in a live Radiant Dawn scene. Place units, edit
+classes, items, objectives and dialogue, then play the result in the native engine. Start with
 [The River Post](../../sdk/campaigns/river-post/), a two-chapter original fixture.
 Choose a historical title and design its importer after this workflow has a stable contract.
 
-**Available now** — The [v1 source format](../formats/campaign.md), example, JSON Schemas,
-standalone C++ reader, command-line checker and tests. The authoring UI, package builder,
-campaign selection, `--campaign`, game integration and importers are planned.
+**Available now** — The [v1 source format](../formats/campaign.md), reader, writer,
+checker, [editor and RD preview](EDITOR.md). The editor and the game run in separate
+processes. The editor receives the actual Aurora color buffer and routes input to KPAD.
+The host runs the map, events, movement, AI, menus and battles. The editor has no
+parallel combat implementation. The layout grid is a planning tool. The current
+adapter reuses existing scene and model slots. New models, campaign packaging,
+Prelaunch selection, persistent saves, `--campaign` and donor importers remain open.
 
 ## Decisions
 
@@ -94,15 +98,20 @@ gameplay rules may reduce capacity.
 - [x] Define v1 and load a two-chapter example in a game-independent test. Check IDs,
   wrong types, malformed or oversized documents, file boundaries, broken references,
   objectives, occupancy and source versus FE10 limits.
-- [ ] Add an in-memory validator shared by edits and disk reads. Return a list of
+- [~] Edits and disk reads now share validation, with navigation to source errors
+  and projection limits. Return a complete list of
   file, field, record ID, severity and message for clickable diagnostics. Preserve
   incomplete drafts separately from the last valid build.
-- [ ] Add a deterministic writer. Reopen each emitted project and compare the complete
-  model. Save into a temporary sibling, verify it, retain the previous version and
-  recover after an interrupted multi-file save. Test a read-only folder, disk-full
+- [~] The deterministic writer stages and reopens the project, checks for external
+  changes and rolls back failed publication. Automate recovery from an interrupted
+  multi-file save. Test a read-only folder, disk-full
   simulation, external edits and migration failure without damaging the original.
 
 ### 2. M4.1 build and session contract
+
+The [development session](EDITOR.md#runtime-boundary) already projects an in-memory
+edit without a package. It intentionally ignores optional files and uses disposable
+profiles. The following steps describe the distribution path still to build.
 
 1. **Build a staging directory** from declared sources only. Keep the manifest,
    database and chapters, put approved resources in `files/` and `res/`, and emit a
@@ -145,7 +154,8 @@ own verified RFEE01 installation. Ordinary unmodded sessions must still work.
   numbers on existing rows. Extend through the [registry](SERVICES.md) or generate
   validated local overlays before the loader reads them. Verify counts, relocation,
   endianness and ID remapping with [fe10data.py](../../tools/formats/fe10data.py).
-- **Map and deployment.** Start with a flat original test scene. Compare dimensions,
+- **Map and deployment.** The current staging area is a translated footprint on
+  `bmap0101`. Build an original test scene next. Compare dimensions,
   terrain and placements with [mapdata.py](../../tools/formats/mapdata.py),
   [dispos.py](../../tools/formats/dispos.py) and a live state dump. Implement bounded
   placement as a single operation updating unit, map and AI state. Validate each
@@ -205,7 +215,27 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
-Local checks on 2026-12-16, macOS ARM64
+### Live editor, 2026-12-16, macOS ARM64
+
+- [Engine integration](../../port/editor/engine_tests.cpp) passed with the local
+  RFEE01 rev 0 extract. The test read back 22 HP, 6 item uses and a changed tile
+  from an unsaved snapshot. It then ran the unmodified example through the native
+  reach dialogue, second deployment, battle, enemy phase and final rout.
+- The window smoke test displayed 180 frames. Visual checks covered the editor's
+  embedded scene, the native objective HUD, the item menu, dialogue, attack forecast,
+  battle animation and EXP. A separate low-HP variant triggered the defeat line
+  and result 2. This is a scripted run with real game data, without a Dolphin comparison.
+- A normal offscreen boot with a fresh NAND reached frame 450 without mounting
+  the editor. No files under `src/game` changed. This check covers startup only.
+  The desktop host must pass both `fe10_radiant` and `fe10_campaign` to
+  `host_link.py --extern-libs` as well as linking them. Otherwise generated
+  stubs shadow the static libraries and abort at `Channel::open`.
+- All nine graphics tests passed including ImGui gestures and project persistence.
+  The editor core also passed ASan/UBSan. LLVM-MinGW cross-compiled and linked the
+  editor core tests and syntax-checked the UI, host bridge and session tests.
+  Native Windows testing and RFEE01 rev 1 testing remain open.
+
+### Initial source checks, 2026-12-16, macOS ARM64
 
 - All three standalone tests passed with warnings as errors, exceptions and RTTI disabled,
   and again under AddressSanitizer and UndefinedBehaviorSanitizer. They cover the returned

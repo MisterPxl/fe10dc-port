@@ -46,6 +46,9 @@
 #include "fe10/mod_catalog.hpp"
 #include "fe10/scripts.h"
 #include "fe10/vfs.hpp"
+#ifdef FE10_PRELAUNCH
+#include "../editor/host.hpp"
+#endif
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -421,6 +424,9 @@ void loadFst() {
     if (const char* paths = getenv("FE10_VFS_SELFTEST")) vfsSelfTest(paths);
     /* script mods start here: their buffers are in place before the game reads a file */
     fe10_scripts_init();
+#ifdef FE10_PRELAUNCH
+    fe10::editor::host::mount(gRoot.c_str());
+#endif
 }
 
 /* a path the FST walk did not find below directory `dir`: a new file? `rest` is the part of

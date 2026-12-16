@@ -406,7 +406,11 @@ if(FE10_HOST)
                              fe10_mod_install_tests fe10_save_manager_tests fe10_json_tests
                              fe10_services_tests)
       enable_testing()
-      add_custom_target(fe10_graphics_tests DEPENDS ${fe10_graphics_tests})
+      add_subdirectory(campaign EXCLUDE_FROM_ALL)
+      add_subdirectory(editor EXCLUDE_FROM_ALL)
+      target_sources(fe10_gfx PRIVATE editor/host.cpp)
+      target_include_directories(fe10_gfx PRIVATE campaign)
+      add_custom_target(fe10_graphics_tests DEPENDS ${fe10_graphics_tests} fe10_editor_tests fe10_editor_ui_tests)
       foreach(suite IN LISTS fe10_graphics_tests)
         string(REGEX REPLACE "_tests$" "" test_name "${suite}")
         add_test(NAME ${test_name} COMMAND ${suite})
@@ -446,7 +450,10 @@ if(FE10_HOST)
     endif()
     if(TARGET fe10_ui)
       list(APPEND FE10_GFX_OBJECTS $<TARGET_OBJECTS:fe10_ui>)
-      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:rmlui_core>)
+      # Include the editor bridge in host_link's scan too. Otherwise the
+      # generated stubs shadow its static library even on a successful link.
+      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:rmlui_core> $<TARGET_FILE:fe10_radiant> $<TARGET_FILE:fe10_campaign>)
+      set(FE10_EDITOR_DEPS fe10_radiant fe10_campaign)
       # On Windows scan the import library, not the DLL, for host symbols.
       if(WIN32)
         list(APPEND FE10_EXTERN_LIBS $<TARGET_LINKER_FILE:ZLIB::ZLIB>)
@@ -516,7 +523,7 @@ if(FE10_HOST)
             --host $<TARGET_OBJECTS:fe10_host_rt> $<TARGET_OBJECTS:fe10_host_sdk> ${FE10_GFX_OBJECTS}
             ${FE10_EXTERN_LIBS}
     DEPENDS $<TARGET_OBJECTS:fe10_game_all> $<TARGET_OBJECTS:fe10_host_rt> $<TARGET_OBJECTS:fe10_host_sdk>
-            ${FE10_GFX_OBJECTS}
+            ${FE10_GFX_OBJECTS} ${FE10_EDITOR_DEPS}
             ${HGEN}/game_objects.txt ${FE10_DISC_DEPS}
             ${FE10_ROOT}/tools/port/rfee01.py
             ${FE10_ROOT}/config/RFEE01/config.yml ${FE10_ROOT}/config/RFEE01/splits.txt
@@ -563,6 +570,9 @@ if(FE10_HOST)
     add_dependencies(fe10_host_prep Luau.VM Luau.Compiler)
   endif()
   add_dependencies(fe10_host fe10_host_prep)
+  if(TARGET fe10_radiant)
+    target_link_libraries(fe10_host PRIVATE fe10_radiant)
+  endif()
   if(FE10_STACK_CHECK AND WIN32)
     target_sources(fe10_host PRIVATE rvl-extra/stackcheck.c)
   endif()

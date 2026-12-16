@@ -11,6 +11,9 @@
 // thrown out of the fe10_scripts_* entry points, and no VM call that can raise is made from
 // inside a service callback (the services are built without exceptions).
 #include "fe10/scripts.h"
+#ifdef FE10_PRELAUNCH
+#include "../editor/host.hpp"
+#endif
 
 #include "script_mod.hpp"
 
@@ -1374,7 +1377,12 @@ void report_event(const void* header, bool ended, int result) {
 } // namespace
 
 void fe10_scripts_event_begin(const void* header) { report_event(header, false, 0); }
-void fe10_scripts_event_end(const void* header, int result) { report_event(header, true, result); }
+void fe10_scripts_event_end(const void* header, int result) {
+#ifdef FE10_PRELAUNCH
+    fe10::editor::host::event_end(header, result);
+#endif
+    report_event(header, true, result);
+}
 
 int fe10_scripts_damage(void* battle, void* attacker, void* defender, int damage, int result) {
     (void)battle;

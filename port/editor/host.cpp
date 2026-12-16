@@ -1,0 +1,231 @@
+// Runs in the game process on the game thread. The desktop editor cannot
+// touch the VM, objects, saves or GPU resources of the user's normal session.
+#include "host.hpp"
+#include "channel.hpp"
+#include "radiant.hpp"
+#include "fe10/input.h"
+#include "fe10/prelaunch.hpp"
+#include "fe10/svc_fe.h"
+#include "fe10/vfs.hpp"
+
+#include <dolphin/gx/GXAurora.h>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+extern "C" uint8_t lbl_803CAB38[]; // GameData. See bot.cpp::cursorPos.
+
+namespace fe10::editor::host {
+using namespace rd;
+namespace {
+namespace fs = std::filesystem;
+using Clock = std::chrono::steady_clock;
+Channel channel;
+Mailbox* mailbox = nullptr;
+Plan script;
+const Fe10UnitsService* units;
+const Fe10DataService* data;
+const Fe10GameService* game;
+int slots[32];
+bool deployed = false;
+int started = -1;
+
+[[noreturn]] void fail(const string& why) {
+    std::fprintf(stderr, "fe10-editor: %s\n", why.c_str());
+    if (mailbox) {
+        std::snprintf(mailbox->problem, sizeof(mailbox->problem), "%s", why.c_str());
+        mailbox->failed.store(1);
+    }
+    std::_Exit(2);
+}
+
+void table(Files& files, const char* name, const Messages& edits, bool add) {
+    if (edits.empty()) return;
+    auto& bytes = files[name];
+    if (!vfs::read_original(name, bytes) || !messages(bytes, edits, add))
+        fail(string("Cannot bind RD messages in ") + name);
+}
+
+// Once all placements resolve to the requested native actors, apply the
+// authored values through the same game services as mods. Never overwrite
+// them again after play begins.
+bool deploy() {
+    for (size_t i = 0; i < script.units.size(); ++i) {
+        auto& d = script.units[i];
+        int n = units->at(d.tile.x, d.tile.y);
+        if (!n) return false;
+        const char* pid = nullptr;
+        const char* jid = nullptr;
+        if (units->string(n, "pid", &pid) != FE10_OK || units->string(n, "jid", &jid) != FE10_OK ||
+            d.pid != pid || d.jid != jid) return false;
+        slots[i] = n;
+    }
+    for (size_t i = 0; i < script.units.size(); ++i) {
+        auto& d = script.units[i];
+        int n = slots[i];
+        int stats[FE10_UNIT_STAT_COUNT]{};
+        double gain = 0;
+        int job = data->find(FE10_DATA_JOB, d.jid.c_str());
+        if (!job || data->set(FE10_DATA_JOB, job, "move", d.move) != FE10_OK ||
+            units->stats(n, stats) != FE10_OK || units->number(n, "gain_hp", &gain) != FE10_OK ||
+            units->set(n, "gain_hp", gain + d.hp - stats[FE10_UNIT_STAT_HP_MAX]) != FE10_OK ||
+            units->set(n, "hp", d.hp) != FE10_OK || units->stats(n, stats) != FE10_OK ||
+            stats[FE10_UNIT_STAT_HP_MAX] != d.hp || stats[FE10_UNIT_STAT_MOV] != d.move)
+            fail(d.id + " exceeds the HP or movement limits of its RD preset.");
+        for (size_t j = 0; j < d.uses.size(); ++j) {
+            int item = data->find(FE10_DATA_ITEM, d.inventory[j+1].c_str());
+            if (!item || data->set(FE10_DATA_ITEM, item, "uses", d.uses[j]) != FE10_OK ||
+                units->set_item_uses(n, int(j)+2, d.uses[j]) != FE10_OK)
+                fail("Could not set the inventory for " + d.id);
+        }
+        std::fprintf(stderr, "fe10-editor: %s slot=%d tile=%d,%d hp=%d mov=%d\n", d.id.c_str(),
+                     n, d.tile.x, d.tile.y, d.hp, d.move);
+    }
+    return true;
+}
+
+int cursor(int offset) {
+    float x;
+    std::memcpy(&x, lbl_803CAB38 + offset, sizeof x);
+    return x >= 0 && x < 64 ? int(x) : -1;
+}
+
+void capture(int number, const Fe10GameState& state) {
+    static AuroraReadbackStream stream = AuroraReadbackCreateStream();
+    static u32 w, h; // Aurora's u32 is unsigned long on the Windows target.
+    static uint32_t pending = 0;
+    if (mailbox->ready.load(std::memory_order_acquire)) return;
+    if (pending) {
+        // Aurora reports the active picture (e.g. 1280 x 733), which
+        // can be smaller than the headless surface. It requires exact bytes.
+        AuroraReadbackDest dst{pending, mailbox->rgba, w * h * 4, GX_FALSE};
+        if (!AuroraReadbackGet(stream, &dst, 1) || !dst.found) return;
+        // The EFB's alpha channel is game state. Console scanout and the
+        // port's screenshots use RGB only. ImGui expects opaque content.
+        for (size_t i = 3; i < dst.size; i += 4) mailbox->rgba[i] = 255;
+        auto& frame = mailbox->frame;
+        frame = Frame{w, h, pending, state.turn, state.phase, cursor(0x934), cursor(0x938), {}};
+        for (size_t i = 0; i < script.units.size(); ++i) {
+            int n = slots[i];
+            auto& u = frame.units[i];
+            auto number_at = [n](const char* key) {
+                double v = 0;
+                return units->number(n, key, &v) == FE10_OK ? int(v) : -1;
+            };
+            u.x = number_at("x");
+            u.y = number_at("y");
+            u.hp = number_at("hp");
+            u.maximum = script.units[i].hp;
+            u.move = script.units[i].move;
+            Fe10UnitItem item{};
+            if (units->item(n, 2, &item) == FE10_OK) u.uses = item.uses;
+        }
+        mailbox->ready.store(1, std::memory_order_release);
+        pending = 0;
+    }
+    if (AuroraReadbackCaptureColor(stream, uint64_t(number), &w, &h)) {
+        if (!w || !h || w > max_width || h > max_height) fail("RD returned an unsupported image size.");
+        pending = number;
+    }
+}
+} // namespace
+
+void mount(const char* files) {
+    const char* session = std::getenv("FE10_EDITOR_SESSION");
+    if (!session || !*session) return;
+    fs::path dir(reinterpret_cast<const char8_t*>(session));
+    if (!channel.open(dir, false)) fail("Rebuild fe10_host and the editor together.");
+    mailbox = channel.get();
+    auto matches = [&](const char* key, const char* folder) {
+        auto value = std::getenv(key);
+        return value && fs::path(reinterpret_cast<const char8_t*>(value)) == dir / folder;
+    };
+    if (!matches("FE10_NAND_DIR", "nand") || !matches("FE10_USER_DIR", "profile") ||
+        !matches("FE10_MODS_DIR", "mods") || std::getenv("FE10_NAND_TEMPLATE") ||
+        !std::getenv("FE10_SESSION_NO_MODS") || std::strcmp(std::getenv("FE10_SESSION_NO_MODS"), "1"))
+        fail("The RD test profile is not isolated.");
+    const int rev = disc::revision(string(files) + "/..");
+    if (rev < 0 || (disc::buildRevision() >= 0 && rev != disc::buildRevision()))
+        fail("Select a verified RFEE01 extraction matching this build of fe10_host.");
+    string error;
+    auto source = campaign::load(dir / "source", error);
+    if (!source) fail(error);
+    if (source->chapters.size() != 1 || !source->overlays.empty() || !source->modules.empty())
+        fail("The editor expects a single chapter and no external resources.");
+    if (auto reason = plan(*source, 0, script); !reason.empty()) fail(reason);
+    auto overlay = compile(script);
+    table(overlay, "Mess/e_common.m", script.common, false);
+    table(overlay, "Mess/e_c0101.m", script.dialogue, true);
+    for (auto& f : overlay)
+        if (!vfs::add_buffer(f.first, std::move(f.second))) fail("Cannot mount " + f.first);
+    // Session mods are disabled. Register only the native service providers.
+    fe10_services_init();
+    fe10_fe_services_init();
+    game = reinterpret_cast<const Fe10GameService*>(fe10_service_find(FE10_GAME_SERVICE, 1, 0));
+    data = reinterpret_cast<const Fe10DataService*>(fe10_service_find(FE10_DATA_SERVICE, 1, 1));
+    units = reinterpret_cast<const Fe10UnitsService*>(fe10_service_find(FE10_UNITS_SERVICE, 1, 3));
+    if (!game || !units || !data) fail("This host lacks RD editing services.");
+    std::fprintf(stderr, "fe10-editor: mounted %s on %s, RFEE01 rev %d\n",
+                 source->chapters[0].id.c_str(), script.map.c_str(), rev);
+    fe10_os_set_fast(1);
+}
+
+bool active() { return mailbox != nullptr; }
+bool booting() { return active() && started < 0; }
+
+void event_end(const void* header, int result) {
+    if (!mailbox || !deployed || (result != 1 && result != 2)) return;
+    Fe10EventInfo info{};
+    if (fe10_fe_event_info(header, &info) && info.kind == 7 && info.index == 2 &&
+        std::strcmp(info.script, "C0101.cmb") == 0) {
+        std::fprintf(stderr, "fe10-editor: after_action result=%d\n", result);
+        mailbox->outcome.store(result);
+    }
+}
+
+void frame(int number, bool drawn) {
+    if (!mailbox) return;
+    static auto last = Clock::now();
+    static uint32_t pulse;
+    uint32_t next = mailbox->heartbeat.load();
+    if (pulse != next) {
+        pulse = next;
+        last = Clock::now();
+    }
+    if (mailbox->close.load() || Clock::now() - last > std::chrono::seconds(30)) std::_Exit(0);
+    Fe10GameState state{};
+    game->state(&state);
+    mailbox->boot.store(number);
+    if (started < 0) {
+        if (number > 8000) fail("RD did not enter the chapter. Check the game extract and host build.");
+        if (state.chapter != 1 || state.turn < 1) return;
+        started = number;
+        fe10_os_set_fast(0);
+    }
+    if (!deployed) {
+        deployed = deploy();
+        if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
+    }
+    if (drawn && deployed && number - started >= 24) capture(number, state);
+}
+
+uint32_t buttons(int number) {
+    if (!mailbox) return 0;
+    if (started < 0) {
+        // Fresh, disposable NAND. Acknowledge the boot screens, never a
+        // campaign prompt. Stop at turn one before the first TalkEvent.
+        if (number >= 451 && number < 455) return Plus;
+        if (number >= 546 && (number - 546) % 77 < 4) return Confirm;
+        return 0;
+    }
+    static int until;
+    static uint32_t tapped;
+    if (auto m = mailbox->taps.exchange(0)) {
+        tapped = m;
+        until = number + 3;
+    }
+    return mailbox->buttons.load() | (number < until ? tapped : 0);
+}
+} // namespace fe10::editor::host

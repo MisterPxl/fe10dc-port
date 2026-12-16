@@ -1,0 +1,95 @@
+#pragma once
+
+#include "project_io.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <deque>
+#include <string>
+
+namespace fe10::editor {
+using namespace campaign;
+namespace fs = std::filesystem;
+using std::string;
+
+enum class Table { Characters, Classes, Items, Terrain };
+inline bool same(Tile a, Tile b) { return a.x == b.x && a.y == b.y; }
+inline bool inside(const Chapter& c, Tile t) {
+    return t.y >= 0 && t.x >= 0 && size_t(t.y) < c.map.size() && size_t(t.x) < c.map[t.y].size();
+}
+inline int occupant(const Chapter& c, Tile t) {
+    for (size_t i = 0; i < c.units.size(); ++i)
+        if (same(c.units[i].position, t)) return int(i);
+    return -1;
+}
+
+template<class T>
+int find_id(const std::vector<T>& records, const string& id) {
+    for (size_t i = 0; i < records.size(); ++i)
+        if (records[i].id == id) return int(i);
+    return -1;
+}
+
+template<class T>
+string unique_id(const std::vector<T>& records, const string& base) {
+    for (int i = 1; ; ++i) {
+        string id = base + "_" + std::to_string(i);
+        if (find_id(records, id) < 0) return id;
+    }
+}
+
+Project blank();
+Chapter blank_chapter(const Project&);
+bool can_resize(const Chapter&, int width, int height);
+bool move_unit(Chapter&, int index, Tile);
+void rename_refs(Project&, Table, const string& from, const string& to);
+struct Link { string label, path; };
+std::vector<Link> references(const Project&, Table, const string& id);
+
+// Use the reader's file and JSON pointer convention for references and
+// diagnostics. Resolve paths against the current document before navigating.
+struct Location {
+    enum Kind { Campaign, Database, Settings, Cell, Event } kind;
+    int chapter = 0, index = 0;
+    Table table = Table::Characters;
+    Tile tile{};
+};
+Location locate(const Project&, const string& path);
+
+// Record before the first change in a stroke or text field. Each history state
+// has a unique serial, so undo, redo and branching respect the saved version.
+class Document {
+public:
+    Project project{};
+    int chapter = 0;
+    bool example = false;
+    string problem;
+    std::vector<string> limits;
+
+    const fs::path& root() const { return files.root(); }
+    Chapter& current() { return project.chapters.at(chapter); }
+    const Chapter& current() const { return project.chapters.at(chapter); }
+    bool dirty() const { return version != saved; }
+    bool can_undo() const { return !past.empty(); }
+    bool can_redo() const { return !future.empty(); }
+    void create();
+    string open(const fs::path& path, bool is_example = false);
+    string save(const fs::path& destination = {});
+    void before_change(uint64_t group = 0);
+    void end_group() { active = 0; }
+    void undo();
+    void redo();
+    void refresh();
+    // Commit operations which depend on validation, such as ID changes.
+    string replace(Project candidate);
+
+private:
+    struct State { Project project; int chapter; uint64_t version; size_t cost; };
+    ProjectFiles files;
+    std::deque<State> past, future;
+    uint64_t version = 1, saved = 1, next = 1, active = 0;
+    size_t cost = 0, past_bytes = 0;
+    bool changed = true;
+    void travel(std::deque<State>& from, std::deque<State>& to);
+};
+} // namespace fe10::editor

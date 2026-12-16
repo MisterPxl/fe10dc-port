@@ -199,17 +199,17 @@ Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLL
 
 ## Phase 4 — Fire Emblem Campaign & Multi-Game Editor (Engine Reuse)
 
-**Goal** — Build a standalone editor for hand-authored campaigns on the FE10 PC engine, using the Phase 3 VFS and versioned services. Add game-specific importers after the authoring workflow is established.
+**Goal** — Design and port tactical RPGs inside the native Radiant Dawn engine. The editor must let designers work with real 3D scenes, units, battle rules, events, UI and progression. A campaign is the portable source for a game. Manual authoring comes first, then game-specific importers.
 
-**Status (2026-12-16)** — [Architecture, milestones and POC selection criteria](EDITOR_PLAN.md) on `feature/editor`. The [v1 source format and checker](../formats/campaign.md) work without game data. Local macOS ARM64 tests passed. Windows x64 cross-compilation and linking passed, native execution remains open. No campaign is playable through this path yet.
+**Status (2026-12-16)** — [Campaign Studio](EDITOR.md) opens The River Post in a live `fe10_host` viewport. On macOS ARM64 with a verified local RFEE01 rev 0, the editor test changed a deployment and completed both chapters, including a battle and an enemy phase. The preview borrows one RD map and two unit presets. Windows execution, custom map geometry, packaging, persistent progression and the first imported title remain open. See [architecture and milestones](EDITOR_PLAN.md).
 
 ### M4.1 — Campaign Package Format & Engine Decoupling
-- [~] Define a versioned **Campaign Package Format**. The [example project](../../sdk/campaigns/river-post/) covers `campaign.json`, data, maps, placements, dialogue, objectives, overlays and optional Luau modules. The writer, package builder, engine adapter and Prelaunch selection alongside *Radiant Dawn* remain open.
+- [~] Define a versioned **Campaign Package Format**. The [example project](../../sdk/campaigns/river-post/) covers `campaign.json`, data, maps, placements, dialogue, objectives, overlays and optional Luau modules. The reader, writer and first preview adapter work. The release builder and Prelaunch selection alongside *Radiant Dawn* remain open.
 - [~] Audit and lift hard-coded FE10 engine limits. [Initial constraints](EDITOR_PLAN.md#engine-constraints) and optional projection checks cover the grid, chapter history, terrain IDs, live slots, inventory and selected numeric fields. Table consumers, factions, save extensions and lifting limits remain open.
 - [ ] Establish explicit engine extension points (rule hooks via Phase 3 services) for mechanics from other Fire Emblem entries (e.g., pair-up, battalions/gambits, weapon durability vs. infinite uses, combat arts, world map / skirmishes, GBA/DS/3DS/Switch stat & growth formulas, support systems, reclassing).
 
 ### M4.2 — Core Editor Application
-- [ ] Standalone desktop editor (cross-platform Windows/macOS, live-preview launch into `fe10_host --campaign <path>`):
+- [~] Standalone desktop editor (Windows/macOS). A private child process supplies live frames for editing and play. The packaged `fe10_host --campaign <path>` path remains open.
   - **Database Editors**: Characters, Classes, Items/Weapons, Skills, Supports/Bonds, Terrain, Growths/Caps (import/export human-readable JSON/YAML ↔ compiled FE10 runtime tables or VFS buffers).
   - **Map & Deployment Editor**: Visual tile/terrain painting, 3D map preview, unit placement (`dispos`), AI profiles, chests/doors/reinforcements, victory/defeat conditions.
   - **Dialogue & Event Script Editor**: Text/message table editor (`Mess`), portrait/expression preview, structured event & cutscene scripting (`.cmb` or Luau event bridge).

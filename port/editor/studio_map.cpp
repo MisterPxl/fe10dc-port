@@ -1,0 +1,270 @@
+#include "ui.hpp"
+
+namespace fe10::editor {
+using namespace ui;
+
+void Studio::map_keys() {
+    const auto& c = doc.current();
+    Tile from = selected;
+    int dx = int(IsKeyPressed(ImGuiKey_D)) - int(IsKeyPressed(ImGuiKey_A));
+    int dy = int(IsKeyPressed(ImGuiKey_S)) - int(IsKeyPressed(ImGuiKey_W));
+    bool use = IsKeyPressed(ImGuiKey_F,false);
+    if (!dx && !dy && !use) return;
+    if (!inside(c,cursor)) cursor = from;
+    cursor.x = std::clamp(cursor.x+dx,0,int(c.map.front().size())-1);
+    cursor.y = std::clamp(cursor.y+dy,0,int(c.map.size())-1);
+    if (!use) return;
+    if (tool == Tool::Select && occupant(c,from) >= 0 && occupant(c,cursor) < 0) {
+        doc.before_change();
+        move_unit(doc.current(),occupant(c,from),cursor);
+        selected = cursor;
+    } else {
+        edit_tile(c,cursor,true);
+        dragged = -1;
+        stroke = {-1,-1};
+        doc.end_group();
+    }
+}
+
+void Studio::change_tool(Tool to) {
+    doc.end_group();
+    page = Page::Map;
+    tool = to;
+    dragged = -1;
+    stroke = {-1,-1};
+    if (tool == Tool::Goal) {
+        width = int(doc.current().map.front().size());
+        height = int(doc.current().map.size());
+    }
+}
+
+void Studio::chapter_tabs(float w) {
+    const auto& c = doc.current();
+    int index = doc.chapter;
+    auto p = GetCursorScreenPos();
+    string meta = page == Page::Scene || test ? "RD   /   "+(c.radiant ? c.radiant->map : "No scene") : dimensions(c);
+    label(p+ImVec2(1,1),"CHAPTER "+nth(index)+"    /    "+meta,faint,small);
+    label(p+ImVec2(0,21),c.name,text,title,w-(test ? 130 : 289));
+    if (test) {
+        label(p+ImVec2(w-100,18),"Turn "+to_string(preview.frame.turn),mint,brand);
+        Dummy({w,51});
+    } else {
+        SetCursorPos({GetCursorPosX()+w-278,GetCursorPosY()+7});
+        if (button("scene","Scene",Icon::Play,82,page == Page::Scene ? Look::Active : Look::Flat)) page = Page::Scene;
+        SameLine(0,4);
+        if (button("map","Layout",Icon::Grid,86,page == Page::Map ? Look::Active : Look::Flat)) page = Page::Map;
+        SameLine(0,4);
+        if (button("dialogue","Dialogue",Icon::Bubble,102,page == Page::Dialogue ? Look::Active : Look::Flat))
+            page = Page::Dialogue;
+        gap(5);
+    }
+    Separator();
+}
+
+void Studio::toolbar(float w) {
+    const char* labels[] = {"Select","Paint","Place","Goal"};
+    constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag};
+    for (int i=0; i<4; ++i) {
+        if (i) SameLine(0,3);
+        if (button(labels[i],labels[i],icons[i],91,tool == Tool(i) ? Look::Active : Look::Flat,
+                   string(labels[i])+"  ·  "+to_string(i+1))) change_tool(Tool(i));
+    }
+    SameLine(GetCursorPosX()+w-35);
+    if (button("grid","",Icon::Grid,35,grid ? Look::Normal : Look::Flat,"Toggle grid")) grid = !grid;
+}
+
+void Studio::workspace() {
+    float w = space();
+    if (!test && page == Page::Database) return database_list();
+    if (!test && page == Page::Project) return project_properties();
+    chapter_tabs(w);
+    if (test || page == Page::Scene) return scene();
+    if (page == Page::Dialogue) return event_list();
+    toolbar(w);
+    canvas();
+    const auto& c = doc.current();
+    auto pos = GetCursorScreenPos();
+    string goal = "Rout all enemies";
+    if (c.reach) {
+        auto i = find_id(c.units,c.reach->unit);
+        string who = i >= 0 ? name_of(doc.project.characters,c.units[i].character) : c.reach->unit;
+        goal = who+" to ("+coord(c.reach->target)+")";
+    }
+    icon(Icon::Flag,pos+ImVec2(11,17),gold);
+    label(pos+ImVec2(30,9),goal,muted,nullptr,w-233);
+    SetCursorPosX(GetCursorPosX()+w-192);
+    if (button("zoom out","",Icon::Minus,33,Look::Flat,"Zoom out")) zoom = std::max(.25f,zoom/1.2f);
+    SameLine(0,0);
+    if (button("zoom",(to_string(int(std::round(zoom*100)))+"%").c_str(),Icon::None,65,Look::Flat,"Reset zoom")) {
+        zoom = 1; pan = {};
+    }
+    SameLine(0,0);
+    if (button("zoom in","",Icon::Plus,33,Look::Flat,"Zoom in")) zoom = std::min(16.f,zoom*1.2f);
+    SameLine(0,6);
+    if (button("fit","Fit",Icon::None,55,Look::Normal,"Fit the whole map")) { zoom = 1; pan = {}; }
+}
+
+void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
+    auto& edit = doc.current();
+    int unit = occupant(c,tile);
+    selected = tile;
+    if (tool == Tool::Paint) {
+        // Fill the gaps between input samples at high pointer speeds.
+        int dx = tile.x-stroke.x, dy = tile.y-stroke.y;
+        int n = inside(c,stroke) ? std::max(1,std::max(std::abs(dx),std::abs(dy))) : 1;
+        for (int i=1; i<=n; ++i) {
+            Tile p{stroke.x+int(std::round(double(dx)*i/n)),stroke.y+int(std::round(double(dy)*i/n))};
+            auto& target = edit.map[p.y][p.x];
+            if (target != brush) { doc.before_change(GetID("paint stroke")); target = brush; }
+        }
+        stroke = tile;
+    } else if (tool == Tool::Place && unit < 0 && down) {
+        doc.before_change();
+        edit.units.push_back({unique_id(c.units,"unit"),actor,side,tile,{}});
+        change_tool(Tool::Select);
+    } else if (tool == Tool::Goal && down) {
+        if (c.reach && same(c.reach->target,tile)) return;
+        doc.before_change();
+        if (edit.reach) edit.reach->target = tile;
+        else edit.reach = Reach{c.lose_if_lost,tile};
+    } else if (down) {
+        if (unit >= 0) change_tool(Tool::Select);
+        dragged = unit;
+    }
+}
+
+void Studio::canvas() {
+    const auto& c = doc.current();
+    auto* d = GetWindowDrawList();
+    auto& io = GetIO();
+    auto top = GetCursorScreenPos();
+    ImVec2 area{std::max(1.f,space()),std::max(70.f,GetContentRegionAvail().y-43)};
+    InvisibleButton("canvas",area,ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle |
+                                  ImGuiButtonFlags_MouseButtonRight);
+    bool over = IsItemHovered();
+    bool active = IsItemActive();
+    int cols = int(c.map.front().size()), rows = int(c.map.size());
+    ImVec2 counts{float(cols),float(rows)};
+    float fit = std::clamp(std::floor(std::min((area.x-50)/cols,(area.y-54)/rows)),3.f,156.f);
+    if (over && io.MouseWheel != 0) {
+        float old = zoom;
+        zoom = std::clamp(zoom*std::pow(1.15f,io.MouseWheel),.25f,16.f);
+        pan = pan*(zoom/old)+(io.MousePos-top-area*.5f)*(1-zoom/old);
+    }
+    if (active && IsMouseDragging(ImGuiMouseButton_Middle,0)) {
+        pan += io.MouseDelta;
+        SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+    }
+    float cell = std::clamp(std::round(fit*zoom),2.f,512.f);
+    ImVec2 size = counts*cell;
+    auto bound = [&](float& pos, float extent, float window) {
+        float limit = std::max(0.f,(extent-window)*.5f+28);
+        pos = std::clamp(pos,-limit,limit);
+    };
+    if (IsMouseClicked(0) || IsMouseClicked(1) || IsMouseClicked(2) || io.MouseWheel != 0)
+        cursor = {-1,-1};
+    if (inside(c,cursor)) {
+        ImVec2 offset = pan + ImVec2(cursor.x+.5f,cursor.y+.5f)*cell - size*.5f;
+        auto follow = [](float delta,float extent) {
+            float margin = std::max(0.f,extent*.5f-24);
+            return std::clamp(delta,-margin,margin)-delta;
+        };
+        pan += ImVec2(follow(offset.x,area.x),follow(offset.y,area.y));
+    }
+    bound(pan.x,size.x,area.x); bound(pan.y,size.y,area.y);
+    ImVec2 origin = top+(area-size)*.5f+pan+ImVec2(5,4);
+    origin = {std::round(origin.x),std::round(origin.y)};
+    auto point = [&](Tile at) { return origin+ImVec2(float(at.x),float(at.y))*cell; };
+    auto center = [&](Tile at) { return point(at)+ImVec2(.5f,.5f)*cell; };
+    if (inside(c,cursor)) hover_tile = cursor;
+    else if (over) {
+        ImVec2 rel = (io.MousePos-origin)/cell;
+        Tile tile{int(std::floor(rel.x)),int(std::floor(rel.y))};
+        if (inside(c,tile)) {
+            hover_tile = tile;
+            if (IsMouseClicked(ImGuiMouseButton_Right)) {
+                brush = c.map[tile.y][tile.x];
+                change_tool(Tool::Paint);
+            }
+            if (active && IsMouseDown(ImGuiMouseButton_Left)) {
+                bool clicked = IsMouseClicked(ImGuiMouseButton_Left);
+                if (clicked || (tool == Tool::Paint)) edit_tile(c,tile,clicked);
+            }
+        }
+    }
+    if (!inside(c,hover_tile)) stroke = {-1,-1};
+    if (IsMouseReleased(ImGuiMouseButton_Left)) {
+        if (dragged >= 0 && inside(c,hover_tile) && occupant(c,hover_tile) < 0) {
+            doc.before_change();
+            move_unit(doc.current(),dragged,hover_tile);
+            selected = hover_tile;
+        }
+        if (stroke.x >= 0 || tool == Tool::Paint) doc.end_group();
+        dragged = -1;
+        stroke = {-1,-1};
+    }
+
+    d->PushClipRect(top,top+area,true);
+    d->AddRectFilled(top,top+area,rgb(0x121925),8);
+    for (float y=top.y+12; y<top.y+area.y; y+=22)
+        for (float x=top.x+12; x<top.x+area.x; x+=22)
+            d->AddRectFilled({x,y},{x+1.5f,y+1.5f},rgb(0x283344));
+    d->AddRectFilled(origin-ImVec2(6,5),origin+size+ImVec2(6,12),rgb(0x090d15,180),6);
+    d->AddRectFilled(origin-ImVec2(3,3),origin+size+ImVec2(3,6),border,4);
+    int x0 = std::max(0,int((top.x-origin.x)/cell));
+    int y0 = std::max(0,int((top.y-origin.y)/cell));
+    int x1 = std::min(cols,int((top.x+area.x-origin.x)/cell)+1);
+    int y1 = std::min(rows,int((top.y+area.y-origin.y)/cell)+1);
+    for (int y=y0; y<y1; ++y) {
+        if (cell >= 26) label({origin.x-23,center({0,y}).y-6},to_string(y),faint,small);
+        for (int x=x0; x<x1; ++x) {
+            Tile tile{x,y};
+            auto pos = point(tile);
+            auto end = pos+ImVec2(cell,cell);
+            if (cell >= 26 && y == y0) label({pos.x+cell/2-5,origin.y-23},to_string(x),faint,small);
+            ground(pos,cell,c.map[y][x]);
+            if (grid && cell >= 6) {
+                d->AddRect(pos,end,rgb(0x223844,95));
+                d->AddLine(pos+ImVec2(1,1),pos+ImVec2(cell-1,1),rgb(0xfaffdf,58));
+            }
+        }
+    }
+    if (c.reach) {
+        auto tile = c.reach->target;
+        d->AddRectFilled(point(tile),point(tile)+ImVec2(cell,cell),rgb(0xffcc37,74));
+        bool occupied = occupant(c,tile) >= 0;
+        flag(center(tile)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),cell*(occupied ? .38f : .63f));
+        corners(point(tile),cell,gold);
+    }
+    for (size_t i=0; i<c.units.size(); ++i) {
+        const auto& u = c.units[i];
+        auto at = center(u.position);
+        if (at.x+cell < top.x || at.y+cell < top.y || at.x-cell > top.x+area.x || at.y-cell > top.y+area.y)
+            continue;
+        marker(at-ImVec2(0,cell*.06f),cell*.48f,u.side);
+        if (cell >= 62) {
+            auto name = name_of(doc.project.characters,u.character);
+            auto length = small->CalcTextSizeA(small->FontSize,cell-6,0,name.c_str()).x;
+            label(at+ImVec2(-length/2,cell*.22f),name,text,small,(length+cell)/2-2);
+        }
+    }
+    if (tool == Tool::Select) corners(point(selected),cell,IM_COL32_WHITE);
+    if (inside(c,hover_tile)) {
+        auto p = point(hover_tile);
+        int i = occupant(c,hover_tile);
+        d->AddRectFilled(p,p+ImVec2(cell,cell),rgb(0xffffff,35));
+        d->AddRect(p,p+ImVec2(cell,cell),IM_COL32_WHITE,1,0,1.8f);
+        if (i < 0 && (tool == Tool::Place || dragged >= 0))
+            marker(center(hover_tile),cell*.48f,dragged < 0 ? side : c.units[dragged].side,true);
+        if (cursor.x < 0 && IsItemHovered(ImGuiHoveredFlags_DelayNormal) && !active) {
+            string hint = name_of(doc.project.terrain,c.map[hover_tile.y][hover_tile.x]);
+            if (i >= 0) {
+                hint += "\n"+name_of(doc.project.characters,c.units[i].character)+"  ·  "+c.units[i].side;
+            }
+            SetTooltip("%s",hint.c_str());
+        }
+    }
+    d->PopClipRect();
+    d->AddRect(top,top+area,border,8);
+}
+} // namespace fe10::editor

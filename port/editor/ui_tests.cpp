@@ -1,0 +1,185 @@
+// Exercise our actual ImGui widgets. No SDL window, clipboard, GPU or game.
+#include "studio.hpp"
+
+#include <chrono>
+#include <cstdio>
+
+using namespace fe10::editor;
+using namespace ImGui;
+
+#define CHECK(test) do { if (!(test)) { \
+    std::fprintf(stderr, "Editor UI check failed on line %d: %s\n", __LINE__, #test); \
+    return 1; \
+} } while (false)
+
+struct Scratch {
+    fs::path path;
+    ~Scratch() { std::error_code ec; fs::remove_all(path, ec); }
+};
+
+static int run() {
+    auto root = fs::temp_directory_path() / ("fe10-studio-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    CHECK(fs::create_directory(root));
+    Scratch scratch{root};
+    struct Capture : Preview {
+        int chapter = -1, launches = 0;
+        uint32_t buttons = 0;
+        bool playing = false;
+        void start(const Project&, int index, bool run) override {
+            ++launches;
+            chapter = index;
+            playing = run;
+            state = Live;
+            frame.x = 16;
+            frame.y = 18;
+        }
+        void stop() override { state = Idle; }
+        void input(uint32_t held, uint32_t taps) override { buttons |= held | taps; }
+        void select_disc(const fs::path&) override {}
+    } capture;
+    Studio studio(".",capture);
+    const auto& doc = studio.document();
+    auto& io = GetIO();
+    auto frame = [&] {
+        NewFrame();
+        studio.draw();
+        Render();
+    };
+    auto move = [&](float x, float y) {
+        io.AddMousePosEvent(x,y);
+        frame();
+    };
+    auto click = [&](float x, float y) {
+        move(x,y);
+        io.AddMouseButtonEvent(0,true);
+        frame();
+        io.AddMouseButtonEvent(0,false);
+        frame();
+        frame();
+    };
+    auto key = [&](ImGuiKey code) {
+        io.AddKeyEvent(code,true); frame();
+        io.AddKeyEvent(code,false); frame();
+    };
+
+    frame(); frame();
+    CHECK(GetDrawData()->TotalVtxCount > 500 && doc.example && !doc.dirty());
+    auto original = encode(doc.project);
+    auto& p = doc.project;
+    CHECK(capture.state == Preview::Live && !capture.playing && capture.chapter == 0);
+    click(780,104); // Layout
+    // At 1280x800 the 5x3 grid is centered on (613,452).
+    click(402,165); // Paint with bank
+    move(486,452);
+    io.AddMouseButtonEvent(0,true); frame();
+    move(739,452);
+    io.AddMouseButtonEvent(0,false); frame();
+    CHECK(doc.dirty() && doc.problem.empty());
+    for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    click(908,32);
+    CHECK(encode(p) == original && !doc.dirty());
+    click(951,32);
+    CHECK(doc.dirty() && p.chapters[0].map[1][2] == "bank");
+    click(908,32);
+    key(ImGuiKey_1);
+    move(355,452);
+    io.AddMouseButtonEvent(0,true); frame();
+    move(486,452);
+    io.AddMouseButtonEvent(0,false); frame();
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    click(908,32);
+    click(500,165); // Place
+    click(486,452);
+    CHECK(p.chapters[0].units.size() == 3 && doc.problem.empty());
+    click(908,32);
+    click(595,165); // Goal
+    click(486,452);
+    CHECK(same(p.chapters[0].reach->target,{1,1}));
+    click(908,32);
+    click(102,213); // The beacon
+    CHECK(doc.chapter == 1);
+    click(888,104); // Dialogue
+    click(894,166); // Add a line
+    CHECK(p.chapters[1].events.size() == 2);
+    click(908,32);
+    CHECK(encode(p) == original);
+    click(110,308); // Characters
+    click(892,120);
+    CHECK(p.characters.size() == 3 && doc.problem.empty());
+    click(908,32);
+    click(214,96); // Add a chapter
+    CHECK(doc.chapter == 2 && p.chapters.size() == 3 && doc.problem.empty());
+    click(908,32);
+    CHECK(p.chapters.size() == 2 && encode(p) == original);
+
+    click(93,143);
+    click(1184,32);
+    CHECK(studio.playing() && capture.playing && capture.chapter == 0);
+    key(ImGuiKey_Space);
+    key(ImGuiKey_RightArrow);
+    key(ImGuiKey_X);
+    CHECK((capture.buttons & rd::Right) && (capture.buttons & rd::Confirm) && (capture.buttons & rd::Cancel));
+    int runs = capture.launches;
+    key(ImGuiKey_R);
+    CHECK(capture.launches == runs+1);
+    capture.state = Preview::Victory;
+    key(ImGuiKey_Enter);
+    CHECK(capture.chapter == 1 && studio.playing());
+    key(ImGuiKey_Escape);
+    CHECK(!studio.playing() && !capture.playing && encode(p) == original);
+    key(ImGuiKey_F5);
+    CHECK(studio.playing() && capture.playing);
+    key(ImGuiKey_F5);
+    CHECK(!studio.playing() && encode(p) == original);
+
+    click(110,500); // Project settings
+    click(390,196);
+    io.AddInputCharactersUTF8("ABC"); frame();
+    io.AddInputCharactersUTF8("D"); frame();
+    CHECK(p.name.find("ABCD") != string::npos && doc.dirty());
+    click(908,32);
+    CHECK(!doc.dirty() && encode(p) == original);
+    click(951,32);
+    click(1030,32); // Save as
+    CHECK(studio.requested == Picker::SaveAs);
+    studio.picked(Picker::SaveAs,root,{});
+    frame();
+    CHECK(!doc.example && !doc.dirty() && doc.root() == root);
+    auto saved = encode(p);
+    studio.open(root / "campaign.json");
+    frame();
+    CHECK(encode(p) == saved && doc.problem.empty());
+    click(214,96);
+    CHECK(doc.dirty());
+    studio.close();
+    frame(); frame();
+    CHECK(!studio.exiting);
+    key(ImGuiKey_Escape);
+    CHECK(!studio.exiting && doc.dirty());
+    click(908,32);
+    CHECK(!doc.dirty());
+    io.DisplaySize = {1000,640};
+    frame(); frame();
+    for (auto k : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_F5,ImGuiKey_Escape}) key(k);
+    studio.close();
+    CHECK(studio.exiting);
+    std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
+    return 0;
+}
+
+int main() {
+    IMGUI_CHECKVERSION();
+    CreateContext();
+    Studio::configure(1);
+    auto& io = GetIO();
+    io.DisplaySize = {1280,800};
+    io.DeltaTime = 1.f/60;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+    unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
+    int status = run();
+    DestroyContext();
+    return status;
+}

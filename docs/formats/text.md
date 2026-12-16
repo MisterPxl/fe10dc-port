@@ -8,6 +8,16 @@ Readers: `tools/formats/mess.py`, `tools/formats/font.py`.
 with **no pointer table**. Each label is a message ID and points at a
 NUL-terminated string in the data region.
 
+**Writer alignment (RFEE01 rev 0, macOS ARM64, 2026-12-16).** Align the start
+of each text in the data region to four bytes, including newly appended messages.
+A local rebuild of `e_common.m` and `e_c0101.m` with tightly packed text produced
+truncated names in the HUD and a null page fault in `fn_801513E4` during
+`TalkEvent`. With padding after each NUL, the same placements and script showed
+the correct names, objective and native dialogue. The [editor writer](../../port/editor/compile.cpp)
+retains the original table and appends aligned replacements. See the [synthetic
+table test](../../port/editor/tests.cpp) and [live test](../../port/editor/engine_tests.cpp).
+This observation covers those two English tables on that host.
+
 * Language by prefix: none = Japanese, `e_` = English (US). The US disc only
   has these two sets (plus language variants of a few other files).
 * File naming: `c0314.m` / `n0314.m` = chapter texts (Part 3, chapter 14;

@@ -1,0 +1,154 @@
+# Campaign Studio
+
+Campaign Studio is the desktop game design tool for the native Radiant Dawn port.
+Its central view comes from a second process running the game. The editor sends
+a snapshot of one chapter, receives the rendered scene and sends controller input
+back to the game. The game runs the camera, pathfinding, AI, menus, dialogue,
+combat animations, damage and EXP.
+
+[The River Post](../../sdk/campaigns/river-post/) is original test content for this
+workflow. Its two chapters exercise authoring and the RD target. Porting another
+game will additionally require a source importer, mapping reports, assets, rule
+adaptations and persistent progression. See the [plan](EDITOR_PLAN.md) and
+[roadmap](ROADMAP.md#phase-4--fire-emblem-campaign--multi-game-editor-engine-reuse).
+
+## Build and launch
+
+Start with a configured, working desktop Aurora + RmlUi host build and your own
+[verified RFEE01 extraction](DISC_REVISIONS.md). From the repository root, replace
+`build/ci-gfx` below with the name of your desktop build directory.
+
+```sh
+cmake --build build/ci-gfx --target fe10_host fe10_editor
+```
+
+- **macOS** — Open `build/ci-gfx/editor/Campaign Studio.app`.
+- **Windows** — Run `build/ci-gfx/editor/fe10_editor.exe` in a single-config build.
+  Use the same architecture and build configuration for both executables.
+- Pass a project directory as the first argument or drop a project folder or
+  `campaign.json` into the editor. Without an argument it opens a bundled copy of
+  The River Post. **Save as** protects the example and writes a new working copy.
+- The editor looks for `fe10_host` next to the executable or in its parent build
+  directory and for `orig/RFEE01/files` above the host. **File → Choose RFEE01
+  folder** selects an extraction containing `files` and `sys` for the session.
+  For other layouts set `FE10_EDITOR_HOST` and `FE10_EDITOR_FILES` to absolute
+  paths to the executable and the extracted `files` directory. Do not mix host
+  and editor versions. Project files cannot choose an executable.
+- Without the host or game files you can still edit, validate and save source.
+  **Scene** shows a setup message. The project never includes the disc, a save,
+  a render, generated tables or a compiled copy of a disc message file.
+
+## Try The River Post
+
+1. **Scene** starts the real game with chapter dialogue suppressed for placement.
+   Look for **Live**, the native HUD and Nell at (15, 18). Use the arrow keys
+   to move RD's cursor. Select an entry under **Deployment**, then **Move unit
+   to cursor** or **Set goal at cursor**. Each edit reloads a fresh scene.
+   Use undo to return to the sample placements.
+2. **Layout** shows relative coordinates. Drag a unit, choose Paint, Place or
+   Goal, or use 1–4, WASD and F. Scroll to zoom, middle-drag to pan and right-click
+   to sample. Colored cells are the design grid. Editing them does not rebuild
+   terrain, collision or models in the native scene. The **Goal** inspector
+   controls the map origin, victory, defeat, dimensions and chapter order.
+3. **Dialogue** edits ordered start, victory and defeat lines. **Characters**,
+   **Classes**, **Items** and **Terrain** open the shared database, including
+   references and RD model/effect presets. Renaming IDs updates references.
+4. **Run in RD** or **F5** starts the selected chapter from its current values,
+   including unsaved edits. Advance the opening dialogue with Enter, select Nell
+   with Enter, press Right four times, confirm (19, 18) and choose **Wait**.
+   The native event checks her position after committing the action. Advance the
+   victory line. **Next chapter** starts The Beacon with two Night Watch units.
+5. In The Beacon move Nell up one tile to (16, 18) and choose **Attack**. Confirm
+   the equipment, target and native forecast. The engine plays the 3D battle,
+   resolves the enemy phase and checks for surviving opponents. The example
+   gives each guard 8 HP for a short demonstration. Change Night Watch's HP
+   in **Characters** to try a longer encounter.
+
+| Editor control | In a game session |
+|---|---|
+| Arrows | RD cursor and menus |
+| Enter, Z, Space | Wii Remote 2, confirm |
+| X, Backspace | Wii Remote 1, cancel |
+| A, B, +, - | Corresponding Wii Remote buttons |
+| R | Restart the chapter from source |
+| Esc, F5 | Return to editing |
+| Enter after victory | Next chapter or return to editing |
+
+The on-screen directions and confirm/back buttons are also available. The left
+and right arrows in the top toolbar undo and redo edits. Use the platform
+save shortcut or **Save as** to keep changes. The editor revalidates the
+staged source, checks for external edits and keeps a rollback copy during
+publication. An interrupted save can leave a `.fe10-save` directory. Preserve
+it and compare its `previous` JSON snapshot before recovering manually.
+Automatic interrupted-save recovery is pending.
+
+## Runtime boundary
+
+- [session.cpp](../../port/editor/session.cpp) creates an exclusive temporary
+  folder for each run. It writes one [validated source](../formats/campaign.md)
+  snapshot, drops optional overlays and modules and starts the desktop host
+  with the normal files argument. It removes inherited `FE10_*` environment
+  options, sets private user, NAND and mods paths, disables mod discovery and
+  supplies `FE10_EDITOR_SESSION` only to that child. No Lua or Luau from an open
+  project runs. This internal channel is separate from the planned release
+  package launcher.
+- [host.cpp](../../port/editor/host.cpp) checks the selected RFEE01 revision
+  against the native build, loads the snapshot, binds a small set of existing
+  disc records and installs the [compiled chapter](../../port/editor/compile.cpp)
+  as [VFS memory buffers](VFS.md) during DVD initialization. It uses
+  `fe10.data` 1.1 and `fe10.units` 1.3 to apply movement, HP and item charges
+  once, verifying the calculated stats after class bases and caps. The compiler
+  emits the chapter's event script and two placement tables. It patches copies
+  of the local English message tables. No file in the extract is modified.
+- [channel.hpp](../../port/editor/channel.hpp) defines a versioned, single-frame
+  mailbox in the private folder. The game uses asynchronous Aurora EFB color
+  readback, discards game alpha for display and sends the active image size,
+  cursor, turn and unit state. The editor uploads the pixels into one reusable
+  WebGPU texture. Input goes through the host's KPAD path. The boot driver
+  acknowledges a fresh profile's screens until turn one. Different startup
+  flows may need adaptation. The editor times out instead of substituting a
+  simulated game.
+- The native CMB `after_action` event checks loss first, then reach or rout,
+  plays any outcome lines and returns a result. The host observes only the
+  generated script's event kind and index. The editor closes the child and
+  offers restart, advance or return. Each chapter starts a new session. No
+  roster, inventory, progress or game saves carry between chapters. Normal
+  sessions never mount the editor buffers or send frames.
+
+## Projection limits
+
+| Source | Current RD binding |
+|---|---|
+| Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
+| Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. No new database slots. |
+| Classes | `myrmidon` and `bandit` use generic RD people, their existing models and equipment. 1–60 HP and 1–15 movement are further subject to RD caps. Other combat stats, skills and animations come from RD. |
+| Items | Six authored slots after preset equipment. The single `herb` binding gives the Signal lamp the native healing effect. The authored use count is applied in the session. |
+| Events | English text in the native parchment window, up to 64 pages per chapter. The preview folds smart punctuation and rejects unsupported characters, controls, # and the vertical bar. No portraits or custom cutscenes yet. |
+| Rules | Native movement, combat and AI. Only reach, rout and loss of the one player are compiled. Project scripting, compatible mods and persistent saves stay disabled. |
+
+## Verification
+
+A standalone build of the source editor core requires no game or GPU. Add
+`-DFE10_AURORA_DIR=/absolute/path/to/aurora` to configure the GUI as well.
+
+```sh
+cmake -S port/editor -B build/editor -G Ninja
+cmake --build build/editor
+ctest --test-dir build/editor --output-on-failure --no-tests=error
+```
+
+For a full desktop build with a verified extract, the opt-in test drives the
+real editor's keys through ImGui, the child process and the VM. It checks opaque
+color frames, edited deployment, HP and charges, native reach completion,
+the next chapter's battle, enemy phase and rout. Allow a few minutes.
+
+```sh
+cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tests
+build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-gfx/fe10_host orig/RFEE01/files
+"build/ci-gfx/editor/Campaign Studio.app/Contents/MacOS/Campaign Studio" --rd-smoke
+```
+
+The last command checks 180 frames with an actual window. Use
+`fe10_editor.exe --rd-smoke` on Windows. The ordinary `--smoke` checks four editor frames only.
+The GPU-independent checks run in the graphics suite. No original-game parity
+or Windows gameplay result follows from these tests.

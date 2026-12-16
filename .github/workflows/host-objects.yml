@@ -108,9 +108,9 @@ jobs:
         run: |
           B="build/ci-${{ inputs.variant }}"
           targets="fe10_game_all fe10_host_rt fe10_host_sdk"
-          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_graphics_tests"; fi
+          if [ "${{ inputs.variant }}" = gfx ]; then targets="$targets fe10_gfx fe10_launcher fe10_editor fe10_editor_engine_tests fe10_graphics_tests"; fi
           ninja -C "$B" -k 0 $targets
-      - name: Test launcher sessions, settings, mods and saves without a game
+      - name: Test launcher, editor, settings, mods and saves without a game
         if: inputs.variant == 'gfx'
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
@@ -123,7 +123,7 @@ jobs:
           from pathlib import Path
 
           expected = {"fe10_desktop", "fe10_launcher", "fe10_launcher_session",
-                      "fe10_mod_install", "fe10_save_manager"}
+                      "fe10_mod_install", "fe10_save_manager", "fe10_editor_core", "fe10_editor_ui"}
           tests = json.loads(Path("build/ci-gfx/graphics-tests.json").read_text(encoding="utf-8"))
           missing = expected - {test["name"] for test in tests["tests"]}
           if missing:

@@ -35,6 +35,7 @@
 #include "appearance.hpp"
 #include "desktop.hpp"
 #include "fe10/prelaunch.hpp"
+#include "../editor/host.hpp"
 #endif
 
 #include <atomic>
@@ -490,6 +491,9 @@ static bool shotFrame(int frame) {
     return false;
 }
 static int renderEvery() {
+#ifdef FE10_PRELAUNCH
+    if (fe10::editor::host::booting()) return 8;
+#endif
     int s = gSceneEvery.load(std::memory_order_relaxed);
     return s > gRenderEvery ? s : gRenderEvery;
 }
@@ -512,6 +516,9 @@ void fe10_gfx_frame(void) {
     static int sFrames;
     std::unique_lock lk{gGfx};
     if (gInFrame) shots(sFrames, !gSkipping);
+#ifdef FE10_PRELAUNCH
+    if (gInFrame) fe10::editor::host::frame(sFrames, !gSkipping);
+#endif
     if (!gSkipping) {
         gRendered++;
         if (gInFrame) aurora_end_frame();
@@ -969,6 +976,15 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     if (chan == 0 && count > 0) {
         static u32 sPrev;
         u32 m = fe10_input_port_buttons();
+#ifdef FE10_PRELAUNCH
+        if (fe10::editor::host::active()) {
+            // A headless window has no physical pad. Supply exactly one
+            // sample even on release so each editor tap has a single edge.
+            n = 1;
+            memset(samples, 0, sizeof(KPADStatus));
+            m = fe10::editor::host::buttons(gFrameNo);
+        }
+#endif
         if ((m || sPrev) && n <= 0) {
             memset(samples, 0, sizeof(KPADStatus));
             n = 1;
@@ -1021,7 +1037,11 @@ u32 fe10_PADRead(void* wii) {
    reads the injected buttons when no controller is attached */
 s32 fe10_WPADProbe(s32 chan, u32* type) {
     s32 r = WPADProbe(chan, type);
-    if ((getenv("FE10_AUTOPRESS") || fe10_bot_active() || fe10_input_virtual_remote()) && chan == 0 && r != 0) {
+    bool remote = getenv("FE10_AUTOPRESS") || fe10_bot_active() || fe10_input_virtual_remote();
+#ifdef FE10_PRELAUNCH
+    remote |= fe10::editor::host::active();
+#endif
+    if (remote && chan == 0 && r != 0) {
         if (type) *type = 0;
         r = 0;
     }

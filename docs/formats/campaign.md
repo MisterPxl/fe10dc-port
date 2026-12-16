@@ -3,8 +3,9 @@
 A campaign is a folder you can edit in a text editor. Start with
 [The River Post](../../sdk/campaigns/river-post/campaign.json), an original two-chapter
 example. The [C++ reader](../../port/campaign/campaign.cpp) checks the source without
-a disc, a GPU or a running game. This first version covers authoring. Installing,
-compiling and playing a campaign are [later steps](../port/EDITOR_PLAN.md).
+a disc, a GPU or a running game. [Campaign Studio](../port/EDITOR.md) can write the
+source and run the supported subset in a disposable Radiant Dawn session. Distribution,
+installation and persistent game progress are [later steps](../port/EDITOR_PLAN.md).
 
 ## Try a change
 
@@ -105,9 +106,9 @@ Each record has an `id` and a display `name`, plus the following fields.
 
 | Array | Additional fields | Meaning |
 |---|---|---|
-| `classes` | `move` ≥ 0 | Base movement allowance in tiles before costs. |
+| `classes` | `move` ≥ 0, optional `radiant` ID | Base movement before costs. The preset selects an RD actor and equipment. |
 | `characters` | `class`, `hp` ≥ 1 | Class ID and starting HP. Multiple placements may use the same template. |
-| `items` | `uses` ≥ 1 | Initial charges per instance. The array can be empty. |
+| `items` | `uses` ≥ 1, optional `radiant` ID | Initial charges per instance. A preset selects an RD effect. The array can be empty. |
 | `terrain` | None | Terrain labels for painting the grid. Costs, collision and artwork are outside v1. |
 
 These are author values. For example, starting HP cannot simply be written to a
@@ -116,11 +117,12 @@ gains and caps.
 
 ## Chapters
 
-The file name supplies the chapter ID. A chapter contains these six fields.
+The file name supplies the chapter ID. A chapter contains six required fields and an optional scene.
 
 | Field | Contract |
 |---|---|
 | `name` | Display text. |
+| `radiant` (optional) | Object with a portable `map` ID and nonnegative integers `x` and `y`. This is the RD scene tile corresponding to source tile (0, 0). |
 | `map` | Non-empty rectangular array of non-empty rows of terrain IDs. Width and height follow from the rows. `map[y][x]` starts at the top left. X increases right and Y increases down. |
 | `units` | Initial placements, each with a chapter-local `id`, a `character` ID, `side` (`player`, `enemy`, `ally` or `other`), zero-based `x` and `y`, and an ordered `items` array of item IDs. Repeats create separate items. Require one or more players and one unit at most per tile. |
 | `victory` | `{"kind":"reach","unit":"courier","x":4,"y":1}` names a player placement and an in-bounds tile. `{"kind":"rout"}` means clear all enemies and requires an initial enemy. |
@@ -132,4 +134,12 @@ before leaving the chapter. If both outcomes apply at the same check, defeat tak
 The two watch placements in [beacon.json](../../sdk/campaigns/river-post/chapters/beacon.json)
 share a character and have distinct unit IDs. The speaker can be off-map. A repeated
 placement ID across chapters implies no automatic carry-over of inventory or progress.
-Those rules and the translation to engine events remain open.
+The [RD adapter](../port/EDITOR.md#projection-limits) handles the three triggers with
+the native VM. It supports a single player, so both victory and loss can refer to that
+unit unambiguously. Each chapter starts with its authored deployment.
+
+For example, the first chapter's `"radiant": {"map":"bmap0101","x":15,"y":17}`
+places Nell at source (0, 1) on RD (15, 18). Reaching source (4, 1) means ending an
+action on RD (19, 18). Painting a source cell does not rewrite RD model geometry,
+the terrain table or pathfinding. Unknown preset IDs remain valid source IDs so
+another adapter can implement them. The current preview refuses unsupported bindings.

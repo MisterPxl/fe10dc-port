@@ -1,0 +1,47 @@
+// Private one-producer, one-consumer mailbox. Supported desktop hosts are
+// little endian x64 / arm64 with process-shared, lock-free 32-bit atomics.
+#pragma once
+#include <atomic>
+#include <cstdint>
+#include <filesystem>
+
+namespace fe10::editor::rd {
+static_assert(std::atomic<uint32_t>::is_always_lock_free);
+constexpr uint32_t protocol = 0x52440001;
+constexpr uint32_t max_width = 1280, max_height = 800;
+enum Button : uint32_t {
+    Down = 0x1, Up = 0x2, Right = 0x4, Left = 0x8, Plus = 0x10,
+    Confirm = 0x100, Cancel = 0x200, Minus = 0x1000, A = 0x800, B = 0x400
+};
+struct UnitState {
+    int x, y, hp, maximum, move, uses;
+};
+struct Frame {
+    uint32_t width, height, number;
+    int turn, phase, x, y;
+    UnitState units[32]; // source order
+};
+struct Mailbox {
+    uint32_t version = protocol;
+    // The host never writes the payload while ready == 1. The editor never
+    // reads it while ready == 0. No GPU work waits for a slow editor.
+    std::atomic<uint32_t> ready{0}, buttons{0}, taps{0}, close{0}, heartbeat{0};
+    std::atomic<uint32_t> boot{0}, outcome{0}, failed{0};
+    char problem[320]{};
+    Frame frame{};
+    uint8_t rgba[max_width * max_height * 4];
+};
+
+class Channel {
+public:
+    Channel() = default;
+    Channel(const Channel&) = delete;
+    Channel& operator=(const Channel&) = delete;
+    ~Channel() { reset(); }
+    bool open(const std::filesystem::path& directory, bool create);
+    void reset();
+    Mailbox* get() const { return view; }
+private:
+    Mailbox* view = nullptr;
+};
+} // namespace fe10::editor::rd
