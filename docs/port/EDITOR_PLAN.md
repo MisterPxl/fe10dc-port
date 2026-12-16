@@ -179,7 +179,9 @@ serializers run without graphics in CI.
 
 ### 5. M4.3 choose a donor and validate the first slice
 
-No donor has been selected. For each already decompiled candidate, record the repository
+The [candidate comparison](EDITOR_POC_COMPARISON.md) recommends FE7 US in Lyn Hard Mode,
+pending the reference and objective checks. No donor has been selected. For each
+already decompiled candidate, record the repository
 and exact revision, build reproducibility, documented data layouts and coverage of the
 opening two maps. Review the licence before reusing code. A readable decompilation alone
 does not grant permission to copy code, dialogue, art or other content.
