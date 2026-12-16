@@ -1,0 +1,18 @@
+{
+  "classes": [
+    {"id": "runner", "name": "Runner", "move": 5},
+    {"id": "warden", "name": "Warden", "move": 4}
+  ],
+  "characters": [
+    {"id": "nell", "name": "Nell", "class": "runner", "hp": 18},
+    {"id": "watch", "name": "Night Watch", "class": "warden", "hp": 21}
+  ],
+  "items": [
+    {"id": "lamp", "name": "Signal lamp", "uses": 3}
+  ],
+  "terrain": [
+    {"id": "bank", "name": "Riverbank"},
+    {"id": "ford", "name": "Shallow water"},
+    {"id": "path", "name": "Towpath"}
+  ]
+}

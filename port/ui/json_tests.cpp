@@ -110,6 +110,10 @@ static void testBom() {
 }
 
 static void testNumbers() {
+    constexpr auto integers = fe10::json::NumberSyntax::IntegerOnly;
+    CHECK(parse(R"({"x":-1,"text":"1.0e3"})", nullptr, integers));
+    CHECK(!parse("1.0000000000000000001", nullptr, integers));
+    CHECK(!parse("[1e0]", nullptr, integers));
     auto v = parse("-0"); CHECK(v && v->number == 0);
     v = parse("0"); CHECK(v && v->number == 0);
     v = parse("1e3"); CHECK(v && v->number == 1000);

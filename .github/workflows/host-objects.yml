@@ -62,6 +62,12 @@ jobs:
           cmake --version
           ninja --version
           python --version
+      - name: Build and check campaign sources without a disc
+        if: inputs.variant == 'gfx'
+        run: |
+          cmake -S port/campaign -B build/campaign -G Ninja -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build/campaign
+          ctest --test-dir build/campaign --output-on-failure --no-tests=error
       - name: Aurora checkout and patches
         if: inputs.variant == 'gfx'
         run: |

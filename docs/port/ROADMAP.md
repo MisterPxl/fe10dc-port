@@ -199,11 +199,13 @@ Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLL
 
 ## Phase 4 — Fire Emblem Campaign & Multi-Game Editor (Engine Reuse)
 
-**Goal**: Build the **editor** (Project Phase 2 in `AGENTS.md`) capable of creating new campaigns and porting other Fire Emblem games onto the FE10 PC engine, directly leveraging the Phase 3 VFS + versioned service layer.
+**Goal** — Build a standalone editor for hand-authored campaigns on the FE10 PC engine, using the Phase 3 VFS and versioned services. Add game-specific importers after the authoring workflow is established.
+
+**Status (2026-12-16)** — [Architecture, milestones and POC selection criteria](EDITOR_PLAN.md) on `feature/editor`. The [v1 source format and checker](../formats/campaign.md) work without game data. Local macOS ARM64 tests passed. Windows x64 cross-compilation and linking passed, native execution remains open. No campaign is playable through this path yet.
 
 ### M4.1 — Campaign Package Format & Engine Decoupling
-- [ ] Define a versioned **Campaign Package Format** (`campaign.json` + VFS root + data tables + map/event definitions + Luau rule modules) selectable from the Prelaunch screen alongside *Radiant Dawn*.
-- [ ] Audit and lift hard-coded FE10 engine limits (chapter count/table sizes, fixed unit/class/item/skill ID caps, army/faction limits, map dimensions, save slot schema via extensible sidecar data).
+- [~] Define a versioned **Campaign Package Format**. The [example project](../../sdk/campaigns/river-post/) covers `campaign.json`, data, maps, placements, dialogue, objectives, overlays and optional Luau modules. The writer, package builder, engine adapter and Prelaunch selection alongside *Radiant Dawn* remain open.
+- [~] Audit and lift hard-coded FE10 engine limits. [Initial constraints](EDITOR_PLAN.md#engine-constraints) and optional projection checks cover the grid, chapter history, terrain IDs, live slots, inventory and selected numeric fields. Table consumers, factions, save extensions and lifting limits remain open.
 - [ ] Establish explicit engine extension points (rule hooks via Phase 3 services) for mechanics from other Fire Emblem entries (e.g., pair-up, battalions/gambits, weapon durability vs. infinite uses, combat arts, world map / skirmishes, GBA/DS/3DS/Switch stat & growth formulas, support systems, reclassing).
 
 ### M4.2 — Core Editor Application

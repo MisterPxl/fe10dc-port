@@ -1,0 +1,18 @@
+{
+  "name": "Across the ford",
+  "map": [
+    ["bank", "bank", "ford", "bank", "path"],
+    ["path", "path", "ford", "path", "path"],
+    ["bank", "bank", "ford", "bank", "bank"]
+  ],
+  "units": [
+    {"id": "courier", "character": "nell", "side": "player", "x": 0, "y": 1, "items": ["lamp"]},
+    {"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": []}
+  ],
+  "victory": {"kind": "reach", "unit": "courier", "x": 4, "y": 1},
+  "defeat": {"kind": "unit_lost", "unit": "courier"},
+  "events": [
+    {"on": "start", "speaker": "nell", "text": "The tide is turning. I can still see the stones."},
+    {"on": "victory", "speaker": "nell", "text": "One light on the hill. They’ve seen me."}
+  ]
+}

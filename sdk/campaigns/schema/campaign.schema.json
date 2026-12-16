@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Campaign source manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "name", "revision", "chapters"],
+  "properties": {
+    "format": {"const": 1},
+    "id": {"$ref": "common.schema.json#/definitions/id"},
+    "name": {"$ref": "common.schema.json#/definitions/text"},
+    "revision": {"$ref": "common.schema.json#/definitions/positive"},
+    "chapters": {
+      "description": "Chapter IDs in play order. Each refers to chapters/<id>.json.",
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"$ref": "common.schema.json#/definitions/id"}
+    },
+    "overlays": {
+      "description": "Disc paths supplied under files/ in this project.",
+      "type": "array", "uniqueItems": true,
+      "items": {"$ref": "common.schema.json#/definitions/path"}
+    },
+    "rules": {
+      "type": "object", "additionalProperties": false,
+      "required": ["runtime", "modules"],
+      "properties": {
+        "runtime": {"const": "fe10.luau@1"},
+        "modules": {
+          "description": "Luau files under res/. The entry point is main.luau.",
+          "type": "array", "uniqueItems": true,
+          "contains": {"const": "main.luau"},
+          "items": {"allOf": [{"$ref": "common.schema.json#/definitions/path"}, {"pattern": "\\.luau$"}]}
+        }
+      }
+    }
+  }
+}

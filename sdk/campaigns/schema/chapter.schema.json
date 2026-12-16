@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Campaign chapter v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "map", "units", "victory", "defeat", "events"],
+  "properties": {
+    "name": {"$ref": "common.schema.json#/definitions/text"},
+    "map": {
+      "description": "Terrain IDs in rows. The top left cell is (0, 0).",
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "array", "minItems": 1,
+        "items": {"$ref": "common.schema.json#/definitions/id"}
+      }
+    },
+    "units": {
+      "description": "Initial placements. Each ID is local to this chapter.",
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "character", "side", "x", "y", "items"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/definitions/id"},
+          "character": {"$ref": "common.schema.json#/definitions/id"},
+          "side": {"enum": ["player", "enemy", "ally", "other"]},
+          "x": {"$ref": "common.schema.json#/definitions/natural"},
+          "y": {"$ref": "common.schema.json#/definitions/natural"},
+          "items": {"type": "array", "items": {"$ref": "common.schema.json#/definitions/id"}}
+        }
+      }
+    },
+    "victory": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind"], "properties": {"kind": {"const": "rout"}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "unit", "x", "y"],
+          "properties": {
+            "kind": {"const": "reach"},
+            "unit": {"$ref": "common.schema.json#/definitions/id"},
+            "x": {"$ref": "common.schema.json#/definitions/natural"},
+            "y": {"$ref": "common.schema.json#/definitions/natural"}
+          }
+        }
+      ]
+    },
+    "defeat": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "unit"],
+      "properties": {
+        "kind": {"const": "unit_lost"},
+        "unit": {"$ref": "common.schema.json#/definitions/id"}
+      }
+    },
+    "events": {
+      "description": "Dialogue lines in order. The speaker is a character ID.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["on", "speaker", "text"],
+        "properties": {
+          "on": {"enum": ["start", "victory", "defeat"]},
+          "speaker": {"$ref": "common.schema.json#/definitions/id"},
+          "text": {"$ref": "common.schema.json#/definitions/text"}
+        }
+      }
+    }
+  }
+}

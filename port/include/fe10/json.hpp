@@ -52,13 +52,17 @@ struct Value {
     }
 };
 
+// Integer-only documents must reject a fractional literal before it can round
+// to an integer in the conversion to double. Mod manifests use full JSON numbers.
+enum class NumberSyntax { Json, IntegerOnly };
+
 namespace detail {
 
 constexpr int kMaxDepth = 64;
 
 class Parser {
 public:
-    explicit Parser(std::string_view text) : s_(text) {}
+    Parser(std::string_view text, NumberSyntax numbers) : s_(text), numbers_(numbers) {}
 
     bool run(Value& out) {
         if (s_.size() >= 3 && static_cast<unsigned char>(s_[0]) == 0xEF &&
@@ -76,6 +80,7 @@ public:
 
 private:
     std::string_view s_;
+    NumberSyntax numbers_;
     size_t pos_ = 0;
     size_t errPos_ = 0;
     std::string err_;
@@ -174,6 +179,9 @@ private:
         } else {
             return fail("invalid number");
         }
+        if (numbers_ == NumberSyntax::IntegerOnly && !at_end() &&
+            (s_[pos_] == '.' || s_[pos_] == 'e' || s_[pos_] == 'E'))
+            return fail("expected an integer literal");
         if (!at_end() && s_[pos_] == '.') {
             ++pos_;
             if (at_end() || s_[pos_] < '0' || s_[pos_] > '9') return fail("invalid number");
@@ -386,8 +394,9 @@ inline void dump_value(std::string& out, const Value& v, int indent) {
 } // namespace detail
 
 // Strict RFC 8259 parse of a complete document. Leading UTF-8 BOM is skipped.
-inline std::optional<Value> parse(std::string_view text, std::string* error = nullptr) {
-    detail::Parser parser(text);
+inline std::optional<Value> parse(std::string_view text, std::string* error = nullptr,
+                                  NumberSyntax numbers = NumberSyntax::Json) {
+    detail::Parser parser(text, numbers);
     Value value;
     if (!parser.run(value)) {
         if (error) *error = parser.message();
