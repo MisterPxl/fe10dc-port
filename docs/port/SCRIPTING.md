@@ -8,7 +8,7 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
 `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`); all 1.0 except `fe10.data`
-1.2 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
+1.2 and `fe10.units` 1.4) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
 not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
@@ -582,6 +582,15 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 | `units.set(unit: number, field: UnitWritable, value: number)` | Writes one byte of an occupied slot: `hp`, `exp` or `gain_*`. Present only when the service is 1.1 or later. |
 | `units.set_item_uses(unit: number, slot: number, uses: number)` | Sets the uses of an inventory slot that holds an item. Present only when the service is 1.2 or later. |
 | `units.stats(unit: number): UnitStats?` | The unit's current stats as a new table, or `nil`. Present only when the service is 1.3 or later. |
+| `units.give_item(unit, iid, uses?): number?` | Gives an item; returns its stored slot, `nil` when the inventory is full. 1.4 or later, as every function below. |
+| `units.take_item(unit, slot)` | Removes the item of a stored slot; later items move up. |
+| `units.equip(unit, slot): number?` | Equips a weapon, staff or accessory; returns its slot afterwards, `nil` when the unit cannot use it. |
+| `units.skills(unit): { UnitSkill }?` | The skill list `{ slot, sid, kind, flags, capacity, visible }`, or `nil` for an empty slot. |
+| `units.skill_capacity(unit): (number?, number?)` | Capacity and the part used, or `nil`. |
+| `units.add_skill(unit, sid): (boolean, string?)` | Adds a skill; `false` and a reason when a limit refuses it. |
+| `units.remove_skill(unit, sid): boolean` | Removes a skill; `false` when the unit does not have it. |
+| `units.supports(unit): { UnitSupport }?` | Support partners `{ index, pid, points, level }`, or `nil` for an empty slot. |
+| `units.set_support_points(unit, index, points)` | Writes the points (0 to 255) with one partner. |
 
 - A `Unit` has the numbers `side` (army ID, `-1` without one), `level`, `exp`, `hp`, `x`, `y`,
   `flags_hi`, `flags_lo` (the 64-bit unit flags, high word first) and `gain_hp`, `gain_str`,
@@ -618,7 +627,69 @@ Numbers are those of the game's unit array; an empty slot has no unit.
   person base + job base + unit gains capped at the job cap, computed from `FE10Data.cms` with
   `tools/formats/fe10data.py`. None of those units had item, aura or biorhythm bonuses, so that
   part of the computation is not compared.
-- The numbers change while the game runs. `get` is a snapshot.
+- **Items, skills and supports (1.4).** Evidence, offsets and the game functions used are in
+  [SERVICES.md](SERVICES.md#items-skills-and-supports-fe10units-14).
+  - **When.** `give_item`, `take_item`, `equip`, `add_skill` and `remove_skill` call game
+    code, so they only act while the player phase waits on its free map cursor: no battle,
+    command or map menu, move range, conversation or tutorial demonstration (the rule of the
+    rewind). At any other time they raise "not available for this mod". Wait for that state
+    in `host.on_update` (for instance after `game.on_turn`); never call them from a battle
+    hook. Reads and `set_support_points` work at any time.
+  - `give_item(unit, iid, uses?)` uses the game's own add path (the one of trades and the
+    promotion items): the item gets its maximum uses, or `uses` (0 to 255), goes to the first
+    free slot, and is equipped when it is a weapon the unit can use and nothing is equipped.
+    It returns that slot, or `nil` when all 7 slots are full. An unknown IID, a unit whose
+    person or job is not a record, or bad uses raise.
+  - `take_item(unit, slot)` removes the item and moves the later ones up (`fn_8012A80C`). An
+    empty slot raises. When the removed item was the equipped weapon, nothing is equipped
+    until the game or `equip` picks one.
+  - `equip(unit, slot)` first asks the game whether the unit can use the item (rank, class and
+    skill rules); if not it returns `nil` and changes nothing. A weapon or staff becomes the
+    only equipped one and the game moves it to slot 1, so the result is 1; an accessory keeps
+    its slot. An item that is neither raises.
+  - `skills(unit)`: `kind` 0 for the person's own skills and 1 for the class's in the
+    prologue (the status screen locks the class ones), 2 for added ones; `flags` 2 means it
+    costs no capacity (Edward's Wrath); `visible` skills are the ones the status screen lists,
+    at most six. `skill_capacity` is the game's own (class capacity, plus the laguz gauge
+    bonus).
+  - `add_skill(unit, sid)` adds the skill as a scroll or the base menu would (kind 2), unless
+    the unit has it, has no free slot of 18, would show a seventh skill, or would exceed its
+    capacity: then it returns `false` and the reason. The game's own learn conditions (class
+    or race restrictions of the skill) are **not** applied. `remove_skill` removes any skill,
+    class and person ones included. An unknown SID raises.
+  - `supports(unit)`: one entry per partner of the person's RelianceData, in its order (every
+    playable character of the prologue has the same 71 partners). `level` is the game's
+    `fn_8012E8BC`: 0 up to 50 points, 1 (C) up to 100, 2 (B) up to 150, 3 (A) above.
+    `set_support_points` writes one point byte and **calls no game function**: the support
+    conversations the game has recorded (other unit fields) are not changed, so the status
+    screen still lists no partner after Edward's points with Micaiah went to 120 (level B).
+  - Nothing else is refreshed after a write: a move or attack range already shown, a menu
+    already open. The game reads the inventory and skills again when it next needs them.
+  - Checked in the prologue (2026-12-17, Rev 0, `tools/port/script_checks/b1/check.sh`, modes
+    0 and 1): a Bronze Sword given with 7 uses and equipped moved to slot 1, Edward's next
+    forecast attack was 11 (Str 7 + might 3 + triangle 1) instead of 14 with his Iron Sword,
+    and his status screen showed it equipped at 7/50 and Atk 10; a Steel Sword (rank C) was
+    refused by `equip` with nothing changed; the removed Vulnerary was gone from the status
+    screen; Miracle appeared on the skills page with capacity 10/15; a Battle Save read by
+    `tools/formats/savegame.py` held the same items, skills and support points (120) as the
+    script, and so did the resumed session.
+
+```luau
+local units = require("fe10.units")
+local host = require("fe10.host")
+local done = false
+host.on_update(function()
+	if done then return end
+	local e = units.at(12, 13)        -- whoever stands there
+	if not e then return end
+	local ok, slot = pcall(units.give_item, e, "IID_BRONZESWORD", 10)
+	if not ok then return end         -- not the free cursor yet: try again next update
+	done = true
+	if slot then units.equip(e, slot) end
+	local added, why = units.add_skill(e, "SID_MIRACLE")
+	if not added then print("no Miracle: " .. tostring(why)) end
+end)
+```
 
 ### fe10.events
 
@@ -1072,15 +1143,16 @@ signed byte) raises an error and stops the mod.
 
 - Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
   `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
-  hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, changing or skipping
+  hooks, unit spawn and move, `.cmb` host builtins, changing or skipping
   events, random draws. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
-  `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses` and the `fe10.map` 1.1 writes
-  (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
+  `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses`, since `fe10.units` 1.4
+  items (give, take, equip), skills (add, remove) and support points, and the `fe10.map` 1.1
+  writes (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
   level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
-  missing: unit spawn, move, item and skill writes; battle formulas other than
+  missing: unit spawn and move; battle formulas other than
   those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
   host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
@@ -1108,6 +1180,13 @@ signed byte) raises an error and stops the mod.
   updates later, then 2 and, with `on_turn(2)`, 0 at the start of turn 2. Each time
   `game.state().phase` inside the callback equalled the argument. Phase 3 and 2 lasted four
   updates each with no unit of those sides on the map.
+- `fe10.units` 1.4 (items, skills, supports) was checked on one unit in the prologue only,
+  on the free player cursor, on Rev 0 and macOS. Not tried: base and preparations screens
+  (refused, since there is no free map cursor there), accessories with `equip`, laguz units
+  (gauge capacity), a full inventory or skill list in game, units of other armies, the
+  convoy, Rev 1, Windows. `set_support_points` does not create the support conversations the
+  game records elsewhere in the unit (bit sets at +0x2EC and +0x348 to +0x368), and the
+  game's learn conditions for skills are not applied by `add_skill`.
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.

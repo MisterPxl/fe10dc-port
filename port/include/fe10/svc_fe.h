@@ -76,6 +76,18 @@ typedef struct Fe10GameService {
    Numbers: side (army id, -1 without one), level, exp, hp, x, y, flags_hi, flags_lo (the
    unit's 64-bit flags, high word first), gain_hp .. gain_res. Strings: pid, jid.
    The inventory has 7 slots. */
+typedef struct Fe10UnitSkill {
+    const char* sid; /* valid while the tables are loaded */
+    int kind;        /* slot byte +4 (2 for skills added by scrolls, events and the base menu) */
+    int flags;       /* slot byte +5 (1: skill +0x20 is 0; 2: costs no capacity) */
+    int capacity;    /* skill +0x1E */
+    int visible;     /* skill +0x1F (counted in the limit of 6) */
+} Fe10UnitSkill;
+typedef struct Fe10UnitSupport {
+    const char* pid; /* the partner's person ID */
+    int points;      /* Unit +0x300 + index - 1 */
+    int level;       /* fn_8012E8BC: 0 none, 1 C, 2 B, 3 A */
+} Fe10UnitSupport;
 typedef struct Fe10UnitItem {
     const char* iid; /* valid while the tables are loaded */
     int uses;
@@ -103,7 +115,40 @@ typedef struct Fe10UnitsService {
        Pure reads, game thread only. Order: FE10_UNIT_STAT_* below. FE10_NOT_FOUND for an empty
        slot or a unit whose person or job is not a record of the tables. */
     Fe10Result (*stats)(int unit, int out[10]);
+    /* since 1.4 (items, skills, supports; docs/port/SCRIPTING.md "fe10.units"). The writes that
+       call game code need the free player-phase map cursor (no battle, menu, move range or
+       conversation): FE10_UNAVAILABLE otherwise. Game thread only.
+       give_item: the game's add path (fn_80110BFC + fn_8012A0F4, auto-equip when nothing is
+       equipped); uses -1 = the item's maximum, else 0..255. *slot = the stored slot 1..7.
+       FE10_ERROR when the inventory is full, FE10_INVALID_ARGUMENT for an unknown IID. */
+    Fe10Result (*give_item)(int unit, const char* iid, int uses, int* slot);
+    /* take_item: fn_8012A80C (clears the slot, compacts the inventory). */
+    Fe10Result (*take_item)(int unit, int slot);
+    /* equip: fn_8012A088 (weapon or staff: fn_80129CB8, accessory: fn_80129F40) after the game's
+       own usability check fn_8012ADC8. FE10_ERROR when the unit cannot equip it (nothing changed).
+       *now = the item's slot afterwards: the game moves an equipped weapon to slot 1 (fn_80129B20). */
+    Fe10Result (*equip)(int unit, int slot, int* now);
+    /* skill: list slot 1..18 as stored (Unit +0x12C). FE10_NOT_FOUND: empty slot. */
+    Fe10Result (*skill)(int unit, int slot, Fe10UnitSkill* out);
+    /* capacity fn_80127A90 (job +0xF7, laguz gauge bonus), used fn_8011B8A4 */
+    Fe10Result (*skill_capacity)(int unit, int* capacity, int* used);
+    /* add_skill: fn_8011AD1C(list, skill, 2, 0) then fn_8011A36C, as the skill scroll does, after
+       the checks of FE10_ADD_SKILL_*; FE10_ERROR with *reason set when one refuses. */
+    Fe10Result (*add_skill)(int unit, const char* sid, int* reason);
+    /* remove_skill: fn_8011B32C then fn_8011A36C, as the base skill menu does. FE10_NOT_FOUND
+       when the unit does not have it. */
+    Fe10Result (*remove_skill)(int unit, const char* sid);
+    /* support partners of the unit's person (RelianceData), -1 for an empty unit slot */
+    int (*support_count)(int unit);
+    /* support: partner index 1..support_count. FE10_NOT_FOUND past the end. */
+    Fe10Result (*support)(int unit, int index, Fe10UnitSupport* out);
+    /* set_support_points: the point byte Unit +0x300 + index - 1, integer 0..255 */
+    Fe10Result (*set_support_points)(int unit, int index, double points);
 } Fe10UnitsService;
+enum { /* add_skill reasons */
+    FE10_ADD_SKILL_OK, FE10_ADD_SKILL_ALREADY, FE10_ADD_SKILL_NO_SLOT, FE10_ADD_SKILL_CAPACITY,
+    FE10_ADD_SKILL_VISIBLE
+};
 enum {
     FE10_UNIT_STAT_HP_MAX, FE10_UNIT_STAT_STR, FE10_UNIT_STAT_MAG, FE10_UNIT_STAT_SKL,
     FE10_UNIT_STAT_SPD, FE10_UNIT_STAT_LCK, FE10_UNIT_STAT_DEF, FE10_UNIT_STAT_RES,

@@ -1,6 +1,7 @@
 // fe10.units bindings (docs/port/SCRIPTING.md).
 // Shared runtime internals: luau_internal.hpp.
 #include "luau_internal.hpp"
+#include "fe_units_logic.hpp"
 
 namespace fe10::luau {
 namespace {
@@ -113,6 +114,171 @@ int l_units_stats(lua_State* L) {
     }
     return 1;
 }
+
+/* ---------------------------------------------------------------- 1.4: items, skills, supports */
+int unit_arg(lua_State* L, int index) {
+    const double n = luaL_checknumber(L, index);
+    if (!(n >= 1 && n <= 2147483647.0) || n != std::floor(n)) luaL_argerror(L, index, "not a unit number");
+    return static_cast<int>(n);
+}
+int small_arg(lua_State* L, int index, const char* what) { // an integer slot or index, 0..1000
+    const double v = luaL_checknumber(L, index);
+    if (!(v >= 0 && v <= 1000) || v != std::floor(v)) luaL_argerror(L, index, what);
+    return static_cast<int>(v);
+}
+
+// give_item(unit, iid, uses?) -> slot, or nil when the inventory is full
+int l_units_give_item(lua_State* L) {
+    const int n = unit_arg(L, 1);
+    const char* iid = check_text(L, 2);
+    int uses = -1;
+    if (!lua_isnoneornil(L, 3)) {
+        const double v = luaL_checknumber(L, 3);
+        if (!(v >= 0 && v <= 255) || v != std::floor(v)) luaL_argerror(L, 3, "uses must be an integer 0..255");
+        uses = static_cast<int>(v);
+    }
+    int slot = 0;
+    const Fe10Result result = vm_of(L)->units->give_item(n, iid, uses, &slot);
+    if (result == FE10_ERROR) {
+        lua_pushnil(L);
+        return 1;
+    }
+    if (result != FE10_OK) raise(L, result, "units.give_item");
+    lua_pushnumber(L, slot);
+    return 1;
+}
+
+int l_units_take_item(lua_State* L) {
+    const int n = unit_arg(L, 1), slot = small_arg(L, 2, "not an inventory slot");
+    const Fe10Result result = vm_of(L)->units->take_item(n, slot);
+    if (result != FE10_OK) raise(L, result, "units.take_item");
+    return 0;
+}
+
+// equip(unit, slot) -> the item's slot afterwards (1 for a weapon), or nil when the unit cannot use it
+int l_units_equip(lua_State* L) {
+    const int n = unit_arg(L, 1), slot = small_arg(L, 2, "not an inventory slot");
+    int now = 0;
+    const Fe10Result result = vm_of(L)->units->equip(n, slot, &now);
+    if (result != FE10_OK && result != FE10_ERROR) raise(L, result, "units.equip");
+    return push_number_or_nil(L, result == FE10_OK ? now : 0, 0);
+}
+
+// skills(unit) -> { {slot, sid, kind, flags, capacity, visible}, ... }, or nil for an empty unit slot
+int l_units_skills(lua_State* L) {
+    const Fe10UnitsService* units = vm_of(L)->units;
+    const int n = unit_arg(L, 1);
+    double level = 0;
+    if (units->number(n, "level", &level) != FE10_OK) {
+        lua_pushnil(L);
+        return 1;
+    }
+    std::vector<std::pair<int, Fe10UnitSkill>> list;
+    for (int slot = 1; slot <= 18; ++slot) {
+        Fe10UnitSkill skill{};
+        if (units->skill(n, slot, &skill) == FE10_OK && skill.sid) list.emplace_back(slot, skill);
+    }
+    std::vector<std::string> sids;
+    for (const auto& entry : list) sids.emplace_back(entry.second.sid);
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); ++i) {
+        const Fe10UnitSkill& skill = list[i].second;
+        lua_createtable(L, 0, 6);
+        lua_pushnumber(L, list[i].first);
+        lua_setfield(L, -2, "slot");
+        lua_pushlstring(L, sids[i].data(), sids[i].size());
+        lua_setfield(L, -2, "sid");
+        lua_pushnumber(L, skill.kind);
+        lua_setfield(L, -2, "kind");
+        lua_pushnumber(L, skill.flags);
+        lua_setfield(L, -2, "flags");
+        lua_pushnumber(L, skill.capacity);
+        lua_setfield(L, -2, "capacity");
+        lua_pushboolean(L, skill.visible != 0);
+        lua_setfield(L, -2, "visible");
+        lua_rawseti(L, -2, static_cast<int>(i + 1));
+    }
+    return 1;
+}
+
+// skill_capacity(unit) -> capacity, used; or nil
+int l_units_skill_capacity(lua_State* L) {
+    int capacity = 0, used = 0;
+    if (vm_of(L)->units->skill_capacity(unit_arg(L, 1), &capacity, &used) != FE10_OK) {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushnumber(L, capacity);
+    lua_pushnumber(L, used);
+    return 2;
+}
+
+// add_skill(unit, sid) -> true, or false and the reason
+int l_units_add_skill(lua_State* L) {
+    const int n = unit_arg(L, 1);
+    const char* sid = check_text(L, 2);
+    int reason = 0;
+    const Fe10Result result = vm_of(L)->units->add_skill(n, sid, &reason);
+    if (result == FE10_ERROR && reason) {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, fe10::fe::units_logic::add_skill_reason(reason));
+        return 2;
+    }
+    if (result != FE10_OK) raise(L, result, "units.add_skill");
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// remove_skill(unit, sid) -> true, or false when the unit does not have it
+int l_units_remove_skill(lua_State* L) {
+    const int n = unit_arg(L, 1);
+    const char* sid = check_text(L, 2);
+    const Fe10Result result = vm_of(L)->units->remove_skill(n, sid);
+    if (result != FE10_OK && result != FE10_NOT_FOUND) raise(L, result, "units.remove_skill");
+    lua_pushboolean(L, result == FE10_OK);
+    return 1;
+}
+
+// supports(unit) -> { {index, pid, points, level}, ... }, or nil for an empty unit slot
+int l_units_supports(lua_State* L) {
+    const Fe10UnitsService* units = vm_of(L)->units;
+    const int n = unit_arg(L, 1);
+    const int count = units->support_count(n);
+    if (count < 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    std::vector<std::pair<std::string, Fe10UnitSupport>> list;
+    for (int i = 1; i <= count; ++i) {
+        Fe10UnitSupport support{};
+        if (units->support(n, i, &support) != FE10_OK) break;
+        list.emplace_back(support.pid ? support.pid : "", support);
+    }
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); ++i) {
+        lua_createtable(L, 0, 4);
+        lua_pushnumber(L, static_cast<double>(i + 1));
+        lua_setfield(L, -2, "index");
+        if (!list[i].first.empty()) {
+            lua_pushlstring(L, list[i].first.data(), list[i].first.size());
+            lua_setfield(L, -2, "pid");
+        }
+        lua_pushnumber(L, list[i].second.points);
+        lua_setfield(L, -2, "points");
+        lua_pushnumber(L, list[i].second.level);
+        lua_setfield(L, -2, "level");
+        lua_rawseti(L, -2, static_cast<int>(i + 1));
+    }
+    return 1;
+}
+
+int l_units_set_support_points(lua_State* L) {
+    const int n = unit_arg(L, 1), index = small_arg(L, 2, "not a support index");
+    const double points = luaL_checknumber(L, 3);
+    const Fe10Result result = vm_of(L)->units->set_support_points(n, index, points);
+    if (result != FE10_OK) raise(L, result, "units.set_support_points");
+    return 0;
+}
 } // namespace
 
 // The fe10.units module, added to the modules table on top of the stack.
@@ -127,6 +293,18 @@ void install_units(Vm& vm) {
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set_item_uses))
         add_function(L, "set_item_uses", l_units_set_item_uses);
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, stats)) add_function(L, "stats", l_units_stats);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, give_item)) add_function(L, "give_item", l_units_give_item);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, take_item)) add_function(L, "take_item", l_units_take_item);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, equip)) add_function(L, "equip", l_units_equip);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, skill)) add_function(L, "skills", l_units_skills);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, skill_capacity))
+        add_function(L, "skill_capacity", l_units_skill_capacity);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, add_skill)) add_function(L, "add_skill", l_units_add_skill);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, remove_skill))
+        add_function(L, "remove_skill", l_units_remove_skill);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, support)) add_function(L, "supports", l_units_supports);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set_support_points))
+        add_function(L, "set_support_points", l_units_set_support_points);
     end_module(L, "fe10.units");
 }
 } // namespace fe10::luau

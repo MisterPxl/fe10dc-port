@@ -1,5 +1,33 @@
 // fe10.units: the unit array (fe10/svc_fe.h). Shared helpers: fe_common.hpp.
 #include "fe_common.hpp"
+#include "fe_units_logic.hpp"
+
+// Game code and data used by the 1.4 functions (lot B1, docs/port/SCRIPTING.md "fe10.units").
+// Declared here rather than in fe_common.hpp: other lots declare some of the same symbols.
+extern "C" {
+extern uint32_t lbl_804CB7A8; // skill count (rP fn_80109B18)
+extern uint8_t* lbl_804CB7AC; // skills, 0x2C bytes each, file form (big-endian pointers)
+extern uint8_t* lbl_804CB808; // RelianceParam: +0..+2 the C/B/A point thresholds (fn_8012E8BC)
+extern uint8_t lbl_803D9A58[]; // process pool: 0x100 x 0xB0, script address at +0, cursor at +4
+extern uint32_t lbl_804CB700;  // map flags; 0x400 = a move range is shown
+extern uint8_t lbl_804181AC[]; // talk state; +0 its process (0 = no conversation)
+extern uint8_t* lbl_804CB618;  // state of a tutorial demonstration map (non-null while one runs)
+void* fn_80111B34(void* inv);             // Inv constructor (clears)
+int fn_80110BFC(void* inv, const char* iid); // Inv = item by IID with its maximum uses
+void* fn_80111C24(void* inv, int del);    // Inv destructor (clears; frees when del > 0)
+int fn_8012A0F4(void* unit, void* inv);   // add a copy to the first free slot, auto-equip
+void fn_8012A80C(void* unit, int8_t slot); // clear a slot, compact the inventory
+void fn_8012A088(void* unit, int slot);   // equip a weapon (fn_80129CB8) or an accessory (fn_80129F40)
+int fn_8012ADC8(void* unit, void* item);  // the unit can use the item (ranks, skills, classes)
+int8_t fn_80127520(void* unit);          // slot index of the equipped weapon, -1 = none
+uint32_t fn_80127A90(void* unit);         // skill capacity
+int fn_8011B8A4(void* list);              // capacity used by a skill list
+uint8_t fn_8011AB30(void* list);          // skills with +0x1F set
+void fn_8011AD1C(void* list, void* skill, uint8_t kind, uint8_t flags); // add (no free-slot check)
+void fn_8011B32C(void* list, void* skill); // remove
+void fn_8011A36C(void* list);              // sort the list
+int fn_8012E8BC(void* unit, int index);    // support level from points
+}
 
 namespace fe10::fe {
 namespace {
@@ -123,9 +151,249 @@ Fe10Result units_stats(int n, int out[FE10_UNIT_STAT_COUNT]) {
     out[FE10_UNIT_STAT_CON] = fn_8012401C(unit);
     return FE10_OK;
 }
+
+/* ---------------------------------------------------------------- 1.4: items, skills, supports */
+namespace ul = units_logic;
+constexpr int skillOff = 0x12C, skillSize = 0x2C, supOff = 0x300;
+constexpr uint8_t equippedBit = 0x80; // Inv +5, `equipped` of rH unit.h (top bit on the Wii)
+
+inline uint32_t be32at(const uint8_t* p) {
+    return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+}
+
+// A unit the game's functions may be given: an occupied slot whose person and job are records
+// of the tables (they dereference both).
+uint8_t* game_unit(int n) {
+    const uint8_t* u = unit_rec(n);
+    if (!u || !id_of(FE10_DATA_PERSON, u32at(u + 0xEC)) || !id_of(FE10_DATA_JOB, u32at(u + 0xF0))) return nullptr;
+    return const_cast<uint8_t*>(u);
+}
+
+// The rule of rewind.cpp (blockReason): the player phase waits on its free map cursor
+// (E_BMapPlph after the yield of label 1), with no move range, conversation, tutorial
+// demonstration, battle, map menu, move-limit view, command plate or second main sequence.
+const uint8_t* proc_find(uint32_t script) {
+    for (int i = 0; i < 0x100; i++) {
+        const uint8_t* p = lbl_803D9A58 + i * 0xB0;
+        if (u32at(p) == script) return p;
+    }
+    return nullptr;
+}
+bool free_cursor() {
+    if (lbl_803CAB38[0x11] != 0) return false;
+    const uint8_t* p = proc_find(0x8037DB60); // E_BMapPlph
+    if (!p || u32at(p + 4) - u32at(p) != 0x2C) return false;
+    if ((lbl_804CB700 & 0x400) || u32at(lbl_804181AC) || lbl_804CB618) return false;
+    static const uint32_t busy[] = {0x8037AF80, 0x8037A1E8, 0x803863E8, 0x80379448, 0x8038224C};
+    for (uint32_t b : busy)
+        if (proc_find(b)) return false;
+    return true;
+}
+
+// The item record of an IID, or null (compares the ID field, as fe10.data find does).
+const uint8_t* item_rec(const char* iid) {
+    const int i = gData.find(FE10_DATA_ITEM, iid);
+    Table* t = build(FE10_DATA_ITEM);
+    return i > 0 && t ? record(live(FE10_DATA_ITEM), *t, i) : nullptr;
+}
+
+// The skill record a slot word or a pointer points at (record boundary of the skill array), or null.
+const uint8_t* skill_at(uint32_t wii) {
+    if (!lbl_804CB7AC || !lbl_804CB7A8 || lbl_804CB7A8 > 0x1000 || !wii) return nullptr;
+    const uintptr_t a = fe10_win + wii, b = reinterpret_cast<uintptr_t>(lbl_804CB7AC);
+    if (a < b || a >= b + size_t(lbl_804CB7A8) * skillSize || (a - b) % skillSize) return nullptr;
+    return reinterpret_cast<const uint8_t*>(a);
+}
+const char* skill_id(const uint8_t* s) { return text_at(be32at(s)); }
+const uint8_t* skill_rec(const char* sid) {
+    if (!sid || !lbl_804CB7AC || lbl_804CB7A8 > 0x1000) return nullptr;
+    const size_t length = strlen(sid);
+    if (length < 1 || length > 64) return nullptr;
+    for (uint32_t i = 0; i < lbl_804CB7A8; i++) {
+        const uint8_t* s = lbl_804CB7AC + size_t(i) * skillSize;
+        const char* id = skill_id(s);
+        if (id && !strcmp(id, sid)) return s;
+    }
+    return nullptr;
+}
+// Every non-empty slot of the unit's list points at a skill record (the game's list functions
+// dereference them all).
+bool skills_valid(const uint8_t* u) {
+    for (int k = 0; k < ul::skillSlots; k++) {
+        const uint32_t w = u32at(u + skillOff + 8 * k);
+        if (w && !skill_at(w)) return false;
+    }
+    return true;
+}
+bool has_skill(const uint8_t* u, const uint8_t* s) {
+    for (int k = 0; k < ul::skillSlots; k++)
+        if (skill_at(u32at(u + skillOff + 8 * k)) == s) return true;
+    return false;
+}
+
+Fe10Result units_give_item(int n, const char* iid, int uses, int* slot) {
+    if (!iid || !ul::give_uses_ok(uses)) return FE10_INVALID_ARGUMENT;
+    uint8_t* u = game_unit(n);
+    const uint8_t* rec = item_rec(iid);
+    if (!u || !rec) return FE10_INVALID_ARGUMENT;
+    int empty = -1;
+    for (int k = 0; k < ul::invSlots && empty < 0; k++)
+        if (!u32at(u + invOff + k * invSize)) empty = k;
+    if (empty < 0) return FE10_ERROR;
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    // The record's own ID text: the game resolves it through its name registry (fn_8010B228).
+    const char* id = text_at(u32at(rec));
+    alignas(8) uint8_t t[invSize];
+    fn_80111B34(t);
+    if (!id || !fn_80110BFC(t, id) || fe10_win + u32at(t) != reinterpret_cast<uintptr_t>(rec)) {
+        fn_80111C24(t, -1);
+        return FE10_INVALID_ARGUMENT;
+    }
+    if (uses >= 0) t[4] = static_cast<uint8_t>(uses);
+    const int added = fn_8012A0F4(u, t);
+    fn_80111C24(t, -1);
+    if (!added) return FE10_ERROR;
+    if (slot) *slot = empty + 1;
+    return FE10_OK;
+}
+
+Fe10Result units_take_item(int n, int slot) {
+    if (slot < 1 || slot > ul::invSlots) return FE10_INVALID_ARGUMENT;
+    uint8_t* u = game_unit(n);
+    if (!u || !id_of(FE10_DATA_ITEM, u32at(u + invOff + (slot - 1) * invSize))) return FE10_INVALID_ARGUMENT;
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    fn_8012A80C(u, static_cast<int8_t>(slot - 1));
+    return FE10_OK;
+}
+
+Fe10Result units_equip(int n, int slot, int* now) {
+    if (slot < 1 || slot > ul::invSlots) return FE10_INVALID_ARGUMENT;
+    uint8_t* u = game_unit(n);
+    if (!u) return FE10_INVALID_ARGUMENT;
+    uint8_t* s = u + invOff + (slot - 1) * invSize;
+    if (!id_of(FE10_DATA_ITEM, u32at(s))) return FE10_INVALID_ARGUMENT;
+    uint8_t* item = reinterpret_cast<uint8_t*>(fe10_win + u32at(s));
+    const ul::EquipKind kind = ul::equip_kind(u32at(item + 0x3C));
+    if (kind == ul::NotEquippable) return FE10_INVALID_ARGUMENT;
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    // fn_80129CB8 with an index unequips every weapon before its own check: check first.
+    if (!fn_8012ADC8(u, item)) return FE10_ERROR;
+    fn_8012A088(u, slot - 1);
+    // A weapon is moved to the first slot (fn_80129B20); an accessory stays where it was.
+    const int at = kind == ul::Weapon ? fn_80127520(u) + 1 : slot;
+    if (at < 1 || at > ul::invSlots) return FE10_ERROR;
+    const uint8_t* e = u + invOff + (at - 1) * invSize;
+    if (fe10_win + u32at(e) != reinterpret_cast<uintptr_t>(item) || !(e[5] & equippedBit)) return FE10_ERROR;
+    if (now) *now = at;
+    return FE10_OK;
+}
+
+Fe10Result units_skill(int n, int slot, Fe10UnitSkill* out) {
+    if (!out || slot < 1 || slot > ul::skillSlots) return FE10_INVALID_ARGUMENT;
+    const uint8_t* u = unit_rec(n);
+    if (!u) return FE10_NOT_FOUND;
+    const uint8_t* e = u + skillOff + 8 * (slot - 1);
+    const uint8_t* s = skill_at(u32at(e));
+    const char* sid = s ? skill_id(s) : nullptr;
+    if (!sid) return FE10_NOT_FOUND;
+    out->sid = sid;
+    out->kind = e[4];
+    out->flags = e[5];
+    out->capacity = s[0x1E];
+    out->visible = s[0x1F];
+    return FE10_OK;
+}
+
+Fe10Result units_skill_capacity(int n, int* capacity, int* used) {
+    if (!capacity || !used) return FE10_INVALID_ARGUMENT;
+    uint8_t* u = game_unit(n);
+    if (!u || !skills_valid(u)) return FE10_NOT_FOUND;
+    *capacity = static_cast<int>(fn_80127A90(u));
+    *used = fn_8011B8A4(u + skillOff);
+    return FE10_OK;
+}
+
+Fe10Result units_add_skill(int n, const char* sid, int* reason) {
+    int why = ul::Added;
+    if (reason) *reason = why;
+    uint8_t* u = game_unit(n);
+    const uint8_t* s = skill_rec(sid);
+    if (!u || !s || !skills_valid(u)) return FE10_INVALID_ARGUMENT;
+    bool freeSlot = false;
+    for (int k = 0; k < ul::skillSlots && !freeSlot; k++) freeSlot = !u32at(u + skillOff + 8 * k);
+    why = ul::add_skill_check(has_skill(u, s), freeSlot, fn_8011AB30(u + skillOff), s[0x1F] != 0,
+                              fn_8011B8A4(u + skillOff), static_cast<int>(fn_80127A90(u)), s[0x1E]);
+    if (why != ul::Added) {
+        if (reason) *reason = why;
+        return FE10_ERROR;
+    }
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    fn_8011AD1C(u + skillOff, const_cast<uint8_t*>(s), 2, 0);
+    fn_8011A36C(u + skillOff);
+    return has_skill(u, s) ? FE10_OK : FE10_ERROR;
+}
+
+Fe10Result units_remove_skill(int n, const char* sid) {
+    uint8_t* u = game_unit(n);
+    const uint8_t* s = skill_rec(sid);
+    if (!u || !s || !skills_valid(u)) return FE10_INVALID_ARGUMENT;
+    if (!has_skill(u, s)) return FE10_NOT_FOUND;
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    fn_8011B32C(u + skillOff, const_cast<uint8_t*>(s));
+    fn_8011A36C(u + skillOff);
+    return has_skill(u, s) ? FE10_ERROR : FE10_OK;
+}
+
+// The person's RelianceData record (person +0xDC, file form: big-endian), if it is readable.
+const uint8_t* reliance(const uint8_t* u, int* count) {
+    const uint32_t person = u32at(u + 0xEC);
+    if (!id_of(FE10_DATA_PERSON, person)) return nullptr;
+    const uint32_t d = u32at(reinterpret_cast<const uint8_t*>(fe10_win + person) + 0xDC);
+    if (!d || room_at(d) < 8) {
+        if (count) *count = 0;
+        return nullptr;
+    }
+    const uint8_t* r = reinterpret_cast<const uint8_t*>(fe10_win + d);
+    const int c = ul::support_count(be32at(r + 4));
+    if (room_at(d) < 8u + 8u * c) return nullptr;
+    if (count) *count = c;
+    return r;
+}
+
+int units_support_count(int n) {
+    const uint8_t* u = unit_rec(n);
+    if (!u || !id_of(FE10_DATA_PERSON, u32at(u + 0xEC))) return -1;
+    int c = 0;
+    reliance(u, &c);
+    return c;
+}
+
+Fe10Result units_support(int n, int index, Fe10UnitSupport* out) {
+    if (!out || index < 1 || index > ul::supportMax) return FE10_INVALID_ARGUMENT;
+    uint8_t* u = game_unit(n);
+    if (!u) return FE10_NOT_FOUND;
+    int c = 0;
+    const uint8_t* r = reliance(u, &c);
+    if (!r || index > c) return FE10_NOT_FOUND;
+    out->pid = id_of(FE10_DATA_PERSON, be32at(r + 8 + 8 * (index - 1)));
+    out->points = u[supOff + index - 1];
+    out->level = lbl_804CB808 ? fn_8012E8BC(u, index - 1) : -1;
+    return FE10_OK;
+}
+
+Fe10Result units_set_support_points(int n, int index, double points) {
+    if (index < 1 || index > ul::supportMax || !ul::whole_in(points, 0, 255)) return FE10_INVALID_ARGUMENT;
+    uint8_t* u = game_unit(n);
+    int c = 0;
+    if (!u || !reliance(u, &c) || index > c) return FE10_INVALID_ARGUMENT;
+    u[supOff + index - 1] = static_cast<uint8_t>(static_cast<int>(points));
+    return FE10_OK;
+}
 } // namespace
 
-Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 3), units_count, units_fields,
+Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 4), units_count, units_fields,
                            units_string_fields, units_number, units_string, units_item, map_unit, units_set,
-                           units_set_item_uses, units_stats};
+                           units_set_item_uses, units_stats, units_give_item, units_take_item, units_equip,
+                           units_skill, units_skill_capacity, units_add_skill, units_remove_skill,
+                           units_support_count, units_support, units_set_support_points};
 } // namespace fe10::fe

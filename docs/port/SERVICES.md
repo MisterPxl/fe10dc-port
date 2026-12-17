@@ -193,7 +193,7 @@ A user that asked for minor 0 (`fe10_service_find(id, 1, 0)`, as `luau_runtime.c
 the service, and the provider's `size` says whether `set` is there. `install_modules` adds
 `units.set` to the Luau module only when
 `FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)` is true, so a script on a provider older
-than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats` (`gUnits` is now registered as 1.3, bound as `units.stats` only under its `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set` (1.2 appends nothing: it marks the extra table numbers of lot A1); both
+than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats`, 1.4 the item, skill and support functions (`gUnits` is now registered as 1.4; each Luau function is bound only under its own `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set` (1.2 appends nothing: it marks the extra table numbers of lot A1); both
 are bound only under their own `FE10_SERVICE_HAS` check. `fe10.map` 1.1 appended thirteen fields
 (`set_terrain` to `dispos`), each bound under its own check. Never call a field newer than the
 minor you asked for without that check.
@@ -307,6 +307,72 @@ from the script thread with a host string whose address is above 4 GiB (the func
 smaller values as Wii addresses; the code refuses them). Every pointer from game memory is
 checked against MEM1/MEM2 and a record bound (`maxRecords`, `maxPartners`). The terrain count (199) and the triangle count
 (27) are the game's loop bounds; the others come from the file's header word. Rev 1 was not run.
+## Items, skills and supports (`fe10.units` 1.4)
+
+Lot B1 of [DOMAIN_SERVICES_PLAN.md](DOMAIN_SERVICES_PLAN.md), in `fe_units.cpp` (pure checks in
+`fe_units_logic.hpp`, tested by `fe_units_tests.cpp`). Evidence is the decompiled source named
+below and the in-game check `tools/port/script_checks/b1/check.sh` (prologue, Rev 0, macOS).
+
+**Layout (unit record, 0x3F0 bytes; rH `unit.h`).**
+- Inventory: 7 entries of 0x28 bytes at +0x1BC: item (32-bit window offset of an item
+  record), uses at +4, a flag byte at +5 whose top bit (0x80) is `equipped` (MWCC allocates
+  bit-fields from the top bit; `fn_80110D38` clears every field). Bytes +6..+0x27 hold a forged
+  name and bonuses (`fn_801116B8.cpp`), not used here.
+- Skills: 18 entries of 8 bytes at +0x12C (`fn_8011ABCC.cpp`, `fn_8011B32C.cpp`; the battle copy
+  reads `x12c`): a 32-bit window offset of a SkillData record, a kind byte, a flag byte. Skill
+  records stay in file form (big-endian ID pointer at +0) in the array `lbl_804CB7AC`, 0x2C
+  bytes each, `lbl_804CB7A8` of them (rP `fn_80109B18`, `fn_8010B22C`). +0x1E is the capacity
+  cost (`fn_8011B8A4` sums it for entries without flag 2), +0x1F non-zero makes it a shown
+  skill (`fn_8011AB30` counts them; the skill scroll `fn_8004B03C` and the base menu
+  `fn_80204348` allow 6), +0x20 is the length of the first condition list (the slot
+  constructor sets flag 1 when it is 0). Capacity: `fn_80127A90` = job +0xF7 (`skill_capacity`
+  of `fe10data.py`), +15 or +50 with the laguz gauge.
+- Supports: the person's RelianceData record (person +0xDC, a window offset set by
+  `fn_801198C8`; the record stays big-endian: partner count at +4, then 8-byte entries whose
+  first word is the partner's person record). Points: one byte per partner at unit +0x300
+  (0x48 bytes, `fn_8012ECF8`), in the record's order. Level: `fn_8012E8BC` against the three
+  thresholds at `lbl_804CB808` (RelianceParam: 50, 100, 150 on the disc).
+
+**Game functions called** (only while `free_cursor()` holds, the rule of `rewind.cpp`
+`blockReason`: phase 0, `E_BMapPlph` at its free cursor, no move range, conversation, tutorial
+demonstration, `E_BattleSeq`, map menu, move-limit view, command plate or `E_BMainSeq2`;
+otherwise `FE10_UNAVAILABLE`):
+- give: `fn_80111B34` (temporary entry), `fn_80110BFC` (item by IID through the name registry,
+  maximum uses), then the uses, `fn_8012A0F4` (first free slot, auto-equip when nothing is
+  equipped; the add of trades `rT fn_80047164`, the convoy `fn_8004AD18` and `fn_8011E120`),
+  `fn_80111C24`. The registry's result must be the record `fe10.data` found for the IID.
+  `fn_8012A440`, the event builtin's add (`fn_80090138`), does the same with maximum uses.
+- take: `fn_8012A80C` (the event builtin `fn_80090198` and the discard path call it): clears
+  the slot and compacts (`fn_8012A850`). The equipped flag is not moved to another item.
+- equip: `fn_8012A088` (weapon or staff, item flags word +0x3C & 0x11: `fn_80129CB8`; accessory,
+  & 0x60: `fn_80129F40`). `fn_80129CB8` with an index clears every weapon's flag before its own
+  usability test, and the unit would be left with nothing equipped: the service calls the
+  same test, `fn_8012ADC8`, first. An equipped weapon is moved to slot 1 by `fn_80129B20`.
+- skills: `fn_8011AD1C(list, skill, 2, 0)` (the base menu's add, `rI fn_8021D17C`; 2 and 0
+  as the event builtin `fn_80091610` passes to `fn_8011AEA0`, the by-ID wrapper) and
+  `fn_8011B32C` (the base menu's remove), each followed by `fn_8011A36C` (sort, as the skill
+  scroll after an add and the base menu after a remove). The by-ID wrappers `fn_8011AEA0` /
+  `fn_8011B430` go through the name registry and were not used. Neither function checks for
+  a free slot: `fn_8011AD1C` writes through a null pointer when all 18 are taken, hence the
+  service's check.
+- reads: `fn_80127A90`, `fn_8011B8A4`, `fn_8011AB30`, `fn_8012E8BC`, `fn_80127520`.
+
+**Writes without game code.** `set_support_points` stores one byte. The support conversations
+the game records are separate (bit-set objects at +0x2EC and +0x348, +0x358, +0x368 that the
+save writes next to the points, `savegame.py` `bits_*`); the status screen's support list did not
+show Micaiah after Edward's points with her went to 120.
+
+**Not refreshed.** A move or attack range on screen, an open menu. Nothing else was needed in
+the check: the status screen, the forecast and the Battle Save read the new state.
+
+**Checked** (2026-12-17, Rev 0, macOS ARM64, `check.sh` modes 0 and 1, 17 and 33 PASS, 0 FAIL):
+capacity equals the job's `skill_capacity` in `fe10.data`; used capacity equals the listed
+costs; support levels follow the thresholds; the forecast attack equals Str + might of the
+equipped weapon + the triangle bonus of `fe10data.py`'s triangle table (14 with the Iron Sword,
+11 with the given Bronze Sword); the status screen (screenshots of check.sh) showed the given
+sword equipped with 7/50 uses, the Vulnerary gone and Miracle with capacity 10/15; the Battle
+Save read by `savegame.py` and the resumed session matched the script's items, skills and
+support points. Limits: see SCRIPTING.md "Open points".
 
 ## Exceptions and the build
 
