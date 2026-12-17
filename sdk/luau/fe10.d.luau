@@ -292,7 +292,37 @@ export type MapSize = {
 	h: number,
 }
 
---- The battle map. Read-only.
+--- An entry of the map object list (villages, opened doors and chests, terrain overrides...).
+export type MapObject = {
+	x: number,
+	y: number,
+	--- Object type: 0x11 terrain override, 0x21 door open, 0x22 roof open, 0x23 chest opened, others.
+	type: number,
+	ext: number,
+	--- The four type-specific bytes (data[1] is the terrain id of a type 0x11 override).
+	data: { number },
+}
+
+--- One unit record of a dispos placement group, as in the disc file.
+export type DisposUnit = {
+	serial: number,
+	flags: number,
+	pid: string?,
+	jid: string?,
+	--- Start tile.
+	x: number,
+	y: number,
+	--- End tile (the unit walks or warps there).
+	x_end: number,
+	y_end: number,
+	level: number,
+	--- 0 player, 1 enemy, 2 allied, 3 other.
+	army: number,
+	--- Item IDs as stored ("IID_HERB/D" keeps its suffix).
+	items: { string },
+}
+
+--- The battle map. Functions after `unit` exist only when the service is 1.1 or later.
 export type MapModule = {
 	--- The map size, 0 by 0 when no map is loaded.
 	size: () -> MapSize,
@@ -300,6 +330,32 @@ export type MapModule = {
 	terrain: (x: number, y: number) -> number?,
 	--- Number of the unit on a tile, or nil.
 	unit: (x: number, y: number) -> number?,
+	--- Overrides the terrain ID (0..198) of a tile through the game's own list, or removes the
+	--- override with nil. Tactical layer only: the 3D map does not change.
+	set_terrain: (x: number, y: number, id: number?) -> (),
+	--- The game's move and attack range of a unit as w * h bytes (x + y * w): bit 0 (1) the unit
+	--- can move there, bit 1 (2) it can attack there. nil for a unit not standing on the map.
+	range: (unit: number) -> buffer?,
+	--- The ranges of every unit of an army (default 1, the enemy) that stands on the map, ORed.
+	danger: (side: number?) -> buffer?,
+	--- Fog-of-war mode: 0 none, 1 and 2 fog, 3 darkened outside the play area. nil without a map.
+	fog: () -> number?,
+	--- Whether a tile is visible (not hidden by fog of war); nil outside the map.
+	visible: (x: number, y: number) -> boolean?,
+	--- Changes the fog-of-war mode (0..3) with the game's SetSight command.
+	set_fog: (mode: number) -> (),
+	--- The map object list, a new table.
+	objects: () -> { MapObject },
+	--- "open" or "closed" for a door object on the tile, nil without one.
+	door: (x: number, y: number) -> ("open" | "closed")?,
+	--- Opens or closes a door with the game's InstantDoorOpen / InstantDoorClose.
+	set_door: (x: number, y: number, open: boolean) -> (),
+	--- "open" or "closed" for an object the game's chest command accepts, nil without one.
+	chest: (x: number, y: number) -> ("open" | "closed")?,
+	--- Opens a chest (TBoxOpen, no item given) or marks it closed again.
+	set_chest: (x: number, y: number, open: boolean) -> (),
+	--- The units of a loaded placement group ("bmap0101_teki_h"), or nil.
+	dispos: (group: string) -> { DisposUnit }?,
 }
 
 --- The three 16-bit words of the game's random number generator.

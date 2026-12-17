@@ -654,10 +654,126 @@ ended 630 frames later after its dialogue; 8 begins and 8 ends, all paired.
 | `map.size(): { w: number, h: number }` | The size of the battle map, `0` by `0` when no map is loaded. |
 | `map.terrain(x: number, y: number): number?` | The terrain ID of a tile, or `nil` outside the map. |
 | `map.unit(x: number, y: number): number?` | The unit number on a tile, or `nil`. |
+| `map.set_terrain(x, y, id: number?)` | Overrides the terrain ID of a tile (0 to 198), or removes the override (`nil`). 1.1. |
+| `map.range(unit): buffer?` | The game's move and attack range of a unit, `w * h` bytes. 1.1. |
+| `map.danger(side: number?): buffer?` | The ranges of every unit of army `side` (default 1) on the map, ORed. 1.1. |
+| `map.fog(): number?` | The fog-of-war mode, `nil` without a map. 1.1. |
+| `map.visible(x, y): boolean?` | Whether fog of war leaves the tile visible; `nil` outside the map. 1.1. |
+| `map.set_fog(mode: number)` | Sets the fog-of-war mode 0 to 3 with the game's `SetSight`. 1.1. |
+| `map.objects(): { MapObject }` | The map object list: `{ x, y, type, ext, data }`. 1.1. |
+| `map.door(x, y)` / `map.chest(x, y)` | `"open"`, `"closed"`, or `nil` without such an object on the tile. 1.1. |
+| `map.set_door(x, y, open: boolean)` / `map.set_chest(x, y, open: boolean)` | Opens or closes it. 1.1. |
+| `map.dispos(group: string): { DisposUnit }?` | The units of a loaded placement group, or `nil`. 1.1. |
 
 Tiles are `x` from 0 to `w - 1` and `y` from 0 to `h - 1`. A coordinate that is not a whole
-number gives `nil`. Terrain IDs are the game's own; their meaning is in the format notes,
-not given by this module. The map cannot be written.
+number gives `nil` from the read functions and an argument error from the writes. Terrain IDs
+are the game's own (`TerrainData`, `tools/formats/fe10data.py --table terrain`). The functions
+marked 1.1 exist only when the service is 1.1 or later (`FE10_SERVICE_HAS`). All of them run on
+the game thread, from `on_update` or a watcher, on a loaded battle map; call them in the player
+phase, not from the battle hooks (`on_forecast`, `on_damage`, `on_exp`), which run inside the
+battle code. A refused write raises "map.<name>: invalid name, path, type or size" (bad
+argument, tile outside the map), "not available" (no map), "not found" (no door or chest object
+on the tile) or "I/O error" (the object list is full, the game's command failed).
+
+- **`set_terrain`** adds or changes an entry of type 0x11 in the game's map object list and
+  rebuilds the tactical grid, exactly as the event command `SetTerrData` does (rK
+  `fn_800DE8EC`, with the ID instead of a terrain name): the rebuild (`fn_801379F8`) lays the
+  map's panels, the closed roofs and then every type 0x11 entry on the terrain layer, and
+  recomputes the layers derived from it (stop and wall flags). Scope: the tactical layer only;
+  the 3D map and its textures do not change. Whether the terrain window then shows the new
+  ID's name was not checked (the game also has a separate name override, type 0x10,
+  `SetTerrName`). Because the entry lives in the object
+  list, it survives later rebuilds (an opened door, a script's own `SetTerrData`), it is written
+  to a Battle Save and the chapter's save, and the rewind restores the list. It is refused when
+  the list already holds 112 entries (the game's list has 128 and no bound check). IDs above
+  198 are refused: the map's cost table has 199 entries.
+- **`range`** calls the game's own range display for the unit (`fn_80067168`: move costs by
+  the flood fill `fn_80115764` with the unit's terrain costs and team blocks, then the attack
+  tiles of each usable weapon `fn_800673A0`), reads layer 6 (move) and layer 9 (attack), and
+  puts back every map byte those functions write (layers 6 to 9, the current-layer pointer,
+  the cost table and the flood-fill queues), so a range shown on screen is not disturbed. Bit
+  0 (1) of a byte is a tile the unit can move to, bit 1 (2) a tile it can attack. Read a tile
+  with `buffer.readu8(r, x + y * w)`. A unit that does not stand on the map's unit layer (not
+  deployed, dead, or hidden by fog) or whose person or job is not a table record gives `nil`.
+- **`danger(side)`** ORs the ranges of every unit of that army (0 to 3) standing on the map, so
+  with fog of war it covers only the enemies the player can see.
+- **Fog.** `fog()` is the byte the game sets from the map header (flags `& 0xC0000`,
+  `fn_8013A35C`): 0 none, 1 and 2 fog of war, 3 no fog but the outside of the play area
+  darkened (the prologue). `visible` reads layer 2 (`Map + 0x200D`), which `fn_80114D00` fills
+  with 1 within each player-side unit's sight in modes 1 and 2 and with 0xFF everywhere
+  otherwise; an enemy on a hidden tile gets unit flag 0x40 (`flags_lo`). `set_fog` calls
+  `SetSight` (`fn_800DC0A8`): it sets the mode, rebuilds the unit and visibility layers and
+  redraws the fog texture.
+- **Doors and chests.** A door is a model object that the game's door commands find on the tile
+  (`fn_80135800`, group flags 0x1000 without 0x10); it is open when the object list holds type
+  0x21 on that tile. `set_door` calls `InstantDoorOpen` / `InstantDoorClose` (`fn_800DD7C4` /
+  `fn_800DD940`), which move the leaf without animation and rebuild the terrain. A chest is an
+  object that `TBoxOpen` accepts (flags 0x200 without 0x410: animated props such as some
+  houses match too, so `chest` is not a list of real chests); it is opened when type 0x23 is
+  on the tile. `set_chest(x, y, true)` calls `TBoxOpen` (`fn_800DDDAC`: lid animation and the
+  mark, **no item is given**); `false` removes the mark and puts the lid back as the rewind
+  does, since the game has no command for it. Use the tile the chapter's own events use.
+- **`dispos(group)`** looks the group label up in the game's name registry (`fn_80077064`, the
+  lookup `DisposRank` and the loader use) and reads its records at the offsets of
+  `tools/formats/dispos.py`: `{ serial, flags, pid, jid, x, y, x_end, y_end, level, army,
+  items }`. A chapter's `dispos_n/h/c.bin` stay loaded, with every label, while its map runs
+  (14 groups in the prologue). An unknown or malformed name gives `nil`. Deployment writes are
+  not available.
+- **Turn and phase.** There is no map hook: `game.on_phase` already runs before the AI acts
+  (in the prologue, every enemy was still on its tile when `on_phase(1)` ran), so a script
+  can read `danger` or change the map there. Hooks inside the AI would duplicate it.
+- The first three functions only read. No visual is changed by `set_terrain`; the others
+  change what the game draws through its own commands.
+
+```lua
+local map = require("fe10.map")
+local units = require("fe10.units")
+local game = require("fe10.game")
+
+-- At each enemy phase, log how many tiles the visible enemies threaten.
+game.on_phase(function(phase)
+	if phase ~= 1 then return end
+	local d = map.danger(1)
+	if not d then return end
+	local n = 0
+	for i = 0, buffer.len(d) - 1 do
+		if bit32.band(buffer.readu8(d, i), 2) ~= 0 then n += 1 end
+	end
+	print("tiles in the danger zone: " .. n)
+end)
+
+-- Make one tile impassable for every movement type (TerrainData 131, barrels).
+map.set_terrain(11, 11, 131)
+```
+
+**Evidence (2026-12-17, macOS ARM64, Rev 0, prologue map `bmap0101` reached by scripted input,
+`tools/port/script_checks/c/check.sh`, 14 checks in mode 0 and 26 in mode 1, none failed).**
+- Terrain: the 960 tiles equalled `tools/formats/mapdata.py` (the roof layer, terrain names
+  resolved as `fn_8011D1E4` does); the main layer alone differs on 28 house tiles that closed
+  roofs overlay. Mode 1: `set_terrain(11, 11, 131)` turned the tile from 21 to 131 with a type
+  0x11 entry, every other tile unchanged; Edward's range went from 10 to 9 move tiles, the
+  game's blue range on screen had a hole on that tile, and the cursor put there with OK did not
+  move him (he moved there in mode 0). Removing the override gave 21 back. With ID 167 (the
+  "no entry" terrain of the tutorial borders) the map cursor itself cannot enter the tile.
+- Range and danger zone: Edward's 10 move tiles matched the blue tiles on screen (read twice,
+  the same); of his 4 attack-only tiles the screen marks the free one red (under an enemy) and
+  leaves the 3 barrel and crate tiles unmarked; `danger(1)` equalled the OR of the 4 enemies' ranges. At the
+  end of the enemy phase, each enemy stood on a move tile of the range read at `on_phase(1)`,
+  and the one player unit hit stood in `danger(1)` read then.
+- Fog: mode 3 read, as `mapdata.py` gives for `bmap0101`; 960 of 960 tiles visible. Mode 1,
+  turn 2: `set_fog(1)` left 32 visible tiles, exactly the union of radius-3 diamonds around the
+  2 player units; the 3 enemies on hidden tiles had flag 0x40 and the visible one did not; the
+  screenshot showed the darkened map with the hidden enemies gone. `set_fog(3)` gave 960
+  visible tiles and no flagged enemy.
+- `dispos`: 14 groups loaded, 41 units equal to `dispos.py` in every field read; unknown and
+  malformed names gave `nil`.
+- Doors and chests: no door object on this map, as `mapdata.py` gives (no mapdesc with flags
+  0x1000 and not 0x10); `set_door` and `set_chest` were refused on a tile without one. The
+  object list held 3 entries of type 0x12. **Not verified:** opening or closing a real door
+  or chest, and `door`/`chest` reading `"open"` (the prologue has neither; the first doors are
+  in `bmap0103`, the first treasure chest model in `bmap0103`/`bmap0105`).
+- Not run: Rev 1, Windows, a map with fog of war from its header, `set_terrain` across a
+  rewind or a Battle Save.
 
 ### fe10.rng
 
@@ -957,15 +1073,21 @@ signed byte) raises an error and stops the mod.
 - Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
   `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
   hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, changing or skipping
-  events, map writes, random draws. Units with `side = 1` have been seen in `units.get`.
+  events, random draws. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
-  `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
+  `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses` and the `fe10.map` 1.1 writes
+  (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
   level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
-  missing: unit spawn, move, item and skill writes; map writes; battle formulas other than
+  missing: unit spawn, move, item and skill writes; battle formulas other than
   those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
   host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
+- `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
+  doors and chests, and dispos groups (see `fe10.map`). Open: opening a real door or chest was
+  not run (the prologue has none); deployment writes; fog read on a map whose header has fog;
+  a terrain override across a rewind or a Battle Save; no hook was added for turns and phases
+  (`game.on_phase` runs before the AI).
 - Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
   to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on
   both sides instead of 10. After `units.set(unit, "exp", 99)`, the unit's next fight gave a

@@ -111,13 +111,47 @@ enum {
 };
 #define FE10_UNITS_SERVICE "fe10.units"
 
-/* ---- fe10.map 1.0: the battle map ----
+/* ---- fe10.map 1.1: the battle map (1.0 read-only; 1.1 adds writes and state) ----
    Tiles are x (0..w-1), y (0..h-1). Before a map is loaded the size is 0 x 0. */
+/* map object list entry (lbl_803CB770): 8 bytes {s8 x, s8 y, u8 type, s8 ext, u8 data[4]} */
+typedef struct Fe10MapObject { int x, y, type, ext; int data[4]; } Fe10MapObject;
+/* one unit record of a dispos group (docs/formats/maps_events.md, tools/formats/dispos.py) */
+typedef struct Fe10DisposUnit {
+    int serial, flags, x, y, x_end, y_end, level, army;
+    const char* pid;
+    const char* jid;
+    const char* items[7]; /* NULL = empty slot */
+} Fe10DisposUnit;
 typedef struct Fe10MapService {
     Fe10ServiceHeader header;
     void (*size)(int* w, int* h);
     int (*terrain)(int x, int y); /* terrain id, -1 outside the map */
     int (*unit)(int x, int y);    /* unit number, 0 = none */
+    /* ---- 1.1 (lot C of docs/port/DOMAIN_SERVICES_PLAN.md): writes and state, docs/port/SCRIPTING.md fe10.map.
+       Game thread only, on a loaded battle map; FE10_UNAVAILABLE without one. Grids are 64 x 64
+       bytes, x + y * 64, as the game's own layers. */
+    /* Terrain override of a tile through the game's own list (SetTerrData, trap type 0x11), then
+       the game rebuilds the tactical grid (fn_801379F8). id 0..198, or -1 to remove the override.
+       No visual change. */
+    Fe10Result (*set_terrain)(int x, int y, int id);
+    /* The game's move and attack range of a unit (fn_80067168, the range display), the map's
+       state restored after: bit 0 = the unit can move there, bit 1 = it can attack there. */
+    Fe10Result (*range)(int unit, uint8_t out[4096]);
+    /* range of every unit of army `side` (0..3) that stands on the map, ORed. */
+    Fe10Result (*danger)(int side, uint8_t out[4096]);
+    int (*fog)(void);             /* fog-of-war mode 0..3 (lbl_804CB830), -1 without a map */
+    int (*visible)(int x, int y); /* 1 visible, 0 hidden by fog, -1 outside the map */
+    Fe10Result (*set_fog)(int mode); /* the game's SetSight (fn_800DC0A8), mode 0..3 */
+    int (*object_count)(void);    /* entries of the map object list (lbl_803CB770) */
+    Fe10Result (*object)(int index, Fe10MapObject* out); /* entry 0..count-1 */
+    int (*door)(int x, int y);    /* -1 no door object on the tile, 0 closed, 1 open (type 0x21) */
+    Fe10Result (*set_door)(int x, int y, int open); /* InstantDoorOpen / InstantDoorClose */
+    int (*chest)(int x, int y);   /* -1 no chest object, 0 closed, 1 opened (type 0x23) */
+    Fe10Result (*set_chest)(int x, int y, int open); /* TBoxOpen; closing as the rewind does */
+    /* Unit `index` (0-based) of a loaded placement group ("bmap0101_teki_h"): returns the group's
+       unit count and fills `out` when index is in range; -1 when no such group is loaded. Strings
+       point into game memory and are valid during the call only. */
+    int (*dispos)(const char* group, int index, Fe10DisposUnit* out);
 } Fe10MapService;
 #define FE10_MAP_SERVICE "fe10.map"
 
