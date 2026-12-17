@@ -19,6 +19,12 @@ Coordinate systems (all verified, see the doc):
                   with h/2000 tiles, NEGATIVE = UP: y = -h / 2000 * U.
   engine world  : map space * root E4 = Rx(+270 deg) [* mirror * Ry * T];
                   for the port, map space is the useful frame.
+
+Runtime terrain grid (verified 2026-12-17, bmap0101, Rev 0, fe10.map 1.1 check): the game's
+tactical layer (lbl_803EC898 + 0x100D, row stride 64) is rebuilt by fn_801379F8 from the main
+panels, then the roof panels of closed roof objects, then the terrain overrides of the map
+object list (type 0x11, SetTerrData). At map start it equals terrain_grid("roof"), not "main"
+(28 house tiles differ in bmap0101). Header fow_mode is the game's lbl_804CB830 (3 in bmap0101).
 """
 import math
 import os

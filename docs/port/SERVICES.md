@@ -108,6 +108,26 @@ The `fe_*.cpp` files treat every address as possibly not ready or not valid:
   stores one byte, as `bot.cpp` does for test setups. It does not call the game, so values the
   game derives from it are not refreshed. Treat any new write the same way: one named field,
   a range, and a stated limit.
+- `fe10.map` 1.1 (`fe_map.cpp`, pure logic in `fe_map_logic.hpp`) is the first service that
+  calls game functions that write. Each is a function the game's own event commands or
+  displays call, on the game thread, and each call first checks a battle map is loaded (valid
+  size, `fn_8013B9A8` non-null) and the tile is inside it:
+  - terrain override: type 0x11 entry of the map object list `lbl_803CB770` (128 entries of 8
+    bytes, `fn_800661A0` adds without a bound check, so the service refuses at 112), then
+    `fn_801379F8(model, 0)`, as `SetTerrData` (rK `fn_800DE8EC`); IDs 0..198 (cost table
+    `Map + 0x15294`, 199 entries);
+  - range: `fn_80067168(unit)` for a unit on the unit layer whose person and job are records;
+    the bytes it writes (`Map + 0x0C`, `+0x708E..+0xF18E`, `+0x15190`, `+0x15294`,
+    `+0x2562C..+0x2623E`, rH `map.h`) are saved before and put back after;
+  - fog: `lbl_804CB830` (read), `SetSight` `fn_800DC0A8` (write), layer 2 `Map + 0x200D`;
+  - doors and chests: `fn_80135800` finds the model object, types 0x21/0x23 of the object list
+    say open, `fn_800DD7C4`/`fn_800DD940`/`fn_800DDDAC` write, closing a chest is the rewind's
+    `fn_8006625C` + `fn_801CAA24(obj, 0, 3)`;
+  - dispos: `fn_80077064(label)` (the name registry), with a host copy of the label, then
+    `room_at` and the dispos.py layout (version 7 only).
+  Not refreshed after a write: `set_terrain` changes no model or terrain name; `set_chest`
+  gives no item; `set_fog` changes the hidden-unit flags (0x40) itself. The evidence is in
+  [SCRIPTING.md](SCRIPTING.md#fe10map).
 - The field lists are built once, by `fe10_fe_services_init`, and are never changed.
 - `fe10_fe_services_init` is called from `fe10_scripts_init` in `luau_runtime.cpp`, not from
   `fe10_services_init` in `services.cpp`, because the `fe_*.cpp` files reference the game's
@@ -174,7 +194,8 @@ the service, and the provider's `size` says whether `set` is there. `install_mod
 `units.set` to the Luau module only when
 `FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)` is true, so a script on a provider older
 than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats` (`gUnits` is now registered as 1.3, bound as `units.stats` only under its `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set`; both
-are bound only under their own `FE10_SERVICE_HAS` check. Never call a field newer than the
+are bound only under their own `FE10_SERVICE_HAS` check. `fe10.map` 1.1 appended thirteen fields
+(`set_terrain` to `dispos`), each bound under its own check. Never call a field newer than the
 minor you asked for without that check.
 
 ## The level-up hook (`fe10_scripts_levelup_gain`)
