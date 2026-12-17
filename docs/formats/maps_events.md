@@ -288,6 +288,35 @@ The bits are neighbour connections, read by `fn_800392FC` / `fn_800394E0`:
 and 123 zbg `bf.cmp/.pak`. The 6 failures are the old-layout zbg test files.
 `--obj` was spot-checked on bmap0101, bmap0404, emap0102a and lmap01 (≤1 s each, rest pose).
 
+### 2.11 What can be reused when building a map? (RFEE01 Rev0 spot checks)
+
+The terrain grid, the visible ground and the scenery are separate. On `bmap0101`,
+`mapdata.py --props` gives 46 descriptors and 206 placements, including the
+80 × 72 ground at (−23, −19) and a separate water model. The play grid is
+32 × 30. The remaining 204 placements include 13 copies of `house_day05`
+(3 × 2) and 45 of `fnce_day01` (1 × 1). At (16, 16) the base panel is at
+height 2, the barrel model sits at 2 and the main barrel panel is at 2.5.
+A visual edit alone does not update the terrain, heights or roof logic (§2.3).
+
+The ground has reusable patterns **within** a mesh. In `bmap0101.gs`,
+`GMesh.triangles()` gives 1,354 triangles in `map_base` and 476 in `map_wall`.
+Group horizontal triangles in the first mesh by their minimum XYZ. Keep pairs
+with four corners of a 20 × 20 model-unit square and a shared diagonal. This
+finds 269 squares (including off-map scenery) with the same four UV0 assignments
+relative to the square. One spans [13, 17) × [9, 13) in grid coordinates.
+These 4 × 4 patches sample the same area of the paving atlas. All 269 are
+part of the ground mesh and share a single placement.
+
+Asset references are local to the pack. In `bmap0101`, `bmap0102` and `bmap0104`,
+`house_day05.gs` differs at just one byte, the first layer's texture index
+(4, 2 and 9 respectively). The three images from `TPLImage.decode()` have
+identical dimensions and RGBA bytes. Resolve the material against its source
+`texpack.tpl` before using the model elsewhere. Reuse varies by map. Counting
+`mapinst()` by model name in each of the 43 `zmap/bmap*` directories found
+repeated placements in 40. At the other extreme `bmap0407c` has just one
+placement of `indr0407c`. These checks cover files on disc. Runtime loading
+of rebuilt maps and reuse across other maps require separate verification.
+
 ## 3. Unit placement: `dispos_{n,h,c}.bin`
 
 `dispos.py`. These are IS binary containers, LZ10-optional. Path built by `fn_8010DD58` /

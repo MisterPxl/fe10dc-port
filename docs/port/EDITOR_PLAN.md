@@ -17,6 +17,11 @@ parallel combat implementation. The layout grid is a planning tool. The current
 adapter reuses existing scene and model slots. New models, campaign packaging,
 Prelaunch selection, persistent saves, `--campaign` and donor importers remain open.
 
+**Next session (2026-12-17)** — Start with the [M4.2a archive round trip](#m42a-native-map-generation)
+on `feature/editor`. Use the existing editor preview while the release launcher and
+packaging work remain open. The [map milestones](ROADMAP.md#native-3d-map-editor--next-four-increments)
+lead to a hand-built map for The River Post.
+
 ## Decisions
 
 | Area | Choice and reason | Cost or review point |
@@ -179,13 +184,96 @@ execution, differential results and interactive play as separate evidence.
 | Increment | User workflow | Acceptance |
 |---|---|---|
 | Project and database | New, open, save as, duplicate a chapter, edit records in searchable tables, jump to references from an inspector. | Create the example from an empty project without a disc. Rename a class, undo, redo, save and reopen with identical references. |
-| Map and deployment | Paint a zoomable 2D grid, place and move units, edit inventory and objectives. Show coordinates, bounds and diagnostics. | Paint a stroke, undo once, resize safely, prevent collisions and navigate to an invalid target. Then add AI, groups, reinforcements, doors and chests as the adapter supports them. |
+| Map and deployment | Edit the [native 3D map](#native-map-editor) and its tactical grid, place and move units, edit inventory and objectives. Show coordinates, bounds and diagnostics. | Paint a stroke, undo once, resize safely, prevent collisions and navigate to an invalid target. Then add AI, groups, reinforcements, doors and chests as the adapter supports them. |
 | Events and content | Edit ordered triggers and dialogue with character selection. Add skills, growths, caps, supports and terrain costs in versioned increments. | Preview start and outcome sequences with keyboard and mouse. Preserve Unicode through save and reopen. Report missing engine glyphs or unsupported fields before export. |
-| Assets and preview | Import original artwork, audio and models into a managed workspace. Add an Aurora 3D viewport after 2D coordinates agree with runtime. Build and launch from a snapshot. | Check provenance, dimensions, encoding, conversion and asset hashes. Keep edits during a session out of that session. Return focus and show errors at the originating field. |
+| Assets and preview | Import original artwork, audio and models into a managed workspace. Use the existing Aurora scene stream for native preview. Build and launch from a snapshot. | Check provenance, dimensions, encoding, conversion and asset hashes. Keep edits during a session out of that session. Return focus and show errors at the originating field. |
 
 At each increment test keyboard-only operation, focus after dialogs, text composition,
 high DPI and a small window. Keep UI state in the editor profile. Core commands and
 serializers run without graphics in CI.
+
+#### Native map editor
+
+**Starting point.** [Across the ford](../../sdk/campaigns/river-post/chapters/crossing.json)
+describes a 5 × 3 area at (15, 17) on `bmap0101`. Its three `ford` cells project to
+(17, 17) through (17, 19). Reading the Rev 0 main panels with
+[mapdata.py](../../tools/formats/mapdata.py) found paving on all 15 cells.
+[radiant.cpp](../../port/editor/radiant.cpp) translates positions and goals.
+[compile.cpp](../../port/editor/compile.cpp) emits the event script and deployments.
+The host still loads the original 32 × 30 scene. Painting in **Layout** currently
+leaves both the visible ground and the rules of movement unchanged.
+
+Keep the source portable. Extend the [campaign contract](../formats/campaign.md)
+with versioned map data, stable asset references and separate fields for the
+surface, corner heights, tactical terrain and scenery. Preserve v1 projects with
+their existing scene binding. Keep asset resolution and binary generation in the
+RD adapter. The editor owns the tools and undo history. The native host owns
+rendering, movement, AI and combat.
+
+##### M4.2a Native map generation
+
+1. **First change** — Round-trip a tiny synthetic archive in a disc-independent
+   test. Then read the verified local `zmap/bmap0101/map.cmp`, rebuild its
+   LZ10-compressed pack and compare entry names and decoded contents. Preserve
+   unknown entries. Check truncated inputs, offsets, alignment and lengths.
+   The [pack](../../tools/formats/pack.py), [LZ10](../../tools/formats/lz10.py)
+   and [IS binary](../../tools/formats/isbin.py) readers give independent checks.
+2. Mount the rebuilt archive under the same path with the existing
+   [host VFS buffers](../../port/editor/host.cpp) before the first map read.
+   Verify the buffer was used and replay the existing chapter. Change one
+   known panel in a test copy and read it back in the running engine to rule
+   out fallback to the disc. Report a failed build before launching the scene.
+3. Generate a flat 16 × 12 test map from a blank source. Emit the map header,
+   panels and indices, descriptors, placements and matching ground geometry.
+   Resolve the local material and texture bindings. Check camera bounds,
+   lighting and links against the [map format](../formats/maps_events.md).
+   Replace the fixed scene dimensions in the adapter for generated maps.
+   Keep deployment, cursor, goals and event coordinates in the same frame.
+
+**Pass when** two builds from the same source and disc revision agree. Decode the
+result with the format readers, then check the dimensions, corner heights,
+terrain, unit spawn and cursor at the four edges in `fe10_host`. A rebuilt copy
+of the retail scene proves the loader path only. The flat map must render and
+be playable. Keep disc files, generated buffers and captures out of Git.
+
+##### M4.2b Terrain and elevation
+
+Add surface and terrain brushes, corner heights, cliffs, banks, water and a ford
+to Campaign Studio. Let designers inspect the visible mesh and the tactical
+layers independently. Rebuild affected faces, edges and main/base panels in
+one undoable edit. Flag unsupported terrain mappings, broken seams, unreachable
+goals and invalid spawns before play.
+
+**Pass when** the designer can move the ford, undo the stroke, save and reopen.
+With the same ground unit, confirm that deep water blocks the chosen route
+and that both movement range and enemy pathfinding follow the relocated crossing.
+
+##### M4.2c 3D scenery
+
+Index the 43 local `zmap/bmap*` packs for the verified revision. Start with
+one house, fence and barrel. Use [the source pack and material bindings](../formats/maps_events.md#211-what-can-be-reused-when-building-a-map-rfee01-rev0-spot-checks)
+to resolve each model. Check texture identity before sharing assets across maps.
+Provide searchable thumbnails, isolated inspection, placement, rotation, move
+and delete. Show footprints and height. Validate overlaps and update terrain,
+obstruction and roof panels where required.
+
+**Pass when** moving an obstacle opens its old route and blocks its new footprint
+in RD. Undo and reload restore both visuals and movement. Test a shared house
+from two packs with different texture indices. Report unsupported model features.
+
+##### M4.2d Native playtest
+
+Rebuild Across the ford by hand on a blank map. Keep The Beacon as a transition
+check. Extend [the engine test](../../port/editor/engine_tests.cpp) to cover
+the new route, enemy phase, battle, victory and defeat. Return to editing,
+change the crossing and relaunch from a fresh snapshot. Retain the current
+borrowed-scene test as a regression case.
+
+**Pass when** the same saved project completes this loop on Windows x64 and
+macOS ARM64. Record the platform, disc revision, visible scene and gameplay
+checks separately. Verify a normal game boot still reads the original map and
+the player's saves remain untouched. Use the [build and test commands](EDITOR.md#verification)
+and record any missing checks here before starting a title-specific importer.
 
 ### 5. M4.3 choose a donor and validate the first slice
 
@@ -215,10 +303,20 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Map exploration, RFEE01 Rev 0, 2026-12-16 to 2026-12-17
+
+The [map study](../formats/maps_events.md#211-what-can-be-reused-when-building-a-map-rfee01-rev0-spot-checks)
+found repeated pavement within the ground mesh and 204 additional scenery placements
+on `bmap0101`. A local WebGL experiment displayed the models, painted nine manually
+selected atlas regions on a 16 × 12 board and placed rotated objects. These regions
+are prototype brush choices. The experiment used simplified materials, held edits in
+memory and produced no FE10 map. Its disc-derived page lives outside version control.
+The native editor and the checks above must work without that page.
+
 ### Live editor, 2026-12-16, macOS ARM64
 
 - [Engine integration](../../port/editor/engine_tests.cpp) passed with the local
-  RFEE01 rev 0 extract. The test read back 22 HP, 6 item uses and a changed tile
+  RFEE01 rev 0 extract. The test read back 22 HP, 6 item uses and a changed unit position
   from an unsaved snapshot. It then ran the unmodified example through the native
   reach dialogue, second deployment, battle, enemy phase and final rout.
 - The window smoke test displayed 180 frames. Visual checks covered the editor's
