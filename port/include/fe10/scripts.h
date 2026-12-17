@@ -47,6 +47,24 @@ int fe10_scripts_exp(void* unit, void* opponent, int exp);
    are not reported. */
 void fe10_scripts_event_begin(const void* header);
 void fe10_scripts_event_end(const void* header, int result);
+/* ---- lot D1: fe10.battle forecast side (docs/port/SCRIPTING.md). One branch when no handler is
+   registered; arguments unchanged / nothing written from any thread but the script thread. ----
+   Strikes of one round before Astra, Adept and the doubling skill (1, or 2 with a brave weapon):
+   rB fn_80027D9C (forecast 0) and the preview count fn_8002C774 (forecast 1). on_strikes handlers
+   may replace it; returns 1..4 (a resolved round's increase is fitted to the battle's roll slots). */
+int fe10_scripts_strikes(void* battle, void* attacker, void* defender, int strikes, int forecast);
+/* The speed rule of a follow-up round (fn_8002B828, forecast 0; fn_8002C774, forecast 1): `follow_up`
+   is the game's 0/1. on_follow_up handlers may replace it; the battle-only stops apply after it. */
+int fe10_scripts_follow_up(void* battle, void* attacker, void* defender, int follow_up, int forecast);
+/* Weapon triangle bonuses of both BUs are set (end of fn_8002A8A4): on_triangle handlers may change
+   the damage and hit bonus (+0x474 / +0x476) of either side. Types are the game's weapon types. */
+void fe10_scripts_triangle(void* battle, void* attacker, void* defender, int attacker_type, int defender_type);
+/* An affinity bonus block is filled (kind 0 support, fn_8002FAB0; kind 1 chapter, fn_8002FB78):
+   six s8 (attack, defense, hit, avoid, crit, crit_avoid); on_affinity handlers may change them. */
+void fe10_scripts_affinity(void* bu, signed char* bonus, int kind);
+/* A unit's biorhythm bonus (fn_801278B8): `bonus` is the s8[7] result, of which [2] hit, [3] avoid,
+   [4] crit, [5] skill activation; on_biorhythm handlers may change those four. */
+void fe10_scripts_biorhythm(void* unit, float value, signed char* bonus);
 
 #ifdef __cplusplus
 }

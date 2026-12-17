@@ -11,6 +11,9 @@ extern "C" {
 int fn_8011B77C(void* list, void* key);
 void fn_8002600C(void* log, int code, int v);
 void fn_80027D9C(Battle* b, BU* a, BU* d, int k, int n);
+#if TARGET_PC
+int fe10_scripts_follow_up(void* b, void* a, void* d, int follow, int forecast);   /* script mods (port/mods) */
+#endif
 
 static inline int over(Battle* b) {
     if (b->a.u.s114 == 0) return 1;
@@ -62,11 +65,23 @@ void fn_8002B828(Battle* b) {
         }
     }
 mid:
-    if (b->a.x44c >= b->b.x44c + 4 && !(b->f15ec & 0x200) && !(b->f15ec & 0x8000) && !lbl_803C8DA0.xa2 && !b->b.x482) {
+    if (
+#if TARGET_PC   /* fe10.battle on_follow_up replaces the speed rule; the battle-only stops still apply */
+        fe10_scripts_follow_up(b, &b->a, &b->b, b->a.x44c >= b->b.x44c + 4 && !(b->f15ec & 0x200) && !(b->f15ec & 0x8000), 0)
+#else
+        b->a.x44c >= b->b.x44c + 4 && !(b->f15ec & 0x200) && !(b->f15ec & 0x8000)
+#endif
+        && !lbl_803C8DA0.xa2 && !b->b.x482) {
         strikeA(b, 1);
         if (over(b)) goto end;
     }
-    if (b->b.x44c >= b->a.x44c + 4 && !lbl_803C8DA0.xa2 && !b->a.x482) {
+    if (
+#if TARGET_PC
+        fe10_scripts_follow_up(b, &b->b, &b->a, b->b.x44c >= b->a.x44c + 4, 0)
+#else
+        b->b.x44c >= b->a.x44c + 4
+#endif
+        && !lbl_803C8DA0.xa2 && !b->a.x482) {
         strikeB(b, 1);
         if (over(b)) goto end;
     }

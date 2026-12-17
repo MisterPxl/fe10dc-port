@@ -1,6 +1,7 @@
 // fe10.battle hooks: forecast, damage, EXP and level-up gains (docs/port/SCRIPTING.md).
 // Shared runtime internals: luau_internal.hpp.
 #include "luau_internal.hpp"
+#include "fe_battle_rules.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -151,6 +152,84 @@ void selftest_levelup() {
     memcpy(lbl_804CB5D0, saved, sizeof saved);
 }
 
+// ---- lot D1: on_strikes, on_follow_up, on_triangle, on_affinity, on_biorhythm ----
+// Their callbacks live in hook_list(vm, &key) (luau_internal.hpp); the counters keep the entry
+// points at one branch while no handler was ever registered.
+namespace {
+const char kStrikes = 0, kFollowUp = 0, kTriangle = 0, kAffinity = 0, kBiorhythm = 0;
+unsigned gStrikeHandlers, gFollowUpHandlers, gTriangleHandlers, gAffinityHandlers, gBiorhythmHandlers;
+
+template <const char* Key, unsigned* Count> int l_on_d1(lua_State* L) {
+    add_callback(L, hook_list(*vm_of(L), Key));
+    ++*Count;
+    return 0;
+}
+
+void install_battle_d1(lua_State* L) {
+    add_function(L, "on_strikes", l_on_d1<&kStrikes, &gStrikeHandlers>);
+    add_function(L, "on_follow_up", l_on_d1<&kFollowUp, &gFollowUpHandlers>);
+    add_function(L, "on_triangle", l_on_d1<&kTriangle, &gTriangleHandlers>);
+    add_function(L, "on_affinity", l_on_d1<&kAffinity, &gAffinityHandlers>);
+    add_function(L, "on_biorhythm", l_on_d1<&kBiorhythm, &gBiorhythmHandlers>);
+}
+
+void set_number(lua_State* L, const char* name, double value) {
+    lua_pushnumber(L, value);
+    lua_setfield(L, -2, name);
+}
+void set_bool(lua_State* L, const char* name, bool value) {
+    lua_pushboolean(L, value);
+    lua_setfield(L, -2, name);
+}
+
+// One mod's on_follow_up handlers: a boolean result replaces the decision, anything else keeps it.
+template <class Push> void run_bool_hook(Vm& vm, const std::vector<int>& list, const char* field, bool& value, Push push) {
+    for (size_t i = 0; i < list.size() && vm.L && !vm.mod.failed; ++i) {
+        lua_State* L = vm.L;
+        lua_getref(L, list[i]);
+        lua_createtable(L, 0, 8);
+        push(L);
+        set_bool(L, field, value);
+        std::string error;
+        if (!call(vm, L, 1, 1, callbackBudget, error)) {
+            fe10::script::fail(vm.mod, error);
+            return;
+        }
+        if (lua_type(L, -1) == LUA_TBOOLEAN) value = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
+    }
+}
+
+// One mod's handlers of a hook that passes named whole numbers and may get some of them back in a
+// returned table: a number replaces the field (rounded, clamped to the bonus range), other values
+// and unknown keys are ignored. A handler's changes count only when it returns without error.
+template <size_t N, class Push>
+void run_fields_hook(Vm& vm, const std::vector<int>& list, const char* const (&names)[N], int (&values)[N], Push push) {
+    using namespace fe10::battle_rules;
+    for (size_t i = 0; i < list.size() && vm.L && !vm.mod.failed; ++i) {
+        lua_State* L = vm.L;
+        lua_getref(L, list[i]);
+        lua_createtable(L, 0, N + 4);
+        push(L);
+        for (size_t k = 0; k < N; ++k) set_number(L, names[k], values[k]);
+        std::string error;
+        if (!call(vm, L, 1, 1, callbackBudget, error)) {
+            fe10::script::fail(vm.mod, error);
+            return;
+        }
+        if (lua_type(L, -1) == LUA_TTABLE)
+            for (size_t k = 0; k < N; ++k) {
+                lua_getfield(L, -1, names[k]);
+                if (lua_type(L, -1) == LUA_TNUMBER) whole(lua_tonumber(L, -1), minBonus, maxBonus, values[k]);
+                lua_pop(L, 1);
+            }
+        lua_pop(L, 1);
+    }
+}
+
+bool on_script_thread(unsigned handlers) { return handlers && std::this_thread::get_id() == gThread; }
+} // namespace
+
 // The fe10.battle module, added to the modules table on top of the stack.
 void install_battle(Vm& vm) {
     lua_State* L = vm.L;
@@ -159,6 +238,7 @@ void install_battle(Vm& vm) {
     add_function(L, "on_forecast", l_on_forecast);
     add_function(L, "on_damage", l_on_damage);
     add_function(L, "on_exp", l_on_exp);
+    install_battle_d1(L);
     install_battle_resolve(vm, L);
     end_module(L, "fe10.battle");
 }
@@ -220,5 +300,120 @@ int fe10_scripts_levelup_gain(int growth, int blossom, int level, int stat, int 
     for (auto& vm : gVms)
         if (vm->L && !vm->levelups.empty()) guarded(*vm, [&] { run_levelup(*vm, growth, blossom, level, stat, gain); });
     return gain;
+}
+} // extern "C"
+
+// ---- lot D1 entry points (fe10/scripts.h) ----
+extern "C" {
+int fe10_scripts_strikes(void* battle, void* attacker, void* defender, int strikes, int forecast) {
+    (void)battle;
+    if (!on_script_thread(gStrikeHandlers)) return strikes;
+    using namespace fe10::battle_rules;
+    int value = strikes;
+    for (auto& vm : gVms) {
+        if (!vm->L) continue;
+        const std::vector<int>& list = hook_list(*vm, &kStrikes);
+        if (list.empty()) continue;
+        guarded(*vm, [&] {
+            run_value_hook(*vm, list, "strikes", minStrikes, maxStrikes, value, [&](lua_State* L) {
+                set_bu_unit(L, attacker, "attacker");
+                set_bu_unit(L, defender, "defender");
+                set_bool(L, "forecast", forecast != 0);
+            });
+        });
+    }
+    if (value == strikes) return strikes;
+    if (value < minStrikes) value = minStrikes;
+    return forecast ? value : fit_strikes(value, strikes, fe10_fe_roll_slot());
+}
+
+int fe10_scripts_follow_up(void* battle, void* attacker, void* defender, int follow_up, int forecast) {
+    (void)battle;
+    if (!on_script_thread(gFollowUpHandlers)) return follow_up;
+    bool value = follow_up != 0;
+    int speeds[2] = {0, 0};
+    const bool known = fe10_fe_forecast_get(attacker, 2, &speeds[0]) && fe10_fe_forecast_get(defender, 2, &speeds[1]);
+    for (auto& vm : gVms) {
+        if (!vm->L) continue;
+        const std::vector<int>& list = hook_list(*vm, &kFollowUp);
+        if (list.empty()) continue;
+        guarded(*vm, [&] {
+            run_bool_hook(*vm, list, "follow_up", value, [&](lua_State* L) {
+                set_bu_unit(L, attacker, "attacker");
+                set_bu_unit(L, defender, "defender");
+                if (known) {
+                    set_number(L, "attacker_speed", speeds[0]);
+                    set_number(L, "defender_speed", speeds[1]);
+                }
+                set_bool(L, "forecast", forecast != 0);
+            });
+        });
+    }
+    return value ? 1 : 0;
+}
+
+void fe10_scripts_triangle(void* battle, void* attacker, void* defender, int attacker_type, int defender_type) {
+    (void)battle;
+    if (!on_script_thread(gTriangleHandlers)) return;
+    static const char* const names[4] = {"attacker_damage", "attacker_hit", "defender_damage", "defender_hit"};
+    int values[4];
+    if (!fe10_fe_bu_triangle(attacker, &values[0], &values[1]) || !fe10_fe_bu_triangle(defender, &values[2], &values[3]))
+        return;
+    const int before[4] = {values[0], values[1], values[2], values[3]};
+    for (auto& vm : gVms) {
+        if (!vm->L) continue;
+        const std::vector<int>& list = hook_list(*vm, &kTriangle);
+        if (list.empty()) continue;
+        guarded(*vm, [&] {
+            run_fields_hook(*vm, list, names, values, [&](lua_State* L) {
+                set_bu_unit(L, attacker, "attacker");
+                set_bu_unit(L, defender, "defender");
+                set_number(L, "attacker_type", attacker_type);
+                set_number(L, "defender_type", defender_type);
+            });
+        });
+    }
+    if (values[0] != before[0] || values[1] != before[1]) fe10_fe_bu_set_triangle(attacker, values[0], values[1]);
+    if (values[2] != before[2] || values[3] != before[3]) fe10_fe_bu_set_triangle(defender, values[2], values[3]);
+}
+
+void fe10_scripts_affinity(void* bu, signed char* bonus, int kind) {
+    if (!on_script_thread(gAffinityHandlers) || !bonus) return;
+    static const char* const names[6] = {"attack", "defense", "hit", "avoid", "crit", "crit_avoid"};
+    int values[6];
+    for (int k = 0; k < 6; ++k) values[k] = bonus[k];
+    for (auto& vm : gVms) {
+        if (!vm->L) continue;
+        const std::vector<int>& list = hook_list(*vm, &kAffinity);
+        if (list.empty()) continue;
+        guarded(*vm, [&] {
+            run_fields_hook(*vm, list, names, values, [&](lua_State* L) {
+                set_bu_unit(L, bu, "unit");
+                lua_pushstring(L, kind == 0 ? "support" : "chapter");
+                lua_setfield(L, -2, "kind");
+            });
+        });
+    }
+    for (int k = 0; k < 6; ++k) bonus[k] = static_cast<signed char>(values[k]);
+}
+
+void fe10_scripts_biorhythm(void* unit, float value, signed char* bonus) {
+    if (!on_script_thread(gBiorhythmHandlers) || !bonus) return;
+    static const char* const names[4] = {"hit", "avoid", "crit", "skill"};
+    int values[4];
+    for (int k = 0; k < 4; ++k) values[k] = bonus[2 + k];
+    const int number = fe10_fe_unit_number(unit);
+    for (auto& vm : gVms) {
+        if (!vm->L) continue;
+        const std::vector<int>& list = hook_list(*vm, &kBiorhythm);
+        if (list.empty()) continue;
+        guarded(*vm, [&] {
+            run_fields_hook(*vm, list, names, values, [&](lua_State* L) {
+                if (number) set_number(L, "unit", number);
+                if (std::isfinite(value)) set_number(L, "value", value);
+            });
+        });
+    }
+    for (int k = 0; k < 4; ++k) bonus[2 + k] = static_cast<signed char>(values[k]);
 }
 } // extern "C"

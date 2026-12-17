@@ -1,0 +1,13 @@
+{
+  "id": "local.test.d1",
+  "name": "D1 battle checks",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game checks of fe10.battle strikes, follow-up, triangle, affinity and biorhythm hooks (lot D1).",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}

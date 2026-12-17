@@ -41,6 +41,9 @@ int fn_801237EC(BU* p);
 void fn_80027D9C(Battle* b, BU* a, BU* d, int k, int n);
 void fn_8002C86C(Battle* b);
 #if TARGET_PC
+void fe10_scripts_triangle(void* b, void* a, void* d, int ta, int td);   /* script mods (port/mods) */
+#endif
+#if TARGET_PC
 FE10_PROTO void * fn_80116A30(void* m, s8 x, s8 y);
 #else
 int fn_80116A30(void* m, s8 x, s8 y);
@@ -112,6 +115,9 @@ void fn_8002A8A4(Battle* b, BU* a, BU* d) {
         neg(d);
         neg(a);
     }
+#if TARGET_PC
+    fe10_scripts_triangle(b, a, d, wtype(a), wtype(d));   /* fe10.battle on_triangle: x474/x476 of both */
+#endif
 }
 
 void fn_8002B668(Battle* b) {

@@ -15,3 +15,12 @@ int fe10_scripts_exp(void*, void*, int exp) { return exp; }
 void fe10_scripts_event_begin(const void*) {}
 void fe10_scripts_event_end(const void*, int) {}
 }
+
+// Lot D1 (fe10.battle forecast side).
+extern "C" {
+int fe10_scripts_strikes(void*, void*, void*, int strikes, int) { return strikes; }
+int fe10_scripts_follow_up(void*, void*, void*, int follow_up, int) { return follow_up; }
+void fe10_scripts_triangle(void*, void*, void*, int, int) {}
+void fe10_scripts_affinity(void*, signed char*, int) {}
+void fe10_scripts_biorhythm(void*, float, signed char*) {}
+}

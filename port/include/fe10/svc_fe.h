@@ -134,6 +134,12 @@ typedef struct Fe10EventInfo {
 } Fe10EventInfo;
 int fe10_fe_event_info(const void* header, Fe10EventInfo* out); /* 1 = ok: a header inside MEM1/MEM2 */
 
+/* ---- lot D1: fe10.battle strikes, weapon triangle, affinity, biorhythm (fe_battle.cpp) ---- */
+int fe10_fe_bu_triangle(const void* bu, int* damage, int* hit);  /* Battle BU +0x474 / +0x476 (s16); 1 = ok */
+int fe10_fe_bu_set_triangle(void* bu, int damage, int hit);      /* 1 = written; each -127..127 */
+int fe10_fe_roll_slot(void);                                     /* the battle's next roll slot (lbl_803C8DA0 +0xA0) */
+int fe10_fe_unit_number(const void* unit);                       /* a Battle BU or a unit-table record: 1..254, else 0 */
+
 #ifdef __cplusplus
 }
 #endif
