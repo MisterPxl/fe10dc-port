@@ -261,10 +261,37 @@ export type UnitStats = {
 	con: number,
 }
 
+--- One entry of units.skills.
+export type UnitSkill = {
+	--- Stored slot 1..18.
+	slot: number,
+	sid: string,
+	--- Slot byte +4: 0 and 1 for the person's and class's own skills, 2 for skills added by scrolls, events, the base menu and add_skill.
+	kind: number,
+	--- Slot byte +5: 1 = the skill has no first condition list, 2 = costs no capacity.
+	flags: number,
+	--- Capacity cost of the skill.
+	capacity: number,
+	--- Shown on the status screen (counts toward the limit of six).
+	visible: boolean,
+}
+
+--- One entry of units.supports.
+export type UnitSupport = {
+	--- Partner index, for set_support_points.
+	index: number,
+	--- The partner's person ID; absent when it cannot be resolved.
+	pid: string?,
+	--- Support points, 0..255.
+	points: number,
+	--- 0 none, 1 C, 2 B, 3 A, from the points and the thresholds of RelianceParam.
+	level: number,
+}
+
 --- The two fields units.set can write.
 export type UnitWritable = "hp" | "exp" | "gain_hp" | "gain_str" | "gain_mag" | "gain_skl" | "gain_spd" | "gain_lck" | "gain_def" | "gain_res"
 
---- The units of the current map. Read-only except for units.set.
+--- The units of the current map. Writes: set, set_item_uses, and from 1.4 items, skills and support points.
 export type UnitsModule = {
 	--- Number of unit slots (254), not of units present.
 	count: () -> number,
@@ -278,6 +305,24 @@ export type UnitsModule = {
 	set_item_uses: (unit: number, slot: number, uses: number) -> (),
 	--- The unit's current stats as a new table, or nil for an empty slot or a unit whose person or job is not a table record. Pure read. Only in service 1.3 or later.
 	stats: (unit: number) -> UnitStats?,
+	--- Gives an item through the game's add path (auto-equips a weapon when none is equipped). uses: 0..255, default the item's maximum. Returns the stored slot, or nil when the inventory is full. Needs the free player-phase map cursor. Only in service 1.4 or later (as every function below).
+	give_item: (unit: number, iid: string, uses: number?) -> number?,
+	--- Removes the item of stored slot 1..7; later items move up (fn_8012A80C). Needs the free cursor.
+	take_item: (unit: number, slot: number) -> (),
+	--- Equips the weapon, staff or accessory of stored slot 1..7. Returns its slot afterwards (an equipped weapon moves to slot 1), or nil when the unit cannot use it (nothing changed). Needs the free cursor.
+	equip: (unit: number, slot: number) -> number?,
+	--- The unit's skill list as a new array, or nil for an empty slot.
+	skills: (unit: number) -> { UnitSkill }?,
+	--- The unit's skill capacity and the part its skills use, or nil.
+	skill_capacity: (unit: number) -> (number?, number?),
+	--- Adds a skill (kind 2, as a scroll or the base menu). false and a reason when the unit has it, has no free slot, would show a seventh skill or exceed its capacity. Needs the free cursor.
+	add_skill: (unit: number, sid: string) -> (boolean, string?),
+	--- Removes a skill; false when the unit does not have it. Needs the free cursor.
+	remove_skill: (unit: number, sid: string) -> boolean,
+	--- The unit's support partners with their points and level, or nil for an empty slot.
+	supports: (unit: number) -> { UnitSupport }?,
+	--- Sets the support points (0..255) with partner `index` of supports(). Calls no game function.
+	set_support_points: (unit: number, index: number, points: number) -> (),
 }
 
 --- The size of the battle map.
