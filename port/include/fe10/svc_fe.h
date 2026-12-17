@@ -134,6 +134,19 @@ typedef struct Fe10EventInfo {
 } Fe10EventInfo;
 int fe10_fe_event_info(const void* header, Fe10EventInfo* out); /* 1 = ok: a header inside MEM1/MEM2 */
 
+/* ---- lot D2: fe10.battle resolution side (port/mods/fe_battle_resolve.cpp) ----
+   Not services: helpers the script runtime calls with the Battle and BU pointers that game code
+   hands to fe10_scripts_strike / _counter / _staff_exp (docs/port/SERVICES.md). */
+enum { FE10_STRIKE_LOG_MAX = 32 };
+/* Codes of the open group of the battle log of `battle` (Battle +0xDE0, entries from its mark to
+   its count), at most `max`; returns how many, -1 when `battle` is not the game's Battle or the
+   counts are not those of an open group. */
+int fe10_fe_battle_log_group(const void* battle, int* codes, int max);
+/* The skill ID ("SID_...") that a battle log code stands for (rF fn_801CFF0C), or NULL. */
+const char* fe10_fe_battle_skill(int code);
+/* The item ID of a Battle BU's second item slot (+0x41C, the staff fn_8006C794 reads), or NULL. */
+const char* fe10_fe_bu_item2(const void* bu);
+
 #ifdef __cplusplus
 }
 #endif

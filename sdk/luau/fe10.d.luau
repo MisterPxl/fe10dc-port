@@ -394,6 +394,61 @@ export type ExpInfo = {
 	killed: boolean?,
 }
 
+--- The argument of an on_strike handler (lot D2).
+export type StrikeSkill = {
+	--- Skill ID, e.g. "SID_WRATH".
+	skill: string,
+	--- The battle log code.
+	code: number,
+	--- Whose skill it is.
+	by: "attacker" | "defender",
+}
+export type StrikeInfo = {
+	attacker: number?,
+	defender: number?,
+	--- "hit", "crit" or "miss"; a nullified strike is a "hit" with nullified = true.
+	result: ("hit" | "crit" | "miss")?,
+	--- The damage the game is about to deal, after on_damage and the Miracle-type caps.
+	damage: number,
+	--- The defender's HP before this strike.
+	defender_hp: number?,
+	--- true when Pavise or Mantle stopped the strike.
+	nullified: boolean,
+	--- The skills this strike logged.
+	skills: { StrikeSkill }?,
+}
+
+--- The argument of an on_skill handler (observation only).
+export type SkillInfo = {
+	skill: string,
+	code: number,
+	--- Unit number of the unit whose skill it is, if known.
+	unit: number?,
+	attacker: number?,
+	defender: number?,
+	during: "strike" | "counter",
+}
+
+--- The argument of an on_counter handler: attacker is the unit that counters.
+export type CounterInfo = {
+	attacker: number?,
+	defender: number?,
+	--- Damage sent back, 0..127, before Mercy's cap.
+	damage: number,
+	defender_hp: number?,
+	code: number,
+	skill: string?,
+}
+
+--- The argument of an on_staff_exp handler.
+export type StaffExpInfo = {
+	unit: number?,
+	target: number?,
+	--- Item ID of the staff, if readable.
+	item: string?,
+	exp: number,
+}
+
 --- Battle rules scripts can change.
 export type BattleModule = {
 	--- Registers a handler per stat roll of a level-up. A number result replaces the gain (rounded, clamped 0..3); nil keeps it. At most 64.
@@ -404,6 +459,14 @@ export type BattleModule = {
 	on_damage: (callback: (info: DamageInfo) -> number?) -> (),
 	--- Registers a handler called after a battle with the EXP the game computed. A number result replaces it (rounded, clamped 0..100) and the game's cap applies again. Not called for staff or other EXP sources, nor when the opponent gives 0 EXP by skill. At most 64.
 	on_exp: (callback: (info: ExpInfo) -> number?) -> (),
+	--- Registers a handler per strike (hit, crit, miss, nullified) before the HP subtraction. A number result replaces the damage (rounded, clamped 0..127), also of a miss; it bypasses the Miracle/Mercy caps. At most 64.
+	on_strike: (callback: (info: StrikeInfo) -> number?) -> (),
+	--- Registers an observer called for each skill a strike or counter logs (the game's skill banner codes). At most 64.
+	on_skill: (callback: (info: SkillInfo) -> ()) -> (),
+	--- Registers a handler for counter-type skills (Counter, Aura, Howl, Sonic, Call, Vortex). A number result replaces the damage sent back (0..127). Not verified in game. At most 64.
+	on_counter: (callback: (info: CounterInfo) -> number?) -> (),
+	--- Registers a handler for the EXP of a staff use. A number result replaces it (0..100), the game's cap applies again. Not verified in game. At most 64.
+	on_staff_exp: (callback: (info: StaffExpInfo) -> number?) -> (),
 }
 
 --- Writes its arguments, converted with tostring and joined by tabs, as one info log line.

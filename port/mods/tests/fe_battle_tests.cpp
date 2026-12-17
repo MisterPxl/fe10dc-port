@@ -1,3 +1,58 @@
 // Pure-logic tests of fe10.battle (fe_logic_tests.cpp). Put the logic under test in a header the
 // service and this file both include, so it builds without the game.
 int fe_battle_tests() { return 0; }
+
+// ---- lot D2: fe10.battle resolution side (fe_battle_resolve_logic.hpp) ----
+// Self-contained: runs before main and exits with status 1 on a failure, so this block needs no
+// call from fe_battle_tests() (lot D1's part of the file).
+#include "fe_battle_resolve_logic.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+
+namespace {
+int d2_resolve_tests() {
+    namespace br = fe10::battle_resolve;
+    int failed = 0;
+    auto check = [&](bool ok, const char* what) {
+        if (!ok) {
+            fprintf(stderr, "fe_battle_tests (D2): %s\n", what);
+            ++failed;
+        }
+    };
+    // fn_801CFF0C cases (rF fn_801CFA90.cpp)
+    check(br::skill_slot(0x49) == 0x688, "0x49 -> Wrath slot");
+    check(br::skill_slot(0x46) == 0x684 && br::skill_slot(0x47) == 0x684, "0x46/0x47 -> Resolve slot");
+    check(br::skill_slot(0x64) == 0x694, "0x64 -> Counter slot");
+    check(br::skill_slot(0x69) == 0x5DC, "0x69 -> Aura slot");
+    check(br::skill_slot(0x5E) == 0x6E0 && br::skill_slot(0x6A) == 0x63C, "nullify codes -> Pavise, Mantle");
+    for (int c : {0x0A, 0x15, 0x1B, 0x1C}) check(br::skill_slot(c) == 0x6A8, "Nihil codes");
+    for (int c : {0x00, 0x6D, 0x6E, 0x6F, 0x70, 0x74, 0x75, 0x96, 0xFF, -1}) check(br::skill_slot(c) == 0, "non-skill code");
+    int named = 0;
+    for (int c = 0; c < 256; ++c) named += br::skill_slot(c) != 0;
+    check(named == 43, "43 codes name a skill");
+    check(br::by_defender(0x47) && br::by_defender(0x5E) && br::by_defender(0x5F) && br::by_defender(0x6A), "defender codes");
+    check(!br::by_defender(0x46) && !br::by_defender(0x49) && !br::by_defender(0x64), "attacker codes");
+    check(br::nullifies(0x5E) && br::nullifies(0x6A) && !br::nullifies(0x5F) && !br::nullifies(0x6D), "nullify codes");
+    check(!strcmp(br::result_name(0x6E), "hit") && !strcmp(br::result_name(0x6F), "crit") &&
+              !strcmp(br::result_name(0x70), "miss") && !br::result_name(0x71),
+          "result names");
+    int first = -1, last = -1;
+    check(br::group_range(5, 3, first, last) && first == 3 && last == 5, "group 3..5");
+    check(br::group_range(1, 1, first, last) && first == 1 && last == 1, "empty group");
+    check(!br::group_range(2, 3, first, last), "mark past count");
+    check(!br::group_range(3, 0, first, last), "no mark");
+    check(!br::group_range(0x200, 1, first, last), "count past the list");
+    return failed;
+}
+const int d2_resolve_failed = [] {
+    const int failed = d2_resolve_tests();
+    if (failed) {
+        fprintf(stderr, "%d D2 check(s) failed\n", failed);
+        std::exit(1);
+    }
+    return 0;
+}();
+} // namespace
