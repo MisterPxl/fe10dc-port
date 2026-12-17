@@ -1,5 +1,5 @@
 -- Type definitions for the Luau script runtime of the FE10 port ("fe10.luau@1").
--- Source of truth: port/mods/luau_runtime.cpp and port/mods/services.cpp.
+-- Source of truth: port/mods/luau_runtime.cpp, port/mods/luau_fe_*.cpp and port/mods/services.cpp.
 -- Reference: docs/port/SCRIPTING.md. Only what the runtime installs is declared here.
 --
 -- Errors: every function can raise. A wrong argument type raises a Luau argument error;

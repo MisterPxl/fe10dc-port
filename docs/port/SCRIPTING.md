@@ -8,8 +8,8 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
 `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`); all 1.0 except `fe10.data`
-1.1 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`,
-`port/mods/services.cpp` and `port/mods/fe_services.cpp` and are linked into `fe10_host` on
+1.1 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
+`port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
 not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
 available yet (see [Open points](#open-points)).

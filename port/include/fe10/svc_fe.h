@@ -1,5 +1,5 @@
 /* Fire Emblem domain services of the mod platform, read-only (see fe10/svc.h for the
-   registry and the contract). Implementation: port/mods/fe_services.cpp.
+   registry and the contract). Implementation: port/mods/fe_*.cpp (fe_common.hpp).
    Both services are registered by fe10_fe_services_init (the script runtime calls it). */
 #ifndef FE10_SVC_FE_H
 #define FE10_SVC_FE_H
