@@ -139,8 +139,12 @@ export type UiModule = {
 	clear_status: (key: string) -> boolean,
 }
 
---- The data tables the game exposes: persons, jobs (classes) and items.
+--- The data tables the game exposes: persons, jobs (classes) and items (writable fields, see set), and
+--- the read-only tables "skill", "terrain", "reliance" (supports), "reliance_partner" (every support
+--- partner entry, flattened), "reliance_param", "kizna" (bonds), "triangle" (weapon triangle, also
+--- named "sukumi"), "bio" and "bio_param" (biorhythm). Fields: docs/port/SCRIPTING.md, fe10.data.
 export type DataTable = "person" | "job" | "item"
+	| "skill" | "terrain" | "reliance" | "reliance_partner" | "reliance_param" | "kizna" | "triangle" | "sukumi" | "bio" | "bio_param"
 
 --- One record: numeric fields (numbers) and string fields (strings, the game's own bytes,
 --- Shift-JIS). String fields whose slot is empty are absent. Also holds "index" (the record number).
@@ -154,7 +158,7 @@ export type DataModule = {
 	find: (table: DataTable, id: string) -> number?,
 	--- The record with this number (from 1) as a new table, or nil when out of range or not loaded.
 	get: (table: DataTable, index: number) -> DataRecord?,
-	--- Writes one plain numeric field of the live table (whole number within the field's width and sign). No undo. Only in service 1.1 or later.
+	--- Writes one plain numeric field of the live table (whole number within the field's width and sign). No undo. Only in service 1.1 or later. Only person, job and item: the other tables are read-only and raise.
 	set: (table: DataTable, index: number, field: string, value: number) -> (),
 }
 
