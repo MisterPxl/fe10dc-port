@@ -8,7 +8,7 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
 `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`); all 1.0 except `fe10.data`
-1.1 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
+1.2 and `fe10.units` 1.3) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
 not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
@@ -416,9 +416,10 @@ characters; at most 32 keys per mod. Values stay until cleared. They are written
 
 ### fe10.data
 
-A view of three of the game's data tables: `"person"`, `"job"` (class) and `"item"`. They are
-the tables the game builds in memory from `FE10Data.cms`. Skills, terrain and the other
-tables are not exposed. Since version 1.1 a list of plain numeric fields can be written
+A view of the game's data tables. `"person"`, `"job"` (class) and `"item"` are the tables the
+game builds in memory; the read-only tables `"skill"`, `"terrain"`, `"reliance"`,
+`"reliance_partner"`, `"reliance_param"`, `"kizna"`, `"triangle"` (also `"sukumi"`), `"bio"` and
+`"bio_param"` are described [below](#the-read-only-tables). Since version 1.1 a list of plain numeric fields can be written
 (`data.set`, below). The other way to change data is to patch `FE10Data.cms` with `fe10.vfs`
 before the game loads it (example (b)).
 
@@ -434,8 +435,8 @@ before the game loads it (example (b)).
   about 11,400 frames after boot. Do not read them in `main.luau`: wait with `game.state()`
   (example (d)).
 - **Numbering.** Records are numbered from 1, as the game's own accessors do. `get` returns
-  `nil` for a number below 1, above `count`, or not whole. A table name other than the three
-  raises an argument error.
+  `nil` for a number below 1, above `count`, or not whole. A table name that is not listed raises
+  an argument error.
 - **The record table** has one number per numeric field, one string per string field, and
   `index` (the record number). A string field whose slot is empty in that record is absent.
   Strings are the game's own bytes (Shift-JIS; IDs are plain ASCII), not UTF-8. `get` builds
@@ -464,6 +465,48 @@ does not store it: the tables are not part of either, so a resumed save starts f
 values and a mod that wants its change back applies it again (for example in `game.on_chapter`).
 The port has no in-game soft reset: the Wii's (HOME menu > Reset, `OSRestart`) is a stub, and
 "Return to launcher" ends the game process, so the next session loads the tables from the disc.
+
+### The read-only tables
+
+Read through `count`, `find` and `get` with these names (`set` raises for them). They are the
+game's own copies in file form (big-endian, read with byte swaps), so they show what the game
+uses, including a value another mod wrote into `FE10Data.cms` before load. Records from 1, in
+file order. Absent strings are absent keys, as for person. Every record and field was compared
+with `tools/formats/fe10data.py` (counts below; evidence in
+[SERVICES.md](SERVICES.md#fe10data-extra-tables-lot-a1) and [../formats/fe10data.md](../formats/fe10data.md)).
+
+| Table | Records | Fields (numbers; strings) |
+|---|---|---|
+| `skill` | 142 | `id unk_1d capacity icon list_a_count list_b_count unk_22 unk_23`, `list_a_flag_1..7`, `list_b_flag_1..8` (0 beyond the list count); `sid name_msg help_msg help2_msg effect1 effect2 item`, `list_a_1..7`, `list_b_1..8` (IDs of the two lists) |
+| `terrain` | 199 | `id unk_0d unk_0e unk_0f bonus_a_avoid bonus_a_def bonus_a_res bonus_b_avoid bonus_b_def bonus_b_res heal flags`, `move_cost_1..23` (255 = cannot enter); `name_jp name_msg effect sound1 sound2` |
+| `reliance` | 71 | `partner_count first_partner` (number in `reliance_partner`, 0 if none); `pid` |
+| `reliance_partner` | 5041 | `owner` (record of `reliance`) `slot` `person` (record of `person`) `unk_4` (signed) `unk_5 unk_6`; `pid owner_pid` |
+| `reliance_param` | 1 | `raw_1..raw_16` (bytes of RelianceParam, meaning not established) |
+| `kizna` | 46 | `person_a person_b unk_8 value unk_a`; `pid_a pid_b` |
+| `triangle` | 27 | `attacker defender` (weapon type index of the game: sword 0, lance 1, axe 2, flame 6, thunder 7, wind 8, light 9, dark 10, elemental 17) `damage hit` (signed) |
+| `bio` | 10 | `amp scale freq base` (floats) |
+| `bio_param` | 5 | `mult` (float) `bonus_1..8` (signed) |
+
+- `find` takes `"SID_..."` for `skill`, `"PID_..."` for `reliance` (the owner) and `kizna` (the
+  first ID, first match). It answers `nil` for the other tables (no ASCII ID).
+- `kizna` and `reliance_partner`: the game replaces the IDs by person records at load. A
+  string is read back through that person, so it is absent when the file's ID names no person.
+  Rev 0 has one such pair, kizna record 46 (the Japanese test units `ヘル` and `デス`
+  of map M1-5B); the game's own scan stops before it, this table keeps it with `person_a = person_b = 0`.
+- Meanings are the file's: `unk_*`, `flags` of terrain, `raw_*` and the biorhythm names
+  (`amp scale freq base`, from the biorhythm formula of `fn_80106F98`) are not established beyond that.
+- `bio` and `bio_param` are found by the game's block directory (`fn_80077064`), a read-only
+  lookup. Nothing here is written: a change to these tables is a patch of `FE10Data.cms` with
+  `fe10.vfs` before the game loads it.
+
+```lua
+local data = require("fe10.data")
+local skill = data.get("skill", data.find("skill", "SID_HOWL") :: number)
+-- skill.capacity, skill.list_a_1 == "SID_HOWL", skill.list_a_flag_1 == 1
+local plain = data.get("terrain", 2) -- bonus_a_def, move_cost_1 ... move_cost_23
+local first = data.get("reliance", 1) -- Ike: first_partner = 1, partner_count = 71
+local pair = data.get("reliance_partner", first.first_partner) -- pair.pid, pair.unk_5
+```
 
 `data.set` and `units.set` change live game state. There is no undo and no check that the
 new value is consistent with the rest of the game (a lower `uses` than the game expects, a
@@ -950,6 +993,9 @@ signed byte) raises an error and stops the mod.
 - Windows x64 is not built yet, so nothing here has run there. The `storage` name rules
   reject Windows device names and trailing dots, but no Windows file system has seen them.
 - `fe10.data` strings are Shift-JIS bytes with no conversion helper yet.
+- `fe10.data` tables `skill`, `terrain`, `reliance`, `reliance_partner`, `reliance_param`, `kizna`,
+  `triangle`, `bio`, `bio_param` are read-only (writes are not done: lot A2). Compared with
+  `fe10data.py` in the first prologue map only (Rev 0, macOS); the meaning of most `unk_*` fields is unknown.
 - `fe10.game` chapter, phase and turn were read in the prologue map and in the tutorial
   maps it opens (chapter 80) only. The turn counter became 1 before the map existed, so also check `map.size()`.
 - Units and map were compared with the port's own state dump (7 units, 133 field values, 3

@@ -2,15 +2,22 @@
 // Shared runtime internals: luau_internal.hpp.
 #include "luau_internal.hpp"
 
+#include "fe_data_tables.hpp"
+
 namespace fe10::luau {
 namespace {
-// "person", "job" or "item" as a table number of the data service.
+// A table name as a table number of the data service: "person", "job", "item" or one of the
+// extra tables of lot A1 (fe_data_tables.hpp, table_by_name).
 int check_table(lua_State* L, int index) {
     const std::string name = check_text(L, index);
     if (name == "person") return FE10_DATA_PERSON;
     if (name == "job") return FE10_DATA_JOB;
     if (name == "item") return FE10_DATA_ITEM;
-    luaL_argerror(L, index, "table must be \"person\", \"job\" or \"item\"");
+    const int extra = fe10::fe::tbl::table_by_name(name.c_str());
+    if (extra >= 0) return extra;
+    luaL_argerror(L, index,
+                  "table must be \"person\", \"job\", \"item\", \"skill\", \"terrain\", \"reliance\", "
+                  "\"reliance_partner\", \"reliance_param\", \"kizna\", \"triangle\", \"bio\" or \"bio_param\"");
 }
 
 int l_data_count(lua_State* L) {

@@ -281,6 +281,6 @@ Fe10Result data_set(int which, int index, const char* field, double value) {
 }
 } // namespace
 
-Fe10DataService gData = {FE10_SERVICE_HEADER(Fe10DataService, 1, 1), data_count, data_find,
+Fe10DataService gData = {FE10_SERVICE_HEADER(Fe10DataService, 1, 2), data_count, data_find,
                          data_fields, data_string_fields, data_number, data_string, data_set};
 } // namespace fe10::fe

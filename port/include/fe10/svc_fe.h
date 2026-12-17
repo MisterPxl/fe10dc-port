@@ -21,6 +21,22 @@ void fe10_fe_services_init(void);
    not the file's text. 64-bit attribute flags are two 32-bit numbers (flags_hi, flags_lo).
    Strings are the game's own bytes (Shift-JIS; IDs are ASCII). */
 enum { FE10_DATA_PERSON = 0, FE10_DATA_JOB = 1, FE10_DATA_ITEM = 2, FE10_DATA_TABLES };
+/* Read-only tables beyond person, job and item (the fe10.data tables of lot A1: skill, terrain,
+   supports "reliance", bonds "kizna", weapon triangle "sukumi", biorhythm). They answer through
+   the same count/find/fields/string_fields/number/string; `set` refuses them. Records from 1.
+   FE10_DATA_RELIANCE_PARTNER is every partner entry of every support record, flattened. */
+enum {
+    FE10_DATA_SKILL = FE10_DATA_TABLES,
+    FE10_DATA_TERRAIN,
+    FE10_DATA_RELIANCE,
+    FE10_DATA_RELIANCE_PARTNER,
+    FE10_DATA_RELIANCE_PARAM,
+    FE10_DATA_KIZNA,
+    FE10_DATA_TRIANGLE,
+    FE10_DATA_BIO,
+    FE10_DATA_BIO_PARAM,
+    FE10_DATA_TABLES_ALL
+};
 typedef struct Fe10DataService {
     Fe10ServiceHeader header;
     int (*count)(int table);                /* records; 0 until the tables are loaded */
