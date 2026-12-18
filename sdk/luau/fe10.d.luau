@@ -160,6 +160,14 @@ export type DataModule = {
 	get: (table: DataTable, index: number) -> DataRecord?,
 	--- Writes one plain numeric field of the live table (whole number within the field's width and sign). No undo. Only in service 1.1 or later. Only person, job and item: the other tables are read-only and raise.
 	set: (table: DataTable, index: number, field: string, value: number) -> (),
+	--- The bits of a flag field a script may change: item "flags_hi", "flags_lo", "effective_vs_rt"; job "class_types_rt". nil for any other field. Only in service 1.3 or later.
+	flag_mask: (table: DataTable, field: string) -> number?,
+	--- Sets and clears bits of a flag field of the live table: new = (old without clear) with set. Every bit must be in flag_mask, none in both. Only in service 1.3 or later.
+	set_flags: (table: DataTable, index: number, field: string, set: number, clear: number?) -> (),
+	--- Points a reference field at an existing record, nil clears it: job "prev_job", "next_job", "alt_job" (a "JID_..."), person or job "skill_1" .. "skill_18" (a "SID_..."). Only in service 1.3 or later.
+	set_ref: (table: DataTable, index: number, field: string, id: string?) -> (),
+	--- Points "name_msg" or "help_msg" of a person, job or item at a new copy of text (1 to 63 printable ASCII bytes, no space; a message ID). At most 256 texts per session. Only in service 1.3 or later.
+	set_text: (table: DataTable, index: number, field: string, text: string) -> (),
 }
 
 --- Where the game is.

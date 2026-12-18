@@ -173,7 +173,7 @@ A user that asked for minor 0 (`fe10_service_find(id, 1, 0)`, as `luau_runtime.c
 the service, and the provider's `size` says whether `set` is there. `install_modules` adds
 `units.set` to the Luau module only when
 `FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)` is true, so a script on a provider older
-than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats` (`gUnits` is now registered as 1.3, bound as `units.stats` only under its `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set` (1.2 appends nothing: it marks the extra table numbers of lot A1); both
+than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats` (`gUnits` is now registered as 1.3, bound as `units.stats` only under its `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set` (1.2 appends nothing: it marks the extra table numbers of lot A1; 1.3 appends `flag_mask`, `set_flags`, `set_ref` and `set_text`, each bound under its own check, lot A2); all
 are bound only under their own `FE10_SERVICE_HAS` check. Never call a field newer than the
 minor you asked for without that check.
 
@@ -286,6 +286,128 @@ from the script thread with a host string whose address is above 4 GiB (the func
 smaller values as Wii addresses; the code refuses them). Every pointer from game memory is
 checked against MEM1/MEM2 and a record bound (`maxRecords`, `maxPartners`). The terrain count (199) and the triangle count
 (27) are the game's loop bounds; the others come from the file's header word. Rev 1 was not run.
+
+## fe10.data writes (lot A2)
+
+`fe10.data` 1.3 appends `flag_mask`, `set_flags`, `set_ref` and `set_text` to `Fe10DataService`
+(see [the minor-version bumps](#the-minor-version-bumps-fe10units-fe10data)). They are in
+`fe_data.cpp`; the pure parts (field tables, masks, skill slot bytes, the text pool) are in
+`fe_data_write.hpp` and tested in `tests/fe_data_tests.cpp`. Like `set`, each call writes one
+field of one live record, checks the field, the bits or the ID first, calls no game function and
+refreshes nothing the game derived from the old value. Runs on the game thread (service calls).
+
+### Flag fields
+
+| Field | Offset, width | Written by the loader | Writable mask |
+|---|---|---|---|
+| item `flags_hi`, `flags_lo` | +0x38, +0x3C: one `u64` in Wii word order (`fe10_wii_u64`), host-order words | `fn_8010FFFC` from the attribute names (`fn_8010A958`), then `fn_8010FE38` from the weapon type | hi `0x07FFFE1F`, lo `0xFFFFF708` |
+| item `effective_vs_rt` | +0x0C, `u16` | `fn_8011097C` -> `fn_801109FC` (SFXC name -> bit) | `0x1FFF` |
+| job `class_types_rt` | +0xEE, `u16` | same, in the job loader `fn_8010A2FC` | `0x1FFF` |
+
+- **Masks.** Item flags: the bits `fn_8010FFFC` can set. Left out: `flags_lo` 0x01 to 0x80, which
+  `fn_8010FE38` sets from `type_rt` (0x04 is set by both the type and the attribute `blow`), and
+  bits no attribute sets. SFXC: MAGE 0x1, FLY 0x2, KNIGHT 0x4, ARMOR 0x8, ALIZE 0x10, HUMAN 0x20,
+  BEAST 0x40, DRAGON 0x80, BIRD 0x100, FINAL 0x200, HERO 0x400, BOSS 0x800, DOORBREAK 0x1000
+  (names read from the Rev 0 DOL at the Rev 0 address of `lbl_803680E8`; `rfee01.physical`).
+  0x8000 is `fn_801109FC`'s answer for a null or unknown name, not a class: not writable.
+- **Item attribute bits** (`fn_8010FFFC`, names from the DOL). `flags_lo`: 0x8 magblow, 0x100
+  twice, 0x200 magsw, 0x400 revatr, 0x1000 longfar, 0x2000 poison, 0x4000 sh, 0x8000 crit0,
+  0x10000 sealcrit, 0x20000 skysfxseal, 0x40000 lycsfxseal, 0x80000 lycdamhalf, 0x100000 sfxseal,
+  0x200000 finalonly, 0x400000 blackonly, 0x800000 heroonly, 0x1000000 humanonly, 0x2000000
+  beastonly, 0x4000000 shootonly, 0x8000000 eqA ... 0x80000000 eqE. `flags_hi`: 0x1 eqF ... 0x8
+  eqI, 0x10 eqrevA, 0x200 (with lo 0x4000) stone, 0x400 movtw, 0x800 breath, 0x1000 resire,
+  0x2000 weakA, 0x4000 stormsw, 0x8000 flutter, 0x10000 infinity, 0x20000 valuable, 0x40000
+  healing, 0x80000 rest, 0x100000 curesilence, 0x200000 curesleep, 0x400000 powuplv, 0x800000
+  expandrange, 0x1000000 sealsteal, 0x2000000 ownerreinforce, 0x4000000 lookschange.
+- **Readers seen** (each reads the live record): `fn_8012BF70` (rH `fn_8012BA20.cpp`), the
+  effectiveness test: the defender's job `class_types_rt & mask`, where the defender's own weapon
+  can clear bits (lo 0x20000 removes FLY, 0x40000 removes BEAST 0x10, 0x100000 cancels it); its
+  caller `fn_8002F220` (rB) triples `might + bonus` when it holds. The mask is the battle unit's
+  copy of the attacker weapon's `effective_vs_rt` (BU +0x45E; where it is filled was not traced,
+  so write a weapon's mask before the battle, as the check does); the job's bits are read at each
+  strike (a write between two strikes of one battle showed at the next one).
+  `fn_8002F220` also skips the Str/Mag bonus when `flags_lo & 0x4000` and ignores the opponent's
+  skill `lbl_804CA57C` when `flags_hi & 0x2000`. `fn_8012ADC8` (rH `fn_80129CB8.cpp`), "can use
+  the item": eqA..eqI and 0x200000/0x800000/0x2000000... need skills, humanonly needs job
+  `class_types_rt & 0x20`, blackonly needs one job.
+- **Person records have no flag word.** The loader (`fn_80109DF8`) keeps `unk_b3` (+0xE0, a mask
+  0/3/7/15/31 in the file) whose reader was not found; it stays read-only. A person's "female"
+  flag becomes the skill `SID_FEMALE` (a skill slot).
+
+### Reference fields
+
+- **Job `prev_job`, `next_job`, `alt_job`** (+0x10, +0x14, +0x18). The loader stores the file's
+  string pointer, then `fn_801192F0` replaces each with `fn_80077064(name)`, the name registry's
+  record pointer: the address of the job record. `set_ref` stores that address (window offset of
+  `lbl_804CB79C + (n - 1) * 0x11C`) for an ID that `find` resolves. Refused: the record itself,
+  and for `prev_job`/`next_job` a target whose chain through the same field reaches the record
+  (a loop; `alt_job` pairs point at each other by design). `nil` stores 0, which the file also
+  has for "none".
+- **Skill slots** (person +0x4C, job +0x24, 18 x 8 bytes). `fn_8011AEA0` -> `SlotAdd` (rH
+  `fn_8011ABCC.cpp`): `{u32 skill record address, u8 uses, u8 flags, 2 pad}`; the person loader
+  passes uses 0, flags 2, the job loader uses 1, flags 0; the `Slot` constructor adds flag 1 when
+  byte 0x20 of the skill record is 0. `set_ref` writes the same bytes for a skill ID resolved
+  through the skill table (`lbl_804CB7AC`, 0x2C per record). The lists are scanned over all 18
+  entries (`SlotFind`, `SlotEmpty`), so an empty slot between used ones is valid. Refused: a skill
+  already in another slot (`SlotAdd` never stores one twice). Units keep their own copy (unit
+  +0x12C, 18 slots): a changed person or job skill shows in units built after the write.
+  Derived values are not refreshed: the job's `max_level_rt` (40 with `SID_ANIMALIZE`, set once by
+  the loader).
+- **Not writable:** job `natural_weapon` and person `job` (file string pointers whose readers were
+  not traced), the `extra_skill` fields, item `effect*`, and the IDs.
+
+### New texts and host memory at a stable Wii address
+
+**Finding: possible.** The port reserves a 4 GiB window at `fe10_win` and a 32-bit game pointer
+is the offset into it (`fe10/host.h`, P3 memory model). Besides MEM1 (0x80000000-0x81800000) and
+MEM2 (0x90000000-0x94000000) it commits HOSTMEM, 0x10000000-0x30000000, which `fe10_alloc`
+(`os_min.cpp`) hands out: zeroed, 32-byte aligned, bump allocated, never freed, never moved. Game
+code turns a slot into a host pointer with `fe10_win + slot` and no range check, and `fe10_c32`
+turns any host pointer inside the window back into its offset, so a HOSTMEM address round-trips
+through game code like a MEM1 one. The port already relies on this: `internString` gives string
+literals of host-compiled game code (message IDs, sound names) HOSTMEM copies, and the bot, the
+game menu and the rewind UI do the same at run time.
+
+`set_text` copies a text once into `fe10_alloc` memory (pool in `fe_data_write.hpp`: one copy per
+distinct text, at most 256 texts and 16 KiB of text per session, then `FE10_ERROR`) and stores
+its offset in the record. Evidence (2026-12-18, Rev 0): PID_GOON `name_msg` pointed at a copy of
+`MPID_IKE` made the game's unit window show "Ike" over a bandit (mode 0: "Bandit").
+
+Limits for every user of this (lot E3 included):
+- `fe10_alloc` has no lock. Call it on the game thread only (the script thread is the game
+  thread); the other run-time callers are game-thread code too.
+- Nothing is freed: bound what a mod can allocate, and reuse copies.
+- `text_at` and the other service readers accept MEM1/MEM2 only; a reader must accept the
+  addresses it allocated itself, as `string_of` does for the pool.
+- Game code that tests a pointer's range (`>= 0x80000000`) or builds the uncached mirror
+  (`p + 0x40000000`, mapped for MEM1/MEM2 only) would not accept a HOSTMEM pointer. Not seen on
+  the message-ID path; check each new consumer.
+- For message text (E3): this gives a stable address for new bytes. Whether the message tables
+  store pointers or offsets into the loaded `Mess/*.m` data decides whether an address helps; if
+  they store offsets, the VFS buffer of the message file stays the route.
+
+### New records (spike): no-go
+
+Not implemented. Findings:
+- **Allocation.** Each loader runs once at boot and allocates exactly `count` records:
+  `fn_800791B0(count * stride + 0x10)` then `fn_8028BE18` (array new with a count header and a
+  constructor per record), zeroed and filled (`fn_80109DF8` persons, `fn_8010A2FC` jobs,
+  `fn_8010A958` items). No reload path exists.
+- **Pointers into the tables.** Units (+0xEC person, +0xF0 job), inventory slots (item record at
+  slot +0; units, convoy, shops), battle units during a battle, job `prev/next/alt_job`, support
+  and bond records (rewritten to person record addresses, lot A1), skill slots of persons, jobs and
+  units (into the skill table), and the name registry: `fn_80076D48(id, record)` registers every
+  record and `fn_80077064(id)` returns its pointer to any caller. Only the index accessors
+  `fn_8010B1B4`, `fn_8010B1DC`, `fn_8010B204`, `fn_8010B22C` recompute from the base global.
+- **Saves.** `fn_80242920` writes the count and the ID of every person, job, item and skill into
+  the save header, and units are saved by record index. A save that refers to a new record cannot
+  be read by the console or by a session without the mod: against the console-compatible saves
+  rule.
+- **Go/no-go.** Reallocating a table: **no-go** (every cached pointer and registry entry would
+  dangle). A later design could reserve spare records at boot (a `TARGET_PC` hook in the three
+  loaders allocating `count + K`, registered under new IDs), but only with a save policy decided
+  first (refuse saving references to new records, or keep them outside the console's bytes) and
+  an audit of count-sized arrays. Not part of lot A2.
 
 ## Exceptions and the build
 
