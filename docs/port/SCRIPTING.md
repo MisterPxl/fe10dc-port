@@ -591,6 +591,9 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 | `units.remove_skill(unit, sid): boolean` | Removes a skill; `false` when the unit does not have it. |
 | `units.supports(unit): { UnitSupport }?` | Support partners `{ index, pid, points, level }`, or `nil` for an empty slot. |
 | `units.set_support_points(unit, index, points)` | Writes the points (0 to 255) with one partner. |
+| `units.move(unit, x, y): (boolean, string?)` | Moves a unit to a tile, as the event command UnitSetPos; `false` and a reason when refused. 1.5 or later, as the two below. |
+| `units.spawn(pid, jid?, side, x, y, level?): (number?, string?)` | Creates a unit through the game's reinforcement path; returns its number, or `nil` and a reason. |
+| `units.remove(unit)` | Takes a unit off the map, as the event command UnitEscape. |
 
 - A `Unit` has the numbers `side` (army ID, `-1` without one), `level`, `exp`, `hp`, `x`, `y`,
   `flags_hi`, `flags_lo` (the 64-bit unit flags, high word first) and `gain_hp`, `gain_str`,
@@ -673,6 +676,64 @@ Numbers are those of the game's unit array; an empty slot has no unit.
     screen; Miracle appeared on the skills page with capacity 10/15; a Battle Save read by
     `tools/formats/savegame.py` held the same items, skills and support points (120) as the
     script, and so did the resumed session.
+
+- **Move, spawn and remove (1.5).** Evidence and the game functions used are in
+  [SERVICES.md](SERVICES.md#move-spawn-and-remove-fe10units-15).
+  - **When.** The same rule as the 1.4 writes: only at the free map cursor of the player
+    phase, else they raise "not available for this mod"; a battle map must be loaded. Each call
+    ends with the refresh the game does after its own placements: the unit, fog and danger
+    layers are rebuilt from every unit, the map objects of all units are placed again and the
+    fog texture is redrawn. A move range already shown is not.
+  - **Tiles.** `move` and `spawn` take a tile of the **playable area**: the map minus a border
+    on each side (the map file's header byte 0x11; 10 tiles on the prologue's 32x30 map, so x
+    10..21 and y 10..19). Units outside it are skipped by the enemy AI and the cursor cannot
+    reach them, so a tile outside is refused with "outside the playable area". They also refuse
+    a tile another unit stands on ("tile occupied", hidden units included), the unit's own tile
+    ("already on the tile") and a tile its class cannot enter ("the unit cannot enter the
+    tile", the game's movement cost table). A coordinate that is not a whole number 0..63 is an
+    argument error.
+  - `move(unit, x, y)` sets the position at once (no walk animation, no movement used up, the
+    unit's acted state unchanged). Only units of sides 0..3 on the map; a unit that rescues or
+    is rescued raises.
+  - `spawn(pid, jid, side, x, y, level)`: side 0 player, 1 enemy, 2 ally, 3 other. `jid` `nil`
+    gives the person's own class; `level` `nil` or 0 the person's own level, else 1..40 (the
+    game caps it at 20 without the laguz skill). The unit has no items (give them with
+    `give_item`), the person's affinity, the class and person skills, full HP, and an AI: sides 1
+    and 3 attack what they can reach and approach the nearest unit (`SEQ_ALLUNITATTACK100`,
+    `SEQ_NEARESTUNITMOVE`, `SEQ_NORMALHEAL`, `MTYPE_NORMAL`, `SEQ_NOMOVE`), sides 0 and 2 none
+    (`SEQ_NOATTACK`, `SEQ_NOMOVE`, ...). It takes the first unit of the game's free pool; `nil`
+    and a reason when the tile is refused, when no free unit is left or an AI name is not
+    loaded, or for side 0 when the person already has a unit (the game's loader would move
+    that unit instead). Unknown PID or JID raise. The constructor draws from the game's random
+    numbers (biorhythm and similar), so a spawn changes later rolls.
+  - `remove(unit)` does what the event command UnitEscape does: a player unit leaves the map
+    for the escaped list and stays in the army (it is back at the next chapter's preparations);
+    any other unit is deleted and its slot returns to the free pool, so a later spawn may reuse
+    the number. A unit it was carrying is dropped on its tile first. Only units of sides 0..3.
+  - Checked in the prologue (2026-12-18, Rev 0, `tools/port/script_checks/b2/check.sh`, modes 0
+    and 1): Edward moved two tiles north was on `map.unit` and `units.at` there and his old
+    tile was empty; a spawned bandit (PID_GOON, JID_BANDIT, side 1) given a Bronze Axe rendered
+    at its tile with Lv 1, HP 25/25 and its move range on hover (screenshot), walked to Micaiah
+    and struck her in the enemy phase; the removed bandit never appeared again; rewinding to the
+    snapshot after the writes gave the same state back, rewinding to the one before them gave
+    Edward his tile, the removed bandit back and no spawned one; the Battle Save read by
+    `tools/formats/savegame.py` and the resumed session held every unit where the script left
+    it (person, class, side, tile, HP) and no removed one.
+
+```luau
+local units = require("fe10.units")
+local host = require("fe10.host")
+local game = require("fe10.game")
+local done = false
+host.on_update(function()
+	if done or game.state().phase ~= 0 then return end
+	-- a bandit at 14,12 with an axe, or nothing yet (not the free cursor: try next update)
+	local ok, n, why = pcall(units.spawn, "PID_GOON", "JID_BANDIT", 1, 14, 12)
+	if not ok then return end
+	done = true
+	if n then units.give_item(n, "IID_BRONZEAXE") else print("no spawn: " .. tostring(why)) end
+end)
+```
 
 ```luau
 local units = require("fe10.units")
@@ -1143,16 +1204,17 @@ signed byte) raises an error and stops the mod.
 
 - Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
   `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
-  hooks, unit spawn and move, `.cmb` host builtins, changing or skipping
+  hooks, `.cmb` host builtins, changing or skipping
   events, random draws. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses`, since `fe10.units` 1.4
-  items (give, take, equip), skills (add, remove) and support points, and the `fe10.map` 1.1
+  items (give, take, equip), skills (add, remove) and support points, since 1.5 unit move,
+  spawn and remove, and the `fe10.map` 1.1
   writes (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
   level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
-  missing: unit spawn and move; battle formulas other than
+  missing: battle formulas other than
   those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
   host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
@@ -1187,6 +1249,17 @@ signed byte) raises an error and stops the mod.
   convoy, Rev 1, Windows. `set_support_points` does not create the support conversations the
   game records elsewhere in the unit (bit sets at +0x2EC and +0x348 to +0x368), and the
   game's learn conditions for skills are not applied by `add_skill`.
+- `fe10.units` 1.5 (move, spawn, remove) was checked in the prologue only (Rev 0, macOS), on
+  the free player cursor, with one enemy spawned and one removed, through the enemy phase,
+  two rewinds and a Battle Save. Not tried: spawning or removing a player, ally or other-side
+  unit in game (side 0 and 2 spawns have no AI; a removed player unit goes to the escaped list
+  as with UnitEscape, its return at the next chapter was not run), maps with fog (the fog
+  texture and hidden flags come from the game's refresh, unverified), a unit that rescues or is
+  rescued (refused), a full unit array, spawn items or AI other than the defaults, an event
+  that looks a spawned unit up by its dispos serial (it has none: serial 0, no group, no AI
+  team), Rev 1, Windows. The spawned unit's affiliation is group 0 (`fd`), not the group of
+  the map's dispos; the status screen's affiliation text was not looked at. The rewind's step
+  label reads a remove as "<unit> defeated <enemy>".
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.
@@ -1202,7 +1275,7 @@ signed byte) raises an error and stops the mod.
 - Units and map were compared with the port's own state dump (7 units, 133 field values, 3
   inventory items, a 32 by 30 map, 1,920 cells, 0 mismatches), which reads the same offsets
   with independent code but not independently derived offsets. Only sides 0 and 2 were
-  present, so `side = 1` is untested.
+  present then; `side = 1` units were read and compared with the Battle Save since (lot B2).
 - `units.set` was confirmed for `hp` and `exp` in a session, and `gain_*` (-3 and 127) and an
   item's uses (7) in the port's state dump (neighbouring slot untouched, 11 refusals). A
   changed HP is not refreshed by the game. `data.set`: one field changed in each table, then

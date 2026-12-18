@@ -279,6 +279,55 @@ int l_units_set_support_points(lua_State* L) {
     if (result != FE10_OK) raise(L, result, "units.set_support_points");
     return 0;
 }
+
+/* ---------------------------------------------------------------- 1.5: move, spawn, remove */
+int coord_arg(lua_State* L, int index) { // a tile coordinate, integer 0..63 (larger maps do not exist)
+    const double v = luaL_checknumber(L, index);
+    if (!(v >= 0 && v <= 63) || v != std::floor(v)) luaL_argerror(L, index, "not a tile coordinate");
+    return static_cast<int>(v);
+}
+
+// move(unit, x, y) -> true, or false and the reason
+int l_units_move(lua_State* L) {
+    const int n = unit_arg(L, 1), x = coord_arg(L, 2), y = coord_arg(L, 3);
+    int reason = 0;
+    const Fe10Result result = vm_of(L)->units->move(n, x, y, &reason);
+    if (result == FE10_ERROR && reason) {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, fe10::fe::units_logic::move_reason(reason));
+        return 2;
+    }
+    if (result != FE10_OK) raise(L, result, "units.move");
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// spawn(pid, jid?, side, x, y, level?) -> the new unit number, or nil and the reason
+int l_units_spawn(lua_State* L) {
+    const char* pid = check_text(L, 1);
+    const char* jid = lua_isnoneornil(L, 2) ? nullptr : check_text(L, 2);
+    const int side = small_arg(L, 3, "not a side"), x = coord_arg(L, 4), y = coord_arg(L, 5);
+    const int level = lua_isnoneornil(L, 6) ? 0 : small_arg(L, 6, "not a level");
+    int unit = 0, reason = 0;
+    const Fe10Result result = vm_of(L)->units->spawn(pid, jid, side, x, y, level, &unit, &reason);
+    if (result == FE10_ERROR) {
+        lua_pushnil(L);
+        const char* why = fe10::fe::units_logic::move_reason(reason);
+        lua_pushstring(L, why ? why : side == 0 ? "the person already has a unit, or no free unit"
+                                                : "no free unit, or the AI is not loaded");
+        return 2;
+    }
+    if (result != FE10_OK) raise(L, result, "units.spawn");
+    lua_pushnumber(L, unit);
+    return 1;
+}
+
+// remove(unit): takes the unit off the map (UnitEscape)
+int l_units_remove(lua_State* L) {
+    const Fe10Result result = vm_of(L)->units->remove(unit_arg(L, 1));
+    if (result != FE10_OK) raise(L, result, "units.remove");
+    return 0;
+}
 } // namespace
 
 // The fe10.units module, added to the modules table on top of the stack.
@@ -305,6 +354,9 @@ void install_units(Vm& vm) {
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, support)) add_function(L, "supports", l_units_supports);
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set_support_points))
         add_function(L, "set_support_points", l_units_set_support_points);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, move)) add_function(L, "move", l_units_move);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, spawn)) add_function(L, "spawn", l_units_spawn);
+    if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, remove)) add_function(L, "remove", l_units_remove);
     end_module(L, "fe10.units");
 }
 } // namespace fe10::luau

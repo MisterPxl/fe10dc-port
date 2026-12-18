@@ -374,6 +374,100 @@ sword equipped with 7/50 uses, the Vulnerary gone and Miracle with capacity 10/1
 Save read by `savegame.py` and the resumed session matched the script's items, skills and
 support points. Limits: see SCRIPTING.md "Open points".
 
+## Move, spawn and remove (`fe10.units` 1.5)
+
+Lot B2 of [DOMAIN_SERVICES_PLAN.md](DOMAIN_SERVICES_PLAN.md), in `fe_units.cpp` (pure checks in
+`fe_units_logic.hpp`, tested by `fe_units_tests.cpp`). The three calls follow paths the game
+itself takes; no unit field is written by the service. In-game check:
+`tools/port/script_checks/b2/check.sh` (prologue, Rev 0, macOS).
+
+**State.** Each call needs `free_cursor()` (the rule of 1.4) and a loaded battle map (valid size,
+`fn_8013B9A8` non-null); otherwise `FE10_UNAVAILABLE` / `FE10_INVALID_ARGUMENT`. Each ends with
+the refresh of the game's instant dispos (`fn_8010D8B4` with no process) and of the event
+option process end (`fn_800D7E74`): `fn_80114D00(Map)` rebuilds layer 0 (unit numbers, from
+every unit of sides 0, 2, 3 and the visible ones of side 1, `Unit +0xFC`), the fog layer 2 and
+the danger marks; `fn_8012D908` places the map objects of sides 0..3 (`fn_800F39DC`);
+`fn_801476E8` redraws the fog texture (returns at once without fog).
+
+**The playable area.** `Map +8..+0xB` are `x0, y0, x1, y1` (s8), set by `fn_80113428` to
+`border, border, w - border, h - border` with `border` = map model `+0xB0` (`fn_8013554C`),
+which `fn_80136164` reads from byte 0x11 of the map file's header (`unk_11` in
+`tools/formats/mapdata.py`; 10 on `bmap0101`, 32x30). The AI's unit list (rQ `fn_80168098`)
+skips a unit outside it (`MapOutU`): the first spawn of the check, on 9,10, stood still through
+the enemy phase while the bandits inside acted. `move` and `spawn` refuse such tiles
+(`FE10_MOVE_OUTSIDE`).
+
+**move** = the event builtin UnitSetPos (`rK fn_800D9EB8`): `fn_80126EB0` (unit `+0x102/+0x103`
+and a rescued partner's; no layer, as the plan's lead said) then `fn_80114D00` and
+`fn_800F39DC`. The builtin also creates the option process (`fn_80081050(lbl_80384030, ...)`,
+whose parent is the running event script); the service does not, and calls the refresh above
+instead. Checks before: the unit is on the map (`fn_8011F5B4`: person, side 0..3, flags
+`+0x10C & 0x18` clear) and does not rescue and is not rescued (`Unit +0xF8` zero), the tile is
+inside the area, no other unit stands on it (`fn_8012CF28`, which sees units hidden by fog;
+the dispos loader `fn_8010BED8` uses it the same way) and its cost for the unit is at most
+30000: `fn_801151BC(Map, unit)` fills the cost table `Map +0x15294` (199 u16, one per terrain
+id; 0x7FFF = cannot enter), read as the builtin UnitGetMoveCost (`rD fn_80091AA8`) does. The
+table and the two skill bytes it writes (`+0x2623D`, `+0x2623E`) are saved and put back.
+
+**spawn** = the reinforcement path of the dispos loader, for one record built in host memory:
+- the record (0x68 bytes, the layout `fn_8010BCBC` fills, cleared by `fn_8010B478`): `+4` PID
+  and `+8` JID as 32-bit window addresses of the person's and job's own ID texts (the
+  constructor resolves them through the name registry `fn_80076F54`; the service first checks
+  the registry gives the record `fe10.data` found), `+0xC` side, `+0xD` level, `+0xE/+0xF` and
+  `+0x10/+0x11` the tile (start and end, mode 1 of `fn_8010D184` places the unit on the end
+  tile), `+0x44..+0x54` the five AI sequence names (window addresses of copies in
+  `fe10_alloc` memory, each checked with `fn_80076F54` first), `+0x64` 0xFF (affinity: the
+  person's, `person +0xE1`, as the loader's `fn_801194FC("invalid")`). Everything else 0:
+  serial `+0` (`Unit +0x37E`), flags `+2`, group `+0x67` (`Unit +0xFD`, the GroupData index), AI
+  team `+0x63` (`Unit +0x117`), stat modifiers `+0x58`, items `+0x14`, skills `+0x30`.
+- `Spawn` (inline of `fn_8010C408` and `fn_8010C8EC`): the head of the free list
+  `lbl_804CB814[4]` (side lists: 11 entries of 0xC, `{head, tail}` window addresses and the side
+  index at +8), `fn_8011FE74(unit, side)` (moves it to the end of the side's list),
+  `fn_8011D580(unit, record)` (the constructor: person, job, skills, level, stats, ranks,
+  items, HP, AI); then, as `fn_8010C408`: `fn_800F39DC`, `fn_800F3F08(unit, 0)`,
+  `fn_80129214(unit, record)` (AI sequences; the constructor called it already); then as the
+  instant loader: `fn_80126EB0` on the tile, `fn_800F6AEC(unit, 0)` (the map model) and
+  `fn_8010316C(unit, 0x40, 0, 0, 0)` (facing; 0x40 is the empty path end the loader passes
+  for a record without a facing). The loader's roster `lbl_803EC1D0` (the units of the current
+  dispos call, used for its fade-in) is not touched.
+- Checks before: side 0..3, level 0..40, the tile as for `move` with the job's cost table
+  (`fn_8011540C(Map, job)`, the job version of `fn_801151BC`; job = JID or the person's own,
+  `person +0x14`), and for side 0 no unit of that person yet (`fn_8012CE54`; the loader moves
+  an existing player unit instead of creating one). The constructor draws random numbers
+  (`fn_80089C88`, `fn_80089C1C`, `fn_80089CF4` for random biorhythm, affinity and the like),
+  so a spawn moves the RNG.
+- AI names: sides 1 and 3 get the prologue bandits' (`SEQ_ALLUNITATTACK100`,
+  `SEQ_NEARESTUNITMOVE`, `SEQ_NORMALHEAL`, `MTYPE_NORMAL`, `SEQ_NOMOVE`), sides 0 and 2 the
+  prologue player units' (`SEQ_NOATTACK`, `SEQ_NOMOVE`, `SEQ_NOHEAL`, `MTYPE_NORMAL`,
+  `SEQ_NOMOVE`), from `dispos.py` on `bmap0101/dispos_n.bin`. A unit without them would leave
+  `Unit +0x394..` null, which the save writer `fn_80129650` looks up.
+
+**remove** = the event builtin UnitEscape (`rD fn_80093AB0`): `fn_8011E864(unit)` then
+`fn_80114D00` (the builtin's `fn_800D7EBC` only creates the option process). `fn_8011E864`
+drops a rescued partner (`Drop`), releases the map model (`fn_800F7410(unit, 1)`), and then: a
+unit borrowed from another army (`+0x380` in 7..10) goes back to it; a player unit goes to side
+5 with flag `+0x10C` 0x4000 (escaped); any other unit is cleared (`fn_801221E8`) and appended to
+the free list. It is also the tail of the death handler `fn_8011E414`.
+
+**Not refreshed.** A move range already on screen; the rewind's step label (it reads a removed
+enemy as "defeated"). A spawned unit has no dispos serial, group or AI team, so event scripts
+that find units by serial (`FindByTag`) or group do not see it.
+
+**Checked** (2026-12-18, Rev 0, macOS ARM64, `check.sh` modes 0 and 1; mode 1: 31 PASS in
+session 1, 1 in session 2, 17 in `compare.py`, 0 FAIL): Edward moved 11,12 -> 11,10 was on both
+readers there and his old tile empty; refusals of his own tile, Micaiah's tile, a tile his class
+cannot enter (terrain table move cost 255 in `fe10.data`), a tile outside the border read from
+`map.cmp` by `mapdata.py`, a spawn on Micaiah's tile and a second Micaiah changed nothing; the
+spawned bandit (unit 7, the free pool's head) had PID_GOON / JID_BANDIT / side 1, HP 25 = its
+`units.stats` maximum, took a Bronze Axe in slot 1, showed on the map with its move range
+(screenshot of the check), walked to 10,12 and struck in the enemy phase (`on_damage` with it as the
+attacker; Micaiah, next to it and to the other bandit, was at 7/15 at turn 2); the removed bandit (unit 3) never fought and its slot stayed empty; `rewind 1` at
+turn 2 gave the state right after the writes, a second `rewind 1` the state before them
+(Edward on 11,12, unit 3 back on 21,18, no unit 7); the Battle Save read by `savegame.py` and
+the resumed session had all six units with the script's person, class, side, tile and HP, and
+no unit 3. Mode 0 (no writes): every unit on the unit layer at each marker, and the same save
+and resume comparison for the six original units.
+
 ## Exceptions and the build
 
 `port/mods/luau_runtime.cpp` and `port/mods/luau_fe_*.cpp` are the only files built with `-fexceptions -frtti` (the rest of

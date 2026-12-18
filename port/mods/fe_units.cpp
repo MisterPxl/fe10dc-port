@@ -2,6 +2,7 @@
 #include "fe_common.hpp"
 #include "fe_units_logic.hpp"
 
+
 // Game code and data used by the 1.4 functions (lot B1, docs/port/SCRIPTING.md "fe10.units").
 // Declared here rather than in fe_common.hpp: other lots declare some of the same symbols.
 extern "C" {
@@ -27,6 +28,32 @@ void fn_8011AD1C(void* list, void* skill, uint8_t kind, uint8_t flags); // add (
 void fn_8011B32C(void* list, void* skill); // remove
 void fn_8011A36C(void* list);              // sort the list
 int fn_8012E8BC(void* unit, int index);    // support level from points
+}
+
+// Game code used by the 1.5 functions (lot B2: move, spawn, remove; docs/port/SERVICES.md
+// "Move, spawn and remove").
+extern "C" {
+extern uint8_t* lbl_804CB814;  // side lists: 11 x 0xC {head, tail (Wii addresses), index}; 4 = free pool
+void* fn_8013B9A8(void);                       // the map model, NULL without a map
+void fn_80126EB0(void* u, int8_t x, int8_t y); // set x, y (and the rescued partner's); no map layer
+void fn_80114D00(void* map);                   // rebuild the unit, fog and danger layers from all units
+void fn_8012D908(void);                        // place the map objects of sides 0..3 (fn_800F39DC each)
+int fn_801476E8(void);                         // redraw the fog texture from layer 2 (no-op without fog)
+int fn_8011F5B4(void* u);                      // the unit is on a map side (0..3) and not hidden/dead
+void* fn_8012CF28(int x, int y);               // unit on a tile, sides 0..3, hidden units included
+void fn_801151BC(void* map, void* u);          // cost table Map +0x15294 for the unit's job
+void fn_8011540C(void* map, const void* job);  // the same for a job record (its own skills)
+void* fn_8012CE54(const char* pid);            // the unit of a person (name registry), any side
+void* fn_80076F54(const char* name);           // the game's name registry
+void fn_8010B478(void* rec);                   // clear a dispos record (0x68 bytes)
+void fn_8011FE74(void* u, uint32_t side);      // move a unit to the end of a side list
+void fn_8011D580(void* u, void* rec);          // unit constructor from a dispos record
+void fn_800F39DC(void* u);                     // place the unit's map object at its tile
+void fn_800F3F08(void* u, int alpha);          // map object alpha
+void fn_80129214(void* u, void* rec);          // AI sequences of a dispos record
+void fn_800F6AEC(void* u, int k);              // create the unit's map object (model)
+int fn_8010316C(void* u, int dir, void* a, void* b, void* c); // map object facing and idle animation
+int fn_8011E864(void* u);                      // take a unit off the map (UnitEscape)
 }
 
 namespace fe10::fe {
@@ -389,11 +416,188 @@ Fe10Result units_set_support_points(int n, int index, double points) {
     u[supOff + index - 1] = static_cast<uint8_t>(static_cast<int>(points));
     return FE10_OK;
 }
+
+/* ---------------------------------------------------------------- 1.5: move, spawn, remove */
+constexpr int recSize = 0x68; // dispos record in memory (fn_8010BCBC, fn_8010B478 clears it)
+
+bool map_loaded() {
+    int w, h;
+    map_size(&w, &h);
+    return w > 0 && fn_8013B9A8();
+}
+int unit_number(const void* u) { // 1..254, or 0 for a pointer outside the unit array
+    const uintptr_t a = reinterpret_cast<uintptr_t>(u), b = reinterpret_cast<uintptr_t>(lbl_804CB810);
+    if (!u || !lbl_804CB810 || a < b || a >= b + size_t(unitCount) * unitSize || (a - b) % unitSize) return 0;
+    return static_cast<int>((a - b) / unitSize) + 1;
+}
+int side_of(const uint8_t* u) {
+    const uint32_t team = u32at(u + 0xF4);
+    return room_at(team) >= 9 ? static_cast<int8_t>(*(reinterpret_cast<const uint8_t*>(fe10_win + team) + 8)) : -1;
+}
+
+// The tile is in the playable rectangle the game computed from the map model (Map +8..+0xB).
+bool inside(int x, int y) {
+    const int8_t* b = reinterpret_cast<const int8_t*>(lbl_803EC898 + 8);
+    return ul::in_area(x, y, b[0], b[1], b[2], b[3]);
+}
+
+// The movement cost of tile x, y for unit u, or for a job record when u is null (as
+// UnitGetMoveCost fn_80091AA8: fn_801151BC / fn_8011540C fill the cost table Map +0x15294 per
+// terrain id). The table and the two skill bytes they also write (+0x2623D, +0x2623E) are put
+// back afterwards.
+int tile_cost(void* u, const void* job, int x, int y) {
+    const int t = map_terrain(x, y);
+    if (t < 0 || t >= 0xC7) return 0x7FFF;
+    uint8_t* map = lbl_803EC898;
+    uint8_t saved[0xC7 * 2], b3d = map[0x2623D], b3e = map[0x2623E];
+    memcpy(saved, map + 0x15294, sizeof saved);
+    if (u) fn_801151BC(map, u);
+    else fn_8011540C(map, job);
+    uint16_t c;
+    memcpy(&c, map + 0x15294 + 2 * t, 2);
+    memcpy(map + 0x15294, saved, sizeof saved);
+    map[0x2623D] = b3d;
+    map[0x2623E] = b3e;
+    return c;
+}
+
+// The refresh the game does after it places units (instant dispos fn_8010D8B4, UnitSetPos and the
+// option process end fn_800D7E74).
+void refresh_map() {
+    fn_80114D00(lbl_803EC898);
+    fn_8012D908();
+    fn_801476E8();
+}
+
+Fe10Result units_move(int n, int x, int y, int* reason) {
+    if (reason) *reason = ul::Moved;
+    uint8_t* u = game_unit(n);
+    if (!u || !map_loaded() || map_cell(0, x, y) < 0) return FE10_INVALID_ARGUMENT;
+    if (!fn_8011F5B4(u) || !ul::map_side(side_of(u))) return FE10_INVALID_ARGUMENT;
+    if (u32at(u + 0xF8)) return FE10_INVALID_ARGUMENT; // rescuing or rescued: not handled
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    const bool same = static_cast<int8_t>(u[0x102]) == x && static_cast<int8_t>(u[0x103]) == y;
+    const int why = ul::move_check(n, inside(x, y), same, unit_number(fn_8012CF28(x, y)), tile_cost(u, nullptr, x, y));
+    if (why != ul::Moved) {
+        if (reason) *reason = why;
+        return FE10_ERROR;
+    }
+    fn_80126EB0(u, static_cast<int8_t>(x), static_cast<int8_t>(y));
+    refresh_map();
+    return static_cast<int8_t>(u[0x102]) == x && static_cast<int8_t>(u[0x103]) == y ? FE10_OK : FE10_ERROR;
+}
+
+// AI sequence names (dispos record +0x44..+0x54: attack, move, heal, move type, retreat), copied
+// once into game memory: the record holds 32-bit window addresses and fn_80129214 resolves them
+// through the name registry. Enemy and other sides: those of the prologue's bandits
+// (bmap0101_teki, dispos.py); player and allies: those of the prologue's player units.
+const char* const aiFoe[5] = {"SEQ_ALLUNITATTACK100", "SEQ_NEARESTUNITMOVE", "SEQ_NORMALHEAL", "MTYPE_NORMAL",
+                              "SEQ_NOMOVE"};
+const char* const aiOwn[5] = {"SEQ_NOATTACK", "SEQ_NOMOVE", "SEQ_NOHEAL", "MTYPE_NORMAL", "SEQ_NOMOVE"};
+uint32_t ai_names[2][5];   // window offsets (fe10_alloc memory: host-only range, not MEM1/MEM2)
+const char* ai_text[2][5]; // the same strings as host pointers
+bool ai_ready() {
+    if (ai_names[0][0]) return true;
+    char* pool = static_cast<char*>(fe10_alloc(256, 8));
+    if (!pool) return false;
+    size_t at = 0;
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 5; i++) {
+            const char* s = (k ? aiOwn : aiFoe)[i];
+            const size_t len = strlen(s) + 1;
+            memcpy(pool + at, s, len);
+            ai_names[k][i] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(pool + at) - fe10_win);
+            ai_text[k][i] = pool + at;
+            at += len;
+        }
+    return true;
+}
+
+Fe10Result units_spawn(const char* pid, const char* jid, int side, int x, int y, int level, int* unit, int* reason) {
+    if (unit) *unit = 0;
+    if (reason) *reason = ul::Moved;
+    if (!pid || !ul::map_side(side) || !ul::spawn_level_ok(level)) return FE10_INVALID_ARGUMENT;
+    if (!map_loaded() || map_cell(0, x, y) < 0) return FE10_INVALID_ARGUMENT;
+    // The records' own ID texts (game memory): the constructor resolves them with the registry.
+    const int pi = gData.find(FE10_DATA_PERSON, pid);
+    Table* pt = build(FE10_DATA_PERSON);
+    const uint8_t* prec = pi > 0 && pt ? record(live(FE10_DATA_PERSON), *pt, pi) : nullptr;
+    const uint8_t* jrec = nullptr;
+    if (jid && *jid) {
+        const int ji = gData.find(FE10_DATA_JOB, jid);
+        Table* jt = build(FE10_DATA_JOB);
+        jrec = ji > 0 && jt ? record(live(FE10_DATA_JOB), *jt, ji) : nullptr;
+        if (!jrec) return FE10_INVALID_ARGUMENT;
+    }
+    if (!prec || !text_at(u32at(prec)) || (jrec && !text_at(u32at(jrec)))) return FE10_INVALID_ARGUMENT;
+    const uint32_t pidText = u32at(prec), jidText = jrec ? u32at(jrec) : 0;
+    if (fn_80076F54(text_at(pidText)) != prec || (jrec && fn_80076F54(text_at(jidText)) != jrec))
+        return FE10_INVALID_ARGUMENT; // the registry must give the record fe10.data found
+    // The job the constructor will use: JID, else the person's own (person +0x14, fn_8011D580).
+    const uint8_t* job = jrec;
+    if (!job) {
+        const char* own = text_at(u32at(prec + 0x14));
+        const void* j = own ? fn_80076F54(own) : nullptr;
+        const uintptr_t jw = reinterpret_cast<uintptr_t>(j) - fe10_win;
+        if (!j || !id_of(FE10_DATA_JOB, static_cast<uint32_t>(jw))) return FE10_INVALID_ARGUMENT;
+        job = static_cast<const uint8_t*>(j);
+    }
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    if (side == 0 && fn_8012CE54(text_at(pidText))) return FE10_ERROR; // the loader would move it
+    if (!lbl_804CB814 || !ai_ready()) return FE10_ERROR;
+    const int k = side == 1 || side == 3 ? 0 : 1;
+    for (int i = 0; i < 5; i++)
+        if (!fn_80076F54(ai_text[k][i])) return FE10_ERROR; // AI file not loaded
+    const uint32_t head = u32at(lbl_804CB814 + 4 * 0xC);
+    uint8_t* pool = head ? reinterpret_cast<uint8_t*>(fe10_win + head) : nullptr;
+    const int n = unit_number(pool);
+    if (!n || u32at(pool + 0xEC)) return FE10_ERROR; // no free unit left
+    // The tile: free (fn_8012CF28, as the loader fn_8010BED8 tests) and enterable by the job.
+    const int why = ul::move_check(0, inside(x, y), false, unit_number(fn_8012CF28(x, y)), tile_cost(nullptr, job, x, y));
+    if (why != ul::Moved) {
+        if (reason) *reason = why;
+        return FE10_ERROR;
+    }
+    alignas(8) uint8_t r[recSize];
+    fn_8010B478(r);
+    auto put32 = [&](int off, uint32_t v) { memcpy(r + off, &v, 4); };
+    put32(0x04, pidText);
+    put32(0x08, jidText);
+    r[0x0C] = static_cast<uint8_t>(side);
+    r[0x0D] = static_cast<uint8_t>(level);
+    r[0x0E] = r[0x10] = static_cast<uint8_t>(x);
+    r[0x0F] = r[0x11] = static_cast<uint8_t>(y);
+    for (int i = 0; i < 5; i++) put32(0x44 + 4 * i, ai_names[k][i]);
+    r[0x64] = 0xFF; // affinity: the person's (fn_801194FC gives -1 for "invalid")
+    // Spawn (fn_8010C408, the loader's inline): free-pool unit, side list, constructor.
+    fn_8011FE74(pool, static_cast<uint32_t>(side));
+    fn_8011D580(pool, r);
+    fn_800F39DC(pool);
+    fn_800F3F08(pool, 0);
+    fn_80129214(pool, r);
+    // fn_8010D184 mode 1 (exact tile), then the instant loader's model and facing (path end 0x40).
+    fn_80126EB0(pool, static_cast<int8_t>(x), static_cast<int8_t>(y));
+    fn_800F6AEC(pool, 0);
+    fn_8010316C(pool, 0x40, nullptr, nullptr, nullptr);
+    refresh_map();
+    if (unit) *unit = n;
+    return u32at(pool + 0xEC) && side_of(pool) == side ? FE10_OK : FE10_ERROR;
+}
+
+Fe10Result units_remove(int n) {
+    uint8_t* u = game_unit(n);
+    if (!u || !map_loaded() || !fn_8011F5B4(u) || !ul::map_side(side_of(u))) return FE10_INVALID_ARGUMENT;
+    if (!free_cursor()) return FE10_UNAVAILABLE;
+    fn_8011E864(u);
+    refresh_map();
+    return FE10_OK;
+}
 } // namespace
 
-Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 4), units_count, units_fields,
+Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 5), units_count, units_fields,
                            units_string_fields, units_number, units_string, units_item, map_unit, units_set,
                            units_set_item_uses, units_stats, units_give_item, units_take_item, units_equip,
                            units_skill, units_skill_capacity, units_add_skill, units_remove_skill,
-                           units_support_count, units_support, units_set_support_points};
+                           units_support_count, units_support, units_set_support_points, units_move, units_spawn,
+                           units_remove};
 } // namespace fe10::fe

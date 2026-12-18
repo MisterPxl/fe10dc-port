@@ -295,7 +295,7 @@ export type UnitSupport = {
 --- The two fields units.set can write.
 export type UnitWritable = "hp" | "exp" | "gain_hp" | "gain_str" | "gain_mag" | "gain_skl" | "gain_spd" | "gain_lck" | "gain_def" | "gain_res"
 
---- The units of the current map. Writes: set, set_item_uses, and from 1.4 items, skills and support points.
+--- The units of the current map. Writes: set, set_item_uses, from 1.4 items, skills and support points, from 1.5 move, spawn and remove.
 export type UnitsModule = {
 	--- Number of unit slots (254), not of units present.
 	count: () -> number,
@@ -327,6 +327,12 @@ export type UnitsModule = {
 	supports: (unit: number) -> { UnitSupport }?,
 	--- Sets the support points (0..255) with partner `index` of supports(). Calls no game function.
 	set_support_points: (unit: number, index: number, points: number) -> (),
+	--- Moves a unit of sides 0..3 to tile x, y and refreshes the map's unit, fog and danger layers, as the event command UnitSetPos does (no walk animation). false and a reason for a tile outside the playable area (the map minus its border; 10 tiles on the prologue map), the unit's own tile, a tile another unit stands on (hidden units included) or a tile its class cannot enter. A unit that rescues or is rescued is refused (error). Needs the free cursor. Only in service 1.5 or later (as the two below).
+	move: (unit: number, x: number, y: number) -> (boolean, string?),
+	--- Creates a unit of person pid (class jid, nil = the person's own) on side 0..3 (player, enemy, ally, other) at a free tile of the playable area that its class can enter, through the game's reinforcement path. level: 1..40, nil or 0 = the person's own (the game caps it at 20 for beorc). No items (use give_item); AI: attack in reach and approach the nearest unit for sides 1 and 3, none for 0 and 2. Returns the new unit number, or nil and a reason (tile refused, no free unit, or side 0 with a person that already has a unit). Needs the free cursor.
+	spawn: (pid: string, jid: string?, side: number, x: number, y: number, level: number?) -> (number?, string?),
+	--- Takes a unit of sides 0..3 off the map, as the event command UnitEscape: a player unit leaves for the escaped list (still in the army), any other unit is deleted. Needs the free cursor.
+	remove: (unit: number) -> (),
 }
 
 --- The size of the battle map.
