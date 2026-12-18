@@ -11,8 +11,9 @@ Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 1.3, `fe10.units` 1.5, `fe10.map` 1.1 and `fe10.rng` 1.1) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
-not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
-available yet (see [Open points](#open-points)).
+not built yet. Scripts read the game's data, units, map, battles and events and change the
+fields, hooks and calls each module section lists; what is still missing is in
+[Open points](#open-points).
 The verification record is in [ROADMAP.md](ROADMAP.md).
 
 ## What a script mod is
@@ -358,7 +359,8 @@ a stopped mod's values stay and follow the saves.
   it gets `new_playthrough = true`, and every mod's data was emptied before it was written.
   Without an earlier load (a new game right after boot) the values set during the session
   are kept.
-- Values are not part of rewind snapshots. Copying a file in the game's file menu copies the
+- Values are not part of rewind snapshots, except the value `fe10.rng` (a mod's own random
+  stream), which a rewind restores (see `fe10.rng`). Copying a file in the game's file menu copies the
   mods' files too; erasing one erases them.
 
 ```luau
@@ -1701,26 +1703,13 @@ signed byte) raises an error and stops the mod.
   rO `fn_8006C2D0.cpp` after `e = CapExp(&b->a, e);` (line 295, `fn_8006C8E0`) and after the
   first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`). Units with `side = 1` have been seen in
   `units.get`.
-- Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
-  `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields), `data.set_flags`,
-  `data.set_ref` and `data.set_text` (flag, reference and message-ID fields),
-  `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses`, since `fe10.units` 1.4
-  items (give, take, equip), skills (add, remove) and support points, since 1.5 unit move,
-  spawn and remove, and the `fe10.map` 1.1
-  writes (`set_terrain`, `set_fog`, `set_door`, `set_chest`), and since `fe10.rng` 1.1 the mod's
-  own seeded stream and `rng.advance` on the game stream. `fe10.battle` can change the
-  level-up gain of a stat, the damage of a strike, the EXP of a battle, the strikes per round,
-  follow-ups, the triangle, affinity and biorhythm bonuses, the final damage of a strike,
-  counter damage and staff EXP. `units.stats` reads
-  current stats and maximum HP, and `events.on_event` observes event script functions.
-  `events.on_trigger` skips events that are not mandatory and `events.set_param` changes plain
-  trigger parameters (lot E1); `events.register_builtin` adds `.cmb` host builtins (lot E2).
-  `events.set_message`, `patch_messages` and `set_shop_stock` change message
-  texts and base shop lists (lot E3; not covered: the forge, the second-hand shop, shops opened
-  from the preparations, a Battle Save or rewind taken in the base with a changed list). Still
-  missing: battle formulas other than those three and the strike,
-  follow-up, triangle, affinity, biorhythm, strike damage, counter and staff EXP hooks; skill
-  proc decisions.
+- Game services: what each module reads and writes is in its section (M3.2 lots A1 to F,
+  2026-12-17 and 18). Still missing: battle formulas other than the hooked ones (level-up gain,
+  forecast numbers, strike damage, battle EXP, strike count, follow-up, triangle, affinity,
+  biorhythm, final strike damage, counter damage, staff EXP); skill proc decisions; Sacrifice
+  and other action EXP; writes to the extra data tables; deployment writes; new data records
+  (no-go, see SERVICES.md "New records"); showing a message box from a script; the forge,
+  second-hand and preparations shops. Every in-game check ran on Rev 0 and macOS only.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
   doors and chests, and dispos groups (see `fe10.map`). Open: opening a real door or chest was
   not run (the prologue has none); deployment writes; fog read on a map whose header has fog;

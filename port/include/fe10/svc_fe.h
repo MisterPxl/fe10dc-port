@@ -340,7 +340,7 @@ const char* fe10_fe_cmb_string(int32_t address);
    Game thread only. The game finds both by name in its registry (rO fn_80076F54): the last node of
    the name's bucket whose hash matches; these helpers use that node and nothing else. */
 /* The current text of message `id` (as fn_800D0864 looks it up, without following a leading '@'):
-   only for a label of a loaded message file (Mess/*.m) or a text set by fe10_fe_set_message; NULL
+   only for a label of a loaded message file (a Mess/<name>.m file) or a text set by fe10_fe_set_message; NULL
    otherwise. Valid until the next change of that message or file. */
 const char* fe10_fe_message(const char* id);
 /* Points the registry node of message `id` at a host copy of `text` (at most 4095 bytes; one copy

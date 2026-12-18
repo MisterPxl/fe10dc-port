@@ -63,7 +63,7 @@ eight generic services, once. Rules:
 | `fe10.ui` | `set_status`, `clear_status` | `ui_service.cpp`. `<user dir>/mod-ui/<folder>.json` (`{"version":1,"values":{...}}`), read at first use (bad entries dropped), written by `flush_settings` when changed. Key 1 to 64 of `A-Z a-z 0-9 _ -`; text valid UTF-8, at most 256 bytes, no control characters; 32 keys per mod (`FE10_ERROR`). The launcher reads the file with the same limits for the panel's `status` items ([MOD_FORMAT.md](MOD_FORMAT.md)). |
 | `fe10.data` **1.3** | `count`, `find`, `fields`, `string_fields`, `number`, `string`, since 1.1 `set`, and since 1.3 `flag_mask`, `set_flags`, `set_ref`, `set_text` (lot A2, see below) | Tables `person`, `job`, `item`, and since 1.2 the read-only tables (lot A1; no field appended: 1.2 only tells a client that asks for it that these table numbers exist) `skill`, `terrain`, `reliance`, `reliance_partner`, `reliance_param`, `kizna`, `triangle`, `bio`, `bio_param` (`fe_data_tables.cpp`). `set` writes one plain numeric field of the runtime table (`writable()` whitelist in `fe_data.cpp`; integer within the field's width and sign; not the file). `count` is 0 and every lookup fails until the game has built the tables. Records from 1. `number` and `string` give `FE10_INVALID_ARGUMENT` for an unknown table or field and `FE10_NOT_FOUND` for no such record, tables not loaded, or (strings) an empty slot. IDs for `find`: 1 to 64 printable ASCII characters. Field names are fixed lists (see `fe_data.cpp`). |
 | `fe10.units` **1.5** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses`; since 1.3 `stats`; since 1.4 the item, skill and support functions (lot B1); since 1.5 `move`, `spawn`, `remove` (lot B2) | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `stats(unit, int out[10])` fills the current stats in the order of the `FE10_UNIT_STAT_*` enum (`HP_MAX`, `STR`, `MAG`, `SKL`, `SPD`, `LCK`, `DEF`, `RES`, `MOV`, `CON`; `FE10_UNIT_STAT_COUNT` = 10) by calling the game's getters (rH `fn_801237EC` to `fn_8012408C`: bases, gains, job caps, laguz doubling, item bonuses, auras, biorhythm, difficulty bonus); a pure read, game thread only; `FE10_NOT_FOUND` for an empty slot or a unit whose person or job is not a table record. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
-| `fe10.map` | `size`, `terrain`, `unit` | Size 0 x 0 unless the battle map holds a size of 1 to 64 in both directions. Tiles outside it: terrain -1, unit 0. |
+| `fe10.map` **1.1** | `size`, `terrain`, `unit`; since 1.1 `set_terrain`, `range`, `danger`, `fog`, `visible`, `set_fog`, `object_count`, `object`, `door`, `set_door`, `chest`, `set_chest`, `dispos` (lot C) | Size 0 x 0 unless the battle map holds a size of 1 to 64 in both directions. Tiles outside it: terrain -1, unit 0. The 1.1 writes call game functions on the game thread with a loaded battle map; see "Reading the game's memory" and [SCRIPTING.md](SCRIPTING.md#fe10map). |
 | `fe10.rng` **1.1** | `state(out)`; since 1.1 `attach`, `seed`, `next`, `advance` | `state`: the three 16-bit words. The mod stream (SplitMix64) lives in the mod's `fe10.save` value `fe10.rng` (8 bytes LE), read and written through the save service at each `next`/`seed`; its errors pass through (`FE10_UNAVAILABLE` for a stopped mod, `FE10_ERROR` when its save data is full). `advance(mod, n, out)`: n 1 to 32767 else `FE10_INVALID_ARGUMENT`, calls the game's `fn_80089C88(n)`, logs a Dolphin-comparison warning once per mod. Game thread only. See "fe10.rng draws (lot F)". |
 | `fe10.game` | `state(out)` | Fills `tablesLoaded`, `chapter`, `phase`, `turn`. No arguments to check beyond a null pointer. |
 
@@ -81,8 +81,8 @@ I/O error as "not found".
 
 ## Reading the game's memory (`fe_*.cpp`)
 
-`fe10.data` and `fe10.game` are views of host memory that the game's own code fills, so
-The `fe_*.cpp` files treat every address as possibly not ready or not valid:
+The Fire Emblem services read host memory that the game's own code fills, so the `fe_*.cpp`
+files treat every address as possibly not ready or not valid:
 
 - The three tables are the globals `lbl_804CB790` to `lbl_804CB7A4` (count and array pointer
   per table). They are zero until the game has built the tables. `live()` returns "nothing"
@@ -128,6 +128,30 @@ The `fe_*.cpp` files treat every address as possibly not ready or not valid:
   Not refreshed after a write: `set_terrain` changes no model or terrain name; `set_chest`
   gives no item; `set_fog` changes the hidden-unit flags (0x40) itself. The evidence is in
   [SCRIPTING.md](SCRIPTING.md#fe10map).
+- Since the M3.2 lots (2026-12-18) more calls write or call the game. Each follows a path the
+  game's own code takes, checks its preconditions first and states what it does not refresh;
+  the evidence is in the lot sections below:
+  - `fe10.data` 1.3 writes flag bits under a mask, references as the game's own record
+    addresses, and message IDs that point at host copies (see "fe10.data writes (lot A2)"; it
+    also records why new records are a no-go);
+  - `fe10.units` 1.4 gives, takes and equips items and adds and removes skills through the
+    game's functions, and writes support points; 1.5 moves, spawns and removes units through
+    the UnitSetPos, reinforcement and UnitEscape paths. Both need the free cursor of the player
+    phase (`free_cursor()`);
+  - `fe10.rng` 1.1 keeps the mod's own stream in its `fe10.save` value and calls the game's
+    `fn_80089C88` for `advance`;
+  - the `fe10.events` helpers read `.cmb` headers inside MEM1/MEM2 with bounds checks, write one
+    trigger parameter, insert mod builtins through the game's own registrar, and read and
+    replace message entries and base shop lists in the game's name registry.
+- **Host memory as game memory.** HOSTMEM addresses from `fe10_alloc` round-trip through game
+  code like MEM1 ones (zeroed, never moved or freed; game thread only), so new texts, spawn
+  records, builtin names and shop lists live there. `text_at` and the other readers accept
+  MEM1/MEM2 only, so each service accepts the addresses it allocated itself. Code that tests
+  a pointer's range or uses the uncached mirror would refuse such an address (not seen on the
+  paths used). Details in "New texts and host memory at a stable Wii address".
+- **Hooks in game code.** Every hook is one `#if TARGET_PC` call in a game unit that
+  `tools/port/ppcheck.py` reports identical; with no handler it is one branch, and off the
+  script thread it returns its argument unchanged. The sites are listed in the hook sections.
 - The field lists are built once, by `fe10_fe_services_init`, and are never changed.
 - `fe10_fe_services_init` is called from `fe10_scripts_init` in `luau_runtime.cpp`, not from
   `fe10_services_init` in `services.cpp`, because the `fe_*.cpp` files reference the game's
@@ -928,5 +952,9 @@ where the `fe10_scripts_*` functions do nothing and a script mod refuses to load
   version only appends fields.
 - Ours has no native mods, so there is no import and export metadata in a manifest and no
   loading of native libraries. The users of the registry are the script runtime and the port.
-- Ours are generic services first. The FE10 domain services are read-only so far (data, game), and
-  Dusklight's own services were not re-read for this document.
+- Ours are generic services first. The FE10 domain services (data, game, units, map, rng,
+  events, battle) read the game's memory, write named fields within checked ranges, call the
+  game's own functions where a write needs them, and add one-line `#if TARGET_PC` hooks to
+  game code (unchanged for the original compiler, `ppcheck`). Battle and events are hooks,
+  not service structs. Dusklight's own services and hook mechanism were not re-read for this
+  document, so no claim is made here about how they compare.
