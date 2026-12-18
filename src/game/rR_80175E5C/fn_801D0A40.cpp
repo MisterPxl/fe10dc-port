@@ -184,6 +184,9 @@ void* fn_8006074C(void*);
 void fn_80290D04(char*, int, void*, ...);
 void fn_80205AE4(void*, char*);
 void fn_80205778(void*, char*);
+#if TARGET_PC
+void fe10_scripts_screen(int screen, int open, const char* label); /* port/mods (lot E3): base and shop screens */
+#endif
 extern u8 lbl_8038C140[], lbl_8038C130[];
 void fn_801D607C();
 #if TARGET_PC
@@ -285,6 +288,9 @@ void fn_801D35E0(void* a) {
 #else
     fn_80290D04(buf, 0x20, lbl_8038C140, *(int*)fn_8006074C(lbl_803CAB38));
 #endif
+#if TARGET_PC
+    fe10_scripts_screen(3, 1, buf); /* item shop: before it reads its stock list */
+#endif
     fn_80205AE4(a, buf);
 }
 
@@ -294,6 +300,9 @@ void fn_801D36B4(void* a) {
     fn_80290D04(buf, 0x20, lbl_8038C130, (char*)fe10_p32(fe10_ld32(fn_8006074C(lbl_803CAB38)))  /* chapter record: big-endian */);
 #else
     fn_80290D04(buf, 0x20, lbl_8038C130, *(int*)fn_8006074C(lbl_803CAB38));
+#endif
+#if TARGET_PC
+    fe10_scripts_screen(2, 1, buf); /* weapon shop: before it reads its stock list */
 #endif
     fn_80205778(a, buf);
 }
@@ -337,6 +346,9 @@ void fn_801D3B94() {
 }
 
 void fn_801D3C64(TitleP* p) {
+#if TARGET_PC
+    fe10_scripts_screen(0, 0, 0); /* the base process ends */
+#endif
     fn_801D607C();
     fn_800761F0(p->s44);
     fn_800761F0(p->s48);
@@ -371,6 +383,9 @@ void* fn_801D3D78(void* parent) {
         F(p, int, 0x54) = 0;
     }
     fn_80081050(lbl_8038B0F0, p);
+#if TARGET_PC
+    fe10_scripts_screen(0, 1, 0); /* the base process starts */
+#endif
     return p;
 }
 

@@ -108,11 +108,15 @@ void e1_tests() {
 } // namespace
 
 int e2_cmb_tests(); // lot E2, below
+namespace {
+void e3_tests(); // lot E3 block below
+}
 
 int fe_events_tests() {
     failures = 0;
     e1_tests();
     failures += e2_cmb_tests();
+    e3_tests();
     return failures;
 }
 
@@ -163,3 +167,147 @@ int e2_cmb_tests() {
     check(cmb::to_result(std::nan("")) == 0, "NaN");
     return bad;
 }
+
+
+/* ---- lot E3: message IDs, shop labels, the message-file patcher, the loaded-container test ---- */
+#include "fe_events_base_logic.hpp"
+
+namespace {
+namespace eb = fe10::fe::events_base;
+
+// A disc-form message file: labels in the given order, texts packed as the disc does (4-byte aligned).
+std::vector<uint8_t> message_file(const std::vector<std::pair<std::string, std::string>>& msgs) {
+    std::vector<uint8_t> data, labels, names;
+    for (const auto& [id, text] : msgs) {
+        const uint32_t at = static_cast<uint32_t>(data.size()), name = static_cast<uint32_t>(names.size());
+        data.insert(data.end(), text.begin(), text.end());
+        data.push_back(0);
+        while (data.size() & 3) data.push_back(0);
+        uint8_t e[8];
+        eb::put_be32(e, at);
+        eb::put_be32(e + 4, name);
+        labels.insert(labels.end(), e, e + 8);
+        names.insert(names.end(), id.begin(), id.end());
+        names.push_back(0);
+    }
+    std::vector<uint8_t> f(0x20, 0);
+    f.insert(f.end(), data.begin(), data.end());
+    f.insert(f.end(), labels.begin(), labels.end());
+    f.insert(f.end(), names.begin(), names.end());
+    eb::put_be32(&f[0], static_cast<uint32_t>(f.size()));
+    eb::put_be32(&f[4], static_cast<uint32_t>(data.size()));
+    eb::put_be32(&f[12], static_cast<uint32_t>(msgs.size()));
+    return f;
+}
+// The text of `id` in a disc-form file, as mess.py reads it ("" when absent).
+std::string text_of(const std::vector<uint8_t>& f, const std::string& id) {
+    const uint32_t data = eb::be32(&f[4]), n = eb::be32(&f[12]);
+    const size_t labels = 0x20 + data, names = labels + 8 * size_t(n);
+    for (uint32_t i = 0; i < n; ++i) {
+        const char* name = reinterpret_cast<const char*>(&f[names + eb::be32(&f[labels + 8 * i + 4])]);
+        if (id == name) return reinterpret_cast<const char*>(&f[0x20 + eb::be32(&f[labels + 8 * i])]);
+    }
+    return {};
+}
+// The same file as the game holds it after fn_80075874: header and tables native, +0x1F = 1.
+std::vector<uint8_t> loaded(std::vector<uint8_t> f) {
+    const uint32_t data = eb::be32(&f[4]), n = eb::be32(&f[12]);
+    for (size_t at = 0; at < 0x14; at += 4) {
+        const uint32_t v = eb::be32(&f[at]);
+        memcpy(&f[at], &v, 4);
+    }
+    for (size_t at = 0x20 + data; at < 0x20 + data + 8 * size_t(n); at += 4) {
+        const uint32_t v = eb::be32(&f[at]);
+        memcpy(&f[at], &v, 4);
+    }
+    f[0x1F] = 1;
+    return f;
+}
+
+void e3_tests() {
+    // hashes: the game's registry functions (h * 37 / h * 31 over the bytes)
+    expect(eb::hash37("A") == 65 && eb::hash31("AB") == 65 * 31 + 66, "registry hashes");
+    expect(eb::hash37("MMM_LIBRARY") != eb::hash31("MMM_LIBRARY"), "two different hashes");
+
+    expect(eb::valid_id("MMM_LIBRARY") && eb::valid_id("MT_C09_s\x8e\x78"), "message IDs, Shift-JIS bytes too");
+    expect(!eb::valid_id("") && !eb::valid_id(nullptr) && !eb::valid_id("A\tB") && !eb::valid_id(std::string(128, 'A').c_str()),
+           "empty, control byte, 128 bytes");
+    expect(eb::valid_text(std::string(4095, 'x').c_str()) && !eb::valid_text(std::string(4096, 'x').c_str()), "text length");
+
+    expect(eb::shop_label(eb::WeaponShop, "C0105") == "WSHOP_ITEMS_C0105", "weapon label");
+    expect(eb::shop_label(eb::ItemShop, "C0105") == "ISHOP_ITEMS_C0105", "item label");
+    expect(eb::shop_label(2, "C0105").empty() && eb::shop_label(0, "C01-05").empty() && eb::shop_label(0, "").empty() &&
+               eb::shop_label(0, "C0105C0105C0105C") .empty(),
+           "bad kind or chapter ID");
+    {
+        uint8_t slot[8];
+        eb::put_entry(slot, 0x80123456u, true, 7);
+        uint32_t name;
+        memcpy(&name, slot, 4);
+        expect(name == 0x80123456u && slot[4] == 1 && slot[5] == 7 && slot[6] == 0, "a one-time entry");
+        eb::put_entry(slot, 0x80123456u, false, 7);
+        expect(slot[4] == 0 && slot[5] == 0, "a plain entry keeps no flag");
+    }
+
+    const auto file = message_file({{"MS_A", "Hello"}, {"MS_B", "World!"}, {"MS_C", ""}});
+    {
+        std::vector<uint8_t> out;
+        std::string missing;
+        expect(eb::patch_messages(file, {{"MS_B", "Changed text"}}, out, missing) == eb::PatchOk, "patch ok");
+        expect(text_of(out, "MS_A") == "Hello" && text_of(out, "MS_B") == "Changed text" && text_of(out, "MS_C").empty(),
+               "patched texts read back");
+        expect(eb::be32(&out[0]) == out.size() && (eb::be32(&out[4]) & 3) == 0 && eb::be32(&out[4]) == eb::be32(&file[4]) + 16,
+               "sizes: appended text padded to 4 bytes");
+        expect(eb::patch_messages(file, {{"MS_X", "x"}}, out, missing) == eb::PatchUnknownId && missing == "MS_X", "unknown ID");
+        expect(eb::patch_messages(file, {{"MS_A", std::string(4096, 'x')}}, out, missing) == eb::PatchBadArgument, "text too long");
+        expect(eb::patch_messages(file, {{"MS_A", std::string("a\0b", 3)}}, out, missing) == eb::PatchBadArgument, "NUL in text");
+        auto bad = file;
+        bad.pop_back();
+        expect(eb::patch_messages(bad, {{"MS_A", "x"}}, out, missing) == eb::PatchBadFile, "size field mismatch");
+        auto odd = file;
+        eb::put_be32(&odd[4], eb::be32(&odd[4]) - 1);
+        expect(eb::patch_messages(odd, {{"MS_A", "x"}}, out, missing) == eb::PatchBadFile, "data size not a multiple of 4");
+        std::map<std::string, std::string> big;
+        for (int i = 0; i < 300; ++i) big["MS_A"] = std::string(4000, 'y');
+        expect(eb::patch_messages(file, big, out, missing) == eb::PatchOk, "one ID changed many times: last wins");
+        // the patched file is still a message container once loaded
+        expect(eb::patch_messages(file, {{"MS_B", "Changed text"}}, out, missing) == eb::PatchOk, "patch again");
+        const auto mem = loaded(out);
+        const uint32_t moved = eb::be32(&out[4]) - 16;
+        expect(eb::message_container(mem.data(), mem.size(), moved, "MS_B"), "patched label found in the loaded file");
+        expect(!eb::message_container(mem.data(), mem.size(), 8, "MS_B"), "the old text is no longer MS_B");
+    }
+    {
+        const auto mem = loaded(file);
+        expect(eb::message_container(mem.data(), mem.size(), 0, "MS_A"), "loaded message file");
+        expect(eb::message_container(mem.data(), mem.size(), 8, "MS_B"), "second label");
+        expect(!eb::message_container(mem.data(), mem.size(), 0, "MS_B"), "label at another offset");
+        expect(!eb::message_container(mem.data(), mem.size(), 0, "MS_"), "prefix of a name");
+        expect(!eb::message_container(mem.data(), 0x10, 0, "MS_A"), "too short to read");
+        auto unregistered = mem;
+        unregistered[0x1F] = 0;
+        expect(!eb::message_container(unregistered.data(), unregistered.size(), 0, "MS_A"), "labels not registered");
+        auto pointers = mem;
+        const uint32_t one = 1;
+        memcpy(&pointers[8], &one, 4);
+        expect(!eb::message_container(pointers.data(), pointers.size(), 0, "MS_A"), "a file with pointers is no message file");
+    }
+    {
+        struct Fake {
+            uint32_t next = 0x10000000u;
+            uint32_t operator()(size_t n) { const uint32_t a = next; next += static_cast<uint32_t>((n + 3) & ~size_t(3)); return a; }
+        } alloc;
+        eb::TextPool<Fake> pool;
+        const uint32_t a = pool.get("Archive", alloc), b = pool.get("Archive", alloc), c = pool.get("Other", alloc);
+        expect(a && a == b && c != a && pool.owns(a) && !pool.owns(0x10000100u), "one copy per text");
+        int got = 2;
+        for (int i = 0; i < 400; ++i) got += pool.get(("t" + std::to_string(i)).c_str(), alloc) ? 1 : 0;
+        expect(got == static_cast<int>(eb::poolTexts), "at most 256 texts");
+        eb::TextPool<Fake> bytes;
+        expect(bytes.get(std::string(4000, 'a').c_str(), alloc) != 0, "a long text");
+        int n = 1;
+        for (int i = 0; i < 40; ++i) n += bytes.get(std::string(4000, 'b' + i % 20).append(std::to_string(i)).c_str(), alloc) ? 1 : 0;
+        expect(n * 4006 <= static_cast<int>(eb::poolBytes) + 4006 && n < 41, "at most 64 KiB");
+    }
+}
+} // namespace

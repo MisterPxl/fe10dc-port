@@ -40,3 +40,8 @@ extern "C" {
 void fe10_scripts_cmb_table(void) {}
 int fe10_scripts_cmb_call(unsigned, int, const void*, const int*) { return 0; }
 }
+
+// Lot E3 (fe10.events base, preparations and shop screens).
+extern "C" {
+void fe10_scripts_screen(int, int, const char*) {}
+}

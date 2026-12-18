@@ -51,8 +51,14 @@ void fn_8012FC9C(void);
 }
 static inline const s16& maxS(const s16& a, const s16& b) { return a < b ? b : a; }
 
+#if TARGET_PC
+extern "C" void fe10_scripts_screen(int screen, int open, const char* label); /* port/mods (lot E3) */
+#endif
 extern "C" void fn_80059704(BgObj* o) {
     MU* u;
+#if TARGET_PC
+    fe10_scripts_screen(1, 0, 0); /* the preparations process ends */
+#endif
     {
         MU* n;
         MU* v = lbl_804CB814->h2;

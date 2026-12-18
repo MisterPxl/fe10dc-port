@@ -816,6 +816,81 @@ five other names returned 0. Seven invalid registrations raised. Not run: a buil
 after boot, a builtin called from a talk or battle event, a string argument from HOSTMEM, Rev 1,
 Windows.
 
+## fe10.events messages, base and shops (lot E3)
+
+No service struct: `fe10_fe_message` / `set_message`, `fe10_fe_chapter_cid`, `fe10_fe_shop_stock`
+/ `set_shop_stock` (E3 block of `svc_fe.h`, `fe_events_base.cpp`), one game hook
+`fe10_scripts_screen(screen, open, label)` (E3 block of `scripts.h`), the pure rules in
+`fe_events_base_logic.hpp` (tested in `tests/fe_events_tests.cpp`) and the Luau side in
+`luau_fe_events_base.cpp`. `ppcheck` reports the five edited units identical.
+
+**The name registry.** Loaded IS files register their labels in `lbl_803CB870` (rC
+`fn_80075AC0.cpp`: `n`, heap, memory, 0x7EB bucket heads, all 32-bit addresses). A node is 16
+bytes: next, `hash31(name)`, name, data. `fn_80075874` registers each label with data = file
+data + offset (`fn_80076D48` appends to bucket `hash37(name) % 0x7EB`), `fn_80075AC0` removes
+them at unload (`fn_80077174`, first match). Lookups (`fn_80076F54`, `fn_80077064`) return the
+data of the **last** node of the bucket whose `hash31` matches, without comparing names. The
+game's message getter `fn_800D0864` is such a lookup plus the `@` redirect (`fn_800D0BFC`).
+Message files are IS files without pointers (docs/formats/text.md), so a message is the node
+whose data lies in a loaded container with no pointer table, no second label table, at least
+one label, registered (+0x1F = 1, header native after load) and a label with that offset and
+name. `fe10_fe_message` takes the node the game would take (last `hash31` match) and requires
+its name to be the ID and its data to pass that test (searching back at most 5 MiB for the
+header inside MEM1/MEM2) or to be a text it wrote. The lock `lbl_803CD828` is a no-op on the
+host, and the hooks and helpers run on the game thread.
+
+- **set_message** writes one field: the node's data (+12), pointing it at a copy of the text in
+  host memory (`fe10_alloc`, never freed, the A2 rule: a 32-bit Wii window address). Not
+  refreshed: anything already built from the text (a drawn menu, an open window). A reload of
+  the file registers new nodes, so the change is lost; unloading first removes the first
+  matching node, which is still the file's own one for an ID only one loaded file has.
+- **patch_messages** reads the file through the VFS (current data), appends the new texts after
+  the data region (4-byte aligned, NUL-terminated), moves those labels' offsets, and adds the
+  result as a buffer. Requires `data_size % 4 == 0` and no second label table (all
+  `Mess/*.m` of Rev 0 pass); at most 4 MiB in and 1 MiB growth. Chapter messages are read in
+  `fn_80092A00` after `fe10_scripts_chapter_start`, so a buffer added there is the one loaded
+  (seen for `e_c0102.m`).
+
+**Screens.** `fe10_scripts_screen` returns at once without a handler or off the script thread.
+
+| Screen | Open | Close | Evidence |
+|---|---|---|---|
+| base (0) | `fn_801D3D78` after `fn_80081050(lbl_8038B0F0, p)` (rR `fn_801D0A40.cpp`) | `fn_801D3C64`, first line | `fn_801D3D78` creates the base process `lbl_8038B160` (main flow, `fn_800A3024`); `fn_801D3C64` is its destructor (op 0x2004) |
+| preparations (1) | `fn_80058798`, first line (rC2 `fn_80058604.cpp`) | `fn_80059704`, first line | process `lbl_8037E248` (created by `fn_800581F4` and `fn_8005840C`): `fn_80058798` is a step that preloads the shop files, `fn_80059704` its destructor |
+| weapon shop (2) | `fn_801D36B4` before `fn_80205778(.., "WSHOP_ITEMS_<cid>")` | `fn_801D3674` (`auto/801D0000`) | base label 8; `fn_801D3674` is the wait step after the shop process |
+| item shop (3) | `fn_801D35E0` before `fn_80205AE4(.., "ISHOP_ITEMS_<cid>")` | `fn_801D35A0` | base label 9, same pattern |
+
+The base preloads `Shop/shopitem_{n,h,m}.bin` in `fn_801D2BB0` by the difficulty byte
+(GameData +0x11: 0 and 3 n, 1 h, 2 m), after the base open hook: at that point `shop_stock` is
+`nil`. The forge (label 10), the second-hand shop (11) and the preparations' own shops are not
+hooked.
+
+**Shop lists.** The shop constructor (rI `fn_80205778.cpp`, `MK`) looks the label up in the
+registry and copies the list into its process: entries of 8 bytes `{ u32 item ID address;
+u8 limited (+4); u8 flag (+5, a bit of GameData +0x104, set when bought) }`, ended by a null
+name. The item ID is native when the entry lies below 0x80430000 (DOL tables), big-endian
+otherwise (`EntName`); a loaded shop file is big-endian, as `fe10data.py` (`parse_shop`) reads
+it. `fe10_fe_shop_stock` reads the node of `[WI]SHOP_ITEMS_<cid>` (the chapter ID is the
+big-endian string address at +0 of the record `fn_8006074C(lbl_803CAB38)` returns).
+`fe10_fe_set_shop_stock` writes a new list in host memory (HOSTMEM, 0x10000000 and up, is
+below 0x80430000, so its names are stored native) and then points the node's data at it: one
+field. Item IDs are checked against the item table (stride 0x50); at most
+64 entries (the longest Rev 0 list has 59), flag 0..63 (Rev 0 uses up to 16). Not refreshed: an
+open shop keeps the list it copied; leaving the base unloads the file and drops the change.
+
+**Base reach.** The prologue's scripted input stops at Part 1 chapter 1. The check reaches the
+base from New Game with the bot, without a save: in each map it sets `gf_complete` and ends the
+turn, the chapter's own `flag_set` event ends the map (as in lot E1), and chapters C0101 to C0104
+lead to the first base, before C0105 (frame about 91,000, under two minutes). A save of the
+base would need a Dolphin or console import (SAVE_TRANSFER.md) and a file outside the
+repository; the bot path is reproducible from the user's disc alone.
+
+- **Limits.** Run on Rev 0, macOS, normal difficulty, the first base only. Not run: other
+  difficulties (the lists of C0105 are the same in the three files), Rev 1, Windows, a Battle
+  Save or rewind while a list is changed, a list that grows past the shop's window, a one-time
+  entry added by a script and bought. The item shop's screenshot shows its first tab only; the
+  added Elixir was checked by `shop_stock` after the write, not on screen.
+
 ## Exceptions and the build
 
 `port/mods/luau_runtime.cpp` and `port/mods/luau_fe_*.cpp` are the only files built with `-fexceptions -frtti` (the rest of
