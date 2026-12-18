@@ -616,6 +616,85 @@ units identical.
   tutorial-map matches and has not been rerun with a tutorial accepted. Not run: a resumed save (the other loader), game over, return to title,
   Rev 1, Windows.
 
+## fe10.events .cmb host builtins (lot E2)
+
+No service struct: two game hooks, `fe10_fe_cmb_*` helpers (E2 block of `svc_fe.h`,
+`fe_events_cmb.cpp`), the pure rules in `fe_events_cmb_logic.hpp` (tested in
+`tests/fe_events_tests.cpp`) and the Luau side in `luau_fe_events_cmb.cpp`
+(`events.register_builtin`). `ppcheck` reports both edited units identical.
+
+**The game's side (evidence from `src/game`).**
+- Natives are registered by `fn_800C3C3C(name, fn, argc)` (rG `fn_800C3C3C.cpp`) into the table
+  `lbl_804CB6B0`: `lbl_804CB6AC` entries of 16 bytes `{name, function, file, s8 kind 0, u8 argc}`,
+  first free slot (name 0), `lbl_804CB6AE` counts registrations; a full table sets the script
+  error word `lbl_804CB6B8 = 9`. `fn_800C3784(0x20, 0x300)` (rG `fn_800C358C.cpp`) allocates it
+  with 0x300 slots, at boot in `fn_8009CF6C` (called once, from `fn_800CDCEC`), which then runs
+  the registrars (656 natives on Rev 0, docs/formats/maps_events.md 4.3), loads `startup.cmb`
+  and calls one of its functions by name (`fn_801D0C88`).
+- The entry's name goes into the global name hash (rO `fn_80076D48`: bucket
+  `h37 % 0x7EB`, appended at the bucket's tail). `fn_80076F54` walks the whole bucket and returns
+  the **last** node whose 31-hash matches: names are compared by hash only, and a later
+  registration with the same key hides an earlier one. Script functions with a name share this
+  hash (`fn_800C358C` registers each named header in table order; `fn_800C3974` and the suspend
+  path remove them with `fn_80077174`, which removes the first match).
+- `callname` (opcode 0x38 in `fn_801D0EC0`) looks the name up: no entry → pop the operand's
+  argument count, push 0, continue (this is the "unregistered name" path, game code); entry +8
+  zero → native, `fn_801D20D4`; else a script function. `fn_801D20D4` lowers `sp` by the
+  **registered** argc (entry +0xD), calls entry +4 with that many stack words and pushes the
+  result. On the host, entry +4 is a 32-bit slot: game natives are their Wii text address
+  (`fe10_wii2fn`), and `fe10_c32` of a host function outside that table aborts.
+
+**Design.**
+- **Sentinel handle.** A mod builtin's function word is `0xFE100000 | n`, `n` its number
+  (0..63, `fe_events_cmb_logic.hpp`). Natives are 0x80004000..0x803609A0, and the window above
+  0x94000000 is never committed, so the word cannot be a real function or data address. It is
+  stored through the game's own registrar: `fe10_fe_cmb_insert` passes `fe10_win + handle`,
+  whose `fe10_c32` is the handle. The name is copied into `fe10_alloc` memory (the table and
+  the hash keep 32-bit name addresses; see "New texts and host memory" above).
+- **Dispatcher branch.** In the host copy of `fn_801D20D4` (rR `fn_801D0EC0.cpp`, inside its
+  existing `TARGET_PC` half): after `sp` is lowered, `if ((word & 0xFFFF0000) == 0xFE100000)`
+  pushes `fe10_scripts_cmb_call(word, argc, vm, args)` instead of the trace and the argc
+  switch. The VM save and restore around it (`fn_800C3558`/`fn_800C3560`, `s1E`/`s1F`) are the
+  game's.
+- **When entries are inserted.** `fe10_scripts_cmb_table()` at the end of `fn_800C3784` (one
+  `TARGET_PC` line; one branch when nothing is pending): mods run their main chunk in
+  `fe10_scripts_init`, before the game reads a file, so their builtins are queued and take the
+  first slots of the new table, before the 656 natives. 64 builtins at most per session leave
+  48 of the 768 slots free. A builtin registered after boot goes in at once.
+- **Names.** `Mod_` and 1..43 letters, digits or `_`. None of the 1,566 distinct names of the
+  natives and of the functions of the 50 disc scripts starts with `Mod_`, and no two of them
+  share a key (both hashes computed over `cmb.BUILTINS` and every script, Rev 0). Refused: a
+  name with the same key as an earlier mod builtin, and after boot a name `fn_80076F54` already
+  resolves. Limit: a builtin queued before boot is not compared with the game's names (they are
+  not registered yet); were a later native or script function to share its key, the game's entry
+  would win (last match) and the builtin would be unreachable, never the reverse.
+- **Arguments and result.** `fe10_fe_cmb_args` checks that the `argc` words lie inside the VM's
+  stack (VM +0 base, +4 size in words, set by `fn_801D0B20`; 0x80 words for the three event VMs).
+  Each word is an int, or for an `s` of the signature the text at that address (MEM1/MEM2, NUL
+  within 256 bytes, `text_at`; `nil` otherwise). The result is a number (rounded, clamped to
+  int32) or a boolean (1/0); anything else, an error, a stopped mod, an argc that differs from the
+  registration or arguments outside the stack give 0. A raising handler stops its mod like any
+  hook (`fail`); later calls of its builtins log one warning each and return 0.
+- **Threads and state.** Both hooks do nothing off the script thread. A handler runs inside the
+  event VM, on the game thread, with the 250 ms budget, and must not expect a game state beyond
+  "an event script is running" (it may be called during a dialogue or a map load); it calls no
+  game function itself. Entries are never removed from the game table during a session.
+
+**Evidence** (2026-12-18, Rev 0, macOS, `tools/port/script_checks/e2/check.sh`): `build_cmb.py`
+appends to the disc's `C0101.cmb` (cmb.py's writer: no original byte moves) a function named
+`Startup` that calls six `Mod_*` builtins and then the disc's `Startup` by index; the game's
+prologue's start calls `Startup` by name, and the new one ran (the last match), at frame ~5970 of
+the scripted prologue input. Mode 1: the handlers received the arguments cmb.py's reader decodes from
+the built file (`20,22`; `-5,100000,7`; `"hello, E2",3`; `123456`) and their results came back
+through the VM stack as the next call's argument (42, 100002, 27, -123456); `Mod_Missing` (never
+registered) gave 0; `Mod_Fail` raised, the mod stopped with that error once, the next call of its
+`Mod_Report` logged one warning and returned 0, and the game went on (the disc `Startup` ran: the
+frame-7900 screenshot equals mode 0's byte for byte; a run to frame 31,450 showed the prologue
+map's enemy-phase battle at frame 31,000). Mode 0 (only `Mod_Report` registered): all
+five other names returned 0. Seven invalid registrations raised. Not run: a builtin registered
+after boot, a builtin called from a talk or battle event, a string argument from HOSTMEM, Rev 1,
+Windows.
+
 ## Exceptions and the build
 
 `port/mods/luau_runtime.cpp` and `port/mods/luau_fe_*.cpp` are the only files built with `-fexceptions -frtti` (the rest of

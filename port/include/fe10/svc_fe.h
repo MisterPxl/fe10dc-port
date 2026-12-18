@@ -282,6 +282,19 @@ int fe10_fe_event_params(const void* header, const char** names, int* values, in
 Fe10Result fe10_fe_event_set_param(const void* header, const char* name, double value);
 /* The game's story flag `name` (GameData flag table): 1 set, 0 clear, -1 not registered. */
 int fe10_fe_flag(const char* name);
+/* ---- lot E2: .cmb host builtins (port/mods/fe_events_cmb.cpp, docs/port/SERVICES.md) ----
+   Game thread only. The pure rules (names, signatures, handles) are in fe_events_cmb_logic.hpp. */
+/* 1 when the game's builtin table exists (fn_800C3784 ran, in fn_8009CF6C at boot). */
+int fe10_fe_cmb_table_ready(void);
+/* Registers a mod builtin in the game's table with the game's registrar (fn_800C3C3C): `name` (a
+   valid "Mod_" name, copied into window memory), `argc` (0..8) and the sentinel `handle` as its
+   function word. FE10_UNAVAILABLE before the table exists, FE10_INVALID_ARGUMENT for a bad name,
+   count or handle, FE10_ERROR for a full table or a name the game's name hash already resolves. */
+Fe10Result fe10_fe_cmb_insert(const char* name, int argc, uint32_t handle);
+/* 1 when `argc` words at `args` lie inside the stack of the game VM `vm` (VM +0 base, +4 words). */
+int fe10_fe_cmb_args(const void* vm, const int* args, int argc);
+/* The text at a 32-bit address pushed by a .cmb (MEM1/MEM2, NUL within 256 bytes), or NULL. */
+const char* fe10_fe_cmb_string(int32_t address);
 
 #ifdef __cplusplus
 }

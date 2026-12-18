@@ -1,0 +1,13 @@
+{
+  "id": "local.test.e2",
+  "name": "fe10.events checks (lot E2)",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game checks of .cmb host builtins: a patched C0101.cmb calls Luau builtins.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}

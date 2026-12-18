@@ -248,6 +248,8 @@ export type EventsModule = {
 	on_chapter_start: (callback: (c: ChapterInfo) -> ()) -> (),
 	--- Called before the chapter's event script and messages are unloaded (fn_80092BF8). At most 64.
 	on_chapter_end: (callback: (c: ChapterInfo) -> ()) -> (),
+	--- Adds a builtin that .cmb event scripts call by name (callname), like a game native. `name` is "Mod_" and 1 to 43 letters, digits or '_'; `signature` one character per argument, at most 8: 'i' integer, 's' string (nil when unreadable). The handler's number (rounded, clamped to int32) or boolean (1/0) is what the script gets; anything else, an error or a stopped mod gives 0. Raises for a bad or taken name, a bad signature or a full table (64 per session). Cannot be removed.
+	register_builtin: (name: string, signature: string, handler: (...any) -> any) -> (),
 }
 
 --- One inventory entry of a unit.

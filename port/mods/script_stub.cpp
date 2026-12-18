@@ -32,3 +32,9 @@ void fe10_scripts_triangle(void*, void*, void*, int, int) {}
 void fe10_scripts_affinity(void*, signed char*, int) {}
 void fe10_scripts_biorhythm(void*, float, signed char*) {}
 }
+
+// Lot E2 (.cmb host builtins): no mod can register one, so the game never meets a handle.
+extern "C" {
+void fe10_scripts_cmb_table(void) {}
+int fe10_scripts_cmb_call(unsigned, int, const void*, const int*) { return 0; }
+}

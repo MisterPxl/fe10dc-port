@@ -97,6 +97,18 @@ void fe10_scripts_chapter_start(int chapter, const char* script);
 /* The chapter's event scripts and messages are about to be unloaded (fn_80092BF8). */
 void fe10_scripts_chapter_end(void);
 
+/* ---- lot E2: .cmb host builtins (fe10.events register_builtin, docs/port/SERVICES.md) ---- */
+/* The game allocated its builtin table (end of fn_800C3784, before it registers its own natives):
+   the builtins mods registered so far go into it. One branch when none is pending; nothing from
+   any thread but the script thread. */
+void fe10_scripts_cmb_table(void);
+/* fn_801D20D4 met a mod builtin: `word` is the table slot's function word (a sentinel handle,
+   fe_events_cmb_logic.hpp), `argc` its registered argument count, `vm` the game VM and `args`
+   its `argc` stack words. Runs the mod's Luau handler and returns the int the VM pushes: 0 when
+   the handler is gone (stopped mod), raised an error, returned nil, when the arguments are not
+   inside the VM stack, or from any thread but the script thread. */
+int fe10_scripts_cmb_call(unsigned word, int argc, const void* vm, const int* args);
+
 #ifdef __cplusplus
 }
 #endif
