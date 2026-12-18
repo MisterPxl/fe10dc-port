@@ -814,6 +814,7 @@ end)
 | `events.set_param(script: string, index: number, name: string, value: number)` | Changes one plain-value trigger parameter. |
 | `events.on_chapter_start(callback: (c: ChapterInfo) -> ())` | Called after a chapter's event script is loaded. |
 | `events.on_chapter_end(callback: (c: ChapterInfo) -> ())` | Called before the chapter's event script and messages are unloaded. |
+| `events.register_builtin(name: string, signature: string, handler: (...any) -> any)` | Adds a function `.cmb` event scripts can call by name (lot E2). |
 
 `text` is the resolved message body as the game's raw bytes (Shift-JIS, game control codes
 included), not a message ID, cut at 4096 bytes. It is a read-only observation: the
@@ -919,6 +920,54 @@ skips asked for #18 and #25 were refused with a warning and both ran; #28 with `
 turn 2, player phase. In both runs the chapter ended through its own #25 after the bot set
 `gf_complete` at turn 3 (see the limits in SERVICES.md), and the hooks fired once each in the
 order start C0101, end C0101 (`cleared`), start C0102.
+
+#### `.cmb` host builtins: `register_builtin` (lot E2)
+
+`events.register_builtin(name, signature, handler)` adds a builtin to the game's table of event
+script natives. A `.cmb` function then calls it with `callname`, exactly like a game native
+(`UnitGetHP`), and gets the handler's result on its stack.
+
+- `name` is `Mod_` followed by 1 to 43 letters, digits or `_` (no game native or disc script
+  function starts with `Mod_`). The game compares names by hash only: a name the game already
+  knows, or one that another mod registered, is refused.
+- `signature` has one character per argument, at most 8: `i` an integer, `s` a string (the
+  script pushes its address; the handler gets the text, or `nil` when it is not readable). The
+  game pops exactly that many values, so a script must pass that many.
+- The handler's result: a number (rounded, clamped to the int32 range) or a boolean (1/0); `nil`
+  or anything else gives 0. It runs inside the event script, on the game thread, with 250 ms; one
+  that raises stops its mod, and the call gives 0. Every later call of a stopped mod's builtin
+  gives 0 and logs one warning. A call of a name nobody registered gives 0 (the game's own rule).
+- Register in the main chunk: those builtins go into the table when the game creates it at boot.
+  Later registration also works. At most 64 per session, over all mods; they cannot be removed.
+- `register_builtin` raises for a bad name or signature, a taken name, a full table, or a call
+  from another thread. A handler should not assume more than "an event script is running" (a
+  dialogue or a map load may be in progress) and calls no game function by itself.
+
+```lua
+local events = require("fe10.events")
+-- In a .cmb: v = Mod_Bonus(UnitGetByPID("PID_MICAIAH"), "gold")
+events.register_builtin("Mod_Bonus", "is", function(unit: number, kind: string?): number
+    if kind == "gold" then return 500 end
+    return 0
+end)
+```
+
+`tools/formats/cmb.py` can build such a call: `Patch` appends strings and functions to a disc
+script without moving its bytes, and `Code.callname(name, argc)` emits the call
+(`tools/port/script_checks/e2/build_cmb.py` is a complete example). A new function named like an
+existing one of the same script replaces it for calls by name (the game takes the last match) and
+can still call the original by index. Strings a `callname` names must sit below offset 0x8000 of
+the string table (the operand is sign-extended), so patch scripts smaller than about 32 KiB. The
+editor's compiler (`port/editor/compile.cpp`) already emits `callname` for any name; its plans
+have no input for a mod builtin yet.
+
+Evidence (2026-12-18, Rev 0, macOS, `tools/port/script_checks/e2/check.sh`): a patched C0101
+`Startup` called `Mod_Add(20, 22)`, `Mod_Sum3(-5, 100000, 7)`, `Mod_Str("hello, E2", 3)` and
+`Mod_Neg(123456)`; the handlers received the values cmb.py decodes from the built file and their
+results (42, 100002, 27, -123456) came back through the VM as the next call's argument;
+`Mod_Missing(1, 2)` gave 0 in both modes, and so did every unregistered name in mode 0; a raising
+`Mod_Fail` stopped the mod, gave 0, and the prologue went on. Details and limits in
+[SERVICES.md](SERVICES.md#fe10events-cmb-host-builtins-lot-e2).
 
 ### fe10.map
 
@@ -1576,8 +1625,8 @@ signed byte) raises an error and stops the mod.
   in rB `fn_80028A68` (for example line 207, Crush; 321, Counter; 331, the `PAVISE` macro),
   so there is no single site. Sacrifice and other action EXP are open: they need one line in
   rO `fn_8006C2D0.cpp` after `e = CapExp(&b->a, e);` (line 295, `fn_8006C8E0`) and after the
-  first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`). Still missing: `.cmb` host builtins.
-  Units with `side = 1` have been seen in `units.get`.
+  first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`). Units with `side = 1` have been seen in
+  `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields), `data.set_flags`,
   `data.set_ref` and `data.set_text` (flag, reference and message-ID fields),
@@ -1591,10 +1640,10 @@ signed byte) raises an error and stops the mod.
   counter damage and staff EXP. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions.
   `events.on_trigger` skips events that are not mandatory and `events.set_param` changes plain
-  trigger parameters (lot E1). Still
+  trigger parameters (lot E1); `events.register_builtin` adds `.cmb` host builtins (lot E2). Still
   missing: battle formulas other than those three and the strike,
   follow-up, triangle, affinity, biorhythm, strike damage, counter and staff EXP hooks; skill
-  proc decisions; `.cmb` host builtins.
+  proc decisions.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
   doors and chests, and dispos groups (see `fe10.map`). Open: opening a real door or chest was
   not run (the prologue has none); deployment writes; fog read on a map whose header has fog;
@@ -1646,6 +1695,13 @@ signed byte) raises an error and stops the mod.
   team), Rev 1, Windows. The spawned unit's affiliation is group 0 (`fd`), not the group of
   the map's dispos; the status screen's affiliation text was not looked at. The rewind's step
   label reads a remove as "<unit> defeated <enemy>".
+- `.cmb` host builtins (lot E2): run from the start of the prologue (a patched C0101 `Startup`)
+  only. Not run: a builtin registered after boot, calls from talk, battle or turn events, from
+  `startup.cmb` (its strings sit past offset 0x8000, so it cannot be patched by appending), a
+  string argument outside MEM1/MEM2, Rev 1, Windows. A builtin queued before boot is not compared
+  with the game's own names, which are registered after it; were one to share its hash key, the
+  game's entry would win. No tooling compiles Luau-side source to `.cmb`: callers are built with
+  cmb.py's `Patch` or the editor's compiler.
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.

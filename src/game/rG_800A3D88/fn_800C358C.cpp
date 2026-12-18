@@ -119,6 +119,9 @@ static inline void Swap16(void* v) {
 }
 
 void fn_800C358C(CmbFile*, int);
+#if TARGET_PC
+void fe10_scripts_cmb_table(void); /* port/mods (lot E2): the mods' .cmb host builtins */
+#endif
 
 BOOL fn_800C3784(u32 a, int b) {
     lbl_804CB6A4 = a;
@@ -139,6 +142,9 @@ BOOL fn_800C3784(u32 a, int b) {
         lbl_804CB6B8 = 4;
         return 0;
     }
+#if TARGET_PC
+    fe10_scripts_cmb_table(); /* port/mods (lot E2): mod builtins take the first free slots */
+#endif
     return 1;
 }
 

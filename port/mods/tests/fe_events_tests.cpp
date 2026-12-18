@@ -107,8 +107,59 @@ void e1_tests() {
 }
 } // namespace
 
+int e2_cmb_tests(); // lot E2, below
+
 int fe_events_tests() {
     failures = 0;
     e1_tests();
+    failures += e2_cmb_tests();
     return failures;
+}
+
+/* ---- lot E2: .cmb host builtins (fe_events_cmb_logic.hpp) ---- */
+#include "fe_events_cmb_logic.hpp"
+
+int e2_cmb_tests() {
+    namespace cmb = fe10::fe::cmb;
+    int bad = 0;
+    auto check = [&](bool ok, const char* what) {
+        if (!ok) {
+            fprintf(stderr, "fe_events_tests (E2): %s\n", what);
+            ++bad;
+        }
+    };
+    // names
+    check(cmb::valid_name("Mod_Add") && cmb::valid_name("Mod_a_1") && cmb::valid_name("Mod__"), "valid names");
+    check(!cmb::valid_name(nullptr) && !cmb::valid_name("") && !cmb::valid_name("Mod_"), "empty names");
+    check(!cmb::valid_name("UnitGetHP") && !cmb::valid_name("mod_Add") && !cmb::valid_name("MOD_Add"), "prefix");
+    check(!cmb::valid_name("Mod_a b") && !cmb::valid_name("Mod_a-b") && !cmb::valid_name("Mod_\xe3\x81\x82"), "characters");
+    const std::string longest = "Mod_" + std::string(43, 'x');
+    check(cmb::valid_name(longest.c_str()) && !cmb::valid_name((longest + "x").c_str()), "length 47 at most");
+    // signatures
+    check(cmb::signature_argc("") == 0 && cmb::signature_argc("i") == 1 && cmb::signature_argc("isis") == 4, "signatures");
+    check(cmb::signature_argc("iiiiiiii") == 8 && cmb::signature_argc("iiiiiiiii") == -1, "8 arguments at most");
+    check(cmb::signature_argc("x") == -1 && cmb::signature_argc("I") == -1 && cmb::signature_argc(nullptr) == -1, "bad signatures");
+    // handles
+    check(cmb::handle(0) == 0xFE100000u && cmb::handle(63) == 0xFE10003Fu, "handle encoding");
+    check(cmb::handle_id(0xFE100000u) == 0 && cmb::handle_id(0xFE10003Fu) == 63, "handle decoding");
+    check(cmb::handle_id(0xFE100040u) == -1 && cmb::handle_id(0xFE11FFFFu) == -1, "numbers past the limit");
+    check(cmb::handle_id(0x8008DA3Cu) == -1 && cmb::handle_id(0) == -1 && cmb::handle_id(0xFE0F0000u) == -1, "game natives are not handles");
+    // the game's name hash: rO fn_80076D48 (h37 bucket, h31 compared)
+    check(cmb::hash37("AB") == 'A' * 37u + 'B' && cmb::hash31("AB") == 'A' * 31u + 'B', "hash formulas");
+    check(cmb::same_key("Mod_Add", "Mod_Add") && !cmb::same_key("Mod_Add", "Mod_Sub"), "same key");
+    // "Aa" and "BB" share the 31-hash (65*31+97 == 66*31+66) but not the 37-hash bucket
+    check(cmb::hash31("Aa") == cmb::hash31("BB") && !cmb::same_key("Aa", "BB"), "31-hash collision in another bucket");
+    // stack bounds: base 0x80001000, 0x80 words
+    check(cmb::args_in_stack(0x80001000u, 0x80, 0x80001000u, 0), "no arguments at the base");
+    check(cmb::args_in_stack(0x80001000u, 0x80, 0x80001000u + 0x78 * 4, 8), "8 words ending at the top");
+    check(!cmb::args_in_stack(0x80001000u, 0x80, 0x80001000u + 0x79 * 4, 8), "past the top");
+    check(!cmb::args_in_stack(0x80001000u, 0x80, 0x80000FFCu, 1), "below the base");
+    check(!cmb::args_in_stack(0x80001000u, 0x80, 0x80001002u, 1), "misaligned");
+    check(!cmb::args_in_stack(0, 0x80, 0, 0) && !cmb::args_in_stack(0x80001000u, 0, 0x80001000u, 0), "no stack");
+    check(!cmb::args_in_stack(0x80001000u, 0x80, 0x80001000u, 9) && !cmb::args_in_stack(0x80001000u, 0x80, 0x80001000u, -1), "argument count");
+    // results
+    check(cmb::to_result(42) == 42 && cmb::to_result(-7) == -7 && cmb::to_result(2.5) == 3 && cmb::to_result(-2.5) == -2, "rounding");
+    check(cmb::to_result(1e12) == INT32_MAX && cmb::to_result(-1e12) == INT32_MIN, "clamping");
+    check(cmb::to_result(std::nan("")) == 0, "NaN");
+    return bad;
 }

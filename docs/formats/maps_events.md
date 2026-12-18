@@ -497,6 +497,21 @@ These checks pass over all 50 scripts (≈137k instructions):
 Script-defined helpers such as `UnitCheckLive` and `DisposUnitGetByPID` live in `startup.cmb`
 (586 functions) and C0000.cmb.
 
+**Name lookup and 16-bit operands [C].** Natives and named script functions share the global
+name hash (rO `fn_80076D48`: bucket `h37 % 0x7EB`, appended at the tail; `h = c + h*37`). The
+lookup `fn_80076F54` compares only the 31-hash (`g = c + g*31`) and returns the **last** match in
+the bucket, so a function registered later under the same name (a later function of the same
+script, a later script) hides an earlier one for `callname` and `fn_801D0C88`; `call` (0x37) by
+index is unaffected. The interpreter reads the 16-bit operands of `push` (0x1A), `pushs` (0x1D)
+and `callname` (0x38) with `Fetch16`, which **sign-extends**: values and string offsets from
+0x8000 up become negative. The disc uses that for `push`: `0xD8F0` (-10000) 11 times (C0101 #9,
+C0308 #7, startup.cmb #108, #582, #583) and `0xFCBD` (-835) once (startup.cmb #367), which
+`cmb.py` shows unsigned (55536, 64701); so the table's "push u16" is really s16. No disc string
+offset of `pushs` or `callname` reaches 0x8000. Both were
+used and confirmed in game by the lot E2 check (a patched C0101 `Startup` hid the disc's one);
+see docs/port/SERVICES.md. On the PC port, mod builtins (`fe10.events.register_builtin`) are
+entries of the same table whose function word is a handle `0xFE10xxxx`, not an address.
+
 The pseudo-C listing comes from a symbolic stack. Arguments are named `aN`, locals `vN`, globals `GN`.
 `discard(...)` marks values dropped by `popn`. The switch selector is kept in temporaries `tN`.
 Control flow stays as `if (...) goto loc_XXXX`.

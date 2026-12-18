@@ -34,3 +34,9 @@ void fe10_scripts_biorhythm(void*, float, signed char*) {}
 // lot F: fe10.rng draw hook
 void fe10_scripts_rng_draw(int, int, int) {}
 }
+
+// Lot E2 (.cmb host builtins): no mod can register one, so the game never meets a handle.
+extern "C" {
+void fe10_scripts_cmb_table(void) {}
+int fe10_scripts_cmb_call(unsigned, int, const void*, const int*) { return 0; }
+}
