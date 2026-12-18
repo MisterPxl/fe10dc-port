@@ -7,9 +7,13 @@ Part 1 (the handler that fails mid-battle), from the two game logs:
   - mode 1: the mod is reported stopped exactly once; no line of the mod follows that line;
     on_damage raised once; the second on_damage handler never ran after it; no phase or tick line
     of the mod follows; mode 0 has no stop and the same handlers keep running.
-  - the unit table of the bot's dumps after the battle and after the enemy phase (read from game
-    memory by the bot, independent of the script) is identical in both modes, so the battle
-    ended with the game's own result.
+  - the unit table of the bot's dumps before the battle and at turn 2, after the enemy phase
+    (read from game memory by the bot, independent of the script), is identical in both modes,
+    so the battle ended with the game's own result (who is alive, tiles, levels, EXP, items).
+    At turn 2 HP is masked: the enemy AI draws on its own thread, so an enemy hit can differ
+    between two runs of the same mode (seen on 2026-12-18: Edward 11 or 15 HP in either mode).
+    The bot cannot dump between the battle and the enemy phase: `act` returns at the next
+    player phase.
   - the game went on: the bot reached the next player phase (turn 2) in both modes; no crash text.
 Part 2 (an enemy unit, side 1), per mode: every "enemy unit=..." line of the mod (read through
   units.get and units.stats) against the prologue's dispos_n.bin (tools/formats/dispos.py) and
@@ -92,7 +96,10 @@ def dumps(m):
 
 
 d0, d1 = dumps(0), dumps(1)
-for tag, what in (("setup", "before the battle"), ("after", "after the battle and the enemy phase (turn 2)")):
+HP = re.compile(r" hp -?\d+ ")
+d0["after"] = [HP.sub(" hp * ", x + " ").rstrip() for x in d0.get("after", [])]
+d1["after"] = [HP.sub(" hp * ", x + " ").rstrip() for x in d1.get("after", [])]
+for tag, what in (("setup", "before the battle"), ("after", "at turn 2, HP masked")):
     check("%s: dump found in both modes" % what, bool(d0.get(tag)) and bool(d1.get(tag)))
     check("%s: unit table of the game equals mode 0 (%d units)" % (what, len(d0.get(tag, []))),
           d0.get(tag) == d1.get(tag))
@@ -100,8 +107,7 @@ for tag, what in (("setup", "before the battle"), ("after", "after the battle an
         for a, b in zip(d0.get(tag, []), d1.get(tag, [])):
             if a != b:
                 print("   mode 0: %s\n   mode 1: %s" % (a, b))
-hp = [UNIT.match("fe10-bot: " + x + " ").groups() for x in d1.get("after", [])]
-print("   units after the battle (mode 1 dump): " + ", ".join("%s:side%s hp%s" % (u, s, h) for u, s, _, _, h in hp))
+print("   units at turn 2 (mode 1 dump): " + ", ".join(x.split(" at ")[0] for x in d1.get("after", [])))
 for m in (0, 1):
     check("mode %d: the bot reached turn 2" % m, any("phase side 0 turn 2" in l for l in logs[m]))
     bad = [l for l in logs[m] if re.search(r"SIG(SEGV|ABRT|BUS|ILL)|Segmentation|Fatal|fatal error|crash", l, re.I)]

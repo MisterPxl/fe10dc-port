@@ -1778,8 +1778,10 @@ signed byte) raises an error and stops the mod.
   `tools/port/script_checks/z/check.sh`): an `on_damage` handler that raises at the first strike
   of a battle stopped its mod once (one `stopped:` line); no callback of that mod ran afterwards
   (its other `on_damage` handler, `on_phase`, its update tick and `on_shutdown`); the bot's
-  memory dump before the battle and at turn 2 was identical to a run whose handler returned
-  `nil` (the bandit died, Edward 19 -> 15 HP) and the game reached turn 2. The four `side = 1`
+  memory dump before the battle, and at turn 2 apart from HP, was identical to a run whose
+  handler returned `nil` (the bandit died; Edward 19 -> 15 HP after the battle, EXP 61) and the
+  game reached turn 2. HP at turn 2 is not compared: an enemy hit in the enemy phase (AI draws
+  on its own thread) left Edward at 11 or 15 in runs of either mode. The four `side = 1`
   units (Pugo and three bandits) agreed across `units.get`, `units.stats`, `units.at`,
   `map.unit` and `on_forecast`, and matched `dispos.py` (person, class, level, items) and
   `fe10data.py` (HP = person and class bases + the dispos modifier). One bandit stood away from
