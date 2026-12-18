@@ -282,6 +282,33 @@ int fe10_fe_event_params(const void* header, const char** names, int* values, in
 Fe10Result fe10_fe_event_set_param(const void* header, const char* name, double value);
 /* The game's story flag `name` (GameData flag table): 1 set, 0 clear, -1 not registered. */
 int fe10_fe_flag(const char* name);
+/* ---- lot E3: messages and base shop stock (port/mods/fe_events_base.cpp, docs/port/SERVICES.md) ----
+   Game thread only. The game finds both by name in its registry (rO fn_80076F54): the last node of
+   the name's bucket whose hash matches; these helpers use that node and nothing else. */
+/* The current text of message `id` (as fn_800D0864 looks it up, without following a leading '@'):
+   only for a label of a loaded message file (Mess/*.m) or a text set by fe10_fe_set_message; NULL
+   otherwise. Valid until the next change of that message or file. */
+const char* fe10_fe_message(const char* id);
+/* Points the registry node of message `id` at a host copy of `text` (at most 4095 bytes; one copy
+   per distinct text, at most 256 texts and 64 KiB per session, never freed). FE10_NOT_FOUND when
+   `id` is not a message of a loaded file, FE10_ERROR when the pool is full. A reload of the file
+   brings the disc text back. */
+Fe10Result fe10_fe_set_message(const char* id, const char* text);
+/* The current chapter's ID ("C0105", chapter record +0) into `out` (at least 16 bytes); 1 = ok. */
+int fe10_fe_chapter_cid(char* out, int size);
+/* One entry of a shop's stock list: the item ID (valid during the call), whether it is a one-time
+   entry, and the GameData +0x104 bit that marks it bought (0..63 when limited). */
+typedef struct Fe10ShopEntry { const char* item; int limited; int flag; } Fe10ShopEntry;
+/* The stock list of shop `kind` (0 weapons, 1 items) of chapter `cid` (NULL: the current one), as
+   the shop reads it when it opens (WSHOP_ITEMS_<cid> / ISHOP_ITEMS_<cid> of the loaded
+   Shop/shopitem_*.bin). Returns the entry count (at most 64; `out` gets the first `max`), -1 when
+   the list is not loaded (outside the base) or unreadable. */
+int fe10_fe_shop_stock(int kind, const char* cid, Fe10ShopEntry* out, int max);
+/* Replaces that list: `count` 0..64 entries, each an item of the FE10Data item table. The list
+   lives in host memory (one block per label, reused); the registry node points at it until the
+   shop file is unloaded (leaving the base). FE10_NOT_FOUND when the list is not loaded. A shop
+   already open keeps the list it read. */
+Fe10Result fe10_fe_set_shop_stock(int kind, const char* cid, const Fe10ShopEntry* in, int count);
 
 #ifdef __cplusplus
 }

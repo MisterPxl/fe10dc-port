@@ -32,3 +32,8 @@ void fe10_scripts_triangle(void*, void*, void*, int, int) {}
 void fe10_scripts_affinity(void*, signed char*, int) {}
 void fe10_scripts_biorhythm(void*, float, signed char*) {}
 }
+
+// Lot E3 (fe10.events base, preparations and shop screens).
+extern "C" {
+void fe10_scripts_screen(int, int, const char*) {}
+}

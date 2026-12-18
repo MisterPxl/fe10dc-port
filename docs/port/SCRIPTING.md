@@ -859,6 +859,80 @@ turn 2, player phase. In both runs the chapter ended through its own #25 after t
 `gf_complete` at turn 3 (see the limits in SERVICES.md), and the hooks fired once each in the
 order start C0101, end C0101 (`cleared`), start C0102.
 
+#### Messages, base, preparations and shops (lot E3)
+
+**Messages.** `events.message(id)` returns the current text of a loaded message (raw bytes,
+Shift-JIS) as the game finds it, or `nil` when no loaded `Mess/*.m` file has that label
+(`e_common.m` stays loaded; a chapter's `e_cXXXX.m` is loaded between `on_chapter_start` and
+`on_chapter_end`). Labels of other files (record IDs, shop lists) answer `nil`. A text that
+starts with `@` refers to another message; it is returned as is.
+
+There are two ways to change a text:
+
+- `events.set_message(id, text)` changes a loaded message at once: the game shows the new text
+  the next time it looks the message up (a menu built later, the next conversation). It returns
+  `false` when the message is not loaded. The text is at most 4095 bytes without NUL; a session
+  keeps at most 256 distinct texts (64 KiB), reused when set again. The change lasts until the
+  game loads the file again: the next chapter for a chapter file, never for `e_common.m` in a
+  session. A screen already drawn keeps its old text.
+- `events.patch_messages(path, changes)` adds a VFS buffer of a message file (`"Mess/e_c0102.m"`)
+  in which the messages of `changes` (ID -> text) are replaced. The game reads it the next time
+  it loads the file, so call it before: in `main.luau` for any file, or in `on_chapter_start`
+  of that chapter for its own file (the chapter loader reads the messages after that hook). It
+  returns the number of changed messages and raises for a path outside `Mess/*.m`, an ID the
+  file lacks, or a text over 4095 bytes. It starts from the file as the VFS serves it then, so
+  a second call, or another mod's buffer of that file added before, keeps the earlier changes;
+  a buffer added later by another mod replaces it.
+
+**`on_base`, `on_preparations`, `on_shop`.** Each callback gets `{ open, chapter }`;
+`on_shop` adds `kind` (`"weapon"` for the Armory, `"item"` for the Shop) and `label` (the stock
+list, such as `"WSHOP_ITEMS_C0105"`). The base opens when its process starts, before it loads
+its files, and closes when the player leaves it (before the preparations). The preparations
+open at their first file preload and close when the map starts. A shop opens before it reads
+its stock list and closes when the player leaves it. The forge, the second-hand shop and the
+shops reached from the preparations (`Items` > shop in some chapters) are not reported.
+
+**`shop_stock` and `set_shop_stock`.** `events.shop_stock(kind, chapter?)` returns the stock
+list of the base shop of a chapter (`"C0105"`, default the current chapter) as
+`{ { item, limited, flag } }`, or `nil` when the shop file is not loaded (outside the base, and
+in the base until it has loaded the file; inside `on_shop` it is). `limited` marks a one-time
+entry, gone from the shop once bought; `flag` (0..63) is the GameData bit that records it.
+`events.set_shop_stock(kind, entries, chapter?)` replaces the list: at most 64 entries, each an
+item ID or a table `{ item, limited, flag }`. The shop reads its list when it opens, so the
+change shows the next time it opens; inside `on_shop` with `open = true` it shows at once. It
+returns `false` when the list is not loaded and raises for an unknown item, too many entries or
+a flag out of range. The change is lost when the base unloads the shop file; set it again in
+`on_shop`.
+
+```lua
+local events = require("fe10.events")
+events.on_chapter_start(function(c)
+    if c.script == "C0102" then
+        events.patch_messages("Mess/e_c0102.m", { MS_0102_OP_02 = "..." })
+    end
+end)
+events.on_base(function(b)
+    if b.open then events.set_message("MMM_BSUPPORT", "Bonds") end
+end)
+events.on_shop(function(s)
+    if s.open and s.kind == "weapon" then
+        local list = events.shop_stock("weapon") or {}
+        table.insert(list, 1, { item = "IID_SILVERSWORD" })
+        events.set_shop_stock("weapon", list)
+    end
+end)
+```
+
+Evidence (2026-12-18, Rev 0, macOS, `tools/port/script_checks/e3/check.sh`, New Game to the
+first base before Part 1 chapter 4): both shop lists of C0105 equal `fe10data.py`'s reading of
+`Shop/shopitem_n.bin` (12 weapons; 2 items and 5 one-time items with flags 0 to 4);
+`message("MMM_BSUPPORT")` and the talk `MS_0102_OP_02` equal `mess.py`. With changes, the base
+menu the game built listed `Bonds` (the bot logs the entries of the menus it sees, and the
+screenshot shows it), the Armory listed Silver Sword above Bronze and Iron Sword, and the
+patched `MS_0102_OP_02` reached `on_talk` instead of the disc text. Hooks fired once each in
+the order base open, weapon shop open and close, item shop open and close, base close,
+preparations open and close.
+
 ### fe10.map
 
 | Function | Behaviour |
@@ -1439,7 +1513,9 @@ signed byte) raises an error and stops the mod.
   counter damage and staff EXP. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions.
   `events.on_trigger` skips events that are not mandatory and `events.set_param` changes plain
-  trigger parameters (lot E1). Still
+  trigger parameters (lot E1). `events.set_message`, `patch_messages` and `set_shop_stock` change message
+  texts and base shop lists (lot E3; not covered: the forge, the second-hand shop, shops opened
+  from the preparations, a Battle Save or rewind taken in the base with a changed list). Still
   missing: unit spawn and move; battle formulas other than those three and the strike,
   follow-up, triangle, affinity, biorhythm, strike damage, counter and staff EXP hooks; skill
   proc decisions; `.cmb` host builtins; random draws.

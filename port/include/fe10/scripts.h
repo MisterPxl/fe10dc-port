@@ -97,6 +97,16 @@ void fe10_scripts_chapter_start(int chapter, const char* script);
 /* The chapter's event scripts and messages are about to be unloaded (fn_80092BF8). */
 void fe10_scripts_chapter_end(void);
 
+/* ---- lot E3: base, preparations and shop screens (fe10.events) ---- */
+enum { FE10_SCREEN_BASE = 0, FE10_SCREEN_PREPARATIONS = 1, FE10_SCREEN_WEAPON_SHOP = 2, FE10_SCREEN_ITEM_SHOP = 3 };
+/* A screen opens (`open` 1) or closes (0): the base process is created (rR fn_801D3D78) or
+   destroyed (fn_801D3C64); the preparations process preloads its files (rC2 fn_80058798) or is
+   destroyed (fn_80059704); a base shop is about to read its stock list `label`
+   ("WSHOP_ITEMS_C0105", fn_801D36B4 / fn_801D35E0) or has closed (fn_801D3674 / fn_801D35A0,
+   `label` NULL). Runs the on_base / on_preparations / on_shop handlers; nothing with no handler or
+   from any thread but the script thread. */
+void fe10_scripts_screen(int screen, int open, const char* label);
+
 #ifdef __cplusplus
 }
 #endif

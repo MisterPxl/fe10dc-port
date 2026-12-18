@@ -248,6 +248,45 @@ export type EventsModule = {
 	on_chapter_start: (callback: (c: ChapterInfo) -> ()) -> (),
 	--- Called before the chapter's event script and messages are unloaded (fn_80092BF8). At most 64.
 	on_chapter_end: (callback: (c: ChapterInfo) -> ()) -> (),
+	-- lot E3: messages, base, preparations and shops
+	--- The current text of message `id` (raw bytes, Shift-JIS, at most 8191), as the game finds it in its name registry; nil when no loaded message file (Mess/*.m) has that label. A leading "@" (a reference to another message) is not followed.
+	message: (id: string) -> string?,
+	--- Replaces the text of a loaded message (the game shows it the next time it draws or looks it up). At most 4095 bytes; at most 256 distinct texts and 64 KiB per session. false when the message is not loaded; raises for a bad ID or text, or a full pool. Lost when the game reloads the file (chapter messages: next chapter).
+	set_message: (id: string, text: string) -> boolean,
+	--- Adds a VFS buffer of the message file `path` ("Mess/e_c0102.m") whose messages `changes` (ID -> text) are replaced; the game reads it the next time it loads the file (a chapter file: in on_chapter_start of that chapter, or in main.luau). Returns the number of changed messages; raises for a path outside Mess/*.m, an ID the file does not have, or a text over 4095 bytes.
+	patch_messages: (path: string, changes: { [string]: string }) -> number,
+	--- The stock list of the base's weapon shop ("weapon", Armory) or item shop ("item") of chapter `chapter` (default: the current one), as the shop reads it when it opens; nil when the shop file is not loaded (outside the base and the preparations) or the chapter has no list.
+	shop_stock: (kind: "weapon" | "item", chapter: string?) -> { ShopEntry }?,
+	--- Replaces that list (at most 64 entries: item IDs, or ShopEntry tables). Takes effect when the shop next opens (in on_shop with open = true: at once); lost when the base unloads its shop file (leaving the base). false when the list is not loaded; raises for an unknown item, more than 64 entries or a flag outside 0..63.
+	set_shop_stock: (kind: "weapon" | "item", entries: { string | ShopEntry }, chapter: string?) -> boolean,
+	--- Called when the base opens (its process starts, before its files load) and closes. At most 64.
+	on_base: (callback: (s: ScreenInfo) -> ()) -> (),
+	--- Called when the battle preparations open (their first file preload) and close. At most 64.
+	on_preparations: (callback: (s: ScreenInfo) -> ()) -> (),
+	--- Called when a base shop opens (before it reads its stock list: set_shop_stock here changes what it shows) and when it closes. kind is "weapon" or "item", label the stock list name. At most 64.
+	on_shop: (callback: (s: ScreenInfo) -> ()) -> (),
+}
+
+--- One entry of a shop's stock list (fe10.events shop_stock / set_shop_stock).
+export type ShopEntry = {
+	--- Item ID, such as "IID_IRONSWORD".
+	item: string,
+	--- A one-time entry: once bought (its flag set), the shop no longer offers it.
+	limited: boolean?,
+	--- The GameData bit (+0x104) that marks a one-time entry as bought, 0..63.
+	flag: number?,
+}
+
+--- The table given to on_base, on_preparations and on_shop.
+export type ScreenInfo = {
+	--- true when the screen opens, false when it closes.
+	open: boolean,
+	--- The chapter id (game state).
+	chapter: number,
+	--- on_shop only: "weapon" or "item".
+	kind: string?,
+	--- on_shop only: the stock list's label, such as "WSHOP_ITEMS_C0105".
+	label: string?,
 }
 
 --- One inventory entry of a unit.
