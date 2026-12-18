@@ -66,8 +66,9 @@ way `install_modules` already guards its additions.
 
 ## Stage 0: preparation (orchestrator alone, before any lot starts)
 
-1. Create branch `feature/domain-services` from `feature/editor` at `d8f39af` (or the base
-   the user names). Commit as described in the user's memory (MisterPxl noreply identity).
+1. Create branch `feature/domain-services` from `feature/modding` at `43dae4f` (or the base
+   the user names). The branch was first built on `feature/editor` (`d8f39af`) and rebuilt on
+   `feature/modding` on 2026-12-18: M3.2 is Phase 3 and must not carry the Phase 4 editor. Commit as described in the user's memory (MisterPxl noreply identity).
 2. Split `port/mods/fe_services.cpp` with no change in behaviour:
    - `fe_common.hpp`: the `lbl_*` externs, `record`, `unit_rec`, `id_of`, `text_at`,
      `map_cell` and the range helpers;
@@ -222,8 +223,8 @@ exactly the changed fields.
 ### C · `fe10.map` writes and state (medium)
 
 - **Edits.** Terrain id per tile, with a stated scope: tactical layer only, no visual
-  change. Share findings with `tools/formats/mapdata.py` and the M4.2b plan in
-  [EDITOR_PLAN.md](EDITOR_PLAN.md).
+  change. Share findings with `tools/formats/mapdata.py` and the M4.2b editor plan (`EDITOR_PLAN.md`
+  on the editor branch).
 - **Danger zone.** Read it through the game's own range computation, not a reimplementation.
 - **Deployment.** Read the chapter's `dispos` (cross-check `dispos.py`). Writes come later.
 - **Fog.** Read whether fog is on and the visibility per tile, and set it when the game
@@ -271,7 +272,7 @@ The transition hooks fire once each, in order.
 
 Host function pointers do not fit the table's 32-bit slots, so use a sentinel handle there
 and a `TARGET_PC` branch in the dispatcher. A mod registers a named builtin. The event
-compiler (`cmb.py`, the editor's `compile.cpp`) can then emit calls to it.
+compiler (`cmb.py`, or the M4 editor's) can then emit calls to it.
 
 **Pass when** a `.cmb` built by our own tooling calls a registered Luau builtin in game,
 with its arguments and return value checked. An unregistered name fails cleanly, without
@@ -389,7 +390,7 @@ the lowest risk. Then D2, A2, F and E1, then B2, E3 and E2.
 > RFEE01 extract. Report each lot as compiled, ran, matched, or open.
 >
 > Stop and ask the user before:
-> - choosing a base branch other than `feature/editor`;
+> - choosing a base branch other than `feature/modding`;
 > - pushing;
 > - opening a PR;
 > - spending a lot's budget on a third crash.

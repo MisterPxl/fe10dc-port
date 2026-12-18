@@ -960,8 +960,8 @@ script without moving its bytes, and `Code.callname(name, argc)` emits the call
 existing one of the same script replaces it for calls by name (the game takes the last match) and
 can still call the original by index. Strings a `callname` names must sit below offset 0x8000 of
 the string table (the operand is sign-extended), so patch scripts smaller than about 32 KiB. The
-editor's compiler (`port/editor/compile.cpp`) already emits `callname` for any name; its plans
-have no input for a mod builtin yet.
+event compiler of the editor work (M4, not on this branch) emits `callname` for any name; its
+plans have no input for a mod builtin yet.
 
 Evidence (2026-12-18, Rev 0, macOS, `tools/port/script_checks/e2/check.sh`): a patched C0101
 `Startup` called `Mod_Add(20, 22)`, `Mod_Sum3(-5, 100000, 7)`, `Mod_Str("hello, E2", 3)` and
@@ -1766,7 +1766,7 @@ signed byte) raises an error and stops the mod.
   string argument outside MEM1/MEM2, Rev 1, Windows. A builtin queued before boot is not compared
   with the game's own names, which are registered after it; were one to share its hash key, the
   game's entry would win. No tooling compiles Luau-side source to `.cmb`: callers are built with
-  cmb.py's `Patch` or the editor's compiler.
+  cmb.py's `Patch` (or, in the editor work of M4, its event compiler).
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.
