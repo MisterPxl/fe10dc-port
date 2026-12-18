@@ -263,6 +263,47 @@ Two more callback paths are Luau-only (the service structs did not change; `fe10
     script's own file name (`char[20]` at +0x04, `""` when unreadable). See
     docs/formats/maps_events.md 4.1.
 
+## The strike, triangle, affinity and biorhythm hooks
+
+Lot D1 (2026-12-17). Five `fe10_scripts_*` entry points (`fe10/scripts.h`, D1 block) run the
+`fe10.battle` handlers of `luau_fe_battle.cpp`; their callbacks are in `hook_list(vm, &key)` and
+each keeps its own handler counter, so with no handler every entry point is one branch, and off
+the script thread it returns its argument unchanged and writes nothing. Each game site is one
+`#if TARGET_PC` block; `tools/port/ppcheck.py` reports all six units identical.
+
+| Hook | Game site (host build selection) | Reads / writes |
+|---|---|---|
+| `fe10_scripts_strikes(battle, a, d, n, 0)` | rB `wip/fn_80027D9C.cpp` (selected draft, an inexact unit): after the brave check (`n` 1 or 2), before the Astra / Adept / doubling-skill loops | returns 1..4 |
+| `fe10_scripts_strikes(..., 1)`, `fe10_scripts_follow_up(..., 1)` | `auto/80020000/fn_8002C774.c`: the preview count (strikes, x2 on a follow-up) that `fn_8002C84C` gives the preview window (`wip/fn_8003DD6C.cpp`: 2 -> `x2`, 4 -> `x4`) and the battle scene (rG `fn_800AB734`) | returns the count / 0..1 |
+| `fe10_scripts_follow_up(battle, a, d, rule, 0)` | rB `fn_8002B828.cpp` (one exchange), both sides; `rule` is the speed rule (`+0x44C` at least 4 above, and for side a not `f15ec & 0x200/0x8000`). After it the game still requires `!lbl_803C8DA0.xa2` and that the opponent's `x482` (set by a stopping skill in `fn_80028A68`) is clear | returns 0..1 |
+| `fe10_scripts_triangle(battle, a, d, ta, td)` | rB `fn_8002742C.cpp`, end of `fn_8002A8A4` (after `fn_80112A3C` read `lbl_803EC3AC`, the parsed `3SukumiData`, and reaver negation) | BU `+0x474` damage, `+0x476` hit (s16), -127..127 |
+| `fe10_scripts_affinity(bu, bonus, kind)` | rB `fn_8002FA8C.c`: `fn_8002FAB0` (kind 0, support partner, `fn_8002FC64`) and `fn_8002FB78` (kind 1, unit affinity against `lbl_803CAB38 +0x92`, the 8x8 `DivineParam` table `lbl_80412B18` via `fn_80119424`), before the six s8 are added to BU `+0x448/+0x44A/+0x44E/+0x450/+0x454/+0x456` | the six s8 in place |
+| `fe10_scripts_biorhythm(unit, value, bonus)` | rH `fn_801209D0.cpp`, `fn_801278B8` (after `fn_80107864` read `BioParam`): every caller (stats in `fn_8002F220`, skill rolls in `fn_80027D9C` / `fn_8002B2AC` / `fn_80028A68`, status windows) | s8 `[2]` hit, `[3]` avoid, `[4]` crit, `[5]` skill activation; `[0]`, `[1]`, `[6]` untouched |
+
+- **Roll slots.** Each strike consumes one slot of `lbl_803C8DA0` (u8 `[0x20]` at +0x00, s16 `[0x20]`
+  at +0x20 and +0x60, next slot u8 at +0xA0, advanced by `fn_80025FD0` in `fn_800285CC`; reset
+  at the end of `fn_8002B2AC`). Past slot 0x1F a strike would read the next arrays as forced
+  results (+0x20 flags read 0x3039) and scripted damage (+0x60 != 0x3039). The original stays
+  under 32 (at most 10 per round). So a resolved round's increase is fitted:
+  `(0x20 - slot) / 5` base strikes (5 = Astra), never below the game's count
+  (`fe_battle_rules.hpp`, tested in `fe_battle_tests.cpp`). Limit: rounds the handlers leave alone
+  are not limited, so a battle whose earlier rounds were raised can still use more slots if a
+  later round procs Astra; not seen.
+- **Not refreshed.** The strike count and follow-up change only the rounds; the enemy AI's attack
+  choice (rM `fn_801586C8`) keeps its own speed rule. The triangle and affinity values are
+  recomputed by the game at every `fn_800282A0` call, so a handler must answer every call.
+- **Helpers** (`svc_fe.h`, D1 block): `fe10_fe_bu_triangle` / `fe10_fe_bu_set_triangle` (Battle BU
+  only, -127..127), `fe10_fe_roll_slot` (`lbl_803C8DA0 +0xA0`), `fe10_fe_unit_number` (a Battle BU
+  through its unit pointer, or a unit-table record boundary).
+- **Battle log** (Battle `+0xDE0`, rA `fn_8002600C`): s16 count, then 4-byte entries `{u8 code,
+  u8, s16 value}`; codes below 0x88 are stored as given. One strike: `0x24`, `0x25` (BU a strikes)
+  or `0x26` (BU b), `0x29` in a follow-up round, ..., `0x2A`; `0x71` after the header means the
+  side cannot attack; `0x28` opens a status strike (`fn_80027AE0`). The enemy phase's attack
+  search (`fn_8002742C(..., 0xF)`) reuses the Battle, so a dump must be taken before it.
+  `tools/port/script_checks/d1/check_dump.py` reads it from a state dump.
+- Evidence: see SCRIPTING.md, `fe10.battle`. Limits: only Edward against one bandit in the
+  prologue (no brave weapon, no Astra, no non-zero affinity bonus from the game), Rev 0, macOS.
+
 ## Fire Emblem service files
 
 Split on 2026-12-17 so that work on different modules does not touch the same files

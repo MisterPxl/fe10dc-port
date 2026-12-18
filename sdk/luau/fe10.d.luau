@@ -499,6 +499,29 @@ export type ExpInfo = {
 	killed: boolean?,
 }
 
+--- on_strikes argument: one round's strikes before Astra/Adept/doubling skills (1, or 2 with a brave weapon).
+export type StrikesInfo = { attacker: number?, defender: number?, strikes: number, forecast: boolean }
+--- on_follow_up argument: `follow_up` is the game's speed rule.
+export type FollowUpInfo = {
+	attacker: number?, defender: number?, attacker_speed: number?, defender_speed: number?,
+	follow_up: boolean, forecast: boolean,
+}
+--- on_triangle argument: the bonuses the game set from 3SukumiData; types are item byte +0x13.
+export type TriangleInfo = {
+	attacker: number?, defender: number?, attacker_type: number, defender_type: number,
+	attacker_damage: number, attacker_hit: number, defender_damage: number, defender_hit: number,
+}
+export type TriangleChange = { attacker_damage: number?, attacker_hit: number?, defender_damage: number?, defender_hit: number? }
+--- on_affinity argument: "support" (partner bonus) or "chapter" (unit affinity against the chapter's: hit, avoid).
+export type AffinityInfo = {
+	unit: number?, kind: "support" | "chapter",
+	attack: number, defense: number, hit: number, avoid: number, crit: number, crit_avoid: number,
+}
+export type AffinityChange = { attack: number?, defense: number?, hit: number?, avoid: number?, crit: number?, crit_avoid: number? }
+--- on_biorhythm argument: the unit's biorhythm value and the bonuses derived from it (`skill`: skill activation).
+export type BiorhythmInfo = { unit: number?, value: number?, hit: number, avoid: number, crit: number, skill: number }
+export type BiorhythmChange = { hit: number?, avoid: number?, crit: number?, skill: number? }
+
 --- Battle rules scripts can change.
 export type BattleModule = {
 	--- Registers a handler per stat roll of a level-up. A number result replaces the gain (rounded, clamped 0..3); nil keeps it. At most 64.
@@ -509,6 +532,16 @@ export type BattleModule = {
 	on_damage: (callback: (info: DamageInfo) -> number?) -> (),
 	--- Registers a handler called after a battle with the EXP the game computed. A number result replaces it (rounded, clamped 0..100) and the game's cap applies again. Not called for staff or other EXP sources, nor when the opponent gives 0 EXP by skill. At most 64.
 	on_exp: (callback: (info: ExpInfo) -> number?) -> (),
+	--- Registers a handler for the strikes of one round, in the preview (forecast = true) and in each resolved round. A number replaces the count (rounded, clamped 1..4; a resolved increase is fitted to the battle's 32 roll slots). Astra/Adept/doubling skills then apply. Called very often: no call counting. At most 64.
+	on_strikes: (callback: (info: StrikesInfo) -> number?) -> (),
+	--- Registers a handler for the follow-up decision, in the preview and the battle. A boolean replaces the speed rule; the battle's own stops (death, stopping skills) still apply. At most 64.
+	on_follow_up: (callback: (info: FollowUpInfo) -> boolean?) -> (),
+	--- Registers a handler after the weapon triangle bonuses are set. Numbers in the returned table replace them (rounded, clamped -127..127). At most 64.
+	on_triangle: (callback: (info: TriangleInfo) -> TriangleChange?) -> (),
+	--- Registers a handler for a support or chapter affinity bonus block. Numbers in the returned table replace them (-127..127). At most 64.
+	on_affinity: (callback: (info: AffinityInfo) -> AffinityChange?) -> (),
+	--- Registers a handler for a unit's biorhythm bonus (every reader: battle, skill rolls, status screen). Numbers in the returned table replace them (-127..127). At most 64.
+	on_biorhythm: (callback: (info: BiorhythmInfo) -> BiorhythmChange?) -> (),
 }
 
 --- Writes its arguments, converted with tostring and joined by tabs, as one info log line.

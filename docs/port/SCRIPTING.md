@@ -863,6 +863,11 @@ reading the state does not change it.
 | `battle.on_forecast(callback: (info: Forecast) -> ForecastChange?)` | Registers a function that can change the numbers of a strike before they are used. |
 | `battle.on_damage(callback: (info: DamageInfo) -> number?)` | Registers a function that can replace the damage of a strike that hit. |
 | `battle.on_exp(callback: (info: ExpInfo) -> number?)` | Registers a function that can replace the EXP gained after a battle. |
+| `battle.on_strikes(callback: (info: StrikesInfo) -> number?)` | Registers a function that can replace the number of strikes of one round (forecast and battle). |
+| `battle.on_follow_up(callback: (info: FollowUpInfo) -> boolean?)` | Registers a function that can decide whether a side gets a follow-up round (forecast and battle). |
+| `battle.on_triangle(callback: (info: TriangleInfo) -> TriangleChange?)` | Registers a function that can change the weapon triangle bonuses of both sides. |
+| `battle.on_affinity(callback: (info: AffinityInfo) -> AffinityChange?)` | Registers a function that can change a support or chapter affinity bonus. |
+| `battle.on_biorhythm(callback: (info: BiorhythmInfo) -> BiorhythmChange?)` | Registers a function that can change a unit's biorhythm bonus. |
 
 When the game decides the gain of one stat at a level-up, the port first computes its own
 result (the original rule, or the rule chosen in `settings.ini` under `[rules] levelups`),
@@ -938,6 +943,76 @@ idempotent**: derive its result from the numbers it is given and never accumulat
   returned `hit_rate = 0, crit_rate = 0` for the enemy and `hit_rate = 100, crit_rate = 100`
   for the player, Micaiah took no damage and the bandit fell (25 -> 0); she gained 47 EXP
   instead of 19. Handlers are told the game's values before any handler's change.
+
+**Strikes, follow-ups, triangle, affinity and biorhythm.** Five more hooks, each one line of
+`#if TARGET_PC` in the game's code (`tools/port/ppcheck.py` reports the units identical; evidence
+and sites in [SERVICES.md](SERVICES.md#the-strike-triangle-affinity-and-biorhythm-hooks)). They
+chain like `on_damage`: each handler sees the previous one's result; `nil` (or a value of the
+wrong type) keeps it. Like `on_forecast` they run many times (every forecast frame, the enemy's
+attack search, each exchange): **derive the result from the arguments, do not count calls**.
+
+- `on_strikes`: `info` is `{ attacker, defender, strikes, forecast }`. `strikes` is the game's
+  count for one round before the skills that add strikes: 1, or 2 with a brave weapon. A number
+  replaces it (rounded, clamped 1 to 4). Astra, Adept and the doubling skill then work from the
+  new count. `forecast = true` is the preview count (rB `fn_8002C774`), `false` a round the game
+  resolves (`fn_80027D9C`, once per round, the follow-up round included). For a resolved round,
+  an increase is lowered when the battle's 32 roll slots could run out (5 slots per base strike,
+  for Astra), never below the game's own count; a decrease is always kept.
+- `on_follow_up`: `info` is `{ attacker, defender, attacker_speed, defender_speed, follow_up,
+  forecast }`. `follow_up` is the game's speed rule (attack speed at least 4 above the other's,
+  and not a battle type without follow-ups). A boolean replaces it. In a resolved battle
+  (`fn_8002B828`), the game's own stops still apply after it (the defender died, a skill that
+  stops the opponent, a scripted battle).
+- The preview window shows `x2` for 2 strikes and `x4` for 4 (preview count = strikes x 2 with a
+  follow-up). Other counts show no mark, but the battle uses them. The enemy AI's attack choice
+  uses its own copy of the speed rule (rM `fn_801586C8`) and does not see these hooks.
+- `on_triangle`: `info` is `{ attacker, defender, attacker_type, defender_type, attacker_damage,
+  attacker_hit, defender_damage, defender_hit }`, called after the game set both sides' bonuses
+  from `3SukumiData` (rB `fn_8002A8A4`, reaver weapons already reversed). The types are the
+  game's weapon type numbers (item byte +0x13: 0 sword, 2 axe in the checks). A table may
+  replace any of the four numbers (rounded, clamped -127 to 127). Not called when a side has no
+  weapon or a weapon outside the triangle, or in the game modes the function skips.
+- `on_affinity`: `info` is `{ unit, kind, attack, defense, hit, avoid, crit, crit_avoid }` with
+  `kind` `"support"` (the support partner's bonus, rB `fn_8002FAB0`) or `"chapter"` (the unit's
+  affinity against the chapter's, `DivineParam`, `fn_8002FB78`: hit and avoid only). A table
+  may replace any of the six numbers (-127 to 127); they are added to the strike's stats.
+- `on_biorhythm`: `info` is `{ unit, value, hit, avoid, crit, skill }`: `value` the unit's
+  biorhythm (a number), the four bonuses the game derived from it (`BioParam`, rH
+  `fn_801278B8`); `skill` is added to skill activation rates. A table may replace any of them
+  (-127 to 127). Every reader of the bonus sees the change: battle stats, skill rolls and the
+  status screen. `unit` is absent for a unit outside the unit table and the Battle.
+
+```luau
+local battle = require("fe10.battle")
+local units = require("fe10.units")
+-- Brave weapons for the player army: two strikes per round, shown as x2 / x4 in the preview.
+battle.on_strikes(function(e)
+	local u = e.attacker and units.get(e.attacker)
+	if u and u.side == 0 and e.strikes < 2 then return 2 end
+	return nil
+end)
+-- A stronger triangle: twice the game's bonuses.
+battle.on_triangle(function(e)
+	return { attacker_damage = e.attacker_damage * 2, attacker_hit = e.attacker_hit * 2,
+		defender_damage = e.defender_damage * 2, defender_hit = e.defender_hit * 2 }
+end)
+```
+
+- Evidence (2026-12-17, macOS ARM64, Rev 0, `tools/port/script_checks/d1/run.sh`: prologue,
+  fixed RNG, Edward (Iron Sword) attacks a bandit (Bronze Axe), state dump after the battle).
+  Mode 0 (observe): the dump's battle log held 2 Edward strikes (1 follow-up) and 1 bandit
+  strike, the sum of the `on_strikes` results (1 + 1 and 1) with `on_follow_up` true for
+  Edward only (speed 12 against 4); the triangle in the dump was +1/+10 and -1/-10, equal to
+  `3SukumiData` read by `tools/formats/fe10data.py`; the preview showed `x2` on Edward's side.
+  Mode 1 (3 strikes for the player, follow-ups reversed, damage 0): the dump's log held 3
+  Edward strikes and no follow-up, 2 bandit strikes with 1 follow-up; the preview showed `x2`
+  on the bandit's side and none on Edward's; the triangle +7/+33 and -7/-33 were in the dump.
+  The forecast attack and hit of the player equalled might + Str + triangle + both affinity
+  attacks and weapon hit + 2 Skl + Lck + triangle + biorhythm + affinity hits in every checked
+  call (14 -> 22 attack and 130 -> 169 hit with the mode-1 changes). Not seen: a non-zero
+  support or chapter affinity bonus from the game (all were 0 in the prologue), a brave
+  weapon, Astra or Adept with a changed count, a biorhythm bonus on a player unit (Edward's
+  was 0; a bandit's was +10 hit, +10 avoid, +10 skill).
 
 ## Examples
 
@@ -1141,20 +1216,23 @@ signed byte) raises an error and stops the mod.
 
 ## Open points
 
-- Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
-  `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
-  hooks, unit spawn and move, `.cmb` host builtins, changing or skipping
-  events, random draws. Units with `side = 1` have been seen in `units.get`.
+- Battle: `on_forecast` (the numbers of a strike), `on_damage`, `on_exp`, `on_strikes`,
+  `on_follow_up`, `on_triangle`, `on_affinity` and `on_biorhythm` exist (see `fe10.battle`).
+  The strike count changes only the base before Astra/Adept and the preview marks only 2 and
+  4. Still missing: skill activation hooks, unit spawn and move, `.cmb` host builtins,
+  changing or skipping events, random draws. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses`, since `fe10.units` 1.4
   items (give, take, equip), skills (add, remove) and support points, and the `fe10.map` 1.1
   writes (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
-  level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
+  level-up gain of a stat, the damage of a strike, the EXP of a battle, the strikes per round,
+  follow-ups and the triangle, affinity and biorhythm bonuses. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
   missing: unit spawn and move; battle formulas other than
-  those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
-  host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
+  those three and the strike count, follow-up, triangle, affinity and biorhythm hooks; skill
+  activation hooks; `.cmb`
+  host builtins; changing or skipping events; random draws.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
   doors and chests, and dispos groups (see `fe10.map`). Open: opening a real door or chest was
   not run (the prologue has none); deployment writes; fog read on a map whose header has fog;

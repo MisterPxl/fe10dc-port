@@ -54,3 +54,40 @@ int fe10_fe_forecast_set(void* bu, int field, double value) {
     return 1;
 }
 }
+
+// ---- lot D1: strikes, weapon triangle, affinity, biorhythm (docs/port/SERVICES.md) ----
+extern "C" uint8_t lbl_803C8DA0[]; // the battle's per-strike rolls; next slot at +0xA0 (fe_battle_rules.hpp)
+
+namespace {
+constexpr int triangleOff = 0x474; // s16 damage, then s16 hit (fn_8002A8A4 via fn_80112A3C)
+}
+
+extern "C" {
+int fe10_fe_bu_triangle(const void* bu, int* damage, int* hit) {
+    const uint8_t* p = battle_bu(bu);
+    if (!p || !damage || !hit) return 0;
+    int16_t v[2];
+    memcpy(v, p + triangleOff, sizeof v);
+    *damage = v[0];
+    *hit = v[1];
+    return 1;
+}
+
+int fe10_fe_bu_set_triangle(void* bu, int damage, int hit) {
+    uint8_t* p = battle_bu(bu);
+    if (!p || damage < -127 || damage > 127 || hit < -127 || hit > 127) return 0;
+    const int16_t v[2] = {static_cast<int16_t>(damage), static_cast<int16_t>(hit)};
+    memcpy(p + triangleOff, v, sizeof v);
+    return 1;
+}
+
+int fe10_fe_roll_slot(void) { return lbl_803C8DA0[0xA0]; }
+
+int fe10_fe_unit_number(const void* unit) {
+    if (const int n = fe10_fe_forecast_unit(unit)) return n;
+    if (!unit || !lbl_804CB810) return 0;
+    const uintptr_t a = reinterpret_cast<uintptr_t>(unit), b = reinterpret_cast<uintptr_t>(lbl_804CB810);
+    if (a < b || a >= b + size_t(unitCount) * unitSize || (a - b) % unitSize) return 0;
+    return static_cast<int>((a - b) / unitSize) + 1;
+}
+}
