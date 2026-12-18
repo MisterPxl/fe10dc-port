@@ -28,6 +28,9 @@ int fn_801237EC(BU* a);
 void fn_8003092C(BU* a);
 #define BT ((Battle*)lbl_803C8E80)
 
+#if TARGET_PC
+int fe10_scripts_counter(void* battle, void* attacker, void* defender, int damage, int kind); /* port/mods */
+#endif
 void fn_80027AE0(Battle* b, BU* a, BU* d) {
     if (a->x486 == 0) return;
     if (a->x486 == 0x64) {
@@ -67,6 +70,9 @@ void fn_80027AE0(Battle* b, BU* a, BU* d) {
     }
     if (a->x488 < 0) a->x488 = 0;
     if (a->x488 > 0x7f) a->x488 = 0x7f;
+#if TARGET_PC
+    a->x488 = (s16)fe10_scripts_counter(b, d, a, a->x488, a->x486); /* d answers a; before Mercy's cap */
+#endif
     if (fn_8011B77C(d->u.x12c, lbl_804CA6A0) && !(fn_801116B8(fn_80030CBC(d))->lo & 0x4000) && a->x488 > a->u.s114 - 1) {
         a->x488 = a->u.s114 - 1;
     }

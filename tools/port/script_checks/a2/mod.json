@@ -1,0 +1,13 @@
+{
+  "id": "local.test.a2",
+  "name": "A2 data writes check",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game check of the fe10.data flag, reference and text writes.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}

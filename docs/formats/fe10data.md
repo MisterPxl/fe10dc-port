@@ -273,7 +273,7 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 | RelianceData (0x1a2b4) | supports: u32 count 71, then {ptr PID, u32 n, n×{ptr partner PID, s8 unk (0/-1), u8 unk (0..4), u16 0}}. Each person lists itself first. `fn_801198C8` stores the record pointer in person+0xdc | layout verified (ends exactly at ChapterData); field meanings guessed |
 | RelianceParam (0x146b4) | 16 bytes, `32 64 96 97 0f 1e 03 05 04 01 02 02 01 00 ff fe` (C/B/A thresholds 50/100/150?) | guessed |
 | GroupData (0x26cac) | u32 count 45, then {u32 id, ptr JP name, ptr MG_ message} (armies such as 暁の団) | verified |
-| KiznaData (0x26ecc) | bonds: u32 count 46, then {ptr PID a, ptr PID b, u8 unk (1), u8 value (10, 5), u16 0}. The runtime iterates until a null PID | layout verified |
+| KiznaData (0x26ecc) | bonds: u32 count 46, then {ptr PID a, ptr PID b, u8 unk (1), u8 value (10, 5), u16 0}. The runtime iterates until a null PID | layout verified; in Rev 0 the 46th record names two Japanese test units (`ヘル`/`デス（Ｍ１−５Ｂ）`) with no person record, so the game's null-terminated scan sees 45 (the script table `kizna` keeps 46) |
 | 3SukumiData (0x27400) | weapon triangle: u32 count 27, then {ptr attacker type, ptr defender type, s8 damage, s8 hit, u16 0}. Sword vs axe = +1/+10, sword vs lance = -1/-10 | verified |
 | GameData (0x14734) | 0x88 bytes, read as u16[68] (pairs such as 40/28, 15/15, 100/100). Probably global constants | unknown |
 | BioData (0x27548) | 10 × float[4] (biorhythm curves?) | guessed |

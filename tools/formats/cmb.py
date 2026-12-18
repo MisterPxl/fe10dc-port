@@ -556,6 +556,111 @@ class Script:
                 "functions": [f.to_dict(self) for f in self.functions]}
 
 
+# ---------------------------------------------------------------- writer
+# Append-only patch of a script, used to call the host builtins of script mods (fe10.events
+# register_builtin, docs/port/SCRIPTING.md): a builtin is called by name (callname) like a game
+# native. Every byte of the original keeps its offset, so no jump, string, header or table offset
+# of the original moves; new strings, functions and a new function table go at the end and +0x28
+# points at the new table. The interpreter sign-extends the 16-bit operands of push (0x1A),
+# pushs (0x1D) and callname (0x38) (Fetch16 in fn_801D0EC0), so a string a callname names must
+# sit below string offset 0x8000: patch a script smaller than about 32 KiB (not startup.cmb).
+
+class Code:
+    """Bytecode of one new function (operands big-endian, as decoded above)."""
+
+    def __init__(self, patch):
+        self.patch = patch
+        self.b = bytearray()
+
+    def push(self, n):
+        if -128 <= n <= 127:
+            self.b += struct.pack(">Bb", 0x19, n)
+        elif -0x8000 <= n <= 0x7FFF:
+            self.b += struct.pack(">Bh", 0x1A, n)
+        else:
+            self.b += struct.pack(">BI", 0x1B, n & 0xFFFFFFFF)
+        return self
+
+    def pushs(self, text):
+        off = self.patch.string(text)
+        self.b += struct.pack(">BH", 0x1D, off) if off <= 0x7FFF else struct.pack(">BI", 0x1E, off)
+        return self
+
+    def callname(self, name, argc):
+        """Call `name` (game native, script function or mod builtin) with the `argc` values on the
+        stack; its result is pushed (0 when nothing has that name)."""
+        off = self.patch.string(name)
+        if off > 0x7FFF:
+            raise ValueError("callname string offset 0x%x is sign-extended by the game" % off)
+        self.b += struct.pack(">BHB", 0x38, off, argc)
+        return self
+
+    def call(self, index):
+        """Call function `index` of the same script."""
+        self.b += bytes([0x37, index]) if index < 0x80 else bytes([0x37, 0x80 | index >> 8, index & 0xFF])
+        return self
+
+    def op(self, *codes):
+        """Operand-less opcodes, e.g. 0x20 pop, 0x22 add, 0x39 retv, 0x45 ret0."""
+        self.b += bytes(codes)
+        return self
+
+
+class Patch:
+    """Appends strings and functions to a script without moving any of its bytes."""
+
+    def __init__(self, raw):
+        self.script = Script(bytes(raw))
+        self.raw = bytearray(raw)
+        self.table = [f.header for f in self.script.functions]
+        self.strings = {}
+        self._align()
+
+    def _align(self):
+        while len(self.raw) % 4:
+            self.raw.append(0)
+
+    def string(self, text):
+        """Offset (from the string table) of a new NUL-terminated string."""
+        if text not in self.strings:
+            self.strings[text] = len(self.raw) - self.script.strtab
+            self.raw += text.encode("shift_jis") + b"\0"
+        return self.strings[text]
+
+    def code(self):
+        return Code(self)
+
+    def function(self, code, name=None, kind=0, params=(), argc=0, frame=0):
+        """Appends a function header and its code; returns the function's index."""
+        self._align()
+        h = len(self.raw)
+        index = len(self.table)
+        self.raw += bytes(0x14 + 2 * len(params))
+        struct.pack_into("<BbbBHH", self.raw, h + 0x0C, kind, argc, len(params), 0, index, frame)
+        for i, p in enumerate(params):
+            struct.pack_into("<H", self.raw, h + 0x14 + 2 * i,
+                             self.string(p) if isinstance(p, str) else p & 0xFFFF)
+        name_off = 0
+        if name:
+            self._align()
+            name_off = len(self.raw)
+            self.raw += name.encode("shift_jis") + b"\0"
+        self._align()
+        struct.pack_into("<II", self.raw, h, name_off, len(self.raw))
+        self.raw += code.b if isinstance(code, Code) else code
+        self.table.append(h)
+        return index
+
+    def build(self):
+        out = bytearray(self.raw)
+        while len(out) % 4:
+            out.append(0)
+        struct.pack_into("<I", out, 0x28, len(out))
+        for h in self.table + [0]:
+            out += struct.pack("<I", h)
+        return bytes(out)
+
+
 def open_file(path):
     with open(path, "rb") as f:
         raw = f.read()

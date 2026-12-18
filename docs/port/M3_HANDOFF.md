@@ -23,8 +23,8 @@ record of what is done and what was verified; this file is how to pick the work 
 | Mod catalog, `mod.json`, settings, order, issues | `port/include/fe10/mod_catalog.hpp`, `port/rvl-extra/settings.cpp`, `port/include/fe10/json.hpp` |
 | Virtual file system | `port/include/fe10/vfs.hpp`, `port/rvl-extra/dvd_rvl.cpp`; sound through it: `snd_archive.cpp`, `snd_engine.cpp` |
 | Service registry and generic services | `port/include/fe10/svc.h`, `port/mods/registry.cpp`, `port/mods/services.cpp`, `port/mods/script_mod.hpp` |
-| Game services | `port/include/fe10/svc_fe.h`, `port/mods/fe_services.cpp` |
-| Script runtime and all Luau bindings | `port/mods/luau_runtime.cpp` (`script_stub.cpp` when `FE10_LUAU=OFF`), entry points in `port/include/fe10/scripts.h` |
+| Game services | `port/include/fe10/svc_fe.h`, `port/mods/fe_*.cpp` (split 2026-12-17, see SERVICES.md) |
+| Script runtime and all Luau bindings | `port/mods/luau_runtime.cpp` and `luau_fe_*.cpp` (`script_stub.cpp` when `FE10_LUAU=OFF`), entry points in `port/include/fe10/scripts.h` |
 | Calls into the runtime | `dvd_rvl.cpp` (`fe10_scripts_init`, end of `loadFst`), `mods.cpp` (`fe10_scripts_frame`), `os_rvl.cpp` `quitClean` (`fe10_scripts_shutdown`), `gameplay.cpp` (`fe10_levelup_gain`, `fe10_talk_begin`), `src/game/rB_8002E1C4/fn_80027AE0.cpp` (`fe10_scripts_forecast`) |
 | Launcher | `port/ui/mod_install.cpp` (package checks), `port/ui/mod_manager.cpp` (Mods screen, setting controls) |
 | SDK and examples | `sdk/luau/fe10.d.luau`, `sdk/examples/template_mod/`, `sdk/examples/growth_randomizer/` |

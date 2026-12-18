@@ -1,0 +1,15 @@
+{
+  "id": "local.test.f",
+  "name": "Lot F checks (fe10.rng)",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game checks of fe10.rng 1.1: mod stream, advance, on_draw, rewind.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" },
+    { "name": "rewind", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Rewind check (check.sh)" },
+    { "name": "hooks", "type": "int", "default": 1, "min": 0, "max": 1, "label": "Hook handlers" }
+  ]
+}

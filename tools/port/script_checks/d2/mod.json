@@ -1,0 +1,13 @@
+{
+  "id": "local.test.d2",
+  "name": "D2 battle resolution checks",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game checks of fe10.battle on_strike, on_skill, on_counter and on_staff_exp (lot D2).",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}

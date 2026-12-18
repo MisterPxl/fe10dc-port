@@ -49,8 +49,14 @@ extern "C" void fn_8005874C(void* parent) {
     fn_800D5448(p, parent, 0);
 }
 
+#if TARGET_PC
+extern "C" void fe10_scripts_screen(int screen, int open, const char* label); /* port/mods (lot E3) */
+#endif
 extern "C" void fn_80058798(void) {
     char buf[0x48];
+#if TARGET_PC
+    fe10_scripts_screen(1, 1, 0); /* the preparations process starts (its first file preload) */
+#endif
     fn_8023F1A0(fn_801D5DC4(fn_801D5EC8()), 0x80);
     switch (((u8*)fn_80060728(&lbl_803CAB38))[0x11]) {
     case 0:
