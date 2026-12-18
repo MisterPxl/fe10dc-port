@@ -66,6 +66,24 @@ void fe10_scripts_affinity(void* bu, signed char* bonus, int kind);
    [4] crit, [5] skill activation; on_biorhythm handlers may change those four. */
 void fe10_scripts_biorhythm(void* unit, float value, signed char* bonus);
 
+/* ---- lot D2: fe10.battle resolution side (port/mods/luau_fe_battle_resolve.cpp) ---- */
+/* One strike is resolved (rB fn_800285CC, after fn_80028A68 and the Resolve/Wrath logs, before
+   fn_8002A780 subtracts the HP): `result` is BU +0x445 (0x6E hit, 0x6F crit, 0x70 miss) and
+   `damage` BU +0x45A, after on_damage and the game's Miracle-type caps. fe10.battle on_skill
+   handlers see the skills the strike's log group names; on_strike handlers may replace the
+   damage, also of a miss or a nullified strike. Returns 0..127; `damage` unchanged with no
+   handler or from another thread. */
+int fe10_scripts_strike(void* battle, void* attacker, void* defender, int damage, int result);
+/* A counter-type skill answers a strike (rB fn_80027AE0: Counter, Aura, Howl, Sonic, Call,
+   Vortex; `kind` is the striker's BU +0x486 = the log code). `attacker` deals `damage` (the
+   struck unit's BU +0x488 after the game's 0..127 clamp, before Mercy's cap) to `defender`.
+   on_skill and on_counter handlers; returns 0..127, `damage` unchanged as above. */
+int fe10_scripts_counter(void* battle, void* attacker, void* defender, int damage, int kind);
+/* The EXP of a staff use (rO fn_8006C794: weapon EXP field / 20 + 10, multiplier, cap), for
+   `unit` (Battle BU a); `target` is BU b. on_staff_exp handlers may replace it; returns 0..100
+   (the game caps it again). */
+int fe10_scripts_staff_exp(void* unit, void* target, int exp);
+
 #ifdef __cplusplus
 }
 #endif

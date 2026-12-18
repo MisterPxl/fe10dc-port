@@ -452,6 +452,9 @@ void fn_8006DFC4(void);
 void fn_8006E030(f32 v);
 
 void fn_8006E068(void);
+#if TARGET_PC
+int fe10_scripts_staff_exp(void* unit, void* target, int exp); /* port/mods */
+#endif
 void fn_8006C794(Battle* b) {
     u8 e;
     if ((u8)fn_801204E8(&b->a)) {
@@ -465,6 +468,9 @@ void fn_8006C794(Battle* b) {
         u16 v = q[8];
         e = fn_801207B4(&b->a, v / 20 + 10);
         e = CapExp(&b->a, e);
+#if TARGET_PC
+        e = CapExp(&b->a, (u8)fe10_scripts_staff_exp(&b->a, &b->b, e));
+#endif
         ApplyExp(b, &b->a, e);
     }
 }

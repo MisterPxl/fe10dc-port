@@ -14,6 +14,10 @@ int fe10_scripts_damage(void*, void*, void*, int damage, int) { return damage; }
 int fe10_scripts_exp(void*, void*, int exp) { return exp; }
 void fe10_scripts_event_begin(const void*) {}
 void fe10_scripts_event_end(const void*, int) {}
+// lot D2: fe10.battle resolution side
+int fe10_scripts_strike(void*, void*, void*, int damage, int) { return damage; }
+int fe10_scripts_counter(void*, void*, void*, int damage, int) { return damage; }
+int fe10_scripts_staff_exp(void*, void*, int exp) { return exp; }
 }
 
 // Lot D1 (fe10.battle forecast side).

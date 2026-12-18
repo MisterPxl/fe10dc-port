@@ -304,6 +304,36 @@ the script thread it returns its argument unchanged and writes nothing. Each gam
 - Evidence: see SCRIPTING.md, `fe10.battle`. Limits: only Edward against one bandit in the
   prologue (no brave weapon, no Astra, no non-zero affinity bonus from the game), Rev 0, macOS.
 
+## The strike resolution, counter and staff EXP hooks
+
+Lot D2 (2026-12-17). Three game lines, each one `#if TARGET_PC` call, one branch with
+no handler and a no-op off the script thread (`ppcheck` identical):
+
+- `fe10_scripts_strike(battle, attacker, defender, damage, result)` in rB `fn_800285CC`, after
+  `fn_80028A68` and the Resolve/Wrath logs (0x46, 0x47, 0x49), before `fn_80026288` closes the
+  strike's log group and `fn_8002A780` subtracts the HP. `fn_8002A780` applies whatever
+  damage BU +0x45A holds whatever the result byte (+0x445) says, so a miss with damage loses
+  HP; it also sets BU +0x492 ("dealt damage", read by CalcExp) when the damage is not 0.
+- `fe10_scripts_counter(battle, attacker, defender, damage, kind)` in rB `fn_80027AE0`, after
+  the clamp of BU +0x488 to 0..0x7F and before Mercy's cap (`lbl_804CA6A0`); `kind` is the
+  struck unit's +0x486 (0x64 Counter, 0x69 Aura, 0x57..0x5A Howl/Sonic/Call/Vortex, set in
+  `fn_80028A68`).
+- `fe10_scripts_staff_exp(unit, target, exp)` in rO `fn_8006C794` (called from the staff
+  effect functions in `auto/801C0000`), after `CapExp`; the result is capped again.
+- **Helpers** (svc_fe.h, D2 block). `fe_battle_resolve.cpp` exports three read-only helpers:
+  `fe10_fe_battle_log_group` reads the open group of the battle log at Battle +0xDE0 (rA
+  `fn_8002600C` list: s16 count at +0, s16 mark at +2, 4-byte entries `{u8 code; u8; s16
+  value}` from +4, at most 0x1FF; `fn_80026208` opens a group and sets the mark,
+  `fn_80026288` closes it; groups do not nest), only for the game's Battle `lbl_803C8E80`
+  and only when `1 <= mark <= count <= 0x1FF`. Codes below 0x88 are stored as given
+  (`fn_8002607C`). `fe10_fe_battle_skill` maps a code to a skill ID with the game's own table
+  `fn_801CFF0C` (rF, the battle skill banner; 43 codes, `fe_battle_resolve_logic.hpp`): each
+  case names an .sdata slot that holds the host address of the ID string (generated host
+  data; the strings were read from it, e.g. `lbl_804CA688` -> `SID_WRATH`); the string must
+  start with `SID_`. `fe10_fe_bu_item2` gives the item ID at BU +0x41C (the staff
+  `fn_8006C794` reads), through `id_of`. Limits: a skill the game does not log is not seen; the
+  owner side of a code follows `fn_801D0214` (0x47, 0x5E, 0x5F, 0x6A are the defender's).
+
 ## Fire Emblem service files
 
 Split on 2026-12-17 so that work on different modules does not touch the same files

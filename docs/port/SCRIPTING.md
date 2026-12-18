@@ -7,7 +7,7 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
-`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`); all 1.0 except `fe10.data`
+`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`, `on_strikes`, `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike`, `on_skill`, `on_counter`, `on_staff_exp`); all 1.0 except `fe10.data`
 1.2 and `fe10.units` 1.4) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
@@ -1014,6 +1014,66 @@ end)
   weapon, Astra or Adept with a changed count, a biorhythm bonus on a player unit (Edward's
   was 0; a bandit's was +10 hit, +10 avoid, +10 skill).
 
+#### Resolution side: `on_strike`, `on_skill`, `on_counter`, `on_staff_exp` (lot D2)
+
+| Function | Behaviour |
+|---|---|
+| `battle.on_strike(callback: (info: StrikeInfo) -> number?)` | Every strike, with its final damage; a number replaces it, also on a miss or a nullified strike. |
+| `battle.on_skill(callback: (info: SkillInfo) -> ())` | Observes each skill a strike or a counter logs. |
+| `battle.on_counter(callback: (info: CounterInfo) -> number?)` | Counter-type skills; a number replaces the damage sent back. |
+| `battle.on_staff_exp(callback: (info: StaffExpInfo) -> number?)` | The EXP of a staff use; a number replaces it. |
+
+**`on_strike`.** Called once per strike (rB `fn_800285CC`), after the skill procs, `on_damage`
+and the game's Miracle-type caps, before the HP subtraction. `info` is `{ attacker, defender,
+result, damage, defender_hp, nullified, skills }`: unit numbers (or `nil`), `result` `"hit"`,
+`"crit"` or `"miss"` (a nullified strike is a `"hit"` with `nullified = true`, set when the log
+names Pavise or Mantle), `damage` the damage the game is about to deal (0 on a miss or a
+nullified strike), `defender_hp` the defender's HP before the strike, and `skills` the list of
+`{ skill = "SID_...", code, by = "attacker" | "defender" }` the strike logged (see `on_skill`).
+A number result replaces the damage (rounded, clamped 0 to 127); `nil` keeps it. Handlers chain.
+Limits: a value returned on a hit bypasses the Miracle and Mercy caps, which ran before; on a
+miss the animation still shows a miss while the HP drops; the strike's result does not change,
+so a miss that kills does not count as a hit for EXP.
+
+**`on_skill`.** Observation only, the result is ignored. One call per skill code in the log of a
+strike (`during = "strike"`) or of a counter (`during = "counter"`), in log order: `{ skill, code,
+unit, attacker, defender, during }`, where `unit` is the unit whose skill it is. The code to
+skill table is the game's own (`fn_801CFF0C`, the battle animation's skill banner), so a skill
+the game does not log (passive bonuses) is not reported. Proc decisions cannot be changed: each
+is its own condition inside `fn_80028A68` (see Open points).
+
+**`on_counter`.** Called when a counter-type skill answers a strike (rB `fn_80027AE0`: Counter,
+Aura, Howl, Sonic, Call, Vortex): `{ attacker, defender, damage, defender_hp, code, skill }`,
+where `attacker` is the unit that counters and `damage` what it sends back (after the game's
+0 to 127 clamp, before Mercy's cap, which still applies). A number replaces it (0 to 127).
+
+**`on_staff_exp`.** Called when a staff use gives EXP (rO `fn_8006C794`: the staff's EXP field / 20
++ 10, the Paragon/Blossom multiplier, the cap): `{ unit, target, item, exp }` (`item` the staff's
+item ID when readable). A number replaces it (0 to 100); the game's cap applies again. Sacrifice
+and other action EXP (`fn_8006C8E0`, `fn_8006CCAC`) are not covered.
+
+```lua
+local battle = require("fe10.battle")
+-- A miss still grazes: 1 damage, never lethal.
+battle.on_strike(function(info)
+	if info.result == "miss" and info.defender_hp and info.defender_hp > 1 then return 1 end
+	return nil
+end)
+battle.on_skill(function(s) print(s.skill, "by unit", s.unit) end)
+```
+
+Evidence (2026-12-17, macOS ARM64, Rev 0, `tools/port/script_checks/run_lot.sh
+tools/port/script_checks/d2 OUT MODE 34000`: second prologue entry, Edward set to 5 of 19 HP,
+enemy hit rate 0 and player attack capped through `on_forecast`): 6 strikes in two battles
+(Edward's attack and the enemy phase); every hit's `damage` equalled the `on_damage` value; the
+2 misses had damage 0; after the animations both units' HP equalled the last `defender_hp`
+minus damage (Edward 5, the bandit 9; the bot's state dump also shows Edward at 5). Each of
+Edward's 4 strikes logged Wrath (code 0x49, his HP at 26%): `on_skill` named `SID_WRATH` with
+`unit` 6 and the strike's `skills` listed it. Mode 1 (misses deal 1): Edward ended at 3 HP
+instead of 5 in the dump, equal to the hook values. Not verified in game: `nullified`,
+`on_counter`, `on_staff_exp` and `on_skill` during a counter (no unit with Pavise, Mantle,
+Counter or a staff is reachable in the prologue).
+
 ## Examples
 
 Each example is a complete `res/main.luau`. (a) to (d) were run as written in a game session
@@ -1217,22 +1277,29 @@ signed byte) raises an error and stops the mod.
 ## Open points
 
 - Battle: `on_forecast` (the numbers of a strike), `on_damage`, `on_exp`, `on_strikes`,
-  `on_follow_up`, `on_triangle`, `on_affinity` and `on_biorhythm` exist (see `fe10.battle`).
-  The strike count changes only the base before Astra/Adept and the preview marks only 2 and
-  4. Still missing: skill activation hooks, unit spawn and move, `.cmb` host builtins,
-  changing or skipping events, random draws. Units with `side = 1` have been seen in `units.get`.
+  `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike` (any strike's
+  final damage, misses included), `on_skill` (observation), `on_counter` and `on_staff_exp`
+  exist (see `fe10.battle`). The strike count changes only the base before Astra/Adept and the
+  preview marks only 2 and 4. Not verified in game: `on_counter`, `on_staff_exp` and
+  `nullified`. Skill proc decisions cannot be replaced: each skill has its own condition
+  in rB `fn_80028A68` (for example line 207, Crush; 321, Counter; 331, the `PAVISE` macro),
+  so there is no single site. Sacrifice and other action EXP are open: they need one line in
+  rO `fn_8006C2D0.cpp` after `e = CapExp(&b->a, e);` (line 295, `fn_8006C8E0`) and after the
+  first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`). Still missing: unit spawn and move,
+  `.cmb` host builtins, changing or skipping events, random draws. Units with `side = 1` have
+  been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses`, since `fe10.units` 1.4
   items (give, take, equip), skills (add, remove) and support points, and the `fe10.map` 1.1
   writes (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
   level-up gain of a stat, the damage of a strike, the EXP of a battle, the strikes per round,
-  follow-ups and the triangle, affinity and biorhythm bonuses. `units.stats` reads
+  follow-ups, the triangle, affinity and biorhythm bonuses, the final damage of a strike,
+  counter damage and staff EXP. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
-  missing: unit spawn and move; battle formulas other than
-  those three and the strike count, follow-up, triangle, affinity and biorhythm hooks; skill
-  activation hooks; `.cmb`
-  host builtins; changing or skipping events; random draws.
+  missing: unit spawn and move; battle formulas other than those three and the strike,
+  follow-up, triangle, affinity, biorhythm, strike damage, counter and staff EXP hooks; skill
+  proc decisions; `.cmb` host builtins; changing or skipping events; random draws.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
   doors and chests, and dispos groups (see `fe10.map`). Open: opening a real door or chest was
   not run (the prologue has none); deployment writes; fog read on a map whose header has fog;
