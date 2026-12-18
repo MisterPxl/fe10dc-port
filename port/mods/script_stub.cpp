@@ -31,4 +31,6 @@ int fe10_scripts_follow_up(void*, void*, void*, int follow_up, int) { return fol
 void fe10_scripts_triangle(void*, void*, void*, int, int) {}
 void fe10_scripts_affinity(void*, signed char*, int) {}
 void fe10_scripts_biorhythm(void*, float, signed char*) {}
+// lot F: fe10.rng draw hook
+void fe10_scripts_rng_draw(int, int, int) {}
 }

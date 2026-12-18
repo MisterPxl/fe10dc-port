@@ -249,6 +249,20 @@ typedef struct Fe10RngState { int a, b, c; } Fe10RngState; /* the three u16 word
 typedef struct Fe10RngService {
     Fe10ServiceHeader header;
     void (*state)(Fe10RngState* out);
+    /* ---- 1.1 (lot F, docs/port/SCRIPTING.md "fe10.rng"). Game thread only. ----
+       The mod stream: SplitMix64, one per mod, never the game's words. Its 8-byte state lives in
+       the mod's fe10.save data under the name "fe10.rng", so it follows the save slots.
+       attach: from now on the mod's stream is kept in rewind snapshots (call once at start).
+       seed: sets the stream. next: its next 64-bit output (seeds from host entropy first when
+       the mod has no stream). FE10_UNAVAILABLE for a stopped mod or one without save data,
+       FE10_ERROR when the save data is full.
+       advance: one draw on the game's own stream, the game's fn_80089C88(n) (n 1..32767),
+       result 0..n-1 in *out. Changes what the game draws next: a session that calls it no
+       longer matches Dolphin (oracle.py). The first call of each mod logs that warning. */
+    void (*attach)(Fe10Mod* mod);
+    Fe10Result (*seed)(Fe10Mod* mod, uint64_t seed);
+    Fe10Result (*next)(Fe10Mod* mod, uint64_t* out);
+    Fe10Result (*advance)(Fe10Mod* mod, int n, int* out);
 } Fe10RngService;
 #define FE10_RNG_SERVICE "fe10.rng"
 

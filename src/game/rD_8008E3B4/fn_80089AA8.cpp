@@ -40,6 +40,14 @@ extern U16x8 lbl_803625B0;
 
 #if TARGET_PC
 extern "C" int fe10_rng_force;
+/* fe10.rng on_draw (port/mods/luau_fe_rng.cpp, fe10/scripts.h): a local whose destructor reports
+   the draw after the function's return value is computed, so the original return stays as is */
+void fe10_scripts_rng_draw(int kind, int x, int y);
+struct Fe10RngSeen {
+    int k, x, y;
+    ~Fe10RngSeen() { fe10_scripts_rng_draw(k, x, y); }
+};
+#define FE10_RNG_SEEN(k, x, y) Fe10RngSeen fe10_rng_seen = {k, x, y}
 #endif
 static inline u16 rnd(void)
 {
@@ -95,6 +103,7 @@ int fn_80089C1C(void)
 {
 #if TARGET_PC
     TR("fn_80089C1C", 0);
+    FE10_RNG_SEEN(1, 0, 0);
 #endif
     return rnd() * 100 / 0x10000;
 }
@@ -103,6 +112,7 @@ int fn_80089C88(int n)
 {
 #if TARGET_PC
     TR("fn_80089C88", n);
+    FE10_RNG_SEEN(2, n, 0);
 #endif
     return rnd() * n / 0x10000;
 }
@@ -111,6 +121,7 @@ int fn_80089CF4(int a, int b)
 {
 #if TARGET_PC
     TR("fn_80089CF4", b);
+    FE10_RNG_SEEN(3, a, b);
 #endif
     return a + rnd() * (b - a) / 0x10000;
 }
@@ -119,6 +130,7 @@ BOOL fn_80089D68(int v)
 {
 #if TARGET_PC
     TR("fn_80089D68", v);
+    FE10_RNG_SEEN(4, v, 0);
 #endif
     return (int)(rnd() * 100 / 0x10000) < v;
 }
@@ -127,6 +139,7 @@ BOOL fn_80089DE8(int v)
 {
 #if TARGET_PC
     TR("fn_80089DE8", v);
+    FE10_RNG_SEEN(5, v, 0);
 #endif
     int a = rnd() * 100 / 0x10000;
     a += rnd() * 100 / 0x10000;

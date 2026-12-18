@@ -458,10 +458,43 @@ export type RngState = {
 	c: number,
 }
 
---- The game's random number generator, read-only. There is no draw function.
+--- One draw of the game's own stream, as `rng.on_draw` handlers see it (observe only).
+export type RngDraw = {
+	--- "percent" (0..99), "below" (0..n-1), "between" (lo..hi-1), "chance" (one roll < rate)
+	--- or "chance2" (two rolls averaged < rate: the battle's hit roll).
+	kind: "percent" | "below" | "between" | "chance" | "chance2",
+	n: number?,
+	lo: number?,
+	hi: number?,
+	--- The rate the roll is compared with (chance kinds).
+	rate: number?,
+	--- The 16-bit word drawn (the first of two for chance2); 0 under the bot's rnglow.
+	raw: number,
+	--- The second word of chance2.
+	raw2: number?,
+	--- The 0..99 value compared with `rate` (chance kinds).
+	roll: number?,
+	--- The function's return: a number, or a boolean for the chance kinds.
+	result: number | boolean,
+	--- Game draws on any thread since the first on_draw handler was registered; a jump means
+	--- draws this handler was not shown (the enemy AI draws on another thread).
+	index: number,
+}
+
+--- The game's random number generator, and one random stream per mod (fe10.rng 1.1).
 export type RngModule = {
-	--- The current state.
+	--- The game's state (read-only).
 	state: () -> RngState,
+	--- Sets this mod's stream: a whole number 0..2^53-1, or a string (hashed). Only a seeded
+	--- stream gives the same draws in another session.
+	seed: (seed: number | string) -> (),
+	--- A draw on this mod's stream (never the game's), like math.random: [0, 1), 1..n or m..n.
+	random: ((() -> number) & ((n: number) -> number) & ((m: number, n: number) -> number)),
+	--- One draw on the game's own stream (its fn_80089C88(n), n 1..32767, default 100): 0..n-1.
+	--- Changes what the game draws next, so the session no longer matches Dolphin (oracle.py).
+	advance: (n: number?) -> number,
+	--- Observes the game's draws (observe only; see RngDraw for what is not reported).
+	on_draw: (callback: (draw: RngDraw) -> ()) -> (),
 }
 
 --- What a level-up handler is told about one stat roll.

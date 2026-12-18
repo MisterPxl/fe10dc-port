@@ -64,7 +64,7 @@ eight generic services, once. Rules:
 | `fe10.data` **1.3** | `count`, `find`, `fields`, `string_fields`, `number`, `string`, since 1.1 `set`, and since 1.3 `flag_mask`, `set_flags`, `set_ref`, `set_text` (lot A2, see below) | Tables `person`, `job`, `item`, and since 1.2 the read-only tables (lot A1; no field appended: 1.2 only tells a client that asks for it that these table numbers exist) `skill`, `terrain`, `reliance`, `reliance_partner`, `reliance_param`, `kizna`, `triangle`, `bio`, `bio_param` (`fe_data_tables.cpp`). `set` writes one plain numeric field of the runtime table (`writable()` whitelist in `fe_data.cpp`; integer within the field's width and sign; not the file). `count` is 0 and every lookup fails until the game has built the tables. Records from 1. `number` and `string` give `FE10_INVALID_ARGUMENT` for an unknown table or field and `FE10_NOT_FOUND` for no such record, tables not loaded, or (strings) an empty slot. IDs for `find`: 1 to 64 printable ASCII characters. Field names are fixed lists (see `fe_data.cpp`). |
 | `fe10.units` **1.5** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses`; since 1.3 `stats`; since 1.4 the item, skill and support functions (lot B1); since 1.5 `move`, `spawn`, `remove` (lot B2) | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `stats(unit, int out[10])` fills the current stats in the order of the `FE10_UNIT_STAT_*` enum (`HP_MAX`, `STR`, `MAG`, `SKL`, `SPD`, `LCK`, `DEF`, `RES`, `MOV`, `CON`; `FE10_UNIT_STAT_COUNT` = 10) by calling the game's getters (rH `fn_801237EC` to `fn_8012408C`: bases, gains, job caps, laguz doubling, item bonuses, auras, biorhythm, difficulty bonus); a pure read, game thread only; `FE10_NOT_FOUND` for an empty slot or a unit whose person or job is not a table record. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
 | `fe10.map` | `size`, `terrain`, `unit` | Size 0 x 0 unless the battle map holds a size of 1 to 64 in both directions. Tiles outside it: terrain -1, unit 0. |
-| `fe10.rng` | `state(out)` | The three 16-bit words, read-only. No draw function. |
+| `fe10.rng` **1.1** | `state(out)`; since 1.1 `attach`, `seed`, `next`, `advance` | `state`: the three 16-bit words. The mod stream (SplitMix64) lives in the mod's `fe10.save` value `fe10.rng` (8 bytes LE), read and written through the save service at each `next`/`seed`; its errors pass through (`FE10_UNAVAILABLE` for a stopped mod, `FE10_ERROR` when its save data is full). `advance(mod, n, out)`: n 1 to 32767 else `FE10_INVALID_ARGUMENT`, calls the game's `fn_80089C88(n)`, logs a Dolphin-comparison warning once per mod. Game thread only. See "fe10.rng draws (lot F)". |
 | `fe10.game` | `state(out)` | Fills `tablesLoaded`, `chapter`, `phase`, `turn`. No arguments to check beyond a null pointer. |
 
 `fe10::vfs` (see [VFS.md](VFS.md)) does the file work for `fe10.vfs`; `services.cpp` adds
@@ -709,6 +709,33 @@ turn 2 gave the state right after the writes, a second `rewind 1` the state befo
 the resumed session had all six units with the script's person, class, side, tile and HP, and
 no unit 3. Mode 0 (no writes): every unit on the unit layer at each marker, and the same save
 and resume comparison for the six original units.
+
+## fe10.rng draws (lot F)
+
+Pure logic in `fe_rng_logic.hpp` (SplitMix64, FNV-1a, the unbiased range, the results of the
+five draw functions, the rewind blob), tested in `tests/fe_rng_tests.cpp`; the C++ SplitMix64 is
+checked against the reference outputs of seed 0 and, in game, against `tools/port/script_checks/f/expected.py`.
+
+- **Draw hook.** `src/game/rD_8008E3B4/fn_80089AA8.cpp`: each of `fn_80089C1C`, `fn_80089C88`,
+  `fn_80089CF4`, `fn_80089D68`, `fn_80089DE8` has one `FE10_RNG_SEEN(kind, x, y);` in its existing
+  `#if TARGET_PC` trace block: a local whose destructor calls `fe10_scripts_rng_draw` after the
+  `return` expression is evaluated, so the Wii code is untouched (`ppcheck`: identical). The draw
+  is read back from the state (`a` = last word, `b` = the first of `fn_80089DE8`'s two). With no
+  handler the entry point is one branch; it then counts the draw (atomic, any thread) and
+  returns off the script thread or while a VM is in a call (`Vm::timed`). Evidence that the
+  enemy AI runs on another host thread: in the prologue enemy phase, `FE10_TRACE_RNG` listed 12
+  `fn_80089C88(100)` calls from rM `fn_801599E0`/`fn_80159AD0`/`fn_80159CBC`... between two
+  reported battle draws, and the reported words skipped exactly 12 generator steps.
+- **Rewind.** `fe10/rewind.h` `fe10_rewind_add_state(save, restore)`: up to 8 static pairs;
+  `Snap::extra` holds one blob per pair, filled in `takeSnapshot` (also on its refresh path) and
+  given back in `restoreTo` after the stream was read. `fe_rng.cpp` registers from a static
+  initializer; its blob lists `{attach index, has, state}` per attached mod (`attach` is called
+  by `install_rng`). Restore sets each value or removes it; mods attached later lose theirs.
+  `Fe10Mod` pointers are kept for the session (the VMs are freed only at shutdown).
+- **Session noise found by the check.** Without an early `rngset`, the enemy units' fields
+  `+0x118` and `+0x378..+0x37F` and the forecast hit rates differ between any two sessions: they
+  are drawn at map load from the clock-seeded stream. `gamestate.h94` differs between two
+  sessions without mods. The check sets the words at boot and ignores `h94`.
 
 ## Exceptions and the build
 
