@@ -48,6 +48,15 @@ int fe10_scripts_exp(void* unit, void* opponent, int exp);
 void fe10_scripts_event_begin(const void* header);
 void fe10_scripts_event_end(const void* header, int result);
 
+/* ---- lot F: fe10.rng draw hook ----
+   One of the game's five draw functions (rD fn_80089AA8.cpp) has drawn: `kind` 1 percent
+   (fn_80089C1C), 2 below (fn_80089C88, x = n), 3 between (fn_80089CF4, x = lo, y = hi),
+   4 chance (fn_80089D68, x = rate), 5 chance2 (fn_80089DE8, x = rate). Called after the
+   function's result is computed; the drawn words are read back from the state. fe10.rng
+   on_draw handlers observe it. One branch when none is registered; nothing from any thread
+   but the script thread, nor while a mod's script is already running (draws its code caused). */
+void fe10_scripts_rng_draw(int kind, int x, int y);
+
 #ifdef __cplusplus
 }
 #endif

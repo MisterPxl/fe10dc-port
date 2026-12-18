@@ -14,4 +14,6 @@ int fe10_scripts_damage(void*, void*, void*, int damage, int) { return damage; }
 int fe10_scripts_exp(void*, void*, int exp) { return exp; }
 void fe10_scripts_event_begin(const void*) {}
 void fe10_scripts_event_end(const void*, int) {}
+// lot F: fe10.rng draw hook
+void fe10_scripts_rng_draw(int, int, int) {}
 }

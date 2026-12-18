@@ -663,82 +663,99 @@ not given by this module. The map cannot be written.
 
 | Function | Behaviour |
 |---|---|
-| `rng.state(): { a: number, b: number, c: number }` | The three 16-bit words of the game's random number generator. |
+| `rng.state(): { a: number, b: number, c: number }` | The three 16-bit words of the game's random number generator. Reading does not change them. |
+| `rng.seed(seed: number \| string)` | Sets this mod's stream. A whole number from 0 to 2^53 - 1 is the state itself; a string is hashed (FNV-1a 64) into it. Anything else raises. |
+| `rng.random(m?: number, n?: number): number` | A draw on this mod's stream, like `math.random`: no argument gives [0, 1) with 53 random bits, `random(n)` a whole number 1..n, `random(m, n)` m..n (whole numbers, m <= n, n - m < 2^53; no bias). Never touches the game's words. |
+| `rng.advance(n?: number): number` | One draw on the **game's** stream, by the game's own `fn_80089C88(n)`: n whole, 1 to 32767, default 100; returns 0..n-1. See the warning below. |
+| `rng.on_draw(callback: (draw: RngDraw) -> ())` | Observes the game's draws. Observe only. |
 
-Read-only. There is no draw function: a script cannot advance the game's random stream, and
-reading the state does not change it.
+`seed`, `random`, `advance` and `on_draw` exist since `fe10.rng` 1.1.
 
-#### Design of `fe10.rng` 1.1 (lot F, for approval; nothing below is implemented yet)
+**The game's stream** (evidence: rD `fn_80089AA8.cpp`). `lbl_804CB5D0` holds the three words
+`a b c`. One step computes `t = (b << 11) + (a >> 5)`, `c = (c << 1) | (b >> 15)`, `t ^= c`,
+then shifts `c = b, b = a, a = t` and returns `t`. Five functions draw: `fn_80089C1C()` 0..99,
+`fn_80089C88(n)` 0..n-1, `fn_80089CF4(lo, hi)` lo..hi-1, `fn_80089D68(rate)` one roll `< rate`,
+`fn_80089DE8(rate)` two rolls averaged `< rate`. The battle's hit roll is
+`fn_80089DE8(hit_rate)` and its crit roll `fn_80089D68(crit_rate)` (rB `fn_8002FA8C`); the enemy
+AI draws with `fn_80089C88(100)` (rM `fn_801599E0` and neighbours). The game seeds it at boot
+from the clock (`fn_80089AA8(OSGetTick())`, rA `fn_800227D4`).
 
-**The game's stream** (evidence: rD `fn_80089AA8.cpp`). `lbl_804CB5D0` holds three u16 words
-`a b c`. One step (`rnd`) computes `t = (b << 11) + (a >> 5)`, `c = (c << 1) | (b >> 15)`,
-`t ^= c`, then shifts `c = b, b = a, a = t` and returns `t`. Only five functions draw:
-`fn_80089C1C()` 0..99, `fn_80089C88(n)` 0..n-1, `fn_80089CF4(lo, hi)` lo..hi-1,
-`fn_80089D68(rate)` one roll `< rate`, `fn_80089DE8(rate)` two rolls averaged `< rate`. The
-battle's hit roll is `fn_80089DE8(hit_rate)` and its crit roll `fn_80089D68(crit_rate)` (rB
-`fn_8002FA8C`). `fn_80089AA8(x)` seeds, `fn_80089BDC` / `fn_80089BFC` copy the words in and out.
+**The mod stream.** Each mod has its own stream (SplitMix64, 64-bit state); the game's words
+never move when a mod draws on it.
 
-**1. Mod stream (default draws).** One stream per mod, separate from the game's words.
+- **Reproducible only when seeded.** A stream that was never seeded (or was reset) seeds itself
+  from host entropy at its first draw, so it differs between sessions. Call `rng.seed` for the
+  same draws on every run and every machine.
+- **It follows the save slots.** The state is the 8-byte value `fe10.rng` of the mod's
+  `fe10.save` data, read and written at every draw (in memory; the game's save writes the
+  files). A save or Battle Save keeps it, a load brings back the slot's stream, a new
+  playthrough clears it. It is one of the 64 names; `save.clear()` or `save.remove("fe10.rng")`
+  resets the stream, and a value of another length written there is replaced at the next draw.
+  A stopped mod, or one whose ID cannot be a file name, gets "not available" from `seed` and
+  `random`; a full save data gets an error.
+- **Rewind restores it, always.** Unlike other `fe10.save` values, the stream is part of the
+  rewind snapshots, and going back puts each mod's stream back as it was in that snapshot
+  (removed if the mod had none yet), whatever `[rewind] rng` says. A mod's own logic stays
+  reproducible across rewinds; that setting only decides the game's three words.
 
-- Algorithm: SplitMix64 (64-bit state; `state += 0x9E3779B97F4A7C15`, then the usual two
-  xor-shift-multiply rounds). Small, any seed is valid, easy to re-implement for checks.
-- `rng.seed(seed: number | string)`: a whole number 0..2^53-1 is the state; a string is
-  hashed (FNV-1a 64) into it. Same seed, same draws, on every machine.
-- `rng.random(m?, n?)`: like `math.random`. No argument: [0, 1) with 53 bits. `random(n)`:
-  1..n; `random(m, n)`: m..n, whole numbers, span at most 2^53, unbiased (rejection).
-- Unseeded, the first draw seeds from host entropy (`std::random_device`).
-- Where the state lives: in the mod's `fe10.save` data, under the reserved name `fe10.rng`
-  (8 bytes, little-endian), read and written through the existing save service on every
-  draw. It therefore follows the save slots with no format change: a save or Battle Save
-  writes it, a load brings it back, a new playthrough clears it. It counts as one of the 64
-  names; `save.clear()` or `save.remove("fe10.rng")` resets the stream (next draw reseeds).
-- Rewind snapshots: an append-only registration in `rewind.h` / `rewind.cpp`,
-  `fe10_rewind_add_state(save, restore)` (at most 8 pairs, static array, registered from
-  `fe_rng.cpp` at start-up). `Snap` gains one `std::vector<std::vector<uint8_t>> extra`,
-  filled in `takeSnapshot` (also on its "refreshed" path) and handed back in `restoreTo` after
-  the game state was read. The rng blob lists, for every mod that loaded `fe10.rng`
-  (`attach`), its id and its 8 bytes or "none". Restoring puts each value back, or removes it
-  when the snapshot had none. Mod streams are always restored, whatever `[rewind] rng` says
-  (that setting stays for the game's words only).
+**`advance` breaks the comparison with Dolphin.** It moves the game's own stream, so everything
+the game draws afterwards differs from a session without the mod: from that call on, the
+session can no longer be compared with Dolphin (`oracle.py`, `ppcdiff`, `rngcmp.py`). The first
+call of each mod in a session logs a warning saying so. It runs at once, on the game thread; at
+any moment it is memory-safe, but inside `on_damage` it shifts the rest of that battle's rolls.
+It raises inside an `on_draw` handler. Use `random` unless the mod wants console-like behaviour.
 
-**2. `rng.advance(n?: number): number`** (explicit, game stream). Calls the game's own
-`fn_80089C88(n)` (n whole, 1..32767, default 100) and returns its 0..n-1 result, so the
-next game draws move by one. Game thread only (scripts always are); the RNG is a plain global,
-so any moment is memory-safe, but a call inside `on_damage` shifts the rest of that battle's
-rolls. Refused inside `on_draw`. The first call of each mod in a session logs a warning, also
-to stderr: the game's random stream now differs from an unmodded session, so comparisons with
-Dolphin (`oracle.py`, `ppcdiff`) no longer hold for that session. Documented the same way.
+**`on_draw`.** The callback receives `{ kind, n?, lo?, hi?, rate?, raw, raw2?, roll?, result, index }`
+after one of the five draw functions computed its result, before the game uses it:
 
-**3. `rng.on_draw(fn(info))`** (observe only). Game site: in each of the five draw functions,
-the existing `#if TARGET_PC` trace block gains one line `FE10_RNG_SEEN(kind, x, y);` — a local
-object whose destructor calls `fe10_scripts_rng_draw(kind, x, y)` after the return value is
-computed (C++ unit), so the original `return` stays untouched and `ppcheck` sees identical
-tokens. `fe10_scripts_rng_draw` (scripts.h, lot F block; no-op in `script_stub.cpp`) is one
-branch with no handler, and returns at once off the script thread or while any mod's VM is
-already in a call (draws caused by script code, including `advance`, are not reported).
-It reads the drawn words back from the state (`a` is the last word, `b` the one before for
-`fn_80089DE8`; 0 when the bot's `rnglow` forces them) and passes `info =
-{ kind, n?, lo?, hi?, rate?, raw, raw2?, roll?, result, index }`: `kind` is "percent",
-"below", "between", "chance" or "chance2"; `roll` the 0..99 value compared with `rate`;
-`result` the function's return (a boolean for chances); `index` counts game draws since the
-first handler was registered. Results cannot be changed. An `on_forecast` user sees the hit
-roll as the next `chance2` whose `rate` equals the forecast `hit_rate`.
+- `kind`: `"percent"`, `"below"` (`n`), `"between"` (`lo`, `hi`), `"chance"` or `"chance2"` (`rate`);
+  `raw` the 16-bit word drawn (`raw2` the second one of `chance2`; both 0 under the bot's
+  `rnglow`); `roll` the 0..99 value compared with `rate`; `result` the function's return (a
+  boolean for the chance kinds). An `on_forecast` user finds the hit roll as the next `chance2`
+  whose `rate` is the forecast `hit_rate`, and the crit roll as the `chance` after a hit.
+- Not reported: draws made on another thread, which includes **the enemy AI's draws**, and draws
+  caused by script code (any mod's handler or update running, `advance` included). `index`
+  counts the game's draws on every thread since the first `on_draw` handler was registered, so
+  a jump of `index` shows how many draws were not shown.
+- Nothing can be changed. Handlers run in mod start order and registration order, inside the
+  game's code, with the 250 ms budget each; a handler that raises stops its mod. At most 64 per mod.
 
-**Service and files.** `Fe10RngService` 1.1 appends `attach(mod)`, `seed(mod, u64)`,
-`next(mod, u64*)`, `advance(mod, n, int*)`; each Luau function is guarded with
-`FE10_SERVICE_HAS`. Pure logic (SplitMix64, FNV-1a, unbiased range, the five result
-formulas, blob encoding) in a new `port/mods/fe_rng_logic.hpp`, tested in `fe_rng_tests.cpp`.
-Touched: `fe_rng.cpp`, `luau_fe_rng.cpp`, `svc_fe.h` (rng struct), `scripts.h` /
-`script_stub.cpp` (lot F block), `fe10.d.luau`, this section, SERVICES.md evidence, ROADMAP
-line, `tools/port/script_checks/f/`. Game file: `src/game/rD_8008E3B4/fn_80089AA8.cpp` only.
-Rewind: `port/rvl-extra/rewind.cpp`, `port/include/fe10/rewind.h` (registration only).
+```luau
+local rng = require("fe10.rng")
+local save = require("fe10.save")
+local battle = require("fe10.battle")
+if not save.get("fe10.rng") then rng.seed("my-mod-v1") end   -- reproducible from a new game
+local bonus = rng.random(1, 3)                                  -- the game's words do not move
+battle.on_forecast(function(info) print("hit rate", info.attacker.hit_rate) return nil end)
+rng.on_draw(function(d)
+    if d.kind == "chance2" then print("hit roll", d.roll, "vs", d.rate, d.result) end
+end)
+```
 
-**Check.** Mode 0: a fixed seed's first draws, compared with an independent Python SplitMix64,
-in two sessions; `on_draw` in the prologue battle, its `chance2` rates against `on_forecast`
-and its results against the battle outcome; a session drawing only the mod stream against a
-session without the mod, from the same `rngset` state and input: equal `rng` words in the
-bot's action lines and the state dump. Mode 1: `advance` moves the words as the game's step
-predicts; draws after a snapshot, a bot `rewind`, then the same draws again.
+**Evidence (2026-12-18, macOS ARM64, Rev 0, `tools/port/script_checks/f/check.sh`).** Prologue,
+the bot sets the game's words at boot and to a marker before Edward attacks; three sessions
+with the check mod and one without any mod.
+
+- Seed 12345: the draws `45 98 2162586141 0.17611780724496118`, then `64 47 213093954
+  0.43145857388310627`, and the saved states equalled an independent Python SplitMix64
+  (`expected.py`), identical in two sessions.
+- The game's words were still the marker after the mod's draws. The state dump at that point
+  (`oracle.py compare`) of a session drawing only on the mod stream was equal to a session
+  without the mod, and so was a session with hook handlers (1,326 values, 0 differences, same
+  RNG state; host heap addresses `units.*.raw[0x0b0]` and `mind[0x000]`, which move between
+  sessions, ignored). The bot's action line showed the same random state with and without the mod.
+- Rewinding one step at a time down to the chapter start snapshot (taken before the draws):
+  the stream read back 12345 and gave the first four draws again, in every session, with and
+  without hook handlers. (A newer snapshot held the stream as it was when that snapshot was last
+  refreshed, which can be after the draws.)
+- `on_draw` during Edward's battle and the enemy phase: 9 or 10 draws, each equal to the next
+  words of the generator from the marker (Python), with results by the game's formulas; 5 hit
+  rolls had the forecast's `hit_rate`; hits equalled the `on_damage` calls. The 12 AI draws of
+  the enemy phase were not reported and showed as an `index` jump of 12.
+- Mode 1: `advance(100)` returned the percent of the next generator word, the words moved by
+  exactly one step, `on_draw` did not report it, and the mod's own draws were unchanged.
+- Not run: Rev 1, Windows, `advance` inside a battle hook, a load of a saved slot carrying a
+  stream (it goes through the unchanged `fe10.save` path, checked by its own tests).
 
 ### fe10.battle
 
@@ -1029,15 +1046,15 @@ signed byte) raises an error and stops the mod.
 - Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
   `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
   hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, changing or skipping
-  events, map writes, random draws. Units with `side = 1` have been seen in `units.get`.
-- Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
+  events, map writes. Units with `side = 1` have been seen in `units.get`.
+- Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
   level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
   current stats and maximum HP, and `events.on_event` observes event script functions. Still
   missing: unit spawn, move, item and skill writes; map writes; battle formulas other than
   those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
-  host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
+  host builtins; changing or skipping events. Skills, terrain and the other data tables are not exposed.
 - Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
   to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on
   both sides instead of 10. After `units.set(unit, "exp", 99)`, the unit's next fight gave a
@@ -1062,6 +1079,10 @@ signed byte) raises an error and stops the mod.
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.
 - `storage` is per mod, not per save slot, and is not part of the save file.
+- `fe10.rng`: one stream per mod (no named streams). `on_draw` does not see the enemy AI's
+  draws (another thread; only counted in `index`) nor draws caused by scripts, and cannot change
+  a draw. The value `fe10.rng` of a mod's save data is the one save value that rewind restores.
+  Checked in the prologue only (Rev 0, macOS); a stream carried by a loaded slot was not run.
 - Windows x64 is not built yet, so nothing here has run there. The `storage` name rules
   reject Windows device names and trailing dots, but no Windows file system has seen them.
 - `fe10.data` strings are Shift-JIS bytes with no conversion helper yet.
