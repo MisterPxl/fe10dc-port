@@ -939,6 +939,13 @@ where the `fe10_scripts_*` functions do nothing and a script mod refuses to load
   thread runs, so the shutdown callbacks run on the quitting thread, the buffers are
   released and the VMs are closed. Without it (`parked = 0`) the game thread may be inside a
   VM, so the VMs are left alone and only pending settings are written.
+  Seen on 2026-12-18 (macOS, `FE10_FAST=1`, `run.sh` with `FE10_CLOSE_FRAME`): the lock was
+  often not taken, so `on_shutdown` did not run; the test's `FE10_QUIT_FRAME` (600 frames
+  later) also ends the process before the two seconds pass. It happened in every run that closed
+  while the prologue's tutorial map loaded (frame 32000) and in about 1 of 8 runs that closed at
+  the start of turn 2 (frame 31450), with and without the M3.2 changes. A mod should not rely on
+  `on_shutdown` running when the game is fast-forwarded; save what matters earlier (for example
+  in `fe10.save` or `storage` when it changes). Not fixed.
 - `fe10::vfs` functions may be called from any thread once `DVDInit` ran, but the services
   and the VMs are for the game thread (or the parked quitting thread) only. The runtime does
   not lock them.

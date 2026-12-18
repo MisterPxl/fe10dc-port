@@ -5,9 +5,11 @@
 #   MODE       0: observe only; 1: also data.set (+5 might), forced rates, level-up gains of 2,
 #              player strike damage 3, battle EXP 50 (from the second prologue entry on)
 #   END_FRAME  frame of the simulated window close (default 31450: after the enemy phase of turn 1,
-#              before the prologue's tutorial map loads at about 31540; a close during that load
-#              makes quitClean wait for the CPU lock until FE10_QUIT_FRAME ends the process before
-#              the shutdown hooks print, seen on 2026-12-18)
+#              before the prologue's tutorial map loads at about 31540). The checks print from
+#              host.on_shutdown, which runs only when quitClean parks the game thread (SERVICES.md,
+#              "Threading and shutdown"); under FE10_FAST it often does not, always during that
+#              load and in about 1 of 8 runs at 31450 (2026-12-18). A run that prints nothing is
+#              rerun once.
 # Needs build/ci-gfx/fe10_host and the disc extract in orig/RFEE01/files. Rev 0 timing.
 # Prints the PASS/FAIL lines of the check mod. FE10_SHOT=frames,... adds screenshots to OUT_DIR.
 set -e

@@ -1701,8 +1701,7 @@ signed byte) raises an error and stops the mod.
   in rB `fn_80028A68` (for example line 207, Crush; 321, Counter; 331, the `PAVISE` macro),
   so there is no single site. Sacrifice and other action EXP are open: they need one line in
   rO `fn_8006C2D0.cpp` after `e = CapExp(&b->a, e);` (line 295, `fn_8006C8E0`) and after the
-  first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`). Units with `side = 1` have been seen in
-  `units.get`.
+  first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`).
 - Game services: what each module reads and writes is in its section (M3.2 lots A1 to F,
   2026-12-17 and 18). Still missing: battle formulas other than the hooked ones (level-up gain,
   forecast numbers, strike damage, battle EXP, strike count, follow-up, triangle, affinity,
@@ -1771,6 +1770,22 @@ signed byte) raises an error and stops the mod.
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.
+- `host.on_shutdown` runs only when the quitting thread can park the game thread within about
+  two seconds; with the game fast-forwarded (turbo "Max", `FE10_FAST`) that often fails and the
+  shutdown callbacks are skipped (SERVICES.md, "Threading and shutdown"). Do not rely on it to
+  save state.
+- A failing handler mid-battle and enemy units (lot Z, 2026-12-18, prologue, Rev 0, macOS,
+  `tools/port/script_checks/z/check.sh`): an `on_damage` handler that raises at the first strike
+  of a battle stopped its mod once (one `stopped:` line); no callback of that mod ran afterwards
+  (its other `on_damage` handler, `on_phase`, its update tick and `on_shutdown`); the bot's
+  memory dump before the battle and at turn 2 was identical to a run whose handler returned
+  `nil` (the bandit died, Edward 19 -> 15 HP) and the game reached turn 2. The four `side = 1`
+  units (Pugo and three bandits) agreed across `units.get`, `units.stats`, `units.at`,
+  `map.unit` and `on_forecast`, and matched `dispos.py` (person, class, level, items) and
+  `fe10data.py` (HP = person and class bases + the dispos modifier). One bandit stood away from
+  its dispos tile (moved by an event), so tiles were not compared. Not explained: in mode 0 an
+  `on_damage` call with that bandit as defender was logged in the enemy phase after it had died
+  in Edward's battle.
 - `storage` is per mod, not per save slot, and is not part of the save file.
 - `fe10.rng`: one stream per mod (no named streams). `on_draw` does not see the enemy AI's
   draws (another thread; only counted in `index`) nor draws caused by scripts, and cannot change
