@@ -2,8 +2,14 @@
 // tools/fe10data_dump.cpp, which is checked field by field against tools/formats/fe10data.py
 // (docs/port/M1_NOTES.md) (fe10/svc_fe.h). Shared helpers: fe_common.hpp.
 #include "fe_common.hpp"
+#include "fe_data_write.hpp"
 
 #include <initializer_list>
+
+extern "C" {
+extern uint32_t lbl_804CB7A8; // skill count (fe_data_tables.cpp)
+extern uint8_t* lbl_804CB7AC; // skills, 0x2C bytes each
+}
 
 namespace fe10::fe {
 namespace {
@@ -139,11 +145,16 @@ Table* build(int which) {
 }
 
 namespace {
+wr::TextPool gTexts; // new texts of set_text (game thread only, like every service call)
+
 const char* string_of(int which, const Table& t, const Live& l, const uint8_t* rec, const Str& f) {
     const uint32_t slot = u32at(rec + f.off);
     if (!slot) return nullptr;
     switch (f.kind) {
-    case Plain: return text_at(slot);
+    case Plain:
+        // A text of set_text lives outside MEM1/MEM2 (fe10_alloc), so text_at does not take it.
+        if (gTexts.owns(slot)) return reinterpret_cast<const char*>(fe10_win + slot);
+        return text_at(slot);
     case JobRef: { // must be a record of the job array
         const Live jobs = live(FE10_DATA_JOB);
         const uintptr_t a = fe10_win + slot, b = reinterpret_cast<uintptr_t>(jobs.base);
@@ -279,8 +290,110 @@ Fe10Result data_set(int which, int index, const char* field, double value) {
     }
     return FE10_OK;
 }
+
+/* ---------------------------------------------------------------- 1.3: flags, refs, texts */
+// The Wii address of a host pointer into the game window, or 0.
+uint32_t wii_of(const void* p) {
+    const uintptr_t a = reinterpret_cast<uintptr_t>(p) - fe10_win;
+    return p && a < 0x100000000ull ? static_cast<uint32_t>(a) : 0;
+}
+
+uint8_t* record_rw(int which, int index) {
+    Table* t = build(which);
+    return t ? const_cast<uint8_t*>(record(live(which), *t, index)) : nullptr;
+}
+
+Fe10Result data_flag_mask(int which, const char* field, uint32_t* out) {
+    const wr::FlagField* f = wr::flag_field(which, field);
+    if (!f || !out) return FE10_INVALID_ARGUMENT;
+    *out = f->mask;
+    return FE10_OK;
+}
+
+Fe10Result data_set_flags(int which, int index, const char* field, uint32_t set, uint32_t clear) {
+    const wr::FlagField* f = wr::flag_field(which, field);
+    if (!f || !wr::flags_ok(*f, set, clear)) return FE10_INVALID_ARGUMENT;
+    uint8_t* rec = record_rw(which, index);
+    if (!rec) return FE10_NOT_FOUND;
+    if (f->width == 2) {
+        uint16_t v;
+        memcpy(&v, rec + f->off, 2);
+        v = static_cast<uint16_t>(wr::apply_flags(v, set, clear));
+        memcpy(rec + f->off, &v, 2);
+    } else {
+        const uint32_t v = wr::apply_flags(u32at(rec + f->off), set, clear);
+        memcpy(rec + f->off, &v, 4);
+    }
+    return FE10_OK;
+}
+
+// A job record's Wii address if `wii` is the boundary of one, else 0.
+const uint8_t* job_at(uint32_t wii) {
+    const Live jobs = live(FE10_DATA_JOB);
+    const uintptr_t a = fe10_win + wii, b = reinterpret_cast<uintptr_t>(jobs.base);
+    const size_t stride = 0x11C;
+    if (!wii || !jobs.base || a < b || a >= b + size_t(jobs.count) * stride || (a - b) % stride) return nullptr;
+    return reinterpret_cast<const uint8_t*>(a);
+}
+
+Fe10Result data_set_ref(int which, int index, const char* field, const char* id) {
+    wr::RefField f;
+    if (!wr::ref_field(which, field, &f)) return FE10_INVALID_ARGUMENT;
+    uint8_t* rec = record_rw(which, index);
+    if (!rec) return FE10_NOT_FOUND;
+    if (f.kind == wr::RefJob) {
+        uint32_t target = 0;
+        if (id) {
+            const int j = data_find(FE10_DATA_JOB, id);
+            if (j < 1 || j == index) return FE10_INVALID_ARGUMENT; // unknown, or the record itself
+            target = wii_of(record(live(FE10_DATA_JOB), *build(FE10_DATA_JOB), j));
+            if (!target) return FE10_INVALID_ARGUMENT;
+            if (f.off != 0x18) { // prev_job / next_job: refuse a chain that comes back to this record
+                const uint32_t self = wii_of(rec);
+                const uint8_t* cur = job_at(target);
+                for (int step = 0; cur && step < live(FE10_DATA_JOB).count; step++) {
+                    const uint32_t next = u32at(cur + f.off);
+                    if (next == self) return FE10_INVALID_ARGUMENT;
+                    cur = job_at(next);
+                }
+            }
+        }
+        memcpy(rec + f.off, &target, 4);
+        return FE10_OK;
+    }
+    uint8_t slot[wr::skillSlotSize];
+    if (!id) {
+        wr::skill_slot(slot, which, 0, 0);
+    } else {
+        const int k = extra_find(FE10_DATA_SKILL, id);
+        if (k < 1 || !lbl_804CB7AC) return FE10_INVALID_ARGUMENT;
+        const uint8_t* skill = lbl_804CB7AC + size_t(k - 1) * 0x2C;
+        const uint32_t target = wii_of(skill);
+        if (!target || room_at(target) < 0x2C) return FE10_INVALID_ARGUMENT;
+        const int base = which == FE10_DATA_PERSON ? wr::personSkills : wr::jobSkills;
+        for (int s = 0; s < wr::skillSlots; s++) // the game's lists never hold a skill twice (SlotAdd)
+            if (base + s * wr::skillSlotSize != f.off && u32at(rec + base + s * wr::skillSlotSize) == target)
+                return FE10_INVALID_ARGUMENT;
+        wr::skill_slot(slot, which, target, skill[0x20]);
+    }
+    memcpy(rec + f.off, slot, sizeof slot);
+    return FE10_OK;
+}
+
+Fe10Result data_set_text(int which, int index, const char* field, const char* text) {
+    const int off = wr::text_field(which, field);
+    if (off < 0 || !wr::valid_text(text)) return FE10_INVALID_ARGUMENT;
+    uint8_t* rec = record_rw(which, index);
+    if (!rec) return FE10_NOT_FOUND;
+    const uint32_t a = gTexts.intern(
+        text, [](size_t n) { return fe10_alloc(n, 4); }, [](const void* p) { return wii_of(p); });
+    if (!a) return FE10_ERROR;
+    memcpy(rec + off, &a, 4);
+    return FE10_OK;
+}
 } // namespace
 
-Fe10DataService gData = {FE10_SERVICE_HEADER(Fe10DataService, 1, 2), data_count, data_find,
-                         data_fields, data_string_fields, data_number, data_string, data_set};
+Fe10DataService gData = {FE10_SERVICE_HEADER(Fe10DataService, 1, 3), data_count, data_find,
+                         data_fields, data_string_fields, data_number, data_string, data_set,
+                         data_flag_mask, data_set_flags, data_set_ref, data_set_text};
 } // namespace fe10::fe

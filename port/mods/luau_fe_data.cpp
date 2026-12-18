@@ -82,6 +82,58 @@ int l_data_set(lua_State* L) {
     if (result != FE10_OK) raise(L, result, "data.set");
     return 0;
 }
+
+/* 1.3 (lot A2): flags, references, texts */
+int check_index(lua_State* L, int arg) {
+    const double index = luaL_checknumber(L, arg);
+    if (!(index >= 0 && index <= 2147483647.0) || index != std::floor(index)) luaL_argerror(L, arg, "not a record index");
+    return static_cast<int>(index);
+}
+
+uint32_t check_bits(lua_State* L, int arg) {
+    const double v = luaL_checknumber(L, arg);
+    if (!(v >= 0 && v <= 4294967295.0) || v != std::floor(v)) luaL_argerror(L, arg, "not a whole number 0 to 0xFFFFFFFF");
+    return static_cast<uint32_t>(v);
+}
+
+int l_data_flag_mask(lua_State* L) {
+    const int table = check_table(L, 1);
+    uint32_t mask = 0;
+    if (vm_of(L)->data->flag_mask(table, check_text(L, 2), &mask) == FE10_OK) lua_pushnumber(L, mask);
+    else lua_pushnil(L);
+    return 1;
+}
+
+int l_data_set_flags(lua_State* L) {
+    const int table = check_table(L, 1);
+    const int index = check_index(L, 2);
+    const char* field = check_text(L, 3);
+    const uint32_t set = check_bits(L, 4);
+    const uint32_t clear = lua_isnoneornil(L, 5) ? 0 : check_bits(L, 5);
+    const Fe10Result result = vm_of(L)->data->set_flags(table, index, field, set, clear);
+    if (result != FE10_OK) raise(L, result, "data.set_flags");
+    return 0;
+}
+
+int l_data_set_ref(lua_State* L) {
+    const int table = check_table(L, 1);
+    const int index = check_index(L, 2);
+    const char* field = check_text(L, 3);
+    const char* id = lua_isnoneornil(L, 4) ? nullptr : check_text(L, 4);
+    const Fe10Result result = vm_of(L)->data->set_ref(table, index, field, id);
+    if (result != FE10_OK) raise(L, result, "data.set_ref");
+    return 0;
+}
+
+int l_data_set_text(lua_State* L) {
+    const int table = check_table(L, 1);
+    const int index = check_index(L, 2);
+    const char* field = check_text(L, 3);
+    const char* text = check_text(L, 4);
+    const Fe10Result result = vm_of(L)->data->set_text(table, index, field, text);
+    if (result != FE10_OK) raise(L, result, "data.set_text");
+    return 0;
+}
 } // namespace
 
 // The fe10.data module, added to the modules table on top of the stack.
@@ -93,6 +145,10 @@ void install_data(Vm& vm) {
     add_function(L, "find", l_data_find);
     add_function(L, "get", l_data_get);
     if (FE10_SERVICE_HAS(vm.data, Fe10DataService, set)) add_function(L, "set", l_data_set);
+    if (FE10_SERVICE_HAS(vm.data, Fe10DataService, flag_mask)) add_function(L, "flag_mask", l_data_flag_mask);
+    if (FE10_SERVICE_HAS(vm.data, Fe10DataService, set_flags)) add_function(L, "set_flags", l_data_set_flags);
+    if (FE10_SERVICE_HAS(vm.data, Fe10DataService, set_ref)) add_function(L, "set_ref", l_data_set_ref);
+    if (FE10_SERVICE_HAS(vm.data, Fe10DataService, set_text)) add_function(L, "set_text", l_data_set_text);
     install_data_tables(vm, L);
     end_module(L, "fe10.data");
 }

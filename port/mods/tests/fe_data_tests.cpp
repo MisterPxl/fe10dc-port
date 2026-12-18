@@ -1,5 +1,6 @@
 // Pure-logic tests of fe10.data (fe_logic_tests.cpp): the extra tables of fe_data_tables.hpp.
 #include "fe_data_tables.hpp"
+#include "fe_data_write.hpp"
 
 #include <cstdio>
 #include <string>
@@ -17,6 +18,7 @@ void check(bool ok, const char* what) {
 void put32(std::vector<uint8_t>& v, size_t at, uint32_t x) {
     v[at] = x >> 24; v[at + 1] = x >> 16; v[at + 2] = x >> 8; v[at + 3] = x;
 }
+void write_tests(); // lot A2, below
 } // namespace
 
 int fe_data_tests() {
@@ -89,6 +91,90 @@ int fe_data_tests() {
     check(valid_find_id("SID_HERO") && !valid_find_id("") && !valid_find_id("\xE3\x83") && !valid_find_id(nullptr) &&
               !valid_find_id(std::string(65, 'a').c_str()),
           "find id");
+    write_tests();
     if (!failures) printf("fe_data_tests: ok\n");
     return failures;
 }
+
+/* ---------------------------------------------------------------- lot A2: fe10.data 1.3 writes */
+namespace {
+void write_tests() {
+    using namespace fe10::fe::wr;
+    // flag fields and masks
+    const FlagField* hi = flag_field(FE10_DATA_ITEM, "flags_hi");
+    const FlagField* lo = flag_field(FE10_DATA_ITEM, "flags_lo");
+    const FlagField* eff = flag_field(FE10_DATA_ITEM, "effective_vs_rt");
+    const FlagField* cls = flag_field(FE10_DATA_JOB, "class_types_rt");
+    check(hi && hi->off == 0x38 && hi->width == 4 && hi->mask == 0x07FFFE1Fu, "flags_hi field");
+    check(lo && lo->off == 0x3C && lo->width == 4 && lo->mask == 0xFFFFF708u, "flags_lo field");
+    check(eff && eff->off == 0x0C && eff->width == 2 && eff->mask == 0x1FFFu, "effective_vs field");
+    check(cls && cls->off == 0xEE && cls->width == 2 && cls->mask == 0x1FFFu, "class_types field");
+    check(!flag_field(FE10_DATA_JOB, "flags_hi") && !flag_field(FE10_DATA_PERSON, "unk_b3") &&
+              !flag_field(FE10_DATA_ITEM, "might") && !flag_field(FE10_DATA_ITEM, nullptr) &&
+              !flag_field(FE10_DATA_SKILL, "flags_lo"),
+          "not flag fields");
+    // the type-derived low byte of flags_lo and the unknown-SFXC bit are refused
+    check(flags_ok(*lo, 0x100, 0) && flags_ok(*lo, 0, 0x80000000u) && !flags_ok(*lo, 0x1, 0) &&
+              !flags_ok(*lo, 0, 0x4) && !flags_ok(*lo, 0x800, 0),
+          "flags_lo whitelist");
+    check(flags_ok(*hi, 0x10000, 0x1) && !flags_ok(*hi, 0x20, 0) && !flags_ok(*hi, 0x08000000u, 0), "flags_hi whitelist");
+    check(flags_ok(*cls, 0x80, 0x20) && !flags_ok(*cls, 0x8000, 0) && !flags_ok(*cls, 0x10000, 0), "sfxc whitelist");
+    check(!flags_ok(*cls, 0x80, 0x80), "set and clear overlap");
+    check(apply_flags(0x8021, 0x80, 0x20) == 0x8081 && apply_flags(0xFFFFFFFFu, 0, 0x100) == 0xFFFFFEFFu, "apply");
+    // reference fields
+    RefField r{};
+    check(ref_field(FE10_DATA_JOB, "prev_job", &r) && r.off == 0x10 && r.kind == RefJob, "prev_job");
+    check(ref_field(FE10_DATA_JOB, "alt_job", &r) && r.off == 0x18, "alt_job");
+    check(ref_field(FE10_DATA_PERSON, "skill_1", &r) && r.off == 0x4C && r.kind == RefSkill, "person skill_1");
+    check(ref_field(FE10_DATA_PERSON, "skill_18", &r) && r.off == 0x4C + 17 * 8, "person skill_18");
+    check(ref_field(FE10_DATA_JOB, "skill_10", &r) && r.off == 0x24 + 9 * 8, "job skill_10");
+    check(!ref_field(FE10_DATA_PERSON, "prev_job", &r) && !ref_field(FE10_DATA_ITEM, "skill_1", &r) &&
+              !ref_field(FE10_DATA_PERSON, "skill_0", &r) && !ref_field(FE10_DATA_PERSON, "skill_19", &r) &&
+              !ref_field(FE10_DATA_PERSON, "skill_01", &r) && !ref_field(FE10_DATA_PERSON, "skill_1x", &r) &&
+              !ref_field(FE10_DATA_PERSON, "skill_123", &r) && !ref_field(FE10_DATA_JOB, "job", &r) &&
+              !ref_field(FE10_DATA_JOB, nullptr, &r),
+          "not reference fields");
+    // skill slots as the loader writes them
+    uint8_t s[8];
+    skill_slot(s, FE10_DATA_PERSON, 0x80123456u, 0);
+    uint32_t a;
+    memcpy(&a, s, 4);
+    check(a == 0x80123456u && s[4] == 0 && s[5] == 3 && s[6] == 0 && s[7] == 0, "person slot");
+    skill_slot(s, FE10_DATA_JOB, 0x80123456u, 5);
+    check(s[4] == 1 && s[5] == 0, "job slot");
+    skill_slot(s, FE10_DATA_JOB, 0, 0);
+    check(!memcmp(s, "\0\0\0\0\0\0\0\0", 8), "cleared slot");
+    // text fields
+    check(text_field(FE10_DATA_PERSON, "name_msg") == 4 && text_field(FE10_DATA_PERSON, "help_msg") == 8 &&
+              text_field(FE10_DATA_JOB, "help_msg") == 0xC && text_field(FE10_DATA_ITEM, "help_msg") == 8,
+          "text fields");
+    check(text_field(FE10_DATA_PERSON, "pid") < 0 && text_field(FE10_DATA_JOB, "jid") < 0 &&
+              text_field(FE10_DATA_ITEM, "iid") < 0 && text_field(FE10_DATA_SKILL, "name_msg") < 0,
+          "IDs are not text fields");
+    check(valid_text("MPID_MICAIAH") && !valid_text("") && !valid_text("A B") && !valid_text("\xE3\x83") &&
+              !valid_text(nullptr) && valid_text(std::string(63, 'a').c_str()) && !valid_text(std::string(64, 'a').c_str()),
+          "valid text");
+    // the pool: one copy per text, stable address, bounded
+    std::vector<uint8_t> mem(0x10000, 0);
+    size_t used = 0;
+    const uint32_t base = 0x10000000u;
+    auto alloc = [&](size_t n) -> void* {
+        if (used + n > mem.size()) return nullptr;
+        void* p = &mem[used];
+        used += (n + 31) & ~size_t(31);
+        return p;
+    };
+    auto wii = [&](const void* p) { return base + static_cast<uint32_t>(static_cast<const uint8_t*>(p) - mem.data()); };
+    TextPool pool;
+    const uint32_t t1 = pool.intern("MPID_A", alloc, wii);
+    const uint32_t t2 = pool.intern("MPID_B", alloc, wii);
+    check(t1 == base && t2 == base + 32 && pool.intern("MPID_A", alloc, wii) == t1, "pool addresses");
+    check(!strcmp(reinterpret_cast<const char*>(&mem[t2 - base]), "MPID_B") && pool.owns(t1) && !pool.owns(t1 + 1),
+          "pool text");
+    check(pool.intern("bad text", alloc, wii) == 0 && pool.byText.size() == 2, "pool refuses bad text");
+    for (int i = 0; i < 300; i++) pool.intern(("MPID_" + std::to_string(i)).c_str(), alloc, wii);
+    check(pool.byText.size() == TextPool::maxTexts && pool.intern("MPID_NEW", alloc, wii) == 0 &&
+              pool.intern("MPID_A", alloc, wii) == t1,
+          "pool bound");
+}
+} // namespace

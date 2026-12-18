@@ -8,7 +8,7 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
 `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`, `on_strikes`, `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike`, `on_skill`, `on_counter`, `on_staff_exp`); all 1.0 except `fe10.data`
-1.2 and `fe10.units` 1.4) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
+1.3 and `fe10.units` 1.4) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
 not built yet. Most of the game is read-only to scripts, and events, random draws and most writes are not
@@ -429,6 +429,10 @@ before the game loads it (example (b)).
 | `data.find(table: DataTable, id: string): number?` | The record number of an ID string (`"PID_..."`, `"JID_..."`, `"IID_..."`), or `nil`. |
 | `data.get(table: DataTable, index: number): DataRecord?` | The record as a new table, or `nil`. |
 | `data.set(table: DataTable, index: number, field: string, value: number)` | Writes one numeric field of the live table. Present only when the service is 1.1 or later. |
+| `data.flag_mask(table: DataTable, field: string): number?` | The bits of a flag field a script may change, or `nil` for a field that is not one. 1.3 or later. |
+| `data.set_flags(table: DataTable, index: number, field: string, set: number, clear: number?)` | Sets and clears bits of a flag field of the live table. 1.3 or later. |
+| `data.set_ref(table: DataTable, index: number, field: string, id: string?)` | Points a reference field at an existing record (`nil` clears it). 1.3 or later. |
+| `data.set_text(table: DataTable, index: number, field: string, text: string)` | Points a message-ID field at a new copy of `text`. 1.3 or later. |
 
 - **Timing.** The tables do not exist until the game has loaded the file, some time after
   start. Until then `count` is 0 and `find` and `get` give `nil`. In one measured run it took
@@ -465,6 +469,53 @@ does not store it: the tables are not part of either, so a resumed save starts f
 values and a mod that wants its change back applies it again (for example in `game.on_chapter`).
 The port has no in-game soft reset: the Wii's (HOME menu > Reset, `OSRestart`) is a stub, and
 "Return to launcher" ends the game process, so the next session loads the tables from the disc.
+
+**Flags, references and texts (1.3).** The same rules as `data.set` apply: the live table only,
+no undo, gone at the next session, not in a rewind snapshot or a Battle Save. Each call writes
+one field of one record and calls no game function. Evidence, masks and bit names:
+[SERVICES.md](SERVICES.md#fe10data-writes-lot-a2).
+
+- `data.set_flags(table, index, field, set, clear)` computes `(old & ~clear) | set`. Flag fields:
+  item `flags_hi`, `flags_lo` (the 64-bit attribute word, high word first), item
+  `effective_vs_rt` (the classes the weapon is effective against) and job `class_types_rt` (the
+  classes of a job). `set` and `clear` are whole numbers 0 to 0xFFFFFFFF; every bit must be in
+  `data.flag_mask(table, field)` and no bit may be in both, else the call raises. The masks leave
+  out the bits the loader derives from the weapon type (`flags_lo` 0x01 to 0x80) and the
+  "unknown class" bit 0x8000. A weapon is effective when a bit of its `effective_vs_rt` is in the
+  defender's job `class_types_rt` (the battle reads both live; a battle already started keeps its
+  copy of the weapon's mask). Person records have no flag word.
+- `data.set_ref(table, index, field, id)` takes an ID of an existing record and stores the
+  game's own pointer to it: job `prev_job`, `next_job`, `alt_job` take a `"JID_..."` (not the
+  record itself; for `prev_job` and `next_job` not one whose chain leads back to it); person and
+  job `skill_1` to `skill_18` take a `"SID_..."` that is not already in another slot of the
+  record, and fill the slot as the loader does. `id = nil` empties the field. Units copy their
+  skills when the game builds them: a person's or job's skill change shows in units built later,
+  not in units already on the map.
+- `data.set_text(table, index, field, text)` points `name_msg` or `help_msg` of a person, job or
+  item at a copy of `text`, 1 to 63 printable ASCII bytes without spaces. The text is a message
+  ID: the game looks it up in its messages when it draws the name, so use an ID that exists (a
+  new message needs a message service, which does not exist yet). The copy is made once per
+  distinct text and never freed; at most 256 texts and 16 KiB per session (then the call raises
+  "data.set_text: the operation failed"). IDs (`pid`, `jid`,
+  `iid`) are not writable: the game's name registry and the save header are keyed by them.
+- Not writable: the read-only tables, job `natural_weapon`, person `job` and the `extra_skill`
+  fields (no reader of the live value was traced), person `unk_b3`, and new records.
+
+```luau
+-- The bandits' class becomes "armour": hammers and other anti-armour weapons are effective.
+local data = require("fe10.data")
+local game = require("fe10.game")
+local done = false
+game.on_chapter(function()
+	if done or not game.state().tables_loaded then return end
+	local bandit = data.find("job", "JID_BANDIT")
+	if bandit and data.set_flags then -- nil before service 1.3
+		data.set_flags("job", bandit, "class_types_rt", 0x8) -- SFXC_ARMOR
+		data.set_ref("job", bandit, "skill_3", "SID_CRITUP5")
+		done = true
+	end
+end)
+```
 
 ### The read-only tables
 
@@ -1289,7 +1340,8 @@ signed byte) raises an error and stops the mod.
   `.cmb` host builtins, changing or skipping events, random draws. Units with `side = 1` have
   been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
-  `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
+  `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields), `data.set_flags`,
+  `data.set_ref` and `data.set_text` (flag, reference and message-ID fields),
   `units.set` (`hp`, `exp`, `gain_*`), `units.set_item_uses`, since `fe10.units` 1.4
   items (give, take, equip), skills (add, remove) and support points, and the `fe10.map` 1.1
   writes (`set_terrain`, `set_fog`, `set_door`, `set_chest`). `fe10.battle` can change the
@@ -1340,7 +1392,7 @@ signed byte) raises an error and stops the mod.
   reject Windows device names and trailing dots, but no Windows file system has seen them.
 - `fe10.data` strings are Shift-JIS bytes with no conversion helper yet.
 - `fe10.data` tables `skill`, `terrain`, `reliance`, `reliance_partner`, `reliance_param`, `kizna`,
-  `triangle`, `bio`, `bio_param` are read-only (writes are not done: lot A2). Compared with
+  `triangle`, `bio`, `bio_param` are read-only (writes deferred: no consumer of a written value was traced). Compared with
   `fe10data.py` in the first prologue map only (Rev 0, macOS); the meaning of most `unk_*` fields is unknown.
 - `fe10.game` chapter, phase and turn were read in the prologue map and in the tutorial
   maps it opens (chapter 80) only. The turn counter became 1 before the map existed, so also check `map.size()`.
@@ -1354,6 +1406,16 @@ signed byte) raises an error and stops the mod.
   all records were re-compared with `tools/formats/fe10data.py`: exactly 3 mismatches (the
   changed fields) out of 61,762 values, 10 refusals, and the new values were still read back
   12,000+ updates later.
+- `data.set_flags`, `set_ref`, `set_text` (2026-12-18, prologue, Rev 0,
+  `tools/port/script_checks/a2`): the bandits' Bronze Axe got SFXC bit 0x80 in
+  `effective_vs_rt`; the bandit's forecast attack on Micaiah stayed 10 (might 5 + Str 5); the hook
+  then gave her job `JID_LIGHTMAGE` the same bit in `class_types_rt`, and the game's next
+  computation of the same strike gave 20 (3 x 5 + 5). Mode 0 kept 10. A bandit's `name_msg` set to
+  a new copy of `MPID_IKE` showed as "Ike" in the game's unit window (mode 0: "Bandit"). The 8
+  written records differed from `fe10data.py` in exactly the 8 written fields (`compare.py`), 16
+  refused calls changed nothing. Not checked in game: a skill slot or job reference change read by a
+  game function (read back only), `help_msg`, Rev 1, Windows. A new message ID with no message
+  behind it was not tried.
 - No per-frame time or frame number is given to callbacks.
 - The time budget cannot interrupt one long call into a library function.
 - A script cannot read a file larger than about 64 MiB, although the services allow 256 MiB.

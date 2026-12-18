@@ -55,6 +55,23 @@ typedef struct Fe10DataService {
        for any other field, an unknown table, or a value that is not an integer in the field's
        own width and sign; FE10_NOT_FOUND for no such record. */
     Fe10Result (*set)(int table, int index, const char* field, double value);
+    /* since 1.3 (lot A2): flag, reference and text writes of person/job/item records. Like `set`
+       they change the runtime table only; docs/port/SERVICES.md "fe10.data writes (lot A2)".
+       flag_mask: the bits of a flag field a script may change (item flags_hi, flags_lo,
+       effective_vs_rt; job class_types_rt), FE10_INVALID_ARGUMENT for any other field. */
+    Fe10Result (*flag_mask)(int table, const char* field, uint32_t* out);
+    /* new = (old & ~clear) | set. FE10_INVALID_ARGUMENT when a bit of `set` or `clear` is outside
+       the mask or in both; FE10_NOT_FOUND for no such record. */
+    Fe10Result (*set_flags)(int table, int index, const char* field, uint32_t set, uint32_t clear);
+    /* Job prev_job / next_job / alt_job (id "JID_..."), person or job skill_1..skill_18 (id
+       "SID_..."): stores the game's own pointer to that existing record. id NULL clears the field.
+       FE10_INVALID_ARGUMENT: other field, unknown id, a prev/next chain that would loop, a skill
+       already in another slot of the record. FE10_NOT_FOUND: no such record. */
+    Fe10Result (*set_ref)(int table, int index, const char* field, const char* id);
+    /* name_msg / help_msg of a person, job or item: points the field at a copy of `text` (1 to 63
+       printable ASCII bytes, no space) at a stable Wii address. FE10_ERROR when the pool of new
+       texts is full (256 texts, 16 KiB). */
+    Fe10Result (*set_text)(int table, int index, const char* field, const char* text);
 } Fe10DataService;
 #define FE10_DATA_SERVICE "fe10.data"
 
