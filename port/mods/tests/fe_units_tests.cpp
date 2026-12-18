@@ -38,6 +38,19 @@ int fe_units_tests() {
     check(add_skill_check(true, false, 6, true, 99, 0, 10) == AlreadyHas, "check order");
     check(add_skill_reason(OverCapacity) && !add_skill_reason(Added) && !add_skill_reason(99), "reasons");
 
+    // 1.5: move, spawn
+    check(map_side(0) && map_side(3) && !map_side(-1) && !map_side(4) && !map_side(6), "map sides 0..3");
+    check(spawn_level_ok(0) && spawn_level_ok(40) && !spawn_level_ok(-1) && !spawn_level_ok(41), "spawn level");
+    check(move_check(5, true, false, 0, 1) == Moved && move_check(5, true, false, 0, 30000) == Moved, "free passable tile");
+    check(move_check(5, true, false, 7, 1) == Occupied, "occupied tile");
+    check(move_check(5, true, true, 5, 1) == SameTile, "same tile");
+    check(move_check(5, true, false, 0, 0x7fff) == Impassable && move_check(5, true, false, 0, 0) == Impassable, "impassable");
+    check(move_check(5, true, false, 7, 0x7fff) == Occupied, "occupied before impassable");
+    check(move_check(5, false, true, 5, 0x7fff) == Outside, "outside first");
+    check(in_area(10, 10, 10, 10, 22, 20) && in_area(21, 19, 10, 10, 22, 20), "area corners (bmap0101: border 10)");
+    check(!in_area(9, 10, 10, 10, 22, 20) && !in_area(22, 19, 10, 10, 22, 20) && !in_area(10, 20, 10, 10, 22, 20), "outside the area");
+    check(move_reason(Occupied) && !move_reason(Moved) && !move_reason(9), "move reasons");
+
     const unsigned char lv[3] = {10, 20, 30};
     check(support_level(0, lv) == 0 && support_level(10, lv) == 0, "no support level");
     check(support_level(11, lv) == 1 && support_level(20, lv) == 1, "C");

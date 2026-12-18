@@ -60,4 +60,39 @@ inline int support_count(unsigned beCount) {
     const int n = static_cast<int>(beCount & 0xFF);
     return n > supportMax ? supportMax : n;
 }
+
+/* ---- 1.5 (lot B2): move, spawn, remove ---- */
+// The playable rectangle test: x0 <= x <= x1 - 1, y0 <= y <= y1 - 1 (MapOutU of rQ fn_80168098).
+inline bool in_area(int x, int y, int x0, int y0, int x1, int y1) { return x >= x0 && x <= x1 - 1 && y >= y0 && y <= y1 - 1; }
+// Sides a unit can be moved on or spawned into: the four map sides the game's own checks accept
+// (fn_8011F5B4: 0 player, 1 enemy, 2 ally, 3 other). 4 is the free pool, 5..10 off-map lists.
+inline bool map_side(int side) { return side >= 0 && side <= 3; }
+// Level of a spawned unit: 0 = the person's own level (fn_8011D580 keeps person +0x1E when the
+// job is the person's and the level is not above it), else 1..40; fn_8011D580 caps it at 20
+// unless the unit has the laguz skill lbl_804CA4E8.
+inline bool spawn_level_ok(int level) { return level >= 0 && level <= 40; }
+// Why move refused (reason out-parameter of Fe10UnitsService::move).
+enum Move { Moved = 0, SameTile = 1, Occupied = 2, Impassable = 3, Outside = 4 };
+// `inside` = the tile is in the playable rectangle Map +8..+0xB (x0, y0, x1, y1: the map model's
+// border byte +0xB0 on each side, fn_80113428); the AI list skips units outside it (rQ
+// fn_80168098 MapOutU) and the cursor never reaches it.
+// `occupant` = unit number the game finds on the tile (fn_8012CF28), `self` = the moved unit,
+// `cost` = the tile's movement cost for the unit's job (Map +0x15294 after fn_801151BC; above
+// 30000 = cannot enter, as the event builtin UnitGetMoveCost fn_80091AA8 reads it).
+inline Move move_check(int self, bool inside, bool sameTile, int occupant, int cost) {
+    if (!inside) return Outside;
+    if (sameTile) return SameTile;
+    if (occupant != 0 && occupant != self) return Occupied;
+    if (cost <= 0 || cost > 30000) return Impassable;
+    return Moved;
+}
+inline const char* move_reason(int reason) {
+    switch (reason) {
+    case SameTile: return "already on the tile";
+    case Occupied: return "tile occupied";
+    case Impassable: return "the unit cannot enter the tile";
+    case Outside: return "outside the playable area";
+    }
+    return nullptr;
+}
 } // namespace fe10::fe::units_logic

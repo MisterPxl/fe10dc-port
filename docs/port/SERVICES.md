@@ -62,7 +62,7 @@ eight generic services, once. Rules:
 | `fe10.texture` | `replace`, `remove`, `clear` | `texture_service.cpp` checks and counts; the renderer backend (`fe10/texture_backend.h`) is Aurora's `register_virtual_replacement`, installed by `mods.cpp` at priority 2^24 (above every pack). Name: `tex1_`, 1 to 128 of `A-Z a-z 0-9 _ $ .`, one dot, `.png` or `.dds`, then parsed by Aurora; data must start with the PNG signature, or `DDS ` and be 128 bytes or more. 32 MiB per texture, 512 textures and 256 MiB per mod. `FE10_UNAVAILABLE` for a stopped mod or without a backend. `release()` (mod stopped, session end) unregisters them. |
 | `fe10.ui` | `set_status`, `clear_status` | `ui_service.cpp`. `<user dir>/mod-ui/<folder>.json` (`{"version":1,"values":{...}}`), read at first use (bad entries dropped), written by `flush_settings` when changed. Key 1 to 64 of `A-Z a-z 0-9 _ -`; text valid UTF-8, at most 256 bytes, no control characters; 32 keys per mod (`FE10_ERROR`). The launcher reads the file with the same limits for the panel's `status` items ([MOD_FORMAT.md](MOD_FORMAT.md)). |
 | `fe10.data` **1.3** | `count`, `find`, `fields`, `string_fields`, `number`, `string`, since 1.1 `set`, and since 1.3 `flag_mask`, `set_flags`, `set_ref`, `set_text` (lot A2, see below) | Tables `person`, `job`, `item`, and since 1.2 the read-only tables (lot A1; no field appended: 1.2 only tells a client that asks for it that these table numbers exist) `skill`, `terrain`, `reliance`, `reliance_partner`, `reliance_param`, `kizna`, `triangle`, `bio`, `bio_param` (`fe_data_tables.cpp`). `set` writes one plain numeric field of the runtime table (`writable()` whitelist in `fe_data.cpp`; integer within the field's width and sign; not the file). `count` is 0 and every lookup fails until the game has built the tables. Records from 1. `number` and `string` give `FE10_INVALID_ARGUMENT` for an unknown table or field and `FE10_NOT_FOUND` for no such record, tables not loaded, or (strings) an empty slot. IDs for `find`: 1 to 64 printable ASCII characters. Field names are fixed lists (see `fe_data.cpp`). |
-| `fe10.units` **1.3** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses`; since 1.3 `stats` | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `stats(unit, int out[10])` fills the current stats in the order of the `FE10_UNIT_STAT_*` enum (`HP_MAX`, `STR`, `MAG`, `SKL`, `SPD`, `LCK`, `DEF`, `RES`, `MOV`, `CON`; `FE10_UNIT_STAT_COUNT` = 10) by calling the game's getters (rH `fn_801237EC` to `fn_8012408C`: bases, gains, job caps, laguz doubling, item bonuses, auras, biorhythm, difficulty bonus); a pure read, game thread only; `FE10_NOT_FOUND` for an empty slot or a unit whose person or job is not a table record. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
+| `fe10.units` **1.5** | `count`, `fields`, `string_fields`, `number`, `string`, `item`, `at`; since 1.1 `set`; since 1.2 `set_item_uses`; since 1.3 `stats`; since 1.4 the item, skill and support functions (lot B1); since 1.5 `move`, `spawn`, `remove` (lot B2) | Units 1 to 254 of the game's unit array; an empty slot (no person) is `FE10_NOT_FOUND`. `set` writes one byte: `hp` (whole number 0 to 127), `exp` (0 to 99) or, since 1.2, `gain_*` (-128 to 127) of an occupied slot; `set_item_uses` sets the uses (0 to 255) of a stored slot 1 to 7 that holds an item; anything else gives `FE10_INVALID_ARGUMENT`. No game function is called. `stats(unit, int out[10])` fills the current stats in the order of the `FE10_UNIT_STAT_*` enum (`HP_MAX`, `STR`, `MAG`, `SKL`, `SPD`, `LCK`, `DEF`, `RES`, `MOV`, `CON`; `FE10_UNIT_STAT_COUNT` = 10) by calling the game's getters (rH `fn_801237EC` to `fn_8012408C`: bases, gains, job caps, laguz doubling, item bonuses, auras, biorhythm, difficulty bonus); a pure read, game thread only; `FE10_NOT_FOUND` for an empty slot or a unit whose person or job is not a table record. `item` slots 1 to 7. IDs come from `id_of`, which accepts only an address on a record boundary of the table. |
 | `fe10.map` | `size`, `terrain`, `unit` | Size 0 x 0 unless the battle map holds a size of 1 to 64 in both directions. Tiles outside it: terrain -1, unit 0. |
 | `fe10.rng` | `state(out)` | The three 16-bit words, read-only. No draw function. |
 | `fe10.game` | `state(out)` | Fills `tablesLoaded`, `chapter`, `phase`, `turn`. No arguments to check beyond a null pointer. |
@@ -193,7 +193,7 @@ A user that asked for minor 0 (`fe10_service_find(id, 1, 0)`, as `luau_runtime.c
 the service, and the provider's `size` says whether `set` is there. `install_modules` adds
 `units.set` to the Luau module only when
 `FE10_SERVICE_HAS(vm.units, Fe10UnitsService, set)` is true, so a script on a provider older
-than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats`, 1.4 the item, skill and support functions (`gUnits` is now registered as 1.4; each Luau function is bound only under its own `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set` (1.2 appends nothing: it marks the extra table numbers of lot A1; 1.3 appends `flag_mask`, `set_flags`, `set_ref` and `set_text`, each bound under its own check, lot A2); both
+than 1.1 has no `units.set`, instead of crashing on a missing pointer. Version 1.2 appended `set_item_uses` the same way, 1.3 appended `stats`, 1.4 the item, skill and support functions, 1.5 `move`, `spawn` and `remove` (`gUnits` is now registered as 1.5; each Luau function is bound only under its own `FE10_SERVICE_HAS` check), and `fe10.data` 1.1 appended `set` (1.2 appends nothing: it marks the extra table numbers of lot A1; 1.3 appends `flag_mask`, `set_flags`, `set_ref` and `set_text`, each bound under its own check, lot A2); both
 are bound only under their own `FE10_SERVICE_HAS` check. `fe10.map` 1.1 appended thirteen fields
 (`set_terrain` to `dispos`), each bound under its own check. Never call a field newer than the
 minor you asked for without that check.
@@ -615,6 +615,100 @@ units identical.
   path stops at 13,13). The suspended-script filter was added after the run that showed the
   tutorial-map matches and has not been rerun with a tutorial accepted. Not run: a resumed save (the other loader), game over, return to title,
   Rev 1, Windows.
+
+## Move, spawn and remove (`fe10.units` 1.5)
+
+Lot B2 of [DOMAIN_SERVICES_PLAN.md](DOMAIN_SERVICES_PLAN.md), in `fe_units.cpp` (pure checks in
+`fe_units_logic.hpp`, tested by `fe_units_tests.cpp`). The three calls follow paths the game
+itself takes; no unit field is written by the service. In-game check:
+`tools/port/script_checks/b2/check.sh` (prologue, Rev 0, macOS).
+
+**State.** Each call needs `free_cursor()` (the rule of 1.4) and a loaded battle map (valid size,
+`fn_8013B9A8` non-null); otherwise `FE10_UNAVAILABLE` / `FE10_INVALID_ARGUMENT`. Each ends with
+the refresh of the game's instant dispos (`fn_8010D8B4` with no process) and of the event
+option process end (`fn_800D7E74`): `fn_80114D00(Map)` rebuilds layer 0 (unit numbers, from
+every unit of sides 0, 2, 3 and the visible ones of side 1, `Unit +0xFC`), the fog layer 2 and
+the danger marks; `fn_8012D908` places the map objects of sides 0..3 (`fn_800F39DC`);
+`fn_801476E8` redraws the fog texture (returns at once without fog).
+
+**The playable area.** `Map +8..+0xB` are `x0, y0, x1, y1` (s8), set by `fn_80113428` to
+`border, border, w - border, h - border` with `border` = map model `+0xB0` (`fn_8013554C`),
+which `fn_80136164` reads from byte 0x11 of the map file's header (`unk_11` in
+`tools/formats/mapdata.py`; 10 on `bmap0101`, 32x30). The AI's unit list (rQ `fn_80168098`)
+skips a unit outside it (`MapOutU`): the first spawn of the check, on 9,10, stood still through
+the enemy phase while the bandits inside acted. `move` and `spawn` refuse such tiles
+(`FE10_MOVE_OUTSIDE`).
+
+**move** = the event builtin UnitSetPos (`rK fn_800D9EB8`): `fn_80126EB0` (unit `+0x102/+0x103`
+and a rescued partner's; no layer, as the plan's lead said) then `fn_80114D00` and
+`fn_800F39DC`. The builtin also creates the option process (`fn_80081050(lbl_80384030, ...)`,
+whose parent is the running event script); the service does not, and calls the refresh above
+instead. Checks before: the unit is on the map (`fn_8011F5B4`: person, side 0..3, flags
+`+0x10C & 0x18` clear) and does not rescue and is not rescued (`Unit +0xF8` zero), the tile is
+inside the area, no other unit stands on it (`fn_8012CF28`, which sees units hidden by fog;
+the dispos loader `fn_8010BED8` uses it the same way) and its cost for the unit is at most
+30000: `fn_801151BC(Map, unit)` fills the cost table `Map +0x15294` (199 u16, one per terrain
+id; 0x7FFF = cannot enter), read as the builtin UnitGetMoveCost (`rD fn_80091AA8`) does. The
+table and the two skill bytes it writes (`+0x2623D`, `+0x2623E`) are saved and put back.
+
+**spawn** = the reinforcement path of the dispos loader, for one record built in host memory:
+- the record (0x68 bytes, the layout `fn_8010BCBC` fills, cleared by `fn_8010B478`): `+4` PID
+  and `+8` JID as 32-bit window addresses of the person's and job's own ID texts (the
+  constructor resolves them through the name registry `fn_80076F54`; the service first checks
+  the registry gives the record `fe10.data` found), `+0xC` side, `+0xD` level, `+0xE/+0xF` and
+  `+0x10/+0x11` the tile (start and end, mode 1 of `fn_8010D184` places the unit on the end
+  tile), `+0x44..+0x54` the five AI sequence names (window addresses of copies in
+  `fe10_alloc` memory, each checked with `fn_80076F54` first), `+0x64` 0xFF (affinity: the
+  person's, `person +0xE1`, as the loader's `fn_801194FC("invalid")`). Everything else 0:
+  serial `+0` (`Unit +0x37E`), flags `+2`, group `+0x67` (`Unit +0xFD`, the GroupData index), AI
+  team `+0x63` (`Unit +0x117`), stat modifiers `+0x58`, items `+0x14`, skills `+0x30`.
+- `Spawn` (inline of `fn_8010C408` and `fn_8010C8EC`): the head of the free list
+  `lbl_804CB814[4]` (side lists: 11 entries of 0xC, `{head, tail}` window addresses and the side
+  index at +8), `fn_8011FE74(unit, side)` (moves it to the end of the side's list),
+  `fn_8011D580(unit, record)` (the constructor: person, job, skills, level, stats, ranks,
+  items, HP, AI); then, as `fn_8010C408`: `fn_800F39DC`, `fn_800F3F08(unit, 0)`,
+  `fn_80129214(unit, record)` (AI sequences; the constructor called it already); then as the
+  instant loader: `fn_80126EB0` on the tile, `fn_800F6AEC(unit, 0)` (the map model) and
+  `fn_8010316C(unit, 0x40, 0, 0, 0)` (facing; 0x40 is the empty path end the loader passes
+  for a record without a facing). The loader's roster `lbl_803EC1D0` (the units of the current
+  dispos call, used for its fade-in) is not touched.
+- Checks before: side 0..3, level 0..40, the tile as for `move` with the job's cost table
+  (`fn_8011540C(Map, job)`, the job version of `fn_801151BC`; job = JID or the person's own,
+  `person +0x14`), and for side 0 no unit of that person yet (`fn_8012CE54`; the loader moves
+  an existing player unit instead of creating one). The constructor draws random numbers
+  (`fn_80089C88`, `fn_80089C1C`, `fn_80089CF4` for random biorhythm, affinity and the like),
+  so a spawn moves the RNG.
+- AI names: sides 1 and 3 get the prologue bandits' (`SEQ_ALLUNITATTACK100`,
+  `SEQ_NEARESTUNITMOVE`, `SEQ_NORMALHEAL`, `MTYPE_NORMAL`, `SEQ_NOMOVE`), sides 0 and 2 the
+  prologue player units' (`SEQ_NOATTACK`, `SEQ_NOMOVE`, `SEQ_NOHEAL`, `MTYPE_NORMAL`,
+  `SEQ_NOMOVE`), from `dispos.py` on `bmap0101/dispos_n.bin`. A unit without them would leave
+  `Unit +0x394..` null, which the save writer `fn_80129650` looks up.
+
+**remove** = the event builtin UnitEscape (`rD fn_80093AB0`): `fn_8011E864(unit)` then
+`fn_80114D00` (the builtin's `fn_800D7EBC` only creates the option process). `fn_8011E864`
+drops a rescued partner (`Drop`), releases the map model (`fn_800F7410(unit, 1)`), and then: a
+unit borrowed from another army (`+0x380` in 7..10) goes back to it; a player unit goes to side
+5 with flag `+0x10C` 0x4000 (escaped); any other unit is cleared (`fn_801221E8`) and appended to
+the free list. It is also the tail of the death handler `fn_8011E414`.
+
+**Not refreshed.** A move range already on screen; the rewind's step label (it reads a removed
+enemy as "defeated"). A spawned unit has no dispos serial, group or AI team, so event scripts
+that find units by serial (`FindByTag`) or group do not see it.
+
+**Checked** (2026-12-18, Rev 0, macOS ARM64, `check.sh` modes 0 and 1; mode 1: 31 PASS in
+session 1, 1 in session 2, 17 in `compare.py`, 0 FAIL): Edward moved 11,12 -> 11,10 was on both
+readers there and his old tile empty; refusals of his own tile, Micaiah's tile, a tile his class
+cannot enter (terrain table move cost 255 in `fe10.data`), a tile outside the border read from
+`map.cmp` by `mapdata.py`, a spawn on Micaiah's tile and a second Micaiah changed nothing; the
+spawned bandit (unit 7, the free pool's head) had PID_GOON / JID_BANDIT / side 1, HP 25 = its
+`units.stats` maximum, took a Bronze Axe in slot 1, showed on the map with its move range
+(screenshot of the check), walked to 10,12 and struck in the enemy phase (`on_damage` with it as the
+attacker; Micaiah, next to it and to the other bandit, was at 7/15 at turn 2); the removed bandit (unit 3) never fought and its slot stayed empty; `rewind 1` at
+turn 2 gave the state right after the writes, a second `rewind 1` the state before them
+(Edward on 11,12, unit 3 back on 21,18, no unit 7); the Battle Save read by `savegame.py` and
+the resumed session had all six units with the script's person, class, side, tile and HP, and
+no unit 3. Mode 0 (no writes): every unit on the unit layer at each marker, and the same save
+and resume comparison for the six original units.
 
 ## Exceptions and the build
 

@@ -161,7 +161,33 @@ typedef struct Fe10UnitsService {
     Fe10Result (*support)(int unit, int index, Fe10UnitSupport* out);
     /* set_support_points: the point byte Unit +0x300 + index - 1, integer 0..255 */
     Fe10Result (*set_support_points)(int unit, int index, double points);
+    /* since 1.5 (move, spawn, remove; docs/port/SCRIPTING.md "fe10.units", evidence in
+       docs/port/SERVICES.md). Same state rule as 1.4: the free player-phase map cursor, else
+       FE10_UNAVAILABLE; a battle map must be loaded. Game thread only. Each call ends with the
+       game's own refresh: fn_80114D00 (unit, fog and danger layers), fn_8012D908 (map objects
+       placed), fn_801476E8 (fog texture).
+       move: a unit of sides 0..3 to a tile of the map, as the event builtin UnitSetPos
+       (fn_800D9EB8: fn_80126EB0 + the refresh). FE10_ERROR with *reason (FE10_MOVE_*) for a tile
+       outside the playable rectangle (Map +8..+0xB, fn_80113428), the unit's own tile, a tile another unit stands on (fn_8012CF28, hidden units included) or a
+       tile the unit's job cannot enter (fn_801151BC cost table). */
+    Fe10Result (*move)(int unit, int x, int y, int* reason);
+    /* spawn: a new unit of person PID (job JID, NULL or "" = the person's own) on side 0..3 at a
+       free tile, through the reinforcement path of the dispos loader (fn_8010C408 / Spawn:
+       free-pool unit lbl_804CB814[4], fn_8011FE74, fn_8011D580 from a dispos record built in
+       host memory, fn_80129214, the model fn_800F6AEC). level 0 = the person's own. No items;
+       default AI per side (SCRIPTING.md). Side 0: FE10_ERROR when the person already has a unit
+       (the loader moves it instead). *unit = the new unit number. FE10_ERROR with *reason as
+       move for the tile, reason 0 when no free unit is left. */
+    Fe10Result (*spawn)(const char* pid, const char* jid, int side, int x, int y, int level, int* unit,
+                        int* reason);
+    /* remove: the event builtin UnitEscape (fn_80093AB0: fn_8011E864 + refresh). A player unit
+       leaves the map for side 5 (escaped, still in the army); any other unit goes back to the free
+       pool. A rescued partner is dropped on the tile first (fn_8011E864). */
+    Fe10Result (*remove)(int unit);
 } Fe10UnitsService;
+enum { /* move / spawn reasons */
+    FE10_MOVE_OK, FE10_MOVE_SAME_TILE, FE10_MOVE_OCCUPIED, FE10_MOVE_IMPASSABLE, FE10_MOVE_OUTSIDE
+};
 enum { /* add_skill reasons */
     FE10_ADD_SKILL_OK, FE10_ADD_SKILL_ALREADY, FE10_ADD_SKILL_NO_SLOT, FE10_ADD_SKILL_CAPACITY,
     FE10_ADD_SKILL_VISIBLE
