@@ -263,6 +263,25 @@ int fe10_fe_battle_log_group(const void* battle, int* codes, int max);
 const char* fe10_fe_battle_skill(int code);
 /* The item ID of a Battle BU's second item slot (+0x41C, the staff fn_8006C794 reads), or NULL. */
 const char* fe10_fe_bu_item2(const void* bu);
+/* ---- lot E1: fe10.events skip, trigger parameters, chapter transitions (docs/port/SERVICES.md) ---- */
+/* 1 when a script mod may not skip the event: its kind is not skippable (fe_events_logic.hpp) or
+   its code, local calls included, pushes a "gf_" flag name; also 1 for an unreadable header. */
+int fe10_fe_event_mandatory(const void* header);
+/* 1 when the event's script is suspended (magic "cmbS", fn_800C3A48): fn_8009E900 does not run
+   its events, so the skip hook ignores them. Also 1 for an unreadable header. */
+int fe10_fe_event_suspended(const void* header);
+/* The header of function `index` of the loaded script whose file name is `script` ("C0101.cmb"
+   or "C0101"), or NULL. Walks the game's script list (lbl_804CB6A0) with bounds checks. */
+const void* fe10_fe_event_find(const char* script, int index);
+/* The plain-value trigger parameters of an event: up to `max` names (static strings) and values
+   (header +0x14 + 2 * slot, read as s16). Returns how many; 0 for a kind without any. */
+int fe10_fe_event_params(const void* header, const char** names, int* values, int max);
+/* Writes one plain-value trigger parameter: FE10_OK, or FE10_INVALID_ARGUMENT for another name,
+   a value that is not a whole number in the parameter's range, or a bad header. The game reads
+   it at its next trigger scan; nothing else is refreshed, and a reload of the script restores it. */
+Fe10Result fe10_fe_event_set_param(const void* header, const char* name, double value);
+/* The game's story flag `name` (GameData flag table): 1 set, 0 clear, -1 not registered. */
+int fe10_fe_flag(const char* name);
 
 #ifdef __cplusplus
 }

@@ -208,12 +208,46 @@ export type EventInfo = {
 	result: number?,
 }
 
---- Observation of conversations and event scripts. Read-only.
+--- One event script function as on_trigger and events.get see it (lot E1).
+export type EventDef = {
+	--- Trigger kind (docs/formats/maps_events.md 4.2); 0 for a plain function.
+	kind: number,
+	--- Function index in its script.
+	index: number,
+	--- File name of the owning .cmb script ("C0101.cmb"), "" if unreadable.
+	script: string,
+	--- true when a mod may not skip it: its kind is not 3, 4, 6, 8, 9 or 15, or its code (local calls included) names a gf_ flag.
+	mandatory: boolean,
+	--- The plain-value trigger parameters, by name: turn_min, turn_max, phase (kinds 3, 6); x0, y0, x1, y1, army (4); x, y, command (5); both_ways (8, 9). Empty for other kinds.
+	params: { [string]: number },
+}
+
+--- A chapter transition (lot E1).
+export type ChapterInfo = {
+	--- Chapter id given to the game's chapter script loader (GameData +0x10 numbering); -1 at an end without a recorded start.
+	chapter: number,
+	--- The chapter's script name ("C0101"); "" at an end without a recorded start.
+	script: string,
+	--- on_chapter_end only: whether the gf_complete flag was set (absent when the flag is not registered).
+	cleared: boolean?,
+}
+
+--- Conversations and event scripts: observation, skipping, trigger parameters, chapter transitions.
 export type EventsModule = {
 	--- Called with the resolved message body (the game's raw bytes, Shift-JIS, at most 4096) when a conversation starts or continues with a new text. At most 64.
 	on_talk: (callback: (text: string) -> ()) -> (),
 	--- Called when an event script function with a trigger kind starts at the top level of a VM and when it returns. Events that wait (dialogue) end later. Observation only: it cannot change or skip an event. Events run by other entry points may not be reported. At most 64.
 	on_event: (callback: (ev: EventInfo) -> ()) -> (),
+	--- Called when an event's trigger matched in the game's event runner (fn_8009E900), just before it runs. Return true to skip it: the game treats it as a trigger that did not match (no side effect of its body happens, and an event guarded by a flag its body sets fires again next time). Ignored, with a warning, for a mandatory event. Not called for events run by other entry points (location, base conversations, ...). At most 64.
+	on_trigger: (callback: (ev: EventDef) -> boolean?) -> (),
+	--- The function `index` of the loaded script `script` ("C0101" or "C0101.cmb"), or nil.
+	get: (script: string, index: number) -> EventDef?,
+	--- Writes one plain-value trigger parameter (see EventDef.params for names; ranges in SCRIPTING.md). Raises for an unknown script, function or name, or a value out of range. The game reads it at its next trigger scan; reloading the script (next chapter, a resumed save) restores the disc value.
+	set_param: (script: string, index: number, name: string, value: number) -> (),
+	--- Called after a chapter's event script was loaded (fn_80092A00), before its events run. At most 64.
+	on_chapter_start: (callback: (c: ChapterInfo) -> ()) -> (),
+	--- Called before the chapter's event script and messages are unloaded (fn_80092BF8). At most 64.
+	on_chapter_end: (callback: (c: ChapterInfo) -> ()) -> (),
 }
 
 --- One inventory entry of a unit.

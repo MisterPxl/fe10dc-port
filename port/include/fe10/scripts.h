@@ -84,6 +84,19 @@ int fe10_scripts_counter(void* battle, void* attacker, void* defender, int damag
    (the game caps it again). */
 int fe10_scripts_staff_exp(void* unit, void* target, int exp);
 
+/* ---- lot E1: event skip and chapter transitions (fe10.events) ---- */
+/* An event function's trigger matched in the event runner (fn_8009E900: the kinds of
+   docs/formats/maps_events.md 4.2 that are scanned there), just before it would run. The
+   fe10.events on_trigger handlers may ask to skip it; returns 1 to skip, which the game treats as
+   a trigger that did not match. Never 1 for a mandatory event (fe10_fe_event_mandatory). 0 with
+   no handler or from any thread but the script thread. */
+int fe10_scripts_event_skip(const void* header);
+/* A chapter's event script was loaded (fn_80092A00, before its messages): `chapter` is the
+   chapter id given to the loader, `script` the chapter's script name ("C0101"). */
+void fe10_scripts_chapter_start(int chapter, const char* script);
+/* The chapter's event scripts and messages are about to be unloaded (fn_80092BF8). */
+void fe10_scripts_chapter_end(void);
+
 #ifdef __cplusplus
 }
 #endif
