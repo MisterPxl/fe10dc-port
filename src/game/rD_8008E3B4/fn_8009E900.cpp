@@ -70,6 +70,9 @@ void* fn_8011906C(void* pid);
 void* fn_80076F54(void* p);
 int fn_80290D04(char* buf, int n, const char* fmt, ...);
 void fn_8014BED4(void* ctx, void* p);
+#if TARGET_PC
+int fe10_scripts_event_skip(const void* header); /* port/mods: 1 = a script mod skips this event */
+#endif
 
 typedef int (*EvCond)(u8*);
 #if TARGET_PC
@@ -245,7 +248,12 @@ void fn_8009E900(EvProc* e)
 /*E*/
     z = 0;
     while (e->cur != NULL) {
-        if ((s8)e->cur[0xc] == e->kind && e->cond(e->cur)) {
+#if TARGET_PC
+        if ((s8)e->cur[0xc] == e->kind && e->cond(e->cur) && !fe10_scripts_event_skip(e->cur)) /* skipped: as if the trigger did not match */
+#else
+        if ((s8)e->cur[0xc] == e->kind && e->cond(e->cur))
+#endif
+        {
             s = e->cur;
 #if TARGET_PC
             if ((int)(((u8*)fe10_p32(*(u32*)(s + 8))))[3] != 0x53)

@@ -14,4 +14,8 @@ int fe10_scripts_damage(void*, void*, void*, int damage, int) { return damage; }
 int fe10_scripts_exp(void*, void*, int exp) { return exp; }
 void fe10_scripts_event_begin(const void*) {}
 void fe10_scripts_event_end(const void*, int) {}
+/* lot E1 */
+int fe10_scripts_event_skip(const void*) { return 0; }
+void fe10_scripts_chapter_start(int, const char*) {}
+void fe10_scripts_chapter_end(void) {}
 }

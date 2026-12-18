@@ -626,6 +626,11 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 |---|---|
 | `events.on_talk(callback: (text: string) -> ())` | Called when a conversation starts or continues with a new text. |
 | `events.on_event(callback: (ev: EventInfo) -> ())` | Called when an event script function starts or ends. |
+| `events.on_trigger(callback: (ev: EventDef) -> boolean?)` | Called when an event's trigger matched, before it runs; `true` skips it (not a mandatory event). |
+| `events.get(script: string, index: number) -> EventDef?` | One function of a loaded script: kind, parameters, `mandatory`. |
+| `events.set_param(script: string, index: number, name: string, value: number)` | Changes one plain-value trigger parameter. |
+| `events.on_chapter_start(callback: (c: ChapterInfo) -> ())` | Called after a chapter's event script is loaded. |
+| `events.on_chapter_end(callback: (c: ChapterInfo) -> ())` | Called before the chapter's event script and messages are unloaded. |
 
 `text` is the resolved message body as the game's raw bytes (Shift-JIS, game control codes
 included), not a message ID, cut at 4096 bytes. It is a read-only observation: the
@@ -642,10 +647,95 @@ trigger kind other than 0 starts at the top level of a VM (`fn_801D0D58`) and wh
 function returns (`fn_801D0EC0`). Events that wait (dialogue) end later. Plain functions (kind
 0) are not reported. Events run by other entry points (kind 0x0E and others, run directly by
 `fn_800A08F0` and `fn_800A0D20`) may not be reported; none were seen in the tutorial maps.
-Observation only: a callback cannot change or skip an event. The budget, error rule and limit of 64
+A callback cannot change an event (skipping is `on_trigger`). The budget, error rule and limit of 64
 are those of `on_talk`. Evidence: in the prologue map, `C0101.cmb` gave turn events (kind 3) at
 turn start and enemy phase, after_action (7) after Wait, unit_action (15) and battle_talk (9) that
 ended 630 frames later after its dialogue; 8 begins and 8 ends, all paired.
+
+**`on_trigger`, skipping an event.** The game's event runner (`fn_8009E900`) walks every
+loaded function of one trigger kind and runs those whose condition holds; the callback is
+called for each of them, just before it would run, with `{ kind, index, script, mandatory,
+params }`. Returning `true` skips the function: the game treats it as a trigger that did not
+match, so nothing of its body happens (no dialogue, no flag set) and `on_event` does not see it.
+It covers the kinds that runner scans: 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 15, 17, 18. Location
+events (5), base conversations (14) and the others run elsewhere and never reach the callback.
+Events of a script the game has suspended (magic `cmbS`) are not reported, since the game does
+not run them.
+
+- **Mandatory events are never skipped.** `mandatory` is true for the kinds 1 and 2 (flag
+  events: `gf_complete` ends the chapter), 7 (after_action: win and loss checks), 10 and 11
+  (retreat, defeat: game over, death quotes), 17 and 18 (unknown), and for any event whose code,
+  following jumps and calls to functions of the same script, names a `gf_` flag
+  (`gf_complete`, `gf_gameover`: turn-limit wins, debug wins). A `true` for one is ignored and
+  logged once as a warning. Skippable: 3, 4, 6 (turn, area, turn_end), 8, 9 (talk,
+  battle_talk), 15 (unit_action), without a `gf_` flag. Over the 50 scripts of the disc, 56 of
+  the 660 turn, turn_end and area events name a `gf_` flag. Calls by name (`callname`, for example to
+  `startup.cmb` helpers) are not followed, and skipping a turn event can still change the rules
+  (`BMSetLoseTerm` in 3 events, reinforcements).
+- **Events that fire again.** The game keeps no "done" mark: a function fires every time its
+  trigger matches. Talks and battle talks (8, 9), area events (4) and location events carry a
+  flag parameter that the body sets; skipped, that flag stays clear, so the event fires again at
+  the next matching action. For example C0101 #19 (Micaiah fights a goon) fired at turn 1 and
+  again at turn 2 when skipped, once when not. unit_action (15) fires after every action and its
+  bodies test their own flag. Turn events fire at each matching phase start: one with
+  `turn_min == turn_max` does not come back after its turn, one with a range or 0 (any turn)
+  fires again next turn.
+- The callback runs inside the game's event scan on the game thread, with 250 ms; every mod's
+  callbacks are called, and the event is skipped when one of them returned `true`. A callback
+  that raises stops its mod and does not skip. At most 64 per mod.
+
+**`get` and `set_param`, trigger parameters.** `events.get("C0101", 19)` (with or without
+`.cmb`) reads function 19 of the loaded script, or `nil` when the script is not loaded or has
+fewer functions. `params` holds the plain-value parameters only (the others are offsets into the
+script's string table and are not exposed):
+
+| Kinds | Names and ranges |
+|---|---|
+| 3 turn, 6 turn_end | `turn_min`, `turn_max` 0..9999 (0 = any turn), `phase` -1..3 (-1 = any; 0 player, 1 enemy, 2 allied, 3 other) |
+| 4 area | `x0`, `y0` 0..63, `x1`, `y1` -63..63 (0 or less: counted from the far edge), `army` -1..3 |
+| 5 location | `x`, `y` 0..63, `command` 0..255 |
+| 8 talk, 9 battle_talk | `both_ways` 0..1 (1: either unit may start it) |
+
+`set_param` writes one of them, an integer in its range, into the loaded script; it raises for
+anything else (unknown script, function or name, value out of range or not an integer). The game
+reads the parameter at its next scan of that kind (a turn event at the next phase start).
+Nothing else is refreshed. The write lives in the loaded script only: the next chapter, a resumed
+Battle Save and a reload of the script read the disc value again, so set it again in
+`on_chapter_start`. Rewind snapshots were not tested with a changed parameter.
+
+**`on_chapter_start` / `on_chapter_end`.** `on_chapter_start` runs when the game's chapter
+loader (`fn_80092A00`) has loaded the chapter's event script and before it loads the messages or
+runs any event; the table is `{ chapter, script }` (`script` like `"C0101"`, so `events.get` and
+`set_param` work on it at once). `on_chapter_end` runs when the chapter's script and messages are
+about to be unloaded (`fn_80092BF8`), with `{ chapter, script, cleared }`: the values of the last
+start, and `cleared` when the `gf_complete` flag was set. At that point `game.state().chapter`
+is already the next chapter. The tutorial maps of the prologue load their scripts another way and
+are not chapter transitions. Not seen yet: a return to the title screen or a game over, which may
+also unload the scripts (then `cleared` is false), and a resumed save.
+
+```lua
+local events = require("fe10.events")
+events.on_chapter_start(function(c)
+    if c.script == "C0101" then
+        events.set_param("C0101", 28, "phase", 0) -- the turn 2 tutorial in the player phase
+    end
+end)
+events.on_trigger(function(ev)
+    if ev.script == "C0101.cmb" and ev.kind == 9 then return true end -- no battle talks
+    return nil
+end)
+```
+
+Evidence (2026-12-18, Rev 0, macOS, `tools/port/script_checks/e1/check.sh`, prologue to Part 1
+chapter 1): `events.get` equals `cmb.py` for the 30 functions of C0101 (kind, parameters, and
+`mandatory` by a Python version of the rule), 8 of 8 invalid `set_param` calls raised. Without
+changes, battle talk #19 ran once (316 frames) and `on_talk` received the bytes of
+`MS_0101_BT_Z_MICAIAH` as `mess.py` reads them from `e_c0101.m`; turn event #28 ran at turn 2,
+enemy phase. With #19 skipped, it triggered twice, never began, and that text never arrived;
+skips asked for #18 and #25 were refused with a warning and both ran; #28 with `phase = 0` ran at
+turn 2, player phase. In both runs the chapter ended through its own #25 after the bot set
+`gf_complete` at turn 3 (see the limits in SERVICES.md), and the hooks fired once each in the
+order start C0101, end C0101 (`cleared`), start C0102.
 
 ### fe10.map
 
@@ -956,16 +1046,18 @@ signed byte) raises an error and stops the mod.
 
 - Battle: `on_forecast` (the numbers of a strike), `on_damage` and `on_exp` exist (see
   `fe10.battle`). Still missing: the number of strikes, the weapon triangle, skill activation
-  hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, changing or skipping
-  events, map writes, random draws. Units with `side = 1` have been seen in `units.get`.
+  hooks, unit spawn, move, item and skill writes, `.cmb` host builtins, map writes, random
+  draws. Units with `side = 1` have been seen in `units.get`.
 - Game services: `fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng` and
   `fe10.events` are read-only, except `data.set` (a whitelist of numeric fields),
   `units.set` (`hp`, `exp`, `gain_*`) and `units.set_item_uses`. `fe10.battle` can change the
   level-up gain of a stat, the damage of a strike and the EXP of a battle. `units.stats` reads
-  current stats and maximum HP, and `events.on_event` observes event script functions. Still
+  current stats and maximum HP, and `events.on_event` observes event script functions.
+  `events.on_trigger` skips events that are not mandatory and `events.set_param` changes plain
+  trigger parameters (lot E1). Still
   missing: unit spawn, move, item and skill writes; map writes; battle formulas other than
   those three; the number of strikes, the weapon triangle and skill activation hooks; `.cmb`
-  host builtins; changing or skipping events; random draws. Skills, terrain and the other data tables are not exposed.
+  host builtins; random draws. Skills, terrain and the other data tables are not exposed.
 - Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
   to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on
   both sides instead of 10. After `units.set(unit, "exp", 99)`, the unit's next fight gave a
@@ -986,6 +1078,14 @@ signed byte) raises an error and stops the mod.
   updates later, then 2 and, with `on_turn(2)`, 0 at the start of turn 2. Each time
   `game.state().phase` inside the callback equalled the argument. Phase 3 and 2 lasted four
   updates each with no unit of those sides on the map.
+- Events (lot E1): skipping and `set_param` were run in the prologue (C0101) only. The chapter end
+  in that check was reached by a bot shortcut that sets `gf_complete` at turn 3, not by a rout (the
+  bot does not play the prologue's town map); the end event and the transition were the game's own.
+  Not run: a talk (kind 8) or area event (4) skip, `set_param` on kinds 4, 5, 6, 8 and 9, a
+  changed parameter across rewind, `on_chapter_end` at a game over or a return to the title, a
+  resumed save (`on_chapter_start` should fire from the other loader, `fn_80044758`), Rev 1.
+  `mandatory` does not follow calls by name, and a skippable event can still change the rules of
+  the map (lose conditions, reinforcements).
 - Declared settings (`config.declare`) are not shown in the launcher. Only the `settings` of
   `mod.json` are. A string manifest setting without options is read-only there.
 - No hot reload: scripts are read at start. Restart the game to change one.

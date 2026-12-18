@@ -422,6 +422,22 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 17/18/19 | – | 4/5/4 strings (C0000, C0110, C0314, C0404) | – |
 | 20 | epilogue | pid, condition function (CFINAL.cmb) | G |
 
+**Who runs them [C].** Kinds 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 15, 17 and 18 are run by one proc,
+`fn_8009E900`: a scanner (`fn_8009EEEC` 1, `fn_8009F1A8` 2, `fn_8009EBC4` 3, `fn_8009F958` 4,
+`fn_8009ECD8` 6, `fn_8009FB28` 7, `fn_8009FEB0` 8, `fn_800A026C` 9, `fn_8009F3F0` 10/11,
+`fn_8009FBF4` 15, `fn_800A1140` 17, `fn_800A14C0` 18) creates it with a kind (+0x34) and a
+condition function (+0x38); it then walks all loaded functions and runs each one of that kind
+whose condition holds, one VM call at a time (it returns and resumes while a function waits).
+Kinds 5, 13, 14, 19 and 20 are run directly by `fn_800A04C8`, `fn_800A1848` and
+`fn_8009CF6C`. There is no per-event "done" mark: a function fires every time its condition holds,
+so talks, battle talks and area events rely on the flag parameter their body sets, and turn events
+on their turn range. Functions of a suspended script (magic `cmbS`, set by `fn_800C3A48`) are not run (`fn_8009E900` tests byte 3 for 0x53), and
+`fn_800C3BC8` skips suspended files when it crosses from one file to the next. A turn event's
+trigger is checked at every phase start, so C0101's turn 1 events matched again inside the
+tutorial map that turn 3 opens; they did not run, which fits C0101 being suspended while T01.cmb
+runs (not checked by reading the magic at that moment). Observed with the fe10.events
+on_trigger hook (docs/port/SCRIPTING.md), Rev 0.
+
 ### 4.3 VM and opcodes **[V]**
 
 The interpreter is `fn_801D0EC0`, a switch on the opcode byte. The VM state has:

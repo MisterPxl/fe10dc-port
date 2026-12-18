@@ -257,7 +257,7 @@ Split on 2026-12-17 so that work on different modules does not touch the same fi
 | `fe10.map` | `fe_map.cpp` | `luau_fe_map.cpp` |
 | `fe10.rng` | `fe_rng.cpp` | `luau_fe_rng.cpp` |
 | `fe10.battle` | `fe_battle.cpp` (forecast, BU); `fe_battle_resolve.cpp` | `luau_fe_battle.cpp`; `luau_fe_battle_resolve.cpp` |
-| `fe10.events` | `fe_events.cpp`; `fe_events_base.cpp`; `fe_events_cmb.cpp` | `luau_fe_events.cpp`; `luau_fe_events_base.cpp`; `luau_fe_events_cmb.cpp` |
+| `fe10.events` | `fe_events.cpp` (pure rules of lot E1: `fe_events_logic.hpp`); `fe_events_base.cpp`; `fe_events_cmb.cpp` | `luau_fe_events.cpp`; `luau_fe_events_base.cpp`; `luau_fe_events_cmb.cpp` |
 | Pure-logic tests | `mods/tests/fe_<module>_tests.cpp` (`fe10_fe_logic_tests`, a graphics suite) | |
 
 A hook added after the split keeps its callbacks in `hook_list(vm, &key)`, keyed by an
@@ -286,6 +286,55 @@ from the script thread with a host string whose address is above 4 GiB (the func
 smaller values as Wii addresses; the code refuses them). Every pointer from game memory is
 checked against MEM1/MEM2 and a record bound (`maxRecords`, `maxPartners`). The terrain count (199) and the triangle count
 (27) are the game's loop bounds; the others come from the file's header word. Rev 1 was not run.
+
+## fe10.events skip, trigger parameters, chapter transitions (lot E1)
+
+No service struct: three game hooks, `fe10_fe_event_*` / `fe10_fe_flag` helpers (E1 block of
+`svc_fe.h`, `fe_events.cpp`), the pure rules in `fe_events_logic.hpp` (tested in
+`tests/fe_events_tests.cpp`) and the Luau side in `luau_fe_events.cpp` (lists through
+`hook_list`, counters `e1::gTriggerHandlers` / `gChapterHandlers`). `ppcheck` reports both edited
+units identical.
+
+| Hook | Site | Evidence |
+|---|---|---|
+| `fe10_scripts_event_skip(header)` | `fn_8009E900` (rD), the runner of the event procs that `fn_8009EBC4` (kind 3), `fn_8009ECD8` (6), `fn_8009EEEC` (1), `fn_8009F1A8` (2), `fn_8009F958` (4), `fn_8009FB28` (7), `fn_8009FEB0` (8), `fn_800A026C` (9), `fn_8009F3F0` (10, 11), `fn_8009FBF4` (15), `fn_800A1140` / `fn_800A14C0` (17, 18) create with a kind and a condition. Added to its condition: `kind matches && cond(cur) && !skip(cur)`, so a skipped function takes the "no match" path (next function) | the procs set `+0x34` kind and `+0x38` condition (`lbl_80381BD4`); kinds 5, 13, 14, 19, 20 are run directly by `fn_800A04C8` / `fn_800A1848` / `fn_8009CF6C` and are not covered |
+| `fe10_scripts_chapter_start(id, script)` | `fn_80092A00` (rD `fn_8009283C.c`), after `fn_800C3840("Scripts/<script>.cmb")`, before the messages | `fn_80092A00` is the chapter script loader, called by `fn_80044654` and `fn_80044758` (rT) with the chapter record's +0x84 id; `script` is the chapter record's script name (big-endian pointer) |
+| `fe10_scripts_chapter_end()` | `fn_80092BF8`, first line (it frees the messages and calls `fn_800C3974`, which unloads the chapter scripts) | called by `fn_80044850` |
+
+- **Memory.** A header is read only inside MEM1/MEM2 with 0x14 bytes of room. Its script is the
+  32-bit address at +0x08: magic, name at +0x04, next at +0x1C, string table at +0x24 and
+  function table at +0x28, all relocated 32-bit addresses in native order (the host does not
+  byte-swap `.cmb` files, `fn_800C3840`). `fe10_fe_event_find` walks `lbl_804CB6A0` (at most 256
+  scripts, 32768 functions per table). A script whose magic ends in `'S'` is suspended
+  (`fn_800C3A48`; C0101's turn 1 events matched but did not run inside the tutorial map of turn
+  3, which fits C0101 being suspended there): `fn_8009E900` does not run
+  its events (`script[3] != 0x53`), so the skip hook ignores them (`fe10_fe_event_suspended`). This
+  is the meaning of the `0x53` test in `fn_8009E900`; disc files all start with `cmb\0`.
+- **Mandatory.** `mentions_chapter_flag` decodes the function's bytecode by reachability (the
+  operand sizes of docs/formats/maps_events.md 4.3; both sides of `jnz`/`jz`/`orjmp`/`andjmp`,
+  `jmp`, `call` into the same script; stops at returns), because the last function of a script
+  has no end mark in memory. A string operand starting with `gf_`, an unreadable byte, a call to a
+  missing function, an unknown string offset or more than 65,536 instructions all answer
+  "mandatory". `callname` is not followed. The same rule in Python (`script_checks/e1/expected.py`,
+  on `cmb.py`'s decoder) agreed for the 30 functions of C0101.
+- **Writes.** `fe10_fe_event_set_param` writes one s16 at header `+0x14 + 2 * slot`, only for a
+  named plain parameter of the function's kind, below its declared parameter count (+0x0E), as
+  an integer in range (`fe_events_logic.hpp`; turn capped at 9999 like `fn_800614A8`, tiles
+  0..63). The conditions read it again at every scan (`evCheck`, `fn_8009EB54`, `fn_8009F768`,
+  `fn_800A0330`, `fn_8009FC94`, `fn_8009FFE4`). Nothing else is refreshed; a script reload
+  restores the disc value.
+- **Flags.** `fe10_fe_flag` reads the GameData flag table (`lbl_803CAB38` +0x144 names as 32-bit
+  addresses, +0x544 bits, 0x80 slots; layout of `FlagTable` in rD `fn_8009E900.cpp`) by name,
+  without the game's hash. Used for `cleared` (`gf_complete`).
+- **Threads.** All three hooks return at once without a handler or off the script thread; the
+  chapter hooks share one counter, so the start bookkeeping exists whenever an end handler does.
+  The skip hook calls no game function; it runs inside the game's event scan, where a callback
+  may call `events.get` / `set_param` (plain memory reads and one write).
+- **Limits.** The check reached the chapter end with the bot's `setflag gf_complete` (the bot's
+  `act` does not get the prologue units to the enemies: Edward loops in his item menu, Micaiah's
+  path stops at 13,13). The suspended-script filter was added after the run that showed the
+  tutorial-map matches and has not been rerun with a tutorial accepted. Not run: a resumed save (the other loader), game over, return to title,
+  Rev 1, Windows.
 
 ## Exceptions and the build
 
