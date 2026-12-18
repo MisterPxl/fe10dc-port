@@ -95,6 +95,10 @@ void* fn_8010B094(int id);
 #endif
 int fn_80290D04(char* buf, int n, const char* fmt, ...); /* snprintf */
 void fn_800C3840(char* path, int v);
+#if TARGET_PC
+FE10_PROTO void fe10_scripts_chapter_start(int chapter, const char* script); /* port/mods: chapter script loaded */
+FE10_PROTO void fe10_scripts_chapter_end(void); /* port/mods: chapter script and messages about to be unloaded */
+#endif
 u8* fn_80060728(void* p);
 void* fn_8024BC94(void);
 void* fn_80075D78(char* path);
@@ -137,6 +141,9 @@ void fn_80092A00(int id)
     fn_80290D04(buf, 0x40, lbl_80363A40 + 0x1c, c->script); /* "Scripts/%s.cmb" */
 #endif
     fn_800C3840(buf, 0);
+#if TARGET_PC
+    fe10_scripts_chapter_start(id, (const char*)c->script);
+#endif
     if (GetChapterMess(c) == NULL) {
         lbl_804CB610 = NULL;
         return;
@@ -153,6 +160,9 @@ void fn_800C3974(void);
 
 void fn_80092BF8(void)
 {
+#if TARGET_PC
+    fe10_scripts_chapter_end();
+#endif
     if (lbl_804CB610 != NULL) {
         fn_800761F0(lbl_804CB610);
     }

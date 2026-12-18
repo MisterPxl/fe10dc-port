@@ -90,7 +90,9 @@ same path, `fn_802488B8`), several mods, Revision 1, Windows.
 
 ## Limits
 
-- Rewind snapshots do not include the data; a rewind keeps the current values.
+- Rewind snapshots do not include the data; a rewind keeps the current values. One exception:
+  the value `fe10.rng` (a mod's own random stream, `fe10.rng` 1.1) is kept in each snapshot and
+  restored by a rewind, so a mod's draws repeat after it (see SCRIPTING.md, `fe10.rng`).
 - A save written in a session with mods turned off (or a build without scripts) does not
   update the sidecars, so that slot has no mod data at its next load.
 - Replacing `FE10_US.dat` by hand or with the save transfer tools leaves sidecars that no

@@ -21,4 +21,34 @@ void fe10_scripts_event_end(const void* header, int result) { fe10::editor::host
 #else
 void fe10_scripts_event_end(const void*, int) {}
 #endif
+// lot D2: fe10.battle resolution side
+int fe10_scripts_strike(void*, void*, void*, int damage, int) { return damage; }
+int fe10_scripts_counter(void*, void*, void*, int damage, int) { return damage; }
+int fe10_scripts_staff_exp(void*, void*, int exp) { return exp; }
+/* lot E1 */
+int fe10_scripts_event_skip(const void*) { return 0; }
+void fe10_scripts_chapter_start(int, const char*) {}
+void fe10_scripts_chapter_end(void) {}
+}
+
+// Lot D1 (fe10.battle forecast side).
+extern "C" {
+int fe10_scripts_strikes(void*, void*, void*, int strikes, int) { return strikes; }
+int fe10_scripts_follow_up(void*, void*, void*, int follow_up, int) { return follow_up; }
+void fe10_scripts_triangle(void*, void*, void*, int, int) {}
+void fe10_scripts_affinity(void*, signed char*, int) {}
+void fe10_scripts_biorhythm(void*, float, signed char*) {}
+// lot F: fe10.rng draw hook
+void fe10_scripts_rng_draw(int, int, int) {}
+}
+
+// Lot E2 (.cmb host builtins): no mod can register one, so the game never meets a handle.
+extern "C" {
+void fe10_scripts_cmb_table(void) {}
+int fe10_scripts_cmb_call(unsigned, int, const void*, const int*) { return 0; }
+}
+
+// Lot E3 (fe10.events base, preparations and shop screens).
+extern "C" {
+void fe10_scripts_screen(int, int, const char*) {}
 }

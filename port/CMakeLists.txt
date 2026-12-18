@@ -215,7 +215,11 @@ if(FE10_HOST)
               rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/battlemodels.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp
               rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp
               mods/registry.cpp mods/services.cpp mods/fe_services.cpp mods/save_service.cpp mods/texture_service.cpp
-              mods/ui_service.cpp)
+              mods/ui_service.cpp
+              # Fire Emblem domain services (fe_common.hpp); one file per module or lot
+              # (docs/port/DOMAIN_SERVICES_PLAN.md), registered here up front so lots never edit this list
+              mods/fe_data.cpp mods/fe_data_tables.cpp mods/fe_game.cpp mods/fe_units.cpp mods/fe_map.cpp mods/fe_rng.cpp
+              mods/fe_battle.cpp mods/fe_battle_resolve.cpp mods/fe_events.cpp mods/fe_events_base.cpp mods/fe_events_cmb.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
 
@@ -239,10 +243,16 @@ if(FE10_HOST)
       SOURCE_SUBDIR fe10-no-cmake-project)
     FetchContent_MakeAvailable(luau)
     add_subdirectory(${luau_SOURCE_DIR} ${luau_BINARY_DIR} EXCLUDE_FROM_ALL)
-    target_sources(fe10_host_rt PRIVATE mods/luau_runtime.cpp)
-    # The VM reports script errors with C++ exceptions. Only this file talks to the VM, so
-    # only it is built with exceptions; nothing is thrown across its entry points.
-    set_source_files_properties(mods/luau_runtime.cpp PROPERTIES COMPILE_OPTIONS "-fexceptions;-frtti")
+    # luau_runtime.cpp and the domain modules split from it (luau_internal.hpp), one file per
+    # module or lot (docs/port/DOMAIN_SERVICES_PLAN.md).
+    set(FE10_LUAU_SOURCES mods/luau_runtime.cpp
+        mods/luau_fe_data.cpp mods/luau_fe_data_tables.cpp mods/luau_fe_game.cpp mods/luau_fe_units.cpp
+        mods/luau_fe_map.cpp mods/luau_fe_rng.cpp mods/luau_fe_battle.cpp mods/luau_fe_battle_resolve.cpp
+        mods/luau_fe_events.cpp mods/luau_fe_events_base.cpp mods/luau_fe_events_cmb.cpp)
+    target_sources(fe10_host_rt PRIVATE ${FE10_LUAU_SOURCES})
+    # The VM reports script errors with C++ exceptions. Only these files talk to the VM, so
+    # only they are built with exceptions; nothing is thrown across their entry points.
+    set_source_files_properties(${FE10_LUAU_SOURCES} PROPERTIES COMPILE_OPTIONS "-fexceptions;-frtti")
     target_link_libraries(fe10_host_rt PRIVATE Luau.VM Luau.Compiler)
     target_compile_definitions(fe10_host_rt PRIVATE FE10_LUAU=1)
   else()
@@ -393,6 +403,13 @@ if(FE10_HOST)
       if(WIN32)
         target_link_libraries(fe10_services_tests PRIVATE shell32)
       endif()
+      # Pure logic of the domain services (validation, clamping, tables) without game globals:
+      # one file per module under mods/tests/ (docs/port/DOMAIN_SERVICES_PLAN.md).
+      add_executable(fe10_fe_logic_tests EXCLUDE_FROM_ALL mods/tests/fe_logic_tests.cpp
+                     mods/tests/fe_data_tests.cpp mods/tests/fe_units_tests.cpp mods/tests/fe_map_tests.cpp
+                     mods/tests/fe_battle_tests.cpp mods/tests/fe_events_tests.cpp mods/tests/fe_rng_tests.cpp)
+      target_include_directories(fe10_fe_logic_tests PRIVATE include mods)
+      target_compile_features(fe10_fe_logic_tests PRIVATE cxx_std_17)
       add_executable(fe10_json_tests EXCLUDE_FROM_ALL ui/json_tests.cpp)
       target_include_directories(fe10_json_tests PRIVATE include)
       target_compile_features(fe10_json_tests PRIVATE cxx_std_17)
@@ -404,7 +421,7 @@ if(FE10_HOST)
       target_compile_features(fe10_save_manager_tests PRIVATE cxx_std_20)
       set(fe10_graphics_tests fe10_desktop_tests fe10_launcher_tests fe10_launcher_session_tests
                              fe10_mod_install_tests fe10_save_manager_tests fe10_json_tests
-                             fe10_services_tests)
+                             fe10_services_tests fe10_fe_logic_tests)
       enable_testing()
       add_subdirectory(campaign EXCLUDE_FROM_ALL)
       add_subdirectory(editor EXCLUDE_FROM_ALL)

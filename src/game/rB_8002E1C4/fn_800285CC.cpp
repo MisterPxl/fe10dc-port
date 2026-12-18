@@ -66,6 +66,9 @@ void fn_8002A780(Battle* b, BU* a, BU* d, int v, u8 k, int w);
 void fn_8003098C(BU* a, void* log, int n);
 void fn_80025FD0(Roll* r);
 #define R(m) (lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & (m))
+#if TARGET_PC
+int fe10_scripts_strike(void* battle, void* attacker, void* defender, int damage, int result); /* port/mods */
+#endif
 #define LOW(u, k) ((f32)(s8)(u)->x114 / (f32)fn_801237EC(u) <= k)
 void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
     /*P*/
@@ -141,6 +144,9 @@ void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
     if (fa) fn_8002600C(b->log, 0x46, 0);
     if (fd) fn_8002600C(b->log, 0x47, 0);
     if (fb) fn_8002600C(b->log, 0x49, 0);
+#if TARGET_PC
+    a->x45a = (s16)fe10_scripts_strike(b, a, d, a->x45a, a->x445); /* every strike, its skill logs written */
+#endif
     fn_80026288(b->log);
     fn_80026208(b->log, 0x75);
     fn_8002A780(b, a, d, a->x45a, a->x445, a->x45c);

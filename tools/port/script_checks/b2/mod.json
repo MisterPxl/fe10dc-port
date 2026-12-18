@@ -1,0 +1,36 @@
+{
+  "id": "local.test.b2",
+  "name": "fe10.units move, spawn, remove",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game check of lot B2 (docs/port/DOMAIN_SERVICES_PLAN.md): move, spawn and remove units. Run with check.sh.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    {
+      "name": "mode",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "label": "Mode"
+    },
+    {
+      "name": "session",
+      "type": "int",
+      "default": 1,
+      "min": 1,
+      "max": 2,
+      "label": "Session"
+    },
+    {
+      "name": "border",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 31,
+      "label": "Map border"
+    }
+  ]
+}

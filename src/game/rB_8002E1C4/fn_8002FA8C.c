@@ -23,6 +23,9 @@ void fn_8002FA8C(BUnit* p, BUnit* q)
 }
 
 void fn_8002FC64(BUnit* p, StatBonus* b, int c);
+#if TARGET_PC   /* script mods (port/mods): fe10.battle on_affinity, kind 0 support, 1 chapter */
+FE10_PROTO void fe10_scripts_affinity(void* bu, s8* bonus, s32 kind);
+#endif
 
 void fn_8002FAB0(BUnit* p)
 {
@@ -34,6 +37,9 @@ void fn_8002FAB0(BUnit* p)
     b.hit = 0;
     b.atk = 0;
     fn_8002FC64(p, &b, 0);
+#if TARGET_PC
+    fe10_scripts_affinity(p, &b.atk, 0);
+#endif
     p->x448[0] += b.atk;
     p->x448[1] += b.hit;
     p->x448[3] += b.avo;
@@ -63,6 +69,9 @@ void fn_8002FB78(BUnit* p)
     b.atk = 0;
     c = p->x118;
     fn_80119424(&b, (s8)c == -1 ? p->xec->xe1 : c, m);
+#if TARGET_PC
+    fe10_scripts_affinity(p, &b.atk, 1);
+#endif
 
     p->x448[0] += b.atk;
     p->x448[1] += b.hit;

@@ -156,6 +156,7 @@ struct Snap {
     std::vector<UInfo> units;
     std::string bgm[4];   /* labels of the pool A players that were playing ("" = none) */
     float duck = 1.0f;    /* channel fader B 6 target (lowered while a death theme plays) */
+    std::vector<std::vector<uint8_t>> extra;   /* fe10_rewind_add_state: one blob per registration */
 };
 
 std::vector<Snap> gRing;
@@ -479,6 +480,18 @@ std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv)
     return who + " waited";
 }
 
+/* fe10_rewind_add_state (rewind.h): host state kept with every snapshot */
+struct ExtraState {
+    void (*save)(Fe10RewindPut put, void* ctx);
+    void (*restore)(const void* data, unsigned long size);
+};
+ExtraState gExtra[8];   /* constant-initialized: registrations may come from static constructors */
+int gExtraCount;
+void putExtra(void* ctx, const void* data, unsigned long size) {
+    auto* v = static_cast<std::vector<uint8_t>*>(ctx);
+    v->insert(v->end(), static_cast<const uint8_t*>(data), static_cast<const uint8_t*>(data) + size);
+}
+
 void takeSnapshot(uint64_t sig, uint64_t core) {
     Snap s;
     s.data.assign(kStreamSize, 0xFF);
@@ -503,6 +516,8 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
     s.turn = turnNow();
     captureUnits(s.units);
     captureMusic(s);
+    s.extra.resize((size_t)gExtraCount);
+    for (int k = 0; k < gExtraCount; k++) gExtra[k].save(putExtra, &s.extra[k]);
     if (!gRing.empty() && gRing.back().core == core && gRing.back().turn == s.turn) {
         /* same step, only flag bits moved on: keep the label, take the newer state */
         Snap& top = gRing.back();
@@ -513,6 +528,7 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
         top.units = std::move(s.units);
         for (int k = 0; k < 4; k++) top.bgm[k] = s.bgm[k];
         top.duck = s.duck;
+        top.extra.swap(s.extra);
         if (getenv("FE10_TRACE_REWIND")) fprintf(stderr, "fe10-rewind: refreshed %zu \"%s\"\n", gRing.size() - 1, top.label.c_str());
         return;
     }
@@ -694,6 +710,7 @@ int restoreTo(int i, bool force) {
     fn_8012D620();
     fn_8012D908();
     if (fe10_rewind_same_rng()) memcpy(lbl_804CB5D0, s.rng, sizeof s.rng);
+    for (int k = 0; k < gExtraCount && k < (int)s.extra.size(); k++) gExtra[k].restore(s.extra[k].data(), s.extra[k].size());
     fn_800620A8(lbl_803CAB38, floorf(cx), floorf(cy));   /* takes the tile, adds 0.5 itself */
     fn_8012FF30();
     restoreMusic(s);
@@ -731,4 +748,11 @@ void fe10_rewind_trace_call(int flagSet, int idx) {   /* FE10_TRACE_REWIND: is t
     if (tr && (calls++ % 50 == 0 || flagSet)) fprintf(stderr, "fe10-rewind: Game Over check call %d, flag %d (table slot %d)\n", calls, flagSet, idx);
 }
 void fe10_rewind_set_notify(void (*fn)(const char*, int)) { gNotify = fn; }
+int fe10_rewind_add_state(void (*save)(Fe10RewindPut, void*), void (*restore)(const void*, unsigned long)) {
+    if (!save || !restore || gExtraCount >= 8) return 0;
+    for (int k = 0; k < gExtraCount; k++)
+        if (gExtra[k].save == save && gExtra[k].restore == restore) return 1;
+    gExtra[gExtraCount++] = {save, restore};
+    return 1;
+}
 }

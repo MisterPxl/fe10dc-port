@@ -4,12 +4,17 @@
 #   OUT_DIR    scratch directory outside the repository (profile, NAND, mods, game.log)
 #   MODE       0: observe only; 1: also data.set (+5 might), forced rates, level-up gains of 2,
 #              player strike damage 3, battle EXP 50 (from the second prologue entry on)
-#   END_FRAME  frame of the simulated window close (default 32000)
+#   END_FRAME  frame of the simulated window close (default 31450: after the enemy phase of turn 1,
+#              before the prologue's tutorial map loads at about 31540). The checks print from
+#              host.on_shutdown, which runs only when quitClean parks the game thread (SERVICES.md,
+#              "Threading and shutdown"); under FE10_FAST it often does not, always during that
+#              load and in about 1 of 8 runs at 31450 (2026-12-18). A run that prints nothing is
+#              rerun once.
 # Needs build/ci-gfx/fe10_host and the disc extract in orig/RFEE01/files. Rev 0 timing.
 # Prints the PASS/FAIL lines of the check mod. FE10_SHOT=frames,... adds screenshots to OUT_DIR.
 set -e
 ROOT=${0:A:h:h:h:h}
-OUT=${1:?OUT_DIR}; MODE=${2:?MODE}; END=${3:-32000}
+OUT=${1:?OUT_DIR}; MODE=${2:?MODE}; END=${3:-31450}
 rm -rf "$OUT"; mkdir -p "$OUT/user" "$OUT/mods"
 cp -R "$ROOT/tools/port/script_checks/accept" "$OUT/mods/"
 printf '[mods]\naccept = on\n[mod-config]\naccept.mode = %s\n' "$MODE" > "$OUT/user/settings.ini"

@@ -32,6 +32,9 @@ void fn_80025FD0(Roll* r);
 void fn_8002600C(void* log, int code, int v);
 void fn_800285CC(Battle* b, BU* a, BU* d, int i);
 void fn_80027AE0(Battle* b, BU* a, BU* d);
+#if TARGET_PC
+int fe10_scripts_strikes(void* b, void* a, void* d, int n, int forecast);   /* script mods (port/mods) */
+#endif
 #define BT ((Battle*)lbl_803C8E80)
 
 static inline int rollP(int n) {
@@ -53,6 +56,9 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, u8 code, int follow) {
     {
     int n = 1;
     if (fn_801116B8(fn_80030CBC(a))->lo & 0x100) n = 2;
+#if TARGET_PC
+    n = fe10_scripts_strikes(b, a, d, n, 0);   /* fe10.battle on_strikes: before Astra, Adept and the doubling skill */
+#endif
     {
     int got = 0;
     int uses = 0;

@@ -88,9 +88,9 @@ gameplay rules may reduce capacity.
 
 | Surface | Evidence and consequence | Next check |
 |---|---|---|
-| Grid | [map_size and map_cell](../../port/mods/fe_services.cpp) use 64-wide layers of 0x1000 bytes. The [map header](../formats/maps_events.md) has byte dimensions. Check each axis ≤64 and at most 256 terrain IDs. | Check pathfinding, AI, rendering, fog, terrain lookup, suspend and rewind before raising any bound. Map geometry and a grid are separate inputs. |
+| Grid | [map_size and map_cell](../../port/mods/fe_common.hpp) use 64-wide layers of 0x1000 bytes. The [map header](../formats/maps_events.md) has byte dimensions. Check each axis ≤64 and at most 256 terrain IDs. | Check pathfinding, AI, rendering, fog, terrain lookup, suspend and rewind before raising any bound. Map geometry and a grid are separate inputs. |
 | Deployment | [Unit service](../../port/include/fe10/svc_fe.h) and [UNIP](../formats/save.md) expose 254 slots, seven inventory entries each. Live HP is signed 8-bit. Check 254, 7 and 127 respectively. | Count global, inactive and reinforcement units too. Check the tile layer and slot lifetime when spawning or removing. |
-| Tables | [Field descriptors](../../port/mods/fe_services.cpp) store class move and item uses as unsigned bytes. Check ≤255. [FE10Data](../formats/fe10data.md) table counts can be wider than individual references. | Trace all consumers including skill byte indices, sentinel IDs, string encoding, ITBL remaps and loader fixups. Observed retail counts are samples, not proven maxima. |
+| Tables | [Field descriptors](../../port/mods/fe_data.cpp) store class move and item uses as unsigned bytes. Check ≤255. [FE10Data](../formats/fe10data.md) table counts can be wider than individual references. | Trace all consumers including skill byte indices, sentinel IDs, string encoding, ITBL remaps and loader fixups. Observed retail counts are samples, not proven maxima. |
 | Progression | [ChapterData](../formats/fe10data.md) uses a byte chapter number. [BMST](../formats/save.md) has 60 history entries. Check ≤60 chapters in a linear playthrough. | Reserve special IDs, test transitions, and verify history on save, reload and completion. A byte ID alone cannot guarantee 255 playable chapters. |
 | Sides and armies | [Game state](../../port/include/fe10/svc_fe.h) exposes four phases. [Save data](../formats/save.md) stores three army budgets and four force counters. | The four v1 side labels describe deployments. Define separate phase, allegiance and economy mappings before adding factions. |
 | Events and rules | [Luau SDK](../../sdk/luau/fe10.d.luau) observes talk and event boundaries and has forecast, damage, EXP and growth hooks. [Map and events](../formats/maps_events.md) describe distinct map, placement and script loaders. | Need a safe chapter entry, message presentation, objective completion and transition path. An observation callback cannot implement these. |
@@ -247,6 +247,16 @@ goals and invalid spawns before play.
 **Pass when** the designer can move the ford, undo the stroke, save and reopen.
 With the same ground unit, confirm that deep water blocks the chosen route
 and that both movement range and enemy pathfinding follow the relocated crossing.
+
+*Findings from `fe10.map` 1.1 (2026-12-17, Rev 0, prologue; [SCRIPTING.md](SCRIPTING.md#fe10map)).*
+The game rebuilds its tactical terrain layer (`Map + 0x100D`) in `fn_801379F8`: main panels,
+then the roof panels of closed roof objects, then each type 0x11 entry of the map object list
+(`SetTerrData`), then the derived stop and wall flags. So the runtime grid equals the
+`mapdata.py` roof layer, not the main layer (28 house tiles differ in `bmap0101`), and a
+terrain-only change can live in the object list without touching `map.bin`: a blocked tile left
+a unit's range and the blue range on screen. The range flood fill (`fn_80115AC8`) reads terrain
+only through that layer and the per-unit cost table; terrain 167 ("no entry") also stops the map cursor. Changing
+heights, panels or the visible mesh is not covered by this path.
 
 ##### M4.2c 3D scenery
 

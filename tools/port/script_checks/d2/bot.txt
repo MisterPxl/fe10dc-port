@@ -1,0 +1,14 @@
+# Lot D2 check (run_lot.sh tools/port/script_checks/d2 OUT MODE 34000): second prologue entry,
+# Micaiah waits, Edward (unit 6) at 5 of 19 HP (Wrath: HP <= 30%) attacks the nearest enemy.
+wait 29100
+pick Wait
+settle 200
+log MARK setup
+dump
+sethp 6 5
+wait 30
+log MARK attack
+act 6 1 1
+settle 300
+log MARK after
+dump

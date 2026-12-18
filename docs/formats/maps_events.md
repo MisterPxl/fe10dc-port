@@ -101,7 +101,7 @@ Checks:
 | 0x0C | s8,s8 | `bg_origin` → map+0xAB/AC. Equals −(x,y) of the big ground instance in 94/128 maps. Used as `(64 − v)·5k` in the shadow projection (`fn_80141650`) | C |
 | 0x0E | s8,s8 | `shadow_center` → map+0xAD/AE, about (w/2, h/2) | C |
 | 0x10 | u8 | `shadow_size` → map+0xAF (32 or 64); half of it is the ortho extent (`fn_80141DCC`) | C |
-| 0x11 | u8 | → map+0xB0, 0..20, unknown | – |
+| 0x11 | u8 | → map+0xB0: border width in tiles. `fn_80113428` sets the playable rectangle `Map +8..+0xB` to `border .. w - border`, `border .. h - border`; the AI skips units outside it (`MapOutU`, rQ `fn_80168098`). 10 on `bmap0101` (see SERVICES.md, fe10.units 1.5) | C |
 | 0x12 | u8 | `fow_fill` → `lbl_804CA734`: fill byte of the fog/shadow tile texture (`fn_80144xxx` l.2871) | C |
 | 0x13 | u8 | skipped | V |
 | 0x14 | u32 | flags, see below | C |
@@ -451,6 +451,22 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 17/18/19 | – | 4/5/4 strings (C0000, C0110, C0314, C0404) | – |
 | 20 | epilogue | pid, condition function (CFINAL.cmb) | G |
 
+**Who runs them [C].** Kinds 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 15, 17 and 18 are run by one proc,
+`fn_8009E900`: a scanner (`fn_8009EEEC` 1, `fn_8009F1A8` 2, `fn_8009EBC4` 3, `fn_8009F958` 4,
+`fn_8009ECD8` 6, `fn_8009FB28` 7, `fn_8009FEB0` 8, `fn_800A026C` 9, `fn_8009F3F0` 10/11,
+`fn_8009FBF4` 15, `fn_800A1140` 17, `fn_800A14C0` 18) creates it with a kind (+0x34) and a
+condition function (+0x38); it then walks all loaded functions and runs each one of that kind
+whose condition holds, one VM call at a time (it returns and resumes while a function waits).
+Kinds 5, 13, 14, 19 and 20 are run directly by `fn_800A04C8`, `fn_800A1848` and
+`fn_8009CF6C`. There is no per-event "done" mark: a function fires every time its condition holds,
+so talks, battle talks and area events rely on the flag parameter their body sets, and turn events
+on their turn range. Functions of a suspended script (magic `cmbS`, set by `fn_800C3A48`) are not run (`fn_8009E900` tests byte 3 for 0x53), and
+`fn_800C3BC8` skips suspended files when it crosses from one file to the next. A turn event's
+trigger is checked at every phase start, so C0101's turn 1 events matched again inside the
+tutorial map that turn 3 opens; they did not run, which fits C0101 being suspended while T01.cmb
+runs (not checked by reading the magic at that moment). Observed with the fe10.events
+on_trigger hook (docs/port/SCRIPTING.md), Rev 0.
+
 ### 4.3 VM and opcodes **[V]**
 
 The interpreter is `fn_801D0EC0`, a switch on the opcode byte. The VM state has:
@@ -510,6 +526,21 @@ These checks pass over all 50 scripts (≈137k instructions):
 Script-defined helpers such as `UnitCheckLive` and `DisposUnitGetByPID` live in `startup.cmb`
 (586 functions) and C0000.cmb.
 
+**Name lookup and 16-bit operands [C].** Natives and named script functions share the global
+name hash (rO `fn_80076D48`: bucket `h37 % 0x7EB`, appended at the tail; `h = c + h*37`). The
+lookup `fn_80076F54` compares only the 31-hash (`g = c + g*31`) and returns the **last** match in
+the bucket, so a function registered later under the same name (a later function of the same
+script, a later script) hides an earlier one for `callname` and `fn_801D0C88`; `call` (0x37) by
+index is unaffected. The interpreter reads the 16-bit operands of `push` (0x1A), `pushs` (0x1D)
+and `callname` (0x38) with `Fetch16`, which **sign-extends**: values and string offsets from
+0x8000 up become negative. The disc uses that for `push`: `0xD8F0` (-10000) 11 times (C0101 #9,
+C0308 #7, startup.cmb #108, #582, #583) and `0xFCBD` (-835) once (startup.cmb #367), which
+`cmb.py` shows unsigned (55536, 64701); so the table's "push u16" is really s16. No disc string
+offset of `pushs` or `callname` reaches 0x8000. Both were
+used and confirmed in game by the lot E2 check (a patched C0101 `Startup` hid the disc's one);
+see docs/port/SERVICES.md. On the PC port, mod builtins (`fe10.events.register_builtin`) are
+entries of the same table whose function word is a handle `0xFE10xxxx`, not an address.
+
 The pseudo-C listing comes from a symbolic stack. Arguments are named `aN`, locals `vN`, globals `GN`.
 `discard(...)` marks values dropped by `popn`. The switch selector is kept in temporaries `tN`.
 Control flow stays as `if (...) goto loc_XXXX`.
@@ -538,7 +569,7 @@ Control flow stays as `if (...) goto loc_XXXX`.
 
 - Which US difficulty uses which dispos file. Read the settings byte +0x11 at runtime.
 - Unit bytes 0x11 (high values), 0x13, 0x14..0x1B (stat modifiers?), 0x1C, and the 0x1D/0x1E facing encoding. Also group byte 3.
-- map.bin: header byte 0x11 and the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
+- map.bin: the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
 - map.bin: which light set (0 or 1) lights props versus units; consumers of mapshader +0x54..0x69 and the shader version-2 material override fields.
 - map.bin: the `fn_8001ECE4` y-scale curve (desc flag 0x10000000), several descriptor flag bits, the exact meaning of the maplink bits, and the old 'B' layout of 6 zbg files.
 - Trigger kinds 2, 13, 17, 18, 19 and the int parameter of talk/battle_talk. Exact hook points of kinds 3 vs 6 and 7 vs 15.

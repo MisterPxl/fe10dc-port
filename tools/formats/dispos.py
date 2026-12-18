@@ -36,6 +36,9 @@ the suffix (DisposRank/InstantDispos("bmap0101_teki")), the engine appends
                                  MTYPE_*, retreat AI; null -> SEQ_SAFETYMOVE)
 
 Loader: fn_8010BED8 (group) / fn_8010BCBC (unit record, version 7 only).
+At run time every label of the chapter's three files is in the game's name registry
+(fn_80077064(label) -> the group in memory, relocated big-endian pointers): 14 groups of
+bmap0101 were read that way and equalled this reader (fe10.map 1.1 dispos, 2026-12-17, Rev 0).
 """
 import os
 import struct

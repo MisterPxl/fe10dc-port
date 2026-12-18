@@ -6,6 +6,10 @@ FE10_PROTO int fn_8010931C(void *);
 s32 fn_8010931C();
 #endif
 s8 * fn_801116B8(s32 *);
+#if TARGET_PC   /* script mods (port/mods): fe10.battle on_strikes / on_follow_up, forecast side */
+FE10_PROTO s32 fe10_scripts_strikes(void *, void *, void *, s32, s32);
+FE10_PROTO s32 fe10_scripts_follow_up(void *, void *, void *, s32, s32);
+#endif
 
 s32 fn_8002C774(s8 *arg0, s8 *arg1, s8 *arg2) {
     s32 temp_r3;
@@ -28,7 +32,16 @@ s32 fn_8002C774(s8 *arg0, s8 *arg1, s8 *arg2) {
         var_r31 = 2;
     }
     temp_r3_2 = M2C_FIELD(arg0, s32 *, 0x15EC);
-    if (!(temp_r3_2 & 0x200) && !(temp_r3_2 & 0x8000) && ((s16) M2C_FIELD(arg1, s16 *, 0x44C) >= (s32) (M2C_FIELD(arg2, s16 *, 0x44C) + 4))) {
+#if TARGET_PC
+    var_r31 = fe10_scripts_strikes(arg0, arg1, arg2, var_r31, 1);
+#endif
+    if (
+#if TARGET_PC
+        fe10_scripts_follow_up(arg0, arg1, arg2, !(temp_r3_2 & 0x200) && !(temp_r3_2 & 0x8000) && ((s16) M2C_FIELD(arg1, s16 *, 0x44C) >= (s32) (M2C_FIELD(arg2, s16 *, 0x44C) + 4)), 1)
+#else
+        !(temp_r3_2 & 0x200) && !(temp_r3_2 & 0x8000) && ((s16) M2C_FIELD(arg1, s16 *, 0x44C) >= (s32) (M2C_FIELD(arg2, s16 *, 0x44C) + 4))
+#endif
+        ) {
         var_r31 *= 2;
     }
     return var_r31;
