@@ -1,6 +1,8 @@
 #include "disc_progress.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -134,6 +136,25 @@ DiscBytes DiscProgress::sample() {
         for (; next < later; ++next) done += entries[next].size;
     }
     return {done, total};
+}
+
+void ExtractionBar::update(DiscBytes bytes, std::uint64_t nowNs, bool reduceMotion) {
+    const double elapsed = ticks ? double(nowNs - ticks) / 1e9 : 0.;
+    ticks = nowNs;
+    latest = bytes;
+    if (bytes.total) target = std::max(target, std::min(1., double(bytes.done) / double(bytes.total)));
+    if (reduceMotion) shown = target;
+    else shown += (target - shown) * (1. - std::exp(-std::min(elapsed, .25) / .18));
+    if (target - shown < 1e-4) shown = target;
+}
+
+std::string ExtractionBar::markup() const {
+    if (!latest.total) return "Reading your disc...<br/>This may take a few minutes.";
+    if (latest.done >= latest.total) return "Checking the extracted files...";
+    char text[160];
+    std::snprintf(text, sizeof(text), "Extracting game files · %d%%<br/>%.1f of %.1f GB",
+                  int(shown * 100.), shown * double(latest.total) / 1e9, latest.total / 1e9);
+    return text;
 }
 
 } // namespace fe10::ui

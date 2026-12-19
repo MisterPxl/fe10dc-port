@@ -23,7 +23,7 @@ Byte sampler in file table order, 100 ms polling, per-frame easing, stage text.
 Measured on a real extraction: 89 frames over 17 s, at most 8 px per frame, never backwards.
 Open follow-up: the bar stops near 98 % because the eased value trails the last sample,
 then home appears. When `disc::prepare` returns without error, set the bar to 100 % and keep
-it for about 300 ms before `show()`. Files: `port/ui/prelaunch.cpp` (`choose`, `Launcher::progress`).
+it for about 300 ms before `show()`. Files: `port/ui/prelaunch.cpp` (`choose`), `port/ui/disc_progress.cpp` (`ExtractionBar`).
 Check: last burst frame before home shows a full bar.
 
 ### 1.2 Home background (done)
@@ -34,7 +34,7 @@ statically inside a `.drift` layer that pans in dp and scales.
 `takeAction(Cancel)` returns home and drops the draft. When `draft` has any changed row or
 Direct launch differs, Esc and Cancel open a confirmation in the manager panel:
 "Discard changes?" with **Discard** and **Keep editing** (focus on Keep editing).
-Files: `port/ui/prelaunch.cpp`, `port/ui/settings_draft.hpp` (add `bool dirty() const`).
+Files: `port/ui/launcher_settings.cpp`, `port/ui/launcher.cpp` (`takeAction`), `port/ui/settings_draft.hpp` (add `bool dirty() const`).
 Check: change Master volume, press Esc, confirm prompt; Keep editing keeps 0 %; Discard leaves
 `settings.ini` untouched. Add a case to `launcher_session_tests.cpp`.
 
@@ -47,14 +47,14 @@ Check: Right at 100 % stays at 100 %; an On/Off row still flips both ways.
 
 ### 1.5 Esc on home focuses Quit
 Esc then Enter closes the app. Make Esc on home do nothing (or focus Play). Files:
-`port/ui/prelaunch.cpp` (`back()`), `docs/port/INPUT.md` (the line "Back on Home focuses Quit").
+`port/ui/launcher_input.cpp` (`back()`), `docs/port/INPUT.md` (the line "Back on Home focuses Quit").
 
 ## 2. Structure and order
 
 ### 2.1 Home menu
 Order: Play (or Set up game) · Mods · Saves · Settings · Quit. Saves moves up from
 Settings → Tools; it needs a game root only for Dolphin import, so keep it visible always.
-Files: `port/ui/prelaunch.rml`, `port/ui/prelaunch.cpp` (`show()`, buttons list).
+Files: `port/ui/prelaunch.rml`, `port/ui/launcher.cpp` (`show()`, buttons list).
 
 ### 2.2 Settings tabs
 New order: General · Graphics · Audio · Controls · Gameplay · Speed · Map · Rewind · Textures.
@@ -62,7 +62,7 @@ New order: General · Graphics · Audio · Controls · Gameplay · Speed · Map 
   Appearance and Diagnostics become rows at the end of General that open their panels.
 - Remove the **Cloud** tab. Cloud saves becomes a row in the Saves panel; hide it where
   `fe10_cloud_unavailable()` reports the platform cannot sync (Windows today).
-Files: `port/ui/setting_pages.hpp`, `port/ui/prelaunch.cpp` (`openTab`, `toolsPage`,
+Files: `port/ui/setting_pages.hpp`, `port/ui/launcher_settings.cpp` (`openTab`, `toolsPage`,
 `generalPage`), `port/ui/save_manager.cpp`.
 Check: tab strip fits at 860 px; Tab cycles without dead tabs.
 
@@ -81,12 +81,12 @@ Out of scope for this pass beyond renaming; record the mapping in this file when
 
 | # | Change | Files |
 |---|---|---|
-| 3.1 | Home status: show "Controller: <name>" only when a pad is connected; drop "Port 1" wording | `controllers.cpp` (`status()`), `prelaunch.cpp` |
-| 3.2 | Set up game: one revision sentence. Notice says what to use; help says what is checked, in plain words; SHA-1 detail moves to Diagnostics | `prelaunch.cpp` (`validationHelp`, Setup case) |
-| 3.3 | General: label the location block ("Game files"), shorten the home path to `~/…`, use the same display font as other tabs | `prelaunch.cpp` (`refreshGeneral`), `theme.rcss` |
+| 3.1 | Home status: show "Controller: <name>" only when a pad is connected; drop "Port 1" wording | `controllers.cpp` (`status()`), `launcher.cpp` (`updateControllers`) |
+| 3.2 | Set up game: one revision sentence. Notice says what to use; help says what is checked, in plain words; SHA-1 detail moves to Diagnostics | `launcher.hpp` (`validationHelp`), `launcher_screens.cpp` (`setupView`) |
+| 3.3 | General: label the location block ("Game files"), shorten the home path to `~/…`, use the same display font as other tabs | `launcher_settings.cpp` (`refreshGeneral`), `theme.rcss` |
 | 3.4 | Diagnostics: show "Use Left and Right to turn pages" only when a document has pages | `diagnostics.cpp` |
 | 3.5 | Appearance: merge "Launcher music" and "Mute launcher" into one volume slider (3.8) with Off at 0 | `appearance.cpp` |
-| 3.6 | Toast: 4 s instead of 2.6 s; errors stay until the next action | `prelaunch.cpp` (`toast`) |
+| 3.6 | Toast: 4 s instead of 2.6 s; errors stay until the next action | `launcher.cpp` (`toast`) |
 | 3.7 | Saves: list order Import file · Import folder · Import from Dolphin, then slots, then Save backups | `save_manager.cpp` |
 
 ### 3.8 Sliders for range options
@@ -111,7 +111,7 @@ to the slider ("70 %", "5", "Unlimited").
   arrows (`sliderarrowdec` / `sliderarrowinc`) hidden; the hit area is the full row height.
 - In game: add a slider flag to `GRow` choices; `game_settings.rml` renders the same input,
   the ImGui classic view uses `SliderInt` on the index.
-Files: `port/ui/setting_pages.hpp` (`Option::slider`), `port/ui/prelaunch.cpp` (row markup,
+Files: `port/ui/setting_pages.hpp` (`Option::slider`), `port/ui/launcher_settings.cpp` (row markup,
 `adjust`, change listener), `port/ui/theme.rcss`, `port/ui/appearance.cpp`,
 `port/include/fe10/gamemenu.h`, `port/ui/game_settings.{cpp,rcss}`, `port/rvl-extra/gamemenu.cpp`,
 `port/rvl-extra/rewind_ui.cpp`.
@@ -154,7 +154,7 @@ device list and "Assign to Port 1" move to the top of the tab. Same capture time
 game (pick 8 s for both). Toggles from the in-game Controls page (mouse pointing, cursor
 follows mouse, gauntlet pointer, D-pad orientation, Nintendo labels) appear here too.
 The "Custom bindings" layer switch stays, and assigning a pad no longer turns it on silently.
-Files: `port/ui/controllers.{hpp,cpp}`, `port/ui/prelaunch.cpp`, `port/ui/theme.rcss`.
+Files: `port/ui/controllers.{hpp,cpp}`, `port/ui/launcher_screens.cpp`, `port/ui/launcher_input.cpp`, `port/ui/theme.rcss`.
 
 ### 4.5 Action names
 Rows show the game role, with the Wii button as a hint: "Confirm (Wii 2)" becomes
@@ -171,19 +171,19 @@ an empty list.
 
 | # | Change | Files |
 |---|---|---|
-| 5.1 | Changed rows get a text marker ("•" before the value) besides the orange bar, still visible when the row is selected | `prelaunch.cpp` (`renderValue`), `theme.rcss` |
+| 5.1 | Changed rows get a text marker ("•" before the value) besides the orange bar, still visible when the row is selected | `launcher_settings.cpp` (`renderValue`), `theme.rcss` |
 | 5.2 | Errors get an icon or "Couldn't…" wording, not only a colour shift | `theme.rcss`, `rml_controls.hpp` (`setHelp`) |
 | 5.3 | Minimum text size 15 dp (shortcuts, status, pipelines badge) | `theme.rcss` |
 | 5.4 | UI scale setting in Appearance (90–150 %), multiplied into `set_ui_scale` | `appearance.cpp`, `prelaunch.cpp` (`presentLauncher`) |
 | 5.5 | One focus style: manager buttons use the settings row highlight instead of the beige fill | `theme.rcss` |
-| 5.6 | Mouse hover moves the highlight only after the mouse actually moved, so it does not steal keyboard or pad focus | `prelaunch.cpp` (`ProcessEvent`) |
-| 5.7 | Mods: an **Install mod…** button opens a file dialog, so keyboard and controller users can install | `prelaunch.cpp`, `mod_manager.cpp` |
+| 5.6 | Mouse hover moves the highlight only after the mouse actually moved, so it does not steal keyboard or pad focus | `launcher_input.cpp` (`ProcessEvent`) |
+| 5.7 | Mods: an **Install mod…** button opens a file dialog, so keyboard and controller users can install | `launcher_screens.cpp`, `mod_manager.cpp` |
 
 ## 6. Progress feedback
 
 ### 6.1 Cancel during disc import
 Show a **Cancel** button under the extraction bar; it calls `disc::cancelPrepare()`.
-Files: `port/ui/prelaunch.cpp` (`choose`, `show`).
+Files: `port/ui/prelaunch.cpp` (`choose`), `port/ui/launcher.cpp` (`show`).
 
 ### 6.2 Shader compilation bar
 Today the launcher shows a text badge, "Compiling N pipelines" (`Launcher::pipelines`).
@@ -200,7 +200,7 @@ bar needs no Aurora change:
   default on). Files: `port/rvl-extra/` overlay code next to the existing badges.
 - Seeded caches (`docs/port/MAC_APP.md`, cold pipeline precompilation) fill the queue at
   start-up, which is where the launcher bar matters most.
-Files: `port/ui/prelaunch.cpp` (`pipelines`), `port/ui/prelaunch.rml`, `port/ui/theme.rcss`.
+Files: `port/ui/launcher.cpp` (`pipelines`), `port/ui/prelaunch.rml`, `port/ui/theme.rcss`.
 Check: start with an empty profile cache and a seeded cache; the bar appears, grows and
 hides; `FE10_TRACE_PIPELINES=1` counts match the bar.
 
@@ -210,6 +210,6 @@ hides; `FE10_TRACE_PIPELINES=1` counts match the bar.
 - Visual check in the macOS preview: drive it with `osascript` key codes, capture its window
   with `screencapture -l <window id>` (select the window named "Radiant Dawn", not the file
   dialog sheet), and burst-capture animations to measure them.
-- Windows: build and run the launcher once per section that touches `prelaunch.cpp` or
+- Windows: build and run the launcher once per section that touches `prelaunch.cpp`, `launcher*.cpp` or
   `disc_progress.cpp`; the NTFS size read in `disc_progress.cpp` is not yet checked there.
 - Update `docs/port/INPUT.md` and `docs/port/MAC_APP.md` when behaviour they describe changes.

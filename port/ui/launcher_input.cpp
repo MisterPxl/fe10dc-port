@@ -1,0 +1,202 @@
+#include "launcher.hpp"
+
+#include "fe10/input_bindings.hpp"
+
+#include <aurora/rmlui.hpp>
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace fe10::ui {
+using namespace aurora::input;
+
+void Launcher::input(const InputEvent& event) {
+    if (launching || pickingArtwork || visible.empty() || pending != Action::None || busy()) return;
+    const auto id = event.source.kind == InputSource::Kind::Controller ? gamepad_for_source(event.source.id) : 0;
+    if (const auto* changed = event.payload.get_if<InputEvent::KeyChanged>()) key(*changed);
+    else if (const auto* changed = event.payload.get_if<InputEvent::ButtonChanged>()) button(*changed, id);
+    else if (const auto* changed = event.payload.get_if<InputEvent::AxisChanged>()) axis(*changed, id);
+    else pointer(event);
+}
+
+void Launcher::key(const InputEvent::KeyChanged& key) {
+    if (!key.pressed) return;
+    shortcutPad = 0;
+    shortcutMouse = false;
+    if (capturing()) {
+        if (key.scancode == SDL_SCANCODE_ESCAPE && !key.repeat) back();
+        return;
+    }
+    switch (key.scancode) {
+    case SDL_SCANCODE_UP: focus(visible.index() - 1); break;
+    case SDL_SCANCODE_DOWN: focus(visible.index() + 1); break;
+    case SDL_SCANCODE_LEFT: adjust(-1); break;
+    case SDL_SCANCODE_RIGHT: adjust(1); break;
+    case SDL_SCANCODE_TAB: {
+        int step = key.modifiers & SDL_KMOD_SHIFT ? -1 : 1;
+        if (page >= 0) openTab(tabs.adjacentPage(step));
+        else focus(visible.index() + step);
+        break;
+    }
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_KP_ENTER:
+    case SDL_SCANCODE_SPACE:
+        if (!key.repeat) activate();
+        break;
+    case SDL_SCANCODE_ESCAPE: if (!key.repeat) back(); break;
+    default: break;
+    }
+}
+
+void Launcher::button(const InputEvent::ButtonChanged& button, SDL_JoystickID id) {
+    if (!button.pressed) return;
+    if (id) shortcutPad = id;
+    if (capturing()) {
+        if (controllers.captureButton(id, button.button)) renderScreen(controllers.focusId());
+        return;
+    }
+    auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
+    switch (fe10::input::bindingButton(pad, button.button, fe10::input::padByLabel())) {
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(visible.index() - 1); break;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(visible.index() + 1); break;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: adjust(-1); break;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: adjust(1); break;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: if (page >= 0) openTab(tabs.adjacentPage(-1)); break;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: if (page >= 0) openTab(tabs.adjacentPage(1)); break;
+    case SDL_GAMEPAD_BUTTON_SOUTH: activate(); break;
+    case SDL_GAMEPAD_BUTTON_EAST: back(); break;
+    default: break;
+    }
+}
+
+void Launcher::axis(const InputEvent::AxisChanged& axis, SDL_JoystickID id) {
+    if (id && std::abs(axis.value) > 0.6f) shortcutPad = id;
+    if (capturing()) {
+        if (controllers.captureAxis(id, axis.axis, axis.value)) {
+            stickHeld = axis.axis == SDL_GAMEPAD_AXIS_LEFTY;
+            stickPad = id;
+            renderScreen(controllers.focusId());
+        }
+        return;
+    }
+    if (axis.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
+    if (stickPad == id && std::abs(axis.value) < kAxisNeutral) stickHeld = false;
+    if ((!stickHeld || stickPad != id) && std::abs(axis.value) > 0.6f) {
+        focus(visible.index() + (axis.value > 0 ? 1 : -1));
+        stickHeld = true;
+        stickPad = id;
+    }
+}
+
+// Pointer events, text and cancellations go on to the document.
+void Launcher::pointer(const InputEvent& event) {
+    if (event.payload.is<InputEvent::Cancelled>()) stickHeld = false;
+    if (const auto* pointer = event.payload.get_if<InputEvent::PointerChanged>();
+        pointer && pointer->phase == InputEvent::PointerChanged::Phase::Down &&
+        event.source.kind == InputSource::Kind::Mouse) {
+        shortcutPad = 0;
+        shortcutMouse = true;
+    }
+#ifdef __APPLE__
+    // Captured macOS releases can report a different coordinate space.
+    // Use the last motion in window coordinates, or the press for a click.
+    using Pointer = InputEvent::PointerChanged;
+    if (event.payload.is<InputEvent::Cancelled>()) mouseHeld = false;
+    if (auto* ptr = event.payload.get_if<Pointer>(); ptr && event.source.kind == InputSource::Kind::Mouse) {
+        if (ptr->phase == Pointer::Phase::Cancel) mouseHeld = false;
+        if (ptr->phase == Pointer::Phase::Down && ptr->button == SDL_BUTTON_LEFT) {
+            mouseHeld = true;
+            mousePosition = ptr->position;
+        }
+        if (mouseHeld && ptr->phase == Pointer::Phase::Move) mousePosition = ptr->position;
+        if (mouseHeld && ptr->phase == Pointer::Phase::Up && ptr->button == SDL_BUTTON_LEFT) {
+            mouseHeld = false;
+            auto release = *ptr;
+            release.position = mousePosition;
+            aurora::rmlui::process_input({event.source, event.timestampNs, release});
+            return;
+        }
+    }
+#endif
+    aurora::rmlui::process_input(event);
+}
+
+void Launcher::ProcessEvent(Rml::Event& event) {
+    if (launching || pickingArtwork || pending != Action::None) return;
+    auto* current = event.GetCurrentElement();
+    if (current == get("manager")) {
+        if (screen == Screen::None || busy()) return;
+        current = event.GetTargetElement();
+        if (event.GetId() == Rml::EventId::Dragdrop) {
+            auto* handle = static_cast<Rml::Element*>(event.GetParameter<void*>("drag_element", nullptr));
+            if (!handle || !handle->IsClassSet("mod-handle")) return;
+            while (current && !current->IsClassSet("mod-row")) current = current->GetParentNode();
+            if (current) {
+                source = handle->GetId();
+                target = current->GetId();
+                pending = Action::Reorder;
+            }
+            return;
+        }
+        current = closestElement(current, get("manager"), [](const Rml::Element& element) {
+            return element.GetId() == "manager-back" || element.IsClassSet("manager-button");
+        });
+        if (!current) return;
+    }
+    bool click = event.GetId() == Rml::EventId::Click;
+    if (const int chosenPage = tabs.pageFor(*current); chosenPage >= 0) {
+        if (std::getenv("FE10_TRACE_LAUNCHER"))
+            std::fprintf(stderr, "fe10-launcher: %s %s\n", click ? "click" : "hover", current->GetId().c_str());
+        if (click && page >= 0) openTab(chosenPage);
+        return;
+    }
+    const int index = visible.indexOf(current);
+    if (index < 0) return;
+    if (index != visible.index()) focus(index);
+    if (click) activate(adjustmentDirection(*current, 1));
+}
+
+void Launcher::adjust(int direction) {
+    if (screen == Screen::Diagnostics) {
+        if (diagnostics.turnPage(direction)) renderScreen();
+        return;
+    }
+    if (visible.current().action == Action::Direct) {
+        direct = !direct;
+        renderDirect();
+        audio.play(LauncherSound::Move);
+        return;
+    }
+    if (visible.current().action != Action::Option) return;
+    audio.play(LauncherSound::Move);
+    int row = visible.current().index;
+    draft.step(page, row, direction);
+    renderValue(row);
+    hint();
+}
+
+void Launcher::activate(int direction) {
+    const auto action = visible.current().action;
+    if (action == Action::Option || action == Action::Direct) adjust(direction);
+    else {
+        audio.play(action == Action::Cancel ? LauncherSound::Back : LauncherSound::Confirm);
+        pending = action;
+    }
+}
+
+void Launcher::back() {
+    audio.play(LauncherSound::Back);
+    if (page >= 0 || screen != Screen::None) pending = Action::Cancel;
+    else focus((int)visible.size() - 1);
+}
+
+void Launcher::resetInput() {
+    stickHeld = false;
+    nextControllers = 0;
+#ifdef __APPLE__
+    mouseHeld = false;
+#endif
+}
+
+} // namespace fe10::ui
