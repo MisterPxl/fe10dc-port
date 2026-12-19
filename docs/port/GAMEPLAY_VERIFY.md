@@ -159,3 +159,42 @@ float read as a double is about 0, so the shake had amplitude 0 (macOS too). `to
 | time-based pulses | `fn_801D7D38`, `fn_801D772C` (`__cvt_sll_flt`) | phase 0, no pulse |
 
 Only the map camera shake was checked in a run (values and pictures). The other effects are deduced from the declarations (upper half of the register at 0) and were not looked at on screen.
+
+## Round 10 (2026-12-18): full rerun on Windows x64
+Build `e223a145` (branch `feature/launcher`), `build/port-gfx/fe10_host.exe`, against Dolphin and the Rev 1 disc. Same saves, scripts and
+random state (`0x4671 0xba26 0x65ec`) as the sweeps of 2026-12-13 (WINDOWS.md section 5, ORACLE.md), so each result can be set beside the earlier one.
+
+| Check | Sample | Result |
+|---|---|---|
+| `tabledump` vs. `FE10Data.cms` | 461/171/296/142 records, 31,701 fields | 0 differences |
+| `ppcdiff` `vtest`/`btest`, turn 1 and turn 2 | 49 saves from 31 chapters (all Parts), 196 dumps, 6,216,651 calls | 0 differences; 49 runs exit 0, no crash |
+| `oracle.py` enemy phases, turns 1-4 (`turns4.sh`) | 26 chapters, 81 dump pairs | same random state in all 81; 90 differing values, all explained (below) |
+| `oracle.py` player actions replayed in Dolphin (`act.sh`) | 26 chapters, 346 actions, 107 dump pairs | same random state in all 107; 498 differing values, mostly unit facing, made by the scripts (below) |
+
+What differs (every difference line read by field; none is in hp, tile, experience, items, weapon levels or supports):
+- Explained, nothing to fix: bit 0 of unit +0x00 (id 17, made by the script), 1 ulp of +0x58 (ids 19 25 41), a heap address at +0x3C4 (id 15),
+  flag 120 (id 6, the bot opens a unit menu before the first dump), facing of `PID_ERINCIA` (id 28, the Dolphin script skips the opening scene). See ORACLE.md.
+- Traced 2026-12-19, **made by the test scripts, not by the port**: the facing (+0x38..+0x60, +0xC4) of units in the action replay, and the drawing position of
+  `PID_NIKE` (id 44, turn 3). The walked path is built tile by tile from the cursor's moves (`fn_8013FCE8`), and a unit that walked and was put back keeps its new
+  facing. The bot takes one test step to the right after selecting a unit and tries tiles it then cancels; the Dolphin replay went straight to the last tile.
+  With the port's exact steps repeated in Dolphin (`FE10_BOT_PRESSLOG=1`; `act ... via=` and `try` in `dolphin_win.py`):
+
+  | chapter ids | compared with the same steps | differences before -> now |
+  |---|---|---|
+  | 9 11 16 35 44 | all 5 dumps, through turn 3 | 57, 14, 7, 35, 17 -> 0 |
+  | 38 | through turn 2 (3 dumps) | 49 -> 0 |
+  | 29 32 41 | turn 1 after the actions (41: the known 1 ulp stays) | 7, 14, 14 -> 0 |
+  | 20 | all 5 dumps | 14 -> 14, `PID_IKE` only: the bot selected him by mistake, walked him and cancelled (port log); not repeated in Dolphin |
+
+  Not shown this way: ids 14, 19, 23, 25, 27, 47 and 50, whose facing differences have the same fields; their new Dolphin runs lost a press or never reached the
+  map. One run of id 19 started from other enemy stats in Dolphin (167 differences at turn 1; 1 in the two earlier runs) and was not used.
+- Against the files of 2026-12-13 (x4 / y), the content is the same except id 8 (one more Dolphin dump, 0 differences) and id 38 (turn 4: 123 differences
+  made by the script then, 0 now).
+
+Limits:
+- 23 + 23 dumps are missing on the Dolphin side. Most of these runs are back at turn 1, which ORACLE.md reads as a save reloaded after a defeat; on ids 27 and 28 the
+  action replay stops on an action that failed. Whether the port was defeated on the same turn was not checked again in this round.
+- The Prologue `vtest`/`btest` of WINDOWS.md was not repeated: without `FE10_AUTOPRESS` the bot's `ready` timed out on the title menu (0 units). The 49 saves cover
+  the same calls.
+- Same scope as before: `ppcdiff` has no hook for menus, map, AI or graphics, and the oracle compares memory, not pictures. Not covered: the interactive playthrough of
+  roadmap phase 1, Torch on a fog map, the open items above.
