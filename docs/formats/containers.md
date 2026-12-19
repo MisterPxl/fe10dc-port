@@ -51,6 +51,24 @@ Extension convention: `.cms` usually wraps a single file (TPL or IS binary),
 in main.dol (`%s%s/pack.cmp`, `face/minipack.cms`, ...). Confidence: verified
 (round-trips all 2796 files).
 
+### Writing (LZ10)
+
+`lz10.py compress IN OUT` (`compress(data)` in the library; `decompress IN OUT` or the old
+`lz10.py IN OUT` for the other way). Hash-chain compressor with one-step lazy matching,
+about 1.3 MB/s in pure Python. The output is valid LZ10 and decompresses to the input; it
+is **not** byte-identical to the disc's files (sizes are within a few percent of the
+originals). The encoder never emits displacement-1 matches by default (`--allow-disp1`
+lifts that): none of the 2.7 million matches in the first 300 disc files uses one, so the
+original encoder avoided them (the GBA "VRAM-safe" rule). Inputs of 16 MiB or more get the
+u32 size header form.
+
+Round trip verified (2026-12-19, RFEE01 Rev 1): all 2796 `.cms`/`.cmp` files decompressed,
+recompressed (displacement-1 allowed and forbidden) and decompressed again give the original data;
+the recompressed total is 1.001 times the original (16 minutes). Run
+`tools/formats/tests/roundtrip.py FILES_DIR`. In the game (port on Windows x64,
+`tools/port/script_checks/formats/check.sh`) a recompressed `FE10Data.cms` and `map.cmp` load; a
+Wii or Dolphin was not tried.
+
 ## IS binary container
 
 Intelligent Systems' relocatable data blob, used since FE9. It is a flat data
@@ -111,6 +129,23 @@ Confidence: verified for all 239 `.bin`, 214 `.m` and 7 `.cms` instances
 | `FE10Epilogue.bin`, `FE10Intro.bin`, `Movie/caption_data.bin` | `EPILOGUE_DATA`, `FE10Intro`, `CAPTION_DATA` | label list only |
 | `Shop/shopitem_{n,h,m}.bin` | shop inventories per difficulty | [fe10data.md](fe10data.md) if covered |
 
+### Writing (IS binary)
+
+`isbin.py` has an `ISBuilder`: `ISBuilder(ISBin(raw))` copies data, relocation table and
+labels; edit with `put`/`put_u8/u16/u32`, `alloc(bytes)` (append, 4-aligned, returns the
+offset), `set_ptr(field, target)` (adds the field to the relocation table, `None` makes
+it a null pointer), `add_string(text)` (reuses an identical string already in the data,
+else appends it), `add_label`/`remove_label`; `to_bytes()` writes header, data (padded to 4),
+sorted pointer table, label table in the stored order and the name pool. `write_file(path,
+raw)` LZ10-compresses for `.cms/.cmp`.
+
+Guarantee: parse then write is **byte-identical** for every container of the disc. 465 of
+465 (all `.bin`, `.m`, `.cms`, `.gs`, `.g` files that pass `ISBin.check`; includes the 56
+particle `.gs` with a second label table) (2026-12-19, RFEE01 Rev 1). Limits: growing data
+only appends (nothing is moved or compacted); label order is preserved as stored (the
+name-sorted order of Mess, Shop and dispos files must be kept by the caller). The
+port loads rebuilt files: see the check named under "Writing (LZ10)".
+
 ## `pack` archive (`.cmp` after LZ10, `.pak` raw)
 
 Reader: `pack.py` (`pack.py FILE [OUTDIR]` lists / extracts).
@@ -133,6 +168,20 @@ Typical contents: a map pack (`zmap/bmap0109/map.cmp`) holds `bmap0109.g`,
 `body.gs`, `skeleton.g`, `<unit>.tpl` and the idle/move `.ga` motions (the rest
 of the motions are loose `ymu/<unit>/<motion>_<n>.ga` files). Confidence:
 verified on all 2444 pack files.
+
+### Writing (pack)
+
+`pack.py unpack FILE OUTDIR` writes every entry plus `_order.txt`; `pack.py build INDIR -o
+OUT.cmp|.pak` rebuilds (LZ10 for `.cmp`); the library has `build(entries)`, `pack_dir()`
+and `unpack()`. Layout produced: header, 16-byte entry table, names, then every file
+padded to 32 bytes (the last one too), which is how the disc's files are laid out.
+Entry names are ASCII or Shift-JIS (`zbg/bmap0312/bf.cmp` has a full-width first letter);
+the reader keeps raw names in `Pack.name_bytes`.
+
+Round trip (2026-12-19, RFEE01 Rev 1): all 2444 packs (`.cmp` + `.pak`) rebuilt
+**byte-identical** from their entries. Limits: names must be unique and without path
+separators for the folder form; a prologue `map.cmp` rebuilt
+from its folder was played in the port (same check).
 
 ## TPL (`.tpl`, `s/*`, LZ10-wrapped `.cms`)
 

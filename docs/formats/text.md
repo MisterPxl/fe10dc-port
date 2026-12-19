@@ -138,6 +138,31 @@ decimal digits (fn_800CA1B4).
 | `#Snn` `#Xnn` `#Ynn` / `#s` `#x` | scale both / x / y, and reset |
 | `#E` `#e`, `#O` `#o`, `#K` `#k`, `#Inn` `#i`, `#D` | style toggles (unverified) |
 
+## Writing messages
+
+`mess.py build IN.m EDITS.json|EDITS.tsv -o OUT.m [--escaped] [--compact]`.
+EDITS is `{id: text}` (the shape of `mess.py --json`; `null` deletes a message) or lines
+`id<TAB>text` (`\n`, `\t`, `\\` escapes). Unlisted messages are kept; ids not in the file
+are added. Text uses the tags `mess.py` prints (`[Speaker:01]`, `[Say:1D]`, `[A]`,
+`[NewPage]`, `[FL:A,B]`, `[F:*]`, `[W4]`, `[R...]`, a bare two-character tag is a 0x02
+command, ...). Characters must exist in Shift-JIS.
+
+Literal `[` is ambiguous in the plain dump (`@[A]OK` is text on the disc but `[A]` is also
+the wait-for-button command). `mess.py FILE --json OUT --escape` writes `[[` for a literal
+`[` and `build --escaped` reads that form: **exact inverse**. Without `--escaped` a bracket
+pair is read as a tag only if it is one of the known forms (names above, `NAME:a,b` for
+`FL`, `rc`, `FX`, a field starting with `R B V F s W N b`), everything else stays text; a
+literal `[A]`, `[Select..]` etc. must then be written `[[A]`.
+Layout written: labels sorted by name (as on the disc); unchanged messages keep their
+offsets, edited and new ones are appended (`--compact` repacks all, sharing equal strings).
+
+Verified (2026-12-19, RFEE01 Rev 1): all 214 `Mess/*.m` rebuilt with no edits are
+**byte-identical**; for all 25910 messages `encode(render(raw, escape))` equals the raw bytes
+(0 failures). The unescaped plain form round-trips all but 281 messages (literal `[A]`-like
+text). Edit tests (change, add, delete, compact) pass. In the game (2026-12-19, port on Windows
+x64, Rev 1, `tools/port/script_checks/formats/check.sh`): the game read the new text. The
+`0x02` argument `WO` (5 uses) is written `[WO]`; `[W<digit>]` is the wait command `w<digit>`.
+
 ## Fonts (`Fonts/*.cms`)
 
 LZ10-compressed bitmap fonts. `talk` = dialogue, `system` = menus, `fe_font`,

@@ -74,6 +74,29 @@ on macOS as BC1. iOS has no BC support (A-series GPUs), so convert to ASTC or RG
 
 ---
 
+### 2.1 Writing (PNG to TPL)
+
+`tpl.py encode IN.png OUT.tpl|.cms [--format RGBA8|RGB5A3|RGB565|I8|IA8|CMPR]`
+(`.cms` = LZ10). Library: `read_png` (stdlib `zlib`; non-interlaced, any bit depth, grey /
+RGB / palette / alpha, `tRNS`), `encode_image(rgba, w, h, fmt)`, `build_tpl(images)`. One image,
+one mip level, no palettes (CI formats are not written). Container layout like the disc's:
+`0x0C` table, `0x24`-byte image headers, data 0x20-aligned; edge blocks repeat the last
+row/column; default wrap clamp, linear filters.
+
+* RGBA8, RGB565, I8 (luma), IA8: exact inverse of the decoder (565 verified for all 65536
+  values).
+* RGB5A3: per pixel the opaque 5-5-5 or the 3-4-4-4 form with the smaller error;
+  re-encoding a decoded image is exact (all 65536 values).
+* CMPR: bounding-box endpoints with inset, nearest-index; lossy, one-bit alpha (3-colour
+  blocks when a pixel has alpha < 128).
+
+Verified (2026-12-19, RFEE01 Rev 1): 111 images of `window/` in RGBA8, RGB5A3, RGB565, I8 and
+IA8 (up to 25 per format, up to 70000 px) decoded and re-encoded: data **byte-identical**
+111/111. 25 CMPR images re-encoded: mean PSNR 39.1 dB (min 33.8) against the original
+decode. Mip levels and palettes are not produced.
+In the game (2026-12-19, port on Windows x64, Rev 1, `tools/port/script_checks/formats/check.sh`): a rebuilt
+CMPR file of the file menu shows on screen.
+
 ## 3. `.g`: node hierarchy / skeleton
 
 Plain self-relative file (not the IS container). One per model: `skeleton.g` for units,
