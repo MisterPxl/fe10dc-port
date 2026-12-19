@@ -1,0 +1,16 @@
+{
+  "id": "org.fe10port.custom-skill-demo",
+  "name": "Custom Skill Demo",
+  "version": "1.0.0",
+  "author": "FE10 port contributors",
+  "description": "A new skill written in Luau: Grudge, which adds half of the HP its holder has lost to a strike. Takes the place of Serenity. Off by default.",
+  "min_port_version": "1.0.0",
+  "default": false,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "holders", "type": "string", "default": "PID_EDDIE", "label": "Holders",
+      "description": "Person IDs that get the skill, separated by spaces." },
+    { "name": "chance", "type": "int", "default": 0, "min": 0, "max": 100, "label": "Chance",
+      "description": "Activation chance in percent. 0 uses the holder's skill stat." }
+  ]
+}

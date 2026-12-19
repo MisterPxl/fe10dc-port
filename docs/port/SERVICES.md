@@ -10,11 +10,11 @@ services is under [Fire Emblem service files](#fire-emblem-service-files). Mod a
 Status: the registry, the eight generic services, the Fire Emblem services
 (`fe10.data`, `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`; `fe10.battle` is a Luau module
 with host hooks (level-up gain, forecast), not a service) and the Luau bindings are implemented and compile and link into
-`fe10_host` on macOS ARM64. The generic service layer has a unit-test suite
+`fe10_host` on macOS ARM64 and Windows x64. The generic service layer has a unit-test suite
 (`fe10_services_tests`, built with the graphics tests); the `fe_*.cpp` files are not in it,
 because they read the game's memory (see below). The verification record is in
-[ROADMAP.md](ROADMAP.md). Windows x64 is not built. Units, map, battle, events, rng and all writes to game data are
-planned, not present.
+[ROADMAP.md](ROADMAP.md). The lots below were first checked on macOS with Rev 0; on 2026-12-19 all
+their check mods also passed on Windows x64 with Rev 1.
 
 ## The contract
 
@@ -637,8 +637,7 @@ units identical.
 - **Limits.** The check reached the chapter end with the bot's `setflag gf_complete` (the bot's
   `act` does not get the prologue units to the enemies: Edward loops in his item menu, Micaiah's
   path stops at 13,13). The suspended-script filter was added after the run that showed the
-  tutorial-map matches and has not been rerun with a tutorial accepted. Not run: a resumed save (the other loader), game over, return to title,
-  Rev 1, Windows.
+  tutorial-map matches and has not been rerun with a tutorial accepted. Not run: a resumed save (the other loader), game over, return to title.
 
 ## Move, spawn and remove (`fe10.units` 1.5)
 
@@ -837,8 +836,7 @@ registered) gave 0; `Mod_Fail` raised, the mod stopped with that error once, the
 frame-7900 screenshot equals mode 0's byte for byte; a run to frame 31,450 showed the prologue
 map's enemy-phase battle at frame 31,000). Mode 0 (only `Mod_Report` registered): all
 five other names returned 0. Seven invalid registrations raised. Not run: a builtin registered
-after boot, a builtin called from a talk or battle event, a string argument from HOSTMEM, Rev 1,
-Windows.
+after boot, a builtin called from a talk or battle event, a string argument from HOSTMEM.
 
 ## fe10.events messages, base and shops (lot E3)
 
@@ -910,7 +908,7 @@ base would need a Dolphin or console import (SAVE_TRANSFER.md) and a file outsid
 repository; the bot path is reproducible from the user's disc alone.
 
 - **Limits.** Run on Rev 0, macOS, normal difficulty, the first base only. Not run: other
-  difficulties (the lists of C0105 are the same in the three files), Rev 1, Windows, a Battle
+  difficulties (the lists of C0105 are the same in the three files), a Battle
   Save or rewind while a list is changed, a list that grows past the shop's window, a one-time
   entry added by a script and bought. The item shop's screenshot shows its first tab only; the
   added Elixir was checked by `shop_stock` after the write, not on screen.

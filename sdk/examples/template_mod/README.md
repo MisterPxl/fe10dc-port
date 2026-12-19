@@ -54,4 +54,4 @@ mods folder (Settings, General, Open folder, Mods). The folder name is the mod's
 
 Copied into a mods folder as it is, this template started in a game session and logged its
 start line (2026-12-14, macOS ARM64, RFEE01 Rev 0). It was not installed through the
-launcher's Mods screen, and nothing was run on Windows.
+launcher's Mods screen.

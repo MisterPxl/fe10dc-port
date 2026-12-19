@@ -364,6 +364,8 @@ the lowest risk. Then D2, A2, F and E1, then B2, E3 and E2.
 
 ## Out of scope, unblocked by this plan
 
+The first three were done on 2026-12-19 (ROADMAP.md, "Windows x64 checks").
+
 - M3.3 `custom_skill_demo` needs B1 (skills) and D2 (skill activation).
 - The `randomizer` `dispos` overlay needs C (deployment).
 - The Windows x64 build of the Luau runtime and an M3.1/M3.2 run on Windows. This is the

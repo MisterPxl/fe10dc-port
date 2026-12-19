@@ -13,9 +13,10 @@ catalog tests in `port/ui/launcher_tests.cpp` (`mod_manifests`) and the installe
 `FE10_VFS_SELFTEST` passes against the real FST. A 50-second fast-forward session loaded a
 `mod.json` mod (a replaced stream file, a replaced `FE10Data.cms` under a differently cased
 name, a new file under `overlay/`) and a `mod.ini` mod (a new file under `files/`), and
-skipped a mod whose dependency is not installed. Not checked yet: the game itself opening a
-mod-added file, a replaced stream being played, the launcher Mods screen with real packages,
-and everything on Windows x64.
+skipped a mod whose dependency is not installed. On Windows x64 (2026-12-19,
+`tools/port/script_checks/formats/check.sh`) the game played a package of replaced files: unit
+placement, `FE10Data.cms`, messages, a map pack, pictures and a music stream. Not checked yet: the
+game itself opening a mod-added file, and the launcher Mods screen with real packages.
 
 ## Package layout
 
