@@ -793,8 +793,8 @@ experience, item, weapon level or support value differs.
 | turn 1, after the actions (then a defeat on both sides) | 6 32 41 50 |
 
 On 10, 15 and 17 the bot found nothing to do, so they only repeat the passive result. 8, 27 and 28 stop where the Dolphin script lost an action of turn 2, 29 on a
-defeat. What differs is cosmetic: the pose (+0x38..+0x60, +0xC4) of units that moved, probably because the path, and so the last
-step, follows the cursor and the two sides do not move it alike (not traced); on id 44 also the drawing position of PID_NIKE at turn 3, one tile off in another direction on each side, with
+defeat. What differs is cosmetic: the pose (+0x38..+0x60, +0xC4) of units that moved, because the path, and so the last
+step, follows the cursor (`fn_8013FCE8`) and the two sides did not move it alike (traced 2026-12-19, GAMEPLAY_VERIFY.md round 10: 0 with the same steps); on id 44 also the drawing position of PID_NIKE at turn 3, one tile off in another direction on each side, with
 the same tile; and the known ones: flag 120 (6), bit 0 of +0x00 (17), 1 ulp of +0x58 (19 25 41), facing of PID_ERINCIA (28), a heap address (15).
 
 Not covered in that pass: staves, items, trade, shops, chests, laguz transformation, skills chosen by the player, recruiting by conversation.
