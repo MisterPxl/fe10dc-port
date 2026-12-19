@@ -1,0 +1,45 @@
+# Lot G check (run_lot.sh tools/port/script_checks/g OUT MODE 40000): second prologue entry.
+# Edward (unit 6) attacks the nearest bandit (Pavise, then Counter in mode 1) while Micaiah has not
+# acted, so that the turn does not end under the bot's presses; End, the enemy phase; at turn 2
+# Edward is wounded and Micaiah (unit 5) uses Sacrifice on him; the marker asks the mod to remove an
+# enemy.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+press 0x200 4 60
+press 0x200 4 60
+settle 200
+log MARK setup
+dump
+rngset 4660 22136 39612
+wait 30
+act 6 1 1
+settle 300
+phase 1
+nextturn
+log MARK after-attack
+dump
+settle 300
+rngset 30583 30583 30583
+wait 30
+sethp 5 15
+sethp 6 4
+rngset 4369 8738 13107
+wait 60
+log MARK sacrifice
+dump
+unit 5
+wait 30
+press 0x100 4 90
+press 0x100 4 200
+pick Sacrifice
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+wait 400
+settle 300
+log MARK after-sacrifice
+dump
+rngset 17476 21845 26214
+wait 60
+log MARK end

@@ -1,5 +1,6 @@
 // Pure-logic tests of fe10.map (fe_logic_tests.cpp). The logic under test is in
 // fe_map_logic.hpp, which the service (fe_map.cpp) and the bindings (luau_fe_map.cpp) include.
+#include "fe_deploy_logic.hpp"
 #include "fe_map_logic.hpp"
 
 #include <cstdio>
@@ -38,6 +39,20 @@ std::vector<uint8_t> group(int count, int version) {
 } // namespace
 
 int fe_map_tests() {
+    {
+        namespace dl = fe10::fe::deploy;
+        char id[dl::idMax + 1];
+        expect(dl::split_options("IID_HERB", dl::itemOptions, id) && std::string(id) == "IID_HERB", "deploy: plain item");
+        expect(dl::split_options("IID_HERB/D/2", dl::itemOptions, id) && std::string(id) == "IID_HERB", "deploy: item options");
+        expect(!dl::split_options("IID_HERB/X", dl::itemOptions, id), "deploy: unknown option");
+        expect(!dl::split_options("IID_HERB/", dl::itemOptions, id), "deploy: option letter missing");
+        expect(!dl::split_options("/D", dl::itemOptions, id) && !dl::split_options("", dl::itemOptions, id) &&
+                   !dl::split_options(nullptr, dl::itemOptions, id), "deploy: no ID");
+        expect(!dl::split_options("IID_HERB/DD", dl::itemOptions, id), "deploy: two letters");
+        expect(!dl::split_options(std::string(60, 'A').c_str(), dl::itemOptions, id), "deploy: too long");
+        expect(dl::split_options("SID_WRATH/F", dl::skillOptions, id) && !dl::split_options("SID_WRATH/D", dl::skillOptions, id),
+               "deploy: skill options");
+    }
     failures = 0;
     expect(terrain_ok(-1) && terrain_ok(0) && terrain_ok(198), "terrain ids -1, 0, 198 accepted");
     expect(!terrain_ok(199) && !terrain_ok(-2) && !terrain_ok(255), "terrain ids 199, -2, 255 refused");

@@ -84,6 +84,28 @@ int fe10_scripts_counter(void* battle, void* attacker, void* defender, int damag
    (the game caps it again). */
 int fe10_scripts_staff_exp(void* unit, void* target, int exp);
 
+/* One skill activation roll (rB fn_80028A68: every offensive and defensive proc; fn_80027D9C:
+   Astra, Aether, Adept): `unit` is the BU whose skill it is, `skill` the skill's ID string, `rate`
+   the chance in percent, `proc` the game's result (already drawn). fe10.battle on_proc handlers may
+   replace it; returns 0 or 1, `proc` unchanged with no handler or from another thread. */
+int fe10_scripts_proc(void* battle, void* unit, void* skill, int rate, int proc);
+/* The EXP of an action that is neither a battle nor a staff (rO fn_8006C8E0 and fn_8006CCAC:
+   `base` the action's value, `exp` after the multiplier and the cap; `unit` a Battle BU or a map
+   unit). Not the base's bonus EXP. fe10.battle on_action_exp handlers may replace it; returns
+   0..100 (the game caps it again). */
+int fe10_scripts_action_exp(void* unit, int base, int exp);
+
+/* ---- fe10.map on_deploy, fe10.units on_side ---- */
+/* A unit's deployment record was read (end of rP fn_8010BCBC, 0x68 bytes in memory form): the
+   fe10.map on_deploy handlers may change it before the loader uses it. The game reads a record
+   several times (planning, spawning, models), so it is called as often. */
+void fe10_scripts_deploy(void* rec);
+/* A unit moves to another list (rH fn_8011FE74, fn_8011FDD8, fn_8011E864 that takes it off the map,
+   fn_8011E414 that defeats it, at entry): `unit` a map unit, `from` and `to` the list numbers
+   (0 player, 1 enemy, 2 ally, 3 other, 4 free, 5 and up: not on the map), `dead` from the last one.
+   Queued from any thread; fe10_scripts_frame runs the fe10.units on_side handlers. */
+void fe10_scripts_unit_side(void* unit, int from, int to, int dead);
+
 /* ---- lot E1: event skip and chapter transitions (fe10.events) ---- */
 /* An event function's trigger matched in the event runner (fn_8009E900: the kinds of
    docs/formats/maps_events.md 4.2 that are scanned there), just before it would run. The

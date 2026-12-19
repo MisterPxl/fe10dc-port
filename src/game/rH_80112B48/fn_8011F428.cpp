@@ -129,7 +129,13 @@ BOOL fn_8011F6F8(Unit* u) {
     return (u->flags & 0x80) != 0;
 }
 
+#if TARGET_PC
+void fe10_scripts_unit_side(void* unit, int from, int to, int dead); /* port/mods */
+#endif
 void fn_8011FDD8(Unit* u, u32 k) {
+#if TARGET_PC
+    fe10_scripts_unit_side(u, u->team ? u->team[8] : -1, k, 0); /* fe10.units on_side */
+#endif
     switch (k) {
     case 0:
     case 2:
@@ -152,6 +158,9 @@ void fn_8011FDD8(Unit* u, u32 k) {
 }
 
 void fn_8011FE74(Unit* u, u32 k) {
+#if TARGET_PC
+    fe10_scripts_unit_side(u, u->team ? u->team[8] : -1, k, 0); /* fe10.units on_side */
+#endif
     switch (k) {
     case 0:
     case 2:

@@ -34,36 +34,41 @@ local function ready(): boolean
 	return data.count("person") > 0
 end
 
--- every record as a line; returns the lines
-local function dump(emit: boolean): { string }
-	local lines: { string } = {}
-	for _, t in TABLES do
-		local n = data.count(t :: any)
-		for i = 1, n do
-			local r = data.get(t :: any, i) :: any
-			if not r then
-				table.insert(lines, string.format("A1 %s %d MISSING", t, i))
-			else
-				local keys: { string } = {}
-				for k in r do if k ~= "index" then table.insert(keys, k) end end
-				table.sort(keys)
-				local parts: { string } = {}
-				for _, k in keys do
-					local v = r[k]
-					table.insert(parts, k .. "=" .. (if type(v) == "number" then string.format("%.17g", v) else enc(v)))
-				end
-				table.insert(lines, string.format("A1 %s %d %s", t, i, table.concat(parts, " ")))
-			end
+-- Every record as a line, at most `limit` records per call (a call into a script has a time
+-- budget and there are 5,500 records); true once every table is done.
+type Dump = { lines: { string }, table: number, index: number }
+local function new_dump(): Dump return { lines = {}, table = 1, index = 1 } end
+local function dump(d: Dump, emit: boolean, limit: number): boolean
+	while limit > 0 do
+		local t = TABLES[d.table]
+		if not t then return true end
+		if d.index > data.count(t :: any) then
+			d.table += 1
+			d.index = 1
+			continue
 		end
+		local r = data.get(t :: any, d.index) :: any
+		local line = string.format("A1 %s %d MISSING", t, d.index)
+		if r then
+			local keys: { string } = {}
+			for k in r do if k ~= "index" then table.insert(keys, k) end end
+			table.sort(keys)
+			local parts: { string } = {}
+			for _, k in keys do
+				local v = r[k]
+				table.insert(parts, k .. "=" .. (if type(v) == "number" then string.format("%.17g", v) else enc(v)))
+			end
+			line = string.format("A1 %s %d %s", t, d.index, table.concat(parts, " "))
+		end
+		table.insert(d.lines, line)
+		if emit then log.info(line) end
+		d.index += 1
+		limit -= 1
 	end
-	if emit then
-		for _, l in lines do log.info(l) end
-	end
-	return lines
+	return false
 end
 
 local first: { string }? = nil
-local first_frame = 0
 
 local function checks()
 	for _, t in TABLES do check("count " .. t .. " = " .. EXPECT[t], data.count(t :: any) == EXPECT[t]) end
@@ -100,22 +105,31 @@ local function checks()
 	check("number out of range", (data.get("skill", 1) :: any).capacity ~= nil)
 end
 
+local running: Dump? = nil
 host.on_update(function()
 	frame += 1
-	if not first and frame % 30 == 0 and ready() then
-		first = dump(true)
-		first_frame = frame
-		log.info(string.format("A1 first dump at frame %d: %d lines", frame, #(first :: any)))
-		checks()
+	if not first then
+		if not running and frame % 30 == 0 and ready() then running = new_dump() end
+		if running and dump(running, true, 50) then
+			first = running.lines
+			running = nil
+			log.info(string.format("A1 first dump at frame %d: %d lines", frame, #(first :: any)))
+			checks()
+		end
+		return
 	end
-	if first and frame == 20000 then
+	if frame == 20000 then
 		if mode == 1 then
 			local count = data.count("person")
 			local r = data.get("person", 1) :: any
 			if count > 0 and r then data.set("person", 1, "level", r.level) end
 			data.set("item", 1, "might", (data.get("item", 1) :: any).might)
 		end
-		local second = dump(false)
+		running = new_dump()
+	end
+	if running and dump(running, false, 50) then
+		local second = running.lines
+		running = nil
 		local same = #second == #(first :: any)
 		if same then
 			for i, l in second do if l ~= (first :: any)[i] then same = false; log.info("A1 changed: " .. l); break end end

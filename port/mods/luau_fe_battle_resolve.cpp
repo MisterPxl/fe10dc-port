@@ -1,6 +1,7 @@
 // fe10.battle hooks of the resolution side (lot D2, docs/port/SCRIPTING.md): on_strike (the
 // final damage of every strike, also a miss or a nullified one), on_counter (counter-type
-// skills), on_skill (skills a strike or counter logs, observation only), on_staff_exp.
+// skills), on_skill (skills a strike or counter logs, observation only), on_staff_exp,
+// on_action_exp, and on_proc (each skill activation roll).
 // Shared runtime internals: luau_internal.hpp. Helpers: fe_battle_resolve.cpp.
 #include "luau_internal.hpp"
 #include "fe_battle_resolve_logic.hpp"
@@ -10,8 +11,8 @@ namespace br = fe10::battle_resolve;
 namespace fe10::luau {
 namespace {
 // Keys of the callback lists (hook_list) and the handlers ever registered, per hook.
-const char strikeKey = 0, counterKey = 0, skillKey = 0, staffKey = 0;
-unsigned gStrikeHandlers, gCounterHandlers, gSkillHandlers, gStaffHandlers;
+const char strikeKey = 0, counterKey = 0, skillKey = 0, staffKey = 0, actionKey = 0, procKey = 0;
+unsigned gStrikeHandlers, gCounterHandlers, gSkillHandlers, gStaffHandlers, gActionHandlers, gProcHandlers;
 
 int l_on_strike(lua_State* L) {
     add_callback(L, hook_list(*vm_of(L), &strikeKey));
@@ -32,6 +33,46 @@ int l_on_staff_exp(lua_State* L) {
     add_callback(L, hook_list(*vm_of(L), &staffKey));
     ++gStaffHandlers;
     return 0;
+}
+int l_on_action_exp(lua_State* L) {
+    add_callback(L, hook_list(*vm_of(L), &actionKey));
+    ++gActionHandlers;
+    return 0;
+}
+int l_on_proc(lua_State* L) {
+    add_callback(L, hook_list(*vm_of(L), &procKey));
+    ++gProcHandlers;
+    return 0;
+}
+
+// The on_proc handlers of one mod: a boolean result replaces `proc`.
+void run_procs(Vm& vm, const void* battle, const void* bu, const char* skill, int rate, int& proc) {
+    const std::vector<int>& list = hook_list(vm, &procKey);
+    for (size_t i = 0; i < list.size() && vm.L && !vm.mod.failed; ++i) {
+        lua_State* L = vm.L;
+        lua_getref(L, list[i]);
+        lua_createtable(L, 0, 5);
+        const std::pair<const char*, int> units[] = {{"unit", fe10_fe_forecast_unit(bu)},
+                                                     {"opponent", fe10_fe_forecast_unit(fe10_fe_battle_other(battle, bu))}};
+        for (const auto& u : units)
+            if (u.second) {
+                lua_pushnumber(L, u.second);
+                lua_setfield(L, -2, u.first);
+            }
+        lua_pushstring(L, skill);
+        lua_setfield(L, -2, "skill");
+        lua_pushnumber(L, rate);
+        lua_setfield(L, -2, "rate");
+        lua_pushboolean(L, proc);
+        lua_setfield(L, -2, "proc");
+        std::string error;
+        if (!call(vm, L, 1, 1, callbackBudget, error)) {
+            fe10::script::fail(vm.mod, error);
+            return;
+        }
+        if (lua_isboolean(L, -1)) proc = lua_toboolean(L, -1);
+        lua_pop(L, 1);
+    }
 }
 
 void set_unit(lua_State* L, const void* bu, const char* name) {
@@ -106,6 +147,8 @@ void install_battle_resolve(Vm& vm, lua_State* L) {
     add_function(L, "on_counter", l_on_counter);
     add_function(L, "on_skill", l_on_skill);
     add_function(L, "on_staff_exp", l_on_staff_exp);
+    add_function(L, "on_action_exp", l_on_action_exp);
+    add_function(L, "on_proc", l_on_proc);
 }
 } // namespace fe10::luau
 
@@ -190,5 +233,33 @@ int fe10_scripts_staff_exp(void* unit, void* target, int exp) {
                 });
             });
     return exp;
+}
+
+int fe10_scripts_action_exp(void* unit, int base, int exp) {
+    if (!gActionHandlers || std::this_thread::get_id() != gThread) return exp;
+    const int n = fe10_fe_unit_number(unit); // a Battle BU or a map unit
+    for (auto& vm : gVms)
+        if (vm->L && !hook_list(*vm, &actionKey).empty())
+            guarded(*vm, [&] {
+                run_value_hook(*vm, hook_list(*vm, &actionKey), "exp", br::exp_lo, br::exp_hi, exp, [&](lua_State* L) {
+                    if (n) {
+                        lua_pushnumber(L, n);
+                        lua_setfield(L, -2, "unit");
+                    }
+                    lua_pushnumber(L, base);
+                    lua_setfield(L, -2, "base");
+                });
+            });
+    return exp;
+}
+
+int fe10_scripts_proc(void* battle, void* unit, void* skill, int rate, int proc) {
+    if (!gProcHandlers || std::this_thread::get_id() != gThread) return proc;
+    const char* sid = static_cast<const char*>(skill);
+    if (!sid || strncmp(sid, "SID_", 4) != 0) return proc;
+    for (auto& vm : gVms)
+        if (vm->L && !hook_list(*vm, &procKey).empty())
+            guarded(*vm, [&] { run_procs(*vm, battle, unit, sid, rate, proc); });
+    return proc;
 }
 } // extern "C"

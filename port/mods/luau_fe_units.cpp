@@ -3,6 +3,8 @@
 #include "luau_internal.hpp"
 #include "fe_units_logic.hpp"
 
+#include <mutex>
+
 namespace fe10::luau {
 namespace {
 int l_units_count(lua_State* L) {
@@ -328,7 +330,70 @@ int l_units_remove(lua_State* L) {
     if (result != FE10_OK) raise(L, result, "units.remove");
     return 0;
 }
+
+/* ---- on_side ---- */
+const char sideKey = 0;
+std::atomic<unsigned> gSideHandlers;
+
+int l_units_on_side(lua_State* L) {
+    add_callback(L, hook_list(*vm_of(L), &sideKey));
+    ++gSideHandlers;
+    return 0;
+}
+
+// Moves between lists since the last update: one entry per unit, its first `from` and last `to`.
+struct SideMove {
+    int unit, from, to;
+    bool dead;
+    std::string pid; // when the unit left, for a slot that is free again at the update
+};
+std::mutex gSideLock;
+std::vector<SideMove> gSideMoves;
 } // namespace
+
+// Called each update (fe10_scripts_frame), so a handler may use every service.
+void poll_sides() {
+    if (!gSideHandlers) return;
+    std::vector<SideMove> moves;
+    {
+        std::lock_guard<std::mutex> hold(gSideLock);
+        moves.swap(gSideMoves);
+    }
+    for (SideMove& m : moves) {
+        if (const char* now = fe10_fe_unit_pid(m.unit)) m.pid = now;
+        if (m.from == m.to || m.pid.empty()) continue;
+        for (auto& vm : gVms)
+            if (vm->L && !hook_list(*vm, &sideKey).empty())
+                guarded(*vm, [&] {
+                    run_with(*vm, hook_list(*vm, &sideKey), [&](lua_State* L) {
+                        lua_createtable(L, 0, 5);
+                        const std::pair<const char*, int> numbers[] = {{"unit", m.unit}, {"from", m.from}, {"to", m.to}};
+                        for (const auto& n : numbers) {
+                            lua_pushnumber(L, n.second);
+                            lua_setfield(L, -2, n.first);
+                        }
+                        lua_pushstring(L, m.pid.c_str());
+                        lua_setfield(L, -2, "pid");
+                        lua_pushboolean(L, m.dead);
+                        lua_setfield(L, -2, "dead");
+                    });
+                });
+    }
+}
+
+void queue_side(const void* unit, int from, int to, bool dead) {
+    const int n = gSideHandlers ? fe10_fe_unit_number(unit) : 0;
+    if (!n) return;
+    const char* pid = fe10_fe_unit_pid(n);
+    std::lock_guard<std::mutex> hold(gSideLock);
+    for (SideMove& m : gSideMoves)
+        if (m.unit == n) {
+            m.to = to;
+            m.dead = m.dead || dead;
+            return;
+        }
+    gSideMoves.push_back({n, from, to, dead, pid ? pid : ""});
+}
 
 // The fe10.units module, added to the modules table on top of the stack.
 void install_units(Vm& vm) {
@@ -357,6 +422,11 @@ void install_units(Vm& vm) {
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, move)) add_function(L, "move", l_units_move);
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, spawn)) add_function(L, "spawn", l_units_spawn);
     if (FE10_SERVICE_HAS(vm.units, Fe10UnitsService, remove)) add_function(L, "remove", l_units_remove);
+    add_function(L, "on_side", l_units_on_side);
     end_module(L, "fe10.units");
 }
 } // namespace fe10::luau
+
+extern "C" void fe10_scripts_unit_side(void* unit, int from, int to, int dead) {
+    fe10::luau::queue_side(unit, from, to, dead != 0);
+}

@@ -170,10 +170,11 @@ const uint8_t* triangle_rec(int index) {
     return lbl_803EC3AC + size_t(index - 1) * 4;
 }
 // BioData / BioParam are found by name in the game's block directory, as the game's own
-// biorhythm functions do. The name is a host string: refuse it if its address could be taken
-// for a Wii address (the lookup's TARGET_PC test).
+// biorhythm functions do. The name is a host string: refuse it if the lookup's TARGET_PC test
+// would take its address for a Wii address. With the window at 0 (Windows, where the program
+// itself is below 4 GB) both are the same address.
 const uint8_t* block(const char* name, size_t len) {
-    if (!skills() || (reinterpret_cast<uintptr_t>(name) >> 32) == 0) return nullptr;
+    if (!skills() || (fe10_win && reinterpret_cast<uintptr_t>(name) - 0x80000000ull < 0x80000000ull)) return nullptr;
     return space().host(fn_80077064(name), len);
 }
 const uint8_t* bio_rec(int index) {

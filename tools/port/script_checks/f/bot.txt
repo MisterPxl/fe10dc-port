@@ -1,6 +1,8 @@
 wait 100
 rngset 291 1110 1929
-wait 29000
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
 pick Wait
 settle 200
 blinkpin 1

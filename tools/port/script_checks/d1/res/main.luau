@@ -151,7 +151,12 @@ battle.on_forecast(function(e)
 	return nil
 end)
 
-host.on_shutdown(function()
+-- Once: shortly before run_lot.sh closes the window (frame 34000), or at a clean quit, which FE10_FAST
+-- does not always give.
+local reported = false
+local function report()
+	if reported then return end
+	reported = true
 	local function check(name: string, ok: boolean) log.info((ok and "PASS " or "FAIL ") .. "d1 " .. name) end
 	check("on_strikes called in battle and forecast", n.strikes_battle > 0 and n.strikes_forecast > 0)
 	check("on_follow_up called in battle and forecast", n.follow_battle > 0 and n.follow_forecast > 0)
@@ -160,4 +165,8 @@ host.on_shutdown(function()
 		checked > 0 and mismatches == 0)
 	out(string.format("totals strikes=%d/%d follow=%d/%d triangle=%d affinity=%d bio=%d forecast=%d", n.strikes_battle,
 		n.strikes_forecast, n.follow_battle, n.follow_forecast, n.triangle, n.affinity, n.bio, n.forecast))
+end
+host.on_update(function()
+	if frame == 33500 then report() end
 end)
+host.on_shutdown(report)

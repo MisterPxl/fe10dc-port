@@ -218,7 +218,7 @@ if(FE10_HOST)
               mods/ui_service.cpp
               # Fire Emblem domain services (fe_common.hpp); one file per module or lot
               # (docs/port/DOMAIN_SERVICES_PLAN.md), registered here up front so lots never edit this list
-              mods/fe_data.cpp mods/fe_data_tables.cpp mods/fe_game.cpp mods/fe_units.cpp mods/fe_map.cpp mods/fe_rng.cpp
+              mods/fe_data.cpp mods/fe_data_tables.cpp mods/fe_game.cpp mods/fe_units.cpp mods/fe_map.cpp mods/fe_deploy.cpp mods/fe_rng.cpp
               mods/fe_battle.cpp mods/fe_battle_resolve.cpp mods/fe_events.cpp mods/fe_events_base.cpp mods/fe_events_cmb.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
