@@ -1,0 +1,20 @@
+# The save after chapter 1 again: Nell, at 5 HP, uses the signal lamp, a new item that works like a Herb.
+wait 2600
+need 1 40 9000
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 120
+weaken 0 5
+unit 1
+press 0x100 4 60
+pick 0x100 Items
+wait 60
+press 0x1 4 60
+press 0x100 4 60
+shot
+press 0x100 4 300
+dump
+wait 30
+quit

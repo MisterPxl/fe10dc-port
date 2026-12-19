@@ -20,6 +20,8 @@ constexpr Model models[]{
     {"bandit", "PID_GOON", "JID_BANDIT", "IID_BRONZEAXE", "MPID_SCOUNDREL", "MJID_BANDIT"},
 };
 
+} // namespace
+
 // Text is data, never an escape into the message interpreter. The US font
 // supports ASCII. Fold common smart punctuation but refuse markup and controls.
 bool plain(string& s, bool multiline) {
@@ -56,19 +58,47 @@ std::vector<string> pages(string line) {
     }
     return result;
 }
-} // namespace
+
+string lay(const Project& p, const Chapter& c, Plan& out) {
+    if (!c.radiant || (c.radiant->map != disc_scene && c.radiant->map != flat_scene))
+        return "Choose the bmap0101 scene or a flat map in Chapter settings.";
+    out.map = disc_scene; // the slot of the prologue, also for a flat map
+    out.flat = c.radiant->map == flat_scene;
+    auto origin = c.radiant->origin;
+    if (out.flat) {
+        // The border keeps units off the edge. The disc's smallest chapter maps are about this large.
+        const int64_t w = c.map.empty() ? 0 : int64_t(c.map.front().size()) + 2*int64_t(origin.x);
+        const int64_t h = int64_t(c.map.size()) + 2*int64_t(origin.y);
+        if (c.map.empty() || origin.x < 1 || origin.y < 1 || w < 18 || h < 14 || w > 64 || h > 64)
+            return "A flat map with its margins needs 18 x 14 to 64 x 64 tiles. Check the margins.";
+        out.margin = origin;
+        out.width = int(w);
+        out.height = int(h);
+    } else if (origin.x < 0 || origin.y < 0 || c.map.empty() ||
+        size_t(origin.x) + c.map.front().size() > scene_width || size_t(origin.y) + c.map.size() > scene_height)
+        return "The chapter footprint must fit in the 32 x 30 scene. Check its origin.";
+    auto absolute = [&](Tile pos) { return Tile{pos.x + origin.x, pos.y + origin.y}; };
+    for (size_t y = 0; y < c.map.size(); ++y) {
+        for (size_t x = 0; x < c.map[y].size(); ++x) {
+            auto kind = find_id(p.terrain, c.map[y][x]);
+            if (kind < 0) return "Choose a terrain for every tile.";
+            const auto& t = p.terrain[kind];
+            if (t.radiant.empty() && !out.flat) continue; // keep the scene's own
+            auto preset = std::find_if(std::begin(grounds), std::end(grounds),
+                                       [&](auto& e) { return (t.radiant.empty() ? "plain" : t.radiant) == e.key; });
+            if (preset == std::end(grounds)) return "Choose an RD preset for " + t.name + " in Terrain.";
+            out.terrain.push_back({absolute({int(x), int(y)}), preset->name});
+        }
+    }
+    return {};
+}
 
 string plan(const Project& p, int index, Plan& out) {
     out = {};
     if (index < 0 || size_t(index) >= p.chapters.size()) return "Select a chapter.";
     const auto& c = p.chapters[index];
-    if (!c.radiant || c.radiant->map != "bmap0101")
-        return "Choose the bmap0101 scene in Chapter settings.";
-    out.map = c.radiant->map;
-    auto origin = c.radiant->origin;
-    if (origin.x < 0 || origin.y < 0 || c.map.empty() ||
-        size_t(origin.x) + c.map.front().size() > 32 || size_t(origin.y) + c.map.size() > 30)
-        return "The chapter footprint must fit in the 32 x 30 scene. Check its origin.";
+    if (auto why = lay(p, c, out); !why.empty()) return why;
+    const auto origin = c.radiant->origin;
     auto absolute = [&](Tile pos) { return Tile{pos.x + origin.x, pos.y + origin.y}; };
     if (c.units.size() > 32) return "The RD preview supports up to 32 deployments.";
     int players = 0;

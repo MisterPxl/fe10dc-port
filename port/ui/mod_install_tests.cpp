@@ -1,4 +1,5 @@
 #include "mod_install.hpp"
+#include "package.hpp"
 
 #include "fe10/mods.h"
 
@@ -19,6 +20,9 @@ using fe10::ui::installModPackage;
 
 static std::string modsDir;
 extern "C" const char* fe10_mods_dir() { return modsDir.c_str(); }
+// The campaigns go to <user dir>/campaigns.
+static std::string userDir;
+extern "C" const char* fe10_user_dir() { return userDir.c_str(); }
 
 #define CHECK(condition) do { if (!(condition)) { \
     std::fprintf(stderr, "Mod install test failed on line %d: %s\n", __LINE__, #condition); \
@@ -380,8 +384,56 @@ static bool testJsonManifest(const fs::path& sandbox) {
     CHECK(read(mods / "bad/files/v4.bin") == "v4" && !fs::exists(mods / "bad/files/v2.bin"));
 
     CHECK(makeZip(bad, {{"readme", "neither manifest"}}));
-    CHECK(installMod(pathArgument(bad)) == "The package must contain a mod.json or mod.ini file at its mod root.");
+    CHECK(installMod(pathArgument(bad)) == "The package must contain a mod.json, mod.ini or campaign.json file at its root.");
     CHECK(count() == 4);
+    return true;
+}
+
+// The sample campaign (format 2), from its folder and as the ZIP an author shares.
+static bool testCampaign(const fs::path& sandbox) {
+    const fs::path sample = FE10_SAMPLE_CAMPAIGN;
+    const auto home = fs::path(userDir) / "campaigns/river-post", package = home / "package";
+    std::string error;
+    const auto source = fe10::campaign::read_package(sample, error);
+    CHECK(source && !source->files.empty());
+    const auto installed = installModPackage(pathArgument(sample), false);
+    CHECK(installed.error.empty() && installed.campaign && !installed.replaced);
+    const auto same = [&](const fe10::campaign::Package& expected) {
+        const auto now = fe10::campaign::read_package(package, error);
+        return now && now->content == expected.content;
+    };
+    CHECK(same(*source));
+    write(home / "saves.txt", "never touched");
+
+    const auto zip = sandbox / "any name.zip";
+    auto archive = [&](const std::string& extra, bool damaged) {
+        std::vector<std::string> names;
+        names.reserve(source->files.size());
+        std::vector<Entry> entries;
+        for (const auto& [name, bytes] : source->files) {
+            names.push_back("river-post/" + name);
+            entries.push_back({names.back(), bytes, 0, true});
+        }
+        if (damaged) entries.back().badCrc = true;
+        if (!extra.empty()) entries.push_back({extra, "x"});
+        return makeZip(zip, entries);
+    };
+    // Refused packages leave the installed one alone, replace or not.
+    for (auto [extra, damaged] : {std::pair{"river-post/FE10Data.cms", false}, std::pair{"", true}}) {
+        CHECK(archive(extra, damaged));
+        const auto refused = installModPackage(pathArgument(zip), true);
+        CHECK(!refused.error.empty() && !refused.replaced && same(*source));
+    }
+    CHECK(archive("", false));
+    const auto again = installModPackage(pathArgument(zip), false);
+    CHECK(again.campaign && again.existing == "The River Post" && same(*source));
+    write(package / "stale.txt", "from the old version");
+    CHECK(!same(*source));
+    CHECK(installModPackage(pathArgument(zip), true).replaced && same(*source));
+    CHECK(read(home / "saves.txt") == "never touched");
+    for (const auto& item : fs::directory_iterator(home)) // no staging folder left behind
+        CHECK(item.path().filename() == "package" || item.path().filename() == "saves.txt");
+    CHECK(!fs::exists(fs::path(modsDir) / "river-post"));
     return true;
 }
 
@@ -394,6 +446,10 @@ int main() {
     if (ok) {
         modsDir = (sandbox / "json-mods").string();
         ok = testJsonManifest(sandbox);
+    }
+    if (ok) {
+        userDir = (sandbox / "User Dir").string();
+        ok = testCampaign(sandbox);
     }
     fs::remove_all(sandbox);
     if (!ok) return 1;

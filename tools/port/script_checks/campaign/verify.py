@@ -1,0 +1,157 @@
+"""Reads the files of fe10_campaign_build again with the readers of tools/formats and compares them with
+the campaign and with the disc. Shares no code with the builder.
+usage: verify.py CAMPAIGN DISC_FILES BUILT_FILES"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'formats'))
+import cmb
+import dispos
+import fe10data
+import lz10
+import mapdata
+from isbin import ISBin
+from pack import unpack
+
+source, disc, built = sys.argv[1:4]
+failed = 0
+
+
+def check(name, ok):
+    global failed
+    failed += not ok
+    print('%s %s' % ('PASS' if ok else 'FAIL', name))
+
+
+def load(name):
+    with open(os.path.join(source, name), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def data(root, path):
+    with open(os.path.join(root, *path.split('/')), 'rb') as f:
+        return f.read()
+
+
+def texts(raw):
+    b = ISBin(raw)
+    out = {}
+    for at, name in b.label_raw:
+        assert at % 4 == 0, name  # the game reads texts from 4-byte boundaries
+        out[name.decode('shift_jis')] = b.data[at:b.data.index(b'\0', at)]
+    return out
+
+
+campaign, db = load('campaign.json'), load('database.json')
+chapters = [load('chapters/%s.json' % c) for c in campaign['chapters']]
+by_id = {t: {r['id']: r for r in db[t]} for t in db}
+old, new = (fe10data.load(os.path.join(root, 'FE10Data.cms')) for root in (disc, built))
+
+# Records: the disc's own come first and stay as they were, offsets aside.
+clean = lambda r: {k: v for k, v in r.items() if k not in ('offset', 'index')}
+tables = {}
+for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters', 'pid', fe10data.parse_persons),
+                          ('items', 'iid', fe10data.parse_items)):
+    a, b = [[clean(r) for r in parse(d)] for d in (old, new)]
+    check('%s of the disc unchanged, %d added' % (table, len(db[table])), b[:len(a)] == a and len(b) == len(a) + len(db[table]))
+    tables[table] = {r[key]: r for r in b}
+    for r in db[table]:
+        base, made = dict(tables[table][r['base']]), tables[table][key.upper() + '_' + r['id']]
+        want = {key: made[key], 'name_msg': 'M%s_%s' % (key.upper(), r['id'])}
+        if table == 'classes':
+            want['move'] = r['move']
+        elif table == 'items':
+            want['uses'] = r['uses']
+        else:
+            job = tables['classes']['JID_' + r['class']]
+            want.update(help_msg='MNPID_' + r['id'], job='JID_' + r['class'],
+                        skills=[s for s in base['skills'] if s != 'SID_HERO'],
+                        bases=dict(base['bases'], hp=r['hp'] - job['bases']['hp']))
+        check('%s: a copy of %s with its own values' % (r['id'], r['base']), made == dict(base, **want))
+
+rest = [fe10data.parse_skills, fe10data.parse_game_data]
+check('other tables unchanged', all(json.dumps(p(old), default=str) == json.dumps(p(new), default=str) for p in rest))
+before, after = fe10data.parse_chapters(old), fe10data.parse_chapters(new)
+count = len(chapters)
+check('chapter records outside the campaign unchanged',
+      [clean(r) for r in before[:1] + before[count + 1:]] == [clean(r) for r in after[:1] + after[count + 1:]])
+common, common_old = texts(data(built, 'Mess/e_common.m')), texts(data(disc, 'Mess/e_common.m'))
+slots = [r['cid'] for r in before[1:count + 1]]
+titles = {'MCT' + s[1:] + t for s in slots for t in ('', '_0', '_1', '_2')}
+check('messages of the disc unchanged, except the titles', all(common[k] == v for k, v in common_old.items() if k not in titles))
+check('names', all(common['M%sID_%s' % (p, r['id'])].decode() == r['name']
+                   for t, p in (('classes', 'J'), ('characters', 'P'), ('items', 'I')) for r in db[t]))
+
+start = lambda root: cmb.Script(data(root, 'Scripts/startup.cmb'))
+listing = lambda s: [(f.name, f.kind, f.argc, f.index, '\n'.join(s.pseudo(f))) for f in s.functions]
+if campaign.get('flags'):
+    a, b = listing(start(disc)), listing(start(built))
+    index = next(i for i, f in enumerate(a) if f[0] == 'RegistGlobalFlags')
+    flags = ''.join('    global("C_%s");\n' % f for f in campaign['flags'])
+    body = a[index][4].replace('    return 0;', flags + '    return 0;')
+    check('startup script: only the flags added, at the end',
+          a[:index] + [a[index][:4] + (body,)] + a[index + 1:] == b)
+
+person = lambda u: by_id['characters'][u['character']]
+for n, (cid, ch) in enumerate(zip(slots, chapters)):
+    r = after[n + 1]
+    unit = {u['id']: u for u in ch['units']}
+    leader = 'PID_' + unit[ch['defeat']['unit']]['character']
+    goal = {'win': ['MW_' + campaign['chapters'][n]], 'lose': ['ML_' + campaign['chapters'][n]]}
+    same = ('unk_88', 'unk_89', 'unk_8a', 'unk_8c', 'weather', 'battle_bg', 'base_room')
+    check(cid + ': chapter record', r['cid'] == r['script'] == r['message_file'] == cid and r['chapter_no'] == n + 1 and
+          r['map'] == before[n + 1]['map'] and r['leader'] == leader and r['conditions'] == [goal] * 3 and
+          all(r[k] == before[1][k] for k in same))
+    check(cid + ': titles', common['MCT%s_2' % cid[1:]].decode() == ch['name'])
+    place, (ox, oy) = r['map'], (ch['radiant']['x'], ch['radiant']['y'])
+
+    m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
+    grid, rows = m.terrain_grid(), ch['map']
+    w, h = len(rows[0]), len(rows)
+    looks = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼'}
+    flat = ch['radiant']['map'] == 'flat'
+    size = (w + 2 * ox, h + 2 * oy) if flat else (32, 30)
+    inside = lambda x, y: ox <= x < ox + w and oy <= y < oy + h
+    ground = lambda x, y: looks.get(by_id['terrain'][rows[y - oy][x - ox]].get('radiant', 'plain' if flat else None))
+    disc_map = None if flat else mapdata.open_file(os.path.join(disc, 'zmap', 'bmap0101', 'map.cmp')).terrain_grid()
+    wanted = [[(inside(x, y) and ground(x, y)) or ('進入禁止' if flat else disc_map[y][x]) for x in range(size[0])]
+              for y in range(size[1])]
+    check('%s: map %s, %d x %d' % ((cid, place) + size), m.prefix == place and grid == wanted)
+
+    for rank in 'nh':
+        groups = dispos.parse(os.path.join(built, 'zmap', place, 'dispos_%s.bin' % rank))['groups']
+        want = {}
+        for u in ch['units']:
+            g = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
+            kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
+            kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
+            who = 'PID_' + u['character'] if 'character' in u else None
+            want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
+                ((u['x'] + ox, u['y'] + oy), kind, who, ['IID_' + i for i in u.get('items', [])]))
+        got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'])
+                           for u in g['units']] for g in groups}
+        check('%s: units, rank %s' % (cid, rank), {k: sorted(map(str, v)) for k, v in want.items()} ==
+              {k: sorted(map(str, v)) for k, v in got.items()} and
+              all(tables['classes'].get(u['jid']) for g in groups for u in g['units']))
+
+    s = cmb.Script(data(built, 'Scripts/%s.cmb' % cid))
+    code = cmb.listing(s)
+    win = ch['victory']
+    at = '%s, %s' % (win['x'] + ox, win['y'] + oy) if 'x' in win else ''
+    event = {'rout': 'event[after_action', 'seize': 'event[location %s, 13, ""]' % at,
+             'arrive': 'event[location %s, 42, ""]' % at}[win['kind']]
+    number = int(code.rsplit('BMSetChapter(', 1)[1].split(')')[0], 0)
+    check(cid + ': script', event in code and 'event[unit_defeat "%s"]' % leader in code and
+          number == (54 if n + 1 == count else n + 1) and all('set("C_%s")' % f in code for f in win.get('set', [])))
+    lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
+    shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
+                     for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END')
+    plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
+    wanted = ' '.join(by_id['characters'][e['speaker']]['name'] + ': ' + e['text'] for e in ch.get('events', []))
+    check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
+          all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
+
+end = cmb.Script(data(built, 'Scripts/CFINAL.cmb'))
+check('ending', [f.name for f in end.functions] == ['Startup', 'BeforeEpilogue', 'AfterEpilogue', 'GrandFinale'])
+sys.exit(failed != 0)

@@ -1,35 +1,14 @@
 // Narrow writers for the preview. Layouts: docs/formats/maps_events.md,
 // docs/formats/text.md and tools/formats/{isbin,cmb,dispos}.py.
 #include "radiant.hpp"
+#include "bytes.hpp"
+#include "script.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstring>
 
 namespace fe10::editor::rd {
-namespace {
-uint32_t be(const Bytes& b, size_t i) {
-    return uint32_t(b[i]) << 24 | uint32_t(b[i+1]) << 16 | uint32_t(b[i+2]) << 8 | b[i+3];
-}
-void set_be(Bytes& b, size_t i, uint32_t n) {
-    for (int j = 0; j < 4; ++j) b[i+j] = uint8_t(n >> (24 - 8*j));
-}
-void set_le(Bytes& b, size_t i, uint32_t n) {
-    for (int j = 0; j < 4; ++j) b[i+j] = uint8_t(n >> (8*j));
-}
-size_t push(Bytes& b, const string& s) {
-    size_t i = b.size();
-    b.insert(b.end(), s.begin(), s.end());
-    b.push_back(0);
-    return i;
-}
-void align(Bytes& b) { while (b.size() % 4) b.push_back(0); }
-void word(Bytes& b, uint32_t n) {
-    auto i = b.size();
-    b.resize(i + 4);
-    set_be(b, i, n);
-}
-
 Bytes container(const Bytes& data, const Bytes& pointers, const Bytes& labels, const Bytes& names) {
     Bytes b(32);
     set_be(b, 4, data.size());
@@ -41,6 +20,7 @@ Bytes container(const Bytes& data, const Bytes& pointers, const Bytes& labels, c
     return b;
 }
 
+namespace {
 Bytes dispos(const Plan& p, const string& rank) {
     Bytes data, pointers, labels, names;
     std::map<size_t, string> refs;
@@ -79,118 +59,52 @@ Bytes dispos(const Plan& p, const string& rank) {
     return container(data, pointers, labels, names);
 }
 
-// CMB headers and offset tables are little endian. VM operands are big endian.
-// The instruction set below covers just the startup and after-action hooks.
-// Labels and function names come from this compiler, never from project text.
-class Script {
-    Bytes strings, code;
-    struct Function { string name; uint8_t kind; Bytes body; };
-    std::vector<Function> functions;
-
-    void operand(uint8_t opcode, size_t number) {
-        code.insert(code.end(), {opcode, uint8_t(number >> 8), uint8_t(number)});
-    }
-    void arg(const string& s) { operand(0x1d, push(strings, s)); }
-    void arg(int n) { operand(0x1a, n); }
-    template<class... Args> void value(const char* name, Args... args) {
-        (arg(args), ...);
-        operand(0x38, push(strings, name));
-        code.push_back(sizeof...(args));
-    }
-    template<class... Args> void call(const char* name, Args... args) {
-        value(name, args...);
-        code.push_back(0x20);
-    }
-    void speak(const Plan& p, const char* trigger) {
+// The startup and after-action hooks of the preview. Never project text as a name.
+Bytes preview_script(const Plan& p) {
+    Script s;
+    auto speak = [&](const char* trigger) {
         auto i = p.cues.find(trigger);
-        if (i != p.cues.end()) for (auto& label : i->second) call("TalkEvent", label);
-    }
-    void finish(string name, uint8_t kind = 0) {
-        code.push_back(0x45); // return 0
-        functions.push_back({std::move(name), kind, {}});
-        code.swap(functions.back().body);
-    }
-    size_t skip_if_true() {
-        auto pc = code.size() + 1;
-        operand(0x3b, 0);
-        return pc;
-    }
-    void here(size_t pc) {
-        auto delta = code.size() - pc;
-        code[pc] = uint8_t(delta >> 8);
-        code[pc+1] = uint8_t(delta);
-    }
-    Bytes assemble() {
-        align(strings);
-        Bytes b(44);
-        std::memcpy(b.data(), "cmb\0C0101.cmb", 13);
-        set_le(b, 24, 0x20061024);
-        set_le(b, 36, b.size());
-        b.insert(b.end(), strings.begin(), strings.end());
-        const auto start = b.size();
-        set_le(b, 40, start);
-        b.resize(start + 4 * (functions.size()+1));
-        for (size_t i = 0; i < functions.size(); ++i) {
-            auto& f = functions[i];
-            auto h = b.size();
-            set_le(b, start+4*i, h);
-            b.resize(h+20);
-            if (!f.name.empty()) {
-                set_le(b, h, h+20);
-                push(b, f.name);
-                align(b);
-            }
-            set_le(b, h+4, b.size());
-            b[h+12] = f.kind;
-            b[h+16] = uint8_t(i);
-            b.insert(b.end(), f.body.begin(), f.body.end());
-            align(b);
-        }
-        return b;
-    }
-public:
-    Bytes build(const Plan& p) {
-        const auto& hero = *std::find_if(p.units.begin(), p.units.end(),
-                                        [](auto& u) { return u.player; });
-        finish("Startup");
-        call("BlackOut");
-        call("MapLoad", p.map);
-        call("InstantDisposRank", p.map + "_teki");
-        call("InstantDisposRank", p.map + "_mikata");
-        call("UnitFocusByPID_Wait", hero.pid);
-        call("FadeIn", 100);
-        call("FadeWait");
-        speak(p, "start");
-        call("MapInfoShow");
-        finish("Opening0");
+        if (i != p.cues.end()) for (auto& label : i->second) s.call("TalkEvent", label);
+    };
+    const auto& hero = *std::find_if(p.units.begin(), p.units.end(), [](auto& u) { return u.player; });
+    s.finish("Startup");
+    s.call("BlackOut");
+    s.call("MapLoad", p.map);
+    s.call("InstantDisposRank", p.map + "_teki");
+    s.call("InstantDisposRank", p.map + "_mikata");
+    s.call("UnitFocusByPID_Wait", hero.pid);
+    s.call("FadeIn", 100);
+    s.call("FadeWait");
+    speak("start");
+    s.call("MapInfoShow");
+    s.finish("Opening0");
 
-        // One player. ForceUnitGetByPID returns its live slot, or zero once
-        // lost. Check defeat first. The host observes the top-level return
-        // after any native dialogue has completed. No retail chapter transition.
-        value("ForceUnitGetByPID", 0, hero.pid);
-        auto alive = skip_if_true();
-        speak(p, "defeat");
-        arg(2);
-        code.push_back(0x39);
-        here(alive);
-        if (p.goal) {
-            value("ForceUnitGetByPID", 0, hero.pid);
-            value("UnitGetByPos", p.goal->x, p.goal->y);
-            code.push_back(0x30); // different slots
-        } else value("ForceGetCount", 1);
-        auto playing = skip_if_true();
-        speak(p, "victory");
-        code.push_back(0x46); // return 1
-        here(playing);
-        finish("", 7); // after_action
-        return assemble();
-    }
-};
+    // One player. ForceUnitGetByPID returns its live slot, or zero once
+    // lost. Check defeat first. The host observes the top-level return
+    // after any native dialogue has completed. No retail chapter transition.
+    s.value("ForceUnitGetByPID", 0, hero.pid);
+    auto alive = s.skip_if_true();
+    speak("defeat");
+    s.arg(2);
+    s.op(0x39);
+    s.here(alive);
+    if (p.goal) {
+        s.value("ForceUnitGetByPID", 0, hero.pid);
+        s.value("UnitGetByPos", p.goal->x, p.goal->y);
+        s.op(0x30); // different slots
+    } else s.value("ForceGetCount", 1);
+    auto playing = s.skip_if_true();
+    speak("victory");
+    s.op(0x46); // return 1
+    s.here(playing);
+    s.finish("", AfterAction);
+    return s.assemble("C0101.cmb");
+}
 } // namespace
 
 Files compile(const Plan& plan) {
     Files result;
-    result["Scripts/C0101.cmb"] = Script{}.build(plan);
+    result["Scripts/C0101.cmb"] = preview_script(plan);
     for (auto rank : {"n", "h"})
         result["zmap/" + plan.map + "/dispos_" + rank + ".bin"] = dispos(plan, rank);
     return result;

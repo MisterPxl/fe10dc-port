@@ -368,7 +368,7 @@ Unit (0x68 bytes):
 | off | type | meaning | conf |
 |---|---|---|---|
 | 0x00 | u16 | serial, unique in the file (c: 2000+, n: 4000+, h: 6000+) | V |
-| 0x02 | u16 | flags. The loader tests 0x0008 and 0x0800. Players usually have 0x0440 or 0x184C, enemies 0x0049 | C |
+| 0x02 | u16 | flags. See "Who stands on a player's record" below. Enemies usually have 0x0049 | C |
 | 0x04 | ptr | PID_* | V |
 | 0x08 | ptr | JID_* | V |
 | 0x0C | u8,u8 | start x, y | V |
@@ -386,6 +386,19 @@ Unit (0x68 bytes):
 | 0x24 | ptr[7] | items IID_* (`/D` suffix = droppable) | V |
 | 0x40 | ptr[5] | skills SID_* (`SID_FIXEDBEAST`, `SID_BOSS`, …) | V |
 | 0x54 | ptr[5] | AI: attack sequence, move sequence, heal sequence, movement type `MTYPE_*`, last sequence (null becomes `SEQ_SAFETYMOVE`) | C |
+
+**Who stands on a player's record [C]** (`fn_8010B964.cpp`, `fn_8010C200`; played in `script_checks/progress/`):
+
+| Flags | Disc use | Effect |
+|---|---|---|
+| 8 | 0x48, 0x1848, 0x184C | **joins**: the unit is made if its PID does not exist yet |
+| 0x800 | 0x1C40, 0x1C44, 0x1848 | **forced**: this unit of the army stands here. `SID_HERO` has the same effect |
+| neither | 0x440 | **a free place**: the first living unit of the army that is not on the map yet takes it, whatever PID the record has |
+| 4 | 0x184C, 0x1C44 | marks the leader (unit flag 0x100, `fn_8011E048`) |
+
+A record of a dead unit becomes a free place, even with 8 and 0x800: nobody comes back to life. A unit without a record stays in the
+army, and a later group can bring it (flags 0x1C40). An unforced record does not create anyone: a first chapter
+where everybody has 0x440 starts with no unit. In a save, force 0 is on the map, 5 in the army, 6 dead.
 
 ---
 
@@ -459,7 +472,7 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 1 | flag_set | flag (fires when the flag is set, for example `gf_complete`) | C |
 | 3 | turn | turn_min, turn_max (0 = any), phase (−1 = any; compared to `lbl_803CAB38[0x11]`, turn = `+0x12`) | C |
 | 4 | area | x0, y0, x1, y1 (≤0 = measured from the far edge), army (−1 = any), flag/cond | C |
-| 5 | location | x, y, command/type id, flag/cond (villages, chests, doors, escape points) | C/G |
+| 5 | location | x, y, command id (below), flag/cond | C |
 | 6 | turn_end | same as 3, different hook | C/G |
 | 7 | after_action | none. Win/lose checks run after actions | G |
 | 8 | talk | pid_a, pid_b, int, flag/cond (Talk command) | C/G |
@@ -487,6 +500,27 @@ trigger is checked at every phase start, so C0101's turn 1 events matched again 
 tutorial map that turn 3 opens; they did not run, which fits C0101 being suspended while T01.cmb
 runs (not checked by reading the magic at that moment). Observed with the fe10.events
 on_trigger hook (docs/port/SCRIPTING.md), Rev 0.
+
+**Command ids of kind 5 [C].** The unit menu shows an entry when a kind 5 function has the unit's tile and the id, and its
+flag is not set. Choosing the entry runs the function; choosing Wait does not.
+
+| id | Menu entry | Who | Hidden while this flag is set | Seen in the game |
+|---|---|---|---|---|
+| 9 | Visit (`fn_800515B8`) | any unit | `訪問隠す` | no |
+| 11, 12 | door, chest (`fn_80172B18`) | depends on the key or skill, not traced | – | no |
+| **13** | **Seize** (`fn_80051C40`) | a unit with the skill **`SID_HERO`** | `制圧隠す` | yes |
+| 14 | Escape (`fn_800517E8`) | any unit | `離脱隠す` | entry only |
+| 42 | Arrive (`fn_80051A14`) | **the function itself decides** | `到達隠す` | yes |
+
+- `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
+  `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
+- For 42 the game first runs the function with `Check()` true (`fn_800A0D20`): it must return 1 to show the entry. C0103 compares
+  `MindGetMe()` with Laura there. Without the `Check()` branch the entry never shows. The game asks nothing for 9, 13 and 14.
+- Seize and Arrive ask "... and clear map?" with No selected. The event body then only does `set("gf_complete")`.
+- The goal shown on screen is separate: `BMSetWinTerm(0, "MW_制圧")`, or the chapter's record.
+- Ids 38, 45, 55, 58 and 59 also exist on the disc; they were not traced.
+
+Evidence: the code, and `tools/port/script_checks/seize/check.sh` (9 of 9, Windows x64, Rev 1, 2026-12-19).
 
 ### 4.3 VM and opcodes **[V]**
 
@@ -567,6 +601,53 @@ The pseudo-C listing comes from a symbolic stack. Arguments are named `aN`, loca
 Control flow stays as `if (...) goto loc_XXXX`.
 
 ---
+
+### 4.4 How chapters follow each other
+
+Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev 1,
+`tools/port/script_checks/chapters/check.sh`, 9 of 9). The game controller (`lbl_803832E0`) runs one chapter like this:
+
+1. Loads `Scripts/<script>.cmb` of the current `ChapterData` record (`fn_80044654`), then runs `Startup` and
+   `Opening0`.
+2. If the script has a function `Opening1`, opens the **base**, then runs `Opening1`. Without it, no base. The record does not
+   decide this. Played with a base before `C0105`.
+3. If it has `Opening2`, opens the **preparations**, then runs `Opening2`. Read in the code only.
+4. The map. A script ends it with `set("gf_complete")`; the event of kind 1 on that flag then runs (those of the disc fade out, call
+   `AllUnitEscape`, `UnitResetStatusWholeForce(5)`, `MapFree`). `set("gf_gameover")` gives Game Over, then the title
+   (seen with the flag set by the bot, not after a real defeat).
+5. `fn_80067EE8` picks the next chapter: **the current number + 1**. It skips optional records (byte 0x8D not zero) not
+   meant for the current difficulty. Then the save screen, and back to 1.
+
+- **Choosing another chapter.** `BMSetChapter(n - 1)` at the end of the `gf_complete` event leads to chapter `n`.
+  Played: 2 to 5, and 5 to 55. No hook in the host is needed. On the disc only the tutorials use this command.
+- **The ending** starts when the next record is named `CFINAL` (number 55, `fn_8009C47C`). Its functions `BeforeEpilogue`,
+  `AfterEpilogue` and `GrandFinale` may be empty. The epitaphs come from `FE10Epilogue.bin`;
+  then the screen that saves the clear data.
+  - **`FE10Epilogue.bin`**, label `EPILOGUE_DATA`: a count (72 on the disc), then records of 0x2C bytes in the order of the screen. Pointers to
+    the person (+0x00) and to the names of three messages: `MEP_ALIVE_...` (+0x04), `MEP_PARTY_COMMON` (+0x08), `MEP_DEAD_COMMON` (+0x0C). Then pairs
+    of another person and another message (Micaiah has one for Pelleas at +0x18). The byte at +0x28 (`fn_8026FD98`) was not studied, nor when
+    the last two messages are used. The texts and the epithets (`MNPID_...`) are in `Mess/e_epilogue.m`.
+  - **If nobody in the table is in the game, the ending crashes** (null text in `fn_8026FE48`). New characters need their own table.
+- **The army** carries over by itself: a `dispos` record places the existing unit (flags: 3.2). Level, EXP, items,
+  skills, the convoy, the gold and the dead are kept, also through a save in the base and a Battle Save.
+- **Flags** are 128 bits with a name each, and they are saved by **position**, without the name.
+  - **The game keeps a pointer to the name**, not a copy. Register lasting flags from `startup.cmb`, which stays loaded.
+  - **With no free position, a registration fails without a message.** With 101 flags more than the disc, `gf_complete` had no
+    position left: no chapter could be won. 100 worked with a small script; the campaign format stops at 96.
+  - `global("G_...")` takes the first free position. The flag lives for the whole game and the saves. The disc registers its own in
+    `RegistGlobalFlags` of `startup.cmb` (positions 8 to 26; no script of the disc uses `G_reserve_for_talk0`). Add new ones after
+    them, and never reorder them between two versions of a campaign.
+  - `regist("...")`, in the `Startup` of a chapter, takes positions from the end. The flag lives for that chapter, Battle Save included.
+  - `set` on a name that was not registered does nothing, without a message.
+- **The map's name is inside `map.bin`**, in its labels (`bmap0101:...`). Under another file name the map loads empty (8 x 8, black) until
+  these are changed too.
+- **Titles.** The save screen uses the messages `MCT0102_0` (part, a short field: a long text runs into the next one), `_1` (number) and `_2` (name). The card shown by
+  `ChapterTitle` is a picture (`window/title/<language>ch<number>.cms`): a campaign brings its own or leaves the command out.
+- **Still from the record:** the conditions on screen, music, weather, battle background, base room and party. With our scripts
+  alone, `C0102` still shows "Defeat boss".
+- **A copied record works.** Bytes 0x14 to 0xB3 of record 1 copied over records 2 to 54 gave 54 chapters in one session. Each record
+  keeps its own ID, name, map and script (+0x00 to +0x0C). Set in each copy: message file (+0x10), goals (+0x24: three difficulties of
+  0x20 bytes, victory text at +0, defeat text at +0x0C), number (+0x84) and leader (+0xA4). Writer: `port/editor/records.cpp`.
 
 ## 5. Brief: other files
 

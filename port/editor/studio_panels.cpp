@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "radiant.hpp"
 
 namespace fe10::editor {
 using namespace ui;
@@ -137,7 +138,7 @@ void Studio::map_properties() {
         PopID();
     }
     rule();
-    wrap("Planning layer only. RD uses the terrain of its 3D scene.",faint);
+    wrap("RD uses the rules of a terrain's preset. The 3D scene keeps its look.",faint);
     if (paint) {
         if (button("fill","Fill map",Icon::Grid,-1,Look::Normal,"Replace all terrain in this chapter")) {
             doc.before_change();
@@ -235,17 +236,34 @@ void Studio::chapter_properties() {
     reference("Defeat if lost",c.lose_if_lost,players);
     rule();
     section("RADIANT DAWN");
-    if (c.radiant && c.radiant->map == "bmap0101") {
+    const bool flat = c.radiant && c.radiant->map == rd::flat_scene;
+    if (flat) {
+        auto& margin = c.radiant->origin;
+        caption("Flat map   /   "+to_string(int64_t(c.map.front().size())+2*int64_t(margin.x))+" × "+
+                to_string(int64_t(c.map.size())+2*int64_t(margin.y)),text,bold);
+        number("Margin X",margin.x,1);
+        number("Margin Y",margin.y,1);
+    } else if (c.radiant && c.radiant->map == "bmap0101") {
         caption("bmap0101   /   32 × 30",text,bold);
         number("Scene origin X",c.radiant->origin.x,0);
         number("Scene origin Y",c.radiant->origin.y,0);
+    }
+    if (c.radiant && (flat || c.radiant->map == "bmap0101")) {
         if (button("unbind","Unlink scene",Icon::Cross,-1,Look::Flat)) {
             doc.before_change();
             c.radiant.reset();
         }
-    } else if (button("bind","Use bmap0101",Icon::Map,-1)) {
-        doc.before_change();
-        c.radiant = Scene{"bmap0101",{15,17}};
+    } else {
+        if (button("bind","Use bmap0101",Icon::Map,-1)) {
+            doc.before_change();
+            c.radiant = Scene{"bmap0101",{15,17}};
+        }
+        if (button("flat","Make a flat map",Icon::Grid,-1)) {
+            // The smallest margin of at least 1 that gives 18 x 14 tiles in all.
+            auto margin = [](size_t grid, size_t least) { return int(std::max<size_t>(1,(least+1-std::min(grid,least))/2)); };
+            doc.before_change();
+            c.radiant = Scene{rd::flat_scene,{margin(c.map.front().size(),18),margin(c.map.size(),14)}};
+        }
     }
     rule();
     section("MAP SIZE");
@@ -456,7 +474,10 @@ void Studio::database_properties() {
         break;
     case Table::Terrain:
         edit("Display name",p.terrain[record].name);
-        wrap("These labels are for layout planning. The scene supplies actual RD movement costs and geometry.",faint);
+        reference("RD terrain",p.terrain[record].radiant,
+                  {{"","Keep the scene's"},{"plain","Plain"},{"paved","Paved ground"},{"shallows","Shallows"},
+                   {"sand","Sand"},{"bushes","Bushes"},{"marsh","Marsh"}});
+        wrap("The preset supplies the native movement costs and bonuses. The 3D scene keeps its look.",faint);
         break;
     }
     rule();

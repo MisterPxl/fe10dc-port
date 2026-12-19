@@ -1,0 +1,21 @@
+# The save after chapter 1, in chapter 2: the line that needs the story flag, then Nell is brought to 1 HP
+# and the guards end the story.
+wait 2600
+need 1 40 9000
+shot
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 120
+shot
+rnglow 1
+weaken 0 1
+pick 0x800 End
+wait 1200
+shot
+press 0x100 4 300
+shot
+press 0x100 4 600
+shot
+quit

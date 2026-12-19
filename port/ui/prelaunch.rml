@@ -21,6 +21,7 @@ ${FE10_THEME}
             <div id="actions">
                 <button id="play">Play</button>
                 <button id="setup">Set up game</button>
+                <button id="campaigns">Campaigns</button>
                 <button id="settings">Settings</button>
                 <button id="mods">Mods</button>
                 <button id="quit">Quit</button>

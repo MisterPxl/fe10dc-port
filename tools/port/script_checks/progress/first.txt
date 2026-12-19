@@ -1,0 +1,62 @@
+# Chapter 1: Nolan (5) attacks with 1 HP and is killed by the counter; Edward (3, with 99 EXP: a level
+# up) kills the bandit. Then the base of chapter 2: Save, quit.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+tutno 1
+rnglow 1
+sethp 5 1
+unit 5
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 450
+shot
+press 0x100 4 100
+press 0x100 4 100
+press 0x100 4 100
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+setexp 3 99
+weaken 1 1
+unit 3
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 450
+shot
+press 0x100 4 100
+press 0x100 4 100
+rnglow 0
+wait 400
+shot
+# the save screen after the chapter: no
+press 0x200 4 300
+press 0x200 4 300
+shot
+basemenu
+shot
+basepick Save
+wait 300
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 400
+shot
+press 0x100 4 300
+log MARK saved
+quit

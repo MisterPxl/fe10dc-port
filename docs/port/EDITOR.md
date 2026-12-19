@@ -23,8 +23,10 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
 ```
 
 - **macOS** — Open `build/ci-gfx/editor/Campaign Studio.app`.
-- **Windows** — Run `build/ci-gfx/editor/fe10_editor.exe` in a single-config build.
-  Use the same architecture and build configuration for both executables.
+- **Windows** — `.\tools\windows\build.ps1 -Editor` builds both and stages the DLLs. Run
+  `build\port-gfx\fe10_editor.exe`. In the full Windows build the editor is written beside
+  `fe10_host.exe`, because Windows looks for DLLs next to the executable. Use the same
+  architecture and build configuration for both executables.
 - Pass a project directory as the first argument or drop a project folder or
   `campaign.json` into the editor. Without an argument it opens a bundled copy of
   The River Post. **Save as** protects the example and writes a new working copy.
@@ -47,8 +49,8 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
    Use undo to return to the sample placements.
 2. **Layout** shows relative coordinates. Drag a unit, choose Paint, Place or
    Goal, or use 1–4, WASD and F. Scroll to zoom, middle-drag to pan and right-click
-   to sample. Colored cells are the design grid. Editing them does not rebuild
-   terrain, collision or models in the native scene. The **Goal** inspector
+   to sample. Colored cells are the design grid. A painted terrain with an RD
+   preset changes the movement rules in the game, never the models. The **Goal** inspector
    controls the map origin, victory, defeat, dimensions and chapter order.
 3. **Dialogue** edits ordered start, victory and defeat lines. **Characters**,
    **Classes**, **Items** and **Terrain** open the shared database, including
@@ -119,7 +121,9 @@ Automatic interrupted-save recovery is pending.
 
 | Source | Current RD binding |
 |---|---|
-| Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
+| Flat map | Scene `flat` makes a flat map of the chapter's grid, with `x` and `y` as the margin on each side (1 or more; 18 × 14 to 64 × 64 tiles in all). Units and the cursor stay out of the margin. Terrain without a preset is `plain`. New projects use it. The editor writes the 3D ground and its textures itself: each terrain has its own look, and 28 tiles of dark ground surround the map for the camera. Light, fog and shader settings come from `bmap0101`. |
+| Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both River Post chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
+| Terrain | A terrain entry's optional `radiant` preset gives its painted tiles the rules of an FE10 terrain: `plain`, `paved`, `shallows`, `sand`, `bushes` or `marsh`. Tiles without a preset keep the scene's own. On `bmap0101` the 3D ground does not change. The host rebuilds `map.cmp` in memory and stops if the running game reads another terrain. |
 | Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. No new database slots. |
 | Classes | `myrmidon` and `bandit` use generic RD people, their existing models and equipment. 1–60 HP and 1–15 movement are further subject to RD caps. Other combat stats, skills and animations come from RD. |
 | Items | Six authored slots after preset equipment. The single `herb` binding gives the Signal lamp the native healing effect. The authored use count is applied in the session. |
@@ -144,6 +148,7 @@ the next chapter's battle, enemy phase and rout. Allow a few minutes.
 
 ```sh
 cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tests
+# Add --flat before the sample for the generated map alone (about 70 s).
 build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-gfx/fe10_host orig/RFEE01/files
 "build/ci-gfx/editor/Campaign Studio.app/Contents/MacOS/Campaign Studio" --rd-smoke
 ```

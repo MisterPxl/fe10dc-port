@@ -349,7 +349,7 @@ the offset in the in-memory struct.
 | 0xE7 | 0xec | 16 | bit-set: event flags? | inferred |
 | 0xF7 | 0x134 | 5 | unit ref (u8 unit number, 1-based, 0 = none) + 4 × u8 (`fn_8010E890`) | layout verified |
 | 0xFC | 0x13c | 5 | unit ref | layout verified |
-| 0x101 | 0x544 | 16 | 128-bit set (rev < 15 converted) | unknown |
+| 0x101 | 0x544 | 16 | 128 event flags of the scripts, bit i = position i of the name table (rev < 15 converted); names are not saved, see maps_events.md 4.4 | verified |
 | 0x111 | 0x554 | 60 × 0x10 | chapter history, see below | layout verified |
 | 0x4D1 | 0x914 | 0x18 | raw | unknown |
 | 0x4E9 | 0x954 | 1 + 2n | u8 n, then n × (u8, u8) | unknown |

@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "radiant.hpp"
 
 namespace fe10::editor {
 using namespace ui;
@@ -103,8 +104,10 @@ void Studio::scene_controls() {
     auto& f = preview.frame;
     caption("Scene",text,brand);
     if (c.radiant) {
-        caption(c.radiant->map+"   ·   Origin "+coord(c.radiant->origin),muted);
-        wrap("The 3D terrain and movement costs come from the RD scene.",faint);
+        const bool flat = c.radiant->map == rd::flat_scene;
+        caption(c.radiant->map+"   ·   "+(flat ? "Margin " : "Origin ")+coord(c.radiant->origin),muted);
+        wrap(flat ? "The ground follows your terrain presets. Terrain without a preset is plain."
+                  : "The RD scene supplies the 3D ground, and the rules of terrain without a preset.",faint);
     }
     if (preview.state == Preview::Error) {
         if (button("disc","Choose RFEE01 folder",Icon::File,-1)) requested = Picker::Disc;

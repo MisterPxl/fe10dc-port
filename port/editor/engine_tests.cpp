@@ -2,8 +2,12 @@
 // RFEE01 extract. No game data, saves or captures are produced in the tree.
 #include "session.hpp"
 #include "studio.hpp"
+#include "formats.hpp"
+#include "radiant.hpp"
 #include <SDL3/SDL.h>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 
 using namespace fe10::editor;
 using namespace ImGui;
@@ -14,13 +18,184 @@ using namespace ImGui;
     return 1; \
 } } while (false)
 
-static int run(const fs::path& sample, const fs::path& host, const fs::path& files) {
+static rd::Bytes read(const fs::path& path) {
+    std::ifstream in(path,std::ios::binary);
+    return {std::istreambuf_iterator<char>(in),{}};
+}
+
+// The disc's own scene through every reader and writer, before the game sees it.
+// With an output folder, keeps both archives there for tools/formats/mapdata.py.
+static int rebuild(const Project& plain, const Project& changed, const fs::path& files, const fs::path& out,
+                   const char* name) {
+    rd::Plan plan;
+    const auto disc = read(files / "zmap/bmap0101/map.cmp");
+    for (auto* project : {&plain,&changed}) {
+        auto first = disc, second = disc;
+        rd::Bytes before, after;
+        auto why = rd::plan(*project,0,plan);
+        if (why.empty()) why = rd::scene(first,plan);
+        if (!why.empty() || !rd::scene(second,plan).empty() || first != second || !rd::lz10_read(disc,before) || !rd::lz10_read(first,after) ||
+            (before == after) != plan.terrain.empty()) {
+            std::fprintf(stderr,"Cannot rebuild the disc scene. %s\n",why.c_str());
+            return 1;
+        }
+        if (!out.empty()) {
+            std::ofstream file(out / (project == &plain ? "plain.cmp" : name),std::ios::binary);
+            file.write(reinterpret_cast<const char*>(first.data()),std::streamsize(first.size()));
+            if (!file) return 1;
+        }
+    }
+    return 0;
+}
+
+// All terrain presets on a 16 x 12 field in an 18 x 14 map: the smallest margin, with a unit or the
+// goal in each corner.
+static Project field(const Project& sample) {
+    auto p = sample;
+    p.terrain[0].radiant = "plain";
+    p.terrain[1].radiant = "shallows";
+    p.terrain[2].radiant = "bushes";
+    for (auto key : {"paved","sand","marsh"}) p.terrain.push_back({{key,key},key});
+    auto& c = p.chapters[0];
+    c.map.assign(12,std::vector<string>(16,"bank"));
+    for (auto& row : c.map) row[8] = "ford";
+    for (auto& tile : c.map[5]) tile = "path";
+    for (int x = 2; x < 5; ++x) {
+        c.map[2][x] = c.map[3][x] = "paved";
+        c.map[7][x] = c.map[8][x] = "sand";
+        c.map[7][x+8] = c.map[8][x+8] = "marsh";
+    }
+    c.radiant = Scene{rd::flat_scene,{1,1}};
+    c.units.resize(2);
+    c.units[0].position = {0,0};
+    c.units[1].position = {15,0};
+    c.units.push_back(c.units[1]);
+    c.units[2].id = "south";
+    c.units[2].position = {0,11};
+    c.units.push_back(c.units[1]);
+    c.units[3].id = "near";
+    c.units[3].position = {2,0}; // attacks in its first phase
+    c.reach->target = {15,11};
+    return p;
+}
+
+static int run_flat(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    Session game(host,files);
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    const auto flat = field(*source);
+    if (rebuild(*source,flat,files,out,"flat.cmp")) return 1;
+    auto deadline = SDL_GetTicks()+180000;
+    std::vector<uint8_t> last;
+    auto wait_for = [&](auto condition) {
+        do {
+            game.update([&](const rd::Frame& f, const uint8_t* pixels) -> uint64_t {
+                last.assign(pixels,pixels+size_t(f.width)*f.height*4);
+                return 1;
+            });
+            SDL_Delay(3);
+            if (SDL_GetTicks() > deadline || !game.error.empty()) return false;
+        } while (!condition());
+        return true;
+    };
+    auto picture = [&](const char* name) { // PPM, next to the maps
+        if (out.empty()) return;
+        std::ofstream file(out / name,std::ios::binary);
+        file << "P6 " << game.frame.width << ' ' << game.frame.height << " 255\n";
+        for (size_t i = 0; i+3 < last.size(); i += 4) file.write(reinterpret_cast<const char*>(&last[i]),3);
+    };
+    auto settle = [&](unsigned frames) {
+        auto from = game.frame.number;
+        return wait_for([&]{ return game.frame.number >= from+frames; });
+    };
+    game.start(flat,0,false);
+    CHECK(wait_for([&]{ return game.state == Preview::Live; }) && settle(300)); // the turn banner
+    CHECK(game.frame.map_width == 18 && game.frame.map_height == 14);
+    CHECK(game.frame.units[0].x == 1 && game.frame.units[0].y == 1);
+    CHECK(game.frame.units[1].x == 16 && game.frame.units[1].y == 1);
+    CHECK(game.frame.units[2].x == 1 && game.frame.units[2].y == 12);
+    for (int y = 0; y < 14; ++y) {
+        for (int x = 0; x < 18; ++x) {
+            const bool margin = x < 1 || y < 1 || x > 16 || y > 12;
+            const bool band = y == 8 || y == 9;
+            const int want = margin ? 167 : y == 6 ? 64 : x == 9 ? 55 : (y == 3 || y == 4) && x > 2 && x < 6 ? 21 :
+                             band && x > 2 && x < 6 ? 57 : band && x > 10 && x < 14 ? 106 : 1;
+            CHECK(game.frame.terrain[x+64*y] == want);
+        }
+    }
+    picture("start.ppm");
+    // Push the cursor against each edge for longer than the field is wide.
+    struct { uint32_t button; const char* name; int x, y; } const way[]{
+        {rd::Right,"east.ppm",16,1},{rd::Down,"south.ppm",16,12},{rd::Left,"west.ppm",1,12},{rd::Up,"north.ppm",1,1}};
+    for (auto& [button,name,x,y] : way) {
+        const auto from = game.frame.number;
+        game.input(button,0);
+        CHECK(wait_for([&]{ return game.frame.number >= from+240; }));
+        game.input(0,0);
+        CHECK(settle(90));
+        CHECK(game.frame.x == x && game.frame.y == y);
+        picture(name);
+    }
+
+    auto tap = [&](uint32_t button, unsigned pause) {
+        const auto from = game.frame.number;
+        game.input(0,button);
+        return wait_for([&]{ return game.frame.number >= from+pause || game.state == Preview::Victory; });
+    };
+    // Wait in place. Two enemies cross the field, the third one fights.
+    CHECK(tap(rd::Confirm,64) && tap(rd::Confirm,130) && tap(rd::Down,35) && tap(rd::Confirm,30));
+    CHECK(wait_for([&]{ return game.frame.phase == 1; }) && settle(420));
+    picture("enemy.ppm");
+    CHECK(wait_for([&]{ return game.frame.turn == 2 && game.frame.phase == 0; }));
+    std::fprintf(stderr,"after the fight: nell %d hp, near %d hp\n",game.frame.units[0].hp,game.frame.units[3].hp);
+    CHECK(game.frame.units[0].hp < 18 || game.frame.units[3].hp < 8);
+    CHECK(game.frame.units[1].x < 16 && game.frame.units[2].y < 12 && game.frame.units[2].hp > 0);
+    CHECK(settle(60));
+    picture("turn2.ppm");
+
+    // The largest map. Walk into its far corner: the goal ends the chapter there and nowhere else.
+    auto large = flat;
+    auto& c = large.chapters[0];
+    c.map.assign(62,std::vector<string>(62,"bank"));
+    for (int i = 0; i < 62; ++i) c.map[i][i] = "paved";
+    c.units[0].position = {58,61};
+    c.units.pop_back();
+    c.reach->target = {61,61};
+    game.start(large,0,false);
+    CHECK(wait_for([&]{ return game.state == Preview::Live; }) && settle(300));
+    CHECK(game.frame.map_width == 64 && game.frame.map_height == 64);
+    CHECK(game.frame.x == 59 && game.frame.y == 62);
+    CHECK(game.frame.terrain[62+64*62] == 21 && game.frame.terrain[61+64*62] == 1 && game.frame.terrain[63+64*63] == 167);
+    CHECK(tap(rd::Confirm,64));
+    for (int i = 0; i < 3; ++i) CHECK(tap(rd::Right,20));
+    CHECK(game.frame.x == 62 && game.state == Preview::Live);
+    picture("large.ppm");
+    CHECK(tap(rd::Confirm,130) && tap(rd::Down,35)); // walk, Items -> Wait
+    CHECK(game.state == Preview::Live);
+    CHECK(tap(rd::Confirm,600) && game.state == Preview::Victory);
+
+    // A new project is playable as it is.
+    game.start(blank(),0,false);
+    CHECK(wait_for([&]{ return game.state == Preview::Live; }) && settle(30));
+    CHECK(game.frame.map_width == 18 && game.frame.map_height == 14 && game.frame.units[0].x == 6);
+    picture("blank.ppm");
+    game.stop();
+    std::puts("Flat map passed.");
+    return 0;
+}
+
+static int run(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     Session game(host,files);
     Studio ui(sample,game);
     auto& io = GetIO();
     const auto& doc = ui.document();
     CHECK(doc.example);
     auto source = encode(doc.project);
+    auto modified = doc.project;
+    CHECK(modified.terrain[1].id == "ford");
+    modified.terrain[1].radiant = "shallows";
+    CHECK(rebuild(doc.project,modified,files,out,"ford.cmp") == 0);
     auto deadline = SDL_GetTicks()+180000;
     unsigned images = 0;
     bool visible = false;
@@ -58,9 +233,11 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
     CHECK(game.frame.units[0].hp == 18 && game.frame.units[0].move == 5 && game.frame.units[0].uses == 3);
     CHECK(game.frame.units[1].hp == 8 && game.frame.units[1].move == 4);
 
+    CHECK(game.frame.map_width == 32 && game.frame.map_height == 30);
+    const auto before = game.frame;
+
     // Design mode must also project unsaved changes without touching the
     // example or accidentally running a project's optional Luau resources.
-    auto modified = doc.project;
     modified.characters.front().hp = 22;
     modified.chapters.front().units.front().position.x = 1;
     modified.items.front().uses = 6;
@@ -69,6 +246,15 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
     visible = false;
     CHECK(wait_for(running));
     CHECK(game.frame.units[0].x == 16 && game.frame.units[0].hp == 22 && game.frame.units[0].uses == 6);
+
+    // The ford is the only difference, as the running game reads it: 21 is paved ground, 55 shallows.
+    for (int y = 0; y < 30; ++y) {
+        for (int x = 0; x < 32; ++x) {
+            const bool ford = x == 17 && y >= 17 && y <= 19;
+            const int was = before.terrain[x+64*y], now = game.frame.terrain[x+64*y];
+            CHECK(ford ? was == 21 && now == 55 : was == now);
+        }
+    }
 
     // Start the full script from the real F5 gesture. These waits are in
     // RD frames, independent of the editor render rate.
@@ -116,8 +302,10 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
 }
 
 int main(int argc, char** argv) {
-    if (argc != 4) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests SAMPLE FE10_HOST RFEE01_FILES\n");
+    const bool flat = argc > 1 && std::string(argv[1]) == "--flat"; // the generated map alone, about 30 s
+    if (flat) { ++argv; --argc; }
+    if (argc != 4 && argc != 5) {
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -131,7 +319,8 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = run(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]));
+    int status = (flat ? run_flat : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+                                         argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();
     return status;

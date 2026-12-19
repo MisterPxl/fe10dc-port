@@ -14,8 +14,8 @@ checker, [editor and RD preview](EDITOR.md). The editor and the game run in sepa
 processes. The editor receives the actual Aurora color buffer and routes input to KPAD.
 The host runs the map, events, movement, AI, menus and battles. The editor has no
 parallel combat implementation. The layout grid is a planning tool. The current
-adapter reuses existing scene and model slots. New models, campaign packaging,
-Prelaunch selection, persistent saves, `--campaign` and donor importers remain open.
+adapter reuses existing scene and model slots. Campaigns in format 2 are packaged, installed and played from the
+launcher with [their own saves](../formats/campaign.md#install-and-play). New models and donor importers remain open.
 
 **Next session (2026-12-17)** — Start with the [M4.2a archive round trip](#m42a-native-map-generation)
 on `feature/editor`. Use the existing editor preview while the release launcher and
@@ -33,6 +33,8 @@ lead to a hand-built map for The River Post.
 | Rules | Use [Phase 3 Luau](SCRIPTING.md) and its typed [SDK](../../sdk/luau/fe10.d.luau) for optional rules. Keep common triggers, objectives and dialogue declarative. | Add a versioned service when a required operation is missing. Avoid exposing console addresses or requiring per-platform plug-ins. Opening a project must never execute its scripts. |
 | Conversion | Build a dedicated FE10 adapter. Use [tools/formats](../../tools/formats/) as independent readers for round-trip checks. Later, give each donor title its own offline importer. | The existing readers describe FE10 records and confidence levels. They cannot guarantee writer correctness or compatibility with another title. Python is useful for tests and offline analysis. Players should need only the packaged runtime. |
 | Preview | Launch a fresh `fe10_host` process with an immutable build and a separate writable profile. | Restarting costs time but follows the existing session model and avoids stale VFS buffers, Wii pointers and VM state. Consider faster refresh only after measuring iteration time. |
+| Campaign saves | They may stop being readable on a Wii, in a profile of their own (user, 2026-12-19). *Radiant Dawn* saves stay console-compatible. | A campaign must never write into the normal profile. |
+| Campaign format 2 | Lasting army, ordered chapters, three objectives, own records and story flags. Table: [Format v2](#format-v2-after-spikes-2a-to-2d). | Follows the four engine spikes. Format 1 projects keep working. |
 
 The desktop choice reuses [the graphics build](../../port/CMakeLists.txt), the
 [standalone launcher precedent](../../port/ui/preview.cpp) and existing ImGui tables
@@ -117,6 +119,11 @@ gameplay rules may reduce capacity.
 The [development session](EDITOR.md#runtime-boundary) already projects an in-memory
 edit without a package. It intentionally ignores optional files and uses disposable
 profiles. The following steps describe the distribution path still to build.
+
+**Since 2026-12-20** item 1 is replaced by the [package](../formats/campaign.md#package): declared sources and a computed content hash. It has no
+generated `mod.json`, ID map or converted file, because the game builds those from the package on the player's machine.
+Items 2 to 4 are done as [described there](../formats/campaign.md#install-and-play), with two choices: a campaign uses none of the player's mods, and
+each version has its own saves instead of a migration.
 
 1. **Build a staging directory** from declared sources only. Keep the manifest,
    database and chapters, put approved resources in `files/` and `res/`, and emit a
@@ -313,6 +320,203 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Windows x64, RFEE01 Rev 1, 2026-12-19
+
+After the merge of `feature/modding` (`d23acde2`) into `feature/editor`, LLVM-MinGW build:
+
+- The 10 graphics suites pass, `fe10_editor_core` and `fe10_editor_ui` included. `ppcheck` has no edited
+  game file to check: `src/` is the one of `feature/modding`.
+- `fe10_editor_engine_tests` passed three times out of three (about 70 seconds each): edited deployment, reach,
+  next chapter, battle, enemy phase, rout. The fixed boot frames of `host.cpp` also work on Rev 1.
+- `fe10_editor --rd-smoke` showed 180 game frames in its real window and `--smoke` four editor frames.
+- A normal session without the editor, on a copy of a real profile, reached the file menu and quit cleanly. The
+  save files kept the same bytes.
+- `script_checks/formats/check.sh` passes 6 of 6 after the text alignment fix in `mess.py`.
+
+Not run: a person playing through the editor window, a full chapter of the normal game, macOS after the merge.
+
+### Campaign session and launcher, Windows x64, RFEE01 Rev 1, 2026-12-20
+
+`fe10_host --campaign`, the profile of a campaign and the **Campaigns** screen ([how it works](../formats/campaign.md#install-and-play)).
+
+- **In the game** (`script_checks/campaign/check.sh`, which now uses `--campaign`): The River Post from its ZIP, from New Game to the ending, then its save in a second
+  process; the signal lamp, a new item, heals 10 HP; the module runs. The save and the settings of the normal profile keep the same bytes.
+- **Refused** with code 3 and nothing written: no package, no disc, format 1, an undeclared file, saves under the name of another version.
+- **By hand, not in a script:** an original overlay is mounted; settings follow the newer side; an ordinary session starts with no trace of campaigns.
+- **Launcher, without a GPU** (`fe10_launcher_session`, `fe10_mod_install`): drop, install, play, return, refusal, crash, remove, with a fake game process. Installing from a folder and from a
+  compressed ZIP, replacing, and refusing a damaged ZIP. Saves beside the package are never touched.
+- **Launcher, real window** driven with posted keys, user folder with a space and an accent: Campaigns, Play, the real game opens under the campaign's name, closes, and the launcher closes. With a damaged package: a message with the reason, then back to the list.
+
+Not run: macOS and Linux, Rev 0, a person at the controls, a real drop from Explorer, a game that returns to the real launcher from a campaign (fake process only), a
+staff or a promotion item copied as a new one.
+
+### Campaign package, Windows x64, RFEE01 Rev 1, 2026-12-20
+
+[Package](../formats/campaign.md#package) of a format 2 project, written by `fe10_campaign_pack`.
+
+- **Without a disc** (`campaign_package`, 10 tests, one skipped on Windows): the ZIP read by Python's `zipfile`, the hash computed again with `hashlib`, the folder and the ZIP with
+  the same files, the same ZIP from a project with another JSON layout. Refused: undeclared files, links and junctions, bytecode, paths that
+  leave the project, format 1, an output that exists. `fe10_editor_core` checks the search for copies on a made-up disc.
+- **With the disc:** refused as expected, a disc file under another name, a message file with one byte changed, a `map.cmp` unpacked, changed and packed again,
+  and an overlay named `fe10data.cms`. An original overlay passes.
+- **Played from the unzipped package:** `script_checks/campaign/check.sh` now goes project, ZIP, folder, game, and passes. The built files are
+  the same as without the package, also for the 54 chapters, which were not played again.
+
+Not run: macOS and Linux, a package near the 1 GiB limit. The skipped test is about folders that
+differ by capitals only.
+
+### Campaign builder, in memory, Windows x64, RFEE01 Rev 1, 2026-12-19
+
+A format 2 project becomes files of the game, made from the player's disc ([what it makes](../formats/campaign.md#what-the-builder-makes)).
+Check: `tools/port/script_checks/campaign/check.sh NEW_FOLDER [all]`. It mounted the files as a local mod
+at that time.
+
+- **Compared with the Python readers** (`verify.py`): the records of the disc are unchanged and ours are added; messages, flags, chapter records,
+  titles, maps, placements, scripts and the ending hold what the project says. 31 comparisons on The River Post, 448 on a made-up
+  campaign of 54 chapters (`wide.py`). Two builds give the same bytes.
+- **The River Post (format 2) played from New Game to the end:** Arrive, the save screen, the line that depends on a flag, Ivo on the free
+  place, Seize, the ending. Own names, HP, movement and items in both chapters. After a quit, the save resumes
+  with the same army and items. When Nell dies, the defeat line, then Game Over.
+- **54 chapters in one session** up to the ending, all four sides on every map, wins forced by the bot. A rout by a real kill was played apart.
+- **Two defects found and fixed.** The ending crashed for an army without any disc character (no line for it in
+  `FE10Epilogue.bin`). The checker allowed 101 flags, which left no place for the game's `gf_complete`: the limit is now 96.
+
+Not run: saving the clear data and starting again from it, a usable item (its effect must be registered by the host), Hard and the third difficulty in the game (their placements are only compared),
+a person at the controls, Rev 0, macOS. Not explained: the current maximum HP is shown in green.
+
+### Chapters in a row (spike 2b), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+**Question:** can our chapters follow each other in one session? **Yes**, by the game's own flow. Details:
+[maps_events.md](../formats/maps_events.md#44-how-chapters-follow-each-other).
+
+- **In the running game** (`tools/port/script_checks/chapters/check.sh OUT flat.cmp`, 9 of 9 checks): New Game, our `C0101`, the save
+  screen, our `C0102` on a flat map of the editor, a jump to our `C0105` with its base, then the ending. The save made after
+  the first chapter resumes in the second. The EXP and the weapon uses of Edward stay.
+- **Real wins:** each bandit was killed in battle and our own after_action event saw it. The bandits were first brought to 1 HP by a test shortcut.
+- **For format v2:** chapter order is a list. Each chapter takes a slot of the disc (54 numbers before `CFINAL`) and ends with
+  `BMSetChapter` when the next slot is not the following one. The base and the preparations are options of a chapter.
+- **For the builder:** one script, `dispos`, map and message set per slot. `compile.cpp` still writes `C0101.cmb` only. The labels of `map.bin`
+  must carry the slot's name.
+- **To replace per campaign:** the title pictures, the epitaphs of the ending, and the conditions and party in `ChapterData`.
+
+Not run: the preparations, a jump between parts (other party), a real defeat, saving the clear data, Rev 0, macOS. In one side
+run the bandit did not attack a neighbour with 1 HP in the enemy phase; the cause was not looked for (his AI settings are the disc's).
+
+### Format v2 (after spikes 2a to 2d)
+
+Decided by the user on 2026-12-19. The source format is written
+and checked since the same day ([campaign.md](../formats/campaign.md#format-2)); playing it is step 3. Format 1 projects keep working.
+
+| Subject | Decision | Evidence |
+|---|---|---|
+| Lasting army | The campaign lists its characters once. In a chapter a character *joins*, is *forced*, or the place is *free*. The game keeps the rest | 2d |
+| Chapter order | A list. The builder gives each chapter a slot of the disc, 54 at most | 2b |
+| Objectives | *rout*, *seize* and *arrive* first; the last two with a tile and a unit | 2b, 2c |
+| Records | Own characters, classes and weapons, each made from a disc record, with stable IDs | 2a |
+| Story flags | Named flags of the campaign, in a fixed order that only grows | 2d |
+
+### Saves and progress (spike 2d), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+**Question:** do army, items and progress survive? **Yes**, in the game's own saves. Nothing has to go into `fe10.save` data.
+
+- **In the running game** (`tools/port/script_checks/progress/check.sh OUT flat.cmp`, 13 of 13 checks, a minute and a quarter): chapter 1, Save in
+  the base, quit; resume, chapter 2, Battle Save in the middle of turn 2, quit; resume, last enemy, end of the chapter. Two chapters
+  of ours, the second on a flat map of the editor.
+- **Kept:** level, EXP, weapon uses, a given item, a given skill, the convoy, the gold, the flags of the story and of the chapter,
+  the position of each unit and who has moved. Nolan, killed in battle, stays dead; Laura, left out of chapter 2, comes back with a
+  later group.
+- **Whole saves compared:** each one was resumed and saved again at once. `savegame.py` reads the two as equal, except times, save
+  counter and CRC.
+- **Found on the way:** the flags of a placement record decide who joins, who is forced and which places are free
+  ([maps_events.md](../formats/maps_events.md), 3.2); script flags are saved by position.
+
+Test shortcuts: the enemy brought to 1 HP, Nolan to 1 HP, Edward to 99 EXP, lucky rolls. Not run: bonus EXP, support points and forged
+weapons with a value, purchases in the base, a change of party between parts, a save resumed with a newer version of the campaign,
+Rev 0, macOS.
+
+### Seize (spike 2c), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+**Question:** is command 13 Seize? **Yes.** Only a unit with the skill `SID_HERO` gets it. All commands:
+[maps_events.md](../formats/maps_events.md#42-trigger-kinds).
+
+- **In the running game** (`tools/port/script_checks/seize/check.sh OUT`, 9 of 9 checks, half a minute): on the tile Micaiah has Seize and
+  Edward does not. Wait on the tile ends nothing. The turn after, Micaiah seizes without moving, and the chapter ends.
+- **Another hero:** once our script gives `SID_HERO` to Edward and takes it from Micaiah, he seizes and she cannot.
+- **Arrive (42)** is more open: our script chose the unit, Edward, and he ended the chapter. **Escape (14)** shows for Edward; it was not used.
+- **For format v2:** the objectives *seize* and *arrive* are a tile and a unit, with no engine change and no hook. Use Seize for the heroes of
+  a chapter, Arrive for one named unit or any unit. The goal text is `BMSetWinTerm`.
+- **Today's "Reach a tile" goal** ends the chapter as soon as the unit waits on the tile. Seize asks the player first.
+
+The test uses the disc's prologue map, as The River Post does, with its own script and another tile, not the sample project itself: the
+editor cannot write this event yet. Not run: an enemy on a Seize tile, several heroes at once, Escape to its end, Rev 0, macOS.
+
+### Added records (spike 2a), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+**Question:** can a campaign add persons, classes and items? **Yes**, at the end of the tables of `FE10Data.cms`. Details
+and limits: [fe10data.md](../formats/fe10data.md#adding-records).
+
+- **In the running game** (`tools/port/script_checks/records/check.sh OUT base`, 16 of 16 checks): deployed, fought, Battle Save and
+  resume, four chapters, base save and reload, map of 1-4; with 1 and with 301 new records per table.
+- **Seen in the pictures:** name, class and weapon on the status screen, the battle scene with its model, the
+  unit lists of Items, Manage and Support.
+- **For format v2:** a campaign can have its own characters, classes and weapons, each made from a disc record. IDs must stay stable
+  between versions of a campaign; numbers may move. Files are built on the player's machine.
+- **Needs the host:** usable items (effect found by `<IID>_UFX`), done on 2026-12-20. **Avoid:** a new item on a map tile.
+
+Four chapters were ended with a test shortcut, not played. Not run: Rev 0, macOS, the cases listed in `fe10data.md`.
+
+### Flat ground (step 1c), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+`port/editor/ground.cpp` writes the ground of a flat map from nothing: a `.g` with one node, a `.gs` with one lit, one-layer
+material and one opaque mesh per terrain in use, and a TPL of seven 128 × 128 RGB565 textures with mipmaps. The pictures are
+computed with integers; nothing is copied from the disc. The pack holds these three files and `map.bin`. The ground
+goes 28 tiles past the map on each side.
+
+- **Read by the Python readers:** `gmodel.py` finds quads over exactly 74 × 70 tiles for an 18 × 14 map, `tpl.py` the seven
+  textures, `mapdata.py` the size and terrain. Two runs gave the same bytes.
+- **Unit test:** decodes the display lists on its own. Each tile is drawn once, at height 0, with the texture of its terrain.
+- **In the running game** (`fe10_editor_engine_tests --flat`, twice in a row): an 18 × 14 map with all six presets and a
+  64 × 64 map load, and all terrain IDs are right. The cursor stops at the four corners. In an enemy phase two enemies
+  cross the field and a third one fights. The goal in the far corner of the 64 × 64 map ends the chapter. A new project starts as it is.
+- **Seen in the game's pictures:** the ground lines up with the tile grid, the cursor and the move range on all four sides. No edge
+  of the ground shows in the default view. The margin is dark.
+- River Post test passes (twice), graphics suites 11 of 11, `ppcheck` with no edited file.
+
+Not run: the editor window by hand, other zooms or angles of the map camera, the ground inside a battle scene (not looked at), Rev 0, macOS.
+
+### Flat map (step 1b), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+`map.bin` written from nothing by `port/editor/map.cpp` for a 16 × 12 grid with a margin of 1. Ten sections, one model, one
+placement, no roof layer. Light, fog, shader settings and the ground model are read from the player's `bmap0101`.
+
+- **Read by `mapdata.py`:** 18 × 14, the terrain that was asked for, 進入禁止 in the margin. Three separate runs gave the same bytes.
+- **In the running game** (`fe10_editor_engine_tests --flat`, 3 of 3, 41 seconds): size and all 252 terrain IDs are right; units
+  stand in three corners; the cursor stops at the four corners (1,1), (16,1), (16,12) and (1,12); Nell walks to the goal in the
+  corner (16,12), and the chapter ends only after Wait.
+- **Seen in the game's pictures:** the ground of the yard lines up with the tiles. Outside its 14 × 10 tiles the walls and
+  raised ground of `bmap0101` show, and can hide units. The move range stops at the margin.
+- The River Post test still passes (2 of 2), graphics suites 11 of 11.
+
+Not run: the new buttons in the editor window, Rev 0, macOS. Larger maps and an enemy phase: see step 1c.
+
+### Map rules (step 1a), Windows x64, RFEE01 Rev 1, 2026-12-19
+
+C++ readers and writers for LZ10, pack and IS containers (`port/editor/formats.cpp`), and terrain
+panels of `map.bin` (`port/editor/map.cpp`).
+
+- **On the disc's files, outside the game:** all 2,796 LZ10 files survive a rewrite (0.9995 of the original size);
+  2,444 of 2,444 packs and 722 of 722 IS containers are rewritten byte-identical. Run with a throwaway driver,
+  which is not in the repository. The unit tests use made-up data only.
+- **Same map:** with no terrain preset, the rebuilt `bmap0101` pack equals the disc's once unpacked. The game loads it and the
+  River Post test passes on it.
+- **Changed ford, read by `mapdata.py`:** only `map.bin` changes in the pack, and in it only tiles (17,17), (17,18) and
+  (17,19), from 石畳 to 浅瀬１ in the main and roof layers. All heights are the same. Builds in separate runs gave the same bytes.
+- **Changed ford, read in the running game:** `fe10.map` gives 21 for these three tiles before and 55 after. The
+  other 957 tiles have the same terrain in both sessions.
+- `fe10_editor_engine_tests` passed three times out of three (70 seconds), graphics suites 11 of 11, campaign tests 3 of 3.
+
+Not run: the terrain preset list in the editor window, a unit walking through the changed ford, Rev 0, macOS.
+
 ### Map exploration, RFEE01 Rev 0, 2026-12-16 to 2026-12-17
 
 The [map study](../formats/maps_events.md#211-what-can-be-reused-when-building-a-map-rfee01-rev0-spot-checks)
@@ -324,6 +528,8 @@ memory and produced no FE10 map. Its disc-derived page lives outside version con
 The native editor and the checks above must work without that page.
 
 ### Live editor, 2026-12-16, macOS ARM64
+
+Windows and Rev 1, open in this entry, were run on 2026-12-19 (above).
 
 - [Engine integration](../../port/editor/engine_tests.cpp) passed with the local
   RFEE01 rev 0 extract. The test read back 22 HP, 6 item uses and a changed unit position

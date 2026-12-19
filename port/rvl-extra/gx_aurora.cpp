@@ -36,6 +36,8 @@
 #include "desktop.hpp"
 #include "fe10/prelaunch.hpp"
 #include "../editor/host.hpp"
+#include "../editor/campaign_host.hpp"
+#include "fe10/mod_catalog.hpp"
 #endif
 
 #include <atomic>
@@ -280,7 +282,9 @@ int fe10_gfx_init(int argc, char** argv) {
         mkdir(nativeCache.c_str(), 0755);
 #endif
 #ifdef FE10_PRELAUNCH
-        appCache = fe10::ui::desktopShaderCachePath();
+        // A campaign has its own profile, but draws with the same shaders.
+        const char* shared = getenv("FE10_CAMPAIGN_CACHE");
+        appCache = shared && *shared ? fe10::mods::path_text(fe10::mods::host_path(shared)) : fe10::ui::desktopShaderCachePath();
 #else
         appCache = nativeCache;
 #endif
@@ -307,8 +311,9 @@ int fe10_gfx_init(int argc, char** argv) {
     pipelineStart = std::chrono::steady_clock::now();
     aurora_initialize(argc, argv, &cfg);
 #ifdef FE10_PRELAUNCH
-    if (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
-                      !strcmp(argv[1], fe10::disc::unmoddedSessionArgument)))
+    if (fe10::campaign::host::active() ||
+        (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
+                       !strcmp(argv[1], fe10::disc::unmoddedSessionArgument))))
         fe10::ui::applyGameIcon(aurora_get_window());
 #endif
     if (getenv("FE10_TRACE_PIPELINES")) tracePipelines(0);
@@ -325,6 +330,10 @@ void fe10_gfx_start_game(void) {
     fe10_mods_init();
     fe10_input_init();
     fe10_touch_init();
+#ifdef FE10_PRELAUNCH
+    if (fe10::campaign::host::active()) VISetWindowTitle(fe10::campaign::host::title());
+    else
+#endif
     VISetWindowTitle("Fire Emblem: Radiant Dawn (fe10_host)");
     gActive = true;
     // No game thread exists yet. Pump the window here until the first
@@ -518,6 +527,7 @@ void fe10_gfx_frame(void) {
     if (gInFrame) shots(sFrames, !gSkipping);
 #ifdef FE10_PRELAUNCH
     if (gInFrame) fe10::editor::host::frame(sFrames, !gSkipping);
+    fe10::campaign::host::frame();
 #endif
     if (!gSkipping) {
         gRendered++;

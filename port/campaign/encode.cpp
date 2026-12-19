@@ -38,54 +38,64 @@ string position(Tile p) {
     return ", \"x\": " + to_string(p.x) + ", \"y\": " + to_string(p.y);
 }
 
-string preset(const string& id) {
-    return id.empty() ? "" : ", \"radiant\": " + quote(id);
+string optional(const char* field, const string& value) {
+    return value.empty() ? "" : ", \"" + string(field) + "\": " + quote(value);
 }
 
+string preset(const string& id) { return optional("radiant", id); }
+
 string chapter(const Chapter& c) {
-    string win = "{\"kind\": \"rout\"}";
+    string win = "{\"kind\": \"rout\"";
     if (c.reach)
-        win = "{\"kind\": \"reach\", \"unit\": " + quote(c.reach->unit) + position(c.reach->target) + "}";
+        win = "{\"kind\": " + quote(c.reach->kind) + ", \"unit\": " + quote(c.reach->unit) + position(c.reach->target);
+    if (!c.sets.empty()) win += ", \"set\": " + ids(c.sets);
+    win += "}";
     string scene;
     if (c.radiant)
         scene = ",\n  \"radiant\": {\"map\": " + quote(c.radiant->map) + position(c.radiant->origin) + "}";
     return "{\n  \"name\": " + quote(c.name) + scene +
            ",\n  \"map\": " + list(c.map, ids) +
            ",\n  \"units\": " + list(c.units, [](const Unit& u) {
-               return "{\"id\": " + quote(u.id) + ", \"character\": " + quote(u.character) +
-                      ", \"side\": " + quote(u.side) + position(u.position) +
-                      ", \"items\": " + ids(u.items) + "}";
+               // A free place has no character; only a unit that joins brings items (format 2).
+               const bool items = u.deploy.empty() || u.deploy == "join" || !u.items.empty();
+               return "{\"id\": " + quote(u.id) + optional("character", u.character) +
+                      ", \"side\": " + quote(u.side) + optional("deploy", u.deploy) + position(u.position) +
+                      (items ? ", \"items\": " + ids(u.items) : "") + "}";
            }) +
            ",\n  \"victory\": " + win +
            ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
                return "{\"on\": " + quote(e.trigger) + ", \"speaker\": " + quote(e.speaker) +
-                      ", \"text\": " + quote(e.text) + "}";
+                      ", \"text\": " + quote(e.text) + optional("if", e.flag) + "}";
            }) + "\n}\n";
 }
 } // namespace
 
 Documents encode(const Project& p) {
     Documents docs;
-    string manifest = "{\n  \"format\": 1,\n  \"id\": " + quote(p.id) +
+    string manifest = "{\n  \"format\": " + to_string(p.format) + ",\n  \"id\": " + quote(p.id) +
                       ",\n  \"name\": " + quote(p.name) +
                       ",\n  \"revision\": " + to_string(p.revision) +
                       ",\n  \"chapters\": " + list(p.chapters, [](const Chapter& c) { return quote(c.id); }, false);
+    if (!p.army.empty()) manifest += ",\n  \"army\": " + ids(p.army);
+    if (!p.flags.empty()) manifest += ",\n  \"flags\": " + ids(p.flags);
     if (!p.overlays.empty()) manifest += ",\n  \"overlays\": " + ids(p.overlays);
     if (!p.modules.empty())
         manifest += ",\n  \"rules\": {\n    \"runtime\": \"fe10.luau@1\",\n    \"modules\": " + ids(p.modules) + "\n  }";
     docs["campaign.json"] = manifest + "\n}\n";
     docs["database.json"] =
         "{\n  \"classes\": " + list(p.classes, [](const Class& c) {
-            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + "}";
+            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + "}";
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
-            return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) + "}";
+            return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
+                   optional("base", c.base) + "}";
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
-            return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) + "}";
+            return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
+                   optional("base", i.base) + "}";
         }) +
-        ",\n  \"terrain\": " + list(p.terrain, [](const Record& t) { return record(t) + "}"; }) + "\n}\n";
+        ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) { return record(t) + preset(t.radiant) + "}"; }) + "\n}\n";
     for (const auto& c : p.chapters) docs["chapters/" + c.id + ".json"] = chapter(c);
     return docs;
 }

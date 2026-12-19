@@ -164,7 +164,9 @@ pair is read as a tag only if it is one of the known forms (names above, `NAME:a
 `FL`, `rc`, `FX`, a field starting with `R B V F s W N b`), everything else stays text; a
 literal `[A]`, `[Select..]` etc. must then be written `[[A]`.
 Layout written: labels sorted by name (as on the disc); unchanged messages keep their
-offsets, edited and new ones are appended (`--compact` repacks all, sharing equal strings).
+offsets, edited and new ones are appended (`--compact` repacks all, sharing equal strings). Every
+text written starts on a 4-byte boundary, as all 4,202 of the disc's `e_common.m` do (added 2026-12-19,
+after the in-game run below; "Writer alignment" above says why).
 
 Verified (2026-12-19, RFEE01 Rev 1): all 214 `Mess/*.m` rebuilt with no edits are
 **byte-identical**; for all 25910 messages `encode(render(raw, escape))` equals the raw bytes

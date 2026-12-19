@@ -1,11 +1,14 @@
-# Campaign source format v1
+# Campaign source format
+
+Two formats exist. This page describes format 1, used by Campaign Studio, then what changes in
+[format 2](#format-2), made for campaigns that keep their army from chapter to chapter.
 
 A campaign is a folder you can edit in a text editor. Start with
 [The River Post](../../sdk/campaigns/river-post/campaign.json), an original two-chapter
 example. The [C++ reader](../../port/campaign/campaign.cpp) checks the source without
 a disc, a GPU or a running game. [Campaign Studio](../port/EDITOR.md) can write the
-source and run the supported subset in a disposable Radiant Dawn session. Distribution,
-installation and persistent game progress are [later steps](../port/EDITOR_PLAN.md).
+source and run the supported subset in a disposable Radiant Dawn session. A campaign in
+format 2 can be [packaged, installed and played](#install-and-play) with its own saves.
 
 ## Try a change
 
@@ -77,7 +80,7 @@ res/<module>.luau           optional additional modules
 
 | Field | Meaning |
 |---|---|
-| `format` | Exactly 1. An incompatible document needs a new format number and a migration. |
+| `format` | 1, or 2 for [format 2](#format-2). An incompatible document needs a new format number and a migration. |
 | `id`, `name` | Stable project ID and display text. |
 | `revision` | Positive content revision chosen by the author. Increment for a release. This alone gives no save compatibility guarantee. |
 | `chapters` | Non-empty ordered list of unique chapter IDs. The first is the entry, victory advances to the next, the last ends the campaign. No branches in v1. |
@@ -109,7 +112,7 @@ Each record has an `id` and a display `name`, plus the following fields.
 | `classes` | `move` ≥ 0, optional `radiant` ID | Base movement before costs. The preset selects an RD actor and equipment. |
 | `characters` | `class`, `hp` ≥ 1 | Class ID and starting HP. Multiple placements may use the same template. |
 | `items` | `uses` ≥ 1, optional `radiant` ID | Initial charges per instance. A preset selects an RD effect. The array can be empty. |
-| `terrain` | None | Terrain labels for painting the grid. Costs, collision and artwork are outside v1. |
+| `terrain` | Optional `radiant` ID | Terrain labels for painting the grid. The preset names an FE10 terrain. Costs, collision and artwork are outside v1. |
 
 These are author values. For example, starting HP cannot simply be written to a
 [PersonData](fe10data.md) base modifier. A target adapter must account for class bases,
@@ -140,6 +143,159 @@ unit unambiguously. Each chapter starts with its authored deployment.
 
 For example, the first chapter's `"radiant": {"map":"bmap0101","x":15,"y":17}`
 places Nell at source (0, 1) on RD (15, 18). Reaching source (4, 1) means ending an
-action on RD (19, 18). Painting a source cell does not rewrite RD model geometry,
-the terrain table or pathfinding. Unknown preset IDs remain valid source IDs so
+action on RD (19, 18). Painting a source cell does not rewrite the 3D model of
+that scene. The map ID `flat` asks the adapter to make a flat map of the chapter's grid
+instead, ground included. `x` and `y` are then the margin around it, 1 or more.
+A terrain `radiant` ID names an FE10 terrain preset. With the Radiant Dawn adapter, a
+painted cell whose terrain has a preset gets that terrain's rules in the running game, such as
+movement cost and bonuses. Terrain without a preset keeps what the scene has. The adapter's
+presets are listed in [EDITOR.md](../port/EDITOR.md). Unknown preset IDs remain valid source IDs so
 another adapter can implement them. The current preview refuses unsupported bindings.
+
+## Format 2
+
+Status on 2026-12-20: a campaign in format 2 can be checked, [built](#what-the-builder-makes), [packaged](#package), then
+[installed and played](#install-and-play) from the launcher (Windows x64, Rev 1). Campaign Studio refuses to open format 2. The decision and its evidence are in
+[EDITOR_PLAN.md](../port/EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d). Example:
+[The River Post in format 2](../../sdk/campaigns/river-post-2/campaign.json). Schemas: `sdk/campaigns/schema/v2/`.
+
+Everything above stays true, except what follows.
+
+### Manifest
+
+| Field | Meaning |
+|---|---|
+| `format` | 2 |
+| `army` | Non-empty list of character IDs: those who last. Their level, items and death follow them through the campaign. |
+| `flags` (optional) | List of story flag IDs. Saves know a flag by its **position**: add new ones at the end, never reorder or remove one in a published campaign. The checker cannot see the earlier version. |
+
+### Database
+
+Classes, characters and items have an optional `base` in place of `radiant`: the record of the player's own disc that the new one copies,
+such as `JID_BLADE`, `PID_EDDIE` or `IID_IRONSWORD`. The other fields replace values of that copy. There is no hidden
+equipment as in the format 1 presets: weapons are items. A draft may leave `base` out, `--fe10-limits` asks for it. The checker
+does not know the disc, so it only checks the form of the name. Terrain keeps `radiant`.
+
+### Units
+
+A player unit has one more field, `deploy`:
+
+| `deploy` | Other fields | Meaning |
+|---|---|---|
+| `join` | `character`, `items` | Joins the army here, with these items. Once per character. |
+| `forced` | `character` | A member of the army who must stand here, with the items it has. If it is dead, the place is free. |
+| `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
+
+The character of a `join` or `forced` unit is in `army`. Enemy, ally and other units are as in format 1, with characters outside
+the army. A chapter needs at least one `join` or `forced` unit.
+
+### Victory, defeat and events
+
+| Victory | Meaning |
+|---|---|
+| `{"kind": "rout"}` | No enemy left. |
+| `{"kind": "seize", "unit": "courier", "x": 1, "y": 0}` | The unit chooses Seize on the tile. |
+| `{"kind": "arrive", "unit": "courier", "x": 4, "y": 1}` | The unit chooses Arrive on the tile. |
+
+`reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets. An event can have `"if": "flag"`: its line shows only
+when the flag is set.
+
+**No dead end.** The unit of an objective or of a defeat must be alive. If a character could have died in an earlier
+chapter, the checker refuses to make the chapter depend on it: `#/defeat/unit: ivo may have died before`. A character is safe
+in a chapter when the `defeat` names it, or when it cannot be on the map (no unit for it and no free place).
+
+### Target limits
+
+`--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
+15 characters in the ID of a class, character or item. The game has 128 places for flags and needs some for itself: with
+all of them taken it cannot register `gf_complete`, and no chapter can be won.
+
+### What the builder makes
+
+`port/editor/build.hpp` turns a project and the player's own disc into files of the game, in memory. No file of the disc is
+changed, and **the result holds disc data: it is never part of a package**. The same inputs give the same bytes.
+A new usable item works like its `base`: the host gives it the same effect (`Built::effects`).
+
+| Project | In the game |
+|---|---|
+| Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
+| Flag `beacon_warned` | `C_beacon_warned`, registered in `startup.cmb` after those of the disc, in the order of the manifest |
+| Chapter 1, 2, ... | The slots of the disc in play order: `C0101`, `C0102`, ... each with its own script, messages, map, placements and goals |
+| After the last chapter | The ending (`CFINAL`) with the army of the campaign, then the screen for the clear data |
+
+Rules for `base`, checked when the player's disc is read:
+
+- A laguz class is refused: it needs a second class.
+- The HP of a character must stay within the cap of its class.
+- A character with battle models of its own cannot move to an unrelated class.
+- Names need 1 to 18 plain ASCII characters.
+
+Not done yet:
+
+- **No base** between chapters, only the save screen. Nobody can trade with the convoy or spend bonus experience.
+- **The ending** shows the name of each survivor over an empty text: the format has no field for it.
+
+### Package
+
+What an author shares: a folder, or a ZIP with that folder inside, named after the campaign ID.
+
+```bash
+ninja -C build/port-gfx fe10_campaign_pack
+build/port-gfx/fe10_campaign_pack MY_PROJECT orig/RFEE01/files my-campaign.zip   # a name without .zip gives a folder
+fe10_campaign_check --package FOLDER                                             # reads one again, without a disc
+```
+
+- **It holds the declared sources only:** `campaign.json`, `database.json`, the listed chapters, `files/` and `res/`. Drafts stay out. The
+  JSON is written again in one layout; overlays and modules keep their bytes. There is no second manifest.
+- **The same project gives the same ZIP, byte for byte.** Files are sorted, stored without compression and dated 1980-01-01. A Git checkout
+  that changes the line ends of a module changes its bytes, so the ZIP too.
+- **Content hash.** SHA-256 of a text: the line `fe10 campaign package 1`, then one `sha256sum` line (`<hash>  <path>`) for each file in
+  byte order of the paths, each line ended by LF. The reader computes it from the files. It is not stored in the package, which could lie. It names the
+  exact version of a campaign, and its [saves](#install-and-play).
+- **Reading is strict.** Every file must be declared; links and junctions are refused. Only `.DS_Store`, `Thumbs.db` and `desktop.ini` are ignored.
+- **Limits:** 1 GiB and 20,000 files. Modules are Luau source in UTF-8, not bytecode.
+
+**No disc data.** The tool needs the author's own disc to check this. It refuses to write a package when:
+
+- the campaign does not build with this disc;
+- an overlay has the name of a file the builder makes, such as `FE10Data.cms`;
+- an overlay is a file of the disc, under any name;
+- an overlay that replaces a file of the disc still shares 64 bytes in a row with it, LZ10 packed or not. A run with fewer than 12 different
+  values, such as padding, does not count.
+
+It cannot find everything: a changed disc file under a new name, a converted picture or sound, or a copied dialogue passes. The author remains responsible.
+
+### Install and play
+
+Drop the ZIP on the launcher and confirm **Install**, then **Campaigns**, **Play**. The player needs their own *Radiant Dawn*, already set up. For
+tests, without the launcher:
+
+```bash
+fe10_host --campaign PACKAGE_FOLDER [FILES_DIR]
+```
+
+The package is read and built at every start. On any error the game says why and stops with code 3. It never starts the normal game instead.
+
+| In the user folder | Content |
+|---|---|
+| `campaigns/<id>/package/` | The installed package. **Remove** deletes this folder only |
+| `campaigns/<id>/saves/<content>-<builder>/` | The whole profile of one version: `nand/`, `mods/`, `settings.ini`, backups, logs |
+
+- **Saves belong to one exact version**: the first 16 digits of the content hash, then `builder_version` (`port/editor/build.hpp`). Saves hold the
+  positions of records and flags, so another version cannot read them safely. A new version starts with no save. The old saves stay, and load
+  again when the old version is installed again. No migration exists.
+- `identity.json` in that folder holds the campaign ID, its revision, the full hash and the builder version. When it does not match, for a folder
+  renamed by hand, nothing starts and nothing changes.
+- **The normal profile is only read.** Controls, sound and picture are copied from it when its `settings.ini` is the newer one. The player's mods,
+  cloud sync and `FE10_NAND_TEMPLATE` are not used. Both share `cache/` (shaders).
+- `files/` is mounted over the disc, below the built files. `res/main.luau` runs as a script mod.
+
+### From format 1 to 2
+
+By hand, in a copy of the project:
+
+1. In `campaign.json`, set `format` to 2 and list the player characters in `army`.
+2. In `database.json`, replace `radiant` with `base` for classes and items, add `base` to characters, and add the weapons that the presets
+   gave (`IID_IRONSWORD` for `myrmidon`, `IID_BRONZEAXE` for `bandit`).
+3. In each chapter, give the player units a `deploy`, put the weapons in `items`, and remove `items` from `forced` units.
+4. Replace `reach` with `arrive`.

@@ -126,7 +126,8 @@ Confidence: verified for all 239 `.bin`, 214 `.m` and 7 `.cms` instances
 | `Face/facedata.bin` | portrait table | below |
 | `Tutorial/tut_data_*.bin` | `TutDataHead`, `TUT_CHAPTER`, `TUT_CATEGORY`, `TUT_INITIAL`, `TUT_DATA` | label list only |
 | `StaffRollData.bin` | `LBL_STAFFROLL_*` (credits timing, lyric) | label list only |
-| `FE10Epilogue.bin`, `FE10Intro.bin`, `Movie/caption_data.bin` | `EPILOGUE_DATA`, `FE10Intro`, `CAPTION_DATA` | label list only |
+| `FE10Epilogue.bin` | `EPILOGUE_DATA` (who the ending shows) | [maps_events.md](maps_events.md#44-how-chapters-follow-each-other) |
+| `FE10Intro.bin`, `Movie/caption_data.bin` | `FE10Intro`, `CAPTION_DATA` | label list only |
 | `Shop/shopitem_{n,h,m}.bin` | shop inventories per difficulty | [fe10data.md](fe10data.md) if covered |
 
 ### Writing (IS binary)

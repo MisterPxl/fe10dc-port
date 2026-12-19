@@ -1,0 +1,361 @@
+// Chapters, messages and scripts of a format 2 campaign. How the game runs them:
+// docs/formats/maps_events.md 3.2, 4.2 and 4.4. Independent check: tools/port/script_checks/campaign/.
+#include "build.hpp"
+#include "document.hpp"
+#include "script.hpp"
+
+#include <algorithm>
+
+namespace fe10::editor::rd {
+namespace {
+const Unit& unit(const Chapter& c, const string& id) {
+    return *std::find_if(c.units.begin(), c.units.end(), [&](auto& u) { return u.id == id; });
+}
+
+string file_name(string s) {
+    for (char& ch : s) if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
+    return s;
+}
+
+struct Side { const char *side, *group; uint8_t army, param; };
+constexpr Side sides[]{{"player", "_mikata", 0, 1}, {"enemy", "_teki", 1, 14}, {"ally", "_midori", 2, 7}, {"other", "_ki", 3, 6}};
+
+// Who stands where. The flags decide who joins and who fills a place: maps_events.md 3.2.
+Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char* rank, const std::map<string, int>& levels) {
+    enum : uint32_t { Enemy = 0x48, Join = 0x1848, Forced = 0x1c40, Free = 0x440, Leader = 4 };
+    Bytes data, pointers, labels, names;
+    std::map<uint32_t, string> refs;
+    uint32_t serial = rank[0] == 'n' ? 4000 : 6000;
+    const auto origin = c.radiant->origin;
+    for (auto& s : sides) {
+        // Named units first: a free place takes whoever is left.
+        std::vector<const Unit*> group;
+        for (bool named : {true, false})
+            for (auto& u : c.units) if (u.side == s.side && u.character.empty() != named) group.push_back(&u);
+        if (group.empty()) continue;
+        word(labels, uint32_t(data.size()));
+        word(labels, uint32_t(push(names, slot.map + s.group + "_" + rank)));
+        data.insert(data.end(), {uint8_t(group.size()), 7, 1, s.param});
+        for (auto* u : group) {
+            const auto at = uint32_t(data.size());
+            data.resize(at + 104);
+            uint32_t flags = Enemy;
+            if (s.army == 0) flags = u->deploy == "join" ? Join : u->deploy == "forced" ? Forced : Free;
+            if (u->id == c.lose_if_lost) flags |= Leader;
+            set_be(data, at, serial++ << 16 | flags);
+            // A free place needs a name too. The game does not look at it.
+            const auto& who = p.characters[size_t(find_id(p.characters, u->character.empty() ? p.army.front() : u->character))];
+            refs[at + 4] = pid(who.id);
+            refs[at + 8] = jid(who.class_id);
+            data[at + 12] = data[at + 14] = uint8_t(u->position.x + origin.x);
+            data[at + 13] = data[at + 15] = uint8_t(u->position.y + origin.y);
+            data[at + 16] = uint8_t(levels.at(who.id));
+            data[at + 17] = s.army;
+            data[at + 19] = s.army ? 1 : 0;
+            data[at + 29] = data[at + 30] = 1;
+            for (size_t i = 0; i < u->items.size(); ++i) refs[at + 36 + uint32_t(4*i)] = iid(u->items[i]);
+            refs[at + 84] = s.army ? "SEQ_ALLUNITATTACK100" : "SEQ_NOATTACK";
+            refs[at + 88] = s.army ? "SEQ_NEARESTUNITMOVE" : "SEQ_NOMOVE";
+            refs[at + 92] = s.army ? "SEQ_NORMALHEAL" : "SEQ_NOHEAL";
+            refs[at + 96] = "MTYPE_NORMAL";
+            refs[at + 100] = "SEQ_NOMOVE";
+        }
+    }
+    std::map<string, uint32_t> pool;
+    for (auto& [field, text] : refs) {
+        word(pointers, field);
+        auto [it, fresh] = pool.try_emplace(text, uint32_t(data.size()));
+        if (fresh) push(data, text);
+        set_be(data, field, it->second);
+    }
+    align(data);
+    return container(data, pointers, labels, names);
+}
+
+struct Line { string label, flag; };
+using Cues = std::map<string, std::vector<Line>>;
+
+Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) {
+    Script s;
+    const string hero = pid(unit(c, c.lose_if_lost).character);
+    const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
+    const bool seize = c.reach && c.reach->kind == "seize";
+    auto speak = [&](const char* trigger) {
+        auto found = cues.find(trigger);
+        if (found == cues.end()) return;
+        for (auto& line : found->second) {
+            size_t skip = 0;
+            if (!line.flag.empty()) {
+                s.value("get", flag_name(line.flag));
+                skip = s.skip_if_false();
+            }
+            s.call("TalkEvent", line.label);
+            if (!line.flag.empty()) s.here(skip);
+        }
+    };
+    auto hero_skill = [&](const char* change) {
+        s.value("UnitGetByPID", target);
+        s.arg("SID_HERO");
+        s.invoke(change, 2);
+        s.op(0x20);
+    };
+
+    s.finish("Startup");
+    s.call("BlackOut");
+    s.call("MapLoad", slot.map);
+    for (auto& side : sides)
+        if (std::any_of(c.units.begin(), c.units.end(), [&](auto& u) { return u.side == side.side; }))
+            s.call("InstantDisposRank", slot.map + side.group);
+    if (seize) hero_skill("UnitAddSkill");
+    s.call("UnitFocusByPID_Wait", hero);
+    s.call("FadeIn", 100);
+    s.call("FadeWait");
+    speak("start");
+    s.call("MapInfoShow");
+    s.finish("Opening0");
+
+    if (c.reach) {
+        const auto at = c.reach->target;
+        const auto origin = c.radiant->origin;
+        std::vector<uint16_t> tile{uint16_t(at.x + origin.x), uint16_t(at.y + origin.y), uint16_t(seize ? 13 : 42),
+                                   uint16_t(s.text(""))};
+        size_t ask = 0;
+        if (!seize) { // the game first runs an Arrive with Check() true: may this unit?
+            s.value("Check");
+            ask = s.skip_if_true();
+        }
+        s.call("set", "gf_complete");
+        if (!seize) {
+            s.op(0x45);
+            s.here(ask);
+            s.value("MindGetMe");
+            s.value("UnitGetByPID", target);
+            s.op(0x2f);
+            s.op(0x39);
+        }
+        s.finish("", Location, tile);
+    } else {
+        s.value("ForceGetCount", 1);
+        const auto playing = s.skip_if_true();
+        s.call("set", "gf_complete");
+        s.here(playing);
+        s.finish("", AfterAction);
+    }
+
+    speak("defeat");
+    s.call("set", "gf_gameover");
+    s.finish("", UnitDefeat, {uint16_t(s.text(hero))});
+
+    // As the disc's chapters end. The game adds one to the number of BMSetChapter.
+    speak("victory");
+    for (auto& flag : c.sets) s.call("set", flag_name(flag));
+    if (seize) hero_skill("UnitClrSkill");
+    s.call("FadeOut", 500);
+    s.call("WaitM", 500);
+    s.call("AllUnitEscape");
+    s.call("UnitResetStatusWholeForce", 5);
+    s.call("MapFree");
+    s.call("BMSetChapter", next - 1);
+    s.finish("", FlagSet, {uint16_t(s.text("gf_complete"))});
+    return s.assemble(slot.script + ".cmb");
+}
+
+Bytes ending_script() {
+    Script s;
+    for (auto name : {"Startup", "BeforeEpilogue", "AfterEpilogue", "GrandFinale"}) s.finish(name);
+    return s.assemble("CFINAL.cmb");
+}
+
+// FE10Epilogue.bin: who the ending shows, in order, and with which texts. A count, then 11 words each:
+// person, text if alive, if missing, if dead, two special pairs, a byte. The game reads on without a limit
+// when nobody in the table exists (fn_8027163C), so a campaign needs its own.
+Bytes epilogue(const std::vector<string>& army) {
+    Bytes data(8), pointers, labels, names; // the disc has a date and an author first
+    word(data, uint32_t(army.size()));
+    data.resize(data.size() + army.size()*0x2c);
+    for (size_t i = 0; i < army.size(); ++i) {
+        uint32_t field = uint32_t(12 + i*0x2c);
+        for (auto& text : {pid(army[i]), "MEP_ALIVE_" + army[i], string("MEP_PARTY_COMMON"), string("MEP_DEAD_COMMON")}) {
+            word(pointers, field);
+            const auto at = uint32_t(push(data, text));
+            set_be(data, field, at);
+            field += 4;
+        }
+    }
+    align(data);
+    word(labels, 8);
+    word(labels, uint32_t(push(names, "EPILOGUE_DATA")));
+    return container(data, pointers, labels, names);
+}
+
+// Adds the campaign's flags after the game's own in RegistGlobalFlags of startup.cmb. A chapter script
+// cannot do it: the game keeps a pointer to the name, and frees that script with its chapter.
+bool add_flags(Bytes& b, const std::vector<string>& flags) {
+    auto le = [&](size_t at) {
+        return at + 4 <= b.size() ? uint32_t(b[at]) | uint32_t(b[at+1]) << 8 | uint32_t(b[at+2]) << 16 | uint32_t(b[at+3]) << 24
+                                  : 0xffffffffu;
+    };
+    if (b.size() < 44 || b[0] != 'c' || b[1] != 'm' || b[2] != 'b') return false;
+    const uint32_t texts = le(36);
+    std::vector<uint32_t> table;
+    for (uint32_t at = le(40); ; at += 4) {
+        const uint32_t h = le(at);
+        if (h > b.size()) return false;
+        if (!h) break;
+        table.push_back(h);
+    }
+    const string wanted = "RegistGlobalFlags";
+    size_t index = 0;
+    for (; index < table.size(); ++index) {
+        const uint32_t name = le(table[index]);
+        if (name && uint64_t(name) + wanted.size() < b.size() && !b[name + wanted.size()] &&
+            std::equal(wanted.begin(), wanted.end(), b.begin() + name)) break;
+    }
+    if (index == table.size()) return false;
+    // It is a plain list: pushs NAME, callname global 1, pop, ..., return 0. Anything else is unknown.
+    const uint32_t header = table[index], begin = le(header + 4);
+    uint32_t end = begin, width = 0, call = 0;
+    while (end + 9 < b.size() && b[end] != 0x45) {
+        width = b[end] == 0x1c ? 2 : b[end] == 0x1d ? 3 : b[end] == 0x1e ? 5 : 0;
+        call = end + width;
+        if (!width || call + 5 > b.size() || b[call] != 0x38 || b[call+3] != 1 || b[call+4] != 0x20) return false;
+        end = call + 5;
+    }
+    if (!call || end >= b.size() || b[end] != 0x45) return false;
+    const Bytes global(b.begin() + call, b.begin() + call + 5);
+    Bytes body(b.begin() + begin, b.begin() + end);
+    for (auto& flag : flags) {
+        const size_t at = push(b, flag_name(flag)) - texts; // may be past what a 16-bit operand reaches
+        body.push_back(0x1e);
+        word(body, uint32_t(at));
+        body.insert(body.end(), global.begin(), global.end());
+    }
+    body.push_back(0x45);
+    align(b);
+    // The same header, with a new body, in the same place of a new table.
+    table[index] = uint32_t(b.size());
+    const Bytes old(b.begin() + header, b.begin() + header + 20);
+    b.insert(b.end(), old.begin(), old.end());
+    set_le(b, table[index] + 4, uint32_t(b.size()));
+    b.insert(b.end(), body.begin(), body.end());
+    align(b);
+    set_le(b, 40, uint32_t(b.size()));
+    table.push_back(0);
+    for (auto h : table) {
+        b.resize(b.size() + 4);
+        set_le(b, b.size() - 4, h);
+    }
+    return true;
+}
+
+Bytes message_file(const Messages& texts) {
+    Bytes data, labels, names;
+    for (auto& [label, text] : texts) {
+        word(labels, uint32_t(push(data, text)));
+        word(labels, uint32_t(push(names, label)));
+        align(data);
+    }
+    return container(data, {}, labels, names);
+}
+} // namespace
+
+string build(const Project& p, const Disc& disc, Built& out) {
+    if (p.format != 2) return "Only a format 2 campaign can be built.";
+    if (auto issues = fe10_limits(p); !issues.empty()) return issues.front();
+    Built result;
+    auto read = [&](const string& path, Bytes& bytes) -> string {
+        bytes.clear();
+        return disc(path, bytes) ? "" : "Cannot read " + path + " of your disc.";
+    };
+
+    Bytes file, raw;
+    Image data;
+    if (auto why = read("FE10Data.cms", file); !why.empty()) return why;
+    if (!lz10_read(file, raw) || !data.read(raw)) return "FE10Data.cms has an unknown layout.";
+    const auto slots = chapter_slots(data);
+    if (slots.size() < p.chapters.size()) return "FE10Data.cms has an unknown layout.";
+    if (auto why = add_records(data, p); !why.empty()) return why;
+    result.files["FE10Data.cms"] = lz10_write(data.write());
+    std::map<string, int> levels;
+    for (auto& c : p.characters) levels[c.id] = person_level(data, pid(c.id));
+
+    // Names the player reads. The windows of the game hold about this much.
+    Messages common;
+    string problem;
+    auto name = [&](const string& label, string text, size_t limit) {
+        if (!plain(text, false) || text.empty() || text.size() > limit) {
+            if (problem.empty())
+                problem = "\"" + text + "\" needs 1 to " + std::to_string(limit) + " plain ASCII characters, without # and |.";
+        } else common[label] = text;
+    };
+    for (auto& c : p.characters) name("M" + pid(c.id), c.name, 18);
+    for (auto& c : p.classes) name("M" + jid(c.id), c.name, 18);
+    for (auto& i : p.items) name("M" + iid(i.id), i.name, 18);
+
+    Bytes scene_file;
+    if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;
+    for (size_t n = 0; n < p.chapters.size(); ++n) {
+        const auto& c = p.chapters[n];
+        const auto& slot = slots[n];
+        const string where = "Chapter " + c.id + ": ";
+        auto called = [&](const string& id) { return p.characters[size_t(find_id(p.characters, unit(c, id).character))].name; };
+        const string title = "MCT" + slot.script.substr(1), number = "Ch." + std::to_string(n + 1);
+        name(title, number + "-" + c.name, 32);
+        common[title + "_0"] = ""; // "Part I" on the disc, too short a field for the campaign's name
+        name(title + "_1", number, 8);
+        name(title + "_2", c.name, 24);
+        name("MW_" + c.id, !c.reach ? "Rout enemy" : c.reach->kind == "seize" ? "Seize" : called(c.reach->unit) + " arrives", 26);
+        name("ML_" + c.id, called(c.lose_if_lost) + " dies", 26);
+        if (!problem.empty()) return where + problem;
+
+        Plan place;
+        if (auto why = lay(p, c, place); !why.empty()) return where + why;
+        place.map = slot.map;
+        auto& archive = result.files["zmap/" + slot.map + "/map.cmp"] = scene_file;
+        if (auto why = scene(archive, place); !why.empty()) return where + why;
+        for (auto rank : {"n", "h"})
+            result.files["zmap/" + slot.map + "/dispos_" + rank + ".bin"] = placement(p, c, slot, rank, levels);
+
+        Messages dialogue;
+        Cues cues;
+        for (auto& e : c.events) {
+            auto text = p.characters[size_t(find_id(p.characters, e.speaker))].name + ": " + e.text;
+            if (text.size() > 4096 || !plain(text, true))
+                return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
+            for (auto& page : pages(text)) {
+                auto label = "MS_" + std::to_string(dialogue.size());
+                cues[e.trigger].push_back({label, e.flag});
+                dialogue.emplace(std::move(label), std::move(page));
+            }
+        }
+        dialogue.emplace("MS_END", ""); // never an empty table
+        result.files["Mess/e_" + file_name(slot.script) + ".m"] = message_file(dialogue);
+        const bool last = n + 1 == p.chapters.size();
+        auto& script = result.files["Scripts/" + slot.script + ".cmb"] =
+            chapter_script(c, slot, cues, last ? ending_slot : int(n) + 2);
+        if (script.empty()) return where + "too much dialogue for one chapter.";
+    }
+    if (!problem.empty()) return problem;
+
+    if (auto why = read("Mess/e_common.m", file); !why.empty()) return why;
+    if (!messages(file, common, true)) return "Mess/e_common.m has an unknown layout.";
+    result.files["Mess/e_common.m"] = file;
+    result.files["Scripts/CFINAL.cmb"] = ending_script();
+    // The ending shows each survivor with an epithet and a text. A campaign has no field for them yet:
+    // both stay empty.
+    if (auto why = read("Mess/e_epilogue.m", file); !why.empty()) return why;
+    Messages epitaphs;
+    for (auto& id : p.army) epitaphs["MEP_ALIVE_" + id] = epitaphs["MN" + pid(id)] = "";
+    if (!messages(file, epitaphs, true)) return "Mess/e_epilogue.m has an unknown layout.";
+    result.files["Mess/e_epilogue.m"] = file;
+    result.files["FE10Epilogue.bin"] = epilogue(p.army);
+    if (!p.flags.empty()) {
+        if (auto why = read("Scripts/startup.cmb", file); !why.empty()) return why;
+        if (!add_flags(file, p.flags)) return "Scripts/startup.cmb has an unknown layout.";
+        result.files["Scripts/startup.cmb"] = file;
+    }
+    for (auto& i : p.items) result.effects.emplace_back(iid(i.id), i.base);
+    out = std::move(result);
+    return {};
+}
+} // namespace fe10::editor::rd

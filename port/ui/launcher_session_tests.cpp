@@ -28,7 +28,7 @@ constexpr char newReport[] = "2026-01-01_00-01-00_1";
 constexpr char reportText[] = "Synthetic report from the current session.";
 constexpr char logText[] = "Synthetic log from the failed session.";
 
-enum Session { ReturnToLauncher, FailWithReport, FailWithoutReport, QuitGame, Done };
+enum Session { ReturnToLauncher, FailWithReport, FailWithoutReport, QuitGame, RefuseCampaign, Done };
 
 // RmlUi still builds and updates the actual document, with a renderer that needs no GPU.
 class NoRenderer final : public Rml::RenderInterface {
@@ -95,6 +95,19 @@ int runFakeGame(const char* files, bool clean) {
     default:
         throw std::runtime_error("Unhandled child fixture.");
     }
+}
+
+// Stands for fe10_host --campaign PACKAGE FILES.
+int runFakeCampaign(const char* package, const char* files) {
+    const fs::path profile(fe10_user_dir());
+    require(fs::path(package).lexically_normal() == (profile / "campaigns/river-post/package").lexically_normal() &&
+            fs::path(files).lexically_normal() == gameRoot(profile) / "files", "Wrong campaign arguments.");
+    require(!fe10_session_mods_disabled(), "The one-session mod override leaked into a campaign.");
+    int session = -1;
+    std::ifstream(profile / "session-case") >> session;
+    write(profile / "session-history", read(profile / "session-history") + "campaign " + std::to_string(session) + "\n");
+    return session == ReturnToLauncher ? fe10_return_to_launcher :
+           session == RefuseCampaign ? fe10::disc::campaignRefused : 86;
 }
 
 void appearanceTest(SDL_Window& window, const fs::path& profile) {
@@ -573,6 +586,98 @@ void testGeneral(SDL_Window& window, Rml::Context& context, const fs::path& prof
     require(read(profile / "session-history") == history + "0\n1\n", "Automatic retry loop or missing direct launch.");
 }
 
+// Drop a package, play it, and come back: from its launcher key, from a refusal and from a crash. The normal
+// game is never started in its place, and stays what Play starts.
+void testCampaigns(SDL_Window& window, Rml::Context& context, const fs::path& profile, const fs::path& executable) {
+    using namespace fe10::ui;
+    context.Update();
+    auto* document = loadLauncherDocument(context);
+    require(document != nullptr, "Could not reload the launcher for campaigns.");
+    auto item = [&](const char* id) {
+        auto* found = document->GetElementById(id);
+        require(found != nullptr, id);
+        return found;
+    };
+    auto says = [&](const char* id, const char* text) { return item(id)->GetInnerRML().find(text) != Rml::String::npos; };
+    auto list = [&](const char* notice) {
+        require(!item("manager")->IsClassSet("hidden") && says("manager-title", "Campaigns") &&
+                says("manager-content", "The River Post") && says("manager-notice", notice), notice);
+    };
+    static std::string dropped;
+    const auto source = fs::path(FE10_SAMPLE_CAMPAIGN).u8string();
+    dropped.assign(source.begin(), source.end());
+    AuroraEvent events[2]{};
+    events[0].type = AURORA_SDL_EVENT;
+    events[0].sdl.type = SDL_EVENT_DROP_FILE;
+    events[0].sdl.drop.data = dropped.c_str();
+    const AuroraEvent quit{.type = AURORA_EXIT};
+    const auto history = read(profile / "session-history");
+    auto play = [&](Session session) {
+        write(profile / "session-case", std::to_string(session));
+        item("campaign-play-0")->Click();
+    };
+    const auto package = profile / "campaigns/river-post/package";
+    int step = 0;
+    const auto deadline = SDL_GetTicks() + 20000;
+    const LauncherRuntime runtime{
+        .window = &window,
+        .installedDisc = [&](std::string& root) {
+            root = gameRoot(profile).string();
+            return std::string{};
+        },
+        .pollEvents = [&]() -> const AuroraEvent* {
+            require(SDL_GetTicks() < deadline, "The campaign test did not finish.");
+            if (item("sky")->IsClassSet("launching")) return nullptr;
+            switch (step++) {
+            case 0: item("campaigns")->Click(); break;
+            case 1:
+                require(says("manager-content", "No campaigns installed"), "The list was not empty at first.");
+                item("manager-back")->Click();
+                break;
+            case 2: return events; // from the home screen
+            case 3: item("install")->Click(); break;
+            case 4:
+                if (says("manager-content", "Installing")) { --step; break; }
+                list("Campaign installed.");
+                require(fs::exists(package / "campaign.json"), "The campaign was not installed in the profile.");
+                play(ReturnToLauncher);
+                break;
+            case 5: list(""); play(RefuseCampaign); break;
+            case 6: list("The River Post could not start."); play(FailWithReport); break;
+            case 7:
+                list("closed unexpectedly (code 86)");
+                item("campaign-remove-0")->Click();
+                break;
+            case 8:
+                require(item("manager-back")->IsClassSet("selected"), "Remove did not default to Cancel.");
+                item("manager-back")->Click();
+                break;
+            case 9: list(""); item("campaign-remove-0")->Click(); break;
+            case 10: item("campaign-confirm")->Click(); break;
+            case 11:
+                require(says("manager-content", "No campaigns installed") && !fs::exists(package) &&
+                        read(profile / "campaigns/river-post/saves/kept") == "save", "Remove touched the saves.");
+                item("manager-back")->Click();
+                break;
+            case 12:
+                write(profile / "session-case", std::to_string(ReturnToLauncher));
+                item("play")->Click();
+                break;
+            default: return &quit;
+            }
+            return nullptr;
+        },
+        .present = [] {},
+    };
+    fs::create_directories(profile / "campaigns/river-post/saves");
+    write(profile / "campaigns/river-post/saves/kept", "save");
+    fe10_setting_set(directLaunchKey, "off");
+    checkedLauncher(*document, runtime, "", executable.string());
+    require(step == 14, "Incomplete campaign test.");
+    require(read(profile / "session-history") == history + "campaign 0\ncampaign 4\ncampaign 1\n0\n",
+            "The wrong sessions were started.");
+}
+
 void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     fs::create_directories(profile / "crash_reports" / oldReport);
     fs::create_directories(gameRoot(profile) / "files");
@@ -617,6 +722,7 @@ void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
         require(std::string_view(fe10_setting("mods.order", "")) == "festive,classic", "Mod order changed during recovery.");
         SDL_ShowWindow(window);
         testGeneral(*window, *context, profile, executable);
+        testCampaigns(*window, *context, profile, executable);
     } catch (...) {
         Rml::Shutdown();
         SDL_DestroyWindow(window);
@@ -640,12 +746,21 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (argc == 4 && std::string_view(argv[1]) == fe10::disc::campaignArgument) {
+        try {
+            return runFakeCampaign(argv[2], argv[3]);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "Fake campaign: %s\n", e.what());
+            return 125;
+        }
+    }
+
     const auto profile = fs::temp_directory_path() /
         ("fe10-launcher-session-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     int status = 0;
     try {
         launcherSessionTest(profile, fs::absolute(argv[0]));
-        std::puts("Launcher settings, presentation, session return, recovery, direct launch and bypass passed.");
+        std::puts("Launcher settings, presentation, session return, recovery, direct launch and bypass and campaigns passed.");
     } catch (const std::exception& e) {
         std::fprintf(stderr, "Launcher session test: %s\n", e.what());
         status = 1;

@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Campaign database v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["classes", "characters", "items", "terrain"],
+  "properties": {
+    "classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "move"],
+        "properties": {
+          "id": {"$ref": "../common.schema.json#/definitions/id"},
+          "name": {"$ref": "../common.schema.json#/definitions/text"},
+          "move": {"$ref": "../common.schema.json#/definitions/natural"},
+          "base": {
+            "description": "Record of the player's disc that this one copies.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^JID_[A-Z0-9_]+$"
+          }
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "class", "hp"],
+        "properties": {
+          "id": {"$ref": "../common.schema.json#/definitions/id"},
+          "name": {"$ref": "../common.schema.json#/definitions/text"},
+          "class": {"$ref": "../common.schema.json#/definitions/id"},
+          "hp": {"$ref": "../common.schema.json#/definitions/positive"},
+          "base": {
+            "description": "Record of the player's disc that this one copies.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^PID_[A-Z0-9_]+$"
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "uses"],
+        "properties": {
+          "id": {"$ref": "../common.schema.json#/definitions/id"},
+          "name": {"$ref": "../common.schema.json#/definitions/text"},
+          "uses": {"$ref": "../common.schema.json#/definitions/positive"},
+          "base": {
+            "description": "Record of the player's disc that this one copies.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^IID_[A-Z0-9_]+$"
+          }
+        }
+      }
+    },
+    "terrain": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"$ref": "../common.schema.json#/definitions/id"},
+          "name": {"$ref": "../common.schema.json#/definitions/text"},
+          "radiant": {"$ref": "../common.schema.json#/definitions/id"}
+        }
+      }
+    }
+  }
+}

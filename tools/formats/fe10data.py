@@ -824,6 +824,54 @@ def _patch_table(nb, b, table, edits):
         _set_field(nb, where, name, sp, val)
 
 
+def _record_end(table, b, r):
+    """Offset after record r: where the game's loader looks for the next one."""
+    spec = _PATCH_TABLES[table][2](b, r)
+    if table == "person":
+        return (spec["biorhythm"][0] + 0x1E) & ~3
+    if table == "job":
+        return (spec["cap_hp"][0] + 0x23) & ~3
+    o = r["offset"]     # item
+    attributes, effective, flags = b.data[o + 0x35:o + 0x38]
+    o += 0x38 + 4 * (attributes + effective) + (10 if flags & 1 else 0) + (8 if flags & 2 else 0)
+    return (o + 3) & ~3
+
+
+def append(b, table, copies):
+    """Add records at the END of the person, job or item table of the ISBin b; return the new
+    container bytes. copies: [(new id, id of the record to copy), ...]. The table moves to the end
+    of the data, since its records are contiguous; the old bytes stay as dead space. Change the
+    new records with patch() afterwards. What the game does with them: docs/formats/fe10data.md."""
+    from isbin import ISBuilder
+    if table not in ("person", "job", "item"):
+        raise PatchError("cannot append to table %r" % table)
+    parse, idf, _ = _PATCH_TABLES[table]
+    label = {"person": "PersonData", "job": "JobData", "item": "ItemData"}[table]
+    recs = parse(b)
+    known = {r[idf]: r for r in recs}
+    nb = ISBuilder(b)
+
+    def move(start, end):
+        to = nb.alloc(b.data[start:end])
+        for p in [p for p in nb.pointers if start <= p < end]:
+            nb.set_ptr(p - start + to, b.u32(p))
+        return to
+
+    start = b.labels[label]
+    table_at = move(start, _record_end(table, b, recs[-1]))
+    ids = []
+    for new, source in copies:
+        if source not in known or new in known or new in [i for _, i in ids]:
+            raise PatchError("%s: cannot copy %r to %r" % (table, source, new))
+        r = known[source]
+        ids.append((move(r["offset"], _record_end(table, b, r)), new))
+    for at, new in ids:     # after the records: they must stay contiguous
+        nb.set_ptr(at + (4 if table == "person" else 0), nb.add_string(new))
+    nb.put_u32(table_at, len(recs) + len(copies))
+    nb.labels = [(table_at if off == start and name == label.encode() else off, name) for off, name in nb.labels]
+    return nb.to_bytes()
+
+
 def _patch_growth(nb, b, edits):
     o = b.labels["FE10PersonGrowth"]
     recs = {}

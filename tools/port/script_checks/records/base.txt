@@ -1,0 +1,40 @@
+# Four chapters, each ended with the test shortcut gf_complete (as in ../e3/bot.txt), then Save in
+# the first base.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+tutno 1
+guard 1
+keep 5
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+settle 200
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+settle 200
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+settle 200
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+label tail
+basemenu
+tutno 0
+rngset 24158 24158 1
+wait 60
+basepick Save
+wait 300
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 300
+log MARK saved
+quit

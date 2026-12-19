@@ -14,6 +14,7 @@
 #include "disc_progress.hpp"
 #include "mod_manager.hpp"
 #include "mod_install.hpp"
+#include "campaigns.hpp"
 #include "save_manager.hpp"
 #include <future>
 #include <chrono>
@@ -43,6 +44,7 @@ enum class Action {
     None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics, Manage,
     Reorder, Quit, Option, Save, Reset, Cancel,
     ChangeDisc, Recheck, Folders, ClearCache, Direct, Recovery, ResetGraphics, PlayWithoutMods,
+    Campaigns, PlayCampaign,
 };
 
 constexpr const char* validationHelp =
@@ -117,6 +119,7 @@ class Launcher final : public Rml::EventListener {
     SettingsDraft draft;
     ModManager mods;
     SaveManager saves;
+    Campaigns campaigns;
     Controllers controllers;
     Diagnostics diagnostics;
     SDL_JoystickID shortcutPad = 0;
@@ -146,7 +149,8 @@ class Launcher final : public Rml::EventListener {
         std::string managerNotice, content;
         const bool confirm = !dropped.empty() || !replacing.empty() || manager == Action::ClearCache ||
                              manager == Action::ResetGraphics ||
-                             (manager == Action::Mods && mods.confirming());
+                             (manager == Action::Mods && mods.confirming()) ||
+                             (manager == Action::Campaigns && campaigns.confirming());
         const char* help = "";
         using Rml::StringUtilities::EncodeRml;
         switch (manager) {
@@ -206,7 +210,7 @@ class Launcher final : public Rml::EventListener {
             help = "Drop a folder or ZIP to install. Drag the handles to change priority. Remove deletes a mod's folder.";
             managerNotice = notice;
             if (!dropped.empty()) {
-                content = confirmationMarkup("Install this mod?\n" + dropped, "install", "Install");
+                content = confirmationMarkup("Install this mod or campaign?\n" + dropped, "install", "Install");
             } else if (!replacing.empty()) {
                 content = confirmationMarkup("A mod named " + replaceId + " is already installed. Replace it with this "
                     "package?\n" + replacing + "\nThe installed folder is deleted once the new package has been "
@@ -216,6 +220,23 @@ class Launcher final : public Rml::EventListener {
             } else {
                 if (managerNotice.empty()) managerNotice = "Drop a mod folder or .zip here to install it.";
                 content = mods.html();
+            }
+            break;
+        case Action::Campaigns:
+            title = "Campaigns";
+            help = "Each version of a campaign has its own saves. Your Radiant Dawn saves and mods are not used.";
+            managerNotice = notice;
+            if (!dropped.empty()) {
+                content = confirmationMarkup("Install this campaign?\n" + dropped, "install", "Install");
+            } else if (!replacing.empty()) {
+                content = confirmationMarkup(replaceId + " is already installed. Replace it with this package?\n" +
+                    replacing + "\nSaves made with another version do not load in the new one. They are kept, and load "
+                    "again if you install that version again.", "replace-mod", "Replace campaign");
+            } else if (installation.valid()) {
+                content = "Installing...";
+            } else {
+                if (managerNotice.empty()) managerNotice = "Drop a campaign .zip here to install it.";
+                content = campaigns.html(!root.empty());
             }
             break;
         case Action::Saves:
@@ -253,6 +274,7 @@ class Launcher final : public Rml::EventListener {
                 if (item->GetId() == "retry") action = Action::Play;
                 if (item->GetId() == "retry-clean") action = Action::PlayWithoutMods;
             }
+            if (manager == Action::Campaigns && Campaigns::plays(item->GetId())) action = Action::PlayCampaign;
             visible.add({item, action});
         }
         auto* back = get("manager-back");
@@ -345,6 +367,9 @@ class Launcher final : public Rml::EventListener {
             installing = std::exchange(replacing, {});
             replaceId.clear();
             installation = std::async(std::launch::async, installModPackage, installing, true);
+        } else if (manager == Action::Campaigns) {
+            notice.clear();
+            campaigns.action(id);
         } else {
             notice.clear();
             mods.action(id);
@@ -654,7 +679,8 @@ class Launcher final : public Rml::EventListener {
 public:
     Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot)
         : document(doc), buttons{
-        {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("settings"), Action::Settings},
+        {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("campaigns"), Action::Campaigns},
+        {get("settings"), Action::Settings},
         {get("controllers"), Action::Controllers},
         {get("mods"), Action::Mods}, {get("saves"), Action::Saves},
         {get("diagnostics"), Action::Diagnostics}, {get("appearance"), Action::Appearance}, {get("quit"), Action::Quit},
@@ -784,7 +810,7 @@ public:
         for (auto button : buttons) {
             if (button.element->GetParentNode() != get("actions")) continue;
             bool enabled = busy.empty() && (button.action == Action::Quit || button.action == Action::Settings ||
-                                            button.action == Action::Mods ||
+                                            button.action == Action::Mods || button.action == Action::Campaigns ||
                                             button.action == (ready ? Action::Play : Action::Setup));
             button.element->SetClass("hidden", !enabled);
             if (!enabled) continue;
@@ -827,11 +853,12 @@ public:
         if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
         if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || !dropped.empty() ||
             !replacing.empty() ||
-            (manager != Action::None && manager != Action::Mods) || pending != Action::None) return;
+            (manager != Action::None && manager != Action::Mods && manager != Action::Campaigns) || pending != Action::None) return;
         dropped = path;
         notice.clear();
         mods.back(); // A pending removal gives way to the dropped package.
-        manager = Action::Mods;
+        campaigns.back();
+        if (manager != Action::Campaigns) manager = Action::Mods;
         renderManager();
     }
 
@@ -839,18 +866,22 @@ public:
         if (installation.valid() && installation.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             auto result = installation.get();
             const auto package = std::exchange(installing, {});
+            if (result.campaign) manager = Action::Campaigns;
+            else if (result.error.empty() || !result.existing.empty()) manager = Action::Mods;
+            const std::string kind = result.campaign ? "Campaign" : "Mod";
             if (!result.existing.empty()) {
                 // Ask before touching the installed mod.
                 replacing = package;
                 replaceId = std::move(result.existing);
                 notice.clear();
             } else if (result.error.empty()) {
-                notice = result.replaced ? "Mod replaced." : "Mod installed.";
+                notice = kind + (result.replaced ? " replaced." : " installed.");
                 toast(notice);
             } else {
                 notice = std::move(result.error);
             }
             mods.refresh();
+            campaigns.refresh();
             renderManager();
         }
         if (manager == Action::Saves) {
@@ -935,6 +966,19 @@ public:
         recovery(diagnostics.notice());
     }
 
+    const std::string& campaign() const { return campaigns.path(); }
+
+    // Back from a campaign: to the list it was started from. Session recovery is for the normal game.
+    void showCampaigns(int result) {
+        manager = Action::Campaigns;
+        campaigns.refresh();
+        notice = result == fe10_return_to_launcher ? "" :
+                 result == disc::campaignRefused ? campaigns.name() + " could not start." :
+                 campaigns.name() + " closed unexpectedly (code " + std::to_string(result) +
+                 "). The report is in its save folder.";
+        renderManager();
+    }
+
     void finishDiscChange(const std::string& error) {
         if (settingsFocus.page < 0) {
             show(!root.empty(), error);
@@ -991,6 +1035,7 @@ public:
         case Action::Appearance:
         case Action::Setup:
         case Action::Mods:
+        case Action::Campaigns:
         case Action::Saves:
         case Action::Controllers:
         case Action::Diagnostics:
@@ -1002,11 +1047,15 @@ public:
             manager = action == Action::ChangeDisc ? Action::Setup : action;
             notice.clear();
             if (manager == Action::Mods) mods.refresh();
+            else if (manager == Action::Campaigns) campaigns.refresh();
             else if (manager == Action::Saves) saves.refresh();
             else if (manager == Action::Controllers) controllers.open();
             else if (manager == Action::Diagnostics) diagnostics.open();
             renderManager();
             break;
+        case Action::PlayCampaign:
+            campaigns.choose(visible.current().element->GetId());
+            return action;
         case Action::Manage:
             manage(visible.current().element->GetId());
             break;
@@ -1052,10 +1101,12 @@ public:
                 replacing.clear();
                 replaceId.clear();
                 mods.refresh();
+                campaigns.refresh();
                 renderManager();
                 break;
             }
-            if (manager == Action::Mods && dropped.empty() && mods.back()) {
+            if ((manager == Action::Mods && dropped.empty() && mods.back()) ||
+                (manager == Action::Campaigns && dropped.empty() && campaigns.back())) {
                 renderManager();
                 break;
             }
@@ -1200,7 +1251,8 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             if (closing) break;
             home.finishArtwork(selection.source, selection.error);
         }
-        if ((action == Action::Play || action == Action::PlayWithoutMods) && !root.empty()) {
+        const bool campaign = action == Action::PlayCampaign;
+        if ((action == Action::Play || action == Action::PlayWithoutMods || campaign) && !root.empty()) {
             if (executable.empty()) return root + "/files"; // standalone preview
             // The launcher keeps its document, GPU and event loop. Each game
             // owns a fresh Wii scheduler and process-global game state.
@@ -1214,7 +1266,7 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             SDL_HideWindow(runtime.window);
             std::vector<SDL_Event> controllerChanges;
             bool quitRequested = false;
-            const int result = disc::runSession(executable, root + "/files", [&] {
+            const auto poll = [&] {
                 // Aurora blocks in SDL_WaitEvent when hidden. Poll without waiting so
                 // the child can exit even when the launcher receives no window input.
                 SDL_Event event;
@@ -1225,7 +1277,10 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
                     else if (event.type == SDL_EVENT_QUIT)
                         quitRequested = true; // Honoured once the game has closed and saved.
                 }
-            }, action == Action::PlayWithoutMods);
+            };
+            const int result = campaign
+                ? disc::runCampaign(executable, home.campaign(), root + "/files", poll)
+                : disc::runSession(executable, root + "/files", poll, action == Action::PlayWithoutMods);
             if (result == 0 || quitRequested) break;
             home.resetInput();
             fe10_settings_load();
@@ -1234,7 +1289,8 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             std::fprintf(stderr, "fe10: back at launcher (game exit %d)\n", result);
             home.loadArt();
             home.show(!root.empty(), error);
-            if (result != fe10_return_to_launcher) home.showSessionFailure();
+            if (campaign) home.showCampaigns(result);
+            else if (result != fe10_return_to_launcher) home.showSessionFailure();
             SDL_ShowWindow(runtime.window);
             SDL_RaiseWindow(runtime.window);
             // Replay device changes through Aurora after restoring the launcher.

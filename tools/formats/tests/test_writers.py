@@ -159,6 +159,19 @@ class MessTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             mess.build(raw, {"MS_Z": None})
 
+    def test_texts_are_aligned(self):
+        src = isbin.ISBuilder()
+        src.data = bytearray(b"one\0two\0")
+        src.labels = [(0, b"MS_A"), (4, b"MS_B")]
+        edits = {"MS_A": "a", "MS_C": "bc", "MS_D": "defgh", "MS_E": "ijklmno"}
+        for compact in (False, True):
+            with self.subTest(compact=compact):
+                b = isbin.ISBin(mess.build(src.to_bytes(), edits, compact=compact))
+                self.assertEqual([n for o, n in b.label_list if o % 4], [])
+                got = {n: b.data[o:b.data.index(b"\0", o)] for o, n in b.label_list}
+                self.assertEqual(got, {"MS_A": b"a", "MS_B": b"two", "MS_C": b"bc",
+                                       "MS_D": b"defgh", "MS_E": b"ijklmno"})
+
     def test_tsv(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "e.tsv")
@@ -432,6 +445,21 @@ class Fe10DataPatchTest(unittest.TestCase):
         i = fe10data.parse_items(c)[0]
         self.assertEqual((i["might"], i["price_per_use"], i["type"], i["hit"]), (12, 300, "axe", 80))
         self.assertEqual(fe10data.parse_persons(isbin.ISBin(out))[0]["pid"], "PID_A")
+
+    def test_append(self):
+        db = self.make_db()
+        for table, parse, idf, old in (("person", fe10data.parse_persons, "pid", "PID_A"),
+                                       ("job", fe10data.parse_jobs, "jid", "JID_X"),
+                                       ("item", fe10data.parse_items, "iid", "IID_X")):
+            c = isbin.ISBin(fe10data.append(db, table, [("NEW_1", old), ("NEW_2", old)]))
+            first, *new = [{k: v for k, v in r.items() if k != "offset"} for r in parse(c)]
+            self.assertEqual(first, {k: v for k, v in parse(db)[0].items() if k != "offset"})
+            self.assertEqual(new, [dict(first, index=n + 1, **{idf: "NEW_%d" % n}) for n in (1, 2)])
+            for bad in ([(old, old)], [("NEW_1", "NONE")], [("NEW_1", old), ("NEW_1", old)]):
+                with self.subTest(table=table, bad=bad), self.assertRaises(fe10data.PatchError):
+                    fe10data.append(db, table, bad)
+        with self.assertRaises(fe10data.PatchError):
+            fe10data.append(db, "skill", [])
 
     def test_errors(self):
         db = self.make_db()

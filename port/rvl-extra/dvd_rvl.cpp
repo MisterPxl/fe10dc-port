@@ -48,6 +48,7 @@
 #include "fe10/vfs.hpp"
 #ifdef FE10_PRELAUNCH
 #include "../editor/host.hpp"
+#include "../editor/campaign_host.hpp"
 #endif
 
 #ifdef __APPLE__
@@ -414,6 +415,9 @@ void loadFst() {
         }
     }
     applyOverlay();
+#ifdef FE10_PRELAUNCH
+    fe10::campaign::host::mount();
+#endif
     fe10_battle_models_apply();
     /* disc ID at 0x80000000 (OSBootInfo.diskID) */
     if ((f = fopen((sys + "boot.bin").c_str(), "rb"))) {

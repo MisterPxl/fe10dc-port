@@ -126,7 +126,7 @@ The table is a u32 count followed by variable-length records, walked by `fn_8010
 | 0x31 | 1 | u8 | skill count `n` | | verified |
 | 0x32 | 1 | u8 | class-type (SFXC) count `m` | | verified |
 | 0x33 | 1 | u8 | unknown (0 or 21) | +0xfa | unknown |
-| 0x34 | 1 | u8 | unknown (Thief 11, Rogue 12, armours 4, ...) | +0xf9 | unknown |
+| 0x34 | 1 | u8 | movement type: the column of a terrain's move costs (`fn_801151BC`). Thief 11, Rogue 12, armours 4, ... | +0xf9 | code |
 | 0x35 | 1 | u8 | movement | +0xf5 | verified (Hero 7, Myrmidon 6, Light Mage 5) |
 | 0x36 | 1 | u8 | skill capacity (15/20/30/50/60) | +0xf7 | guessed |
 | 0x37 | 1 | u8 | unknown (0..5, 20) | +0xf8 | unknown |
@@ -224,7 +224,7 @@ The table starts with u32 0 instead of a count. The game hard-codes 199 entries
 | 0x00 | ptr | Japanese name (hashed by `fn_8011D17C`) | verified |
 | 0x04 | ptr | MT_ message | verified |
 | 0x08 | ptr | parameter block (0x2c bytes, shared between variants) | verified |
-| 0x0c | u8 | terrain id | guessed |
+| 0x0c | u8 | not the id used on maps: that is the record index (`fn_8011D1E4`; 進入禁止 has index 167 and 254 here) | code |
 | 0x0d | 3 | padding / unknown | |
 
 Parameter block: [0..2] avoid, def and res bonus for set A; [3..5] the same for
@@ -255,7 +255,7 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 | 0x24 | 3 × 0x20 | per-difficulty conditions: ptr[3] MW_* win conditions, ptr[5] ML_* lose conditions. The order is probably Easy/Normal/Hard in JP terms (Normal/Hard/Maniac in the US release) | guessed |
 | 0x84 | u8 | chapter number (lookup key in `fn_8010B094`), 0x50+ for tutorials | verified (code) |
 | 0x85 | 3 | unknown | |
-| 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c..0x8f flags | unknown |
+| 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c..0x8f flags. 0x8d not zero: optional chapter, its low bits are the difficulties that play it (`fn_80092C28`) | 0x8d verified (code), the rest unknown |
 | 0x90 | ptr | affinity string (chapter biorhythm/affinity?) | guessed |
 | 0x94 | ptr | RID base room | guessed |
 | 0x98 | ptr | battle background name | guessed |
@@ -348,6 +348,37 @@ row, shop replacement, error cases) re-read correctly through `parse_*` with eve
 field unchanged. In the game (2026-12-19, port on Windows x64, Rev 1,
 `tools/port/script_checks/formats/check.sh`): a patched `FE10Data.cms` gave the new item and
 character numbers. Patched growth and shop files were not run.
+
+## Adding records
+
+The person, job and item tables can grow **at their end**. `fe10data.append(b, "person", [("PID_NEW",
+"PID_EDDIE")])` adds a copy of a record under a new ID; `patch` then changes it (library only, no command).
+Records are contiguous, so the table moves to the end of the data and its label with it.
+
+In the game (2026-12-19, Windows x64, Rev 1, `tools/port/script_checks/records/check.sh OUT base`, 16 of 16): a new
+character (462) of a new class (172) with a new sword (297) was placed by a `dispos` file, had the stats and names of its
+own records, fought with its battle model, gained EXP and used up its sword. It came back from a Battle Save
+and, four chapters later, from a save in the base, and was on the map of 1-4. The same with 300 more records before each new one (762, 472, 597).
+
+- **Order.** Saves store numbers with a table of names and look each name up again, so a save
+  made with the small tables loads with the large ones, where the numbers differ. Event scripts can also ask for a
+  person by number (`fn_800934E8`): never insert before the disc's records.
+- **A missing ID** is safe in a save: without the new tables the unit is gone and the rest loads.
+- **Limits.** The loaders allocate by the count in the file. Persons stop at 32767 (a s16 in the talk context),
+  classes and items at 65535 (u16). Far below that, the save slot counts: 98,304 bytes, no bounds check in the writer
+  (`fn_8008A71C`). Each record costs its ID without the prefix, plus one byte, in every slot. The save after four chapters uses 27,600 bytes; the one with
+  900 more records 41,258. A full late-game army was not measured.
+- **An item used from the menu does nothing under a new ID.** The game finds its effect by the name `<IID>_UFX`
+  (`fn_80111850`) and finds none: a copy of the Vulnerary shows 8/8 uses, but "Use" is grey. Weapons do not need
+  it. Registering the data of the copied item's name under the new one (`fn_80076D48`) is enough: a copy of the Herb then
+  heals 10 HP (2026-12-20, `port/editor/campaign_host.cpp`).
+  Staves were not tried either.
+- **An item lying on a map tile** keeps only the low byte of its number (`fn_800663D8`): 297 would become 41. This already
+  holds for the disc's items 256 to 296 (the skill scrolls and a few more). A chest names its item by its ID string and is not affected, from the code only.
+- **Supports.** Without a `RelianceData` record a character has none, and the support menu shows it in
+  grey. A support record that belongs to an unknown person would crash at boot (`fn_801198C8` does not check), from the code only.
+- Not run: a level-up, a class change, a new laguz class, the AI using a new item (it passes the item's number as a byte
+  in `fn_80155090`, not traced), the forge, the shops, the epilogue.
 
 ## Open questions
 

@@ -13,6 +13,8 @@ extern "C" {
    Radiant Dawn.app: ~/Library/Application Support/Radiant Dawn).
    Keys are "section.key". Values are strings; unknown keys are kept when the file is saved. */
 const char* fe10_user_dir(void);
+/* FE10_USER_DIR has a new value: forget the old folder and its settings. Before any other use only. */
+void fe10_user_dir_changed(void);
 /* mod folder: $FE10_MODS_DIR, else <user dir>/mods (read only) */
 const char* fe10_mods_dir(void);
 /* Set by the host for one recovery child session. */

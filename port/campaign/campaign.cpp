@@ -18,7 +18,7 @@ namespace {
 namespace fs = std::filesystem;
 using json::Value;
 using Ids = std::set<std::string>;
-using Keys = std::initializer_list<std::string_view>;
+using Keys = std::vector<std::string_view>;
 
 // A cursor into one JSON document. Preserve the first failure and never substitute
 // a default for a missing required field in a successfully loaded project.
@@ -31,7 +31,7 @@ struct Field {
         if (error.empty()) error = path + ": " + reason;
     }
 
-    void object(Keys required, Keys optional = {}) const {
+    void object(const Keys& required, const Keys& optional = {}) const {
         if (!value.is_object()) return fail("expected an object");
         Ids seen;
         for (const auto& member : value.object) {
@@ -78,7 +78,7 @@ struct Field {
         return s;
     }
 
-    std::string choice(Keys allowed) const {
+    std::string choice(const Keys& allowed) const {
         auto s = text();
         if (std::find(allowed.begin(), allowed.end(), s) == allowed.end()) {
             std::string message = "expected one of";
@@ -100,6 +100,15 @@ struct Field {
     std::string define(Ids& ids) const {
         auto s = id();
         if (!ids.insert(s).second) fail("duplicate ID " + s);
+        return s;
+    }
+
+    // The ID of a record on the player's disc. Its existence is checked when building.
+    std::string disc(const char* prefix) const {
+        auto s = text();
+        if (s.size() > 64 || s.rfind(prefix, 0) != 0 || s.size() == std::string_view(prefix).size() ||
+            s.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos)
+            fail("expected a disc record such as " + std::string(prefix) + "NAME");
         return s;
     }
 
@@ -211,31 +220,69 @@ struct Source {
 
 struct Catalog {
     Ids classes, characters, items, terrain;
+    // Format 2. The army is followed in play order: who joined so far, and who may have died since.
+    int format = 1;
+    Ids army, flags, joined, mortal;
 
     void database(Field db, Project& project) {
         db.object({"classes", "characters", "items", "terrain"});
+        const bool v2 = project.format == 2;
+        const Keys source = v2 ? Keys{"base"} : Keys{"radiant"};
+        auto base = [&](Field record, const char* prefix, std::string& out) {
+            if (v2 && record.value.find("base")) out = record["base"].disc(prefix);
+        };
         db["classes"].each([&](Field c) {
-            c.object({"id", "name", "move"}, {"radiant"});
+            c.object({"id", "name", "move"}, source);
             project.classes.push_back({{c["id"].define(classes), c["name"].text()}, c["move"].number()});
             if (c.value.find("radiant")) project.classes.back().radiant = c["radiant"].id();
+            base(c, "JID_", project.classes.back().base);
         });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"});
+            c.object({"id", "name", "class", "hp"}, v2 ? source : Keys{});
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
+            base(c, "PID_", project.characters.back().base);
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, {"radiant"});
+            i.object({"id", "name", "uses"}, source);
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
+            base(i, "IID_", project.items.back().base);
         });
         db["terrain"].each([&](Field t) {
-            t.object({"id", "name"});
-            project.terrain.push_back({t["id"].define(terrain), t["name"].text()});
+            t.object({"id", "name"}, {"radiant"});
+            project.terrain.push_back({{t["id"].define(terrain), t["name"].text()}});
+            if (t.value.find("radiant")) project.terrain.back().radiant = t["radiant"].id();
         });
     }
 
-    void chapter(Field doc, Chapter& out) const {
+    // One unit of format 2. Returns false for a free place, which names nobody.
+    bool deployment(Field u, Unit& unit, Ids& placed) const {
+        if (!u.value.is_object()) return u.fail("expected an object"), false;
+        if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
+            u.object({"id", "character", "side", "x", "y", "items"});
+            if (army.count(u["character"].ref(characters, "character")))
+                u["character"].fail("a character of the army can only be a player unit");
+            return true;
+        }
+        u.object({"id", "side", "deploy", "x", "y"}, {"character", "items"});
+        unit.deploy = u["deploy"].choice({"join", "forced", "free"});
+        if (unit.deploy == "free") {
+            u.object({"id", "side", "deploy", "x", "y"});
+            return false;
+        }
+        const bool joins = unit.deploy == "join";
+        if (joins) u.object({"id", "character", "side", "deploy", "x", "y", "items"});
+        else u.object({"id", "character", "side", "deploy", "x", "y"}); // keeps the items it has
+        const auto who = u["character"].ref(army, "army character");
+        if (joins && joined.count(who)) u["deploy"].fail(who + " joined in an earlier chapter, use forced");
+        if (!joins && !joined.count(who)) u["deploy"].fail(who + " has not joined in an earlier chapter, use join");
+        if (!placed.insert(who).second) u["character"].fail("placed twice in this chapter");
+        return true;
+    }
+
+    void chapter(Field doc, Chapter& out) {
+        const bool v2 = format == 2;
         doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
@@ -257,40 +304,67 @@ struct Catalog {
             if (size_t(p.y) >= out.map.size()) f["y"].fail("outside map height");
             return p;
         };
-        Ids units, players;
+        Ids units, players, placed;
+        std::map<std::string, std::string> who; // unit to character
+        bool open = false; // a place that any living member of the army may take
         std::set<std::pair<int, int>> occupied;
         bool enemy = false;
         doc["units"].each([&](Field u) {
-            u.object({"id", "character", "side", "x", "y", "items"});
             auto& unit = out.units.emplace_back();
+            const bool named = !v2 || deployment(u, unit, placed);
+            if (!v2) u.object({"id", "character", "side", "x", "y", "items"});
             unit.id = u["id"].define(units);
-            unit.character = u["character"].ref(characters, "character");
+            if (named) who[unit.id] = unit.character = u["character"].ref(characters, "character");
             unit.side = u["side"].choice({"player", "enemy", "ally", "other"});
-            if (unit.side == "player") players.insert(unit.id);
+            if (unit.side == "player" && named) players.insert(unit.id);
+            // A forced unit that died leaves its place free.
+            open = open || !named || (unit.deploy == "forced" && mortal.count(unit.character));
             if (unit.side == "enemy") enemy = true;
             unit.position = position(u);
             if (!occupied.emplace(unit.position.x, unit.position.y).second) u.fail("tile already occupied");
-            u["items"].each([&](Field item) { unit.items.push_back(item.ref(items, "item")); });
+            if (u.value.find("items")) u["items"].each([&](Field item) { unit.items.push_back(item.ref(items, "item")); });
         });
-        if (players.empty()) return doc["units"].fail("expected at least one player unit");
+        if (players.empty()) return doc["units"].fail(v2 ? "expected at least one player unit that joins or is forced"
+                                                         : "expected at least one player unit");
+        auto needed = [&](Field unit) {
+            auto id = unit.ref(players, "player unit");
+            if (mortal.count(who[id]))
+                unit.fail(who[id] + " may have died before, name it in the defeat of every earlier chapter it can fight in");
+            return id;
+        };
 
         auto win = doc["victory"];
-        if (win["kind"].choice({"reach", "rout"}) == "reach") {
-            win.object({"kind", "unit", "x", "y"});
-            out.reach = Reach{win["unit"].ref(players, "player unit"), position(win)};
-        } else {
-            win.object({"kind"});
+        const auto kind = win["kind"].choice(v2 ? Keys{"rout", "seize", "arrive"} : Keys{"reach", "rout"});
+        const Keys sets = v2 ? Keys{"set"} : Keys{};
+        if (kind == "rout") {
+            win.object({"kind"}, sets);
             if (!enemy) win.fail("rout requires an enemy");
+        } else {
+            win.object({"kind", "unit", "x", "y"}, sets);
+            out.reach = Reach{needed(win["unit"]), position(win), kind};
+        }
+        if (win.value.find("set")) {
+            Ids seen;
+            win["set"].each([&](Field flag) {
+                out.sets.push_back(flag.ref(flags, "flag"));
+                if (!seen.insert(out.sets.back()).second) flag.fail("duplicate flag");
+            });
         }
         auto loss = doc["defeat"];
         loss.object({"kind", "unit"});
         loss["kind"].choice({"unit_lost"});
-        out.lose_if_lost = loss["unit"].ref(players, "player unit");
+        out.lose_if_lost = needed(loss["unit"]);
         doc["events"].each([&](Field e) {
-            e.object({"on", "speaker", "text"});
+            e.object({"on", "speaker", "text"}, v2 ? Keys{"if"} : Keys{});
             out.events.push_back({e["on"].choice({"start", "victory", "defeat"}),
                                   e["speaker"].ref(characters, "character"), e["text"].text()});
+            if (e.value.find("if")) out.events.back().flag = e["if"].ref(flags, "flag");
         });
+        // Everyone who can stand on this map can die in it, except the unit of the defeat.
+        joined.insert(placed.begin(), placed.end());
+        const auto safe = who[out.lose_if_lost];
+        for (const auto& c : open ? joined : placed)
+            if (c != safe) mortal.insert(c);
     }
 };
 
@@ -299,15 +373,29 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
     error.clear();
     Source source{root, error, edits, snapshot};
     Project project{};
+    Catalog catalog;
     if (!source.document("campaign.json", [&](Field manifest) {
-        manifest.object({"format", "id", "name", "revision", "chapters"}, {"overlays", "rules"});
-        if (manifest["format"].number() != 1) return manifest["format"].fail("unsupported campaign format");
+        // Read the number first: an unknown format should not complain about its other fields.
+        if (!manifest.value.is_object()) return manifest.fail("expected an object");
+        if (!manifest.value.find("format")) return manifest.fail("missing field format");
+        project.format = manifest["format"].number();
+        if (project.format == 1)
+            manifest.object({"format", "id", "name", "revision", "chapters"}, {"overlays", "rules"});
+        else if (project.format == 2)
+            manifest.object({"format", "id", "name", "revision", "chapters", "army"}, {"flags", "overlays", "rules"});
+        else return manifest["format"].fail("unsupported campaign format");
         project.id = manifest["id"].id();
         project.name = manifest["name"].text();
         project.revision = manifest["revision"].number(1);
         Ids chapters;
         manifest["chapters"].each([&](Field id) { project.chapters.emplace_back().id = id.define(chapters); });
         if (chapters.empty()) return manifest["chapters"].fail("expected at least one chapter");
+        if (project.format == 2) {
+            manifest["army"].each([&](Field id) { project.army.push_back(id.define(catalog.army)); });
+            if (project.army.empty()) return manifest["army"].fail("expected at least one character");
+            if (manifest.value.find("flags"))
+                manifest["flags"].each([&](Field id) { project.flags.push_back(id.define(catalog.flags)); });
+        }
         if (manifest.value.find("overlays"))
             source.assets(manifest["overlays"], "files/", project.overlays, false);
         if (manifest.value.find("rules")) {
@@ -320,8 +408,13 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         }
     })) return std::nullopt;
 
-    Catalog catalog;
+    catalog.format = project.format;
     if (!source.document("database.json", [&](Field db) { catalog.database(db, project); })) return std::nullopt;
+    for (size_t i = 0; i < project.army.size(); ++i)
+        if (!catalog.characters.count(project.army[i])) {
+            error = "campaign.json#/army/" + std::to_string(i) + ": unknown character " + project.army[i];
+            return std::nullopt;
+        }
     for (auto& chapter : project.chapters) {
         if (!source.document("chapters/" + chapter.id + ".json", [&](Field doc) {
             catalog.chapter(doc, chapter);
@@ -334,6 +427,11 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
 
 std::optional<Project> load(const fs::path& root, std::string& error) {
     return read_project(root, error, nullptr, nullptr);
+}
+
+std::optional<Project> load(const fs::path& root, std::string& error, Documents& documents) {
+    documents.clear();
+    return read_project(root, error, nullptr, &documents);
 }
 
 std::string validate(const Project& project, const fs::path& root) {

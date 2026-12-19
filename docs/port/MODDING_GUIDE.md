@@ -198,8 +198,8 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
   `gmodel.py` (models). `tools/mods/propview.py` previews a prop.
 - **Not yet possible:** an editor for `map.bin` (terrain, props): its container can be rebuilt with
   `isbin.ISBuilder`, but no tool writes the grid, and the map documents still list open
-  questions. A new chapter needs a `ChapterData` record (the table cannot grow), an event script
-  and a way to select the map: none of it is here. From a script, `map.set_terrain` changes the
+  questions. A chapter can replace one of the disc's, with its own event script, and choose the next one
+  ([maps_events.md](../formats/maps_events.md), 4.4). An added `ChapterData` record was not tried. From a script, `map.set_terrain` changes the
   rules of a tile, not its look.
 
 ## Event scripts

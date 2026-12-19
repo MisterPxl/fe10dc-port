@@ -1,0 +1,34 @@
+# The battle save, resumed in the middle of turn 2: Battle Save again at once, then Leonardo, who has not
+# moved yet, shoots the last bandit: the chapter ends.
+wait 2600
+tutno 1
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+log MARK battle
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+rnglow 1
+cursor 13 8
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+shot
+quit

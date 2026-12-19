@@ -1,0 +1,22 @@
+{
+  "name": "The beacon",
+  "radiant": {"map": "flat", "x": 8, "y": 5},
+  "map": [
+    ["bank", "path", "bank"],
+    ["bank", "path", "bank"],
+    ["path", "path", "path"],
+    ["bank", "path", "bank"]
+  ],
+  "units": [
+    {"id": "courier", "character": "nell", "side": "player", "deploy": "forced", "x": 1, "y": 3},
+    {"id": "second", "side": "player", "deploy": "free", "x": 0, "y": 3},
+    {"id": "east", "character": "watch", "side": "enemy", "x": 2, "y": 2, "items": ["hatchet"]},
+    {"id": "west", "character": "watch", "side": "enemy", "x": 0, "y": 2, "items": ["hatchet"]}
+  ],
+  "victory": {"kind": "seize", "unit": "courier", "x": 1, "y": 0},
+  "defeat": {"kind": "unit_lost", "unit": "courier"},
+  "events": [
+    {"on": "start", "speaker": "watch", "text": "They know we are here.", "if": "beacon_warned"},
+    {"on": "defeat", "speaker": "watch", "text": "Put out the beacon."}
+  ]
+}

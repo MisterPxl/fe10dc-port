@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "radiant.hpp"
 
 namespace fe10::editor {
 
@@ -10,7 +11,7 @@ Chapter blank_chapter(const Project& p) {
     c.units.push_back({"leader", p.characters.front().id, "player", {1, 3}, {}});
     c.reach = Reach{"leader", {6, 3}};
     c.lose_if_lost = "leader";
-    c.radiant = Scene{"bmap0101", {14, 15}};
+    c.radiant = Scene{rd::flat_scene, {5, 4}}; // 18 x 14 tiles in all
     return c;
 }
 
@@ -21,7 +22,7 @@ Project blank() {
     p.revision = 1;
     p.classes = {{{"scout", "Scout"}, 4, "myrmidon"}};
     p.characters = {{{"guide", "Guide"}, "scout", 20}};
-    p.terrain = {{"bank", "Meadow"}, {"path", "Road"}, {"ford", "Ford"}};
+    p.terrain = {{{"bank", "Meadow"}, "plain"}, {{"path", "Road"}, "paved"}, {{"ford", "Ford"}, "shallows"}};
     p.chapters.push_back(blank_chapter(p));
     return p;
 }
@@ -69,6 +70,8 @@ string Document::open(const fs::path& path, bool is_example) {
     ProjectFiles input;
     auto read = input.open(path, error);
     if (!read) return error;
+    if (read->format != 1) // its panels would drop or break the fields of format 2
+        return "Campaign Studio edits format 1 projects only. Use a text editor and fe10_campaign_check for this one.";
     *this = Document{};
     project = std::move(*read);
     files = std::move(input);

@@ -51,7 +51,8 @@
         "required": ["id", "name"],
         "properties": {
           "id": {"$ref": "common.schema.json#/definitions/id"},
-          "name": {"$ref": "common.schema.json#/definitions/text"}
+          "name": {"$ref": "common.schema.json#/definitions/text"},
+          "radiant": {"$ref": "common.schema.json#/definitions/id"}
         }
       }
     }

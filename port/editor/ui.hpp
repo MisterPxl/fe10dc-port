@@ -91,7 +91,7 @@ inline std::vector<Record> entries(const Project& p, Table tab) {
     case Table::Characters: return records(p.characters);
     case Table::Classes: return records(p.classes);
     case Table::Items: return records(p.items);
-    case Table::Terrain: return p.terrain;
+    case Table::Terrain: return records(p.terrain);
     }
     return {};
 }

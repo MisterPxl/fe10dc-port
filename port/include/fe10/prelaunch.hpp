@@ -6,9 +6,13 @@
 namespace fe10::disc {
 inline constexpr char gameSessionArgument[] = "--fe10-game-session";
 inline constexpr char unmoddedSessionArgument[] = "--fe10-game-session-without-mods";
+inline constexpr char campaignArgument[] = "--campaign"; // PACKAGE [FILES], port/editor/campaign_host.hpp
+inline constexpr int campaignRefused = 3; // its exit code when the campaign cannot start
 bool interactive();
 int runSession(const std::string& executable, const std::string& files, const std::function<void()>& poll,
                bool withoutMods = false);
+int runCampaign(const std::string& executable, const std::string& package, const std::string& files,
+                const std::function<void()>& poll);
 // An empty root with no error means the player has not selected a disc yet.
 std::string installed(std::string& root);
 int revision(const std::string& root);

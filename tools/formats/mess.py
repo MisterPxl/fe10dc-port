@@ -341,6 +341,7 @@ def build(src, edits, escaped=False, compact=False) -> bytes:
         for name in names:
             data = new[name] if name in new else msgs[name][1]
             if data not in seen:
+                nb.align(4)
                 seen[data] = len(nb.data)
                 nb.data += data + b"\0"
             ents.append((seen[data], name))
@@ -349,6 +350,7 @@ def build(src, edits, escaped=False, compact=False) -> bytes:
         ents = []
         for name in names:
             if name in new:
+                nb.align(4)     # the game reads texts from 4-byte boundaries (text.md)
                 o = len(nb.data)
                 nb.data += new[name] + b"\0"
             else:

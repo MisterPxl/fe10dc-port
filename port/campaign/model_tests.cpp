@@ -1,8 +1,13 @@
 // The checker must return a usable model, including the distinction between
 // a character template and multiple placements of that character.
 #include "campaign.hpp"
+#include "project_io.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #define CHECK(condition) do { if (!(condition)) { \
     std::fprintf(stderr, "Campaign model test failed on line %d: %s\n", __LINE__, #condition); \
@@ -40,5 +45,50 @@ int main() {
     CHECK(last.units[1].character == last.units[2].character && last.units[1].id != last.units[2].id);
     CHECK(last.units[1].position.x == 2 && last.units[2].position.x == 0);
     CHECK(fe10::campaign::fe10_limits(*project).empty());
+    CHECK(project->terrain[0].radiant.empty() && project->terrain[1].radiant.empty());
+
+    // The preset survives encode and load; terrain without one writes no field.
+    namespace fs = std::filesystem;
+    const auto copy = fs::temp_directory_path() / "fe10_campaign_terrain_preset";
+    fs::remove_all(copy);
+    fs::copy(".", copy, fs::copy_options::recursive);
+    project->terrain[1].radiant = "deep_water";
+    const auto docs = fe10::campaign::encode(*project);
+    CHECK(docs.at("database.json").find("\"radiant\": \"deep_water\"") != std::string::npos);
+    for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
+    auto reread = fe10::campaign::load(copy, error);
+    CHECK(reread && error.empty());
+    CHECK(reread->terrain[1].radiant == "deep_water" && reread->terrain[0].radiant.empty());
+    reread->terrain[1].radiant.clear();
+    CHECK(fe10::campaign::encode(*reread).at("database.json").find("deep_water") == std::string::npos);
+    fs::remove_all(copy);
+
+    // Format 2. The example is in the writer's own layout, so every field must come back.
+    fe10::campaign::ProjectFiles files;
+    auto next = files.open("../river-post-2", error);
+    CHECK(next && error.empty() && next->format == 2);
+    CHECK(next->army == std::vector<std::string>({"nell", "ivo"}) && next->flags.size() == 1);
+    CHECK(next->classes[0].base == "JID_BLADE" && next->characters[2].base == "PID_GOON");
+    CHECK(next->items[2].base == "IID_HERB" && next->classes[0].radiant.empty());
+    const auto& ford = next->chapters[0];
+    CHECK(ford.reach && ford.reach->kind == "arrive" && ford.sets == next->flags);
+    CHECK(ford.units[0].deploy == "join" && ford.units[0].items.size() == 2 && ford.units[2].deploy.empty());
+    const auto& hill = next->chapters[1];
+    CHECK(hill.reach && hill.reach->kind == "seize" && hill.units[0].deploy == "forced");
+    CHECK(hill.units[1].deploy == "free" && hill.units[1].character.empty());
+    CHECK(hill.events[0].flag == "beacon_warned" && hill.events[1].flag.empty());
+    for (const auto& [name, text] : fe10::campaign::encode(*next)) {
+        std::ifstream in(fs::path("../river-post-2") / name, std::ios::binary);
+        std::string source((std::istreambuf_iterator<char>(in)), {});
+        source.erase(std::remove(source.begin(), source.end(), '\r'), source.end()); // a Windows checkout
+        CHECK(source == text);
+    }
+    CHECK(files.save_as(*next, copy).empty());
+    next->army.push_back("watch"); // also an enemy
+    CHECK(!files.save(*next).empty());
+    next->army.pop_back();
+    next->chapters[1].units[1].items.push_back("lamp"); // never drop a field silently
+    CHECK(!files.save(*next).empty());
+    fs::remove_all(copy);
     return 0;
 }

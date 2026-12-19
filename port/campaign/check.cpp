@@ -1,4 +1,5 @@
 #include "campaign.hpp"
+#include "package.hpp"
 
 #include <cstdio>
 #include <string_view>
@@ -7,18 +8,30 @@
 int wmain(int argc, wchar_t** argv) {
     const auto first = argc > 1 ? std::wstring_view(argv[1]) : std::wstring_view{};
     const bool target = first == L"--fe10-limits";
+    const bool package = first == L"--package";
     const bool option = first.substr(0, 2) == L"--";
 #else
 int main(int argc, char** argv) {
     const auto first = argc > 1 ? std::string_view(argv[1]) : std::string_view{};
     const bool target = first == "--fe10-limits";
+    const bool package = first == "--package";
     const bool option = first.substr(0, 2) == "--";
 #endif
-    if (target ? argc != 3 : option || argc != 2) {
-        std::fprintf(stderr, "Usage: fe10_campaign_check [--fe10-limits] PROJECT_DIRECTORY\n");
+    if (target || package ? argc != 3 : option || argc != 2) {
+        std::fprintf(stderr, "Usage: fe10_campaign_check [--fe10-limits | --package] DIRECTORY\n");
         return 2;
     }
     std::string error;
+    if (package) {
+        auto found = fe10::campaign::read_package(argv[2], error);
+        if (!found) {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
+        std::printf("Package %s, revision %d, %zu files.\ncontent %s\n", found->project.id.c_str(),
+                    found->project.revision, found->files.size(), found->content.c_str());
+        return 0;
+    }
     auto project = fe10::campaign::load(argv[argc - 1], error);
     if (!project) {
         std::fprintf(stderr, "%s\n", error.c_str());

@@ -8,6 +8,32 @@ std::vector<std::string> fe10_limits(const Project& project) {
     std::vector<std::string> issues;
     if (project.chapters.size() > 60)
         issues.push_back("campaign.json#/chapters: exceeds 60 chapter history entries");
+    if (project.format == 2) {
+        // Each chapter takes one of the disc's 54 chapter numbers before CFINAL. A new record is a copy
+        // of a disc record. Story flags share 128 positions with the game's own
+        // 27; with none left, no chapter can be won.
+        if (project.chapters.size() > 54)
+            issues.push_back("campaign.json#/chapters: exceeds 54 chapter slots");
+        if (project.flags.size() > 96)
+            issues.push_back("campaign.json#/flags: exceeds 96 free flag positions");
+        auto bases = [&](const auto& records, const std::string& table) {
+            for (size_t i = 0; i < records.size(); ++i)
+                if (records[i].base.empty())
+                    issues.push_back("database.json#/" + table + "/" + std::to_string(i) + ": needs a base record");
+        };
+        bases(project.classes, "classes");
+        bases(project.characters, "characters");
+        bases(project.items, "items");
+        // PID_, JID_ and IID_ names of the game: no longer than the disc's own.
+        auto names = [&](const auto& records, const std::string& table) {
+            for (size_t i = 0; i < records.size(); ++i)
+                if (records[i].id.size() > 15)
+                    issues.push_back("database.json#/" + table + "/" + std::to_string(i) + ": ID exceeds 15 characters");
+        };
+        names(project.classes, "classes");
+        names(project.characters, "characters");
+        names(project.items, "items");
+    }
     if (project.terrain.size() > 256)
         issues.push_back("database.json#/terrain: exceeds byte terrain IDs");
     for (size_t i = 0; i < project.classes.size(); ++i)
@@ -23,7 +49,12 @@ std::vector<std::string> fe10_limits(const Project& project) {
         const auto path = "chapters/" + chapter.id + ".json#";
         if (chapter.map.size() > 64 || (!chapter.map.empty() && chapter.map.front().size() > 64))
             issues.push_back(path + "/map: exceeds the 64 x 64 map service grid");
-        if (chapter.units.size() > 254)
+        size_t live = chapter.units.size();
+        if (project.format == 2) { // the army keeps its slots, on the map or not
+            live = project.army.size();
+            for (const auto& unit : chapter.units) live += unit.side != "player";
+        }
+        if (live > 254)
             issues.push_back(path + "/units: exceeds 254 live unit slots");
         for (size_t i = 0; i < chapter.units.size(); ++i)
             if (chapter.units[i].items.size() > 7)

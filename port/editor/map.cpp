@@ -1,0 +1,194 @@
+// Rules of a battle map in zmap/<map>/map.cmp: the terrain of the disc's scene, or a flat map of our own.
+// Layout: docs/formats/maps_events.md 2.2 and 2.3. Independent check: tools/formats/mapdata.py.
+#include "radiant.hpp"
+#include "bytes.hpp"
+#include "formats.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+namespace fe10::editor::rd {
+Pack ground(const Plan& plan); // ground.cpp: model, scene and textures
+
+namespace {
+constexpr uint32_t panel_size = 12; // s16 corner height[4], terrain name
+
+struct Section { uint32_t begin, end; };
+
+// Sections have no length. Each one runs to the next label.
+std::optional<Section> section(const Image& image, const string& name) {
+    auto label = image.find(name);
+    if (!label) return {};
+    Section s{label->offset, uint32_t(image.data.size())};
+    for (auto& other : image.labels)
+        if (other.offset > s.begin) s.end = std::min(s.end, other.offset);
+    return s;
+}
+
+// Tiles share panels, so a changed tile gets a copy of its own with the same heights.
+// New panels close the section: its length is the only panel count there is.
+string repaint(Image& image, const Plan& plan, const char* layer) {
+    const string prefix = string(disc_scene) + ":";
+    const auto head = section(image, prefix + "mapdata");
+    const auto index = section(image, prefix + layer + "index");
+    const auto panels = section(image, prefix + (string(layer) == "panel" ? "uniquepanel" : "roofpanel"));
+    if (!head || !index || !panels || head->end - head->begin < 32)
+        return "The scene has no " + string(layer) + " layer.";
+    const uint32_t width = image.data[head->begin+2], height = image.data[head->begin+3];
+    const uint32_t count = (panels->end - panels->begin) / panel_size;
+    if (index->end - index->begin < 2*width*height || (panels->end - panels->begin) % panel_size || !count)
+        return "The scene has an unknown " + string(layer) + " layout.";
+
+    std::map<std::pair<uint32_t, string>, uint32_t> added; // old panel and terrain, new panel
+    std::vector<std::pair<uint32_t, string>> order;
+    for (auto& cell : plan.terrain) {
+        if (cell.tile.x < 0 || cell.tile.y < 0 || uint32_t(cell.tile.x) >= width || uint32_t(cell.tile.y) >= height)
+            return "A painted tile is outside the scene.";
+        const uint32_t at = index->begin + 2*(uint32_t(cell.tile.y)*width + uint32_t(cell.tile.x));
+        const uint32_t old = uint32_t(image.data[at]) << 8 | image.data[at+1];
+        if (old >= count) return "The scene has an unknown " + string(layer) + " layout.";
+        auto [it, fresh] = added.try_emplace({old, cell.name}, count + uint32_t(order.size()));
+        if (fresh) order.push_back(it->first);
+        if (it->second > 0xffff) return "The scene has too many terrain panels.";
+        image.data[at] = uint8_t(it->second >> 8);
+        image.data[at+1] = uint8_t(it->second);
+    }
+    Bytes extra;
+    for (auto& panel : order) {
+        auto from = image.data.begin() + panels->begin + panel.first*panel_size;
+        extra.insert(extra.end(), from, from + panel_size);
+    }
+    image.insert(panels->end, extra);
+    std::map<string, uint32_t> names;
+    for (uint32_t i = 0; i < order.size(); ++i) {
+        auto [name, fresh] = names.try_emplace(order[i].second, uint32_t(image.data.size()));
+        if (fresh) push(image.data, name->first);
+        const uint32_t field = panels->end + i*panel_size + 8;
+        set_be(image.data, field, name->second);
+        image.pointers.push_back(field);
+    }
+    std::sort(image.pointers.begin(), image.pointers.end());
+    return {};
+}
+
+void half(Bytes& b, uint32_t n) {
+    b.push_back(uint8_t(n >> 8));
+    b.push_back(uint8_t(n));
+}
+// A map.bin of our own: flat, with the plan's size and terrain, and the model of ground().
+// The disc's scene only lends its header flags, light, fog and shader settings.
+string flat(Image& out, const Image& disc, const Plan& plan) {
+    const string prefix = plan.map + ":";
+    std::map<string, Bytes> old;
+    for (auto [name, size] : {std::pair{"mapdata", 40}, {"maplight", 32}, {"mapfog", 12}, {"mapshader", 24}}) {
+        auto s = section(disc, string(disc_scene) + ":" + name);
+        if (!s || s->end - s->begin < uint32_t(size)) return "The scene has no usable " + string(name) + ".";
+        old[name] = Bytes(disc.data.begin() + s->begin, disc.data.begin() + s->begin + size);
+    }
+    Bytes head = old["mapdata"], shader = old["mapshader"];
+    if (head[0] != 4) return "The scene has an unknown header.";
+    const int width = plan.width + 2*apron, depth = plan.height + 2*apron;
+    Bytes model;
+    for (float f : {0.f, -1.f, 0.f, width*5.f, 1.f, depth*5.f}) { // bounds for culling
+        uint32_t bits;
+        std::memcpy(&bits, &f, 4);
+        word(model, bits);
+    }
+    word(model, 0x112); // as the disc's grounds
+    word(model, 0);     // name
+    model.insert(model.end(), {uint8_t(width), uint8_t(depth), 0, 0});
+    Bytes place(20);
+    place[1] = place[2] = uint8_t(-apron);
+    place[10] = uint8_t(plan.width - 1);
+    place[11] = uint8_t(plan.height - 1);
+    place[16] = 64; // scale 1
+
+    head[2] = uint8_t(plan.width);
+    head[3] = uint8_t(plan.height);
+    head[4] = head[6] = 0;
+    head[5] = head[7] = 1;
+    head[12] = head[13] = apron;
+    head[14] = uint8_t(plan.width/2);
+    head[15] = uint8_t(plan.height/2);
+    head[17] = uint8_t(std::min(plan.margin.x, plan.margin.y)); // units cannot enter this border
+    set_be(head, 20, be(head, 20) & ~0x10000000u); // no roof layer
+    shader[18] = 0; // no material override
+
+    Image image;
+    std::vector<std::pair<uint32_t, string>> texts; // field, text
+    auto add = [&](const char* name, const Bytes& bytes) {
+        align(image.data);
+        image.labels.push_back({uint32_t(image.data.size()), prefix + name});
+        image.data.insert(image.data.end(), bytes.begin(), bytes.end());
+        return image.labels.back().offset;
+    };
+    texts.push_back({add("mapdata", head) + 32, "invalid"}); // no affinity
+    texts.push_back({add("mapdesc", model) + 28, "ground"});
+    add("mapinst", place);
+
+    std::vector<string> kinds{grounds[std::size(grounds) - 1].name}; // the margin
+    Bytes tiles;
+    std::vector<uint32_t> grid(size_t(plan.width)*plan.height, 0);
+    for (auto& paint : plan.terrain) {
+        auto kind = std::find(kinds.begin(), kinds.end(), paint.name);
+        grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = uint32_t(kind - kinds.begin());
+        if (kind == kinds.end()) kinds.push_back(paint.name);
+    }
+    for (auto kind : grid) half(tiles, kind);
+    add("panelindex", tiles);
+    uint32_t at = add("uniquepanel", Bytes(kinds.size()*panel_size));
+    for (auto& kind : kinds) {
+        texts.push_back({at + 8, kind});
+        at += panel_size;
+    }
+    add("baseindex", Bytes(tiles.size()));
+    texts.push_back({add("basepanel", Bytes(panel_size)) + 8, kinds.front()});
+    add("maplight", old["maplight"]);
+    add("mapfog", old["mapfog"]);
+    add("mapshader", shader);
+
+    std::map<string, uint32_t> pool;
+    for (auto& [field, text] : texts) {
+        auto [it, fresh] = pool.try_emplace(text, uint32_t(image.data.size()));
+        if (fresh) push(image.data, text);
+        set_be(image.data, field, it->second);
+        image.pointers.push_back(field);
+    }
+    // The disc stores labels by name.
+    std::sort(image.labels.begin(), image.labels.end(), [](auto& a, auto& b) { return a.name < b.name; });
+    out = std::move(image);
+    return {};
+}
+} // namespace
+
+string scene(Bytes& archive, const Plan& plan) {
+    Bytes raw;
+    Pack pack;
+    if (!lz10_read(archive, raw) || !pack_read(raw, pack)) return "The scene archive is damaged.";
+    auto file = std::find_if(pack.begin(), pack.end(), [](auto& e) { return e.name == "map.bin"; });
+    Image image;
+    if (file == pack.end() || !image.read(file->data)) return "The scene has no map.bin.";
+    if (!image.find(string(disc_scene) + ":mapdata")) return "The archive is not the scene " + string(disc_scene) + ".";
+    if (plan.flat) {
+        Image made;
+        if (auto why = flat(made, image, plan); !why.empty()) return why;
+        image = std::move(made);
+        pack = ground(plan);
+        pack.push_back({"map.bin", {}});
+        file = pack.end() - 1;
+    } else if (!plan.terrain.empty()) {
+        // Roof panels replace the main ones under a roof object until it is removed. Write both.
+        for (const char* layer : {"panel", "roof"}) {
+            if (layer[0] == 'r' && !image.find(string(disc_scene) + ":roofindex")) continue;
+            if (auto why = repaint(image, plan, layer); !why.empty()) return why;
+        }
+    }
+    // The game finds the layers of a map by the map's name.
+    const string old = string(disc_scene) + ":";
+    if (!plan.flat) for (auto& label : image.labels)
+        if (label.name.rfind(old, 0) == 0) label.name = plan.map + ":" + label.name.substr(old.size());
+    file->data = image.write();
+    archive = lz10_write(pack_write(pack));
+    return {};
+}
+} // namespace fe10::editor::rd

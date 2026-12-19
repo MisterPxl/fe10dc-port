@@ -1,0 +1,143 @@
+# Phase 4 handoff: step 3, campaigns play from the launcher
+
+State on 2026-12-20 after the launcher part of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
+**2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
+reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
+**2b answered yes:** three of our chapters, a base and the ending in one session, in the order we choose, with the game's own
+flow. How: [maps_events.md](../formats/maps_events.md#44-how-chapters-follow-each-other).
+**2c answered yes:** command 13 is Seize, for a unit with the skill `SID_HERO`; command 42 (Arrive) lets our script choose the unit.
+Table of commands: [maps_events.md](../formats/maps_events.md#42-trigger-kinds).
+**2d answered yes:** army, dead units, items, convoy, gold and flags survive a save in the base and a Battle Save.
+**Format 2 is decided and written** (2026-12-19): reader, writer, checker, schemas, and an example, `sdk/campaigns/river-post-2`.
+Reference: [campaign.md](../formats/campaign.md#format-2). Campaign Studio refuses to open it.
+**The builder turns a format 2 project into files of the game, in memory** (`port/editor/build.hpp`). The River Post is played with them from
+New Game to the ending, save and resume included, and a made-up campaign passes 54 chapters.
+**The package is done** ([format](../formats/campaign.md#package)): `fe10_campaign_pack` writes a folder or a ZIP, checked against the author's disc.
+`read_package()` (`port/campaign/package.hpp`) reads a folder and computes the content hash.
+**A player can install and play a campaign** ([how](../formats/campaign.md#install-and-play)): drop the ZIP on the launcher, **Campaigns**, **Play**. Each version has its
+own saves. The launcher starts `fe10_host --campaign PACKAGE FILES`, which builds everything in memory and refuses to start on any error.
+**Next:** a person plays The River Post from its ZIP, on Windows, then on macOS: the exit of step 3 in [PHASE4_NEXT.md](PHASE4_NEXT.md). Then Campaign Studio and format 2
+(it only opens format 1), or step 4, the map editor.
+Campaign saves may stop being readable on a Wii, in their own profile only (decided 2026-12-19).
+Still open for the user (PHASE4_NEXT.md, section 4): who tests on macOS. `script_checks/chapter.py` writes a whole event script from nothing, for any check.
+Read `AGENTS.md` first. [EDITOR.md](EDITOR.md) explains the editor, [maps_events.md](../formats/maps_events.md) the map
+format, [graphics.md](../formats/graphics.md) the models.
+
+## Where things are
+
+- Branch `feature/editor`, in its own git worktree beside the main checkout (which stays on `feature/modding`
+  and has uncommitted work of the user: leave it alone).
+- Steps 0 to 3 are committed on top of the merge `936fcdd6`. Local only, not pushed.
+- Still to do by hand: play The River Post, then a new project, in the editor window on Windows.
+
+Local set-up of that worktree, to know before cleaning anything:
+
+- `orig/RFEE01` is a **junction** to the extract of the main checkout. Deleting it recursively could delete the
+  user's game files. Remove the junction itself (`cmd /c rmdir`), never its content.
+- `build/port-gfx` was configured with `FETCHCONTENT_SOURCE_DIR_*` pointing at `build/port-gfx/_deps` of the main
+  checkout. Deleting that folder breaks this build.
+- The compiler, `cmake` and `ninja` are not on PATH: source `build/env.sh` of the main checkout (Git Bash).
+- With `python -I`, add `-X utf8`: `PYTHONUTF8` is ignored and Japanese output stops with an encoding error.
+
+## Commands
+
+From the root of the editor worktree, in Git Bash:
+
+```bash
+ninja -C build/port-gfx fe10_host fe10_editor fe10_editor_engine_tests fe10_graphics_tests
+ctest --test-dir build/port-gfx -L '^graphics$' -j 5 --output-on-failure --no-tests=error   # 11 suites, 3 s
+W=$(cygpath -m "$PWD")
+build/port-gfx/fe10_editor_engine_tests.exe sdk/campaigns/river-post \
+  "$W/build/port-gfx/fe10_host.exe" "$W/orig/RFEE01/files"                                  # about 70 s
+python -X utf8 -I tools/formats/mapdata.py orig/RFEE01/files/zmap/bmap0101
+```
+
+Reference on 2026-12-19, Windows x64, Rev 1: 11 of 11 suites, both engine tests pass, `ppcheck` with no edited file.
+
+With `--flat` before the sample, the engine test plays the generated maps instead (about 70 s). An output folder as the last argument
+receives the rebuilt archives, and with `--flat` pictures of the game. Keep it outside the repository: it holds
+disc data. The two engine tests can run at the same time.
+
+```bash
+cmake -S port/campaign -B build/campaign -G Ninja -DCMAKE_CXX_COMPILER=clang++ && ninja -C build/campaign
+ctest --test-dir build/campaign -j 4 --output-on-failure    # formats 1 and 2, no disc, 5 s
+tools/port/script_checks/records/check.sh NEW_FOLDER        # spike 2a, about 1 minute; add "base" for the base save, 2 to 3 minutes
+tools/port/script_checks/chapters/check.sh NEW_FOLDER FLAT_CMP   # spike 2b, under a minute; FLAT_CMP is the flat.cmp of the --flat test
+tools/port/script_checks/seize/check.sh NEW_FOLDER           # spike 2c, half a minute
+tools/port/script_checks/progress/check.sh NEW_FOLDER FLAT_CMP  # spike 2d, a minute and a quarter
+ninja -C build/port-gfx fe10_campaign_build fe10_campaign_pack fe10_host
+build/port-gfx/fe10_campaign_pack sdk/campaigns/river-post-2 orig/RFEE01/files NEW.zip
+tools/port/script_checks/campaign/check.sh NEW_FOLDER        # package, builder and game, 45 s; add "all" for 54 chapters, 3 minutes
+build/port-gfx/fe10_host --campaign PACKAGE_FOLDER orig/RFEE01/files    # set FE10_USER_DIR to a scratch folder for tests
+python -X utf8 tools/formats/tests/test_writers.py
+```
+
+## How a map is built
+
+| File | Role |
+|---|---|
+| `port/editor/radiant.hpp`, `radiant.cpp` | `grounds`: each terrain preset, its FE10 name, colours and pattern. `plan()` checks the project and places it on the map |
+| `port/editor/map.cpp` | `scene()` rebuilds `map.cmp` in memory: `repaint()` for `bmap0101`, `flat()` for our own `map.bin` |
+| `port/editor/ground.cpp` | `ground()`: model, node and textures of a flat map |
+| `port/editor/formats.cpp` | LZ10, pack and IS container |
+| `port/editor/host.cpp` | `mount()` puts the archive at `zmap/bmap0101/map.cmp`; `check_terrain()` compares the size and each tile with the running game |
+
+A format 1 preview keeps the map path `bmap0101`: the prologue's `ChapterData` record asks for it. Keep format 1 projects working.
+
+## How a campaign is built
+
+| File | Role |
+|---|---|
+| `port/editor/build.cpp` | `build()`: placements, scripts, messages, titles, flags, maps and the ending of the whole campaign |
+| `port/editor/records.cpp` | `FE10Data.cms`: added persons, classes and items, and the chapter records |
+| `port/editor/script.hpp` | `Script`: writes one event script (CMB); also used by the format 1 preview |
+| `port/campaign/package.cpp` | `pack()`, `read_package()`, `write_package()`, content hash. Needs no disc |
+| `port/editor/pack.cpp`, `pack_tool.cpp` | `check_package()` against the author's disc, and the tool `fe10_campaign_pack` |
+| `port/editor/build_tool.cpp` | `fe10_campaign_build CAMPAIGN DISC_FILES NEW_FOLDER`, for checks only. The output holds disc data |
+| `port/editor/campaign_host.cpp` | The session: reads and builds the package, moves the process to the campaign's profile, mounts, registers item effects |
+| `port/ui/campaigns.cpp`, `mod_install.cpp` | The launcher's list, and the install of a ZIP or folder |
+| `tools/port/script_checks/campaign/` | `verify.py` compares with the Python readers, `wide.py` makes the 54-chapter campaign, `check.sh` plays both |
+
+## Left out on purpose
+
+- **Heights.** The ground is flat. Elevation and props are M4.2b.
+- **No impassable preset.** 進入禁止 is in the margin only. A preset needs a check that no unit or goal stands on it. 森 is
+  impassable on foot too, and is not offered.
+- **The River Post has no terrain preset.** Shallows cost 3 for Nell, so crossing costs 6 and she has 5 movement: the first
+  chapter would no longer end in one turn, as the engine test plays it.
+
+## Facts and traps (Rev 1)
+
+- 1 tile = 5 model units. Panel heights are s16, **negative = up**, 2000 per tile.
+- **Two kinds of height.** Units and cursor stand on the *base* layer; terrain comes from the *main* layer. Write both.
+- **The roof layer wins** over the main one at load. A generated map has none, and header flag 0x10000000 is clear.
+- **Panels are shared** between tiles, and their count has no field: `mapdata.py` deduces it from the next section.
+- **Terrain is a Japanese name** in Shift-JIS. An unknown name gives a wrong ID, not an error. The ID is the index of the
+  record in `TerrainData`, not its byte at 0x0C.
+- **Texture indices belong to the pack.** A prop of another pack needs its textures added to ours and its indices changed.
+- **Confirm during the turn banner** opens the map menu instead of selecting the unit: let the test settle first.
+- One placement, one model and no water section are enough, also in the `bmap0101` slot.
+
+- **Bot scripts:** hurting a unit makes the game offer its lesson about items. Answer it with `tutno 1`.
+- A new usable item has no effect until `<IID>_UFX` is registered: `campaign_host.cpp` does it each frame until the game knows the name of `base`.
+- **`fe10_user_dir()` keeps its first answer.** `prepare()` reads the normal one, sets the variables, then calls `fe10_user_dir_changed()`. No setting may be read before.
+- Raise `builder_version` when the builder would put records or flags elsewhere for the same project: old saves would be read wrongly.
+- **Flags:** the game keeps a pointer to the name, so lasting flags go in `startup.cmb`. With the 128 places full, `gf_complete` fails silently.
+- **The ending needs `FE10Epilogue.bin`** with our characters: with none of them in it, the game crashes.
+
+- **Bot scripts:** `act` does not find an adjacent enemy on the prologue map when the two units start there. `chapters/bot.txt` goes through the menus.
+
+## Not known yet
+
+- Why a bandit of the disc's `dispos` left a neighbour with 1 HP alone in the enemy phase (spike 2b, side run).
+- What the header flags 0x20000000 and 0x01 to 0x80 do: `flat()` keeps those of `bmap0101`.
+- Who reads `bg_origin`, `shadow_center` and most of `mapshader`.
+- Whether 28 tiles of ground are enough for every zoom and angle of the map camera. The default view is fine.
+
+## Rules
+
+- At most one or two root causes per session, then a new handoff.
+- No disc data in Git: no extracted file, generated `map.cmp`, or game screenshot.
+- The readers in `tools/formats/` stay the independent check: do not generate a map with the code that checks it.
+- Record what compiles, what runs and what was seen on screen as separate facts, in `EDITOR_PLAN.md`, "Verification record".

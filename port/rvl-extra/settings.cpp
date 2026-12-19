@@ -109,6 +109,12 @@ const char* fe10_user_dir(void) {
     }
     return gDir.c_str();
 }
+void fe10_user_dir_changed(void) {
+    std::lock_guard lk{gMu};
+    gDir.clear();
+    gEntries.clear();
+    gLoaded = false;
+}
 const char* fe10_mods_dir(void) {
     static std::string d;
     if (d.empty()) {

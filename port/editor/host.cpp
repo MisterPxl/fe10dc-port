@@ -28,6 +28,7 @@ Plan script;
 const Fe10UnitsService* units;
 const Fe10DataService* data;
 const Fe10GameService* game;
+const Fe10MapService* map;
 int slots[32];
 bool deployed = false;
 int started = -1;
@@ -48,6 +49,25 @@ void table(Files& files, const char* name, const Messages& edits, bool add) {
         fail(string("Cannot bind RD messages in ") + name);
 }
 
+// The game turns a terrain name into an index and answers 0 for an unknown one.
+void check_terrain() {
+    int w = 0, h = 0;
+    map->size(&w, &h);
+    if (w != script.width || h != script.height) fail("The scene loaded with another size.");
+    for (auto& cell : script.terrain) {
+        int id = -1;
+        for (int i = 1; i <= data->count(FE10_DATA_TERRAIN) && id < 0; ++i) {
+            const char* name = nullptr;
+            if (data->string(FE10_DATA_TERRAIN, i, "name_jp", &name) == FE10_OK && cell.name == name) id = i - 1;
+        }
+        const int live = map->terrain(cell.tile.x, cell.tile.y);
+        if (id < 0 || live != id)
+            fail("Terrain at " + std::to_string(cell.tile.x) + "," + std::to_string(cell.tile.y) +
+                 " is " + std::to_string(live) + " in the game instead of " + std::to_string(id) + ".");
+    }
+    std::fprintf(stderr, "fe10-editor: map %dx%d, %zu terrain tiles set\n", w, h, script.terrain.size());
+}
+
 // Once all placements resolve to the requested native actors, apply the
 // authored values through the same game services as mods. Never overwrite
 // them again after play begins.
@@ -62,6 +82,7 @@ bool deploy() {
             d.pid != pid || d.jid != jid) return false;
         slots[i] = n;
     }
+    check_terrain();
     for (size_t i = 0; i < script.units.size(); ++i) {
         auto& d = script.units[i];
         int n = slots[i];
@@ -106,7 +127,10 @@ void capture(int number, const Fe10GameState& state) {
         // port's screenshots use RGB only. ImGui expects opaque content.
         for (size_t i = 3; i < dst.size; i += 4) mailbox->rgba[i] = 255;
         auto& frame = mailbox->frame;
-        frame = Frame{w, h, pending, state.turn, state.phase, cursor(0x934), cursor(0x938), {}};
+        frame = Frame{w, h, pending, state.turn, state.phase, cursor(0x934), cursor(0x938), {}, 0, 0, {}};
+        map->size(&frame.map_width, &frame.map_height);
+        for (int y = 0; y < frame.map_height; ++y)
+            for (int x = 0; x < frame.map_width; ++x) frame.terrain[x + 64*y] = uint8_t(map->terrain(x, y));
         for (size_t i = 0; i < script.units.size(); ++i) {
             int n = slots[i];
             auto& u = frame.units[i];
@@ -158,6 +182,10 @@ void mount(const char* files) {
     auto overlay = compile(script);
     table(overlay, "Mess/e_common.m", script.common, false);
     table(overlay, "Mess/e_c0101.m", script.dialogue, true);
+    const string place = "zmap/" + script.map + "/map.cmp";
+    auto& archive = overlay[place];
+    if (!vfs::read_original(place, archive)) fail("Cannot read " + place);
+    if (auto why = scene(archive, script); !why.empty()) fail(why);
     for (auto& f : overlay)
         if (!vfs::add_buffer(f.first, std::move(f.second))) fail("Cannot mount " + f.first);
     // Session mods are disabled. Register only the native service providers.
@@ -166,7 +194,8 @@ void mount(const char* files) {
     game = reinterpret_cast<const Fe10GameService*>(fe10_service_find(FE10_GAME_SERVICE, 1, 0));
     data = reinterpret_cast<const Fe10DataService*>(fe10_service_find(FE10_DATA_SERVICE, 1, 1));
     units = reinterpret_cast<const Fe10UnitsService*>(fe10_service_find(FE10_UNITS_SERVICE, 1, 3));
-    if (!game || !units || !data) fail("This host lacks RD editing services.");
+    map = reinterpret_cast<const Fe10MapService*>(fe10_service_find(FE10_MAP_SERVICE, 1, 0));
+    if (!game || !units || !data || !map) fail("This host lacks RD editing services.");
     std::fprintf(stderr, "fe10-editor: mounted %s on %s, RFEE01 rev %d\n",
                  source->chapters[0].id.c_str(), script.map.c_str(), rev);
     fe10_os_set_fast(1);

@@ -1,0 +1,31 @@
+# The prologue's real map (the first three unit menus are the tutorial's). Unit 8 is the new
+# character. RNG 0x5E5E 0x5E5E n is marker n of the watch mod.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+press 0x200 4 60
+press 0x200 4 60
+settle 300
+rngset 24158 24158 1
+wait 60
+unit 8
+wait 60
+# the status screen
+press 0x600 8 200
+shot
+press 0x200 4 200
+act 8 1 1
+settle 300
+shot
+rngset 24158 24158 2
+wait 60
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+log MARK saved
+quit

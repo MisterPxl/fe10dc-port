@@ -1,9 +1,14 @@
 #include "document.hpp"
 #include "radiant.hpp"
+#include "pack.hpp"
 #include "channel.hpp"
+#include "bytes.hpp"
+#include "formats.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 
 using namespace fe10::editor;
@@ -23,6 +28,161 @@ static string read(const fs::path& file) {
     return string(std::istreambuf_iterator<char>(in), {});
 }
 
+// A made-up 32 x 30 scene. Every tile shares main panel 0. The roof layer has panels of its own.
+// A flat map reads the header, light, fog and shader settings only.
+static rd::Bytes small_scene(const string& map, int version = 4, bool light = true) {
+    rd::Image image;
+    auto label = [&](const char* name) { image.labels.push_back({uint32_t(image.data.size()), map + ":" + name}); };
+    std::vector<uint32_t> names;
+    auto panel = [&](int height) {
+        const uint8_t hi = uint8_t(height >> 8), lo = uint8_t(height);
+        image.data.insert(image.data.end(), {hi, lo, hi, lo, hi, lo, hi, lo, 0, 0, 0, 0});
+        names.push_back(uint32_t(image.data.size()) - 4);
+    };
+    auto fill = [&](size_t size, int first) {
+        for (size_t i = 0; i < size; ++i) image.data.push_back(uint8_t(first + i));
+    };
+    label("mapdata");
+    image.data.resize(40);
+    image.data[0] = uint8_t(version);
+    image.data[2] = rd::scene_width;
+    image.data[3] = rd::scene_height;
+    for (int i = 4; i < 20; ++i) image.data[i] = uint8_t(0xB0 + i);
+    rd::set_be(image.data, 20, 0x10000005); // with a roof layer
+    for (const char* layer : {"panel", "roof"}) {
+        const bool roof = layer[0] == 'r';
+        label(roof ? "roofindex" : "panelindex");
+        image.data.resize(image.data.size() + 2*rd::scene_width*rd::scene_height);
+        label(roof ? "roofpanel" : "uniquepanel");
+        panel(roof ? 9 : 3);
+        if (!roof) panel(4);
+    }
+    if (light) {
+        label("maplight");
+        fill(32, 0x40);
+    }
+    label("mapfog");
+    fill(12, 0x60);
+    label("mapshader");
+    fill(24, 1);
+    for (auto field : names) {
+        rd::set_be(image.data, field, uint32_t(image.data.size()));
+        image.pointers.push_back(field);
+    }
+    for (char c : string("old", 4)) image.data.push_back(uint8_t(c));
+    return rd::lz10_write(rd::pack_write({{map + ".gs", {7, 7, 7}}, {map + ".g", {1, 2, 3, 4, 5}},
+                                          {"texpack.tpl", {9, 8, 7}}, {"unrelated.bin", {6}},
+                                          {"map.bin", image.write()}}));
+}
+
+static bool open_scene(const rd::Bytes& archive, rd::Pack& pack, rd::Image& image) {
+    rd::Bytes raw;
+    if (!rd::lz10_read(archive, raw) || !rd::pack_read(raw, pack)) return false;
+    for (auto& e : pack) if (e.name == "map.bin") return image.read(e.data);
+    return false;
+}
+
+#define REQUIRE(test) do { if (!(test)) { \
+    std::fprintf(stderr, "Editor check failed on line %d: %s\n", __LINE__, #test); \
+    return false; \
+} } while (false)
+
+static int half_at(const rd::Bytes& b, size_t at) { return int16_t(b[at] << 8 | b[at+1]); }
+static size_t unsigned_at(const rd::Bytes& b, size_t at) { return size_t(b[at]) << 8 | b[at+1]; }
+
+// Decodes a flat map's ground model on its own: `want` is the texture of each tile of the
+// width x height area, row by row. Every tile must be drawn once, flat, with its texture.
+static bool check_ground(const rd::Bytes& file, int width, int height, const std::vector<int>& want) {
+    rd::Image image;
+    REQUIRE(image.read(file));
+    const auto& d = image.data;
+    REQUIRE(d.size() > 0x60 && !image.find("none") && d[0x5c] == 5 && d[0x5e] == 14);
+    const size_t points = unsigned_at(d, 0x4c), normals = unsigned_at(d, 0x4e), coords = unsigned_at(d, 0x50);
+    const size_t materials = unsigned_at(d, 0x54), meshes = unsigned_at(d, 0x58);
+    const size_t at_points = rd::be(d, 0x24), at_normals = rd::be(d, 0x28), at_coords = rd::be(d, 0x2c);
+    const size_t at_materials = rd::be(d, 0x34), at_meshes = rd::be(d, 0x3c);
+    REQUIRE(points && normals == 1 && coords == 36 && materials && materials == meshes);
+    REQUIRE(at_points + 6*points <= d.size() && at_normals + 3*normals <= d.size());
+    REQUIRE(at_coords + 4*coords <= d.size() && at_materials + 0x20*materials <= d.size());
+    REQUIRE(rd::be(d, 0x38) + 0x24 <= d.size() && at_meshes + 0x20 <= d.size());
+    std::vector<int> drawn(size_t(width)*height, 0), texture(size_t(width)*height, -1);
+    size_t seen = 0;
+    for (size_t mesh = at_meshes; mesh; mesh = rd::be(d, mesh+4), ++seen) {
+        REQUIRE(seen < meshes && mesh + 0x20 <= d.size());
+        const size_t m = at_materials + 0x20*(rd::be(d, mesh+8) & 0xffff), layer = rd::be(d, m+20);
+        REQUIRE((rd::be(d, mesh+8) & 0xffff) < materials && layer + 0x1c <= d.size());
+        const int tex = int(unsigned_at(d, layer+4));
+        REQUIRE(tex < int(std::size(rd::grounds)));
+        const size_t list = rd::be(d, mesh+20), size = rd::be(d, mesh+24);
+        REQUIRE(list % 32 == 0 && size % 32 == 0 && size && list + size <= d.size());
+        size_t o = 0;
+        for (; o < size && d[list+o] == 0x98; o += 3 + 6*unsigned_at(d, list+o+1)) { // one triangle strip
+            REQUIRE(unsigned_at(d, list+o+1) == 4 && o + 27 <= size);
+            int x[4], z[4], s[4], t[4];
+            for (int v = 0; v < 4; ++v) {
+                const size_t vertex = list + o + 3 + 6*v;
+                const size_t p = unsigned_at(d, vertex), n = unsigned_at(d, vertex+2), c = unsigned_at(d, vertex+4);
+                REQUIRE(p < points && n < normals && c < coords);
+                const int px = half_at(d, at_points + 6*p), py = half_at(d, at_points + 6*p + 2);
+                const int pz = half_at(d, at_points + 6*p + 4);
+                REQUIRE(py == 0 && px % 160 == 0 && pz % 160 == 0); // 5 units a tile, 5 fraction bits
+                x[v] = px/160;
+                z[v] = pz/160;
+                s[v] = half_at(d, at_coords + 4*c);
+                t[v] = half_at(d, at_coords + 4*c + 2);
+            }
+            // Strip order: (0,0) (0,1) (1,0) (1,1). Half a texture, 0x2000 of 0x4000, per tile.
+            REQUIRE(x[0] == x[1] && x[2] == x[3] && z[0] == z[2] && z[1] == z[3] && x[2] > x[0] && z[1] > z[0]);
+            for (int v = 1; v < 4; ++v) REQUIRE(s[v] - s[0] == (x[v]-x[0])*0x2000 && t[v] - t[0] == (z[v]-z[0])*0x2000);
+            REQUIRE(x[0] >= 0 && z[0] >= 0 && x[3] <= width && z[3] <= height);
+            for (int j = z[0]; j < z[3]; ++j)
+                for (int i = x[0]; i < x[3]; ++i) {
+                    ++drawn[size_t(j)*width + i];
+                    texture[size_t(j)*width + i] = tex;
+                }
+        }
+        for (; o < size; ++o) REQUIRE(d[list+o] == 0);
+    }
+    REQUIRE(seen == meshes);
+    for (size_t i = 0; i < drawn.size(); ++i) REQUIRE(drawn[i] == 1 && texture[i] == want[i]);
+    return true;
+}
+
+static bool check_textures(const rd::Bytes& b) {
+    const size_t count = std::size(rd::grounds);
+    REQUIRE(b.size() > 12 + 8*count && rd::be(b, 0) == 0x0020af30 && rd::be(b, 4) == count && rd::be(b, 8) == 12);
+    std::vector<rd::Bytes> pictures;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t head = rd::be(b, 12 + 8*i);
+        REQUIRE(rd::be(b, 16 + 8*i) == 0 && head + 0x24 <= b.size());
+        REQUIRE(unsigned_at(b, head) == 128 && unsigned_at(b, head+2) == 128 && rd::be(b, head+4) == 4);
+        REQUIRE(rd::be(b, head+12) == 1 && rd::be(b, head+16) == 1); // repeat
+        const size_t data = rd::be(b, head+8), levels = b[head+34] + 1u;
+        REQUIRE(data % 32 == 0 && levels == 6); // 128, 64, 32, 16, 8, 4
+        size_t size = 0;
+        for (size_t l = 0; l < levels; ++l) size += (128 >> l)*(128 >> l)*2;
+        REQUIRE(data + size <= b.size());
+        pictures.emplace_back(b.begin() + data, b.begin() + data + size);
+    }
+    for (size_t i = 0; i < count; ++i)
+        for (size_t j = i + 1; j < count; ++j) REQUIRE(pictures[i] != pictures[j]);
+    return true;
+}
+
+struct Panel { int height = -1; string terrain; };
+static Panel panel_at(const rd::Bytes& archive, const string& map, int x, int y, bool roof = false) {
+    rd::Pack pack;
+    rd::Image image;
+    if (!open_scene(archive, pack, image) || pack.size() != 5 || pack[0].name != map + ".gs" ||
+        pack[0].data != rd::Bytes{7, 7, 7}) return {};
+    auto cell = image.find(map + (roof ? ":roofindex" : ":panelindex"))->offset + 2*(y*rd::scene_width + x);
+    auto at = image.find(map + (roof ? ":roofpanel" : ":uniquepanel"))->offset +
+              12*(image.data[cell]*256 + image.data[cell+1]);
+    auto tail = image.find(map + ":mapshader")->offset;
+    if (image.data[tail] != 1 || image.data[tail+3] != 4) return {};
+    return {image.data[at+1], reinterpret_cast<const char*>(image.data.data() + rd::be(image.data, at+8))};
+}
+
 int main() {
     auto root = fs::temp_directory_path() / ("fe10-editor-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -33,6 +193,9 @@ int main() {
     CHECK(doc.open(".", true).empty());
     CHECK(doc.example && !doc.dirty() && doc.problem.empty() && doc.limits.empty());
     CHECK(!doc.save().empty());
+    // Format 2 is refused before it replaces the open project.
+    CHECK(doc.open("../river-post-2", false).find("format 1") != string::npos);
+    CHECK(doc.example && doc.project.format == 1);
     auto original = encode(doc.project);
     for (const auto& [name, contents] : original) {
         auto source = read(name);
@@ -155,6 +318,176 @@ int main() {
     changed.chapters[0].radiant = Scene{"../outside",{0,0}};
     CHECK(!validate(changed,".").empty());
 
+    // Terrain presets change the painted tiles only, on both layers.
+    changed = doc.project;
+    CHECK(rd::plan(changed, 0, layout).empty() && layout.terrain.empty());
+    const auto disc = small_scene(layout.map);
+    auto rebuilt = disc;
+    CHECK(rd::scene(rebuilt, layout).empty() && rebuilt == disc);
+    changed.terrain[1].radiant = "shallows";
+    CHECK(rd::plan(changed, 0, layout).empty() && layout.terrain.size() == 3);
+    CHECK(same(layout.terrain[0].tile,{17,17}) && same(layout.terrain[2].tile,{17,19}));
+    CHECK(rd::scene(rebuilt, layout).empty() && rebuilt != disc);
+    auto again = disc;
+    CHECK(rd::scene(again, layout).empty() && again == rebuilt);
+    const string shallows = "\x90\xf3\x90\xa3\x82\x50";
+    for (int y = 0; y < rd::scene_height; ++y) {
+        for (int x = 0; x < rd::scene_width; ++x) {
+            const string want = x == 17 && y >= 17 && y <= 19 ? shallows : "old";
+            auto main = panel_at(rebuilt, layout.map, x, y), roof = panel_at(rebuilt, layout.map, x, y, true);
+            CHECK(main.terrain == want && main.height == 3 && roof.terrain == want && roof.height == 9);
+        }
+    }
+    auto other = layout;
+    // Another chapter slot gets the same scene under its own name.
+    other.map = "bmap0102";
+    again = disc;
+    CHECK(rd::scene(again, other).empty() && again != rebuilt);
+    {
+        rd::Pack pack, same_pack;
+        rd::Image image, same_image;
+        CHECK(open_scene(again, pack, image) && open_scene(rebuilt, same_pack, same_image));
+        CHECK(image.data == same_image.data && image.labels.size() == same_image.labels.size());
+        for (auto& label : same_image.labels) {
+            auto moved = image.find(other.map + label.name.substr(label.name.find(':')));
+            CHECK(moved && moved->offset == label.offset && !image.find(label.name));
+        }
+    }
+    // The archive of another scene is refused, with and without painted terrain.
+    const auto foreign = small_scene("bmap0000");
+    again = foreign;
+    CHECK(!rd::scene(again, layout).empty() && again == foreign);
+    other = layout;
+    other.terrain.clear();
+    CHECK(!rd::scene(again, other).empty() && again == foreign);
+    again = disc;
+    layout.terrain[0].tile.x = rd::scene_width;
+    CHECK(!rd::scene(again, layout).empty() && again == disc);
+    again = {1, 2, 3};
+    CHECK(!rd::scene(again, layout).empty());
+    changed.terrain[1].radiant = "lava";
+    CHECK(!rd::plan(changed, 0, layout).empty());
+
+    // A flat map: the chapter's grid inside a margin, over a ground of our own.
+    changed = doc.project;
+    changed.chapters[0].radiant = Scene{rd::flat_scene, {7, 6}};
+    changed.terrain[1].radiant = "shallows";
+    rd::Plan flat;
+    CHECK(rd::plan(changed, 0, flat).empty() && flat.flat && flat.map == "bmap0101");
+    CHECK(flat.width == 19 && flat.height == 15 && same(flat.margin, {7, 6}) && flat.terrain.size() == 15);
+    CHECK(flat.units.size() == 2 && same(flat.units[0].tile, {7, 7}) && same(flat.units[1].tile, {10, 6}));
+    CHECK(flat.goal && same(*flat.goal, {11, 7}));
+    auto flat_disc = small_scene(flat.map);
+    auto flat_made = flat_disc;
+    CHECK(rd::scene(flat_made, flat).empty() && flat_made != flat_disc && flat_made != rebuilt);
+    auto flat_again = flat_disc;
+    CHECK(rd::scene(flat_again, flat).empty() && flat_again == flat_made);
+    rd::Pack flat_pack, disc_pack;
+    rd::Image out, in;
+    CHECK(open_scene(flat_made, flat_pack, out) && open_scene(flat_disc, disc_pack, in));
+    // Our own files, none of the scene's.
+    const char* const kept[]{"ground.g", "ground.gs", "texpack.tpl", "map.bin"};
+    CHECK(flat_pack.size() == 4);
+    for (size_t i = 0; i < 4; ++i) {
+        CHECK(flat_pack[i].name == kept[i] && !flat_pack[i].data.empty());
+        for (auto& e : disc_pack) CHECK(e.data != flat_pack[i].data);
+    }
+    // The sections that remain, stored by name, 4-byte aligned. No roof, no base layer.
+    std::vector<string> wanted;
+    for (const char* name : {"mapdata", "mapdesc", "mapinst", "panelindex", "uniquepanel", "baseindex",
+                             "basepanel", "maplight", "mapfog", "mapshader"}) wanted.push_back("bmap0101:" + string(name));
+    std::sort(wanted.begin(), wanted.end());
+    CHECK(out.labels.size() == wanted.size() && out.exports == 0);
+    for (size_t i = 0; i < wanted.size(); ++i) CHECK(out.labels[i].name == wanted[i] && out.labels[i].offset % 4 == 0);
+    CHECK(!out.find("bmap0101:roofindex") && !out.find("bmap0101:roofpanel"));
+    auto at = [&](const char* name) { return size_t(out.find(string("bmap0101:") + name)->offset); };
+    auto old = [&](const char* name) { return size_t(in.find(string("bmap0101:") + name)->offset); };
+    const auto& d = out.data;
+    const size_t head = at("mapdata");
+    CHECK(d[head] == 4 && d[head+2] == 19 && d[head+3] == 15 && d[head+17] == 6);
+    CHECK(d[head+4] == 0 && d[head+5] == 1 && d[head+6] == 0 && d[head+7] == 1);
+    CHECK(d[head+8] == in.data[old("mapdata")+8] && rd::be(d, head+20) == 5);
+    // The ground model is ours: "ground", flags 0x112, size + 2 aprons, bounds and one placement.
+    const int apron = rd::apron, total_w = 19 + 2*apron, total_h = 15 + 2*apron;
+    auto real = [&](size_t i) { uint32_t bits = rd::be(d, i); float f; std::memcpy(&f, &bits, 4); return f; };
+    const size_t desc = at("mapdesc");
+    CHECK(string(reinterpret_cast<const char*>(d.data() + rd::be(d, desc+28))) == "ground" && rd::be(d, desc+24) == 0x112);
+    CHECK(d[desc+32] == total_w && d[desc+33] == total_h);
+    CHECK(real(desc) == 0 && real(desc+4) == -1 && real(desc+8) == 0);
+    CHECK(real(desc+12) == total_w*5.f && real(desc+16) == 1 && real(desc+20) == total_h*5.f);
+    const size_t place = at("mapinst");
+    CHECK(d[place+1] == uint8_t(-apron) && d[place+2] == uint8_t(-apron) && d[place+6] == 0 && d[place+7] == 0);
+    CHECK(d[place+10] == 18 && d[place+11] == 14 && rd::be(d, place+12) == 0 && d[place+16] == 64);
+    // Every grid cell and the margin.
+    const string closed = "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", plain = "\x95\xbd\x92\x6e", shallows_name = "\x90\xf3\x90\xa3\x82\x50";
+    const auto& grid = changed.chapters[0].map;
+    CHECK(grid.size() == 3 && grid[0].size() == 5);
+    auto name_at = [&](size_t field) { return string(reinterpret_cast<const char*>(d.data() + rd::be(d, field))); };
+    for (int y = 0; y < 15; ++y) {
+        for (int x = 0; x < 19; ++x) {
+            const int gx = x - 7, gy = y - 6;
+            string want = closed;
+            if (gx >= 0 && gx < 5 && gy >= 0 && gy < 3) want = grid[gy][gx] == "ford" ? shallows_name : plain;
+            const size_t cell = at("panelindex") + 2*(y*19 + x);
+            const size_t panel = at("uniquepanel") + 12*(d[cell]*256 + d[cell+1]);
+            CHECK(panel + 12 <= at("uniquepanel") + 12*3 && name_at(panel+8) == want);
+            for (int i = 0; i < 8; ++i) CHECK(d[panel+i] == 0);
+            const size_t base = at("baseindex") + 2*(y*19 + x);
+            CHECK(d[base] == 0 && d[base+1] == 0);
+        }
+    }
+    for (int i = 0; i < 8; ++i) CHECK(d[at("basepanel")+i] == 0);
+    CHECK(name_at(at("basepanel")+8) == closed);
+    // Light, fog and shader come from the scene. The shader loses its material override.
+    for (int i = 0; i < 32; ++i) CHECK(d[at("maplight")+i] == in.data[old("maplight")+i]);
+    for (int i = 0; i < 12; ++i) CHECK(d[at("mapfog")+i] == in.data[old("mapfog")+i]);
+    for (int i = 0; i < 24; ++i) CHECK(d[at("mapshader")+i] == (i == 18 ? 0 : in.data[old("mapshader")+i]));
+    // The node file: one node, no relatives, identity matrices.
+    const auto& node = flat_pack[0].data;
+    CHECK(node.size() > 0x100 && rd::be(node, 8) == 1 && rd::be(node, 16) == ~0u && rd::be(node, 20) == ~0u && rd::be(node, 24) == ~0u);
+    auto identity = [&](size_t at) {
+        for (int i = 0; i < 12; ++i) {
+            uint32_t bits = rd::be(node, at + 4*i);
+            float f;
+            std::memcpy(&f, &bits, 4);
+            if (f != (i % 5 ? 0.f : 1.f)) return false;
+        }
+        return true;
+    };
+    CHECK(identity(32) && identity(32 + 48 + 124) && string(reinterpret_cast<const char*>(node.data() + node.size()) - 8) == "unknown");
+    // The model: each tile of the area, apron included, drawn once with its terrain's texture.
+    std::vector<int> want(size_t(total_w)*total_h, int(std::size(rd::grounds)) - 1);
+    for (auto& p : flat.terrain)
+        for (size_t i = 0; i < std::size(rd::grounds); ++i)
+            if (p.name == rd::grounds[i].name) want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = int(i);
+    CHECK(check_ground(flat_pack[1].data, total_w, total_h, want));
+    CHECK(check_textures(flat_pack[2].data));
+    // Without a preset on any terrain, every tile inside the margin is plain.
+    changed.terrain[1].radiant.clear();
+    CHECK(rd::plan(changed, 0, flat).empty() && flat.terrain.size() == 15);
+    auto plain_made = flat_disc;
+    rd::Pack plain_pack;
+    rd::Image plain_image;
+    CHECK(rd::scene(plain_made, flat).empty() && open_scene(plain_made, plain_pack, plain_image));
+    std::fill(want.begin(), want.end(), int(std::size(rd::grounds)) - 1);
+    for (auto& p : flat.terrain) {
+        CHECK(p.name == plain);
+        want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = 0;
+    }
+    CHECK(check_ground(plain_pack[1].data, total_w, total_h, want));
+    // Refused: a margin of 0, a total that is too small or too large.
+    for (auto margin : std::vector<rd::Tile>{{0, 6}, {7, 0}, {6, 5}, {1, 1}, {30, 6}, {7, 31}}) {
+        changed.chapters[0].radiant = Scene{rd::flat_scene, margin};
+        CHECK(!rd::plan(changed, 0, flat).empty());
+    }
+    changed.chapters[0].radiant = Scene{rd::flat_scene, {7, 6}};
+    CHECK(rd::plan(changed, 0, flat).empty());
+    // Refused, archive unchanged: a header of another version, no light.
+    for (auto bad : {small_scene(flat.map, 3), small_scene(flat.map, 4, false)}) {
+        auto untouched = bad;
+        CHECK(!rd::scene(bad, flat).empty() && bad == untouched);
+    }
+
     // A tiny original fixture, no disc bytes. Unaligned text corrupts RD's
     // adjacent message lookups. Keep the 4-byte alignment under edits.
     rd::Bytes table(32);
@@ -174,6 +507,58 @@ int main() {
         rd::Bytes partial(before.begin(),before.begin()+i);
         if (i >= 4) partial[3] = uint8_t(i);
         CHECK(!rd::messages(partial,{},true));
+    }
+    // The builder without a disc. tools/port/script_checks/campaign checks it with one.
+    {
+        string error;
+        rd::Built built;
+        built.files["kept"] = {1};
+        int reads = 0;
+        const rd::Disc none = [&](const string&, rd::Bytes&) { ++reads; return false; };
+        const rd::Disc junk = [](const string&, rd::Bytes& out) { out = {1, 2, 3}; return true; };
+        CHECK(!rd::build(doc.project, none, built).empty() && reads == 0); // format 1
+        auto story = fe10::campaign::load("../river-post-2", error);
+        CHECK(story);
+        CHECK(rd::build(*story, none, built).find("FE10Data.cms") != string::npos && reads == 1);
+        CHECK(!rd::build(*story, junk, built).empty());
+        CHECK(built.files.size() == 1 && built.files.at("kept") == rd::Bytes{1});
+
+        // Overlays against a made-up disc.
+        const auto disc_files = root / "disc";
+        CHECK(fs::create_directories(disc_files / "Mess"));
+        rd::Bytes theirs(4000);
+        uint32_t bits = 7;
+        for (auto& b : theirs) b = uint8_t((bits = bits*1664525u + 1013904223u) >> 24);
+        std::fill(theirs.begin() + 1000, theirs.begin() + 1400, uint8_t(0));
+        auto store = [&](const char* name, const rd::Bytes& bytes) {
+            std::ofstream(disc_files / name, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+        };
+        store("Mess/a.m", theirs);
+        store("packed.cmp", rd::lz10_write(theirs));
+        auto package = fe10::campaign::pack("../river-post-2", error);
+        CHECK(package && rd::copied_from_disc(*package, root / "no disc").empty()); // no overlay, nothing to compare
+        auto copied = [&](const char* name, const rd::Bytes& bytes) {
+            package->project.overlays = {name};
+            package->files["files/" + string(name)].assign(bytes.begin(), bytes.end());
+            return rd::copied_from_disc(*package, disc_files);
+        };
+        rd::Bytes own(4000);
+        for (auto& b : own) b = uint8_t((bits = bits*1664525u + 1013904223u) >> 24);
+        CHECK(copied("Mess/a.m", own).empty() && copied("new/file.bin", own).empty());
+        CHECK(copied("new/file.bin", theirs).find("this is Mess/a.m of the disc") != string::npos);
+        auto mixed = own;
+        std::copy_n(theirs.begin() + 333, 63, mixed.begin() + 901); // one byte short of a run
+        CHECK(copied("Mess/a.m", mixed).empty());
+        std::copy_n(theirs.begin() + 333, 64, mixed.begin() + 901);
+        mixed[900] = uint8_t(theirs[332] + 1);
+        CHECK(copied("mess/A.M", mixed).find("still holds parts") != string::npos); // the game ignores capitals
+        CHECK(copied("packed.cmp", mixed).find("still holds parts") != string::npos);
+        CHECK(copied("packed.cmp", rd::lz10_write(mixed)).find("still holds parts") != string::npos);
+        CHECK(copied("other.bin", mixed).empty()); // replaces nothing: only whole copies are found
+        mixed = own;
+        std::fill_n(mixed.begin(), 400, uint8_t(0));
+        CHECK(copied("Mess/a.m", mixed).empty() && copied("Mess/a.m", {}).empty() && copied("Mess/a.m", {1, 2}).empty());
+        CHECK(rd::copied_from_disc(*package, root / "no disc") == "Cannot read the files of your disc.");
     }
     rd::Channel producer, consumer;
     CHECK(!consumer.open(root,false));

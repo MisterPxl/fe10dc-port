@@ -9,6 +9,9 @@ namespace fe10::campaign {
 using Documents = std::map<std::string, std::string>;
 Documents encode(const Project& project);
 
+// load(), and the exact bytes of every JSON document it read.
+std::optional<Project> load(const std::filesystem::path& root, std::string& error, Documents& documents);
+
 // Run the same reader on an in-memory edit. Check declared assets against root.
 std::string validate(const Project& project, const std::filesystem::path& root);
 

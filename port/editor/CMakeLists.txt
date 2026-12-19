@@ -20,15 +20,36 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   endif()
 endif()
 
-add_library(fe10_radiant STATIC radiant.cpp compile.cpp channel.cpp)
+# Windows looks for DLLs beside the executable. In the full build put the editor next to
+# fe10_host.exe, where tools/windows/build.ps1 stages them (Session finds the host there too).
+if(WIN32 AND NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+endif()
+
+add_library(fe10_radiant STATIC radiant.cpp compile.cpp channel.cpp formats.cpp map.cpp ground.cpp build.cpp records.cpp pack.cpp)
 target_link_libraries(fe10_radiant PUBLIC fe10_campaign)
+target_include_directories(fe10_radiant PRIVATE ../include)
 add_library(fe10_editor_core STATIC document.cpp locations.cpp)
 target_link_libraries(fe10_editor_core PUBLIC fe10_radiant)
 add_executable(fe10_editor_tests tests.cpp)
 target_link_libraries(fe10_editor_tests PRIVATE fe10_editor_core)
+# Developer check only: writes what the game process builds in memory. The result holds disc data.
+add_executable(fe10_campaign_build EXCLUDE_FROM_ALL build_tool.cpp)
+target_link_libraries(fe10_campaign_build PRIVATE fe10_radiant)
+# For authors: project to package, checked against their own disc.
+add_executable(fe10_campaign_pack EXCLUDE_FROM_ALL pack_tool.cpp)
+target_link_libraries(fe10_campaign_pack PRIVATE fe10_radiant)
+if(MINGW)
+  target_link_options(fe10_campaign_build PRIVATE -municode)
+  target_link_options(fe10_campaign_pack PRIVATE -municode)
+endif()
 set(sample "${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/campaigns/river-post")
 add_test(NAME fe10_editor_core COMMAND fe10_editor_tests WORKING_DIRECTORY "${sample}")
 set_tests_properties(fe10_editor_core PROPERTIES LABELS graphics TIMEOUT 30)
+add_executable(fe10_editor_formats_tests formats_tests.cpp)
+target_link_libraries(fe10_editor_formats_tests PRIVATE fe10_radiant)
+add_test(NAME fe10_editor_formats COMMAND fe10_editor_formats_tests)
+set_tests_properties(fe10_editor_formats PROPERTIES LABELS graphics TIMEOUT 30)
 
 if(TARGET aurora::core)
   add_library(fe10_editor_ui STATIC studio.cpp studio_map.cpp studio_panels.cpp studio_scene.cpp art.cpp)

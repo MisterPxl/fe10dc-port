@@ -1,0 +1,21 @@
+{
+  "classes": [
+    {"id": "runner", "name": "Runner", "move": 5, "base": "JID_BLADE"},
+    {"id": "warden", "name": "Warden", "move": 4, "base": "JID_BANDIT"}
+  ],
+  "characters": [
+    {"id": "nell", "name": "Nell", "class": "runner", "hp": 18, "base": "PID_EDDIE"},
+    {"id": "ivo", "name": "Ivo", "class": "runner", "hp": 16, "base": "PID_EDDIE"},
+    {"id": "watch", "name": "Night Watch", "class": "warden", "hp": 8, "base": "PID_GOON"}
+  ],
+  "items": [
+    {"id": "knife", "name": "Boat knife", "uses": 40, "base": "IID_IRONSWORD"},
+    {"id": "hatchet", "name": "Hatchet", "uses": 40, "base": "IID_BRONZEAXE"},
+    {"id": "lamp", "name": "Signal lamp", "uses": 3, "base": "IID_HERB"}
+  ],
+  "terrain": [
+    {"id": "bank", "name": "Riverbank", "radiant": "plain"},
+    {"id": "ford", "name": "Shallow water", "radiant": "shallows"},
+    {"id": "path", "name": "Towpath", "radiant": "paved"}
+  ]
+}

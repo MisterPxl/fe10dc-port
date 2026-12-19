@@ -13,14 +13,20 @@ struct Record {
 };
 struct Class : Record {
     int move;
-    std::string radiant{}; // Optional projection preset, never a game pointer.
+    std::string radiant{}; // Optional projection preset, never a game pointer. Format 1
+    std::string base{};    // Disc record to copy, JID_*. Format 2
 };
 struct Character : Record {
     std::string class_id;
     int hp;
+    std::string base{}; // PID_*. Format 2
 };
 struct Item : Record {
     int uses;
+    std::string radiant{};
+    std::string base{}; // IID_*. Format 2
+};
+struct Terrain : Record {
     std::string radiant{};
 };
 
@@ -29,13 +35,17 @@ struct Unit {
     std::string id, character, side;
     Tile position;
     std::vector<std::string> items;
+    // Format 2, player side only: join, forced, or free (then without a character).
+    std::string deploy{};
 };
 struct Reach {
     std::string unit;
     Tile target;
+    std::string kind = "reach"; // format 2: seize or arrive
 };
 struct Dialogue {
     std::string trigger, speaker, text;
+    std::string flag{}; // Format 2: shown only when this flag is set
 };
 struct Scene {
     std::string map;
@@ -48,6 +58,7 @@ struct Chapter : Record {
     std::string lose_if_lost;
     std::vector<Dialogue> events;
     std::optional<Scene> radiant{};
+    std::vector<std::string> sets{}; // Format 2: flags set by the victory
 };
 
 struct Project : Record {
@@ -55,10 +66,13 @@ struct Project : Record {
     std::vector<Class> classes;
     std::vector<Character> characters;
     std::vector<Item> items;
-    std::vector<Record> terrain;
+    std::vector<Terrain> terrain;
     std::vector<Chapter> chapters; // play order
     std::vector<std::string> overlays; // relative to files/
     std::vector<std::string> modules;  // relative to res/, empty or fe10.luau@1 with main.luau
+    int format = 1;
+    std::vector<std::string> army{};  // Format 2: characters that last, see docs/formats/campaign.md
+    std::vector<std::string> flags{}; // Format 2: saved by position, append only
 };
 
 // Validates all declared sources in a local project. No script execution or VFS mounts.

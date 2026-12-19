@@ -1,5 +1,6 @@
 #include "mod_install.hpp"
 
+#include "package.hpp"
 #include "fe10/json.hpp"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/mods.h"
@@ -375,7 +376,8 @@ std::string unpackZip(const fs::path& source, const fs::path& target) {
 fs::path findPackage(fs::path root) {
     for (;;) {
         std::error_code ec;
-        if (fs::is_regular_file(root / "mod.json", ec) || fs::is_regular_file(root / "mod.ini", ec)) return root;
+        if (fs::is_regular_file(root / "mod.json", ec) || fs::is_regular_file(root / "mod.ini", ec) ||
+            fs::is_regular_file(root / "campaign.json", ec)) return root;
         fs::path child;
         fs::directory_iterator item(root, ec), end;
         for (; !ec && item != end; item.increment(ec)) {
@@ -486,6 +488,8 @@ std::string modId(const fs::path& package, const fs::path& source, bool zipped) 
 
 namespace {
 std::string install(const std::string& utf8Path, bool replace, ModInstall& result);
+std::string place(const fs::path& package, Stage& stage, const fs::path& destination, const std::string& name,
+                  const std::string& kind, bool replace, ModInstall& result);
 }
 
 ModInstall installModPackage(const std::string& utf8Path, bool replace) {
@@ -534,43 +538,62 @@ std::string install(const std::string& utf8Path, bool replace, ModInstall& resul
     if (!error.empty()) return error;
 
     const auto package = findPackage(stage.path);
-    if (package.empty()) return "The package must contain a mod.json or mod.ini file at its mod root.";
+    if (package.empty()) return "The package must contain a mod.json, mod.ini or campaign.json file at its root.";
     // The game reads mod.json first; an accompanying mod.ini must still be sound.
     std::error_code manifestEc;
+    if (!fs::exists(package / "mod.json", manifestEc) && !fs::exists(package / "mod.ini", manifestEc)) {
+        result.campaign = true;
+        const auto campaign = campaign::read_package(package, error);
+        if (!campaign) return "This campaign cannot be installed. " + error;
+        const auto& id = campaign->project.id; // checked: a portable name
+        // The mods folder can be on another drive: copy, then swap inside the campaign's own folder.
+        const auto home = fs::path(fe10_user_dir()) / "campaigns" / id;
+        fs::create_directories(home, ec);
+        Stage copy;
+        if (ec || !makeStage(home, copy)) return "Could not prepare the campaign installation.";
+        if (error = copyFolder(package, copy.path); !error.empty()) return error;
+        return place(copy.path, copy, home / "package", campaign->project.name, "campaign", replace, result);
+    }
     if (fs::is_regular_file(package / "mod.json", manifestEc) && !validJsonManifest(package / "mod.json"))
         return "The package contains an invalid mod.json file.";
     if (fs::is_regular_file(package / "mod.ini", manifestEc) && !validManifest(package / "mod.ini"))
         return "The package contains an invalid mod.ini file.";
 
     const auto id = modId(package == stage.path ? fs::path{} : package, source, !folder);
-    const auto destination = mods / id;
+    return place(package, stage, mods / id, id, "mod", replace, result);
+}
+
+// Move the checked package to its final folder, beside which a replaced one waits until that has worked.
+std::string place(const fs::path& package, Stage& stage, const fs::path& destination, const std::string& name,
+                  const std::string& kind, bool replace, ModInstall& result) {
+    std::error_code ec;
     if (publish(package, destination)) {
         if (package == stage.path) stage.path.clear();
         return "";
     }
-    if (!fs::exists(fs::symlink_status(destination, ec))) return "Could not move the package into the mods folder.";
+    if (!fs::exists(fs::symlink_status(destination, ec))) return "Could not move the package into the " + kind + "s folder.";
     if (!replace) {
-        result.existing = id;
-        return "A mod named " + id + " is already installed.";
+        result.existing = name;
+        return "A " + kind + " named " + name + " is already installed.";
     }
 
     // Set the installed folder aside under a hidden name, which the game and the
     // launcher skip. It is deleted only after the new package has taken its place.
     Stage previous;
-    if (!makeStage(mods, previous)) return "Could not prepare the mod replacement.";
+    if (!makeStage(destination.parent_path(), previous)) return "Could not prepare the " + kind + " replacement.";
     const auto aside = previous.path / "previous";
     if (!publish(destination, aside))
-        return "Could not replace " + id + ". Check that none of its files are open.";
+        return "Could not replace " + name + ". Check that none of its files are open.";
     if (publish(package, destination)) {
         if (package == stage.path) stage.path.clear();
         result.replaced = true;
         return "";
     }
-    if (publish(aside, destination)) return "Could not move the package into the mods folder. " + id + " was kept.";
+    if (publish(aside, destination)) return "Could not move the package into the " + kind + "s folder. " + name + " was kept.";
     // Keep the only copy rather than let the staging folder delete it.
     const auto kept = previous.path;
     previous.path.clear();
-    return "Could not move the package into the mods folder. The installed " + id + " is now in " + utf8(kept) + ".";
+    return "Could not move the package into the " + kind + "s folder. The installed " + name + " is now in " + utf8(kept) + ".";
 }
 } // namespace
 

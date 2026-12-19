@@ -850,6 +850,11 @@ int runSession(const std::string& executable, const std::string& files, const st
                nullptr, poll, 50);
 }
 
+int runCampaign(const std::string& executable, const std::string& package, const std::string& files,
+                const std::function<void()>& poll) {
+    return run({executable, campaignArgument, package, files}, nullptr, poll, 50);
+}
+
 bool interactive() {
     const char* disc = getenv("FE10_DISC");
     return (!disc || !*disc) && !automated();
