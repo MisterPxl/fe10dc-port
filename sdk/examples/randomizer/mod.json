@@ -1,0 +1,28 @@
+{
+  "id": "org.fe10port.randomizer",
+  "name": "Randomizer",
+  "version": "1.0.0",
+  "author": "FE10 port contributors",
+  "description": "Randomizes the enemies a map places, the weapon triangle and the stats of the characters who join. Changes nothing on disc. Off by default.",
+  "min_port_version": "1.0.0",
+  "default": false,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "seed", "type": "int", "default": 0, "min": 0, "max": 2147483647, "label": "Seed",
+      "description": "0 picks a seed once and remembers it (see the log). The same seed gives the same game." },
+    { "name": "enemy_level", "type": "int", "default": 2, "min": 0, "max": 10, "label": "Enemy levels",
+      "description": "Largest change of an enemy's level. 0 changes nothing." },
+    { "name": "enemy_stats", "type": "int", "default": 2, "min": 0, "max": 10, "label": "Enemy stats",
+      "description": "Largest change of each enemy stat. 0 changes nothing." },
+    { "name": "enemy_weapons", "type": "bool", "default": true, "label": "Enemy weapons",
+      "description": "Swap weapons for another of the same type and rank." },
+    { "name": "enemy_skills", "type": "int", "default": 15, "min": 0, "max": 100, "label": "Enemy skills",
+      "description": "Chance in percent that an enemy gets one more skill." },
+    { "name": "weapon_triangle", "type": "bool", "default": true, "label": "Weapon triangle",
+      "description": "Each matchup of the triangle keeps or reverses its advantage." },
+    { "name": "recruit_stats", "type": "int", "default": 3, "min": 0, "max": 10, "label": "Recruit stats",
+      "description": "Largest change of each stat of a character who joins. 0 changes nothing." },
+    { "name": "log_changes", "type": "bool", "default": false, "label": "Log changes",
+      "description": "Write one log line per change." }
+  ]
+}

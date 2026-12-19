@@ -26,9 +26,11 @@ Script, one command per line ('#' comments; @W@ = the work directory):
   ready [TIMEOUT]             until the map cursor answers the d-pad, as the bot command: OK in between (the conversations
                               at the start of a turn), the cursor goes back to its tile
   endturn [TIMEOUT]           back out of any menu, then map menu, End, yes, until the phase side changes
-  act U X Y DOWNS TARGET [CANTO]   unit U goes to X,Y and takes menu entry DOWNS; TARGET: the unit it attacks (0: the entry was
+  act U X Y DOWNS TARGET [CANTO] [via=RLDU]   unit U goes to X,Y and takes menu entry DOWNS; TARGET: the unit it attacks (0: the entry was
                               Wait); CANTO: entry of Wait in the menu after the attack (units that may move again). The values
-                              come from the port's bot log, "did ..." (bot command army)
+                              come from the port's bot log, "did ..." (bot command army). via: cursor steps (right, left,
+                              down, up; O: OK, !: back) taken first, to repeat the port's cursor exactly
+  try U via=...               select unit U, take the steps of via (end it with !!!), no action
   settle [SEC] [TIMEOUT]      until the unit records, the phase and the turn did not change for SEC (4)
   rngset A B C                set the random state, as the bot command
   write ADDR HEX              write bytes (code: only before the JIT compiled it)
@@ -353,13 +355,30 @@ Source = 0
             if self.cursor() in [e[:2] for e in ent if e[2] == target] or target not in [e[2] for e in ent]: return
             self.press(4, 60, 400)
 
-    def act(self, u, x, y, downs, target=0, canto=None, again=2):
+    def keys(self, via):
+        for k in via:
+            if k in 'O!':   # OK on a tile (the unit walks there), back
+                self.press(0x100 if k == 'O' else 0x200, 60, 3000 if k == 'O' else 900)
+                continue
+            cx, cy = self.cursor()
+            dx, dy = {'R': (1, 0), 'L': (-1, 0), 'D': (0, 1), 'U': (0, -1)}[k]
+            self.goto(cx + dx, cy + dy, timeout=3)   # fails at the edge of the map, as on the port
+
+    def trial(self, u, via):
+        """unit u is selected, walks as in via and is put back without acting"""
+        if not self.goto(*self.rd('bb', self.unit(u) + 0x102), timeout=90, talk=True): return False
+        self.press(0x100, 60, 1000)
+        self.keys(via)
+        return True
+
+    def act(self, u, x, y, downs, target=0, canto=None, again=2, via=''):
         a = self.unit(u)
         acted = lambda: self.rd('I', a + 0x10C)[0] & 1
         dead = lambda: not self.rd('I', a + 0xEC)[0] or self.rd('b', a + 0x114)[0] <= 0
         if acted() or not self.goto(*self.rd('bb', a + 0x102), timeout=90, talk=True): return False
         self.press(0x100, 60, 1000)
         ux, uy = self.rd('bb', a + 0x102)
+        self.keys(via)
         if not self.goto(x, y): return False
         self.press(0x100, 60, 1800 + 200 * (abs(x - ux) + abs(y - uy)) + 800 * (2 - again))   # the unit walks, then the menu opens
         for _ in range(downs): self.press(1, 60, 350)
@@ -375,7 +394,7 @@ Source = 0
         if not done:
             if not again: return False
             for _ in range(6): self.press(0x200, 60, 600)   # a lost press: back to the map, once more
-            return self.act(u, x, y, downs, target, canto, again - 1)
+            return self.act(u, x, y, downs, target, canto, again - 1, via)
         if not target: return True
         self.pad.turbo = True
         t0 = time.time()
@@ -473,7 +492,8 @@ Source = 0
                     for m, after in ((0x200, 500), (0x200, 500), (0x200, 700), (0x800, 1000), (2, 1000), (0x100, 1000), (0x100, 1500)):
                         if self.state() == was: self.press(m, 60, after)
                     ok = self.state() != was
-            elif op == 'act': ok = self.act(*(int(v) for v in x))
+            elif op == 'try': ok = self.trial(int(x[0]), x[1][4:])
+            elif op == 'act': ok = self.act(*(int(v) for v in x if v[:4] != 'via='), via=''.join(v[4:] for v in x if v[:4] == 'via='))
             elif op == 'settle':
                 last = [None, time.time()]
 

@@ -243,6 +243,32 @@ typedef struct Fe10MapService {
 } Fe10MapService;
 #define FE10_MAP_SERVICE "fe10.map"
 
+/* ---- fe10.map on_deploy (port/mods/fe_deploy.cpp) ----
+   A unit's deployment record in memory form, as the game reads it from a dispos group (end of
+   rP fn_8010BCBC). Items and skills are ID strings, with the disc's options ("IID_HERB/D": the
+   unit drops it). */
+typedef struct Fe10DeployUnit {
+    int serial, flags;               /* read only */
+    int army, level, x, y, x_end, y_end, gauge;
+    int stat_mod[8];                 /* HP Str Mag Skl Spd Lck Def Res, added to the unit's own */
+    const char* pid;
+    const char* jid;                 /* NULL: the person's own class */
+    const char* items[7];            /* NULL = empty slot */
+    const char* skills[5];
+} Fe10DeployUnit;
+enum {
+    FE10_DEPLOY_PID = 1, FE10_DEPLOY_JID = 2, FE10_DEPLOY_ARMY = 4, FE10_DEPLOY_LEVEL = 8, FE10_DEPLOY_X = 16,
+    FE10_DEPLOY_Y = 32, FE10_DEPLOY_X_END = 64, FE10_DEPLOY_Y_END = 128, FE10_DEPLOY_GAUGE = 256,
+    FE10_DEPLOY_STAT_MOD = 512, FE10_DEPLOY_ITEMS = 1024, FE10_DEPLOY_SKILLS = 2048
+};
+/* 1 = read; 0 for a record without a person. Strings are valid until the record is reused. */
+int fe10_fe_deploy_get(const void* rec, Fe10DeployUnit* out);
+/* Writes the fields named in `fields`, all or none: NULL on success, else the refused field. IDs
+   must be records of the tables, army 0..3, level 0..40, tiles 0..63, gauge 0..30. */
+const char* fe10_fe_deploy_set(void* rec, const Fe10DeployUnit* in, unsigned fields);
+/* The person ID of an occupied unit slot 1..254, or NULL. */
+const char* fe10_fe_unit_pid(int unit);
+
 /* ---- fe10.rng 1.0: the game's random number generator, read-only ----
    The state only; no draw function, a script cannot advance the game's stream. */
 typedef struct Fe10RngState { int a, b, c; } Fe10RngState; /* the three u16 words */
@@ -301,6 +327,8 @@ enum { FE10_STRIKE_LOG_MAX = 32 };
 int fe10_fe_battle_log_group(const void* battle, int* codes, int max);
 /* The skill ID ("SID_...") that a battle log code stands for (rF fn_801CFF0C), or NULL. */
 const char* fe10_fe_battle_skill(int code);
+/* The other side of a two-sided Battle (BU a or b), or NULL. */
+const void* fe10_fe_battle_other(const void* battle, const void* bu);
 /* The item ID of a Battle BU's second item slot (+0x41C, the staff fn_8006C794 reads), or NULL. */
 const char* fe10_fe_bu_item2(const void* bu);
 /* ---- lot E1: fe10.events skip, trigger parameters, chapter transitions (docs/port/SERVICES.md) ---- */

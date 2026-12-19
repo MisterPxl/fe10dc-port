@@ -23,6 +23,10 @@ CLI:
     python3 fe10data.py FE10Growth.cms --json growth.json
     python3 fe10data.py Shop/shopitem_n.bin --table shops
 
+Writing: `fe10data.py patch FILE EDITS.json -o OUT` edits numeric fields and
+string/ID references in place (see "Writing" in docs/formats/fe10data.md and
+the Patcher class below); shop lists are replaced with the "shop" section.
+
 Unknown fields are kept as unk_XX (XX = hex offset inside the record or
 inside the named byte block).  Signed bytes are decoded as signed where the
 game treats them as such (personal stat modifiers, con modifiers, ...).
@@ -591,6 +595,348 @@ def parse_shop(b):
 
 
 # --------------------------------------------------------------------------
+# Patcher: in-place field edits of FE10Data.cms / FE10Growth.cms / shop files.
+#
+# EDITS = {"person": {"PID_IKE": {"growth_str": 60, "job": "JID_HERO"}},
+#          "job": {...}, "item": {...}, "skill": {...}, "chapter": {...},
+#          "growth": {"PID_IKE": {"12": {"hp": 5}}},          # FE10Growth.cms
+#          "shop": {"C0102": {"weapons": ["IID_IRONSWORD"]}}}  # shopitem_*.bin
+# Field names are the flat names listed by field_names(). Pointer fields take
+# a string (existing strings are reused, new ones are appended to the data) or
+# null. Record sizes never change: list-valued fields can only be edited slot
+# by slot (skill_0, attribute_1, ...), not grown or shrunk.
+
+class PatchError(ValueError):
+    pass
+
+
+_RANGES = {"u8": (0, 255), "s8": (-128, 127), "u16": (0, 65535)}
+_ALIASES = {"persons": "person", "jobs": "job", "items": "item", "skills": "skill",
+            "chapters": "chapter", "shops": "shop"}
+
+
+def _pf(fields, name, off, kind):
+    fields[name] = (off, kind)
+
+
+def _fields_person(b, r):
+    n = len(r["skills"])
+    f = {}
+    for name, off in (("unk_hdr1", 1), ("level", 2), ("female", 3)):
+        _pf(f, name, r["offset"] + off, "u8")
+    for i, name in enumerate(("pid", "name_msg", "help_msg", "face", "job",
+                              "affinity", "weapon_ranks_str")):
+        _pf(f, name, r["offset"] + 4 + 4 * i, "ptr")
+    p = r["offset"] + 0x20
+    for i in range(n):
+        _pf(f, "skill_%d" % i, p + 4 * i, "ptr")
+    p += 4 * n
+    _pf(f, "extra_skill", p, "ptr")
+    for i in range(4):
+        _pf(f, "anim_%d" % i, p + 4 + 4 * i, "ptr")
+    q = p + 20
+    for i, name in enumerate(("biorhythm", "unk_b1", "unk_b2", "unk_b3", "authority")):
+        _pf(f, name, q + i, "u8")
+    for i, name in enumerate(("turn_gain", "battle_gain", "turn_loss", "battle_loss")):
+        _pf(f, "laguz_" + name, q + 5 + i, "s8")
+    for i, k in enumerate(STATS8):
+        _pf(f, "base_" + k, q + 9 + i, "s8")
+        _pf(f, "growth_" + k, q + 19 + i, "u8")
+    _pf(f, "con", q + 17, "s8")
+    _pf(f, "unk_b18", q + 18, "s8")
+    return f
+
+
+def _fields_job(b, r):
+    n, m = len(r["skills"]), len(r["class_types"])
+    f = {}
+    for i, name in enumerate(("jid", "name_msg", "name_jp", "help_msg", "prev_job",
+                              "next_job", "alt_job", "natural_weapon", "anim",
+                              "base_ranks_str", "max_ranks_str")):
+        _pf(f, name, r["offset"] + 4 * i, "ptr")
+    q = r["offset"] + 0x2c
+    for off, name, kind in ((0, "con", "u8"), (1, "unk_b1", "u8"), (2, "unk_b2", "s8"),
+                            (3, "unk_b3", "u8"), (4, "unk_b4", "s8"), (7, "unk_b7", "u8"),
+                            (8, "unk_b8", "u8"), (9, "move", "u8"),
+                            (10, "skill_capacity", "u8"), (11, "unk_b11", "u8"),
+                            (12, "unk_b12", "u8")):
+        _pf(f, name, q + off, kind)
+    p = q + 16
+    for i in range(n):
+        _pf(f, "skill_%d" % i, p + 4 * i, "ptr")
+    p += 4 * n
+    _pf(f, "extra_skill", p, "ptr")
+    p += 4
+    for i in range(m):
+        _pf(f, "class_type_%d" % i, p + 4 * i, "ptr")
+    p += 4 * m
+    for i, k in enumerate(STATS8):
+        _pf(f, "cap_" + k, p + i, "u8")
+        _pf(f, "base_" + k, p + 8 + i, "s8")
+        _pf(f, "growth_" + k, p + 16 + i, "u8")
+        _pf(f, "promo_" + k, p + 24 + i, "s8")
+    return f
+
+
+def _fields_item(b, r):
+    f = {}
+    for i, name in enumerate(("iid", "name_msg", "help_msg", "type", "type2", "rank",
+                              "effect1", "effect2", "effect3")):
+        _pf(f, name, r["offset"] + 4 * i, "ptr")
+    q = r["offset"] + 0x24
+    _pf(f, "icon", q, "u16")
+    _pf(f, "price_per_use", q + 2, "u16")
+    for i, name in enumerate(("might", "hit", "crit", "weight", "uses", "wexp",
+                              "range_min", "range_max", "unk_b12")):
+        _pf(f, name, q + 4 + i, "u8")
+    _pf(f, "unk_x0", q + 16, "u8")
+    p = q + 20
+    for i in range(len(r["attributes"])):
+        _pf(f, "attribute_%d" % i, p + 4 * i, "ptr")
+    p += 4 * len(r["attributes"])
+    for i in range(len(r["effective_vs"])):
+        _pf(f, "effective_vs_%d" % i, p + 4 * i, "ptr")
+    p += 4 * len(r["effective_vs"])
+    if r["stat_bonus"] is not None:
+        for i, k in enumerate(STATS10):
+            _pf(f, "bonus_" + k, p + i, "s8")
+        p += 10
+    if r["growth_bonus"] is not None:
+        for i, k in enumerate(STATS8):
+            _pf(f, "growth_bonus_" + k, p + i, "s8")
+    return f
+
+
+def _fields_skill(b, r):
+    f = {}
+    for i, name in enumerate(("sid", "name_msg", "help_msg", "help2_msg",
+                              "effect1", "effect2", "item")):
+        _pf(f, name, r["offset"] + 4 * i, "ptr")
+    for off, name in ((0x1c, "id"), (0x1d, "unk_1d"), (0x1e, "capacity"),
+                      (0x1f, "icon"), (0x22, "unk_22"), (0x23, "unk_23")):
+        _pf(f, name, r["offset"] + off, "u8")
+    return f
+
+
+def _fields_chapter(b, r):
+    o = b.labels["ChapterData"] + 4 + r["index"] * 0xb4
+    f = {}
+    for off, name in ((0, "cid"), (4, "name_msg"), (8, "map"), (0xc, "script"),
+                      (0x10, "message_file"), (0x90, "affinity"), (0x94, "base_room"),
+                      (0x98, "battle_bg"), (0x9c, "weather"), (0xa0, "room2"),
+                      (0xa4, "leader")):
+        _pf(f, name, o + off, "ptr")
+    for off, name, kind in ((0x84, "chapter_no", "u8"), (0x88, "unk_88", "u8"),
+                            (0x89, "unk_89", "u8"), (0x8a, "unk_8a", "u8"),
+                            (0x8b, "unk_8b", "s8")):
+        _pf(f, name, o + off, kind)
+    return f
+
+
+# table -> (parser, id field of the parsed record, field-map builder)
+_PATCH_TABLES = {
+    "person": (parse_persons, "pid", _fields_person),
+    "job": (parse_jobs, "jid", _fields_job),
+    "item": (parse_items, "iid", _fields_item),
+    "skill": (parse_skills, "sid", _fields_skill),
+    "chapter": (parse_chapters, "cid", _fields_chapter),
+}
+
+
+def field_names(table, b, key):
+    """Flat editable field names (and kinds) of one record, e.g. field_names("person", db, "PID_IKE")."""
+    parse, idf, fm = _PATCH_TABLES[table]
+    for r in parse(b):
+        if r[idf] == key:
+            return {k: v[1] for k, v in fm(b, r).items()}
+    raise PatchError("%s: unknown id %r" % (table, key))
+
+
+def _rank_string(cur, ranks):
+    s = list(cur or "-" * 12)
+    for t, c in ranks.items():
+        if t not in RANK_TYPES:
+            raise PatchError("unknown weapon type %r (%s)" % (t, ", ".join(RANK_TYPES)))
+        if c not in RANK_WEXP or len(c) != 1:
+            raise PatchError("unknown rank letter %r (one of - E D C B A S * N)" % c)
+        s[RANK_TYPES.index(t)] = c
+    return "".join(s)
+
+
+def _set_field(nb, where, name, spec, val, rank_cur=None):
+    off, kind = spec
+    if kind == "ptr":
+        if val is not None and not isinstance(val, str):
+            raise PatchError("%s: %s must be a string or null, got %r" % (where, name, val))
+        if isinstance(val, str):
+            try:
+                val.encode("shift_jis")
+            except UnicodeEncodeError:
+                raise PatchError("%s: %s is not encodable in Shift-JIS" % (where, name))
+            if val == "":
+                raise PatchError("%s: %s: empty string (use null)" % (where, name))
+        nb.set_ptr(off, None if val is None else nb.add_string(val))
+        return
+    lo, hi = _RANGES[kind]
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise PatchError("%s: %s must be an integer, got %r" % (where, name, val))
+    if not lo <= val <= hi:
+        raise PatchError("%s: %s=%d out of range %d..%d" % (where, name, val, lo, hi))
+    if kind == "u16":
+        nb.put_u16(off, val)
+    else:
+        nb.put_u8(off, val & 0xFF)
+
+
+_RANK_DICTS = {("person", "weapon_ranks"): "weapon_ranks_str",
+               ("job", "base_ranks"): "base_ranks_str",
+               ("job", "max_ranks"): "max_ranks_str"}
+
+
+def _patch_table(nb, b, table, edits):
+    parse, idf, fm = _PATCH_TABLES[table]
+    recs = {}
+    for r in parse(b):
+        if r[idf] is not None:
+            recs.setdefault(r[idf], r)
+    jobs = []
+    for key, fields in edits.items():
+        if key not in recs:
+            raise PatchError("%s: unknown id %r" % (table, key))
+        if not isinstance(fields, dict):
+            raise PatchError("%s %s: edits must be an object" % (table, key))
+        r = recs[key]
+        spec = fm(b, r)
+        for name, val in fields.items():
+            where = "%s %s" % (table, key)
+            if (table, name) in _RANK_DICTS:
+                if not isinstance(val, dict):
+                    raise PatchError("%s: %s must be {type: letter}" % (where, name))
+                tgt = _RANK_DICTS[(table, name)]
+                cur = r[tgt]
+                jobs.append((where, tgt, spec[tgt], _rank_string(cur, val)))
+                continue
+            if name not in spec:
+                raise PatchError("%s: unknown field %r (known: %s)" %
+                                 (where, name, ", ".join(sorted(spec))))
+            jobs.append((where, name, spec[name], val))
+    for where, name, sp, val in jobs:
+        _set_field(nb, where, name, sp, val)
+
+
+def _patch_growth(nb, b, edits):
+    o = b.labels["FE10PersonGrowth"]
+    recs = {}
+    for i in range(b.u16(o)):
+        r = o + 4 + i * 0xc
+        recs.setdefault(_ptrstr(b, r), r)
+    for pid, levels in edits.items():
+        if pid not in recs:
+            raise PatchError("growth: unknown id %r" % pid)
+        r = recs[pid]
+        lo, hi, t = b.u8(r + 4), b.u8(r + 5), b.u32(r + 8)
+        for lv, stats in levels.items():
+            if not str(lv).isdigit() or not lo <= int(lv) <= hi:
+                raise PatchError("growth %s: absolute level %r outside %d..%d" % (pid, lv, lo, hi))
+            for k, v in stats.items():
+                if k not in STATS8:
+                    raise PatchError("growth %s: unknown stat %r" % (pid, k))
+                _set_field(nb, "growth %s L%s" % (pid, lv), k,
+                           (t + 8 * (int(lv) - lo) + STATS8.index(k), "u8"), v)
+
+
+def _patch_shop(nb, b, edits):
+    labels = {n.decode("shift_jis"): o for o, n in nb.labels}
+    for cid, d in edits.items():
+        if not (isinstance(cid, str) and len(cid) == 5 and cid[0] == "C" and cid[1:].isdigit()):
+            raise PatchError("shop: bad chapter id %r (expected C0102 style)" % cid)
+        for kind, v in d.items():
+            if kind == "person":
+                if not (isinstance(v, list) and len(v) == 4 and
+                        all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 255 for x in v)):
+                    raise PatchError("shop %s: person must be 4 bytes" % cid)
+                lab = "SHOP_PERSON_" + cid
+                if lab not in labels:
+                    raise PatchError("shop %s: no label %s" % (cid, lab))
+                nb.put(labels[lab], bytes(v))
+                continue
+            if kind not in ("weapons", "items"):
+                raise PatchError("shop %s: unknown list %r (weapons, items, person)" % (cid, kind))
+            if not isinstance(v, list):
+                raise PatchError("shop %s: %s must be a list" % (cid, kind))
+            lab = ("WSHOP_ITEMS_" if kind == "weapons" else "ISHOP_ITEMS_") + cid
+            ents = []
+            for e in v:
+                if isinstance(e, str):
+                    e = {"iid": e}
+                iid, unk = e.get("iid"), e.get("unk_4", 0)
+                if not isinstance(iid, str) or not iid:
+                    raise PatchError("shop %s %s: entry needs an iid string" % (cid, kind))
+                if not isinstance(unk, int) or isinstance(unk, bool) or not 0 <= unk <= 0xFFFFFFFF:
+                    raise PatchError("shop %s %s: unk_4 out of range" % (cid, kind))
+                ents.append((iid, unk))
+            # new list at the end of the data: {ptr, u32} entries + one null word
+            base = nb.alloc(b"\0" * (8 * len(ents) + 4))
+            for i, (iid, unk) in enumerate(ents):
+                nb.set_ptr(base + 8 * i, nb.add_string(iid))
+                nb.put_u32(base + 8 * i + 4, unk)
+            if lab in labels:
+                nb.labels = [(base if n == lab.encode() else o, n) for o, n in nb.labels]
+            else:       # new label; the table is sorted by name
+                nb.labels = sorted(nb.labels + [(base, lab.encode())], key=lambda t: t[1])
+
+
+def patch(b, edits):
+    """Apply EDITS (dict) to the ISBin b and return the new container bytes."""
+    from isbin import ISBuilder
+    if not isinstance(edits, dict):
+        raise PatchError("edits must be an object {table: {id: {field: value}}}")
+    nb = ISBuilder(b)
+    kind = _kind(b)
+    for table, body in edits.items():
+        t = _ALIASES.get(table, table)
+        if kind == "data" and t in _PATCH_TABLES:
+            _patch_table(nb, b, t, body)
+        elif kind == "growth" and t == "growth":
+            _patch_growth(nb, b, body)
+        elif kind == "shop" and t == "shop":
+            _patch_shop(nb, b, body)
+        else:
+            raise PatchError("table %r does not apply to this %s file (valid: %s)" % (
+                table, kind, ", ".join(sorted(_PATCH_TABLES)) if kind == "data" else
+                "growth" if kind == "growth" else "shop"))
+    return nb.to_bytes()
+
+
+def _patch_main(argv):
+    ap = argparse.ArgumentParser(prog="fe10data.py patch",
+                                 description="apply field edits to FE10Data/FE10Growth/shop files")
+    ap.add_argument("file")
+    ap.add_argument("edits")
+    ap.add_argument("-o", "--output", required=True)
+    ap.add_argument("--compress", choices=("auto", "yes", "no"), default="auto",
+                    help="LZ10-compress the output (auto: like the input file)")
+    a = ap.parse_args(argv)
+    with open(a.file, "rb") as f:
+        rawin = f.read()
+    b = ISBin(_lz_load(a.file))
+    with open(a.edits, encoding="utf-8") as f:
+        edits = json.load(f)
+    try:
+        out = patch(b, edits)
+    except PatchError as e:
+        raise SystemExit("error: %s" % e)
+    comp = a.compress == "yes" or (a.compress == "auto" and rawin[:1] == b"\x10" and
+                                   a.file.endswith((".cms", ".cmp")))
+    if comp:
+        from lz10 import compress
+        out = compress(out)
+    with open(a.output, "wb") as f:
+        f.write(out)
+    print("%s: %d bytes%s" % (a.output, len(out), " (LZ10)" if comp else ""))
+
+
+# --------------------------------------------------------------------------
 # CLI
 
 def _kind(b):
@@ -612,6 +958,10 @@ def _text(name, data):
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "patch":
+        return _patch_main(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("file")
     ap.add_argument("--table", help="one of: " + ", ".join(TABLES) +

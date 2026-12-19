@@ -103,6 +103,12 @@ static inline void Rel5(Unit* u, Unit* t, Unit*& v) {
             fn_8011E864(t);
         }
 }
+#if TARGET_PC
+void fe10_scripts_unit_side(void* unit, int from, int to, int dead); /* port/mods */
+#define SIDE(k) fe10_scripts_unit_side(u, u->team ? u->team[8] : -1, k, 0); /* fe10.units on_side */
+#else
+#define SIDE(k)
+#endif
 BOOL fn_8011E864(Unit* u) {
     /*P*/
     Unit* v;
@@ -142,6 +148,7 @@ BOOL fn_8011E864(Unit* u) {
             case 6:
                 break;
             }
+            SIDE(k)
             fn_8010E27C(u->team, u);
             fn_8010E054(lbl_804CB814 + k * 0xc, u);
             u->flags10C |= 0x4000;
@@ -150,6 +157,7 @@ BOOL fn_8011E864(Unit* u) {
         if (TeamIs0(u)) {
             fn_8012AA8C(u);
             u->flags &= ~(u64)0x10000000;
+            SIDE(5)
             fn_8010E27C(u->team, u);
             fn_8010E054(lbl_804CB814 + 0x3c, u);
             u->flags10C |= 0x4000;
@@ -158,6 +166,7 @@ BOOL fn_8011E864(Unit* u) {
         fn_8012EEFC(u);
     }
     fn_80121E3C(u);
+    SIDE(4)
     fn_8010E27C(u->team, u);
     fn_801221E8(u, -1);
     fn_8010E168(lbl_804CB814 + 0x30, u);

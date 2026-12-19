@@ -3,10 +3,10 @@
 Type definitions for script mods of the FE10 port. Write a mod in Luau, get completion and
 `--!strict` checking in your editor. Guide for authors: [docs/port/SCRIPTING.md](../../docs/port/SCRIPTING.md).
 
-Status: `fe10.d.luau` declares exactly the modules the runtime installs today: `fe10.log`,
-`fe10.host`, `fe10.config`, `fe10.vfs`, `fe10.storage` and the changed `print`. It was written
-by reading `port/mods/luau_runtime.cpp`, not by running a type checker. The verification
-record of the runtime is in [docs/port/ROADMAP.md](../../docs/port/ROADMAP.md).
+Status: `fe10.d.luau` declares exactly the modules the runtime installs today: the eight generic
+ones (`fe10.log`, `host`, `config`, `vfs`, `storage`, `save`, `texture`, `ui`), the seven Fire
+Emblem ones (`fe10.data`, `game`, `units`, `map`, `rng`, `events`, `battle`) and the changed
+`print`. The verification record of the runtime is in [docs/port/ROADMAP.md](../../docs/port/ROADMAP.md).
 
 ## Files
 
@@ -36,11 +36,15 @@ record of the runtime is in [docs/port/ROADMAP.md](../../docs/port/ROADMAP.md).
 4. Start a mod from `sdk/examples/template_mod/` (copy the folder, rename it, edit `mod.json` and
    `res/main.luau`). Put `--!strict` on the first line of each script.
 
-## Reference mod
+## Reference mods
 
-`sdk/examples/growth_randomizer/` is a complete script mod written from the documentation: manifest
-settings, the data and storage modules, a relative `require` and one `on_update`. Read it
-after the template. See its README for what was tested.
+Read them after the template; each README explains the method and says what was tested.
+
+- `sdk/examples/growth_randomizer/`: manifest settings, the data and storage modules, a relative
+  `require` and one `on_update`.
+- `sdk/examples/randomizer/`: the gameplay hooks (units a map places, weapon triangle, characters
+  who join) and data that follows the save slot.
+- `sdk/examples/custom_skill_demo/`: a new skill.
 
 ## Not verified
 

@@ -15,6 +15,7 @@
 #include "lua.h"
 #include "lualib.h"
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -178,5 +179,6 @@ void install_events_base(Vm& vm, lua_State* L); // luau_fe_events_base.cpp (fe10
 void install_events_cmb(Vm& vm, lua_State* L); // luau_fe_events_cmb.cpp (fe10.events)
 
 void poll_game();        // luau_fe_game.cpp: on_chapter / on_turn / on_phase
+void poll_sides();       // luau_fe_units.cpp: on_side
 void selftest_levelup(); // luau_fe_battle.cpp: FE10_SCRIPT_SELFTEST=1
 } // namespace fe10::luau

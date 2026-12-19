@@ -7,11 +7,11 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
-`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`, `on_strikes`, `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike`, `on_skill`, `on_counter`, `on_staff_exp`); all 1.0 except `fe10.data`
+`fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`, `on_strikes`, `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike`, `on_skill`, `on_counter`, `on_staff_exp`, `on_action_exp`, `on_proc`); all 1.0 except `fe10.data`
 1.3, `fe10.units` 1.5, `fe10.map` 1.1 and `fe10.rng` 1.1) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
-macOS ARM64. Luau is version 0.750. This text describes what that code does. Windows x64 is
-not built yet. Scripts read the game's data, units, map, battles and events and change the
+macOS ARM64 and Windows x64. Luau is version 0.750. This text describes what that code does.
+Scripts read the game's data, units, map, battles and events and change the
 fields, hooks and calls each module section lists; what is still missing is in
 [Open points](#open-points).
 The verification record is in [ROADMAP.md](ROADMAP.md).
@@ -165,7 +165,8 @@ return { name = "rules", double = util.double }
 
 ## Modules
 
-A worked reference: [`sdk/examples/growth_randomizer/`](../../sdk/examples/growth_randomizer/README.md) is
+Complete mods are listed in [Example mods](#example-mods). A worked reference:
+[`sdk/examples/growth_randomizer/`](../../sdk/examples/growth_randomizer/README.md) is
 a script mod written from this document alone and run in a game session. It uses manifest
 settings, `data.get` and `data.set`, `storage`, `require("./prng")` and one `on_update`. It
 shows a larger mod than `sdk/examples/template_mod/`, the minimal starting point. Its own README states
@@ -590,7 +591,7 @@ Evidence and limits (2026-12-14, macOS ARM64, RFEE01 Rev 0, one fast-forward ses
 script logged every record of the three tables after the game loaded them, and the values
 were compared with the independent Python reader `tools/formats/fe10data.py` on the same
 `FE10Data.cms`: person 461 records and 69 fields, job 171 and 99, item 296 and 44, 61,762
-field values in all, 0 mismatches. Not checked: Rev 1, Windows, and any value after the
+field values in all, 0 mismatches. Not checked: any value after the
 game has changed a table during play. The tables are read from the game's memory as it is
 at the moment of the call.
 
@@ -647,6 +648,7 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 | `units.move(unit, x, y): (boolean, string?)` | Moves a unit to a tile, as the event command UnitSetPos; `false` and a reason when refused. 1.5 or later, as the two below. |
 | `units.spawn(pid, jid?, side, x, y, level?): (number?, string?)` | Creates a unit through the game's reinforcement path; returns its number, or `nil` and a reason. |
 | `units.remove(unit)` | Takes a unit off the map, as the event command UnitEscape. |
+| `units.on_side(callback: (change: SideChange) -> ())` | Runs after a unit changed lists: deployed, recruited, retreated, defeated, deleted. |
 
 - A `Unit` has the numbers `side` (army ID, `-1` without one), `level`, `exp`, `hp`, `x`, `y`,
   `flags_hi`, `flags_lo` (the 64-bit unit flags, high word first) and `gain_hp`, `gain_str`,
@@ -772,6 +774,18 @@ Numbers are those of the game's unit array; an empty slot has no unit.
     Edward his tile, the removed bandit back and no spawned one; the Battle Save read by
     `tools/formats/savegame.py` and the resumed session held every unit where the script left
     it (person, class, side, tile, HP) and no removed one.
+
+- **`on_side`** tells which list a unit left and which it entered: `{ unit, pid, from, to, dead }`.
+  0 is the player, 1 the enemy, 2 the ally, 3 the other army; 4 is the free pool (a new unit comes
+  from it, a deleted one goes to it); 5 and up are the lists of units in the army but not on the
+  map. `dead` is true when the unit was defeated. The handler runs at the next update, where every
+  service may be used; several moves of one unit between two updates are one call with the first
+  `from` and the last `to`. So a recruit is `to == 0` with `from` 1 to 3, a character created in the
+  player's army `from == 4`, one who comes back from the bench `from` 5 or more. The prologue
+  creates some characters more than once (its tutorial maps). Resuming a Battle Save does not
+  report the units it holds as new. Checked on Windows, Rev 1 (`script_checks/g` and `examples`):
+  a removed unit (to 4), two defeats, the characters of the prologue. Not run: a recruitment by
+  conversation.
 
 ```luau
 local units = require("fe10.units")
@@ -1062,6 +1076,7 @@ preparations open and close.
 | `map.door(x, y)` / `map.chest(x, y)` | `"open"`, `"closed"`, or `nil` without such an object on the tile. 1.1. |
 | `map.set_door(x, y, open: boolean)` / `map.set_chest(x, y, open: boolean)` | Opens or closes it. 1.1. |
 | `map.dispos(group: string): { DisposUnit }?` | The units of a loaded placement group, or `nil`. 1.1. |
+| `map.on_deploy(callback: (unit: DeployUnit) -> DeployChange?)` | Every unit a map places, before it exists; the returned table changes it. |
 
 Tiles are `x` from 0 to `w - 1` and `y` from 0 to `h - 1`. A coordinate that is not a whole
 number gives `nil` from the read functions and an argument error from the writes. Terrain IDs
@@ -1123,6 +1138,29 @@ on the tile) or "I/O error" (the object list is full, the game's command failed)
 - The first three functions only read. No visual is changed by `set_terrain`; the others
   change what the game draws through its own commands.
 
+- **`on_deploy`** sees every deployment record the game reads from a `dispos` file (chapter start,
+  reinforcements, characters an event places), before the unit is made: `{ serial, flags, pid, jid,
+  army, level, x, y, x_end, y_end, gauge, items, skills, stat_mod }`. A returned table replaces
+  the fields it names, all of them except `serial` and `flags`; `items` and `skills` are whole
+  lists. One bad field (an unknown ID, a level above 40, more than 7 items or 5 skills...) and the
+  whole change is ignored, with one warning per field. Handlers run in load order, each seeing the
+  changes of the ones before it.
+  The game reads one record several times (planning, the units, the models), each time from the
+  file. So the handler must give the same answer for the same record: compute it from the record
+  (its `serial`), never from a counter or a new random draw. The level and `stat_mod` go through
+  the game's own computation (growths, class), so the unit's stats are not a plain sum.
+
+```lua
+local map = require("fe10.map")
+-- Every bandit: two levels more and a Vulnerary to drop.
+map.on_deploy(function(u)
+	if u.army ~= 1 or u.jid ~= "JID_BANDIT" or #u.items >= 7 then return nil end
+	local items = table.clone(u.items)
+	table.insert(items, "IID_VULNERARY/D")
+	return { level = math.min(20, u.level + 2), items = items }
+end)
+```
+
 ```lua
 local map = require("fe10.map")
 local units = require("fe10.units")
@@ -1167,11 +1205,15 @@ map.set_terrain(11, 11, 131)
   malformed names gave `nil`.
 - Doors and chests: no door object on this map, as `mapdata.py` gives (no mapdesc with flags
   0x1000 and not 0x10); `set_door` and `set_chest` were refused on a tile without one. The
-  object list held 3 entries of type 0x12. **Not verified:** opening or closing a real door
-  or chest, and `door`/`chest` reading `"open"` (the prologue has neither; the first doors are
-  in `bmap0103`, the first treasure chest model in `bmap0103`/`bmap0105`).
-- Not run: Rev 1, Windows, a map with fog of war from its header, `set_terrain` across a
-  rewind or a Battle Save.
+  object list held 3 entries of type 0x12.
+- Not run: `set_terrain` across a rewind or a Battle Save.
+
+**Evidence (2026-12-19, Windows x64, Rev 1).** `c/check.sh` on the prologue: 14 and 26 checks, none
+failed. `h/check.sh` on 1-4 (`bmap0105`, from a base save): the 2 doors and 5 chests are those
+of the map file and read `"closed"`; opening a door let a unit's range through it and closing it
+blocked the range again; a chest opened and closed; `set_fog(1)` hid 497 tiles and `set_fog` back
+showed them. `g` on the prologue: the records `on_deploy` shows equal `map.dispos`; bandits given
+level 5, +6 HP, two skills and an item were made that way, at full HP.
 
 ### fe10.rng
 
@@ -1268,7 +1310,7 @@ with the check mod and one without any mod.
   the enemy phase were not reported and showed as an `index` jump of 12.
 - Mode 1: `advance(100)` returned the percent of the next generator word, the words moved by
   exactly one step, `on_draw` did not report it, and the mod's own draws were unchanged.
-- Not run: Rev 1, Windows, `advance` inside a battle hook, a load of a saved slot carrying a
+- Not run: `advance` inside a battle hook, a load of a saved slot carrying a
   stream (it goes through the unchanged `fe10.save` path, checked by its own tests).
 
 ### fe10.battle
@@ -1430,7 +1472,7 @@ end)
   weapon, Astra or Adept with a changed count, a biorhythm bonus on a player unit (Edward's
   was 0; a bandit's was +10 hit, +10 avoid, +10 skill).
 
-#### Resolution side: `on_strike`, `on_skill`, `on_counter`, `on_staff_exp` (lot D2)
+#### Resolution side: `on_strike`, `on_skill`, `on_proc`, `on_counter`, `on_staff_exp`, `on_action_exp` (lot D2)
 
 | Function | Behaviour |
 |---|---|
@@ -1438,6 +1480,8 @@ end)
 | `battle.on_skill(callback: (info: SkillInfo) -> ())` | Observes each skill a strike or a counter logs. |
 | `battle.on_counter(callback: (info: CounterInfo) -> number?)` | Counter-type skills; a number replaces the damage sent back. |
 | `battle.on_staff_exp(callback: (info: StaffExpInfo) -> number?)` | The EXP of a staff use; a number replaces it. |
+| `battle.on_action_exp(callback: (info: ActionExpInfo) -> number?)` | The EXP of an action that is neither a battle nor a staff; a number replaces it. |
+| `battle.on_proc(callback: (info: ProcInfo) -> boolean?)` | Every activation roll of a skill; a boolean replaces the result. |
 
 **`on_strike`.** Called once per strike (rB `fn_800285CC`), after the skill procs, `on_damage`
 and the game's Miracle-type caps, before the HP subtraction. `info` is `{ attacker, defender,
@@ -1455,8 +1499,14 @@ so a miss that kills does not count as a hit for EXP.
 strike (`during = "strike"`) or of a counter (`during = "counter"`), in log order: `{ skill, code,
 unit, attacker, defender, during }`, where `unit` is the unit whose skill it is. The code to
 skill table is the game's own (`fn_801CFF0C`, the battle animation's skill banner), so a skill
-the game does not log (passive bonuses) is not reported. Proc decisions cannot be changed: each
-is its own condition inside `fn_80028A68` (see Open points).
+the game does not log (passive bonuses) is not reported.
+
+**`on_proc`.** Called at each activation roll of a battle (rB `fn_80028A68` and `fn_80027D9C`: Astra,
+Aether, Adept, the mastery skills, Pavise, Counter...): `{ unit, opponent, skill, rate,
+proc }`, where `unit` has the skill, `rate` is the chance in percent (below 0 or above 100 is
+possible) and `proc` the game's result. The game has drawn its random number already, so its stream
+is the same whatever the handler returns: `true` or `false` replaces the result, `nil` keeps it.
+Skills that work without a roll (Wrath, Vantage...) do not come here.
 
 **`on_counter`.** Called when a counter-type skill answers a strike (rB `fn_80027AE0`: Counter,
 Aura, Howl, Sonic, Call, Vortex): `{ attacker, defender, damage, defender_hp, code, skill }`,
@@ -1465,8 +1515,11 @@ where `attacker` is the unit that counters and `damage` what it sends back (afte
 
 **`on_staff_exp`.** Called when a staff use gives EXP (rO `fn_8006C794`: the staff's EXP field / 20
 + 10, the Paragon/Blossom multiplier, the cap): `{ unit, target, item, exp }` (`item` the staff's
-item ID when readable). A number replaces it (0 to 100); the game's cap applies again. Sacrifice
-and other action EXP (`fn_8006C8E0`, `fn_8006CCAC`) are not covered.
+item ID when readable). A number replaces it (0 to 100); the game's cap applies again.
+
+**`on_action_exp`.** The same for an action that is neither a battle nor a staff, such as Sacrifice
+(rO `fn_8006C8E0`, `fn_8006CCAC`): `{ unit, base, exp }`, `base` being the action's own value before
+the multiplier and the cap. The bonus EXP given at the base does not come here.
 
 ```lua
 local battle = require("fe10.battle")
@@ -1486,9 +1539,13 @@ enemy hit rate 0 and player attack capped through `on_forecast`): 6 strikes in t
 minus damage (Edward 5, the bandit 9; the bot's state dump also shows Edward at 5). Each of
 Edward's 4 strikes logged Wrath (code 0x49, his HP at 26%): `on_skill` named `SID_WRATH` with
 `unit` 6 and the strike's `skills` listed it. Mode 1 (misses deal 1): Edward ended at 3 HP
-instead of 5 in the dump, equal to the hook values. Not verified in game: `nullified`,
-`on_counter`, `on_staff_exp` and `on_skill` during a counter (no unit with Pavise, Mantle,
-Counter or a staff is reachable in the prologue).
+instead of 5 in the dump, equal to the hook values.
+
+Evidence (2026-12-19, Windows x64, Rev 1, `script_checks/g` on the prologue with bandits given
+Pavise and Counter by `on_deploy`, and `h/check.sh` on 1-4): a Pavise roll forced to true gave a
+strike with `nullified`; Counter sent back the 3 damage the handler asked for and the HP followed;
+Sacrifice gave the 33 EXP asked for instead of 10; a staff gave 40 instead of 11; without a
+handler that returns something, nothing changed. Not seen: `on_skill` during a counter.
 
 ## Examples
 
@@ -1690,29 +1747,50 @@ end)
 The change is in memory only and is not undone. A value outside -128 to 127 (`base_str` is a
 signed byte) raises an error and stops the mod.
 
+## Example mods
+
+[`sdk/examples/`](../../sdk/examples/) holds complete mods, each with a README that explains the method:
+
+| Mod | Shows |
+|---|---|
+| `template_mod` | The minimal starting point. |
+| `growth_randomizer` | Manifest settings, `data.get` / `data.set`, `storage`, a module of its own. |
+| `randomizer` | `map.on_deploy` (enemies), `battle.on_triangle`, `units.on_side` with `fe10.save` (characters who join). |
+| `custom_skill_demo` | A new skill: a free skill record, `events.set_message`, `units.add_skill`, `battle.on_strike`. |
+
+The last two were run on 2026-12-19 (Windows x64, Rev 1) with
+`tools/port/script_checks/examples/check.sh OUT SAVE`: 34 checks, none failed, in eight sessions (the
+prologue without the mods, twice with one seed, once with another, its Battle Save resumed; 1-5
+from a base save without them and with two seeds).
+- `randomizer`: the same seed gave the same enemies and the same characters, another seed others;
+  levels within 2; on 1-5, 12 of 27 enemies got another weapon with one seed, 13 with the other, all of
+  the same type and rank; the log's extra skills were on the units; Micaiah and Edward joined with
+  stats within 3 of the original and full HP, and had exactly the same stats in the resumed
+  save; the characters already in the 1-5 save did not change; each triangle matchup seen was kept
+  or reversed for both sides.
+- `custom_skill_demo`: Edward, and only he, had the skill, named "Grudge" (the game's text is
+  "dummy"); at 8 of 19 HP each of his hits went from 14 to 19 (11 HP lost), and the bandit's HP
+  followed. Not looked at: the status screen's picture of the skill, the help text's window.
+
 ## Open points
 
 - Battle: `on_forecast` (the numbers of a strike), `on_damage`, `on_exp`, `on_strikes`,
   `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike` (any strike's
-  final damage, misses included), `on_skill` (observation), `on_counter` and `on_staff_exp`
-  exist (see `fe10.battle`). The strike count changes only the base before Astra/Adept and the
-  preview marks only 2 and 4. Not verified in game: `on_counter`, `on_staff_exp` and
-  `nullified`. Skill proc decisions cannot be replaced: each skill has its own condition
-  in rB `fn_80028A68` (for example line 207, Crush; 321, Counter; 331, the `PAVISE` macro),
-  so there is no single site. Sacrifice and other action EXP are open: they need one line in
-  rO `fn_8006C2D0.cpp` after `e = CapExp(&b->a, e);` (line 295, `fn_8006C8E0`) and after the
-  first `x = CapExp(u, x);` (line 362, `fn_8006CCAC`).
+  final damage, misses included), `on_skill` (observation), `on_proc`, `on_counter`,
+  `on_staff_exp` and `on_action_exp` exist (see `fe10.battle`). The strike count changes only the
+  base before Astra/Adept and the preview marks only 2 and 4. A script cannot show a skill banner.
 - Game services: what each module reads and writes is in its section (M3.2 lots A1 to F,
   2026-12-17 and 18). Still missing: battle formulas other than the hooked ones (level-up gain,
   forecast numbers, strike damage, battle EXP, strike count, follow-up, triangle, affinity,
-  biorhythm, final strike damage, counter damage, staff EXP); skill proc decisions; Sacrifice
-  and other action EXP; writes to the extra data tables; deployment writes; new data records
-  (no-go, see SERVICES.md "New records"); showing a message box from a script; the forge,
-  second-hand and preparations shops. Every in-game check ran on Rev 0 and macOS only.
+  biorhythm, final strike damage, counter damage, skill rolls, staff and action EXP); writes to
+  the extra data tables; new data records (no-go, see SERVICES.md "New records"); showing a
+  message box from a script; the forge, second-hand and preparations shops. The checks of the
+  lots ran on macOS with Rev 0 and, since 2026-12-19, on Windows x64 with Rev 1, mostly on
+  the prologue map.
 - `fe10.map` 1.1 (lot C, 2026-12-17): terrain overrides, ranges and the danger zone, fog,
-  doors and chests, and dispos groups (see `fe10.map`). Open: opening a real door or chest was
-  not run (the prologue has none); deployment writes; fog read on a map whose header has fog;
-  a terrain override across a rewind or a Battle Save; no hook was added for turns and phases
+  doors and chests, and dispos groups (see `fe10.map`), and `on_deploy`.
+  Open: fog read on a map whose header has fog; a terrain override across a rewind or a Battle
+  Save; no hook was added for turns and phases
   (`game.on_phase` runs before the AI).
 - Against the game's own computations (2026-12-15, prologue, Rev 0): after `data.set` added 5
   to the `might` of every item that has one, the next battle's `on_forecast` attack was 15 on
@@ -1729,7 +1807,7 @@ signed byte) raises an error and stops the mod.
   Save: the suspend slot read by `tools/formats/savegame.py` holds HP 13 and EXP 77 with valid
   CRCs, and a second session that resumed it read HP 13, EXP 77 and might 6 (the disc value).
   Not run: a write during the enemy phase or a battle (no snapshot is taken there), saving in
-  the preparations screen, Rev 1, Windows.
+  the preparations screen.
 - Turn and phase watchers (same run): ending the player turn gave `on_phase` 3, then 1 four
   updates later, then 2 and, with `on_turn(2)`, 0 at the start of turn 2. Each time
   `game.state().phase` inside the callback equalled the argument. Phase 3 and 2 lasted four
@@ -1738,7 +1816,7 @@ signed byte) raises an error and stops the mod.
   on the free player cursor, on Rev 0 and macOS. Not tried: base and preparations screens
   (refused, since there is no free map cursor there), accessories with `equip`, laguz units
   (gauge capacity), a full inventory or skill list in game, units of other armies, the
-  convoy, Rev 1, Windows. `set_support_points` does not create the support conversations the
+  convoy. `set_support_points` does not create the support conversations the
   game records elsewhere in the unit (bit sets at +0x2EC and +0x348 to +0x368), and the
   game's learn conditions for skills are not applied by `add_skill`.
 - Events (lot E1): skipping and `set_param` were run in the prologue (C0101) only. The chapter end
@@ -1757,13 +1835,13 @@ signed byte) raises an error and stops the mod.
   texture and hidden flags come from the game's refresh, unverified), a unit that rescues or is
   rescued (refused), a full unit array, spawn items or AI other than the defaults, an event
   that looks a spawned unit up by its dispos serial (it has none: serial 0, no group, no AI
-  team), Rev 1, Windows. The spawned unit's affiliation is group 0 (`fd`), not the group of
+  team). The spawned unit's affiliation is group 0 (`fd`), not the group of
   the map's dispos; the status screen's affiliation text was not looked at. The rewind's step
   label reads a remove as "<unit> defeated <enemy>".
 - `.cmb` host builtins (lot E2): run from the start of the prologue (a patched C0101 `Startup`)
   only. Not run: a builtin registered after boot, calls from talk, battle or turn events, from
   `startup.cmb` (its strings sit past offset 0x8000, so it cannot be patched by appending), a
-  string argument outside MEM1/MEM2, Rev 1, Windows. A builtin queued before boot is not compared
+  string argument outside MEM1/MEM2. A builtin queued before boot is not compared
   with the game's own names, which are registered after it; were one to share its hash key, the
   game's entry would win. No tooling compiles Luau-side source to `.cmb`: callers are built with
   cmb.py's `Patch` or the editor's compiler.
@@ -1793,8 +1871,9 @@ signed byte) raises an error and stops the mod.
   draws (another thread; only counted in `index`) nor draws caused by scripts, and cannot change
   a draw. The value `fe10.rng` of a mod's save data is the one save value that rewind restores.
   Checked in the prologue only (Rev 0, macOS); a stream carried by a loaded slot was not run.
-- Windows x64 is not built yet, so nothing here has run there. The `storage` name rules
-  reject Windows device names and trailing dots, but no Windows file system has seen them.
+- Windows x64: every check mod ran there on 2026-12-19 (RFEE01 Rev 1; [ROADMAP.md](ROADMAP.md), "Windows x64
+  checks"). Where a line above says Rev 0 and macOS, the same check passed there too, with
+  that revision's values. Rev 1 on macOS and Rev 0 on Windows were not run.
 - `fe10.data` strings are Shift-JIS bytes with no conversion helper yet.
 - `fe10.data` tables `skill`, `terrain`, `reliance`, `reliance_partner`, `reliance_param`, `kizna`,
   `triangle`, `bio`, `bio_param` are read-only (writes deferred: no consumer of a written value was traced). Compared with
@@ -1819,7 +1898,7 @@ signed byte) raises an error and stops the mod.
   a new copy of `MPID_IKE` showed as "Ike" in the game's unit window (mode 0: "Bandit"). The 8
   written records differed from `fe10data.py` in exactly the 8 written fields (`compare.py`), 16
   refused calls changed nothing. Not checked in game: a skill slot or job reference change read by a
-  game function (read back only), `help_msg`, Rev 1, Windows. A new message ID with no message
+  game function (read back only), `help_msg`. A new message ID with no message
   behind it was not tried.
 - No per-frame time or frame number is given to callbacks.
 - The time budget cannot interrupt one long call into a library function.

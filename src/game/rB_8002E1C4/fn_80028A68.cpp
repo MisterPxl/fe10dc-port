@@ -112,8 +112,31 @@ static inline int rollP(int n) {
     }
     return fn_80089D68(n);
 }
+#if TARGET_PC
+/* fe10.battle on_proc: every skill roll below follows the test of its skill, so the last skill
+   tested (other than the three that only qualify a skill) names the roll. */
+int fe10_scripts_proc(void* battle, void* unit, void* skill, int rate, int proc); /* port/mods */
+static BU* fe10_procUnit;
+static void* fe10_procSkill;
+static inline int fe10_has(BU* u, void* skill) {
+    if (skill != lbl_804CA4EC && skill != lbl_804CA4E8) {
+        fe10_procUnit = u;
+        fe10_procSkill = skill;
+    }
+    return fn_8011B77C(u->x12c, skill);
+}
+static inline int fe10_roll(int n) {
+    int r = rollP(n);   /* drawn first: the random state is the same with a handler */
+    return fe10_scripts_proc(BT, fe10_procUnit, fe10_procSkill, n, r);
+}
+#define rollP fe10_roll
+#endif
 #define R(m) (lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & (m))
+#if TARGET_PC
+#define HAS(u, k) fe10_has((u), lbl_804CA##k)
+#else
 #define HAS(u, k) fn_8011B77C((u)->x12c, lbl_804CA##k)
+#endif
 #define LOG(c) fn_8002600C(b->log, c, 0)
 #define G (!(b->f15ec & 0x100) && !a->x48a)
 #define CRIT3 if (a->x445 == 0x6f) { a->x445 = 0x6e; a->x45a = a->x45a / 3; }

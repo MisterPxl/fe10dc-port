@@ -210,6 +210,37 @@ Then 7 bytes of signed 4-bit nibbles, high nibble first.
 `s = ((nibble * scale) << 11) + 1024 + coef[2*pred]*h1 + coef[2*pred+1]*h2;
 s >>= 11` (arithmetic), clamp to int16, `h2 = h1, h1 = s`.
 
+### 4.1 Writing (WAV to RSTM)
+
+`brstm.py encode IN.wav OUT.brstm [--loop-start N] [--loop-end N] [--pcm16] [--snr]`
+(`brstm.build_rstm(channels, rate, loop_start, pcm16)` in the library). Input: 16-bit PCM
+WAV, mono or stereo. DSP-ADPCM is the default; `--pcm16` writes format 1.
+
+The ADPCM encoder is an own implementation of the public algorithm: per channel, order-2
+prediction statistics per 14-sample frame, 8 predictor pairs by LBG clustering (split, then
+Lloyd iterations on the summed squared prediction error), per frame the best three
+predictors by open-loop error are tried closed-loop and the smallest non-clipping scale is
+used. The layout reproduces the disc's files: 0x40 header (block count field 2), HEAD with
+one track (volume 127, pan 64), 0x20-aligned blocks, `block_size` 0x2000 (14336 samples),
+last block size `frames*8 + partial frame`, padded to 0x20, ADPC table `{yn1, yn2}` per
+block per channel (decoder history, block 0 zero), loop ps/yn = frame and samples at the loop
+point, DATA with offset 0x18 and the file ending after the last block. `--loop-start` is
+rounded down to a multiple of 14 (frame boundary); `--loop-end` truncates; the stream loops
+at its end. Mono or stereo only; no multi-track layering.
+
+Verified (2026-12-19, RFEE01 Rev 1): 12 disc streams (the smaller ones: mono voices and
+looping files) decoded, re-encoded and decoded again: file size, block fields and the first
+0x40 header bytes equal the original; everything else of the header differs only in
+coefficients, predictor/scale bytes and ADPC contents; SNR against the first decode 27.6 dB
+(min) / 31.8 dB (mean over the 11 non-silent channels); loop history fields equal the
+decoded samples before the loop point (as in the disc files). Files written with `--pcm16`
+decode bit-exact. Unit tests also cover odd lengths (1, 13, 14, 15, 14336, 14337 samples).
+The `--pcm16` layout (4096-sample blocks, no ADPC block, null channel refs) follows the
+nw4r structures; there is **no PCM16 stream on the disc** to compare with, so it is
+untested against real data. In the game (2026-12-19, port on Windows x64, Rev 1,
+`tools/port/script_checks/formats/check.sh`): an encoded ADPCM stream plays and loops without a
+break. PCM16 was not played.
+
 ## 5. Game-side sound manager **[c]**
 
 * Init `fn_8024CF54` (called from the main init at 0x80020000): opens

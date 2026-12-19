@@ -49,10 +49,13 @@ class ISBin:
         strtab = p + 8 * nlab
         self.labels = {}           # name -> data offset
         self.label_list = []       # [(offset, name)] in file order
+        self.label_raw = []        # [(offset, name bytes)] in file order, for the writer
         for off, noff in lab:
             name = self._cstr(strtab + noff, raw)
             self.labels[name] = off
             self.label_list.append((off, name))
+            self.label_raw.append((off, raw[strtab + noff:raw.index(b"\0", strtab + noff)]))
+        self.tail = raw[strtab:]   # string pool as stored (for identity checks)
         self.pointer_set = set(self.pointers)
 
     @staticmethod
@@ -89,6 +92,133 @@ class ISBin:
     def str_at_ptr(self, o, enc="shift_jis"):
         t = self.ptr(o)
         return None if t is None else self.cstr(t, enc)
+
+
+class ISBuilder:
+    """Mutable image of an IS binary: edit data, pointers and labels, then to_bytes().
+
+    ISBuilder(ISBin(raw)).to_bytes() == raw for the 465 container files of the
+    disc (see tests/roundtrip.py). Offsets are data-relative like in ISBin.
+    Label entries are kept in file order; the two symbol tables (A then B) are
+    stored in one list, label2_count of them being table B.
+    """
+
+    def __init__(self, src=None):
+        self.data = bytearray(src.data) if src else bytearray()
+        self.pointers = set(src.pointers) if src else set()
+        self.labels = list(src.label_raw) if src else []   # [(offset, name bytes)]
+        self.label2_count = src.label2_count if src else 0
+        self._strings = {}                                  # bytes -> offset (new strings)
+
+    # -- data ------------------------------------------------------------
+    def align(self, n=4):
+        while len(self.data) % n:
+            self.data.append(0)
+
+    def alloc(self, data=b"", align=4):
+        """Append bytes to the data region (aligned); return their offset."""
+        self.align(align)
+        o = len(self.data)
+        self.data += data
+        return o
+
+    def put(self, o, b):
+        if o < 0 or o + len(b) > len(self.data):
+            raise ValueError("write outside data region at 0x%x" % o)
+        self.data[o:o + len(b)] = b
+
+    def put_u32(self, o, v): self.put(o, struct.pack(">I", v & 0xFFFFFFFF))
+    def put_u16(self, o, v): self.put(o, struct.pack(">H", v & 0xFFFF))
+    def put_u8(self, o, v): self.put(o, bytes([v & 0xFF]))
+
+    # -- pointers --------------------------------------------------------
+    def set_ptr(self, o, target):
+        """Make the u32 field at o a relocated pointer to data offset target
+        (None = null pointer, removed from the relocation table)."""
+        if target is None:
+            self.pointers.discard(o)
+            self.put_u32(o, 0)
+        else:
+            if not 0 <= target <= len(self.data):
+                raise ValueError("pointer target 0x%x outside data" % target)
+            self.pointers.add(o)
+            self.put_u32(o, target)
+
+    def find_string(self, raw: bytes):
+        """Offset of an existing NUL-terminated string equal to raw, or None."""
+        key = b"\0" + raw + b"\0"
+        i = bytes(self.data).find(key)
+        if i >= 0:
+            return i + 1
+        if bytes(self.data[:len(raw) + 1]) == raw + b"\0":
+            return 0
+        return None
+
+    def add_string(self, s, enc="shift_jis", reuse=True):
+        """Return the offset of string s, appending it (unaligned, like the
+        game's own string pool) if it is not in the data yet."""
+        raw = s if isinstance(s, bytes) else s.encode(enc)
+        if reuse:
+            if raw in self._strings:
+                return self._strings[raw]
+            o = self.find_string(raw)
+            if o is not None:
+                self._strings[raw] = o
+                return o
+        o = len(self.data)
+        self.data += raw + b"\0"
+        self._strings[raw] = o
+        return o
+
+    # -- labels ----------------------------------------------------------
+    def add_label(self, name, offset, table_b=False):
+        raw = name if isinstance(name, bytes) else name.encode("shift_jis")
+        if table_b:
+            self.labels.append((offset, raw))
+            self.label2_count += 1
+        else:
+            nb = len(self.labels) - self.label2_count
+            self.labels.insert(nb, (offset, raw))
+
+    def remove_label(self, name):
+        raw = name.encode("shift_jis") if isinstance(name, str) else name
+        for i, (_, n) in enumerate(self.labels):
+            if n == raw:
+                if i >= len(self.labels) - self.label2_count:
+                    self.label2_count -= 1
+                del self.labels[i]
+                return
+        raise KeyError(name)
+
+    def to_bytes(self) -> bytes:
+        self.align(4)
+        ptrs = sorted(self.pointers)
+        for p in ptrs:
+            if p + 4 > len(self.data):
+                raise ValueError("pointer field 0x%x outside data" % p)
+        pool = bytearray()
+        ents = []
+        for off, name in self.labels:
+            ents.append((off, len(pool)))
+            pool += name + b"\0"
+        body = bytes(self.data) + struct.pack(">%dI" % len(ptrs), *ptrs)
+        body += b"".join(struct.pack(">2I", a, b) for a, b in ents) + bytes(pool)
+        nl = len(self.labels)
+        hdr = struct.pack(">5I12x", HEADER_SIZE + len(body), len(self.data), len(ptrs),
+                          nl - self.label2_count, self.label2_count)
+        return hdr + body
+
+
+def write_file(path, raw, compress=None):
+    """Write raw to path; LZ10-compress when compress is True, or (default)
+    when the extension is .cms/.cmp."""
+    if compress is None:
+        compress = path.endswith((".cms", ".cmp"))
+    if compress:
+        from lz10 import compress as lz
+        raw = lz(raw)
+    with open(path, "wb") as f:
+        f.write(raw)
 
 
 def open_file(path):

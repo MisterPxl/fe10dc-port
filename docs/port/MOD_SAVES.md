@@ -86,7 +86,7 @@ limits is ignored; at most 64 MiB of sidecars are loaded at one load.
 
 Not checked: copying and erasing in the real file menu (only from the source and the unit
 tests), loading a normal save from the file menu (the game's reload after New Game takes the
-same path, `fn_802488B8`), several mods, Revision 1, Windows.
+same path, `fn_802488B8`), several mods.
 
 ## Limits
 

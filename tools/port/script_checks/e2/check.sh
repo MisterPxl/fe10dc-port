@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/bash
 # Lot E2 in-game check (.cmb host builtins; docs/port/DOMAIN_SERVICES_PLAN.md).
 # usage: tools/port/script_checks/e2/check.sh OUT_DIR MODE [END_FRAME]
 #   Copies this mod to OUT_DIR.mod/e2, builds files/Scripts/C0101.cmb and res/expected.luau with
@@ -6,13 +6,12 @@
 #   (Rev 0 timing). The prologue's chapter start runs the patched Startup.
 #   Mode 1 ends with Mod_Fail raising, which stops the mod; the lines after it come from game.log.
 set -e
-ROOT=${0:A:h:h:h:h:h}
-OUT=${1:?OUT_DIR}; MODE=${2:?MODE}; END=${3:-8000}
-DISC=${FE10_DISC:-$ROOT/orig/RFEE01/files}
+. "$(dirname "$0")/../lib.sh"
+OUT=$(abspath "${1:?OUT_DIR}"); MODE=${2:?MODE}; END=${3:-8000}
 rm -rf "$OUT.mod"; mkdir -p "$OUT.mod"
 cp -R "$ROOT/tools/port/script_checks/e2" "$OUT.mod/e2"
 rm -f "$OUT.mod/e2/check.sh" "$OUT.mod/e2/build_cmb.py"
-python3 -I "$ROOT/tools/port/script_checks/e2/build_cmb.py" "$DISC" "$OUT.mod/e2" >&2
+py "$ROOT/tools/port/script_checks/e2/build_cmb.py" "$DISC" "$OUT.mod/e2" >&2
 "$ROOT/tools/port/script_checks/run_lot.sh" "$OUT.mod/e2" "$OUT" "$MODE" "$END"
 LOG="$OUT/game.log"
 grep -q "fe10: .cmb call of an unknown builtin" "$LOG" && echo "FAIL unknown handle reached the host" || echo "PASS no unknown handle"

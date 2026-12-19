@@ -124,7 +124,12 @@ battle.on_staff_exp(function(info)
 	return nil
 end)
 
-host.on_shutdown(function()
+-- Once: shortly before run_lot.sh closes the window (frame 34000), or at a clean quit, which FE10_FAST
+-- does not always give.
+local reported = false
+local function report()
+	if reported then return end
+	reported = true
 	if last_strike >= 0 then check_hp() end
 	local function check(name: string, ok: boolean) log.info((ok and "PASS " or "FAIL ") .. name) end
 	check("on_strike fired", strikes > 0)
@@ -137,4 +142,8 @@ host.on_shutdown(function()
 	if mode == 1 then check("miss with damage 1 changed HP", miss_hurt > 0 and hp_ok) end
 	out(string.format("totals strikes=%d misses=%d hits=%d skills=%d counters=%d staff=%d hp_checks=%d miss_hurt=%d",
 		strikes, misses, hits_checked, skills_seen, counters, staff, hp_checked, miss_hurt))
+end
+host.on_update(function()
+	if frame == 33500 then report() end
 end)
+host.on_shutdown(report)

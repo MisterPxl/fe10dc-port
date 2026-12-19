@@ -25,6 +25,10 @@ void fe10_scripts_event_end(const void*, int) {}
 int fe10_scripts_strike(void*, void*, void*, int damage, int) { return damage; }
 int fe10_scripts_counter(void*, void*, void*, int damage, int) { return damage; }
 int fe10_scripts_staff_exp(void*, void*, int exp) { return exp; }
+int fe10_scripts_proc(void*, void*, void*, int, int proc) { return proc; }
+int fe10_scripts_action_exp(void*, int, int exp) { return exp; }
+void fe10_scripts_deploy(void*) {}
+void fe10_scripts_unit_side(void*, int, int, int) {}
 /* lot E1 */
 int fe10_scripts_event_skip(const void*) { return 0; }
 void fe10_scripts_chapter_start(int, const char*) {}

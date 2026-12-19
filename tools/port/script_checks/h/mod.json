@@ -1,0 +1,15 @@
+{
+  "id": "local.test.h",
+  "name": "doors, chests, fog, staff EXP",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game check of fe10.map doors, chests and fog and of fe10.battle on_staff_exp on a map that has them. Run with check.sh and a save at the base of 1-4.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" },
+    { "name": "doors", "type": "string", "default": "", "label": "Doors of the map file" },
+    { "name": "chests", "type": "string", "default": "", "label": "Chests of the map file" }
+  ]
+}

@@ -23,7 +23,11 @@ struct FnT { MF f; FE10_P32(void) arg; };
 struct FnT { MF f; void* arg; };
 #endif
 extern MF lbl_8038F770;
+#if TARGET_PC   /* icon glyph ids: 6 native u32 words (data:4byte), not host pointers */
+extern const u32 lbl_803718F0[];
+#else
 extern const char* lbl_803718F0[];
+#endif
 static inline FnT forEach(LNode* n, LNode* e, FnT f) {
     while (n != e) {
         (n->val->*f.f)(f.arg);
@@ -71,7 +75,11 @@ void fn_802173C0(K* o, void* a) {
     int en;
     int ty;
     int ofs;
+#if TARGET_PC
+    const u32* sp;
+#else
     const char** sp;
+#endif
     int x;
     int y;
     u8* tbl;
@@ -119,7 +127,11 @@ void fn_802173C0(K* o, void* a) {
         fn_8007E154();
         fn_8007E720(-0.1f);
         fn_8007E164();
+        #if TARGET_PC
+        FONT->v18(x, (s16)y + ty2, (const char*)(uintptr_t)*sp);
+#else
         FONT->v18(x, (s16)y + ty2, *sp);
+#endif
         sp++;
         y += o->a54;
         ofs += 0x78;

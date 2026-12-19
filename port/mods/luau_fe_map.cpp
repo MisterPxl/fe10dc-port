@@ -203,6 +203,158 @@ int l_map_dispos(lua_State* L) {
     }
     return 1;
 }
+
+/* ---- on_deploy ---- */
+const char deployKey = 0;
+unsigned gDeployHandlers;
+
+int l_map_on_deploy(lua_State* L) {
+    add_callback(L, hook_list(*vm_of(L), &deployKey));
+    ++gDeployHandlers;
+    return 0;
+}
+
+struct DeployNumber {
+    const char* name;
+    int Fe10DeployUnit::*field;
+    unsigned bit; // 0: read only
+};
+const DeployNumber deployNumbers[] = {
+    {"serial", &Fe10DeployUnit::serial, 0},          {"flags", &Fe10DeployUnit::flags, 0},
+    {"army", &Fe10DeployUnit::army, FE10_DEPLOY_ARMY}, {"level", &Fe10DeployUnit::level, FE10_DEPLOY_LEVEL},
+    {"x", &Fe10DeployUnit::x, FE10_DEPLOY_X},        {"y", &Fe10DeployUnit::y, FE10_DEPLOY_Y},
+    {"x_end", &Fe10DeployUnit::x_end, FE10_DEPLOY_X_END}, {"y_end", &Fe10DeployUnit::y_end, FE10_DEPLOY_Y_END},
+    {"gauge", &Fe10DeployUnit::gauge, FE10_DEPLOY_GAUGE}};
+const char* const statNames[8] = {"hp", "str", "mag", "skl", "spd", "lck", "def", "res"};
+
+void push_texts(lua_State* L, const char* field, const char* const* texts, int count) {
+    lua_createtable(L, count, 0);
+    for (int i = 0, k = 0; i < count; ++i) {
+        if (!texts[i]) continue;
+        lua_pushstring(L, texts[i]);
+        lua_rawseti(L, -2, ++k);
+    }
+    lua_setfield(L, -2, field);
+}
+
+void push_deploy(lua_State* L, const Fe10DeployUnit& u) {
+    lua_createtable(L, 0, 14);
+    for (const DeployNumber& n : deployNumbers) {
+        lua_pushnumber(L, u.*n.field);
+        lua_setfield(L, -2, n.name);
+    }
+    set_text(L, "pid", u.pid);
+    set_text(L, "jid", u.jid);
+    push_texts(L, "items", u.items, 7);
+    push_texts(L, "skills", u.skills, 5);
+    lua_createtable(L, 0, 8);
+    for (int i = 0; i < 8; ++i) {
+        lua_pushnumber(L, u.stat_mod[i]);
+        lua_setfield(L, -2, statNames[i]);
+    }
+    lua_setfield(L, -2, "stat_mod");
+}
+
+bool whole(lua_State* L, int index, int& out) {
+    if (lua_type(L, index) != LUA_TNUMBER) return false;
+    const double v = lua_tonumber(L, index);
+    if (!(v >= -32768 && v <= 32767) || v != std::floor(v)) return false;
+    out = static_cast<int>(v);
+    return true;
+}
+
+// The list of at most `count` strings on top of the stack, into `out`; `keep` owns the copies.
+bool read_texts(lua_State* L, const char** out, int count, std::vector<std::unique_ptr<std::string>>& keep) {
+    if (lua_type(L, -1) != LUA_TTABLE || lua_objlen(L, -1) > count) return false;
+    const int n = lua_objlen(L, -1);
+    for (int i = 0; i < count; ++i) {
+        out[i] = nullptr;
+        if (i >= n) continue;
+        lua_rawgeti(L, -1, i + 1);
+        const bool ok = lua_type(L, -1) == LUA_TSTRING;
+        if (ok) {
+            keep.push_back(std::make_unique<std::string>(lua_tostring(L, -1)));
+            out[i] = keep.back()->c_str();
+        }
+        lua_pop(L, 1);
+        if (!ok) return false;
+    }
+    return true;
+}
+
+// Reads the change table on top of the stack over `u`. Returns the refused key, or an empty string.
+std::string read_change(lua_State* L, Fe10DeployUnit& u, unsigned& fields, std::vector<std::unique_ptr<std::string>>& keep) {
+    const int table = lua_gettop(L);
+    lua_pushnil(L);
+    while (lua_next(L, table)) {
+        const std::string key = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "?";
+        bool ok = false;
+        if (key == "pid" || key == "jid") {
+            if ((ok = lua_type(L, -1) == LUA_TSTRING)) {
+                keep.push_back(std::make_unique<std::string>(lua_tostring(L, -1)));
+                (key == "pid" ? u.pid : u.jid) = keep.back()->c_str();
+                fields |= key == "pid" ? FE10_DEPLOY_PID : FE10_DEPLOY_JID;
+            }
+        } else if (key == "items" || key == "skills") {
+            ok = key == "items" ? read_texts(L, u.items, 7, keep) : read_texts(L, u.skills, 5, keep);
+            fields |= key == "items" ? FE10_DEPLOY_ITEMS : FE10_DEPLOY_SKILLS;
+        } else if (key == "stat_mod") {
+            ok = lua_type(L, -1) == LUA_TTABLE;
+            for (int i = 0; ok && i < 8; ++i) {
+                lua_rawgetfield(L, -1, statNames[i]);
+                if (!lua_isnil(L, -1)) ok = whole(L, -1, u.stat_mod[i]);
+                lua_pop(L, 1);
+            }
+            fields |= FE10_DEPLOY_STAT_MOD;
+        } else {
+            for (const DeployNumber& n : deployNumbers)
+                if (n.bit && key == n.name) {
+                    ok = whole(L, -1, u.*n.field);
+                    fields |= n.bit;
+                }
+        }
+        lua_pop(L, 1);
+        if (!ok) {
+            lua_pop(L, 1);
+            return key.substr(0, 48);
+        }
+    }
+    return {};
+}
+
+// One mod's handlers: each sees the record the previous one left; a change with a refused field
+// is ignored as a whole, with one warning per mod and field.
+void run_deploy(Vm& vm, void* rec) {
+    const std::vector<int>& list = hook_list(vm, &deployKey);
+    for (size_t i = 0; i < list.size() && vm.L && !vm.mod.failed; ++i) {
+        Fe10DeployUnit u{};
+        if (!fe10_fe_deploy_get(rec, &u)) return;
+        lua_State* L = vm.L;
+        lua_getref(L, list[i]);
+        push_deploy(L, u);
+        std::string error;
+        if (!call(vm, L, 1, 1, callbackBudget, error)) {
+            fe10::script::fail(vm.mod, error);
+            return;
+        }
+        if (lua_type(L, -1) == LUA_TTABLE) {
+            unsigned fields = 0;
+            std::vector<std::unique_ptr<std::string>> keep;
+            std::string bad = read_change(L, u, fields, keep);
+            if (bad.empty())
+                if (const char* field = fe10_fe_deploy_set(rec, &u, fields)) bad = field;
+            if (!bad.empty() && vm.log && vm.warned.size() < maxWarned && vm.warned.insert("deploy " + bad).second)
+                vm.log->write(&vm.mod, FE10_LOG_WARN, ("on_deploy: change ignored, bad field '" + bad + "'").c_str());
+        }
+        lua_pop(L, 1);
+    }
+}
+
+void deploy(void* rec) {
+    for (auto& vm : gVms)
+        if (vm->L && !hook_list(*vm, &deployKey).empty()) guarded(*vm, [&] { run_deploy(*vm, rec); });
+}
+bool deploy_wanted() { return gDeployHandlers && std::this_thread::get_id() == gThread; }
 } // namespace
 
 // The fe10.map module, added to the modules table on top of the stack.
@@ -227,6 +379,12 @@ void install_map(Vm& vm) {
     if (FE10_SERVICE_HAS(m, Fe10MapService, chest)) add_function(L, "chest", l_map_chest);
     if (FE10_SERVICE_HAS(m, Fe10MapService, set_chest)) add_function(L, "set_chest", l_map_set_chest);
     if (FE10_SERVICE_HAS(m, Fe10MapService, dispos)) add_function(L, "dispos", l_map_dispos);
+    add_function(L, "on_deploy", l_map_on_deploy);
     end_module(L, "fe10.map");
 }
+void run_deploy_hooks(void* rec) {
+    if (deploy_wanted()) deploy(rec);
+}
 } // namespace fe10::luau
+
+extern "C" void fe10_scripts_deploy(void* rec) { fe10::luau::run_deploy_hooks(rec); }

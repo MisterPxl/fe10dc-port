@@ -118,14 +118,14 @@ check("mode 0: the mod's on_shutdown ran; mode 1: the stopped mod's did not",
 
 # ---- Part 2
 def table(name):
-    out = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/formats/fe10data.py"), "--table", name, cms_path],
+    out = subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(ROOT, "tools/formats/fe10data.py"), "--table", name, cms_path],
                          stdout=subprocess.PIPE, check=True).stdout.decode()
     return [json.loads(l) for l in out.splitlines() if l.startswith("{")]
 
 
 persons = {r["pid"]: r for r in table("persons")}
 jobs = {r["jid"]: r for r in table("jobs")}
-disp = json.loads(subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/formats/dispos.py"), dispos_path, "--json"],
+disp = json.loads(subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(ROOT, "tools/formats/dispos.py"), dispos_path, "--json"],
                                  stdout=subprocess.PIPE, check=True).stdout.decode())
 expected = [u for g in disp["groups"] for u in g["units"] if u["army"] == 1]
 ENEMY = re.compile(r"z enemy unit=(\d+) pid=(\S+) jid=(\S+) level=(\d+) hp=(\d+) hp_max=(\S+) x=(\d+) y=(\d+) items=(\S*)")

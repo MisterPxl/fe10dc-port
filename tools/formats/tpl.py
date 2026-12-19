@@ -25,7 +25,12 @@ Library use:
     -> decode() returns RGBA bytes (row-major, 4 bytes/pixel)
     write_png(path, w, h, rgba)
 
+Writing: encode_image(rgba, w, h, fmt) / build_tpl(images) / read_png(path);
+         formats RGBA8, RGB5A3, RGB565, I8, IA8, CMPR; no palettes, one mip level.
+
 CLI:  tpl.py IN.tpl|.cms OUTDIR      -> OUTDIR/<stem>_<i>.png
+      tpl.py encode IN.png OUT.tpl|.cms [--format RGBA8|RGB5A3|RGB565|I8|IA8|CMPR]
+                                      (.cms output is LZ10-compressed)
       tpl.py --survey DIR             -> format histogram over all TPLs under DIR
                                          (also looks inside pack archives)
 """
@@ -273,6 +278,275 @@ def write_png(path, w, h, rgba):
         f.write(png)
 
 
+# ---------------------------------------------------------------- PNG reader
+def read_png(path):
+    """Minimal PNG reader (stdlib zlib): non-interlaced, bit depth 1..16, colour
+    types 0/2/3/4/6. Returns (w, h, rgba bytes)."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("%s: not a PNG file" % path)
+    pos, idat, plte, trns = 8, [], None, None
+    ihdr = None
+    while pos + 8 <= len(raw):
+        ln, t = struct.unpack_from(">I4s", raw, pos)
+        d = raw[pos + 8:pos + 8 + ln]
+        pos += 12 + ln
+        if t == b"IHDR":
+            ihdr = struct.unpack(">IIBBBBB", d)
+        elif t == b"PLTE":
+            plte = d
+        elif t == b"tRNS":
+            trns = d
+        elif t == b"IDAT":
+            idat.append(d)
+        elif t == b"IEND":
+            break
+    if ihdr is None:
+        raise ValueError("PNG without IHDR")
+    w, h, depth, ctype, _, _, interlace = ihdr
+    if interlace:
+        raise ValueError("interlaced PNG is not supported")
+    if ctype not in (0, 2, 3, 4, 6) or depth not in (1, 2, 4, 8, 16):
+        raise ValueError("unsupported PNG colour type %d / depth %d" % (ctype, depth))
+    nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
+    bpp = max(1, nch * depth // 8)               # filter byte distance
+    stride = (w * nch * depth + 7) // 8
+    data = zlib.decompress(b"".join(idat))
+    if len(data) < (stride + 1) * h:
+        raise ValueError("truncated PNG data")
+    rows, prev = [], bytearray(stride)
+    p = 0
+    for _ in range(h):
+        ft = data[p]
+        cur = bytearray(data[p + 1:p + 1 + stride])
+        p += 1 + stride
+        if ft == 1:
+            for i in range(bpp, stride):
+                cur[i] = (cur[i] + cur[i - bpp]) & 255
+        elif ft == 2:
+            for i in range(stride):
+                cur[i] = (cur[i] + prev[i]) & 255
+        elif ft == 3:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (cur[i] + ((a + prev[i]) >> 1)) & 255
+        elif ft == 4:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                pr = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                cur[i] = (cur[i] + pr) & 255
+        elif ft != 0:
+            raise ValueError("bad PNG filter %d" % ft)
+        rows.append(cur)
+        prev = cur
+    out = bytearray(w * h * 4)
+    mx = (1 << depth) - 1
+    for y, row in enumerate(rows):
+        if depth == 8:
+            vals = row
+        elif depth == 16:
+            vals = row[0::2]                      # high bytes
+        else:
+            vals = bytearray()
+            for byte in row:
+                for k in range(8 // depth):
+                    vals.append((byte >> (8 - depth * (k + 1))) & mx)
+        for x in range(w):
+            o = (y * w + x) * 4
+            if ctype == 3:
+                i = vals[x]
+                if plte is None or i * 3 + 2 >= len(plte):
+                    raise ValueError("PNG palette index out of range")
+                r, g, b = plte[i * 3:i * 3 + 3]
+                a = trns[i] if trns and i < len(trns) else 255
+            else:
+                s = vals[x * nch:(x + 1) * nch]
+                sc = (lambda v: v * 255 // mx) if depth < 8 else (lambda v: v)
+                if ctype == 0:
+                    r = g = b = sc(s[0])
+                    a = 255
+                    if trns and depth == 8 and s[0] == trns[1]:
+                        a = 0
+                elif ctype == 2:
+                    r, g, b = sc(s[0]), sc(s[1]), sc(s[2])
+                    a = 255
+                elif ctype == 4:
+                    r = g = b = sc(s[0])
+                    a = sc(s[1])
+                else:
+                    r, g, b, a = (sc(v) for v in s)
+            out[o:o + 4] = bytes((r, g, b, a))
+    return w, h, bytes(out)
+
+
+# ---------------------------------------------------------------- encoder
+def _q5(v):
+    return (v * 31 + 127) // 255
+
+
+def _q6(v):
+    return (v * 63 + 127) // 255
+
+
+def _q4(v):
+    return (v * 15 + 127) // 255
+
+
+def _enc_rgb565(r, g, b):
+    return _q5(r) << 11 | _q6(g) << 5 | _q5(b)
+
+
+def _enc_rgb5a3(r, g, b, a):
+    """Pick the 5-5-5 opaque form or the 3-4-4-4 form, whichever reconstructs closer."""
+    best = None
+    if a >= 224:
+        v = 0x8000 | _q5(r) << 10 | _q5(g) << 5 | _q5(b)
+        best = (_dist((r, g, b, a), _rgb5a3(v)), v)
+    a3 = (a * 7 + 127) // 255
+    v = a3 << 12 | _q4(r) << 8 | _q4(g) << 4 | _q4(b)
+    if a3 == 7 and best is not None and best[0] == 0:
+        return best[1]
+    d = _dist((r, g, b, a), _rgb5a3(v))
+    if best is None or d < best[0]:
+        best = (d, v)
+    return best[1]
+
+
+def _dist(p, q):
+    return sum((x - y) ** 2 for x, y in zip(p, q))
+
+
+def _luma(r, g, b):
+    return (r * 299 + g * 587 + b * 114 + 500) // 1000
+
+
+def _px(rgba, w, h, x, y):
+    x = min(x, w - 1)
+    y = min(y, h - 1)
+    i = (y * w + x) * 4
+    return rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]
+
+
+def _enc_dxt1(px):
+    """px: 16 (r, g, b, a). Returns the 8-byte block."""
+    opaque = [p for p in px if p[3] >= 128]
+    if not opaque:
+        return struct.pack(">HHI", 0, 0, 0xFFFFFFFF)       # c0 <= c1, every index 3
+    lo = [min(p[i] for p in opaque) for i in range(3)]
+    hi = [max(p[i] for p in opaque) for i in range(3)]
+    # inset the bounding box a little (usual DXT1 heuristic), endpoints in RGB565
+    ins = [(hi[i] - lo[i]) >> 4 for i in range(3)]
+    e0 = [hi[i] - ins[i] for i in range(3)]
+    e1 = [lo[i] + ins[i] for i in range(3)]
+    c0, c1 = _enc_rgb565(*e0), _enc_rgb565(*e1)
+    has_alpha = len(opaque) != 16
+    if has_alpha:
+        if c0 > c1:
+            c0, c1 = c1, c0
+    elif c0 < c1:
+        c0, c1 = c1, c0
+    if c0 == c1 and not has_alpha:
+        pass
+    p0, p1 = _rgb565(c0)[:3], _rgb565(c1)[:3]
+    if c0 > c1:
+        pal = [p0, p1, tuple((2 * a + b) // 3 for a, b in zip(p0, p1)),
+               tuple((a + 2 * b) // 3 for a, b in zip(p0, p1))]
+    else:
+        pal = [p0, p1, tuple((a + b) // 2 for a, b in zip(p0, p1)), None]
+    bits = 0
+    for i, p in enumerate(px):
+        if p[3] < 128 and pal[3] is None:
+            k = 3
+        else:
+            k = min((j for j in range(4) if pal[j] is not None), key=lambda j: _dist(p[:3], pal[j]))
+        bits |= k << (30 - 2 * i)
+    return struct.pack(">HHI", c0, c1, bits)
+
+
+ENCODE_FORMATS = {"RGBA8": 0x6, "RGB5A3": 0x5, "RGB565": 0x4, "I8": 0x1, "IA8": 0x3, "CMPR": 0xE}
+
+
+def encode_image(rgba, w, h, fmt):
+    """RGBA bytes -> GX texture data of format fmt (id or name). Edge blocks
+    repeat the last pixel row/column."""
+    if isinstance(fmt, str):
+        fmt = ENCODE_FORMATS[fmt.upper()]
+    if fmt not in ENCODE_FORMATS.values():
+        raise ValueError("encoder supports %s" % ", ".join(ENCODE_FORMATS))
+    name, bw, bh, bpp = FORMATS[fmt]
+    out = bytearray()
+    for by in range((h + bh - 1) // bh):
+        for bx in range((w + bw - 1) // bw):
+            x0, y0 = bx * bw, by * bh
+            if name == "CMPR":
+                for sub in range(4):
+                    sx, sy = x0 + (sub & 1) * 4, y0 + (sub >> 1) * 4
+                    out += _enc_dxt1([_px(rgba, w, h, sx + i, sy + j)
+                                      for j in range(4) for i in range(4)])
+            elif name == "RGBA8":
+                blk = [_px(rgba, w, h, x0 + i, y0 + j) for j in range(4) for i in range(4)]
+                for r, g, b, a in blk:
+                    out += bytes((a, r))
+                for r, g, b, a in blk:
+                    out += bytes((g, b))
+            else:
+                for j in range(bh):
+                    for i in range(bw):
+                        r, g, b, a = _px(rgba, w, h, x0 + i, y0 + j)
+                        if name == "I8":
+                            out.append(_luma(r, g, b))
+                        elif name == "IA8":
+                            out += bytes((a, _luma(r, g, b)))
+                        elif name == "RGB565":
+                            out += struct.pack(">H", _enc_rgb565(r, g, b))
+                        else:
+                            out += struct.pack(">H", _enc_rgb5a3(r, g, b, a))
+    return bytes(out)
+
+
+def build_tpl(images):
+    """images: list of dicts {width, height, format, data, [wrap_s, wrap_t,
+    min_filter, mag_filter]} with data from encode_image(). Returns TPL bytes
+    (no palettes, one mip level), laid out like the disc's files: header
+    table, 0x24-byte image headers, then each image data 0x20-aligned."""
+    n = len(images)
+    hdr0 = 0xC + 8 * n
+    pos = (hdr0 + 0x24 * n + 0x1F) // 0x20 * 0x20
+    offs = []
+    for im in images:
+        offs.append(pos)
+        pos = (pos + len(im["data"]) + 0x1F) // 0x20 * 0x20
+    out = bytearray(struct.pack(">III", MAGIC, n, 0xC))
+    for i in range(n):
+        out += struct.pack(">II", hdr0 + 0x24 * i, 0)
+    for im, off in zip(images, offs):
+        out += struct.pack(">HHIIIIIIf4B", im["height"], im["width"], im["format"], off,
+                           im.get("wrap_s", 0), im.get("wrap_t", 0), im.get("min_filter", 1),
+                           im.get("mag_filter", 1), 0.0, 0, 0, 0, 0)
+    for im, off in zip(images, offs):
+        out += b"\0" * (off - len(out)) + im["data"]
+    out += b"\0" * (pos - len(out))
+    return bytes(out)
+
+
+def encode_png(png_path, out_path, fmt="RGBA8", wrap=0):
+    w, h, rgba = read_png(png_path)
+    data = encode_image(rgba, w, h, fmt)
+    fid = ENCODE_FORMATS[fmt.upper()] if isinstance(fmt, str) else fmt
+    raw = build_tpl([{"width": w, "height": h, "format": fid, "data": data,
+                      "wrap_s": wrap, "wrap_t": wrap}])
+    if out_path.endswith((".cms", ".cmp")):
+        from lz10 import compress
+        raw = compress(raw)
+    with open(out_path, "wb") as f:
+        f.write(raw)
+    return w, h, len(raw)
+
+
 def export(tpl, outdir, stem):
     os.makedirs(outdir, exist_ok=True)
     paths = []
@@ -355,7 +629,13 @@ def survey(root):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--survey":
+    if len(sys.argv) >= 4 and sys.argv[1] == "encode":
+        fmt = "RGBA8"
+        if "--format" in sys.argv:
+            fmt = sys.argv[sys.argv.index("--format") + 1]
+        w_, h_, n_ = encode_png(sys.argv[2], sys.argv[3], fmt)
+        print("%s: %dx%d %s, %d bytes" % (sys.argv[3], w_, h_, fmt, n_))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--survey":
         survey(sys.argv[2])
     elif len(sys.argv) == 3:
         src = sys.argv[1]

@@ -820,6 +820,7 @@ void fe10_scripts_frame(void) {
     if (gVms.empty() || std::this_thread::get_id() != gThread) return;
     if (gGameWatchers) poll_game();
     if (gSaveHandlers) poll_saves();
+    poll_sides();
     for (auto& vm : gVms)
         if (vm->L) guarded(*vm, [&] { run_callbacks(*vm, vm->updates); });
     if (++gFrame % 120 == 0) fe10::script::flush_settings();

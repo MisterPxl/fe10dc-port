@@ -1,9 +1,11 @@
-# Lot C check (check.sh -> run_lot.sh). Micaiah waits (her action menu is open at 29100), the
+# Lot C check (check.sh -> run_lot.sh). Micaiah waits (her action menu is the fourth with Wait), the
 # check mod runs its first stage (mode 1 blocks tile 11,11 with a terrain override), then
 # Edward is selected (range shown), the cursor goes to 11,11 and OK is pressed: in mode 0 he
 # moves there, in mode 1 the game refuses. Two Backs undo and deselect, the turn ends, the enemy
 # phase runs; at turn 2 the mod turns fog on (mode 1), screenshots, and turns it off.
-wait 29100
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
 pick Wait
 settle 200
 log MARK edward

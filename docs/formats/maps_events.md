@@ -389,6 +389,27 @@ Unit (0x68 bytes):
 
 ---
 
+### 3.3 Writing
+
+`dispos.py FILE --json > map.json`, edit, `dispos.py build map.json -o OUT.bin`
+(`build(info)` in the library takes the dict of `parse()`). Units: change `pid`, `jid`,
+`level`, `army`, `start`/`end`, `flags`, `stat_mod`, `items`, `skills`, `ai`, `affinity`;
+add or remove entries of `units`; add/remove/rename groups (`name`) or change `date`.
+`count` and `offset` keys are ignored (count = `len(units)`). `items_slots`/`skills_slots`
+keep the slot position of null entries; they are used only while they still agree with
+`items`/`skills`, so editing the compact lists is enough. Fields not in the JSON default
+to 0/null; `pid` and `jid` are required; byte fields are range checked (0..255,
+`stat_mod` -128..127), `version` must be 7, group names unique.
+
+Layout written like the disc's files: date pointer, groups in the given order (each
+`0x68`-byte units), then the sorted unique string pool; labels sorted by name; strings are
+shared.
+
+Verified (2026-12-19, RFEE01 Rev 1): all 201 `dispos_{n,h,c}.bin` rebuilt from
+`parse()` are **byte-identical**. Unit 0x1F and group data outside the documented fields
+are written as 0 (they are 0 on the disc). In the game (2026-12-19, port on Windows x64, Rev 1,
+`tools/port/script_checks/formats/check.sh`): the game deployed the units of an edited file.
+
 ## 4. Event scripts: `Scripts/*.cmb`
 
 `cmb.py`. Files are not compressed. **Header and table integers are little-endian.**

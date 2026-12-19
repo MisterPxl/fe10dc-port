@@ -93,6 +93,12 @@ const char* fe10_fe_battle_skill(int code) {
     return s;
 }
 
+const void* fe10_fe_battle_other(const void* battle, const void* bu) {
+    if (battle != static_cast<const void*>(lbl_803C8E80) || !battle_bu(bu)) return nullptr;
+    const uint8_t* p = static_cast<const uint8_t*>(bu);
+    return p == lbl_803C8E80 ? p + buSize : p == lbl_803C8E80 + buSize ? lbl_803C8E80 : nullptr;
+}
+
 const char* fe10_fe_bu_item2(const void* bu) {
     const uint8_t* p = battle_bu(bu);
     return p ? id_of(FE10_DATA_ITEM, u32at(p + 0x41C)) : nullptr;

@@ -11,10 +11,10 @@ record of what is done and what was verified; this file is how to pick the work 
   runtime and first game services, then the battle forecast hook and reference mod. Not pushed.
 - Phase 2 is not closed (its Windows validation is open). Phase 3 was started on the user's
   explicit request.
-- Everything was built and run on macOS ARM64 with RFEE01 Rev 0 only. **Windows x64 has not
-  been built since M3.1**; only a cross `-fsyntax-only` check from macOS passed (ROADMAP.md, M3.2). That is the largest open risk: Luau under LLVM-MinGW, the
-  `-fexceptions;-frtti` source property, `CreateFileW` in `snd_archive.cpp`, the storage name
-  rules.
+- **Update, 2026-12-19.** Windows x64 builds and runs everything (Rev 1); the domain services are
+  complete and the example mods exist: ROADMAP.md, "Windows x64 checks". What this file lists as
+  open below was true on 2026-12-15; the mod browser and updater are what is left of Phase 3,
+  with the optional C++ SDK.
 
 ## Map of the code
 
@@ -130,7 +130,6 @@ Cheapest first:
   `units.set` / `data.set`; the port has no soft reset. Open: writes outside the free cursor.
 - The launcher's setting controls seen in the real window; a script mod installed through the
   launcher; `fe10.d.luau` in luau-lsp.
-- Revision 1 of the disc. Everything on Windows x64.
 
 ## What to do next
 

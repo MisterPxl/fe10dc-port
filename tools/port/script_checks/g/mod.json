@@ -1,0 +1,20 @@
+{
+  "id": "local.test.g",
+  "name": "deployment, skill rolls, side changes",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game check of fe10.map on_deploy, fe10.units on_side, fe10.battle on_proc, on_counter and on_action_exp. Run with run_lot.sh.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    {
+      "name": "mode",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1,
+      "label": "Mode"
+    }
+  ]
+}

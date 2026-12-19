@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/bash
 # Lot E1 in-game check (fe10.events skip, trigger parameters, chapter transitions;
 # docs/port/DOMAIN_SERVICES_PLAN.md).
 # usage: tools/port/script_checks/e1/check.sh OUT_DIR MODE [END_FRAME]
@@ -6,10 +6,9 @@
 #   local disc extract (cmb.py, mess.py), then runs run_lot.sh with bot.txt (Rev 0 timing):
 #   the prologue map is played to its end and into Part 1 chapter 1.
 set -e
-ROOT=${0:A:h:h:h:h:h}
-OUT=${1:?OUT_DIR}; MODE=${2:?MODE}; END=${3:-56000}
-DISC=${FE10_DISC:-$ROOT/orig/RFEE01/files}
+. "$(dirname "$0")/../lib.sh"
+OUT=$(abspath "${1:?OUT_DIR}"); MODE=${2:?MODE}; END=${3:-56000}
 rm -rf "$OUT.mod"; mkdir -p "$OUT.mod"
 cp -R "$ROOT/tools/port/script_checks/e1" "$OUT.mod/e1"
-python3 -I "$ROOT/tools/port/script_checks/e1/expected.py" "$DISC" > "$OUT.mod/e1/res/expected.luau"
+py "$ROOT/tools/port/script_checks/e1/expected.py" "$DISC" > "$OUT.mod/e1/res/expected.luau"
 "$ROOT/tools/port/script_checks/run_lot.sh" "$OUT.mod/e1" "$OUT" "$MODE" "$END"

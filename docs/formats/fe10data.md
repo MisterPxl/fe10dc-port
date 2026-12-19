@@ -306,6 +306,49 @@ with a chapter ID:
   ptr optional third ID}.
 - `FSHOP_CARD_DATA`: u32 count 12, then {ptr MESS_FSHOP_CARDnn, 8 unknown bytes}.
 
+## Writing (patcher)
+
+`fe10data.py patch FILE EDITS.json -o OUT [--compress auto|yes|no]` edits `FE10Data.cms`,
+`FE10Growth.cms` or `Shop/shopitem_*.bin` in place and writes the container (LZ10 for
+`.cms` by default). Tables: `person` (key PID), `job` (JID), `item` (IID), `skill` (SID),
+`chapter` (CID), `growth`, `shop`:
+
+```json
+{"person": {"PID_IKE": {"growth_str": 60, "job": "JID_X", "weapon_ranks": {"sword": "S"}}},
+ "item":   {"IID_IRONSWORD": {"might": 9, "price_per_use": 120, "type": "sword"}},
+ "job":    {"JID_BRAVE": {"cap_hp": 99, "promo_str": 2, "skill_0": "SID_X"}},
+ "growth": {"PID_IKE": {"31": {"hp": 7}}},
+ "shop":   {"C0102": {"weapons": ["IID_IRONSWORD", {"iid": "IID_X", "unk_4": 0}],
+                      "items": [], "person": [1, 2, 3, 4]}}}
+```
+
+Field names are the flat names of `fe10data.field_names("person", db, "PID_IKE")`: numbers
+(`level`, `base_hp`, `growth_str`, `cap_spd`, `promo_res`, `might`, `price_per_use`, `unk_b3`,
+...), ID/string references (`job`, `affinity`, `face`, `skill_0`, `attribute_1`, `effect1`,
+`map`, ...). References take a string or `null`; an existing identical string is reused,
+otherwise it is appended to the data. `weapon_ranks`/`base_ranks`/`max_ranks` take
+`{type: letter}` and rewrite the 12-character string. Unknown tables, ids, fields, wrong
+types and out-of-range values (u8 0..255, s8 -128..127, u16) are refused with an error and
+nothing is written. Growth keys are absolute levels (`tier*20+level`, as in the table).
+
+Shop lists are replaced by a new list at the end of the data (`{ptr, u32}` entries and a null
+word) and the `WSHOP_ITEMS_<CID>` / `ISHOP_ITEMS_<CID>` label is moved (created if
+missing; the old bytes stay as dead space). Entries default `unk_4` to 0; item-shop entries
+on the disc often carry `01 nn 00 00` there, copy it if you need a limited stock.
+
+Limits: record sizes are fixed; lists cannot grow or shrink (`skill_N` / `attribute_N` /
+`effective_vs_N` edit an existing slot only; item stat bonus/growth fields exist only on
+records that already have the block); terrain, supports, bonds, skill sub-lists and the
+small tables are not patchable yet (use `isbin.ISBuilder` directly).
+
+Verified (2026-12-19, RFEE01 Rev 1): an empty patch of `FE10Data.cms`, `FE10Growth.cms` and
+the three shop files is **byte-identical** (5/5; the two `.cms` also survive
+LZ10-compress/decompress); edit tests (numbers, new and existing strings, rank dict, growth
+row, shop replacement, error cases) re-read correctly through `parse_*` with every other
+field unchanged. In the game (2026-12-19, port on Windows x64, Rev 1,
+`tools/port/script_checks/formats/check.sh`): a patched `FE10Data.cms` gave the new item and
+character numbers. Patched growth and shop files were not run.
+
 ## Open questions
 
 - Person block bytes 1, 2 and 3, and the exact semantics of the biorhythm byte.

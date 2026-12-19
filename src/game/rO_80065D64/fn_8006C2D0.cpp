@@ -233,6 +233,7 @@ static inline BOOL ApplyExp(Battle* b, BU* u, u8 exp) {
 
 #if TARGET_PC
 int fe10_scripts_exp(void* unit, void* opponent, int exp); /* port/mods */
+int fe10_scripts_action_exp(void* unit, int base, int exp); /* port/mods */
 #endif
 static inline u8 CalcExp(BU* w, BU* l) {
     u8 exp;
@@ -293,6 +294,9 @@ void fn_8006C8E0(Battle* b, u8 x) {
         fn_8002600C(b->log, 0x2B, 0);
         u8 e = fn_801207B4(&b->a, x);
         e = CapExp(&b->a, e);
+#if TARGET_PC
+        e = CapExp(&b->a, (u8)fe10_scripts_action_exp(&b->a, x, e));
+#endif
         ApplyExp(b, &b->a, e);
     }
 }
@@ -356,10 +360,16 @@ void fn_8006CC40(BU* u) {
 }
 
 void fn_8006CCAC(Battle* b, BU* u, u8 x, void* o, int f) {
+#if TARGET_PC
+    u8 base = x;
+#endif
     if (f != 0) {
         x = fn_801207B4(u, x);
     }
     x = CapExp(u, x);
+#if TARGET_PC
+    if (f != 0) x = CapExp(u, (u8)fe10_scripts_action_exp(u, base, x)); /* not the base's bonus EXP (f 0) */
+#endif
     if (x != 0) {
         fn_80026CD8(b, u, -1);
         x = CapExp(u, x);

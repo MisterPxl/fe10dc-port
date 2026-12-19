@@ -1,0 +1,45 @@
+# Lot H check (h/check.sh): a base save of 1-4 (map bmap0105). Start the chapter, marker A (the
+# mod works on doors, chests and fog for 600 frames), then unit 2 heals unit 1 with a staff.
+blinkpin 1
+tutno 0
+wait 1500
+untilmenu 0 300 1 End
+basemenu 1
+press 0x8 4 60
+press 0x100 4 300
+tutno 1
+need 0 40 60000 1
+need 0 40 60000 1
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+settle 300
+log MARK start
+dump
+rngset 4660 22136 39612
+wait 250
+shot
+wait 450
+settle 300
+sethp 1 10
+wait 60
+unit 2
+wait 30
+press 0x100 4 90
+cursor 11 12
+wait 20
+press 0x100 4 300
+shot
+press 0x100 4 90
+press 0x100 4 90
+press 0x100 4 90
+press 0x100 4 90
+wait 480
+ready 60000
+settle 300
+log MARK healed
+dump
+rngset 4369 8738 13107
+wait 60
+log MARK end
+quit

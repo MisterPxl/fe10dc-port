@@ -378,6 +378,17 @@ export type UnitSupport = {
 --- The two fields units.set can write.
 export type UnitWritable = "hp" | "exp" | "gain_hp" | "gain_str" | "gain_mag" | "gain_skl" | "gain_spd" | "gain_lck" | "gain_def" | "gain_res"
 
+--- A unit that changed lists since the last update (on_side).
+export type SideChange = {
+	unit: number,
+	pid: string,
+	--- 0 player, 1 enemy, 2 ally, 3 other, 4 free (a new unit comes from there, a deleted one goes there), 5 and up: in the army but not on the map.
+	from: number,
+	to: number,
+	--- true when the unit left because it was defeated.
+	dead: boolean,
+}
+
 --- The units of the current map. Writes: set, set_item_uses, from 1.4 items, skills and support points, from 1.5 move, spawn and remove.
 export type UnitsModule = {
 	--- Number of unit slots (254), not of units present.
@@ -416,6 +427,8 @@ export type UnitsModule = {
 	spawn: (pid: string, jid: string?, side: number, x: number, y: number, level: number?) -> (number?, string?),
 	--- Takes a unit of sides 0..3 off the map, as the event command UnitEscape: a player unit leaves for the escaped list (still in the army), any other unit is deleted. Needs the free cursor.
 	remove: (unit: number) -> (),
+	--- Registers a handler called at the next update after a unit changed lists: deployed, recruited, retreated, defeated or deleted. Moves of one unit between two updates are one call. At most 64.
+	on_side: (callback: (change: SideChange) -> ()) -> (),
 }
 
 --- The size of the battle map.
@@ -456,6 +469,50 @@ export type DisposUnit = {
 	items: { string },
 }
 
+--- The stat changes of a deployment record (-128..127): added to what the game computes.
+export type DeployStats = { hp: number, str: number, mag: number, skl: number, spd: number, lck: number, def: number, res: number }
+export type DeployStatsChange = { hp: number?, str: number?, mag: number?, skl: number?, spd: number?, lck: number?, def: number?, res: number? }
+
+--- A unit's deployment record as an on_deploy handler sees it (after the earlier handlers).
+export type DeployUnit = {
+	--- Number of the record in the disc file: the same record, the same number.
+	serial: number,
+	flags: number,
+	pid: string?,
+	jid: string?,
+	--- 0 player, 1 enemy, 2 allied, 3 other.
+	army: number,
+	level: number,
+	x: number,
+	y: number,
+	x_end: number,
+	y_end: number,
+	--- Transformation gauge of a laguz, 0..30.
+	gauge: number,
+	items: { string },
+	--- Skills this record adds to the person's and the class's.
+	skills: { string },
+	stat_mod: DeployStats,
+}
+--- What an on_deploy handler may return; a field left out stays. One bad field and the whole change is ignored.
+export type DeployChange = {
+	pid: string?,
+	jid: string?,
+	army: number?,
+	--- 0..40; 0 is the person's own level.
+	level: number?,
+	x: number?,
+	y: number?,
+	x_end: number?,
+	y_end: number?,
+	gauge: number?,
+	--- The whole list, at most 7: item IDs, each with the options "/D" (dropped), "/2", "/L", "/S".
+	items: { string }?,
+	--- The whole list, at most 5: skill IDs, each with the options "/F", "/N".
+	skills: { string }?,
+	stat_mod: DeployStatsChange?,
+}
+
 --- The battle map. Functions after `unit` exist only when the service is 1.1 or later.
 export type MapModule = {
 	--- The map size, 0 by 0 when no map is loaded.
@@ -490,6 +547,8 @@ export type MapModule = {
 	set_chest: (x: number, y: number, open: boolean) -> (),
 	--- The units of a loaded placement group ("bmap0101_teki_h"), or nil.
 	dispos: (group: string) -> { DisposUnit }?,
+	--- Registers a handler for every deployment record the game reads (chapter start, reinforcements), before the unit exists. The returned table changes the unit. The game reads a record several times (planning, spawning, models): return the same change for the same serial, from fixed values, never from a counter or a new random draw. At most 64.
+	on_deploy: (callback: (unit: DeployUnit) -> DeployChange?) -> (),
 }
 
 --- The three 16-bit words of the game's random number generator.
@@ -698,6 +757,27 @@ export type StaffExpInfo = {
 	exp: number,
 }
 
+--- The argument of an on_action_exp handler: an action that is neither a battle nor a staff (Sacrifice...).
+export type ActionExpInfo = {
+	unit: number?,
+	--- The action's own value, before the multiplier of skills and the cap.
+	base: number,
+	exp: number,
+}
+
+--- The argument of an on_proc handler: one skill activation roll of a battle.
+export type ProcInfo = {
+	--- Unit number of the unit whose skill it is, if known.
+	unit: number?,
+	opponent: number?,
+	--- Skill ID, e.g. "SID_PAVIS".
+	skill: string,
+	--- The chance in percent; may be negative or above 100.
+	rate: number,
+	--- The game's result.
+	proc: boolean,
+}
+
 --- Battle rules scripts can change.
 export type BattleModule = {
 	--- Registers a handler per stat roll of a level-up. A number result replaces the gain (rounded, clamped 0..3); nil keeps it. At most 64.
@@ -722,10 +802,14 @@ export type BattleModule = {
 	on_strike: (callback: (info: StrikeInfo) -> number?) -> (),
 	--- Registers an observer called for each skill a strike or counter logs (the game's skill banner codes). At most 64.
 	on_skill: (callback: (info: SkillInfo) -> ()) -> (),
-	--- Registers a handler for counter-type skills (Counter, Aura, Howl, Sonic, Call, Vortex). A number result replaces the damage sent back (0..127). Not verified in game. At most 64.
+	--- Registers a handler for counter-type skills (Counter, Aura, Howl, Sonic, Call, Vortex). A number result replaces the damage sent back (0..127). At most 64.
 	on_counter: (callback: (info: CounterInfo) -> number?) -> (),
-	--- Registers a handler for the EXP of a staff use. A number result replaces it (0..100), the game's cap applies again. Not verified in game. At most 64.
+	--- Registers a handler for the EXP of a staff use. A number result replaces it (0..100), the game's cap applies again. At most 64.
 	on_staff_exp: (callback: (info: StaffExpInfo) -> number?) -> (),
+	--- Registers a handler for the EXP of an action that is neither a battle nor a staff (Sacrifice...; not the base's bonus EXP). A number result replaces it (0..100), the game's cap applies again. At most 64.
+	on_action_exp: (callback: (info: ActionExpInfo) -> number?) -> (),
+	--- Registers a handler for each skill activation roll of a battle (Astra, Aether, Adept, mastery skills, Pavise, Counter...). The game has drawn its random number already; a boolean result replaces the outcome. At most 64.
+	on_proc: (callback: (info: ProcInfo) -> boolean?) -> (),
 }
 
 --- Writes its arguments, converted with tostring and joined by tabs, as one info log line.

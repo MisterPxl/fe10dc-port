@@ -1,10 +1,12 @@
-# Lot E3 check (check.sh -> run_lot.sh). From Micaiah's action menu of the prologue (29100, the
+# Lot E3 check (check.sh -> run_lot.sh). From Micaiah's action menu of the prologue (the
 # scripted prologue input) each map is ended with the test shortcut `setflag gf_complete` (the
 # script command set(), as lot E1's check does) and End: the chapter's own flag_set event ends it,
 # and the next chapter starts (C0102, C0103, C0104). After C0104 the game opens the first base
 # (C0105, Part 1 chapter 4): `need` jumps to "label tail" when the base menu shows up.
 # Tutorial offers and the post-chapter save prompts are answered No.
-wait 29100
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
 tutno 1
 guard 1
 keep 5

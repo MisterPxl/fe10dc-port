@@ -793,8 +793,8 @@ experience, item, weapon level or support value differs.
 | turn 1, after the actions (then a defeat on both sides) | 6 32 41 50 |
 
 On 10, 15 and 17 the bot found nothing to do, so they only repeat the passive result. 8, 27 and 28 stop where the Dolphin script lost an action of turn 2, 29 on a
-defeat. What differs is cosmetic: the pose (+0x38..+0x60, +0xC4) of units that moved, probably because the path, and so the last
-step, follows the cursor and the two sides do not move it alike (not traced); on id 44 also the drawing position of PID_NIKE at turn 3, one tile off in another direction on each side, with
+defeat. What differs is cosmetic: the pose (+0x38..+0x60, +0xC4) of units that moved, because the path, and so the last
+step, follows the cursor (`fn_8013FCE8`) and the two sides did not move it alike (traced 2026-12-19, GAMEPLAY_VERIFY.md round 10: 0 with the same steps); on id 44 also the drawing position of PID_NIKE at turn 3, one tile off in another direction on each side, with
 the same tile; and the known ones: flag 120 (6), bit 0 of +0x00 (17), 1 ulp of +0x58 (19 25 41), facing of PID_ERINCIA (28), a heap address (15).
 
 Not covered in that pass: staves, items, trade, shops, chests, laguz transformation, skills chosen by the player, recruiting by conversation.
@@ -839,7 +839,7 @@ items and staff ranks written into the bags by a script; no item was used that t
 | forged weapon | 20 | forged and saved by the port, the save loaded by the port and by Dolphin, then one attack with it | after loading, after the attack, turn 2 |
 
 **Unlock is not compared.** It needs a door next to the user, and no save of the kit is on a map with one in reach. A save of id 5 with its
-chapter id changed to 4 (1-3, where a door was opened on macOS) does not load the map. It needs a real save of 1-3.
+chapter id changed to 4 (1-3, where a door was opened on macOS) does not load the map. It needs a real save of 1-3. (2026-12-19: a real 1-3 suspend save now exists for a manual test, `-Kit Unlock` in MANUAL_TESTS.md; Unlock is still not compared with Dolphin.)
 
 Bugs found and fixed, none of them visible in the dumps except the facing after Ward:
 

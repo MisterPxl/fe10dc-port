@@ -129,13 +129,13 @@ def main():
                   bus[i]["tri"] == ((7, 33) if player else (-7, -33)))
     else:
         # the triangle the game set, against 3SukumiData read by fe10data.py
-        out = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/formats/fe10data.py"), "--table", "items", cms],
+        out = subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(ROOT, "tools/formats/fe10data.py"), "--table", "items", cms],
                              stdout=subprocess.PIPE, check=True).stdout.decode()
         wtype = {}
         for line in out.splitlines():
             r = json.loads(line)
             wtype[r["iid"]] = r.get("type2")
-        out = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/formats/fe10data.py"), "--table", "triangle", cms],
+        out = subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(ROOT, "tools/formats/fe10data.py"), "--table", "triangle", cms],
                              stdout=subprocess.PIPE, check=True).stdout.decode()
         tri = {(r["attacker"], r["defender"]): (r["damage"], r["hit"]) for r in map(json.loads, out.splitlines())}
         types = [wtype.get(sides.get(bus[i]["unit"], (0, ""))[1]) for i in range(2)]

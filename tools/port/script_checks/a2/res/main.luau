@@ -224,7 +224,6 @@ end)
 local ch1 = 0
 local loaded, early = false, false
 game.on_chapter(function(c) out("chapter " .. c); if c == 1 then ch1 += 1 end end)
-game.on_turn(function(t) out("turn " .. t) end)
 
 -- The prologue input of run_lot.sh was timed with the accept mod, which gives Micaiah 99 EXP in
 -- the second chapter-1 entry (both modes). Do the same, at the same moment, so that the timeline
@@ -248,7 +247,11 @@ host.on_update(function()
 	end
 end)
 
-host.on_shutdown(function()
+-- Once, at turn 2 or at a clean quit (under FE10_FAST the window may close without one).
+local reported = false
+local function report()
+	if reported then return end
+	reported = true
 	check("tables seen", loaded)
 	check("plain forecast attack = might + stat (" .. seen.plain .. " calls)", seen.plain > 0 and ok.plain)
 	if mode == 1 then
@@ -259,4 +262,9 @@ host.on_shutdown(function()
 		check("no effective forecast in mode 0", seen.effective == 0)
 	end
 	for _, r in results do log.info(((r[2] :: boolean) and "PASS " or "FAIL ") .. (r[1] :: string)) end
+end
+game.on_turn(function(t)
+	out("turn " .. t)
+	if t == 2 then report() end
 end)
+host.on_shutdown(report)

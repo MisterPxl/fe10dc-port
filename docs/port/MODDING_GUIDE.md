@@ -5,9 +5,21 @@ this repository and, above all, what is not possible yet. Package layout and `mo
 [MOD_FORMAT.md](MOD_FORMAT.md). The file system behind `files/`: [VFS.md](VFS.md). Mod layer
 and texture replacement: [MODS.md](MODS.md).
 
-Status: the package format and the VFS (M3.1 of [ROADMAP.md](ROADMAP.md)) are implemented;
-what was checked is listed at the top of [VFS.md](VFS.md). The workflows below are what the
-code and the format documents allow, not tested recipes.
+Status: the recipes below marked **tested** were run in the game with files made by these tools
+(2026-12-19, Windows x64, RFEE01 Rev 1, `tools/port/script_checks/formats/check.sh`: units of a map,
+item and character numbers, a text, a repacked map, pictures, a music stream). The rest is what
+the code and the format documents allow.
+
+Two ways to change the game, which a package can combine:
+
+| | Files (`files/`) | Script (`res/main.luau`) |
+|---|---|---|
+| Good for | New text, pictures, music, whole tables, fixed unit placement | Rules, random or conditional changes, everything that depends on the running game |
+| Two mods changing the same thing | The same file: only the one with priority counts | Both run, in load order |
+| Guide | This page | [SCRIPTING.md](SCRIPTING.md) and the [example mods](SCRIPTING.md#example-mods) |
+
+When a script can do it, prefer the script: it holds none of the game's data, so it is small and
+free to share, and it works with other mods.
 
 ## Rules for every mod
 
@@ -21,8 +33,13 @@ code and the format documents allow, not tested recipes.
   a malformed file can crash it.
 - The format documents in `docs/formats/` have confidence marks (verified, from code,
   guessed). Fields that are guessed are guessed.
-- Tools in `tools/formats/` are readers in Python 3 (standard library only). The "no writer"
-  notes below mean there is no tool in this repository that produces the file.
+- **A rebuilt file still holds the original.** A patched `FE10Data.cms` or a rebuilt `Mess/*.m` is
+  mostly the game's own data. Use it for yourself; to share, publish the edits (the JSON below)
+  and let each player build the file from their disc, or use a script.
+- Tools in `tools/formats/` are Python 3, standard library only. `DISC` below is the disc's
+  `files/` folder (`orig/RFEE01/files`), `MOD` your mod's folder. Every writer was checked against
+  the disc: reading a file and writing it without a change gives the same bytes back (the format
+  documents give the numbers, and the two lossy exceptions: CMPR pictures and ADPCM sound).
 
 ## Balance and data (characters, classes, items, skills, shops, chapters)
 
@@ -31,17 +48,33 @@ code and the format documents allow, not tested recipes.
 - **Format:** [fe10data.md](../formats/fe10data.md) (record layouts and confidence), and the
   container layers in [containers.md](../formats/containers.md) (LZ10 and the IS binary
   container).
-- **Tool:** `tools/formats/fe10data.py` decodes all three files to readable tables (library and
-  command line). `isbin.py` and `lz10.py` read the container layers.
-- **Not yet possible:** there is no writer in this repository for `FE10Data.cms`,
-  `FE10Growth.cms` or the shop files: no IS container writer and no general LZ10 compressor.
-  (`tools/mods/font_build.py` and `refined_props.py` each carry their own LZ10 encoder for their
-  own output; neither is a data editor.) A package could carry a rebuilt file under `files/`,
-  and a C++ tool could patch the bytes in memory with `fe10::vfs::add_buffer()`, but nothing
-  produces the bytes. Several fields are still unknown (fe10data.md, "Open questions").
-- **Runtime edits by script.** A script mod ([SCRIPTING.md](SCRIPTING.md)) can now change a
+- **Tested recipe.** Look the names up, write the changes as JSON, build the file:
+
+  ```
+  python tools/formats/fe10data.py DISC/FE10Data.cms --table items
+  ```
+
+  ```json
+  { "item":   { "IID_IRONSWORD": { "might": 9, "price_per_use": 12 } },
+    "person": { "PID_EDDIE": { "growth_str": 60, "base_lck": 12 } },
+    "job":    { "JID_BLADE": { "cap_spd": 28 } } }
+  ```
+
+  ```
+  python tools/formats/fe10data.py patch DISC/FE10Data.cms edits.json -o MOD/files/FE10Data.cms
+  ```
+
+  An unknown ID or field, or a value out of range, is refused and nothing is written. The same
+  command patches `FE10Growth.cms` (`growth`) and the shop files (`shop`, once per difficulty);
+  fields and limits: [fe10data.md](../formats/fe10data.md), "Writing". The shop and growth
+  patches were not run in the game.
+- **Not possible:** new records. Persons, classes, items and skills are looked up by position in
+  several places, so the tables keep their size; take over a record nobody uses
+  (`sdk/examples/custom_skill_demo`). Terrain, supports and the small tables have no field
+  names in the patcher: `isbin.ISBuilder` edits their bytes. Several fields are still unknown.
+- **Runtime edits by script.** A script mod ([SCRIPTING.md](SCRIPTING.md)) can change a
   list of numeric fields of the person, job and item tables in memory (`fe10.data` `set`),
-  and a few unit fields, as the game runs, without a writer for `FE10Data.cms`. Limits: the
+  and a few unit fields, as the game runs, without touching `FE10Data.cms`. Limits: the
   change lives in memory only (nothing on disc changes, and it ends with the game), it is not
   checked against the game's own computations in long play, saves keep nothing of it, and
   only the listed fields are writable (skills, terrain, text and the other tables are not).
@@ -56,17 +89,25 @@ code and the format documents allow, not tested recipes.
 - **Format:** [text.md](../formats/text.md): Shift-JIS strings with control codes in an IS
   container that has labels (message IDs) and no pointer table; fonts are LZ10 bitmap fonts
   with a glyph table of 16-byte records.
-- **Tools:** `tools/formats/mess.py` dumps a `.m` file with readable tags (`--json`,
-  `--plain`, `--id`). `tools/mods/text_export.py` writes one TSV per message file with English
-  next to Japanese. `tools/mods/font_build.py` builds a complete replacement `Fonts/<name>.cms`
-  (LZ10, literal-only) plus its 4x texture sheets from a vector font; the "sharp-font" mod in
-  MODS.md uses it.
-- **Not yet possible:** there is no writer for `.m` files: nothing in this repository turns an
-  edited TSV or JSON back into a `Mess/*.m` file. So a translation cannot be built with the
-  repository's tools yet. Fonts are different: a rebuilt font file is possible with
-  `font_build.py`. The game's two-byte codes are Shift-JIS and single-byte codes follow
-  Windows-1252 on the US disc (MODS.md, "Sharp fonts"); a new script would need its glyphs in
-  the font and codes the text renderer accepts. text.md does not say how.
+- **Tested recipe.** Export, keep only the messages you change, build:
+
+  ```
+  python tools/formats/mess.py DISC/Mess/e_common.m --json common.json --escape
+  python tools/formats/mess.py build DISC/Mess/e_common.m edits.json --escaped -o MOD/files/Mess/e_common.m
+  ```
+
+  `edits.json` is `{"MIID_IRONSWORD": "Old Sword"}`; the messages you leave out stay as they are.
+  Control codes appear as tags (`[A]` waits for the button, `[NewPage]`...): keep them, they drive
+  the portraits and the windows ([text.md](../formats/text.md)). A TSV file works as well
+  (`id<TAB>text`), which suits a translation; `tools/mods/text_export.py` writes one per
+  message file with English next to Japanese.
+- **From a script:** `events.set_message` (a loaded message), `events.patch_messages` (a file, in
+  memory): nothing of the original is in your mod.
+- **Fonts:** characters must exist in Shift-JIS (single-byte codes follow Windows-1252 on the US
+  disc) and in the font. `tools/mods/font_build.py` builds a replacement `Fonts/<name>.cms` and
+  its 4x texture sheets from a vector font (MODS.md, "Sharp fonts"). Which codes the text
+  renderer accepts for another script is not known.
+- Text does not wrap: break lines where the original does.
 
 ## Textures and UI
 
@@ -86,11 +127,20 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
   keys. `tools/mods/textgfx.py` and `font_hd.py` re-draw label graphics and font sheets.
 - **Textures built at run time** (movie frames, render-to-texture) have no key and cannot be
   replaced (MODS.md).
-- **Not yet possible:** there is no TPL writer in this repository, so a replacement of the
-  `.tpl` or `.cms` file under `files/` cannot be produced here. UI layout files
-  (`window/Rect*.bin`, `s/rect.bin`) are IS containers without a writer; `s/rect.bin` is only
-  partly decoded (containers.md). Models (`.g`, `.gs`, `.ga`) have readers
-  (`tools/formats/gmodel.py`) and no general writer.
+- **Replacing the file itself** (tested) changes the picture at its own size, for every renderer:
+
+  ```
+  python tools/formats/tpl.py encode picture.png MOD/files/window/<name>.tpl --format CMPR
+  ```
+
+  It writes a file with one picture. Most `.cms` files hold several: build those with
+  `tpl.build_tpl()` from Python, each picture in the size and format of the original
+  (`tools/port/script_checks/formats/make.py` does it for the file menu). Palette formats (CI) and
+  mip levels are not written. For sharper pictures, use `textures/` above.
+- **Not yet possible:** UI layout files (`window/Rect*.bin`, `s/rect.bin`) have no editor (the
+  containers can be rebuilt with `isbin.ISBuilder`, the meaning of `s/rect.bin` is only partly
+  known). Models (`.g`, `.gs`, `.ga`) have a reader (`tools/formats/gmodel.py`) and no general
+  writer.
 - **Models that do have a script:** `tools/mods/refined_props.py` rebuilds round props inside
   `zmap/<map>/map.cmp` and writes the changed packs under `files/`; it keeps everything else
   of the pack ([REFINED_PROPS.md](REFINED_PROPS.md)). `tools/mods/battle_retarget.py` writes
@@ -105,17 +155,21 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
   tables.
 - **Tools:** `tools/formats/brstm.py` (info, decode to WAV), `brsar.py` (archive reader),
   `nwsnd.py` (library), `sound_data.py` (the game's tables).
-- **What works:** replace a stream the archive already names. Put your own RSTM at
-  `files/Sound/strm/<same name>.brstm` and the sound plays your stream. The engine checks the
-  `RSTM` magic; a file that fails the check makes the sound silent. Sound.md says every stream
-  on the disc is DSP-ADPCM; [P4_SOUND.md](P4_SOUND.md) says the host mixer also decodes PCM16 and
-  PCM8, which this guide has not tested. Match the channel count and sample rate the game
-  expects for that sound.
-- **Not yet possible:** (1) there is no RSTM encoder in this repository, so you need a tool
-  from outside it to make the stream. (2) A new `.brstm` cannot be added by dropping it in the
-  folder: streams are found through the archive's file table, and no sound in the shipped
-  archive names a new file. The 553 unreferenced streams on the disc are unreachable the same
-  way. (3) Replacing the archive or the label tables needs a writer for them; none exists.
+- **Tested recipe.** Find the file of a sound, encode a WAV (16 bits, mono or stereo) under its name:
+
+  ```
+  python tools/formats/sound_data.py DISC/Sound/sound_data_en.cms resolve BGM_MAP01 --brsar DISC/Sound/sound_us.brsar
+  python tools/formats/brstm.py encode music.wav MOD/files/Sound/strm/fe10_bgm_map01_32k.brstm --loop-start 0
+  ```
+
+  `--loop-start` is the sample the loop returns to; leave it out for a voice or a jingle. Keep the
+  channel count and the sample rate of the original (`brstm.py info <file>` prints them). Encoding is
+  slow in Python: allow a few minutes for a whole piece. Decoding a disc stream and encoding it again
+  costs 28 dB of signal to noise at worst, 32 on average; `--pcm16` is lossless, larger, and was not
+  run in the game.
+- **Not possible yet:** a new sound. Streams are found through the archive's file table, so a new
+  `.brstm` in the folder is never asked for (the 553 unreferenced streams of the disc are in the
+  same case). Sequenced sound effects, the archive and the label tables have no writer.
   Details: [VFS.md](VFS.md#sound).
 
 ## Maps
@@ -126,15 +180,27 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
 - **Format:** [maps_events.md](../formats/maps_events.md) sections 1 to 3, and
   [graphics.md](../formats/graphics.md) for the models; [containers.md](../formats/containers.md)
   for `pack` and LZ10.
-- **Tools:** `tools/formats/mapdata.py` (terrain grid, props, environment, JSON),
-  `dispos.py` (placement groups and units), `pack.py` (pack reader), `gmodel.py` (models).
-  `tools/mods/propview.py` previews a prop.
-- **Not yet possible:** there is no map or dispos writer and no general pack writer; the
-  only pack rebuild is the one inside `refined_props.py`. A custom chapter would also need a
-  `ChapterData` entry (no `FE10Data.cms` writer), an event script (see below) and message
-  text. The VFS can add new files by full path, but new directories are not enumerable and the
-  game's own loaders look up files by fixed names; nothing here lets a new map be selected.
-  The map documents still list open questions (map.bin flags, trigger kinds).
+- **Units (tested).** Export the placement file, edit, build. One file per difficulty:
+
+  ```
+  python tools/formats/dispos.py DISC/zmap/bmap0101/dispos_n.bin --json > map.json
+  python tools/formats/dispos.py build map.json -o MOD/files/zmap/bmap0101/dispos_n.bin
+  ```
+
+  Change a unit's person, class, level, army, tiles, items, skills, AI or stat changes; add or
+  remove units of a group. Keep `serial` unique: event scripts name units by it. The terrain is in
+  `mapdata.py`: a unit on a wall does not move. From a script, `map.on_deploy` does the same
+  without the file.
+- **Map pack (tested with its own content).** `pack.py unpack DISC/zmap/bmap0101/map.cmp folder`, change
+  files, `pack.py build folder -o MOD/files/zmap/bmap0101/map.cmp`. The entries must keep their
+  names.
+- **Tools:** `tools/formats/mapdata.py` (terrain grid, props, environment, JSON; reads only),
+  `gmodel.py` (models). `tools/mods/propview.py` previews a prop.
+- **Not yet possible:** an editor for `map.bin` (terrain, props): its container can be rebuilt with
+  `isbin.ISBuilder`, but no tool writes the grid, and the map documents still list open
+  questions. A new chapter needs a `ChapterData` record (the table cannot grow), an event script
+  and a way to select the map: none of it is here. From a script, `map.set_terrain` changes the
+  rules of a tile, not its look.
 
 ## Event scripts
 
@@ -143,9 +209,12 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
   VM and opcodes. Header integers are little-endian, operands big-endian.
 - **Tool:** `tools/formats/cmb.py` is a reader and disassembler (pseudo-C listing, `--asm`,
   `--strings`, `--json`).
-- **Not yet possible:** there is no assembler or writer for `.cmb`. Scripts can be read and
-  understood, not rebuilt. The format document lists unresolved trigger kinds and variable
-  handling.
+- **Not yet possible:** there is no assembler for `.cmb`. `cmb.py` has a `Patch` class for small
+  changes (numbers, strings, appended code; see `tools/port/script_checks/e2`), not a compiler. The
+  format document lists unresolved trigger kinds and variable handling.
+- **From a script:** `events.on_trigger` skips an event, `events.set_param` changes when or where
+  one fires, `events.register_builtin` adds a command, `units.spawn` and `units.move` act on the map
+  ([SCRIPTING.md](SCRIPTING.md#fe10events)).
 
 ## Saves
 
@@ -169,4 +238,5 @@ text and controls only: no markup, images or files.
    pressing Play. Check the launcher's Mods screen for warnings.
 4. Zip it with `mod.json` at the root or inside one enclosing folder. The folder or ZIP name
    becomes the mod's folder identity; keep it between versions.
-5. Share the ZIP only. It must not contain original game files.
+5. Share the ZIP only. It must not contain original game files, nor files rebuilt from them
+   (see "Rules for every mod").
