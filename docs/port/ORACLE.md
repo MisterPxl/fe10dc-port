@@ -839,7 +839,7 @@ items and staff ranks written into the bags by a script; no item was used that t
 | forged weapon | 20 | forged and saved by the port, the save loaded by the port and by Dolphin, then one attack with it | after loading, after the attack, turn 2 |
 
 **Unlock is not compared.** It needs a door next to the user, and no save of the kit is on a map with one in reach. A save of id 5 with its
-chapter id changed to 4 (1-3, where a door was opened on macOS) does not load the map. It needs a real save of 1-3.
+chapter id changed to 4 (1-3, where a door was opened on macOS) does not load the map. It needs a real save of 1-3. (2026-12-19: a real 1-3 suspend save now exists for a manual test, `-Kit Unlock` in MANUAL_TESTS.md; Unlock is still not compared with Dolphin.)
 
 Bugs found and fixed, none of them visible in the dumps except the facing after Ward:
 
