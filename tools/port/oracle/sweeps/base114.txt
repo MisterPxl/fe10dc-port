@@ -1,0 +1,48 @@
+wait 8
+write 800C6518 38600003
+load @CH@ 120
+wait 9
+shot @W@/b.bmp
+rngset @R@
+press 0x2
+wait 1
+press 0x100
+wait 4
+shot @W@/c.bmp
+press 0x100
+wait 5
+fight 400 0x4010
+wait 4
+press 0x200
+wait 2
+press 0x200
+press 0x200
+press 0x200
+settle 4
+shot @W@/d.bmp
+rngset @R@
+dump @W@/t1
+endturn
+turbo 1
+turn 2 300 0x100 0.6
+turbo 0
+ready
+settle 8
+shot @W@/f.bmp
+dump @W@/t2
+endturn
+turbo 1
+turn 3 300 0x100 0.6
+turbo 0
+ready
+settle 8
+shot @W@/f3.bmp
+dump @W@/t3
+endturn
+turbo 1
+turn 4 300 0x100 0.6
+turbo 0
+ready
+settle 8
+shot @W@/f4.bmp
+dump @W@/t4

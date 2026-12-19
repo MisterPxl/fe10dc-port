@@ -1,0 +1,29 @@
+blinkpin 1
+tutno 1
+wait 2800
+rngset @R@
+need 0 40 60000 1
+need 0 40 60000 1
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+settle 300
+shot
+rngset @R@
+statedump @OUT@/t1.fe10dump t1
+nextturn 60000
+ready 60000
+settle 400
+shot
+statedump @OUT@/t2.fe10dump t2
+nextturn 60000
+ready 60000
+settle 400
+shot
+statedump @OUT@/t3.fe10dump t3
+nextturn 60000
+ready 60000
+settle 400
+shot
+statedump @OUT@/t4.fe10dump t4
+quit
