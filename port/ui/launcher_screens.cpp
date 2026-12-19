@@ -1,0 +1,309 @@
+#include "launcher.hpp"
+
+#include "fe10/prelaunch.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <utility>
+
+namespace fe10::ui {
+
+Launcher::Screen Launcher::screenFor(Action action) {
+    switch (action) {
+    case Action::Setup:
+    case Action::ChangeDisc: return Screen::Setup;
+    case Action::Folders: return Screen::Folders;
+    case Action::ClearCache: return Screen::ClearCache;
+    case Action::Appearance: return Screen::Appearance;
+    case Action::Mods: return Screen::Mods;
+    case Action::Saves: return Screen::Saves;
+    case Action::Controllers: return Screen::Controllers;
+    case Action::Diagnostics: return Screen::Diagnostics;
+    default: return Screen::None;
+    }
+}
+
+void Launcher::openScreen(Screen next) {
+    if (page >= 0) {
+        settingsFocus = {page, visible.focusedId()};
+        page = -1;
+        get("preferences")->SetClass("hidden", true);
+    }
+    screen = next;
+    notice.clear();
+    if (screen == Screen::Mods) mods.refresh();
+    else if (screen == Screen::Saves) saves.refresh();
+    else if (screen == Screen::Controllers) controllers.open();
+    else if (screen == Screen::Diagnostics) diagnostics.open();
+    renderScreen();
+}
+
+Launcher::ScreenView Launcher::setupView() {
+    ScreenView view{root.empty() ? "Set up game" : "Change game", validationHelp};
+    const int revision = disc::buildRevision();
+    view.notice = revision < 0 ? "Use your US Wii disc (RFEE01, revision 0 or 1)."
+        : "Use your US Wii disc (RFEE01, revision " + std::to_string(revision) + "). This build was made for that revision.";
+    if (!root.empty()) {
+        if (const auto current = disc::source(); !current.empty())
+            view.content = "<p>Current source<br/>" + Rml::StringUtilities::EncodeRml(current) + "</p>";
+    }
+    view.content += managerButton("image", "Choose disc image") + managerButton("folder", "Use extracted folder");
+    return view;
+}
+
+Launcher::ScreenView Launcher::foldersView() const {
+    return {"Open folder", "Open a folder in your system file manager.", notice,
+            managerButton("open-game", "Game files") + managerButton("open-mods", "Mods") +
+                managerButton("open-saves", "Saves") + managerButton("open-profile", "Profile")};
+}
+
+Launcher::ScreenView Launcher::clearCacheView() const {
+    ScreenView view{"Clear shader cache?", "", cache.error};
+    view.confirm = true;
+    if (cache.error.empty())
+        view.content = confirmationMarkup("Clear " + shaderCacheLabel(cache) +
+            " when you close and reopen the app? Shaders will rebuild as needed. "
+            "The first launch may take longer. Settings and saves are kept.",
+            "confirm-clear", "Clear on next app startup");
+    return view;
+}
+
+Launcher::ScreenView Launcher::modsView() {
+    ScreenView view{"Mods", "Drop a folder or ZIP to install. Drag the handles to change priority. "
+                            "Remove deletes a mod's folder.", notice};
+    if (installer.active()) {
+        view.content = installer.html();
+    } else {
+        if (view.notice.empty()) view.notice = "Drop a mod folder or .zip here to install it.";
+        view.content = mods.html();
+    }
+    view.confirm = installer.confirming() || mods.confirming();
+    return view;
+}
+
+Launcher::ScreenView Launcher::recoveryView() const {
+    return {"Session recovery", "Launching once without mods keeps your selections and load order.", notice,
+            (root.empty() ? managerButton("retry-setup", "Set up game")
+                          : managerButton("retry", "Try again") + managerButton("retry-clean", "Play once without mods")) +
+                managerButton("reset-graphics", "Reset graphics") +
+                managerButton("recovery-diagnostics", "Diagnostics") +
+                managerButton("recovery-backups", "Save backups")};
+}
+
+Launcher::ScreenView Launcher::view() {
+    switch (screen) {
+    case Screen::Setup: return setupView();
+    case Screen::Folders: return foldersView();
+    case Screen::ClearCache: return clearCacheView();
+    case Screen::Mods: return modsView();
+    case Screen::Recovery: return recoveryView();
+    case Screen::ResetGraphics:
+        return {"Reset graphics?", "", "",
+                confirmationMarkup("Restore the default graphics settings for your next game session? "
+                    "This will replace your saved graphics preferences.", "confirm-graphics", "Reset graphics"), true};
+    case Screen::Appearance:
+        return {"Appearance", "Changes apply immediately to this profile.", notice, art.appearance.rows()};
+    case Screen::Saves:
+        return {"Saves", "Review the destination before replacing a save.", notice, saves.html()};
+    case Screen::Controllers:
+        return {"Controllers", "Select a controller or assign buttons for Port 1.", controllers.notice(),
+                controllers.html(), false, controllers.isCapturing()};
+    case Screen::Diagnostics:
+        return {"Diagnostics", "Use Left and Right to turn pages. Review the report before exporting.",
+                diagnostics.notice(), diagnostics.html()};
+    case Screen::None: break;
+    }
+    return {};
+}
+
+// What a screen button queues. Most are carried out by manage().
+Launcher::Action Launcher::buttonAction(const std::string& id) const {
+    if (screen == Screen::Setup) return id == "image" ? Action::Image : Action::Folder;
+    if (screen == Screen::Appearance && id.starts_with("pick-")) return Action::PickArt;
+    if (screen == Screen::Recovery && id == "retry") return Action::Play;
+    if (screen == Screen::Recovery && id == "retry-clean") return Action::PlayWithoutMods;
+    return Action::Manage;
+}
+
+void Launcher::renderScreen(const std::string& keep) {
+    visible.clear();
+    get("menu")->SetClass("hidden", true);
+    get("manager")->SetClass("hidden", false);
+    auto* body = get("manager-content");
+    body->SetScrollTop(0);
+    const auto shown = view();
+    get("manager-title")->SetInnerRML(art.label(shown.title, 34));
+    screenHelp = shown.help;
+    get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(shown.notice));
+    body->SetInnerRML(shown.content);
+    Rml::ElementList items;
+    // Query in document order so nested import actions precede Export all.
+    body->QuerySelectorAll(items, ".manager-button");
+    for (auto* item : items) visible.add({item, buttonAction(item->GetId())});
+    auto* back = get("manager-back");
+    back->SetInnerRML(shown.confirm || shown.cancels ? "Cancel" : "Back");
+    back->SetClass("hidden", busy());
+    if (shown.confirm) back->SetAttribute("data-confirm-cancel", true);
+    else back->RemoveAttribute("data-confirm-cancel");
+    if (!busy()) visible.add({back, Action::Cancel});
+    // The rebuilt rows need their layout before focus can scroll to one.
+    document->UpdateDocument();
+    if (visible.empty()) setHelp(*get("manager-help"), screenHelp);
+    else focus(visible.initialIndex(keep));
+}
+
+void Launcher::manage(const std::string& id) {
+    switch (screen) {
+    case Screen::Recovery: manageRecovery(id); return;
+    case Screen::ResetGraphics:
+        recovery(resetRecoveryGraphics() ? "Graphics defaults saved." : "Could not save graphics defaults.",
+                 "reset-graphics");
+        return;
+    case Screen::ClearCache: manageCache(); return;
+    case Screen::Folders: manageFolders(id); return;
+    case Screen::Appearance: manageAppearance(id); return;
+    case Screen::Controllers:
+        controllers.action(id);
+        renderScreen(controllers.isCapturing() ? "" : id);
+        return;
+    case Screen::Saves:
+        if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
+        break;
+    case Screen::Diagnostics: diagnostics.action(id); break;
+    case Screen::Mods:
+        if (!installer.action(id)) {
+            notice.clear();
+            mods.action(id);
+        }
+        break;
+    default: return;
+    }
+    renderScreen(id);
+}
+
+void Launcher::manageRecovery(const std::string& id) {
+    recoveryFocus = id;
+    if (id == "reset-graphics") screen = Screen::ResetGraphics;
+    else if (id == "recovery-diagnostics") screen = Screen::Diagnostics;
+    else if (id == "retry-setup") screen = Screen::Setup;
+    else if (id == "recovery-backups") {
+        screen = Screen::Saves;
+        saves.openBackups();
+    }
+    notice.clear();
+    renderScreen();
+}
+
+void Launcher::manageCache() {
+    cache.error = scheduleShaderCacheClear();
+    if (!cache.error.empty()) {
+        renderScreen();
+        return;
+    }
+    returnToSettings();
+    toast("Close and reopen the app to clear the shader cache.");
+}
+
+void Launcher::manageFolders(const std::string& id) {
+    const auto folder = id == "open-game" ? DesktopFolder::GameFiles : id == "open-mods" ? DesktopFolder::Mods :
+                        id == "open-saves" ? DesktopFolder::Saves : DesktopFolder::Profile;
+    notice = openDesktopFolder(folder, root);
+    if (notice.empty()) notice = desktopFolderPath(folder, root);
+    renderScreen(id);
+}
+
+void Launcher::manageAppearance(const std::string& id) {
+    if (auto message = art.appearance.changePreference(id)) {
+        configurePresentation();
+        notice = *message;
+        renderScreen(id);
+        return;
+    }
+    for (auto item : artworkItems) {
+        if (id != std::string("reset-") + artworkName(item)) continue;
+        notice = art.appearance.change(item, {}, window);
+        refreshArt();
+        renderScreen(std::string("pick-") + artworkName(item));
+        return;
+    }
+}
+
+bool Launcher::pickArtwork() {
+    for (auto item : artworkItems) {
+        if (visible.current().element->GetId() != std::string("pick-") + artworkName(item)) continue;
+        picked = item;
+        pickingArtwork = true;
+        return true;
+    }
+    return false;
+}
+
+// Back within the screen: a question, a capture or a sub-page closes before the screen does.
+bool Launcher::stepBack() {
+    switch (screen) {
+    case Screen::Saves:
+        if (!saves.back()) return false;
+        break;
+    case Screen::Controllers:
+        if (!controllers.back()) return false;
+        renderScreen(controllers.focusId());
+        return true;
+    case Screen::Diagnostics:
+        if (!diagnostics.back()) return false;
+        break;
+    case Screen::Mods:
+        if (installer.cancel()) mods.refresh();
+        else if (!mods.back()) return false;
+        break;
+    default: return false;
+    }
+    renderScreen();
+    return true;
+}
+
+void Launcher::drop(const char* path) {
+    if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
+    if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
+        (screen != Screen::None && screen != Screen::Mods) || pending != Action::None) return;
+    installer.offer(path);
+    notice.clear();
+    mods.back(); // A pending removal gives way to the dropped package.
+    screen = Screen::Mods;
+    renderScreen();
+}
+
+bool Launcher::pollJobs() {
+    if (auto outcome = installer.poll()) {
+        notice = std::move(outcome->notice);
+        if (outcome->installed) toast(notice);
+        mods.refresh();
+        renderScreen();
+    }
+    if (screen == Screen::Saves) {
+        saves.poll();
+        if (saves.dirty()) renderScreen();
+    }
+    return busy();
+}
+
+void Launcher::recovery(std::string message, const std::string& keep) {
+    screen = Screen::Recovery;
+    notice = std::move(message);
+    recoveryFocus.clear();
+    renderScreen(keep);
+}
+
+void Launcher::showSessionFailure() {
+    diagnostics.showFailure();
+    recovery(diagnostics.notice());
+}
+
+void Launcher::finishArtwork(const std::string& path, const std::string& error) {
+    pickingArtwork = false;
+    if (path.empty() && error.empty()) return; // Cancellation never means restore.
+    notice = error.empty() ? art.appearance.change(picked, path, window) : error;
+    refreshArt();
+    renderScreen(std::string("pick-") + artworkName(picked));
+}
+
+} // namespace fe10::ui

@@ -1,4 +1,4 @@
-#include "mod_install.hpp"
+#include "mod_installer.hpp"
 
 #include "fe10/mods.h"
 
@@ -11,11 +11,13 @@
 #include <filesystem>
 #include <fstream>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
 using fe10::ui::installMod;
 using fe10::ui::installModPackage;
+using fe10::ui::ModInstaller;
 
 static std::string modsDir;
 extern "C" const char* fe10_mods_dir() { return modsDir.c_str(); }
@@ -221,12 +223,67 @@ static bool testInstall(const fs::path& sandbox) {
     return true;
 }
 
+// The launcher's questions around an installation: Install, then Replace for a known folder ID.
+static bool testInstaller(const fs::path& sandbox) {
+    const fs::path mods = modsDir;
+    const auto package = sandbox / "asked.zip";
+    const auto finish = [](ModInstaller& installer) {
+        for (;;) {
+            if (auto outcome = installer.poll()) return *outcome;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    ModInstaller installer;
+    CHECK(!installer.active() && installer.html().empty() && !installer.cancel() && !installer.poll());
+    CHECK(!installer.action("mod-toggle-0"));
+    CHECK(makeZip(package, {{"mod.ini", "[mod]\nname = Asked\n"}, {"files/v1.bin", "v1"}}));
+
+    installer.offer(pathArgument(package));
+    CHECK(installer.confirming() && !installer.busy() && installer.html().find("id='install'") != std::string::npos);
+    CHECK(installer.cancel() && !installer.active() && !fs::exists(mods / "asked"));
+
+    installer.offer(pathArgument(package));
+    CHECK(installer.action("install") && installer.busy() && !installer.confirming());
+    auto outcome = finish(installer);
+    CHECK(outcome.installed && outcome.notice == "Mod installed." && !installer.active());
+    CHECK(read(mods / "asked/files/v1.bin") == "v1");
+
+    // Cancelling the replacement keeps the installed mod; confirming it swaps the files.
+    CHECK(makeZip(package, {{"mod.ini", "[mod]\nname = Asked\n"}, {"files/v2.bin", "v2"}}));
+    for (bool replace : {false, true}) {
+        installer.offer(pathArgument(package));
+        CHECK(installer.action("install"));
+        outcome = finish(installer);
+        CHECK(!outcome.installed && outcome.notice.empty() && installer.confirming());
+        CHECK(installer.html().find("id='replace-mod'") != std::string::npos);
+        if (!replace) {
+            CHECK(installer.cancel() && !installer.active() && fs::exists(mods / "asked/files/v1.bin"));
+            continue;
+        }
+        CHECK(installer.action("replace-mod"));
+        outcome = finish(installer);
+        CHECK(outcome.installed && outcome.notice == "Mod replaced.");
+        CHECK(!fs::exists(mods / "asked/files/v1.bin") && read(mods / "asked/files/v2.bin") == "v2");
+    }
+
+    CHECK(makeZip(package, {{"readme", "no manifest"}}));
+    installer.offer(pathArgument(package));
+    CHECK(installer.action("install"));
+    outcome = finish(installer);
+    CHECK(!outcome.installed && !outcome.notice.empty() && !installer.active());
+    return true;
+}
+
 int main() {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto sandbox = fs::temp_directory_path() / ("fe10-mod-install-" + std::to_string(stamp));
     if (!fs::create_directory(sandbox)) return 1;
     modsDir = (sandbox / "mods").string();
-    const bool ok = testInstall(sandbox);
+    bool ok = testInstall(sandbox);
+    if (ok) {
+        modsDir = (sandbox / "asked-mods").string();
+        ok = testInstaller(sandbox);
+    }
     fs::remove_all(sandbox);
     if (!ok) return 1;
     std::puts("Mod folder and ZIP installation tests passed.");

@@ -4,6 +4,7 @@
 #include "fe10/mods.h"
 
 #include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -150,6 +151,16 @@ ShaderCache shaderCache() {
         if (error && cache.error.empty()) cache.error = fileError("Could not read the shader cache size", error);
     }
     return cache;
+}
+
+std::string shaderCacheLabel(const ShaderCache& cache) {
+    if (!cache.error.empty()) return "Unavailable";
+    if (cache.clearPending) return "Clear scheduled";
+    if (cache.bytes < 1024) return std::to_string(cache.bytes) + " B";
+    if (cache.bytes < 1024 * 1024) return std::to_string(cache.bytes / 1024) + " KiB";
+    char size[48];
+    std::snprintf(size, sizeof(size), "%.1f MiB", cache.bytes / 1048576.);
+    return size;
 }
 
 std::string scheduleShaderCacheClear() {
