@@ -517,4 +517,19 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
   error after half a second and the old save stays. Still open: a real `WM_CLOSE` on a map (offscreen runs have no window).
   Found on the way: the count of rewinds used in a chapter was saved only the first time on Windows, where `rename()` does not replace a
   file; a restart gave the uses back. Fixed and checked: two rewinds leave 2 in `rewind_uses.txt`, 1 before.
+- [x] **Rare crash in the D3D12 renderer** (2026-12-19): seen once in about a hundred offscreen fast-forward sessions,
+  9 seconds after the start. Access violation inside `webgpu_dawn.dll` (`+0x1c1ff3`), called from Aurora's GX worker:
+  `gx::build_bind_groups` -> `gfx::bind_group_ref`. Not a freed texture view: the faulting code is the lookup in Dawn's
+  D3D12 `SamplerHeapCache`, a hash set without a mutex. The GX worker creates bind groups while the render worker creates
+  and releases its own (copy conversion, palette conversion, resample). When one thread grows the table, the other reads
+  freed memory; the UTF-16 text in `rax` ("ts/F") fits a file path written there since. Dawn's D3D12 backend only makes this safe with the
+  `ImplicitDeviceSynchronization` device feature, which Aurora did not request. `0009-d3d12-device-lock.patch` requests it
+  on D3D12 only. In the pinned Dawn, Vulkan and D3D11 declare this call thread-safe without it. Metal does not yet (a later
+  Dawn does); its backend has no such cache, so it is left alone until someone can test it on macOS.
+  Evidence: a two-thread program on the same DLL never finished in 33 runs without the feature (25 access violations, 6 of
+  them at `+0x1c1ff3`, the others stuck or silent), and finished all 4 runs with it (9 to 19 million bind groups each). In
+  the game, with extra bind groups created on both threads (`script_checks/h`), the build without the patch hung in 6 runs
+  and crashed in 1, out of 7; with the patch 6 of 6 passed. The normal build with the patch passed 9 of 9. Same speed in
+  four paired runs (22 to 35 s, within 2 %). The original crash itself was never reproduced without the extra bind groups.
+  macOS is unchanged by the patch and was not tested.
 - [ ] **macOS regression check**: verify `tools/macos/build.sh` and `tools/port/ppcheck.py` remain 100% green before opening an upstream PR to `Cenzo239/fe10dc-port`.

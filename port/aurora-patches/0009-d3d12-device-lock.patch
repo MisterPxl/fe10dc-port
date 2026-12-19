@@ -1,0 +1,17 @@
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -905,6 +905,13 @@
+         requiredFeatures.push_back(feature);
+       }
+ #endif
++#ifdef WEBGPU_DAWN
++      // The GX worker and the render worker both create bind groups. Dawn's D3D12 backend only
++      // locks its sampler heap cache through the device lock, which this feature turns on.
++      if (feature == wgpu::FeatureName::ImplicitDeviceSynchronization && backend == wgpu::BackendType::D3D12) {
++        requiredFeatures.push_back(feature);
++      }
++#endif
+     }
+     std::string featureList;
+     for (auto featureName : requiredFeatures) {
