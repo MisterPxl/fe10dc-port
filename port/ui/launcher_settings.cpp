@@ -1,0 +1,195 @@
+#include "launcher.hpp"
+
+#include "fe10/mods.h"
+#include "fe10/prelaunch.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace fe10::ui {
+
+void Launcher::buildSettings() {
+    struct Row {
+        const char* id;
+        const char* label;
+        Action action;
+        std::string choice = {};
+    };
+    const Row general[] = {
+        {"change-disc", "Change game image or folder", Action::ChangeDisc},
+        {"recheck", "Recheck installation", Action::Recheck},
+        {"folders", "Open folder", Action::Folders},
+        {"cache", "Clear shader cache", Action::ClearCache, "<div class='choice' id='cache-size'></div>"},
+        {"direct", "Direct launch", Action::Direct, "<div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
+            "<div class='value' id='direct-value'></div>" + adjustmentArrow(1, "arrow") + "</div>"},
+    };
+    std::string markup = "<div class='location' id='game-location'></div>";
+    for (const auto& row : general)
+        markup += buttonMarkup(row.id, "option",
+                               "<div class='label'><span>" + std::string(row.label) + "</span></div>" + row.choice);
+    get("general")->SetInnerRML(markup);
+    for (const auto& row : general) buttons.push_back({get(row.id), row.action});
+
+    tabs.add("general-tab", generalPage, "General");
+    size_t maxRows = 0;
+    for (int i = 0; i < (int)pages.size(); ++i) {
+        tabs.add("tab" + std::to_string(i), i, pages[i].title);
+        maxRows = std::max(maxRows, pages[i].options.size());
+    }
+    tabs.add("tools-tab", toolsPage, "Tools");
+    tabs.mount(*this);
+
+    // The option tabs share one set of rows.
+    std::string rows;
+    for (size_t i = 0; i < maxRows; ++i) {
+        const auto id = std::to_string(i);
+        rows += buttonMarkup("row" + id, "option", "<div class='label' id='label" + id +
+            "'></div><div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
+            "<div class='value' id='value" + id + "'></div>" + adjustmentArrow(1, "arrow") + "</div>");
+    }
+    get("rows")->SetInnerRML(rows);
+    for (int i = 0; i < (int)maxRows; ++i)
+        buttons.push_back({get("row" + std::to_string(i)), Action::Option, i});
+    buttons.push_back({get("save"), Action::Save});
+    buttons.push_back({get("reset"), Action::Reset});
+    buttons.push_back({get("cancel"), Action::Cancel});
+}
+
+void Launcher::loadSettings() {
+    draft.load();
+    direct = directLaunchEnabled();
+    openTab(generalPage);
+}
+
+void Launcher::resetTab() {
+    draft.reset(page);
+    for (int i = 0; i < (int)pages[page].options.size(); ++i) renderValue(i);
+    focus(0);
+}
+
+void Launcher::saveSettings(bool ready) {
+    const bool directChanged = direct != directLaunchEnabled();
+    if (directChanged) fe10_setting_set(directLaunchKey, direct ? "on" : "off");
+    if (!draft.save(directChanged)) {
+        setHelp(*get("hint"), "Could not save settings.ini. Check folder permissions and try again.", true);
+        return;
+    }
+    toast("Settings saved.");
+    show(ready);
+}
+
+void Launcher::openTab(int index, std::string_view keep) {
+    page = index;
+    tabs.activate(page);
+    const bool tools = page == toolsPage;
+    const bool general = page == generalPage;
+    get("general")->SetClass("hidden", !general);
+    if (general) refreshGeneral();
+    get("tools")->SetClass("hidden", !tools);
+    get("rows")->SetClass("hidden", tools || general);
+    get("reset")->SetClass("hidden", tools || general);
+    get("sky")->SetClass("settings", true);
+    get("menu")->SetClass("hidden", true);
+    get("preferences")->SetClass("hidden", false);
+    visible.clear();
+    for (auto button : buttons) {
+        if (button.action == Action::Option) {
+            bool hidden = general || tools || button.index >= (int)pages[page].options.size();
+            button.element->SetClass("hidden", hidden);
+            if (hidden) continue;
+            get("label" + std::to_string(button.index))->SetInnerRML(
+                art.image("pointer") + art.label(pages[page].options[button.index].label, 20));
+            renderValue(button.index);
+            visible.add(button);
+        } else if (general && button.element->GetParentNode() == get("general")) {
+            visible.add(button);
+        } else if (tools && (button.action == Action::Controllers || button.action == Action::Saves ||
+                             button.action == Action::Diagnostics || button.action == Action::Appearance)) {
+            visible.add(button);
+        } else if (button.action == Action::Save || (!general && !tools && button.action == Action::Reset) ||
+                   button.action == Action::Cancel) {
+            visible.add(button);
+        }
+    }
+    focus(visible.initialIndex(keep));
+}
+
+void Launcher::returnToSettings() {
+    screen = Screen::None;
+    get("manager")->SetClass("hidden", true);
+    const auto origin = std::exchange(settingsFocus, {});
+    openTab(origin.page, origin.id);
+}
+
+void Launcher::refreshGeneral() {
+    const int rev = disc::revision(root);
+    std::string info = root.empty() ? "No verified installation" :
+        (rev < 0 ? "Game files" : "RFEE01 · Revision " + std::to_string(rev)) +
+        "<br/>" + Rml::StringUtilities::EncodeRml(desktopFolderPath(DesktopFolder::GameFiles, root));
+    if (const auto mismatch = disc::revisionNotice(root); !mismatch.empty())
+        info += "<br/>" + Rml::StringUtilities::EncodeRml(mismatch);
+    get("game-location")->SetInnerRML(info);
+    cache = shaderCache();
+    get("cache-size")->SetInnerRML("<span>" + shaderCacheLabel(cache) + "</span>");
+    renderDirect();
+}
+
+void Launcher::renderValue(int row) {
+    const auto id = std::to_string(row);
+    get("value" + id)->SetInnerRML(draft.label(page, row));
+    get("row" + id)->SetClass("changed", draft.changed(page, row));
+}
+
+void Launcher::renderDirect() {
+    get("direct-value")->SetInnerRML(direct ? "On" : "Off");
+    get("direct")->SetClass("changed", direct != directLaunchEnabled());
+}
+
+void Launcher::hint() {
+    if (page < 0) return;
+    const auto& button = visible.current();
+    const char* text = "";
+    const char* title = "Settings";
+    switch (button.action) {
+    case Action::Option: {
+        const auto& option = pages[page].options[button.index];
+        const char* unavailable = option.unavailable ? option.unavailable() : nullptr;
+        title = option.label;
+        text = unavailable ? unavailable : option.hint;
+        break;
+    }
+    case Action::ChangeDisc: title = "Game installation"; text = "Choose a new disc image or extracted folder. The change is saved after validation."; break;
+    case Action::Recheck: title = "Recheck installation"; text = validationHelp; break;
+    case Action::Folders: title = "Open folder"; text = "Find your game files, mods, saves or profile on disk."; break;
+    case Action::ClearCache: title = "Shader cache"; text = "Clear cached shaders on the next app startup. You will be asked to confirm."; break;
+    case Action::Direct: title = "Direct launch"; text = "Go straight to the game when the installation is valid. Hold Shift while opening the app to show the launcher."; break;
+    case Action::Appearance: title = "Appearance"; text = "Adjust motion, launcher audio, background, title logo and app icon."; break;
+    case Action::Controllers: title = "Controllers"; text = "Assign devices and configure button mappings."; break;
+    case Action::Saves: title = "Saves"; text = "Manage local saves and transfers."; break;
+    case Action::Diagnostics: title = "Diagnostics"; text = "Review session logs and crash reports."; break;
+    case Action::Save: text = "Save changes from all tabs to settings.ini."; break;
+    case Action::Reset: text = "Restore the defaults for this tab. Choose Save to keep them."; break;
+    case Action::Cancel: text = "Discard changes from all tabs."; break;
+    default: break;
+    }
+    get("hint-title")->SetInnerRML(art.label(title, 24));
+    setHelp(*get("hint"), text);
+}
+
+void Launcher::finishDiscChange(const std::string& error) {
+    if (settingsFocus.page < 0) {
+        show(!root.empty(), error);
+        return;
+    }
+    returnToSettings();
+    if (!error.empty()) setHelp(*get("hint"), error, true);
+}
+
+void Launcher::rechecked(const std::string& error) {
+    refreshGeneral();
+    setHelp(*get("hint"), !error.empty() ? error :
+        root.empty() ? "No installation found. Choose an image or extracted folder." : "Installation verified.",
+        root.empty());
+}
+
+} // namespace fe10::ui

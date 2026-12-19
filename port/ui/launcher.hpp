@@ -1,0 +1,206 @@
+#pragma once
+
+#include "campaigns.hpp"
+#include "controllers.hpp"
+#include "desktop.hpp"
+#include "diagnostics.hpp"
+#include "disc_progress.hpp"
+#include "launcher_art.hpp"
+#include "launcher_audio.hpp"
+#include "mod_installer.hpp"
+#include "mod_manager.hpp"
+#include "rml_controls.hpp"
+#include "save_manager.hpp"
+#include "settings_draft.hpp"
+
+#include <aurora/input.hpp>
+#include <RmlUi/Core.h>
+#include <SDL3/SDL.h>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace fe10::ui {
+
+inline constexpr const char* validationHelp =
+    "Checks the RFEE01 header, revision (0 or 1), files folder, file table and main.dol SHA-1. "
+    "Individual data files are not verified.";
+
+// The launcher document: Home, the Settings tabs and the screens opened from either.
+// prelaunch.cpp runs its frames and carries out the actions that need the disc or a game
+// session. The members are defined by area:
+//   launcher.cpp          lifetime, Home, artwork and per-frame updates
+//   launcher_settings.cpp the Settings tabs
+//   launcher_screens.cpp  Mods, Campaigns, Saves, Controllers and the other screens
+//   launcher_input.cpp    keyboard, gamepad, pointer and document events
+//
+// The input layer and listeners live exactly as long as the visible document.
+// Keyboard and mouse share a focus list for the current screen.
+class Launcher final : public Rml::EventListener {
+public:
+    enum class Action {
+        None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics,
+        Manage, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
+        PlayWithoutMods, Campaigns, PlayCampaign,
+    };
+
+    Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot);
+    ~Launcher() override;
+
+    // Home. `ready` offers Play instead of Set up game; `busy` is markup and leaves no action.
+    void show(bool ready, const std::string& error = "", const std::string& busy = "");
+    // Handles the pending action, or returns it when the caller has to.
+    Action takeAction(bool ready);
+
+    // Every frame.
+    bool pollJobs(); // True while a job runs.
+    void fitBackground();
+    void pipelines();
+    void updateControllers();
+    void updatePresentation();
+
+    // Disc, artwork and file drops.
+    void loadArt();
+    void progress(DiscBytes bytes);
+    void finishDiscChange(const std::string& error);
+    void rechecked(const std::string& error);
+    void finishArtwork(const std::string& path, const std::string& error);
+    void drop(const char* path);
+
+    // Around a game session.
+    bool beginTransition();
+    void startSession();
+    void showSessionFailure();
+    const std::string& campaign() const { return campaigns.path(); } // The package PlayCampaign is about.
+    void showCampaigns(int result); // Back to the list a campaign was started from.
+    void resetInput();
+    void resume();
+
+private:
+    enum class Screen {
+        None, Setup, Folders, ClearCache, Appearance, Mods, Saves, Controllers, Diagnostics, Recovery, ResetGraphics,
+        Campaigns,
+    };
+    struct Button {
+        Rml::Element* element;
+        Action action;
+        int index = 0;
+    };
+    struct SettingsFocus {
+        int page = -1;
+        std::string id;
+    };
+    // What a screen shows. `notice` is text, `content` is markup.
+    struct ScreenView {
+        const char* title = "";
+        const char* help = "";
+        std::string notice, content;
+        bool confirm = false; // A question: Back becomes Cancel and takes the focus.
+        bool cancels = false; // Back becomes Cancel.
+    };
+
+    Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
+    bool busy() const { return saves.busy() || installer.busy(); }
+    void focus(int index);
+    void toast(const std::string& text);
+    void configurePresentation();
+    void refreshArt();
+
+    // launcher_settings.cpp
+    void buildSettings();
+    void loadSettings();
+    void saveSettings(bool ready);
+    void resetTab();
+    void openTab(int index, std::string_view keep = {});
+    void returnToSettings();
+    void refreshGeneral();
+    void renderValue(int row);
+    void renderDirect();
+    void hint();
+
+    // launcher_screens.cpp
+    static Screen screenFor(Action action);
+    void openScreen(Screen next);
+    void renderScreen(const std::string& keep = {});
+    ScreenView view();
+    ScreenView setupView();
+    ScreenView foldersView() const;
+    ScreenView clearCacheView() const;
+    ScreenView modsView();
+    ScreenView campaignsView();
+    ScreenView recoveryView() const;
+    Action buttonAction(const std::string& id) const;
+    void manage(const std::string& id);
+    void manageFolders(const std::string& id);
+    void manageCache();
+    void manageAppearance(const std::string& id);
+    void manageRecovery(const std::string& id);
+    void recovery(std::string message, const std::string& keep = {});
+    bool pickArtwork();
+    bool stepBack();
+
+    // launcher_input.cpp
+    void adjust(int direction);
+    void activate(int direction = 1);
+    void back();
+    void input(const aurora::input::InputEvent& event);
+    void key(const aurora::input::InputEvent::KeyChanged& key);
+    void button(const aurora::input::InputEvent::ButtonChanged& button, SDL_JoystickID id);
+    void axis(const aurora::input::InputEvent::AxisChanged& axis, SDL_JoystickID id);
+    void pointer(const aurora::input::InputEvent& event);
+    bool capturing() const { return screen == Screen::Controllers && controllers.isCapturing(); }
+    void ProcessEvent(Rml::Event& event) override;
+
+    Rml::ElementDocument* document;
+    std::vector<Button> buttons;
+    FocusList<Button> visible;
+    TabStrip tabs;
+    const std::string& root;
+    SDL_Window* window;
+    Action pending = Action::None;
+    bool launching = false;
+
+    LauncherArt art;
+    LauncherAudio audio;
+    std::optional<std::string> artRoot; // Unset until the first loadArt().
+    Artwork picked = Artwork::Background;
+    bool pickingArtwork = false;
+    Rml::Vector2i sceneSize{};
+    ExtractionBar extraction;
+    std::string progressText, portStatus, shortcuts;
+    uint64_t toastUntil = 0, nextStats = 0, nextControllers = 0;
+    uint32_t lastQueued = 0;
+
+    // General precedes the game settings in the tab strip. Keep the indices into
+    // the shared game options unchanged for both RmlUi documents.
+    const int toolsPage = int(pages.size());
+    const int generalPage = toolsPage + 1;
+    int page = -1; // The open Settings tab.
+    SettingsDraft draft;
+    bool direct = false;
+    ShaderCache cache;
+
+    Screen screen = Screen::None;
+    SettingsFocus settingsFocus; // Where the screen was opened from.
+    std::string recoveryFocus, screenHelp, notice;
+    std::string source, target; // Dragged mod rows.
+    ModManager mods;
+    fe10::ui::Campaigns campaigns;
+    ModInstaller installer;
+    SaveManager saves;
+    Controllers controllers;
+    Diagnostics diagnostics;
+
+    aurora::input::LayerId layer;
+    SDL_JoystickID shortcutPad = 0, stickPad = 0;
+    bool shortcutMouse = false, stickHeld = false;
+#ifdef __APPLE__
+    SDL_FPoint mousePosition{};
+    bool mouseHeld = false;
+#endif
+};
+
+} // namespace fe10::ui

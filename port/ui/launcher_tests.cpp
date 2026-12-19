@@ -91,6 +91,26 @@ static bool settings(const fs::path& dir) {
     return true;
 }
 
+static bool extraction_bar() {
+    constexpr std::uint64_t frame = 16'000'000, gigabyte = 1'000'000'000;
+    ExtractionBar bar;
+    bar.update({}, frame, false);
+    CHECK(bar.fraction() == 0. && bar.markup().starts_with("Reading your disc"));
+    // Eases toward a new sample, and stays put when a later one is lower.
+    bar.update({2 * gigabyte, 4 * gigabyte}, 2 * frame, false);
+    const double first = bar.fraction();
+    CHECK(first > 0. && first < .5);
+    bar.update({gigabyte, 4 * gigabyte}, 3 * frame, false);
+    CHECK(bar.fraction() > first && bar.fraction() < .5);
+    for (int i = 4; i < 400; ++i) bar.update({gigabyte, 4 * gigabyte}, i * frame, false);
+    CHECK(bar.fraction() == .5 && bar.markup() == "Extracting game files · 50%<br/>2.0 of 4.0 GB");
+    bar.update({4 * gigabyte, 4 * gigabyte}, 400 * frame, true); // Reduced motion does not ease.
+    CHECK(bar.fraction() == 1. && bar.markup().starts_with("Checking"));
+    bar.reset();
+    CHECK(bar.fraction() == 0.);
+    return true;
+}
+
 static bool progress(const fs::path& dir) {
     const auto working = dir / "game.partial";
     const auto fstPath = working / "sys/fst.bin";
@@ -1334,7 +1354,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace fe10::ui {
@@ -37,6 +38,21 @@ public:
 
     // Called off the UI thread.
     DiscBytes sample();
+};
+
+// What the launcher shows for those samples. They arrive a few times per second: the bar
+// eases toward the latest one every frame and never runs backwards.
+class ExtractionBar {
+public:
+    void reset() { *this = {}; }
+    void update(DiscBytes bytes, std::uint64_t nowNs, bool reduceMotion);
+    double fraction() const { return shown; }
+    std::string markup() const;
+
+private:
+    DiscBytes latest;
+    double shown = 0., target = 0.;
+    std::uint64_t ticks = 0;
 };
 
 } // namespace fe10::ui

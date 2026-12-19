@@ -28,7 +28,7 @@ format, [graphics.md](../formats/graphics.md) the models.
 
 - Branch `feature/editor`, in its own git worktree beside the main checkout (which stays on `feature/modding`
   and has uncommitted work of the user: leave it alone).
-- Steps 0 to 3 are committed on top of the merge `936fcdd6`. Local only, not pushed.
+- Steps 0 to 3 are committed (`13a9ab3e`), then `feature/modding` (`a2b1d930`, the split launcher) is merged in. Local only, not pushed.
 - Still to do by hand: play The River Post, then a new project, in the editor window on Windows.
 
 Local set-up of that worktree, to know before cleaning anything:

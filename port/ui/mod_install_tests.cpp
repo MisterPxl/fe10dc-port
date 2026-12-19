@@ -1,4 +1,4 @@
-#include "mod_install.hpp"
+#include "mod_installer.hpp"
 #include "package.hpp"
 
 #include "fe10/mods.h"
@@ -12,11 +12,13 @@
 #include <filesystem>
 #include <fstream>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
 using fe10::ui::installMod;
 using fe10::ui::installModPackage;
+using fe10::ui::ModInstaller;
 
 static std::string modsDir;
 extern "C" const char* fe10_mods_dir() { return modsDir.c_str(); }
@@ -430,10 +432,72 @@ static bool testCampaign(const fs::path& sandbox) {
     write(package / "stale.txt", "from the old version");
     CHECK(!same(*source));
     CHECK(installModPackage(pathArgument(zip), true).replaced && same(*source));
+    // The launcher's questions say that it is a campaign, so it can show the right screen.
+    ModInstaller installer;
+    installer.offer(pathArgument(zip));
+    CHECK(installer.action("install"));
+    for (bool replace : {false, true}) {
+        std::optional<ModInstaller::Outcome> outcome;
+        while (!(outcome = installer.poll())) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        CHECK(outcome->campaign && outcome->installed == replace && installer.confirming() == !replace);
+        if (replace) CHECK(outcome->notice == "Campaign replaced.");
+        else CHECK(installer.html().find("Replace campaign") != std::string::npos && installer.action("replace-mod"));
+    }
     CHECK(read(home / "saves.txt") == "never touched");
     for (const auto& item : fs::directory_iterator(home)) // no staging folder left behind
         CHECK(item.path().filename() == "package" || item.path().filename() == "saves.txt");
     CHECK(!fs::exists(fs::path(modsDir) / "river-post"));
+    return true;
+}
+
+// The launcher's questions around an installation: Install, then Replace for a known folder ID.
+static bool testInstaller(const fs::path& sandbox) {
+    const fs::path mods = modsDir;
+    const auto package = sandbox / "asked.zip";
+    const auto finish = [](ModInstaller& installer) {
+        for (;;) {
+            if (auto outcome = installer.poll()) return *outcome;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    ModInstaller installer;
+    CHECK(!installer.active() && installer.html().empty() && !installer.cancel() && !installer.poll());
+    CHECK(!installer.action("mod-toggle-0"));
+    CHECK(makeZip(package, {{"mod.json", "{}"}, {"files/v1.bin", "v1"}}));
+
+    installer.offer(pathArgument(package));
+    CHECK(installer.confirming() && !installer.busy() && installer.html().find("id='install'") != std::string::npos);
+    CHECK(installer.cancel() && !installer.active() && !fs::exists(mods / "asked"));
+
+    installer.offer(pathArgument(package));
+    CHECK(installer.action("install") && installer.busy() && !installer.confirming());
+    auto outcome = finish(installer);
+    CHECK(outcome.installed && outcome.notice == "Mod installed." && !installer.active());
+    CHECK(read(mods / "asked/files/v1.bin") == "v1");
+
+    // Cancelling the replacement keeps the installed mod; confirming it swaps the files.
+    CHECK(makeZip(package, {{"mod.json", "{}"}, {"files/v2.bin", "v2"}}));
+    for (bool replace : {false, true}) {
+        installer.offer(pathArgument(package));
+        CHECK(installer.action("install"));
+        outcome = finish(installer);
+        CHECK(!outcome.installed && outcome.notice.empty() && installer.confirming());
+        CHECK(installer.html().find("id='replace-mod'") != std::string::npos);
+        if (!replace) {
+            CHECK(installer.cancel() && !installer.active() && fs::exists(mods / "asked/files/v1.bin"));
+            continue;
+        }
+        CHECK(installer.action("replace-mod"));
+        outcome = finish(installer);
+        CHECK(outcome.installed && outcome.notice == "Mod replaced.");
+        CHECK(!fs::exists(mods / "asked/files/v1.bin") && read(mods / "asked/files/v2.bin") == "v2");
+    }
+
+    CHECK(makeZip(package, {{"readme", "no manifest"}}));
+    installer.offer(pathArgument(package));
+    CHECK(installer.action("install"));
+    outcome = finish(installer);
+    CHECK(!outcome.installed && !outcome.notice.empty() && !installer.active());
     return true;
 }
 
@@ -446,6 +510,10 @@ int main() {
     if (ok) {
         modsDir = (sandbox / "json-mods").string();
         ok = testJsonManifest(sandbox);
+    }
+    if (ok) {
+        modsDir = (sandbox / "asked-mods").string();
+        ok = testInstaller(sandbox);
     }
     if (ok) {
         userDir = (sandbox / "User Dir").string();

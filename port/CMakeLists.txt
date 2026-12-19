@@ -342,9 +342,10 @@ if(FE10_HOST)
       file(READ ui/game_settings.rml FE10_GAME_SETTINGS)
       string(CONFIGURE "${FE10_GAME_SETTINGS}" FE10_GAME_SETTINGS)
       configure_file(ui/game_settings_rml.hpp.in game_settings_rml.hpp @ONLY)
-      add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/desktop.cpp ui/launcher_art.cpp ui/launcher_audio.cpp
+      add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/launcher.cpp ui/launcher_settings.cpp
+                  ui/launcher_screens.cpp ui/launcher_input.cpp ui/desktop.cpp ui/launcher_art.cpp ui/launcher_audio.cpp
                   ui/appearance.cpp ui/controllers.cpp ui/diagnostics.cpp ui/mod_manager.cpp
-                  ui/mod_install.cpp ui/campaigns.cpp ui/save_manager.cpp ui/disc_progress.cpp)
+                  ui/mod_install.cpp ui/mod_installer.cpp ui/campaigns.cpp ui/save_manager.cpp ui/disc_progress.cpp)
       set_target_properties(fe10_ui PROPERTIES CXX_STANDARD 20)
       target_compile_options(fe10_ui PRIVATE ${FE10_COMMON} -fno-rtti)
       target_include_directories(fe10_ui PRIVATE include ${CMAKE_CURRENT_BINARY_DIR})
@@ -391,7 +392,8 @@ if(FE10_HOST)
           target_compile_definitions(${target} PRIVATE FE10_BUILD_REVISION="${launcher_revision}")
         endforeach()
       endif()
-      add_executable(fe10_mod_install_tests EXCLUDE_FROM_ALL ui/mod_install_tests.cpp ui/mod_install.cpp)
+      add_executable(fe10_mod_install_tests EXCLUDE_FROM_ALL ui/mod_install_tests.cpp ui/mod_install.cpp
+                     ui/mod_installer.cpp)
       target_include_directories(fe10_mod_install_tests PRIVATE include)
       target_compile_features(fe10_mod_install_tests PRIVATE cxx_std_20)
       target_link_libraries(fe10_mod_install_tests PRIVATE ZLIB::ZLIB fe10_campaign)

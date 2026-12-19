@@ -19,6 +19,7 @@ struct ShaderCache {
 
 std::string desktopShaderCachePath();
 ShaderCache shaderCache();
+std::string shaderCacheLabel(const ShaderCache& cache);
 std::string scheduleShaderCacheClear();
 // Call before opening Aurora's databases, after the previous app has quit.
 std::string consumeShaderCacheClear();
