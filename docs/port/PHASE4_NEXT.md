@@ -125,7 +125,8 @@ accepted [format v2](EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d).
       and mounts the overlays and modules of the project.
 - [x] **Save identity:** campaign ID, revision and content hash next to the save. A mismatch is refused. Each version has its own saves.
 - [x] **Launcher:** a **Campaigns** screen next to Play; install from a ZIP like a mod ([how](../formats/campaign.md#install-and-play)).
-- [ ] The whole path by a person, on Windows and on macOS.
+- [x] The whole path by a person, on Windows (2026-12-20).
+- [ ] The same on macOS.
 
 **Done when** The River Post, installed from a ZIP, is played from the launcher through both chapters with a save, a
 quit and a resume, on Windows and macOS.

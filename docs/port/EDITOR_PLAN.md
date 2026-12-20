@@ -347,7 +347,10 @@ Not run: a person playing through the editor window, a full chapter of the norma
   compressed ZIP, replacing, and refusing a damaged ZIP. Saves beside the package are never touched.
 - **Launcher, real window** driven with posted keys, user folder with a space and an accent: Campaigns, Play, the real game opens under the campaign's name, closes, and the launcher closes. With a damaged package: a message with the reason, then back to the list.
 
-Not run: macOS and Linux, Rev 0, a person at the controls, a real drop from Explorer, a game that returns to the real launcher from a campaign (fake process only), a
+- **By a person** (user, 2026-12-20, normal profile): the ZIP dropped from Explorer and installed, chapter 1 played and saved, the game closed, the launcher
+  opened again, the campaign resumed and finished. The save then holds a clear record (`savegame.py`), which no script had tested. The user saw no problem.
+
+Not run: macOS and Linux, Rev 0, a new game from the clear data, a game that returns to the real launcher from a campaign (fake process only), a
 staff or a promotion item copied as a new one.
 
 ### Campaign package, Windows x64, RFEE01 Rev 1, 2026-12-20

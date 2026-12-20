@@ -17,8 +17,9 @@ New Game to the ending, save and resume included, and a made-up campaign passes 
 `read_package()` (`port/campaign/package.hpp`) reads a folder and computes the content hash.
 **A player can install and play a campaign** ([how](../formats/campaign.md#install-and-play)): drop the ZIP on the launcher, **Campaigns**, **Play**. Each version has its
 own saves. The launcher starts `fe10_host --campaign PACKAGE FILES`, which builds everything in memory and refuses to start on any error.
-**Next:** a person plays The River Post from its ZIP, on Windows, then on macOS: the exit of step 3 in [PHASE4_NEXT.md](PHASE4_NEXT.md). Then Campaign Studio and format 2
-(it only opens format 1), or step 4, the map editor.
+**Played by hand on Windows** (2026-12-20): install, both chapters, save, quit, resume, ending. The exit of step 3 only lacks macOS ([PHASE4_NEXT.md](PHASE4_NEXT.md)).
+**Next:** step 4, the map editor, then Campaign Studio and format 2 (it only opens format 1).
+To open the launcher, start `fe10_host.exe` from its own folder: from the root of the checkout it finds `orig/RFEE01` and goes straight to the game.
 Campaign saves may stop being readable on a Wii, in their own profile only (decided 2026-12-19).
 Still open for the user (PHASE4_NEXT.md, section 4): who tests on macOS. `script_checks/chapter.py` writes a whole event script from nothing, for any check.
 Read `AGENTS.md` first. [EDITOR.md](EDITOR.md) explains the editor, [maps_events.md](../formats/maps_events.md) the map
