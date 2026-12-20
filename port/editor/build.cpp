@@ -312,7 +312,7 @@ string build(const Project& p, const Disc& disc, Built& out) {
         if (auto why = lay(p, c, place); !why.empty()) return where + why;
         place.map = slot.map;
         auto& archive = result.files["zmap/" + slot.map + "/map.cmp"] = scene_file;
-        if (auto why = scene(archive, place); !why.empty()) return where + why;
+        if (auto why = scene(archive, place, disc); !why.empty()) return where + why;
         for (auto rank : {"n", "h"})
             result.files["zmap/" + slot.map + "/dispos_" + rank + ".bin"] = placement(p, c, slot, rank, levels);
 

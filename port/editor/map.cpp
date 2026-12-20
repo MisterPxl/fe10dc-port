@@ -9,6 +9,8 @@
 
 namespace fe10::editor::rd {
 Pack ground(const Plan& plan); // ground.cpp: model, scene and textures
+std::vector<const Scenery*> models(const Plan& plan); // props.cpp, as furnish()
+string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes>& descriptors);
 
 namespace {
 constexpr uint32_t panel_size = 12; // s16 corner height[4], terrain name
@@ -75,9 +77,16 @@ void half(Bytes& b, uint32_t n) {
     b.push_back(uint8_t(n >> 8));
     b.push_back(uint8_t(n));
 }
+// The lowest corner under a piece of scenery, in tenths of a tile: on a slope it stands in the ground, not over it.
+int foot(const Plan& plan, const Placed& prop) {
+    int low = plan.height_at(prop.tile.x, prop.tile.y);
+    for (int y = 0; y <= prop.depth(); ++y)
+        for (int x = 0; x <= prop.width(); ++x) low = std::min(low, plan.height_at(prop.tile.x + x, prop.tile.y + y));
+    return low;
+}
 // A map.bin of our own, with the plan's size, heights and terrain, and the model of ground().
 // The disc's scene only lends its header flags, light, fog and shader settings.
-string flat(Image& out, const Image& disc, const Plan& plan) {
+string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<Bytes>& descriptors) {
     const string prefix = plan.map + ":";
     std::map<string, Bytes> old;
     for (auto [name, size] : {std::pair{"mapdata", 40}, {"maplight", 32}, {"mapfog", 12}, {"mapshader", 24}}) {
@@ -103,11 +112,36 @@ string flat(Image& out, const Image& disc, const Plan& plan) {
     place[10] = uint8_t(plan.width - 1);
     place[11] = uint8_t(plan.height - 1);
     place[16] = 64; // scale 1
+    const auto kinds = models(plan);
+    for (auto& prop : plan.props) {
+        const int w = prop.kind->width, d = prop.kind->depth;
+        // The game turns a model about its first tile. This brings the footprint back to its place.
+        const int x = prop.tile.x + (prop.turn == 2 ? w - 1 : prop.turn == 3 ? d - 1 : 0);
+        const int y = prop.tile.y + (prop.turn == 1 ? w - 1 : prop.turn == 2 ? d - 1 : 0);
+        Bytes one(20);
+        one[1] = uint8_t(x);
+        one[2] = uint8_t(y);
+        one[3] = uint8_t(256 - 64*prop.turn); // its degrees go down
+        one[7] = uint8_t(1 + (std::find(kinds.begin(), kinds.end(), prop.kind) - kinds.begin()));
+        one[8] = uint8_t(prop.tile.x);
+        one[9] = uint8_t(prop.tile.y);
+        one[10] = uint8_t(prop.tile.x + prop.width() - 1);
+        one[11] = uint8_t(prop.tile.y + prop.depth() - 1);
+        const float height = -foot(plan, prop)/10.f;
+        uint32_t bits;
+        std::memcpy(&bits, &height, 4);
+        set_be(one, 12, height ? bits : 0);
+        one[16] = 64;
+        place.insert(place.end(), one.begin(), one.end());
+    }
+    for (auto& d : descriptors) model.insert(model.end(), d.begin(), d.end());
 
     head[2] = uint8_t(plan.width);
     head[3] = uint8_t(plan.height);
-    head[4] = head[6] = 0;
-    head[5] = head[7] = 1;
+    head[4] = 0;
+    head[5] = uint8_t(1 + kinds.size());
+    head[6] = uint8_t((1 + plan.props.size()) >> 8);
+    head[7] = uint8_t(1 + plan.props.size());
     head[12] = head[13] = apron;
     head[14] = uint8_t(plan.width/2);
     head[15] = uint8_t(plan.height/2);
@@ -124,12 +158,19 @@ string flat(Image& out, const Image& disc, const Plan& plan) {
         return image.labels.back().offset;
     };
     texts.push_back({add("mapdata", head) + 32, "invalid"}); // no affinity
-    texts.push_back({add("mapdesc", model) + 28, "ground"});
+    const uint32_t described = add("mapdesc", model);
+    texts.push_back({described + 28, "ground"});
+    for (size_t i = 0; i < kinds.size(); ++i) texts.push_back({described + uint32_t(0x24*(i + 1)) + 28, kinds[i]->model});
     add("mapinst", place);
 
     const string margin = grounds[std::size(grounds) - 1].name;
     std::vector<string> grid(size_t(plan.width)*plan.height, margin);
-    for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.name;
+    for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.rules();
+    std::vector<int> tops(grid.size(), -1); // of the scenery, in raw units
+    for (auto& prop : plan.props)
+        for (int y = 0; y < prop.depth(); ++y)
+            for (int x = 0; x < prop.width(); ++x)
+                tops[size_t(prop.tile.y + y)*plan.width + prop.tile.x + x] = 200*foot(plan, prop) + 20*prop.kind->top;
     // Units and cursor stand on the base layer, terrain comes from the main one. Tiles share equal panels.
     for (const bool base : {false, true}) {
         std::map<std::pair<string, Bytes>, uint32_t> known;
@@ -138,8 +179,9 @@ string flat(Image& out, const Image& disc, const Plan& plan) {
         for (int y = 0; y < plan.height; ++y)
             for (int x = 0; x < plan.width; ++x) {
                 Bytes corner;
-                for (auto [i, j] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}})
-                    half(corner, uint32_t(-200*plan.height_at(x + i, y + j))); // 2000 a tile, up is negative
+                const int top = base ? -1 : tops[size_t(y)*plan.width + x];
+                for (auto [i, j] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}}) // 2000 a tile, up is negative
+                    half(corner, uint32_t(top < 0 ? -200*plan.height_at(x + i, y + j) : -top));
                 const string& name = base ? margin : grid[size_t(y)*plan.width + x];
                 auto [it, fresh] = known.try_emplace({name, corner}, uint32_t(known.size()));
                 half(tiles, it->second);
@@ -173,7 +215,7 @@ string flat(Image& out, const Image& disc, const Plan& plan) {
 }
 } // namespace
 
-string scene(Bytes& archive, const Plan& plan) {
+string scene(Bytes& archive, const Plan& plan, const Disc& disc) {
     Bytes raw;
     Pack pack;
     if (!lz10_read(archive, raw) || !pack_read(raw, pack)) return "The scene archive is damaged.";
@@ -183,9 +225,12 @@ string scene(Bytes& archive, const Plan& plan) {
     if (!image.find(string(disc_scene) + ":mapdata")) return "The archive is not the scene " + string(disc_scene) + ".";
     if (plan.flat) {
         Image made;
-        if (auto why = flat(made, image, plan); !why.empty()) return why;
+        auto dressed = ground(plan);
+        std::vector<Bytes> descriptors;
+        if (auto why = furnish(dressed, plan, disc, descriptors); !why.empty()) return why;
+        if (auto why = flat(made, image, plan, descriptors); !why.empty()) return why;
         image = std::move(made);
-        pack = ground(plan);
+        pack = std::move(dressed);
         pack.push_back({"map.bin", {}});
         file = pack.end() - 1;
     } else if (!plan.terrain.empty()) {

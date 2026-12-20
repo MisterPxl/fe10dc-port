@@ -5,12 +5,7 @@
 #include "formats.hpp"
 #include "radiant.hpp"
 
-#include <functional>
-
 namespace fe10::editor::rd {
-
-// Reads a file of the disc itself, never one of a mod. False when the disc has none.
-using Disc = std::function<bool(const string& path, Bytes& out)>;
 
 // Saves hold record and flag positions. Raise this when the same project would give other ones.
 constexpr int builder_version = 1;

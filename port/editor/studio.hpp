@@ -13,6 +13,7 @@ public:
     Studio(fs::path example, Preview& game);
     static void configure(float density);
     void draw();
+    void choose(const string& model) { piece.model = model; } // the scenery to place
     void open(fs::path path);
     void close();
     void picked(Picker type, const fs::path& path, const string& error);
@@ -23,8 +24,8 @@ public:
 
 private:
     enum class Page { Scene, Map, Dialogue, Database, Project };
-    enum class Tool { Select, Paint, Place, Goal, Height };
-    static constexpr int tool_count = int(Tool::Height)+1; // every table indexed by Tool asserts it
+    enum class Tool { Select, Paint, Place, Goal, Height, Scenery };
+    static constexpr int tool_count = int(Tool::Scenery)+1; // every table indexed by Tool asserts it
     enum class Action { New, Example, Open, Exit };
     enum class Dialog { None, Discard, Rename, Remove, Error, Checks, Help };
     enum class Id { Chapter, Unit, Database, Project };
@@ -44,7 +45,9 @@ private:
     double notice_until = 0;
     int record = 0, line = 0, width = 0, height = 0, level = 5;
     string brush, actor, side = "enemy";
-    Tile selected{}, hover_tile{-1,-1}, stroke{-1,-1}, cursor{-1,-1};
+    Prop piece{"house",{}}; // to place
+    int held_prop = -1;
+    Tile selected{}, hover_tile{-1,-1}, stroke{-1,-1}, cursor{-1,-1}, grip{};
     int dragged = -1;
     ImVec2 pan{};
     float zoom = 1;
@@ -79,6 +82,7 @@ private:
     void map_properties();
     void chapter_properties();
     void unit_properties(int index);
+    void scenery_properties();
     void event_list();
     void event_properties();
     void database_list();

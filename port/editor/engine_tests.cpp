@@ -4,6 +4,7 @@
 #include "studio.hpp"
 #include "formats.hpp"
 #include "radiant.hpp"
+#include <tuple>
 #include <SDL3/SDL.h>
 #include <cstdio>
 #include <fstream>
@@ -28,13 +29,14 @@ static rd::Bytes read(const fs::path& path) {
 static int rebuild(const Project& plain, const Project& changed, const fs::path& files, const fs::path& out,
                    const char* name) {
     rd::Plan plan;
+    const rd::Disc models = [&](const string& path, rd::Bytes& to) { to = read(files / path); return !to.empty(); };
     const auto disc = read(files / "zmap/bmap0101/map.cmp");
     for (auto* project : {&plain,&changed}) {
         auto first = disc, second = disc;
         rd::Bytes before, after;
         auto why = rd::plan(*project,0,plan);
-        if (why.empty()) why = rd::scene(first,plan);
-        if (!why.empty() || !rd::scene(second,plan).empty() || first != second || !rd::lz10_read(disc,before) || !rd::lz10_read(first,after) ||
+        if (why.empty()) why = rd::scene(first,plan,models);
+        if (!why.empty() || !rd::scene(second,plan,models).empty() || first != second || !rd::lz10_read(disc,before) || !rd::lz10_read(first,after) ||
             (before == after) != plan.terrain.empty()) {
             std::fprintf(stderr,"Cannot rebuild the disc scene. %s\n",why.c_str());
             return 1;
@@ -249,6 +251,66 @@ static int run_hills(const fs::path& sample, const fs::path& host, const fs::pat
     return 0;
 }
 
+// A row of scenery closes column 8 but for one gap, and every model of the catalogue stands somewhere.
+static Project village(const Project& sample, int gap) {
+    auto p = sample;
+    p.terrain[0].radiant = "plain";
+    p.terrain[1].radiant = p.terrain[2].radiant = "paved";
+    auto& c = p.chapters[0];
+    c.heights.clear();
+    c.map.assign(12,std::vector<string>(30,"bank"));
+    c.map[5][8] = c.map[10][8] = "path";
+    const char* const row[]{"fence","wall","barrel","tree","well","wall-tall","cart","wagon","stall","tree-tall","watchtower","fence"};
+    for (int y = 0; y < 12; ++y) if (y != gap) c.props.push_back({row[y],{8,y},y%4});
+    for (auto& [model,x,y,turn] : std::vector<std::tuple<string,int,int,int>>{
+             {"house",0,0,0},{"house",4,0,1},{"house",0,3,2},{"house",4,9,3},{"house-low",0,9,0},{"house-wide",11,0,0},
+             {"house-wide",16,0,1},{"stable",20,0,0},{"tent",24,0,1},{"grove",11,8,0},{"grove",16,8,2},{"wall-long",21,9,0},
+             {"wall-long",24,9,1},{"fence-long",11,4,0},{"fence-long",14,4,1},{"crates",21,11,0},{"crates",28,4,3},{"stall-wide",18,5,0}})
+        c.props.push_back({model,{x,y},turn});
+    for (int x = 25; x < 29; ++x) set_height(c,{x,9},25); // a hill under nothing but a fence
+    c.props.push_back({"fence",{27,9},0});
+    c.radiant = Scene{rd::flat_scene,{1,1}};
+    c.units.resize(2);
+    c.units[0].position = {6,5};
+    c.units[1].position = {22,6};
+    c.reach->target = {9,5};
+    return p;
+}
+
+// Moving the gap opens one way and closes the other. Pictures show each model in its place.
+static int run_props(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    const auto open = village(*source,5), shut = village(*source,10);
+    if (rebuild(*source,open,files,out,"village.cmp")) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    auto walk = [&] {
+        bool ok = play.tap(rd::Confirm,64);
+        for (int i = 0; i < 3; ++i) ok = ok && play.tap(rd::Right,20);
+        return ok && play.tap(rd::Confirm,150) && play.tap(rd::Down,35) && play.tap(rd::Confirm,400);
+    };
+    game.start(shut,0,false);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    CHECK(game.frame.terrain[9+64*6] != 1 && game.frame.terrain[9+64*6] != 21 && game.frame.terrain[9+64*11] == 21);
+    CHECK(walk() && game.state == Preview::Live && game.frame.units[0].x == 7);
+
+    game.start(open,0,false);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    CHECK(game.frame.terrain[9+64*6] == 21 && game.frame.terrain[9+64*11] != 21);
+    play.picture("village0.ppm");
+    for (int i = 1; i <= 4; ++i) { // along the map and back
+        for (int n = 0; n < 5; ++n) CHECK(play.tap(rd::Right,12));
+        CHECK(play.settle(40));
+        play.picture("village"+std::to_string(i)+".ppm");
+    }
+    for (int n = 0; n < 20; ++n) CHECK(play.tap(rd::Left,12));
+    CHECK(walk() && game.state == Preview::Victory);
+    std::puts("Village passed. Scenery closes the way on foot, and only where it stands.");
+    return 0;
+}
+
 // The enemy comes down the hill and crosses at the ford, wherever it is.
 static int run_chase(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     std::string error;
@@ -406,9 +468,10 @@ int main(int argc, char** argv) {
     const bool flat = argc > 1 && std::string(argv[1]) == "--flat"; // the generated map alone, about 30 s
     const bool hills = argc > 1 && std::string(argv[1]) == "--hills"; // heights, a river and its ford
     const bool chase = argc > 1 && std::string(argv[1]) == "--chase"; // the enemy on the same map
-    if (flat || hills || chase) { ++argv; --argc; }
+    const bool props = argc > 1 && std::string(argv[1]) == "--props"; // scenery of the disc
+    if (flat || hills || chase || props) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -422,7 +485,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

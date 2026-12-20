@@ -120,7 +120,7 @@ gains and caps.
 
 ## Chapters
 
-The file name supplies the chapter ID. A chapter contains six required fields, an optional scene and optional heights.
+The file name supplies the chapter ID. A chapter contains six required fields, an optional scene, optional heights and optional scenery.
 
 | Field | Contract |
 |---|---|
@@ -128,6 +128,7 @@ The file name supplies the chapter ID. A chapter contains six required fields, a
 | `radiant` (optional) | Object with a portable `map` ID and nonnegative integers `x` and `y`. This is the RD scene tile corresponding to source tile (0, 0). |
 | `map` | Non-empty rectangular array of non-empty rows of terrain IDs. Width and height follow from the rows. `map[y][x]` starts at the top left. X increases right and Y increases down. |
 | `heights` (optional) | Rows of integers, the height of each tile corner in tenths of a tile, 0 to 100: `map` has W columns and H rows, so `heights` has H+1 rows of W+1 values, and `heights[y][x]` is the top left corner of tile (x, y). Neighbouring tiles share corners, so the ground has no gaps. Absent means level ground. |
+| `props` (optional) | Scenery: `{"model":"house","x":0,"y":0,"turn":1}`. `x` and `y` are the top left tile of its footprint once turned, `turn` (optional, 0 to 3) counts quarter turns. `model` is a preset of the adapter, as for terrain. The project never holds the model: the player's own disc gives it. |
 | `units` | Initial placements, each with a chapter-local `id`, a `character` ID, `side` (`player`, `enemy`, `ally` or `other`), zero-based `x` and `y`, and an ordered `items` array of item IDs. Repeats create separate items. Require one or more players and one unit at most per tile. |
 | `victory` | `{"kind":"reach","unit":"courier","x":4,"y":1}` names a player placement and an in-bounds tile. `{"kind":"rout"}` means clear all enemies and requires an initial enemy. |
 | `defeat` | `{"kind":"unit_lost","unit":"courier"}` names a player placement. |

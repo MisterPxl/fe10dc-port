@@ -320,6 +320,25 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Scenery (M4.2c), Windows x64, RFEE01 Rev 1, 2026-12-20
+
+Format: `props`, optional, in formats 1 and 2. 21 models in a fixed list, **Scenery** tool in Campaign Studio.
+
+- Inventory of the 43 `bmap*` packs: 6,944 placements, 431 models, 257 of them without animation. Models are identical from pack to pack but for
+  their texture indices. The disc itself puts plain houses in the main layer with a closed terrain at roof height, so no roof layer is needed.
+- Unit tests, without the disc: texture indices of a copied model lead to the same pictures, placement and footprint for the four turns, rules and base
+  height under each piece, refusals. The UI test places, moves and undoes a fence.
+- In the game, `fe10_editor_engine_tests --props`: all 21 models stand on one map. A row of scenery with one gap closes
+  the way east. With the gap in front of her Nell reaches the goal; with the gap moved, the same buttons leave her in place.
+- Seen on pictures: textures, turns and places are right for houses, stable, tent, stalls, well, wagon, trees, fences. `mapdata.py` gives 30 footprints of 30 in their tiles.
+- The River Post in format 2 with a river bed, a barrel and a fence passes `STORY=... script_checks/campaign/check.sh` to the ending, with save and resume.
+
+A crash of the Height tool was found by hand: the footer had one line of text too few. The UI test could not see it, hidden by a notice. It now goes through
+every tool, and the tables indexed by tool are checked at compile time. The same test passes under AddressSanitizer.
+
+Not run: a person using the Scenery tool, macOS, Rev 0. Not done: thumbnails, a search, animated models, roofs that open, bridges, a shared house from two packs
+with different indices in one map.
+
 ### Heights, river and ford (M4.2b), Windows x64, RFEE01 Rev 1, 2026-12-20
 
 Format: `heights`, optional, in formats 1 and 2. Terrain presets `deep` (池) and `cliff` (崖). **Height** tool in Campaign Studio.
@@ -336,7 +355,7 @@ Format: `heights`, optional, in formats 1 and 2. Terrain presets `deep` (池) an
 A first version used 水路 for `deep`: a bandit walked through it and the test did not notice. The terrain was changed and the test now counts
 the enemy's movement.
 
-Not run: a person using the Height tool, a format 2 campaign with heights, The River Post rebuilt with a river, macOS. The tool does not warn
+Not run: a person using the Height tool after its crash was fixed, The River Post rebuilt with a river, macOS. The tool does not warn
 when a river cuts every route to the goal.
 
 ### Windows x64, RFEE01 Rev 1, 2026-12-19

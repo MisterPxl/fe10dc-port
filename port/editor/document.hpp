@@ -48,6 +48,9 @@ void resize(Chapter& c, int w, int h, const string& terrain);
 constexpr int ground_level = 10, highest = 100;
 bool set_height(Chapter& c, Tile tile, int height);
 int height_at(const Chapter& c, int x, int y); // of a corner
+int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
+// Whether a prop fits: on the map, clear of units, of the goal and of the others, except `except`.
+bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);
 void rename_refs(Project&, Table, const string& from, const string& to);
 struct Link { string label, path; };

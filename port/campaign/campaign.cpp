@@ -283,7 +283,7 @@ struct Catalog {
 
     void chapter(Field doc, Chapter& out) {
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant", "heights"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant", "heights", "props"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
@@ -319,6 +319,14 @@ struct Catalog {
             if (size_t(p.y) >= out.map.size()) f["y"].fail("outside map height");
             return p;
         };
+        if (doc.value.find("props")) doc["props"].each([&](Field p) {
+            p.object({"model", "x", "y"}, {"turn"});
+            auto& prop = out.props.emplace_back();
+            prop.model = p["model"].id();
+            prop.position = position(p);
+            if (p.value.find("turn")) prop.turn = p["turn"].number();
+            if (prop.turn > 3) p["turn"].fail("expected an integer in 0..3");
+        });
         Ids units, players, placed;
         std::map<std::string, std::string> who; // unit to character
         bool open = false; // a place that any living member of the army may take

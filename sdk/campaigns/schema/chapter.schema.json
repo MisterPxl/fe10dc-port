@@ -32,6 +32,21 @@
         "items": {"type": "integer", "minimum": 0, "maximum": 100}
       }
     },
+    "props": {
+      "description": "Optional. Scenery of the generated map. x and y are the top left tile of the footprint once turned, turn counts quarter turns.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model", "x", "y"],
+        "properties": {
+          "model": {"$ref": "common.schema.json#/definitions/id"},
+          "x": {"$ref": "common.schema.json#/definitions/natural"},
+          "y": {"$ref": "common.schema.json#/definitions/natural"},
+          "turn": {"type": "integer", "minimum": 0, "maximum": 3}
+        }
+      }
+    },
     "units": {
       "description": "Initial placements. Each ID is local to this chapter.",
       "type": "array", "minItems": 1,

@@ -102,6 +102,25 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
             out.terrain.push_back({absolute({int(x), int(y)}), preset->name});
         }
     }
+    if (!c.props.empty() && !out.flat) return "Only a map of our own takes scenery. Choose a flat map in Chapter settings.";
+    for (auto& prop : c.props) {
+        auto* kind = scenery(prop.model);
+        const string spot = " at " + std::to_string(prop.position.x) + ", " + std::to_string(prop.position.y);
+        if (!kind) return "Choose a known model for the scenery" + spot + ".";
+        Placed put{kind, absolute(prop.position), prop.turn};
+        const int columns = int(c.map.front().size());
+        if (prop.position.x + put.width() > columns || prop.position.y + put.depth() > int(c.map.size()))
+            return string(kind->label) + spot + " goes over the edge of the chapter.";
+        for (int y = prop.position.y; y < prop.position.y + put.depth(); ++y)
+            for (int x = prop.position.x; x < prop.position.x + put.width(); ++x) {
+                auto& above = out.terrain[size_t(y)*columns + x].above;
+                if (!above.empty()) return string(kind->label) + spot + " stands on another piece of scenery.";
+                if (occupant(c, {x, y}) >= 0 || (c.reach && same(c.reach->target, {x, y})))
+                    return string(kind->label) + spot + " stands on a unit or the goal.";
+                above = kind->terrain;
+            }
+        out.props.push_back(put);
+    }
     return {};
 }
 

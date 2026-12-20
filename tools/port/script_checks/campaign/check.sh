@@ -9,7 +9,7 @@
 # 45 seconds. Prints PASS/FAIL lines. Look at the pictures too (OUT_DIR/*/shot_*.ppm).
 set -e
 . "$(dirname "$0")/../lib.sh"
-OUT=$(abspath "${1:?OUT_DIR}"); HERE=$CHECKS/campaign; STORY=$ROOT/sdk/campaigns/river-post-2
+OUT=$(abspath "${1:?OUT_DIR}"); HERE=$CHECKS/campaign; STORY=${STORY:-$ROOT/sdk/campaigns/river-post-2}  # or a variant of it
 [[ -e $OUT ]] && { echo "$OUT exists: choose a new folder"; exit 1; }
 mkdir -p "$OUT"
 TOOLS=$(dirname "$HOST"); EXE=; [[ -f $TOOLS/fe10_campaign_build.exe ]] && EXE=.exe

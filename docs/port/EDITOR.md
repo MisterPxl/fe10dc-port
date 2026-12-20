@@ -123,6 +123,7 @@ Automatic interrupted-save recovery is pending.
 |---|---|
 | Flat map | Scene `flat` makes a flat map of the chapter's grid, with `x` and `y` as the margin on each side (1 or more; 18 × 14 to 64 × 64 tiles in all). Units and the cursor stay out of the margin. Terrain without a preset is `plain`. New projects use it. The editor writes the 3D ground and its textures itself: each terrain has its own look, and 28 tiles of dark ground surround the map for the camera. Light, fog and shader settings come from `bmap0101`. |
 | Heights | A flat map can have [`heights`](../formats/campaign.md#chapters), painted with the **Height** tool (key 5). The tool puts whole tiles at one height and the tiles next to them become slopes. The margin goes on as the edge of the grid. A slope never stops a unit, however steep: paint the side of a hill with `cliff` to close it. The host stops if the running game has another height. Not for `bmap0101`. |
+| Scenery | A flat map can have [`props`](../formats/campaign.md#chapters), placed with the **Scenery** tool (key 6): click to place, drag to move, right-click to pick, **Turn** and **Remove** in the panel. The 21 models are a fixed list (`sceneries` in `port/editor/radiant.hpp`), copied with their textures from the player's disc when the map is built. Their tiles get a terrain of the disc that only fliers enter, and the height of the model. A piece may not cover a unit, the goal or another piece. On a slope it stands at its lowest corner. |
 | Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both River Post chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
 | Terrain | A terrain entry's optional `radiant` preset gives its painted tiles the rules of an FE10 terrain: `plain`, `paved`, `shallows`, `sand`, `bushes`, `marsh`, `deep` (deep water) or `cliff`. Only fliers enter the last two: a unit or goal placed there is refused. Tiles without a preset keep the scene's own. On `bmap0101` the 3D ground does not change. The host rebuilds `map.cmp` in memory and stops if the running game reads another terrain. |
 | Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. No new database slots. |
@@ -149,7 +150,7 @@ the next chapter's battle, enemy phase and rout. Allow a few minutes.
 
 ```sh
 cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tests
-# Add --flat before the sample for the generated map alone (about 70 s).
+# Add --flat, --hills, --chase or --props before the sample for the generated maps (about a minute each).
 build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-gfx/fe10_host orig/RFEE01/files
 "build/ci-gfx/editor/Campaign Studio.app/Contents/MacOS/Campaign Studio" --rd-smoke
 ```

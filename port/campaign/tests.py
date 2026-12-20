@@ -220,6 +220,21 @@ class ProjectTests(Project):
         self.write(MAP, chapter)
         self.check("rout requires an enemy")
 
+    def test_props(self):
+        chapter = self.read(MAP)
+        props = [{"model": "house", "x": 0, "y": 0}, {"model": "fence", "x": 1, "y": 2, "turn": 3}]
+        for good in ([], props):
+            self.write(MAP, dict(chapter, props=good))
+            self.check()
+        self.write(MAP, dict(chapter, props=props))
+        self.invalid(MAP, [
+            ("props/0/model", "House 1", "#/props/0/model"),
+            ("props/0/x", len(chapter["map"][0]), "#/props/0/x: outside map width"),
+            ("props/1/y", len(chapter["map"]), "#/props/1/y: outside map height"),
+            ("props/1/turn", 4, "#/props/1/turn: expected an integer in 0..3"),
+            ("props/1", {"model": "fence", "x": 1}, "#/props/1"),
+        ])
+
     def test_heights(self):
         chapter = self.read(MAP)
         w, h = len(chapter["map"][0]), len(chapter["map"])

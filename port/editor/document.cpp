@@ -27,11 +27,14 @@ Project blank() {
     return p;
 }
 
+static Tile far_end(const Prop& prop);
 bool can_resize(const Chapter& c, int w, int h) {
     auto fits = [=](Tile p) { return p.x < w && p.y < h; };
     if (w < 1 || h < 1 || (c.reach && !fits(c.reach->target))) return false;
     for (const auto& u : c.units)
         if (!fits(u.position)) return false;
+    for (const auto& p : c.props)
+        if (!fits(far_end(p))) return false;
     return true;
 }
 
@@ -53,8 +56,36 @@ bool set_height(Chapter& c, Tile tile, int height) {
     return true;
 }
 
+// The last tile of a prop's footprint.
+static Tile far_end(const Prop& prop) {
+    const auto* kind = rd::scenery(prop.model);
+    if (!kind) return prop.position;
+    const rd::Placed put{kind, prop.position, prop.turn};
+    return {prop.position.x + put.width() - 1, prop.position.y + put.depth() - 1};
+}
+
+int prop_at(const Chapter& c, Tile t) {
+    for (size_t i = 0; i < c.props.size(); ++i) {
+        const auto from = c.props[i].position, to = far_end(c.props[i]);
+        if (t.x >= from.x && t.y >= from.y && t.x <= to.x && t.y <= to.y) return int(i);
+    }
+    return -1;
+}
+
+bool fits(const Chapter& c, const Prop& prop, int except) {
+    const auto to = far_end(prop);
+    if (!inside(c, prop.position) || !inside(c, to)) return false;
+    for (int y = prop.position.y; y <= to.y; ++y)
+        for (int x = prop.position.x; x <= to.x; ++x) {
+            const int other = prop_at(c, {x, y});
+            if (occupant(c, {x, y}) >= 0 || (other >= 0 && other != except) || (c.reach && same(c.reach->target, {x, y})))
+                return false;
+        }
+    return true;
+}
+
 bool move_unit(Chapter& c, int index, Tile dest) {
-    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0)
+    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0 || prop_at(c, dest) >= 0)
         return false;
     c.units[index].position = dest;
     return true;

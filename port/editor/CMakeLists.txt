@@ -26,7 +26,7 @@ if(WIN32 AND NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 endif()
 
-add_library(fe10_radiant STATIC radiant.cpp compile.cpp channel.cpp formats.cpp map.cpp ground.cpp build.cpp records.cpp pack.cpp)
+add_library(fe10_radiant STATIC radiant.cpp compile.cpp channel.cpp formats.cpp map.cpp ground.cpp props.cpp build.cpp records.cpp pack.cpp)
 target_link_libraries(fe10_radiant PUBLIC fe10_campaign)
 target_include_directories(fe10_radiant PRIVATE ../include)
 add_library(fe10_editor_core STATIC document.cpp locations.cpp)

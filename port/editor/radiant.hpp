@@ -5,6 +5,7 @@
 #include "campaign.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <map>
 
 namespace fe10::editor::rd {
@@ -43,6 +44,53 @@ inline constexpr Ground grounds[]{
     {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass},        // 進入禁止, the margin
 };
 
+// A piece of scenery: its key in a project, the map of the disc that has the model, its footprint in tiles,
+// and the rules of the tiles under it, as the disc's own maps have them: a terrain closed on foot, with the
+// top of the model in hundredths of a tile. Only models without animation.
+struct Scenery {
+    const char* key;
+    const char* label;
+    const char* map;
+    const char* model;
+    int width, depth;
+    const char* terrain; // Shift-JIS
+    int top;
+};
+inline constexpr Scenery sceneries[]{
+    {"house", "House", "bmap0101", "house_day05", 3, 2, "\x96\xaf\x89\xc6", 310},                     // 民家
+    {"house-low", "Low house", "bmap0101", "house_day03", 3, 2, "\x96\xaf\x89\xc6", 140},
+    {"house-wide", "Wide house", "bmap0101", "house_day10", 4, 3, "\x96\xaf\x89\xc6", 240},
+    {"stable", "Stable", "bmap0101", "stbl_day01", 3, 2, "\x89\x58", 135},                            // 厩
+    {"stall", "Market stall", "bmap0101", "mrkt_day01", 1, 1, "\x8e\x73\x8f\xea", 85},                // 市場
+    {"stall-wide", "Wide market stall", "bmap0101", "mrkt_day02", 2, 1, "\x8e\x73\x8f\xea", 85},
+    {"tent", "Tent", "bmap0312", "tent_day01", 3, 3, "\x83\x65\x83\x93\x83\x67", 135},                // テント
+    {"watchtower", "Watchtower", "bmap0104", "whtw_day01", 1, 1, "\x8a\xc4\x8e\x8b\x93\x83", 335},    // 監視塔
+    {"well", "Well", "bmap0101", "flco_day01", 1, 1, "\x8c\xc3\x88\xe4\x8c\xcb", 100},                // 古井戸
+    {"wall", "Wall", "bmap0104", "wall_day01", 1, 1, "\x8a\x4f\x95\xc7", 100},                        // 外壁
+    {"wall-long", "Long wall", "bmap0102", "wall_day02", 2, 1, "\x8a\x4f\x95\xc7", 100},
+    {"wall-tall", "Tall wall", "bmap0102", "wall_day11", 1, 1, "\x8a\x4f\x95\xc7", 145},
+    {"fence", "Fence", "bmap0101", "fnce_day01", 1, 1, "\x8f\xac\x95\xa8", 45},                       // 小物
+    {"fence-long", "Long fence", "bmap0101", "fnce_day02", 2, 1, "\x8f\xac\x95\xa8", 45},
+    {"tree", "Tree", "bmap0104", "tree_day01", 1, 1, "\x96\xd8", 120},                                // 木
+    {"tree-tall", "Tall tree", "bmap0104", "tree_day03", 1, 1, "\x96\xd8", 120},
+    {"grove", "Grove", "bmap0104", "wood_day01", 4, 4, "\x96\xd8", 120},
+    {"barrel", "Barrel", "bmap0101", "brrl_day01", 1, 1, "\x92\x4d", 50},                             // 樽
+    {"crates", "Crates", "bmap0101", "boxx01", 3, 1, "\x8f\xac\x95\xa8", 100},
+    {"cart", "Cart", "bmap0101", "cart01", 1, 1, "\x8f\xac\x95\xa8", 45},
+    {"wagon", "Covered wagon", "bmap0101", "cbwg02", 1, 1, "\x94\x6e\x8e\xd4", 110},                  // 馬車
+};
+const Scenery* scenery(const string& key); // or nullptr
+
+struct Placed {
+    const Scenery* kind;
+    Tile tile; // top left of the footprint, on the map
+    int turn;  // quarter turns
+    int width() const { return turn%2 ? kind->depth : kind->width; }
+    int depth() const { return turn%2 ? kind->width : kind->depth; }
+};
+// Reads a file of the disc itself, never one of a mod. False when the disc has none.
+using Disc = std::function<bool(const string& path, Bytes& out)>;
+
 struct Deployment {
     string id, pid, jid;
     Tile tile;
@@ -55,6 +103,8 @@ struct Deployment {
 struct Paint {
     Tile tile;
     string name; // TerrainData, Shift-JIS
+    string above{}; // of the scenery that stands here, for the rules only
+    const string& rules() const { return above.empty() ? name : above; }
 };
 
 struct Plan {
@@ -65,6 +115,7 @@ struct Plan {
     std::vector<Paint> terrain; // on the disc scene, only tiles with a preset
     // Of the tile corners of a flat map, margin included, in tenths of a tile. Empty: level ground.
     std::vector<int> heights;
+    std::vector<Placed> props;
     // Past its edges the map goes on as at the edge.
     int height_at(int x, int y) const {
         if (heights.empty()) return 0;
@@ -88,7 +139,8 @@ string plan(const Project& project, int chapter, Plan& out);
 Files compile(const Plan& plan);
 // Rebuild the disc's map.cmp of disc_scene for plan.map, with the plan's terrain, or with a flat map.
 // Returns an error, or nothing.
-string scene(Bytes& archive, const Plan& plan);
+// `disc` gives the models of the plan's scenery.
+string scene(Bytes& archive, const Plan& plan, const Disc& disc = {});
 // An IS container from its parts. `labels` holds pairs of data offset and name offset.
 Bytes container(const Bytes& data, const Bytes& pointers, const Bytes& labels, const Bytes& names);
 // Preserve all original names, order and data. Replace or add only known labels.

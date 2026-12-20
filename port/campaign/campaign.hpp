@@ -51,6 +51,11 @@ struct Scene {
     std::string map;
     Tile origin;
 };
+struct Prop {
+    std::string model; // preset of the adapter, as for terrain
+    Tile position;     // top left tile of the footprint, once turned
+    int turn = 0;      // quarter turns
+};
 struct Chapter : Record {
     std::vector<std::vector<std::string>> map;
     std::vector<Unit> units;
@@ -60,6 +65,7 @@ struct Chapter : Record {
     std::optional<Scene> radiant{};
     std::vector<std::string> sets{}; // Format 2: flags set by the victory
     std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
+    std::vector<Prop> props{};
 };
 
 struct Project : Record {

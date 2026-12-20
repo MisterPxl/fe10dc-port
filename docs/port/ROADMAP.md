@@ -227,7 +227,7 @@ The [implementation plan](EDITOR_PLAN.md#native-map-editor) tracks the work in o
 
 - [ ] **M4.2a · Native map generation.** Build `map.bin` and its `map.cmp` archive locally, mount the result through the preview VFS and load a new, bounded flat map in `fe10_host`. Check the rendered ground, terrain, cursor and deployment against the source.
 - [~] **M4.2b · Terrain and elevation.** *(2026-12-20: works in tests on Windows x64, Rev 1; not used by a person yet, no macOS run.)* Paint surfaces, adjust heights and build cliffs, a river and a ford. Update visual geometry and tactical panels together. Verify the crossing with native movement and pathfinding.
-- [ ] **M4.2c · 3D scenery.** Browse models from the verified local installation. Place, rotate, move and delete objects with their footprints and terrain effects. Check the result after undo, save, reopen and play.
+- [~] **M4.2c · 3D scenery.** *(2026-12-20: 21 models, works in tests on Windows x64, Rev 1; no thumbnails, no macOS run.)* Browse models from the verified local installation. Place, rotate, move and delete objects with their footprints and terrain effects. Check the result after undo, save, reopen and play.
 - [ ] **M4.2d · Playtest an original map.** Build [Across the ford](../../sdk/campaigns/river-post/chapters/crossing.json) from a blank map in Campaign Studio. Play through the crossing and into The Beacon. Check victory, defeat, AI, battle and return to editing on Windows x64 and macOS ARM64.
 
 **Map milestone** — A designer can change the ford, save, reopen and play the changed route in RD without editing a binary or changing the disc extract. The River Post is the original test campaign. The imported game and its save/load checks remain a separate M4.3 deliverable.

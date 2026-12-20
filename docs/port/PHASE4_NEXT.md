@@ -137,7 +137,7 @@ Can start after step 1, next to steps 2 and 3.
 
 - [x] Terrain and height brushes, river and ford; picture and rules change together; undo (2026-12-20, [evidence](EDITOR_PLAN.md#verification-record)).
 - [ ] The same by a person, in the editor window.
-- [ ] Props from the 43 `bmap*` packs of the player's disc: place, rotate, delete, with their footprint.
+- [x] Props from the 43 `bmap*` packs of the player's disc: place, rotate, move, delete, with their footprint (2026-12-20, 21 models).
 - [ ] Across the ford rebuilt on a blank map and played.
 
 **Done when** moving the ford changes the route of the player **and** of the enemy, after save and reopen.

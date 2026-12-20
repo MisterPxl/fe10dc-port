@@ -70,7 +70,7 @@ void Studio::select_chapter(int index) {
     preview.stop();
     page = doc.current().radiant ? Page::Scene : Page::Map;
     tool = Tool::Select;
-    dragged = -1;
+    dragged = held_prop = -1;
     stroke = {-1,-1};
     cursor = {-1,-1};
     pan = {};
@@ -328,7 +328,8 @@ void Studio::footer(float w) {
         else if (page == Page::Map && !test) {
             static const char* hints[] = {"Click to inspect   ·   Drag a unit to move", "Drag to paint   ·   Right-click to sample",
                                           "Click an empty tile to place a unit", "Click the map to set the destination",
-                                          "Drag to set the height   ·   Right-click to sample"};
+                                          "Drag to set the height   ·   Right-click to sample",
+                                          "Click to place   ·   Drag a piece to move it   ·   Right-click to sample"};
             static_assert(std::size(hints) == tool_count);
             hint = hints[int(tool)];
         }

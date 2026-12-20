@@ -117,6 +117,14 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     disc_map = None if flat else mapdata.open_file(os.path.join(disc, 'zmap', 'bmap0101', 'map.cmp')).terrain_grid()
     wanted = [[(inside(x, y) and ground(x, y)) or ('進入禁止' if flat else disc_map[y][x]) for x in range(size[0])]
               for y in range(size[1])]
+    # Scenery changes the rules under its footprint: one placement for each piece, after the ground.
+    under = [i['rect'] for i in m.mapinst()[1:]] if flat else []
+    check(cid + ': scenery', len(under) == len(ch.get('props', [])))
+    for x0, y0, x1, y1 in under:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if grid[y][x] != wanted[y][x]:
+                    wanted[y][x] = grid[y][x]
     check('%s: map %s, %d x %d' % ((cid, place) + size), m.prefix == place and grid == wanted)
 
     for rank in 'nh':

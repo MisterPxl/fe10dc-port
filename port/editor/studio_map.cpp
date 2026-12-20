@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "radiant.hpp"
 
 namespace fe10::editor {
 using namespace ui;
@@ -30,7 +31,7 @@ void Studio::change_tool(Tool to) {
     doc.end_group();
     page = Page::Map;
     tool = to;
-    dragged = -1;
+    dragged = held_prop = -1;
     stroke = {-1,-1};
     if (tool == Tool::Goal) {
         width = int(doc.current().map.front().size());
@@ -62,8 +63,8 @@ void Studio::chapter_tabs(float w) {
 }
 
 void Studio::toolbar(float w) {
-    const char* labels[] = {"Select","Paint","Place","Goal","Height"};
-    constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag,Icon::Terrain};
+    const char* labels[] = {"Select","Paint","Place","Goal","Height","Scenery"};
+    constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag,Icon::Terrain,Icon::Map};
     static_assert(std::size(labels) == tool_count && std::size(icons) == tool_count);
     for (int i=0; i<tool_count; ++i) {
         if (i) SameLine(0,3);
@@ -131,6 +132,13 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
         doc.before_change();
         edit.units.push_back({unique_id(c.units,"unit"),actor,side,tile,{}});
         change_tool(Tool::Select);
+    } else if (tool == Tool::Scenery && down) {
+        held_prop = prop_at(c,tile);
+        if (held_prop >= 0) grip = {tile.x-c.props[held_prop].position.x,tile.y-c.props[held_prop].position.y};
+        else if (piece.position = tile; fits(c,piece)) {
+            doc.before_change();
+            edit.props.push_back(piece);
+        }
     } else if (tool == Tool::Goal && down) {
         if (c.reach && same(c.reach->target,tile)) return;
         doc.before_change();
@@ -193,6 +201,7 @@ void Studio::canvas() {
             hover_tile = tile;
             if (IsMouseClicked(ImGuiMouseButton_Right)) {
                 if (tool == Tool::Height) level = height_at(c,tile.x,tile.y);
+                else if (int i = tool == Tool::Scenery ? prop_at(c,tile) : -1; i >= 0) piece = c.props[i];
                 else {
                     brush = c.map[tile.y][tile.x];
                     change_tool(Tool::Paint);
@@ -211,6 +220,16 @@ void Studio::canvas() {
             move_unit(doc.current(),dragged,hover_tile);
             selected = hover_tile;
         }
+        if (held_prop >= 0 && held_prop < int(c.props.size()) && inside(c,hover_tile)) {
+            auto moved = c.props[held_prop];
+            moved.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
+            if (!same(moved.position,c.props[held_prop].position) && fits(c,moved,held_prop)) {
+                doc.before_change();
+                doc.current().props[held_prop] = moved;
+                selected = hover_tile;
+            }
+        }
+        held_prop = -1;
         if (stroke.x >= 0 || tool == Tool::Paint || tool == Tool::Height) doc.end_group();
         dragged = -1;
         stroke = {-1,-1};
@@ -247,6 +266,26 @@ void Studio::canvas() {
                 d->AddLine(pos+ImVec2(1,1),pos+ImVec2(cell-1,1),rgb(0xfaffdf,58));
             }
         }
+    }
+    auto piece_box = [&](const Prop& p, Color fill, Color edge) {
+        auto* kind = rd::scenery(p.model);
+        const rd::Placed put{kind,p.position,p.turn};
+        auto from = point(p.position);
+        auto to = from+ImVec2(float(kind ? put.width() : 1),float(kind ? put.depth() : 1))*cell;
+        d->AddRectFilled(from+ImVec2(2,2),to-ImVec2(2,2),fill,3);
+        d->AddRect(from+ImVec2(2,2),to-ImVec2(2,2),edge,3,0,1.5f);
+        if (cell >= 26) label(from+ImVec2(6,5),kind ? kind->label : p.model,text,small,to.x-from.x-10);
+    };
+    for (auto& p : c.props) piece_box(p,rgb(0x4a3a2c,215),rgb(0xc8a877));
+    if (tool == Tool::Scenery && inside(c,hover_tile)) {
+        Prop ghost = piece;
+        ghost.position = hover_tile;
+        if (held_prop >= 0 && held_prop < int(c.props.size())) {
+            ghost = c.props[held_prop];
+            ghost.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
+        }
+        if (held_prop >= 0 || prop_at(c,hover_tile) < 0)
+            piece_box(ghost,fits(c,ghost,held_prop) ? rgb(0x2f7d5b,120) : rgb(0xa03030,120),fits(c,ghost,held_prop) ? mint : red);
     }
     if (tool == Tool::Height && cell >= 26) {
         for (int y=y0; y<=y1; ++y)

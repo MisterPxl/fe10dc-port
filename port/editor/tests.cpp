@@ -5,6 +5,7 @@
 #include "bytes.hpp"
 #include "formats.hpp"
 
+#include <tuple>
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -522,6 +523,102 @@ int main() {
         float top;
         std::memcpy(&top, &bits, 4);
         CHECK(top == 21);
+    }
+    // Scenery. The made-up disc has our own ground under the name of a fence, so no disc file is needed.
+    {
+        auto yard = changed;
+        auto& c = yard.chapters[0];
+        c.heights = {{10, 10, 10, 10, 10, 10}, {10, 10, 10, 10, 10, 10}, {10, 10, 10, 10, 14, 14}, {10, 10, 10, 10, 14, 14}};
+        c.props = {{"fence-long", {0, 0}, 0}, {"fence-long", {4, 1}, 1}, {"fence", {1, 2}, 2}, {"fence-long", {2, 2}, 2}};
+        c.reach->target = {2, 1};
+        c.units[0].position = {1, 1};
+        c.units[1].position = {3, 0};
+        CHECK(rd::plan(yard, 0, flat).empty() && flat.props.size() == 4);
+        CHECK(flat.props[1].width() == 1 && flat.props[1].depth() == 2 && same(flat.props[1].tile, {11, 7}));
+        auto disc = [&](int width, bool picture) {
+            return [&, width, picture](const string& path, rd::Bytes& to) {
+                rd::Pack files = plain_pack;
+                rd::Image map = plain_image;
+                const size_t desc = map.find("bmap0101:mapdesc")->offset, head = map.find("bmap0101:mapdata")->offset;
+                map.data[head + 5] = 2; // the list runs into the next section, as no length says otherwise
+                rd::Bytes both(map.data.begin() + desc, map.data.begin() + desc + 0x24);
+                map.insert(uint32_t(desc), both);
+                for (int i = 0; i < 2; ++i) {
+                    const size_t at = desc + 0x24*i;
+                    map.data[at + 32] = uint8_t(i ? width : 1);
+                    map.data[at + 33] = 1;
+                    rd::set_be(map.data, at + 28, uint32_t(map.data.size()));
+                    for (char ch : string(i ? "fnce_day02" : "fnce_day01", 11)) map.data.push_back(uint8_t(ch));
+                }
+                for (auto& label : map.labels) if (label.name == "bmap0101:mapdesc") label.offset = uint32_t(desc);
+                const auto shape = files[1].data, node = files[0].data;
+                files = {{"texpack.tpl", files[2].data}, {"map.bin", map.write()}, {"fnce_day01.g", node}, {"fnce_day01.gs", shape},
+                         {"fnce_day02.g", node}, {"fnce_day02.gs", shape}};
+                if (!picture) files[0].data.resize(40);
+                to = rd::lz10_write(rd::pack_write(files));
+                return path == "zmap/bmap0101/map.cmp";
+            };
+        };
+        auto made = flat_disc, again = flat_disc;
+        CHECK(!rd::scene(made, flat).empty() && made == flat_disc); // no disc to take the models from
+        CHECK(!rd::scene(made, flat, disc(3, true)).empty() && !rd::scene(made, flat, disc(2, false)).empty());
+        CHECK(made == flat_disc);
+        const auto why = rd::scene(made, flat, disc(2, true));
+        CHECK(why.empty() && rd::scene(again, flat, disc(2, true)).empty() && made == again);
+        rd::Pack files;
+        rd::Image map;
+        CHECK(open_scene(made, files, map) && files.size() == 8 && files[4].name == "fnce_day02.gs");
+        // Every texture index of the copy leads to the picture it had.
+        const auto& m = map.data;
+        auto picture = [](const rd::Bytes& t, size_t i) {
+            const size_t head = rd::be(t, 12 + 8*i), data = rd::be(t, head + 8);
+            size_t size = 0;
+            for (size_t l = 0; l < t[head + 34] + 1u; ++l) size += (128 >> l)*(128 >> l)*2;
+            return rd::Bytes(t.begin() + data, t.begin() + data + size);
+        };
+        rd::Image was, now;
+        CHECK(was.read(plain_pack[1].data) && now.read(files[4].data) && was.data.size() == now.data.size());
+        const size_t ours = std::size(rd::grounds), count = unsigned_at(was.data, 0x54);
+        CHECK(count && rd::be(files[2].data, 4) == ours + count);
+        for (size_t i = 0; i < count; ++i) {
+            const size_t layer = rd::be(was.data, rd::be(was.data, 0x34) + 0x20*i + 0x14);
+            const size_t before = unsigned_at(was.data, layer + 4), after = unsigned_at(now.data, layer + 4);
+            CHECK(after >= ours && after < ours + count && picture(files[2].data, after) == picture(plain_pack[2].data, before));
+        }
+        for (size_t i = 0; i < ours; ++i) CHECK(picture(files[2].data, i) == picture(plain_pack[2].data, i));
+        auto find = [&](const char* name) { return size_t(map.find(string("bmap0101:") + name)->offset); };
+        CHECK(m[find("mapdata") + 5] == 3 && m[find("mapdata") + 7] == 5);
+        // Place, rotation, model, footprint, height: the last one leans on a slope and stands at its foot.
+        const int placed[4][8]{{7, 6, 0, 1, 7, 6, 8, 6}, {11, 8, 192, 1, 11, 7, 11, 8}, {8, 8, 128, 2, 8, 8, 8, 8}, {10, 8, 128, 1, 9, 8, 10, 8}};
+        for (int i = 0; i < 4; ++i) {
+            const size_t at = find("mapinst") + 20*(i + 1);
+            const auto& p = placed[i];
+            CHECK(m[at+1] == p[0] && m[at+2] == p[1] && m[at+3] == p[2] && m[at+7] == p[3] && m[at+16] == 64);
+            for (int k = 0; k < 4; ++k) CHECK(m[at+8+k] == p[4+k]);
+            CHECK(rd::be(m, at + 12) == 0xbf800000); // -1 tile, up
+        }
+        // The rules under it, and the ground a unit would stand on.
+        for (auto [x, y, height] : {std::tuple{7, 6, 2900}, {8, 6, 2900}, {11, 7, 2900}, {11, 8, 2900}, {9, 8, 2900}}) {
+            const size_t panel = find("uniquepanel") + 12*unsigned_at(m, find("panelindex") + 2*(y*19 + x));
+            CHECK(string(reinterpret_cast<const char*>(m.data() + rd::be(m, panel + 8))) == "\x8f\xac\x95\xa8");
+            for (int i = 0; i < 4; ++i) CHECK(half_at(m, panel + 2*i) == -height);
+            const size_t base = find("basepanel") + 12*unsigned_at(m, find("baseindex") + 2*(y*19 + x));
+            for (int i = 0; i < 4; ++i) CHECK(half_at(m, base + 2*i) == -200*flat.height_at(x + i%2, y + i/2));
+        }
+        // Refused: unknown, over the edge, on a unit, on the goal, on another piece, on a scene of the disc.
+        const auto good = c.props;
+        for (const Prop& bad : {Prop{"castle", {0, 2}, 0}, {"house", {0, 2}, 0}, {"fence-long", {4, 0}, 0}, {"fence", {1, 1}, 0},
+                                {"fence", {2, 1}, 0}, {"fence", {1, 0}, 0}}) {
+            c.props = good;
+            c.props.push_back(bad);
+            CHECK(!rd::plan(yard, 0, flat).empty() && (bad.model == "castle" || !fits(c, bad)));
+        }
+        c.props = good;
+        CHECK(prop_at(c, {4, 2}) == 1 && prop_at(c, {0, 2}) == -1 && fits(c, {"fence", {0, 2}, 0}) && !can_resize(c, 4, 3));
+        CHECK(!move_unit(c, 0, {0, 0}) && move_unit(c, 0, {0, 2}));
+        c.heights.clear();
+        c.radiant = Scene{rd::disc_scene, {15, 17}};
+        CHECK(!rd::plan(yard, 0, flat).empty());
     }
     // Nobody stands in deep water or on a cliff.
     for (auto key : {"deep", "cliff"}) {

@@ -60,7 +60,7 @@ void check_terrain() {
         int id = -1;
         for (int i = 1; i <= data->count(FE10_DATA_TERRAIN) && id < 0; ++i) {
             const char* name = nullptr;
-            if (data->string(FE10_DATA_TERRAIN, i, "name_jp", &name) == FE10_OK && cell.name == name) id = i - 1;
+            if (data->string(FE10_DATA_TERRAIN, i, "name_jp", &name) == FE10_OK && cell.rules() == name) id = i - 1;
         }
         const int live = map->terrain(cell.tile.x, cell.tile.y);
         if (id < 0 || live != id)
@@ -195,7 +195,7 @@ void mount(const char* files) {
     const string place = "zmap/" + script.map + "/map.cmp";
     auto& archive = overlay[place];
     if (!vfs::read_original(place, archive)) fail("Cannot read " + place);
-    if (auto why = scene(archive, script); !why.empty()) fail(why);
+    if (auto why = scene(archive, script, [](const string& path, Bytes& out) { return vfs::read_original(path, out); }); !why.empty()) fail(why);
     for (auto& f : overlay)
         if (!vfs::add_buffer(f.first, std::move(f.second))) fail("Cannot mount " + f.first);
     // Session mods are disabled. Register only the native service providers.

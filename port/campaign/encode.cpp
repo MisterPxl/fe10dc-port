@@ -60,6 +60,10 @@ string chapter(const Chapter& c) {
                for (size_t i = 0; i < row.size(); ++i) out += (i ? ", " : "") + to_string(row[i]);
                return out + "]";
            })) +
+           (c.props.empty() ? "" : ",\n  \"props\": " + list(c.props, [](const Prop& p) {
+               return "{\"model\": " + quote(p.model) + position(p.position) +
+                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + "}";
+           })) +
            ",\n  \"units\": " + list(c.units, [](const Unit& u) {
                // A free place has no character; only a unit that joins brings items (format 2).
                const bool items = u.deploy.empty() || u.deploy == "join" || !u.items.empty();

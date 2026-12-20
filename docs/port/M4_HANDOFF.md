@@ -1,6 +1,6 @@
 # Phase 4 handoff: step 4, the map editor
 
-State on 2026-12-20 after heights, river and ford (M4.2b), the first part of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+State on 2026-12-20 after heights (M4.2b) and scenery (M4.2c), two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
 flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
@@ -20,7 +20,8 @@ own saves. The launcher starts `fe10_host --campaign PACKAGE FILES`, which build
 **Played by hand on Windows** (2026-12-20): install, both chapters, save, quit, resume, ending. The exit of step 3 only lacks macOS ([PHASE4_NEXT.md](PHASE4_NEXT.md)).
 **A map can have heights** (2026-12-20): `heights` in the project, the **Height** tool, deep water and cliffs. The ford decides the route of both
 sides in the game.
-**Next:** props from the disc's packs (M4.2c), Across the ford rebuilt on a map of our own (M4.2d), then Campaign Studio and format 2 (it only opens format 1).
+**A map can have scenery** (2026-12-20): `props` in the project, the **Scenery** tool, 21 models taken from the player's disc.
+**Next:** Across the ford rebuilt on a map of our own (M4.2d), then Campaign Studio and format 2 (it only opens format 1).
 To open the launcher, start `fe10_host.exe` from its own folder: from the root of the checkout it finds `orig/RFEE01` and goes straight to the game.
 Campaign saves may stop being readable on a Wii, in their own profile only (decided 2026-12-19).
 Still open for the user (PHASE4_NEXT.md, section 4): who tests on macOS. `script_checks/chapter.py` writes a whole event script from nothing, for any check.
@@ -58,7 +59,7 @@ python -X utf8 -I tools/formats/mapdata.py orig/RFEE01/files/zmap/bmap0101
 
 Reference on 2026-12-19, Windows x64, Rev 1: 11 of 11 suites, both engine tests pass, `ppcheck` with no edited file.
 
-With `--flat`, `--hills` or `--chase` before the sample, the engine test plays the generated maps instead (about a minute each, they can run at the same time). An output folder as the last argument
+With `--flat`, `--hills`, `--chase` or `--props` before the sample, the engine test plays the generated maps instead (about a minute each, they can run at the same time). An output folder as the last argument
 receives the rebuilt archives, and with `--flat` pictures of the game. Keep it outside the repository: it holds
 disc data. The two engine tests can run at the same time.
 
@@ -83,6 +84,7 @@ python -X utf8 tools/formats/tests/test_writers.py
 | `port/editor/radiant.hpp`, `radiant.cpp` | `grounds`: each terrain preset, its FE10 name, colours and pattern. `plan()` checks the project and places it on the map |
 | `port/editor/map.cpp` | `scene()` rebuilds `map.cmp` in memory: `repaint()` for `bmap0101`, `flat()` for our own `map.bin` |
 | `port/editor/ground.cpp` | `ground()`: model, node and textures of a flat map |
+| `port/editor/props.cpp` | `furnish()`: models, textures and descriptors from the disc. The list is `sceneries` in `radiant.hpp` |
 | `port/editor/formats.cpp` | LZ10, pack and IS container |
 | `port/editor/host.cpp` | `mount()` puts the archive at `zmap/bmap0101/map.cmp`; `check_terrain()` compares the size and each tile with the running game |
 
@@ -106,7 +108,7 @@ A format 1 preview keeps the map path `bmap0101`: the prologue's `ChapterData` r
 
 - **Steps between tiles.** Neighbours share their corners, so the ground has no gap and the game never adds a wall. A cliff is a slope with the terrain 崖.
 - **Reachable goals.** `lay()` refuses a unit or goal in deep water or on a cliff, but does not check that a route exists: fliers need none.
-- **Props** are M4.2c. 森 and 木 are impassable on foot and wait for them.
+- **Scenery** is a fixed list. Left out: animated models, roofs that open when a unit enters (they need the roof layer), bridges.
 - **The River Post has no terrain preset.** Shallows cost 3 for Nell, so crossing costs 6 and she has 5 movement: the first
   chapter would no longer end in one turn, as the engine test plays it.
 

@@ -107,6 +107,7 @@ void Studio::map_properties() {
     int index = occupant(c,selected);
     if (tool == Tool::Goal) return chapter_properties();
     if (tool == Tool::Select && index >= 0) return unit_properties(index);
+    if (tool == Tool::Scenery) return scenery_properties();
     if (tool == Tool::Height) {
         heading("Height brush");
         wrap("Drag to put tiles at this height. The tiles next to them become slopes. Right-click a tile to pick its height.");
@@ -168,6 +169,39 @@ void Studio::map_properties() {
     if (button("edit tiles","Edit terrain list",Icon::Terrain,-1,Look::Flat)) {
         database(Table::Terrain);
     }
+}
+
+void Studio::scenery_properties() {
+    auto& c = doc.current();
+    const int index = prop_at(c,selected);
+    const bool known = index >= 0 && rd::scenery(c.props[index].model);
+    if (known) {
+        auto& prop = c.props[index];
+        heading(rd::scenery(prop.model)->label);
+        caption("Tile   "+coord(prop.position));
+        auto turned = prop;
+        turned.turn = (prop.turn+1)%4;
+        const bool room = fits(c,turned,index);
+        BeginDisabled(!room);
+        if (button("turn","Turn",Icon::Redo,-1)) { doc.before_change(); prop = turned; }
+        EndDisabled();
+        if (!room) wrap("There is no room to turn it here.",gold);
+    }
+    if (index >= 0 && button("remove scenery","Remove",Icon::Bin,-1,Look::Delete)) {
+        doc.before_change();
+        c.props.erase(c.props.begin()+index);
+    }
+    if (index >= 0) rule();
+    section("TO PLACE");
+    std::vector<Record> choices;
+    for (auto& s : rd::sceneries)
+        choices.push_back({s.key,string(s.label)+"   "+to_string(s.width)+" × "+to_string(s.depth)});
+    combo("model",piece.model,choices);
+    if (button("turn piece",("Quarter turns   "+to_string(piece.turn)).c_str(),Icon::Redo,-1)) piece.turn = (piece.turn+1)%4;
+    wrap("Click free ground to place it. Drag a piece to move it. Nobody on foot can walk through scenery.");
+    wrap("The models come from the player's own disc when the map is built.",faint);
+    if (c.radiant && c.radiant->map != rd::flat_scene)
+        wrap("This chapter uses a scene of the disc. Make a flat map in Chapter settings.",gold);
 }
 
 void Studio::unit_properties(int index) {

@@ -100,7 +100,7 @@ static int run() {
     // The footer has a line for every tool, hidden while a notice shows.
     io.DeltaTime = 5; frame();
     io.DeltaTime = 1.f/60;
-    for (auto code : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_5}) { key(code); frame(); }
+    for (auto code : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_5,ImGuiKey_6}) { key(code); frame(); }
     click(690,165); // Height
     move(486,452);
     io.AddMouseButtonEvent(0,true); frame();
@@ -109,6 +109,20 @@ static int run() {
     CHECK(p.chapters[0].heights.size() == 4 && p.chapters[0].heights[1] == std::vector<int>({10,5,5,5,5,10}));
     CHECK(p.chapters[0].heights[0] == std::vector<int>(6,10));
     click(908,32); // the whole stroke
+    CHECK(encode(p) == original && !doc.dirty());
+    // Scenery: a fence on free ground, moved, turned by the model, removed with undo.
+    click(784,165);
+    click(486,325); // a house does not fit at (1,0): the enemy stands in its way
+    CHECK(p.chapters[0].props.empty());
+    studio.choose("fence");
+    click(486,325);
+    CHECK(p.chapters[0].props.size() == 1 && p.chapters[0].props[0].model == "fence" && same(p.chapters[0].props[0].position,{1,0}));
+    move(486,325);
+    io.AddMouseButtonEvent(0,true); frame();
+    move(613,325);
+    io.AddMouseButtonEvent(0,false); frame();
+    CHECK(p.chapters[0].props.size() == 1 && same(p.chapters[0].props[0].position,{2,0}) && doc.problem.empty());
+    click(908,32); click(908,32);
     CHECK(encode(p) == original && !doc.dirty());
     key(ImGuiKey_1);
     click(102,213); // The beacon
