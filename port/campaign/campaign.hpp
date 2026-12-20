@@ -59,6 +59,7 @@ struct Chapter : Record {
     std::vector<Dialogue> events;
     std::optional<Scene> radiant{};
     std::vector<std::string> sets{}; // Format 2: flags set by the victory
+    std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
 };
 
 struct Project : Record {

@@ -41,6 +41,13 @@ string unique_id(const std::vector<T>& records, const string& base) {
 Project blank();
 Chapter blank_chapter(const Project&);
 bool can_resize(const Chapter&, int width, int height);
+// New tiles get `terrain` and the height of the old edge.
+void resize(Chapter& c, int w, int h, const string& terrain);
+// Puts a whole tile at one height, in tenths of a tile. Its neighbours share corners and become slopes.
+// The first change puts the rest of the map at `ground_level`, so that a river can go down.
+constexpr int ground_level = 10, highest = 100;
+bool set_height(Chapter& c, Tile tile, int height);
+int height_at(const Chapter& c, int x, int y); // of a corner
 bool move_unit(Chapter&, int index, Tile);
 void rename_refs(Project&, Table, const string& from, const string& to);
 struct Link { string label, path; };

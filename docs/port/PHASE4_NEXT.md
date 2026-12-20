@@ -135,7 +135,8 @@ quit and a resume, on Windows and macOS.
 
 Can start after step 1, next to steps 2 and 3.
 
-- [ ] Terrain and height brushes, river and ford; picture and rules change together; undo.
+- [x] Terrain and height brushes, river and ford; picture and rules change together; undo (2026-12-20, [evidence](EDITOR_PLAN.md#verification-record)).
+- [ ] The same by a person, in the editor window.
 - [ ] Props from the 43 `bmap*` packs of the player's disc: place, rotate, delete, with their footprint.
 - [ ] Across the ford rebuilt on a blank map and played.
 

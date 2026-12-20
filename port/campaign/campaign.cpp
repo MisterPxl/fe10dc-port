@@ -283,7 +283,7 @@ struct Catalog {
 
     void chapter(Field doc, Chapter& out) {
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant", "heights"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
@@ -297,6 +297,21 @@ struct Catalog {
             row.each([&](Field tile) { line.push_back(tile.ref(terrain, "terrain")); });
         });
         if (out.map.empty()) return doc["map"].fail("expected at least one row");
+
+        if (doc.value.find("heights")) {
+            auto heights = doc["heights"];
+            heights.each([&](Field row) {
+                if (row.value.array.size() != out.map.front().size() + 1)
+                    return row.fail("expected " + std::to_string(out.map.front().size() + 1) + " values, one more than map columns");
+                auto& line = out.heights.emplace_back();
+                row.each([&](Field h) {
+                    line.push_back(h.number());
+                    if (line.back() > 100) h.fail("expected an integer in 0..100");
+                });
+            });
+            if (out.heights.size() != out.map.size() + 1 && heights.error.empty())
+                heights.fail("expected " + std::to_string(out.map.size() + 1) + " rows, one more than map");
+        }
 
         auto position = [&](Field f) {
             Tile p{f["x"].number(), f["y"].number()};

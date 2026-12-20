@@ -16,6 +16,8 @@
 #include <cstring>
 
 extern "C" uint8_t lbl_803CAB38[]; // GameData. See bot.cpp::cursorPos.
+extern "C" uint8_t lbl_803EC898[]; // Map
+extern "C" float fn_801146A8(void* map, int8_t x, int8_t y, int corner); // base layer, in tiles, down is positive
 
 namespace fe10::editor::host {
 using namespace rd;
@@ -65,6 +67,14 @@ void check_terrain() {
             fail("Terrain at " + std::to_string(cell.tile.x) + "," + std::to_string(cell.tile.y) +
                  " is " + std::to_string(live) + " in the game instead of " + std::to_string(id) + ".");
     }
+    if (script.flat)
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (int i = 0; i < 4; ++i) {
+                    const float live = fn_801146A8(lbl_803EC898, int8_t(x), int8_t(y), i);
+                    if (std::fabs(live*10 + float(script.height_at(x + i%2, y + i/2))) > .01f)
+                        fail("The ground at " + std::to_string(x) + "," + std::to_string(y) + " has another height in the game.");
+                }
     std::fprintf(stderr, "fe10-editor: map %dx%d, %zu terrain tiles set\n", w, h, script.terrain.size());
 }
 

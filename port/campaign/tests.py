@@ -220,6 +220,26 @@ class ProjectTests(Project):
         self.write(MAP, chapter)
         self.check("rout requires an enemy")
 
+    def test_heights(self):
+        chapter = self.read(MAP)
+        w, h = len(chapter["map"][0]), len(chapter["map"])
+        level = [[0] * (w + 1) for _ in range(h + 1)]
+        rows = f"#/heights: expected {h + 1} rows"
+        self.write(MAP, dict(chapter, heights=[[10 * (x + y) % 101 for x in range(w + 1)] for y in range(h + 1)]))
+        self.check()
+        self.invalid(MAP, [
+            ("heights", [], rows),
+            ("heights", level[1:], rows),
+            ("heights", level + [level[0]], rows),
+            ("heights/1", level[1][1:], "#/heights/1: expected"),
+            ("heights/2", level[2] + [0], "#/heights/2: expected"),
+            ("heights/1/2", 100, None),
+            ("heights/1/2", 101, "#/heights/1/2: expected an integer in 0..100"),
+            ("heights/1/2", -1, "#/heights/1/2: expected an integer"),
+            ("heights/1/2", 1.5, "expected an integer literal"),
+            ("heights/1/2", "5", "#/heights/1/2: expected an integer"),
+        ])
+
     def test_target_limits(self):
         m, db, ch = map(self.read, [MANIFEST, DB, MAP])
         for extra in (0, 1):

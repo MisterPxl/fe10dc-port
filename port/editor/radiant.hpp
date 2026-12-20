@@ -3,6 +3,7 @@
 #pragma once
 
 #include "campaign.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <map>
 
@@ -26,7 +27,8 @@ struct Ground {
     const char* key;
     const char* name;
     uint8_t low[3], high[3];
-    enum Pattern { Grass, Stone, Water, Sand, Leaves, Pools } pattern;
+    enum Pattern { Grass, Stone, Water, Sand, Leaves, Pools, Rock } pattern;
+    bool closed = false; // to everyone but fliers
 };
 inline constexpr Ground grounds[]{
     {"plain", "\x95\xbd\x92\x6e", {104, 134, 72}, {176, 198, 112}, Ground::Grass},                   // 平地
@@ -35,6 +37,9 @@ inline constexpr Ground grounds[]{
     {"sand", "\x8d\xbb\x92\x6e\x82\x50", {206, 178, 124}, {248, 228, 178}, Ground::Sand},         // 砂地１
     {"bushes", "\x96\xce\x82\xdd", {48, 78, 36}, {138, 182, 82}, Ground::Leaves},                  // 茂み
     {"marsh", "\x8f\xc0", {146, 138, 80}, {92, 126, 120}, Ground::Pools},                             // 沼
+    // Not 水路, 湖 or 海: bandits cross those.
+    {"deep", "\x92\x72", {22, 62, 112}, {96, 158, 196}, Ground::Water, true},                        // 池
+    {"cliff", "\x8a\x52", {84, 74, 62}, {186, 170, 142}, Ground::Rock, true},                        // 崖
     {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass},        // 進入禁止, the margin
 };
 
@@ -58,6 +63,13 @@ struct Plan {
     int width = scene_width, height = scene_height;
     Tile margin{};    // of a flat map
     std::vector<Paint> terrain; // on the disc scene, only tiles with a preset
+    // Of the tile corners of a flat map, margin included, in tenths of a tile. Empty: level ground.
+    std::vector<int> heights;
+    // Past its edges the map goes on as at the edge.
+    int height_at(int x, int y) const {
+        if (heights.empty()) return 0;
+        return heights[size_t(std::clamp(y, 0, height))*(width + 1) + std::clamp(x, 0, width)];
+    }
     std::vector<Deployment> units;
     std::optional<Tile> goal;
     Messages common, dialogue;

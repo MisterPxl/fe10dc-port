@@ -204,7 +204,7 @@ void Studio::shortcuts() {
     if (IsKeyPressed(ImGuiKey_Escape,false)) { page = Page::Map; change_tool(Tool::Select); }
     if (page == Page::Scene && !GetIO().KeyMods) game_keys();
     if (page == Page::Map && !GetIO().KeyMods) {
-        for (int i=0; i<4; ++i)
+        for (int i=0; i<tool_count; ++i)
             if (IsKeyPressed(ImGuiKey(ImGuiKey_1+i),false)) change_tool(Tool(i));
         map_keys();
     }
@@ -327,7 +327,9 @@ void Studio::footer(float w) {
         if (notice_until > GetTime() && !notice.empty()) hint = notice;
         else if (page == Page::Map && !test) {
             static const char* hints[] = {"Click to inspect   ·   Drag a unit to move", "Drag to paint   ·   Right-click to sample",
-                                          "Click an empty tile to place a unit", "Click the map to set the destination"};
+                                          "Click an empty tile to place a unit", "Click the map to set the destination",
+                                          "Drag to set the height   ·   Right-click to sample"};
+            static_assert(std::size(hints) == tool_count);
             hint = hints[int(tool)];
         }
         label({202,y+9},hint,muted,nullptr,w-458);
@@ -371,7 +373,7 @@ void Studio::draw() {
     workspace();
     EndChild();
     absolute(w-right,head);
-    PushID(test ? -1 : int(page)*4+int(tool));
+    PushID(test ? -1 : int(page)*tool_count+int(tool));
     BeginChild("inspector",{right,body},padded);
     inspector();
     EndChild();

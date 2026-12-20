@@ -133,7 +133,16 @@ Flags @0x14:
 - Runtime: `fn_80137BC8` copies the panel corners to grid+0x15422 ("top" heights) and the
   base corners to grid+0x1D42C. It then marks planar tiles (both triangle normals
   within 0.999..1.001) in the bit set grid+0x2542C. Planar tiles are interpolated as one plane,
-  other tiles as two triangles (`fn_801142F0`). **[C]**
+  other tiles as four triangles around the tile centre, whose height is the mean of the corners
+  (`fn_8011843C`, `fn_801142F0`). **[C]**
+- **Heights and movement.** `fn_80113C74` compares the two corners each pair of neighbours has on its common edge, in the main
+  layer (roof included). A difference of 0.2 tile (400 raw) or more closes that edge to movement and to the range fill.
+  The slope inside a tile never blocks or costs anything. A cliff of the disc (崖) is a slope without a step: its terrain closes it,
+  not its height. **[C]**; the slope was also seen in play (a bandit walked down 1.5 tiles in one tile).
+- **Terrain closed on foot.** The last 23 bytes of the parameter block are costs by movement type. 水路, 湖, 海 are closed to most units but
+  cost 2 for type 13, which bandits have: one crossed 水路 in play. 池, 崖, 岩, 堀 are open to type 10 (fliers) only. **[V]** for 池 and 水路
+- **Height in combat.** From 0.5 tile of difference (`fn_8002ABE0`, `fn_8002F220`), the higher side gets a bonus. Size and exact conditions
+  were only read in the code, not checked in play. **[G]**
 
 ### 2.3 Layers: main / base / roof
 

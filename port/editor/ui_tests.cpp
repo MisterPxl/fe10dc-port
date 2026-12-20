@@ -97,6 +97,20 @@ static int run() {
     click(486,452);
     CHECK(same(p.chapters[0].reach->target,{1,1}));
     click(908,32);
+    // The footer has a line for every tool, hidden while a notice shows.
+    io.DeltaTime = 5; frame();
+    io.DeltaTime = 1.f/60;
+    for (auto code : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_5}) { key(code); frame(); }
+    click(690,165); // Height
+    move(486,452);
+    io.AddMouseButtonEvent(0,true); frame();
+    move(739,452);
+    io.AddMouseButtonEvent(0,false); frame();
+    CHECK(p.chapters[0].heights.size() == 4 && p.chapters[0].heights[1] == std::vector<int>({10,5,5,5,5,10}));
+    CHECK(p.chapters[0].heights[0] == std::vector<int>(6,10));
+    click(908,32); // the whole stroke
+    CHECK(encode(p) == original && !doc.dirty());
+    key(ImGuiKey_1);
     click(102,213); // The beacon
     CHECK(doc.chapter == 1);
     click(888,104); // Dialogue

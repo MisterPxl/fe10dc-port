@@ -89,6 +89,29 @@ int main() {
     next->army.pop_back();
     next->chapters[1].units[1].items.push_back("lamp"); // never drop a field silently
     CHECK(!files.save(*next).empty());
+    next->chapters[1].units[1].items.pop_back();
+    // Heights come back exactly in both formats, and a grid of the wrong size is refused.
+    for (auto* source : {&*project, &*next}) {
+        auto& chapter = source->chapters[0];
+        const auto before = fe10::campaign::encode(*source).at("chapters/" + chapter.id + ".json");
+        CHECK(before.find("heights") == std::string::npos);
+        chapter.heights.assign(chapter.map.size() + 1, std::vector<int>(chapter.map[0].size() + 1));
+        chapter.heights[1][2] = 100;
+        const auto docs = fe10::campaign::encode(*source);
+        CHECK(docs.at("chapters/" + chapter.id + ".json").find("\"heights\": [\n    [0, 0") != std::string::npos);
+        fs::remove_all(copy);
+        fs::copy(source == &*project ? "." : "../river-post-2", copy, fs::copy_options::recursive);
+        for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
+        auto again = fe10::campaign::load(copy, error);
+        CHECK(again && error.empty() && again->chapters[0].heights == chapter.heights);
+        CHECK(fe10::campaign::encode(*again) == docs);
+        CHECK(fe10::campaign::validate(*source, copy).empty());
+        chapter.heights[0].pop_back();
+        CHECK(!fe10::campaign::validate(*source, copy).empty());
+        chapter.heights[0].push_back(101);
+        CHECK(!fe10::campaign::validate(*source, copy).empty());
+        chapter.heights.clear();
+    }
     fs::remove_all(copy);
     return 0;
 }

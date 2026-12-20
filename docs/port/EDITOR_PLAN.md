@@ -320,6 +320,25 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Heights, river and ford (M4.2b), Windows x64, RFEE01 Rev 1, 2026-12-20
+
+Format: `heights`, optional, in formats 1 and 2. Terrain presets `deep` (池) and `cliff` (崖). **Height** tool in Campaign Studio.
+
+- Compiles and unit tests: the 11 graphics suites and the 5 of `port/campaign` pass. The tests decode the panels, the base layer and the ground
+  model on their own, and compare each corner, centre and light direction with the project. The UI test paints a height stroke and undoes it.
+- In the game, `fe10_editor_engine_tests --hills`: a river in its bed, a ford, a hill with a cliff. The host compares the base height of every
+  corner and the terrain of every tile with the running game. With the ford in row 6, Nell reaches the goal across the river. With the ford in
+  row 11 and the same buttons, she stays where she was.
+- `--chase`: the bandit comes down the hill and crosses at the ford, in row 2 and in row 11 (11,2 → 10,5 → 10,9 → 9,11).
+- Seen on pictures of the game: slopes, water in its bed, cliff, and the tile grid lying on the ground.
+- `--flat`, the normal engine test and `script_checks/campaign/check.sh` still pass.
+
+A first version used 水路 for `deep`: a bandit walked through it and the test did not notice. The terrain was changed and the test now counts
+the enemy's movement.
+
+Not run: a person using the Height tool, a format 2 campaign with heights, The River Post rebuilt with a river, macOS. The tool does not warn
+when a river cuts every route to the goal.
+
 ### Windows x64, RFEE01 Rev 1, 2026-12-19
 
 After the merge of `feature/modding` (`d23acde2`) into `feature/editor`, LLVM-MinGW build:

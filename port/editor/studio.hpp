@@ -23,7 +23,8 @@ public:
 
 private:
     enum class Page { Scene, Map, Dialogue, Database, Project };
-    enum class Tool { Select, Paint, Place, Goal };
+    enum class Tool { Select, Paint, Place, Goal, Height };
+    static constexpr int tool_count = int(Tool::Height)+1; // every table indexed by Tool asserts it
     enum class Action { New, Example, Open, Exit };
     enum class Dialog { None, Discard, Rename, Remove, Error, Checks, Help };
     enum class Id { Chapter, Unit, Database, Project };
@@ -41,7 +42,7 @@ private:
     Id id_kind{};
     string draft, error, replacement, notice, filter;
     double notice_until = 0;
-    int record = 0, line = 0, width = 0, height = 0;
+    int record = 0, line = 0, width = 0, height = 0, level = 5;
     string brush, actor, side = "enemy";
     Tile selected{}, hover_tile{-1,-1}, stroke{-1,-1}, cursor{-1,-1};
     int dragged = -1;

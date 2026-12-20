@@ -107,6 +107,26 @@ void Studio::map_properties() {
     int index = occupant(c,selected);
     if (tool == Tool::Goal) return chapter_properties();
     if (tool == Tool::Select && index >= 0) return unit_properties(index);
+    if (tool == Tool::Height) {
+        heading("Height brush");
+        wrap("Drag to put tiles at this height. The tiles next to them become slopes. Right-click a tile to pick its height.");
+        gap();
+        caption("Height, in tenths of a tile");
+        SetNextItemWidth(-1);
+        InputInt("##level",&level,5,10); // the brush, not the project: no undo
+        level = std::clamp(level,0,highest);
+        wrap("Level ground is at "+to_string(ground_level)+". Use less for a river bed, up to "+to_string(highest)+" for a cliff.",faint);
+        rule();
+        if (c.radiant && c.radiant->map != rd::flat_scene)
+            wrap("This chapter uses a scene of the disc, which keeps its own heights. Make a flat map in Chapter settings.",gold);
+        BeginDisabled(c.heights.empty());
+        if (button("level","Level the map",Icon::Grid,-1,Look::Normal,"Remove all heights in this chapter")) {
+            doc.before_change();
+            c.heights.clear();
+        }
+        EndDisabled();
+        return;
+    }
     if (tool == Tool::Place) {
         heading("Place a unit");
         card(p.characters[find_id(p.characters,actor)],side,p);
@@ -138,7 +158,7 @@ void Studio::map_properties() {
         PopID();
     }
     rule();
-    wrap("RD uses the rules of a terrain's preset. The 3D scene keeps its look.",faint);
+    wrap("RD uses the rules of a terrain's preset. A flat map also takes its look.",faint);
     if (paint) {
         if (button("fill","Fill map",Icon::Grid,-1,Look::Normal,"Replace all terrain in this chapter")) {
             doc.before_change();
@@ -277,8 +297,7 @@ void Studio::chapter_properties() {
     BeginDisabled(!allowed || (width == int(c.map.front().size()) && height == int(c.map.size())));
     if (button("resize","Resize map",Icon::Grid,-1)) {
         doc.before_change();
-        c.map.resize(height);
-        for (auto& row : c.map) row.resize(width,brush);
+        resize(c,width,height,brush);
         if (!inside(c,selected)) selected = c.units.front().position;
         zoom = 1; pan = {};
     }
@@ -476,8 +495,9 @@ void Studio::database_properties() {
         edit("Display name",p.terrain[record].name);
         reference("RD terrain",p.terrain[record].radiant,
                   {{"","Keep the scene's"},{"plain","Plain"},{"paved","Paved ground"},{"shallows","Shallows"},
-                   {"sand","Sand"},{"bushes","Bushes"},{"marsh","Marsh"}});
-        wrap("The preset supplies the native movement costs and bonuses. The 3D scene keeps its look.",faint);
+                   {"sand","Sand"},{"bushes","Bushes"},{"marsh","Marsh"},
+                   {"deep","Deep water · closed on foot"},{"cliff","Cliff · closed on foot"}});
+        wrap("The preset supplies the native movement costs and bonuses. A flat map also takes its look.",faint);
         break;
     }
     rule();

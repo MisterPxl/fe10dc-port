@@ -79,16 +79,14 @@ static Project field(const Project& sample) {
     return p;
 }
 
-static int run_flat(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
-    Session game(host,files);
-    std::string error;
-    const auto source = load(sample,error);
-    if (!source) return 1;
-    const auto flat = field(*source);
-    if (rebuild(*source,flat,files,out,"flat.cmp")) return 1;
-    auto deadline = SDL_GetTicks()+180000;
-    std::vector<uint8_t> last;
-    auto wait_for = [&](auto condition) {
+// One game session, driven by frames.
+struct Play {
+    Session game;
+    fs::path out;
+    uint64_t deadline = SDL_GetTicks()+180000;
+    std::vector<uint8_t> last{};
+
+    template<class Condition> bool wait_for(Condition condition) {
         do {
             game.update([&](const rd::Frame& f, const uint8_t* pixels) -> uint64_t {
                 last.assign(pixels,pixels+size_t(f.width)*f.height*4);
@@ -98,19 +96,34 @@ static int run_flat(const fs::path& sample, const fs::path& host, const fs::path
             if (SDL_GetTicks() > deadline || !game.error.empty()) return false;
         } while (!condition());
         return true;
-    };
-    auto picture = [&](const char* name) { // PPM, next to the maps
+    }
+    void picture(const string& name) { // PPM, next to the maps
         if (out.empty()) return;
         std::ofstream file(out / name,std::ios::binary);
         file << "P6 " << game.frame.width << ' ' << game.frame.height << " 255\n";
         for (size_t i = 0; i+3 < last.size(); i += 4) file.write(reinterpret_cast<const char*>(&last[i]),3);
-    };
-    auto settle = [&](unsigned frames) {
+    }
+    bool settle(unsigned frames) {
         auto from = game.frame.number;
         return wait_for([&]{ return game.frame.number >= from+frames; });
-    };
+    }
+    bool tap(uint32_t button, unsigned pause) {
+        const auto from = game.frame.number;
+        game.input(0,button);
+        return wait_for([&]{ return game.frame.number >= from+pause || game.state == Preview::Victory; });
+    }
+};
+
+static int run_flat(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    const auto flat = field(*source);
+    if (rebuild(*source,flat,files,out,"flat.cmp")) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
     game.start(flat,0,false);
-    CHECK(wait_for([&]{ return game.state == Preview::Live; }) && settle(300)); // the turn banner
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300)); // the turn banner
     CHECK(game.frame.map_width == 18 && game.frame.map_height == 14);
     CHECK(game.frame.units[0].x == 1 && game.frame.units[0].y == 1);
     CHECK(game.frame.units[1].x == 16 && game.frame.units[1].y == 1);
@@ -124,35 +137,30 @@ static int run_flat(const fs::path& sample, const fs::path& host, const fs::path
             CHECK(game.frame.terrain[x+64*y] == want);
         }
     }
-    picture("start.ppm");
+    play.picture("start.ppm");
     // Push the cursor against each edge for longer than the field is wide.
     struct { uint32_t button; const char* name; int x, y; } const way[]{
         {rd::Right,"east.ppm",16,1},{rd::Down,"south.ppm",16,12},{rd::Left,"west.ppm",1,12},{rd::Up,"north.ppm",1,1}};
     for (auto& [button,name,x,y] : way) {
         const auto from = game.frame.number;
         game.input(button,0);
-        CHECK(wait_for([&]{ return game.frame.number >= from+240; }));
+        CHECK(play.wait_for([&]{ return game.frame.number >= from+240; }));
         game.input(0,0);
-        CHECK(settle(90));
+        CHECK(play.settle(90));
         CHECK(game.frame.x == x && game.frame.y == y);
-        picture(name);
+        play.picture(name);
     }
 
-    auto tap = [&](uint32_t button, unsigned pause) {
-        const auto from = game.frame.number;
-        game.input(0,button);
-        return wait_for([&]{ return game.frame.number >= from+pause || game.state == Preview::Victory; });
-    };
     // Wait in place. Two enemies cross the field, the third one fights.
-    CHECK(tap(rd::Confirm,64) && tap(rd::Confirm,130) && tap(rd::Down,35) && tap(rd::Confirm,30));
-    CHECK(wait_for([&]{ return game.frame.phase == 1; }) && settle(420));
-    picture("enemy.ppm");
-    CHECK(wait_for([&]{ return game.frame.turn == 2 && game.frame.phase == 0; }));
+    CHECK(play.tap(rd::Confirm,64) && play.tap(rd::Confirm,130) && play.tap(rd::Down,35) && play.tap(rd::Confirm,30));
+    CHECK(play.wait_for([&]{ return game.frame.phase == 1; }) && play.settle(420));
+    play.picture("enemy.ppm");
+    CHECK(play.wait_for([&]{ return game.frame.turn == 2 && game.frame.phase == 0; }));
     std::fprintf(stderr,"after the fight: nell %d hp, near %d hp\n",game.frame.units[0].hp,game.frame.units[3].hp);
     CHECK(game.frame.units[0].hp < 18 || game.frame.units[3].hp < 8);
     CHECK(game.frame.units[1].x < 16 && game.frame.units[2].y < 12 && game.frame.units[2].hp > 0);
-    CHECK(settle(60));
-    picture("turn2.ppm");
+    CHECK(play.settle(60));
+    play.picture("turn2.ppm");
 
     // The largest map. Walk into its far corner: the goal ends the chapter there and nowhere else.
     auto large = flat;
@@ -163,25 +171,118 @@ static int run_flat(const fs::path& sample, const fs::path& host, const fs::path
     c.units.pop_back();
     c.reach->target = {61,61};
     game.start(large,0,false);
-    CHECK(wait_for([&]{ return game.state == Preview::Live; }) && settle(300));
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
     CHECK(game.frame.map_width == 64 && game.frame.map_height == 64);
     CHECK(game.frame.x == 59 && game.frame.y == 62);
     CHECK(game.frame.terrain[62+64*62] == 21 && game.frame.terrain[61+64*62] == 1 && game.frame.terrain[63+64*63] == 167);
-    CHECK(tap(rd::Confirm,64));
-    for (int i = 0; i < 3; ++i) CHECK(tap(rd::Right,20));
+    CHECK(play.tap(rd::Confirm,64));
+    for (int i = 0; i < 3; ++i) CHECK(play.tap(rd::Right,20));
     CHECK(game.frame.x == 62 && game.state == Preview::Live);
-    picture("large.ppm");
-    CHECK(tap(rd::Confirm,130) && tap(rd::Down,35)); // walk, Items -> Wait
+    play.picture("large.ppm");
+    CHECK(play.tap(rd::Confirm,130) && play.tap(rd::Down,35)); // walk, Items -> Wait
     CHECK(game.state == Preview::Live);
-    CHECK(tap(rd::Confirm,600) && game.state == Preview::Victory);
+    CHECK(play.tap(rd::Confirm,600) && game.state == Preview::Victory);
 
     // A new project is playable as it is.
     game.start(blank(),0,false);
-    CHECK(wait_for([&]{ return game.state == Preview::Live; }) && settle(30));
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(30));
     CHECK(game.frame.map_width == 18 && game.frame.map_height == 14 && game.frame.units[0].x == 6);
-    picture("blank.ppm");
+    play.picture("blank.ppm");
     game.stop();
     std::puts("Flat map passed.");
+    return 0;
+}
+
+// A river in its bed, a cliff and a hill. The ford sits in `row`.
+static Project valley(const Project& sample, int row) {
+    auto p = sample;
+    p.terrain[0].radiant = "plain";
+    p.terrain[1].radiant = "shallows";
+    p.terrain[2].radiant = "paved";
+    p.terrain.push_back({{"river","River"},"deep"});
+    p.terrain.push_back({{"cliff","Cliff"},"cliff"});
+    auto& c = p.chapters[0];
+    c.heights.clear();
+    c.map.assign(12,std::vector<string>(16,"bank"));
+    for (int y = 0; y < 12; ++y) {
+        c.map[y][8] = y == row ? "ford" : "river";
+        set_height(c,{8,y},y == row ? 7 : 4);
+    }
+    for (int x = 11; x < 15; ++x) { // a hill with a cliff to the south, higher than 0.2 tiles a step
+        set_height(c,{x,2},25);
+        set_height(c,{x,3},25);
+        c.map[4][x] = "cliff";
+    }
+    c.radiant = Scene{rd::flat_scene,{1,1}};
+    c.units.resize(2);
+    c.units[0].position = {6,5};
+    c.units[1].position = {12,3}; // on the hill
+    c.reach->target = {9,5};      // 5 movement through a ford in row 5: 1 + 3 + 1
+    return p;
+}
+
+// The ford decides how far the player goes. Nothing else differs between the two maps.
+static int run_hills(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    auto walk = [&] { // three tiles east, across row 5, then Wait
+        bool ok = play.tap(rd::Confirm,64);
+        for (int i = 0; i < 3; ++i) ok = ok && play.tap(rd::Right,20);
+        return ok && play.tap(rd::Confirm,150) && play.tap(rd::Down,35) && play.tap(rd::Confirm,400);
+    };
+    const auto near = valley(*source,5), far = valley(*source,10);
+    if (rebuild(*source,near,files,out,"valley.cmp")) return 1;
+    game.start(near,0,false);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    CHECK(game.frame.terrain[9+64*6] == 55 && game.frame.terrain[9+64*5] == 95 && game.frame.terrain[12+64*5] == 80);
+    play.picture("valley.ppm");
+    CHECK(walk() && game.state == Preview::Victory);
+
+    game.start(far,0,false);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    CHECK(game.frame.terrain[9+64*6] == 95 && game.frame.terrain[9+64*11] == 55);
+    CHECK(walk() && game.state == Preview::Live && game.frame.units[0].x == 7 && game.frame.units[0].y == 6);
+    std::puts("Valley passed. The ford sets the reach of the player.");
+    return 0;
+}
+
+// The enemy comes down the hill and crosses at the ford, wherever it is.
+static int run_chase(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    for (int row : {1,10}) {
+        auto chase = valley(*source,row);
+        chase.chapters[0].units[0].position = {3,row};
+        chase.chapters[0].reach->target = {0,11};
+        game.start(chase,0,false);
+        CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+        bool seen = false;
+        auto before = game.frame.units[1];
+        for (int turn = 1; turn < 9 && !seen; ++turn) {
+            CHECK(play.tap(rd::Confirm,64) && play.tap(rd::Confirm,130) && play.tap(rd::Down,35) && play.tap(rd::Confirm,30));
+            CHECK(play.wait_for([&]{ return game.frame.turn == turn+1 && game.frame.phase == 0; }));
+            const auto& u = game.frame.units[1];
+            std::fprintf(stderr,"ford %d, turn %d: the enemy is at %d,%d\n",row+1,turn+1,u.x,u.y);
+            CHECK(u.x != 9 || u.y == row+1);
+            seen = u.x <= 9; // in the ford or past it
+            // It has 4 movement and pays 2 in the ford: too few to cross anywhere else in the same turn.
+            if (u.x < 9) {
+                const int there = before.x == 9 ? 0 : std::abs(before.x-10)+std::abs(before.y-row-1)+2;
+                CHECK(there+1+std::abs(8-u.x)+std::abs(u.y-row-1) <= 4);
+            }
+            before = u;
+            CHECK(play.settle(120));
+            if (turn == 2) play.picture("chase"+std::to_string(row)+".ppm");
+        }
+        CHECK(seen);
+    }
+    std::puts("Chase passed. The ford sets the route of the enemy.");
     return 0;
 }
 
@@ -303,9 +404,11 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
 
 int main(int argc, char** argv) {
     const bool flat = argc > 1 && std::string(argv[1]) == "--flat"; // the generated map alone, about 30 s
-    if (flat) { ++argv; --argc; }
+    const bool hills = argc > 1 && std::string(argv[1]) == "--hills"; // heights, a river and its ford
+    const bool chase = argc > 1 && std::string(argv[1]) == "--chase"; // the enemy on the same map
+    if (flat || hills || chase) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -319,7 +422,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

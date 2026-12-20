@@ -35,6 +35,24 @@ bool can_resize(const Chapter& c, int w, int h) {
     return true;
 }
 
+void resize(Chapter& c, int w, int h, const string& terrain) {
+    c.map.resize(h);
+    for (auto& row : c.map) row.resize(w, terrain);
+    if (c.heights.empty()) return;
+    c.heights.resize(h + 1, std::vector<int>(c.heights.back()));
+    for (auto& row : c.heights) row.resize(w + 1, int(row.back()));
+}
+
+int height_at(const Chapter& c, int x, int y) { return c.heights.empty() ? ground_level : c.heights[y][x]; }
+
+bool set_height(Chapter& c, Tile tile, int height) {
+    if (!inside(c, tile) || height < 0 || height > highest) return false;
+    if (c.heights.empty()) c.heights.assign(c.map.size() + 1, std::vector<int>(c.map.front().size() + 1, ground_level));
+    for (int y = tile.y; y <= tile.y + 1; ++y)
+        for (int x = tile.x; x <= tile.x + 1; ++x) c.heights[y][x] = height;
+    return true;
+}
+
 bool move_unit(Chapter& c, int index, Tile dest) {
     if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0)
         return false;

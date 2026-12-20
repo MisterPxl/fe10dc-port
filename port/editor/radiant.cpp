@@ -77,6 +77,13 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
     } else if (origin.x < 0 || origin.y < 0 || c.map.empty() ||
         size_t(origin.x) + c.map.front().size() > scene_width || size_t(origin.y) + c.map.size() > scene_height)
         return "The chapter footprint must fit in the 32 x 30 scene. Check its origin.";
+    if (!c.heights.empty()) {
+        if (!out.flat) return "Only a map of our own has heights. Choose a flat map in Chapter settings.";
+        const int rows = int(c.map.size()), columns = int(c.map.front().size());
+        for (int y = 0; y <= out.height; ++y) // the margin goes on as the edge
+            for (int x = 0; x <= out.width; ++x)
+                out.heights.push_back(c.heights[std::clamp(y - origin.y, 0, rows)][std::clamp(x - origin.x, 0, columns)]);
+    }
     auto absolute = [&](Tile pos) { return Tile{pos.x + origin.x, pos.y + origin.y}; };
     for (size_t y = 0; y < c.map.size(); ++y) {
         for (size_t x = 0; x < c.map[y].size(); ++x) {
@@ -87,6 +94,11 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
             auto preset = std::find_if(std::begin(grounds), std::end(grounds),
                                        [&](auto& e) { return (t.radiant.empty() ? "plain" : t.radiant) == e.key; });
             if (preset == std::end(grounds)) return "Choose an RD preset for " + t.name + " in Terrain.";
+            if (preset->closed) {
+                if (occupant(c, {int(x), int(y)}) >= 0 || (c.reach && same(c.reach->target, {int(x), int(y)})))
+                    return "Move the unit or the goal at " + std::to_string(x) + ", " + std::to_string(y) +
+                           ": nobody can stand on " + t.name + ".";
+            }
             out.terrain.push_back({absolute({int(x), int(y)}), preset->name});
         }
     }

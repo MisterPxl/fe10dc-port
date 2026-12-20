@@ -1,4 +1,4 @@
-// The ground of a flat map, written from nothing: a model with one mesh per terrain, its one-node
+// The ground of a map of our own, written from nothing: a model with one mesh per terrain, its one-node
 // scene and its textures. All pictures are computed here, none comes from the disc.
 // Layouts: docs/formats/graphics.md 2 to 4. Independent checks: tools/formats/{gmodel,tpl}.py.
 #include "radiant.hpp"
@@ -6,13 +6,14 @@
 #include "formats.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 
 namespace fe10::editor::rd {
 namespace {
 constexpr int side = 128;     // a texture covers 2 x 2 tiles
 constexpr int tile_units = 5; // model units
-constexpr int pos_bits = 5;   // up to 1024 units, about 204 tiles
+constexpr int pos_bits = 5;   // see vertex(): up to 1024 units, about 204 tiles
 
 void half(Bytes& b, int n) {
     b.push_back(uint8_t(n >> 8));
@@ -67,6 +68,10 @@ int shade(Ground::Pattern pattern, int x, int y) {
             }
         }
         return (best*3 + rough)/4;
+    }
+    case Ground::Rock: { // uneven layers, across the slope or along it
+        const int layer = (y*8 + noise(x,y,32,17)/2 + noise(x,y,16,18)/4)%256;
+        return (std::abs(layer - 128) + noise(x,y,8,19) + hash(x,y,20)/3)*255/468;
     }
     case Ground::Pools: {
         const int wet = (noise(x,y,32,14)*2 + noise(x,y,16,15))/3;
@@ -136,31 +141,88 @@ Bytes node() {
     return b;
 }
 
+struct Normal { int64_t x, y, z; };
+int64_t dot(const Normal& a, const Normal& b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+
 class Mesh {
+    const Plan& plan;
     std::map<std::pair<int, int>, int> points;
-    Bytes positions;
+    std::map<std::array<int, 3>, int> facing{{{0, 64, 0}, 0}};
+    Bytes positions, normals{0, 64, 0}; // the first one is straight up
+
+    int at(int x, int y) const { return plan.height_at(x - apron, y - apron); } // tenths of a tile
+    // The mean slope of a tile.
+    Normal slope(int x, int y) const {
+        const int a = at(x, y), b = at(x+1, y), c = at(x, y+1), d = at(x+1, y+1);
+        return {a + c - b - d, 20, a + b - c - d};
+    }
+    // Light runs smoothly over a hill and breaks at an edge: a corner only counts the tiles around it
+    // that lean less than about 40 degrees from this one. Integers only, as for the pictures.
+    int lean(int x, int y, int i, int j) {
+        const Normal own = slope(x, y);
+        Normal sum{};
+        for (int v = y + j - 1; v <= y + j; ++v)
+            for (int u = x + i - 1; u <= x + i; ++u) {
+                const Normal n = slope(u, v);
+                const int64_t d = dot(own, n);
+                if (d > 0 && d*d*10 >= dot(own, own)*dot(n, n)*6) sum = {sum.x + n.x, sum.y + n.y, sum.z + n.z};
+            }
+        return facing_index(sum);
+    }
+    int facing_index(const Normal& sum) {
+        int64_t length = 1;
+        while (length*length < dot(sum, sum)) ++length;
+        auto part = [&](int64_t n) { return int((n*64 + (n < 0 ? -length : length)/2)/length); };
+        const std::array unit{part(sum.x), part(sum.y), part(sum.z)};
+        auto [it, fresh] = facing.try_emplace(unit, int(facing.size()));
+        if (fresh) for (int n : unit) normals.push_back(uint8_t(n));
+        return it->second;
+    }
+    // At a half tile, at a height in fortieths of a tile.
+    void vertex(Bytes& b, std::pair<int, int> spot, int height, int normal, int coord) {
+        auto [it, fresh] = points.try_emplace(spot, int(points.size()));
+        if (fresh) for (int n : {spot.first*tile_units*16, height*tile_units*32/40, spot.second*tile_units*16}) half(positions, n);
+        half(b, it->second);
+        half(b, normal);
+        half(b, coord);
+    }
 public:
+    explicit Mesh(const Plan& plan) : plan(plan) {}
     std::vector<Bytes> lists = std::vector<Bytes>(std::size(grounds)); // display list of each terrain
 
-    // Level rectangle in tiles, up to 4 x 4 so that the texture coordinates stay in -1 to 1.5.
+    // Rectangle in tiles, up to 4 x 4 so that the texture coordinates stay in -1 to 1.5.
     void add(size_t kind, int x, int y, int w, int h) {
+        bool level = true;
+        for (int j = -1; j <= h + 1; ++j) // with the corners around it, for the light
+            for (int i = -1; i <= w + 1; ++i) level &= at(x + i, y + j) == at(x, y);
+        if (!level && (w > 1 || h > 1)) {
+            for (int j = 0; j < h; ++j)
+                for (int i = 0; i < w; ++i) add(kind, x + i, y + j, 1, 1);
+            return;
+        }
         auto& b = lists[kind];
-        b.push_back(0x98); // triangle strip
-        half(b, 4);
-        for (auto [i, j] : {std::pair{0, 0}, {0, 1}, {1, 0}, {1, 1}}) {
-            const std::pair at{x + i*w, y + j*h};
-            auto [it, fresh] = points.try_emplace(at, int(points.size()));
-            if (fresh) for (int n : {at.first, 0, at.second}) half(positions, (n*tile_units) << pos_bits);
-            half(b, it->second);
-            half(b, 0); // the one normal
-            half(b, ((y&1) + j*h)*6 + (x&1) + i*w);
+        auto corner = [&](int i, int j) {
+            const int px = x + i*w, py = y + j*h;
+            vertex(b, {2*px, 2*py}, at(px, py)*4, level ? 0 : lean(x, y, i, j), ((y&1) + j*h)*6 + (x&1) + i*w);
+        };
+        const int sum = at(x, y) + at(x + w, y) + at(x, y + h) + at(x + w, y + h);
+        if (at(x, y) + at(x + w, y + h) == at(x + w, y) + at(x, y + h)) { // a plane
+            b.push_back(0x98); // triangle strip
+            half(b, 4);
+            for (auto [i, j] : {std::pair{0, 0}, {0, 1}, {1, 0}, {1, 1}}) corner(i, j);
+        } else { // four triangles around the centre, as the game does for units and tile marks
+            b.push_back(0xa0); // triangle fan
+            half(b, 6);
+            vertex(b, {2*x + 1, 2*y + 1}, sum, facing_index(slope(x, y)), 36 + (y&1)*2 + (x&1));
+            for (auto [i, j] : {std::pair{0, 0}, {0, 1}, {1, 1}, {1, 0}, {0, 0}}) corner(i, j);
         }
     }
     size_t size() const { return points.size(); }
     const Bytes& data() const { return positions; }
+    const Bytes& directions() const { return normals; }
 };
 
-Bytes model(Mesh& mesh, int width, int height) {
+Bytes model(Mesh& mesh, int width, int height, int top) {
     std::vector<size_t> used;
     for (size_t i = 0; i < mesh.lists.size(); ++i) if (!mesh.lists[i].empty()) used.push_back(i);
     const auto count = uint32_t(used.size());
@@ -171,11 +233,11 @@ Bytes model(Mesh& mesh, int width, int height) {
         image.pointers.push_back(uint32_t(field));
     };
     Bytes bounds;
-    for (int n : {0, 0, 0, width*tile_units, 0, height*tile_units}) real(bounds, float(n));
+    for (float f : {0.f, 0.f, 0.f, float(width*tile_units), top*tile_units/10.f, float(height*tile_units)}) real(bounds, f);
     for (uint32_t n : {0u, 0x20040723u, 0u}) word(b, n);
     b.insert(b.end(), bounds.begin(), bounds.end());
     b.resize(0x4c);
-    for (size_t n : {mesh.size(), size_t(1), size_t(36), size_t(0), used.size(), size_t(1), used.size(), size_t(0)})
+    for (size_t n : {mesh.size(), mesh.directions().size()/3, size_t(40), size_t(0), used.size(), size_t(1), used.size(), size_t(0)})
         half(b, int(n));
     b.insert(b.end(), {pos_bits, 6, 14, 0, 0, 0, 0, 0});
 
@@ -183,13 +245,18 @@ Bytes model(Mesh& mesh, int width, int height) {
     b.insert(b.end(), mesh.data().begin(), mesh.data().end());
     align(b);
     point(0x28, b.size());
-    b.insert(b.end(), {0, 0x40, 0}); // straight up
+    b.insert(b.end(), mesh.directions().begin(), mesh.directions().end());
     align(b);
     point(0x2c, b.size());
     for (int t = 0; t < 6; ++t)
         for (int s = 0; s < 6; ++s) {
             half(b, (s - 2)*8192); // half a texture per tile, 14 fraction bits
             half(b, (t - 2)*8192);
+        }
+    for (int t : {-3, -1}) // tile centres
+        for (int s : {-3, -1}) {
+            half(b, s*4096);
+            half(b, t*4096);
         }
     const size_t materials = b.size(), layers = materials + 0x20*count, group = layers + 0x1c*count;
     const size_t meshes = group + 0x24;
@@ -230,7 +297,7 @@ Bytes model(Mesh& mesh, int width, int height) {
 Pack ground(const Plan& plan) {
     constexpr size_t outside = std::size(grounds) - 1;
     const int width = plan.width + 2*apron, height = plan.height + 2*apron;
-    Mesh mesh;
+    Mesh mesh(plan);
     auto fill = [&](int x0, int y0, int x1, int y1) {
         for (int y = y0; y < y1; y += 4)
             for (int x = x0; x < x1; x += 4) mesh.add(outside, x, y, std::min(4, x1-x), std::min(4, y1-y));
@@ -244,6 +311,7 @@ Pack ground(const Plan& plan) {
     for (auto& paint : plan.terrain)
         for (size_t i = 0; i < outside; ++i)
             if (paint.name == grounds[i].name) mesh.add(i, paint.tile.x + apron, paint.tile.y + apron, 1, 1);
-    return {{"ground.g", node()}, {"ground.gs", model(mesh, width, height)}, {"texpack.tpl", textures()}};
+    const int top_height = plan.heights.empty() ? 0 : *std::max_element(plan.heights.begin(), plan.heights.end());
+    return {{"ground.g", node()}, {"ground.gs", model(mesh, width, height, top_height)}, {"texpack.tpl", textures()}};
 }
 } // namespace fe10::editor::rd

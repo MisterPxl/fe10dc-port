@@ -24,6 +24,14 @@
         "items": {"$ref": "common.schema.json#/definitions/id"}
       }
     },
+    "heights": {
+      "description": "Optional. Height of each tile corner in tenths of a tile: one row and column more than map, heights[y][x] being the top left corner of tile (x, y). Absent means level ground.",
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "array", "minItems": 2,
+        "items": {"type": "integer", "minimum": 0, "maximum": 100}
+      }
+    },
     "units": {
       "description": "Initial placements. Each ID is local to this chapter.",
       "type": "array", "minItems": 1,

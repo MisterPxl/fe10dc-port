@@ -55,6 +55,11 @@ string chapter(const Chapter& c) {
         scene = ",\n  \"radiant\": {\"map\": " + quote(c.radiant->map) + position(c.radiant->origin) + "}";
     return "{\n  \"name\": " + quote(c.name) + scene +
            ",\n  \"map\": " + list(c.map, ids) +
+           (c.heights.empty() ? "" : ",\n  \"heights\": " + list(c.heights, [](const std::vector<int>& row) {
+               string out = "[";
+               for (size_t i = 0; i < row.size(); ++i) out += (i ? ", " : "") + to_string(row[i]);
+               return out + "]";
+           })) +
            ",\n  \"units\": " + list(c.units, [](const Unit& u) {
                // A free place has no character; only a unit that joins brings items (format 2).
                const bool items = u.deploy.empty() || u.deploy == "join" || !u.items.empty();

@@ -91,8 +91,9 @@ static int half_at(const rd::Bytes& b, size_t at) { return int16_t(b[at] << 8 | 
 static size_t unsigned_at(const rd::Bytes& b, size_t at) { return size_t(b[at]) << 8 | b[at+1]; }
 
 // Decodes a flat map's ground model on its own: `want` is the texture of each tile of the
-// width x height area, row by row. Every tile must be drawn once, flat, with its texture.
-static bool check_ground(const rd::Bytes& file, int width, int height, const std::vector<int>& want) {
+// width x height area, row by row. Every tile must be drawn once, at the plan's heights, with its texture.
+static bool check_ground(const rd::Bytes& file, int width, int height, const std::vector<int>& want, const rd::Plan& plan) {
+    auto up = [&](int x, int z) { return plan.height_at(x - rd::apron, z - rd::apron); };
     rd::Image image;
     REQUIRE(image.read(file));
     const auto& d = image.data;
@@ -101,7 +102,7 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
     const size_t materials = unsigned_at(d, 0x54), meshes = unsigned_at(d, 0x58);
     const size_t at_points = rd::be(d, 0x24), at_normals = rd::be(d, 0x28), at_coords = rd::be(d, 0x2c);
     const size_t at_materials = rd::be(d, 0x34), at_meshes = rd::be(d, 0x3c);
-    REQUIRE(points && normals == 1 && coords == 36 && materials && materials == meshes);
+    REQUIRE(points && (normals == 1) == plan.heights.empty() && coords == 40 && materials && materials == meshes);
     REQUIRE(at_points + 6*points <= d.size() && at_normals + 3*normals <= d.size());
     REQUIRE(at_coords + 4*coords <= d.size() && at_materials + 0x20*materials <= d.size());
     REQUIRE(rd::be(d, 0x38) + 0x24 <= d.size() && at_meshes + 0x20 <= d.size());
@@ -116,16 +117,19 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
         const size_t list = rd::be(d, mesh+20), size = rd::be(d, mesh+24);
         REQUIRE(list % 32 == 0 && size % 32 == 0 && size && list + size <= d.size());
         size_t o = 0;
-        for (; o < size && d[list+o] == 0x98; o += 3 + 6*unsigned_at(d, list+o+1)) { // one triangle strip
-            REQUIRE(unsigned_at(d, list+o+1) == 4 && o + 27 <= size);
-            int x[4], z[4], s[4], t[4];
+        for (; o < size && (d[list+o] == 0x98 || d[list+o] == 0xa0); o += 3 + 6*unsigned_at(d, list+o+1)) {
+            const bool fan = d[list+o] == 0xa0; // of a tile that is no plane: its centre, then its corners in a ring
+            REQUIRE(unsigned_at(d, list+o+1) == (fan ? 6u : 4u) && o + (fan ? 39 : 27) <= size);
+            constexpr int ring[]{1, 2, 4, 3};
+            int x[4], z[4], s[4], t[4], light[4][3];
             for (int v = 0; v < 4; ++v) {
-                const size_t vertex = list + o + 3 + 6*v;
+                const size_t vertex = list + o + 3 + 6*(fan ? ring[v] : v);
                 const size_t p = unsigned_at(d, vertex), n = unsigned_at(d, vertex+2), c = unsigned_at(d, vertex+4);
                 REQUIRE(p < points && n < normals && c < coords);
                 const int px = half_at(d, at_points + 6*p), py = half_at(d, at_points + 6*p + 2);
                 const int pz = half_at(d, at_points + 6*p + 4);
-                REQUIRE(py == 0 && px % 160 == 0 && pz % 160 == 0); // 5 units a tile, 5 fraction bits
+                REQUIRE(px % 160 == 0 && pz % 160 == 0 && py == 16*up(px/160, pz/160)); // 5 units a tile, 5 fraction bits
+                for (int i = 0; i < 3; ++i) light[v][i] = int8_t(d[at_normals + 3*n + i]);
                 x[v] = px/160;
                 z[v] = pz/160;
                 s[v] = half_at(d, at_coords + 4*c);
@@ -135,6 +139,23 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
             REQUIRE(x[0] == x[1] && x[2] == x[3] && z[0] == z[2] && z[1] == z[3] && x[2] > x[0] && z[1] > z[0]);
             for (int v = 1; v < 4; ++v) REQUIRE(s[v] - s[0] == (x[v]-x[0])*0x2000 && t[v] - t[0] == (z[v]-z[0])*0x2000);
             REQUIRE(x[0] >= 0 && z[0] >= 0 && x[3] <= width && z[3] <= height);
+            // A large rectangle is level. Light comes from the outside of the tile, at unit length.
+            for (int j = z[0]; j <= z[3]; ++j)
+                for (int i = x[0]; i <= x[3]; ++i)
+                    REQUIRE((x[3] - x[0] == 1 && z[3] - z[0] == 1) || up(i, j) == up(x[0], z[0]));
+            const int a = up(x[0], z[0]), b = up(x[3], z[0]), c = up(x[0], z[3]), e = up(x[3], z[3]);
+            REQUIRE(fan == (a + e != b + c));
+            if (fan) {
+                const size_t vertex = list + o + 3, p = at_points + 6*unsigned_at(d, vertex), q = at_coords + 4*unsigned_at(d, vertex+4);
+                for (int i = 0; i < 6; ++i) REQUIRE(d[vertex + 6 + i] == d[vertex + 30 + i]);
+                REQUIRE(unsigned_at(d, vertex+2) < normals && q + 4 <= d.size() && p + 6 <= d.size());
+                REQUIRE(half_at(d, p) == x[0]*160 + 80 && half_at(d, p+4) == z[0]*160 + 80 && half_at(d, p+2) == 4*(a + b + c + e));
+                REQUIRE(half_at(d, q) == s[0] + 0x1000 && half_at(d, q+2) == t[0] + 0x1000);
+            }
+            for (auto& n : light) {
+                REQUIRE(std::abs(n[0]*n[0] + n[1]*n[1] + n[2]*n[2] - 64*64) < 260);
+                REQUIRE(n[0]*(a + c - b - e) + n[1]*20 + n[2]*(a + b - c - e) > 0);
+            }
             for (int j = z[0]; j < z[3]; ++j)
                 for (int i = x[0]; i < x[3]; ++i) {
                     ++drawn[size_t(j)*width + i];
@@ -460,7 +481,7 @@ int main() {
     for (auto& p : flat.terrain)
         for (size_t i = 0; i < std::size(rd::grounds); ++i)
             if (p.name == rd::grounds[i].name) want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = int(i);
-    CHECK(check_ground(flat_pack[1].data, total_w, total_h, want));
+    CHECK(check_ground(flat_pack[1].data, total_w, total_h, want, flat));
     CHECK(check_textures(flat_pack[2].data));
     // Without a preset on any terrain, every tile inside the margin is plain.
     changed.terrain[1].radiant.clear();
@@ -474,7 +495,60 @@ int main() {
         CHECK(p.name == plain);
         want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = 0;
     }
-    CHECK(check_ground(plain_pack[1].data, total_w, total_h, want));
+    CHECK(check_ground(plain_pack[1].data, total_w, total_h, want, flat));
+    // Heights: a bank, a ditch and a step of 3 tiles. The same corners in the ground, the panels and the base.
+    auto& hills = changed.chapters[0];
+    hills.heights = {{10, 10, 4, 4, 10, 40}, {10, 12, 4, 4, 10, 40}, {10, 10, 4, 4, 10, 40}, {10, 10, 4, 4, 10, 10}};
+    CHECK(rd::plan(changed, 0, flat).empty() && flat.heights.size() == 20*16);
+    CHECK(flat.height_at(0, 0) == 10 && flat.height_at(19, 0) == 40 && flat.height_at(19, 15) == 10);
+    CHECK(flat.height_at(8, 7) == 12 && flat.height_at(-5, 99) == 10);
+    auto hills_made = flat_disc, hills_again = flat_disc;
+    rd::Pack hills_pack;
+    rd::Image hills_image;
+    CHECK(rd::scene(hills_made, flat).empty() && rd::scene(hills_again, flat).empty() && hills_made == hills_again);
+    CHECK(open_scene(hills_made, hills_pack, hills_image));
+    CHECK(check_ground(hills_pack[1].data, total_w, total_h, want, flat));
+    const auto& h = hills_image.data;
+    auto spot = [&](const char* name) { return size_t(hills_image.find(string("bmap0101:") + name)->offset); };
+    for (auto [index, panels] : {std::pair{"panelindex", "uniquepanel"}, {"baseindex", "basepanel"}})
+        for (int y = 0; y < 15; ++y)
+            for (int x = 0; x < 19; ++x) {
+                const size_t panel = spot(panels) + 12*unsigned_at(h, spot(index) + 2*(y*19 + x));
+                for (int i = 0; i < 4; ++i)
+                    CHECK(half_at(h, panel + 2*i) == -200*flat.height_at(x + i%2, y + i/2));
+            }
+    {
+        uint32_t bits = rd::be(h, spot("mapdesc") + 16);
+        float top;
+        std::memcpy(&top, &bits, 4);
+        CHECK(top == 21);
+    }
+    // Nobody stands in deep water or on a cliff.
+    for (auto key : {"deep", "cliff"}) {
+        auto shut = changed;
+        shut.chapters[0].heights.clear();
+        shut.terrain[1].radiant = key;
+        CHECK(shut.chapters[0].map[1][2] == "ford" && rd::plan(shut, 0, flat).empty());
+        shut.chapters[0].units[0].position = {2, 1};
+        CHECK(!rd::plan(shut, 0, flat).empty());
+        shut.chapters[0].units[0].position = {0, 1};
+        shut.chapters[0].reach->target = {2, 1};
+        CHECK(!rd::plan(shut, 0, flat).empty());
+    }
+    // The brush: one tile at a height, its neighbours follow. The size of the map can change after it.
+    auto dug = doc.project.chapters[0];
+    CHECK(dug.heights.empty() && !set_height(dug, {5, 0}, 4) && !set_height(dug, {0, 0}, 101) && dug.heights.empty());
+    CHECK(set_height(dug, {2, 1}, 4) && dug.heights.size() == 4 && dug.heights[0] == std::vector<int>(6, ground_level));
+    CHECK(dug.heights[1] == std::vector<int>({10, 10, 4, 4, 10, 10}) && dug.heights[2] == dug.heights[1]);
+    CHECK(set_height(dug, {4, 2}, 30));
+    resize(dug, 7, 5, "bank");
+    CHECK(dug.map.size() == 5 && dug.heights.size() == 6 && dug.heights[5] == std::vector<int>({10, 10, 10, 10, 30, 30, 30, 30}));
+    resize(dug, 5, 2, "bank");
+    CHECK(dug.heights.size() == 3 && dug.heights[2].size() == 6);
+    // A scene of the disc keeps its own heights.
+    hills.radiant = Scene{rd::disc_scene, {15, 17}};
+    CHECK(!rd::plan(changed, 0, flat).empty());
+    hills.heights.clear();
     // Refused: a margin of 0, a total that is too small or too large.
     for (auto margin : std::vector<rd::Tile>{{0, 6}, {7, 0}, {6, 5}, {1, 1}, {30, 6}, {7, 31}}) {
         changed.chapters[0].radiant = Scene{rd::flat_scene, margin};

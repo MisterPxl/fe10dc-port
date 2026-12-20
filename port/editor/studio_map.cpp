@@ -62,9 +62,10 @@ void Studio::chapter_tabs(float w) {
 }
 
 void Studio::toolbar(float w) {
-    const char* labels[] = {"Select","Paint","Place","Goal"};
-    constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag};
-    for (int i=0; i<4; ++i) {
+    const char* labels[] = {"Select","Paint","Place","Goal","Height"};
+    constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag,Icon::Terrain};
+    static_assert(std::size(labels) == tool_count && std::size(icons) == tool_count);
+    for (int i=0; i<tool_count; ++i) {
         if (i) SameLine(0,3);
         if (button(labels[i],labels[i],icons[i],91,tool == Tool(i) ? Look::Active : Look::Flat,
                    string(labels[i])+"  ·  "+to_string(i+1))) change_tool(Tool(i));
@@ -108,12 +109,20 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
     auto& edit = doc.current();
     int unit = occupant(c,tile);
     selected = tile;
-    if (tool == Tool::Paint) {
+    if (tool == Tool::Paint || tool == Tool::Height) {
         // Fill the gaps between input samples at high pointer speeds.
         int dx = tile.x-stroke.x, dy = tile.y-stroke.y;
         int n = inside(c,stroke) ? std::max(1,std::max(std::abs(dx),std::abs(dy))) : 1;
         for (int i=1; i<=n; ++i) {
             Tile p{stroke.x+int(std::round(double(dx)*i/n)),stroke.y+int(std::round(double(dy)*i/n))};
+            if (tool == Tool::Height) {
+                bool same = true;
+                for (int k=0; k<4; ++k) same &= height_at(c,p.x+k%2,p.y+k/2) == level;
+                if (same) continue;
+                doc.before_change(GetID("height stroke"));
+                set_height(edit,p,level);
+                continue;
+            }
             auto& target = edit.map[p.y][p.x];
             if (target != brush) { doc.before_change(GetID("paint stroke")); target = brush; }
         }
@@ -183,12 +192,15 @@ void Studio::canvas() {
         if (inside(c,tile)) {
             hover_tile = tile;
             if (IsMouseClicked(ImGuiMouseButton_Right)) {
-                brush = c.map[tile.y][tile.x];
-                change_tool(Tool::Paint);
+                if (tool == Tool::Height) level = height_at(c,tile.x,tile.y);
+                else {
+                    brush = c.map[tile.y][tile.x];
+                    change_tool(Tool::Paint);
+                }
             }
             if (active && IsMouseDown(ImGuiMouseButton_Left)) {
                 bool clicked = IsMouseClicked(ImGuiMouseButton_Left);
-                if (clicked || (tool == Tool::Paint)) edit_tile(c,tile,clicked);
+                if (clicked || tool == Tool::Paint || tool == Tool::Height) edit_tile(c,tile,clicked);
             }
         }
     }
@@ -199,7 +211,7 @@ void Studio::canvas() {
             move_unit(doc.current(),dragged,hover_tile);
             selected = hover_tile;
         }
-        if (stroke.x >= 0 || tool == Tool::Paint) doc.end_group();
+        if (stroke.x >= 0 || tool == Tool::Paint || tool == Tool::Height) doc.end_group();
         dragged = -1;
         stroke = {-1,-1};
     }
@@ -223,11 +235,27 @@ void Studio::canvas() {
             auto end = pos+ImVec2(cell,cell);
             if (cell >= 26 && y == y0) label({pos.x+cell/2-5,origin.y-23},to_string(x),faint,small);
             ground(pos,cell,c.map[y][x]);
+            if (!c.heights.empty()) { // lit from the top left, as a relief map
+                const int a = height_at(c,x,y), b = height_at(c,x+1,y), e = height_at(c,x,y+1), f = height_at(c,x+1,y+1);
+                const int lean = (f-a)*2;
+                const int up = (a+b+e+f)/4-ground_level;
+                const int shade = std::clamp(lean*7+up*3,-150,150);
+                if (shade) d->AddRectFilled(pos,end,shade > 0 ? rgb(0xffffff,shade) : rgb(0x000000,-shade));
+            }
             if (grid && cell >= 6) {
                 d->AddRect(pos,end,rgb(0x223844,95));
                 d->AddLine(pos+ImVec2(1,1),pos+ImVec2(cell-1,1),rgb(0xfaffdf,58));
             }
         }
+    }
+    if (tool == Tool::Height && cell >= 26) {
+        for (int y=y0; y<=y1; ++y)
+            for (int x=x0; x<=x1; ++x) {
+                auto value = to_string(height_at(c,x,y));
+                auto at = point({x,y})-ImVec2(3.5f*value.size(),6);
+                d->AddRectFilled(at-ImVec2(3,0),at+ImVec2(7.f*value.size()+3,13),rgb(0x121925,190),3);
+                label(at,value,height_at(c,x,y) == level ? mint : text,small);
+            }
     }
     if (c.reach) {
         auto tile = c.reach->target;

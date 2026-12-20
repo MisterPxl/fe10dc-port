@@ -226,7 +226,7 @@ Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLL
 The [implementation plan](EDITOR_PLAN.md#native-map-editor) tracks the work in order. The existing **Layout** grid records design intent. The **Scene** viewport shows what the engine actually loads.
 
 - [ ] **M4.2a · Native map generation.** Build `map.bin` and its `map.cmp` archive locally, mount the result through the preview VFS and load a new, bounded flat map in `fe10_host`. Check the rendered ground, terrain, cursor and deployment against the source.
-- [ ] **M4.2b · Terrain and elevation.** Paint surfaces, adjust heights and build cliffs, a river and a ford. Update visual geometry and tactical panels together. Verify the crossing with native movement and pathfinding.
+- [~] **M4.2b · Terrain and elevation.** *(2026-12-20: works in tests on Windows x64, Rev 1; not used by a person yet, no macOS run.)* Paint surfaces, adjust heights and build cliffs, a river and a ford. Update visual geometry and tactical panels together. Verify the crossing with native movement and pathfinding.
 - [ ] **M4.2c · 3D scenery.** Browse models from the verified local installation. Place, rotate, move and delete objects with their footprints and terrain effects. Check the result after undo, save, reopen and play.
 - [ ] **M4.2d · Playtest an original map.** Build [Across the ford](../../sdk/campaigns/river-post/chapters/crossing.json) from a blank map in Campaign Studio. Play through the crossing and into The Beacon. Check victory, defeat, AI, battle and return to editing on Windows x64 and macOS ARM64.
 

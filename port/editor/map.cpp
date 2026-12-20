@@ -75,7 +75,7 @@ void half(Bytes& b, uint32_t n) {
     b.push_back(uint8_t(n >> 8));
     b.push_back(uint8_t(n));
 }
-// A map.bin of our own: flat, with the plan's size and terrain, and the model of ground().
+// A map.bin of our own, with the plan's size, heights and terrain, and the model of ground().
 // The disc's scene only lends its header flags, light, fog and shader settings.
 string flat(Image& out, const Image& disc, const Plan& plan) {
     const string prefix = plan.map + ":";
@@ -89,7 +89,8 @@ string flat(Image& out, const Image& disc, const Plan& plan) {
     if (head[0] != 4) return "The scene has an unknown header.";
     const int width = plan.width + 2*apron, depth = plan.height + 2*apron;
     Bytes model;
-    for (float f : {0.f, -1.f, 0.f, width*5.f, 1.f, depth*5.f}) { // bounds for culling
+    const int top = plan.heights.empty() ? 0 : *std::max_element(plan.heights.begin(), plan.heights.end());
+    for (float f : {0.f, -1.f, 0.f, width*5.f, 1.f + top*.5f, depth*5.f}) { // bounds for culling
         uint32_t bits;
         std::memcpy(&bits, &f, 4);
         word(model, bits);
@@ -126,23 +127,34 @@ string flat(Image& out, const Image& disc, const Plan& plan) {
     texts.push_back({add("mapdesc", model) + 28, "ground"});
     add("mapinst", place);
 
-    std::vector<string> kinds{grounds[std::size(grounds) - 1].name}; // the margin
-    Bytes tiles;
-    std::vector<uint32_t> grid(size_t(plan.width)*plan.height, 0);
-    for (auto& paint : plan.terrain) {
-        auto kind = std::find(kinds.begin(), kinds.end(), paint.name);
-        grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = uint32_t(kind - kinds.begin());
-        if (kind == kinds.end()) kinds.push_back(paint.name);
+    const string margin = grounds[std::size(grounds) - 1].name;
+    std::vector<string> grid(size_t(plan.width)*plan.height, margin);
+    for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.name;
+    // Units and cursor stand on the base layer, terrain comes from the main one. Tiles share equal panels.
+    for (const bool base : {false, true}) {
+        std::map<std::pair<string, Bytes>, uint32_t> known;
+        std::vector<string> names;
+        Bytes tiles, panels;
+        for (int y = 0; y < plan.height; ++y)
+            for (int x = 0; x < plan.width; ++x) {
+                Bytes corner;
+                for (auto [i, j] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}})
+                    half(corner, uint32_t(-200*plan.height_at(x + i, y + j))); // 2000 a tile, up is negative
+                const string& name = base ? margin : grid[size_t(y)*plan.width + x];
+                auto [it, fresh] = known.try_emplace({name, corner}, uint32_t(known.size()));
+                half(tiles, it->second);
+                if (!fresh) continue;
+                panels.insert(panels.end(), corner.begin(), corner.end());
+                panels.resize(panels.size() + 4);
+                names.push_back(name);
+            }
+        add(base ? "baseindex" : "panelindex", tiles);
+        uint32_t at = add(base ? "basepanel" : "uniquepanel", panels);
+        for (auto& name : names) {
+            texts.push_back({at + 8, name});
+            at += panel_size;
+        }
     }
-    for (auto kind : grid) half(tiles, kind);
-    add("panelindex", tiles);
-    uint32_t at = add("uniquepanel", Bytes(kinds.size()*panel_size));
-    for (auto& kind : kinds) {
-        texts.push_back({at + 8, kind});
-        at += panel_size;
-    }
-    add("baseindex", Bytes(tiles.size()));
-    texts.push_back({add("basepanel", Bytes(panel_size)) + 8, kinds.front()});
     add("maplight", old["maplight"]);
     add("mapfog", old["mapfog"]);
     add("mapshader", shader);
