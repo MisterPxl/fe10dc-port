@@ -307,6 +307,11 @@ Order of work, each step with its own check:
 1. **Spike: update without a restart.** Rebuild `map.cmp` (and the placements) in memory and
    make the running host reload the map scene in place. Yes or no, with the cost of a reload.
    If no, measure a restart from a warm process and decide with the user before going on.
+   **Answered yes (2026-12-21, macOS ARM64, Rev 0):** about 50 ms in the host, about 0.2 s seen by
+   the editor, against 2.1 s for a restart to its first picture. The host frees and loads the map
+   as the game does around a battle scene, then moves the units. Evidence in the
+   [verification record](#reload-without-a-restart-m42e-step-1-macos-arm64-rfee01-rev-0-2026-12-21).
+   The map slot, the units and the event script stay those of the first snapshot.
 2. **Edit mode in `fe10_host`.** Load the chapter's map with its units and scenery standing
    still: no event script, no turn, no menu. Units use their map models in their idle pose.
 3. **Free camera and matrices.** Orbit, pan and zoom driven by the editor through the channel.
@@ -350,6 +355,30 @@ A successful import is still an authoring result. The roadmap exit requires a se
 packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
+
+### Reload without a restart (M4.2e step 1), macOS ARM64, RFEE01 Rev 0, 2026-12-21
+
+`fe10_editor_engine_tests --reload` (new). The editor writes a second snapshot to the session's `next` folder and raises
+`reload` in the mailbox (protocol `0x52440003`). In the player phase, `host.cpp` builds the new `map.cmp`, puts it in
+the VFS buffer of the slot, then calls the game's own sequence: `fn_80134DB0` (keeps the map objects' state),
+`fn_80062598` with no parent (MapFree, at once), `fn_80062380` (MapLoad: scene, then `fn_8011337C` and `fn_80114D00`
+for the tactical map), `fn_80134E30`, `fn_80062454`, `fn_8012FF30`. The battle scene does the same before and after each
+battle (`fn_800AE688`, `fn_800AE6C8`). Each unit then goes to its new tile through `fe10.units.move` (service 1.5).
+
+- **Runs:** the chapter starts with the ford in row 10, out of Nell's reach, and a house. Three reloads follow: ford in row 5
+  without the house and the sentry one tile further on the hill, then back, then row 5 again. After each one the game's
+  terrain, heights (`check_terrain()`) and unit tiles match the new snapshot. Then Nell crosses the new ford and
+  reaches the goal: the game's movement rules use the new map.
+- **Cost, three reloads:** 25 to 28 ms to rebuild the archive, 21 to 23 ms to free and load, 46 to 51 ms in all. The editor
+  sees the result after 205 to 222 ms, including the wait for the next pictures. A new session took 2,070 ms to its first
+  picture, before the turn banner.
+- **Seen on pictures** (`reload0` to `reload3.ppm`): the ford, the house and the sentry change place between two pictures
+  of the same process; ground, river, cliff and HUD stay right.
+- Regression on the same build: the borrowed-scene test, `--ford`, and `ctest` in `build/ci-gfx/editor` (3 of 3) pass.
+
+Not checked: a change of map size or of map slot, a reload during the enemy phase or with a menu open (the host waits for
+the player phase; `move` refuses without the free cursor), memory over many reloads, Windows x64 and Rev 1. The goal and
+the script do not reload.
 
 ### Across the ford on a map of our own (M4.2d) and the map tests, macOS ARM64, RFEE01 Rev 0, 2026-12-21
 

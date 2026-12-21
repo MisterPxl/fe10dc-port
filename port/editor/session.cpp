@@ -76,6 +76,31 @@ fs::path scratch() {
     return mkdtemp(pattern.data()) ? fs::path(pattern) : fs::path{};
 #endif
 }
+
+// The selected chapter, including unsaved edits. Optional resources are dropped before
+// validation: a project's code never runs on open.
+string snapshot(const Project& p, int index, bool play, Project& out) {
+    if (index < 0 || size_t(index) >= p.chapters.size()) return "Choose a chapter.";
+    out = Project{{p.id, p.name}, p.revision, p.classes, p.characters, p.items, p.terrain,
+                  {p.chapters[index]}, {}, {}};
+    if (!play) out.chapters[0].events.clear(); // scene editing starts on the map
+    if (auto why = validate(out, {}); !why.empty()) return why;
+    rd::Plan layout;
+    return rd::plan(out, 0, layout);
+}
+
+bool write(const Project& p, const fs::path& folder) {
+    std::error_code ec;
+    fs::remove_all(folder, ec);
+    if (!fs::create_directories(folder / "chapters", ec)) return false;
+    for (auto& f : encode(p)) {
+        std::ofstream out(folder / f.first, std::ios::binary);
+        out << f.second;
+        out.close();
+        if (!out) return false;
+    }
+    return true;
+}
 } // namespace
 
 Session::Session(fs::path executable, fs::path extract) {
@@ -132,30 +157,42 @@ void Session::start(const Project& p, int index, bool play) {
         return fail("Build fe10_host beside the editor or set FE10_EDITOR_HOST to its absolute path.");
     if (!files.is_absolute() || !file(files / "FE10Data.cms") || !file(files.parent_path() / "sys/main.dol"))
         return fail("Choose the RFEE01 folder containing files and sys from your own copy of Radiant Dawn.");
-    if (index < 0 || size_t(index) >= p.chapters.size()) return fail("Choose a chapter.");
-    // Snapshot the selected chapter, including unsaved edits. Drop optional
-    // resources before validation. Never execute a project's code on open.
-    Project snapshot{{p.id, p.name}, p.revision, p.classes, p.characters, p.items, p.terrain,
-                     {p.chapters[index]}, {}, {}};
-    if (!play) snapshot.chapters[0].events.clear(); // scene editing starts on the map
-    if (auto why = validate(snapshot, {}); !why.empty()) return fail(why);
-    rd::Plan layout;
-    if (auto why = rd::plan(snapshot, 0, layout); !why.empty()) return fail(why);
+    Project first;
+    if (auto why = snapshot(p, index, play, first); !why.empty()) return fail(why);
     temporary = scratch();
     if (temporary.empty()) return fail("Cannot create a private RD preview folder.");
     std::error_code ec;
-    for (auto sub : {"profile", "nand", "mods", "source/chapters"})
+    for (auto sub : {"profile", "nand", "mods"})
         if (!fs::create_directories(temporary / sub, ec)) return fail("Cannot prepare the RD preview folder.");
-    for (auto& f : encode(snapshot)) {
-        std::ofstream out(temporary / "source" / f.first, std::ios::binary);
-        out << f.second;
-        out.close();
-        if (!out) return fail("Cannot write the RD preview snapshot.");
-    }
+    if (!write(first, temporary / "source")) return fail("Cannot write the RD preview snapshot.");
     if (!channel.open(temporary, true)) return fail("Cannot create the RD framebuffer.");
     if (!spawn()) return fail("Cannot start fe10_host. " + string(SDL_GetError()));
     state = Booting;
     launched = SDL_GetTicks();
+}
+
+bool Session::reload(const Project& p, int index) {
+    auto* box = channel.get();
+    if (!box || state != Live || box->reload.load() != box->reloaded.load()) return false;
+    Project next;
+    if (auto why = snapshot(p, index, false, next); !why.empty()) {
+        fail(why);
+        return false;
+    }
+    if (!write(next, temporary / "next")) {
+        fail("Cannot write the RD preview snapshot.");
+        return false;
+    }
+    box->reload.fetch_add(1);
+    return true;
+}
+
+bool Session::reloaded(uint32_t& build_us, uint32_t& load_us) const {
+    auto* box = channel.get();
+    if (!box || box->reload.load() != box->reloaded.load(std::memory_order_acquire)) return false;
+    build_us = box->build_us;
+    load_us = box->load_us;
+    return true;
 }
 
 void Session::input(uint32_t held, uint32_t taps) {

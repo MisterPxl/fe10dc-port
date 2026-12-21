@@ -18,6 +18,13 @@
 extern "C" uint8_t lbl_803CAB38[]; // GameData. See bot.cpp::cursorPos.
 extern "C" uint8_t lbl_803EC898[]; // Map
 extern "C" float fn_801146A8(void* map, int8_t x, int8_t y, int corner); // base layer, in tiles, down is positive
+// The battle scene frees the map before a battle and loads it again after (fn_800AE688, fn_800AE6C8).
+extern "C" void fn_80134DB0(void);                   // keeps the state of the map's objects
+extern "C" void fn_80134E30(void);                   // gives it back to the new scene
+extern "C" void* fn_80062598(void* game, void* parent); // MapFree; without a parent, at once
+extern "C" void fn_80062380(void* game, const char* name); // MapLoad: scene, then the tactical map
+extern "C" void fn_80062454(void* game);
+extern "C" void fn_8012FF30(void);
 
 namespace fe10::editor::host {
 using namespace rd;
@@ -26,6 +33,7 @@ namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
 Channel channel;
 Mailbox* mailbox = nullptr;
+fs::path session;
 Plan script;
 const Fe10UnitsService* units;
 const Fe10DataService* data;
@@ -117,6 +125,60 @@ bool deploy() {
     return true;
 }
 
+// The disc's archive of the plan's slot, rebuilt with the plan's scene.
+Bytes rebuild(const Plan& plan) {
+    const string place = "zmap/" + plan.map + "/map.cmp";
+    Bytes archive;
+    if (!vfs::read_original(place, archive)) fail("Cannot read " + place);
+    if (auto why = scene(archive, plan, [](const string& path, Bytes& out) { return vfs::read_original(path, out); }); !why.empty()) fail(why);
+    return archive;
+}
+
+// The map of the snapshot in `next` replaces the one in the game, as after a battle scene; then
+// each unit goes to its new tile. Needs the free map cursor of the player phase. The script, the
+// goal and the units' records stay those of the first snapshot.
+void reload(uint32_t request) {
+    const auto begin = Clock::now();
+    string error;
+    auto source = campaign::load(session / "next", error);
+    if (!source) fail(error);
+    Plan next;
+    if (auto reason = plan(*source, 0, next); !reason.empty()) fail(reason);
+    if (next.map != script.map || next.units.size() != script.units.size()) fail("A reload keeps the map slot and the units.");
+    for (size_t i = 0; i < next.units.size(); ++i)
+        if (next.units[i].pid != script.units[i].pid || next.units[i].jid != script.units[i].jid)
+            fail("A reload keeps the units.");
+    if (!vfs::add_buffer("zmap/" + next.map + "/map.cmp", rebuild(next))) fail("Cannot mount the new scene.");
+    const auto built = Clock::now();
+    char name[0x20];
+    std::memcpy(name, lbl_803CAB38 + 0x914, sizeof name);
+    name[sizeof name - 1] = 0;
+    fn_80134DB0();
+    fn_80062598(lbl_803CAB38, nullptr);
+    fn_80062380(lbl_803CAB38, name);
+    fn_80134E30();
+    fn_80062454(lbl_803CAB38);
+    fn_8012FF30();
+    const auto loaded = Clock::now();
+    script = std::move(next);
+    check_terrain();
+    for (size_t i = 0; i < script.units.size(); ++i) {
+        const auto& d = script.units[i];
+        double x = -1, y = -1;
+        int reason = 0;
+        if (units->number(slots[i], "x", &x) != FE10_OK || units->number(slots[i], "y", &y) != FE10_OK)
+            fail("Cannot read the tile of " + d.id);
+        if ((int(x) != d.tile.x || int(y) != d.tile.y) && units->move(slots[i], d.tile.x, d.tile.y, &reason) != FE10_OK)
+            fail("Cannot move " + d.id + " (reason " + std::to_string(reason) + ").");
+    }
+    const auto us = [](auto d) { return uint32_t(std::chrono::duration_cast<std::chrono::microseconds>(d).count()); };
+    mailbox->build_us = us(built - begin);
+    mailbox->load_us = us(loaded - built);
+    std::fprintf(stderr, "fe10-editor: reload %u: build %u us, free and load %u us, all %u us\n", request,
+                 mailbox->build_us, mailbox->load_us, us(Clock::now() - begin));
+    mailbox->reloaded.store(request, std::memory_order_release);
+}
+
 int cursor(int offset) {
     float x;
     std::memcpy(&x, lbl_803CAB38 + offset, sizeof x);
@@ -167,9 +229,10 @@ void capture(int number, const Fe10GameState& state) {
 } // namespace
 
 void mount(const char* files) {
-    const char* session = std::getenv("FE10_EDITOR_SESSION");
-    if (!session || !*session) return;
-    fs::path dir(reinterpret_cast<const char8_t*>(session));
+    const char* folder = std::getenv("FE10_EDITOR_SESSION");
+    if (!folder || !*folder) return;
+    fs::path dir(reinterpret_cast<const char8_t*>(folder));
+    session = dir;
     if (!channel.open(dir, false)) fail("Rebuild fe10_host and the editor together.");
     mailbox = channel.get();
     auto matches = [&](const char* key, const char* folder) {
@@ -192,10 +255,7 @@ void mount(const char* files) {
     auto overlay = compile(script);
     table(overlay, "Mess/e_common.m", script.common, false);
     table(overlay, "Mess/e_c0101.m", script.dialogue, true);
-    const string place = "zmap/" + script.map + "/map.cmp";
-    auto& archive = overlay[place];
-    if (!vfs::read_original(place, archive)) fail("Cannot read " + place);
-    if (auto why = scene(archive, script, [](const string& path, Bytes& out) { return vfs::read_original(path, out); }); !why.empty()) fail(why);
+    overlay["zmap/" + script.map + "/map.cmp"] = rebuild(script);
     for (auto& f : overlay)
         if (!vfs::add_buffer(f.first, std::move(f.second))) fail("Cannot mount " + f.first);
     // Session mods are disabled. Register only the native service providers.
@@ -203,7 +263,7 @@ void mount(const char* files) {
     fe10_fe_services_init();
     game = reinterpret_cast<const Fe10GameService*>(fe10_service_find(FE10_GAME_SERVICE, 1, 0));
     data = reinterpret_cast<const Fe10DataService*>(fe10_service_find(FE10_DATA_SERVICE, 1, 1));
-    units = reinterpret_cast<const Fe10UnitsService*>(fe10_service_find(FE10_UNITS_SERVICE, 1, 3));
+    units = reinterpret_cast<const Fe10UnitsService*>(fe10_service_find(FE10_UNITS_SERVICE, 1, 5));
     map = reinterpret_cast<const Fe10MapService*>(fe10_service_find(FE10_MAP_SERVICE, 1, 0));
     if (!game || !units || !data || !map) fail("This host lacks RD editing services.");
     std::fprintf(stderr, "fe10-editor: mounted %s on %s, RFEE01 rev %d\n",
@@ -247,6 +307,8 @@ void frame(int number, bool drawn) {
         deployed = deploy();
         if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
+    if (const uint32_t request = mailbox->reload.load(); deployed && state.phase == 0 &&
+        request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request);
     if (drawn && deployed && number - started >= 24) capture(number, state);
 }
 

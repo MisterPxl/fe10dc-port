@@ -1,6 +1,6 @@
 # Phase 4 handoff: step 4, the map editor
 
-State on 2026-12-20 after heights (M4.2b) and scenery (M4.2c), two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+State on 2026-12-21 after the M4.2e reload spike; heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
 flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
@@ -27,6 +27,9 @@ Campaign Studio: crossing, battle, goal, The Beacon, a moved ford, a defeat. The
 ([M4.2e](EDITOR_PLAN.md#m42e-editing-in-the-3d-view)). The grid stays as a secondary view.
 **M4.2d stays open** (`[~]`): the user has no Windows machine for now (2026-12-21). Two checks wait for it: `--ford` on Windows x64,
 Rev 1, and the chapter built by a person with the tools. Neither blocks M4.2e, which can start on macOS.
+**M4.2e spike answered yes** (2026-12-21, macOS ARM64, Rev 0): the running `fe10_host` takes a new map and new unit tiles in about
+50 ms, without a new process (`Session::reload`, `fe10_editor_engine_tests --reload`). A restart took 2.1 s to its first picture.
+[Record](EDITOR_PLAN.md#reload-without-a-restart-m42e-step-1-macos-arm64-rfee01-rev-0-2026-12-21).
 
 ## Next session (from 2026-12-21)
 
@@ -34,15 +37,16 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **M4.2e spike, yes or no:** can the running `fe10_host` reload a rebuilt `map.cmp` (and the placements) in place, without
-   a new process? Start from `port/editor/host.cpp` (VFS buffers installed during DVD init) and the map load path the game
-   uses between chapters (2b found it: [maps_events.md](../formats/maps_events.md#44-how-chapters-follow-each-other)).
-   Measure the reload time against a restart (the `--ford` test restarts in about 30 s per project). Write the answer in
-   [EDITOR_PLAN.md](EDITOR_PLAN.md#m42e-editing-in-the-3d-view). If no, ask the user before going on.
-2. Then, in the plan's order: edit mode in the host (map, units and scenery standing still, no script), free camera,
-   view and projection matrices in the channel (`port/editor/channel.hpp`, bump `protocol`), picking.
-3. Whenever Windows is available: `--ford` there and the chapter built by hand; then mark M4.2d done in ROADMAP.md and
-   PHASE4_NEXT.md.
+1. **M4.2e step 2, edit mode in the host:** the chapter's map with its units and scenery standing still, no event script,
+   no turn, no menu. Today the design snapshot (`play == false`) still runs the goal and the turns, and the reload waits for
+   the player phase because `fe10.units.move` needs the free map cursor. Decide how edit mode stops the turn flow, then
+   reload from it. Studio does not call `Session::reload` yet; wire it when edit mode exists.
+2. Then, in the plan's order: free camera, view and projection matrices in the channel (`port/editor/channel.hpp`, bump
+   `protocol`), picking.
+3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
+   memory over many reloads.
+4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
+   ROADMAP.md and PHASE4_NEXT.md.
 
 Known on the way: `fe10data_dump` does not link in `build/ci-gfx` (`_fe10_bm_heap_reset` undefined), outside Phase 4;
 `fe10_editor_tests` and `fe10_editor_ui_tests` must run from `sdk/campaigns/river-post` (use `ctest`).
@@ -84,6 +88,7 @@ python -X utf8 -I tools/formats/mapdata.py orig/RFEE01/files/zmap/bmap0101
 
 Reference on 2026-12-19, Windows x64, Rev 1: 11 of 11 suites, both engine tests pass, `ppcheck` with no edited file.
 
+On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s.
 With `--flat`, `--hills`, `--chase` or `--props` before the sample, the engine test plays the generated maps instead (about a minute each, they can run at the same time). An output folder as the last argument
 receives the rebuilt archives, and with `--flat` pictures of the game. Keep it outside the repository: it holds
 disc data. The two engine tests can run at the same time.
@@ -149,6 +154,9 @@ A format 1 preview keeps the map path `bmap0101`: the prologue's `ChapterData` r
 - **Texture indices belong to the pack.** A prop of another pack needs its textures added to ours and its indices changed.
 - **Confirm during the turn banner** opens the map menu instead of selecting the unit: let the test settle first.
 - One placement, one model and no water section are enough, also in the `bmap0101` slot.
+- **Reload in place** (`host.cpp`, `reload()`): new VFS buffer, then the battle scene's sequence, `fn_80134DB0`, `fn_80062598` with
+  **no parent** (with one it starts a process and frees later), `fn_80062380`, `fn_80134E30`, `fn_80062454`, `fn_8012FF30`.
+  A reload error still ends the host with `fail()`, like the first mount.
 
 - **Bot scripts:** hurting a unit makes the game offer its lesson about items. Answer it with `tutno 1`.
 - A new usable item has no effect until `<IID>_UFX` is registered: `campaign_host.cpp` does it each frame until the game knows the name of `base`.

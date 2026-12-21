@@ -648,6 +648,12 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
     them, and never reorder them between two versions of a campaign.
   - `regist("...")`, in the `Startup` of a chapter, takes positions from the end. The flag lives for that chapter, Battle Save included.
   - `set` on a name that was not registered does nothing, without a message.
+- **The map is loaded again in the middle of a chapter.** The battle scene frees it before each battle and loads it after
+  (`fn_800AE688`, `fn_800AE6C8`); the commands `MapFree`, `MapLoad` and `MapReload` (`fn_800DBE58`, `fn_800DBE1C`,
+  `fn_800DBEE0`) do the same from a script. `MapLoad` (`fn_80062380`) reads `map.cmp` again by name, so a new file
+  in its place is taken, and it rebuilds the tactical map. `fn_80134DB0` and `fn_80134E30` keep the state of the map
+  objects across it. Played: the editor's host replaces a chapter's map this way in about 20 ms (2026-12-21, macOS
+  ARM64, Rev 0, [EDITOR_PLAN.md](../port/EDITOR_PLAN.md#reload-without-a-restart-m42e-step-1-macos-arm64-rfee01-rev-0-2026-12-21)).
 - **The map's name is inside `map.bin`**, in its labels (`bmap0101:...`). Under another file name the map loads empty (8 x 8, black) until
   these are changed too.
 - **Titles.** The save screen uses the messages `MCT0102_0` (part, a short field: a long text runs into the next one), `_1` (number) and `_2` (name). The card shown by

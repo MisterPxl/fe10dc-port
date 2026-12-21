@@ -15,6 +15,11 @@ public:
     void stop() override;
     void input(uint32_t held, uint32_t taps) override;
     void update(const Upload&);
+    // Replaces the map and moves the units of the running scene, without a new process. The chapter
+    // keeps its map slot, its units and its first script. False while the last reload is pending.
+    bool reload(const Project&, int chapter);
+    // True once the last reload stands in the game, with its cost.
+    bool reloaded(uint32_t& build_us, uint32_t& load_us) const;
 private:
     fs::path host, files, temporary;
     rd::Channel channel;

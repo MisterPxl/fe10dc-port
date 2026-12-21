@@ -7,7 +7,7 @@
 
 namespace fe10::editor::rd {
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
-constexpr uint32_t protocol = 0x52440002;
+constexpr uint32_t protocol = 0x52440003;
 constexpr uint32_t max_width = 1280, max_height = 800;
 enum Button : uint32_t {
     Down = 0x1, Up = 0x2, Right = 0x4, Left = 0x8, Plus = 0x10,
@@ -29,6 +29,10 @@ struct Mailbox {
     // reads it while ready == 0. No GPU work waits for a slow editor.
     std::atomic<uint32_t> ready{0}, buttons{0}, taps{0}, close{0}, heartbeat{0};
     std::atomic<uint32_t> boot{0}, outcome{0}, failed{0};
+    // The editor writes a new snapshot to `next` and raises `reload`. The host copies `reload`
+    // to `reloaded` once the map and placements of that snapshot stand in the game.
+    std::atomic<uint32_t> reload{0}, reloaded{0};
+    uint32_t build_us = 0, load_us = 0; // of the last reload, written before `reloaded`
     char problem[320]{};
     Frame frame{};
     uint8_t rgba[max_width * max_height * 4];

@@ -251,6 +251,48 @@ static int run_hills(const fs::path& sample, const fs::path& host, const fs::pat
     return 0;
 }
 
+// M4.2e spike. The running game takes a new map and new tiles for its units without a new process.
+// It starts with the ford out of reach; only the reloaded ford lets Nell reach the goal.
+static int run_reload(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    auto far = valley(*source,10), near = valley(*source,5);
+    far.chapters[0].props.push_back({"house",{0,0},0});
+    near.chapters[0].units[1].position = {13,2}; // the sentry, still on the hill
+    const auto launched = SDL_GetTicks();
+    game.start(far,0,false);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }));
+    const auto restart = SDL_GetTicks()-launched;
+    CHECK(play.settle(300));
+    CHECK(game.frame.terrain[9+64*6] == 95 && game.frame.terrain[9+64*11] == 55);
+    play.picture("reload0.ppm");
+    for (int i = 1; i <= 3; ++i) {
+        const auto& next = i%2 ? near : far;
+        const auto asked = SDL_GetTicks();
+        uint32_t build_us = 0, load_us = 0;
+        CHECK(game.reload(next,0));
+        CHECK(play.wait_for([&]{ return game.reloaded(build_us,load_us); }));
+        CHECK(play.settle(10)); // frames read before the reload may still be on their way
+        std::fprintf(stderr,"reload %d: %u ms seen by the editor, build %u us, free and load %u us, restart %u ms\n",
+                     i,unsigned(SDL_GetTicks()-asked),build_us,load_us,unsigned(restart));
+        const bool ford5 = i%2;
+        CHECK(game.frame.terrain[9+64*6] == (ford5 ? 55 : 95) && game.frame.terrain[9+64*11] == (ford5 ? 95 : 55));
+        CHECK(game.frame.units[1].x == (ford5 ? 14 : 13) && game.frame.units[1].y == (ford5 ? 3 : 4));
+        CHECK(game.frame.units[0].x == 7 && game.frame.units[0].y == 6 && game.frame.map_width == 18);
+        CHECK(play.settle(60));
+        play.picture("reload"+std::to_string(i)+".ppm");
+    }
+    CHECK(play.tap(rd::Confirm,64));
+    for (int i = 0; i < 3; ++i) CHECK(play.tap(rd::Right,20));
+    CHECK(play.tap(rd::Confirm,150) && play.tap(rd::Down,35) && play.tap(rd::Confirm,400));
+    CHECK(game.state == Preview::Victory);
+    std::puts("Reload passed. The running game took a new ford and a new tile for the sentry, three times.");
+    return 0;
+}
+
 // A row of scenery closes column 8 but for one gap, and every model of the catalogue stands somewhere.
 static Project village(const Project& sample, int gap) {
     auto p = sample;
@@ -646,9 +688,10 @@ int main(int argc, char** argv) {
     const bool chase = argc > 1 && std::string(argv[1]) == "--chase"; // the enemy on the same map
     const bool props = argc > 1 && std::string(argv[1]) == "--props"; // scenery of the disc
     const bool ford = argc > 1 && std::string(argv[1]) == "--ford"; // M4.2d: Across the ford on a map of our own, in Campaign Studio
-    if (flat || hills || chase || props || ford) { ++argv; --argc; }
+    const bool again = argc > 1 && std::string(argv[1]) == "--reload"; // M4.2e: a new map in the running game
+    if (flat || hills || chase || props || ford || again) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -662,7 +705,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();
