@@ -1,6 +1,6 @@
 # Phase 4 handoff: step 4, the map editor
 
-State on 2026-12-21 after the M4.2e reload spike and edit mode; heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+State on 2026-12-21 after M4.2e steps 1 to 3 (reload, edit mode, free camera; last commit `48dac50`, pushed); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
 flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
@@ -46,7 +46,15 @@ into `feature/editor`. That is expected; keep working on `feature/editor`.
    `projection` and the map's corner heights (ray against the ground). Check the four corners and a cliff against
    `tools/formats/mapdata.py`. The picture is 1280 × 733 while the viewport says 608 × 448 (widescreen squeeze): work in
    normalized coordinates, as `on_screen` in `engine_tests.cpp` does. Then the pointer tools (step 5).
-2. **To try by hand:** the camera gestures in the editor window, and whether the camera holds through a reload.
+2. **To try by hand** (`open "build/ci-gfx/editor/Campaign Studio.app"`, opened for the user on 2026-12-21; ask for the
+   result before step 4 if it is not recorded here):
+   - The Scene page shows **Live**, the map standing still, no HUD; keys move nothing.
+   - Right drag turns the view, middle drag moves it, the wheel zooms; **Reset view** in the panel returns to the game's
+     camera. Ask whether the directions and speeds feel right (0.3° per pixel, × 0.9 per notch).
+   - On **Layout**, move a unit or paint the ford, go back to **Scene**: the change is there without **Starting**,
+     and the camera has not jumped back (not checked yet).
+   - Another chapter starts a new session with the game's camera; **F5** still plays the chapter.
+   Record what was seen in [EDITOR_PLAN.md](EDITOR_PLAN.md#free-camera-and-matrices-m42e-step-3-macos-arm64-rfee01-rev-0-2026-12-21).
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over many reloads.
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
