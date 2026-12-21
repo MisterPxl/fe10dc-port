@@ -151,6 +151,8 @@ the next chapter's battle, enemy phase and rout. Allow a few minutes.
 ```sh
 cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tests
 # Add --flat, --hills, --chase or --props before the sample for the generated maps (about a minute each).
+# --ford (about two minutes): Across the ford rebuilt on a map of our own, saved, reopened and played from
+# Campaign Studio (M4.2d). With an output folder, the three saved projects and two pictures stay there.
 build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-gfx/fe10_host orig/RFEE01/files
 "build/ci-gfx/editor/Campaign Studio.app/Contents/MacOS/Campaign Studio" --rd-smoke
 ```

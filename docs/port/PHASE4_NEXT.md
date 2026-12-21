@@ -131,16 +131,22 @@ accepted [format v2](EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d).
 **Done when** The River Post, installed from a ZIP, is played from the launcher through both chapters with a save, a
 quit and a resume, on Windows and macOS.
 
-### Step 4 · Map editor (M4.2b to M4.2d)
+### Step 4 · Map editor (M4.2b to M4.2e)
 
 Can start after step 1, next to steps 2 and 3.
 
 - [x] Terrain and height brushes, river and ford; picture and rules change together; undo (2026-12-20, [evidence](EDITOR_PLAN.md#verification-record)).
 - [ ] The same by a person, in the editor window.
 - [x] Props from the 43 `bmap*` packs of the player's disc: place, rotate, move, delete, with their footprint (2026-12-20, 21 models).
-- [ ] Across the ford rebuilt on a blank map and played.
+- [~] Across the ford rebuilt on a blank map and played: `fe10_editor_engine_tests --ford` passes on macOS ARM64, Rev 0 (2026-12-21,
+      [evidence](EDITOR_PLAN.md#verification-record)). Open: Windows x64, and a person building it with the tools.
+- [ ] **M4.2e, editing in the 3D view** (decided by the user, 2026-12-21): the Layout tools become pointer modes in
+      the engine's own view, with real models, free camera, picking and updates without a restart. The grid stays as a
+      secondary view. Plan and order: [EDITOR_PLAN.md](EDITOR_PLAN.md#m42e-editing-in-the-3d-view). Starts with a
+      spike: can the running host reload a rebuilt map in place?
 
-**Done when** moving the ford changes the route of the player **and** of the enemy, after save and reopen.
+**Done when** moving the ford changes the route of the player **and** of the enemy, after save and reopen, and the
+same edit can be made with the mouse in the 3D view (M4.2e).
 
 ### Step 5 · Database, placement and events (M4.2)
 
@@ -192,4 +198,4 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here:** The River Post by hand on Windows, then step 1a.
+**Start here (2026-12-21):** `--ford` on Windows x64 and Across the ford built by a person in Campaign Studio (closes M4.2d), then the M4.2e spike.

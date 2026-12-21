@@ -205,9 +205,9 @@ Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLL
 
 **Goal** — Design and port tactical RPGs inside the native Radiant Dawn engine. The editor must let designers work with real 3D scenes, units, battle rules, events, UI and progression. A campaign is the portable source for a game. Manual authoring comes first, then game-specific importers.
 
-**Status (2026-12-17)** — [Campaign Studio](EDITOR.md) opens The River Post in a live `fe10_host` viewport. On macOS ARM64 with a verified local RFEE01 rev 0, the editor test changed a deployment and completed both chapters, including a battle and an enemy phase. Both chapters still borrow `bmap0101` and two unit presets. Windows execution, custom map geometry, packaging, persistent progression and the first imported title remain open. See [architecture and milestones](EDITOR_PLAN.md).
+**Status (2026-12-21)** — Detailed state: [PHASE4_NEXT.md](PHASE4_NEXT.md) and [M4_HANDOFF.md](M4_HANDOFF.md). A blank project now builds a flat, playable map of its own (M4.2a), with heights, deep water, cliffs and scenery from the player's disc (M4.2b, M4.2c, tests on Windows x64, Rev 1). The four engine spikes answered yes: added records, chapters in a row, Seize, lasting army and saves. Campaigns in format 2 are packaged, installed from the launcher and played with their own saves; a person played The River Post this way on Windows (2026-12-20). Open: macOS runs of that work, Campaign Studio on format 2, M4.2d, editing in the 3D view (M4.2e), the database and event editors, and the first imported title.
 
-**Resume at [M4.2a](EDITOR_PLAN.md#m42a-native-map-generation)** on `feature/editor`. The next proof is a map compiled from the project and played in Radiant Dawn. Start by loading a rebuilt map archive through the existing preview session.
+**Resume at M4.2d** on `feature/editor`: Across the ford rebuilt on a blank map and played into The Beacon. Then [M4.2e](EDITOR_PLAN.md#m42e-editing-in-the-3d-view), which starts with a spike on reloading a rebuilt map in the running host.
 
 ### M4.1 — Campaign Package Format & Engine Decoupling
 - [~] Define a versioned **Campaign Package Format**. The [example project](../../sdk/campaigns/river-post/) covers `campaign.json`, data, maps, placements, dialogue, objectives, overlays and optional Luau modules. The reader, writer and first preview adapter work. The release builder and Prelaunch selection alongside *Radiant Dawn* remain open.
@@ -221,16 +221,18 @@ Rather than exposing raw 32-bit Wii memory offsets or platform-dependent C++ DLL
   - **Dialogue & Event Script Editor**: Text/message table editor (`Mess`), portrait/expression preview, structured event & cutscene scripting (`.cmb` or Luau event bridge).
   - **Asset Pipeline**: Import custom portraits, 2D icons, textures, audio (`.wav`/`.ogg` → `.brstm`), and 3D map/battle models into campaign packages.
 
-#### Native 3D map editor — next four increments
+#### Native 3D map editor — increments
 
 The [implementation plan](EDITOR_PLAN.md#native-map-editor) tracks the work in order. The existing **Layout** grid records design intent. The **Scene** viewport shows what the engine actually loads.
 
-- [ ] **M4.2a · Native map generation.** Build `map.bin` and its `map.cmp` archive locally, mount the result through the preview VFS and load a new, bounded flat map in `fe10_host`. Check the rendered ground, terrain, cursor and deployment against the source.
-- [~] **M4.2b · Terrain and elevation.** *(2026-12-20: works in tests on Windows x64, Rev 1; not used by a person yet, no macOS run.)* Paint surfaces, adjust heights and build cliffs, a river and a ford. Update visual geometry and tactical panels together. Verify the crossing with native movement and pathfinding.
-- [~] **M4.2c · 3D scenery.** *(2026-12-20: 21 models, works in tests on Windows x64, Rev 1; no thumbnails, no macOS run.)* Browse models from the verified local installation. Place, rotate, move and delete objects with their footprints and terrain effects. Check the result after undo, save, reopen and play.
-- [ ] **M4.2d · Playtest an original map.** Build [Across the ford](../../sdk/campaigns/river-post/chapters/crossing.json) from a blank map in Campaign Studio. Play through the crossing and into The Beacon. Check victory, defeat, AI, battle and return to editing on Windows x64 and macOS ARM64.
+- [x] **M4.2a · Native map generation.** *(2026-12-19: flat 16 × 12 map from a blank project, ground written from nothing, two builds identical; Windows x64, Rev 1.)* Build `map.bin` and its `map.cmp` archive locally, mount the result through the preview VFS and load a new, bounded flat map in `fe10_host`. Check the rendered ground, terrain, cursor and deployment against the source.
+- [~] **M4.2b · Terrain and elevation.** *(2026-12-20: works in tests on Windows x64, Rev 1; 2026-12-21: also on macOS ARM64, Rev 0. Not used by a person yet.)* Paint surfaces, adjust heights and build cliffs, a river and a ford. Update visual geometry and tactical panels together. Verify the crossing with native movement and pathfinding.
+- [~] **M4.2c · 3D scenery.** *(2026-12-20: 21 models, works in tests on Windows x64, Rev 1; 2026-12-21: also on macOS ARM64, Rev 0. No thumbnails.)* Browse models from the verified local installation. Place, rotate, move and delete objects with their footprints and terrain effects. Check the result after undo, save, reopen and play.
+- [~] **M4.2d · Playtest an original map.** *(2026-12-21: `--ford` engine test passes on macOS ARM64, Rev 0: crossing, battle, goal, The Beacon, moved ford, defeat. Not yet Windows, not yet built by a person.)* Build [Across the ford](../../sdk/campaigns/river-post/chapters/crossing.json) from a blank map in Campaign Studio. Play through the crossing and into The Beacon. Check victory, defeat, AI, battle and return to editing on Windows x64 and macOS ARM64.
 
-**Map milestone** — A designer can change the ford, save, reopen and play the changed route in RD without editing a binary or changing the disc extract. The River Post is the original test campaign. The imported game and its save/load checks remain a separate M4.3 deliverable.
+- [ ] **M4.2e · Editing in the 3D view.** *(Decided by the user, 2026-12-21.)* The Layout tools (select, paint, place, goal, height, scenery) become pointer modes in the engine's own 3D view, as move, rotate and scale are in a game engine. Real models instead of icons, a free camera, picking from the host's matrices and updates without a restart. The grid stays as a secondary view. [Plan](EDITOR_PLAN.md#m42e-editing-in-the-3d-view).
+
+**Map milestone** — A designer can change the ford with the mouse in the 3D view, save, reopen and play the changed route in RD without editing a binary or changing the disc extract. The River Post is the original test campaign. The imported game and its save/load checks remain a separate M4.3 deliverable.
 
 ### M4.3 — First Non-FE10 Prototype Campaign (Validation)
 - [ ] Port a vertical slice (Prologue + Chapter 1: units, classes, items, map, dialogues, battle rules, save/load) of another Fire Emblem title onto the FE10 engine using **only the editor + campaign package + Luau rule modules**.

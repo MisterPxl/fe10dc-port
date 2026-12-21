@@ -21,7 +21,12 @@ own saves. The launcher starts `fe10_host --campaign PACKAGE FILES`, which build
 **A map can have heights** (2026-12-20): `heights` in the project, the **Height** tool, deep water and cliffs. The ford decides the route of both
 sides in the game.
 **A map can have scenery** (2026-12-20): `props` in the project, the **Scenery** tool, 21 models taken from the player's disc.
-**Next:** Across the ford rebuilt on a map of our own (M4.2d), then Campaign Studio and format 2 (it only opens format 1).
+**Across the ford on a map of our own** (2026-12-21, macOS ARM64, Rev 0): `fe10_editor_engine_tests --ford` saves, reopens and plays it from
+Campaign Studio: crossing, battle, goal, The Beacon, a moved ford, a defeat. The other map tests also pass there: first macOS and Rev 0 runs of M4.2b and M4.2c.
+**Decided 2026-12-21 (user):** the map is to be edited in the engine's own 3D view, with the tools as pointer modes and real models
+([M4.2e](EDITOR_PLAN.md#m42e-editing-in-the-3d-view)). The grid stays as a secondary view.
+**Next:** `--ford` on Windows x64 and the chapter built by a person (closes M4.2d), then the M4.2e spike: can the running host reload a
+rebuilt map in place? Campaign Studio still opens only format 1.
 To open the launcher, start `fe10_host.exe` from its own folder: from the root of the checkout it finds `orig/RFEE01` and goes straight to the game.
 Campaign saves may stop being readable on a Wii, in their own profile only (decided 2026-12-19).
 Still open for the user (PHASE4_NEXT.md, section 4): who tests on macOS. `script_checks/chapter.py` writes a whole event script from nothing, for any check.

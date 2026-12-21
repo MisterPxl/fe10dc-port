@@ -35,6 +35,7 @@ lead to a hand-built map for The River Post.
 | Preview | Launch a fresh `fe10_host` process with an immutable build and a separate writable profile. | Restarting costs time but follows the existing session model and avoids stale VFS buffers, Wii pointers and VM state. Consider faster refresh only after measuring iteration time. |
 | Campaign saves | They may stop being readable on a Wii, in a profile of their own (user, 2026-12-19). *Radiant Dawn* saves stay console-compatible. | A campaign must never write into the normal profile. |
 | Campaign format 2 | Lasting army, ordered chapters, three objectives, own records and story flags. Table: [Format v2](#format-v2-after-spikes-2a-to-2d). | Follows the four engine spikes. Format 1 projects keep working. |
+| Map editing surface | **Decided 2026-12-21 (user):** edit in the engine's own 3D view, not on a grid of icons. Selection, paint, place, goal, height and scenery become pointer tools in the live scene, like the move, rotate and scale tools of a game engine. Units and scenery show their real models. The **Layout** grid stays as a secondary view of the tactical rules. | Needs an edit mode in `fe10_host`, a free camera, picking from the host's matrices and updates without a restart. Plan: [M4.2e](#m42e-editing-in-the-3d-view). The engine still does all the rendering; the editor only draws overlays. |
 
 The desktop choice reuses [the graphics build](../../port/CMakeLists.txt), the
 [standalone launcher precedent](../../port/ui/preview.cpp) and existing ImGui tables
@@ -292,6 +293,36 @@ checks separately. Verify a normal game boot still reads the original map and
 the player's saves remain untouched. Use the [build and test commands](EDITOR.md#verification)
 and record any missing checks here before starting a title-specific importer.
 
+##### M4.2e Editing in the 3D view
+
+Decided by the user on 2026-12-21: the map is edited where it is seen, in the engine's own
+3D view. The tools of the **Layout** bar (select, paint, place, goal, height, scenery) become
+modes of the pointer in **Scene**, as move, rotate and scale are in a game engine. Units,
+scenery and ground show their real models; the round icons are only kept on the grid, which
+stays as a secondary view of the tactical layer. The engine renders; the editor draws only
+overlays (selection, footprints, brush, gizmos) over the frame it receives.
+
+Order of work, each step with its own check:
+
+1. **Spike: update without a restart.** Rebuild `map.cmp` (and the placements) in memory and
+   make the running host reload the map scene in place. Yes or no, with the cost of a reload.
+   If no, measure a restart from a warm process and decide with the user before going on.
+2. **Edit mode in `fe10_host`.** Load the chapter's map with its units and scenery standing
+   still: no event script, no turn, no menu. Units use their map models in their idle pose.
+3. **Free camera and matrices.** Orbit, pan and zoom driven by the editor through the channel.
+   The host sends its view and projection matrices with each frame.
+4. **Picking.** The editor turns the pointer into a tile and a height from those matrices and
+   the map's corner heights. Check the four corners and a cliff against `mapdata.py`.
+5. **Pointer tools.** Select, paint, place, goal, height and scenery act on the picked tile,
+   with the same commands and undo history as the grid. Overlays: hovered tile, selection,
+   footprint, brush, rotation handle.
+6. **Grid as secondary view.** Both views edit the same document; an edit in one shows in the
+   other at once.
+
+**Pass when** a designer moves the ford, a unit and a house in the 3D view with the mouse
+only, undoes one step, saves, reopens and plays the changed route, and the grid shows the same
+state. Record the platform, disc revision and reload time.
+
 ### 5. M4.3 choose a donor and validate the first slice
 
 The [candidate comparison](EDITOR_POC_COMPARISON.md) recommends FE7 US in Lyn Hard Mode,
@@ -319,6 +350,32 @@ A successful import is still an authoring result. The roadmap exit requires a se
 packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
+
+### Across the ford on a map of our own (M4.2d) and the map tests, macOS ARM64, RFEE01 Rev 0, 2026-12-21
+
+`fe10_editor_engine_tests --ford` (new). The chapter is built in code as a designer would build it with the tools: the
+valley of `--hills` (river bed, ford in row 5, hill with a cliff), seven pieces of scenery (house, low house, well, fence,
+tree, tall tree, cart), Nell west of the river, the sentry on the hill, the goal at (12, 5), two turns away. Each piece
+passes `fits()`. The project is saved to a new folder, read again and compared document by document, then opened
+in Campaign Studio, which plays it with **F5** as a person would, with the same keys.
+
+- **Crossing, two runs, same result:** opening dialogue, Nell crosses the ford in turn 1. In the enemy phase the sentry comes
+  down and attacks; Nell's counter kills it (Nell 12 of 18 HP). In turn 2 she reaches the goal, the victory dialogue plays,
+  Enter starts The Beacon on the disc's own `bmap0101` (32 × 30, units where the borrowed-scene test expects them),
+  Esc goes back to editing with the document unchanged.
+- **Moved ford** (row 10, saved as another project, opened fresh): the same keys leave Nell on her bank.
+- **Defeat** (Nell 1 HP, sentry 30 HP, a defeat line added): Nell waits, the sentry kills her in the enemy phase of turn 1,
+  the defeat dialogue plays and the preview reports Defeat.
+- **Seen on pictures** (`crossing.ppm`, `crossing-turn2.ppm`): ground, river, ford, cliff face, houses, well, tree, fence and cart
+  at their places; the HUD shows "Reach 13,6" and Nell with an Iron Sword.
+- **First macOS and Rev 0 runs of the other map tests:** `--flat`, `--hills`, `--chase`, `--props`, the borrowed-scene test and
+  `--rd-smoke` pass. `ctest` in `build/ci-gfx`: 11 of 11 (`fe10_editor_tests` and `fe10_editor_ui_tests` must run from the
+  sample folder, as `ctest` does).
+
+Not run: Windows x64, Rev 1, a person building the chapter with the tools in the editor window. The edit between two runs is
+a second saved project, not a change made through the UI of the open one. A normal game boot after the test was not checked.
+Seen in passing: the full `build/ci-gfx` build stops at `fe10data_dump` (`_fe10_bm_heap_reset` undefined at link); the file
+this work touches is not involved.
 
 ### Scenery (M4.2c), Windows x64, RFEE01 Rev 1, 2026-12-20
 

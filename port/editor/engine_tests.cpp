@@ -348,6 +348,182 @@ static int run_chase(const fs::path& sample, const fs::path& host, const fs::pat
     return 0;
 }
 
+// M4.2d. Across the ford as a designer builds it on a blank map: the valley's river, hill and cliff,
+// a ford in `row`, a few pieces of scenery and a goal beyond the river, two turns away.
+static Project crossing(const Project& sample, int row) {
+    auto p = valley(sample,row);
+    auto& c = p.chapters[0];
+    c.name = "Across the ford";
+    c.reach->target = {12,5};
+    for (auto& [model,x,y,turn] : std::vector<std::tuple<string,int,int,int>>{
+             {"house",0,0,0},{"house-low",3,0,0},{"well",1,3,0},{"fence",4,9,1},{"tree",1,9,0},{"tree-tall",14,9,0},{"cart",11,8,2}})
+        c.props.push_back({model,{x,y},turn});
+    return p;
+}
+
+// Saves to a new folder, reads it again and compares every document.
+static bool keep(const fs::path& sample, const Project& made, const fs::path& folder) {
+    ProjectFiles files;
+    std::string error;
+    if (!files.open(sample,error)) return false;
+    std::error_code ec;
+    fs::remove_all(folder,ec);
+    if (auto why = files.save_as(made,folder); !why.empty()) {
+        std::fprintf(stderr,"Cannot save %s: %s\n",folder.string().c_str(),why.c_str());
+        return false;
+    }
+    const auto again = load(folder,error);
+    return again && encode(*again) == encode(made);
+}
+
+// Campaign Studio opens each saved project as a fresh snapshot, F5 plays it with its whole script.
+struct Desk {
+    Session& game;
+    Studio ui;
+    fs::path out;
+    uint64_t deadline = SDL_GetTicks()+300000;
+    bool visible = false;
+    std::vector<uint8_t> last{};
+    Desk(Session& session, const fs::path& project, fs::path pictures)
+        : game(session), ui(project,session), out(std::move(pictures)) {}
+    void picture(const string& name) { // PPM, next to the maps
+        if (out.empty()) return;
+        std::ofstream file(out / name,std::ios::binary);
+        file << "P6 " << game.frame.width << ' ' << game.frame.height << " 255\n";
+        for (size_t i = 0; i+3 < last.size(); i += 4) file.write(reinterpret_cast<const char*>(&last[i]),3);
+    }
+    bool pump() {
+        game.update([&](const rd::Frame& f, const uint8_t* pixels) -> uint64_t {
+            last.assign(pixels,pixels+size_t(f.width)*f.height*4);
+            int lit = 0;
+            for (size_t i = 0; i < size_t(f.width)*f.height; i += 503) if (pixels[4*i] > 45) ++lit;
+            if (lit > 150) visible = true;
+            return 1;
+        });
+        NewFrame();
+        ui.draw();
+        Render();
+        SDL_Delay(3);
+        return SDL_GetTicks() < deadline && game.error.empty();
+    }
+    template<class Condition> bool wait_for(Condition condition) {
+        do { if (!pump()) return false; } while (!condition());
+        return true;
+    }
+    bool frames(unsigned n) {
+        const auto from = game.frame.number;
+        return wait_for([&]{ return game.frame.number >= from+n || game.state == Preview::Victory || game.state == Preview::Defeat; });
+    }
+    bool key(ImGuiKey code, unsigned then = 0) {
+        auto& io = GetIO();
+        io.AddKeyEvent(code,true);
+        bool ok = pump();
+        io.AddKeyEvent(code,false);
+        return pump() && ok && frames(then);
+    }
+    bool live() {
+        visible = false;
+        return wait_for([&]{ return game.state == Preview::Live && visible; });
+    }
+    // Select the unit under the cursor, move it `steps` to the right, then Wait. An adjacent enemy adds Attack on top.
+    bool walk(int steps, bool attack_first = false) {
+        bool ok = key(ImGuiKey_Enter,64);
+        for (int i = 0; i < steps && ok; ++i) ok = key(ImGuiKey_RightArrow,20);
+        ok = ok && key(ImGuiKey_Enter,150) && key(ImGuiKey_DownArrow,35);
+        if (attack_first) ok = ok && key(ImGuiKey_DownArrow,35);
+        return ok && key(ImGuiKey_Enter,400);
+    }
+};
+
+static bool next_to(const rd::UnitState& a, const rd::UnitState& b) {
+    return b.hp > 0 && std::abs(a.x-b.x)+std::abs(a.y-b.y) == 1;
+}
+
+static int run_ford(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-ford-"+std::to_string(SDL_GetTicksNS())) : out;
+    const auto made = crossing(*source,5), moved = crossing(*source,10);
+    auto lost = made;
+    lost.chapters[0].units[1].position = {6,3};
+    for (auto& who : lost.characters) who.hp = who.id == "nell" ? 1 : 30;
+    lost.chapters[0].events.push_back({"defeat","watch","The ford is ours."});
+    for (const Project* p : {&made,&moved,static_cast<const Project*>(&lost)}) {
+        const auto& c = p->chapters[0];
+        for (size_t i = 0; i < c.props.size(); ++i)
+            if (!fits(c,c.props[i],int(i))) { std::fprintf(stderr,"%s does not fit\n",c.props[i].model.c_str()); return 1; }
+    }
+    if (rebuild(*source,made,files,out,"crossing.cmp")) return 1;
+    if (!keep(sample,made,base / "across-the-ford") || !keep(sample,moved,base / "ford-moved") || !keep(sample,lost,base / "ford-lost"))
+        return 1;
+    Session game(host,files);
+
+    {   // The crossing, the sentry's attack, the goal, then The Beacon on the disc's own scene.
+        Desk desk(game,base / "across-the-ford",out);
+        const auto& doc = desk.ui.document();
+        CHECK(desk.live() && !desk.ui.playing());
+        CHECK(game.frame.map_width == 18 && game.frame.map_height == 14);
+        CHECK(game.frame.units[0].x == 7 && game.frame.units[0].y == 6 && game.frame.units[1].x == 13 && game.frame.units[1].y == 4);
+        CHECK(game.frame.terrain[9+64*6] == 55 && game.frame.terrain[9+64*5] == 95 && game.frame.terrain[12+64*5] == 80);
+        CHECK(desk.frames(60));
+        desk.picture("crossing.ppm");
+        CHECK(desk.key(ImGuiKey_F5) && desk.ui.playing() && desk.live());
+        CHECK(desk.frames(375) && desk.key(ImGuiKey_Enter,331)); // opening TalkEvent
+        CHECK(game.frame.x == 7 && game.frame.y == 6);
+        CHECK(desk.walk(3) && game.frame.units[0].x == 10 && game.frame.units[0].y == 6);
+        bool enemy_phase = false;
+        CHECK(desk.wait_for([&]{
+            if (game.frame.phase == 1) enemy_phase = true;
+            return game.frame.turn == 2 && game.frame.phase == 0;
+        }));
+        const auto nell = game.frame.units[0], sentry = game.frame.units[1];
+        std::fprintf(stderr,"turn 2: nell %d,%d %d hp, sentry %d,%d %d hp\n",nell.x,nell.y,nell.hp,sentry.x,sentry.y,sentry.hp);
+        CHECK(enemy_phase && nell.hp > 0 && (nell.hp < 18 || sentry.hp < 8)); // they fought
+        CHECK(desk.frames(120) && game.frame.x == 10 && game.frame.y == 6);
+        desk.picture("crossing-turn2.ppm");
+        CHECK(desk.walk(3) && game.frame.units[0].x == 13 && game.frame.units[0].y == 6);
+        if (game.state != Preview::Victory) CHECK(desk.key(ImGuiKey_Enter)); // victory TalkEvent
+        CHECK(desk.wait_for([&]{ return game.state == Preview::Victory; }));
+        CHECK(desk.key(ImGuiKey_Enter) && desk.live()); // next chapter
+        CHECK(doc.chapter == 1 && desk.ui.playing() && game.frame.map_width == 32 && game.frame.units[0].y == 19);
+        CHECK(game.frame.units[1].x == 17 && game.frame.units[2].x == 15);
+        CHECK(desk.key(ImGuiKey_Escape) && !desk.ui.playing()); // back to editing
+        CHECK(desk.live() && !doc.dirty());
+    }
+    {   // The same buttons with the ford five rows further south leave Nell on her bank.
+        Desk desk(game,base / "ford-moved",out);
+        CHECK(desk.live() && game.frame.terrain[9+64*6] == 95 && game.frame.terrain[9+64*11] == 55);
+        CHECK(desk.key(ImGuiKey_F5) && desk.live());
+        CHECK(desk.frames(375) && desk.key(ImGuiKey_Enter,331));
+        CHECK(desk.walk(3) && game.state == Preview::Live && game.frame.units[0].x == 7 && game.frame.units[0].y == 6);
+        CHECK(desk.key(ImGuiKey_Escape) && !desk.ui.playing());
+    }
+    {   // Defeat: Nell at 1 HP waits; the sentry is too strong to fall first.
+        Desk desk(game,base / "ford-lost",out);
+        CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live());
+        CHECK(desk.frames(375) && desk.key(ImGuiKey_Enter,331));
+        int played = 0;
+        uint32_t pressed = game.frame.number;
+        while (game.state != Preview::Defeat && game.frame.turn < 8) {
+            if (game.frame.phase == 0 && game.frame.turn > played) {
+                played = game.frame.turn;
+                CHECK(desk.frames(120) && desk.walk(0,next_to(game.frame.units[0],game.frame.units[1])));
+            } else if (game.frame.phase == 1 && game.frame.number > pressed+150) { // the defeat TalkEvent
+                pressed = game.frame.number;
+                CHECK(desk.key(ImGuiKey_Enter));
+            } else CHECK(desk.pump());
+        }
+        std::fprintf(stderr,"defeat at turn %d\n",game.frame.turn);
+        CHECK(game.state == Preview::Defeat);
+        CHECK(desk.key(ImGuiKey_Escape) && !desk.ui.playing());
+    }
+    game.stop();
+    if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
+    std::puts("Across the ford passed. A blank map with a river, scenery, a battle, the goal, The Beacon, a moved ford and a defeat.");
+    return 0;
+}
+
 static int run(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     Session game(host,files);
     Studio ui(sample,game);
@@ -469,9 +645,10 @@ int main(int argc, char** argv) {
     const bool hills = argc > 1 && std::string(argv[1]) == "--hills"; // heights, a river and its ford
     const bool chase = argc > 1 && std::string(argv[1]) == "--chase"; // the enemy on the same map
     const bool props = argc > 1 && std::string(argv[1]) == "--props"; // scenery of the disc
-    if (flat || hills || chase || props) { ++argv; --argc; }
+    const bool ford = argc > 1 && std::string(argv[1]) == "--ford"; // M4.2d: Across the ford on a map of our own, in Campaign Studio
+    if (flat || hills || chase || props || ford) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -485,7 +662,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();
