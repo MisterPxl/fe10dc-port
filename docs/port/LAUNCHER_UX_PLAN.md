@@ -15,8 +15,10 @@ its commit.
 | 1.1 Smooth disc extraction bar | Done, `ec3dc7a`; full bar before Home in `77704dc` |
 | 1.2 Background misplaced while drifting | Done, `23c02f1` |
 | 1.3–1.5 Discard prompt, clamped values, Esc on Home | Done, `77704dc` (tests only, no visual check) |
+| 2.1–2.3 Home order, Settings tabs, save model per screen | Done, `5e37de2` (tests only, no visual check) |
+| 2.4 Launcher and in-game labels | Done in the commit after `5e37de2`; mapping below |
 | 4.0 Shared binding model | Decided 2026-12-21, open |
-| Everything else | Open; section 2 has a [handoff](LAUNCHER_UX_HANDOFF.md) |
+| Everything else | Open |
 
 ## 1. Bugs and data-loss risks
 
@@ -68,6 +70,14 @@ Files: `port/ui/setting_pages.hpp`, `port/ui/launcher_settings.cpp` (`openTab`, 
 `generalPage`), `port/ui/save_manager.cpp`.
 Check: tab strip fits at 860 px; Tab cycles without dead tabs.
 
+Done (`5e37de2`). Until 4.4, Controls holds one row, **Controllers and bindings**, that opens
+the existing Controllers screen; the in-game mouse toggles wait for 4.0 because they go through
+game functions (`fe10_mouse_set`, `fe10_pointer_set`) the launcher does not link. The Cloud
+row lives in the launcher's Saves view, not in `SaveManager`, which the in-game menu shares and
+which already has its own Cloud page; it stays visible while on, even where the platform cannot
+sync, so it can be turned off. Tab cycling is covered by `launcher_session_tests`; the 860 px
+width is not checked visually yet.
+
 ### 2.3 One save model per screen
 Settings tabs stage changes until **Save and return**; panels opened from Settings (Controls
 bindings, Appearance, Saves) apply at once. State it in each panel's help line
@@ -78,6 +88,22 @@ The launcher's Gameplay tab and the in-game "Text and Battles" + "Game Rules" pa
 same keys under different names. Pick one grouping and one label per key, shared by
 `setting_pages.hpp` and `gamemenu.cpp` rows. Long term, generate both from one table.
 Out of scope for this pass beyond renaming; record the mapping in this file when done.
+
+Done: one label per key in the launcher (`setting_pages.hpp`), the in-game RmlUi rows and the
+ImGui classic view (`port/rvl-extra/mods.cpp`). Grouping is unchanged.
+
+| Key | Label | Launcher tab | In-game page |
+|---|---|---|---|
+| `battle.anims` | Battle animations | Gameplay | Text and Battles |
+| `text.instant` | Instant text | Gameplay | Text and Battles |
+| `text.auto` | Auto-advance dialogue (was "Auto-advance" in game) | Gameplay | Text and Battles |
+| `text.skip_read` | Skip read dialogue | Gameplay | Text and Battles |
+| `rules.levelups` | Level-up growth: Random, Average, Maximum (was "Level-ups" in game, "Fixed" in the launcher) | Gameplay | Game Rules |
+| `rules.unlock_hard` | Unlock Hard on new game | Gameplay | Game Rules |
+| `ui.prep_portraits` | Portraits in base panels (was "… base unit panels" in game) | Gameplay | Graphics |
+
+"Average" replaces "Fixed" because the mode removes randomness and gives each stat its growth
+rate on average (`fe10_levelup_gain`, `docs/port/MODS.md` "Level-ups").
 
 ## 3. Information and display
 

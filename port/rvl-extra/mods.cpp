@@ -245,7 +245,7 @@ void textMenu(bool& changed) {
                      "Whole pages appear at once, without pauses (like Text Speed \"Max\").");
     static const char* kAuV[] = {"off", "slow", "normal", "fast"};
     static const char* kAuN[] = {"Off", "Slow", "Normal", "Fast"};
-    changed |= radioRow("Auto-advance", "text.auto", kAuV, kAuN, 4);
+    changed |= radioRow("Auto-advance dialogue", "text.auto", kAuV, kAuN, 4);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Pages turn by themselves after a reading pause; long pages wait longer.");
     changed |= onOff("Skip read dialogue", "text.skip_read",
@@ -567,14 +567,14 @@ void menu() {
         if (header("Rewind")) fe10_rewind_menu();
         if (header("Game rules", false)) {
             static const char* kLvVals[] = {"original", "fixed", "max"};
-            static const char* kLvNames[] = {"Original (random)", "Average", "Maximum"};
+            static const char* kLvNames[] = {"Random", "Average", "Maximum"};
             static const char* kLvTips[] = {
                 "As in the game: one roll per stat against its growth rate.",
                 "Fixed, no randomness: each stat rises as often as its growth rate gives on average "
                 "(40% = about every second or third level). The same unit always gets the same stats.",
                 "Every stat with a growth rate above 0 rises on every level-up."};
             int lv = fe10_levelup_mode();
-            ImGui::TextUnformatted("Level-ups");
+            ImGui::TextUnformatted("Level-up growth");
             ImGui::SameLine(160);
             for (int i = 0; i < 3; i++) {
                 if (i) ImGui::SameLine();
@@ -753,7 +753,7 @@ void fe10_rows_graphics(GRows& r) {
     /* key stays in [map] (older settings.ini files keep working) */
     r.push_back(grow_toggle("Battle models on the map", "map.battle_models_on_map",
                             "Draws units with their detailed battle models instead of the small map models (restart needed).", 1));
-    r.push_back(grow_toggle("Portraits in base unit panels", "ui.prep_portraits",
+    r.push_back(grow_toggle("Portraits in base panels", "ui.prep_portraits",
                             "Base Items and Skills screens: the unit panel shows the unit's portrait instead of "
                             "the small turning map model.", 1));
 }
@@ -878,7 +878,7 @@ void fe10_rows_text(GRows& r) {
                             "Game option follows the game's Animation setting; Map only always uses the short map "
                             "animations; Off shows only the result."));
     r.push_back(grow_toggle("Instant text", "text.instant", "Whole pages appear at once, without pauses (like Text Speed Max)."));
-    r.push_back(grow_choice("Auto-advance", "text.auto", {"off", "slow", "normal", "fast"}, {"Off", "Slow", "Normal", "Fast"},
+    r.push_back(grow_choice("Auto-advance dialogue", "text.auto", {"off", "slow", "normal", "fast"}, {"Off", "Slow", "Normal", "Fast"},
                             "Pages turn by themselves after a reading pause; long pages wait longer."));
     r.push_back(grow_toggle("Skip read dialogue", "text.skip_read",
                             "Conversations already shown in full skip themselves. New conversations play normally."));
@@ -899,7 +899,7 @@ void fe10_rows_map(GRows& r) {
 }
 
 void fe10_rows_rules(GRows& r) {
-    r.push_back(grow_choice("Level-ups", "rules.levelups", {"original", "fixed", "max"}, {"Random", "Average", "Maximum"},
+    r.push_back(grow_choice("Level-up growth", "rules.levelups", {"original", "fixed", "max"}, {"Random", "Average", "Maximum"},
                             "Random: as in the game. Average: no randomness, each stat rises as often as its growth "
                             "rate gives. Maximum: every stat with a growth rate rises."));
     r.push_back(grow_info("Stat caps and the bonus EXP rules still apply."));
