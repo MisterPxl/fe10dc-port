@@ -317,9 +317,11 @@ Order of work, each step with its own check:
    **Done in the host (2026-12-21, macOS ARM64, Rev 0):** `Session::edit` starts a session whose
    opening never ends, so the game stays in event state. A reload moves units directly, at
    any moment. [Evidence](#edit-mode-m42e-step-2-macos-arm64-rfee01-rev-0-2026-12-21).
-   Campaign Studio still opens the design snapshot, which runs turns.
+   Campaign Studio's Scene view uses it since the same day, with a reload on each map edit.
 3. **Free camera and matrices.** Orbit, pan and zoom driven by the editor through the channel.
    The host sends its view and projection matrices with each frame.
+   **Done (2026-12-21, macOS ARM64, Rev 0):** the Scene view turns with a right drag, moves with a
+   middle drag and zooms with the wheel. [Evidence](#free-camera-and-matrices-m42e-step-3-macos-arm64-rfee01-rev-0-2026-12-21).
 4. **Picking.** The editor turns the pointer into a tile and a height from those matrices and
    the map's corner heights. Check the four corners and a cliff against `mapdata.py`.
 5. **Pointer tools.** Select, paint, place, goal, height and scenery act on the picked tile,
@@ -359,6 +361,49 @@ A successful import is still an authoring result. The roadmap exit requires a se
 packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
+
+### Free camera and matrices (M4.2e step 3), macOS ARM64, RFEE01 Rev 0, 2026-12-21
+
+`fe10_editor_engine_tests --camera` (new), in edit mode. Protocol `0x52440005`: each frame carries the map camera (target,
+yaw, pitch, distance), the view matrix (3 × 4), the projection (4 × 4) and the viewport, read when the picture is captured.
+The editor asks for a camera with `Session::look`, behind a sequence counter (`look`, odd while it writes). In edit mode the
+host then writes it into the map camera each frame and sets bit 8 of `lbl_804CB838`, so the target stops following the
+cursor.
+
+Where the camera lives (PC layout, read in `src/game/rH_80112B48/fn_8012F800.cpp` and `fn_8000F48C.cpp`):
+
+| Object | Offset | Field |
+|---|---|---|
+| map camera (`fn_8012FCD0()`) | `0x00` | 32-bit window pointer to its `GCamera` |
+| | `0x04` | wanted yaw, pitch, distance (degrees, degrees, world units) |
+| | `0x10` | shown yaw, pitch, distance; eased towards `0x04` |
+| | `0x38` / `0x44` | shown / wanted target; the shown one eases towards the wanted one |
+| `GCamera` | `0x04` | viewport x, y, width, height |
+| | `0x24` | projection (4 × 4) |
+| | `0xA4` | view (3 × 4) |
+
+The eye stands at `at + R_z(yaw) R_x(pitch) (0, 0, -distance)`. The map lies in x and y, one world unit per tile, and z
+points down. `at` is the target plus a small offset of the game.
+
+- **Default view of Across the ford:** target (7.5, 6.5, −1), yaw 0, pitch 40, distance 16. The viewport is 608 × 448;
+  the picture is 1280 × 733.
+- **Checked on each frame:** three cameras were asked for in turn: yaw +40 and pitch +10; then the target moved by
+  (20, 10); then yaw −100 and distance × 1.6. Each time the game reports the camera asked within 0.01, and the third row
+  of the view matrix is the direction `R_z R_x (0, 0, −1)` within 0.01. The look-at point, projected through the frame's
+  matrices, falls at (640.0, 366.5), the middle of the picture. Pitch 0 looks straight down, and the target may leave
+  the map. The camera stays put for 120 more frames.
+- **Seen on pictures** (`camera0` to `camera3`): the default view, then the map turned with the river running across it,
+  then the same view moved, then the whole map small in a corner from the other side. Models, water and ground are
+  whole in each.
+- **Campaign Studio:** a right drag on the Scene image turns the view (0.3° per pixel; pitch is kept between 0 and 85).
+  A middle drag moves the target so the ground follows the pointer, and the wheel zooms (× 0.9 per notch, distance 4
+  to 80). **Reset view** returns to the game's camera. The UI test checks the three gestures on a fake preview.
+- Regression on the same build: the borrowed-scene test, `--ford`, `--reload`, `--edit` and `ctest` in
+  `build/ci-gfx/editor` (3 of 3) pass.
+
+Not checked: the gestures by hand in the editor window, whether the camera holds through a reload, how close the camera can
+come without clipping into the ground, Windows x64 and Rev 1. The fields at `0x20` and `0x2C` (`mn`, `mx` in the
+decompilation) may be the game's limits; writing the shown camera directly passes over them.
 
 ### Edit mode (M4.2e step 2), macOS ARM64, RFEE01 Rev 0, 2026-12-21
 

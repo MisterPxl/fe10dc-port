@@ -7,7 +7,7 @@
 
 namespace fe10::editor::rd {
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
-constexpr uint32_t protocol = 0x52440004;
+constexpr uint32_t protocol = 0x52440005;
 constexpr uint32_t max_width = 1280, max_height = 800;
 enum Button : uint32_t {
     Down = 0x1, Up = 0x2, Right = 0x4, Left = 0x8, Plus = 0x10,
@@ -16,12 +16,21 @@ enum Button : uint32_t {
 struct UnitState {
     int x, y, hp, maximum, move, uses;
 };
+// The game's map camera: it orbits `target` at `distance`, turned by `yaw` about the vertical axis and
+// tilted by `pitch`, both in degrees. World units; the map lies in x and y, and z grows downwards.
+struct Camera {
+    float target[3], yaw, pitch, distance;
+};
 struct Frame {
     uint32_t width, height, number;
     int turn, phase, x, y;
     UnitState units[32]; // source order
     int map_width, map_height;
     uint8_t terrain[64*64]; // TerrainData index at x + 64*y, read from the running game
+    // Read from the game's GCamera when the picture was taken. A world point p is drawn at
+    // projection * view * p; `viewport` (x, y, width, height) is in the game's frame buffer pixels.
+    Camera camera;
+    float view[3][4], projection[4][4], viewport[4];
 };
 struct Mailbox {
     uint32_t version = protocol;
@@ -35,6 +44,10 @@ struct Mailbox {
     // to `reloaded` once the map and placements of that snapshot stand in the game.
     std::atomic<uint32_t> reload{0}, reloaded{0};
     uint32_t build_us = 0, load_us = 0; // of the last reload, written before `reloaded`
+    // Edit mode: the camera the editor asks for. The editor makes `look` odd, writes `camera`, then
+    // makes it even again; the host takes a copy only when it reads the same even number around it.
+    std::atomic<uint32_t> look{0};
+    Camera camera{};
     char problem[320]{};
     Frame frame{};
     uint8_t rgba[max_width * max_height * 4];

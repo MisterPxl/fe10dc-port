@@ -34,6 +34,11 @@ static int run() {
             state = Live;
             frame.x = 16;
             frame.y = 18;
+            frame.width = 1280;
+            frame.height = 733;
+            frame.camera = {{7.5f,6.5f,-1},0,40,16};
+            frame.projection[1][1] = 2;
+            image = 1;
         }
         void edit(const Project& p, int index) override {
             start(p,index,false);
@@ -43,6 +48,7 @@ static int run() {
             ++reloads;
             return editing && index == chapter; // another chapter needs a new session
         }
+        void look(const rd::Camera& c) override { frame.camera = c; }
         void stop() override { state = Idle; }
         void input(uint32_t held, uint32_t taps) override { buttons |= held | taps; }
         void select_disc(const fs::path&) override {}
@@ -77,6 +83,22 @@ static int run() {
     auto original = encode(doc.project);
     auto& p = doc.project;
     CHECK(capture.state == Preview::Live && !capture.playing && capture.editing && capture.chapter == 0);
+    // The Scene view steers the game's camera: right drag turns, middle drag moves, the wheel zooms.
+    auto drag = [&](int button, float dx, float dy) {
+        move(613,400);
+        io.AddMouseButtonEvent(button,true); frame();
+        move(613+dx,400+dy);
+        io.AddMouseButtonEvent(button,false); frame();
+    };
+    const auto& seen = capture.frame.camera;
+    drag(1,40,-20);
+    CHECK(std::abs(seen.yaw-12) < 1e-3f && std::abs(seen.pitch-46) < 1e-3f && seen.distance == 16);
+    drag(2,0,0);
+    CHECK(seen.target[0] == 7.5f && seen.target[1] == 6.5f);
+    drag(2,-30,0); // the ground follows the pointer to the left, so the target goes right of the view
+    CHECK(seen.target[0] > 7.5f && seen.target[2] == -1 && std::abs(seen.yaw-12) < 1e-3f);
+    io.AddMouseWheelEvent(0,1); frame();
+    CHECK(std::abs(seen.distance-14.4f) < 1e-3f && capture.launches == 1);
     click(780,104); // Layout
     // At 1280x800 the 5x3 grid is centered on (613,452).
     click(402,165); // Paint with bank

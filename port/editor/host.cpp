@@ -3,6 +3,7 @@
 #include "host.hpp"
 #include "channel.hpp"
 #include "radiant.hpp"
+#include "fe10/endian.h"
 #include "fe10/input.h"
 #include "fe10/prelaunch.hpp"
 #include "fe10/svc_fe.h"
@@ -32,6 +33,8 @@ extern "C" void fn_80126EB0(void* unit, int8_t x, int8_t y); // set x, y; no map
 extern "C" void fn_80114D00(void* map);                   // unit, fog and danger layers from all units
 extern "C" void fn_8012D908(void);                        // map objects of sides 0..3 to their tiles
 extern "C" int fn_801476E8(void);                         // fog texture
+extern "C" void* fn_8012FCD0(void);                       // the map camera (fn_8012F800.cpp), null without one
+extern "C" uint8_t lbl_804CB838;                          // its flags: 8 = the target does not follow the cursor
 
 namespace fe10::editor::host {
 using namespace rd;
@@ -202,6 +205,53 @@ void reload(uint32_t request) {
     mailbox->reloaded.store(request, std::memory_order_release);
 }
 
+// The map camera (fn_8012F800.cpp): GCamera pointer, wanted and shown yaw, pitch and distance, shown
+// and wanted target. Its GCamera (fn_8000F48C.cpp): viewport, projection and view matrices.
+namespace cam { constexpr size_t gcamera = 0x00, aim = 0x04, angles = 0x10, shown = 0x38, wanted = 0x44; }
+namespace gcam { constexpr size_t viewport = 0x04, projection = 0x24, view = 0xA4; }
+
+void read_camera(Frame& f) {
+    auto* c = static_cast<const uint8_t*>(fn_8012FCD0());
+    if (!c) return;
+    float angles[3];
+    std::memcpy(angles, c + cam::angles, sizeof angles);
+    std::memcpy(f.camera.target, c + cam::shown, sizeof f.camera.target);
+    f.camera.yaw = angles[0];
+    f.camera.pitch = angles[1];
+    f.camera.distance = angles[2];
+    uint32_t window;
+    std::memcpy(&window, c + cam::gcamera, sizeof window);
+    auto* g = static_cast<const uint8_t*>(fe10_p32(window));
+    if (!g) return;
+    std::memcpy(f.viewport, g + gcam::viewport, sizeof f.viewport);
+    std::memcpy(f.projection, g + gcam::projection, sizeof f.projection);
+    std::memcpy(f.view, g + gcam::view, sizeof f.view);
+}
+
+// Edit mode: once the editor has asked for a camera, the map camera shows it at once, with no
+// easing, and stops following the cursor. Written after the game's frame, read by its next one.
+void aim() {
+    static Camera wanted{};
+    static bool asked = false;
+    if (const uint32_t serial = mailbox->look.load(std::memory_order_acquire); serial && serial % 2 == 0) {
+        Camera copy;
+        std::memcpy(&copy, &mailbox->camera, sizeof copy);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (mailbox->look.load(std::memory_order_relaxed) == serial) {
+            wanted = copy;
+            asked = true;
+        }
+    }
+    auto* c = static_cast<uint8_t*>(fn_8012FCD0());
+    if (!asked || !c) return;
+    lbl_804CB838 |= 8;
+    const float angles[3] = {wanted.yaw, wanted.pitch, wanted.distance};
+    std::memcpy(c + cam::aim, angles, sizeof angles);
+    std::memcpy(c + cam::angles, angles, sizeof angles);
+    std::memcpy(c + cam::shown, wanted.target, sizeof wanted.target);
+    std::memcpy(c + cam::wanted, wanted.target, sizeof wanted.target);
+}
+
 int cursor(int offset) {
     float x;
     std::memcpy(&x, lbl_803CAB38 + offset, sizeof x);
@@ -212,6 +262,7 @@ void capture(int number, const Fe10GameState& state) {
     static AuroraReadbackStream stream = AuroraReadbackCreateStream();
     static u32 w, h; // Aurora's u32 is unsigned long on the Windows target.
     static uint32_t pending = 0;
+    static Frame seen{}; // the camera of the pending picture
     if (mailbox->ready.load(std::memory_order_acquire)) return;
     if (pending) {
         // Aurora reports the active picture (e.g. 1280 x 733), which
@@ -223,6 +274,10 @@ void capture(int number, const Fe10GameState& state) {
         for (size_t i = 3; i < dst.size; i += 4) mailbox->rgba[i] = 255;
         auto& frame = mailbox->frame;
         frame = Frame{w, h, pending, state.turn, state.phase, cursor(0x934), cursor(0x938), {}, 0, 0, {}};
+        frame.camera = seen.camera;
+        std::memcpy(frame.view, seen.view, sizeof frame.view);
+        std::memcpy(frame.projection, seen.projection, sizeof frame.projection);
+        std::memcpy(frame.viewport, seen.viewport, sizeof frame.viewport);
         map->size(&frame.map_width, &frame.map_height);
         for (int y = 0; y < frame.map_height; ++y)
             for (int x = 0; x < frame.map_width; ++x) frame.terrain[x + 64*y] = uint8_t(map->terrain(x, y));
@@ -247,6 +302,7 @@ void capture(int number, const Fe10GameState& state) {
     if (AuroraReadbackCaptureColor(stream, uint64_t(number), &w, &h)) {
         if (!w || !h || w > max_width || h > max_height) fail("RD returned an unsupported image size.");
         pending = number;
+        read_camera(seen);
     }
 }
 } // namespace
@@ -335,6 +391,7 @@ void frame(int number, bool drawn) {
     }
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&
         request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request);
+    if (editing && deployed) aim();
     if (drawn && deployed && number - started >= 24) capture(number, state);
 }
 

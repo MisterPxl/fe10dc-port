@@ -6,6 +6,7 @@
 #include "radiant.hpp"
 #include <tuple>
 #include <SDL3/SDL.h>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -336,6 +337,99 @@ static int run_edit(const fs::path& sample, const fs::path& host, const fs::path
     CHECK(play.settle(600) && game.state == Preview::Live && still(second));
     game.stop();
     std::puts("Edit mode passed. No turn and no input; a reload moved the ford and swapped two units.");
+    return 0;
+}
+
+// The camera looks from `eye - at`: R_z(yaw) R_x(pitch) (0, 0, -1), the rotation of fn_8012F800. With a
+// GX view matrix (C_MTXLookAt), the third row is that direction and the eye is -R^T t.
+struct Look { float eye[3], back[3]; };
+static Look look_of(const rd::Frame& f) {
+    Look l{};
+    for (int i = 0; i < 3; ++i) {
+        l.back[i] = f.view[2][i];
+        for (int k = 0; k < 3; ++k) l.eye[i] -= f.view[k][i]*f.view[k][3];
+    }
+    return l;
+}
+static void expected_back(const rd::Camera& c, float out[3]) {
+    const float y = c.yaw*0.017453292f, p = c.pitch*0.017453292f;
+    out[0] = -std::sin(y)*std::sin(p);
+    out[1] = std::cos(y)*std::sin(p);
+    out[2] = -std::cos(p);
+}
+// A world point in the picture's pixels, through the frame's matrices; the viewport is assumed to
+// cover the whole frame buffer.
+static bool on_screen(const rd::Frame& f, const float p[3], float& x, float& y) {
+    float v[4];
+    for (int r = 0; r < 3; ++r) v[r] = f.view[r][0]*p[0]+f.view[r][1]*p[1]+f.view[r][2]*p[2]+f.view[r][3];
+    v[3] = 1;
+    float c[4];
+    for (int r = 0; r < 4; ++r) c[r] = f.projection[r][0]*v[0]+f.projection[r][1]*v[1]+f.projection[r][2]*v[2]+f.projection[r][3]*v[3];
+    if (std::fabs(c[3]) < 1e-6f) return false;
+    x = (c[0]/c[3]*.5f+.5f)*float(f.width);
+    y = (.5f-c[1]/c[3]*.5f)*float(f.height);
+    return true;
+}
+
+// M4.2e step 3. The editor drives the map camera of edit mode; each frame reports it with the matrices.
+static int run_camera(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    game.edit(crossing(*source,5),0);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    auto report = [&](const char* name) {
+        const auto& f = game.frame;
+        const auto l = look_of(f);
+        std::fprintf(stderr,"%s: target %.1f %.1f %.1f, yaw %.2f, pitch %.2f, distance %.1f; viewport %.0f %.0f %.0f %.0f; "
+                     "eye %.1f %.1f %.1f, back %.3f %.3f %.3f; picture %ux%u\n",name,f.camera.target[0],f.camera.target[1],
+                     f.camera.target[2],f.camera.yaw,f.camera.pitch,f.camera.distance,f.viewport[0],f.viewport[1],f.viewport[2],
+                     f.viewport[3],l.eye[0],l.eye[1],l.eye[2],l.back[0],l.back[1],l.back[2],f.width,f.height);
+        play.picture(string(name)+".ppm");
+    };
+    report("camera0");
+    const auto first = game.frame.camera;
+    CHECK(first.distance > 0);
+    // Each camera, then the same checks: the game shows it, looks along it, and its look-at point is the
+    // middle of the picture.
+    auto shown = [&](const rd::Camera& want, const char* name) {
+        game.look(want);
+        if (!play.settle(30)) return false;
+        const auto& f = game.frame;
+        report(name);
+        const auto& c = f.camera;
+        if (std::fabs(c.yaw-want.yaw) > .01f || std::fabs(c.pitch-want.pitch) > .01f || std::fabs(c.distance-want.distance) > .01f)
+            return false;
+        float back[3], at[3], x, y;
+        expected_back(c,back);
+        const auto l = look_of(f);
+        for (int i = 0; i < 3; ++i) {
+            if (std::fabs(l.back[i]-back[i]) > .01f) return false;
+            at[i] = l.eye[i]-c.distance*back[i];
+        }
+        if (!on_screen(f,at,x,y)) return false;
+        std::fprintf(stderr,"%s: look-at point at %.1f, %.1f\n",name,x,y);
+        return std::fabs(x-f.width*.5f) < 2 && std::fabs(y-f.height*.5f) < 2;
+    };
+    auto turned = first;
+    turned.yaw += 40;
+    turned.pitch += 10;
+    CHECK(shown(turned,"camera1"));
+    auto moved = turned;
+    moved.target[0] += 20;
+    moved.target[1] += 10;
+    CHECK(shown(moved,"camera2"));
+    const auto gone = game.frame.camera;
+    std::fprintf(stderr,"target asked %.1f %.1f, shown %.1f %.1f\n",moved.target[0],moved.target[1],gone.target[0],gone.target[1]);
+    auto far = moved;
+    far.distance *= 1.6f;
+    far.yaw -= 100;
+    CHECK(shown(far,"camera3"));
+    CHECK(play.settle(120) && game.state == Preview::Live && game.frame.camera.yaw == far.yaw);
+    game.stop();
+    std::puts("Camera passed. The editor turned, moved and zoomed the game's camera; the matrices agree with it.");
     return 0;
 }
 
@@ -740,9 +834,10 @@ int main(int argc, char** argv) {
     const bool ford = argc > 1 && std::string(argv[1]) == "--ford"; // M4.2d: Across the ford on a map of our own, in Campaign Studio
     const bool again = argc > 1 && std::string(argv[1]) == "--reload"; // M4.2e: a new map in the running game
     const bool edit = argc > 1 && std::string(argv[1]) == "--edit"; // M4.2e: edit mode, nothing moves on its own
-    if (flat || hills || chase || props || ford || again || edit) { ++argv; --argc; }
+    const bool camera = argc > 1 && std::string(argv[1]) == "--camera"; // M4.2e: the editor's camera and the matrices
+    if (flat || hills || chase || props || ford || again || edit || camera) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -756,7 +851,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

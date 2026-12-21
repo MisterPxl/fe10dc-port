@@ -44,7 +44,8 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
 
 1. **Scene** starts the real game in edit mode: the map and its units stand still,
    with no HUD, turn or menu, and keys do not reach the game. Look for **Live** and
-   Nell at (15, 18). The session stays up on **Layout**: each change to terrain,
+   Nell at (15, 18). Right-drag on the picture to turn the view, middle-drag to move
+   it, scroll to zoom; **Reset view** returns to the game's camera. The session stays up on **Layout**: each change to terrain,
    heights, scenery, unit tiles or goal shows in the scene in about 50 ms. Other
    changes (characters, items, map size) start a new session.
    Use undo to return to the sample placements.
@@ -156,6 +157,7 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tes
 # Campaign Studio (M4.2d). With an output folder, the three saved projects and two pictures stay there.
 # --reload (about 20 s): three new maps and unit tiles in the running game, without a new process (M4.2e).
 # --edit (about 50 s): edit mode, where keys and time move nothing, then a reload that swaps two units (M4.2e).
+# --camera (about 20 s): the editor turns, moves and zooms the camera of edit mode; checks the matrices (M4.2e).
 build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-gfx/fe10_host orig/RFEE01/files
 "build/ci-gfx/editor/Campaign Studio.app/Contents/MacOS/Campaign Studio" --rd-smoke
 ```

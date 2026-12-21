@@ -13,6 +13,8 @@ struct Preview {
     // Brings a running session up to date with the chapter, without a new process. Called each frame:
     // true when nothing changed or the change is on its way, false when it needs a new session.
     virtual bool reload(const Project&, int chapter) = 0;
+    // Edit mode: the camera of the game, from the next frame on. `frame.camera` reports the one shown.
+    virtual void look(const rd::Camera&) = 0;
     virtual void stop() = 0;
     virtual void input(uint32_t held, uint32_t taps) = 0;
     virtual void select_disc(const fs::path& root) = 0;

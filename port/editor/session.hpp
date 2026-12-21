@@ -20,6 +20,8 @@ public:
     void stop() override;
     void input(uint32_t held, uint32_t taps) override;
     void update(const Upload&);
+    // Edit mode: the map camera shows `camera` from the next frame on, until another one comes.
+    void look(const rd::Camera& camera) override;
     // True once the last reload stands in the game, with its cost.
     bool reloaded(uint32_t& build_us, uint32_t& load_us) const;
 private:

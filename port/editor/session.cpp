@@ -230,6 +230,15 @@ bool Session::reload(const Project& p, int index) {
     return true;
 }
 
+void Session::look(const rd::Camera& camera) {
+    auto* box = channel.get();
+    if (!box || state != Live) return;
+    box->look.fetch_add(1, std::memory_order_acq_rel);
+    std::atomic_thread_fence(std::memory_order_release);
+    std::memcpy(&box->camera, &camera, sizeof camera);
+    box->look.fetch_add(1, std::memory_order_release);
+}
+
 bool Session::reloaded(uint32_t& build_us, uint32_t& load_us) const {
     auto* box = channel.get();
     if (!box || box->reload.load() != box->reloaded.load(std::memory_order_acquire)) return false;

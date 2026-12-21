@@ -53,6 +53,8 @@ private:
     float zoom = 1;
     bool grid = true;
     bool reveal = false;
+    rd::Camera view{}, home{}; // edit mode: the camera asked of the game, and the one it started with
+    bool steered = false;
 
     void request(Action action);
     void apply();
@@ -65,6 +67,7 @@ private:
     void next_test();
     void scene();
     void scene_controls();
+    void steer(ImVec2 origin, ImVec2 size);
     void game_keys();
     void sync_scene();
     void shortcuts();

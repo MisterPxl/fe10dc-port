@@ -32,6 +32,9 @@ Rev 1, and the chapter built by a person with the tools. Neither blocks M4.2e, w
 [Record](EDITOR_PLAN.md#reload-without-a-restart-m42e-step-1-macos-arm64-rfee01-rev-0-2026-12-21).
 **M4.2e step 2, edit mode, done in the host** (2026-12-21): `Session::edit` shows the map and units standing still, with no HUD,
 turn or input, and reloads at any moment (`--edit`). [Record](EDITOR_PLAN.md#edit-mode-m42e-step-2-macos-arm64-rfee01-rev-0-2026-12-21).
+Campaign Studio's Scene view uses edit mode and reloads on each map edit (decided by the user, 2026-12-21).
+**M4.2e step 3, free camera and matrices, done** (2026-12-21): right drag turns, middle drag moves, the wheel zooms; each
+frame carries the camera, view, projection and viewport (`--camera`). [Record](EDITOR_PLAN.md#free-camera-and-matrices-m42e-step-3-macos-arm64-rfee01-rev-0-2026-12-21).
 
 ## Next session (from 2026-12-21)
 
@@ -39,11 +42,11 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **M4.2e step 3, free camera and matrices:** orbit, pan and zoom driven by the editor through the channel, and the host's
-   view and projection matrices with each frame (`port/editor/channel.hpp`, bump `protocol`). Start from edit mode
-   (`Session::edit`, `--edit`); its camera still follows `UnitFocusByPID_Wait`. Then picking (step 4).
-2. **Open for the user:** when Campaign Studio's Scene view switches from the design snapshot (turns run, keys play the map
-   without the script) to edit mode, and whether it then calls `Session::reload` on each edit instead of a restart.
+1. **M4.2e step 4, picking:** turn the pointer on the Scene image into a tile and a height, from `Frame::view`,
+   `projection` and the map's corner heights (ray against the ground). Check the four corners and a cliff against
+   `tools/formats/mapdata.py`. The picture is 1280 × 733 while the viewport says 608 × 448 (widescreen squeeze): work in
+   normalized coordinates, as `on_screen` in `engine_tests.cpp` does. Then the pointer tools (step 5).
+2. **To try by hand:** the camera gestures in the editor window, and whether the camera holds through a reload.
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over many reloads.
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
@@ -89,7 +92,7 @@ python -X utf8 -I tools/formats/mapdata.py orig/RFEE01/files/zmap/bmap0101
 
 Reference on 2026-12-19, Windows x64, Rev 1: 11 of 11 suites, both engine tests pass, `ppcheck` with no edited file.
 
-On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s, `--edit` about 50 s.
+On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s, `--edit` about 50 s, `--camera` about 20 s.
 With `--flat`, `--hills`, `--chase` or `--props` before the sample, the engine test plays the generated maps instead (about a minute each, they can run at the same time). An output folder as the last argument
 receives the rebuilt archives, and with `--flat` pictures of the game. Keep it outside the repository: it holds
 disc data. The two engine tests can run at the same time.

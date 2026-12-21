@@ -1,6 +1,8 @@
 #include "ui.hpp"
 #include "radiant.hpp"
 
+#include <cmath>
+
 namespace fe10::editor {
 using namespace ui;
 
@@ -17,9 +19,48 @@ void Studio::sync_scene() {
         else preview.edit(doc.project,doc.chapter);
     } else if (!test && preview.state == Preview::Live && !preview.reload(doc.project,doc.chapter))
         preview.stop();
+    if (preview.state != Preview::Live) steered = false; // a new session starts from the game's camera
     if (!test || requested != Picker::None || dialog != Dialog::None || GetIO().AppFocusLost)
         held = taps = 0;
     preview.input(held,taps);
+}
+
+// Right drag turns the view about its target, middle drag moves the target along the ground, the wheel
+// zooms. The world grabbed follows the pointer. Left clicks stay free for the tools.
+void Studio::steer(ImVec2 origin, ImVec2 size) {
+    const auto& f = preview.frame;
+    if (f.camera.distance <= 0) return;
+    const auto back = GetCursorScreenPos();
+    SetCursorScreenPos(origin);
+    InvisibleButton("view",size,ImGuiButtonFlags_MouseButtonRight|ImGuiButtonFlags_MouseButtonMiddle);
+    SetCursorScreenPos(back);
+    const auto& io = GetIO();
+    const bool orbit = IsItemActive() && IsMouseDown(ImGuiMouseButton_Right);
+    const bool move = IsItemActive() && IsMouseDown(ImGuiMouseButton_Middle);
+    const float wheel = IsItemHovered() ? io.MouseWheel : 0.f;
+    const ImVec2 delta = io.MouseDelta;
+    const bool dragged = (orbit || move) && (delta.x != 0.f || delta.y != 0.f);
+    if (!dragged && wheel == 0.f) return;
+    if (!steered) {
+        home = view = f.camera;
+        steered = true;
+    }
+    constexpr float degrees = .3f, radians = .017453292f;
+    if (orbit) {
+        view.yaw = std::remainder(view.yaw+delta.x*degrees,360.f);
+        view.pitch = std::clamp(view.pitch-delta.y*degrees,0.f,85.f);
+    }
+    if (move) {
+        // World units per picture pixel at the target; projection[1][1] is cot(fovy/2).
+        const float cot = f.projection[1][1] > 0 ? f.projection[1][1] : 1.f;
+        const float unit = 2*view.distance/(cot*size.y);
+        const float yaw = view.yaw*radians;
+        const float tilt = 1/std::max(.2f,std::cos(view.pitch*radians));
+        const float right[2] = {std::cos(yaw),std::sin(yaw)}, ahead[2] = {std::sin(yaw),-std::cos(yaw)};
+        for (int i = 0; i < 2; ++i) view.target[i] += (-right[i]*delta.x+ahead[i]*delta.y*tilt)*unit;
+    }
+    if (wheel != 0.f) view.distance = std::clamp(view.distance*std::pow(.9f,wheel),4.f,80.f);
+    preview.look(view);
 }
 
 void Studio::game_keys() {
@@ -69,6 +110,7 @@ void Studio::scene() {
     d->AddRectFilled(top,top+area,rgb(0x090d14),5);
     if (preview.image) {
         d->AddImage(ImTextureID(preview.image),origin,origin+size);
+        if (live && !test) steer(origin,size);
         if (ended) {
             d->AddRectFilled(origin,origin+size,rgb(0x060b14,156));
             const bool won = preview.state == Preview::Victory;
@@ -102,7 +144,7 @@ void Studio::scene() {
     label(goal+ImVec2(26,7),objective,text,bold,width-35);
     Dummy({width,26});
     caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
-            "Edit mode: nothing moves on its own. Changes on the Layout tab show here at once.",muted);
+            "Edit mode: right drag turns, middle drag moves, the wheel zooms. Layout changes show at once.",muted);
 }
 
 void Studio::scene_controls() {
@@ -118,6 +160,10 @@ void Studio::scene_controls() {
     if (preview.state == Preview::Error) {
         if (button("disc","Choose RFEE01 folder",Icon::File,-1)) requested = Picker::Disc;
         if (button("retry","Retry",Icon::Redo,-1)) preview.stop();
+    }
+    if (steered && preview.state == Preview::Live && button("home","Reset view",Icon::Redo,-1)) {
+        view = home;
+        preview.look(view);
     }
     if (button("settings","Scene and objectives",Icon::Gear,-1)) {
         change_tool(Tool::Goal);
