@@ -23,16 +23,25 @@ static int run() {
     CHECK(fs::create_directory(root));
     Scratch scratch{root};
     struct Capture : Preview {
-        int chapter = -1, launches = 0;
+        int chapter = -1, launches = 0, reloads = 0;
         uint32_t buttons = 0;
-        bool playing = false;
+        bool playing = false, editing = false;
         void start(const Project&, int index, bool run) override {
             ++launches;
             chapter = index;
             playing = run;
+            editing = false;
             state = Live;
             frame.x = 16;
             frame.y = 18;
+        }
+        void edit(const Project& p, int index) override {
+            start(p,index,false);
+            editing = true;
+        }
+        bool reload(const Project&, int index) override {
+            ++reloads;
+            return editing && index == chapter; // another chapter needs a new session
         }
         void stop() override { state = Idle; }
         void input(uint32_t held, uint32_t taps) override { buttons |= held | taps; }
@@ -67,7 +76,7 @@ static int run() {
     CHECK(GetDrawData()->TotalVtxCount > 500 && doc.example && !doc.dirty());
     auto original = encode(doc.project);
     auto& p = doc.project;
-    CHECK(capture.state == Preview::Live && !capture.playing && capture.chapter == 0);
+    CHECK(capture.state == Preview::Live && !capture.playing && capture.editing && capture.chapter == 0);
     click(780,104); // Layout
     // At 1280x800 the 5x3 grid is centered on (613,452).
     click(402,165); // Paint with bank
@@ -77,6 +86,7 @@ static int run() {
     io.AddMouseButtonEvent(0,false); frame();
     CHECK(doc.dirty() && doc.problem.empty());
     for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    CHECK(capture.launches == 1 && capture.reloads > 0 && capture.state == Preview::Live); // the edit session stays up
     click(908,32);
     CHECK(encode(p) == original && !doc.dirty());
     click(951,32);
@@ -126,7 +136,8 @@ static int run() {
     CHECK(encode(p) == original && !doc.dirty());
     key(ImGuiKey_1);
     click(102,213); // The beacon
-    CHECK(doc.chapter == 1);
+    frame();
+    CHECK(doc.chapter == 1 && capture.chapter == 1 && capture.editing);
     click(888,104); // Dialogue
     click(894,166); // Add a line
     CHECK(p.chapters[1].events.size() == 2);

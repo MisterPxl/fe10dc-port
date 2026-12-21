@@ -202,7 +202,6 @@ void Studio::shortcuts() {
         IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) return history(true);
     if (IsKeyPressed(ImGuiKey_F1,false)) dialog = Dialog::Help;
     if (IsKeyPressed(ImGuiKey_Escape,false)) { page = Page::Map; change_tool(Tool::Select); }
-    if (page == Page::Scene && !GetIO().KeyMods) game_keys();
     if (page == Page::Map && !GetIO().KeyMods) {
         for (int i=0; i<tool_count; ++i)
             if (IsKeyPressed(ImGuiKey(ImGuiKey_1+i),false)) change_tool(Tool(i));
@@ -323,7 +322,7 @@ void Studio::footer(float w) {
     tip("View source and FE10 checks");
     if (ok) {
         string hint = test ? "Arrows   Move    ·    Enter   Confirm    ·    X   Back    ·    Esc   Stop" :
-                      page == Page::Scene ? "Arrows   Inspect scene    ·    F5   Run in Radiant Dawn" : "F1   Controls";
+                      page == Page::Scene ? "F5   Run in Radiant Dawn" : "F1   Controls";
         if (notice_until > GetTime() && !notice.empty()) hint = notice;
         else if (page == Page::Map && !test) {
             static const char* hints[] = {"Click to inspect   ·   Drag a unit to move", "Drag to paint   ·   Right-click to sample",

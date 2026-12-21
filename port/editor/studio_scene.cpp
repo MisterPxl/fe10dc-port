@@ -4,14 +4,20 @@
 namespace fe10::editor {
 using namespace ui;
 
+// The edit session stays up on the map pages: an edit there reloads the scene in about 50 ms, a new
+// session takes seconds. Play (F5) always starts afresh.
 void Studio::sync_scene() {
-    if (!test && page != Page::Scene) {
+    const bool map = page == Page::Scene || (page == Page::Map && doc.current().radiant);
+    if (!test && !map) {
         if (preview.state != Preview::Idle) preview.stop();
         return;
     }
-    if (preview.state == Preview::Idle && requested == Picker::None)
-        preview.start(doc.project,doc.chapter,test);
-    if (requested != Picker::None || dialog != Dialog::None || GetIO().AppFocusLost)
+    if (preview.state == Preview::Idle && requested == Picker::None) {
+        if (test) preview.start(doc.project,doc.chapter,true);
+        else preview.edit(doc.project,doc.chapter);
+    } else if (!test && preview.state == Preview::Live && !preview.reload(doc.project,doc.chapter))
+        preview.stop();
+    if (!test || requested != Picker::None || dialog != Dialog::None || GetIO().AppFocusLost)
         held = taps = 0;
     preview.input(held,taps);
 }
@@ -52,7 +58,7 @@ void Studio::scene() {
     d->AddCircleFilled(top+ImVec2(6,15),4,tint);
     label(top+ImVec2(17,8),status,tint,small);
     label(top+ImVec2(94,8),"RADIANT DAWN   /   fe10_host",muted,small);
-    if (live) label(top+ImVec2(width-116,8),"Cursor   "+coord({f.x,f.y}),text);
+    if (live && test) label(top+ImVec2(width-116,8),"Cursor   "+coord({f.x,f.y}),text);
     Dummy({width,29});
     top = GetCursorScreenPos();
     ImVec2 area{width,std::max(80.f,GetContentRegionAvail().y-88)};
@@ -96,7 +102,7 @@ void Studio::scene() {
     label(goal+ImVec2(26,7),objective,text,bold,width-35);
     Dummy({width,26});
     caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
-            "Use the arrow keys to position the RD cursor.",muted);
+            "Edit mode: nothing moves on its own. Changes on the Layout tab show here at once.",muted);
 }
 
 void Studio::scene_controls() {
@@ -145,28 +151,7 @@ void Studio::scene_controls() {
         change_tool(Tool::Select);
         return;
     }
-    if (preview.state != Preview::Live || !c.radiant) return;
-    Tile at{f.x-c.radiant->origin.x,f.y-c.radiant->origin.y};
-    rule();
-    section("RD CURSOR   /   "+coord({f.x,f.y}));
-    if (!inside(c,at)) {
-        wrap("Move the cursor inside this chapter's footprint to place a unit or goal.");
-        return;
-    }
-    BeginDisabled(occupant(c,at) >= 0);
-    if (button("move","Move unit to cursor",Icon::Place,-1,Look::Active)) {
-        doc.before_change();
-        move_unit(c,index,at);
-        selected = at;
-        preview.stop();
-    }
-    EndDisabled();
-    if (button("goal","Set goal at cursor",Icon::Flag,-1)) {
-        doc.before_change();
-        c.reach = Reach{c.lose_if_lost,at};
-        preview.stop();
-    }
-    wrap("Changes reload the scene. The Layout tab shows the chapter footprint.",faint);
+    wrap("Paint, place, raise and furnish on the Layout tab: the scene follows each change.",faint);
 }
 
 void Studio::play_controls() {

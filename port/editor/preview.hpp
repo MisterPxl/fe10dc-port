@@ -8,6 +8,11 @@ namespace fe10::editor {
 struct Preview {
     virtual ~Preview() = default;
     virtual void start(const Project&, int chapter, bool play) = 0;
+    // Edit mode: the chapter's map with its units standing still. No turn, no menu, no input.
+    virtual void edit(const Project&, int chapter) = 0;
+    // Brings a running session up to date with the chapter, without a new process. Called each frame:
+    // true when nothing changed or the change is on its way, false when it needs a new session.
+    virtual bool reload(const Project&, int chapter) = 0;
     virtual void stop() = 0;
     virtual void input(uint32_t held, uint32_t taps) = 0;
     virtual void select_disc(const fs::path& root) = 0;

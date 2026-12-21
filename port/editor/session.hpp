@@ -12,19 +12,20 @@ public:
     ~Session() override { stop(); }
     void select_disc(const fs::path& root) override;
     void start(const Project&, int chapter, bool play) override;
-    // Edit mode: the chapter's map with its units standing still. No script past the opening, no
-    // turn, no menu; input is ignored. Reload works at any moment.
-    void edit(const Project&, int chapter);
+    // The host's opening never ends; it passes no key to the game. Reloads work at any moment.
+    void edit(const Project&, int chapter) override;
+    // Only the terrain, heights, scenery, unit tiles, goal and scene origin may change, on a map of
+    // the same slot and size. The game keeps the first script and the units' records.
+    bool reload(const Project&, int chapter) override;
     void stop() override;
     void input(uint32_t held, uint32_t taps) override;
     void update(const Upload&);
-    // Replaces the map and moves the units of the running scene, without a new process. The chapter
-    // keeps its map slot, its units and its first script. False while the last reload is pending.
-    bool reload(const Project&, int chapter);
     // True once the last reload stands in the game, with its cost.
     bool reloaded(uint32_t& build_us, uint32_t& load_us) const;
 private:
     fs::path host, files, temporary;
+    Project running;   // the snapshot the game shows, or will once its reload is done
+    Documents shown{}, refused{}; // its encoding, and that of the last snapshot that did not validate
     rd::Channel channel;
     SDL_Process* child = nullptr;
     uint64_t launched = 0;

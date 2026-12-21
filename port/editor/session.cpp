@@ -79,14 +79,42 @@ fs::path scratch() {
 
 // The selected chapter, including unsaved edits. Optional resources are dropped before
 // validation: a project's code never runs on open.
-string snapshot(const Project& p, int index, bool play, Project& out) {
-    if (index < 0 || size_t(index) >= p.chapters.size()) return "Choose a chapter.";
+bool copy(const Project& p, int index, bool play, Project& out) {
+    if (index < 0 || size_t(index) >= p.chapters.size()) return false;
     out = Project{{p.id, p.name}, p.revision, p.classes, p.characters, p.items, p.terrain,
                   {p.chapters[index]}, {}, {}};
     if (!play) out.chapters[0].events.clear(); // scene editing starts on the map
-    if (auto why = validate(out, {}); !why.empty()) return why;
+    return true;
+}
+
+string check(const Project& snapshot, rd::Plan& layout) {
+    if (auto why = validate(snapshot, {}); !why.empty()) return why;
+    return rd::plan(snapshot, 0, layout);
+}
+
+string snapshot(const Project& p, int index, bool play, Project& out) {
+    if (!copy(p, index, play, out)) return "Choose a chapter.";
     rd::Plan layout;
-    return rd::plan(out, 0, layout);
+    return check(out, layout);
+}
+
+// What the host reloads: the map's content and the units' tiles. The rest must be equal.
+bool reloadable(const Project& was, const Project& next, const rd::Plan& next_layout) {
+    rd::Plan layout;
+    if (!rd::plan(was, 0, layout).empty() || layout.map != next_layout.map || layout.width != next_layout.width ||
+        layout.height != next_layout.height) return false;
+    const auto& w = was.chapters[0];
+    auto rest = next;
+    auto& c = rest.chapters[0];
+    if (c.units.size() != w.units.size()) return false;
+    for (size_t i = 0; i < c.units.size(); ++i) c.units[i].position = w.units[i].position;
+    rest.terrain = was.terrain;
+    c.map = w.map;
+    c.heights = w.heights;
+    c.props = w.props;
+    c.reach = w.reach;
+    c.radiant = w.radiant;
+    return encode(rest) == encode(was);
 }
 
 bool write(const Project& p, const fs::path& folder) {
@@ -169,6 +197,9 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
     for (auto sub : {"profile", "nand", "mods"})
         if (!fs::create_directories(temporary / sub, ec)) return fail("Cannot prepare the RD preview folder.");
     if (!write(first, temporary / "source")) return fail("Cannot write the RD preview snapshot.");
+    running = first;
+    shown = encode(first);
+    refused.clear();
     if (!channel.open(temporary, true)) return fail("Cannot create the RD framebuffer.");
     channel.get()->edit = edit;
     if (!spawn()) return fail("Cannot start fe10_host. " + string(SDL_GetError()));
@@ -178,16 +209,23 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
 
 bool Session::reload(const Project& p, int index) {
     auto* box = channel.get();
-    if (!box || state != Live || box->reload.load() != box->reloaded.load()) return false;
     Project next;
-    if (auto why = snapshot(p, index, false, next); !why.empty()) {
-        fail(why);
-        return false;
+    if (!box || state != Live || !copy(p, index, false, next)) return false;
+    auto encoded = encode(next);
+    if (encoded == shown || encoded == refused || box->reload.load() != box->reloaded.load())
+        return true; // a pending reload: the change goes next frame
+    rd::Plan layout;
+    if (!check(next, layout).empty()) { // the document reports it; the game keeps the last valid map
+        refused = std::move(encoded);
+        return true;
     }
+    if (!reloadable(running, next, layout)) return false;
     if (!write(next, temporary / "next")) {
         fail("Cannot write the RD preview snapshot.");
-        return false;
+        return true;
     }
+    running = std::move(next);
+    shown = std::move(encoded);
     box->reload.fetch_add(1);
     return true;
 }

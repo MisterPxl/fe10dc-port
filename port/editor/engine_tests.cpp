@@ -625,7 +625,7 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
     CHECK(rebuild(doc.project,modified,files,out,"ford.cmp") == 0);
     auto deadline = SDL_GetTicks()+180000;
     unsigned images = 0;
-    bool visible = false;
+    bool visible = false, drawing = true; // Studio keeps the session on the document's chapter
     auto pump = [&] {
         game.update([&](const rd::Frame& f, const uint8_t* pixels) -> uint64_t {
             ++images;
@@ -638,9 +638,11 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
             if (lit > 150) visible = true;
             return 1;
         });
-        NewFrame();
-        ui.draw();
-        Render();
+        if (drawing) {
+            NewFrame();
+            ui.draw();
+            Render();
+        }
         SDL_Delay(3);
         return SDL_GetTicks() < deadline && game.error.empty();
     };
@@ -669,6 +671,7 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
     modified.chapters.front().units.front().position.x = 1;
     modified.items.front().uses = 6;
     modified.modules = {"intentionally-absent.luau"};
+    drawing = false;
     game.start(modified,0,false);
     visible = false;
     CHECK(wait_for(running));
@@ -685,6 +688,7 @@ static int run(const fs::path& sample, const fs::path& host, const fs::path& fil
 
     // Start the full script from the real F5 gesture. These waits are in
     // RD frames, independent of the editor render rate.
+    drawing = true;
     CHECK(key(ImGuiKey_F5) && ui.playing());
     CHECK(wait_for([&]{ return game.state == Preview::Live; }));
     auto first = game.frame.number;

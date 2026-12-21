@@ -42,10 +42,11 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
 
 ## Try The River Post
 
-1. **Scene** starts the real game with chapter dialogue suppressed for placement.
-   Look for **Live**, the native HUD and Nell at (15, 18). Use the arrow keys
-   to move RD's cursor. Select an entry under **Deployment**, then **Move unit
-   to cursor** or **Set goal at cursor**. Each edit reloads a fresh scene.
+1. **Scene** starts the real game in edit mode: the map and its units stand still,
+   with no HUD, turn or menu, and keys do not reach the game. Look for **Live** and
+   Nell at (15, 18). The session stays up on **Layout**: each change to terrain,
+   heights, scenery, unit tiles or goal shows in the scene in about 50 ms. Other
+   changes (characters, items, map size) start a new session.
    Use undo to return to the sample placements.
 2. **Layout** shows relative coordinates. Drag a unit, choose Paint, Place or
    Goal, or use 1–4, WASD and F. Scroll to zoom, middle-drag to pan and right-click
@@ -68,7 +69,7 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
 
 | Editor control | In a game session |
 |---|---|
-| Arrows | RD cursor and menus |
+| Arrows | RD cursor and menus (F5 only; edit mode takes no key) |
 | Enter, Z, Space | Wii Remote 2, confirm |
 | X, Backspace | Wii Remote 1, cancel |
 | A, B, +, - | Corresponding Wii Remote buttons |
