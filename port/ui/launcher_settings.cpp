@@ -78,6 +78,10 @@ void Launcher::saveSettings(bool ready) {
     show(ready);
 }
 
+bool Launcher::settingsChanged() const {
+    return draft.dirty() || direct != directLaunchEnabled();
+}
+
 void Launcher::openTab(int index, std::string_view keep) {
     page = index;
     tabs.activate(page);

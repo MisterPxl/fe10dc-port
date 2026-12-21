@@ -63,7 +63,7 @@ Launcher::~Launcher() {
 void Launcher::show(bool ready, const std::string& error, const std::string& busy) {
     extraction.reset();
     progressText.clear();
-    const bool fromSettings = page >= 0;
+    const bool fromSettings = page >= 0 || settingsFocus.page >= 0;
     const auto from = std::exchange(screen, Screen::None);
     get("sky")->SetClass("settings", false);
     if (busy.empty()) settingsFocus = {};
@@ -116,9 +116,11 @@ Launcher::Action Launcher::takeAction(bool ready) {
     case Action::Settings: loadSettings(); break;
     case Action::Reset: resetTab(); break;
     case Action::Save: saveSettings(ready); break;
+    case Action::Discard: show(ready); break;
     case Action::Cancel:
         if (stepBack()) break;
-        if (!recoveryFocus.empty()) recovery("Choose how to continue.", std::string(recoveryFocus));
+        if (page >= 0 && settingsChanged()) openScreen(Screen::DiscardSettings);
+        else if (!recoveryFocus.empty()) recovery("Choose how to continue.", std::string(recoveryFocus));
         else if (settingsFocus.page >= 0) returnToSettings();
         else show(ready);
         break;
@@ -206,6 +208,15 @@ void Launcher::fitBackground() {
 
 void Launcher::progress(DiscBytes bytes) {
     extraction.update(bytes, SDL_GetTicksNS(), art.appearance.preferences().reduceMotion);
+    renderProgress();
+}
+
+void Launcher::completeProgress() {
+    extraction.complete();
+    renderProgress();
+}
+
+void Launcher::renderProgress() {
     if (auto text = extraction.markup(); text != progressText) {
         progressText = std::move(text);
         get("status")->SetInnerRML(progressText);

@@ -46,6 +46,8 @@ class ExtractionBar {
 public:
     void reset() { *this = {}; }
     void update(DiscBytes bytes, std::uint64_t nowNs, bool reduceMotion);
+    // The extraction succeeded: show a full bar without waiting for the easing.
+    void complete();
     double fraction() const { return shown; }
     std::string markup() const;
 
@@ -53,6 +55,7 @@ private:
     DiscBytes latest;
     double shown = 0., target = 0.;
     std::uint64_t ticks = 0;
+    bool completed = false;
 };
 
 } // namespace fe10::ui

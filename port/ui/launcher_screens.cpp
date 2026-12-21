@@ -101,6 +101,10 @@ Launcher::ScreenView Launcher::view() {
         return {"Reset graphics?", "", "",
                 confirmationMarkup("Restore the default graphics settings for your next game session? "
                     "This will replace your saved graphics preferences.", "confirm-graphics", "Reset graphics"), true};
+    case Screen::DiscardSettings:
+        return {"Discard changes?", "", "",
+                confirmationMarkup("Your changes in Settings have not been saved.", "confirm-discard", "Discard"),
+                true, false, "Keep editing"};
     case Screen::Appearance:
         return {"Appearance", "Changes apply immediately to this profile.", notice, art.appearance.rows()};
     case Screen::Saves:
@@ -119,6 +123,7 @@ Launcher::ScreenView Launcher::view() {
 // What a screen button queues. Most are carried out by manage().
 Launcher::Action Launcher::buttonAction(const std::string& id) const {
     if (screen == Screen::Setup) return id == "image" ? Action::Image : Action::Folder;
+    if (screen == Screen::DiscardSettings) return Action::Discard;
     if (screen == Screen::Appearance && id.starts_with("pick-")) return Action::PickArt;
     if (screen == Screen::Recovery && id == "retry") return Action::Play;
     if (screen == Screen::Recovery && id == "retry-clean") return Action::PlayWithoutMods;
@@ -141,7 +146,7 @@ void Launcher::renderScreen(const std::string& keep) {
     body->QuerySelectorAll(items, ".manager-button");
     for (auto* item : items) visible.add({item, buttonAction(item->GetId())});
     auto* back = get("manager-back");
-    back->SetInnerRML(shown.confirm || shown.cancels ? "Cancel" : "Back");
+    back->SetInnerRML(shown.dismiss ? shown.dismiss : shown.confirm || shown.cancels ? "Cancel" : "Back");
     back->SetClass("hidden", busy());
     if (shown.confirm) back->SetAttribute("data-confirm-cancel", true);
     else back->RemoveAttribute("data-confirm-cancel");

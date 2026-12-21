@@ -43,7 +43,7 @@ public:
     enum class Action {
         None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics,
         Manage, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
-        PlayWithoutMods,
+        PlayWithoutMods, Discard,
     };
 
     Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot);
@@ -64,6 +64,7 @@ public:
     // Disc, artwork and file drops.
     void loadArt();
     void progress(DiscBytes bytes);
+    void completeProgress();
     void finishDiscChange(const std::string& error);
     void rechecked(const std::string& error);
     void finishArtwork(const std::string& path, const std::string& error);
@@ -79,6 +80,7 @@ public:
 private:
     enum class Screen {
         None, Setup, Folders, ClearCache, Appearance, Mods, Saves, Controllers, Diagnostics, Recovery, ResetGraphics,
+        DiscardSettings,
     };
     struct Button {
         Rml::Element* element;
@@ -96,6 +98,7 @@ private:
         std::string notice, content;
         bool confirm = false; // A question: Back becomes Cancel and takes the focus.
         bool cancels = false; // Back becomes Cancel.
+        const char* dismiss = nullptr; // Back's label instead of Cancel or Back.
     };
 
     Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
@@ -104,11 +107,13 @@ private:
     void toast(const std::string& text);
     void configurePresentation();
     void refreshArt();
+    void renderProgress();
 
     // launcher_settings.cpp
     void buildSettings();
     void loadSettings();
     void saveSettings(bool ready);
+    bool settingsChanged() const;
     void resetTab();
     void openTab(int index, std::string_view keep = {});
     void returnToSettings();

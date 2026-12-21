@@ -71,6 +71,15 @@ bool waitFor(const Selection& selection, Launcher& home, const LauncherRuntime& 
     return open;
 }
 
+// Leaves the full bar on screen for a moment before Home replaces it. False when the window was closed.
+bool holdCompletedBar(Launcher& home, const LauncherRuntime& runtime) {
+    home.completeProgress();
+    const std::uint64_t end = SDL_GetTicks() + 300;
+    while (SDL_GetTicks() < end)
+        if (!frame(home, runtime)) return false;
+    return true;
+}
+
 bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const std::string& exeDir, std::string& root) {
     Selection selection;
     home.show(false, "", "Waiting for your selection...");
@@ -112,6 +121,7 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
         if (!closing && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
         if (!closing && selection.error.empty()) {
             root = selection.root;
+            if (!folder) closing = !holdCompletedBar(home, runtime);
             home.loadArt();
         } else if (!selection.root.empty()) {
             disc::discardPrepared(selection.root, folder);

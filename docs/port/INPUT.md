@@ -66,8 +66,10 @@ gamepad) and 4 can be built now; touch-to-tile and pinch need the map camera.
 | Open Mod Settings | F1 | Guide, or hold Select+Start for half a second |
 | Switch windowed / fullscreen during play | F11 | |
 
-Mouse users can click launcher rows, tabs and adjustment arrows. Back on Home
-focuses **Quit**. The table shows default game bindings. See the controller screen
+Mouse users can click launcher rows, tabs and adjustment arrows. Back does nothing
+on Home. Leaving Settings with unsaved changes asks **Discard** or **Keep editing**
+first. Values stop at both ends of their range; only two-state options wrap.
+The table shows default game bindings. See the controller screen
 below for device-specific bindings and on-screen prompts.
 
 ## Desktop controller setup

@@ -3,6 +3,7 @@
 #include "fe10/mods.h"
 #include "setting_pages.hpp"
 
+#include <algorithm>
 #include <string>
 
 namespace fe10::ui {
@@ -52,13 +53,25 @@ public:
         return value.current != value.original;
     }
 
-    void step(int page, int row, int direction) {
-        auto& current = values[page][row].current;
-        const auto& option = pages[page].options[row];
+    bool dirty() const {
+        for (int p = 0; p < (int)values.size(); ++p)
+            for (int r = 0; r < (int)values[p].size(); ++r)
+                if (changed(p, r)) return true;
+        return false;
+    }
+
+    // Two-state options flip both ways; longer lists stop at either end. True when the value changed.
+    bool step(int page, int row, int direction) {
+        int& current = values[page][row].current;
+        const Option& option = pages[page].options[row];
         const int count = (int)option.choices.size();
-        const int next = current < 0 ? option.defaultIndex : (current + direction + count) % count;
-        if (next != option.defaultIndex && option.unavailable && option.unavailable()) return;
+        const int next = current < 0 ? option.defaultIndex
+                       : count == 2  ? (current + direction + count) % count
+                                     : std::clamp(current + direction, 0, count - 1);
+        if (next == current) return false;
+        if (next != option.defaultIndex && option.unavailable && option.unavailable()) return false;
         current = next;
+        return true;
     }
 
     void reset(int page) {

@@ -273,6 +273,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
     const std::array tools{"diagnostics", "controllers", "saves", "appearance"};
     const std::array toolTitles{"Diagnostics", "Controllers", "Saves", "Appearance"};
     size_t toolIndex = 0;
+    int discardStep = 0;
     Rml::String pendingVolume;
     const fe10::ui::LauncherRuntime runtime{
         .window = &window,
@@ -338,10 +339,34 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                         "Opening Tools discarded the pending direct launch edit.");
                 click("cancel");
                 break;
-            case 5:
+            case 5: {
+                // Cancel with pending changes asks first. Keep editing (Escape) returns to the tab with the
+                // edits; Discard goes home.
+                const bool asking = visible("manager") && !visible("preferences") &&
+                                    contains("manager-title", "Discard") && contains("manager-back", "Keep editing");
+                if (discardStep == 0) {
+                    require(asking && context->GetFocusElement() == &element("manager-back"),
+                            "Cancel with pending changes did not ask, with Keep editing focused.");
+                    inject({.source = keyboard, .payload = InputEvent::KeyChanged{
+                        .scancode = SDL_SCANCODE_ESCAPE, .pressed = true}});
+                    inject({.source = keyboard, .payload = InputEvent::KeyChanged{
+                        .scancode = SDL_SCANCODE_ESCAPE, .pressed = false}});
+                } else if (discardStep == 1) {
+                    require(!visible("manager") && visible("preferences") && element("direct").IsClassSet("changed") &&
+                            element("cancel").IsClassSet("selected"), "Keep editing lost the pending edits.");
+                    click("cancel");
+                } else if (discardStep == 2) {
+                    require(asking, "The second Cancel did not ask.");
+                    click("confirm-discard");
+                }
+                if (discardStep++ < 3) {
+                    step = 5;
+                    break;
+                }
                 checkHome();
-                require(element("settings").IsClassSet("selected"), "Cancel did not restore Settings focus.");
+                require(element("settings").IsClassSet("selected"), "Discard did not restore Settings focus.");
                 break;
+            }
             case 6:
                 checkHome();
                 require(fe10_setting_int("audio.volume", -1) == 40 && !fe10::ui::directLaunchEnabled(),

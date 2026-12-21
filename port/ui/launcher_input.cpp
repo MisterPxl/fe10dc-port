@@ -169,9 +169,9 @@ void Launcher::adjust(int direction) {
         return;
     }
     if (visible.current().action != Action::Option) return;
+    const int row = visible.current().index;
+    if (!draft.step(page, row, direction)) return;
     audio.play(LauncherSound::Move);
-    int row = visible.current().index;
-    draft.step(page, row, direction);
     renderValue(row);
     hint();
 }
@@ -185,10 +185,11 @@ void Launcher::activate(int direction) {
     }
 }
 
+// Home has nothing to go back to; Back there must not lead toward Quit.
 void Launcher::back() {
+    if (page < 0 && screen == Screen::None) return;
     audio.play(LauncherSound::Back);
-    if (page >= 0 || screen != Screen::None) pending = Action::Cancel;
-    else focus((int)visible.size() - 1);
+    pending = Action::Cancel;
 }
 
 void Launcher::resetInput() {

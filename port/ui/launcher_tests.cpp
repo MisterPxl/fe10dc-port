@@ -56,17 +56,32 @@ static bool settings(const fs::path& dir) {
             }
             CHECK(std::string(draft.label(p, r)) == option.choices[option.defaultIndex].label);
             if (option.unavailable && option.unavailable()) {
-                draft.step(p, r, 1);
+                CHECK(!draft.step(p, r, 1));
                 CHECK(!draft.changed(p, r));
                 continue;
             }
-            draft.step(p, r, 1);
-            CHECK(draft.changed(p, r));
-            draft.step(p, r, -1);
-            CHECK(!draft.changed(p, r));
+            const int count = (int)option.choices.size();
+            const int toward = option.defaultIndex + 1 < count ? 1 : -1;
+            CHECK(draft.step(p, r, toward));
+            CHECK(draft.changed(p, r) && draft.dirty());
+            CHECK(draft.step(p, r, -toward));
+            CHECK(!draft.changed(p, r) && !draft.dirty());
+            if (count == 2) { // Toggles flip both ways.
+                CHECK(draft.step(p, r, -toward) && draft.step(p, r, -toward) && !draft.changed(p, r));
+            } else { // Longer lists stop at either end.
+                const int end = toward > 0 ? 0 : count - 1;
+                for (int i = 0; i < count; ++i) draft.step(p, r, -toward);
+                CHECK(!draft.step(p, r, -toward));
+                CHECK(std::string(draft.label(p, r)) == option.choices[end].label);
+                for (int i = 0; i < count; ++i) draft.step(p, r, toward);
+                CHECK(!draft.step(p, r, toward));
+                draft.load();
+            }
         }
     }
     CHECK(audio >= 0 && volume >= 0);
+    CHECK(!draft.step(audio, volume, 1)); // 100% stays at 100%.
+    CHECK(std::string(draft.label(audio, volume)) == "100%");
     draft.step(audio, volume, -1);
     CHECK(std::string(draft.label(audio, volume)) == "90%");
     draft.load(); // Cancel
@@ -105,6 +120,10 @@ static bool extraction_bar() {
     CHECK(bar.fraction() == .5 && bar.markup() == "Extracting game files · 50%<br/>2.0 of 4.0 GB");
     bar.update({4 * gigabyte, 4 * gigabyte}, 400 * frame, true); // Reduced motion does not ease.
     CHECK(bar.fraction() == 1. && bar.markup().starts_with("Checking"));
+    bar.reset();
+    bar.update({gigabyte, 4 * gigabyte}, frame, false);
+    bar.complete(); // Full at once, whatever the easing had reached.
+    CHECK(bar.fraction() == 1. && bar.markup() == "Game files ready.");
     bar.reset();
     CHECK(bar.fraction() == 0.);
     return true;

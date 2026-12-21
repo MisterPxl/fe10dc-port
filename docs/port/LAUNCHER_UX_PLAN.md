@@ -12,8 +12,9 @@ its commit.
 
 | Item | State |
 |---|---|
-| 1.1 Smooth disc extraction bar | Done, `ec3dc7a` |
+| 1.1 Smooth disc extraction bar | Done, `ec3dc7a`; full bar before Home in the section 1 commit |
 | 1.2 Background misplaced while drifting | Done, `23c02f1` |
+| 1.3–1.5 Discard prompt, clamped values, Esc on Home | Done in the section 1 commit (tests only, no visual check) |
 | Everything else | Open |
 
 ## 1. Bugs and data-loss risks
@@ -21,33 +22,33 @@ its commit.
 ### 1.1 Disc extraction bar (done)
 Byte sampler in file table order, 100 ms polling, per-frame easing, stage text.
 Measured on a real extraction: 89 frames over 17 s, at most 8 px per frame, never backwards.
-Open follow-up: the bar stops near 98 % because the eased value trails the last sample,
-then home appears. When `disc::prepare` returns without error, set the bar to 100 % and keep
-it for about 300 ms before `show()`. Files: `port/ui/prelaunch.cpp` (`choose`), `port/ui/disc_progress.cpp` (`ExtractionBar`).
-Check: last burst frame before home shows a full bar.
+Follow-up (done): the bar stopped near 98 % because the eased value trails the last sample.
+After a successful extraction, `ExtractionBar::complete` fills it at once with "Game files
+ready." and `choose` keeps it for 300 ms before Home. Not yet checked on a real extraction
+(burst capture of the last frames before Home).
 
 ### 1.2 Home background (done)
 The animated `translate(-51%, -50%)` resolved to zero in RmlUi. The image is now centred
 statically inside a `.drift` layer that pans in dp and scales.
 
-### 1.3 Esc discards Settings changes without asking
-`takeAction(Cancel)` returns home and drops the draft. When `draft` has any changed row or
-Direct launch differs, Esc and Cancel open a confirmation in the manager panel:
-"Discard changes?" with **Discard** and **Keep editing** (focus on Keep editing).
-Files: `port/ui/launcher_settings.cpp`, `port/ui/launcher.cpp` (`takeAction`), `port/ui/settings_draft.hpp` (add `bool dirty() const`).
-Check: change Master volume, press Esc, confirm prompt; Keep editing keeps 0 %; Discard leaves
-`settings.ini` untouched. Add a case to `launcher_session_tests.cpp`.
+### 1.3 Esc discards Settings changes without asking (done)
+`takeAction(Cancel)` returned home and dropped the draft. When `draft` has any changed row or
+Direct launch differs, Esc and Cancel now open a confirmation in the manager panel:
+"Discard changes?" with **Discard** and **Keep editing** (focus on Keep editing, which returns
+to the same tab and row). `launcher_session_tests` walks Cancel, Keep editing, Cancel, Discard
+and checks that `settings.ini` kept its values.
 
-### 1.4 Values wrap around
+### 1.4 Values wrap around (done)
 `SettingsDraft::step` wraps with modulo, so Right at 100 % volume gives 0 % and Left at
 1 rewind use gives Unlimited. Clamp numeric and ordered options at both ends; keep wrapping
-only for two-state toggles. Add `bool wraps` to `Option` (default false; true for On/Off).
+only for two-state toggles. Done without a per-option flag: options with two choices wrap,
+longer lists clamp, so a new option needs no extra field. `step` reports whether the value
+moved, and the launcher plays the move sound only then.
 Files: `port/ui/setting_pages.hpp`, `port/ui/settings_draft.hpp`, `port/ui/launcher_tests.cpp`.
 Check: Right at 100 % stays at 100 %; an On/Off row still flips both ways.
 
-### 1.5 Esc on home focuses Quit
-Esc then Enter closes the app. Make Esc on home do nothing (or focus Play). Files:
-`port/ui/launcher_input.cpp` (`back()`), `docs/port/INPUT.md` (the line "Back on Home focuses Quit").
+### 1.5 Esc on home focuses Quit (done)
+Esc then Enter closed the app. Back on Home now does nothing; `docs/port/INPUT.md` says so.
 
 ## 2. Structure and order
 
