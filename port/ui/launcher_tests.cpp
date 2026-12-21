@@ -332,6 +332,7 @@ static bool controllers(const fs::path& dir) {
     manager.action("device-" + std::to_string(psId));
     manager.action("controller-assign");
     CHECK(manager.status().find("Test PlayStation") != std::string::npos);
+    CHECK(manager.footerStatus() == "Controller: Test PlayStation");
     CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);
 
     const auto confirm = "bind-" + std::to_string(FE10_ACT_CONFIRM);
@@ -361,6 +362,7 @@ static bool controllers(const fs::path& dir) {
     CHECK(manager.refresh());
     CHECK(!manager.isCapturing());
     CHECK(manager.status().find("disconnected") != std::string::npos);
+    CHECK(manager.footerStatus().empty());
     SDL_CloseGamepad(ps);
     ps = attach("Test PlayStation", 0x054c, 0x0ce6);
     CHECK(ps && manager.refresh());

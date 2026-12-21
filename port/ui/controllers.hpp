@@ -40,6 +40,7 @@ public:
     bool captureAxis(SDL_JoystickID id, SDL_GamepadAxis axis, float value);
 
     std::string status() const;
+    std::string footerStatus() const; // Empty unless a controller is in use.
     std::string html() const;
     std::string notice() const;
     std::string focusId() const;

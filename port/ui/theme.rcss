@@ -156,6 +156,7 @@ button.tab.active, button.tab.selected, button.tab:hover {
     font-size: 16dp; line-height: 20dp; max-height: 80dp; overflow-y: auto;
     word-break: break-word; margin-bottom: 8dp; text-align: left;
 }
+#general .location-title { color: #ffda92; }
 button.option {
     position: relative;
     display: flex; justify-content: space-between; align-items: center;

@@ -17,6 +17,8 @@ its commit.
 | 1.3–1.5 Discard prompt, clamped values, Esc on Home | Done, `77704dc` (tests only, no visual check) |
 | 2.1–2.3 Home order, Settings tabs, save model per screen | Done, `5e37de2` (tests only, no visual check) |
 | 2.4 Launcher and in-game labels | Done in the commit after `5e37de2`; mapping below |
+| 3.1–3.4, 3.6, 3.7 Copy and layout fixes | Done (tests only, no visual check); notes under section 3 |
+| 3.5 Launcher music slider | Open, waits for 3.8 |
 | 4.0 Shared binding model | Decided 2026-12-21, open |
 | Everything else | Open |
 
@@ -116,6 +118,20 @@ rate on average (`fe10_levelup_gain`, `docs/port/MODS.md` "Level-ups").
 | 3.5 | Appearance: merge "Launcher music" and "Mute launcher" into one volume slider (3.8) with Off at 0 | `appearance.cpp` |
 | 3.6 | Toast: 4 s instead of 2.6 s; errors stay until the next action | `launcher.cpp` (`toast`) |
 | 3.7 | Saves: list order Import file · Import folder · Import from Dolphin, then slots, then Save backups | `save_manager.cpp` |
+
+Notes on the done items:
+
+- 3.1: the Home footer uses `Controllers::footerStatus()` and is empty without a pad in use.
+  `status()` keeps the "Port 1 · …" detail, including a disconnected assigned pad, for the
+  Controllers screen notice.
+- 3.2: the help no longer names the SHA-1. The Diagnostics report does not show it yet; the
+  expected hashes stay in [DISC_REVISIONS.md](DISC_REVISIONS.md).
+- 3.3: General and Controls row labels are drawn with the disc artwork font in `openTab`, like
+  the option rows. The home prefix comes from `SDL_GetUserFolder(SDL_FOLDER_HOME)`.
+- 3.6: no launcher toast reports an error today, so the "errors stay" half has nothing to apply
+  to. Errors show in screen notices instead.
+- 3.7: Save backups is a launcher-only row (`AfterImport::Stay`); the in-game Saves menu order
+  is unchanged.
 
 ### 3.8 Sliders for range options
 Options whose values form a numeric range show a slider instead of `< value >`. The slider

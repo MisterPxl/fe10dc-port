@@ -32,7 +32,7 @@ void Launcher::buildSettings() {
     const auto mount = [this](const char* container, std::string markup, std::span<const Row> rows) {
         for (const Row& row : rows)
             markup += buttonMarkup(row.id, "option",
-                                   "<div class='label'><span>" + std::string(row.label) + "</span></div>" + row.choice);
+                                   "<div class='label' data-text='" + Rml::StringUtilities::EncodeRml(row.label) + "'></div>" + row.choice);
         get(container)->SetInnerRML(markup);
         for (const Row& row : rows) buttons.push_back({get(row.id), row.action});
     };
@@ -114,9 +114,11 @@ void Launcher::openTab(int index, std::string_view keep) {
                 art.image("pointer") + art.label(pages[page].options[button.index].label, 20));
             renderValue(button.index);
             visible.add(button);
-        } else if (general && button.element->GetParentNode() == get("general")) {
-            visible.add(button);
-        } else if (controls && button.element->GetParentNode() == get("controls")) {
+        } else if ((general && button.element->GetParentNode() == get("general")) ||
+                   (controls && button.element->GetParentNode() == get("controls"))) {
+            // Drawn here, like the option rows, so the labels follow the disc's artwork once it loads.
+            auto* label = button.element->QuerySelector(".label");
+            label->SetInnerRML(art.image("pointer") + art.label(label->GetAttribute<Rml::String>("data-text", ""), 20));
             visible.add(button);
         } else if (button.action == Action::Save || (!general && !controls && button.action == Action::Reset) ||
                    button.action == Action::Cancel) {
@@ -133,11 +135,21 @@ void Launcher::returnToSettings() {
     openTab(origin.page, origin.id);
 }
 
+namespace {
+std::string homeRelative(std::string path) {
+    const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+    const std::string_view prefix = home ? home : "";
+    if (!prefix.empty() && path.starts_with(prefix)) path = "~" + path.substr(prefix.size() - 1);
+    return path;
+}
+}
+
 void Launcher::refreshGeneral() {
     const int rev = disc::revision(root);
-    std::string info = root.empty() ? "No verified installation" :
-        (rev < 0 ? "Game files" : "RFEE01 · Revision " + std::to_string(rev)) +
-        "<br/>" + Rml::StringUtilities::EncodeRml(desktopFolderPath(DesktopFolder::GameFiles, root));
+    std::string info = "<div class='location-title'>Game files</div>";
+    info += root.empty() ? "No verified installation" :
+        (rev < 0 ? std::string("RFEE01") : "RFEE01, revision " + std::to_string(rev)) +
+        "<br/>" + Rml::StringUtilities::EncodeRml(homeRelative(desktopFolderPath(DesktopFolder::GameFiles, root)));
     if (const auto mismatch = disc::revisionNotice(root); !mismatch.empty())
         info += "<br/>" + Rml::StringUtilities::EncodeRml(mismatch);
     get("game-location")->SetInnerRML(info);

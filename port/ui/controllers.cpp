@@ -169,6 +169,11 @@ std::string Controllers::status() const {
     return "Port 1 · No controller connected";
 }
 
+std::string Controllers::footerStatus() const {
+    if (const auto* device = assigned()) return "Controller: " + device->name;
+    return {};
+}
+
 std::string Controllers::bindingLabel(const Device& device, int action) const {
     const auto bindings = parseList(padBinding(device.profile, action));
     const bool byLabel = padByLabel();

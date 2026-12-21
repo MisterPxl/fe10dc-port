@@ -146,7 +146,7 @@ void Launcher::toast(const std::string& text) {
     auto* el = get("toast");
     el->SetInnerRML(Rml::StringUtilities::EncodeRml(text));
     el->SetClass("hidden", text.empty());
-    toastUntil = SDL_GetTicks() + 2600;
+    toastUntil = SDL_GetTicks() + 4000;
 }
 
 void Launcher::configurePresentation() {
@@ -247,7 +247,7 @@ void Launcher::updateControllers() {
             ? visible.current().element->GetId() : "";
         if (controllers.refresh() && screen == Screen::Controllers)
             renderScreen(focused == "manager-back" ? controllers.focusId() : focused);
-        auto status = controllers.status();
+        auto status = controllers.footerStatus();
         if (status != portStatus) {
             portStatus = std::move(status);
             get("port-one")->SetInnerRML(Rml::StringUtilities::EncodeRml(portStatus));

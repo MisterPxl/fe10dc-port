@@ -43,8 +43,8 @@ void Launcher::openScreen(Screen next) {
 Launcher::ScreenView Launcher::setupView() {
     ScreenView view{root.empty() ? "Set up game" : "Change game", validationHelp};
     const int revision = disc::buildRevision();
-    view.notice = revision < 0 ? "Use your US Wii disc (RFEE01, revision 0 or 1)."
-        : "Use your US Wii disc (RFEE01, revision " + std::to_string(revision) + "). This build was made for that revision.";
+    view.notice = "Use your US Wii disc (RFEE01, revision " +
+        (revision < 0 ? std::string("0 or 1") : std::to_string(revision)) + ").";
     if (!root.empty()) {
         if (const auto current = disc::source(); !current.empty())
             view.content = "<p>Current source<br/>" + Rml::StringUtilities::EncodeRml(current) + "</p>";
@@ -117,7 +117,8 @@ Launcher::ScreenView Launcher::view() {
                 controllers.notice(),
                 controllers.html(), false, controllers.isCapturing()};
     case Screen::Diagnostics:
-        return {"Diagnostics", "Use Left and Right to turn pages. Review the report before exporting.",
+        return {"Diagnostics", diagnostics.paged() ? "Use Left and Right to turn pages. Review the report before exporting."
+                                                   : "Review the report before exporting.",
                 diagnostics.notice(), diagnostics.html()};
     case Screen::None: break;
     }

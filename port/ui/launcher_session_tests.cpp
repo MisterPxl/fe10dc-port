@@ -309,6 +309,12 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 } else if (homeStep == 1) {
                     require(visible("manager") && contains("manager-title", "Saves") &&
                             contains("cloud-saves", "Off"), "Saves did not open from Home with Cloud saves off.");
+                    const Rml::String rml = element("manager-content").GetInnerRML();
+                    const size_t imports = rml.find("save-file");
+                    const size_t slots = std::min(rml.find("No local saves"), rml.find("save-export-all"));
+                    const size_t backups = rml.find("save-backups");
+                    require(imports < slots && slots < backups && backups != Rml::String::npos,
+                            "Saves rows are not ordered imports, slots, backups.");
                     click("cloud-saves");
                 } else if (homeStep == 2) {
                     require(contains("cloud-saves", "On") &&

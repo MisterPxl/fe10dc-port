@@ -290,6 +290,10 @@ bool Diagnostics::back() {
     return true;
 }
 
+bool Diagnostics::paged() const {
+    return !fileTitle.empty() && !lineStarts.empty() && (lineStarts.size() - 1) / linesPerPage > 0;
+}
+
 bool Diagnostics::turnPage(int direction) {
     if (fileTitle.empty()) return false;
     const auto last = (lineStarts.size() - 1) / linesPerPage;

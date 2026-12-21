@@ -181,19 +181,16 @@ std::vector<SaveManager::Row> SaveManager::rows() const {
     action("file", "Import file...", Row::ImportPicker);
     action("folder", "Import folder...", Row::ImportPicker);
     if (dolphinAvailable) action("dolphin", "Import from Dolphin...", Row::ImportPicker);
-    if (afterImport == AfterImport::Stay) action("backups", "Save backups...");
     if (!local.err.empty()) {
         out.push_back({Row::Error, local.err});
-        return out;
-    }
-    if (!local.full()) {
+    } else if (!local.full()) {
         out.push_back({Row::Note, "No local saves yet."});
-        return out;
+    } else {
+        action("export-all", "Export all saves...");
+        for (int i = 0; i < 6; ++i)
+            out.push_back({Row::Slot, slotLine(local, i), local.has(i) ? "save-export-" + std::to_string(i) : ""});
     }
-    action("export-all", "Export all saves...");
-    for (int i = 0; i < 6; ++i) {
-        out.push_back({Row::Slot, slotLine(local, i), local.has(i) ? "save-export-" + std::to_string(i) : ""});
-    }
+    if (afterImport == AfterImport::Stay) action("backups", "Save backups...");
     return out;
 }
 

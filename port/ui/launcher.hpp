@@ -25,8 +25,8 @@
 namespace fe10::ui {
 
 inline constexpr const char* validationHelp =
-    "Checks the RFEE01 header, revision (0 or 1), files folder, file table and main.dol SHA-1. "
-    "Individual data files are not verified.";
+    "Checks that this is the US release of the game, in a revision this app supports, and that "
+    "its game program is intact. Other game files are not checked one by one.";
 
 // The launcher document: Home, the Settings tabs and the screens opened from either.
 // prelaunch.cpp runs its frames and carries out the actions that need the disc or a game
