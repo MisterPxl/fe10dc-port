@@ -102,12 +102,12 @@ button { transition: background-color 0.12s, border-top-color 0.12s, border-bott
     margin: 0dp auto 20dp;
 }
 #fill { height: 100%; background-color: #f0cb87; }
-#actions button, #tools button {
+#actions button, #controls button {
     display: flex; align-items: center; position: relative; box-sizing: border-box;
     height: 52dp; width: 370dp; padding-left: 65dp; margin: 3dp 0dp;
     font-family: display; font-size: 25dp; background-color: transparent; border: 0dp transparent;
 }
-#actions button.hidden, #tools.hidden, #rows.hidden, #general.hidden, #footer button.hidden, button.option.hidden { display: none; }
+#actions button.hidden, #controls.hidden, #rows.hidden, #general.hidden, #footer button.hidden, button.option.hidden { display: none; }
 .ink { image-color: #fff4d8; pointer-events: none; }
 .pointer {
     position: absolute; left: 20dp; top: 14dp; width: 34dp; height: 23dp;
@@ -119,7 +119,7 @@ button { transition: background-color 0.12s, border-top-color 0.12s, border-bott
     to { transform: translateX(3dp) scaleX(-1); }
 }
 .selected .ink, .active .ink, #heading .ink, #hint-title .ink { image-color: #ffdf99; }
-#actions button.selected, #tools button.selected, button.option.selected {
+#actions button.selected, #controls button.selected, button.option.selected {
     color: #ffdf99; background-color: transparent;
     decorator: linear-gradient(to right, #16496500, #326784e8 16%, #397990bc 53%, #17496600);
     border-top: 1dp #edcd8c88; border-bottom: 1dp #edcd8c88;
@@ -151,7 +151,7 @@ button.tab.active, button.tab.selected, button.tab:hover {
     decorator: linear-gradient(to top, #d9af633d, #d9af6300);
 }
 #columns { height: 350dp; align-items: flex-start; }
-#rows, #tools, #general { width: 586dp; }
+#rows, #controls, #general { width: 586dp; }
 #general .location {
     font-size: 16dp; line-height: 20dp; max-height: 80dp; overflow-y: auto;
     word-break: break-word; margin-bottom: 8dp; text-align: left;

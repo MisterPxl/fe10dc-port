@@ -22,6 +22,8 @@ void Launcher::buildSettings() {
         {"cache", "Clear shader cache", Action::ClearCache, "<div class='choice' id='cache-size'></div>"},
         {"direct", "Direct launch", Action::Direct, "<div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
             "<div class='value' id='direct-value'></div>" + adjustmentArrow(1, "arrow") + "</div>"},
+        {"appearance", "Appearance", Action::Appearance},
+        {"diagnostics", "Diagnostics", Action::Diagnostics},
     };
     std::string markup = "<div class='location' id='game-location'></div>";
     for (const auto& row : general)
@@ -35,8 +37,8 @@ void Launcher::buildSettings() {
     for (int i = 0; i < (int)pages.size(); ++i) {
         tabs.add("tab" + std::to_string(i), i, pages[i].title);
         maxRows = std::max(maxRows, pages[i].options.size());
+        if (std::string_view(pages[i].title) == "Audio") tabs.add("controls-tab", controlsPage, "Controls");
     }
-    tabs.add("tools-tab", toolsPage, "Tools");
     tabs.mount(*this);
 
     // The option tabs share one set of rows.
@@ -85,20 +87,20 @@ bool Launcher::settingsChanged() const {
 void Launcher::openTab(int index, std::string_view keep) {
     page = index;
     tabs.activate(page);
-    const bool tools = page == toolsPage;
+    const bool controls = page == controlsPage;
     const bool general = page == generalPage;
     get("general")->SetClass("hidden", !general);
     if (general) refreshGeneral();
-    get("tools")->SetClass("hidden", !tools);
-    get("rows")->SetClass("hidden", tools || general);
-    get("reset")->SetClass("hidden", tools || general);
+    get("controls")->SetClass("hidden", !controls);
+    get("rows")->SetClass("hidden", controls || general);
+    get("reset")->SetClass("hidden", controls || general);
     get("sky")->SetClass("settings", true);
     get("menu")->SetClass("hidden", true);
     get("preferences")->SetClass("hidden", false);
     visible.clear();
     for (auto button : buttons) {
         if (button.action == Action::Option) {
-            bool hidden = general || tools || button.index >= (int)pages[page].options.size();
+            bool hidden = general || controls || button.index >= (int)pages[page].options.size();
             button.element->SetClass("hidden", hidden);
             if (hidden) continue;
             get("label" + std::to_string(button.index))->SetInnerRML(
@@ -107,10 +109,9 @@ void Launcher::openTab(int index, std::string_view keep) {
             visible.add(button);
         } else if (general && button.element->GetParentNode() == get("general")) {
             visible.add(button);
-        } else if (tools && (button.action == Action::Controllers || button.action == Action::Saves ||
-                             button.action == Action::Diagnostics || button.action == Action::Appearance)) {
+        } else if (controls && button.element->GetParentNode() == get("controls")) {
             visible.add(button);
-        } else if (button.action == Action::Save || (!general && !tools && button.action == Action::Reset) ||
+        } else if (button.action == Action::Save || (!general && !controls && button.action == Action::Reset) ||
                    button.action == Action::Cancel) {
             visible.add(button);
         }

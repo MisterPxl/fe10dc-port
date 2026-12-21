@@ -1,3 +1,4 @@
+#include "fe10/cloud.h"
 #include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 #include "launcher_runtime.hpp"
@@ -223,7 +224,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("settings");
                 break;
             case 3:
-                click("tools-tab");
+                require(element("general-tab").IsClassSet("active"), "Settings did not open on General.");
                 click("appearance");
                 break;
             case 4:
@@ -256,7 +257,8 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("manager-back");
                 break;
             default:
-                require(visible("tools") && element("appearance").IsClassSet("selected"), "Appearance did not return to Tools.");
+                require(visible("general") && element("appearance").IsClassSet("selected"),
+                        "Appearance did not return to General.");
                 return &quit;
             }
             return nullptr;
@@ -270,10 +272,16 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
     }
     using namespace aurora::input;
     const auto keyboard = create_source(InputSource::Kind::Keyboard, "Launcher test keyboard");
-    const std::array tools{"diagnostics", "controllers", "saves", "appearance"};
-    const std::array toolTitles{"Diagnostics", "Controllers", "Saves", "Appearance"};
+    // Panels opened from Settings, and the tab that holds each one.
+    const std::array tools{"diagnostics", "controllers", "appearance"};
+    const std::array toolTitles{"Diagnostics", "Controllers", "Appearance"};
+    const std::array toolTabs{"general-tab", "controls-tab", "general-tab"};
     size_t toolIndex = 0;
-    int discardStep = 0;
+    int homeStep = 0, discardStep = 0;
+    auto press = [&](SDL_Scancode scancode) {
+        inject({.source = keyboard, .payload = InputEvent::KeyChanged{.scancode = scancode, .pressed = true}});
+        inject({.source = keyboard, .payload = InputEvent::KeyChanged{.scancode = scancode, .pressed = false}});
+    };
     Rml::String pendingVolume;
     const fe10::ui::LauncherRuntime runtime{
         .window = &window,
@@ -290,27 +298,57 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
             require(SDL_WasInit(SDL_INIT_AUDIO) != 0, "Audio did not resume in the launcher.");
             switch (step++) {
             case 0:
-                checkHome();
-                require(!visible("setup") && visible("mods"), "Unexpected installed-game actions.");
-                require(!visible("custom-logo") && fe10_setting_bool("launcher.mute", 0) &&
-                        fe10_setting_int("launcher.music_volume", -1) == 5,
-                        "Appearance changes did not survive reopening the launcher.");
-                click("settings");
+                // Saves opens from Home; its Cloud saves row applies at once.
+                if (homeStep == 0) {
+                    checkHome();
+                    require(!visible("setup") && visible("mods") && visible("saves"), "Unexpected installed-game actions.");
+                    require(!visible("custom-logo") && fe10_setting_bool("launcher.mute", 0) &&
+                            fe10_setting_int("launcher.music_volume", -1) == 5,
+                            "Appearance changes did not survive reopening the launcher.");
+                    click("saves");
+                } else if (homeStep == 1) {
+                    require(visible("manager") && contains("manager-title", "Saves") &&
+                            contains("cloud-saves", "Off"), "Saves did not open from Home with Cloud saves off.");
+                    click("cloud-saves");
+                } else if (homeStep == 2) {
+                    require(contains("cloud-saves", "On") &&
+                            std::string_view(fe10_setting(fe10::cloud::key, "")) == "icloud",
+                            "Cloud saves did not turn on at once.");
+                    click("cloud-saves");
+                } else if (homeStep == 3) {
+                    require(std::string_view(fe10_setting(fe10::cloud::key, "")) == "off", "Cloud saves did not turn off.");
+                    press(SDL_SCANCODE_ESCAPE);
+                } else {
+                    checkHome();
+                    require(element("saves").IsClassSet("selected"), "Back from Saves did not restore its focus.");
+                    click("settings");
+                }
+                if (homeStep++ < 4) step = 0;
                 break;
-            case 1:
+            case 1: {
                 require(visible("preferences") && !visible("menu"), "Settings did not open.");
                 require(visible("general") && contains("game-location", "empty game folder"), "Missing game location.");
+                require(visible("appearance") && visible("diagnostics"), "General lacks Appearance and Diagnostics.");
+                // Tab walks every tab once and comes back to General; none is empty.
+                const int tabCount = element("tabs").GetNumChildren();
+                for (int i = 0; i < tabCount; ++i) {
+                    press(SDL_SCANCODE_TAB);
+                    require(visible("general") || visible("controls") || visible("row0"), "A Settings tab was empty.");
+                }
+                require(element("general-tab").IsClassSet("active"), "Tab did not cycle back to General.");
                 click("direct");
                 require(contains("direct-value", "On"), "Direct launch did not toggle.");
                 click("tab1");
                 require(element("tab1").IsClassSet("active"), "Audio tab did not open.");
                 click("row0");
                 break;
+            }
             case 2:
                 require(element("row0").IsClassSet("changed"), "Volume did not change.");
                 pendingVolume = element("value0").GetInnerRML();
-                click("tools-tab");
-                require(visible("tools") && !visible("rows") && !visible("reset"), "Tools tab did not open.");
+                click("controls-tab");
+                require(visible("controls") && !visible("rows") && !visible("reset"), "Controls tab did not open.");
+                click(toolTabs[toolIndex]);
                 element(tools[toolIndex]).Click();
                 break;
             case 3:
@@ -322,21 +360,22 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                     .scancode = SDL_SCANCODE_ESCAPE, .pressed = false}});
                 break;
             case 4:
-                require(!visible("manager") && visible("preferences") && visible("tools") &&
-                        element("tools-tab").IsClassSet("active") &&
+                require(!visible("manager") && visible("preferences") &&
+                        element(toolTabs[toolIndex]).IsClassSet("active") &&
                         element(tools[toolIndex]).IsClassSet("selected") &&
                         context->GetFocusElement() == &element(tools[toolIndex]), tools[toolIndex]);
                 if (++toolIndex < tools.size()) {
+                    click(toolTabs[toolIndex]);
                     element(tools[toolIndex]).Click();
                     step = 3;
                     break;
                 }
                 click("tab1");
                 require(element("row0").IsClassSet("changed") && element("value0").GetInnerRML() == pendingVolume,
-                        "Opening Tools discarded the pending audio edit.");
+                        "Opening a panel discarded the pending audio edit.");
                 click("general-tab");
                 require(element("direct").IsClassSet("changed") && contains("direct-value", "On"),
-                        "Opening Tools discarded the pending direct launch edit.");
+                        "Opening a panel discarded the pending direct launch edit.");
                 click("cancel");
                 break;
             case 5: {

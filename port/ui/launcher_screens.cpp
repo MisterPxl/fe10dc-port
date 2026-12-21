@@ -1,5 +1,7 @@
 #include "launcher.hpp"
 
+#include "fe10/cloud.h"
+#include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 
 #include <cstdio>
@@ -108,9 +110,11 @@ Launcher::ScreenView Launcher::view() {
     case Screen::Appearance:
         return {"Appearance", "Changes apply immediately to this profile.", notice, art.appearance.rows()};
     case Screen::Saves:
-        return {"Saves", "Review the destination before replacing a save.", notice, saves.html()};
+        return {"Saves", "Changes apply immediately. Review the destination before replacing a save.", notice,
+                saves.html() + (saves.browsing() ? cloudRow() : "")};
     case Screen::Controllers:
-        return {"Controllers", "Select a controller or assign buttons for Port 1.", controllers.notice(),
+        return {"Controllers", "Changes apply immediately. Select a controller or assign buttons for Port 1.",
+                controllers.notice(),
                 controllers.html(), false, controllers.isCapturing()};
     case Screen::Diagnostics:
         return {"Diagnostics", "Use Left and Right to turn pages. Review the report before exporting.",
@@ -172,7 +176,8 @@ void Launcher::manage(const std::string& id) {
         renderScreen(controllers.isCapturing() ? "" : id);
         return;
     case Screen::Saves:
-        if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
+        if (id == cloudId) toggleCloud();
+        else if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
         break;
     case Screen::Diagnostics: diagnostics.action(id); break;
     case Screen::Mods:
@@ -184,6 +189,25 @@ void Launcher::manage(const std::string& id) {
     default: return;
     }
     renderScreen(id);
+}
+
+// Like the in-game Cloud page: applies at once, and a setting left on stays visible so it can be turned off.
+std::string Launcher::cloudRow() const {
+    const bool on = std::string_view(fe10_setting(fe10::cloud::key, "off")) != "off";
+    const char* unavailable = fe10_cloud_unavailable();
+    if (unavailable && !on) return {};
+    return managerButton(cloudId, std::string("Cloud saves · ") + (on ? "On" : "Off"),
+                         {.help = unavailable ? unavailable : fe10::cloud::help});
+}
+
+void Launcher::toggleCloud() {
+    const std::string previous = fe10_setting(fe10::cloud::key, "off");
+    const bool on = previous != "off";
+    if (!on && fe10_cloud_unavailable()) return;
+    fe10_setting_set(fe10::cloud::key, on ? "off" : "icloud");
+    if (fe10_settings_save()) return;
+    fe10_setting_set(fe10::cloud::key, previous.c_str());
+    notice = "Could not save settings.ini. Check folder permissions and try again.";
 }
 
 void Launcher::manageRecovery(const std::string& id) {

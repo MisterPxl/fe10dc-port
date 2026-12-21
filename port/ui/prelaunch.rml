@@ -21,8 +21,9 @@ ${FE10_THEME}
             <div id="actions">
                 <button id="play">Play</button>
                 <button id="setup">Set up game</button>
-                <button id="settings">Settings</button>
                 <button id="mods">Mods</button>
+                <button id="saves">Saves</button>
+                <button id="settings">Settings</button>
                 <button id="quit">Quit</button>
             </div>
             <div id="status"></div>
@@ -35,11 +36,8 @@ ${FE10_THEME}
             <div id="columns">
                 <div id="rows"></div>
                 <div id="general" class="hidden"></div>
-                <div id="tools" class="hidden">
-                    <button id="controllers">Controllers</button>
-                    <button id="saves">Saves</button>
-                    <button id="diagnostics">Diagnostics</button>
-                    <button id="appearance">Appearance</button>
+                <div id="controls" class="hidden">
+                    <button id="controllers">Controllers and bindings</button>
                 </div>
                 <div id="help">
                     <div id="hint-title"></div>

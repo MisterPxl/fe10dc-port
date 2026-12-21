@@ -15,10 +15,9 @@ using namespace aurora::input;
 
 Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot)
     : document(doc), buttons{
-    {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("settings"), Action::Settings},
+    {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("mods"), Action::Mods},
+    {get("saves"), Action::Saves}, {get("settings"), Action::Settings}, {get("quit"), Action::Quit},
     {get("controllers"), Action::Controllers},
-    {get("mods"), Action::Mods}, {get("saves"), Action::Saves},
-    {get("diagnostics"), Action::Diagnostics}, {get("appearance"), Action::Appearance}, {get("quit"), Action::Quit},
 }, tabs(*get("tabs")), root(gameRoot), window(hostWindow) {
     art.appearance.load(window);
     configurePresentation();
@@ -26,7 +25,7 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
     buildSettings();
     for (auto button : buttons) {
         auto* el = button.element;
-        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("tools"))
+        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("controls"))
             el->SetAttribute("data-label", el->GetInnerRML());
         el->AddEventListener(Rml::EventId::Mouseover, this);
         el->AddEventListener(Rml::EventId::Click, this);
@@ -85,7 +84,7 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
     for (auto button : buttons) {
         if (button.element->GetParentNode() != get("actions")) continue;
         const bool enabled = busy.empty() && (button.action == Action::Quit || button.action == Action::Settings ||
-                                              button.action == Action::Mods ||
+                                              button.action == Action::Mods || button.action == Action::Saves ||
                                               button.action == (ready ? Action::Play : Action::Setup));
         button.element->SetClass("hidden", !enabled);
         if (!enabled) continue;
@@ -185,7 +184,7 @@ void Launcher::loadArt() {
     get("frame")->SetInnerRML(corners);
     for (auto button : buttons) {
         auto* el = button.element;
-        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("tools")) {
+        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("controls")) {
             el->SetInnerRML(art.image("pointer") + art.label(el->GetAttribute<Rml::String>("data-label", ""), 30));
         }
     }

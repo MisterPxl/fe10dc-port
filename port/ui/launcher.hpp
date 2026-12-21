@@ -141,6 +141,9 @@ private:
     void recovery(std::string message, const std::string& keep = {});
     bool pickArtwork();
     bool stepBack();
+    static constexpr const char* cloudId = "cloud-saves";
+    std::string cloudRow() const;
+    void toggleCloud();
 
     // launcher_input.cpp
     void adjust(int direction);
@@ -176,8 +179,8 @@ private:
 
     // General precedes the game settings in the tab strip. Keep the indices into
     // the shared game options unchanged for both RmlUi documents.
-    const int toolsPage = int(pages.size());
-    const int generalPage = toolsPage + 1;
+    const int controlsPage = int(pages.size());
+    const int generalPage = controlsPage + 1;
     int page = -1; // The open Settings tab.
     SettingsDraft draft;
     bool direct = false;

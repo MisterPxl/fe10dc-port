@@ -1,7 +1,5 @@
 #pragma once
 
-#include "fe10/cloud.h"
-
 #include <vector>
 
 namespace fe10::ui {
@@ -50,22 +48,6 @@ inline const std::vector<Page> pages = {
         {"audio.mute", "Mute audio", "Silence the game while keeping your master volume setting.",
          {{"off", "Off"}, {"on", "On"}}},
     }},
-    {"Speed", {
-        {"speed.map", "Units on the map", "Fast makes units always move at the game's faster speed.",
-         {{"original", "Game option"}, {"fast", "Fast"}}},
-        {"speed.battle", "Battle scenes", "Sets the speed of full battle scenes outside dialogue.",
-         {{"1", "1x"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}},
-        {"speed.enemy", "Enemy and allied phases", "Sets the speed of other armies' turns, including their battles.",
-         {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"5", "5x"}}},
-        {"speed.enemy_button", "Confirm changes enemy speed", "Cycle speeds with Confirm during another army's turn.",
-         {{"off", "Off"}, {"on", "On"}}},
-        {"speed.windows", "EXP and level-ups", "Sets the speed of the EXP bar and the level-up window.",
-         {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}}},
-        {"speed.turbo_factor", "Turbo speed", "Max runs as fast as your computer can go and mutes audio.",
-         {{"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"max", "Max"}}, 2},
-        {"speed.turbo_mode", "Turbo activation", "Hold the turbo button or press it to toggle turbo.",
-         {{"hold", "Hold"}, {"toggle", "Toggle"}}},
-    }},
     {"Gameplay", {
         {"battle.anims", "Battle animations", "Map only shows short map animations. Off shows the result.",
          {{"game", "Game option"}, {"map", "Map only"}, {"off", "Off"}}},
@@ -81,6 +63,22 @@ inline const std::vector<Page> pages = {
          {{"on", "On"}, {"off", "Off"}}},
         {"ui.prep_portraits", "Portraits in base panels", "Use portraits in the base Items and Skills panels.",
          {{"on", "On"}, {"off", "Off"}}},
+    }},
+    {"Speed", {
+        {"speed.map", "Units on the map", "Fast makes units always move at the game's faster speed.",
+         {{"original", "Game option"}, {"fast", "Fast"}}},
+        {"speed.battle", "Battle scenes", "Sets the speed of full battle scenes outside dialogue.",
+         {{"1", "1x"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}},
+        {"speed.enemy", "Enemy and allied phases", "Sets the speed of other armies' turns, including their battles.",
+         {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"5", "5x"}}},
+        {"speed.enemy_button", "Confirm changes enemy speed", "Cycle speeds with Confirm during another army's turn.",
+         {{"off", "Off"}, {"on", "On"}}},
+        {"speed.windows", "EXP and level-ups", "Sets the speed of the EXP bar and the level-up window.",
+         {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}}},
+        {"speed.turbo_factor", "Turbo speed", "Max runs as fast as your computer can go and mutes audio.",
+         {{"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"max", "Max"}}, 2},
+        {"speed.turbo_mode", "Turbo activation", "Hold the turbo button or press it to toggle turbo.",
+         {{"hold", "Hold"}, {"toggle", "Toggle"}}},
     }},
     {"Map", {
         {"map.danger_zone", "Danger zone", "Show tiles enemies can attack on their next turn.",
@@ -116,10 +114,6 @@ inline const std::vector<Page> pages = {
          {{"hd", "HD"}, {"original", "Original"}}},
         {"textures.labels", "Image labels", "Use installed replacements for labels drawn as pictures.",
          {{"hd", "HD"}, {"original", "Original"}}},
-    }},
-    {"Cloud", {
-        {fe10::cloud::key, "Cloud saves", fe10::cloud::help,
-         {{"off", "Off"}, {"icloud", "On"}}, 0, fe10_cloud_unavailable},
     }},
 };
 

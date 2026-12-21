@@ -40,7 +40,7 @@ goes through a pipe to the terminal, a ring buffer and that file; capped at 64 M
 
 ## Desktop Diagnostics
 
-Open **Settings → Tools → Diagnostics** in the RmlUi launcher to read reports in reverse session order or
+Open **Settings → General → Diagnostics** in the RmlUi launcher to read reports in reverse session order or
 inspect **Last recorded game log**. Previous and Next page (or Left/Right) move through
 the text. **Copy text** copies the open report or log to the clipboard with the same
 path redaction as a saved bug report. The viewer itself shows the file unchanged. It reads

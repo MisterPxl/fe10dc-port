@@ -6,7 +6,7 @@ write the same console-format files.
 
 ## Desktop launcher
 
-Open **Settings → Tools → Saves** in the launcher, before or after selecting the disc.
+Open **Saves** on the launcher's Home, before or after selecting the disc.
 To find your local save files, use **Settings → General → Open folder → Saves**.
 
 - **Import file** accepts `FE10_US.dat`, `.rdsave`, or Wii SD `data.bin`. **Import folder**
@@ -25,7 +25,7 @@ To find your local save files, use **Settings → General → Open folder → Sa
 
 ### Restore an automatic backup
 
-Choose **Settings → Tools → Saves → Save backups** or **Session recovery → Save
+Choose **Saves → Save backups** or **Session recovery → Save
 backups**. The launcher lists dated folders from `save_backups/` beside the local
 NAND, newest first. Focus an entry for a slot summary. Select it to review all six
 slots, battle saves, current local slots and the destination folder. Back cancels.

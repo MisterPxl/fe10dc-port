@@ -2,6 +2,7 @@
 #include "controllers.hpp"
 #include "diagnostics.hpp"
 #include "disc_progress.hpp"
+#include "fe10/cloud.h"
 #include "fe10/input_bindings.hpp"
 
 #include <SDL3/SDL_init.h>
@@ -394,16 +395,10 @@ static bool cloud(const fs::path& dir) {
     fe10_cloud_init(local.string().c_str());
     CHECK(readText(save) == "local save");
 
-    const auto page = std::find_if(pages.begin(), pages.end(), [](const Page& candidate) {
-        return std::string_view(candidate.title) == "Cloud";
-    });
-    CHECK(page != pages.end());
-    const int cloudPage = static_cast<int>(page - pages.begin());
-    SettingsDraft draft;
-    draft.load();
-    CHECK(std::string_view(draft.label(cloudPage, 0)) == "Off");
-    draft.step(cloudPage, 0, 1);
-    CHECK(draft.save());
+    // The launcher's Saves panel writes the key at once (launcher_session_tests drives that row).
+    CHECK(std::string_view(fe10_setting(fe10::cloud::key, "off")) == "off");
+    fe10_setting_set(fe10::cloud::key, "icloud");
+    CHECK(fe10_settings_save());
     fe10_settings_load();
     CHECK(std::string_view(fe10_setting(fe10::cloud::key, "")) == "icloud");
     fe10_cloud_saved(savePath.c_str());
@@ -419,9 +414,8 @@ static bool cloud(const fs::path& dir) {
     fe10_cloud_saved(savePath.c_str());
     CHECK(readText(mirror) == "next save");
 
-    draft.load();
-    draft.reset(cloudPage);
-    CHECK(draft.save());
+    fe10_setting_set(fe10::cloud::key, "off");
+    CHECK(fe10_settings_save());
     fe10_cloud_init(local.string().c_str());
     std::ofstream(save) << "unsynced save";
     fe10_cloud_saved(savePath.c_str());

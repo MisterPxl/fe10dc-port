@@ -351,7 +351,7 @@ action `rewind`) or the map menu entry "Rewind". Details and tests: [REWIND.md](
 ## Cloud saves (item 16, 2026-11-19)
 
 `port/rvl-extra/cloud.cpp` uses `cloud.saves = off | icloud` (default off) in
-`settings.ini`. On desktop, open **Settings → Cloud** in the launcher or **Cloud** in
+`settings.ini`. On desktop, open **Saves → Cloud saves** in the launcher or **Cloud** in
 the in-game settings. Changes apply when the next game session starts. Browsing local
 saves in the launcher does not start synchronization. Windows has no built-in iCloud
 provider. The existing `FE10_CLOUD_DIR` directory override works on both platforms.

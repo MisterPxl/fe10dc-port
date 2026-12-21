@@ -74,7 +74,7 @@ below for device-specific bindings and on-screen prompts.
 
 ## Desktop controller setup
 
-The RmlUi launcher's **Settings → Tools → Controllers** screen shows the gamepad assigned to Port 1. Automatic
+The RmlUi launcher's **Settings → Controls → Controllers and bindings** screen shows the gamepad assigned to Port 1. Automatic
 assignment uses the first connected SDL gamepad. Open a device and choose **Assign to Port 1**
 to keep that choice across sessions. An explicitly assigned pad can disconnect and reconnect
 without assigning a different pad in its place. Keyboard and mouse remain available.
