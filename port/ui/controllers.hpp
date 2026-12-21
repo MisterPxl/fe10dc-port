@@ -20,7 +20,7 @@ class Controllers {
 
     std::vector<Device> devices;
     SDL_JoystickID editing = 0;
-    int capturing = -1;
+    fe10::input::Rebinding rebinding;
     int lastAction = -1;
     uint64_t deadline = 0;
     std::array<bool, SDL_GAMEPAD_AXIS_COUNT> armed{};
@@ -32,11 +32,15 @@ class Controllers {
     std::string bindingLabel(const Device& device, int action) const;
     void save(fe10::input::SettingEntries entries);
     void finishCapture(const fe10::input::In& in);
+    void commit(fe10::input::SettingEntries entries);
+    void listen(fe10::input::CaptureMode mode);
 
 public:
     bool refresh();
     void open();
-    bool isCapturing() const { return capturing >= 0; }
+    bool isCapturing() const { return rebinding.step() == fe10::input::Rebinding::Step::Listen; }
+    // A question or a capture is open; Back closes it first.
+    bool modal() const { return rebinding.step() != fe10::input::Rebinding::Step::Idle; }
     void cancelCapture();
     bool captureButton(SDL_JoystickID id, SDL_GamepadButton button);
     bool captureAxis(SDL_JoystickID id, SDL_GamepadAxis axis, float value);

@@ -115,7 +115,7 @@ Launcher::ScreenView Launcher::view() {
     case Screen::Controllers:
         return {"Controllers", "Changes apply immediately. Select a controller or assign buttons for Port 1.",
                 controllers.notice(),
-                controllers.html(), false, controllers.isCapturing()};
+                controllers.html(), false, controllers.modal()};
     case Screen::Diagnostics:
         return {"Diagnostics", diagnostics.paged() ? "Use Left and Right to turn pages. Review the report before exporting."
                                                    : "Review the report before exporting.",
@@ -174,7 +174,7 @@ void Launcher::manage(const std::string& id) {
     case Screen::Appearance: manageAppearance(id); return;
     case Screen::Controllers:
         controllers.action(id);
-        renderScreen(controllers.isCapturing() ? "" : id);
+        renderScreen(controllers.modal() || id.starts_with("conflict-") ? controllers.focusId() : id);
         return;
     case Screen::Saves:
         if (id == cloudId) toggleCloud();

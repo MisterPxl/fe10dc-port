@@ -79,9 +79,12 @@ assignment uses the first connected SDL gamepad. Open a device and choose **Assi
 to keep that choice across sessions. An explicitly assigned pad can disconnect and reconnect
 without assigning a different pad in its place. Keyboard and mouse remain available.
 
-Open a device, select a game action and press a button, move a stick or pull a trigger on that
-device. Esc or **Cancel** cancels capture, which expires after ten seconds. A change replaces
-that action's binding in the shared controller set, which every controller follows. **Customize
+Open a device, select a game action, choose **Replace** or **Add alternative**, then press a
+button, move a stick or pull a trigger on that device. Esc or **Cancel** cancels capture, which
+expires after ten seconds. If another action already uses the input, **Swap** gives that action
+the bindings being replaced (**Move** when nothing is replaced: it only loses the input), and
+**Keep both** leaves it alone. A change goes to the shared controller set, which every
+controller follows. **Customize
 for this controller** gives the device its own bindings: later changes apply to it only, the
 other actions keep following the shared set, and rows that differ are marked `*`. **Use shared
 bindings** returns the device to the shared set, including alternatives and chords. The
@@ -153,8 +156,9 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
 - With the layer on, `fe10_KPADRead` clears Aurora's button bits and ORs the port mask into
   channel 0; `fe10_PADRead` reports no GameCube pads (Aurora would present every controller as
   one too). `fe10_WPADProbe` reports a connected remote.
-- Rebinding: page "Controls", click a cell, press the new key/button (Esc cancels, 6 s timeout),
-  "Std." resets a row.
+- Rebinding: page "Controls" → "Button Bindings" (or the classic table), pick a cell, choose
+  Replace or Add alternative, press the new key/button (Esc cancels, 6 s timeout), then Swap /
+  Move or Keep both if another action uses it. "Default" resets a row in the classic table.
 - Binding model (2026-12-21, `fe10::input::Bindings`, `port/include/fe10/bindings.hpp`,
   `port/rvl-extra/bindings.cpp`): the launcher's Controllers screen and the game's Controls
   pages read the binding lists and compute their changes through it. It reads `settings.ini`
@@ -162,7 +166,10 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   follow one capture rule: the shared `key.<action>` / `pad.<action>`, or the controller's own
   entry while it is customized (the launcher's edited device, the game's Port 1 pad). Row reset
   on a customized controller clears its entry; Reset all restores every shared default and ends
-  that controller's customization. The source is built into `fe10_gfx` and into the launcher
+  that controller's customization. An action left without a binding is stored as `none`,
+  because an empty per-controller value inherits the shared one. `fe10::input::Rebinding` holds
+  the steps (choose, listen, conflict) for both screens. While the game listens, and until the
+  captured input is released, no menu action fires. The source is built into `fe10_gfx` and into the launcher
   executables, not into `fe10_ui`, which the game links as well.
 - Known limit: a binding is stored as its name list, so a key whose SDL name contains a comma
   (the "," key) does not survive `settings.ini`. Since the model, the game reads a capture

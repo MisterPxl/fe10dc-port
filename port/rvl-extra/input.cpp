@@ -53,6 +53,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -115,8 +116,10 @@ bool gUpright;
 bool gByLabel = true;   /* input.pad_labels = label | position */
 float gTurboFactor = 3.f;
 bool gTurboToggleMode;
-int gCapAction = -1, gCapCol = 0;             /* rebinding: waiting for an input */
-uint64_t gCapStart;
+Rebinding gRebind;                            /* fe10/bindings.hpp: choose, listen, conflict */
+uint64_t gCapStart;                           /* listening since (6 s timeout) */
+std::optional<In> gCapHeld;                   /* input that ended listening: no action until it is up */
+bool listening() { return gRebind.step() == Rebinding::Step::Listen; }
 bool gCapSwallow[SDL_GAMEPAD_BUTTON_COUNT];   /* captured pad buttons: keep their release from ImGui */
 std::atomic<bool> gWantFullscreen{false};
 
@@ -169,6 +172,7 @@ void selectPort1() {
     if (id == gPort1) return;
     gPort1 = id;
     loadPadBindings();
+    gRebind.cancel();
     gChordHeld = gChordFired = gChordLatch = gMenuSingle = false;
     gBDown = false;
 }
@@ -280,14 +284,14 @@ void updatePause() {
 void evaluate() {
     bool menu = fe10_mods_menu_open();
     for (int a = 0; a < FE10_ACT_COUNT; a++) {
-        bool h = gCapAction < 0 && actHeld(a);
+        bool h = !listening() && actHeld(a);
         bool rise = h && !gHeld[a];
         bool fall = !h && gHeld[a];
         gHeld[a] = h;
         switch (a) {
         case FE10_ACT_MENU: {
             bool single = false, multi = false;
-            if (gCapAction < 0)
+            if (!listening())
                 for (int col = 0; col < 2; col++)
                     for (const Chord& c : bound(a, col)) {
                         bool all = !c.empty();
@@ -424,18 +428,57 @@ int faceButton(const PadState& p, int b) {
     return p.face[b];
 }
 
+/* write a rebinding and save it (gMtx held) */
+void commitBindings(const SettingEntries& entries) {
+    applyBindings(entries);
+    loadMenuChord();
+    fe10_settings_save();
+    fprintf(stderr, "fe10: input %s = %s\n", entries.front().key.c_str(), entries.front().value.c_str());
+}
+
+/* classic view: Replace or Add, then a conflict, as a modal popup (gMtx held) */
+void imguiRebindingPopup() {
+    using Step = Rebinding::Step;
+    const char* id = "Binding##change";
+    const Step step = gRebind.step();
+    if ((step == Step::Choose || step == Step::Conflict) && !ImGui::IsPopupOpen(id)) ImGui::OpenPopup(id);
+    if (!ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    bool done = step != Step::Choose && step != Step::Conflict;
+    if (step == Step::Choose) {
+        ImGui::TextUnformatted(kActs[gRebind.action()].label);
+        const bool replace = ImGui::Button("Replace");
+        ImGui::SameLine();
+        const bool add = ImGui::Button("Add alternative");
+        if (replace || add) {
+            gRebind.listen(add ? CaptureMode::Add : CaptureMode::Replace);
+            gCapStart = nowMs();
+            done = true;
+        }
+    } else if (step == Step::Conflict) {
+        ImGui::TextUnformatted(gRebind.question(gBindings).c_str());
+        const bool take = ImGui::Button(gRebind.takeLabel(gBindings));
+        ImGui::SameLine();
+        const bool keep = ImGui::Button("Keep both");
+        if (take || keep) {
+            commitBindings(gRebind.resolve(gBindings, take));
+            done = true;
+        }
+    }
+    if (!done) {
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) gRebind.cancel(), done = true;
+    }
+    if (done) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 /* rebinding: the next input of the right kind becomes the binding (gMtx held) */
 bool capture(const In& in) {
-    if (gCapAction < 0) return false;
-    const Column column = static_cast<Column>(gCapCol);
-    if (!Bindings::accepts(column, in)) return false;
-    const SettingEntries entries = gBindings.capture(gCapAction, column, in);
-    applyBindings(entries);
-    if (gCapAction == FE10_ACT_MENU) loadMenuChord();
-    fe10_settings_save();
-    fprintf(stderr, "fe10: input %s -> %s\n", entries.front().key.c_str(), inName(in).c_str());
+    if (!listening() || !Bindings::accepts(gRebind.column(), in)) return false;
+    const SettingEntries entries = gRebind.receive(gBindings, in);
+    if (!entries.empty()) commitBindings(entries);
+    gCapHeld = in;
     if (in.kind == In::PadBtn && in.code >= 0 && in.code < SDL_GAMEPAD_BUTTON_COUNT) gCapSwallow[in.code] = true;
-    gCapAction = -1;
     return true;
 }
 
@@ -458,9 +501,14 @@ void fe10_input_event(const void* ev) {
     case SDL_EVENT_KEY_UP: {
         int sc = e->key.scancode;
         bool down = e->type == SDL_EVENT_KEY_DOWN;
-        if (down && !e->key.repeat && gCapAction >= 0) {
-            if (sc == SDL_SCANCODE_ESCAPE) gCapAction = -1;
-            else if (capture({In::Key, sc})) return;
+        if (down && !e->key.repeat && listening()) {
+            if (sc == SDL_SCANCODE_ESCAPE) gRebind.cancel(), gCapHeld = In{In::Key, sc};
+            else if (capture({In::Key, sc})) {
+                gKey[sc] = true;   /* held until released, key repeats included */
+                gHeld[FE10_ACT_MENU] = true;   /* a captured key never toggles the menu */
+                gMenuSingle = true;
+                return;
+            }
         }
         if (sc > 0 && sc < SDL_SCANCODE_COUNT) gKey[sc] = down;
         /* Cmd+F / Cmd+Return: fullscreen (Mac shortcut) */
@@ -474,7 +522,7 @@ void fe10_input_event(const void* ev) {
         bool down = e->type == SDL_EVENT_MOUSE_BUTTON_DOWN;
         int b = e->button.button;
         if (down && imguiWantsMouse()) return;
-        if (down && gCapAction >= 0 && capture({In::MouseBtn, b})) return;
+        if (down && capture({In::MouseBtn, b})) return;
         if (b == SDL_BUTTON_LEFT && !menu) {   /* mouse.cpp: point at a tile or menu entry first */
             int ww = 0, wh = 0;
             if (SDL_Window* w = SDL_GetWindowFromID(e->button.windowID)) SDL_GetWindowSize(w, &ww, &wh);
@@ -500,7 +548,7 @@ void fe10_input_event(const void* ev) {
         float y = e->wheel.y * (e->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.f : 1.f);
         if (std::fabs(y) < 0.5f) return;
         int d = y > 0 ? 1 : -1;
-        if (gCapAction >= 0 && capture({In::Wheel, d})) return;
+        if (capture({In::Wheel, d})) return;
         gWheelUntil[d > 0 ? 0 : 1] = nowMs() + 90;   /* one notch = a short press */
         if (!menu) fe10_mouse_wheel(d);   /* mouse.cpp: a d-pad step in lists and menus */
         break;
@@ -531,7 +579,7 @@ void fe10_input_event(const void* ev) {
         if (b < 0 || b >= SDL_GAMEPAD_BUTTON_COUNT) return;
         PadState& p = gPads[e->gbutton.which];
         b = faceButton(p, b);
-        if (down && acceptsPad(e->gbutton.which) && gCapAction >= 0 && capture({In::PadBtn, b})) {
+        if (down && acceptsPad(e->gbutton.which) && capture({In::PadBtn, b})) {
             p.btn[b] = true;
             gHeld[FE10_ACT_MENU] = true;   /* a captured button never toggles the menu */
             gMenuSingle = true;
@@ -550,7 +598,7 @@ void fe10_input_event(const void* ev) {
         PadState& p = gPads[e->gaxis.which];
         float old = p.axis[a];
         p.axis[a] = v;
-        if (acceptsPad(e->gaxis.which) && gCapAction >= 0 && gCapCol == 1 && std::fabs(v) > 0.6f && std::fabs(old) <= 0.6f) {
+        if (acceptsPad(e->gaxis.which) && listening() && std::fabs(v) > 0.6f && std::fabs(old) <= 0.6f) {
             bool trig = a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
             if (capture({In::PadAxis, a, trig ? 0 : (v > 0 ? 1 : -1)})) return;
         }
@@ -675,7 +723,7 @@ void fe10_input_frame(void) {
         gFrame = sFrame + 1;
         simulate(++sFrame);
         chordTick();
-        if (gCapAction >= 0 && nowMs() - gCapStart > 6000) gCapAction = -1;   /* nothing pressed */
+        if (listening() && nowMs() - gCapStart > 6000) gRebind.cancel();   /* nothing pressed */
     }
     if (gNextUnitReq.exchange(0)) gNextUnitFrame = sFrame;
     if (gBTapReq.exchange(0)) gBTapFrame = sFrame;
@@ -704,7 +752,11 @@ int fe10_input_take_b_tap(void) { return takeStamp(gBTapFrame); }
 uint32_t fe10_input_actions(void) {
     std::lock_guard lk{gMtx};
     uint32_t m = 0;
-    if (gCapAction >= 0) return 0;
+    if (listening()) return 0;
+    if (gCapHeld) {
+        if (inHeld(*gCapHeld)) return 0;
+        gCapHeld.reset();
+    }
     for (int a = 0; a < FE10_ACT_COUNT; a++)
         if (actHeld(a)) m |= 1u << a;
     return m;
@@ -784,7 +836,7 @@ void fe10_input_menu(void) {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-    if (gCapAction >= 0 && nowMs() - gCapStart > 6000) gCapAction = -1;   /* nothing pressed */
+    if (listening() && nowMs() - gCapStart > 6000) gRebind.cancel();   /* nothing pressed */
 
     bool layer = gLayer;
     if (ImGui::Checkbox("Custom bindings (instead of the Aurora defaults)", &layer)) {
@@ -859,18 +911,16 @@ void fe10_input_menu(void) {
                 ImGui::TableNextColumn();
                 ImGui::PushID(col);
                 std::string txt;
-                if (gCapAction == a && gCapCol == col) txt = col ? "Press a controller button..." : "Press a key (Esc: cancel)...";
+                if (listening() && gRebind.action() == a && gRebind.column() == static_cast<Column>(col))
+                    txt = col ? "Press a controller button..." : "Press a key (Esc: cancel)...";
                 else {
                     txt = gBindings.text(a, static_cast<Column>(col));
                     if (txt.empty()) txt = "-";
                     if (col == 1 && gBindings.differs(a)) txt = "* " + txt;
                 }
-                if (ImGui::Button((txt + "###b").c_str(), ImVec2(-FLT_MIN, 0))) {
-                    gCapAction = a;
-                    gCapCol = col;
-                    gCapStart = nowMs();
-                }
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Click, then press the new key");
+                if (ImGui::Button((txt + "###b").c_str(), ImVec2(-FLT_MIN, 0)))
+                    gRebind.choose(a, static_cast<Column>(col));
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Replace this binding or add another");
                 ImGui::PopID();
             }
             ImGui::TableNextColumn();
@@ -885,6 +935,7 @@ void fe10_input_menu(void) {
         }
         ImGui::EndTable();
     }
+    imguiRebindingPopup();
     if (ImGui::Button("Reset all bindings")) {
         applyBindings(gBindings.resetAll());
         loadMenuChord();
@@ -937,6 +988,11 @@ extern "C" int fe10_input_chord_active(void) {
     return gChordLatch ? 1 : 0;
 }
 
+extern "C" void fe10_input_cancel_rebind(void) {
+    std::lock_guard lk{gMtx};
+    gRebind.cancel();
+}
+
 extern "C" void fe10_input_reload(void) {
     std::lock_guard lk{gMtx};
     loadBindings();
@@ -946,7 +1002,8 @@ extern "C" void fe10_input_reload(void) {
 
 namespace {
 std::string bindText(int a, int col) {
-    if (gCapAction == a && gCapCol == col) return col ? "Press a button..." : "Press a key...";
+    if (listening() && gRebind.action() == a && gRebind.column() == static_cast<Column>(col))
+        return col ? "Press a button..." : "Press a key...";
     const std::string t = gBindings.text(a, static_cast<Column>(col));
     return t.empty() ? "-" : t;
 }
@@ -957,6 +1014,40 @@ GRow reloading(GRow r) {
         fe10_input_reload();
     };
     return r;
+}
+
+/* the Bindings page while a rebinding asks a question: it stands in for the list (gMtx held) */
+void rowsRebindingQuestion(GRows& r) {
+    const auto answer = [](const char* label, std::function<void()> act) {
+        return grow_action(label, [act = std::move(act)] {
+            std::lock_guard lk{gMtx};
+            act();
+        });
+    };
+    if (gRebind.step() == Rebinding::Step::Choose) {
+        const int a = gRebind.action(), col = static_cast<int>(gRebind.column());
+        r.push_back(grow_info(std::string(kActs[a].label) + ": " + bindText(a, col)));
+        const auto listen = [](CaptureMode mode) {
+            gRebind.listen(mode);
+            gCapStart = nowMs();
+            fe10_menu_sound("SFX_SYS_SELECT1");
+        };
+        r.push_back(answer("Replace", [listen] { listen(CaptureMode::Replace); }));
+        r.push_back(answer("Add alternative", [listen] { listen(CaptureMode::Add); }));
+    } else {
+        r.push_back(grow_info(gRebind.question(gBindings)));
+        const auto resolve = [](bool take) {
+            commitBindings(gRebind.resolve(gBindings, take));
+            fe10_menu_sound("SFX_SYS_SELECT1");
+        };
+        r.push_back(answer(gRebind.takeLabel(gBindings), [resolve] { resolve(true); }));
+        r.push_back(answer("Keep both", [resolve] { resolve(false); }));
+    }
+    r.push_back(answer("Cancel", [] {
+        gRebind.cancel();
+        fe10_menu_sound("SFX_SYS_CANCEL1");
+    }));
+    r.back().dismiss = true;
 }
 } // namespace
 
@@ -1028,6 +1119,16 @@ void fe10_rows_controls(GRows& r) {
 void fe10_rows_bindings(GRows& r) {
     std::lock_guard lk{gMtx};
     if (gBindCol < 0) gBindCol = gPads.empty() ? 0 : 1;
+    /* the rows change with the rebinding's step: move the selection along once */
+    static Rebinding::Step sDrawn = Rebinding::Step::Idle;
+    const Rebinding::Step step = gRebind.step();
+    const bool moved = step != sDrawn;
+    sDrawn = step;
+    if (step == Rebinding::Step::Choose || step == Rebinding::Step::Conflict) {
+        rowsRebindingQuestion(r);
+        r[1].focus = moved;   /* the first answer */
+        return;
+    }
     const bool own = gBindings.customized();
     if (!gBindings.profile().empty()) {
         r.push_back(grow_action(own ? "Use shared bindings" : "Customize for this controller", [] {
@@ -1047,16 +1148,13 @@ void fe10_rows_bindings(GRows& r) {
         b.label = kActs[a].label;
         b.names = {bindText(a, 0), (gBindings.differs(a) ? "* " : "") + bindText(a, 1)};
         b.cur = gBindCol;
+        b.focus = moved && a == gRebind.action();
         b.set = [a](int v) {
             std::lock_guard lk{gMtx};
-            if (v & 0x10) {
-                gBindCol = v & 1;
-                return;
-            }
             gBindCol = v & 1;
-            gCapAction = a, gCapCol = v & 1, gCapStart = nowMs();
+            if (!(v & 0x10)) gRebind.choose(a, static_cast<Column>(gBindCol));
         };
-        b.help = "Left/Right: keys or controller. Confirm, then press the new key or button (Esc: cancel).";
+        b.help = "Left/Right: keys or controller. Confirm to replace the binding or add an alternative.";
         if (own) b.help += " *: differs from the shared set.";
         r.push_back(b);
     }

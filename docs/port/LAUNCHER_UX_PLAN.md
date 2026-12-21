@@ -22,6 +22,7 @@ its commit.
 | 3.5 Launcher volume slider | Done in the commit after `dba677b` (tests only, no visual or listening check); notes under 3.8 |
 | 4.0 Shared binding model | Done in the commit after `b22024d` (launcher tests only; in-game Controls not checked in play); see [INPUT.md](INPUT.md) |
 | 4.1 One binding model | Done in the commit after `543f342` (launcher tests only, no visual or in-game check); notes under 4.1 |
+| 4.2 Replace or Add alternative, 4.3 Conflict warning | Done in the commit after `f43f336` (launcher tests; in-game logic driven without rendering, no visual check); notes under 4.3 |
 | Everything else | Open |
 
 ## 1. Bugs and data-loss risks
@@ -241,6 +242,14 @@ When the captured input is already bound to another game action, show
 "Already used by Cancel. Swap?" with Swap and Keep both. Files: same as 4.2,
 `port/include/fe10/input_bindings.hpp` (lookup helper).
 
+Done (4.2 and 4.3). Selecting a row asks **Replace** (preselected) or **Add alternative**
+(decided 2026-12-21). `fe10::input::Rebinding` (`bindings.hpp`) holds the steps for the
+launcher, the in-game Button Bindings page and the classic table. In game the question stands in
+for the list (`GRow::focus`, `GRow::dismiss`). **Swap** gives the other action the bindings
+being replaced; when there are none (Add, or an unbound row) the button reads **Move**. The
+input is compared as a single input, so `back` does not conflict with the chord `back+start`.
+An action left without a binding is stored as `none`.
+
 ### 4.4 Launcher Controls tab
 Two columns (Keyboard, Controller), one row per action, per-row Reset, Reset all. The
 device list and "Assign to Port 1" move to the top of the tab. Same capture timeout as in
@@ -299,6 +308,16 @@ hides; `FE10_TRACE_PIPELINES=1` counts match the bar.
 
 ## Verification
 
+- Build on macOS: `build/ci-gfx` is configured; CMake and Ninja come from the main checkout's
+  `build/ui-tools/bin`. `ninja -C build/ci-gfx fe10_gfx fe10_launcher fe10_launcher_tests
+  fe10_launcher_session_tests fe10_mod_install_tests fe10_save_manager_tests`, then run the four
+  test binaries. `fe10_host` also needs `orig/RFEE01` and `build/RFEE01-rev0` in the worktree.
+  Offscreen runs have no ImGui or RmlUi context, so the mod menu ignores input there.
+- Not checked by eye or in play: sections 1–3 apart from the Settings fonts (tab strip at
+  860 px, the "Game files" block and `~/` path, the sliders' look and mouse drag, the Rewind
+  slider in the classic view, the volume by ear and from the keyboard, in-game menus after the
+  2.4 labels); section 4 on the launcher screen, the in-game Button Bindings page and the
+  classic table, including the length of rows with several alternatives.
 - `fe10_launcher_tests` and `fe10_launcher_session_tests` after each section.
 - Visual check in the macOS preview: drive it with `osascript` key codes, capture its window
   with `screencapture -l <window id>` (select the window named "Radiant Dawn", not the file

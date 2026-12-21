@@ -365,7 +365,7 @@ static bool binding_model(const fs::path& dir) {
     CHECK(Bindings::accepts(Column::Controller, west) && !Bindings::accepts(Column::Keyboard, west));
 
     // Capture writes the shared set unless the profile is customized.
-    auto entries = shared.capture(FE10_ACT_UP, Column::Keyboard, keyF);
+    auto entries = shared.capture({FE10_ACT_UP, Column::Keyboard, keyF});
     CHECK(entries.size() == 1 && entries[0].key == "input.key.up" && entries[0].value == "F");
     // An entry customizes the profile; every controller capture then writes its own entries.
     Bindings pad;
@@ -373,19 +373,19 @@ static bool binding_model(const fs::path& dir) {
     CHECK(pad.customized() && pad.differs(FE10_ACT_UP) && !pad.differs(FE10_ACT_DOWN));
     CHECK(pad.text(FE10_ACT_UP, Column::Controller) == "Y / Triangle");
     CHECK(pad.text(FE10_ACT_DOWN, Column::Controller) == shared.text(FE10_ACT_DOWN, Column::Controller));
-    entries = pad.capture(FE10_ACT_DOWN, Column::Controller, west);
+    entries = pad.capture({FE10_ACT_DOWN, Column::Controller, west});
     CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.down" && entries[0].value == "west");
-    entries = pad.capture(FE10_ACT_DOWN, Column::Keyboard, keyF);
+    entries = pad.capture({FE10_ACT_DOWN, Column::Keyboard, keyF});
     CHECK(entries.size() == 1 && entries[0].key == "input.key.down");
 
     Bindings other;
     other.load("pad2");
-    entries = other.capture(FE10_ACT_DOWN, Column::Controller, west);
+    entries = other.capture({FE10_ACT_DOWN, Column::Controller, west});
     CHECK(!other.customized() && entries.size() == 1 && entries[0].key == "input.pad.down");
     Bindings::write(other.customize());
     other.load("pad2");
     CHECK(other.customized() && !other.differs(FE10_ACT_DOWN));
-    CHECK(other.capture(FE10_ACT_DOWN, Column::Controller, west)[0].key == "controller.pad2.down");
+    CHECK(other.capture({FE10_ACT_DOWN, Column::Controller, west})[0].key == "controller.pad2.down");
     Bindings::write(other.useShared());
     other.load("pad2");
     CHECK(!other.customized());
@@ -403,13 +403,54 @@ static bool binding_model(const fs::path& dir) {
     CHECK(entries.size() == 2 && entries[0].key == "controller.pad1.customized" &&
           entries[1].key == "controller.pad1.up" && entries[0].value.empty() && entries[1].value.empty());
 
-    Bindings::write(pad.capture(FE10_ACT_DOWN, Column::Controller, west));
+    Bindings::write(pad.capture({FE10_ACT_DOWN, Column::Controller, west}));
     pad.load("pad1");
     CHECK(pad.differs(FE10_ACT_DOWN) && pad.text(FE10_ACT_DOWN, Column::Controller) == "X / Square");
     Bindings::write(pad.useShared());
     pad.load("pad1");
     CHECK(!pad.customized() && !pad.differs(FE10_ACT_UP));
     CHECK(pad.text(FE10_ACT_UP, Column::Controller) == shared.text(FE10_ACT_UP, Column::Controller));
+
+    // Replace drops the alternatives, Add keeps them; a conflict is another action's same input.
+    std::ofstream(dir / "settings.ini") << "[input]\n";
+    fe10_settings_load();
+    Bindings set;
+    set.load("");
+    const In south{In::PadBtn, SDL_GAMEPAD_BUTTON_SOUTH};
+    const In leftStick{In::PadBtn, SDL_GAMEPAD_BUTTON_LEFT_STICK};
+    CHECK(set.capture({FE10_ACT_UP, Column::Controller, leftStick})[0].value == "leftstick");
+    CHECK(set.capture({FE10_ACT_UP, Column::Controller, leftStick, CaptureMode::Add})[0].value ==
+          "dpup, lefty-, leftstick");
+    CHECK(set.conflicts({FE10_ACT_UP, Column::Controller, leftStick}).empty());
+    CHECK(set.conflicts({FE10_ACT_CONFIRM, Column::Controller, south}).empty());
+    const Change stolen{FE10_ACT_TURBO, Column::Controller, south};
+    CHECK(set.conflicts(stolen) == std::vector<int>{FE10_ACT_CONFIRM});
+    CHECK(set.capture(stolen).size() == 1);
+    // Swap: the other action takes the replaced binding. Move: it only loses the input.
+    entries = set.capture(stolen, true);
+    CHECK(entries.size() == 2 && entries[0].value == "south" && entries[1].key == "input.pad.confirm" &&
+          entries[1].value == "rightshoulder");
+    entries = set.capture({FE10_ACT_TURBO, Column::Controller, south, CaptureMode::Add}, true);
+    CHECK(entries[0].value == "rightshoulder, south" && entries[1].value == "none");
+    // "none" stays unbound, also as a customized entry that would otherwise inherit.
+    Bindings::write({{"input.pad.confirm", "none"}, {"controller.pad3.cancel", "none"}});
+    set.load("pad3");
+    CHECK(set.list(FE10_ACT_CONFIRM, Column::Controller).empty());
+    CHECK(set.list(FE10_ACT_CANCEL, Column::Controller).empty() && set.differs(FE10_ACT_CANCEL));
+
+    Rebinding rebinding;
+    set.load("");
+    rebinding.choose(FE10_ACT_WII_A, Column::Controller);
+    CHECK(rebinding.step() == Rebinding::Step::Choose);
+    rebinding.listen(CaptureMode::Replace);
+    CHECK(rebinding.receive(set, south).size() == 1 && rebinding.step() == Rebinding::Step::Idle);
+    rebinding.choose(FE10_ACT_WII_A, Column::Controller);
+    rebinding.listen(CaptureMode::Replace);
+    CHECK(rebinding.receive(set, {In::PadBtn, SDL_GAMEPAD_BUTTON_NORTH}).empty());
+    CHECK(rebinding.step() == Rebinding::Step::Conflict);
+    CHECK(rebinding.question(set) == "Already used by Wii B.");
+    CHECK(std::string_view(rebinding.takeLabel(set)) == "Swap");
+    CHECK(rebinding.resolve(set, false).size() == 1 && rebinding.step() == Rebinding::Step::Idle);
 
     std::ofstream(dir / "settings.ini") << previous;
     fe10_settings_load();
@@ -457,40 +498,67 @@ static bool controllers(const fs::path& dir) {
     CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);
 
     const auto confirm = "bind-" + std::to_string(FE10_ACT_CONFIRM);
-    // Assigning does not customize the pad: a capture changes the shared set.
+    // A row asks Replace or Add before it listens.
+    auto rebind = [&](const char* mode) {
+        manager.action(confirm);
+        manager.action(mode);
+    };
     manager.action(confirm);
+    CHECK(manager.modal() && !manager.isCapturing() && manager.focusId() == "capture-replace");
+    CHECK(manager.html().find("Add alternative") != std::string::npos);
+    CHECK(!manager.captureButton(psId, SDL_GAMEPAD_BUTTON_WEST));
+    CHECK(manager.back() && !manager.modal());
+
+    // Assigning does not customize the pad: a capture changes the shared set. North is Wii B's.
+    rebind("capture-replace");
+    CHECK(manager.isCapturing());
+    CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_NORTH));
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
+    CHECK(!manager.isCapturing() && manager.focusId() == "conflict-take");
+    CHECK(manager.notice() == "Already used by Wii B.");
+    CHECK(manager.html().find("Swap") != std::string::npos);
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
+    manager.action("conflict-take");
     CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "north");
-    manager.action(confirm);
+    CHECK(padBinding(xboxProfile, FE10_ACT_WII_B) == "south");
+    rebind("capture-replace");
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_SOUTH));
+    manager.action("conflict-take");
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
+    CHECK(padBinding(xboxProfile, FE10_ACT_WII_B) == "north");
+
     CHECK(manager.html().find("Customize for this controller") != std::string::npos);
     manager.action("controller-custom");
     CHECK(manager.html().find("Use shared bindings") != std::string::npos);
-    manager.action(confirm);
-    CHECK(manager.isCapturing());
-    CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_WEST));
+    rebind("capture-replace");
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_WEST));
+    manager.action("conflict-keep");
     fe10_settings_load();
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "west");
+    CHECK(padBinding(psProfile, FE10_ACT_WII_A) == "west");
     CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
     CHECK(manager.html().find("□") != std::string::npos);
 
     CHECK(fs::create_directory(dir / "settings.ini.tmp"));
-    manager.action(confirm);
+    rebind("capture-replace");
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
+    manager.action("conflict-keep");
     CHECK(manager.notice().find("Could not save") != std::string::npos);
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "west");
     fs::remove(dir / "settings.ini.tmp");
-    manager.action(confirm);
+    rebind("capture-replace");
     CHECK(manager.captureAxis(psId, SDL_GAMEPAD_AXIS_RIGHTX, -0.8f));
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-");
+    rebind("capture-add");
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_LEFT_STICK));
+    CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-, leftstick");
 
     manager.action("controller-custom");
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "south");
-    manager.action(confirm);
+    rebind("capture-replace");
     CHECK(SDL_DetachVirtualJoystick(psId));
     CHECK(manager.refresh());
-    CHECK(!manager.isCapturing());
+    CHECK(!manager.isCapturing() && !manager.modal());
     CHECK(manager.status().find("disconnected") != std::string::npos);
     CHECK(manager.footerStatus().empty());
     SDL_CloseGamepad(ps);

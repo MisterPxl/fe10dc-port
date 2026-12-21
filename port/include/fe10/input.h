@@ -67,6 +67,7 @@ int fe10_input_chord_active(void);
 int fe10_input_take_next_unit(void);
 int fe10_input_take_b_tap(void);     /* the mod-menu button pair is held (input.cpp) */
 void fe10_input_reload(void);            /* re-read settings.ini [input] / turbo (game-style menu) */
+void fe10_input_cancel_rebind(void);     /* the mod menu closed: drop a rebinding in progress */
 
 /* ---- mouse pointing (mouse.cpp): map tiles and map menus ---- */
 void fe10_mouse_motion(float x, float y, float winW, float winH);   /* main thread, window points */

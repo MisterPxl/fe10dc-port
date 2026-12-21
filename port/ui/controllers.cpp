@@ -103,7 +103,8 @@ bool Controllers::refresh() {
     devices = std::move(current);
     if (editing && !find(editing)) {
         editing = 0;
-        capturing = lastAction = -1;
+        lastAction = -1;
+        rebinding.cancel();
         message = "Controller disconnected.";
     } else if (isCapturing() && SDL_GetTicks() >= deadline) {
         cancelCapture();
@@ -114,7 +115,8 @@ bool Controllers::refresh() {
 
 void Controllers::open() {
     editing = 0;
-    capturing = lastAction = -1;
+    lastAction = -1;
+    rebinding.cancel();
     message.clear();
     refresh();
 }
@@ -132,17 +134,31 @@ void Controllers::save(SettingEntries entries) {
     bindings.load(bindings.profile());
 }
 
+void Controllers::commit(SettingEntries entries) {
+    entries.push_back({"input.layer", "on"});
+    save(std::move(entries));
+}
+
 void Controllers::finishCapture(const In& in) {
-    if (find(editing)) {
-        SettingEntries entries = bindings.capture(capturing, Column::Controller, in);
-        entries.push_back({"input.layer", "on"});
-        save(std::move(entries));
+    if (!find(editing)) {
+        rebinding.cancel();
+        return;
     }
-    capturing = -1;
+    const SettingEntries entries = rebinding.receive(bindings, in);
+    if (!entries.empty()) commit(entries);
+}
+
+void Controllers::listen(CaptureMode mode) {
+    rebinding.listen(mode);
+    deadline = SDL_GetTicks() + 10000;
+    auto* pad = SDL_GetGamepadFromID(editing);
+    for (int axis = 0; axis < SDL_GAMEPAD_AXIS_COUNT; ++axis)
+        armed[axis] = pad && std::abs(static_cast<int>(
+            SDL_GetGamepadAxis(pad, static_cast<SDL_GamepadAxis>(axis)))) < 9800;
 }
 
 void Controllers::cancelCapture() {
-    capturing = -1;
+    rebinding.cancel();
     message.clear();
 }
 
@@ -195,7 +211,15 @@ std::string Controllers::bindingLabel(const Device& device, int action) const {
 
 std::string Controllers::html() const {
     if (const auto* device = find(editing)) {
-        if (isCapturing()) return "<p>Current binding · " + EncodeRml(bindingLabel(*device, capturing)) + "</p>";
+        if (modal()) {
+            std::string html = "<p>" + EncodeRml(kActs[rebinding.action()].label) + " · " +
+                               EncodeRml(bindingLabel(*device, rebinding.action())) + "</p>";
+            if (rebinding.step() == Rebinding::Step::Choose)
+                html += row("capture-replace", "Replace") + row("capture-add", "Add alternative");
+            else if (rebinding.step() == Rebinding::Step::Conflict)
+                html += row("conflict-take", rebinding.takeLabel(bindings)) + row("conflict-keep", "Keep both");
+            return html;
+        }
         const auto* active = assigned();
         std::string html = "<p>" + EncodeRml(device->name) + (bindings.customized()
             ? " · Own bindings (* differs from shared)" : " · Shared bindings") + "</p>";
@@ -219,17 +243,25 @@ std::string Controllers::html() const {
 }
 
 std::string Controllers::notice() const {
-    if (isCapturing()) {
+    const std::string action = modal() ? kActs[rebinding.action()].label : "";
+    switch (rebinding.step()) {
+    case Rebinding::Step::Choose: return "Replace the binding of " + action + ", or add an alternative?";
+    case Rebinding::Step::Conflict: return rebinding.question(bindings);
+    case Rebinding::Step::Listen: {
         const auto* device = find(editing);
         return "Press a button, move a stick or pull a trigger on " +
                (device ? device->name : std::string("the selected controller")) +
-               " to bind " + kActs[capturing].label +
+               (rebinding.mode() == CaptureMode::Add ? " to add to " : " to bind ") + action +
                (bindings.customized() ? " for this controller." : " in the shared bindings.");
+    }
+    case Rebinding::Step::Idle: break;
     }
     return message.empty() ? status() : status() + " · " + message;
 }
 
 std::string Controllers::focusId() const {
+    if (rebinding.step() == Rebinding::Step::Choose) return "capture-replace";
+    if (rebinding.step() == Rebinding::Step::Conflict) return "conflict-take";
     return lastAction >= 0 ? "bind-" + std::to_string(lastAction) : "";
 }
 
@@ -247,18 +279,20 @@ void Controllers::action(const std::string& id) {
         } else if (id == "controller-custom") {
             save(bindings.customized() ? bindings.useShared() : bindings.customize());
         } else if (id.starts_with("bind-")) {
-            capturing = lastAction = std::stoi(id.substr(5));
-            deadline = SDL_GetTicks() + 10000;
-            auto* pad = SDL_GetGamepadFromID(editing);
-            for (int axis = 0; axis < SDL_GAMEPAD_AXIS_COUNT; ++axis)
-                armed[axis] = pad && std::abs(static_cast<int>(
-                    SDL_GetGamepadAxis(pad, static_cast<SDL_GamepadAxis>(axis)))) < 9800;
+            lastAction = std::stoi(id.substr(5));
+            rebinding.choose(lastAction, Column::Controller);
+        } else if (id == "capture-replace") {
+            listen(CaptureMode::Replace);
+        } else if (id == "capture-add") {
+            listen(CaptureMode::Add);
+        } else if (id.starts_with("conflict-")) {
+            commit(rebinding.resolve(bindings, id == "conflict-take"));
         }
     }
 }
 
 bool Controllers::back() {
-    if (isCapturing()) cancelCapture();
+    if (modal()) cancelCapture();
     else if (editing) open();
     else return false;
     return true;
