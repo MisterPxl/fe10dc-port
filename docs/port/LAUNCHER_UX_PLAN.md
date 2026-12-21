@@ -18,7 +18,7 @@ its commit.
 | 2.1–2.3 Home order, Settings tabs, save model per screen | Done, `5e37de2` (tests only, no visual check) |
 | 2.4 Launcher and in-game labels | Done in the commit after `5e37de2`; mapping below |
 | 3.1–3.4, 3.6, 3.7 Copy and layout fixes | Done (tests only, no visual check); notes under section 3 |
-| 3.5 Launcher music slider | Open, waits for 3.8 |
+| 3.5 Launcher music slider | Open, waits for 3.8; 3.8, 3.5 and 4.0 have a [handoff](LAUNCHER_UX_HANDOFF.md) |
 | 4.0 Shared binding model | Decided 2026-12-21, open |
 | Everything else | Open |
 
