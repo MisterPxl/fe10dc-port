@@ -25,19 +25,39 @@ sides in the game.
 Campaign Studio: crossing, battle, goal, The Beacon, a moved ford, a defeat. The other map tests also pass there: first macOS and Rev 0 runs of M4.2b and M4.2c.
 **Decided 2026-12-21 (user):** the map is to be edited in the engine's own 3D view, with the tools as pointer modes and real models
 ([M4.2e](EDITOR_PLAN.md#m42e-editing-in-the-3d-view)). The grid stays as a secondary view.
-**Next:** `--ford` on Windows x64 and the chapter built by a person (closes M4.2d), then the M4.2e spike: can the running host reload a
-rebuilt map in place? Campaign Studio still opens only format 1.
+**M4.2d stays open** (`[~]`): the user has no Windows machine for now (2026-12-21). Two checks wait for it: `--ford` on Windows x64,
+Rev 1, and the chapter built by a person with the tools. Neither blocks M4.2e, which can start on macOS.
+
+## Next session (from 2026-12-21)
+
+Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` (tools in `build/ui-tools/bin`, not on PATH).
+Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
+into `feature/editor`. That is expected; keep working on `feature/editor`.
+
+1. **M4.2e spike, yes or no:** can the running `fe10_host` reload a rebuilt `map.cmp` (and the placements) in place, without
+   a new process? Start from `port/editor/host.cpp` (VFS buffers installed during DVD init) and the map load path the game
+   uses between chapters (2b found it: [maps_events.md](../formats/maps_events.md#44-how-chapters-follow-each-other)).
+   Measure the reload time against a restart (the `--ford` test restarts in about 30 s per project). Write the answer in
+   [EDITOR_PLAN.md](EDITOR_PLAN.md#m42e-editing-in-the-3d-view). If no, ask the user before going on.
+2. Then, in the plan's order: edit mode in the host (map, units and scenery standing still, no script), free camera,
+   view and projection matrices in the channel (`port/editor/channel.hpp`, bump `protocol`), picking.
+3. Whenever Windows is available: `--ford` there and the chapter built by hand; then mark M4.2d done in ROADMAP.md and
+   PHASE4_NEXT.md.
+
+Known on the way: `fe10data_dump` does not link in `build/ci-gfx` (`_fe10_bm_heap_reset` undefined), outside Phase 4;
+`fe10_editor_tests` and `fe10_editor_ui_tests` must run from `sdk/campaigns/river-post` (use `ctest`).
+
 To open the launcher, start `fe10_host.exe` from its own folder: from the root of the checkout it finds `orig/RFEE01` and goes straight to the game.
 Campaign saves may stop being readable on a Wii, in their own profile only (decided 2026-12-19).
 Still open for the user (PHASE4_NEXT.md, section 4): who tests on macOS. `script_checks/chapter.py` writes a whole event script from nothing, for any check.
 Read `AGENTS.md` first. [EDITOR.md](EDITOR.md) explains the editor, [maps_events.md](../formats/maps_events.md) the map
 format, [graphics.md](../formats/graphics.md) the models.
 
-## Where things are
+## Where things are (Windows worktree, 2026-12-20)
 
 - Branch `feature/editor`, in its own git worktree beside the main checkout (which stays on `feature/modding`
   and has uncommitted work of the user: leave it alone).
-- Steps 0 to 3 are committed (`13a9ab3e`), then `feature/modding` (`a2b1d930`, the split launcher) is merged in. Local only, not pushed.
+- Steps 0 to 3 are committed (`13a9ab3e`), then `feature/modding` (`a2b1d930`, the split launcher) is merged in. Pushed since.
 - Still to do by hand: play The River Post, then a new project, in the editor window on Windows.
 
 Local set-up of that worktree, to know before cleaning anything:
