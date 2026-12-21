@@ -126,6 +126,7 @@ private:
     static Screen screenFor(Action action);
     void openScreen(Screen next);
     void renderScreen(const std::string& keep = {});
+    void showColumn(); // Which binding column the focused row highlights.
     ScreenView view();
     ScreenView setupView();
     ScreenView foldersView() const;
@@ -157,6 +158,7 @@ private:
     void button(const aurora::input::InputEvent::ButtonChanged& button, SDL_JoystickID id);
     void axis(const aurora::input::InputEvent::AxisChanged& axis, SDL_JoystickID id);
     void pointer(const aurora::input::InputEvent& event);
+    bool captureMouse(const aurora::input::InputEvent& event);
     bool capturing() const { return screen == Screen::Controllers && controllers.isCapturing(); }
     void ProcessEvent(Rml::Event& event) override;
 
@@ -182,8 +184,8 @@ private:
 
     // General precedes the game settings in the tab strip. Keep the indices into
     // the shared game options unchanged for both RmlUi documents.
-    const int controlsPage = int(pages.size());
-    const int generalPage = controlsPage + 1;
+    const int controlsPage = pageIndex("Controls"); // Also holds the row that opens the bindings.
+    const int generalPage = int(pages.size());
     int page = -1; // The open Settings tab.
     SettingsDraft draft;
     bool direct = false;
@@ -201,6 +203,7 @@ private:
     Diagnostics diagnostics;
 
     aurora::input::LayerId layer;
+    SDL_Scancode capturedKey = SDL_SCANCODE_UNKNOWN; // Its repeats must not move the focus.
     SDL_JoystickID shortcutPad = 0, stickPad = 0;
     bool shortcutMouse = false, stickHeld = false;
 #ifdef __APPLE__

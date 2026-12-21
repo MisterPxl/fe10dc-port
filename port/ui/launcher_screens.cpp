@@ -113,9 +113,9 @@ Launcher::ScreenView Launcher::view() {
         return {"Saves", "Changes apply immediately. Review the destination before replacing a save.", notice,
                 saves.html() + (saves.browsing() ? cloudRow() : "")};
     case Screen::Controllers:
-        return {"Controllers", "Changes apply immediately. Select a controller or assign buttons for Port 1.",
+        return {"Controllers", "Changes apply immediately. Left and Right pick the keyboard or controller binding.",
                 controllers.notice(),
-                controllers.html(), false, controllers.modal()};
+                controllers.html(), controllers.confirming(), controllers.modal()};
     case Screen::Diagnostics:
         return {"Diagnostics", diagnostics.paged() ? "Use Left and Right to turn pages. Review the report before exporting."
                                                    : "Review the report before exporting.",
@@ -146,6 +146,7 @@ void Launcher::renderScreen(const std::string& keep) {
     screenHelp = shown.help;
     get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(shown.notice));
     body->SetInnerRML(shown.content);
+    showColumn();
     Rml::ElementList items;
     // Query in document order so nested import actions precede Export all.
     body->QuerySelectorAll(items, ".manager-button");
@@ -162,6 +163,11 @@ void Launcher::renderScreen(const std::string& keep) {
     else focus(visible.initialIndex(keep));
 }
 
+void Launcher::showColumn() {
+    get("manager-content")->SetClass("pad-column", screen == Screen::Controllers &&
+                                     controllers.column() == fe10::input::Column::Controller);
+}
+
 void Launcher::manage(const std::string& id) {
     switch (screen) {
     case Screen::Recovery: manageRecovery(id); return;
@@ -174,7 +180,7 @@ void Launcher::manage(const std::string& id) {
     case Screen::Appearance: manageAppearance(id); return;
     case Screen::Controllers:
         controllers.action(id);
-        renderScreen(controllers.modal() || id.starts_with("conflict-") ? controllers.focusId() : id);
+        renderScreen(controllers.focusId());
         return;
     case Screen::Saves:
         if (id == cloudId) toggleCloud();

@@ -74,25 +74,31 @@ below for device-specific bindings and on-screen prompts.
 
 ## Desktop controller setup
 
-The RmlUi launcher's **Settings → Controls → Controllers and bindings** screen shows the gamepad assigned to Port 1. Automatic
-assignment uses the first connected SDL gamepad. Open a device and choose **Assign to Port 1**
-to keep that choice across sessions. An explicitly assigned pad can disconnect and reconnect
-without assigning a different pad in its place. Keyboard and mouse remain available.
+The RmlUi launcher's **Settings → Controls** tab holds the input options of the in-game
+Controls page (custom bindings, mouse pointing, cursor follows mouse, gauntlet pointer,
+direction layout, Nintendo labels), saved with the other tabs. Its **Controllers and bindings**
+row opens a screen whose changes apply at once. The controllers are listed first: automatic
+assignment uses the first connected SDL gamepad, and **Assign to Port 1** keeps the shown one
+across sessions. An explicitly assigned pad can disconnect and reconnect without a different
+pad taking its place.
 
-Open a device, select a game action, choose **Replace** or **Add alternative**, then press a
-button, move a stick or pull a trigger on that device. Esc or **Cancel** cancels capture, which
-expires after ten seconds. If another action already uses the input, **Swap** gives that action
-the bindings being replaced (**Move** when nothing is replaced: it only loses the input), and
-**Keep both** leaves it alone. A change goes to the shared controller set, which every
-controller follows. **Customize
-for this controller** gives the device its own bindings: later changes apply to it only, the
-other actions keep following the shared set, and rows that differ are marked `*`. **Use shared
-bindings** returns the device to the shared set, including alternatives and chords. The
-launcher's
-navigation has its own controls, and its prompts follow the most recently used controller or
-keyboard and mouse. SDL supplies the physical button labels, with PlayStation shapes and
-Switch or Xbox lettering. The existing `input.pad_labels` setting also governs Nintendo
-face-button orientation in the launcher.
+Below, each game action has a keyboard and mouse binding and a controller binding. Left and
+Right pick the column; without a controller only the keyboard column is shown. Selecting a row
+offers **Replace**, **Add alternative** and **Reset to default**, then listens for a key, mouse
+button or wheel step (keyboard column) or for a button, stick or trigger on the shown
+controller. Esc or **Cancel** stops listening (also the East button while listening for a key),
+and it stops by itself after eight seconds. If another action already uses the input, **Swap**
+gives that action the bindings being replaced (**Move** when nothing is replaced: it only loses
+the input), and **Keep both** leaves it alone. Controller changes go to the shared set, which
+every controller follows. **Customize for this controller** gives the device its own bindings:
+later changes apply to it only, the other actions keep following the shared set, and rows that
+differ are marked `*`. **Use shared bindings** returns the device to the shared set, including
+alternatives and chords. **Reset all bindings** asks first, then restores every default.
+
+The launcher's navigation has its own controls, and its prompts follow the most recently used
+controller or keyboard and mouse. SDL supplies the physical button labels, with PlayStation
+shapes and Switch or Xbox lettering. The existing `input.pad_labels` setting also governs
+Nintendo face-button orientation in the launcher.
 
 The desktop game reads the selection from `[input] port1` in `settings.ini`. A blank selection
 uses automatic assignment. Entries under `[controller]` are keyed by SDL GUID and serial
@@ -101,8 +107,8 @@ nor a path shares a profile with devices reporting the same GUID. A changed path
 controller without a serial number can require a new assignment. A missing or empty
 per-device entry inherits `[input] pad.<action>`. A device is customized when
 `[controller] <profile>.customized = on` or it has an entry of its own, so entries written by
-earlier builds still apply. Assigning a specific device or recording a
-binding enables the port's **Custom bindings** input layer.
+earlier builds still apply. Recording a binding turns the port's **Custom bindings** input
+layer on if it was off, and says so; assigning a controller does not.
 
 On 2026-12-14, the launcher tests passed on macOS ARM64 with SDL virtual Xbox,
 PlayStation and Switch controllers. They cover glyph selection, assignment, reconnection,
@@ -120,7 +126,9 @@ the sideways remote (Aurora's defaults map the arrow keys onto the remote's own 
 game reads rotated) and the bindings belong in settings.ini next to the other switches.
 
 - Actions (`FE10_ACT_*`, fe10/input.h): up/down/left/right (screen), confirm (Wii 2), cancel
-  (Wii 1), Wii A, Wii B, +, -, Home, turbo, menu, texture flip, fullscreen.
+  (Wii 1), Wii A, Wii B, +, -, Home, turbo, menu, texture flip, fullscreen. The screens call
+  the first two "Confirm" and "Cancel", with the Wii button as a hint; the others keep their Wii
+  names until their roles are checked in play.
 - `settings.ini [input]`: `key.<action>` (SDL scancode names, `Mouse Left/Right/Middle`,
   `Wheel Up/Down`), `pad.<action>` (`south east west north back guide start leftstick rightstick
   leftshoulder rightshoulder dpup dpdown dpleft dpright misc1 paddle1-4 touchpad`, axes
@@ -157,7 +165,7 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   channel 0; `fe10_PADRead` reports no GameCube pads (Aurora would present every controller as
   one too). `fe10_WPADProbe` reports a connected remote.
 - Rebinding: page "Controls" → "Button Bindings" (or the classic table), pick a cell, choose
-  Replace or Add alternative, press the new key/button (Esc cancels, 6 s timeout), then Swap /
+  Replace or Add alternative, press the new key/button (Esc cancels, 8 s timeout), then Swap /
   Move or Keep both if another action uses it. "Default" resets a row in the classic table.
 - Binding model (2026-12-21, `fe10::input::Bindings`, `port/include/fe10/bindings.hpp`,
   `port/rvl-extra/bindings.cpp`): the launcher's Controllers screen and the game's Controls

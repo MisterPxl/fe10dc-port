@@ -58,6 +58,13 @@ public:
         }
     }
 
+    // Panels write some keys themselves (input.layer): read again what has no pending change.
+    void refresh() {
+        for (int p = 0; p < (int)values.size(); ++p)
+            for (int r = 0; r < (int)values[p].size(); ++r)
+                if (!changed(p, r)) values[p][r] = read(pages[p].options[r]);
+    }
+
     const char* label(int page, int row) const {
         int index = values[page][row].current;
         return index < 0 ? "Custom" : pages[page].options[row].choices[index].label.c_str();

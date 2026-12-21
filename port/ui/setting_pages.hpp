@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fe10::ui {
@@ -60,6 +61,20 @@ inline const std::vector<Page> pages = {
                 percentChoices(), 100}),
         {"audio.mute", "Mute audio", "Silence the game while keeping your master volume setting.",
          {{"off", "Off"}, {"on", "On"}}},
+    }},
+    {"Controls", {
+        {"input.layer", "Custom bindings", "Use your bindings in game. Off keeps the default mapping.",
+         {{"on", "On"}, {"off", "Off"}}},
+        {"input.mouse", "Mouse points at tiles and menus", "Left click moves the cursor under the mouse and confirms.",
+         {{"on", "On"}, {"off", "Off"}}},
+        {"input.mouse_hover", "Cursor follows the mouse", "The map cursor and menu hand follow without clicking.",
+         {{"on", "On"}, {"off", "Off"}}},
+        {"input.pointer", "Gauntlet mouse pointer", "Use the game's gauntlet as the mouse pointer.",
+         {{"gauntlet", "On"}, {"system", "Off"}}},
+        {"input.dpad", "Directions", "How screen directions map onto the Wii Remote's D-pad.",
+         {{"sideways", "Sideways"}, {"upright", "Upright"}}},
+        {"input.pad_labels", "Nintendo controllers", "By label: A confirms, as printed. By position: the bottom button.",
+         {{"label", "By label"}, {"position", "By position"}}},
     }},
     {"Gameplay", {
         {"battle.anims", "Battle animations", "Map only shows short map animations. Off shows the result.",
@@ -129,5 +144,11 @@ inline const std::vector<Page> pages = {
          {{"hd", "HD"}, {"original", "Original"}}},
     }},
 };
+
+inline int pageIndex(std::string_view title) {
+    for (int i = 0; i < (int)pages.size(); ++i)
+        if (title == pages[i].title) return i;
+    return -1;
+}
 
 } // namespace fe10::ui

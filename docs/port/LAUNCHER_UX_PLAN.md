@@ -23,6 +23,7 @@ its commit.
 | 4.0 Shared binding model | Done in the commit after `b22024d` (launcher tests only; in-game Controls not checked in play); see [INPUT.md](INPUT.md) |
 | 4.1 One binding model | Done in the commit after `543f342` (launcher tests only, no visual or in-game check); notes under 4.1 |
 | 4.2 Replace or Add alternative, 4.3 Conflict warning | Done in the commit after `f43f336` (launcher tests; in-game logic driven without rendering, no visual check); notes under 4.3 |
+| 4.4 Controls tab, 4.5 Action names, 4.6 Keyboard users | Done in the commit after `3a4947c` (launcher tests only, no visual or in-game check); notes under 4.6 |
 | Everything else | Open |
 
 ## 1. Bugs and data-loss risks
@@ -268,6 +269,13 @@ checked in play. Files: `port/include/fe10/input_bindings.hpp` (labels and hints
 ### 4.6 Keyboard and mouse users
 With no controller connected, the Controls tab still shows the keyboard column instead of
 an empty list.
+
+Done (4.4 to 4.6). The Controls tab holds the six input toggles, staged and saved like the
+other tabs, and the **Controllers and bindings** row. The two-column list is the screen that row
+opens, not the tab itself, so that its changes keep applying at once (2.3). Row Reset is the
+third choice of the Replace / Add menu rather than a button in the row; Reset all asks first.
+Recording a binding while custom bindings are off turns them on and says so. The launcher now
+captures keys, mouse buttons and the wheel. Only Confirm and Cancel were renamed (4.5).
 
 ## 5. Accessibility
 

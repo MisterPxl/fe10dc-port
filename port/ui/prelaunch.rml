@@ -36,7 +36,6 @@ ${FE10_THEME}
             <div id="columns">
                 <div id="rows"></div>
                 <div id="general" class="hidden"></div>
-                <div id="controls" class="hidden"></div>
                 <div id="help">
                     <div id="hint-title"></div>
                     <div id="hint" class="context-help"></div>

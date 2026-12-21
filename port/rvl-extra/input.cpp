@@ -117,7 +117,7 @@ bool gByLabel = true;   /* input.pad_labels = label | position */
 float gTurboFactor = 3.f;
 bool gTurboToggleMode;
 Rebinding gRebind;                            /* fe10/bindings.hpp: choose, listen, conflict */
-uint64_t gCapStart;                           /* listening since (6 s timeout) */
+uint64_t gCapStart;                           /* listening since (kCaptureTimeoutMs) */
 std::optional<In> gCapHeld;                   /* input that ended listening: no action until it is up */
 bool listening() { return gRebind.step() == Rebinding::Step::Listen; }
 bool gCapSwallow[SDL_GAMEPAD_BUTTON_COUNT];   /* captured pad buttons: keep their release from ImGui */
@@ -723,7 +723,7 @@ void fe10_input_frame(void) {
         gFrame = sFrame + 1;
         simulate(++sFrame);
         chordTick();
-        if (listening() && nowMs() - gCapStart > 6000) gRebind.cancel();   /* nothing pressed */
+        if (listening() && nowMs() - gCapStart > kCaptureTimeoutMs) gRebind.cancel();   /* nothing pressed */
     }
     if (gNextUnitReq.exchange(0)) gNextUnitFrame = sFrame;
     if (gBTapReq.exchange(0)) gBTapFrame = sFrame;
@@ -836,7 +836,7 @@ void fe10_input_menu(void) {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-    if (listening() && nowMs() - gCapStart > 6000) gRebind.cancel();   /* nothing pressed */
+    if (listening() && nowMs() - gCapStart > kCaptureTimeoutMs) gRebind.cancel();   /* nothing pressed */
 
     bool layer = gLayer;
     if (ImGui::Checkbox("Custom bindings (instead of the Aurora defaults)", &layer)) {
@@ -1154,7 +1154,8 @@ void fe10_rows_bindings(GRows& r) {
             gBindCol = v & 1;
             if (!(v & 0x10)) gRebind.choose(a, static_cast<Column>(gBindCol));
         };
-        b.help = "Left/Right: keys or controller. Confirm to replace the binding or add an alternative.";
+        b.help = *kActs[a].hint ? std::string(kActs[a].hint) + ". " : std::string{};
+        b.help += "Left/Right: keys or controller. Confirm to replace the binding or add an alternative.";
         if (own) b.help += " *: differs from the shared set.";
         r.push_back(b);
     }

@@ -23,10 +23,17 @@ void Launcher::input(const InputEvent& event) {
 
 void Launcher::key(const InputEvent::KeyChanged& key) {
     if (!key.pressed) return;
+    if (key.repeat && key.scancode == capturedKey) return;
+    if (!key.repeat) capturedKey = SDL_SCANCODE_UNKNOWN;
     shortcutPad = 0;
     shortcutMouse = false;
     if (capturing()) {
-        if (key.scancode == SDL_SCANCODE_ESCAPE && !key.repeat) back();
+        if (key.repeat) return;
+        if (key.scancode == SDL_SCANCODE_ESCAPE) back();
+        else if (controllers.captureKey(key.scancode)) {
+            capturedKey = key.scancode;
+            renderScreen(controllers.focusId());
+        }
         return;
     }
     switch (key.scancode) {
@@ -53,12 +60,18 @@ void Launcher::key(const InputEvent::KeyChanged& key) {
 void Launcher::button(const InputEvent::ButtonChanged& button, SDL_JoystickID id) {
     if (!button.pressed) return;
     if (id) shortcutPad = id;
+    auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
+    const auto pressed = fe10::input::bindingButton(pad, button.button, fe10::input::padByLabel());
     if (capturing()) {
-        if (controllers.captureButton(id, button.button)) renderScreen(controllers.focusId());
+        // A keyboard capture has nothing to hear from a pad, so Cancel stays available on it.
+        if (controllers.capturingKeys()) {
+            if (pressed == SDL_GAMEPAD_BUTTON_EAST) back();
+        } else if (controllers.captureButton(id, button.button)) {
+            renderScreen(controllers.focusId());
+        }
         return;
     }
-    auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
-    switch (fe10::input::bindingButton(pad, button.button, fe10::input::padByLabel())) {
+    switch (pressed) {
     case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(visible.index() - 1); break;
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(visible.index() + 1); break;
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: adjust(-1); break;
@@ -93,6 +106,7 @@ void Launcher::axis(const InputEvent::AxisChanged& axis, SDL_JoystickID id) {
 // Pointer events, text and cancellations go on to the document.
 void Launcher::pointer(const InputEvent& event) {
     if (event.payload.is<InputEvent::Cancelled>()) stickHeld = false;
+    if (capturing() && controllers.capturingKeys() && captureMouse(event)) return;
     if (const auto* pointer = event.payload.get_if<InputEvent::PointerChanged>();
         pointer && pointer->phase == InputEvent::PointerChanged::Phase::Down &&
         event.source.kind == InputSource::Kind::Mouse) {
@@ -121,6 +135,24 @@ void Launcher::pointer(const InputEvent& event) {
     }
 #endif
     aurora::rmlui::process_input(event);
+}
+
+// A mouse button or the wheel as a binding. A click on Cancel stays a click.
+bool Launcher::captureMouse(const InputEvent& event) {
+    if (event.source.kind != InputSource::Kind::Mouse) return false;
+    if (const auto* scroll = event.payload.get_if<InputEvent::Scroll>()) {
+        if (scroll->delta.y == 0 || !controllers.captureWheel(scroll->delta.y < 0 ? 1 : -1)) return false;
+    } else {
+        const auto* pointer = event.payload.get_if<InputEvent::PointerChanged>();
+        if (!pointer || pointer->phase != InputEvent::PointerChanged::Phase::Down) return false;
+        auto* hovered = get("manager")->GetContext()->GetHoverElement();
+        if (closestElement(hovered, get("manager"),
+                           [](const Rml::Element& element) { return element.GetId() == "manager-back"; }))
+            return false;
+        if (!controllers.captureMouse(pointer->button)) return false;
+    }
+    renderScreen(controllers.focusId());
+    return true;
 }
 
 void Launcher::ProcessEvent(Rml::Event& event) {
@@ -159,12 +191,24 @@ void Launcher::ProcessEvent(Rml::Event& event) {
     const int index = visible.indexOf(current);
     if (index < 0) return;
     if (index != visible.index()) focus(index);
+    // A click on a binding cell picks its column before the row opens.
+    if (click && screen == Screen::Controllers && current->IsClassSet("binding-row"))
+        if (const int side = adjustmentDirection(*current)) adjust(side);
     if (click) activate(adjustmentDirection(*current, 1));
 }
 
 void Launcher::adjust(int direction) {
     if (screen == Screen::Diagnostics) {
         if (diagnostics.turnPage(direction)) renderScreen();
+        return;
+    }
+    if (screen == Screen::Controllers) {
+        using fe10::input::Column;
+        if (!controllers.modal() && visible.current().element->IsClassSet("binding-row") &&
+            controllers.setColumn(direction < 0 ? Column::Keyboard : Column::Controller)) {
+            showColumn();
+            audio.play(LauncherSound::Move);
+        }
         return;
     }
     if (visible.current().action == Action::Direct) {

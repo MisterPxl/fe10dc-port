@@ -291,7 +291,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
     const std::array toolTitles{"Diagnostics", "Controllers", "Appearance"};
     const std::array toolTabs{"general-tab", "controls-tab", "general-tab"};
     size_t toolIndex = 0;
-    int homeStep = 0, discardStep = 0;
+    int homeStep = 0, discardStep = 0, bindStep = 0;
     auto press = [&](SDL_Scancode scancode) {
         inject({.source = keyboard, .payload = InputEvent::KeyChanged{.scancode = scancode, .pressed = true}});
         inject({.source = keyboard, .payload = InputEvent::KeyChanged{.scancode = scancode, .pressed = false}});
@@ -352,7 +352,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 const int tabCount = element("tabs").GetNumChildren();
                 for (int i = 0; i < tabCount; ++i) {
                     press(SDL_SCANCODE_TAB);
-                    require(visible("general") || visible("controls") || visible("row0"), "A Settings tab was empty.");
+                    require(visible("general") || visible("row0"), "A Settings tab was empty.");
                 }
                 require(element("general-tab").IsClassSet("active"), "Tab did not cycle back to General.");
                 click("direct");
@@ -376,13 +376,61 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 press(SDL_SCANCODE_RIGHT);
                 require(element("value0").GetInnerRML() == pendingVolume, "Right did not move the volume slider back.");
                 click("controls-tab");
-                require(visible("controls") && !visible("rows") && !visible("reset"), "Controls tab did not open.");
+                require(visible("controllers") && visible("row0") && visible("reset"),
+                        "The Controls tab lacks its bindings row or its options.");
                 click(toolTabs[toolIndex]);
                 element(tools[toolIndex]).Click();
                 break;
             case 3:
                 require(visible("manager") && !visible("preferences") &&
                         contains("manager-title", toolTitles[toolIndex]), tools[toolIndex]);
+                // Rebinding through the launcher's own input: keyboard column, Replace, Add, cancel.
+                if (std::string_view(tools[toolIndex]) == "controllers" && bindStep < 9) {
+                    const auto keys = [](const char* key) { return std::string(fe10_setting(key, "")); };
+                    switch (bindStep++) {
+                    case 0:
+                        element("bind-4").Focus();
+                        element("bind-4").Click();
+                        break;
+                    case 1:
+                        // A real controller may be connected: go to the keyboard column and ask again.
+                        press(SDL_SCANCODE_ESCAPE);
+                        break;
+                    case 2:
+                        press(SDL_SCANCODE_LEFT);
+                        press(SDL_SCANCODE_RETURN);
+                        break;
+                    case 3:
+                        require(visible("capture-replace") && contains("manager-content", "Keyboard"),
+                                "The row did not ask Replace or Add.");
+                        element("capture-replace").Click();
+                        break;
+                    case 4:
+                        require(contains("manager-notice", "Press a key"), "Replace did not listen for a key.");
+                        press(SDL_SCANCODE_F);
+                        require(keys("input.key.confirm") == "F", "The key was not bound.");
+                        element("bind-5").Click();
+                        break;
+                    case 5:
+                        element("capture-add").Click();
+                        break;
+                    case 6:
+                        inject({.source = create_source(InputSource::Kind::Mouse, "Launcher test wheel"),
+                                .payload = InputEvent::Scroll{.delta = {0.f, -1.f}}});
+                        require(keys("input.key.cancel") == "Escape, Backspace, Mouse Right, Wheel Up",
+                                "The wheel was not added to Cancel.");
+                        element("bind-5").Click();
+                        break;
+                    case 7:
+                        press(SDL_SCANCODE_ESCAPE);
+                        break;
+                    case 8:
+                        require(visible("manager") && visible("bind-5"), "Escape did not close the question.");
+                        break;
+                    }
+                    step = 3;
+                    break;
+                }
                 inject({.source = keyboard, .payload = InputEvent::KeyChanged{
                     .scancode = SDL_SCANCODE_ESCAPE, .pressed = true}});
                 inject({.source = keyboard, .payload = InputEvent::KeyChanged{

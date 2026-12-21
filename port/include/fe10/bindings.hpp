@@ -15,6 +15,9 @@ struct SettingEntry {
 };
 using SettingEntries = std::vector<SettingEntry>;
 
+// How long a screen listens for an input before it gives up.
+inline constexpr uint64_t kCaptureTimeoutMs = 8000;
+
 // Replace the action's bindings with the captured input, or add it as an alternative.
 enum class CaptureMode : int { Replace, Add };
 
@@ -92,7 +95,7 @@ public:
     SettingEntries resolve(const Bindings& bindings, bool takeFromOthers);
     void cancel() { step_ = Step::Idle; }
 
-    // Conflict step: "Already used by Cancel (Wii 1)."
+    // Conflict step: "Already used by Cancel."
     std::string question(const Bindings& bindings) const;
     // "Swap" when the other action gets the replaced bindings, else "Move".
     const char* takeLabel(const Bindings& bindings) const;

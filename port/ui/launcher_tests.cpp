@@ -460,6 +460,52 @@ static bool binding_model(const fs::path& dir) {
 static bool controllers(const fs::path& dir) {
     using namespace fe10::input;
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    {
+        // Without a controller, the keyboard column is there and takes keys, buttons and the wheel.
+        Controllers alone;
+        alone.open();
+        CHECK(alone.html().find("cell-key") != std::string::npos);
+        CHECK(alone.html().find("cell-pad") == std::string::npos);
+        CHECK(!alone.setColumn(Column::Controller) && alone.column() == Column::Keyboard);
+        const auto row = "bind-" + std::to_string(FE10_ACT_CONFIRM);
+        const auto keys = [] {
+            return std::string(fe10_setting("input.key.confirm", kActs[FE10_ACT_CONFIRM].defKeys));
+        };
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(alone.capturingKeys() && alone.captureWheel(-1));
+        CHECK(!alone.isCapturing() && keys() == "Wheel Down");
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(alone.captureKey(SDL_SCANCODE_F) && keys() == "F");
+        alone.action(row);
+        alone.action("capture-add");
+        CHECK(alone.captureMouse(SDL_BUTTON_MIDDLE) && keys() == "F, Mouse Middle");
+        CHECK(!alone.captureKey(SDL_SCANCODE_G));
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(!alone.captureKey(SDL_SCANCODE_COMMA) && alone.isCapturing());
+        CHECK(alone.back() && !alone.modal() && keys() == "F, Mouse Middle");
+        alone.action(row);
+        alone.action("capture-reset");
+        CHECK(!alone.modal() && keys() == "Space, Return, Mouse Left");
+
+        // Reset all asks first, and recording a binding turns custom bindings back on.
+        fe10_setting_set("input.layer", "off");
+        alone.open();
+        CHECK(alone.notice().find("Custom bindings are off") != std::string::npos);
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(alone.captureKey(SDL_SCANCODE_F) && fe10_setting_bool("input.layer", 0) == 1);
+        CHECK(alone.notice().find("turned on") != std::string::npos);
+        alone.action("reset-all");
+        CHECK(alone.confirming() && alone.focusId() == "reset-all-confirm" && keys() == "F");
+        CHECK(alone.back() && !alone.confirming() && keys() == "F");
+        CHECK(!alone.back());
+        alone.action("reset-all");
+        alone.action("reset-all-confirm");
+        CHECK(!alone.confirming() && keys() == "Space, Return, Mouse Left");
+    }
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -492,7 +538,11 @@ static bool controllers(const fs::path& dir) {
     manager.open();
     const auto automatic = manager.status();
     manager.action("device-" + std::to_string(psId));
+    fe10_setting_set("input.layer", "off");
     manager.action("controller-assign");
+    CHECK(fe10_setting_bool("input.layer", 1) == 0); // Assigning a pad does not turn them on.
+    fe10_setting_set("input.layer", "on");
+    CHECK(manager.column() == Column::Controller && manager.html().find("cell-pad") != std::string::npos);
     CHECK(manager.status().find("Test PlayStation") != std::string::npos);
     CHECK(manager.footerStatus() == "Controller: Test PlayStation");
     CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);

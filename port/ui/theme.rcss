@@ -107,7 +107,7 @@ button { transition: background-color 0.12s, border-top-color 0.12s, border-bott
     height: 52dp; width: 370dp; padding-left: 65dp; margin: 3dp 0dp;
     font-family: display; font-size: 25dp; background-color: transparent; border: 0dp transparent;
 }
-#actions button.hidden, #controls.hidden, #rows.hidden, #general.hidden, #footer button.hidden, button.option.hidden { display: none; }
+#actions button.hidden, #rows.hidden, #general.hidden, #footer button.hidden, button.option.hidden { display: none; }
 .ink { image-color: #fff4d8; pointer-events: none; }
 .pointer {
     position: absolute; left: 20dp; top: 14dp; width: 34dp; height: 23dp;
@@ -151,7 +151,7 @@ button.tab.active, button.tab.selected, button.tab:hover {
     decorator: linear-gradient(to top, #d9af633d, #d9af6300);
 }
 #columns { height: 350dp; align-items: flex-start; }
-#rows, #controls, #general { width: 586dp; }
+#rows, #general { width: 586dp; }
 #general .location {
     font-size: 16dp; line-height: 20dp; max-height: 80dp; overflow-y: auto;
     word-break: break-word; margin-bottom: 8dp; text-align: left;
@@ -246,6 +246,15 @@ scrollbarvertical sliderbar:hover { background-color: #ffdf9e; }
 }
 .controller-row span { flex-shrink: 1; }
 .controller-value { margin-left: 12dp; text-align: right; }
+#manager-content > button.binding-row, .binding-header {
+    display: flex; align-items: center; width: 100%; box-sizing: border-box;
+    padding: 3dp 12dp; text-align: left; line-height: 23dp;
+}
+.binding-header { color: #ffdf9e; font-size: 15dp; }
+.binding-action { width: 180dp; }
+.binding-cell { flex: 1; margin-left: 10dp; text-align: center; border-bottom: 2dp transparent; }
+.selected .cell-key, .pad-column .selected .cell-pad { border-bottom: 2dp #8a5a1f; }
+.pad-column .selected .cell-key { border-bottom: 2dp transparent; }
 
 .diagnostics-toolbar {
     display: flex; justify-content: center; align-items: center;
