@@ -360,40 +360,55 @@ static bool binding_model(const fs::path& dir) {
     CHECK(shared.text(FE10_ACT_CANCEL, Column::Keyboard) == "Escape");
     CHECK(shared.text(FE10_ACT_CONFIRM, Column::Controller) == "A / Cross");
     CHECK(shared.text(FE10_ACT_HOME, Column::Controller).empty());
-    CHECK(!shared.custom(FE10_ACT_UP) && shared.useShared().empty());
+    CHECK(!shared.customized() && shared.useShared().empty() && shared.customize().empty());
     CHECK(Bindings::accepts(Column::Keyboard, keyF) && !Bindings::accepts(Column::Controller, keyF));
     CHECK(Bindings::accepts(Column::Controller, west) && !Bindings::accepts(Column::Keyboard, west));
 
-    // Capture writes the shared set unless the profile already has its own entry for the action.
+    // Capture writes the shared set unless the profile is customized.
     auto entries = shared.capture(FE10_ACT_UP, Column::Keyboard, keyF);
     CHECK(entries.size() == 1 && entries[0].key == "input.key.up" && entries[0].value == "F");
+    // An entry customizes the profile; every controller capture then writes its own entries.
     Bindings pad;
     pad.load("pad1");
-    CHECK(pad.custom(FE10_ACT_UP) && !pad.custom(FE10_ACT_DOWN));
+    CHECK(pad.customized() && pad.differs(FE10_ACT_UP) && !pad.differs(FE10_ACT_DOWN));
     CHECK(pad.text(FE10_ACT_UP, Column::Controller) == "Y / Triangle");
     CHECK(pad.text(FE10_ACT_DOWN, Column::Controller) == shared.text(FE10_ACT_DOWN, Column::Controller));
-    entries = pad.capture(FE10_ACT_UP, Column::Controller, west);
-    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.up" && entries[0].value == "west");
     entries = pad.capture(FE10_ACT_DOWN, Column::Controller, west);
-    CHECK(entries.size() == 1 && entries[0].key == "input.pad.down");
-    entries = pad.customize(FE10_ACT_DOWN, west);
     CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.down" && entries[0].value == "west");
+    entries = pad.capture(FE10_ACT_DOWN, Column::Keyboard, keyF);
+    CHECK(entries.size() == 1 && entries[0].key == "input.key.down");
 
-    // Reset writes the default to the shared set and clears the profile's entry if it has one.
+    Bindings other;
+    other.load("pad2");
+    entries = other.capture(FE10_ACT_DOWN, Column::Controller, west);
+    CHECK(!other.customized() && entries.size() == 1 && entries[0].key == "input.pad.down");
+    Bindings::write(other.customize());
+    other.load("pad2");
+    CHECK(other.customized() && !other.differs(FE10_ACT_DOWN));
+    CHECK(other.capture(FE10_ACT_DOWN, Column::Controller, west)[0].key == "controller.pad2.down");
+    Bindings::write(other.useShared());
+    other.load("pad2");
+    CHECK(!other.customized());
+
+    // Reset: the shared default, or the shared binding for a customized controller.
+    entries = shared.reset(FE10_ACT_UP, Column::Controller);
+    CHECK(entries.size() == 1 && entries[0].key == "input.pad.up" && entries[0].value == "dpup, lefty-");
     entries = pad.reset(FE10_ACT_UP, Column::Controller);
-    CHECK(entries.size() == 2 && entries[0].key == "input.pad.up" && entries[0].value == "dpup, lefty-" &&
-          entries[1].key == "controller.pad1.up" && entries[1].value.empty());
-    CHECK(pad.reset(FE10_ACT_DOWN, Column::Controller).size() == 1);
-    CHECK(pad.resetAll().size() == 2 * FE10_ACT_COUNT + 1);
+    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.up" && entries[0].value.empty());
+    CHECK(pad.reset(FE10_ACT_DOWN, Column::Controller).empty());
+    CHECK(pad.reset(FE10_ACT_UP, Column::Keyboard)[0].key == "input.key.up");
+    CHECK(shared.resetAll().size() == 2 * FE10_ACT_COUNT);
+    CHECK(pad.resetAll().size() == 2 * FE10_ACT_COUNT + 2);
     entries = pad.useShared();
-    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.up");
+    CHECK(entries.size() == 2 && entries[0].key == "controller.pad1.customized" &&
+          entries[1].key == "controller.pad1.up" && entries[0].value.empty() && entries[1].value.empty());
 
-    Bindings::write(pad.customize(FE10_ACT_DOWN, west));
+    Bindings::write(pad.capture(FE10_ACT_DOWN, Column::Controller, west));
     pad.load("pad1");
-    CHECK(pad.custom(FE10_ACT_DOWN) && pad.text(FE10_ACT_DOWN, Column::Controller) == "X / Square");
+    CHECK(pad.differs(FE10_ACT_DOWN) && pad.text(FE10_ACT_DOWN, Column::Controller) == "X / Square");
     Bindings::write(pad.useShared());
     pad.load("pad1");
-    CHECK(!pad.custom(FE10_ACT_UP) && !pad.custom(FE10_ACT_DOWN));
+    CHECK(!pad.customized() && !pad.differs(FE10_ACT_UP));
     CHECK(pad.text(FE10_ACT_UP, Column::Controller) == shared.text(FE10_ACT_UP, Column::Controller));
 
     std::ofstream(dir / "settings.ini") << previous;
@@ -442,6 +457,15 @@ static bool controllers(const fs::path& dir) {
     CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);
 
     const auto confirm = "bind-" + std::to_string(FE10_ACT_CONFIRM);
+    // Assigning does not customize the pad: a capture changes the shared set.
+    manager.action(confirm);
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "north");
+    manager.action(confirm);
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_SOUTH));
+    CHECK(manager.html().find("Customize for this controller") != std::string::npos);
+    manager.action("controller-custom");
+    CHECK(manager.html().find("Use shared bindings") != std::string::npos);
     manager.action(confirm);
     CHECK(manager.isCapturing());
     CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_WEST));
@@ -461,7 +485,7 @@ static bool controllers(const fs::path& dir) {
     CHECK(manager.captureAxis(psId, SDL_GAMEPAD_AXIS_RIGHTX, -0.8f));
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-");
 
-    manager.action("controller-reset");
+    manager.action("controller-custom");
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "south");
     manager.action(confirm);
     CHECK(SDL_DetachVirtualJoystick(psId));

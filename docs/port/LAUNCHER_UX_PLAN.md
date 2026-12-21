@@ -21,6 +21,7 @@ its commit.
 | 3.8 Sliders for Master volume and Uses per chapter | Done in the commit after `eae2072` (tests only; no visual check, no in-game check); notes under 3.8 |
 | 3.5 Launcher volume slider | Done in the commit after `dba677b` (tests only, no visual or listening check); notes under 3.8 |
 | 4.0 Shared binding model | Done in the commit after `b22024d` (launcher tests only; in-game Controls not checked in play); see [INPUT.md](INPUT.md) |
+| 4.1 One binding model | Done in the commit after `543f342` (launcher tests only, no visual or in-game check); notes under 4.1 |
 | Everything else | Open |
 
 ## 1. Bugs and data-loss risks
@@ -221,6 +222,13 @@ redefine keeps the shared binding (as `padBinding` already resolves it).
 - Assigning a pad to Port 1 does not customize it.
 Chosen over one full set per controller: custom bindings follow the player to a new pad,
 and the storage already works this way.
+
+Done: the switch is one row that reads **Customize for this controller**, then **Use shared
+bindings** (launcher device view, in-game Button Bindings, ImGui classic Controls). It is stored
+as `[controller] <profile>.customized = on`; a profile with entries of its own counts as
+customized without it. A `*` marks the rows that differ from the shared set. Row reset on a
+customized controller clears its entry and leaves the shared set; Reset all restores the shared
+defaults and ends the customization.
 
 ### 4.2 Capture appends or replaces explicitly
 Capturing replaces the whole list today, so rebinding Up drops the stick and rebinding the

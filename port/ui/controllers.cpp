@@ -134,7 +134,7 @@ void Controllers::save(SettingEntries entries) {
 
 void Controllers::finishCapture(const In& in) {
     if (find(editing)) {
-        SettingEntries entries = bindings.customize(capturing, in);
+        SettingEntries entries = bindings.capture(capturing, Column::Controller, in);
         entries.push_back({"input.layer", "on"});
         save(std::move(entries));
     }
@@ -197,12 +197,15 @@ std::string Controllers::html() const {
     if (const auto* device = find(editing)) {
         if (isCapturing()) return "<p>Current binding · " + EncodeRml(bindingLabel(*device, capturing)) + "</p>";
         const auto* active = assigned();
-        std::string html = "<p>" + EncodeRml(device->name) + "</p>";
+        std::string html = "<p>" + EncodeRml(device->name) + (bindings.customized()
+            ? " · Own bindings (* differs from shared)" : " · Shared bindings") + "</p>";
         if (!active || active->id != editing || !*fe10_setting(port1Key, ""))
             html += row("controller-assign", "Assign to Port 1");
-        html += row("controller-reset", "Restore shared bindings");
+        html += row("controller-custom",
+                    bindings.customized() ? "Use shared bindings" : "Customize for this controller");
         for (int action = 0; action < FE10_ACT_COUNT; ++action)
-            html += row("bind-" + std::to_string(action), kActs[action].label, bindingLabel(*device, action));
+            html += row("bind-" + std::to_string(action), kActs[action].label,
+                        (bindings.differs(action) ? "* " : "") + bindingLabel(*device, action));
         return html;
     }
     const bool automatic = !*fe10_setting(port1Key, "");
@@ -220,7 +223,8 @@ std::string Controllers::notice() const {
         const auto* device = find(editing);
         return "Press a button, move a stick or pull a trigger on " +
                (device ? device->name : std::string("the selected controller")) +
-               " to bind " + kActs[capturing].label + ".";
+               " to bind " + kActs[capturing].label +
+               (bindings.customized() ? " for this controller." : " in the shared bindings.");
     }
     return message.empty() ? status() : status() + " · " + message;
 }
@@ -240,8 +244,8 @@ void Controllers::action(const std::string& id) {
     } else if (const auto* device = find(editing)) {
         if (id == "controller-assign") {
             save({{port1Key, device->profile}, {"input.layer", "on"}});
-        } else if (id == "controller-reset") {
-            save(bindings.useShared());
+        } else if (id == "controller-custom") {
+            save(bindings.customized() ? bindings.useShared() : bindings.customize());
         } else if (id.starts_with("bind-")) {
             capturing = lastAction = std::stoi(id.substr(5));
             deadline = SDL_GetTicks() + 10000;

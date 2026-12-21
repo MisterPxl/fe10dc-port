@@ -834,6 +834,16 @@ void fe10_input_menu(void) {
         ImGui::TextDisabled("No controller connected");
     }
 
+    if (!gBindings.profile().empty()) {
+        const bool own = gBindings.customized();
+        if (ImGui::Button(own ? "Use shared bindings" : "Customize for this controller")) {
+            applyBindings(own ? gBindings.useShared() : gBindings.customize());
+            loadMenuChord();
+            fe10_settings_save();
+        }
+        if (gBindings.customized()) ImGui::TextDisabled("* differs from the shared bindings");
+    }
+
     if (ImGui::BeginTable("bind", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV)) {
         ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthFixed, 150.f);
         ImGui::TableSetupColumn("Keyboard / Mouse");
@@ -853,6 +863,7 @@ void fe10_input_menu(void) {
                 else {
                     txt = gBindings.text(a, static_cast<Column>(col));
                     if (txt.empty()) txt = "-";
+                    if (col == 1 && gBindings.differs(a)) txt = "* " + txt;
                 }
                 if (ImGui::Button((txt + "###b").c_str(), ImVec2(-FLT_MIN, 0))) {
                     gCapAction = a;
@@ -868,7 +879,8 @@ void fe10_input_menu(void) {
                 if (a == FE10_ACT_MENU) loadMenuChord();
                 fe10_settings_save();
             }
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Default binding");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip(gBindings.customized()
+                ? "Default key, shared controller binding" : "Default binding");
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -1016,11 +1028,24 @@ void fe10_rows_controls(GRows& r) {
 void fe10_rows_bindings(GRows& r) {
     std::lock_guard lk{gMtx};
     if (gBindCol < 0) gBindCol = gPads.empty() ? 0 : 1;
+    const bool own = gBindings.customized();
+    if (!gBindings.profile().empty()) {
+        r.push_back(grow_action(own ? "Use shared bindings" : "Customize for this controller", [] {
+            {
+                std::lock_guard lk{gMtx};
+                applyBindings(gBindings.customized() ? gBindings.useShared() : gBindings.customize());
+                fe10_settings_save();
+            }
+            fe10_input_reload();
+            fe10_menu_sound("SFX_SYS_SELECT1");
+        }, own ? "Drop this controller's own buttons and follow the shared set again."
+               : "Buttons changed from now on apply to this controller only."));
+    }
     for (int a = 0; a < FE10_ACT_COUNT; a++) {
         GRow b;
         b.kind = GRow::Binding;
         b.label = kActs[a].label;
-        b.names = {bindText(a, 0), bindText(a, 1)};
+        b.names = {bindText(a, 0), (gBindings.differs(a) ? "* " : "") + bindText(a, 1)};
         b.cur = gBindCol;
         b.set = [a](int v) {
             std::lock_guard lk{gMtx};
@@ -1032,6 +1057,7 @@ void fe10_rows_bindings(GRows& r) {
             gCapAction = a, gCapCol = v & 1, gCapStart = nowMs();
         };
         b.help = "Left/Right: keys or controller. Confirm, then press the new key or button (Esc: cancel).";
+        if (own) b.help += " *: differs from the shared set.";
         r.push_back(b);
     }
     r.push_back(grow_action("Reset all bindings", [] {

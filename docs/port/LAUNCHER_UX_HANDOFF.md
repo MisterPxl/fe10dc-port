@@ -1,8 +1,8 @@
-# Launcher UX handoff: bindings 4.1–4.3
+# Launcher UX handoff: bindings 4.2–4.3
 
 Handoff for the next part of [LAUNCHER_UX_PLAN.md](LAUNCHER_UX_PLAN.md), written 2026-12-21.
 Read the plan first; this file adds the code locations, traps and open decisions found while
-preparing the work. Delete it or fold it into the plan once 4.1–4.3 are done.
+preparing the work. Delete it or fold it into the plan once 4.2–4.3 are done.
 
 ## Where things stand
 
@@ -42,26 +42,21 @@ Preview with `FE10_USER_DIR=/tmp/fe10-ux ./fe10_launcher` from `build/ci-gfx`. D
 `osascript` fails from an agent terminal (System Events error -10006); leave visual checks to
 the user.
 
-## 4.0 Shared binding model (done), then 4.1–4.3
+## Bindings: 4.0 and 4.1 done, then 4.2–4.3
 
 `fe10::input::Bindings` (`port/include/fe10/bindings.hpp`, `port/rvl-extra/bindings.cpp`) holds
 the binding lists and computes every change as settings entries; [INPUT.md](INPUT.md) describes
-it. The launcher's `Controllers` and the game's `input.cpp` (capture, row Reset, Reset all, the
-row and ImGui labels) go through it. Nothing changed in behaviour, on purpose: both capture
-rules are still there (`Bindings::capture` for the game, `Bindings::customize` for the
-launcher), and 4.1 replaces them with one.
+it. The launcher's `Controllers` and the game's `input.cpp` go through it.
 
 - Build: the source is in `fe10_gfx` and in the launcher executables (`launcher_runtime`,
   `fe10_launcher_tests`), not in `fe10_ui`: the game links `fe10_ui` as well, so a copy there
   would define the symbols twice.
-- Tests: `launcher_tests` (`binding_model`) covers loading, the capture rules, reset, Use
-  shared bindings and the write round trip; the existing `controllers` test still passes on
-  the launcher screen. Nothing ran the game: the in-game Controls pages and the ImGui classic
-  Controls table need a check in play (keyboard and pad), as the plan asks.
-- Next, 4.1: one `capture` that writes the shared set, or the pad's entry while that pad is
-  customized; a "Customize for this controller" switch and "Use shared bindings"
-  (`Bindings::useShared`) on both screens. Then 4.2 (Replace or Add alternative) and 4.3
-  (conflicts) in the model, so both screens get them at once.
+- Tests: `launcher_tests` covers the model (`binding_model`) and the launcher screen
+  (`controllers`). Nothing ran the game: the in-game Button Bindings page and the ImGui classic
+  Controls table need a check in play (keyboard and pad), including the new
+  Customize / Use shared row.
+- Next, 4.2 (Replace or Add alternative) and 4.3 (conflicts) in the model, so both screens get
+  them at once. Open: how the player picks Replace or Add on each screen.
 - The in-game mouse toggles (mouse pointing, cursor follows mouse, gauntlet pointer) go through
   `fe10_mouse_set` and `fe10_pointer_set`, which the launcher does not link. They are part of
   4.4.

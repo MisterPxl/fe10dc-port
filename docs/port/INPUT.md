@@ -81,8 +81,11 @@ without assigning a different pad in its place. Keyboard and mouse remain availa
 
 Open a device, select a game action and press a button, move a stick or pull a trigger on that
 device. Esc or **Cancel** cancels capture, which expires after ten seconds. A change replaces
-that action's controller binding for the selected device. **Restore shared bindings** returns
-that device to the game's shared bindings, including alternatives and chords. The launcher's
+that action's binding in the shared controller set, which every controller follows. **Customize
+for this controller** gives the device its own bindings: later changes apply to it only, the
+other actions keep following the shared set, and rows that differ are marked `*`. **Use shared
+bindings** returns the device to the shared set, including alternatives and chords. The
+launcher's
 navigation has its own controls, and its prompts follow the most recently used controller or
 keyboard and mouse. SDL supplies the physical button labels, with PlayStation shapes and
 Switch or Xbox lettering. The existing `input.pad_labels` setting also governs Nintendo
@@ -93,7 +96,9 @@ uses automatic assignment. Entries under `[controller]` are keyed by SDL GUID an
 number when available, or by GUID and SDL device path. A device with neither a serial number
 nor a path shares a profile with devices reporting the same GUID. A changed path on a
 controller without a serial number can require a new assignment. A missing or empty
-per-device entry inherits `[input] pad.<action>`. Assigning a specific device or recording a
+per-device entry inherits `[input] pad.<action>`. A device is customized when
+`[controller] <profile>.customized = on` or it has an entry of its own, so entries written by
+earlier builds still apply. Assigning a specific device or recording a
 binding enables the port's **Custom bindings** input layer.
 
 On 2026-12-14, the launcher tests passed on macOS ARM64 with SDL virtual Xbox,
@@ -153,10 +158,11 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
 - Binding model (2026-12-21, `fe10::input::Bindings`, `port/include/fe10/bindings.hpp`,
   `port/rvl-extra/bindings.cpp`): the launcher's Controllers screen and the game's Controls
   pages read the binding lists and compute their changes through it. It reads `settings.ini`
-  and returns the entries to write; it never reads devices or saves the file. Two capture
-  rules still coexist until LAUNCHER_UX_PLAN 4.1: the game writes the shared `pad.<action>`
-  unless the Port 1 profile already has its own entry for that action, the launcher always
-  writes the edited device's entry. The source is built into `fe10_gfx` and into the launcher
+  and returns the entries to write; it never reads devices or saves the file. Both screens
+  follow one capture rule: the shared `key.<action>` / `pad.<action>`, or the controller's own
+  entry while it is customized (the launcher's edited device, the game's Port 1 pad). Row reset
+  on a customized controller clears its entry; Reset all restores every shared default and ends
+  that controller's customization. The source is built into `fe10_gfx` and into the launcher
   executables, not into `fe10_ui`, which the game links as well.
 - Known limit: a binding is stored as its name list, so a key whose SDL name contains a comma
   (the "," key) does not survive `settings.ini`. Since the model, the game reads a capture
