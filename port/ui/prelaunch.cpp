@@ -71,6 +71,15 @@ bool waitFor(const Selection& selection, Launcher& home, const LauncherRuntime& 
     return open;
 }
 
+// Leaves the full bar on screen for a moment before Home replaces it. False when the window was closed.
+bool holdCompletedBar(Launcher& home, const LauncherRuntime& runtime) {
+    home.completeProgress();
+    const std::uint64_t end = SDL_GetTicks() + 300;
+    while (SDL_GetTicks() < end)
+        if (!frame(home, runtime)) return false;
+    return true;
+}
+
 bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const std::string& exeDir, std::string& root) {
     Selection selection;
     home.show(false, "", "Waiting for your selection...");
@@ -83,9 +92,10 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
         SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, filters, 2, nullptr, false);
 
     if (!waitFor(selection, home, runtime)) return false;
-    bool closing = false;
+    bool closing = false, cancelled = false;
     if (!selection.source.empty()) {
         home.show(false, "", folder ? "Checking game files..." : "Checking and extracting your disc...<br/>This may take a few minutes.");
+        if (!folder) home.offerCancel(); // A folder is only checked, not extracted.
         selection.done = false;
         std::atomic<std::uint64_t> done{0}, total{0};
         std::thread worker([&] {
@@ -98,26 +108,31 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
             selection.done = true;
         });
         while (!selection.done) {
-            if (!folder) {
+            if (!folder && !cancelled) {
                 // The worker stores done before total: a total read first never outruns its bytes.
                 const auto bytes = total.load();
                 home.progress({done.load(), bytes});
             }
-            if (!frame(home, runtime) && !closing) {
-                closing = true;
-                disc::cancelPrepare(); // Stop dtk now. The partial extraction is removed.
-            }
+            if (!frame(home, runtime)) closing = true;
+            cancelled = cancelled || home.cancelRequested();
+            // Stops dtk; the partial extraction is removed. Repeated, as prepare() clears it on entry.
+            if (closing || cancelled) disc::cancelPrepare();
         }
         worker.join();
-        if (!closing && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
-        if (!closing && selection.error.empty()) {
+        cancelled = cancelled || home.cancelRequested();
+        home.endCancel();
+        if (cancelled) selection.error.clear(); // Asked for, so not reported as a failure.
+        const bool keep = !closing && !cancelled;
+        if (keep && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
+        if (keep && selection.error.empty()) {
             root = selection.root;
+            if (!folder) closing = !holdCompletedBar(home, runtime);
             home.loadArt();
         } else if (!selection.root.empty()) {
             disc::discardPrepared(selection.root, folder);
         }
     }
-    home.finishDiscChange(selection.error);
+    home.finishDiscChange(selection.error, cancelled);
     return !closing;
 }
 bool chooseArtwork(Launcher& home, const LauncherRuntime& runtime) {
@@ -126,6 +141,18 @@ bool chooseArtwork(Launcher& home, const LauncherRuntime& runtime) {
     SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, &png, 1, nullptr, false);
     if (!waitFor(selection, home, runtime)) return false;
     home.finishArtwork(selection.source, selection.error);
+    return true;
+}
+
+bool chooseMod(Launcher& home, const LauncherRuntime& runtime, bool folder) {
+    static constexpr SDL_DialogFileFilter zip{"Mod package", "zip"};
+    Selection selection;
+    if (folder)
+        SDL_ShowOpenFolderDialog(Selection::chosen, &selection, runtime.window, nullptr, false);
+    else
+        SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, &zip, 1, nullptr, false);
+    if (!waitFor(selection, home, runtime)) return false;
+    home.finishModPick(selection.source, selection.error);
     return true;
 }
 
@@ -197,6 +224,8 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             home.rechecked(error);
         } else if (action == Action::PickArt) {
             if (!chooseArtwork(home, runtime)) break;
+        } else if (action == Action::ModZip || action == Action::ModFolder) {
+            if (!chooseMod(home, runtime, action == Action::ModFolder)) break;
         } else if (action == Action::Image || action == Action::Folder) {
             if (!choose(home, runtime, action == Action::Folder, exeDir, root)) break;
         } else if ((action == Action::Play || action == Action::PlayWithoutMods) && !root.empty()) {

@@ -324,7 +324,7 @@ if(FE10_HOST)
     if(FE10_AURORA_FETCHCONTENT_DIR)
       set(FETCHCONTENT_BASE_DIR "${_fe10_saved_fc_base}" CACHE PATH "" FORCE)
     endif()
-    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp rvl-extra/save_transfer.cpp)
+    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/bindings.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp rvl-extra/save_transfer.cpp)
     set_target_properties(fe10_gfx PROPERTIES CXX_STANDARD 20)
     target_compile_options(fe10_gfx PRIVATE ${FE10_COMMON} -fno-rtti)
     target_include_directories(fe10_gfx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -355,7 +355,8 @@ if(FE10_HOST)
       target_sources(fe10_gfx PRIVATE ui/game_settings.cpp)
       target_include_directories(fe10_gfx PRIVATE ui ${CMAKE_CURRENT_BINARY_DIR})
       set(launcher_saves rvl-extra/save_transfer.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
-      set(launcher_runtime ${launcher_saves} rvl-extra/settings.cpp rvl-extra/gamesetup.cpp $<TARGET_OBJECTS:fe10_ui>)
+      set(launcher_runtime ${launcher_saves} rvl-extra/settings.cpp rvl-extra/gamesetup.cpp rvl-extra/bindings.cpp
+                           $<TARGET_OBJECTS:fe10_ui>)
       add_executable(fe10_launcher EXCLUDE_FROM_ALL ui/preview.cpp ${launcher_runtime})
       if(WIN32)
         target_sources(fe10_launcher PRIVATE "${launcher_icon_rc}")
@@ -382,7 +383,7 @@ if(FE10_HOST)
       endif()
       # No game, GPU, SDL window or external test framework required.
       add_executable(fe10_launcher_tests EXCLUDE_FROM_ALL ui/launcher_tests.cpp ui/controllers.cpp ui/diagnostics.cpp
-                     ui/disc_progress.cpp ui/mod_manager.cpp rvl-extra/cloud.cpp rvl-extra/settings.cpp)
+                     ui/disc_progress.cpp ui/mod_manager.cpp rvl-extra/bindings.cpp rvl-extra/cloud.cpp rvl-extra/settings.cpp)
       target_link_libraries(fe10_launcher_tests PRIVATE aurora::gx aurora::vi aurora::core)
       # Source archives may not include a Git checkout.
       execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY "${FE10_ROOT}"

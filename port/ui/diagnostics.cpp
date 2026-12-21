@@ -290,6 +290,10 @@ bool Diagnostics::back() {
     return true;
 }
 
+bool Diagnostics::paged() const {
+    return !fileTitle.empty() && !lineStarts.empty() && (lineStarts.size() - 1) / linesPerPage > 0;
+}
+
 bool Diagnostics::turnPage(int direction) {
     if (fileTitle.empty()) return false;
     const auto last = (lineStarts.size() - 1) / linesPerPage;
@@ -373,7 +377,7 @@ bool resetRecoveryGraphics() {
     for (const auto& page : pages) {
         for (const auto& option : page.options) {
             if (std::string_view(option.key).starts_with("graphics."))
-                fe10_setting_set(option.key, option.choices[option.defaultIndex].value);
+                fe10_setting_set(option.key, option.choices[option.defaultIndex].value.c_str());
         }
     }
     if (fe10_settings_save()) return true;

@@ -135,12 +135,13 @@ mirrored cursor and scrollwork use images 4, 11, 29 and 38 from
 `Fonts/system.cms`. The title uses a scalable display face with a shadow at framebuffer resolution. Values and descriptive text retain system fonts.
 Missing artwork falls back independently. No disc artwork ships in the launcher.
 
-**Settings → Tools → Appearance** saves launcher preferences immediately. **Reduce
+**Settings → General → Appearance** saves launcher preferences immediately. **Reduce
 motion** freezes the panorama and disables cursor motion, panel fades and the Play
 transition. A custom PNG remains still. The F1 overlay also respects reduced motion.
-**Launcher music** is off by default (0%) and changes in five-point steps. At 0% the
-navigation cues remain audible. **Mute launcher** silences both. These settings use
-`[launcher] reduce_motion`, `music_volume` and `mute`, independently of game audio.
+**Launcher volume** is a slider from Off to 100% (the default) for the launcher music and
+navigation cues together. These settings use `[launcher] reduce_motion` and `volume`,
+independently of game audio. A profile without `volume` keeps its older settings: `mute = on`
+reads as Off, a `music_volume` above 0 as that volume.
 `launcher_audio.cpp` synthesizes a short original loop and navigation cues, releases
 the SDL device before starting a game and reopens it on return. A missing playback
 device leaves the launcher usable.
@@ -150,7 +151,7 @@ no game data and checks navigation and draft retention, not GPU rendering.
 
 #### Custom artwork
 
-Open **Settings → Tools → Appearance** before or after disc setup. Each **Choose PNG**
+Open **Settings → General → Appearance** before or after disc setup. Each **Choose PNG**
 button saves a private copy under the profile's `appearance/` directory. Changes
 are independent of the settings draft. **Restore** removes only that profile copy.
 Moving the original source file has no effect. Invalid replacements leave the
@@ -172,13 +173,15 @@ controls which running icons it displays.
 and Shift+Tab. Use Up/Down to move, Left/Right to change a value, or click the
 arrows on a row. A gold line marks an edited row. **Reset tab** restores only that
 tab's defaults in the draft. **Save and return** writes all changed tabs together.
-**Cancel** or Escape discards the entire draft. Unknown keys and untouched custom
-values survive a save. A failed write keeps the draft open for retry.
+**Cancel** or Escape discards the entire draft, after a **Discard** / **Keep editing**
+question when something changed. Unknown keys and untouched custom values survive a
+save. A failed write keeps the draft open for retry.
 
-- **Tools** opens **Controllers**, **Saves**, **Diagnostics** or **Appearance**. Back returns to the
-  same selection and preserves pending edits on other tabs. Actions performed inside
-  the managers are independent of the settings draft.
-- Graphics, Speed, Gameplay, Map, Rewind and Textures share keys with the game.
+- **General** ends with **Appearance** and **Diagnostics**; **Controls** opens
+  **Controllers and bindings**. **Saves** is on Home. Back returns to the same selection
+  and preserves pending edits on other tabs. Panels apply their changes immediately,
+  independently of the settings draft.
+- Graphics, Gameplay, Speed, Map, Rewind and Textures share keys with the game.
   Fullscreen at startup, MSAA and anisotropy are read before prelaunch, so changing
   them applies to the game on the next Play. HD texture switches require installed packs.
 - Audio controls the native stereo mix, including movies. `audio.volume` defaults to

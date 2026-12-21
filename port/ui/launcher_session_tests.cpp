@@ -1,8 +1,10 @@
+#include "fe10/cloud.h"
 #include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 #include "launcher_runtime.hpp"
 #include "appearance.hpp"
 #include "desktop.hpp"
+#include "launcher.hpp"
 
 #include <RmlUi/Core.h>
 #include <SDL3/SDL.h>
@@ -111,6 +113,15 @@ void appearanceTest(SDL_Window& window, const fs::path& profile) {
         require(saved, "Could not write PNG fixture.");
     };
     Appearance art;
+    // Launcher volume: 100% by default; older profiles keep their mute or music volume.
+    require(art.preferences().volume == 100, "The launcher volume does not default to 100%.");
+    fe10_setting_set_int("launcher.music_volume", 30);
+    require(art.preferences().volume == 30, "The old launcher music volume was not kept.");
+    fe10_setting_set("launcher.mute", "on");
+    require(art.preferences().volume == 0, "An old muted profile is not silent.");
+    require(art.setVolume(55).empty() && art.preferences().volume == 55, "The launcher volume did not save.");
+    for (const char* key : {"launcher.volume", "launcher.music_volume", "launcher.mute"}) fe10_setting_set(key, "");
+    require(fe10_settings_save() && art.preferences().volume == 100, "Could not reset the launcher volume fixture.");
     makePng(16, 16);
     for (auto item : artworkItems) {
         art.change(item, path, &window);
@@ -200,7 +211,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
         context->ProcessMouseButtonDown(0, 0);
         context->ProcessMouseButtonUp(0, 0);
     };
-    int step = 0;
+    int step = 0, modsStep = 0;
     const AuroraEvent quit{.type = AURORA_EXIT};
     const fe10::ui::LauncherRuntime setup{
         .window = &window,
@@ -219,26 +230,40 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("manager-back");
                 break;
             case 2:
-                require(visible("menu") && element("setup").IsClassSet("selected"), "Setup did not restore focus.");
-                click("settings");
+                if (modsStep == 0) {
+                    require(visible("menu") && element("setup").IsClassSet("selected"), "Setup did not restore focus.");
+                    click("mods");
+                } else if (modsStep == 1) {
+                    require(visible("manager") && visible("install-zip") && visible("install-folder"),
+                            "Mods cannot be installed without dragging a file.");
+                    click("manager-back");
+                } else {
+                    click("settings");
+                }
+                if (modsStep++ < 2) step = 2;
                 break;
             case 3:
-                click("tools-tab");
+                require(element("general-tab").IsClassSet("active"), "Settings did not open on General.");
                 click("appearance");
                 break;
             case 4:
                 require(visible("manager") && visible("pick-background") && visible("pick-logo") && visible("pick-icon"),
                         "Missing appearance options before disc setup.");
-                click("music-more");
+                require(contains(fe10::ui::volumeId, "100%"), "The launcher volume does not start at 100%.");
+                click(fe10::ui::volumeSliderId);
                 break;
-            case 5:
-                require(contains("manager-content", "5%") && fe10_setting_int("launcher.music_volume", -1) == 5 &&
+            case 5: {
+                const int volume = fe10_setting_int("launcher.volume", -1);
+                require(volume > 0 && volume < 100 && element(fe10::ui::volumeId).IsClassSet("selected") &&
+                        contains(fe10::ui::volumeId, (std::to_string(volume) + "%").c_str()) &&
                         fe10_setting_int("audio.volume", -1) == 40,
-                        "Launcher music did not change independently.");
-                click("audio-toggle");
+                        "Clicking the launcher volume did not set it independently of the game volume.");
+                element(fe10::ui::volumeSliderId).SetAttribute("value", 0); // Dragged to the left end.
                 break;
+            }
             case 6:
-                require(fe10_setting_bool("launcher.mute", 0), "Launcher mute was not saved.");
+                require(fe10_setting_int("launcher.volume", -1) == 0 && contains(fe10::ui::volumeId, "Off"),
+                        "The launcher volume did not turn off at 0.");
                 click("motion-toggle");
                 break;
             case 7:
@@ -256,7 +281,8 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("manager-back");
                 break;
             default:
-                require(visible("tools") && element("appearance").IsClassSet("selected"), "Appearance did not return to Tools.");
+                require(visible("general") && element("appearance").IsClassSet("selected"),
+                        "Appearance did not return to General.");
                 return &quit;
             }
             return nullptr;
@@ -270,9 +296,16 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
     }
     using namespace aurora::input;
     const auto keyboard = create_source(InputSource::Kind::Keyboard, "Launcher test keyboard");
-    const std::array tools{"diagnostics", "controllers", "saves", "appearance"};
-    const std::array toolTitles{"Diagnostics", "Controllers", "Saves", "Appearance"};
+    // Panels opened from Settings, and the tab that holds each one.
+    const std::array tools{"diagnostics", "controllers", "appearance"};
+    const std::array toolTitles{"Diagnostics", "Controllers", "Appearance"};
+    const std::array toolTabs{"general-tab", "controls-tab", "general-tab"};
     size_t toolIndex = 0;
+    int homeStep = 0, discardStep = 0, bindStep = 0;
+    auto press = [&](SDL_Scancode scancode) {
+        inject({.source = keyboard, .payload = InputEvent::KeyChanged{.scancode = scancode, .pressed = true}});
+        inject({.source = keyboard, .payload = InputEvent::KeyChanged{.scancode = scancode, .pressed = false}});
+    };
     Rml::String pendingVolume;
     const fe10::ui::LauncherRuntime runtime{
         .window = &window,
@@ -289,59 +322,194 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
             require(SDL_WasInit(SDL_INIT_AUDIO) != 0, "Audio did not resume in the launcher.");
             switch (step++) {
             case 0:
-                checkHome();
-                require(!visible("setup") && visible("mods"), "Unexpected installed-game actions.");
-                require(!visible("custom-logo") && fe10_setting_bool("launcher.mute", 0) &&
-                        fe10_setting_int("launcher.music_volume", -1) == 5,
-                        "Appearance changes did not survive reopening the launcher.");
-                click("settings");
+                // Saves opens from Home; its Cloud saves row applies at once.
+                if (homeStep == 0) {
+                    checkHome();
+                    require(!visible("setup") && visible("mods") && visible("saves"), "Unexpected installed-game actions.");
+                    require(!visible("custom-logo") && fe10_setting_int("launcher.volume", -1) == 0,
+                            "Appearance changes did not survive reopening the launcher.");
+                    click("saves");
+                } else if (homeStep == 1) {
+                    require(visible("manager") && contains("manager-title", "Saves") &&
+                            contains("cloud-saves", "Off"), "Saves did not open from Home with Cloud saves off.");
+                    const Rml::String rml = element("manager-content").GetInnerRML();
+                    const size_t imports = rml.find("save-file");
+                    const size_t slots = std::min(rml.find("No local saves"), rml.find("save-export-all"));
+                    const size_t backups = rml.find("save-backups");
+                    require(imports < slots && slots < backups && backups != Rml::String::npos,
+                            "Saves rows are not ordered imports, slots, backups.");
+                    click("cloud-saves");
+                } else if (homeStep == 2) {
+                    require(contains("cloud-saves", "On") &&
+                            std::string_view(fe10_setting(fe10::cloud::key, "")) == "icloud",
+                            "Cloud saves did not turn on at once.");
+                    click("cloud-saves");
+                } else if (homeStep == 3) {
+                    require(std::string_view(fe10_setting(fe10::cloud::key, "")) == "off", "Cloud saves did not turn off.");
+                    press(SDL_SCANCODE_ESCAPE);
+                } else {
+                    checkHome();
+                    require(element("saves").IsClassSet("selected"), "Back from Saves did not restore its focus.");
+                    click("settings");
+                }
+                if (homeStep++ < 4) step = 0;
                 break;
-            case 1:
+            case 1: {
                 require(visible("preferences") && !visible("menu"), "Settings did not open.");
                 require(visible("general") && contains("game-location", "empty game folder"), "Missing game location.");
+                require(visible("appearance") && visible("diagnostics"), "General lacks Appearance and Diagnostics.");
+                // Tab walks every tab once and comes back to General; none is empty.
+                const int tabCount = element("tabs").GetNumChildren();
+                for (int i = 0; i < tabCount; ++i) {
+                    press(SDL_SCANCODE_TAB);
+                    require(visible("general") || visible("row0"), "A Settings tab was empty.");
+                }
+                require(element("general-tab").IsClassSet("active"), "Tab did not cycle back to General.");
                 click("direct");
                 require(contains("direct-value", "On"), "Direct launch did not toggle.");
                 click("tab1");
                 require(element("tab1").IsClassSet("active"), "Audio tab did not open.");
-                click("row0");
+                require(element("row0").IsClassSet("slider"), "Master volume is not a slider.");
+                click("slider0");
                 break;
+            }
             case 2:
-                require(element("row0").IsClassSet("changed"), "Volume did not change.");
+                require(element("row0").IsClassSet("changed") && element("row0").IsClassSet("selected"),
+                        "Clicking the volume slider did not change and select the row.");
                 pendingVolume = element("value0").GetInnerRML();
-                click("tools-tab");
-                require(visible("tools") && !visible("rows") && !visible("reset"), "Tools tab did not open.");
+                require("• " + std::to_string(element("slider0").GetAttribute<int>("value", -1)) + "%" == pendingVolume,
+                        "The changed volume does not carry its marker, or differs from the slider.");
+                press(SDL_SCANCODE_RETURN);
+                require(element("value0").GetInnerRML() == pendingVolume, "Confirm changed a slider.");
+                press(SDL_SCANCODE_LEFT);
+                require(element("value0").GetInnerRML() != pendingVolume, "Left did not move the volume slider.");
+                press(SDL_SCANCODE_RIGHT);
+                require(element("value0").GetInnerRML() == pendingVolume, "Right did not move the volume slider back.");
+                {
+                    const auto mouse = create_source(InputSource::Kind::Mouse, "Launcher test mouse");
+                    context->Update();
+                    auto& save = element("save");
+                    const auto at = save.GetAbsoluteOffset() + save.GetBox().GetSize(Rml::BoxArea::Content) * 0.5f;
+                    const auto move = [&] {
+                        inject({.source = mouse, .payload = InputEvent::PointerChanged{
+                            .phase = InputEvent::PointerChanged::Phase::Move, .position = {at.x, at.y}}});
+                    };
+                    context->ProcessMouseMove(int(at.x), int(at.y), 0);
+                    require(!save.IsClassSet("selected"), "Hover alone took the highlight.");
+                    move();
+                    require(save.IsClassSet("selected"), "Moving the mouse did not take the highlight.");
+                    press(SDL_SCANCODE_UP);
+                    move();
+                    require(!save.IsClassSet("selected"), "A still mouse took the highlight back from the keyboard.");
+                }
+                click("controls-tab");
+                require(visible("controllers") && visible("row0") && visible("reset"),
+                        "The Controls tab lacks its bindings row or its options.");
+                click(toolTabs[toolIndex]);
                 element(tools[toolIndex]).Click();
                 break;
             case 3:
                 require(visible("manager") && !visible("preferences") &&
                         contains("manager-title", toolTitles[toolIndex]), tools[toolIndex]);
+                // Rebinding through the launcher's own input: keyboard column, Replace, Add, cancel.
+                if (std::string_view(tools[toolIndex]) == "controllers" && bindStep < 9) {
+                    const auto keys = [](const char* key) { return std::string(fe10_setting(key, "")); };
+                    switch (bindStep++) {
+                    case 0:
+                        element("bind-4").Focus();
+                        element("bind-4").Click();
+                        break;
+                    case 1:
+                        // A real controller may be connected: go to the keyboard column and ask again.
+                        press(SDL_SCANCODE_ESCAPE);
+                        break;
+                    case 2:
+                        press(SDL_SCANCODE_LEFT);
+                        press(SDL_SCANCODE_RETURN);
+                        break;
+                    case 3:
+                        require(visible("capture-replace") && contains("manager-content", "Keyboard"),
+                                "The row did not ask Replace or Add.");
+                        element("capture-replace").Click();
+                        break;
+                    case 4:
+                        require(contains("manager-notice", "Press a key"), "Replace did not listen for a key.");
+                        press(SDL_SCANCODE_F);
+                        require(keys("input.key.confirm") == "F", "The key was not bound.");
+                        element("bind-5").Click();
+                        break;
+                    case 5:
+                        element("capture-add").Click();
+                        break;
+                    case 6:
+                        inject({.source = create_source(InputSource::Kind::Mouse, "Launcher test wheel"),
+                                .payload = InputEvent::Scroll{.delta = {0.f, -1.f}}});
+                        require(keys("input.key.cancel") == "Escape, Backspace, Mouse Right, Wheel Up",
+                                "The wheel was not added to Cancel.");
+                        element("bind-5").Click();
+                        break;
+                    case 7:
+                        press(SDL_SCANCODE_ESCAPE);
+                        break;
+                    case 8:
+                        require(visible("manager") && visible("bind-5"), "Escape did not close the question.");
+                        break;
+                    }
+                    step = 3;
+                    break;
+                }
                 inject({.source = keyboard, .payload = InputEvent::KeyChanged{
                     .scancode = SDL_SCANCODE_ESCAPE, .pressed = true}});
                 inject({.source = keyboard, .payload = InputEvent::KeyChanged{
                     .scancode = SDL_SCANCODE_ESCAPE, .pressed = false}});
                 break;
             case 4:
-                require(!visible("manager") && visible("preferences") && visible("tools") &&
-                        element("tools-tab").IsClassSet("active") &&
+                require(!visible("manager") && visible("preferences") &&
+                        element(toolTabs[toolIndex]).IsClassSet("active") &&
                         element(tools[toolIndex]).IsClassSet("selected") &&
                         context->GetFocusElement() == &element(tools[toolIndex]), tools[toolIndex]);
                 if (++toolIndex < tools.size()) {
+                    click(toolTabs[toolIndex]);
                     element(tools[toolIndex]).Click();
                     step = 3;
                     break;
                 }
                 click("tab1");
                 require(element("row0").IsClassSet("changed") && element("value0").GetInnerRML() == pendingVolume,
-                        "Opening Tools discarded the pending audio edit.");
+                        "Opening a panel discarded the pending audio edit.");
                 click("general-tab");
                 require(element("direct").IsClassSet("changed") && contains("direct-value", "On"),
-                        "Opening Tools discarded the pending direct launch edit.");
+                        "Opening a panel discarded the pending direct launch edit.");
                 click("cancel");
                 break;
-            case 5:
+            case 5: {
+                // Cancel with pending changes asks first. Keep editing (Escape) returns to the tab with the
+                // edits; Discard goes home.
+                const bool asking = visible("manager") && !visible("preferences") &&
+                                    contains("manager-title", "Discard") && contains("manager-back", "Keep editing");
+                if (discardStep == 0) {
+                    require(asking && context->GetFocusElement() == &element("manager-back"),
+                            "Cancel with pending changes did not ask, with Keep editing focused.");
+                    inject({.source = keyboard, .payload = InputEvent::KeyChanged{
+                        .scancode = SDL_SCANCODE_ESCAPE, .pressed = true}});
+                    inject({.source = keyboard, .payload = InputEvent::KeyChanged{
+                        .scancode = SDL_SCANCODE_ESCAPE, .pressed = false}});
+                } else if (discardStep == 1) {
+                    require(!visible("manager") && visible("preferences") && element("direct").IsClassSet("changed") &&
+                            element("cancel").IsClassSet("selected"), "Keep editing lost the pending edits.");
+                    click("cancel");
+                } else if (discardStep == 2) {
+                    require(asking, "The second Cancel did not ask.");
+                    click("confirm-discard");
+                }
+                if (discardStep++ < 3) {
+                    step = 5;
+                    break;
+                }
                 checkHome();
-                require(element("settings").IsClassSet("selected"), "Cancel did not restore Settings focus.");
+                require(element("settings").IsClassSet("selected"), "Discard did not restore Settings focus.");
                 break;
+            }
             case 6:
                 checkHome();
                 require(fe10_setting_int("audio.volume", -1) == 40 && !fe10::ui::directLaunchEnabled(),
@@ -573,6 +741,28 @@ void testGeneral(SDL_Window& window, Rml::Context& context, const fs::path& prof
     require(read(profile / "session-history") == history + "0\n1\n", "Automatic retry loop or missing direct launch.");
 }
 
+// The Cancel button under the extraction bar. The extraction itself needs a disc image.
+void importCancelTest(SDL_Window& window, Rml::Context& context) {
+    auto* document = fe10::ui::loadLauncherDocument(context);
+    require(document != nullptr, "Could not load the launcher document.");
+    const std::string root;
+    fe10::ui::Launcher home(document, &window, root);
+    const auto hidden = [&](const char* id) { return document->GetElementById(id)->IsClassSet("hidden"); };
+    home.show(false, "", "Extracting");
+    require(hidden("cancel-import"), "Cancel showed before an extraction.");
+    home.offerCancel();
+    require(!hidden("cancel-import") && !home.cancelRequested(), "Cancel was not offered.");
+    home.drop("package.zip");
+    require(hidden("manager"), "A dropped file interrupted the extraction.");
+    auto* button = document->GetElementById("cancel-import");
+    button->Click();
+    require(home.cancelRequested() && !home.cancelRequested(), "The click did not ask to cancel once.");
+    require(hidden("cancel-import"), "Cancel stayed after it was used.");
+    home.offerCancel();
+    home.completeProgress();
+    require(hidden("cancel-import"), "Cancel stayed on the full bar.");
+}
+
 void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     fs::create_directories(profile / "crash_reports" / oldReport);
     fs::create_directories(gameRoot(profile) / "files");
@@ -603,10 +793,12 @@ void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     require(Rml::Initialise(), "Could not initialize RmlUi.");
     auto* context = Rml::CreateContext("launcher-test", {760, 680});
     require(context != nullptr, "Could not create the RmlUi context.");
-    auto* document = fe10::ui::loadLauncherDocument(*context);
-    require(document != nullptr, "Could not load the launcher document.");
+    Rml::ElementDocument* document = nullptr;
 
     try {
+        importCancelTest(*window, *context);
+        document = fe10::ui::loadLauncherDocument(*context);
+        require(document != nullptr, "Could not reload the launcher after the cancel test.");
         appearanceTest(*window, profile);
         runTest(*window, *document, profile, {});
         context->Update();

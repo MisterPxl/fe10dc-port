@@ -1,5 +1,7 @@
 #include "launcher.hpp"
 
+#include "fe10/cloud.h"
+#include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 
 #include <cstdio>
@@ -41,8 +43,8 @@ void Launcher::openScreen(Screen next) {
 Launcher::ScreenView Launcher::setupView() {
     ScreenView view{root.empty() ? "Set up game" : "Change game", validationHelp};
     const int revision = disc::buildRevision();
-    view.notice = revision < 0 ? "Use your US Wii disc (RFEE01, revision 0 or 1)."
-        : "Use your US Wii disc (RFEE01, revision " + std::to_string(revision) + "). This build was made for that revision.";
+    view.notice = "Use your US Wii disc (RFEE01, revision " +
+        (revision < 0 ? std::string("0 or 1") : std::to_string(revision)) + ").";
     if (!root.empty()) {
         if (const auto current = disc::source(); !current.empty())
             view.content = "<p>Current source<br/>" + Rml::StringUtilities::EncodeRml(current) + "</p>";
@@ -74,8 +76,12 @@ Launcher::ScreenView Launcher::modsView() {
     if (installer.active()) {
         view.content = installer.html();
     } else {
-        if (view.notice.empty()) view.notice = "Drop a mod folder or .zip here to install it.";
+        if (view.notice.empty()) view.notice = "Drop a mod folder or .zip here, or install one below.";
         view.content = mods.html();
+        // Two buttons: a native dialog picks either files or folders.
+        if (!mods.confirming())
+            view.content += managerButton("install-zip", "Install mod from ZIP...") +
+                            managerButton("install-folder", "Install mod folder...");
     }
     view.confirm = installer.confirming() || mods.confirming();
     return view;
@@ -101,15 +107,22 @@ Launcher::ScreenView Launcher::view() {
         return {"Reset graphics?", "", "",
                 confirmationMarkup("Restore the default graphics settings for your next game session? "
                     "This will replace your saved graphics preferences.", "confirm-graphics", "Reset graphics"), true};
+    case Screen::DiscardSettings:
+        return {"Discard changes?", "", "",
+                confirmationMarkup("Your changes in Settings have not been saved.", "confirm-discard", "Discard"),
+                true, false, "Keep editing"};
     case Screen::Appearance:
         return {"Appearance", "Changes apply immediately to this profile.", notice, art.appearance.rows()};
     case Screen::Saves:
-        return {"Saves", "Review the destination before replacing a save.", notice, saves.html()};
+        return {"Saves", "Changes apply immediately. Review the destination before replacing a save.", notice,
+                saves.html() + (saves.browsing() ? cloudRow() : "")};
     case Screen::Controllers:
-        return {"Controllers", "Select a controller or assign buttons for Port 1.", controllers.notice(),
-                controllers.html(), false, controllers.isCapturing()};
+        return {"Controllers", "Changes apply immediately. Left and Right pick the keyboard or controller binding.",
+                controllers.notice(),
+                controllers.html(), controllers.confirming(), controllers.modal()};
     case Screen::Diagnostics:
-        return {"Diagnostics", "Use Left and Right to turn pages. Review the report before exporting.",
+        return {"Diagnostics", diagnostics.paged() ? "Use Left and Right to turn pages. Review the report before exporting."
+                                                   : "Review the report before exporting.",
                 diagnostics.notice(), diagnostics.html()};
     case Screen::None: break;
     }
@@ -119,7 +132,10 @@ Launcher::ScreenView Launcher::view() {
 // What a screen button queues. Most are carried out by manage().
 Launcher::Action Launcher::buttonAction(const std::string& id) const {
     if (screen == Screen::Setup) return id == "image" ? Action::Image : Action::Folder;
+    if (screen == Screen::DiscardSettings) return Action::Discard;
     if (screen == Screen::Appearance && id.starts_with("pick-")) return Action::PickArt;
+    if (screen == Screen::Mods && id == "install-zip") return Action::ModZip;
+    if (screen == Screen::Mods && id == "install-folder") return Action::ModFolder;
     if (screen == Screen::Recovery && id == "retry") return Action::Play;
     if (screen == Screen::Recovery && id == "retry-clean") return Action::PlayWithoutMods;
     return Action::Manage;
@@ -136,12 +152,13 @@ void Launcher::renderScreen(const std::string& keep) {
     screenHelp = shown.help;
     get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(shown.notice));
     body->SetInnerRML(shown.content);
+    showColumn();
     Rml::ElementList items;
     // Query in document order so nested import actions precede Export all.
     body->QuerySelectorAll(items, ".manager-button");
     for (auto* item : items) visible.add({item, buttonAction(item->GetId())});
     auto* back = get("manager-back");
-    back->SetInnerRML(shown.confirm || shown.cancels ? "Cancel" : "Back");
+    back->SetInnerRML(shown.dismiss ? shown.dismiss : shown.confirm || shown.cancels ? "Cancel" : "Back");
     back->SetClass("hidden", busy());
     if (shown.confirm) back->SetAttribute("data-confirm-cancel", true);
     else back->RemoveAttribute("data-confirm-cancel");
@@ -150,6 +167,11 @@ void Launcher::renderScreen(const std::string& keep) {
     document->UpdateDocument();
     if (visible.empty()) setHelp(*get("manager-help"), screenHelp);
     else focus(visible.initialIndex(keep));
+}
+
+void Launcher::showColumn() {
+    get("manager-content")->SetClass("pad-column", screen == Screen::Controllers &&
+                                     controllers.column() == fe10::input::Column::Controller);
 }
 
 void Launcher::manage(const std::string& id) {
@@ -164,10 +186,11 @@ void Launcher::manage(const std::string& id) {
     case Screen::Appearance: manageAppearance(id); return;
     case Screen::Controllers:
         controllers.action(id);
-        renderScreen(controllers.isCapturing() ? "" : id);
+        renderScreen(controllers.focusId());
         return;
     case Screen::Saves:
-        if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
+        if (id == cloudId) toggleCloud();
+        else if (saves.action(id)) toast(id == "save-confirm-restore" ? "Backup restored." : "Saves imported.");
         break;
     case Screen::Diagnostics: diagnostics.action(id); break;
     case Screen::Mods:
@@ -179,6 +202,25 @@ void Launcher::manage(const std::string& id) {
     default: return;
     }
     renderScreen(id);
+}
+
+// Like the in-game Cloud page: applies at once, and a setting left on stays visible so it can be turned off.
+std::string Launcher::cloudRow() const {
+    const bool on = std::string_view(fe10_setting(fe10::cloud::key, "off")) != "off";
+    const char* unavailable = fe10_cloud_unavailable();
+    if (unavailable && !on) return {};
+    return managerButton(cloudId, std::string("Cloud saves · ") + (on ? "On" : "Off"),
+                         {.help = unavailable ? unavailable : fe10::cloud::help});
+}
+
+void Launcher::toggleCloud() {
+    const std::string previous = fe10_setting(fe10::cloud::key, "off");
+    const bool on = previous != "off";
+    if (!on && fe10_cloud_unavailable()) return;
+    fe10_setting_set(fe10::cloud::key, on ? "off" : "icloud");
+    if (fe10_settings_save()) return;
+    fe10_setting_set(fe10::cloud::key, previous.c_str());
+    notice = "Could not save settings.ini. Check folder permissions and try again.";
 }
 
 void Launcher::manageRecovery(const std::string& id) {
@@ -232,7 +274,7 @@ bool Launcher::pickArtwork() {
     for (auto item : artworkItems) {
         if (visible.current().element->GetId() != std::string("pick-") + artworkName(item)) continue;
         picked = item;
-        pickingArtwork = true;
+        picking = true;
         return true;
     }
     return false;
@@ -263,8 +305,23 @@ bool Launcher::stepBack() {
 
 void Launcher::drop(const char* path) {
     if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
-    if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
+    if (launching || cancellable || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
         (screen != Screen::None && screen != Screen::Mods) || pending != Action::None) return;
+    offerMod(path);
+}
+
+void Launcher::finishModPick(const std::string& path, const std::string& error) {
+    picking = false;
+    if (!path.empty()) {
+        offerMod(path);
+        return;
+    }
+    notice = error;
+    renderScreen();
+}
+
+// Asks before installing, whether the package was dropped or chosen.
+void Launcher::offerMod(const std::string& path) {
     installer.offer(path);
     notice.clear();
     mods.back(); // A pending removal gives way to the dropped package.
@@ -299,7 +356,7 @@ void Launcher::showSessionFailure() {
 }
 
 void Launcher::finishArtwork(const std::string& path, const std::string& error) {
-    pickingArtwork = false;
+    picking = false;
     if (path.empty() && error.empty()) return; // Cancellation never means restore.
     notice = error.empty() ? art.appearance.change(picked, path, window) : error;
     refreshArt();

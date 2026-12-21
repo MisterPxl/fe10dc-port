@@ -57,4 +57,12 @@ inline std::string adjustmentArrow(int direction, std::string_view classes) {
            "'>" + (direction < 0 ? "&lt;" : "&gt;") + "</div>";
 }
 
+// A range input over 0..max. `row`, when set, names the settings row it drives.
+inline std::string sliderMarkup(std::string_view id, int row = -1, int max = 0, int value = 0) {
+    std::string markup = "<input type='range' class='slider' id='" + escapeMarkup(id) + "' min='0' max='" +
+                         std::to_string(max) + "' step='1' value='" + std::to_string(value) + "'";
+    if (row >= 0) markup += " data-row='" + std::to_string(row) + "'";
+    return markup + "/>";
+}
+
 } // namespace fe10::ui

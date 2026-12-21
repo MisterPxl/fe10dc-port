@@ -86,9 +86,28 @@ inline int adjustmentDirection(Rml::Element& row, int fallback = 0) {
     return fallback;
 }
 
+// RmlUi sends Change when a slider's `max` or `value` is written. Listeners skip Change while syncing().
+class SliderSync {
+public:
+    bool syncing() const { return syncing_; }
+
+    void set(Rml::Element& slider, int max, int value) {
+        syncing_ = true;
+        slider.SetAttribute("max", max);
+        slider.SetAttribute("value", value);
+        syncing_ = false;
+    }
+
+private:
+    bool syncing_ = false;
+};
+
+// Errors are marked by shape as well as colour. Drawn by the theme, so it needs no font glyph.
+inline constexpr char errorMark[] = "<span class='error-mark'>!</span>";
+
 inline void setHelp(Rml::Element& element, const std::string& text, bool error = false) {
     element.SetClass("error", error);
-    element.SetInnerRML(Rml::StringUtilities::EncodeRml(text));
+    element.SetInnerRML((error ? errorMark : "") + Rml::StringUtilities::EncodeRml(text));
     element.SetScrollTop(0);
 }
 

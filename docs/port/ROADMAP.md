@@ -69,12 +69,12 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 - [~] **Port 1** shows the active device and supports automatic assignment, explicit selection and per-device mappings. See [desktop controller setup](INPUT.md#desktop-controller-setup).
 - [~] **Shader precompilation** queues cached or bundled descriptors in the background. The launcher shows pending jobs and keeps Play available. The [Metal comparison](MAC_APP.md#cold-pipeline-precompilation) covered 15 descriptors. Repeat on D3D12.
 - [~] [Launcher settings](MAC_APP.md#prelaunch-settings) and the [F1 overlay](MOD_MENU.md#desktop-settings-in-rmlui-2026-12-14) share `settings.ini`. Live volume and mute passed keyboard and mouse checks on macOS. Keep ImGui accessible through **Advanced View** for debugging.
-- [~] **Settings → Tools → Appearance** imports a background, title logo and running app icon independently. [Profile copies and defaults](MAC_APP.md#custom-artwork) work before disc setup. macOS tests covered PNG validation, persistence and restore. Verify the native picker through to import and the running icon in both processes.
+- [~] **Settings → General → Appearance** imports a background, title logo and running app icon independently. [Profile copies and defaults](MAC_APP.md#custom-artwork) work before disc setup. macOS tests covered PNG validation, persistence and restore. Verify the native picker through to import and the running icon in both processes.
 
 ### M2.3 — Polished Mod Manager UI & Crash UX
 
 - [~] [Mods](MODS.md#launcher-mod-manager) supports toggles, drag priority, variants, conflict counts and confirmed ZIP or folder drops. [Finder installs](MAC_APP.md#finder-and-save-dialogs-2026-12-14), reordering and runtime priority passed on macOS.
-- [~] [Settings → Tools → Saves](SAVE_TRANSFER.md#desktop-launcher) and [in-game Saves](SAVE_TRANSFER.md#in-game-menus) share slot selection, native pickers and transfer code. macOS imports and exports passed with synthetic saves. Legacy fallback and Advanced View retain their own dialogs.
+- [~] [Launcher Saves](SAVE_TRANSFER.md#desktop-launcher) and [in-game Saves](SAVE_TRANSFER.md#in-game-menus) share slot selection, native pickers and transfer code. macOS imports and exports passed with synthetic saves. Legacy fallback and Advanced View retain their own dialogs.
 - [~] [Diagnostics](CRASH.md#desktop-diagnostics) is available from Session recovery and shows a matching crash report and game log when present. The [session test](CRASH.md#automated-launcher-session-test) covers failures with and without a new report.
 
 ### M2.4 — Desktop essentials

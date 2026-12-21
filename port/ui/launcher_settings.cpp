@@ -4,9 +4,14 @@
 #include "fe10/prelaunch.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 namespace fe10::ui {
+namespace {
+// Seen on the selected row too, where the orange bar is easy to miss.
+constexpr char changedMark[] = "• ";
+}
 
 void Launcher::buildSettings() {
     struct Row {
@@ -22,32 +27,41 @@ void Launcher::buildSettings() {
         {"cache", "Clear shader cache", Action::ClearCache, "<div class='choice' id='cache-size'></div>"},
         {"direct", "Direct launch", Action::Direct, "<div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
             "<div class='value' id='direct-value'></div>" + adjustmentArrow(1, "arrow") + "</div>"},
+        {"appearance", "Appearance", Action::Appearance},
+        {"diagnostics", "Diagnostics", Action::Diagnostics},
     };
-    std::string markup = "<div class='location' id='game-location'></div>";
-    for (const auto& row : general)
-        markup += buttonMarkup(row.id, "option",
-                               "<div class='label'><span>" + std::string(row.label) + "</span></div>" + row.choice);
-    get("general")->SetInnerRML(markup);
-    for (const auto& row : general) buttons.push_back({get(row.id), row.action});
+    const Row bindings{"controllers", "Controllers and bindings", Action::Controllers};
+    const auto rowMarkup = [](const Row& row) {
+        return buttonMarkup(row.id, "option",
+                            "<div class='label' data-text='" + Rml::StringUtilities::EncodeRml(row.label) + "'></div>" + row.choice);
+    };
+    const auto mount = [this, &rowMarkup](const char* container, std::string markup, std::span<const Row> rows) {
+        for (const Row& row : rows) markup += rowMarkup(row);
+        get(container)->SetInnerRML(markup);
+        for (const Row& row : rows) buttons.push_back({get(row.id), row.action});
+    };
+    mount("general", "<div class='location' id='game-location'></div>", general);
 
     tabs.add("general-tab", generalPage, "General");
     size_t maxRows = 0;
     for (int i = 0; i < (int)pages.size(); ++i) {
-        tabs.add("tab" + std::to_string(i), i, pages[i].title);
+        tabs.add(i == controlsPage ? "controls-tab" : "tab" + std::to_string(i), i, pages[i].title);
         maxRows = std::max(maxRows, pages[i].options.size());
     }
-    tabs.add("tools-tab", toolsPage, "Tools");
     tabs.mount(*this);
 
-    // The option tabs share one set of rows.
-    std::string rows;
+    // The option tabs share one set of rows. openTab() shows either the arrows or the slider.
+    // The Controls tab opens with the row that leads to the bindings.
+    std::string rows = rowMarkup(bindings);
     for (size_t i = 0; i < maxRows; ++i) {
-        const auto id = std::to_string(i);
+        const std::string id = std::to_string(i);
         rows += buttonMarkup("row" + id, "option", "<div class='label' id='label" + id +
             "'></div><div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
+            sliderMarkup("slider" + id, (int)i) +
             "<div class='value' id='value" + id + "'></div>" + adjustmentArrow(1, "arrow") + "</div>");
     }
     get("rows")->SetInnerRML(rows);
+    buttons.push_back({get(bindings.id), bindings.action});
     for (int i = 0; i < (int)maxRows; ++i)
         buttons.push_back({get("row" + std::to_string(i)), Action::Option, i});
     buttons.push_back({get("save"), Action::Save});
@@ -78,35 +92,46 @@ void Launcher::saveSettings(bool ready) {
     show(ready);
 }
 
+bool Launcher::settingsChanged() const {
+    return draft.dirty() || direct != directLaunchEnabled();
+}
+
 void Launcher::openTab(int index, std::string_view keep) {
     page = index;
     tabs.activate(page);
-    const bool tools = page == toolsPage;
     const bool general = page == generalPage;
     get("general")->SetClass("hidden", !general);
     if (general) refreshGeneral();
-    get("tools")->SetClass("hidden", !tools);
-    get("rows")->SetClass("hidden", tools || general);
-    get("reset")->SetClass("hidden", tools || general);
+    get("rows")->SetClass("hidden", general);
+    get("reset")->SetClass("hidden", general);
     get("sky")->SetClass("settings", true);
     get("menu")->SetClass("hidden", true);
     get("preferences")->SetClass("hidden", false);
     visible.clear();
+    // Drawn here, like the option rows, so the labels follow the disc's artwork once it loads.
+    const auto drawLabel = [this](Rml::Element& row) {
+        auto* label = row.QuerySelector(".label");
+        label->SetInnerRML(art.image("pointer") + art.label(label->GetAttribute<Rml::String>("data-text", ""), 20));
+    };
     for (auto button : buttons) {
         if (button.action == Action::Option) {
-            bool hidden = general || tools || button.index >= (int)pages[page].options.size();
+            bool hidden = general || button.index >= (int)pages[page].options.size();
             button.element->SetClass("hidden", hidden);
             if (hidden) continue;
+            button.element->SetClass("slider", pages[page].options[button.index].slider);
             get("label" + std::to_string(button.index))->SetInnerRML(
                 art.image("pointer") + art.label(pages[page].options[button.index].label, 20));
             renderValue(button.index);
             visible.add(button);
+        } else if (button.action == Action::Controllers) {
+            button.element->SetClass("hidden", page != controlsPage);
+            if (page != controlsPage) continue;
+            drawLabel(*button.element);
+            visible.add(button);
         } else if (general && button.element->GetParentNode() == get("general")) {
+            drawLabel(*button.element);
             visible.add(button);
-        } else if (tools && (button.action == Action::Controllers || button.action == Action::Saves ||
-                             button.action == Action::Diagnostics || button.action == Action::Appearance)) {
-            visible.add(button);
-        } else if (button.action == Action::Save || (!general && !tools && button.action == Action::Reset) ||
+        } else if (button.action == Action::Save || (!general && button.action == Action::Reset) ||
                    button.action == Action::Cancel) {
             visible.add(button);
         }
@@ -118,14 +143,25 @@ void Launcher::returnToSettings() {
     screen = Screen::None;
     get("manager")->SetClass("hidden", true);
     const auto origin = std::exchange(settingsFocus, {});
+    draft.refresh();
     openTab(origin.page, origin.id);
+}
+
+namespace {
+std::string homeRelative(std::string path) {
+    const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+    const std::string_view prefix = home ? home : "";
+    if (!prefix.empty() && path.starts_with(prefix)) path = "~" + path.substr(prefix.size() - 1);
+    return path;
+}
 }
 
 void Launcher::refreshGeneral() {
     const int rev = disc::revision(root);
-    std::string info = root.empty() ? "No verified installation" :
-        (rev < 0 ? "Game files" : "RFEE01 · Revision " + std::to_string(rev)) +
-        "<br/>" + Rml::StringUtilities::EncodeRml(desktopFolderPath(DesktopFolder::GameFiles, root));
+    std::string info = "<div class='location-title'>Game files</div>";
+    info += root.empty() ? "No verified installation" :
+        (rev < 0 ? std::string("RFEE01") : "RFEE01, revision " + std::to_string(rev)) +
+        "<br/>" + Rml::StringUtilities::EncodeRml(homeRelative(desktopFolderPath(DesktopFolder::GameFiles, root)));
     if (const auto mismatch = disc::revisionNotice(root); !mismatch.empty())
         info += "<br/>" + Rml::StringUtilities::EncodeRml(mismatch);
     get("game-location")->SetInnerRML(info);
@@ -136,13 +172,17 @@ void Launcher::refreshGeneral() {
 
 void Launcher::renderValue(int row) {
     const auto id = std::to_string(row);
-    get("value" + id)->SetInnerRML(draft.label(page, row));
-    get("row" + id)->SetClass("changed", draft.changed(page, row));
+    const bool changed = draft.changed(page, row);
+    get("value" + id)->SetInnerRML(std::string(changed ? changedMark : "") + draft.label(page, row));
+    get("row" + id)->SetClass("changed", changed);
+    if (pages[page].options[row].slider)
+        sliders.set(*get("slider" + id), (int)pages[page].options[row].choices.size() - 1, draft.position(page, row));
 }
 
 void Launcher::renderDirect() {
-    get("direct-value")->SetInnerRML(direct ? "On" : "Off");
-    get("direct")->SetClass("changed", direct != directLaunchEnabled());
+    const bool changed = direct != directLaunchEnabled();
+    get("direct-value")->SetInnerRML(std::string(changed ? changedMark : "") + (direct ? "On" : "Off"));
+    get("direct")->SetClass("changed", changed);
 }
 
 void Launcher::hint() {
@@ -164,7 +204,7 @@ void Launcher::hint() {
     case Action::ClearCache: title = "Shader cache"; text = "Clear cached shaders on the next app startup. You will be asked to confirm."; break;
     case Action::Direct: title = "Direct launch"; text = "Go straight to the game when the installation is valid. Hold Shift while opening the app to show the launcher."; break;
     case Action::Appearance: title = "Appearance"; text = "Adjust motion, launcher audio, background, title logo and app icon."; break;
-    case Action::Controllers: title = "Controllers"; text = "Assign devices and configure button mappings."; break;
+    case Action::Controllers: title = "Controllers"; text = "Choose a controller and change keyboard and controller bindings. Changes there apply at once."; break;
     case Action::Saves: title = "Saves"; text = "Manage local saves and transfers."; break;
     case Action::Diagnostics: title = "Diagnostics"; text = "Review session logs and crash reports."; break;
     case Action::Save: text = "Save changes from all tabs to settings.ini."; break;
@@ -176,13 +216,14 @@ void Launcher::hint() {
     setHelp(*get("hint"), text);
 }
 
-void Launcher::finishDiscChange(const std::string& error) {
+void Launcher::finishDiscChange(const std::string& error, bool cancelled) {
     if (settingsFocus.page < 0) {
         show(!root.empty(), error);
-        return;
+    } else {
+        returnToSettings();
+        if (!error.empty()) setHelp(*get("hint"), error, true);
     }
-    returnToSettings();
-    if (!error.empty()) setHelp(*get("hint"), error, true);
+    if (cancelled) toast("Import cancelled.");
 }
 
 void Launcher::rechecked(const std::string& error) {

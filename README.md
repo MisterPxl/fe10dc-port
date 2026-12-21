@@ -92,7 +92,7 @@ entire `Radiant Dawn` folder so the executable can find its DLLs and disc tool.
    requires 3.2 GB of free space and extracts under `disc-images/` in your profile.
    Choose **Use extracted folder** to use an existing folder with `files/` and `sys/`
    in place, such as `orig/RFEE01` from the build.
-2. Connect a controller, if using one. Open **Settings → Tools → Controllers** to check
+2. Connect a controller, if using one. Open **Settings → Controls → Controllers and bindings** to check
    the Port 1 assignment, choose a specific device or remap a button or axis.
    [Controller setup and default controls](docs/port/INPUT.md#desktop-controls)
 3. Select **Play** when disc verification completes. To end the game and return, save
@@ -105,26 +105,26 @@ Windows. **Settings → General → Open folder** opens the active profile and r
 ## Customize the launcher and game
 
 - **Settings** covers graphics, game audio, speed, rules, map aids, rewind and textures.
-  Tab switches pages, Left/Right changes a value, and Escape discards pending edits.
+  Tab switches pages and Left/Right changes a value. Escape asks before it discards pending edits.
   Choose **Save and return** to apply the draft. Startup fullscreen, anti-aliasing and
   anisotropy apply the next time the game starts.
 - **Settings → General** lets you change or recheck the installation and queue a shader-cache
   clear for the next app startup. Enable **Direct launch** there to go straight to the game.
   Hold **Shift** while opening the app to show the launcher.
-- **Settings → Tools → Appearance** adjusts launcher music, mute and motion. Use **Choose PNG**
+- **Settings → General → Appearance** adjusts launcher music, mute and motion. Use **Choose PNG**
   to set a background, title logo or running window icon, and **Restore** to return to the
   default for that item. [Artwork dimensions and behavior](docs/port/MAC_APP.md#custom-artwork)
 - Drop a mod folder or ZIP containing `mod.ini` on Home or **Mods**, then confirm **Install**.
   Use the mod list to toggle mods, choose variants and set priority.
   [Package requirements and priority rules](docs/port/MODS.md#launcher-mod-manager)
-- Open **Settings → Tools → Saves** to import Wii or Dolphin saves and export all saves or a
-  single slot. [Save transfer](docs/port/SAVE_TRANSFER.md#desktop-launcher)
+- Open **Saves** on Home to import Wii or Dolphin saves, export all saves or a single slot,
+  and turn cloud saves on or off. [Save transfer](docs/port/SAVE_TRANSFER.md#desktop-launcher)
 
 ## Recover a session
 
 After a game failure, **Session recovery** offers a retry, one session without mods, a
-graphics reset and diagnostics. Use **Save backups** in recovery or in **Settings → Tools
-→ Saves** to review and restore a previous save. **Settings → Tools → Diagnostics**
+graphics reset and diagnostics. Use **Save backups** in recovery or in **Saves** to review
+and restore a previous save. **Settings → General → Diagnostics**
 opens reports and the last game log and can save a redacted report locally.
 [Session recovery and diagnostics](docs/port/CRASH.md#desktop-diagnostics) ·
 [Restore a save backup](docs/port/SAVE_TRANSFER.md#restore-an-automatic-backup)

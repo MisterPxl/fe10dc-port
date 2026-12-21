@@ -20,6 +20,7 @@ struct ActionInfo {
     const char* label;
     const char* defKeys;
     const char* defPad;
+    const char* hint = ""; // The console button, when the label is the action's role.
 };
 /* order = FE10_ACT_* in input.h */
 inline constexpr ActionInfo kActs[FE10_ACT_COUNT] = {
@@ -27,8 +28,8 @@ inline constexpr ActionInfo kActs[FE10_ACT_COUNT] = {
     {"down", "Down", "Down, S", "dpdown, lefty+"},
     {"left", "Left", "Left, A", "dpleft, leftx-"},
     {"right", "Right", "Right, D", "dpright, leftx+"},
-    {"confirm", "Confirm (Wii 2)", "Space, Return, Mouse Left", "south"},
-    {"cancel", "Cancel (Wii 1)", "Escape, Backspace, Mouse Right", "east"},
+    {"confirm", "Confirm", "Space, Return, Mouse Left", "south", "Wii Remote 2"},
+    {"cancel", "Cancel", "Escape, Backspace, Mouse Right", "east", "Wii Remote 1"},
     {"wii_a", "Wii A", "Q", "west"},
     {"wii_b", "Wii B", "E", "north"},
     {"plus", "Wii +", "P", "start"},

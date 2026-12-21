@@ -15,10 +15,9 @@ using namespace aurora::input;
 
 Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot)
     : document(doc), buttons{
-    {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("settings"), Action::Settings},
-    {get("controllers"), Action::Controllers},
-    {get("mods"), Action::Mods}, {get("saves"), Action::Saves},
-    {get("diagnostics"), Action::Diagnostics}, {get("appearance"), Action::Appearance}, {get("quit"), Action::Quit},
+    {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("mods"), Action::Mods},
+    {get("saves"), Action::Saves}, {get("settings"), Action::Settings}, {get("quit"), Action::Quit},
+    {get("cancel-import"), Action::CancelImport},
 }, tabs(*get("tabs")), root(gameRoot), window(hostWindow) {
     art.appearance.load(window);
     configurePresentation();
@@ -26,13 +25,13 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
     buildSettings();
     for (auto button : buttons) {
         auto* el = button.element;
-        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("tools"))
+        if (el->GetParentNode() == get("actions"))
             el->SetAttribute("data-label", el->GetInnerRML());
-        el->AddEventListener(Rml::EventId::Mouseover, this);
         el->AddEventListener(Rml::EventId::Click, this);
     }
-    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop})
+    for (auto type : {Rml::EventId::Click, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->AddEventListener(type, this);
+    get("rows")->AddEventListener(Rml::EventId::Change, this);
     layer = register_layer({
         .label = "Prelaunch",
         // Prelaunch is the only interactive UI until Play hands off to the game.
@@ -51,11 +50,11 @@ Launcher::~Launcher() {
     audio.stop();
     unregister_layer(layer);
     for (auto button : buttons) {
-        button.element->RemoveEventListener(Rml::EventId::Mouseover, this);
         button.element->RemoveEventListener(Rml::EventId::Click, this);
     }
-    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop})
+    for (auto type : {Rml::EventId::Click, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->RemoveEventListener(type, this);
+    get("rows")->RemoveEventListener(Rml::EventId::Change, this);
     tabs.unmount(*this);
     document->Close();
 }
@@ -63,7 +62,7 @@ Launcher::~Launcher() {
 void Launcher::show(bool ready, const std::string& error, const std::string& busy) {
     extraction.reset();
     progressText.clear();
-    const bool fromSettings = page >= 0;
+    const bool fromSettings = page >= 0 || settingsFocus.page >= 0;
     const auto from = std::exchange(screen, Screen::None);
     get("sky")->SetClass("settings", false);
     if (busy.empty()) settingsFocus = {};
@@ -73,19 +72,20 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
     get("preferences")->SetClass("hidden", true);
     get("menu")->SetClass("hidden", false);
     get("progress")->SetClass("hidden", true);
+    endCancel();
     auto* status = get("status");
     std::string message;
     if (!error.empty()) message = Rml::StringUtilities::EncodeRml(error);
     else if (ready) message = Rml::StringUtilities::EncodeRml(disc::revisionNotice(root));
     if (!busy.empty()) message = busy;
-    status->SetInnerRML(message);
+    status->SetInnerRML((error.empty() ? "" : errorMark) + message);
     status->SetClass("error", !error.empty());
     visible.clear();
     int initial = 0;
     for (auto button : buttons) {
         if (button.element->GetParentNode() != get("actions")) continue;
         const bool enabled = busy.empty() && (button.action == Action::Quit || button.action == Action::Settings ||
-                                              button.action == Action::Mods ||
+                                              button.action == Action::Mods || button.action == Action::Saves ||
                                               button.action == (ready ? Action::Play : Action::Setup));
         button.element->SetClass("hidden", !enabled);
         if (!enabled) continue;
@@ -108,6 +108,10 @@ Launcher::Action Launcher::takeAction(bool ready) {
     case Action::PickArt:
         if (pickArtwork()) return action;
         break;
+    case Action::ModZip:
+    case Action::ModFolder:
+        picking = true;
+        return action;
     case Action::Manage: manage(visible.current().element->GetId()); break;
     case Action::Reorder:
         mods.reorder(source, target);
@@ -116,9 +120,11 @@ Launcher::Action Launcher::takeAction(bool ready) {
     case Action::Settings: loadSettings(); break;
     case Action::Reset: resetTab(); break;
     case Action::Save: saveSettings(ready); break;
+    case Action::Discard: show(ready); break;
     case Action::Cancel:
         if (stepBack()) break;
-        if (!recoveryFocus.empty()) recovery("Choose how to continue.", std::string(recoveryFocus));
+        if (page >= 0 && settingsChanged()) openScreen(Screen::DiscardSettings);
+        else if (!recoveryFocus.empty()) recovery("Choose how to continue.", std::string(recoveryFocus));
         else if (settingsFocus.page >= 0) returnToSettings();
         else show(ready);
         break;
@@ -127,9 +133,9 @@ Launcher::Action Launcher::takeAction(bool ready) {
     return Action::None;
 }
 
-void Launcher::focus(int index) {
+void Launcher::focus(int index, bool reveal) {
     if (visible.empty()) return;
-    if (visible.select(index, screen != Screen::None)) audio.play(LauncherSound::Move);
+    if (visible.select(index, reveal && screen != Screen::None)) audio.play(LauncherSound::Move);
     const auto* item = visible.current().element;
     if (std::getenv("FE10_TRACE_LAUNCHER"))
         std::fprintf(stderr, "fe10-launcher: focus %s\n", item->GetId().c_str());
@@ -146,7 +152,7 @@ void Launcher::toast(const std::string& text) {
     auto* el = get("toast");
     el->SetInnerRML(Rml::StringUtilities::EncodeRml(text));
     el->SetClass("hidden", text.empty());
-    toastUntil = SDL_GetTicks() + 2600;
+    toastUntil = SDL_GetTicks() + 4000;
 }
 
 void Launcher::configurePresentation() {
@@ -183,7 +189,7 @@ void Launcher::loadArt() {
     get("frame")->SetInnerRML(corners);
     for (auto button : buttons) {
         auto* el = button.element;
-        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("tools")) {
+        if (el->GetParentNode() == get("actions")) {
             el->SetInnerRML(art.image("pointer") + art.label(el->GetAttribute<Rml::String>("data-label", ""), 30));
         }
     }
@@ -206,6 +212,40 @@ void Launcher::fitBackground() {
 
 void Launcher::progress(DiscBytes bytes) {
     extraction.update(bytes, SDL_GetTicksNS(), art.appearance.preferences().reduceMotion);
+    renderProgress();
+}
+
+void Launcher::offerCancel() {
+    auto* button = get("cancel-import");
+    button->SetClass("hidden", false);
+    cancellable = true;
+    visible.clear();
+    visible.add({button, Action::CancelImport});
+    focus(0);
+}
+
+bool Launcher::cancelRequested() {
+    if (pending != Action::CancelImport) return false;
+    pending = Action::None;
+    endCancel();
+    get("status")->SetInnerRML("Cancelling the import...");
+    return true;
+}
+
+void Launcher::endCancel() {
+    if (!cancellable) return;
+    cancellable = false;
+    visible.clear();
+    get("cancel-import")->SetClass("hidden", true);
+}
+
+void Launcher::completeProgress() {
+    endCancel();
+    extraction.complete();
+    renderProgress();
+}
+
+void Launcher::renderProgress() {
     if (auto text = extraction.markup(); text != progressText) {
         progressText = std::move(text);
         get("status")->SetInnerRML(progressText);
@@ -217,17 +257,23 @@ void Launcher::progress(DiscBytes bytes) {
 }
 
 void Launcher::pipelines() {
-    const auto now = SDL_GetTicks();
-    if (now < nextStats) return;
-    nextStats = now + 150;
     // Match Aurora's atomic updates in lib/gfx/pipeline_cache.cpp.
-    const auto& queued = aurora_get_stats()->queuedPipelines;
-    const auto count = __atomic_load_n(&queued, __ATOMIC_RELAXED);
-    if (count == lastQueued) return;
-    lastQueued = count;
-    auto* badge = get("pipelines");
-    badge->SetClass("hidden", count == 0);
-    if (count) badge->SetInnerRML("Compiling " + std::to_string(count) + (count == 1 ? " pipeline" : " pipelines"));
+    const auto* stats = aurora_get_stats();
+    shaders.update(__atomic_load_n(&stats->queuedPipelines, __ATOMIC_RELAXED),
+                   __atomic_load_n(&stats->createdPipelines, __ATOMIC_RELAXED), SDL_GetTicks(),
+                   art.appearance.preferences().reduceMotion);
+    get("pipelines")->SetClass("hidden", !shaders.visible());
+    if (!shaders.visible()) return;
+    if (auto text = shaders.label(); text != shaderText) {
+        shaderText = std::move(text);
+        get("pipelines-label")->SetInnerRML(Rml::StringUtilities::EncodeRml(shaderText));
+    }
+    char width[24];
+    std::snprintf(width, sizeof(width), "%.1f%%", shaders.fraction() * 100.);
+    if (shaderWidth != width) {
+        shaderWidth = width;
+        get("pipelines-fill")->SetProperty("width", shaderWidth);
+    }
 }
 
 void Launcher::updateControllers() {
@@ -238,7 +284,7 @@ void Launcher::updateControllers() {
             ? visible.current().element->GetId() : "";
         if (controllers.refresh() && screen == Screen::Controllers)
             renderScreen(focused == "manager-back" ? controllers.focusId() : focused);
-        auto status = controllers.status();
+        auto status = controllers.footerStatus();
         if (status != portStatus) {
             portStatus = std::move(status);
             get("port-one")->SetInnerRML(Rml::StringUtilities::EncodeRml(portStatus));
