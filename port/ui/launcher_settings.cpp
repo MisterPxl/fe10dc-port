@@ -48,12 +48,13 @@ void Launcher::buildSettings() {
     }
     tabs.mount(*this);
 
-    // The option tabs share one set of rows.
+    // The option tabs share one set of rows. openTab() shows either the arrows or the slider.
     std::string rows;
     for (size_t i = 0; i < maxRows; ++i) {
-        const auto id = std::to_string(i);
+        const std::string id = std::to_string(i);
         rows += buttonMarkup("row" + id, "option", "<div class='label' id='label" + id +
             "'></div><div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
+            sliderMarkup("slider" + id, (int)i) +
             "<div class='value' id='value" + id + "'></div>" + adjustmentArrow(1, "arrow") + "</div>");
     }
     get("rows")->SetInnerRML(rows);
@@ -110,6 +111,7 @@ void Launcher::openTab(int index, std::string_view keep) {
             bool hidden = general || controls || button.index >= (int)pages[page].options.size();
             button.element->SetClass("hidden", hidden);
             if (hidden) continue;
+            button.element->SetClass("slider", pages[page].options[button.index].slider);
             get("label" + std::to_string(button.index))->SetInnerRML(
                 art.image("pointer") + art.label(pages[page].options[button.index].label, 20));
             renderValue(button.index);
@@ -162,6 +164,8 @@ void Launcher::renderValue(int row) {
     const auto id = std::to_string(row);
     get("value" + id)->SetInnerRML(draft.label(page, row));
     get("row" + id)->SetClass("changed", draft.changed(page, row));
+    if (pages[page].options[row].slider)
+        sliders.set(*get("slider" + id), (int)pages[page].options[row].choices.size() - 1, draft.position(page, row));
 }
 
 void Launcher::renderDirect() {

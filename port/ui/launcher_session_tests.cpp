@@ -346,12 +346,22 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 require(contains("direct-value", "On"), "Direct launch did not toggle.");
                 click("tab1");
                 require(element("tab1").IsClassSet("active"), "Audio tab did not open.");
-                click("row0");
+                require(element("row0").IsClassSet("slider"), "Master volume is not a slider.");
+                click("slider0");
                 break;
             }
             case 2:
-                require(element("row0").IsClassSet("changed"), "Volume did not change.");
+                require(element("row0").IsClassSet("changed") && element("row0").IsClassSet("selected"),
+                        "Clicking the volume slider did not change and select the row.");
                 pendingVolume = element("value0").GetInnerRML();
+                require(std::to_string(element("slider0").GetAttribute<int>("value", -1)) + "%" == pendingVolume,
+                        "The volume slider and its label disagree.");
+                press(SDL_SCANCODE_RETURN);
+                require(element("value0").GetInnerRML() == pendingVolume, "Confirm changed a slider.");
+                press(SDL_SCANCODE_LEFT);
+                require(element("value0").GetInnerRML() != pendingVolume, "Left did not move the volume slider.");
+                press(SDL_SCANCODE_RIGHT);
+                require(element("value0").GetInnerRML() == pendingVolume, "Right did not move the volume slider back.");
                 click("controls-tab");
                 require(visible("controls") && !visible("rows") && !visible("reset"), "Controls tab did not open.");
                 click(toolTabs[toolIndex]);

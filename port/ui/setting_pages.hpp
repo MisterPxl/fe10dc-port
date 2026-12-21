@@ -1,12 +1,13 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 namespace fe10::ui {
 
 struct Choice {
-    const char* value;
-    const char* label;
+    std::string value;
+    std::string label;
 };
 
 struct Option {
@@ -16,7 +17,20 @@ struct Option {
     std::vector<Choice> choices;
     int defaultIndex = 0;
     const char* (*unavailable)() = nullptr;
+    bool slider = false; // Drawn as a slider over the choice indices; Confirm leaves it unchanged.
 };
+
+inline Option slider(Option option) {
+    option.slider = true;
+    return option;
+}
+
+inline std::vector<Choice> percentChoices() {
+    std::vector<Choice> choices;
+    for (int percent = 0; percent <= 100; ++percent)
+        choices.push_back({std::to_string(percent), std::to_string(percent) + "%"});
+    return choices;
+}
 
 struct Page {
     const char* title;
@@ -42,9 +56,8 @@ inline const std::vector<Page> pages = {
          {{"on", "On"}, {"off", "Off"}}},
     }},
     {"Audio", {
-        {"audio.volume", "Master volume", "Adjust the overall volume of music, effects, and dialogue.",
-         {{"0", "0%"}, {"10", "10%"}, {"20", "20%"}, {"30", "30%"}, {"40", "40%"},
-          {"50", "50%"}, {"60", "60%"}, {"70", "70%"}, {"80", "80%"}, {"90", "90%"}, {"100", "100%"}}, 10},
+        slider({"audio.volume", "Master volume", "Adjust the overall volume of music, effects, and dialogue.",
+                percentChoices(), 100}),
         {"audio.mute", "Mute audio", "Silence the game while keeping your master volume setting.",
          {{"off", "Off"}, {"on", "On"}}},
     }},
@@ -93,9 +106,9 @@ inline const std::vector<Page> pages = {
     {"Rewind", {
         {"rewind.enabled", "Enable rewind", "Undo actions during the player phase, including previous turns.",
          {{"off", "Off"}, {"on", "On"}}},
-        {"rewind.per_chapter", "Uses per chapter", "Set how often you can rewind in a chapter.",
-         {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}, {"6", "6"},
-          {"7", "7"}, {"8", "8"}, {"9", "9"}, {"10", "10"}, {"0", "Unlimited"}}, 2},
+        slider({"rewind.per_chapter", "Uses per chapter", "Set how often you can rewind in a chapter.",
+                {{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"}, {"6", "6"},
+                 {"7", "7"}, {"8", "8"}, {"9", "9"}, {"10", "10"}, {"0", "Unlimited"}}, 2}),
         {"rewind.rng", "Random rolls after rewind", "Choose Keep to repeat the same rolls for the same actions.",
          {{"new", "Reroll"}, {"same", "Keep"}}},
         {"rewind.gameover", "Rewind on Game Over", "Rewind one step when a lord falls if you have uses left.",

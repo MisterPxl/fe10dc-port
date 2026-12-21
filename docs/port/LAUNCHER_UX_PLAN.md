@@ -18,7 +18,8 @@ its commit.
 | 2.1–2.3 Home order, Settings tabs, save model per screen | Done, `5e37de2` (tests only, no visual check) |
 | 2.4 Launcher and in-game labels | Done in the commit after `5e37de2`; mapping below |
 | 3.1–3.4, 3.6, 3.7 Copy and layout fixes | Done (tests only, no visual check); notes under section 3 |
-| 3.5 Launcher music slider | Open, waits for 3.8; 3.8, 3.5 and 4.0 have a [handoff](LAUNCHER_UX_HANDOFF.md) |
+| 3.8 Sliders for Master volume and Uses per chapter | Done in the commit after `eae2072` (tests only; no visual check, no in-game check); notes under 3.8 |
+| 3.5 Launcher music slider | Open; 3.5 and 4.0 have a [handoff](LAUNCHER_UX_HANDOFF.md) |
 | 4.0 Shared binding model | Decided 2026-12-21, open |
 | Everything else | Open |
 
@@ -141,8 +142,8 @@ to the slider ("70 %", "5", "Unlimited").
 
 | Option | Values | Control |
 |---|---|---|
-| Master volume (`audio.volume`) | 0–100 %, step 10 (step 5 proposed) | Slider |
-| Launcher music (`launcher.music_volume`) | 0–100 %, step 5, Off at 0 (with 3.5) | Slider |
+| Master volume (`audio.volume`) | 0–100 %, step 1 (decided 2026-12-21) | Slider |
+| Launcher music (`launcher.music_volume`) | 0–100 %, step 1, Off at 0 (with 3.5) | Slider |
 | Uses per chapter (`rewind.per_chapter`) | 1–10, then Unlimited as the last notch | Slider |
 | Internal resolution (`graphics.resolution`) | Window, 1x–8x (uneven) | Stepper (decided 2026-12-15) |
 | Battle, enemy, EXP, turbo speeds (`speed.*`) | 3–5 uneven multipliers | Stepper (decided 2026-12-15) |
@@ -161,6 +162,23 @@ Files: `port/ui/setting_pages.hpp` (`Option::slider`), `port/ui/launcher_setting
 `port/rvl-extra/rewind_ui.cpp`.
 Check: each slider reaches both ends by keyboard, D-pad and mouse; the saved value in
 `settings.ini` matches the label; `launcher_tests` covers index mapping and clamping.
+
+Notes on the done part (Master volume and Uses per chapter; Launcher music waits for 3.5):
+
+- With step 1, every whole percent is a choice, so the in-game extra choice for an off-step
+  volume is gone. Keyboard and pad move 1 % per press; about 100 repeats from end to end.
+- A saved value outside the choices (`rewind.per_chapter=15`, `audio.volume=loud`) shows
+  "Custom" with the slider at the nearest numeric choice, or the default when the value is not
+  a number. Nothing is written until the user moves the slider.
+- RmlUi sends `change` when `max` or `value` is written. `SliderSync` (`rml_controls.hpp`)
+  marks those writes so the launcher and the in-game view ignore them.
+- In game, the slider value is kept out of the row markup: the view rebuilds the rows when
+  the markup changes, which would drop a slider being dragged. The game-style fallback menu
+  (no RmlUi) keeps `< value >` for these rows; Confirm does nothing there either.
+- In game, a mouse drag saves `settings.ini` at each step, like held Left/Right already did.
+- Tests: `launcher_tests` (`sliders`) covers the mapping, clamping and out-of-range values;
+  `launcher_session_tests` clicks the volume slider, checks that Confirm leaves it and that
+  Left/Right move it. Nothing checks the in-game page or the look.
 
 ## 4. Controls and bindings
 

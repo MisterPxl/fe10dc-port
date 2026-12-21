@@ -534,14 +534,9 @@ void go(int page) {
 #ifdef FE10_PRELAUNCH
 void rowsAudio(GRows& r) {
     std::vector<std::string> values, labels;
-    const int volume = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100);
-    int current = 0;
-    for (int step = 0; step <= 100; ++step) {
-        if (step % 10 == 0 || step == volume) {
-            if (step == volume) current = (int)values.size();
-            values.push_back(std::to_string(step));
-            labels.push_back(values.back() + "%");
-        }
+    for (int percent = 0; percent <= 100; ++percent) {
+        values.push_back(std::to_string(percent));
+        labels.push_back(values.back() + "%");
     }
     auto applyLive = [&r](GRow row) {
         row.set = [set = std::move(row.set)](int value) {
@@ -552,7 +547,8 @@ void rowsAudio(GRows& r) {
     };
     auto master = grow_choice("Master volume", "audio.volume", std::move(values), std::move(labels),
                               "Adjust music, effects, and dialogue together.", "100");
-    master.cur = current;
+    master.cur = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100);
+    master.slider = true;
     applyLive(std::move(master));
     applyLive(grow_toggle("Mute audio", "audio.mute", "Silence the game and keep your master volume setting."));
 }
@@ -712,7 +708,7 @@ void activate(GRow& r) {
         break;
     case GRow::Toggle:
     case GRow::Choice:
-        if (change(r, 0)) sound("SFX_SYS_SELECT1");
+        if (!r.slider && change(r, 0)) sound("SFX_SYS_SELECT1");
         break;
     case GRow::Binding:
         if (r.set) r.set(r.cur);
@@ -808,6 +804,16 @@ void rmlFrame() {
     if (!gRmlSaveRowsChanged && gPage == oldPage && fe10_mods_menu_open() && !gClassic) {
         if (pointer.back) {
             back();
+        } else if (pointer.slid >= 0 && pointer.slid < (int)rows.size() && rows[pointer.slid].slider) {
+            auto& row = rows[pointer.slid];
+            const int value = std::clamp(pointer.value, 0, (int)row.names.size() - 1);
+            const bool moved = row.enabled && value != row.cur && row.set;
+            if (moved) {
+                row.set(value);
+                row.cur = value; // Shown this frame; a stale value would pull the slider back mid-drag.
+            }
+            if (moved || pointer.slid != sel) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
+            sel = pointer.slid;
         } else {
             const int hit = pointer.clicked >= 0 ? pointer.clicked : pointer.hover;
             if (hit >= 0 && hit < (int)rows.size() && selectable(rows[hit])) {

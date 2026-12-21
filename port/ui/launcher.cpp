@@ -29,8 +29,9 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
         el->AddEventListener(Rml::EventId::Mouseover, this);
         el->AddEventListener(Rml::EventId::Click, this);
     }
-    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop})
+    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->AddEventListener(type, this);
+    get("rows")->AddEventListener(Rml::EventId::Change, this);
     layer = register_layer({
         .label = "Prelaunch",
         // Prelaunch is the only interactive UI until Play hands off to the game.
@@ -52,8 +53,9 @@ Launcher::~Launcher() {
         button.element->RemoveEventListener(Rml::EventId::Mouseover, this);
         button.element->RemoveEventListener(Rml::EventId::Click, this);
     }
-    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop})
+    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->RemoveEventListener(type, this);
+    get("rows")->RemoveEventListener(Rml::EventId::Change, this);
     tabs.unmount(*this);
     document->Close();
 }

@@ -84,13 +84,13 @@ static bool settings(const fs::path& dir) {
     CHECK(!draft.step(audio, volume, 1)); // 100% stays at 100%.
     CHECK(std::string(draft.label(audio, volume)) == "100%");
     draft.step(audio, volume, -1);
-    CHECK(std::string(draft.label(audio, volume)) == "90%");
+    CHECK(std::string(draft.label(audio, volume)) == "99%");
     draft.load(); // Cancel
     CHECK(std::string(draft.label(audio, volume)) == "100%");
     draft.step(audio, volume, -1);
     CHECK(draft.save());
     fe10_settings_load();
-    CHECK(fe10_setting_int("audio.volume", -1) == 90);
+    CHECK(fe10_setting_int("audio.volume", -1) == 99);
     CHECK(std::string(fe10_setting("graphics.resolution", "")) == "custom");
     CHECK(std::string(fe10_setting("graphics.aspect", "")) == "wide");
     CHECK(std::string(fe10_setting("other.key", "")) == "preserved");
@@ -99,10 +99,59 @@ static bool settings(const fs::path& dir) {
     draft.reset(audio);
     CHECK(fs::create_directory(dir / "settings.ini.tmp")); // force a write error
     CHECK(!draft.save());
-    CHECK(fe10_setting_int("audio.volume", -1) == 90);
+    CHECK(fe10_setting_int("audio.volume", -1) == 99);
     fs::remove(dir / "settings.ini.tmp");
     CHECK(draft.save()); // retry
     CHECK(fe10_setting_int("audio.volume", -1) == 100);
+    return true;
+}
+
+static bool find_option(std::string_view key, int& page, int& row) {
+    for (page = 0; page < (int)pages.size(); ++page)
+        for (row = 0; row < (int)pages[page].options.size(); ++row)
+            if (key == pages[page].options[row].key) return true;
+    return false;
+}
+
+static bool sliders(const fs::path& dir) {
+    int audio = -1, volume = -1, rewind = -1, uses = -1;
+    CHECK(find_option("audio.volume", audio, volume) && pages[audio].options[volume].slider);
+    CHECK(find_option("rewind.per_chapter", rewind, uses) && pages[rewind].options[uses].slider);
+    CHECK(pages[audio].options[volume].choices.size() == 101);
+
+    const std::string previous = readText(dir / "settings.ini");
+    // Any whole percent is a choice; a count above the list sits at its nearest choice, unsaved.
+    std::ofstream(dir / "settings.ini") << "[audio]\nvolume = 35\n[rewind]\nper_chapter = 15\n";
+    fe10_settings_load();
+    SettingsDraft draft;
+    draft.load();
+    CHECK(std::string(draft.label(audio, volume)) == "35%" && draft.position(audio, volume) == 35);
+    CHECK(std::string(draft.label(rewind, uses)) == "Custom" && draft.position(rewind, uses) == 9);
+    CHECK(!draft.dirty() && draft.save());
+    fe10_settings_load();
+    CHECK(fe10_setting_int("rewind.per_chapter", -1) == 15);
+
+    CHECK(draft.set(rewind, uses, -5) && std::string(draft.label(rewind, uses)) == "1");
+    CHECK(draft.set(rewind, uses, 99) && std::string(draft.label(rewind, uses)) == "Unlimited");
+    CHECK(!draft.set(rewind, uses, 10));
+    draft.load();
+    CHECK(draft.step(rewind, uses, -1) && std::string(draft.label(rewind, uses)) == "9");
+    draft.load();
+    CHECK(draft.step(rewind, uses, 1) && std::string(draft.label(rewind, uses)) == "Unlimited");
+
+    CHECK(draft.set(audio, volume, 150) && draft.position(audio, volume) == 100);
+    CHECK(draft.set(audio, volume, 7) && std::string(draft.label(audio, volume)) == "7%");
+    CHECK(draft.save());
+    fe10_settings_load();
+    CHECK(fe10_setting_int("audio.volume", -1) == 7);
+
+    std::ofstream(dir / "settings.ini") << "[audio]\nvolume = loud\n";
+    fe10_settings_load();
+    draft.load();
+    CHECK(std::string(draft.label(audio, volume)) == "Custom" &&
+          draft.position(audio, volume) == pages[audio].options[volume].defaultIndex);
+    std::ofstream(dir / "settings.ini") << previous;
+    fe10_settings_load();
     return true;
 }
 
@@ -527,7 +576,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && sliders(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

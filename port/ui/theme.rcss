@@ -171,6 +171,21 @@ button.option {
 .option .value { width: 166dp; }
 .option .arrow { width: 38dp; font-size: 22dp; }
 .option .arrow:hover { background-color: #ae88405a; }
+.option input.slider, .option.slider .arrow { display: none; }
+.option.slider input.slider { display: block; width: 190dp; margin-right: 14dp; }
+.option.slider .value { width: 96dp; }
+/* The track spans the full height so the whole row height takes clicks; only its middle is drawn. */
+input.slider { height: 46dp; }
+input.slider slidertrack {
+    decorator: linear-gradient(to bottom, #09162600 44%, #091626 44%, #091626 56%, #09162600 56%);
+}
+input.slider sliderprogress { margin-top: 20dp; height: 6dp; background-color: #f0cb87; }
+input.slider sliderbar {
+    width: 12dp; height: 24dp; margin-top: 11dp;
+    background-color: #b99a62; border: 1dp #f0cb87;
+}
+.selected input.slider sliderbar, input.slider sliderbar:hover, input.slider sliderbar:active { background-color: #ffdf99; }
+input.slider sliderarrowdec, input.slider sliderarrowinc { width: 0dp; height: 0dp; }
 #help {
     width: 308dp; margin: 18dp 0dp 0dp 34dp; padding: 8dp 0dp 20dp 32dp;
     border-left: 1dp #ecca8766; text-align: left;

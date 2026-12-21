@@ -149,6 +149,8 @@ private:
     void adjust(int direction);
     void activate(int direction = 1);
     void back();
+    void slide(Rml::Element& slider, int value);
+    bool onSlider() const;
     void input(const aurora::input::InputEvent& event);
     void key(const aurora::input::InputEvent::KeyChanged& key);
     void button(const aurora::input::InputEvent::ButtonChanged& button, SDL_JoystickID id);
@@ -184,6 +186,7 @@ private:
     int page = -1; // The open Settings tab.
     SettingsDraft draft;
     bool direct = false;
+    SliderSync sliders;
     ShaderCache cache;
 
     Screen screen = Screen::None;

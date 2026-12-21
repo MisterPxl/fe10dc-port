@@ -377,7 +377,7 @@ bool resetRecoveryGraphics() {
     for (const auto& page : pages) {
         for (const auto& option : page.options) {
             if (std::string_view(option.key).starts_with("graphics."))
-                fe10_setting_set(option.key, option.choices[option.defaultIndex].value);
+                fe10_setting_set(option.key, option.choices[option.defaultIndex].value.c_str());
         }
     }
     if (fe10_settings_save()) return true;

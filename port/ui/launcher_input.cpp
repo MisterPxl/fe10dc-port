@@ -124,6 +124,10 @@ void Launcher::pointer(const InputEvent& event) {
 
 void Launcher::ProcessEvent(Rml::Event& event) {
     if (launching || pickingArtwork || pending != Action::None) return;
+    if (event.GetId() == Rml::EventId::Change) {
+        if (!sliders.syncing()) slide(*event.GetTargetElement(), (int)std::lround(event.GetParameter<float>("value", 0)));
+        return;
+    }
     auto* current = event.GetCurrentElement();
     if (current == get("manager")) {
         if (screen == Screen::None || busy()) return;
@@ -176,8 +180,27 @@ void Launcher::adjust(int direction) {
     hint();
 }
 
+// Mouse on a slider. Keyboard and pad reach the same rows through adjust().
+void Launcher::slide(Rml::Element& slider, int value) {
+    const int row = slider.GetAttribute<int>("data-row", -1);
+    if (page < 0 || page >= (int)pages.size() || row < 0 || row >= (int)pages[page].options.size()) return;
+    const int index = visible.indexOf(get("row" + std::to_string(row)));
+    if (index >= 0 && index != visible.index()) focus(index);
+    const bool changed = draft.set(page, row, value);
+    renderValue(row); // Also puts the slider back when the value is unavailable.
+    if (!changed) return;
+    audio.play(LauncherSound::Move);
+    hint();
+}
+
+bool Launcher::onSlider() const {
+    const Button& button = visible.current();
+    return button.action == Action::Option && page >= 0 && pages[page].options[button.index].slider;
+}
+
 void Launcher::activate(int direction) {
     const auto action = visible.current().action;
+    if (onSlider()) return;
     if (action == Action::Option || action == Action::Direct) adjust(direction);
     else {
         audio.play(action == Action::Cancel ? LauncherSound::Back : LauncherSound::Confirm);

@@ -30,6 +30,7 @@ struct GRow {
     bool enabled = true;
     bool warn = false;       /* Info: highlighted note (restart needed ...) */
     bool wrap = false;       /* Info: wrapped over several lines */
+    bool slider = false;     /* Choice: a slider over the names in the RmlUi view; Confirm does nothing */
 };
 using GRows = std::vector<GRow>;
 

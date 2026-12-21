@@ -4,6 +4,8 @@
 #include "setting_pages.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <string>
 
 namespace fe10::ui {
@@ -11,13 +13,20 @@ namespace fe10::ui {
 // Keep all tabs in a single draft. Do not normalize hand-edited keys on save
 // unless the user actually changed the corresponding control.
 class SettingsDraft {
-    struct Value { int original, current; };
+    // `nearest` places a value outside the choices on a slider until the user moves it.
+    struct Value { int original, current, nearest; };
     std::vector<std::vector<Value>> values;
 
-    static int read(const Option& option) {
+    static bool number(const std::string& text, double& result) {
+        char* end = nullptr;
+        result = std::strtod(text.c_str(), &end);
+        return !text.empty() && end && *end == '\0';
+    }
+
+    static Value read(const Option& option) {
         const auto& choices = option.choices;
-        std::string value = fe10_setting(option.key, choices[option.defaultIndex].value);
-        const std::string first = choices.front().value;
+        std::string value = fe10_setting(option.key, choices[option.defaultIndex].value.c_str());
+        const std::string& first = choices.front().value;
         if (first == "off" || first == "on") {
             if (value == "true" || value == "yes" || value == "1") value = "on";
             if (value == "false" || value == "no" || value == "0") value = "off";
@@ -27,8 +36,17 @@ class SettingsDraft {
             if (value == "4_3") value = "4:3";
         }
         for (int i = 0; i < (int)choices.size(); ++i)
-            if (value == choices[i].value) return i;
-        return -1;
+            if (value == choices[i].value) return {i, i, i};
+        int nearest = option.defaultIndex;
+        double target = 0, candidate = 0, best = HUGE_VAL;
+        if (number(value, target)) {
+            for (int i = 0; i < (int)choices.size(); ++i) {
+                if (!number(choices[i].value, candidate) || std::abs(candidate - target) >= best) continue;
+                nearest = i;
+                best = std::abs(candidate - target);
+            }
+        }
+        return {-1, -1, nearest};
     }
 
 public:
@@ -36,16 +54,19 @@ public:
         values.clear();
         for (auto& page : pages) {
             auto& rows = values.emplace_back();
-            for (auto& option : page.options) {
-                int index = read(option);
-                rows.push_back({index, index});
-            }
+            for (auto& option : page.options) rows.push_back(read(option));
         }
     }
 
     const char* label(int page, int row) const {
         int index = values[page][row].current;
-        return index < 0 ? "Custom" : pages[page].options[row].choices[index].label;
+        return index < 0 ? "Custom" : pages[page].options[row].choices[index].label.c_str();
+    }
+
+    // The slider position: the choice, or the nearest one while the saved value has none.
+    int position(int page, int row) const {
+        const auto& value = values[page][row];
+        return value.current < 0 ? value.nearest : value.current;
     }
 
     bool changed(int page, int row) const {
@@ -60,14 +81,22 @@ public:
         return false;
     }
 
-    // Two-state options flip both ways; longer lists stop at either end. True when the value changed.
+    // Two-state options flip both ways; longer lists stop at either end. A stepper on a value
+    // outside its choices goes to the default, a slider moves from its nearest choice.
     bool step(int page, int row, int direction) {
-        int& current = values[page][row].current;
+        const int current = values[page][row].current;
         const Option& option = pages[page].options[row];
         const int count = (int)option.choices.size();
-        const int next = current < 0 ? option.defaultIndex
-                       : count == 2  ? (current + direction + count) % count
-                                     : std::clamp(current + direction, 0, count - 1);
+        if (current < 0 && !option.slider) return set(page, row, option.defaultIndex);
+        const int from = position(page, row);
+        return set(page, row, count == 2 ? (from + direction + count) % count : from + direction);
+    }
+
+    // Clamps to the choices. True when the value changed.
+    bool set(int page, int row, int index) {
+        int& current = values[page][row].current;
+        const Option& option = pages[page].options[row];
+        const int next = std::clamp(index, 0, (int)option.choices.size() - 1);
         if (next == current) return false;
         if (next != option.defaultIndex && option.unavailable && option.unavailable()) return false;
         current = next;
@@ -85,7 +114,7 @@ public:
             for (int r = 0; r < (int)values[p].size(); ++r) {
                 if (!changed(p, r)) continue;
                 const auto& option = pages[p].options[r];
-                fe10_setting_set(option.key, option.choices[values[p][r].current].value);
+                fe10_setting_set(option.key, option.choices[values[p][r].current].value.c_str());
                 dirty = true;
             }
         }
