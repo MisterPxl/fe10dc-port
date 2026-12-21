@@ -292,7 +292,8 @@ captures keys, mouse buttons and the wheel. Only Confirm and Cancel were renamed
 | 5.7 | Mods: an **Install mod…** button opens a file dialog, so keyboard and controller users can install | `launcher_screens.cpp`, `mod_manager.cpp` |
 
 Done, except 5.4. The error mark is a drawn "!" badge in help text and on the Home status.
-The focus style (5.5) lives in `theme.rcss`, which the in-game menu also loads, so its Close
+The focus style (5.5) is blue fill and gold text; boxed buttons keep a gold frame on all sides, rows without one
+fade at the ends. It lives in `theme.rcss`, which the in-game menu also loads, so its Close
 button follows. The highlight follows the mouse's own movement (5.6); RmlUi hover events no
 longer move it. 5.7 has two buttons, ZIP and folder, because a native dialog picks one or
 the other; the dialogs themselves are not covered by tests.

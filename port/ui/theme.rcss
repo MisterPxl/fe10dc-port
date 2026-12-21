@@ -86,11 +86,11 @@ button {
     border: 1dp #c4b38c;
     border-radius: 3dp;
 }
-/* One focus style for every button, in the launcher and the in-game menu. */
+/* One focus style, in the launcher and the in-game menu: blue fill and gold text. A boxed button
+   keeps its whole frame; rows without one fade into the panel. */
 button.selected {
-    color: #ffdf99; background-color: transparent;
-    decorator: linear-gradient(to right, #16496500, #326784e8 16%, #397990bc 53%, #17496600);
-    border-color: transparent; border-top-color: #edcd8c88; border-bottom-color: #edcd8c88;
+    color: #ffdf99; border-color: #ffdf99;
+    decorator: linear-gradient(to right, #1d4763, #2f657f 50%, #1d4763);
 }
 button { transition: background-color 0.12s, border-top-color 0.12s, border-bottom-color 0.12s; }
 .hidden { display: none; }
@@ -128,7 +128,11 @@ button { transition: background-color 0.12s, border-top-color 0.12s, border-bott
     to { transform: translateX(3dp) scaleX(-1); }
 }
 .selected .ink, .active .ink, #heading .ink, #hint-title .ink { image-color: #ffdf99; }
-#actions button.selected, button.option.selected { border-top: 1dp #edcd8c88; border-bottom: 1dp #edcd8c88; }
+#actions button.selected, button.option.selected {
+    background-color: transparent;
+    decorator: linear-gradient(to right, #16496500, #326784e8 16%, #397990bc 53%, #17496600);
+    border-top: 1dp #edcd8c88; border-bottom: 1dp #edcd8c88;
+}
 #preferences, #manager {
     position: relative; z-index: 1;
     animation: 0.14s sine-out panel-enter;
@@ -208,7 +212,7 @@ input.slider sliderarrowdec, input.slider sliderarrowinc { width: 0dp; height: 0
     width: 164dp; height: 40dp; line-height: 40dp; margin: 0dp 4dp;
     font-size: 16dp; border-color: #dbb87866;
 }
-#footer button.selected { border-color: #edcd8c; }
+#footer button.selected { border-color: #ffdf99; }
 #shortcuts { position: absolute; left: 48dp; bottom: 36dp; font-size: 15dp; color: #fbebcf; }
 #manager { width: 714dp; padding: 14dp 28dp; }
 #manager, #settings-panel {
