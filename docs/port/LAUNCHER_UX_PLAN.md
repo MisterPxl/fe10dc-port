@@ -12,10 +12,11 @@ its commit.
 
 | Item | State |
 |---|---|
-| 1.1 Smooth disc extraction bar | Done, `ec3dc7a`; full bar before Home in the section 1 commit |
+| 1.1 Smooth disc extraction bar | Done, `ec3dc7a`; full bar before Home in `77704dc` |
 | 1.2 Background misplaced while drifting | Done, `23c02f1` |
-| 1.3–1.5 Discard prompt, clamped values, Esc on Home | Done in the section 1 commit (tests only, no visual check) |
-| Everything else | Open |
+| 1.3–1.5 Discard prompt, clamped values, Esc on Home | Done, `77704dc` (tests only, no visual check) |
+| 4.0 Shared binding model | Decided 2026-12-21, open |
+| Everything else | Open; section 2 has a [handoff](LAUNCHER_UX_HANDOFF.md) |
 
 ## 1. Bugs and data-loss risks
 
@@ -123,6 +124,24 @@ Check: each slider reaches both ends by keyboard, D-pad and mouse; the saved val
 
 Today three screens edit bindings with different rules (launcher Controllers, in-game
 Controls + Button Bindings, ImGui classic Controls) plus `settings.ini` by hand.
+
+### 4.0 One binding model shared by the launcher and the game (decided 2026-12-21)
+Do this first; 4.1–4.6 are then built once, in the model.
+- The in-game RmlUi page and the ImGui classic view already render one row list
+  (`GRows`, `GRow::Binding`, built by `fe10_rows_bindings` and `fe10_rows_controls` in
+  `port/rvl-extra/input.cpp`). Only the launcher's Controllers screen (`port/ui/controllers.cpp`)
+  has its own rules and markup.
+- Move the binding rules (rows, capture, replace or add, conflicts, per-pad customization)
+  into a model with no game dependency that both `fe10_ui` and `fe10_gfx` link. Today
+  `input.cpp` is in `fe10_gfx` only, so the launcher cannot reuse its rows as they are.
+- Each screen keeps its own layout: the launcher's two columns, device list and
+  "Assign to Port 1" (4.4); the in-game one-column page; ImGui as a debug view. They read
+  and write through the model only.
+- Capture goes through the caller's input path (launcher layer or game input) and hands the
+  result to the model; the model never reads devices itself.
+- Precedent: `SaveManager` is shared the same way (`rowsRmlSaves` in `gamemenu.cpp`).
+- Risk: this touches the in-game Controls pages. Check them in play (keyboard and pad)
+  before and after, not only the launcher tests.
 
 ### 4.1 One binding model (decided 2026-12-15)
 One keyboard set (`[input] key.*`) and one controller set shared by every pad
