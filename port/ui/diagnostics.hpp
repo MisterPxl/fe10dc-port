@@ -39,6 +39,7 @@ public:
     void showFailure();
     bool back();
     bool turnPage(int direction);
+    bool paged() const; // An open document longer than one page.
     void action(const std::string& id);
     std::string html() const;
     std::string notice() const;

@@ -37,6 +37,7 @@
 #include "fe10/input.h"
 #include "fe10/rewind.h"
 #include "fe10/gamemenu.h"
+#include "fe10/shader_progress.hpp"
 
 #include <dolphin/gx.h>
 #include <dolphin/vi.h>
@@ -49,6 +50,7 @@
 #include <imgui_internal.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_properties.h>
+#include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_video.h>
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -248,7 +250,7 @@ void textMenu(bool& changed) {
                      "Whole pages appear at once, without pauses (like Text Speed \"Max\").");
     static const char* kAuV[] = {"off", "slow", "normal", "fast"};
     static const char* kAuN[] = {"Off", "Slow", "Normal", "Fast"};
-    changed |= radioRow("Auto-advance", "text.auto", kAuV, kAuN, 4);
+    changed |= radioRow("Auto-advance dialogue", "text.auto", kAuV, kAuN, 4);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Pages turn by themselves after a reading pause; long pages wait longer.");
     changed |= onOff("Skip read dialogue", "text.skip_read",
@@ -382,6 +384,8 @@ void graphicsMenu(bool& changed) {
         fe10_setting_set("graphics.vsync", vs ? "on" : "off");
         changed = true;
     }
+    changed |= onOff("Shader progress bar", "graphics.shader_progress",
+                     "Shows a small bar while shaders compile.", 1);
     /* key stays in [map] (settings.ini written by older versions keep working) */
     changed |= onOff("Battle models on the map", "map.battle_models_on_map",
                      "Draws units on the map with their detailed battle scene models instead of the small "
@@ -449,6 +453,31 @@ void crashBadge() {
     dl->AddRectFilled(ImVec2(p.x - fs * 0.5f, p.y - fs * 0.3f), ImVec2(p.x + ts.x + fs * 0.5f, p.y + ts.y + fs * 0.3f),
                       IM_COL32(90, 0, 0, fresh ? 210 : 150), fs * 0.3f);
     dl->AddText(ImGui::GetFont(), fs, p, IM_COL32(255, 210, 160, 255), b);
+}
+
+/* bottom right: progress while Aurora compiles shader pipelines (graphics.shader_progress) */
+void shaderBadge() {
+    static fe10::ShaderProgress progress;
+    const AuroraStats* stats = aurora_get_stats();
+    progress.update(__atomic_load_n(&stats->queuedPipelines, __ATOMIC_RELAXED),
+                    __atomic_load_n(&stats->createdPipelines, __ATOMIC_RELAXED), SDL_GetTicks(),
+                    fe10_setting_bool("launcher.reduce_motion", 0) != 0);
+    if (!progress.visible() || !fe10_setting_bool("graphics.shader_progress", 1)) return;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImGuiIO& io = ImGui::GetIO();
+    float fs = io.DisplaySize.y * 0.022f;
+    if (fs < 13.f) fs = 13.f;
+    const std::string text = progress.label();
+    ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0.f, text.c_str());
+    const float bar = fs * 0.22f, gap = fs * 0.25f;
+    ImVec2 p(io.DisplaySize.x - ts.x - fs, io.DisplaySize.y - ts.y - gap - bar - fs * 0.8f);
+    ImVec2 end(p.x + ts.x, p.y + ts.y + gap + bar);
+    dl->AddRectFilled(ImVec2(p.x - fs * 0.45f, p.y - fs * 0.25f), ImVec2(end.x + fs * 0.45f, end.y + fs * 0.35f),
+                      IM_COL32(0, 0, 0, 140), fs * 0.3f);
+    dl->AddText(ImGui::GetFont(), fs, p, IM_COL32(255, 229, 181, 255), text.c_str());
+    dl->AddRectFilled(ImVec2(p.x, end.y - bar), end, IM_COL32(9, 22, 38, 255));
+    dl->AddRectFilled(ImVec2(p.x, end.y - bar), ImVec2(p.x + ts.x * (float)progress.fraction(), end.y),
+                      IM_COL32(240, 203, 135, 255));
 }
 
 /* FE10_MENU_ONLY=<section>: open only that section of the menu (screenshots of every page) */
@@ -570,14 +599,14 @@ void menu() {
         if (header("Rewind")) fe10_rewind_menu();
         if (header("Game rules", false)) {
             static const char* kLvVals[] = {"original", "fixed", "max"};
-            static const char* kLvNames[] = {"Original (random)", "Average", "Maximum"};
+            static const char* kLvNames[] = {"Random", "Average", "Maximum"};
             static const char* kLvTips[] = {
                 "As in the game: one roll per stat against its growth rate.",
                 "Fixed, no randomness: each stat rises as often as its growth rate gives on average "
                 "(40% = about every second or third level). The same unit always gets the same stats.",
                 "Every stat with a growth rate above 0 rises on every level-up."};
             int lv = fe10_levelup_mode();
-            ImGui::TextUnformatted("Level-ups");
+            ImGui::TextUnformatted("Level-up growth");
             ImGui::SameLine(160);
             for (int i = 0; i < 3; i++) {
                 if (i) ImGui::SameLine();
@@ -744,6 +773,7 @@ void fe10_mods_frame(void) {
     if (ui) menu();
     if (ui) turboBadge();
     if (ui) crashBadge();
+    if (ui) shaderBadge();
     if (ui) fe10_touch_draw();   /* touch overlay (touch.cpp), above the game and the menu */
     if (gDirty.exchange(false)) apply();
 }
@@ -793,10 +823,12 @@ void fe10_rows_graphics(GRows& r) {
         r.push_back(grow_info("Anti-aliasing / texture filter take effect after a restart.", true));
     r.push_back(grow_toggle("Start in fullscreen", "graphics.fullscreen", "The game starts in fullscreen (F11 switches during play).", 1));
     r.push_back(grow_toggle("VSync", "graphics.vsync", "Prevents tearing. Turbo turns it off while it is active."));
+    r.push_back(grow_toggle("Shader progress bar", "graphics.shader_progress",
+                            "Shows a small bar while shaders compile. The game does not wait for them.", 1));
     /* key stays in [map] (older settings.ini files keep working) */
     r.push_back(grow_toggle("Battle models on the map", "map.battle_models_on_map",
                             "Draws units with their detailed battle models instead of the small map models (restart needed).", 1));
-    r.push_back(grow_toggle("Portraits in base unit panels", "ui.prep_portraits",
+    r.push_back(grow_toggle("Portraits in base panels", "ui.prep_portraits",
                             "Base Items and Skills screens: the unit panel shows the unit's portrait instead of "
                             "the small turning map model.", 1));
 }
@@ -921,7 +953,7 @@ void fe10_rows_text(GRows& r) {
                             "Game option follows the game's Animation setting; Map only always uses the short map "
                             "animations; Off shows only the result."));
     r.push_back(grow_toggle("Instant text", "text.instant", "Whole pages appear at once, without pauses (like Text Speed Max)."));
-    r.push_back(grow_choice("Auto-advance", "text.auto", {"off", "slow", "normal", "fast"}, {"Off", "Slow", "Normal", "Fast"},
+    r.push_back(grow_choice("Auto-advance dialogue", "text.auto", {"off", "slow", "normal", "fast"}, {"Off", "Slow", "Normal", "Fast"},
                             "Pages turn by themselves after a reading pause; long pages wait longer."));
     r.push_back(grow_toggle("Skip read dialogue", "text.skip_read",
                             "Conversations already shown in full skip themselves. New conversations play normally."));
@@ -942,7 +974,7 @@ void fe10_rows_map(GRows& r) {
 }
 
 void fe10_rows_rules(GRows& r) {
-    r.push_back(grow_choice("Level-ups", "rules.levelups", {"original", "fixed", "max"}, {"Random", "Average", "Maximum"},
+    r.push_back(grow_choice("Level-up growth", "rules.levelups", {"original", "fixed", "max"}, {"Random", "Average", "Maximum"},
                             "Random: as in the game. Average: no randomness, each stat rises as often as its growth "
                             "rate gives. Maximum: every stat with a growth rate rises."));
     r.push_back(grow_info("Stat caps and the bonus EXP rules still apply."));

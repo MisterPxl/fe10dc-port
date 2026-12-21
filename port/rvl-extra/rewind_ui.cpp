@@ -306,7 +306,7 @@ void fe10_rewind_menu(void) {
         ImGui::TextUnformatted("Uses per chapter");
         ImGui::SameLine(160);
         ImGui::SetNextItemWidth(140);
-        if (ImGui::Combo("##rewind_n", &idx, kNames, 11)) {
+        if (ImGui::SliderInt("##rewind_n", &idx, 0, 10, kNames[idx], ImGuiSliderFlags_AlwaysClamp)) {
             fe10_setting_set_int("rewind.per_chapter", idx == 10 ? 0 : idx + 1);
             changed = true;
         }
@@ -347,6 +347,7 @@ void fe10_rows_rewind(GRows& r) {
     int lim = fe10_rewind_limit();
     n.cur = lim >= 1 && lim <= 10 ? lim - 1 : 10;
     n.enabled = on;
+    n.slider = true;
     r.push_back(n);
     GRow g = grow_choice("RNG afterwards", "rewind.rng", {"new", "same"}, {"Reroll", "Keep"},
                          "Reroll: repeating an attack can turn out differently. Keep: the same action gives the same result.");

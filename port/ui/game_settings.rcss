@@ -39,6 +39,10 @@ body { background-color: transparent; }
 .settings-value.binding { width: 118dp; padding: 3dp; }
 .settings-value.active { border-bottom: 2dp #b98948; }
 .settings-chevron { width: 30dp; text-align: center; }
+.settings-option.slider input.slider { width: 140dp; height: 30dp; margin-right: 8dp; }
+.settings-option.slider input.slider sliderprogress { margin-top: 12dp; }
+.settings-option.slider input.slider sliderbar { margin-top: 3dp; }
+.settings-option.slider .settings-value { width: 64dp; }
 .settings-chevron:hover, .binding:hover { background-color: #ae88405a; }
 .settings-option.unavailable { opacity: 0.62; }
 .settings-note {

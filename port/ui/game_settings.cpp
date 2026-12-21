@@ -9,6 +9,7 @@
 #include <aurora/rmlui.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <utility>
@@ -28,10 +29,17 @@ public:
     int selected = -1;
     std::string markup;
     std::string help;
+    SliderSync sliders;
 
     Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
 
     void ProcessEvent(Rml::Event& event) override {
+        if (event.GetId() == Rml::EventId::Change) {
+            if (sliders.syncing()) return;
+            pending.slid = event.GetTargetElement()->GetAttribute<int>("data-row", -1);
+            pending.value = (int)std::lround(event.GetParameter<float>("value", 0));
+            return;
+        }
         const bool click = event.GetId() == Rml::EventId::Click;
         auto* node = closestElement(event.GetTargetElement(), document, [](const Rml::Element& element) {
             return element.HasAttribute("data-row") || element.GetId() == "settings-back";
@@ -116,7 +124,10 @@ std::string rowMarkup(const GRows& rows) {
         const auto index = std::to_string(i);
         auto contents = "<div class='settings-pointer'></div><div class='settings-label'>" +
                         EncodeRml(row.label) + "</div>";
-        if (row.kind == GRow::Toggle || row.kind == GRow::Choice) {
+        if (row.slider) {
+            // The value stays out of the markup: rebuilding the rows would drop a slider being dragged.
+            contents += sliderMarkup("slider-" + index, i) + "<div class='settings-value' id='value-" + index + "'></div>";
+        } else if (row.kind == GRow::Toggle || row.kind == GRow::Choice) {
             contents += adjustmentArrow(-1, "settings-chevron") +
                         "<div class='settings-value'>" + value(row, row.cur) + "</div>" +
                         adjustmentArrow(1, "settings-chevron");
@@ -127,8 +138,9 @@ std::string rowMarkup(const GRows& rows) {
         } else if (row.kind == GRow::Section) {
             contents += "<div class='settings-chevron'>&gt;</div>";
         }
+        const std::string classes = std::string(row.enabled ? "" : "unavailable ") + (row.slider ? "slider" : "");
         result += buttonMarkup("setting-" + index, "option settings-option", contents,
-                               {.classes = row.enabled ? "" : "unavailable", .row = i});
+                               {.classes = classes, .row = i});
     }
     return result;
 }
@@ -149,6 +161,7 @@ bool open() {
         }
         view.document->AddEventListener(Rml::EventId::Click, &view);
         view.document->AddEventListener(Rml::EventId::Mouseover, &view);
+        view.document->AddEventListener(Rml::EventId::Change, &view);
         if (std::getenv("FE10_TRACE_MENU")) std::fprintf(stderr, "fe10-menu: RmlUi settings ready\n");
     }
     view.layer = register_layer({
@@ -203,6 +216,16 @@ void show(int page, const char* title, bool atRoot, const GRows& rows, int selec
         view.markup = std::move(markup);
     }
     if (pageChanged || resetScroll) list->SetScrollTop(0);
+    for (int i = 0; i < (int)rows.size(); ++i) {
+        if (!rows[i].slider) continue;
+        const std::string index = std::to_string(i);
+        auto* slider = view.get("slider-" + index);
+        if (rebuilt || slider->GetAttribute<int>("value", -1) != rows[i].cur)
+            view.sliders.set(*slider, (int)rows[i].names.size() - 1, rows[i].cur);
+        auto* label = view.get("value-" + index);
+        const std::string text = value(rows[i], rows[i].cur);
+        if (label->GetInnerRML() != text) label->SetInnerRML(text);
+    }
     if (rebuilt || pageChanged || view.selected != selected) {
         selectRow(view.get("setting-" + std::to_string(view.selected)),
                   view.get("setting-" + std::to_string(selected)), false, revealSelection || pageChanged);

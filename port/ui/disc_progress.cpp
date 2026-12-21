@@ -148,7 +148,14 @@ void ExtractionBar::update(DiscBytes bytes, std::uint64_t nowNs, bool reduceMoti
     if (target - shown < 1e-4) shown = target;
 }
 
+void ExtractionBar::complete() {
+    shown = target = 1.;
+    latest.done = latest.total;
+    completed = true;
+}
+
 std::string ExtractionBar::markup() const {
+    if (completed) return "Game files ready.";
     if (!latest.total) return "Reading your disc...<br/>This may take a few minutes.";
     if (latest.done >= latest.total) return "Checking the extracted files...";
     char text[160];

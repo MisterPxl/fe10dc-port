@@ -2,7 +2,10 @@
 #include "controllers.hpp"
 #include "diagnostics.hpp"
 #include "disc_progress.hpp"
+#include "fe10/bindings.hpp"
+#include "fe10/cloud.h"
 #include "fe10/input_bindings.hpp"
+#include "fe10/shader_progress.hpp"
 #include "fe10/vfs.hpp"
 
 #include <SDL3/SDL_init.h>
@@ -57,25 +60,40 @@ static bool settings(const fs::path& dir) {
             }
             CHECK(std::string(draft.label(p, r)) == option.choices[option.defaultIndex].label);
             if (option.unavailable && option.unavailable()) {
-                draft.step(p, r, 1);
+                CHECK(!draft.step(p, r, 1));
                 CHECK(!draft.changed(p, r));
                 continue;
             }
-            draft.step(p, r, 1);
-            CHECK(draft.changed(p, r));
-            draft.step(p, r, -1);
-            CHECK(!draft.changed(p, r));
+            const int count = (int)option.choices.size();
+            const int toward = option.defaultIndex + 1 < count ? 1 : -1;
+            CHECK(draft.step(p, r, toward));
+            CHECK(draft.changed(p, r) && draft.dirty());
+            CHECK(draft.step(p, r, -toward));
+            CHECK(!draft.changed(p, r) && !draft.dirty());
+            if (count == 2) { // Toggles flip both ways.
+                CHECK(draft.step(p, r, -toward) && draft.step(p, r, -toward) && !draft.changed(p, r));
+            } else { // Longer lists stop at either end.
+                const int end = toward > 0 ? 0 : count - 1;
+                for (int i = 0; i < count; ++i) draft.step(p, r, -toward);
+                CHECK(!draft.step(p, r, -toward));
+                CHECK(std::string(draft.label(p, r)) == option.choices[end].label);
+                for (int i = 0; i < count; ++i) draft.step(p, r, toward);
+                CHECK(!draft.step(p, r, toward));
+                draft.load();
+            }
         }
     }
     CHECK(audio >= 0 && volume >= 0);
+    CHECK(!draft.step(audio, volume, 1)); // 100% stays at 100%.
+    CHECK(std::string(draft.label(audio, volume)) == "100%");
     draft.step(audio, volume, -1);
-    CHECK(std::string(draft.label(audio, volume)) == "90%");
+    CHECK(std::string(draft.label(audio, volume)) == "99%");
     draft.load(); // Cancel
     CHECK(std::string(draft.label(audio, volume)) == "100%");
     draft.step(audio, volume, -1);
     CHECK(draft.save());
     fe10_settings_load();
-    CHECK(fe10_setting_int("audio.volume", -1) == 90);
+    CHECK(fe10_setting_int("audio.volume", -1) == 99);
     CHECK(std::string(fe10_setting("graphics.resolution", "")) == "custom");
     CHECK(std::string(fe10_setting("graphics.aspect", "")) == "wide");
     CHECK(std::string(fe10_setting("other.key", "")) == "preserved");
@@ -84,10 +102,80 @@ static bool settings(const fs::path& dir) {
     draft.reset(audio);
     CHECK(fs::create_directory(dir / "settings.ini.tmp")); // force a write error
     CHECK(!draft.save());
-    CHECK(fe10_setting_int("audio.volume", -1) == 90);
+    CHECK(fe10_setting_int("audio.volume", -1) == 99);
     fs::remove(dir / "settings.ini.tmp");
     CHECK(draft.save()); // retry
     CHECK(fe10_setting_int("audio.volume", -1) == 100);
+    return true;
+}
+
+static bool find_option(std::string_view key, int& page, int& row) {
+    for (page = 0; page < (int)pages.size(); ++page)
+        for (row = 0; row < (int)pages[page].options.size(); ++row)
+            if (key == pages[page].options[row].key) return true;
+    return false;
+}
+
+static bool sliders(const fs::path& dir) {
+    int audio = -1, volume = -1, rewind = -1, uses = -1;
+    CHECK(find_option("audio.volume", audio, volume) && pages[audio].options[volume].slider);
+    CHECK(find_option("rewind.per_chapter", rewind, uses) && pages[rewind].options[uses].slider);
+    CHECK(pages[audio].options[volume].choices.size() == 101);
+
+    const std::string previous = readText(dir / "settings.ini");
+    // Any whole percent is a choice; a count above the list sits at its nearest choice, unsaved.
+    std::ofstream(dir / "settings.ini") << "[audio]\nvolume = 35\n[rewind]\nper_chapter = 15\n";
+    fe10_settings_load();
+    SettingsDraft draft;
+    draft.load();
+    CHECK(std::string(draft.label(audio, volume)) == "35%" && draft.position(audio, volume) == 35);
+    CHECK(std::string(draft.label(rewind, uses)) == "Custom" && draft.position(rewind, uses) == 9);
+    CHECK(!draft.dirty() && draft.save());
+    fe10_settings_load();
+    CHECK(fe10_setting_int("rewind.per_chapter", -1) == 15);
+
+    CHECK(draft.set(rewind, uses, -5) && std::string(draft.label(rewind, uses)) == "1");
+    CHECK(draft.set(rewind, uses, 99) && std::string(draft.label(rewind, uses)) == "Unlimited");
+    CHECK(!draft.set(rewind, uses, 10));
+    draft.load();
+    CHECK(draft.step(rewind, uses, -1) && std::string(draft.label(rewind, uses)) == "9");
+    draft.load();
+    CHECK(draft.step(rewind, uses, 1) && std::string(draft.label(rewind, uses)) == "Unlimited");
+
+    CHECK(draft.set(audio, volume, 150) && draft.position(audio, volume) == 100);
+    CHECK(draft.set(audio, volume, 7) && std::string(draft.label(audio, volume)) == "7%");
+    CHECK(draft.save());
+    fe10_settings_load();
+    CHECK(fe10_setting_int("audio.volume", -1) == 7);
+
+    std::ofstream(dir / "settings.ini") << "[audio]\nvolume = loud\n";
+    fe10_settings_load();
+    draft.load();
+    CHECK(std::string(draft.label(audio, volume)) == "Custom" &&
+          draft.position(audio, volume) == pages[audio].options[volume].defaultIndex);
+    std::ofstream(dir / "settings.ini") << previous;
+    fe10_settings_load();
+    return true;
+}
+
+static bool shader_bar() {
+    fe10::ShaderProgress bar;
+    bar.update(0, 100, 1000, false);
+    CHECK(!bar.visible());
+    bar.update(30, 100, 1150, false); // Counted from what was already created.
+    CHECK(bar.visible() && bar.fraction() == 0. && bar.label().ends_with("0 of 30"));
+    bar.update(20, 110, 1300, false);
+    const double eased = bar.fraction();
+    CHECK(eased > 0. && eased < 1. / 3 && bar.label().ends_with("10 of 30"));
+    bar.update(50, 110, 1450, false); // More queued: the total grows, the bar holds.
+    CHECK(bar.fraction() >= eased && bar.label().ends_with("10 of 60"));
+    bar.update(0, 160, 1600, false);
+    CHECK(bar.visible() && bar.fraction() == 1. && bar.label().ends_with("60 of 60"));
+    bar.update(0, 160, 1600 + fe10::ShaderProgress::kHoldMs, false);
+    CHECK(!bar.visible());
+    bar.update(4, 160, 3000, true); // A new batch; no easing with reduced motion.
+    bar.update(2, 162, 3150, true);
+    CHECK(bar.fraction() == .5 && bar.label().ends_with("2 of 4"));
     return true;
 }
 
@@ -106,6 +194,10 @@ static bool extraction_bar() {
     CHECK(bar.fraction() == .5 && bar.markup() == "Extracting game files · 50%<br/>2.0 of 4.0 GB");
     bar.update({4 * gigabyte, 4 * gigabyte}, 400 * frame, true); // Reduced motion does not ease.
     CHECK(bar.fraction() == 1. && bar.markup().starts_with("Checking"));
+    bar.reset();
+    bar.update({gigabyte, 4 * gigabyte}, frame, false);
+    bar.complete(); // Full at once, whatever the easing had reached.
+    CHECK(bar.fraction() == 1. && bar.markup() == "Game files ready.");
     bar.reset();
     CHECK(bar.fraction() == 0.);
     return true;
@@ -276,9 +368,167 @@ static bool mod_manager(const fs::path& dir) {
     return true;
 }
 
+static bool binding_model(const fs::path& dir) {
+    using namespace fe10::input;
+    const std::string previous = readText(dir / "settings.ini");
+    std::ofstream(dir / "settings.ini") << "[input]\nkey.cancel = Escape\n"
+        "[controller]\npad1.up = north\n";
+    fe10_settings_load();
+    const In keyF{In::Key, SDL_SCANCODE_F};
+    const In west{In::PadBtn, SDL_GAMEPAD_BUTTON_WEST};
+
+    Bindings shared;
+    shared.load("");
+    CHECK(listName(shared.list(FE10_ACT_UP, Column::Keyboard)) == listName(parseList(kActs[FE10_ACT_UP].defKeys)));
+    CHECK(shared.text(FE10_ACT_CANCEL, Column::Keyboard) == "Escape");
+    CHECK(shared.text(FE10_ACT_CONFIRM, Column::Controller) == "A / Cross");
+    CHECK(shared.text(FE10_ACT_HOME, Column::Controller).empty());
+    CHECK(!shared.customized() && shared.useShared().empty() && shared.customize().empty());
+    CHECK(Bindings::accepts(Column::Keyboard, keyF) && !Bindings::accepts(Column::Controller, keyF));
+    CHECK(Bindings::accepts(Column::Controller, west) && !Bindings::accepts(Column::Keyboard, west));
+
+    // Capture writes the shared set unless the profile is customized.
+    auto entries = shared.capture({FE10_ACT_UP, Column::Keyboard, keyF});
+    CHECK(entries.size() == 1 && entries[0].key == "input.key.up" && entries[0].value == "F");
+    // An entry customizes the profile; every controller capture then writes its own entries.
+    Bindings pad;
+    pad.load("pad1");
+    CHECK(pad.customized() && pad.differs(FE10_ACT_UP) && !pad.differs(FE10_ACT_DOWN));
+    CHECK(pad.text(FE10_ACT_UP, Column::Controller) == "Y / Triangle");
+    CHECK(pad.text(FE10_ACT_DOWN, Column::Controller) == shared.text(FE10_ACT_DOWN, Column::Controller));
+    entries = pad.capture({FE10_ACT_DOWN, Column::Controller, west});
+    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.down" && entries[0].value == "west");
+    entries = pad.capture({FE10_ACT_DOWN, Column::Keyboard, keyF});
+    CHECK(entries.size() == 1 && entries[0].key == "input.key.down");
+
+    Bindings other;
+    other.load("pad2");
+    entries = other.capture({FE10_ACT_DOWN, Column::Controller, west});
+    CHECK(!other.customized() && entries.size() == 1 && entries[0].key == "input.pad.down");
+    Bindings::write(other.customize());
+    other.load("pad2");
+    CHECK(other.customized() && !other.differs(FE10_ACT_DOWN));
+    CHECK(other.capture({FE10_ACT_DOWN, Column::Controller, west})[0].key == "controller.pad2.down");
+    Bindings::write(other.useShared());
+    other.load("pad2");
+    CHECK(!other.customized());
+
+    // Reset: the shared default, or the shared binding for a customized controller.
+    entries = shared.reset(FE10_ACT_UP, Column::Controller);
+    CHECK(entries.size() == 1 && entries[0].key == "input.pad.up" && entries[0].value == "dpup, lefty-");
+    entries = pad.reset(FE10_ACT_UP, Column::Controller);
+    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.up" && entries[0].value.empty());
+    CHECK(pad.reset(FE10_ACT_DOWN, Column::Controller).empty());
+    CHECK(pad.reset(FE10_ACT_UP, Column::Keyboard)[0].key == "input.key.up");
+    CHECK(shared.resetAll().size() == 2 * FE10_ACT_COUNT);
+    CHECK(pad.resetAll().size() == 2 * FE10_ACT_COUNT + 2);
+    entries = pad.useShared();
+    CHECK(entries.size() == 2 && entries[0].key == "controller.pad1.customized" &&
+          entries[1].key == "controller.pad1.up" && entries[0].value.empty() && entries[1].value.empty());
+
+    Bindings::write(pad.capture({FE10_ACT_DOWN, Column::Controller, west}));
+    pad.load("pad1");
+    CHECK(pad.differs(FE10_ACT_DOWN) && pad.text(FE10_ACT_DOWN, Column::Controller) == "X / Square");
+    Bindings::write(pad.useShared());
+    pad.load("pad1");
+    CHECK(!pad.customized() && !pad.differs(FE10_ACT_UP));
+    CHECK(pad.text(FE10_ACT_UP, Column::Controller) == shared.text(FE10_ACT_UP, Column::Controller));
+
+    // Replace drops the alternatives, Add keeps them; a conflict is another action's same input.
+    std::ofstream(dir / "settings.ini") << "[input]\n";
+    fe10_settings_load();
+    Bindings set;
+    set.load("");
+    const In south{In::PadBtn, SDL_GAMEPAD_BUTTON_SOUTH};
+    const In leftStick{In::PadBtn, SDL_GAMEPAD_BUTTON_LEFT_STICK};
+    CHECK(set.capture({FE10_ACT_UP, Column::Controller, leftStick})[0].value == "leftstick");
+    CHECK(set.capture({FE10_ACT_UP, Column::Controller, leftStick, CaptureMode::Add})[0].value ==
+          "dpup, lefty-, leftstick");
+    CHECK(set.conflicts({FE10_ACT_UP, Column::Controller, leftStick}).empty());
+    CHECK(set.conflicts({FE10_ACT_CONFIRM, Column::Controller, south}).empty());
+    const Change stolen{FE10_ACT_TURBO, Column::Controller, south};
+    CHECK(set.conflicts(stolen) == std::vector<int>{FE10_ACT_CONFIRM});
+    CHECK(set.capture(stolen).size() == 1);
+    // Swap: the other action takes the replaced binding. Move: it only loses the input.
+    entries = set.capture(stolen, true);
+    CHECK(entries.size() == 2 && entries[0].value == "south" && entries[1].key == "input.pad.confirm" &&
+          entries[1].value == "rightshoulder");
+    entries = set.capture({FE10_ACT_TURBO, Column::Controller, south, CaptureMode::Add}, true);
+    CHECK(entries[0].value == "rightshoulder, south" && entries[1].value == "none");
+    // "none" stays unbound, also as a customized entry that would otherwise inherit.
+    Bindings::write({{"input.pad.confirm", "none"}, {"controller.pad3.cancel", "none"}});
+    set.load("pad3");
+    CHECK(set.list(FE10_ACT_CONFIRM, Column::Controller).empty());
+    CHECK(set.list(FE10_ACT_CANCEL, Column::Controller).empty() && set.differs(FE10_ACT_CANCEL));
+
+    Rebinding rebinding;
+    set.load("");
+    rebinding.choose(FE10_ACT_WII_A, Column::Controller);
+    CHECK(rebinding.step() == Rebinding::Step::Choose);
+    rebinding.listen(CaptureMode::Replace);
+    CHECK(rebinding.receive(set, south).size() == 1 && rebinding.step() == Rebinding::Step::Idle);
+    rebinding.choose(FE10_ACT_WII_A, Column::Controller);
+    rebinding.listen(CaptureMode::Replace);
+    CHECK(rebinding.receive(set, {In::PadBtn, SDL_GAMEPAD_BUTTON_NORTH}).empty());
+    CHECK(rebinding.step() == Rebinding::Step::Conflict);
+    CHECK(rebinding.question(set) == "Already used by Wii B.");
+    CHECK(std::string_view(rebinding.takeLabel(set)) == "Swap");
+    CHECK(rebinding.resolve(set, false).size() == 1 && rebinding.step() == Rebinding::Step::Idle);
+
+    std::ofstream(dir / "settings.ini") << previous;
+    fe10_settings_load();
+    return true;
+}
+
 static bool controllers(const fs::path& dir) {
     using namespace fe10::input;
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    {
+        // Without a controller, the keyboard column is there and takes keys, buttons and the wheel.
+        Controllers alone;
+        alone.open();
+        CHECK(alone.html().find("cell-key") != std::string::npos);
+        CHECK(alone.html().find("cell-pad") == std::string::npos);
+        CHECK(!alone.setColumn(Column::Controller) && alone.column() == Column::Keyboard);
+        const auto row = "bind-" + std::to_string(FE10_ACT_CONFIRM);
+        const auto keys = [] {
+            return std::string(fe10_setting("input.key.confirm", kActs[FE10_ACT_CONFIRM].defKeys));
+        };
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(alone.capturingKeys() && alone.captureWheel(-1));
+        CHECK(!alone.isCapturing() && keys() == "Wheel Down");
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(alone.captureKey(SDL_SCANCODE_F) && keys() == "F");
+        alone.action(row);
+        alone.action("capture-add");
+        CHECK(alone.captureMouse(SDL_BUTTON_MIDDLE) && keys() == "F, Mouse Middle");
+        CHECK(!alone.captureKey(SDL_SCANCODE_G));
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(!alone.captureKey(SDL_SCANCODE_COMMA) && alone.isCapturing());
+        CHECK(alone.back() && !alone.modal() && keys() == "F, Mouse Middle");
+        alone.action(row);
+        alone.action("capture-reset");
+        CHECK(!alone.modal() && keys() == "Space, Return, Mouse Left");
+
+        // Reset all asks first, and recording a binding turns custom bindings back on.
+        fe10_setting_set("input.layer", "off");
+        alone.open();
+        CHECK(alone.notice().find("Custom bindings are off") != std::string::npos);
+        alone.action(row);
+        alone.action("capture-replace");
+        CHECK(alone.captureKey(SDL_SCANCODE_F) && fe10_setting_bool("input.layer", 0) == 1);
+        CHECK(alone.notice().find("turned on") != std::string::npos);
+        alone.action("reset-all");
+        CHECK(alone.confirming() && alone.focusId() == "reset-all-confirm" && keys() == "F");
+        CHECK(alone.back() && !alone.confirming() && keys() == "F");
+        CHECK(!alone.back());
+        alone.action("reset-all");
+        alone.action("reset-all-confirm");
+        CHECK(!alone.confirming() && keys() == "Space, Return, Mouse Left");
+    }
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -311,37 +561,79 @@ static bool controllers(const fs::path& dir) {
     manager.open();
     const auto automatic = manager.status();
     manager.action("device-" + std::to_string(psId));
+    fe10_setting_set("input.layer", "off");
     manager.action("controller-assign");
+    CHECK(fe10_setting_bool("input.layer", 1) == 0); // Assigning a pad does not turn them on.
+    fe10_setting_set("input.layer", "on");
+    CHECK(manager.column() == Column::Controller && manager.html().find("cell-pad") != std::string::npos);
     CHECK(manager.status().find("Test PlayStation") != std::string::npos);
+    CHECK(manager.footerStatus() == "Controller: Test PlayStation");
     CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);
 
     const auto confirm = "bind-" + std::to_string(FE10_ACT_CONFIRM);
+    // A row asks Replace or Add before it listens.
+    auto rebind = [&](const char* mode) {
+        manager.action(confirm);
+        manager.action(mode);
+    };
     manager.action(confirm);
+    CHECK(manager.modal() && !manager.isCapturing() && manager.focusId() == "capture-replace");
+    CHECK(manager.html().find("Add alternative") != std::string::npos);
+    CHECK(!manager.captureButton(psId, SDL_GAMEPAD_BUTTON_WEST));
+    CHECK(manager.back() && !manager.modal());
+
+    // Assigning does not customize the pad: a capture changes the shared set. North is Wii B's.
+    rebind("capture-replace");
     CHECK(manager.isCapturing());
-    CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_WEST));
+    CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_NORTH));
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
+    CHECK(!manager.isCapturing() && manager.focusId() == "conflict-take");
+    CHECK(manager.notice() == "Already used by Wii B.");
+    CHECK(manager.html().find("Swap") != std::string::npos);
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
+    manager.action("conflict-take");
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "north");
+    CHECK(padBinding(xboxProfile, FE10_ACT_WII_B) == "south");
+    rebind("capture-replace");
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_SOUTH));
+    manager.action("conflict-take");
+    CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
+    CHECK(padBinding(xboxProfile, FE10_ACT_WII_B) == "north");
+
+    CHECK(manager.html().find("Customize for this controller") != std::string::npos);
+    manager.action("controller-custom");
+    CHECK(manager.html().find("Use shared bindings") != std::string::npos);
+    rebind("capture-replace");
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_WEST));
+    manager.action("conflict-keep");
     fe10_settings_load();
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "west");
+    CHECK(padBinding(psProfile, FE10_ACT_WII_A) == "west");
     CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
     CHECK(manager.html().find("□") != std::string::npos);
 
     CHECK(fs::create_directory(dir / "settings.ini.tmp"));
-    manager.action(confirm);
+    rebind("capture-replace");
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
+    manager.action("conflict-keep");
     CHECK(manager.notice().find("Could not save") != std::string::npos);
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "west");
     fs::remove(dir / "settings.ini.tmp");
-    manager.action(confirm);
+    rebind("capture-replace");
     CHECK(manager.captureAxis(psId, SDL_GAMEPAD_AXIS_RIGHTX, -0.8f));
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-");
+    rebind("capture-add");
+    CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_LEFT_STICK));
+    CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-, leftstick");
 
-    manager.action("controller-reset");
+    manager.action("controller-custom");
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "south");
-    manager.action(confirm);
+    rebind("capture-replace");
     CHECK(SDL_DetachVirtualJoystick(psId));
     CHECK(manager.refresh());
-    CHECK(!manager.isCapturing());
+    CHECK(!manager.isCapturing() && !manager.modal());
     CHECK(manager.status().find("disconnected") != std::string::npos);
+    CHECK(manager.footerStatus().empty());
     SDL_CloseGamepad(ps);
     ps = attach("Test PlayStation", 0x054c, 0x0ce6);
     CHECK(ps && manager.refresh());
@@ -376,16 +668,10 @@ static bool cloud(const fs::path& dir) {
     fe10_cloud_init(local.string().c_str());
     CHECK(readText(save) == "local save");
 
-    const auto page = std::find_if(pages.begin(), pages.end(), [](const Page& candidate) {
-        return std::string_view(candidate.title) == "Cloud";
-    });
-    CHECK(page != pages.end());
-    const int cloudPage = static_cast<int>(page - pages.begin());
-    SettingsDraft draft;
-    draft.load();
-    CHECK(std::string_view(draft.label(cloudPage, 0)) == "Off");
-    draft.step(cloudPage, 0, 1);
-    CHECK(draft.save());
+    // The launcher's Saves panel writes the key at once (launcher_session_tests drives that row).
+    CHECK(std::string_view(fe10_setting(fe10::cloud::key, "off")) == "off");
+    fe10_setting_set(fe10::cloud::key, "icloud");
+    CHECK(fe10_settings_save());
     fe10_settings_load();
     CHECK(std::string_view(fe10_setting(fe10::cloud::key, "")) == "icloud");
     fe10_cloud_saved(savePath.c_str());
@@ -401,9 +687,8 @@ static bool cloud(const fs::path& dir) {
     fe10_cloud_saved(savePath.c_str());
     CHECK(readText(mirror) == "next save");
 
-    draft.load();
-    draft.reset(cloudPage);
-    CHECK(draft.save());
+    fe10_setting_set(fe10::cloud::key, "off");
+    CHECK(fe10_settings_save());
     fe10_cloud_init(local.string().c_str());
     std::ofstream(save) << "unsynced save";
     fe10_cloud_saved(savePath.c_str());
@@ -1354,7 +1639,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && sliders(dir) && extraction_bar() && shader_bar() && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

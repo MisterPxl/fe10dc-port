@@ -44,6 +44,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 bool fe10_dvd_read_disc(const std::string& path, std::vector<uint8_t>& out);   /* dvd_rvl.cpp */
@@ -470,6 +471,7 @@ constexpr int P_CLOUD = kNumPages - 2;
 
 int gPage;
 int gSel[kNumPages];
+bool gFocused;   /* a row asked for the selection (GRow::focus): scroll to it */
 float gScroll[kNumPages];
 std::vector<int> gStack;
 bool gClassic;
@@ -534,14 +536,9 @@ void go(int page) {
 #ifdef FE10_PRELAUNCH
 void rowsAudio(GRows& r) {
     std::vector<std::string> values, labels;
-    const int volume = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100);
-    int current = 0;
-    for (int step = 0; step <= 100; ++step) {
-        if (step % 10 == 0 || step == volume) {
-            if (step == volume) current = (int)values.size();
-            values.push_back(std::to_string(step));
-            labels.push_back(values.back() + "%");
-        }
+    for (int percent = 0; percent <= 100; ++percent) {
+        values.push_back(std::to_string(percent));
+        labels.push_back(values.back() + "%");
     }
     auto applyLive = [&r](GRow row) {
         row.set = [set = std::move(row.set)](int value) {
@@ -552,7 +549,8 @@ void rowsAudio(GRows& r) {
     };
     auto master = grow_choice("Master volume", "audio.volume", std::move(values), std::move(labels),
                               "Adjust music, effects, and dialogue together.", "100");
-    master.cur = current;
+    master.cur = std::clamp(fe10_setting_int("audio.volume", 100), 0, 100);
+    master.slider = true;
     applyLive(std::move(master));
     applyLive(grow_toggle("Mute audio", "audio.mute", "Silence the game and keep your master volume setting."));
 }
@@ -712,7 +710,7 @@ void activate(GRow& r) {
         break;
     case GRow::Toggle:
     case GRow::Choice:
-        if (change(r, 0)) sound("SFX_SYS_SELECT1");
+        if (!r.slider && change(r, 0)) sound("SFX_SYS_SELECT1");
         break;
     case GRow::Binding:
         if (r.set) r.set(r.cur);
@@ -753,8 +751,17 @@ GRows buildRows(int& selected, void (*build)(GRows&)) {
     GRows rows;
     build(rows);
     if (rows.empty()) rows.push_back(grow_info("(nothing here)"));
+    for (int i = 0; i < (int)rows.size(); i++)
+        if (rows[i].focus) selected = i, gFocused = true;
     if (selected < 0 || selected >= (int)rows.size() || !selectable(rows[selected])) selected = firstSel(rows);
     return rows;
+}
+
+/* Cancel / Back: a row may claim it (a question shown in place of the page), else leave the page. */
+void dismiss(GRows& rows) {
+    for (GRow& r : rows)
+        if (r.dismiss && r.act) return r.act();
+    back();
 }
 
 /* Both renderers use the game's input actions and directional repeat. */
@@ -781,7 +788,7 @@ bool handleKeys(GRows& rows, int& sel, bool mouseClick) {
     else if (dir == FE10_ACT_LEFT + 1 || dir == FE10_ACT_RIGHT + 1) {
         if (change(rows[sel], dir == FE10_ACT_LEFT + 1 ? -1 : 1)) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
     }
-    if (edge(now, FE10_ACT_CANCEL)) back();
+    if (edge(now, FE10_ACT_CANCEL)) dismiss(rows);
     else if (edge(now, FE10_ACT_CONFIRM) && !mouseClick) activate(rows[sel]);
     if (sel != oldSel) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
     gPrev = now;
@@ -807,7 +814,17 @@ void rmlFrame() {
     const bool reveal = !gRmlSaveRowsChanged && handleKeys(rows, sel, pointer.primary);
     if (!gRmlSaveRowsChanged && gPage == oldPage && fe10_mods_menu_open() && !gClassic) {
         if (pointer.back) {
-            back();
+            dismiss(rows);
+        } else if (pointer.slid >= 0 && pointer.slid < (int)rows.size() && rows[pointer.slid].slider) {
+            auto& row = rows[pointer.slid];
+            const int value = std::clamp(pointer.value, 0, (int)row.names.size() - 1);
+            const bool moved = row.enabled && value != row.cur && row.set;
+            if (moved) {
+                row.set(value);
+                row.cur = value; // Shown this frame; a stale value would pull the slider back mid-drag.
+            }
+            if (moved || pointer.slid != sel) sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
+            sel = pointer.slid;
         } else {
             const int hit = pointer.clicked >= 0 ? pointer.clicked : pointer.hover;
             if (hit >= 0 && hit < (int)rows.size() && selectable(rows[hit])) {
@@ -835,7 +852,8 @@ void rmlFrame() {
     }
     int& selected = gSel[gPage];
     if (gPage != oldPage || gRmlSaveRowsChanged) rows = buildRmlRows(selected);
-    view::show(gPage, kPages[gPage].title, gStack.empty(), rows, selected, reveal, gRmlSaveRowsChanged);
+    view::show(gPage, kPages[gPage].title, gStack.empty(), rows, selected,
+               std::exchange(gFocused, false) || reveal, gRmlSaveRowsChanged);
     gRmlSaveRowsChanged = false;
 }
 #endif
@@ -1298,6 +1316,7 @@ void fe10_gamemenu_frame(int drawUi) {
             }
     } else if (!open && gWasOpen) {
         if (!gClassic) sound("SFX_SYS_WINDOW_CLOSE1");
+        fe10_input_cancel_rebind();
         fprintf(stderr, "fe10-menu: closed\n");
         const char* st = fe10_setting("menu.style", "game");
         gClassic = strcmp(st, "classic") == 0 || (getenv("FE10_MENU_ONLY") && *getenv("FE10_MENU_ONLY"));

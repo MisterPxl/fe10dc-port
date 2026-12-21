@@ -22,12 +22,14 @@ ${FE10_THEME}
                 <button id="play">Play</button>
                 <button id="setup">Set up game</button>
                 <button id="campaigns">Campaigns</button>
-                <button id="settings">Settings</button>
                 <button id="mods">Mods</button>
+                <button id="saves">Saves</button>
+                <button id="settings">Settings</button>
                 <button id="quit">Quit</button>
             </div>
             <div id="status"></div>
             <div id="progress" class="hidden"><div id="fill"></div></div>
+            <button id="cancel-import" class="hidden">Cancel</button>
             <div id="port-one"></div>
         </div>
         <div id="preferences" class="hidden">
@@ -36,12 +38,6 @@ ${FE10_THEME}
             <div id="columns">
                 <div id="rows"></div>
                 <div id="general" class="hidden"></div>
-                <div id="tools" class="hidden">
-                    <button id="controllers">Controllers</button>
-                    <button id="saves">Saves</button>
-                    <button id="diagnostics">Diagnostics</button>
-                    <button id="appearance">Appearance</button>
-                </div>
                 <div id="help">
                     <div id="hint-title"></div>
                     <div id="hint" class="context-help"></div>
@@ -61,7 +57,10 @@ ${FE10_THEME}
             <button id="manager-back">Back</button>
         </div>
         <div id="shortcuts"></div>
-        <div id="pipelines" class="hidden"></div>
+        <div id="pipelines" class="hidden">
+            <div id="pipelines-label"></div>
+            <div id="pipelines-track"><div id="pipelines-fill"></div></div>
+        </div>
         <div id="toast" class="hidden"></div>
         <div id="launch-curtain"></div>
     </div>

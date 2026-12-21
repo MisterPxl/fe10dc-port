@@ -4,6 +4,7 @@
 
 #include <aurora/rmlui.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -12,7 +13,7 @@ namespace fe10::ui {
 using namespace aurora::input;
 
 void Launcher::input(const InputEvent& event) {
-    if (launching || pickingArtwork || visible.empty() || pending != Action::None || busy()) return;
+    if (launching || picking || visible.empty() || pending != Action::None || busy()) return;
     const auto id = event.source.kind == InputSource::Kind::Controller ? gamepad_for_source(event.source.id) : 0;
     if (const auto* changed = event.payload.get_if<InputEvent::KeyChanged>()) key(*changed);
     else if (const auto* changed = event.payload.get_if<InputEvent::ButtonChanged>()) button(*changed, id);
@@ -22,10 +23,17 @@ void Launcher::input(const InputEvent& event) {
 
 void Launcher::key(const InputEvent::KeyChanged& key) {
     if (!key.pressed) return;
+    if (key.repeat && key.scancode == capturedKey) return;
+    if (!key.repeat) capturedKey = SDL_SCANCODE_UNKNOWN;
     shortcutPad = 0;
     shortcutMouse = false;
     if (capturing()) {
-        if (key.scancode == SDL_SCANCODE_ESCAPE && !key.repeat) back();
+        if (key.repeat) return;
+        if (key.scancode == SDL_SCANCODE_ESCAPE) back();
+        else if (controllers.captureKey(key.scancode)) {
+            capturedKey = key.scancode;
+            renderScreen(controllers.focusId());
+        }
         return;
     }
     switch (key.scancode) {
@@ -52,12 +60,18 @@ void Launcher::key(const InputEvent::KeyChanged& key) {
 void Launcher::button(const InputEvent::ButtonChanged& button, SDL_JoystickID id) {
     if (!button.pressed) return;
     if (id) shortcutPad = id;
+    auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
+    const auto pressed = fe10::input::bindingButton(pad, button.button, fe10::input::padByLabel());
     if (capturing()) {
-        if (controllers.captureButton(id, button.button)) renderScreen(controllers.focusId());
+        // A keyboard capture has nothing to hear from a pad, so Cancel stays available on it.
+        if (controllers.capturingKeys()) {
+            if (pressed == SDL_GAMEPAD_BUTTON_EAST) back();
+        } else if (controllers.captureButton(id, button.button)) {
+            renderScreen(controllers.focusId());
+        }
         return;
     }
-    auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr;
-    switch (fe10::input::bindingButton(pad, button.button, fe10::input::padByLabel())) {
+    switch (pressed) {
     case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(visible.index() - 1); break;
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(visible.index() + 1); break;
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: adjust(-1); break;
@@ -92,6 +106,7 @@ void Launcher::axis(const InputEvent::AxisChanged& axis, SDL_JoystickID id) {
 // Pointer events, text and cancellations go on to the document.
 void Launcher::pointer(const InputEvent& event) {
     if (event.payload.is<InputEvent::Cancelled>()) stickHeld = false;
+    if (capturing() && controllers.capturingKeys() && captureMouse(event)) return;
     if (const auto* pointer = event.payload.get_if<InputEvent::PointerChanged>();
         pointer && pointer->phase == InputEvent::PointerChanged::Phase::Down &&
         event.source.kind == InputSource::Kind::Mouse) {
@@ -120,10 +135,51 @@ void Launcher::pointer(const InputEvent& event) {
     }
 #endif
     aurora::rmlui::process_input(event);
+    if (const auto* moved = event.payload.get_if<InputEvent::PointerChanged>();
+        moved && moved->phase == InputEvent::PointerChanged::Phase::Move &&
+        event.source.kind == InputSource::Kind::Mouse)
+        hover(moved->position.x, moved->position.y);
+}
+
+// Rows rebuilt or scrolled under a still pointer must not take the highlight from the keys or
+// the pad, so it follows the pointer's own movement instead of RmlUi's hover events.
+void Launcher::hover(float x, float y) {
+    if (hoverPosition && hoverPosition->x == x && hoverPosition->y == y) return;
+    hoverPosition = SDL_FPoint{x, y};
+    if (launching || picking || pending != Action::None) return;
+    for (auto* element = document->GetContext()->GetHoverElement(); element; element = element->GetParentNode()) {
+        const int index = visible.indexOf(element);
+        if (index < 0) continue;
+        // Not revealed: scrolling under the pointer would pick the next row.
+        if (index != visible.index()) focus(index, false);
+        return;
+    }
+}
+
+// A mouse button or the wheel as a binding. A click on Cancel stays a click.
+bool Launcher::captureMouse(const InputEvent& event) {
+    if (event.source.kind != InputSource::Kind::Mouse) return false;
+    if (const auto* scroll = event.payload.get_if<InputEvent::Scroll>()) {
+        if (scroll->delta.y == 0 || !controllers.captureWheel(scroll->delta.y < 0 ? 1 : -1)) return false;
+    } else {
+        const auto* pointer = event.payload.get_if<InputEvent::PointerChanged>();
+        if (!pointer || pointer->phase != InputEvent::PointerChanged::Phase::Down) return false;
+        auto* hovered = get("manager")->GetContext()->GetHoverElement();
+        if (closestElement(hovered, get("manager"),
+                           [](const Rml::Element& element) { return element.GetId() == "manager-back"; }))
+            return false;
+        if (!controllers.captureMouse(pointer->button)) return false;
+    }
+    renderScreen(controllers.focusId());
+    return true;
 }
 
 void Launcher::ProcessEvent(Rml::Event& event) {
-    if (launching || pickingArtwork || pending != Action::None) return;
+    if (launching || picking || pending != Action::None) return;
+    if (event.GetId() == Rml::EventId::Change) {
+        if (!sliders.syncing()) slide(*event.GetTargetElement(), (int)std::lround(event.GetParameter<float>("value", 0)));
+        return;
+    }
     auto* current = event.GetCurrentElement();
     if (current == get("manager")) {
         if (screen == Screen::None || busy()) return;
@@ -144,22 +200,34 @@ void Launcher::ProcessEvent(Rml::Event& event) {
         });
         if (!current) return;
     }
-    bool click = event.GetId() == Rml::EventId::Click;
+    if (event.GetId() != Rml::EventId::Click) return;
     if (const int chosenPage = tabs.pageFor(*current); chosenPage >= 0) {
         if (std::getenv("FE10_TRACE_LAUNCHER"))
-            std::fprintf(stderr, "fe10-launcher: %s %s\n", click ? "click" : "hover", current->GetId().c_str());
-        if (click && page >= 0) openTab(chosenPage);
+            std::fprintf(stderr, "fe10-launcher: click %s\n", current->GetId().c_str());
+        if (page >= 0) openTab(chosenPage);
         return;
     }
     const int index = visible.indexOf(current);
     if (index < 0) return;
     if (index != visible.index()) focus(index);
-    if (click) activate(adjustmentDirection(*current, 1));
+    // A click on a binding cell picks its column before the row opens.
+    if (screen == Screen::Controllers && current->IsClassSet("binding-row"))
+        if (const int side = adjustmentDirection(*current)) adjust(side);
+    activate(adjustmentDirection(*current, 1));
 }
 
 void Launcher::adjust(int direction) {
     if (screen == Screen::Diagnostics) {
         if (diagnostics.turnPage(direction)) renderScreen();
+        return;
+    }
+    if (screen == Screen::Controllers) {
+        using fe10::input::Column;
+        if (!controllers.modal() && visible.current().element->IsClassSet("binding-row") &&
+            controllers.setColumn(direction < 0 ? Column::Keyboard : Column::Controller)) {
+            showColumn();
+            audio.play(LauncherSound::Move);
+        }
         return;
     }
     if (visible.current().action == Action::Direct) {
@@ -168,16 +236,59 @@ void Launcher::adjust(int direction) {
         audio.play(LauncherSound::Move);
         return;
     }
+    if (screen == Screen::Appearance && visible.current().element->GetId() == volumeId) {
+        setLauncherVolume(art.appearance.preferences().volume + direction);
+        return;
+    }
     if (visible.current().action != Action::Option) return;
+    const int row = visible.current().index;
+    if (!draft.step(page, row, direction)) return;
     audio.play(LauncherSound::Move);
-    int row = visible.current().index;
-    draft.step(page, row, direction);
     renderValue(row);
     hint();
 }
 
+// Mouse on a slider. Keyboard and pad reach the same rows through adjust().
+void Launcher::slide(Rml::Element& slider, int value) {
+    if (slider.GetId() == volumeSliderId) {
+        if (screen != Screen::Appearance) return;
+        if (const int index = visible.indexOf(get(volumeId)); index >= 0 && index != visible.index()) focus(index);
+        setLauncherVolume(value);
+        return;
+    }
+    const int row = slider.GetAttribute<int>("data-row", -1);
+    if (page < 0 || page >= (int)pages.size() || row < 0 || row >= (int)pages[page].options.size()) return;
+    const int index = visible.indexOf(get("row" + std::to_string(row)));
+    if (index >= 0 && index != visible.index()) focus(index);
+    const bool changed = draft.set(page, row, value);
+    renderValue(row); // Also puts the slider back when the value is unavailable.
+    if (!changed) return;
+    audio.play(LauncherSound::Move);
+    hint();
+}
+
+bool Launcher::onSlider() const {
+    return visible.current().element->IsClassSet("slider");
+}
+
+// Applies at once, like the other Appearance rows. Updates the row in place so a drag keeps its slider.
+void Launcher::setLauncherVolume(int volume) {
+    volume = std::clamp(volume, 0, 100);
+    const int previous = art.appearance.preferences().volume;
+    if (volume == previous) return;
+    const std::string error = art.appearance.setVolume(volume);
+    configurePresentation();
+    const int saved = art.appearance.preferences().volume;
+    sliders.set(*get(volumeSliderId), 100, saved);
+    if (auto* label = get(volumeId)->QuerySelector(".volume-value")) label->SetInnerRML(volumeLabel(saved));
+    notice = error;
+    get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(notice));
+    if (saved != previous) audio.play(LauncherSound::Move);
+}
+
 void Launcher::activate(int direction) {
     const auto action = visible.current().action;
+    if (onSlider()) return;
     if (action == Action::Option || action == Action::Direct) adjust(direction);
     else {
         audio.play(action == Action::Cancel ? LauncherSound::Back : LauncherSound::Confirm);
@@ -185,10 +296,11 @@ void Launcher::activate(int direction) {
     }
 }
 
+// Home has nothing to go back to; Back there must not lead toward Quit.
 void Launcher::back() {
+    if (page < 0 && screen == Screen::None) return;
     audio.play(LauncherSound::Back);
-    if (page >= 0 || screen != Screen::None) pending = Action::Cancel;
-    else focus((int)visible.size() - 1);
+    pending = Action::Cancel;
 }
 
 void Launcher::resetInput() {

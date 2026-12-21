@@ -18,8 +18,11 @@ const char* artworkName(Artwork item) {
 }
 
 namespace {
+constexpr char volumeSetting[] = "launcher.volume";
+// Before launcher.volume: music only, and a mute switch for all launcher audio.
 constexpr char musicVolumeSetting[] = "launcher.music_volume";
 constexpr char muteSetting[] = "launcher.mute";
+constexpr char saveError[] = "Could not save launcher preferences. Check profile folder permissions.";
 
 std::string directory() {
     // fe10_user_dir uses native narrow paths. SDL takes UTF-8 even on Windows.
@@ -111,30 +114,29 @@ std::string Appearance::preview(Artwork item, int width, int height) const {
 
 LauncherPreferences Appearance::preferences() const {
     const LauncherPreferences defaults;
+    int volume = defaults.volume;
+    if (*fe10_setting(volumeSetting, "")) volume = fe10_setting_int(volumeSetting, defaults.volume);
+    else if (fe10_setting_bool(muteSetting, 0)) volume = 0;
+    else if (const int music = fe10_setting_int(musicVolumeSetting, 0); music > 0) volume = music;
     return {
         .reduceMotion = fe10_setting_bool(reduceMotionSetting, defaults.reduceMotion) != 0,
-        .volume = std::clamp(fe10_setting_int(musicVolumeSetting, defaults.volume), 0, 100),
-        .muted = fe10_setting_bool(muteSetting, defaults.muted) != 0,
+        .volume = std::clamp(volume, 0, 100),
     };
 }
 
 std::optional<std::string> Appearance::changePreference(std::string_view action) {
-    const auto current = preferences();
-    if (action == "motion-toggle")
-        fe10_setting_set(reduceMotionSetting, current.reduceMotion ? "off" : "on");
-    else if (action == "audio-toggle")
-        fe10_setting_set(muteSetting, current.muted ? "off" : "on");
-    else if (action == "music-less" || action == "music-more") {
-        const int next = std::clamp(current.volume + (action == "music-less" ? -5 : 5), 0, 100);
-        if (next == current.volume) return std::string{};
-        fe10_setting_set_int(musicVolumeSetting, next);
-    } else {
-        return std::nullopt;
-    }
-
+    if (action != "motion-toggle") return std::nullopt;
+    fe10_setting_set(reduceMotionSetting, preferences().reduceMotion ? "off" : "on");
     if (fe10_settings_save()) return std::string{};
     fe10_settings_load();
-    return "Could not save launcher preferences. Check profile folder permissions.";
+    return saveError;
+}
+
+std::string Appearance::setVolume(int volume) {
+    fe10_setting_set_int(volumeSetting, std::clamp(volume, 0, 100));
+    if (fe10_settings_save()) return {};
+    fe10_settings_load();
+    return saveError;
 }
 
 std::string Appearance::rows() const {
@@ -142,15 +144,11 @@ std::string Appearance::rows() const {
     std::string result = "<div class='appearance-option'><span>Reduce motion</span>" +
         managerButton("motion-toggle", settings.reduceMotion ? "On" : "Off",
                       {.help = "Keep the background and interface still."}) +
-        "</div><div class='appearance-option'><span>Launcher music</span>" +
-        managerButton("music-less", "−", {.classes = "stepper", .help = "Lower the launcher music volume.",
-                                         .title = "Lower launcher music volume"}) +
-        "<span class='music-volume'>" + std::to_string(settings.volume) + "%</span>" +
-        managerButton("music-more", "+", {.classes = "stepper", .help = "Raise the launcher music volume.",
-                                         .title = "Raise launcher music volume"}) +
-        "</div><div class='appearance-option'><span>Mute launcher</span>" +
-        managerButton("audio-toggle", settings.muted ? "On" : "Off",
-                      {.help = "Silence launcher music and navigation sounds."}) + "</div>";
+        "</div><div class='appearance-option'><span>Launcher volume</span>" +
+        buttonMarkup(volumeId, "manager-button", sliderMarkup(volumeSliderId, -1, 100, settings.volume) +
+                     "<span class='volume-value'>" + volumeLabel(settings.volume) + "</span>",
+                     {.classes = "slider", .help = "Music and navigation sounds in the launcher. Off is silent."}) +
+        "</div>";
     for (auto item : artworkItems) {
         std::string id = artworkName(item);
         std::string title = item == Artwork::Background ? "Background" : item == Artwork::Logo ? "Title logo" : "App icon";

@@ -5,6 +5,7 @@
 #include "desktop.hpp"
 #include "diagnostics.hpp"
 #include "disc_progress.hpp"
+#include "fe10/shader_progress.hpp"
 #include "launcher_art.hpp"
 #include "launcher_audio.hpp"
 #include "mod_installer.hpp"
@@ -26,8 +27,8 @@
 namespace fe10::ui {
 
 inline constexpr const char* validationHelp =
-    "Checks the RFEE01 header, revision (0 or 1), files folder, file table and main.dol SHA-1. "
-    "Individual data files are not verified.";
+    "Checks that this is the US release of the game, in a revision this app supports, and that "
+    "its game program is intact. Other game files are not checked one by one.";
 
 // The launcher document: Home, the Settings tabs and the screens opened from either.
 // prelaunch.cpp runs its frames and carries out the actions that need the disc or a game
@@ -43,8 +44,8 @@ class Launcher final : public Rml::EventListener {
 public:
     enum class Action {
         None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics,
-        Manage, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
-        PlayWithoutMods, Campaigns, PlayCampaign,
+        Manage, ModZip, ModFolder, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache,
+        Direct, PlayWithoutMods, Discard, CancelImport, Campaigns, PlayCampaign,
     };
 
     Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot);
@@ -65,9 +66,15 @@ public:
     // Disc, artwork and file drops.
     void loadArt();
     void progress(DiscBytes bytes);
-    void finishDiscChange(const std::string& error);
+    void completeProgress();
+    void finishDiscChange(const std::string& error, bool cancelled = false);
+    // A Cancel button under the extraction bar, for as long as the extraction can be stopped.
+    void offerCancel();
+    bool cancelRequested(); // True once, when the button was used.
+    void endCancel();
     void rechecked(const std::string& error);
     void finishArtwork(const std::string& path, const std::string& error);
+    void finishModPick(const std::string& path, const std::string& error);
     void drop(const char* path);
 
     // Around a game session.
@@ -82,7 +89,7 @@ public:
 private:
     enum class Screen {
         None, Setup, Folders, ClearCache, Appearance, Mods, Saves, Controllers, Diagnostics, Recovery, ResetGraphics,
-        Campaigns,
+        DiscardSettings, Campaigns,
     };
     struct Button {
         Rml::Element* element;
@@ -100,19 +107,22 @@ private:
         std::string notice, content;
         bool confirm = false; // A question: Back becomes Cancel and takes the focus.
         bool cancels = false; // Back becomes Cancel.
+        const char* dismiss = nullptr; // Back's label instead of Cancel or Back.
     };
 
     Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
     bool busy() const { return saves.busy() || installer.busy(); }
-    void focus(int index);
+    void focus(int index, bool reveal = true);
     void toast(const std::string& text);
     void configurePresentation();
     void refreshArt();
+    void renderProgress();
 
     // launcher_settings.cpp
     void buildSettings();
     void loadSettings();
     void saveSettings(bool ready);
+    bool settingsChanged() const;
     void resetTab();
     void openTab(int index, std::string_view keep = {});
     void returnToSettings();
@@ -125,6 +135,7 @@ private:
     static Screen screenFor(Action action);
     void openScreen(Screen next);
     void renderScreen(const std::string& keep = {});
+    void showColumn(); // Which binding column the focused row highlights.
     ScreenView view();
     ScreenView setupView();
     ScreenView foldersView() const;
@@ -140,17 +151,26 @@ private:
     void manageRecovery(const std::string& id);
     void recovery(std::string message, const std::string& keep = {});
     bool pickArtwork();
+    void offerMod(const std::string& path);
     bool stepBack();
+    static constexpr const char* cloudId = "cloud-saves";
+    std::string cloudRow() const;
+    void toggleCloud();
 
     // launcher_input.cpp
     void adjust(int direction);
     void activate(int direction = 1);
     void back();
+    void slide(Rml::Element& slider, int value);
+    bool onSlider() const;
+    void setLauncherVolume(int volume);
     void input(const aurora::input::InputEvent& event);
     void key(const aurora::input::InputEvent::KeyChanged& key);
     void button(const aurora::input::InputEvent::ButtonChanged& button, SDL_JoystickID id);
     void axis(const aurora::input::InputEvent::AxisChanged& axis, SDL_JoystickID id);
     void pointer(const aurora::input::InputEvent& event);
+    bool captureMouse(const aurora::input::InputEvent& event);
+    void hover(float x, float y);
     bool capturing() const { return screen == Screen::Controllers && controllers.isCapturing(); }
     void ProcessEvent(Rml::Event& event) override;
 
@@ -167,20 +187,23 @@ private:
     LauncherAudio audio;
     std::optional<std::string> artRoot; // Unset until the first loadArt().
     Artwork picked = Artwork::Background;
-    bool pickingArtwork = false;
+    bool picking = false; // A file dialog is open.
     Rml::Vector2i sceneSize{};
     ExtractionBar extraction;
     std::string progressText, portStatus, shortcuts;
-    uint64_t toastUntil = 0, nextStats = 0, nextControllers = 0;
-    uint32_t lastQueued = 0;
+    uint64_t toastUntil = 0, nextControllers = 0;
+    ShaderProgress shaders;
+    std::string shaderText, shaderWidth;
+    bool cancellable = false;
 
     // General precedes the game settings in the tab strip. Keep the indices into
     // the shared game options unchanged for both RmlUi documents.
-    const int toolsPage = int(pages.size());
-    const int generalPage = toolsPage + 1;
+    const int controlsPage = pageIndex("Controls"); // Also holds the row that opens the bindings.
+    const int generalPage = int(pages.size());
     int page = -1; // The open Settings tab.
     SettingsDraft draft;
     bool direct = false;
+    SliderSync sliders;
     ShaderCache cache;
 
     Screen screen = Screen::None;
@@ -195,8 +218,10 @@ private:
     Diagnostics diagnostics;
 
     aurora::input::LayerId layer;
+    SDL_Scancode capturedKey = SDL_SCANCODE_UNKNOWN; // Its repeats must not move the focus.
     SDL_JoystickID shortcutPad = 0, stickPad = 0;
     bool shortcutMouse = false, stickHeld = false;
+    std::optional<SDL_FPoint> hoverPosition; // Where the pointer last was.
 #ifdef __APPLE__
     SDL_FPoint mousePosition{};
     bool mouseHeld = false;

@@ -30,6 +30,9 @@ struct GRow {
     bool enabled = true;
     bool warn = false;       /* Info: highlighted note (restart needed ...) */
     bool wrap = false;       /* Info: wrapped over several lines */
+    bool slider = false;     /* Choice: a slider over the names in the RmlUi view; Confirm does nothing */
+    bool focus = false;      /* select this row; set for one build when the page's rows change */
+    bool dismiss = false;    /* Action: Cancel / Back runs it instead of leaving the page */
 };
 using GRows = std::vector<GRow>;
 
