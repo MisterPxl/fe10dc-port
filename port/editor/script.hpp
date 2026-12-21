@@ -51,6 +51,14 @@ public:
         code[pc] = uint8_t(delta >> 8);
         code[pc+1] = uint8_t(delta);
     }
+    // A place to jump back to, then the jump. The offset counts from the operand, signed.
+    size_t mark() const { return code.size(); }
+    void back(size_t to) {
+        const auto delta = code.size() + 1 - to;
+        if (delta > 0x8000) fits = false;
+        const auto offset = uint16_t(-int(delta));
+        code.insert(code.end(), {uint8_t(0x3a), uint8_t(offset >> 8), uint8_t(offset)});
+    }
     void finish(std::string name, uint8_t kind = Plain, std::vector<uint16_t> params = {}) {
         op(0x45); // return 0
         functions.push_back({std::move(name), kind, std::move(params), {}});

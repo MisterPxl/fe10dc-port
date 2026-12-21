@@ -144,7 +144,7 @@ Can start after step 1, next to steps 2 and 3.
       the engine's own view, with real models, free camera, picking and updates without a restart. The grid stays as a
       secondary view. Plan and order: [EDITOR_PLAN.md](EDITOR_PLAN.md#m42e-editing-in-the-3d-view). The spike
       answered yes (2026-12-21, macOS ARM64, Rev 0): the running host takes a new map and unit tiles in about 50 ms.
-      Next: edit mode in the host.
+      Edit mode is done in the host (map and units standing still, no turn, no input). Next: free camera and matrices.
 
 **Done when** moving the ford changes the route of the player **and** of the enemy, after save and reopen, and the
 same edit can be made with the mouse in the 3D view (M4.2e).
@@ -199,5 +199,5 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here (2026-12-21):** M4.2e step 2, edit mode in the host, on macOS. Whenever Windows is available: `--ford` there and
+**Start here (2026-12-21):** M4.2e step 3, free camera and matrices, on macOS. Whenever Windows is available: `--ford` there and
 Across the ford built by a person in Campaign Studio (closes M4.2d).

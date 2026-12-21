@@ -151,7 +151,11 @@ bool Session::spawn() {
     return child != nullptr;
 }
 
-void Session::start(const Project& p, int index, bool play) {
+void Session::start(const Project& p, int index, bool play) { launch(p, index, play, false); }
+
+void Session::edit(const Project& p, int index) { launch(p, index, false, true); }
+
+void Session::launch(const Project& p, int index, bool play, bool edit) {
     stop();
     if (!host.is_absolute() || !file(host))
         return fail("Build fe10_host beside the editor or set FE10_EDITOR_HOST to its absolute path.");
@@ -166,6 +170,7 @@ void Session::start(const Project& p, int index, bool play) {
         if (!fs::create_directories(temporary / sub, ec)) return fail("Cannot prepare the RD preview folder.");
     if (!write(first, temporary / "source")) return fail("Cannot write the RD preview snapshot.");
     if (!channel.open(temporary, true)) return fail("Cannot create the RD framebuffer.");
+    channel.get()->edit = edit;
     if (!spawn()) return fail("Cannot start fe10_host. " + string(SDL_GetError()));
     state = Booting;
     launched = SDL_GetTicks();

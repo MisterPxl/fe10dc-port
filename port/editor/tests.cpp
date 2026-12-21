@@ -307,6 +307,16 @@ int main() {
     const string program(cmb.begin(),cmb.end());
     CHECK(program.find("UnitGetByPos") != string::npos && program.find("ForceGetCount") == string::npos);
     CHECK(program.find("TalkEvent") != string::npos && program.find("Nell") == string::npos);
+    { // Edit mode: same placements, an opening that ends in a yield and a jump back to it
+        auto edit = rd::compile(layout, true);
+        CHECK(edit.size() == 3 && edit.at("zmap/bmap0101/dispos_n.bin") == files.at("zmap/bmap0101/dispos_n.bin"));
+        const auto& still = edit.at("Scripts/C0101.cmb");
+        const string text(still.begin(),still.end());
+        CHECK(text.find("InstantDisposRank") != string::npos && text.find("MapInfoShow") == string::npos);
+        CHECK(text.find("TalkEvent") == string::npos && text.find("UnitGetByPos") == string::npos);
+        const uint8_t loop[] = {0x3f, 0x3a, 0xff, 0xfe, 0x45}; // yield; jmp, -2 from its operand: the yield; ret0
+        CHECK(std::search(still.begin(),still.end(),std::begin(loop),std::end(loop)) != still.end());
+    }
     const auto& n = files.at("zmap/bmap0101/dispos_n.bin");
     CHECK(n[32] == 1 && n[32+4+12] == 15 && n[32+4+13] == 18);
     CHECK(n[32+108] == 1 && n[32+108+4+12] == 18 && n[32+108+4+13] == 17);

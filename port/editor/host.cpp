@@ -25,6 +25,13 @@ extern "C" void* fn_80062598(void* game, void* parent); // MapFree; without a pa
 extern "C" void fn_80062380(void* game, const char* name); // MapLoad: scene, then the tactical map
 extern "C" void fn_80062454(void* game);
 extern "C" void fn_8012FF30(void);
+// What the event command UnitSetPos does (fn_800D9EB8), as fe10.units.move but without its player-phase rule.
+extern "C" void* fn_8013B9A8(void);                       // the map model, null without a map
+extern "C" void* fn_8012CF28(int x, int y);               // unit on a tile, sides 0..3, hidden units included
+extern "C" void fn_80126EB0(void* unit, int8_t x, int8_t y); // set x, y; no map layer
+extern "C" void fn_80114D00(void* map);                   // unit, fog and danger layers from all units
+extern "C" void fn_8012D908(void);                        // map objects of sides 0..3 to their tiles
+extern "C" int fn_801476E8(void);                         // fog texture
 
 namespace fe10::editor::host {
 using namespace rd;
@@ -40,6 +47,7 @@ const Fe10DataService* data;
 const Fe10GameService* game;
 const Fe10MapService* map;
 int slots[32];
+bool editing = false; // edit mode: the opening never ends
 bool deployed = false;
 int started = -1;
 
@@ -162,14 +170,29 @@ void reload(uint32_t request) {
     const auto loaded = Clock::now();
     script = std::move(next);
     check_terrain();
+    void* moved[32]{};
     for (size_t i = 0; i < script.units.size(); ++i) {
         const auto& d = script.units[i];
         double x = -1, y = -1;
         int reason = 0;
         if (units->number(slots[i], "x", &x) != FE10_OK || units->number(slots[i], "y", &y) != FE10_OK)
             fail("Cannot read the tile of " + d.id);
-        if ((int(x) != d.tile.x || int(y) != d.tile.y) && units->move(slots[i], d.tile.x, d.tile.y, &reason) != FE10_OK)
+        if (int(x) == d.tile.x && int(y) == d.tile.y) continue;
+        if (editing) {
+            // Every unit is taken before any moves: two of them may swap tiles.
+            if (!(moved[i] = fn_8012CF28(int(x), int(y)))) fail("Cannot find " + d.id + " on the map.");
+        } else if (units->move(slots[i], d.tile.x, d.tile.y, &reason) != FE10_OK)
             fail("Cannot move " + d.id + " (reason " + std::to_string(reason) + ").");
+    }
+    if (editing) {
+        for (size_t i = 0; i < script.units.size(); ++i)
+            if (moved[i]) fn_80126EB0(moved[i], int8_t(script.units[i].tile.x), int8_t(script.units[i].tile.y));
+        fn_80114D00(lbl_803EC898);
+        fn_8012D908();
+        fn_801476E8();
+        for (size_t i = 0; i < script.units.size(); ++i)
+            if (units->at(script.units[i].tile.x, script.units[i].tile.y) != slots[i])
+                fail(script.units[i].id + " did not reach its tile.");
     }
     const auto us = [](auto d) { return uint32_t(std::chrono::duration_cast<std::chrono::microseconds>(d).count()); };
     mailbox->build_us = us(built - begin);
@@ -252,7 +275,8 @@ void mount(const char* files) {
     if (source->chapters.size() != 1 || !source->overlays.empty() || !source->modules.empty())
         fail("The editor expects a single chapter and no external resources.");
     if (auto reason = plan(*source, 0, script); !reason.empty()) fail(reason);
-    auto overlay = compile(script);
+    editing = mailbox->edit != 0;
+    auto overlay = compile(script, editing);
     table(overlay, "Mess/e_common.m", script.common, false);
     table(overlay, "Mess/e_c0101.m", script.dialogue, true);
     overlay["zmap/" + script.map + "/map.cmp"] = rebuild(script);
@@ -266,8 +290,8 @@ void mount(const char* files) {
     units = reinterpret_cast<const Fe10UnitsService*>(fe10_service_find(FE10_UNITS_SERVICE, 1, 5));
     map = reinterpret_cast<const Fe10MapService*>(fe10_service_find(FE10_MAP_SERVICE, 1, 0));
     if (!game || !units || !data || !map) fail("This host lacks RD editing services.");
-    std::fprintf(stderr, "fe10-editor: mounted %s on %s, RFEE01 rev %d\n",
-                 source->chapters[0].id.c_str(), script.map.c_str(), rev);
+    std::fprintf(stderr, "fe10-editor: mounted %s on %s, RFEE01 rev %d%s\n",
+                 source->chapters[0].id.c_str(), script.map.c_str(), rev, editing ? ", edit mode" : "");
     fe10_os_set_fast(1);
 }
 
@@ -299,7 +323,9 @@ void frame(int number, bool drawn) {
     mailbox->boot.store(number);
     if (started < 0) {
         if (number > 8000) fail("RD did not enter the chapter. Check the game extract and host build.");
-        if (state.chapter != 1 || state.turn < 1) return;
+        // In edit mode the opening never ends: the chapter starts with its map, before any turn.
+        if (state.chapter != 1 || (editing ? !fn_8013B9A8() : state.turn < 1)) return;
+        std::fprintf(stderr, "fe10-editor: chapter started at frame %d, turn %d, phase %d\n", number, state.turn, state.phase);
         started = number;
         fe10_os_set_fast(0);
     }
@@ -307,7 +333,7 @@ void frame(int number, bool drawn) {
         deployed = deploy();
         if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
-    if (const uint32_t request = mailbox->reload.load(); deployed && state.phase == 0 &&
+    if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&
         request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request);
     if (drawn && deployed && number - started >= 24) capture(number, state);
 }
@@ -321,6 +347,7 @@ uint32_t buttons(int number) {
         if (number >= 546 && (number - 546) % 77 < 4) return Confirm;
         return 0;
     }
+    if (editing) return 0;
     static int until;
     static uint32_t tapped;
     if (auto m = mailbox->taps.exchange(0)) {

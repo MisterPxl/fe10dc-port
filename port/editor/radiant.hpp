@@ -136,7 +136,8 @@ std::vector<string> pages(string line); // dialogue windows
 
 // One plan per run. Errors are for the designer, not warnings to ignore.
 string plan(const Project& project, int chapter, Plan& out);
-Files compile(const Plan& plan);
+// With `edit`, a script that shows the map and its units and then waits for ever: no turn, no menu.
+Files compile(const Plan& plan, bool edit = false);
 // Rebuild the disc's map.cmp of disc_scene for plan.map, with the plan's terrain, or with a flat map.
 // Returns an error, or nothing.
 // `disc` gives the models of the plan's scenery.

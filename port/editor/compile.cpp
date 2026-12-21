@@ -100,11 +100,31 @@ Bytes preview_script(const Plan& p) {
     s.finish("", AfterAction);
     return s.assemble("C0101.cmb");
 }
+
+// Edit mode: the opening never ends, so the game never reaches a turn, a menu or the map cursor.
+// The map and the units stand still on screen.
+Bytes edit_script(const Plan& p) {
+    Script s;
+    const auto& hero = *std::find_if(p.units.begin(), p.units.end(), [](auto& u) { return u.player; });
+    s.finish("Startup");
+    s.call("BlackOut");
+    s.call("MapLoad", p.map);
+    s.call("InstantDisposRank", p.map + "_teki");
+    s.call("InstantDisposRank", p.map + "_mikata");
+    s.call("UnitFocusByPID_Wait", hero.pid);
+    s.call("FadeIn", 100);
+    s.call("FadeWait");
+    const auto top = s.mark();
+    s.op(0x3f); // yield
+    s.back(top);
+    s.finish("Opening0");
+    return s.assemble("C0101.cmb");
+}
 } // namespace
 
-Files compile(const Plan& plan) {
+Files compile(const Plan& plan, bool edit) {
     Files result;
-    result["Scripts/C0101.cmb"] = preview_script(plan);
+    result["Scripts/C0101.cmb"] = edit ? edit_script(plan) : preview_script(plan);
     for (auto rank : {"n", "h"})
         result["zmap/" + plan.map + "/dispos_" + rank + ".bin"] = dispos(plan, rank);
     return result;

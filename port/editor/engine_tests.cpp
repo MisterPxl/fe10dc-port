@@ -293,6 +293,52 @@ static int run_reload(const fs::path& sample, const fs::path& host, const fs::pa
     return 0;
 }
 
+static Project crossing(const Project& sample, int row);
+
+// M4.2e step 2. Edit mode: the map and its units stand still whatever the keys, and a reload moves the
+// ford and swaps two units at once.
+static int run_edit(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    const auto made = crossing(*source,5);
+    auto swapped = crossing(*source,10);
+    std::swap(swapped.chapters[0].units[0].position,swapped.chapters[0].units[1].position);
+    game.edit(made,0);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    const auto first = game.frame;
+    std::fprintf(stderr,"edit mode: turn %d, phase %d, cursor %d,%d\n",first.turn,first.phase,first.x,first.y);
+    CHECK(first.map_width == 18 && first.units[0].x == 7 && first.units[0].y == 6 && first.units[1].x == 13 && first.units[1].y == 4);
+    CHECK(first.terrain[9+64*6] == 55 && first.terrain[9+64*11] == 95);
+    play.picture("edit0.ppm");
+    auto still = [&](const rd::Frame& was) {
+        const auto& f = game.frame;
+        return f.turn == was.turn && f.phase == was.phase && f.x == was.x && f.y == was.y &&
+               f.units[0].x == was.units[0].x && f.units[0].y == was.units[0].y &&
+               f.units[1].x == was.units[1].x && f.units[1].y == was.units[1].y && f.units[0].hp == was.units[0].hp;
+    };
+    for (uint32_t button : {rd::Right,rd::Down,rd::Confirm,rd::Plus,rd::Confirm}) CHECK(play.tap(button,40));
+    game.input(rd::Left,0);
+    CHECK(play.settle(240));
+    game.input(0,0);
+    CHECK(play.settle(600) && game.state == Preview::Live && still(first));
+
+    uint32_t build_us = 0, load_us = 0;
+    CHECK(game.reload(swapped,0) && play.wait_for([&]{ return game.reloaded(build_us,load_us); }) && play.settle(10));
+    std::fprintf(stderr,"edit reload: build %u us, free and load %u us\n",build_us,load_us);
+    const auto second = game.frame;
+    CHECK(second.units[0].x == 13 && second.units[0].y == 4 && second.units[1].x == 7 && second.units[1].y == 6);
+    CHECK(second.terrain[9+64*6] == 95 && second.terrain[9+64*11] == 55);
+    CHECK(play.settle(60));
+    play.picture("edit1.ppm");
+    CHECK(play.settle(600) && game.state == Preview::Live && still(second));
+    game.stop();
+    std::puts("Edit mode passed. No turn and no input; a reload moved the ford and swapped two units.");
+    return 0;
+}
+
 // A row of scenery closes column 8 but for one gap, and every model of the catalogue stands somewhere.
 static Project village(const Project& sample, int gap) {
     auto p = sample;
@@ -689,9 +735,10 @@ int main(int argc, char** argv) {
     const bool props = argc > 1 && std::string(argv[1]) == "--props"; // scenery of the disc
     const bool ford = argc > 1 && std::string(argv[1]) == "--ford"; // M4.2d: Across the ford on a map of our own, in Campaign Studio
     const bool again = argc > 1 && std::string(argv[1]) == "--reload"; // M4.2e: a new map in the running game
-    if (flat || hills || chase || props || ford || again) { ++argv; --argc; }
+    const bool edit = argc > 1 && std::string(argv[1]) == "--edit"; // M4.2e: edit mode, nothing moves on its own
+    if (flat || hills || chase || props || ford || again || edit) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -705,7 +752,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

@@ -314,6 +314,10 @@ Order of work, each step with its own check:
    The map slot, the units and the event script stay those of the first snapshot.
 2. **Edit mode in `fe10_host`.** Load the chapter's map with its units and scenery standing
    still: no event script, no turn, no menu. Units use their map models in their idle pose.
+   **Done in the host (2026-12-21, macOS ARM64, Rev 0):** `Session::edit` starts a session whose
+   opening never ends, so the game stays in event state. A reload moves units directly, at
+   any moment. [Evidence](#edit-mode-m42e-step-2-macos-arm64-rfee01-rev-0-2026-12-21).
+   Campaign Studio still opens the design snapshot, which runs turns.
 3. **Free camera and matrices.** Orbit, pan and zoom driven by the editor through the channel.
    The host sends its view and projection matrices with each frame.
 4. **Picking.** The editor turns the pointer into a tile and a height from those matrices and
@@ -355,6 +359,29 @@ A successful import is still an authoring result. The roadmap exit requires a se
 packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
+
+### Edit mode (M4.2e step 2), macOS ARM64, RFEE01 Rev 0, 2026-12-21
+
+`fe10_editor_engine_tests --edit` (new). `Session::edit` sets `edit` in the mailbox (protocol `0x52440004`) before the host
+starts. The host then compiles another `C0101.cmb`: `MapLoad`, both `InstantDisposRank`, `UnitFocusByPID_Wait`, `FadeIn`,
+`FadeWait`, then `yield` and a jump back to it, for ever. `tools/formats/cmb.py` reads the loop as `yield; jmp` to the
+yield. The session counts as started once the chapter has a map model; the host passes no key to the game. A reload
+does not wait for the player phase and moves the units as the event command `UnitSetPos` does (`fn_80126EB0` for each,
+then `fn_80114D00`, `fn_8012D908`, `fn_801476E8`).
+
+- **Runs:** Across the ford with its seven pieces of scenery. The game reports turn 1, phase 0 during the opening. Five taps
+  (Right, Down, Confirm, Plus, Confirm), Left held for 240 frames, then 600 frames: turn, phase, cursor, tiles and HP do
+  not change. A reload then moves the ford to row 10 and swaps Nell and the sentry; both stand on their new tiles, and
+  600 more frames change nothing.
+- **Cost:** 35 ms to rebuild, 22 ms to free and load, 57 ms in all.
+- **Seen on pictures** (`edit0.ppm`, `edit1.ppm`): no HUD, no cursor, no goal marker. Nell and the sentry stand in their map
+  idle pose, and the houses, well, tree, fence and cart are in place. After the reload Nell stands on the hill and the
+  sentry on her old tile.
+- Regression on the same build: the borrowed-scene test, `--ford`, `--reload` and `ctest` in `build/ci-gfx/editor` (3 of 3,
+  with a new check of the edit script) pass.
+
+Not checked: a long session, Windows x64 and Rev 1. The camera still follows `UnitFocusByPID_Wait` and the map's own
+camera rules. Campaign Studio does not use edit mode yet.
 
 ### Reload without a restart (M4.2e step 1), macOS ARM64, RFEE01 Rev 0, 2026-12-21
 

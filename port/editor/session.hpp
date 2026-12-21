@@ -12,6 +12,9 @@ public:
     ~Session() override { stop(); }
     void select_disc(const fs::path& root) override;
     void start(const Project&, int chapter, bool play) override;
+    // Edit mode: the chapter's map with its units standing still. No script past the opening, no
+    // turn, no menu; input is ignored. Reload works at any moment.
+    void edit(const Project&, int chapter);
     void stop() override;
     void input(uint32_t held, uint32_t taps) override;
     void update(const Upload&);
@@ -25,6 +28,7 @@ private:
     rd::Channel channel;
     SDL_Process* child = nullptr;
     uint64_t launched = 0;
+    void launch(const Project&, int chapter, bool play, bool edit);
     void cleanup();
     void fail(string why);
     bool spawn();

@@ -654,6 +654,9 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
   in its place is taken, and it rebuilds the tactical map. `fn_80134DB0` and `fn_80134E30` keep the state of the map
   objects across it. Played: the editor's host replaces a chapter's map this way in about 20 ms (2026-12-21, macOS
   ARM64, Rev 0, [EDITOR_PLAN.md](../port/EDITOR_PLAN.md#reload-without-a-restart-m42e-step-1-macos-arm64-rfee01-rev-0-2026-12-21)).
+- **An opening that never ends** (`yield`, then `jmp` back to it, at the end of `Opening0`) keeps the game in event state:
+  the map and the units are drawn, units in their idle pose, with no HUD, cursor, turn banner or input. The game
+  reports turn 1, phase 0. `UnitSetPos`'s code moves units there (2026-12-21, macOS ARM64, Rev 0, editor edit mode).
 - **The map's name is inside `map.bin`**, in its labels (`bmap0101:...`). Under another file name the map loads empty (8 x 8, black) until
   these are changed too.
 - **Titles.** The save screen uses the messages `MCT0102_0` (part, a short field: a long text runs into the next one), `_1` (number) and `_2` (name). The card shown by

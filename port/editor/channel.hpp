@@ -7,7 +7,7 @@
 
 namespace fe10::editor::rd {
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
-constexpr uint32_t protocol = 0x52440003;
+constexpr uint32_t protocol = 0x52440004;
 constexpr uint32_t max_width = 1280, max_height = 800;
 enum Button : uint32_t {
     Down = 0x1, Up = 0x2, Right = 0x4, Left = 0x8, Plus = 0x10,
@@ -25,6 +25,8 @@ struct Frame {
 };
 struct Mailbox {
     uint32_t version = protocol;
+    uint32_t edit = 0; // set by the editor before the host starts: edit mode, no turn and no input
+
     // The host never writes the payload while ready == 1. The editor never
     // reads it while ready == 0. No GPU work waits for a slow editor.
     std::atomic<uint32_t> ready{0}, buttons{0}, taps{0}, close{0}, heartbeat{0};
