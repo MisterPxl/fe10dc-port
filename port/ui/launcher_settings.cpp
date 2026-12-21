@@ -4,6 +4,7 @@
 #include "fe10/prelaunch.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 namespace fe10::ui {
@@ -25,12 +26,18 @@ void Launcher::buildSettings() {
         {"appearance", "Appearance", Action::Appearance},
         {"diagnostics", "Diagnostics", Action::Diagnostics},
     };
-    std::string markup = "<div class='location' id='game-location'></div>";
-    for (const auto& row : general)
-        markup += buttonMarkup(row.id, "option",
-                               "<div class='label'><span>" + std::string(row.label) + "</span></div>" + row.choice);
-    get("general")->SetInnerRML(markup);
-    for (const auto& row : general) buttons.push_back({get(row.id), row.action});
+    const Row controls[] = {
+        {"controllers", "Controllers and bindings", Action::Controllers},
+    };
+    const auto mount = [this](const char* container, std::string markup, std::span<const Row> rows) {
+        for (const Row& row : rows)
+            markup += buttonMarkup(row.id, "option",
+                                   "<div class='label'><span>" + std::string(row.label) + "</span></div>" + row.choice);
+        get(container)->SetInnerRML(markup);
+        for (const Row& row : rows) buttons.push_back({get(row.id), row.action});
+    };
+    mount("general", "<div class='location' id='game-location'></div>", general);
+    mount("controls", "", controls);
 
     tabs.add("general-tab", generalPage, "General");
     size_t maxRows = 0;

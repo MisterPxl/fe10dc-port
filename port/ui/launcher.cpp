@@ -17,7 +17,6 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
     : document(doc), buttons{
     {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("mods"), Action::Mods},
     {get("saves"), Action::Saves}, {get("settings"), Action::Settings}, {get("quit"), Action::Quit},
-    {get("controllers"), Action::Controllers},
 }, tabs(*get("tabs")), root(gameRoot), window(hostWindow) {
     art.appearance.load(window);
     configurePresentation();
@@ -25,7 +24,7 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
     buildSettings();
     for (auto button : buttons) {
         auto* el = button.element;
-        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("controls"))
+        if (el->GetParentNode() == get("actions"))
             el->SetAttribute("data-label", el->GetInnerRML());
         el->AddEventListener(Rml::EventId::Mouseover, this);
         el->AddEventListener(Rml::EventId::Click, this);
@@ -184,7 +183,7 @@ void Launcher::loadArt() {
     get("frame")->SetInnerRML(corners);
     for (auto button : buttons) {
         auto* el = button.element;
-        if (el->GetParentNode() == get("actions") || el->GetParentNode() == get("controls")) {
+        if (el->GetParentNode() == get("actions")) {
             el->SetInnerRML(art.image("pointer") + art.label(el->GetAttribute<Rml::String>("data-label", ""), 30));
         }
     }
