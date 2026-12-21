@@ -280,7 +280,10 @@ void capture(int number, const Fe10GameState& state) {
         std::memcpy(frame.viewport, seen.viewport, sizeof frame.viewport);
         map->size(&frame.map_width, &frame.map_height);
         for (int y = 0; y < frame.map_height; ++y)
-            for (int x = 0; x < frame.map_width; ++x) frame.terrain[x + 64*y] = uint8_t(map->terrain(x, y));
+            for (int x = 0; x < frame.map_width; ++x) {
+                frame.terrain[x + 64*y] = uint8_t(map->terrain(x, y));
+                for (int i = 0; i < 4; ++i) frame.ground[x + 64*y][i] = fn_801146A8(lbl_803EC898, int8_t(x), int8_t(y), i);
+            }
         for (size_t i = 0; i < script.units.size(); ++i) {
             int n = slots[i];
             auto& u = frame.units[i];

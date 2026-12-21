@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include "radiant.hpp"
+#include "pick.hpp"
 
 #include <cmath>
 
@@ -63,6 +64,29 @@ void Studio::steer(ImVec2 origin, ImVec2 size) {
     preview.look(view);
 }
 
+// The tile under the pointer, outlined on the ground, with its place in the chapter and the height there in
+// tenths of a tile, as the Height tool counts.
+void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout) {
+    const auto& f = preview.frame;
+    const ImVec2 pointer = GetIO().MousePos;
+    const auto& c = doc.current();
+    if (!c.radiant || !IsWindowHovered() || !IsMouseHoveringRect(origin,origin+size)) return;
+    const auto hit = rd::pick(f,(pointer.x-origin.x)/size.x,(pointer.y-origin.y)/size.y);
+    if (!hit) return;
+    const Tile tile{hit->x-c.radiant->origin.x,hit->y-c.radiant->origin.y};
+    if (!inside(c,tile)) return; // a flat map's margin has no ground to show
+    ImVec2 at[4];
+    for (int i = 0; i < 4; ++i) {
+        float p[3], u, v;
+        rd::corner_point(f,hit->x,hit->y,i,p);
+        if (!rd::on_picture(f,p,u,v)) return;
+        at[i] = origin+ImVec2(u*size.x,v*size.y);
+    }
+    GetWindowDrawList()->AddQuad(at[0],at[1],at[3],at[2],gold,2);
+    const int tenths = int(std::lround(-hit->point[2]*10));
+    label(readout,"Tile   "+coord(tile)+"   /   height "+to_string(tenths),text);
+}
+
 void Studio::game_keys() {
     if (preview.state != Preview::Live || GetIO().WantTextInput) return;
     auto bind = [&](ImGuiKey key, uint32_t mask) {
@@ -100,6 +124,7 @@ void Studio::scene() {
     label(top+ImVec2(17,8),status,tint,small);
     label(top+ImVec2(94,8),"RADIANT DAWN   /   fe10_host",muted,small);
     if (live && test) label(top+ImVec2(width-116,8),"Cursor   "+coord({f.x,f.y}),text);
+    const ImVec2 head = top;
     Dummy({width,29});
     top = GetCursorScreenPos();
     ImVec2 area{width,std::max(80.f,GetContentRegionAvail().y-88)};
@@ -110,7 +135,10 @@ void Studio::scene() {
     d->AddRectFilled(top,top+area,rgb(0x090d14),5);
     if (preview.image) {
         d->AddImage(ImTextureID(preview.image),origin,origin+size);
-        if (live && !test) steer(origin,size);
+        if (live && !test) {
+            steer(origin,size);
+            point_at(origin,size,head+ImVec2(width-190,8));
+        }
         if (ended) {
             d->AddRectFilled(origin,origin+size,rgb(0x060b14,156));
             const bool won = preview.state == Preview::Victory;

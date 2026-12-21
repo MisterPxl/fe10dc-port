@@ -68,6 +68,7 @@ private:
     void scene();
     void scene_controls();
     void steer(ImVec2 origin, ImVec2 size);
+    void point_at(ImVec2 origin, ImVec2 size, ImVec2 readout);
     void game_keys();
     void sync_scene();
     void shortcuts();

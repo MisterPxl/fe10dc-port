@@ -4,6 +4,7 @@
 #include "studio.hpp"
 #include "formats.hpp"
 #include "radiant.hpp"
+#include "pick.hpp"
 #include <tuple>
 #include <SDL3/SDL.h>
 #include <cmath>
@@ -357,17 +358,11 @@ static void expected_back(const rd::Camera& c, float out[3]) {
     out[1] = std::cos(y)*std::sin(p);
     out[2] = -std::cos(p);
 }
-// A world point in the picture's pixels, through the frame's matrices; the viewport is assumed to
-// cover the whole frame buffer.
+// A world point in the picture's pixels, through the frame's matrices.
 static bool on_screen(const rd::Frame& f, const float p[3], float& x, float& y) {
-    float v[4];
-    for (int r = 0; r < 3; ++r) v[r] = f.view[r][0]*p[0]+f.view[r][1]*p[1]+f.view[r][2]*p[2]+f.view[r][3];
-    v[3] = 1;
-    float c[4];
-    for (int r = 0; r < 4; ++r) c[r] = f.projection[r][0]*v[0]+f.projection[r][1]*v[1]+f.projection[r][2]*v[2]+f.projection[r][3]*v[3];
-    if (std::fabs(c[3]) < 1e-6f) return false;
-    x = (c[0]/c[3]*.5f+.5f)*float(f.width);
-    y = (.5f-c[1]/c[3]*.5f)*float(f.height);
+    if (!rd::on_picture(f,p,x,y)) return false;
+    x *= float(f.width);
+    y *= float(f.height);
     return true;
 }
 
@@ -430,6 +425,62 @@ static int run_camera(const fs::path& sample, const fs::path& host, const fs::pa
     CHECK(play.settle(120) && game.state == Preview::Live && game.frame.camera.yaw == far.yaw);
     game.stop();
     std::puts("Camera passed. The editor turned, moved and zoomed the game's camera; the matrices agree with it.");
+    return 0;
+}
+
+// M4.2e step 4. A point on a tile, seen in the picture, picks that tile and that point of the ground the game
+// reports: the four corners of the valley and of its margin, its hill, cliff and ford. With an output folder,
+// valley.cmp is there for tools/formats/mapdata.py.
+static int run_pick(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    const auto near = valley(*source,5), far = valley(*source,10);
+    if (rebuild(*source,near,files,out,"valley.cmp")) return 1;
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    game.edit(near,0);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    CHECK(game.frame.map_width == 18 && game.frame.map_height == 14);
+    auto whole = game.frame.camera; // the whole map, from the south
+    whole.target[0] = 9;
+    whole.target[1] = 7;
+    whole.yaw = 0;
+    whole.pitch = 35;
+    whole.distance = 34;
+    game.look(whole);
+    CHECK(play.settle(30));
+    play.picture("pick.ppm");
+    auto picked = [&](int x, int y, float& height) {
+        const auto& f = game.frame;
+        float c[4][3];
+        for (int i = 0; i < 4; ++i) rd::corner_point(f,x,y,i,c[i]);
+        const float p[3] = {x+.7f,y+.3f,c[0][2]+.7f*(c[1][2]-c[0][2])+.3f*(c[3][2]-c[1][2])}; // on corners 0, 1, 3
+        float u, v;
+        if (!rd::on_picture(f,p,u,v) || u < 0 || u > 1 || v < 0 || v > 1) return false;
+        const auto hit = rd::pick(f,u,v);
+        std::fprintf(stderr,"tile %d,%d: corners %.2f %.2f %.2f %.2f; picture %.3f %.3f (%.0f, %.0f); picked %d,%d at %.3f %.3f %.3f\n",
+                     x,y,c[0][2],c[1][2],c[2][2],c[3][2],u,v,u*f.width,v*f.height,hit ? hit->x : -1,hit ? hit->y : -1,
+                     hit ? hit->point[0] : 0,hit ? hit->point[1] : 0,hit ? hit->point[2] : 0);
+        if (!hit || hit->x != x || hit->y != y) return false;
+        for (int i = 0; i < 3; ++i) if (std::fabs(hit->point[i]-p[i]) > 1e-3f) return false;
+        height = hit->point[2];
+        return true;
+    };
+    float height = 0;
+    // Ground level is 1 tile up, the hill 2.5. The ford slopes from 0.7 down to the river at 0.4. The margin
+    // has heights but no ground model.
+    for (auto [x,y] : {std::pair{1,1},{16,1},{1,12},{16,12},{0,0},{17,0},{0,13},{17,13}})
+        CHECK(picked(x,y,height) && std::fabs(height+1) < 1e-3f);
+    CHECK(picked(13,4,height) && std::fabs(height+2.5f) < 1e-3f); // on the hill
+    CHECK(picked(13,5,height) && height < -1.1f && height > -2.4f); // its cliff
+    CHECK(picked(9,6,height) && height < -.5f && height > -.7f);    // the ford
+    uint32_t build_us = 0, load_us = 0;
+    CHECK(game.reload(far,0) && play.wait_for([&]{ return game.reloaded(build_us,load_us); }) && play.settle(10));
+    CHECK(picked(9,6,height) && std::fabs(height+.4f) < 1e-3f);     // the river where the ford was
+    CHECK(picked(9,11,height) && height < -.5f && height > -.7f);
+    game.stop();
+    std::puts("Picking passed. Corners, hill, cliff and ford were found under the pointer, also after a reload.");
     return 0;
 }
 
@@ -835,9 +886,10 @@ int main(int argc, char** argv) {
     const bool again = argc > 1 && std::string(argv[1]) == "--reload"; // M4.2e: a new map in the running game
     const bool edit = argc > 1 && std::string(argv[1]) == "--edit"; // M4.2e: edit mode, nothing moves on its own
     const bool camera = argc > 1 && std::string(argv[1]) == "--camera"; // M4.2e: the editor's camera and the matrices
-    if (flat || hills || chase || props || ford || again || edit || camera) { ++argv; --argc; }
+    const bool pick = argc > 1 && std::string(argv[1]) == "--pick"; // M4.2e: the tile and ground under the pointer
+    if (flat || hills || chase || props || ford || again || edit || camera || pick) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -851,7 +903,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

@@ -1,6 +1,6 @@
 # Phase 4 handoff: step 4, the map editor
 
-State on 2026-12-21 after M4.2e steps 1 to 3 (reload, edit mode, free camera; last commit `48dac50`, pushed); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+State on 2026-12-21 after M4.2e steps 1 to 4 (reload, edit mode, free camera, picking); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
 flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
@@ -35,6 +35,10 @@ turn or input, and reloads at any moment (`--edit`). [Record](EDITOR_PLAN.md#edi
 Campaign Studio's Scene view uses edit mode and reloads on each map edit (decided by the user, 2026-12-21).
 **M4.2e step 3, free camera and matrices, done** (2026-12-21): right drag turns, middle drag moves, the wheel zooms; each
 frame carries the camera, view, projection and viewport (`--camera`). [Record](EDITOR_PLAN.md#free-camera-and-matrices-m42e-step-3-macos-arm64-rfee01-rev-0-2026-12-21).
+The user tried the gestures by hand the same day: they work, and the speeds feel right.
+**M4.2e step 4, picking, done** (2026-12-21): each frame carries the ground's corner heights; `rd::pick` (`port/editor/pick.hpp`)
+gives the tile and point under the pointer. The game's heights match `mapdata.py`, and the Scene view outlines the tile (`--pick`).
+[Record](EDITOR_PLAN.md#picking-m42e-step-4-macos-arm64-rfee01-rev-0-2026-12-21).
 
 ## Next session (from 2026-12-21)
 
@@ -42,19 +46,17 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **M4.2e step 4, picking:** turn the pointer on the Scene image into a tile and a height, from `Frame::view`,
-   `projection` and the map's corner heights (ray against the ground). Check the four corners and a cliff against
-   `tools/formats/mapdata.py`. The picture is 1280 × 733 while the viewport says 608 × 448 (widescreen squeeze): work in
-   normalized coordinates, as `on_screen` in `engine_tests.cpp` does. Then the pointer tools (step 5).
-2. **To try by hand** (`open "build/ci-gfx/editor/Campaign Studio.app"`, opened for the user on 2026-12-21; ask for the
-   result before step 4 if it is not recorded here):
-   - The Scene page shows **Live**, the map standing still, no HUD; keys move nothing.
-   - Right drag turns the view, middle drag moves it, the wheel zooms; **Reset view** in the panel returns to the game's
-     camera. Ask whether the directions and speeds feel right (0.3° per pixel, × 0.9 per notch).
+1. **M4.2e step 5, pointer tools:** Select, Paint, Place, Goal, Height and Scenery act on the tile from `rd::pick`, with
+   the commands and undo history of the grid (`studio_map.cpp`, `edit_tile`). Left clicks on the Scene image are still
+   free; right and middle drags steer the camera. Overlays: hovered tile (done), selection, footprint, brush, rotation.
+   Picking finds the ground under scenery, not the model: decide with the user whether a house is picked by its footprint.
+2. **To try by hand** (`open "build/ci-gfx/editor/Campaign Studio.app"`); ask for the result if it is not recorded here:
+   - In **Scene**, the tile under the pointer is outlined in gold, and the header reads its tile and height. Check a
+     hill, a cliff and the ford, and that the margin of a flat map shows nothing.
    - On **Layout**, move a unit or paint the ford, go back to **Scene**: the change is there without **Starting**,
-     and the camera has not jumped back (not checked yet).
+     and the camera has not jumped back. The user could not see a ford edit on 2026-12-21; to try again.
    - Another chapter starts a new session with the game's camera; **F5** still plays the chapter.
-   Record what was seen in [EDITOR_PLAN.md](EDITOR_PLAN.md#free-camera-and-matrices-m42e-step-3-macos-arm64-rfee01-rev-0-2026-12-21).
+   Record what was seen in [EDITOR_PLAN.md](EDITOR_PLAN.md#picking-m42e-step-4-macos-arm64-rfee01-rev-0-2026-12-21).
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over many reloads.
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
@@ -100,7 +102,7 @@ python -X utf8 -I tools/formats/mapdata.py orig/RFEE01/files/zmap/bmap0101
 
 Reference on 2026-12-19, Windows x64, Rev 1: 11 of 11 suites, both engine tests pass, `ppcheck` with no edited file.
 
-On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s, `--edit` about 50 s, `--camera` about 20 s.
+On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s, `--edit` about 50 s, `--camera` about 20 s, `--pick` about 10 s.
 With `--flat`, `--hills`, `--chase` or `--props` before the sample, the engine test plays the generated maps instead (about a minute each, they can run at the same time). An output folder as the last argument
 receives the rebuilt archives, and with `--flat` pictures of the game. Keep it outside the repository: it holds
 disc data. The two engine tests can run at the same time.

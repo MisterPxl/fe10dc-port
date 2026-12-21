@@ -324,6 +324,9 @@ Order of work, each step with its own check:
    middle drag and zooms with the wheel. [Evidence](#free-camera-and-matrices-m42e-step-3-macos-arm64-rfee01-rev-0-2026-12-21).
 4. **Picking.** The editor turns the pointer into a tile and a height from those matrices and
    the map's corner heights. Check the four corners and a cliff against `mapdata.py`.
+   **Done (2026-12-21, macOS ARM64, Rev 0):** each frame carries the ground's corner heights, and
+   `rd::pick` finds the tile and the point under the pointer. The Scene view outlines that tile.
+   [Evidence](#picking-m42e-step-4-macos-arm64-rfee01-rev-0-2026-12-21).
 5. **Pointer tools.** Select, paint, place, goal, height and scenery act on the picked tile,
    with the same commands and undo history as the grid. Overlays: hovered tile, selection,
    footprint, brush, rotation handle.
@@ -361,6 +364,35 @@ A successful import is still an authoring result. The roadmap exit requires a se
 packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
+
+### Picking (M4.2e step 4), macOS ARM64, RFEE01 Rev 0, 2026-12-21
+
+Protocol `0x52440006`: each frame also carries `ground`, the four corner heights of every tile on the base layer, as
+`fn_801146A8` returns them (in tiles, down is positive; corner i at `x + i%2`, `y + i/2`). `rd::pick` (`port/editor/pick.cpp`)
+turns a point of the picture, 0 to 1 from the top left, into a line in the world. That line is where clip x and clip y
+equal the normalized position times w, through `projection × view`. It starts at the camera and meets each tile as two
+triangles, corners 0 1 3 and 0 3 2, as the game's mouse code (`port/rvl-extra/mouse.cpp`) splits them. The nearest hit wins.
+The viewport (608 × 448) is not used: the projection fills the 1280 × 733 picture.
+
+- **No disc** (`fe10_editor_tests`): a camera built like `C_MTXLookAt` with a GX perspective, over a 6 × 5 map with a block
+  two tiles high. Of a point on each tile, 20 come back to the same tile and point within 0.001. The other 10 hit something
+  nearer to the camera: the block or the slope of the same tile. A point off the map and a pointer off the picture pick nothing.
+- **In the game** (`fe10_editor_engine_tests --pick`, the valley of `--hills` in edit mode, the whole map from the south): a
+  point at (0.7, 0.3) of a tile goes to the picture through the frame's matrices, then back through `rd::pick`. That works
+  for the four corners of the chapter and of its margin, the hill, its cliff and the ford, each within 0.001 of the
+  point. After a reload that moves the ford, the old ford tile reads the river's height. The test takes about 10 seconds.
+- **Against `tools/formats/mapdata.py`** (`corner_heights(x, y, 'base')` of the `valley.cmp` the test writes): the corners of
+  (0,0), (17,0), (0,13), (17,13), the hill (13,4), the cliff (13,5) and the ford (9,6) are the game's, with the sign changed.
+  Values: −1 at ground level, −2.5 on the hill, −2.5 to −1 on the cliff, −0.7 to −0.4 on the ford.
+- **Seen on the picture** (`pick.ppm`, crosses drawn at the computed pixels): the crosses fall on the corner tiles of the
+  ground, the hill, the cliff face and the ford. Those of the margin fall a tile outside the ground. A flat map's margin
+  has heights in the game but no ground model, so the Scene view outlines only tiles of the chapter.
+- **Campaign Studio:** in edit mode, the tile under the pointer is outlined in gold. The header shows its place in the
+  chapter and the height there, in tenths of a tile as the Height tool counts them.
+- Regression on the same build: `--camera`, `--edit`, `--reload` and `ctest` in `build/ci-gfx/editor` (3 of 3) pass.
+
+Not checked: the outline by hand in the editor window, a disc scene (format 1, `bmap0101`), scenery (picking finds the
+ground under a house, not the house), Windows x64 and Rev 1.
 
 ### Free camera and matrices (M4.2e step 3), macOS ARM64, RFEE01 Rev 0, 2026-12-21
 
@@ -401,7 +433,11 @@ points down. `at` is the target plus a small offset of the game.
 - Regression on the same build: the borrowed-scene test, `--ford`, `--reload`, `--edit` and `ctest` in
   `build/ci-gfx/editor` (3 of 3) pass.
 
-Not checked: the gestures by hand in the editor window, whether the camera holds through a reload, how close the camera can
+- **By hand in Campaign Studio** (user, same day, same build): the Scene page shows the map standing still; the three gestures
+  work and **Reset view** returns to the game's camera. The user finds the directions and speeds right. The user could not
+  see a ford edit made on **Layout** in **Scene**, so a change made on the grid is not confirmed in the scene.
+
+Not checked: whether the camera holds through a reload, how close the camera can
 come without clipping into the ground, Windows x64 and Rev 1. The fields at `0x20` and `0x2C` (`mn`, `mx` in the
 decompilation) may be the game's limits; writing the shown camera directly passes over them.
 

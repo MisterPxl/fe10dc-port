@@ -2,15 +2,18 @@
 #include "radiant.hpp"
 #include "pack.hpp"
 #include "channel.hpp"
+#include "pick.hpp"
 #include "bytes.hpp"
 #include "formats.hpp"
 
 #include <tuple>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <memory>
 
 using namespace fe10::editor;
 
@@ -203,6 +206,74 @@ static Panel panel_at(const rd::Bytes& archive, const string& map, int x, int y,
     auto tail = image.find(map + ":mapshader")->offset;
     if (image.data[tail] != 1 || image.data[tail+3] != 4) return {};
     return {image.data[at+1], reinterpret_cast<const char*>(image.data.data() + rd::be(image.data, at+8))};
+}
+
+// A synthetic camera as the game builds it (C_MTXLookAt, GX perspective) over a 6 x 5 map with a block
+// two tiles high. Points on every tile go to the picture and back, or hit something nearer.
+static int check_picking() {
+    const auto f = std::make_unique<rd::Frame>();
+    f->map_width = 6;
+    f->map_height = 5;
+    float raised[6][7]{}; // corner heights, down is positive
+    for (int y = 2; y <= 3; ++y) for (int x = 2; x <= 4; ++x) raised[y][x] = -2;
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 6; ++x)
+            for (int i = 0; i < 4; ++i) f->ground[x + 64*y][i] = raised[y + i/2][x + i%2];
+    const float yaw = 20*0.017453292f, pitch = 50*0.017453292f, distance = 12, at[3] = {3, 2.5f, 0};
+    const float back[3] = {-std::sin(yaw)*std::sin(pitch), std::cos(yaw)*std::sin(pitch), -std::cos(pitch)};
+    float eye[3], right[3], up[3];
+    for (int i = 0; i < 3; ++i) eye[i] = at[i] + distance*back[i];
+    const float sky[3] = {0, 0, -1};
+    right[0] = sky[1]*back[2] - sky[2]*back[1];
+    right[1] = sky[2]*back[0] - sky[0]*back[2];
+    right[2] = sky[0]*back[1] - sky[1]*back[0];
+    const float length = std::sqrt(right[0]*right[0] + right[1]*right[1] + right[2]*right[2]);
+    for (auto& r : right) r /= length;
+    up[0] = back[1]*right[2] - back[2]*right[1];
+    up[1] = back[2]*right[0] - back[0]*right[2];
+    up[2] = back[0]*right[1] - back[1]*right[0];
+    for (int i = 0; i < 3; ++i) {
+        f->view[0][i] = right[i];
+        f->view[1][i] = up[i];
+        f->view[2][i] = back[i];
+    }
+    for (int r = 0; r < 3; ++r) f->view[r][3] = -(f->view[r][0]*eye[0] + f->view[r][1]*eye[1] + f->view[r][2]*eye[2]);
+    const float cot = 1/std::tan(15*0.017453292f), near = 1, far = 1000;
+    f->projection[0][0] = cot*733/1280;
+    f->projection[1][1] = cot;
+    f->projection[2][2] = -near/(far - near);
+    f->projection[2][3] = -far*near/(far - near);
+    f->projection[3][2] = -1;
+
+    auto away = [&](const float p[3]) {
+        return std::sqrt((p[0]-eye[0])*(p[0]-eye[0]) + (p[1]-eye[1])*(p[1]-eye[1]) + (p[2]-eye[2])*(p[2]-eye[2]));
+    };
+    int seen = 0, hidden = 0;
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 6; ++x) {
+            float c[4][3];
+            for (int i = 0; i < 4; ++i) rd::corner_point(*f, x, y, i, c[i]);
+            // (0.7, 0.3) of the tile lies on its first triangle: corners 0, 1 and 3.
+            const float p[3] = {x + .7f, y + .3f, c[0][2] + .7f*(c[1][2] - c[0][2]) + .3f*(c[3][2] - c[1][2])};
+            float u, v;
+            CHECK(rd::on_picture(*f, p, u, v) && u > 0 && u < 1 && v > 0 && v < 1);
+            const auto hit = rd::pick(*f, u, v);
+            CHECK(hit);
+            bool same = hit->x == x && hit->y == y;
+            for (int i = 0; i < 3; ++i) same = same && std::fabs(hit->point[i] - p[i]) < 1e-3f;
+            if (same) ++seen;
+            else {
+                CHECK(away(hit->point) < away(p) - 1e-3f); // behind the block or the slope
+                ++hidden;
+            }
+        }
+    std::printf("Picking: %d tiles found, %d behind the block\n", seen, hidden);
+    CHECK(seen == 20 && hidden == 10);
+    const float off[3] = {-.5f, 2, 0};
+    float u, v;
+    CHECK(rd::on_picture(*f, off, u, v) && !rd::pick(*f, u, v));
+    CHECK(!rd::pick(*f, -.1f, .5f) && !rd::pick(rd::Frame{}, .5f, .5f));
+    return 0;
 }
 
 int main() {
@@ -752,5 +823,6 @@ int main() {
     CHECK(producer.get()->buttons.load() == rd::Confirm);
     producer.get()->version = 0;
     CHECK(!consumer.open(root,false));
+    if (check_picking()) return 1;
     std::puts("Editing, persistence, native projection and framebuffer transport passed.");
 }

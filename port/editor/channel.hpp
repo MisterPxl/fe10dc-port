@@ -7,7 +7,7 @@
 
 namespace fe10::editor::rd {
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
-constexpr uint32_t protocol = 0x52440005;
+constexpr uint32_t protocol = 0x52440006;
 constexpr uint32_t max_width = 1280, max_height = 800;
 enum Button : uint32_t {
     Down = 0x1, Up = 0x2, Right = 0x4, Left = 0x8, Plus = 0x10,
@@ -27,6 +27,9 @@ struct Frame {
     UnitState units[32]; // source order
     int map_width, map_height;
     uint8_t terrain[64*64]; // TerrainData index at x + 64*y, read from the running game
+    // Corner heights of tile x + 64*y on the base layer, where units stand: in tiles, down is positive.
+    // Corner i is at (x + i%2, y + i/2).
+    float ground[64*64][4];
     // Read from the game's GCamera when the picture was taken. A world point p is drawn at
     // projection * view * p; `viewport` (x, y, width, height) is in the game's frame buffer pixels.
     Camera camera;
