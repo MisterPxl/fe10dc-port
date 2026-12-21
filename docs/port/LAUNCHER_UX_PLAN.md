@@ -25,8 +25,8 @@ its commit.
 | 4.2 Replace or Add alternative, 4.3 Conflict warning | Done in the commit after `f43f336` (launcher tests; in-game logic driven without rendering, no visual check); notes under 4.3 |
 | 4.4 Controls tab, 4.5 Action names, 4.6 Keyboard users | Done in the commit after `3a4947c` (launcher tests only, no visual or in-game check); notes under 4.6 |
 | 5.1–5.3, 5.5–5.7 Accessibility | Done in the commit after the 4.4 one (launcher tests only, no visual check); notes under section 5 |
-| 5.4 UI scale | Open: needs a decision, see section 5 |
-| Everything else | Open |
+| 5.4 UI scale | Dropped (decided 2026-12-21), see section 5 |
+| 6.1 Cancel a disc import, 6.2 Shader bar | Done in the commit after the accessibility one (launcher tests only; no real import cancelled, no visual check, in-game bar not run); notes under 6.2 |
 
 ## 1. Bugs and data-loss risks
 
@@ -297,10 +297,10 @@ button follows. The highlight follows the mouse's own movement (5.6); RmlUi hove
 longer move it. 5.7 has two buttons, ZIP and folder, because a native dialog picks one or
 the other; the dialogs themselves are not covered by tests.
 
-5.4 is not built as written: the launcher already scales its 1100 × 680 layout to fill the
-window (`presentLauncher`), and the Settings panel is 1000 dp wide, so a factor above about
-110 % would cut it off whenever the width limits the scale. Larger settings need a layout that
-reflows or scrolls, or a text-size option instead.
+5.4 is dropped (decided 2026-12-21). The launcher already scales its 1100 × 680 layout to
+fill the window (`presentLauncher`), so a larger window enlarges everything, and the Settings
+panel is 1000 dp wide: a factor above about 110 % would cut it off whenever the width limits
+the scale.
 
 ## 6. Progress feedback
 
@@ -326,6 +326,14 @@ bar needs no Aurora change:
 Files: `port/ui/launcher.cpp` (`pipelines`), `port/ui/prelaunch.rml`, `port/ui/theme.rcss`.
 Check: start with an empty profile cache and a seeded cache; the bar appears, grows and
 hides; `FE10_TRACE_PIPELINES=1` counts match the bar.
+
+Done (6.1 and 6.2). The import's **Cancel** button also has the focus, so a pad can use it;
+a cancelled import returns to the screen it started from with a toast, not an error. A folder
+selection is only checked, so it has no button. The two bars share `fe10::ShaderProgress`
+(`port/include/fe10/shader_progress.hpp`). The in-game setting `graphics.shader_progress` is on
+the in-game Graphics page and the classic view only: the launcher's Graphics tab is full
+(seven rows), and the launcher always shows its own bar. No real import was cancelled, and
+neither bar was watched on an empty or seeded cache.
 
 ## Verification
 

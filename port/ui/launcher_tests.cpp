@@ -5,6 +5,7 @@
 #include "fe10/bindings.hpp"
 #include "fe10/cloud.h"
 #include "fe10/input_bindings.hpp"
+#include "fe10/shader_progress.hpp"
 
 #include <SDL3/SDL_init.h>
 #include "mod_manager.hpp"
@@ -153,6 +154,27 @@ static bool sliders(const fs::path& dir) {
           draft.position(audio, volume) == pages[audio].options[volume].defaultIndex);
     std::ofstream(dir / "settings.ini") << previous;
     fe10_settings_load();
+    return true;
+}
+
+static bool shader_bar() {
+    fe10::ShaderProgress bar;
+    bar.update(0, 100, 1000, false);
+    CHECK(!bar.visible());
+    bar.update(30, 100, 1150, false); // Counted from what was already created.
+    CHECK(bar.visible() && bar.fraction() == 0. && bar.label().ends_with("0 of 30"));
+    bar.update(20, 110, 1300, false);
+    const double eased = bar.fraction();
+    CHECK(eased > 0. && eased < 1. / 3 && bar.label().ends_with("10 of 30"));
+    bar.update(50, 110, 1450, false); // More queued: the total grows, the bar holds.
+    CHECK(bar.fraction() >= eased && bar.label().ends_with("10 of 60"));
+    bar.update(0, 160, 1600, false);
+    CHECK(bar.visible() && bar.fraction() == 1. && bar.label().ends_with("60 of 60"));
+    bar.update(0, 160, 1600 + fe10::ShaderProgress::kHoldMs, false);
+    CHECK(!bar.visible());
+    bar.update(4, 160, 3000, true); // A new batch; no easing with reduced motion.
+    bar.update(2, 162, 3150, true);
+    CHECK(bar.fraction() == .5 && bar.label().ends_with("2 of 4"));
     return true;
 }
 
@@ -775,7 +797,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && sliders(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && sliders(dir) && extraction_bar() && shader_bar() && progress(dir) && mod_manager(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

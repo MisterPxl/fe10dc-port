@@ -17,6 +17,7 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
     : document(doc), buttons{
     {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("mods"), Action::Mods},
     {get("saves"), Action::Saves}, {get("settings"), Action::Settings}, {get("quit"), Action::Quit},
+    {get("cancel-import"), Action::CancelImport},
 }, tabs(*get("tabs")), root(gameRoot), window(hostWindow) {
     art.appearance.load(window);
     configurePresentation();
@@ -71,6 +72,7 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
     get("preferences")->SetClass("hidden", true);
     get("menu")->SetClass("hidden", false);
     get("progress")->SetClass("hidden", true);
+    endCancel();
     auto* status = get("status");
     std::string message;
     if (!error.empty()) message = Rml::StringUtilities::EncodeRml(error);
@@ -213,7 +215,32 @@ void Launcher::progress(DiscBytes bytes) {
     renderProgress();
 }
 
+void Launcher::offerCancel() {
+    auto* button = get("cancel-import");
+    button->SetClass("hidden", false);
+    cancellable = true;
+    visible.clear();
+    visible.add({button, Action::CancelImport});
+    focus(0);
+}
+
+bool Launcher::cancelRequested() {
+    if (pending != Action::CancelImport) return false;
+    pending = Action::None;
+    endCancel();
+    get("status")->SetInnerRML("Cancelling the import...");
+    return true;
+}
+
+void Launcher::endCancel() {
+    if (!cancellable) return;
+    cancellable = false;
+    visible.clear();
+    get("cancel-import")->SetClass("hidden", true);
+}
+
 void Launcher::completeProgress() {
+    endCancel();
     extraction.complete();
     renderProgress();
 }
@@ -230,17 +257,23 @@ void Launcher::renderProgress() {
 }
 
 void Launcher::pipelines() {
-    const auto now = SDL_GetTicks();
-    if (now < nextStats) return;
-    nextStats = now + 150;
     // Match Aurora's atomic updates in lib/gfx/pipeline_cache.cpp.
-    const auto& queued = aurora_get_stats()->queuedPipelines;
-    const auto count = __atomic_load_n(&queued, __ATOMIC_RELAXED);
-    if (count == lastQueued) return;
-    lastQueued = count;
-    auto* badge = get("pipelines");
-    badge->SetClass("hidden", count == 0);
-    if (count) badge->SetInnerRML("Compiling " + std::to_string(count) + (count == 1 ? " pipeline" : " pipelines"));
+    const auto* stats = aurora_get_stats();
+    shaders.update(__atomic_load_n(&stats->queuedPipelines, __ATOMIC_RELAXED),
+                   __atomic_load_n(&stats->createdPipelines, __ATOMIC_RELAXED), SDL_GetTicks(),
+                   art.appearance.preferences().reduceMotion);
+    get("pipelines")->SetClass("hidden", !shaders.visible());
+    if (!shaders.visible()) return;
+    if (auto text = shaders.label(); text != shaderText) {
+        shaderText = std::move(text);
+        get("pipelines-label")->SetInnerRML(Rml::StringUtilities::EncodeRml(shaderText));
+    }
+    char width[24];
+    std::snprintf(width, sizeof(width), "%.1f%%", shaders.fraction() * 100.);
+    if (shaderWidth != width) {
+        shaderWidth = width;
+        get("pipelines-fill")->SetProperty("width", shaderWidth);
+    }
 }
 
 void Launcher::updateControllers() {

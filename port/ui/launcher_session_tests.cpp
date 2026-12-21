@@ -4,6 +4,7 @@
 #include "launcher_runtime.hpp"
 #include "appearance.hpp"
 #include "desktop.hpp"
+#include "launcher.hpp"
 
 #include <RmlUi/Core.h>
 #include <SDL3/SDL.h>
@@ -740,6 +741,28 @@ void testGeneral(SDL_Window& window, Rml::Context& context, const fs::path& prof
     require(read(profile / "session-history") == history + "0\n1\n", "Automatic retry loop or missing direct launch.");
 }
 
+// The Cancel button under the extraction bar. The extraction itself needs a disc image.
+void importCancelTest(SDL_Window& window, Rml::Context& context) {
+    auto* document = fe10::ui::loadLauncherDocument(context);
+    require(document != nullptr, "Could not load the launcher document.");
+    const std::string root;
+    fe10::ui::Launcher home(document, &window, root);
+    const auto hidden = [&](const char* id) { return document->GetElementById(id)->IsClassSet("hidden"); };
+    home.show(false, "", "Extracting");
+    require(hidden("cancel-import"), "Cancel showed before an extraction.");
+    home.offerCancel();
+    require(!hidden("cancel-import") && !home.cancelRequested(), "Cancel was not offered.");
+    home.drop("package.zip");
+    require(hidden("manager"), "A dropped file interrupted the extraction.");
+    auto* button = document->GetElementById("cancel-import");
+    button->Click();
+    require(home.cancelRequested() && !home.cancelRequested(), "The click did not ask to cancel once.");
+    require(hidden("cancel-import"), "Cancel stayed after it was used.");
+    home.offerCancel();
+    home.completeProgress();
+    require(hidden("cancel-import"), "Cancel stayed on the full bar.");
+}
+
 void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     fs::create_directories(profile / "crash_reports" / oldReport);
     fs::create_directories(gameRoot(profile) / "files");
@@ -770,10 +793,12 @@ void launcherSessionTest(const fs::path& profile, const fs::path& executable) {
     require(Rml::Initialise(), "Could not initialize RmlUi.");
     auto* context = Rml::CreateContext("launcher-test", {760, 680});
     require(context != nullptr, "Could not create the RmlUi context.");
-    auto* document = fe10::ui::loadLauncherDocument(*context);
-    require(document != nullptr, "Could not load the launcher document.");
+    Rml::ElementDocument* document = nullptr;
 
     try {
+        importCancelTest(*window, *context);
+        document = fe10::ui::loadLauncherDocument(*context);
+        require(document != nullptr, "Could not reload the launcher after the cancel test.");
         appearanceTest(*window, profile);
         runTest(*window, *document, profile, {});
         context->Update();

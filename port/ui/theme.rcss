@@ -98,15 +98,19 @@ button { transition: background-color 0.12s, border-top-color 0.12s, border-bott
 #pipelines {
     position: absolute;
     right: 33dp; bottom: 28dp;
+    width: 240dp; text-align: right;
     font-size: 15dp;
     color: #ffe5b5;
 }
+#pipelines-track { height: 4dp; margin-top: 4dp; background-color: #091626; }
+#pipelines-fill { height: 100%; width: 0%; background-color: #f0cb87; }
 #progress {
     width: 350dp; height: 6dp;
     background-color: #091626;
     margin: 0dp auto 20dp;
 }
 #fill { height: 100%; background-color: #f0cb87; }
+#cancel-import { width: 164dp; height: 36dp; line-height: 36dp; margin: -8dp auto 14dp; font-size: 17dp; }
 #actions button {
     display: flex; align-items: center; position: relative; box-sizing: border-box;
     height: 52dp; width: 370dp; padding-left: 65dp; margin: 3dp 0dp;

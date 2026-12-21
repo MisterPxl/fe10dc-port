@@ -4,6 +4,7 @@
 #include "desktop.hpp"
 #include "diagnostics.hpp"
 #include "disc_progress.hpp"
+#include "fe10/shader_progress.hpp"
 #include "launcher_art.hpp"
 #include "launcher_audio.hpp"
 #include "mod_installer.hpp"
@@ -43,7 +44,7 @@ public:
     enum class Action {
         None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics,
         Manage, ModZip, ModFolder, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
-        PlayWithoutMods, Discard,
+        PlayWithoutMods, Discard, CancelImport,
     };
 
     Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot);
@@ -65,7 +66,11 @@ public:
     void loadArt();
     void progress(DiscBytes bytes);
     void completeProgress();
-    void finishDiscChange(const std::string& error);
+    void finishDiscChange(const std::string& error, bool cancelled = false);
+    // A Cancel button under the extraction bar, for as long as the extraction can be stopped.
+    void offerCancel();
+    bool cancelRequested(); // True once, when the button was used.
+    void endCancel();
     void rechecked(const std::string& error);
     void finishArtwork(const std::string& path, const std::string& error);
     void finishModPick(const std::string& path, const std::string& error);
@@ -182,8 +187,10 @@ private:
     Rml::Vector2i sceneSize{};
     ExtractionBar extraction;
     std::string progressText, portStatus, shortcuts;
-    uint64_t toastUntil = 0, nextStats = 0, nextControllers = 0;
-    uint32_t lastQueued = 0;
+    uint64_t toastUntil = 0, nextControllers = 0;
+    ShaderProgress shaders;
+    std::string shaderText, shaderWidth;
+    bool cancellable = false;
 
     // General precedes the game settings in the tab strip. Keep the indices into
     // the shared game options unchanged for both RmlUi documents.

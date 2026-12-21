@@ -216,13 +216,14 @@ void Launcher::hint() {
     setHelp(*get("hint"), text);
 }
 
-void Launcher::finishDiscChange(const std::string& error) {
+void Launcher::finishDiscChange(const std::string& error, bool cancelled) {
     if (settingsFocus.page < 0) {
         show(!root.empty(), error);
-        return;
+    } else {
+        returnToSettings();
+        if (!error.empty()) setHelp(*get("hint"), error, true);
     }
-    returnToSettings();
-    if (!error.empty()) setHelp(*get("hint"), error, true);
+    if (cancelled) toast("Import cancelled.");
 }
 
 void Launcher::rechecked(const std::string& error) {

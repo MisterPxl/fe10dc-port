@@ -92,9 +92,10 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
         SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, filters, 2, nullptr, false);
 
     if (!waitFor(selection, home, runtime)) return false;
-    bool closing = false;
+    bool closing = false, cancelled = false;
     if (!selection.source.empty()) {
         home.show(false, "", folder ? "Checking game files..." : "Checking and extracting your disc...<br/>This may take a few minutes.");
+        if (!folder) home.offerCancel(); // A folder is only checked, not extracted.
         selection.done = false;
         std::atomic<std::uint64_t> done{0}, total{0};
         std::thread worker([&] {
@@ -107,19 +108,23 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
             selection.done = true;
         });
         while (!selection.done) {
-            if (!folder) {
+            if (!folder && !cancelled) {
                 // The worker stores done before total: a total read first never outruns its bytes.
                 const auto bytes = total.load();
                 home.progress({done.load(), bytes});
             }
-            if (!frame(home, runtime) && !closing) {
-                closing = true;
-                disc::cancelPrepare(); // Stop dtk now. The partial extraction is removed.
-            }
+            if (!frame(home, runtime)) closing = true;
+            cancelled = cancelled || home.cancelRequested();
+            // Stops dtk; the partial extraction is removed. Repeated, as prepare() clears it on entry.
+            if (closing || cancelled) disc::cancelPrepare();
         }
         worker.join();
-        if (!closing && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
-        if (!closing && selection.error.empty()) {
+        cancelled = cancelled || home.cancelRequested();
+        home.endCancel();
+        if (cancelled) selection.error.clear(); // Asked for, so not reported as a failure.
+        const bool keep = !closing && !cancelled;
+        if (keep && selection.error.empty()) selection.error = disc::save(selection.root, selection.source);
+        if (keep && selection.error.empty()) {
             root = selection.root;
             if (!folder) closing = !holdCompletedBar(home, runtime);
             home.loadArt();
@@ -127,7 +132,7 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
             disc::discardPrepared(selection.root, folder);
         }
     }
-    home.finishDiscChange(selection.error);
+    home.finishDiscChange(selection.error, cancelled);
     return !closing;
 }
 bool chooseArtwork(Launcher& home, const LauncherRuntime& runtime) {

@@ -305,7 +305,7 @@ bool Launcher::stepBack() {
 
 void Launcher::drop(const char* path) {
     if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
-    if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
+    if (launching || cancellable || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
         (screen != Screen::None && screen != Screen::Mods) || pending != Action::None) return;
     offerMod(path);
 }
