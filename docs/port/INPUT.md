@@ -150,6 +150,17 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   one too). `fe10_WPADProbe` reports a connected remote.
 - Rebinding: page "Controls", click a cell, press the new key/button (Esc cancels, 6 s timeout),
   "Std." resets a row.
+- Binding model (2026-12-21, `fe10::input::Bindings`, `port/include/fe10/bindings.hpp`,
+  `port/rvl-extra/bindings.cpp`): the launcher's Controllers screen and the game's Controls
+  pages read the binding lists and compute their changes through it. It reads `settings.ini`
+  and returns the entries to write; it never reads devices or saves the file. Two capture
+  rules still coexist until LAUNCHER_UX_PLAN 4.1: the game writes the shared `pad.<action>`
+  unless the Port 1 profile already has its own entry for that action, the launcher always
+  writes the edited device's entry. The source is built into `fe10_gfx` and into the launcher
+  executables, not into `fe10_ui`, which the game links as well.
+- Known limit: a binding is stored as its name list, so a key whose SDL name contains a comma
+  (the "," key) does not survive `settings.ini`. Since the model, the game reads a capture
+  back from `settings.ini` at once instead of keeping it in memory until the next start.
 - Touch (touch.cpp, from the iOS branch): virtual pad, drag = direction, tap = confirm
   (`[touch] tap`), two-finger tap = cancel; page "Touch" (overlay auto/on/off, opacity).
   Pinch zoom and tap-to-tile need the map camera transform (for the mouse: see "Mouse" below).

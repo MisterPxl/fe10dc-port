@@ -2,6 +2,7 @@
 #include "controllers.hpp"
 #include "diagnostics.hpp"
 #include "disc_progress.hpp"
+#include "fe10/bindings.hpp"
 #include "fe10/cloud.h"
 #include "fe10/input_bindings.hpp"
 
@@ -344,6 +345,62 @@ static bool mod_manager(const fs::path& dir) {
     return true;
 }
 
+static bool binding_model(const fs::path& dir) {
+    using namespace fe10::input;
+    const std::string previous = readText(dir / "settings.ini");
+    std::ofstream(dir / "settings.ini") << "[input]\nkey.cancel = Escape\n"
+        "[controller]\npad1.up = north\n";
+    fe10_settings_load();
+    const In keyF{In::Key, SDL_SCANCODE_F};
+    const In west{In::PadBtn, SDL_GAMEPAD_BUTTON_WEST};
+
+    Bindings shared;
+    shared.load("");
+    CHECK(listName(shared.list(FE10_ACT_UP, Column::Keyboard)) == listName(parseList(kActs[FE10_ACT_UP].defKeys)));
+    CHECK(shared.text(FE10_ACT_CANCEL, Column::Keyboard) == "Escape");
+    CHECK(shared.text(FE10_ACT_CONFIRM, Column::Controller) == "A / Cross");
+    CHECK(shared.text(FE10_ACT_HOME, Column::Controller).empty());
+    CHECK(!shared.custom(FE10_ACT_UP) && shared.useShared().empty());
+    CHECK(Bindings::accepts(Column::Keyboard, keyF) && !Bindings::accepts(Column::Controller, keyF));
+    CHECK(Bindings::accepts(Column::Controller, west) && !Bindings::accepts(Column::Keyboard, west));
+
+    // Capture writes the shared set unless the profile already has its own entry for the action.
+    auto entries = shared.capture(FE10_ACT_UP, Column::Keyboard, keyF);
+    CHECK(entries.size() == 1 && entries[0].key == "input.key.up" && entries[0].value == "F");
+    Bindings pad;
+    pad.load("pad1");
+    CHECK(pad.custom(FE10_ACT_UP) && !pad.custom(FE10_ACT_DOWN));
+    CHECK(pad.text(FE10_ACT_UP, Column::Controller) == "Y / Triangle");
+    CHECK(pad.text(FE10_ACT_DOWN, Column::Controller) == shared.text(FE10_ACT_DOWN, Column::Controller));
+    entries = pad.capture(FE10_ACT_UP, Column::Controller, west);
+    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.up" && entries[0].value == "west");
+    entries = pad.capture(FE10_ACT_DOWN, Column::Controller, west);
+    CHECK(entries.size() == 1 && entries[0].key == "input.pad.down");
+    entries = pad.customize(FE10_ACT_DOWN, west);
+    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.down" && entries[0].value == "west");
+
+    // Reset writes the default to the shared set and clears the profile's entry if it has one.
+    entries = pad.reset(FE10_ACT_UP, Column::Controller);
+    CHECK(entries.size() == 2 && entries[0].key == "input.pad.up" && entries[0].value == "dpup, lefty-" &&
+          entries[1].key == "controller.pad1.up" && entries[1].value.empty());
+    CHECK(pad.reset(FE10_ACT_DOWN, Column::Controller).size() == 1);
+    CHECK(pad.resetAll().size() == 2 * FE10_ACT_COUNT + 1);
+    entries = pad.useShared();
+    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.up");
+
+    Bindings::write(pad.customize(FE10_ACT_DOWN, west));
+    pad.load("pad1");
+    CHECK(pad.custom(FE10_ACT_DOWN) && pad.text(FE10_ACT_DOWN, Column::Controller) == "X / Square");
+    Bindings::write(pad.useShared());
+    pad.load("pad1");
+    CHECK(!pad.custom(FE10_ACT_UP) && !pad.custom(FE10_ACT_DOWN));
+    CHECK(pad.text(FE10_ACT_UP, Column::Controller) == shared.text(FE10_ACT_UP, Column::Controller));
+
+    std::ofstream(dir / "settings.ini") << previous;
+    fe10_settings_load();
+    return true;
+}
+
 static bool controllers(const fs::path& dir) {
     using namespace fe10::input;
     CHECK(SDL_Init(SDL_INIT_GAMEPAD));
@@ -576,7 +633,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && sliders(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && sliders(dir) && extraction_bar() && progress(dir) && mod_manager(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

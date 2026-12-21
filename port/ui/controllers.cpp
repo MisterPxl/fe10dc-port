@@ -119,24 +119,25 @@ void Controllers::open() {
     refresh();
 }
 
-void Controllers::save(const std::vector<std::pair<std::string, std::string>>& entries) {
-    std::vector<std::string> previous;
-    for (const auto& [key, value] : entries) {
-        previous.emplace_back(fe10_setting(key.c_str(), ""));
-        fe10_setting_set(key.c_str(), value.c_str());
-    }
+void Controllers::save(SettingEntries entries) {
+    SettingEntries previous;
+    for (const SettingEntry& entry : entries) previous.push_back({entry.key, fe10_setting(entry.key.c_str(), "")});
+    Bindings::write(entries);
     if (fe10_settings_save()) {
         message = "Saved.";
-        return;
+    } else {
+        Bindings::write(previous);
+        message = "Could not save settings.ini. Check folder permissions and try again.";
     }
-    for (size_t i = 0; i < entries.size(); ++i)
-        fe10_setting_set(entries[i].first.c_str(), previous[i].c_str());
-    message = "Could not save settings.ini. Check folder permissions and try again.";
+    bindings.load(bindings.profile());
 }
 
-void Controllers::finishCapture(const std::string& value) {
-    if (const auto* device = find(editing))
-        save({{profileKey(device->profile, capturing), value}, {"input.layer", "on"}});
+void Controllers::finishCapture(const In& in) {
+    if (find(editing)) {
+        SettingEntries entries = bindings.customize(capturing, in);
+        entries.push_back({"input.layer", "on"});
+        save(std::move(entries));
+    }
     capturing = -1;
 }
 
@@ -148,9 +149,9 @@ void Controllers::cancelCapture() {
 bool Controllers::captureButton(SDL_JoystickID id, SDL_GamepadButton button) {
     if (id != editing || !isCapturing()) return false;
     auto* pad = SDL_GetGamepadFromID(id);
-    const auto value = inName({In::PadBtn, bindingButton(pad, button, padByLabel())});
-    if (value == "?") return false;
-    finishCapture(value);
+    const In in{In::PadBtn, bindingButton(pad, button, padByLabel())};
+    if (inName(in) == "?") return false;
+    finishCapture(in);
     return true;
 }
 
@@ -159,7 +160,7 @@ bool Controllers::captureAxis(SDL_JoystickID id, SDL_GamepadAxis axis, float val
     if (std::abs(value) < 0.30f) armed[axis] = true;
     if (!armed[axis] || std::abs(value) < 0.65f) return false;
     const bool trigger = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
-    finishCapture(inName({In::PadAxis, axis, trigger ? 0 : (value > 0 ? 1 : -1)}));
+    finishCapture({In::PadAxis, axis, trigger ? 0 : (value > 0 ? 1 : -1)});
     return true;
 }
 
@@ -175,11 +176,10 @@ std::string Controllers::footerStatus() const {
 }
 
 std::string Controllers::bindingLabel(const Device& device, int action) const {
-    const auto bindings = parseList(padBinding(device.profile, action));
     const bool byLabel = padByLabel();
     auto* pad = SDL_GetGamepadFromID(device.id);
     std::string label;
-    for (const auto& chord : bindings) {
+    for (const Chord& chord : bindings.list(action, Column::Controller)) {
         if (!label.empty()) label += " / ";
         bool first = true;
         for (const auto& in : chord) {
@@ -236,14 +236,12 @@ void Controllers::action(const std::string& id) {
     } else if (id.starts_with("device-")) {
         editing = static_cast<SDL_JoystickID>(std::stoul(id.substr(7)));
         lastAction = -1;
+        if (const auto* device = find(editing)) bindings.load(device->profile);
     } else if (const auto* device = find(editing)) {
         if (id == "controller-assign") {
             save({{port1Key, device->profile}, {"input.layer", "on"}});
         } else if (id == "controller-reset") {
-            std::vector<std::pair<std::string, std::string>> entries;
-            for (int action = 0; action < FE10_ACT_COUNT; ++action)
-                entries.emplace_back(profileKey(device->profile, action), "");
-            save(entries);
+            save(bindings.useShared());
         } else if (id.starts_with("bind-")) {
             capturing = lastAction = std::stoi(id.substr(5));
             deadline = SDL_GetTicks() + 10000;

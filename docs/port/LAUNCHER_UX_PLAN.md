@@ -20,7 +20,7 @@ its commit.
 | 3.1–3.4, 3.6, 3.7 Copy and layout fixes | Done (tests only, no visual check); notes under section 3 |
 | 3.8 Sliders for Master volume and Uses per chapter | Done in the commit after `eae2072` (tests only; no visual check, no in-game check); notes under 3.8 |
 | 3.5 Launcher music slider | Open; 3.5 and 4.0 have a [handoff](LAUNCHER_UX_HANDOFF.md) |
-| 4.0 Shared binding model | Decided 2026-12-21, open |
+| 4.0 Shared binding model | Done in the commit after `b22024d` (launcher tests only; in-game Controls not checked in play); see [INPUT.md](INPUT.md) |
 | Everything else | Open |
 
 ## 1. Bugs and data-loss risks

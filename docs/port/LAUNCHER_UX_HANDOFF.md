@@ -1,15 +1,15 @@
-# Launcher UX handoff: launcher music (3.5), then the shared binding model (4.0)
+# Launcher UX handoff: launcher music (3.5), then bindings 4.1–4.3
 
 Handoff for the next part of [LAUNCHER_UX_PLAN.md](LAUNCHER_UX_PLAN.md), written 2026-12-21.
 Read the plan first; this file adds the code locations, traps and open decisions found while
-preparing the work. Delete it or fold it into the plan once 3.5 and 4.0 are done.
+preparing the work. Delete it or fold it into the plan once 3.5 and 4.1–4.3 are done.
 
 ## Where things stand
 
 - Branch `feature/launcher`. The stack is `win64` → `feature/launcher` → `feature/modding` →
   `feature/editor`; each branch contains the previous one. Launcher work goes on
   `feature/launcher`, then is merged forward. Do not put launcher commits on `feature/modding`.
-- Sections 1 and 2 and items 3.1–3.4, 3.6, 3.7 and 3.8 (Master volume and Uses per chapter)
+- Sections 1 and 2, items 3.1–3.4, 3.6, 3.7, 3.8 (Master volume and Uses per chapter) and 4.0
   are done (see the plan's status table). Only the tests checked them, plus a user check of
   the Settings fonts; no full visual pass, nothing on Windows.
 - Not merged forward yet: `feature/modding` and `feature/editor` do not contain sections 1–3.
@@ -67,29 +67,26 @@ plus a separate navigation sounds toggle.
   `audio-toggle`, checking `launcher.music_volume` and `launcher.mute`), and the installed
   case checks the values survive a restart; update those steps.
 
-## 4.0 Shared binding model
+## 4.0 Shared binding model (done), then 4.1–4.3
 
-Read the plan's 4.0 and 4.1 first. Code map:
+`fe10::input::Bindings` (`port/include/fe10/bindings.hpp`, `port/rvl-extra/bindings.cpp`) holds
+the binding lists and computes every change as settings entries; [INPUT.md](INPUT.md) describes
+it. The launcher's `Controllers` and the game's `input.cpp` (capture, row Reset, Reset all, the
+row and ImGui labels) go through it. Nothing changed in behaviour, on purpose: both capture
+rules are still there (`Bindings::capture` for the game, `Bindings::customize` for the
+launcher), and 4.1 replaces them with one.
 
-- `port/include/fe10/input_bindings.hpp` (header only) is already shared by both sides:
-  action table, `inName`, `parseList`, `padBinding`. It is the natural seed of the model.
-- `port/rvl-extra/input.cpp` (1060 lines, in `fe10_gfx` only) holds the game's rules:
-  `loadBindings`, `loadPadBindings`, `captureKey` (writes the pad entry only when one already
-  exists, which 4.1 replaces), `resetBinding`, `capture`, `bindText`, and the row builders
-  `fe10_rows_controls` and `fe10_rows_bindings`. The rules are mixed with SDL device handling
-  and ImGui input forwarding; split those before moving anything.
-- `port/ui/controllers.cpp` (280 lines, in `fe10_ui`) is the launcher's own copy:
-  `finishCapture`, the device list, "Assign to Port 1", the "Custom bindings" layer.
-- `fe10_gfx` and `fe10_ui` are separate object libraries (`port/CMakeLists.txt`, around lines
-  283 and 301). The model must build into both without pulling in Aurora GX or ImGui, like
-  `SaveManager`, which the in-game menu reaches through `rowsRmlSaves` in `gamemenu.cpp`.
-- Proposed to the user 2026-12-21, not confirmed: the model goes in a new `.cpp` source built
-  into both libraries, with `input_bindings.hpp` keeping the shared tables.
+- Build: the source is in `fe10_gfx` and in the launcher executables (`launcher_runtime`,
+  `fe10_launcher_tests`), not in `fe10_ui`: the game links `fe10_ui` as well, so a copy there
+  would define the symbols twice.
+- Tests: `launcher_tests` (`binding_model`) covers loading, the capture rules, reset, Use
+  shared bindings and the write round trip; the existing `controllers` test still passes on
+  the launcher screen. Nothing ran the game: the in-game Controls pages and the ImGui classic
+  Controls table need a check in play (keyboard and pad), as the plan asks.
+- Next, 4.1: one `capture` that writes the shared set, or the pad's entry while that pad is
+  customized; a "Customize for this controller" switch and "Use shared bindings"
+  (`Bindings::useShared`) on both screens. Then 4.2 (Replace or Add alternative) and 4.3
+  (conflicts) in the model, so both screens get them at once.
 - The in-game mouse toggles (mouse pointing, cursor follows mouse, gauntlet pointer) go through
   `fe10_mouse_set` and `fe10_pointer_set`, which the launcher does not link. They are part of
-  4.4, not 4.0.
-- Risk from the plan: this touches the in-game Controls pages. Ask the user to check them in
-  play (keyboard and pad) before and after; the launcher tests do not cover them.
-- Suggested order: write the model and its unit tests first; switch the launcher's Controllers
-  screen to it; then the in-game rows; behaviour changes (4.1–4.3) only after both screens use
-  the model.
+  4.4.

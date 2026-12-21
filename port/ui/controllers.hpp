@@ -1,10 +1,11 @@
 #pragma once
 
+#include "fe10/bindings.hpp"
+
 #include <SDL3/SDL_gamepad.h>
 
 #include <array>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace fe10::ui {
@@ -24,12 +25,13 @@ class Controllers {
     uint64_t deadline = 0;
     std::array<bool, SDL_GAMEPAD_AXIS_COUNT> armed{};
     std::string message;
+    fe10::input::Bindings bindings; // As the edited controller sees them.
 
     const Device* find(SDL_JoystickID id) const;
     const Device* assigned() const;
     std::string bindingLabel(const Device& device, int action) const;
-    void save(const std::vector<std::pair<std::string, std::string>>& entries);
-    void finishCapture(const std::string& value);
+    void save(fe10::input::SettingEntries entries);
+    void finishCapture(const fe10::input::In& in);
 
 public:
     bool refresh();

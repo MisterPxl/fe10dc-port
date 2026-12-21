@@ -27,6 +27,7 @@
    Threads: SDL events arrive on the main thread (fe10_gfx_pump -> fe10_input_event); the game
    thread reads the mask in fe10_KPADRead. One mutex guards the state. While the mod menu is
    open the game gets nothing; controller input then drives Dear ImGui's gamepad navigation. */
+#include "fe10/bindings.hpp"
 #include "fe10/input_bindings.hpp"
 #include "fe10/rewind.h"
 #include "fe10/mods.h"
@@ -74,7 +75,7 @@ struct PadState {
 };
 
 std::mutex gMtx;
-std::vector<Chord> gBind[FE10_ACT_COUNT][2];   /* [action][0 keyboard/mouse, 1 controller] */
+Bindings gBindings;                           /* keyboard/mouse and Port 1 controller (fe10/bindings.hpp) */
 bool gKey[SDL_SCANCODE_COUNT];
 bool gMouse[8];
 uint64_t gWheelUntil[2];                      /* [0] up, [1] down: pulse end (ms) */
@@ -102,6 +103,9 @@ SDL_JoystickID assignedPad() {
 const std::string& assignedProfile() {
     static const std::string empty;
     return gPort1 ? gPads.at(gPort1).profile : empty;
+}
+const std::vector<Chord>& bound(int action, int col) {
+    return gBindings.list(action, static_cast<Column>(col));
 }
 bool gHeld[FE10_ACT_COUNT];                   /* last evaluated (main thread) */
 std::atomic<bool> gLayer{true};
@@ -146,7 +150,7 @@ uint64_t nowMs() { return SDL_GetTicks(); }
 void loadMenuChord() {
     gChordIns.clear();
     for (int col = 0; col < 2; col++)
-        for (const Chord& c : gBind[FE10_ACT_MENU][col]) {
+        for (const Chord& c : bound(FE10_ACT_MENU, col)) {
             if (c.size() < 2) continue;
             for (const In& in : c) {
                 bool dup = false;
@@ -156,8 +160,7 @@ void loadMenuChord() {
         }
 }
 void loadPadBindings() {
-    for (int a = 0; a < FE10_ACT_COUNT; a++)
-        gBind[a][1] = parseList(padBinding(assignedProfile(), a));
+    gBindings.load(assignedProfile());
     loadMenuChord();
 }
 
@@ -173,8 +176,6 @@ void selectPort1() {
 void loadBindings() {
     gPort1Choice = fe10_setting(port1Key, "");
     gPort1 = assignedPad();
-    for (int a = 0; a < FE10_ACT_COUNT; a++)
-        gBind[a][0] = parseList(fe10_setting(settingKey(a, 0).c_str(), kActs[a].defKeys));
     loadPadBindings();
     gUpright = strcmp(fe10_setting("input.dpad", "sideways"), "upright") == 0;
     gLayer = fe10_setting_bool("input.layer", 1) != 0;
@@ -187,21 +188,16 @@ void loadBindings() {
     if (gHoldMs < 0) gHoldMs = 0;
 }
 
-std::string captureKey(int action, int col) {
-    if (col && !assignedProfile().empty()) {
-        auto key = profileKey(assignedProfile(), action);
-        if (*fe10_setting(key.c_str(), "")) return key;
-    }
-    return settingKey(action, col);
+/* write binding changes and read them back; the caller saves settings.ini (gMtx held) */
+void applyBindings(const SettingEntries& entries) {
+    Bindings::write(entries);
+    gBindings.load(assignedProfile());
 }
 
-void resetBinding(int action, int col) {
-    gBind[action][col] = parseList(col ? kActs[action].defPad : kActs[action].defKeys);
-    fe10_setting_set(settingKey(action, col).c_str(), listName(gBind[action][col]).c_str());
-    if (col && !assignedProfile().empty()) {
-        auto key = profileKey(assignedProfile(), action);
-        if (*fe10_setting(key.c_str(), "")) fe10_setting_set(key.c_str(), "");
-    }
+void resetBinding(int action) {
+    SettingEntries entries = gBindings.reset(action, Column::Keyboard);
+    for (SettingEntry& entry : gBindings.reset(action, Column::Controller)) entries.push_back(std::move(entry));
+    applyBindings(entries);
 }
 
 /* ---- state ---- */
@@ -226,7 +222,7 @@ bool inHeld(const In& in) {
 }
 bool actHeld(int a) {
     for (int col = 0; col < 2; col++)
-        for (const Chord& c : gBind[a][col]) {
+        for (const Chord& c : bound(a, col)) {
             bool all = !c.empty();
             for (const In& in : c) all &= inHeld(in);
             if (all) return true;
@@ -293,7 +289,7 @@ void evaluate() {
             bool single = false, multi = false;
             if (gCapAction < 0)
                 for (int col = 0; col < 2; col++)
-                    for (const Chord& c : gBind[a][col]) {
+                    for (const Chord& c : bound(a, col)) {
                         bool all = !c.empty();
                         for (const In& in : c) all &= inHeld(in);
                         if (all) (c.size() > 1 ? multi : single) = true;
@@ -378,7 +374,7 @@ uint32_t chordBlocked() {
         if (!gChordLatch && !grace) continue;
         for (int a = 0; a < FE10_ACT_COUNT; a++)
             for (int col = 0; col < 2; col++)
-                for (const Chord& ch : gBind[a][col])
+                for (const Chord& ch : bound(a, col))
                     for (const In& in : ch)
                         if (in == c.in) blocked |= 1u << a;
     }
@@ -431,13 +427,13 @@ int faceButton(const PadState& p, int b) {
 /* rebinding: the next input of the right kind becomes the binding (gMtx held) */
 bool capture(const In& in) {
     if (gCapAction < 0) return false;
-    if ((gCapCol == 1) != (in.kind == In::PadBtn || in.kind == In::PadAxis)) return false;
-    gBind[gCapAction][gCapCol] = {Chord{in}};
-    const auto key = captureKey(gCapAction, gCapCol);
-    fe10_setting_set(key.c_str(), listName(gBind[gCapAction][gCapCol]).c_str());
+    const Column column = static_cast<Column>(gCapCol);
+    if (!Bindings::accepts(column, in)) return false;
+    const SettingEntries entries = gBindings.capture(gCapAction, column, in);
+    applyBindings(entries);
     if (gCapAction == FE10_ACT_MENU) loadMenuChord();
     fe10_settings_save();
-    fprintf(stderr, "fe10: input %s -> %s\n", key.c_str(), inName(in).c_str());
+    fprintf(stderr, "fe10: input %s -> %s\n", entries.front().key.c_str(), inName(in).c_str());
     if (in.kind == In::PadBtn && in.code >= 0 && in.code < SDL_GAMEPAD_BUTTON_COUNT) gCapSwallow[in.code] = true;
     gCapAction = -1;
     return true;
@@ -855,7 +851,7 @@ void fe10_input_menu(void) {
                 std::string txt;
                 if (gCapAction == a && gCapCol == col) txt = col ? "Press a controller button..." : "Press a key (Esc: cancel)...";
                 else {
-                    for (const Chord& c : gBind[a][col]) txt += (txt.empty() ? "" : ", ") + chordName(c, true);
+                    txt = gBindings.text(a, static_cast<Column>(col));
                     if (txt.empty()) txt = "-";
                 }
                 if (ImGui::Button((txt + "###b").c_str(), ImVec2(-FLT_MIN, 0))) {
@@ -868,9 +864,7 @@ void fe10_input_menu(void) {
             }
             ImGui::TableNextColumn();
             if (ImGui::SmallButton("Default")) {
-                for (int col = 0; col < 2; col++) {
-                    resetBinding(a, col);
-                }
+                resetBinding(a);
                 if (a == FE10_ACT_MENU) loadMenuChord();
                 fe10_settings_save();
             }
@@ -880,10 +874,7 @@ void fe10_input_menu(void) {
         ImGui::EndTable();
     }
     if (ImGui::Button("Reset all bindings")) {
-        for (int a = 0; a < FE10_ACT_COUNT; a++)
-            for (int col = 0; col < 2; col++) {
-                resetBinding(a, col);
-            }
+        applyBindings(gBindings.resetAll());
         loadMenuChord();
         fe10_settings_save();
     }
@@ -920,9 +911,8 @@ void fe10_input_speed_menu(void) {
         fe10_setting_set("speed.turbo_mode", gTurboToggleMode ? "toggle" : "hold");
         fe10_settings_save();
     }
-    std::string k, p;
-    for (const Chord& c : gBind[FE10_ACT_TURBO][0]) k += (k.empty() ? "" : ", ") + chordName(c, true);
-    for (const Chord& c : gBind[FE10_ACT_TURBO][1]) p += (p.empty() ? "" : ", ") + chordName(c, true);
+    const std::string k = gBindings.text(FE10_ACT_TURBO, Column::Keyboard);
+    const std::string p = gBindings.text(FE10_ACT_TURBO, Column::Controller);
     ImGui::TextDisabled("Key: %s / controller: %s (change under Controls)", k.empty() ? "-" : k.c_str(), p.empty() ? "-" : p.c_str());
 }
 
@@ -945,8 +935,7 @@ extern "C" void fe10_input_reload(void) {
 namespace {
 std::string bindText(int a, int col) {
     if (gCapAction == a && gCapCol == col) return col ? "Press a button..." : "Press a key...";
-    std::string t;
-    for (const Chord& c : gBind[a][col]) t += (t.empty() ? "" : ", ") + chordName(c, true);
+    const std::string t = gBindings.text(a, static_cast<Column>(col));
     return t.empty() ? "-" : t;
 }
 GRow reloading(GRow r) {
@@ -1048,10 +1037,7 @@ void fe10_rows_bindings(GRows& r) {
     r.push_back(grow_action("Reset all bindings", [] {
         {
             std::lock_guard lk{gMtx};
-            for (int a = 0; a < FE10_ACT_COUNT; a++)
-                for (int col = 0; col < 2; col++) {
-                    resetBinding(a, col);
-                }
+            applyBindings(gBindings.resetAll());
             fe10_settings_save();
         }
         fe10_input_reload();
