@@ -24,6 +24,8 @@ its commit.
 | 4.1 One binding model | Done in the commit after `543f342` (launcher tests only, no visual or in-game check); notes under 4.1 |
 | 4.2 Replace or Add alternative, 4.3 Conflict warning | Done in the commit after `f43f336` (launcher tests; in-game logic driven without rendering, no visual check); notes under 4.3 |
 | 4.4 Controls tab, 4.5 Action names, 4.6 Keyboard users | Done in the commit after `3a4947c` (launcher tests only, no visual or in-game check); notes under 4.6 |
+| 5.1–5.3, 5.5–5.7 Accessibility | Done in the commit after the 4.4 one (launcher tests only, no visual check); notes under section 5 |
+| 5.4 UI scale | Open: needs a decision, see section 5 |
 | Everything else | Open |
 
 ## 1. Bugs and data-loss risks
@@ -288,6 +290,17 @@ captures keys, mouse buttons and the wheel. Only Confirm and Cancel were renamed
 | 5.5 | One focus style: manager buttons use the settings row highlight instead of the beige fill | `theme.rcss` |
 | 5.6 | Mouse hover moves the highlight only after the mouse actually moved, so it does not steal keyboard or pad focus | `launcher_input.cpp` (`ProcessEvent`) |
 | 5.7 | Mods: an **Install mod…** button opens a file dialog, so keyboard and controller users can install | `launcher_screens.cpp`, `mod_manager.cpp` |
+
+Done, except 5.4. The error mark is a drawn "!" badge in help text and on the Home status.
+The focus style (5.5) lives in `theme.rcss`, which the in-game menu also loads, so its Close
+button follows. The highlight follows the mouse's own movement (5.6); RmlUi hover events no
+longer move it. 5.7 has two buttons, ZIP and folder, because a native dialog picks one or
+the other; the dialogs themselves are not covered by tests.
+
+5.4 is not built as written: the launcher already scales its 1100 × 680 layout to fill the
+window (`presentLauncher`), and the Settings panel is 1000 dp wide, so a factor above about
+110 % would cut it off whenever the width limits the scale. Larger settings need a layout that
+reflows or scrolls, or a text-size option instead.
 
 ## 6. Progress feedback
 

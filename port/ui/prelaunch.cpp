@@ -139,6 +139,18 @@ bool chooseArtwork(Launcher& home, const LauncherRuntime& runtime) {
     return true;
 }
 
+bool chooseMod(Launcher& home, const LauncherRuntime& runtime, bool folder) {
+    static constexpr SDL_DialogFileFilter zip{"Mod package", "zip"};
+    Selection selection;
+    if (folder)
+        SDL_ShowOpenFolderDialog(Selection::chosen, &selection, runtime.window, nullptr, false);
+    else
+        SDL_ShowOpenFileDialog(Selection::chosen, &selection, runtime.window, &zip, 1, nullptr, false);
+    if (!waitFor(selection, home, runtime)) return false;
+    home.finishModPick(selection.source, selection.error);
+    return true;
+}
+
 // The launcher keeps its document, GPU and event loop. Each game owns a fresh Wii
 // scheduler and process-global game state. False when the app should quit.
 bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::string& executable, std::string& root,
@@ -207,6 +219,8 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             home.rechecked(error);
         } else if (action == Action::PickArt) {
             if (!chooseArtwork(home, runtime)) break;
+        } else if (action == Action::ModZip || action == Action::ModFolder) {
+            if (!chooseMod(home, runtime, action == Action::ModFolder)) break;
         } else if (action == Action::Image || action == Action::Folder) {
             if (!choose(home, runtime, action == Action::Folder, exeDir, root)) break;
         } else if ((action == Action::Play || action == Action::PlayWithoutMods) && !root.empty()) {

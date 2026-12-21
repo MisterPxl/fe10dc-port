@@ -76,8 +76,12 @@ Launcher::ScreenView Launcher::modsView() {
     if (installer.active()) {
         view.content = installer.html();
     } else {
-        if (view.notice.empty()) view.notice = "Drop a mod folder or .zip here to install it.";
+        if (view.notice.empty()) view.notice = "Drop a mod folder or .zip here, or install one below.";
         view.content = mods.html();
+        // Two buttons: a native dialog picks either files or folders.
+        if (!mods.confirming())
+            view.content += managerButton("install-zip", "Install mod from ZIP...") +
+                            managerButton("install-folder", "Install mod folder...");
     }
     view.confirm = installer.confirming() || mods.confirming();
     return view;
@@ -130,6 +134,8 @@ Launcher::Action Launcher::buttonAction(const std::string& id) const {
     if (screen == Screen::Setup) return id == "image" ? Action::Image : Action::Folder;
     if (screen == Screen::DiscardSettings) return Action::Discard;
     if (screen == Screen::Appearance && id.starts_with("pick-")) return Action::PickArt;
+    if (screen == Screen::Mods && id == "install-zip") return Action::ModZip;
+    if (screen == Screen::Mods && id == "install-folder") return Action::ModFolder;
     if (screen == Screen::Recovery && id == "retry") return Action::Play;
     if (screen == Screen::Recovery && id == "retry-clean") return Action::PlayWithoutMods;
     return Action::Manage;
@@ -268,7 +274,7 @@ bool Launcher::pickArtwork() {
     for (auto item : artworkItems) {
         if (visible.current().element->GetId() != std::string("pick-") + artworkName(item)) continue;
         picked = item;
-        pickingArtwork = true;
+        picking = true;
         return true;
     }
     return false;
@@ -301,6 +307,21 @@ void Launcher::drop(const char* path) {
     if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
     if (launching || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
         (screen != Screen::None && screen != Screen::Mods) || pending != Action::None) return;
+    offerMod(path);
+}
+
+void Launcher::finishModPick(const std::string& path, const std::string& error) {
+    picking = false;
+    if (!path.empty()) {
+        offerMod(path);
+        return;
+    }
+    notice = error;
+    renderScreen();
+}
+
+// Asks before installing, whether the package was dropped or chosen.
+void Launcher::offerMod(const std::string& path) {
     installer.offer(path);
     notice.clear();
     mods.back(); // A pending removal gives way to the dropped package.
@@ -335,7 +356,7 @@ void Launcher::showSessionFailure() {
 }
 
 void Launcher::finishArtwork(const std::string& path, const std::string& error) {
-    pickingArtwork = false;
+    picking = false;
     if (path.empty() && error.empty()) return; // Cancellation never means restore.
     notice = error.empty() ? art.appearance.change(picked, path, window) : error;
     refreshArt();

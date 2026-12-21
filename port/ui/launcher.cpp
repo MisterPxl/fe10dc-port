@@ -26,10 +26,9 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
         auto* el = button.element;
         if (el->GetParentNode() == get("actions"))
             el->SetAttribute("data-label", el->GetInnerRML());
-        el->AddEventListener(Rml::EventId::Mouseover, this);
         el->AddEventListener(Rml::EventId::Click, this);
     }
-    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop, Rml::EventId::Change})
+    for (auto type : {Rml::EventId::Click, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->AddEventListener(type, this);
     get("rows")->AddEventListener(Rml::EventId::Change, this);
     layer = register_layer({
@@ -50,10 +49,9 @@ Launcher::~Launcher() {
     audio.stop();
     unregister_layer(layer);
     for (auto button : buttons) {
-        button.element->RemoveEventListener(Rml::EventId::Mouseover, this);
         button.element->RemoveEventListener(Rml::EventId::Click, this);
     }
-    for (auto type : {Rml::EventId::Click, Rml::EventId::Mouseover, Rml::EventId::Dragdrop, Rml::EventId::Change})
+    for (auto type : {Rml::EventId::Click, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->RemoveEventListener(type, this);
     get("rows")->RemoveEventListener(Rml::EventId::Change, this);
     tabs.unmount(*this);
@@ -78,7 +76,7 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
     if (!error.empty()) message = Rml::StringUtilities::EncodeRml(error);
     else if (ready) message = Rml::StringUtilities::EncodeRml(disc::revisionNotice(root));
     if (!busy.empty()) message = busy;
-    status->SetInnerRML(message);
+    status->SetInnerRML((error.empty() ? "" : errorMark) + message);
     status->SetClass("error", !error.empty());
     visible.clear();
     int initial = 0;
@@ -108,6 +106,10 @@ Launcher::Action Launcher::takeAction(bool ready) {
     case Action::PickArt:
         if (pickArtwork()) return action;
         break;
+    case Action::ModZip:
+    case Action::ModFolder:
+        picking = true;
+        return action;
     case Action::Manage: manage(visible.current().element->GetId()); break;
     case Action::Reorder:
         mods.reorder(source, target);
@@ -129,9 +131,9 @@ Launcher::Action Launcher::takeAction(bool ready) {
     return Action::None;
 }
 
-void Launcher::focus(int index) {
+void Launcher::focus(int index, bool reveal) {
     if (visible.empty()) return;
-    if (visible.select(index, screen != Screen::None)) audio.play(LauncherSound::Move);
+    if (visible.select(index, reveal && screen != Screen::None)) audio.play(LauncherSound::Move);
     const auto* item = visible.current().element;
     if (std::getenv("FE10_TRACE_LAUNCHER"))
         std::fprintf(stderr, "fe10-launcher: focus %s\n", item->GetId().c_str());

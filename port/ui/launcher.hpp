@@ -42,7 +42,7 @@ class Launcher final : public Rml::EventListener {
 public:
     enum class Action {
         None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics,
-        Manage, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
+        Manage, ModZip, ModFolder, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
         PlayWithoutMods, Discard,
     };
 
@@ -68,6 +68,7 @@ public:
     void finishDiscChange(const std::string& error);
     void rechecked(const std::string& error);
     void finishArtwork(const std::string& path, const std::string& error);
+    void finishModPick(const std::string& path, const std::string& error);
     void drop(const char* path);
 
     // Around a game session.
@@ -103,7 +104,7 @@ private:
 
     Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
     bool busy() const { return saves.busy() || installer.busy(); }
-    void focus(int index);
+    void focus(int index, bool reveal = true);
     void toast(const std::string& text);
     void configurePresentation();
     void refreshArt();
@@ -141,6 +142,7 @@ private:
     void manageRecovery(const std::string& id);
     void recovery(std::string message, const std::string& keep = {});
     bool pickArtwork();
+    void offerMod(const std::string& path);
     bool stepBack();
     static constexpr const char* cloudId = "cloud-saves";
     std::string cloudRow() const;
@@ -159,6 +161,7 @@ private:
     void axis(const aurora::input::InputEvent::AxisChanged& axis, SDL_JoystickID id);
     void pointer(const aurora::input::InputEvent& event);
     bool captureMouse(const aurora::input::InputEvent& event);
+    void hover(float x, float y);
     bool capturing() const { return screen == Screen::Controllers && controllers.isCapturing(); }
     void ProcessEvent(Rml::Event& event) override;
 
@@ -175,7 +178,7 @@ private:
     LauncherAudio audio;
     std::optional<std::string> artRoot; // Unset until the first loadArt().
     Artwork picked = Artwork::Background;
-    bool pickingArtwork = false;
+    bool picking = false; // A file dialog is open.
     Rml::Vector2i sceneSize{};
     ExtractionBar extraction;
     std::string progressText, portStatus, shortcuts;
@@ -206,6 +209,7 @@ private:
     SDL_Scancode capturedKey = SDL_SCANCODE_UNKNOWN; // Its repeats must not move the focus.
     SDL_JoystickID shortcutPad = 0, stickPad = 0;
     bool shortcutMouse = false, stickHeld = false;
+    std::optional<SDL_FPoint> hoverPosition; // Where the pointer last was.
 #ifdef __APPLE__
     SDL_FPoint mousePosition{};
     bool mouseHeld = false;

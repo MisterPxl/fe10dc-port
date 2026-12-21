@@ -210,7 +210,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
         context->ProcessMouseButtonDown(0, 0);
         context->ProcessMouseButtonUp(0, 0);
     };
-    int step = 0;
+    int step = 0, modsStep = 0;
     const AuroraEvent quit{.type = AURORA_EXIT};
     const fe10::ui::LauncherRuntime setup{
         .window = &window,
@@ -229,8 +229,17 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("manager-back");
                 break;
             case 2:
-                require(visible("menu") && element("setup").IsClassSet("selected"), "Setup did not restore focus.");
-                click("settings");
+                if (modsStep == 0) {
+                    require(visible("menu") && element("setup").IsClassSet("selected"), "Setup did not restore focus.");
+                    click("mods");
+                } else if (modsStep == 1) {
+                    require(visible("manager") && visible("install-zip") && visible("install-folder"),
+                            "Mods cannot be installed without dragging a file.");
+                    click("manager-back");
+                } else {
+                    click("settings");
+                }
+                if (modsStep++ < 2) step = 2;
                 break;
             case 3:
                 require(element("general-tab").IsClassSet("active"), "Settings did not open on General.");
@@ -367,14 +376,31 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 require(element("row0").IsClassSet("changed") && element("row0").IsClassSet("selected"),
                         "Clicking the volume slider did not change and select the row.");
                 pendingVolume = element("value0").GetInnerRML();
-                require(std::to_string(element("slider0").GetAttribute<int>("value", -1)) + "%" == pendingVolume,
-                        "The volume slider and its label disagree.");
+                require("• " + std::to_string(element("slider0").GetAttribute<int>("value", -1)) + "%" == pendingVolume,
+                        "The changed volume does not carry its marker, or differs from the slider.");
                 press(SDL_SCANCODE_RETURN);
                 require(element("value0").GetInnerRML() == pendingVolume, "Confirm changed a slider.");
                 press(SDL_SCANCODE_LEFT);
                 require(element("value0").GetInnerRML() != pendingVolume, "Left did not move the volume slider.");
                 press(SDL_SCANCODE_RIGHT);
                 require(element("value0").GetInnerRML() == pendingVolume, "Right did not move the volume slider back.");
+                {
+                    const auto mouse = create_source(InputSource::Kind::Mouse, "Launcher test mouse");
+                    context->Update();
+                    auto& save = element("save");
+                    const auto at = save.GetAbsoluteOffset() + save.GetBox().GetSize(Rml::BoxArea::Content) * 0.5f;
+                    const auto move = [&] {
+                        inject({.source = mouse, .payload = InputEvent::PointerChanged{
+                            .phase = InputEvent::PointerChanged::Phase::Move, .position = {at.x, at.y}}});
+                    };
+                    context->ProcessMouseMove(int(at.x), int(at.y), 0);
+                    require(!save.IsClassSet("selected"), "Hover alone took the highlight.");
+                    move();
+                    require(save.IsClassSet("selected"), "Moving the mouse did not take the highlight.");
+                    press(SDL_SCANCODE_UP);
+                    move();
+                    require(!save.IsClassSet("selected"), "A still mouse took the highlight back from the keyboard.");
+                }
                 click("controls-tab");
                 require(visible("controllers") && visible("row0") && visible("reset"),
                         "The Controls tab lacks its bindings row or its options.");

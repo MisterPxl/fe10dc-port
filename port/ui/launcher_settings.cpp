@@ -8,6 +8,10 @@
 #include <utility>
 
 namespace fe10::ui {
+namespace {
+// Seen on the selected row too, where the orange bar is easy to miss.
+constexpr char changedMark[] = "• ";
+}
 
 void Launcher::buildSettings() {
     struct Row {
@@ -168,15 +172,17 @@ void Launcher::refreshGeneral() {
 
 void Launcher::renderValue(int row) {
     const auto id = std::to_string(row);
-    get("value" + id)->SetInnerRML(draft.label(page, row));
-    get("row" + id)->SetClass("changed", draft.changed(page, row));
+    const bool changed = draft.changed(page, row);
+    get("value" + id)->SetInnerRML(std::string(changed ? changedMark : "") + draft.label(page, row));
+    get("row" + id)->SetClass("changed", changed);
     if (pages[page].options[row].slider)
         sliders.set(*get("slider" + id), (int)pages[page].options[row].choices.size() - 1, draft.position(page, row));
 }
 
 void Launcher::renderDirect() {
-    get("direct-value")->SetInnerRML(direct ? "On" : "Off");
-    get("direct")->SetClass("changed", direct != directLaunchEnabled());
+    const bool changed = direct != directLaunchEnabled();
+    get("direct-value")->SetInnerRML(std::string(changed ? changedMark : "") + (direct ? "On" : "Off"));
+    get("direct")->SetClass("changed", changed);
 }
 
 void Launcher::hint() {

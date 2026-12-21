@@ -13,7 +13,7 @@ namespace fe10::ui {
 using namespace aurora::input;
 
 void Launcher::input(const InputEvent& event) {
-    if (launching || pickingArtwork || visible.empty() || pending != Action::None || busy()) return;
+    if (launching || picking || visible.empty() || pending != Action::None || busy()) return;
     const auto id = event.source.kind == InputSource::Kind::Controller ? gamepad_for_source(event.source.id) : 0;
     if (const auto* changed = event.payload.get_if<InputEvent::KeyChanged>()) key(*changed);
     else if (const auto* changed = event.payload.get_if<InputEvent::ButtonChanged>()) button(*changed, id);
@@ -135,6 +135,25 @@ void Launcher::pointer(const InputEvent& event) {
     }
 #endif
     aurora::rmlui::process_input(event);
+    if (const auto* moved = event.payload.get_if<InputEvent::PointerChanged>();
+        moved && moved->phase == InputEvent::PointerChanged::Phase::Move &&
+        event.source.kind == InputSource::Kind::Mouse)
+        hover(moved->position.x, moved->position.y);
+}
+
+// Rows rebuilt or scrolled under a still pointer must not take the highlight from the keys or
+// the pad, so it follows the pointer's own movement instead of RmlUi's hover events.
+void Launcher::hover(float x, float y) {
+    if (hoverPosition && hoverPosition->x == x && hoverPosition->y == y) return;
+    hoverPosition = SDL_FPoint{x, y};
+    if (launching || picking || pending != Action::None) return;
+    for (auto* element = document->GetContext()->GetHoverElement(); element; element = element->GetParentNode()) {
+        const int index = visible.indexOf(element);
+        if (index < 0) continue;
+        // Not revealed: scrolling under the pointer would pick the next row.
+        if (index != visible.index()) focus(index, false);
+        return;
+    }
 }
 
 // A mouse button or the wheel as a binding. A click on Cancel stays a click.
@@ -156,7 +175,7 @@ bool Launcher::captureMouse(const InputEvent& event) {
 }
 
 void Launcher::ProcessEvent(Rml::Event& event) {
-    if (launching || pickingArtwork || pending != Action::None) return;
+    if (launching || picking || pending != Action::None) return;
     if (event.GetId() == Rml::EventId::Change) {
         if (!sliders.syncing()) slide(*event.GetTargetElement(), (int)std::lround(event.GetParameter<float>("value", 0)));
         return;
@@ -181,20 +200,20 @@ void Launcher::ProcessEvent(Rml::Event& event) {
         });
         if (!current) return;
     }
-    bool click = event.GetId() == Rml::EventId::Click;
+    if (event.GetId() != Rml::EventId::Click) return;
     if (const int chosenPage = tabs.pageFor(*current); chosenPage >= 0) {
         if (std::getenv("FE10_TRACE_LAUNCHER"))
-            std::fprintf(stderr, "fe10-launcher: %s %s\n", click ? "click" : "hover", current->GetId().c_str());
-        if (click && page >= 0) openTab(chosenPage);
+            std::fprintf(stderr, "fe10-launcher: click %s\n", current->GetId().c_str());
+        if (page >= 0) openTab(chosenPage);
         return;
     }
     const int index = visible.indexOf(current);
     if (index < 0) return;
     if (index != visible.index()) focus(index);
     // A click on a binding cell picks its column before the row opens.
-    if (click && screen == Screen::Controllers && current->IsClassSet("binding-row"))
+    if (screen == Screen::Controllers && current->IsClassSet("binding-row"))
         if (const int side = adjustmentDirection(*current)) adjust(side);
-    if (click) activate(adjustmentDirection(*current, 1));
+    activate(adjustmentDirection(*current, 1));
 }
 
 void Launcher::adjust(int direction) {

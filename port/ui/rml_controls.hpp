@@ -102,9 +102,12 @@ private:
     bool syncing_ = false;
 };
 
+// Errors are marked by shape as well as colour. Drawn by the theme, so it needs no font glyph.
+inline constexpr char errorMark[] = "<span class='error-mark'>!</span>";
+
 inline void setHelp(Rml::Element& element, const std::string& text, bool error = false) {
     element.SetClass("error", error);
-    element.SetInnerRML(Rml::StringUtilities::EncodeRml(text));
+    element.SetInnerRML((error ? errorMark : "") + Rml::StringUtilities::EncodeRml(text));
     element.SetScrollTop(0);
 }
 
