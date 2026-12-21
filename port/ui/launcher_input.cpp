@@ -4,6 +4,7 @@
 
 #include <aurora/rmlui.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -172,6 +173,10 @@ void Launcher::adjust(int direction) {
         audio.play(LauncherSound::Move);
         return;
     }
+    if (screen == Screen::Appearance && visible.current().element->GetId() == volumeId) {
+        setLauncherVolume(art.appearance.preferences().volume + direction);
+        return;
+    }
     if (visible.current().action != Action::Option) return;
     const int row = visible.current().index;
     if (!draft.step(page, row, direction)) return;
@@ -182,6 +187,12 @@ void Launcher::adjust(int direction) {
 
 // Mouse on a slider. Keyboard and pad reach the same rows through adjust().
 void Launcher::slide(Rml::Element& slider, int value) {
+    if (slider.GetId() == volumeSliderId) {
+        if (screen != Screen::Appearance) return;
+        if (const int index = visible.indexOf(get(volumeId)); index >= 0 && index != visible.index()) focus(index);
+        setLauncherVolume(value);
+        return;
+    }
     const int row = slider.GetAttribute<int>("data-row", -1);
     if (page < 0 || page >= (int)pages.size() || row < 0 || row >= (int)pages[page].options.size()) return;
     const int index = visible.indexOf(get("row" + std::to_string(row)));
@@ -194,8 +205,22 @@ void Launcher::slide(Rml::Element& slider, int value) {
 }
 
 bool Launcher::onSlider() const {
-    const Button& button = visible.current();
-    return button.action == Action::Option && page >= 0 && pages[page].options[button.index].slider;
+    return visible.current().element->IsClassSet("slider");
+}
+
+// Applies at once, like the other Appearance rows. Updates the row in place so a drag keeps its slider.
+void Launcher::setLauncherVolume(int volume) {
+    volume = std::clamp(volume, 0, 100);
+    const int previous = art.appearance.preferences().volume;
+    if (volume == previous) return;
+    const std::string error = art.appearance.setVolume(volume);
+    configurePresentation();
+    const int saved = art.appearance.preferences().volume;
+    sliders.set(*get(volumeSliderId), 100, saved);
+    if (auto* label = get(volumeId)->QuerySelector(".volume-value")) label->SetInnerRML(volumeLabel(saved));
+    notice = error;
+    get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(notice));
+    if (saved != previous) audio.play(LauncherSound::Move);
 }
 
 void Launcher::activate(int direction) {

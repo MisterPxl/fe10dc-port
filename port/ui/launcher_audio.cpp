@@ -99,14 +99,17 @@ void LauncherAudio::stop() {
 void LauncherAudio::configure(LauncherPreferences preferences) {
     settings = preferences;
     if (!device) return;
-    SDL_SetAudioStreamGain(music, settings.muted ? 0.f : float(settings.volume) / 100.f);
-    SDL_SetAudioStreamGain(navigation, settings.muted ? 0.f : .32f);
-    if (settings.muted) SDL_ClearAudioStream(navigation);
-    if (settings.muted || !settings.volume) SDL_ClearAudioStream(music);
+    const float gain = float(settings.volume) / 100.f;
+    SDL_SetAudioStreamGain(music, gain);
+    SDL_SetAudioStreamGain(navigation, .32f * gain);
+    if (!settings.volume) {
+        SDL_ClearAudioStream(navigation);
+        SDL_ClearAudioStream(music);
+    }
 }
 
 void LauncherAudio::update() {
-    if (!music || settings.muted || !settings.volume) return;
+    if (!music || !settings.volume) return;
     const auto& samples = musicLoop();
     // Keep at least 50 ms buffered without tying music time to rendered frames.
     const int queued = SDL_GetAudioStreamQueued(music);
@@ -118,7 +121,7 @@ void LauncherAudio::update() {
 }
 
 void LauncherAudio::play(LauncherSound sound) {
-    if (!navigation || settings.muted) return;
+    if (!navigation || !settings.volume) return;
     const auto& samples = cue(sound);
     // Replace a pending cue when the user moves again quickly.
     SDL_ClearAudioStream(navigation);

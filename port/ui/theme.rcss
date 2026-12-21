@@ -281,8 +281,11 @@ scrollbarvertical sliderbar:hover { background-color: #ffdf9e; }
 }
 .appearance-option > span:first-child { flex: 1; text-align: left; }
 .appearance-option button.manager-button { width: 120dp; margin: 4dp; }
-.appearance-option button.stepper { width: 36dp; }
-.music-volume { width: 40dp; }
+.appearance-option button.slider { display: flex; align-items: center; width: 260dp; padding: 0dp 10dp; }
+.appearance-option button.slider input.slider { flex: 1; height: 32dp; margin-right: 10dp; }
+.appearance-option input.slider sliderprogress { margin-top: 13dp; }
+.appearance-option input.slider sliderbar { margin-top: 4dp; }
+.volume-value { width: 48dp; text-align: right; }
 
 #toast {
     position: absolute; right: 36dp; bottom: 56dp; z-index: 2;

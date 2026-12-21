@@ -19,7 +19,7 @@ its commit.
 | 2.4 Launcher and in-game labels | Done in the commit after `5e37de2`; mapping below |
 | 3.1–3.4, 3.6, 3.7 Copy and layout fixes | Done (tests only, no visual check); notes under section 3 |
 | 3.8 Sliders for Master volume and Uses per chapter | Done in the commit after `eae2072` (tests only; no visual check, no in-game check); notes under 3.8 |
-| 3.5 Launcher music slider | Open; 3.5 and 4.0 have a [handoff](LAUNCHER_UX_HANDOFF.md) |
+| 3.5 Launcher volume slider | Done in the commit after `dba677b` (tests only, no visual or listening check); notes under 3.8 |
 | 4.0 Shared binding model | Done in the commit after `b22024d` (launcher tests only; in-game Controls not checked in play); see [INPUT.md](INPUT.md) |
 | Everything else | Open |
 
@@ -143,7 +143,7 @@ to the slider ("70 %", "5", "Unlimited").
 | Option | Values | Control |
 |---|---|---|
 | Master volume (`audio.volume`) | 0–100 %, step 1 (decided 2026-12-21) | Slider |
-| Launcher music (`launcher.music_volume`) | 0–100 %, step 1, Off at 0 (with 3.5) | Slider |
+| Launcher volume (`launcher.volume`, with 3.5) | Off, 1–100 %, step 1, default 100 % (decided 2026-12-21) | Slider |
 | Uses per chapter (`rewind.per_chapter`) | 1–10, then Unlimited as the last notch | Slider |
 | Internal resolution (`graphics.resolution`) | Window, 1x–8x (uneven) | Stepper (decided 2026-12-15) |
 | Battle, enemy, EXP, turbo speeds (`speed.*`) | 3–5 uneven multipliers | Stepper (decided 2026-12-15) |
@@ -163,7 +163,7 @@ Files: `port/ui/setting_pages.hpp` (`Option::slider`), `port/ui/launcher_setting
 Check: each slider reaches both ends by keyboard, D-pad and mouse; the saved value in
 `settings.ini` matches the label; `launcher_tests` covers index mapping and clamping.
 
-Notes on the done part (Master volume and Uses per chapter; Launcher music waits for 3.5):
+Notes on the done part:
 
 - With step 1, every whole percent is a choice, so the in-game extra choice for an off-step
   volume is gone. Keyboard and pad move 1 % per press; about 100 repeats from end to end.
@@ -176,6 +176,11 @@ Notes on the done part (Master volume and Uses per chapter; Launcher music waits
   the markup changes, which would drop a slider being dragged. The game-style fallback menu
   (no RmlUi) keeps `< value >` for these rows; Confirm does nothing there either.
 - In game, a mouse drag saves `settings.ini` at each step, like held Left/Right already did.
+- 3.5 (decided 2026-12-21): one Launcher volume for the music and the navigation cues, Off at 0,
+  100 % by default, no remembered volume when raised from Off. It is stored in
+  `launcher.volume`; a profile without it reads `launcher.mute = on` as Off and a
+  `launcher.music_volume` above 0 as that volume. The row is updated in place, not
+  re-rendered, so a drag keeps its slider; each step saves `settings.ini`.
 - Tests: `launcher_tests` (`sliders`) covers the mapping, clamping and out-of-range values;
   `launcher_session_tests` clicks the volume slider, checks that Confirm leaves it and that
   Left/Right move it. Nothing checks the in-game page or the look.

@@ -151,6 +151,7 @@ private:
     void back();
     void slide(Rml::Element& slider, int value);
     bool onSlider() const;
+    void setLauncherVolume(int volume);
     void input(const aurora::input::InputEvent& event);
     void key(const aurora::input::InputEvent::KeyChanged& key);
     void button(const aurora::input::InputEvent::ButtonChanged& button, SDL_JoystickID id);

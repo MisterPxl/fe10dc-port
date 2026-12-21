@@ -112,6 +112,15 @@ void appearanceTest(SDL_Window& window, const fs::path& profile) {
         require(saved, "Could not write PNG fixture.");
     };
     Appearance art;
+    // Launcher volume: 100% by default; older profiles keep their mute or music volume.
+    require(art.preferences().volume == 100, "The launcher volume does not default to 100%.");
+    fe10_setting_set_int("launcher.music_volume", 30);
+    require(art.preferences().volume == 30, "The old launcher music volume was not kept.");
+    fe10_setting_set("launcher.mute", "on");
+    require(art.preferences().volume == 0, "An old muted profile is not silent.");
+    require(art.setVolume(55).empty() && art.preferences().volume == 55, "The launcher volume did not save.");
+    for (const char* key : {"launcher.volume", "launcher.music_volume", "launcher.mute"}) fe10_setting_set(key, "");
+    require(fe10_settings_save() && art.preferences().volume == 100, "Could not reset the launcher volume fixture.");
     makePng(16, 16);
     for (auto item : artworkItems) {
         art.change(item, path, &window);
@@ -230,16 +239,21 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
             case 4:
                 require(visible("manager") && visible("pick-background") && visible("pick-logo") && visible("pick-icon"),
                         "Missing appearance options before disc setup.");
-                click("music-more");
+                require(contains(fe10::ui::volumeId, "100%"), "The launcher volume does not start at 100%.");
+                click(fe10::ui::volumeSliderId);
                 break;
-            case 5:
-                require(contains("manager-content", "5%") && fe10_setting_int("launcher.music_volume", -1) == 5 &&
+            case 5: {
+                const int volume = fe10_setting_int("launcher.volume", -1);
+                require(volume > 0 && volume < 100 && element(fe10::ui::volumeId).IsClassSet("selected") &&
+                        contains(fe10::ui::volumeId, (std::to_string(volume) + "%").c_str()) &&
                         fe10_setting_int("audio.volume", -1) == 40,
-                        "Launcher music did not change independently.");
-                click("audio-toggle");
+                        "Clicking the launcher volume did not set it independently of the game volume.");
+                element(fe10::ui::volumeSliderId).SetAttribute("value", 0); // Dragged to the left end.
                 break;
+            }
             case 6:
-                require(fe10_setting_bool("launcher.mute", 0), "Launcher mute was not saved.");
+                require(fe10_setting_int("launcher.volume", -1) == 0 && contains(fe10::ui::volumeId, "Off"),
+                        "The launcher volume did not turn off at 0.");
                 click("motion-toggle");
                 break;
             case 7:
@@ -302,8 +316,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 if (homeStep == 0) {
                     checkHome();
                     require(!visible("setup") && visible("mods") && visible("saves"), "Unexpected installed-game actions.");
-                    require(!visible("custom-logo") && fe10_setting_bool("launcher.mute", 0) &&
-                            fe10_setting_int("launcher.music_volume", -1) == 5,
+                    require(!visible("custom-logo") && fe10_setting_int("launcher.volume", -1) == 0,
                             "Appearance changes did not survive reopening the launcher.");
                     click("saves");
                 } else if (homeStep == 1) {
