@@ -4,6 +4,9 @@
 #include "preview.hpp"
 #include "pick.hpp"
 #include "pack.hpp"
+#include "gallery.hpp"
+
+#include <set>
 
 namespace fe10::editor {
 enum class Picker { None, Open, SaveAs, Disc, Package };
@@ -16,7 +19,10 @@ public:
     static void configure(float density);
     void draw();
     void use(rd::Catalog units) { catalog = std::move(units); } // for a run without a disc
-    void choose(const string& model) { piece.model = model; } // the scenery to place
+    void choose(const string& model) { piece.model = model; piece.closed.reset(); } // the scenery to place
+    void use_marks(fs::path file); // where favourites and recent assets are kept between runs
+    Gallery::Upload upload;        // puts a picture of an asset on the graphics device; none without one
+    Gallery gallery;
     void open(fs::path path);
     void close();
     void picked(Picker type, const fs::path& path, const string& error);
@@ -72,6 +78,15 @@ private:
     rd::Catalog catalog; // the characters, classes and items of the disc
     fs::path catalog_from;
     string catalog_error, unit_search, item_search;
+    std::vector<rd::Piece> pieces; // the scenery of the disc, once the gallery has read it
+    string pieces_error, scenery_search, scenery_family, scenery_rule, scenery_order;
+    string unit_filter, unit_order;
+    string shelf;                  // which assets: all, favourites or recent
+    int card_size = 2;
+    fs::path marks;
+    std::set<string> favourites;
+    std::vector<string> recent;
+    string carried_record;         // a unit of the disc chosen by a click, for the Place tool of the scene
     std::optional<std::pair<string,Tile>> dropped; // a unit let go over the scene, placed after it is drawn
     bool inspecting = false;                       // the window of the selected unit
 
@@ -118,9 +133,24 @@ private:
     void unit_properties(int index);
     // Format 2: side, deployment and character of a unit. True after a change, which moves every record.
     bool deployment(int index, bool lead, bool locked);
-    const rd::Catalog& disc_units();
+    void take_disc(); // a new disc, and what the gallery has read of it
     void unit_palette();
-    string carried_unit(bool& let_go); // a unit of the panel held over the last item
+    void scenery_palette();
+    struct Card {
+        string id, name, detail, about; // about: the tooltip
+        Gallery::Subject look;
+        art::Icon symbol = art::Icon::User; // without a picture
+        string why{};             // it cannot be placed, or empty
+    };
+    string cards(const char* kind, const std::vector<Card>& all, const string& chosen, const string& nothing);
+    void shelf_controls();
+    void size_control();
+    bool marked(const string& id) const; // on the chosen shelf
+    void remember(const string& id);
+    void keep_marks() const;
+    // What a card of a panel holds over the last item: the ID of a unit, or `scenery` with the piece to place.
+    string carried_unit(bool& let_go, bool& scenery);
+    void put_piece(const Chapter& c, Tile tile);
     void unit_window();
     bool commit(Project next); // one undo step, refused if it would stop a scene that works
     void scenery_properties();

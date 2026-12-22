@@ -122,9 +122,9 @@ inline bool matches(const string& typed, const string& value) {
 }
 
 // Never use project text as the ImGui label or widget ID.
-inline bool combo(const char* id, string& value, const std::vector<Record>& options) {
+inline bool combo(const char* id, string& value, const std::vector<Record>& options, float width = -1) {
     bool changed = false;
-    SetNextItemWidth(-1);
+    SetNextItemWidth(width);
     if (BeginCombo((string("##")+id).c_str(),name_of(options,value).c_str())) {
         for (auto& choice : options) {
             PushID(choice.id.c_str());

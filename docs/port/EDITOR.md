@@ -166,9 +166,20 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 ## Units of the disc
 
 In **Scene**, with **Select** or **Place**, the right panel lists the units of your disc: **Characters** (people of the
-story), **Classes** (nameless units of any class) and **Project** (the characters of this campaign). Drag one onto the map.
+story), **Classes** (nameless units of any class) and **Project** (the characters of this campaign). Each is a card with a picture of
+its map model. Drag one onto the map, or click it and then a tile.
 **New units are** sets their side; a drop on a unit takes its place and keeps its side, which is how to change the player.
 A new unit holds a basic weapon of its class; laguz and dragons get their natural one from the game.
+
+## Cards
+
+Units and scenery share the same cards. Search, filters and order are above them: weapon, class, HP and movement for units; kind, size, rule on foot,
+animation, height, map and number of uses on the disc for scenery. The list also narrows to **Favourites** (right-click a card),
+**Recent** ones and those **In this chapter**. The slider goes from a plain list to large pictures. Rest the pointer on a card: the model turns, larger, with its details.
+
+The editor draws the pictures itself from your disc, without the game, when a card comes on screen; all of them take two or three seconds. They
+stay in memory: no file holds them. A few models have no picture (a texture that the disc lacks, or only smoke) and show a symbol. Favourites and recent
+cards are kept in `assets.txt` beside the editor's settings.
 
 Click a unit to open its window: side, class, HP, movement, weapons and items, removal. Another class brings its HP and
 basic weapon. Movement belongs to the class, so it changes every unit of that class. The game has one movement per class of
@@ -182,7 +193,7 @@ game gives it. The project stores only the record names (`base`), never anything
 |---|---|
 | Flat map | Scene `flat` makes a flat map of the chapter's grid, with `x` and `y` as the margin on each side (1 or more; 18 × 14 to 64 × 64 tiles in all). Units and the cursor stay out of the margin. Terrain without a preset is `plain`. New projects use it. The editor writes the 3D ground and its textures itself: each terrain has its own look, and 28 tiles of dark ground surround the map for the camera. Light, fog and shader settings come from `bmap0101`. |
 | Heights | A flat map can have [`heights`](../formats/campaign.md#chapters), painted with the **Height** tool (key 5). The tool puts whole tiles at one height and the tiles next to them become slopes. The margin goes on as the edge of the grid. A slope never stops a unit, however steep: paint the side of a hill with `cliff` to close it. The host stops if the running game has another height. Not for `bmap0101`. |
-| Scenery | A flat map can have [`props`](../formats/campaign.md#chapters), placed with the **Scenery** tool (key 6): click to place, drag to move, right-click to pick, **Turn** and **Remove** in the panel. The 21 models are a fixed list (`sceneries` in `port/editor/radiant.hpp`), copied with their textures from the player's disc when the map is built. Their tiles get a terrain of the disc that only fliers enter, and the height of the model. A piece may not cover a unit, the goal or another piece. On a slope it stands at its lowest corner. |
+| Scenery | A flat map can have [`props`](../formats/campaign.md#chapters), placed with the **Scenery** tool (key 6): click to place, drag to move, right-click to pick, Q and E to turn the next one, **Turn** and **Remove** in the panel. The cards show 365 of the 431 models of the disc's battle maps; the others say why not under **Cannot be placed**. A model is copied with its textures and its animation from the player's disc when the map is built. A closed piece gets a terrain of the disc that only fliers enter, and the height of the model; it may not cover a unit or the goal. **On foot** changes that for one piece. Units walk on bridges, which lie on the higher bank, and on stairs, which go up half a tile per tile: paint the ground at their top that much higher. No two pieces share a tile. On a slope a piece stands at its lowest corner. Roofs do not open, chests and doors are only shapes. |
 | Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both River Post chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
 | Terrain | A terrain entry's optional `radiant` preset gives its painted tiles the rules of an FE10 terrain: `plain`, `paved`, `shallows`, `sand`, `bushes`, `marsh`, `deep` (deep water) or `cliff`. Only fliers enter the last two: a unit or goal placed there is refused. Tiles without a preset keep the scene's own. On `bmap0101` the 3D ground does not change. The host rebuilds `map.cmp` in memory and stops if the running game reads another terrain. |
 | Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. A person of the disc can stand in a chapter once if it is the player. No new database slots. |
@@ -210,6 +221,7 @@ the next chapter's battle, enemy phase and rout. Allow a few minutes.
 ```sh
 cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tests
 # Add --flat, --hills, --chase or --props before the sample for the generated maps (about a minute each).
+# --pieces (about 25 s): every model of the disc that can be placed, in the running game; --steps (about 45 s): a bridge and stairs.
 # --ford (about two minutes): Across the ford rebuilt on a map of our own, saved, reopened and played from
 # Campaign Studio (M4.2d). With an output folder, the three saved projects and two pictures stay there.
 # --reload (about 20 s): three new maps and unit tiles in the running game, without a new process (M4.2e).

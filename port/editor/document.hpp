@@ -50,6 +50,7 @@ constexpr int ground_level = 10, highest = 100;
 bool set_height(Chapter& c, Tile tile, int height);
 int height_at(const Chapter& c, int x, int y); // of a corner
 int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
+bool barred(const Chapter& c, Tile tile); // a piece of scenery stands here that keeps units on foot out
 // Whether a prop fits: on the map, clear of units, of the goal and of the others, except `except`.
 bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);
@@ -122,6 +123,7 @@ public:
     void undo();
     void redo();
     void refresh();
+    void recheck() { changed = true; } // the disc has changed what the project can name
     // Commit operations which depend on validation, such as ID changes.
     string replace(Project candidate);
     // The same for a step that may leave or find the project broken. The reader's error stays in `problem`.

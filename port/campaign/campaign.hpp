@@ -52,10 +52,13 @@ struct Scene {
     Tile origin;
 };
 struct Prop {
-    std::string model; // preset of the adapter, as for terrain
+    std::string model; // preset of the adapter, as for terrain, or MAP/MODEL of the player's disc
     Tile position;     // top left tile of the footprint, once turned
     int turn = 0;      // quarter turns
+    std::optional<bool> closed{}; // on foot; as on the disc without it
 };
+// Whether a text can name a model of the disc: bmap0104/tree_day01.
+bool scenery_id(const std::string& model);
 struct Chapter : Record {
     std::vector<std::vector<std::string>> map;
     std::vector<Unit> units;

@@ -2,6 +2,7 @@
 #include "document.hpp"
 
 #include <algorithm>
+#include <set>
 #include <string_view>
 
 namespace fe10::editor::rd {
@@ -108,21 +109,22 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
         }
     }
     if (!c.props.empty() && !out.flat) return "Only a map of our own takes scenery. Choose a flat map in Chapter settings.";
+    std::set<std::pair<int, int>> taken;
     for (auto& prop : c.props) {
         auto* kind = scenery(prop.model);
         const string spot = " at " + std::to_string(prop.position.x) + ", " + std::to_string(prop.position.y);
-        if (!kind) return "Choose a known model for the scenery" + spot + ".";
-        Placed put{kind, absolute(prop.position), prop.turn};
+        if (!kind) return "The model " + prop.model + spot + " is not on the chosen disc.";
+        Placed put{kind, absolute(prop.position), prop.turn, cover(*kind, prop.closed)};
         const int columns = int(c.map.front().size());
         if (prop.position.x + put.width() > columns || prop.position.y + put.depth() > int(c.map.size()))
             return string(kind->label) + spot + " goes over the edge of the chapter.";
         for (int y = prop.position.y; y < prop.position.y + put.depth(); ++y)
             for (int x = prop.position.x; x < prop.position.x + put.width(); ++x) {
-                auto& above = out.terrain[size_t(y)*columns + x].above;
-                if (!above.empty()) return string(kind->label) + spot + " stands on another piece of scenery.";
-                if (occupant(c, {x, y}) >= 0 || (c.reach && same(c.reach->target, {x, y})))
+                if (!taken.insert({x, y}).second) return string(kind->label) + spot + " stands on another piece of scenery.";
+                if (!*put.terrain) continue;
+                if (!put.deck() && (occupant(c, {x, y}) >= 0 || (c.reach && same(c.reach->target, {x, y}))))
                     return string(kind->label) + spot + " stands on a unit or the goal.";
-                above = kind->terrain;
+                out.terrain[size_t(y)*columns + x].above = put.terrain;
             }
         out.props.push_back(put);
     }

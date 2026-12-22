@@ -62,7 +62,8 @@ string chapter(const Chapter& c) {
            })) +
            (c.props.empty() ? "" : ",\n  \"props\": " + list(c.props, [](const Prop& p) {
                return "{\"model\": " + quote(p.model) + position(p.position) +
-                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + "}";
+                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") +
+                      (p.closed ? *p.closed ? ", \"closed\": true" : ", \"closed\": false" : "") + "}";
            })) +
            ",\n  \"units\": " + list(c.units, [](const Unit& u) {
                // A free place has no character; only a unit that joins brings items (format 2).

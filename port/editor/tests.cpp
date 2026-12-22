@@ -6,6 +6,8 @@
 #include "pick.hpp"
 #include "bytes.hpp"
 #include "formats.hpp"
+#include "scenery.hpp"
+#include "gallery.hpp"
 
 #include <tuple>
 #include <algorithm>
@@ -15,6 +17,7 @@
 #include <cstring>
 #include <fstream>
 #include <memory>
+#include <thread>
 
 using namespace fe10::editor;
 
@@ -981,6 +984,98 @@ int main() {
         c.heights.clear();
         c.radiant = Scene{rd::disc_scene, {15, 17}};
         CHECK(!rd::plan(yard, 0, flat).empty());
+    }
+    // A piece that units walk over takes nothing from them; `closed` overrides the disc either way.
+    {
+        rd::Piece thing;
+        thing.key = "bmap0101/test_thing";
+        thing.label = "Thing";
+        thing.map = "bmap0101";
+        thing.model = "test_thing";
+        thing.width = 2;
+        rd::learn(std::vector<rd::Piece>{thing});
+        auto yard = changed;
+        auto& c = yard.chapters[0];
+        c.heights.clear();
+        c.props.clear();
+        c.reach->target = {2, 1};
+        c.units[0].position = {1, 1};
+        c.units[1].position = {3, 0};
+        rd::Plan bare, under;
+        CHECK(rd::plan(yard, 0, bare).empty());
+        auto painted = [&] {
+            for (size_t i = 0; i < bare.terrain.size(); ++i)
+                if (!under.terrain[i].above.empty() || string(under.terrain[i].rules()) != bare.terrain[i].rules()) return false;
+            return under.terrain.size() == bare.terrain.size();
+        };
+        for (Prop walked : {Prop{thing.key, {0, 1}, 0}, {thing.key, {2, 1}, 0}, {"fence", {1, 1}, 0, false}}) {
+            c.props.clear();
+            CHECK(fits(c, walked));
+            c.props = {walked};
+            CHECK(rd::plan(yard, 0, under).empty() && under.props.size() == 1 && painted() && !barred(c, walked.position));
+            walked.closed = true;
+            CHECK(!fits(c, walked, 0));
+            c.props = {walked};
+            CHECK(!rd::plan(yard, 0, under).empty());
+        }
+        CHECK(!fits(Chapter(c), {"fence", {1, 1}, 0}));
+        c.props = {{thing.key, {0, 2}, 0, true}};
+        CHECK(fits(c, c.props[0], 0) && rd::plan(yard, 0, under).empty());
+        CHECK(!under.terrain[2*c.map[0].size()].above.empty() && !under.terrain[2*c.map[0].size() + 1].above.empty());
+        // Stairs take the unit up whichever way they turn, a bridge lies on the higher bank.
+        {
+            rd::Piece climb = thing, span = thing;
+            climb.key = "bmap0101/test_stairs";
+            climb.width = 1;
+            climb.depth = 2;
+            climb.terrain = span.terrain = "walk";
+            climb.deck = rd::Scenery::Stairs;
+            span.key = "bmap0101/test_bridge";
+            span.deck = rd::Scenery::Bridge;
+            rd::learn(std::vector<rd::Piece>{climb, span});
+            rd::Plan steps;
+            const char* walk = rd::scenery(climb.key)->terrain;
+            for (int turn = 0; turn < 4; ++turn) {
+                steps.props = {{rd::scenery(climb.key), {3, 3}, turn, walk}};
+                const bool across = turn%2;
+                const int high = across ? steps.stand_at(turn == 1 ? 3 : 4, 3, turn == 3, 0) : steps.stand_at(3, turn ? 4 : 3, 0, turn == 2);
+                const int low = across ? steps.stand_at(turn == 1 ? 4 : 3, 3, turn == 1, 1) : steps.stand_at(3, turn ? 3 : 4, 1, turn == 0);
+                CHECK(high == 100 && low == 0 && steps.stand_at(2, 3, 0, 0) == 0);
+            }
+            steps.heights.assign(size_t(steps.width + 1)*(steps.height + 1), 4);
+            steps.heights[size_t(3)*(steps.width + 1) + 5] = 9;
+            steps.props = {{rd::scenery(span.key), {3, 3}, 0, rd::scenery(span.key)->terrain}};
+            CHECK(steps.stand_at(3, 3, 0, 0) == 90 && steps.stand_at(4, 3, 1, 1) == 90 && steps.stand_at(5, 3, 1, 0) == 40);
+            CHECK(!*rd::cover(*rd::scenery(thing.key), {}) && rd::cover(*rd::scenery(span.key), false) == rd::scenery(span.key)->terrain);
+        }
+        // Two pieces never share a tile, open or not.
+        c.props = {{thing.key, {0, 1}, 0}};
+        CHECK(!fits(c, {thing.key, {1, 1}, 0}) && !fits(c, {"fence", {0, 1}, 0, false}));
+        c.props.push_back({thing.key, {1, 1}, 0});
+        CHECK(!rd::plan(yard, 0, under).empty());
+        c.props = {{thing.key, {3, 1}, 0}};
+        CHECK(move_unit(c, 0, {3, 1}) && move_unit(c, 0, {1, 1}));
+        c.props[0].closed = true;
+        CHECK(!move_unit(c, 0, {3, 1}) && !move_unit(c, 0, {4, 1}));
+        c.props = {{"bmap0101/no_such_thing", {0, 2}, 0}};
+        CHECK(rd::plan(yard, 0, under).find("no_such_thing") != string::npos && !move_unit(c, 0, {0, 2}));
+    }
+    // The gallery without a disc, and with a folder that is none.
+    {
+        Gallery gallery;
+        std::vector<rd::Piece> pieces;
+        string error;
+        CHECK(gallery.look({Gallery::Subject::Scenery, "bmap0101", "test_thing"}).state == Gallery::Missing);
+        CHECK(!gallery.take_pieces(pieces, error));
+        CHECK(fs::create_directory(root / "no disc"));
+        gallery.open(root / "no disc");
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (!gallery.take_pieces(pieces, error) && std::chrono::steady_clock::now() < until)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        CHECK(pieces.empty() && !error.empty() && !gallery.take_pieces(pieces, error));
+        gallery.close();
+        gallery.open(root / "no disc");
+        gallery.close();
     }
     // Nobody stands in deep water or on a cliff.
     for (auto key : {"deep", "cliff"}) {

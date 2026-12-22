@@ -28,17 +28,20 @@ int person_level(const Image& data, const string& pid); // 1 for an unknown one
 
 // What the player's disc holds, to place it in a chapter as it is. records.cpp
 struct Catalog {
+    struct Look { string folder, texture; }; // of the map model: ymu/FOLDER/pack.cmp and TEXTURE.tpl. Empty: unknown
     struct Job {
         string id, name, weapon; // the one to give, empty when none is needed or known
         int move, hp, cap;
         bool natural = false;    // the game arms its units itself
         bool transforms = false; // needs a second class: the builder cannot copy it yet
+        Look look{};
     };
     struct Person {
         string id, name, job;
         int hp;             // added to that of the job
         bool generic;
         bool named = false; // someone of the story, not a soldier of an army
+        Look look{};
     };
     struct Gear { string id, name, type, rank; int uses, price; };
     std::vector<Job> jobs; // sorted by name, as the others
