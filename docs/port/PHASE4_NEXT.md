@@ -180,6 +180,7 @@ Proposal: FE7 US, Lyn Hard Mode, Prologue and Chapter 1. Both maps are 15 × 10,
 - [ ] Confirm the choice of game (section 4).
 - [ ] Rebuild both chapters **by hand** in the editor first. An importer comes after, from the user's own ROM.
 - [ ] Rules in Luau: GBA hit and damage formulas, weapon triangle, speed for a double attack, growths. Write down each gap.
+- [x] Bonuses of a terrain (forest, fort, gate) in the format and the game (2026-12-22, [evidence](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22)).
 - [ ] Compare with the original: movement, forecast, EXP, enemy turn. List the differences; do not hide them.
 - [ ] No FE7 asset, text or data in the repository, nor in a package we share.
 

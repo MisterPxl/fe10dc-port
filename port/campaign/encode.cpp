@@ -148,7 +148,13 @@ Documents encode(const Project& p) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
                    optional("base", i.base) + values(i.own) + "}";
         }) +
-        ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) { return record(t) + preset(t.radiant) + "}"; }) + "\n}\n";
+        ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) {
+            string own;
+            for (const char* name : terrain_numbers)
+                if (auto found = t.own.find(name); found != t.own.end())
+                    own += ", \"" + string(name) + "\": " + to_string(found->second);
+            return record(t) + preset(t.radiant) + own + "}";
+        }) + "\n}\n";
     for (const auto& c : p.chapters) docs["chapters/" + c.id + ".json"] = chapter(c);
     return docs;
 }

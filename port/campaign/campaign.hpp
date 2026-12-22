@@ -21,6 +21,7 @@ inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "kni
                                             "fire", "thunder", "wind", "light", "dark", "staff"};
 inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
 inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
+inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
 // What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
 inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle"};
 
@@ -56,6 +57,7 @@ struct Item : Record {
 };
 struct Terrain : Record {
     std::string radiant{};
+    std::map<std::string, int> own{}; // Format 2: by terrain_numbers, in place of those of `radiant`
 };
 
 struct Tile { int x, y; };

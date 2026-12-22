@@ -7,6 +7,7 @@
 #ifndef _WIN32
 #include <unistd.h>
 #endif
+#include <tuple>
 
 namespace fe10::editor {
 namespace {
@@ -115,6 +116,13 @@ bool reloadable(const Project& was, const Project& next, const rd::Plan& next_la
             drop(project->characters);
             drop(project->items);
         }
+    // The game reads the bonuses and names of a project's own terrains once, when it starts.
+    auto bonuses = [](const Project& p) {
+        std::vector<std::tuple<string, string, string, std::map<string, int>>> found;
+        for (auto& t : p.terrain) if (!t.own.empty()) found.emplace_back(t.id, t.name, t.radiant, t.own);
+        return found;
+    };
+    if (bonuses(rest) != bonuses(kept)) return false;
     auto& c = rest.chapters[0];
     if (edit) c.units = w.units;
     else if (c.units.size() != w.units.size()) return false;

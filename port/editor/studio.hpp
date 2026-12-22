@@ -200,6 +200,7 @@ private:
     void character_values(Character& who);
     void class_values(Class& role);
     void item_values(Item& item);
+    void terrain_values(Terrain& t);
     void value_grid(const char* title, std::map<string,int>& own, const std::vector<string>& names,
                     const std::map<string,int>& copied, int limit);
     bool value_field(const char* label, std::optional<int>& value, const string& copied, int minimum, int limit);

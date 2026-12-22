@@ -49,7 +49,7 @@ string repaint(Image& image, const Plan& plan, const char* layer) {
         const uint32_t at = index->begin + 2*(uint32_t(cell.tile.y)*width + uint32_t(cell.tile.x));
         const uint32_t old = uint32_t(image.data[at]) << 8 | image.data[at+1];
         if (old >= count) return "The scene has an unknown " + string(layer) + " layout.";
-        auto [it, fresh] = added.try_emplace({old, cell.name}, count + uint32_t(order.size()));
+        auto [it, fresh] = added.try_emplace({old, cell.rules()}, count + uint32_t(order.size()));
         if (fresh) order.push_back(it->first);
         if (it->second > 0xffff) return "The scene has too many terrain panels.";
         image.data[at] = uint8_t(it->second >> 8);

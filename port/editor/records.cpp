@@ -138,6 +138,23 @@ constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blo
 constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14;
 constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
+// TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
+// terrain_numbers at these places. Units that fly have a set of their own, in 3 to 5.
+constexpr uint32_t terrain_records = 199, terrain_block = 0x2c, terrain_place[]{0, 1, 2, 6};
+uint32_t terrain_record(const Image& image, uint32_t index) { return image.find("TerrainData")->offset + 4 + 16*index; }
+// Index by name; the first one counts, as in the game. Nothing when the table is not as expected.
+std::optional<std::map<string, uint32_t>> find_terrains(const Image& image, const Data& data) {
+    auto label = image.find("TerrainData");
+    if (!label || !room(image.data, label->offset, 4 + terrain_records*16)) return {};
+    std::map<string, uint32_t> found;
+    for (uint32_t i = 0; i < terrain_records; ++i) {
+        const uint32_t at = terrain_record(image, i);
+        if (!room(image.data, be(image.data, at + 8), terrain_block)) return {};
+        found.emplace(data.text(at), i);
+    }
+    return found;
+}
+
 // Skills of the disc. The game keeps some to itself, such as SID_FLY or SID_HIGHER: no name on screen, no cost.
 // A copy keeps those, and a project cannot name them.
 std::map<string, bool> read_skills(const Image& image, const Data& data) { // ID, true for one players see
@@ -360,6 +377,11 @@ string read_catalog(const Disc& disc, Catalog& out) {
         for (uint32_t i = 0; i < std::size(weapon_numbers); ++i) v.weapon[weapon_numbers[i]] = image.data[at + weapon_offset + i];
         if (const auto rank = data.text(at + item_rank); !rank.empty()) v.rank = rank_name(rank[0]);
     }
+    if (auto found = find_terrains(image, data))
+        for (auto& ground : grounds)
+            if (auto at = found->find(ground.name); *ground.key && at != found->end())
+                for (size_t n = 0; n < std::size(terrain_numbers); ++n)
+                    c.terrain[ground.key][terrain_numbers[n]] = image.data[be(image.data, terrain_record(image, at->second) + 8) + terrain_place[n]];
     out = std::move(c);
     return {};
 }
@@ -395,6 +417,41 @@ string person_face(const Image& image, const string& id) {
     const Data data(copy);
     const auto people = data.walk(persons, begin, end);
     return people && people->count(id) ? data.text(people->at(id).first + 0x10) : string{};
+}
+
+string terrain_label(const Terrain& t) { return "MT_own_" + t.id; }
+
+string add_terrains(Image& image, const Project& p) {
+    if (std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return t.own.empty(); })) return {};
+    const char* damaged = "FE10Data.cms has an unknown terrain table.";
+    constexpr uint32_t row = 404; // of a map in BattleTerrIndex: its name, then the ground of a fight on each terrain
+    const auto* scenes = image.find("BattleTerrIndex");
+    if (!scenes || !room(image.data, scenes->offset, 4)) return damaged;
+    const uint32_t views = scenes->offset + 4;
+    const uint32_t maps = uint32_t(image.data[scenes->offset + 2]) << 8 | image.data[scenes->offset + 3];
+    if (!room(image.data, views, uint64_t(maps)*row)) return damaged;
+    Data data(image);
+    const auto known = find_terrains(image, data);
+    if (!known) return damaged;
+    for (size_t i = 0; i < p.terrain.size(); ++i) {
+        const auto& t = p.terrain[i];
+        const char* taken = own_terrain(p, i);
+        if (!taken) continue;
+        const auto look = std::find_if(std::begin(grounds), std::end(grounds), [&](auto& g) { return t.radiant == g.key; });
+        if (look == std::end(grounds)) return "Choose an RD preset for " + t.name + " in Terrain.";
+        const auto from = known->find(look->name), to = known->find(taken);
+        if (from == known->end() || to == known->end()) return damaged;
+        const uint32_t source = be(image.data, terrain_record(image, from->second) + 8), record = terrain_record(image, to->second);
+        align(image.data);
+        auto rules = data.take(source, terrain_block); // costs, sounds and flags of the preset
+        for (size_t n = 0; n < std::size(terrain_numbers); ++n)
+            if (auto own = t.own.find(terrain_numbers[n]); own != t.own.end()) rules.bytes[terrain_place[n]] = uint8_t(own->second);
+        data.point(record + 8, data.put(rules));
+        data.write(record + 4, terrain_label(t));
+        for (uint32_t m = 0; m < maps; ++m) // the ground of the fight on each map
+            std::copy_n(image.data.begin() + views + m*row + 4 + 2*from->second, 2, image.data.begin() + views + m*row + 4 + 2*to->second);
+    }
+    return {};
 }
 
 string add_records(Image& image, const Project& p) {

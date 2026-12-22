@@ -183,7 +183,7 @@ Everything above stays true, except what follows.
 Classes, characters and items have an optional `base` in place of `radiant`: the record of the player's own disc that the new one copies,
 such as `JID_BLADE`, `PID_EDDIE` or `IID_IRONSWORD`. The other fields replace values of that copy. There is no hidden
 equipment as in the format 1 presets: weapons are items. A draft may leave `base` out, `--fe10-limits` asks for it. The checker
-does not know the disc, so it only checks the form of the name. Terrain keeps `radiant`.
+does not know the disc, so it only checks the form of the name. Terrain keeps `radiant`, and can have [bonuses of its own](#terrain).
 
 A record can also change some values of its copy. All these fields are optional, and format 1 has none of them. What is absent
 stays as in the record of the disc.
@@ -221,6 +221,29 @@ What the game does with them, to know before balancing a chapter:
 
 There is no field for the range or the price of an item, for the base values and growths of a class, or to give a class a weapon
 type that its `base` does not have.
+
+### Terrain
+
+A terrain with a `radiant` preset can change its bonuses. All four fields are optional integers; what is absent stays as in the preset.
+
+| Field | Meaning |
+|---|---|
+| `avoid`, `def`, `res` | Added to a unit that stands on the tile, in a fight and in its forecast. |
+| `heal` | Percent of its highest HP that a unit there gets back at the start of its side's turn. |
+
+```json
+{"id": "forest", "name": "Forest", "radiant": "bushes", "avoid": 20, "def": 1}
+{"id": "fort", "name": "Fort", "radiant": "paved", "avoid": 20, "def": 2, "heal": 20}
+```
+
+- The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
+  Without any of the four fields it still shows the name of the preset.
+- Movement costs, the look on a flat map and the ground of a fight stay those of the preset. There is no field for them.
+- Units that fly have a second set of bonuses in the game. It stays that of the preset, 0 for all of them; healing counts for them too (from the code, not tested).
+- For Radiant Dawn (`--fe10-limits`): 100 at most for each, and 20 such terrains in a campaign.
+- The scene in Campaign Studio does not have the bonuses. **F5** and the package do.
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/terrain/check.sh NEW_FOLDER`.
 
 ### Units
 
@@ -423,6 +446,7 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 |---|---|
 | Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
 | `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
+| Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
 | Flag `beacon_warned` | `C_beacon_warned`, registered in `startup.cmb` after those of the disc, in the order of the manifest |
 | Chapter 1, 2, ... | The slots of the disc in play order: `C0101`, `C0102`, ... each with its own script, messages, map, placements and goals |
 | After the last chapter | The ending (`CFINAL`) with the army of the campaign, then the screen for the clear data |

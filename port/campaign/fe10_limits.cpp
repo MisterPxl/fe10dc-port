@@ -55,6 +55,15 @@ std::vector<std::string> fe10_limits(const Project& project) {
         values(project.classes, "classes");
         values(project.characters, "characters");
         values(project.items, "items");
+        // An own terrain takes the place of a variant that no map of the disc uses (own_terrains, port/editor/radiant.hpp).
+        size_t changed = 0;
+        for (size_t i = 0; i < project.terrain.size(); ++i) {
+            changed += !project.terrain[i].own.empty();
+            for (const auto& [name, value] : project.terrain[i].own)
+                if (value > 100)
+                    issues.push_back("database.json#/terrain/" + std::to_string(i) + "/" + name + ": exceeds 100");
+        }
+        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses of their own");
     }
     if (project.terrain.size() > 256)
         issues.push_back("database.json#/terrain: exceeds byte terrain IDs");

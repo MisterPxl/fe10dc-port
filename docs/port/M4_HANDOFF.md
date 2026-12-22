@@ -84,6 +84,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 [Record](EDITOR_PLAN.md#moments-and-portraits-macos-arm64-rfee01-rev-0-2026-12-22).
 **Own portraits, done** (2026-12-22): `portrait` gives a character a PNG of the project as its face, in the balloons, on the map, in the status screen and with F5. It is the first part of item 5 of step 5.
 [Record](EDITOR_PLAN.md#own-portraits-macos-arm64-rfee01-rev-0-2026-12-22).
+**Bonuses of terrain, done** (2026-12-22): `avoid`, `def`, `res` and `heal` on a terrain, for forests, forts and gates, checked in the game. First engine gap of step 6.
+[Record](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session
 
@@ -139,6 +141,7 @@ FE10_HOST=FOLDER/fe10_host tools/port/script_checks/doors/check.sh NEW_FOLDER   
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 179 PASS, 35 s: its victories and defeats, four games at once
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 141 PASS, 26 s: its moments and portraits, three games at once
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/portraits/check.sh NEW_FOLDER  # 50 PASS, 9 s: own pictures as faces
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/terrain/check.sh NEW_FOLDER    # 19 PASS, 20 s: the bonuses of terrain
 ```
 
 Each `check.sh` looks for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give it a FOLDER with links to the three.

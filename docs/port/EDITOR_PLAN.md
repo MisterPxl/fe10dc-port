@@ -370,6 +370,19 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Bonuses of terrain, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 6 of [PHASE4_NEXT.md](PHASE4_NEXT.md), the first gap found for a chapter of another game: `avoid`, `def`, `res` and `heal` on a terrain ([format](../formats/campaign.md#terrain)).
+
+- **In the game:** `script_checks/terrain` plays the same fight four times. A fort (avoid 25, defense 2, heal 20) and a wood (avoid 20, defense 1, resistance 3) count in the forecast and in the damage,
+  the wood's resistance against magic, nothing for a defender that flies. Nell gets 6 of 30 HP back at the start of turn 2. Without the fields the presets give their own numbers. The terrain window shows "Fort" and 25, 2, 0.
+- **With F5** the chapter goes through the same builder. A change of a bonus while the game plays needs a new **F5**.
+- **How:** the game has 199 terrains and no room for more, so each such terrain takes a record that the disc does not use ([fe10data.md](../formats/fe10data.md#terraindata-0x14f20-199-records--0x10)). The Scene is staged without the fields.
+- **Independent check:** `verify.py` reads `TerrainData` and `BattleTerrIndex` with the Python reader: the taken records are the preset with the project's numbers, all others are unchanged.
+- **In the editor:** **Database → Terrain → Bonuses**, with the preset's numbers in grey and **As the copy**. The UI test types them, restores and undoes.
+- **Without the fields** a campaign builds the same bytes as before.
+- **Not tested:** by hand, a scripted **F5** with bonuses, Windows, Rev 1 (that its files leave the same records unused was not searched), healing of a flier, a Battle Save on such a tile, whether the enemy's choices change with the bonuses.
+
 ### Own portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), first part: `portrait` on a character names a PNG in `art/` of the project

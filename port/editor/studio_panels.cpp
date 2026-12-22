@@ -1037,6 +1037,7 @@ void Studio::database_properties() {
                    {"sand","Sand"},{"bushes","Bushes"},{"marsh","Marsh"},
                    {"deep","Deep water · closed on foot"},{"cliff","Cliff · closed on foot"}});
         wrap("The preset supplies the native movement costs and bonuses. A flat map also takes its look.",faint);
+        if (doc.army()) terrain_values(p.terrain[record]);
         break;
     }
     rule();

@@ -71,6 +71,12 @@ std::vector<string> pages(string line) {
     return result;
 }
 
+const char* own_terrain(const Project& p, size_t index) {
+    if (p.terrain[index].own.empty()) return nullptr;
+    const auto n = std::count_if(p.terrain.begin(), p.terrain.begin() + std::ptrdiff_t(index), [](auto& t) { return !t.own.empty(); });
+    return size_t(n) < std::size(own_terrains) ? own_terrains[n] : nullptr;
+}
+
 string lay(const Project& p, const Chapter& c, Plan& out) {
     if (!c.radiant || (c.radiant->map != disc_scene && c.radiant->map != flat_scene))
         return "Choose the bmap0101 scene or a flat map in Chapter settings.";
@@ -111,7 +117,9 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
                     return "Move the unit, goal or visit at " + std::to_string(x) + ", " + std::to_string(y) +
                            ": nobody can stand on " + t.name + ".";
             }
-            out.terrain.push_back({absolute({int(x), int(y)}), preset->name});
+            const char* own = own_terrain(p, size_t(kind));
+            if (!own && !t.own.empty()) return "A campaign can have " + std::to_string(std::size(own_terrains)) + " terrains with bonuses of their own.";
+            out.terrain.push_back({absolute({int(x), int(y)}), preset->name, {}, own ? own : ""});
         }
     }
     if (!c.props.empty() && !out.flat) return "Only a map of our own takes scenery. Choose a flat map in Chapter settings.";
@@ -168,6 +176,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.units.clear();
     map.lose_if_lost.clear();
     if (!play) { // the scene has no fight and no turn
+        for (auto& t : out.terrain) t.own.clear();
         map.boss.clear();
         map.survive = map.limit = 0;
         map.also_lost.clear();

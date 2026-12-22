@@ -7,6 +7,7 @@
   "definitions": {
     "stat": {"type": "integer", "minimum": 0, "maximum": 127},
     "byte": {"type": "integer", "minimum": 0, "maximum": 255},
+    "percent": {"type": "integer", "minimum": 0, "maximum": 100},
     "rank": {"enum": ["E", "D", "C", "B", "A", "S", "SS"]},
     "stats": {
       "type": "object",
@@ -166,8 +167,13 @@
         "properties": {
           "id": {"$ref": "../common.schema.json#/definitions/id"},
           "name": {"$ref": "../common.schema.json#/definitions/text"},
-          "radiant": {"$ref": "../common.schema.json#/definitions/id"}
-        }
+          "radiant": {"$ref": "../common.schema.json#/definitions/id"},
+          "avoid": {"$ref": "#/definitions/percent"},
+          "def": {"$ref": "#/definitions/percent"},
+          "res": {"$ref": "#/definitions/percent"},
+          "heal": {"$ref": "#/definitions/percent"}
+        },
+        "dependencies": {"avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"]}
       }
     }
   }

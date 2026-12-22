@@ -302,9 +302,15 @@ struct Catalog {
             values(i, project.items.back().own);
         });
         db["terrain"].each([&](Field t) {
-            t.object({"id", "name"}, {"radiant"});
+            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal"} : Keys{"radiant"});
             project.terrain.push_back({{t["id"].define(terrain), t["name"].text()}});
-            if (t.value.find("radiant")) project.terrain.back().radiant = t["radiant"].id();
+            auto& last = project.terrain.back();
+            if (t.value.find("radiant")) last.radiant = t["radiant"].id();
+            for (auto name : terrain_numbers) {
+                if (!t.value.find(name)) continue;
+                last.own[name] = t[name].number();
+                if (last.radiant.empty()) t[name].fail("needs a radiant terrain to change");
+            }
         });
     }
 

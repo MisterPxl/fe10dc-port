@@ -915,6 +915,15 @@ static int run() {
     pick("Rank to use it","E");
     CHECK(q.items[0].own.rank == "E" && tale.problem.empty() && back());
 
+    hit("tree/database/Terrain"); // the riverbank
+    fill("BONUSES/avoid","20");
+    fill("BONUSES/heal","900"); // no more than all of it
+    CHECK(q.terrain[0].own == (std::map<string,int>{{"avoid",20},{"heal",100}}) && tale.problem.empty() && tale.limits.empty());
+    hit("restore/BONUSES");
+    CHECK(q.terrain[0].own.empty() && encode(q) == whole);
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
+
     // A package is a format 2 campaign with an ID of its own, checked against a disc.
     auto pack = [&] { hit("menu/Build"); hit("menu/Make package..."); };
     pack(); // no disc

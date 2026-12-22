@@ -25,6 +25,9 @@ string build(const Project& project, const Disc& disc, const Disc& art, Built& o
 // FE10Data.cms, uncompressed: one more record per character, class and item at the end of their
 // tables, and one chapter record per chapter. records.cpp
 string add_records(Image& data, const Project& project);
+// The bonuses of the terrains that have their own: each takes over one record of own_terrains. records.cpp
+string add_terrains(Image& data, const Project& project);
+string terrain_label(const Terrain& t); // of its name in Mess/e_common.m
 int person_level(const Image& data, const string& pid); // 1 for an unknown one
 inline string face_name(const string& id) { return "own_" + id + ".cms"; } // in Face/. No file of the disc starts so
 string person_face(const Image& data, const string& pid); // FID_*, empty for an unknown one
@@ -52,6 +55,7 @@ struct Catalog {
     std::vector<Gear> gear;
     // What a copy of a record starts from. `stats` of a class are its bases; those of a person are added to them.
     std::map<string, Values> values; // by record ID
+    std::map<string, std::map<string, int>> terrain; // terrain_numbers of each preset of `grounds`
     std::vector<Record> skills;      // those players see, by name
     const Job* job(const string& id) const;
     const Person* person(const string& id) const;

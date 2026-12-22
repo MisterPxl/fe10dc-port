@@ -127,6 +127,27 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                 want.update(weapon_ranks_str=ranks(r), weapon_ranks=decoded(ranks(r)))
         check('%s: a copy of %s with its own values' % (r['id'], r['base']), made == dict(base, **want))
 
+# A terrain with bonuses of its own takes the record of a variant that the disc does not use, in this order.
+SPARE = [5, 6, 7, 9, 10, 11, 12, 18, 19, 20, 23, 24, 25, 28, 48, 49, 52, 53, 54, 56]
+LOOKS = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
+ground_a, ground_b = ([{k: v for k, v in r.items() if k != 'params_offset'} for r in fe10data.parse_terrain(d)] for d in (old, new))
+fights_a, fights_b = (fe10data.parse_battle_terrain(d) for d in (old, new))
+index_of = {}
+for r in ground_a:
+    index_of.setdefault(r['name_jp'], r['index'])
+changed = [t for t in db['terrain'] if {'avoid', 'def', 'res', 'heal'} & set(t)]
+terrain_name = {t['id']: LOOKS.get(t.get('radiant')) for t in db['terrain']}
+wanted = [dict(r) for r in ground_a]
+for t, at in zip(changed, SPARE):
+    like = ground_a[index_of[LOOKS[t['radiant']]]]
+    wanted[at] = dict(like, index=at, id=ground_a[at]['id'], unk_0d=ground_a[at]['unk_0d'], name_jp=ground_a[at]['name_jp'],
+                      name_msg='MT_own_' + t['id'], heal=t.get('heal', like['heal']),
+                      bonus_a={k: t.get(k, like['bonus_a'][k]) for k in ('avoid', 'def', 'res')})
+    terrain_name[t['id']] = ground_a[at]['name_jp']
+    for m in fights_a['maps']:
+        m['bg_index'][at] = m['bg_index'][like['index']]
+check('terrain: %d with bonuses of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
+check('terrain: a fight has the ground of the preset', fights_a == fights_b)
 rest = [fe10data.parse_skills, fe10data.parse_game_data]
 check('other tables unchanged', all(json.dumps(p(old), default=str) == json.dumps(p(new), default=str) for p in rest))
 before, after = fe10data.parse_chapters(old), fe10data.parse_chapters(new)
@@ -137,6 +158,7 @@ common, common_old = texts(data(built, 'Mess/e_common.m')), texts(data(disc, 'Me
 slots = [r['cid'] for r in before[1:count + 1]]
 titles = {'MCT' + s[1:] + t for s in slots for t in ('', '_0', '_1', '_2')}
 check('messages of the disc unchanged, except the titles', all(common[k] == v for k, v in common_old.items() if k not in titles))
+check('names of the terrains with bonuses', all(common['MT_own_' + t['id']].decode() == t['name'] for t in changed))
 check('names', all(common['M%sID_%s' % (p, r['id'])].decode() == r['name']
                    for t, p in (('classes', 'J'), ('characters', 'P'), ('items', 'I')) for r in db[t]))
 
@@ -178,11 +200,10 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     # What the game sees at the start: a map of ours has a roof layer only for its closed doors.
     grid, rows = m.terrain_grid('roof' if 'roof' in m.layers and ch['radiant']['map'] == 'flat' else 'main'), ch['map']
     w, h = len(rows[0]), len(rows)
-    looks = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
     flat = ch['radiant']['map'] == 'flat'
     size = (w + 2 * ox, h + 2 * oy) if flat else (32, 30)
     inside = lambda x, y: ox <= x < ox + w and oy <= y < oy + h
-    ground = lambda x, y: looks.get(by_id['terrain'][rows[y - oy][x - ox]].get('radiant', 'plain' if flat else None))
+    ground = lambda x, y: terrain_name[rows[y - oy][x - ox]] or ('平地' if flat else None)
     disc_map = None if flat else mapdata.open_file(os.path.join(disc, 'zmap', 'bmap0101', 'map.cmp')).terrain_grid()
     wanted = [[(inside(x, y) and ground(x, y)) or ('進入禁止' if flat else disc_map[y][x]) for x in range(size[0])]
               for y in range(size[1])]

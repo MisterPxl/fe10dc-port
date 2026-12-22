@@ -361,6 +361,7 @@ class Format2Tests(Project):
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
+        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100},
     }
 
     def with_new_fields(self):
@@ -416,6 +417,31 @@ class Format2Tests(Project):
         with (art / "army/nell.png").open("wb") as stream:
             stream.truncate((4 << 20) + 1)
         self.check("#/characters/0/portrait: unreadable or larger than 4 MiB: art/army/nell.png")
+
+    def test_terrain_bonuses(self):
+        db = self.read(DB)
+        preset = next(i for i, t in enumerate(db["terrain"]) if "radiant" in t)
+        at = f"terrain/{preset}"
+        db["terrain"][preset].update(avoid=20, heal=0, res=100)
+        db["terrain"][preset]["def"] = 1
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [(f"{at}/{field}", value, f"#/{at}/{field}: {problem}") for field, value, problem in (
+            ("avoid", -1, "expected an integer"), ("def", "1", "expected an integer"), ("heal", None, "expected an integer"))] +
+            [(f"{at}/hit", 5, "unknown field hit")])
+        db["terrain"][preset]["heal"] = 101
+        self.write(DB, db)
+        self.check()  # only the target has limits
+        self.check(f"database.json#/{at}/heal: exceeds 100", target=True)
+        db["terrain"][preset]["heal"] = 10
+        bare = deepcopy(db)
+        del bare["terrain"][preset]["radiant"]
+        self.write(DB, bare)
+        self.check(f"#/{at}/avoid: needs a radiant terrain to change")
+        for n in range(20):
+            db["terrain"].append(dict(db["terrain"][preset], id=f"own-{n}"))
+        self.write(DB, db)
+        self.check("database.json#/terrain: exceeds 20 terrains with bonuses of their own", target=True)
 
     def test_value_limits(self):
         original = self.with_new_fields()
@@ -708,7 +734,7 @@ class Format2Tests(Project):
             kinds = {"object": dict, "array": list, "string": str, "integer": int}
             known = {"$schema", "definitions", "maxItems", "minProperties", "title", "description", "type", "const", "enum", "not", "allOf", "oneOf", "pattern",
                      "maxLength", "minimum", "maximum", "minItems", "uniqueItems", "contains", "items",
-                     "required", "additionalProperties", "properties"}
+                     "required", "additionalProperties", "properties", "dependencies"}
             self.assertLessEqual(set(rule), known)
             if "type" in rule and not isinstance(value, kinds[rule["type"]]):
                 return False
@@ -728,6 +754,7 @@ class Format2Tests(Project):
             elif isinstance(value, dict):
                 fields = rule.get("properties", {})
                 ok = ok and all(k in value for k in rule.get("required", [])) and len(value) >= rule.get("minProperties", 0)
+                ok = ok and all(k in value for name in value for k in rule.get("dependencies", {}).get(name, []))
                 ok = ok and not (rule.get("additionalProperties") is False and set(value) - set(fields))
                 ok = ok and all(fits(v, fields[k], base) for k, v in value.items() if k in fields)
             return bool(ok)
@@ -753,13 +780,18 @@ class Format2Tests(Project):
                                     ("characters", "level", 21), ("characters", "skills", ["SID_A"] * 2),
                                     ("characters", "skills", [f"SID_{i}" for i in range(7)]),
                                     ("characters", "skills", ["wrath"]), ("items", "might", 256),
-                                    ("items", "rank", "Z")):
+                                    ("items", "rank", "Z"), ("terrain", "heal", 101), ("terrain", "def", "1")):
             with self.subTest(table=table, field=field, value=value):
                 db = self.with_new_fields()
                 db[table][0][field] = value
                 self.write(DB, db)
                 self.assertFalse(match(self.root, folder / "v2", DB))
             shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
+        db = self.with_new_fields()
+        del db["terrain"][0]["radiant"]
+        self.write(DB, db)
+        self.assertFalse(match(self.root, folder / "v2", DB))
+        shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
         for ai in ("advance", "near", "wait", "hold", "idle"):
             obj = self.read(MAP)
             obj["units"][2]["ai"] = ai

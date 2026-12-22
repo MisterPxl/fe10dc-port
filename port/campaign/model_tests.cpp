@@ -143,6 +143,7 @@ int main() {
         person.skills = std::vector<std::string>{"SID_WRATH", "SID_A/B"};
         weapon.weapon = {{"might", 9}, {"hit", 0}, {"crit", 5}, {"weight", 7}};
         weapon.rank = "C";
+        next->terrain[0].own = {{"avoid", 20}, {"heal", 0}};
         const auto docs = fe10::campaign::encode(*next);
         for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
         auto again = fe10::campaign::load(copy, error);
@@ -154,12 +155,14 @@ int main() {
         CHECK(same(again->classes[0].own, role));
         CHECK(same(again->characters[0].own, person));
         CHECK(same(again->items[0].own, weapon));
+        CHECK(again->terrain[0].own == next->terrain[0].own && again->terrain[1].own.empty());
         CHECK(again->classes[0].own.skills && again->classes[0].own.skills->empty());
         CHECK(!again->classes[1].own.skills && !again->items[0].own.skills);
         CHECK(fe10::campaign::encode(*again) == docs);
         role = {};
         person = {};
         weapon = {};
+        next->terrain[0].own.clear();
     }
     // Heights come back exactly in both formats, and a grid of the wrong size is refused.
     for (auto* source : {&*project, &*next}) {

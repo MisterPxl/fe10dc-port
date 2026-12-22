@@ -308,6 +308,25 @@ static int check_picking() {
     return 0;
 }
 
+// A terrain with bonuses takes a record of its own, in the order of the project, and only when the chapter is played.
+int check_terrain_bonuses() {
+    Project p = blank(), out;
+    std::vector<int> from;
+    p.terrain[0].own = {{"avoid", 20}};
+    p.terrain[2].own = {{"heal", 10}};
+    CHECK(string(rd::own_terrain(p, 0)) == rd::own_terrains[0] && !rd::own_terrain(p, 1) && string(rd::own_terrain(p, 2)) == rd::own_terrains[1]);
+    p.chapters[0].map[0][0] = p.terrain[2].id;
+    p.chapters[0].map[0][1] = p.terrain[1].id;
+    rd::Plan played, still;
+    CHECK(rd::plan(p, 0, played, false).empty() && rd::stage(p, 0, out, from, false).empty() && rd::plan(out, 0, still, true).empty());
+    CHECK(played.terrain[0].rules() == rd::own_terrains[1] && played.terrain[0].name == still.terrain[0].rules() && played.terrain[1].own.empty());
+    CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
+    CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());
+    for (int i = 0; i < 20; ++i) p.terrain.push_back(p.terrain[0]), p.terrain.back().id = "own-" + std::to_string(i);
+    CHECK(!rd::own_terrain(p, p.terrain.size() - 1));
+    return 0;
+}
+
 // Units of the disc: the records they add, the weapon in hand and the projection.
 int check_disc_units(const Project& sample) {
     rd::Catalog catalog;
@@ -649,6 +668,7 @@ int main() {
     if (check_army(root / "army")) return 1;
     if (check_stage()) return 1;
     CHECK(!check_disc_units(doc.project));
+    if (check_terrain_bonuses()) return 1;
     auto original = encode(doc.project);
     for (const auto& [name, contents] : original) {
         auto source = read(name);

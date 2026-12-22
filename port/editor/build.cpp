@@ -501,6 +501,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     const auto slots = chapter_slots(data);
     if (slots.size() < p.chapters.size()) return "FE10Data.cms has an unknown layout.";
     if (auto why = add_records(data, p); !why.empty()) return why;
+    if (auto why = add_terrains(data, p); !why.empty()) return why;
     result.files["FE10Data.cms"] = lz10_write(data.write());
     std::map<string, int> levels;
     for (auto& c : p.characters) levels[c.id] = person_level(data, pid(c.id));
@@ -517,6 +518,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     for (auto& c : p.characters) name("M" + pid(c.id), c.name, 18);
     for (auto& c : p.classes) name("M" + jid(c.id), c.name, 18);
     for (auto& i : p.items) name("M" + iid(i.id), i.name, 18);
+    for (auto& t : p.terrain) if (!t.own.empty()) name(terrain_label(t), t.name, 18);
 
     Bytes scene_file;
     if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;

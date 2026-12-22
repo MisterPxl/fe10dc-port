@@ -228,9 +228,19 @@ The table starts with u32 0 instead of a count. The game hard-codes 199 entries
 | 0x0d | 3 | padding / unknown | |
 
 Parameter block: [0..2] avoid, def and res bonus for set A; [3..5] the same for
-set B (set B is probably fliers, since bushes give only set A); [6] heal %;
-[7] flags; [8,12,16] ptr EID and two SFX IDs; [20..42] 23 move costs per movement
-type (0xff = impassable). All of this is guessed except the pointers.
+set B, for units that fly; [6] heal %; [7] flags; [8,12,16] ptr EID and two SFX IDs;
+[20..42] 23 move costs per movement type (0xff = impassable). Verified in the game on
+2026-12-22 (macOS ARM64, Rev 0, `script_checks/terrain`): set A in the forecast, set B for a
+Dragon Knight, and the healing at the start of a turn. `fn_8002F14C` chooses the set and
+reads the bonuses as signed bytes; the AI looks for tiles that heal (`fn_80164064`, code only).
+The flags and the costs are guessed.
+
+**Free records.** No record can be added: 199 is in the code. No map, script or placement of the disc names these
+ones, all variants whose first record is used in their place (a search of the 386 files of `zmap`, `Scripts` and the root, Rev 0, 2026-12-22):
+平地５ to 平地７ (5 to 7), 湿地２ to 湿地５ (9 to 12), 雪原３ to 雪原５ (18 to 20), 石畳３ to 石畳５ (23 to 25), 洞窟３ (28), 海岸 and 海岸２ (48, 49),
+荒地１ to 荒地３ (52 to 54), 浅瀬２ (56) and more. The builder of campaigns gives them to terrains with bonuses of their own, in this order
+(`own_terrains`, `port/editor/radiant.hpp`): the name stays, the parameter block is a new copy, the message is new,
+and `BattleTerrIndex` gets the ground of the preset for each map.
 
 ## BattleTerrIndex / BattleTerrName
 

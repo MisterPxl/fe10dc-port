@@ -44,6 +44,33 @@ inline constexpr Ground grounds[]{
     {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass},        // 進入禁止, the margin
 };
 
+// TerrainData has 199 records and no room for more. A terrain with bonuses of its own takes one of these, variants
+// that no map, script or placement of the disc names, in the order of the project (docs/formats/fe10data.md).
+inline constexpr const char* own_terrains[]{
+    "\x95\xbd\x92\x6e\x82\x54", // 平地５
+    "\x95\xbd\x92\x6e\x82\x55", // 平地６
+    "\x95\xbd\x92\x6e\x82\x56", // 平地７
+    "\x8e\xbc\x92\x6e\x82\x51", // 湿地２
+    "\x8e\xbc\x92\x6e\x82\x52", // 湿地３
+    "\x8e\xbc\x92\x6e\x82\x53", // 湿地４
+    "\x8e\xbc\x92\x6e\x82\x54", // 湿地５
+    "\x90\xe1\x8c\xb4\x82\x52", // 雪原３
+    "\x90\xe1\x8c\xb4\x82\x53", // 雪原４
+    "\x90\xe1\x8c\xb4\x82\x54", // 雪原５
+    "\x90\xce\x8f\xf4\x82\x52", // 石畳３
+    "\x90\xce\x8f\xf4\x82\x53", // 石畳４
+    "\x90\xce\x8f\xf4\x82\x54", // 石畳５
+    "\x93\xb4\x8c\x41\x82\x52", // 洞窟３
+    "\x8a\x43\x8a\xdd", // 海岸
+    "\x8a\x43\x8a\xdd\x82\x51", // 海岸２
+    "\x8d\x72\x92\x6e\x82\x50", // 荒地１
+    "\x8d\x72\x92\x6e\x82\x51", // 荒地２
+    "\x8d\x72\x92\x6e\x82\x52", // 荒地３
+    "\x90\xf3\x90\xa3\x82\x51", // 浅瀬２
+};
+// Of the terrain at `index`, or nullptr when it has no bonuses of its own or there are too many.
+const char* own_terrain(const Project& p, size_t index);
+
 // The class of the game behind a project's preset, or nothing.
 string preset_job(const string& key);
 
@@ -133,7 +160,8 @@ struct Paint {
     Tile tile;
     string name; // TerrainData, Shift-JIS
     string above{}; // of the scenery that stands here, for the rules only
-    const string& rules() const { return above.empty() ? name : above; }
+    string own{};   // the record of a terrain with bonuses of its own, which looks like `name`
+    const string& rules() const { return !above.empty() ? above : !own.empty() ? own : name; }
 };
 
 struct Plan {
