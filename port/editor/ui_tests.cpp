@@ -45,6 +45,14 @@ struct Hands {
     // In the middle of the widget, after its panel has scrolled to it.
     ImVec2 at(const string& name) {
         auto middle = [&] { const auto s = spot(name); return (s.low+s.high)*.5f; };
+        // A panel that has just become shorter loses its scrollbar one frame later. The text then wraps at another
+        // place and moves what is below it, or not: that depends on the fonts of the system.
+        for (int i = 0; i < 4; ++i) {
+            const auto before = middle();
+            frame();
+            const auto now = middle();
+            if (now.x == before.x && now.y == before.y) break;
+        }
         for (auto* window : GetCurrentContext()->Windows) {
             const auto* parent = window->ParentWindow;
             if (!window->Active || !parent || window->ScrollMax.y <= 0) continue;

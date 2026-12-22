@@ -435,7 +435,7 @@ if(FE10_HOST)
       target_sources(fe10_gfx PRIVATE editor/host.cpp editor/campaign_host.cpp)
       target_include_directories(fe10_gfx PRIVATE campaign)
       add_custom_target(fe10_graphics_tests DEPENDS ${fe10_graphics_tests} fe10_editor_tests fe10_editor_formats_tests
-          fe10_editor_texture_tests fe10_editor_model_tests fe10_editor_ui_tests)
+          fe10_editor_texture_tests fe10_editor_model_tests fe10_editor_picture_tests fe10_editor_music_tests fe10_editor_ui_tests)
       foreach(suite IN LISTS fe10_graphics_tests)
         string(REGEX REPLACE "_tests$" "" test_name "${suite}")
         add_test(NAME ${test_name} COMMAND ${suite})

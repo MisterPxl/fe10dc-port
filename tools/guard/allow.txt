@@ -5,3 +5,5 @@
 
 assets/objdiff.png
 docs/images/*.png
+assets/launcher/AppIcon.ico
+assets/launcher/AppIcon.png
