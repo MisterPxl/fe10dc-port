@@ -75,6 +75,9 @@ std::vector<std::string> fe10_limits(const Project& project) {
         if (project.format == 2) { // the army keeps its slots, on the map or not
             live = project.army.size();
             for (const auto& unit : chapter.units) live += unit.side != "player";
+            // Each place has a flag of its own while its chapter lasts.
+            if (project.flags.size() <= 96 && project.flags.size() + chapter.places.size() > 96)
+                issues.push_back(path + "/places: exceeds 96 flag positions, with the flags of the campaign");
         }
         if (live > 254)
             issues.push_back(path + "/units: exceeds 254 live unit slots");

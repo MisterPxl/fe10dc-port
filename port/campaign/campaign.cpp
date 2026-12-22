@@ -337,7 +337,7 @@ struct Catalog {
 
     void chapter(Field doc, Chapter& out) {
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, {"radiant", "heights", "props"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
@@ -437,6 +437,18 @@ struct Catalog {
             out.events.push_back({e["on"].choice({"start", "victory", "defeat"}),
                                   e["speaker"].ref(characters, "character"), e["text"].text()});
             if (e.value.find("if")) out.events.back().flag = e["if"].ref(flags, "flag");
+        });
+        std::set<std::pair<int, int>> taken;
+        if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
+        if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
+            p.object({"kind", "x", "y", "text"}, {"speaker", "item"});
+            auto& place = out.places.emplace_back();
+            place.kind = p["kind"].choice({"visit"});
+            place.position = position(p);
+            if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
+            place.text = p["text"].text();
+            if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
+            if (p.value.find("item")) place.item = p["item"].ref(items, "item");
         });
         // Everyone who can stand on this map can die in it, except the unit of the defeat.
         joined.insert(placed.begin(), placed.end());

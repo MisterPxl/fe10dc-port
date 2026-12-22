@@ -1,0 +1,76 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit walks two tiles to its visit.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK one-visits
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 9 6
+wait 20
+press 0x100 4 150
+shot
+pick Visit
+wait 200
+shot
+press 0x100 4 150
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+log MARK full-visits
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 9 8
+wait 20
+press 0x100 4 150
+pick Visit
+wait 200
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+log MARK later-waits
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 9 10
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 60
+phase 9 2200
+log MARK one-again
+cursor 9 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK later-visits
+cursor 9 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+pick Visit
+wait 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+press 0x100 4 200
+log MARK end
+shot
+quit

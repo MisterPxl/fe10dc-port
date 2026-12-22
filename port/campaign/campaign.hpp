@@ -75,6 +75,14 @@ struct Dialogue {
     std::string trigger, speaker, text;
     std::string flag{}; // Format 2: shown only when this flag is set
 };
+// Format 2: a tile where a player unit can do something of its own, once in the chapter.
+struct Place {
+    std::string kind; // visit
+    Tile position;
+    std::string speaker{}; // a character, or empty: the text shows no name
+    std::string text;
+    std::string item{};    // for the unit, or empty
+};
 struct Scene {
     std::string map;
     Tile origin;
@@ -97,6 +105,7 @@ struct Chapter : Record {
     std::vector<std::string> sets{}; // Format 2: flags set by the victory
     std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
     std::vector<Prop> props{};
+    std::vector<Place> places{};
 };
 
 struct Project : Record {

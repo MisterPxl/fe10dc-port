@@ -551,12 +551,22 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
 
 | id | Menu entry | Who | Hidden while this flag is set | Seen in the game |
 |---|---|---|---|---|
-| 9 | Visit (`fn_800515B8`) | any unit | `訪問隠す` | no |
-| 11, 12 | door, chest (`fn_80172B18`) | depends on the key or skill, not traced | – | no |
+| 9 | Visit (`fn_800515B8`) | any unit | `訪問隠す` | yes |
+| 11, 12 | door, chest (`fn_80051428`) | next to the tile, with a key or `SID_KEYFREE` (below) | – | no |
 | **13** | **Seize** (`fn_80051C40`) | a unit with the skill **`SID_HERO`** | `制圧隠す` | yes |
 | 14 | Escape (`fn_800517E8`) | any unit | `離脱隠す` | entry only |
 | 42 | Arrive (`fn_80051A14`) | **the function itself decides** | `到達隠す` | yes |
 
+- **Visit, as the disc writes it** (C0102, C0202): `VisitIn`, `TalkEvent_Visit(text)`, `VisitOut`, `set(flag)`, `MindGetItem(iid)`. The flag is the one in the event's
+  parameters, registered by `Startup` with `regist`. `VisitIn` does nothing (`fn_800DE5FC` returns 1). `MindGetItem` is a function of `startup.cmb`: it shows "You got ...",
+  and with 7 items carried it asks which one to drop. Each village of C0202 has a second event with id 38 and the same flag, which plays an axe attack and `BuildDestruction`.
+  Seen in the game without the two `Visit` calls (`script_checks/places`, macOS ARM64, Rev 0, 2026-12-22).
+- **Door and chest, as the disc writes them** (C0103, C0104): `DoorOpen(x, y)` or `TBoxOpen(x, y)`, then `set(flag)`, and `MindGetItem` for a chest. From the code, not played **[C]**:
+  the unit stands **next to** the tile, not on it. `fn_8003AA60` looks at the four neighbours with a mask (1 chests, 2 doors) and `fn_8003BE9C` keeps those with an event 12 or 11.
+  `fn_80172B18` is the same test for the AI, which also wants a free inventory slot for a chest.
+- **Who may open [C]** (`fn_80051428`, `fn_8012C5D8`, `fn_8010F4F0`): a unit with the skill `SID_KEYFREE` opens everything, with nothing spent. One with `SID_KEY50` does so from
+  the chapter number 50 on; before that its entry shows greyed without the right key. Anybody else needs `IID_TREASUREKEY` (chests) or `IID_DOORKEY` (doors) in the inventory; a third item
+  gives the mask 0x80, not identified. **The game compares the item with these very records**, so a copy of a key under another ID opens nothing.
 - `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
 - For 42 the game first runs the function with `Check()` true (`fn_800A0D20`): it must return 1 to show the entry. C0103 compares

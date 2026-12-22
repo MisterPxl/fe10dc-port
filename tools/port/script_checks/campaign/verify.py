@@ -194,7 +194,17 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
                      for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END')
     plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
-    wanted = ' '.join(by_id['characters'][e['speaker']]['name'] + ': ' + e['text'] for e in ch.get('events', []))
+    # One event for each place: its texts, a flag of its own that is registered first, and the item.
+    places, found = ch.get('places', []), code.split('event[location ')[1:]
+    good = len(found) == len(places) + ('x' in win)
+    for i, v in enumerate(places):
+        flag = 'place_%d' % i
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, 9, "%s"]' % (v['x'] + ox, v['y'] + oy, flag))]
+        good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
+            [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else [])
+    check(cid + ': places', good)
+    wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
+                      for e in ch.get('events', []) + places)
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
 

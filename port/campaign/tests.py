@@ -221,6 +221,7 @@ class ProjectTests(Project):
             ("units/0/deploy", "join", "unknown field deploy"),
             ("units/1/ai", "wait", "unknown field ai"),
             ("units/1/turn", 2, "unknown field turn"),
+            ("places", [], "unknown field places"),
             ("events/0/if", "late", "unknown field if"),
             ("defeat/unit", "nell", "unknown player unit"),
             ("events/0/on", "turn", "#/events/0/on"),
@@ -481,6 +482,30 @@ class Format2Tests(Project):
         self.write(MAP, ch)
         self.check("#/victory: rout requires an enemy who is there from the start")
 
+    def test_places(self):
+        visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
+        original = self.read(MAP)
+        for places, problem in (
+                ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
+                ([dict(visit, kind="chest")], "#/places/0/kind: expected one of visit"),
+                ([dict(visit, x=5)], "#/places/0/x: outside map width"),
+                ([visit, visit], "#/places/1: tile already used"),
+                ([dict(visit, x=4, y=1)], "#/places/0: tile already used by the objective"),
+                ([dict(visit, text="")], "#/places/0/text"),
+                ([dict(visit, speaker="nobody")], "unknown character nobody"),
+                ([dict(visit, item="gold")], "unknown item gold"),
+                ([dict(visit, once=True)], "unknown field once"),
+                ([{"kind": "visit", "x": 1, "y": 0}], "missing field text")):
+            with self.subTest(places=places):
+                self.write(MAP, dict(original, places=places))
+                self.check(problem, target=True)
+        m = self.read(MANIFEST)
+        m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
+        self.write(MANIFEST, m)
+        for count in (1, 2): # each takes one of the 96 positions
+            self.write(MAP, dict(original, places=[visit, dict(visit, x=0)][:count]))
+            self.check(None if count == 1 else "#/places: exceeds 96 flag positions", target=True)
+
     def test_dead_units(self):
         """A chapter cannot depend on somebody who may have died in an earlier one."""
         ivo = {"id": "second", "character": "ivo", "side": "player", "deploy": "forced", "x": 0, "y": 3}
@@ -608,6 +633,14 @@ class Format2Tests(Project):
             self.write(MAP, obj)
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
+        obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
+                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"}]
+        self.write(MAP, obj)
+        self.check(target=True)
+        self.assertTrue(match(self.root, folder / "v2", MAP))
+        obj["places"][0]["kind"] = "chest"
+        self.write(MAP, obj)
+        self.assertFalse(match(self.root, folder / "v2", MAP))
         shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
         for path, value in (("units/0/turn", 2), ("units/2/turn", 1), ("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
                             ("units/0/side", "enemy"), ("units/0/ai", "wait"), ("units/2/ai", "flee"), ("events/0/if", "Late")):

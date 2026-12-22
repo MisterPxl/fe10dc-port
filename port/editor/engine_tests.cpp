@@ -1200,6 +1200,7 @@ static int run_fall(const fs::path& sample, const fs::path& host, const fs::path
 }
 
 // F5 with units that arrive. The sentry strikes Nell and dies of it; two more of its character come at turn 2.
+// Between them Ivo visits the tile he stands on.
 static int run_arrive(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     std::string error;
     auto source = load(sample.parent_path() / "river-post-2",error);
@@ -1211,6 +1212,8 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     c.events.clear();
     c.units[1].position = {4,2}; // beside Nell, both menus would have Trade
     c.units[2].position = {1,1};
+    c.units[0].items = {"knife"}; // the lamp comes from the visit only
+    c.places = {{"visit",{4,2},"watch","Take the lamp.","lamp"}};
     for (int x : {3,4}) {
         auto late = c.units[2];
         late.id = "late"+std::to_string(x);
@@ -1233,7 +1236,10 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     };
     CHECK(game.frame.x == 7 && game.frame.y == 7 && wait(2)); // Attack, Items, Wait
     for (int i = 0; i < 20 && game.frame.x != 11; ++i) CHECK(desk.key(ImGuiKey_RightArrow,20));
-    CHECK(desk.key(ImGuiKey_DownArrow,20) && game.frame.x == 11 && game.frame.y == 8 && wait(1));
+    CHECK(desk.key(ImGuiKey_DownArrow,20) && game.frame.x == 11 && game.frame.y == 8);
+    CHECK(desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_Enter,150) && desk.key(ImGuiKey_Enter,200)); // Visit, the first entry
+    desk.picture("visit.ppm");
+    CHECK(desk.key(ImGuiKey_Enter,200)); // the item is shown, and the turn ends
     CHECK(desk.wait_for([&]{ return game.state != Preview::Live || (game.frame.turn == 2 && game.frame.phase == 0); }) && desk.frames(300));
     desk.picture("arrive.ppm");
     for (int i = 0; i < 5; ++i) std::fprintf(stderr,"%d,%d hp %d\n",units[i].x,units[i].y,units[i].hp);
@@ -1241,7 +1247,7 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     CHECK(units[3].x == 10 && units[3].y == 6 && units[3].hp == 8 && units[4].x == 11 && units[4].y == 6 && units[4].hp == 8);
     game.stop();
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The arrivals passed. F5 shows two units that come at turn 2, after one of the same character died.");
+    std::puts("The arrivals passed. F5 shows two units that come at turn 2, after one of the same character died, and a visit.");
     return 0;
 }
 

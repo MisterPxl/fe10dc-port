@@ -370,6 +370,25 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Visits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Third part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `visit` in format 2. The list has a `kind` so that chests and doors can join it.
+The builder writes one location event for each, with command 9 and a flag of its own that `Startup` registers, [as the disc does](../formats/maps_events.md#42-trigger-kinds). A project
+without the field gives the same files as before, so `builder_version` stays.
+
+- **In the game:** `tools/port/script_checks/places/check.sh`, 6 checks in the game and 35 lines in all, half a minute. Three lanes over two turns: a visit with a speaker and an item, once;
+  one with a full pack, where the game asks what to drop; one without speaker or item, left with Wait and taken the turn after. The texts, "You got ..." and the drop window were seen in pictures.
+- **In the files:** `verify.py` compares the tile, flag, registration, item and texts of each place.
+- **With F5:** `fe10_editor_engine_tests --arrive` has a unit visit the tile where it starts. It first failed: the Scene is a format 1 project and refused the field. `rd::stage` now checks
+  the tiles of the places, then leaves them out of the scene.
+- **In Campaign Studio:** `fe10_editor_ui` adds a visit in **Layout** and in **Scene**, chooses its speaker and item, removes it and undoes. The blue tiles with their bubble were seen in the Scene
+  of the real window. So was the panel of a visit. The button in the Scene was not, and nobody tried any of it by hand.
+- `port/campaign` tests, the editor suites, the other `check.sh` of the handoff's list and all 16 modes of `fe10_editor_engine_tests` pass; after the last change to the panel only
+  `--arrive`, `--army`, `--units` and `--tale` ran again. Core and format suites and the builder pass with
+  AddressSanitizer, and the builder then gives the same files.
+- One picture out of about 110 showed a black map with only the HP bars, between the item window and the return of the HUD. 45 pictures in a row at that moment, in two more runs, did not show it again.
+- Not run: Windows, Rev 1, a Battle Save made after a visit and resumed.
+
 ### Units that arrive, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Second part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`turn`](../formats/campaign.md#arrivals) on enemy, ally and other units of format 2. The builder writes a

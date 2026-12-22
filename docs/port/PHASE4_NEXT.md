@@ -160,7 +160,8 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
        a weapon type that the copied class does not have.
 2. [ ] Several players, allies, AI choice, reinforcements by turn, chests, doors, villages. **AI choice done** (2026-12-22, macOS ARM64, Rev 0,
        [evidence](EDITOR_PLAN.md#behaviour-of-units-macos-arm64-rfee01-rev-0-2026-12-22)), except units with a staff. **Reinforcements by turn done** for the
-       enemy, ally and other sides (same day and platform, [evidence](EDITOR_PLAN.md#units-that-arrive-macos-arm64-rfee01-rev-0-2026-12-22)), not for player units. Next: chests, doors, villages.
+       enemy, ally and other sides (same day and platform, [evidence](EDITOR_PLAN.md#units-that-arrive-macos-arm64-rfee01-rev-0-2026-12-22)), not for player units. **Villages done** (`places`, kind `visit`,
+       same day and platform, [evidence](EDITOR_PLAN.md#visits-macos-arm64-rfee01-rev-0-2026-12-22)). Next: chests, doors.
 3. [ ] Objectives: seize, boss, survive N turns, escape. Defeat: several units, turn limit.
 4. [ ] Events by turn, area, talk and battle talk, with portraits.
 5. [ ] Import of portraits, icons and music (picture and stream formats are known; both writers exist in Python only).

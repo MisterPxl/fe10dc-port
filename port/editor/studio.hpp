@@ -136,6 +136,8 @@ private:
     bool deployment(int index, bool lead, bool locked);
     void behaviour(Unit& unit);
     void arrival(Unit& unit, bool locked);
+    void place_properties(int index);
+    bool add_visit(float width = -1, float height = 34); // the button, where a visit can be. True after a change, which moves every record
     void take_disc(); // a new disc, and what the gallery has read of it
     void unit_palette();
     void scenery_palette();

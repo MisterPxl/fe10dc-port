@@ -122,7 +122,11 @@ void Studio::map_properties() {
     auto& c = doc.current();
     int index = occupant(c,selected);
     if (tool == Tool::Goal) return chapter_properties();
-    if (tool == Tool::Select && index >= 0) return unit_properties(index);
+    if (tool == Tool::Select && index >= 0) {
+        unit_properties(index);
+        if (const int place = place_at(doc.current(),selected); place >= 0) { rule(); place_properties(place); }
+        return;
+    }
     if (tool == Tool::Scenery) return scenery_properties();
     if (tool == Tool::Height) {
         heading("Height brush");
@@ -165,6 +169,10 @@ void Studio::map_properties() {
     }
     bool paint = tool == Tool::Paint;
     heading(paint ? "Terrain brush" : "Tile   "+coord(selected));
+    if (const int place = paint ? -1 : place_at(c,selected); place >= 0) {
+        place_properties(place);
+        rule();
+    }
     wrap(paint ? "Drag to paint. Right-click a tile to pick its terrain." : "Choose the terrain for this tile.");
     gap();
     for (auto& t : p.terrain) {
@@ -189,7 +197,10 @@ void Studio::map_properties() {
             doc.before_change();
             for (auto& row : c.map) std::fill(row.begin(),row.end(),brush);
         }
-    } else if (button("place","Place a unit",Icon::Place,-1)) change_tool(Tool::Place);
+    } else {
+        if (button("place","Place a unit",Icon::Place,-1)) change_tool(Tool::Place);
+        if (add_visit()) return;
+    }
     if (button("edit tiles","Edit terrain list",Icon::Terrain,-1,Look::Flat)) {
         database(Table::Terrain);
     }
@@ -363,7 +374,7 @@ void Studio::scenery_properties() {
         if (button("turn","Turn",Icon::Redo,-1)) turn_prop(index);
         EndDisabled();
         if (!room) wrap("There is no room to turn it here.",gold);
-        // Its own rule must still let the unit or the goal under it stand there.
+        // Its own rule must still let whoever needs the tiles under it stand there.
         const bool shut = *rd::scenery(prop.model)->terrain && !rd::scenery(prop.model)->deck;
         string rule = !prop.closed ? "" : *prop.closed ? "closed" : "open";
         if (combo("on foot",rule,{{"",shut ? "On foot: closed, as on the disc" : "On foot: open, as on the disc"},
@@ -373,7 +384,7 @@ void Studio::scenery_properties() {
             if (fits(c,next,index)) {
                 doc.before_change();
                 doc.current().props[index] = next;
-            } else tell("A unit or the goal stands under it");
+            } else tell("A unit, the goal or a visit is under it");
         }
     }
     if (index >= 0 && button("remove scenery","Remove",Icon::Bin,-1,Look::Delete)) {
@@ -456,6 +467,35 @@ void Studio::arrival(Unit& unit, bool locked) {
     unit.turn = turn == 1 ? 0 : turn;
     wrap(!unit.turn ? "On the map from the start." :
          "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
+}
+
+bool Studio::add_visit(float width, float height) {
+    const auto& c = doc.current();
+    if (!doc.army() || !inside(c,selected) || place_at(c,selected) >= 0 || (c.reach && same(c.reach->target,selected)) ||
+        !button("visit","Add a visit",Icon::Bubble,width,Look::Normal,"A player unit on this tile can choose Visit, once",height)) return false;
+    auto next = doc.project;
+    next.chapters[doc.chapter].places.push_back({"visit",selected,{},"Nobody answers.",{}});
+    commit(std::move(next));
+    return true;
+}
+
+void Studio::place_properties(int index) {
+    auto& p = doc.project;
+    auto& places = doc.current().places;
+    auto& place = places[index];
+    section("VISIT");
+    edit("Text",place.text,90);
+    auto with = [](const char* none, std::vector<Record> all) {
+        all.insert(all.begin(),{"",none});
+        return all;
+    };
+    reference("Speaker",place.speaker,with("No name",records(p.characters)));
+    reference("Gives",place.item,with("Nothing",records(p.items)));
+    wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
+    if (button("remove visit","Remove the visit",Icon::Bin,-1,Look::Delete)) {
+        doc.before_change();
+        places.erase(places.begin()+index);
+    }
 }
 
 void Studio::unit_properties(int index) {

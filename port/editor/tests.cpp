@@ -399,6 +399,31 @@ static int check_army(const fs::path& copy) {
     rename_refs(p, Table::Characters, "ivo", "messenger"); // a replacement who is in the army already
     CHECK(p.army == Names{"messenger"});
 
+    // A visit: it follows its records, keeps its tile in the map and on ground where somebody can stand.
+    p = doc.project;
+    p.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}};
+    CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty());
+    CHECK(references(p, Table::Items, "lamp").back().path == "chapters/crossing.json#/places/0");
+    CHECK(same(locate(p, "chapters/crossing.json#/places/0").tile, {1, 0}));
+    for (auto& i : p.items) if (i.id == "lamp") i.id = "lantern";
+    for (auto& who : p.characters) if (who.id == "watch") who.id = "guard";
+    rename_refs(p, Table::Items, "lamp", "lantern");
+    rename_refs(p, Table::Characters, "watch", "guard");
+    CHECK(p.chapters[0].places[0].item == "lantern" && p.chapters[0].places[0].speaker == "guard" && validate(p, copy).empty());
+    p.items.push_back({{"salve", "Salve"}, 2, {}, "IID_HERB"}); // carried by nobody
+    p.chapters[0].places[0].item = "salve";
+    Project shown;
+    std::vector<int> from;
+    CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].places.empty() && find_id(shown.items, "salve") < 0);
+    CHECK(rd::stage(p, 0, shown, from, true).empty() && find_id(shown.items, "salve") >= 0 && find_id(shown.characters, "guard") >= 0);
+    CHECK(needed(p.chapters[0], {1, 0}) && !needed(p.chapters[0], {1, 1}) && !fits(p.chapters[0], {"well", {1, 0}}));
+    p.terrain[0].radiant = "deep"; // the bank
+    p.chapters[0].units[2].position = {3, 1};
+    p.chapters[0].units[1].position = {1, 1};
+    CHECK(scene_problem(p, 0).find("1, 0") != string::npos);
+    p.chapters[0].places.clear();
+    CHECK(scene_problem(p, 0).empty());
+
     // An enemy becomes a player: its character enters the army, and joins or is forced as the story asks.
     p = doc.project;
     auto& ford = p.chapters[0];
@@ -636,7 +661,7 @@ int main() {
         doc.project.chapters.push_back(blank_chapter(doc.project));
         doc.project.chapters[0].map[3][1] = "lake"; // under the leader
         doc.refresh();
-        CHECK(doc.problem.empty() && doc.unplayable.find("Move the unit or the goal at 1, 3") == 0);
+        CHECK(doc.problem.empty() && doc.unplayable.find("Move the unit, goal or visit at 1, 3") == 0);
         doc.chapter = 1;
         doc.refresh();
         CHECK(doc.unplayable.empty());

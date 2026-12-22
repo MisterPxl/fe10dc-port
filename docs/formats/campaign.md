@@ -283,6 +283,27 @@ in that test, so do not count on enemy healers yet.
 
 Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER`.
 
+### Places
+
+`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. The only `kind` so far is `visit`: a unit that ends its move
+there has **Visit** in its menu, reads the text and gets the item.
+
+```json
+"places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"}]
+```
+
+- `text` is needed. `speaker` is a character, whose name comes before the text; without it the text stands alone. `item` may be absent.
+- Choosing **Visit** ends the action of the unit. Choosing **Wait** leaves the visit for later.
+- With a full pack the game asks what to drop.
+- Any player unit can visit. The other sides never do, and nobody can destroy the place.
+- Two places cannot share a tile, nor can a place have the tile of the objective. A unit may start on one. Somebody on foot must be able to stand there: no deep water,
+  cliff or closed scenery.
+- Nothing marks the tile in the game: put a piece of scenery beside it, a house for example.
+- Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
+
+The first three points were seen in the running game (2026-12-22, macOS ARM64, Rev 0). The others come from the code and the checker:
+`tools/port/script_checks/places/check.sh NEW_FOLDER`.
+
 ### Target limits
 
 `--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most

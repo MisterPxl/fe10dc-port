@@ -264,6 +264,10 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
         if (occupant(c,c.reach->target) < 0 && quad(c.reach->target,at))
             flag((at[0]+at[3])*.5f,std::hypot(at[1].x-at[0].x,at[1].y-at[0].y)*.6f);
     }
+    for (auto& place : c.places) {
+        mark(place.position,blue,rgb(0x5aa9ff,60));
+        if (occupant(c,place.position) < 0 && quad(place.position,at)) icon(Icon::Bubble,(at[0]+at[3])*.5f,IM_COL32_WHITE);
+    }
     if (tool == Tool::Select) mark(selected,IM_COL32_WHITE,0,2);
     if (tool == Tool::Scenery) {
         const int index = prop_at(c,selected);
@@ -435,6 +439,20 @@ void Studio::scene_controls() {
         if (button("disc","Choose RFEE01 folder",Icon::File,-1)) requested = Picker::Disc;
         if (button("retry","Retry",Icon::Redo,-1)) preview.stop();
         rule();
+    }
+    if (tool == Tool::Select) {
+        const auto& c = doc.current();
+        if (const int place = place_at(c,selected); place >= 0) {
+            caption("Tile   "+coord(selected),text,brand);
+            return place_properties(place);
+        }
+        if (occupant(c,selected) < 0) { // beside the title of the units: nothing below it moves
+            const auto at = GetCursorPos();
+            SetCursorPosX(at.x+space()-130);
+            const bool added = add_visit(130,28);
+            SetCursorPos(at);
+            if (added) return;
+        }
     }
     if (tool == Tool::Select || tool == Tool::Place) return unit_palette();
     map_properties();

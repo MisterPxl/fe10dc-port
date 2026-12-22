@@ -377,6 +377,14 @@ bool Studio::canvas(float height) {
         flag(center(tile)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),cell*(occupied ? .38f : .63f));
         corners(point(tile),cell,gold);
     }
+    for (auto& place : c.places) {
+        const auto from = point(place.position);
+        d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x5aa9ff,70));
+        corners(from,cell,blue);
+        const bool occupied = occupant(c,place.position) >= 0;
+        if (cell >= 14) icon(Icon::Bubble,center(place.position)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),IM_COL32_WHITE,
+                             std::min(26.f,cell*(occupied ? .35f : .5f)));
+    }
     for (size_t i=0; i<c.units.size(); ++i) {
         const auto& u = c.units[i];
         auto at = center(u.position);
@@ -403,6 +411,10 @@ bool Studio::canvas(float height) {
             if (i >= 0) {
                 hint += "\n"+unit_name(doc.project,c.units[i])+"  ·  "+c.units[i].side;
                 if (c.units[i].turn) hint += "  ·  turn "+std::to_string(c.units[i].turn);
+            }
+            if (const int place = place_at(c,hover_tile); place >= 0) {
+                const auto& gift = c.places[place].item;
+                hint += "\nVisit"+(gift.empty() ? "" : "  ·  "+name_of(doc.project.items,gift));
             }
             SetTooltip("%s",hint.c_str());
         }

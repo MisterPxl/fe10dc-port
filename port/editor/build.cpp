@@ -91,12 +91,15 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
 struct Line { string label, flag; };
 using Cues = std::map<string, std::vector<Line>>;
 
+// One flag for each place, for this chapter only. Set: nothing more to do there.
+string place_flag(size_t i) { return "place_" + std::to_string(i); }
+
 Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) { // next: 0 for none
     Script s;
     const string hero = pid(unit(c, c.lose_if_lost).character);
     const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
     const bool seize = c.reach && c.reach->kind == "seize";
-    auto speak = [&](const char* trigger) {
+    auto speak = [&](const string& trigger) {
         auto found = cues.find(trigger);
         if (found == cues.end()) return;
         for (auto& line : found->second) {
@@ -116,6 +119,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.op(0x20);
     };
 
+    for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     s.finish("Startup");
     s.call("BlackOut");
     s.call("MapLoad", slot.map);
@@ -137,10 +141,20 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
     }
 
+    // As the disc's villages do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
+    for (size_t i = 0; i < c.places.size(); ++i) {
+        const auto& place = c.places[i];
+        speak(place_flag(i));
+        s.call("set", place_flag(i));
+        if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
+        s.finish("", Location, {uint16_t(place.position.x + c.radiant->origin.x), uint16_t(place.position.y + c.radiant->origin.y),
+                                Visit, uint16_t(s.text(place_flag(i)))});
+    }
+
     if (c.reach) {
         const auto at = c.reach->target;
         const auto origin = c.radiant->origin;
-        std::vector<uint16_t> tile{uint16_t(at.x + origin.x), uint16_t(at.y + origin.y), uint16_t(seize ? 13 : 42),
+        std::vector<uint16_t> tile{uint16_t(at.x + origin.x), uint16_t(at.y + origin.y), uint16_t(seize ? Seize : Arrive),
                                    uint16_t(s.text(""))};
         size_t ask = 0;
         if (!seize) { // the game first runs an Arrive with Check() true: may this unit?
@@ -344,8 +358,10 @@ string build(const Project& p, const Disc& disc, Built& out, int alone) {
 
         Messages dialogue;
         Cues cues;
-        for (auto& e : c.events) {
-            auto text = p.characters[size_t(find_id(p.characters, e.speaker))].name + ": " + e.text;
+        auto said = c.events;
+        for (size_t i = 0; i < c.places.size(); ++i) said.push_back({place_flag(i), c.places[i].speaker, c.places[i].text});
+        for (auto& e : said) {
+            auto text = (e.speaker.empty() ? "" : p.characters[size_t(find_id(p.characters, e.speaker))].name + ": ") + e.text;
             if (text.size() > 4096 || !plain(text, true))
                 return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
             for (auto& page : pages(text)) {

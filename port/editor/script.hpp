@@ -11,6 +11,9 @@ namespace fe10::editor::rd {
 
 enum EventKind : uint8_t { Plain = 0, FlagSet = 1, Turn = 3, Location = 5, AfterAction = 7, UnitDefeat = 11 };
 
+// Commands of a Location event: maps_events.md 4.2.
+enum Command : uint16_t { Visit = 9, Seize = 13, Arrive = 42 };
+
 class Script {
     Bytes strings, code;
     struct Function { std::string name; uint8_t kind; std::vector<uint16_t> params; Bytes body; };

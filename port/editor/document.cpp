@@ -56,6 +56,8 @@ bool can_resize(const Chapter& c, int w, int h) {
         if (!fits(u.position)) return false;
     for (const auto& p : c.props)
         if (!fits(far_end(p))) return false;
+    for (const auto& p : c.places)
+        if (!fits(p.position)) return false;
     return true;
 }
 
@@ -112,7 +114,7 @@ bool fits(const Chapter& c, const Prop& prop, int except) {
         for (int x = prop.position.x; x <= to.x; ++x) {
             const int other = prop_at(c, {x, y});
             if (other >= 0 && other != except) return false;
-            if (closed(prop) && (occupant(c, {x, y}) >= 0 || (c.reach && same(c.reach->target, {x, y})))) return false;
+            if (closed(prop) && needed(c, {x, y})) return false;
         }
     return true;
 }
@@ -138,10 +140,12 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
         if (table == Table::Characters) {
             for (auto& u : c.units) rename(u.character);
             for (auto& e : c.events) rename(e.speaker);
+            for (auto& p : c.places) rename(p.speaker);
         } else if (table == Table::Terrain) {
             for (auto& row : c.map) for (auto& t : row) rename(t);
         } else if (table == Table::Items) {
             for (auto& u : c.units) for (auto& i : u.items) rename(i);
+            for (auto& p : c.places) rename(p.item);
         }
     }
 }

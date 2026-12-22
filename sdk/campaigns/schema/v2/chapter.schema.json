@@ -45,6 +45,23 @@
         }
       }
     },
+    "places": {
+      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit reads the text and gets the item.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "x", "y", "text"],
+        "properties": {
+          "kind": {"const": "visit"},
+          "x": {"$ref": "../common.schema.json#/definitions/natural"},
+          "y": {"$ref": "../common.schema.json#/definitions/natural"},
+          "speaker": {"$ref": "../common.schema.json#/definitions/id"},
+          "text": {"$ref": "../common.schema.json#/definitions/text"},
+          "item": {"$ref": "../common.schema.json#/definitions/id"}
+        }
+      }
+    },
     "units": {
       "description": "Initial placements. Each ID is local to this chapter. A player unit joins, is forced, or is a free place.",
       "type": "array",

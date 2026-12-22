@@ -670,6 +670,23 @@ static int run() {
     hit(612,395);
     CHECK(q.chapters[1].units.size() == 5 && q.chapters[1].units[4].deploy == "free" && tale.problem.empty());
     CHECK(back());
+    type(ImGuiKey_1);
+    hit(497,273); hit(1126,472); // a visit on an empty tile
+    auto places = [&]() -> auto& { return q.chapters[1].places; }; // each addition replaces the project
+    CHECK(places().size() == 1 && same(places()[0].position,{0,0}) && !places()[0].text.empty() && tale.problem.empty());
+    hit(1120,295); hit(1040,427); // Speaker: the Night Watch
+    hit(1120,357); hit(1040,489); // Gives: the lamp
+    CHECK(places()[0].speaker == "watch" && places()[0].item == "lamp" && tale.problem.empty() && tale.unplayable.empty());
+    hit(700,104); // Scene has the same panel for the selected tile
+    hit(1126,445); // Remove
+    CHECK(encode(q) == whole);
+    hit(1190,96); // and the button beside the title of the units
+    CHECK(places().size() == 1 && same(places()[0].position,{0,0}) && tale.problem.empty());
+    hit(780,104);
+    hit(1126,453); // Remove, in Layout
+    CHECK(encode(q) == whole);
+    for (int i = 0; i < 6; ++i) hit(908,32);
+    CHECK(encode(q) == whole && !tale.dirty());
     hit(211,96); // a new chapter: Nell cannot have died
     CHECK(q.chapters.size() == 3 && q.chapters[2].units[0].character == "nell" && tale.problem.empty());
     CHECK(back());

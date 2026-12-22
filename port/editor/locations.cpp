@@ -43,6 +43,9 @@ std::vector<Link> references(const Project& p, Table table, const string& id) {
             for (size_t i = 0; i < c.events.size(); ++i)
                 if (c.events[i].speaker == id)
                     links.push_back({label+"Line "+to_string(i+1),path+"events/"+to_string(i)});
+        for (size_t i = 0; i < c.places.size(); ++i)
+            if (table == Table::Items ? c.places[i].item == id : table == Table::Characters && c.places[i].speaker == id)
+                links.push_back({label+"Visit "+to_string(i+1),path+"places/"+to_string(i)});
     }
     return links;
 }
@@ -85,6 +88,10 @@ Location locate(const Project& p, const string& path) {
         Location loc{Location::Cell,i};
         if (field == "units" && n >= 0 && n < int(c.units.size())) {
             loc.tile = c.units[n].position;
+            return loc;
+        }
+        if (field == "places" && n >= 0 && n < int(c.places.size())) {
+            loc.tile = c.places[n].position;
             return loc;
         }
         if (field == "map") {

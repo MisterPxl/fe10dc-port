@@ -24,6 +24,16 @@ inline int occupant(const Chapter& c, Tile t) {
     return -1;
 }
 
+inline int place_at(const Chapter& c, Tile t) { // or -1
+    for (size_t i = 0; i < c.places.size(); ++i)
+        if (same(c.places[i].position, t)) return int(i);
+    return -1;
+}
+// Whether somebody must be able to stand here: a unit, the goal or a place.
+inline bool needed(const Chapter& c, Tile t) {
+    return occupant(c, t) >= 0 || (c.reach && same(c.reach->target, t)) || place_at(c, t) >= 0;
+}
+
 template<class T>
 int find_id(const std::vector<T>& records, const string& id) {
     for (size_t i = 0; i < records.size(); ++i)
@@ -51,7 +61,7 @@ bool set_height(Chapter& c, Tile tile, int height);
 int height_at(const Chapter& c, int x, int y); // of a corner
 int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
 bool barred(const Chapter& c, Tile tile); // a piece of scenery stands here that keeps units on foot out
-// Whether a prop fits: on the map, clear of units, of the goal and of the others, except `except`.
+// Whether a prop fits: on the map, clear of units, of the goal, of places and of the others, except `except`.
 bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);
 void rename_refs(Project&, Table, const string& from, const string& to);
