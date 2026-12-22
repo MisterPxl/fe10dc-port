@@ -393,7 +393,7 @@ bool Studio::canvas(float height) {
         d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x5aa9ff,70));
         corners(from,cell,blue);
         const bool occupied = occupant(c,place.position) >= 0;
-        if (cell >= 14) icon(Icon::Bubble,center(place.position)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),IM_COL32_WHITE,
+        if (cell >= 14) icon(place.kind == "chest" ? Icon::Box : Icon::Bubble,center(place.position)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),IM_COL32_WHITE,
                              std::min(26.f,cell*(occupied ? .35f : .5f)));
     }
     for (size_t i=0; i<c.units.size(); ++i) {
@@ -425,7 +425,7 @@ bool Studio::canvas(float height) {
             }
             if (const int place = place_at(c,hover_tile); place >= 0) {
                 const auto& gift = c.places[place].item;
-                hint += "\nVisit"+(gift.empty() ? "" : "  ·  "+name_of(doc.project.items,gift));
+                hint += (c.places[place].kind == "chest" ? "\nChest" : "\nVisit")+(gift.empty() ? "" : "  ·  "+name_of(doc.project.items,gift));
             }
             SetTooltip("%s",hint.c_str());
         }

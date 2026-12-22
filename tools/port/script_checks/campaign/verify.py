@@ -139,7 +139,11 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
               for y in range(size[1])]
     # Scenery changes the rules under its footprint: one placement for each piece, after the ground.
     under = [i['rect'] for i in m.mapinst()[1:]] if flat else []
-    check(cid + ': scenery', len(under) == len(ch.get('props', [])))
+    chests = [(v['x'] + ox, v['y'] + oy) for v in ch.get('places', []) if v['kind'] == 'chest']
+    check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests))
+    if chests:
+        shown = [tuple(i['rect'][:2]) for i in m.mapinst() if i['model'] == 'trsr01']
+        check(cid + ': chests', all(shown.count(at) == 1 and grid[at[1]][at[0]] == '宝箱' for at in chests))
     for x0, y0, x1, y1 in under:
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
@@ -199,12 +203,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     good = len(found) == len(places) + ('x' in win)
     for i, v in enumerate(places):
         flag = 'place_%d' % i
-        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, 9, "%s"]' % (v['x'] + ox, v['y'] + oy, flag))]
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, 12 if v['kind'] == 'chest' else 9, flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
-            [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else [])
+            [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
+            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest')
     check(cid + ': places', good)
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
-                      for e in ch.get('events', []) + places)
+                      for e in ch.get('events', []) + [v for v in places if v['kind'] == 'visit'])
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
 

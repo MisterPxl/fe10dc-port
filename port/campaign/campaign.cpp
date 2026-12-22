@@ -441,12 +441,15 @@ struct Catalog {
         std::set<std::pair<int, int>> taken;
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
-            p.object({"kind", "x", "y", "text"}, {"speaker", "item"});
             auto& place = out.places.emplace_back();
-            place.kind = p["kind"].choice({"visit"});
+            place.kind = p["kind"].choice({"visit", "chest"});
+            const bool chest = place.kind == "chest";
+            if (chest) p.object({"kind", "x", "y", "item"});
+            else p.object({"kind", "x", "y", "text"}, {"speaker", "item"});
             place.position = position(p);
             if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
-            place.text = p["text"].text();
+            if (chest && occupied.count({place.position.x, place.position.y})) p.fail("a unit stands on the tile of the chest");
+            if (!chest) place.text = p["text"].text();
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
             if (p.value.find("item")) place.item = p["item"].ref(items, "item");
         });

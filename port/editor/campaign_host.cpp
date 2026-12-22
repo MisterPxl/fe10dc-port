@@ -19,6 +19,8 @@ extern "C" {
 void* fe10_alloc(size_t size, size_t align);          // memory the game can point to, never freed
 void* fn_80077064(const char* name);                  // the game's name registry
 void fn_80076D48(const char* name, void* data);       // adds a name; keeps the pointer to it
+void* fn_8010B228(char* id);                          // the record of an item
+extern void* (*fe10_item_original)(void* item);       // in fn_8010F4F0, which says what a key opens
 }
 
 namespace fe10::campaign::host {
@@ -34,6 +36,13 @@ struct Session {
 std::optional<Session> session;
 struct Effect { const char *name, *base; };
 std::vector<Effect> effects; // the item, and the item whose effect it has
+std::vector<Effect> keys;    // the same for keys, without the _UFX of the others
+
+void* original(void* item) {
+    for (const auto& key : keys)
+        if (item && item == fn_8010B228(const_cast<char*>(key.name))) return fn_8010B228(const_cast<char*>(key.base));
+    return item;
+}
 
 string load(const fs::path& folder, const string& files, Session& out) {
     string error;
@@ -177,16 +186,19 @@ void mount() {
 }
 
 void share_effects(const std::vector<std::pair<string, string>>& items) {
-    auto keep = [](const string& item) -> const char* {
-        const string name = item + "_UFX";
+    auto keep = [](const string& name) -> const char* {
         auto* text = static_cast<char*>(fe10_alloc(name.size() + 1, 4));
         if (text) std::memcpy(text, name.c_str(), name.size() + 1);
         return text;
     };
     for (const auto& [item, base] : items) {
-        const Effect effect{keep(item), keep(base)};
+        const Effect effect{keep(item + "_UFX"), keep(base + "_UFX")};
         if (effect.name && effect.base) effects.push_back(effect);
+        if (base != "IID_TREASUREKEY" && base != "IID_DOORKEY") continue;
+        const Effect key{keep(item), keep(base)};
+        if (key.name && key.base) keys.push_back(key);
     }
+    if (!keys.empty()) fe10_item_original = original;
 }
 
 // The game registers the effects of its own items after the title, and again later. Follow it.

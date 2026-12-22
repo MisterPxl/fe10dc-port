@@ -128,6 +128,16 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
             }
         out.props.push_back(put);
     }
+    for (auto& place : c.places) {
+        if (place.kind != "chest") continue;
+        const auto [x, y] = place.position;
+        const string spot = "The chest at " + std::to_string(x) + ", " + std::to_string(y);
+        if (!out.flat) return spot + " needs a map of our own. Choose a flat map in Chapter settings.";
+        if (needed(c, place.position)) return spot + " stands on a unit or the goal.";
+        if (!taken.insert({x, y}).second) return spot + " stands on another piece of scenery.";
+        out.terrain[size_t(y)*c.map.front().size() + size_t(x)].above = chest.terrain;
+        out.props.push_back({&chest, absolute(place.position), 0});
+    }
     return {};
 }
 
@@ -153,6 +163,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     if (!play && !map.places.empty()) { // the scene is a format 1 project, which has none: check their tiles here
         Plan tiles;
         if (auto why = lay(p, c, tiles); !why.empty()) return why;
+        for (auto& place : map.places) if (place.kind == "chest") map.props.push_back({chest.key, place.position});
         map.places.clear();
     }
     std::vector<const Unit*> army; // in the order they joined

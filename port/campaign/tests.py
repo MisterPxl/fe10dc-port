@@ -484,10 +484,14 @@ class Format2Tests(Project):
 
     def test_places(self):
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
+        chest = {"kind": "chest", "x": 0, "y": 0, "item": "lamp"}
         original = self.read(MAP)
         for places, problem in (
                 ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
-                ([dict(visit, kind="chest")], "#/places/0/kind: expected one of visit"),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest"),
+                ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
+                ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
+                ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
                 ([dict(visit, x=5)], "#/places/0/x: outside map width"),
                 ([visit, visit], "#/places/1: tile already used"),
                 ([dict(visit, x=4, y=1)], "#/places/0: tile already used by the objective"),
@@ -634,13 +638,16 @@ class Format2Tests(Project):
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
         obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
-                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"}]
+                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"},
+                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}]
         self.write(MAP, obj)
         self.check(target=True)
         self.assertTrue(match(self.root, folder / "v2", MAP))
-        obj["places"][0]["kind"] = "chest"
-        self.write(MAP, obj)
-        self.assertFalse(match(self.root, folder / "v2", MAP))
+        for i, kind in ((0, "chest"), (2, "visit"), (2, "door")):
+            wrong = json.loads(json.dumps(obj))
+            wrong["places"][i]["kind"] = kind
+            self.write(MAP, wrong)
+            self.assertFalse(match(self.root, folder / "v2", MAP))
         shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
         for path, value in (("units/0/turn", 2), ("units/2/turn", 1), ("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
                             ("units/0/side", "enemy"), ("units/0/ai", "wait"), ("units/2/ai", "flee"), ("events/0/if", "Late")):

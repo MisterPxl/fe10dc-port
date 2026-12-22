@@ -73,6 +73,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 [Record](EDITOR_PLAN.md#units-that-arrive-macos-arm64-rfee01-rev-0-2026-12-22).
 **Visits, done** (2026-12-22): `places` gives a tile a text and an item, once, checked in the game and with F5.
 [Record](EDITOR_PLAN.md#visits-macos-arm64-rfee01-rev-0-2026-12-22).
+**Docked panels merged** (2026-12-22, from `feature/editor-docks`): Outliner, Details, Asset browser, Project checks, and documents in tabs. [Record](EDITOR_PLAN.md#docked-panels-macos-arm64-rfee01-rev-0-2026-12-22).
+**Chests, done** (2026-12-22): `places` of kind `chest`, opened with a copied key or by a copy of Sothe or Heather, checked in the game. [Record](EDITOR_PLAN.md#chests-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session
 
@@ -87,13 +89,12 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 This also covers what no test has: the system's save dialog, a drop with the mouse, a save resumed from the launcher. An installed campaign shows in
 `campaigns/` of the user folder: check it before writing that the game was played.
 
-**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: the AI choice, the reinforcements by turn and the visits are done; next chests, then doors;
-then objectives and events. This is what the first chapter of another game needs (step 6). Add a field to the
-format only with its game effect tested. First piece: a chest, as a new `kind` of `places` (command 12, `TBoxOpen`, then `MindGetItem`). Who may open is now read from the code
-([maps_events.md](../formats/maps_events.md#42-trigger-kinds)): the unit stands next to the tile, with `SID_KEYFREE` or the disc's own key. To settle first: a campaign's key is a copy
-(`IID_xxx`) and the game only knows `IID_TREASUREKEY` and `IID_DOORKEY` themselves; `SID_KEYFREE` in `skills` needs no key, so try it first. Then the model: `TBoxOpen` needs a chest on the map
-(which scenery model of the disc, and what it looks for), and `DoorOpen` a door. Still open in item 2: player units that arrive later.
-To try by hand when the user wants: change values in **Database**, a **Behaviour** or a **Turn of arrival**, or **Add a visit** on an empty tile, then **F5**.
+**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: the AI choice, the reinforcements by turn, the visits and the chests are done; next doors, then player units that
+arrive later; then objectives and events. This is what the first chapter of another game needs (step 6). Add a field to the format only with its game effect tested. A door is a new `kind` of
+`places`, with command 11 and `DoorOpen`. Keys already work: a copy of `IID_DOORKEY` counts as the disc's own, from the code. To settle first: which model (each map of the disc has its own, `gate_day01` and
+`door_beg01` are the plain ones), and what keeps units out while it is closed: its terrain is open on foot, and `props.cpp` clears the flags 0x1000 and 0x1000000 of every model
+([maps_events.md](../formats/maps_events.md#42-trigger-kinds)). The check `chests/` can be copied for it.
+To try by hand when the user wants: change values in **Database**, a **Behaviour** or a **Turn of arrival**, or **Add a visit** or **Add a chest** on an empty tile, then **F5**. The merged panels were not tried by hand with visits and chests.
 
 **The asset browser is merged** (2026-12-22): cards with pictures for units and scenery, and any model of the disc as scenery. Its plan and what is left:
 [ASSET_BROWSER_PLAN.md](ASSET_BROWSER_PLAN.md). The catalogue of the disc is the member `Studio::catalog`.
@@ -108,7 +109,7 @@ To try by hand when the user wants: change values in **Database**, a **Behaviour
 - Null-page reads in `fn_80018888` with some units (emulated as 0, no crash): which unit causes them is not known.
 - When Windows is available: `--ford`, `--reload`, `--tale`, `--fall`, `--fresh`, and a chapter built by hand; then mark M4.2d done in ROADMAP.md and PHASE4_NEXT.md.
 
-**Checks to run after a change in the editor** (all passed on 2026-12-22 with the visits). Build every target first: an old test binary has given a false pass.
+**Checks to run after a change in the editor** (all passed on 2026-12-22 with the chests). Build every target first: an old test binary has given a false pass.
 
 ```bash
 export PATH=$PWD/build/ui-tools/bin:$PATH
@@ -121,7 +122,8 @@ FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 35 PASS, 15 s: the values of the Database
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 50 PASS, 16 s: the `ai` of units
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/arrivals/check.sh NEW_FOLDER   # 65 PASS, 25 s: the `turn` of units
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 35 PASS, 30 s: the `places` of a chapter
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 35 PASS, 30 s: the visits of a chapter
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/chests/check.sh NEW_FOLDER     # 41 PASS, 20 s: its chests
 ```
 
 Each `check.sh` looks for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give it a FOLDER with links to the three.
@@ -129,6 +131,8 @@ Under AddressSanitizer: `build/editor-asan` (ninja, then ctest; build `fe10_camp
 
 **Traps met on the last parts**
 
+- A new global in a file of `src/game` needs a value (`= 0`) and `FE10_PROTO`: the host link takes one without a value for a missing symbol and puts a stub in its place.
+- A copied person needs a class with a battle model of its own: `PID_HEATHER` works with `JID_ROGUE_F`, not with `JID_BLADE`. `fe10_campaign_pack` says so.
 - The Scene gives the host a project of **format 1**. A new field of a format 2 chapter must be left out in `rd::stage(..., play = false)`, or the scene does not start. Only the engine tests see it.
 - A bot profile that has played once has a save: New Game asks more, and `NEWGAME` then goes wrong. Use a new `FE10_USER_DIR` for each run.
 - The bot's `phase 1` misses an enemy phase of less than 400 frames and then waits 20,000. `arrivals/bot.txt` uses `phase 9 2200`: it ends the turn and waits that long.

@@ -77,10 +77,11 @@ int main() {
         auto calm = *next;
         calm.chapters[0].units[2].ai = "hold";
         calm.chapters[0].units[2].turn = 3;
-        calm.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}};
+        calm.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}, {"chest", {2, 0}, {}, {}, "lamp"}};
         const auto text = fe10::campaign::encode(calm);
         CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"visit\", \"x\": 1, \"y\": 0, \"speaker\": \"watch\", \"text\": \"Go.\", \"item\": \"lamp\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"chest\", \"x\": 2, \"y\": 0, \"item\": \"lamp\"}") != std::string::npos);
         CHECK(fe10::campaign::encode(*next).at("chapters/crossing.json").find("\"ai\"") == std::string::npos);
     }
     const auto& hill = next->chapters[1];

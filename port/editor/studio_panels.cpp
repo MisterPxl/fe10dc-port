@@ -206,7 +206,7 @@ void Studio::map_properties() {
         }
     } else {
         if (button("place","Place a unit",Icon::Place,-1)) change_tool(Tool::Place);
-        if (add_visit()) return;
+        if (add_place()) return;
     }
     if (button("edit tiles","Edit terrain list",Icon::Terrain,-1,Look::Flat)) {
         database(Table::Terrain);
@@ -329,12 +329,23 @@ void Studio::arrival(Unit& unit, bool locked) {
          "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
 }
 
-bool Studio::add_visit() {
+bool Studio::add_place() {
     const auto& c = doc.current();
-    if (!doc.army() || !inside(c,selected) || place_at(c,selected) >= 0 || (c.reach && same(c.reach->target,selected)) ||
-        !button("visit","Add a visit",Icon::Bubble,-1,Look::Normal,"A player unit on this tile can choose Visit, once")) return false;
+    if (!doc.army() || !inside(c,selected) || place_at(c,selected) >= 0 || (c.reach && same(c.reach->target,selected))) return false;
+    Place place{{},selected,{},{},{}};
+    if (button("visit","Add a visit",Icon::Bubble,-1,Look::Normal,"A player unit on this tile can choose Visit, once")) {
+        place.kind = "visit";
+        place.text = "Nobody answers.";
+    }
+    const bool room = c.radiant && c.radiant->map == rd::flat_scene && prop_at(c,selected) < 0 && occupant(c,selected) < 0;
+    if (room && !doc.project.items.empty() &&
+        button("chest","Add a chest",Icon::Box,-1,Look::Normal,"A player unit next to this tile can open it, once, with a key")) {
+        place.kind = "chest";
+        place.item = doc.project.items.front().id;
+    }
+    if (place.kind.empty()) return false;
     auto next = doc.project;
-    next.chapters[doc.chapter].places.push_back({"visit",selected,{},"Nobody answers.",{}});
+    next.chapters[doc.chapter].places.push_back(std::move(place));
     commit(std::move(next));
     return true;
 }
@@ -343,16 +354,23 @@ void Studio::place_properties(int index) {
     auto& p = doc.project;
     auto& places = doc.current().places;
     auto& place = places[index];
-    if (!category("Visit")) return;
-    edit("Text",place.text,90);
+    const bool chest = place.kind == "chest";
+    if (!category(chest ? "Chest" : "Visit")) return;
     auto with = [](const char* none, std::vector<Record> all) {
         all.insert(all.begin(),{"",none});
         return all;
     };
-    reference("Speaker",place.speaker,with("No name",records(p.characters)));
-    reference("Gives",place.item,with("Nothing",records(p.items)));
-    wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
-    if (button("remove visit","Remove the visit",Icon::Bin,-1,Look::Delete)) {
+    if (chest) {
+        reference("Holds",place.item,records(p.items));
+        wrap("A player unit next to it can open it, once: with a key (an item that copies the disc's Chest Key), or without one if "
+             "its character copies Sothe or Heather. A full pack asks what to drop.",faint);
+    } else {
+        edit("Text",place.text,90);
+        reference("Speaker",place.speaker,with("No name",records(p.characters)));
+        reference("Gives",place.item,with("Nothing",records(p.items)));
+        wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
+    }
+    if (button("remove place",chest ? "Remove the chest" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         places.erase(places.begin()+index);
     }

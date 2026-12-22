@@ -160,7 +160,7 @@ private:
     void behaviour(Unit& unit);
     void arrival(Unit& unit, bool locked);
     void place_properties(int index);
-    bool add_visit(); // the button, where a visit can be. True after a change, which moves every record
+    bool add_place(); // the buttons, where a visit or a chest can be. True after a change, which moves every record
     void take_disc(); // a new disc, and what the gallery has read of it
     void unit_palette();
     void scenery_palette();

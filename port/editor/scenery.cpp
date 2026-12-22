@@ -159,6 +159,7 @@ std::map<string, const Scenery*>& by_key() {
 
 const Scenery* scenery(const string& key) {
     for (auto& s : sceneries) if (key == s.key) return &s;
+    if (key == chest.key) return &chest;
     const auto found = by_key().find(key);
     return found == by_key().end() ? nullptr : found->second;
 }
@@ -182,7 +183,7 @@ string read_pieces(const Disc& disc, std::vector<Piece>& out) {
 
 void learn(const std::vector<Piece>& pieces) {
     for (auto& p : pieces) {
-        if (!p.why.empty() || p.key.find('/') == string::npos || by_key().count(p.key)) continue;
+        if (!p.why.empty() || p.key.find('/') == string::npos || scenery(p.key)) continue;
         auto& k = known().emplace_back(Known{p, {}});
         k.kind = {k.piece.key.c_str(), k.piece.label.c_str(), k.piece.map.c_str(), k.piece.model.c_str(), p.width, p.depth,
                   k.piece.terrain.c_str(), p.top, p.deck, p.rise};

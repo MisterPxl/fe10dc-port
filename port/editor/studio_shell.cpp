@@ -357,7 +357,8 @@ void Studio::outliner() {
             }
         }
         for (size_t k = 0; k < c.places.size(); ++k)
-            if (hit("Visit") && line_of(key+"/place/"+to_string(k),1,Icon::Bubble,blue,"Visit",coord(c.places[k].position),
+            if (const bool chest = c.places[k].kind == "chest"; hit(chest ? "Chest" : "Visit") &&
+                line_of(key+"/place/"+to_string(k),1,chest ? Icon::Box : Icon::Bubble,blue,chest ? "Chest" : "Visit",coord(c.places[k].position),
                         here && on_map && tool == Tool::Select && same(selected,c.places[k].position)).clicked) {
                 chapter = i; tile = c.places[k].position; with = Tool::Select;
             }

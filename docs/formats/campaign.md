@@ -285,24 +285,38 @@ Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/
 
 ### Places
 
-`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. The only `kind` so far is `visit`: a unit that ends its move
-there has **Visit** in its menu, reads the text and gets the item.
+`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. With the `kind` `visit`, a unit that ends its move
+there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
 
 ```json
-"places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"}]
+"places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
+           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}]
 ```
+
+A visit:
 
 - `text` is needed. `speaker` is a character, whose name comes before the text; without it the text stands alone. `item` may be absent.
 - Choosing **Visit** ends the action of the unit. Choosing **Wait** leaves the visit for later.
 - With a full pack the game asks what to drop.
 - Any player unit can visit. The other sides never do, and nobody can destroy the place.
-- Two places cannot share a tile, nor can a place have the tile of the objective. A unit may start on one. Somebody on foot must be able to stand there: no deep water,
-  cliff or closed scenery.
+- A unit may start on one. Somebody on foot must be able to stand there: no deep water, cliff or closed scenery.
 - Nothing marks the tile in the game: put a piece of scenery beside it, a house for example.
+
+A chest:
+
+- `item` is needed. There is no `text` or `speaker`.
+- A unit opens it with an item whose `base` is `IID_TREASUREKEY`; one use of the key is spent. A character whose `base` is `PID_SOTHE` or `PID_HEATHER` needs no key, because the copy
+  keeps the hidden skill `SID_KEYFREE`. That skill cannot be named in `skills`. A key with the base `IID_DOORKEY` opens no chest.
+- The builder puts the disc's chest on the tile, and closes the tile. It opens in the game and stays open. No unit and no scenery can be there, and the map must be a flat one.
+- The project may have a chest that nobody can open, or that nobody can reach: the checker does not look at it.
+
+Both:
+
+- Two places cannot share a tile, nor can a place have the tile of the objective.
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
-The first three points were seen in the running game (2026-12-22, macOS ARM64, Rev 0). The others come from the code and the checker:
-`tools/port/script_checks/places/check.sh NEW_FOLDER`.
+The first three points of a visit, and who opens a chest and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
+`tools/port/script_checks/places/check.sh NEW_FOLDER` and `chests/check.sh`. The others come from the code and the checker.
 
 ### Target limits
 

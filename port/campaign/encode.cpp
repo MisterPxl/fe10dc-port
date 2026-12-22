@@ -109,7 +109,7 @@ string chapter(const Chapter& c) {
            }) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
-                      ", \"text\": " + quote(p.text) + optional("item", p.item) + "}";
+                      optional("text", p.text) + optional("item", p.item) + "}";
            })) + "\n}\n";
 }
 } // namespace

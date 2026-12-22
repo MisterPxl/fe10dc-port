@@ -264,7 +264,7 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, bool elsewhere) {
     }
     for (auto& place : c.places) {
         mark(place.position,blue,rgb(0x5aa9ff,60));
-        if (occupant(c,place.position) < 0 && quad(place.position,at)) icon(Icon::Bubble,(at[0]+at[3])*.5f,IM_COL32_WHITE);
+        if (place.kind == "visit" && occupant(c,place.position) < 0 && quad(place.position,at)) icon(Icon::Bubble,(at[0]+at[3])*.5f,IM_COL32_WHITE);
     }
     if (tool == Tool::Select) mark(selected,IM_COL32_WHITE,0,2);
     if (tool == Tool::Scenery) {

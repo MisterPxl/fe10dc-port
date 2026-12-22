@@ -86,6 +86,8 @@ inline constexpr Scenery sceneries[]{
     {"cart", "Cart", "bmap0101", "cart01", 1, 1, "\x8f\xac\x95\xa8", 45},
     {"wagon", "Covered wagon", "bmap0101", "cbwg02", 1, 1, "\x94\x6e\x8e\xd4", 110},                  // 馬車
 };
+// The model of a chest that opens. The game finds it by its flags, on the tile of the event.
+inline constexpr Scenery chest{"bmap0000/trsr01", "Treasure chest", "bmap0000", "trsr01", 1, 1, "\x95\xf3\x94\xa0", 48}; // 宝箱
 const Scenery* scenery(const string& key); // or nullptr
 
 // The terrain that a piece puts in place of the painted one, or "" when that stays.

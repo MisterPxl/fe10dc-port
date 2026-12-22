@@ -417,6 +417,20 @@ static int check_army(const fs::path& copy) {
     CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].places.empty() && find_id(shown.items, "salve") < 0);
     CHECK(rd::stage(p, 0, shown, from, true).empty() && find_id(shown.items, "salve") >= 0 && find_id(shown.characters, "guard") >= 0);
     CHECK(needed(p.chapters[0], {1, 0}) && !needed(p.chapters[0], {1, 1}) && !fits(p.chapters[0], {"well", {1, 0}}));
+    // A chest closes its tile and takes no scenery. The Scene shows its model.
+    p.chapters[0].places[0] = {"chest", {1, 0}, {}, {}, "salve"};
+    CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty());
+    CHECK(!needed(p.chapters[0], {1, 0}) && barred(p.chapters[0], {1, 0}) && !fits(p.chapters[0], {"tree", {1, 0}, 0, false}));
+    CHECK(!move_unit(p.chapters[0], 1, {1, 0}));
+    CHECK(references(p, Table::Items, "salve").back().label.find("Chest 1") != string::npos);
+    CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].places.empty() && shown.chapters[0].props.back().model == rd::chest.key);
+    CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].places.size() == 1 && find_id(shown.items, "salve") >= 0);
+    rd::Plan plan;
+    CHECK(rd::lay(p, p.chapters[0], plan).empty() && plan.props.back().kind == &rd::chest);
+    p.chapters[0].props.push_back({"tree", {1, 0}});
+    CHECK(scene_problem(p, 0).find("chest at 1, 0") != string::npos);
+    p.chapters[0].props.pop_back();
+    p.chapters[0].places[0] = {"visit", {1, 0}, "guard", "Go.", "salve"};
     p.terrain[0].radiant = "deep"; // the bank
     p.chapters[0].units[2].position = {3, 1};
     p.chapters[0].units[1].position = {1, 1};

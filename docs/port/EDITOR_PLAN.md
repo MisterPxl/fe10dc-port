@@ -370,6 +370,21 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Chests, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Fourth part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `chest`. The builder writes a location event with command 12 and puts the
+disc's model `trsr01` on the tile, [as the disc does](../formats/maps_events.md#42-trigger-kinds).
+
+- **Keys of a campaign:** the game compares an item with the two key records of the disc, so a copy opened nothing. `fn_8010F4F0` now asks the host which record a copy stands for. `ppcheck`: identical.
+- **In the game:** `tools/port/script_checks/chests/check.sh`, 8 checks in the game and 41 lines in all: a copied key opens and is spent, a copy of Heather opens without one, a door key and empty hands do not,
+  a chest opens once. The closed and open chest were seen in pictures.
+- **In the files:** `verify.py` compares the event, flag, item, model and terrain of each chest.
+- **In Campaign Studio:** `fe10_editor_ui` adds a chest, chooses its item, drags a unit onto it (refused), removes it and undoes. `fe10_editor_engine_tests --arrive` shows one in the Scene and with F5.
+  Opening one with F5 was not played.
+- The other `check.sh` of the handoff's list, the campaign and editor suites, and all 16 modes of `fe10_editor_engine_tests` pass. Core and format suites and
+  the builder pass with AddressSanitizer.
+- Not run: Windows, Rev 1, a Battle Save after a chest, a chest with a full pack, an enemy that could open one.
+
 ### Visits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Third part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `visit` in format 2. The list has a `kind` so that chests and doors can join it.

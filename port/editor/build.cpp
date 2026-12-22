@@ -141,14 +141,16 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
     }
 
-    // As the disc's villages do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
+    // As the disc's villages and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
     for (size_t i = 0; i < c.places.size(); ++i) {
         const auto& place = c.places[i];
-        speak(place_flag(i));
+        const bool chest = place.kind == "chest";
+        const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
+        if (chest) s.call("TBoxOpen", x, y);
+        else speak(place_flag(i));
         s.call("set", place_flag(i));
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
-        s.finish("", Location, {uint16_t(place.position.x + c.radiant->origin.x), uint16_t(place.position.y + c.radiant->origin.y),
-                                Visit, uint16_t(s.text(place_flag(i)))});
+        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : Visit), uint16_t(s.text(place_flag(i)))});
     }
 
     if (c.reach) {
@@ -359,7 +361,7 @@ string build(const Project& p, const Disc& disc, Built& out, int alone) {
         Messages dialogue;
         Cues cues;
         auto said = c.events;
-        for (size_t i = 0; i < c.places.size(); ++i) said.push_back({place_flag(i), c.places[i].speaker, c.places[i].text});
+        for (size_t i = 0; i < c.places.size(); ++i) if (c.places[i].kind == "visit") said.push_back({place_flag(i), c.places[i].speaker, c.places[i].text});
         for (auto& e : said) {
             auto text = (e.speaker.empty() ? "" : p.characters[size_t(find_id(p.characters, e.speaker))].name + ": ") + e.text;
             if (text.size() > 4096 || !plain(text, true))

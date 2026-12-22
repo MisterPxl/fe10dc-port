@@ -46,20 +46,35 @@
       }
     },
     "places": {
-      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit reads the text and gets the item.",
+      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item.",
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["kind", "x", "y", "text"],
-        "properties": {
-          "kind": {"const": "visit"},
-          "x": {"$ref": "../common.schema.json#/definitions/natural"},
-          "y": {"$ref": "../common.schema.json#/definitions/natural"},
-          "speaker": {"$ref": "../common.schema.json#/definitions/id"},
-          "text": {"$ref": "../common.schema.json#/definitions/text"},
-          "item": {"$ref": "../common.schema.json#/definitions/id"}
-        }
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "text"],
+            "properties": {
+              "kind": {"const": "visit"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "speaker": {"$ref": "../common.schema.json#/definitions/id"},
+              "text": {"$ref": "../common.schema.json#/definitions/text"},
+              "item": {"$ref": "../common.schema.json#/definitions/id"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "item"],
+            "properties": {
+              "kind": {"const": "chest"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "item": {"$ref": "../common.schema.json#/definitions/id"}
+            }
+          }
+        ]
       }
     },
     "units": {

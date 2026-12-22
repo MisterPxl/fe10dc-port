@@ -720,14 +720,24 @@ static int run() {
     CHECK(places()[0].speaker == "watch" && places()[0].item == "lamp" && tale.problem.empty() && tale.unplayable.empty());
     square({1,0}); hit("tree/chapter/beacon/place/0"); // the outliner selects its tile
     hit("scene"); // the same panel for the selected tile
-    hit("remove visit");
+    hit("remove place");
     CHECK(encode(q) == whole);
     hit("visit");
     CHECK(places().size() == 1 && same(places()[0].position,{0,0}) && tale.problem.empty());
     hit("map");
-    hit("remove visit");
+    hit("remove place");
     CHECK(encode(q) == whole);
     for (int i = 0; i < 6; ++i) hit("undo");
+    CHECK(encode(q) == whole && !tale.dirty());
+    square({0,0}); hit("chest"); // no unit can go on it
+    pick("Holds","lamp");
+    CHECK(places().size() == 1 && places()[0].kind == "chest" && places()[0].item == "lamp" && tale.problem.empty() && tale.unplayable.empty());
+    writer.sweep(writer.cell(q.chapters[1].units[3].position.x,q.chapters[1].units[3].position.y),writer.cell(0,0));
+    CHECK(occupant(q.chapters[1],{0,0}) < 0);
+    square({0,0});
+    hit("remove place");
+    CHECK(encode(q) == whole);
+    while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     hit("add chapter"); // Nell cannot have died
     CHECK(q.chapters.size() == 3 && q.chapters[2].units[0].character == "nell" && tale.problem.empty());
