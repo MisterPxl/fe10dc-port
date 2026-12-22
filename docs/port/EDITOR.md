@@ -126,6 +126,10 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 - **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
 - **Database.** **Record of the disc to copy** is the `base` of a character, class or item: type it or choose it from your disc.
+  Below it are the values that a record can change in its copy: level, statistics, growths, weapon ranks and skills of a character; caps, highest
+  ranks and skills of a class; might, hit, critical, weight and rank of a weapon. A grey number is that of the copy. Type over it to
+  change it, clear the field or use **As the copy** to go back. Without a disc folder the grey text says only `copy`.
+  The scene does not use these values: play with **F5** to see them.
 - A new chapter is led by a member who cannot have died before. A copied chapter forces those who joined in the original.
 - A change that breaks a rule of the format is refused with the reader's message. Moving, removing or reordering
   chapters and units can still leave a broken project: the footer says where, **Save** refuses it, and each repair is one step.

@@ -4,6 +4,7 @@
 #include "../mods/service_util.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string_view>
@@ -229,30 +230,71 @@ struct Catalog {
     int format = 1;
     Ids army, flags, joined, mortal;
 
+    // The fields that change something in the copied record. Which ones exist is up to the caller.
+    static void values(Field record, Values& out) {
+        auto numbers = [&](const char* name, Keys known, std::map<std::string, int>& to) {
+            if (!record.value.find(name)) return;
+            auto group = record[name];
+            group.object({}, known);
+            for (auto key : known)
+                if (group.value.find(key)) to[std::string(key)] = group[std::string(key).c_str()].number();
+        };
+        const Keys grown(stat_names, stat_names + grown_stats), ranks(std::begin(weapon_ranks), std::end(weapon_ranks));
+        if (record.value.find("level")) out.level = record["level"].number(1);
+        numbers("stats", Keys(stat_names + 1, std::end(stat_names)), out.stats);
+        numbers("growths", grown, out.growths);
+        numbers("caps", grown, out.caps);
+        if (record.value.find("ranks")) {
+            auto group = record["ranks"];
+            const Keys types(std::begin(weapon_types), std::end(weapon_types));
+            group.object({}, types);
+            if (group.value.object.empty()) group.fail("expected at least one weapon type");
+            for (auto type : types)
+                if (group.value.find(type)) out.ranks[std::string(type)] = group[std::string(type).c_str()].choice(ranks);
+        }
+        if (record.value.find("skills")) {
+            out.skills.emplace();
+            Ids seen;
+            record["skills"].each([&](Field skill) {
+                out.skills->push_back(skill.disc("SID_"));
+                if (!seen.insert(out.skills->back()).second) skill.fail("duplicate skill");
+            });
+        }
+        for (auto name : weapon_numbers)
+            if (record.value.find(name)) out.weapon[name] = record[name].number();
+        if (record.value.find("rank")) out.rank = record["rank"].choice(ranks);
+    }
+
     void database(Field db, Project& project) {
         db.object({"classes", "characters", "items", "terrain"});
         const bool v2 = project.format == 2;
-        const Keys source = v2 ? Keys{"base"} : Keys{"radiant", "base"};
+        auto fields = [&](Keys own, const Keys& old) { // optional ones, by format
+            own.push_back("base");
+            return v2 ? own : old;
+        };
         auto base = [&](Field record, const char* prefix, std::string& out) {
             if (record.value.find("base")) out = record["base"].disc(prefix);
         };
         db["classes"].each([&](Field c) {
-            c.object({"id", "name", "move"}, source);
+            c.object({"id", "name", "move"}, fields({"caps", "ranks", "skills"}, {"radiant", "base"}));
             project.classes.push_back({{c["id"].define(classes), c["name"].text()}, c["move"].number()});
             if (c.value.find("radiant")) project.classes.back().radiant = c["radiant"].id();
             base(c, "JID_", project.classes.back().base);
+            values(c, project.classes.back().own);
         });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"}, {"base"});
+            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills"}, {"base"}));
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);
+            values(c, project.characters.back().own);
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, source);
+            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank"}, {"radiant", "base"}));
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
             base(i, "IID_", project.items.back().base);
+            values(i, project.items.back().own);
         });
         db["terrain"].each([&](Field t) {
             t.object({"id", "name"}, {"radiant"});

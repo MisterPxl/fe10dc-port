@@ -2,6 +2,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,20 +12,43 @@ namespace fe10::campaign {
 struct Record {
     std::string id, name;
 };
+
+// Names in a project, in the order of the game's own tables.
+inline constexpr const char* stat_names[]{"hp", "str", "mag", "skl", "spd", "lck", "def", "res", "con"};
+inline constexpr size_t grown_stats = 8; // con neither grows nor has a cap
+inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "knife", "strike",
+                                            "fire", "thunder", "wind", "light", "dark", "staff"};
+inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
+inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
+
+// Format 2: what a new record changes in the record of the disc it copies. What is absent stays as it is there.
+struct Values {
+    int level = 0;                                  // character, 0 when absent
+    std::map<std::string, int> stats{};             // character, when the campaign starts. HP has its own field
+    std::map<std::string, int> growths{};           // character, in percent
+    std::map<std::string, int> caps{};              // class
+    std::map<std::string, std::string> ranks{};     // by weapon type: a character's own, or the highest of a class
+    std::optional<std::vector<std::string>> skills{}; // SID_*, those a player sees. Character and class
+    std::map<std::string, int> weapon{};            // item
+    std::string rank{};                             // item
+};
 struct Class : Record {
     int move;
     std::string radiant{}; // Optional projection preset, never a game pointer. Format 1
     std::string base{};    // Disc record to copy, JID_*. Format 2
+    Values own{};
 };
 struct Character : Record {
     std::string class_id;
     int hp;
     std::string base{}; // PID_*. Format 2
+    Values own{};
 };
 struct Item : Record {
     int uses;
     std::string radiant{};
     std::string base{}; // IID_*. Format 2
+    Values own{};
 };
 struct Terrain : Record {
     std::string radiant{};

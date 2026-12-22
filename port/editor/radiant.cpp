@@ -168,8 +168,15 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         const auto& role = p.classes[size_t(job)];
         if (who.base.empty()) return who.name + needs;
         if (role.base.empty()) return role.name + needs;
-        if (find_id(out.characters, who.id) < 0) out.characters.push_back(who);
-        if (find_id(out.classes, role.id) < 0) out.classes.push_back(role);
+        // The scene has no fight, so it does not need the numbers of the records.
+        if (find_id(out.characters, who.id) < 0) {
+            out.characters.push_back(who);
+            if (!play) out.characters.back().own = {};
+        }
+        if (find_id(out.classes, role.id) < 0) {
+            out.classes.push_back(role);
+            if (!play) out.classes.back().own = {};
+        }
         return {};
     };
     for (size_t i = 0; i < c.units.size(); ++i) {
@@ -190,7 +197,10 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             const int item = find_id(p.items, id);
             if (item < 0 || p.items[size_t(item)].base.empty())
                 return (item < 0 ? id : p.items[size_t(item)].name) + needs;
-            if (find_id(out.items, id) < 0) out.items.push_back(p.items[size_t(item)]);
+            if (find_id(out.items, id) < 0) {
+                out.items.push_back(p.items[size_t(item)]);
+                if (!play) out.items.back().own = {};
+            }
         }
         if (map.lose_if_lost.empty() && u.side == "player") map.lose_if_lost = u.id;
         if (play && u.side == "player") out.army.push_back(u.character);

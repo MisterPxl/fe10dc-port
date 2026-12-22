@@ -200,7 +200,7 @@ Statue Frag Con. Ragnell gives Def+5.
 | 0x18 | ptr | IID of the skill's item (scroll/icon) | guessed |
 | 0x1c | u8 | skill index (equals the record index) | verified |
 | 0x1d | u8 | category? (1 normal, 2 Astra/Adept/Cure, 3 internal: HERO/FEMALE/HIGHER, Tempest/Serenity) | guessed |
-| 0x1e | u8 | capacity cost | guessed |
+| 0x1e | u8 | capacity cost. Category 3 with cost 0 marks the skills that players never see (`SID_FLY`, `SID_HIGHER`, ...) | guessed |
 | 0x1f | u8 | icon index (increases with record index) | guessed |
 | 0x20 | u8 | entry count of list A | verified (structure) |
 | 0x21 | u8 | entry count of list B | verified (structure) |
@@ -349,6 +349,20 @@ field unchanged. In the game (2026-12-19, port on Windows x64, Rev 1,
 `tools/port/script_checks/formats/check.sh`): a patched `FE10Data.cms` gave the new item and
 character numbers. Patched growth and shop files were not run.
 
+## From records to a unit
+
+Read in the code of `fn_8011D580` (makes a unit) and checked in the running game with changed copies (2026-12-22, macOS ARM64, Rev 0,
+`tools/port/script_checks/values/check.sh`), except where noted:
+
+- **Level**: the higher of the person's level and the one in the `dispos` record.
+- **Statistics**: class base plus person modifier plus level-ups, kept between 0 and the class cap each time they are read (`fn_80122460.cpp`). Luck of the class counts as 0. Con has no cap.
+- **Weapon ranks**: the base ranks of the class; a rank of the person replaces that of its type; then the class's highest rank limits both
+  (`fn_8012C0A8`). A unit placed with a weapon above its rank gets the rank of that weapon (`fn_8011FC88`).
+- **Rank strings** have 12 characters: sword, lance, axe, bow, knife, strike (`blow`), fire (`flame`), thunder, wind, light, dark, staff
+  (`rod`). `-` is none, `*` is SS.
+- **Skills**: those of the person and the class in one list of 18 places. `SlotAdd` writes through a null pointer when it is full (from the code only).
+- **Level-up**: a statistic at its cap is not rolled. A growth of 100 always gave the point, one of 0 never did.
+
 ## Adding records
 
 The person, job and item tables can grow **at their end**. `fe10data.append(b, "person", [("PID_NEW",
@@ -377,7 +391,8 @@ and, four chapters later, from a save in the base, and was on the map of 1-4. Th
   holds for the disc's items 256 to 296 (the skill scrolls and a few more). A chest names its item by its ID string and is not affected, from the code only.
 - **Supports.** Without a `RelianceData` record a character has none, and the support menu shows it in
   grey. A support record that belongs to an unknown person would crash at boot (`fn_801198C8` does not check), from the code only.
-- Not run: a level-up, a class change, a new laguz class, the AI using a new item (it passes the item's number as a byte
+- A level-up works, with the growths and caps of the new records (2026-12-22, macOS ARM64, Rev 0, `script_checks/values`).
+- Not run: a class change, a new laguz class, the AI using a new item (it passes the item's number as a byte
   in `fn_80155090`, not traced), the forge, the shops, the epilogue.
 
 ## Open questions

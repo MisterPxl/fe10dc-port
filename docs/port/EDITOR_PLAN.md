@@ -370,6 +370,22 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Values of the Database, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 5, item 1 of [PHASE4_NEXT.md](PHASE4_NEXT.md). Format 2 has [optional fields](../formats/campaign.md#database-1) for the level, statistics, growths, weapon ranks and
+skills of a character, the caps, highest ranks and skills of a class, and the might, hit, critical, weight and rank of a weapon. A project without them gives the same
+records as before, so `builder_version` stays.
+
+- **In the files:** `verify.py` reads each field again with the Python readers. It fails when the source is changed after the build.
+- **In the game:** `tools/port/script_checks/values/check.sh`, 33 of 33. The River Post with every field changed: statistics, level, skills and HP
+  above the disc's cap on the map; ranks accepted and refused; attack, speed, hit and critical of a forecast as calculated by hand; growths of 100 and 0
+  over a level-up, and a statistic at its cap that is not rolled. The numbers in the game's own forecast window were seen on a picture.
+- **In Campaign Studio:** the pages of **Characters**, **Classes** and **Items** were seen in the real application with the disc's catalogue, and two caps and
+  a skill were changed there by scripted clicks. `fe10_editor_ui` edits one field of each kind and takes it back with undo.
+- `port/campaign` tests, `campaign/check.sh` (43 of 43) and all modes of `fe10_editor_engine_tests` pass. The core and format suites pass
+  with AddressSanitizer, and so does `fe10_campaign_build` on the changed River Post, with the same files.
+- Not run: Windows, Rev 1, **F5** on a project with these fields, staves with changed numbers, a full skill list. Not tried by hand.
+
 ### Fixes from the audit of phase 4, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 - `Document::unplayable` holds the `scene_problem` of the selected chapter: `rd::stage`, then `rd::plan`, in both formats. Before, a direct edit that the game refuses

@@ -51,6 +51,11 @@ old, new = (fe10data.load(os.path.join(root, 'FE10Data.cms')) for root in (disc,
 # Records: the disc's own come first and stay as they were, offsets aside.
 clean = lambda r: {k: v for k, v in r.items() if k not in ('offset', 'index')}
 tables = {}
+hidden = {s['sid'] for s in fe10data.parse_skills(old) if s['unk_1d'] == 3 and s['capacity'] == 0}
+skills = lambda base, r: [s for s in base['skills'] if s in hidden] + r['skills'] if 'skills' in r else base['skills']
+letter = lambda rank: '*' if rank == 'SS' else rank
+ranks = lambda r: ''.join(letter(r['ranks'].get(t, '-')) for t in fe10data.RANK_TYPES)
+decoded = lambda s: {t: c for t, c in zip(fe10data.RANK_TYPES, s) if c != '-'}
 for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters', 'pid', fe10data.parse_persons),
                           ('items', 'iid', fe10data.parse_items)):
     a, b = [[clean(r) for r in parse(d)] for d in (old, new)]
@@ -60,14 +65,29 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
         base, made = dict(tables[table][r['base']]), tables[table][key.upper() + '_' + r['id']]
         want = {key: made[key], 'name_msg': 'M%s_%s' % (key.upper(), r['id'])}
         if table == 'classes':
-            want['move'] = r['move']
+            want.update(move=r['move'], caps=dict(base['caps'], **r.get('caps', {})), skills=skills(base, r))
+            if 'ranks' in r:
+                top = ranks(r)
+                low = ''.join(t if t == '-' or fe10data.RANK_WEXP[s] > fe10data.RANK_WEXP[t] else s
+                              for s, t in zip(base['base_ranks_str'], top))
+                want.update(max_ranks_str=top, max_ranks=decoded(top), base_ranks_str=low, base_ranks=decoded(low))
         elif table == 'items':
-            want['uses'] = r['uses']
+            want.update({k: r[k] for k in ('uses', 'might', 'hit', 'crit', 'weight') if k in r})
+            if 'rank' in r:
+                want['rank'] = letter(r['rank'])
         else:
             job = tables['classes']['JID_' + r['class']]
+            stats = dict(r.get('stats', {}), hp=r['hp'])
+            if 'con' in stats:
+                want['con'] = stats.pop('con') - job['con']
             want.update(help_msg='MNPID_' + r['id'], job='JID_' + r['class'],
-                        skills=[s for s in base['skills'] if s != 'SID_HERO'],
-                        bases=dict(base['bases'], hp=r['hp'] - job['bases']['hp']))
+                        skills=[s for s in skills(base, r) if s != 'SID_HERO'],
+                        bases=dict(base['bases'], **{k: v - (0 if k == 'lck' else job['bases'][k]) for k, v in stats.items()}),
+                        growths=dict(base['growths'], **r.get('growths', {})))
+            if 'level' in r:
+                want['level'] = r['level']
+            if 'ranks' in r:
+                want.update(weapon_ranks_str=ranks(r), weapon_ranks=decoded(ranks(r)))
         check('%s: a copy of %s with its own values' % (r['id'], r['base']), made == dict(base, **want))
 
 rest = [fe10data.parse_skills, fe10data.parse_game_data]
