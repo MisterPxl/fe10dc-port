@@ -31,7 +31,7 @@ Bytes dispos(const Plan& p, const string& rank) {
         const size_t group = data.size();
         data.insert(data.end(), {0, 7, 1, uint8_t(player ? 1 : 14)});
         for (auto& u : p.units) {
-            if (u.player != player) continue;
+            if ((u.player && !u.guest) != player) continue;
             ++data[group];
             const size_t o = data.size();
             data.resize(o + 104);

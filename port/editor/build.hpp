@@ -31,6 +31,7 @@ struct Catalog {
         string id, name, weapon; // the one to give, empty when none is needed or known
         int move, hp, cap;
         bool natural = false;    // the game arms its units itself
+        bool transforms = false; // needs a second class: the builder cannot copy it yet
     };
     struct Person {
         string id, name, job;

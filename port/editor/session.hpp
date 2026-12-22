@@ -28,6 +28,8 @@ private:
     fs::path host, temporary;
     Project running;   // the snapshot the game shows, or will once its reload is done
     Documents shown{}, refused{}; // its encoding, and that of the last snapshot that did not validate
+    string refusal; // why
+    std::vector<int> places, arriving; // the unit of the chapter for each unit of the snapshot, now and after the reload
     rd::Channel channel;
     SDL_Process* child = nullptr;
     uint64_t launched = 0;

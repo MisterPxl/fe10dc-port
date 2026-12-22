@@ -79,31 +79,23 @@ fs::path scratch() {
 
 // The selected chapter, including unsaved edits. Optional resources are dropped before
 // validation: a project's code never runs on open.
-bool copy(const Project& p, int index, bool play, Project& out) {
-    if (index < 0 || size_t(index) >= p.chapters.size()) return false;
-    out = Project{{p.id, p.name}, p.revision, p.classes, p.characters, p.items, p.terrain,
-                  {p.chapters[index]}, {}, {}};
-    if (!play) out.chapters[0].events.clear(); // scene editing starts on the map
-    return true;
+string copy(const Project& p, int index, bool play, Project& out, std::vector<int>& from) {
+    if (play && p.format != 1) return "The RD preview plays format 1 projects only.";
+    if (auto why = rd::stage(p, index, out, from); !why.empty()) return why;
+    if (play) out.chapters[0].events = p.chapters[size_t(index)].events; // scene editing starts on the map
+    return {};
 }
 
-string check(const Project& snapshot, rd::Plan& layout) {
+string check(const Project& snapshot, rd::Plan& layout, bool edit) {
     if (auto why = validate(snapshot, {}); !why.empty()) return why;
-    return rd::plan(snapshot, 0, layout);
-}
-
-string snapshot(const Project& p, int index, bool play, Project& out) {
-    if (p.format != 1) return "The RD preview shows format 1 projects only. Edit this one in Layout.";
-    if (!copy(p, index, play, out)) return "Choose a chapter.";
-    rd::Plan layout;
-    return check(out, layout);
+    return rd::plan(snapshot, 0, layout, edit);
 }
 
 // What the host reloads: the map's content and the units' tiles, and in edit mode the units
 // themselves. The rest must be equal.
 bool reloadable(const Project& was, const Project& next, const rd::Plan& next_layout, bool edit) {
     rd::Plan layout;
-    if (!rd::plan(was, 0, layout).empty() || layout.map != next_layout.map || layout.width != next_layout.width ||
+    if (!rd::plan(was, 0, layout, edit).empty() || layout.map != next_layout.map || layout.width != next_layout.width ||
         layout.height != next_layout.height) return false;
     const auto& w = was.chapters[0];
     auto rest = next;
@@ -205,7 +197,11 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
     if (!files.is_absolute() || !file(files / "FE10Data.cms") || !file(files.parent_path() / "sys/main.dol"))
         return fail("Choose the RFEE01 folder containing files and sys from your own copy of Radiant Dawn.");
     Project first;
-    if (auto why = snapshot(p, index, play, first); !why.empty()) return fail(why);
+    rd::Plan layout;
+    // Format 1 keeps the rules of play in its scene. Format 2 has more players, and is not played here.
+    if (auto why = copy(p, index, play, first, places); !why.empty()) return fail(why);
+    if (auto why = check(first, layout, edit && p.format == 2); !why.empty()) return fail(why);
+    arriving = places;
     temporary = scratch();
     if (temporary.empty()) return fail("Cannot create a private RD preview folder.");
     std::error_code ec;
@@ -225,13 +221,18 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
 bool Session::reload(const Project& p, int index) {
     auto* box = channel.get();
     Project next;
-    if (!box || state != Live || !copy(p, index, false, next)) return false;
+    std::vector<int> from;
+    if (!box || state != Live) return false;
+    if (behind = copy(p, index, false, next, from); !behind.empty()) return true;
     auto encoded = encode(next);
-    if (encoded == shown || encoded == refused || box->reload.load() != box->reloaded.load())
+    if (encoded == shown) { arriving = std::move(from); return true; } // an empty place has gone or come
+    if (encoded == refused) { behind = refusal; return true; }
+    if (box->reload.load() != box->reloaded.load())
         return true; // a pending reload: the change goes next frame
     rd::Plan layout;
-    if (!check(next, layout).empty()) { // the document reports it; the game keeps the last valid map
+    if (auto why = check(next, layout, p.format == 2); !why.empty()) { // the game keeps the last valid map
         refused = std::move(encoded);
+        behind = refusal = std::move(why);
         return true;
     }
     if (!reloadable(running, next, layout, box->edit != 0)) return false;
@@ -241,6 +242,7 @@ bool Session::reload(const Project& p, int index) {
     }
     running = std::move(next);
     shown = std::move(encoded);
+    arriving = std::move(from);
     box->reload.fetch_add(1);
     return true;
 }
@@ -290,6 +292,12 @@ void Session::update(const Upload& upload) {
         return fail("RD did not return an image. Rebuild fe10_host with the desktop editor bridge.");
     if (!box->ready.load(std::memory_order_acquire)) return;
     frame = box->frame;
+    if (box->reload.load() == box->reloaded.load(std::memory_order_acquire)) places = arriving;
+    // The units of the chapter, whatever the snapshot leaves out.
+    const auto sent = std::to_array(frame.units);
+    for (auto& unit : frame.units) unit = {-1, -1};
+    for (size_t i = 0; i < places.size() && i < sent.size(); ++i)
+        if (places[i] < int(sent.size())) frame.units[places[i]] = sent[i];
     if (!frame.width || !frame.height || frame.width > rd::max_width || frame.height > rd::max_height)
         return fail("Bad image size returned by fe10_host.");
     image = upload(frame, box->rgba);
@@ -327,6 +335,7 @@ void Session::cleanup() {
 void Session::stop() {
     cleanup();
     error.clear();
+    behind.clear();
     frame = {};
     boot = image = 0;
     state = Idle;

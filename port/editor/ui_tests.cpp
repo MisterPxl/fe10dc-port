@@ -408,7 +408,7 @@ static int run() {
     at(spot); button_down(true); button_down(false);
     CHECK(shown());
 
-    // Format 2, in Layout: the army, free places, flags and disc records. No session runs.
+    // Format 2: the army, free places, flags and disc records. Scene and Layout show a chapter, F5 does not play it.
     Capture story;
     Studio saga(".",story);
     auto turn = [&] { NewFrame(); saga.draw(); Render(); };
@@ -423,15 +423,15 @@ static int run() {
     turn(); turn();
     const auto& tale = saga.document();
     const auto& q = tale.project;
-    CHECK(tale.army() && !tale.dirty() && story.state == Preview::Idle);
-    const int sessions = story.launches;
+    CHECK(tale.army() && !tale.dirty() && story.state == Preview::Live && story.editing && story.chapter == 0);
     const auto whole = encode(q);
     auto back = [&] { hit(908,32); return encode(q) == whole && !tale.dirty(); };
-    hit(720,105); // Scene is closed
-    type(ImGuiKey_F5); // and so is the game: a message says so
-    CHECK(!saga.playing());
+    type(ImGuiKey_F5); // a message says why not
+    CHECK(!saga.playing() && !story.playing);
     type(ImGuiKey_Escape);
-    hit(102,213); // The beacon
+    auto open_chapter = [&](float y) { hit(102,y); hit(780,104); }; // in Layout
+    open_chapter(213); // The beacon
+    CHECK(story.editing && story.chapter == 1);
     hit(497,618); // the free place
     hit(1120,340); hit(1040,385); // Deployment: someone in particular
     CHECK(q.chapters[1].units[1].character == "ivo" && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
@@ -457,7 +457,7 @@ static int run() {
     hit(211,96); // a new chapter: Nell cannot have died
     CHECK(q.chapters.size() == 3 && q.chapters[2].units[0].character == "nell" && tale.problem.empty());
     CHECK(back());
-    hit(102,151);
+    open_chapter(151);
     type(ImGuiKey_4); // Goal: the victory no longer sets the flag, then the unit seizes instead of arriving
     hit(1006,441);
     CHECK(q.chapters[0].sets.empty() && tale.problem.empty());
@@ -476,7 +476,7 @@ static int run() {
     }
     // The beacon first: Nell now joins there. Two steps, and the project is broken between them.
     auto scroll = [&] { io.AddMousePosEvent(1120,700); turn(); io.AddMouseWheelEvent(0,-40); for (int i=0; i<30; ++i) turn(); };
-    hit(102,213);
+    open_chapter(213);
     type(ImGuiKey_4);
     scroll();
     hit(1006,733);
@@ -485,19 +485,57 @@ static int run() {
     hit(612,618);
     hit(1120,360); hit(1040,405); // Deployment: joins
     CHECK(q.chapters[0].units[0].deploy == "join" && tale.problem.find("chapters/crossing.json#/units/0/deploy") == 0);
-    hit(102,213);
+    open_chapter(213);
     hit(1120,360); hit(1040,405); // must stand here
     CHECK(q.chapters[1].units[0].deploy == "forced" && q.chapters[1].units[0].items.empty() && tale.problem.empty());
     hit(908,32); hit(908,32);
     CHECK(back());
     // A copy of the first chapter: who joined in the original is in the army.
-    hit(102,151);
+    open_chapter(151);
     type(ImGuiKey_4);
     scroll();
     hit(1084,733);
     CHECK(q.chapters.size() == 3 && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
     CHECK(back());
-    CHECK(story.launches == sessions);
+    // The same project in Scene: units of the disc join the army, the unit window follows the deployment.
+    saga.use(catalog);
+    auto bring = [&](ImVec2 from, ImVec2 to) {
+        io.AddMousePosEvent(from.x,from.y); turn();
+        io.AddMouseButtonEvent(0,true); turn();
+        io.AddMousePosEvent(from.x-30,from.y); turn();
+        io.AddMousePosEvent(to.x,to.y); turn(); turn();
+        io.AddMouseButtonEvent(0,false); turn(); turn();
+    };
+    hit(102,213); hit(720,105); // Scene
+    type(ImGuiKey_1);
+    const ImVec2 ground = tile(0,0);
+    // A drop replaces the project: read the units again each time.
+    auto posts = [&]() -> const auto& { return q.chapters[1].units; };
+    CHECK(story.editing && story.chapter == 1);
+    hit(1034,260); // Characters
+    hit(1120,182); hit(1040,256); // New units are: enemy
+    bring(first_row,ground); // an enemy, with his own weapon
+    CHECK(posts().size() == 5 && posts()[4].side == "enemy" && posts()[4].character == "eddie" && same(posts()[4].position,{0,0}) && q.army.size() == 2);
+    CHECK(tale.problem.empty() && back());
+    hit(1120,182); hit(1040,227); // New units are: player
+    bring(first_row,ground);
+    CHECK(posts()[4].deploy == "join" && posts()[4].items == std::vector<string>{"bronzesword"} && q.army.size() == 3);
+    CHECK(tale.problem.empty() && back());
+    hit(1186,260); // Project
+    bring(first_row,ground); // a free place, on the ground and never for the leader
+    CHECK(posts().size() == 5 && posts()[4].deploy == "free" && tale.problem.empty() && back());
+    bring(first_row,tile(1,3));
+    CHECK(encode(q) == whole);
+    bring({1050,355},tile(0,3)); // Nell stands on the map already
+    CHECK(encode(q) == whole);
+    type(ImGuiKey_Escape); // the message
+    bring(tile(0,3),ground); // the free place moves
+    CHECK(same(posts()[1].position,{0,0}) && posts()[1].deploy == "free" && back());
+    hit(tile(0,3).x,tile(0,3).y);
+    CHECK(FindWindowByName("Unit##window")->Active);
+    hit(150,385); hit(150,430); // Deployment: someone in particular
+    CHECK(posts()[1].character == "ivo" && posts()[1].deploy == "forced" && back());
+    CHECK(story.editing && story.chapter == 1 && !story.playing);
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;
 }

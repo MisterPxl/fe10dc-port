@@ -25,6 +25,7 @@ struct Preview {
     uint64_t image = 0;
     unsigned boot = 0;
     string error, disc;
+    string behind; // why a live session still shows an earlier state of the chapter, or nothing
     fs::path files; // the extract of the chosen disc, empty without one
     bool running() const { return state == Live || state == Booting; }
 };

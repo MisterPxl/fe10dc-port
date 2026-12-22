@@ -124,7 +124,75 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
     return {};
 }
 
-string plan(const Project& p, int index, Plan& out) {
+string stage(const Project& p, int index, Project& out, std::vector<int>& from) {
+    if (index < 0 || size_t(index) >= p.chapters.size()) return "Choose a chapter.";
+    const auto& c = p.chapters[size_t(index)];
+    from.clear();
+    if (p.format != 2) {
+        out = Project{{p.id, p.name}, p.revision, p.classes, p.characters, p.items, p.terrain, {c}, {}, {}};
+        out.chapters[0].events.clear();
+        for (size_t i = 0; i < c.units.size(); ++i) from.push_back(int(i));
+        return {};
+    }
+    // Names and records that the map does not show stay out: a change to them needs no new session.
+    out = Project{{"scene", "Scene"}, 1, {}, {}, {}, p.terrain, {c}, {}, {}};
+    auto& map = out.chapters[0];
+    map.id = "scene";
+    map.name = "Scene";
+    map.events.clear();
+    map.sets.clear();
+    map.units.clear();
+    map.lose_if_lost.clear();
+    std::vector<const Unit*> army; // in the order they joined
+    for (int i = 0; i < index; ++i)
+        for (auto& u : p.chapters[size_t(i)].units) if (u.deploy == "join") army.push_back(&u);
+    auto stands = [&](const string& who) {
+        auto here = [&](auto& u) { return u.side == "player" && u.character == who; };
+        return std::any_of(c.units.begin(), c.units.end(), here) || std::any_of(map.units.begin(), map.units.end(), here);
+    };
+    for (size_t i = 0; i < c.units.size(); ++i) {
+        auto u = c.units[i];
+        if (u.deploy == "forced" || u.deploy == "free") {
+            auto member = std::find_if(army.begin(), army.end(), [&](auto* m) {
+                return u.deploy == "free" ? !stands(m->character) : m->character == u.character;
+            });
+            if (member != army.end()) {
+                u.character = (*member)->character;
+                u.items = (*member)->items;
+            }
+            if (u.character.empty()) continue; // nobody is left for this place
+        }
+        u.deploy.clear();
+        const int person = find_id(p.characters, u.character);
+        if (person < 0) return u.id + " needs a character.";
+        const auto& who = p.characters[size_t(person)];
+        const int job = find_id(p.classes, who.class_id);
+        if (job < 0) return who.name + " needs a class.";
+        const auto& role = p.classes[size_t(job)];
+        for (auto* named : {static_cast<const Record*>(&who), static_cast<const Record*>(&role)})
+            if ((named == &who ? who.base : role.base).empty())
+                return named->name + " needs a record of the disc to copy. Choose it in Database.";
+        if (find_id(out.characters, who.id) < 0) out.characters.push_back(who);
+        if (find_id(out.classes, role.id) < 0) out.classes.push_back(role);
+        for (auto& id : u.items) {
+            const int item = find_id(p.items, id);
+            if (item < 0 || p.items[size_t(item)].base.empty())
+                return (item < 0 ? id : p.items[size_t(item)].name) + " needs a record of the disc to copy. Choose it in Database.";
+            if (find_id(out.items, id) < 0) out.items.push_back(p.items[size_t(item)]);
+        }
+        if (map.lose_if_lost.empty() && u.side == "player") map.lose_if_lost = u.id;
+        map.units.push_back(std::move(u));
+        from.push_back(int(i));
+    }
+    if (map.lose_if_lost.empty()) return "Place a player unit that joins or must stand here.";
+    // The scene draws the goal itself. A flag on the map needs a kind that format 1 has.
+    if (!map.reach) map.reach = Reach{map.lose_if_lost, map.units.front().position};
+    map.reach->unit = map.lose_if_lost;
+    map.reach->kind = "reach";
+    return {};
+}
+
+string plan(const Project& p, int index, Plan& out, bool edit) {
     out = {};
     if (index < 0 || size_t(index) >= p.chapters.size()) return "Select a chapter.";
     const auto& c = p.chapters[index];
@@ -137,7 +205,8 @@ string plan(const Project& p, int index, Plan& out) {
     string item_id;
     for (const auto& u : c.units) {
         bool player = u.side == "player";
-        if (!player && u.side != "enemy") return u.id + " needs a player or enemy side for RD.";
+        const int side = player ? 0 : u.side == "enemy" ? 1 : u.side == "ally" ? 2 : 3;
+        if (!edit && side > 1) return u.id + " needs a player or enemy side for RD.";
         players += player;
         if (!inside(c, u.position)) return u.id + " is outside the chapter.";
         auto person = find_id(p.characters, u.character);
@@ -148,6 +217,8 @@ string plan(const Project& p, int index, Plan& out) {
         const auto& role = p.classes[job];
         if (role.move < 1 || role.move > 15) return role.name + " needs 1 to 15 movement for this scene.";
         Deployment d{u.id, {}, {}, absolute(u.position), player, who.hp, role.move, {}, {}};
+        d.side = side;
+        d.guest = side > 1;
         if (!who.base.empty()) { // a person of the disc, as it is
             if (role.base.empty()) return role.name + " needs a class of the disc for " + who.name + ".";
             if (who.hp < 1 || who.hp > 127) return who.name + " needs 1 to 127 HP.";
@@ -189,9 +260,11 @@ string plan(const Project& p, int index, Plan& out) {
     // The game refuses a second player unit of a person who already stands on the map.
     for (auto& d : out.units)
         for (auto& other : out.units)
-            if (d.player && &d != &other && d.pid == other.pid)
-                return other.id + " uses the same person of the game as the player unit.";
-    if (players != 1) return "Deploy one player unit for the RD preview.";
+            if (d.player && &d != &other && d.pid == other.pid) {
+                if (!edit) return other.id + " uses the same person of the game as the player unit.";
+                d.guest = true;
+            }
+    if (edit ? players < 1 : players != 1) return "Deploy one player unit for the RD preview.";
     if (c.reach) {
         if (!inside(c, c.reach->target)) return "The objective is outside the chapter.";
         auto t = absolute(c.reach->target);

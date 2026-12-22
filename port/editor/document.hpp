@@ -74,7 +74,9 @@ string adopt_person(Project&, const rd::Catalog&, const string& pid);
 string adopt_class(Project&, const rd::Catalog&, const string& jid); // a new character each time
 string adopt_item(Project&, const rd::Catalog&, const string& iid);
 // Puts a unit on a tile: a person or a class of the disc with its basic weapon, or a character of the project.
-// On a unit, takes its place: the ID, side and tile stay. Returns the unit, or -1.
+// On a unit, takes its place: the ID, side and tile stay. In format 2 also `free_place`, and the army follows.
+// Returns the unit, or -1.
+constexpr char free_place[] = "*free";
 int place_unit(Project&, int chapter, const rd::Catalog&, const string& record, Tile, const string& side);
 // The character of one unit, as a record of its own: a change to it must not reach the unit's neighbours.
 Character& own_character(Project&, int chapter, int unit);

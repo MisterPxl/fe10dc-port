@@ -429,6 +429,74 @@ static int check_army(const fs::path& copy) {
     return 0;
 }
 
+// Format 2 in Scene: the chapter as the story brings it if nobody died, and units placed from the disc.
+static int check_stage() {
+    Document doc;
+    CHECK(doc.open("../river-post-2").empty());
+    using Names = std::vector<string>;
+    using Places = std::vector<int>;
+    Project shown;
+    Places from;
+    rd::Plan layout;
+    // Nell and Ivo copy one person: both come in as guests, whichever is first.
+    CHECK(rd::stage(doc.project, 0, shown, from).empty() && from == Places({0, 1, 2}));
+    CHECK(shown.format == 1 && shown.army.empty() && validate(shown, {}).empty());
+    CHECK(!rd::plan(shown, 0, layout).empty() && rd::plan(shown, 0, layout, true).empty());
+    CHECK(layout.units[0].player && layout.units[1].player && layout.units[0].pid == layout.units[1].pid);
+    CHECK(layout.units[0].guest && layout.units[1].guest && !layout.units[2].guest && layout.units[2].side == 1);
+    // The next chapter: Nell with what she joined with, Ivo on the free place.
+    CHECK(rd::stage(doc.project, 1, shown, from).empty() && from == Places({0, 1, 2, 3}));
+    auto& units = shown.chapters[0].units;
+    CHECK(units[0].items == Names({"knife", "lamp"}) && units[1].character == "ivo" && units[1].items == Names{"knife"});
+    CHECK(validate(shown, {}).empty() && rd::plan(shown, 0, layout, true).empty());
+    const auto first = encode(shown);
+    // Another name for the project, a character or the chapter shows nothing new. A free place too many stays empty.
+    auto p = doc.project;
+    p.name = "Another";
+    p.chapters[1].name = "The hill";
+    CHECK(rd::stage(p, 1, shown, from).empty() && encode(shown) == first);
+    auto& hill = p.chapters[1];
+    hill.units.insert(hill.units.begin() + 2, Unit{"third", {}, "player", {1, 1}, {}, "free"});
+    CHECK(validate(p, "../river-post-2").empty());
+    CHECK(rd::stage(p, 1, shown, from).empty() && from == Places({0, 1, 3, 4}) && encode(shown) == first);
+    // Allies and others stand on the map that nobody plays, not in a chapter that is.
+    hill.units[3].side = "ally";
+    hill.units[4].side = "other";
+    CHECK(rd::stage(p, 1, shown, from).empty() && rd::plan(shown, 0, layout, true).empty());
+    CHECK(layout.units[2].side == 2 && layout.units[2].guest && layout.units[3].side == 3 && layout.units[3].guest);
+    CHECK(!rd::stage(p, 2, shown, from).empty() && !rd::stage(p, -1, shown, from).empty());
+
+    rd::Catalog catalog;
+    catalog.jobs = {{"JID_BLADE", "Myrmidon", "IID_BRONZESWORD", 6, 18, 30}, {"JID_BANDIT", "Bandit", "", 5, 20, 40}};
+    catalog.people = {{"PID_EDDIE", "Edward", "JID_BLADE", 2, false},
+                      {"PID_A_VERY_LONG_NAME_OF_SOMEONE", "Myrmidon", "JID_BLADE", 0, true}};
+    catalog.gear = {{"IID_BRONZESWORD", "Bronze Sword", "sword", "E", 50, 7}};
+    p = doc.project;
+    auto& ford = p.chapters[0];
+    // Edward is not Nell, whose record is a copy of his. As a player unit he joins the army with his weapon.
+    int unit = place_unit(p, 0, catalog, "PID_EDDIE", {1, 0}, "player");
+    CHECK(unit == 3 && ford.units[3].character == "eddie" && ford.units[3].deploy == "join" && p.army == Names({"nell", "ivo", "eddie"}));
+    CHECK(ford.units[3].items == Names{"bronzesword"} && validate(p, "../river-post-2").empty());
+    // In the next chapter he has the items of the army; an enemy of a class has its own.
+    unit = place_unit(p, 1, catalog, "PID_EDDIE", {2, 0}, "player");
+    CHECK(unit >= 0 && p.chapters[1].units[size_t(unit)].deploy == "forced" && p.chapters[1].units[size_t(unit)].items.empty());
+    unit = place_unit(p, 1, catalog, "JID_BLADE", {0, 0}, "enemy");
+    CHECK(unit >= 0 && p.chapters[1].units[size_t(unit)].items == Names{"bronzesword"} && validate(p, "../river-post-2").empty());
+    for (int i = 0; i < 12; ++i) CHECK(!adopt_person(p, catalog, "PID_A_VERY_LONG_NAME_OF_SOMEONE").empty() && !adopt_class(p, catalog, "JID_BLADE").empty());
+    for (auto& c : p.characters) CHECK(c.id.size() <= 15);
+    CHECK(validate(p, "../river-post-2").empty());
+    // A member stays one person when its class changes, and a forced unit still brings nothing.
+    const auto count = p.characters.size();
+    CHECK(reclass(p, 1, 0, catalog, "JID_BANDIT") && p.characters.size() == count);
+    CHECK(p.chapters[1].units[0].character == "nell" && p.chapters[1].units[0].items.empty() && p.chapters[0].units[0].character == "nell");
+    // Free places: on the ground and instead of a member, never for the leader or an enemy.
+    p = doc.project;
+    CHECK(place_unit(p, 1, catalog, free_place, {1, 0}, "player") == 4 && p.chapters[1].units[4].deploy == "free");
+    CHECK(place_unit(p, 1, catalog, free_place, {1, 3}, "player") < 0 && place_unit(p, 1, catalog, free_place, {2, 2}, "player") < 0);
+    CHECK(place_unit(p, 1, catalog, free_place, {2, 0}, "enemy") < 0 && validate(p, "../river-post-2").empty());
+    return 0;
+}
+
 int main() {
     auto root = fs::temp_directory_path() / ("fe10-editor-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -440,6 +508,7 @@ int main() {
     CHECK(doc.example && !doc.dirty() && doc.problem.empty() && doc.limits.empty());
     CHECK(!doc.save().empty());
     if (check_army(root / "army")) return 1;
+    if (check_stage()) return 1;
     CHECK(!check_disc_units(doc.project));
     auto original = encode(doc.project);
     for (const auto& [name, contents] : original) {

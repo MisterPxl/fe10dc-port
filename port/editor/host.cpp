@@ -38,6 +38,7 @@ extern "C" void fn_8012D908(void);                        // map objects of side
 extern "C" int fn_801476E8(void);                         // fog texture
 extern "C" void* fn_8012FCD0(void);                       // the map camera (fn_8012F800.cpp), null without one
 extern "C" uint8_t lbl_804CB838;                          // its flags: 8 = the target does not follow the cursor
+extern "C" void fn_80011B58(void* camera);                // empties its draw list, null: the current one
 extern "C" void fn_8011FE74(void* unit, uint32_t side);   // moves a unit to the list of a side
 extern "C" void fn_800F7410(void* unit, int reinit);      // drops its map model
 extern "C" void fn_800F6AEC(void* unit, int flags);       // makes it, with the weapon in hand
@@ -61,6 +62,14 @@ int slots[32];
 bool editing = false; // edit mode: the opening never ends
 bool deployed = false;
 int started = -1;
+int complete = 0; // the first frame whose picture shows everything again
+
+// The frame ends between the update, which lists what to draw, and the drawing. A map or a model freed
+// here is still in that list. The next picture is drawn without it, and the editor does not get to see it.
+void forget_drawing(int number) {
+    fn_80011B58(nullptr);
+    complete = number + 2;
+}
 
 [[noreturn]] void fail(const string& why) {
     std::fprintf(stderr, "fe10-editor: %s\n", why.c_str());
@@ -109,6 +118,20 @@ void check_terrain() {
 void refuse(const Deployment& d, const char* what) {
     if (!d.disc) fail(d.id + ": " + what);
     std::fprintf(stderr, "fe10-editor: %s: %s\n", d.id.c_str(), what);
+}
+
+// A unit on another side, drawn again in its colours.
+void join_side(const Deployment& d, int n) {
+    double now = -1;
+    if (units->number(n, "side", &now) == FE10_OK && int(now) == d.side) return;
+    void* unit = fn_8012CF28(d.tile.x, d.tile.y);
+    if (!unit) fail("Cannot find " + d.id + " on the map.");
+    fn_8011FE74(unit, uint32_t(d.side));
+    fn_800F7410(unit, 0);
+    fn_800F6AEC(unit, 0);
+    fn_8010316C(unit, 0x40, nullptr, nullptr, nullptr);
+    fn_8012D908();
+    if (units->number(n, "side", &now) != FE10_OK || int(now) != d.side) fail(d.id + " did not change side.");
 }
 
 // The authored values of a unit, through the same game services as mods.
@@ -163,6 +186,7 @@ bool deploy(bool late) {
         const auto& d = script.units[i];
         if (!slots[i]) continue;
         equip(d, slots[i]);
+        if (d.guest) join_side(d, slots[i]);
         std::fprintf(stderr, "fe10-editor: %s slot=%d tile=%d,%d hp=%d mov=%d\n", d.id.c_str(),
                      slots[i], d.tile.x, d.tile.y, d.hp, d.move);
     }
@@ -179,7 +203,7 @@ Bytes rebuild(const Plan& plan) {
 }
 
 bool same_person(const Deployment& a, const Deployment& b) {
-    return a.id == b.id && a.pid == b.pid && a.jid == b.jid && a.player == b.player;
+    return a.id == b.id && a.pid == b.pid && a.jid == b.jid && a.side == b.side;
 }
 
 // Edit mode: the units of the plan take the place of those of `before`. One that keeps its ID, person,
@@ -219,7 +243,7 @@ void recast(const std::vector<Deployment>& before) {
         if (now[i]) continue;
         const auto& d = script.units[i];
         int reason = 0;
-        if (units->spawn(d.pid.c_str(), d.jid.c_str(), d.player ? 0 : 1, d.tile.x, d.tile.y, 0, &now[i], &reason) != FE10_OK) {
+        if (units->spawn(d.pid.c_str(), d.jid.c_str(), d.guest ? 1 : d.side, d.tile.x, d.tile.y, 0, &now[i], &reason) != FE10_OK) {
             refuse(d, ("the game cannot put it there (reason " + std::to_string(reason) + ").").c_str());
             now[i] = 0;
             continue;
@@ -234,6 +258,7 @@ void recast(const std::vector<Deployment>& before) {
         fn_800F6AEC(unit, 0);
         fn_8010316C(unit, 0x40, nullptr, nullptr, nullptr);
         fn_8012D908();
+        if (d.guest) join_side(d, now[i]);
         std::fprintf(stderr, "fe10-editor: %s added, slot=%d tile=%d,%d\n", d.id.c_str(), now[i], d.tile.x, d.tile.y);
     }
     fe10::fe::set_still_map(false);
@@ -246,13 +271,14 @@ void recast(const std::vector<Deployment>& before) {
 // The map of the snapshot in `next` replaces the one in the game, as after a battle scene; then the
 // units follow. In play they only move, which needs the free map cursor of the player phase; in edit
 // mode see recast(). The script and the goal stay those of the first snapshot.
-void reload(uint32_t request) {
+void reload(uint32_t request, int number) {
     const auto begin = Clock::now();
+    forget_drawing(number);
     string error;
     auto source = campaign::load(session / "next", error);
     if (!source) fail(error);
     Plan next;
-    if (auto reason = plan(*source, 0, next); !reason.empty()) fail(reason);
+    if (auto reason = plan(*source, 0, next, editing); !reason.empty()) fail(reason);
     if (next.map != script.map) fail("A reload keeps the map slot.");
     if (!editing && !std::equal(next.units.begin(), next.units.end(), script.units.begin(), script.units.end(), same_person))
         fail("A reload in play keeps the units.");
@@ -447,8 +473,8 @@ void mount(const char* files) {
     if (!source) fail(error);
     if (source->chapters.size() != 1 || !source->overlays.empty() || !source->modules.empty())
         fail("The editor expects a single chapter and no external resources.");
-    if (auto reason = plan(*source, 0, script); !reason.empty()) fail(reason);
     editing = mailbox->edit != 0;
+    if (auto reason = plan(*source, 0, script, editing); !reason.empty()) fail(reason);
     auto overlay = compile(script, editing);
     table(overlay, "Mess/e_common.m", script.common, false);
     table(overlay, "Mess/e_c0101.m", script.dialogue, true);
@@ -504,12 +530,13 @@ void frame(int number, bool drawn) {
     }
     if (!deployed) {
         deployed = deploy(editing && number - started > 300);
+        if (deployed) forget_drawing(number); // units that change side get another model
         if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&
-        request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request);
+        request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request, number);
     if (editing && deployed) aim();
-    if (drawn && deployed && number - started >= 24) capture(number, state);
+    if (drawn && deployed && number - started >= 24 && number >= complete) capture(number, state);
 }
 
 uint32_t buttons(int number) {

@@ -99,6 +99,10 @@ struct Deployment {
     std::vector<string> inventory;
     std::vector<int> uses; // excludes the preset's equipped slot
     bool disc = false;     // a record of the disc as it is: no name override, all items listed
+    int side = 0;          // player, enemy, ally, other
+    // Edit mode: the game moves a person who is on the map already instead of adding a second one, so a player
+    // unit of such a person, and the sides the preview has no group for, come in as enemies and then change side.
+    bool guest = false;
 };
 
 struct Paint {
@@ -135,8 +139,13 @@ string lay(const Project& project, const Chapter& chapter, Plan& out);
 bool plain(string& text, bool multiline);
 std::vector<string> pages(string line); // dialogue windows
 
-// One plan per run. Errors are for the designer, not warnings to ignore.
-string plan(const Project& project, int chapter, Plan& out);
+// One plan per run. Errors are for the designer, not warnings to ignore. With `edit`, for a map that nobody
+// plays: several player units, also of one person, and all four sides.
+string plan(const Project& project, int chapter, Plan& out, bool edit = false);
+// The chapter alone, in format 1, for a map that nobody plays. In format 2 the army is the one the story brings
+// if nobody died: a forced unit has the items it joined with, and the next member takes a free place, if one is
+// left. `from` gives the unit of the chapter for each unit of `out`. Returns an error, or nothing.
+string stage(const Project& project, int chapter, Project& out, std::vector<int>& from);
 // With `edit`, a script that shows the map and its units and then waits for ever: no turn, no menu.
 Files compile(const Plan& plan, bool edit = false);
 // Rebuild the disc's map.cmp of disc_scene for plan.map, with the plan's terrain, or with a flat map.

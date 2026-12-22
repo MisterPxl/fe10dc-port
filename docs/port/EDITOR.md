@@ -99,12 +99,18 @@ Automatic interrupted-save recovery is pending.
 ## Format 2 projects
 
 Open the folder of a [format 2](../formats/campaign.md#format-2) project as any other. The top bar shows the format beside the name. Every field survives a save; a file that
-did not change is not written. **Scene** and **F5** are closed for these projects for now: use **Layout**, then
+did not change is not written. **Scene** and **Layout** both edit them. **F5** is closed for these projects for now:
 [package](../formats/campaign.md#package) the campaign and play it from the launcher. **New campaign** still makes format 1.
 
 - **Units.** A player unit has a **Deployment**: it joins the army here, must stand here, or is a free place. Whether a member
   joins or is forced follows from the earlier chapters, so the panel only offers the right one. A forced unit loses its items
   (it keeps those of the army), a free place its character. The **Place** tool has a **Free place** box for the player's side.
+- **Scene** shows a chapter as the story brings it if nobody died: a forced unit with the items it joined with, the next member
+  on a free place. A place that nobody is left for is an outline. A change that the game cannot show yet leaves the last
+  map there, and a line under the picture says why.
+- **Units of the disc** become records of the campaign when you place them, with IDs of at most 15 characters. A record that you
+  renamed is someone else: placing Edward again beside a Nell made from him adds Edward. A new class or HP for a member of the
+  army holds in every chapter. Classes that transform (laguz) are not offered, since they cannot be packaged yet.
 - **Army.** A character placed as a player unit enters the army. It leaves when its last player unit changes side.
   **Characters → Member of the army** does it by hand.
 - **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.

@@ -43,7 +43,10 @@ void Studio::unit_palette() {
     caption("Drag one onto the map.");
     gap();
     caption("New units are");
-    combo("new side",side,{{"player","Player"},{"enemy","Enemy"}});
+    const bool army = doc.army();
+    std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"}};
+    if (army) sides.insert(sides.end(),{{"ally","Ally"},{"other","Other"}});
+    combo("new side",side,sides);
     SetNextItemWidth(-1);
     InputTextWithHint("##find unit","Search by name or ID",&unit_search);
 
@@ -87,7 +90,7 @@ void Studio::unit_palette() {
             if (auto*& kept = once[who.name]; who.named && (!kept || who.id.size() < kept->id.size())) kept = &who;
         for (auto& [name,who] : once) {
             const auto* job = who ? disc.job(who->job) : nullptr;
-            if (job && matches(unit_search,name+" "+who->id))
+            if (job && !(army && job->transforms) && matches(unit_search,name+" "+who->id))
                 entries.push_back({who->id,name,job->name+"  ·  "+to_string(job->hp+who->hp)+" HP"});
         }
         if (disc.people.empty()) missing();
@@ -96,7 +99,7 @@ void Studio::unit_palette() {
     }
     if (BeginTabItem("Classes")) {
         for (auto& job : disc.jobs) {
-            if (!matches(unit_search,job.name+" "+job.id)) continue;
+            if ((army && job.transforms) || !matches(unit_search,job.name+" "+job.id)) continue; // cannot be packaged
             const auto* weapon = disc.item(job.weapon);
             entries.push_back({job.id,job.name,job.id.substr(4)+"  ·  "+
                                (job.natural ? "natural weapon" : weapon ? weapon->name : "no weapon")});
@@ -106,6 +109,8 @@ void Studio::unit_palette() {
         EndTabItem();
     }
     if (BeginTabItem("Project")) {
+        if (army && matches(unit_search,"Free place"))
+            entries.push_back({free_place,"Free place","Whoever is left of the army"});
         for (auto& who : doc.project.characters)
             if (matches(unit_search,who.name+" "+who.id))
                 entries.push_back({who.id,who.name,name_of(doc.project.classes,who.class_id)});

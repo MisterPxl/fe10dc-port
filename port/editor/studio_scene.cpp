@@ -11,7 +11,7 @@ using namespace ui;
 // The edit session stays up on the map pages: an edit there reloads the scene in about 50 ms, a new
 // session takes seconds. Play (F5) always starts afresh.
 void Studio::sync_scene() {
-    const bool map = !doc.army() && (page == Page::Scene || (page == Page::Map && doc.current().radiant));
+    const bool map = page == Page::Scene || (page == Page::Map && doc.current().radiant);
     if (!test && !map) {
         if (preview.state != Preview::Idle) preview.stop();
         return;
@@ -250,6 +250,9 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
             for (int x = 0; x < across.x; ++x) // each line once, or two faint ones would add up
                 mark({p.position.x+x,p.position.y+y},edge,fill,1.5f,3|(x == across.x-1 ? 4 : 0)|(y == across.y-1 ? 8 : 0));
     };
+    // A free place that nobody takes: the game shows nothing there.
+    for (int i = 0; i < int(c.units.size()) && i < int(std::size(f.units)); ++i)
+        if (c.units[i].character.empty() && f.units[i].x < 0 && i != dragged) unit_ghost(c.units[i].position,c.units[i].side);
     if (c.reach) {
         mark(c.reach->target,gold,rgb(0xffcc37,60));
         if (occupant(c,c.reach->target) < 0 && quad(c.reach->target,at))
@@ -401,14 +404,16 @@ void Studio::scene() {
     Dummy(split ? area+ImVec2(0,strip+8) : area);
     auto goal = GetCursorScreenPos();
     string objective = "Rout all enemies";
+    const string goal_verb = !c.reach ? "" : c.reach->kind == "seize" ? "Seize " : c.reach->kind == "arrive" ? "Arrive at " : "Reach ";
     if (c.reach && c.radiant && preview.image) {
         Tile target{c.radiant->origin.x+c.reach->target.x, c.radiant->origin.y+c.reach->target.y};
-        objective = "Reach ("+coord(target)+") and choose Wait";
-    } else if (c.reach) objective = "Reach the marked tile";
+        objective = goal_verb+"("+coord(target)+")"+(c.reach->kind == "reach" ? " and choose Wait" : "");
+    } else if (c.reach) objective = goal_verb+"the marked tile";
     icon(Icon::Flag,goal+ImVec2(10,15),gold);
     label(goal+ImVec2(26,7),objective,text,bold,width-35);
     Dummy({width,26});
-    caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
+    if (!test && live && !preview.behind.empty()) caption("Not shown yet: "+preview.behind,gold);
+    else caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
             "Right drag turns, middle drag moves, the wheel zooms. The tools work on the ground.",muted);
 }
 

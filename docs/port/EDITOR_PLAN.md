@@ -370,6 +370,33 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Format 2 in Scene, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Second of four parts: **Scene** shows and edits a chapter of a [format 2 project](EDITOR.md#format-2-projects). **F5** and packaging from
+the editor stay closed. `rd::stage` (`port/editor/radiant.cpp`) makes a format 1 snapshot of the chapter as the story brings it if
+nobody died, and says which unit of the chapter each unit of the snapshot is. `rd::plan` with `edit` accepts several players,
+copies of one person and all four sides. The units show the disc's person and class with the HP, movement and items of the
+campaign; their own names and records only exist in the package.
+
+- **One person twice.** The game moves a player unit whose person is on the map already instead of adding another
+  (`fn_8012CE54` in `units_spawn`). Such a unit, and allies and others, come in as enemies and then change side
+  (`fn_8011FE74`), with a new map model for the colour (`join_side`, `port/editor/host.cpp`).
+- **A crash of the reload, older than this change.** The host works between the game's update, which lists what to draw, and the
+  drawing. A reload frees the map model while `fn_80137724` is still listed for it. In all earlier tests the new model
+  got the same address, which hid it; on this 5 x 3 map it moved (`0x...ba3220` to `0x...bef3e0`) and the game read freed memory. The
+  host now empties the list with the game's own `GCamera_ResetDisps` (`fn_80011B58`) and does not send the one incomplete picture.
+- `fe10_editor_engine_tests --army` (7 s): both chapters of The River Post in format 2. Nell and Ivo, both copies of
+  Edward, stand as players and swap tiles; Ike and Edward join; Ivo takes the free place; a second one stays empty; units
+  become allies, others and enemies again in the running game; the leader comes back with other HP; a broken project
+  keeps the last map. Colours, weapons and tiles were looked at in its pictures.
+- `fe10_editor_core` and `fe10_editor_ui` cover the projection, IDs, items and army of placed units, free places, and the same gestures in
+  Scene. Both also pass with AddressSanitizer.
+- Format 1: `--ford`, `--edit`, `--units`, `--props`, `--reload`, `--camera`, `--pick` and the borrowed-scene test pass.
+
+Tried by hand (the user, 2026-12-22, macOS), in the window on a copy of The River Post in format 2: "everything passes".
+
+Not checked: Windows x64 and Rev 1.
+
 ### Format 2 in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 First of four parts: open, edit and save a [format 2 project](EDITOR.md#format-2-projects) without losing a field. Still closed:

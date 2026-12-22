@@ -71,7 +71,7 @@ void Studio::select_chapter(int index, bool keep_session) {
         preview.stop();
         steered = false; // another chapter starts from the game's camera
     }
-    page = doc.current().radiant && !doc.army() ? Page::Scene : Page::Map;
+    page = doc.current().radiant ? Page::Scene : Page::Map;
     tool = Tool::Select;
     dragged = held_prop = -1;
     inspecting = false;
@@ -148,14 +148,14 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
     if (type == Picker::Disc) {
         preview.stop();
         preview.select_disc(path);
-        if (!doc.army()) page = Page::Scene;
+        page = Page::Scene;
     } else if (type == Picker::Open) open(path);
     else if (auto problem = doc.save(path); !problem.empty()) fail(problem);
     else tell("Saved a working copy");
 }
 
 bool Studio::commit(Project next) {
-    if (doc.army()) { // no preview yet. A project that is broken already is mended one step at a time
+    if (doc.army()) { // a project that is broken already is mended one step at a time
         if (doc.problem.empty()) {
             auto why = doc.replace(std::move(next));
             fail(why);

@@ -211,28 +211,35 @@ void Studio::unit_window() {
         auto& p = doc.project;
         auto& c = doc.current();
         auto& u = c.units[index];
-        const auto& who = p.characters[find_id(p.characters,u.character)];
-        const auto& role = p.classes[find_id(p.classes,who.class_id)];
+        const bool army = doc.army(), nobody = u.character.empty();
+        static const Character missing{};
+        const auto& who = nobody ? missing : p.characters[find_id(p.characters,u.character)];
+        const auto& role = nobody ? p.classes.front() : p.classes[find_id(p.classes,who.class_id)];
         const bool of_disc = !who.base.empty();
-        card(who,u.side,p);
+        if (nobody) free_card();
+        else card(who,u.side,p);
         id_button(Id::Unit,u.id);
         caption("Tile   "+coord(u.position));
-        if (preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0)
+        if (preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0 && !nobody && preview.behind.empty())
             wrap("The game cannot put this unit on this tile.",gold);
         rule();
         const bool lead = u.id == c.lose_if_lost || (c.reach && u.id == c.reach->unit);
         const bool locked = lead || last_enemy(c,index);
-        caption("Allegiance");
-        auto side_now = u.side;
-        BeginDisabled(locked);
-        const bool turned = combo("unit side",side_now,{{"player","Player"},{"enemy","Enemy"}});
-        EndDisabled();
-        if (locked) caption(lead ? "Required by chapter objectives" : "Last enemy for rout",gold,small);
-        if (turned) {
-            auto next = p;
-            next.chapters[doc.chapter].units[index].side = side_now;
-            commit(std::move(next));
-            return;
+        if (army) {
+            if (deployment(index,lead,locked)) return;
+        } else {
+            caption("Allegiance");
+            auto side_now = u.side;
+            BeginDisabled(locked);
+            const bool turned = combo("unit side",side_now,{{"player","Player"},{"enemy","Enemy"}});
+            EndDisabled();
+            if (locked) caption(lead ? "Required by chapter objectives" : "Last enemy for rout",gold,small);
+            if (turned) {
+                auto next = p;
+                next.chapters[doc.chapter].units[index].side = side_now;
+                commit(std::move(next));
+                return;
+            }
         }
         if (of_disc) {
             const auto* job = disc.job(role.base);
@@ -241,6 +248,7 @@ void Studio::unit_window() {
             string chosen;
             if (BeginCombo("##class",role.name.c_str())) {
                 for (auto& other : disc.jobs) {
+                    if (army && other.transforms) continue; // cannot be packaged
                     PushID(other.id.c_str());
                     if (Selectable((other.name+"   "+other.id.substr(4)).c_str(),other.id == role.base) && other.id != role.base)
                         chosen = other.id;
@@ -266,14 +274,15 @@ void Studio::unit_window() {
             auto& moved = p.classes[find_id(p.classes,who.class_id)];
             number("Movement, for every unit of this class",moved.move);
             moved.move = std::min(moved.move,15);
-        } else {
+        } else if (!army) {
             reference("Character",u.character,records(p.characters));
             wrap("A character of the project. Its class, HP and movement are in Database.",faint);
         }
         rule();
-        section("WEAPONS AND ITEMS");
+        const bool carries = u.deploy != "forced" && u.deploy != "free";
+        if (carries) section("WEAPONS AND ITEMS");
         const auto* job = of_disc ? disc.job(role.base) : nullptr;
-        if (job && job->natural) wrap("This class fights with its natural weapon.",faint);
+        if (carries && job && job->natural) wrap("This class fights with its natural weapon.",faint);
         for (int i = 0; i < int(u.items.size()); ++i) {
             PushID(i);
             auto top = GetCursorScreenPos();
@@ -287,13 +296,19 @@ void Studio::unit_window() {
                 return;
             }
         }
-        BeginDisabled(u.items.size() >= 7 || disc.gear.empty());
+        BeginDisabled(u.items.size() >= 7 || (disc.gear.empty() && !army));
         SetNextItemWidth(-1);
-        string added;
-        if (BeginCombo("##add item","Add a weapon or item",ImGuiComboFlags_HeightLarge)) {
+        string added, own;
+        if (carries && BeginCombo("##add item","Add a weapon or item",ImGuiComboFlags_HeightLarge)) {
             if (IsWindowAppearing()) SetKeyboardFocusHere();
             SetNextItemWidth(-1);
             InputTextWithHint("##find item","Search by name, type or ID",&item_search);
+            if (army) for (auto& item : p.items) { // the campaign's own first
+                if (!matches(item_search,item.name+" "+item.id)) continue;
+                PushID(item.id.c_str());
+                if (Selectable((item.name+"   project").c_str())) own = item.id;
+                PopID();
+            }
             for (auto& g : disc.gear) {
                 if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
                 PushID(g.id.c_str());
@@ -303,6 +318,11 @@ void Studio::unit_window() {
             EndCombo();
         }
         EndDisabled();
+        if (!own.empty()) {
+            doc.before_change();
+            u.items.push_back(own);
+            return;
+        }
         if (!added.empty()) {
             auto next = p;
             if (auto item = adopt_item(next,disc,added); !item.empty()) {
@@ -311,7 +331,7 @@ void Studio::unit_window() {
             }
             return;
         }
-        rule();
+        if (carries) rule();
         BeginDisabled(locked);
         if (button("remove unit","Remove from the map",Icon::Bin,-1,Look::Delete)) {
             doc.before_change();
@@ -386,7 +406,7 @@ bool Studio::deployment(int index, bool lead, bool locked) {
         if (combo("deployment",deploy,choices)) return change(u.side,u.character,deploy);
         wrap(deploy == "join" ? "Brings the items below into the army. Once per character." :
              deploy == "forced" ? "Keeps the items it has. The place is free if it died." :
-             "The first living member who is not on the map stands here. It may stay empty.",faint);
+             "The first living member who is not on the map stands here. It may stay empty. Scene shows who it is if nobody died.",faint);
         if (deploy == "free") return false;
     }
     std::vector<Record> choices;

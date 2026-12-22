@@ -59,6 +59,7 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 
 **M4.2e met on macOS** (the user, 2026-12-22): "everything passes", after save, reopen and **F5** on a new campaign.
 **Format 2 in Campaign Studio, part 1 of 4, done** (2026-12-22): open, edit and save without loss. [Record](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22).
+**Part 2 of 4, done** (2026-12-22): Scene shows and edits these chapters, also tried by hand. A crash of the reload, hidden until now, is fixed. [Record](EDITOR_PLAN.md#format-2-in-scene-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session (from 2026-12-22)
 
@@ -66,12 +67,11 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **Format 2 in Scene** (part 2): `Session` sends one chapter in format 1 (`copy`, `rd::plan`); a format 2 chapter has several players,
-   free places and forced units without items, so show it as the story would find it. Then `place_unit`, `adopt_*`, `own_character`,
-   `reclass` and `unit_window` must follow the army: IDs of at most 15 characters, records matched by `base` **and** name, a member
-   changed in place and not copied. **Scene** and **F5** open again where `Document::army()` closes them.
-2. **F5 for one chapter** (part 3), then **the package from the editor** (part 4, `fe10_campaign_pack` has the code) and format 2 for
-   **New campaign**. Try part 1 by hand first: open a copy of `sdk/campaigns/river-post-2`.
+1. **F5 for one chapter** of format 2 (part 3). Scene shows a stand-in of the chapter (`rd::stage`), which is not enough to play:
+   the way is probably `rd::build`, the package's builder, for the one chapter with an army made from the earlier ones.
+   `Studio::toggle_test` and `copy` in `session.cpp` refuse it today.
+2. Then **the package from the editor** (part 4, `fe10_campaign_pack` has the code) and format 2 for
+   **New campaign**.
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over long sessions (400 reloads with units in and out pass).
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in

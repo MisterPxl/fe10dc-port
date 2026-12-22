@@ -695,6 +695,78 @@ static int run_units(const fs::path& sample, const fs::path& host, const fs::pat
     return 0;
 }
 
+// A format 2 campaign in edit mode: several players, copies of one person, a free place, all four sides.
+static int run_army(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample.parent_path() / "river-post-2",error);
+    if (!source) { std::fprintf(stderr,"%s\n",error.c_str()); return 1; }
+    rd::Catalog catalog;
+    const rd::Disc disc = [&](const string& path, rd::Bytes& to) { to = read(files / path); return !to.empty(); };
+    if (auto why = rd::read_catalog(disc,catalog); !why.empty()) { std::fprintf(stderr,"%s\n",why.c_str()); return 1; }
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    // Every unit on its tile, but the free places that nobody takes.
+    auto placed = [&](const Project& p, int chapter, int vacant) {
+        const auto& c = p.chapters[size_t(chapter)];
+        for (size_t i = 0; i < c.units.size(); ++i) {
+            const auto& u = game.frame.units[i];
+            std::fprintf(stderr,"%s: %d,%d hp %d/%d move %d\n",c.units[i].id.c_str(),u.x,u.y,u.hp,u.maximum,u.move);
+            if (int(i) == vacant ? u.x >= 0 : u.x != c.radiant->origin.x+c.units[i].position.x || u.y != c.radiant->origin.y+c.units[i].position.y)
+                return false;
+        }
+        return true;
+    };
+    auto reload = [&](const Project& p, int chapter, int vacant, const string& picture) {
+        uint32_t build_us = 0, load_us = 0;
+        if (!game.reload(p,chapter) || !game.behind.empty() || !play.wait_for([&]{ return game.reloaded(build_us,load_us); }) ||
+            !play.settle(90)) return false;
+        play.picture(picture);
+        return placed(p,chapter,vacant) && game.state == Preview::Live;
+    };
+    game.edit(*source,0);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300) && placed(*source,0,-1));
+    CHECK(game.frame.units[0].hp == 18 && game.frame.units[1].hp == 16); // Nell and Ivo, one person of the disc
+    play.picture("army-ford.ppm");
+    auto p = *source;
+    std::swap(p.chapters[0].units[0].position,p.chapters[0].units[1].position);
+    CHECK(reload(p,0,-1,"army-swap.ppm"));
+    CHECK(place_unit(p,0,catalog,"PID_IKE",{1,0},"player") == 3 && place_unit(p,0,catalog,"PID_EDDIE",{3,1},"player") == 4);
+    CHECK(reload(p,0,-1,"army-more.ppm"));
+    for (int i = 0; i < 6; ++i) CHECK(reload(i%2 ? p : *source,0,-1,"army-again.ppm"));
+    CHECK(!game.reload(*source,1)); // another chapter needs a new session
+
+    game.edit(*source,1);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300) && placed(*source,1,-1));
+    CHECK(game.frame.units[1].hp == 16); // Ivo takes the free place
+    play.picture("army-beacon.ppm");
+    p = *source;
+    CHECK(place_unit(p,1,catalog,free_place,{1,1},"player") == 4);
+    CHECK(reload(*source,1,-1,"army-same.ppm") && game.reload(p,1) && play.settle(10) && placed(p,1,4)); // nobody is left for it
+    p.chapters[1].units[2].side = "ally";
+    p.chapters[1].units[3].side = "other";
+    CHECK(place_unit(p,1,catalog,"JID_SOLDIER",{0,0},"ally") == 5);
+    CHECK(reload(p,1,4,"army-sides.ppm"));
+    auto turned = p; // sides change in the running game, the leader too leaves and comes back
+    turned.chapters[1].units[2].side = "enemy";
+    turned.chapters[1].units[5].side = "other";
+    turned.characters[0].hp = 20;
+    CHECK(reload(turned,1,4,"army-turned.ppm") && game.frame.units[0].hp == 20);
+    for (int i = 0; i < 6; ++i) CHECK(reload(i%2 ? turned : p,1,4,"army-again.ppm"));
+    auto broken = p; // the game keeps the last map, and says why
+    broken.characters[0].base.clear();
+    CHECK(game.reload(broken,1) && !game.behind.empty() && play.settle(30) && game.state == Preview::Live);
+    CHECK(reload(turned,1,4,"army-turned.ppm") && play.settle(600) && game.state == Preview::Live);
+    // The first session of a chapter with all four sides.
+    game.edit(p,1);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300) && placed(p,1,4));
+    play.picture("army-four.ppm");
+    game.start(p,1,true);
+    CHECK(game.state == Preview::Error); // F5 is for format 1
+    game.stop();
+    std::puts("The army passed. Two chapters of a format 2 campaign, with every side and a free place, changed in the running game.");
+    return 0;
+}
+
 // Saves to a new folder, reads it again and compares every document.
 static bool keep(const fs::path& sample, const Project& made, const fs::path& folder) {
     ProjectFiles files;
@@ -989,9 +1061,10 @@ int main(int argc, char** argv) {
     const bool camera = argc > 1 && std::string(argv[1]) == "--camera"; // M4.2e: the editor's camera and the matrices
     const bool pick = argc > 1 && std::string(argv[1]) == "--pick"; // M4.2e: the tile and ground under the pointer
     const bool units = argc > 1 && std::string(argv[1]) == "--units"; // units of the disc, placed and played
-    if (flat || hills || chase || props || ford || again || edit || camera || pick || units) { ++argv; --argc; }
+    const bool army = argc > 1 && std::string(argv[1]) == "--army"; // a format 2 campaign in edit mode
+    if (flat || hills || chase || props || ford || again || edit || camera || pick || units || army) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units | --army] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -1005,7 +1078,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

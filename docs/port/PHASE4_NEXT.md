@@ -201,5 +201,5 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here (2026-12-22):** format 2 in **Scene**, then **F5** and the package from the editor ([M4_HANDOFF.md](M4_HANDOFF.md)), on macOS. Whenever Windows is available: `--ford` there and
+**Start here (2026-12-22):** **F5** for a chapter of format 2, then the package from the editor (Layout and Scene are done) ([M4_HANDOFF.md](M4_HANDOFF.md)), on macOS. Whenever Windows is available: `--ford` there and
 Across the ford built by a person in Campaign Studio (closes M4.2d).

@@ -284,14 +284,28 @@ string local_id(string record) {
     for (auto& c : record) c = c == '/' ? '-' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
     return record.substr(0, 56);
 }
+// Another ID after `base`. In format 2 it is the name of a record in the game: 15 characters at most.
 template<class T>
-string free_id(const std::vector<T>& records, const string& record) {
-    const auto id = local_id(record);
-    return find_id(records, id) < 0 ? id : unique_id(records, id);
+string next_id(const Project& p, const std::vector<T>& records, const string& base) {
+    return unique_id(records, p.format == 2 ? base.substr(0, 12) : base);
+}
+template<class T>
+string free_id(const Project& p, const std::vector<T>& records, const string& record) {
+    auto id = local_id(record);
+    if (p.format == 2) { // without PID_, which the game's name gets anyway
+        id = id.substr(4, 15);
+        if (id.empty() || id[0] < 'a' || id[0] > 'z') id = ("x" + id).substr(0, 15);
+    }
+    return find_id(records, id) < 0 ? id : next_id(p, records, id);
+}
+// A record that stands for one of the disc. In format 2 a copy with another name is someone else.
+template<class T, class D>
+bool stands_for(const Project& p, const T& record, const D& disc) {
+    return record.base == disc.id && (p.format != 2 || record.name == disc.name);
 }
 string adopt_job(Project& p, const rd::Catalog::Job& job) {
-    for (auto& c : p.classes) if (c.base == job.id) return c.id;
-    const auto id = free_id(p.classes, job.id);
+    for (auto& c : p.classes) if (stands_for(p, c, job)) return c.id;
+    const auto id = free_id(p, p.classes, job.id);
     p.classes.push_back({{id, job.name}, std::clamp(job.move, 1, 15), {}, job.id});
     return id;
 }
@@ -306,10 +320,10 @@ string adopt_person(Project& p, const rd::Catalog& catalog, const string& pid) {
     if (!job) return {};
     for (auto& c : p.characters) {
         const int role = find_id(p.classes, c.class_id);
-        if (c.base == pid && role >= 0 && !p.classes[size_t(role)].base.empty()) return c.id;
+        if (stands_for(p, c, *who) && role >= 0 && !p.classes[size_t(role)].base.empty()) return c.id;
     }
     const auto role = adopt_job(p, *job);
-    const auto id = free_id(p.characters, pid);
+    const auto id = free_id(p, p.characters, pid);
     p.characters.push_back({{id, who->name}, role, full_hp(*job, *who), pid});
     return id;
 }
@@ -323,7 +337,7 @@ string adopt_class(Project& p, const rd::Catalog& catalog, const string& jid) {
         if (person.generic && (!who || (person.job == jid && who->job != jid))) who = &person;
     if (!who) return {};
     const auto role = adopt_job(p, *job);
-    const auto id = unique_id(p.characters, local_id(jid));
+    const auto id = p.format == 2 ? free_id(p, p.characters, jid) : unique_id(p.characters, local_id(jid));
     p.characters.push_back({{id, job->name}, role, full_hp(*job, *who), who->id});
     return id;
 }
@@ -331,14 +345,25 @@ string adopt_class(Project& p, const rd::Catalog& catalog, const string& jid) {
 string adopt_item(Project& p, const rd::Catalog& catalog, const string& iid) {
     const auto* item = catalog.item(iid);
     if (!item) return {};
-    for (auto& i : p.items) if (i.base == iid) return i.id;
-    const auto id = free_id(p.items, iid);
+    for (auto& i : p.items) if (stands_for(p, i, *item)) return i.id;
+    const auto id = free_id(p, p.items, iid);
     p.items.push_back({{id, item->name}, std::clamp(item->uses, 1, 255), {}, iid});
     return id;
 }
 
 int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& record, Tile tile, const string& side) {
     if (index < 0 || size_t(index) >= p.chapters.size() || !inside(p.chapters[size_t(index)], tile)) return -1;
+    if (record == free_place) {
+        auto& c = p.chapters[size_t(index)];
+        int unit = occupant(c, tile);
+        if (p.format != 2 || (unit < 0 ? side : c.units[size_t(unit)].side) != "player") return -1;
+        if (unit < 0) {
+            unit = int(c.units.size());
+            c.units.push_back({unique_id(c.units, "unit"), {}, side, tile, {}});
+        } else if (c.units[size_t(unit)].id == c.lose_if_lost || (c.reach && c.units[size_t(unit)].id == c.reach->unit)) return -1;
+        deploy_unit(p, index, unit, side, "free");
+        return unit;
+    }
     string who = record;
     if (record.rfind("PID_", 0) == 0) who = adopt_person(p, catalog, record);
     else if (record.rfind("JID_", 0) == 0) who = adopt_class(p, catalog, record);
@@ -347,10 +372,12 @@ int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& 
     std::vector<string> items;
     const int role = find_id(p.classes, p.characters[size_t(person)].class_id);
     const auto* job = role < 0 || p.characters[size_t(person)].base.empty() ? nullptr : catalog.job(p.classes[size_t(role)].base);
-    if (job && !job->weapon.empty())
-        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
     auto& c = p.chapters[size_t(index)];
     int unit = occupant(c, tile);
+    const string to = unit < 0 ? side : c.units[size_t(unit)].side;
+    const bool armed = p.format == 2 && to == "player" && joined_before(p, index, who); // the army's own items
+    if (job && !job->weapon.empty() && !armed)
+        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
     if (unit < 0) {
         unit = int(c.units.size());
         c.units.push_back({unique_id(c.units, "unit"), who, side, tile, items});
@@ -358,18 +385,21 @@ int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& 
         c.units[size_t(unit)].character = who;
         c.units[size_t(unit)].items = items;
     }
+    if (!deploy_unit(p, index, unit, to).empty()) return -1;
     return unit;
 }
 
 Character& own_character(Project& p, int chapter, int unit) {
     auto& u = p.chapters[size_t(chapter)].units[size_t(unit)];
     const int at = find_id(p.characters, u.character);
+    // A member of the army is one person in every chapter.
+    if (std::find(p.army.begin(), p.army.end(), u.character) != p.army.end()) return p.characters[size_t(at)];
     int uses = 0;
     for (auto& c : p.chapters)
         for (auto& other : c.units) uses += other.character == u.character;
     if (uses < 2) return p.characters[size_t(at)];
     auto copy = p.characters[size_t(at)];
-    copy.id = unique_id(p.characters, copy.id);
+    copy.id = next_id(p, p.characters, copy.id);
     u.character = copy.id;
     p.characters.push_back(copy);
     return p.characters.back();
@@ -384,6 +414,7 @@ bool reclass(Project& p, int chapter, int unit, const rd::Catalog& catalog, cons
     who.class_id = adopt_job(p, *job);
     who.hp = full_hp(*job, *person);
     std::vector<string> items;
+    if (p.chapters[size_t(chapter)].units[size_t(unit)].deploy == "forced") return true;
     if (!job->weapon.empty())
         if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
     p.chapters[size_t(chapter)].units[size_t(unit)].items = items;

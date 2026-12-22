@@ -53,10 +53,7 @@ void Studio::chapter_tabs(float w) {
         Dummy({w,51});
     } else {
         SetCursorPos({GetCursorPosX()+w-278,GetCursorPosY()+7});
-        BeginDisabled(doc.army());
-        if (button("scene","Scene",Icon::Play,82,page == Page::Scene ? Look::Active : Look::Flat,
-                   doc.army() ? "Scene shows format 1 projects only for now" : "")) page = Page::Scene;
-        EndDisabled();
+        if (button("scene","Scene",Icon::Play,82,page == Page::Scene ? Look::Active : Look::Flat)) page = Page::Scene;
         SameLine(0,4);
         if (button("map","Layout",Icon::Grid,86,page == Page::Map ? Look::Active : Look::Flat)) page = Page::Map;
         SameLine(0,4);

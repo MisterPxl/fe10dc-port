@@ -204,7 +204,8 @@ string read_catalog(const Disc& disc, Catalog& out) {
         auto natural = data.text(at + 0x1c);
         c.jobs.push_back({id, shown(names, data.text(at + 4), id),
                           basic_weapon(natural, data.text(at + 0x24), c.gear), image.data[at + 0x35],
-                          s8(image.data[stats + 8]), image.data[stats], !natural.empty()});
+                          s8(image.data[stats + 8]), image.data[stats], !natural.empty(),
+                          !data.text(at + 0x18).empty()});
     }
     std::map<string, int> faces; // a face many persons wear is that of an army
     for (auto& [id, where] : *people) ++faces[data.text(where.first + 0x10)];
