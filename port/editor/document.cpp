@@ -163,6 +163,7 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
         return {};
     }
     u.deploy = deploy;
+    u.ai.clear();
     if (deploy == "free") {
         u.character.clear();
         u.items.clear();

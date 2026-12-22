@@ -73,6 +73,13 @@ int main() {
     const auto& ford = next->chapters[0];
     CHECK(ford.reach && ford.reach->kind == "arrive" && ford.sets == next->flags);
     CHECK(ford.units[0].deploy == "join" && ford.units[0].items.size() == 2 && ford.units[2].deploy.empty());
+    {
+        auto calm = *next;
+        calm.chapters[0].units[2].ai = "hold";
+        const auto text = fe10::campaign::encode(calm);
+        CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\"}") != std::string::npos);
+        CHECK(fe10::campaign::encode(*next).at("chapters/crossing.json").find("\"ai\"") == std::string::npos);
+    }
     const auto& hill = next->chapters[1];
     CHECK(hill.reach && hill.reach->kind == "seize" && hill.units[0].deploy == "forced");
     CHECK(hill.units[1].deploy == "free" && hill.units[1].character.empty());

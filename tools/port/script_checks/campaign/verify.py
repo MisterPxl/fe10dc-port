@@ -129,7 +129,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
     grid, rows = m.terrain_grid(), ch['map']
     w, h = len(rows[0]), len(rows)
-    looks = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼'}
+    looks = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
     flat = ch['radiant']['map'] == 'flat'
     size = (w + 2 * ox, h + 2 * oy) if flat else (32, 30)
     inside = lambda x, y: ox <= x < ox + w and oy <= y < oy + h
@@ -147,6 +147,10 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
                     wanted[y][x] = grid[y][x]
     check('%s: map %s, %d x %d' % ((cid, place) + size), m.prefix == place and grid == wanted)
 
+    # What a unit does in its turn: the attack and move sequences of the game.
+    acts = {'advance': ('SEQ_ALLUNITATTACK100', 'SEQ_NEARESTUNITMOVE'), 'near': ('SEQ_ALLUNITATTACK100', 'SEQ_ATTACK2RANGEMOVE'),
+            'wait': ('SEQ_ALLUNITATTACK100', 'SEQ_NOMOVE'), 'hold': ('SEQ_NOMOVEATTACK100', 'SEQ_NOMOVE'),
+            'idle': ('SEQ_NOATTACK', 'SEQ_NOMOVE')}
     for rank in 'nh':
         groups = dispos.parse(os.path.join(built, 'zmap', place, 'dispos_%s.bin' % rank))['groups']
         want = {}
@@ -156,8 +160,10 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
             who = 'PID_' + u['character'] if 'character' in u else None
             want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
-                ((u['x'] + ox, u['y'] + oy), kind, who, ['IID_' + i for i in u.get('items', [])]))
-        got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'])
+                ((u['x'] + ox, u['y'] + oy), kind, who, ['IID_' + i for i in u.get('items', [])],
+                 acts['idle' if u['side'] == 'player' else u.get('ai', 'advance')]))
+        got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'],
+                            (u['ai']['attack'], u['ai']['move']))
                            for u in g['units']] for g in groups}
         check('%s: units, rank %s' % (cid, rank), {k: sorted(map(str, v)) for k, v in want.items()} ==
               {k: sorted(map(str, v)) for k, v in got.items()} and

@@ -54,8 +54,11 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             data[at + 19] = s.army ? 1 : 0;
             data[at + 29] = data[at + 30] = 1;
             for (size_t i = 0; i < u->items.size(); ++i) refs[at + 36 + uint32_t(4*i)] = iid(u->items[i]);
-            refs[at + 84] = s.army ? "SEQ_ALLUNITATTACK100" : "SEQ_NOATTACK";
-            refs[at + 88] = s.army ? "SEQ_NEARESTUNITMOVE" : "SEQ_NOMOVE";
+            // The game tries to attack, and moves only when it could not. Its own sequences, from Cp/cp_data.cms.
+            const bool idle = !s.army || u->ai == "idle";
+            refs[at + 84] = idle ? "SEQ_NOATTACK" : u->ai == "hold" ? "SEQ_NOMOVEATTACK100" : "SEQ_ALLUNITATTACK100";
+            refs[at + 88] = idle || u->ai == "hold" || u->ai == "wait" ? "SEQ_NOMOVE" :
+                            u->ai == "near" ? "SEQ_ATTACK2RANGEMOVE" : "SEQ_NEARESTUNITMOVE";
             refs[at + 92] = s.army ? "SEQ_NORMALHEAL" : "SEQ_NOHEAL";
             refs[at + 96] = "MTYPE_NORMAL";
             refs[at + 100] = "SEQ_NOMOVE";

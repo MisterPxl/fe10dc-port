@@ -158,7 +158,8 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
 1. [x] Persons, classes, items: statistics, growths, caps, weapon ranks, equipment, skills (2026-12-22, macOS ARM64, Rev 0,
        [evidence](EDITOR_PLAN.md#values-of-the-database-macos-arm64-rfee01-rev-0-2026-12-22)). Left out: range and price of an item, bases and growths of a class,
        a weapon type that the copied class does not have.
-2. [ ] Several players, allies, AI choice, reinforcements by turn, chests, doors, villages.
+2. [ ] Several players, allies, AI choice, reinforcements by turn, chests, doors, villages. **AI choice done** (2026-12-22, macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#behaviour-of-units-macos-arm64-rfee01-rev-0-2026-12-22)), except units with a staff. Next: reinforcements by turn.
 3. [ ] Objectives: seize, boss, survive N turns, escape. Defeat: several units, turn limit.
 4. [ ] Events by turn, area, talk and battle talk, with portraits.
 5. [ ] Import of portraits, icons and music (picture and stream formats are known; both writers exist in Python only).

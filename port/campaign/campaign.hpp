@@ -20,6 +20,8 @@ inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "kni
                                             "fire", "thunder", "wind", "light", "dark", "staff"};
 inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
 inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
+// What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
+inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle"};
 
 // Format 2: what a new record changes in the record of the disc it copies. What is absent stays as it is there.
 struct Values {
@@ -61,6 +63,7 @@ struct Unit {
     std::vector<std::string> items;
     // Format 2, player side only: join, forced, or free (then without a character).
     std::string deploy{};
+    std::string ai{}; // Format 2, the other sides: one of unit_ai, or empty
 };
 struct Reach {
     std::string unit;

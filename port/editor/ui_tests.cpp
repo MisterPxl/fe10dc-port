@@ -552,6 +552,12 @@ static int run() {
     CHECK(q.chapters[1].units[1].character == "ivo");
     CHECK(back());
     hit(497,503); // a Night Watch: the other one keeps this character out of the army
+    hit(1120,402); hit(1040,505); // Behaviour: waits for a target
+    CHECK(q.chapters[1].units[3].ai == "wait" && tale.problem.empty());
+    hit(1120,402); hit(1040,447); // and the first one again
+    CHECK(encode(q) == whole);
+    hit(908,32);
+    CHECK(q.chapters[1].units[3].ai == "wait" && back());
     hit(1120,278); hit(1040,323); // Allegiance: player
     CHECK(encode(q) == whole);
     type(ImGuiKey_Escape);

@@ -190,6 +190,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (u.character.empty()) continue; // nobody is left for this place
         }
         u.deploy = play && u.side == "player" ? "join" : "";
+        if (!play) u.ai.clear(); // nobody acts in the scene
         if (auto why = cast(u.character, u.id); !why.empty()) return why;
         for (auto& id : u.items) {
             const int item = find_id(p.items, id);

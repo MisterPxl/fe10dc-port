@@ -394,7 +394,25 @@ Unit (0x68 bytes):
 | 0x20 | ptr | affinity name (`invalid`, `fire`, `thunder`, `wind`, …) | C |
 | 0x24 | ptr[7] | items IID_* (`/D` suffix = droppable) | V |
 | 0x40 | ptr[5] | skills SID_* (`SID_FIXEDBEAST`, `SID_BOSS`, …) | V |
-| 0x54 | ptr[5] | AI: attack sequence, move sequence, heal sequence, movement type `MTYPE_*`, last sequence (null becomes `SEQ_SAFETYMOVE`) | C |
+| 0x54 | ptr[5] | AI: attack sequence, move sequence, heal sequence, movement type `MTYPE_*`, last sequence (null becomes `SEQ_SAFETYMOVE`). See "What a unit does in its turn" below | C |
+
+**What a unit does in its turn.** The sequences are small programs in `Cp/cp_data.cms` (LZ10), a label each: commands of 0x28 bytes that start with a
+number, whose handlers and names (`CP_ALLUNITROD`, ...) are in a table of the executable (`lbl_8036A780`). The game runs the attack sequence, then the
+move sequence if it did not act. Those that name nobody and no chapter, read from the file **[C]** and played on a map of lanes, for the enemy side and in part for
+the ally side (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-22) **[V]**:
+
+| Attack | Move | Effect |
+|---|---|---|
+| `SEQ_ALLUNITATTACK100` | `SEQ_NEARESTUNITMOVE` | attacks who it can reach, or else walks to the nearest opponent |
+| `SEQ_ALLUNITATTACK100` | `SEQ_ATTACK2RANGEMOVE` | the same, but walks only when an opponent is within 2 x movement + range of its weapon (`CP_CHECKINVADE`: 9 yes and 10 no, for 4 and 1) |
+| `SEQ_ALLUNITATTACK100` | `SEQ_NOMOVE` | attacks who it can reach, or else stays |
+| `SEQ_NOMOVEATTACK100` | `SEQ_NOMOVE` | attacks from its tile only |
+| `SEQ_NOATTACK` | `SEQ_NOMOVE` | does nothing |
+
+`SEQ_ATTACKRANGEMOVE`, `SEQ_ATTACK1.5RANGEMOVE` and `SEQ_ATTACK3RANGEMOVE` differ only in the factor, and `SEQ_NEARESTUNITMOVE_FROM_2TURN` and `_FROM_3TURN` wait one and two turns
+first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for staves and for stealing.
+**Open:** in the same test an enemy Priest with a copy of the Heal staff never healed an enemy at 5 of 30 HP, 1 or 3 tiles away, in up to three turns. The cause
+is not known; the disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
 
 **Who stands on a player's record [C]** (`fn_8010B964.cpp`, `fn_8010C200`; played in `script_checks/progress/`):
 

@@ -118,6 +118,7 @@ private:
     void unit_properties(int index);
     // Format 2: side, deployment and character of a unit. True after a change, which moves every record.
     bool deployment(int index, bool lead, bool locked);
+    void behaviour(Unit& unit);
     const rd::Catalog& disc_units();
     void unit_palette();
     string carried_unit(bool& let_go); // a unit of the panel held over the last item

@@ -67,6 +67,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 
 **Step 5, item 1, done** (2026-12-22): statistics, level, growths, caps, weapon ranks, skills and weapon numbers in format 2, in the builder and in the
 **Database** pages, each checked in the game. [Record](EDITOR_PLAN.md#values-of-the-database-macos-arm64-rfee01-rev-0-2026-12-22).
+**Step 5, item 2, started** (2026-12-22): `ai` chooses what an enemy, ally or other unit does, checked in the game.
+[Record](EDITOR_PLAN.md#behaviour-of-units-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session
 
@@ -81,10 +83,10 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 This also covers what no test has: the system's save dialog, a drop with the mouse, a save resumed from the launcher. An installed campaign shows in
 `campaigns/` of the user folder: check it before writing that the game was played.
 
-**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: several players, allies, AI choice, reinforcements by turn, chests, doors and villages;
+**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: the AI choice is done; next reinforcements by turn, then chests, doors and villages;
 then objectives and events. This is what the first chapter of another game needs (step 6). Add a field to the
-format only with its game effect tested. First piece: the AI of an enemy (a strategy of the game's `dispos` record), then reinforcements by turn.
-To try by hand when the user wants: change values in **Database**, then **F5**.
+format only with its game effect tested. First piece: a group of enemies that arrives at a turn (a group of its own in `dispos`, brought by a turn event of the script).
+To try by hand when the user wants: change values in **Database** and a **Behaviour**, then **F5**.
 
 **In progress elsewhere:** the asset browser (cards with pictures for units and scenery), in the worktree `../FE10-assets`, branch `feature/asset-browser`, with
 its plan in `docs/port/ASSET_BROWSER_PLAN.md` there. That branch rewrites the unit panel (`studio_units.cpp`) and changes `props.cpp`, the scenery list of `radiant.hpp`,
@@ -93,6 +95,7 @@ its plan in `docs/port/ASSET_BROWSER_PLAN.md` there. That branch rewrites the un
 
 **Smaller open points**
 
+- An enemy with a staff did not heal in the test ([maps_events.md](../formats/maps_events.md), "What a unit does in its turn"). Try `SEQ_ALLUNITROD100` first, then compare with a healer of the disc.
 - Reload: a change of map size or slot needs a new session; memory over long sessions (400 reloads with units in and out pass).
 - **F5** says only when it starts that a class allows fewer HP than a character has (Bandit: 45). **Project checks** does not know the disc's limits.
 - `File → Open The River Post` still opens the format 1 example. Format 1 has no conversion to format 2 but [by hand](../formats/campaign.md#from-format-1-to-2).
@@ -111,10 +114,11 @@ ctest --test-dir build/ci-gfx/editor -j3 --output-on-failure
 build/ci-gfx/editor/fe10_editor_engine_tests --tale sdk/campaigns/river-post $PWD/build/ci-gfx/fe10_host $PWD/orig/RFEE01/files
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 43 PASS, 35 s
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 33 PASS, 15 s: the values of the Database
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 48 PASS, 16 s: the `ai` of units
 ```
 
-Both `check.sh` look for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give them a FOLDER with links to the three.
-Under AddressSanitizer: `build/editor-asan` (ninja, then ctest).
+Each `check.sh` looks for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give it a FOLDER with links to the three.
+Under AddressSanitizer: `build/editor-asan` (ninja, then ctest; build `fe10_campaign_build` by name).
 
 **Traps met on the last parts**
 

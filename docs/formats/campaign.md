@@ -230,7 +230,7 @@ A player unit has one more field, `deploy`:
 | `forced` | `character` | A member of the army who must stand here, with the items it has. If it is dead, the place is free. |
 | `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
 
-The character of a `join` or `forced` unit is in `army`. Enemy, ally and other units are as in format 1, with characters outside
+The character of a `join` or `forced` unit is in `army`. Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and with characters outside
 the army. A chapter needs at least one `join` or `forced` unit.
 
 ### Victory, defeat and events
@@ -247,6 +247,25 @@ when the flag is set.
 **No dead end.** The unit of an objective or of a defeat must be alive. If a character could have died in an earlier
 chapter, the checker refuses to make the chapter depend on it: `#/defeat/unit: ivo may have died before`. A character is safe
 in a chapter when the `defeat` names it, or when it cannot be on the map (no unit for it and no free place).
+
+### Behaviour
+
+`ai` says what an enemy, ally or other unit does in its turn. A player unit has none.
+
+| `ai` | Effect |
+|---|---|
+| `advance` | Attacks an opponent it can reach, or else walks to the nearest one. The same as no `ai`. |
+| `near` | Stays until an opponent is within twice its movement plus the range of its weapon, then acts as `advance`. |
+| `wait` | Stays until it can reach an opponent in this turn, then attacks. |
+| `hold` | Never leaves its tile. Attacks from there. |
+| `idle` | Never acts. It strikes back. |
+
+```json
+{"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"], "ai": "hold"}
+```
+
+Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/behaviour/check.sh NEW_FOLDER`. A unit that only carries a staff did not heal
+in that test, so do not count on enemy healers yet.
 
 ### Target limits
 

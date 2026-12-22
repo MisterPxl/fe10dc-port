@@ -219,6 +219,7 @@ class ProjectTests(Project):
             ("victory/kind", "seize", "#/victory/kind"),
             ("victory/set", [], "unknown field set"),
             ("units/0/deploy", "join", "unknown field deploy"),
+            ("units/1/ai", "wait", "unknown field ai"),
             ("events/0/if", "late", "unknown field if"),
             ("defeat/unit", "nell", "unknown player unit"),
             ("events/0/on", "turn", "#/events/0/on"),
@@ -419,6 +420,9 @@ class Format2Tests(Project):
             ("units/0/deploy", "later", "#/units/0/deploy"),
             ("units/0/side", "enemy", "unknown field deploy"),
             ("units/2/side", "player", "missing field deploy"),
+            ("units/0/ai", "wait", "#/units/0/ai: a player unit has none"),
+            ("units/2/ai", "flee", "expected one of advance near wait hold idle"),
+            ("units/2/ai", 1, "#/units/2/ai"),
             ("units/2/deploy", "join", "unknown field deploy"),
             ("units/0/character", "watch", "unknown army character watch"),
             ("units/2/character", "ivo", "can only be a player unit"),
@@ -572,8 +576,15 @@ class Format2Tests(Project):
                 self.write(DB, db)
                 self.assertFalse(match(self.root, folder / "v2", DB))
             shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
+        for ai in ("advance", "near", "wait", "hold", "idle"):
+            obj = self.read(MAP)
+            obj["units"][2]["ai"] = ai
+            self.write(MAP, obj)
+            self.check(target=True)
+            self.assertTrue(match(self.root, folder / "v2", MAP))
+        shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
         for path, value in (("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
-                            ("units/0/side", "enemy"), ("events/0/if", "Late")):
+                            ("units/0/side", "enemy"), ("units/0/ai", "wait"), ("units/2/ai", "flee"), ("events/0/if", "Late")):
             with self.subTest(path=path):
                 obj = self.read(MAP)
                 node = obj

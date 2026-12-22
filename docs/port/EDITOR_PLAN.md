@@ -370,6 +370,20 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Behaviour of units, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+First part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`ai`](../formats/campaign.md#behaviour) on enemy, ally and other units of format 2. The builder writes
+[sequences of the game](../formats/maps_events.md); a project without the field gives the same files as before, so `builder_version` stays.
+
+- **In the game:** `tools/port/script_checks/behaviour/check.sh`, 13 of 13 and 48 lines in all, about 16 seconds. Thirteen lanes between deep water, two
+  turns: each of the five behaviours with a target in and out of reach, the limit of `near` (9 tiles, not 10), no `ai`, and an ally.
+- **In the files:** `verify.py` compares the sequences of every unit. It also knows deep water and cliffs now.
+- **In Campaign Studio:** the list was seen in the real application (**Layout**). `fe10_editor_ui` changes it, takes the first choice again and undoes.
+- `port/campaign` tests, the editor suites, `campaign/check.sh` (43), `values/check.sh` (33) and all modes of `fe10_editor_engine_tests` pass. Core and
+  format suites and the builder pass with AddressSanitizer.
+- **Not solved:** an enemy with a staff did not heal in the test ([what was seen](../formats/maps_events.md)). The cause is not known.
+- Not run: Windows, Rev 1, the `other` side with an `ai`, laguz, ranged weapons. Not tried by hand.
+
 ### Values of the Database, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Step 5, item 1 of [PHASE4_NEXT.md](PHASE4_NEXT.md). Format 2 has [optional fields](../formats/campaign.md#database-1) for the level, statistics, growths, weapon ranks and

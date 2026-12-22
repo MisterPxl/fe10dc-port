@@ -302,11 +302,13 @@ struct Catalog {
     bool deployment(Field u, Unit& unit, Ids& placed) const {
         if (!u.value.is_object()) return u.fail("expected an object"), false;
         if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"});
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai"});
+            if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
             if (army.count(u["character"].ref(characters, "character")))
                 u["character"].fail("a character of the army can only be a player unit");
             return true;
         }
+        if (u.value.find("ai")) u["ai"].fail("a player unit has none");
         u.object({"id", "side", "deploy", "x", "y"}, {"character", "items"});
         unit.deploy = u["deploy"].choice({"join", "forced", "free"});
         if (unit.deploy == "free") {

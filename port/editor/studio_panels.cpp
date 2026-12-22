@@ -9,6 +9,8 @@ const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally"
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
 const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout all enemies"}};
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"rout","Rout all enemies"}};
+const std::vector<Record> behaviours = {{"advance","Goes for the nearest"},{"near","Goes for those nearby"},{"wait","Waits for a target"},
+                                        {"hold","Never moves"},{"idle","Does nothing"}};
 const std::vector<Record> deployments = {{"join","Joins the army here"},{"forced","Must stand here"},{"free","Free place"}};
 
 bool enlisted(const Project& p, const string& who) { return std::find(p.army.begin(),p.army.end(),who) != p.army.end(); }
@@ -417,7 +419,21 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     caption("Character");
     auto who = u.character;
     if (combo("character of unit",who,choices)) return change(u.side,who,"");
+    if (!player) behaviour(doc.current().units[index]);
     return false;
+}
+
+void Studio::behaviour(Unit& unit) {
+    caption("Behaviour");
+    auto now = unit.ai.empty() ? behaviours.front().id : unit.ai;
+    if (combo("behaviour",now,behaviours)) {
+        doc.before_change();
+        unit.ai = now == behaviours.front().id ? string{} : now;
+    }
+    wrap(now == "advance" ? "Attacks who it can reach, or else walks to the nearest opponent." :
+         now == "near" ? "Stays until an opponent is two turns away, then goes for it." :
+         now == "wait" ? "Stays until it can reach an opponent in one turn, then attacks." :
+         now == "hold" ? "Attacks from its tile only." : "Only strikes back.",faint);
 }
 
 void Studio::unit_properties(int index) {

@@ -99,7 +99,11 @@
               "side": {"enum": ["enemy", "ally", "other"]},
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
-              "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}}
+              "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "ai": {
+                "description": "What the unit does in its turn. Without it: advance.",
+                "enum": ["advance", "near", "wait", "hold", "idle"]
+              }
             }
           }
         ]

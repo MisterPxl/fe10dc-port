@@ -97,7 +97,7 @@ string chapter(const Chapter& c) {
                const bool items = u.deploy.empty() || u.deploy == "join" || !u.items.empty();
                return "{\"id\": " + quote(u.id) + optional("character", u.character) +
                       ", \"side\": " + quote(u.side) + optional("deploy", u.deploy) + position(u.position) +
-                      (items ? ", \"items\": " + ids(u.items) : "") + "}";
+                      (items ? ", \"items\": " + ids(u.items) : "") + optional("ai", u.ai) + "}";
            }) +
            ",\n  \"victory\": " + win +
            ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) + "}" +

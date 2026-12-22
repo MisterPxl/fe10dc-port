@@ -123,6 +123,8 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   army holds in every chapter. Classes that transform (laguz) are not offered, since they cannot be packaged yet.
 - **Army.** A character placed as a player unit enters the army. It leaves when its last player unit changes side.
   **Characters → Member of the army** does it by hand.
+- **Behaviour** of an enemy, ally or other unit, below its character: go for the nearest opponent, go for those nearby, wait for a target, never move, or do nothing.
+  The Scene shows nobody acting: play with **F5** to see it.
 - **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
 - **Database.** **Record of the disc to copy** is the `base` of a character, class or item: type it or choose it from your disc.
