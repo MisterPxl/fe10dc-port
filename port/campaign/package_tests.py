@@ -73,12 +73,17 @@ class Packages(unittest.TestCase):
     def test_portraits(self):
         db = json.loads((self.source / "database.json").read_text(encoding="utf-8"))
         db["characters"][0]["portrait"] = db["characters"][1]["portrait"] = "army/nell.png"
+        db["items"][0]["icon"] = "knife.png"
         (self.source / "database.json").write_text(json.dumps(db), encoding="utf-8")
+        chapter = json.loads((self.source / "chapters/beacon.json").read_text(encoding="utf-8"))
+        (self.source / "chapters/beacon.json").write_text(json.dumps({**chapter, "music": "ford.wav"}), encoding="utf-8")
         (self.source / "art/army").mkdir(parents=True)
+        (self.source / "art/ford.wav").write_bytes(b"RIFF")
         (self.source / "art/army/nell.png").write_bytes(b"\x89PNG\0")
+        (self.source / "art/knife.png").write_bytes(b"\x89PNG\1")
         (self.source / "art/spare.png").write_bytes(b"not declared")
         root = self.folder()
-        self.assertEqual([n for n in tree(root) if n.startswith("art")], ["art/army/nell.png"])
+        self.assertEqual(sorted(n for n in tree(root) if n.startswith("art")), ["art/army/nell.png", "art/ford.wav", "art/knife.png"])
         self.assertEqual((root / "art/army/nell.png").read_bytes(), b"\x89PNG\0")
         self.assertEqual(self.pack(), content(tree(root)))
         (root / "art/spare.png").write_bytes(b"")

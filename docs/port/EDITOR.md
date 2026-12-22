@@ -129,7 +129,10 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 - **F5** plays the chapter with the campaign's own names, classes and items, from the same files that a package would give, up to
   its victory or defeat. The army is the one of a story where nobody died: each member has the level and the items it joined
   with. Lines tied to a flag show if an earlier chapter sets it. Experience, used items and deaths do not go on to the next
-  chapter, as in format 1, and the project's Luau modules and overlays are not used.
+  chapter, as in format 1, and the project's overlays (`files/`) are not used.
+- **Rules with F5.** The [Luau modules](../formats/campaign.md#manifest) of a format 2 project run, as they are on the disk, in a mods folder and a profile of their own that go when the test ends:
+  what they keep with `fe10.save` or `fe10.storage` is not there the next time. Every chapter plays as the first one of the disc (`C0101`), so a rule that asks for the chapter sees that one. When a module stops with an error, the test ends and
+  the editor shows the file, the line and the message. In a package the game goes on without the rules. The Scene never runs them.
 - **Make package** (Build menu, tool bar or **Settings**) writes the ZIP to share, with your changes as they are on the screen, saved
   or not. It first makes the same checks as `fe10_campaign_pack`, so it needs your disc, and says what to change. A new campaign
   needs an ID of its own before that. Players drop the ZIP on the launcher.
@@ -159,6 +162,9 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   The scene does not use these values: play with **F5** to see them.
 - **Picture.** **Database → Characters → Choose a PNG...** gives a character a face of your own, in the balloons, on the map and in the status screen. The editor copies the file
   to `art/` in the project, so save the project first. **Use the face of the copy** goes back. Draw a bust on a transparent background, wider than tall ([format](../formats/campaign.md#pictures)).
+  **Database → Items → Choose a PNG...** does the same for the icon of an item: 24x24 pixels, few colors.
+- **Music.** **Goal → Theme of the map** lists the pieces of your disc by title. **Use a WAV file...** takes one of your own: the editor copies it to `art/`, so save the project first
+  ([format](../formats/campaign.md#music)). There is no player in the editor: hear it with **F5**.
 - A new chapter is led by a member who cannot have died before. A copied chapter forces those who joined in the original.
 - A change that breaks a rule of the format is refused with the reader's message. Moving, removing or reordering
   chapters and units can still leave a broken project: the footer says where, **Save** refuses it, and each repair is one step.
@@ -167,11 +173,13 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 
 - [session.cpp](../../port/editor/session.cpp) creates an exclusive temporary
   folder for each run. It writes one [validated source](../formats/campaign.md)
-  snapshot, drops optional overlays and modules and starts the desktop host
+  snapshot, drops optional overlays and starts the desktop host
   with the normal files argument. It removes inherited `FE10_*` environment
-  options, sets private user, NAND and mods paths, disables mod discovery and
-  supplies `FE10_EDITOR_SESSION` only to that child. No Lua or Luau from an open
-  project runs. This internal channel is separate from the planned release
+  options, sets private user, NAND and mods paths and
+  supplies `FE10_EDITOR_SESSION` only to that child. Mod discovery is off, except when
+  the author plays a format 2 project that has modules: then its rules are the only mod
+  there, in the [sandbox](SCRIPTING.md#the-sandbox) of all script mods. Opening a project
+  and its Scene run no code of it. This internal channel is separate from the release
   package launcher.
 - [host.cpp](../../port/editor/host.cpp) checks the selected RFEE01 revision
   against the native build, loads the snapshot, binds a small set of existing

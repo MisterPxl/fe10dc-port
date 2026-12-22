@@ -239,7 +239,9 @@ The `--pcm16` layout (4096-sample blocks, no ADPC block, null channel refs) foll
 nw4r structures; there is **no PCM16 stream on the disc** to compare with, so it is
 untested against real data. In the game (2026-12-19, port on Windows x64, Rev 1,
 `tools/port/script_checks/formats/check.sh`): an encoded ADPCM stream plays and loops without a
-break. PCM16 was not played.
+break. PCM16 was played later (2026-12-22, port on macOS ARM64, Rev 0): it loops without a break too, from a sample inside
+a block. Before that date the port read ADPCM history at the loop of a PCM stream, which gave noise when the loop did not
+start on a block.
 
 ## 5. Game-side sound manager **[c]**
 
@@ -327,6 +329,21 @@ char* prologue, char* base, char* preparation`.
 * `fn_80068424(chapter, i)`: phase BGM; i = 0 player, 1 enemy, 2 third army,
   3 fourth army (e.g. `BGM_PHASE_AKATUKI1`, `BGM_PHASE_EMPIRE1`).
 * `fn_800684A0`, `fn_80068528`, `fn_800685B0`: prologue, base, preparation.
+
+### Own music of a campaign
+
+`port/editor/music.cpp` gives a chapter another theme (2026-12-22, macOS ARM64, Rev 0, seen with `FE10_TRACE_MUSIC=1`):
+
+* It writes the address of another label over `map[0]` in every record of the chapter (C0107 has two). On the disc
+  `map[1]` to `map[3]` are null in all 68 records, so all sides share the theme.
+* The archive has no room for a new sound without rewriting it. Labels `BGM_EVT_*` are named in the event scripts of the
+  disc's chapters only: no other file of the disc under 20 MB names one (LZ10 opened, movies and streams left out), and the
+  executable names two, `BGM_EVT_CLASS_CHANGE1` and `BGM_EVT_IKE1`, which are left alone. A campaign replaces those scripts, so an own piece takes
+  the file of a stream that only `BGM_EVT_*` and `BGM_ROOM_*` records play: there are 63. The record of its label gets volume 80 (the map
+  themes have 57 to 110) and Sound Room index -1, so that playing it does not unlock the title of the disc. The Sound Room then plays the own piece under the old title.
+* The port takes the sample rate, the channels and the loop from the stream, not from the archive: 44.1 kHz in stereo
+  plays from a sound the disc has at 32 kHz. Not known for the console.
+* Titles: `MSR_` + the `BGM_ROOM_*` label in `Mess/e_common.m`. `BGM_ROOM_MAP04` and `BGM_MAP04` play the same stream.
 
 ### Battle themes `SND_BATTLE_BGM_DATA` (7 words) **[c]**
 

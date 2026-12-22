@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+namespace fe10::editor::rd { struct ClassLook; }
 namespace fe10::campaign::host {
 
 // Call before anything reads a setting. Checks the package, builds its files from the disc in `files`, then
@@ -20,6 +21,7 @@ void mount(); // once the disc's file table is read, before scripts start
 void frame(); // game thread
 // Items that work like another one, from then on: new item ID, copied item ID.
 void share_effects(const std::vector<std::pair<std::string, std::string>>& effects);
+void share_looks(const std::vector<editor::rd::ClassLook>& looks);
 
 // The profile of this exact version of a campaign: its saves never meet those of another one.
 std::filesystem::path profile(const std::filesystem::path& user, const std::string& id, const std::string& content);

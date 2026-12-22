@@ -1,6 +1,7 @@
 // Chapters, messages and scripts of a format 2 campaign. How the game runs them:
 // docs/formats/maps_events.md 3.2, 4.2 and 4.4. Independent check: tools/port/script_checks/campaign/.
 #include "build.hpp"
+#include "music.hpp"
 #include "portrait.hpp"
 #include "scenery.hpp"
 #include "document.hpp"
@@ -482,6 +483,27 @@ Bytes message_file(const Messages& texts) {
     }
     return container(data, {}, labels, names);
 }
+
+// Where the pictures of items go, by path: in cells that no item of the disc uses, then in those of icons that nothing in
+// this campaign shows. Empty when there are more of them than cells.
+std::map<string, int> icon_cells(const Project& p, const std::map<string, int>& disc) {
+    std::set<string> pictures;
+    std::set<int> shown, known;
+    for (auto& [id, icon] : disc) known.insert(icon);
+    for (auto& i : p.items)
+        if (!i.icon.empty()) pictures.insert(i.icon);
+        else if (auto found = disc.find(i.base); found != disc.end()) shown.insert(found->second);
+    std::vector<int> cells;
+    for (bool used : {false, true}) for (int n = item_icons - 1; n >= 0; --n)
+        if (bool(known.count(n)) == used && !shown.count(n)) cells.push_back(n);
+    std::map<string, int> out;
+    if (pictures.size() > cells.size()) return out;
+    for (auto& path : pictures) {
+        const int cell = cells[out.size()];
+        out[path] = cell;
+    }
+    return out;
+}
 } // namespace
 
 string build(const Project& p, const Disc& disc, const Disc& art, Built& out, int alone) {
@@ -500,7 +522,28 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     if (!lz10_read(file, raw) || !data.read(raw)) return "FE10Data.cms has an unknown layout.";
     const auto slots = chapter_slots(data);
     if (slots.size() < p.chapters.size()) return "FE10Data.cms has an unknown layout.";
-    if (auto why = add_records(data, p); !why.empty()) return why;
+    auto picture = [&](const string& what, const string& path, Picture& to) -> string {
+        const string why = art(path, file) ? png_read(file, to) : "it cannot be read";
+        return why.empty() ? why : what + ", art/" + path + ": " + why + ".";
+    };
+    std::map<string, int> icons; // by item
+    if (std::any_of(p.items.begin(), p.items.end(), [](auto& i) { return !i.icon.empty(); })) {
+        const auto cells = icon_cells(p, icon_numbers(data));
+        if (cells.empty()) return "The items of a campaign can show " + std::to_string(item_icons) + " different icons at most.";
+        std::map<int, Picture> drawn;
+        for (auto& i : p.items) {
+            if (i.icon.empty()) continue;
+            const int cell = icons[i.id] = cells.at(i.icon);
+            if (drawn.count(cell)) continue;
+            if (auto why = picture("Icon of " + i.name, i.icon, drawn[cell]); !why.empty()) return why;
+        }
+        for (string path : {"window/icon.cms", "window/icon_wide.cms"}) { // 4:3 and 16:9
+            if (auto why = read(path, file); !why.empty()) return why;
+            if (!draw_icons(file, drawn)) return path + " has an unknown layout.";
+            result.files[path] = file;
+        }
+    }
+    if (auto why = add_records(data, p, icons); !why.empty()) return why;
     if (auto why = add_terrains(data, p); !why.empty()) return why;
     result.files["FE10Data.cms"] = lz10_write(data.write());
     std::map<string, int> levels;
@@ -525,10 +568,9 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     std::map<string, string> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
     for (auto& c : p.characters) {
         if (c.portrait.empty()) continue;
-        Picture picture;
-        string why = art(c.portrait, file) ? png_read(file, picture) : "it cannot be read";
-        if (!why.empty()) return "Portrait of " + c.name + ", art/" + c.portrait + ": " + why + ".";
-        for (bool wide : {false, true}) result.files[(wide ? "Face/wide/" : "Face/") + face_name(c.id)] = face_file(picture, wide);
+        Picture face;
+        if (auto why = picture("Portrait of " + c.name, c.portrait, face); !why.empty()) return why;
+        for (bool wide : {false, true}) result.files[(wide ? "Face/wide/" : "Face/") + face_name(c.id)] = face_file(face, wide);
         portraits[c.id];
     }
     for (size_t n = 0; n < p.chapters.size(); ++n) {
@@ -627,12 +669,17 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
             result.files[path] = faces.write();
         }
     }
+    if (auto why = add_music(p, slots, disc, art, result.files); !why.empty()) return why;
     if (!p.flags.empty()) {
         if (auto why = read("Scripts/startup.cmb", file); !why.empty()) return why;
         if (!add_flags(file, p.flags)) return "Scripts/startup.cmb has an unknown layout.";
         result.files["Scripts/startup.cmb"] = file;
     }
     for (auto& i : p.items) result.effects.emplace_back(iid(i.id), i.base);
+    for (auto& c : p.classes) {
+        result.looks.push_back({jid(c.id), c.base});
+        for (auto& [type, base] : c.looks) result.looks.push_back({jid(c.id), base, int(weapon_type(type))});
+    }
     out = std::move(result);
     return {};
 }

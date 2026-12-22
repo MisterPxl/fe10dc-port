@@ -308,6 +308,17 @@ static int check_picking() {
     return 0;
 }
 
+// The rules of a project go along when it is played, not into the Scene.
+int check_rules_staged(const Project& sample) {
+    Project p = blank(), out;
+    p.modules = {"main.luau"};
+    std::vector<int> from;
+    CHECK(rd::stage(p, 0, out, from, true).empty() && out.modules == p.modules);
+    CHECK(rd::stage(p, 0, out, from, false).empty() && out.modules.empty());
+    CHECK(rd::stage(sample, 0, out, from, true).empty() && out.modules.empty()); // format 1: its preview has no rules
+    return 0;
+}
+
 // A terrain with bonuses takes a record of its own, in the order of the project, and only when the chapter is played.
 int check_terrain_bonuses() {
     Project p = blank(), out;
@@ -320,6 +331,10 @@ int check_terrain_bonuses() {
     rd::Plan played, still;
     CHECK(rd::plan(p, 0, played, false).empty() && rd::stage(p, 0, out, from, false).empty() && rd::plan(out, 0, still, true).empty());
     CHECK(played.terrain[0].rules() == rd::own_terrains[1] && played.terrain[0].name == still.terrain[0].rules() && played.terrain[1].own.empty());
+    p.classes[0].own.ranks = {{"sword", "A"}, {"lance", "A"}};
+    p.classes[0].looks = {{"lance", "JID_LANCEKNIGHT"}};
+    CHECK(rd::stage(p, 0, out, from, true).empty() && out.classes[0].looks == p.classes[0].looks);
+    CHECK(rd::stage(p, 0, out, from, false).empty() && out.classes[0].looks.empty() && out.classes[0].own.ranks.empty());
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());
     for (int i = 0; i < 20; ++i) p.terrain.push_back(p.terrain[0]), p.terrain.back().id = "own-" + std::to_string(i);
@@ -595,7 +610,7 @@ static int check_stage() {
         c.limit = 4;
         CHECK(validate(p, "../river-post-2").empty());
         CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].boss.empty() && !shown.chapters[0].limit && validate(shown, {}).empty());
-        CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].boss == c.boss && shown.chapters[0].limit == 4 && validate(shown, {}).empty());
+        CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].boss == c.boss && shown.chapters[0].limit == 4 && validate(shown, "../river-post-2").empty());
         CHECK(set_victory(c, "survive", {0, 0}).empty() && c.survive == 3 && c.boss.empty() && validate(p, "../river-post-2").empty());
         CHECK(rd::stage(p, 0, shown, from).empty() && !shown.chapters[0].survive && validate(shown, {}).empty());
         CHECK(set_victory(c, "escape", kept->target).empty() && !c.survive && c.reach->unit == c.lose_if_lost && validate(p, "../river-post-2").empty());
@@ -609,7 +624,7 @@ static int check_stage() {
     // To play with F5: a campaign of one chapter. Everyone joins there; a line follows the flags of the chapters before.
     CHECK(rd::stage(doc.project, 1, shown, from, true).empty() && from == Places({0, 1, 2, 3}));
     auto played = [&]() -> auto& { return shown.chapters[0]; };
-    CHECK(shown.format == 2 && shown.army == Names({"nell", "ivo"}) && validate(shown, {}).empty() && fe10_limits(shown).empty());
+    CHECK(shown.format == 2 && shown.army == Names({"nell", "ivo"}) && validate(shown, "../river-post-2").empty() && fe10_limits(shown).empty());
     CHECK(played().id == "beacon" && played().reach->kind == "seize" && played().lose_if_lost == "courier" && played().sets.empty());
     CHECK(played().units[0].deploy == "join" && played().units[0].items == Names({"knife", "lamp"}) && played().units[1].character == "ivo");
     CHECK(played().units[1].deploy == "join" && played().units[2].deploy.empty());
@@ -622,7 +637,7 @@ static int check_stage() {
     p.chapters[1].units.erase(p.chapters[1].units.begin() + 2);
     CHECK(rd::stage(p, 1, shown, from, true).empty() && shown.army == Names{"nell"} && find_id(shown.characters, "ivo") >= 0);
     CHECK(rd::stage(doc.project, 0, shown, from, true).empty() && played().reach->kind == "arrive" && played().events.size() == 2);
-    CHECK(validate(shown, {}).empty());
+    CHECK(validate(shown, "../river-post-2").empty());
 
     rd::Catalog catalog;
     catalog.jobs = {{"JID_BLADE", "Myrmidon", "IID_BRONZESWORD", 6, 18, 30}, {"JID_BANDIT", "Bandit", "", 5, 20, 40}};
@@ -668,6 +683,7 @@ int main() {
     if (check_army(root / "army")) return 1;
     if (check_stage()) return 1;
     CHECK(!check_disc_units(doc.project));
+    if (check_rules_staged(doc.project)) return 1;
     if (check_terrain_bonuses()) return 1;
     auto original = encode(doc.project);
     for (const auto& [name, contents] : original) {

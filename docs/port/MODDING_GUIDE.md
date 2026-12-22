@@ -165,8 +165,8 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
   `--loop-start` is the sample the loop returns to; leave it out for a voice or a jingle. Keep the
   channel count and the sample rate of the original (`brstm.py info <file>` prints them). Encoding is
   slow in Python: allow a few minutes for a whole piece. Decoding a disc stream and encoding it again
-  costs 28 dB of signal to noise at worst, 32 on average; `--pcm16` is lossless, larger, and was not
-  run in the game.
+  costs 28 dB of signal to noise at worst, 32 on average; `--pcm16` is lossless, larger, and
+  plays in the port (macOS, Rev 0).
 - **Not possible yet:** a new sound. Streams are found through the archive's file table, so a new
   `.brstm` in the folder is never asked for (the 553 unreferenced streams of the disc are in the
   same case). Sequenced sound effects, the archive and the label tables have no writer.

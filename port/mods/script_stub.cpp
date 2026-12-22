@@ -10,6 +10,7 @@ void fe10_scripts_init(void) {}
 void fe10_scripts_frame(void) {}
 void fe10_scripts_shutdown(int) {}
 int fe10_scripts_running(void) { return 0; }
+const char* fe10_scripts_failure(void) { return nullptr; }
 int fe10_scripts_levelup_gain(int, int, int, int, int gain) { return gain; }
 void fe10_scripts_talk(const char*) {}
 void fe10_scripts_forecast(void*, void*, void*) {}

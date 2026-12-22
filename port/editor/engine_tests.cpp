@@ -1288,26 +1288,52 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         }
         if (goal == "limit") c.limit = 1;
         CHECK(keep(sample.parent_path() / "river-post-2",p,base / goal));
-        if (goal == "talk") { // Nell has a picture of the project: one magenta pixel, stored without compression
-            const char pixel[] = {'\x89','P','N','G',13,10,26,10, 0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,2,0,0,0,0,0,0,0,
+        // How many points of the picture have this color: full blue, with full red, full green or neither.
+        auto count = [](const std::vector<uint8_t>& picture, bool red, bool green) {
+            auto is = [](int v, bool full) { return full ? v > 230 : v < 25; };
+            int n = 0;
+            for (size_t i = 0; i+3 < picture.size(); i += 4) n += is(picture[i],red) && is(picture[i+1],green) && is(picture[i+2],true);
+            return n;
+        };
+        if (goal == "talk") { // Nell and her weapon have pictures of the project: one magenta or cyan pixel, stored without compression
+            char pixel[] = {'\x89','P','N','G',13,10,26,10, 0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,2,0,0,0,0,0,0,0,
                                   0,0,0,15,'I','D','A','T',0x78,1,1,4,0,'\xfb','\xff',0,'\xff',0,'\xff',0,0,0,0,0,0,0,0,0,0,0,0,'I','E','N','D',0,0,0,0};
             fs::create_directories(base / goal / "art");
             std::ofstream(base / goal / "art/nell.png",std::ios::binary).write(pixel,sizeof pixel);
+            pixel[49] = 0, pixel[50] = '\xff';
+            std::ofstream(base / goal / "art/blade.png",std::ios::binary).write(pixel,sizeof pixel);
             ProjectFiles project;
             auto drawn = project.open(base / goal,error);
             CHECK(drawn);
             drawn->characters[size_t(find_id(drawn->characters,c.units[0].character))].portrait = "nell.png";
+            drawn->items[size_t(find_id(drawn->items,c.units[0].items[0]))].icon = "blade.png";
             CHECK(project.save(*drawn).empty());
+        }
+        if (goal == "survive" || goal == "limit") { // F5 also takes the music along: a second of silence, or a piece of the disc
+            std::string sound("RIFF\0\0\0\0WAVEfmt \x10\0\0\0\1\0\1\0\x40\x1f\0\0\x80\x3e\0\0\2\0\x10\0" "data\x80\x3e\0\0",44);
+            sound.resize(44+16000);
+            fs::create_directories(base / goal / "art");
+            std::ofstream(base / goal / "art/hum.wav",std::ios::binary) << sound;
+            ProjectFiles project;
+            auto heard = project.open(base / goal,error);
+            CHECK(heard);
+            heard->chapters[0].music = goal == "limit" ? "BGM_MAP04" : "hum.wav";
+            CHECK(project.save(*heard).empty());
         }
         Desk desk(game,base / goal,out);
         desk.deadline = SDL_GetTicks()+60000;
         CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
+        if (goal == "talk") { // the panel of the map shows the weapon
+            desk.picture("talk-0.ppm");
+            const int cyan = count(desk.last,false,true);
+            std::fprintf(stderr,"icon: %d pixels\n",cyan);
+            CHECK(cyan > 300);
+        }
         CHECK(game.frame.x == 7 && game.frame.y == 7 && desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_Enter,150));
         if (goal == "talk") { // Talk, the first entry, then whom. Without it these keys would attack, and kill
             CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_Enter,250));
             desk.picture("talk-1.ppm");
-            int magenta = 0;
-            for (size_t i = 0; i+3 < desk.last.size(); i += 4) magenta += desk.last[i] > 230 && desk.last[i+1] < 25 && desk.last[i+2] > 230;
+            const int magenta = count(desk.last,true,false);
             std::fprintf(stderr,"portrait: %d pixels\n",magenta);
             CHECK(magenta > 2000);
             CHECK(desk.key(ImGuiKey_Enter,250));
@@ -1323,6 +1349,85 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
     }
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
     std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit. A unit with a picture of the project talks to an enemy.");
+    return 0;
+}
+
+// F5 with the rules of a project: those of the Game Boy Advance games, then modules that stop with an error.
+static int run_rules(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample.parent_path() / "river-post-2",error);
+    if (!source) { std::fprintf(stderr,"%s\n",error.c_str()); return 1; }
+    const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-rules-"+std::to_string(SDL_GetTicksNS())) : out;
+    Session game(host,files);
+    struct Case { const char* name; std::string main; int hp; const char* error; int def = 0; };
+    for (const Case& now : {
+        // Constitution carries the weapon: speed 6 against 2, two strikes of 9. By strength it is 7 against 6, one strike.
+        Case{"gba","require('./gba').apply()\n",12,""}, Case{"none","",21,""},
+        Case{"terrain","",28,"",4}, // both stand on a road that gives 4 defense, and 3 HP at the start of a phase
+        Case{"syntax","local = 1\n",0,"main.luau"},
+        Case{"late","require('fe10.game').on_turn(function() error('no such rule') end)\n",0,"no such rule"}}) {
+        auto p = *source;
+        auto& c = p.chapters[0];
+        c.events.clear();
+        c.units.erase(c.units.begin()+1);
+        c.units[1].position = {1,1};
+        c.units[1].ai = "idle";
+        auto person = [&](const Unit& u) -> auto& { return p.characters[size_t(find_id(p.characters,u.character))]; };
+        auto weapon = [&](const Unit& u) -> auto& { return p.items[size_t(find_id(p.items,u.items[0]))]; };
+        auto& nell = person(c.units[0]);
+        auto& watch = person(c.units[1]);
+        nell.hp = watch.hp = 30;
+        nell.own.stats = {{"str",6},{"skl",0},{"spd",10},{"lck",7},{"def",5},{"con",5}};
+        watch.own.stats = {{"str",10},{"skl",0},{"spd",8},{"lck",5},{"def",3},{"con",6}};
+        nell.own.level = watch.own.level = 1;
+        for (auto& role : p.classes) role.own.skills = std::vector<std::string>{};
+        nell.own.skills = watch.own.skills = std::vector<std::string>{};
+        weapon(c.units[0]).own.weapon = {{"might",5},{"hit",255},{"crit",0},{"weight",9}};
+        weapon(c.units[1]).own.weapon = {{"might",4},{"hit",255},{"crit",0},{"weight",12}};
+        const auto folder = base / now.name;
+        CHECK(keep(sample.parent_path() / "river-post-2",p,folder));
+        fs::create_directories(folder / "res");
+        fs::copy_file(sample.parent_path() / "rules/gba.luau",folder / "res/gba.luau",fs::copy_options::overwrite_existing);
+        std::ofstream(folder / "res/main.luau",std::ios::binary) << now.main;
+        ProjectFiles project;
+        auto ruled = project.open(folder,error);
+        CHECK(ruled);
+        if (!now.main.empty()) ruled->modules = {"main.luau","gba.luau"};
+        else ruled->modules.clear();
+        auto& road = ruled->terrain[size_t(find_id(ruled->terrain,ruled->chapters[0].map[1][0]))];
+        if (now.def) road.own = {{"def",now.def},{"heal",10}};
+        CHECK(project.save(*ruled).empty());
+        Desk desk(game,folder,out);
+        desk.deadline = SDL_GetTicks()+60000;
+        CHECK(desk.live()); // the Scene never runs them, broken or not
+        if (*now.error) {
+            desk.key(ImGuiKey_F5);
+            CHECK(!desk.wait_for([]{ return false; }) && game.state == Preview::Error);
+            std::fprintf(stderr,"%s: %s\n",now.name,game.error.c_str());
+            CHECK(game.error.find("The rules of the project stopped.") == 0 && game.error.find(now.error) != std::string::npos);
+            game.stop();
+            continue;
+        }
+        CHECK(desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
+        if (now.def) { // the map can change under the game, the bonuses cannot
+            road.own["def"] = 1;
+            CHECK(!game.reload(*ruled,0));
+        }
+        CHECK(desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_Enter,150)); // stay, then Attack, the first entry
+        CHECK(desk.key(ImGuiKey_Enter,60));
+        desk.picture((std::string(now.name)+".ppm").c_str());
+        CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_Enter,60) && desk.frames(1200));
+        std::fprintf(stderr,"%s: the sentry has %d HP\n",now.name,int(game.frame.units[1].hp));
+        CHECK(game.frame.units[1].hp == now.hp);
+        if (now.def) {
+            CHECK(desk.wait_for([&]{ return game.frame.turn == 2 && game.frame.phase == 0; }) && desk.frames(300));
+            std::fprintf(stderr,"%s: Nell has %d HP\n",now.name,int(game.frame.units[0].hp));
+            CHECK(game.frame.units[0].hp == 29); // 30, less 10 + 4 - 1 (axe against sword) - 5 - 4, and 3 back
+        }
+        game.stop();
+    }
+    if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
+    std::puts("The rules passed. F5 runs the modules of a project, shows the error of one that stops, and gives terrain its bonuses.");
     return 0;
 }
 
@@ -1524,10 +1629,11 @@ int main(int argc, char** argv) {
     const bool fall = argc > 1 && std::string(argv[1]) == "--fall"; // the same, lost
     const bool fresh = argc > 1 && std::string(argv[1]) == "--fresh"; // New campaign, played and packaged
     const bool arrive = argc > 1 && std::string(argv[1]) == "--arrive"; // units that arrive at a turn, with F5
+    const bool rules = argc > 1 && std::string(argv[1]) == "--rules"; // the Luau modules of a project
     const bool goals = argc > 1 && std::string(argv[1]) == "--goals"; // a boss, turns to survive, a turn limit, with F5
-    if (goals || arrive || flat || hills || chase || props || pieces || steps || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
+    if (rules || goals || arrive || flat || hills || chase || props || pieces || steps || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --pieces | --steps | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh | --arrive | --goals] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --pieces | --steps | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh | --arrive | --goals | --rules] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -1541,7 +1647,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (goals ? run_goals : arrive ? run_arrive : flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : pieces ? run_pieces : steps ? run_steps : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (rules ? run_rules : goals ? run_goals : arrive ? run_arrive : flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : pieces ? run_pieces : steps ? run_steps : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

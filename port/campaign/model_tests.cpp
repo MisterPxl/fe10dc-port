@@ -110,15 +110,23 @@ int main() {
         const auto own = fs::path(copy).concat("-own");
         fs::create_directories(copy / "art/army");
         std::ofstream(copy / "art/army/nell.png") << "a picture";
+        std::ofstream(copy / "art/knife.png") << "an icon";
         std::ofstream(copy / "art/spare.png") << "another";
         auto drawn = *next;
         drawn.characters[0].portrait = drawn.characters[1].portrait = "army/nell.png";
-        CHECK(fe10::campaign::pictures(drawn) == std::vector<std::string>{"army/nell.png"} && fe10::campaign::pictures(*next).empty());
+        drawn.items[0].icon = "knife.png";
+        drawn.chapters[0].music = "ford.wav"; // it goes with the pictures
+        drawn.chapters[1].music = "BGM_MAP04";
+        std::ofstream(copy / "art/ford.wav") << "a song";
+        const std::vector<std::string> named{"army/nell.png", "ford.wav", "knife.png"};
+        CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
         fe10::campaign::ProjectFiles pictured;
         CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());
-        CHECK(fs::file_size(own / "art/army/nell.png") == 9 && !fs::exists(own / "art/spare.png"));
+        CHECK(fs::file_size(own / "art/army/nell.png") == 9 && fs::file_size(own / "art/knife.png") == 7 && !fs::exists(own / "art/spare.png"));
         auto again = pictured.open(own, error);
-        CHECK(again && again->characters[0].portrait == "army/nell.png" && again->characters[2].portrait.empty());
+        CHECK(again && again->characters[0].portrait == "army/nell.png" && again->characters[2].portrait.empty() &&
+              again->items[0].icon == "knife.png" && again->items[1].icon.empty() &&
+              again->chapters[0].music == "ford.wav" && again->chapters[1].music == "BGM_MAP04");
         fs::remove_all(own);
         CHECK(pictured.open(copy, error) && pictured.save(*next).empty() && files.open(copy, error));
     }
@@ -136,6 +144,7 @@ int main() {
         role.caps = {{"hp", 60}, {"res", 20}};
         role.ranks = {{"sword", "SS"}, {"staff", "E"}};
         role.skills.emplace();
+        next->classes[0].looks = {{"sword", "JID_BLADE"}, {"staff", "JID_PRIEST"}};
         person.level = 5;
         person.stats = {{"str", 9}, {"con", 8}};
         person.growths = {{"hp", 80}, {"res", 0}};
@@ -153,6 +162,7 @@ int main() {
                    a.ranks == b.ranks && a.skills == b.skills && a.weapon == b.weapon && a.rank == b.rank;
         };
         CHECK(same(again->classes[0].own, role));
+        CHECK(again->classes[0].looks == next->classes[0].looks && again->classes[1].looks.empty());
         CHECK(same(again->characters[0].own, person));
         CHECK(same(again->items[0].own, weapon));
         CHECK(again->terrain[0].own == next->terrain[0].own && again->terrain[1].own.empty());
@@ -160,6 +170,7 @@ int main() {
         CHECK(!again->classes[1].own.skills && !again->items[0].own.skills);
         CHECK(fe10::campaign::encode(*again) == docs);
         role = {};
+        next->classes[0].looks.clear();
         person = {};
         weapon = {};
         next->terrain[0].own.clear();

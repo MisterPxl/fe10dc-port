@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "music.hpp"
 #include "pack.hpp"
 #include "png.hpp"
 
@@ -225,42 +226,78 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
         preview.select_disc(path);
         page = Page::Scene;
     } else if (type == Picker::Package) write_parcel(path);
-    else if (type == Picker::Portrait) {
-        if (auto problem = import_portrait(path); !problem.empty()) fail(problem);
+    else if (type == Picker::Picture) {
+        if (auto problem = import_picture(path); !problem.empty()) fail(problem);
+    }
+    else if (type == Picker::Music) {
+        if (auto problem = import_music(path); !problem.empty()) fail(problem);
     }
     else if (type == Picker::Open) open(path);
     else if (auto problem = doc.save(path); !problem.empty()) fail(problem);
     else tell("Saved a working copy");
 }
 
-// The project keeps a copy in art/, under the ID of the character. A file that is there stays: undo may name it again.
-string Studio::import_portrait(const fs::path& picture) {
-    const int who = find_id(doc.project.characters,sitter);
-    if (who < 0 || !doc.army() || doc.example || doc.root().empty()) return "Save the project first.";
+namespace {
+// The file as it is, up to `most` MB. False when it is larger or cannot be read.
+bool read(const fs::path& path, unsigned most, rd::Bytes& out) {
     std::error_code ec;
-    const auto size = fs::file_size(picture,ec);
-    rd::Bytes bytes;
-    rd::Picture seen;
-    if (ec || size > (4u << 20)) return "Choose a PNG picture of 4 MB at most.";
-    const auto file = picture.filename().u8string();
-    if (!rd::disc_folder(picture.parent_path())(string(file.begin(),file.end()),bytes)) return "Cannot read this picture.";
-    if (auto why = rd::png_read(bytes,seen); !why.empty()) return "Cannot use this picture: "+why+".";
+    const auto size = fs::file_size(path,ec);
+    if (ec || size > (uintmax_t(most) << 20)) return false;
+    const auto name = path.filename().u8string();
+    return rd::disc_folder(path.parent_path())(string(name.begin(),name.end()),out);
+}
+} // namespace
+
+// A file that is there stays: undo may name it again.
+string Studio::keep(const fs::path& from, const rd::Bytes& bytes, const string& stem, const string& ending, string& name) {
+    std::error_code ec;
     const auto art = doc.root() / "art";
     fs::create_directories(art,ec);
     for (int i = 1; ; ++i) {
-        const string name = sitter+(i > 1 ? "-"+to_string(i) : "")+".png";
+        name = stem+(i > 1 ? "-"+to_string(i) : "")+ending;
         rd::Bytes there;
-        if (fs::symlink_status(art / name,ec).type() == fs::file_type::not_found) {
-            if (!fs::copy_file(picture,art / name,ec) || ec) return "Cannot write in the art folder of the project.";
-        } else if (!rd::disc_folder(art)(name,there) || there != bytes) continue;
-        auto& portrait = doc.project.characters[size_t(who)].portrait;
-        if (portrait != name) {
-            doc.before_change();
-            portrait = name;
-            doc.recheck();
-        }
-        return {};
+        if (fs::symlink_status(art / name,ec).type() == fs::file_type::not_found)
+            return fs::copy_file(from,art / name,ec) && !ec ? "" : "Cannot write in the art folder of the project.";
+        if (rd::disc_folder(art)(name,there) && there == bytes) return {};
     }
+}
+
+string Studio::import_music(const fs::path& sound) {
+    const int who = find_id(doc.project.chapters,scored);
+    if (who < 0 || !doc.army() || doc.example || doc.root().empty()) return "Save the project first.";
+    rd::Bytes bytes, stream;
+    if (!read(sound,64,bytes)) return "Choose a WAV file of 64 MB at most.";
+    if (auto why = rd::wav_stream(bytes,stream); !why.empty()) return "Cannot use this file: "+why+".";
+    string name;
+    if (auto why = keep(sound,bytes,scored,".wav",name); !why.empty()) return why;
+    auto& kept = doc.project.chapters[size_t(who)].music;
+    if (kept != name) {
+        doc.before_change();
+        kept = name;
+        doc.recheck();
+    }
+    return {};
+}
+
+// The copy has the ID of the character or item.
+string Studio::import_picture(const fs::path& picture) {
+    const auto& [of,id] = sitter;
+    const bool item = of == Table::Items;
+    const int who = item ? find_id(doc.project.items,id) : find_id(doc.project.characters,id);
+    if (who < 0 || !doc.army() || doc.example || doc.root().empty()) return "Save the project first.";
+    rd::Bytes bytes;
+    rd::Picture seen;
+    if (!read(picture,4,bytes)) return "Choose a PNG picture of 4 MB at most.";
+    if (auto why = rd::png_read(bytes,seen); !why.empty()) return "Cannot use this picture: "+why+".";
+    string name;
+    if (auto why = keep(picture,bytes,id+(item ? "-icon" : ""),".png",name); !why.empty()) return why;
+    auto& kept = item ? doc.project.items[size_t(who)].icon : doc.project.characters[size_t(who)].portrait;
+    if (kept != name) {
+        doc.before_change();
+        kept = name;
+        doc.recheck();
+    }
+    return {};
 }
 
 bool Studio::commit(Project next) {

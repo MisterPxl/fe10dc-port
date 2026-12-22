@@ -283,8 +283,12 @@ Entry24* fn_800A8008(const char* name) {
     return At24(Index24(name));
 }
 
+#if TARGET_PC   /* campaigns (port/editor/campaign_host.cpp): the record whose weapon model an item has */
+void* (*fe10_item_look)(void* item) = 0;
+#endif
 Entry24* fn_800A80F8(u8** p) {
 #if TARGET_PC   /* p is an item record: its first word is a 32-bit pointer to the id ("IID_...") */
+    if (fe10_item_look) p = (u8**)fe10_item_look(p);
     const char* s = (const char*)fe10_p32(*(u32*)p) + 4;
 #else
     const char* s = (const char*)(*p + 4);

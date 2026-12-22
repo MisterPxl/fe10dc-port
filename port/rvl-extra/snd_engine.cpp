@@ -298,7 +298,9 @@ int16_t Voice::next() {
     if (pos >= w.end) {
         if (!w.loop) { ended = true; return 0; }
         pos = w.loopStart;
-        if (strm) {
+        if (w.format != 2) {
+            /* PCM: no decoder history */
+        } else if (strm) {
             /* history at the loop block from the ADPC table, then decode up to the loop sample */
             uint32_t b = pos / strm->blockSamples;
             const uint8_t* a = strm->adpc + ((size_t)b * strm->nch + ch) * 4;
@@ -321,7 +323,7 @@ int16_t Voice::next() {
                 pos = s + 14;
                 return buf[bufI++];
             }
-        } else if (w.format == 2) {
+        } else {
             h1 = w.ch[ch].loopYn1;
             h2 = w.ch[ch].loopYn2;
         }

@@ -2,6 +2,7 @@
 // records". Independent check: tools/formats/fe10data.py.
 #include "build.hpp"
 #include "document.hpp"
+#include "music.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -135,7 +136,7 @@ int8_t s8(uint8_t v) { return int8_t(v); }
 // Offsets in a record of ItemData, in the order of weapon_numbers, and in the numbers at the end of the others.
 // The game's words for weapon_types, in the order of a rank string.
 constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
-constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14;
+constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24;
 constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
 // TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
@@ -170,9 +171,6 @@ std::map<string, bool> read_skills(const Image& image, const Data& data) { // ID
     return found;
 }
 
-size_t weapon_type(const string& type) {
-    return size_t(std::find(std::begin(weapon_types), std::end(weapon_types), type) - std::begin(weapon_types));
-}
 // The game's letter for a rank. SS is a star there.
 char letter(const string& rank) { return rank == "SS" ? '*' : rank[0]; }
 size_t rank_order(char c) { return string("-EDCBAS*").find(c); }
@@ -184,6 +182,10 @@ std::map<string, string> read_ranks(const string& letters) {
     return ranks;
 }
 } // namespace
+
+size_t weapon_type(const string& type) {
+    return size_t(std::find(std::begin(weapon_types), std::end(weapon_types), type) - std::begin(weapon_types));
+}
 
 namespace {
 template<class T>
@@ -335,6 +337,8 @@ string read_catalog(const Disc& disc, Catalog& out) {
     order(c.people);
     order(c.gear);
 
+    c.music = pieces(disc, names);
+
     const auto skills = read_skills(image, data);
     for (auto& [id, seen] : skills) if (seen && portable(id, "SID_")) c.skills.push_back({id, shown(names, "M" + id, id)});
     order(c.skills);
@@ -419,6 +423,16 @@ string person_face(const Image& image, const string& id) {
     return people && people->count(id) ? data.text(people->at(id).first + 0x10) : string{};
 }
 
+std::map<string, int> icon_numbers(const Image& image) {
+    Image copy = image;
+    const Data data(copy);
+    uint32_t begin = 0, end = 0;
+    std::map<string, int> out;
+    if (const auto known = data.walk(items, begin, end))
+        for (auto& [id, where] : *known) out[id] = image.data[where.first + item_icon] << 8 | image.data[where.first + item_icon + 1];
+    return out;
+}
+
 string terrain_label(const Terrain& t) { return "MT_own_" + t.id; }
 
 string add_terrains(Image& image, const Project& p) {
@@ -454,7 +468,7 @@ string add_terrains(Image& image, const Project& p) {
     return {};
 }
 
-string add_records(Image& image, const Project& p) {
+string add_records(Image& image, const Project& p, const std::map<string, int>& icons) {
     const char* damaged = "FE10Data.cms has an unknown layout.";
     const auto slots = chapter_slots(image);
     if (slots.size() < p.chapters.size()) return damaged;
@@ -511,11 +525,22 @@ string add_records(Image& image, const Project& p) {
         Role role;
         role.best = data.text(found->second.first + job_best);
         if (!c.own.ranks.empty()) {
-            // Only weapons the copied class knows: the others have no animation for it.
-            string first = data.text(found->second.first + job_ranks), best(role.best.size(), '-');
+            // Only weapons the copied class knows, or a class it looks like then: it has no motion for the others.
+            string first = data.text(found->second.first + job_ranks), known = role.best, best(role.best.size(), '-');
+            for (auto& [type, base] : c.looks) {
+                auto other = classes->find(base);
+                if (other == classes->end()) return "Class " + c.id + ": your disc has no " + base + ".";
+                if (!data.text(other->second.first + 0x18).empty())
+                    return "Class " + c.id + ": it cannot look like a class that transforms (" + base + ").";
+                const auto i = weapon_type(type);
+                const auto theirs = data.text(other->second.first + job_best), start = data.text(other->second.first + job_ranks);
+                if (i >= known.size() || i >= first.size() || i >= theirs.size() || i >= start.size() || theirs[i] == '-')
+                    return "Class " + c.id + ": " + base + " does not fight with the weapon type " + type + ".";
+                if (known[i] == '-') known[i] = theirs[i], first[i] = start[i];
+            }
             for (auto& [type, rank] : c.own.ranks) {
                 const auto i = weapon_type(type);
-                if (i >= role.best.size() || i >= first.size() || role.best[i] == '-')
+                if (i >= known.size() || i >= first.size() || known[i] == '-')
                     return "Class " + c.id + ": " + c.base + " does not fight with the weapon type " + type + ".";
                 best[i] = letter(rank);
             }
@@ -547,6 +572,10 @@ string add_records(Image& image, const Project& p) {
         r.text(0, iid(i.id));
         r.text(4, "M" + iid(i.id));
         r.bytes[0x2c] = uint8_t(i.uses);
+        if (auto own = icons.find(i.id); own != icons.end()) {
+            r.bytes[item_icon] = 0;
+            r.bytes[item_icon + 1] = uint8_t(own->second);
+        }
         if (!i.own.weapon.empty() || !i.own.rank.empty()) {
             const auto type = data.text(found->second.first + 0x0c);
             if (std::find(std::begin(disc_types), std::end(disc_types), type) == std::end(disc_types))

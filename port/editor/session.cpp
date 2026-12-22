@@ -78,8 +78,8 @@ fs::path scratch() {
 #endif
 }
 
-// The selected chapter, including unsaved edits. Optional resources are dropped before
-// validation: a project's code never runs on open.
+// The selected chapter, including unsaved edits. Overlays are dropped before validation. The rules
+// of a project only run when its author plays it (F5): never on open, and not in the Scene.
 string copy(const Project& p, int index, bool play, Project& out, std::vector<int>& from) {
     if (auto why = rd::stage(p, index, out, from, play); !why.empty()) return why;
     if (play && p.format == 1) out.chapters[0].events = p.chapters[size_t(index)].events; // scene editing starts on the map
@@ -136,6 +136,16 @@ bool reloadable(const Project& was, const Project& next, const rd::Plan& next_la
     return encode(rest) == encode(kept);
 }
 
+bool take(const fs::path& from, const std::vector<string>& names, const fs::path& folder) {
+    std::error_code ec;
+    for (auto& name : names) {
+        const fs::path path(std::u8string(name.begin(), name.end()));
+        fs::create_directories((folder / path).parent_path(), ec);
+        if (ec || !fs::copy_file(from / path, folder / path, ec)) return false;
+    }
+    return true;
+}
+
 bool write(const Project& p, const fs::path& root, const fs::path& folder) {
     std::error_code ec;
     fs::remove_all(folder, ec);
@@ -146,12 +156,17 @@ bool write(const Project& p, const fs::path& root, const fs::path& folder) {
         out.close();
         if (!out) return false;
     }
-    for (auto& name : pictures(p)) {
-        const auto to = folder / "art" / fs::u8path(name);
-        fs::create_directories(to.parent_path(), ec);
-        if (ec || !fs::copy_file(root / "art" / fs::u8path(name), to, ec)) return false;
-    }
-    return true;
+    return take(root / "art", art_files(p), folder / "art") && take(root / "res", p.modules, folder / "res");
+}
+
+// The rules run as the only script mod of the session.
+bool write_rules(const Project& p, const fs::path& root, const fs::path& mods) {
+    if (p.modules.empty()) return true;
+    if (!take(root / "res", p.modules, mods / "rules/res")) return false;
+    std::ofstream out(mods / "rules/mod.json", std::ios::binary);
+    out << rules_manifest(p);
+    out.close();
+    return bool(out);
 }
 } // namespace
 
@@ -186,7 +201,7 @@ bool Session::spawn() {
     set("FE10_USER_DIR", utf8(temporary / "profile"));
     set("FE10_NAND_DIR", utf8(temporary / "nand"));
     set("FE10_MODS_DIR", utf8(temporary / "mods"));
-    set("FE10_SESSION_NO_MODS", "1");
+    if (running.modules.empty()) set("FE10_SESSION_NO_MODS", "1");
     set("FE10_NO_SAVE_BACKUP", "1");
     set("FE10_CRASH_DIALOG", "0");
     set("FE10_OFFSCREEN", "1280x800");
@@ -224,7 +239,7 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
     std::error_code ec;
     for (auto sub : {"profile", "nand", "mods"})
         if (!fs::create_directories(temporary / sub, ec)) return fail("Cannot prepare the RD preview folder.");
-    if (!write(first, project, temporary / "source")) return fail("Cannot write the RD preview snapshot.");
+    if (!write(first, project, temporary / "source") || !write_rules(first, project, temporary / "mods")) return fail("Cannot write the RD preview snapshot.");
     running = first;
     shown = encode(first);
     refused.clear();

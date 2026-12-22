@@ -175,12 +175,14 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.sets.clear();
     map.units.clear();
     map.lose_if_lost.clear();
+    if (play) out.modules = p.modules; // the rules act on fights and turns
     if (!play) { // the scene has no fight and no turn
         for (auto& t : out.terrain) t.own.clear();
         map.boss.clear();
         map.survive = map.limit = 0;
         map.also_lost.clear();
         map.moments.clear();
+        map.music.clear();
     }
     if (!play && !map.places.empty()) { // the scene is a format 1 project, which has none: check their tiles here
         Plan tiles;
@@ -217,7 +219,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         }
         if (find_id(out.classes, role.id) < 0) {
             out.classes.push_back(role);
-            if (!play) out.classes.back().own = {};
+            if (!play) out.classes.back().own = {}, out.classes.back().looks.clear();
         }
         return {};
     };
@@ -228,7 +230,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             return (item < 0 ? id : p.items[size_t(item)].name) + needs;
         if (find_id(out.items, id) < 0) {
             out.items.push_back(p.items[size_t(item)]);
-            if (!play) out.items.back().own = {};
+            if (!play) out.items.back().own = {}, out.items.back().icon.clear();
         }
         return {};
     };

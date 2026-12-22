@@ -9,7 +9,9 @@
 #include "script.hpp"
 #include "fe10/endian.h"
 #include "fe10/input.h"
+#include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
+#include "fe10/scripts.h"
 #include "fe10/svc_fe.h"
 #include "fe10/vfs.hpp"
 
@@ -526,6 +528,7 @@ Files tell(const campaign::Project& source) {
         script.units.back().turn = u.turn;
     }
     campaign::host::share_effects(built.effects);
+    campaign::host::share_looks(built.looks);
     return std::move(built.files);
 }
 } // namespace
@@ -542,8 +545,7 @@ void mount(const char* files) {
         return value && fs::path(reinterpret_cast<const char8_t*>(value)) == dir / folder;
     };
     if (!matches("FE10_NAND_DIR", "nand") || !matches("FE10_USER_DIR", "profile") ||
-        !matches("FE10_MODS_DIR", "mods") || std::getenv("FE10_NAND_TEMPLATE") ||
-        !std::getenv("FE10_SESSION_NO_MODS") || std::strcmp(std::getenv("FE10_SESSION_NO_MODS"), "1"))
+        !matches("FE10_MODS_DIR", "mods") || std::getenv("FE10_NAND_TEMPLATE"))
         fail("The RD test profile is not isolated.");
     const int rev = disc::revision(string(files) + "/..");
     if (rev < 0 || (disc::buildRevision() >= 0 && rev != disc::buildRevision()))
@@ -551,14 +553,17 @@ void mount(const char* files) {
     string error;
     auto source = campaign::load(dir / "source", error);
     if (!source) fail(error);
-    if (source->chapters.size() != 1 || !source->overlays.empty() || !source->modules.empty())
-        fail("The editor expects a single chapter and no external resources.");
     editing = mailbox->edit != 0;
+    if (source->chapters.size() != 1 || !source->overlays.empty() || (editing && !source->modules.empty()))
+        fail("The editor expects a single chapter and no external resources.");
+    if (fe10_session_mods_disabled() != int(source->modules.empty())) fail("The RD test profile is not isolated.");
+    if (!source->modules.empty() && !fe10_scripts_failure() && !fe10_scripts_running())
+        fail("This build of fe10_host cannot run the rules of the project.");
     story = source->format == 2;
     auto overlay = story ? tell(*source) : show(*source);
     for (auto& f : overlay)
         if (!vfs::add_buffer(f.first, std::move(f.second))) fail("Cannot mount " + f.first);
-    // Session mods are disabled. Register only the native service providers.
+    // The only script mod is the project's rules, if any. Register the native service providers for the editor too.
     fe10_services_init();
     fe10_fe_services_init();
     game = reinterpret_cast<const Fe10GameService*>(fe10_service_find(FE10_GAME_SERVICE, 1, 0));
@@ -598,6 +603,7 @@ void frame(int number, bool drawn) {
     Fe10GameState state{};
     game->state(&state);
     mailbox->boot.store(number);
+    if (const char* why = fe10_scripts_failure()) fail(string("The rules of the project stopped. ") + why);
     if (started < 0) {
         if (number > 8000) fail("RD did not enter the chapter. Check the game extract and host build.");
         // In edit mode the opening never ends: the chapter starts with its map, before any turn.

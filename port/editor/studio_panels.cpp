@@ -108,7 +108,7 @@ void Studio::inspector() {
         if (p.modules.empty() && p.overlays.empty()) wrap("No optional files.");
         for (auto& path : p.overlays) wrap("files/"+path,text);
         for (auto& path : p.modules) wrap("res/"+path,text);
-        wrap("Save as includes these files. Scripts stay inactive.",faint);
+        wrap(p.format == 2 ? "Save as includes these files. F5 and the package run the modules." : "Save as includes these files. Scripts stay inactive.",faint);
         return;
     }
     map_properties();
@@ -567,6 +567,27 @@ void Studio::unit_details(int index) {
     EndDisabled();
 }
 
+void Studio::music_field(Chapter& c) {
+    rule();
+    section("Music");
+    const bool own = campaign::own_music(c.music);
+    std::vector<Record> choices{{"","As the chapter of the disc at this place"}};
+    choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
+    if (!c.music.empty() && find_id(choices,c.music) < 0) choices.insert(choices.begin()+1,{c.music,own ? "Own: "+c.music : c.music});
+    reference("Theme of the map",c.music,choices);
+    const bool kept = !doc.root().empty() && !doc.example;
+    BeginDisabled(!kept);
+    if (button("own music","Use a WAV file...",Icon::Folder,-1)) {
+        scored = c.id;
+        requested = Picker::Music;
+    }
+    EndDisabled();
+    if (!kept) wrap("Save the project first: it keeps a copy of the file.",faint);
+    else if (own) wrap("16 or 24 bits, mono or stereo, up to 48000 Hz. It repeats from the loop marked in the file, or from the start.",faint);
+    if (catalog.music.empty()) wrap("Choose your RFEE01 folder in the File menu to pick music of the disc.",faint);
+    wrap("Fights keep the themes of the disc.",faint);
+}
+
 void Studio::chapter_properties() {
     auto& p = doc.project;
     auto& c = doc.current();
@@ -654,6 +675,7 @@ void Studio::chapter_properties() {
         wrap(c.limit ? "Lost as turn "+to_string(c.limit+1)+" starts." : "0: no limit.",faint);
     }
     if (doc.army()) wrap("The unit of a goal or a defeat must be alive in every version of the story. Whoever could have died before is refused.",faint);
+    if (doc.army()) music_field(c);
     rule();
     section("Scene of Radiant Dawn");
     const bool flat = c.radiant && c.radiant->map == rd::flat_scene;
@@ -955,32 +977,44 @@ void Studio::base_record(string& base, const char* prefix) {
     if (base.empty()) wrap("The campaign cannot be packaged without it.",gold);
 }
 
-void Studio::portrait_field(Character& who) {
+// True when there is a picture and it can be described.
+bool Studio::picture_field(Table of, const string& id, string& path, const char* name, const char* without) {
     const bool kept = !doc.root().empty() && !doc.example;
-    prop("Portrait");
     BeginDisabled(!kept);
-    if (button("portrait",who.portrait.empty() ? "Choose a PNG..." : who.portrait.c_str(),Icon::Folder,-1)) {
-        sitter = who.id;
-        requested = Picker::Portrait;
+    if (button(name,path.empty() ? "Choose a PNG..." : path.c_str(),Icon::Folder,-1)) {
+        sitter = {of,id};
+        requested = Picker::Picture;
     }
     EndDisabled();
-    if (who.portrait.empty()) {
-        wrap(kept ? "Without one, the face of the disc's person this character copies." : "Save the project first: it keeps a copy of the picture.",faint);
-        return;
+    if (path.empty()) {
+        wrap(kept ? without : "Save the project first: it keeps a copy of the picture.",faint);
+        return false;
     }
     const auto folder = (doc.root() / "art").u8string();
-    const auto shown = gallery.look({Gallery::Subject::File,string(folder.begin(),folder.end()),who.portrait});
+    const auto shown = gallery.look({Gallery::Subject::File,string(folder.begin(),folder.end()),path});
     if (shown.state == Gallery::Ready) {
         constexpr float page = Gallery::page_size, cell = Gallery::size;
         const ImVec2 from{(shown.column*cell+.5f)/page,(shown.row*cell+.5f)/page}, at = GetCursorScreenPos();
         GetWindowDrawList()->AddRectFilled(at,at+ImVec2(cell,cell),raised,3);
         Image(ImTextureID(gallery.texture(shown.page)),{cell,cell},from,from+ImVec2(1,1)*((cell-1)/page));
     } else if (shown.state == Gallery::Missing && !preview.files.empty()) wrap("This picture cannot be shown.",gold);
-    if (button("no portrait","Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
+    if (button(("no "+string(name)).c_str(),of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
         doc.before_change();
-        who.portrait.clear();
+        path.clear();
     }
-    wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear, and the eyes and mouth do not move.",faint);
+    return true;
+}
+
+void Studio::portrait_field(Character& who) {
+    prop("Portrait");
+    if (picture_field(Table::Characters,who.id,who.portrait,"portrait","Without one, the face of the disc's person this character copies."))
+        wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear, and the eyes and mouth do not move.",faint);
+}
+
+void Studio::icon_field(Item& item) {
+    prop("Icon");
+    if (picture_field(Table::Items,item.id,item.icon,"icon","Without one, the icon of the disc's item this one copies."))
+        wrap("24 x 24 is the size in the game. Another size is made to fit, in the middle. Clear parts stay clear. All icons of the game share 256 colors, so shades may change a little.",faint);
 }
 
 void Studio::database_properties() {
@@ -1026,7 +1060,7 @@ void Studio::database_properties() {
     case Table::Items:
         edit("Display name",p.items[record].name);
         number("Initial uses",p.items[record].uses);
-        if (doc.army()) { base_record(p.items[record].base,"IID_"); item_values(p.items[record]); break; }
+        if (doc.army()) { base_record(p.items[record].base,"IID_"); icon_field(p.items[record]); item_values(p.items[record]); break; }
         reference("RD effect",p.items[record].radiant,{{"","Unbound"},{"herb","Herb · healing"}});
         wrap("The game uses the native Herb effect, with your item name and use count.",faint);
         break;

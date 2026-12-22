@@ -10,21 +10,27 @@ namespace fe10::editor::rd {
 // Saves hold record and flag positions. Raise this when the same project would give other ones.
 constexpr int builder_version = 1;
 
+// The game finds the battle model of a class by its ID, in a table of the disc. New class ID, the disc's class
+// it looks like, and the only weapon type it does with: a position in weapon_types, -1 for all the others.
+struct ClassLook { string job, base; int weapon = -1; };
+
 struct Built {
     Files files; // by disc path
     // Items that need the effect of another one when used: new item ID, copied item ID. The game finds an
     // effect by the name <IID>_UFX, which only the host can register.
     std::vector<std::pair<string, string>> effects;
+    std::vector<ClassLook> looks;
 };
 
 // Returns an error for the designer, or nothing. `out` is unchanged on failure. `alone` is for a project of one
 // chapter, tried from the editor: its number on screen. The script then stops at the victory, on the map.
-// `art` reads the pictures of the project, by their path in art/.
+// `art` reads the pictures and the music of the project, by their path in art/.
 string build(const Project& project, const Disc& disc, const Disc& art, Built& out, int alone = 0);
 
 // FE10Data.cms, uncompressed: one more record per character, class and item at the end of their
 // tables, and one chapter record per chapter. records.cpp
-string add_records(Image& data, const Project& project);
+string add_records(Image& data, const Project& project, const std::map<string, int>& icons = {}); // of items, by ID
+std::map<string, int> icon_numbers(const Image& data); // by IID_*
 // The bonuses of the terrains that have their own: each takes over one record of own_terrains. records.cpp
 string add_terrains(Image& data, const Project& project);
 string terrain_label(const Terrain& t); // of its name in Mess/e_common.m
@@ -57,6 +63,7 @@ struct Catalog {
     std::map<string, Values> values; // by record ID
     std::map<string, std::map<string, int>> terrain; // terrain_numbers of each preset of `grounds`
     std::vector<Record> skills;      // those players see, by name
+    std::vector<Record> music;       // BGM_* and title, in the order of the Sound Room
     const Job* job(const string& id) const;
     const Person* person(const string& id) const;
     const Gear* item(const string& id) const;
@@ -67,6 +74,7 @@ string read_catalog(const Disc& disc, Catalog& out);
 // Names in the game. They are lowercase after the prefix; those of the disc never are.
 inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }
+size_t weapon_type(const string& type); // position in weapon_types. records.cpp
 inline string iid(const string& id) { return "IID_" + id; }
 inline string fid(const string& id) { return "FID_" + id; }
 inline string large_fid(const string& id) { return "FID_L_" + id; } // the game looks for "FID_L_"

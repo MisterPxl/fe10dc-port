@@ -5,16 +5,20 @@ import itertools
 import json
 import os
 import sys
+import wave
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'formats'))
+import brstm
 import cmb
 import dispos
 import fe10data
 import lz10
 import mapdata
 import tpl
+from brsar import Rsar
 from isbin import ISBin
 from pack import unpack
+from sound_data import SoundData
 
 source, disc, built = sys.argv[1:4]
 failed = 0
@@ -110,6 +114,8 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
             want.update({k: r[k] for k in ('uses', 'might', 'hit', 'crit', 'weight') if k in r})
             if 'rank' in r:
                 want['rank'] = letter(r['rank'])
+            if 'icon' in r:  # its cell is checked with the pictures
+                want['icon'] = made['icon']
         else:
             job = tables['classes']['JID_' + r['class']]
             stats = dict(r.get('stats', {}), hp=r['hp'])
@@ -380,5 +386,66 @@ if talkers:
                 check('%sown_%s.cms: the picture of the project, %d off at most' % (folder, who, max(off)), max(off) < 40)
 
 end = cmb.Script(data(built, 'Scripts/CFINAL.cmb'))
+# Icons: the sheets keep every cell of the disc but those of the pictures, which nothing else in the campaign shows.
+drawn = {r['id']: r['icon'] for r in db['items'] if 'icon' in r}
+if drawn:
+    cells = {i: tables['items']['IID_' + i]['icon'] for i in drawn}
+    others = {tables['items']['IID_' + r['id']]['icon'] for r in db['items'] if 'icon' not in r}
+    check('icons: a cell for each picture', len(set(cells.values())) == len(set(drawn.values())) == len(set(zip(cells.values(), drawn.values()))) and
+          not others & set(cells.values()) and all(0 <= c < 256 for c in cells.values()))
+    for name, across in ('icon.cms', 24), ('icon_wide.cms', 18):
+        a, b = [tpl.TPL.from_file(os.path.join(root, 'window', name)).images for root in (disc, built)]
+        w, h = a[0].width, a[0].height
+        before_, after_ = a[0].decode()[2], b[0].decode()[2]
+        cell = lambda img, n: [img[4 * (w * (n // 32 * 24 + y) + n % 32 * across):][:4 * across] for y in range(24)]
+        check('%s: the other icons unchanged' % name, (w, h) == (b[0].width, b[0].height) == (32 * across, 288) and
+              a[1].decode() == b[1].decode() and
+              all(cell(before_, n) == cell(after_, n) for n in range(384) if n - 128 not in cells.values()))
+        for who, path in sorted(drawn.items()):
+            pw, ph, rgba = tpl.read_png(os.path.join(source, 'art', *path.split('/')))
+            assert pw == ph
+            rows, far = cell(after_, 128 + cells[who]), 0
+            for y in range(24):
+                for x in range(across):  # the middle of the pixel in the picture
+                    at = 4 * (int((y + .5) * ph / 24) * pw + int((x + .5) * pw / across))
+                    p, q = rgba[at:at + 4], rows[y][4 * x:4 * x + 4]
+                    far += abs(p[3] - q[3]) + (sum(abs(p[k] - q[k]) for k in range(3)) if p[3] and q[3] else 0)
+            check('%s: %s, %.1f off a pixel' % (name, who, far / 24 / across), far / 24 / across < 30)
+# Music: the records of the chapters name it, and a file of the project is a stream under the name of one of the disc.
+music = [c.get('music') for c in chapters]
+if any(music):
+    name = 'Sound/sound_data_en.cms'
+    quiet, loud = [SoundData(os.path.join(root, *name.split('/'))) for root in (disc, built)]
+    archive = Rsar(data(disc, 'Sound/sound_us.brsar'))
+    path_of = {s['label']: archive.files[s['file']]['external'] for s in archive.sounds}
+    was, now = [{r['label']: r for r in t.dump('bgm')} for t in (quiet, loud)]
+    themes, hosts = dict(zip(slots, music)), {}
+    ok = True
+    for a, b in zip(quiet.dump('map_bgm'), loud.dump('map_bgm')):
+        want = themes.get(a['chapter'])
+        if want and want.endswith('.wav'):
+            ok &= hosts.setdefault(want, b['map'][0]) == b['map'][0]
+            a['map'][0] = b['map'][0]
+        elif want:
+            a['map'][0] = want
+        ok &= a == b
+    check('music: the theme of each chapter, and nothing else in its record', ok)
+    check('music: the other sounds unchanged', all(now[k] == was[k] for k in was if k not in hosts.values()) and was.keys() == now.keys() and
+          all(quiet.dump(t) == loud.dump(t) for t in ('battle_bgm', 'sfx', 'voice')))
+    paths = [path_of[now[label]['sound']] for label in hosts.values()]
+    elsewhere = {path_of.get(r['sound']) for k, r in was.items() if not k.startswith(('BGM_EVT_', 'BGM_ROOM_'))}
+    elsewhere |= {path_of[was[m]['sound']] for m in music if m in was}
+    check('music: a stream of its own for each file, of a scene of the disc', len(set(paths)) == len(paths) and not set(paths) & elsewhere)
+    for wav, path in zip(hosts, paths):
+        with wave.open(os.path.join(source, 'art', *wav.split('/')), 'rb') as w:
+            step, count, sample_rate = w.getsampwidth(), w.getnframes(), w.getframerate()
+            raw = w.readframes(count)
+            channels = w.getnchannels()
+        stream = brstm.load(os.path.join(built, 'Sound', *path.split('/')))
+        got = stream.decode()
+        want = [[int.from_bytes(raw[at + step - 2:at + step], 'little', signed=True) for at in range(c * step, stream.nsamples * channels * step, channels * step)]
+                for c in range(channels)]
+        check('%s: the samples of %s, looped from %s' % (path, wav, stream.loop_start), stream.rate == sample_rate and stream.loop and
+              stream.nsamples <= count and [list(c) for c in got] == want)
 check('ending', [f.name for f in end.functions] == ['Startup', 'BeforeEpilogue', 'AfterEpilogue', 'GrandFinale'])
 sys.exit(failed != 0)

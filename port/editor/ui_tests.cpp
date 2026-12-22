@@ -845,7 +845,11 @@ static int run() {
     job.skills = {"SID_SHOVE","SID_CRIT5"};
     sword.weapon = {{"might",6},{"hit",90},{"crit",0},{"weight",7}};
     sword.rank = "D";
-    catalog.values = {{"PID_EDDIE",person},{"JID_BLADE",job},{"IID_IRONSWORD",sword}};
+    Values lancer = job;
+    lancer.ranks = {{"lance","A"}};
+    catalog.values = {{"PID_EDDIE",person},{"JID_BLADE",job},{"JID_SOLDIER",lancer},{"JID_HALBERDIER",lancer},{"IID_IRONSWORD",sword}};
+    for (const char* id : {"JID_HALBERDIER","JID_SOLDIER"}) // of the same move as the Myrmidon, or not
+        if (!catalog.job(id)) catalog.jobs.push_back({id,id+4,"",string(id) == "JID_SOLDIER" ? catalog.job("JID_BLADE")->move : 9,18,30});
     catalog.gear.push_back({"IID_IRONSWORD","Iron Sword","sword","D",40,12});
     catalog.skills = {{"SID_CRIT5","Critical +5"},{"SID_SHOVE","Shove"},{"SID_WRATH","Wrath"}};
     saga.use(catalog);
@@ -903,6 +907,16 @@ static int run() {
     hit("tree/database/Classes"); // Runner
     fill("HIGHEST STATISTICS/hp","40");
     CHECK(q.classes[0].own.caps == (std::map<string,int>{{"hp",40}}) && tale.problem.empty() && back());
+    pick("add type","lance"); // with the look of a class that has it and moves as far
+    CHECK(q.classes[0].own.ranks == (std::map<string,string>{{"sword","A"},{"lance","A"}}) && tale.problem.empty());
+    CHECK(q.classes[0].looks == (std::map<string,string>{{"lance","JID_SOLDIER"}}));
+    pick("look lance","JID_HALBERDIER");
+    CHECK(q.classes[0].looks.at("lance") == "JID_HALBERDIER" && tale.problem.empty());
+    pick("rank lance","D"); // so that the list opens near its top
+    pick("rank lance",""); // Cannot use it
+    CHECK(q.classes[0].looks.empty() && !q.classes[0].own.ranks.count("lance") && tale.problem.empty());
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
     hit("skill/SID_CRIT5/remove");
     CHECK(q.classes[0].own.skills == std::vector<string>{"SID_SHOVE"} && tale.problem.empty() && back());
     hit("tree/database/Items"); // the knife
@@ -961,10 +975,10 @@ static int run() {
         return gallery_home / name;
     };
     const auto sitter = q.characters[0].id;
-    auto choose = [&](const fs::path& picture) {
-        hit("portrait");
-        const bool asked = saga.requested == Picker::Portrait;
-        saga.picked(Picker::Portrait,picture,{});
+    auto choose = [&](const fs::path& picture, const char* field = "portrait") {
+        hit(field);
+        const bool asked = saga.requested == Picker::Picture;
+        saga.picked(Picker::Picture,picture,{});
         turn();
         return asked;
     };
@@ -980,6 +994,41 @@ static int run() {
     type(ImGuiKey_Escape);
     hit("no portrait");
     CHECK(q.characters[0].portrait.empty() && tale.problem.empty());
+    // And one for an item, under a name of its own.
+    hit("tree/database/Items");
+    const auto thing = q.items[0].id;
+    CHECK(choose(gallery_home / "one.png","icon") && q.items[0].icon == thing+"-icon.png" && q.characters[0].portrait.empty());
+    CHECK(fs::exists(gallery_home / "project/art" / (thing+"-icon.png")) && tale.problem.empty());
+    hit("save");
+    CHECK(!tale.dirty());
+    std::string trouble;
+    const auto stored = fe10::campaign::load(gallery_home / "project",trouble);
+    CHECK(stored && stored->items[0].icon == q.items[0].icon);
+    hit("no icon");
+    CHECK(q.items[0].icon.empty() && tale.problem.empty());
+    hit("undo");
+    CHECK(q.items[0].icon == thing+"-icon.png");
+    // Music of a chapter: a WAV file, or a piece of the disc.
+    hit("tree/chapter/"+q.chapters[0].id+"/goal");
+    const auto place = q.chapters[0].id;
+    auto play = [&](const fs::path& sound) {
+        hit("own music");
+        const bool asked = saga.requested == Picker::Music;
+        saga.picked(Picker::Music,sound,{});
+        turn();
+        return asked;
+    };
+    CHECK(play(gallery_home / "bad.png") && q.chapters[0].music.empty() && FindWindowByName("##studio dialog")->Active);
+    type(ImGuiKey_Escape);
+    string sound("RIFF\0\0\0\0WAVEfmt \x10\0\0\0\1\0\1\0\x40\x1f\0\0\x80\x3e\0\0\2\0\x10\0" "data\x80\x3e\0\0",44);
+    sound.resize(44+16000); // a second of silence
+    std::ofstream(gallery_home / "hum.wav",std::ios::binary) << sound;
+    CHECK(play(gallery_home / "hum.wav") && q.chapters[0].music == place+".wav" && tale.problem.empty() && tale.dirty());
+    CHECK(fs::file_size(gallery_home / "project/art" / (place+".wav")) == sound.size());
+    pick("Theme of the map","");
+    CHECK(q.chapters[0].music.empty() && tale.problem.empty());
+    hit("undo");
+    CHECK(q.chapters[0].music == place+".wav");
     fs::remove_all(gallery_home);
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;

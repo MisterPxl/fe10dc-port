@@ -275,12 +275,27 @@ struct Catalog {
         auto base = [&](Field record, const char* prefix, std::string& out) {
             if (record.value.find("base")) out = record["base"].disc(prefix);
         };
+        auto picture = [&](Field record, const char* name, std::string& out) {
+            if (!record.value.find(name)) return;
+            out = record[name].text();
+            if (!portable_path(out) || out.size() <= 4 || out.compare(out.size() - 4, 4, ".png") != 0)
+                record[name].fail("expected a portable relative path to a .png picture");
+        };
         db["classes"].each([&](Field c) {
-            c.object({"id", "name", "move"}, fields({"caps", "ranks", "skills"}, {"radiant", "base"}));
+            c.object({"id", "name", "move"}, fields({"caps", "ranks", "skills", "looks"}, {"radiant", "base"}));
             project.classes.push_back({{c["id"].define(classes), c["name"].text()}, c["move"].number()});
             if (c.value.find("radiant")) project.classes.back().radiant = c["radiant"].id();
             base(c, "JID_", project.classes.back().base);
             values(c, project.classes.back().own);
+            if (!c.value.find("looks")) return;
+            auto looks = c["looks"];
+            looks.object({}, Keys(std::begin(weapon_types), std::end(weapon_types)));
+            if (looks.value.object.empty()) looks.fail("expected at least one weapon type");
+            for (const std::string type : weapon_types) {
+                if (!looks.value.find(type)) continue;
+                project.classes.back().looks[type] = looks[type.c_str()].disc("JID_");
+                if (!project.classes.back().own.ranks.count(type)) looks[type.c_str()].fail("needs a highest rank in ranks");
+            }
         });
         db["characters"].each([&](Field c) {
             c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait"}, {"base"}));
@@ -288,18 +303,15 @@ struct Catalog {
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);
             values(c, project.characters.back().own);
-            if (c.value.find("portrait")) {
-                auto& path = project.characters.back().portrait = c["portrait"].text();
-                if (!portable_path(path) || path.size() <= 4 || path.compare(path.size() - 4, 4, ".png") != 0)
-                    c["portrait"].fail("expected a portable relative path to a .png picture");
-            }
+            picture(c, "portrait", project.characters.back().portrait);
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank"}, {"radiant", "base"}));
+            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon"}, {"radiant", "base"}));
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
             base(i, "IID_", project.items.back().base);
             values(i, project.items.back().own);
+            picture(i, "icon", project.items.back().icon);
         });
         db["terrain"].each([&](Field t) {
             t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal"} : Keys{"radiant"});
@@ -347,12 +359,17 @@ struct Catalog {
 
     void chapter(Field doc, Chapter& out) {
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments"} : Keys{"radiant", "heights", "props"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
             scene.object({"map", "x", "y"});
             out.radiant = Scene{scene["map"].id(), {scene["x"].number(), scene["y"].number()}};
+        }
+        if (doc.value.find("music")) {
+            out.music = doc["music"].text();
+            if (own_music(out.music) ? !portable_path(out.music) : (doc["music"].disc("BGM_"), false))
+                doc["music"].fail("expected a portable relative path to a .wav file");
         }
         doc["map"].each([&](Field row) {
             if (row.value.array.empty() || (!out.map.empty() && row.value.array.size() != out.map.front().size()))
@@ -600,16 +617,19 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
 
     catalog.format = project.format;
     if (!source.document("database.json", [&](Field db) { catalog.database(db, project); })) return std::nullopt;
-    for (size_t i = 0; i < project.characters.size(); ++i) {
-        const auto& path = project.characters[i].portrait;
-        if (path.empty()) continue;
+    auto stored = [&](const std::string& path, const std::string& where, unsigned most) { // in MiB
+        if (path.empty()) return true;
         std::error_code ec;
         const bool there = source.regular("art/" + path);
-        if (there && fs::file_size(root / fs::u8path("art/" + path), ec) <= (4u << 20) && !ec) continue;
-        error = "database.json#/characters/" + std::to_string(i) + "/portrait: " +
-                (there ? "unreadable or larger than 4 MiB: art/" : "missing, mis-cased or linked file art/") + path;
-        return std::nullopt;
-    }
+        if (there && fs::file_size(root / fs::u8path("art/" + path), ec) <= (most << 20) && !ec) return true;
+        error = where + ": " +
+                (there ? "unreadable or larger than " + std::to_string(most) + " MiB: art/" : "missing, mis-cased or linked file art/") + path;
+        return false;
+    };
+    for (size_t i = 0; i < project.characters.size(); ++i)
+        if (!stored(project.characters[i].portrait, "database.json#/characters/" + std::to_string(i) + "/portrait", 4)) return std::nullopt;
+    for (size_t i = 0; i < project.items.size(); ++i)
+        if (!stored(project.items[i].icon, "database.json#/items/" + std::to_string(i) + "/icon", 4)) return std::nullopt;
     for (size_t i = 0; i < project.army.size(); ++i)
         if (!catalog.characters.count(project.army[i])) {
             error = "campaign.json#/army/" + std::to_string(i) + ": unknown character " + project.army[i];
@@ -619,6 +639,7 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         if (!source.document("chapters/" + chapter.id + ".json", [&](Field doc) {
             catalog.chapter(doc, chapter);
         })) return std::nullopt;
+        if (own_music(chapter.music) && !stored(chapter.music, "chapters/" + chapter.id + ".json#/music", 64)) return std::nullopt;
     }
     return project;
 }
@@ -643,9 +664,11 @@ std::optional<Project> load(const fs::path& root, std::string& error, Documents&
     return read_project(root, error, nullptr, &documents);
 }
 
-std::vector<std::string> pictures(const Project& project) {
+std::vector<std::string> art_files(const Project& project) {
     std::set<std::string> names;
     for (const auto& c : project.characters) if (!c.portrait.empty()) names.insert(c.portrait);
+    for (const auto& i : project.items) if (!i.icon.empty()) names.insert(i.icon);
+    for (const auto& c : project.chapters) if (own_music(c.music)) names.insert(c.music);
     return {names.begin(), names.end()};
 }
 

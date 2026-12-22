@@ -51,6 +51,7 @@ database.json               shared records
 chapters/<id>.json          one file per listed chapter
 files/<disc path>           optional VFS overlay
 art/<name>.png              optional pictures that the database names (format 2)
+art/<name>.wav              optional music that chapters name (format 2)
 res/main.luau               required only with rules
 res/<module>.luau           optional additional modules
 ```
@@ -196,9 +197,11 @@ stays as in the record of the disc.
 | character | `ranks` | Weapon type to rank. |
 | character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
-| class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class. |
+| class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
+| class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
 | class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. |
 | item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
+| item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
 | item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
 
 Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
@@ -219,8 +222,24 @@ What the game does with them, to know before balancing a chapter:
 - The skills of a class count too: a class with `"skills": []` made from the Myrmidon loses its critical bonus of 5.
 - The scene in Campaign Studio shows the units without these values. **F5** and the package use them.
 
-There is no field for the range or the price of an item, for the base values and growths of a class, or to give a class a weapon
-type that its `base` does not have.
+There is no field for the range or the price of an item, or for the base values and growths of a class.
+
+`looks` gives a class a weapon type that its `base` does not have. No rider of the disc without wings has both sword and lance, for
+instance: the model of the sword rider has no motion with a lance. This one becomes the lance rider when it takes a lance:
+
+```json
+{"id": "cavalier", "name": "Cavalier", "move": 7, "base": "JID_SWORDKNIGHT",
+ "ranks": {"sword": "A", "lance": "A"}, "looks": {"lance": "JID_LANCEKNIGHT"}}
+```
+
+- Each type of `looks` needs its rank in `ranks`. The first rank, for a character without one, is that of the other class.
+- Only the look changes: movement, statistics, skills and the kind of unit stay those of `base`. Choose a class of the same kind.
+- The map model changes when the weapon does: in the menu or before a fight. It keeps the colors of the character
+  when the other class has them too: the disc has `AID_KINGHT_SW_Cr` and `AID_KINGHT_SP_Cr` for the riders of Crimea.
+- The scene in Campaign Studio shows the look of `base`. **F5** and the package show the others.
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0), with battle scenes and with map animations: `tools/port/script_checks/looks/check.sh NEW_FOLDER`.
+Not tried: a weapon that breaks, an enemy with two types, a class on foot with the look of a rider, Windows.
 
 ### Terrain
 
@@ -413,21 +432,47 @@ Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_ch
 
 ### Pictures
 
-`portrait` (optional, on a character) names a PNG in the `art/` folder of the project. The game then shows it wherever it shows this person's face: the balloons of
-a line with a `side`, the panel of the map, the status screen.
+`portrait` (optional, on a character) and `icon` (optional, on an item) name a PNG in the `art/` folder of the project. The game then shows it wherever it shows this person's face: the balloons of
+a line with a `side`, the panel of the map, the status screen; or this item's icon: the panel of the map, the status screen, the lists of items.
 
 ```json
 {"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE", "portrait": "nell.png"}
+{"id": "knife", "name": "Boat knife", "uses": 40, "base": "IID_IRONSWORD", "icon": "icons/knife.png"}
 ```
 
-- A portable relative path that ends in `.png`; folders inside `art/` are allowed. Several characters may share a picture. At most 4 MiB and 2048 pixels a side, any color type, not interlaced.
-- Draw the bust on a transparent background, wider than tall (192x128 is the size of the face in a balloon). The builder scales the picture to fit, without distortion, and stands it at the bottom centre.
+- A portable relative path that ends in `.png`; folders inside `art/` are allowed. Several records may share a picture. At most 4 MiB and 2048 pixels a side, any color type, not interlaced.
+- **Portrait.** Draw the bust on a transparent background, wider than tall (192x128 is the size of the face in a balloon). The builder scales the picture to fit, without distortion, and stands it at the bottom centre.
   The small face of the map panel is the same picture, 64x64.
 - The game's faces have 256 colors, transparency included. The builder reduces them, so soft gradients can show steps.
 - The eyes and the mouth do not move. Nothing else changes: a person without `portrait` keeps the face of its `base`.
+- **Icon.** 24x24 pixels, on a transparent background. Another size is made to fit, in the middle, without distortion.
+- All icons of the game are on one sheet of 256 colors. The disc's own need about 220 of them, so all icons of a campaign share about 36 new ones: a color that finds no place becomes the closest one.
+  Use few colors, the same ones for all icons.
+- The sheet has 256 cells for items. An own icon takes one that no item of the campaign shows, so the disc's icons in use never change. Records with the same picture share a cell.
 - The PNG is in the package as the author made it. It is converted on the player's machine.
 
-Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/portraits/check.sh NEW_FOLDER`.
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/portraits/check.sh NEW_FOLDER` and `icons/check.sh`.
+
+### Music
+
+`music` (optional, on a chapter) is the theme of its map: a piece of the player's disc, or a file of the project.
+
+```json
+"music": "BGM_MAP04"
+"music": "songs/ford.wav"
+```
+
+- **A piece of the disc** has a name in capitals that starts with `BGM_`. Campaign Studio lists those of the Sound Room with their titles (`BGM_MAP04` is A Gathering of Storms).
+  The builder refuses a name that the player's disc does not have.
+- **A file of the project** is a WAV in the `art/` folder, `art/songs/ford.wav` here: a portable relative path that ends in `.wav`. PCM of 16 or 24 bits, mono or stereo, 8000 to 48000 samples per second,
+  at least one second, 64 MiB at most (about 6 minutes at 44100 Hz in stereo). 32000 Hz is the rate of the game: it converts another one in a simple way, so convert it yourself for the best sound.
+- It repeats without a break: from the loop marked in the file (its `smpl` chunk, which many sound editors write), else from the start. What stands after the end of that loop never plays.
+- Several chapters may share a file. There is room for a different one in each of the 54 chapters.
+- Without `music`, the map keeps the theme of the disc's chapter in the same slot: `BGM_MAP00` for the first chapter.
+- The jingles at the start of a phase, the themes of fights and the music of the base and the preparations stay those of the disc.
+- A package holds the WAV as the author made it, without compression: it can be large. Only use music that you may distribute.
+
+Heard in the running game's own recording (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/music/check.sh NEW_FOLDER`.
 
 ### Target limits
 
@@ -446,7 +491,9 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 |---|---|
 | Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
 | `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
+| `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |
 | Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
+| `music` of a chapter | The record of its slot in `Sound/sound_data_en.cms`. A file of the project is a stream in `Sound/strm/`, under the name of one that only scenes of the disc play ([sound.md](sound.md#own-music-of-a-campaign)) |
 | Flag `beacon_warned` | `C_beacon_warned`, registered in `startup.cmb` after those of the disc, in the order of the manifest |
 | Chapter 1, 2, ... | The slots of the disc in play order: `C0101`, `C0102`, ... each with its own script, messages, map, placements and goals |
 | After the last chapter | The ending (`CFINAL`) with the army of the campaign, then the screen for the clear data |
@@ -455,8 +502,9 @@ Rules for `base`, checked when the player's disc is read:
 
 - A laguz class is refused: it needs a second class.
 - `hp` and the `stats` of a character must stay within the caps of its class (`con` has none), and not too far from the class's base values.
-- The `ranks` of a character stay within the highest ranks of its class, and a class only uses weapon types of its `base`.
+- The `ranks` of a character stay within the highest ranks of its class, and a class only uses weapon types of its `base` or of its `looks`.
 - An item with weapon fields needs a weapon or a staff as `base`.
+- A class in `looks` must be on the disc, fight with that weapon type, and not transform.
 - A skill must be on the disc and visible to the player. A character and its class show 6 skills at most together.
 - A character with battle models of its own cannot move to an unrelated class.
 - Names need 1 to 18 plain ASCII characters.
@@ -477,8 +525,8 @@ build/port-gfx/fe10_campaign_pack MY_PROJECT orig/RFEE01/files my-campaign.zip  
 fe10_campaign_check --package FOLDER                                             # reads one again, without a disc
 ```
 
-- **It holds the declared sources only:** `campaign.json`, `database.json`, the listed chapters, `files/`, `res/` and the pictures of `art/` that a character names. Drafts stay out. The
-  JSON is written again in one layout; overlays, modules and pictures keep their bytes. There is no second manifest.
+- **It holds the declared sources only:** `campaign.json`, `database.json`, the listed chapters, `files/`, `res/` and the files of `art/` that a character, an item or a chapter names. Drafts stay out. The
+  JSON is written again in one layout; overlays, modules, pictures and music keep their bytes. There is no second manifest.
 - **The same project gives the same ZIP, byte for byte.** Files are sorted, stored without compression and dated 1980-01-01. A Git checkout
   that changes the line ends of a module changes its bytes, so the ZIP too.
 - **Content hash.** SHA-256 of a text: the line `fe10 campaign package 1`, then one `sha256sum` line (`<hash>  <path>`) for each file in

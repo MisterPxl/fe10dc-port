@@ -18,6 +18,8 @@ void fe10_scripts_frame(void);
 void fe10_scripts_shutdown(int parked);
 /* Number of script mods running (not stopped by an error). */
 int fe10_scripts_running(void);
+/* why the first stopped script mod stopped, or NULL; game thread */
+const char* fe10_scripts_failure(void);
 /* The level-up rule hook (fe10_levelup_gain in gameplay.cpp): `gain` is the host's result for
    one stat (0..7 HP..Res); the registered fe10.battle callbacks may replace it. Returns the
    final gain, clamped to 0..3 (the game's own range). One branch when no script registered a

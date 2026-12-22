@@ -839,6 +839,12 @@ void fe10_scripts_shutdown(int parked) {
     fe10::script::flush_settings();
 }
 
+const char* fe10_scripts_failure(void) {
+    for (const auto& vm : gVms)
+        if (vm->mod.failed) return vm->mod.error.c_str();
+    return nullptr;
+}
+
 int fe10_scripts_running(void) {
     int count = 0;
     for (const auto& vm : gVms) count += vm->L != nullptr;

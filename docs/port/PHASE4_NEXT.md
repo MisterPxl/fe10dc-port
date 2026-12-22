@@ -168,19 +168,25 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
        [evidence](EDITOR_PLAN.md#objectives-macos-arm64-rfee01-rev-0-2026-12-22)).
 4. [x] Events by turn, area, talk and battle talk, with portraits (2026-12-22, macOS ARM64, Rev 0,
        [evidence](EDITOR_PLAN.md#moments-and-portraits-macos-arm64-rfee01-rev-0-2026-12-22)). An enemy who joins after a talk is not part of it.
-5. [~] Import of portraits, icons and music. **Portraits done** (2026-12-22, macOS ARM64, Rev 0,
-       [evidence](EDITOR_PLAN.md#own-portraits-macos-arm64-rfee01-rev-0-2026-12-22)). Open: icons of items, music (the stream writer exists in Python only).
+5. [x] Import of portraits, icons and music. **Portraits done** (2026-12-22, macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#own-portraits-macos-arm64-rfee01-rev-0-2026-12-22)). **Icons of items done** (same day and platform,
+       [evidence](EDITOR_PLAN.md#own-icons-of-items-macos-arm64-rfee01-rev-0-2026-12-22)). **Music done**
+       (theme of the map, [evidence](EDITOR_PLAN.md#music-of-chapters-macos-arm64-rfee01-rev-0-2026-12-22)). Themes of fights and phases stay those of the disc.
 
 Later: supports, forge, shops, custom 3D characters, cutscenes.
 
 ### Step 6 · First non-FE10 chapters (M4.3)
 
-Proposal: FE7 US, Lyn Hard Mode, Prologue and Chapter 1. Both maps are 15 × 10, with few units; Seize, then Rout.
+**Chosen by the user on 2026-12-22:** FE7 US, Lyn Hard Mode, Prologue and Chapter 1. Both maps are 15 × 10, with few units; Seize, then Rout.
 
-- [ ] Confirm the choice of game (section 4).
+- [x] Confirm the choice of game (section 4).
 - [ ] Rebuild both chapters **by hand** in the editor first. An importer comes after, from the user's own ROM.
-- [ ] Rules in Luau: GBA hit and damage formulas, weapon triangle, speed for a double attack, growths. Write down each gap.
-- [x] Bonuses of a terrain (forest, fort, gate) in the format and the game (2026-12-22, [evidence](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22)).
+      Both exist outside the repository, and a bot plays them to the end with a save between them (2026-12-22, macOS ARM64, Rev 0, [record](GBA_RULES.md#the-two-chapters)).
+      Their files were written directly, not with Campaign Studio, and nobody played them by hand.
+- [x] Rules in Luau: GBA hit and damage formulas, weapon triangle, speed for a double attack, growths, EXP. Checked in the game on made-up numbers
+      (2026-12-22, macOS ARM64, Rev 0), with the first list of gaps: [GBA_RULES.md](GBA_RULES.md). Not compared with the original yet.
+- [x] Bonuses of a terrain (forest, fort, gate) in the format, the game and with F5 (2026-12-22, [evidence](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22)).
+- [x] Riders with sword and lance: the field `looks` of a class, with F5's host and in packages (2026-12-22, macOS ARM64, Rev 0, `script_checks/looks`, [format](../formats/campaign.md#database)).
 - [ ] Compare with the original: movement, forecast, EXP, enemy turn. List the differences; do not hide them.
 - [ ] No FE7 asset, text or data in the repository, nor in a package we share.
 
@@ -197,7 +203,7 @@ from a Fire Emblem disc or ROM. Update the roadmap, `EDITOR.md` (E) and the form
 |---|---|---|
 | Resume Phase 4 while Phases 1 to 3 are open? | Step 0 | Yes for steps 0 to 2, with the manual checks of Phases 1 and 2 done in parallel. Step 3 started on 2026-12-19 at the user's request |
 | May campaign saves stop being readable on a Wii? | Format v2 (end of step 2) | **Decided 2026-12-19: yes**, for campaigns only, in their own profile. *Radiant Dawn* saves stay console-compatible |
-| Which game for the first slice? | Step 5 | FE7 US, Lyn Hard Mode. FE8 US if reinforcements matter more; FE9 if 3D conversion matters more |
+| Which game for the first slice? | Step 5 | **Decided 2026-12-22: FE7 US, Lyn Hard Mode** |
 | Who tests on macOS? | Step 3 | The tests run on macOS since 2026-12-21. The package from the launcher waits for the user, who will play it later (2026-12-22) |
 
 ## 5. Not now
@@ -212,5 +218,5 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here (2026-12-22):** [M4_HANDOFF.md, Next session](M4_HANDOFF.md#next-session): step 5, item 5. The asset browser is merged. By hand on macOS, when the user wants: a package
+**Start here (2026-12-22):** [M4_HANDOFF.md, Next session](M4_HANDOFF.md#next-session): step 6, the two chapters by hand. The asset browser is merged. By hand on macOS, when the user wants: a package
 played from the launcher. Whenever Windows is available: `--ford` there and Across the ford built by a person in Campaign Studio (closes M4.2d).

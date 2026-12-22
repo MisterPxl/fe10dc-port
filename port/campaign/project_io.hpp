@@ -9,7 +9,9 @@ namespace fe10::campaign {
 using Documents = std::map<std::string, std::string>;
 Documents encode(const Project& project);
 // The files of art/ that the project names, each once.
-std::vector<std::string> pictures(const Project& project);
+std::vector<std::string> art_files(const Project& project);
+// The manifest of the script mod that runs the modules of a project, in a campaign and in Campaign Studio's test.
+std::string rules_manifest(const Project& project);
 
 // load(), and the exact bytes of every JSON document it read.
 std::optional<Project> load(const std::filesystem::path& root, std::string& error, Documents& documents);

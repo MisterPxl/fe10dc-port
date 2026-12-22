@@ -161,7 +161,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x10 | 4 | ptr | second type string (usually the same) | idx +0x13 | code |
 | 0x14 | 4 | ptr | rank string (E..S, `*`, N) | u16 wexp +0x18 | verified |
 | 0x18 | 4·3 | ptr[3] | EID effect IDs | +0x40..0x48 | verified (IDs) |
-| 0x24 | 2 | u16 | icon index | +0x16 | guessed |
+| 0x24 | 2 | u16 | icon index, only the low byte is used ([sheet](containers.md#windowiconcms-icons)) | +0x16 | [C] |
 | 0x26 | 2 | u16 | price per use (total price = value × uses?) | +0x10 | guessed |
 | 0x28 | 1 | u8 | might | +0x1c | verified (Ragnell 18) |
 | 0x29 | 1 | u8 | hit | +0x1d | verified (Ragnell 80, Iron Sword 90) |
@@ -392,6 +392,11 @@ and, four chapters later, from a save in the base, and was on the map of 1-4. Th
   classes and items at 65535 (u16). Far below that, the save slot counts: 98,304 bytes, no bounds check in the writer
   (`fn_8008A71C`). Each record costs its ID without the prefix, plus one byte, in every slot. The save after four chapters uses 27,600 bytes; the one with
   900 more records 41,258. A full late-game army was not measured.
+- **A battle scene finds its models by the disc's IDs.** `FE10Battle.cms` has a table by `AID_*`, `PID_*` and `JID_*` for the fighters
+  (`fn_800A75E8`) and one by item ID for the weapon in hand (`fn_800A80F8`). A new class on a person without an `AID_*` in the first table finds nothing: the scene
+  opens **without fighters** and closes at once, while the fight itself counts. A new weapon finds nothing either: empty hands. The run above
+  did not show it, as its person kept the `AID_*` of a character of the story. Campaigns answer with the copied IDs (`fe10_unit_look`, `fe10_item_look`, set in
+  `port/editor/campaign_host.cpp`; 2026-12-22, macOS ARM64, Rev 0, `script_checks/looks`). A mod that adds records itself does not have this.
 - **An item used from the menu does nothing under a new ID.** The game finds its effect by the name `<IID>_UFX`
   (`fn_80111850`) and finds none: a copy of the Vulnerary shows 8/8 uses, but "Use" is grey. Weapons do not need
   it. Registering the data of the copied item's name under the new one (`fn_80076D48`) is enough: a copy of the Herb then

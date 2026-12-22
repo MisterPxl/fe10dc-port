@@ -256,6 +256,21 @@ registers its FID_L. A name that is not found gives `FID_DUMMY`. New records at 
 the small map-UI portraits. Each `Face/*.cms` is an LZ10 TPL with several
 images (full portrait plus eye/mouth animation frames).
 
+## `window/icon.cms` (icons)
+
+LZ10 + TPL with two CI8 images, RGB5A3 palettes. `window/icon_wide.cms` is the same for 16:9, with cells of 18x24 and 24x32 that the game stretches.
+
+| Image | Cells | Content |
+|---|---|---|
+| 0, 768x288 | 24x24, 32 a row | 4 rows of affinities, weapon types, buttons and marks, then 8 rows of items |
+| 1, 1024x96 | 32x32, 32 a row | skills, and marks of classes |
+
+**Which cell [C]** (`fn_800CE3C4`): the drawing functions take a frame, 0 for nothing, and cell = frame - 1. The icon of an item is frame `(u8)icon + 0x81`, so cell icon + 128: an item has
+256 icons to choose from, however tall the sheet. The disc's items use all but 59, 254 and 255 (Rev 0). `#Pnnn` in a text is a frame too.
+
+**Colors:** image 0 has a palette of 255 entries, 220 of them different. Merging the equal ones leaves about 36 for new icons without a change of the others. Moving the palette to the end of the file,
+with 256 entries, works in the game (2026-12-22, macOS ARM64, Rev 0). `port/editor/portrait.cpp` (`draw_icons`) does both.
+
 ## Other single-purpose `.bin`
 
 `dictionary.bin` / `dictionaryF.bin` (glossary entries), `conversationroom.bin`

@@ -1,0 +1,49 @@
+# Nell strikes with her second weapon, the lance, then takes the sword on the next turn and strikes with it.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 300
+rnglow 1
+cursor 7 7
+wait 30
+log MARK lance
+press 0x100 4 60
+press 0x100 4 100
+pick Attack
+wait 40
+press 0x1 4 30
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 100
+shot
+wait 1200
+# A rider may still move after a fight.
+press 0x100 4 200
+press 0x100 4 200
+pick 0x800 End
+wait 100
+nextturn 4000
+shot
+cursor 7 7
+wait 30
+log MARK sword
+press 0x100 4 60
+press 0x100 4 100
+pick Items
+wait 40
+press 0x1 4 30
+press 0x100 4 60
+press 0x100 4 60
+press 0x200 4 60
+pick Attack
+wait 40
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 100
+shot
+wait 1200
+quit

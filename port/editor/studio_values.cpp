@@ -23,6 +23,14 @@ const Values* find(const rd::Catalog& disc, const string& id) {
     auto found = disc.values.find(id);
     return found == disc.values.end() ? nullptr : &found->second;
 }
+// The disc's classes that fight with a weapon type, and whose look another class can take.
+std::vector<Record> fighters(const rd::Catalog& disc, const char* type) {
+    std::vector<Record> list;
+    for (auto& job : disc.jobs)
+        if (auto* values = find(disc,job.id); !job.transforms && values && values->ranks.count(type))
+            list.push_back({job.id,job.name+"   "+job.id.substr(4)});
+    return list;
+}
 // The title of a group, with a button to go back to the copy.
 bool restore(const char* id, const char* name, bool changed) {
     gap(2);
@@ -183,11 +191,13 @@ void Studio::class_values(Class& role) {
         doc.before_change();
         role.own.ranks.clear();
     }
-    const auto now = !role.own.ranks.empty() || !copied ? role.own.ranks : copied->ranks;
+    if (role.own.ranks.empty() && !role.looks.empty()) role.looks.clear(); // each one needs its rank
+    auto now = !role.own.ranks.empty() || !copied ? role.own.ranks : copied->ranks;
     if (now.empty()) wrap(copied ? "The copied class uses no weapon." : "Those of the copy",faint);
     for (const char* type : weapon_types) {
         const auto top = now.find(type);
-        if (top == now.end() && !(copied && copied->ranks.count(type))) continue;
+        const bool extra = copied && !copied->ranks.count(type);
+        if (top == now.end() && (!copied || extra)) continue;
         std::vector<Record> choices;
         if (now.size() > 1 || top == now.end()) choices.push_back({"","Cannot use it"}); // the last type stays
         for (const char* rank : weapon_ranks) choices.push_back({rank,rank});
@@ -196,9 +206,34 @@ void Studio::class_values(Class& role) {
         if (combo((string("rank ")+type).c_str(),value,choices)) {
             doc.before_change();
             role.own.ranks = now;
-            if (value.empty()) role.own.ranks.erase(type);
+            if (value.empty()) role.own.ranks.erase(type), role.looks.erase(type);
             else role.own.ranks[type] = value;
         }
+        if (value.empty() || !(extra || role.looks.count(type))) continue;
+        auto look = role.looks.count(type) ? role.looks[type] : string{};
+        caption(("Looks like, with "+string(type)).c_str());
+        if (combo((string("look ")+type).c_str(),look,fighters(catalog,type))) {
+            doc.before_change();
+            role.looks[type] = look;
+        }
+    }
+    std::vector<Record> more;
+    if (copied) for (const char* type : weapon_types)
+        if (!now.count(type) && !copied->ranks.count(type) && !fighters(catalog,type).empty()) more.push_back({type,word(type)});
+    string added;
+    if (!more.empty()) caption("Another weapon type");
+    if (!more.empty() && combo("add type",added,more)) {
+        doc.before_change();
+        role.own.ranks = now;
+        role.own.ranks[added] = "A";
+        const auto like = fighters(catalog,added.c_str());
+        // One that moves as far, so that a rider stays a rider when there is one.
+        const auto* own = catalog.job(role.base);
+        auto same = std::find_if(like.begin(),like.end(),[&](auto& r) {
+            const auto* job = catalog.job(r.id);
+            return own && job && job->move == own->move;
+        });
+        role.looks[added] = (same == like.end() ? like.front() : *same).id;
     }
     skill_list(role.own,copied);
 }

@@ -51,6 +51,32 @@
         "res": {"$ref": "#/definitions/byte"}
       }
     },
+    "job": {
+      "description": "Class of the player's disc.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^JID_[A-Z0-9_/]+$"
+    },
+    "looks": {
+      "description": "The disc's class whose models and motions a unit takes with a weapon of this type in hand. Each type needs a rank in ranks.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "sword": {"$ref": "#/definitions/job"},
+        "lance": {"$ref": "#/definitions/job"},
+        "axe": {"$ref": "#/definitions/job"},
+        "bow": {"$ref": "#/definitions/job"},
+        "knife": {"$ref": "#/definitions/job"},
+        "strike": {"$ref": "#/definitions/job"},
+        "fire": {"$ref": "#/definitions/job"},
+        "thunder": {"$ref": "#/definitions/job"},
+        "wind": {"$ref": "#/definitions/job"},
+        "light": {"$ref": "#/definitions/job"},
+        "dark": {"$ref": "#/definitions/job"},
+        "staff": {"$ref": "#/definitions/job"}
+      }
+    },
     "ranks": {
       "type": "object",
       "minProperties": 1,
@@ -92,6 +118,7 @@
           "caps": {"$ref": "#/definitions/caps"},
           "ranks": {"$ref": "#/definitions/ranks"},
           "skills": {"$ref": "#/definitions/skills"},
+          "looks": {"$ref": "#/definitions/looks"},
           "base": {
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
@@ -153,6 +180,12 @@
             "type": "string",
             "maxLength": 64,
             "pattern": "^IID_[A-Z0-9_/]+$"
+          },
+          "icon": {
+            "description": "Picture in the folder art/, shown in place of the icon of the copied record.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "[^/]\\.png$"
           }
         }
       }

@@ -91,7 +91,7 @@ bool assets(const fs::path& root, Package& package, string& error) {
     };
     for (const auto& path : package.project.overlays)
         if (!add("files/" + path)) return false;
-    for (const auto& path : pictures(package.project))
+    for (const auto& path : art_files(package.project))
         if (!add("art/" + path)) return false;
     for (const auto& path : package.project.modules) {
         const auto name = "res/" + path;

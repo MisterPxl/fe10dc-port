@@ -41,6 +41,7 @@ struct Class : Record {
     std::string radiant{}; // Optional projection preset, never a game pointer. Format 1
     std::string base{};    // Disc record to copy, JID_*. Format 2
     Values own{};
+    std::map<std::string, std::string> looks{}; // Format 2, by weapon type: JID_* it looks like with one in hand
 };
 struct Character : Record {
     std::string class_id;
@@ -54,6 +55,7 @@ struct Item : Record {
     std::string radiant{};
     std::string base{}; // IID_*. Format 2
     Values own{};
+    std::string icon{}; // Format 2: a PNG in art/. Empty: the icon of `base`
 };
 struct Terrain : Record {
     std::string radiant{};
@@ -130,11 +132,13 @@ struct Chapter : Record {
     // Format 2. The other defeats: more units to keep alive, and the last turn. 0: no limit.
     std::vector<std::string> also_lost{};
     int limit = 0;
+    std::string music{}; // Format 2: of the map. BGM_* of the disc, or a WAV in art/. Empty: that of the disc's chapter at this place
     bool keeps(const std::string& unit) const { // a defeat if it dies
         return unit == lose_if_lost || std::find(also_lost.begin(), also_lost.end(), unit) != also_lost.end();
     }
     bool names(const std::string& unit) const { return keeps(unit) || unit == boss || (reach && reach->unit == unit); }
 };
+inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 

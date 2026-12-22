@@ -72,6 +72,14 @@ string values(const Values& v) {
     return out + optional("rank", v.rank);
 }
 
+string looks(const std::map<string, string>& by_type) {
+    string out;
+    for (const char* type : weapon_types)
+        if (auto found = by_type.find(type); found != by_type.end())
+            out += (out.empty() ? ", \"looks\": {" : ", ") + quote(type) + ": " + quote(found->second);
+    return out.empty() ? out : out + "}";
+}
+
 string chapter(const Chapter& c) {
     string win = "{\"kind\": \"rout\"";
     if (c.reach)
@@ -84,6 +92,7 @@ string chapter(const Chapter& c) {
     if (c.radiant)
         scene = ",\n  \"radiant\": {\"map\": " + quote(c.radiant->map) + position(c.radiant->origin) + "}";
     return "{\n  \"name\": " + quote(c.name) + scene +
+           (c.music.empty() ? "" : ",\n  \"music\": " + quote(c.music)) +
            ",\n  \"map\": " + list(c.map, ids) +
            (c.heights.empty() ? "" : ",\n  \"heights\": " + list(c.heights, [](const std::vector<int>& row) {
                string out = "[";
@@ -124,6 +133,11 @@ string chapter(const Chapter& c) {
 }
 } // namespace
 
+string rules_manifest(const Project& p) {
+    return "{\"id\": " + quote(p.id) + ", \"name\": " + quote(p.name) + ", \"version\": \"" + to_string(p.revision) +
+           "\", \"default\": true, \"runtime\": \"fe10.luau@1\"}\n";
+}
+
 Documents encode(const Project& p) {
     Documents docs;
     string manifest = "{\n  \"format\": " + to_string(p.format) + ",\n  \"id\": " + quote(p.id) +
@@ -138,7 +152,7 @@ Documents encode(const Project& p) {
     docs["campaign.json"] = manifest + "\n}\n";
     docs["database.json"] =
         "{\n  \"classes\": " + list(p.classes, [](const Class& c) {
-            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + values(c.own) + "}";
+            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + values(c.own) + looks(c.looks) + "}";
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
             return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
@@ -146,7 +160,7 @@ Documents encode(const Project& p) {
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
-                   optional("base", i.base) + values(i.own) + "}";
+                   optional("base", i.base) + optional("icon", i.icon) + values(i.own) + "}";
         }) +
         ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) {
             string own;

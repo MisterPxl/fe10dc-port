@@ -357,7 +357,8 @@ class Format2Tests(Project):
             self.check(problem, target=True)
 
     NEW_FIELDS = {
-        "classes": {"caps": {"hp": 60, "res": 20}, "ranks": {"sword": "SS", "staff": "E"}, "skills": []},
+        "classes": {"caps": {"hp": 60, "res": 20}, "ranks": {"sword": "SS", "staff": "E"}, "skills": [],
+                    "looks": {"staff": "JID_PRIEST"}},
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
@@ -379,6 +380,11 @@ class Format2Tests(Project):
             ("classes/0/ranks", {"spear": "E"}, "unknown field spear"),
             ("classes/0/ranks", {}, "#/classes/0/ranks: expected at least one weapon type"),
             ("classes/0/ranks/sword", "F", "expected one of E D C B A S SS"),
+            ("classes/0/looks", {}, "#/classes/0/looks: expected at least one weapon type"),
+            ("classes/0/looks", {"spear": "JID_PRIEST"}, "unknown field spear"),
+            ("classes/0/looks/staff", "PID_PRIEST", "such as JID_NAME"),
+            ("classes/0/looks", {"lance": "JID_SOLDIER"}, "#/classes/0/looks/lance: needs a highest rank in ranks"),
+            ("characters/0/looks", {"sword": "JID_BLADE"}, "unknown field looks"),
             ("classes/0/level", 2, "unknown field level"),
             ("characters/0/stats", {"luck": 1}, "unknown field luck"),
             ("characters/0/stats", {"hp": 20}, "unknown field hp"),
@@ -417,6 +423,36 @@ class Format2Tests(Project):
         with (art / "army/nell.png").open("wb") as stream:
             stream.truncate((4 << 20) + 1)
         self.check("#/characters/0/portrait: unreadable or larger than 4 MiB: art/army/nell.png")
+
+    def test_icon(self):
+        art = self.root / "art"
+        (art / "items").mkdir(parents=True)
+        (art / "items/knife.png").write_bytes(b"not read here")
+        db = self.read(DB)
+        for item in db["items"][:2]:  # two may share one
+            item["icon"] = "items/knife.png"
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [("items/0/icon", path, "#/items/0/icon: " + problem) for path, problem in (
+            ("", "expected non-blank"), (3, "expected"), ("knife.jpg", "expected a portable"), ("../knife.png", "expected a portable"),
+            ("knife.png", "missing, mis-cased or linked file art/knife.png"))])
+
+    def test_music(self):
+        art = self.root / "art"
+        (art / "songs").mkdir(parents=True)
+        (art / "songs/ford.wav").write_bytes(b"not read here")
+        chapter = self.read(MAP)
+        for music in ("BGM_MAP04", "songs/ford.wav"):
+            chapter["music"] = music
+            self.write(MAP, chapter)
+            self.check(target=True)
+        self.invalid(MAP, [("music", value, "#/music: " + problem) for value, problem in (
+            ("", "expected non-blank"), (3, "expected"), ("BGM_", "expected a disc record"), ("bgm_map04", "expected a disc record"),
+            ("songs/ford.mp3", "expected a disc record"), ("../ford.wav", "expected a portable"),
+            ("ford.wav", "missing, mis-cased or linked file art/ford.wav"))])
+        with (art / "songs/ford.wav").open("wb") as f:
+            f.truncate((64 << 20) + 1)
+        self.check(MAP + "#/music: unreadable or larger than 64 MiB: art/songs/ford.wav")
 
     def test_terrain_bonuses(self):
         db = self.read(DB)
@@ -775,7 +811,8 @@ class Format2Tests(Project):
         self.write(DB, self.with_new_fields())
         self.assertTrue(match(self.root, folder / "v2", DB))
         for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "ranks", {"sword": "F"}),
-                                    ("classes", "ranks", {}),
+                                    ("classes", "ranks", {}), ("classes", "looks", {}),
+                                    ("classes", "looks", {"sword": "blade"}), ("characters", "looks", {"sword": "JID_BLADE"}),
                                     ("characters", "stats", {"hp": 1}), ("characters", "stats", {"str": 128}),
                                     ("characters", "level", 21), ("characters", "skills", ["SID_A"] * 2),
                                     ("characters", "skills", [f"SID_{i}" for i in range(7)]),

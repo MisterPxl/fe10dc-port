@@ -93,6 +93,16 @@ static Bytes png(int w, int h, int depth, int kind, const Bytes& rows, const Byt
     return out;
 }
 
+// LZ10 without a match: quick to write.
+static Bytes stored(const Bytes& data) {
+    Bytes out{0x10, uint8_t(data.size()), uint8_t(data.size() >> 8), uint8_t(data.size() >> 16)};
+    for (size_t i = 0; i < data.size(); ++i) {
+        if (i%8 == 0) out.push_back(0);
+        out.push_back(data[i]);
+    }
+    return out;
+}
+
 static bool reads(const Bytes& file, const Bytes& rgba) {
     Picture p;
     return png_read(file, p).empty() && p.rgba == rgba;
@@ -164,5 +174,67 @@ int main() {
     // Few colours stay exact, and so does what is clear.
     CHECK(lz10_read(face_file(small, false), raw) && textures_read(raw, images) && images[0].rgba == stand(small, face_width, face_height).rgba);
     CHECK(face_file(exact, true) != face_file(exact, false));
+
+    // Icons on a sheet of 12 rows of 32 cells, made up: each cell has a colour of its own out of 200, as wide as the one for 16:9.
+    for (int across : {icon_side, 18}) {
+        const int width = 32*across, height = 12*icon_side;
+        auto shade = [](int cell) { return uint16_t(0x8000 | (cell%200)*5); };
+        Bytes sheet;
+        for (uint32_t n : {0x0020AF30u, 1u, 12u, 32u, 20u, 200u << 16, 2u, 96u}) word(sheet, n);
+        sheet.resize(32);
+        for (uint32_t n : {uint32_t(height) << 16 | uint32_t(width), 9u, 512u, 0u, 0u, 0u, 0u, 0u, 0u}) word(sheet, n);
+        sheet.resize(96);
+        for (int i = 0; i < 200; ++i) sheet.push_back(uint8_t(shade(i) >> 8)), sheet.push_back(uint8_t(shade(i)));
+        sheet.resize(512);
+        for (int y = 0; y < height; y += 4) for (int x = 0; x < width; x += 8) for (int i = 0; i < 32; ++i)
+            sheet.push_back(uint8_t(((y + i/8)/icon_side*32 + (x + i%8)/across)%200));
+        const auto plain = stored(sheet);
+        auto drawn = [&](const std::map<int, Picture>& icons, Texture& out) {
+            auto file = plain;
+            const bool good = draw_icons(file, icons) && lz10_read(file, raw) && textures_read(raw, images) && images.size() == 1;
+            if (good) out = images[0];
+            return good;
+        };
+        Texture before, after;
+        CHECK(drawn({}, before) && before.width == width && before.height == height);
+        // Few colours stay exact, in their own cells only: number 0 is the first of the fifth row, 255 the last one.
+        Picture square{icon_side, icon_side, Bytes(size_t(icon_side*icon_side)*4)};
+        for (size_t i = 0; i < square.rgba.size(); ++i) square.rgba[i] = i%4 == 1 || i%4 == 2 ? 0 : 255;
+        CHECK(drawn({{0, square}, {255, square}}, after));
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+            const int cell = y/icon_side*32 + x/across;
+            const uint8_t* p = &after.rgba[size_t(y*width + x)*4];
+            if (cell == 128 || cell == 383) CHECK(p[0] == 255 && p[1] == 0 && p[2] == 0 && p[3] == 255);
+            else CHECK(std::equal(p, p + 4, &before.rgba[size_t(y*width + x)*4]));
+        }
+        // Far more colours than the 56 left: close ones, and the other cells still do not change.
+        Picture rich{96, 96, Bytes(96*96*4, 255)};
+        for (int y = 0; y < 96; ++y) for (int x = 0; x < 96; ++x)
+            rich.rgba[size_t(y*96 + x)*4] = uint8_t(x*255/95), rich.rgba[size_t(y*96 + x)*4 + 1] = uint8_t(y*255/95);
+        CHECK(drawn({{40, rich}}, after));
+        double far = 0;
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+            const uint8_t* p = &after.rgba[size_t(y*width + x)*4];
+            if (y/icon_side*32 + x/across != 168) CHECK(std::equal(p, p + 4, &before.rgba[size_t(y*width + x)*4]));
+            else far += std::abs(p[0] - (x%across + .5)*255/across) + std::abs(p[1] - (y%icon_side + .5)*255/icon_side) + std::abs(p[2] - 255);
+        }
+        CHECK(far/(across*icon_side) < 40);
+        // A long picture is centred, with clear bands.
+        Picture band{48, 12, Bytes(48*12*4, 255)};
+        CHECK(drawn({{1, band}}, after));
+        auto alpha = [&](int y) { return after.rgba[size_t((4*icon_side + y)*width + across + across/2)*4 + 3]; };
+        CHECK(alpha(8) == 0 && alpha(9) == 255 && alpha(14) == 255 && alpha(15) == 0);
+        auto refused_icons = [&](Bytes file, int number) { return !draw_icons(file, {{number, square}}); };
+        CHECK(refused_icons(plain, 256) && refused_icons(plain, -1) && refused_icons({}, 0));
+        for (size_t n = 0; n < 512; n += 7) CHECK(refused_icons(stored(Bytes(sheet.begin(), sheet.begin() + std::ptrdiff_t(n))), 0));
+        if (across != icon_side) continue;
+        for (size_t i = 0; i < 44; ++i) for (uint8_t v : {0, 255}) { // the fields it reads: any answer, but no crash
+            if (sheet[i] == v) continue;
+            auto broken = sheet;
+            broken[i] = v;
+            broken = stored(broken);
+            draw_icons(broken, {{0, square}});
+        }
+    }
     std::puts("Picture checks passed.");
 }

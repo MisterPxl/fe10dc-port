@@ -1,0 +1,115 @@
+# Rules of The Blazing Blade in a campaign
+
+First piece of step 6 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (2026-12-22, macOS ARM64, RFEE01 Rev 0). The user chose FE7 US, Lyn Hard Mode.
+[gba.luau](../../sdk/campaigns/rules/gba.luau) changes the fights of a campaign to the formulas of the Game Boy Advance game. It is our own code and holds no data of that game.
+
+## Use
+
+Copy the file to `res/` of a format 2 project, declare it, then call it from `res/main.luau`:
+
+```json
+"rules": {"runtime": "fe10.luau@1", "modules": ["main.luau", "gba.luau"]}
+```
+
+```lua
+require("./gba").apply({ bosses = { PID_batta = true } }) -- PID_ and the ID of the character
+```
+
+`thieves`, `power` and `promoted` (by `JID_` and the ID of the class) complete the EXP formulas. Every class has the power 3 without them.
+
+## What changes
+
+| Rule | Radiant Dawn | With the module | Hook |
+|---|---|---|---|
+| Attack speed | Speed − (weight − **strength**), 0 at least | Speed − (weight − **constitution**), 0 at least | `on_forecast` |
+| Hit | Weapon + 2 × skill + luck | Weapon + 2 × skill + **half of the luck** | `on_forecast` |
+| Avoid | 2 × attack speed + luck | The same, from the new speed | `on_forecast` |
+| Weapon triangle | 1 damage, 10 hit | 1 damage, **15 hit** | `on_triangle` |
+| Biorhythm, affinity of the chapter | Yes | None. Supports stay those of the game | `on_biorhythm`, `on_affinity` |
+| EXP | Its own formula | Fight, kill, boss, thief; 1 without damage | `on_exp` |
+| Level-up | One roll for each statistic | All rolled again, twice at most, when none rises. From the random stream of the campaign | `on_levelup_gain` |
+
+Already the same: a second attack at 4 more speed, a critical hit three times the damage, critical rate from half of the skill less the luck of the other, two random numbers for a hit and one for a critical hit.
+
+Sources of the formulas, read on 2026-12-22: [Serenes Forest](https://serenesforest.net/blazing-sword/miscellaneous/calculations/) and Fire Emblem Wiki
+([hit](https://fireemblemwiki.org/wiki/Hit_rate), [speed](https://fireemblemwiki.org/wiki/Attack_speed), [triangle](https://fireemblemwiki.org/wiki/Weapon_triangle),
+[EXP](https://fireemblemwiki.org/wiki/Experience), [random numbers and level-ups](https://fireemblemwiki.org/wiki/Random_number_generator),
+[terrain](https://fireemblemwiki.org/wiki/Terrain/Game_Boy_Advance_games)). **Nothing was compared with a running copy of the game yet.** Neither source says which EXP factor Lyn's modes have: the module takes 1.
+
+## Evidence
+
+`tools/port/script_checks/gba/check.sh NEW_FOLDER` (8 PASS, about 20 s) plays the same made-up chapter with and without the module: two fights, a kill, a level-up.
+`expected.py` computes every number again from the project, not from the module. With the rules the player strikes twice (speed 5 against 1), without them the enemy does (0 against 6).
+The player's weapon weighs more than strength and speed together: the game stops the speed at 0 before the hook. The first version of the module did not count with that and gave
+slow units with a heavy weapon too much speed. The Prologue below showed it; the check now has such a unit, and the old module fails it.
+Rolls are forced to hit: a fight without damage and a level-up without a gain were only checked as formulas.
+
+**With F5** (2026-12-22, same platform): `fe10_editor_engine_tests --rules` plays one fight from Campaign Studio with the module and without. The sentry keeps 12 of 30 HP
+with it (two strikes) and 21 without. A module with a syntax error, and one that fails at the first turn, end the test with their file, line and message.
+
+## Gaps of the engine
+
+**Closed on 2026-12-22:** the bonuses of a terrain are [fields of the format](../formats/campaign.md#terrain). For the two chapters:
+
+| Terrain there | In the project |
+|---|---|
+| Forest | `bushes` with `avoid` 20, `def` 1. Cost on foot: 2 in both |
+| Fort | `paved` or `plain` with `avoid` 20, `def` 2, `heal` 20 |
+| Gate | The same with `heal` 10 |
+| Mountain | `marsh` with `avoid` 30, `def` 1. Cost 4 on foot and 3 for brigands in both; riders pay 5 here and cannot enter there |
+
+**Also closed on 2026-12-22:** riders with two weapon types. A Cavalier uses swords and lances there, and no rider of the disc without wings has both.
+The field [`looks`](../formats/campaign.md#database) gives a class the models of another one with a weapon type: `JID_SWORDKNIGHT` with the look of `JID_LANCEKNIGHT` for the lance.
+
+What stands between a rebuilt chapter and the original, to extend while the two chapters are made:
+
+| Gap | Detail | Way out |
+|---|---|---|
+| An enemy who walks to a tile | One bandit there takes a forest on turn 1, then waits. `ai` has no such order: here he has `wait` from his first tile | A tile to walk to in `ai` |
+| Moving again | There a rider may move on after a trade or a visit, not after an attack. Canto here also follows an attack, so the riders have no such skill | A hook, or nothing |
+| Random values of enemies | Some enemies there differ a little in every game. Here they are fixed, inside the same range | Growths of enemies in Luau, when it matters |
+| Look of a terrain | A mountain made from `marsh` looks like a marsh, also with `heights` | A field for the look of a terrain, apart from its rules |
+| Costs | Forest: brigands pay 2 there, 1 on `bushes`. River: 5 for a Lord and a brigand there, closed as `deep`. Peak: 4 for a brigand there, closed as `cliff` | A field for the costs of a terrain. Nothing lies behind them in the Prologue. In Chapter 1 the river has two bridges, and only they lead across |
+| Large tent | The disc has no tent of that size as a preset; a low house of 3 × 2 stands there | A model from the asset browser |
+| Faces and map models | Those of the `base` character. Own faces are possible ([portraits](../formats/campaign.md)), own models are not | Later |
+| Arrow of the biorhythm | The unit window still shows it, without effect | A switch in the engine, if it disturbs |
+| Enemy choices | The enemy's search uses its own copy of the speed rule and does not see the hooks ([SCRIPTING.md](SCRIPTING.md#fe10battle)). Its priorities differ too | Compare the turns first |
+| Effective weapons | Three times the might here (not measured), twice in the western FE7 | A hook on the factor. Not known yet if the two chapters need it |
+| Magic triangle, reaver weapons, rank S, bonus of the Swordmaster | Left as in Radiant Dawn | Later, when a chapter needs them |
+| Status screen | Whether it shows the new speed and hit was not looked at | Look, then decide |
+| EXP below 1 | The sources disagree on the least EXP of a fight with damage; the module gives 0. It needs an enemy 29 levels lower | Reference copy |
+
+## The two chapters
+
+### Prologue
+
+Rebuilt on 2026-12-22 as a format 2 project **outside this repository**: map, two enemies, their weapons, the terrain, Seize, own dialogue. Its values come from Fire Emblem Wiki
+([chapter](https://fireemblemwiki.org/wiki/A_Girl_from_the_Plains), [terrain](https://fireemblemwiki.org/wiki/Terrain/Game_Boy_Advance_games)), not from a ROM. The files were written directly, not with Campaign Studio.
+
+| | State (macOS ARM64, Rev 0, `fe10_host --campaign`, played by a bot) |
+|---|---|
+| Plays | From the first line to Seize and the closing line, with forced hits; the boss falls in turn 4 |
+| Forecasts | Attack, speed, hit, avoid, rate and critical of the four match-ups equal the formulas of the original, with the gate's bonuses |
+| Also equal by formula | Damage on a forest and on the gate, 10 % healing of the boss, EXP of a fight, a kill and the boss |
+| With real dice | Four games: the boss falls in three, the player in one, and the chapter starts again. The bot never heals |
+| Enemies | The boss stays on the gate. The other walks from the first turn; whether it waits in the original is **not known** |
+| Not done | A run by hand, **F5** in Campaign Studio, the comparison with a running copy |
+
+### Chapter 1
+
+Rebuilt on 2026-12-22 as the second chapter of the same project: map, three player units, five enemies, Rout ([chapter](https://fireemblemwiki.org/wiki/Footsteps_of_Fate)). Same way, same platform.
+
+| | State (macOS ARM64, Rev 0, `fe10_host --campaign`, played by a bot) |
+|---|---|
+| Both in one game | Prologue, Seize, the save after it, Chapter 1 with the level and the items of the Prologue; two new members join |
+| After a quit | The save opens Chapter 1 with the same army: places, HP, level, EXP, gains, number of items |
+| To the end | Rout on turn 4 with forced hits, closing line, end of the campaign, the game offers its clear save |
+| With real dice | Three games from that save: two won on turn 6, one not finished after eight turns. The lance rider died in two |
+| Both knights in one class | Since the same day: sword and lance for both, with their ranks there. Kent takes his lance from the menu and fights with it, on the map and in the battle scene; the chapter is won. Four more games from a new save: two with forced hits won, two with dice (equal ones) not finished after five turns, Sain dead |
+| Numbers | 150 forecast sides, 76 strikes and 39 EXP gains of four games equal the formulas of the original, computed from the project files, on plain and forest, with a level-up. The Prologue: 94, 51 and 19 |
+| Not known | Which knight starts on which of the two tiles, the ground under three enemies (hidden in the picture of the map), and what two of the enemies do before somebody is in reach |
+| Not done | A run by hand, **F5** in Campaign Studio, the comparison with a running copy |
+
+## Not tested
+
+Bows and magic, a staff, an ally's fight, a save and a rewind with the rules, Windows, Rev 1. The file has not been through a Luau type checker.

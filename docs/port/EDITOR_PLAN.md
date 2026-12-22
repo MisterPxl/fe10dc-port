@@ -345,7 +345,7 @@ state. Record the platform, disc revision and reload time.
 ### 5. M4.3 choose a donor and validate the first slice
 
 The [candidate comparison](EDITOR_POC_COMPARISON.md) recommends FE7 US in Lyn Hard Mode,
-pending the reference and objective checks. No donor has been selected. For each
+and the user chose it on 2026-12-22. The first rules are in [GBA_RULES.md](GBA_RULES.md). For each
 already decompiled candidate, record the repository
 and exact revision, build reproducibility, documented data layouts and coverage of the
 opening two maps. Review the licence before reusing code. A readable decompilation alone
@@ -370,18 +370,60 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Rules of a project with F5, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 6 of [PHASE4_NEXT.md](PHASE4_NEXT.md). **F5** runs the Luau modules of a format 2 project; before, only a package did.
+
+- **In the game:** `--rules` plays the same fight from Campaign Studio with [gba.luau](GBA_RULES.md) and without: 12 and 21 HP left. A syntax error and an error at the first turn end the test, and the editor shows `main.luau:1:` with the message.
+- **How:** `stage()` keeps the modules only for a chapter that is played. `session.cpp` writes them as the only mod of the private mods folder, with the manifest a campaign gets (`rules_manifest`). `host.cpp` stops the test when
+  `fe10_scripts_failure()` names a reason, and refuses a build without the script runtime.
+- **Unchanged:** opening a project and its Scene run no code of it. Format 1 projects play without their modules.
+- **Not tested:** by hand, Windows, Rev 1, rules that use `fe10.save`, a module that is changed while the game plays (the next **F5** takes it).
+
+
 ### Bonuses of terrain, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
-Step 6 of [PHASE4_NEXT.md](PHASE4_NEXT.md), the first gap found for a chapter of another game: `avoid`, `def`, `res` and `heal` on a terrain ([format](../formats/campaign.md#terrain)).
+Step 6 of [PHASE4_NEXT.md](PHASE4_NEXT.md), first engine gap of [GBA_RULES.md](GBA_RULES.md#gaps-of-the-engine): `avoid`, `def`, `res` and `heal` on a terrain ([format](../formats/campaign.md#terrain)).
 
 - **In the game:** `script_checks/terrain` plays the same fight four times. A fort (avoid 25, defense 2, heal 20) and a wood (avoid 20, defense 1, resistance 3) count in the forecast and in the damage,
   the wood's resistance against magic, nothing for a defender that flies. Nell gets 6 of 30 HP back at the start of turn 2. Without the fields the presets give their own numbers. The terrain window shows "Fort" and 25, 2, 0.
-- **With F5** the chapter goes through the same builder. A change of a bonus while the game plays needs a new **F5**.
+- **With F5:** `--rules` plays a fight on a road with 4 defense and 10 % healing: 28 HP left instead of 21 for the sentry, 29 for Nell. A change of a bonus while the game plays needs a new **F5**; the test checks that the reload refuses it.
 - **How:** the game has 199 terrains and no room for more, so each such terrain takes a record that the disc does not use ([fe10data.md](../formats/fe10data.md#terraindata-0x14f20-199-records--0x10)). The Scene is staged without the fields.
 - **Independent check:** `verify.py` reads `TerrainData` and `BattleTerrIndex` with the Python reader: the taken records are the preset with the project's numbers, all others are unchanged.
 - **In the editor:** **Database → Terrain → Bonuses**, with the preset's numbers in grey and **As the copy**. The UI test types them, restores and undoes.
-- **Without the fields** a campaign builds the same bytes as before.
-- **Not tested:** by hand, a scripted **F5** with bonuses, Windows, Rev 1 (that its files leave the same records unused was not searched), healing of a flier, a Battle Save on such a tile, whether the enemy's choices change with the bonuses.
+- **Without the fields** four campaigns build the same bytes as before.
+- **Not tested:** by hand, Windows, Rev 1 (that its files leave the same records unused was not searched), healing of a flier, a Battle Save on such a tile, whether the enemy's choices change with the bonuses.
+
+### Music of chapters, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), last part: `music` on a chapter names a piece of the disc or a WAV in `art/` of the project
+([format](../formats/campaign.md#music)). `script_checks/music` packages a campaign of four chapters and plays it to the fourth map.
+
+- **In the game, from its trace and its own recording:** a WAV with an intro and a loop, a piece of the disc, a WAV without a loop, and the theme of the slot for a chapter without `music`.
+  The files are made-up tones: the loop is one unbroken tone for 49 s, 55 passes over its end, and the file without a loop starts again more than 30 times.
+- **In the editor:** **Goal → Theme of the map** (85 titles of the disc) and **Use a WAV file...**. The UI test does both, with undo. **F5** plays an own file, a piece of the disc and the default (`--goals`; the labels were read once from
+  the trace with a temporary change of `session.cpp`, the test itself only sees that the chapter starts and ends).
+- **How:** [sound.md](../formats/sound.md#own-music-of-a-campaign). `music.cpp` writes a stream of PCM without loss, byte for byte what `tools/formats/brstm.py --pcm16` writes for the file of the check.
+- **Independent check:** `verify.py` reads the tables and the streams with the Python readers: only the themes and the volume of the labels in use change, and every sample is that of the WAV.
+- **Fixed in the port:** a PCM stream whose loop starts inside a block gave noise there (`Voice::next` in `snd_engine.cpp`). The disc has no PCM stream, so its own sounds do not change.
+- The River Post, a campaign with moments and one with icons build the same files as before, byte for byte. A build with music is clean under AddressSanitizer.
+- **Not tested:** listening to it (only measured), a real piece of music, the file dialog by hand, a save and a rewind with own music, Windows, Rev 1, the console.
+
+
+### Own icons of items, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an item names a PNG in `art/` of the project
+([format](../formats/campaign.md#pictures)). `script_checks/icons` packages a campaign with two made-up pictures, one shared by two items, and plays it in 9 s, 46 PASS.
+
+- **Seen in the game:** the own icons in the panel of the map, the status screen and the list of items, and the disc's icon of an item without one. 16:9 picture.
+- **In the editor:** **Database → Items → Choose a PNG...**, with the field of the portraits. The UI test does it, with save and reopen. **F5** shows it (`--goals`: a cyan weapon, its pixels counted).
+- **How:** the game has one sheet for all icons, and an item holds a number of one byte ([containers.md](../formats/containers.md#windowiconcms-icons)). `icon_cells()` takes the cells that no item of the disc uses, then
+  those that no item of the campaign shows. `draw_icons()` puts the pictures there, in the 4:3 and the 16:9 sheet, with the colors that the other cells leave.
+- **Independent check:** `verify.py` compares every other cell of both sheets with the disc's, pixel by pixel, and the own ones with their picture.
+- The River Post and a campaign with moments build the same files as before, byte for byte. A build with icons is clean under AddressSanitizer.
+- **Limits, in the builder only:** 254 pictures build and 259 are refused. With that many the colors are visibly off (up to 63 of 255 a pixel in the mean).
+- **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
+- **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
 ### Own portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 

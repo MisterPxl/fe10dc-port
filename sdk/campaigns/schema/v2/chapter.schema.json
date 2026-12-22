@@ -32,6 +32,13 @@
         "y": {"$ref": "../common.schema.json#/definitions/natural"}
       }
     },
+    "music": {
+      "description": "Optional. Theme of the map: music of the player's disc, or a WAV file in art/ (PCM of 16 or 24 bits, mono or stereo, 8000 to 48000 Hz, up to 64 MiB). Absent: the theme of the disc's chapter at this place.",
+      "anyOf": [
+        {"type": "string", "maxLength": 64, "pattern": "^BGM_[A-Z0-9_]+$"},
+        {"allOf": [{"$ref": "../common.schema.json#/definitions/path"}, {"pattern": "\\.wav$"}]}
+      ]
+    },
     "map": {
       "description": "Terrain IDs in rows. The top left cell is (0, 0).",
       "type": "array",

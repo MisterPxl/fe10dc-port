@@ -1,11 +1,13 @@
 #include "campaign_host.hpp"
 
+#include "fe10/endian.h"
 #include "fe10/json.hpp"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 #include "fe10/vfs.hpp"
 #include "pack.hpp"
+#include "project_io.hpp"
 #include "../mods/service_util.hpp"
 
 #include <SDL3/SDL_messagebox.h>
@@ -13,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <optional>
 
 extern "C" {
@@ -21,6 +24,10 @@ void* fn_80077064(const char* name);                  // the game's name registr
 void fn_80076D48(const char* name, void* data);       // adds a name; keeps the pointer to it
 void* fn_8010B228(char* id);                          // the record of an item
 extern void* (*fe10_item_original)(void* item);       // in fn_8010F4F0, which says what a key opens
+extern void* (*fe10_item_look)(void* item);           // in fn_800A80F8, which finds the model of a weapon
+extern const char* (*fe10_unit_look)(void* unit, int use); // in fn_800F416C, what a unit looks like
+void* fn_8012759C(void* unit);                        // the slot of the weapon in hand
+void* fn_800F0B04(const char* aid);                   // the map model of an AID_*
 }
 
 namespace fe10::campaign::host {
@@ -37,6 +44,77 @@ std::optional<Session> session;
 struct Effect { const char *name, *base; };
 std::vector<Effect> effects; // the item, and the item whose effect it has
 std::vector<Effect> keys;    // the same for keys, without the _UFX of the others
+std::vector<Effect> copies;  // the same for all of them
+
+std::vector<rd::ClassLook> looks;
+
+// `at` holds a pointer of the game, or 0.
+template<class T = uint8_t> T* follow(const void* at) { return static_cast<T*>(fe10_p32(*static_cast<const uint32_t*>(at))); }
+
+void* item_look(void* item) {
+    const char* id = item ? follow<const char>(item) : nullptr;
+    if (id)
+        for (const auto& copy : copies)
+            if (!std::strcmp(copy.name, id))
+                if (auto* base = fn_8010B228(const_cast<char*>(copy.base))) return base;
+    return item;
+}
+
+// Text for the game, kept for good.
+const char* keep(const string& text) {
+    static std::map<string, const char*> kept;
+    auto& place = kept[text];
+    if (!place)
+        if (auto* copy = static_cast<char*>(fe10_alloc(text.size() + 1, 4))) {
+            std::memcpy(copy, text.c_str(), text.size() + 1);
+            place = copy;
+        }
+    return place;
+}
+
+// The map model of a class for this person. The disc has the same variants for most classes, such as _Cr for the
+// colors of Crimea: someone who has one for the usual class takes that of the other class.
+const char* variant(const uint8_t* person, const char* usual, const char* other) {
+    if (!person || !usual || !other) return other;
+    const auto length = std::strlen(usual);
+    for (int tier = 0; tier < 4; ++tier) {
+        const char* own = follow<const char>(person + 0xec + 4*tier);
+        if (!own || std::strncmp(own, usual, length) != 0 || !own[length]) continue;
+        const char* name = keep(string(other) + (own + length));
+        if (name && fn_800F0B04(name)) return name;
+    }
+    return other;
+}
+
+// Offsets of units and of records: src/game/rE_800E5DE4/mapunit.h.
+const char* look(void* unit, int use) {
+    auto* u = static_cast<uint8_t*>(unit);
+    const auto flags = *reinterpret_cast<uint16_t*>(u);
+    const uint8_t* job = flags & 4 ? nullptr : follow(u + 0xf0); // 4: transformed
+    const char* id = job ? follow<const char>(job) : nullptr;
+    if (!id) return nullptr;
+    const uint8_t* slot = static_cast<uint8_t*>(fn_8012759C(unit));
+    const uint8_t* item = slot ? follow(slot) : nullptr;
+    const void* model = flags & 2 ? follow(u + 0xdc) : nullptr; // on the map now
+    const char* map = nullptr;
+    const string *usual = nullptr, *other = nullptr;
+    bool several = false;
+    for (auto& entry : looks) {
+        if (entry.job != id) continue;
+        if (entry.weapon < 0) { usual = &entry.base; continue; }
+        several = true;
+        const bool held = item && item[0x12] == entry.weapon;
+        if (held) other = &entry.base;
+        if (use != 0 || map || (!model && !held)) continue;
+        const uint8_t* record = static_cast<uint8_t*>(fn_8010B228(const_cast<char*>(entry.base.c_str())));
+        const char* name = record ? variant(follow(u + 0xec), follow<const char>(job + 0x20), follow<const char>(record + 0x20)) : nullptr;
+        // A unit that has a model keeps its look until the game changes the model: its motions are made for that one.
+        if (name && (!model || fn_800F0B04(name) == model)) map = name;
+    }
+    if (use == 0) return map;
+    if (use == 1) return other || usual ? keep(other ? *other : *usual) : nullptr;
+    return several ? id : nullptr;
+}
 
 void* original(void* item) {
     for (const auto& key : keys)
@@ -119,8 +197,7 @@ bool scripts(const fs::path& mods_dir, const Package& package) {
         const auto path = mod / "res" / mods::path_from_text(module);
         if (!write(path.parent_path(), path.filename().string(), package.files.at("res/" + module))) return false;
     }
-    return write(mod, "mod.json", "{\"id\": " + quote(p.id) + ", \"name\": " + quote(p.name) + ", \"version\": \"" +
-                 std::to_string(p.revision) + "\", \"default\": true, \"runtime\": \"fe10.luau@1\"}\n");
+    return write(mod, "mod.json", campaign::rules_manifest(p));
 }
 } // namespace
 
@@ -181,24 +258,27 @@ void mount() {
     for (auto& [path, bytes] : session->built.files) add(path, std::move(bytes));
     session->built.files.clear();
     share_effects(session->built.effects);
+    share_looks(session->built.looks);
     std::fprintf(stderr, "fe10: campaign: %zu built files and %zu overlays mounted\n", built,
                  session->package.project.overlays.size());
 }
 
 void share_effects(const std::vector<std::pair<string, string>>& items) {
-    auto keep = [](const string& name) -> const char* {
-        auto* text = static_cast<char*>(fe10_alloc(name.size() + 1, 4));
-        if (text) std::memcpy(text, name.c_str(), name.size() + 1);
-        return text;
-    };
     for (const auto& [item, base] : items) {
         const Effect effect{keep(item + "_UFX"), keep(base + "_UFX")};
         if (effect.name && effect.base) effects.push_back(effect);
-        if (base != "IID_TREASUREKEY" && base != "IID_DOORKEY") continue;
-        const Effect key{keep(item), keep(base)};
-        if (key.name && key.base) keys.push_back(key);
+        const Effect copy{keep(item), keep(base)};
+        if (!copy.name || !copy.base) continue;
+        copies.push_back(copy);
+        if (base == "IID_TREASUREKEY" || base == "IID_DOORKEY") keys.push_back(copy);
     }
+    fe10_item_look = item_look;
     if (!keys.empty()) fe10_item_original = original;
+}
+
+void share_looks(const std::vector<rd::ClassLook>& list) {
+    looks = list;
+    fe10_unit_look = looks.empty() ? nullptr : look;
 }
 
 // The game registers the effects of its own items after the title, and again later. Follow it.
