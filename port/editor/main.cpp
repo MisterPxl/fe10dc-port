@@ -9,7 +9,10 @@
 #include <SDL3/SDL_main.h>
 
 #include <cstdio>
+#include <cstring>
+#include <memory>
 #include <mutex>
+#include <vector>
 
 namespace {
 using namespace fe10::editor;
@@ -30,28 +33,57 @@ fs::path bundled_example() {
 
 // Only this side owns the editor GPU texture. Reuse it for the life of
 // the viewport rather than registering another ImGui image each frame.
+// Dawn's device is not thread-safe and Aurora submits from its render worker, so the pixels are
+// written there too: from this thread, Metal sometimes aborted in WriteTexture.
 struct Viewport {
+    struct Write { wgpu::Texture texture; std::vector<uint8_t> pixels; };
     wgpu::Texture texture;
     wgpu::TextureView view;
+    std::unique_ptr<Write> next; // the last picture, until a frame takes it
+    aurora::gfx::EncoderTaskId task = aurora::gfx::InvalidEncoderTask;
+
     uint64_t upload(const rd::Frame& f, const uint8_t* pixels) {
-        auto device = aurora::gfx::device();
-        wgpu::Extent3D size{f.width,f.height,1};
         if (!texture || texture.GetWidth() != f.width || texture.GetHeight() != f.height) {
+            aurora::gfx::synchronize();
             wgpu::TextureDescriptor desc{};
             desc.label = "Radiant Dawn viewport";
             desc.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
             desc.format = wgpu::TextureFormat::RGBA8Unorm;
-            desc.size = size;
-            texture = device.CreateTexture(&desc);
+            desc.size = {f.width,f.height,1};
+            texture = aurora::gfx::device().CreateTexture(&desc);
             view = texture.CreateView();
         }
-        wgpu::TexelCopyTextureInfo dest{};
-        dest.texture = texture;
-        wgpu::TexelCopyBufferLayout layout{};
-        layout.bytesPerRow = 4*f.width;
-        layout.rowsPerImage = f.height;
-        device.GetQueue().WriteTexture(&dest,pixels,4*f.width*f.height,&layout,&size);
+        next = std::make_unique<Write>(Write{texture,{pixels,pixels+size_t(4)*f.width*f.height}});
         return reinterpret_cast<uint64_t>(view.Get());
+    }
+
+    // Inside a frame, before anything draws the picture.
+    void send() {
+        if (!next) return;
+        if (task == aurora::gfx::InvalidEncoderTask)
+            task = aurora::gfx::register_encoder_task_type({.label = "Radiant Dawn picture", .callback = write});
+        auto* raw = next.get();
+        if (aurora::gfx::push_encoder_task(task,&raw,sizeof raw)) (void)next.release(); // write() frees it
+    }
+
+    static void write(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder&, const void* payload,
+                      size_t, void*) {
+        Write* raw;
+        std::memcpy(&raw,payload,sizeof raw);
+        const std::unique_ptr<Write> job(raw);
+        const wgpu::Extent3D size{job->texture.GetWidth(),job->texture.GetHeight(),1};
+        wgpu::TexelCopyTextureInfo dest{};
+        dest.texture = job->texture;
+        wgpu::TexelCopyBufferLayout layout{};
+        layout.bytesPerRow = 4*size.width;
+        layout.rowsPerImage = size.height;
+        ctx.queue.WriteTexture(&dest,job->pixels.data(),job->pixels.size(),&layout,&size);
+    }
+
+    void close() {
+        aurora::gfx::synchronize();
+        if (task != aurora::gfx::InvalidEncoderTask) aurora::gfx::unregister_encoder_task_type(task);
+        *this = {};
     }
 };
 
@@ -153,6 +185,7 @@ int main(int argc, char** argv) {
             return viewport.upload(frame,pixels);
         });
         if (aurora_begin_frame()) {
+            viewport.send();
             studio.draw();
             auto& doc = studio.document();
             string title = (doc.dirty() ? "* " : "") + doc.project.name + " — " + doc.current().name;
@@ -173,7 +206,7 @@ int main(int argc, char** argv) {
         if (pictures < 180 || session.state != Preview::Live) result = 1;
     }
     session.stop();
-    viewport = {};
+    viewport.close();
     unregister_layer(input);
     aurora_shutdown();
     if (smoke) {
