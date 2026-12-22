@@ -8,6 +8,8 @@ namespace fe10::campaign {
 // Keys are project-relative JSON paths. Optional resources stay opaque on disk.
 using Documents = std::map<std::string, std::string>;
 Documents encode(const Project& project);
+// The files of art/ that the project names, each once.
+std::vector<std::string> pictures(const Project& project);
 
 // load(), and the exact bytes of every JSON document it read.
 std::optional<Project> load(const std::filesystem::path& root, std::string& error, Documents& documents);

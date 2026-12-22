@@ -122,6 +122,12 @@
             "type": "string",
             "maxLength": 64,
             "pattern": "^PID_[A-Z0-9_/]+$"
+          },
+          "portrait": {
+            "description": "Picture in the folder art/, shown in place of the face of the copied record.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "[^/]\\.png$"
           }
         }
       }

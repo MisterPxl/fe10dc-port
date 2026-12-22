@@ -60,6 +60,15 @@ Disc disc_folder(const fs::path& files) {
     return [files](const string& path, Bytes& out) { return read_bytes(files / fs::u8path(path), out); };
 }
 
+Disc art_of(const fe10::campaign::Package& package) {
+    return [&package](const string& path, Bytes& out) {
+        auto found = package.files.find("art/" + path);
+        if (found == package.files.end()) return false;
+        out.assign(found->second.begin(), found->second.end());
+        return true;
+    };
+}
+
 string copied_from_disc(const fe10::campaign::Package& package, const fs::path& disc_files) {
     if (package.project.overlays.empty()) return {};
     std::map<string, fs::path> names;
@@ -96,7 +105,7 @@ string copied_from_disc(const fe10::campaign::Package& package, const fs::path& 
 
 string check_package(const fe10::campaign::Package& package, const fs::path& disc_files) {
     Built built;
-    if (auto why = build(package.project, disc_folder(disc_files), built); !why.empty()) return why;
+    if (auto why = build(package.project, disc_folder(disc_files), art_of(package), built); !why.empty()) return why;
     std::set<string> made;
     for (auto& [name, bytes] : built.files) made.insert(vfs::key(name));
     for (auto& overlay : package.project.overlays)

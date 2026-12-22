@@ -50,6 +50,7 @@ campaign.json               project identity and play order
 database.json               shared records
 chapters/<id>.json          one file per listed chapter
 files/<disc path>           optional VFS overlay
+art/<name>.png              optional pictures that the database names (format 2)
 res/main.luau               required only with rules
 res/<module>.luau           optional additional modules
 ```
@@ -193,6 +194,7 @@ stays as in the record of the disc.
 | character | `stats` | Starting values: `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`, `con`. Absolute, as `hp`, which stays outside. |
 | character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | character | `ranks` | Weapon type to rank. |
+| character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class. |
 | class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. |
@@ -380,11 +382,29 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - Each one but those of a turn takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
-It then shows the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
+It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
 Lines with a `side` that follow each other at the same trigger, with the same `if`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
 A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
+
+### Pictures
+
+`portrait` (optional, on a character) names a PNG in the `art/` folder of the project. The game then shows it wherever it shows this person's face: the balloons of
+a line with a `side`, the panel of the map, the status screen.
+
+```json
+{"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE", "portrait": "nell.png"}
+```
+
+- A portable relative path that ends in `.png`; folders inside `art/` are allowed. Several characters may share a picture. At most 4 MiB and 2048 pixels a side, any color type, not interlaced.
+- Draw the bust on a transparent background, wider than tall (192x128 is the size of the face in a balloon). The builder scales the picture to fit, without distortion, and stands it at the bottom centre.
+  The small face of the map panel is the same picture, 64x64.
+- The game's faces have 256 colors, transparency included. The builder reduces them, so soft gradients can show steps.
+- The eyes and the mouth do not move. Nothing else changes: a person without `portrait` keeps the face of its `base`.
+- The PNG is in the package as the author made it. It is converted on the player's machine.
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/portraits/check.sh NEW_FOLDER`.
 
 ### Target limits
 
@@ -402,6 +422,7 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 | Project | In the game |
 |---|---|
 | Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
+| `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
 | Flag `beacon_warned` | `C_beacon_warned`, registered in `startup.cmb` after those of the disc, in the order of the manifest |
 | Chapter 1, 2, ... | The slots of the disc in play order: `C0101`, `C0102`, ... each with its own script, messages, map, placements and goals |
 | After the last chapter | The ending (`CFINAL`) with the army of the campaign, then the screen for the clear data |
@@ -432,8 +453,8 @@ build/port-gfx/fe10_campaign_pack MY_PROJECT orig/RFEE01/files my-campaign.zip  
 fe10_campaign_check --package FOLDER                                             # reads one again, without a disc
 ```
 
-- **It holds the declared sources only:** `campaign.json`, `database.json`, the listed chapters, `files/` and `res/`. Drafts stay out. The
-  JSON is written again in one layout; overlays and modules keep their bytes. There is no second manifest.
+- **It holds the declared sources only:** `campaign.json`, `database.json`, the listed chapters, `files/`, `res/` and the pictures of `art/` that a character names. Drafts stay out. The
+  JSON is written again in one layout; overlays, modules and pictures keep their bytes. There is no second manifest.
 - **The same project gives the same ZIP, byte for byte.** Files are sorted, stored without compression and dated 1980-01-01. A Git checkout
   that changes the line ends of a module changes its bytes, so the ZIP too.
 - **Content hash.** SHA-256 of a text: the line `fe10 campaign package 1`, then one `sha256sum` line (`<hash>  <path>`) for each file in

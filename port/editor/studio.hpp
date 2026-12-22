@@ -10,7 +10,7 @@
 #include <set>
 
 namespace fe10::editor {
-enum class Picker { None, Open, SaveAs, Disc, Package };
+enum class Picker { None, Open, SaveAs, Disc, Package, Portrait };
 
 // Keep filesystem pickers and window management in main.cpp. The same UI can
 // run against an ImGui context with synthetic inputs and no GPU or game data.
@@ -161,6 +161,9 @@ private:
     void arrival(Unit& unit, bool locked);
     void place_properties(int index);
     bool add_place(); // the buttons, where a visit, a chest or a door can be. True after a change, which moves every record
+    void portrait_field(Character&);
+    string import_portrait(const fs::path& picture); // for `sitter`. Why it cannot, or nothing
+    string sitter; // the character whose picture is being chosen
     void take_disc(); // a new disc, and what the gallery has read of it
     void unit_palette();
     void scenery_palette();

@@ -78,12 +78,14 @@ string ProjectFiles::write(const Project& project, const fs::path& path, bool co
     string error;
     if (copy) {
         if (!copy_assets(directory / "files", next / "files", project.overlays) ||
-            !copy_assets(directory / "res", next / "res", project.modules))
+            !copy_assets(directory / "res", next / "res", project.modules) ||
+            !copy_assets(directory / "art", next / "art", pictures(project)))
             return "Could not copy the declared assets.";
         auto verified = load(next, error);
         if (!verified || encode(*verified) != output) return "Staged project verification failed. " + error;
         if (!project.overlays.empty()) changes.push_back("files");
         if (!project.modules.empty()) changes.push_back("res");
+        if (!pictures(project).empty()) changes.push_back("art");
         changes.insert(changes.end(), {"chapters", "database.json", "campaign.json"});
     } else {
         // Only replace documents that this instance opened. Unlisted drafts,

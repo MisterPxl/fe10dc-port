@@ -19,10 +19,10 @@ static int run(const fs::path& campaign, const fs::path& disc, const fs::path& o
     std::string error;
     auto project = fe10::campaign::load(campaign, error);
     if (!project) return fail(error);
-    const auto read = disc_folder(disc);
+    const auto read = disc_folder(disc), art = disc_folder(campaign / "art");
     Built built, again;
-    if (auto why = build(*project, read, built); !why.empty()) return fail(why);
-    if (!build(*project, read, again).empty() || built.files != again.files) return fail("Two builds differ.");
+    if (auto why = build(*project, read, art, built); !why.empty()) return fail(why);
+    if (!build(*project, read, art, again).empty() || built.files != again.files) return fail("Two builds differ.");
     for (auto& [name, bytes] : built.files) {
         const auto path = out / "files" / fs::u8path(name);
         fs::create_directories(path.parent_path(), ec);

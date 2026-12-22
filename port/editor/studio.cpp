@@ -1,4 +1,6 @@
 #include "ui.hpp"
+#include "pack.hpp"
+#include "png.hpp"
 
 #include <cstdlib>
 
@@ -223,9 +225,42 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
         preview.select_disc(path);
         page = Page::Scene;
     } else if (type == Picker::Package) write_parcel(path);
+    else if (type == Picker::Portrait) {
+        if (auto problem = import_portrait(path); !problem.empty()) fail(problem);
+    }
     else if (type == Picker::Open) open(path);
     else if (auto problem = doc.save(path); !problem.empty()) fail(problem);
     else tell("Saved a working copy");
+}
+
+// The project keeps a copy in art/, under the ID of the character. A file that is there stays: undo may name it again.
+string Studio::import_portrait(const fs::path& picture) {
+    const int who = find_id(doc.project.characters,sitter);
+    if (who < 0 || !doc.army() || doc.example || doc.root().empty()) return "Save the project first.";
+    std::error_code ec;
+    const auto size = fs::file_size(picture,ec);
+    rd::Bytes bytes;
+    rd::Picture seen;
+    if (ec || size > (4u << 20)) return "Choose a PNG picture of 4 MB at most.";
+    const auto file = picture.filename().u8string();
+    if (!rd::disc_folder(picture.parent_path())(string(file.begin(),file.end()),bytes)) return "Cannot read this picture.";
+    if (auto why = rd::png_read(bytes,seen); !why.empty()) return "Cannot use this picture: "+why+".";
+    const auto art = doc.root() / "art";
+    fs::create_directories(art,ec);
+    for (int i = 1; ; ++i) {
+        const string name = sitter+(i > 1 ? "-"+to_string(i) : "")+".png";
+        rd::Bytes there;
+        if (fs::symlink_status(art / name,ec).type() == fs::file_type::not_found) {
+            if (!fs::copy_file(picture,art / name,ec) || ec) return "Cannot write in the art folder of the project.";
+        } else if (!rd::disc_folder(art)(name,there) || there != bytes) continue;
+        auto& portrait = doc.project.characters[size_t(who)].portrait;
+        if (portrait != name) {
+            doc.before_change();
+            portrait = name;
+            doc.recheck();
+        }
+        return {};
+    }
 }
 
 bool Studio::commit(Project next) {

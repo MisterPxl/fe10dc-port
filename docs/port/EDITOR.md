@@ -157,6 +157,8 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   ranks and skills of a class; might, hit, critical, weight and rank of a weapon. A grey number is that of the copy. Type over it to
   change it, clear the field or use **As the copy** to go back. Without a disc folder the grey text says only `copy`.
   The scene does not use these values: play with **F5** to see them.
+- **Picture.** **Database → Characters → Choose a PNG...** gives a character a face of your own, in the balloons, on the map and in the status screen. The editor copies the file
+  to `art/` in the project, so save the project first. **Use the face of the copy** goes back. Draw a bust on a transparent background, wider than tall ([format](../formats/campaign.md#pictures)).
 - A new chapter is led by a member who cannot have died before. A copied chapter forces those who joined in the original.
 - A change that breaks a rule of the format is refused with the reader's message. Moving, removing or reordering
   chapters and units can still leave a broken project: the footer says where, **Save** refuses it, and each repair is one step.

@@ -1239,11 +1239,11 @@ int main() {
         int reads = 0;
         const rd::Disc none = [&](const string&, rd::Bytes&) { ++reads; return false; };
         const rd::Disc junk = [](const string&, rd::Bytes& out) { out = {1, 2, 3}; return true; };
-        CHECK(!rd::build(doc.project, none, built).empty() && reads == 0); // format 1
+        CHECK(!rd::build(doc.project, none, none, built).empty() && reads == 0); // format 1
         auto story = fe10::campaign::load("../river-post-2", error);
         CHECK(story);
-        CHECK(rd::build(*story, none, built).find("FE10Data.cms") != string::npos && reads == 1);
-        CHECK(!rd::build(*story, junk, built).empty());
+        CHECK(rd::build(*story, none, none, built).find("FE10Data.cms") != string::npos && reads == 1);
+        CHECK(!rd::build(*story, junk, none, built).empty());
         CHECK(built.files.size() == 1 && built.files.at("kept") == rd::Bytes{1});
 
         // Overlays against a made-up disc.

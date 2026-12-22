@@ -18,8 +18,8 @@ public:
     static constexpr int size = 128, across = 16, page_size = size*across; // of the pages below, in pixels
 
     struct Subject {
-        enum Kind { Unit, Scenery } kind = Unit;
-        string place, name; // ymu folder and texture, or map and model
+        enum Kind { Unit, Scenery, File } kind = Unit;
+        string place, name; // ymu folder and texture, map and model, or the folder and name of a PNG
         bool operator<(const Subject& o) const { return std::tie(kind, place, name) < std::tie(o.kind, o.place, o.name); }
         bool operator==(const Subject& o) const { return kind == o.kind && place == o.place && name == o.name; }
     };

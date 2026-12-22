@@ -82,6 +82,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 [Record](EDITOR_PLAN.md#objectives-macos-arm64-rfee01-rev-0-2026-12-22).
 **Moments and portraits, done** (2026-12-22): `moments` play lines at a turn, in an area, in a talk or before a fight, and `side` shows the speaker's face, checked in the game and with F5.
 [Record](EDITOR_PLAN.md#moments-and-portraits-macos-arm64-rfee01-rev-0-2026-12-22).
+**Own portraits, done** (2026-12-22): `portrait` gives a character a PNG of the project as its face, in the balloons, on the map, in the status screen and with F5. It is the first part of item 5 of step 5.
+[Record](EDITOR_PLAN.md#own-portraits-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session
 
@@ -96,13 +98,13 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 This also covers what no test has: the system's save dialog, a drop with the mouse, a save resumed from the launcher. An installed campaign shows in
 `campaigns/` of the user folder: check it before writing that the game was played.
 
-**Next work here: step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: import of portraits, icons and music. Events with portraits (item 4) are done, so what the first chapter of another game
-needs (step 6) is there except its own pictures. Step 6 can start without them once the user confirms the choice of game.
+**Next work here: step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**, what is left of it: icons of items, then music. Own portraits are done, so what the first chapter of another game
+needs (step 6) is there. Step 6 can start once the user confirms the choice of game.
 Add a field to the format only with its game effect tested.
-To look at first: `Face/*.cms` is LZ10 + TPL with the eyes and the mouth as extra images, and `add_faces()` in `port/editor/build.cpp` already adds a record to the table of faces: a new picture needs its file name
-at +0x0C and the anchors of eyes and mouth. The writers of TPL and BRSTM exist in Python only (`tools/formats`). A package holds no disc data, so an imported picture is an own file of the project.
+To look at first: for icons, where the game finds the picture of an item (its number in `FE10Data` and the sheet it indexes), then reuse `png_read()`, `stand()` and the CI8 writer of `port/editor/portrait.cpp`, and the
+folder `art/`. For music, the writer of BRSTM exists in Python only (`tools/formats`), and a chapter has no field for its music yet. A package holds no disc data, so an imported file is an own file of the project.
 Left out of the moments on purpose: an enemy who joins after a talk (`UnitTransferToForceByPID`; the checker must then know that it is in the army), a flag or an item from a talk, the words of a dying boss, music.
-To try by hand when the user wants: change values in **Database**, a **Behaviour** or a **Turn of arrival** (also of a player unit), or **Add a visit**, **Add a chest** or **Add a door** on an empty tile, or another **Victory**, **Also defeat if lost** or a **Turn limit** in **Goal**, or a line with **During the chapter...** and a **Portrait** in **Dialogue**, then **F5**. The merged panels were not tried by hand with any of these.
+To try by hand when the user wants: change values in **Database**, a **Behaviour** or a **Turn of arrival** (also of a player unit), or **Add a visit**, **Add a chest** or **Add a door** on an empty tile, or another **Victory**, **Also defeat if lost** or a **Turn limit** in **Goal**, or a line with **During the chapter...** and a **Portrait** in **Dialogue**, then **F5**. Also **Choose a PNG...** in **Database → Characters**, with a drawn face. The merged panels were not tried by hand with any of these.
 
 **The asset browser is merged** (2026-12-22): cards with pictures for units and scenery, and any model of the disc as scenery. Its plan and what is left:
 [ASSET_BROWSER_PLAN.md](ASSET_BROWSER_PLAN.md). The catalogue of the disc is the member `Studio::catalog`.
@@ -117,7 +119,7 @@ To try by hand when the user wants: change values in **Database**, a **Behaviour
 - Null-page reads in `fn_80018888` with some units (emulated as 0, no crash): which unit causes them is not known.
 - When Windows is available: `--ford`, `--reload`, `--tale`, `--fall`, `--fresh`, and a chapter built by hand; then mark M4.2d done in ROADMAP.md and PHASE4_NEXT.md.
 
-**Checks to run after a change in the editor** (all passed on 2026-12-22 with the moments). Build every target first: an old test binary has given a false pass.
+**Checks to run after a change in the editor** (all passed on 2026-12-22 with the portraits). Build every target first: an old test binary has given a false pass.
 
 ```bash
 export PATH=$PWD/build/ui-tools/bin:$PATH
@@ -126,16 +128,17 @@ ninja -C build/ci-gfx fe10_host fe10_editor fe10_editor_tests fe10_editor_ui_tes
 ctest --test-dir build/ci-gfx/editor -j3 --output-on-failure
 # modes: flat hills chase props ford reload edit camera pick units army tale fall fresh arrive goals, or none; four at a time, ford is the longest (2 min)
 build/ci-gfx/editor/fe10_editor_engine_tests --tale sdk/campaigns/river-post $PWD/build/ci-gfx/fe10_host $PWD/orig/RFEE01/files
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 51 PASS, 35 s
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 37 PASS, 15 s: the values of the Database
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 52 PASS, 16 s: the `ai` of units
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/arrivals/check.sh NEW_FOLDER   # 69 PASS, 25 s: the `turn` of units
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/members/check.sh NEW_FOLDER    # 71 PASS, 50 s: the `turn` of player units, also after a Battle Save
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 37 PASS, 30 s: the visits of a chapter
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/chests/check.sh NEW_FOLDER     # 43 PASS, 20 s: its chests
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/doors/check.sh NEW_FOLDER      # 49 PASS, 30 s: its doors, also after a Battle Save
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 175 PASS, 35 s: its victories and defeats, four games at once
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 138 PASS, 26 s: its moments and portraits, three games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 54 PASS, 35 s
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 39 PASS, 15 s: the values of the Database
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 54 PASS, 16 s: the `ai` of units
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/arrivals/check.sh NEW_FOLDER   # 73 PASS, 25 s: the `turn` of units
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/members/check.sh NEW_FOLDER    # 75 PASS, 50 s: the `turn` of player units, also after a Battle Save
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 39 PASS, 30 s: the visits of a chapter
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/chests/check.sh NEW_FOLDER     # 45 PASS, 20 s: its chests
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/doors/check.sh NEW_FOLDER      # 51 PASS, 30 s: its doors, also after a Battle Save
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 179 PASS, 35 s: its victories and defeats, four games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 141 PASS, 26 s: its moments and portraits, three games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/portraits/check.sh NEW_FOLDER  # 50 PASS, 9 s: own pictures as faces
 ```
 
 Each `check.sh` looks for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give it a FOLDER with links to the three.
@@ -143,6 +146,9 @@ Under AddressSanitizer: `build/editor-asan` (ninja, then ctest; build `fe10_camp
 
 **Traps met on the last parts**
 
+- A picture that the game draws wrongly can leave a broken pipeline in the developer's `pipeline_cache.db` ([where](BATTLE_MODELS.md)). A new `FE10_USER_DIR` does not help: runs from a build folder
+  share one cache. Every later run can then stop at its start, with correct code too. Keep a copy and remove the broken rows.
+- The headers of a TPL must not overlap its data: with mipmaps read from there, Metal stops with an assert.
 - The builder's files must not change for a project without the new field: an earlier `s.text()` alone moves every text of the script. Build the commit before with `git archive` and `cmake -S port/editor`, then `diff -r`.
 - A door is a roof object: `flat()` writes a roof layer only when the map has one. The rules of a closed door are in that layer, the open ground in the main one. Plain scenery with the same model stays open.
 - The game reads the terrain `外扉` as `扉`: write the name it reads, or the host stops the Scene with "Terrain at ...".

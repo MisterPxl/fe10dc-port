@@ -26,6 +26,7 @@ struct Preview {
     unsigned boot = 0;
     string error, disc;
     string behind; // why a live session still shows an earlier state of the chapter, or nothing
+    fs::path project; // the folder of the project, for its pictures. Set before start
     fs::path files; // the extract of the chosen disc, empty without one
     bool running() const { return state == Live || state == Booting; }
 };

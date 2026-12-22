@@ -21,6 +21,7 @@ void Studio::sync_scene() {
     if (!test && preview.state == Preview::Error && !blocked.empty() && wrong != blocked) preview.stop();
     if (preview.state == Preview::Idle && requested == Picker::None) {
         blocked = wrong;
+        preview.project = doc.root();
         if (test) preview.start(doc.project,doc.chapter,true);
         else preview.edit(doc.project,doc.chapter);
         reframe = true; // a new session starts from the game's camera

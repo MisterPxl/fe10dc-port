@@ -53,7 +53,7 @@ string load(const fs::path& folder, const string& files, Session& out) {
     if (disc::buildRevision() >= 0 && revision != disc::buildRevision())
         return "This build of the game needs revision " + std::to_string(disc::buildRevision()) + " of the disc.";
     out.package = std::move(*package);
-    return rd::build(out.package.project, rd::disc_folder(mods::host_path(files)), out.built);
+    return rd::build(out.package.project, rd::disc_folder(mods::host_path(files)), rd::art_of(out.package), out.built);
 }
 
 bool set(const char* name, const string& value) {

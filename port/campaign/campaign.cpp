@@ -283,11 +283,16 @@ struct Catalog {
             values(c, project.classes.back().own);
         });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills"}, {"base"}));
+            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait"}, {"base"}));
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);
             values(c, project.characters.back().own);
+            if (c.value.find("portrait")) {
+                auto& path = project.characters.back().portrait = c["portrait"].text();
+                if (!portable_path(path) || path.size() <= 4 || path.compare(path.size() - 4, 4, ".png") != 0)
+                    c["portrait"].fail("expected a portable relative path to a .png picture");
+            }
         });
         db["items"].each([&](Field i) {
             i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank"}, {"radiant", "base"}));
@@ -589,6 +594,16 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
 
     catalog.format = project.format;
     if (!source.document("database.json", [&](Field db) { catalog.database(db, project); })) return std::nullopt;
+    for (size_t i = 0; i < project.characters.size(); ++i) {
+        const auto& path = project.characters[i].portrait;
+        if (path.empty()) continue;
+        std::error_code ec;
+        const bool there = source.regular("art/" + path);
+        if (there && fs::file_size(root / fs::u8path("art/" + path), ec) <= (4u << 20) && !ec) continue;
+        error = "database.json#/characters/" + std::to_string(i) + "/portrait: " +
+                (there ? "unreadable or larger than 4 MiB: art/" : "missing, mis-cased or linked file art/") + path;
+        return std::nullopt;
+    }
     for (size_t i = 0; i < project.army.size(); ++i)
         if (!catalog.characters.count(project.army[i])) {
             error = "campaign.json#/army/" + std::to_string(i) + ": unknown character " + project.army[i];
@@ -620,6 +635,12 @@ std::optional<Project> load(const fs::path& root, std::string& error) {
 std::optional<Project> load(const fs::path& root, std::string& error, Documents& documents) {
     documents.clear();
     return read_project(root, error, nullptr, &documents);
+}
+
+std::vector<std::string> pictures(const Project& project) {
+    std::set<std::string> names;
+    for (const auto& c : project.characters) if (!c.portrait.empty()) names.insert(c.portrait);
+    return {names.begin(), names.end()};
 }
 
 std::string validate(const Project& project, const fs::path& root) {

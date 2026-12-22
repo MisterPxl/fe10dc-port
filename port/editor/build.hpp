@@ -19,12 +19,14 @@ struct Built {
 
 // Returns an error for the designer, or nothing. `out` is unchanged on failure. `alone` is for a project of one
 // chapter, tried from the editor: its number on screen. The script then stops at the victory, on the map.
-string build(const Project& project, const Disc& disc, Built& out, int alone = 0);
+// `art` reads the pictures of the project, by their path in art/.
+string build(const Project& project, const Disc& disc, const Disc& art, Built& out, int alone = 0);
 
 // FE10Data.cms, uncompressed: one more record per character, class and item at the end of their
 // tables, and one chapter record per chapter. records.cpp
 string add_records(Image& data, const Project& project);
 int person_level(const Image& data, const string& pid); // 1 for an unknown one
+inline string face_name(const string& id) { return "own_" + id + ".cms"; } // in Face/. No file of the disc starts so
 string person_face(const Image& data, const string& pid); // FID_*, empty for an unknown one
 
 // What the player's disc holds, to place it in a chapter as it is. records.cpp
@@ -63,6 +65,7 @@ inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }
 inline string iid(const string& id) { return "IID_" + id; }
 inline string fid(const string& id) { return "FID_" + id; }
+inline string large_fid(const string& id) { return "FID_L_" + id; } // the game looks for "FID_L_"
 inline string flag_name(const string& id) { return "C_" + id; }
 // Of the texts of a chapter's defeats, in the order of the screen: the units, then the turn limit.
 inline std::vector<string> defeat_labels(const Chapter& c) {

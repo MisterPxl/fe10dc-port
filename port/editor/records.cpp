@@ -540,6 +540,7 @@ string add_records(Image& image, const Project& p) {
         r.text(4, pid(c.id));
         r.text(8, "M" + pid(c.id));
         r.text(12, "MN" + pid(c.id));
+        if (!c.portrait.empty()) r.text(0x10, fid(c.id));
         r.text(0x14, jid(c.class_id));
         // The game adds the numbers of the person to those of the class.
         const uint32_t numbers = tail + 20;

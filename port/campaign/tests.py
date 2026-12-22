@@ -400,6 +400,23 @@ class Format2Tests(Project):
             ("items/0/skills", [], "unknown field skills"),
         ])
 
+    def test_portrait(self):
+        art = self.root / "art"
+        (art / "army").mkdir(parents=True)
+        (art / "army/nell.png").write_bytes(b"not read here")
+        db = self.read(DB)
+        for person in db["characters"][:2]:  # two may share one
+            person["portrait"] = "army/nell.png"
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [("characters/0/portrait", path, "#/characters/0/portrait: " + problem) for path, problem in (
+            ("", "expected non-blank"), (3, "expected"), ("nell.jpg", "expected a portable"), (".png", "expected a portable"),
+            ("../nell.png", "expected a portable"), ("/nell.png", "expected a portable"), ("army\\nell.png", "expected a portable"),
+            ("nell.png", "missing, mis-cased or linked file art/nell.png"), ("Army/nell.png", "missing, mis-cased"))])
+        with (art / "army/nell.png").open("wb") as stream:
+            stream.truncate((4 << 20) + 1)
+        self.check("#/characters/0/portrait: unreadable or larger than 4 MiB: art/army/nell.png")
+
     def test_value_limits(self):
         original = self.with_new_fields()
         skills = [f"SID_{i}" for i in range(7)]

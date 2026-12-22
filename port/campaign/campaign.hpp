@@ -46,6 +46,7 @@ struct Character : Record {
     int hp;
     std::string base{}; // PID_*. Format 2
     Values own{};
+    std::string portrait{}; // Format 2: a PNG in art/. Empty: the face of `base`
 };
 struct Item : Record {
     int uses;

@@ -370,6 +370,21 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Own portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), first part: `portrait` on a character names a PNG in `art/` of the project
+([format](../formats/campaign.md#pictures)). `script_checks/portraits` packages a campaign with two made-up pictures and plays it in 9 s, 50 PASS.
+
+- **Seen in the game:** both own faces in the balloons, left and right; the small one in the panel of the map; the face in the status screen. 16:9 picture.
+- **In the editor:** **Database → Characters → Choose a PNG...**, a preview, and **Use the face of the copy**. The UI test does it, with save and reopen. **F5** shows the picture
+  (`--goals`: a talk with a magenta face, its pixels counted).
+- **How:** `png.cpp` reads the PNG with a decoder of its own, `portrait.cpp` makes a face file with three images (balloon, large, icon) of 256 colors, and `add_faces()` adds a record to both tables of faces.
+  `Built` holds them in memory, as the rest. What the game reads in a record: [containers.md](../formats/containers.md#facefacedatabin-portrait-table).
+- **Found by failing:** the game's drawing of faces needs a palette. The first version (RGBA8) stopped the game.
+- **Independent check:** `verify.py` reads the records, the face of the person and the pictures again, with the Python readers.
+- The River Post and a campaign with moments build the same files as before, byte for byte. A build with a portrait is clean under AddressSanitizer.
+- **Not tested:** a 4:3 picture, Windows, Rev 1, the file dialog and the preview by hand, a ZIP with `art/` installed from the launcher, a face that a painter drew (only flat test pictures).
+
 ### Moments and portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 A format 2 chapter can have `moments`: lines that play at a turn, in an area, in a talk or before a fight. A line can have a `side`, and then shows a portrait

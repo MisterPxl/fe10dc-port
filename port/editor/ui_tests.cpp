@@ -932,6 +932,46 @@ static int run() {
     io.AddInputCharactersUTF8("first-steps"); turn();
     type(ImGuiKey_Enter); turn();
     CHECK(q.id == "first-steps" && saga.package_place() == fs::path("first-steps.zip"));
+
+    // A picture for a character: the project keeps a copy, so it needs a folder first.
+    hit("tree/database/Characters");
+    hit("portrait");
+    CHECK(saga.requested == Picker::None && q.characters[0].portrait.empty());
+    const auto gallery_home = fs::path(root).concat("-faces");
+    fs::remove_all(gallery_home);
+    fs::create_directories(gallery_home);
+    hit("save");
+    CHECK(saga.requested == Picker::SaveAs);
+    saga.picked(Picker::SaveAs,gallery_home / "project",{});
+    turn();
+    // One grey pixel, stored without compression.
+    auto grey = [&](const char* name, char shade) {
+        const char bytes[] = {'\x89','P','N','G',13,10,26,10, 0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,0,0,0,0,0,0,0,0,
+                              0,0,0,13,'I','D','A','T',0x78,1,1,2,0,'\xfd','\xff',0,shade,0,0,0,0,0,0,0,0,0,0,0,0,'I','E','N','D',0,0,0,0};
+        std::ofstream(gallery_home / name,std::ios::binary).write(bytes,sizeof bytes);
+        return gallery_home / name;
+    };
+    const auto sitter = q.characters[0].id;
+    auto choose = [&](const fs::path& picture) {
+        hit("portrait");
+        const bool asked = saga.requested == Picker::Portrait;
+        saga.picked(Picker::Portrait,picture,{});
+        turn();
+        return asked;
+    };
+    CHECK(choose({}) && q.characters[0].portrait.empty() && !tale.dirty()); // cancelled
+    CHECK(choose(grey("one.png",'\x10')) && q.characters[0].portrait == sitter+".png" && tale.problem.empty() && tale.dirty());
+    CHECK(fs::exists(gallery_home / "project/art" / (sitter+".png")));
+    CHECK(choose(grey("two.png",'\x20')) && q.characters[0].portrait == sitter+"-2.png"); // the first stays, for undo
+    hit("undo");
+    CHECK(q.characters[0].portrait == sitter+".png" && tale.problem.empty());
+    CHECK(choose(gallery_home / "two.png") && q.characters[0].portrait == sitter+"-2.png" && !fs::exists(gallery_home / "project/art" / (sitter+"-3.png")));
+    std::ofstream(gallery_home / "bad.png") << "no picture";
+    CHECK(choose(gallery_home / "bad.png") && q.characters[0].portrait == sitter+"-2.png" && FindWindowByName("##studio dialog")->Active);
+    type(ImGuiKey_Escape);
+    hit("no portrait");
+    CHECK(q.characters[0].portrait.empty() && tale.problem.empty());
+    fs::remove_all(gallery_home);
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;
 }

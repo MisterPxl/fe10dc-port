@@ -85,8 +85,8 @@ string copy(const Project& p, int index, bool play, Project& out, std::vector<in
     return {};
 }
 
-string check(const Project& snapshot, rd::Plan& layout, bool edit) {
-    if (auto why = validate(snapshot, {}); !why.empty()) return why;
+string check(const Project& snapshot, const fs::path& root, rd::Plan& layout, bool edit) {
+    if (auto why = validate(snapshot, root); !why.empty()) return why;
     if (snapshot.format == 2) { // to play: the host builds it from the disc, as a package
         if (auto issues = fe10_limits(snapshot); !issues.empty()) return issues.front();
         layout = {};
@@ -128,7 +128,7 @@ bool reloadable(const Project& was, const Project& next, const rd::Plan& next_la
     return encode(rest) == encode(kept);
 }
 
-bool write(const Project& p, const fs::path& folder) {
+bool write(const Project& p, const fs::path& root, const fs::path& folder) {
     std::error_code ec;
     fs::remove_all(folder, ec);
     if (!fs::create_directories(folder / "chapters", ec)) return false;
@@ -137,6 +137,11 @@ bool write(const Project& p, const fs::path& folder) {
         out << f.second;
         out.close();
         if (!out) return false;
+    }
+    for (auto& name : pictures(p)) {
+        const auto to = folder / "art" / fs::u8path(name);
+        fs::create_directories(to.parent_path(), ec);
+        if (ec || !fs::copy_file(root / "art" / fs::u8path(name), to, ec)) return false;
     }
     return true;
 }
@@ -204,14 +209,14 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
     rd::Plan layout;
     // Format 1 keeps the rules of play in its scene. The scene of format 2 has more players.
     if (auto why = copy(p, index, play, first, places); !why.empty()) return fail(why);
-    if (auto why = check(first, layout, edit && p.format == 2); !why.empty()) return fail(why);
+    if (auto why = check(first, project, layout, edit && p.format == 2); !why.empty()) return fail(why);
     arriving = places;
     temporary = scratch();
     if (temporary.empty()) return fail("Cannot create a private RD preview folder.");
     std::error_code ec;
     for (auto sub : {"profile", "nand", "mods"})
         if (!fs::create_directories(temporary / sub, ec)) return fail("Cannot prepare the RD preview folder.");
-    if (!write(first, temporary / "source")) return fail("Cannot write the RD preview snapshot.");
+    if (!write(first, project, temporary / "source")) return fail("Cannot write the RD preview snapshot.");
     running = first;
     shown = encode(first);
     refused.clear();
@@ -235,13 +240,13 @@ bool Session::reload(const Project& p, int index) {
     if (box->reload.load() != box->reloaded.load())
         return true; // a pending reload: the change goes next frame
     rd::Plan layout;
-    if (auto why = check(next, layout, p.format == 2); !why.empty()) { // the game keeps the last valid map
+    if (auto why = check(next, project, layout, p.format == 2); !why.empty()) { // the game keeps the last valid map
         refused = std::move(encoded);
         behind = refusal = std::move(why);
         return true;
     }
     if (!reloadable(running, next, layout, box->edit != 0)) return false;
-    if (!write(next, temporary / "next")) {
+    if (!write(next, project, temporary / "next")) {
         fail("Cannot write the RD preview snapshot.");
         return true;
     }

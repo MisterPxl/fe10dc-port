@@ -1,6 +1,7 @@
 // Chapters, messages and scripts of a format 2 campaign. How the game runs them:
 // docs/formats/maps_events.md 3.2, 4.2 and 4.4. Independent check: tools/port/script_checks/campaign/.
 #include "build.hpp"
+#include "portrait.hpp"
 #include "scenery.hpp"
 #include "document.hpp"
 #include "script.hpp"
@@ -137,9 +138,9 @@ string conversation(const std::vector<const Dialogue*>& lines) {
     return out;
 }
 
-// Face/facedata.bin, uncompressed: a record for each of these characters, with the portrait of the person it copies and
-// its own name. The balloons show the name of the portrait. docs/formats/containers.md.
-bool add_faces(Image& faces, const std::map<string, string>& wanted) { // character, FID of the disc
+// Face/facedata.bin, uncompressed: a record for each of these characters, with its own picture or the portrait of the
+// person it copies, and its own name. The balloons show the name of the portrait. docs/formats/containers.md.
+bool add_faces(Image& faces, const std::map<string, string>& wanted) { // character, FID of the disc or empty for its own
     constexpr uint32_t size = 0x30;
     auto& b = faces.data;
     if (b.size() < 8) return false;
@@ -168,7 +169,12 @@ bool add_faces(Image& faces, const std::map<string, string>& wanted) { // charac
         added.emplace_back(copy(found->second), id);
     }
     for (auto& [at, id] : added) {
-        b[at + 0x21] &= uint8_t(~4); // its large variant keeps the disc's record
+        if (wanted.at(id).empty()) { // the record of FID_DUMMY: no eyes and no mouth over the picture
+            set_be(b, at + 4, uint32_t(push(b, large_fid(id))));
+            set_be(b, at + 12, uint32_t(push(b, face_name(id))));
+            set_be(b, at + 0x20, 4u << 16 | 2); // it has a large variant, and image 2 is the icon
+            b[at + 0x2c] = b[at + 0x2d] = 0xff; // not in minipack.cms
+        } else b[at + 0x21] &= uint8_t(~4); // its large variant keeps the disc's record
         set_be(b, at, uint32_t(push(b, fid(id))));
         set_be(b, at + 8, uint32_t(push(b, "M" + pid(id))));
     }
@@ -478,7 +484,7 @@ Bytes message_file(const Messages& texts) {
 }
 } // namespace
 
-string build(const Project& p, const Disc& disc, Built& out, int alone) {
+string build(const Project& p, const Disc& disc, const Disc& art, Built& out, int alone) {
     if (p.format != 2) return "Only a format 2 campaign can be built.";
     if (auto issues = fe10_limits(p); !issues.empty()) return issues.front();
     if (auto why = learn(disc, p); !why.empty()) return why;
@@ -514,7 +520,15 @@ string build(const Project& p, const Disc& disc, Built& out, int alone) {
 
     Bytes scene_file;
     if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;
-    std::set<string> portraits; // characters who speak with one
+    std::map<string, string> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
+    for (auto& c : p.characters) {
+        if (c.portrait.empty()) continue;
+        Picture picture;
+        string why = art(c.portrait, file) ? png_read(file, picture) : "it cannot be read";
+        if (!why.empty()) return "Portrait of " + c.name + ", art/" + c.portrait + ": " + why + ".";
+        for (bool wide : {false, true}) result.files[(wide ? "Face/wide/" : "Face/") + face_name(c.id)] = face_file(picture, wide);
+        portraits[c.id];
+    }
     for (size_t n = 0; n < p.chapters.size(); ++n) {
         const auto& c = p.chapters[n];
         const auto& slot = slots[n];
@@ -569,7 +583,10 @@ string build(const Project& p, const Disc& disc, Built& out, int alone) {
                 for (auto* line : lines) speakers.insert(line->speaker);
                 if (!lines.empty() && (lines.front()->flag != e.flag || speakers.size() > most_faces)) close(e.trigger);
                 talks[e.trigger].push_back(&e);
-                portraits.insert(e.speaker);
+                if (!portraits.count(e.speaker)) {
+                    const string face = person_face(data, pid(e.speaker));
+                    portraits[e.speaker] = face.empty() ? "FID_DUMMY" : face;
+                }
                 continue;
             }
             close(e.trigger);
@@ -602,11 +619,9 @@ string build(const Project& p, const Disc& disc, Built& out, int alone) {
     result.files["FE10Epilogue.bin"] = epilogue(p.army);
     if (!portraits.empty()) {
         Image faces;
-        std::map<string, string> wanted;
-        for (auto& id : portraits) wanted[id] = person_face(data, pid(id));
         for (string path : {"Face/facedata.bin", "Face/wide/facedata.bin"}) { // 4:3 and 16:9
             if (auto why = read(path, file); !why.empty()) return why;
-            if (!faces.read(file) || !add_faces(faces, wanted)) return path + " has an unknown layout.";
+            if (!faces.read(file) || !add_faces(faces, portraits)) return path + " has an unknown layout.";
             result.files[path] = faces.write();
         }
     }

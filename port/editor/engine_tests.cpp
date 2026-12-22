@@ -1288,6 +1288,17 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         }
         if (goal == "limit") c.limit = 1;
         CHECK(keep(sample.parent_path() / "river-post-2",p,base / goal));
+        if (goal == "talk") { // Nell has a picture of the project: one magenta pixel, stored without compression
+            const char pixel[] = {'\x89','P','N','G',13,10,26,10, 0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,2,0,0,0,0,0,0,0,
+                                  0,0,0,15,'I','D','A','T',0x78,1,1,4,0,'\xfb','\xff',0,'\xff',0,'\xff',0,0,0,0,0,0,0,0,0,0,0,0,'I','E','N','D',0,0,0,0};
+            fs::create_directories(base / goal / "art");
+            std::ofstream(base / goal / "art/nell.png",std::ios::binary).write(pixel,sizeof pixel);
+            ProjectFiles project;
+            auto drawn = project.open(base / goal,error);
+            CHECK(drawn);
+            drawn->characters[size_t(find_id(drawn->characters,c.units[0].character))].portrait = "nell.png";
+            CHECK(project.save(*drawn).empty());
+        }
         Desk desk(game,base / goal,out);
         desk.deadline = SDL_GetTicks()+60000;
         CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
@@ -1295,6 +1306,10 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         if (goal == "talk") { // Talk, the first entry, then whom. Without it these keys would attack, and kill
             CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_Enter,250));
             desk.picture("talk-1.ppm");
+            int magenta = 0;
+            for (size_t i = 0; i+3 < desk.last.size(); i += 4) magenta += desk.last[i] > 230 && desk.last[i+1] < 25 && desk.last[i+2] > 230;
+            std::fprintf(stderr,"portrait: %d pixels\n",magenta);
+            CHECK(magenta > 2000);
             CHECK(desk.key(ImGuiKey_Enter,250));
             desk.picture("talk-2.ppm");
             CHECK(desk.key(ImGuiKey_Enter,250) && game.frame.units[1].hp == 8);
@@ -1307,7 +1322,7 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         game.stop();
     }
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit. A unit talks to an enemy.");
+    std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit. A unit with a picture of the project talks to an enemy.");
     return 0;
 }
 

@@ -12,6 +12,7 @@ import dispos
 import fe10data
 import lz10
 import mapdata
+import tpl
 from isbin import ISBin
 from pack import unpack
 
@@ -118,6 +119,8 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                         skills=[s for s in skills(base, r) if s != 'SID_HERO'],
                         bases=dict(base['bases'], **{k: v - (0 if k == 'lck' else job['bases'][k]) for k, v in stats.items()}),
                         growths=dict(base['growths'], **r.get('growths', {})))
+            if 'portrait' in r:
+                want['face'] = 'FID_' + r['id']
             if 'level' in r:
                 want['level'] = r['level']
             if 'ranks' in r:
@@ -312,8 +315,12 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             merge = lambda parts: [(who, where, ' '.join(p[2] for p in same)) for (who, where), same in itertools.groupby(parts, lambda p: p[:2])]
             check('%s: who says what, %s' % (cid, trigger), merge(said) == merge(want))
 
-# Portraits: the disc's records stay first, then one for each character who speaks with one: the face of the person it copies.
-talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e})
+# Portraits: the disc's records stay first, then one for each character who speaks with one or has a picture of the project.
+# Without a picture it is the face of the person it copies.
+own = {c['id']: c['portrait'] for c in db['characters'] if 'portrait' in c}
+talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e} | set(own))
+new_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(new)}
+check('persons show their own picture', all(new_faces['PID_' + who] == 'FID_' + who for who in own))
 if talkers:
     disc_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(old)}
 
@@ -324,16 +331,32 @@ if talkers:
         return [[text(word(at + 4 * i)) for i in range(4)] + [b.data[at + 16:at + 48]]
                 for at in range(word(4), word(4) + 0x30 * word(0), 0x30)]
 
-    for name in ('Face/facedata.bin', 'Face/wide/facedata.bin'):
+    for folder in ('Face/', 'Face/wide/'):
+        name = folder + 'facedata.bin'
         before, after = faces(disc, name), faces(built, name)
         known = {f[0]: f for f in before}
         good = after[:len(before)] == before and len(after) == len(before) + len(talkers)
         for who, f in zip(talkers, after[len(before):]):
+            if who in own:  # no eyes and no mouth to move, a large variant, the icon in image 2, nothing in minipack.cms
+                want = ['FID_' + who, 'FID_L_' + who, 'MPID_' + who, 'own_' + who + '.cms']
+                numbers = f[4]
+                good = (good and f[:4] == want and numbers[:12] == b'\xff' * 12 and numbers[0x10:0x14] == b'\0\4\0\2' and
+                        numbers[0x1c:0x1e] == b'\xff\xff')
+                continue
             origin = known[disc_faces[by_id['characters'][who]['base']]]
             numbers = bytearray(origin[4])
             numbers[0x11] &= 0xfb  # no large variant
             good = good and f == ['FID_' + who, origin[1], 'MPID_' + who, origin[3], bytes(numbers)]
         check(name + ': %d portraits added' % len(talkers), good)
+        for who, path in own.items():
+            images = tpl.TPL.from_file(os.path.join(built, *folder.split('/'), 'own_' + who + '.cms')).images
+            check('%sown_%s.cms: a palette each, 192 x 128 twice and 64 x 64' % (folder, who),
+                  [(i.width, i.height, i.format) for i in images] == [(192, 128, 9), (192, 128, 9), (64, 64, 9)])
+            w, h, rgba = tpl.read_png(os.path.join(source, 'art', *path.split('/')))
+            if (w, h) == (192, 128) and folder == 'Face/':  # shown as it is, but for the colours
+                got = images[0].decode()[2]
+                off = [abs(a - b) for i in range(0, len(rgba), 4) if rgba[i + 3] > 40 for a, b in zip(rgba[i:i + 4], got[i:i + 4])]
+                check('%sown_%s.cms: the picture of the project, %d off at most' % (folder, who, max(off)), max(off) < 40)
 
 end = cmb.Script(data(built, 'Scripts/CFINAL.cmb'))
 check('ending', [f.name for f in end.functions] == ['Startup', 'BeforeEpilogue', 'AfterEpilogue', 'GrandFinale'])

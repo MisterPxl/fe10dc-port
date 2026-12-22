@@ -11,7 +11,7 @@ namespace fe10::campaign {
 
 struct Package {
     Project project;
-    std::map<std::string, std::string> files; // by path in the package: JSON, files/..., res/...
+    std::map<std::string, std::string> files; // by path in the package: JSON, files/..., res/..., art/...
     std::string content; // SHA-256 of the sorted list of files. It names this exact version of the campaign
 };
 

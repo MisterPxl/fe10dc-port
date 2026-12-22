@@ -159,6 +159,9 @@ struct FolderDialog {
                 offer.assign(name.begin(),name.end());
                 static const SDL_DialogFileFilter zip{"Campaign package","zip"};
                 SDL_ShowSaveFileDialog(finish, this, window, &zip, 1, offer.c_str());
+            } else if (showing == Picker::Portrait) {
+                static const SDL_DialogFileFilter png{"PNG picture","png"};
+                SDL_ShowOpenFileDialog(finish, this, window, &png, 1, nullptr, false);
             } else SDL_ShowOpenFolderDialog(finish, this, window, nullptr, false);
         }
     }

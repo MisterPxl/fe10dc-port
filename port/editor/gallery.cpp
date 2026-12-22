@@ -1,6 +1,7 @@
 #include "gallery.hpp"
 #include "formats.hpp"
 #include "pack.hpp"
+#include "portrait.hpp"
 
 #include <algorithm>
 #include <list>
@@ -58,9 +59,15 @@ class Source {
 public:
     explicit Source(const rd::Disc& d) : disc(d) {}
     bool holds(const Gallery::Subject& s) const {
-        return s.kind == Gallery::Subject::Unit || std::any_of(maps.begin(), maps.end(), [&](auto& m) { return m.name == s.place; });
+        return s.kind != Gallery::Subject::Scenery || std::any_of(maps.begin(), maps.end(), [&](auto& m) { return m.name == s.place; });
     }
     rd::Picture draw_one(const Gallery::Subject& s, int size, rd::View view = {}) {
+        if (s.kind == Gallery::Subject::File) {
+            Bytes file;
+            rd::Picture picture;
+            if (!rd::disc_folder(fs::u8path(s.place))(s.name, file) || !rd::png_read(file, picture).empty()) return {};
+            return rd::stand(picture, size, size);
+        }
         return s.kind == Gallery::Subject::Unit ? unit(s.place, s.name, size, view) : scenery(s.place, s.name, size, view);
     }
 };

@@ -142,7 +142,7 @@ Documents encode(const Project& p) {
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
             return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
-                   optional("base", c.base) + values(c.own) + "}";
+                   optional("base", c.base) + optional("portrait", c.portrait) + values(c.own) + "}";
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +

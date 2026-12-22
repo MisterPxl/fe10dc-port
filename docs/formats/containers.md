@@ -230,11 +230,23 @@ record (0x30 bytes):
   +0x04 ptr FID_L   ("FID_L_NOYCE")        large / alternate variant
   +0x08 ptr MPID    ("MPID_NOYCE")         name message ID
   +0x0C ptr file    ("NOYCE.cms")          LZ10 TPL in Face/ (or Face/wide/)
-  +0x10 s16[6]      3 (x, y) anchor points in the portrait (eyes / mouth
-                    overlay positions; -1 = none)       guessed
-  +0x1C s16[8]      layout parameters (overlay size, crop, offsets)  guessed
-  +0x2C u16 index, u16 0
+  +0x10 s16[6]      3 (x, y) anchors: eye A, eye B, mouth, in the large image   [C]
+  +0x1C s16[2]      origin of the balloon image, taken off the anchors          [C]
+  +0x20 u16 flags   1 eyes, 2 mouth, 4 registers FID_L                          [C]
+  +0x22 u16 index   image of the 64x64 icon (0xFFFF: image 0)                   [C]
+  +0x24 u8          0: a second set of mouths (only with create flag 0x400)     [C]
+  +0x25 u8          depth, divided by 255                                       [C]
+  +0x26 .. +0x2B    no reader found
+  +0x2C s16 index   image in minipack.cms, -1 = none                            [C]
+  +0x2E             no reader found
 ```
+
+**Images of a face [C]**: 0 is the balloon (192x128 for the overlays to fit), 1 the large one, used for a name that contains `FID_L_`. With flags 1 and 2 both set, 2 to 7 are
+mouths and 8 to 13 eyes. The icon is where +0x22 says. The size comes from the TPL, and the image stands at its bottom centre. The FID of a person in `FE10Data` (+0x10)
+gives the icon of the map panel and the face of the status screen. `fn_800C4C3C` does not check +0x2C for -1: it then draws image 0 of the minipack.
+
+**A face needs a palette [C]**, seen to fail (2026-12-22): `fn_8007E41C` always draws with one. An RGBA8 image stops the port with "unhandled tcg src 21". CI8 with an RGB5A3
+palette works. The files in `Face/wide/` are narrower around the centre, by about 0.77 (measured on a few faces), for the 16:9 picture that widens them again.
 
 **Adding records [C]**: `fn_800C3D30` reads the count from the file and registers each record by its FID in the global name table; bit 2 of the byte at +0x21 also
 registers its FID_L. A name that is not found gives `FID_DUMMY`. New records at the end of a moved table work in the game (2026-12-22, macOS ARM64, Rev 0).

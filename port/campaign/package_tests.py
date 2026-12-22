@@ -70,6 +70,20 @@ class Packages(unittest.TestCase):
         texts = [b"", b"abc"] + [b"a" * n for n in (55, 56, 63, 64, 119, 120, 1000)]
         self.assertEqual(run(PACK)[1].split(), [hashlib.sha256(t).hexdigest() for t in texts])
 
+    def test_portraits(self):
+        db = json.loads((self.source / "database.json").read_text(encoding="utf-8"))
+        db["characters"][0]["portrait"] = db["characters"][1]["portrait"] = "army/nell.png"
+        (self.source / "database.json").write_text(json.dumps(db), encoding="utf-8")
+        (self.source / "art/army").mkdir(parents=True)
+        (self.source / "art/army/nell.png").write_bytes(b"\x89PNG\0")
+        (self.source / "art/spare.png").write_bytes(b"not declared")
+        root = self.folder()
+        self.assertEqual([n for n in tree(root) if n.startswith("art")], ["art/army/nell.png"])
+        self.assertEqual((root / "art/army/nell.png").read_bytes(), b"\x89PNG\0")
+        self.assertEqual(self.pack(), content(tree(root)))
+        (root / "art/spare.png").write_bytes(b"")
+        self.refuse(root, "art/spare.png: not declared")
+
     def test_zip_and_folder_hold_the_same(self):
         (self.source / "draft.txt").write_text("not declared")
         (self.source / "chapters/old.json").write_text("not declared")

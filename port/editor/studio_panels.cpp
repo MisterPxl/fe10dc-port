@@ -955,6 +955,34 @@ void Studio::base_record(string& base, const char* prefix) {
     if (base.empty()) wrap("The campaign cannot be packaged without it.",gold);
 }
 
+void Studio::portrait_field(Character& who) {
+    const bool kept = !doc.root().empty() && !doc.example;
+    prop("Portrait");
+    BeginDisabled(!kept);
+    if (button("portrait",who.portrait.empty() ? "Choose a PNG..." : who.portrait.c_str(),Icon::Folder,-1)) {
+        sitter = who.id;
+        requested = Picker::Portrait;
+    }
+    EndDisabled();
+    if (who.portrait.empty()) {
+        wrap(kept ? "Without one, the face of the disc's person this character copies." : "Save the project first: it keeps a copy of the picture.",faint);
+        return;
+    }
+    const auto folder = (doc.root() / "art").u8string();
+    const auto shown = gallery.look({Gallery::Subject::File,string(folder.begin(),folder.end()),who.portrait});
+    if (shown.state == Gallery::Ready) {
+        constexpr float page = Gallery::page_size, cell = Gallery::size;
+        const ImVec2 from{(shown.column*cell+.5f)/page,(shown.row*cell+.5f)/page}, at = GetCursorScreenPos();
+        GetWindowDrawList()->AddRectFilled(at,at+ImVec2(cell,cell),raised,3);
+        Image(ImTextureID(gallery.texture(shown.page)),{cell,cell},from,from+ImVec2(1,1)*((cell-1)/page));
+    } else if (shown.state == Gallery::Missing && !preview.files.empty()) wrap("This picture cannot be shown.",gold);
+    if (button("no portrait","Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
+        doc.before_change();
+        who.portrait.clear();
+    }
+    wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear, and the eyes and mouth do not move.",faint);
+}
+
 void Studio::database_properties() {
     auto& p = doc.project;
     auto list = entries(p,table);
@@ -983,6 +1011,7 @@ void Studio::database_properties() {
             wrap(stands ? "A player unit needs this member." : against ? "Another side uses this character." :
                  "The level, items and death of a member last through the campaign.",faint);
             base_record(p.characters[record].base,"PID_");
+            portrait_field(p.characters[record]);
             character_values(p.characters[record]);
         }
         break;

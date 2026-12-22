@@ -105,6 +105,23 @@ int main() {
         CHECK(source == text);
     }
     CHECK(files.save_as(*next, copy).empty());
+    {
+        // Pictures go along with a copy, and only those the project names.
+        const auto own = fs::path(copy).concat("-own");
+        fs::create_directories(copy / "art/army");
+        std::ofstream(copy / "art/army/nell.png") << "a picture";
+        std::ofstream(copy / "art/spare.png") << "another";
+        auto drawn = *next;
+        drawn.characters[0].portrait = drawn.characters[1].portrait = "army/nell.png";
+        CHECK(fe10::campaign::pictures(drawn) == std::vector<std::string>{"army/nell.png"} && fe10::campaign::pictures(*next).empty());
+        fe10::campaign::ProjectFiles pictured;
+        CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());
+        CHECK(fs::file_size(own / "art/army/nell.png") == 9 && !fs::exists(own / "art/spare.png"));
+        auto again = pictured.open(own, error);
+        CHECK(again && again->characters[0].portrait == "army/nell.png" && again->characters[2].portrait.empty());
+        fs::remove_all(own);
+        CHECK(pictured.open(copy, error) && pictured.save(*next).empty() && files.open(copy, error));
+    }
     next->army.push_back("watch"); // also an enemy
     CHECK(!files.save(*next).empty());
     next->army.pop_back();

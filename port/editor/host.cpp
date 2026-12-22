@@ -1,7 +1,7 @@
 // Runs in the game process on the game thread. The desktop editor cannot
 // touch the VM, objects, saves or GPU resources of the user's normal session.
 #include "host.hpp"
-#include "build.hpp"
+#include "pack.hpp"
 #include "campaign_host.hpp"
 #include "channel.hpp"
 #include "document.hpp"
@@ -515,7 +515,7 @@ Files tell(const campaign::Project& source) {
     if (auto reason = learn(original, source); !reason.empty()) fail(reason);
     if (auto reason = lay(source, c, script); !reason.empty()) fail(reason);
     Built built;
-    if (auto reason = build(source, original, built, int(mailbox->chapter)); !reason.empty()) fail(reason);
+    if (auto reason = build(source, original, disc_folder(session / "source/art"), built, int(mailbox->chapter)); !reason.empty()) fail(reason);
     for (auto& u : c.units) {
         if (script.units.size() == std::size(slots)) break; // the editor follows these
         const auto& who = source.characters[size_t(find_id(source.characters, u.character))];
