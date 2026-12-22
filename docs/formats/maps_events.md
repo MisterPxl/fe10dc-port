@@ -557,7 +557,7 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
 | 9 | Visit (`fn_800515B8`) | any unit | `訪問隠す` | yes |
 | 11, 12 | door, chest (`fn_80051428`) | next to the tile, with a key or `SID_KEYFREE` (below) | – | yes |
 | **13** | **Seize** (`fn_80051C40`) | a unit with the skill **`SID_HERO`** | `制圧隠す` | yes |
-| 14 | Escape (`fn_800517E8`) | any unit | `離脱隠す` | entry only |
+| 14 | Escape (`fn_800517E8`) | any unit | `離脱隠す` | yes |
 | 42 | Arrive (`fn_80051A14`) | **the function itself decides** | `到達隠す` | yes |
 
 - **Visit, as the disc writes it** (C0102, C0202): `VisitIn`, `TalkEvent_Visit(text)`, `VisitOut`, `set(flag)`, `MindGetItem(iid)`. The flag is the one in the event's
@@ -582,6 +582,12 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
 - For 42 the game first runs the function with `Check()` true (`fn_800A0D20`): it must return 1 to show the entry. C0103 compares
   `MindGetMe()` with Laura there. Without the `Check()` branch the entry never shows. The game asks nothing for 9, 13 and 14.
+- **Escape, as the disc writes it** (C0102, C0104): any unit may choose it. The body fades and walks the unit out, calls `UnitEscape(unit)`, then does `set("gf_complete")` only when that unit, or the one it carries
+  (`UnitGet(unit, 4)`), is the leader. It asks Yes or No too. `UnitEscape` moves a player unit to side 5 with the flag 0x4000. A later group can bring it back: the loop of a free place (`fn_8010C200`) tests the flag
+  0x200000 and `SID_HERO`, not 0x4000 **[C]**. In the next chapter it is in the army as before **[V]** (`script_checks/goals`, macOS ARM64, Rev 0, 2026-12-22).
+- **Other ends, as the disc writes them:** a boss is an `event[unit_defeat PID]` that sets `gf_complete` (C0202); N turns to survive are an `event[turn N+1, N+1, 0]` that sets it (C0201: 9 for 8 turns);
+  a turn limit is the same with `gf_gameover` (C0302: 13 for 12 turns); each unit that must live has its own `unit_defeat` with `gf_gameover`. All four **[V]**, same check. The chapter record has room for three victories and
+  five defeats; the disc uses up to two and four.
 - Seize and Arrive ask "... and clear map?" with No selected. The event body then only does `set("gf_complete")`.
 - The goal shown on screen is separate: `BMSetWinTerm(0, "MW_制圧")`, or the chapter's record.
 - Ids 38, 45, 55, 58 and 59 also exist on the disc; they were not traced.

@@ -116,13 +116,17 @@ void Studio::overlay(ImVec2 top, ImVec2 area) {
         left += width+6;
     }
     const auto& c = doc.current();
-    string goal = "Rout all enemies";
+    auto called = [&](const string& id) {
+        const auto i = find_id(c.units,id);
+        return i >= 0 ? unit_name(doc.project,c.units[size_t(i)]) : id;
+    };
+    string goal = !c.boss.empty() ? "Defeat "+called(c.boss) :
+                  c.survive ? "Survive "+to_string(c.survive)+(c.survive == 1 ? " turn" : " turns") : "Rout all enemies";
     if (c.reach) {
-        const auto i = find_id(c.units,c.reach->unit);
-        const string who = i >= 0 ? unit_name(doc.project,c.units[size_t(i)]) : c.reach->unit;
-        goal = who+(c.reach->kind == "seize" ? " seizes (" : c.reach->kind == "arrive" ? " arrives at (" : " reaches (")+
+        goal = called(c.reach->unit)+(c.reach->kind == "escape" ? " escapes (" : c.reach->kind == "seize" ? " seizes (" : c.reach->kind == "arrive" ? " arrives at (" : " reaches (")+
                coord(c.reach->target)+")"+(c.reach->kind == "reach" && test ? " and chooses Wait" : "");
     }
+    if (c.limit) goal += "   ·   "+to_string(c.limit)+(c.limit == 1 ? " turn" : " turns")+" at most";
     const float width = std::min(length(goal)+36,top.x+area.x-8-left);
     if (width > 60) {
         pill({top.x+area.x-8-width,foot_y},width);
@@ -172,9 +176,9 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
     } else if (tool == Tool::Goal && down) {
         if (c.reach && same(c.reach->target,tile)) return;
         proposed = Proposal{doc.project,tile};
-        auto& reach = proposed->project.chapters[doc.chapter].reach;
-        if (reach) reach->target = tile;
-        else reach = Reach{c.lose_if_lost,tile,doc.army() ? "arrive" : "reach"};
+        auto& next = proposed->project.chapters[doc.chapter];
+        if (next.reach) next.reach->target = tile;
+        else set_victory(next,doc.army() ? "arrive" : "reach",tile);
     } else if (down) {
         if (unit >= 0) change_tool(Tool::Select);
         dragged = unit;

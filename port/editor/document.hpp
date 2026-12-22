@@ -57,6 +57,9 @@ string unique_id(const std::vector<T>& records, const string& base) {
 
 Project blank();
 Chapter blank_chapter(const Project&);
+// Changes the kind of the victory and picks what the new one needs. Returns what is missing, or nothing.
+string set_victory(Chapter&, const string& kind, Tile tile);
+string victory_kind(const Chapter&);
 bool can_resize(const Chapter&, int width, int height);
 // New tiles get `terrain` and the height of the old edge.
 void resize(Chapter& c, int w, int h, const string& terrain);

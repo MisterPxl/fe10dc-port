@@ -170,7 +170,41 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : Visit), uint16_t(s.text(place_flag(i)))});
     }
 
-    if (c.reach) {
+    if (!c.boss.empty()) {
+        s.call("set", "gf_complete");
+        s.finish("", UnitDefeat, {uint16_t(s.text(pid(unit(c, c.boss).character)))});
+    } else if (c.survive) { // as the player's phase after the last of them starts
+        s.call("set", "gf_complete");
+        s.finish("", Turn, {uint16_t(c.survive + 1), uint16_t(c.survive + 1), 0});
+    } else if (c.reach && c.reach->kind == "escape") { // as C0102: anybody may leave, or be carried out
+        auto leave = [&]() {
+            s.call("UnitFocusOff");
+            s.call("UnitFadeOut");
+            s.call("WaitM", 500);
+            s.call("UnitFadeOff");
+            s.value("MindGetMe");
+            s.invoke("UnitEscape", 1);
+            s.op(0x20);
+        };
+        s.value("MindGetMe");
+        s.value("UnitGetByPID", target);
+        s.op(0x2f);
+        const auto last = s.skip_if_true();
+        s.value("MindGetMe");
+        s.arg(4); // whom this unit carries
+        s.invoke("UnitGet", 2);
+        s.value("UnitGetByPID", target);
+        s.op(0x2f);
+        const auto other = s.skip_if_false();
+        s.here(last);
+        leave();
+        s.call("set", "gf_complete");
+        s.op(0x45);
+        s.here(other);
+        leave();
+        s.finish("", Location, {uint16_t(c.reach->target.x + c.radiant->origin.x), uint16_t(c.reach->target.y + c.radiant->origin.y),
+                                Escape, uint16_t(s.text(""))});
+    } else if (c.reach) {
         const auto at = c.reach->target;
         const auto origin = c.radiant->origin;
         std::vector<uint16_t> tile{uint16_t(at.x + origin.x), uint16_t(at.y + origin.y), uint16_t(seize ? Seize : Arrive),
@@ -198,9 +232,15 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.finish("", AfterAction);
     }
 
-    speak("defeat");
-    s.call("set", "gf_gameover");
-    s.finish("", UnitDefeat, {uint16_t(s.text(hero))});
+    auto lose = [&](const string& who) { // empty: at the turn limit
+        speak("defeat");
+        s.call("set", "gf_gameover");
+        if (who.empty()) s.finish("", Turn, {uint16_t(c.limit + 1), uint16_t(c.limit + 1), 0});
+        else s.finish("", UnitDefeat, {uint16_t(s.text(who))});
+    };
+    lose(hero);
+    for (auto& id : c.also_lost) lose(pid(unit(c, id).character));
+    if (c.limit) lose({});
 
     // As the disc's chapters end. The game adds one to the number of BMSetChapter.
     speak("victory");
@@ -369,8 +409,14 @@ string build(const Project& p, const Disc& disc, Built& out, int alone) {
         common[title + "_0"] = ""; // "Part I" on the disc, too short a field for the campaign's name
         name(title + "_1", number, 8);
         name(title + "_2", c.name, 24);
-        name("MW_" + c.id, !c.reach ? "Rout enemy" : c.reach->kind == "seize" ? "Seize" : called(c.reach->unit) + " arrives", 26);
-        name("ML_" + c.id, called(c.lose_if_lost) + " dies", 26);
+        auto lasting = [](int turns) { return std::to_string(turns) + (turns == 1 ? " turn" : " turns"); };
+        name("MW_" + c.id, !c.boss.empty() ? "Defeat " + called(c.boss) : c.survive ? "Survive for " + lasting(c.survive) :
+                           !c.reach ? "Rout enemy" : c.reach->kind == "seize" ? "Seize" :
+                           called(c.reach->unit) + (c.reach->kind == "escape" ? " escapes" : " arrives"), 26);
+        auto defeats = defeat_labels(c);
+        name(defeats[0], called(c.lose_if_lost) + " dies", 26);
+        for (size_t i = 0; i < c.also_lost.size(); ++i) name(defeats[i + 1], called(c.also_lost[i]) + " dies", 26);
+        if (c.limit) name(defeats.back(), lasting(c.limit) + " complete", 26);
         if (!problem.empty()) return where + problem;
 
         Plan place;

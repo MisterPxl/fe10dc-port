@@ -381,7 +381,10 @@ struct Catalog {
             if (prop.turn > 3) p["turn"].fail("expected an integer in 0..3");
             if (p.value.find("closed")) prop.closed = p["closed"].boolean();
         });
-        Ids units, players, placed, late; // late: the player units that arrive at a turn
+        Ids units, players, enemies, placed;
+        std::map<std::string, int> late; // the units that arrive at a turn
+        std::map<std::string, int> uses; // of a character, in this chapter
+        bool free_later = false; // a free place that opens at a turn
         std::map<std::string, std::string> who; // unit to character
         bool open = false; // a place that any living member of the army may take
         std::set<std::pair<int, int>> occupied;
@@ -394,7 +397,10 @@ struct Catalog {
             if (named) who[unit.id] = unit.character = u["character"].ref(characters, "character");
             unit.side = u["side"].choice({"player", "enemy", "ally", "other"});
             if (unit.side == "player" && named) players.insert(unit.id);
-            if (unit.side == "player" && unit.turn) late.insert(unit.id);
+            if (unit.side == "enemy") enemies.insert(unit.id);
+            if (unit.turn) late[unit.id] = unit.turn;
+            if (named) ++uses[unit.character];
+            free_later = free_later || (!named && unit.turn);
             // A forced unit that died leaves its place free.
             open = open || !named || (unit.deploy == "forced" && mortal.count(unit.character));
             if (unit.side == "enemy" && !unit.turn) enemy = true;
@@ -411,12 +417,25 @@ struct Catalog {
             return id;
         };
 
+        auto turns = [](Field f) {
+            const int n = f.number(1);
+            if (n > last_turn) f.fail("expected an integer in 1.." + std::to_string(last_turn));
+            return n;
+        };
         auto win = doc["victory"];
-        const auto kind = win["kind"].choice(v2 ? Keys{"rout", "seize", "arrive"} : Keys{"reach", "rout"});
+        const auto kind = win["kind"].choice(v2 ? Keys{"rout", "boss", "survive", "seize", "arrive", "escape"} : Keys{"reach", "rout"});
         const Keys sets = v2 ? Keys{"set"} : Keys{};
         if (kind == "rout") {
             win.object({"kind"}, sets);
             if (!enemy) win.fail(v2 ? "rout requires an enemy who is there from the start" : "rout requires an enemy");
+        } else if (kind == "boss") {
+            win.object({"kind", "unit"}, sets);
+            out.boss = win["unit"].ref(enemies, "enemy unit");
+            // The game says who fell by the name of the character.
+            if (uses[who[out.boss]] > 1) win["unit"].fail(who[out.boss] + " is placed twice in this chapter, a boss needs a character of its own");
+        } else if (kind == "survive") {
+            win.object({"kind", "turns"}, sets);
+            out.survive = turns(win["turns"]);
         } else {
             win.object({"kind", "unit", "x", "y"}, sets);
             out.reach = Reach{needed(win["unit"]), position(win), kind};
@@ -429,11 +448,33 @@ struct Catalog {
             });
         }
         auto loss = doc["defeat"];
-        loss.object({"kind", "unit"});
+        loss.object({"kind", "unit"}, v2 ? Keys{"others", "turns"} : Keys{});
         loss["kind"].choice({"unit_lost"});
         out.lose_if_lost = needed(loss["unit"]);
         // So somebody of the player always stands on the map: the game goes on without anybody.
         if (late.count(out.lose_if_lost)) loss["unit"].fail(out.lose_if_lost + " arrives later, the defeat needs a unit who is there from the start");
+        if (loss.value.find("others")) {
+            Ids seen{out.lose_if_lost};
+            loss["others"].each([&](Field f) {
+                out.also_lost.push_back(needed(f));
+                if (!seen.insert(out.also_lost.back()).second) f.fail("duplicate unit");
+                if (out.also_lost.size() > most_also_lost) f.fail("expected up to " + std::to_string(most_also_lost) + " units");
+            });
+        }
+        if (kind == "escape") {
+            // Everybody else may leave first. Whoever must leave last stands on the map until then.
+            const auto& last = out.reach->unit;
+            if (late.count(last) || !out.keeps(last))
+                win["unit"].fail("an escape needs a unit of the defeat who is there from the start");
+            // The game would take somebody who has left.
+            if (free_later) win.fail("a chapter with an escape has no free place with a turn");
+        }
+        if (loss.value.find("turns")) {
+            out.limit = turns(loss["turns"]);
+            const auto& goal = out.reach ? out.reach->unit : out.boss;
+            if (out.survive >= out.limit) loss["turns"].fail("the turn limit must be longer than the " + std::to_string(out.survive) + " turns of the victory");
+            else if (late.count(goal) && late[goal] > out.limit) loss["turns"].fail(goal + " arrives after the turn limit");
+        }
         doc["events"].each([&](Field e) {
             e.object({"on", "speaker", "text"}, v2 ? Keys{"if"} : Keys{});
             out.events.push_back({e["on"].choice({"start", "victory", "defeat"}),
@@ -457,11 +498,12 @@ struct Catalog {
             if (p.value.find("turn")) place.turn = p["turn"].number();
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
         });
-        // Everyone who can stand on this map can die in it, except the unit of the defeat.
+        // Everyone who can stand on this map can die in it, except the units of the defeat.
         joined.insert(placed.begin(), placed.end());
-        const auto safe = who[out.lose_if_lost];
+        Ids safe{who[out.lose_if_lost]};
+        for (auto& id : out.also_lost) safe.insert(who[id]);
         for (const auto& c : open ? joined : placed)
-            if (c != safe) mortal.insert(c);
+            if (!safe.count(c)) mortal.insert(c);
     }
 };
 

@@ -370,6 +370,27 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Objectives, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Step 5, item 3 of [PHASE4_NEXT.md](PHASE4_NEXT.md): the victories `boss`, `survive` and `escape`, more units in the `defeat`, and a turn limit ([format](../formats/campaign.md#victory-defeat-and-events)). The events
+are those of the disc ([maps_events.md](../formats/maps_events.md#42-trigger-kinds)). What was settled:
+
+- **Somebody on the map.** The first unit of the defeat is there from the start; the others may come later. An escape could empty the map before its unit leaves, so that unit is one of the defeat's, there from the start.
+- **Who is safe.** Every unit that the defeat names, so later chapters can count on all of them.
+- **Who has left.** A free place that opens later would take them (from the code), so a chapter with an escape cannot have one.
+- **The result of F5.** A `unit_defeat` event is no longer always a defeat: the host reads `gf_gameover` when an event ends.
+
+Evidence:
+
+- **In the game:** `tools/port/script_checks/goals/check.sh`, 8 checks in the game and 175 lines in all, 35 seconds, four campaigns at once. A boss falls while his soldier stands; two turns are survived; one unit leaves, then the
+  leader, with a third still on the map, and all three are in the next chapter. Lost: another unit dies, one that came at turn 2 dies, a limit of 2 turns runs out. The screen of the conditions shows five defeats.
+- **In the files:** `verify.py` compares the texts of the goals and every event that ends a chapter. The River Post and the campaigns of `members/` and `places/` give the same files as with the builder of the commit before, so
+  `builder_version` stays.
+- **With F5:** `fe10_editor_engine_tests --goals`: a boss, one turn to survive, a limit of one turn. An escape was not played with F5.
+- **In Campaign Studio:** `fe10_editor_ui` chooses each victory, ticks another unit and undoes. Not seen on screen, not tried by hand.
+- The other `check.sh` of the handoff's list, the campaign and editor suites, and the modes of `fe10_editor_engine_tests` listed there pass. Core and format suites pass with AddressSanitizer.
+- Not run: Windows, Rev 1, a unit that leaves while it carries another, a Battle Save in a chapter with a turn limit.
+
 ### Player units that arrive, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Sixth and last part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`turn`](../formats/campaign.md#arrivals) on a player unit that joins, is forced or is a free place. It uses the groups and turn events of

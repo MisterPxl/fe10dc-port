@@ -161,6 +161,11 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.sets.clear();
     map.units.clear();
     map.lose_if_lost.clear();
+    if (!play) { // the scene has no fight and no turn
+        map.boss.clear();
+        map.survive = map.limit = 0;
+        map.also_lost.clear();
+    }
     if (!play && !map.places.empty()) { // the scene is a format 1 project, which has none: check their tiles here
         Plan tiles;
         if (auto why = lay(p, c, tiles); !why.empty()) return why;

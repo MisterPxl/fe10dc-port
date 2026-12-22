@@ -473,7 +473,7 @@ class Format2Tests(Project):
 
     def test_objectives(self):
         self.invalid(MAP, [
-            ("victory/kind", "reach", "expected one of rout seize arrive"),
+            ("victory/kind", "reach", "expected one of rout boss survive seize arrive escape"),
             ("victory/unit", "sentry", "unknown player unit"),
             ("victory/x", 5, "outside map width"),
             ("victory/set", ["other"], "unknown flag other"),
@@ -489,6 +489,66 @@ class Format2Tests(Project):
         ch["units"][2]["turn"] = 3  # the only enemy: the chapter would be won before it comes
         self.write(MAP, ch)
         self.check("#/victory: rout requires an enemy who is there from the start")
+
+    def test_other_objectives(self):
+        original = self.read(MAP)
+        self.assertEqual([u["id"] for u in original["units"]], ["courier", "guide", "sentry"])
+        lost = {"kind": "unit_lost", "unit": "courier"}
+        leave = {"kind": "escape", "unit": "courier", "x": 4, "y": 1}
+        both = dict(lost, others=["guide"])
+
+        def case(victory, defeat, problem=None, turns={}, twice=False):
+            with self.subTest(victory=victory, defeat=defeat, turns=turns):
+                ch = json.loads(json.dumps(original))
+                ch.update(victory=victory, defeat=defeat)
+                for unit, turn in turns.items():
+                    ch["units"][unit]["turn"] = turn
+                if twice:
+                    ch["units"].append(dict(ch["units"][2], id="again", x=0, y=0))
+                self.write(MAP, ch)
+                self.check(*([problem] if problem else []), **({} if problem else {"target": True}))
+
+        boss = {"kind": "boss", "unit": "sentry"}
+        case(boss, lost)
+        case(boss, lost, turns={2: 4})  # a boss may come later
+        case(boss, lost, "#/victory/unit: watch is placed twice", twice=True)
+        case(dict(boss, unit="guide"), lost, "#/victory/unit: unknown enemy unit guide")
+        case(dict(boss, x=1), lost, "unknown field x")
+        case({"kind": "survive", "turns": 98, "set": ["beacon_warned"]}, both)
+        for turns in (0, 99):
+            case({"kind": "survive", "turns": turns}, lost, "#/victory/turns: expected an integer in 1..")
+        case({"kind": "survive"}, lost, "missing field turns")
+        case(leave, lost)
+        case(dict(leave, unit="guide"), lost, "#/victory/unit: an escape needs a unit of the defeat")
+        case(dict(leave, unit="guide"), both)
+        case(dict(leave, unit="guide"), both, "#/victory/unit: an escape needs a unit of the defeat", turns={1: 2})
+        case(leave, dict(lost, turns=98))
+        for turns in (0, 99):
+            case(leave, dict(lost, turns=turns), "#/defeat/turns: expected an integer in 1..")
+        case(boss, dict(both, turns=3), "#/defeat/turns: sentry arrives after the turn limit", turns={2: 4})
+        case(boss, dict(both, turns=4), turns={1: 3, 2: 4})  # a unit of the defeat may come later, not the first one
+        case({"kind": "survive", "turns": 5}, dict(lost, turns=5), "#/defeat/turns: the turn limit must be longer than the 5")
+        case({"kind": "survive", "turns": 5}, dict(lost, turns=6))
+        case(boss, dict(lost, others=["courier"]), "#/defeat/others/0: duplicate unit")
+        case(boss, dict(lost, others=["guide", "guide"]), "#/defeat/others/1: duplicate unit")
+        case(boss, dict(lost, others=["sentry"]), "#/defeat/others/0: unknown player unit sentry")
+        # Whoever a defeat names is alive in the next chapter, and may be its goal.
+        last = self.read(self.LAST)
+        ivo = {"id": "second", "character": "ivo", "side": "player", "deploy": "forced", "x": last["units"][1]["x"], "y": last["units"][1]["y"]}
+        last["units"][1] = ivo
+        last["defeat"]["others"] = ["second"]
+        self.write(self.LAST, last)
+        case(boss, lost, "#/defeat/others/0: ivo may have died before")
+        case(boss, both)
+        # Whoever has left would take the free place of a later turn.
+        last["units"][1] = {"id": "second", "side": "player", "deploy": "free", "x": ivo["x"], "y": ivo["y"]}
+        last["victory"]["kind"] = "escape"
+        last["defeat"] = {"kind": "unit_lost", "unit": last["victory"]["unit"]}
+        self.write(self.LAST, last)
+        self.check(target=True)
+        last["units"][1]["turn"] = 2
+        self.write(self.LAST, last)
+        self.check("#/victory: a chapter with an escape has no free place with a turn")
 
     def test_places(self):
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
@@ -655,6 +715,17 @@ class Format2Tests(Project):
         self.write(MAP, obj)
         self.check(target=True)
         self.assertTrue(match(self.root, folder / "v2", MAP))
+        obj["units"][2]["turn"] = 9
+        for win in ({"kind": "boss", "unit": "sentry"}, {"kind": "survive", "turns": 3}, {"kind": "escape", "unit": "courier", "x": 4, "y": 1}):
+            for loss in ({}, {"others": ["guide"]}, {"others": ["guide"], "turns": 9}):
+                fine = dict(obj, victory=win, defeat=dict({"kind": "unit_lost", "unit": "courier"}, **loss))
+                self.write(MAP, fine)
+                self.check(target=True)
+                self.assertTrue(match(self.root, folder / "v2", MAP))
+            for wrong in (dict(fine, victory=dict(win, kind="rout")), dict(fine, victory=dict(win, turns=99)), dict(fine, victory=dict(win, z=1)),
+                          dict(fine, defeat=dict(fine["defeat"], turns=0)), dict(fine, defeat=dict(fine["defeat"], others=["a", "b", "c", "d"]))):
+                self.write(MAP, wrong)
+                self.assertFalse(match(self.root, folder / "v2", MAP))
         for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest")):
             wrong = json.loads(json.dumps(obj))
             wrong["places"][i]["kind"] = kind

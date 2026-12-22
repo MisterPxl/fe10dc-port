@@ -8,7 +8,8 @@ namespace {
 const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally","Ally"},{"other","Other"}};
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
 const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout all enemies"}};
-const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"rout","Rout all enemies"}};
+const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
+                                              {"rout","Rout all enemies"},{"boss","Defeat a boss"},{"survive","Survive"}};
 const std::vector<Record> behaviours = {{"advance","Goes for the nearest"},{"near","Goes for those nearby"},{"wait","Waits for a target"},
                                         {"hold","Never moves"},{"idle","Does nothing"}};
 const std::vector<Record> deployments = {{"join","Joins the army here"},{"forced","Must stand here"},{"free","Free place"}};
@@ -30,7 +31,7 @@ void card(const Character& ch, const string& side, const Project& p) {
 void free_card() { card("Free place","Whoever is left of the army","player",true); }
 
 bool last_enemy(const Chapter& c, int i) {
-    return !c.reach && c.units[i].side == "enemy" && !c.units[i].turn &&
+    return c.rout() && c.units[i].side == "enemy" && !c.units[i].turn &&
         std::count_if(c.units.begin(),c.units.end(),[](auto& u) {return u.side == "enemy" && !u.turn;}) == 1;
 }
 
@@ -302,9 +303,10 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     auto who = u.character;
     if (combo("character of unit",who,choices)) return change(u.side,who,"");
     if (!player) behaviour(doc.current().units[index]);
-    // The unit of a goal may come later, that of the defeat may not.
+    // The unit of a goal may come later, the first one of the defeat and that of an escape may not.
     const auto& c = doc.current();
-    arrival(doc.current().units[index],player ? c.units[index].id == c.lose_if_lost : locked);
+    arrival(doc.current().units[index],!player ? locked : c.units[index].id == c.lose_if_lost ||
+            (c.reach && c.reach->kind == "escape" && c.reach->unit == c.units[index].id));
     return false;
 }
 
@@ -404,7 +406,7 @@ void Studio::unit_details(int index) {
     else card(who,u.side,p);
     if (page == Page::Scene && preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0 && !nobody && preview.behind.empty())
         wrap("The game cannot put this unit on this tile.",gold);
-    const bool lead = u.id == c.lose_if_lost || (c.reach && u.id == c.reach->unit);
+    const bool lead = c.names(u.id);
     const bool locked = lead || last_enemy(c,index);
     const char* reason = lead ? "Change the goal and defeat condition first." : "Rout needs at least one enemy.";
     if (category("Placement")) {
@@ -569,27 +571,34 @@ void Studio::chapter_properties() {
     heading("Chapter "+to_string(doc.chapter+1));
     edit("Title",c.name);
     id_button(Id::Chapter,c.id);
-    std::vector<Record> players, present; // present: from the start
-    bool enemies = false;
+    std::vector<Record> players, present, foes; // present: from the start
     for (auto& unit : c.units) {
         if (unit.side == "player" && !unit.character.empty()) {
             players.push_back({unit.id,unit.id});
             if (!unit.turn) present.push_back(players.back());
         }
-        if (unit.side == "enemy" && !unit.turn) enemies = true;
+        if (unit.side == "enemy") foes.push_back({unit.id,unit.id});
     }
     section("Objective");
     prop("Victory");
-    string mode = c.reach ? c.reach->kind : "rout";
+    string mode = victory_kind(c);
     if (combo("victory",mode,doc.army() ? army_objectives : objectives)) {
-        if (mode == "rout" && !enemies) fail("Rout needs an enemy who is there from the start.");
+        auto next = c;
+        if (auto why = set_victory(next,mode,selected); !why.empty()) fail(why);
         else {
             doc.before_change();
-            if (mode == "rout") c.reach.reset();
-            else if (c.reach) c.reach->kind = mode;
-            else c.reach = Reach{c.lose_if_lost,selected,mode};
+            c = std::move(next);
         }
     }
+    if (!c.boss.empty()) {
+        reference("Boss",c.boss,foes);
+        wrap("Nobody else in the chapter may have the same character.",faint);
+    }
+    if (c.survive) {
+        number("Turns to survive",c.survive,1,campaign::last_turn);
+        wrap("Won as turn "+to_string(c.survive+1)+" starts.",faint);
+    }
+    if (c.reach && c.reach->kind == "escape") wrap("Anybody may leave by this tile. The chapter is won when the unit below does: it must be one of the defeat's, there from the start.",faint);
     if (c.reach) {
         reference("Unit to move",c.reach->unit,players);
         wrap("Destination   ("+coord(c.reach->target)+")\nClick a tile to move the flag.",gold);
@@ -614,7 +623,34 @@ void Studio::chapter_properties() {
             PopID();
         }
     }
+    const auto first = c.lose_if_lost;
     reference("Defeat if lost",c.lose_if_lost,present);
+    if (c.lose_if_lost != first) std::replace(c.also_lost.begin(),c.also_lost.end(),string(c.lose_if_lost),first); // they trade places
+    if (doc.army()) {
+        caption("Also defeat if lost");
+        for (auto& who : players) {
+            if (who.id == c.lose_if_lost) continue;
+            const auto at = std::find(c.also_lost.begin(),c.also_lost.end(),who.id);
+            bool kept = at != c.also_lost.end();
+            const auto position = at-c.also_lost.begin();
+            PushID(who.id.c_str());
+            BeginDisabled(!kept && c.also_lost.size() == campaign::most_also_lost);
+            const bool ticked = Checkbox("##kept",&kept);
+            note("kept/"+who.id);
+            EndDisabled();
+            if (ticked) {
+                doc.before_change();
+                if (kept) c.also_lost.push_back(who.id);
+                else c.also_lost.erase(c.also_lost.begin()+position);
+            }
+            SameLine();
+            SetCursorPosY(GetCursorPosY()+5);
+            caption(who.id,text);
+            PopID();
+        }
+        number("Turn limit",c.limit,0,campaign::last_turn);
+        wrap(c.limit ? "Lost as turn "+to_string(c.limit+1)+" starts." : "0: no limit.",faint);
+    }
     if (doc.army()) wrap("The unit of a goal or a defeat must be alive in every version of the story. Whoever could have died before is refused.",faint);
     rule();
     section("Scene of Radiant Dawn");
@@ -1025,6 +1061,8 @@ void Studio::rename() {
         auto& id = c.units[occupant(c,selected)].id;
         if (c.lose_if_lost == id) c.lose_if_lost = draft;
         if (c.reach && c.reach->unit == id) c.reach->unit = draft;
+        if (c.boss == id) c.boss = draft;
+        std::replace(c.also_lost.begin(),c.also_lost.end(),string(id),draft);
         id = draft;
     }
     if (id_kind == Id::Database) {

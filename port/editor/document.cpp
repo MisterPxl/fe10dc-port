@@ -48,6 +48,35 @@ Project blank() {
     return p;
 }
 
+string victory_kind(const Chapter& c) {
+    return c.reach ? c.reach->kind : !c.boss.empty() ? "boss" : c.survive ? "survive" : "rout";
+}
+
+string set_victory(Chapter& c, const string& kind, Tile tile) {
+    auto next = c;
+    next.boss.clear();
+    next.survive = 0;
+    if (kind == "rout" || kind == "boss" || kind == "survive") next.reach.reset();
+    if (kind == "rout") {
+        if (std::none_of(c.units.begin(), c.units.end(), [](auto& u) { return u.side == "enemy" && !u.turn; }))
+            return "Rout needs an enemy who is there from the start.";
+    } else if (kind == "boss") {
+        for (auto& u : c.units)
+            if (u.side == "enemy" && std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == u.character; }) == 1) {
+                next.boss = u.id;
+                break;
+            }
+        if (next.boss.empty()) return "A boss needs an enemy whose character nobody else has in this chapter.";
+    } else if (kind == "survive") next.survive = std::max(1, std::min(8, c.limit ? c.limit - 1 : 8));
+    else {
+        if (!next.reach) next.reach = Reach{c.lose_if_lost, tile};
+        next.reach->kind = kind;
+        if (kind == "escape") next.reach->unit = c.lose_if_lost;
+    }
+    c = std::move(next);
+    return {};
+}
+
 static Tile far_end(const Prop& prop);
 bool can_resize(const Chapter& c, int w, int h) {
     auto fits = [=](Tile p) { return p.x < w && p.y < h; };
@@ -398,7 +427,7 @@ int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& 
         if (unit < 0) {
             unit = int(c.units.size());
             c.units.push_back({unique_id(c.units, "unit"), {}, side, tile, {}});
-        } else if (c.units[size_t(unit)].id == c.lose_if_lost || (c.reach && c.units[size_t(unit)].id == c.reach->unit)) return -1;
+        } else if (c.names(c.units[size_t(unit)].id)) return -1;
         deploy_unit(p, index, unit, side, "free");
         return unit;
     }

@@ -544,6 +544,27 @@ static int check_stage() {
     CHECK(layout.units[2].side == 2 && layout.units[2].guest && layout.units[3].side == 3 && layout.units[3].guest);
     CHECK(!rd::stage(p, 2, shown, from).empty() && !rd::stage(p, -1, shown, from).empty());
 
+    // The other goals: the scene has none of them, a chapter that is played has them all.
+    p = doc.project;
+    {
+        auto& c = p.chapters[0];
+        const auto kept = c.reach;
+        CHECK(victory_kind(c) == "arrive" && set_victory(c, "boss", {0, 0}).empty() && c.boss == c.units[2].id && !c.reach && c.names(c.boss));
+        c.also_lost = {c.units[1].id};
+        c.limit = 4;
+        CHECK(validate(p, "../river-post-2").empty());
+        CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].boss.empty() && !shown.chapters[0].limit && validate(shown, {}).empty());
+        CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].boss == c.boss && shown.chapters[0].limit == 4 && validate(shown, {}).empty());
+        CHECK(set_victory(c, "survive", {0, 0}).empty() && c.survive == 3 && c.boss.empty() && validate(p, "../river-post-2").empty());
+        CHECK(rd::stage(p, 0, shown, from).empty() && !shown.chapters[0].survive && validate(shown, {}).empty());
+        CHECK(set_victory(c, "escape", kept->target).empty() && !c.survive && c.reach->unit == c.lose_if_lost && validate(p, "../river-post-2").empty());
+        CHECK(rd::stage(p, 0, shown, from).empty() && validate(shown, {}).empty());
+        auto twin = c;
+        twin.units.push_back(twin.units[2]);
+        const auto before = twin.reach->kind;
+        CHECK(!set_victory(twin, "boss", {0, 0}).empty() && twin.reach->kind == before);
+    }
+
     // To play with F5: a campaign of one chapter. Everyone joins there; a line follows the flags of the chapters before.
     CHECK(rd::stage(doc.project, 1, shown, from, true).empty() && from == Places({0, 1, 2, 3}));
     auto played = [&]() -> auto& { return shown.chapters[0]; };

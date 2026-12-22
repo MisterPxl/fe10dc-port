@@ -62,6 +62,13 @@ inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }
 inline string iid(const string& id) { return "IID_" + id; }
 inline string flag_name(const string& id) { return "C_" + id; }
+// Of the texts of a chapter's defeats, in the order of the screen: the units, then the turn limit.
+inline std::vector<string> defeat_labels(const Chapter& c) {
+    std::vector<string> out{"ML_" + c.id};
+    for (size_t i = 0; i < c.also_lost.size(); ++i) out.push_back("ML" + std::to_string(i + 1) + "_" + c.id);
+    if (c.limit) out.push_back("MLT_" + c.id);
+    return out;
+}
 constexpr size_t longest_id = 15; // the longest item name of the disc has 19 bytes
 
 struct Slot { string script, map; }; // of a chapter record: C0101 and bmap0101

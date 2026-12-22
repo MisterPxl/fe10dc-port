@@ -761,6 +761,18 @@ static int run() {
     pick("victory","seize");
     CHECK(q.chapters[0].reach->kind == "seize" && same(q.chapters[0].reach->target,{4,1}) && tale.problem.empty());
     CHECK(back());
+    pick("victory","boss");
+    CHECK(!q.chapters[0].reach && q.chapters[0].boss == q.chapters[0].units[2].id && tale.problem.empty());
+    CHECK(back());
+    pick("victory","survive");
+    CHECK(!q.chapters[0].reach && q.chapters[0].survive == 8 && tale.problem.empty());
+    CHECK(back());
+    pick("victory","escape");
+    CHECK(q.chapters[0].reach->kind == "escape" && q.chapters[0].reach->unit == q.chapters[0].lose_if_lost && tale.problem.empty());
+    CHECK(back());
+    hit("kept/"+q.chapters[0].units[1].id);
+    CHECK(q.chapters[0].also_lost == std::vector<string>{q.chapters[0].units[1].id} && tale.problem.empty());
+    CHECK(back());
     hit("settings");
     hit("add flag");
     CHECK(q.flags == std::vector<string>({"beacon_warned","flag_1"}) && tale.problem.empty());

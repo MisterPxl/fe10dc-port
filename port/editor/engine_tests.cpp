@@ -1263,6 +1263,41 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     return 0;
 }
 
+// F5 with the goals that end on a turn or a death. Nell is alone; the sentry only strikes in the first chapter, and dies of it.
+static int run_goals(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample.parent_path() / "river-post-2",error);
+    if (!source) { std::fprintf(stderr,"%s\n",error.c_str()); return 1; }
+    const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-goals-"+std::to_string(SDL_GetTicksNS())) : out;
+    Session game(host,files);
+    for (std::string goal : {"boss","survive","limit"}) {
+        auto p = *source;
+        auto& c = p.chapters[0];
+        p.items[0].own.weapon = {{"might",60},{"hit",255}};
+        c.events.clear();
+        c.units.erase(c.units.begin()+1);
+        if (goal == "boss") c.units[1].position = {1,1};
+        else c.units[1].ai = "idle";
+        CHECK(set_victory(c,goal == "limit" ? "rout" : goal,{0,0}).empty());
+        if (goal == "survive") c.survive = 1;
+        if (goal == "limit") c.limit = 1;
+        CHECK(keep(sample.parent_path() / "river-post-2",p,base / goal));
+        Desk desk(game,base / goal,out);
+        desk.deadline = SDL_GetTicks()+60000;
+        CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
+        CHECK(game.frame.x == 7 && game.frame.y == 7 && desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_Enter,150));
+        CHECK(desk.key(ImGuiKey_UpArrow,35) && desk.key(ImGuiKey_Enter,200)); // Wait, the last entry
+        CHECK(desk.wait_for([&]{ return game.state != Preview::Live; }));
+        std::fprintf(stderr,"%s: %s\n",goal.c_str(),game.state == Preview::Victory ? "victory" : game.state == Preview::Defeat ? "defeat" : "?");
+        CHECK(game.state == (goal == "limit" ? Preview::Defeat : Preview::Victory));
+        CHECK(desk.key(ImGuiKey_Escape) && !desk.ui.playing());
+        game.stop();
+    }
+    if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
+    std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit.");
+    return 0;
+}
+
 // New campaign, as it is: F5 to its victory, then its package from the File menu.
 static int run_fresh(const fs::path&, const fs::path& host, const fs::path& files, const fs::path& out) {
     Session game(host,files);
@@ -1461,9 +1496,10 @@ int main(int argc, char** argv) {
     const bool fall = argc > 1 && std::string(argv[1]) == "--fall"; // the same, lost
     const bool fresh = argc > 1 && std::string(argv[1]) == "--fresh"; // New campaign, played and packaged
     const bool arrive = argc > 1 && std::string(argv[1]) == "--arrive"; // units that arrive at a turn, with F5
-    if (arrive || flat || hills || chase || props || pieces || steps || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
+    const bool goals = argc > 1 && std::string(argv[1]) == "--goals"; // a boss, turns to survive, a turn limit, with F5
+    if (goals || arrive || flat || hills || chase || props || pieces || steps || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --pieces | --steps | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh | --arrive] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --pieces | --steps | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh | --arrive | --goals] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -1477,7 +1513,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (arrive ? run_arrive : flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : pieces ? run_pieces : steps ? run_steps : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (goals ? run_goals : arrive ? run_arrive : flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : pieces ? run_pieces : steps ? run_steps : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

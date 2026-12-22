@@ -240,6 +240,24 @@ the army. A chapter needs at least one `join` or `forced` unit.
 | `{"kind": "rout"}` | No enemy left on the map. Those who [arrive later](#arrivals) do not count. |
 | `{"kind": "seize", "unit": "courier", "x": 1, "y": 0}` | The unit chooses Seize on the tile. |
 | `{"kind": "arrive", "unit": "courier", "x": 4, "y": 1}` | The unit chooses Arrive on the tile. |
+| `{"kind": "escape", "unit": "courier", "x": 4, "y": 1}` | The unit chooses Escape on the tile. Any player unit may leave there before it: it is off the map until the next chapter. |
+| `{"kind": "boss", "unit": "sentry"}` | This enemy falls, whoever else still stands. No other unit of the chapter has its character. It may [arrive later](#arrivals). |
+| `{"kind": "survive", "turns": 8}` | Won as turn 9 starts. 1 to 98. |
+
+The defeat names a unit, and can have two more fields:
+
+```json
+"defeat": {"kind": "unit_lost", "unit": "courier", "others": ["guide"], "turns": 10}
+```
+
+- `unit` is a player unit who is there from the start, so the player always has somebody on the map.
+- `others`: up to three more player units. The chapter is lost when one of them dies. They may arrive later.
+- `turns`: the last turn, 1 to 98. The chapter is lost as the next one starts. It must be longer than a `survive`, and the unit of the victory must come before its end.
+
+The unit of an `escape` is one that the defeat names, there from the start: whoever must leave last stands on the map until then. Such a chapter has no `free` place with a `turn`, because the game
+would give it to somebody who has left. The `defeat` lines are said for every defeat.
+
+Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/goals/check.sh NEW_FOLDER`. Not tried: a unit that leaves while it carries another.
 
 `reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets. An event can have `"if": "flag"`: its line shows only
 when the flag is set.
@@ -290,7 +308,7 @@ A player unit can arrive too, with any `deploy`:
 - `join`: if the chapter is won before that turn, the character joins the army at the victory, with its items. The next chapters can count on it.
 - `forced`: the character is kept for that turn. No `free` place of the chapter takes it before. If it is dead, the place is free from that turn.
 - `free`: the first living member who is not on the map and is not kept for later comes at that turn.
-- The unit of the `defeat` cannot have a `turn`: the player always has somebody on the map. The unit of an objective can. As for any other, it must not have been able to
+- The `unit` of the `defeat` cannot have a `turn`: the player always has somebody on the map. Its `others` and the unit of an objective can, except that of an `escape`. As for any other, it must not have been able to
   die in an earlier chapter.
 
 Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER` for the other sides,

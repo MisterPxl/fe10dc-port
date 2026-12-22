@@ -1,6 +1,7 @@
 // Source format for hand-authored projects. No runtime handles or game table indices.
 #pragma once
 
+#include <algorithm>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -69,7 +70,7 @@ struct Unit {
 struct Reach {
     std::string unit;
     Tile target;
-    std::string kind = "reach"; // format 2: seize or arrive
+    std::string kind = "reach"; // format 2: seize, arrive or escape
 };
 struct Dialogue {
     std::string trigger, speaker, text;
@@ -100,7 +101,7 @@ bool scenery_id(const std::string& model);
 struct Chapter : Record {
     std::vector<std::vector<std::string>> map;
     std::vector<Unit> units;
-    std::optional<Reach> reach; // absent for rout
+    std::optional<Reach> reach; // a victory on a tile
     std::string lose_if_lost;
     std::vector<Dialogue> events;
     std::optional<Scene> radiant{};
@@ -108,7 +109,20 @@ struct Chapter : Record {
     std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
     std::vector<Prop> props{};
     std::vector<Place> places{};
+    // Format 2. The other victories, one at most: an enemy to defeat, or the turns to hold out.
+    std::string boss{};
+    int survive = 0;
+    bool rout() const { return !reach && boss.empty() && !survive; }
+    // Format 2. The other defeats: more units to keep alive, and the last turn. 0: no limit.
+    std::vector<std::string> also_lost{};
+    int limit = 0;
+    bool keeps(const std::string& unit) const { // a defeat if it dies
+        return unit == lose_if_lost || std::find(also_lost.begin(), also_lost.end(), unit) != also_lost.end();
+    }
+    bool names(const std::string& unit) const { return keeps(unit) || unit == boss || (reach && reach->unit == unit); }
 };
+inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
+inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 
 struct Project : Record {
     int revision;

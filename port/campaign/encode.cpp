@@ -76,6 +76,8 @@ string chapter(const Chapter& c) {
     string win = "{\"kind\": \"rout\"";
     if (c.reach)
         win = "{\"kind\": " + quote(c.reach->kind) + ", \"unit\": " + quote(c.reach->unit) + position(c.reach->target);
+    else if (!c.boss.empty()) win = "{\"kind\": \"boss\", \"unit\": " + quote(c.boss);
+    else if (c.survive) win = "{\"kind\": \"survive\", \"turns\": " + to_string(c.survive);
     if (!c.sets.empty()) win += ", \"set\": " + ids(c.sets);
     win += "}";
     string scene;
@@ -102,7 +104,9 @@ string chapter(const Chapter& c) {
                       (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + "}";
            }) +
            ",\n  \"victory\": " + win +
-           ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) + "}" +
+           ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) +
+           (c.also_lost.empty() ? "" : ", \"others\": " + ids(c.also_lost)) +
+           (c.limit ? ", \"turns\": " + to_string(c.limit) : "") + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
                return "{\"on\": " + quote(e.trigger) + ", \"speaker\": " + quote(e.speaker) +
                       ", \"text\": " + quote(e.text) + optional("if", e.flag) + "}";

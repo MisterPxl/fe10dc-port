@@ -118,7 +118,18 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     r = after[n + 1]
     unit = {u['id']: u for u in ch['units']}
     leader = 'PID_' + unit[ch['defeat']['unit']]['character']
-    goal = {'win': ['MW_' + campaign['chapters'][n]], 'lose': ['ML_' + campaign['chapters'][n]]}
+    win, loss, name = ch['victory'], ch['defeat'], campaign['chapters'][n]
+    others = [unit[u]['character'] for u in loss.get('others', [])]
+    dies = ['ML_' + name] + ['ML%d_%s' % (i + 1, name) for i in range(len(others))]
+    goal = {'win': ['MW_' + name], 'lose': dies + ['MLT_' + name] * ('turns' in loss)}
+    called = lambda u: by_id['characters'][unit[u]['character']]['name']
+    lasting = lambda t: '%d turn%s' % (t, 's' * (t > 1))
+    said = {'rout': lambda: 'Rout enemy', 'seize': lambda: 'Seize', 'boss': lambda: 'Defeat ' + called(win['unit']),
+            'survive': lambda: 'Survive for ' + lasting(win['turns']), 'arrive': lambda: called(win['unit']) + ' arrives',
+            'escape': lambda: called(win['unit']) + ' escapes'}[win['kind']]()
+    texts_of = [said] + [called(u) + ' dies' for u in [loss['unit']] + loss.get('others', [])]
+    texts_of += [lasting(loss['turns']) + ' complete'] if 'turns' in loss else []
+    check(cid + ': goals on screen', [common[k].decode() for k in goal['win'] + goal['lose']] == texts_of)
     same = ('unk_88', 'unk_89', 'unk_8a', 'unk_8c', 'weather', 'battle_bg', 'base_room')
     check(cid + ': chapter record', r['cid'] == r['script'] == r['message_file'] == cid and r['chapter_no'] == n + 1 and
           r['map'] == before[n + 1]['map'] and r['leader'] == leader and r['conditions'] == [goal] * 3 and
@@ -186,12 +197,19 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
 
     s = cmb.Script(data(built, 'Scripts/%s.cmb' % cid))
     code = cmb.listing(s)
-    win = ch['victory']
     at = '%s, %s' % (win['x'] + ox, win['y'] + oy) if 'x' in win else ''
-    event = {'rout': 'event[after_action', 'seize': 'event[location %s, 13, ""]' % at,
-             'arrive': 'event[location %s, 42, ""]' % at}[win['kind']]
+    next_turn = lambda t: 'event[turn %d, %d, 0]' % (t + 1, t + 1)
+    event = {'rout': lambda: 'event[after_action', 'seize': lambda: 'event[location %s, 13, ""]' % at,
+             'arrive': lambda: 'event[location %s, 42, ""]' % at, 'escape': lambda: 'event[location %s, 14, ""]' % at,
+             'survive': lambda: next_turn(win['turns']), 'boss': lambda: 'event[unit_defeat "PID_%s"]' % unit[win['unit']]['character']}[win['kind']]()
+    # Each event that ends the chapter, with what it sets.
+    ends = {b.split(']', 1)[0] + ']': 'gf_complete' if 'set("gf_complete")' in b else 'gf_gameover'
+            for b in ('event[' + e.split('\n}', 1)[0] for e in code.split('event[')[1:]) if 'set("gf_' in b}
+    wanted_ends = {'event[unit_defeat "PID_%s"]' % w: 'gf_gameover' for w in [leader[4:]] + others}
+    wanted_ends.update({next_turn(loss['turns']): 'gf_gameover'} if 'turns' in loss else {})
     number = int(code.rsplit('BMSetChapter(', 1)[1].split(')')[0], 0)
-    check(cid + ': script', event in code and 'event[unit_defeat "%s"]' % leader in code and
+    check(cid + ': script', any(k.startswith(event) and v == 'gf_complete' for k, v in ends.items()) and
+          len(ends) == len(wanted_ends) + 1 and wanted_ends.items() <= ends.items() and
           number == (54 if n + 1 == count else n + 1) and all('set("C_%s")' % f in code for f in win.get('set', [])))
     # One event for each turn with arrivals, in the player's phase. It brings the groups of that turn and no other.
     arrivals = {}
@@ -202,8 +220,8 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     got = {}
     for block in code.split('event[turn ')[1:]:
         body = block.split('\n}', 1)[0]
-        got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
-    check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want))
+        if 'Dispos' in body: got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
+    check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss))
     # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
     joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join'})]
     won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]

@@ -578,7 +578,7 @@ void event_end(const void* header, int result) {
     if (!mailbox || !deployed || editing || mailbox->outcome.load()) return;
     Fe10EventInfo info{};
     if (!fe10_fe_event_info(header, &info) || std::strcmp(info.script, "C0101.cmb") != 0) return;
-    if (story) result = info.kind == FlagSet ? 1 : info.kind == UnitDefeat ? 2 : 0; // see chapter_script() in build.cpp
+    if (story) result = info.kind == FlagSet ? 1 : fe10_fe_flag("gf_gameover") == 1 ? 2 : 0; // see chapter_script() in build.cpp
     else if (info.kind != AfterAction || info.index != 2) return;
     if (result != 1 && result != 2) return;
     std::fprintf(stderr, "fe10-editor: result=%d\n", result);

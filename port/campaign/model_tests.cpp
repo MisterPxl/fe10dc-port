@@ -88,6 +88,7 @@ int main() {
         CHECK(fe10::campaign::encode(*next).at("chapters/crossing.json").find("\"ai\"") == std::string::npos);
     }
     const auto& hill = next->chapters[1];
+    CHECK(!hill.rout() && hill.keeps(hill.lose_if_lost) && !hill.limit && hill.also_lost.empty());
     CHECK(hill.reach && hill.reach->kind == "seize" && hill.units[0].deploy == "forced");
     CHECK(hill.units[1].deploy == "free" && hill.units[1].character.empty());
     CHECK(hill.events[0].flag == "beacon_warned" && hill.events[1].flag.empty());

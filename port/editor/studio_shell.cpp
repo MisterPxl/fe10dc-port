@@ -25,6 +25,11 @@ bool item(const char* name, const char* key = nullptr, bool on = false, bool ena
     return hit;
 }
 const Color kinds[] = {blue,blue,gold,mint}; // of the tables
+string goal_name(const Chapter& c) {
+    auto kind = victory_kind(c);
+    kind[0] = char(std::toupper((unsigned char)kind[0]));
+    return kind;
+}
 } // namespace
 
 // Dear ImGui writes the file by itself.
@@ -362,8 +367,7 @@ void Studio::outliner() {
                         here && on_map && tool == Tool::Select && same(selected,c.places[k].position)).clicked) {
                 chapter = i; tile = c.places[k].position; with = Tool::Select;
             }
-        if (hit("Goal") && line_of(key+"/goal",1,Icon::Flag,gold,"Goal",!c.reach ? "Rout" : c.reach->kind == "seize" ? "Seize" :
-                    c.reach->kind == "arrive" ? "Arrive" : "Reach",here && on_map && tool == Tool::Goal).clicked) {
+        if (hit("Goal") && line_of(key+"/goal",1,Icon::Flag,gold,"Goal",goal_name(c),here && on_map && tool == Tool::Goal).clicked) {
             chapter = i; with = Tool::Goal;
         }
         if (hit("Terrain") && line_of(key+"/terrain",1,Icon::Terrain,muted,"Terrain",dimensions(c),here && on_map && tool == Tool::Paint).clicked) {

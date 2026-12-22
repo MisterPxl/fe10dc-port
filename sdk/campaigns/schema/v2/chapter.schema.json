@@ -6,10 +6,17 @@
   "required": ["name", "map", "units", "victory", "defeat", "events"],
   "definitions": {
     "arrival": {
-      "description": "Arrives as this turn starts. Without it: there from the start. The unit of the defeat has none.",
+      "description": "Arrives as this turn starts. Without it: there from the start. The first unit of the defeat has none.",
       "type": "integer",
       "minimum": 2,
       "maximum": 99
+    },
+    "turns": {"type": "integer", "minimum": 1, "maximum": 98},
+    "sets": {
+      "description": "Story flags set by this victory.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "../common.schema.json#/definitions/id"}
     }
   },
   "properties": {
@@ -173,12 +180,7 @@
           "required": ["kind"],
           "properties": {
             "kind": {"const": "rout"},
-            "set": {
-              "description": "Story flags set by this victory.",
-              "type": "array",
-              "uniqueItems": true,
-              "items": {"$ref": "../common.schema.json#/definitions/id"}
-            }
+            "set": {"$ref": "#/definitions/sets"}
           }
         },
         {
@@ -186,16 +188,37 @@
           "additionalProperties": false,
           "required": ["kind", "unit", "x", "y"],
           "properties": {
-            "kind": {"enum": ["seize", "arrive"]},
+            "kind": {
+              "description": "escape: any player unit may leave by the tile, and the chapter is won when this one does. It is a unit of the defeat.",
+              "enum": ["seize", "arrive", "escape"]
+            },
             "unit": {"$ref": "../common.schema.json#/definitions/id"},
             "x": {"$ref": "../common.schema.json#/definitions/natural"},
             "y": {"$ref": "../common.schema.json#/definitions/natural"},
-            "set": {
-              "description": "Story flags set by this victory.",
-              "type": "array",
-              "uniqueItems": true,
-              "items": {"$ref": "../common.schema.json#/definitions/id"}
-            }
+            "set": {"$ref": "#/definitions/sets"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "unit"],
+          "properties": {
+            "kind": {"const": "boss"},
+            "unit": {
+              "description": "An enemy unit. Nobody else in the chapter has its character.",
+              "$ref": "../common.schema.json#/definitions/id"
+            },
+            "set": {"$ref": "#/definitions/sets"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "turns"],
+          "properties": {
+            "kind": {"const": "survive"},
+            "turns": {"$ref": "#/definitions/turns"},
+            "set": {"$ref": "#/definitions/sets"}
           }
         }
       ]
@@ -204,7 +227,24 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "unit"],
-      "properties": {"kind": {"const": "unit_lost"}, "unit": {"$ref": "../common.schema.json#/definitions/id"}}
+      "properties": {
+        "kind": {"const": "unit_lost"},
+        "unit": {
+          "description": "A player unit who is there from the start.",
+          "$ref": "../common.schema.json#/definitions/id"
+        },
+        "others": {
+          "description": "More player units to keep alive. They may arrive later.",
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"$ref": "../common.schema.json#/definitions/id"}
+        },
+        "turns": {
+          "description": "The last turn: the chapter is lost as the next one starts.",
+          "$ref": "#/definitions/turns"
+        }
+      }
     },
     "events": {
       "description": "Dialogue lines in order. The speaker is a character ID.",

@@ -164,7 +164,8 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
        same day and platform, [evidence](EDITOR_PLAN.md#visits-macos-arm64-rfee01-rev-0-2026-12-22)). **Chests done** (kind `chest`,
        same day and platform, [evidence](EDITOR_PLAN.md#chests-macos-arm64-rfee01-rev-0-2026-12-22)). **Doors done** (kind `door`,
        same day and platform, [evidence](EDITOR_PLAN.md#doors-macos-arm64-rfee01-rev-0-2026-12-22)).
-3. [ ] Objectives: seize, boss, survive N turns, escape. Defeat: several units, turn limit.
+3. [x] Objectives: seize, boss, survive N turns, escape. Defeat: several units, turn limit (2026-12-22, macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#objectives-macos-arm64-rfee01-rev-0-2026-12-22)).
 4. [ ] Events by turn, area, talk and battle talk, with portraits.
 5. [ ] Import of portraits, icons and music (picture and stream formats are known; both writers exist in Python only).
 
@@ -208,5 +209,5 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here (2026-12-22):** [M4_HANDOFF.md, Next session](M4_HANDOFF.md#next-session): step 5, item 3. The asset browser is merged. By hand on macOS, when the user wants: a package
+**Start here (2026-12-22):** [M4_HANDOFF.md, Next session](M4_HANDOFF.md#next-session): step 5, item 4. The asset browser is merged. By hand on macOS, when the user wants: a package
 played from the launcher. Whenever Windows is available: `--ford` there and Across the ford built by a person in Campaign Studio (closes M4.2d).
