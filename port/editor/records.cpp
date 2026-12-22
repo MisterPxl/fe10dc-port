@@ -49,6 +49,16 @@ struct Record {
         for (auto& [field, target] : pointers) if (field != at) moved[field > at ? field - 4 : field] = target;
         pointers.swap(moved);
     }
+    void insert(uint32_t at, string s) { // one word before that offset, a pointer to a new string
+        bytes.insert(bytes.begin() + at, 4, uint8_t(0));
+        std::map<uint32_t, uint32_t> moved;
+        for (auto& [field, target] : pointers) moved[field >= at ? field + 4 : field] = target;
+        pointers.swap(moved);
+        std::map<uint32_t, string> kept;
+        for (auto& [field, value] : texts) kept[field >= at ? field + 4 : field] = std::move(value);
+        texts.swap(kept);
+        texts[at] = std::move(s);
+    }
 };
 
 class Data {
@@ -59,8 +69,10 @@ public:
     ~Data() { image.pointers.assign(fields.begin(), fields.end()); }
 
     string text(uint32_t at) const { // of a pointer field, empty for a null one
-        if (!fields.count(at)) return {};
-        const auto from = image.data.begin() + be(image.data, at);
+        return fields.count(at) ? target(be(image.data, at)) : string{};
+    }
+    string target(uint32_t at) const { // where a pointer leads
+        const auto from = image.data.begin() + std::min<size_t>(at, image.data.size());
         return {from, std::find(from, image.data.end(), uint8_t(0))};
     }
     void point(uint32_t at, uint32_t target) {
@@ -119,6 +131,41 @@ public:
     }
 };
 int8_t s8(uint8_t v) { return int8_t(v); }
+
+// Offsets in a record of ItemData, in the order of weapon_numbers, and in the numbers at the end of the others.
+// The game's words for weapon_types, in the order of a rank string.
+constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
+constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14;
+constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
+
+// Skills of the disc. The game keeps some to itself, such as SID_FLY or SID_HIGHER: no name on screen, no cost.
+// A copy keeps those, and a project cannot name them.
+std::map<string, bool> read_skills(const Image& image, const Data& data) { // ID, true for one players see
+    std::map<string, bool> found;
+    auto label = image.find("SkillData");
+    if (!label || !room(image.data, label->offset, 4)) return found;
+    const uint32_t count = be(image.data, label->offset);
+    if (!room(image.data, label->offset + 4, uint64_t(count)*0x2c)) return found;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t at = label->offset + 4 + i*0x2c;
+        found[data.text(at)] = image.data[at + 0x1d] != 3 || image.data[at + 0x1e] != 0;
+    }
+    return found;
+}
+
+size_t weapon_type(const string& type) {
+    return size_t(std::find(std::begin(weapon_types), std::end(weapon_types), type) - std::begin(weapon_types));
+}
+// The game's letter for a rank. SS is a star there.
+char letter(const string& rank) { return rank == "SS" ? '*' : rank[0]; }
+size_t rank_order(char c) { return string("-EDCBAS*").find(c); }
+string rank_name(char c) { return c == '*' ? "SS" : string(1, c); }
+std::map<string, string> read_ranks(const string& letters) {
+    std::map<string, string> ranks;
+    for (size_t i = 0; i < std::min(letters.size(), std::size(weapon_types)); ++i)
+        if (rank_order(letters[i]) - 1 < std::size(weapon_ranks)) ranks[weapon_types[i]] = rank_name(letters[i]);
+    return ranks;
+}
 } // namespace
 
 namespace {
@@ -145,9 +192,6 @@ string shown(const Messages& names, const string& label, const string& id) {
 // weapon: the game arms its units itself.
 string basic_weapon(const string& natural, const string& ranks, const std::vector<Catalog::Gear>& gear) {
     if (!natural.empty()) return {};
-    // The weapon types of a rank string, in the game's order.
-    static const char* const types[12] = {"sword", "lance", "axe", "bow", "knife", "blow",
-                                          "flame", "thunder", "wind", "light", "dark", "rod"};
     const string order = "EDCBAS";
     size_t best = 0;
     int type = -1;
@@ -160,7 +204,7 @@ string basic_weapon(const string& natural, const string& ranks, const std::vecto
     for (const char* rank : {"E", "D", "C"}) { // no dark tome is below C
         const Catalog::Gear* cheapest = nullptr;
         for (auto& g : gear)
-            if (g.type == types[type] && g.rank == rank && g.price > 0 && (!cheapest || g.price < cheapest->price))
+            if (g.type == disc_types[type] && g.rank == rank && g.price > 0 && (!cheapest || g.price < cheapest->price))
                 cheapest = &g;
         if (cheapest) return cheapest->id;
     }
@@ -225,6 +269,49 @@ string read_catalog(const Disc& disc, Catalog& out) {
     order(c.jobs);
     order(c.people);
     order(c.gear);
+
+    const auto skills = read_skills(image, data);
+    for (auto& [id, seen] : skills) if (seen && portable(id, "SID_")) c.skills.push_back({id, shown(names, "M" + id, id)});
+    order(c.skills);
+    auto known = [&](uint32_t count, uint32_t list) {
+        std::vector<string> found;
+        for (uint32_t i = 0; i < image.data[count]; ++i) {
+            const auto id = data.text(list + 4*i);
+            if (auto skill = skills.find(id); skill != skills.end() && skill->second) found.push_back(id);
+        }
+        return found;
+    };
+    for (auto& [id, where] : *classes) {
+        const auto [at, size] = where;
+        auto& v = c.values[id];
+        const uint32_t caps = at + size - 0x20; // then bases
+        for (uint32_t i = 0; i < grown_stats; ++i) {
+            v.caps[stat_names[i]] = image.data[caps + i];
+            v.stats[stat_names[i]] = i == 5 ? 0 : s8(image.data[caps + 8 + i]); // the game ignores this luck
+        }
+        v.stats["con"] = image.data[at + job_con];
+        v.ranks = read_ranks(data.text(at + job_best));
+        v.skills = known(at + 0x31, at + job_skills);
+    }
+    for (auto& [id, where] : *people) {
+        const uint32_t at = where.first, numbers = at + 0x20 + 4*image.data[at] + 20;
+        auto& v = c.values[id];
+        v.level = image.data[at + 2];
+        for (uint32_t i = 0; i < grown_stats; ++i) {
+            v.stats[stat_names[i]] = s8(image.data[numbers + 9 + i]);
+            v.growths[stat_names[i]] = image.data[numbers + 19 + i];
+        }
+        v.stats["con"] = s8(image.data[numbers + 17]);
+        v.ranks = read_ranks(data.text(at + person_ranks));
+        v.skills = known(at, at + person_skills);
+    }
+    for (auto& [id, where] : *things) {
+        const uint32_t at = where.first;
+        if (std::find(std::begin(disc_types), std::end(disc_types), data.text(at + 0x0c)) == std::end(disc_types)) continue;
+        auto& v = c.values[id];
+        for (uint32_t i = 0; i < std::size(weapon_numbers); ++i) v.weapon[weapon_numbers[i]] = image.data[at + weapon_offset + i];
+        if (const auto rank = data.text(at + item_rank); !rank.empty()) v.rank = rank_name(rank[0]);
+    }
     out = std::move(c);
     return {};
 }
@@ -262,7 +349,41 @@ string add_records(Image& image, const Project& p) {
     uint32_t begin = 0, end = 0;
     const auto people = data.walk(persons, begin, end), classes = data.walk(jobs, begin, end),
                things = data.walk(items, begin, end);
-    if (!people || !classes || !things) return damaged;
+    const auto skills = read_skills(image, data);
+    if (!people || !classes || !things || skills.empty()) return damaged;
+
+    // The skills players see, at `list` in a record; `count` is the byte that counts them.
+    auto visible = [&](const Record& r, uint32_t count, uint32_t list) {
+        std::vector<uint32_t> where;
+        for (uint32_t i = 0; i < r.bytes[count]; ++i) {
+            const uint32_t field = list + 4*i;
+            auto text = r.texts.find(field);
+            auto pointer = r.pointers.find(field);
+            auto known = skills.find(text != r.texts.end() ? text->second :
+                                     pointer != r.pointers.end() ? data.target(pointer->second) : "");
+            if (known != skills.end() && known->second) where.push_back(field);
+        }
+        return where;
+    };
+    // Puts the project's skills in place of them.
+    auto teach = [&](Record& r, uint32_t count, uint32_t list, const Values& own, const string& who) -> string {
+        if (!own.skills) return {};
+        const auto old = visible(r, count, list);
+        for (size_t i = old.size(); i-- > 0;) {
+            r.drop(old[i]);
+            --r.bytes[count];
+        }
+        for (auto& id : *own.skills) {
+            auto known = skills.find(id);
+            if (known == skills.end()) return who + ": your disc has no " + id + ".";
+            if (!known->second) return who + ": the game keeps " + id + " to itself.";
+            r.insert(list + 4*r.bytes[count], id);
+            ++r.bytes[count];
+        }
+        return {};
+    };
+    struct Role { string best; Bytes caps, bases; int con; size_t skills; }; // of a class of the project
+    std::map<string, Role> roles;
 
     std::vector<Record> added;
     for (auto& c : p.classes) {
@@ -274,6 +395,33 @@ string add_records(Image& image, const Project& p) {
         r.text(0, jid(c.id));
         r.text(4, "M" + jid(c.id));
         r.bytes[0x35] = uint8_t(c.move);
+        Role role;
+        role.best = data.text(found->second.first + job_best);
+        if (!c.own.ranks.empty()) {
+            // Only weapons the copied class knows: the others have no animation for it.
+            string first = data.text(found->second.first + job_ranks), best(role.best.size(), '-');
+            for (auto& [type, rank] : c.own.ranks) {
+                const auto i = weapon_type(type);
+                if (i >= role.best.size() || i >= first.size() || role.best[i] == '-')
+                    return "Class " + c.id + ": " + c.base + " does not fight with the weapon type " + type + ".";
+                best[i] = letter(rank);
+            }
+            for (size_t i = 0; i < std::min(first.size(), best.size()); ++i)
+                if (rank_order(first[i]) > rank_order(best[i])) first[i] = best[i];
+            r.text(job_ranks, first);
+            r.text(job_best, best);
+            role.best = best;
+        }
+        if (auto why = teach(r, 0x31, job_skills, c.own, "Class " + c.id); !why.empty()) return why;
+        const auto stats = r.bytes.begin() + int(r.bytes.size()) - 0x20; // caps, then bases
+        for (size_t i = 0; i < grown_stats; ++i)
+            if (auto cap = c.own.caps.find(stat_names[i]); cap != c.own.caps.end()) stats[int(i)] = uint8_t(cap->second);
+        role.caps.assign(stats, stats + 8);
+        role.bases.assign(stats + 8, stats + 16);
+        role.bases[5] = 0; // the game ignores the luck of a class
+        role.con = r.bytes[job_con];
+        role.skills = visible(r, 0x31, job_skills).size();
+        roles[c.id] = std::move(role);
         added.push_back(std::move(r));
     }
     if (!data.grow(jobs, added)) return damaged;
@@ -286,6 +434,15 @@ string add_records(Image& image, const Project& p) {
         r.text(0, iid(i.id));
         r.text(4, "M" + iid(i.id));
         r.bytes[0x2c] = uint8_t(i.uses);
+        if (!i.own.weapon.empty() || !i.own.rank.empty()) {
+            const auto type = data.text(found->second.first + 0x0c);
+            if (std::find(std::begin(disc_types), std::end(disc_types), type) == std::end(disc_types))
+                return "Item " + i.id + ": " + i.base + " is not a weapon.";
+            for (uint32_t n = 0; n < std::size(weapon_numbers); ++n)
+                if (auto own = i.own.weapon.find(weapon_numbers[n]); own != i.own.weapon.end())
+                    r.bytes[weapon_offset + n] = uint8_t(own->second);
+            if (!i.own.rank.empty()) r.text(item_rank, string(1, letter(i.own.rank)));
+        }
         added.push_back(std::move(r));
     }
     if (!data.grow(items, added)) return damaged;
@@ -295,7 +452,7 @@ string add_records(Image& image, const Project& p) {
         auto found = people->find(c.base);
         if (found == people->end()) return "Character " + c.id + ": your disc has no " + c.base + ".";
         const auto& role = p.classes[size_t(find_id(p.classes, c.class_id))];
-        const auto [job, job_size] = classes->at(role.base);
+        const auto& stand = roles.at(role.id);
         auto [at, size] = found->second;
         auto r = data.take(at, size);
         uint32_t tail = 0x20 + 4*r.bytes[0]; // extra skill, four battle models, then the numbers
@@ -318,18 +475,46 @@ string add_records(Image& image, const Project& p) {
             if (data.text(at + 0x20 + 4*i) == "SID_HERO") {
                 r.drop(0x20 + 4*i);
                 --r.bytes[0];
-                tail -= 4;
             }
+        const string name = "Character " + c.id;
+        if (auto why = teach(r, 0, person_skills, c.own, name); !why.empty()) return why;
+        tail = 0x20 + 4*r.bytes[0];
+        if ((c.own.skills || role.own.skills) && stand.skills + visible(r, 0, person_skills).size() > 6)
+            return name + ": more than the 6 skills a unit shows, those of " + role.id + " included.";
         r.text(4, pid(c.id));
         r.text(8, "M" + pid(c.id));
         r.text(12, "MN" + pid(c.id));
         r.text(0x14, jid(c.class_id));
-        const uint32_t stats = job + job_size - 0x20; // caps, then bases
-        const int hp = c.hp - s8(image.data[stats + 8]);
-        if (c.hp > image.data[stats])
-            return "Character " + c.id + ": " + role.base + " allows " + std::to_string(image.data[stats]) + " HP at most.";
-        if (hp < -128 || hp > 127) return "Character " + c.id + ": HP too far from those of " + role.base + ".";
-        r.bytes[tail + 20 + 9] = uint8_t(int8_t(hp));
+        // The game adds the numbers of the person to those of the class.
+        const uint32_t numbers = tail + 20;
+        auto start = c.own.stats;
+        start["hp"] = c.hp;
+        for (size_t i = 0; i < std::size(stat_names); ++i) {
+            auto value = start.find(stat_names[i]);
+            if (value == start.end()) continue;
+            const bool con = i == grown_stats;
+            const string stat = i ? stat_names[i] : "HP";
+            if (!con && value->second > stand.caps[i])
+                return name + ": " + (role.own.caps.count(stat_names[i]) ? role.id : role.base) + " allows " + std::to_string(stand.caps[i]) + " " + stat + " at most.";
+            const int more = value->second - (con ? stand.con : s8(stand.bases[i]));
+            if (more < -128 || more > 127) return name + ": " + stat + " too far from that of " + role.base + ".";
+            r.bytes[numbers + (con ? 17 : 9 + uint32_t(i))] = uint8_t(int8_t(more));
+        }
+        for (size_t i = 0; i < grown_stats; ++i)
+            if (auto rate = c.own.growths.find(stat_names[i]); rate != c.own.growths.end())
+                r.bytes[numbers + 19 + uint32_t(i)] = uint8_t(rate->second);
+        if (c.own.level) r.bytes[2] = uint8_t(c.own.level);
+        if (!c.own.ranks.empty()) {
+            string ranks(std::size(weapon_types), '-');
+            for (auto& [type, rank] : c.own.ranks) {
+                const auto i = weapon_type(type);
+                if (i >= stand.best.size() || rank_order(letter(rank)) > rank_order(stand.best[i]))
+                    return name + ": " + role.id + " allows " +
+                           (i >= stand.best.size() || stand.best[i] == '-' ? "no " + type : type + " up to " + rank_name(stand.best[i])) + ".";
+                ranks[i] = letter(rank);
+            }
+            r.text(person_ranks, ranks);
+        }
         added.push_back(std::move(r));
     }
     if (!data.grow(persons, added)) return damaged;

@@ -4,6 +4,78 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["classes", "characters", "items", "terrain"],
+  "definitions": {
+    "stat": {"type": "integer", "minimum": 0, "maximum": 127},
+    "byte": {"type": "integer", "minimum": 0, "maximum": 255},
+    "rank": {"enum": ["E", "D", "C", "B", "A", "S", "SS"]},
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "str": {"$ref": "#/definitions/stat"},
+        "mag": {"$ref": "#/definitions/stat"},
+        "skl": {"$ref": "#/definitions/stat"},
+        "spd": {"$ref": "#/definitions/stat"},
+        "lck": {"$ref": "#/definitions/stat"},
+        "def": {"$ref": "#/definitions/stat"},
+        "res": {"$ref": "#/definitions/stat"},
+        "con": {"$ref": "#/definitions/stat"}
+      }
+    },
+    "caps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hp": {"$ref": "#/definitions/stat"},
+        "str": {"$ref": "#/definitions/stat"},
+        "mag": {"$ref": "#/definitions/stat"},
+        "skl": {"$ref": "#/definitions/stat"},
+        "spd": {"$ref": "#/definitions/stat"},
+        "lck": {"$ref": "#/definitions/stat"},
+        "def": {"$ref": "#/definitions/stat"},
+        "res": {"$ref": "#/definitions/stat"}
+      }
+    },
+    "growths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hp": {"$ref": "#/definitions/byte"},
+        "str": {"$ref": "#/definitions/byte"},
+        "mag": {"$ref": "#/definitions/byte"},
+        "skl": {"$ref": "#/definitions/byte"},
+        "spd": {"$ref": "#/definitions/byte"},
+        "lck": {"$ref": "#/definitions/byte"},
+        "def": {"$ref": "#/definitions/byte"},
+        "res": {"$ref": "#/definitions/byte"}
+      }
+    },
+    "ranks": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "sword": {"$ref": "#/definitions/rank"},
+        "lance": {"$ref": "#/definitions/rank"},
+        "axe": {"$ref": "#/definitions/rank"},
+        "bow": {"$ref": "#/definitions/rank"},
+        "knife": {"$ref": "#/definitions/rank"},
+        "strike": {"$ref": "#/definitions/rank"},
+        "fire": {"$ref": "#/definitions/rank"},
+        "thunder": {"$ref": "#/definitions/rank"},
+        "wind": {"$ref": "#/definitions/rank"},
+        "light": {"$ref": "#/definitions/rank"},
+        "dark": {"$ref": "#/definitions/rank"},
+        "staff": {"$ref": "#/definitions/rank"}
+      }
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {"type": "string", "maxLength": 64, "pattern": "^SID_[A-Z0-9_/]+$"}
+    }
+  },
   "properties": {
     "classes": {
       "type": "array",
@@ -16,6 +88,9 @@
           "id": {"$ref": "../common.schema.json#/definitions/id"},
           "name": {"$ref": "../common.schema.json#/definitions/text"},
           "move": {"$ref": "../common.schema.json#/definitions/natural"},
+          "caps": {"$ref": "#/definitions/caps"},
+          "ranks": {"$ref": "#/definitions/ranks"},
+          "skills": {"$ref": "#/definitions/skills"},
           "base": {
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
@@ -37,6 +112,11 @@
           "name": {"$ref": "../common.schema.json#/definitions/text"},
           "class": {"$ref": "../common.schema.json#/definitions/id"},
           "hp": {"$ref": "../common.schema.json#/definitions/positive"},
+          "level": {"type": "integer", "minimum": 1, "maximum": 20},
+          "stats": {"$ref": "#/definitions/stats"},
+          "growths": {"$ref": "#/definitions/growths"},
+          "ranks": {"$ref": "#/definitions/ranks"},
+          "skills": {"$ref": "#/definitions/skills"},
           "base": {
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
@@ -56,6 +136,11 @@
           "id": {"$ref": "../common.schema.json#/definitions/id"},
           "name": {"$ref": "../common.schema.json#/definitions/text"},
           "uses": {"$ref": "../common.schema.json#/definitions/positive"},
+          "might": {"$ref": "#/definitions/byte"},
+          "hit": {"$ref": "#/definitions/byte"},
+          "crit": {"$ref": "#/definitions/byte"},
+          "weight": {"$ref": "#/definitions/byte"},
+          "rank": {"$ref": "#/definitions/rank"},
           "base": {
             "description": "Record of the player's disc that this one copies.",
             "type": "string",

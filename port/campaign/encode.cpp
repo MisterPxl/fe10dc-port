@@ -44,6 +44,34 @@ string optional(const char* field, const string& value) {
 
 string preset(const string& id) { return optional("radiant", id); }
 
+// What a record changes in its copy, always in the same order.
+string values(const Values& v) {
+    string out;
+    if (v.level) out += ", \"level\": " + to_string(v.level);
+    auto group = [&](const char* field, const auto& known, const auto& from, auto render) {
+        if (from.empty()) return;
+        out += ", \"" + string(field) + "\": {";
+        const char* separator = "";
+        for (const char* name : known) {
+            auto found = from.find(name);
+            if (found == from.end()) continue;
+            out += separator + quote(name) + ": " + render(found->second);
+            separator = ", ";
+        }
+        out += "}";
+    };
+    auto number = [](int n) { return to_string(n); };
+    group("stats", stat_names, v.stats, number);
+    group("growths", stat_names, v.growths, number);
+    group("caps", stat_names, v.caps, number);
+    group("ranks", weapon_types, v.ranks, quote);
+    if (v.skills) out += ", \"skills\": " + ids(*v.skills);
+    for (const char* name : weapon_numbers)
+        if (auto found = v.weapon.find(name); found != v.weapon.end())
+            out += ", \"" + string(name) + "\": " + to_string(found->second);
+    return out + optional("rank", v.rank);
+}
+
 string chapter(const Chapter& c) {
     string win = "{\"kind\": \"rout\"";
     if (c.reach)
@@ -94,15 +122,15 @@ Documents encode(const Project& p) {
     docs["campaign.json"] = manifest + "\n}\n";
     docs["database.json"] =
         "{\n  \"classes\": " + list(p.classes, [](const Class& c) {
-            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + "}";
+            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + values(c.own) + "}";
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
             return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
-                   optional("base", c.base) + "}";
+                   optional("base", c.base) + values(c.own) + "}";
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
-                   optional("base", i.base) + "}";
+                   optional("base", i.base) + values(i.own) + "}";
         }) +
         ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) { return record(t) + preset(t.radiant) + "}"; }) + "\n}\n";
     for (const auto& c : p.chapters) docs["chapters/" + c.id + ".json"] = chapter(c);

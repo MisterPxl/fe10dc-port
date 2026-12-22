@@ -33,6 +33,28 @@ std::vector<std::string> fe10_limits(const Project& project) {
         names(project.classes, "classes");
         names(project.characters, "characters");
         names(project.items, "items");
+        // Bytes of the records. Stats and caps stop at 127, as live HP does.
+        auto values = [&](const auto& records, const std::string& table) {
+            for (size_t i = 0; i < records.size(); ++i) {
+                const auto& own = records[i].own;
+                const auto path = "database.json#/" + table + "/" + std::to_string(i) + "/";
+                auto most = [&](const auto& numbers, const std::string& where, int limit) {
+                    for (const auto& [name, value] : numbers)
+                        if (value > limit)
+                            issues.push_back(path + where + name + ": exceeds " + std::to_string(limit));
+                };
+                most(own.stats, "stats/", 127);
+                most(own.caps, "caps/", 127);
+                most(own.growths, "growths/", 255);
+                most(own.weapon, "", 255);
+                if (own.level > 20) issues.push_back(path + "level: exceeds 20");
+                if (own.skills && own.skills->size() > 6)
+                    issues.push_back(path + "skills: exceeds the 6 skills a unit shows");
+            }
+        };
+        values(project.classes, "classes");
+        values(project.characters, "characters");
+        values(project.items, "items");
     }
     if (project.terrain.size() > 256)
         issues.push_back("database.json#/terrain: exceeds byte terrain IDs");

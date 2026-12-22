@@ -1,7 +1,9 @@
-# Phase 4 handoff: step 4, the map editor
+# Phase 4 handoff: Campaign Studio
 
-State on 2026-12-22 after M4.2e steps 1 to 6 (reload, edit mode, free camera, picking, pointer tools, grid under the scene); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
-flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
+**State on 2026-12-22, `feature/editor`.** Campaign Studio makes, edits, plays and packages a campaign on maps of its own, and the launcher
+installs and starts the ZIP on macOS. Verified on macOS ARM64, Rev 0. Windows x64 and Rev 1 were not run since the 3D view (M4.2e).
+Start with **[Next session](#next-session)**; the history before it is for reference. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
+
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
 **2b answered yes:** three of our chapters, a base and the ending in one session, in the order we choose, with the game's own
@@ -63,26 +65,75 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 **Part 3 of 4, done** (2026-12-22), also tried by hand: F5 plays a chapter through the builder of the packages. [Record](EDITOR_PLAN.md#f5-for-a-chapter-of-format-2-macos-arm64-rfee01-rev-0-2026-12-22).
 **Part 4 of 4, done** (2026-12-22), also tried by hand: **Make package**, and **New campaign** in format 2. [Record](EDITOR_PLAN.md#package-from-the-editor-and-new-campaign-macos-arm64-rfee01-rev-0-2026-12-22).
 
-## Next session (from 2026-12-22)
+**Step 5, item 1, done** (2026-12-22): statistics, level, growths, caps, weapon ranks, skills and weapon numbers in format 2, in the builder and in the
+**Database** pages, each checked in the game. [Record](EDITOR_PLAN.md#values-of-the-database-macos-arm64-rfee01-rev-0-2026-12-22).
 
-Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` (tools in `build/ui-tools/bin`, not on PATH).
-Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
-into `feature/editor`. That is expected; keep working on `feature/editor`.
+## Next session
 
-1. By hand on macOS: install a ZIP made in the editor from the launcher (it needs `Radiant Dawn.app`, [MAC_APP.md](MAC_APP.md)) and play it to the end,
-   with a save resumed. Installing and starting it work ([record](EDITOR_PLAN.md#package-from-the-editor-and-new-campaign-macos-arm64-rfee01-rev-0-2026-12-22)). This is also the macOS run that step 3
-   lacks ([PHASE4_NEXT.md](PHASE4_NEXT.md)).
-2. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
-   memory over long sessions (400 reloads with units in and out pass).
-3. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
-   ROADMAP.md and PHASE4_NEXT.md.
+Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` (tools in `build/ui-tools/bin`, not on PATH). Keep working on `feature/editor`.
+
+**Waiting for the user, blocks nothing.** Play a package from the launcher on macOS, which closes step 3 of [PHASE4_NEXT.md](PHASE4_NEXT.md). Nobody has done it yet:
+
+1. `open -n "build/ci-gfx/editor/Campaign Studio.app" --args COPY_OF_RIVER_POST_2`, then **File → Make package...**
+2. `open "dist/Radiant Dawn.app"` (made by `tools/macos/make_app.sh -b build/ci-gfx/fe10_host`), drop the ZIP on the window, **Install**, **Play**.
+3. Win chapter 1 with Arrive, save, **F1 → Return to launcher**, **Play**, load the save, win chapter 2 with Seize, see the ending.
+
+This also covers what no test has: the system's save dialog, a drop with the mouse, a save resumed from the launcher. An installed campaign shows in
+`campaigns/` of the user folder: check it before writing that the game was played.
+
+**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: several players, allies, AI choice, reinforcements by turn, chests, doors and villages;
+then objectives and events. This is what the first chapter of another game needs (step 6). Add a field to the
+format only with its game effect tested. First piece: the AI of an enemy (a strategy of the game's `dispos` record), then reinforcements by turn.
+To try by hand when the user wants: change values in **Database**, then **F5**.
+
+**In progress elsewhere:** the asset browser (cards with pictures for units and scenery), in the worktree `../FE10-assets`, branch `feature/asset-browser`, with
+its plan in `docs/port/ASSET_BROWSER_PLAN.md` there. That branch rewrites the unit panel (`studio_units.cpp`) and changes `props.cpp`, the scenery list of `radiant.hpp`,
+`rd::Catalog` and `read_catalog` (`records.cpp`), `scenery_properties` (`studio_panels.cpp`), `main.cpp`, `props` in the campaign format and
+`port/editor/CMakeLists.txt`. Step 5 also needs `records.cpp`, `studio_panels.cpp` and the format: keep its changes there apart from those. The user decides when to merge.
+
+**Smaller open points**
+
+- Reload: a change of map size or slot needs a new session; memory over long sessions (400 reloads with units in and out pass).
+- **F5** says only when it starts that a class allows fewer HP than a character has (Bandit: 45). **Project checks** does not know the disc's limits.
+- `File → Open The River Post` still opens the format 1 example. Format 1 has no conversion to format 2 but [by hand](../formats/campaign.md#from-format-1-to-2).
+- Classes that transform (laguz) cannot be packaged.
+- Null-page reads in `fn_80018888` with some units (emulated as 0, no crash): which unit causes them is not known.
+- When Windows is available: `--ford`, `--reload`, `--tale`, `--fall`, `--fresh`, and a chapter built by hand; then mark M4.2d done in ROADMAP.md and PHASE4_NEXT.md.
+
+**Checks to run after a change in the editor** (all passed on 2026-12-22 with step 5, item 1). Build every target first: an old test binary has given a false pass.
+
+```bash
+export PATH=$PWD/build/ui-tools/bin:$PATH
+ninja -C build/ci-gfx fe10_host fe10_editor fe10_editor_tests fe10_editor_ui_tests fe10_editor_engine_tests \
+  fe10_campaign_pack fe10_campaign_build fe10_campaign_check
+ctest --test-dir build/ci-gfx/editor -j3 --output-on-failure
+# modes: flat hills chase props ford reload edit camera pick units army tale fall fresh, or none; four at a time, ford is the longest (2 min)
+build/ci-gfx/editor/fe10_editor_engine_tests --tale sdk/campaigns/river-post $PWD/build/ci-gfx/fe10_host $PWD/orig/RFEE01/files
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 43 PASS, 35 s
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 33 PASS, 15 s: the values of the Database
+```
+
+Both `check.sh` look for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give them a FOLDER with links to the three.
+Under AddressSanitizer: `build/editor-asan` (ninja, then ctest).
+
+**Traps met on the last parts**
+
+- A mod can act on units only while the player's cursor is free: `units.give_item` fails before that. `script_checks/values/watch` tries again each frame.
+- Clicks that a tool sends to Campaign Studio in the background do nothing. The UI test clicks through ImGui instead; the unit window covers the page list
+  until it is closed.
+- A class that lowers a cap below a statistic of the copied person is accepted: the game limits the statistic each time it reads it (from the code).
+- A test that waits for a defeat must not depend on luck: the sentry missed and died of the counterattacks. Take the weapon of the victim away.
+- **Arrive** and **Seize** ask Yes or No, side by side, with the cursor on No: left, then Confirm.
+- A format 2 chapter played with **F5** goes through `rd::stage(..., play)` then `rd::build(..., alone)`, never `rd::plan`. Its result is the end of the script's
+  `FlagSet` or `UnitDefeat` event.
+- `campaign::pack` takes a project in memory: a package can hold changes that the project folder does not have yet.
 
 Known on the way: `fe10data_dump` does not link in `build/ci-gfx` (`_fe10_bm_heap_reset` undefined), outside Phase 4;
 `fe10_editor_tests` and `fe10_editor_ui_tests` must run from `sdk/campaigns/river-post` (use `ctest`).
 
 To open the launcher, start `fe10_host.exe` from its own folder: from the root of the checkout it finds `orig/RFEE01` and goes straight to the game.
 Campaign saves may stop being readable on a Wii, in their own profile only (decided 2026-12-19).
-Still open for the user (PHASE4_NEXT.md, section 4): who tests on macOS. `script_checks/chapter.py` writes a whole event script from nothing, for any check.
+`script_checks/chapter.py` writes a whole event script from nothing, for any check.
 Read `AGENTS.md` first. [EDITOR.md](EDITOR.md) explains the editor, [maps_events.md](../formats/maps_events.md) the map
 format, [graphics.md](../formats/graphics.md) the models.
 

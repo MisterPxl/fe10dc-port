@@ -609,6 +609,21 @@ static int run() {
     CHECK(q.chapters.size() == 3 && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
     CHECK(back());
     // The same project in Scene: units of the disc join the army, the unit window follows the deployment.
+    Values person, job, sword;
+    person.level = 4;
+    person.stats = {{"str",2},{"mag",0},{"skl",3},{"spd",3},{"lck",8},{"def",0},{"res",0},{"con",0}};
+    person.growths = {{"hp",85},{"str",60},{"mag",5},{"skl",65},{"spd",60},{"lck",50},{"def",35},{"res",20}};
+    person.ranks = {{"sword","D"}};
+    person.skills = {"SID_WRATH"};
+    job.stats = {{"str",5},{"mag",0},{"skl",8},{"spd",9},{"lck",0},{"def",5},{"res",0},{"con",7}};
+    job.caps = {{"hp",30},{"str",20},{"mag",10},{"skl",20},{"spd",20},{"lck",30},{"def",20},{"res",10}};
+    job.ranks = {{"sword","A"}};
+    job.skills = {"SID_SHOVE","SID_CRIT5"};
+    sword.weapon = {{"might",6},{"hit",90},{"crit",0},{"weight",7}};
+    sword.rank = "D";
+    catalog.values = {{"PID_EDDIE",person},{"JID_BLADE",job},{"IID_IRONSWORD",sword}};
+    catalog.gear.push_back({"IID_IRONSWORD","Iron Sword","sword","D",40,12});
+    catalog.skills = {{"SID_CRIT5","Critical +5"},{"SID_SHOVE","Shove"},{"SID_WRATH","Wrath"}};
     saga.use(catalog);
     auto bring = [&](ImVec2 from, ImVec2 to) {
         io.AddMousePosEvent(from.x,from.y); turn();
@@ -647,6 +662,47 @@ static int run() {
     hit(150,385); hit(150,430); // Deployment: someone in particular
     CHECK(posts()[1].character == "ivo" && posts()[1].deploy == "forced" && back());
     CHECK(story.editing && story.chapter == 1 && !story.playing);
+
+    // Database: the numbers, ranks and skills a record changes in the one it copies.
+    auto fill = [&](float x, float y, const char* typed) {
+        hit(x,y);
+        type(ImGuiKey_End);
+        for (int i=0; i<4; ++i) type(ImGuiKey_Backspace);
+        io.AddInputCharactersUTF8(typed); turn(); turn();
+        hit(600,600);
+    };
+    hit(281,85); // close the unit window, which covers the pages
+    CHECK(!FindWindowByName("Unit##window")->Active);
+    hit(110,309); // Characters: Nell
+    fill(1018,539,"7");
+    CHECK(q.characters[0].own.level == 7 && tale.problem.empty() && back());
+    fill(1018,642,"12");
+    CHECK(q.characters[0].own.stats == (std::map<string,int>{{"str",12}}) && tale.problem.empty());
+    fill(1018,642,""); // the copy's again
+    CHECK(q.characters[0].own.stats.empty() && encode(q) == whole);
+    while (tale.dirty()) hit(908,32);
+    scroll();
+    fill(1085,154,"900"); // no more than a byte
+    CHECK(q.characters[0].own.growths == (std::map<string,int>{{"str",255}}) && tale.problem.empty() && back());
+    hit(1120,316); hit(1040,419); // Sword: C, after E and D
+    CHECK(q.characters[0].own.ranks == (std::map<string,string>{{"sword","C"}}) && tale.problem.empty() && back());
+    hit(1236,397); // without Wrath
+    CHECK(q.characters[0].own.skills && q.characters[0].own.skills->empty() && tale.problem.empty() && back());
+    hit(110,351); // Classes: Runner
+    scroll();
+    fill(1018,229,"40");
+    CHECK(q.classes[0].own.caps == (std::map<string,int>{{"hp",40}}) && tale.problem.empty() && back());
+    hit(1236,511); // without Critical +5
+    CHECK(q.classes[0].own.skills == std::vector<string>{"SID_SHOVE"} && tale.problem.empty() && back());
+    hit(110,393); // Items: the knife
+    fill(1018,459,"9");
+    CHECK(q.items[0].own.weapon == (std::map<string,int>{{"might",9}}) && tale.problem.empty());
+    hit(1200,403); // As the copy
+    CHECK(encode(q) == whole);
+    hit(908,32);
+    CHECK(q.items[0].own.weapon.size() == 1 && back());
+    hit(1120,523); hit(1040,597); // Rank to use it: E
+    CHECK(q.items[0].own.rank == "E" && tale.problem.empty() && back());
 
     // A package is a format 2 campaign with an ID of its own, checked against a disc.
     auto pack = [&] { hit(271,32); hit(305,202); };

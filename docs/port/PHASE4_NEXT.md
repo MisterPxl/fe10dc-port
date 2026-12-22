@@ -114,7 +114,7 @@ accepted [format v2](EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d).
 ### Step 3 · A real campaign session (M4.1)
 
 - [x] **Format 2** in `port/campaign`: [reader, writer, checker and schemas](../formats/campaign.md#format-2) (2026-12-19). Format 1 projects
-      still open. Campaign Studio opens, edits and saves it in **Layout** (2026-12-22, [evidence](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22)); not yet **Scene**, **F5** or the package.
+      still open. Campaign Studio opens, edits and saves it in **Layout** (2026-12-22, [evidence](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22)), then in **Scene**, plays it with **F5** and makes its package (same day).
 - [x] **Builder, in memory:** files that mix the project with the disc (`FE10Data.cms`, messages, scripts, maps) are built on the player's
       machine, from their own disc ([what it makes](../formats/campaign.md#what-the-builder-makes), 2026-12-19). The River Post is played
       from New Game to the ending.
@@ -155,7 +155,9 @@ same edit can be made with the mouse in the 3D view (M4.2e).
 
 Only what step 6 needs, in this order. Add a field to the format only with its game effect tested.
 
-1. [ ] Persons, classes, items: statistics, growths, caps, weapon ranks, equipment, skills.
+1. [x] Persons, classes, items: statistics, growths, caps, weapon ranks, equipment, skills (2026-12-22, macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#values-of-the-database-macos-arm64-rfee01-rev-0-2026-12-22)). Left out: range and price of an item, bases and growths of a class,
+       a weapon type that the copied class does not have.
 2. [ ] Several players, allies, AI choice, reinforcements by turn, chests, doors, villages.
 3. [ ] Objectives: seize, boss, survive N turns, escape. Defeat: several units, turn limit.
 4. [ ] Events by turn, area, talk and battle talk, with portraits.
@@ -187,7 +189,7 @@ from a Fire Emblem disc or ROM. Update the roadmap, `EDITOR.md` (E) and the form
 | Resume Phase 4 while Phases 1 to 3 are open? | Step 0 | Yes for steps 0 to 2, with the manual checks of Phases 1 and 2 done in parallel. Step 3 started on 2026-12-19 at the user's request |
 | May campaign saves stop being readable on a Wii? | Format v2 (end of step 2) | **Decided 2026-12-19: yes**, for campaigns only, in their own profile. *Radiant Dawn* saves stay console-compatible |
 | Which game for the first slice? | Step 5 | FE7 US, Lyn Hard Mode. FE8 US if reinforcements matter more; FE9 if 3D conversion matters more |
-| Who tests on macOS? | Step 3 | To settle: no macOS run covers the code of 2026-12-19 |
+| Who tests on macOS? | Step 3 | The tests run on macOS since 2026-12-21. The package from the launcher waits for the user, who will play it later (2026-12-22) |
 
 ## 5. Not now
 
@@ -201,5 +203,5 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here (2026-12-22):** a campaign made in the editor, installed from the launcher and played by hand (format 2 is done in the editor: Layout, Scene, **F5**, package, **New campaign**) ([M4_HANDOFF.md](M4_HANDOFF.md)), on macOS. Whenever Windows is available: `--ford` there and
-Across the ford built by a person in Campaign Studio (closes M4.2d).
+**Start here (2026-12-22):** [M4_HANDOFF.md, Next session](M4_HANDOFF.md#next-session): step 5, item 2. The asset browser is in progress on `feature/asset-browser`. By hand on macOS, when the user wants: a package
+played from the launcher. Whenever Windows is available: `--ford` there and Across the ford built by a person in Campaign Studio (closes M4.2d).

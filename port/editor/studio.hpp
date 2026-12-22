@@ -130,6 +130,14 @@ private:
     void database_properties();
     void project_properties();
     void base_record(string& base, const char* prefix); // format 2: the disc record that a new one copies
+    // Format 2: what a record changes in its copy. An empty field keeps the value of the copy, shown in grey.
+    void character_values(Character& who);
+    void class_values(Class& role);
+    void item_values(Item& item);
+    void value_grid(const char* title, std::map<string,int>& own, const std::vector<string>& names,
+                    const std::map<string,int>& copied, int limit);
+    bool value_field(const char* label, std::optional<int>& value, const string& copied, int minimum, int limit);
+    void skill_list(Values& own, const Values* copied);
     void play_controls();
     void id_button(Id kind, const string& current);
     void rename();

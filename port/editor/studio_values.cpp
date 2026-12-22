@@ -1,0 +1,215 @@
+// The Database page in format 2: the numbers, weapon ranks and skills a record changes in the one it copies.
+// docs/formats/campaign.md, "Database".
+#include "ui.hpp"
+
+namespace fe10::editor {
+using namespace ui;
+namespace {
+const std::vector<string> starting(std::begin(stat_names)+1,std::end(stat_names)); // HP has a field of its own
+const std::vector<string> grown(stat_names,stat_names+grown_stats);
+
+string upper(string s) {
+    for (char& c : s) c = char(std::toupper((unsigned char)c));
+    return s;
+}
+string word(string s) {
+    s[0] = char(std::toupper((unsigned char)s[0]));
+    return s;
+}
+int order(const string& rank) {
+    return int(std::find(std::begin(weapon_ranks),std::end(weapon_ranks),rank)-std::begin(weapon_ranks));
+}
+const Values* find(const rd::Catalog& disc, const string& id) {
+    auto found = disc.values.find(id);
+    return found == disc.values.end() ? nullptr : &found->second;
+}
+// The title of a group, with a button to go back to the copy.
+bool restore(const char* id, const char* name, bool changed) {
+    gap(2);
+    const auto top = GetCursorScreenPos();
+    label(top+ImVec2(0,8),name,faint,small);
+    if (!changed) return Dummy({1,26}), false;
+    SetCursorPosX(GetCursorPosX()+space()-104);
+    return button(id,"As the copy",Icon::None,104,Look::Flat,"Take the values of the copied record again",26);
+}
+} // namespace
+
+// One number that may be absent. True after a change.
+bool Studio::value_field(const char* name, std::optional<int>& value, const string& copied, int minimum, int limit) {
+    PushID(name);
+    label(GetCursorScreenPos(),name,value ? text : muted,small,space());
+    Dummy({1,small->FontSize});
+    SetNextItemWidth(-1);
+    auto typed = value ? to_string(*value) : string{};
+    const bool changed = InputTextWithHint("##value",copied.c_str(),&typed,ImGuiInputTextFlags_CharsDecimal);
+    if (changed) {
+        doc.before_change(GetItemID());
+        value.reset();
+        if (typed.find_first_of("0123456789") != string::npos)
+            value = int(std::clamp(std::strtol(typed.c_str(),nullptr,10),long(minimum),long(limit)));
+    }
+    if (IsItemDeactivated()) doc.end_group();
+    PopID();
+    return changed;
+}
+
+void Studio::value_grid(const char* name, std::map<string,int>& own, const std::vector<string>& names,
+                        const std::map<string,int>& copied, int limit) {
+    PushID(name);
+    if (restore("restore",name,!own.empty())) {
+        doc.before_change();
+        own.clear();
+    }
+    if (BeginTable("values",4,ImGuiTableFlags_SizingStretchSame)) {
+        for (auto& key : names) {
+            TableNextColumn();
+            auto mine = own.find(key);
+            auto theirs = copied.find(key);
+            std::optional<int> value;
+            if (mine != own.end()) value = mine->second;
+            if (value_field(upper(key).c_str(),value,theirs == copied.end() ? "copy" : to_string(theirs->second),0,limit)) {
+                if (value) own[key] = *value;
+                else own.erase(key);
+            }
+        }
+        EndTable();
+    }
+    PopID();
+}
+
+void Studio::skill_list(Values& own, const Values* copied) {
+    const auto& disc = disc_units();
+    if (restore("skills","SKILLS",own.skills.has_value())) {
+        doc.before_change();
+        own.skills.reset();
+    }
+    auto list = own.skills ? *own.skills : copied && copied->skills ? *copied->skills : std::vector<string>{};
+    bool changed = false;
+    if (list.empty()) wrap(own.skills || copied ? "None" : "Those of the copy",faint);
+    for (size_t i = 0; i < list.size() && !changed; ++i) {
+        PushID(int(i));
+        const auto top = GetCursorScreenPos();
+        label(top+ImVec2(2,8),name_of(disc.skills,list[i]),own.skills ? text : muted,nullptr,space()-44);
+        SetCursorPosX(GetCursorPosX()+space()-32);
+        if (button("remove","",Icon::Cross,32,Look::Flat,"Remove this skill",32)) {
+            list.erase(list.begin()+int(i));
+            changed = true;
+        }
+        PopID();
+    }
+    SetNextItemWidth(-1);
+    if (list.size() < 6 && !disc.skills.empty() && BeginCombo("##add skill","Add a skill",ImGuiComboFlags_HeightLarge)) {
+        if (IsWindowAppearing()) { item_search.clear(); SetKeyboardFocusHere(); }
+        SetNextItemWidth(-1);
+        InputTextWithHint("##find skill","Search by name or ID",&item_search);
+        for (auto& skill : disc.skills) {
+            if (!matches(item_search,skill.name+" "+skill.id) || std::find(list.begin(),list.end(),skill.id) != list.end()) continue;
+            PushID(skill.id.c_str());
+            if (Selectable((skill.name+"   "+skill.id.substr(4)).c_str())) {
+                list.push_back(skill.id);
+                changed = true;
+            }
+            PopID();
+            if (changed) break;
+        }
+        EndCombo();
+    }
+    if (changed) {
+        doc.before_change();
+        own.skills = std::move(list);
+    }
+}
+
+void Studio::character_values(Character& who) {
+    const auto& disc = disc_units();
+    const auto& role = doc.project.classes[size_t(find_id(doc.project.classes,who.class_id))];
+    const auto *copied = find(disc,who.base), *job = find(disc,role.base);
+    std::optional<int> level;
+    if (who.own.level) level = who.own.level;
+    if (value_field("Starting level",level,copied ? to_string(copied->level) : "copy",1,20)) who.own.level = level.value_or(0);
+
+    auto cap = [&](const string& stat) {
+        if (auto own = role.own.caps.find(stat); own != role.own.caps.end()) return own->second;
+        if (job) if (auto found = job->caps.find(stat); found != job->caps.end()) return found->second;
+        return 127;
+    };
+    std::map<string,int> start;
+    if (copied && job)
+        for (auto& [stat,more] : copied->stats)
+            if (auto base = job->stats.find(stat); base != job->stats.end())
+                start[stat] = std::clamp(base->second+more,0,cap(stat));
+    value_grid("STARTING STATISTICS",who.own.stats,starting,start,127);
+    for (auto& [stat,value] : who.own.stats)
+        if (value > cap(stat)) wrap(upper(stat)+": "+role.name+" allows "+to_string(cap(stat))+" at most.",gold);
+    value_grid("GROWTHS, IN PERCENT",who.own.growths,grown,copied ? copied->growths : std::map<string,int>{},255);
+
+    // Up to the highest rank of the class. A type without a rank of the character starts at that of the class.
+    const auto best = !role.own.ranks.empty() ? role.own.ranks : job ? job->ranks : who.own.ranks;
+    if (restore("ranks","WEAPON RANKS",!who.own.ranks.empty())) {
+        doc.before_change();
+        who.own.ranks.clear();
+    }
+    if (best.empty()) wrap(job ? "This class uses no weapon." : "Those of the copy",faint);
+    std::map<string,string> now = who.own.ranks;
+    if (now.empty() && copied)
+        for (auto& [type,rank] : copied->ranks)
+            if (auto top = best.find(type); top != best.end()) now[type] = order(rank) < order(top->second) ? rank : top->second;
+    for (const char* type : weapon_types) {
+        const auto top = best.find(type);
+        if (top == best.end() && !who.own.ranks.count(type)) continue;
+        std::vector<Record> choices;
+        if (now.size() > 1 || !now.count(type)) choices.push_back({"","That of the class"}); // the last type stays
+        for (const char* rank : weapon_ranks) if (top != best.end() && order(rank) <= order(top->second)) choices.push_back({rank,rank});
+        auto value = now.count(type) ? now[type] : string{};
+        caption(word(type));
+        if (combo((string("rank ")+type).c_str(),value,choices)) {
+            doc.before_change();
+            if (value.empty()) now.erase(type);
+            else now[type] = value;
+            who.own.ranks = now;
+        }
+    }
+    skill_list(who.own,copied);
+}
+
+void Studio::class_values(Class& role) {
+    const auto* copied = find(disc_units(),role.base);
+    value_grid("HIGHEST STATISTICS",role.own.caps,grown,copied ? copied->caps : std::map<string,int>{},127);
+    if (restore("ranks","HIGHEST WEAPON RANKS",!role.own.ranks.empty())) {
+        doc.before_change();
+        role.own.ranks.clear();
+    }
+    const auto now = !role.own.ranks.empty() || !copied ? role.own.ranks : copied->ranks;
+    if (now.empty()) wrap(copied ? "The copied class uses no weapon." : "Those of the copy",faint);
+    for (const char* type : weapon_types) {
+        const auto top = now.find(type);
+        if (top == now.end() && !(copied && copied->ranks.count(type))) continue;
+        std::vector<Record> choices;
+        if (now.size() > 1 || top == now.end()) choices.push_back({"","Cannot use it"}); // the last type stays
+        for (const char* rank : weapon_ranks) choices.push_back({rank,rank});
+        auto value = top == now.end() ? string{} : top->second;
+        caption(word(type));
+        if (combo((string("rank ")+type).c_str(),value,choices)) {
+            doc.before_change();
+            role.own.ranks = now;
+            if (value.empty()) role.own.ranks.erase(type);
+            else role.own.ranks[type] = value;
+        }
+    }
+    skill_list(role.own,copied);
+}
+
+void Studio::item_values(Item& item) {
+    const auto& disc = disc_units();
+    const auto* copied = find(disc,item.base);
+    if (disc.item(item.base) && !copied) { // of the disc, and not a weapon
+        if (item.own.weapon.empty() && item.own.rank.empty()) return;
+        wrap("The copied item is not a weapon: it cannot have these numbers.",gold);
+    }
+    value_grid("WEAPON",item.own.weapon,{std::begin(weapon_numbers),std::end(weapon_numbers)},
+               copied ? copied->weapon : std::map<string,int>{},255);
+    std::vector<Record> choices{{"","As the copy"+(copied && !copied->rank.empty() ? " ("+copied->rank+")" : string{})}};
+    for (const char* rank : weapon_ranks) choices.push_back({rank,rank});
+    reference("Rank to use it",item.own.rank,choices);
+}
+} // namespace fe10::editor

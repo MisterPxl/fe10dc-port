@@ -52,7 +52,7 @@ add_test(NAME fe10_editor_formats COMMAND fe10_editor_formats_tests)
 set_tests_properties(fe10_editor_formats PROPERTIES LABELS graphics TIMEOUT 30)
 
 if(TARGET aurora::core)
-  add_library(fe10_editor_ui STATIC studio.cpp studio_map.cpp studio_panels.cpp studio_scene.cpp studio_units.cpp art.cpp)
+  add_library(fe10_editor_ui STATIC studio.cpp studio_map.cpp studio_panels.cpp studio_scene.cpp studio_units.cpp studio_values.cpp art.cpp)
   target_compile_features(fe10_editor_ui PUBLIC cxx_std_20)
   target_link_libraries(fe10_editor_ui PUBLIC fe10_editor_core imgui)
   add_executable(fe10_editor_ui_tests ui_tests.cpp)

@@ -338,6 +338,80 @@ class Format2Tests(Project):
             self.write(DB, db)
             self.check(problem, target=True)
 
+    NEW_FIELDS = {
+        "classes": {"caps": {"hp": 60, "res": 20}, "ranks": {"sword": "SS", "staff": "E"}, "skills": []},
+        "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
+                       "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
+        "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
+    }
+
+    def with_new_fields(self):
+        db = self.read(DB)
+        for table, fields in self.NEW_FIELDS.items():
+            db[table][0].update(deepcopy(fields))
+        return db
+
+    def test_values(self):
+        self.write(DB, self.with_new_fields())
+        self.check(target=True)
+        self.invalid(DB, [
+            ("classes/0/caps", {"con": 1}, "unknown field con"),
+            ("classes/0/caps", [], "#/classes/0/caps: expected an object"),
+            ("classes/0/ranks", {"spear": "E"}, "unknown field spear"),
+            ("classes/0/ranks", {}, "#/classes/0/ranks: expected at least one weapon type"),
+            ("classes/0/ranks/sword", "F", "expected one of E D C B A S SS"),
+            ("classes/0/level", 2, "unknown field level"),
+            ("characters/0/stats", {"luck": 1}, "unknown field luck"),
+            ("characters/0/stats", {"hp": 20}, "unknown field hp"),
+            ("characters/0/stats/str", -1, "#/characters/0/stats/str: expected an integer"),
+            ("characters/0/stats/str", 1.5, "integer literal"),
+            ("characters/0/growths", {"con": 1}, "unknown field con"),
+            ("characters/0/growths/hp", "80", "#/characters/0/growths/hp: expected an integer"),
+            ("characters/0/ranks/sword", "s", "expected one of"),
+            ("characters/0/level", 0, "#/characters/0/level: expected an integer in 1.."),
+            ("characters/0/level", 2.5, "integer literal"),
+            ("characters/0/caps", {}, "unknown field caps"),
+            ("characters/0/skills", "SID_WRATH", "expected an array"),
+            ("characters/0/skills", ["SID_WRATH"] * 2, "duplicate skill"),
+            ("characters/0/skills", ["wrath"], "such as SID_NAME"),
+            ("characters/0/skills", ["SID_"], "such as SID_NAME"),
+            ("items/0/might", -1, "#/items/0/might: expected an integer"),
+            ("items/0/weight", 0.5, "integer literal"),
+            ("items/0/rank", "Z", "expected one of"),
+            ("items/0/range", 2, "unknown field range"),
+            ("items/0/skills", [], "unknown field skills"),
+        ])
+
+    def test_value_limits(self):
+        original = self.with_new_fields()
+        skills = [f"SID_{i}" for i in range(7)]
+        for path, at, over, problem in (
+                ("characters/0/stats/str", 127, 128, "exceeds 127"),
+                ("classes/0/caps/hp", 127, 128, "exceeds 127"),
+                ("characters/0/growths/hp", 255, 256, "exceeds 255"),
+                ("items/0/might", 255, 256, "exceeds 255"),
+                ("items/0/weight", 255, 256, "exceeds 255"),
+                ("characters/0/level", 20, 21, "exceeds 20"),
+                ("characters/0/skills", skills[:6], skills, "exceeds the 6 skills"),
+                ("classes/0/skills", skills[:6], skills, "exceeds the 6 skills")):
+            for value, expected in ((at, None), (over, f"database.json#/{path}: {problem}")):
+                with self.subTest(path=path, value=value):
+                    db = deepcopy(original)
+                    table, index, *keys, field = path.split("/")
+                    node = db[table][int(index)]
+                    for key in keys:
+                        node = node[key]
+                    node[field] = value
+                    self.write(DB, db)
+                    self.check()  # only the target has limits
+                    self.check(expected, target=True)
+
+    def test_values_need_format_2(self):
+        shutil.rmtree(self.root)
+        shutil.copytree(EXAMPLE, self.root)
+        self.invalid(DB, [(f"{table}/0/{field}", value, f"unknown field {field}")
+                          for table, fields in self.NEW_FIELDS.items() for field, value in fields.items()])
+
     def test_deployment(self):
         self.invalid(MAP, [
             ("units/0/deploy", "forced", "unknown field items"),
@@ -438,13 +512,13 @@ class Format2Tests(Project):
         def fits(value, rule, base):
             if "$ref" in rule:
                 name, pointer = rule["$ref"].split("#")
-                path = (base.parent / name).resolve()
+                path = (base.parent / name).resolve() if name else base
                 target = json.loads(path.read_text(encoding="utf-8"))
                 for key in pointer.strip("/").split("/"):
                     target = target[key]
                 return fits(value, target, path)
             kinds = {"object": dict, "array": list, "string": str, "integer": int}
-            known = {"$schema", "title", "description", "type", "const", "enum", "not", "allOf", "oneOf", "pattern",
+            known = {"$schema", "definitions", "maxItems", "minProperties", "title", "description", "type", "const", "enum", "not", "allOf", "oneOf", "pattern",
                      "maxLength", "minimum", "maximum", "minItems", "uniqueItems", "contains", "items",
                      "required", "additionalProperties", "properties"}
             self.assertLessEqual(set(rule), known)
@@ -459,13 +533,13 @@ class Format2Tests(Project):
             elif isinstance(value, int):
                 ok = ok and rule.get("minimum", value) <= value <= rule.get("maximum", value)
             elif isinstance(value, list):
-                ok = ok and len(value) >= rule.get("minItems", 0)
+                ok = ok and rule.get("minItems", 0) <= len(value) <= rule.get("maxItems", 1 << 30)
                 ok = ok and not (rule.get("uniqueItems") and len(set(value)) != len(value))
                 ok = ok and ("contains" not in rule or any(fits(v, rule["contains"], base) for v in value))
                 ok = ok and all(fits(v, rule.get("items", {}), base) for v in value)
             elif isinstance(value, dict):
                 fields = rule.get("properties", {})
-                ok = ok and all(k in value for k in rule.get("required", []))
+                ok = ok and all(k in value for k in rule.get("required", [])) and len(value) >= rule.get("minProperties", 0)
                 ok = ok and not (rule.get("additionalProperties") is False and set(value) - set(fields))
                 ok = ok and all(fits(v, fields[k], base) for k, v in value.items() if k in fields)
             return bool(ok)
@@ -483,6 +557,21 @@ class Format2Tests(Project):
                     # A format 2 database is also a format 1 one: campaign.json says which it is.
                     if not (root == EXAMPLE2 and name == DB):
                         self.assertFalse(match(root, other, name))
+        self.write(DB, self.with_new_fields())
+        self.assertTrue(match(self.root, folder / "v2", DB))
+        for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "ranks", {"sword": "F"}),
+                                    ("classes", "ranks", {}),
+                                    ("characters", "stats", {"hp": 1}), ("characters", "stats", {"str": 128}),
+                                    ("characters", "level", 21), ("characters", "skills", ["SID_A"] * 2),
+                                    ("characters", "skills", [f"SID_{i}" for i in range(7)]),
+                                    ("characters", "skills", ["wrath"]), ("items", "might", 256),
+                                    ("items", "rank", "Z")):
+            with self.subTest(table=table, field=field, value=value):
+                db = self.with_new_fields()
+                db[table][0][field] = value
+                self.write(DB, db)
+                self.assertFalse(match(self.root, folder / "v2", DB))
+            shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
         for path, value in (("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
                             ("units/0/side", "enemy"), ("events/0/if", "Late")):
             with self.subTest(path=path):

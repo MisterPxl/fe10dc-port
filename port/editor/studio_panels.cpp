@@ -267,7 +267,9 @@ void Studio::unit_window() {
             int hp = who.hp;
             if (InputInt("##hp",&hp) && hp != who.hp) {
                 doc.before_change(GetID("unit hp"));
-                own_character(p,doc.chapter,index).hp = std::clamp(hp,1,job ? std::clamp(job->cap,1,127) : 127);
+                const auto own = role.own.caps.find("hp");
+                const int cap = own != role.own.caps.end() ? own->second : job ? job->cap : 127;
+                own_character(p,doc.chapter,index).hp = std::clamp(hp,1,std::clamp(cap,1,127));
                 return;
             }
             if (IsItemDeactivated()) doc.end_group();
@@ -806,12 +808,13 @@ void Studio::database_properties() {
             wrap(stands ? "A player unit needs this member." : against ? "Another side uses this character." :
                  "The level, items and death of a member last through the campaign.",faint);
             base_record(p.characters[record].base,"PID_");
+            character_values(p.characters[record]);
         }
         break;
     case Table::Classes:
         edit("Display name",p.classes[record].name);
         number("Movement",p.classes[record].move,0);
-        if (doc.army()) { base_record(p.classes[record].base,"JID_"); break; }
+        if (doc.army()) { base_record(p.classes[record].base,"JID_"); class_values(p.classes[record]); break; }
         reference("RD model and equipment",p.classes[record].radiant,
                   {{"","Unbound"},{"myrmidon","Myrmidon · Iron Sword"},{"bandit","Bandit · Bronze Axe"}});
         wrap("The preset supplies the native model, animations and equipment. Your class sets its name and movement.",faint);
@@ -819,7 +822,7 @@ void Studio::database_properties() {
     case Table::Items:
         edit("Display name",p.items[record].name);
         number("Initial uses",p.items[record].uses);
-        if (doc.army()) { base_record(p.items[record].base,"IID_"); break; }
+        if (doc.army()) { base_record(p.items[record].base,"IID_"); item_values(p.items[record]); break; }
         reference("RD effect",p.items[record].radiant,{{"","Unbound"},{"herb","Herb · healing"}});
         wrap("The game uses the native Herb effect, with your item name and use count.",faint);
         break;

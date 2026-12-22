@@ -184,6 +184,42 @@ such as `JID_BLADE`, `PID_EDDIE` or `IID_IRONSWORD`. The other fields replace va
 equipment as in the format 1 presets: weapons are items. A draft may leave `base` out, `--fe10-limits` asks for it. The checker
 does not know the disc, so it only checks the form of the name. Terrain keeps `radiant`.
 
+A record can also change some values of its copy. All these fields are optional, and format 1 has none of them. What is absent
+stays as in the record of the disc.
+
+| Record | Field | Meaning |
+|---|---|---|
+| character | `level` | Starting level, 1 or more. |
+| character | `stats` | Starting values: `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`, `con`. Absolute, as `hp`, which stays outside. |
+| character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
+| character | `ranks` | Weapon type to rank. |
+| class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
+| class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class. |
+| class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. |
+| item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
+| item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
+
+Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
+Ranks are `E`, `D`, `C`, `B`, `A`, `S` and `SS`. The game gives the class's starting rank first. A rank of the character then
+replaces it, never above the highest of the class. A unit placed with a weapon above its rank gets the rank of that weapon.
+
+```json
+{"id": "runner", "name": "Runner", "move": 6, "base": "JID_BLADE",
+ "caps": {"hp": 50, "spd": 30}, "ranks": {"sword": "A"}, "skills": []}
+{"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE",
+ "level": 3, "stats": {"str": 9, "con": 8}, "growths": {"spd": 70}, "ranks": {"sword": "C"}}
+```
+
+Each field was seen to act in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/values/check.sh NEW_FOLDER`.
+What the game does with them, to know before balancing a chapter:
+
+- A statistic at its cap is not rolled at a level-up.
+- The skills of a class count too: a class with `"skills": []` made from the Myrmidon loses its critical bonus of 5.
+- The scene in Campaign Studio shows the units without these values. **F5** and the package use them.
+
+There is no field for the range or the price of an item, for the base values and growths of a class, or to give a class a weapon
+type that its `base` does not have.
+
 ### Units
 
 A player unit has one more field, `deploy`:
@@ -215,7 +251,8 @@ in a chapter when the `defeat` names it, or when it cannot be on the map (no uni
 ### Target limits
 
 `--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
-15 characters in the ID of a class, character or item. The game has 128 places for flags and needs some for itself: with
+15 characters in the ID of a class, character or item. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
+255, `level` at 20, and a `skills` list holds 6 skills at most. The game has 128 places for flags and needs some for itself: with
 all of them taken it cannot register `gf_complete`, and no chapter can be won.
 
 ### What the builder makes
@@ -234,7 +271,10 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 Rules for `base`, checked when the player's disc is read:
 
 - A laguz class is refused: it needs a second class.
-- The HP of a character must stay within the cap of its class.
+- `hp` and the `stats` of a character must stay within the caps of its class (`con` has none), and not too far from the class's base values.
+- The `ranks` of a character stay within the highest ranks of its class, and a class only uses weapon types of its `base`.
+- An item with weapon fields needs a weapon or a staff as `base`.
+- A skill must be on the disc and visible to the player. A character and its class show 6 skills at most together.
 - A character with battle models of its own cannot move to an unrelated class.
 - Names need 1 to 18 plain ASCII characters.
 

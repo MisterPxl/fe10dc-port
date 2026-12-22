@@ -44,6 +44,9 @@ struct Catalog {
     std::vector<Job> jobs; // sorted by name, as the others
     std::vector<Person> people;
     std::vector<Gear> gear;
+    // What a copy of a record starts from. `stats` of a class are its bases; those of a person are added to them.
+    std::map<string, Values> values; // by record ID
+    std::vector<Record> skills;      // those players see, by name
     const Job* job(const string& id) const;
     const Person* person(const string& id) const;
     const Gear* item(const string& id) const;

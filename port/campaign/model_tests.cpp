@@ -90,6 +90,39 @@ int main() {
     next->chapters[1].units[1].items.push_back("lamp"); // never drop a field silently
     CHECK(!files.save(*next).empty());
     next->chapters[1].units[1].items.pop_back();
+    // What a record changes in its base comes back, and an empty skill list is not an absent one.
+    {
+        auto& role = next->classes[0].own;
+        auto& person = next->characters[0].own;
+        auto& weapon = next->items[0].own;
+        role.caps = {{"hp", 60}, {"res", 20}};
+        role.ranks = {{"sword", "SS"}, {"staff", "E"}};
+        role.skills.emplace();
+        person.level = 5;
+        person.stats = {{"str", 9}, {"con", 8}};
+        person.growths = {{"hp", 80}, {"res", 0}};
+        person.ranks = {{"sword", "B"}};
+        person.skills = std::vector<std::string>{"SID_WRATH", "SID_A/B"};
+        weapon.weapon = {{"might", 9}, {"hit", 0}, {"crit", 5}, {"weight", 7}};
+        weapon.rank = "C";
+        const auto docs = fe10::campaign::encode(*next);
+        for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
+        auto again = fe10::campaign::load(copy, error);
+        CHECK(again && error.empty());
+        const auto same = [](const fe10::campaign::Values& a, const fe10::campaign::Values& b) {
+            return a.level == b.level && a.stats == b.stats && a.growths == b.growths && a.caps == b.caps &&
+                   a.ranks == b.ranks && a.skills == b.skills && a.weapon == b.weapon && a.rank == b.rank;
+        };
+        CHECK(same(again->classes[0].own, role));
+        CHECK(same(again->characters[0].own, person));
+        CHECK(same(again->items[0].own, weapon));
+        CHECK(again->classes[0].own.skills && again->classes[0].own.skills->empty());
+        CHECK(!again->classes[1].own.skills && !again->items[0].own.skills);
+        CHECK(fe10::campaign::encode(*again) == docs);
+        role = {};
+        person = {};
+        weapon = {};
+    }
     // Heights come back exactly in both formats, and a grid of the wrong size is refused.
     for (auto* source : {&*project, &*next}) {
         auto& chapter = source->chapters[0];
