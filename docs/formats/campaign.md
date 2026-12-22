@@ -114,6 +114,11 @@ Each record has an `id` and a display `name`, plus the following fields.
 | `items` | `uses` ≥ 1, optional `radiant` ID | Initial charges per instance. A preset selects an RD effect. The array can be empty. |
 | `terrain` | Optional `radiant` ID | Terrain labels for painting the grid. The preset names an FE10 terrain. Costs, collision and artwork are outside v1. |
 
+Classes, characters and items may also have `base`: a record of the player's own disc, such as `JID_SNIPER`, `PID_IKE` or
+`IID_SILVERBOW` (a few class names hold a `/`). The preview then uses that record instead of a preset. A character with a
+`base` needs a class with one: the game shows the person's own name and looks, with the project's `hp` and the class's `move`.
+An item with a `base` is that item, with its name, and the project's `uses`. The checker only checks the form of the name.
+
 These are author values. For example, starting HP cannot simply be written to a
 [PersonData](fe10data.md) base modifier. A target adapter must account for class bases,
 gains and caps.

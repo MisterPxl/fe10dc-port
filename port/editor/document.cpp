@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "build.hpp"
 #include "radiant.hpp"
 
 namespace fe10::editor {
@@ -192,6 +193,118 @@ void Document::refresh() {
     for (const auto& c : project.chapters)
         for (const auto& row : c.map) cost += row.size() * sizeof(string);
     changed = false;
+}
+
+namespace {
+// A project ID for a record of the disc: JID_BEASTTRIBE_C/F is jid_beasttribe_c-f.
+string local_id(string record) {
+    for (auto& c : record) c = c == '/' ? '-' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    return record.substr(0, 56);
+}
+template<class T>
+string free_id(const std::vector<T>& records, const string& record) {
+    const auto id = local_id(record);
+    return find_id(records, id) < 0 ? id : unique_id(records, id);
+}
+string adopt_job(Project& p, const rd::Catalog::Job& job) {
+    for (auto& c : p.classes) if (c.base == job.id) return c.id;
+    const auto id = free_id(p.classes, job.id);
+    p.classes.push_back({{id, job.name}, std::clamp(job.move, 1, 15), {}, job.id});
+    return id;
+}
+int full_hp(const rd::Catalog::Job& job, const rd::Catalog::Person& who) {
+    return std::clamp(job.hp + who.hp, 1, std::clamp(job.cap, 1, 127));
+}
+} // namespace
+
+string adopt_person(Project& p, const rd::Catalog& catalog, const string& pid) {
+    const auto* who = catalog.person(pid);
+    const auto* job = who ? catalog.job(who->job) : nullptr;
+    if (!job) return {};
+    for (auto& c : p.characters) {
+        const int role = find_id(p.classes, c.class_id);
+        if (c.base == pid && role >= 0 && !p.classes[size_t(role)].base.empty()) return c.id;
+    }
+    const auto role = adopt_job(p, *job);
+    const auto id = free_id(p.characters, pid);
+    p.characters.push_back({{id, who->name}, role, full_hp(*job, *who), pid});
+    return id;
+}
+
+string adopt_class(Project& p, const rd::Catalog& catalog, const string& jid) {
+    const auto* job = catalog.job(jid);
+    if (!job) return {};
+    // A nameless person of the disc carries the class: one made for it if there is one.
+    const rd::Catalog::Person* who = nullptr;
+    for (auto& person : catalog.people)
+        if (person.generic && (!who || (person.job == jid && who->job != jid))) who = &person;
+    if (!who) return {};
+    const auto role = adopt_job(p, *job);
+    const auto id = unique_id(p.characters, local_id(jid));
+    p.characters.push_back({{id, job->name}, role, full_hp(*job, *who), who->id});
+    return id;
+}
+
+string adopt_item(Project& p, const rd::Catalog& catalog, const string& iid) {
+    const auto* item = catalog.item(iid);
+    if (!item) return {};
+    for (auto& i : p.items) if (i.base == iid) return i.id;
+    const auto id = free_id(p.items, iid);
+    p.items.push_back({{id, item->name}, std::clamp(item->uses, 1, 255), {}, iid});
+    return id;
+}
+
+int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& record, Tile tile, const string& side) {
+    if (index < 0 || size_t(index) >= p.chapters.size() || !inside(p.chapters[size_t(index)], tile)) return -1;
+    string who = record;
+    if (record.rfind("PID_", 0) == 0) who = adopt_person(p, catalog, record);
+    else if (record.rfind("JID_", 0) == 0) who = adopt_class(p, catalog, record);
+    const int person = find_id(p.characters, who);
+    if (person < 0) return -1;
+    std::vector<string> items;
+    const int role = find_id(p.classes, p.characters[size_t(person)].class_id);
+    const auto* job = role < 0 || p.characters[size_t(person)].base.empty() ? nullptr : catalog.job(p.classes[size_t(role)].base);
+    if (job && !job->weapon.empty())
+        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
+    auto& c = p.chapters[size_t(index)];
+    int unit = occupant(c, tile);
+    if (unit < 0) {
+        unit = int(c.units.size());
+        c.units.push_back({unique_id(c.units, "unit"), who, side, tile, items});
+    } else {
+        c.units[size_t(unit)].character = who;
+        c.units[size_t(unit)].items = items;
+    }
+    return unit;
+}
+
+Character& own_character(Project& p, int chapter, int unit) {
+    auto& u = p.chapters[size_t(chapter)].units[size_t(unit)];
+    const int at = find_id(p.characters, u.character);
+    int uses = 0;
+    for (auto& c : p.chapters)
+        for (auto& other : c.units) uses += other.character == u.character;
+    if (uses < 2) return p.characters[size_t(at)];
+    auto copy = p.characters[size_t(at)];
+    copy.id = unique_id(p.characters, copy.id);
+    u.character = copy.id;
+    p.characters.push_back(copy);
+    return p.characters.back();
+}
+
+bool reclass(Project& p, int chapter, int unit, const rd::Catalog& catalog, const string& jid) {
+    const auto* job = catalog.job(jid);
+    if (!job) return false;
+    auto& who = own_character(p, chapter, unit);
+    const auto* person = catalog.person(who.base);
+    if (!person) return false;
+    who.class_id = adopt_job(p, *job);
+    who.hp = full_hp(*job, *person);
+    std::vector<string> items;
+    if (!job->weapon.empty())
+        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
+    p.chapters[size_t(chapter)].units[size_t(unit)].items = items;
+    return true;
 }
 
 string Document::replace(Project candidate) {

@@ -40,7 +40,8 @@ Bytes dispos(const Plan& p, const string& rank) {
             refs[o+8] = u.jid;
             data[o+12] = data[o+14] = uint8_t(u.tile.x);
             data[o+13] = data[o+15] = uint8_t(u.tile.y);
-            data[o+16] = data[o+29] = data[o+30] = 1;
+            data[o+16] = u.disc ? 0 : 1; // level, 0: the person's own
+            data[o+29] = data[o+30] = 1;
             data[o+17] = data[o+19] = player ? 0 : 1;
             for (size_t j = 0; j < u.inventory.size(); ++j) refs[o+36+4*j] = u.inventory[j];
             refs[o+84] = player ? "SEQ_NOATTACK" : "SEQ_ALLUNITATTACK100";

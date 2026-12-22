@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "build.hpp"
 #include "radiant.hpp"
 #include "pack.hpp"
 #include "channel.hpp"
@@ -273,6 +274,66 @@ static int check_picking() {
     float u, v;
     CHECK(rd::on_picture(*f, off, u, v) && !rd::pick(*f, u, v));
     CHECK(!rd::pick(*f, -.1f, .5f) && !rd::pick(rd::Frame{}, .5f, .5f));
+    // A box stands on the lowest corner of its tiles. Pointing at its top picks it, not the ground behind,
+    // and the level plane there gives the same point back.
+    const auto box = rd::stand(*f, 0, 3, 1, 1, 1.5f); // clear of the block
+    CHECK(box.low[0] == 0 && box.high[0] == 1 && box.low[1] == 3 && box.high[1] == 4);
+    CHECK(std::fabs(box.high[2] - box.low[2] - 1.5f) < 1e-5f);
+    const float top[3] = {.5f, 3.5f, box.low[2]};
+    CHECK(rd::on_picture(*f, top, u, v));
+    const auto bare = rd::pick(*f, u, v), boxed = rd::pick(*f, u, v, {box});
+    CHECK(bare && bare->box == -1 && bare->y < 3);
+    CHECK(boxed && boxed->box == 0 && boxed->x == 0 && boxed->y == 3);
+    const auto level = rd::pick_level(*f, u, v, top[2]);
+    CHECK(level && std::fabs(level->point[0] - top[0]) < 1e-3f && std::fabs(level->point[1] - top[1]) < 1e-3f);
+    // A box under the ground is hidden by it.
+    const rd::Box buried{{box.low[0], box.low[1], box.high[2] + 1}, {box.high[0], box.high[1], box.high[2] + 2}};
+    const float under[3] = {.5f, 3.5f, buried.low[2]};
+    CHECK(rd::on_picture(*f, under, u, v));
+    const auto ground = rd::pick(*f, u, v, {buried});
+    CHECK(ground && ground->box == -1);
+    return 0;
+}
+
+// Units of the disc: the records they add, the weapon in hand and the projection.
+int check_disc_units(const Project& sample) {
+    rd::Catalog catalog;
+    catalog.jobs = {{"JID_BLADE", "Myrmidon", "IID_BRONZESWORD", 6, 18, 30},
+                    {"JID_BEASTTRIBE_C/F", "Cat", "IID_CLAW", 7, 20, 40}};
+    catalog.people = {{"PID_EDDIE", "Edward", "JID_BLADE", 2, false}, {"PID_NOBODY", "Myrmidon", "JID_BLADE", 0, true}};
+    catalog.gear = {{"IID_BRONZESWORD", "Bronze Sword", "sword", "E", 50, 7}, {"IID_CLAW", "Claw", "strike", "E", 0, 0}};
+
+    Project p = sample;
+    p.overlays.clear(); // files of the folder, not needed here
+    p.modules.clear();
+    auto& c = p.chapters[0];
+    rd::Plan before, after;
+    CHECK(rd::plan(p, 0, before).empty());
+    const Tile free{2, 2};
+    CHECK(occupant(c, free) < 0);
+    const int unit = place_unit(p, 0, catalog, "PID_EDDIE", free, "enemy");
+    CHECK(unit == int(before.units.size()) && c.units[size_t(unit)].items.size() == 1);
+    CHECK(rd::plan(p, 0, after).empty());
+    const auto& d = after.units.back();
+    CHECK(d.disc && d.pid == "PID_EDDIE" && d.jid == "JID_BLADE" && d.hp == 20 && d.move == 6);
+    CHECK(d.inventory.size() == 1 && d.inventory[0] == "IID_BRONZESWORD" && d.uses == std::vector<int>{50});
+
+    // Two of a class are two characters of one class; the same person is one.
+    CHECK(adopt_person(p, catalog, "PID_EDDIE") == "pid_eddie");
+    CHECK(adopt_class(p, catalog, "JID_BEASTTRIBE_C/F") != adopt_class(p, catalog, "JID_BEASTTRIBE_C/F"));
+    CHECK(find_id(p.classes, "jid_beasttribe_c-f") >= 0 && find_id(p.items, "iid_bronzesword") >= 0);
+    CHECK(adopt_person(p, catalog, "PID_UNKNOWN").empty() && validate(p, {}).empty());
+
+    // Onto a unit: same place and side, another person.
+    CHECK(place_unit(p, 0, catalog, "JID_BEASTTRIBE_C/F", free, "player") == unit);
+    CHECK(c.units.size() == before.units.size() + 1 && c.units[size_t(unit)].side == "enemy");
+
+    // A new class for one unit of two that share a character: the other keeps its own.
+    const int twin = place_unit(p, 0, catalog, "PID_EDDIE", {3, 2}, "enemy");
+    CHECK(place_unit(p, 0, catalog, "PID_EDDIE", free, "enemy") == unit);
+    CHECK(reclass(p, 0, unit, catalog, "JID_BEASTTRIBE_C/F"));
+    CHECK(c.units[size_t(unit)].character != "pid_eddie" && c.units[size_t(twin)].character == "pid_eddie");
+    CHECK(c.units[size_t(unit)].items == std::vector<string>{"iid_claw"} && validate(p, {}).empty());
     return 0;
 }
 
@@ -289,6 +350,7 @@ int main() {
     // Format 2 is refused before it replaces the open project.
     CHECK(doc.open("../river-post-2", false).find("format 1") != string::npos);
     CHECK(doc.example && doc.project.format == 1);
+    CHECK(!check_disc_units(doc.project));
     auto original = encode(doc.project);
     for (const auto& [name, contents] : original) {
         auto source = read(name);

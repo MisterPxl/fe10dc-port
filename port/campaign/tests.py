@@ -169,9 +169,20 @@ class ProjectTests(Project):
             ("terrain/1/radiant", "../bad", "#/terrain/1/radiant"),
             ("terrain/1/radiant", 31, "#/terrain/1/radiant"),
             ("terrain/1/cost", 2, "unknown field cost"),
-            ("classes/0/base", "JID_BLADE", "unknown field base"),
+            ("classes/0/base", "PID_EDDIE", "such as JID_NAME"),
+            ("characters/0/base", "nell", "such as PID_NAME"),
+            ("items/0/base", "IID_IRON SWORD", "such as IID_NAME"),
             ("terrain", [], "unknown terrain"),
         ])
+
+    def test_disc_record(self):
+        """Format 1 may name a record of the player's disc, to use it as it is."""
+        db = self.read(DB)
+        db["classes"][0]["base"] = "JID_BEASTTRIBE_C/F"
+        db["characters"][0]["base"] = "PID_IKE"
+        db["items"][0]["base"] = "IID_IRONSWORD"
+        self.write(DB, db)
+        self.check()
 
     def test_terrain_preset(self):
         db = self.read(DB)
@@ -469,7 +480,9 @@ class Format2Tests(Project):
             for name in (MANIFEST, DB, MAP, self.LAST):
                 with self.subTest(root=root.name, name=name):
                     self.assertTrue(match(root, schemas, name))
-                    self.assertFalse(match(root, other, name))
+                    # A format 2 database is also a format 1 one: campaign.json says which it is.
+                    if not (root == EXAMPLE2 and name == DB):
+                        self.assertFalse(match(root, other, name))
         for path, value in (("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
                             ("units/0/side", "enemy"), ("events/0/if", "Late")):
             with self.subTest(path=path):

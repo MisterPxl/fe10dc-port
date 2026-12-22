@@ -25,6 +25,30 @@ string build(const Project& project, const Disc& disc, Built& out);
 string add_records(Image& data, const Project& project);
 int person_level(const Image& data, const string& pid); // 1 for an unknown one
 
+// What the player's disc holds, to place it in a chapter as it is. records.cpp
+struct Catalog {
+    struct Job {
+        string id, name, weapon; // the one to give, empty when none is needed or known
+        int move, hp, cap;
+        bool natural = false;    // the game arms its units itself
+    };
+    struct Person {
+        string id, name, job;
+        int hp;             // added to that of the job
+        bool generic;
+        bool named = false; // someone of the story, not a soldier of an army
+    };
+    struct Gear { string id, name, type, rank; int uses, price; };
+    std::vector<Job> jobs; // sorted by name, as the others
+    std::vector<Person> people;
+    std::vector<Gear> gear;
+    const Job* job(const string& id) const;
+    const Person* person(const string& id) const;
+    const Gear* item(const string& id) const;
+};
+// Returns an error, or nothing.
+string read_catalog(const Disc& disc, Catalog& out);
+
 // Names in the game. They are lowercase after the prefix; those of the disc never are.
 inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }

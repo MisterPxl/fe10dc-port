@@ -14,7 +14,8 @@
           "id": {"$ref": "common.schema.json#/definitions/id"},
           "name": {"$ref": "common.schema.json#/definitions/text"},
           "move": {"$ref": "common.schema.json#/definitions/natural"},
-          "radiant": {"$ref": "common.schema.json#/definitions/id"}
+          "radiant": {"$ref": "common.schema.json#/definitions/id"},
+          "base": {"type": "string", "pattern": "^JID_[A-Z0-9_/]+$", "description": "A record of the player's own disc, used as it is."}
         }
       }
     },
@@ -27,7 +28,8 @@
           "id": {"$ref": "common.schema.json#/definitions/id"},
           "name": {"$ref": "common.schema.json#/definitions/text"},
           "class": {"$ref": "common.schema.json#/definitions/id"},
-          "hp": {"$ref": "common.schema.json#/definitions/positive"}
+          "hp": {"$ref": "common.schema.json#/definitions/positive"},
+          "base": {"type": "string", "pattern": "^PID_[A-Z0-9_/]+$", "description": "A record of the player's own disc, used as it is."}
         }
       }
     },
@@ -40,7 +42,8 @@
           "id": {"$ref": "common.schema.json#/definitions/id"},
           "name": {"$ref": "common.schema.json#/definitions/text"},
           "uses": {"$ref": "common.schema.json#/definitions/positive"},
-          "radiant": {"$ref": "common.schema.json#/definitions/id"}
+          "radiant": {"$ref": "common.schema.json#/definitions/id"},
+          "base": {"type": "string", "pattern": "^IID_[A-Z0-9_/]+$", "description": "A record of the player's own disc, used as it is."}
         }
       }
     },

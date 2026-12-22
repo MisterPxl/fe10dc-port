@@ -107,7 +107,7 @@ struct Field {
     std::string disc(const char* prefix) const {
         auto s = text();
         if (s.size() > 64 || s.rfind(prefix, 0) != 0 || s.size() == std::string_view(prefix).size() ||
-            s.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != std::string::npos)
+            s.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/") != std::string::npos)
             fail("expected a disc record such as " + std::string(prefix) + "NAME");
         return s;
     }
@@ -227,9 +227,9 @@ struct Catalog {
     void database(Field db, Project& project) {
         db.object({"classes", "characters", "items", "terrain"});
         const bool v2 = project.format == 2;
-        const Keys source = v2 ? Keys{"base"} : Keys{"radiant"};
+        const Keys source = v2 ? Keys{"base"} : Keys{"radiant", "base"};
         auto base = [&](Field record, const char* prefix, std::string& out) {
-            if (v2 && record.value.find("base")) out = record["base"].disc(prefix);
+            if (record.value.find("base")) out = record["base"].disc(prefix);
         };
         db["classes"].each([&](Field c) {
             c.object({"id", "name", "move"}, source);
@@ -238,7 +238,7 @@ struct Catalog {
             base(c, "JID_", project.classes.back().base);
         });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"}, v2 ? source : Keys{});
+            c.object({"id", "name", "class", "hp"}, {"base"});
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);

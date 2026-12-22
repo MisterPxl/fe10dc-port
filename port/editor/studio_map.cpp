@@ -29,7 +29,7 @@ void Studio::map_keys() {
 
 void Studio::change_tool(Tool to) {
     doc.end_group();
-    page = Page::Map;
+    if (page != Page::Scene) page = Page::Map; // the scene has the same tools
     tool = to;
     dragged = held_prop = -1;
     stroke = {-1,-1};
@@ -71,8 +71,17 @@ void Studio::toolbar(float w) {
         if (button(labels[i],labels[i],icons[i],91,tool == Tool(i) ? Look::Active : Look::Flat,
                    string(labels[i])+"  ·  "+to_string(i+1))) change_tool(Tool(i));
     }
-    SameLine(GetCursorPosX()+w-35);
-    if (button("grid","",Icon::Grid,35,grid ? Look::Normal : Look::Flat,"Toggle grid")) grid = !grid;
+    if (page == Page::Map) {
+        SameLine(GetCursorPosX()+w-35);
+        if (button("grid","",Icon::Grid,35,grid ? Look::Normal : Look::Flat,"Toggle grid")) grid = !grid;
+    } else if (steered && preview.state == Preview::Live) {
+        SameLine(GetCursorPosX()+w-35);
+        if (button("home","",Icon::Redo,35,Look::Normal,"Reset view")) {
+            view = home;
+            preview.look(view);
+            steered = false;
+        }
+    }
 }
 
 void Studio::workspace() {
@@ -150,6 +159,70 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
     }
 }
 
+void Studio::press(const Chapter& c, Tile tile, bool active) {
+    if (!active || !IsMouseDown(ImGuiMouseButton_Left)) return;
+    const bool clicked = IsMouseClicked(ImGuiMouseButton_Left);
+    if (clicked || tool == Tool::Paint || tool == Tool::Height) edit_tile(c,tile,clicked);
+}
+
+// Right click: take the height, the scenery or the terrain of a tile into the tool.
+void Studio::take(const Chapter& c, Tile tile) {
+    if (tool == Tool::Height) level = height_at(c,tile.x,tile.y);
+    else if (int i = tool == Tool::Scenery ? prop_at(c,tile) : -1; i >= 0) piece = c.props[i];
+    else {
+        brush = c.map[tile.y][tile.x];
+        change_tool(Tool::Paint);
+    }
+}
+
+// Ends a stroke, and drops what is dragged on the tile under the pointer.
+void Studio::release(const Chapter& c) {
+    if (!inside(c,hover_tile)) stroke = {-1,-1};
+    if (!IsMouseReleased(ImGuiMouseButton_Left)) return;
+    if (dragged >= 0 && inside(c,hover_tile) && occupant(c,hover_tile) < 0) {
+        doc.before_change();
+        move_unit(doc.current(),dragged,hover_tile);
+        selected = hover_tile;
+    }
+    if (held_prop >= 0 && held_prop < int(c.props.size()) && inside(c,hover_tile)) {
+        auto moved = c.props[held_prop];
+        moved.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
+        if (!same(moved.position,c.props[held_prop].position) && fits(c,moved,held_prop)) {
+            doc.before_change();
+            doc.current().props[held_prop] = moved;
+            selected = hover_tile;
+        }
+    }
+    held_prop = -1;
+    if (stroke.x >= 0 || tool == Tool::Paint || tool == Tool::Height) doc.end_group();
+    dragged = -1;
+    stroke = {-1,-1};
+}
+
+// The piece the Scenery tool would put down at the pointer, or the one being dragged there.
+std::optional<Prop> Studio::ghost(const Chapter& c) const {
+    if (tool != Tool::Scenery || !inside(c,hover_tile)) return std::nullopt;
+    if (held_prop >= 0 && held_prop < int(c.props.size())) {
+        Prop moved = c.props[held_prop];
+        moved.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
+        return moved;
+    }
+    if (prop_at(c,hover_tile) >= 0) return std::nullopt;
+    Prop put = piece;
+    put.position = hover_tile;
+    return put;
+}
+
+void Studio::turn_prop(int index) {
+    const auto& c = doc.current();
+    auto turned = c.props[index];
+    turned.turn = (turned.turn+1)%4;
+    if (!fits(c,turned,index)) return;
+    doc.before_change();
+    selected = turned.position; // in the footprint however it is turned
+    doc.current().props[index] = std::move(turned);
+}
+
 void Studio::canvas() {
     const auto& c = doc.current();
     auto* d = GetWindowDrawList();
@@ -199,41 +272,11 @@ void Studio::canvas() {
         Tile tile{int(std::floor(rel.x)),int(std::floor(rel.y))};
         if (inside(c,tile)) {
             hover_tile = tile;
-            if (IsMouseClicked(ImGuiMouseButton_Right)) {
-                if (tool == Tool::Height) level = height_at(c,tile.x,tile.y);
-                else if (int i = tool == Tool::Scenery ? prop_at(c,tile) : -1; i >= 0) piece = c.props[i];
-                else {
-                    brush = c.map[tile.y][tile.x];
-                    change_tool(Tool::Paint);
-                }
-            }
-            if (active && IsMouseDown(ImGuiMouseButton_Left)) {
-                bool clicked = IsMouseClicked(ImGuiMouseButton_Left);
-                if (clicked || tool == Tool::Paint || tool == Tool::Height) edit_tile(c,tile,clicked);
-            }
+            if (IsMouseClicked(ImGuiMouseButton_Right)) take(c,tile);
+            press(c,tile,active);
         }
     }
-    if (!inside(c,hover_tile)) stroke = {-1,-1};
-    if (IsMouseReleased(ImGuiMouseButton_Left)) {
-        if (dragged >= 0 && inside(c,hover_tile) && occupant(c,hover_tile) < 0) {
-            doc.before_change();
-            move_unit(doc.current(),dragged,hover_tile);
-            selected = hover_tile;
-        }
-        if (held_prop >= 0 && held_prop < int(c.props.size()) && inside(c,hover_tile)) {
-            auto moved = c.props[held_prop];
-            moved.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
-            if (!same(moved.position,c.props[held_prop].position) && fits(c,moved,held_prop)) {
-                doc.before_change();
-                doc.current().props[held_prop] = moved;
-                selected = hover_tile;
-            }
-        }
-        held_prop = -1;
-        if (stroke.x >= 0 || tool == Tool::Paint || tool == Tool::Height) doc.end_group();
-        dragged = -1;
-        stroke = {-1,-1};
-    }
+    release(c);
 
     d->PushClipRect(top,top+area,true);
     d->AddRectFilled(top,top+area,rgb(0x121925),8);
@@ -269,23 +312,17 @@ void Studio::canvas() {
     }
     auto piece_box = [&](const Prop& p, Color fill, Color edge) {
         auto* kind = rd::scenery(p.model);
-        const rd::Placed put{kind,p.position,p.turn};
+        const Tile across = footprint(p);
         auto from = point(p.position);
-        auto to = from+ImVec2(float(kind ? put.width() : 1),float(kind ? put.depth() : 1))*cell;
+        auto to = from+ImVec2(float(across.x),float(across.y))*cell;
         d->AddRectFilled(from+ImVec2(2,2),to-ImVec2(2,2),fill,3);
         d->AddRect(from+ImVec2(2,2),to-ImVec2(2,2),edge,3,0,1.5f);
         if (cell >= 26) label(from+ImVec2(6,5),kind ? kind->label : p.model,text,small,to.x-from.x-10);
     };
     for (auto& p : c.props) piece_box(p,rgb(0x4a3a2c,215),rgb(0xc8a877));
-    if (tool == Tool::Scenery && inside(c,hover_tile)) {
-        Prop ghost = piece;
-        ghost.position = hover_tile;
-        if (held_prop >= 0 && held_prop < int(c.props.size())) {
-            ghost = c.props[held_prop];
-            ghost.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
-        }
-        if (held_prop >= 0 || prop_at(c,hover_tile) < 0)
-            piece_box(ghost,fits(c,ghost,held_prop) ? rgb(0x2f7d5b,120) : rgb(0xa03030,120),fits(c,ghost,held_prop) ? mint : red);
+    if (auto shown = ghost(c)) {
+        const bool room = fits(c,*shown,held_prop);
+        piece_box(*shown,room ? rgb(0x2f7d5b,120) : rgb(0xa03030,120),room ? mint : red);
     }
     if (tool == Tool::Height && cell >= 26) {
         for (int y=y0; y<=y1; ++y)

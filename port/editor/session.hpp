@@ -15,7 +15,7 @@ public:
     // The host's opening never ends; it passes no key to the game. Reloads work at any moment.
     void edit(const Project&, int chapter) override;
     // Only the terrain, heights, scenery, unit tiles, goal and scene origin may change, on a map of
-    // the same slot and size. The game keeps the first script and the units' records.
+    // the same slot and size; in edit mode the chapter's units too. The game keeps the first script.
     bool reload(const Project&, int chapter) override;
     void stop() override;
     void input(uint32_t held, uint32_t taps) override;
@@ -25,7 +25,7 @@ public:
     // True once the last reload stands in the game, with its cost.
     bool reloaded(uint32_t& build_us, uint32_t& load_us) const;
 private:
-    fs::path host, files, temporary;
+    fs::path host, temporary;
     Project running;   // the snapshot the game shows, or will once its reload is done
     Documents shown{}, refused{}; // its encoding, and that of the last snapshot that did not validate
     rd::Channel channel;

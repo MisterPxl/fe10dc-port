@@ -63,14 +63,18 @@ Studio::Studio(fs::path example, Preview& game) : sample(std::move(example)), pr
     select_chapter(0);
 }
 
-void Studio::select_chapter(int index) {
+void Studio::select_chapter(int index, bool keep_session) {
     doc.end_group();
     reveal = false;
     doc.chapter = index;
-    preview.stop();
+    if (!keep_session) {
+        preview.stop();
+        steered = false; // another chapter starts from the game's camera
+    }
     page = doc.current().radiant ? Page::Scene : Page::Map;
     tool = Tool::Select;
     dragged = held_prop = -1;
+    inspecting = false;
     stroke = {-1,-1};
     cursor = {-1,-1};
     pan = {};
@@ -149,6 +153,20 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
     else tell("Saved a working copy");
 }
 
+bool Studio::commit(Project next) {
+    rd::Plan plan;
+    if (rd::plan(doc.project,doc.chapter,plan).empty())
+        if (auto why = rd::plan(next,doc.chapter,plan); !why.empty()) {
+            fail(why);
+            return false;
+        }
+    if (auto why = doc.replace(std::move(next)); !why.empty()) {
+        fail(why);
+        return false;
+    }
+    return true;
+}
+
 void Studio::history(bool redo) {
     if (redo ? !doc.can_redo() : !doc.can_undo()) return;
     auto was = page;
@@ -157,7 +175,7 @@ void Studio::history(bool redo) {
     int event = line;
     int index = doc.chapter;
     if (redo) doc.redo(); else doc.undo();
-    select_chapter(doc.chapter);
+    select_chapter(doc.chapter,index == doc.chapter); // the session reloads, or says it cannot
     if (index == doc.chapter) {
         page = was;
         tool = mode;
@@ -201,11 +219,11 @@ void Studio::shortcuts() {
     if (IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) ||
         IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) return history(true);
     if (IsKeyPressed(ImGuiKey_F1,false)) dialog = Dialog::Help;
-    if (IsKeyPressed(ImGuiKey_Escape,false)) { page = Page::Map; change_tool(Tool::Select); }
-    if (page == Page::Map && !GetIO().KeyMods) {
+    if (IsKeyPressed(ImGuiKey_Escape,false)) change_tool(Tool::Select);
+    if ((page == Page::Map || page == Page::Scene) && !GetIO().KeyMods) {
         for (int i=0; i<tool_count; ++i)
             if (IsKeyPressed(ImGuiKey(ImGuiKey_1+i),false)) change_tool(Tool(i));
-        map_keys();
+        if (page == Page::Map) map_keys();
     }
 }
 
@@ -265,6 +283,7 @@ void Studio::sidebar(float h) {
         doc.before_change();
         p.chapters.push_back(blank_chapter(p));
         select_chapter(int(p.chapters.size())-1);
+        page = Page::Map; // the size of a new map is set on the grid
         change_tool(Tool::Goal);
     }
     float list_h = std::min(std::max(118.f,h-420),float(p.chapters.size()*62));
@@ -321,10 +340,9 @@ void Studio::footer(float w) {
     label({41,y+9},status,tint,nullptr,left-33);
     tip("View source and FE10 checks");
     if (ok) {
-        string hint = test ? "Arrows   Move    ·    Enter   Confirm    ·    X   Back    ·    Esc   Stop" :
-                      page == Page::Scene ? "F5   Run in Radiant Dawn" : "F1   Controls";
+        string hint = test ? "Arrows   Move    ·    Enter   Confirm    ·    X   Back    ·    Esc   Stop" : "F1   Controls";
         if (notice_until > GetTime() && !notice.empty()) hint = notice;
-        else if (page == Page::Map && !test) {
+        else if ((page == Page::Map || page == Page::Scene) && !test) {
             static const char* hints[] = {"Click to inspect   ·   Drag a unit to move", "Drag to paint   ·   Right-click to sample",
                                           "Click an empty tile to place a unit", "Click the map to set the destination",
                                           "Drag to set the height   ·   Right-click to sample",
@@ -345,7 +363,7 @@ void Studio::draw() {
     SetNextWindowPos({0,0});
     SetNextWindowSize({w,h});
     PushStyleVar(ImGuiStyleVar_WindowPadding,{0,0});
-    Begin("Campaign Studio",nullptr,plain);
+    Begin("Campaign Studio",nullptr,plain | ImGuiWindowFlags_NoBringToFrontOnFocus); // the unit window stays above
     PopStyleVar();
     held = taps = 0;
     shortcuts();
@@ -372,12 +390,20 @@ void Studio::draw() {
     PopStyleColor();
     workspace();
     EndChild();
+    if (dropped) {
+        const auto [unit,tile] = *dropped;
+        dropped.reset();
+        auto next = doc.project;
+        if (place_unit(next,doc.chapter,disc_units(),unit,tile,side) < 0) tell("Cannot place this unit here");
+        else if (commit(std::move(next))) selected = tile;
+    }
     absolute(w-right,head);
     PushID(test ? -1 : int(page)*tool_count+int(tool));
     BeginChild("inspector",{right,body},padded);
     inspector();
     EndChild();
     PopID();
+    unit_window();
     doc.refresh();
     sync_scene();
     footer(w);

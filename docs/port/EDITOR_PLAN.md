@@ -318,6 +318,7 @@ Order of work, each step with its own check:
    opening never ends, so the game stays in event state. A reload moves units directly, at
    any moment. [Evidence](#edit-mode-m42e-step-2-macos-arm64-rfee01-rev-0-2026-12-21).
    Campaign Studio's Scene view uses it since the same day, with a reload on each map edit.
+   Units can be added, removed and changed by a reload. [Evidence](#live-add-of-units-macos-arm64-rfee01-rev-0-2026-12-21).
 3. **Free camera and matrices.** Orbit, pan and zoom driven by the editor through the channel.
    The host sends its view and projection matrices with each frame.
    **Done (2026-12-21, macOS ARM64, Rev 0):** the Scene view turns with a right drag, moves with a
@@ -330,6 +331,8 @@ Order of work, each step with its own check:
 5. **Pointer tools.** Select, paint, place, goal, height and scenery act on the picked tile,
    with the same commands and undo history as the grid. Overlays: hovered tile, selection,
    footprint, brush, rotation handle.
+   **Done in Campaign Studio (2026-12-21, macOS ARM64):** checked by the UI test on a fake game;
+   not yet tried by hand on the real picture. [Evidence](#pointer-tools-m42e-step-5-macos-arm64-2026-12-21).
 6. **Grid as secondary view.** Both views edit the same document; an edit in one shows in the
    other at once.
 
@@ -365,6 +368,66 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Any class or person in the scene (spike), macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+A temporary change, not kept, spawned every record of `JobData` and `PersonData` in edit mode with `fe10.units.spawn`,
+24 per reload (side enemy, no items; classes on `PID_GOON`, persons with their own class).
+
+- All 171 classes and 460 of 461 persons spawned; `PID_DUMMY` is refused. No crash.
+- **Seen on sample pages:** map models show, including mounted, laguz, bird and dragon ones. `JID_GODDESS_AURA` showed
+  only its HP bar.
+- They come unarmed: neither record gives an inventory.
+- A page of classes printed null-page reads in `fn_80018888` (emulated as 0). Which class causes them is not known.
+
+Not checked: every picture one by one, play (F5) with such a unit (AI, battle models, names), saves, Windows, Rev 1.
+The preview's projection still accepts only the two presets.
+
+### Live add of units, macOS ARM64, RFEE01 Rev 0, 2026-12-21
+
+In edit mode a reload now adds, removes and changes units (`recast`, `port/editor/host.cpp`). A unit that keeps its ID,
+person, job, side, HP, movement and items moves. Any other leaves the map and comes in again by the game's reinforcement
+path (`fe10.units.spawn`). In play a reload still only moves units.
+
+- **Run** (`--edit`): an enemy added, an enemy removed, the player unit brought back with other items, twenty alternations
+  and a return to the first project; every tile is checked and play goes on. A reload takes about 55 ms.
+- **Endurance** (temporary change of the test): 400 alternations, 604 units added. All 254 unit slots were used and the
+  pool wrapped with no error.
+- **Seen on pictures:** added units stand on their tiles with their weapons, removed units are gone. Before the model was
+  made again after the items, an added unit had empty hands.
+- Regression on the same build: the borrowed-scene test, `--ford`, `--reload`, `--rd-smoke` and `ctest` (3 of 3) pass.
+
+Not checked: by hand in Campaign Studio; names on the HUD in play after a live add (play starts its own session); a
+character of the same preset with other HP; Windows x64 and Rev 1.
+
+### Pointer tools (M4.2e step 5), macOS ARM64, 2026-12-21
+
+**Models are picked by a box** (asked by the user the same day). A unit's box is its tile, 0.2 narrower on each side and
+1.3 high. A piece of scenery's is its footprint with the catalogue's `top` as height. Both stand on the lowest corner of
+their tiles (`rd::stand`). The nearer of box and ground wins. A dragged model slides on the level plane through the point
+it was taken by. The frames were drawn on pictures of the real game with every scenery model and two units: they enclose
+the models (a temporary test, not kept). Without a disc, `fe10_editor_tests` checks a box against the ground and the UI test
+drags a unit and a tree by their upper part. `--ford` and `--rd-smoke` pass.
+
+The grid and the Scene view share the pointer code (`press`, `take`, `release` and `edit_tile` in
+`port/editor/studio_map.cpp`), so a gesture makes the same change and the same undo step in both. In Scene the tile comes
+from `rd::pick` (`Studio::point_at`), and the inspector is the one of **Layout**: the list of deployed units with their
+live HP and MOV is gone.
+
+- **Ground held during a stroke.** While the left button is down, picking uses the corner heights as they were at the
+  press. Without that, a tile changed by the Height tool moves under a still pointer and the stroke goes on to its
+  neighbours.
+- **Undo keeps the session** when it stays in the same chapter: it reloads, or restarts only when the reload cannot
+  apply it. A session that does restart takes the designer's camera again.
+- **UI test** (`fe10_editor_ui_tests`, fake game with a leaning orthographic camera): paint a stroke, right-click to take
+  a terrain, drag a unit, place a unit, set the goal, lower one tile (exactly its 4 corners, and it fails if the ground is
+  not held), place, turn by the handle and drag a fence, one undo each without a new session; a restart keeps the camera.
+- **With the real host** (RFEE01 Rev 0): `--rd-smoke` displays 180 frames; `fe10_editor_engine_tests` (borrowed scene) and
+  `--pick` pass.
+
+Not checked: the tools and their marks by hand on the game's picture; a reload of scenery or of the goal in edit mode on
+the real host; a window 1000 pixels wide, where the tool bar is wider than its column, as it already is on **Layout**;
+Windows x64 and Rev 1.
+
 ### Picking (M4.2e step 4), macOS ARM64, RFEE01 Rev 0, 2026-12-21
 
 Protocol `0x52440006`: each frame also carries `ground`, the four corner heights of every tile on the base layer, as
@@ -393,6 +456,35 @@ The viewport (608 × 448) is not used: the projection fills the 1280 × 733 pict
 
 Not checked: the outline by hand in the editor window, a disc scene (format 1, `bmap0101`), scenery (picking finds the
 ground under a house, not the house), Windows x64 and Rev 1.
+
+### Units of the disc in the scene, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+A panel beside **Scene** lists persons and classes read from the player's disc (`rd::read_catalog`, `records.cpp`: 171
+classes, 460 persons, 296 items); they are dragged onto the map, and a click opens a window for that unit
+([use](EDITOR.md#units-of-the-disc)). Format 1 gained an optional `base` for classes, characters and items.
+
+What the game does, seen on the running host:
+
+- A unit spawned by `units->spawn` has no items, except a laguz or a dragon, which already holds its natural weapon.
+  Giving it again doubled it, so the editor gives nothing to a class with a natural weapon.
+- The basic weapon is the cheapest of the lowest rank (E, D, then C: no dark tome is below C) of the class's best weapon
+  type, staves last. 114 classes of 171 get one; 25 more have a natural weapon.
+- A person of the story is recognised by a name label of its own (`M` + its ID) and a portrait fewer than 10 persons
+  share. The others wear the face of an army and are reached through **Classes**, where the game names them after that army.
+
+`fe10_editor_engine_tests --units` (new): Ike takes the player's place and a soldier, a lion, a red dragon and a hawk come
+in as enemies, live in edit mode and in the same process, each on its tile with its HP and movement. In play, Ike attacks
+the soldier with a Bronze Sword and kills it, then the enemy phase runs: the lion and the hawk close in.
+
+A temporary harness drew Campaign Studio in software over the running game and drove it with synthetic mouse events: a
+character and a class were dragged onto the map and came into the scene, a click opened the window, and a Silver Bow added
+there remade the unit. It found a real defect (the drop was read after `EndDragDropTarget` had cleared it), since covered
+by the UI test with a hand-made catalogue. Also passing: `--edit`, `--reload`, `--ford`, `--pick`, the borrowed-scene test,
+`--rd-smoke`, `ctest` in `build/ci-gfx/editor` (3 of 3) and in `port/campaign` (5 of 5).
+
+Not checked: the panel by hand with a real mouse, saves, Windows x64 and Rev 1, and classes or persons beyond those above
+in play. Adding units printed null-page reads in `fn_80018888` for one of them; nothing crashed and the unit at fault is
+not identified.
 
 ### Free camera and matrices (M4.2e step 3), macOS ARM64, RFEE01 Rev 0, 2026-12-21
 

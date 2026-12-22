@@ -146,33 +146,51 @@ string plan(const Project& p, int index, Plan& out) {
         auto job = find_id(p.classes, who.class_id);
         if (job < 0) return who.name + " needs a class.";
         const auto& role = p.classes[job];
-        const Model* model = nullptr;
-        for (auto& m : models) if (role.radiant == m.key) model = &m;
-        if (!model) return "Choose an RD preset for " + role.name + " in Classes.";
-        auto& owner = owners[model->key];
-        if (!owner.empty() && owner != who.id)
-            return "Each RD preset has one name slot. Choose distinct presets for different characters.";
-        owner = who.id;
         if (role.move < 1 || role.move > 15) return role.name + " needs 1 to 15 movement for this scene.";
-        if (who.hp < 1 || who.hp > 60) return who.name + " needs 1 to 60 HP for this preset.";
-        out.common[model->person_label] = who.name;
-        out.common[model->job_label] = role.name;
-        Deployment d{u.id, model->pid, model->jid, absolute(u.position), player, who.hp,
-                     role.move, {model->equipment}, {}};
-        if (u.items.size() > 6) return u.id + " needs one free slot for the preset's equipment.";
+        Deployment d{u.id, {}, {}, absolute(u.position), player, who.hp, role.move, {}, {}};
+        if (!who.base.empty()) { // a person of the disc, as it is
+            if (role.base.empty()) return role.name + " needs a class of the disc for " + who.name + ".";
+            if (who.hp < 1 || who.hp > 127) return who.name + " needs 1 to 127 HP.";
+            d.pid = who.base;
+            d.jid = role.base;
+            d.disc = true;
+        } else {
+            const Model* model = nullptr;
+            for (auto& m : models) if (role.radiant == m.key) model = &m;
+            if (!model) return "Choose an RD preset for " + role.name + " in Classes.";
+            auto& owner = owners[model->key];
+            if (!owner.empty() && owner != who.id)
+                return "Each RD preset has one name slot. Choose distinct presets for different characters.";
+            owner = who.id;
+            if (who.hp < 1 || who.hp > 60) return who.name + " needs 1 to 60 HP for this preset.";
+            out.common[model->person_label] = who.name;
+            out.common[model->job_label] = role.name;
+            d.pid = model->pid;
+            d.jid = model->jid;
+            d.inventory = {model->equipment};
+        }
+        if (d.inventory.size() + u.items.size() > 7) return u.id + " carries too many items.";
         for (const auto& id : u.items) {
             auto slot = find_id(p.items, id);
-            if (slot < 0 || p.items[slot].radiant != "herb") return "Choose an RD preset for " + id + " in Items.";
+            if (slot < 0 || (p.items[slot].base.empty() && p.items[slot].radiant != "herb"))
+                return "Choose an RD preset for " + id + " in Items.";
             const auto& item = p.items[slot];
-            if (!item_id.empty() && item_id != id) return "Only one Herb item definition fits this RD preset.";
-            item_id = id;
             if (item.uses < 1 || item.uses > 255) return item.name + " needs 1 to 255 uses.";
-            out.common["MIID_HERB"] = item.name;
-            d.inventory.push_back("IID_HERB");
+            if (item.base.empty()) { // the preset renames the game's herb
+                if (!item_id.empty() && item_id != id) return "Only one Herb item definition fits this RD preset.";
+                item_id = id;
+                out.common["MIID_HERB"] = item.name;
+            }
+            d.inventory.push_back(item.base.empty() ? "IID_HERB" : item.base);
             d.uses.push_back(item.uses);
         }
         out.units.push_back(std::move(d));
     }
+    // The game refuses a second player unit of a person who already stands on the map.
+    for (auto& d : out.units)
+        for (auto& other : out.units)
+            if (d.player && &d != &other && d.pid == other.pid)
+                return other.id + " uses the same person of the game as the player unit.";
     if (players != 1) return "Deploy one player unit for the RD preview.";
     if (c.reach) {
         if (!inside(c, c.reach->target)) return "The objective is outside the chapter.";

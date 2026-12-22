@@ -45,12 +45,19 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
 1. **Scene** starts the real game in edit mode: the map and its units stand still,
    with no HUD, turn or menu, and keys do not reach the game. Look for **Live** and
    Nell at (15, 18). Right-drag on the picture to turn the view, middle-drag to move
-   it, scroll to zoom; **Reset view** returns to the game's camera. The session stays up on **Layout**: each change to terrain,
-   heights, scenery, unit tiles or goal shows in the scene in about 50 ms. Other
-   changes (characters, items, map size) start a new session.
-   Use undo to return to the sample placements.
-2. **Layout** shows relative coordinates. Drag a unit, choose Paint, Place or
-   Goal, or use 1–4, WASD and F. Scroll to zoom, middle-drag to pan and right-click
+   it, scroll to zoom; the arrow button at the end of the tool bar returns to the game's camera.
+   **Select**, **Paint**, **Place**, **Goal**, **Height** and **Scenery** (keys 1–6) work
+   on the picture as on the grid, with the same undo steps. Units and scenery are clicked
+   on their model; **Paint**, **Height** and **Goal** act on the ground. With **Select**,
+   clicking a piece of scenery changes to the **Scenery** tool. Right-click without
+   dragging picks up a terrain, a height or a piece. A selected piece has a handle above
+   it that turns it a quarter. A change to terrain, heights, scenery, units or goal
+   shows in about 50 ms. Placing or removing a unit, or giving it another character or
+   items, happens in the running scene too. Editing a character, class or item definition,
+   or the map size, starts a new session, which keeps your view. Use undo to return to the
+   sample placements.
+2. **Layout** shows the same map as a grid, with relative coordinates. Drag a unit, choose a
+   tool, or use 1–6, WASD and F. Scroll to zoom, middle-drag to pan and right-click
    to sample. Colored cells are the design grid. A painted terrain with an RD
    preset changes the movement rules in the game, never the models. The **Goal** inspector
    controls the map origin, victory, defeat, dimensions and chapter order.
@@ -119,6 +126,17 @@ Automatic interrupted-save recovery is pending.
   roster, inventory, progress or game saves carry between chapters. Normal
   sessions never mount the editor buffers or send frames.
 
+## Units of the disc
+
+In **Scene**, with **Select** or **Place**, the right panel lists the units of your disc: **Characters** (people of the
+story), **Classes** (nameless units of any class) and **Project** (the characters of this campaign). Drag one onto the map.
+**New units are** sets their side; a drop on a unit takes its place and keeps its side, which is how to change the player.
+A new unit holds a basic weapon of its class; laguz and dragons get their natural one from the game.
+
+Click a unit to open its window: side, class, HP, movement, weapons and items, removal. Another class brings its HP and
+basic weapon. Movement belongs to the class, so it changes every unit of that class. A unit keeps the name and looks the
+game gives it. The project stores only the record names (`base`), never anything read from the disc.
+
 ## Projection limits
 
 | Source | Current RD binding |
@@ -128,7 +146,7 @@ Automatic interrupted-save recovery is pending.
 | Scenery | A flat map can have [`props`](../formats/campaign.md#chapters), placed with the **Scenery** tool (key 6): click to place, drag to move, right-click to pick, **Turn** and **Remove** in the panel. The 21 models are a fixed list (`sceneries` in `port/editor/radiant.hpp`), copied with their textures from the player's disc when the map is built. Their tiles get a terrain of the disc that only fliers enter, and the height of the model. A piece may not cover a unit, the goal or another piece. On a slope it stands at its lowest corner. |
 | Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both River Post chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
 | Terrain | A terrain entry's optional `radiant` preset gives its painted tiles the rules of an FE10 terrain: `plain`, `paved`, `shallows`, `sand`, `bushes`, `marsh`, `deep` (deep water) or `cliff`. Only fliers enter the last two: a unit or goal placed there is refused. Tiles without a preset keep the scene's own. On `bmap0101` the 3D ground does not change. The host rebuilds `map.cmp` in memory and stops if the running game reads another terrain. |
-| Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. No new database slots. |
+| Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. A person of the disc can stand in a chapter once if it is the player. No new database slots. |
 | Classes | `myrmidon` and `bandit` use generic RD people, their existing models and equipment. 1–60 HP and 1–15 movement are further subject to RD caps. Other combat stats, skills and animations come from RD. |
 | Items | Six authored slots after preset equipment. The single `herb` binding gives the Signal lamp the native healing effect. The authored use count is applied in the session. |
 | Events | English text in the native parchment window, up to 64 pages per chapter. The preview folds smart punctuation and rejects unsupported characters, controls, # and the vertical bar. No portraits or custom cutscenes yet. |
@@ -156,7 +174,7 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor fe10_editor_engine_tes
 # --ford (about two minutes): Across the ford rebuilt on a map of our own, saved, reopened and played from
 # Campaign Studio (M4.2d). With an output folder, the three saved projects and two pictures stay there.
 # --reload (about 20 s): three new maps and unit tiles in the running game, without a new process (M4.2e).
-# --edit (about 50 s): edit mode, where keys and time move nothing, then a reload that swaps two units (M4.2e).
+# --edit (about 50 s): edit mode, where keys and time move nothing, then reloads that swap, add and remove units (M4.2e).
 # --camera (about 20 s): the editor turns, moves and zooms the camera of edit mode; checks the matrices (M4.2e).
 build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-gfx/fe10_host orig/RFEE01/files
 "build/ci-gfx/editor/Campaign Studio.app/Contents/MacOS/Campaign Studio" --rd-smoke

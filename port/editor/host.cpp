@@ -10,11 +10,13 @@
 #include "fe10/vfs.hpp"
 
 #include <dolphin/gx/GXAurora.h>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 extern "C" uint8_t lbl_803CAB38[]; // GameData. See bot.cpp::cursorPos.
 extern "C" uint8_t lbl_803EC898[]; // Map
@@ -35,6 +37,11 @@ extern "C" void fn_8012D908(void);                        // map objects of side
 extern "C" int fn_801476E8(void);                         // fog texture
 extern "C" void* fn_8012FCD0(void);                       // the map camera (fn_8012F800.cpp), null without one
 extern "C" uint8_t lbl_804CB838;                          // its flags: 8 = the target does not follow the cursor
+extern "C" void fn_8011FE74(void* unit, uint32_t side);   // moves a unit to the list of a side
+extern "C" void fn_800F7410(void* unit, int reinit);      // drops its map model
+extern "C" void fn_800F6AEC(void* unit, int flags);       // makes it, with the weapon in hand
+extern "C" int fn_8010316C(void* unit, int dir, void* a, void* b, void* c); // its facing and idle animation
+namespace fe10::fe { void set_still_map(bool on); }       // fe_units.cpp
 
 namespace fe10::editor::host {
 using namespace rd;
@@ -97,41 +104,66 @@ void check_terrain() {
     std::fprintf(stderr, "fe10-editor: map %dx%d, %zu terrain tiles set\n", w, h, script.terrain.size());
 }
 
+// A preset must take its values exactly. A record of the disc is shown as the game makes it when it refuses one.
+void refuse(const Deployment& d, const char* what) {
+    if (!d.disc) fail(d.id + ": " + what);
+    std::fprintf(stderr, "fe10-editor: %s: %s\n", d.id.c_str(), what);
+}
+
+// The authored values of a unit, through the same game services as mods.
+void equip(const Deployment& d, int n) {
+    int stats[FE10_UNIT_STAT_COUNT]{};
+    double gain = 0;
+    int job = data->find(FE10_DATA_JOB, d.jid.c_str());
+    if (!job || data->set(FE10_DATA_JOB, job, "move", d.move) != FE10_OK ||
+        units->stats(n, stats) != FE10_OK || units->number(n, "gain_hp", &gain) != FE10_OK ||
+        units->set(n, "gain_hp", gain + d.hp - stats[FE10_UNIT_STAT_HP_MAX]) != FE10_OK ||
+        units->set(n, "hp", d.hp) != FE10_OK || units->stats(n, stats) != FE10_OK ||
+        stats[FE10_UNIT_STAT_HP_MAX] != d.hp || stats[FE10_UNIT_STAT_MOV] != d.move)
+        refuse(d, "the game does not take this HP or movement.");
+    // The uses belong to the last items of the inventory: a preset's own weapon comes first, without.
+    bool taken[8]{};
+    const size_t first = d.inventory.size() - d.uses.size();
+    for (size_t j = 0; j < d.uses.size(); ++j) {
+        const string& id = d.inventory[first+j];
+        const int item = data->find(FE10_DATA_ITEM, id.c_str());
+        int slot = 0;
+        for (int k = int(first)+1; k <= 7 && !slot; ++k) {
+            Fe10UnitItem held{};
+            if (!taken[k] && units->item(n, k, &held) == FE10_OK && id == held.iid) slot = k;
+        }
+        if (!item || !slot || data->set(FE10_DATA_ITEM, item, "uses", d.uses[j]) != FE10_OK ||
+            units->set_item_uses(n, slot, d.uses[j]) != FE10_OK) {
+            refuse(d, "could not set the inventory.");
+            continue;
+        }
+        taken[slot] = true;
+    }
+}
+
 // Once all placements resolve to the requested native actors, apply the
-// authored values through the same game services as mods. Never overwrite
-// them again after play begins.
-bool deploy() {
+// authored values. Never overwrite them again after play begins. In edit mode, `late` leaves out a unit of
+// the disc that the game could not place.
+bool deploy(bool late) {
     for (size_t i = 0; i < script.units.size(); ++i) {
         auto& d = script.units[i];
         int n = units->at(d.tile.x, d.tile.y);
-        if (!n) return false;
         const char* pid = nullptr;
         const char* jid = nullptr;
-        if (units->string(n, "pid", &pid) != FE10_OK || units->string(n, "jid", &jid) != FE10_OK ||
-            d.pid != pid || d.jid != jid) return false;
+        if (!n || units->string(n, "pid", &pid) != FE10_OK || units->string(n, "jid", &jid) != FE10_OK ||
+            d.pid != pid || d.jid != jid) {
+            if (!late || !d.disc) return false;
+            n = 0;
+        }
         slots[i] = n;
     }
     check_terrain();
     for (size_t i = 0; i < script.units.size(); ++i) {
-        auto& d = script.units[i];
-        int n = slots[i];
-        int stats[FE10_UNIT_STAT_COUNT]{};
-        double gain = 0;
-        int job = data->find(FE10_DATA_JOB, d.jid.c_str());
-        if (!job || data->set(FE10_DATA_JOB, job, "move", d.move) != FE10_OK ||
-            units->stats(n, stats) != FE10_OK || units->number(n, "gain_hp", &gain) != FE10_OK ||
-            units->set(n, "gain_hp", gain + d.hp - stats[FE10_UNIT_STAT_HP_MAX]) != FE10_OK ||
-            units->set(n, "hp", d.hp) != FE10_OK || units->stats(n, stats) != FE10_OK ||
-            stats[FE10_UNIT_STAT_HP_MAX] != d.hp || stats[FE10_UNIT_STAT_MOV] != d.move)
-            fail(d.id + " exceeds the HP or movement limits of its RD preset.");
-        for (size_t j = 0; j < d.uses.size(); ++j) {
-            int item = data->find(FE10_DATA_ITEM, d.inventory[j+1].c_str());
-            if (!item || data->set(FE10_DATA_ITEM, item, "uses", d.uses[j]) != FE10_OK ||
-                units->set_item_uses(n, int(j)+2, d.uses[j]) != FE10_OK)
-                fail("Could not set the inventory for " + d.id);
-        }
+        const auto& d = script.units[i];
+        if (!slots[i]) continue;
+        equip(d, slots[i]);
         std::fprintf(stderr, "fe10-editor: %s slot=%d tile=%d,%d hp=%d mov=%d\n", d.id.c_str(),
-                     n, d.tile.x, d.tile.y, d.hp, d.move);
+                     slots[i], d.tile.x, d.tile.y, d.hp, d.move);
     }
     return true;
 }
@@ -145,9 +177,74 @@ Bytes rebuild(const Plan& plan) {
     return archive;
 }
 
-// The map of the snapshot in `next` replaces the one in the game, as after a battle scene; then
-// each unit goes to its new tile. Needs the free map cursor of the player phase. The script, the
-// goal and the units' records stay those of the first snapshot.
+bool same_person(const Deployment& a, const Deployment& b) {
+    return a.id == b.id && a.pid == b.pid && a.jid == b.jid && a.player == b.player;
+}
+
+// Edit mode: the units of the plan take the place of those of `before`. One that keeps its ID, person,
+// job, side, HP, movement and items goes to its tile. Any other leaves the map, and a new one comes in as
+// reinforcements do.
+void recast(const std::vector<Deployment>& before) {
+    int now[32]{}; // the slot of each unit of the plan, 0: to come in
+    bool stays[32]{};
+    void* moving[32]{};
+    for (size_t i = 0; i < script.units.size(); ++i)
+        for (size_t j = 0; j < before.size(); ++j) {
+            const auto &d = script.units[i], &was = before[j];
+            if (!slots[j] || !same_person(d, was) || d.hp != was.hp || d.move != was.move || d.inventory != was.inventory ||
+                d.uses != was.uses) continue;
+            now[i] = slots[j];
+            stays[j] = true;
+            // Every unit is taken before any moves: two of them may swap tiles.
+            if ((d.tile.x != was.tile.x || d.tile.y != was.tile.y) && !(moving[i] = fn_8012CF28(was.tile.x, was.tile.y)))
+                fail("Cannot find " + d.id + " on the map.");
+        }
+    fe10::fe::set_still_map(true);
+    for (size_t j = 0; j < before.size(); ++j) {
+        if (stays[j] || !slots[j]) continue;
+        void* unit = fn_8012CF28(before[j].tile.x, before[j].tile.y);
+        if (!unit) fail("Cannot find " + before[j].id + " on the map.");
+        // A player unit that leaves escapes: it stays in the army, and its person could not come in
+        // again. As an enemy it goes back to the free units.
+        if (before[j].player) fn_8011FE74(unit, 1);
+        if (units->remove(slots[j]) != FE10_OK) fail("Cannot remove " + before[j].id);
+    }
+    for (size_t i = 0; i < script.units.size(); ++i)
+        if (moving[i]) fn_80126EB0(moving[i], int8_t(script.units[i].tile.x), int8_t(script.units[i].tile.y));
+    fn_80114D00(lbl_803EC898);
+    fn_8012D908();
+    fn_801476E8();
+    for (size_t i = 0; i < script.units.size(); ++i) {
+        if (now[i]) continue;
+        const auto& d = script.units[i];
+        int reason = 0;
+        if (units->spawn(d.pid.c_str(), d.jid.c_str(), d.player ? 0 : 1, d.tile.x, d.tile.y, 0, &now[i], &reason) != FE10_OK) {
+            refuse(d, ("the game cannot put it there (reason " + std::to_string(reason) + ").").c_str());
+            now[i] = 0;
+            continue;
+        }
+        for (const auto& item : d.inventory)
+            if (units->give_item(now[i], item.c_str(), -1, nullptr) != FE10_OK) refuse(d, "could not give an item.");
+        equip(d, now[i]);
+        // The model was made before the items: it has nothing in hand.
+        void* unit = fn_8012CF28(d.tile.x, d.tile.y);
+        if (!unit) fail("Cannot find " + d.id + " on the map.");
+        fn_800F7410(unit, 0);
+        fn_800F6AEC(unit, 0);
+        fn_8010316C(unit, 0x40, nullptr, nullptr, nullptr);
+        fn_8012D908();
+        std::fprintf(stderr, "fe10-editor: %s added, slot=%d tile=%d,%d\n", d.id.c_str(), now[i], d.tile.x, d.tile.y);
+    }
+    fe10::fe::set_still_map(false);
+    std::memcpy(slots, now, sizeof slots);
+    for (size_t i = 0; i < script.units.size(); ++i)
+        if (slots[i] && units->at(script.units[i].tile.x, script.units[i].tile.y) != slots[i])
+            fail(script.units[i].id + " did not reach its tile.");
+}
+
+// The map of the snapshot in `next` replaces the one in the game, as after a battle scene; then the
+// units follow. In play they only move, which needs the free map cursor of the player phase; in edit
+// mode see recast(). The script and the goal stay those of the first snapshot.
 void reload(uint32_t request) {
     const auto begin = Clock::now();
     string error;
@@ -155,10 +252,9 @@ void reload(uint32_t request) {
     if (!source) fail(error);
     Plan next;
     if (auto reason = plan(*source, 0, next); !reason.empty()) fail(reason);
-    if (next.map != script.map || next.units.size() != script.units.size()) fail("A reload keeps the map slot and the units.");
-    for (size_t i = 0; i < next.units.size(); ++i)
-        if (next.units[i].pid != script.units[i].pid || next.units[i].jid != script.units[i].jid)
-            fail("A reload keeps the units.");
+    if (next.map != script.map) fail("A reload keeps the map slot.");
+    if (!editing && !std::equal(next.units.begin(), next.units.end(), script.units.begin(), script.units.end(), same_person))
+        fail("A reload in play keeps the units.");
     if (!vfs::add_buffer("zmap/" + next.map + "/map.cmp", rebuild(next))) fail("Cannot mount the new scene.");
     const auto built = Clock::now();
     char name[0x20];
@@ -171,32 +267,20 @@ void reload(uint32_t request) {
     fn_80062454(lbl_803CAB38);
     fn_8012FF30();
     const auto loaded = Clock::now();
-    script = std::move(next);
+    const auto before = std::exchange(script, std::move(next)).units;
     check_terrain();
-    void* moved[32]{};
-    for (size_t i = 0; i < script.units.size(); ++i) {
-        const auto& d = script.units[i];
-        double x = -1, y = -1;
-        int reason = 0;
-        if (units->number(slots[i], "x", &x) != FE10_OK || units->number(slots[i], "y", &y) != FE10_OK)
-            fail("Cannot read the tile of " + d.id);
-        if (int(x) == d.tile.x && int(y) == d.tile.y) continue;
-        if (editing) {
-            // Every unit is taken before any moves: two of them may swap tiles.
-            if (!(moved[i] = fn_8012CF28(int(x), int(y)))) fail("Cannot find " + d.id + " on the map.");
-        } else if (units->move(slots[i], d.tile.x, d.tile.y, &reason) != FE10_OK)
-            fail("Cannot move " + d.id + " (reason " + std::to_string(reason) + ").");
-    }
-    if (editing) {
-        for (size_t i = 0; i < script.units.size(); ++i)
-            if (moved[i]) fn_80126EB0(moved[i], int8_t(script.units[i].tile.x), int8_t(script.units[i].tile.y));
-        fn_80114D00(lbl_803EC898);
-        fn_8012D908();
-        fn_801476E8();
-        for (size_t i = 0; i < script.units.size(); ++i)
-            if (units->at(script.units[i].tile.x, script.units[i].tile.y) != slots[i])
-                fail(script.units[i].id + " did not reach its tile.");
-    }
+    if (editing) recast(before);
+    else
+        for (size_t i = 0; i < script.units.size(); ++i) {
+            const auto& d = script.units[i];
+            double x = -1, y = -1;
+            int reason = 0;
+            if (units->number(slots[i], "x", &x) != FE10_OK || units->number(slots[i], "y", &y) != FE10_OK)
+                fail("Cannot read the tile of " + d.id);
+            if (int(x) != d.tile.x || int(y) != d.tile.y)
+                if (units->move(slots[i], d.tile.x, d.tile.y, &reason) != FE10_OK)
+                    fail("Cannot move " + d.id + " (reason " + std::to_string(reason) + ").");
+        }
     const auto us = [](auto d) { return uint32_t(std::chrono::duration_cast<std::chrono::microseconds>(d).count()); };
     mailbox->build_us = us(built - begin);
     mailbox->load_us = us(loaded - built);
@@ -389,7 +473,7 @@ void frame(int number, bool drawn) {
         fe10_os_set_fast(0);
     }
     if (!deployed) {
-        deployed = deploy();
+        deployed = deploy(editing && number - started > 300);
         if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&

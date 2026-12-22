@@ -1,6 +1,6 @@
 # Phase 4 handoff: step 4, the map editor
 
-State on 2026-12-21 after M4.2e steps 1 to 4 (reload, edit mode, free camera, picking); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+State on 2026-12-21 after M4.2e steps 1 to 5 (reload, edit mode, free camera, picking, pointer tools); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
 flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
@@ -39,6 +39,16 @@ The user tried the gestures by hand the same day: they work, and the speeds feel
 **M4.2e step 4, picking, done** (2026-12-21): each frame carries the ground's corner heights; `rd::pick` (`port/editor/pick.hpp`)
 gives the tile and point under the pointer. The game's heights match `mapdata.py`, and the Scene view outlines the tile (`--pick`).
 [Record](EDITOR_PLAN.md#picking-m42e-step-4-macos-arm64-rfee01-rev-0-2026-12-21).
+**M4.2e step 5, pointer tools, done in Campaign Studio** (2026-12-21): the six tools act on the Scene picture, with the
+grid's commands and undo. Units and scenery are clicked on their model (a box). Checked by the UI test, not yet by hand.
+[Record](EDITOR_PLAN.md#pointer-tools-m42e-step-5-macos-arm64-2026-12-21).
+**Live add and removal of units, done in edit mode** (2026-12-21, asked by the user): placing, removing or changing a unit
+no longer starts a new session (`recast` in `port/editor/host.cpp`). The game's engine stays: the user dropped the idea of an
+own renderer. [Record](EDITOR_PLAN.md#live-add-of-units-macos-arm64-rfee01-rev-0-2026-12-21).
+
+**Units of the disc, done in Campaign Studio** (2026-12-22, asked by the user): a panel beside **Scene** to drag persons and
+classes onto the map, and a window for the selected unit. Units first; items, scenery and terrain may get the same panel
+later. [Record](EDITOR_PLAN.md#units-of-the-disc-in-the-scene-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session (from 2026-12-21)
 
@@ -46,19 +56,21 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **M4.2e step 5, pointer tools:** Select, Paint, Place, Goal, Height and Scenery act on the tile from `rd::pick`, with
-   the commands and undo history of the grid (`studio_map.cpp`, `edit_tile`). Left clicks on the Scene image are still
-   free; right and middle drags steer the camera. Overlays: hovered tile (done), selection, footprint, brush, rotation.
-   Picking finds the ground under scenery, not the model: decide with the user whether a house is picked by its footprint.
-2. **To try by hand** (`open "build/ci-gfx/editor/Campaign Studio.app"`); ask for the result if it is not recorded here:
-   - In **Scene**, the tile under the pointer is outlined in gold, and the header reads its tile and height. Check a
-     hill, a cliff and the ford, and that the margin of a flat map shows nothing.
-   - On **Layout**, move a unit or paint the ford, go back to **Scene**: the change is there without **Starting**,
-     and the camera has not jumped back. The user could not see a ford edit on 2026-12-21; to try again.
-   - Another chapter starts a new session with the game's camera; **F5** still plays the chapter.
-   Record what was seen in [EDITOR_PLAN.md](EDITOR_PLAN.md#picking-m42e-step-4-macos-arm64-rfee01-rev-0-2026-12-21).
+1. **To try by hand** (`open "build/ci-gfx/editor/Campaign Studio.app"`); ask for the result if it is not recorded here.
+   In **Scene**:
+   - The tile under the pointer is outlined in gold and the header reads its tile and height. Check a hill, a cliff
+     and the ford, and that the margin of a flat map shows nothing.
+   - Move the ford, a unit and a house with the mouse only; undo one step; save, reopen, play with **F5**; **Layout**
+     shows the same state. This is the pass condition of M4.2e. The camera must not jump back.
+   - Scenery and goal changes show in the scene (not yet checked on the real host). The turn handle is easy to hit.
+   - Another chapter starts a new session with the game's camera.
+   Record what was seen in [EDITOR_PLAN.md](EDITOR_PLAN.md#pointer-tools-m42e-step-5-macos-arm64-2026-12-21).
+2. **Live add by hand:** in **Scene**, place an enemy, remove one, give a unit an item, undo. The picture must change at
+   once, with the weapon in the unit's hand. Then **F5**: the names on the HUD must be right.
+   Also drag a character and a class from the right panel, open a unit's window, change its class and weapon, **F5**.
+   Then **M4.2e step 6**, the grid as secondary view (both views already edit the same document).
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
-   memory over many reloads.
+   memory over long sessions (400 reloads with units in and out pass).
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
    ROADMAP.md and PHASE4_NEXT.md.
 
@@ -102,7 +114,7 @@ python -X utf8 -I tools/formats/mapdata.py orig/RFEE01/files/zmap/bmap0101
 
 Reference on 2026-12-19, Windows x64, Rev 1: 11 of 11 suites, both engine tests pass, `ppcheck` with no edited file.
 
-On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s, `--edit` about 50 s, `--camera` about 20 s, `--pick` about 10 s.
+On macOS the engine test is `build/ci-gfx/editor/fe10_editor_engine_tests`; `--reload` takes about 20 s, `--edit` about 70 s, `--camera` about 20 s, `--pick` about 10 s.
 With `--flat`, `--hills`, `--chase` or `--props` before the sample, the engine test plays the generated maps instead (about a minute each, they can run at the same time). An output folder as the last argument
 receives the rebuilt archives, and with `--flat` pictures of the game. Keep it outside the repository: it holds
 disc data. The two engine tests can run at the same time.
@@ -174,6 +186,10 @@ A format 1 preview keeps the map path `bmap0101`: the prologue's `ChapterData` r
 - **Edit mode** (`compile(plan, true)`): the opening ends in `yield` and a jump back. The host starts the session on the map
   model, not on turn 1, passes no key, and moves units with `fn_80126EB0` and the map refresh, not `fe10.units.move`
   (that needs the free cursor of the player phase).
+- **Units in edit mode:** `spawn`, `remove` and `give_item` refuse without the free cursor; `set_still_map` lifts that rule
+  around the editor's calls. A removed player unit stays in the army, so move it to side 1 first (`fn_8011FE74`).
+  `spawn` makes the model before the items: drop it and make it again (`fn_800F7410`, `fn_800F6AEC`). `fn_800F74D0` is
+  not enough, it keeps the model when only the weapon changed.
 
 - **Bot scripts:** hurting a unit makes the game offer its lesson about items. Answer it with `tutno 1`.
 - A new usable item has no effect until `<IID>_UFX` is registered: `campaign_host.cpp` does it each frame until the game knows the name of `base`.

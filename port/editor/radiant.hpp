@@ -98,6 +98,7 @@ struct Deployment {
     int hp, move;
     std::vector<string> inventory;
     std::vector<int> uses; // excludes the preset's equipped slot
+    bool disc = false;     // a record of the disc as it is: no name override, all items listed
 };
 
 struct Paint {

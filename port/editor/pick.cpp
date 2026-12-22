@@ -1,5 +1,6 @@
 #include "pick.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -50,10 +51,11 @@ bool on_picture(const Frame& f, const float p[3], float& u, float& v) {
     return true;
 }
 
+namespace {
 // The pointer is the line where clip x = ndc x * w and clip y = ndc y * w: two planes in world space.
 // It starts at the camera and looks away from it, for a perspective or an orthographic projection.
-std::optional<Hit> pick(const Frame& f, float u, float v) {
-    if (u < 0 || u > 1 || v < 0 || v > 1 || f.map_width <= 0 || f.map_height <= 0) return std::nullopt;
+bool ray(const Frame& f, float u, float v, Vec& from, Vec& dir) {
+    if (u < 0 || u > 1 || v < 0 || v > 1 || f.map_width <= 0 || f.map_height <= 0) return false;
     const float ndc[2] = {2*u - 1, 1 - 2*v};
     Vec n[2], w;
     float h[2], hw;
@@ -63,9 +65,9 @@ std::optional<Hit> pick(const Frame& f, float u, float v) {
         for (int k = 0; k < 3; ++k) n[i][k] -= ndc[i]*w[k];
         h[i] = -(h[i] - ndc[i]*hw); // n . p = h
     }
-    Vec dir = cross(n[0], n[1]);
+    dir = cross(n[0], n[1]);
     const float a = dot(n[0], n[0]), b = dot(n[0], n[1]), c = dot(n[1], n[1]), det = a*c - b*b;
-    if (dot(dir, dir) < 1e-12f || std::fabs(det) < 1e-12f) return std::nullopt;
+    if (dot(dir, dir) < 1e-12f || std::fabs(det) < 1e-12f) return false;
     const float s = (h[0]*c - h[1]*b)/det, t = (h[1]*a - h[0]*b)/det;
     Vec on{};
     for (int k = 0; k < 3; ++k) on[k] = s*n[0][k] + t*n[1][k];
@@ -78,9 +80,34 @@ std::optional<Hit> pick(const Frame& f, float u, float v) {
     if (dot(dir, back) > 0)
         for (auto& d : dir) d = -d;
     const float along = dot(sub(camera, on), dir)/dot(dir, dir);
-    Vec from{};
     for (int k = 0; k < 3; ++k) from[k] = on[k] + along*dir[k];
+    return true;
+}
 
+Hit at(const Vec& from, const Vec& dir, float d, int x, int y, int box = -1) {
+    return {x, y, {from[0] + d*dir[0], from[1] + d*dir[1], from[2] + d*dir[2]}, box};
+}
+
+// The distance at which the line enters the box, or a negative number.
+float hit_box(const Vec& from, const Vec& dir, const Box& box) {
+    float enter = 0, leave = INFINITY;
+    for (int k = 0; k < 3; ++k) {
+        if (std::fabs(dir[k]) < 1e-9f) {
+            if (from[k] < box.low[k] || from[k] > box.high[k]) return -1;
+            continue;
+        }
+        float a = (box.low[k] - from[k])/dir[k], b = (box.high[k] - from[k])/dir[k];
+        if (a > b) std::swap(a, b);
+        enter = std::max(enter, a);
+        leave = std::min(leave, b);
+    }
+    return enter <= leave ? enter : -1;
+}
+} // namespace
+
+std::optional<Hit> pick(const Frame& f, float u, float v, const std::vector<Box>& boxes) {
+    Vec from{}, dir{};
+    if (!ray(f, u, v, from, dir)) return std::nullopt;
     std::optional<Hit> best;
     float nearest = INFINITY;
     for (int y = 0; y < f.map_height; ++y)
@@ -90,9 +117,37 @@ std::optional<Hit> pick(const Frame& f, float u, float v) {
             for (float d : {hit_triangle(from, dir, p[0], p[1], p[3]), hit_triangle(from, dir, p[0], p[3], p[2])}) {
                 if (d <= 0 || d >= nearest) continue;
                 nearest = d;
-                best = Hit{x, y, {from[0] + d*dir[0], from[1] + d*dir[1], from[2] + d*dir[2]}};
+                best = at(from, dir, d, x, y);
             }
         }
+    for (int i = 0; i < int(boxes.size()); ++i) {
+        const float d = hit_box(from, dir, boxes[i]);
+        if (d <= 0 || d >= nearest) continue;
+        nearest = d;
+        best = at(from, dir, d, 0, 0, i);
+        best->x = int(std::floor(best->point[0]));
+        best->y = int(std::floor(best->point[1]));
+    }
     return best;
+}
+
+Box stand(const Frame& f, int x, int y, int across, int down, float height, float inset) {
+    float base = -INFINITY; // z grows downwards: the lowest corner has the largest
+    for (int ty = std::max(0, y); ty < std::min(f.map_height, y + down); ++ty)
+        for (int tx = std::max(0, x); tx < std::min(f.map_width, x + across); ++tx)
+            for (float corner : f.ground[tx + 64*ty]) base = std::max(base, corner);
+    if (!std::isfinite(base)) base = 0;
+    return {{x + inset, y + inset, base - height}, {x + across - inset, y + down - inset, base}};
+}
+
+std::optional<Hit> pick_level(const Frame& f, float u, float v, float z) {
+    Vec from{}, dir{};
+    if (!ray(f, u, v, from, dir) || std::fabs(dir[2]) < 1e-9f) return std::nullopt;
+    const float d = (z - from[2])/dir[2];
+    if (d <= 0) return std::nullopt;
+    auto hit = at(from, dir, d, 0, 0);
+    hit.x = int(std::floor(hit.point[0]));
+    hit.y = int(std::floor(hit.point[1]));
+    return hit;
 }
 } // namespace fe10::editor::rd

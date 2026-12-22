@@ -98,23 +98,37 @@ string snapshot(const Project& p, int index, bool play, Project& out) {
     return check(out, layout);
 }
 
-// What the host reloads: the map's content and the units' tiles. The rest must be equal.
-bool reloadable(const Project& was, const Project& next, const rd::Plan& next_layout) {
+// What the host reloads: the map's content and the units' tiles, and in edit mode the units
+// themselves. The rest must be equal.
+bool reloadable(const Project& was, const Project& next, const rd::Plan& next_layout, bool edit) {
     rd::Plan layout;
     if (!rd::plan(was, 0, layout).empty() || layout.map != next_layout.map || layout.width != next_layout.width ||
         layout.height != next_layout.height) return false;
     const auto& w = was.chapters[0];
     auto rest = next;
+    auto kept = was;
+    // A record of the disc carries no text of its own: in edit mode, placing one adds it to the database
+    // and the host makes the unit again.
+    if (edit)
+        for (auto* project : {&rest, &kept}) {
+            auto drop = [](auto& list) {
+                list.erase(std::remove_if(list.begin(), list.end(), [](auto& r) { return !r.base.empty(); }), list.end());
+            };
+            drop(project->classes);
+            drop(project->characters);
+            drop(project->items);
+        }
     auto& c = rest.chapters[0];
-    if (c.units.size() != w.units.size()) return false;
-    for (size_t i = 0; i < c.units.size(); ++i) c.units[i].position = w.units[i].position;
-    rest.terrain = was.terrain;
+    if (edit) c.units = w.units;
+    else if (c.units.size() != w.units.size()) return false;
+    else for (size_t i = 0; i < c.units.size(); ++i) c.units[i].position = w.units[i].position;
+    rest.terrain = kept.terrain;
     c.map = w.map;
     c.heights = w.heights;
     c.props = w.props;
     c.reach = w.reach;
     c.radiant = w.radiant;
-    return encode(rest) == encode(was);
+    return encode(rest) == encode(kept);
 }
 
 bool write(const Project& p, const fs::path& folder) {
@@ -219,7 +233,7 @@ bool Session::reload(const Project& p, int index) {
         refused = std::move(encoded);
         return true;
     }
-    if (!reloadable(running, next, layout)) return false;
+    if (!reloadable(running, next, layout, box->edit != 0)) return false;
     if (!write(next, temporary / "next")) {
         fail("Cannot write the RD preview snapshot.");
         return true;

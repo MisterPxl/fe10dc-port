@@ -24,6 +24,7 @@ struct Preview {
     uint64_t image = 0;
     unsigned boot = 0;
     string error, disc;
+    fs::path files; // the extract of the chosen disc, empty without one
     bool running() const { return state == Live || state == Booting; }
 };
 } // namespace fe10::editor

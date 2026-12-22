@@ -2,6 +2,8 @@
 
 #include "art.hpp"
 #include "preview.hpp"
+#include "pick.hpp"
+#include "build.hpp"
 
 namespace fe10::editor {
 enum class Picker { None, Open, SaveAs, Disc };
@@ -13,6 +15,7 @@ public:
     Studio(fs::path example, Preview& game);
     static void configure(float density);
     void draw();
+    void use(rd::Catalog units) { catalog = std::move(units); } // for a run without a disc
     void choose(const string& model) { piece.model = model; } // the scenery to place
     void open(fs::path path);
     void close();
@@ -54,20 +57,28 @@ private:
     bool grid = true;
     bool reveal = false;
     rd::Camera view{}, home{}; // edit mode: the camera asked of the game, and the one it started with
-    bool steered = false;
+    bool steered = false, reframe = false;
+    decltype(rd::Frame::ground) pressed{}; // the ground of the scene when the left button went down
+    struct Grab { rd::Hit hit; Tile tile; }; // a model held by the pointer: where, and its tile then
+    std::optional<Grab> grab;
+    rd::Catalog catalog; // the characters, classes and items of the disc
+    fs::path catalog_from;
+    string catalog_error, unit_search, item_search;
+    std::optional<std::pair<string,Tile>> dropped; // a unit let go over the scene, placed after it is drawn
+    bool inspecting = false;                       // the window of the selected unit
 
     void request(Action action);
     void apply();
     void save(bool copy);
     void fail(string why);
     void tell(string what);
-    void select_chapter(int index);
+    void select_chapter(int index, bool keep_session = false);
     void history(bool redo);
     void toggle_test();
     void next_test();
     void scene();
     void scene_controls();
-    void steer(ImVec2 origin, ImVec2 size);
+    void steer(ImVec2 size);
     void point_at(ImVec2 origin, ImVec2 size, ImVec2 readout);
     void game_keys();
     void sync_scene();
@@ -83,9 +94,19 @@ private:
     void toolbar(float w);
     void canvas();
     void edit_tile(const Chapter& c, Tile tile, bool down);
+    // One pointer, two views: the grid and the scene both go through these.
+    void press(const Chapter& c, Tile tile, bool active);
+    void take(const Chapter& c, Tile tile);
+    void release(const Chapter& c);
+    std::optional<Prop> ghost(const Chapter& c) const;
+    void turn_prop(int index);
     void map_properties();
     void chapter_properties();
     void unit_properties(int index);
+    const rd::Catalog& disc_units();
+    void unit_palette();
+    void unit_window();
+    bool commit(Project next); // one undo step, refused if it would stop a scene that works
     void scenery_properties();
     void event_list();
     void event_properties();

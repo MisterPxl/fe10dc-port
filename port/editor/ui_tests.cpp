@@ -1,8 +1,11 @@
 // Exercise our actual ImGui widgets. No SDL window, clipboard, GPU or game.
 #include "studio.hpp"
+#include <imgui_internal.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 
 using namespace fe10::editor;
 using namespace ImGui;
@@ -26,7 +29,7 @@ static int run() {
         int chapter = -1, launches = 0, reloads = 0;
         uint32_t buttons = 0;
         bool playing = false, editing = false;
-        void start(const Project&, int index, bool run) override {
+        void start(const Project& p, int index, bool run) override {
             ++launches;
             chapter = index;
             playing = run;
@@ -37,15 +40,35 @@ static int run() {
             frame.width = 1280;
             frame.height = 733;
             frame.camera = {{7.5f,6.5f,-1},0,40,16};
-            frame.projection[1][1] = 2;
             image = 1;
+            shape(p,index);
+        }
+        // Straight above the chapter, tile (2,1) in the middle, 8 tiles across. It leans enough for a
+        // height to move the ground on the picture, as under the game's camera.
+        void shape(const Project& p, int index) {
+            const auto& c = p.chapters[index];
+            if (!c.radiant) return;
+            const Tile at = c.radiant->origin;
+            frame.map_width = frame.map_height = 32;
+            const float view[3][4] = {{1,0,0,-(at.x+2.5f)},{0,-1,0,at.y+1.5f},{0,0,-1,-10}};
+            std::memcpy(frame.view,view,sizeof view);
+            const float across = 2.f/8, down = across*1280/733;
+            const float projection[4][4] = {{across,0,0,0},{0,down,down,9*down},{0,0,1,0},{0,0,0,1}};
+            std::memcpy(frame.projection,projection,sizeof projection);
+            for (int y = 0; y < 32; ++y)
+                for (int x = 0; x < 32; ++x)
+                    for (int i = 0; i < 4; ++i) {
+                        const Tile t{x-at.x,y-at.y};
+                        frame.ground[x+64*y][i] = inside(c,t) ? -height_at(c,t.x+i%2,t.y+i/2)/10.f : -1.f;
+                    }
         }
         void edit(const Project& p, int index) override {
             start(p,index,false);
             editing = true;
         }
-        bool reload(const Project&, int index) override {
+        bool reload(const Project& p, int index) override {
             ++reloads;
+            shape(p,index);
             return editing && index == chapter; // another chapter needs a new session
         }
         void look(const rd::Camera& c) override { frame.camera = c; }
@@ -99,6 +122,85 @@ static int run() {
     CHECK(seen.target[0] > 7.5f && seen.target[2] == -1 && std::abs(seen.yaw-12) < 1e-3f);
     io.AddMouseWheelEvent(0,1); frame();
     CHECK(std::abs(seen.distance-14.4f) < 1e-3f && capture.launches == 1);
+    // The tools act on the picture as on the grid. A tile is 86.4 pixels wide.
+    auto tile = [](int x, int y) { return ImVec2(607.5f+(x-2)*86.375f,443.5f+(y-1)*86.375f); };
+    auto stroke = [&](Tile from, Tile to) {
+        move(tile(from.x,from.y).x,tile(from.x,from.y).y);
+        io.AddMouseButtonEvent(0,true); frame();
+        move(tile(to.x,to.y).x,tile(to.x,to.y).y);
+        frame(); frame();
+        io.AddMouseButtonEvent(0,false); frame();
+    };
+    auto pick_up = [&](Tile at) {
+        move(tile(at.x,at.y).x,tile(at.x,at.y).y);
+        io.AddMouseButtonEvent(1,true); frame();
+        io.AddMouseButtonEvent(1,false); frame();
+    };
+    auto undo = [&] { click(908,32); return encode(p) == original && capture.launches == 1; };
+    key(ImGuiKey_2); // Paint
+    stroke({1,1},{3,1});
+    for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    CHECK(undo());
+    pick_up({2,0}); // a right click that does not drag takes the terrain
+    stroke({0,0},{0,0});
+    CHECK(p.chapters[0].map[0][0] == "ford" && std::abs(seen.yaw-12) < 1e-3f);
+    CHECK(undo());
+    pick_up({0,0});
+    key(ImGuiKey_1); // Select: drag a unit
+    stroke({0,1},{1,1});
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    key(ImGuiKey_3); // Place
+    stroke({1,1},{1,1});
+    CHECK(p.chapters[0].units.size() == 3 && doc.problem.empty());
+    CHECK(undo());
+    key(ImGuiKey_4); // Goal
+    stroke({1,1},{1,1});
+    CHECK(same(p.chapters[0].reach->target,{1,1}));
+    CHECK(undo());
+    key(ImGuiKey_5); // Height: the lowered ground must not slide the next tile under a still pointer
+    stroke({2,1},{2,1});
+    int changed = 0;
+    for (auto& row : p.chapters[0].heights) changed += int(std::count_if(row.begin(),row.end(),[](int h) { return h != 10; }));
+    CHECK(changed == 4 && p.chapters[0].heights[1][2] == 5 && p.chapters[0].heights[2][3] == 5);
+    CHECK(undo());
+    key(ImGuiKey_6); // Scenery: place, turn with the handle, drag
+    studio.choose("fence-long");
+    stroke({1,0},{1,0});
+    CHECK(p.chapters[0].props.size() == 1 && p.chapters[0].props[0].turn == 0);
+    click((tile(1,0).x+tile(2,0).x)*.5f,tile(1,0).y-43.19f-.45f*86.375f-18); // above the fence
+    CHECK(p.chapters[0].props.size() == 1 && p.chapters[0].props[0].turn == 1);
+    stroke({1,0},{2,0});
+    CHECK(same(p.chapters[0].props[0].position,{2,0}) && doc.problem.empty());
+    click(908,32); click(908,32);
+    CHECK(undo());
+    key(ImGuiKey_1);
+    studio.choose("house"); // as the grid checks below expect
+    // A model is taken where it is seen: a unit by the body, a tree by the crown, a tile above its own.
+    auto above = [&](int x, int y) { return ImVec2(tile(x,y).x,tile(x,y).y-86.375f); };
+    auto drag_model = [&](ImVec2 from, ImVec2 to) {
+        move(from.x,from.y);
+        io.AddMouseButtonEvent(0,true); frame();
+        move(to.x,to.y); frame();
+        io.AddMouseButtonEvent(0,false); frame();
+    };
+    drag_model(above(0,1),above(1,1));
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    key(ImGuiKey_6);
+    studio.choose("tree");
+    stroke({1,1},{1,1});
+    key(ImGuiKey_1); // Select takes scenery by its model too
+    drag_model(above(1,1),above(2,1));
+    CHECK(p.chapters[0].props.size() == 1 && same(p.chapters[0].props[0].position,{2,1}));
+    click(908,32);
+    CHECK(undo());
+    studio.choose("house");
+    key(ImGuiKey_1);
+    // A new session of the same chapter takes the designer's camera.
+    capture.state = Preview::Idle;
+    frame(); frame();
+    CHECK(capture.launches == 2 && std::abs(seen.yaw-12) < 1e-3f && std::abs(seen.distance-14.4f) < 1e-3f);
     click(780,104); // Layout
     // At 1280x800 the 5x3 grid is centered on (613,452).
     click(402,165); // Paint with bank
@@ -108,7 +210,7 @@ static int run() {
     io.AddMouseButtonEvent(0,false); frame();
     CHECK(doc.dirty() && doc.problem.empty());
     for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
-    CHECK(capture.launches == 1 && capture.reloads > 0 && capture.state == Preview::Live); // the edit session stays up
+    CHECK(capture.launches == 2 && capture.reloads > 0 && capture.state == Preview::Live); // the edit session stays up
     click(908,32);
     CHECK(encode(p) == original && !doc.dirty());
     click(951,32);
@@ -225,6 +327,48 @@ static int run() {
     for (auto k : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_F5,ImGuiKey_Escape}) key(k);
     studio.close();
     CHECK(studio.exiting);
+
+    // The panel of units: drag one of the disc onto the scene, then its window. A hand-made catalogue.
+    io.DisplaySize = {1280,800};
+    Capture placed;
+    Studio desk(".",placed);
+    rd::Catalog catalog;
+    catalog.jobs = {{"JID_BLADE","Myrmidon","IID_BRONZESWORD",6,18,30}};
+    catalog.people = {{"PID_EDDIE","Edward","JID_BLADE",2,false,true},{"PID_NOBODY","Myrmidon","JID_BLADE",0,true}};
+    catalog.gear = {{"IID_BRONZESWORD","Bronze Sword","sword","E",50,7}};
+    desk.use(catalog);
+    auto show = [&] { NewFrame(); desk.draw(); Render(); };
+    auto at = [&](ImVec2 where) { io.AddMousePosEvent(where.x,where.y); show(); };
+    auto button_down = [&](bool down) { io.AddMouseButtonEvent(0,down); show(); show(); };
+    auto carry = [&](ImVec2 from, ImVec2 to) {
+        at(from); button_down(true);
+        at({from.x-30,from.y}); at(to); show();
+        button_down(false); show();
+    };
+    auto shown = [&] {
+        const auto* window = FindWindowByName("Unit##window");
+        return window && window->Active;
+    };
+    show(); show(); show();
+    // A drop replaces the project: read it again each time.
+    auto units = [&]() -> const auto& { return desk.document().project.chapters[0].units; };
+    const auto before = encode(desk.document().project);
+    const ImVec2 first_row{1050,304};
+    carry(first_row,tile(2,1)); // the Characters tab
+    CHECK(units().size() == 3 && units()[2].character == "pid_eddie" && units()[2].side == "enemy");
+    CHECK(units()[2].items == std::vector<string>{"iid_bronzesword"} && desk.document().problem.empty());
+    CHECK(!shown()); // placing several units in a row stays easy
+    at(tile(2,1)); button_down(true); button_down(false);
+    CHECK(shown());
+    const auto* window = FindWindowByName("Unit##window");
+    at({window->Pos.x+window->Size.x-14,window->Pos.y+12}); button_down(true); button_down(false);
+    CHECK(!shown());
+    at({908,32}); button_down(true); button_down(false); // Undo
+    CHECK(encode(desk.document().project) == before); // one drop is one step
+    at({1118,259}); button_down(true); button_down(false); // Classes
+    carry(first_row,tile(0,1)); // onto the player: same unit and side, another class
+    CHECK(units().size() == 2 && units()[0].id == "courier" && units()[0].side == "player");
+    CHECK(units()[0].character == "jid_blade_1" && desk.document().problem.empty());
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;
 }

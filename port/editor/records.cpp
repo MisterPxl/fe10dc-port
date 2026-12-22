@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 #include <set>
+#include <tuple>
 
 namespace fe10::editor::rd {
 namespace {
@@ -119,6 +120,113 @@ public:
 };
 int8_t s8(uint8_t v) { return int8_t(v); }
 } // namespace
+
+namespace {
+template<class T>
+const T* by_id(const std::vector<T>& list, const string& id) {
+    for (auto& entry : list) if (entry.id == id) return &entry;
+    return nullptr;
+}
+// An ID a project may name: the prefix, then capitals, digits, _ and /.
+bool portable(const string& id, const char* prefix) {
+    return id.size() > 4 && id.size() <= 64 && id.rfind(prefix, 0) == 0 &&
+           id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/") == string::npos;
+}
+// The game's own name, or the ID without its prefix when the disc has no plain text for it.
+string shown(const Messages& names, const string& label, const string& id) {
+    auto found = names.find(label);
+    if (found != names.end() && !found->second.empty() &&
+        std::all_of(found->second.begin(), found->second.end(), [](char c) { return c >= 32 && c < 127; }))
+        return found->second;
+    return id.substr(4);
+}
+// The weapon to give a unit of a class when nothing says otherwise: the cheapest of the lowest rank of
+// its best type. A staff only for a class with nothing to attack with. Nothing for a class with a natural
+// weapon: the game arms its units itself.
+string basic_weapon(const string& natural, const string& ranks, const std::vector<Catalog::Gear>& gear) {
+    if (!natural.empty()) return {};
+    // The weapon types of a rank string, in the game's order.
+    static const char* const types[12] = {"sword", "lance", "axe", "bow", "knife", "blow",
+                                          "flame", "thunder", "wind", "light", "dark", "rod"};
+    const string order = "EDCBAS";
+    size_t best = 0;
+    int type = -1;
+    for (size_t i = 0; i < std::min<size_t>(ranks.size(), 12); ++i) {
+        const auto rank = order.find(ranks[i]);
+        if (rank == string::npos || (i == 11 && type >= 0)) continue;
+        if (rank + 1 > best) best = rank + 1, type = int(i);
+    }
+    if (type < 0) return {};
+    for (const char* rank : {"E", "D", "C"}) { // no dark tome is below C
+        const Catalog::Gear* cheapest = nullptr;
+        for (auto& g : gear)
+            if (g.type == types[type] && g.rank == rank && g.price > 0 && (!cheapest || g.price < cheapest->price))
+                cheapest = &g;
+        if (cheapest) return cheapest->id;
+    }
+    return {};
+}
+} // namespace
+
+const Catalog::Job* Catalog::job(const string& id) const { return by_id(jobs, id); }
+const Catalog::Person* Catalog::person(const string& id) const { return by_id(people, id); }
+const Catalog::Gear* Catalog::item(const string& id) const { return by_id(gear, id); }
+
+string read_catalog(const Disc& disc, Catalog& out) {
+    Bytes packed, plain_data, text;
+    Image image, messages_image;
+    if (!disc("FE10Data.cms", packed) || !lz10_read(packed, plain_data) || !image.read(plain_data))
+        return "Cannot read FE10Data.cms on your disc.";
+    if (!disc("Mess/e_common.m", text) || !messages_image.read(text))
+        return "Cannot read the names of your disc.";
+    Messages names;
+    for (auto& label : messages_image.labels) {
+        const auto from = messages_image.data.begin() + label.offset;
+        names[label.name] = string(from, std::find(from, messages_image.data.end(), uint8_t(0)));
+    }
+    const Data data(image);
+    uint32_t begin = 0, end = 0;
+    const auto people = data.walk(persons, begin, end), classes = data.walk(jobs, begin, end),
+               things = data.walk(items, begin, end);
+    if (!people || !classes || !things) return "FE10Data.cms has an unknown layout.";
+
+    Catalog c;
+    for (auto& [id, where] : *things) {
+        const uint32_t at = where.first;
+        if (!portable(id, "IID_")) continue;
+        c.gear.push_back({id, shown(names, data.text(at + 4), id), data.text(at + 0x0c), data.text(at + 0x14),
+                          image.data[at + 0x2c], int(image.data[at + 0x26] << 8 | image.data[at + 0x27])});
+    }
+    for (auto& [id, where] : *classes) {
+        const auto [at, size] = where;
+        if (!portable(id, "JID_")) continue;
+        const uint32_t stats = at + size - 0x20; // caps, then bases
+        auto natural = data.text(at + 0x1c);
+        c.jobs.push_back({id, shown(names, data.text(at + 4), id),
+                          basic_weapon(natural, data.text(at + 0x24), c.gear), image.data[at + 0x35],
+                          s8(image.data[stats + 8]), image.data[stats], !natural.empty()});
+    }
+    std::map<string, int> faces; // a face many persons wear is that of an army
+    for (auto& [id, where] : *people) ++faces[data.text(where.first + 0x10)];
+    for (auto& [id, where] : *people) {
+        const uint32_t at = where.first;
+        if (!portable(id, "PID_")) continue;
+        const uint32_t tail = at + 0x20 + 4*image.data[at] + 20; // past the skills and battle models
+        const auto job = data.text(at + 0x14);
+        if (!c.job(job)) continue;
+        c.people.push_back({id, shown(names, data.text(at + 8), id), job, s8(image.data[tail + 9]),
+                            image.data[tail + 1] == 0xff,
+                            image.data[tail + 1] != 0xff && data.text(at + 8) == "M" + id && faces[data.text(at + 0x10)] < 10});
+    }
+    auto order = [](auto& list) {
+        std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return std::tie(a.name, a.id) < std::tie(b.name, b.id); });
+    };
+    order(c.jobs);
+    order(c.people);
+    order(c.gear);
+    out = std::move(c);
+    return {};
+}
 
 std::vector<Slot> chapter_slots(const Image& image) {
     Image copy = image;

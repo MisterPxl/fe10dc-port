@@ -3,6 +3,7 @@
 #include "pick.hpp"
 
 #include <cmath>
+#include <cstring>
 
 namespace fe10::editor {
 using namespace ui;
@@ -18,25 +19,30 @@ void Studio::sync_scene() {
     if (preview.state == Preview::Idle && requested == Picker::None) {
         if (test) preview.start(doc.project,doc.chapter,true);
         else preview.edit(doc.project,doc.chapter);
+        reframe = true; // a new session starts from the game's camera
     } else if (!test && preview.state == Preview::Live && !preview.reload(doc.project,doc.chapter))
         preview.stop();
-    if (preview.state != Preview::Live) steered = false; // a new session starts from the game's camera
+    // Give a new session the designer's view again.
+    if (reframe && !test && preview.state == Preview::Live) {
+        reframe = false;
+        if (steered) {
+            home = preview.frame.camera;
+            preview.look(view);
+        }
+    }
     if (!test || requested != Picker::None || dialog != Dialog::None || GetIO().AppFocusLost)
         held = taps = 0;
     preview.input(held,taps);
 }
 
 // Right drag turns the view about its target, middle drag moves the target along the ground, the wheel
-// zooms. The world grabbed follows the pointer. Left clicks stay free for the tools.
-void Studio::steer(ImVec2 origin, ImVec2 size) {
+// zooms. The world grabbed follows the pointer. The left button, and a right click that does not
+// drag, belong to the tools. Reads the button of the picture, the last item.
+void Studio::steer(ImVec2 size) {
     const auto& f = preview.frame;
     if (f.camera.distance <= 0) return;
-    const auto back = GetCursorScreenPos();
-    SetCursorScreenPos(origin);
-    InvisibleButton("view",size,ImGuiButtonFlags_MouseButtonRight|ImGuiButtonFlags_MouseButtonMiddle);
-    SetCursorScreenPos(back);
     const auto& io = GetIO();
-    const bool orbit = IsItemActive() && IsMouseDown(ImGuiMouseButton_Right);
+    const bool orbit = IsItemActive() && IsMouseDragging(ImGuiMouseButton_Right);
     const bool move = IsItemActive() && IsMouseDown(ImGuiMouseButton_Middle);
     const float wheel = IsItemHovered() ? io.MouseWheel : 0.f;
     const ImVec2 delta = io.MouseDelta;
@@ -64,27 +70,211 @@ void Studio::steer(ImVec2 origin, ImVec2 size) {
     preview.look(view);
 }
 
-// The tile under the pointer, outlined on the ground, with its place in the chapter and the height there in
-// tenths of a tile, as the Height tool counts.
+// The tools on the game's picture. The editor turns the pointer into a tile, does there what the grid
+// does, and draws its marks over the picture. Reads the button of the picture, the last item.
 void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout) {
     const auto& f = preview.frame;
-    const ImVec2 pointer = GetIO().MousePos;
     const auto& c = doc.current();
-    if (!c.radiant || !IsWindowHovered() || !IsMouseHoveringRect(origin,origin+size)) return;
-    const auto hit = rd::pick(f,(pointer.x-origin.x)/size.x,(pointer.y-origin.y)/size.y);
-    if (!hit) return;
-    const Tile tile{hit->x-c.radiant->origin.x,hit->y-c.radiant->origin.y};
-    if (!inside(c,tile)) return; // a flat map's margin has no ground to show
-    ImVec2 at[4];
-    for (int i = 0; i < 4; ++i) {
-        float p[3], u, v;
-        rd::corner_point(f,hit->x,hit->y,i,p);
-        if (!rd::on_picture(f,p,u,v)) return;
-        at[i] = origin+ImVec2(u*size.x,v*size.y);
+    if (!c.radiant) return;
+    const auto& io = GetIO();
+    const Tile margin = c.radiant->origin;
+    const bool active = IsItemActive(), clicked = active && IsMouseClicked(ImGuiMouseButton_Left);
+    const bool over = (IsItemHovered() || active) && IsMouseHoveringRect(origin,origin+size);
+    const auto slid = GetMouseDragDelta(ImGuiMouseButton_Right,0);
+    const bool sampled = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Right) &&
+                         std::hypot(slid.x,slid.y) < io.MouseDragThreshold;
+    const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
+                           std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
+    // A unit of the panel, held over the picture. Read at once: the end of the target clears a delivery.
+    string carried;
+    bool let_go = false;
+    if (BeginDragDropTarget()) {
+        if (const auto* payload = AcceptDragDropPayload("unit",ImGuiDragDropFlags_AcceptBeforeDelivery|
+                                                              ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+            carried = static_cast<const char*>(payload->Data);
+            let_go = payload->IsDelivery();
+        }
+        EndDragDropTarget();
     }
-    GetWindowDrawList()->AddQuad(at[0],at[1],at[3],at[2],gold,2);
-    const int tenths = int(std::lround(-hit->point[2]*10));
-    label(readout,"Tile   "+coord(tile)+"   /   height "+to_string(tenths),text);
+    // The corners of a tile of the chapter in the picture, in the order of rd::corner_point.
+    auto quad = [&](Tile tile, ImVec2 (&at)[4]) {
+        const int x = margin.x+tile.x, y = margin.y+tile.y;
+        if (!inside(c,tile) || x >= f.map_width || y >= f.map_height) return false;
+        for (int i = 0; i < 4; ++i) {
+            float p[3], u, v;
+            rd::corner_point(f,x,y,i,p);
+            if (!rd::on_picture(f,p,u,v)) return false;
+            at[i] = origin+ImVec2(u*size.x,v*size.y);
+        }
+        return true;
+    };
+
+    // What stands on the ground and the tool can grab by its model, not only by its tile.
+    struct Standing { Tile at, size; int unit, prop; };
+    std::vector<rd::Box> boxes;
+    std::vector<Standing> standing;
+    auto stands = [&](Tile tile, Tile across, float high, float inset, int unit, int prop) {
+        boxes.push_back(rd::stand(f,margin.x+tile.x,margin.y+tile.y,across.x,across.y,high,inset));
+        standing.push_back({tile,across,unit,prop});
+    };
+    if (tool == Tool::Select || tool == Tool::Place)
+        for (int i = 0; i < int(c.units.size()); ++i) stands(c.units[i].position,{1,1},1.3f,.2f,i,-1);
+    if (tool == Tool::Select || tool == Tool::Scenery)
+        for (int i = 0; i < int(c.props.size()); ++i)
+            if (const auto* kind = rd::scenery(c.props[i].model))
+                stands(c.props[i].position,footprint(c.props[i]),kind->top/100.f,0,-1,i);
+    // The corners of a box in the picture: bit 0 of the index is east, bit 1 south, bit 2 down.
+    auto corners_of = [&](const rd::Box& box, ImVec2 (&at)[8]) {
+        for (int i = 0; i < 8; ++i) {
+            const float p[3] = {(i&1 ? box.high : box.low)[0],(i&2 ? box.high : box.low)[1],
+                                (i&4 ? box.high : box.low)[2]};
+            float u, v;
+            if (!rd::on_picture(f,p,u,v)) return false;
+            at[i] = origin+ImVec2(u*size.x,v*size.y);
+        }
+        return true;
+    };
+
+    // The turn handle floats above the selected piece.
+    const int chosen = tool == Tool::Scenery && held_prop < 0 ? prop_at(c,selected) : -1;
+    ImVec2 handle{}, at[4];
+    bool turnable = false;
+    for (int i = 0; i < int(boxes.size()); ++i) {
+        ImVec2 q[8];
+        if (chosen < 0 || standing[i].prop != chosen || !corners_of(boxes[i],q)) continue;
+        ImVec2 low = q[0], high = q[0];
+        for (auto& corner : q) {
+            low = {std::min(low.x,corner.x),std::min(low.y,corner.y)};
+            high.x = std::max(high.x,corner.x);
+        }
+        handle = {(low.x+high.x)*.5f,low.y-18};
+        turnable = true;
+    }
+    const bool on_handle = turnable && over && (clicked || !IsMouseDown(ImGuiMouseButton_Left)) &&
+                           std::hypot(io.MousePos.x-handle.x,io.MousePos.y-handle.y) <= 12;
+
+    if (clicked) std::memcpy(pressed,f.ground,sizeof pressed);
+    if (!IsMouseDown(ImGuiMouseButton_Left) && !IsMouseReleased(ImGuiMouseButton_Left)) grab.reset();
+    const float u = (io.MousePos.x-origin.x)/size.x, v = (io.MousePos.y-origin.y)/size.y;
+    int under = -1; // the box under the pointer
+    if (on_handle) {
+        SetTooltip("Turn a quarter");
+        if (clicked) turn_prop(chosen);
+    } else if (grab) {
+        // A model slides level with the point it was taken by, so it follows the pointer.
+        if (const auto now = rd::pick_level(f,u,v,grab->hit.point[2])) {
+            const Tile tile{grab->tile.x+now->x-grab->hit.x,grab->tile.y+now->y-grab->hit.y};
+            if (inside(c,tile)) {
+                hover_tile = tile;
+                label(readout,"Tile   "+coord(tile),text);
+            }
+        }
+    } else if (over || !carried.empty()) {
+        // While the button is held, pick on the ground as it was at the press: else a raised tile
+        // comes under the pointer and the stroke climbs towards the camera by itself.
+        auto seen = f;
+        if (active && IsMouseDown(ImGuiMouseButton_Left)) std::memcpy(seen.ground,pressed,sizeof pressed);
+        if (const auto hit = rd::pick(seen,u,v,boxes)) {
+            Tile tile{hit->x-margin.x,hit->y-margin.y};
+            under = hit->box;
+            if (under >= 0) { // the tile of its footprint that was pointed at
+                const auto& what = standing[under];
+                tile = {std::clamp(tile.x,what.at.x,what.at.x+what.size.x-1),
+                        std::clamp(tile.y,what.at.y,what.at.y+what.size.y-1)};
+            }
+            if (inside(c,tile)) { // a flat map's margin has no ground to show
+                hover_tile = tile;
+                if (let_go) dropped = {carried,tile};
+                if (sampled) take(c,tile);
+                if (clicked && under >= 0) {
+                    if (tool == Tool::Select && standing[under].prop >= 0) change_tool(Tool::Scenery);
+                    auto level = *hit;
+                    level.x = int(std::floor(hit->point[0]));
+                    level.y = int(std::floor(hit->point[1]));
+                    grab = Grab{level,tile};
+                }
+                press(c,tile,active);
+                if (under >= 0) {
+                    const auto& what = standing[under];
+                    const string who = what.unit >= 0 ? name_of(doc.project.characters,c.units[what.unit].character)
+                                                      : rd::scenery(c.props[what.prop].model)->label;
+                    label(readout,who+"   /   "+coord(tile),text);
+                } else {
+                    const int tenths = int(std::lround(-hit->point[2]*10));
+                    label(readout,"Tile   "+coord(tile)+"   /   height "+to_string(tenths),text);
+                }
+            }
+        }
+    }
+
+    auto* d = GetWindowDrawList();
+    d->PushClipRect(origin,origin+size,true);
+    auto mark = [&](Tile tile, Color edge, Color fill = 0, float thickness = 1.5f) {
+        ImVec2 q[4];
+        if (!quad(tile,q)) return;
+        if (fill) d->AddQuadFilled(q[0],q[1],q[3],q[2],fill);
+        d->AddQuad(q[0],q[1],q[3],q[2],edge,thickness);
+    };
+    auto unit_ghost = [&](Tile tile, const string& who) {
+        ImVec2 q[4];
+        if (quad(tile,q)) marker((q[0]+q[3])*.5f,std::hypot(q[1].x-q[0].x,q[1].y-q[0].y)*.5f,who,true);
+    };
+    auto piece_marks = [&](const Prop& p, Color edge, Color fill) {
+        const Tile across = footprint(p);
+        for (int y = 0; y < across.y; ++y)
+            for (int x = 0; x < across.x; ++x) mark({p.position.x+x,p.position.y+y},edge,fill);
+    };
+    if (c.reach) {
+        mark(c.reach->target,gold,rgb(0xffcc37,60));
+        if (occupant(c,c.reach->target) < 0 && quad(c.reach->target,at))
+            flag((at[0]+at[3])*.5f,std::hypot(at[1].x-at[0].x,at[1].y-at[0].y)*.6f);
+    }
+    if (tool == Tool::Select) mark(selected,IM_COL32_WHITE,0,2);
+    if (tool == Tool::Scenery) {
+        const int index = prop_at(c,selected);
+        for (int i = 0; i < int(c.props.size()); ++i)
+            piece_marks(c.props[i],i == index ? IM_COL32_WHITE : rgb(0xc8a877),0);
+        if (auto shown = ghost(c)) {
+            const bool room = fits(c,*shown,held_prop);
+            piece_marks(*shown,room ? mint : red,room ? rgb(0x2f7d5b,90) : rgb(0xa03030,90));
+        }
+    }
+    if (inside(c,hover_tile)) {
+        Color fill = 0;
+        if (tool == Tool::Paint)
+            for (const auto& g : rd::grounds)
+                if (brush == g.key) fill = IM_COL32(g.high[0],g.high[1],g.high[2],110);
+        mark(hover_tile,gold,fill,2);
+        if (!carried.empty()) unit_ghost(hover_tile,occupant(c,hover_tile) < 0 ? side : c.units[occupant(c,hover_tile)].side);
+        else if (dragged >= 0 && dragged < int(c.units.size())) unit_ghost(hover_tile,c.units[dragged].side);
+        else if (tool == Tool::Place && occupant(c,hover_tile) < 0) unit_ghost(hover_tile,side);
+        if (tool == Tool::Height && quad(hover_tile,at))
+            for (int i = 0; i < 4; ++i) {
+                const int value = height_at(c,hover_tile.x+i%2,hover_tile.y+i/2);
+                label(at[i]-ImVec2(5,6),to_string(value),value == level ? mint : text,small);
+            }
+    }
+    // Frames around the selected model and the one under the pointer.
+    auto frame_box = [&](const rd::Box& box, Color color) {
+        ImVec2 q[8];
+        if (!corners_of(box,q)) return;
+        for (int i = 0; i < 8; ++i)
+            for (int bit : {1,2,4})
+                if (!(i&bit)) d->AddLine(q[i],q[i|bit],color,1.5f);
+    };
+    for (int i = 0; i < int(boxes.size()); ++i) {
+        const auto& what = standing[i];
+        if (i == under) frame_box(boxes[i],gold);
+        else if (what.prop >= 0 ? what.prop == chosen
+                                : tool == Tool::Select && same(what.at,selected)) frame_box(boxes[i],IM_COL32_WHITE);
+    }
+    if (turnable) {
+        d->AddCircleFilled(handle,11,on_handle ? hover : panel);
+        d->AddCircle(handle,11,IM_COL32_WHITE);
+        icon(Icon::Redo,handle,IM_COL32_WHITE,13);
+    }
+    d->PopClipRect();
+    if (picked_up && tool == Tool::Select && occupant(c,selected) >= 0 && same(hover_tile,selected)) inspecting = true;
 }
 
 void Studio::game_keys() {
@@ -112,6 +302,7 @@ void Studio::game_keys() {
 void Studio::scene() {
     auto& c = doc.current();
     float width = space();
+    if (!test) toolbar(width);
     auto top = GetCursorScreenPos();
     auto* d = GetWindowDrawList();
     const auto& f = preview.frame;
@@ -136,7 +327,12 @@ void Studio::scene() {
     if (preview.image) {
         d->AddImage(ImTextureID(preview.image),origin,origin+size);
         if (live && !test) {
-            steer(origin,size);
+            const auto back = GetCursorScreenPos();
+            SetCursorScreenPos(origin);
+            InvisibleButton("view",size,ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonRight|
+                                        ImGuiButtonFlags_MouseButtonMiddle);
+            SetCursorScreenPos(back);
+            steer(size);
             point_at(origin,size,head+ImVec2(width-190,8));
         }
         if (ended) {
@@ -161,6 +357,7 @@ void Studio::scene() {
             d->AddRectFilled(p+ImVec2(0,70),p+ImVec2((width-52)*progress,73),tint);
         }
     }
+    if (!test) release(c); // also while a new session starts, after a click that needed one
     Dummy(area);
     auto goal = GetCursorScreenPos();
     string objective = "Rout all enemies";
@@ -172,60 +369,18 @@ void Studio::scene() {
     label(goal+ImVec2(26,7),objective,text,bold,width-35);
     Dummy({width,26});
     caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
-            "Edit mode: right drag turns, middle drag moves, the wheel zooms. Layout changes show at once.",muted);
+            "Right drag turns, middle drag moves, the wheel zooms. The tools work on the ground.",muted);
 }
 
+// The scene's inspector is the grid's: the same tool, the same selection.
 void Studio::scene_controls() {
-    auto& c = doc.current();
-    auto& f = preview.frame;
-    caption("Scene",text,brand);
-    if (c.radiant) {
-        const bool flat = c.radiant->map == rd::flat_scene;
-        caption(c.radiant->map+"   ·   "+(flat ? "Margin " : "Origin ")+coord(c.radiant->origin),muted);
-        wrap(flat ? "The ground follows your terrain presets. Terrain without a preset is plain."
-                  : "The RD scene supplies the 3D ground, and the rules of terrain without a preset.",faint);
-    }
     if (preview.state == Preview::Error) {
         if (button("disc","Choose RFEE01 folder",Icon::File,-1)) requested = Picker::Disc;
         if (button("retry","Retry",Icon::Redo,-1)) preview.stop();
+        rule();
     }
-    if (steered && preview.state == Preview::Live && button("home","Reset view",Icon::Redo,-1)) {
-        view = home;
-        preview.look(view);
-    }
-    if (button("settings","Scene and objectives",Icon::Gear,-1)) {
-        change_tool(Tool::Goal);
-        return;
-    }
-    rule();
-    section("DEPLOYMENT");
-    if (c.units.empty()) return;
-    int index = occupant(c,selected);
-    if (index < 0) index = 0;
-    for (int i = 0; i < int(c.units.size()); ++i) {
-        auto& unit = c.units[i];
-        auto top = GetCursorScreenPos();
-        PushID(i);
-        if (row("actor",49,index == i)) {
-            index = i;
-            selected = unit.position;
-        }
-        marker(top+ImVec2(22,24),29,unit.side);
-        label(top+ImVec2(44,8),name_of(doc.project.characters,unit.character),text,bold,space()-48);
-        string info = unit.id;
-        if (preview.state == Preview::Live) {
-            const auto& u = f.units[i];
-            info = coord({u.x,u.y})+"   /   "+to_string(u.hp)+" HP   /   "+to_string(u.move)+" MOV";
-        }
-        label(top+ImVec2(44,28),info,muted,small,space()-48);
-        PopID();
-    }
-    if (button("unit","Edit selected unit",Icon::User,-1)) {
-        selected = c.units[index].position;
-        change_tool(Tool::Select);
-        return;
-    }
-    wrap("Paint, place, raise and furnish on the Layout tab: the scene follows each change.",faint);
+    if (tool == Tool::Select || tool == Tool::Place) return unit_palette();
+    map_properties();
 }
 
 void Studio::play_controls() {

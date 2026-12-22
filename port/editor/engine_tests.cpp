@@ -4,6 +4,7 @@
 #include "studio.hpp"
 #include "formats.hpp"
 #include "radiant.hpp"
+#include "build.hpp"
 #include "pick.hpp"
 #include <tuple>
 #include <SDL3/SDL.h>
@@ -336,8 +337,34 @@ static int run_edit(const fs::path& sample, const fs::path& host, const fs::path
     CHECK(play.settle(60));
     play.picture("edit1.ppm");
     CHECK(play.settle(600) && game.state == Preview::Live && still(second));
+
+    // Units come, go and change in the running game. The host checks that each stands on its tile.
+    auto recast = [&](const Project& p, const string& picture) {
+        if (!game.reload(p,0) || !play.wait_for([&]{ return game.reloaded(build_us,load_us); }) || !play.settle(60)) return false;
+        const auto& c = p.chapters[0];
+        const auto origin = c.radiant->origin;
+        for (size_t i = 0; i < c.units.size(); ++i)
+            if (game.frame.units[i].x != origin.x+c.units[i].position.x ||
+                game.frame.units[i].y != origin.y+c.units[i].position.y) return false;
+        play.picture(picture);
+        return game.state == Preview::Live;
+    };
+    auto more = swapped;
+    auto extra = more.chapters[0].units[1];
+    extra.id = "extra";
+    extra.position = {3,2};
+    more.chapters[0].units.push_back(extra);
+    CHECK(recast(more,"edit2.ppm"));
+    auto fewer = more; // the first enemy leaves, and the player comes in again with other items
+    fewer.chapters[0].units.erase(fewer.chapters[0].units.begin()+1);
+    fewer.chapters[0].units[0].items.clear();
+    fewer.chapters[0].units[0].position = {3,4};
+    CHECK(recast(fewer,"edit3.ppm"));
+    CHECK(recast(more,"edit4.ppm"));
+    for (int i = 0; i < 20; ++i) CHECK(recast(i%2 ? more : fewer,"edit5.ppm"));
+    CHECK(recast(made,"edit6.ppm") && play.settle(300) && game.state == Preview::Live);
     game.stop();
-    std::puts("Edit mode passed. No turn and no input; a reload moved the ford and swapped two units.");
+    std::puts("Edit mode passed. No turn and no input; reloads moved the ford and added, removed and swapped units.");
     return 0;
 }
 
@@ -592,6 +619,72 @@ static Project crossing(const Project& sample, int row) {
              {"house",0,0,0},{"house-low",3,0,0},{"well",1,3,0},{"fence",4,9,1},{"tree",1,9,0},{"tree-tall",14,9,0},{"cart",11,8,2}})
         c.props.push_back({model,{x,y},turn});
     return p;
+}
+
+// Units of the disc, as Campaign Studio places them: they come into the running game with their basic
+// weapon, then fight.
+static int run_units(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    rd::Catalog catalog;
+    const rd::Disc disc = [&](const string& path, rd::Bytes& to) { to = read(files / path); return !to.empty(); };
+    if (auto why = rd::read_catalog(disc,catalog); !why.empty()) { std::fprintf(stderr,"%s\n",why.c_str()); return 1; }
+    size_t armed = 0;
+    for (auto& job : catalog.jobs) {
+        armed += !job.weapon.empty();
+        std::fprintf(stderr,"class %s | %s | %s | move %d, hp %d/%d\n",job.id.c_str(),job.name.c_str(),job.weapon.c_str(),job.move,job.hp,job.cap);
+    }
+    std::fprintf(stderr,"catalogue: %zu classes (%zu armed), %zu persons, %zu items\n",catalog.jobs.size(),armed,
+                 catalog.people.size(),catalog.gear.size());
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    const auto made = crossing(*source,5);
+    auto more = made;
+    // Ike takes the player's place; the others are enemies around him.
+    CHECK(place_unit(more,0,catalog,"PID_IKE",{6,5},"enemy") == 0);
+    for (auto& [record,tile] : std::vector<std::pair<string,Tile>>{
+             {"JID_SOLDIER",{7,5}},{"JID_BEASTTRIBE_L",{3,3}},{"JID_DRAGONTRIBE_R",{3,8}},{"JID_BIRDTRIBE_H",{10,8}}})
+        CHECK(place_unit(more,0,catalog,record,tile,"enemy") >= 0);
+    auto placed = [&](const Project& p) {
+        const auto& c = p.chapters[0];
+        for (size_t i = 0; i < c.units.size(); ++i) {
+            const auto& u = game.frame.units[i];
+            std::fprintf(stderr,"%s: %d,%d hp %d/%d move %d uses %d\n",c.units[i].character.c_str(),u.x,u.y,u.hp,u.maximum,u.move,u.uses);
+            if (u.x != c.radiant->origin.x+c.units[i].position.x || u.y != c.radiant->origin.y+c.units[i].position.y) return false;
+        }
+        return true;
+    };
+    game.edit(made,0);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+    const auto booted = game.frame.number;
+    uint32_t build_us = 0, load_us = 0;
+    CHECK(game.reload(more,0) && play.wait_for([&]{ return game.reloaded(build_us,load_us); }) && play.settle(90));
+    CHECK(game.frame.number > booted && placed(more)); // the same process
+    play.picture("units-edit.ppm");
+    CHECK(play.settle(600) && game.state == Preview::Live);
+
+    game.start(more,0,false);
+    CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(375));
+    CHECK(play.tap(rd::Confirm,331) && placed(more)); // opening TalkEvent
+    play.picture("units-play.ppm");
+    const auto soldier = game.frame.units[2].hp;
+    // Attack the soldier: select, stay, Attack, weapon, target, forecast.
+    CHECK(play.tap(rd::Confirm,64) && play.tap(rd::Confirm,150) && play.tap(rd::Confirm,70));
+    CHECK(play.tap(rd::Confirm,65));
+    play.picture("units-weapon.ppm");
+    CHECK(play.tap(rd::Confirm,80) && play.tap(rd::Confirm,100));
+    CHECK(play.wait_for([&]{ return game.frame.phase == 1; }) && play.settle(420));
+    play.picture("units-enemy.ppm");
+    CHECK(play.wait_for([&]{ return game.frame.turn == 2 && game.frame.phase == 0 || game.state != Preview::Live; }));
+    CHECK(play.settle(120));
+    placed(more);
+    std::fprintf(stderr,"turn %d: ike %d hp, soldier %d of %d hp\n",game.frame.turn,game.frame.units[0].hp,game.frame.units[2].hp,soldier);
+    CHECK(game.frame.units[2].hp < soldier);
+    play.picture("units-turn2.ppm");
+    game.stop();
+    std::puts("Units of the disc passed. They came into the running game and fought.");
+    return 0;
 }
 
 // Saves to a new folder, reads it again and compares every document.
@@ -887,9 +980,10 @@ int main(int argc, char** argv) {
     const bool edit = argc > 1 && std::string(argv[1]) == "--edit"; // M4.2e: edit mode, nothing moves on its own
     const bool camera = argc > 1 && std::string(argv[1]) == "--camera"; // M4.2e: the editor's camera and the matrices
     const bool pick = argc > 1 && std::string(argv[1]) == "--pick"; // M4.2e: the tile and ground under the pointer
-    if (flat || hills || chase || props || ford || again || edit || camera || pick) { ++argv; --argc; }
+    const bool units = argc > 1 && std::string(argv[1]) == "--units"; // units of the disc, placed and played
+    if (flat || hills || chase || props || ford || again || edit || camera || pick || units) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -903,7 +997,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

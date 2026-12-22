@@ -171,6 +171,137 @@ void Studio::map_properties() {
     }
 }
 
+// The selected unit of the scene, in a window of its own. A unit of the disc keeps its name and looks;
+// its class, HP, movement, side and inventory are the project's.
+void Studio::unit_window() {
+    if (test || page != Page::Scene || !inspecting) return;
+    const int index = occupant(doc.current(),selected);
+    if (index < 0) return;
+    const auto& disc = disc_units();
+    bool open = true;
+    // Over the sidebar, to leave the map in view.
+    SetNextWindowPos({8,head+8},ImGuiCond_FirstUseEver);
+    SetNextWindowSize({288,std::max(240.f,GetIO().DisplaySize.y-head-foot-16)},ImGuiCond_FirstUseEver);
+    PushStyleVar(ImGuiStyleVar_WindowPadding,{14,12});
+    const bool shown = Begin("Unit##window",&open,ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoCollapse);
+    PopStyleVar();
+    // A change that adds records moves them: it goes through a copy and ends the frame here.
+    if (shown) [&] {
+        auto& p = doc.project;
+        auto& c = doc.current();
+        auto& u = c.units[index];
+        const auto& who = p.characters[find_id(p.characters,u.character)];
+        const auto& role = p.classes[find_id(p.classes,who.class_id)];
+        const bool of_disc = !who.base.empty();
+        card(who,u.side,p);
+        id_button(Id::Unit,u.id);
+        caption("Tile   "+coord(u.position));
+        if (preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0)
+            wrap("The game cannot put this unit on this tile.",gold);
+        rule();
+        const bool lead = u.id == c.lose_if_lost || (c.reach && u.id == c.reach->unit);
+        const bool locked = lead || last_enemy(c,index);
+        caption("Allegiance");
+        auto side_now = u.side;
+        BeginDisabled(locked);
+        const bool turned = combo("unit side",side_now,{{"player","Player"},{"enemy","Enemy"}});
+        EndDisabled();
+        if (locked) caption(lead ? "Required by chapter objectives" : "Last enemy for rout",gold,small);
+        if (turned) {
+            auto next = p;
+            next.chapters[doc.chapter].units[index].side = side_now;
+            commit(std::move(next));
+            return;
+        }
+        if (of_disc) {
+            const auto* job = disc.job(role.base);
+            caption("Class");
+            SetNextItemWidth(-1);
+            string chosen;
+            if (BeginCombo("##class",role.name.c_str())) {
+                for (auto& other : disc.jobs) {
+                    PushID(other.id.c_str());
+                    if (Selectable((other.name+"   "+other.id.substr(4)).c_str(),other.id == role.base) && other.id != role.base)
+                        chosen = other.id;
+                    PopID();
+                }
+                EndCombo();
+            }
+            tip("Another class brings its HP and its basic weapon.");
+            if (!chosen.empty()) {
+                auto next = p;
+                if (reclass(next,doc.chapter,index,disc,chosen)) commit(std::move(next));
+                return;
+            }
+            caption("HP");
+            SetNextItemWidth(-1);
+            int hp = who.hp;
+            if (InputInt("##hp",&hp) && hp != who.hp) {
+                doc.before_change(GetID("unit hp"));
+                own_character(p,doc.chapter,index).hp = std::clamp(hp,1,job ? std::clamp(job->cap,1,127) : 127);
+                return;
+            }
+            if (IsItemDeactivated()) doc.end_group();
+            auto& moved = p.classes[find_id(p.classes,who.class_id)];
+            number("Movement, for every unit of this class",moved.move);
+            moved.move = std::min(moved.move,15);
+        } else {
+            reference("Character",u.character,records(p.characters));
+            wrap("A character of the project. Its class, HP and movement are in Database.",faint);
+        }
+        rule();
+        section("WEAPONS AND ITEMS");
+        const auto* job = of_disc ? disc.job(role.base) : nullptr;
+        if (job && job->natural) wrap("This class fights with its natural weapon.",faint);
+        for (int i = 0; i < int(u.items.size()); ++i) {
+            PushID(i);
+            auto top = GetCursorScreenPos();
+            label(top+ImVec2(2,8),name_of(p.items,u.items[i]),text,bold,space()-44);
+            SetCursorPosX(GetCursorPosX()+space()-32);
+            const bool remove = button("remove","",Icon::Cross,32,Look::Flat,"Remove item",32);
+            PopID();
+            if (remove) {
+                doc.before_change();
+                u.items.erase(u.items.begin()+i);
+                return;
+            }
+        }
+        BeginDisabled(u.items.size() >= 7 || disc.gear.empty());
+        SetNextItemWidth(-1);
+        string added;
+        if (BeginCombo("##add item","Add a weapon or item",ImGuiComboFlags_HeightLarge)) {
+            if (IsWindowAppearing()) SetKeyboardFocusHere();
+            SetNextItemWidth(-1);
+            InputTextWithHint("##find item","Search by name, type or ID",&item_search);
+            for (auto& g : disc.gear) {
+                if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
+                PushID(g.id.c_str());
+                if (Selectable((g.name+"   "+g.type+(g.type == "item" ? "" : " "+g.rank)).c_str())) added = g.id;
+                PopID();
+            }
+            EndCombo();
+        }
+        EndDisabled();
+        if (!added.empty()) {
+            auto next = p;
+            if (auto item = adopt_item(next,disc,added); !item.empty()) {
+                next.chapters[doc.chapter].units[index].items.push_back(item);
+                commit(std::move(next));
+            }
+            return;
+        }
+        rule();
+        BeginDisabled(locked);
+        if (button("remove unit","Remove from the map",Icon::Bin,-1,Look::Delete)) {
+            doc.before_change();
+            c.units.erase(c.units.begin()+index);
+        }
+        EndDisabled();
+    }();
+    End();
+    if (!open) inspecting = false;
+}
+
 void Studio::scenery_properties() {
     auto& c = doc.current();
     const int index = prop_at(c,selected);
@@ -183,7 +314,7 @@ void Studio::scenery_properties() {
         turned.turn = (prop.turn+1)%4;
         const bool room = fits(c,turned,index);
         BeginDisabled(!room);
-        if (button("turn","Turn",Icon::Redo,-1)) { doc.before_change(); prop = turned; }
+        if (button("turn","Turn",Icon::Redo,-1)) turn_prop(index);
         EndDisabled();
         if (!room) wrap("There is no room to turn it here.",gold);
     }
@@ -704,7 +835,7 @@ void Studio::popup() {
             wrap("Drag a unit to move it. Right-click a tile to sample it. Scroll to zoom and drag with the middle button to pan.");
             wrap("WASD moves the map cursor. F applies the current tool. In Select, target an empty tile to move the selected unit.");
             wrap("Ctrl or Cmd with N, O or S creates, opens or saves. Shift + S with that modifier saves a copy. Z undoes, Shift + Z redoes.");
-            wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. Use the Layout tab to edit placements and objectives.");
+            wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. In Scene and Layout the same tools edit the map; 1 to 6 choose one.");
         } else {
             heading("Could not complete the action");
             wrap(error,red);

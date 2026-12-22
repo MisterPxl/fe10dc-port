@@ -206,7 +206,9 @@ const uint8_t* proc_find(uint32_t script) {
     }
     return nullptr;
 }
+bool still = false; // see set_still_map
 bool free_cursor() {
+    if (still) return true;
     if (lbl_803CAB38[0x11] != 0) return false;
     const uint8_t* p = proc_find(0x8037DB60); // E_BMapPlph
     if (!p || u32at(p + 4) - u32at(p) != 0x2C) return false;
@@ -593,6 +595,10 @@ Fe10Result units_remove(int n) {
     return FE10_OK;
 }
 } // namespace
+
+// The map editor's edit mode holds the game in an event: no turn, menu or battle that the free
+// cursor rule protects. It lifts the rule around its own calls, and nobody else does.
+void set_still_map(bool on) { still = on; }
 
 Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 5), units_count, units_fields,
                            units_string_fields, units_number, units_string, units_item, map_unit, units_set,

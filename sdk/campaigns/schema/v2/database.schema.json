@@ -20,7 +20,7 @@
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
             "maxLength": 64,
-            "pattern": "^JID_[A-Z0-9_]+$"
+            "pattern": "^JID_[A-Z0-9_/]+$"
           }
         }
       }
@@ -41,7 +41,7 @@
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
             "maxLength": 64,
-            "pattern": "^PID_[A-Z0-9_]+$"
+            "pattern": "^PID_[A-Z0-9_/]+$"
           }
         }
       }
@@ -60,7 +60,7 @@
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
             "maxLength": 64,
-            "pattern": "^IID_[A-Z0-9_]+$"
+            "pattern": "^IID_[A-Z0-9_/]+$"
           }
         }
       }

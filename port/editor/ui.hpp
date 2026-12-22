@@ -1,5 +1,6 @@
 #pragma once
 #include "studio.hpp"
+#include "radiant.hpp"
 
 #include <misc/cpp/imgui_stdlib.h>
 #include <cmath>
@@ -44,6 +45,13 @@ inline void tip(const string& text) {
 }
 inline void section(const string& value) { caption(value, faint, small); }
 inline string coord(Tile t) { return to_string(t.x)+", "+to_string(t.y); }
+// Tiles a piece of scenery takes, across and down. An unknown model counts as one.
+inline Tile footprint(const Prop& p) {
+    const auto* kind = rd::scenery(p.model);
+    if (!kind) return {1,1};
+    const rd::Placed put{kind,p.position,p.turn};
+    return {put.width(),put.depth()};
+}
 inline string dimensions(const Chapter& c) {
     return to_string(c.map.front().size())+" × "+to_string(c.map.size());
 }
@@ -100,6 +108,12 @@ inline Icon symbols[] = {Icon::User,Icon::Class,Icon::Item,Icon::Terrain};
 inline string name_of(const auto& list, const string& id) {
     int i = find_id(list,id);
     return i < 0 ? id : list[i].name;
+}
+
+// Whether `text` holds what was typed, whatever the case.
+inline bool matches(const string& typed, const string& value) {
+    const auto lower = [](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); };
+    return std::search(value.begin(),value.end(),typed.begin(),typed.end(),lower) != value.end() || typed.empty();
 }
 
 // Never use project text as the ImGui label or widget ID.

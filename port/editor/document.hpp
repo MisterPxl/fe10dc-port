@@ -8,6 +8,7 @@
 #include <string>
 
 namespace fe10::editor {
+namespace rd { struct Catalog; }
 using namespace campaign;
 namespace fs = std::filesystem;
 using std::string;
@@ -55,6 +56,19 @@ bool move_unit(Chapter&, int index, Tile);
 void rename_refs(Project&, Table, const string& from, const string& to);
 struct Link { string label, path; };
 std::vector<Link> references(const Project&, Table, const string& id);
+
+// A project names a record of the player's disc (PID_, JID_, IID_) in `base`. These add the records that
+// place such a unit, or find the ones already there, and return their ID; empty for an unknown record.
+string adopt_person(Project&, const rd::Catalog&, const string& pid);
+string adopt_class(Project&, const rd::Catalog&, const string& jid); // a new character each time
+string adopt_item(Project&, const rd::Catalog&, const string& iid);
+// Puts a unit on a tile: a person or a class of the disc with its basic weapon, or a character of the project.
+// On a unit, takes its place: the ID, side and tile stay. Returns the unit, or -1.
+int place_unit(Project&, int chapter, const rd::Catalog&, const string& record, Tile, const string& side);
+// The character of one unit, as a record of its own: a change to it must not reach the unit's neighbours.
+Character& own_character(Project&, int chapter, int unit);
+// Another class of the disc for one unit, with the HP and the basic weapon that come with it.
+bool reclass(Project&, int chapter, int unit, const rd::Catalog&, const string& jid);
 
 // Use the reader's file and JSON pointer convention for references and
 // diagnostics. Resolve paths against the current document before navigating.
