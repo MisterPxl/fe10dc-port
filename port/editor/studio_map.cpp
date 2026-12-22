@@ -30,7 +30,10 @@ void Studio::map_keys() {
 void Studio::change_tool(Tool to) {
     doc.end_group();
     if (page != Page::Scene) page = Page::Map; // the scene has the same tools
+    view_of_map = page;
     tool = to;
+    if (tool == Tool::Scenery) source = Source::Scenery;
+    else if (tool == Tool::Place && source == Source::Scenery) source = Source::People;
     dragged = held_prop = -1;
     stroke = {-1,-1};
     carried_record.clear();
@@ -40,89 +43,95 @@ void Studio::change_tool(Tool to) {
     }
 }
 
-void Studio::chapter_tabs(float w) {
-    const auto& c = doc.current();
-    int index = doc.chapter;
-    auto p = GetCursorScreenPos();
-    string meta = page == Page::Scene || test ? "RD   /   "+(c.radiant ? c.radiant->map : "No scene") : dimensions(c);
-    label(p+ImVec2(1,1),"CHAPTER "+nth(index)+"    /    "+meta,faint,small);
-    label(p+ImVec2(0,21),c.name,text,title,w-(test ? 130 : 289));
-    if (test) {
-        label(p+ImVec2(w-100,18),"Turn "+to_string(preview.frame.turn),mint,brand);
-        Dummy({w,51});
-    } else {
-        SetCursorPos({GetCursorPosX()+w-278,GetCursorPosY()+7});
-        if (button("scene","Scene",Icon::Play,82,page == Page::Scene ? Look::Active : Look::Flat)) page = Page::Scene;
-        SameLine(0,4);
-        if (button("map","Layout",Icon::Grid,86,page == Page::Map ? Look::Active : Look::Flat)) page = Page::Map;
-        SameLine(0,4);
-        if (button("dialogue","Dialogue",Icon::Bubble,102,page == Page::Dialogue ? Look::Active : Look::Flat))
-            page = Page::Dialogue;
-        gap(5);
-    }
-    Separator();
-}
-
-void Studio::toolbar(float w) {
-    const char* labels[] = {"Select","Paint","Place","Goal","Height","Scenery"};
-    constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag,Icon::Terrain,Icon::Map};
-    static_assert(std::size(labels) == tool_count && std::size(icons) == tool_count);
-    const float left = GetCursorPosX();
-    const float each = std::min(91.f,(w-73-3*tool_count)/tool_count); // two buttons stand at the right end
-    for (int i=0; i<tool_count; ++i) {
-        if (i) SameLine(0,3);
-        if (button(labels[i],each < 88 ? "" : labels[i],icons[i],each,tool == Tool(i) ? Look::Active : Look::Flat,
-                   string(labels[i])+"  ·  "+to_string(i+1))) change_tool(Tool(i));
-    }
-    if (page == Page::Map) {
-        SameLine(left+w-35);
-        if (button("grid","",Icon::Grid,35,grid ? Look::Normal : Look::Flat,"Toggle grid")) grid = !grid;
-    } else {
-        if (steered && preview.state == Preview::Live) {
-            SameLine(left+w-73);
-            if (button("home","",Icon::Redo,35,Look::Normal,"Reset view")) {
-                view = home;
-                preview.look(view);
-                steered = false;
-            }
-        }
-        SameLine(left+w-35);
-        if (button("beside","",Icon::Grid,35,beside ? Look::Active : Look::Flat,"Grid under the scene  ·  G"))
-            beside = !beside;
-    }
-}
-
 void Studio::workspace() {
-    float w = space();
     if (!test && page == Page::Database) return database_list();
     if (!test && page == Page::Project) return project_properties();
-    chapter_tabs(w);
+    if (!test && page == Page::Dialogue) return event_list();
     if (test || page == Page::Scene) return scene();
-    if (page == Page::Dialogue) return event_list();
-    toolbar(w);
-    canvas(std::max(70.f,GetContentRegionAvail().y-43));
+    const auto top = GetCursorScreenPos();
+    const ImVec2 area{space(),std::max(70.f,GetContentRegionAvail().y)};
+    canvas(area.y);
     release(doc.current());
+    overlay(top,area);
+}
+
+// The buttons that float over the picture or the grid, and what the view is about.
+void Studio::overlay(ImVec2 top, ImVec2 area) {
+    auto* d = GetWindowDrawList();
+    const auto back = GetCursorScreenPos();
+    d->PushClipRect(top,top+area,true);
+    auto pill = [&](ImVec2 at, float width) { d->AddRectFilled(at,at+ImVec2(width,28),rgb(0x181818,225),4); };
+    if (!test) {
+        ImVec2 at = top+ImVec2(8,8);
+        pill(at,163);
+        SetCursorScreenPos(at+ImVec2(3,3));
+        if (button("scene","Scene",Icon::Play,76,page == Page::Scene ? Look::Active : Look::Flat,"The chapter as the game draws it",22))
+            page = view_of_map = Page::Scene;
+        SameLine(0,3);
+        if (button("map","Layout",Icon::Grid,78,page == Page::Map ? Look::Active : Look::Flat,"The grid of tiles",22))
+            page = view_of_map = Page::Map;
+        if (page == Page::Scene) {
+            const bool turned = steered && preview.state == Preview::Live;
+            const float width = turned ? 219 : 117;
+            at = top+ImVec2(area.x-width-8,8);
+            pill(at,width);
+            SetCursorScreenPos(at+ImVec2(3,3));
+            if (turned) {
+                if (button("home","Reset view",Icon::Redo,99,Look::Flat,"The camera the game starts with",22)) {
+                    view = home;
+                    preview.look(view);
+                    steered = false;
+                }
+                SameLine(0,3);
+            }
+            if (button("beside","Grid beside",Icon::Grid,111,beside ? Look::Active : Look::Flat,"Grid under the scene  ·  G",22)) beside = !beside;
+        } else {
+            at = top+ImVec2(area.x-197,8);
+            pill(at,189);
+            SetCursorScreenPos(at+ImVec2(3,3));
+            if (button("grid","",Icon::Grid,26,grid ? Look::Active : Look::Flat,"Lines between the tiles",22)) grid = !grid;
+            SameLine(0,6);
+            if (button("zoom out","",Icon::Minus,24,Look::Flat,"Zoom out",22)) zoom = std::max(.25f,zoom/1.2f);
+            SameLine(0,0);
+            if (button("zoom",(to_string(int(std::round(zoom*100)))+"%").c_str(),Icon::None,54,Look::Flat,"Reset zoom",22)) {
+                zoom = 1; pan = {};
+            }
+            SameLine(0,0);
+            if (button("zoom in","",Icon::Plus,24,Look::Flat,"Zoom in",22)) zoom = std::min(16.f,zoom*1.2f);
+            SameLine(0,6);
+            if (button("fit","Fit",Icon::None,40,Look::Flat,"Fit the whole map",22)) { zoom = 1; pan = {}; }
+        }
+    }
+    auto length = [](const string& value) { return GetFont()->CalcTextSizeA(GetFont()->FontSize,10000,0,value.c_str()).x; };
+    const float foot_y = top.y+area.y-36;
+    float left = top.x+8;
+    if (test || page == Page::Scene) {
+        const bool live = preview.state == Preview::Live, failed = preview.state == Preview::Error;
+        const string state = failed ? "Setup needed" : live ? test ? "Turn "+to_string(preview.frame.turn) : "Live"
+                           : preview.state == Preview::Victory || preview.state == Preview::Defeat ? "Finished" : "Starting";
+        const float width = length(state)+30;
+        pill({left,foot_y},width);
+        d->AddCircleFilled({left+13,foot_y+14},4,failed ? gold : live ? mint : muted);
+        label({left+22,foot_y+7},state,text);
+        left += width+6;
+    }
     const auto& c = doc.current();
-    auto pos = GetCursorScreenPos();
     string goal = "Rout all enemies";
     if (c.reach) {
-        auto i = find_id(c.units,c.reach->unit);
-        string who = i >= 0 ? unit_name(doc.project,c.units[i]) : c.reach->unit;
-        goal = who+(c.reach->kind == "seize" ? " seizes (" : c.reach->kind == "arrive" ? " arrives at (" : " to (")+
-               coord(c.reach->target)+")";
+        const auto i = find_id(c.units,c.reach->unit);
+        const string who = i >= 0 ? unit_name(doc.project,c.units[size_t(i)]) : c.reach->unit;
+        goal = who+(c.reach->kind == "seize" ? " seizes (" : c.reach->kind == "arrive" ? " arrives at (" : " reaches (")+
+               coord(c.reach->target)+")"+(c.reach->kind == "reach" && test ? " and chooses Wait" : "");
     }
-    icon(Icon::Flag,pos+ImVec2(11,17),gold);
-    label(pos+ImVec2(30,9),goal,muted,nullptr,w-233);
-    SetCursorPosX(GetCursorPosX()+w-192);
-    if (button("zoom out","",Icon::Minus,33,Look::Flat,"Zoom out")) zoom = std::max(.25f,zoom/1.2f);
-    SameLine(0,0);
-    if (button("zoom",(to_string(int(std::round(zoom*100)))+"%").c_str(),Icon::None,65,Look::Flat,"Reset zoom")) {
-        zoom = 1; pan = {};
+    const float width = std::min(length(goal)+36,top.x+area.x-8-left);
+    if (width > 60) {
+        pill({top.x+area.x-8-width,foot_y},width);
+        icon(Icon::Flag,{top.x+area.x+7-width,foot_y+14},gold,14);
+        label({top.x+area.x+20-width,foot_y+7},goal,text,nullptr,width-32);
     }
-    SameLine(0,0);
-    if (button("zoom in","",Icon::Plus,33,Look::Flat,"Zoom in")) zoom = std::min(16.f,zoom*1.2f);
-    SameLine(0,6);
-    if (button("fit","Fit",Icon::None,55,Look::Normal,"Fit the whole map")) { zoom = 1; pan = {}; }
+    d->PopClipRect();
+    SetCursorScreenPos(back);
+    Dummy({0,0});
 }
 
 void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
@@ -147,7 +156,7 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
             if (target != brush) { doc.before_change(GetID("paint stroke")); target = brush; }
         }
         stroke = tile;
-    } else if (tool == Tool::Place && unit < 0 && down && page == Page::Scene && !carried_record.empty()) {
+    } else if (tool == Tool::Place && unit < 0 && down && !carried_record.empty()) {
         dropped = {carried_record,tile};
     } else if (tool == Tool::Place && unit < 0 && down) {
         // Refused when it breaks a rule of the format, or stops a scene that works.
@@ -254,21 +263,21 @@ bool Studio::canvas(float height) {
     auto& io = GetIO();
     auto top = GetCursorScreenPos();
     ImVec2 area{std::max(1.f,space()),height};
+    SetNextItemAllowOverlap();
     InvisibleButton("canvas",area,ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle |
                                   ImGuiButtonFlags_MouseButtonRight);
     bool over = IsItemHovered();
     bool active = IsItemActive();
     const bool holds = active || IsItemDeactivated();
-    const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
-                           std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
     bool let_go = false;
     bool scenery = false;
     const string carried = carried_unit(let_go,scenery);
     int cols = int(c.map.front().size()), rows = int(c.map.size());
     ImVec2 counts{float(cols),float(rows)};
-    float fit = std::clamp(std::floor(std::min((area.x-50)/cols,(area.y-54)/rows)),3.f,156.f);
+    const float bars = page == Page::Map ? 72.f : 0.f; // the floating buttons above and below
+    float fit = std::clamp(std::floor(std::min((area.x-50)/cols,(area.y-54-bars)/rows)),3.f,156.f);
     if (fit < 26) // too small for the numbers along the edges: give their room to the tiles
-        fit = std::clamp(std::floor(std::min((area.x-20)/cols,(area.y-20)/rows)),fit,25.f);
+        fit = std::clamp(std::floor(std::min((area.x-20)/cols,(area.y-20-bars)/rows)),fit,25.f);
     if (over && io.MouseWheel != 0) {
         float old = zoom;
         zoom = std::clamp(zoom*std::pow(1.15f,io.MouseWheel),.25f,16.f);
@@ -311,16 +320,18 @@ bool Studio::canvas(float height) {
             press(c,tile,active);
         }
     }
-    // Beside the scene a click opens the window of a unit, as in the picture.
-    if (picked_up && page == Page::Scene && tool == Tool::Select && occupant(c,selected) >= 0 &&
-        same(hover_tile,selected)) inspecting = true;
-
     d->PushClipRect(top,top+area,true);
-    d->AddRectFilled(top,top+area,rgb(0x121925),8);
+    note("cells",origin,origin+size);
+    if (inside(c,hover_tile)) {
+        const int i = occupant(c,hover_tile);
+        pointed = (i >= 0 ? unit_name(doc.project,c.units[size_t(i)]) : name_of(doc.project.terrain,c.map[size_t(hover_tile.y)][size_t(hover_tile.x)]))+
+                  "   ·   Tile "+coord(hover_tile);
+    }
+    d->AddRectFilled(top,top+area,rgb(0x141414));
     for (float y=top.y+12; y<top.y+area.y; y+=22)
         for (float x=top.x+12; x<top.x+area.x; x+=22)
-            d->AddRectFilled({x,y},{x+1.5f,y+1.5f},rgb(0x283344));
-    d->AddRectFilled(origin-ImVec2(6,5),origin+size+ImVec2(6,12),rgb(0x090d15,180),6);
+            d->AddRectFilled({x,y},{x+1.5f,y+1.5f},rgb(0x242424));
+    d->AddRectFilled(origin-ImVec2(6,5),origin+size+ImVec2(6,12),rgb(0x000000,150),5);
     d->AddRectFilled(origin-ImVec2(3,3),origin+size+ImVec2(3,6),border,4);
     int x0 = std::max(0,int((top.x-origin.x)/cell));
     int y0 = std::max(0,int((top.y-origin.y)/cell));
@@ -342,7 +353,7 @@ bool Studio::canvas(float height) {
                 if (shade) d->AddRectFilled(pos,end,shade > 0 ? rgb(0xffffff,shade) : rgb(0x000000,-shade));
             }
             if (grid && cell >= 6) {
-                d->AddRect(pos,end,rgb(0x223844,95));
+                d->AddRect(pos,end,rgb(0x101010,110));
                 d->AddLine(pos+ImVec2(1,1),pos+ImVec2(cell-1,1),rgb(0xfaffdf,58));
             }
         }
@@ -366,7 +377,7 @@ bool Studio::canvas(float height) {
             for (int x=x0; x<=x1; ++x) {
                 auto value = to_string(height_at(c,x,y));
                 auto at = point({x,y})-ImVec2(3.5f*value.size(),6);
-                d->AddRectFilled(at-ImVec2(3,0),at+ImVec2(7.f*value.size()+3,13),rgb(0x121925,190),3);
+                d->AddRectFilled(at-ImVec2(3,0),at+ImVec2(7.f*value.size()+3,13),rgb(0x141414,200),3);
                 label(at,value,height_at(c,x,y) == level ? mint : text,small);
             }
     }
@@ -410,7 +421,6 @@ bool Studio::canvas(float height) {
     if (page == Page::Scene && !inside(c,hover_tile) && inside(c,scene_tile))
         d->AddRect(point(scene_tile),point(scene_tile)+ImVec2(cell,cell),gold,1,0,1.8f);
     d->PopClipRect();
-    d->AddRect(top,top+area,border,8);
     return holds;
 }
 } // namespace fe10::editor

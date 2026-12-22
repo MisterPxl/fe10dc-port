@@ -22,6 +22,7 @@ public:
     void use(rd::Catalog units) { catalog = std::move(units); } // for a run without a disc
     void choose(const string& model) { piece.model = model; piece.closed.reset(); } // the scenery to place
     void use_marks(fs::path file); // where favourites and recent assets are kept between runs
+    static void keep_layout(const fs::path& file); // where the places of the panels are kept between runs
     Gallery::Upload upload;        // puts a picture of an asset on the graphics device; none without one
     Gallery gallery;
     void open(fs::path path);
@@ -38,7 +39,11 @@ private:
     enum class Tool { Select, Paint, Place, Goal, Height, Scenery };
     static constexpr int tool_count = int(Tool::Scenery)+1; // every table indexed by Tool asserts it
     enum class Action { New, Example, Open, Exit };
-    enum class Dialog { None, Discard, Rename, Remove, Error, Checks, Help, Packed };
+    enum class Dialog { None, Discard, Rename, Remove, Error, Help, Packed };
+    // What the asset browser lists.
+    enum class Source { People, Classes, Own, Scenery };
+    // A document of the strip above the tool bar. `kind` is never Scene: that is a view of the map.
+    struct Tab { Page kind; string chapter; Table table; int record; };
     enum class Id { Chapter, Unit, Database, Project, Flag };
 
     fs::path sample, pending_path;
@@ -89,7 +94,15 @@ private:
     std::vector<string> recent;
     string carried_record;         // a unit of the disc chosen by a click, for the Place tool of the scene
     std::optional<std::pair<string,Tile>> dropped; // a unit let go over the scene, placed after it is drawn
-    bool inspecting = false;                       // the window of the selected unit
+    std::vector<Tab> tabs;
+    int tab = 0;                   // the one on the screen
+    Page view_of_map = Page::Scene; // Scene or Map: the view to return to from another document
+    Source source = Source::People;
+    std::set<string> folded;       // rows of the outliner that are not as they start
+    string outline_search;
+    bool outliner_shown = true, details_shown = true, assets_shown = true, checks_shown = false;
+    bool relayout = false, raise_checks = false;
+    string pointed;                // what is under the pointer, for the foot of the window
 
     void request(Action action);
     void apply();
@@ -103,21 +116,31 @@ private:
     void toggle_test();
     void next_test();
     void scene();
-    void scene_controls();
     void steer(ImVec2 size);
-    void point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere);
+    void point_at(ImVec2 origin, ImVec2 size, bool elsewhere);
     void game_keys();
     void sync_scene();
     void shortcuts();
     void map_keys();
-    void header(float w);
-    void sidebar(float h);
+    void menus(float w);
+    void sync_tabs();
+    void go(const Tab& to);
+    void tab_strip(float w);
+    void toolbar(float w);
+    void lay_out(ImGuiID dock, ImVec2 size);
+    void outliner();
     void workspace();
+    void overlay(ImVec2 top, ImVec2 area); // the buttons over the scene or the grid
     void inspector();
+    void assets();
+    void checks();
+    void show_checks();
+    void add_menu();
+    void add_chapter();
+    void add_record(Table to);
+    void view_map(); // the map of the chapter, in the view last used
     void footer(float w);
     void popup();
-    void chapter_tabs(float w);
-    void toolbar(float w);
     bool canvas(float height); // true while it holds the pointer, the release included
     void edit_tile(const Chapter& c, Tile tile, bool down);
     // One pointer, two views: the grid and the scene both go through these.
@@ -131,7 +154,7 @@ private:
     string unshown() const { return doc.current().radiant ? doc.unplayable : string{}; }
     void map_properties();
     void chapter_properties();
-    void unit_properties(int index);
+    void unit_details(int index);
     // Format 2: side, deployment and character of a unit. True after a change, which moves every record.
     bool deployment(int index, bool lead, bool locked);
     void behaviour(Unit& unit);
@@ -146,15 +169,19 @@ private:
         string why{};             // it cannot be placed, or empty
     };
     string cards(const char* kind, const std::vector<Card>& all, const string& chosen, const string& nothing);
-    void shelf_controls();
-    void size_control();
+    // Controls on one line, or more when the panel is narrow.
+    struct Flow {
+        float used = 0;
+        void next(float width);
+    };
+    void shelf_controls(Flow& flow);
+    void size_control(Flow& flow);
     bool marked(const string& id) const; // on the chosen shelf
     void remember(const string& id);
     void keep_marks() const;
     // What a card of a panel holds over the last item: the ID of a unit, or `scenery` with the piece to place.
     string carried_unit(bool& let_go, bool& scenery);
     void put_piece(const Chapter& c, Tile tile);
-    void unit_window();
     bool commit(Project next); // one undo step, refused if it would stop a scene that works
     void scenery_properties();
     void event_list();

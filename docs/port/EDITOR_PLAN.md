@@ -370,6 +370,16 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Docked panels, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+- **What changed:** a neutral dark theme with the system's interface font, documents in tabs, and four panels that dock (Outliner, Details, Asset
+  browser, Project checks) around the viewport. The window of a unit and the inspector of Layout are one panel, Details. `studio_shell.cpp` has the frame.
+- **UI test:** it finds widgets by the name given to `ui::note` instead of pixels, and also covers tabs, the outliner, closing and resetting panels, and the
+  tool bar in a window of 1000 pixels. The five editor suites pass.
+- **In the real game:** `fe10_editor_engine_tests` without a mode and with `--ford`, `--tale`, `--fall`, `--fresh`, `--arrive` and `--edit`; `--smoke` and
+  `--rd-smoke`. Four sessions at once can pass the 60 seconds of `--arrive`: run it with at most one other.
+- **Not checked:** Windows x64 (fonts, `layout.ini`), and moving a panel by its tab with a real mouse.
+
 ### Units that arrive, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Second part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`turn`](../formats/campaign.md#arrivals) on enemy, ally and other units of format 2. The builder writes a

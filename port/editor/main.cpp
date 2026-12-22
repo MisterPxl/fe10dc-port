@@ -215,7 +215,10 @@ int main(int argc, char** argv) {
     bool smoke = argc == 2 && string(argv[1]) == "--smoke";
     bool rd_smoke = argc == 2 && string(argv[1]) == "--rd-smoke";
     if (!smoke && argc == 2 && argv[1][0] != '-') studio.open(utf8(argv[1]));
-    if (!smoke && !rd_smoke) studio.use_marks(utf8(user.c_str()) / "assets.txt");
+    if (!smoke && !rd_smoke) {
+        studio.use_marks(utf8(user.c_str()) / "assets.txt");
+        Studio::keep_layout(utf8(user.c_str()) / "layout.ini");
+    }
     int frames = 0;
     string last_title;
     auto began = SDL_GetTicks();

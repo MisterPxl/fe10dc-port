@@ -19,7 +19,7 @@ void icon(Icon kind, ImVec2 center, Color color, float size) {
     case Icon::None: break;
     case Icon::Boat:
         d->AddTriangleFilled(p(10,0),p(10,12),p(1,12),color);
-        d->AddTriangleFilled(p(12,4),p(12,12),p(19,12),rgb(0xffdb94));
+        d->AddTriangleFilled(p(12,4),p(12,12),p(19,12),gold);
         d->AddQuadFilled(p(0,14),p(20,14),p(15,18),p(5,18),color);
         break;
     case Icon::File: box(2,6,18,17); line(2,7,2,3); line(2,3,8,3); line(8,3,11,6); break;
@@ -73,12 +73,16 @@ void icon(Icon kind, ImVec2 center, Color color, float size) {
     }
     case Icon::Grid: box(2,2,18,18); line(10,2,10,18); line(2,10,18,10); break;
     case Icon::Copy: box(7,7,18,18); line(3,13,3,3); line(3,3,13,3); break;
+    case Icon::Folder: line(2,16,2,4); line(2,4,8,4); line(8,4,10,7); line(10,7,18,7); line(18,7,18,16); line(18,16,2,16); break;
+    case Icon::Box:
+        line(10,2,18,6); line(18,6,18,14); line(18,14,10,18); line(10,18,2,14); line(2,14,2,6); line(2,6,10,2);
+        line(2,6,10,10); line(18,6,10,10); line(10,10,10,18); break;
     case Icon::Bin: box(5,5,15,18); line(2,5,18,5); line(7,2,13,2); line(10,8,10,15); break;
     }
 }
 
 Color side_color(const string& side) {
-    if (side == "player") return rgb(0x54dcff);
+    if (side == "player") return blue;
     if (side == "enemy") return red;
     return side == "ally" ? mint : gold;
 }
@@ -90,7 +94,7 @@ void marker(ImVec2 center, float size, const string& side, bool faded) {
     d->AddCircleFilled(center,size*.46f,ink);
     d->AddCircle(center,size*.46f,tint,0,std::clamp(size*.045f,1.f,3.f));
     if (size >= 14) icon(Icon::User,center,tint,size*.63f);
-    if (faded) d->AddCircleFilled(center,size*.46f,rgb(0x151f2a,125));
+    if (faded) d->AddCircleFilled(center,size*.46f,rgb(0x1c1c1c,125));
 }
 
 namespace {
@@ -112,22 +116,10 @@ void flag(ImVec2 center, float size) {
     icon(Icon::Flag,center,gold,size*.8f);
 }
 
-void thumbnail(ImVec2 top, ImVec2 size, const Chapter& c) {
-    // Bound the cost even on large maps.
-    auto* d = GetWindowDrawList();
-    int w = std::min(int(c.map.front().size()),12), h = std::min(int(c.map.size()),8);
-    for (int y=0; y<h; ++y) {
-        auto& row = c.map[y*c.map.size()/h];
-        for (int x=0; x<w; ++x)
-            d->AddRectFilled(top+ImVec2(size.x*x/w,size.y*y/h),top+ImVec2(size.x*(x+1)/w,size.y*(y+1)/h),
-                             swatch(row[x*row.size()/w]));
-    }
-}
-
 void corners(ImVec2 top, float size, Color color) {
     auto* d = GetWindowDrawList();
     float inset = std::min(3.f,size*.08f), length = std::min(18.f,size*.23f);
-    d->AddRect(top+ImVec2(inset,inset),top+ImVec2(size-inset,size-inset),rgb(0x14283a,160),2,0,2);
+    d->AddRect(top+ImVec2(inset,inset),top+ImVec2(size-inset,size-inset),rgb(0x101010,160),2,0,2);
     for (int x : {-1,1}) for (int y : {-1,1}) {
         auto corner = top+ImVec2(x<0 ? inset : size-inset,y<0 ? inset : size-inset);
         d->AddLine(corner,corner-ImVec2(x*length,0),color,3);

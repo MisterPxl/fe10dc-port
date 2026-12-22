@@ -1,7 +1,7 @@
 // Opt-in local integration test. Needs a matching FE10 build and personal
 // RFEE01 extract. No game data, saves or captures are produced in the tree.
 #include "session.hpp"
-#include "studio.hpp"
+#include "ui.hpp"
 #include "formats.hpp"
 #include "radiant.hpp"
 #include "build.hpp"
@@ -1263,7 +1263,12 @@ static int run_fresh(const fs::path&, const fs::path& host, const fs::path& file
     CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_LeftArrow,60) && desk.key(ImGuiKey_Enter,60)); // Arrive, then Yes
     CHECK(desk.frames(300) && game.state == Preview::Victory && desk.key(ImGuiKey_Escape) && !desk.ui.playing());
 
-    auto click = [&](float x, float y) {
+    std::map<string,ui::Spot> places;
+    ui::spots = &places;
+    auto click = [&](const char* name) { // a widget by the name that ui.hpp notes
+        const auto found = places.find(name);
+        if (found == places.end()) return false;
+        const auto [x,y] = (found->second.low+found->second.high)*.5f;
         auto& io = GetIO();
         io.AddMousePosEvent(x,y);
         bool ok = desk.pump();
@@ -1276,13 +1281,14 @@ static int run_fresh(const fs::path&, const fs::path& host, const fs::path& file
         std::ifstream in(path,std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(in),{});
     };
+    CHECK(desk.pump()); // a first frame that notes them
     std::string error;
     const auto package = fe10::campaign::pack(base / "first-steps",error);
     CHECK(package && fe10::campaign::write_package(*package,base / "expected.zip").empty());
     std::ofstream(base / "mine.zip") << "an older package";
     for (auto* name : {"mine.zip","other"}) { // a file that the system's dialog agreed to replace, a name without .zip
         const auto from = SDL_GetTicks();
-        CHECK(click(271,32) && click(305,202) && desk.ui.requested == Picker::Package);
+        CHECK(click("menu/Build") && click("menu/Make package...") && desk.ui.requested == Picker::Package);
         std::fprintf(stderr,"checked in %d ms\n",int(SDL_GetTicks()-from));
         CHECK(desk.ui.package_place().filename() == "first-steps.zip");
         desk.ui.picked(Picker::Package,base / name,{});
@@ -1290,12 +1296,12 @@ static int run_fresh(const fs::path&, const fs::path& host, const fs::path& file
     }
     CHECK(!bytes(base / "expected.zip").empty() && bytes(base / "mine.zip") == bytes(base / "expected.zip"));
     CHECK(bytes(base / "other.zip") == bytes(base / "expected.zip") && !fs::exists(base / "mine.new.zip"));
-    CHECK(click(271,32) && click(305,202));
+    CHECK(click("menu/Build") && click("menu/Make package..."));
     desk.ui.picked(Picker::Package,base / "other",{}); // nobody was asked about other.zip
     CHECK(desk.pump() && bytes(base / "other.zip") == bytes(base / "expected.zip"));
     game.stop();
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The new campaign passed. It was won with F5, then packaged from the File menu.");
+    std::puts("The new campaign passed. It was won with F5, then packaged from the Build menu.");
     return 0;
 }
 

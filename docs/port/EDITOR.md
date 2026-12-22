@@ -40,12 +40,27 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
   **Scene** shows a setup message. The project never includes the disc, a save,
   a render, generated tables or a compiled copy of a disc message file.
 
+## The window
+
+- **Viewport**, in the middle: the chapter as the game draws it (**Scene**) or its grid (**Layout**). The buttons over it
+  choose the view; its corners show the state of the game and the goal.
+- **Outliner**, top right: the campaign as a tree of chapters, units, goal, terrain, scenery and dialogue, then the database. A click
+  selects on the map or opens a tab; the arrow of a row unfolds it. Its search looks in every chapter.
+- **Details**, bottom right: what is selected, or the settings of the tool.
+- **Asset browser**, at the bottom: the characters, classes and scenery of your disc, and the characters of the campaign.
+- **Project checks**: what the format or the game refuses, with a button that leads there. Click the left of the bottom line to open it.
+
+Each chapter, dialogue and table opens in a tab above the tool bar; a middle click or its cross closes it. Drag the tab of a
+panel to dock it elsewhere or let it float, and the line between two panels to resize them. The **Window** menu shows and hides
+them, and **Reset layout** puts them back. The places are kept in `layout.ini` beside the editor's settings. **F5** gives the viewport the room of the
+outliner and the assets until it ends.
+
 ## Try The River Post
 
 1. **Scene** starts the real game in edit mode: the map and its units stand still,
    with no HUD, turn or menu, and keys do not reach the game. Look for **Live** and
    Nell at (15, 18). Right-drag on the picture to turn the view, middle-drag to move
-   it, scroll to zoom; the arrow button at the end of the tool bar returns to the game's camera.
+   it, scroll to zoom; **Reset view**, over the picture, returns to the game's camera.
    **Select**, **Paint**, **Place**, **Goal**, **Height** and **Scenery** (keys 1–6) work
    on the picture as on the grid, with the same undo steps. Units and scenery are clicked
    on their model; **Paint**, **Height** and **Goal** act on the ground. With **Select**,
@@ -56,21 +71,21 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
    items, happens in the running scene too. Editing a character, class or item definition,
    or the map size, starts a new session, which keeps your view. Use undo to return to the
    sample placements.
-   The button at the right end of the tool bar, or **G**, shows the grid under the picture. Both edit the same map: an edit
+   **Grid beside**, over the picture, or **G**, shows the grid under the picture. Both edit the same map: an edit
    in one shows in the other at once, and the tile under the pointer is outlined in both. A drag ends in the view where it
-   began. Units of the panel can be dropped on either, and WASD and F work on this grid too.
+   began. Cards of the asset browser can be dropped on either, and WASD and F work on this grid too.
    A unit or a goal that the game would refuse is not placed, and a message says why. Other edits, such as deep water painted
    under a unit, are kept: the picture then says that it still shows the last map it could play, the footer and **Project
    checks** give the reason, and the scene catches up by itself once the chapter is mended.
 2. **Layout** shows the same map as a grid, with relative coordinates. Drag a unit, choose a
    tool, or use 1–6, WASD and F. Scroll to zoom, middle-drag to pan and right-click
    to sample. Colored cells are the design grid. A painted terrain with an RD
-   preset changes the movement rules in the game, never the models. The **Goal** inspector
+   preset changes the movement rules in the game, never the models. The **Goal** tool
    controls the map origin, victory, defeat, dimensions and chapter order.
-3. **Dialogue** edits ordered start, victory and defeat lines. **Characters**,
+3. **Dialogue**, in the outliner, edits ordered start, victory and defeat lines. **Characters**,
    **Classes**, **Items** and **Terrain** open the shared database, including
    references and RD model/effect presets. Renaming IDs updates references.
-4. **Run in RD** or **F5** starts the selected chapter from its current values,
+4. **Play in RD** or **F5** starts the selected chapter from its current values,
    including unsaved edits. Advance the opening dialogue with Enter, select Nell
    with Enter, press Right four times, confirm (19, 18) and choose **Wait**.
    The native event checks her position after committing the action. Advance the
@@ -92,7 +107,7 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
 | Enter after victory | Next chapter or return to editing |
 
 The on-screen directions and confirm/back buttons are also available. The left
-and right arrows in the top toolbar undo and redo edits. Use the platform
+and right arrows at the start of the tool bar undo and redo edits. Use the platform
 save shortcut or **Save as** to keep changes. The editor revalidates the
 staged source, checks for external edits and keeps a rollback copy during
 publication. An interrupted save can leave a `.fe10-save` directory. Preserve
@@ -101,7 +116,7 @@ Automatic interrupted-save recovery is pending.
 
 ## Format 2 projects
 
-Open the folder of a [format 2](../formats/campaign.md#format-2) project as any other. The top bar shows the format beside the name. Every field survives a save; a file that
+Open the folder of a [format 2](../formats/campaign.md#format-2) project as any other. The menu bar shows the format beside the name. Every field survives a save; a file that
 did not change is not written. **Scene** and **Layout** both edit them and **F5** plays the chapter. To play the whole campaign with its
 saves, [package](../formats/campaign.md#package) it and use the launcher. **New campaign** makes format 2; format 1 projects still open, save and play.
 
@@ -110,12 +125,12 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   (it keeps those of the army), a free place its character. The **Place** tool has a **Free place** box for the player's side.
 - **Scene** shows a chapter as the story brings it if nobody died: a forced unit with the items it joined with, the next member
   on a free place. A place that nobody is left for is an outline. A change that the game cannot show yet leaves the last
-  map there, and a line under the picture says why.
+  map there, and a line over the picture says why.
 - **F5** plays the chapter with the campaign's own names, classes and items, from the same files that a package would give, up to
   its victory or defeat. The army is the one of a story where nobody died: each member has the level and the items it joined
   with. Lines tied to a flag show if an earlier chapter sets it. Experience, used items and deaths do not go on to the next
   chapter, as in format 1, and the project's Luau modules and overlays are not used.
-- **Make package** (File menu, or **Project settings**) writes the ZIP to share, with your changes as they are on the screen, saved
+- **Make package** (Build menu, tool bar or **Settings**) writes the ZIP to share, with your changes as they are on the screen, saved
   or not. It first makes the same checks as `fe10_campaign_pack`, so it needs your disc, and says what to change. A new campaign
   needs an ID of its own before that. Players drop the ZIP on the launcher.
 - **Units of the disc** become records of the campaign when you place them, with IDs of at most 15 characters. A record that you
@@ -129,7 +144,7 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   tooltip and the unit list of **F5** say when they come.
 - **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
-- **Database.** **Record of the disc to copy** is the `base` of a character, class or item: type it or choose it from your disc.
+- **Database.** **Copies** is the `base` of a character, class or item: type it or choose it from your disc.
   Below it are the values that a record can change in its copy: level, statistics, growths, weapon ranks and skills of a character; caps, highest
   ranks and skills of a class; might, hit, critical, weight and rank of a weapon. A grey number is that of the copy. Type over it to
   change it, clear the field or use **As the copy** to go back. Without a disc folder the grey text says only `copy`.
@@ -173,10 +188,10 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 
 ## Units of the disc
 
-In **Scene**, with **Select** or **Place**, the right panel lists the units of your disc: **Characters** (people of the
-story), **Classes** (nameless units of any class) and **Project** (the characters of this campaign). Each is a card with a picture of
+The asset browser lists the units of your disc: **Characters** (people of the
+story) and **Classes** (nameless units of any class). **This campaign** has the characters of the project. Each is a card with a picture of
 its map model. Drag one onto the map, or click it and then a tile.
-**New units are** sets their side; a drop on a unit takes its place and keeps its side, which is how to change the player.
+The list beside the search sets their side; a drop on a unit takes its place and keeps its side, which is how to change the player.
 A new unit holds a basic weapon of its class; laguz and dragons get their natural one from the game.
 
 ## Cards
@@ -189,8 +204,8 @@ The editor draws the pictures itself from your disc, without the game, when a ca
 stay in memory: no file holds them. A few models have no picture (a texture that the disc lacks, or only smoke) and show a symbol. Favourites and recent
 cards are kept in `assets.txt` beside the editor's settings.
 
-Click a unit to open its window: side, class, HP, movement, weapons and items, removal. Another class brings its HP and
-basic weapon. Movement belongs to the class, so it changes every unit of that class. The game has one movement per class of
+Click a unit on the map or in the outliner. **Details** has its side, class, HP, movement, weapons and items, and removes it. Another class brings its HP and
+basic weapon. Movement belongs to the class, so it changes every unit of that class; the panel says how many others there are. The game has one movement per class of
 its own: a class of the disc added beside a preset of the same class (`JID_BLADE` for `myrmidon`, `JID_BANDIT` for `bandit`)
 takes the movement of the preset, and a chapter whose units give one class two movements does not run. A unit keeps the name and looks the
 game gives it. The project stores only the record names (`base`), never anything read from the disc.
@@ -201,7 +216,7 @@ game gives it. The project stores only the record names (`base`), never anything
 |---|---|
 | Flat map | Scene `flat` makes a flat map of the chapter's grid, with `x` and `y` as the margin on each side (1 or more; 18 × 14 to 64 × 64 tiles in all). Units and the cursor stay out of the margin. Terrain without a preset is `plain`. New projects use it. The editor writes the 3D ground and its textures itself: each terrain has its own look, and 28 tiles of dark ground surround the map for the camera. Light, fog and shader settings come from `bmap0101`. |
 | Heights | A flat map can have [`heights`](../formats/campaign.md#chapters), painted with the **Height** tool (key 5). The tool puts whole tiles at one height and the tiles next to them become slopes. The margin goes on as the edge of the grid. A slope never stops a unit, however steep: paint the side of a hill with `cliff` to close it. The host stops if the running game has another height. Not for `bmap0101`. |
-| Scenery | A flat map can have [`props`](../formats/campaign.md#chapters), placed with the **Scenery** tool (key 6): click to place, drag to move, right-click to pick, Q and E to turn the next one, **Turn** and **Remove** in the panel. The cards show 365 of the 431 models of the disc's battle maps; the others say why not under **Cannot be placed**. A model is copied with its textures and its animation from the player's disc when the map is built. A closed piece gets a terrain of the disc that only fliers enter, and the height of the model; it may not cover a unit or the goal. **On foot** changes that for one piece. Units walk on bridges, which lie on the higher bank, and on stairs, which go up half a tile per tile: paint the ground at their top that much higher. No two pieces share a tile. On a slope a piece stands at its lowest corner. Roofs do not open, chests and doors are only shapes. |
+| Scenery | A flat map can have [`props`](../formats/campaign.md#chapters), placed with the **Scenery** tool (key 6): click to place, drag to move, right-click to pick, Q and E to turn the next one, **Turn** and **Remove** in **Details**. The cards show 365 of the 431 models of the disc's battle maps; the others say why not under **Cannot be placed**. A model is copied with its textures and its animation from the player's disc when the map is built. A closed piece gets a terrain of the disc that only fliers enter, and the height of the model; it may not cover a unit or the goal. **On foot** changes that for one piece. Units walk on bridges, which lie on the higher bank, and on stairs, which go up half a tile per tile: paint the ground at their top that much higher. No two pieces share a tile. On a slope a piece stands at its lowest corner. Roofs do not open, chests and doors are only shapes. |
 | Scene | One 32 × 30 `bmap0101` scene in the prologue chapter slot. Both River Post chapters use its existing geometry. The source rectangle translates placements and goals. It does not fence in movement. Check the actual terrain before placing units. |
 | Terrain | A terrain entry's optional `radiant` preset gives its painted tiles the rules of an FE10 terrain: `plain`, `paved`, `shallows`, `sand`, `bushes`, `marsh`, `deep` (deep water) or `cliff`. Only fliers enter the last two: a unit or goal placed there is refused. Tiles without a preset keep the scene's own. On `bmap0101` the 3D ground does not change. The host rebuilds `map.cmp` in memory and stops if the running game reads another terrain. |
 | Characters | One player and up to 31 enemies. One distinct character name per preset per chapter, repeated enemies allowed. A person of the disc can stand in a chapter once if it is the player. No new database slots. |
@@ -241,5 +256,6 @@ build/ci-gfx/editor/fe10_editor_engine_tests sdk/campaigns/river-post build/ci-g
 
 The last command checks 180 frames with an actual window. Use
 `fe10_editor.exe --rd-smoke` on Windows. The ordinary `--smoke` checks four editor frames only.
-The GPU-independent checks run in the graphics suite. No original-game parity
+The GPU-independent checks run in the graphics suite. The interface test finds each widget by the name that `ui::note` gives it, wherever
+the panels are: give a new control a name instead of a position. No original-game parity
 or Windows gameplay result follows from these tests.

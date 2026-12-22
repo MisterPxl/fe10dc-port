@@ -30,7 +30,9 @@ bool restore(const char* id, const char* name, bool changed) {
     label(top+ImVec2(0,8),name,faint,small);
     if (!changed) return Dummy({1,26}), false;
     SetCursorPosX(GetCursorPosX()+space()-104);
-    return button(id,"As the copy",Icon::None,104,Look::Flat,"Take the values of the copied record again",26);
+    const bool back = button(id,"As the copy",Icon::None,104,Look::Flat,"Take the values of the copied record again",26);
+    note(string("restore/")+name);
+    return back;
 }
 } // namespace
 
@@ -49,6 +51,7 @@ bool Studio::value_field(const char* name, std::optional<int>& value, const stri
             value = int(std::clamp(std::strtol(typed.c_str(),nullptr,10),long(minimum),long(limit)));
     }
     if (IsItemDeactivated()) doc.end_group();
+    note(string("field/")+name);
     PopID();
     return changed;
 }
@@ -71,6 +74,7 @@ void Studio::value_grid(const char* name, std::map<string,int>& own, const std::
                 if (value) own[key] = *value;
                 else own.erase(key);
             }
+            note(string(name)+"/"+key);
         }
         EndTable();
     }
@@ -94,7 +98,7 @@ void Studio::skill_list(Values& own, const Values* copied) {
         if (button("remove","",Icon::Cross,32,Look::Flat,"Remove this skill",32)) {
             list.erase(list.begin()+int(i));
             changed = true;
-        }
+        } else note("skill/"+list[i]+"/remove");
         PopID();
     }
     SetNextItemWidth(-1);
