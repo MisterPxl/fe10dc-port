@@ -10,7 +10,7 @@ flow. How: [maps_events.md](../formats/maps_events.md#44-how-chapters-follow-eac
 Table of commands: [maps_events.md](../formats/maps_events.md#42-trigger-kinds).
 **2d answered yes:** army, dead units, items, convoy, gold and flags survive a save in the base and a Battle Save.
 **Format 2 is decided and written** (2026-12-19): reader, writer, checker, schemas, and an example, `sdk/campaigns/river-post-2`.
-Reference: [campaign.md](../formats/campaign.md#format-2). Campaign Studio refuses to open it.
+Reference: [campaign.md](../formats/campaign.md#format-2). Campaign Studio edits it in **Layout**; **Scene** and **F5** are format 1 only.
 **The builder turns a format 2 project into files of the game, in memory** (`port/editor/build.hpp`). The River Post is played with them from
 New Game to the ending, save and resume included, and a made-up campaign passes 54 chapters.
 **The package is done** ([format](../formats/campaign.md#package)): `fe10_campaign_pack` writes a folder or a ZIP, checked against the author's disc.
@@ -57,25 +57,21 @@ the picture. A crash of the editor's own picture upload was fixed the same day.
 **Tried by hand** (the user, 2026-12-22, macOS): the tools in **Scene** go very well. At the user's request outlines are now
 faint behind the models, from the depth of the game's picture. [Record](EDITOR_PLAN.md#outlines-behind-the-models-macos-arm64-rfee01-rev-0-2026-12-22).
 
+**M4.2e met on macOS** (the user, 2026-12-22): "everything passes", after save, reopen and **F5** on a new campaign.
+**Format 2 in Campaign Studio, part 1 of 4, done** (2026-12-22): open, edit and save without loss. [Record](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22).
+
 ## Next session (from 2026-12-22)
 
 Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` (tools in `build/ui-tools/bin`, not on PATH).
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **To try by hand** (`open "build/ci-gfx/editor/Campaign Studio.app"`); ask for the result if it is not recorded here.
-   In **Scene**:
-   - The tile under the pointer is outlined in gold and the header reads its tile and height. Check a hill, a cliff
-     and the ford, and that the margin of a flat map shows nothing.
-   - Move the ford, a unit and a house with the mouse only; undo one step; save, reopen, play with **F5**; **Layout**
-     shows the same state. This is the pass condition of M4.2e. The camera must not jump back.
-   - Scenery and goal changes show in the scene (not yet checked on the real host). The turn handle is easy to hit.
-   - Another chapter starts a new session with the game's camera.
-   Record what was seen in [EDITOR_PLAN.md](EDITOR_PLAN.md#pointer-tools-m42e-step-5-macos-arm64-2026-12-21).
-2. **Live add by hand:** in **Scene**, place an enemy, remove one, give a unit an item, undo. The picture must change at
-   once, with the weapon in the unit's hand. Then **F5**: the names on the HUD must be right.
-   Also drag a character and a class from the right panel, open a unit's window, change its class and weapon, **F5**.
-   Then press **G**: paint and drag on the grid under the picture, and watch the scene. With these two checks M4.2e can close.
+1. **Format 2 in Scene** (part 2): `Session` sends one chapter in format 1 (`copy`, `rd::plan`); a format 2 chapter has several players,
+   free places and forced units without items, so show it as the story would find it. Then `place_unit`, `adopt_*`, `own_character`,
+   `reclass` and `unit_window` must follow the army: IDs of at most 15 characters, records matched by `base` **and** name, a member
+   changed in place and not copied. **Scene** and **F5** open again where `Document::army()` closes them.
+2. **F5 for one chapter** (part 3), then **the package from the editor** (part 4, `fe10_campaign_pack` has the code) and format 2 for
+   **New campaign**. Try part 1 by hand first: open a copy of `sdk/campaigns/river-post-2`.
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over long sessions (400 reloads with units in and out pass).
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in

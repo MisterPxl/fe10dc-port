@@ -370,6 +370,25 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Format 2 in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+First of four parts: open, edit and save a [format 2 project](EDITOR.md#format-2-projects) without losing a field. Still closed:
+**Scene**, **F5** and packaging from the editor. `deploy_unit` (`port/editor/document.cpp`) keeps side, deployment, inventory and
+army in step; `Studio::deployment` is its panel. A project that is already broken accepts any step (`Document::force`), so
+that a new chapter order can be repaired unit by unit.
+
+- `fe10_editor_core`: The River Post in format 2, opened and saved elsewhere, gives the same bytes. One change alters one
+  document and undo brings all back. Renamed characters and flags keep their references; side and deployment changes, a new
+  chapter and a broken order are checked with the reader.
+- `fe10_editor_ui` clicks through it: free place to forced unit and back, a refused change of side, the Place tool, Seize, flags,
+  new records, chapters added, copied, swapped and repaired in two steps. No game session starts. Both tests also pass with AddressSanitizer.
+- **With the real disc:** a project edited in the panels (a free place, a third chapter, Seize in the first) passes
+  `fe10_campaign_check --fe10-limits`, packs, builds, and `script_checks/campaign/verify.py` finds no difference.
+- Format 1 did not change: `--ford`, `--edit`, `--units`, `--props`, `--reload`, `--camera`, `--pick` and the borrowed-scene test pass.
+- The panels were looked at in pictures drawn off screen from the UI's draw lists, not in the window.
+
+Not checked: a person using it in the window, the edited campaign played in the game, Windows x64 and Rev 1.
+
 ### Outlines behind the models, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Asked by the user: the part of an outline that passes behind what the game drew is now drawn at a quarter of its opacity.
@@ -384,7 +403,8 @@ that changes. Where the GPU cannot read the depth back (MSAA), lines are drawn w
   takes 5.2 s for 180 pictures, against 4.8 s before.
 
 **By hand** (the user, same day, macOS): the pointer tools and the scenery in **Scene** "go very well". The steps of the pass
-condition of M4.2e (undo, save, reopen, **F5**, grid) were not reported one by one.
+condition of M4.2e (undo, save, reopen, **F5**, grid) were not reported one by one. Later the same day, asked for save, reopen and
+**F5** on a new campaign with a river, a ford and a house, the user answered that everything passes: M4.2e is met on macOS.
 
 Not checked: Windows x64 and Rev 1.
 

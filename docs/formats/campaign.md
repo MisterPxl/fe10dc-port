@@ -1,6 +1,6 @@
 # Campaign source format
 
-Two formats exist. This page describes format 1, used by Campaign Studio, then what changes in
+Two formats exist. This page describes format 1, which Campaign Studio shows in the running game, then what changes in
 [format 2](#format-2), made for campaigns that keep their army from chapter to chapter.
 
 A campaign is a folder you can edit in a text editor. Start with
@@ -162,7 +162,8 @@ another adapter can implement them. The current preview refuses unsupported bind
 ## Format 2
 
 Status on 2026-12-20: a campaign in format 2 can be checked, [built](#what-the-builder-makes), [packaged](#package), then
-[installed and played](#install-and-play) from the launcher (Windows x64, Rev 1). Campaign Studio refuses to open format 2. The decision and its evidence are in
+[installed and played](#install-and-play) from the launcher (Windows x64, Rev 1). Campaign Studio
+[opens, edits and saves it](../port/EDITOR.md#format-2-projects) in **Layout**, but does not show or play it yet. The decision and its evidence are in
 [EDITOR_PLAN.md](../port/EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d). Example:
 [The River Post in format 2](../../sdk/campaigns/river-post-2/campaign.json). Schemas: `sdk/campaigns/schema/v2/`.
 

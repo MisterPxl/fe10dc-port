@@ -14,6 +14,9 @@ std::vector<Link> references(const Project& p, Table table, const string& id) {
                 links.push_back({p.characters[i].name,"database.json#/characters/"+to_string(i)});
         return links;
     }
+    if (table == Table::Characters)
+        for (size_t i = 0; i < p.army.size(); ++i)
+            if (p.army[i] == id) links.push_back({"The army","campaign.json#/army/"+to_string(i)});
     for (auto& c : p.chapters) {
         auto path = "chapters/"+c.id+".json#/";
         auto label = c.name+"  ·  ";

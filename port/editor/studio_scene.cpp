@@ -11,7 +11,7 @@ using namespace ui;
 // The edit session stays up on the map pages: an edit there reloads the scene in about 50 ms, a new
 // session takes seconds. Play (F5) always starts afresh.
 void Studio::sync_scene() {
-    const bool map = page == Page::Scene || (page == Page::Map && doc.current().radiant);
+    const bool map = !doc.army() && (page == Page::Scene || (page == Page::Map && doc.current().radiant));
     if (!test && !map) {
         if (preview.state != Preview::Idle) preview.stop();
         return;
@@ -188,7 +188,7 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
                 press(c,tile,active);
                 if (under >= 0) {
                     const auto& what = standing[under];
-                    const string who = what.unit >= 0 ? name_of(doc.project.characters,c.units[what.unit].character)
+                    const string who = what.unit >= 0 ? unit_name(doc.project,c.units[what.unit])
                                                       : rd::scenery(c.props[what.prop].model)->label;
                     label(readout,who+"   /   "+coord(tile),text);
                 } else {
@@ -442,7 +442,7 @@ void Studio::play_controls() {
             auto& u = f.units[i];
             auto& entry = c.units[i];
             auto pos = GetCursorScreenPos();
-            string name = name_of(p.characters,entry.character);
+            string name = unit_name(p,entry);
             label(pos+ImVec2(0,3),name,side_color(entry.side),bold,space()-81);
             string health = u.hp <= 0 ? "—" : to_string(u.hp)+" / "+to_string(u.maximum);
             label(pos+ImVec2(space()-70,3),health,text);

@@ -114,7 +114,7 @@ accepted [format v2](EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d).
 ### Step 3 · A real campaign session (M4.1)
 
 - [x] **Format 2** in `port/campaign`: [reader, writer, checker and schemas](../formats/campaign.md#format-2) (2026-12-19). Format 1 projects
-      still open. Campaign Studio refuses format 2 for now.
+      still open. Campaign Studio opens, edits and saves it in **Layout** (2026-12-22, [evidence](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22)); not yet **Scene**, **F5** or the package.
 - [x] **Builder, in memory:** files that mix the project with the disc (`FE10Data.cms`, messages, scripts, maps) are built on the player's
       machine, from their own disc ([what it makes](../formats/campaign.md#what-the-builder-makes), 2026-12-19). The River Post is played
       from New Game to the ending.
@@ -140,12 +140,13 @@ Can start after step 1, next to steps 2 and 3.
 - [x] Props from the 43 `bmap*` packs of the player's disc: place, rotate, move, delete, with their footprint (2026-12-20, 21 models).
 - [~] Across the ford rebuilt on a blank map and played: `fe10_editor_engine_tests --ford` passes on macOS ARM64, Rev 0 (2026-12-21,
       [evidence](EDITOR_PLAN.md#verification-record)). Open: Windows x64, and a person building it with the tools.
-- [ ] **M4.2e, editing in the 3D view** (decided by the user, 2026-12-21): the Layout tools become pointer modes in
+- [x] **M4.2e, editing in the 3D view** (decided by the user, 2026-12-21): the Layout tools become pointer modes in
       the engine's own view, with real models, free camera, picking and updates without a restart. The grid stays as a
       secondary view. Plan and order: [EDITOR_PLAN.md](EDITOR_PLAN.md#m42e-editing-in-the-3d-view). The spike
       answered yes (2026-12-21, macOS ARM64, Rev 0): the running host takes a new map and unit tiles in about 50 ms.
       Edit mode is done (map and units standing still, no turn, no input) and Campaign Studio's Scene view uses it. The
-      free camera, picking, the pointer tools and the grid under the scene are done (2026-12-22). Open: a person using them.
+      free camera, picking, the pointer tools and the grid under the scene are done (2026-12-22), and the user
+      edited, saved, reopened and played a new campaign with them on macOS the same day. Windows is not checked.
 
 **Done when** moving the ford changes the route of the player **and** of the enemy, after save and reopen, and the
 same edit can be made with the mouse in the 3D view (M4.2e).
@@ -200,5 +201,5 @@ Full-game conversions, other importers, pair-up, battalions, combat arts, world 
 - Record separately what compiles, what runs, what matches the original and what was played by hand.
 - A step that fails its check changes this plan; it is not worked around in silence.
 
-**Start here (2026-12-22):** the hand checks of M4.2e ([M4_HANDOFF.md](M4_HANDOFF.md)), on macOS. Whenever Windows is available: `--ford` there and
+**Start here (2026-12-22):** format 2 in **Scene**, then **F5** and the package from the editor ([M4_HANDOFF.md](M4_HANDOFF.md)), on macOS. Whenever Windows is available: `--ford` there and
 Across the ford built by a person in Campaign Studio (closes M4.2d).

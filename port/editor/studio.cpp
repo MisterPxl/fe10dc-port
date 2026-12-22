@@ -71,10 +71,11 @@ void Studio::select_chapter(int index, bool keep_session) {
         preview.stop();
         steered = false; // another chapter starts from the game's camera
     }
-    page = doc.current().radiant ? Page::Scene : Page::Map;
+    page = doc.current().radiant && !doc.army() ? Page::Scene : Page::Map;
     tool = Tool::Select;
     dragged = held_prop = -1;
     inspecting = false;
+    placed.reset();
     stroke = {-1,-1};
     cursor = {-1,-1};
     pan = {};
@@ -147,13 +148,22 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
     if (type == Picker::Disc) {
         preview.stop();
         preview.select_disc(path);
-        page = Page::Scene;
+        if (!doc.army()) page = Page::Scene;
     } else if (type == Picker::Open) open(path);
     else if (auto problem = doc.save(path); !problem.empty()) fail(problem);
     else tell("Saved a working copy");
 }
 
 bool Studio::commit(Project next) {
+    if (doc.army()) { // no preview yet. A project that is broken already is mended one step at a time
+        if (doc.problem.empty()) {
+            auto why = doc.replace(std::move(next));
+            fail(why);
+            return why.empty();
+        }
+        doc.force(std::move(next));
+        return true;
+    }
     rd::Plan plan;
     if (rd::plan(doc.project,doc.chapter,plan).empty())
         if (auto why = rd::plan(next,doc.chapter,plan); !why.empty()) {
@@ -186,6 +196,8 @@ void Studio::history(bool redo) {
 }
 
 void Studio::toggle_test() {
+    if (!test && doc.army())
+        return fail("Run in RD plays format 1 projects only for now. Make a package with fe10_campaign_pack and play it from the launcher.");
     doc.end_group();
     preview.stop();
     test = !test;
@@ -259,7 +271,13 @@ void Studio::header(float w) {
         if (MenuItem("Quit")) close();
         EndPopup();
     }
-    label({327,24},doc.project.name,doc.dirty() ? gold : text,bold,w-733);
+    // The format beside the name: the two examples have the same one.
+    const string format = "FORMAT "+to_string(doc.project.format);
+    const float badge = small->CalcTextSizeA(small->FontSize,1000,0,format.c_str()).x;
+    const float room = std::max(0.f,w-733-badge-14);
+    label({327,24},doc.project.name,doc.dirty() ? gold : text,bold,room);
+    const float after = std::min(room,bold->CalcTextSizeA(bold->FontSize,10000,0,doc.project.name.c_str()).x);
+    label({327+after+14,26},format,faint,small);
     if (doc.dirty()) d->AddCircleFilled({318,32},3.5f,gold);
     absolute(w-390,14);
     BeginDisabled(!doc.can_undo());
@@ -397,6 +415,11 @@ void Studio::draw() {
         auto next = doc.project;
         if (place_unit(next,doc.chapter,disc_units(),unit,tile,side) < 0) tell("Cannot place this unit here");
         else if (commit(std::move(next))) selected = tile;
+    }
+    if (placed) {
+        auto next = std::move(*placed);
+        placed.reset();
+        if (commit(std::move(next))) change_tool(Tool::Select);
     }
     absolute(w-right,head);
     PushID(test ? -1 : int(page)*tool_count+int(tool));

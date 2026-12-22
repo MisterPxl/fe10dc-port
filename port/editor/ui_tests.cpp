@@ -407,6 +407,97 @@ static int run() {
     CHECK(units().size() == 3 && same(units()[2].position,{2,1}) && !shown());
     at(spot); button_down(true); button_down(false);
     CHECK(shown());
+
+    // Format 2, in Layout: the army, free places, flags and disc records. No session runs.
+    Capture story;
+    Studio saga(".",story);
+    auto turn = [&] { NewFrame(); saga.draw(); Render(); };
+    auto hit = [&](float x, float y) {
+        io.AddMousePosEvent(x,y); turn();
+        io.AddMouseButtonEvent(0,true); turn();
+        io.AddMouseButtonEvent(0,false); turn(); turn();
+    };
+    auto type = [&](ImGuiKey code) { io.AddKeyEvent(code,true); turn(); io.AddKeyEvent(code,false); turn(); };
+    turn(); turn();
+    saga.open("../river-post-2");
+    turn(); turn();
+    const auto& tale = saga.document();
+    const auto& q = tale.project;
+    CHECK(tale.army() && !tale.dirty() && story.state == Preview::Idle);
+    const int sessions = story.launches;
+    const auto whole = encode(q);
+    auto back = [&] { hit(908,32); return encode(q) == whole && !tale.dirty(); };
+    hit(720,105); // Scene is closed
+    type(ImGuiKey_F5); // and so is the game: a message says so
+    CHECK(!saga.playing());
+    type(ImGuiKey_Escape);
+    hit(102,213); // The beacon
+    hit(497,618); // the free place
+    hit(1120,340); hit(1040,385); // Deployment: someone in particular
+    CHECK(q.chapters[1].units[1].character == "ivo" && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
+    hit(1120,340); hit(1040,414); // and free again
+    CHECK(encode(q) == whole);
+    hit(908,32);
+    CHECK(q.chapters[1].units[1].character == "ivo");
+    CHECK(back());
+    hit(497,503); // a Night Watch: the other one keeps this character out of the army
+    hit(1120,278); hit(1040,323); // Allegiance: player
+    CHECK(encode(q) == whole);
+    type(ImGuiKey_Escape);
+    type(ImGuiKey_3); // Place, for the player's side
+    hit(1120,303); hit(1040,348);
+    hit(612,395); // refused for the same reason
+    CHECK(encode(q) == whole);
+    type(ImGuiKey_Escape);
+    type(ImGuiKey_3);
+    hit(1006,342); // Free place
+    hit(612,395);
+    CHECK(q.chapters[1].units.size() == 5 && q.chapters[1].units[4].deploy == "free" && tale.problem.empty());
+    CHECK(back());
+    hit(211,96); // a new chapter: Nell cannot have died
+    CHECK(q.chapters.size() == 3 && q.chapters[2].units[0].character == "nell" && tale.problem.empty());
+    CHECK(back());
+    hit(102,151);
+    type(ImGuiKey_4); // Goal: the victory no longer sets the flag, then the unit seizes instead of arriving
+    hit(1006,441);
+    CHECK(q.chapters[0].sets.empty() && tale.problem.empty());
+    CHECK(back());
+    hit(1120,278); hit(1040,352);
+    CHECK(q.chapters[0].reach->kind == "seize" && same(q.chapters[0].reach->target,{4,1}) && tale.problem.empty());
+    CHECK(back());
+    hit(110,500); // Project settings: a flag more
+    hit(315,553);
+    CHECK(q.flags == std::vector<string>({"beacon_warned","flag_1"}) && tale.problem.empty());
+    CHECK(back());
+    for (float y : {308.f,350.f,392.f,434.f}) { // a new record of each table
+        hit(110,y); hit(892,120);
+        CHECK(tale.problem.empty() && tale.limits.size() == (y < 430));
+        CHECK(back());
+    }
+    // The beacon first: Nell now joins there. Two steps, and the project is broken between them.
+    auto scroll = [&] { io.AddMousePosEvent(1120,700); turn(); io.AddMouseWheelEvent(0,-40); for (int i=0; i<30; ++i) turn(); };
+    hit(102,213);
+    type(ImGuiKey_4);
+    scroll();
+    hit(1006,733);
+    CHECK(q.chapters[0].id == "beacon" && !tale.problem.empty());
+    type(ImGuiKey_1);
+    hit(612,618);
+    hit(1120,360); hit(1040,405); // Deployment: joins
+    CHECK(q.chapters[0].units[0].deploy == "join" && tale.problem.find("chapters/crossing.json#/units/0/deploy") == 0);
+    hit(102,213);
+    hit(1120,360); hit(1040,405); // must stand here
+    CHECK(q.chapters[1].units[0].deploy == "forced" && q.chapters[1].units[0].items.empty() && tale.problem.empty());
+    hit(908,32); hit(908,32);
+    CHECK(back());
+    // A copy of the first chapter: who joined in the original is in the army.
+    hit(102,151);
+    type(ImGuiKey_4);
+    scroll();
+    hit(1084,733);
+    CHECK(q.chapters.size() == 3 && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
+    CHECK(back());
+    CHECK(story.launches == sessions);
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;
 }

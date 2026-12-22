@@ -53,7 +53,10 @@ void Studio::chapter_tabs(float w) {
         Dummy({w,51});
     } else {
         SetCursorPos({GetCursorPosX()+w-278,GetCursorPosY()+7});
-        if (button("scene","Scene",Icon::Play,82,page == Page::Scene ? Look::Active : Look::Flat)) page = Page::Scene;
+        BeginDisabled(doc.army());
+        if (button("scene","Scene",Icon::Play,82,page == Page::Scene ? Look::Active : Look::Flat,
+                   doc.army() ? "Scene shows format 1 projects only for now" : "")) page = Page::Scene;
+        EndDisabled();
         SameLine(0,4);
         if (button("map","Layout",Icon::Grid,86,page == Page::Map ? Look::Active : Look::Flat)) page = Page::Map;
         SameLine(0,4);
@@ -108,8 +111,9 @@ void Studio::workspace() {
     string goal = "Rout all enemies";
     if (c.reach) {
         auto i = find_id(c.units,c.reach->unit);
-        string who = i >= 0 ? name_of(doc.project.characters,c.units[i].character) : c.reach->unit;
-        goal = who+" to ("+coord(c.reach->target)+")";
+        string who = i >= 0 ? unit_name(doc.project,c.units[i]) : c.reach->unit;
+        goal = who+(c.reach->kind == "seize" ? " seizes (" : c.reach->kind == "arrive" ? " arrives at (" : " to (")+
+               coord(c.reach->target)+")";
     }
     icon(Icon::Flag,pos+ImVec2(11,17),gold);
     label(pos+ImVec2(30,9),goal,muted,nullptr,w-233);
@@ -148,6 +152,13 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
         }
         stroke = tile;
     } else if (tool == Tool::Place && unit < 0 && down) {
+        if (doc.army()) { // refused when it breaks a rule of the format
+            placed = doc.project;
+            auto& units = placed->chapters[doc.chapter].units;
+            units.push_back({unique_id(units,"unit"),actor,side,tile,{}});
+            deploy_unit(*placed,doc.chapter,int(units.size())-1,side,vacant && side == "player" ? "free" : "");
+            return;
+        }
         doc.before_change();
         edit.units.push_back({unique_id(c.units,"unit"),actor,side,tile,{}});
         change_tool(Tool::Select);
@@ -162,7 +173,7 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
         if (c.reach && same(c.reach->target,tile)) return;
         doc.before_change();
         if (edit.reach) edit.reach->target = tile;
-        else edit.reach = Reach{c.lose_if_lost,tile};
+        else edit.reach = Reach{c.lose_if_lost,tile,doc.army() ? "arrive" : "reach"};
     } else if (down) {
         if (unit >= 0) change_tool(Tool::Select);
         dragged = unit;
@@ -366,9 +377,9 @@ bool Studio::canvas(float height) {
         auto at = center(u.position);
         if (at.x+cell < top.x || at.y+cell < top.y || at.x-cell > top.x+area.x || at.y-cell > top.y+area.y)
             continue;
-        marker(at-ImVec2(0,cell*.06f),cell*.48f,u.side);
+        marker(at-ImVec2(0,cell*.06f),cell*.48f,u.side,u.character.empty());
         if (cell >= 62) {
-            auto name = name_of(doc.project.characters,u.character);
+            auto name = unit_name(doc.project,u);
             auto length = small->CalcTextSizeA(small->FontSize,cell-6,0,name.c_str()).x;
             label(at+ImVec2(-length/2,cell*.22f),name,text,small,(length+cell)/2-2);
         }
@@ -385,7 +396,7 @@ bool Studio::canvas(float height) {
         if (cursor.x < 0 && IsItemHovered(ImGuiHoveredFlags_DelayNormal) && !active) {
             string hint = name_of(doc.project.terrain,c.map[hover_tile.y][hover_tile.x]);
             if (i >= 0) {
-                hint += "\n"+name_of(doc.project.characters,c.units[i].character)+"  ·  "+c.units[i].side;
+                hint += "\n"+unit_name(doc.project,c.units[i])+"  ·  "+c.units[i].side;
             }
             SetTooltip("%s",hint.c_str());
         }

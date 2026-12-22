@@ -347,6 +347,88 @@ int check_disc_units(const Project& sample) {
     return 0;
 }
 
+// Format 2: nothing is lost between the disk and the editor, and an edit keeps the army in step.
+static int check_army(const fs::path& copy) {
+    const fs::path sample = "../river-post-2";
+    Document doc;
+    CHECK(doc.open(sample).empty() && doc.army() && doc.problem.empty() && doc.limits.empty() && !doc.dirty());
+    const auto original = encode(doc.project);
+    CHECK(doc.save(copy).empty());
+    for (const auto& [name, contents] : original) {
+        std::ifstream source(sample / name, std::ios::binary), saved(copy / name, std::ios::binary);
+        string from(std::istreambuf_iterator<char>(source), {}), to(std::istreambuf_iterator<char>(saved), {});
+        from.erase(std::remove(from.begin(), from.end(), '\r'), from.end());
+        CHECK(from == contents && to == contents);
+    }
+    // One change writes one file; undo brings every byte back.
+    doc.before_change();
+    doc.project.chapters[1].name = "The hill";
+    CHECK(doc.save().empty());
+    Document again;
+    CHECK(again.open(copy).empty() && encode(again.project) == encode(doc.project));
+    auto changed = encode(doc.project);
+    changed["chapters/beacon.json"] = original.at("chapters/beacon.json");
+    CHECK(changed == original);
+    doc.undo();
+    CHECK(encode(doc.project) == original && doc.save().empty());
+
+    using Names = std::vector<string>;
+    // A character and a flag keep their references under another ID.
+    auto p = doc.project;
+    p.characters[0].id = "messenger";
+    rename_refs(p, Table::Characters, "nell", "messenger");
+    rename_flag(p, "beacon_warned", "warned");
+    CHECK(validate(p, copy).empty() && p.army == Names({"messenger", "ivo"}));
+    CHECK(p.chapters[0].sets == Names{"warned"} && p.chapters[1].events[0].flag == "warned" && flag_used(p, "warned"));
+    CHECK(references(p, Table::Characters, "ivo").front().path == "campaign.json#/army/1");
+    rename_refs(p, Table::Characters, "ivo", "messenger"); // a replacement who is in the army already
+    CHECK(p.army == Names{"messenger"});
+
+    // An enemy becomes a player: its character enters the army, and joins or is forced as the story asks.
+    p = doc.project;
+    auto& ford = p.chapters[0];
+    auto& hill = p.chapters[1];
+    CHECK(deploy_unit(p, 0, 1, "enemy").empty()); // Ivo changes side and leaves the army
+    CHECK(ford.units[1].deploy.empty() && ford.units[1].items == Names{"knife"} && p.army == Names{"nell"});
+    CHECK(validate(p, copy).empty());
+    CHECK(deploy_unit(p, 0, 1, "player").empty());
+    CHECK(ford.units[1].deploy == "join" && p.army == Names({"nell", "ivo"}) && validate(p, copy).empty());
+    // The free place takes a name, then an enemy, then is free again.
+    CHECK(deploy_unit(p, 1, 1, "player").empty());
+    CHECK(hill.units[1].character == "ivo" && hill.units[1].deploy == "forced" && validate(p, copy).empty());
+    CHECK(deploy_unit(p, 1, 1, "player", "free").empty() && hill.units[1].character.empty() && encode(p) == original);
+    CHECK(deploy_unit(p, 1, 1, "enemy").empty());
+    CHECK(hill.units[1].character == "watch" && hill.units[1].deploy.empty() && validate(p, copy).empty());
+    // A forced unit brings no items; one that needs somebody says when nobody is left.
+    p = doc.project;
+    p.chapters[1].units[2].character = "ivo";
+    CHECK(deploy_unit(p, 1, 2, "player").empty() && p.chapters[1].units[2].items.empty());
+    CHECK(!deploy_unit(p, 1, 1, "player").empty());
+    p.characters.pop_back();
+    CHECK(!deploy_unit(p, 1, 1, "enemy").empty());
+
+    // A new chapter is led by someone who cannot have died: Nell, whom every defeat names.
+    p = doc.project;
+    auto next = blank_chapter(p);
+    CHECK(next.units[0].character == "nell" && next.units[0].deploy == "forced" && next.reach->kind == "arrive");
+    p.chapters.push_back(next);
+    CHECK(validate(p, copy).empty());
+    std::swap(p.army[0], p.army[1]); // whatever the order of the army
+    CHECK(blank_chapter(p).units[0].character == "nell");
+    // A broken order stays editable, but is never written.
+    doc.before_change();
+    std::swap(doc.project.chapters[0], doc.project.chapters[1]);
+    doc.refresh();
+    CHECK(doc.problem.find("chapters/beacon.json#/units/0/deploy") == 0 && !doc.save().empty());
+    CHECK(locate(doc.project, doc.problem).kind == Location::Cell);
+    CHECK(!doc.replace(doc.project).empty());
+    doc.force(doc.project);
+    doc.undo();
+    doc.undo();
+    CHECK(encode(doc.project) == original && !doc.dirty());
+    return 0;
+}
+
 int main() {
     auto root = fs::temp_directory_path() / ("fe10-editor-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -357,9 +439,7 @@ int main() {
     CHECK(doc.open(".", true).empty());
     CHECK(doc.example && !doc.dirty() && doc.problem.empty() && doc.limits.empty());
     CHECK(!doc.save().empty());
-    // Format 2 is refused before it replaces the open project.
-    CHECK(doc.open("../river-post-2", false).find("format 1") != string::npos);
-    CHECK(doc.example && doc.project.format == 1);
+    if (check_army(root / "army")) return 1;
     CHECK(!check_disc_units(doc.project));
     auto original = encode(doc.project);
     for (const auto& [name, contents] : original) {

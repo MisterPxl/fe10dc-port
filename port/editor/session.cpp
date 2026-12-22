@@ -93,6 +93,7 @@ string check(const Project& snapshot, rd::Plan& layout) {
 }
 
 string snapshot(const Project& p, int index, bool play, Project& out) {
+    if (p.format != 1) return "The RD preview shows format 1 projects only. Edit this one in Layout.";
     if (!copy(p, index, play, out)) return "Choose a chapter.";
     rd::Plan layout;
     return check(out, layout);

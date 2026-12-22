@@ -31,7 +31,7 @@ private:
     static constexpr int tool_count = int(Tool::Scenery)+1; // every table indexed by Tool asserts it
     enum class Action { New, Example, Open, Exit };
     enum class Dialog { None, Discard, Rename, Remove, Error, Checks, Help };
-    enum class Id { Chapter, Unit, Database, Project };
+    enum class Id { Chapter, Unit, Database, Project, Flag };
 
     fs::path sample, pending_path;
     Document doc;
@@ -46,7 +46,9 @@ private:
     Id id_kind{};
     string draft, error, replacement, notice, filter;
     double notice_until = 0;
-    int record = 0, line = 0, width = 0, height = 0, level = 5;
+    bool vacant = false;           // format 2: the Place tool puts down free places
+    std::optional<Project> placed; // a unit put down on the grid, committed after the grid is drawn
+    int record = 0, line = 0, flag_row = 0, width = 0, height = 0, level = 5;
     string brush, actor, side = "enemy";
     Prop piece{"house",{}}; // to place
     int held_prop = -1;
@@ -105,6 +107,8 @@ private:
     void map_properties();
     void chapter_properties();
     void unit_properties(int index);
+    // Format 2: side, deployment and character of a unit. True after a change, which moves every record.
+    bool deployment(int index, bool lead, bool locked);
     const rd::Catalog& disc_units();
     void unit_palette();
     string carried_unit(bool& let_go); // a unit of the panel held over the last item
@@ -116,6 +120,7 @@ private:
     void database_list();
     void database_properties();
     void project_properties();
+    void base_record(string& base, const char* prefix); // format 2: the disc record that a new one copies
     void play_controls();
     void id_button(Id kind, const string& current);
     void rename();

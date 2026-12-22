@@ -13,7 +13,22 @@ Chapter blank_chapter(const Project& p) {
     c.reach = Reach{"leader", {6, 3}};
     c.lose_if_lost = "leader";
     c.radiant = Scene{rd::flat_scene, {5, 4}}; // 18 x 14 tiles in all
-    return c;
+    if (p.format != 2) return c;
+    // The leader must be alive here, whatever happened before: the reader knows who is.
+    c.reach->kind = "arrive";
+    Project next = p;
+    next.overlays.clear();
+    next.modules.clear();
+    next.chapters.push_back(c);
+    const int at = int(p.chapters.size());
+    auto lead = [&](const string& who) {
+        next.chapters.back().units.front().character = who;
+        deploy_unit(next, at, 0, "player");
+        return validate(next, {}).empty();
+    };
+    for (auto& who : p.army) if (lead(who)) return next.chapters.back();
+    lead(p.army.front()); // nobody is: the reader says what to change
+    return next.chapters.back();
 }
 
 Project blank() {
@@ -94,6 +109,12 @@ bool move_unit(Chapter& c, int index, Tile dest) {
 
 void rename_refs(Project& p, Table table, const string& from, const string& to) {
     auto rename = [&](string& ref) { if (ref == from) ref = to; };
+    if (table == Table::Characters) {
+        // A replacement may be in the army already.
+        if (std::find(p.army.begin(), p.army.end(), to) == p.army.end())
+            for (auto& who : p.army) rename(who);
+        else p.army.erase(std::remove(p.army.begin(), p.army.end(), from), p.army.end());
+    }
     if (table == Table::Classes)
         for (auto& ch : p.characters) rename(ch.class_id);
     for (auto& c : p.chapters) {
@@ -108,6 +129,70 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
     }
 }
 
+bool deployed(const Project& p, const string& who, bool player) {
+    for (auto& c : p.chapters)
+        for (auto& u : c.units)
+            if (u.character == who && (u.side == "player") == player) return true;
+    return false;
+}
+
+bool joined_before(const Project& p, int chapter, const string& who) {
+    for (int i = 0; i < chapter; ++i)
+        for (auto& u : p.chapters[size_t(i)].units)
+            if (u.side == "player" && u.character == who) return true;
+    return false;
+}
+
+string deploy_unit(Project& p, int chapter, int unit, const string& side, const string& deploy) {
+    auto& c = p.chapters[size_t(chapter)];
+    auto& u = c.units[size_t(unit)];
+    u.side = side;
+    if (p.format != 2) return {};
+    auto enlisted = [&](const string& who) { return std::find(p.army.begin(), p.army.end(), who) != p.army.end(); };
+    if (side != "player") {
+        u.deploy.clear();
+        for (auto& who : p.characters)
+            if (u.character.empty() && !enlisted(who.id)) u.character = who.id;
+        if (u.character.empty()) return "Add a character outside the army first.";
+        if (!deployed(p, u.character, true)) p.army.erase(std::remove(p.army.begin(), p.army.end(), u.character), p.army.end());
+        return {};
+    }
+    u.deploy = deploy;
+    if (deploy == "free") {
+        u.character.clear();
+        u.items.clear();
+        return {};
+    }
+    if (u.character.empty())
+        for (auto& who : p.army)
+            if (std::none_of(c.units.begin(), c.units.end(), [&](auto& other) { return other.character == who; })) {
+                u.character = who;
+                break;
+            }
+    if (u.character.empty()) return "Everyone in the army already stands in this chapter.";
+    if (!enlisted(u.character)) p.army.push_back(u.character);
+    if (deploy.empty()) u.deploy = joined_before(p, chapter, u.character) ? "forced" : "join";
+    if (u.deploy == "forced") u.items.clear();
+    return {};
+}
+
+void rename_flag(Project& p, const string& from, const string& to) {
+    auto rename = [&](string& ref) { if (ref == from) ref = to; };
+    for (auto& flag : p.flags) rename(flag);
+    for (auto& c : p.chapters) {
+        for (auto& flag : c.sets) rename(flag);
+        for (auto& e : c.events) rename(e.flag);
+    }
+}
+
+bool flag_used(const Project& p, const string& flag) {
+    for (auto& c : p.chapters) {
+        if (std::find(c.sets.begin(), c.sets.end(), flag) != c.sets.end()) return true;
+        for (auto& e : c.events) if (e.flag == flag) return true;
+    }
+    return false;
+}
+
 void Document::create() {
     *this = Document{};
     project = blank();
@@ -120,8 +205,6 @@ string Document::open(const fs::path& path, bool is_example) {
     ProjectFiles input;
     auto read = input.open(path, error);
     if (!read) return error;
-    if (read->format != 1) // its panels would drop or break the fields of format 2
-        return "Campaign Studio edits format 1 projects only. Use a text editor and fe10_campaign_check for this one.";
     *this = Document{};
     project = std::move(*read);
     files = std::move(input);
@@ -309,10 +392,14 @@ bool reclass(Project& p, int chapter, int unit, const rd::Catalog& catalog, cons
 
 string Document::replace(Project candidate) {
     if (auto error = validate(candidate, files.root()); !error.empty()) return error;
+    force(std::move(candidate));
+    return {};
+}
+
+void Document::force(Project candidate) {
     before_change();
     project = std::move(candidate);
     chapter = std::min(chapter, int(project.chapters.size()) - 1);
     refresh();
-    return {};
 }
 } // namespace fe10::editor

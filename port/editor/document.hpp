@@ -54,6 +54,17 @@ int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as o
 bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);
 void rename_refs(Project&, Table, const string& from, const string& to);
+// Puts a unit on a side. In format 2 this also keeps `deploy`, the inventory and the army in step:
+// - a player unit joins the first time and is forced in later chapters, unless `deploy` says otherwise.
+//   Its character enters the army. A forced unit has no items of its own, a free place no character either;
+// - any other unit has no `deploy`. Its character leaves the army, unless a player unit still needs it.
+// A unit without a character that needs one gets the first that fits. Returns an error, or nothing.
+string deploy_unit(Project&, int chapter, int unit, const string& side, const string& deploy = {});
+// Format 2: whether a character already stands on a side, in any chapter.
+bool deployed(const Project&, const string& character, bool player);
+bool joined_before(const Project&, int chapter, const string& character); // the army, in an earlier chapter
+void rename_flag(Project&, const string& from, const string& to);
+bool flag_used(const Project&, const string& flag);
 struct Link { string label, path; };
 std::vector<Link> references(const Project&, Table, const string& id);
 
@@ -93,6 +104,7 @@ public:
     const fs::path& root() const { return files.root(); }
     Chapter& current() { return project.chapters.at(chapter); }
     const Chapter& current() const { return project.chapters.at(chapter); }
+    bool army() const { return project.format == 2; } // the campaign keeps its army, flags and own records
     bool dirty() const { return version != saved; }
     bool can_undo() const { return !past.empty(); }
     bool can_redo() const { return !future.empty(); }
@@ -106,6 +118,8 @@ public:
     void refresh();
     // Commit operations which depend on validation, such as ID changes.
     string replace(Project candidate);
+    // The same for a step that may leave or find the project broken. The reader's error stays in `problem`.
+    void force(Project candidate);
 
 private:
     struct State { Project project; int chapter; uint64_t version; size_t cost; };

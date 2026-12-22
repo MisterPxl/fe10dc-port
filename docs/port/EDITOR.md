@@ -96,6 +96,24 @@ publication. An interrupted save can leave a `.fe10-save` directory. Preserve
 it and compare its `previous` JSON snapshot before recovering manually.
 Automatic interrupted-save recovery is pending.
 
+## Format 2 projects
+
+Open the folder of a [format 2](../formats/campaign.md#format-2) project as any other. The top bar shows the format beside the name. Every field survives a save; a file that
+did not change is not written. **Scene** and **F5** are closed for these projects for now: use **Layout**, then
+[package](../formats/campaign.md#package) the campaign and play it from the launcher. **New campaign** still makes format 1.
+
+- **Units.** A player unit has a **Deployment**: it joins the army here, must stand here, or is a free place. Whether a member
+  joins or is forced follows from the earlier chapters, so the panel only offers the right one. A forced unit loses its items
+  (it keeps those of the army), a free place its character. The **Place** tool has a **Free place** box for the player's side.
+- **Army.** A character placed as a player unit enters the army. It leaves when its last player unit changes side.
+  **Characters → Member of the army** does it by hand.
+- **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.
+- **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
+- **Database.** **Record of the disc to copy** is the `base` of a character, class or item: type it or choose it from your disc.
+- A new chapter is led by a member who cannot have died before. A copied chapter forces those who joined in the original.
+- A change that breaks a rule of the format is refused with the reader's message. Moving, removing or reordering
+  chapters and units can still leave a broken project: the footer says where, **Save** refuses it, and each repair is one step.
+
 ## Runtime boundary
 
 - [session.cpp](../../port/editor/session.cpp) creates an exclusive temporary
