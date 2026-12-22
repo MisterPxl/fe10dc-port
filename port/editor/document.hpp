@@ -93,6 +93,9 @@ struct Location {
 };
 Location locate(const Project&, const string& path);
 
+// Why the game cannot show the map of a chapter with its units, or nothing. Dialogue is not on the map.
+string scene_problem(const Project&, int chapter);
+
 // Record before the first change in a stroke or text field. Each history state
 // has a unique serial, so undo, redo and branching respect the saved version.
 class Document {
@@ -101,6 +104,7 @@ public:
     int chapter = 0;
     bool example = false;
     string problem;
+    string unplayable; // the scene_problem of the selected chapter
     std::vector<string> limits;
 
     const fs::path& root() const { return files.root(); }
@@ -129,6 +133,7 @@ private:
     std::deque<State> past, future;
     uint64_t version = 1, saved = 1, next = 1, active = 0;
     size_t cost = 0, past_bytes = 0;
+    int planned = -1; // the chapter of `unplayable`
     bool changed = true;
     void travel(std::deque<State>& from, std::deque<State>& to);
 };

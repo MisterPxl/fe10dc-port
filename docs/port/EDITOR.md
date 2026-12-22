@@ -59,6 +59,9 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
    The button at the right end of the tool bar, or **G**, shows the grid under the picture. Both edit the same map: an edit
    in one shows in the other at once, and the tile under the pointer is outlined in both. A drag ends in the view where it
    began. Units of the panel can be dropped on either, and WASD and F work on this grid too.
+   A unit or a goal that the game would refuse is not placed, and a message says why. Other edits, such as deep water painted
+   under a unit, are kept: the picture then says that it still shows the last map it could play, the footer and **Project
+   checks** give the reason, and the scene catches up by itself once the chapter is mended.
 2. **Layout** shows the same map as a grid, with relative coordinates. Drag a unit, choose a
    tool, or use 1–6, WASD and F. Scroll to zoom, middle-drag to pan and right-click
    to sample. Colored cells are the design grid. A painted terrain with an RD
@@ -161,7 +164,9 @@ story), **Classes** (nameless units of any class) and **Project** (the character
 A new unit holds a basic weapon of its class; laguz and dragons get their natural one from the game.
 
 Click a unit to open its window: side, class, HP, movement, weapons and items, removal. Another class brings its HP and
-basic weapon. Movement belongs to the class, so it changes every unit of that class. A unit keeps the name and looks the
+basic weapon. Movement belongs to the class, so it changes every unit of that class. The game has one movement per class of
+its own: a class of the disc added beside a preset of the same class (`JID_BLADE` for `myrmidon`, `JID_BANDIT` for `bandit`)
+takes the movement of the preset, and a chapter whose units give one class two movements does not run. A unit keeps the name and looks the
 game gives it. The project stores only the record names (`base`), never anything read from the disc.
 
 ## Projection limits

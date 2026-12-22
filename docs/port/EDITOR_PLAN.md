@@ -370,6 +370,20 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Fixes from the audit of phase 4, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+- `Document::unplayable` holds the `scene_problem` of the selected chapter: `rd::stage`, then `rd::plan`, in both formats. Before, a direct edit that the game refuses
+  stopped every later reload without a message, and the first click of **Place** in a new project was such an edit. New projects now
+  have a second character, a Brigand, as the first enemy.
+- **Place**, **Goal** and a dragged unit go through `Studio::commit`. A tile that takes no unit records no undo step.
+- `rd::plan` refuses two movements for one class of the game (the host writes one record per class, the last unit won). Not in the
+  scene of format 2: a package has a record for each class.
+- An error of the project is tried again when it changes. Undo keeps the zoom, the pan and the unit window. **Paint** shows its colour
+  in the scene.
+- `fe10_editor_core` and `fe10_editor_ui` have a check for each, which fails without the fix, and pass with AddressSanitizer and
+  UndefinedBehaviorSanitizer. All modes of `fe10_editor_engine_tests` pass in the real game.
+- Not measured: the movement of two such units read from the game's memory. Not tried by hand, on Windows or on Rev 1.
+
 ### Format 2 in Scene, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Second of four parts: **Scene** shows and edits a chapter of a [format 2 project](EDITOR.md#format-2-projects). **F5** and packaging from

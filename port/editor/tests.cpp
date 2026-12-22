@@ -325,7 +325,19 @@ int check_disc_units(const Project& sample) {
     CHECK(unit == int(before.units.size()) && c.units[size_t(unit)].items.size() == 1);
     CHECK(rd::plan(p, 0, after).empty());
     const auto& d = after.units.back();
-    CHECK(d.disc && d.pid == "PID_EDDIE" && d.jid == "JID_BLADE" && d.hp == 20 && d.move == 6);
+    CHECK(d.disc && d.pid == "PID_EDDIE" && d.jid == "JID_BLADE" && d.hp == 20);
+    // The game has one movement per class, and the Runner's preset is this class: the disc's 6 gives way.
+    CHECK(d.move == 5 && after.units[0].jid == "JID_BLADE" && after.units[0].move == 5);
+    {
+        auto split = p;
+        split.classes[size_t(find_id(split.classes, "jid_blade"))].move = 6;
+        CHECK(validate(split, {}).empty());
+        rd::Plan again;
+        const auto why = rd::plan(split, 0, again);
+        CHECK(why.find("Runner and Myrmidon") == 0 && why.find("same movement") != string::npos);
+        split.classes[size_t(find_id(split.classes, "runner"))].move = 6;
+        CHECK(rd::plan(split, 0, again).empty());
+    }
     CHECK(d.inventory.size() == 1 && d.inventory[0] == "IID_BRONZESWORD" && d.uses == std::vector<int>{50});
 
     // Two of a class are two characters of one class; the same person is one.
@@ -438,6 +450,17 @@ static int check_stage() {
     Project shown;
     Places from;
     rd::Plan layout;
+    CHECK(doc.unplayable.empty());
+    {
+        // Two classes with one base are two classes in the package: they may move differently.
+        auto split = doc.project;
+        auto other = split.classes[size_t(find_id(split.classes, split.characters[0].class_id))];
+        other.id = "other";
+        other.move += 1;
+        split.classes.push_back(other);
+        split.characters[size_t(find_id(split.characters, "ivo"))].class_id = "other";
+        CHECK(validate(split, "../river-post-2").empty() && scene_problem(split, 0).empty());
+    }
     // Nell and Ivo copy one person: both come in as guests, whichever is first.
     CHECK(rd::stage(doc.project, 0, shown, from).empty() && from == Places({0, 1, 2}));
     CHECK(shown.format == 1 && shown.army.empty() && validate(shown, {}).empty());
@@ -581,7 +604,26 @@ int main() {
     CHECK(!fs::exists(root / "rescue/draft.txt"));
 
     doc.create();
-    CHECK(doc.dirty() && doc.problem.empty() && doc.save(root / "new").empty());
+    CHECK(doc.dirty() && doc.problem.empty() && doc.unplayable.empty() && doc.save(root / "new").empty());
+    { // The document says what the game cannot show, for the chapter that is selected.
+        const auto fresh = encode(doc.project);
+        doc.before_change();
+        doc.project.terrain.push_back({{"lake", "Lake"}, "deep"});
+        doc.project.chapters.push_back(blank_chapter(doc.project));
+        doc.project.chapters[0].map[3][1] = "lake"; // under the leader
+        doc.refresh();
+        CHECK(doc.problem.empty() && doc.unplayable.find("Move the unit or the goal at 1, 3") == 0);
+        doc.chapter = 1;
+        doc.refresh();
+        CHECK(doc.unplayable.empty());
+        doc.undo();
+        CHECK(doc.unplayable.empty() && encode(doc.project) == fresh);
+        // Dialogue that RD cannot show stops the play, not the map.
+        auto talk = doc.project;
+        talk.chapters[0].events.push_back({"start", talk.characters[0].id, "bad#code"});
+        rd::Plan played;
+        CHECK(!rd::plan(talk, 0, played).empty() && scene_problem(talk, 0).empty());
+    }
     CHECK(reload.open(root / "new").empty() && encode(reload.project) == encode(doc.project));
 
     CHECK(doc.open(".", true).empty());

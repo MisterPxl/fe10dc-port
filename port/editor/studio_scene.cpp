@@ -16,7 +16,11 @@ void Studio::sync_scene() {
         if (preview.state != Preview::Idle) preview.stop();
         return;
     }
+    // A session that could not start because of the project tries again once that has changed.
+    const string wrong = doc.problem+unshown();
+    if (!test && preview.state == Preview::Error && !blocked.empty() && wrong != blocked) preview.stop();
     if (preview.state == Preview::Idle && requested == Picker::None) {
+        blocked = wrong;
         if (test) preview.start(doc.project,doc.chapter,true);
         else preview.edit(doc.project,doc.chapter);
         reframe = true; // a new session starts from the game's camera
@@ -270,9 +274,10 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
     }
     if (inside(c,hover_tile)) {
         Color fill = 0;
-        if (tool == Tool::Paint)
+        const int painted = tool == Tool::Paint ? find_id(doc.project.terrain,brush) : -1;
+        if (painted >= 0)
             for (const auto& g : rd::grounds)
-                if (brush == g.key) fill = IM_COL32(g.high[0],g.high[1],g.high[2],110);
+                if (*g.key && doc.project.terrain[painted].radiant == g.key) fill = IM_COL32(g.high[0],g.high[1],g.high[2],110);
         mark(hover_tile,gold,fill,2);
         if (!carried.empty()) unit_ghost(hover_tile,occupant(c,hover_tile) < 0 ? side : c.units[occupant(c,hover_tile)].side);
         else if (dragged >= 0 && dragged < int(c.units.size())) unit_ghost(hover_tile,c.units[dragged].side);
@@ -376,6 +381,12 @@ void Studio::scene() {
             SetCursorScreenPos(back);
             steer(size);
             point_at(origin,size,head+ImVec2(width-190,8),elsewhere);
+            if (const string why = unshown().empty() ? preview.behind : unshown(); !why.empty()) { // the picture is older than the project
+                d->AddRectFilled(origin,origin+ImVec2(size.x,46),rgb(0x060b14,215));
+                icon(Icon::Cross,origin+ImVec2(17,23),gold,15);
+                label(origin+ImVec2(34,5),"The game still shows the last map it could play",gold,bold,size.x-44);
+                label(origin+ImVec2(34,24),why,text,nullptr,size.x-44);
+            }
         }
         if (ended) {
             d->AddRectFilled(origin,origin+size,rgb(0x060b14,156));
@@ -412,8 +423,7 @@ void Studio::scene() {
     icon(Icon::Flag,goal+ImVec2(10,15),gold);
     label(goal+ImVec2(26,7),objective,text,bold,width-35);
     Dummy({width,26});
-    if (!test && live && !preview.behind.empty()) caption("Not shown yet: "+preview.behind,gold);
-    else caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
+    caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
             "Right drag turns, middle drag moves, the wheel zooms. The tools work on the ground.",muted);
 }
 

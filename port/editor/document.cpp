@@ -36,8 +36,9 @@ Project blank() {
     p.id = "new-campaign";
     p.name = "Untitled campaign";
     p.revision = 1;
-    p.classes = {{{"scout", "Scout"}, 4, "myrmidon"}};
-    p.characters = {{{"guide", "Guide"}, "scout", 20}};
+    p.classes = {{{"scout", "Scout"}, 4, "myrmidon"}, {{"brigand", "Brigand"}, 4, "bandit"}};
+    // The second one is the first enemy: the game refuses the leader's own person on the other side.
+    p.characters = {{{"guide", "Guide"}, "scout", 20}, {{"raider", "Raider"}, "brigand", 18}};
     p.terrain = {{{"bank", "Meadow"}, "plain"}, {{"path", "Road"}, "paved"}, {{"ford", "Ford"}, "shallows"}};
     p.chapters.push_back(blank_chapter(p));
     return p;
@@ -267,7 +268,19 @@ void Document::redo() {
     }
 }
 
+string scene_problem(const Project& p, int chapter) {
+    Project shown;
+    std::vector<int> from;
+    rd::Plan plan;
+    if (auto why = rd::stage(p, chapter, shown, from); !why.empty()) return why;
+    return rd::plan(shown, 0, plan, p.format == 2);
+}
+
 void Document::refresh() {
+    if (changed || planned != chapter) {
+        unplayable = scene_problem(project, chapter);
+        planned = chapter;
+    }
     if (!changed) return;
     problem = validate(project, files.root());
     limits = fe10_limits(project);
@@ -305,8 +318,11 @@ bool stands_for(const Project& p, const T& record, const D& disc) {
 }
 string adopt_job(Project& p, const rd::Catalog::Job& job) {
     for (auto& c : p.classes) if (stands_for(p, c, job)) return c.id;
+    // The game has one movement per class: a preset of the same class has set it already.
+    int move = job.move;
+    for (auto& c : p.classes) if (rd::preset_job(c.radiant) == job.id) move = c.move;
     const auto id = free_id(p, p.classes, job.id);
-    p.classes.push_back({{id, job.name}, std::clamp(job.move, 1, 15), {}, job.id});
+    p.classes.push_back({{id, job.name}, std::clamp(move, 1, 15), {}, job.id});
     return id;
 }
 int full_hp(const rd::Catalog::Job& job, const rd::Catalog::Person& who) {
