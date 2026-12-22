@@ -73,8 +73,18 @@ struct Reach {
     std::string kind = "reach"; // format 2: seize, arrive or escape
 };
 struct Dialogue {
-    std::string trigger, speaker, text;
+    std::string trigger, speaker, text; // start, victory, defeat or, in format 2, the ID of a moment
     std::string flag{}; // Format 2: shown only when this flag is set
+    std::string side{}; // Format 2: left or right, where the speaker's portrait stands. Empty: a window without one
+};
+// Format 2: when lines of dialogue play in the middle of a chapter. Once each.
+struct Moment {
+    std::string id, kind; // turn, area, talk or battle
+    int turn = 0;         // as the player's phase of this turn starts
+    Tile position{0, 0};  // of an area, its top left tile: a player unit ends its move in it
+    int width = 1, height = 1;
+    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy
+    std::string with{};   // battle: the player unit who fights it, or empty for any other
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
 struct Place {
@@ -109,6 +119,7 @@ struct Chapter : Record {
     std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
     std::vector<Prop> props{};
     std::vector<Place> places{};
+    std::vector<Moment> moments{};
     // Format 2. The other victories, one at most: an enemy to defeat, or the turns to hold out.
     std::string boss{};
     int survive = 0;

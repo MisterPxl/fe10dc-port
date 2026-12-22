@@ -77,6 +77,55 @@ string set_victory(Chapter& c, const string& kind, Tile tile) {
     return {};
 }
 
+int moment_of(const Chapter& c, const string& trigger) { return find_id(c.moments, trigger); }
+
+string moment_name(const Moment& m) {
+    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : "Battle";
+}
+
+void add_moment(Chapter& c, int line) {
+    Moment m;
+    m.id = unique_id(c.moments, "moment");
+    m.kind = "turn";
+    m.turn = 2;
+    c.events[size_t(line)].trigger = m.id;
+    c.moments.push_back(std::move(m));
+    drop_silent_moments(c);
+}
+
+void drop_silent_moments(Chapter& c) {
+    c.moments.erase(std::remove_if(c.moments.begin(), c.moments.end(), [&](auto& m) {
+        return std::none_of(c.events.begin(), c.events.end(), [&](auto& e) { return e.trigger == m.id; });
+    }), c.moments.end());
+}
+
+bool singular(const Chapter& c, const Unit& unit) {
+    return !unit.character.empty() &&
+           std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == unit.character; }) == 1;
+}
+
+string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
+    Moment next;
+    next.id = c.moments[size_t(index)].id;
+    next.kind = kind;
+    auto first = [&](auto wanted) {
+        for (auto& u : c.units) if (singular(c, u) && wanted(u)) return u.id;
+        return string{};
+    };
+    if (kind == "turn") next.turn = 2;
+    else if (kind == "area") next.position = tile;
+    else if (kind == "talk") {
+        next.unit = first([](auto& u) { return u.side == "player"; });
+        next.with = first([&](auto& u) { return u.id != next.unit; });
+        if (next.unit.empty() || next.with.empty()) return "A talk needs a player unit and another one, each with a character of its own.";
+    } else {
+        next.unit = first([](auto& u) { return u.side == "enemy"; });
+        if (next.unit.empty()) return "A battle needs an enemy whose character nobody else has in this chapter.";
+    }
+    c.moments[size_t(index)] = std::move(next);
+    return {};
+}
+
 static Tile far_end(const Prop& prop);
 bool can_resize(const Chapter& c, int w, int h) {
     auto fits = [=](Tile p) { return p.x < w && p.y < h; };
@@ -87,6 +136,8 @@ bool can_resize(const Chapter& c, int w, int h) {
         if (!fits(far_end(p))) return false;
     for (const auto& p : c.places)
         if (!fits(p.position)) return false;
+    for (const auto& m : c.moments)
+        if (m.kind == "area" && !fits({m.position.x + m.width - 1, m.position.y + m.height - 1})) return false;
     return true;
 }
 

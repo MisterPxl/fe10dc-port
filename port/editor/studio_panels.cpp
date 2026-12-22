@@ -7,6 +7,8 @@ using namespace ui;
 namespace {
 const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally","Ally"},{"other","Other"}};
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
+const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"}};
+const std::vector<Record> portraits = {{"","None"},{"left","Left"},{"right","Right"}};
 const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout all enemies"}};
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
                                               {"rout","Rout all enemies"},{"boss","Defeat a boss"},{"survive","Survive"}};
@@ -751,10 +753,54 @@ void Studio::event_list() {
         if (reveal && i == line) { SetScrollHereY(); reveal = false; }
         label(top+ImVec2(12,8),nth(i),i == line ? white : faint,small);
         label(top+ImVec2(44,7),name_of(doc.project.characters,e.speaker),text,bold,space()-153);
-        label(top+ImVec2(space()-70,7),name_of(triggers,e.trigger),
+        label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
         label(top+ImVec2(44,26),e.text,i == line ? white : muted,nullptr,space()-58);
         PopID();
+    }
+}
+
+void Studio::moment_fields(int index) {
+    auto& c = doc.current();
+    prop("When");
+    auto kind = c.moments[size_t(index)].kind;
+    if (combo("moment",kind,moments)) {
+        auto next = c;
+        if (auto why = set_moment(next,index,kind,selected); !why.empty()) return fail(why);
+        doc.before_change();
+        c.moments = std::move(next.moments); // only these: the panel holds a line of the dialogue
+    }
+    auto& m = c.moments[size_t(index)];
+    if (m.kind == "turn") {
+        number("Turn of the moment",m.turn,1,campaign::last_turn);
+        wrap("As the player's phase starts, after the units that arrive.",faint);
+        return;
+    }
+    if (m.kind == "area") {
+        const int columns = int(c.map.front().size()), lines = int(c.map.size());
+        number("Left",m.position.x,0,columns-m.width);
+        number("Top",m.position.y,0,lines-m.height);
+        number("Columns",m.width,1,columns-m.position.x);
+        number("Rows",m.height,1,lines-m.position.y);
+        wrap("Once, when a player unit ends its move here.",faint);
+        return;
+    }
+    std::vector<Record> players, foes, others;
+    for (auto& u : c.units) {
+        if (!singular(c,u)) continue;
+        if (u.side == "player") players.push_back({u.id,u.id});
+        if (u.side == "enemy") foes.push_back({u.id,u.id});
+        if (u.id != m.unit) others.push_back({u.id,u.id});
+    }
+    if (m.kind == "talk") {
+        reference("Who talks",m.unit,players);
+        reference("To whom",m.with,others);
+        wrap("Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
+    } else {
+        reference("Enemy",m.unit,foes);
+        players.insert(players.begin(),{"","Anybody else"});
+        reference("Against",m.with,players);
+        wrap("Once, before a fight between them, whoever attacks.",faint);
     }
 }
 
@@ -764,13 +810,27 @@ void Studio::event_properties() {
     if (c.events.empty()) return wrap("Select Add line to write a dialogue.");
     line = std::clamp(line,0,int(c.events.size())-1);
     auto& event = c.events[line];
-    reference("Trigger",event.trigger,triggers);
+    auto when = triggers;
+    for (auto& m : c.moments) when.push_back({m.id,moment_name(m)+"   "+m.id});
+    reference("Trigger",event.trigger,when);
+    drop_silent_moments(c); // within the change above
+    if (doc.army()) {
+        if (const int at = moment_of(c,event.trigger); at >= 0) moment_fields(at);
+        else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk or before a fight")) {
+            doc.before_change();
+            add_moment(c,line);
+        }
+    }
     reference("Speaker",event.speaker,records(doc.project.characters));
+    if (doc.army()) {
+        reference("Portrait",event.side,portraits);
+        if (!event.side.empty()) wrap("The face of the disc's person this character copies. Lines with a portrait make one conversation.",faint);
+    }
     edit("Text",event.text,145);
     if (!doc.project.flags.empty()) {
-        std::vector<Record> when = {{"","Always"}};
-        for (auto& id : doc.project.flags) when.push_back({id,"If "+id});
-        reference("Shown",event.flag,when);
+        std::vector<Record> shown = {{"","Always"}};
+        for (auto& id : doc.project.flags) shown.push_back({id,"If "+id});
+        reference("Shown",event.flag,shown);
     }
     rule();
     reorder(doc,c.events,line);
@@ -778,6 +838,7 @@ void Studio::event_properties() {
     if (button("remove","",Icon::Bin,32,Look::Delete,"Remove this line",32)) {
         doc.before_change();
         c.events.erase(c.events.begin()+line);
+        drop_silent_moments(c);
         line = std::max(0,line-1);
     }
     gap();
@@ -1063,6 +1124,10 @@ void Studio::rename() {
         if (c.reach && c.reach->unit == id) c.reach->unit = draft;
         if (c.boss == id) c.boss = draft;
         std::replace(c.also_lost.begin(),c.also_lost.end(),string(id),draft);
+        for (auto& m : c.moments) {
+            if (m.unit == id) m.unit = draft;
+            if (m.with == id) m.with = draft;
+        }
         id = draft;
     }
     if (id_kind == Id::Database) {

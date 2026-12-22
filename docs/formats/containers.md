@@ -236,6 +236,10 @@ record (0x30 bytes):
   +0x2C u16 index, u16 0
 ```
 
+**Adding records [C]**: `fn_800C3D30` reads the count from the file and registers each record by its FID in the global name table; bit 2 of the byte at +0x21 also
+registers its FID_L. A name that is not found gives `FID_DUMMY`. New records at the end of a moved table work in the game (2026-12-22, macOS ARM64, Rev 0).
+`Face/wide/facedata.bin` is a second table, for 16:9: change both.
+
 `Face/wide/` holds 16:9 variants with the same names, and `face/minipack.cms`
 the small map-UI portraits. Each `Face/*.cms` is an LZ10 TPL with several
 images (full portrait plus eye/mouth animation frames).

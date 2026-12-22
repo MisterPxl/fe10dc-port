@@ -188,6 +188,7 @@ private:
     void scenery_properties();
     void event_list();
     void event_properties();
+    void moment_fields(int index); // when the lines of a moment play
     void database_list();
     void database_properties();
     void project_properties();

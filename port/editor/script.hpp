@@ -9,7 +9,7 @@
 
 namespace fe10::editor::rd {
 
-enum EventKind : uint8_t { Plain = 0, FlagSet = 1, Turn = 3, Location = 5, AfterAction = 7, UnitDefeat = 11 };
+enum EventKind : uint8_t { Plain = 0, FlagSet = 1, Turn = 3, Area = 4, Location = 5, AfterAction = 7, Talk = 8, BattleTalk = 9, UnitDefeat = 11 };
 
 // Commands of a Location event: maps_events.md 4.2.
 enum Command : uint16_t { Visit = 9, Door = 11, Chest = 12, Seize = 13, Escape = 14, Arrive = 42 };

@@ -389,6 +389,14 @@ int person_level(const Image& image, const string& id) {
     return std::max<int>(1, image.data[people->at(id).first + 2]);
 }
 
+string person_face(const Image& image, const string& id) {
+    Image copy = image;
+    uint32_t begin = 0, end = 0;
+    const Data data(copy);
+    const auto people = data.walk(persons, begin, end);
+    return people && people->count(id) ? data.text(people->at(id).first + 0x10) : string{};
+}
+
 string add_records(Image& image, const Project& p) {
     const char* damaged = "FE10Data.cms has an unknown layout.";
     const auto slots = chapter_slots(image);

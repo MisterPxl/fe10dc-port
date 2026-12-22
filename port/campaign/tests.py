@@ -222,6 +222,8 @@ class ProjectTests(Project):
             ("units/1/ai", "wait", "unknown field ai"),
             ("units/1/turn", 2, "unknown field turn"),
             ("places", [], "unknown field places"),
+            ("moments", [], "unknown field moments"),
+            ("events/0/side", "left", "unknown field side"),
             ("events/0/if", "late", "unknown field if"),
             ("defeat/unit", "nell", "unknown player unit"),
             ("events/0/on", "turn", "#/events/0/on"),
@@ -582,6 +584,49 @@ class Format2Tests(Project):
             self.write(MAP, dict(original, places=[visit, dict(visit, x=0)][:count]))
             self.check(None if count == 1 else "#/places: exceeds 96 flag positions", target=True)
 
+    def test_moments(self):
+        original = self.read(MAP)
+        line = {"on": "soon", "speaker": "nell", "text": "Now."}
+        turn = {"id": "soon", "on": "turn", "turn": 2}
+        area = {"id": "soon", "on": "area", "x": 1, "y": 1, "width": 2, "height": 2}
+        talk = {"id": "soon", "on": "talk", "unit": "courier", "with": "guide"}
+        battle = {"id": "soon", "on": "battle", "unit": "sentry"}
+        without = lambda moment, field: {k: v for k, v in moment.items() if k != field}
+        columns, rows = len(original["map"][0]), len(original["map"])
+        for moments, problem in (
+                ([turn], None), ([area], None), ([talk], None), ([dict(talk, **{"with": "sentry"})], None),
+                ([battle], None), ([dict(battle, **{"with": "courier"})], None),
+                ([dict(turn, id="start")], "#/moments/0/id: duplicate ID start"), ([turn, area], "#/moments/1/id: duplicate ID soon"),
+                ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"),
+                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle"),
+                ([dict(turn, turn=0)], "#/moments/0/turn: expected an integer in 1.."), ([dict(turn, turn=99)], "#/moments/0/turn: expected an integer in 1..98"),
+                ([dict(turn, x=1)], "unknown field x"), ([without(turn, "turn")], "missing field turn"),
+                ([dict(area, x=0, y=0, width=columns, height=rows)], None), ([dict(area, x=columns)], "#/moments/0/x: outside map width"),
+                ([dict(area, width=columns)], "#/moments/0/width: outside map width"), ([dict(area, height=rows)], "#/moments/0/height: outside map height"),
+                ([dict(area, width=0)], "#/moments/0/width"), ([without(area, "height")], "missing field height"),
+                ([dict(talk, unit="sentry")], "unknown player unit sentry"), ([dict(talk, **{"with": "courier"})], "a unit cannot talk to itself"),
+                ([dict(talk, **{"with": "nobody"})], "unknown unit with a character nobody"), ([without(talk, "with")], "missing field with"),
+                ([dict(battle, unit="guide")], "unknown enemy unit guide"), ([dict(battle, **{"with": "sentry"})], "unknown player unit sentry"),
+                ([], "#/events/1/on: expected one of start victory defeat")):
+            with self.subTest(moments=moments):
+                self.write(MAP, dict(original, moments=moments, events=[original["events"][0], line]))
+                self.check(problem, target=True)
+        # Two units of one character: the game cannot tell them apart.
+        twin = dict(original["units"][2], id="twin", x=0, y=0)
+        for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
+            self.write(MAP, dict(original, units=original["units"] + [twin], moments=[moment], events=[line]))
+            self.check(problem, target=True)
+        for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of left right")):
+            self.write(MAP, dict(original, events=[dict(original["events"][0], side=side)]))
+            self.check(problem, target=True)
+        m = self.read(MANIFEST)
+        m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
+        self.write(MANIFEST, m)
+        visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
+        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False)): # a turn takes no position
+            self.write(MAP, dict(original, moments=[moment], events=[line], **({"places": places} if places else {})))
+            self.check(None if fits else "#/moments: exceeds 96 flag positions", target=True)
+
     def test_dead_units(self):
         """A chapter cannot depend on somebody who may have died in an earlier one."""
         ivo = {"id": "second", "character": "ivo", "side": "player", "deploy": "forced", "x": 0, "y": 3}
@@ -715,6 +760,20 @@ class Format2Tests(Project):
         self.write(MAP, obj)
         self.check(target=True)
         self.assertTrue(match(self.root, folder / "v2", MAP))
+        moments = [{"id": "dusk", "on": "turn", "turn": 2}, {"id": "gate", "on": "area", "x": 0, "y": 0, "width": 2, "height": 1},
+                   {"id": "meet", "on": "talk", "unit": "courier", "with": "guide"}, {"id": "duel", "on": "battle", "unit": "sentry"},
+                   {"id": "feud", "on": "battle", "unit": "sentry", "with": "courier"}]
+        lines = [{"on": m["id"], "speaker": "nell", "text": "Now.", "side": "right"} for m in moments]
+        self.write(MAP, dict(obj, moments=moments, events=lines))
+        self.check(target=True)
+        self.assertTrue(match(self.root, folder / "v2", MAP))
+        for at, field, value in ((0, "on", "area"), (0, "turn", 99), (1, "width", 0), (2, "on", "battles"), (3, "x", 1), (4, "id", "No")):
+            wrong = json.loads(json.dumps(moments))
+            wrong[at][field] = value
+            self.write(MAP, dict(obj, moments=wrong, events=lines))
+            self.assertFalse(match(self.root, folder / "v2", MAP))
+        self.write(MAP, dict(obj, moments=moments, events=[dict(lines[0], side="top")]))
+        self.assertFalse(match(self.root, folder / "v2", MAP))
         obj["units"][2]["turn"] = 9
         for win in ({"kind": "boss", "unit": "sentry"}, {"kind": "survive", "turns": 3}, {"kind": "escape", "unit": "courier", "x": 4, "y": 1}):
             for loss in ({}, {"others": ["guide"]}, {"others": ["guide"], "turns": 9}):

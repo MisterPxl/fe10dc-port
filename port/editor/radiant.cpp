@@ -42,17 +42,16 @@ bool plain(string& s, bool multiline) {
     return true;
 }
 
-std::vector<string> pages(string line) {
+std::vector<string> rows(const string& line, size_t width) {
     std::vector<string> result;
     size_t pos = 0;
     while (pos < line.size()) {
-        // RID_ダイアログ会話. Three short rows per native parchment window.
-        string page = "\x04R\x83_\x83\x43\x83\x41\x83\x8d\x83\x4f\x89\xef\x98\x62|\x02sd";
+        string page;
         for (int row = 0; row < 3 && pos < line.size(); ++row) {
             if (row) page += '\n';
             auto end = std::min(line.find('\n', pos), line.size());
-            if (end - pos > 29) {
-                end = pos + 29;
+            if (end - pos > width) {
+                end = pos + width;
                 auto space = line.rfind(' ', end);
                 if (space != string::npos && space > pos) end = space;
             }
@@ -60,8 +59,15 @@ std::vector<string> pages(string line) {
             pos = end;
             if (pos < line.size() && (line[pos] == ' ' || line[pos] == '\n')) ++pos;
         }
-        result.push_back(page + "\x11");
+        result.push_back(std::move(page));
     }
+    return result;
+}
+
+std::vector<string> pages(string line) {
+    auto result = rows(line, 29);
+    // RID_ダイアログ会話. Three short rows per native parchment window.
+    for (auto& page : result) page = "\x04R\x83_\x83\x43\x83\x41\x83\x8d\x83\x4f\x89\xef\x98\x62|\x02sd" + page + "\x11";
     return result;
 }
 
@@ -165,6 +171,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         map.boss.clear();
         map.survive = map.limit = 0;
         map.also_lost.clear();
+        map.moments.clear();
     }
     if (!play && !map.places.empty()) { // the scene is a format 1 project, which has none: check their tiles here
         Plan tiles;
@@ -253,6 +260,10 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (auto why = cast(e.speaker, "A line of the dialogue"); !why.empty()) return why;
             map.events.push_back(std::move(e));
         }
+        // One whose lines all wait for a flag has nothing to say.
+        map.moments.erase(std::remove_if(map.moments.begin(), map.moments.end(), [&](auto& m) {
+            return std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
+        }), map.moments.end());
         for (auto& place : map.places) {
             if (!place.speaker.empty())
                 if (auto why = cast(place.speaker, "A visit"); !why.empty()) return why;

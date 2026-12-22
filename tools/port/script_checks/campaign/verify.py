@@ -1,6 +1,7 @@
 """Reads the files of fe10_campaign_build again with the readers of tools/formats and compares them with
 the campaign and with the disc. Shares no code with the builder.
 usage: verify.py CAMPAIGN DISC_FILES BUILT_FILES"""
+import itertools
 import json
 import os
 import sys
@@ -41,6 +42,39 @@ def texts(raw):
         assert at % 4 == 0, name  # the game reads texts from 4-byte boundaries
         out[name.decode('shift_jis')] = b.data[at:b.data.index(b'\0', at)]
     return out
+
+
+def spoken(raw):
+    """What one message of a chapter shows: [(face, side, text)]. A window without a portrait has no face and no side."""
+    flat = lambda b: ' '.join(b.replace(b'\x11', b' ').replace(b'\x10', b' ').decode().split())
+    if not raw.startswith(b'\x05FL|'):
+        return [(None, None, flat(raw.split(b'|\x02sd')[-1]))]
+    names, rest = raw[4:].split(b'||', 1)
+    names = names.decode().split('|')
+    out, at, face, side, on = [], rest.index(b'|') + 1, None, None, {}
+    while at < len(rest):
+        c = rest[at]
+        if c == 7:  # speaks: a face and its side
+            face, side = int(rest[at + 1:at + 2]), int(rest[at + 2:at + 3])
+            assert on.get(side, face) == face, 'two faces on one side'
+            on[side] = face
+            assert list(on.values()).count(face) == 1, 'a face on two sides'
+            out.append((names[face], ('left', 'right')[side], b''))
+            at += 3
+        elif c == 8:  # its balloon opens
+            assert rest[at + 1:at + 3] == b'%dD' % side
+            at += 3
+        elif c == 12:  # the face that leaves, when it is not the one that spoke
+            face, side = int(rest[at + 1:at + 2]), int(rest[at + 2:at + 3])
+            assert on[side] == face
+            at += 3
+        elif c == 9:
+            del on[side]
+            at += 1
+        else:
+            out[-1] = out[-1][:2] + (out[-1][2] + rest[at:at + 1],)
+            at += 1
+    return [(who, where, flat(text)) for who, where, text in out]
 
 
 campaign, db = load('campaign.json'), load('database.json')
@@ -221,14 +255,16 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     for block in code.split('event[turn ')[1:]:
         body = block.split('\n}', 1)[0]
         if 'Dispos' in body: got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
-    check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss))
+    moments = ch.get('moments', [])
+    check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss) +
+          sum(m['on'] == 'turn' for m in moments))
     # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
     joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join'})]
     won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]
     check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
-                     for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END')
+                     for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END' and not v.startswith(b'\x05'))
     plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
     # One event for each place: its texts, a flag of its own that is registered first, and the item.
     places, found = ch.get('places', []), code.split('event[location ')[1:]
@@ -241,9 +277,63 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] == 'door')
     check(cid + ': places', good)
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
-                      for e in ch.get('events', []) + [v for v in places if v['kind'] == 'visit'])
+                      for e in [e for e in ch.get('events', []) if 'side' not in e] + [v for v in places if v['kind'] == 'visit'])
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
+    # Portraits and moments: one event for each moment, and under each trigger its lines in order, whoever says them.
+    if moments or any('side' in e for e in ch['events']):
+        pid = lambda u: next('PID_' + v['character'] for v in ch['units'] if v['id'] == u) if u else ''
+        heads = {'start': 'Opening0() {', 'victory': 'event[flag_set "gf_complete"]', 'defeat': 'event[unit_defeat "%s"]' % leader}
+        good = True
+        for i, m in enumerate(moments):
+            flag, kind = 'moment_%d' % i, m['on']
+            if kind == 'turn':
+                heads[m['id']] = 'event[turn %d, %d, 0]' % (m['turn'], m['turn'])
+                continue
+            if kind == 'area':
+                x, y = m['x'] + ox, m['y'] + oy
+                heads[m['id']] = 'event[area %d, %d, %d, %d, 0, "%s"]' % (x, y, x + m['width'] - 1, y + m['height'] - 1, flag)
+            else:
+                side = next((u['side'] for u in ch['units'] if u['id'] == m.get('with')), None)
+                heads[m['id']] = 'event[%s "%s", "%s", %d, "%s"]' % ({'talk': 'talk', 'battle': 'battle_talk'}[kind], pid(m['unit']),
+                                                                     pid(m.get('with')), kind == 'battle' or side == 'player', flag)
+            body = code.split(heads[m['id']], 1)[-1].split('\n}', 1)[0]
+            apart = [pid(o['with']) for o in moments if kind == o['on'] == 'battle' and 'with' not in m and o['unit'] == m['unit'] and 'with' in o]
+            good = good and code.count(heads[m['id']]) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in body and \
+                [l.split('"')[1] for l in body.split('\n') if 'BossTalkExclusion(' in l] == apart
+        check(cid + ': moments', good)
+        for trigger, head in heads.items():
+            # A turn may have two events: arrivals, then the lines.
+            body = '\n'.join(b.split('\n}', 1)[0] for b in code.split(head)[1:])
+            said = [p for l in body.split('\n') if 'TalkEvent(' in l for p in spoken(lines[l.split('"')[1]])]
+            want = [(e['speaker'], e['side'], ' '.join(e['text'].translate(plain).split())) if 'side' in e else
+                    (None, None, ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' + e['text']).translate(plain).split()))
+                    for e in ch['events'] if e['on'] == trigger]
+            merge = lambda parts: [(who, where, ' '.join(p[2] for p in same)) for (who, where), same in itertools.groupby(parts, lambda p: p[:2])]
+            check('%s: who says what, %s' % (cid, trigger), merge(said) == merge(want))
+
+# Portraits: the disc's records stay first, then one for each character who speaks with one: the face of the person it copies.
+talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e})
+if talkers:
+    disc_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(old)}
+
+    def faces(root, name):
+        b = ISBin(data(root, name))
+        word = lambda at: int.from_bytes(b.data[at:at + 4], 'big')
+        text = lambda at: b.data[at:b.data.index(b'\0', at)].decode('shift_jis')
+        return [[text(word(at + 4 * i)) for i in range(4)] + [b.data[at + 16:at + 48]]
+                for at in range(word(4), word(4) + 0x30 * word(0), 0x30)]
+
+    for name in ('Face/facedata.bin', 'Face/wide/facedata.bin'):
+        before, after = faces(disc, name), faces(built, name)
+        known = {f[0]: f for f in before}
+        good = after[:len(before)] == before and len(after) == len(before) + len(talkers)
+        for who, f in zip(talkers, after[len(before):]):
+            origin = known[disc_faces[by_id['characters'][who]['base']]]
+            numbers = bytearray(origin[4])
+            numbers[0x11] &= 0xfb  # no large variant
+            good = good and f == ['FID_' + who, origin[1], 'MPID_' + who, origin[3], bytes(numbers)]
+        check(name + ': %d portraits added' % len(talkers), good)
 
 end = cmb.Script(data(built, 'Scripts/CFINAL.cmb'))
 check('ending', [f.name for f in end.functions] == ['Startup', 'BeforeEpilogue', 'AfterEpilogue', 'GrandFinale'])

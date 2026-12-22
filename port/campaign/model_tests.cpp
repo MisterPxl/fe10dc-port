@@ -79,7 +79,13 @@ int main() {
         calm.chapters[0].units[2].turn = 3;
         calm.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}, {"chest", {2, 0}, {}, {}, "lamp"},
                                     {"door", {3, 0}}, {"door", {0, 1}, {}, {}, {}, 1}};
+        calm.chapters[0].moments = {{"dusk", "turn", 2}, {"gate", "area", 0, {1, 2}, 3, 4}, {"duel", "battle", 0, {}, 1, 1, "sentry", "courier"}};
+        calm.chapters[0].events.push_back({"dusk", "nell", "Late.", {}, "left"});
         const auto text = fe10::campaign::encode(calm);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"dusk\", \"on\": \"turn\", \"turn\": 2}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"gate\", \"on\": \"area\", \"x\": 1, \"y\": 2, \"width\": 3, \"height\": 4}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"duel\", \"on\": \"battle\", \"unit\": \"sentry\", \"with\": \"courier\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"text\": \"Late.\", \"side\": \"left\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"visit\", \"x\": 1, \"y\": 0, \"speaker\": \"watch\", \"text\": \"Go.\", \"item\": \"lamp\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"chest\", \"x\": 2, \"y\": 0, \"item\": \"lamp\"}") != std::string::npos);

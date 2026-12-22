@@ -370,6 +370,22 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Moments and portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+A format 2 chapter can have `moments`: lines that play at a turn, in an area, in a talk or before a fight. A line can have a `side`, and then shows a portrait
+([format](../formats/campaign.md#moments)). `script_checks/moments` plays three campaigns at once in 26 s, 138 PASS.
+
+- **Seen in the game** (texts in the order of the game, and pictures): lines of the opening with portraits; an area, once, and silent when a unit ends its move there again; a talk with an ally, one with an
+  enemy, and one between two player units started by the second; the lines of turn 2, with a text of two balloons, a second line in the same balloon, a face that takes the side of another and one that
+  changes side; a line whose flag is not set stays silent; a plain window after a conversation; an enemy with words for one unit and others for anybody else, once each; an enemy who attacks in its own phase, with its words first; the victory.
+- **Talk** comes first in the menu, and is gone after the talk. The unit may still act.
+- **Portraits:** the game has a table of faces by name. The builder adds a record for each character who speaks with one: the picture of the person it copies and the name of the campaign.
+  Both tables (4:3 and 16:9) get them. The disc's records do not change.
+- **F5:** `fe10_editor_engine_tests --goals` has a fourth chapter, with a talk to an enemy. Its pictures show both faces.
+- **Independent check:** `verify.py` reads the conversations again, line by line, with who speaks and on which side, the parameters of each event and both tables of faces.
+- Four campaigns without the new fields (The River Post, two of `goals`, `places`) build the same files as before, byte for byte.
+- **Not tested:** a Battle Save resumed after a moment, more than three faces in a conversation, an area where several units pass, a 4:3 screen, Windows, Rev 1, and the panel by hand.
+
 ### Objectives, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Step 5, item 3 of [PHASE4_NEXT.md](PHASE4_NEXT.md): the victories `boss`, `survive` and `escape`, more units in the `defeat`, and a turn limit ([format](../formats/campaign.md#victory-defeat-and-events)). The events

@@ -132,6 +132,14 @@ the effect is only a flag write, the meaning is a guess and marked so.
 | `rc` | `rc|name|a|b|c|d|e|` rectangle/illustration placement (fn_80094648) |
 | `FX` | `FX|name|n|` start a screen effect |
 
+**A conversation on the map**, as 493 of the 519 disc messages named `_BT`, `_TK`, `_VT` or `_EV` have it and as `port/editor/build.cpp` writes it (played with new faces, 2026-12-22, macOS ARM64, Rev 0):
+
+- It starts with `[FL:A,B]` and `[R上下会話]`. In `[Speaker:XY]`, X is the place of the face in that list and Y the window: 0 is at the top left, 1 at the bottom right. 4 and 5 exist too and were not tried.
+- `[Say:YD]` opens the balloon of a face that has just come. The next lines of the same face only need `[Speaker:XY]`.
+- `[A]` and a line break end a balloon, `[A][NewPage]` goes on in it. A balloon holds three rows of about 36 characters.
+- Before another face takes a window, `[CloseSpeaker]` sends the old one away, after `[Select:XY]` when it is not the one that spoke last.
+- The name on the balloon is the message of the face's record (`facedata.bin` +0x08), not that of the unit.
+
 ### Inline `#` codes (UI text renderer, `800C8000.c`)
 
 Parsed by the string renderer near 0x800CB928; numbers are fixed-width

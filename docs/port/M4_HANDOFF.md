@@ -80,6 +80,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 [Record](EDITOR_PLAN.md#player-units-that-arrive-macos-arm64-rfee01-rev-0-2026-12-22).
 **Objectives, done** (2026-12-22): the victories `boss`, `survive` and `escape`, up to three more units in the `defeat`, and a turn limit, checked in the game; F5 for all but the escape. It is item 3 of step 5.
 [Record](EDITOR_PLAN.md#objectives-macos-arm64-rfee01-rev-0-2026-12-22).
+**Moments and portraits, done** (2026-12-22): `moments` play lines at a turn, in an area, in a talk or before a fight, and `side` shows the speaker's face, checked in the game and with F5.
+[Record](EDITOR_PLAN.md#moments-and-portraits-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session
 
@@ -94,12 +96,13 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 This also covers what no test has: the system's save dialog, a drop with the mouse, a save resumed from the launcher. An installed campaign shows in
 `campaigns/` of the user folder: check it before writing that the game was played.
 
-**Next work here: step 5, item 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: events by turn, area, talk and battle talk, with portraits. Objectives (item 3) are done. This is what the first chapter of another game needs (step 6).
+**Next work here: step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: import of portraits, icons and music. Events with portraits (item 4) are done, so what the first chapter of another game
+needs (step 6) is there except its own pictures. Step 6 can start without them once the user confirms the choice of game.
 Add a field to the format only with its game effect tested.
-To look at first: how the disc writes kinds 3, 4, 8 and 9 (`tools/formats/cmb.py` on the `Scripts/`, [maps_events.md](../formats/maps_events.md#42-trigger-kinds)). A function has no "done" mark, so an area or a talk needs a flag of
-its own, registered in `Startup` as `place_flag()` does in `port/editor/build.cpp`, and it counts in the 96 positions of `fe10_limits.cpp`. A `Dialogue` has only `trigger`, `speaker` and `text` today, and `speak()` finds its lines by trigger.
-Portraits: today a line starts with the speaker's name; how `TalkEvent` shows a face was not looked at. The check `goals/` can be copied: `make.py` writes the campaign and the bot script together, and its four campaigns run at once.
-To try by hand when the user wants: change values in **Database**, a **Behaviour** or a **Turn of arrival** (also of a player unit), or **Add a visit**, **Add a chest** or **Add a door** on an empty tile, or another **Victory**, **Also defeat if lost** or a **Turn limit** in **Goal**, then **F5**. The merged panels were not tried by hand with any of the three.
+To look at first: `Face/*.cms` is LZ10 + TPL with the eyes and the mouth as extra images, and `add_faces()` in `port/editor/build.cpp` already adds a record to the table of faces: a new picture needs its file name
+at +0x0C and the anchors of eyes and mouth. The writers of TPL and BRSTM exist in Python only (`tools/formats`). A package holds no disc data, so an imported picture is an own file of the project.
+Left out of the moments on purpose: an enemy who joins after a talk (`UnitTransferToForceByPID`; the checker must then know that it is in the army), a flag or an item from a talk, the words of a dying boss, music.
+To try by hand when the user wants: change values in **Database**, a **Behaviour** or a **Turn of arrival** (also of a player unit), or **Add a visit**, **Add a chest** or **Add a door** on an empty tile, or another **Victory**, **Also defeat if lost** or a **Turn limit** in **Goal**, or a line with **During the chapter...** and a **Portrait** in **Dialogue**, then **F5**. The merged panels were not tried by hand with any of these.
 
 **The asset browser is merged** (2026-12-22): cards with pictures for units and scenery, and any model of the disc as scenery. Its plan and what is left:
 [ASSET_BROWSER_PLAN.md](ASSET_BROWSER_PLAN.md). The catalogue of the disc is the member `Studio::catalog`.
@@ -114,7 +117,7 @@ To try by hand when the user wants: change values in **Database**, a **Behaviour
 - Null-page reads in `fn_80018888` with some units (emulated as 0, no crash): which unit causes them is not known.
 - When Windows is available: `--ford`, `--reload`, `--tale`, `--fall`, `--fresh`, and a chapter built by hand; then mark M4.2d done in ROADMAP.md and PHASE4_NEXT.md.
 
-**Checks to run after a change in the editor** (all passed on 2026-12-22 with the objectives). Build every target first: an old test binary has given a false pass.
+**Checks to run after a change in the editor** (all passed on 2026-12-22 with the moments). Build every target first: an old test binary has given a false pass.
 
 ```bash
 export PATH=$PWD/build/ui-tools/bin:$PATH
@@ -132,6 +135,7 @@ FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER  
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/chests/check.sh NEW_FOLDER     # 43 PASS, 20 s: its chests
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/doors/check.sh NEW_FOLDER      # 49 PASS, 30 s: its doors, also after a Battle Save
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 175 PASS, 35 s: its victories and defeats, four games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 138 PASS, 26 s: its moments and portraits, three games at once
 ```
 
 Each `check.sh` looks for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give it a FOLDER with links to the three.
@@ -149,6 +153,8 @@ Under AddressSanitizer: `build/editor-asan` (ninja, then ctest; build `fe10_camp
 - `build/campaign` compiles with `-Werror`, `build/ci-gfx` does not: build both after a change of `port/campaign`.
 - A new global in a file of `src/game` needs a value (`= 0`) and `FE10_PROTO`: the host link takes one without a value for a missing symbol and puts a stub in its place.
 - A copied person needs a class with a battle model of its own: `PID_HEATHER` works with `JID_ROGUE_F`, not with `JID_BLADE`. `fe10_campaign_pack` says so.
+- `Studio::moment_fields` runs while the panel holds a reference to a line: change `c.moments` only, never the whole chapter. A UI test must not keep a reference to a chapter over an undo.
+- After a **Talk** the unit has not acted: a bot script needs **Wait** then. When every unit has acted the turn ends by itself, and a `pick 0x800 End` then ends the next one.
 - The Scene gives the host a project of **format 1**. A new field of a format 2 chapter must be left out in `rd::stage(..., play = false)`, or the scene does not start. Only the engine tests see it.
 - A bot profile that has played once has a save: New Game asks more, and `NEWGAME` then goes wrong. Use a new `FE10_USER_DIR` for each run.
 - The bot's `phase 1` misses an enemy phase of less than 400 frames and then waits 20,000. `arrivals/bot.txt` uses `phase 9 2200`: it ends the turn and waits that long.

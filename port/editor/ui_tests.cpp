@@ -773,6 +773,30 @@ static int run() {
     hit("kept/"+q.chapters[0].units[1].id);
     CHECK(q.chapters[0].also_lost == std::vector<string>{q.chapters[0].units[1].id} && tale.problem.empty());
     CHECK(back());
+    // A line that plays during the chapter, with a portrait. The moment goes with its last line.
+    hit("tree/chapter/crossing/dialogue");
+    hit("add line");
+    pick("Portrait","right");
+    hit("new moment");
+    const auto said = [&]() -> const Chapter& { return q.chapters[0]; }; // undo replaces the project
+    CHECK(said().moments.size() == 1 && said().moments[0].kind == "turn" && said().events.back().side == "right" && tale.problem.empty());
+    pick("moment","talk");
+    CHECK(said().moments[0].unit == said().units[0].id && said().moments[0].with == said().units[1].id && tale.problem.empty());
+    pick("To whom",said().units[2].id);
+    CHECK(said().moments[0].with == said().units[2].id && tale.problem.empty());
+    pick("moment","battle");
+    pick("Against",said().units[0].id);
+    CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with == said().units[0].id && tale.problem.empty());
+    pick("moment","area");
+    CHECK(said().moments[0].kind == "area" && tale.problem.empty());
+    pick("Trigger","start");
+    CHECK(said().moments.empty() && said().events.back().trigger == "start" && tale.problem.empty());
+    hit("undo");
+    CHECK(said().moments.size() == 1 && tale.problem.empty());
+    hit("remove");
+    CHECK(said().moments.empty() && tale.problem.empty());
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole);
     hit("settings");
     hit("add flag");
     CHECK(q.flags == std::vector<string>({"beacon_warned","flag_1"}) && tale.problem.empty());

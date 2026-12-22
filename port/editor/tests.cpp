@@ -447,6 +447,28 @@ static int check_army(const fs::path& copy) {
     p.chapters[0].places.clear();
     CHECK(scene_problem(p, 0).empty());
 
+    // Moments: they live with their lines, take the units they need, and stay out of the Scene.
+    p = doc.project;
+    auto& crossing = p.chapters[0];
+    const auto talks = crossing.events.size();
+    crossing.events.push_back({"start", "nell", "Now.", {}, "left"});
+    add_moment(crossing, int(talks));
+    CHECK(crossing.moments.size() == 1 && crossing.moments[0].id == crossing.events[talks].trigger && moment_name(crossing.moments[0]) == "Turn 2");
+    CHECK(moment_of(crossing, crossing.moments[0].id) == 0 && moment_of(crossing, "start") == -1 && validate(p, copy).empty());
+    for (auto* kind : {"area", "talk", "battle", "turn", "talk"}) {
+        CHECK(set_moment(crossing, 0, kind, {4, 1}).empty() && crossing.moments[0].kind == kind && validate(p, copy).empty());
+        CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].moments.empty());
+        CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1 && shown.chapters[0].events.back().side == "left");
+        if (string(kind) == "area") CHECK(!can_resize(crossing, 4, 3) && crossing.moments[0].position.x == 4);
+    }
+    crossing.events[talks].flag = p.flags[0]; // not set yet in the first chapter: nothing is left to say
+    CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.empty());
+    crossing.units[2].character = "nell"; // a twin
+    CHECK(!singular(crossing, crossing.units[0]) && !set_moment(crossing, 0, "battle", {0, 0}).empty() && crossing.moments[0].kind == "talk");
+    crossing.events.pop_back();
+    drop_silent_moments(crossing);
+    CHECK(crossing.moments.empty());
+
     // An enemy becomes a player: its character enters the army, and joins or is forced as the story asks.
     p = doc.project;
     auto& ford = p.chapters[0];

@@ -1263,29 +1263,42 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     return 0;
 }
 
-// F5 with the goals that end on a turn or a death. Nell is alone; the sentry only strikes in the first chapter, and dies of it.
+// F5 with the goals that end on a turn or a death, and with a talk that has portraits. Nell is alone; the sentry only strikes in the first chapter, and dies of it.
 static int run_goals(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     std::string error;
     const auto source = load(sample.parent_path() / "river-post-2",error);
     if (!source) { std::fprintf(stderr,"%s\n",error.c_str()); return 1; }
     const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-goals-"+std::to_string(SDL_GetTicksNS())) : out;
     Session game(host,files);
-    for (std::string goal : {"boss","survive","limit"}) {
+    for (std::string goal : {"boss","survive","limit","talk"}) {
         auto p = *source;
         auto& c = p.chapters[0];
         p.items[0].own.weapon = {{"might",60},{"hit",255}};
         c.events.clear();
         c.units.erase(c.units.begin()+1);
-        if (goal == "boss") c.units[1].position = {1,1};
-        else c.units[1].ai = "idle";
-        CHECK(set_victory(c,goal == "limit" ? "rout" : goal,{0,0}).empty());
-        if (goal == "survive") c.survive = 1;
+        if (goal == "boss" || goal == "talk") c.units[1].position = {1,1};
+        if (goal != "boss") c.units[1].ai = "idle";
+        CHECK(set_victory(c,goal == "limit" ? "rout" : goal == "talk" ? "survive" : goal,{0,0}).empty());
+        if (goal == "survive" || goal == "talk") c.survive = 1;
+        if (goal == "talk") {
+            c.events = {{"start",c.units[0].character,"Good evening.",{},"left"},{"start",c.units[1].character,"Who goes there?",{},"right"}};
+            add_moment(c,0);
+            CHECK(set_moment(c,0,"talk",{0,0}).empty());
+            c.events[1].trigger = c.events[0].trigger;
+        }
         if (goal == "limit") c.limit = 1;
         CHECK(keep(sample.parent_path() / "river-post-2",p,base / goal));
         Desk desk(game,base / goal,out);
         desk.deadline = SDL_GetTicks()+60000;
         CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
         CHECK(game.frame.x == 7 && game.frame.y == 7 && desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_Enter,150));
+        if (goal == "talk") { // Talk, the first entry, then whom. Without it these keys would attack, and kill
+            CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_Enter,250));
+            desk.picture("talk-1.ppm");
+            CHECK(desk.key(ImGuiKey_Enter,250));
+            desk.picture("talk-2.ppm");
+            CHECK(desk.key(ImGuiKey_Enter,250) && game.frame.units[1].hp == 8);
+        }
         CHECK(desk.key(ImGuiKey_UpArrow,35) && desk.key(ImGuiKey_Enter,200)); // Wait, the last entry
         CHECK(desk.wait_for([&]{ return game.state != Preview::Live; }));
         std::fprintf(stderr,"%s: %s\n",goal.c_str(),game.state == Preview::Victory ? "victory" : game.state == Preview::Defeat ? "defeat" : "?");
@@ -1294,7 +1307,7 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         game.stop();
     }
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit.");
+    std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit. A unit talks to an enemy.");
     return 0;
 }
 

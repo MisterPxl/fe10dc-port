@@ -137,7 +137,7 @@ The file name supplies the chapter ID. A chapter contains six required fields, a
 | `units` | Initial placements, each with a chapter-local `id`, a `character` ID, `side` (`player`, `enemy`, `ally` or `other`), zero-based `x` and `y`, and an ordered `items` array of item IDs. Repeats create separate items. Require one or more players and one unit at most per tile. |
 | `victory` | `{"kind":"reach","unit":"courier","x":4,"y":1}` names a player placement and an in-bounds tile. `{"kind":"rout"}` means clear all enemies and requires an initial enemy. |
 | `defeat` | `{"kind":"unit_lost","unit":"courier"}` names a player placement. |
-| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
+| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`; in format 2 also a [moment](#moments)), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
 
 The intended event order is start lines after placement, then the matching outcome lines
 before leaving the chapter. If both outcomes apply at the same check, defeat takes priority.
@@ -357,6 +357,34 @@ All:
 
 The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
 `tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`. The others come from the code and the checker.
+
+### Moments
+
+`moments` (optional) says when lines of `events` play in the middle of a chapter. Each has an `id`, which a line names in `on` where the others have
+`start`, `victory` or `defeat`. Each plays once.
+
+```json
+"moments": [{"id": "dusk", "on": "turn", "turn": 2}, {"id": "gate", "on": "area", "x": 3, "y": 0, "width": 2, "height": 1},
+            {"id": "meet", "on": "talk", "unit": "courier", "with": "guide"}, {"id": "duel", "on": "battle", "unit": "sentry", "with": "courier"}],
+"events": [{"on": "dusk", "speaker": "nell", "text": "It gets dark.", "side": "left"}, {"on": "dusk", "speaker": "ivo", "text": "Faster, then.", "side": "right"}]
+```
+
+- `turn` (1 to 98): as the player's phase of this turn starts, after the units that arrive.
+- `area`: when a player unit ends its move on one of these tiles. `x` and `y` are the top left one.
+- `talk`: the player unit `unit` has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
+- `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
+  It does not matter who attacks.
+- A talk and a battle need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
+- A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
+- A moment only shows lines: it sets no flag, gives no item and changes no side.
+- Each one but those of a turn takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
+
+**Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
+It then shows the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
+Lines with a `side` that follow each other at the same trigger, with the same `if`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
+A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
 
 ### Target limits
 

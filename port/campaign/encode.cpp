@@ -109,8 +109,13 @@ string chapter(const Chapter& c) {
            (c.limit ? ", \"turns\": " + to_string(c.limit) : "") + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
                return "{\"on\": " + quote(e.trigger) + ", \"speaker\": " + quote(e.speaker) +
-                      ", \"text\": " + quote(e.text) + optional("if", e.flag) + "}";
+                      ", \"text\": " + quote(e.text) + optional("if", e.flag) + optional("side", e.side) + "}";
            }) +
+           (c.moments.empty() ? "" : ",\n  \"moments\": " + list(c.moments, [](const Moment& m) {
+               return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +
+                      (m.kind == "area" ? position(m.position) + ", \"width\": " + to_string(m.width) + ", \"height\": " + to_string(m.height) : "") +
+                      optional("unit", m.unit) + optional("with", m.with) + "}";
+           })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
                       optional("text", p.text) + optional("item", p.item) +

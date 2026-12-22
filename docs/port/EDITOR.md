@@ -149,6 +149,8 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 - **Door.** Select an empty tile of a flat map, then **Add a door** at the end of **Details**. **Turn** makes it face the other way. It closes its own tile only, so put walls beside it. A unit next to it opens it with an
   item that copies the Door Key, or as Sothe and Heather do.
 - **Goal.** Arrive, Seize, Escape, Rout, Defeat a boss or Survive, and the story flags that the victory sets. **Also defeat if lost** ticks up to three more units to keep alive, and **Turn limit** sets the last turn (0: none). **Dialogue → Shown** ties a line to a flag.
+- **Dialogue during the chapter.** **During the chapter...** makes a line play at a turn, in an area, in a talk or before a fight: **When** chooses which. Other lines can then have the same **Trigger**. The moment goes with its last line.
+  **Portrait** shows the speaker's face on the left or on the right.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
 - **Database.** **Copies** is the `base` of a character, class or item: type it or choose it from your disc.
   Below it are the values that a record can change in its copy: level, statistics, growths, weapon ranks and skills of a character; caps, highest

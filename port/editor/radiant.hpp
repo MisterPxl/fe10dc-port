@@ -164,6 +164,7 @@ string lay(const Project& project, const Chapter& chapter, Plan& out);
 // Text is data, never an escape into the message interpreter. False when it has other characters than
 // plain ASCII; common smart punctuation is folded first.
 bool plain(string& text, bool multiline);
+std::vector<string> rows(const string& line, size_t width); // three to a page, each of `width` characters at most
 std::vector<string> pages(string line); // dialogue windows
 
 // One plan per run. Errors are for the designer, not warnings to ignore. With `edit`, for a map that nobody

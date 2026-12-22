@@ -166,7 +166,8 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
        same day and platform, [evidence](EDITOR_PLAN.md#doors-macos-arm64-rfee01-rev-0-2026-12-22)).
 3. [x] Objectives: seize, boss, survive N turns, escape. Defeat: several units, turn limit (2026-12-22, macOS ARM64, Rev 0,
        [evidence](EDITOR_PLAN.md#objectives-macos-arm64-rfee01-rev-0-2026-12-22)).
-4. [ ] Events by turn, area, talk and battle talk, with portraits.
+4. [x] Events by turn, area, talk and battle talk, with portraits (2026-12-22, macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#moments-and-portraits-macos-arm64-rfee01-rev-0-2026-12-22)). An enemy who joins after a talk is not part of it.
 5. [ ] Import of portraits, icons and music (picture and stream formats are known; both writers exist in Python only).
 
 Later: supports, forge, shops, custom 3D characters, cutscenes.

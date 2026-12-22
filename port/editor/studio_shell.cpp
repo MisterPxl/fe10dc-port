@@ -392,7 +392,8 @@ void Studio::outliner() {
             if (lines.clicked) { chapter = i; say = here ? line : 0; }
             if (lines.open) for (int k = 0; k < int(c.events.size()); ++k)
                 if (hit(speaker(c.events[size_t(k)])) &&
-                    line_of(key+"/line/"+to_string(k),2,Icon::Bubble,muted,speaker(c.events[size_t(k)]),c.events[size_t(k)].trigger,
+                    line_of(key+"/line/"+to_string(k),2,Icon::Bubble,muted,speaker(c.events[size_t(k)]),
+                            moment_of(c,c.events[size_t(k)].trigger) >= 0 ? moment_name(c.moments[size_t(moment_of(c,c.events[size_t(k)].trigger))]) : c.events[size_t(k)].trigger,
                             here && page == Page::Dialogue && line == k).clicked) { chapter = i; say = k; }
         }
     }

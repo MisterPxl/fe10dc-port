@@ -25,6 +25,7 @@ string build(const Project& project, const Disc& disc, Built& out, int alone = 0
 // tables, and one chapter record per chapter. records.cpp
 string add_records(Image& data, const Project& project);
 int person_level(const Image& data, const string& pid); // 1 for an unknown one
+string person_face(const Image& data, const string& pid); // FID_*, empty for an unknown one
 
 // What the player's disc holds, to place it in a chapter as it is. records.cpp
 struct Catalog {
@@ -61,6 +62,7 @@ string read_catalog(const Disc& disc, Catalog& out);
 inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }
 inline string iid(const string& id) { return "IID_" + id; }
+inline string fid(const string& id) { return "FID_" + id; }
 inline string flag_name(const string& id) { return "C_" + id; }
 // Of the texts of a chapter's defeats, in the order of the screen: the units, then the turn limit.
 inline std::vector<string> defeat_labels(const Chapter& c) {

@@ -523,8 +523,8 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 5 | location | x, y, command id (below), flag/cond | C |
 | 6 | turn_end | same as 3, different hook | C/G |
 | 7 | after_action | none. Win/lose checks run after actions | G |
-| 8 | talk | pid_a, pid_b, int, flag/cond (Talk command) | C/G |
-| 9 | battle_talk | pid_a, pid_b, int, flag/cond (boss quotes) | C |
+| 8 | talk | pid_a, pid_b, both ways, flag/cond (Talk command) | C |
+| 9 | battle_talk | pid_a, pid_b (empty = anybody), both ways, flag/cond (boss quotes) | C |
 | 10 | unit_retreat | pid (startup.cmb, player units) | G |
 | 11 | unit_defeat | pid | C/G |
 | 12 | clear_bonus | one string. Bodies call `Achieve_CLEAR_BONUS` and similar | G |
@@ -580,6 +580,12 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   A roof layer that equals the main one except under the doors is enough. The menu asks which door to open, even when there is only one. A Battle Save keeps the open doors.
 - `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
+- **Area, talk and battle talk [C]** (`fn_8009F768`, `fn_8009FC94`, `fn_8009FFE4`), all played (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-22):
+  - The body sets the flag of its parameters itself, or the event comes again. In 8 and 9 that text may name a function of the script instead (`TalkCheck_0308_ZIHARK`), which says whether the event may run. In 4 it is only a flag.
+  - The `int` of 8: with 1, either of the two may start the talk; with 0, only the first. The `int` of 9: with 1, the two may be attacker or target; with 0, the first must be the attacker. An empty second person means anybody.
+  - Both compare persons, so two units of one person are the same to them. In 4, an army of 0 is the player's, and an `x1` or `y1` (the last tile) of 0 or less counts from the far edge.
+  - A boss with words for everybody starts them with `BossTalkExclusion(pid)` (of `startup.cmb`), which is true when that unit is in the fight, and returns: that unit has an event of its own (C0102).
+  - After a talk the unit may still act. Its menu no longer has **Talk**.
 - For 42 the game first runs the function with `Check()` true (`fn_800A0D20`): it must return 1 to show the entry. C0103 compares
   `MindGetMe()` with Laura there. Without the `Check()` branch the entry never shows. The game asks nothing for 9, 13 and 14.
 - **Escape, as the disc writes it** (C0102, C0104): any unit may choose it. The body fades and walks the unit out, calls `UnitEscape(unit)`, then does `set("gf_complete")` only when that unit, or the one it carries
@@ -755,6 +761,6 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
 - map.bin: the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
 - map.bin: which light set (0 or 1) lights props versus units; consumers of mapshader +0x54..0x69 and the shader version-2 material override fields.
 - map.bin: the `fn_8001ECE4` y-scale curve (desc flag 0x10000000), several descriptor flag bits, the exact meaning of the maplink bits, and the old 'B' layout of 6 zbg files.
-- Trigger kinds 2, 13, 17, 18, 19 and the int parameter of talk/battle_talk. Exact hook points of kinds 3 vs 6 and 7 vs 15.
+- Trigger kinds 2, 13, 17, 18 and 19. Exact hook points of kinds 3 vs 6 and 7 vs 15.
 - Which runtime pointer is used for global variable slots (`lbl_804CB6A8`) versus the per-script static base (+0x10 of the VM state is set but not used by any opcode seen).
 - The meaning of lmap01..12 for the Part 4 sub-chapters.

@@ -336,7 +336,7 @@ struct Catalog {
 
     void chapter(Field doc, Chapter& out) {
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places"} : Keys{"radiant", "heights", "props"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
@@ -475,12 +475,52 @@ struct Catalog {
             if (out.survive >= out.limit) loss["turns"].fail("the turn limit must be longer than the " + std::to_string(out.survive) + " turns of the victory");
             else if (late.count(goal) && late[goal] > out.limit) loss["turns"].fail(goal + " arrives after the turn limit");
         }
+        Ids known{"start", "victory", "defeat"};
+        if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
+            auto& moment = out.moments.emplace_back();
+            moment.id = m["id"].define(known);
+            moment.kind = m["on"].choice({"turn", "area", "talk", "battle"});
+            // The game knows the two units by their characters.
+            auto party = [&](const char* field, const Ids& units, const char* kind) {
+                auto id = m[field].ref(units, kind);
+                if (uses[who[id]] > 1) m[field].fail(who[id] + " is placed twice in this chapter, a " + moment.kind + " needs a character of its own");
+                return id;
+            };
+            if (moment.kind == "turn") {
+                m.object({"id", "on", "turn"});
+                moment.turn = turns(m["turn"]);
+            } else if (moment.kind == "area") {
+                m.object({"id", "on", "x", "y", "width", "height"});
+                moment.position = position(m);
+                moment.width = m["width"].number(1);
+                moment.height = m["height"].number(1);
+                if (size_t(moment.width) > out.map.front().size() - size_t(moment.position.x)) m["width"].fail("outside map width");
+                if (size_t(moment.height) > out.map.size() - size_t(moment.position.y)) m["height"].fail("outside map height");
+            } else if (moment.kind == "talk") {
+                m.object({"id", "on", "unit", "with"});
+                moment.unit = party("unit", players, "player unit");
+                Ids named;
+                for (auto& [id, character] : who) named.insert(id);
+                moment.with = party("with", named, "unit with a character");
+                if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
+            } else {
+                m.object({"id", "on", "unit"}, {"with"});
+                moment.unit = party("unit", enemies, "enemy unit");
+                if (m.value.find("with")) moment.with = party("with", players, "player unit");
+            }
+        });
+        Keys triggers{"start", "victory", "defeat"};
+        for (auto& m : out.moments) triggers.push_back(m.id);
         doc["events"].each([&](Field e) {
-            e.object({"on", "speaker", "text"}, v2 ? Keys{"if"} : Keys{});
-            out.events.push_back({e["on"].choice({"start", "victory", "defeat"}),
+            e.object({"on", "speaker", "text"}, v2 ? Keys{"if", "side"} : Keys{});
+            out.events.push_back({e["on"].choice(triggers),
                                   e["speaker"].ref(characters, "character"), e["text"].text()});
             if (e.value.find("if")) out.events.back().flag = e["if"].ref(flags, "flag");
+            if (e.value.find("side")) out.events.back().side = e["side"].choice({"left", "right"});
         });
+        for (size_t i = 0; i < out.moments.size() && doc.error.empty(); ++i)
+            if (std::none_of(out.events.begin(), out.events.end(), [&](auto& e) { return e.trigger == out.moments[i].id; }))
+                doc["moments"].fail("no line of the dialogue plays at " + out.moments[i].id);
         std::set<std::pair<int, int>> taken;
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
