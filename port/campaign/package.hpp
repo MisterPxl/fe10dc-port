@@ -17,6 +17,8 @@ struct Package {
 
 // From a project folder. The JSON is written again in the writer's own layout; assets keep their bytes.
 std::optional<Package> pack(const std::filesystem::path& project, std::string& error);
+// The same from a project in memory. `root` has its assets; it may be empty when there are none.
+std::optional<Package> pack(Project project, const std::filesystem::path& root, std::string& error);
 
 // From an installed or unzipped package. Refuses links and any file the manifest does not declare.
 // The hash comes from the files, so a package cannot claim one.

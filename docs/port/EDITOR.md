@@ -103,7 +103,7 @@ Automatic interrupted-save recovery is pending.
 
 Open the folder of a [format 2](../formats/campaign.md#format-2) project as any other. The top bar shows the format beside the name. Every field survives a save; a file that
 did not change is not written. **Scene** and **Layout** both edit them and **F5** plays the chapter. To play the whole campaign with its
-saves, [package](../formats/campaign.md#package) it and use the launcher. **New campaign** still makes format 1.
+saves, [package](../formats/campaign.md#package) it and use the launcher. **New campaign** makes format 2; format 1 projects still open, save and play.
 
 - **Units.** A player unit has a **Deployment**: it joins the army here, must stand here, or is a free place. Whether a member
   joins or is forced follows from the earlier chapters, so the panel only offers the right one. A forced unit loses its items
@@ -115,6 +115,9 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   its victory or defeat. The army is the one of a story where nobody died: each member has the level and the items it joined
   with. Lines tied to a flag show if an earlier chapter sets it. Experience, used items and deaths do not go on to the next
   chapter, as in format 1, and the project's Luau modules and overlays are not used.
+- **Make package** (File menu, or **Project settings**) writes the ZIP to share, with your changes as they are on the screen, saved
+  or not. It first makes the same checks as `fe10_campaign_pack`, so it needs your disc, and says what to change. A new campaign
+  needs an ID of its own before that. Players drop the ZIP on the launcher.
 - **Units of the disc** become records of the campaign when you place them, with IDs of at most 15 characters. A record that you
   renamed is someone else: placing Edward again beside a Nell made from him adds Edward. A new class or HP for a member of the
   army holds in every chapter. Classes that transform (laguz) are not offered, since they cannot be packaged yet.

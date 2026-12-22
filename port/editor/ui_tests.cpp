@@ -647,6 +647,24 @@ static int run() {
     hit(150,385); hit(150,430); // Deployment: someone in particular
     CHECK(posts()[1].character == "ivo" && posts()[1].deploy == "forced" && back());
     CHECK(story.editing && story.chapter == 1 && !story.playing);
+
+    // A package is a format 2 campaign with an ID of its own, checked against a disc.
+    auto pack = [&] { hit(271,32); hit(305,202); };
+    pack(); // no disc
+    CHECK(saga.requested == Picker::None && FindWindowByName("##studio dialog")->Active);
+    type(ImGuiKey_Escape);
+    hit(271,32); hit(305,80); // New campaign
+    CHECK(q.format == 2 && q.id == "new-campaign" && tale.root().empty() && tale.problem.empty() && tale.limits.empty());
+    CHECK(q.army.size() == 1 && q.chapters[0].units[0].deploy == "join" && q.chapters[0].units[0].items.size() == 1);
+    CHECK(story.editing && tale.unplayable.empty());
+    pack();
+    type(ImGuiKey_Escape);
+    CHECK(saga.requested == Picker::None && FindWindowByName("##studio dialog") && q.id == "new-campaign");
+    hit(903,235); // the refusal opened Project settings: Rename
+    io.AddKeyEvent(ImGuiMod_Ctrl,true); type(ImGuiKey_A); io.AddKeyEvent(ImGuiMod_Ctrl,false); turn();
+    io.AddInputCharactersUTF8("first-steps"); turn();
+    type(ImGuiKey_Enter); turn();
+    CHECK(q.id == "first-steps" && saga.package_place() == fs::path("first-steps.zip"));
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;
 }

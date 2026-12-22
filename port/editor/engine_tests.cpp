@@ -997,16 +997,16 @@ static int tale_part(const fs::path& sample, const fs::path& host, const fs::pat
         for (int i = 0; i < 20 && game.state == Preview::Live; ++i) CHECK(desk.frames(60));
         CHECK(game.state == Preview::Victory && desk.key(ImGuiKey_Escape) && !desk.ui.playing());
         CHECK(desk.wait_for([&]{ return game.state == Preview::Live; }) && !doc.dirty() && doc.chapter == 1);
-    } else { // Defeat: Nell at 1 HP waits beside a sentry who is hard to fell.
+    } else { // Defeat: Nell at 1 HP waits beside the sentry, without a weapon.
         auto lost = *source;
         lost.characters[0].hp = 1;
-        lost.characters[2].hp = 30;
+        lost.chapters[0].units[0].items = {"lamp"}; // she cannot strike back, so only the number of turns is left to luck
         lost.chapters[0].events.push_back({"defeat","watch","The ford is ours."});
         CHECK(keep(sample.parent_path() / "river-post-2",lost,base / "tale-lost"));
         Desk desk(game,base / "tale-lost",out);
         CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(375) && desk.key(ImGuiKey_Enter,331));
-        CHECK(game.frame.units[0].hp == 1 && cursor(desk,7,7) && act(desk,ImGuiKey_RightArrow,3,2));
-        for (int turn = 2; game.state == Preview::Live && turn < 9; ++turn) {
+        CHECK(game.frame.units[0].hp == 1 && cursor(desk,7,7) && act(desk,ImGuiKey_RightArrow,3,1)); // Items, Wait
+        for (int turn = 2; game.state == Preview::Live && turn < 13; ++turn) {
             const auto ivo = game.frame.units[1];
             CHECK(cursor(desk,ivo.x,ivo.y) && act(desk,ImGuiKey_RightArrow,0,next_to(ivo,game.frame.units[2]) ? 2 : 1));
             auto pressed = game.frame.number;
@@ -1018,7 +1018,7 @@ static int tale_part(const fs::path& sample, const fs::path& host, const fs::pat
             if (game.state != Preview::Live) break;
             CHECK(desk.frames(120));
             tell("still there");
-            CHECK(cursor(desk,10,7) && act(desk,ImGuiKey_RightArrow,0,next_to(game.frame.units[0],game.frame.units[2]) ? 2 : 1));
+            CHECK(cursor(desk,10,7) && act(desk,ImGuiKey_RightArrow,0,1));
         }
         CHECK(game.state == Preview::Defeat && desk.key(ImGuiKey_Escape) && !desk.ui.playing());
     }
@@ -1033,6 +1033,60 @@ static int run_tale(const fs::path& sample, const fs::path& host, const fs::path
 }
 static int run_fall(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     return tale_part(sample,host,files,out,true);
+}
+
+// New campaign, as it is: F5 to its victory, then its package from the File menu.
+static int run_fresh(const fs::path&, const fs::path& host, const fs::path& files, const fs::path& out) {
+    Session game(host,files);
+    const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-fresh-"+std::to_string(SDL_GetTicksNS())) : out;
+    auto made = blank();
+    made.id = "first-steps";
+    ProjectFiles project;
+    CHECK(project.save_as(made,base / "first-steps").empty());
+    Desk desk(game,base / "first-steps",out);
+    CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
+    desk.picture("fresh.ppm");
+    const auto& hero = game.frame.units[0];
+    CHECK(hero.x == 6 && hero.y == 7 && hero.hp == 20 && hero.move == 4);
+    CHECK(desk.walk(4) && desk.wait_for([&]{ return game.frame.turn == 2 && game.frame.phase == 0; }) && desk.frames(120));
+    CHECK(hero.x == 10 && desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_RightArrow,20) && desk.key(ImGuiKey_Enter,150));
+    CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_LeftArrow,60) && desk.key(ImGuiKey_Enter,60)); // Arrive, then Yes
+    CHECK(desk.frames(300) && game.state == Preview::Victory && desk.key(ImGuiKey_Escape) && !desk.ui.playing());
+
+    auto click = [&](float x, float y) {
+        auto& io = GetIO();
+        io.AddMousePosEvent(x,y);
+        bool ok = desk.pump();
+        io.AddMouseButtonEvent(0,true);
+        ok = desk.pump() && ok;
+        io.AddMouseButtonEvent(0,false);
+        return desk.pump() && desk.pump() && ok;
+    };
+    auto bytes = [](const fs::path& path) {
+        std::ifstream in(path,std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in),{});
+    };
+    std::string error;
+    const auto package = fe10::campaign::pack(base / "first-steps",error);
+    CHECK(package && fe10::campaign::write_package(*package,base / "expected.zip").empty());
+    std::ofstream(base / "mine.zip") << "an older package";
+    for (auto* name : {"mine.zip","other"}) { // a file that the system's dialog agreed to replace, a name without .zip
+        const auto from = SDL_GetTicks();
+        CHECK(click(271,32) && click(305,202) && desk.ui.requested == Picker::Package);
+        std::fprintf(stderr,"checked in %d ms\n",int(SDL_GetTicks()-from));
+        CHECK(desk.ui.package_place().filename() == "first-steps.zip");
+        desk.ui.picked(Picker::Package,base / name,{});
+        CHECK(desk.pump() && desk.ui.requested == Picker::None && desk.key(ImGuiKey_Escape));
+    }
+    CHECK(!bytes(base / "expected.zip").empty() && bytes(base / "mine.zip") == bytes(base / "expected.zip"));
+    CHECK(bytes(base / "other.zip") == bytes(base / "expected.zip") && !fs::exists(base / "mine.new.zip"));
+    CHECK(click(271,32) && click(305,202));
+    desk.ui.picked(Picker::Package,base / "other",{}); // nobody was asked about other.zip
+    CHECK(desk.pump() && bytes(base / "other.zip") == bytes(base / "expected.zip"));
+    game.stop();
+    if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
+    std::puts("The new campaign passed. It was won with F5, then packaged from the File menu.");
+    return 0;
 }
 
 static int run(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
@@ -1169,9 +1223,10 @@ int main(int argc, char** argv) {
     const bool army = argc > 1 && std::string(argv[1]) == "--army"; // a format 2 campaign in edit mode
     const bool tale = argc > 1 && std::string(argv[1]) == "--tale"; // a format 2 campaign played with F5
     const bool fall = argc > 1 && std::string(argv[1]) == "--fall"; // the same, lost
-    if (flat || hills || chase || props || ford || again || edit || camera || pick || units || army || tale || fall) { ++argv; --argc; }
+    const bool fresh = argc > 1 && std::string(argv[1]) == "--fresh"; // New campaign, played and packaged
+    if (flat || hills || chase || props || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -1185,7 +1240,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

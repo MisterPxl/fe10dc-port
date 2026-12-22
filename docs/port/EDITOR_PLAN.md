@@ -384,6 +384,26 @@ packaged, playable non-FE10 slice with saves on both targets.
   UndefinedBehaviorSanitizer. All modes of `fe10_editor_engine_tests` pass in the real game.
 - Not measured: the movement of two such units read from the game's memory. Not tried by hand, on Windows or on Rev 1.
 
+### Package from the editor and New campaign, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Last of four parts. `campaign::pack` also takes a project in memory, so **Make package** packs what is on the screen. The checks run before
+the system's dialog asks for a name (74 ms for a new campaign). A file that the dialog agreed to replace is replaced only once the new
+one is written. The ID `new-campaign` is refused: two campaigns with one ID take each other's place in the launcher.
+
+`blank()` makes format 2: Guide with a Bronze Sword in the army, a Raider for the first enemy, Arrive as the goal.
+
+- `fe10_editor_engine_tests --fresh` (32 s) wins a new campaign with **F5**, then makes its package from the File menu: the same bytes as
+  `campaign::write_package` from the saved folder, over an older file and under a name without `.zip`. The ZIP of The River Post made in the
+  editor is identical to that of `fe10_campaign_pack`.
+- That new campaign's ZIP, unzipped, was played by `fe10_host --campaign` from New Game to the save after the victory.
+- `fe10_editor_ui` covers the refusals (no disc, ID to change) and the new campaign. All engine modes, the campaign tests, `campaign/check.sh`
+  and AddressSanitizer on the core and UI tests pass.
+- `--fall` had failed once by luck: the sentry missed and fell to Nell's counterattacks. She has no weapon there now.
+
+The user then tried it in the window, the system's save dialog included, and answered that everything passes.
+
+Not checked: the launcher with a ZIP made here, Windows x64 and Rev 1.
+
 ### F5 for a chapter of format 2, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Third of four parts. `rd::stage` with `play` makes a format 2 campaign of the one chapter: everyone who stands there joins there, with

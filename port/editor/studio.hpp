@@ -3,10 +3,10 @@
 #include "art.hpp"
 #include "preview.hpp"
 #include "pick.hpp"
-#include "build.hpp"
+#include "pack.hpp"
 
 namespace fe10::editor {
-enum class Picker { None, Open, SaveAs, Disc };
+enum class Picker { None, Open, SaveAs, Disc, Package };
 
 // Keep filesystem pickers and window management in main.cpp. The same UI can
 // run against an ImGui context with synthetic inputs and no GPU or game data.
@@ -24,16 +24,18 @@ public:
     bool exiting = false;
     const Document& document() const { return doc; }
     bool playing() const { return test; }
+    fs::path package_place() const; // the name to offer for a package
 
 private:
     enum class Page { Scene, Map, Dialogue, Database, Project };
     enum class Tool { Select, Paint, Place, Goal, Height, Scenery };
     static constexpr int tool_count = int(Tool::Scenery)+1; // every table indexed by Tool asserts it
     enum class Action { New, Example, Open, Exit };
-    enum class Dialog { None, Discard, Rename, Remove, Error, Checks, Help };
+    enum class Dialog { None, Discard, Rename, Remove, Error, Checks, Help, Packed };
     enum class Id { Chapter, Unit, Database, Project, Flag };
 
     fs::path sample, pending_path;
+    std::optional<campaign::Package> parcel; // checked, waiting for a file name; then the last one written
     Document doc;
     Preview& preview;
     bool test = false;
@@ -76,6 +78,8 @@ private:
     void request(Action action);
     void apply();
     void save(bool copy);
+    void package();
+    void write_parcel(fs::path out);
     void fail(string why);
     void tell(string what);
     void select_chapter(int index, bool keep_session = false);

@@ -163,7 +163,7 @@ another adapter can implement them. The current preview refuses unsupported bind
 
 Status on 2026-12-20: a campaign in format 2 can be checked, [built](#what-the-builder-makes), [packaged](#package), then
 [installed and played](#install-and-play) from the launcher (Windows x64, Rev 1). Campaign Studio
-[opens, edits and saves it](../port/EDITOR.md#format-2-projects) in **Layout** and **Scene**, and plays one chapter at a time with **F5**. The decision and its evidence are in
+[opens, edits and saves it](../port/EDITOR.md#format-2-projects) in **Layout** and **Scene**, plays one chapter at a time with **F5** and makes its package. The decision and its evidence are in
 [EDITOR_PLAN.md](../port/EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d). Example:
 [The River Post in format 2](../../sdk/campaigns/river-post-2/campaign.json). Schemas: `sdk/campaigns/schema/v2/`.
 
@@ -245,7 +245,8 @@ Not done yet:
 
 ### Package
 
-What an author shares: a folder, or a ZIP with that folder inside, named after the campaign ID.
+What an author shares: a folder, or a ZIP with that folder inside, named after the campaign ID. **Make package** in Campaign Studio writes the ZIP.
+Without the editor:
 
 ```bash
 ninja -C build/port-gfx fe10_campaign_pack

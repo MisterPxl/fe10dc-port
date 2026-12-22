@@ -238,18 +238,22 @@ string sha256(std::string_view bytes) {
 std::optional<Package> pack(const fs::path& root, string& error) {
     auto project = load(root, error);
     if (!project) return std::nullopt;
-    if (project->format != 2) {
+    return pack(std::move(*project), root, error);
+}
+
+std::optional<Package> pack(Project project, const fs::path& root, string& error) {
+    if (project.format != 2) {
         error = "Only a format 2 campaign can be packaged. docs/formats/campaign.md explains the change.";
         return std::nullopt;
     }
-    if (auto issues = fe10_limits(*project); !issues.empty()) {
+    if (auto issues = fe10_limits(project); !issues.empty()) {
         error = issues.front();
         return std::nullopt;
     }
+    if (error = validate(project, root); !error.empty()) return std::nullopt;
     Package package;
-    package.files = encode(*project);
-    if (error = validate(*project, root); !error.empty()) return std::nullopt;
-    package.project = std::move(*project);
+    package.files = encode(project);
+    package.project = std::move(project);
     if (!assets(root, package, error)) return std::nullopt;
     return package;
 }

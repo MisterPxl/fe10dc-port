@@ -141,6 +141,54 @@ void Studio::save(bool copy) {
     else tell("Project saved");
 }
 
+// What is on the screen, saved or not. Checked against the disc before anyone chooses a name.
+void Studio::package() {
+    doc.end_group();
+    doc.refresh();
+    if (doc.project.format != 2)
+        return fail("Only a format 2 campaign can be shared as a package, and this one has format 1. New campaign makes format 2.");
+    if (!doc.problem.empty() || !doc.limits.empty()) { dialog = Dialog::Checks; return; }
+    if (doc.project.id == blank().id) { // on a player's machine it would take the place of another one
+        page = Page::Project;
+        return fail("Give the campaign an ID of its own first: Rename, in Project settings. Keep it for all later versions.");
+    }
+    if (preview.files.empty())
+        return fail("A package is checked against your own disc. Use Choose RFEE01 folder in the File menu first.");
+    string why;
+    parcel = campaign::pack(doc.project,doc.root(),why);
+    if (parcel) why = rd::check_package(*parcel,preview.files);
+    if (why.empty()) requested = Picker::Package;
+    else fail(why);
+}
+
+fs::path Studio::package_place() const {
+    return (doc.root().empty() ? fs::path{} : fs::absolute(doc.root()).lexically_normal().parent_path()) / (doc.project.id+".zip");
+}
+
+void Studio::write_parcel(fs::path out) {
+    auto end = out.extension().string();
+    for (auto& c : end) c = char(std::tolower(static_cast<unsigned char>(c)));
+    const bool named = end == ".zip";
+    if (!named) out += ".zip";
+    // The system's dialog has asked before it gives the name of an existing file, unless the end is ours.
+    std::error_code ec;
+    const bool replace = named && fs::is_regular_file(fs::symlink_status(out,ec));
+    auto fresh = out;
+    if (replace) fresh.replace_extension(".new.zip");
+    auto why = campaign::write_package(*parcel,fresh);
+    if (why.empty() && replace) {
+        fs::rename(fresh,out,ec);
+        if (ec) {
+            fs::remove(fresh,ec);
+            why = "Cannot replace the package. Choose another name.";
+        }
+    }
+    if (!why.empty()) return fail(why);
+    const auto name = out.filename().u8string();
+    draft.assign(name.begin(),name.end());
+    dialog = Dialog::Packed;
+}
+
 void Studio::picked(Picker type, const fs::path& path, const string& why) {
     requested = Picker::None;
     if (!why.empty()) return fail(why);
@@ -149,7 +197,8 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
         preview.stop();
         preview.select_disc(path);
         page = Page::Scene;
-    } else if (type == Picker::Open) open(path);
+    } else if (type == Picker::Package) write_parcel(path);
+    else if (type == Picker::Open) open(path);
     else if (auto problem = doc.save(path); !problem.empty()) fail(problem);
     else tell("Saved a working copy");
 }
@@ -263,6 +312,7 @@ void Studio::header(float w) {
         Separator();
         if (MenuItem("Save")) save(false);
         if (MenuItem("Save as...")) save(true);
+        if (MenuItem("Make package...")) package();
         Separator();
         if (MenuItem("Choose RFEE01 folder...")) requested = Picker::Disc;
         if (MenuItem("Project checks")) dialog = Dialog::Checks;

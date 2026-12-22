@@ -909,6 +909,11 @@ void Studio::project_properties() {
     if (button("copy","Save as",Icon::Save)) save(true);
     SameLine();
     if (button("check","Project checks",Icon::Check)) dialog = Dialog::Checks;
+    if (!doc.army()) return;
+    rule();
+    section("PACKAGE");
+    wrap("One ZIP to share. Players install it from the launcher and play it with their own disc.",faint);
+    if (button("package","Make package",Icon::File)) package();
 }
 
 void Studio::id_button(Id kind, const string& current) {
@@ -1038,6 +1043,12 @@ void Studio::popup() {
             if (doc.limits.empty()) wrap("Within the known representation limits.",mint);
             for (auto& issue : doc.limits) issue_button(issue,gold);
             wrap("These checks cannot establish playability or compatibility with the engine.");
+        } else if (dialog == Dialog::Packed) {
+            heading("Package ready");
+            wrap(draft,mint);
+            wrap(parcel->project.name+", revision "+to_string(parcel->project.revision)+". It holds the files of your project only, no data of your disc.");
+            if (doc.dirty()) wrap("It has your latest changes, which the project itself has not saved yet.",gold);
+            wrap("To play it, install the ZIP from the launcher. Increase the revision in Project settings before you share a changed version.");
         } else if (dialog == Dialog::Help) {
             heading("Controls");
             wrap("Select a chapter to edit its map or dialogue. Use Goal for title, size, objectives, order and duplication.");

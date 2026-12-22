@@ -94,7 +94,7 @@ struct FolderDialog {
     Picker showing = Picker::None;
     bool done = false;
     fs::path path;
-    string error;
+    string error, offer;
 
     static void SDLCALL finish(void* data, const char* const* names, int) {
         auto& self = *static_cast<FolderDialog*>(data);
@@ -118,7 +118,15 @@ struct FolderDialog {
             showing = studio.requested;
             // A project is a folder: "Save as" names a new one, which saving creates.
             if (showing == Picker::SaveAs) SDL_ShowSaveFileDialog(finish, this, window, nullptr, 0, nullptr);
-            else SDL_ShowOpenFolderDialog(finish, this, window, nullptr, false);
+            else if (showing == Picker::Package) {
+                auto place = studio.package_place();
+                const char* home = place.has_parent_path() ? nullptr : SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+                if (home) place = utf8(home) / place;
+                const auto name = place.u8string();
+                offer.assign(name.begin(),name.end());
+                static const SDL_DialogFileFilter zip{"Campaign package","zip"};
+                SDL_ShowSaveFileDialog(finish, this, window, &zip, 1, offer.c_str());
+            } else SDL_ShowOpenFolderDialog(finish, this, window, nullptr, false);
         }
     }
 };

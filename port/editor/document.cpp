@@ -33,14 +33,18 @@ Chapter blank_chapter(const Project& p) {
 
 Project blank() {
     Project p{};
+    p.format = 2;
     p.id = "new-campaign";
     p.name = "Untitled campaign";
     p.revision = 1;
-    p.classes = {{{"scout", "Scout"}, 4, "myrmidon"}, {{"brigand", "Brigand"}, 4, "bandit"}};
-    // The second one is the first enemy: the game refuses the leader's own person on the other side.
-    p.characters = {{{"guide", "Guide"}, "scout", 20}, {{"raider", "Raider"}, "brigand", 18}};
+    p.classes = {{{"scout", "Scout"}, 4, {}, "JID_BLADE"}, {{"brigand", "Brigand"}, 4, {}, "JID_BANDIT"}};
+    // The second one is the first enemy: nobody of the army stands on the other side.
+    p.characters = {{{"guide", "Guide"}, "scout", 20, "PID_EDDIE"}, {{"raider", "Raider"}, "brigand", 18, "PID_GOON"}};
+    p.items = {{{"bronzesword", "Bronze Sword"}, 50, {}, "IID_BRONZESWORD"}};
+    p.army = {"guide"};
     p.terrain = {{{"bank", "Meadow"}, "plain"}, {{"path", "Road"}, "paved"}, {{"ford", "Ford"}, "shallows"}};
     p.chapters.push_back(blank_chapter(p));
+    p.chapters.front().units.front().items = {"bronzesword"};
     return p;
 }
 

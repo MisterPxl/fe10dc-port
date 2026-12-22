@@ -10,7 +10,7 @@ flow. How: [maps_events.md](../formats/maps_events.md#44-how-chapters-follow-eac
 Table of commands: [maps_events.md](../formats/maps_events.md#42-trigger-kinds).
 **2d answered yes:** army, dead units, items, convoy, gold and flags survive a save in the base and a Battle Save.
 **Format 2 is decided and written** (2026-12-19): reader, writer, checker, schemas, and an example, `sdk/campaigns/river-post-2`.
-Reference: [campaign.md](../formats/campaign.md#format-2). Campaign Studio edits it in **Layout**; **Scene** and **F5** are format 1 only.
+Reference: [campaign.md](../formats/campaign.md#format-2). Campaign Studio edits, plays and packages it.
 **The builder turns a format 2 project into files of the game, in memory** (`port/editor/build.hpp`). The River Post is played with them from
 New Game to the ending, save and resume included, and a made-up campaign passes 54 chapters.
 **The package is done** ([format](../formats/campaign.md#package)): `fe10_campaign_pack` writes a folder or a ZIP, checked against the author's disc.
@@ -61,6 +61,7 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 **Format 2 in Campaign Studio, part 1 of 4, done** (2026-12-22): open, edit and save without loss. [Record](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22).
 **Part 2 of 4, done** (2026-12-22): Scene shows and edits these chapters, also tried by hand. A crash of the reload, hidden until now, is fixed. [Record](EDITOR_PLAN.md#format-2-in-scene-macos-arm64-rfee01-rev-0-2026-12-22).
 **Part 3 of 4, done** (2026-12-22), also tried by hand: F5 plays a chapter through the builder of the packages. [Record](EDITOR_PLAN.md#f5-for-a-chapter-of-format-2-macos-arm64-rfee01-rev-0-2026-12-22).
+**Part 4 of 4, done** (2026-12-22), also tried by hand: **Make package**, and **New campaign** in format 2. [Record](EDITOR_PLAN.md#package-from-the-editor-and-new-campaign-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session (from 2026-12-22)
 
@@ -68,8 +69,8 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **The package from the editor** (part 4): `fe10_campaign_pack` has the code (`port/editor/pack.hpp`), the editor needs the command and its
-   errors. Then format 2 for **New campaign**.
+1. By hand on macOS: install a ZIP made in the editor from the launcher (it needs `Radiant Dawn.app`, [MAC_APP.md](MAC_APP.md)) and play it. This is also the macOS run that step 3
+   lacks ([PHASE4_NEXT.md](PHASE4_NEXT.md)).
 2. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over long sessions (400 reloads with units in and out pass).
 3. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
