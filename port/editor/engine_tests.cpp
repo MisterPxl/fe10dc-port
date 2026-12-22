@@ -579,6 +579,170 @@ static int run_props(const fs::path& sample, const fs::path& host, const fs::pat
     return 0;
 }
 
+// A bridge over a river nobody enters, then stairs up to a plateau: a unit walks on both, and stands on them.
+static int run_steps(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    auto p = *source;
+    p.terrain[0].radiant = "plain";
+    p.terrain.push_back({{"lake","Lake"},"deep"});
+    auto& c = p.chapters[0];
+    c.map.assign(12,std::vector<string>(16,"bank"));
+    c.heights.clear();
+    c.props.clear();
+    c.radiant = Scene{rd::flat_scene,{1,1}};
+    c.units.resize(2);
+    c.units[0].position = {7,5};
+    c.units[1].position = {15,11};
+    c.reach->target = {11,5};
+    auto up = p;
+    for (auto& row : c.map) row[8] = row[9] = row[10] = "lake";
+    for (int y = 0; y < 12; ++y) set_height(c,{9,y},4);
+    c.props.push_back({"bmap0107/brdg03",{8,5},0});
+    for (int y = 0; y < 12; ++y) for (int x = 10; x < 16; ++x) set_height(up.chapters[0],{x,y},20);
+    up.chapters[0].props.push_back({"bmap0101/strs_day02",{8,5},3});
+    if (auto why = rd::learn(rd::disc_folder(files),p); !why.empty()) { std::fprintf(stderr,"%s\n",why.c_str()); return 1; }
+    if (auto why = rd::learn(rd::disc_folder(files),up); !why.empty()) { std::fprintf(stderr,"%s\n",why.c_str()); return 1; }
+    Play play{Session(host,files),out};
+    auto& game = play.game;
+    for (const bool stairs : {false,true}) {
+        const auto& project = stairs ? up : p;
+        CHECK(fits(project.chapters[0],{"fence",{0,0},0}) && !barred(project.chapters[0],{8,5}));
+        game.edit(project,0); // on foot: how high the ground is under a unit
+        CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(240));
+        const auto& g = game.frame.ground;
+        for (int x = 8; x <= (stairs ? 9 : 10); ++x) {
+            const float want = stairs ? -1-(x-8)*.5f : -1.f;
+            std::fprintf(stderr,"%s, tile %d: %.2f %.2f\n",stairs ? "stairs" : "bridge",x,g[x+1+64*6][0],g[x+1+64*6][1]);
+            CHECK(std::fabs(g[x+1+64*6][0]-want) < .02f && std::fabs(g[x+1+64*6][1]-(stairs ? want-.5f : want)) < .02f);
+        }
+        play.picture(stairs ? "stairs.ppm" : "bridge.ppm");
+        game.start(project,0,false);
+        CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300));
+        CHECK(play.tap(rd::Confirm,64));
+        for (int i = 0; i < 2; ++i) CHECK(play.tap(rd::Right,20));
+        CHECK(play.tap(rd::Confirm,150));
+        play.picture(stairs ? "on-stairs.ppm" : "on-bridge.ppm");
+        CHECK(play.tap(rd::Cancel,40) && play.tap(rd::Cancel,60)); // back to where it was
+        CHECK(play.tap(rd::Confirm,64));
+        for (int i = 0; i < 4; ++i) CHECK(play.tap(rd::Right,20));
+        CHECK(play.tap(rd::Confirm,150) && play.tap(rd::Down,35) && play.tap(rd::Confirm,400));
+        CHECK(game.state == Preview::Victory);
+    }
+    std::puts("Steps passed. A unit crosses a river on a bridge and climbs a plateau by its stairs.");
+    return 0;
+}
+
+// Every model of the disc that can be placed, a map full at a time, in one running game. Two frames in every map:
+// the piece must neither stop the game nor give another rule than the one announced.
+static int run_pieces(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    std::string error;
+    const auto source = load(sample,error);
+    if (!source) return 1;
+    std::vector<rd::Piece> all;
+    if (auto why = rd::read_pieces(rd::disc_folder(files),all); !why.empty()) { std::fprintf(stderr,"%s\n",why.c_str()); return 1; }
+    rd::learn(all);
+    all.erase(std::remove_if(all.begin(),all.end(),[](auto& p) { return !p.why.empty(); }),all.end());
+    std::stable_sort(all.begin(),all.end(),[](auto& a, auto& b) { return a.depth > b.depth; });
+    constexpr int columns = 40, rows = 28;
+    auto empty = *source;
+    empty.terrain[0].radiant = "plain";
+    auto& ground = empty.chapters[0];
+    ground.heights.clear();
+    ground.props.clear();
+    ground.map.assign(rows,std::vector<string>(columns,"bank"));
+    ground.radiant = Scene{rd::flat_scene,{1,1}};
+    ground.units.resize(2);
+    ground.units[0].position = {0,rows-1};
+    ground.units[1].position = {columns-1,rows-1};
+    ground.reach->target = {2,rows-1};
+
+    Play play{Session(host,files),out,SDL_GetTicks()+900000};
+    auto& game = play.game;
+    size_t done = 0, unseen = 0, animated = 0, moving = 0;
+    std::vector<uint8_t> bare; // the picture of the map without scenery
+    for (int map = -1; done < all.size(); ++map) { // the first one is empty
+        auto next = empty;
+        auto& c = next.chapters[0];
+        const size_t first = done;
+        // Rows of pieces, a free tile between them.
+        for (int y = 0; map >= 0 && done < all.size() && y+all[done].depth < rows-1;) {
+            const int deep = all[done].depth;
+            for (int x = 0; done < all.size() && x+all[done].width <= columns; ++done) {
+                c.props.push_back({all[done].key,{x,y},0});
+                x += all[done].width+1;
+            }
+            y += deep+1;
+        }
+        rd::Plan plan;
+        rd::Bytes archive, raw;
+        CHECK(rd::plan(next,0,plan,true).empty());
+        archive = read(files / "zmap/bmap0101/map.cmp");
+        if (auto why = rd::scene(archive,plan,rd::disc_folder(files)); !why.empty()) { std::fprintf(stderr,"%s\n",why.c_str()); return 1; }
+        CHECK(rd::lz10_read(archive,raw));
+        std::fprintf(stderr,"map %d: %zu models from %s, %zu KB unpacked\n",map,done-first,all[first].key.c_str(),raw.size()/1024);
+        if (map >= 0) {
+            uint32_t build_us = 0, load_us = 0;
+            CHECK(game.reload(next,0) && game.behind.empty());
+            CHECK(play.wait_for([&]{ return game.reloaded(build_us,load_us); }));
+        } else {
+            game.edit(next,0);
+            CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(240));
+        }
+        rd::Camera above = game.frame.camera;
+        above.target[0] = columns/2.f;
+        above.target[1] = rows/2.f;
+        above.yaw = 0;
+        above.pitch = 60;
+        above.distance = 46;
+        game.look(above);
+        CHECK(play.settle(180)); // shaders of new models compile while the game runs
+        play.picture("pieces"+std::to_string(map)+".ppm");
+        if (map < 0) { bare = play.last; continue; }
+        CHECK(play.last.size() == bare.size());
+        const auto before = play.last;
+        CHECK(play.settle(25)); // an animated model has moved by then
+        const int plain = game.frame.terrain[1+columns-1+64*rows];
+        for (size_t i = first; i < done; ++i) {
+            const auto& p = c.props[i-first];
+            const bool open = all[i].terrain.empty(), stays = game.frame.terrain[p.position.x+1+64*(p.position.y+1)] == plain;
+            if (open != stays) std::fprintf(stderr,"%s has another terrain than announced\n",all[i].key.c_str());
+            CHECK(open == stays);
+            // Something in the box of the model must have another tint than the bare ground: the shadows of
+            // clouds pass over it.
+            float x0 = 1e9f, y0 = 1e9f, x1 = 0, y1 = 0;
+            for (int k = 0; k < 8; ++k) {
+                const float at[3]{p.position.x+1.f+(k&1)*all[i].width,p.position.y+1.f+(k>>1&1)*all[i].depth,k>>2 ? -all[i].top/100.f : 0.f};
+                float x, y;
+                CHECK(on_screen(game.frame,at,x,y));
+                x0 = std::min(x0,x), y0 = std::min(y0,y), x1 = std::max(x1,x), y1 = std::max(y1,y);
+            }
+            int changed = 0, moved = 0;
+            for (int y = std::max(0,int(y0)); y < std::min<int>(game.frame.height,int(y1)+1); ++y)
+                for (int x = std::max(0,int(x0)); x < std::min<int>(game.frame.width,int(x1)+1); ++x) {
+                    const size_t at = 4*(size_t(y)*game.frame.width+x);
+                    auto apart = [&](const std::vector<uint8_t>& other) {
+                        const int now = play.last[at]+play.last[at+1]+play.last[at+2]+3, was = other[at]+other[at+1]+other[at+2]+3;
+                        float away = 0;
+                        for (int k = 0; k < 3; ++k) away += std::fabs(float(play.last[at+k]+1)/now-float(other[at+k]+1)/was);
+                        return away > .15f;
+                    };
+                    changed += apart(bare);
+                    moved += apart(before);
+                }
+            animated += all[i].animated();
+            moving += all[i].animated() && moved >= 6;
+            if (changed < 6) {
+                ++unseen;
+                std::fprintf(stderr,"%s (number %zu) cannot be seen, flags %x\n",all[i].key.c_str(),i-first,all[i].flags);
+            }
+        }
+    }
+    std::printf("Pieces passed. The game took %zu models of the disc and drew all but %zu. %zu of %zu with an animation moved.\n",done,unseen,moving,animated);
+    return 0;
+}
+
 // The enemy comes down the hill and crosses at the ford, wherever it is.
 static int run_chase(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     std::string error;
@@ -1214,6 +1378,8 @@ int main(int argc, char** argv) {
     const bool hills = argc > 1 && std::string(argv[1]) == "--hills"; // heights, a river and its ford
     const bool chase = argc > 1 && std::string(argv[1]) == "--chase"; // the enemy on the same map
     const bool props = argc > 1 && std::string(argv[1]) == "--props"; // scenery of the disc
+    const bool pieces = argc > 1 && std::string(argv[1]) == "--pieces"; // every model of the disc that can be placed
+    const bool steps = argc > 1 && std::string(argv[1]) == "--steps"; // a bridge and stairs of the disc
     const bool ford = argc > 1 && std::string(argv[1]) == "--ford"; // M4.2d: Across the ford on a map of our own, in Campaign Studio
     const bool again = argc > 1 && std::string(argv[1]) == "--reload"; // M4.2e: a new map in the running game
     const bool edit = argc > 1 && std::string(argv[1]) == "--edit"; // M4.2e: edit mode, nothing moves on its own
@@ -1224,9 +1390,9 @@ int main(int argc, char** argv) {
     const bool tale = argc > 1 && std::string(argv[1]) == "--tale"; // a format 2 campaign played with F5
     const bool fall = argc > 1 && std::string(argv[1]) == "--fall"; // the same, lost
     const bool fresh = argc > 1 && std::string(argv[1]) == "--fresh"; // New campaign, played and packaged
-    if (flat || hills || chase || props || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
+    if (flat || hills || chase || props || pieces || steps || ford || again || edit || camera || pick || units || army || tale || fall || fresh) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --pieces | --steps | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall | --fresh] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -1240,7 +1406,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : pieces ? run_pieces : steps ? run_steps : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : fresh ? run_fresh : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

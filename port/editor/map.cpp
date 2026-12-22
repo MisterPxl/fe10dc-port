@@ -77,13 +77,6 @@ void half(Bytes& b, uint32_t n) {
     b.push_back(uint8_t(n >> 8));
     b.push_back(uint8_t(n));
 }
-// The lowest corner under a piece of scenery, in tenths of a tile: on a slope it stands in the ground, not over it.
-int foot(const Plan& plan, const Placed& prop) {
-    int low = plan.height_at(prop.tile.x, prop.tile.y);
-    for (int y = 0; y <= prop.depth(); ++y)
-        for (int x = 0; x <= prop.width(); ++x) low = std::min(low, plan.height_at(prop.tile.x + x, prop.tile.y + y));
-    return low;
-}
 // A map.bin of our own, with the plan's size, heights and terrain, and the model of ground().
 // The disc's scene only lends its header flags, light, fog and shader settings.
 string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<Bytes>& descriptors) {
@@ -122,12 +115,14 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
         one[1] = uint8_t(x);
         one[2] = uint8_t(y);
         one[3] = uint8_t(256 - 64*prop.turn); // its degrees go down
-        one[7] = uint8_t(1 + (std::find(kinds.begin(), kinds.end(), prop.kind) - kinds.begin()));
+        const auto kind = 1 + (std::find(kinds.begin(), kinds.end(), prop.kind) - kinds.begin());
+        one[6] = uint8_t(kind >> 8);
+        one[7] = uint8_t(kind);
         one[8] = uint8_t(prop.tile.x);
         one[9] = uint8_t(prop.tile.y);
         one[10] = uint8_t(prop.tile.x + prop.width() - 1);
         one[11] = uint8_t(prop.tile.y + prop.depth() - 1);
-        const float height = -foot(plan, prop)/10.f;
+        const float height = -plan.foot(prop)/10.f + (prop.deck() ? prop.kind->rise/100.f : 0.f);
         uint32_t bits;
         std::memcpy(&bits, &height, 4);
         set_be(one, 12, height ? bits : 0);
@@ -138,7 +133,7 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
 
     head[2] = uint8_t(plan.width);
     head[3] = uint8_t(plan.height);
-    head[4] = 0;
+    head[4] = uint8_t((1 + kinds.size()) >> 8);
     head[5] = uint8_t(1 + kinds.size());
     head[6] = uint8_t((1 + plan.props.size()) >> 8);
     head[7] = uint8_t(1 + plan.props.size());
@@ -168,9 +163,9 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
     for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.rules();
     std::vector<int> tops(grid.size(), -1); // of the scenery, in raw units
     for (auto& prop : plan.props)
-        for (int y = 0; y < prop.depth(); ++y)
+        for (int y = 0; *prop.terrain && !prop.deck() && y < prop.depth(); ++y)
             for (int x = 0; x < prop.width(); ++x)
-                tops[size_t(prop.tile.y + y)*plan.width + prop.tile.x + x] = 200*foot(plan, prop) + 20*prop.kind->top;
+                tops[size_t(prop.tile.y + y)*plan.width + prop.tile.x + x] = 200*plan.foot(prop) + 20*prop.kind->top;
     // Units and cursor stand on the base layer, terrain comes from the main one. Tiles share equal panels.
     for (const bool base : {false, true}) {
         std::map<std::pair<string, Bytes>, uint32_t> known;
@@ -181,7 +176,7 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
                 Bytes corner;
                 const int top = base ? -1 : tops[size_t(y)*plan.width + x];
                 for (auto [i, j] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}}) // 2000 a tile, up is negative
-                    half(corner, uint32_t(top < 0 ? -200*plan.height_at(x + i, y + j) : -top));
+                    half(corner, uint32_t(top < 0 ? -20*plan.stand_at(x, y, i, j) : -top));
                 const string& name = base ? margin : grid[size_t(y)*plan.width + x];
                 auto [it, fresh] = known.try_emplace({name, corner}, uint32_t(known.size()));
                 half(tiles, it->second);

@@ -274,6 +274,11 @@ void Studio::shortcuts() {
     if (IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S)) return save(true);
     if (IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O)) { requested = Picker::Open; return; }
     if (IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_N)) return request(Action::New);
+    // Also while a card is carried.
+    if (tool == Tool::Scenery && (page == Page::Map || page == Page::Scene) && !GetIO().WantTextInput && !GetIO().KeyMods) {
+        if (IsKeyPressed(ImGuiKey_E,false)) piece.turn = (piece.turn+1)%4;
+        if (IsKeyPressed(ImGuiKey_Q,false)) piece.turn = (piece.turn+3)%4;
+    }
     if (GetIO().WantTextInput || IsAnyItemActive()) return;
     if (IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) return history(false);
     if (IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) ||
@@ -439,7 +444,7 @@ void Studio::draw() {
     shortcuts();
     BeginDisabled(requested != Picker::None);
     header(w);
-    float left = std::clamp(w*.19f,218.f,260.f), right = std::clamp(w*.24f,266.f,340.f);
+    float left = std::clamp(w*.19f,218.f,260.f), right = std::clamp(w*.24f,266.f,!test && (page == Page::Scene || tool == Tool::Scenery) ? 480.f : 340.f);
     float body = std::max(1.f,h-head-foot);
     auto* d = GetWindowDrawList();
     if (test) left = 0;
@@ -460,12 +465,17 @@ void Studio::draw() {
     PopStyleColor();
     workspace();
     EndChild();
+    take_disc();
     if (dropped) {
         const auto [unit,tile] = *dropped;
         dropped.reset();
         auto next = doc.project;
-        if (place_unit(next,doc.chapter,disc_units(),unit,tile,side) < 0) tell("Cannot place this unit here");
-        else if (commit(std::move(next))) selected = tile;
+        if (place_unit(next,doc.chapter,catalog,unit,tile,side) < 0) tell("Cannot place this unit here");
+        else if (commit(std::move(next))) {
+            selected = tile;
+            remember(unit);
+            if (tool == Tool::Place) change_tool(Tool::Select);
+        }
     }
     if (proposed) {
         auto [next,tile] = std::move(*proposed);
@@ -482,6 +492,7 @@ void Studio::draw() {
     EndChild();
     PopID();
     unit_window();
+    gallery.update(upload);
     doc.refresh();
     sync_scene();
     footer(w);

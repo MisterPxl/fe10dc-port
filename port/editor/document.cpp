@@ -85,6 +85,18 @@ static Tile far_end(const Prop& prop) {
     return {prop.position.x + put.width() - 1, prop.position.y + put.depth() - 1};
 }
 
+bool closed(const Prop& prop) {
+    const auto* kind = rd::scenery(prop.model);
+    if (!kind) return true;
+    const rd::Placed put{kind, prop.position, prop.turn, rd::cover(*kind, prop.closed)};
+    return *put.terrain && !put.deck();
+}
+
+bool barred(const Chapter& c, Tile t) {
+    const int i = prop_at(c, t);
+    return i >= 0 && closed(c.props[size_t(i)]);
+}
+
 int prop_at(const Chapter& c, Tile t) {
     for (size_t i = 0; i < c.props.size(); ++i) {
         const auto from = c.props[i].position, to = far_end(c.props[i]);
@@ -99,14 +111,14 @@ bool fits(const Chapter& c, const Prop& prop, int except) {
     for (int y = prop.position.y; y <= to.y; ++y)
         for (int x = prop.position.x; x <= to.x; ++x) {
             const int other = prop_at(c, {x, y});
-            if (occupant(c, {x, y}) >= 0 || (other >= 0 && other != except) || (c.reach && same(c.reach->target, {x, y})))
-                return false;
+            if (other >= 0 && other != except) return false;
+            if (closed(prop) && (occupant(c, {x, y}) >= 0 || (c.reach && same(c.reach->target, {x, y})))) return false;
         }
     return true;
 }
 
 bool move_unit(Chapter& c, int index, Tile dest) {
-    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0 || prop_at(c, dest) >= 0)
+    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0 || barred(c, dest))
         return false;
     c.units[index].position = dest;
     return true;

@@ -200,7 +200,7 @@ void Studio::unit_window() {
     if (test || page != Page::Scene || !inspecting) return;
     const int index = occupant(doc.current(),selected);
     if (index < 0) return;
-    const auto& disc = disc_units();
+    const auto& disc = catalog;
     bool open = true;
     // Over the sidebar, to leave the map in view.
     SetNextWindowPos({8,head+8},ImGuiCond_FirstUseEver);
@@ -362,22 +362,29 @@ void Studio::scenery_properties() {
         if (button("turn","Turn",Icon::Redo,-1)) turn_prop(index);
         EndDisabled();
         if (!room) wrap("There is no room to turn it here.",gold);
+        // Its own rule must still let the unit or the goal under it stand there.
+        const bool shut = *rd::scenery(prop.model)->terrain && !rd::scenery(prop.model)->deck;
+        string rule = !prop.closed ? "" : *prop.closed ? "closed" : "open";
+        if (combo("on foot",rule,{{"",shut ? "On foot: closed, as on the disc" : "On foot: open, as on the disc"},
+                                  {"closed","On foot: closed"},{"open","On foot: can be crossed"}})) {
+            auto next = prop;
+            next.closed = rule.empty() ? std::optional<bool>{} : rule == "closed";
+            if (fits(c,next,index)) {
+                doc.before_change();
+                doc.current().props[index] = next;
+            } else tell("A unit or the goal stands under it");
+        }
     }
     if (index >= 0 && button("remove scenery","Remove",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         c.props.erase(c.props.begin()+index);
     }
     if (index >= 0) rule();
-    section("TO PLACE");
-    std::vector<Record> choices;
-    for (auto& s : rd::sceneries)
-        choices.push_back({s.key,string(s.label)+"   "+to_string(s.width)+" × "+to_string(s.depth)});
-    combo("model",piece.model,choices);
-    if (button("turn piece",("Quarter turns   "+to_string(piece.turn)).c_str(),Icon::Redo,-1)) piece.turn = (piece.turn+1)%4;
-    wrap("Click free ground to place it. Drag a piece to move it. Nobody on foot can walk through scenery.");
-    wrap("The models come from the player's own disc when the map is built.",faint);
     if (c.radiant && c.radiant->map != rd::flat_scene)
         wrap("This chapter uses a scene of the disc. Make a flat map in Chapter settings.",gold);
+    section("TO PLACE");
+    if (button("turn piece",("Quarter turns   "+to_string(piece.turn)).c_str(),Icon::Redo,-1,Look::Normal,"Q and E turn it too")) piece.turn = (piece.turn+1)%4;
+    scenery_palette();
 }
 
 bool Studio::deployment(int index, bool lead, bool locked) {
@@ -768,7 +775,7 @@ void Studio::database_list() {
 
 void Studio::base_record(string& base, const char* prefix) {
     edit("Record of the disc to copy",base);
-    const auto& disc = disc_units();
+    const auto& disc = catalog;
     std::vector<Record> known;
     if (prefix[0] == 'J') for (auto& job : disc.jobs) known.push_back({job.id,job.name});
     else if (prefix[0] == 'P') for (auto& who : disc.people) known.push_back({who.id,who.name});

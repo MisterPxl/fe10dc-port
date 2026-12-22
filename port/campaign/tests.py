@@ -245,6 +245,19 @@ class ProjectTests(Project):
             ("props/1/y", len(chapter["map"]), "#/props/1/y: outside map height"),
             ("props/1/turn", 4, "#/props/1/turn: expected an integer in 0..3"),
             ("props/1", {"model": "fence", "x": 1}, "#/props/1"),
+            ("props/0/model", "bmap0104/tree_day01", None),
+            ("props/0/model", "bmap0407a/x", None),
+            ("props/0/model", "bmap0104/" + "a" * 40, None),
+            ("props/0/model", "bmap104/x", "#/props/0/model"),
+            ("props/0/model", "bmap0104/", "#/props/0/model"),
+            ("props/0/model", "bmap0104/../x", "#/props/0/model"),
+            ("props/0/model", "bmap0104/A", "#/props/0/model"),
+            ("props/0/model", "zmap/x", "#/props/0/model"),
+            ("props/0/model", "bmap0104/" + "a" * 41, "#/props/0/model"),
+            ("props/0/closed", True, None),
+            ("props/0/closed", False, None),
+            ("props/0/closed", 1, "#/props/0/closed: expected true or false"),
+            ("props/0/closed", "yes", "#/props/0/closed: expected true or false"),
         ])
 
     def test_heights(self):

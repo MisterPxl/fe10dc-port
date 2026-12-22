@@ -64,9 +64,29 @@ Bytes write_pictures(const std::vector<Picture>& pictures) {
 }
 } // namespace
 
-const Scenery* scenery(const string& key) {
-    for (auto& s : sceneries) if (key == s.key) return &s;
-    return nullptr;
+const char* cover(const Scenery& kind, std::optional<bool> closed) {
+    if (!closed || (!*closed && kind.deck)) return kind.terrain;
+    return !*closed ? "" : *kind.terrain && !kind.deck ? kind.terrain : "\x8f\xac\x95\xa8"; // 小物, a small obstacle
+}
+
+// On a slope a piece stands in the ground, not over it. A bridge lies on the higher bank.
+int Plan::foot(const Placed& prop) const {
+    int found = height_at(prop.tile.x, prop.tile.y);
+    for (int y = 0; y <= prop.depth(); ++y)
+        for (int x = 0; x <= prop.width(); ++x) {
+            const int here = height_at(prop.tile.x + x, prop.tile.y + y);
+            found = prop.deck() == Scenery::Bridge ? std::max(found, here) : std::min(found, here);
+        }
+    return found;
+}
+
+int Plan::stand_at(int x, int y, int i, int j) const {
+    for (auto& prop : props) {
+        const int left = x - prop.tile.x, top = y - prop.tile.y;
+        if (prop.deck() && left >= 0 && top >= 0 && left < prop.width() && top < prop.depth())
+            return 10*foot(prop) + prop.step(left + i, top + j);
+    }
+    return 10*height_at(x + i, y + j);
 }
 
 std::vector<const Scenery*> models(const Plan& plan) {
@@ -122,6 +142,7 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
         }
         pack.push_back({name + ".g", *node});
         pack.push_back({name + ".gs", model.write()});
+        if (auto* motion = file(from.pack, name + ".ga")) pack.push_back({name + ".ga", *motion});
 
         const auto& m = from.map;
         auto *head = m.find(string(kind->map) + ":mapdata"), *list = m.find(string(kind->map) + ":mapdesc");
@@ -136,6 +157,8 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
         }
         if (found.empty() || found[32] != kind->width || found[33] != kind->depth) return problem + "another footprint.";
         set_be(found, 28, 0);
+        // A generated map has no roof layer and no door event: both would leave the piece undrawn or take its tiles.
+        set_be(found, 24, be(found, 24) & ~0x1001802u);
         descriptors.push_back(std::move(found));
     }
     *file(pack, "texpack.tpl") = write_pictures(pictures);

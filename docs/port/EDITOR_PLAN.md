@@ -788,7 +788,7 @@ this work touches is not involved.
 
 Format: `props`, optional, in formats 1 and 2. 21 models in a fixed list, **Scenery** tool in Campaign Studio.
 
-- Inventory of the 43 `bmap*` packs: 6,944 placements, 431 models, 257 of them without animation. Models are identical from pack to pack but for
+- Inventory of the 43 `bmap*` packs: 6,944 placements, 431 models, 309 of them without animation (257 was a miscount: 122 have flag 0x200, the same 122 have a `.ga`). Models are identical from pack to pack but for
   their texture indices. The disc itself puts plain houses in the main layer with a closed terrain at roof height, so no roof layer is needed.
 - Unit tests, without the disc: texture indices of a copied model lead to the same pictures, placement and footprint for the four turns, rules and base
   height under each piece, refusals. The UI test places, moves and undoes a fence.
@@ -802,6 +802,11 @@ every tool, and the tables indexed by tool are checked at compile time. The same
 
 Not run: a person using the Scenery tool, macOS, Rev 0. Not done: thumbnails, a search, animated models, roofs that open, bridges, a shared house from two packs
 with different indices in one map.
+
+### Asset browser, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Units and scenery are cards with pictures, and 365 of the 431 models of the disc's maps can be placed, animated ones, bridges and stairs included.
+Results, checks and limits: [ASSET_BROWSER_PLAN.md](ASSET_BROWSER_PLAN.md#results). Not built on Windows yet.
 
 ### Heights, river and ford (M4.2b), Windows x64, RFEE01 Rev 1, 2026-12-20
 

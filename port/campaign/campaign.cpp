@@ -89,6 +89,11 @@ struct Field {
         return s;
     }
 
+    bool boolean() const {
+        if (!value.is_bool()) fail("expected true or false");
+        return value.boolean;
+    }
+
     std::string id() const {
         auto s = text();
         if (s.empty() || s[0] < 'a' || s[0] > 'z' ||
@@ -364,12 +369,13 @@ struct Catalog {
             return p;
         };
         if (doc.value.find("props")) doc["props"].each([&](Field p) {
-            p.object({"model", "x", "y"}, {"turn"});
+            p.object({"model", "x", "y"}, {"turn", "closed"});
             auto& prop = out.props.emplace_back();
-            prop.model = p["model"].id();
+            prop.model = scenery_id(p["model"].text()) ? p["model"].text() : p["model"].id();
             prop.position = position(p);
             if (p.value.find("turn")) prop.turn = p["turn"].number();
             if (prop.turn > 3) p["turn"].fail("expected an integer in 0..3");
+            if (p.value.find("closed")) prop.closed = p["closed"].boolean();
         });
         Ids units, players, placed;
         std::map<std::string, std::string> who; // unit to character
@@ -491,6 +497,15 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
 }
 
 } // namespace
+
+bool scenery_id(const std::string& s) {
+    const auto name = s.find('/');
+    const auto lower = [](char c) { return c >= 'a' && c <= 'z'; };
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    if (s.rfind("bmap", 0) != 0 || (name != 8 && name != 9) || (name == 9 && !lower(s[8])) ||
+        !std::all_of(s.begin() + 4, s.begin() + 8, digit) || s.size() == name + 1 || s.size() > name + 41) return false;
+    return std::all_of(s.begin() + long(name) + 1, s.end(), [&](char c) { return lower(c) || digit(c) || c == '_'; });
+}
 
 std::optional<Project> load(const fs::path& root, std::string& error) {
     return read_project(root, error, nullptr, nullptr);

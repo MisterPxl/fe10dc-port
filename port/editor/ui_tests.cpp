@@ -6,6 +6,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 
 using namespace fe10::editor;
 using namespace ImGui;
@@ -381,7 +383,7 @@ static int run() {
     // A drop replaces the project: read it again each time.
     auto units = [&]() -> const auto& { return desk.document().project.chapters[0].units; };
     const auto before = encode(desk.document().project);
-    const ImVec2 first_row{1050,304};
+    const ImVec2 first_row{1056,448};
     carry(first_row,tile(2,1)); // the Characters tab
     CHECK(units().size() == 3 && units()[2].character == "pid_eddie" && units()[2].side == "enemy");
     CHECK(units()[2].items == std::vector<string>{"iid_bronzesword"} && desk.document().problem.empty());
@@ -407,6 +409,64 @@ static int run() {
     CHECK(units().size() == 3 && same(units()[2].position,{2,1}) && !shown());
     at(spot); button_down(true); button_down(false);
     CHECK(shown());
+
+    // Cards: a click takes a unit to a tile, a right click marks a favourite; marks last between two runs.
+    const auto marks = root / "marks";
+    auto kept = [&] {
+        std::ifstream in(marks);
+        return std::string(std::istreambuf_iterator<char>(in),{});
+    };
+    for (int run_again = 0; run_again < 2; ++run_again) {
+        Capture seen_by;
+        Studio shelf(".",seen_by);
+        shelf.use(catalog);
+        shelf.use_marks(marks);
+        const auto& mine = shelf.document();
+        auto draw = [&] { NewFrame(); shelf.draw(); Render(); };
+        auto press_at = [&](ImVec2 where, int button = 0) {
+            io.AddMousePosEvent(where.x,where.y); draw();
+            io.AddMouseButtonEvent(button,true); draw();
+            io.AddMouseButtonEvent(button,false); draw(); draw();
+        };
+        draw(); draw(); draw();
+        press_at({1034,260}); // Characters: ImGui keeps the tab of the other studios
+        const auto clean = encode(mine.project);
+        const ImVec2 card = run_again ? ImVec2(1056,383) : first_row; // the size is kept: a list the second time
+        auto place = [&] {
+            press_at(card);
+            press_at(tile(2,1));
+            return mine.project.chapters[0].units.size() == 3 &&
+                   mine.project.chapters[0].units[2].character == "pid_eddie";
+        };
+        auto take_back = [&] { press_at({908,32}); return encode(mine.project) == clean && !mine.can_undo(); };
+        auto favourites_only = [&] { press_at({1040,337}); press_at({1040,412}); };
+        if (!run_again) {
+            CHECK(place() && take_back()); // one step
+            press_at(card,1);
+            CHECK(kept().find("* PID_EDDIE\n") != std::string::npos);
+            favourites_only();
+            CHECK(place() && take_back());
+            press_at(card,1); // no favourite any more: the card leaves the shelf
+            CHECK(kept().find("* PID_EDDIE") == std::string::npos);
+            CHECK(!place() && encode(mine.project) == clean);
+            press_at({1040,337}); press_at({1040,383}); // All
+            CHECK(place());
+            press_at({1040,337}); press_at({1040,470}); // In this chapter
+            press_at(card,1);
+            CHECK(kept().find("* PID_EDDIE\n") != std::string::npos);
+            press_at(card,1);
+            CHECK(kept().find("* PID_EDDIE") == std::string::npos && take_back());
+            press_at(card,1); // nobody of the disc stands there any more
+            CHECK(kept().find("* PID_") == std::string::npos);
+            press_at({1040,337}); press_at({1040,383});
+            press_at(card,1);
+            press_at({1142,337}); // the smallest size: a list
+            CHECK(kept().find("# 0\n") == 0 && kept().find("* PID_EDDIE\n") != std::string::npos);
+        } else {
+            favourites_only();
+            CHECK(place() && take_back());
+        }
+    }
 
     // What the game cannot show is refused, or said on the picture, and never freezes the scene in silence.
     Document made;
@@ -516,6 +576,35 @@ static int run() {
     tap(undo_button);
     CHECK(encode(land) == unpainted && painted() == once);
     tap(undo_button);
+    // A card of scenery dragged onto the map places its piece. Without a disc the presets are the cards.
+    {
+        Capture garden;
+        Studio yard(root / "blank",garden);
+        const auto& grown = yard.document();
+        auto draw = [&] { NewFrame(); yard.draw(); Render(); };
+        draw(); draw();
+        io.AddKeyEvent(ImGuiKey_6,true); draw(); io.AddKeyEvent(ImGuiKey_6,false); draw(); draw();
+        const auto clean = encode(grown.project);
+        auto pointer = [&](ImVec2 where) { io.AddMousePosEvent(where.x,where.y); draw(); };
+        auto held = [&](bool down) { io.AddMouseButtonEvent(0,down); draw(); draw(); };
+        pointer({1056,346}); held(true);
+        pointer({1026,346}); pointer(tile(0,1)); draw();
+        held(false); draw();
+        const auto& placed_props = grown.project.chapters[0].props;
+        CHECK(placed_props.size() == 1 && placed_props[0].model == rd::sceneries[0].key);
+        CHECK(same(grown.project.chapters[0].props[0].position,{0,1}) && grown.problem.empty());
+        pointer({908,32}); held(true); held(false); // Undo
+        CHECK(encode(grown.project) == clean && !grown.can_undo());
+
+        // Q and E turn the next piece, also while its card is carried.
+        auto key_of = [&](ImGuiKey code) { io.AddKeyEvent(code,true); draw(); io.AddKeyEvent(code,false); draw(); };
+        for (int i = 0; i < 3; ++i) key_of(ImGuiKey_E);
+        pointer({1056,346}); held(true);
+        pointer({1026,346}); key_of(ImGuiKey_Q); pointer(tile(0,1)); draw();
+        held(false); draw();
+        CHECK(grown.project.chapters[0].props.size() == 1 && grown.project.chapters[0].props[0].turn == 2);
+    }
+
     // Format 2: the army, free places, flags and disc records. Scene and Layout show a chapter, F5 plays it.
     Capture story;
     Studio saga(".",story);
@@ -654,11 +743,12 @@ static int run() {
     CHECK(posts()[4].deploy == "join" && posts()[4].items == std::vector<string>{"bronzesword"} && q.army.size() == 3);
     CHECK(tale.problem.empty() && back());
     hit(1186,260); // Project
-    bring(first_row,ground); // a free place, on the ground and never for the leader
+    const ImVec2 first_own{1056,408}, second_own{1194,408}; // no filters here: the cards start higher
+    bring(first_own,ground); // a free place, on the ground and never for the leader
     CHECK(posts().size() == 5 && posts()[4].deploy == "free" && tale.problem.empty() && back());
-    bring(first_row,tile(1,3));
+    bring(first_own,tile(1,3));
     CHECK(encode(q) == whole);
-    bring({1050,355},tile(0,3)); // Nell stands on the map already
+    bring(second_own,tile(0,3)); // Nell stands on the map already
     CHECK(encode(q) == whole);
     type(ImGuiKey_Escape); // the message
     bring(tile(0,3),ground); // the free place moves

@@ -88,10 +88,8 @@ then objectives and events. This is what the first chapter of another game needs
 format only with its game effect tested. First piece: a group of enemies that arrives at a turn (a group of its own in `dispos`, brought by a turn event of the script).
 To try by hand when the user wants: change values in **Database** and a **Behaviour**, then **F5**.
 
-**In progress elsewhere:** the asset browser (cards with pictures for units and scenery), in the worktree `../FE10-assets`, branch `feature/asset-browser`, with
-its plan in `docs/port/ASSET_BROWSER_PLAN.md` there. That branch rewrites the unit panel (`studio_units.cpp`) and changes `props.cpp`, the scenery list of `radiant.hpp`,
-`rd::Catalog` and `read_catalog` (`records.cpp`), `scenery_properties` (`studio_panels.cpp`), `main.cpp`, `props` in the campaign format and
-`port/editor/CMakeLists.txt`. Step 5 also needs `records.cpp`, `studio_panels.cpp` and the format: keep its changes there apart from those. The user decides when to merge.
+**The asset browser is merged** (2026-12-22): cards with pictures for units and scenery, and any model of the disc as scenery. Its plan and what is left:
+[ASSET_BROWSER_PLAN.md](ASSET_BROWSER_PLAN.md). The catalogue of the disc is the member `Studio::catalog`.
 
 **Smaller open points**
 

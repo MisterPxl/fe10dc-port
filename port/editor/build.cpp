@@ -1,6 +1,7 @@
 // Chapters, messages and scripts of a format 2 campaign. How the game runs them:
 // docs/formats/maps_events.md 3.2, 4.2 and 4.4. Independent check: tools/port/script_checks/campaign/.
 #include "build.hpp"
+#include "scenery.hpp"
 #include "document.hpp"
 #include "script.hpp"
 
@@ -267,6 +268,7 @@ Bytes message_file(const Messages& texts) {
 string build(const Project& p, const Disc& disc, Built& out, int alone) {
     if (p.format != 2) return "Only a format 2 campaign can be built.";
     if (auto issues = fe10_limits(p); !issues.empty()) return issues.front();
+    if (auto why = learn(disc, p); !why.empty()) return why;
     Built result;
     auto read = [&](const string& path, Bytes& bytes) -> string {
         bytes.clear();

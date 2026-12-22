@@ -188,6 +188,15 @@ Descriptor flags. Draw-pass ids go to `fn_80008F54`; their materials are documen
 | 0x10000000 | y scale = `fn_8001ECE4(0,1,1,s,2)` instead of s (curve not decoded; mapdata.py uses s) | C |
 | 0x100, 0x1, 0x100000 | common, meaning unknown | – |
 
+#### Bridges and stairs
+
+Heights of the base layer under every `brdg*` and `strs*` instance of the 43 `bmap*` packs, against the height of the instance. **[V]**
+
+- Stairs (terrain `階段`): the origin of the model is at their foot. The base layer rises 0.5 tile per tile towards row 0 of the footprint, so 2 rows climb 1 tile and 4 rows climb 2.
+  A `rot` of 64 puts the high side east, 192 west.
+- Bridges (terrain `橋`): the base layer is flat, 0 to 0.15 tile above the origin. `brdg_day01` (28 x 8) covers a whole map.
+- Not so regular: `strs_day03` and `strs_crm05` carry units on some columns only, `ladd01` stands on plain floor.
+
 ### 2.5 `mapinst`: placed props (0x14 bytes, fn_801CBA60 → 0xD0 runtime)
 
 | off | type | meaning | conf |

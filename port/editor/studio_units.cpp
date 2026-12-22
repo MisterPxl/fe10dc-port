@@ -2,45 +2,43 @@
 // to drag onto the map.
 #include "ui.hpp"
 
-#include <fstream>
-#include <iterator>
 #include <map>
 
 namespace fe10::editor {
 using namespace ui;
 
-const rd::Catalog& Studio::disc_units() {
-    if (preview.files != catalog_from) {
-        catalog_from = preview.files;
-        catalog = {};
-        catalog_error.clear();
-        const rd::Disc disc = [&](const string& path, rd::Bytes& out) {
-            std::ifstream in(catalog_from / fs::u8path(path),std::ios::binary);
-            out.assign(std::istreambuf_iterator<char>(in),{});
-            return !out.empty();
-        };
-        if (!catalog_from.empty()) catalog_error = rd::read_catalog(disc,catalog);
-    }
-    return catalog;
-}
-
 // Read at once: the end of the target clears a delivery.
-string Studio::carried_unit(bool& let_go) {
+string Studio::carried_unit(bool& let_go, bool& scenery) {
     string id;
     if (!BeginDragDropTarget()) return id;
-    if (const auto* payload = AcceptDragDropPayload("unit",ImGuiDragDropFlags_AcceptBeforeDelivery|
-                                                          ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
-        id = static_cast<const char*>(payload->Data);
-        let_go = payload->IsDelivery();
+    constexpr auto flags = ImGuiDragDropFlags_AcceptBeforeDelivery|ImGuiDragDropFlags_AcceptNoDrawDefaultRect;
+    if (const auto* unit = AcceptDragDropPayload("unit",flags)) {
+        id = static_cast<const char*>(unit->Data);
+        let_go = unit->IsDelivery();
+    } else if (const auto* card = AcceptDragDropPayload("scenery",flags)) {
+        if (const string model = static_cast<const char*>(card->Data); piece.model != model) choose(model);
+        scenery = true;
+        let_go = card->IsDelivery();
     }
     EndDragDropTarget();
     return id;
 }
 
+// The model of a class of the disc, or of the one that a preset stands for.
+static Gallery::Subject picture(const rd::Catalog::Look& look) { return {Gallery::Subject::Unit,look.folder,look.texture}; }
+static rd::Catalog::Look look_of(const rd::Catalog& disc, const Project& p, const Character& who) {
+    if (const auto* person = disc.person(who.base)) return person->look;
+    const int i = find_id(p.classes,who.class_id);
+    if (i < 0) return {};
+    const auto& role = p.classes[size_t(i)];
+    const auto* job = disc.job(role.base.empty() ? rd::preset_job(role.radiant) : role.base);
+    return job ? job->look : rd::Catalog::Look{};
+}
+
 void Studio::unit_palette() {
-    const auto& disc = disc_units();
+    const auto& disc = catalog;
     caption("Units",text,brand);
-    caption("Drag one onto the map.");
+    caption("Drag onto the map, or click, then a tile.");
     gap();
     caption("New units are");
     const bool army = doc.army();
@@ -50,33 +48,45 @@ void Studio::unit_palette() {
     SetNextItemWidth(-1);
     InputTextWithHint("##find unit","Search by name or ID",&unit_search);
 
-    struct Entry { string id, name, detail; };
+    // A card, and what it is sorted and filtered by.
+    struct Entry { Card card; int hp = 0, move = 0; string weapon; };
     std::vector<Entry> entries;
+    auto add = [&](const string& id, const string& name, const rd::Catalog::Job& job, int hp, const rd::Catalog::Look& look, bool person) {
+        const auto* gear = disc.item(job.weapon);
+        const string weapon = job.natural ? "natural" : gear ? gear->type : "";
+        if (!marked(id) || (!unit_filter.empty() && unit_filter != weapon)) return;
+        const string arms = job.natural ? "natural weapon" : gear ? gear->name : "no weapon";
+        entries.push_back({{id,name,person ? job.name : arms,
+                            job.name+"\n"+to_string(hp)+" HP, moves "+to_string(job.move)+"\n"+arms+"\n"+id,picture(look)},
+                           hp,job.move,weapon});
+    };
+    auto controls = [&] {
+        std::vector<Record> weapons = {{"","Any weapon"},{"sword","Swords"},{"lance","Lances"},{"axe","Axes"},{"bow","Bows"},
+                                       {"knife","Knives"},{"blow","Strike"},{"flame","Fire"},{"thunder","Thunder"},{"wind","Wind"},
+                                       {"light","Light"},{"dark","Dark"},{"rod","Staves"},{"natural","Natural weapon"}};
+        const float half = (space()-GetStyle().ItemSpacing.x)/2;
+        combo("weapon",unit_filter,weapons,half);
+        SameLine();
+        combo("order",unit_order,{{"","By name"},{"class","By class"},{"hp","By HP"},{"move","By movement"}},half);
+        shelf_controls();
+    };
     auto list = [&](const char* missing) {
-        if (entries.empty()) return wrap(unit_search.empty() ? missing : "Nothing matches.",faint);
-        BeginChild("units list");
-        ImGuiListClipper clipper;
-        clipper.Begin(int(entries.size()),44+GetStyle().ItemSpacing.y);
-        while (clipper.Step())
-            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
-                const auto& e = entries[i];
-                PushID(e.id.c_str());
-                const auto top = GetCursorScreenPos();
-                const float width = space();
-                if (row("unit",44,tool == Tool::Place && actor == e.id) && find_id(doc.project.characters,e.id) >= 0) {
-                    actor = e.id; // a click on an empty tile then adds it
-                    change_tool(Tool::Place);
-                }
-                if (BeginDragDropSource()) {
-                    SetDragDropPayload("unit",e.id.c_str(),e.id.size()+1);
-                    TextUnformatted(e.name.c_str());
-                    EndDragDropSource();
-                }
-                label(top+ImVec2(8,5),e.name,text,bold,width-14);
-                label(top+ImVec2(8,24),e.detail,muted,small,width-14);
-                PopID();
-            }
-        EndChild();
+        auto by = [&](auto value) {
+            std::stable_sort(entries.begin(),entries.end(),[&](auto& a, auto& b) { return value(a) < value(b); });
+        };
+        if (unit_order == "class") by([](auto& e) { return e.card.about; });
+        else if (unit_order == "hp") by([](auto& e) { return -e.hp; });
+        else if (unit_order == "move") by([](auto& e) { return -e.move; });
+        else if (shelf == "recent") by([&](auto& e) { return std::find(recent.begin(),recent.end(),e.card.id)-recent.begin(); });
+        std::vector<Card> all;
+        for (auto& e : entries) all.push_back(std::move(e.card));
+        const bool narrowed = !unit_search.empty() || !unit_filter.empty() || !shelf.empty();
+        const auto id = cards("unit",all,tool != Tool::Place ? "" : carried_record.empty() ? actor : carried_record,
+                              narrowed ? "Nothing matches." : missing);
+        if (id.empty()) return;
+        change_tool(Tool::Place); // a click on an empty tile then adds it
+        if (find_id(doc.project.characters,id) >= 0) actor = id;
+        else carried_record = id;
     };
     auto missing = [&] {
         wrap(catalog_error.empty() ? "Choose your RFEE01 folder to list its units." : catalog_error,gold);
@@ -90,30 +100,36 @@ void Studio::unit_palette() {
             if (auto*& kept = once[who.name]; who.named && (!kept || who.id.size() < kept->id.size())) kept = &who;
         for (auto& [name,who] : once) {
             const auto* job = who ? disc.job(who->job) : nullptr;
-            if (job && !(army && job->transforms) && matches(unit_search,name+" "+who->id))
-                entries.push_back({who->id,name,job->name+"  ·  "+to_string(job->hp+who->hp)+" HP"});
+            if (job && !(army && job->transforms) && matches(unit_search,name+" "+who->id+" "+job->name))
+                add(who->id,name,*job,job->hp+who->hp,who->look,true);
         }
         if (disc.people.empty()) missing();
-        else list("No character on this disc.");
+        else {
+            controls();
+            list("No character on this disc.");
+        }
         EndTabItem();
     }
     if (BeginTabItem("Classes")) {
-        for (auto& job : disc.jobs) {
-            if ((army && job.transforms) || !matches(unit_search,job.name+" "+job.id)) continue; // cannot be packaged
-            const auto* weapon = disc.item(job.weapon);
-            entries.push_back({job.id,job.name,job.id.substr(4)+"  ·  "+
-                               (job.natural ? "natural weapon" : weapon ? weapon->name : "no weapon")});
-        }
+        for (auto& job : disc.jobs)
+            if (!(army && job.transforms) && matches(unit_search,job.name+" "+job.id)) // these cannot be packaged
+                add(job.id,job.name,job,job.hp,job.look,false);
         if (disc.jobs.empty()) missing();
-        else list("No class on this disc.");
+        else {
+            controls();
+            list("No class on this disc.");
+        }
         EndTabItem();
     }
     if (BeginTabItem("Project")) {
         if (army && matches(unit_search,"Free place"))
-            entries.push_back({free_place,"Free place","Whoever is left of the army"});
+            entries.push_back({{free_place,"Free place","Whoever is left","Whoever is left of the army",{},Icon::Place}});
         for (auto& who : doc.project.characters)
-            if (matches(unit_search,who.name+" "+who.id))
-                entries.push_back({who.id,who.name,name_of(doc.project.classes,who.class_id)});
+            if (matches(unit_search,who.name+" "+who.id)) {
+                const auto role = name_of(doc.project.classes,who.class_id);
+                entries.push_back({{who.id,who.name,role,role+"\n"+to_string(who.hp)+" HP\n"+who.id,picture(look_of(disc,doc.project,who))}});
+            }
+        size_control();
         list("No character in this project.");
         EndTabItem();
     }

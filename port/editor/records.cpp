@@ -210,6 +210,40 @@ string basic_weapon(const string& natural, const string& ranks, const std::vecto
     }
     return {};
 }
+// The folder of a map model may have full-width letters: the disc's list is Shift-JIS, its files are Unicode.
+string file_name(const string& s) {
+    string out;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const auto lead = uint8_t(s[i]), trail = i + 1 < s.size() ? uint8_t(s[i+1]) : uint8_t(0);
+        if (lead == 0x82 && trail >= 0x81 && trail <= 0x9a) { // a to z, U+FF41 on
+            out += "\xef\xbd";
+            out += char(trail);
+            ++i;
+        } else out += s[i];
+    }
+    return out;
+}
+// FE10Anim.cms by animation ID (AID): docs/formats/graphics.md 5.9.
+std::map<string, Catalog::Look> map_models(const Disc& disc) {
+    Bytes packed, plain;
+    Image image;
+    std::map<string, Catalog::Look> looks;
+    if (!disc("FE10Anim.cms", packed) || !lz10_read(packed, plain) || !image.read(plain)) return looks;
+    const auto& b = image.data;
+    auto text = [&](uint64_t at) -> string {
+        if (at >= b.size()) return {};
+        return {b.begin() + at, std::find(b.begin() + at, b.end(), uint8_t(0))};
+    };
+    const auto* list = image.find("FE10AnimHeader");
+    if (!list || !room(b, list->offset, 4)) return looks;
+    const size_t count = size_t(b[list->offset]) << 8 | b[list->offset+1];
+    if (!room(b, list->offset, 4 + 0x14*uint64_t(count))) return looks;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t at = list->offset + 4 + 0x14*i, record = be(b, at + 0x10);
+        if (room(b, record, 4)) looks[text(be(b, at))] = {file_name(text(be(b, record))), file_name(text(be(b, at + 0xc)))};
+    }
+    return looks;
+}
 } // namespace
 
 const Catalog::Job* Catalog::job(const string& id) const { return by_id(jobs, id); }
@@ -234,6 +268,12 @@ string read_catalog(const Disc& disc, Catalog& out) {
                things = data.walk(items, begin, end);
     if (!people || !classes || !things) return "FE10Data.cms has an unknown layout.";
 
+    const auto looks = map_models(disc);
+    auto look = [&](const string& aid) {
+        const auto found = looks.find(aid);
+        return found == looks.end() ? Catalog::Look{} : found->second;
+    };
+    std::map<string, uint32_t> tiers; // which of a person's four models a class shows
     Catalog c;
     for (auto& [id, where] : *things) {
         const uint32_t at = where.first;
@@ -249,7 +289,12 @@ string read_catalog(const Disc& disc, Catalog& out) {
         c.jobs.push_back({id, shown(names, data.text(at + 4), id),
                           basic_weapon(natural, data.text(at + 0x24), c.gear), image.data[at + 0x35],
                           s8(image.data[stats + 8]), image.data[stats], !natural.empty(),
-                          !data.text(at + 0x18).empty()});
+                          !data.text(at + 0x18).empty(), look(data.text(at + 0x20))});
+        for (uint32_t i = 0; i < image.data[at + 0x31]; ++i) {
+            const auto skill = data.text(at + 0x3c + 4*i);
+            if (skill == "SID_HIGHER") tiers[id] = 1;
+            else if (skill == "SID_HIGHEST") tiers[id] = 2;
+        }
     }
     std::map<string, int> faces; // a face many persons wear is that of an army
     for (auto& [id, where] : *people) ++faces[data.text(where.first + 0x10)];
@@ -258,10 +303,13 @@ string read_catalog(const Disc& disc, Catalog& out) {
         if (!portable(id, "PID_")) continue;
         const uint32_t tail = at + 0x20 + 4*image.data[at] + 20; // past the skills and battle models
         const auto job = data.text(at + 0x14);
-        if (!c.job(job)) continue;
+        const auto* role = c.job(job);
+        if (!role) continue;
+        const auto own = look(data.text(tail - 16 + 4*tiers[job])); // fn_800F416C: the class's model without one
         c.people.push_back({id, shown(names, data.text(at + 8), id), job, s8(image.data[tail + 9]),
                             image.data[tail + 1] == 0xff,
-                            image.data[tail + 1] != 0xff && data.text(at + 8) == "M" + id && faces[data.text(at + 0x10)] < 10});
+                            image.data[tail + 1] != 0xff && data.text(at + 8) == "M" + id && faces[data.text(at + 0x10)] < 10,
+                            own.folder.empty() ? role->look : own});
     }
     auto order = [](auto& list) {
         std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return std::tie(a.name, a.id) < std::tie(b.name, b.id); });

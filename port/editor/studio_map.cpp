@@ -33,6 +33,7 @@ void Studio::change_tool(Tool to) {
     tool = to;
     dragged = held_prop = -1;
     stroke = {-1,-1};
+    carried_record.clear();
     if (tool == Tool::Goal) {
         width = int(doc.current().map.front().size());
         height = int(doc.current().map.size());
@@ -146,6 +147,8 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
             if (target != brush) { doc.before_change(GetID("paint stroke")); target = brush; }
         }
         stroke = tile;
+    } else if (tool == Tool::Place && unit < 0 && down && page == Page::Scene && !carried_record.empty()) {
+        dropped = {carried_record,tile};
     } else if (tool == Tool::Place && unit < 0 && down) {
         // Refused when it breaks a rule of the format, or stops a scene that works.
         proposed = Proposal{doc.project,tile};
@@ -156,10 +159,7 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
     } else if (tool == Tool::Scenery && down) {
         held_prop = prop_at(c,tile);
         if (held_prop >= 0) grip = {tile.x-c.props[held_prop].position.x,tile.y-c.props[held_prop].position.y};
-        else if (piece.position = tile; fits(c,piece)) {
-            doc.before_change();
-            edit.props.push_back(piece);
-        }
+        else put_piece(c,tile);
     } else if (tool == Tool::Goal && down) {
         if (c.reach && same(c.reach->target,tile)) return;
         proposed = Proposal{doc.project,tile};
@@ -170,6 +170,14 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
         if (unit >= 0) change_tool(Tool::Select);
         dragged = unit;
     }
+}
+
+void Studio::put_piece(const Chapter& c, Tile tile) {
+    selected = piece.position = tile;
+    if (!fits(c,piece)) return tell("It does not fit here");
+    doc.before_change();
+    doc.current().props.push_back(piece);
+    remember(piece.model);
 }
 
 void Studio::press(const Chapter& c, Tile tile, bool active) {
@@ -254,7 +262,8 @@ bool Studio::canvas(float height) {
     const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
                            std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
     bool let_go = false;
-    const string carried = carried_unit(let_go);
+    bool scenery = false;
+    const string carried = carried_unit(let_go,scenery);
     int cols = int(c.map.front().size()), rows = int(c.map.size());
     ImVec2 counts{float(cols),float(rows)};
     float fit = std::clamp(std::floor(std::min((area.x-50)/cols,(area.y-54)/rows)),3.f,156.f);
@@ -291,13 +300,14 @@ bool Studio::canvas(float height) {
     auto point = [&](Tile at) { return origin+ImVec2(float(at.x),float(at.y))*cell; };
     auto center = [&](Tile at) { return point(at)+ImVec2(.5f,.5f)*cell; };
     if (inside(c,cursor)) hover_tile = cursor;
-    else if (over || !carried.empty()) {
+    else if (over || scenery || !carried.empty()) {
         ImVec2 rel = (io.MousePos-origin)/cell;
         Tile tile{int(std::floor(rel.x)),int(std::floor(rel.y))};
         if (inside(c,tile)) {
             hover_tile = tile;
             if (over && IsMouseClicked(ImGuiMouseButton_Right)) take(c,tile);
-            if (let_go) dropped = {carried,tile};
+            if (let_go && scenery) put_piece(c,tile);
+            else if (let_go) dropped = {carried,tile};
             press(c,tile,active);
         }
     }

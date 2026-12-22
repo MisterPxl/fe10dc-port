@@ -91,7 +91,8 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
     const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
                            std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
     bool let_go = false;
-    const string carried = carried_unit(let_go);
+    bool scenery = false;
+    const string carried = carried_unit(let_go,scenery);
     // The corners of a tile of the chapter in the picture, in the order of rd::corner_point.
     auto quad = [&](Tile tile, ImVec2 (&at)[4]) {
         const int x = margin.x+tile.x, y = margin.y+tile.y;
@@ -165,7 +166,7 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
                 label(readout,"Tile   "+coord(tile),text);
             }
         }
-    } else if (over || !carried.empty()) {
+    } else if (over || scenery || !carried.empty()) {
         // While the button is held, pick on the ground as it was at the press: else a raised tile
         // comes under the pointer and the stroke climbs towards the camera by itself.
         auto seen = f;
@@ -180,7 +181,8 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
             }
             if (inside(c,tile)) { // a flat map's margin has no ground to show
                 hover_tile = tile;
-                if (let_go) dropped = {carried,tile};
+                if (let_go && scenery) put_piece(c,tile);
+                else if (let_go) dropped = {carried,tile};
                 if (sampled) take(c,tile);
                 if (clicked && under >= 0) {
                     if (tool == Tool::Select && standing[under].prop >= 0) change_tool(Tool::Scenery);

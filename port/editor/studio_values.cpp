@@ -78,7 +78,7 @@ void Studio::value_grid(const char* name, std::map<string,int>& own, const std::
 }
 
 void Studio::skill_list(Values& own, const Values* copied) {
-    const auto& disc = disc_units();
+    const auto& disc = catalog;
     if (restore("skills","SKILLS",own.skills.has_value())) {
         doc.before_change();
         own.skills.reset();
@@ -121,7 +121,7 @@ void Studio::skill_list(Values& own, const Values* copied) {
 }
 
 void Studio::character_values(Character& who) {
-    const auto& disc = disc_units();
+    const auto& disc = catalog;
     const auto& role = doc.project.classes[size_t(find_id(doc.project.classes,who.class_id))];
     const auto *copied = find(disc,who.base), *job = find(disc,role.base);
     std::optional<int> level;
@@ -173,7 +173,7 @@ void Studio::character_values(Character& who) {
 }
 
 void Studio::class_values(Class& role) {
-    const auto* copied = find(disc_units(),role.base);
+    const auto* copied = find(catalog,role.base);
     value_grid("HIGHEST STATISTICS",role.own.caps,grown,copied ? copied->caps : std::map<string,int>{},127);
     if (restore("ranks","HIGHEST WEAPON RANKS",!role.own.ranks.empty())) {
         doc.before_change();
@@ -200,7 +200,7 @@ void Studio::class_values(Class& role) {
 }
 
 void Studio::item_values(Item& item) {
-    const auto& disc = disc_units();
+    const auto& disc = catalog;
     const auto* copied = find(disc,item.base);
     if (disc.item(item.base) && !copied) { // of the disc, and not a weapon
         if (item.own.weapon.empty() && item.own.rank.empty()) return;

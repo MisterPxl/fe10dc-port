@@ -31,39 +31,36 @@ fs::path bundled_example() {
     return base / "river-post";
 }
 
-// Only this side owns the editor GPU texture. Reuse it for the life of
-// the viewport rather than registering another ImGui image each frame.
+// Only this side owns the editor's GPU textures. Reuse them for its life
+// rather than registering another ImGui image each frame.
 // Dawn's device is not thread-safe and Aurora submits from its render worker, so the pixels are
 // written there too: from this thread, Metal sometimes aborted in WriteTexture.
-struct Viewport {
-    struct Write { wgpu::Texture texture; std::vector<uint8_t> pixels; };
-    wgpu::Texture texture;
-    wgpu::TextureView view;
-    std::unique_ptr<Write> next; // the last picture, until a frame takes it
+struct Painter {
+    struct Write { wgpu::Texture texture; uint32_t x, y, width, height; std::vector<uint8_t> pixels; };
+    std::vector<std::unique_ptr<Write>> next; // until a frame takes them
     aurora::gfx::EncoderTaskId task = aurora::gfx::InvalidEncoderTask;
 
-    uint64_t upload(const rd::Frame& f, const uint8_t* pixels) {
-        if (!texture || texture.GetWidth() != f.width || texture.GetHeight() != f.height) {
-            aurora::gfx::synchronize();
-            wgpu::TextureDescriptor desc{};
-            desc.label = "Radiant Dawn viewport";
-            desc.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
-            desc.format = wgpu::TextureFormat::RGBA8Unorm;
-            desc.size = {f.width,f.height,1};
-            texture = aurora::gfx::device().CreateTexture(&desc);
-            view = texture.CreateView();
-        }
-        next = std::make_unique<Write>(Write{texture,{pixels,pixels+size_t(4)*f.width*f.height}});
-        return reinterpret_cast<uint64_t>(view.Get());
+    static wgpu::Texture texture(const char* name, uint32_t width, uint32_t height) {
+        aurora::gfx::synchronize();
+        wgpu::TextureDescriptor desc{};
+        desc.label = name;
+        desc.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+        desc.format = wgpu::TextureFormat::RGBA8Unorm;
+        desc.size = {width,height,1};
+        return aurora::gfx::device().CreateTexture(&desc);
     }
 
-    // Inside a frame, before anything draws the picture.
+    // Inside a frame, before anything draws the pictures.
     void send() {
-        if (!next) return;
+        if (next.empty()) return;
         if (task == aurora::gfx::InvalidEncoderTask)
-            task = aurora::gfx::register_encoder_task_type({.label = "Radiant Dawn picture", .callback = write});
-        auto* raw = next.get();
-        if (aurora::gfx::push_encoder_task(task,&raw,sizeof raw)) (void)next.release(); // write() frees it
+            task = aurora::gfx::register_encoder_task_type({.label = "Campaign Studio pictures", .callback = write});
+        for (auto& one : next) {
+            auto* raw = one.get();
+            if (!aurora::gfx::push_encoder_task(task,&raw,sizeof raw)) break; // what is left goes next frame
+            (void)one.release(); // write() frees it
+        }
+        std::erase(next,nullptr);
     }
 
     static void write(const aurora::gfx::EncoderTaskContext& ctx, const wgpu::CommandEncoder&, const void* payload,
@@ -71,9 +68,10 @@ struct Viewport {
         Write* raw;
         std::memcpy(&raw,payload,sizeof raw);
         const std::unique_ptr<Write> job(raw);
-        const wgpu::Extent3D size{job->texture.GetWidth(),job->texture.GetHeight(),1};
+        const wgpu::Extent3D size{job->width,job->height,1};
         wgpu::TexelCopyTextureInfo dest{};
         dest.texture = job->texture;
+        dest.origin = {job->x,job->y,0};
         wgpu::TexelCopyBufferLayout layout{};
         layout.bytesPerRow = 4*size.width;
         layout.rowsPerImage = size.height;
@@ -84,6 +82,41 @@ struct Viewport {
         aurora::gfx::synchronize();
         if (task != aurora::gfx::InvalidEncoderTask) aurora::gfx::unregister_encoder_task_type(task);
         *this = {};
+    }
+};
+
+struct Viewport {
+    Painter& painter;
+    wgpu::Texture texture;
+    wgpu::TextureView view;
+
+    uint64_t upload(const rd::Frame& f, const uint8_t* pixels) {
+        if (!texture || texture.GetWidth() != f.width || texture.GetHeight() != f.height) {
+            texture = Painter::texture("Radiant Dawn viewport",f.width,f.height);
+            view = texture.CreateView();
+        }
+        std::erase_if(painter.next,[&](auto& w) { return w->texture.Get() == texture.Get(); }); // only the last picture
+        painter.next.push_back(std::make_unique<Painter::Write>(
+            Painter::Write{texture,0,0,f.width,f.height,{pixels,pixels+size_t(4)*f.width*f.height}}));
+        return reinterpret_cast<uint64_t>(view.Get());
+    }
+};
+
+// The pictures of the asset cards, many to a texture.
+struct Pages {
+    Painter& painter;
+    struct Page { wgpu::Texture texture; wgpu::TextureView view; };
+    std::vector<Page> pages;
+
+    uint64_t upload(int page, int x, int y, const rd::Picture& picture) {
+        while (pages.size() <= size_t(page)) {
+            Page next{Painter::texture("Assets",Gallery::page_size,Gallery::page_size),{}};
+            next.view = next.texture.CreateView();
+            pages.push_back(std::move(next));
+        }
+        painter.next.push_back(std::make_unique<Painter::Write>(Painter::Write{pages[size_t(page)].texture,uint32_t(x),uint32_t(y),
+            uint32_t(picture.width),uint32_t(picture.height),picture.rgba}));
+        return reinterpret_cast<uint64_t>(pages[size_t(page)].view.Get());
     }
 };
 
@@ -174,11 +207,15 @@ int main(int argc, char** argv) {
     SDL_SetWindowMinimumSize(info.window, 1000, 640);
     FolderDialog picker;
     Session session;
-    Viewport viewport;
+    Painter painter;
+    Viewport viewport{painter,{},{}};
+    Pages pages{painter,{}};
     Studio studio(bundled_example(),session);
+    studio.upload = [&](int page, int x, int y, const rd::Picture& picture) { return pages.upload(page,x,y,picture); };
     bool smoke = argc == 2 && string(argv[1]) == "--smoke";
     bool rd_smoke = argc == 2 && string(argv[1]) == "--rd-smoke";
     if (!smoke && argc == 2 && argv[1][0] != '-') studio.open(utf8(argv[1]));
+    if (!smoke && !rd_smoke) studio.use_marks(utf8(user.c_str()) / "assets.txt");
     int frames = 0;
     string last_title;
     auto began = SDL_GetTicks();
@@ -195,7 +232,7 @@ int main(int argc, char** argv) {
             return viewport.upload(frame,pixels);
         });
         if (aurora_begin_frame()) {
-            viewport.send();
+            painter.send();
             studio.draw();
             auto& doc = studio.document();
             string title = (doc.dirty() ? "* " : "") + doc.project.name + " — " + doc.current().name;
@@ -216,7 +253,10 @@ int main(int argc, char** argv) {
         if (pictures < 180 || session.state != Preview::Live) result = 1;
     }
     session.stop();
-    viewport.close();
+    painter.close();
+    viewport.view = {};
+    viewport.texture = {};
+    pages.pages.clear();
     unregister_layer(input);
     aurora_shutdown();
     if (smoke) {

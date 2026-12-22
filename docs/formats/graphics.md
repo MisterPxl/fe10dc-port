@@ -455,6 +455,25 @@ Value scaling per type is not confirmed.
 
 ---
 
+### 5.9 Map model of a unit: `FE10Anim.cms`
+
+A person or class names an animation ID, `AID_*`. Label `FE10AnimHeader`: u16 count (390), then from offset 4 records of 0x14 bytes. **[V]**: all
+385 IDs used by persons and classes lead to an existing `pack.cmp`.
+
+| off | type | meaning |
+|---|---|---|
+| 0x00 | ptr | `AID_*` |
+| 0x04 | ptr | Japanese name |
+| 0x0C | ptr | texture name: `ymu/<folder>/<texture>.tpl` |
+| 0x10 | u32 | offset of the record; its first pointer is the folder name in `ymu/` (Shift-JIS; one has a full-width letter) |
+
+`ymu/<folder>/pack.cmp` holds `body.gs`, `skeleton.g` and `wait_1.ga`. Some IDs name a texture that the disc does not have; most of their folders have `<folder>.tpl`
+or `<folder>_man.tpl` instead.
+
+A person has four IDs, after its skills (`fe10data.py`: `anims`). `fn_800F416C` and `fn_800F43F0` choose one: the first by default, the second for a class with
+`SID_HIGHER`, the third with `SID_HIGHEST`; laguz use the first in human form and the others by gauge. An empty one falls back to the ID of the class. **[C]**, the skill
+names being inferred from the classes that have them.
+
 ## 6. Tools
 
 ```

@@ -137,7 +137,7 @@ int main() {
         CHECK(before.find("heights") == std::string::npos);
         chapter.heights.assign(chapter.map.size() + 1, std::vector<int>(chapter.map[0].size() + 1));
         chapter.heights[1][2] = 100;
-        chapter.props = {{"house", {1, 0}, 0}, {"fence", {2, 2}, 3}};
+        chapter.props = {{"house", {1, 0}, 0}, {"fence", {2, 2}, 3, false}, {"bmap0104/tree_day01", {0, 1}, 0, true}};
         const auto docs = fe10::campaign::encode(*source);
         CHECK(docs.at("chapters/" + chapter.id + ".json").find("\"heights\": [\n    [0, 0") != std::string::npos);
         fs::remove_all(copy);
@@ -145,7 +145,9 @@ int main() {
         for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
         auto again = fe10::campaign::load(copy, error);
         CHECK(again && error.empty() && again->chapters[0].heights == chapter.heights);
-        CHECK(again->chapters[0].props.size() == 2 && again->chapters[0].props[1].model == "fence" && again->chapters[0].props[1].turn == 3);
+        CHECK(again->chapters[0].props.size() == 3 && again->chapters[0].props[1].model == "fence" && again->chapters[0].props[1].turn == 3);
+        CHECK(!again->chapters[0].props[0].closed && again->chapters[0].props[1].closed == false);
+        CHECK(again->chapters[0].props[2].model == "bmap0104/tree_day01" && again->chapters[0].props[2].closed == true);
         CHECK(fe10::campaign::encode(*again) == docs);
         CHECK(fe10::campaign::validate(*source, copy).empty());
         chapter.heights[0].pop_back();

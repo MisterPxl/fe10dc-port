@@ -5,6 +5,7 @@
 #include "campaign_host.hpp"
 #include "channel.hpp"
 #include "document.hpp"
+#include "scenery.hpp"
 #include "script.hpp"
 #include "fe10/endian.h"
 #include "fe10/input.h"
@@ -112,7 +113,7 @@ void check_terrain() {
             for (int x = 0; x < w; ++x)
                 for (int i = 0; i < 4; ++i) {
                     const float live = fn_801146A8(lbl_803EC898, int8_t(x), int8_t(y), i);
-                    if (std::fabs(live*10 + float(script.height_at(x + i%2, y + i/2))) > .01f)
+                    if (std::fabs(live*100 + float(script.stand_at(x, y, i%2, i/2))) > .1f)
                         fail("The ground at " + std::to_string(x) + "," + std::to_string(y) + " has another height in the game.");
                 }
     std::fprintf(stderr, "fe10-editor: map %dx%d, %zu terrain tiles set\n", w, h, script.terrain.size());
@@ -202,12 +203,14 @@ bool deploy(bool late) {
     return true;
 }
 
+bool original(const string& path, Bytes& out) { return vfs::read_original(path, out); }
+
 // The disc's archive of the plan's slot, rebuilt with the plan's scene.
 Bytes rebuild(const Plan& plan) {
     const string place = "zmap/" + plan.map + "/map.cmp";
     Bytes archive;
     if (!vfs::read_original(place, archive)) fail("Cannot read " + place);
-    if (auto why = scene(archive, plan, [](const string& path, Bytes& out) { return vfs::read_original(path, out); }); !why.empty()) fail(why);
+    if (auto why = scene(archive, plan, original); !why.empty()) fail(why);
     return archive;
 }
 
@@ -287,6 +290,7 @@ void reload(uint32_t request, int number) {
     auto source = campaign::load(session / "next", error);
     if (!source) fail(error);
     Plan next;
+    if (auto reason = learn(original, *source); !reason.empty()) fail(reason);
     if (auto reason = plan(*source, 0, next, editing); !reason.empty()) fail(reason);
     if (next.map != script.map) fail("A reload keeps the map slot.");
     if (!editing && !std::equal(next.units.begin(), next.units.end(), script.units.begin(), script.units.end(), same_person))
@@ -459,6 +463,7 @@ void capture(int number, const Fe10GameState& state) {
 }
 // The files of a format 1 chapter, or of any chapter in edit mode.
 Files show(const campaign::Project& source) {
+    if (auto reason = learn(original, source); !reason.empty()) fail(reason);
     if (auto reason = plan(source, 0, script, editing); !reason.empty()) fail(reason);
     auto files = compile(script, editing);
     table(files, "Mess/e_common.m", script.common, false);
@@ -470,10 +475,10 @@ Files show(const campaign::Project& source) {
 // The files of a format 2 chapter, as in a package. The game places its units itself.
 Files tell(const campaign::Project& source) {
     const auto& c = source.chapters[0];
+    if (auto reason = learn(original, source); !reason.empty()) fail(reason);
     if (auto reason = lay(source, c, script); !reason.empty()) fail(reason);
     Built built;
-    const Disc disc = [](const string& path, Bytes& out) { return vfs::read_original(path, out); };
-    if (auto reason = build(source, disc, built, int(mailbox->chapter)); !reason.empty()) fail(reason);
+    if (auto reason = build(source, original, built, int(mailbox->chapter)); !reason.empty()) fail(reason);
     for (auto& u : c.units) {
         if (script.units.size() == std::size(slots)) break; // the editor follows these
         const auto& who = source.characters[size_t(find_id(source.characters, u.character))];

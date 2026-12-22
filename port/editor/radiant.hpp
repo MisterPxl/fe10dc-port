@@ -49,7 +49,7 @@ string preset_job(const string& key);
 
 // A piece of scenery: its key in a project, the map of the disc that has the model, its footprint in tiles,
 // and the rules of the tiles under it, as the disc's own maps have them: a terrain closed on foot, with the
-// top of the model in hundredths of a tile. Only models without animation.
+// top of the model in hundredths of a tile. These have names of their own; scenery.hpp has all others.
 struct Scenery {
     const char* key;
     const char* label;
@@ -58,6 +58,10 @@ struct Scenery {
     int width, depth;
     const char* terrain; // Shift-JIS
     int top;
+    // Units stand on it: a flat deck, `rise` hundredths of a tile over the model's origin, or stairs, which go up
+    // half a tile per tile towards the north before any turn. `terrain` is then the one they walk on.
+    enum Deck { None, Bridge, Stairs } deck = None;
+    int rise = 0;
 };
 inline constexpr Scenery sceneries[]{
     {"house", "House", "bmap0101", "house_day05", 3, 2, "\x96\xaf\x89\xc6", 310},                     // 民家
@@ -84,10 +88,20 @@ inline constexpr Scenery sceneries[]{
 };
 const Scenery* scenery(const string& key); // or nullptr
 
+// The terrain that a piece puts in place of the painted one, or "" when that stays.
+const char* cover(const Scenery& kind, std::optional<bool> closed);
+
 struct Placed {
     const Scenery* kind;
     Tile tile; // top left of the footprint, on the map
     int turn;  // quarter turns
+    const char* terrain = kind->terrain; // of cover()
+    Scenery::Deck deck() const { return terrain == kind->terrain ? kind->deck : Scenery::None; }
+    // Of its walking surface at a corner of its footprint, in hundredths of a tile over its foot.
+    int step(int x, int y) const {
+        if (deck() != Scenery::Stairs) return 0;
+        return 50*(turn == 0 ? depth() - y : turn == 1 ? width() - x : turn == 2 ? y : x);
+    }
     int width() const { return turn%2 ? kind->depth : kind->width; }
     int depth() const { return turn%2 ? kind->width : kind->depth; }
 };
@@ -125,6 +139,9 @@ struct Plan {
     std::vector<int> heights;
     std::vector<Placed> props;
     // Past its edges the map goes on as at the edge.
+    // What a unit on a tile stands on at a corner of it, in hundredths: a bridge, stairs or the ground.
+    int stand_at(int x, int y, int i, int j) const;
+    int foot(const Placed& prop) const; // the height it is placed at, in tenths
     int height_at(int x, int y) const {
         if (heights.empty()) return 0;
         return heights[size_t(std::clamp(y, 0, height))*(width + 1) + std::clamp(x, 0, width)];

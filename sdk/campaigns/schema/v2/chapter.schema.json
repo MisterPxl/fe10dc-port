@@ -30,17 +30,18 @@
       "items": {"type": "array", "minItems": 2, "items": {"type": "integer", "minimum": 0, "maximum": 100}}
     },
     "props": {
-      "description": "Optional. Scenery of the generated map. x and y are the top left tile of the footprint once turned, turn counts quarter turns.",
+      "description": "Optional. Scenery of the generated map. x and y are the top left tile of the footprint once turned, turn counts quarter turns. model is a preset or MAP/MODEL of the disc. closed says whether units on foot are kept out; without it the rules of the disc hold.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["model", "x", "y"],
         "properties": {
-          "model": {"$ref": "../common.schema.json#/definitions/id"},
+          "model": {"anyOf": [{"$ref": "../common.schema.json#/definitions/id"}, {"type": "string", "pattern": "^bmap[0-9]{4}[a-z]?/[a-z0-9_]{1,40}$"}]},
           "x": {"$ref": "../common.schema.json#/definitions/natural"},
           "y": {"$ref": "../common.schema.json#/definitions/natural"},
-          "turn": {"type": "integer", "minimum": 0, "maximum": 3}
+          "turn": {"type": "integer", "minimum": 0, "maximum": 3},
+          "closed": {"type": "boolean"}
         }
       }
     },
