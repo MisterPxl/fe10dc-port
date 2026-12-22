@@ -29,6 +29,7 @@ static int run() {
         int chapter = -1, launches = 0, reloads = 0;
         uint32_t buttons = 0;
         bool playing = false, editing = false;
+        decltype(Chapter::map) shown; // the terrain last sent to the game
         void start(const Project& p, int index, bool run) override {
             ++launches;
             chapter = index;
@@ -47,6 +48,7 @@ static int run() {
         // height to move the ground on the picture, as under the game's camera.
         void shape(const Project& p, int index) {
             const auto& c = p.chapters[index];
+            shown = c.map;
             if (!c.radiant) return;
             const Tile at = c.radiant->origin;
             frame.map_width = frame.map_height = 32;
@@ -197,6 +199,32 @@ static int run() {
     CHECK(undo());
     studio.choose("house");
     key(ImGuiKey_1);
+    // The grid under the picture: one document and one gesture for both, without a new session.
+    key(ImGuiKey_G); frame();
+    auto low = [](int x, int y) { return ImVec2(613.f+(x-2)*38,580.f+(y-1)*38); };        // on the grid
+    auto high = [](int x, int y) { return ImVec2(607.5f+(x-2)*56.1f,354.5f+(y-1)*56.1f); }; // in the picture, now smaller
+    int sent = capture.reloads;
+    key(ImGuiKey_2); // Paint, still with bank
+    drag_model(low(1,1),low(3,1));
+    for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    CHECK(capture.shown[1][3] == "bank" && capture.reloads > sent); // the game has it in the same frame
+    CHECK(undo());
+    drag_model(high(1,1),high(1,1));
+    CHECK(p.chapters[0].map[1][1] == "bank" && p.chapters[0].map[1][2] == "ford");
+    CHECK(undo());
+    key(ImGuiKey_1);
+    drag_model(low(0,1),low(1,1));
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    drag_model(low(0,1),high(1,1)); // a gesture ends in the view where it began
+    CHECK(encode(p) == original);
+    drag_model(high(0,1),low(1,1));
+    CHECK(encode(p) == original);
+    CHECK(!FindWindowByName("Unit##window") || !FindWindowByName("Unit##window")->Active);
+    key(ImGuiKey_G); frame();
+    stroke({0,1},{1,1}); // the picture has its place back
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
     // A new session of the same chapter takes the designer's camera.
     capture.state = Preview::Idle;
     frame(); frame();
@@ -369,6 +397,16 @@ static int run() {
     carry(first_row,tile(0,1)); // onto the player: same unit and side, another class
     CHECK(units().size() == 2 && units()[0].id == "courier" && units()[0].side == "player");
     CHECK(units()[0].character == "jid_blade_1" && desk.document().problem.empty());
+    // The same on the grid under the scene: a drop, then a click for the window.
+    at({908,32}); button_down(true); button_down(false); // Undo: a person stands once beside the player
+    CHECK(encode(desk.document().project) == before);
+    io.AddKeyEvent(ImGuiKey_G,true); show();
+    io.AddKeyEvent(ImGuiKey_G,false); show();
+    const ImVec2 spot{613,580}; // tile (2,1)
+    carry(first_row,spot);
+    CHECK(units().size() == 3 && same(units()[2].position,{2,1}) && !shown());
+    at(spot); button_down(true); button_down(false);
+    CHECK(shown());
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;
 }

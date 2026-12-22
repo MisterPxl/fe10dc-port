@@ -56,6 +56,9 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
    items, happens in the running scene too. Editing a character, class or item definition,
    or the map size, starts a new session, which keeps your view. Use undo to return to the
    sample placements.
+   The button at the right end of the tool bar, or **G**, shows the grid under the picture. Both edit the same map: an edit
+   in one shows in the other at once, and the tile under the pointer is outlined in both. A drag ends in the view where it
+   began. Units of the panel can be dropped on either, and WASD and F work on this grid too.
 2. **Layout** shows the same map as a grid, with relative coordinates. Drag a unit, choose a
    tool, or use 1–6, WASD and F. Scroll to zoom, middle-drag to pan and right-click
    to sample. Colored cells are the design grid. A painted terrain with an RD

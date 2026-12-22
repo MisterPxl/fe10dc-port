@@ -24,6 +24,19 @@ const rd::Catalog& Studio::disc_units() {
     return catalog;
 }
 
+// Read at once: the end of the target clears a delivery.
+string Studio::carried_unit(bool& let_go) {
+    string id;
+    if (!BeginDragDropTarget()) return id;
+    if (const auto* payload = AcceptDragDropPayload("unit",ImGuiDragDropFlags_AcceptBeforeDelivery|
+                                                          ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+        id = static_cast<const char*>(payload->Data);
+        let_go = payload->IsDelivery();
+    }
+    EndDragDropTarget();
+    return id;
+}
+
 void Studio::unit_palette() {
     const auto& disc = disc_units();
     caption("Units",text,brand);

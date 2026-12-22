@@ -335,6 +335,8 @@ Order of work, each step with its own check:
    not yet tried by hand on the real picture. [Evidence](#pointer-tools-m42e-step-5-macos-arm64-2026-12-21).
 6. **Grid as secondary view.** Both views edit the same document; an edit in one shows in the
    other at once.
+   **Done (2026-12-22, macOS ARM64, Rev 0):** the grid can stand under the picture of the Scene view;
+   **Layout** keeps the full-size grid. [Evidence](#grid-under-the-scene-m42e-step-6-macos-arm64-rfee01-rev-0-2026-12-22).
 
 **Pass when** a designer moves the ford, a unit and a house in the 3D view with the mouse
 only, undoes one step, saves, reopens and plays the changed route, and the grid shows the same
@@ -367,6 +369,27 @@ A successful import is still an authoring result. The roadmap exit requires a se
 packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
+
+### Grid under the scene (M4.2e step 6), macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+A button of the tool bar, or **G**, shows the grid of **Layout** under the picture (`beside`, `Studio::scene`). It is the
+same `canvas()`, so tools, selection and undo are shared. It is off at first and takes the room the picture leaves, at
+least 170 pixels or 45 % of the height. The tool bar shows icons alone when its column is too narrow (window of 1000 pixels).
+
+- **UI test** (fake game): painting on the grid reaches the game in the same frame; painting in the picture; a unit moved
+  on the grid; a drag from one view to the other does nothing; a class dropped on the grid, and a click opening its window.
+- **Seen in the editor window** with the real game: the grid under the scene, and Nell moved on it with the keys (D, F).
+  She moved in the scene at once.
+- All of `--ford`, `--edit`, `--units`, `--reload`, `--camera`, `--pick` and the borrowed-scene test pass; `ctest` 3 of 3.
+
+**Crash fixed on the way.** Campaign Studio crashed twice in **Scene**, after 19 s and 88 s, in Metal under `WriteTexture`:
+the main thread wrote the picture while Aurora's render worker submitted a frame, and Dawn's device is not thread-safe. The
+code dates from the first live editor. The picture is now written on the render worker, by an encoder task (`Viewport`,
+`port/editor/main.cpp`). Waiting for the worker instead (`aurora::gfx::synchronize`) cost about 3 s over 180 pictures.
+After the fix `--rd-smoke` takes 4.8 s, as before, and two windows ran three minutes each in **Scene** without a crash.
+
+Not checked: the grid under the scene with a real mouse, a large map in it, a window of 1000 pixels on screen, Windows x64
+and Rev 1.
 
 ### Any class or person in the scene (spike), macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
@@ -425,7 +448,7 @@ live HP and MOV is gone.
   `--pick` pass.
 
 Not checked: the tools and their marks by hand on the game's picture; a reload of scenery or of the goal in edit mode on
-the real host; a window 1000 pixels wide, where the tool bar is wider than its column, as it already is on **Layout**;
+the real host;
 Windows x64 and Rev 1.
 
 ### Picking (M4.2e step 4), macOS ARM64, RFEE01 Rev 0, 2026-12-21

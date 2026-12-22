@@ -1,6 +1,8 @@
 #include "ui.hpp"
 #include "radiant.hpp"
 
+#include <cmath>
+
 namespace fe10::editor {
 using namespace ui;
 
@@ -66,21 +68,28 @@ void Studio::toolbar(float w) {
     const char* labels[] = {"Select","Paint","Place","Goal","Height","Scenery"};
     constexpr Icon icons[] = {Icon::Pointer,Icon::Brush,Icon::Place,Icon::Flag,Icon::Terrain,Icon::Map};
     static_assert(std::size(labels) == tool_count && std::size(icons) == tool_count);
+    const float left = GetCursorPosX();
+    const float each = std::min(91.f,(w-73-3*tool_count)/tool_count); // two buttons stand at the right end
     for (int i=0; i<tool_count; ++i) {
         if (i) SameLine(0,3);
-        if (button(labels[i],labels[i],icons[i],91,tool == Tool(i) ? Look::Active : Look::Flat,
+        if (button(labels[i],each < 88 ? "" : labels[i],icons[i],each,tool == Tool(i) ? Look::Active : Look::Flat,
                    string(labels[i])+"  ·  "+to_string(i+1))) change_tool(Tool(i));
     }
     if (page == Page::Map) {
-        SameLine(GetCursorPosX()+w-35);
+        SameLine(left+w-35);
         if (button("grid","",Icon::Grid,35,grid ? Look::Normal : Look::Flat,"Toggle grid")) grid = !grid;
-    } else if (steered && preview.state == Preview::Live) {
-        SameLine(GetCursorPosX()+w-35);
-        if (button("home","",Icon::Redo,35,Look::Normal,"Reset view")) {
-            view = home;
-            preview.look(view);
-            steered = false;
+    } else {
+        if (steered && preview.state == Preview::Live) {
+            SameLine(left+w-73);
+            if (button("home","",Icon::Redo,35,Look::Normal,"Reset view")) {
+                view = home;
+                preview.look(view);
+                steered = false;
+            }
         }
+        SameLine(left+w-35);
+        if (button("beside","",Icon::Grid,35,beside ? Look::Active : Look::Flat,"Grid under the scene  ·  G"))
+            beside = !beside;
     }
 }
 
@@ -92,7 +101,8 @@ void Studio::workspace() {
     if (test || page == Page::Scene) return scene();
     if (page == Page::Dialogue) return event_list();
     toolbar(w);
-    canvas();
+    canvas(std::max(70.f,GetContentRegionAvail().y-43));
+    release(doc.current());
     const auto& c = doc.current();
     auto pos = GetCursorScreenPos();
     string goal = "Rout all enemies";
@@ -223,19 +233,27 @@ void Studio::turn_prop(int index) {
     doc.current().props[index] = std::move(turned);
 }
 
-void Studio::canvas() {
+// The grid: all of Layout, or a strip under the scene. The caller ends the gesture with release().
+bool Studio::canvas(float height) {
     const auto& c = doc.current();
     auto* d = GetWindowDrawList();
     auto& io = GetIO();
     auto top = GetCursorScreenPos();
-    ImVec2 area{std::max(1.f,space()),std::max(70.f,GetContentRegionAvail().y-43)};
+    ImVec2 area{std::max(1.f,space()),height};
     InvisibleButton("canvas",area,ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle |
                                   ImGuiButtonFlags_MouseButtonRight);
     bool over = IsItemHovered();
     bool active = IsItemActive();
+    const bool holds = active || IsItemDeactivated();
+    const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
+                           std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
+    bool let_go = false;
+    const string carried = carried_unit(let_go);
     int cols = int(c.map.front().size()), rows = int(c.map.size());
     ImVec2 counts{float(cols),float(rows)};
     float fit = std::clamp(std::floor(std::min((area.x-50)/cols,(area.y-54)/rows)),3.f,156.f);
+    if (fit < 26) // too small for the numbers along the edges: give their room to the tiles
+        fit = std::clamp(std::floor(std::min((area.x-20)/cols,(area.y-20)/rows)),fit,25.f);
     if (over && io.MouseWheel != 0) {
         float old = zoom;
         zoom = std::clamp(zoom*std::pow(1.15f,io.MouseWheel),.25f,16.f);
@@ -267,16 +285,19 @@ void Studio::canvas() {
     auto point = [&](Tile at) { return origin+ImVec2(float(at.x),float(at.y))*cell; };
     auto center = [&](Tile at) { return point(at)+ImVec2(.5f,.5f)*cell; };
     if (inside(c,cursor)) hover_tile = cursor;
-    else if (over) {
+    else if (over || !carried.empty()) {
         ImVec2 rel = (io.MousePos-origin)/cell;
         Tile tile{int(std::floor(rel.x)),int(std::floor(rel.y))};
         if (inside(c,tile)) {
             hover_tile = tile;
-            if (IsMouseClicked(ImGuiMouseButton_Right)) take(c,tile);
+            if (over && IsMouseClicked(ImGuiMouseButton_Right)) take(c,tile);
+            if (let_go) dropped = {carried,tile};
             press(c,tile,active);
         }
     }
-    release(c);
+    // Beside the scene a click opens the window of a unit, as in the picture.
+    if (picked_up && page == Page::Scene && tool == Tool::Select && occupant(c,selected) >= 0 &&
+        same(hover_tile,selected)) inspecting = true;
 
     d->PushClipRect(top,top+area,true);
     d->AddRectFilled(top,top+area,rgb(0x121925),8);
@@ -358,7 +379,8 @@ void Studio::canvas() {
         int i = occupant(c,hover_tile);
         d->AddRectFilled(p,p+ImVec2(cell,cell),rgb(0xffffff,35));
         d->AddRect(p,p+ImVec2(cell,cell),IM_COL32_WHITE,1,0,1.8f);
-        if (i < 0 && (tool == Tool::Place || dragged >= 0))
+        if (!carried.empty()) marker(center(hover_tile),cell*.48f,i < 0 ? side : c.units[i].side,true);
+        else if (i < 0 && (tool == Tool::Place || dragged >= 0))
             marker(center(hover_tile),cell*.48f,dragged < 0 ? side : c.units[dragged].side,true);
         if (cursor.x < 0 && IsItemHovered(ImGuiHoveredFlags_DelayNormal) && !active) {
             string hint = name_of(doc.project.terrain,c.map[hover_tile.y][hover_tile.x]);
@@ -368,7 +390,10 @@ void Studio::canvas() {
             SetTooltip("%s",hint.c_str());
         }
     }
+    if (page == Page::Scene && !inside(c,hover_tile) && inside(c,scene_tile))
+        d->AddRect(point(scene_tile),point(scene_tile)+ImVec2(cell,cell),gold,1,0,1.8f);
     d->PopClipRect();
     d->AddRect(top,top+area,border,8);
+    return holds;
 }
 } // namespace fe10::editor

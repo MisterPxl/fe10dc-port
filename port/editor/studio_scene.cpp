@@ -72,30 +72,22 @@ void Studio::steer(ImVec2 size) {
 
 // The tools on the game's picture. The editor turns the pointer into a tile, does there what the grid
 // does, and draws its marks over the picture. Reads the button of the picture, the last item.
-void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout) {
+// `elsewhere`: the grid holds the pointer, so a gesture ends in the view where it began.
+void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere) {
     const auto& f = preview.frame;
     const auto& c = doc.current();
     if (!c.radiant) return;
     const auto& io = GetIO();
     const Tile margin = c.radiant->origin;
     const bool active = IsItemActive(), clicked = active && IsMouseClicked(ImGuiMouseButton_Left);
-    const bool over = (IsItemHovered() || active) && IsMouseHoveringRect(origin,origin+size);
+    const bool over = !elsewhere && (IsItemHovered() || active) && IsMouseHoveringRect(origin,origin+size);
     const auto slid = GetMouseDragDelta(ImGuiMouseButton_Right,0);
     const bool sampled = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Right) &&
                          std::hypot(slid.x,slid.y) < io.MouseDragThreshold;
     const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
                            std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
-    // A unit of the panel, held over the picture. Read at once: the end of the target clears a delivery.
-    string carried;
     bool let_go = false;
-    if (BeginDragDropTarget()) {
-        if (const auto* payload = AcceptDragDropPayload("unit",ImGuiDragDropFlags_AcceptBeforeDelivery|
-                                                              ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
-            carried = static_cast<const char*>(payload->Data);
-            let_go = payload->IsDelivery();
-        }
-        EndDragDropTarget();
-    }
+    const string carried = carried_unit(let_go);
     // The corners of a tile of the chapter in the picture, in the order of rd::corner_point.
     auto quad = [&](Tile tile, ImVec2 (&at)[4]) {
         const int x = margin.x+tile.x, y = margin.y+tile.y;
@@ -320,6 +312,18 @@ void Studio::scene() {
     top = GetCursorScreenPos();
     ImVec2 area{width,std::max(80.f,GetContentRegionAvail().y-88)};
     float ratio = f.height ? float(f.width)/f.height : 1280.f/733;
+    // The grid takes the room the picture leaves, or a strip of it. It comes first, so that the picture
+    // marks the tile pointed at on the grid in the same frame.
+    const bool split = beside && !test;
+    const float strip = split ? std::max(std::min(170.f,area.y*.45f),area.y-8-area.x/ratio) : 0;
+    bool elsewhere = false;
+    if (split) {
+        area.y -= strip+8;
+        SetCursorScreenPos(top+ImVec2(0,area.y+8));
+        elsewhere = canvas(strip);
+        SetCursorScreenPos(top);
+    }
+    const Tile on_grid = hover_tile;
     float w = std::min(area.x,area.y*ratio);
     ImVec2 size{w,w/ratio};
     auto origin = top+(area-size)*.5f;
@@ -333,7 +337,7 @@ void Studio::scene() {
                                         ImGuiButtonFlags_MouseButtonMiddle);
             SetCursorScreenPos(back);
             steer(size);
-            point_at(origin,size,head+ImVec2(width-190,8));
+            point_at(origin,size,head+ImVec2(width-190,8),elsewhere);
         }
         if (ended) {
             d->AddRectFilled(origin,origin+size,rgb(0x060b14,156));
@@ -357,8 +361,9 @@ void Studio::scene() {
             d->AddRectFilled(p+ImVec2(0,70),p+ImVec2((width-52)*progress,73),tint);
         }
     }
+    scene_tile = same(hover_tile,on_grid) ? Tile{-1,-1} : hover_tile;
     if (!test) release(c); // also while a new session starts, after a click that needed one
-    Dummy(area);
+    Dummy(split ? area+ImVec2(0,strip+8) : area);
     auto goal = GetCursorScreenPos();
     string objective = "Rout all enemies";
     if (c.reach && c.radiant && preview.image) {

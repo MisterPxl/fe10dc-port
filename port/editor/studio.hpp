@@ -55,6 +55,8 @@ private:
     ImVec2 pan{};
     float zoom = 1;
     bool grid = true;
+    bool beside = false;       // the grid under the picture of the scene
+    Tile scene_tile{-1,-1};    // the tile last pointed at in that picture, outlined on the grid
     bool reveal = false;
     rd::Camera view{}, home{}; // edit mode: the camera asked of the game, and the one it started with
     bool steered = false, reframe = false;
@@ -79,7 +81,7 @@ private:
     void scene();
     void scene_controls();
     void steer(ImVec2 size);
-    void point_at(ImVec2 origin, ImVec2 size, ImVec2 readout);
+    void point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere);
     void game_keys();
     void sync_scene();
     void shortcuts();
@@ -92,7 +94,7 @@ private:
     void popup();
     void chapter_tabs(float w);
     void toolbar(float w);
-    void canvas();
+    bool canvas(float height); // true while it holds the pointer, the release included
     void edit_tile(const Chapter& c, Tile tile, bool down);
     // One pointer, two views: the grid and the scene both go through these.
     void press(const Chapter& c, Tile tile, bool active);
@@ -105,6 +107,7 @@ private:
     void unit_properties(int index);
     const rd::Catalog& disc_units();
     void unit_palette();
+    string carried_unit(bool& let_go); // a unit of the panel held over the last item
     void unit_window();
     bool commit(Project next); // one undo step, refused if it would stop a scene that works
     void scenery_properties();

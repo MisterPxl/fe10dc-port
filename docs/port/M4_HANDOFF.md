@@ -1,6 +1,6 @@
 # Phase 4 handoff: step 4, the map editor
 
-State on 2026-12-21 after M4.2e steps 1 to 5 (reload, edit mode, free camera, picking, pointer tools); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
+State on 2026-12-22 after M4.2e steps 1 to 6 (reload, edit mode, free camera, picking, pointer tools, grid under the scene); heights (M4.2b) and scenery (M4.2c) are two parts of step 4 of [PHASE4_NEXT.md](PHASE4_NEXT.md) (M4.2a of the roadmap). A new project gives a
 flat, visible, playable map in the real game, with no disc map of its own. Evidence: [EDITOR_PLAN.md](EDITOR_PLAN.md), "Verification record".
 **2a answered yes:** persons, classes and items can be added at the end of their tables, deployed, saved and
 reloaded. Limits: [fe10data.md](../formats/fe10data.md#adding-records).
@@ -50,7 +50,11 @@ own renderer. [Record](EDITOR_PLAN.md#live-add-of-units-macos-arm64-rfee01-rev-0
 classes onto the map, and a window for the selected unit. Units first; items, scenery and terrain may get the same panel
 later. [Record](EDITOR_PLAN.md#units-of-the-disc-in-the-scene-macos-arm64-rfee01-rev-0-2026-12-22).
 
-## Next session (from 2026-12-21)
+**M4.2e step 6, grid as secondary view, done** (2026-12-22): **G** or the button at the end of the tool bar shows the grid under
+the picture. A crash of the editor's own picture upload was fixed the same day.
+[Record](EDITOR_PLAN.md#grid-under-the-scene-m42e-step-6-macos-arm64-rfee01-rev-0-2026-12-22).
+
+## Next session (from 2026-12-22)
 
 Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` (tools in `build/ui-tools/bin`, not on PATH).
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
@@ -68,7 +72,7 @@ into `feature/editor`. That is expected; keep working on `feature/editor`.
 2. **Live add by hand:** in **Scene**, place an enemy, remove one, give a unit an item, undo. The picture must change at
    once, with the weapon in the unit's hand. Then **F5**: the names on the HUD must be right.
    Also drag a character and a class from the right panel, open a unit's window, change its class and weapon, **F5**.
-   Then **M4.2e step 6**, the grid as secondary view (both views already edit the same document).
+   Then press **G**: paint and drag on the grid under the picture, and watch the scene. With these two checks M4.2e can close.
 3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over long sessions (400 reloads with units in and out pass).
 4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in

@@ -223,7 +223,8 @@ void Studio::shortcuts() {
     if ((page == Page::Map || page == Page::Scene) && !GetIO().KeyMods) {
         for (int i=0; i<tool_count; ++i)
             if (IsKeyPressed(ImGuiKey(ImGuiKey_1+i),false)) change_tool(Tool(i));
-        if (page == Page::Map) map_keys();
+        if (page == Page::Scene && IsKeyPressed(ImGuiKey_G,false)) beside = !beside;
+        if (page == Page::Map || beside) map_keys();
     }
 }
 

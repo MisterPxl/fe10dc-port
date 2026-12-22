@@ -835,7 +835,7 @@ void Studio::popup() {
             wrap("Drag a unit to move it. Right-click a tile to sample it. Scroll to zoom and drag with the middle button to pan.");
             wrap("WASD moves the map cursor. F applies the current tool. In Select, target an empty tile to move the selected unit.");
             wrap("Ctrl or Cmd with N, O or S creates, opens or saves. Shift + S with that modifier saves a copy. Z undoes, Shift + Z redoes.");
-            wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. In Scene and Layout the same tools edit the map; 1 to 6 choose one.");
+            wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. In Scene and Layout the same tools edit the map; 1 to 6 choose one. In Scene, G shows the grid under the picture.");
         } else {
             heading("Could not complete the action");
             wrap(error,red);
