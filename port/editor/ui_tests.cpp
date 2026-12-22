@@ -408,6 +408,114 @@ static int run() {
     at(spot); button_down(true); button_down(false);
     CHECK(shown());
 
+    // What the game cannot show is refused, or said on the picture, and never freezes the scene in silence.
+    Document made;
+    made.create();
+    made.project.terrain.push_back({{"lake","Lake"},"deep"});
+    made.project.chapters[0].map[0][0] = "lake";
+    made.project.chapters[0].map[0][1] = "path";
+    CHECK(made.save(root / "blank").empty());
+    Capture field;
+    Studio bench(root / "blank",field);
+    const auto& work = bench.document();
+    const auto& land = work.project;
+    auto step = [&] { NewFrame(); bench.draw(); Render(); };
+    auto press = [&](ImGuiKey code) { io.AddKeyEvent(code,true); step(); io.AddKeyEvent(code,false); step(); };
+    auto sweep = [&](ImVec2 from, ImVec2 to) {
+        io.AddMousePosEvent(from.x,from.y); step();
+        io.AddMouseButtonEvent(0,true); step();
+        io.AddMousePosEvent(to.x,to.y); step(); step();
+        io.AddMouseButtonEvent(0,false); step(); step();
+    };
+    auto tap = [&](ImVec2 where) { sweep(where,where); };
+    auto drawn = [&](ImU32 color) {
+        for (const auto* list : GetDrawData()->CmdLists)
+            for (const auto& v : list->VtxBuffer) if (v.col == color) return true;
+        return false;
+    };
+    const ImVec2 undo_button{908,32};
+    const ImU32 warning = IM_COL32(6,11,20,215);
+    step(); step();
+    const auto empty_field = encode(land);
+    CHECK(field.editing && work.unplayable.empty());
+    press(ImGuiKey_3); // the first click of a new project places an enemy that the game takes
+    tap(tile(2,2));
+    CHECK(land.chapters[0].units.size() == 2 && land.chapters[0].units[1].character == "raider");
+    CHECK(work.problem.empty() && work.unplayable.empty());
+    tap(undo_button);
+    CHECK(encode(land) == empty_field);
+    press(ImGuiKey_6);
+    bench.choose("fence");
+    tap(tile(3,1));
+    CHECK(land.chapters[0].props.size() == 1);
+    const auto fenced = encode(land);
+    press(ImGuiKey_1);
+    sweep(tile(1,3),tile(3,1)); // a unit let go on scenery stays, without a step to undo
+    CHECK(encode(land) == fenced);
+    tap(undo_button);
+    CHECK(encode(land) == empty_field && !work.can_undo() && work.can_redo());
+    tap({951,32}); // Redo
+    CHECK(encode(land) == fenced);
+    for (auto tool : {ImGuiKey_3,ImGuiKey_4}) { // nor a new unit, nor the goal: a message says why
+        press(tool);
+        tap(tile(3,1));
+        CHECK(encode(land) == fenced && work.unplayable.empty());
+        press(ImGuiKey_Escape);
+    }
+    // The window of a unit stays open through the undo of another change.
+    press(ImGuiKey_1);
+    tap(tile(1,3));
+    CHECK(shown());
+    tap(undo_button);
+    CHECK(encode(land) == empty_field && shown());
+    tap({951,32}); // Redo
+    CHECK(encode(land) == fenced && shown());
+    tap(tile(4,2)); // an empty tile has no window
+    CHECK(!shown());
+    // The paint shows its colour under the pointer: a Meadow is the preset "plain".
+    press(ImGuiKey_2);
+    io.AddMousePosEvent(tile(2,2).x,tile(2,2).y); step(); step();
+    CHECK(drawn(IM_COL32(176,198,112,110)));
+    // Deep water under the leader: the picture says that it is out of date.
+    auto take_from = [&](Tile at) {
+        io.AddMousePosEvent(tile(at.x,at.y).x,tile(at.x,at.y).y); step();
+        io.AddMouseButtonEvent(1,true); step();
+        io.AddMouseButtonEvent(1,false); step();
+    };
+    take_from({0,0});
+    CHECK(!drawn(warning));
+    tap(tile(1,3));
+    CHECK(land.chapters[0].map[3][1] == "lake" && work.problem.empty() && !work.unplayable.empty() && drawn(warning));
+    // A session that could not start on it tries again by itself, once, when it is mended.
+    field.state = Preview::Idle;
+    step();
+    field.state = Preview::Error;
+    const int tries = field.launches;
+    step(); step();
+    CHECK(field.launches == tries && field.state == Preview::Error);
+    tap(undo_button);
+    CHECK(encode(land) == fenced && field.launches == tries+1 && field.state == Preview::Live && !drawn(warning));
+    field.state = Preview::Error; // another failure waits for Retry
+    tap({951,32}); tap(undo_button);
+    CHECK(field.launches == tries+1);
+    field.state = Preview::Live;
+    take_from({1,0}); // Road
+    // The same view after an undo: a second click on the same pixel paints the same tile.
+    tap({780,104}); // Layout
+    press(ImGuiKey_1);
+    tap({613,452});
+    io.AddMouseWheelEvent(0,6); step(); step();
+    press(ImGuiKey_2);
+    const auto unpainted = encode(land);
+    auto painted = [&] {
+        tap({800,300});
+        return encode(land);
+    };
+    const auto once = painted();
+    CHECK(once != unpainted);
+    tap(undo_button);
+    CHECK(encode(land) == unpainted && painted() == once);
+    tap(undo_button);
     // Format 2, in Layout: the army, free places, flags and disc records. No session runs.
     Capture story;
     Studio saga(".",story);

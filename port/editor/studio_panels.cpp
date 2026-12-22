@@ -1012,6 +1012,7 @@ void Studio::popup() {
             };
             if (doc.problem.empty()) wrap("Campaign source is valid.",mint);
             else issue_button(doc.problem,red);
+            if (const string why = unshown(); !why.empty()) wrap("RD cannot show this chapter. "+why,gold);
             rule();
             section("FE10 PROJECTION");
             if (doc.limits.empty()) wrap("Within the known representation limits.",mint);

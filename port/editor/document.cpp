@@ -36,8 +36,9 @@ Project blank() {
     p.id = "new-campaign";
     p.name = "Untitled campaign";
     p.revision = 1;
-    p.classes = {{{"scout", "Scout"}, 4, "myrmidon"}};
-    p.characters = {{{"guide", "Guide"}, "scout", 20}};
+    p.classes = {{{"scout", "Scout"}, 4, "myrmidon"}, {{"brigand", "Brigand"}, 4, "bandit"}};
+    // The second one is the first enemy: the game refuses the leader's own person on the other side.
+    p.characters = {{{"guide", "Guide"}, "scout", 20}, {{"raider", "Raider"}, "brigand", 18}};
     p.terrain = {{{"bank", "Meadow"}, "plain"}, {{"path", "Road"}, "paved"}, {{"ford", "Ford"}, "shallows"}};
     p.chapters.push_back(blank_chapter(p));
     return p;
@@ -268,6 +269,11 @@ void Document::redo() {
 }
 
 void Document::refresh() {
+    if (changed || planned != chapter) {
+        rd::Plan plan;
+        unplayable = army() ? "" : rd::plan(project, chapter, plan);
+        planned = chapter;
+    }
     if (!changed) return;
     problem = validate(project, files.root());
     limits = fe10_limits(project);
@@ -291,8 +297,11 @@ string free_id(const std::vector<T>& records, const string& record) {
 }
 string adopt_job(Project& p, const rd::Catalog::Job& job) {
     for (auto& c : p.classes) if (c.base == job.id) return c.id;
+    // The game has one movement per class: a preset of the same class has set it already.
+    int move = job.move;
+    for (auto& c : p.classes) if (rd::preset_job(c.radiant) == job.id) move = c.move;
     const auto id = free_id(p.classes, job.id);
-    p.classes.push_back({{id, job.name}, std::clamp(job.move, 1, 15), {}, job.id});
+    p.classes.push_back({{id, job.name}, std::clamp(move, 1, 15), {}, job.id});
     return id;
 }
 int full_hp(const rd::Catalog::Job& job, const rd::Catalog::Person& who) {

@@ -230,7 +230,7 @@ bool Session::reload(const Project& p, int index) {
     if (encoded == shown || encoded == refused || box->reload.load() != box->reloaded.load())
         return true; // a pending reload: the change goes next frame
     rd::Plan layout;
-    if (!check(next, layout).empty()) { // the document reports it; the game keeps the last valid map
+    if (!check(next, layout).empty()) { // `Document` reports it; the game keeps the last valid map
         refused = std::move(encoded);
         return true;
     }

@@ -18,9 +18,7 @@ void Studio::map_keys() {
     cursor.y = std::clamp(cursor.y+dy,0,int(c.map.size())-1);
     if (!use) return;
     if (tool == Tool::Select && occupant(c,from) >= 0 && occupant(c,cursor) < 0) {
-        doc.before_change();
-        move_unit(doc.current(),occupant(c,from),cursor);
-        selected = cursor;
+        carry_unit(occupant(c,from),cursor);
     } else {
         edit_tile(c,cursor,true);
         dragged = held_prop = -1;
@@ -152,16 +150,12 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
         }
         stroke = tile;
     } else if (tool == Tool::Place && unit < 0 && down) {
-        if (doc.army()) { // refused when it breaks a rule of the format
-            placed = doc.project;
-            auto& units = placed->chapters[doc.chapter].units;
-            units.push_back({unique_id(units,"unit"),actor,side,tile,{}});
-            deploy_unit(*placed,doc.chapter,int(units.size())-1,side,vacant && side == "player" ? "free" : "");
-            return;
-        }
-        doc.before_change();
-        edit.units.push_back({unique_id(c.units,"unit"),actor,side,tile,{}});
-        change_tool(Tool::Select);
+        // Refused when it breaks a rule of the format, or stops a scene that works.
+        proposed = Proposal{doc.project,tile};
+        auto& next = proposed->project;
+        auto& units = next.chapters[doc.chapter].units;
+        units.push_back({unique_id(units,"unit"),actor,side,tile,{}});
+        deploy_unit(next,doc.chapter,int(units.size())-1,side,vacant && side == "player" ? "free" : "");
     } else if (tool == Tool::Scenery && down) {
         held_prop = prop_at(c,tile);
         if (held_prop >= 0) grip = {tile.x-c.props[held_prop].position.x,tile.y-c.props[held_prop].position.y};
@@ -171,9 +165,10 @@ void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
         }
     } else if (tool == Tool::Goal && down) {
         if (c.reach && same(c.reach->target,tile)) return;
-        doc.before_change();
-        if (edit.reach) edit.reach->target = tile;
-        else edit.reach = Reach{c.lose_if_lost,tile,doc.army() ? "arrive" : "reach"};
+        proposed = Proposal{doc.project,tile};
+        auto& reach = proposed->project.chapters[doc.chapter].reach;
+        if (reach) reach->target = tile;
+        else reach = Reach{c.lose_if_lost,tile,doc.army() ? "arrive" : "reach"};
     } else if (down) {
         if (unit >= 0) change_tool(Tool::Select);
         dragged = unit;
@@ -200,11 +195,7 @@ void Studio::take(const Chapter& c, Tile tile) {
 void Studio::release(const Chapter& c) {
     if (!inside(c,hover_tile)) stroke = {-1,-1};
     if (!IsMouseReleased(ImGuiMouseButton_Left)) return;
-    if (dragged >= 0 && inside(c,hover_tile) && occupant(c,hover_tile) < 0) {
-        doc.before_change();
-        move_unit(doc.current(),dragged,hover_tile);
-        selected = hover_tile;
-    }
+    if (dragged >= 0 && inside(c,hover_tile) && occupant(c,hover_tile) < 0) carry_unit(dragged,hover_tile);
     if (held_prop >= 0 && held_prop < int(c.props.size()) && inside(c,hover_tile)) {
         auto moved = c.props[held_prop];
         moved.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
@@ -218,6 +209,13 @@ void Studio::release(const Chapter& c) {
     if (stroke.x >= 0 || tool == Tool::Paint || tool == Tool::Height) doc.end_group();
     dragged = -1;
     stroke = {-1,-1};
+}
+
+// Nothing is recorded for a tile that takes no unit.
+void Studio::carry_unit(int index, Tile to) {
+    Proposal next{doc.project,to};
+    if (move_unit(next.project.chapters[doc.chapter],index,to)) proposed = std::move(next);
+    else tell("A unit cannot stand on this tile");
 }
 
 // The piece the Scenery tool would put down at the pointer, or the one being dragged there.

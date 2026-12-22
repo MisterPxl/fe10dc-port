@@ -75,7 +75,7 @@ void Studio::select_chapter(int index, bool keep_session) {
     tool = Tool::Select;
     dragged = held_prop = -1;
     inspecting = false;
-    placed.reset();
+    proposed.reset();
     stroke = {-1,-1};
     cursor = {-1,-1};
     pan = {};
@@ -155,17 +155,13 @@ void Studio::picked(Picker type, const fs::path& path, const string& why) {
 }
 
 bool Studio::commit(Project next) {
-    if (doc.army()) { // no preview yet. A project that is broken already is mended one step at a time
-        if (doc.problem.empty()) {
-            auto why = doc.replace(std::move(next));
-            fail(why);
-            return why.empty();
-        }
+    doc.refresh();
+    if (!doc.problem.empty()) { // a project that is broken already is mended one step at a time
         doc.force(std::move(next));
         return true;
     }
     rd::Plan plan;
-    if (rd::plan(doc.project,doc.chapter,plan).empty())
+    if (!doc.army() && doc.unplayable.empty()) // format 2 has no preview yet
         if (auto why = rd::plan(next,doc.chapter,plan); !why.empty()) {
             fail(why);
             return false;
@@ -183,13 +179,19 @@ void Studio::history(bool redo) {
     auto mode = tool;
     auto tile = selected;
     int event = line;
+    const auto view_pan = pan;
+    const float view_zoom = zoom;
+    const bool window = inspecting && occupant(doc.current(),selected) >= 0;
     int index = doc.chapter;
     if (redo) doc.redo(); else doc.undo();
     select_chapter(doc.chapter,index == doc.chapter); // the session reloads, or says it cannot
     if (index == doc.chapter) {
         page = was;
         tool = mode;
+        pan = view_pan;
+        zoom = view_zoom;
         if (inside(doc.current(),tile)) selected = tile;
+        inspecting = window && occupant(doc.current(),selected) >= 0;
         line = std::clamp(event,0,std::max(0,int(doc.current().events.size())-1));
     }
     tell(redo ? "Redid change" : "Undid change");
@@ -349,9 +351,11 @@ void Studio::footer(float w) {
     auto* d = GetWindowDrawList();
     d->AddRectFilled({0,y},{w,y+foot},panel);
     d->AddLine({0,y},{w,y},border);
-    bool ok = doc.problem.empty();
-    Color tint = !ok ? red : doc.limits.empty() ? mint : gold;
-    string status = !ok ? doc.problem : !doc.limits.empty() ? "Check FE10 limits" : "Source valid";
+    const string why = unshown();
+    const bool ok = doc.problem.empty() && why.empty();
+    Color tint = !doc.problem.empty() ? red : ok && doc.limits.empty() ? mint : gold;
+    string status = !doc.problem.empty() ? doc.problem : !why.empty() ? "RD cannot show this chapter. "+why
+                  : !doc.limits.empty() ? "Check FE10 limits" : "Source valid";
     float left = ok ? 180.f : w-280;
     absolute(10,y+2);
     if (InvisibleButton("checks",{left,foot-4},ImGuiButtonFlags_EnableNav)) dialog = Dialog::Checks;
@@ -416,10 +420,13 @@ void Studio::draw() {
         if (place_unit(next,doc.chapter,disc_units(),unit,tile,side) < 0) tell("Cannot place this unit here");
         else if (commit(std::move(next))) selected = tile;
     }
-    if (placed) {
-        auto next = std::move(*placed);
-        placed.reset();
-        if (commit(std::move(next))) change_tool(Tool::Select);
+    if (proposed) {
+        auto [next,tile] = std::move(*proposed);
+        proposed.reset();
+        if (commit(std::move(next))) {
+            selected = tile;
+            if (tool == Tool::Place) change_tool(Tool::Select);
+        }
     }
     absolute(w-right,head);
     PushID(test ? -1 : int(page)*tool_count+int(tool));

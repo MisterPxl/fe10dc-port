@@ -44,6 +44,9 @@ inline constexpr Ground grounds[]{
     {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass},        // 進入禁止, the margin
 };
 
+// The class of the game behind a project's preset, or nothing.
+string preset_job(const string& key);
+
 // A piece of scenery: its key in a project, the map of the disc that has the model, its footprint in tiles,
 // and the rules of the tiles under it, as the disc's own maps have them: a terrain closed on foot, with the
 // top of the model in hundredths of a tile. Only models without animation.

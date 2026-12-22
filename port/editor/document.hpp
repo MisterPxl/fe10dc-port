@@ -99,6 +99,7 @@ public:
     int chapter = 0;
     bool example = false;
     string problem;
+    string unplayable; // format 1: why the game cannot show the selected chapter, or nothing
     std::vector<string> limits;
 
     const fs::path& root() const { return files.root(); }
@@ -127,6 +128,7 @@ private:
     std::deque<State> past, future;
     uint64_t version = 1, saved = 1, next = 1, active = 0;
     size_t cost = 0, past_bytes = 0;
+    int planned = -1; // the chapter of `unplayable`
     bool changed = true;
     void travel(std::deque<State>& from, std::deque<State>& to);
 };

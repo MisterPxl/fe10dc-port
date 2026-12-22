@@ -22,6 +22,11 @@ constexpr Model models[]{
 
 } // namespace
 
+string preset_job(const string& key) {
+    for (auto& m : models) if (key == m.key) return m.jid;
+    return {};
+}
+
 // Text is data, never an escape into the message interpreter. The US font
 // supports ASCII. Fold common smart punctuation but refuse markup and controls.
 bool plain(string& s, bool multiline) {
@@ -134,6 +139,7 @@ string plan(const Project& p, int index, Plan& out) {
     if (c.units.size() > 32) return "The RD preview supports up to 32 deployments.";
     int players = 0;
     std::map<string, string> owners;
+    std::map<string, const Class*> jobs; // the class of the project behind each class of the game
     string item_id;
     for (const auto& u : c.units) {
         bool player = u.side == "player";
@@ -169,6 +175,9 @@ string plan(const Project& p, int index, Plan& out) {
             d.jid = model->jid;
             d.inventory = {model->equipment};
         }
+        // The game keeps one movement per class: the last unit would set it for all.
+        if (const auto* other = jobs.emplace(d.jid, &role).first->second; other->move != role.move)
+            return other->name + " and " + role.name + " are the same class in the game. Give both the same movement.";
         if (d.inventory.size() + u.items.size() > 7) return u.id + " carries too many items.";
         for (const auto& id : u.items) {
             auto slot = find_id(p.items, id);

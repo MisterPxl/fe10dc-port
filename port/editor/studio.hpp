@@ -47,7 +47,8 @@ private:
     string draft, error, replacement, notice, filter;
     double notice_until = 0;
     bool vacant = false;           // format 2: the Place tool puts down free places
-    std::optional<Project> placed; // a unit put down on the grid, committed after the grid is drawn
+    struct Proposal { Project project; Tile tile; };
+    std::optional<Proposal> proposed; // a unit or a goal put on a tile, committed after the map is drawn
     int record = 0, line = 0, flag_row = 0, width = 0, height = 0, level = 5;
     string brush, actor, side = "enemy";
     Prop piece{"house",{}}; // to place
@@ -62,6 +63,7 @@ private:
     bool reveal = false;
     rd::Camera view{}, home{}; // edit mode: the camera asked of the game, and the one it started with
     bool steered = false, reframe = false;
+    string blocked;            // what was wrong with the project when the last session started
     decltype(rd::Frame::ground) pressed{}; // the ground of the scene when the left button went down
     struct Grab { rd::Hit hit; Tile tile; }; // a model held by the pointer: where, and its tile then
     std::optional<Grab> grab;
@@ -104,6 +106,9 @@ private:
     void release(const Chapter& c);
     std::optional<Prop> ghost(const Chapter& c) const;
     void turn_prop(int index);
+    void carry_unit(int index, Tile to);
+    // Why the game does not show the chapter as it is now. Empty without a scene: there is nothing to show.
+    string unshown() const { return doc.current().radiant ? doc.unplayable : string{}; }
     void map_properties();
     void chapter_properties();
     void unit_properties(int index);
