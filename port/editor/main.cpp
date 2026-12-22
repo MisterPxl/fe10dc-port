@@ -116,7 +116,9 @@ struct FolderDialog {
             error.clear();
             done = false;
             showing = studio.requested;
-            SDL_ShowOpenFolderDialog(finish, this, window, nullptr, false);
+            // A project is a folder: "Save as" names a new one, which saving creates.
+            if (showing == Picker::SaveAs) SDL_ShowSaveFileDialog(finish, this, window, nullptr, 0, nullptr);
+            else SDL_ShowOpenFolderDialog(finish, this, window, nullptr, false);
         }
     }
 };

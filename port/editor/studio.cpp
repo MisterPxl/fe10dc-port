@@ -270,7 +270,7 @@ void Studio::header(float w) {
     EndDisabled(); SameLine(0,14);
     bool copy = doc.example || doc.root().empty();
     if (button("save",copy ? "Save as" : "Save",Icon::Save,121,Look::Normal,
-               copy ? "Choose an empty folder for your working copy" : "Save this project",36)) save(false);
+               copy ? "Name a new folder for your working copy" : "Save this project",36)) save(false);
     SameLine(0,12);
     if (button("test","Run in RD",Icon::Play,143,Look::Primary,"Run in fe10_host from this chapter  ·  F5",36)) toggle_test();
 }

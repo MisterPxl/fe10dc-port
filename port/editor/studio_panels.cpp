@@ -697,7 +697,7 @@ void Studio::project_properties() {
     wrap("Keep the ID stable after release. Increase the revision when publishing new content.",faint);
     rule();
     section("WORKING FOLDER");
-    if (doc.example) wrap("The bundled example stays unchanged. Save a copy into an empty folder to work on your own version.");
+    if (doc.example) wrap("The bundled example stays unchanged. Save a copy under a new name to work on your own version.");
     else if (doc.root().empty()) wrap("This campaign has not been saved yet.");
     else {
         const auto path = doc.root().u8string();
