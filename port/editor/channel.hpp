@@ -7,7 +7,7 @@
 
 namespace fe10::editor::rd {
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
-constexpr uint32_t protocol = 0x52440007;
+constexpr uint32_t protocol = 0x52440008;
 constexpr uint32_t max_width = 1280, max_height = 800;
 constexpr uint32_t depth_width = 608, depth_height = 448; // the game's frame buffer, drawn over the whole picture
 enum Button : uint32_t {
@@ -40,6 +40,7 @@ struct Frame {
 struct Mailbox {
     uint32_t version = protocol;
     uint32_t edit = 0; // set by the editor before the host starts: edit mode, no turn and no input
+    uint32_t chapter = 0; // the same: the number of the chapter in its campaign, for the titles
 
     // The host never writes the payload while ready == 1. The editor never
     // reads it while ready == 0. No GPU work waits for a slow editor.

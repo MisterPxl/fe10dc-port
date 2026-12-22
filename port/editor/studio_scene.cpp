@@ -453,7 +453,7 @@ void Studio::play_controls() {
         section("TURN "+to_string(f.turn)+"   /   "+(f.phase == 0 ? "PLAYER" : f.phase == 1 ? "ENEMY" : "OTHER"));
         auto& p = doc.project;
         auto& c = doc.current();
-        for (size_t i=0; i<c.units.size(); ++i) {
+        for (size_t i=0; i<c.units.size() && i<std::size(f.units); ++i) {
             auto& u = f.units[i];
             auto& entry = c.units[i];
             auto pos = GetCursorScreenPos();

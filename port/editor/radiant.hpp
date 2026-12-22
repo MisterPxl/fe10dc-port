@@ -148,7 +148,9 @@ string plan(const Project& project, int chapter, Plan& out, bool edit = false);
 // The chapter alone, in format 1, for a map that nobody plays. In format 2 the army is the one the story brings
 // if nobody died: a forced unit has the items it joined with, and the next member takes a free place, if one is
 // left. `from` gives the unit of the chapter for each unit of `out`. Returns an error, or nothing.
-string stage(const Project& project, int chapter, Project& out, std::vector<int>& from);
+// With `play`, a format 2 chapter stays in format 2, as a campaign of its own: everyone joins there, and a line that
+// depends on a flag is there or not, since the chapters before it always set the same flags. For build().
+string stage(const Project& project, int chapter, Project& out, std::vector<int>& from, bool play = false);
 // With `edit`, a script that shows the map and its units and then waits for ever: no turn, no menu.
 Files compile(const Plan& plan, bool edit = false);
 // Rebuild the disc's map.cmp of disc_scene for plan.map, with the plan's terrain, or with a flat map.

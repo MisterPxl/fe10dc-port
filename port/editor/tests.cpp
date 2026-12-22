@@ -489,6 +489,24 @@ static int check_stage() {
     CHECK(layout.units[2].side == 2 && layout.units[2].guest && layout.units[3].side == 3 && layout.units[3].guest);
     CHECK(!rd::stage(p, 2, shown, from).empty() && !rd::stage(p, -1, shown, from).empty());
 
+    // To play with F5: a campaign of one chapter. Everyone joins there; a line follows the flags of the chapters before.
+    CHECK(rd::stage(doc.project, 1, shown, from, true).empty() && from == Places({0, 1, 2, 3}));
+    auto played = [&]() -> auto& { return shown.chapters[0]; };
+    CHECK(shown.format == 2 && shown.army == Names({"nell", "ivo"}) && validate(shown, {}).empty() && fe10_limits(shown).empty());
+    CHECK(played().id == "beacon" && played().reach->kind == "seize" && played().lose_if_lost == "courier" && played().sets.empty());
+    CHECK(played().units[0].deploy == "join" && played().units[0].items == Names({"knife", "lamp"}) && played().units[1].character == "ivo");
+    CHECK(played().units[1].deploy == "join" && played().units[2].deploy.empty());
+    CHECK(played().events.size() == 2 && played().events[0].flag.empty());
+    p = doc.project;
+    p.chapters[0].sets.clear(); // nobody sets the flag any more: its line is not said
+    p.chapters[1].events[1].speaker = "ivo";
+    CHECK(rd::stage(p, 1, shown, from, true).empty() && played().events.size() == 1 && played().events[0].trigger == "defeat");
+    p.chapters[1].units[1] = p.chapters[1].units[2]; // Ivo is not on the map, and still speaks
+    p.chapters[1].units.erase(p.chapters[1].units.begin() + 2);
+    CHECK(rd::stage(p, 1, shown, from, true).empty() && shown.army == Names{"nell"} && find_id(shown.characters, "ivo") >= 0);
+    CHECK(rd::stage(doc.project, 0, shown, from, true).empty() && played().reach->kind == "arrive" && played().events.size() == 2);
+    CHECK(validate(shown, {}).empty());
+
     rd::Catalog catalog;
     catalog.jobs = {{"JID_BLADE", "Myrmidon", "IID_BRONZESWORD", 6, 18, 30}, {"JID_BANDIT", "Bandit", "", 5, 20, 40}};
     catalog.people = {{"PID_EDDIE", "Edward", "JID_BLADE", 2, false},

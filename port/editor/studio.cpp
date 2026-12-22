@@ -197,8 +197,6 @@ void Studio::history(bool redo) {
 }
 
 void Studio::toggle_test() {
-    if (!test && doc.army())
-        return fail("Run in RD plays format 1 projects only for now. Make a package with fe10_campaign_pack and play it from the launcher.");
     doc.end_group();
     preview.stop();
     test = !test;

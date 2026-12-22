@@ -80,14 +80,18 @@ fs::path scratch() {
 // The selected chapter, including unsaved edits. Optional resources are dropped before
 // validation: a project's code never runs on open.
 string copy(const Project& p, int index, bool play, Project& out, std::vector<int>& from) {
-    if (play && p.format != 1) return "The RD preview plays format 1 projects only.";
-    if (auto why = rd::stage(p, index, out, from); !why.empty()) return why;
-    if (play) out.chapters[0].events = p.chapters[size_t(index)].events; // scene editing starts on the map
+    if (auto why = rd::stage(p, index, out, from, play); !why.empty()) return why;
+    if (play && p.format == 1) out.chapters[0].events = p.chapters[size_t(index)].events; // scene editing starts on the map
     return {};
 }
 
 string check(const Project& snapshot, rd::Plan& layout, bool edit) {
     if (auto why = validate(snapshot, {}); !why.empty()) return why;
+    if (snapshot.format == 2) { // to play: the host builds it from the disc, as a package
+        if (auto issues = fe10_limits(snapshot); !issues.empty()) return issues.front();
+        layout = {};
+        return rd::lay(snapshot, snapshot.chapters[0], layout);
+    }
     return rd::plan(snapshot, 0, layout, edit);
 }
 
@@ -198,7 +202,7 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
         return fail("Choose the RFEE01 folder containing files and sys from your own copy of Radiant Dawn.");
     Project first;
     rd::Plan layout;
-    // Format 1 keeps the rules of play in its scene. Format 2 has more players, and is not played here.
+    // Format 1 keeps the rules of play in its scene. The scene of format 2 has more players.
     if (auto why = copy(p, index, play, first, places); !why.empty()) return fail(why);
     if (auto why = check(first, layout, edit && p.format == 2); !why.empty()) return fail(why);
     arriving = places;
@@ -213,6 +217,7 @@ void Session::launch(const Project& p, int index, bool play, bool edit) {
     refused.clear();
     if (!channel.open(temporary, true)) return fail("Cannot create the RD framebuffer.");
     channel.get()->edit = edit;
+    channel.get()->chapter = uint32_t(index) + 1;
     if (!spawn()) return fail("Cannot start fe10_host. " + string(SDL_GetError()));
     state = Booting;
     launched = SDL_GetTicks();

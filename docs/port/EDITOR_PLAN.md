@@ -384,6 +384,27 @@ packaged, playable non-FE10 slice with saves on both targets.
   UndefinedBehaviorSanitizer. All modes of `fe10_editor_engine_tests` pass in the real game.
 - Not measured: the movement of two such units read from the game's memory. Not tried by hand, on Windows or on Rev 1.
 
+### F5 for a chapter of format 2, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Third of four parts. `rd::stage` with `play` makes a format 2 campaign of the one chapter: everyone who stands there joins there, with
+the items of their real `join`. Chapters have one order and each victory always sets its flags, so whether a line tied to a flag
+shows is known in advance. The host gives this campaign to `rd::build`, the builder of the packages, and the game places its units
+itself. With `alone`, the only difference with a package, the title has the chapter's real number and the script stops at the
+victory, before the fade and the next chapter. The host reads the result from the end of the script's own events (`FlagSet`: won, `UnitDefeat`: lost).
+Protocol `0x52440008`.
+
+- `fe10_editor_engine_tests --tale` (70 s) plays The River Post in format 2 in Campaign Studio: Nell fights and chooses Arrive, F5 goes on
+  to the second chapter, its line tied to the flag shows, Ivo stands on the free place, Nell chooses Seize. `--fall` plays a
+  defeat. The host checks HP and movement of each unit against the project. Names, items and goals were looked at in the pictures.
+- `fe10_editor_core` covers the campaign of one chapter: army, items, flags set or not, a speaker who is not on the map.
+- Packages did not change: `script_checks/campaign/check.sh` passes to the ending, with save, resume, defeat and the item effect.
+- `--army`, format 1 (`--ford`, `--edit`, `--units`, `--props`, `--reload`, `--camera`, `--pick`, borrowed scene) and AddressSanitizer on the
+  core and UI tests pass.
+
+The user played a copy of the campaign from the window with F5 and found no problem.
+
+Not checked: Windows x64 and Rev 1. The panel follows the first 32 units only.
+
 ### Format 2 in Scene, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Second of four parts: **Scene** shows and edits a chapter of a [format 2 project](EDITOR.md#format-2-projects). **F5** and packaging from

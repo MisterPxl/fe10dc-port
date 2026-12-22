@@ -760,8 +760,6 @@ static int run_army(const fs::path& sample, const fs::path& host, const fs::path
     game.edit(p,1);
     CHECK(play.wait_for([&]{ return game.state == Preview::Live; }) && play.settle(300) && placed(p,1,4));
     play.picture("army-four.ppm");
-    game.start(p,1,true);
-    CHECK(game.state == Preview::Error); // F5 is for format 1
     game.stop();
     std::puts("The army passed. Two chapters of a format 2 campaign, with every side and a free place, changed in the running game.");
     return 0;
@@ -930,6 +928,113 @@ static int run_ford(const fs::path& sample, const fs::path& host, const fs::path
     return 0;
 }
 
+// F5 on a format 2 campaign: each chapter from the files that its package would give, with the army of the story.
+static int tale_part(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out, bool defeat) {
+    std::string error;
+    const auto source = load(sample.parent_path() / "river-post-2",error);
+    if (!source) { std::fprintf(stderr,"%s\n",error.c_str()); return 1; }
+    const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-tale-"+std::to_string(SDL_GetTicksNS())) : out;
+    Session game(host,files);
+    auto at = [&](int unit, int x, int y) { return game.frame.units[unit].x == x && game.frame.units[unit].y == y; };
+    auto tell = [&](const char* when) {
+        std::fprintf(stderr,"%s: turn %d phase %d cursor %d,%d",when,game.frame.turn,game.frame.phase,game.frame.x,game.frame.y);
+        for (int i = 0; i < 4; ++i) std::fprintf(stderr," | %d,%d %d/%d",game.frame.units[i].x,game.frame.units[i].y,game.frame.units[i].hp,game.frame.units[i].maximum);
+        std::fputc('\n',stderr);
+    };
+    // Select the unit under the cursor, move it, then choose the entry `down` places under the first one.
+    auto act = [](Desk& desk, ImGuiKey way, int steps, int down) {
+        bool ok = desk.key(ImGuiKey_Enter,64);
+        for (int i = 0; i < steps && ok; ++i) ok = desk.key(way,20);
+        ok = ok && desk.key(ImGuiKey_Enter,150);
+        for (int i = 0; i < down && ok; ++i) ok = desk.key(ImGuiKey_DownArrow,35);
+        return ok && desk.key(ImGuiKey_Enter,200);
+    };
+    auto next_turn = [&](Desk& desk, int turn) {
+        return desk.wait_for([&]{ return (game.frame.turn == turn && game.frame.phase == 0) || game.state != Preview::Live; }) &&
+               (game.state != Preview::Live || desk.frames(120));
+    };
+    auto cursor = [&](Desk& desk, int x, int y) {
+        for (int i = 0; i < 40 && (game.frame.x != x || game.frame.y != y); ++i)
+            if (!desk.key(game.frame.x < x ? ImGuiKey_RightArrow : game.frame.x > x ? ImGuiKey_LeftArrow :
+                          game.frame.y < y ? ImGuiKey_DownArrow : ImGuiKey_UpArrow,20)) return false;
+        return game.frame.x == x && game.frame.y == y;
+    };
+    if (!defeat) { // Nell crosses the ford and arrives; then she seizes the beacon, with Ivo on the free place.
+        Desk desk(game,sample.parent_path() / "river-post-2",out);
+        const auto& doc = desk.ui.document();
+        CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.ui.playing() && desk.live());
+        CHECK(desk.frames(375));
+        desk.picture("tale-line.ppm");
+        CHECK(desk.key(ImGuiKey_Enter,150));
+        desk.picture("tale-title.ppm");
+        CHECK(desk.frames(180));
+        tell("the ford");
+        CHECK(at(0,7,7) && at(1,7,8) && at(2,10,6) && game.frame.units[0].hp == 18 && game.frame.units[1].hp == 16 && game.frame.units[2].hp == 8);
+        CHECK(game.frame.units[0].move == 5 && game.frame.units[2].move == 4);
+        CHECK(cursor(desk,7,7) && act(desk,ImGuiKey_RightArrow,3,2) && at(0,10,7)); // Attack, Items, Wait
+        CHECK(cursor(desk,7,8) && act(desk,ImGuiKey_RightArrow,0,1));
+        CHECK(next_turn(desk,2));
+        tell("turn 2");
+        CHECK(game.state == Preview::Live && game.frame.units[0].hp > 0 && cursor(desk,10,7));
+        CHECK(desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_RightArrow,20) && desk.key(ImGuiKey_Enter,150));
+        desk.picture("tale-arrive.ppm");
+        CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_LeftArrow,60) && desk.key(ImGuiKey_Enter,60)); // Arrive, then Yes
+        for (int i = 0; i < 20 && game.state == Preview::Live; ++i) CHECK(desk.key(ImGuiKey_Enter,60)); // the victory line
+        CHECK(game.state == Preview::Victory && desk.key(ImGuiKey_Enter) && desk.live());
+        CHECK(doc.chapter == 1 && desk.ui.playing());
+        CHECK(desk.frames(375));
+        desk.picture("tale-flag.ppm"); // the line that the first chapter's flag allows
+        CHECK(desk.key(ImGuiKey_Enter,150));
+        desk.picture("tale-title2.ppm");
+        CHECK(desk.frames(180));
+        tell("the beacon");
+        CHECK(at(0,9,8) && at(1,8,8) && at(2,10,7) && at(3,8,7) && game.frame.units[1].hp == 16);
+        CHECK(cursor(desk,9,8) && desk.key(ImGuiKey_Enter,64));
+        for (int i = 0; i < 3; ++i) CHECK(desk.key(ImGuiKey_UpArrow,20));
+        CHECK(desk.key(ImGuiKey_Enter,150));
+        desk.picture("tale-seize.ppm");
+        CHECK(desk.key(ImGuiKey_Enter,60) && desk.key(ImGuiKey_LeftArrow,60) && desk.key(ImGuiKey_Enter,60)); // Seize, then Yes
+        for (int i = 0; i < 20 && game.state == Preview::Live; ++i) CHECK(desk.frames(60));
+        CHECK(game.state == Preview::Victory && desk.key(ImGuiKey_Escape) && !desk.ui.playing());
+        CHECK(desk.wait_for([&]{ return game.state == Preview::Live; }) && !doc.dirty() && doc.chapter == 1);
+    } else { // Defeat: Nell at 1 HP waits beside a sentry who is hard to fell.
+        auto lost = *source;
+        lost.characters[0].hp = 1;
+        lost.characters[2].hp = 30;
+        lost.chapters[0].events.push_back({"defeat","watch","The ford is ours."});
+        CHECK(keep(sample.parent_path() / "river-post-2",lost,base / "tale-lost"));
+        Desk desk(game,base / "tale-lost",out);
+        CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(375) && desk.key(ImGuiKey_Enter,331));
+        CHECK(game.frame.units[0].hp == 1 && cursor(desk,7,7) && act(desk,ImGuiKey_RightArrow,3,2));
+        for (int turn = 2; game.state == Preview::Live && turn < 9; ++turn) {
+            const auto ivo = game.frame.units[1];
+            CHECK(cursor(desk,ivo.x,ivo.y) && act(desk,ImGuiKey_RightArrow,0,next_to(ivo,game.frame.units[2]) ? 2 : 1));
+            auto pressed = game.frame.number;
+            CHECK(desk.wait_for([&]{
+                if (game.state != Preview::Live || (game.frame.turn == turn && game.frame.phase == 0)) return true;
+                if (game.frame.number > pressed+150) { pressed = game.frame.number; desk.key(ImGuiKey_Enter); } // the defeat's line
+                return false;
+            }));
+            if (game.state != Preview::Live) break;
+            CHECK(desk.frames(120));
+            tell("still there");
+            CHECK(cursor(desk,10,7) && act(desk,ImGuiKey_RightArrow,0,next_to(game.frame.units[0],game.frame.units[2]) ? 2 : 1));
+        }
+        CHECK(game.state == Preview::Defeat && desk.key(ImGuiKey_Escape) && !desk.ui.playing());
+    }
+    game.stop();
+    if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
+    std::puts(defeat ? "The defeat passed. F5 played a chapter of a format 2 campaign until its leader fell."
+                     : "The tale passed. F5 played both chapters of a format 2 campaign: Arrive, the army, a flag and Seize.");
+    return 0;
+}
+static int run_tale(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    return tale_part(sample,host,files,out,false);
+}
+static int run_fall(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
+    return tale_part(sample,host,files,out,true);
+}
+
 static int run(const fs::path& sample, const fs::path& host, const fs::path& files, const fs::path& out) {
     Session game(host,files);
     Studio ui(sample,game);
@@ -1062,9 +1167,11 @@ int main(int argc, char** argv) {
     const bool pick = argc > 1 && std::string(argv[1]) == "--pick"; // M4.2e: the tile and ground under the pointer
     const bool units = argc > 1 && std::string(argv[1]) == "--units"; // units of the disc, placed and played
     const bool army = argc > 1 && std::string(argv[1]) == "--army"; // a format 2 campaign in edit mode
-    if (flat || hills || chase || props || ford || again || edit || camera || pick || units || army) { ++argv; --argc; }
+    const bool tale = argc > 1 && std::string(argv[1]) == "--tale"; // a format 2 campaign played with F5
+    const bool fall = argc > 1 && std::string(argv[1]) == "--fall"; // the same, lost
+    if (flat || hills || chase || props || ford || again || edit || camera || pick || units || army || tale || fall) { ++argv; --argc; }
     if (argc != 4 && argc != 5) {
-        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units | --army] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
+        std::fprintf(stderr,"Usage: fe10_editor_engine_tests [--flat | --hills | --chase | --props | --ford | --reload | --edit | --camera | --pick | --units | --army | --tale | --fall] SAMPLE FE10_HOST RFEE01_FILES [MAP_OUTPUT]\n");
         return 2;
     }
     if (!SDL_Init(0)) return 1;
@@ -1078,7 +1185,7 @@ int main(int argc, char** argv) {
     unsigned char* pixels;
     int w,h;
     io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
-    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
+    int status = (flat ? run_flat : hills ? run_hills : chase ? run_chase : props ? run_props : ford ? run_ford : again ? run_reload : edit ? run_edit : camera ? run_camera : pick ? run_pick : units ? run_units : army ? run_army : tale ? run_tale : fall ? run_fall : run)(fs::absolute(argv[1]),fs::absolute(argv[2]),fs::absolute(argv[3]),
                                          argc == 5 ? fs::absolute(argv[4]) : fs::path{});
     DestroyContext();
     SDL_Quit();

@@ -60,6 +60,7 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 **M4.2e met on macOS** (the user, 2026-12-22): "everything passes", after save, reopen and **F5** on a new campaign.
 **Format 2 in Campaign Studio, part 1 of 4, done** (2026-12-22): open, edit and save without loss. [Record](EDITOR_PLAN.md#format-2-in-campaign-studio-macos-arm64-rfee01-rev-0-2026-12-22).
 **Part 2 of 4, done** (2026-12-22): Scene shows and edits these chapters, also tried by hand. A crash of the reload, hidden until now, is fixed. [Record](EDITOR_PLAN.md#format-2-in-scene-macos-arm64-rfee01-rev-0-2026-12-22).
+**Part 3 of 4, done** (2026-12-22), also tried by hand: F5 plays a chapter through the builder of the packages. [Record](EDITOR_PLAN.md#f5-for-a-chapter-of-format-2-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session (from 2026-12-22)
 
@@ -67,14 +68,11 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. **F5 for one chapter** of format 2 (part 3). Scene shows a stand-in of the chapter (`rd::stage`), which is not enough to play:
-   the way is probably `rd::build`, the package's builder, for the one chapter with an army made from the earlier ones.
-   `Studio::toggle_test` and `copy` in `session.cpp` refuse it today.
-2. Then **the package from the editor** (part 4, `fe10_campaign_pack` has the code) and format 2 for
-   **New campaign**.
-3. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
+1. **The package from the editor** (part 4): `fe10_campaign_pack` has the code (`port/editor/pack.hpp`), the editor needs the command and its
+   errors. Then format 2 for **New campaign**.
+2. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over long sessions (400 reloads with units in and out pass).
-4. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
+3. Whenever Windows is available: `--ford` and `--reload` there and the chapter built by hand; then mark M4.2d done in
    ROADMAP.md and PHASE4_NEXT.md.
 
 Known on the way: `fe10data_dump` does not link in `build/ci-gfx` (`_fe10_bm_heap_reset` undefined), outside Phase 4;

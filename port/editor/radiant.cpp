@@ -129,7 +129,7 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
     return {};
 }
 
-string stage(const Project& p, int index, Project& out, std::vector<int>& from) {
+string stage(const Project& p, int index, Project& out, std::vector<int>& from, bool play) {
     if (index < 0 || size_t(index) >= p.chapters.size()) return "Choose a chapter.";
     const auto& c = p.chapters[size_t(index)];
     from.clear();
@@ -155,6 +155,21 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from) 
         auto here = [&](auto& u) { return u.side == "player" && u.character == who; };
         return std::any_of(c.units.begin(), c.units.end(), here) || std::any_of(map.units.begin(), map.units.end(), here);
     };
+    const string needs = " needs a record of the disc to copy. Choose it in Database.";
+    // Adds a character with its class.
+    auto cast = [&](const string& id, const string& user) -> string {
+        const int person = find_id(p.characters, id);
+        if (person < 0) return user + " needs a character.";
+        const auto& who = p.characters[size_t(person)];
+        const int job = find_id(p.classes, who.class_id);
+        if (job < 0) return who.name + " needs a class.";
+        const auto& role = p.classes[size_t(job)];
+        if (who.base.empty()) return who.name + needs;
+        if (role.base.empty()) return role.name + needs;
+        if (find_id(out.characters, who.id) < 0) out.characters.push_back(who);
+        if (find_id(out.classes, role.id) < 0) out.classes.push_back(role);
+        return {};
+    };
     for (size_t i = 0; i < c.units.size(); ++i) {
         auto u = c.units[i];
         if (u.deploy == "forced" || u.deploy == "free") {
@@ -167,29 +182,37 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from) 
             }
             if (u.character.empty()) continue; // nobody is left for this place
         }
-        u.deploy.clear();
-        const int person = find_id(p.characters, u.character);
-        if (person < 0) return u.id + " needs a character.";
-        const auto& who = p.characters[size_t(person)];
-        const int job = find_id(p.classes, who.class_id);
-        if (job < 0) return who.name + " needs a class.";
-        const auto& role = p.classes[size_t(job)];
-        for (auto* named : {static_cast<const Record*>(&who), static_cast<const Record*>(&role)})
-            if ((named == &who ? who.base : role.base).empty())
-                return named->name + " needs a record of the disc to copy. Choose it in Database.";
-        if (find_id(out.characters, who.id) < 0) out.characters.push_back(who);
-        if (find_id(out.classes, role.id) < 0) out.classes.push_back(role);
+        u.deploy = play && u.side == "player" ? "join" : "";
+        if (auto why = cast(u.character, u.id); !why.empty()) return why;
         for (auto& id : u.items) {
             const int item = find_id(p.items, id);
             if (item < 0 || p.items[size_t(item)].base.empty())
-                return (item < 0 ? id : p.items[size_t(item)].name) + " needs a record of the disc to copy. Choose it in Database.";
+                return (item < 0 ? id : p.items[size_t(item)].name) + needs;
             if (find_id(out.items, id) < 0) out.items.push_back(p.items[size_t(item)]);
         }
         if (map.lose_if_lost.empty() && u.side == "player") map.lose_if_lost = u.id;
+        if (play && u.side == "player") out.army.push_back(u.character);
         map.units.push_back(std::move(u));
         from.push_back(int(i));
     }
     if (map.lose_if_lost.empty()) return "Place a player unit that joins or must stand here.";
+    if (play) {
+        out.id = p.id;
+        out.name = p.name;
+        out.revision = p.revision;
+        out.format = 2;
+        map.id = c.id;
+        map.name = c.name;
+        map.lose_if_lost = c.lose_if_lost;
+        for (auto e : c.events) {
+            auto sets = [&](auto& before) { return std::find(before.sets.begin(), before.sets.end(), e.flag) != before.sets.end(); };
+            if (!e.flag.empty() && std::none_of(p.chapters.begin(), p.chapters.begin() + index, sets)) continue;
+            e.flag.clear();
+            if (auto why = cast(e.speaker, "A line of the dialogue"); !why.empty()) return why;
+            map.events.push_back(std::move(e));
+        }
+        return {};
+    }
     // The scene draws the goal itself. A flag on the map needs a kind that format 1 has.
     if (!map.reach) map.reach = Reach{map.lose_if_lost, map.units.front().position};
     map.reach->unit = map.lose_if_lost;

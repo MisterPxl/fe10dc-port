@@ -516,7 +516,7 @@ static int run() {
     tap(undo_button);
     CHECK(encode(land) == unpainted && painted() == once);
     tap(undo_button);
-    // Format 2: the army, free places, flags and disc records. Scene and Layout show a chapter, F5 does not play it.
+    // Format 2: the army, free places, flags and disc records. Scene and Layout show a chapter, F5 plays it.
     Capture story;
     Studio saga(".",story);
     auto turn = [&] { NewFrame(); saga.draw(); Render(); };
@@ -534,9 +534,12 @@ static int run() {
     CHECK(tale.army() && !tale.dirty() && story.state == Preview::Live && story.editing && story.chapter == 0);
     const auto whole = encode(q);
     auto back = [&] { hit(908,32); return encode(q) == whole && !tale.dirty(); };
-    type(ImGuiKey_F5); // a message says why not
-    CHECK(!saga.playing() && !story.playing);
+    type(ImGuiKey_F5);
+    turn();
+    CHECK(saga.playing() && story.playing && story.chapter == 0);
     type(ImGuiKey_Escape);
+    turn();
+    CHECK(!saga.playing() && !story.playing && story.editing);
     auto open_chapter = [&](float y) { hit(102,y); hit(780,104); }; // in Layout
     open_chapter(213); // The beacon
     CHECK(story.editing && story.chapter == 1);

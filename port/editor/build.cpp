@@ -75,7 +75,7 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
 struct Line { string label, flag; };
 using Cues = std::map<string, std::vector<Line>>;
 
-Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) {
+Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) { // next: 0 for none
     Script s;
     const string hero = pid(unit(c, c.lose_if_lost).character);
     const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
@@ -148,14 +148,16 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
 
     // As the disc's chapters end. The game adds one to the number of BMSetChapter.
     speak("victory");
-    for (auto& flag : c.sets) s.call("set", flag_name(flag));
-    if (seize) hero_skill("UnitClrSkill");
-    s.call("FadeOut", 500);
-    s.call("WaitM", 500);
-    s.call("AllUnitEscape");
-    s.call("UnitResetStatusWholeForce", 5);
-    s.call("MapFree");
-    s.call("BMSetChapter", next - 1);
+    if (next) {
+        for (auto& flag : c.sets) s.call("set", flag_name(flag));
+        if (seize) hero_skill("UnitClrSkill");
+        s.call("FadeOut", 500);
+        s.call("WaitM", 500);
+        s.call("AllUnitEscape");
+        s.call("UnitResetStatusWholeForce", 5);
+        s.call("MapFree");
+        s.call("BMSetChapter", next - 1);
+    }
     s.finish("", FlagSet, {uint16_t(s.text("gf_complete"))});
     return s.assemble(slot.script + ".cmb");
 }
@@ -259,7 +261,7 @@ Bytes message_file(const Messages& texts) {
 }
 } // namespace
 
-string build(const Project& p, const Disc& disc, Built& out) {
+string build(const Project& p, const Disc& disc, Built& out, int alone) {
     if (p.format != 2) return "Only a format 2 campaign can be built.";
     if (auto issues = fe10_limits(p); !issues.empty()) return issues.front();
     Built result;
@@ -299,7 +301,7 @@ string build(const Project& p, const Disc& disc, Built& out) {
         const auto& slot = slots[n];
         const string where = "Chapter " + c.id + ": ";
         auto called = [&](const string& id) { return p.characters[size_t(find_id(p.characters, unit(c, id).character))].name; };
-        const string title = "MCT" + slot.script.substr(1), number = "Ch." + std::to_string(n + 1);
+        const string title = "MCT" + slot.script.substr(1), number = "Ch." + std::to_string(alone ? size_t(alone) : n + 1);
         name(title, number + "-" + c.name, 32);
         common[title + "_0"] = ""; // "Part I" on the disc, too short a field for the campaign's name
         name(title + "_1", number, 8);
@@ -332,7 +334,7 @@ string build(const Project& p, const Disc& disc, Built& out) {
         result.files["Mess/e_" + file_name(slot.script) + ".m"] = message_file(dialogue);
         const bool last = n + 1 == p.chapters.size();
         auto& script = result.files["Scripts/" + slot.script + ".cmb"] =
-            chapter_script(c, slot, cues, last ? ending_slot : int(n) + 2);
+            chapter_script(c, slot, cues, alone ? 0 : last ? ending_slot : int(n) + 2);
         if (script.empty()) return where + "too much dialogue for one chapter.";
     }
     if (!problem.empty()) return problem;

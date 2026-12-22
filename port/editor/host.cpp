@@ -1,8 +1,11 @@
 // Runs in the game process on the game thread. The desktop editor cannot
 // touch the VM, objects, saves or GPU resources of the user's normal session.
 #include "host.hpp"
+#include "build.hpp"
+#include "campaign_host.hpp"
 #include "channel.hpp"
-#include "radiant.hpp"
+#include "document.hpp"
+#include "script.hpp"
 #include "fe10/endian.h"
 #include "fe10/input.h"
 #include "fe10/prelaunch.hpp"
@@ -60,6 +63,7 @@ const Fe10GameService* game;
 const Fe10MapService* map;
 int slots[32];
 bool editing = false; // edit mode: the opening never ends
+bool story = false;   // a chapter of a format 2 campaign, played from the files that its package would give
 bool deployed = false;
 int started = -1;
 int complete = 0; // the first frame whose picture shows everything again
@@ -185,7 +189,12 @@ bool deploy(bool late) {
     for (size_t i = 0; i < script.units.size(); ++i) {
         const auto& d = script.units[i];
         if (!slots[i]) continue;
-        equip(d, slots[i]);
+        if (story) { // its records hold its values
+            int stats[FE10_UNIT_STAT_COUNT]{};
+            if (units->stats(slots[i], stats) != FE10_OK || stats[FE10_UNIT_STAT_HP_MAX] != d.hp || stats[FE10_UNIT_STAT_MOV] != d.move)
+                fail(d.id + ": the game has " + std::to_string(stats[FE10_UNIT_STAT_HP_MAX]) + " HP and " +
+                     std::to_string(stats[FE10_UNIT_STAT_MOV]) + " movement.");
+        } else equip(d, slots[i]);
         if (d.guest) join_side(d, slots[i]);
         std::fprintf(stderr, "fe10-editor: %s slot=%d tile=%d,%d hp=%d mov=%d\n", d.id.c_str(),
                      slots[i], d.tile.x, d.tile.y, d.hp, d.move);
@@ -448,6 +457,34 @@ void capture(int number, const Fe10GameState& state) {
         read_camera(seen);
     }
 }
+// The files of a format 1 chapter, or of any chapter in edit mode.
+Files show(const campaign::Project& source) {
+    if (auto reason = plan(source, 0, script, editing); !reason.empty()) fail(reason);
+    auto files = compile(script, editing);
+    table(files, "Mess/e_common.m", script.common, false);
+    table(files, "Mess/e_c0101.m", script.dialogue, true);
+    files["zmap/" + script.map + "/map.cmp"] = rebuild(script);
+    return files;
+}
+
+// The files of a format 2 chapter, as in a package. The game places its units itself.
+Files tell(const campaign::Project& source) {
+    const auto& c = source.chapters[0];
+    if (auto reason = lay(source, c, script); !reason.empty()) fail(reason);
+    Built built;
+    const Disc disc = [](const string& path, Bytes& out) { return vfs::read_original(path, out); };
+    if (auto reason = build(source, disc, built, int(mailbox->chapter)); !reason.empty()) fail(reason);
+    for (auto& u : c.units) {
+        if (script.units.size() == std::size(slots)) break; // the editor follows these
+        const auto& who = source.characters[size_t(find_id(source.characters, u.character))];
+        const auto& role = source.classes[size_t(find_id(source.classes, who.class_id))];
+        const Tile origin = c.radiant->origin;
+        script.units.push_back({u.id, pid(who.id), jid(role.id), {origin.x + u.position.x, origin.y + u.position.y},
+                                u.side == "player", who.hp, role.move, {}, {}});
+    }
+    campaign::host::share_effects(built.effects);
+    return std::move(built.files);
+}
 } // namespace
 
 void mount(const char* files) {
@@ -474,11 +511,8 @@ void mount(const char* files) {
     if (source->chapters.size() != 1 || !source->overlays.empty() || !source->modules.empty())
         fail("The editor expects a single chapter and no external resources.");
     editing = mailbox->edit != 0;
-    if (auto reason = plan(*source, 0, script, editing); !reason.empty()) fail(reason);
-    auto overlay = compile(script, editing);
-    table(overlay, "Mess/e_common.m", script.common, false);
-    table(overlay, "Mess/e_c0101.m", script.dialogue, true);
-    overlay["zmap/" + script.map + "/map.cmp"] = rebuild(script);
+    story = source->format == 2;
+    auto overlay = story ? tell(*source) : show(*source);
     for (auto& f : overlay)
         if (!vfs::add_buffer(f.first, std::move(f.second))) fail("Cannot mount " + f.first);
     // Session mods are disabled. Register only the native service providers.
@@ -498,13 +532,14 @@ bool active() { return mailbox != nullptr; }
 bool booting() { return active() && started < 0; }
 
 void event_end(const void* header, int result) {
-    if (!mailbox || !deployed || (result != 1 && result != 2)) return;
+    if (!mailbox || !deployed || editing || mailbox->outcome.load()) return;
     Fe10EventInfo info{};
-    if (fe10_fe_event_info(header, &info) && info.kind == 7 && info.index == 2 &&
-        std::strcmp(info.script, "C0101.cmb") == 0) {
-        std::fprintf(stderr, "fe10-editor: after_action result=%d\n", result);
-        mailbox->outcome.store(result);
-    }
+    if (!fe10_fe_event_info(header, &info) || std::strcmp(info.script, "C0101.cmb") != 0) return;
+    if (story) result = info.kind == FlagSet ? 1 : info.kind == UnitDefeat ? 2 : 0; // see chapter_script() in build.cpp
+    else if (info.kind != AfterAction || info.index != 2) return;
+    if (result != 1 && result != 2) return;
+    std::fprintf(stderr, "fe10-editor: result=%d\n", result);
+    mailbox->outcome.store(result);
 }
 
 void frame(int number, bool drawn) {
@@ -530,7 +565,7 @@ void frame(int number, bool drawn) {
     }
     if (!deployed) {
         deployed = deploy(editing && number - started > 300);
-        if (deployed) forget_drawing(number); // units that change side get another model
+        if (deployed && editing) forget_drawing(number); // units that change side get another model
         if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&

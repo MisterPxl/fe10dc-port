@@ -17,8 +17,9 @@ struct Built {
     std::vector<std::pair<string, string>> effects;
 };
 
-// Returns an error for the designer, or nothing. `out` is unchanged on failure.
-string build(const Project& project, const Disc& disc, Built& out);
+// Returns an error for the designer, or nothing. `out` is unchanged on failure. `alone` is for a project of one
+// chapter, tried from the editor: its number on screen. The script then stops at the victory, on the map.
+string build(const Project& project, const Disc& disc, Built& out, int alone = 0);
 
 // FE10Data.cms, uncompressed: one more record per character, class and item at the end of their
 // tables, and one chapter record per chapter. records.cpp

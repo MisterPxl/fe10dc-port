@@ -171,18 +171,22 @@ void mount() {
     const size_t built = session->built.files.size();
     for (auto& [path, bytes] : session->built.files) add(path, std::move(bytes));
     session->built.files.clear();
+    share_effects(session->built.effects);
+    std::fprintf(stderr, "fe10: campaign: %zu built files and %zu overlays mounted\n", built,
+                 session->package.project.overlays.size());
+}
+
+void share_effects(const std::vector<std::pair<string, string>>& items) {
     auto keep = [](const string& item) -> const char* {
         const string name = item + "_UFX";
         auto* text = static_cast<char*>(fe10_alloc(name.size() + 1, 4));
         if (text) std::memcpy(text, name.c_str(), name.size() + 1);
         return text;
     };
-    for (const auto& [item, base] : session->built.effects) {
+    for (const auto& [item, base] : items) {
         const Effect effect{keep(item), keep(base)};
         if (effect.name && effect.base) effects.push_back(effect);
     }
-    std::fprintf(stderr, "fe10: campaign: %zu built files and %zu overlays mounted\n", built,
-                 session->package.project.overlays.size());
 }
 
 // The game registers the effects of its own items after the title, and again later. Follow it.
