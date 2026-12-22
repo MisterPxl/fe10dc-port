@@ -370,6 +370,24 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Outlines behind the models, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Asked by the user: the part of an outline that passes behind what the game drew is now drawn at a quarter of its opacity.
+In edit mode the host copies the depth of the picture (`GXCopyTex`, Z24X8, 608 x 448) and sends it with the frame (protocol
+`0x52440007`). `rd::hidden` compares a world point with it, 0.1 tile of margin, and `Studio::point_at` cuts each line where
+that changes. Where the GPU cannot read the depth back (MSAA), lines are drawn whole as before.
+
+- `fe10_editor_engine_tests --pick` checks it on the flat ground, the hill, its cliff and the ford: the ground is not
+  hidden, a point 0.4 above it is not either, a point 0.4 below it is. `fe10_editor_tests` does it without a disc.
+- **Seen in the editor window:** a house selected, with its front and top edges plain and the footprint behind its walls faint.
+- `--ford`, `--edit`, `--units`, `--props`, `--reload`, `--camera`, the borrowed-scene test and `ctest` pass. `--rd-smoke`
+  takes 5.2 s for 180 pictures, against 4.8 s before.
+
+**By hand** (the user, same day, macOS): the pointer tools and the scenery in **Scene** "go very well". The steps of the pass
+condition of M4.2e (undo, save, reopen, **F5**, grid) were not reported one by one.
+
+Not checked: Windows x64 and Rev 1.
+
 ### Grid under the scene (M4.2e step 6), macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 A button of the tool bar, or **G**, shows the grid of **Layout** under the picture (`beside`, `Studio::scene`). It is the

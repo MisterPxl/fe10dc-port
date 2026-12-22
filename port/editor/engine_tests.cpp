@@ -492,6 +492,14 @@ static int run_pick(const fs::path& sample, const fs::path& host, const fs::path
         if (!hit || hit->x != x || hit->y != y) return false;
         for (int i = 0; i < 3; ++i) if (std::fabs(hit->point[i]-p[i]) > 1e-3f) return false;
         height = hit->point[2];
+        // The picture's depth agrees: the ground is not behind itself, something under it is.
+        const float below[3] = {p[0],p[1],p[2]+.4f}, over[3] = {p[0],p[1],p[2]-.4f};
+        const bool drawn = x > 0 && y > 0 && x < 17 && y < 13; // the margin has no ground model
+        if (game.depth.empty() || (drawn && (rd::hidden(f,game.depth,p) || rd::hidden(f,game.depth,over) ||
+                                             !rd::hidden(f,game.depth,below)))) {
+            std::fprintf(stderr,"The depth of tile %d,%d does not match.\n",x,y);
+            return false;
+        }
         return true;
     };
     float height = 0;

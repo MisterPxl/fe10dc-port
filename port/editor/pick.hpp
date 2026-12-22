@@ -26,6 +26,9 @@ Box stand(const Frame& frame, int x, int y, int across, int down, float height, 
 std::optional<Hit> pick_level(const Frame& frame, float u, float v, float z);
 // A world point in the picture. False behind the camera.
 bool on_picture(const Frame& frame, const float point[3], float& u, float& v);
+// True when the game drew something nearer than this world point there. `depth` is the picture's, see
+// Preview::depth; without it nothing is hidden.
+bool hidden(const Frame& frame, const std::vector<uint32_t>& depth, const float point[3]);
 // Corner `corner` of tile (x, y) in world units: (x + corner % 2, y + corner / 2, its height).
 void corner_point(const Frame& frame, int x, int y, int corner, float out[3]);
 } // namespace fe10::editor::rd

@@ -292,6 +292,16 @@ static int check_picking() {
     CHECK(rd::on_picture(*f, under, u, v));
     const auto ground = rd::pick(*f, u, v, {buried});
     CHECK(ground && ground->box == -1);
+    // The depth of a picture where something level stands at `top`, everywhere: only what is behind it is hidden.
+    float looked[3];
+    for (int r = 0; r < 3; ++r) looked[r] = f->view[r][0]*top[0] + f->view[r][1]*top[1] + f->view[r][2]*top[2] + f->view[r][3];
+    const float kept = 1 + (f->projection[2][2]*looked[2] + f->projection[2][3])/-looked[2];
+    std::vector<uint32_t> depth(size_t(rd::depth_width)*rd::depth_height, uint32_t(double(kept)*0xffffff));
+    CHECK(!rd::hidden(*f, depth, top) && rd::hidden(*f, depth, under) && !rd::hidden(*f, {}, under));
+    const float nearer[3] = {top[0], top[1], top[2] - .5f};
+    CHECK(!rd::hidden(*f, depth, nearer));
+    std::fill(depth.begin(), depth.end(), 0xffffffu); // nothing drawn there
+    CHECK(!rd::hidden(*f, depth, under));
     return 0;
 }
 

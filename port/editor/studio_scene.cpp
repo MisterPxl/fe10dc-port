@@ -201,11 +201,44 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
 
     auto* d = GetWindowDrawList();
     d->PushClipRect(origin,origin+size,true);
-    auto mark = [&](Tile tile, Color edge, Color fill = 0, float thickness = 1.5f) {
+    // A line of the scene, fainter where the game drew something in front of it.
+    auto line = [&](const float (&a)[3], const float (&b)[3], Color color, float thickness) {
+        auto along = [&](float t, float (&p)[3], ImVec2& to) {
+            for (int k = 0; k < 3; ++k) p[k] = a[k]+(b[k]-a[k])*t;
+            float u, v;
+            if (!rd::on_picture(f,p,u,v)) return false;
+            to = origin+ImVec2(u*size.x,v*size.y);
+            return true;
+        };
+        const Color faint_color = (color & ~IM_COL32_A_MASK) | Color((color >> IM_COL32_A_SHIFT)/4) << IM_COL32_A_SHIFT;
+        float p[3];
+        ImVec2 start, end;
+        if (!along(0,p,start) || !along(1,p,end)) return;
+        const int steps = preview.depth.empty() ? 1 : std::clamp(int(std::hypot(end.x-start.x,end.y-start.y)/4),1,256);
+        bool behind = false;
+        for (int i = 0; i < steps; ++i) {
+            ImVec2 at;
+            if (!along((i+.5f)/steps,p,at)) return;
+            const bool now = rd::hidden(f,preview.depth,p);
+            if (i && now != behind) { // draw the run that ends here
+                if (!along(float(i)/steps,p,at)) return;
+                d->AddLine(start,at,behind ? faint_color : color,thickness);
+                start = at;
+            }
+            behind = now;
+        }
+        d->AddLine(start,end,behind ? faint_color : color,thickness);
+    };
+    // Sides of a tile, as bits: north, west, east, south.
+    auto mark = [&](Tile tile, Color edge, Color fill = 0, float thickness = 1.5f, int sides = 15) {
         ImVec2 q[4];
         if (!quad(tile,q)) return;
         if (fill) d->AddQuadFilled(q[0],q[1],q[3],q[2],fill);
-        d->AddQuad(q[0],q[1],q[3],q[2],edge,thickness);
+        float p[4][3];
+        for (int i = 0; i < 4; ++i) rd::corner_point(f,margin.x+tile.x,margin.y+tile.y,i,p[i]);
+        constexpr int ends[4][2] = {{0,1},{0,2},{1,3},{2,3}};
+        for (int i = 0; i < 4; ++i)
+            if (sides >> i & 1) line(p[ends[i][0]],p[ends[i][1]],edge,thickness);
     };
     auto unit_ghost = [&](Tile tile, const string& who) {
         ImVec2 q[4];
@@ -214,7 +247,8 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
     auto piece_marks = [&](const Prop& p, Color edge, Color fill) {
         const Tile across = footprint(p);
         for (int y = 0; y < across.y; ++y)
-            for (int x = 0; x < across.x; ++x) mark({p.position.x+x,p.position.y+y},edge,fill);
+            for (int x = 0; x < across.x; ++x) // each line once, or two faint ones would add up
+                mark({p.position.x+x,p.position.y+y},edge,fill,1.5f,3|(x == across.x-1 ? 4 : 0)|(y == across.y-1 ? 8 : 0));
     };
     if (c.reach) {
         mark(c.reach->target,gold,rgb(0xffcc37,60));
@@ -248,11 +282,12 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
     }
     // Frames around the selected model and the one under the pointer.
     auto frame_box = [&](const rd::Box& box, Color color) {
-        ImVec2 q[8];
-        if (!corners_of(box,q)) return;
+        float p[8][3];
+        for (int i = 0; i < 8; ++i)
+            for (int k = 0; k < 3; ++k) p[i][k] = (i >> k & 1 ? box.high : box.low)[k];
         for (int i = 0; i < 8; ++i)
             for (int bit : {1,2,4})
-                if (!(i&bit)) d->AddLine(q[i],q[i|bit],color,1.5f);
+                if (!(i&bit)) line(p[i],p[i|bit],color,1.5f);
     };
     for (int i = 0; i < int(boxes.size()); ++i) {
         const auto& what = standing[i];

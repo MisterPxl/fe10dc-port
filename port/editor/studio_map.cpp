@@ -23,7 +23,7 @@ void Studio::map_keys() {
         selected = cursor;
     } else {
         edit_tile(c,cursor,true);
-        dragged = -1;
+        dragged = held_prop = -1;
         stroke = {-1,-1};
         doc.end_group();
     }

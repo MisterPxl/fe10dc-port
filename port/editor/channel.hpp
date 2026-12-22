@@ -7,8 +7,9 @@
 
 namespace fe10::editor::rd {
 static_assert(std::atomic<uint32_t>::is_always_lock_free);
-constexpr uint32_t protocol = 0x52440006;
+constexpr uint32_t protocol = 0x52440007;
 constexpr uint32_t max_width = 1280, max_height = 800;
+constexpr uint32_t depth_width = 608, depth_height = 448; // the game's frame buffer, drawn over the whole picture
 enum Button : uint32_t {
     Down = 0x1, Up = 0x2, Right = 0x4, Left = 0x8, Plus = 0x10,
     Confirm = 0x100, Cancel = 0x200, Minus = 0x1000, A = 0x800, B = 0x400
@@ -34,6 +35,7 @@ struct Frame {
     // projection * view * p; `viewport` (x, y, width, height) is in the game's frame buffer pixels.
     Camera camera;
     float view[3][4], projection[4][4], viewport[4];
+    uint32_t has_depth; // the mailbox holds the depth of this picture (edit mode, when the GPU can read it back)
 };
 struct Mailbox {
     uint32_t version = protocol;
@@ -54,6 +56,7 @@ struct Mailbox {
     char problem[320]{};
     Frame frame{};
     uint8_t rgba[max_width * max_height * 4];
+    uint32_t depth[depth_width * depth_height]; // 24 bits, 0 at the near plane
 };
 
 class Channel {

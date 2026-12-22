@@ -51,6 +51,26 @@ bool on_picture(const Frame& f, const float p[3], float& u, float& v) {
     return true;
 }
 
+bool hidden(const Frame& f, const std::vector<uint32_t>& depth, const float p[3]) {
+    float u, v;
+    if (depth.size() != size_t(depth_width)*depth_height || !on_picture(f, p, u, v) || u < 0 || u >= 1 || v < 0 || v >= 1)
+        return false;
+    // The farthest of the pixels around: a line on a slanted ground or along a wall is not behind it.
+    const int x = int(u*depth_width), y = int(v*depth_height);
+    uint32_t farthest = 0;
+    for (int j = std::max(y - 1, 0); j <= std::min(y + 1, int(depth_height) - 1); ++j)
+        for (int i = std::max(x - 1, 0); i <= std::min(x + 1, int(depth_width) - 1); ++i)
+            farthest = std::max(farthest, depth[size_t(j)*depth_width + size_t(i)]);
+    // GX keeps 1 + clip z / clip w. The camera looks towards -z.
+    const float kept = float(double(farthest)/0xffffff), a = f.projection[2][2], b = f.projection[2][3];
+    const bool perspective = f.projection[3][2] != 0;
+    const float under = perspective ? 1 - kept - a : a;
+    if (std::fabs(under) < 1e-9f) return false;
+    const float surface = perspective ? -b/under : -(kept - 1 - b)/under;
+    const float mine = -(f.view[2][0]*p[0] + f.view[2][1]*p[1] + f.view[2][2]*p[2] + f.view[2][3]);
+    return mine > surface + .1f;
+}
+
 namespace {
 // The pointer is the line where clip x = ndc x * w and clip y = ndc y * w: two planes in world space.
 // It starts at the camera and looks away from it, for a perspective or an orthographic projection.

@@ -21,6 +21,7 @@ struct Preview {
     enum State { Idle, Booting, Live, Victory, Defeat, Error };
     State state = Idle;
     rd::Frame frame{};
+    std::vector<uint32_t> depth; // of that picture, or empty
     uint64_t image = 0;
     unsigned boot = 0;
     string error, disc;

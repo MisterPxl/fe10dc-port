@@ -292,6 +292,8 @@ void Session::update(const Upload& upload) {
     if (!frame.width || !frame.height || frame.width > rd::max_width || frame.height > rd::max_height)
         return fail("Bad image size returned by fe10_host.");
     image = upload(frame, box->rgba);
+    if (frame.has_depth) depth.assign(std::begin(box->depth), std::end(box->depth));
+    else depth.clear();
     box->ready.store(0, std::memory_order_release);
     if (!image) return fail("Cannot display the RD image on this graphics device.");
     state = Live;

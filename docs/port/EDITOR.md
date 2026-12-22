@@ -51,7 +51,7 @@ cmake --build build/ci-gfx --target fe10_host fe10_editor
    on their model; **Paint**, **Height** and **Goal** act on the ground. With **Select**,
    clicking a piece of scenery changes to the **Scenery** tool. Right-click without
    dragging picks up a terrain, a height or a piece. A selected piece has a handle above
-   it that turns it a quarter. A change to terrain, heights, scenery, units or goal
+   it that turns it a quarter. Outlines are fainter where they pass behind a model or a hill. A change to terrain, heights, scenery, units or goal
    shows in about 50 ms. Placing or removing a unit, or giving it another character or
    items, happens in the running scene too. Editing a character, class or item definition,
    or the map size, starts a new session, which keeps your view. Use undo to return to the

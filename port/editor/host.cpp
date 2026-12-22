@@ -9,6 +9,7 @@
 #include "fe10/svc_fe.h"
 #include "fe10/vfs.hpp"
 
+#include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 #include <algorithm>
 #include <chrono>
@@ -336,6 +337,28 @@ void aim() {
     std::memcpy(c + cam::wanted, wanted.target, sizeof wanted.target);
 }
 
+// The depth of the picture being captured, copied as the console would: 4 x 4 tiles, each one 16 pairs of
+// (unused, bits 16-23), then 16 pairs of (bits 8-15, bits 0-7).
+constexpr size_t depth_bytes = size_t(depth_width) * depth_height * 4;
+alignas(32) uint8_t depth_copy[depth_bytes];
+
+bool copy_depth(AuroraReadbackStream stream, uint64_t key) {
+    GXSetTexCopySrc(0, 0, depth_width, depth_height);
+    GXSetTexCopyDst(depth_width, depth_height, GX_TF_Z24X8, GX_FALSE);
+    GXCopyTex(depth_copy, GX_FALSE);
+    const AuroraReadbackCopySrc source{key, depth_copy};
+    return AuroraReadbackCaptureCopies(stream, &source, 1);
+}
+
+void untile_depth(uint32_t* out) {
+    const uint8_t* tile = depth_copy;
+    for (uint32_t top = 0; top < depth_height; top += 4)
+        for (uint32_t left = 0; left < depth_width; left += 4, tile += 64)
+            for (uint32_t i = 0; i < 16; ++i)
+                out[(top + i/4)*depth_width + left + i%4] =
+                    uint32_t(tile[2*i + 1]) << 16 | uint32_t(tile[32 + 2*i]) << 8 | tile[33 + 2*i];
+}
+
 int cursor(int offset) {
     float x;
     std::memcpy(&x, lbl_803CAB38 + offset, sizeof x);
@@ -344,6 +367,8 @@ int cursor(int offset) {
 
 void capture(int number, const Fe10GameState& state) {
     static AuroraReadbackStream stream = AuroraReadbackCreateStream();
+    static AuroraReadbackStream depths = editing ? AuroraReadbackCreateStream() : 0;
+    static bool with_depth = false;
     static u32 w, h; // Aurora's u32 is unsigned long on the Windows target.
     static uint32_t pending = 0;
     static Frame seen{}; // the camera of the pending picture
@@ -352,12 +377,16 @@ void capture(int number, const Fe10GameState& state) {
         // Aurora reports the active picture (e.g. 1280 x 733), which
         // can be smaller than the headless surface. It requires exact bytes.
         AuroraReadbackDest dst{pending, mailbox->rgba, w * h * 4, GX_FALSE};
+        AuroraReadbackDest deep{pending, depth_copy, depth_bytes, GX_FALSE};
+        if (with_depth && (!AuroraReadbackGet(depths, &deep, 1) || !deep.found)) return;
         if (!AuroraReadbackGet(stream, &dst, 1) || !dst.found) return;
+        if (with_depth) untile_depth(mailbox->depth);
         // The EFB's alpha channel is game state. Console scanout and the
         // port's screenshots use RGB only. ImGui expects opaque content.
         for (size_t i = 3; i < dst.size; i += 4) mailbox->rgba[i] = 255;
         auto& frame = mailbox->frame;
         frame = Frame{w, h, pending, state.turn, state.phase, cursor(0x934), cursor(0x938), {}, 0, 0, {}};
+        frame.has_depth = with_depth;
         frame.camera = seen.camera;
         std::memcpy(frame.view, seen.view, sizeof frame.view);
         std::memcpy(frame.projection, seen.projection, sizeof frame.projection);
@@ -389,6 +418,7 @@ void capture(int number, const Fe10GameState& state) {
     if (AuroraReadbackCaptureColor(stream, uint64_t(number), &w, &h)) {
         if (!w || !h || w > max_width || h > max_height) fail("RD returned an unsupported image size.");
         pending = number;
+        with_depth = depths && copy_depth(depths, uint64_t(number));
         read_camera(seen);
     }
 }

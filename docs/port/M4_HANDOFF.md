@@ -54,6 +54,9 @@ later. [Record](EDITOR_PLAN.md#units-of-the-disc-in-the-scene-macos-arm64-rfee01
 the picture. A crash of the editor's own picture upload was fixed the same day.
 [Record](EDITOR_PLAN.md#grid-under-the-scene-m42e-step-6-macos-arm64-rfee01-rev-0-2026-12-22).
 
+**Tried by hand** (the user, 2026-12-22, macOS): the tools in **Scene** go very well. At the user's request outlines are now
+faint behind the models, from the depth of the game's picture. [Record](EDITOR_PLAN.md#outlines-behind-the-models-macos-arm64-rfee01-rev-0-2026-12-22).
+
 ## Next session (from 2026-12-22)
 
 Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` (tools in `build/ui-tools/bin`, not on PATH).
