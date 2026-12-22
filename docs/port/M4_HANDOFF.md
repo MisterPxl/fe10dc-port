@@ -69,7 +69,8 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 Branches were reorganised on 2026-12-21: the launcher work lives on `feature/launcher`, merged into `feature/modding`, then
 into `feature/editor`. That is expected; keep working on `feature/editor`.
 
-1. By hand on macOS: install a ZIP made in the editor from the launcher (it needs `Radiant Dawn.app`, [MAC_APP.md](MAC_APP.md)) and play it. This is also the macOS run that step 3
+1. By hand on macOS: install a ZIP made in the editor from the launcher (it needs `Radiant Dawn.app`, [MAC_APP.md](MAC_APP.md)) and play it to the end,
+   with a save resumed. Installing and starting it work ([record](EDITOR_PLAN.md#package-from-the-editor-and-new-campaign-macos-arm64-rfee01-rev-0-2026-12-22)). This is also the macOS run that step 3
    lacks ([PHASE4_NEXT.md](PHASE4_NEXT.md)).
 2. Open points of the reload, to settle when they matter: a change of map size or slot (refused today), a new goal or script,
    memory over long sessions (400 reloads with units in and out pass).

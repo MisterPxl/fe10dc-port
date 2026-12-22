@@ -400,9 +400,14 @@ one is written. The ID `new-campaign` is refused: two campaigns with one ID take
   and AddressSanitizer on the core and UI tests pass.
 - `--fall` had failed once by luck: the sentry missed and fell to Nell's counterattacks. She has no weapon there now.
 
-The user then tried it in the window, the system's save dialog included, and answered that everything passes.
+The user then tried it in the window and answered that everything passes.
 
-Not checked: the launcher with a ZIP made here, Windows x64 and Rev 1.
+**In the launcher** (same day): `Radiant Dawn.app` from `tools/macos/make_app.sh`, with a profile of its own, was given the new campaign's ZIP
+(`open -a`). It asked, installed it and listed it. **Play** started the game, which made its save file in the campaign's own folder. The normal
+profile did not change. The test stopped there, at the first screens.
+
+Not checked: a ZIP written through the system's save dialog, one dropped with the mouse, a whole game started from the launcher on macOS with
+its save resumed, Windows x64 and Rev 1.
 
 ### F5 for a chapter of format 2, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
