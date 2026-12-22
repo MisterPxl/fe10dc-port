@@ -438,7 +438,8 @@ class Format2Tests(Project):
             ("units/0/ai", "wait", "#/units/0/ai: a player unit has none"),
             ("units/2/ai", "flee", "expected one of advance near wait hold idle"),
             ("units/2/ai", 1, "#/units/2/ai"),
-            ("units/0/turn", 2, "#/units/0/turn: a player unit has none"),
+            ("units/0/turn", 2, "#/defeat/unit: courier arrives later"),
+            ("units/1/turn", 1, "#/units/1/turn: expected an integer in 2..99"),
             ("units/2/turn", 1, "#/units/2/turn: expected an integer in 2..99"),
             ("units/2/turn", 100, "#/units/2/turn: expected an integer in 2..99"),
             ("units/2/turn", "3", "#/units/2/turn"),
@@ -450,6 +451,13 @@ class Format2Tests(Project):
             ("units/0", {"id": "a", "side": "player", "deploy": "forced", "character": "nell", "x": 0, "y": 1},
              "nell has not joined"),
         ])
+        for name, unit in ((MAP, 1), (self.LAST, 1)):  # who joins, and a free place
+            ch = self.read(name)
+            ch["units"][unit]["turn"] = 2
+            self.write(name, ch)
+            self.check(target=True)
+            del ch["units"][unit]["turn"]
+            self.write(name, ch)
         self.invalid(self.LAST, [
             ("units/0", dict(self.read(self.LAST)["units"][0], deploy="join", items=[]), "nell joined in an earlier"),
             ("units/1/character", "ivo", "unknown field character"),
@@ -637,7 +645,7 @@ class Format2Tests(Project):
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
         for turn in (2, 99):
-            obj["units"][2]["turn"] = turn
+            obj["units"][1]["turn"] = obj["units"][2]["turn"] = turn
             self.write(MAP, obj)
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
@@ -653,7 +661,7 @@ class Format2Tests(Project):
             self.write(MAP, wrong)
             self.assertFalse(match(self.root, folder / "v2", MAP))
         shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
-        for path, value in (("units/0/turn", 2), ("units/2/turn", 1), ("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
+        for path, value in (("units/0/turn", 1), ("units/2/turn", 1), ("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
                             ("units/0/side", "enemy"), ("units/0/ai", "wait"), ("units/2/ai", "flee"), ("events/0/if", "Late")):
             with self.subTest(path=path):
                 obj = self.read(MAP)

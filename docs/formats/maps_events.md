@@ -432,13 +432,16 @@ the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010
 - A record of side 1 to 3 with flag 8 makes a new unit, also when its PID is on the map or has died there.
 - `ForceGetCount(1)` counts who is on the map: a rout does not wait for a group that has not come.
 
+For the player the disc does the same: Sothe joins at turn 3 of C0103 with `bmap0103_z01`, flags 0x48. A group whose name contains `_mikata` follows the rules below at any turn
+(`script_checks/members`, macOS ARM64, Rev 0, 2026-12-22) **[V]**.
+
 **Who stands on a player's record [C]** (`fn_8010B964.cpp`, `fn_8010C200`; played in `script_checks/progress/`):
 
 | Flags | Disc use | Effect |
 |---|---|---|
 | 8 | 0x48, 0x1848, 0x184C | **joins**: the unit is made if its PID does not exist yet |
 | 0x800 | 0x1C40, 0x1C44, 0x1848 | **forced**: this unit of the army stands here. `SID_HERO` has the same effect |
-| neither | 0x440 | **a free place**: the first living unit of the army that is not on the map yet takes it, whatever PID the record has |
+| neither | 0x440 | **a free place**: the first living unit of the army that is not on the map yet takes it, but nobody with `SID_HERO`. The PID of the record counts only if that unit has `SID_HERO`: then it comes here, even from another tile **[V]** |
 | 4 | 0x184C, 0x1C44 | marks the leader (unit flag 0x100, `fn_8011E048`) |
 
 A record of a dead unit becomes a free place, even with 8 and 0x800: nobody comes back to life. A unit without a record stays in the

@@ -169,8 +169,11 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         map.places.clear();
     }
     std::vector<const Unit*> army; // in the order they joined
-    for (int i = 0; i < index; ++i)
+    for (int i = 0; i < index; ++i) {
+        const auto first = army.size();
         for (auto& u : p.chapters[size_t(i)].units) if (u.deploy == "join") army.push_back(&u);
+        std::stable_sort(army.begin() + std::ptrdiff_t(first), army.end(), [](auto* a, auto* b) { return a->turn < b->turn; });
+    }
     auto stands = [&](const string& who) {
         auto here = [&](auto& u) { return u.side == "player" && u.character == who; };
         return std::any_of(c.units.begin(), c.units.end(), here) || std::any_of(map.units.begin(), map.units.end(), here);

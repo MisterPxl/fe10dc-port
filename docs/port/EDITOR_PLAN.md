@@ -370,6 +370,32 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Player units that arrive, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Sixth and last part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`turn`](../formats/campaign.md#arrivals) on a player unit that joins, is forced or is a free place. It uses the groups and turn events of
+the other sides. What was settled:
+
+- **The army.** Later chapters count on everybody who joins. So the victory brings the groups with a `join` once more behind the dark screen, before everybody leaves the map: who has not come joins, the others only move, and the
+  dead stay dead.
+- **Who is kept for later.** A free place takes the first member who is not on the map, so it could take somebody who is `forced` at a later turn. The game leaves out units with `SID_HERO`: the script gives it to them at
+  the start and takes it back when they come.
+- **The defeat.** Its unit must be there from the start, so the player always has somebody on the map. The unit of an objective may come later; for a Seize it gets the skill when it comes.
+
+Evidence:
+
+- **In the game:** `tools/port/script_checks/members/check.sh`, 12 checks in the game and 71 lines in all, 50 seconds. Three chapters: four join at turn 2, one beside its taken tile, and one of them dies; the chapter is won at turn 3
+  before two others come at turn 9. In the next one they fill places at turn 3, one of them the place of the dead. A Battle Save made at turn 1 and resumed still brings those of turns 2 and 3, and Seize
+  works for a unit forced at turn 2 and for one that joins at turn 2.
+- **Found by it:** the record of a free place names the first of the army. When that unit has `SID_HERO`, the game brings it instead of a free member. The builder now writes a name that no campaign has.
+- **In the files:** `verify.py` compares the groups of the player, the turn events and who joins at the end. The River Post and the campaign of `arrivals/` give the same files as with the builder of the commit before, so
+  `builder_version` stays.
+- **With F5:** `fe10_editor_engine_tests --arrive` has a player unit that joins at turn 2.
+- **In Campaign Studio:** `fe10_editor_ui` gives a free place a turn and undoes, and cannot give one to the unit of the defeat. Not seen on screen, not tried by hand.
+- The other `check.sh` of the handoff's list, the campaign and editor suites, and all 16 modes of `fe10_editor_engine_tests` pass. Core and format suites pass with AddressSanitizer, and the builder then gives the same files.
+- **Unexplained:** `build/campaign`'s suite failed once, while four games and two other suites ran. The output was not kept. It then passed 31 times in a row, 25 of them with four games running. Its tests stop a tool after
+  10 seconds, so a slow machine is the first suspect, not a finding.
+- Not run: Windows, Rev 1, a chapter won before a `forced` unit comes, a late unit when no tile is free.
+
 ### Doors, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Fifth part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `door`. The builder writes a location event with command 11 and `DoorOpen`, puts the

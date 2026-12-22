@@ -290,7 +290,10 @@ bool Studio::deployment(int index, bool lead, bool locked) {
         wrap(deploy == "join" ? "Brings the items below into the army. Once per character." :
              deploy == "forced" ? "Keeps the items it has. The place is free if it died." :
              "The first living member who is not on the map stands here. It may stay empty. Scene shows who it is if nobody died.",faint);
-        if (deploy == "free") return false;
+        if (deploy == "free") {
+            arrival(doc.current().units[index],false);
+            return false;
+        }
     }
     std::vector<Record> choices;
     for (auto& who : p.characters)
@@ -298,10 +301,10 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     prop("Character");
     auto who = u.character;
     if (combo("character of unit",who,choices)) return change(u.side,who,"");
-    if (!player) {
-        behaviour(doc.current().units[index]);
-        arrival(doc.current().units[index],locked);
-    }
+    if (!player) behaviour(doc.current().units[index]);
+    // The unit of a goal may come later, that of the defeat may not.
+    const auto& c = doc.current();
+    arrival(doc.current().units[index],player ? c.units[index].id == c.lose_if_lost : locked);
     return false;
 }
 
@@ -327,6 +330,7 @@ void Studio::arrival(Unit& unit, bool locked) {
     unit.turn = turn == 1 ? 0 : turn;
     wrap(!unit.turn ? "On the map from the start." :
          "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
+    if (unit.turn && unit.deploy == "join") wrap("If the chapter is won before, it joins the army then.",faint);
 }
 
 bool Studio::add_place() {
@@ -565,10 +569,13 @@ void Studio::chapter_properties() {
     heading("Chapter "+to_string(doc.chapter+1));
     edit("Title",c.name);
     id_button(Id::Chapter,c.id);
-    std::vector<Record> players;
+    std::vector<Record> players, present; // present: from the start
     bool enemies = false;
     for (auto& unit : c.units) {
-        if (unit.side == "player" && !unit.character.empty()) players.push_back({unit.id,unit.id});
+        if (unit.side == "player" && !unit.character.empty()) {
+            players.push_back({unit.id,unit.id});
+            if (!unit.turn) present.push_back(players.back());
+        }
         if (unit.side == "enemy" && !unit.turn) enemies = true;
     }
     section("Objective");
@@ -607,7 +614,7 @@ void Studio::chapter_properties() {
             PopID();
         }
     }
-    reference("Defeat if lost",c.lose_if_lost,players);
+    reference("Defeat if lost",c.lose_if_lost,present);
     if (doc.army()) wrap("The unit of a goal or a defeat must be alive in every version of the story. Whoever could have died before is refused.",faint);
     rule();
     section("Scene of Radiant Dawn");

@@ -230,7 +230,7 @@ A player unit has one more field, `deploy`:
 | `forced` | `character` | A member of the army who must stand here, with the items it has. If it is dead, the place is free. |
 | `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
 
-The character of a `join` or `forced` unit is in `army`. Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and [`turn`](#arrivals), and with characters outside
+The character of a `join` or `forced` unit is in `army`. Each of the three can have a [`turn`](#arrivals). Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and [`turn`](#arrivals), and with characters outside
 the army. A chapter needs at least one `join` or `forced` unit.
 
 ### Victory, defeat and events
@@ -269,7 +269,7 @@ in that test, so do not count on enemy healers yet.
 
 ### Arrivals
 
-`turn`, from 2 to 99, brings an enemy, ally or other unit as that turn starts. Without it the unit is there from the start. A player unit has none.
+`turn`, from 2 to 99, brings a unit as that turn starts. Without it the unit is there from the start.
 
 ```json
 {"id": "patrol", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "near", "turn": 3}
@@ -281,7 +281,20 @@ in that test, so do not count on enemy healers yet.
 - A `rout` does not wait: when the last enemy on the map falls, the chapter is won, whoever was still to come. So it needs an enemy who is there from the start.
 - Units still to come count for the limit of 254.
 
-Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER`.
+A player unit can arrive too, with any `deploy`:
+
+```json
+{"id": "scout", "character": "ivo", "side": "player", "deploy": "join", "x": 0, "y": 2, "items": ["knife"], "turn": 2}
+```
+
+- `join`: if the chapter is won before that turn, the character joins the army at the victory, with its items. The next chapters can count on it.
+- `forced`: the character is kept for that turn. No `free` place of the chapter takes it before. If it is dead, the place is free from that turn.
+- `free`: the first living member who is not on the map and is not kept for later comes at that turn.
+- The unit of the `defeat` cannot have a `turn`: the player always has somebody on the map. The unit of an objective can. As for any other, it must not have been able to
+  die in an earlier chapter.
+
+Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER` for the other sides,
+`tools/port/script_checks/members/check.sh NEW_FOLDER` for the player's.
 
 ### Places
 

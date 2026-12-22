@@ -457,8 +457,9 @@ static int check_army(const fs::path& copy) {
     p.chapters[0].units[1].ai = "hold";
     p.chapters[0].units[1].turn = 4;
     CHECK(validate(p, copy).empty());
-    CHECK(deploy_unit(p, 0, 1, "player").empty()); // and has no behaviour again
-    CHECK(ford.units[1].ai.empty() && !ford.units[1].turn && ford.units[1].deploy == "join" && p.army == Names({"nell", "ivo"}) && validate(p, copy).empty());
+    CHECK(deploy_unit(p, 0, 1, "player").empty()); // and has no behaviour again, but comes at the same turn
+    CHECK(ford.units[1].ai.empty() && ford.units[1].turn == 4 && ford.units[1].deploy == "join" && p.army == Names({"nell", "ivo"}) && validate(p, copy).empty());
+    p.chapters[0].units[1].turn = 0;
     // The free place takes a name, then an enemy, then is free again.
     CHECK(deploy_unit(p, 1, 1, "player").empty());
     CHECK(hill.units[1].character == "ivo" && hill.units[1].deploy == "forced" && validate(p, copy).empty());

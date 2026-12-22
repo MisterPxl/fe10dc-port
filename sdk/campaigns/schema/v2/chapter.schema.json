@@ -4,6 +4,14 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "map", "units", "victory", "defeat", "events"],
+  "definitions": {
+    "arrival": {
+      "description": "Arrives as this turn starts. Without it: there from the start. The unit of the defeat has none.",
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 99
+    }
+  },
   "properties": {
     "name": {"$ref": "../common.schema.json#/definitions/text"},
     "radiant": {
@@ -105,7 +113,8 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
-              "deploy": {"const": "join"}
+              "deploy": {"const": "join"},
+              "turn": {"$ref": "#/definitions/arrival"}
             }
           },
           {
@@ -118,7 +127,8 @@
               "side": {"const": "player"},
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
-              "deploy": {"const": "forced"}
+              "deploy": {"const": "forced"},
+              "turn": {"$ref": "#/definitions/arrival"}
             }
           },
           {
@@ -130,7 +140,8 @@
               "side": {"const": "player"},
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
-              "deploy": {"const": "free"}
+              "deploy": {"const": "free"},
+              "turn": {"$ref": "#/definitions/arrival"}
             }
           },
           {
@@ -148,12 +159,7 @@
                 "description": "What the unit does in its turn. Without it: advance.",
                 "enum": ["advance", "near", "wait", "hold", "idle"]
               },
-              "turn": {
-                "description": "Arrives as this turn starts. Without it: there from the start.",
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 99
-              }
+              "turn": {"$ref": "#/definitions/arrival"}
             }
           }
         ]

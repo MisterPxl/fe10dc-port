@@ -140,7 +140,7 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   **Characters → Member of the army** does it by hand.
 - **Behaviour** of an enemy, ally or other unit, below its character: go for the nearest opponent, go for those nearby, wait for a target, never move, or do nothing.
   The Scene shows nobody acting: play with **F5** to see it.
-- **Turn of arrival** of the same units, below the behaviour: 1 is the start of the chapter. The Scene and the grid show everybody, whatever their turn; the grid's
+- **Turn of arrival** of any unit, a free place too, except the unit of the defeat: 1 is the start of the chapter. Someone who joins at a later turn joins at the victory when the chapter is won before. The Scene and the grid show everybody, whatever their turn; the grid's
   tooltip and the unit list of **F5** say when they come.
 - **Visit.** Select an empty tile, then **Add a visit** at the end of **Details**, in Scene and in Layout: a text, a speaker or no name, and an item or nothing. The grid and the Scene show a blue
   tile with a bubble. The game shows nothing there, so put a house beside it with **Scenery**. A visit does not move: remove it and add it again.

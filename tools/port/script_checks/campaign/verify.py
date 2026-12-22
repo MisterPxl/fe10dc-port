@@ -197,13 +197,17 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     arrivals = {}
     for u in ch['units']:
         if 'turn' in u:
-            arrivals.setdefault(u['turn'], set()).add({'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']])
+            arrivals.setdefault(u['turn'], set()).add({'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']])
     want = {'event[turn %d, %d, 0]' % (t, t): sorted('DisposRank("%s_%s_t%d")' % (place, g, t) for g in gs) for t, gs in arrivals.items()}
     got = {}
     for block in code.split('event[turn ')[1:]:
         body = block.split('\n}', 1)[0]
         got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
     check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want))
+    # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
+    joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join'})]
+    won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]
+    check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
                      for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END')

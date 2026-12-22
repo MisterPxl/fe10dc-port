@@ -181,7 +181,6 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     }
     u.deploy = deploy;
     u.ai.clear();
-    u.turn = 0;
     if (deploy == "free") {
         u.character.clear();
         u.items.clear();

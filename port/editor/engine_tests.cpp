@@ -1223,14 +1223,23 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
         late.turn = 2;
         c.units.push_back(late);
     }
+    auto pia = source->characters[1]; // and a player unit
+    pia.id = "pia";
+    source->characters.push_back(pia);
+    source->army.push_back("pia");
+    auto joins = c.units[1];
+    joins.id = joins.character = "pia";
+    joins.position = {2,0};
+    joins.turn = 2;
+    c.units.push_back(joins);
     CHECK(keep(sample.parent_path() / "river-post-2",*source,base / "late"));
     Desk desk(game,base / "late",out);
     desk.deadline = SDL_GetTicks()+60000;
     const auto& units = game.frame.units;
-    CHECK(desk.live() && units[3].x == 10 && units[4].x == 11); // everybody stands in the scene
+    CHECK(desk.live() && units[3].x == 10 && units[4].x == 11 && units[5].x == 9); // everybody stands in the scene
     desk.picture("closed.ppm");
     CHECK(desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
-    CHECK(units[0].hp == 18 && units[2].x == 8 && units[2].hp == 8 && units[3].hp <= 0 && units[4].hp <= 0);
+    CHECK(units[0].hp == 18 && units[2].x == 8 && units[2].hp == 8 && units[3].hp <= 0 && units[4].hp <= 0 && units[5].hp <= 0);
     auto wait = [&](int down) { // the unit under the cursor stays: Wait is `down` entries under the first
         bool ok = desk.key(ImGuiKey_Enter,64) && desk.key(ImGuiKey_Enter,150);
         for (int i = 0; i < down && ok; ++i) ok = desk.key(ImGuiKey_DownArrow,35);
@@ -1244,12 +1253,13 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     CHECK(desk.key(ImGuiKey_Enter,200)); // the item is shown, and the turn ends
     CHECK(desk.wait_for([&]{ return game.state != Preview::Live || (game.frame.turn == 2 && game.frame.phase == 0); }) && desk.frames(300));
     desk.picture("arrive.ppm");
-    for (int i = 0; i < 5; ++i) std::fprintf(stderr,"%d,%d hp %d\n",units[i].x,units[i].y,units[i].hp);
+    for (int i = 0; i < 6; ++i) std::fprintf(stderr,"%d,%d hp %d\n",units[i].x,units[i].y,units[i].hp);
     CHECK(game.state == Preview::Live && units[0].hp > 0 && units[2].hp <= 0);
     CHECK(units[3].x == 10 && units[3].y == 6 && units[3].hp == 8 && units[4].x == 11 && units[4].y == 6 && units[4].hp == 8);
+    CHECK(units[5].x == 9 && units[5].y == 6 && units[5].hp == 16);
     game.stop();
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The arrivals passed. F5 shows two units that come at turn 2, after one of the same character died, and a visit.");
+    std::puts("The arrivals passed. F5 shows two enemies that come at turn 2, after one of the same character died, a player unit too, and a visit.");
     return 0;
 }
 

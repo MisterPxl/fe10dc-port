@@ -306,28 +306,27 @@ struct Catalog {
     // One unit of format 2. Returns false for a free place, which names nobody.
     bool deployment(Field u, Unit& unit, Ids& placed) const {
         if (!u.value.is_object()) return u.fail("expected an object"), false;
+        if (u.value.find("turn")) {
+            unit.turn = u["turn"].number();
+            if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
+        }
         if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
             u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "turn"});
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
-            if (u.value.find("turn")) {
-                unit.turn = u["turn"].number();
-                if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
-            }
             if (army.count(u["character"].ref(characters, "character")))
                 u["character"].fail("a character of the army can only be a player unit");
             return true;
         }
         if (u.value.find("ai")) u["ai"].fail("a player unit has none");
-        if (u.value.find("turn")) u["turn"].fail("a player unit has none");
-        u.object({"id", "side", "deploy", "x", "y"}, {"character", "items"});
+        u.object({"id", "side", "deploy", "x", "y"}, {"character", "items", "turn"});
         unit.deploy = u["deploy"].choice({"join", "forced", "free"});
         if (unit.deploy == "free") {
-            u.object({"id", "side", "deploy", "x", "y"});
+            u.object({"id", "side", "deploy", "x", "y"}, {"turn"});
             return false;
         }
         const bool joins = unit.deploy == "join";
-        if (joins) u.object({"id", "character", "side", "deploy", "x", "y", "items"});
-        else u.object({"id", "character", "side", "deploy", "x", "y"}); // keeps the items it has
+        if (joins) u.object({"id", "character", "side", "deploy", "x", "y", "items"}, {"turn"});
+        else u.object({"id", "character", "side", "deploy", "x", "y"}, {"turn"}); // keeps the items it has
         const auto who = u["character"].ref(army, "army character");
         if (joins && joined.count(who)) u["deploy"].fail(who + " joined in an earlier chapter, use forced");
         if (!joins && !joined.count(who)) u["deploy"].fail(who + " has not joined in an earlier chapter, use join");
@@ -382,7 +381,7 @@ struct Catalog {
             if (prop.turn > 3) p["turn"].fail("expected an integer in 0..3");
             if (p.value.find("closed")) prop.closed = p["closed"].boolean();
         });
-        Ids units, players, placed;
+        Ids units, players, placed, late; // late: the player units that arrive at a turn
         std::map<std::string, std::string> who; // unit to character
         bool open = false; // a place that any living member of the army may take
         std::set<std::pair<int, int>> occupied;
@@ -395,6 +394,7 @@ struct Catalog {
             if (named) who[unit.id] = unit.character = u["character"].ref(characters, "character");
             unit.side = u["side"].choice({"player", "enemy", "ally", "other"});
             if (unit.side == "player" && named) players.insert(unit.id);
+            if (unit.side == "player" && unit.turn) late.insert(unit.id);
             // A forced unit that died leaves its place free.
             open = open || !named || (unit.deploy == "forced" && mortal.count(unit.character));
             if (unit.side == "enemy" && !unit.turn) enemy = true;
@@ -432,6 +432,8 @@ struct Catalog {
         loss.object({"kind", "unit"});
         loss["kind"].choice({"unit_lost"});
         out.lose_if_lost = needed(loss["unit"]);
+        // So somebody of the player always stands on the map: the game goes on without anybody.
+        if (late.count(out.lose_if_lost)) loss["unit"].fail(out.lose_if_lost + " arrives later, the defeat needs a unit who is there from the start");
         doc["events"].each([&](Field e) {
             e.object({"on", "speaker", "text"}, v2 ? Keys{"if"} : Keys{});
             out.events.push_back({e["on"].choice({"start", "victory", "defeat"}),

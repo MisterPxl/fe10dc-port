@@ -56,9 +56,13 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             if (s.army == 0) flags = u->deploy == "join" ? Join : u->deploy == "forced" ? Forced : Free;
             if (u->id == c.lose_if_lost) flags |= Leader;
             set_be(data, at, serial++ << 16 | flags);
-            // A free place needs a name too. The game does not look at it.
+            // A free place needs a name too. The game looks at it only when that unit has SID_HERO: it would come here.
             const auto& who = p.characters[size_t(find_id(p.characters, u->character.empty() ? p.army.front() : u->character))];
-            refs[at + 4] = pid(who.id);
+            const bool hero = u->character.empty() && std::any_of(c.units.begin(), c.units.end(), [&](auto& other) {
+                return other.character == who.id && ((other.deploy == "forced" && other.turn) ||
+                                                     (u->turn && c.reach && c.reach->kind == "seize" && c.reach->unit == other.id));
+            });
+            refs[at + 4] = hero ? "PID_MICAIAH" : pid(who.id); // no campaign has her: its characters are copies
             refs[at + 8] = jid(who.class_id);
             data[at + 12] = data[at + 14] = uint8_t(u->position.x + origin.x);
             data[at + 13] = data[at + 15] = uint8_t(u->position.y + origin.y);
@@ -112,20 +116,30 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
             if (!line.flag.empty()) s.here(skip);
         }
     };
-    auto hero_skill = [&](const char* change) {
-        s.value("UnitGetByPID", target);
+    auto hero_skill = [&](const char* change, const string& who) {
+        s.value("UnitGetByPID", who);
         s.arg("SID_HERO");
         s.invoke(change, 2);
         s.op(0x20);
     };
+    // Members of the army who come later. A free place takes the first member who is not on the map, but nobody
+    // with SID_HERO: they have it until they come. Whoever has the goal of a Seize keeps it.
+    auto release = [&](int turn) { // 0: everybody
+        for (auto& u : c.units)
+            if (u.deploy == "forced" && u.turn && (!turn || u.turn == turn) && !(seize && pid(u.character) == target))
+                hero_skill("UnitClrSkill", pid(u.character));
+    };
+    // The unit of the Seize joins only when it comes.
+    const int target_joins = seize && unit(c, c.reach->unit).deploy == "join" ? unit(c, c.reach->unit).turn : 0;
 
     for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     s.finish("Startup");
     s.call("BlackOut");
     s.call("MapLoad", slot.map);
+    for (auto& u : c.units) if (u.deploy == "forced" && u.turn) hero_skill("UnitAddSkill", pid(u.character));
     for (auto& side : sides)
         if (turns(c, side).count(0)) s.call("InstantDisposRank", group_name(slot, side, 0));
-    if (seize) hero_skill("UnitAddSkill");
+    if (seize && !unit(c, c.reach->unit).turn) hero_skill("UnitAddSkill", target);
     s.call("UnitFocusByPID_Wait", hero);
     s.call("FadeIn", 100);
     s.call("FadeWait");
@@ -138,6 +152,8 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     for (auto& side : sides) for (int turn : turns(c, side)) if (turn) arrivals.insert(turn);
     for (int turn : arrivals) {
         for (auto& side : sides) if (turns(c, side).count(turn)) s.call("DisposRank", group_name(slot, side, turn));
+        release(turn);
+        if (turn == target_joins) hero_skill("UnitAddSkill", target);
         s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
     }
 
@@ -190,9 +206,15 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     speak("victory");
     if (next) {
         for (auto& flag : c.sets) s.call("set", flag_name(flag));
-        if (seize) hero_skill("UnitClrSkill");
+        if (seize) hero_skill("UnitClrSkill", target);
+        release(0);
         s.call("FadeOut", 500);
         s.call("WaitM", 500);
+        // Whoever has not come yet joins now, behind the dark screen: the next chapters count on them. Those who
+        // came only change tile, and nobody comes back to life.
+        std::set<int> joins;
+        for (auto& u : c.units) if (u.deploy == "join" && u.turn) joins.insert(u.turn);
+        for (int turn : joins) s.call("InstantDisposRank", group_name(slot, sides[0], turn));
         s.call("AllUnitEscape");
         s.call("UnitResetStatusWholeForce", 5);
         s.call("MapFree");

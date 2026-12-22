@@ -696,6 +696,13 @@ static int run() {
     CHECK(encode(q) == whole);
     for (int i = 0; i < 4; ++i) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
+    square(q.chapters[1].units[1].position); // the free place may come later
+    arrive(true);
+    CHECK(q.chapters[1].units[1].turn == 2 && tale.problem.empty() && back());
+    square(q.chapters[1].units[0].position); // the unit of the defeat may not
+    arrive(true);
+    CHECK(encode(q) == whole);
+    square(q.chapters[1].units[3].position);
     pick("allegiance","player");
     CHECK(encode(q) == whole);
     type(ImGuiKey_Escape);

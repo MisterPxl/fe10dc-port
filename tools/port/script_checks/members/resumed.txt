@@ -1,0 +1,53 @@
+# The battle save of chapter 2, turn 1. Nell comes at turn 2 and seizes at turn 3. In chapter 3 Pia comes at turn 2 and seizes.
+wait 2600
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+phase 9 2200
+shot
+phase 9 2200
+shot
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+shot
+pick Seize
+wait 60
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 400
+press 0x2 4 60
+press 0x100 4 90
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 200
+need 1 40 6000
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+phase 9 2200
+shot
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+shot
+pick Seize
+wait 60
+press 0x8 4 60
+press 0x100 4 900
+shot
+press 0x200 4 90
+press 0x100 4 300
+shot
+quit
