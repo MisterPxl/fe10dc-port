@@ -77,7 +77,7 @@ void Studio::steer(ImVec2 size) {
 // The tools on the game's picture. The editor turns the pointer into a tile, does there what the grid
 // does, and draws its marks over the picture. Reads the button of the picture, the last item.
 // `elsewhere`: the grid holds the pointer, so a gesture ends in the view where it began.
-void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere) {
+void Studio::point_at(ImVec2 origin, ImVec2 size, bool elsewhere) {
     const auto& f = preview.frame;
     const auto& c = doc.current();
     if (!c.radiant) return;
@@ -88,8 +88,6 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
     const auto slid = GetMouseDragDelta(ImGuiMouseButton_Right,0);
     const bool sampled = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Right) &&
                          std::hypot(slid.x,slid.y) < io.MouseDragThreshold;
-    const bool picked_up = IsItemDeactivated() && IsMouseReleased(ImGuiMouseButton_Left) &&
-                           std::hypot(GetMouseDragDelta(0,0).x,GetMouseDragDelta(0,0).y) < io.MouseDragThreshold;
     bool let_go = false;
     bool scenery = false;
     const string carried = carried_unit(let_go,scenery);
@@ -163,7 +161,7 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
             const Tile tile{grab->tile.x+now->x-grab->hit.x,grab->tile.y+now->y-grab->hit.y};
             if (inside(c,tile)) {
                 hover_tile = tile;
-                label(readout,"Tile   "+coord(tile),text);
+                pointed = "Tile "+coord(tile);
             }
         }
     } else if (over || scenery || !carried.empty()) {
@@ -196,10 +194,10 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
                     const auto& what = standing[under];
                     const string who = what.unit >= 0 ? unit_name(doc.project,c.units[what.unit])
                                                       : rd::scenery(c.props[what.prop].model)->label;
-                    label(readout,who+"   /   "+coord(tile),text);
+                    pointed = who+"   ·   Tile "+coord(tile);
                 } else {
                     const int tenths = int(std::lround(-hit->point[2]*10));
-                    label(readout,"Tile   "+coord(tile)+"   /   height "+to_string(tenths),text);
+                    pointed = "Tile "+coord(tile)+"   ·   Height "+to_string(tenths);
                 }
             }
         }
@@ -315,7 +313,6 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, ImVec2 readout, bool elsewhere
         icon(Icon::Redo,handle,IM_COL32_WHITE,13);
     }
     d->PopClipRect();
-    if (picked_up && tool == Tool::Select && occupant(c,selected) >= 0 && same(hover_tile,selected)) inspecting = true;
 }
 
 void Studio::game_keys() {
@@ -342,33 +339,23 @@ void Studio::game_keys() {
 
 void Studio::scene() {
     auto& c = doc.current();
-    float width = space();
-    if (!test) toolbar(width);
-    auto top = GetCursorScreenPos();
+    const auto top = GetCursorScreenPos();
+    const float width = space();
     auto* d = GetWindowDrawList();
     const auto& f = preview.frame;
     const bool live = preview.state == Preview::Live;
     const bool failed = preview.state == Preview::Error;
     const bool ended = preview.state == Preview::Victory || preview.state == Preview::Defeat;
-    auto status = failed ? "SETUP" : live ? "LIVE" : ended ? "FINISHED" : "STARTING";
-    auto tint = failed ? gold : live ? mint : muted;
-    d->AddCircleFilled(top+ImVec2(6,15),4,tint);
-    label(top+ImVec2(17,8),status,tint,small);
-    label(top+ImVec2(94,8),"RADIANT DAWN   /   fe10_host",muted,small);
-    if (live && test) label(top+ImVec2(width-116,8),"Cursor   "+coord({f.x,f.y}),text);
-    const ImVec2 head = top;
-    Dummy({width,29});
-    top = GetCursorScreenPos();
-    ImVec2 area{width,std::max(80.f,GetContentRegionAvail().y-88)};
-    float ratio = f.height ? float(f.width)/f.height : 1280.f/733;
+    ImVec2 area{width,std::max(80.f,GetContentRegionAvail().y)};
+    const float ratio = f.height ? float(f.width)/f.height : 1280.f/733;
     // The grid takes the room the picture leaves, or a strip of it. It comes first, so that the picture
     // marks the tile pointed at on the grid in the same frame.
     const bool split = beside && !test;
-    const float strip = split ? std::max(std::min(170.f,area.y*.45f),area.y-8-area.x/ratio) : 0;
+    const float strip = split ? std::max(std::min(170.f,area.y*.45f),area.y-3-area.x/ratio) : 0;
     bool elsewhere = false;
     if (split) {
-        area.y -= strip+8;
-        SetCursorScreenPos(top+ImVec2(0,area.y+8));
+        area.y -= strip+3;
+        SetCursorScreenPos(top+ImVec2(0,area.y+3));
         elsewhere = canvas(strip);
         SetCursorScreenPos(top);
     }
@@ -376,26 +363,29 @@ void Studio::scene() {
     float w = std::min(area.x,area.y*ratio);
     ImVec2 size{w,w/ratio};
     auto origin = top+(area-size)*.5f;
-    d->AddRectFilled(top,top+area,rgb(0x090d14),5);
+    d->AddRectFilled(top,top+area,rgb(0x080808));
     if (preview.image) {
         d->AddImage(ImTextureID(preview.image),origin,origin+size);
         if (live && !test) {
             const auto back = GetCursorScreenPos();
             SetCursorScreenPos(origin);
+            SetNextItemAllowOverlap();
             InvisibleButton("view",size,ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonRight|
                                         ImGuiButtonFlags_MouseButtonMiddle);
-            SetCursorScreenPos(back);
+            note("picture",origin,origin+size);
             steer(size);
-            point_at(origin,size,head+ImVec2(width-190,8),elsewhere);
+            point_at(origin,size,elsewhere);
+            SetCursorScreenPos(back);
             if (const string why = unshown().empty() ? preview.behind : unshown(); !why.empty()) { // the picture is older than the project
-                d->AddRectFilled(origin,origin+ImVec2(size.x,46),rgb(0x060b14,215));
-                icon(Icon::Cross,origin+ImVec2(17,23),gold,15);
-                label(origin+ImVec2(34,5),"The game still shows the last map it could play",gold,bold,size.x-44);
-                label(origin+ImVec2(34,24),why,text,nullptr,size.x-44);
+                const ImVec2 at{top.x+8,top.y+42};
+                d->AddRectFilled(at,at+ImVec2(area.x-16,42),rgb(0x181818,235),4);
+                icon(Icon::Cross,at+ImVec2(16,21),gold,13);
+                label(at+ImVec2(32,5),"The game still shows the last map it could play",gold,bold,area.x-60);
+                label(at+ImVec2(32,22),why,text,nullptr,area.x-60);
             }
         }
         if (ended) {
-            d->AddRectFilled(origin,origin+size,rgb(0x060b14,156));
+            d->AddRectFilled(origin,origin+size,rgb(0x000000,156));
             const bool won = preview.state == Preview::Victory;
             const char* message = !won ? "Defeat" : doc.chapter+1 == int(doc.project.chapters.size())
                 ? "Campaign complete" : "Chapter complete";
@@ -403,65 +393,37 @@ void Studio::scene() {
             label(origin+(size-extent)*.5f,message,won ? gold : red,title);
         }
     } else {
-        auto p = top+ImVec2(26,std::max(8.f,area.y*.5f-54));
-        icon(failed ? Icon::Gear : Icon::Play,p+ImVec2(11,10),tint,22);
-        label(p+ImVec2(32,-2),failed ? "RD setup" : "Starting Radiant Dawn",text,brand,width-70);
+        const float room = std::min(area.x-52,620.f);
+        const auto p = top+ImVec2((area.x-room)*.5f,std::max(48.f,area.y*.5f-54));
+        const auto tint = failed ? gold : muted;
+        icon(failed ? Icon::Gear : Icon::Play,p+ImVec2(11,10),tint,20);
+        label(p+ImVec2(32,1),failed ? "Radiant Dawn needs setting up" : "Starting Radiant Dawn",white,brand,room-32);
         ImVec4 clip{top.x+20,top.y+4,top.x+area.x-20,top.y+area.y-5};
-        if (failed)
-            d->AddText(GetFont(),GetFontSize(),p+ImVec2(0,37),muted,preview.error.c_str(),nullptr,width-52,&clip);
-        else {
-            label(p+ImVec2(0,37),"Loading a private test session from your local game files.",muted,nullptr,width-45);
-            float progress = std::clamp(preview.boot/1200.f,.02f,1.f);
-            d->AddRectFilled(p+ImVec2(0,70),p+ImVec2(width-52,73),border);
-            d->AddRectFilled(p+ImVec2(0,70),p+ImVec2((width-52)*progress,73),tint);
+        if (failed) {
+            const auto words = GetFont()->CalcTextSizeA(GetFontSize(),1e9f,room,preview.error.c_str());
+            d->AddText(GetFont(),GetFontSize(),p+ImVec2(0,32),muted,preview.error.c_str(),nullptr,room,&clip);
+            const auto back = GetCursorScreenPos();
+            SetCursorScreenPos(p+ImVec2(0,44+words.y));
+            if (button("disc","Choose RFEE01 folder",Icon::Folder,0,Look::Primary)) requested = Picker::Disc;
+            SameLine();
+            if (button("retry","Retry",Icon::Redo)) preview.stop();
+            SetCursorScreenPos(back);
+        } else {
+            label(p+ImVec2(0,32),"Loading a private session from your local game files.",muted,nullptr,room);
+            const float progress = std::clamp(preview.boot/1200.f,.02f,1.f);
+            d->AddRectFilled(p+ImVec2(0,60),p+ImVec2(room,63),border);
+            d->AddRectFilled(p+ImVec2(0,60),p+ImVec2(room*progress,63),accent);
         }
     }
     scene_tile = same(hover_tile,on_grid) ? Tile{-1,-1} : hover_tile;
     if (!test) release(c); // also while a new session starts, after a click that needed one
-    Dummy(split ? area+ImVec2(0,strip+8) : area);
-    auto goal = GetCursorScreenPos();
-    string objective = "Rout all enemies";
-    const string goal_verb = !c.reach ? "" : c.reach->kind == "seize" ? "Seize " : c.reach->kind == "arrive" ? "Arrive at " : "Reach ";
-    if (c.reach && c.radiant && preview.image) {
-        Tile target{c.radiant->origin.x+c.reach->target.x, c.radiant->origin.y+c.reach->target.y};
-        objective = goal_verb+"("+coord(target)+")"+(c.reach->kind == "reach" ? " and choose Wait" : "");
-    } else if (c.reach) objective = goal_verb+"the marked tile";
-    icon(Icon::Flag,goal+ImVec2(10,15),gold);
-    label(goal+ImVec2(26,7),objective,text,bold,width-35);
-    Dummy({width,26});
-    caption(test ? "Enter   Confirm     /     X   Cancel     /     R   Restart" :
-            "Right drag turns, middle drag moves, the wheel zooms. The tools work on the ground.",muted);
-}
-
-// The scene's inspector is the grid's: the same tool, the same selection.
-void Studio::scene_controls() {
-    if (preview.state == Preview::Error) {
-        if (button("disc","Choose RFEE01 folder",Icon::File,-1)) requested = Picker::Disc;
-        if (button("retry","Retry",Icon::Redo,-1)) preview.stop();
-        rule();
-    }
-    if (tool == Tool::Select) {
-        const auto& c = doc.current();
-        if (const int place = place_at(c,selected); place >= 0) {
-            caption("Tile   "+coord(selected),text,brand);
-            return place_properties(place);
-        }
-        if (occupant(c,selected) < 0) { // beside the title of the units: nothing below it moves
-            const auto at = GetCursorPos();
-            SetCursorPosX(at.x+space()-130);
-            const bool added = add_visit(130,28);
-            SetCursorPos(at);
-            if (added) return;
-        }
-    }
-    if (tool == Tool::Select || tool == Tool::Place) return unit_palette();
-    map_properties();
+    overlay(top,area);
 }
 
 void Studio::play_controls() {
     auto& f = preview.frame;
-    caption("Radiant Dawn",text,brand);
-    caption("Isolated test session",mint);
+    caption("Playing in Radiant Dawn",white,brand);
+    caption("A session of its own: nothing here changes the campaign.",muted);
     rule();
     if (preview.state == Preview::Victory) {
         bool more = doc.chapter+1 < int(doc.project.chapters.size());

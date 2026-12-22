@@ -15,27 +15,19 @@ const std::vector<Record> deployments = {{"join","Joins the army here"},{"forced
 
 bool enlisted(const Project& p, const string& who) { return std::find(p.army.begin(),p.army.end(),who) != p.army.end(); }
 
-void heading(const string& title) { caption(title,text,brand); gap(1); }
+void heading(const string& title) { caption(title,white,brand); gap(1); }
 
-void card(const Character& ch, const string& side, const Project& p, int hp = -1) {
-    auto top = GetCursorScreenPos();
-    auto* d = GetWindowDrawList();
-    d->AddRectFilled(top,top+ImVec2(space(),78),raised,8);
-    marker(top+ImVec2(38,38),56,side);
-    label(top+ImVec2(78,17),ch.name,text,brand,space()-80);
-    label(top+ImVec2(78,45),name_of(p.classes,ch.class_id)+"  ·  "+
-          (hp < 0 ? "" : to_string(hp)+"/")+to_string(ch.hp)+" HP",side_color(side),nullptr,space()-80);
-    Dummy({1,78});
+void card(const string& name, const string& about, const string& side, bool faded = false) {
+    const auto top = GetCursorScreenPos();
+    marker(top+ImVec2(19,19),42,side,faded);
+    label(top+ImVec2(46,3),name,white,brand,space()-48);
+    label(top+ImVec2(46,22),about,side_color(side),nullptr,space()-48);
+    Dummy({1,40});
 }
-
-void free_card() {
-    auto top = GetCursorScreenPos();
-    GetWindowDrawList()->AddRectFilled(top,top+ImVec2(space(),78),raised,8);
-    marker(top+ImVec2(38,38),56,"player",true);
-    label(top+ImVec2(78,17),"Free place",text,brand,space()-80);
-    label(top+ImVec2(78,45),"Whoever is left of the army",side_color("player"),nullptr,space()-80);
-    Dummy({1,78});
+void card(const Character& ch, const string& side, const Project& p) {
+    card(ch.name,name_of(p.classes,ch.class_id)+"   ·   "+to_string(ch.hp)+" HP",side);
 }
+void free_card() { card("Free place","Whoever is left of the army","player",true); }
 
 bool last_enemy(const Chapter& c, int i) {
     return !c.reach && c.units[i].side == "enemy" && !c.units[i].turn &&
@@ -61,20 +53,22 @@ void reorder(Document& doc, std::vector<T>& list, int& at) {
 
 void Studio::edit(const char* title, string& field, float multiline) {
     PushID(title);
-    caption(title);
+    if (multiline) caption(title,text);
+    else prop(title);
     SetNextItemWidth(-1);
     auto value = field;
     if (multiline ? InputTextMultiline("##edit",&value,{-1,multiline}) : InputText("##edit",&value)) {
         doc.before_change(GetItemID());
         field = std::move(value);
     }
+    note(string("field/")+title);
     if (IsItemDeactivated()) doc.end_group();
     PopID();
 }
 
 void Studio::number(const char* label, int& field, int minimum, int maximum) {
     PushID(label);
-    caption(label);
+    prop(label);
     SetNextItemWidth(-1);
     int value = field;
     if (InputInt("##integer",&value) && value != field) {
@@ -82,12 +76,13 @@ void Studio::number(const char* label, int& field, int minimum, int maximum) {
         if (value != field) doc.before_change(GetID("number"));
         field = value;
     }
+    note(string("field/")+label);
     if (IsItemDeactivated()) doc.end_group();
     PopID();
 }
 
 void Studio::reference(const char* title, string& id, const std::vector<Record>& choices) {
-    caption(title);
+    prop(title);
     auto value = id;
     if (combo(title,value,choices)) {
         doc.before_change();
@@ -97,16 +92,15 @@ void Studio::reference(const char* title, string& id, const std::vector<Record>&
 
 void Studio::inspector() {
     if (test) return play_controls();
-    if (page == Page::Scene) return scene_controls();
     if (page == Page::Dialogue) return event_properties();
     if (page == Page::Database) return database_properties();
     if (page == Page::Project) {
         heading("Project files");
-        section("CHAPTER ORDER");
+        section("Chapter order");
         int i = 0;
         for (auto& ch : doc.project.chapters) caption(nth(i++)+"   "+ch.id,text);
         rule();
-        section("DECLARED FILES");
+        section("Declared files");
         auto& p = doc.project;
         if (p.modules.empty() && p.overlays.empty()) wrap("No optional files.");
         for (auto& path : p.overlays) wrap("files/"+path,text);
@@ -123,7 +117,7 @@ void Studio::map_properties() {
     int index = occupant(c,selected);
     if (tool == Tool::Goal) return chapter_properties();
     if (tool == Tool::Select && index >= 0) {
-        unit_properties(index);
+        unit_details(index);
         if (const int place = place_at(doc.current(),selected); place >= 0) { rule(); place_properties(place); }
         return;
     }
@@ -132,9 +126,10 @@ void Studio::map_properties() {
         heading("Height brush");
         wrap("Drag to put tiles at this height. The tiles next to them become slopes. Right-click a tile to pick its height.");
         gap();
-        caption("Height, in tenths of a tile");
+        prop("Tenths of a tile");
         SetNextItemWidth(-1);
         InputInt("##level",&level,5,10); // the brush, not the project: no undo
+        note("level");
         level = std::clamp(level,0,highest);
         wrap("Level ground is at "+to_string(ground_level)+". Use less for a river bed, up to "+to_string(highest)+" for a cliff.",faint);
         rule();
@@ -150,21 +145,31 @@ void Studio::map_properties() {
     }
     if (tool == Tool::Place) {
         heading("Place a unit");
-        const bool place = doc.army() && vacant && side == "player";
+        const bool of_disc = !carried_record.empty() && carried_record != free_place;
+        const bool place = doc.army() && (carried_record == free_place || (!of_disc && vacant && side == "player"));
         if (place) free_card();
-        else {
+        else if (of_disc) {
+            const auto* person = catalog.person(carried_record);
+            const auto* job = catalog.job(person ? person->job : carried_record);
+            card(person ? person->name : job ? job->name : carried_record,person && job ? job->name : "A class of your disc",side);
+        } else {
             card(p.characters[find_id(p.characters,actor)],side,p);
-            caption("Character");
+            prop("Character");
             combo("actor",actor,records(p.characters));
         }
-        caption("Allegiance");
-        combo("new side",side,sides);
-        if (doc.army() && side == "player") Checkbox("Free place",&vacant);
+        if (carried_record != free_place) {
+            prop("Allegiance");
+            combo("new side of unit",side,sides);
+        }
+        if (doc.army() && side == "player" && carried_record.empty()) {
+            Checkbox("Free place",&vacant);
+            note("vacant");
+        }
         rule();
-        if (doc.army() && side == "player")
+        if (doc.army() && (place || side == "player"))
             wrap(place ? "The first living member of the army who is not on the map stands here. It may stay empty."
                        : "The character enters the army. It joins in the first chapter where it stands.",faint);
-        wrap("Click an empty tile to add this unit. Select it to change its inventory or drag it to another tile.");
+        wrap("Click an empty tile to add this unit. The asset browser has every character and class of your disc.");
         return;
     }
     bool paint = tool == Tool::Paint;
@@ -173,21 +178,23 @@ void Studio::map_properties() {
         place_properties(place);
         rule();
     }
-    wrap(paint ? "Drag to paint. Right-click a tile to pick its terrain." : "Choose the terrain for this tile.");
-    gap();
+    wrap(paint ? "Drag to paint. Right-click a tile to pick its terrain." : "Nobody stands here. Choose the terrain of the tile.");
+    gap(1);
     for (auto& t : p.terrain) {
         PushID(t.id.c_str());
         auto top = GetCursorScreenPos();
         auto& target = paint ? brush : c.map[selected.y][selected.x];
         bool active = target == t.id;
-        if (row("terrain",60,active) && !active) {
+        if (row("terrain",26,active) && !active) {
             if (!paint) doc.before_change();
             target = t.id;
         }
-        ground(top+ImVec2(9,9),42,t.id);
-        label(top+ImVec2(64,13),t.name,active ? mint : text,bold,space()-92);
-        label(top+ImVec2(64,35),t.id,muted,small,space()-92);
-        if (active) icon(Icon::Check,top+ImVec2(space()-18,30),mint);
+        note("terrain/"+t.id);
+        ground(top+ImVec2(4,4),18,t.id);
+        const float half = space()*.55f;
+        label(top+ImVec2(30,6),t.name,active ? white : text,nullptr,half-34);
+        label(top+ImVec2(half,7),t.id,active ? white : faint,small,space()-half-20);
+        if (active) icon(Icon::Check,top+ImVec2(space()-11,13),white,11);
         PopID();
     }
     rule();
@@ -204,159 +211,6 @@ void Studio::map_properties() {
     if (button("edit tiles","Edit terrain list",Icon::Terrain,-1,Look::Flat)) {
         database(Table::Terrain);
     }
-}
-
-// The selected unit of the scene, in a window of its own. A unit of the disc keeps its name and looks;
-// its class, HP, movement, side and inventory are the project's.
-void Studio::unit_window() {
-    if (test || page != Page::Scene || !inspecting) return;
-    const int index = occupant(doc.current(),selected);
-    if (index < 0) return;
-    const auto& disc = catalog;
-    bool open = true;
-    // Over the sidebar, to leave the map in view.
-    SetNextWindowPos({8,head+8},ImGuiCond_FirstUseEver);
-    SetNextWindowSize({288,std::max(240.f,GetIO().DisplaySize.y-head-foot-16)},ImGuiCond_FirstUseEver);
-    PushStyleVar(ImGuiStyleVar_WindowPadding,{14,12});
-    const bool shown = Begin("Unit##window",&open,ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoCollapse);
-    PopStyleVar();
-    // A change that adds records moves them: it goes through a copy and ends the frame here.
-    if (shown) [&] {
-        auto& p = doc.project;
-        auto& c = doc.current();
-        auto& u = c.units[index];
-        const bool army = doc.army(), nobody = u.character.empty();
-        static const Character missing{};
-        const auto& who = nobody ? missing : p.characters[find_id(p.characters,u.character)];
-        const auto& role = nobody ? p.classes.front() : p.classes[find_id(p.classes,who.class_id)];
-        const bool of_disc = !who.base.empty();
-        if (nobody) free_card();
-        else card(who,u.side,p);
-        id_button(Id::Unit,u.id);
-        caption("Tile   "+coord(u.position));
-        if (preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0 && !nobody && preview.behind.empty())
-            wrap("The game cannot put this unit on this tile.",gold);
-        rule();
-        const bool lead = u.id == c.lose_if_lost || (c.reach && u.id == c.reach->unit);
-        const bool locked = lead || last_enemy(c,index);
-        if (army) {
-            if (deployment(index,lead,locked)) return;
-        } else {
-            caption("Allegiance");
-            auto side_now = u.side;
-            BeginDisabled(locked);
-            const bool turned = combo("unit side",side_now,{{"player","Player"},{"enemy","Enemy"}});
-            EndDisabled();
-            if (locked) caption(lead ? "Required by chapter objectives" : "Last enemy for rout",gold,small);
-            if (turned) {
-                auto next = p;
-                next.chapters[doc.chapter].units[index].side = side_now;
-                commit(std::move(next));
-                return;
-            }
-        }
-        if (of_disc) {
-            const auto* job = disc.job(role.base);
-            caption("Class");
-            SetNextItemWidth(-1);
-            string chosen;
-            if (BeginCombo("##class",role.name.c_str())) {
-                for (auto& other : disc.jobs) {
-                    if (army && other.transforms) continue; // cannot be packaged
-                    PushID(other.id.c_str());
-                    if (Selectable((other.name+"   "+other.id.substr(4)).c_str(),other.id == role.base) && other.id != role.base)
-                        chosen = other.id;
-                    PopID();
-                }
-                EndCombo();
-            }
-            tip("Another class brings its HP and its basic weapon.");
-            if (!chosen.empty()) {
-                auto next = p;
-                if (reclass(next,doc.chapter,index,disc,chosen)) commit(std::move(next));
-                return;
-            }
-            caption("HP");
-            SetNextItemWidth(-1);
-            int hp = who.hp;
-            if (InputInt("##hp",&hp) && hp != who.hp) {
-                doc.before_change(GetID("unit hp"));
-                const auto own = role.own.caps.find("hp");
-                const int cap = own != role.own.caps.end() ? own->second : job ? job->cap : 127;
-                own_character(p,doc.chapter,index).hp = std::clamp(hp,1,std::clamp(cap,1,127));
-                return;
-            }
-            if (IsItemDeactivated()) doc.end_group();
-            auto& moved = p.classes[find_id(p.classes,who.class_id)];
-            number("Movement, for every unit of this class",moved.move);
-            moved.move = std::min(moved.move,15);
-        } else if (!army) {
-            reference("Character",u.character,records(p.characters));
-            wrap("A character of the project. Its class, HP and movement are in Database.",faint);
-        }
-        rule();
-        const bool carries = u.deploy != "forced" && u.deploy != "free";
-        if (carries) section("WEAPONS AND ITEMS");
-        const auto* job = of_disc ? disc.job(role.base) : nullptr;
-        if (carries && job && job->natural) wrap("This class fights with its natural weapon.",faint);
-        for (int i = 0; i < int(u.items.size()); ++i) {
-            PushID(i);
-            auto top = GetCursorScreenPos();
-            label(top+ImVec2(2,8),name_of(p.items,u.items[i]),text,bold,space()-44);
-            SetCursorPosX(GetCursorPosX()+space()-32);
-            const bool remove = button("remove","",Icon::Cross,32,Look::Flat,"Remove item",32);
-            PopID();
-            if (remove) {
-                doc.before_change();
-                u.items.erase(u.items.begin()+i);
-                return;
-            }
-        }
-        BeginDisabled(u.items.size() >= 7 || (disc.gear.empty() && !army));
-        SetNextItemWidth(-1);
-        string added, own;
-        if (carries && BeginCombo("##add item","Add a weapon or item",ImGuiComboFlags_HeightLarge)) {
-            if (IsWindowAppearing()) SetKeyboardFocusHere();
-            SetNextItemWidth(-1);
-            InputTextWithHint("##find item","Search by name, type or ID",&item_search);
-            if (army) for (auto& item : p.items) { // the campaign's own first
-                if (!matches(item_search,item.name+" "+item.id)) continue;
-                PushID(item.id.c_str());
-                if (Selectable((item.name+"   project").c_str())) own = item.id;
-                PopID();
-            }
-            for (auto& g : disc.gear) {
-                if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
-                PushID(g.id.c_str());
-                if (Selectable((g.name+"   "+g.type+(g.type == "item" ? "" : " "+g.rank)).c_str())) added = g.id;
-                PopID();
-            }
-            EndCombo();
-        }
-        EndDisabled();
-        if (!own.empty()) {
-            doc.before_change();
-            u.items.push_back(own);
-            return;
-        }
-        if (!added.empty()) {
-            auto next = p;
-            if (auto item = adopt_item(next,disc,added); !item.empty()) {
-                next.chapters[doc.chapter].units[index].items.push_back(item);
-                commit(std::move(next));
-            }
-            return;
-        }
-        if (carries) rule();
-        BeginDisabled(locked);
-        if (button("remove unit","Remove from the map",Icon::Bin,-1,Look::Delete)) {
-            doc.before_change();
-            c.units.erase(c.units.begin()+index);
-        }
-        EndDisabled();
-    }();
-    End();
-    if (!open) inspecting = false;
 }
 
 void Studio::scenery_properties() {
@@ -394,9 +248,15 @@ void Studio::scenery_properties() {
     if (index >= 0) rule();
     if (c.radiant && c.radiant->map != rd::flat_scene)
         wrap("This chapter uses a scene of the disc. Make a flat map in Chapter settings.",gold);
-    section("TO PLACE");
+    if (index < 0) heading("Scenery");
+    if (category("To place")) {
+        const auto* next = rd::scenery(piece.model);
+        prop("Model");
+        label(GetCursorScreenPos()+ImVec2(2,GetStyle().FramePadding.y),next ? next->label : piece.model,text,nullptr,space()-2);
+        Dummy({1,GetFrameHeight()});
+    }
     if (button("turn piece",("Quarter turns   "+to_string(piece.turn)).c_str(),Icon::Redo,-1,Look::Normal,"Q and E turn it too")) piece.turn = (piece.turn+1)%4;
-    scenery_palette();
+    wrap("Choose a model in the asset browser, then click a tile, or drag it onto the map.",faint);
 }
 
 bool Studio::deployment(int index, bool lead, bool locked) {
@@ -409,7 +269,7 @@ bool Studio::deployment(int index, bool lead, bool locked) {
         else commit(std::move(next));
         return true;
     };
-    caption("Allegiance");
+    prop("Allegiance");
     auto now = u.side;
     BeginDisabled(locked);
     const bool turned = combo("allegiance",now,sides);
@@ -418,7 +278,7 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     if (turned) return change(now,u.character,"");
     const bool player = u.side == "player";
     if (player) {
-        caption("Deployment");
+        prop("Deployment");
         // Whether a member joins or is forced follows from the story. Reordered chapters can leave the other one.
         std::vector<Record> choices;
         if (u.character.empty()) choices.push_back({"","Someone in particular"});
@@ -435,7 +295,7 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     std::vector<Record> choices;
     for (auto& who : p.characters)
         if (player ? !deployed(p,who.id,false) : !enlisted(p,who.id)) choices.push_back(who);
-    caption("Character");
+    prop("Character");
     auto who = u.character;
     if (combo("character of unit",who,choices)) return change(u.side,who,"");
     if (!player) {
@@ -446,7 +306,7 @@ bool Studio::deployment(int index, bool lead, bool locked) {
 }
 
 void Studio::behaviour(Unit& unit) {
-    caption("Behaviour");
+    prop("Behaviour");
     auto now = unit.ai.empty() ? behaviours.front().id : unit.ai;
     if (combo("behaviour",now,behaviours)) {
         doc.before_change();
@@ -469,10 +329,10 @@ void Studio::arrival(Unit& unit, bool locked) {
          "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
 }
 
-bool Studio::add_visit(float width, float height) {
+bool Studio::add_visit() {
     const auto& c = doc.current();
     if (!doc.army() || !inside(c,selected) || place_at(c,selected) >= 0 || (c.reach && same(c.reach->target,selected)) ||
-        !button("visit","Add a visit",Icon::Bubble,width,Look::Normal,"A player unit on this tile can choose Visit, once",height)) return false;
+        !button("visit","Add a visit",Icon::Bubble,-1,Look::Normal,"A player unit on this tile can choose Visit, once")) return false;
     auto next = doc.project;
     next.chapters[doc.chapter].places.push_back({"visit",selected,{},"Nobody answers.",{}});
     commit(std::move(next));
@@ -483,7 +343,7 @@ void Studio::place_properties(int index) {
     auto& p = doc.project;
     auto& places = doc.current().places;
     auto& place = places[index];
-    section("VISIT");
+    if (!category("Visit")) return;
     edit("Text",place.text,90);
     auto with = [](const char* none, std::vector<Record> all) {
         all.insert(all.begin(),{"",none});
@@ -498,64 +358,176 @@ void Studio::place_properties(int index) {
     }
 }
 
-void Studio::unit_properties(int index) {
+// The selected unit, whichever view it was chosen in. A unit of the disc keeps its name and looks; its class,
+// HP, movement, side and inventory are the project's. A change that adds records moves every reference held
+// here: it goes through a copy and ends the frame.
+void Studio::unit_details(int index) {
     auto& p = doc.project;
     auto& c = doc.current();
     auto& u = c.units[index];
-    const bool army = doc.army();
-    auto top = GetCursorScreenPos();
-    label(top+ImVec2(space()-71,5),"(" + coord(selected) + ")",faint);
-    heading("Unit");
-    if (u.character.empty()) free_card();
-    else card(p.characters[find_id(p.characters,u.character)],u.side,p);
-    id_button(Id::Unit,u.id);
-    if (!army) reference("Character",u.character,records(p.characters));
-    bool lead = u.id == c.lose_if_lost || (c.reach && u.id == c.reach->unit);
-    bool locked = lead || last_enemy(c,index);
+    const auto& disc = catalog;
+    const bool army = doc.army(), nobody = u.character.empty();
+    static const Character missing{};
+    const auto& who = nobody ? missing : p.characters[find_id(p.characters,u.character)];
+    const auto& role = nobody ? p.classes.front() : p.classes[find_id(p.classes,who.class_id)];
+    const bool of_disc = !who.base.empty();
+    if (nobody) free_card();
+    else card(who,u.side,p);
+    if (page == Page::Scene && preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0 && !nobody && preview.behind.empty())
+        wrap("The game cannot put this unit on this tile.",gold);
+    const bool lead = u.id == c.lose_if_lost || (c.reach && u.id == c.reach->unit);
+    const bool locked = lead || last_enemy(c,index);
     const char* reason = lead ? "Change the goal and defeat condition first." : "Rout needs at least one enemy.";
-    if (army) {
-        if (deployment(index,lead,locked)) return;
-    } else {
-        BeginDisabled(locked);
-        reference("Allegiance",u.side,sides);
-        tip(locked ? reason : "");
-        EndDisabled();
-        if (locked) caption(lead ? "Required by chapter objectives" : "Last enemy for rout",gold,small);
-    }
-    rule();
-    const bool carries = u.deploy != "forced" && u.deploy != "free";
-    if (carries) section("INVENTORY");
-    for (int i=0; i<int(u.items.size()); ++i) {
-        PushID(i);
-        BeginChild("item",{space()-40,34});
-        string item = u.items[i];
-        if (combo("held",item,records(p.items))) {
-            doc.before_change(); u.items[i] = item;
-        }
-        EndChild();
-        SameLine();
-        bool remove = button("remove","",Icon::Cross,32,Look::Flat,"Remove item",32);
-        PopID();
-        if (remove) {
-            doc.before_change(); u.items.erase(u.items.begin()+i); break;
+    if (category("Placement")) {
+        id_button(Id::Unit,u.id);
+        prop("Tile");
+        label(GetCursorScreenPos()+ImVec2(2,GetStyle().FramePadding.y),coord(u.position),text);
+        Dummy({1,GetFrameHeight()});
+        if (army) {
+            if (deployment(index,lead,locked)) return;
+        } else {
+            prop("Allegiance");
+            auto now = u.side;
+            BeginDisabled(locked);
+            const bool turned = combo("unit side",now,page == Page::Scene ? std::vector<Record>{sides[0],sides[1]} : sides);
+            tip(locked ? reason : "");
+            EndDisabled();
+            if (locked) caption(lead ? "Required by chapter objectives" : "Last enemy for rout",gold,small);
+            if (turned) {
+                auto next = p;
+                next.chapters[doc.chapter].units[index].side = now;
+                commit(std::move(next));
+                return;
+            }
         }
     }
-    if (!carries) {
-        // The inventory is the army's.
-    } else if (p.items.empty()) {
-        if (button("create","Open items",Icon::Item,-1)) {
-            database(Table::Items);
+    if ((!nobody || !army) && category("Character")) {
+        if (!army) {
+            const auto was = u.character;
+            reference("Character",u.character,records(p.characters));
+            if (u.character != was) return;
         }
-    } else if (button("add","Add item",Icon::Plus,-1,Look::Flat)) {
-        doc.before_change();
-        u.items.push_back(p.items.front().id);
+        if (of_disc) {
+            const auto* job = disc.job(role.base);
+            prop("Class");
+            SetNextItemWidth(-1);
+            string chosen;
+            const bool open = BeginCombo("##class",role.name.c_str());
+            if (!open) note("class");
+            if (open) {
+                for (auto& other : disc.jobs) {
+                    if (army && other.transforms) continue; // cannot be packaged
+                    PushID(other.id.c_str());
+                    if (Selectable((other.name+"   "+other.id.substr(4)).c_str(),other.id == role.base) && other.id != role.base)
+                        chosen = other.id;
+                    note("class/"+other.id);
+                    PopID();
+                }
+                EndCombo();
+            } else tip("Another class brings its HP and its basic weapon.");
+            if (!chosen.empty()) {
+                auto next = p;
+                if (reclass(next,doc.chapter,index,disc,chosen)) commit(std::move(next));
+                return;
+            }
+            prop("HP");
+            SetNextItemWidth(-1);
+            int hp = who.hp;
+            const bool typed = InputInt("##hp",&hp) && hp != who.hp;
+            note("field/HP");
+            if (typed) {
+                doc.before_change(GetID("unit hp"));
+                const auto own = role.own.caps.find("hp");
+                const int cap = own != role.own.caps.end() ? own->second : job ? job->cap : 127;
+                own_character(p,doc.chapter,index).hp = std::clamp(hp,1,std::clamp(cap,1,127));
+                return;
+            }
+            if (IsItemDeactivated()) doc.end_group();
+            auto& moved = p.classes[find_id(p.classes,who.class_id)];
+            number("Movement",moved.move);
+            moved.move = std::min(moved.move,15);
+            // The movement is the class's: say whom else it changes.
+            int others = 0;
+            for (auto& chapter : p.chapters)
+                for (auto& unit : chapter.units) {
+                    const int i = find_id(p.characters,unit.character);
+                    if (&unit != &u && i >= 0 && p.characters[size_t(i)].class_id == moved.id) ++others;
+                }
+            if (others) wrap("Movement belongs to "+role.name+": "+to_string(others)+(others == 1 ? " other unit has" : " other units have")+" this class.",gold);
+        } else if (!nobody) wrap("The class, HP and movement of a character of the project are in the database.",faint);
+        if (!nobody && button("character","Edit in the database",Icon::User,-1)) {
+            database(Table::Characters,find_id(p.characters,u.character));
+            return;
+        }
     }
-    if (carries) rule();
-    if (!u.character.empty() && button("character","Edit character",Icon::User,-1)) {
-        database(Table::Characters,find_id(p.characters,u.character));
+    const bool carries = u.deploy != "forced" && u.deploy != "free"; // else the inventory is the army's
+    if (carries && category("Inventory")) {
+        const auto* job = of_disc ? disc.job(role.base) : nullptr;
+        if (job && job->natural) wrap("This class fights with its natural weapon.",faint);
+        for (int i = 0; i < int(u.items.size()); ++i) {
+            PushID(i);
+            auto item = u.items[i];
+            if (combo("held",item,records(p.items),space()-GetFrameHeight()-GetStyle().ItemSpacing.x)) {
+                doc.before_change();
+                u.items[i] = item;
+            }
+            SameLine();
+            const bool remove = button("remove","",Icon::Cross,GetFrameHeight(),Look::Flat,"Remove item",GetFrameHeight());
+            note("item/"+to_string(i)+"/remove");
+            PopID();
+            if (remove) {
+                doc.before_change();
+                u.items.erase(u.items.begin()+i);
+                return;
+            }
+        }
+        if (p.items.empty() && disc.gear.empty()) {
+            if (button("create","Open items",Icon::Item,-1)) return database(Table::Items);
+        } else {
+            BeginDisabled(u.items.size() >= 7);
+            SetNextItemWidth(-1);
+            string added, own;
+            const bool open = BeginCombo("##add item","Add a weapon or item",ImGuiComboFlags_HeightLarge);
+            if (!open) note("add item");
+            if (open) {
+                if (IsWindowAppearing()) SetKeyboardFocusHere();
+                SetNextItemWidth(-1);
+                InputTextWithHint("##find item","Search by name, type or ID",&item_search);
+                for (auto& item : p.items) { // the campaign's own first
+                    if (!matches(item_search,item.name+" "+item.id)) continue;
+                    PushID(item.id.c_str());
+                    if (Selectable((item.name+"   project").c_str())) own = item.id;
+                    note("add item/"+item.id);
+                    PopID();
+                }
+                for (auto& g : disc.gear) {
+                    if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
+                    PushID(g.id.c_str());
+                    if (Selectable((g.name+"   "+g.type+(g.type == "item" ? "" : " "+g.rank)).c_str())) added = g.id;
+                    note("add item/"+g.id);
+                    PopID();
+                }
+                EndCombo();
+            }
+            EndDisabled();
+            if (!own.empty()) {
+                doc.before_change();
+                u.items.push_back(own);
+                return;
+            }
+            if (!added.empty()) {
+                auto next = p;
+                if (auto item = adopt_item(next,disc,added); !item.empty()) {
+                    next.chapters[doc.chapter].units[index].items.push_back(item);
+                    commit(std::move(next));
+                }
+                return;
+            }
+        }
     }
+    gap(4);
     BeginDisabled(locked);
-    if (button("remove unit","Remove unit",Icon::Bin,-1,Look::Delete,locked ? reason : "")) {
+    if (button("remove unit","Remove from the map",Icon::Bin,-1,Look::Delete,locked ? reason : "")) {
         doc.before_change();
         c.units.erase(c.units.begin()+index);
     }
@@ -565,17 +537,17 @@ void Studio::unit_properties(int index) {
 void Studio::chapter_properties() {
     auto& p = doc.project;
     auto& c = doc.current();
-    heading("Chapter");
+    heading("Chapter "+to_string(doc.chapter+1));
     edit("Title",c.name);
     id_button(Id::Chapter,c.id);
-    rule();
     std::vector<Record> players;
     bool enemies = false;
     for (auto& unit : c.units) {
         if (unit.side == "player" && !unit.character.empty()) players.push_back({unit.id,unit.id});
         if (unit.side == "enemy" && !unit.turn) enemies = true;
     }
-    caption("Victory");
+    section("Objective");
+    prop("Victory");
     string mode = c.reach ? c.reach->kind : "rout";
     if (combo("victory",mode,doc.army() ? army_objectives : objectives)) {
         if (mode == "rout" && !enemies) fail("Rout needs an enemy who is there from the start.");
@@ -596,14 +568,16 @@ void Studio::chapter_properties() {
             const auto at = std::find(c.sets.begin(),c.sets.end(),id);
             bool set = at != c.sets.end();
             PushID(id.c_str());
-            if (Checkbox("##set",&set)) {
+            const bool ticked = Checkbox("##set",&set);
+            note("flag/"+id);
+            if (ticked) {
                 const auto position = at-c.sets.begin();
                 doc.before_change();
                 if (set) c.sets.push_back(id);
                 else c.sets.erase(c.sets.begin()+position);
             }
             SameLine();
-            SetCursorPosY(GetCursorPosY()+8);
+            SetCursorPosY(GetCursorPosY()+5);
             caption(id,text);
             PopID();
         }
@@ -611,7 +585,7 @@ void Studio::chapter_properties() {
     reference("Defeat if lost",c.lose_if_lost,players);
     if (doc.army()) wrap("The unit of a goal or a defeat must be alive in every version of the story. Whoever could have died before is refused.",faint);
     rule();
-    section("RADIANT DAWN");
+    section("Scene of Radiant Dawn");
     const bool flat = c.radiant && c.radiant->map == rd::flat_scene;
     if (flat) {
         auto& margin = c.radiant->origin;
@@ -642,12 +616,12 @@ void Studio::chapter_properties() {
         }
     }
     rule();
-    section("MAP SIZE");
-    caption("Width and height");
-    float field = (space()-8)*.5f;
-    SetNextItemWidth(field); InputInt("##width",&width,0);
+    section("Map size");
+    prop("Width, height");
+    float field = (space()-GetStyle().ItemSpacing.x)*.5f;
+    SetNextItemWidth(field); InputInt("##width",&width,0); note("width");
     SameLine();
-    SetNextItemWidth(field); InputInt("##height",&height,0);
+    SetNextItemWidth(field); InputInt("##height",&height,0); note("height");
     // Even single-letter terrain IDs need four source bytes per tile.
     bool allowed = can_resize(c,width,height) && int64_t(width)*height <= (2<<20)/4;
     BeginDisabled(!allowed || (width == int(c.map.front().size()) && height == int(c.map.size())));
@@ -661,7 +635,7 @@ void Studio::chapter_properties() {
     if (!allowed) wrap("Keep units and the flag on the map. The chapter must fit in 2 MiB.",gold);
     else wrap("Grow with "+name_of(p.terrain,brush)+". Shrinking crops the right and bottom edges.",faint);
     rule();
-    section("CHAPTER ORDER");
+    section("Chapter order");
     reorder(doc,p.chapters,doc.chapter);
     SameLine();
     if (button("copy","",Icon::Copy,32,Look::Normal,"Duplicate chapter",32)) {
@@ -691,9 +665,9 @@ namespace fe10::editor {
 void Studio::event_list() {
     auto& events = doc.current().events;
     auto p = GetCursorScreenPos();
-    label(p+ImVec2(0,10),"DIALOGUE   /   "+to_string(events.size())+" LINES",faint,small);
-    SetCursorPosX(GetCursorPosX()+space()-126);
-    if (button("add","Add line",Icon::Plus,126,Look::Active)) {
+    label(p+ImVec2(0,4),"Dialogue of "+doc.current().name,white,brand,space()-110);
+    SetCursorPosX(GetCursorPosX()+space()-96);
+    if (button("add line","Add line",Icon::Plus,96)) {
         doc.before_change();
         events.push_back({"start",doc.project.characters.front().id,"New dialogue"});
         line = int(events.size())-1;
@@ -704,13 +678,14 @@ void Studio::event_list() {
         auto& e = events[i];
         PushID(i);
         auto top = GetCursorScreenPos();
-        if (row("event",80,i == line)) line = i;
+        if (row("event",48,i == line)) line = i;
+        note("event/"+to_string(i));
         if (reveal && i == line) { SetScrollHereY(); reveal = false; }
-        label(top+ImVec2(12,15),nth(i),faint,small);
-        label(top+ImVec2(50,13),name_of(doc.project.characters,e.speaker),text,bold,space()-153);
-        label(top+ImVec2(space()-83,14),name_of(triggers,e.trigger),
-              e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold);
-        label(top+ImVec2(50,42),e.text,muted,nullptr,space()-64);
+        label(top+ImVec2(12,8),nth(i),i == line ? white : faint,small);
+        label(top+ImVec2(44,7),name_of(doc.project.characters,e.speaker),text,bold,space()-153);
+        label(top+ImVec2(space()-70,7),name_of(triggers,e.trigger),
+              i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
+        label(top+ImVec2(44,26),e.text,i == line ? white : muted,nullptr,space()-58);
         PopID();
     }
 }
@@ -767,50 +742,39 @@ void Studio::jump(const string& path) {
 void Studio::database_list() {
     auto& p = doc.project;
     int tab = int(table);
-    caption("DATABASE",faint,small);
     auto top = GetCursorScreenPos();
-    label(top+ImVec2(0,4),tables[tab],text,title);
-    SetCursorPosX(GetCursorPosX()+space()-120);
-    if (button("add","Add entry",Icon::Plus,120,Look::Active)) {
-        doc.before_change();
-        switch (table) {
-        case Table::Characters:
-            p.characters.push_back({{unique_id(p.characters,"person"),"New character"},p.classes.front().id,20});
-            break;
-        case Table::Classes: p.classes.push_back({{unique_id(p.classes,"class"),"New class"},4}); break;
-        case Table::Items: p.items.push_back({{unique_id(p.items,"item"),"New item"},1}); break;
-        case Table::Terrain: p.terrain.push_back({unique_id(p.terrain,"tile"),"New terrain"}); break;
-        }
-        database(table,int(entries(p,table).size())-1);
-    }
+    label(top+ImVec2(0,4),tables[tab],white,brand);
+    SetCursorPosX(GetCursorPosX()+space()-102);
+    if (button("add entry","Add entry",Icon::Plus,102)) return add_record(table);
     rule();
     auto list = entries(p,table);
     if (list.empty()) return wrap("The item list is empty. Add an entry to make it available in unit inventories.");
     record = std::clamp(record,0,int(list.size())-1);
-    SetNextItemWidth(space()-41);
+    SetNextItemWidth(std::min(space()-32,320.f));
     InputTextWithHint("##find","Filter by name or ID",&filter);
+    note("filter");
     SameLine();
-    if (button("clear","",Icon::Cross,32,Look::Flat,"Clear filter",32)) filter.clear();
+    if (button("clear","",Icon::Cross,26,Look::Flat,"Clear filter",GetFrameHeight())) filter.clear();
     auto matches = [&](const string& value) {
         auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? c-'A'+'a' : int(c); };
         return filter.empty() || std::search(value.begin(),value.end(),filter.begin(),filter.end(),
             [&](char a, char b){ return lower(a) == lower(b); }) != value.end();
     };
     bool any = false;
-    PushStyleColor(ImGuiCol_ChildBg,ink);
     BeginChild("records");
-    PopStyleColor();
+    PushStyleVar(ImGuiStyleVar_ItemSpacing,{0,1});
     for (int i=0; i<int(list.size()); ++i) {
         const auto& entry = list[i];
         if (!matches(entry.name) && !matches(entry.id)) continue;
         any = true;
         PushID(i);
         top = GetCursorScreenPos();
-        if (row("entry",64,record == i)) record = i;
+        if (row("entry",28,record == i)) record = i;
+        note("entry/"+entry.id);
         if (reveal && i == record) { SetScrollHereY(); reveal = false; }
         string meta;
-        if (table == Table::Terrain) ground(top+ImVec2(12,12),40,entry.id);
-        else icon(symbols[tab],top+ImVec2(31,32),record == i ? mint : muted,24);
+        if (table == Table::Terrain) ground(top+ImVec2(6,5),18,entry.id);
+        else icon(symbols[tab],top+ImVec2(15,14),record == i ? white : muted,15);
         switch (table) {
         case Table::Characters:
             meta = name_of(p.classes,p.characters[i].class_id)+"   ·   "+to_string(p.characters[i].hp)+" HP";
@@ -819,17 +783,19 @@ void Studio::database_list() {
         case Table::Items: meta = to_string(p.items[i].uses)+" uses"; break;
         case Table::Terrain: break;
         }
-        label(top+ImVec2(68,13),entry.name,text,bold,space()*.48f);
-        label(top+ImVec2(68,35),entry.id,muted,small,space()*.48f);
-        label(top+ImVec2(space()*.65f,23),meta,muted,nullptr,space()*.34f);
+        const Color quiet = record == i ? white : muted;
+        label(top+ImVec2(34,7),entry.name,record == i ? white : text,bold,space()*.38f-38);
+        label(top+ImVec2(space()*.38f,7),entry.id,quiet,nullptr,space()*.26f);
+        label(top+ImVec2(space()*.65f,7),meta,quiet,nullptr,space()*.34f);
         PopID();
     }
+    PopStyleVar();
     if (!any) wrap("No matching entries.");
     EndChild();
 }
 
 void Studio::base_record(string& base, const char* prefix) {
-    edit("Record of the disc to copy",base);
+    edit("Copies",base);
     const auto& disc = catalog;
     std::vector<Record> known;
     if (prefix[0] == 'J') for (auto& job : disc.jobs) known.push_back({job.id,job.name});
@@ -877,7 +843,9 @@ void Studio::database_properties() {
             bool lasts = enlisted(p,id);
             const bool stands = deployed(p,id,true), against = deployed(p,id,false);
             BeginDisabled(lasts ? stands || p.army.size() == 1 : against);
-            if (Checkbox("Member of the army",&lasts)) {
+            const bool enlist = Checkbox("Member of the army",&lasts);
+            note("member");
+            if (enlist) {
                 doc.before_change();
                 if (lasts) p.army.push_back(id);
                 else p.army.erase(std::remove(p.army.begin(),p.army.end(),id),p.army.end());
@@ -914,14 +882,14 @@ void Studio::database_properties() {
         break;
     }
     rule();
-    section("USED BY");
+    section("Used by");
     auto uses = references(p,table,entry.id);
     if (uses.empty()) wrap("Unused");
     for (auto& link : uses) {
         auto pos = GetCursorScreenPos();
-        if (row(link.path.c_str(),31,false)) return jump(link.path);
-        label(pos+ImVec2(2,7),link.label,muted,nullptr,space()-24);
-        icon(Icon::Right,pos+ImVec2(space()-10,15),mint,14);
+        if (row(link.path.c_str(),22,false)) return jump(link.path);
+        label(pos+ImVec2(4,4),link.label,muted,nullptr,space()-24);
+        icon(Icon::Right,pos+ImVec2(space()-10,11),muted,11);
         tip(link.path);
     }
     rule();
@@ -936,9 +904,9 @@ void Studio::database_properties() {
 }
 
 void Studio::project_properties() {
-    caption("PROJECT",faint,small);
-    caption("Campaign settings",text,title);
-    rule();
+    BeginChild("settings",{std::min(space(),620.f),0});
+    [&] {
+    heading("Campaign settings");
     edit("Display name",doc.project.name);
     id_button(Id::Project,doc.project.id);
     number("Revision",doc.project.revision);
@@ -946,11 +914,11 @@ void Studio::project_properties() {
     if (doc.army()) {
         auto& p = doc.project;
         rule();
-        section("ARMY");
+        section("Army");
         for (auto& id : p.army) caption(name_of(p.characters,id)+"   ·   "+id,text);
         wrap("Add or remove a member in Database, under Characters.",faint);
         rule();
-        section("STORY FLAGS");
+        section("Story flags");
         for (int i=0; i<int(p.flags.size()); ++i) {
             PushID(i);
             const auto top = GetCursorScreenPos();
@@ -980,7 +948,7 @@ void Studio::project_properties() {
         wrap("A saved game knows a flag by its position. Once the campaign is published, add flags but never remove one.",faint);
     }
     rule();
-    section("WORKING FOLDER");
+    section("Working folder");
     if (doc.example) wrap("The bundled example stays unchanged. Save a copy under a new name to work on your own version.");
     else if (doc.root().empty()) wrap("This campaign has not been saved yet.");
     else {
@@ -989,21 +957,24 @@ void Studio::project_properties() {
     }
     if (button("copy","Save as",Icon::Save)) save(true);
     SameLine();
-    if (button("check","Project checks",Icon::Check)) dialog = Dialog::Checks;
+    if (button("check","Project checks",Icon::Check)) show_checks();
     if (!doc.army()) return;
     rule();
-    section("PACKAGE");
+    section("Package");
     wrap("One ZIP to share. Players install it from the launcher and play it with their own disc.",faint);
-    if (button("package","Make package",Icon::File)) package();
+    if (button("make package","Make package",Icon::Box)) package();
+    }();
+    EndChild();
 }
 
 void Studio::id_button(Id kind, const string& current) {
-    auto top = GetCursorScreenPos();
-    label(top+ImVec2(0,8),"ID   "+current,muted,nullptr,space()-86);
-    SetCursorPosX(GetCursorPosX()+space()-81);
-    if (button("rename","Rename",Icon::None,81,Look::Flat,"Rename this ID and all its references",30)) {
+    prop("ID");
+    label(GetCursorScreenPos()+ImVec2(2,GetStyle().FramePadding.y),current,muted,nullptr,space()-68);
+    SetCursorPosX(GetCursorPosX()+space()-62);
+    if (button("rename","Rename",Icon::None,62,Look::Flat,"Rename this ID and all its references",GetFrameHeight())) {
         draft = current; id_kind = kind; error.clear(); dialog = Dialog::Rename;
     }
+    note("rename/"+current);
 }
 
 void Studio::rename() {
@@ -1064,7 +1035,7 @@ void Studio::popup() {
     if (dialog == Dialog::None) return;
     constexpr auto name = "##studio dialog";
     if (!IsPopupOpen(name)) OpenPopup(name);
-    SetNextWindowPos(GetIO().DisplaySize*.5f,ImGuiCond_Appearing,{.5f,.5f});
+    SetNextWindowPos(GetIO().DisplaySize*.5f,ImGuiCond_Always,{.5f,.5f});
     SetNextWindowSize({468,0});
     SetNextWindowSizeConstraints({320,80},{500,GetIO().DisplaySize.y-64});
     if (!BeginPopupModal(name,nullptr,ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) return;
@@ -1107,24 +1078,7 @@ void Studio::popup() {
         if (button("remove","Delete",Icon::Bin,0,Look::Delete)) remove_record();
         EndDisabled(); SameLine(); cancel();
     } else {
-        if (dialog == Dialog::Checks) {
-            heading("Project checks");
-            auto issue_button = [&](const string& issue, Color tint) {
-                wrap(issue,tint);
-                if (!test && button(issue.c_str(),"Show in editor",Icon::Right,0,Look::Flat)) {
-                    jump(issue);
-                    dialog = Dialog::None;
-                }
-            };
-            if (doc.problem.empty()) wrap("Campaign source is valid.",mint);
-            else issue_button(doc.problem,red);
-            if (const string why = unshown(); !why.empty()) wrap("RD cannot show this chapter. "+why,gold);
-            rule();
-            section("FE10 PROJECTION");
-            if (doc.limits.empty()) wrap("Within the known representation limits.",mint);
-            for (auto& issue : doc.limits) issue_button(issue,gold);
-            wrap("These checks cannot establish playability or compatibility with the engine.");
-        } else if (dialog == Dialog::Packed) {
+        if (dialog == Dialog::Packed) {
             heading("Package ready");
             wrap(draft,mint);
             wrap(parcel->project.name+", revision "+to_string(parcel->project.revision)+". It holds the files of your project only, no data of your disc.");
@@ -1132,13 +1086,13 @@ void Studio::popup() {
             wrap("To play it, install the ZIP from the launcher. Increase the revision in Project settings before you share a changed version.");
         } else if (dialog == Dialog::Help) {
             heading("Controls");
-            wrap("Select a chapter to edit its map or dialogue. Use Goal for title, size, objectives, order and duplication.");
+            wrap("The outliner opens every chapter, its dialogue and the database, each in a tab. Goal has the title, size, objectives, order and duplication.");
             rule();
-            wrap("1   Select      2   Paint      3   Place      4   Goal",text);
+            wrap("1   Select      2   Paint      3   Place      4   Goal      5   Height      6   Scenery",text);
             wrap("Drag a unit to move it. Right-click a tile to sample it. Scroll to zoom and drag with the middle button to pan.");
             wrap("WASD moves the map cursor. F applies the current tool. In Select, target an empty tile to move the selected unit.");
             wrap("Ctrl or Cmd with N, O or S creates, opens or saves. Shift + S with that modifier saves a copy. Z undoes, Shift + Z redoes.");
-            wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. In Scene and Layout the same tools edit the map; 1 to 6 choose one. In Scene, G shows the grid under the picture.");
+            wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. In Scene and Layout the same tools edit the map. In Scene, G shows the grid under the picture. Drag the tab of a panel to move it; Reset layout, in the Window menu, puts all of them back.");
         } else {
             heading("Could not complete the action");
             wrap(error,red);
