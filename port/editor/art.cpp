@@ -77,9 +77,12 @@ void icon(Icon kind, ImVec2 center, Color color, float size) {
     case Icon::Box:
         line(10,2,18,6); line(18,6,18,14); line(18,14,10,18); line(10,18,2,14); line(2,14,2,6); line(2,6,10,2);
         line(2,6,10,10); line(18,6,10,10); line(10,10,10,18); break;
+    case Icon::Door: box(5,2,15,18); line(2,18,18,18); line(12,9,12,11); break;
     case Icon::Bin: box(5,5,15,18); line(2,5,18,5); line(7,2,13,2); line(10,8,10,15); break;
     }
 }
+
+Icon place_icon(const string& kind) { return kind == "chest" ? Icon::Box : kind == "door" ? Icon::Door : Icon::Bubble; }
 
 Color side_color(const string& side) {
     if (side == "player") return blue;

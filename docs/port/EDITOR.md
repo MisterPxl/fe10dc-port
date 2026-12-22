@@ -145,7 +145,9 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 - **Visit.** Select an empty tile, then **Add a visit** at the end of **Details**, in Scene and in Layout: a text, a speaker or no name, and an item or nothing. The grid and the Scene show a blue
   tile with a bubble. The game shows nothing there, so put a house beside it with **Scenery**. A visit does not move: remove it and add it again.
 - **Chest.** Select an empty tile of a flat map, then **Add a chest** at the end of **Details**, and choose what it **holds**. The Scene and the game show the disc's chest. A unit next to it opens it with
-  an item that copies the Chest Key, or without one if its character copies Sothe or Heather. Visits and chests are in the **Outliner** too.
+  an item that copies the Chest Key, or without one if its character copies Sothe or Heather. Visits, chests and doors are in the **Outliner** too.
+- **Door.** Select an empty tile of a flat map, then **Add a door** at the end of **Details**. **Turn** makes it face the other way. It closes its own tile only, so put walls beside it. A unit next to it opens it with an
+  item that copies the Door Key, or as Sothe and Heather do.
 - **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
 - **Database.** **Copies** is the `base` of a character, class or item: type it or choose it from your disc.

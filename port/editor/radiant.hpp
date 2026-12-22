@@ -88,6 +88,10 @@ inline constexpr Scenery sceneries[]{
 };
 // The model of a chest that opens. The game finds it by its flags, on the tile of the event.
 inline constexpr Scenery chest{"bmap0000/trsr01", "Treasure chest", "bmap0000", "trsr01", 1, 1, "\x95\xf3\x94\xa0", 48}; // 宝箱
+// A door that opens, of the same set as the "wall" preset. On the disc a door is a roof: while it is there, the
+// roof layer gives the rules of its tile, and DoorOpen takes it away. As plain scenery the same model stays open.
+// The disc writes 外扉 here, which the game reads as 扉: the host compares terrains, so write what it reads.
+inline constexpr Scenery door{"door", "Door", "bmap0104", "gate_day01", 1, 1, "\x94\xe0", 100}; // 扉
 const Scenery* scenery(const string& key); // or nullptr
 
 // The terrain that a piece puts in place of the painted one, or "" when that stays.

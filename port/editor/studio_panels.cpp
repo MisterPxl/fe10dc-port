@@ -343,6 +343,7 @@ bool Studio::add_place() {
         place.kind = "chest";
         place.item = doc.project.items.front().id;
     }
+    if (room && button("door","Add a door",Icon::Door,-1,Look::Normal,"Closes this tile until a player unit next to it opens it with a key")) place.kind = "door";
     if (place.kind.empty()) return false;
     auto next = doc.project;
     next.chapters[doc.chapter].places.push_back(std::move(place));
@@ -354,13 +355,19 @@ void Studio::place_properties(int index) {
     auto& p = doc.project;
     auto& places = doc.current().places;
     auto& place = places[index];
-    const bool chest = place.kind == "chest";
-    if (!category(chest ? "Chest" : "Visit")) return;
+    if (!category(kind_name(place))) return;
     auto with = [](const char* none, std::vector<Record> all) {
         all.insert(all.begin(),{"",none});
         return all;
     };
-    if (chest) {
+    if (place.kind == "door") {
+        if (button("turn door","Turn",Icon::Redo,-1)) {
+            doc.before_change();
+            place.turn = (place.turn+1)%4;
+        }
+        wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
+             "one if its character copies Sothe or Heather. Close the way around it with walls.",faint);
+    } else if (place.kind == "chest") {
         reference("Holds",place.item,records(p.items));
         wrap("A player unit next to it can open it, once: with a key (an item that copies the disc's Chest Key), or without one if "
              "its character copies Sothe or Heather. A full pack asks what to drop.",faint);
@@ -370,7 +377,7 @@ void Studio::place_properties(int index) {
         reference("Gives",place.item,with("Nothing",records(p.items)));
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
     }
-    if (button("remove place",chest ? "Remove the chest" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
+    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         places.erase(places.begin()+index);
     }

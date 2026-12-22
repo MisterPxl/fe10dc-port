@@ -20,9 +20,10 @@ constexpr Color ink = rgb(0x0f0f0f), frame = rgb(0x121212), panel = rgb(0x1c1c1c
 enum class Icon { None, Boat, File, Save, Play, Stop, Left, Right, Down, Plus, Minus,
                   Cross, Check, User, Class, Item, Terrain, Map, Bubble, Flag,
                   Pointer, Brush, Place, Gear, Undo, Redo, Grid, Copy, Bin, Up,
-                  Folder, Box };
+                  Folder, Box, Door };
 
 void icon(Icon kind, ImVec2 center, Color color, float size = 18);
+Icon place_icon(const string& kind);
 Color side_color(const string& side);
 void marker(ImVec2 center, float size, const string& side, bool faded = false);
 void ground(ImVec2 top, float size, const string& id);

@@ -46,7 +46,7 @@
       }
     },
     "places": {
-      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item.",
+      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns.",
       "type": "array",
       "items": {
         "oneOf": [
@@ -72,6 +72,17 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "item": {"$ref": "../common.schema.json#/definitions/id"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y"],
+            "properties": {
+              "kind": {"const": "door"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "turn": {"type": "integer", "minimum": 0, "maximum": 3}
             }
           }
         ]

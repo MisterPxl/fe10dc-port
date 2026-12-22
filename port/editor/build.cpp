@@ -141,16 +141,17 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
     }
 
-    // As the disc's villages and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
+    // As the disc's villages, doors and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
     for (size_t i = 0; i < c.places.size(); ++i) {
         const auto& place = c.places[i];
-        const bool chest = place.kind == "chest";
+        const bool chest = place.kind == "chest", door = place.kind == "door";
         const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
         if (chest) s.call("TBoxOpen", x, y);
+        else if (door) s.call("DoorOpen", x, y);
         else speak(place_flag(i));
         s.call("set", place_flag(i));
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
-        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : Visit), uint16_t(s.text(place_flag(i)))});
+        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : Visit), uint16_t(s.text(place_flag(i)))});
     }
 
     if (c.reach) {

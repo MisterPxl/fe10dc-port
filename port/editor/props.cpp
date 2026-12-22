@@ -140,9 +140,11 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
                 d[at+1] = uint8_t(spot->second);
             }
         }
-        pack.push_back({name + ".g", *node});
-        pack.push_back({name + ".gs", model.write()});
-        if (auto* motion = file(from.pack, name + ".ga")) pack.push_back({name + ".ga", *motion});
+        if (!file(pack, name + ".g")) { // a door and plain scenery can share a model
+            pack.push_back({name + ".g", *node});
+            pack.push_back({name + ".gs", model.write()});
+            if (auto* motion = file(from.pack, name + ".ga")) pack.push_back({name + ".ga", *motion});
+        }
 
         const auto& m = from.map;
         auto *head = m.find(string(kind->map) + ":mapdata"), *list = m.find(string(kind->map) + ":mapdesc");
@@ -157,8 +159,8 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
         }
         if (found.empty() || found[32] != kind->width || found[33] != kind->depth) return problem + "another footprint.";
         set_be(found, 28, 0);
-        // A generated map has no roof layer and no door event: both would leave the piece undrawn or take its tiles.
-        set_be(found, 24, be(found, 24) & ~0x1001802u);
+        // The roof layer of a generated map only knows its doors: any other roof or door would be left undrawn or take its tiles.
+        set_be(found, 24, be(found, 24) & ~(kind == &door ? 0x1000802u : 0x1001802u));
         descriptors.push_back(std::move(found));
     }
     *file(pack, "texpack.tpl") = write_pictures(pictures);

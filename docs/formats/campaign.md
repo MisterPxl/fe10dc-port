@@ -287,10 +287,11 @@ Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/
 
 `places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. With the `kind` `visit`, a unit that ends its move
 there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
+With `door`, the tile is closed until a unit next to it chooses **Door**.
 
 ```json
 "places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
-           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}]
+           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}, {"kind": "door", "x": 3, "y": 2, "turn": 1}]
 ```
 
 A visit:
@@ -310,13 +311,21 @@ A chest:
 - The builder puts the disc's chest on the tile, and closes the tile. It opens in the game and stays open. No unit and no scenery can be there, and the map must be a flat one.
 - The project may have a chest that nobody can open, or that nobody can reach: the checker does not look at it.
 
-Both:
+A door:
+
+- `turn` (0 to 3, 0 when absent) counts quarter turns. At 0 and 2 the gate stands in a wall that runs from west to east; at 1 and 3, from north to south. There is no `item` or `text`.
+- A unit opens it with an item whose `base` is `IID_DOORKEY`; one use of the key is spent. A copy of `PID_SOTHE` or `PID_HEATHER` needs no key. A key with the base `IID_TREASUREKEY` opens no door.
+- Closed, nobody enters or crosses the tile, fliers neither (from the rules of the terrain; only seen on foot). Opened, it has its painted terrain, and stays open, also in a Battle Save.
+- The builder puts the gate `gate_day01` of the disc there, which goes with the scenery `wall`. Only its own tile is closed: put walls or closed ground beside it.
+- As for a chest, the map must be a flat one, no unit or scenery can be on the tile, and the checker does not look for a key or a way.
+
+All:
 
 - Two places cannot share a tile, nor can a place have the tile of the objective.
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
-The first three points of a visit, and who opens a chest and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
-`tools/port/script_checks/places/check.sh NEW_FOLDER` and `chests/check.sh`. The others come from the code and the checker.
+The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`. The others come from the code and the checker.
 
 ### Target limits
 

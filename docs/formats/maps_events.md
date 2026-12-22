@@ -552,7 +552,7 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
 | id | Menu entry | Who | Hidden while this flag is set | Seen in the game |
 |---|---|---|---|---|
 | 9 | Visit (`fn_800515B8`) | any unit | `訪問隠す` | yes |
-| 11, 12 | door, chest (`fn_80051428`) | next to the tile, with a key or `SID_KEYFREE` (below) | – | chest only |
+| 11, 12 | door, chest (`fn_80051428`) | next to the tile, with a key or `SID_KEYFREE` (below) | – | yes |
 | **13** | **Seize** (`fn_80051C40`) | a unit with the skill **`SID_HERO`** | `制圧隠す` | yes |
 | 14 | Escape (`fn_800517E8`) | any unit | `離脱隠す` | entry only |
 | 42 | Arrive (`fn_80051A14`) | **the function itself decides** | `到達隠す` | yes |
@@ -561,7 +561,7 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   parameters, registered by `Startup` with `regist`. `VisitIn` does nothing (`fn_800DE5FC` returns 1). `MindGetItem` is a function of `startup.cmb`: it shows "You got ...",
   and with 7 items carried it asks which one to drop. Each village of C0202 has a second event with id 38 and the same flag, which plays an axe attack and `BuildDestruction`.
   Seen in the game without the two `Visit` calls (`script_checks/places`, macOS ARM64, Rev 0, 2026-12-22).
-- **Door and chest, as the disc writes them** (C0103, C0104): `DoorOpen(x, y)` or `TBoxOpen(x, y)`, then `set(flag)`, and `MindGetItem` for a chest. The chest was played (`script_checks/chests`, macOS ARM64, Rev 0, 2026-12-22), the door only read **[C]**:
+- **Door and chest, as the disc writes them** (C0103, C0104): `DoorOpen(x, y)` or `TBoxOpen(x, y)`, then `set(flag)`, and `MindGetItem` for a chest. Both were played (`script_checks/chests` and `doors`, macOS ARM64, Rev 0, 2026-12-22):
   the unit stands **next to** the tile, not on it. `fn_8003AA60` looks at the four neighbours with a mask (1 chests, 2 doors) and `fn_8003BE9C` keeps those with an event 12 or 11.
   `fn_80172B18` is the same test for the AI, which also wants a free inventory slot for a chest.
 - **Who may open [C]** (`fn_80051428`, `fn_8012C5D8`, `fn_8010F4F0`): a unit with the skill `SID_KEYFREE` opens everything, with nothing spent. One with `SID_KEY50` does so from
@@ -571,7 +571,10 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   `PID_HEATHER`, `SID_KEY50` to `PID_VOLKE`; both are hidden skills (type 3, no cost).
 - **The model of a chest [V]:** every event 12 of the disc's battle maps but one has the model `trsr01` on its tile (flags 0x80200, 1 x 1, animated), and the terrain `宝箱`, closed on foot. `TBoxOpen` looks for
   a model on the tile with flag 0x200 and without 0x410 (`fn_80135800`), starts its animation and writes the object 0x23. The exception is (1, 14) of `C0000`, on stairs.
-- **The model of a door [V], from the files:** flags with 0x1000 and without 0x10, a different model on each map (`gate_day01`, `door_beg01`, `indr0405dr01`...), on a terrain that is open on foot.
+- **A door is a roof [V]** (2.3): its model has flag 0x1000 and not 0x10, and the header flag 0x10000000 is set. The `roofpanel` of its tile has the closed terrain (`扉` or `外扉`: `fn_8011D1E4` reads both
+  as `扉`, 182, which nobody enters, fliers neither) and the main panel the open ground. `DoorOpen` finds the model with `fn_80135800(0x1000, 0x10)`, writes the object 0x21, plays the animation and marks the instance as gone, so `fn_801379F8` no longer
+  applies its roof panels **[C]**. The maps of the disc have a different model each (`gate_day01` on 0104 with event 11 at (18, 12), `indr0405dr01`...). Breakable walls (`壊れる…`) and towers have the same flags.
+  A roof layer that equals the main one except under the doors is enough. The menu asks which door to open, even when there is only one. A Battle Save keeps the open doors.
 - `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
 - For 42 the game first runs the function with `Check()` true (`fn_800A0D20`): it must return 1 to show the entry. C0103 compares

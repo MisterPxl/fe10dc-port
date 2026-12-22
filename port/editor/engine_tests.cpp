@@ -965,7 +965,7 @@ struct Desk {
             last.assign(pixels,pixels+size_t(f.width)*f.height*4);
             int lit = 0;
             for (size_t i = 0; i < size_t(f.width)*f.height; i += 503) if (pixels[4*i] > 45) ++lit;
-            if (lit > 150) visible = true;
+            if (lit > 100) visible = true;
             return 1;
         });
         NewFrame();
@@ -1213,7 +1213,8 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     c.units[1].position = {4,2}; // beside Nell, both menus would have Trade
     c.units[2].position = {1,1};
     c.units[0].items = {"knife"}; // the lamp comes from the visit only
-    c.places = {{"visit",{4,2},"watch","Take the lamp.","lamp"}, {"chest",{0,0},{},{},"lamp"}}; // the chest is only shown
+    c.places = {{"visit",{4,2},"watch","Take the lamp.","lamp"}, {"chest",{0,0},{},{},"lamp"},
+                {"door",{0,2}}}; // the chest and the door are only shown
     for (int x : {3,4}) {
         auto late = c.units[2];
         late.id = "late"+std::to_string(x);
@@ -1227,7 +1228,7 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     desk.deadline = SDL_GetTicks()+60000;
     const auto& units = game.frame.units;
     CHECK(desk.live() && units[3].x == 10 && units[4].x == 11); // everybody stands in the scene
-    desk.picture("chest.ppm");
+    desk.picture("closed.ppm");
     CHECK(desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
     CHECK(units[0].hp == 18 && units[2].x == 8 && units[2].hp == 8 && units[3].hp <= 0 && units[4].hp <= 0);
     auto wait = [&](int down) { // the unit under the cursor stays: Wait is `down` entries under the first

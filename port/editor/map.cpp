@@ -141,7 +141,8 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
     head[14] = uint8_t(plan.width/2);
     head[15] = uint8_t(plan.height/2);
     head[17] = uint8_t(std::min(plan.margin.x, plan.margin.y)); // units cannot enter this border
-    set_be(head, 20, be(head, 20) & ~0x10000000u); // no roof layer
+    const bool doors = std::find(kinds.begin(), kinds.end(), &door) != kinds.end();
+    set_be(head, 20, doors ? be(head, 20) | 0x10000000u : be(head, 20) & ~0x10000000u); // the roof layer
     shader[18] = 0; // no material override
 
     Image image;
@@ -161,23 +162,33 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
     const string margin = grounds[std::size(grounds) - 1].name;
     std::vector<string> grid(size_t(plan.width)*plan.height, margin);
     for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.rules();
+    auto opened = grid; // with every door open
+    std::vector<bool> doorway(grid.size());
+    for (auto& prop : plan.props) if (prop.kind == &door) doorway[size_t(prop.tile.y)*plan.width + prop.tile.x] = true;
+    for (auto& paint : plan.terrain)
+        if (const size_t at = size_t(paint.tile.y)*plan.width + paint.tile.x; doorway[at]) opened[at] = paint.name;
     std::vector<int> tops(grid.size(), -1); // of the scenery, in raw units
     for (auto& prop : plan.props)
         for (int y = 0; *prop.terrain && !prop.deck() && y < prop.depth(); ++y)
             for (int x = 0; x < prop.width(); ++x)
                 tops[size_t(prop.tile.y + y)*plan.width + prop.tile.x + x] = 200*plan.foot(prop) + 20*prop.kind->top;
-    // Units and cursor stand on the base layer, terrain comes from the main one. Tiles share equal panels.
-    for (const bool base : {false, true}) {
+    // Units and cursor stand on the base layer, terrain comes from the main one, or from the roof one under a
+    // closed door. Tiles share equal panels.
+    struct Layer { const char *index, *panels; const std::vector<string>* names; };
+    std::vector<Layer> layers{{"panelindex", "uniquepanel", &opened}, {"baseindex", "basepanel", nullptr}};
+    if (doors) layers.push_back({"roofindex", "roofpanel", &grid});
+    for (auto& layer : layers) {
         std::map<std::pair<string, Bytes>, uint32_t> known;
         std::vector<string> names;
         Bytes tiles, panels;
         for (int y = 0; y < plan.height; ++y)
             for (int x = 0; x < plan.width; ++x) {
                 Bytes corner;
-                const int top = base ? -1 : tops[size_t(y)*plan.width + x];
+                const size_t at = size_t(y)*plan.width + x;
+                const int top = !layer.names || (layer.names == &opened && doorway[at]) ? -1 : tops[at];
                 for (auto [i, j] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}}) // 2000 a tile, up is negative
                     half(corner, uint32_t(top < 0 ? -20*plan.stand_at(x, y, i, j) : -top));
-                const string& name = base ? margin : grid[size_t(y)*plan.width + x];
+                const string& name = layer.names ? (*layer.names)[at] : margin;
                 auto [it, fresh] = known.try_emplace({name, corner}, uint32_t(known.size()));
                 half(tiles, it->second);
                 if (!fresh) continue;
@@ -185,8 +196,8 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
                 panels.resize(panels.size() + 4);
                 names.push_back(name);
             }
-        add(base ? "baseindex" : "panelindex", tiles);
-        uint32_t at = add(base ? "basepanel" : "uniquepanel", panels);
+        add(layer.index, tiles);
+        uint32_t at = add(layer.panels, panels);
         for (auto& name : names) {
             texts.push_back({at + 8, name});
             at += panel_size;

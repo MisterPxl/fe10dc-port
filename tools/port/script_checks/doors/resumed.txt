@@ -1,0 +1,20 @@
+# The battle save, resumed on turn 2. On turn 3 the thief goes through the door that she opened on turn 1.
+wait 2600
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+log MARK resumed
+phase 9 2200
+cursor 8 8
+wait 30
+press 0x100 4 60
+cursor 11 8
+wait 20
+press 0x100 4 150
+pick Wait
+wait 60
+log MARK end
+shot
+quit

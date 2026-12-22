@@ -77,11 +77,13 @@ struct Dialogue {
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
 struct Place {
-    std::string kind; // visit or chest
+    std::string kind; // visit, chest or door
     Tile position;
     std::string speaker{}; // a character, or empty: the text shows no name
-    std::string text;      // of a visit; a chest has none
-    std::string item{};    // for the unit, or empty. A chest always has one
+    std::string text{};    // of a visit only
+    std::string item{};    // for the unit, or empty. A chest always has one, a door never
+    int turn = 0;          // quarter turns of a door
+    bool closed() const { return kind != "visit"; } // keeps units out: they use it from the next tile
 };
 struct Scene {
     std::string map;

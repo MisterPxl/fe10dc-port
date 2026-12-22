@@ -485,13 +485,17 @@ class Format2Tests(Project):
     def test_places(self):
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
         chest = {"kind": "chest", "x": 0, "y": 0, "item": "lamp"}
+        door = {"kind": "door", "x": 0, "y": 0}
         original = self.read(MAP)
         for places, problem in (
                 ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
-                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest"),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest door"),
                 ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
                 ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
                 ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
+                ([door, visit], None), ([dict(door, turn=3)], None), ([dict(door, turn=4)], "#/places/0/turn: expected an integer in 0..3"),
+                ([dict(door, item="lamp")], "unknown field item"), ([dict(chest, turn=1)], "unknown field turn"),
+                ([dict(door, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the door"),
                 ([dict(visit, x=5)], "#/places/0/x: outside map width"),
                 ([visit, visit], "#/places/1: tile already used"),
                 ([dict(visit, x=4, y=1)], "#/places/0: tile already used by the objective"),
@@ -639,11 +643,11 @@ class Format2Tests(Project):
             self.assertTrue(match(self.root, folder / "v2", MAP))
         obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
                          {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"},
-                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}]
+                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}]
         self.write(MAP, obj)
         self.check(target=True)
         self.assertTrue(match(self.root, folder / "v2", MAP))
-        for i, kind in ((0, "chest"), (2, "visit"), (2, "door")):
+        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest")):
             wrong = json.loads(json.dumps(obj))
             wrong["places"][i]["kind"] = kind
             self.write(MAP, wrong)

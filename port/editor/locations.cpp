@@ -45,7 +45,7 @@ std::vector<Link> references(const Project& p, Table table, const string& id) {
                     links.push_back({label+"Line "+to_string(i+1),path+"events/"+to_string(i)});
         for (size_t i = 0; i < c.places.size(); ++i)
             if (table == Table::Items ? c.places[i].item == id : table == Table::Characters && c.places[i].speaker == id)
-                links.push_back({label+(c.places[i].kind == "chest" ? "Chest " : "Visit ")+to_string(i+1),path+"places/"+to_string(i)});
+                links.push_back({label+kind_name(c.places[i])+" "+to_string(i+1),path+"places/"+to_string(i)});
     }
     return links;
 }

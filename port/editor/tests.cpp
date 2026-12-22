@@ -430,6 +430,15 @@ static int check_army(const fs::path& copy) {
     p.chapters[0].props.push_back({"tree", {1, 0}});
     CHECK(scene_problem(p, 0).find("chest at 1, 0") != string::npos);
     p.chapters[0].props.pop_back();
+    // A door does the same, and the Scene shows it closed and turned.
+    p.chapters[0].places[0] = {"door", {1, 0}, {}, {}, {}, 1};
+    CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty());
+    CHECK(!needed(p.chapters[0], {1, 0}) && barred(p.chapters[0], {1, 0}) && !move_unit(p.chapters[0], 1, {1, 0}));
+    CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].places.empty());
+    CHECK(shown.chapters[0].props.back().model == rd::door.key && shown.chapters[0].props.back().turn == 1);
+    CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::door);
+    CHECK(rd::lay(p, p.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::door && plan.props.back().turn == 1);
+    CHECK(plan.terrain[1].rules() == rd::door.terrain && plan.terrain[1].name != rd::door.terrain);
     p.chapters[0].places[0] = {"visit", {1, 0}, "guard", "Go.", "salve"};
     p.terrain[0].radiant = "deep"; // the bank
     p.chapters[0].units[2].position = {3, 1};

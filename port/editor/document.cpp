@@ -96,7 +96,7 @@ bool closed(const Prop& prop) {
 
 bool barred(const Chapter& c, Tile t) {
     const int i = prop_at(c, t);
-    if (chest_at(c, t)) return true;
+    if (shut_at(c, t)) return true;
     return i >= 0 && closed(c.props[size_t(i)]);
 }
 
@@ -115,7 +115,7 @@ bool fits(const Chapter& c, const Prop& prop, int except) {
         for (int x = prop.position.x; x <= to.x; ++x) {
             const int other = prop_at(c, {x, y});
             if (other >= 0 && other != except) return false;
-            if (chest_at(c, {x, y}) || (closed(prop) && needed(c, {x, y}))) return false;
+            if (shut_at(c, {x, y}) || (closed(prop) && needed(c, {x, y}))) return false;
         }
     return true;
 }

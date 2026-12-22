@@ -370,6 +370,21 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Doors, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Fifth part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `door`. The builder writes a location event with command 11 and `DoorOpen`, puts the
+disc's gate `gate_day01` on the tile and gives the map a roof layer, [as the disc does](../formats/maps_events.md#42-trigger-kinds). A map without a door has no roof layer, as before.
+
+- **In the game:** `tools/port/script_checks/doors/check.sh`, 15 checks in the game and 48 lines in all. Four doors close four lanes: no unit crosses a closed one, a copied key opens and is spent, a copy of Heather
+  opens without one, a chest key and empty hands do not, a door opens once, and a unit then walks through. After a Battle Save and a resume, the two open doors are open, the two others closed, and a unit walks through.
+  The closed gate, the open one and the range that goes through it were seen in pictures.
+- **In the files:** `verify.py` compares the event, flag, model, turn, closed terrain and open terrain of each door, and that only doors bring a roof layer.
+- **In Campaign Studio:** `fe10_editor_ui` adds a door, turns it, removes it and undoes. `fe10_editor_engine_tests --arrive` shows one in the Scene and starts F5 with it. Opening one with F5 was not played.
+- The other `check.sh` of the handoff's list, the campaign and editor suites, and all 16 modes of `fe10_editor_engine_tests` pass. Core and format suites and
+  the builder pass with AddressSanitizer. The test's limit for a lit picture went from 150 to 100 bright samples: the gate hides much of a map of 5 x 3 tiles.
+- **Found by `--arrive`:** the game reads the terrain `外扉` as `扉`, so the host refused the Scene. The builder now writes `扉`.
+- Not run: Windows, Rev 1, a try by hand, an enemy with a key, a flier over a closed door, a door on a slope.
+
 ### Chests, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Fourth part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `chest`. The builder writes a location event with command 12 and puts the

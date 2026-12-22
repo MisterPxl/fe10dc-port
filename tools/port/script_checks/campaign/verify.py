@@ -127,7 +127,8 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     place, (ox, oy) = r['map'], (ch['radiant']['x'], ch['radiant']['y'])
 
     m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
-    grid, rows = m.terrain_grid(), ch['map']
+    # What the game sees at the start: a map of ours has a roof layer only for its closed doors.
+    grid, rows = m.terrain_grid('roof' if 'roof' in m.layers and ch['radiant']['map'] == 'flat' else 'main'), ch['map']
     w, h = len(rows[0]), len(rows)
     looks = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
     flat = ch['radiant']['map'] == 'flat'
@@ -140,7 +141,16 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     # Scenery changes the rules under its footprint: one placement for each piece, after the ground.
     under = [i['rect'] for i in m.mapinst()[1:]] if flat else []
     chests = [(v['x'] + ox, v['y'] + oy) for v in ch.get('places', []) if v['kind'] == 'chest']
-    check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests))
+    doors = [(v['x'] + ox, v['y'] + oy, v.get('turn', 0)) for v in ch.get('places', []) if v['kind'] == 'door']
+    check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests) + len(doors))
+    if flat:
+        check(cid + ': a roof layer only with doors', ('roof' in m.layers) == bool(m.header['flags'] & 0x10000000) == bool(doors))
+    if doors:
+        shown = [(i['x'], i['y'], i['rot']) for i in m.mapinst() if m.mapdesc()[i['desc']]['flags'] & 0x1000]
+        opened = m.terrain_grid()
+        apart = {(x, y) for y in range(size[1]) for x in range(size[0]) if grid[y][x] != opened[y][x]}
+        check(cid + ': doors', sorted(shown) == sorted((x, y, -64 * turn % 256) for x, y, turn in doors) and apart == {d[:2] for d in doors} and
+              all(grid[y][x] == '扉' and opened[y][x] == wanted[y][x] for x, y, _ in doors))
     if chests:
         shown = [tuple(i['rect'][:2]) for i in m.mapinst() if i['model'] == 'trsr01']
         check(cid + ': chests', all(shown.count(at) == 1 and grid[at[1]][at[0]] == '宝箱' for at in chests))
@@ -203,10 +213,10 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     good = len(found) == len(places) + ('x' in win)
     for i, v in enumerate(places):
         flag = 'place_%d' % i
-        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, 12 if v['kind'] == 'chest' else 9, flag))]
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'door': 11, 'chest': 12}[v['kind']], flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
-            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest')
+            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] == 'door')
     check(cid + ': places', good)
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
                       for e in ch.get('events', []) + [v for v in places if v['kind'] == 'visit'])
