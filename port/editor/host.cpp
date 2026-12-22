@@ -170,12 +170,53 @@ void equip(const Deployment& d, int n) {
     }
 }
 
+// A chapter of a format 2 campaign: its records hold the values of the unit.
+void check_story(const Deployment& d, int slot) {
+    int stats[FE10_UNIT_STAT_COUNT]{};
+    if (units->stats(slot, stats) != FE10_OK || stats[FE10_UNIT_STAT_HP_MAX] != d.hp || stats[FE10_UNIT_STAT_MOV] != d.move)
+        fail(d.id + ": the game has " + std::to_string(stats[FE10_UNIT_STAT_HP_MAX]) + " HP and " +
+             std::to_string(stats[FE10_UNIT_STAT_MOV]) + " movement.");
+}
+
+// The same chapter, once it runs: units arrive, on another tile when theirs is taken, and the game gives them
+// the slots of the dead.
+void follow(int turn) {
+    auto alive = [](int n, const string& who) {
+        const char* pid = nullptr;
+        double hp = 0;
+        return units->string(n, "pid", &pid) == FE10_OK && who == pid && units->number(n, "hp", &hp) == FE10_OK && hp > 0;
+    };
+    const size_t count = script.units.size();
+    for (size_t i = 0; i < count; ++i)
+        if (slots[i] > 0 && !alive(slots[i], script.units[i].pid)) slots[i] = -1; // gone for good
+    for (size_t i = 0; i < count; ++i) {
+        const auto& d = script.units[i];
+        if (slots[i] || turn < d.turn) continue;
+        auto fresh = [&](int n) {
+            double x = 0;
+            return n > 0 && std::find(slots, slots + count, n) == slots + count && alive(n, d.pid) &&
+                   units->number(n, "x", &x) == FE10_OK && x > 0;
+        };
+        int found = units->at(d.tile.x, d.tile.y);
+        if (!fresh(found)) {
+            found = 1;
+            while (found <= units->count() && !fresh(found)) ++found;
+            if (found > units->count()) continue;
+        }
+        slots[i] = found;
+        check_story(d, found);
+        std::fprintf(stderr, "fe10-editor: %s arrived, slot=%d turn=%d\n", d.id.c_str(), found, turn);
+    }
+}
+
 // Once all placements resolve to the requested native actors, apply the
 // authored values. Never overwrite them again after play begins. In edit mode, `late` leaves out a unit of
 // the disc that the game could not place.
 bool deploy(bool late) {
     for (size_t i = 0; i < script.units.size(); ++i) {
         auto& d = script.units[i];
+        slots[i] = 0;
+        if (d.turn) continue; // not there yet
         int n = units->at(d.tile.x, d.tile.y);
         const char* pid = nullptr;
         const char* jid = nullptr;
@@ -190,12 +231,8 @@ bool deploy(bool late) {
     for (size_t i = 0; i < script.units.size(); ++i) {
         const auto& d = script.units[i];
         if (!slots[i]) continue;
-        if (story) { // its records hold its values
-            int stats[FE10_UNIT_STAT_COUNT]{};
-            if (units->stats(slots[i], stats) != FE10_OK || stats[FE10_UNIT_STAT_HP_MAX] != d.hp || stats[FE10_UNIT_STAT_MOV] != d.move)
-                fail(d.id + ": the game has " + std::to_string(stats[FE10_UNIT_STAT_HP_MAX]) + " HP and " +
-                     std::to_string(stats[FE10_UNIT_STAT_MOV]) + " movement.");
-        } else equip(d, slots[i]);
+        if (story) check_story(d, slots[i]);
+        else equip(d, slots[i]);
         if (d.guest) join_side(d, slots[i]);
         std::fprintf(stderr, "fe10-editor: %s slot=%d tile=%d,%d hp=%d mov=%d\n", d.id.c_str(),
                      slots[i], d.tile.x, d.tile.y, d.hp, d.move);
@@ -486,6 +523,7 @@ Files tell(const campaign::Project& source) {
         const Tile origin = c.radiant->origin;
         script.units.push_back({u.id, pid(who.id), jid(role.id), {origin.x + u.position.x, origin.y + u.position.y},
                                 u.side == "player", who.hp, role.move, {}, {}});
+        script.units.back().turn = u.turn;
     }
     campaign::host::share_effects(built.effects);
     return std::move(built.files);
@@ -576,6 +614,7 @@ void frame(int number, bool drawn) {
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&
         request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request, number);
     if (editing && deployed) aim();
+    if (story && !editing && deployed) follow(state.turn);
     if (drawn && deployed && number - started >= 24 && number >= complete) capture(number, state);
 }
 

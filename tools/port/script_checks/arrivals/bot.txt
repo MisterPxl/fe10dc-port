@@ -1,0 +1,17 @@
+# Ends three turns. The player does nothing.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+# Ends the turn and gives it 2200 frames, about 1400 are needed. No side has the number 9: "phase 1" would miss
+# an enemy phase of less than 400 frames.
+phase 9 2200
+shot
+phase 9 2200
+shot
+phase 9 2200
+shot
+phase 9 600
+quit

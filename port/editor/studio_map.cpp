@@ -402,6 +402,7 @@ bool Studio::canvas(float height) {
             string hint = name_of(doc.project.terrain,c.map[hover_tile.y][hover_tile.x]);
             if (i >= 0) {
                 hint += "\n"+unit_name(doc.project,c.units[i])+"  ·  "+c.units[i].side;
+                if (c.units[i].turn) hint += "  ·  turn "+std::to_string(c.units[i].turn);
             }
             SetTooltip("%s",hint.c_str());
         }

@@ -156,6 +156,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         want = {}
         for u in ch['units']:
             g = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
+            g += '_t%d' % u['turn'] if 'turn' in u else ''
             kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
             kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
             who = 'PID_' + u['character'] if 'character' in u else None
@@ -178,6 +179,17 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     number = int(code.rsplit('BMSetChapter(', 1)[1].split(')')[0], 0)
     check(cid + ': script', event in code and 'event[unit_defeat "%s"]' % leader in code and
           number == (54 if n + 1 == count else n + 1) and all('set("C_%s")' % f in code for f in win.get('set', [])))
+    # One event for each turn with arrivals, in the player's phase. It brings the groups of that turn and no other.
+    arrivals = {}
+    for u in ch['units']:
+        if 'turn' in u:
+            arrivals.setdefault(u['turn'], set()).add({'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']])
+    want = {'event[turn %d, %d, 0]' % (t, t): sorted('DisposRank("%s_%s_t%d")' % (place, g, t) for g in gs) for t, gs in arrivals.items()}
+    got = {}
+    for block in code.split('event[turn ')[1:]:
+        body = block.split('\n}', 1)[0]
+        got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
+    check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want))
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
                      for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END')

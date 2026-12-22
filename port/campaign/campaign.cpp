@@ -307,13 +307,18 @@ struct Catalog {
     bool deployment(Field u, Unit& unit, Ids& placed) const {
         if (!u.value.is_object()) return u.fail("expected an object"), false;
         if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"}, {"ai"});
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "turn"});
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
+            if (u.value.find("turn")) {
+                unit.turn = u["turn"].number();
+                if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
+            }
             if (army.count(u["character"].ref(characters, "character")))
                 u["character"].fail("a character of the army can only be a player unit");
             return true;
         }
         if (u.value.find("ai")) u["ai"].fail("a player unit has none");
+        if (u.value.find("turn")) u["turn"].fail("a player unit has none");
         u.object({"id", "side", "deploy", "x", "y"}, {"character", "items"});
         unit.deploy = u["deploy"].choice({"join", "forced", "free"});
         if (unit.deploy == "free") {
@@ -392,7 +397,7 @@ struct Catalog {
             if (unit.side == "player" && named) players.insert(unit.id);
             // A forced unit that died leaves its place free.
             open = open || !named || (unit.deploy == "forced" && mortal.count(unit.character));
-            if (unit.side == "enemy") enemy = true;
+            if (unit.side == "enemy" && !unit.turn) enemy = true;
             unit.position = position(u);
             if (!occupied.emplace(unit.position.x, unit.position.y).second) u.fail("tile already occupied");
             if (u.value.find("items")) u["items"].each([&](Field item) { unit.items.push_back(item.ref(items, "item")); });
@@ -411,7 +416,7 @@ struct Catalog {
         const Keys sets = v2 ? Keys{"set"} : Keys{};
         if (kind == "rout") {
             win.object({"kind"}, sets);
-            if (!enemy) win.fail("rout requires an enemy");
+            if (!enemy) win.fail(v2 ? "rout requires an enemy who is there from the start" : "rout requires an enemy");
         } else {
             win.object({"kind", "unit", "x", "y"}, sets);
             out.reach = Reach{needed(win["unit"]), position(win), kind};

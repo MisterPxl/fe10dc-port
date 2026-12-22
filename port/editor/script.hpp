@@ -9,7 +9,7 @@
 
 namespace fe10::editor::rd {
 
-enum EventKind : uint8_t { Plain = 0, FlagSet = 1, Location = 5, AfterAction = 7, UnitDefeat = 11 };
+enum EventKind : uint8_t { Plain = 0, FlagSet = 1, Turn = 3, Location = 5, AfterAction = 7, UnitDefeat = 11 };
 
 class Script {
     Bytes strings, code;

@@ -125,6 +125,8 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   **Characters → Member of the army** does it by hand.
 - **Behaviour** of an enemy, ally or other unit, below its character: go for the nearest opponent, go for those nearby, wait for a target, never move, or do nothing.
   The Scene shows nobody acting: play with **F5** to see it.
+- **Turn of arrival** of the same units, below the behaviour: 1 is the start of the chapter. The Scene and the grid show everybody, whatever their turn; the grid's
+  tooltip and the unit list of **F5** say when they come.
 - **Goal.** Arrive, Seize or Rout, and the story flags that the victory sets. **Dialogue → Shown** ties a line to a flag.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
 - **Database.** **Record of the disc to copy** is the `base` of a character, class or item: type it or choose it from your disc.

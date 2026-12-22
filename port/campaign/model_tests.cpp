@@ -76,8 +76,9 @@ int main() {
     {
         auto calm = *next;
         calm.chapters[0].units[2].ai = "hold";
+        calm.chapters[0].units[2].turn = 3;
         const auto text = fe10::campaign::encode(calm);
-        CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
         CHECK(fe10::campaign::encode(*next).at("chapters/crossing.json").find("\"ai\"") == std::string::npos);
     }
     const auto& hill = next->chapters[1];

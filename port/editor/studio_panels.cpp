@@ -38,8 +38,8 @@ void free_card() {
 }
 
 bool last_enemy(const Chapter& c, int i) {
-    return !c.reach && c.units[i].side == "enemy" &&
-        std::count_if(c.units.begin(),c.units.end(),[](auto& u) {return u.side == "enemy";}) == 1;
+    return !c.reach && c.units[i].side == "enemy" && !c.units[i].turn &&
+        std::count_if(c.units.begin(),c.units.end(),[](auto& u) {return u.side == "enemy" && !u.turn;}) == 1;
 }
 
 // Draw the two ordered lists with one set of reordering controls.
@@ -72,14 +72,15 @@ void Studio::edit(const char* title, string& field, float multiline) {
     PopID();
 }
 
-void Studio::number(const char* label, int& field, int minimum) {
+void Studio::number(const char* label, int& field, int minimum, int maximum) {
     PushID(label);
     caption(label);
     SetNextItemWidth(-1);
     int value = field;
     if (InputInt("##integer",&value) && value != field) {
-        doc.before_change(GetID("number"));
-        field = std::max(minimum,value);
+        value = std::clamp(value,minimum,maximum);
+        if (value != field) doc.before_change(GetID("number"));
+        field = value;
     }
     if (IsItemDeactivated()) doc.end_group();
     PopID();
@@ -426,7 +427,10 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     caption("Character");
     auto who = u.character;
     if (combo("character of unit",who,choices)) return change(u.side,who,"");
-    if (!player) behaviour(doc.current().units[index]);
+    if (!player) {
+        behaviour(doc.current().units[index]);
+        arrival(doc.current().units[index],locked);
+    }
     return false;
 }
 
@@ -441,6 +445,17 @@ void Studio::behaviour(Unit& unit) {
          now == "near" ? "Stays until an opponent is two turns away, then goes for it." :
          now == "wait" ? "Stays until it can reach an opponent in one turn, then attacks." :
          now == "hold" ? "Attacks from its tile only." : "Only strikes back.",faint);
+}
+
+// The first turn is the start of the chapter: the project has no field for it.
+void Studio::arrival(Unit& unit, bool locked) {
+    int turn = std::max(1,unit.turn);
+    BeginDisabled(locked);
+    number("Turn of arrival",turn,1,99);
+    EndDisabled();
+    unit.turn = turn == 1 ? 0 : turn;
+    wrap(!unit.turn ? "On the map from the start." :
+         "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
 }
 
 void Studio::unit_properties(int index) {
@@ -518,12 +533,12 @@ void Studio::chapter_properties() {
     bool enemies = false;
     for (auto& unit : c.units) {
         if (unit.side == "player" && !unit.character.empty()) players.push_back({unit.id,unit.id});
-        if (unit.side == "enemy") enemies = true;
+        if (unit.side == "enemy" && !unit.turn) enemies = true;
     }
     caption("Victory");
     string mode = c.reach ? c.reach->kind : "rout";
     if (combo("victory",mode,doc.army() ? army_objectives : objectives)) {
-        if (mode == "rout" && !enemies) fail("Add an enemy before using a rout objective.");
+        if (mode == "rout" && !enemies) fail("Rout needs an enemy who is there from the start.");
         else {
             doc.before_change();
             if (mode == "rout") c.reach.reset();

@@ -230,14 +230,14 @@ A player unit has one more field, `deploy`:
 | `forced` | `character` | A member of the army who must stand here, with the items it has. If it is dead, the place is free. |
 | `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
 
-The character of a `join` or `forced` unit is in `army`. Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and with characters outside
+The character of a `join` or `forced` unit is in `army`. Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and [`turn`](#arrivals), and with characters outside
 the army. A chapter needs at least one `join` or `forced` unit.
 
 ### Victory, defeat and events
 
 | Victory | Meaning |
 |---|---|
-| `{"kind": "rout"}` | No enemy left. |
+| `{"kind": "rout"}` | No enemy left on the map. Those who [arrive later](#arrivals) do not count. |
 | `{"kind": "seize", "unit": "courier", "x": 1, "y": 0}` | The unit chooses Seize on the tile. |
 | `{"kind": "arrive", "unit": "courier", "x": 4, "y": 1}` | The unit chooses Arrive on the tile. |
 
@@ -266,6 +266,22 @@ in a chapter when the `defeat` names it, or when it cannot be on the map (no uni
 
 Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/behaviour/check.sh NEW_FOLDER`. A unit that only carries a staff did not heal
 in that test, so do not count on enemy healers yet.
+
+### Arrivals
+
+`turn`, from 2 to 99, brings an enemy, ally or other unit as that turn starts. Without it the unit is there from the start. A player unit has none.
+
+```json
+{"id": "patrol", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "near", "turn": 3}
+```
+
+- It comes at the beginning of the player's phase, so the player sees it before it acts in the same turn.
+- If somebody stands on its tile, it takes the nearest free one. Two units of a chapter still cannot have the same tile in the file.
+- Its character may be on the map already, or may have died there: each unit is a new one.
+- A `rout` does not wait: when the last enemy on the map falls, the chapter is won, whoever was still to come. So it needs an enemy who is there from the start.
+- Units still to come count for the limit of 254.
+
+Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER`.
 
 ### Target limits
 

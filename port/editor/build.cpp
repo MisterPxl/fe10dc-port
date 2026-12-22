@@ -6,6 +6,7 @@
 #include "script.hpp"
 
 #include <algorithm>
+#include <set>
 
 namespace fe10::editor::rd {
 namespace {
@@ -21,6 +22,17 @@ string file_name(string s) {
 struct Side { const char *side, *group; uint8_t army, param; };
 constexpr Side sides[]{{"player", "_mikata", 0, 1}, {"enemy", "_teki", 1, 14}, {"ally", "_midori", 2, 7}, {"other", "_ki", 3, 6}};
 
+// The turns with arrivals of a side, in order. 0 is the start of the chapter.
+std::set<int> turns(const Chapter& c, const Side& s) {
+    std::set<int> out;
+    for (auto& u : c.units) if (u.side == s.side) out.insert(u.turn);
+    return out;
+}
+// A group of its own for each turn: maps_events.md, "Units that arrive".
+string group_name(const Slot& slot, const Side& s, int turn) {
+    return slot.map + s.group + (turn ? "_t" + std::to_string(turn) : "");
+}
+
 // Who stands where. The flags decide who joins and who fills a place: maps_events.md 3.2.
 Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char* rank, const std::map<string, int>& levels) {
     enum : uint32_t { Enemy = 0x48, Join = 0x1848, Forced = 0x1c40, Free = 0x440, Leader = 4 };
@@ -28,14 +40,14 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
     std::map<uint32_t, string> refs;
     uint32_t serial = rank[0] == 'n' ? 4000 : 6000;
     const auto origin = c.radiant->origin;
-    for (auto& s : sides) {
+    for (auto& s : sides) for (int turn : turns(c, s)) {
         // Named units first: a free place takes whoever is left.
         std::vector<const Unit*> group;
         for (bool named : {true, false})
-            for (auto& u : c.units) if (u.side == s.side && u.character.empty() != named) group.push_back(&u);
-        if (group.empty()) continue;
+            for (auto& u : c.units)
+                if (u.side == s.side && u.turn == turn && u.character.empty() != named) group.push_back(&u);
         word(labels, uint32_t(data.size()));
-        word(labels, uint32_t(push(names, slot.map + s.group + "_" + rank)));
+        word(labels, uint32_t(push(names, group_name(slot, s, turn) + "_" + rank)));
         data.insert(data.end(), {uint8_t(group.size()), 7, 1, s.param});
         for (auto* u : group) {
             const auto at = uint32_t(data.size());
@@ -108,8 +120,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     s.call("BlackOut");
     s.call("MapLoad", slot.map);
     for (auto& side : sides)
-        if (std::any_of(c.units.begin(), c.units.end(), [&](auto& u) { return u.side == side.side; }))
-            s.call("InstantDisposRank", slot.map + side.group);
+        if (turns(c, side).count(0)) s.call("InstantDisposRank", group_name(slot, side, 0));
     if (seize) hero_skill("UnitAddSkill");
     s.call("UnitFocusByPID_Wait", hero);
     s.call("FadeIn", 100);
@@ -117,6 +128,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     speak("start");
     s.call("MapInfoShow");
     s.finish("Opening0");
+
+    // Arrivals, as the player's phase starts. DisposRank waits until they stand.
+    std::set<int> arrivals;
+    for (auto& side : sides) for (int turn : turns(c, side)) if (turn) arrivals.insert(turn);
+    for (int turn : arrivals) {
+        for (auto& side : sides) if (turns(c, side).count(turn)) s.call("DisposRank", group_name(slot, side, turn));
+        s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
+    }
 
     if (c.reach) {
         const auto at = c.reach->target;

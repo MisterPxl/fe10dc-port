@@ -69,6 +69,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 **Database** pages, each checked in the game. [Record](EDITOR_PLAN.md#values-of-the-database-macos-arm64-rfee01-rev-0-2026-12-22).
 **Step 5, item 2, started** (2026-12-22): `ai` chooses what an enemy, ally or other unit does, checked in the game.
 [Record](EDITOR_PLAN.md#behaviour-of-units-macos-arm64-rfee01-rev-0-2026-12-22).
+**Reinforcements by turn, done** (2026-12-22): `turn` brings an enemy, ally or other unit, checked in the game and with F5.
+[Record](EDITOR_PLAN.md#units-that-arrive-macos-arm64-rfee01-rev-0-2026-12-22).
 
 ## Next session
 
@@ -83,10 +85,11 @@ Platform: macOS ARM64, RFEE01 Rev 0 (`orig/RFEE01/files`), build `build/ci-gfx` 
 This also covers what no test has: the system's save dialog, a drop with the mouse, a save resumed from the launcher. An installed campaign shows in
 `campaigns/` of the user folder: check it before writing that the game was played.
 
-**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: the AI choice is done; next reinforcements by turn, then chests, doors and villages;
+**Next work here: step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**: the AI choice and the reinforcements by turn are done; next chests, doors and villages;
 then objectives and events. This is what the first chapter of another game needs (step 6). Add a field to the
-format only with its game effect tested. First piece: a group of enemies that arrives at a turn (a group of its own in `dispos`, brought by a turn event of the script).
-To try by hand when the user wants: change values in **Database** and a **Behaviour**, then **F5**.
+format only with its game effect tested. First piece: a village to visit (command 9 of a location event gives an item or a line). Doors and chests (11, 12) depend on a key or skill that is not traced yet:
+read `fn_80172B18` first ([maps_events.md](../formats/maps_events.md#42-trigger-kinds)). Still open in item 2: player units that arrive later.
+To try by hand when the user wants: change values in **Database** and a **Behaviour** or a **Turn of arrival**, then **F5**.
 
 **The asset browser is merged** (2026-12-22): cards with pictures for units and scenery, and any model of the disc as scenery. Its plan and what is left:
 [ASSET_BROWSER_PLAN.md](ASSET_BROWSER_PLAN.md). The catalogue of the disc is the member `Studio::catalog`.
@@ -101,18 +104,19 @@ To try by hand when the user wants: change values in **Database** and a **Behavi
 - Null-page reads in `fn_80018888` with some units (emulated as 0, no crash): which unit causes them is not known.
 - When Windows is available: `--ford`, `--reload`, `--tale`, `--fall`, `--fresh`, and a chapter built by hand; then mark M4.2d done in ROADMAP.md and PHASE4_NEXT.md.
 
-**Checks to run after a change in the editor** (all passed on 2026-12-22 with step 5, item 1). Build every target first: an old test binary has given a false pass.
+**Checks to run after a change in the editor** (all passed on 2026-12-22 with the reinforcements). Build every target first: an old test binary has given a false pass.
 
 ```bash
 export PATH=$PWD/build/ui-tools/bin:$PATH
 ninja -C build/ci-gfx fe10_host fe10_editor fe10_editor_tests fe10_editor_ui_tests fe10_editor_engine_tests \
   fe10_campaign_pack fe10_campaign_build fe10_campaign_check
 ctest --test-dir build/ci-gfx/editor -j3 --output-on-failure
-# modes: flat hills chase props ford reload edit camera pick units army tale fall fresh, or none; four at a time, ford is the longest (2 min)
+# modes: flat hills chase props ford reload edit camera pick units army tale fall fresh arrive, or none; four at a time, ford is the longest (2 min)
 build/ci-gfx/editor/fe10_editor_engine_tests --tale sdk/campaigns/river-post $PWD/build/ci-gfx/fe10_host $PWD/orig/RFEE01/files
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 43 PASS, 35 s
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 33 PASS, 15 s: the values of the Database
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 48 PASS, 16 s: the `ai` of units
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 45 PASS, 35 s
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 34 PASS, 15 s: the values of the Database
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 49 PASS, 16 s: the `ai` of units
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/arrivals/check.sh NEW_FOLDER   # 63 PASS, 25 s: the `turn` of units
 ```
 
 Each `check.sh` looks for the campaign tools beside `fe10_host`. In `build/ci-gfx` they are in `editor/`, so give it a FOLDER with links to the three.
@@ -120,6 +124,9 @@ Under AddressSanitizer: `build/editor-asan` (ninja, then ctest; build `fe10_camp
 
 **Traps met on the last parts**
 
+- The bot's `phase 1` misses an enemy phase of less than 400 frames and then waits 20,000. `arrivals/bot.txt` uses `phase 9 2200`: it ends the turn and waits that long.
+- Two player units side by side have **Trade** in their menu: Wait is one entry further down.
+- `host.cpp` follows the units of a chapter played with **F5**. A new way to enter or leave the map must be added to `follow()`.
 - A mod can act on units only while the player's cursor is free: `units.give_item` fails before that. `script_checks/values/watch` tries again each frame.
 - Clicks that a tool sends to Campaign Studio in the background do nothing. The UI test clicks through ImGui instead; the unit window covers the page list
   until it is closed.

@@ -423,6 +423,15 @@ first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for
 **Open:** in the same test an enemy Priest with a copy of the Heal staff never healed an enemy at 5 of 30 HP, 1 or 3 tiles away, in up to three turns. The cause
 is not known; the disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
 
+**Units that arrive.** The disc puts them in a group of their own (`_zNN_`) and brings it with a turn event: `event[turn 8, 8, 0]` calls `DisposRank("bmap0103_z02")`, in
+the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010BED8`, `fn_8010C408`, `fn_8010B964`) **[C]** and played for enemy, ally and other
+(`script_checks/arrivals`, macOS ARM64, Rev 0, 2026-12-22) **[V]**:
+
+- In a group of gtype 1, as nearly all `_zNN_` groups are, a unit whose tile is taken goes to the free tile that costs it the least movement. In a group of another gtype
+  the code leaves that unit out (not played).
+- A record of side 1 to 3 with flag 8 makes a new unit, also when its PID is on the map or has died there.
+- `ForceGetCount(1)` counts who is on the map: a rout does not wait for a group that has not come.
+
 **Who stands on a player's record [C]** (`fn_8010B964.cpp`, `fn_8010C200`; played in `script_checks/progress/`):
 
 | Flags | Disc use | Effect |

@@ -370,6 +370,22 @@ packaged, playable non-FE10 slice with saves on both targets.
 
 ## Verification record
 
+### Units that arrive, macOS ARM64, RFEE01 Rev 0, 2026-12-22
+
+Second part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`turn`](../formats/campaign.md#arrivals) on enemy, ally and other units of format 2. The builder writes a
+group for each side and turn, and one turn event for each turn, [as the disc does](../formats/maps_events.md). A project without the field gives the same files as before, so
+`builder_version` stays.
+
+- **In the game:** `tools/port/script_checks/arrivals/check.sh`, 7 of 7 and 63 lines in all, about 25 seconds. Six lanes over three turns: an enemy at turn 2 and one at turn 3 who
+  walks in that turn, an ally, an other unit, a tile that is taken, a character who died before. A second chapter is won by rout at turn 1 with a unit still to come.
+- **In the files:** `verify.py` compares the groups, and the turn events with what each brings.
+- **With F5:** `fe10_editor_engine_tests --arrive`, 45 seconds. The host used to wait for every unit at the start of the chapter; it now follows those that
+  arrive once they are there, and lets go of the dead.
+- **In Campaign Studio:** `fe10_editor_ui` changes **Turn of arrival** and undoes. Not seen on screen, not tried by hand.
+- `port/campaign` tests, the editor suites, `campaign/check.sh` (45), `values/check.sh` (34), `behaviour/check.sh` (49) and the 15 other modes of
+  `fe10_editor_engine_tests` in the handoff's list pass. Core and format suites and the builder pass with AddressSanitizer.
+- Not run: Windows, Rev 1, a Battle Save made before an arrival and resumed, more than one group at a time on a crowded map. Player units cannot arrive later yet.
+
 ### Behaviour of units, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 First part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`ai`](../formats/campaign.md#behaviour) on enemy, ally and other units of format 2. The builder writes

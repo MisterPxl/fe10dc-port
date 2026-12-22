@@ -120,6 +120,7 @@ struct Deployment {
     // Edit mode: the game moves a person who is on the map already instead of adding a second one, so a player
     // unit of such a person, and the sides the preview has no group for, come in as enemies and then change side.
     bool guest = false;
+    int turn = 0;          // a unit that arrives, only in a chapter of format 2 that is played
 };
 
 struct Paint {

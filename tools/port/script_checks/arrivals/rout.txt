@@ -1,0 +1,9 @@
+# Ends one turn: the chapter is won in it.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+phase 9 1500
+quit

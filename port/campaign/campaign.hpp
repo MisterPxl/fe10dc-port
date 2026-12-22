@@ -64,6 +64,7 @@ struct Unit {
     // Format 2, player side only: join, forced, or free (then without a character).
     std::string deploy{};
     std::string ai{}; // Format 2, the other sides: one of unit_ai, or empty
+    int turn = 0;     // Format 2, the other sides: arrives as this turn starts. 0: there from the start
 };
 struct Reach {
     std::string unit;

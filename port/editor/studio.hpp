@@ -6,6 +6,7 @@
 #include "pack.hpp"
 #include "gallery.hpp"
 
+#include <climits>
 #include <set>
 
 namespace fe10::editor {
@@ -134,6 +135,7 @@ private:
     // Format 2: side, deployment and character of a unit. True after a change, which moves every record.
     bool deployment(int index, bool lead, bool locked);
     void behaviour(Unit& unit);
+    void arrival(Unit& unit, bool locked);
     void take_disc(); // a new disc, and what the gallery has read of it
     void unit_palette();
     void scenery_palette();
@@ -176,7 +178,7 @@ private:
     void jump(const string& path);
     void database(Table target, int index = 0);
     void edit(const char* label, string& field, float multiline = 0);
-    void number(const char* label, int& field, int minimum = 1);
+    void number(const char* label, int& field, int minimum = 1, int maximum = INT_MAX);
     void reference(const char* label, string& id, const std::vector<Record>& choices);
     void change_tool(Tool to);
 };

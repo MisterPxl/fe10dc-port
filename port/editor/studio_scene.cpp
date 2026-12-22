@@ -461,7 +461,7 @@ void Studio::play_controls() {
             auto pos = GetCursorScreenPos();
             string name = unit_name(p,entry);
             label(pos+ImVec2(0,3),name,side_color(entry.side),bold,space()-81);
-            string health = u.hp <= 0 ? "—" : to_string(u.hp)+" / "+to_string(u.maximum);
+            string health = u.hp <= 0 ? entry.turn > int(f.turn) ? "turn "+to_string(entry.turn) : "—" : to_string(u.hp)+" / "+to_string(u.maximum);
             label(pos+ImVec2(space()-70,3),health,text);
             Dummy({1,21});
         }

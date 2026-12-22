@@ -220,6 +220,7 @@ class ProjectTests(Project):
             ("victory/set", [], "unknown field set"),
             ("units/0/deploy", "join", "unknown field deploy"),
             ("units/1/ai", "wait", "unknown field ai"),
+            ("units/1/turn", 2, "unknown field turn"),
             ("events/0/if", "late", "unknown field if"),
             ("defeat/unit", "nell", "unknown player unit"),
             ("events/0/on", "turn", "#/events/0/on"),
@@ -436,6 +437,10 @@ class Format2Tests(Project):
             ("units/0/ai", "wait", "#/units/0/ai: a player unit has none"),
             ("units/2/ai", "flee", "expected one of advance near wait hold idle"),
             ("units/2/ai", 1, "#/units/2/ai"),
+            ("units/0/turn", 2, "#/units/0/turn: a player unit has none"),
+            ("units/2/turn", 1, "#/units/2/turn: expected an integer in 2..99"),
+            ("units/2/turn", 100, "#/units/2/turn: expected an integer in 2..99"),
+            ("units/2/turn", "3", "#/units/2/turn"),
             ("units/2/deploy", "join", "unknown field deploy"),
             ("units/0/character", "watch", "unknown army character watch"),
             ("units/2/character", "ivo", "can only be a player unit"),
@@ -472,6 +477,9 @@ class Format2Tests(Project):
         ch["victory"] = {"kind": "rout", "set": ["beacon_warned"]}
         self.write(MAP, ch)
         self.check(target=True)
+        ch["units"][2]["turn"] = 3  # the only enemy: the chapter would be won before it comes
+        self.write(MAP, ch)
+        self.check("#/victory: rout requires an enemy who is there from the start")
 
     def test_dead_units(self):
         """A chapter cannot depend on somebody who may have died in an earlier one."""
@@ -595,8 +603,13 @@ class Format2Tests(Project):
             self.write(MAP, obj)
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
+        for turn in (2, 99):
+            obj["units"][2]["turn"] = turn
+            self.write(MAP, obj)
+            self.check(target=True)
+            self.assertTrue(match(self.root, folder / "v2", MAP))
         shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
-        for path, value in (("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
+        for path, value in (("units/0/turn", 2), ("units/2/turn", 1), ("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
                             ("units/0/side", "enemy"), ("units/0/ai", "wait"), ("units/2/ai", "flee"), ("events/0/if", "Late")):
             with self.subTest(path=path):
                 obj = self.read(MAP)

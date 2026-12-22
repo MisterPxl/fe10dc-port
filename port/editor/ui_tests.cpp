@@ -647,6 +647,16 @@ static int run() {
     CHECK(encode(q) == whole);
     hit(908,32);
     CHECK(q.chapters[1].units[3].ai == "wait" && back());
+    hit(1234,508); // Turn of arrival: one later than the start
+    CHECK(q.chapters[1].units[3].turn == 2 && tale.problem.empty());
+    hit(1234,508);
+    CHECK(q.chapters[1].units[3].turn == 3);
+    hit(1200,508); hit(1200,508); // and from the start again
+    CHECK(encode(q) == whole);
+    hit(1200,508); // no turn before the first
+    CHECK(encode(q) == whole);
+    for (int i = 0; i < 4; ++i) hit(908,32);
+    CHECK(encode(q) == whole && !tale.dirty());
     hit(1120,278); hit(1040,323); // Allegiance: player
     CHECK(encode(q) == whole);
     type(ImGuiKey_Escape);

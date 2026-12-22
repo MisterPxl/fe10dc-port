@@ -104,6 +104,12 @@
               "ai": {
                 "description": "What the unit does in its turn. Without it: advance.",
                 "enum": ["advance", "near", "wait", "hold", "idle"]
+              },
+              "turn": {
+                "description": "Arrives as this turn starts. Without it: there from the start.",
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 99
               }
             }
           }
