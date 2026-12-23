@@ -1,5 +1,8 @@
 /* Window and menu sprite drawing built on fn_8006E098: frames, bars, unit panels, range stats. */
 #include "game/rO_80065D64/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 struct Tex {
     u32 d[8];
@@ -591,7 +594,7 @@ void fn_8006F1B4(int x, int y, int f) {
         TexLoad(&t, 8);
         int tw = t.w;
 #if TARGET_PC
-        f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(OSGetTime(), (*(u32*)FE10_ABS(0x800000F8) >> 2) / 1000), 2000));
+        f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(fe10_calm_time(), (*(u32*)FE10_ABS(0x800000F8) >> 2) / 1000), 2000));
 #else
         f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(OSGetTime(), (*(u32*)0x800000F8 >> 2) / 1000), 2000));
 #endif
@@ -618,7 +621,7 @@ void fn_8006F6A4(int x, int y, int f) {
         TexLoad(&t, 0xA);
         int tw = t.w;
 #if TARGET_PC
-        f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(OSGetTime(), (*(u32*)FE10_ABS(0x800000F8) >> 2) / 1000), 2000));
+        f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(fe10_calm_time(), (*(u32*)FE10_ABS(0x800000F8) >> 2) / 1000), 2000));
 #else
         f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(OSGetTime(), (*(u32*)0x800000F8 >> 2) / 1000), 2000));
 #endif

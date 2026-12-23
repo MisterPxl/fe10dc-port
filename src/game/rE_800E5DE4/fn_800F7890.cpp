@@ -169,6 +169,7 @@ void fn_800F7A98(MapUnit* m) {
    object, put it on the hand node's matrix every frame and draw it right after the unit. */
 /* -1: no battle model; 1: weapon from settings.ini map.battle_models_weapons; 0: from the item */
 extern int fe10_battle_weapon(const void* charData, char* weapon, int wn, char* node, int nn, float* scale);
+extern float fe10_battle_weapon_unit_scale(const void* charData);
 extern void* fn_8023F1A4(const char*, int);
 extern FE10_PROTO void fn_8023F1A8(ptr32<const void>);
 extern void* fn_80006E1C();
@@ -369,7 +370,7 @@ static BMWeapon* BMW_Get(MapUnit* m) {
     w->node = fn_80009BC8((void*)m->model, node);
     if (w->node < 0) return NULL;
     if (!BMW_Load(name, &w->pack, &w->obj)) return NULL;
-    w->scale = sc;
+    w->scale = sc * fe10_battle_weapon_unit_scale(fn_800F43F0(m));   /* units.txt ^f */
     /* archers: the battle model carries bow joints (BW001..BW007, its own bow mesh "AR"
        hangs on them) that battle_retarget.py bends like the map bow; the attached xwp bow has
        the same joints and copies them. While the map model shows its arrow, the retargeted

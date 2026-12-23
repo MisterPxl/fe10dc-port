@@ -211,7 +211,39 @@ extern int fe10_unlock_hard(void);
 #else
 #define HARD_LOCKED(s) (!((s)->flags & 4))
 #endif
+#if TARGET_PC
+/* mouse pointing (port/rvl-extra/mouse.cpp, docs/port/INPUT.md): this window has no gauntlet,
+   so the generic chase cannot see its choices. Hover moves the frame to the choice under the
+   mouse; a click selects that choice first and then confirms it (a click beside the choices is
+   dropped). Choice k is centred at (cur.x6 + 0x55 + k * 0x73, cur.x8 + 0x5C), as the d-pad
+   code below places the frame. */
+extern int fe10_mouse_point(float* x, float* y, const float* m60);
+extern void fe10_mouse_confirm(void);
+extern void fe10_mouse_log(const char* what, int a, int b, int c, int d);
+static void FM_Mouse(void) {
+    float mx, my;
+    int mr = fe10_mouse_point(&mx, &my, 0);
+    if (!mr) return;
+    HelpBar::FMCursor* c = &lbl_804CB934->cur;
+    int hit = -1;
+    for (int k = 0; k < 3; k++) {
+        int cx = c->x6 + 0x55 + k * 0x73, cy = c->x8 + 0x5C;
+        if (mx >= cx - 0x73 / 2 && mx < cx + 0x73 / 2 && my >= cy - 24 && my < cy + 24) hit = k;
+    }
+    fe10_mouse_log("difficulty x,y,choice,sel", (int)mx, (int)my, hit, c->sel);
+    if (hit < 0) return;
+    if (hit != c->sel) {
+        c->sel = hit;
+        FM_MoveRect(c, c->x6 + 0x55 + hit * 0x73, c->x8 + 0x5C, 4, 4);
+        fn_80253EE4(0.0f, lbl_8036C5E8 + 0x91);
+    }
+    if (mr == 2) fe10_mouse_confirm();
+}
+#endif
 void fn_80194D58(void* proc) {
+#if TARGET_PC
+    FM_Mouse();
+#endif
     u32 trig = lbl_804CB5B8->getHeld();
     u32 rep = lbl_804CB5B8->getRepeat();
     SysInfo* sys = fn_8024BC94();

@@ -409,7 +409,11 @@ void fn_801959A0(void* proc) {
         break;
     case 0x96:
         if (lbl_804CC0CC == 1) {
+#if TARGET_PC   /* host MemStream layout with the MB2 vtable at 0x20 and SS's after z (see Stream) */
+            Stream st = { lbl_804CB934->x88, lbl_804CB934->x88, 0x1000, 0, 0, lbl_80380928, 0, lbl_80388858 };
+#else
             SS st(lbl_804CB934->x88, 0x1000);
+#endif
             if (fn_8026C1C8(&st, STR(0x118), fn_80106A6C(lbl_804CB778, lbl_804CB934->sel)) == 1) {
                 lbl_804CB93C = 200;
                 lbl_804CB934->flags |= 8;

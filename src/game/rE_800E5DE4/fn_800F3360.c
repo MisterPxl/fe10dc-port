@@ -70,6 +70,14 @@ extern u8 lbl_803CAB38[];
 extern void fn_8001E9E4(void*, Vec*);
 extern void fn_80313460(Vec*, Vec*, Vec*);
 extern void fn_800081D4(void*);
+#if TARGET_PC
+extern FE10_PROTO f32 fn_80006CF8(void);   /* frame step of all model animations (normally 1) */
+extern FE10_PROTO void fn_80006D00(f32);
+#ifdef __cplusplus
+extern "C"
+#endif
+FE10_PROTO f32 fe10_map_idle_step(int kind);  /* port/rvl-extra/gameplay.cpp */
+#endif
 extern void fn_80007C58(void*);
 extern u64 fn_8017DA30(u64);
 extern void fn_8007E154(void);
@@ -1005,6 +1013,18 @@ void fn_800F7D04(MapUnit* m) {
     if (m->unk110h & 1) {
         return;
     }
+#if TARGET_PC   /* mod: standing units keep their normal tempo while the clock is sped up (gameplay.cpp) */
+    {
+        f32 step = fe10_map_idle_step(m->unkC7);
+        if (step != 1.0f) {
+            f32 dt = fn_80006CF8();
+            fn_80006D00(dt * step);
+            fn_800081D4(m->model);
+            fn_80006D00(dt);
+            return;
+        }
+    }
+#endif
     fn_800081D4(m->model);
 }
 

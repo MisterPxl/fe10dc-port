@@ -1,4 +1,7 @@
 #include "game/rE_800E5DE4/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 typedef struct UData { u8 pad[0x10C]; u32 v10C; u16 h110; } UData;
@@ -90,7 +93,11 @@ void fn_800FB9D0(Mdl* m, void* b, Arg* a, void* t) {
             fn_80021D9C(g, 0, 0, 0, 1, 0);
         }
         if (fn_801092C4(&u->h110)) {
+#if TARGET_PC
+            u8 v = fn_8001F060(0x40, 0x80, 0x80, fe10_calm_frames());
+#else
             u8 v = fn_8001F060(0x40, 0x80, 0x80, fn_8017FA1C());
+#endif
             m->c.r = m->c.r * v >> 7;
             m->c.g = m->c.g * v >> 7;
             m->c.b = m->c.b * v >> 7;

@@ -19,6 +19,7 @@ const char* fe10_mods_dir(void);
 int fe10_session_mods_disabled(void);
 void fe10_settings_load(void);
 int fe10_settings_save(void);  /* nonzero when the file was replaced */
+int fe10_settings_backup(const char* suffix);   /* copy settings.ini to settings.ini<suffix>; 0 = failed */
 const char* fe10_setting(const char* key, const char* def);
 int fe10_setting_int(const char* key, int def);
 int fe10_setting_bool(const char* key, int def);

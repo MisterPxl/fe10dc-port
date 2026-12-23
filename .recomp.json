@@ -1,0 +1,13 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Fire Emblem: Radiant Dawn",
+  "system": "Wii",
+  "type": "port",
+  "original": { "region": "USA", "revision": "1", "serial": "RFEE01" },
+  "project": "ferd – Radiant Dawn native port",
+  "status": "released",
+  "targets": ["macOS", "Windows", "Linux"],
+  "toolchain": "Aurora",
+  "approach": "Native build of the matching Radiant Dawn decompilation; bring your own disc",
+  "links": [{ "label": "Decompilation", "url": "https://github.com/Cenzo239/radiant-dawn-decomp" }]
+}

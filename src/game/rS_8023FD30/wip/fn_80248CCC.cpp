@@ -279,6 +279,9 @@ extern "C" SysHeader lbl_80429400;
 
 #pragma use_lmw_stmw on
 extern "C" {
+#if TARGET_PC
+void fe10_restart_saved(int slot, int battle);   /* port/rvl-extra/restart.cpp */
+#endif
 int fn_80248CCC(SaveArg* arg) {
 /*P*/
     BOOL ok;
@@ -356,6 +359,9 @@ int fn_80248CCC(SaveArg* arg) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
+#if TARGET_PC
+    if (err == 0) fe10_restart_saved(arg->a, 0);
+#endif
     fn_80079978(buf);
     fn_80079978(work);
     return 0;
@@ -442,6 +448,9 @@ int fn_8024A410(SaveArg* arg) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
+#if TARGET_PC
+    if (err == 0) fe10_restart_saved(arg->a, 1);
+#endif
     fn_80079978(buf);
     fn_80079978(work);
     return 0;

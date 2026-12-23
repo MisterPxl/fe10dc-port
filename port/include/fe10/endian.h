@@ -30,8 +30,11 @@
 extern "C" {
 #endif
 extern uintptr_t fe10_win;              /* base of the 4 GB game window */
-#ifdef _WIN32
-extern uintptr_t fe10_text_lo, fe10_text_hi; /* PE .text bounds: function pointers map via fe10_fn2wii */
+#if (defined(_WIN32) || (defined(__linux__) && defined(__x86_64__))) && !defined(FE10_LOWWIN)
+#define FE10_LOWWIN 1   /* window at address 0, executable below 4 GB (fe10/host.h) */
+#endif
+#ifdef FE10_LOWWIN
+extern uintptr_t fe10_text_lo, fe10_text_hi; /* PE/ELF .text bounds: function pointers map via fe10_fn2wii */
 #endif
 void fe10_p32_fail(const void* p);      /* aborts: pointer outside the window */
 uint32_t fe10_fn2wii(const void* fn);   /* P3 handle table: host function -> Wii address */
@@ -62,7 +65,7 @@ static inline uint32_t fe10_c32(const void* p) {
     if (a + 0x10000u < 0x20000u) return (uint32_t)a;   /* NULL and small integers (also -1 and
                                                          other small negative sentinels) kept in
                                                          pointer slots */
-#ifdef _WIN32
+#ifdef FE10_LOWWIN
     if (a >= fe10_text_lo && a < fe10_text_hi) return fe10_c32_slow(p);
 #endif
     if (a - fe10_win >= 0x100000000ull) return fe10_c32_slow(p);
@@ -253,9 +256,11 @@ struct fe10_sw {
     uint32_t v;
     fe10_sw(int x) : v((uint32_t)x) {}
     fe10_sw(long x) : v((uint32_t)x) {}
+#ifdef FE10_LOWWIN
 #ifdef _WIN32
     fe10_sw(long long x) : v((uint32_t)x) {}
     fe10_sw(unsigned long long x) : v((uint32_t)x) {}
+#endif
     fe10_sw(const void* p)
         : v(((uintptr_t)p >= fe10_text_lo && (uintptr_t)p < fe10_text_hi)
                 ? fe10_c32(p)

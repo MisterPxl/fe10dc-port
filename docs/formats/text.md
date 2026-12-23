@@ -140,8 +140,8 @@ decimal digits (fn_800CA1B4).
 
 ## Fonts (`Fonts/*.cms`)
 
-LZ10-compressed bitmap fonts. `talk` = dialogue, `system` = menus, `fe_font`,
-`alpha` and `bigkana` = large title glyphs, `ruby` = furigana, `debug`. `_w`
+LZ10-compressed bitmap fonts. `talk` = dialogue, `system` = menus, `fe_font` =
+Ancient Language script (text after `#F01`), `alpha` and `bigkana` = large title glyphs, `ruby` = furigana, `debug`. `_w`
 variants are for 16:9.
 
 ```

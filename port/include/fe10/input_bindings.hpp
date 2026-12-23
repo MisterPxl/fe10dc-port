@@ -18,30 +18,64 @@ namespace fe10::input {
 struct ActionInfo {
     const char* id;
     const char* label;
-    const char* defKeys;
+    const char* defKeys; // WASD for the left hand, Return / Escape as in PC menus
     const char* defPad;
+    const char* oldKeys; // the default keys before 2026-12-22 (settings.ini without layout = 2)
+    const char* help;
     const char* hint = ""; // The console button, when the label is the action's role.
 };
+inline constexpr const char* kDirHelp = "Moves the cursor on the map and in menus.";
+inline constexpr const char* kPanHelp = "Moves the camera on the map; in menus it moves the cursor.";
+inline constexpr const char* kTurnHelp = "Turns and tilts the camera on the map.";
 /* order = FE10_ACT_* in input.h */
 inline constexpr ActionInfo kActs[FE10_ACT_COUNT] = {
-    {"up", "Up", "Up, W", "dpup, lefty-"},
-    {"down", "Down", "Down, S", "dpdown, lefty+"},
-    {"left", "Left", "Left, A", "dpleft, leftx-"},
-    {"right", "Right", "Right, D", "dpright, leftx+"},
-    {"confirm", "Confirm", "Space, Return, Mouse Left", "south", "Wii Remote 2"},
-    {"cancel", "Cancel", "Escape, Backspace, Mouse Right", "east", "Wii Remote 1"},
-    {"wii_a", "Wii A", "Q", "west"},
-    {"wii_b", "Wii B", "E", "north"},
-    {"plus", "Wii +", "P", "start"},
-    {"minus", "Wii -", "M", "back"},
-    {"home", "Wii Home", "H", ""},
-    {"turbo", "Turbo", "Tab", "rightshoulder"},
-    {"menu", "Mod menu", "F1", "guide, back+start"},
-    {"texflip", "Textures Original/HD", "F2", ""},
-    {"fullscreen", "Fullscreen", "F11", ""},
-    {"rewind", "Rewind", "R", "leftshoulder"},
-    {"next_unit", "Next unit (map)", "N", "righttrigger"},
+    {"up", "Cursor up", "W", "dpup, lefty-", "Up, W", kDirHelp},
+    {"down", "Cursor down", "S", "dpdown, lefty+", "Down, S", kDirHelp},
+    {"left", "Cursor left", "A", "dpleft, leftx-", "Left, A", kDirHelp},
+    {"right", "Cursor right", "D", "dpright, leftx+", "Right, D", kDirHelp},
+    {"confirm", "Confirm", "X, Space, Return, Keypad Enter, Mouse Left", "south", "Space, Return, Mouse Left",
+     "Selects units and menu entries, goes on in talks.", "Wii Remote 2"},
+    {"cancel", "Cancel", "Z, Backspace, Escape, Mouse Right", "east", "Escape, Backspace, Mouse Right",
+     "Closes menus and goes back. Held on the map: the cursor moves faster.", "Wii Remote 1"},
+    {"wii_a", "Map menu", "M", "west", "Q", "Opens the map menu.", "Wii Remote A"},
+    {"wii_b", "Danger zone", "V", "north", "E",
+     "Tapped on the map: shows where enemies can attack. Held: the game's Wii B.", "Wii Remote B"},
+    {"plus", "Start / skip", "P", "start", "P", "Skips scenes and movies; on the map it shows the conditions.",
+     "Wii Remote +"},
+    {"minus", "Wii -", "3", "back", "M", "The Wii Remote's - button. In the file menu it opens the mod menu."},
+    {"home", "Wii Home", "H", "", "H", "The Wii Remote's Home button."},
+    {"turbo", "Turbo", "Tab", "rightshoulder", "Tab", "Speeds the game up (page Speed)."},
+    {"menu", "Mod menu", "F1", "guide, back+start", "F1", "Opens and closes the mod menu."},
+    {"texflip", "HD textures on/off", "F2", "", "F2", "Switches between the original and the HD textures."},
+    {"fullscreen", "Fullscreen", "F11", "", "F11", "Switches between fullscreen and window."},
+    {"rewind", "Rewind", "R", "leftshoulder", "R", "Undoes your last actions on the map (page Rewind)."},
+    {"next_unit", "Next unit", "C", "righttrigger", "N", "Jumps to the next unit that can still act."},
+    {"cam_left", "Turn camera left", "J", "rightx-", "J", kTurnHelp},
+    {"cam_right", "Turn camera right", "L", "rightx+", "L", kTurnHelp},
+    {"cam_up", "Tilt camera up", "I", "righty-", "I", kTurnHelp},
+    {"cam_down", "Tilt camera down", "K", "righty+", "K", kTurnHelp},
+    {"cam_mode", "Camera mode", "Q", "rightstick", "U", "Changes the camera's distance and angle on the map."},
+    {"status", "Status / help", "E", "lefttrigger", "T",
+     "Status screen of the unit under the cursor; help texts in menus."},
+    {"pan_up", "Camera up", "Up", "", "", kPanHelp},
+    {"pan_down", "Camera down", "Down", "", "", kPanHelp},
+    {"pan_left", "Camera left", "Left", "", "", kPanHelp},
+    {"pan_right", "Camera right", "Right", "", "", kPanHelp},
 };
+/* the order of every binding list: what is used most comes first */
+inline constexpr int kOrder[] = {
+    FE10_ACT_CONFIRM, FE10_ACT_CANCEL, FE10_ACT_NEXT_UNIT, FE10_ACT_STATUS, FE10_ACT_WII_A, FE10_ACT_WII_B,
+    FE10_ACT_PLUS, FE10_ACT_CAM_MODE, FE10_ACT_UP, FE10_ACT_DOWN, FE10_ACT_LEFT, FE10_ACT_RIGHT,
+    FE10_ACT_PAN_UP, FE10_ACT_PAN_DOWN, FE10_ACT_PAN_LEFT, FE10_ACT_PAN_RIGHT,
+    FE10_ACT_CAM_LEFT, FE10_ACT_CAM_RIGHT, FE10_ACT_CAM_UP, FE10_ACT_CAM_DOWN,
+    FE10_ACT_TURBO, FE10_ACT_REWIND, FE10_ACT_MENU, FE10_ACT_FULLSCREEN, FE10_ACT_TEXFLIP, FE10_ACT_MINUS, FE10_ACT_HOME};
+static_assert(sizeof kOrder / sizeof kOrder[0] == FE10_ACT_COUNT, "every action has a row");
+inline bool isPan(int action) { return action >= FE10_ACT_PAN_UP && action <= FE10_ACT_PAN_RIGHT; }
+/* The console button, then what the action does. */
+inline std::string actionHelp(int action) {
+    const ActionInfo& info = kActs[action];
+    return *info.hint ? std::string(info.hint) + ". " + info.help : info.help;
+}
 
 /* one physical input */
 struct In {
@@ -51,6 +85,7 @@ struct In {
     bool operator==(const In& o) const { return kind == o.kind && code == o.code && dir == o.dir; }
 };
 using Chord = std::vector<In>;   /* all held */
+inline bool isKey(const Chord& c) { return c.size() == 1 && c[0].kind == In::Key; }
 
 /* ---- names ---- */
 struct NameMap { const char* name; int code; };
@@ -83,6 +118,14 @@ inline constexpr NameMap kPadAxis[] = {
     {"righttrigger", SDL_GAMEPAD_AXIS_RIGHT_TRIGGER},
 };
 
+/* keys whose SDL name is a separator of the list or of settings.ini */
+inline constexpr NameMap kKeyAlias[] = {
+    {"Comma", SDL_SCANCODE_COMMA}, {"Semicolon", SDL_SCANCODE_SEMICOLON}, {"Keypad Comma", SDL_SCANCODE_KP_COMMA}};
+
+/* What is printed on each key (loadKeyNames); empty until then. Keys are stored by position. */
+inline std::string gKeyNames[SDL_SCANCODE_COUNT];
+void loadKeyNames(); /* main thread: SDL's keymap */
+
 inline std::string trim(std::string s) {
     size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
     return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
@@ -108,6 +151,8 @@ inline bool parseIn(const std::string& t, In& in) {
         if (l.size() == n) return in = {In::PadAxis, m.code, 0}, true;
         if (l.size() == n + 1 && (l[n] == '+' || l[n] == '-')) return in = {In::PadAxis, m.code, l[n] == '+' ? 1 : -1}, true;
     }
+    for (const NameMap& m : kKeyAlias)
+        if (SDL_strcasecmp(s.c_str(), m.name) == 0) return in = {In::Key, m.code}, true;
     SDL_Scancode sc = SDL_GetScancodeFromName(s.c_str());
     if (sc != SDL_SCANCODE_UNKNOWN) return in = {In::Key, (int)sc}, true;
     return false;
@@ -115,7 +160,10 @@ inline bool parseIn(const std::string& t, In& in) {
 
 inline std::string inName(const In& in) {
     switch (in.kind) {
-    case In::Key: return SDL_GetScancodeName((SDL_Scancode)in.code);
+    case In::Key:
+        for (const NameMap& m : kKeyAlias)
+            if (m.code == in.code) return m.name;
+        return SDL_GetScancodeName((SDL_Scancode)in.code);
     case In::MouseBtn:
         return in.code == SDL_BUTTON_LEFT ? "Mouse Left" : in.code == SDL_BUTTON_RIGHT ? "Mouse Right"
              : in.code == SDL_BUTTON_MIDDLE ? "Mouse Middle" : in.code == SDL_BUTTON_X1 ? "Mouse X1" : "Mouse X2";
@@ -136,6 +184,7 @@ inline std::string inName(const In& in) {
 inline std::string inLabel(const In& in) {
     switch (in.kind) {
     case In::Key: {
+        if (in.code > 0 && in.code < SDL_SCANCODE_COUNT && !gKeyNames[in.code].empty()) return gKeyNames[in.code];
         const char* n = SDL_GetScancodeName((SDL_Scancode)in.code);
         return n && *n ? n : "?";
     }
@@ -233,14 +282,17 @@ inline std::string profileKey(const std::string& profile, int action) {
     return "controller." + profile + "." + kActs[action].id;
 }
 
+// The binding of the shared set. An action without a line in settings.ini has its default, less the
+// inputs that other lines (or the profile's own entries) use: an action added by an update never
+// shares an input the player gave to something else. An empty line stays unbound.
+std::string sharedBinding(int action, int col, const std::string& profile = {});
 // An empty profile value inherits the global binding, including its alternatives.
-inline std::string padBinding(const std::string& profile, int action) {
-    if (!profile.empty()) {
-        const char* binding = fe10_setting(profileKey(profile, action).c_str(), "");
-        if (*binding) return binding;
-    }
-    return fe10_setting(settingKey(action, 1).c_str(), kActs[action].defPad);
-}
+std::string padBinding(const std::string& profile, int action);
+// A settings.ini from before the WASD layout (input.layout = 2) that names keys. All still the old
+// defaults: they become the new ones, the mouse parts stay. Any key the player changed: every key
+// stays as it was, only Escape goes to Cancel when it is free. The old file is kept as
+// settings.ini.old. The launcher and the game call it before they load bindings.
+void migrateKeyLayout();
 
 inline SDL_GamepadButton bindingButton(SDL_Gamepad* pad, SDL_GamepadButton button, bool byLabel) {
     if (!pad || !byLabel) return button;

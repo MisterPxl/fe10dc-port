@@ -110,6 +110,8 @@ if want font; then
       "$PY" tools/mods/font_build.py "$FILES/Fonts/$f.cms" "$T/$var" "$JP" --latin "$font" >/dev/null
     done
   done
+  # the Ancient Language script (fe_font): traced from the game's own glyphs
+  "$PY" tools/mods/font_trace.py "$FILES/Fonts" "$T/Regular" "$T/Bold" >/dev/null
   cat > "$T/mod.ini" <<INI
 [mod]
 name = Sharp Font

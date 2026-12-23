@@ -1,5 +1,6 @@
 #include "fe10/prelaunch.hpp"
 
+#include "fe10/input_bindings.hpp"
 #include "fe10/mods.h"
 #include "launcher.hpp"
 #include "launcher_runtime.hpp"
@@ -206,6 +207,9 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
                         const std::string& exeDir, const std::string& executable, bool bypassDirectLaunch) {
     SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, true);
     SDL_SetWindowTitle(runtime.window, "Radiant Dawn");
+    // The controller screen edits the same lines as the game: bring an older settings.ini up to date first.
+    input::migrateKeyLayout();
+    input::loadKeyNames();
     std::string root;
     Launcher home(&document, runtime.window, root);
     auto error = runtime.installedDisc(root);

@@ -3,6 +3,9 @@
 /* fn_80236384: THPPlayerOpen (DolphinSDK THPPlayer sample, with one extra flag argument):
    opens the movie, reads and checks the header and the component infos. */
 #include "game/rI_801DD7D4/fn_thp.h"
+#if TARGET_PC
+#include "fe10/hdmovie.h"
+#endif
 extern "C" {
 extern int lbl_804CBF50;          /* Initialized */
 extern u8 lbl_80420620[];         /* WorkBuffer */
@@ -97,6 +100,9 @@ BOOL fn_80236384(const char* fileName, BOOL onMemory, int extra) {
         }
         lbl_80420420.f8 = v;
     }
+#if TARGET_PC   /* host: a mod's replacement for the picture */
+    fe10_hdmovie_open(fileName, &p->a4c);
+#endif
     return TRUE;
     }
 }

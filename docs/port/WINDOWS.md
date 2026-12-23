@@ -13,7 +13,8 @@ Verified on `win64`:
 
 - Windows 10/11 x64
 - [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) (UCRT x86_64 — provides `clang`, `clang++`, `lld`, `llvm-objcopy`, `llvm-nm`, `libc++.dll`, `libunwind.dll`)
-- CMake (3.20+), Ninja, Python 3, Git
+- CMake (3.20+), Ninja, Python 3, Git (Python from python.org: the `python` of a fresh Windows is the Microsoft Store
+  placeholder in `WindowsApps`; `build.ps1` and `make_mods.ps1` skip it and try the `py` launcher, or pass `-Python <python.exe>`)
 - `dtk.exe` ([decomp-toolkit](https://github.com/encounter/decomp-toolkit)) — needed to split `main.dol` and optionally extract disc images
 - Your own US copy of *Fire Emblem: Radiant Dawn* ([RFEE01 Rev 0 or 1](DISC_REVISIONS.md))
 
@@ -31,7 +32,7 @@ Verified on `win64`:
 3. Clones Aurora at pinned commit `f77492f7` into `deps\aurora` and applies `port\aurora-patches\*.patch` (including `0007-mingw-compat.patch`).
 4. Runs `tools\port\host_sources.py` to generate `build\port-host\sources.cmake` and shadowed Win64 ABI headers/sources (`tools\port\win64_abi.py`).
 5. Configures and builds `build\port-gfx\fe10_host.exe` with LLVM-MinGW + Ninja.
-6. Copies runtime DLLs (`webgpu_dawn.dll`, `dxcompiler.dll`, `dxil.dll`, `SDL3.dll`, `libpng16.dll`, `libzlib.dll`, `libc++.dll`, `libunwind.dll`) alongside `fe10_host.exe`.
+6. Copies runtime DLLs (`webgpu_dawn.dll`, `dxcompiler.dll`, `dxil.dll`, `SDL3.dll`, `libpng16.dll`, `libzlib1.dll`, `libc++.dll`, `libunwind.dll`) alongside `fe10_host.exe`.
 
 Run directly:
 ```powershell
@@ -51,7 +52,8 @@ In Explorer, open the package folder and double-click `fe10_host.exe`. Move the
 whole folder together so the bundled DLLs and `dtk.exe` stay beside the executable.
 On the launcher home screen, choose **Set up game**, select a local RFEE01 Rev 0 or 1
 image or extracted folder and wait for **Play**. Image import needs 3.2 GB free in the
-profile. The build contains tables generated from your own copy and is for personal use.
+profile. The game reads its data tables from your `main.dol` at every start, and the build accepts
+only the disc revision it was made from.
 
 Settings, disc imports, mods, saves and reports live under `%APPDATA%\Radiant Dawn`.
 Use **Settings → General → Open folder** to find them in Explorer. See the [launcher
@@ -72,6 +74,9 @@ Key cross-platform source adjustments:
 ### 3.2 Memory Model (`FE10_WIN_BASE = 0`, Fixed Image Base `0x40000000`)
 Unlike macOS ARM64 (where `__PAGEZERO` occupies the low 4 GB and forces `FE10_WIN_BASE = 0x500000000000`), Windows x64 allows mapping addresses directly below 4 GB:
 - **`FE10_WIN_BASE = 0ull`** (`port/include/fe10/host.h`), so every 32-bit Wii address is literally its host virtual address.
+- **No console window** (2026-12-21): `fe10_host.exe` is a GUI program (`-mwindows`); `host_main.cpp` opens the missing
+  standard streams on NUL so that the log tee works. In a terminal, redirect to see messages (`2> log.txt`), and note that
+  PowerShell does not wait for a GUI program unless its output is piped.
 - **`fe10_host.exe` is linked at fixed image base `0x40000000`** (inside the unused gap between `HOSTMEM_HI = 0x30000000` and `MEM1_LO = 0x80000000`):
   - Every Wii region sits well within x86-64's ±2 GB `REL32` range from `.text`.
   - PE/COFF `IMAGE_SYM_ABSOLUTE` symbols (`uint32_t` value) hold the exact 32-bit Wii addresses directly with zero linker workarounds.
@@ -543,7 +548,7 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
   D3D12 `SamplerHeapCache`, a hash set without a mutex. The GX worker creates bind groups while the render worker creates
   and releases its own (copy conversion, palette conversion, resample). When one thread grows the table, the other reads
   freed memory; the UTF-16 text in `rax` ("ts/F") fits a file path written there since. Dawn's D3D12 backend only makes this safe with the
-  `ImplicitDeviceSynchronization` device feature, which Aurora did not request. `0009-d3d12-device-lock.patch` requests it
+  `ImplicitDeviceSynchronization` device feature, which Aurora did not request. `0010-d3d12-device-lock.patch` requests it
   on D3D12 only. In the pinned Dawn, Vulkan and D3D11 declare this call thread-safe without it. Metal does not yet (a later
   Dawn does); its backend has no such cache, so it is left alone until someone can test it on macOS.
   Evidence: a two-thread program on the same DLL never finished in 33 runs without the feature (25 access violations, 6 of
@@ -557,9 +562,10 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
 ### Models popping in on a new profile
 
 Aurora skips a draw until its pipeline is compiled, so the first battle on an empty
-cache shows models appearing piece by piece. `0008-parallel-pipeline-workers.patch`
-compiles on half the logical CPUs (at most 8) on Windows. Other platforms keep one
-thread until it is tested there. Measured on 2026-12-14 with D3D12, a Ryzen 7 9800X3D,
+cache showed models appearing piece by piece. `0008-wait-for-pipelines.patch` makes a draw
+wait for its pipeline instead, and compiles on half the logical CPUs, at most 8 on Windows and 4
+elsewhere (fast forward does not wait). The numbers below are from the earlier Windows patch without the wait,
+which used half the logical CPUs (at most 8). Measured on 2026-12-14 with D3D12, a Ryzen 7 9800X3D,
 an RX 9070 XT, 640x480 offscreen, fast forward and the intro loop without input:
 
 | Cache | 1 thread | 8 threads |

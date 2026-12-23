@@ -249,7 +249,13 @@ void fn_800C2DE8(Title2* t) {
     }
 }
 
+#if TARGET_PC
+/* fn_800AB734 uses the result (Gg* fn_800C2DFC(void*)): on the Wii r3 still holds the new process
+   when this returns, arm64 happened to keep it in x0, x86-64 does not (rax: garbage, Linux, 1-1 battle) */
+void* fn_800C2DFC(void* parent) {
+#else
 void fn_800C2DFC(void* parent) {
+#endif
     Title2* t = (Title2*)fn_80081050(lbl_803826D8, parent == NULL ? (void*)3 : parent);
     if (t != NULL) {
         t->m30 = 0xC8;
@@ -269,6 +275,9 @@ void fn_800C2DFC(void* parent) {
         t->m50 = NULL;
         t->m33 = 0;
     }
+#if TARGET_PC
+    return t;
+#endif
 }
 
 #if TARGET_PC

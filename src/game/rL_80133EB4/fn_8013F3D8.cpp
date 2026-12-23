@@ -1,5 +1,8 @@
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
+#if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 struct Map { s32 w, h; u8 pad8[0x1318E - 8]; u16 tile[64][64]; };
@@ -190,7 +193,7 @@ void fn_8013F3D8(void) {
     }
 #if TARGET_PC
     sHidN = fe10_hidden_begin(sHid);
-    sHidFrame++;
+    sHidFrame += fe10_calm_tick();
 #endif
     DrawAll(&lbl_803EC898, tex);
 #if TARGET_PC

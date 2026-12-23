@@ -4,6 +4,9 @@
  * needs the locals declared as mdl, f, f2 (model pointer r5, flags r6, low flags2 word r7); with the fields read inside
  * the inline (compiler temporaries) the model pointer and the flags2 word exchange registers. */
 #include "game/rE_800E5DE4/mapunit.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 
 extern u8 lbl_803CAB38[];
 extern void fn_80007C58(void*);
@@ -29,6 +32,10 @@ void fn_800F7BF4(MapUnit* m) {
         return;
     }
     if (m->unkF4->unk8 == lbl_803CAB38[0x11] || m->unk2 != 0) {
+#if TARGET_PC
+        m->unk2 = (m->unk2 + 4 * fe10_calm_tick()) % 360;
+#else
         m->unk2 = (m->unk2 + 4) % 360;
+#endif
     }
 }

@@ -18,6 +18,7 @@
 #include <new>
 #include <mutex>
 #include <string>
+#include <vector>
 #include <unordered_map>
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -31,6 +32,47 @@
 #include <vector>
 #include <algorithm>
 #include <Zydis/Zydis.h>
+#elif defined(__linux__)
+/* Linux x86-64 (docs/port/LINUX.md): the Windows memory model (window at 0, executable linked
+   at 0x40000000) and the Windows fault emulation (Zydis), driven by POSIX signals. The Win32
+   names the emulation uses (CONTEXT, EXCEPTION_POINTERS, ...) are small local structs filled
+   from and written back to the signal's ucontext. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <dlfcn.h>
+#include <sys/mman.h>
+#include <signal.h>
+#include <ucontext.h>
+#include <errno.h>
+#include <execinfo.h>
+#include <unistd.h>
+#include <map>
+#include <vector>
+#include <algorithm>
+#include <Zydis/Zydis.h>
+#define FE10_LINUX_X64 1
+typedef uint64_t DWORD64;
+typedef uint32_t DWORD;
+typedef uintptr_t ULONG_PTR;
+typedef long LONG;
+struct M128A { uint64_t Low; int64_t High; };
+struct XSAVE_FORMAT_LX { M128A XmmRegisters[16]; };
+struct CONTEXT {
+    DWORD64 Rax, Rcx, Rdx, Rbx, Rsp, Rbp, Rsi, Rdi, R8, R9, R10, R11, R12, R13, R14, R15, Rip;
+    DWORD EFlags;
+    XSAVE_FORMAT_LX FltSave;
+};
+struct EXCEPTION_RECORD {
+    DWORD ExceptionCode;
+    DWORD NumberParameters;
+    void* ExceptionAddress;
+    ULONG_PTR ExceptionInformation[2];
+};
+struct EXCEPTION_POINTERS { EXCEPTION_RECORD* ExceptionRecord; CONTEXT* ContextRecord; };
+typedef EXCEPTION_POINTERS* PEXCEPTION_POINTERS;
+#define EXCEPTION_ACCESS_VIOLATION 0xC0000005u
+#define EXCEPTION_INT_DIVIDE_BY_ZERO 0xC0000094u
 #else
 #include <dlfcn.h>
 #include <sys/mman.h>
@@ -75,7 +117,7 @@
 extern "C" {
 
 uintptr_t fe10_win;
-#ifdef _WIN32
+#if defined(_WIN32) || defined(FE10_LINUX_X64)
 uintptr_t fe10_text_lo, fe10_text_hi;
 #endif
 uint32_t fe10_gqr[8];       /* Gekko GQR0-7 (fe10/gekko.h) */
@@ -121,6 +163,26 @@ static void printBacktrace(void) {
         else
             fprintf(stderr, "  #%02u %p\n", (unsigned)i, bt[i]);
     }
+}
+#endif
+
+#ifdef FE10_LINUX_X64
+/* the Windows helpers' names, on dladdr / backtrace (symbols of the executable need -rdynamic) */
+static bool winLookupSym(uintptr_t addr, char* outName, size_t outCap, uintptr_t* outDisp) {
+    Dl_info di;
+    if (dladdr((void*)addr, &di) && di.dli_sname) {
+        snprintf(outName, outCap, "%s", di.dli_sname);
+        if (outDisp) *outDisp = addr - (uintptr_t)di.dli_saddr;
+        return true;
+    }
+    snprintf(outName, outCap, "?");
+    if (outDisp) *outDisp = 0;
+    return false;
+}
+static void printBacktrace(void) {
+    void* bt[64];
+    int n = backtrace(bt, 64);
+    backtrace_symbols_fd(bt, n, 2);
 }
 #endif
 
@@ -626,6 +688,7 @@ extern "C" void fe10_watchdog_tick(void) {
     InterlockedIncrement(&sWdTicks);
 #endif
 }
+#if defined(_WIN32) || defined(FE10_LINUX_X64)
 #ifdef _WIN32
 extern "C" {   /* crashreport.cpp (weak fallbacks allow M1 to link without crashreport.cpp) */
 __attribute__((weak)) void fe10_crash_init(void) {}
@@ -636,6 +699,17 @@ __attribute__((weak)) void fe10_crash_fatal(int code, void* excRecord, void* ctx
     (void)code; (void)excRecord; (void)ctx;
 }
 }
+#else
+extern "C" {   /* crashreport.cpp (POSIX signature; weak fallbacks for M1) */
+__attribute__((weak)) void fe10_crash_init(void) {}
+__attribute__((weak)) int fe10_crash_try_continue(int sig, siginfo_t* si, void* uc) {
+    (void)sig; (void)si; (void)uc; return 0;
+}
+__attribute__((weak)) void fe10_crash_fatal(int sig, siginfo_t* si, void* uc) {
+    (void)sig; (void)si; (void)uc;
+}
+}
+#endif
 
 static uintptr_t sPipePc[1024];
 static unsigned long long sPipeN[1024];
@@ -1264,11 +1338,18 @@ static bool emulateHwWin64(PEXCEPTION_POINTERS ep) {
 static bool emulateDivByZero(PEXCEPTION_POINTERS ep) {
     CONTEXT* ctx = ep->ContextRecord;
     static uintptr_t lo, hi;
+#ifdef _WIN32
     if (!hi) {
         lo = (uintptr_t)GetModuleHandleW(NULL);
         const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(lo + ((const IMAGE_DOS_HEADER*)lo)->e_lfanew);
         hi = lo + nt->OptionalHeader.SizeOfImage;
     }
+#else
+    if (!hi) {
+        lo = fe10_text_lo;
+        hi = fe10_text_hi;
+    }
+#endif
     if (ctx->Rip < lo || ctx->Rip >= hi) return false;
     ZydisDecodedInstruction in;
     ZydisDecodedOperand ops[ZYDIS_MAX_OPERAND_COUNT];
@@ -1306,6 +1387,7 @@ static bool emulateDivByZero(PEXCEPTION_POINTERS ep) {
     return true;
 }
 
+#ifdef _WIN32
 extern "C" void fe10_win64_preempt_trampoline(void);   /* os_rvl.cpp */
 
 static LONG CALLBACK vehHandler(PEXCEPTION_POINTERS ep) {
@@ -1388,6 +1470,99 @@ static LONG CALLBACK vehHandler(PEXCEPTION_POINTERS ep) {
     fflush(stderr);
     _exit(128 + 11);
 }
+#else   /* FE10_LINUX_X64 */
+/* ucontext <-> the CONTEXT the emulation works on */
+static const int kGregOf[17] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
+                                REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15, REG_RIP};
+static void ctxFromUc(CONTEXT* c, const ucontext_t* uc) {
+    DWORD64* r = &c->Rax;
+    for (int i = 0; i < 17; i++) r[i] = (DWORD64)uc->uc_mcontext.gregs[kGregOf[i]];
+    c->EFlags = (DWORD)uc->uc_mcontext.gregs[REG_EFL];
+    if (uc->uc_mcontext.fpregs) memcpy(c->FltSave.XmmRegisters, uc->uc_mcontext.fpregs->_xmm, sizeof c->FltSave.XmmRegisters);
+    else memset(c->FltSave.XmmRegisters, 0, sizeof c->FltSave.XmmRegisters);
+}
+static void ctxToUc(const CONTEXT* c, ucontext_t* uc) {
+    const DWORD64* r = &c->Rax;
+    for (int i = 0; i < 17; i++) uc->uc_mcontext.gregs[kGregOf[i]] = (greg_t)r[i];
+    uc->uc_mcontext.gregs[REG_EFL] = (greg_t)((uc->uc_mcontext.gregs[REG_EFL] & ~0xFFFull) | (c->EFlags & 0xFFFu));
+    if (uc->uc_mcontext.fpregs) memcpy(uc->uc_mcontext.fpregs->_xmm, c->FltSave.XmmRegisters, sizeof c->FltSave.XmmRegisters);
+}
+extern "C" void fe10_linux_preempt_trampoline(void);   /* os_rvl.cpp */
+static void crash(int sig, siginfo_t* si, void* ucv) {
+    ucontext_t* uc = (ucontext_t*)ucv;
+    int savedErrno = errno;
+    if (uc && (sig == SIGSEGV || sig == SIGBUS || sig == SIGFPE)) {
+        CONTEXT ctx;
+        ctxFromUc(&ctx, uc);
+        EXCEPTION_RECORD er;
+        memset(&er, 0, sizeof er);
+        EXCEPTION_POINTERS ep = {&er, &ctx};
+        er.ExceptionAddress = (void*)ctx.Rip;
+        bool done = false;
+        if (sig == SIGFPE && si && si->si_code == FPE_INTDIV) {
+            er.ExceptionCode = EXCEPTION_INT_DIVIDE_BY_ZERO;
+            done = emulateDivByZero(&ep);
+        } else if (sig == SIGSEGV || sig == SIGBUS) {
+            er.ExceptionCode = EXCEPTION_ACCESS_VIOLATION;
+            er.NumberParameters = 2;
+            /* a #GP (misaligned SSE access, non-canonical address) reports no address: as on
+               Windows (~0), the emulation then takes the address from the decoded instruction */
+            const bool gp = uc->uc_mcontext.gregs[REG_TRAPNO] == 13 || (si && si->si_code == SI_KERNEL);
+            er.ExceptionInformation[0] = (uc->uc_mcontext.gregs[REG_ERR] & 16) ? 8 : ((uc->uc_mcontext.gregs[REG_ERR] & 2) ? 1 : 0);
+            er.ExceptionInformation[1] = gp ? ~(ULONG_PTR)0 : (ULONG_PTR)(si ? si->si_addr : 0);
+            done = emulateHwWin64(&ep);
+            if (done) {
+                static unsigned long nHw;
+                if (++nHw == 100000 || nHw == 1000000) {
+                    char b[160];
+                    int k = snprintf(b, sizeof b, "fe10: %lu emulated hardware accesses, last at %p\n", nHw, si ? si->si_addr : NULL);
+                    if (k > 0) write(2, b, (size_t)k);
+                }
+            }
+        }
+        if (done) {
+            ctxToUc(&ctx, uc);
+            errno = savedErrno;
+            return;
+        }
+        /* crashreport.cpp: a bad data access or call in game code; in an interactive run the
+           player may choose to skip it */
+        if ((sig == SIGSEGV || sig == SIGBUS) && fe10_crash_try_continue(sig, si, uc)) {
+            errno = savedErrno;
+            return;
+        }
+    }
+    void* faultAddr = si ? si->si_addr : NULL;
+    uintptr_t rip = uc ? (uintptr_t)uc->uc_mcontext.gregs[REG_RIP] : 0;
+    char symName[256];
+    uintptr_t disp = 0;
+    winLookupSym(rip, symName, sizeof symName, &disp);
+    fprintf(stderr, "fe10: signal %d (code %d) at address %p (rip %#llx %s+%#llx), backtrace:\n", sig, si ? si->si_code : 0,
+            faultAddr, (unsigned long long)rip, symName, (unsigned long long)disp);
+    printBacktrace();
+    if (fe10_last_proc)
+        fprintf(stderr, "fe10: last process callback: proc %p script %#x fn %#x\n", fe10_last_proc,
+                *(const uint32_t*)fe10_last_proc, fe10_last_fn);
+    if (fe10_last_cmd)
+        fprintf(stderr, "fe10: last script command: %p word %#x\n", fe10_last_cmd, fe10_last_cmd_word);
+    if (uc) {
+        CONTEXT c;
+        ctxFromUc(&c, uc);
+        fprintf(stderr, "fe10: rip %016llx rsp %016llx rbp %016llx eflags %08lx\n", (unsigned long long)c.Rip,
+                (unsigned long long)c.Rsp, (unsigned long long)c.Rbp, (unsigned long)c.EFlags);
+        fprintf(stderr, "rax %016llx  rbx %016llx  rcx %016llx  rdx %016llx\n", (unsigned long long)c.Rax,
+                (unsigned long long)c.Rbx, (unsigned long long)c.Rcx, (unsigned long long)c.Rdx);
+        fprintf(stderr, "rsi %016llx  rdi %016llx  r8  %016llx  r9  %016llx\n", (unsigned long long)c.Rsi,
+                (unsigned long long)c.Rdi, (unsigned long long)c.R8, (unsigned long long)c.R9);
+        fprintf(stderr, "r10 %016llx  r11 %016llx  r12 %016llx  r13 %016llx\n", (unsigned long long)c.R10,
+                (unsigned long long)c.R11, (unsigned long long)c.R12, (unsigned long long)c.R13);
+        fprintf(stderr, "r14 %016llx  r15 %016llx\n", (unsigned long long)c.R14, (unsigned long long)c.R15);
+    }
+    fe10_crash_fatal(sig, si, uc);
+    fflush(stderr);
+    _exit(128 + sig);
+}
+#endif
 #else
 extern "C" {   /* crashreport.cpp */
 void fe10_crash_init(void);
@@ -1464,12 +1639,38 @@ struct fe10_fn_ent { unsigned wii; void* fn; };
 __attribute__((weak)) extern const struct fe10_win_image fe10_win_images[] = {{0, 0, 0}};
 __attribute__((weak)) extern const struct fe10_fn_ent fe10_fn_table[] = {{0, 0}};
 __attribute__((weak)) extern const unsigned fe10_fn_count = 0;
+/* data from disc (docs/port/RELEASE.md): the generator leaves the game's own bytes out of the
+   templates; these ops copy them from the player's main.dol into the window, in host byte
+   order of `swap` (1: as on disc) */
+struct fe10_dol_op { unsigned win, wii, len, swap; };
+__attribute__((weak)) extern const struct fe10_dol_op fe10_dol_ops[] = {{0, 0, 0, 0}};
+__attribute__((weak)) extern const unsigned fe10_dol_nops = 0;
+__attribute__((weak)) extern const unsigned long long fe10_dol_ops_hash = 0;
 static struct fe10_fn_ent* sFnByHost;   /* fe10_fn_table sorted by host address */
 
 static void fe10_locale_init(void);
 #ifdef _WIN32
 static HANDLE sMem1Map, sMem2Map;
 extern "C" void fe10_heapover_reserve(void);   /* heapover.cpp */
+/* The game window's fixed regions, held (reserved, no access) from the start of main until
+   fe10_host_init maps them: the first-start setup pages (setupui.cpp) run the GPU and the mod
+   builder before host init, and their allocations took 0x10000000 (HOSTMEM), so the game
+   stopped with "VirtualAlloc HOSTMEM ... failed (err 487)" right after the first-start page
+   (2026-12-21). The heap overflow regions are only ever reserved, so they are reserved for good. */
+static void* sHold[6];
+extern "C" void fe10_win_hold(void) {
+    const uint32_t r[6][2] = {{FE10_HOSTMEM_LO, FE10_HOSTMEM_HI}, {FE10_WIDE_LO, FE10_WIDE_HI},
+                              {0x80000000u, FE10_MEM1_HI}, {0xC0000000u, 0xC0000000u + (FE10_MEM1_HI - 0x80000000u)},
+                              {0x90000000u, FE10_MEM2_HI}, {0xD0000000u, 0xD0000000u + (FE10_MEM2_HI - 0x90000000u)}};
+    for (int i = 0; i < 6; i++)
+        sHold[i] = VirtualAlloc((void*)(FE10_WIN_BASE + r[i][0]), r[i][1] - r[i][0], MEM_RESERVE, PAGE_NOACCESS);
+    fe10_win = FE10_WIN_BASE;
+    fe10_heapover_reserve();
+}
+static void winReleaseHold(void) {
+    for (void*& p : sHold)
+        if (p) VirtualFree(p, 0, MEM_RELEASE), p = nullptr;
+}
 static void winAllocRegion(uint32_t lo, uint32_t hi, const char* label) {
     size_t sz = (size_t)(hi - lo);
     void* want = (void*)(fe10_win + lo);
@@ -1525,6 +1726,35 @@ static void initTextBoundsWin(void) {
         fe10_text_hi = hi;
     }
 }
+#elif defined(FE10_LINUX_X64)
+extern "C" void fe10_heapover_reserve(void);   /* heapover.cpp */
+/* Linux: the regions are mapped at their Wii addresses (window at 0, MAP_FIXED_NOREPLACE never
+   replaces an existing mapping); MEM1/MEM2 and their uncached mirrors share one memfd each */
+static void linuxAllocRegion(uint32_t lo, uint32_t hi, const char* label) {
+    void* want = (void*)(fe10_win + lo);
+    void* p = mmap(want, (size_t)(hi - lo), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0);
+    if (p != want) {
+        fprintf(stderr, "fe10: cannot map %s at %p (%u bytes): got %p (%s)\n", label, want, hi - lo, p, strerror(errno));
+        exit(1);
+    }
+}
+static void linuxMapMirror(uint32_t cached, uint32_t uncached, uint32_t size, const char* label) {
+    int fd = memfd_create(label, MFD_CLOEXEC);
+    if (fd < 0 || ftruncate(fd, size) != 0) {
+        fprintf(stderr, "fe10: memfd for %s failed (%s)\n", label, strerror(errno));
+        exit(1);
+    }
+    for (uint32_t at : {cached, uncached}) {
+        void* want = (void*)(fe10_win + at);
+        void* p = mmap(want, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED_NOREPLACE, fd, 0);
+        if (p != want) {
+            fprintf(stderr, "fe10: cannot map %s at %p: got %p (%s)\n", label, want, p, strerror(errno));
+            exit(1);
+        }
+    }
+    close(fd);
+}
+extern "C" char __executable_start[], etext[];
 #else
 static void aliasData(void);
 static void commit(uint32_t lo, uint32_t hi) {
@@ -1540,6 +1770,77 @@ static void mirror(uint32_t from, uint32_t to, uint32_t size) {
 #endif
 static void wr32(uint32_t a, uint32_t v) { *(uint32_t*)(fe10_win + a) = v; }
 
+/* FE10_DUMP_DATA=F: write every static data object as the game sees it at start (window bytes
+   of each template, in fe10_win_images order) to F: compares a data-from-disc build with an
+   FE10_DATA_EMBED=1 build */
+static void dumpData() {
+    const char* out = getenv("FE10_DUMP_DATA");
+    if (!out) return;
+    FILE* f = fopen(out, "wb");
+    if (!f) return;
+    for (const fe10_win_image* im = fe10_win_images; im->size; im++) {
+        uint32_t hdr[2] = {im->addr, im->size};
+        fwrite(hdr, sizeof hdr, 1, f);
+        fwrite(FE10_WII(im->addr), 1, im->size, f);
+    }
+    fclose(f);
+}
+
+extern "C" void fe10_data_from_disc(const char* files) {
+    if (!fe10_dol_nops) { dumpData(); return; }   /* FE10_DATA_EMBED=1 build: the templates hold everything */
+    std::string path = std::string(files ? files : ".");
+    while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
+    size_t cut = path.find_last_of("/\\");
+    path = (cut == std::string::npos ? std::string(".") : path.substr(0, cut)) + "/sys/main.dol";
+    FILE* f = fopen(path.c_str(), "rb");
+    std::vector<uint8_t> d;
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long n = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        if (n > 0x100) {
+            d.resize((size_t)n);
+            if (fread(d.data(), 1, d.size(), f) != d.size()) d.clear();
+        }
+        fclose(f);
+    }
+    auto be32 = [&](size_t o) { return (uint32_t)d[o] << 24 | (uint32_t)d[o + 1] << 16 | (uint32_t)d[o + 2] << 8 | d[o + 3]; };
+    auto fileOff = [&](uint32_t a, uint32_t len) -> long {
+        for (int i = 0; i < 18; i++) {
+            uint32_t off = be32(i * 4), addr = be32(72 + i * 4), sz = be32(144 + i * 4);
+            if (sz && a >= addr && a + len <= addr + sz && (size_t)off + (a - addr) + len <= d.size())
+                return (long)off + (long)(a - addr);
+        }
+        return -1;
+    };
+    /* check first: every op inside main.dol and the hash of the bytes it reads as at build time */
+    unsigned long long h = 0xcbf29ce484222325ull;
+    bool ok = !d.empty();
+    for (unsigned i = 0; ok && i < fe10_dol_nops; i++) {
+        const fe10_dol_op& op = fe10_dol_ops[i];
+        long o = fileOff(op.wii, op.len);
+        if (o < 0) { ok = false; break; }
+        for (unsigned k = 0; k < op.len; k++) h = (h ^ d[(size_t)o + k]) * 0x100000001b3ull;
+    }
+    if (!ok || h != fe10_dol_ops_hash) {
+        fprintf(stderr, "fe10: %s: %s. The game needs main.dol of Fire Emblem: Radiant Dawn (US, RFEE01, "
+                        "the revision this build was made from) to start.\n", path.c_str(), d.empty() ? "cannot read it" : "not the expected main.dol");
+        fflush(nullptr);
+        _exit(2);   /* the graphics threads are running already: exit() would end in a crash report */
+    }
+    for (unsigned i = 0; i < fe10_dol_nops; i++) {
+        const fe10_dol_op& op = fe10_dol_ops[i];
+        const uint8_t* src = d.data() + fileOff(op.wii, op.len);
+        uint8_t* dst = (uint8_t*)FE10_WII(op.win);
+        unsigned w = op.swap ? op.swap : 1;
+        for (unsigned k = 0; k + w <= op.len; k += w)
+            for (unsigned b = 0; b < w; b++) dst[k + b] = src[k + w - 1 - b];
+    }
+    if (getenv("FE10_TRACE_INIT"))
+        fprintf(stderr, "fe10: %u data ops from %s\n", fe10_dol_nops, path.c_str());
+    dumpData();
+}
+
 /* The 4 GB window at FE10_WIN_BASE (docs/port/P3_BOOT.md 1): reserved with a hint (never
    MAP_FIXED, which could replace an existing mapping) and checked. Regions committed: host
    memory, MEM1 (low memory, DOL data, arena), widened statics, MEM2. */
@@ -1550,11 +1851,22 @@ void fe10_host_init(void) {
 #if __has_feature(address_sanitizer)
     VirtualFree((void*)0x80000000ull, 0, MEM_RELEASE);   /* tools/windows/asan_run.py kept the ASan shadow off the window */
 #endif
+    winReleaseHold();   /* the regions fe10_win_hold kept free since main started */
     winAllocRegion(FE10_HOSTMEM_LO, FE10_HOSTMEM_HI, "HOSTMEM");
     winAllocRegion(FE10_WIDE_LO, FE10_WIDE_HI, "WIDE");
     sMem1Map = winMapMirror(0x80000000u, 0xC0000000u, FE10_MEM1_HI - 0x80000000u, "MEM1");
     sMem2Map = winMapMirror(0x90000000u, 0xD0000000u, FE10_MEM2_HI - 0x90000000u, "MEM2");
     fe10_heapover_reserve();   /* heapover.cpp: regions committed on first use */
+    fe10_locale_init();
+#elif defined(FE10_LINUX_X64)
+    fe10_text_lo = (uintptr_t)__executable_start;   /* the executable's code (linked at 0x40000000) */
+    fe10_text_hi = (uintptr_t)etext;
+    fe10_win = FE10_WIN_BASE;
+    linuxAllocRegion(FE10_HOSTMEM_LO, FE10_HOSTMEM_HI, "HOSTMEM");
+    linuxAllocRegion(FE10_WIDE_LO, FE10_WIDE_HI, "WIDE");
+    linuxMapMirror(0x80000000u, 0xC0000000u, FE10_MEM1_HI - 0x80000000u, "fe10-mem1");
+    linuxMapMirror(0x90000000u, 0xD0000000u, FE10_MEM2_HI - 0x90000000u, "fe10-mem2");
+    fe10_heapover_reserve();
     fe10_locale_init();
 #else
     const uintptr_t G4 = 0x100000000ull;
@@ -1618,19 +1930,25 @@ void fe10_host_init(void) {
 #endif
     }
 #else
+#ifdef FE10_LINUX_X64
+    ZydisDecoderInit(&sZydisDecoder, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
+    {   /* the fault handler runs on an alternate stack per thread only where one is set up; the
+           game threads have their own stacks in HOSTMEM (os_rvl.cpp), deep enough for it */
+    }
+#endif
     if (!getenv("FE10_NO_CRASH_HANDLER")) {  /* sanitizer builds report on their own */
         fe10_crash_init();
         struct sigaction sa;
         memset(&sa, 0, sizeof sa);
         sa.sa_sigaction = crash;
-        sa.sa_flags = SA_SIGINFO;
+        sa.sa_flags = SA_SIGINFO | SA_NODEFER;
         static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP, SIGABRT};
         for (int sg : sigs) sigaction(sg, &sa, NULL);
     }
 #endif
 }
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(FE10_LINUX_X64)
 /* Data alias (docs/port/P3_BOOT.md 2): the host image's __DATA_CONST and __DATA segments
    (C globals and statics of game and host objects, M1's generated data) are mapped a
    second time into the window at FE10_ALIAS_LO (same physical pages), so that a pointer to
@@ -1700,11 +2018,11 @@ uint32_t fe10_c32_slow(const void* p) {
         (((uint32_t)a >= 0x80000000u && (uint32_t)a < 0x94000000u) ||
          ((uint32_t)a >= 0xC0000000u && (uint32_t)a < 0xD4000000u)))
         return (uint32_t)a;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(FE10_LINUX_X64)
     if (a - sAliasLo < sAliasHi - sAliasLo) return (uint32_t)(FE10_ALIAS_LO + (a - sAliasLo));
 #endif
     uint32_t h = fe10_fn2wii(p);
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(FE10_LINUX_X64)
     if (!h) h = internString(p);
 #else
     if (!h && a - fe10_win < 0x100000000ull) h = (uint32_t)(a - fe10_win);
@@ -1894,8 +2212,8 @@ static void fe10_locale_init(void) {
         sLower[i] = (uint8_t)(i >= 'A' && i <= 'Z' ? i + 32 : i);
         sCls[i] = (uint16_t)(i >= 'A' && i <= 'Z' ? 0x200 : 0);
     }
-#ifdef _WIN32
-    /* PE .bss lives inside [0, 4GB) at 0x40xxxxxx; no alias segment needed */
+#if defined(_WIN32) || defined(FE10_LINUX_X64)
+    /* PE/ELF .bss lives inside [0, 4GB) at 0x40xxxxxx; no alias segment needed */
     sLoc.cls = (uint32_t)((uintptr_t)sCls - fe10_win);
     sLoc.lower = (uint32_t)((uintptr_t)sLower - fe10_win);
     lbl_80393728.c = (uint32_t)((uintptr_t)&sLoc - fe10_win);
@@ -1931,7 +2249,7 @@ extern "C" void* fe10_pool(const void* base, unsigned off) {
     return (void*)(fe10_win + e.win + (a - e.wii));
 }
 
-#if defined(_WIN32) && !defined(FE10_AURORA)
+#if (defined(_WIN32) || defined(FE10_LINUX_X64)) && !defined(FE10_AURORA)
 /* Headless builds and fe10data_dump do not compile gx_aurora.cpp; provide a no-op default for this weak hook. */
 extern "C" void fe10_trace_alloc(void*, int) {}
 #endif

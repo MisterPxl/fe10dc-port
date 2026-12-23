@@ -43,6 +43,8 @@
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
+#elif defined(__linux__)
+#include <iconv.h>
 #endif
 
 namespace {
@@ -74,6 +76,20 @@ std::string hostName(const std::string& sjis) {
         bool ok = CFStringGetCString(cf, buf, sizeof buf, kCFStringEncodingUTF8);
         CFRelease(cf);
         if (ok) return buf;
+    }
+#elif defined(__linux__)
+    /* glibc iconv; CP932 is the Windows/Nintendo superset of Shift-JIS */
+    for (const char* enc : {"CP932", "SHIFT_JIS"}) {
+        iconv_t cd = iconv_open("UTF-8", enc);
+        if (cd == (iconv_t)-1) continue;
+        std::string in = sjis;
+        char out[1024];
+        char* ip = &in[0];
+        char* op = out;
+        size_t il = in.size(), ol = sizeof out - 1;
+        size_t r = iconv(cd, &ip, &il, &op, &ol);
+        iconv_close(cd);
+        if (r != (size_t)-1 && il == 0) return std::string(out, (size_t)(op - out));
     }
 #elif defined(_WIN32)
     int wlen = MultiByteToWideChar(932 /* Shift-JIS */, 0, sjis.data(), (int)sjis.size(), nullptr, 0);
@@ -160,6 +176,8 @@ int32_t lookupHost(const std::string& path) {
 
 /* Shift-JIS game name (FST / FE10AnimData strings) -> host UTF-8 form */
 std::string fe10_dvd_host_name(const std::string& sjis) { return hostName(sjis); }
+/* fopen of a UTF-8 host path (Windows: _wfopen; the battle-models mod's motion folders, Fiona's knight1_sp_\uFF46) */
+FILE* fe10_fopen_utf8(const std::string& path) { return openUtf8Read(path); }
 
 /* The game calls the DVD API from its main thread and from the file loader thread, and the
    battle-models mod replaces entries from whichever thread opens a folder first: the open-file
@@ -278,7 +296,8 @@ void loadFst() {
 
 int32_t lookup(const char* path) {
     loadFst();
-    if (strstr(path, "~/")) {   /* virtual battle-model folder (battlemodels.cpp) */
+    const char* tl = strchr(path, '~');
+    if (tl && strchr(tl, '/')) {   /* virtual battle-model folder "<dir>~/" or "<dir>~<zu>/" (battlemodels.cpp) */
         std::string p = path[0] == '/' ? path + 1 : path;
         fe10_battle_models_touch(p);
         std::lock_guard<std::mutex> g(gDvdMu);
@@ -376,6 +395,7 @@ void complete(void* p) {
 extern "C" {
 
 void fe10_dvd_set_root(const char* files) { gRoot = files; }
+const char* fe10_dvd_root(void) { return gRoot.c_str(); }   /* the disc files/ folder (modtools.cpp) */
 
 void DVDInit(void) { loadFst(); }
 void DVDSetAutoFatalMessaging(int on) { (void)on; }

@@ -4,6 +4,7 @@
    it. While it is open (and until every button is released after it) the game gets no input
    from the port. */
 #include "fe10/rewind.h"
+#include "fe10/restart.h"
 #include "fe10/input.h"
 #include "fe10/mods.h"
 #include "fe10/gamemenu.h"
@@ -142,6 +143,8 @@ void draw() {
    fe10_alloc) right before End; the definition points at that list while rewind is on. */
 char* gName;
 char* gHelp;
+char* gRstName;
+char* gRstHelp;
 char* gModName;
 char* gModHelp;
 uint32_t gListOn, gListOff;   /* with / without the Rewind entry (both carry Mod Settings) */
@@ -160,6 +163,19 @@ int itemSelect(void*, void*, uint8_t* entry) {
     if (entry && entry[0x39]) return 0;   /* greyed: nothing to rewind or no uses left */
     gReq = true;
     gReqWait = 120;   /* the menu closes first; open on the free cursor */
+    return 1 | 4;
+}
+/* "Restart Chapter" entry: opens the window of restart_ui.cpp once the map menu has closed */
+const char* rstName(void*) { return gRstName; }
+const char* rstHelp(void*) { return gRstHelp; }
+int rstState(void*) {
+    for (int i = 0; i < FE10_RESTART_COUNT; i++)
+        if (fe10_restart_have(i)) return 0;
+    return 2;
+}
+int rstSelect(void*, void*, uint8_t* entry) {
+    if (entry && entry[0x39]) return 0;
+    fe10_restart_request();
     return 1 | 4;
 }
 /* "Mod Settings" entry: opens the mod menu (gamemenu.cpp) once the map menu has closed */
@@ -199,18 +215,22 @@ void mapMenuEntry() {
         }
         gName = winStr("Rewind");   /* US English, like the rest of the game menus */
         gHelp = winStr("Undo your last actions.");
+        gRstName = winStr("Restart");
+        gRstHelp = winStr("Return to the preparations, the base or the chapter start.");
         gModName = winStr("Mod Settings");
         gModHelp = winStr("Open the mod menu (or hold Select+Start).");
         void* rw = entryObj(itemName, itemHelp, itemState, itemSelect);
+        void* rs = entryObj(rstName, rstHelp, rstState, rstSelect);
         void* md = entryObj(modName, modHelp, modState, modSelect);
         int n = 0;
         while (lbl_80379060[n]) n++;
-        /* Battle Save, [Rewind], Mod Settings, End */
+        /* Battle Save, [Rewind], Restart Chapter, Mod Settings, End */
         for (int withRw = 0; withRw < 2; withRw++) {
-            uint32_t* list = (uint32_t*)fe10_alloc((size_t)(n + 3) * 4, 4);
+            uint32_t* list = (uint32_t*)fe10_alloc((size_t)(n + 4) * 4, 4);
             for (int i = 0, k = 0; i < n; i++) {
                 if (i == n - 1) {
                     if (withRw) list[k++] = c32(rw);
+                    list[k++] = c32(rs);
                     list[k++] = c32(md);
                 }
                 list[k++] = lbl_80379060[i];
@@ -226,12 +246,13 @@ void mapMenuEntry() {
 
 extern "C" {
 void fe10_rewind_request(void) { gReq = true; }
-int fe10_rewind_overlay_open(void) { return gOpen || gSwallow; }
+int fe10_rewind_overlay_open(void) { return gOpen || gSwallow || fe10_restart_overlay_open(); }
 
 void fe10_rewind_ui_frame(int drawUi) {
     static bool sInit;
     if (!sInit) sInit = true, fe10_rewind_set_notify(notifyFromCore);
     fe10_rewind_frame();
+    fe10_restart_ui_frame(drawUi);
     uint32_t now = fe10_input_actions();
     if (gSwallow && now == 0) gSwallow = false;
     mapMenuEntry();
@@ -241,7 +262,7 @@ void fe10_rewind_ui_frame(int drawUi) {
     }
     if (gReq.exchange(false)) {
         if (gOpen) close();
-        else if (!fe10_mods_menu_open()) {
+        else if (!fe10_mods_menu_open() && !fe10_restart_overlay_open()) {
             if (gReqWait > 0 && !fe10_rewind_ready()) gReq = true;   /* wait for the free cursor */
             else open();
         }
@@ -350,7 +371,8 @@ void fe10_rows_rewind(GRows& r) {
     n.slider = true;
     r.push_back(n);
     GRow g = grow_choice("RNG afterwards", "rewind.rng", {"new", "same"}, {"Reroll", "Keep"},
-                         "Reroll: repeating an attack can turn out differently. Keep: the same action gives the same result.");
+                         "Reroll: repeating an attack can turn out differently. Keep: the same action gives the same result.",
+                         "same");
     g.cur = fe10_rewind_same_rng() ? 1 : 0;
     g.enabled = on;
     r.push_back(g);
@@ -370,4 +392,11 @@ void fe10_rows_rewind(GRows& r) {
     }, "Closes this menu and opens the rewind window (map, player phase). Button: LB / key R.");
     now.enabled = on;
     r.push_back(now);
+    GRow rst = grow_action("Restart chapter", [] {
+        fe10_mods_menu_toggle();
+        fe10_restart_request();
+    }, "Closes this menu and asks where to go back to: preparations, base or chapter start (map, player phase). "
+       "Also in the map menu; works with rewind off.");
+    rst.enabled = rstState(nullptr) == 0;
+    r.push_back(rst);
 }

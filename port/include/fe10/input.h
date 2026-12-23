@@ -38,6 +38,12 @@ enum {
     FE10_ACT_MENU, FE10_ACT_TEXFLIP, FE10_ACT_FULLSCREEN,
     FE10_ACT_REWIND,    /* rewind overlay (rewind_ui.cpp) */
     FE10_ACT_NEXT_UNIT, /* free map cursor: jump to the next unit that has not moved */
+    FE10_ACT_CAM_LEFT, FE10_ACT_CAM_RIGHT, FE10_ACT_CAM_UP, FE10_ACT_CAM_DOWN,   /* map camera: the
+                           game's second stick (Wii B + d-pad on the remote), analogue on a stick */
+    FE10_ACT_CAM_MODE,  /* map camera mode (Wii B + A on the remote) */
+    FE10_ACT_STATUS,    /* unit status / help in one press: the game's Wii B + 1 */
+    FE10_ACT_PAN_UP, FE10_ACT_PAN_DOWN, FE10_ACT_PAN_LEFT, FE10_ACT_PAN_RIGHT,   /* arrow keys: move
+                           the camera over the map; the screen directions everywhere else */
     FE10_ACT_COUNT
 };
 
@@ -45,12 +51,19 @@ enum {
 uint32_t fe10_input_port_buttons(void); /* Wii buttons held through port sources right now
                                            (keyboard, mouse, controllers, touch); 0 while the
                                            mod menu is open */
+int fe10_input_camera(short* x, short* y, int* mode); /* game thread, after fe10_input_port_buttons:
+                                           second-stick value (-127..127, y up) and camera-mode
+                                           button for the pad readers (rJ fn_8007CC1C); 0 = idle */
+const char* fe10_input_status_glyph(void); /* help bar cell for the Status action's controller
+                                           button ("#P048" = trigger cell), 0 = keep the game's B+1 */
 int fe10_input_virtual_remote(void);    /* 1: report a connected Wii Remote on channel 0 even
                                            without a controller (port input layer / touch) */
 int fe10_input_layer(void);             /* 1: the port layer replaces Aurora's own mapping */
-uint32_t fe10_input_actions(void);      /* bit per FE10_ACT_* held */
+uint32_t fe10_input_actions(void);      /* bit per FE10_ACT_* held (PAN_* also as directions) */
 int fe10_input_turbo(void);             /* turbo active right now */
 float fe10_input_turbo_factor(void);  /* 0 = "Max" (fast forward) */
+int fe10_input_sped_up(void);           /* turbo or a scene tempo above 1x is on (also while a held
+                                           button pauses it); 0 during movies and in FE10_FAST test runs */
 void fe10_os_set_fast(int on);          /* os_rvl.cpp: fast forward (FE10_FAST) */
 int fe10_os_fast(void);
 
@@ -59,6 +72,7 @@ void fe10_input_init(void);             /* after fe10_settings_load */
 void fe10_input_event(const void* sdlEvent); /* main thread, every SDL event */
 void fe10_input_frame(void);            /* game thread, once per frame */
 void fe10_input_set_scene_speed(float factor); /* game thread: per-scene tempo (gameplay.cpp) */
+void fe10_input_set_movie(int on);      /* game thread: a movie runs, turbo and scene tempo pause */
 void fe10_input_menu(void);             /* mod menu pages (inside the ImGui window) */
 void fe10_input_speed_menu(void);
 int fe10_input_chord_active(void);
@@ -91,7 +105,9 @@ void fe10_mouse_index(int ca, int cb, int ta, int tb, int mr);
 void fe10_mouse_wheel(int d);           /* main thread: wheel notch, d > 0 up */
 void fe10_mouse_confirm(void);          /* after fe10_mouse_point's click: press the button */
 uint32_t fe10_mouse_pad(void);         /* game thread: d-pad presses of the gauntlet chase */
-void fe10_mouse_cursor_after(void);
+void fe10_mouse_cursor_after(int held);  /* the game's pad bits held */
+void fe10_mouse_pan(float x, float y);  /* camera keys: right / up on the picture, -1..1 */
+int fe10_mouse_map_free(void);          /* 1 while the player moves the map cursor (not target choice) */
 /* ---- mouse pointer (pointer.cpp, main thread) ---- */
 void fe10_pointer_update(int modMenuOpen); /* every mouse motion: gauntlet or system arrow */
 int fe10_pointer_gauntlet(void);        /* settings.ini [input] pointer = gauntlet|system */

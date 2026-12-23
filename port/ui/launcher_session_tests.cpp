@@ -1,4 +1,5 @@
 #include "fe10/cloud.h"
+#include "fe10/input_bindings.hpp"
 #include "fe10/mods.h"
 #include "fe10/prelaunch.hpp"
 #include "launcher_runtime.hpp"
@@ -444,7 +445,8 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                     case 6:
                         inject({.source = create_source(InputSource::Kind::Mouse, "Launcher test wheel"),
                                 .payload = InputEvent::Scroll{.delta = {0.f, -1.f}}});
-                        require(keys("input.key.cancel") == "Escape, Backspace, Mouse Right, Wheel Up",
+                        require(keys("input.key.cancel") ==
+                                    std::string(fe10::input::kActs[FE10_ACT_CANCEL].defKeys) + ", Wheel Up",
                                 "The wheel was not added to Cancel.");
                         element("bind-5").Click();
                         break;

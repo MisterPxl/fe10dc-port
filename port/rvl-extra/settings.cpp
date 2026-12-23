@@ -66,6 +66,21 @@ void mkdirs(const std::string& p) {
 #endif
     }
 }
+#ifdef _WIN32
+/* versions up to 0.2.0 wrote paths in the system's ANSI code page; now they are UTF-8 (windows_app.manifest) */
+std::string fromAnsi(const std::string& s) {
+    if (s.empty() || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), (int)s.size(), nullptr, 0) > 0) return s;
+    DWORD cp = 0;
+    if (!GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (LPWSTR)&cp,
+                        sizeof cp / sizeof(WCHAR)))
+        return s;
+    std::wstring w(s.size(), L'\0');
+    w.resize((size_t)MultiByteToWideChar(cp, 0, s.data(), (int)s.size(), &w[0], (int)w.size()));
+    std::string o(w.size() * 3, '\0');
+    o.resize((size_t)WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &o[0], (int)o.size(), nullptr, nullptr));
+    return o.empty() ? s : o;
+}
+#endif
 void loadLocked() {
     gLoaded = true;
     gEntries.clear();
@@ -73,6 +88,9 @@ void loadLocked() {
     std::string sec = "general", line;
     while (std::getline(file, line)) {
         std::string l = trim(line);
+#ifdef _WIN32
+        l = fromAnsi(l);
+#endif
         if (l.empty() || l[0] == ';' || l[0] == '#') continue;
         if (l[0] == '[') {
             sec = trim(l.substr(1, l.find(']') - 1));
@@ -100,6 +118,11 @@ const char* fe10_user_dir(void) {
                 const char* u = getenv("USERPROFILE");
                 gDir = std::string(u && *u ? u : ".") + "\\fe10_host";
             }
+#elif defined(__linux__)
+            /* XDG base directories (host_main.cpp normally sets FE10_USER_DIR already) */
+            const char* x = getenv("XDG_DATA_HOME");
+            const char* h = getenv("HOME");
+            gDir = (x && *x == '/' ? std::string(x) : std::string(h ? h : ".") + "/.local/share") + "/Radiant Dawn";
 #else
             const char* h = getenv("HOME");
             gDir = std::string(h ? h : ".") + "/Library/Application Support/fe10_host";
@@ -150,6 +173,19 @@ int fe10_settings_save(void) {
     if (ok) ok = rename(tmp.c_str(), path().c_str()) == 0;
 #endif
     if (!ok) std::remove(tmp.c_str());
+    return ok;
+}
+/* a copy of settings.ini as it is on disk, next to it; 0 = not copied */
+int fe10_settings_backup(const char* suffix) {
+    std::lock_guard lk{gMu};
+    FILE* a = fopen(path().c_str(), "rb");
+    if (!a) return 0;
+    FILE* b = fopen((path() + suffix).c_str(), "wb");
+    bool ok = b != nullptr;
+    char buf[4096];
+    for (size_t n; b && (n = fread(buf, 1, sizeof buf, a)) > 0;) ok &= fwrite(buf, 1, n, b) == n;
+    if (b) ok &= fclose(b) == 0;
+    fclose(a);
     return ok;
 }
 const char* fe10_setting(const char* full, const char* def) {
@@ -371,25 +407,46 @@ void visit_files(const fs::path& root, bool skipHidden,
     }
 }
 
+namespace {
+// The category folders of a textures/ folder.
+TextureLayout folder_layout(const std::string& textures) {
+    TextureLayout layout;
+    const auto subs = directories(textures);
+    for (const auto& sub : subs) {
+        bool recognized = false;
+        for (int c = 0; c < categoryCount; ++c) {
+            if (sub == categories[c]) layout.hd[c] = textures + "/" + sub;
+            else if (sub == std::string(categories[c]) + "-original") layout.original[c] = textures + "/" + sub;
+            else continue;
+            recognized = true;
+            break;
+        }
+        if (!recognized) layout.extra.push_back(textures + "/" + sub);
+    }
+    // Loose files are used only when there are no category folders.
+    if (subs.empty()) layout.hd[otherCategory] = textures;
+    return layout;
+}
+} // namespace
+
 TextureLayout texture_layout(const Manifest& manifest, const std::string& root) {
     TextureLayout layout;
     auto textures = root + "/textures";
     if (directory_exists(textures)) {
-        const auto subs = directories(textures);
-        for (const auto& sub : subs) {
-            bool recognized = false;
-            for (int c = 0; c < categoryCount; ++c) {
-                if (sub == categories[c]) layout.hd[c] = textures + "/" + sub;
-                else if (sub == std::string(categories[c]) + "-original") layout.original[c] = textures + "/" + sub;
-                else continue;
-                recognized = true;
-                break;
-            }
-            if (!recognized) layout.extra.push_back(textures + "/" + sub);
-        }
-        // Loose files are used only when there are no category folders.
-        if (subs.empty()) layout.hd[otherCategory] = textures;
-    } else if (!manifest.present && manifest.variants.empty() && !directory_exists(root + "/files")) {
+        layout = folder_layout(textures);
+    } else if (!manifest.present && manifest.variants.empty() && !directory_exists(root + "/files") &&
+               !directory_exists(root + "/videos")) {
+        layout.hd[otherCategory] = root;
+    }
+    return layout;
+}
+
+TextureLayout pack_layout(const std::string& root) {
+    if (directory_exists(root + "/textures")) return folder_layout(root + "/textures");
+    TextureLayout layout = folder_layout(root);
+    // Without category folders everything in the pack counts as "other", subfolders included.
+    if (std::all_of(layout.hd.begin(), layout.hd.end(), [](const auto& dir) { return dir.empty(); })) {
+        layout = {};
         layout.hd[otherCategory] = root;
     }
     return layout;

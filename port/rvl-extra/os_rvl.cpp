@@ -51,8 +51,12 @@
 #include <unistd.h>
 #include <dlfcn.h>
 #include <signal.h>
+#ifdef __APPLE__
 #include <mach-o/getsect.h>
 #include <mach-o/dyld.h>
+#else
+#include <ucontext.h>
+#endif
 #endif
 
 #ifdef FE10_PRELAUNCH
@@ -64,6 +68,9 @@
 #pragma clang section text="__TEXT,__fe10os"
 #elif defined(_WIN32)
 #pragma clang section text=".fe10os"
+#elif defined(__linux__)
+/* a C-identifier section name: the linker defines __start_fe10os / __stop_fe10os */
+#pragma clang section text="fe10os"
 #endif
 
 #if defined(_WIN32) && defined(__x86_64__)
@@ -406,7 +413,14 @@ void handTo(HThread* n) {
         pthread_attr_t at;
         pthread_attr_init(&at);
         pthread_attr_setstack(&at, n->stack, n->stackSize);
+        /* the timer thread's poke waits until the thread is set up (threadMain): the first use of
+           tSelf allocates, and preemptHandler using it inside that allocation locked up malloc */
+        sigset_t usr2, before;
+        sigemptyset(&usr2);
+        sigaddset(&usr2, SIGUSR2);
+        pthread_sigmask(SIG_BLOCK, &usr2, &before);
         if (pthread_create(&n->host, &at, threadMain, n)) { perror("pthread_create"); abort(); }
+        pthread_sigmask(SIG_SETMASK, &before, NULL);
         pthread_attr_destroy(&at);
 #endif
     } else {
@@ -655,6 +669,14 @@ void preemptHandler(int, siginfo_t*, void* uc) {
     /* P4: and only inside the game objects (host_link.py markers): inlined libc++ code of this
        layer and Aurora's GX code are in __text too */
     if (sGameLo && (pc < sGameLo || pc >= sGameHi) && (pc < sStubLo || pc >= sStubHi)) return;
+#elif defined(__linux__) && defined(__x86_64__)
+    /* Linux x86-64 (docs/port/LINUX.md): the interrupted rip from the signal's ucontext */
+    uintptr_t pc = (uintptr_t)((ucontext_t*)uc)->uc_mcontext.gregs[REG_RIP];
+    if (pc < sImgLo || pc >= sImgHi || (pc >= sOsLo && pc < sOsHi)) return;
+    if (sGameLo && (pc < sGameLo || pc >= sGameHi) && (pc < sStubLo || pc >= sStubHi)) return;
+    /* and only on its own window stack (not on a signal or library stack) */
+    uintptr_t sp = (uintptr_t)((ucontext_t*)uc)->uc_mcontext.gregs[REG_RSP];
+    if (sp < (uintptr_t)self->stack + 4096 || sp > (uintptr_t)self->stack + self->stackSize) return;
 #else
     (void)uc;
     return;
@@ -663,7 +685,19 @@ void preemptHandler(int, siginfo_t*, void* uc) {
     poll();
     errno = e;
 }
+#ifdef __linux__
+} /* namespace */
+extern "C" char __start_fe10os[] __attribute__((weak)), __stop_fe10os[] __attribute__((weak));
+extern "C" char __executable_start[], etext[];
+namespace {
+#endif
 void initPreempt() {
+#ifdef __linux__
+    sOsLo = (uintptr_t)__start_fe10os;
+    sOsHi = (uintptr_t)__stop_fe10os;
+    sImgLo = (uintptr_t)__executable_start;
+    sImgHi = (uintptr_t)etext;
+#else
     const struct mach_header_64* mh = (const struct mach_header_64*)_dyld_get_image_header(0);
     unsigned long n = 0;
     uint8_t* os = getsectiondata(mh, "__TEXT", "__fe10os", &n);
@@ -673,6 +707,7 @@ void initPreempt() {
     uint8_t* tx = getsectiondata(mh, "__TEXT", "__text", &m);
     sImgLo = (uintptr_t)tx;
     sImgHi = sImgLo + m;
+#endif
     void* sb = dlsym(RTLD_DEFAULT, "fe10_stubs_text_begin");
     void* se = dlsym(RTLD_DEFAULT, "fe10_stubs_text_end");
     if (sb && se && (uintptr_t)sb < (uintptr_t)se) {
@@ -703,7 +738,7 @@ void preemptIfSpinning() {
     if (q != lastSeq) { lastSeq = q; since = now; return; }
     if (now - since < 2000000ull) return;
     HThread* c = gCur;
-    if (c && c->started) pthread_kill(c->host, SIGUSR2);
+    if (c && c->started && !c->exited && c->host) pthread_kill(c->host, SIGUSR2);
     since = now;
 }
 #endif
@@ -758,7 +793,8 @@ void timerLoop() {
 #ifdef _WIN32
                     pokeThreadWin64(idle);
 #else
-                    pthread_kill(idle->host, SIGUSR2);
+                    /* not started yet (host 0) or gone: glibc's pthread_kill dereferences the handle */
+                    if (idle->started && !idle->exited && idle->host) pthread_kill(idle->host, SIGUSR2);
 #endif
                 }
                 /* FE10_FAST_POKE_NS=N: how long the timer waits before poking the spinning idle thread again.
@@ -859,6 +895,10 @@ DWORD WINAPI winThreadEntry(LPVOID p) {
 void* threadMain(void* p) {
     HThread* self = (HThread*)p;
     tSelf = self;
+    sigset_t usr2;   /* blocked since handTo */
+    sigemptyset(&usr2);
+    sigaddset(&usr2, SIGUSR2);
+    pthread_sigmask(SIG_UNBLOCK, &usr2, NULL);
     osMutexLock(&gCpu);
     waitCpu(self);
     void* r = self->fn(self->arg);

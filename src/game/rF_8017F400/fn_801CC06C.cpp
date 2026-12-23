@@ -1,4 +1,7 @@
 #include "game/rF_8017F400/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 extern "C" {
 /* map object init from the map stream */
@@ -153,9 +156,17 @@ int fn_801CC2BC(MObj* o, u32 need, u32 skip) {
     if (o->x0 & 4) return 0;
     if ((d->fl & 0x400) && !(o->x0 & 0x10)) {
         if (o->x8 > 0) {
+#if TARGET_PC
+            o->x8 -= fe10_calm_tick();   /* pause between two sways */
+#else
             o->x8--;
+#endif
         } else {
+#if TARGET_PC
+            fe10_calm_step(h);   /* animated map props */
+#else
             fn_800081D4(h);
+#endif
             if ((h->fl & 2) || fn_80008C98(h, 0x37)) {
                 u8* a = fn_80007F10(h);
                 if (d->fl & 0x800000) {

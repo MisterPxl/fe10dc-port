@@ -25,12 +25,18 @@ void fn_80111C24(void* p, int d);
 void fn_80079210(void* p);
 SlotArr* fn_80105B04(SlotArr* p, int d);
 s64 fn_8028C418(s64 a, s64 b);
+#if TARGET_PC   /* big-endian card data */
+struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
+#define TICKS(t) ((s64)(u64)(t)->ticksBE)
+#else
 struct TimeS { u8 pad[0x58]; s64 ticks; };
+#define TICKS(t) t->ticks   /* no extra tokens for MWCC (tools/port/ppcheck.py) */
+#endif
 void fn_80105DC0(TimeS* t, u32* h, u32* m, u32* s) {
 #if TARGET_PC
-    s64 v = t->ticks / (*(u32*)FE10_ABS(0x800000F8) / 4);
+    s64 v = TICKS(t) / (*(u32*)FE10_ABS(0x800000F8) / 4);
 #else
-    s64 v = t->ticks / (*(u32*)0x800000F8 / 4);
+    s64 v = TICKS(t) / (*(u32*)0x800000F8 / 4);
 #endif
     u32 fr = (v * 3) / 2;
     *s = fr % 60;
@@ -54,8 +60,13 @@ struct Bank { u8* base; };
 #endif
 struct FHdr {
     u8 pad[0x40];
+#if TARGET_PC   /* Path of Radiance's save as read from the card: big-endian */
+    FE10_BE32 magic;
+    FE10_BE32 ver;
+#else
     u32 magic;
     u32 ver;
+#endif
     u8 pad48[0x18];
     u8 x60, x61, x62, x63;
 };
@@ -102,12 +113,12 @@ void fn_801060FC(void** p, void* parent, void* cb) {
         n->cb = cb;
     }
 }
-#if TARGET_PC
+#if TARGET_PC   /* big-endian card data */
 struct SFile {
     u8 pad[0x40];
-    u32 magic, ver, n;
+    FE10_BE32 magic, ver, n;
     u8 pad4c[0xC];
-    u32 tickHi, tickLo;
+    FE10_BE32 tickHi, tickLo;
     u8 x60, x61, x62, x63, x64, x65, x66;
     u8 lo : 7;
     u8 pad67 : 1;

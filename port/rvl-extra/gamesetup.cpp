@@ -14,11 +14,13 @@
    stderr and the process exits. Automated runs (FE10_OFFSCREEN, FE10_BOT, ...) never show a
    dialog either.
 
-   port/ui/prelaunch.cpp drives the interactive desktop flow. The native dialogs
-   below remain available to builds without Aurora. */
+   port/ui/prelaunch.cpp drives the interactive desktop flow. Builds without the launcher
+   (Linux, docs/port/LINUX.md) use the setup page (setupui.cpp, fe10/setup.h) instead, and the
+   native dialogs below remain for builds without Aurora. */
 #include "fe10/prelaunch.hpp"
+#include "fe10/setup.h"
 
-#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32) || defined(__linux__)
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -215,9 +217,19 @@ std::string absolutePath(const std::string& path, std::string& result) {
 }  // namespace
 #endif
 
-#if defined(__APPLE__) && !defined(FE10_IOS)
+#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(__linux__)
+/* Linux shares this POSIX code: SHA-1 by fe10/sha1.h instead of CommonCrypto, the desktop's file
+   chooser through xdg-desktop-portal (fe10/filedialog.h), SDL message boxes, statfs from <sys/vfs.h>. */
+#ifdef __APPLE__
 #include <CommonCrypto/CommonDigest.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <sys/mount.h>
+#else
+#include <SDL3/SDL_messagebox.h>
+#include <sys/vfs.h>
+#include "fe10/sha1.h"
+#include "fe10/filedialog.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -225,7 +237,6 @@ std::string absolutePath(const std::string& path, std::string& result) {
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -319,6 +330,9 @@ int run(const std::vector<std::string>& args, std::string* out, const std::funct
     return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
 
+#ifdef __linux__
+std::string sha1File(const std::string& path) { return fe10_sha1_file_hex(path.c_str()); }
+#else
 std::string sha1File(const std::string& path) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return "";
@@ -336,6 +350,7 @@ std::string sha1File(const std::string& path) {
     for (int i = 0; i < CC_SHA1_DIGEST_LENGTH; i++) snprintf(hex + i * 2, 3, "%02x", d[i]);
     return hex;
 }
+#endif
 
 /* the extracted-disc root for a folder the player picked (the root itself, its DATA/
    partition folder, or the files/ or sys/ folder inside it) */
@@ -352,11 +367,63 @@ std::string findTree(const std::string& dir) {
 
 std::string findDtk(const std::string& exeDir) {
     if (const char* e = getenv("FE10_DTK"); e && *e) return e;
-    for (std::string c : {exeDir + "/../Helpers/dtk", exeDir + "/dtk"})
+    for (std::string c : {exeDir + "/../Helpers/dtk", exeDir + "/dtk", exeDir + "/../libexec/radiant-dawn/dtk"})
         if (access(c.c_str(), X_OK) == 0) return c;
     return "dtk";   /* PATH */
 }
 
+#ifdef __linux__
+/* ---- dialogs (Linux): SDL message boxes, the desktop's file chooser (fe10/filedialog.h) */
+int alert(const std::string& title, const std::string& msg, const char* b0, const char* b1 = nullptr,
+          const char* b2 = nullptr, bool stop = false) {
+    SDL_MessageBoxButtonData bt[3];
+    int n = 0;
+    /* SDL lists the buttons as given; ids are the return values */
+    bt[n++] = {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, b0};
+    if (b2) bt[n++] = {0, 2, b2};
+    if (b1) bt[n++] = {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, b1};
+    SDL_MessageBoxData d = {};
+    d.flags = stop ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION;
+    d.title = title.c_str();
+    d.message = msg.c_str();
+    d.numbuttons = n;
+    d.buttons = bt;
+    int r = -1;
+    if (!SDL_ShowMessageBox(&d, &r)) {
+        fprintf(stderr, "fe10-setup: %s: %s\n", title.c_str(), msg.c_str());
+        return -1;
+    }
+    return r;
+}
+/* The desktop's own file chooser (xdg-desktop-portal through SDL, fe10/filedialog.h): one dialog
+   for both kinds: a disc image, or sys/main.dol of an extracted disc. "" = cancelled */
+std::string choose(bool) {
+    static const SDL_DialogFileFilter kFilters[] = {
+        {"Wii disc images (.wbfs .iso .rvz .wia .ciso .gcz)", "wbfs;iso;rvz;wia;ciso;gcz;nfs;tgc"},
+        {"Extracted disc: sys/main.dol", "dol"},
+        {"All files", "*"},
+    };
+    const char* home = getenv("HOME");
+    std::string loc = home ? std::string(home) + "/" : std::string();
+    fe10_pick_result r = fe10_pick(SDL_FILEDIALOG_OPENFILE,
+                                   "Radiant Dawn: choose your Fire Emblem: Radiant Dawn disc image (US, RFEE01), or sys/main.dol of an extracted disc",
+                                   kFilters, 3, loc.empty() ? nullptr : loc.c_str(), "Use This Disc");
+    if (r.failed) {
+        alert("Radiant Dawn", "The file chooser could not be opened (xdg-desktop-portal is not running).\n\n"
+              "Put the path of your disc image into settings.ini in ~/.local/share/Radiant Dawn:\n"
+              "[game]\nroot = /path/to/your/disc.wbfs\n\n"
+              "or start the game once with FE10_DISC=/path/to/your/disc.wbfs set.", "OK");
+        exit(1);
+    }
+    std::string out = r.path;
+    /* sys/main.dol of an extracted disc: the folder above sys/ */
+    if (out.size() > 13 && out.compare(out.size() - 13, 13, "/sys/main.dol") == 0) out = out.substr(0, out.size() - 13);
+    return out;
+}
+struct Notice {   /* extraction runs without a progress window (the game starts when it is done) */
+    Notice(const std::string&, const std::string& msg) { fprintf(stderr, "fe10-setup: %s\n", msg.c_str()); }
+};
+#else
 /* ---- dialogs (CFUserNotification: floats above everything, needs no permissions) */
 CFStringRef cf(const std::string& s) { return CFStringCreateWithCString(nullptr, s.c_str(), kCFStringEncodingUTF8); }
 /* returns 0 = first button, 1 = second, 2 = third, -1 = closed */
@@ -408,18 +475,30 @@ struct Notice {   /* a "please wait" note while dtk extracts */
         }
     }
 };
+#endif
 
-std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, std::string& root,
-                         const std::function<void()>& poll = {}, bool ui = false) {
+/* Can this image be used? Extracts nothing. */
+std::string inspectImage(const std::string& image, const std::string& dtk, int& revision) {
     std::string info;
     int rc = run({dtk, "disc", "info", image}, &info);
     if (rc == -1)
+#ifdef __linux__
+        return "The disc tool (dtk) could not be started. It is normally next to fe10_host; "
+               "rebuild the game with tools/linux/build.sh.";
+#else
         return "The disc tool (dtk) could not be started. It is normally inside the app (Contents/Helpers/dtk); "
                "rebuild the app with tools/macos/make_app.sh.";
+#endif
     if (rc != 0) return "This file could not be read as a Wii disc image.";
-    int revision;
     if (auto error = checkImage(info, revision); !error.empty()) return error;
-    if (auto error = checkBuildRevision(revision); !error.empty()) return error;
+    return checkBuildRevision(revision);
+}
+
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, std::string& root,
+                         const std::function<void()>& poll = {}, bool ui = false) {
+    int rc;
+    int revision;
+    if (auto error = inspectImage(image, dtk, revision); !error.empty()) return error;
     struct statfs fs;
     if (statfs(user.c_str(), &fs) == 0 && (double)fs.f_bavail * fs.f_bsize < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
@@ -481,11 +560,18 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
         std::string src;
         bool folder = false;
         if (ui) {
+#ifdef __linux__
+            /* its title says what to pick; cancel = quit */
+            src = choose(false);
+            if (src.empty()) exit(0);
+            folder = isDir(src);
+#else
             int b = alert("Welcome to Radiant Dawn", msg, "Choose Disc Image…", "Quit", "Choose Extracted Folder…");
             if (b == 1 || b < 0) exit(0);
             folder = b == 2;
             src = choose(folder);
             if (src.empty()) continue;
+#endif
         } else {
             src = disc;
             folder = isDir(src);
@@ -522,7 +608,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
 #endif
 #include <windows.h>
 #include <commdlg.h>
-#include <shlobj.h>
+#include "winfolder.h"
 #include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -704,27 +790,7 @@ std::string findDtk(const std::string& exeDir) {
 }
 
 std::string choose(bool folder) {
-    if (folder) {
-        HMODULE sh = LoadLibraryA("shell32.dll");
-        HMODULE ole = LoadLibraryA("ole32.dll");
-        if (!sh) return "";
-        using BrowseFn = PIDLIST_ABSOLUTE(WINAPI*)(LPBROWSEINFOA);
-        using PathFn = BOOL(WINAPI*)(PCIDLIST_ABSOLUTE, LPSTR);
-        using FreeFn = void(WINAPI*)(LPVOID);
-        auto pBrowse = (BrowseFn)GetProcAddress(sh, "SHBrowseForFolderA");
-        auto pPath = (PathFn)GetProcAddress(sh, "SHGetPathFromIDListA");
-        auto pFree = ole ? (FreeFn)GetProcAddress(ole, "CoTaskMemFree") : nullptr;
-        if (!pBrowse || !pPath) return "";
-        BROWSEINFOA bi{};
-        bi.lpszTitle = "Choose the extracted Radiant Dawn disc (the folder with files and sys):";
-        bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-        PIDLIST_ABSOLUTE pidl = pBrowse(&bi);
-        if (!pidl) return "";
-        char path[MAX_PATH] = "";
-        BOOL ok = pPath(pidl, path);
-        if (pFree) pFree(pidl);
-        return ok ? std::string(path) : std::string();
-    }
+    if (folder) return fe10_win_pick_folder("Choose the extracted Radiant Dawn disc (the folder with files and sys)");
     HMODULE cd = LoadLibraryA("comdlg32.dll");
     if (!cd) return "";
     using OpenFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
@@ -741,23 +807,28 @@ std::string choose(bool folder) {
     return pOpen(&ofn) ? std::string(file) : std::string();
 }
 
-std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, std::string& root,
-                         const std::function<void()>& poll = {}) {
+/* Can this image be used? Extracts nothing. */
+std::string inspectImage(const std::string& image, const std::string& dtk, int& revision) {
     std::string info;
     int rc = run({dtk, "disc", "info", image}, &info);
     if (rc == -1)
         return "The disc tool (dtk.exe) could not be started. Place dtk.exe next to fe10_host.exe or set FE10_DTK.";
     if (rc != 0) return "This file could not be read as a Wii disc image.";
-    int revision;
     if (auto error = checkImage(info, revision); !error.empty()) return error;
-    if (auto error = checkBuildRevision(revision); !error.empty()) return error;
+    return checkBuildRevision(revision);
+}
+
+std::string extractImage(const std::string& image, const std::string& user, const std::string& dtk, std::string& root,
+                         const std::function<void()>& poll = {}) {
+    int revision;
+    if (auto error = inspectImage(image, dtk, revision); !error.empty()) return error;
     ULARGE_INTEGER avail{};
     if (GetDiskFreeSpaceExA(user.c_str(), &avail, nullptr, nullptr) && (double)avail.QuadPart < kNeedBytes)
         return "Not enough free disk space: the game files need about 3 GB in " + user + ".";
     std::string part;
     if (auto error = stageImage(user, part); !error.empty()) return error;
     fprintf(stderr, "fe10-setup: extracting %s -> %s\n", image.c_str(), part.c_str());
-    rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 100, &gCancelPrepare);
+    const int rc = run({dtk, "disc", "extract", "-q", image, part}, nullptr, poll, 100, &gCancelPrepare);
     if (rc != 0) {
         removePartial(part);
         if (rc == kCancelled) return "The disc import was cancelled.";
@@ -840,7 +911,7 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir) 
 }
 #endif
 
-#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32)
+#if (defined(__APPLE__) && !defined(FE10_IOS)) || defined(_WIN32) || defined(__linux__)
 namespace fe10::disc {
 // Reuse the platform's argument quoting and wait for the game to release
 // the profile before exposing save imports and mod changes again.
@@ -983,4 +1054,74 @@ void discardPrepared(const std::string& root, bool folder) {
         fs::is_directory(fs::symlink_status(path, error))) removeTree(root);
 }
 } // namespace fe10::disc
+
+/* ---- for the setup pages (setupui.cpp, builds without the launcher) ---- */
+std::string fe10_game_stored(const std::string&) {
+    std::string root;
+    if (const auto error = fe10::disc::installed(root); !error.empty()) fprintf(stderr, "fe10-setup: %s\n", error.c_str());
+    if (root.empty()) return {};
+    warnRevision(root);
+    return root + "/files";
+}
+std::string fe10_game_choose(bool folder, std::string& err) {
+    err.clear();
+#ifdef __linux__
+    (void)folder;
+    static const SDL_DialogFileFilter kFilters[] = {
+        {"Wii disc images (.wbfs .iso .rvz .wia .ciso .gcz)", "wbfs;iso;rvz;wia;ciso;gcz;nfs;tgc"},
+        {"Extracted disc: sys/main.dol", "dol"},
+        {"All files", "*"},
+    };
+    const char* home = getenv("HOME");
+    std::string loc = home ? std::string(home) + "/" : std::string();
+    fe10_pick_result r = fe10_pick(SDL_FILEDIALOG_OPENFILE,
+                                   folder ? "Choose sys/main.dol of your extracted Fire Emblem: Radiant Dawn disc"
+                                          : "Choose your Fire Emblem: Radiant Dawn disc image (US, RFEE01)",
+                                   kFilters, 3, loc.empty() ? nullptr : loc.c_str(), "Use This Disc");
+    if (r.failed) {
+        err = "The file chooser could not be opened (xdg-desktop-portal is not running). Put the path of your disc "
+              "image into settings.ini ([game] root = /path/to/disc.wbfs) or start the game once with FE10_DISC set.";
+        return "";
+    }
+    std::string out = r.path;
+    if (out.size() > 13 && out.compare(out.size() - 13, 13, "/sys/main.dol") == 0) out = out.substr(0, out.size() - 13);
+    return out;
+#else
+    return choose(folder);
+#endif
+}
+bool fe10_game_is_image(const std::string& path) { return !isDir(path); }
+std::string fe10_game_check(const std::string& path, const std::string& exeDir) {
+    if (isDir(path)) return checkTree(findTree(path));
+    int revision;
+    return inspectImage(path, findDtk(exeDir), revision);
+}
+std::string fe10_game_use(const std::string& path, const std::string&, const std::string& exeDir, std::string& files,
+                          const std::function<void(double, double)>& progress, const bool* cancel) {
+    constexpr double kTreeBytes = 3020997091.0;  // files/ + sys/ of an extracted RFEE01
+    const bool folder = isDir(path);
+    std::string source = path, root;
+    auto next = std::chrono::steady_clock::now();
+    auto error = fe10::disc::prepare(source, folder, exeDir, root, [&] {
+        if (cancel && *cancel) fe10::disc::cancelPrepare();
+        const auto now = std::chrono::steady_clock::now();
+        if (!progress || now < next) return;
+        next = now + std::chrono::milliseconds(300);
+        double done = 0;
+        std::error_code ec;
+        for (fs::recursive_directory_iterator it(fe10::disc::partialPath(), ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code entryError;
+            if (it->is_regular_file(entryError)) done += static_cast<double>(it->file_size(entryError));
+        }
+        progress(done, kTreeBytes);
+    });
+    if (error.empty()) error = fe10::disc::save(root, source);
+    if (!error.empty()) {
+        fe10::disc::discardPrepared(root, folder);
+        return error;
+    }
+    fprintf(stderr, "fe10-setup: using the extracted disc in %s\n", root.c_str());
+    files = root + "/files";
+    return {};
+}
 #endif

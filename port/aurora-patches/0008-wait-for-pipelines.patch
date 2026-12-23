@@ -1,5 +1,5 @@
 diff --git a/lib/gfx/pipeline_cache.cpp b/lib/gfx/pipeline_cache.cpp
-index 46a9903..41231aa 100644
+index 46a9903..f9c9e7d 100644
 --- a/lib/gfx/pipeline_cache.cpp
 +++ b/lib/gfx/pipeline_cache.cpp
 @@ -24,6 +24,7 @@
@@ -19,22 +19,7 @@ index 46a9903..41231aa 100644
  static std::atomic_bool g_pipelineThreadEnd = false;
  static std::condition_variable g_pipelineQueueCv;
  static std::condition_variable g_pipelineReadyCv;
-@@ -955,22 +956,29 @@ static void pipeline_cache_writer() {
-   }
- }
- 
-+// Draws are skipped until their pipeline exists, so a scene full of new materials
-+// pops in at the rate this queue drains.
-+static size_t pipeline_thread_count() {
-+#ifdef _WIN32
-+  return std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 1, 8);
-+#else
-+  return 1;
-+#endif
-+}
-+
- static void pipeline_worker() {
- #ifdef TRACY_ENABLE
+@@ -960,17 +961,14 @@ static void pipeline_worker() {
    tracy::SetThreadName("Pipeline compilation thread");
  #endif
  
@@ -55,7 +40,7 @@ index 46a9903..41231aa 100644
        } else if (g_pipelineQueue.empty() && g_backgroundPipelineQueue.empty()) {
          return;
        }
-@@ -987,7 +995,6 @@ static void pipeline_worker() {
+@@ -987,7 +985,6 @@ static void pipeline_worker() {
        std::lock_guard lock{g_pipelineMutex};
        g_pipelines.try_emplace(pending.hash, std::move(result));
        g_pendingPipelines.erase(pending.hash);
@@ -63,18 +48,26 @@ index 46a9903..41231aa 100644
      }
      if (!g_hasPipelineThread) {
        g_pipelinesPerFrame += std::max(1u, pipelineCount);
-@@ -1146,7 +1153,9 @@ void initialize_pipeline_cache() {
+@@ -1146,7 +1143,17 @@ void initialize_pipeline_cache() {
      g_hasPipelineThread = false;
    } else {
      g_hasPipelineThread = true;
 -    g_pipelineThread = std::thread(pipeline_worker);
-+    for (size_t i = pipeline_thread_count(); i > 0; --i) {
++    // Several compilers: a new scene needs dozens of pipelines at once, and the frame waits for them (get_pipeline).
++    // D3D12 and Vulkan compile much slower than Metal: more threads on Windows.
++#ifdef _WIN32
++    constexpr unsigned maxCount = 8;
++#else
++    constexpr unsigned maxCount = 4;
++#endif
++    const unsigned count = std::clamp(std::thread::hardware_concurrency() / 2, 1u, maxCount);
++    for (unsigned i = 0; i < count; ++i) {
 +      g_pipelineThreads.emplace_back(pipeline_worker);
 +    }
    }
  
    const size_t loadedCount = load_pipeline_cache();
-@@ -1162,10 +1171,17 @@ void initialize_pipeline_cache() {
+@@ -1162,10 +1169,17 @@ void initialize_pipeline_cache() {
  
  void shutdown_pipeline_cache() {
    if (g_hasPipelineThread) {
@@ -94,3 +87,22 @@ index 46a9903..41231aa 100644
    }
    g_hasPipelineThread = false;
  
+@@ -1201,8 +1215,16 @@ void end_pipeline_frame() {
+ }
+ 
+ bool get_pipeline(PipelineRef ref, CompiledPipeline& pipeline) {
+-  std::lock_guard guard{g_pipelineMutex};
+-  const auto it = g_pipelines.find(ref);
++  std::unique_lock lock{g_pipelineMutex};
++  auto it = g_pipelines.find(ref);
++  if (it == g_pipelines.end() && g_hasPipelineThread && g_pendingPipelines.contains(ref)) {
++    // Still compiling: wait instead of dropping the draw. Dropped draws show as missing or broken geometry for
++    // seconds when a map or battle loads with a cold cache. This runs on the render worker, so the FIFO processor
++    // keeps reading the game's vertex data on time and queues the frame's other pipelines meanwhile.
++    ZoneScopedN("Wait for pipeline");
++    g_pipelineReadyCv.wait(lock, [=] { return !g_pendingPipelines.contains(ref) || g_pipelineThreadEnd; });
++    it = g_pipelines.find(ref);
++  }
+   if (it == g_pipelines.end() || !it->second.main) {
+     return false;
+   }

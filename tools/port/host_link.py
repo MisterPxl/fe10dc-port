@@ -183,7 +183,52 @@ def coff_symbols(path):
     return defs, undefs
 
 
+def _is_elf_file(path):
+    with open(path, 'rb') as f:
+        return f.read(4) == b'\x7fELF'
+
+
+def _elf_sections(d):
+    """-> [(name, type, flags, offset, size, link, entsize)] of an ELF64 little-endian object"""
+    shoff = struct.unpack_from('<Q', d, 0x28)[0]
+    shentsize, shnum, shstrndx = struct.unpack_from('<HHH', d, 0x3A)
+    raw = [struct.unpack_from('<IIQQQQIIQQ', d, shoff + i * shentsize) for i in range(shnum)]
+    stro = raw[shstrndx][4] if shnum else 0
+    out = []
+    for (nm, typ, flags, _addr, off, size, link, _info, _al, ent) in raw:
+        e = d.index(b'\0', stro + nm)
+        out.append((bytes(d[stro + nm:e]), typ, flags, off, size, link, ent))
+    return out
+
+
+def elf_symbols(path):
+    """-> (defs {name: (weak, size)}, undefs set); ELF64 x86-64 (Linux)"""
+    d = open(path, 'rb').read()
+    sects = _elf_sections(d)
+    defs, undefs = {}, set()
+    for (_n, typ, _f, off, size, link, ent) in sects:
+        if typ != 2:   # SHT_SYMTAB
+            continue
+        stro = sects[link][3]
+        for i in range(1, size // (ent or 24)):
+            nm, info, _other, shndx, _val, sz = struct.unpack_from('<IBBHQQ', d, off + i * 24)
+            bind = info >> 4
+            if bind not in (1, 2):   # STB_GLOBAL, STB_WEAK
+                continue
+            e = d.index(b'\0', stro + nm)
+            name = d[stro + nm:e].decode('latin-1')
+            if shndx == 0:
+                undefs.add(name)
+            elif shndx == 0xFFF2:    # SHN_COMMON
+                defs[name] = (True, sz)
+            else:
+                defs[name] = (bind == 2, sz)
+    return defs, undefs
+
+
 def obj_symbols(path):
+    if _is_elf_file(path):
+        return elf_symbols(path)
     return coff_symbols(path) if _is_coff_file(path) else macho_symbols(path)
 
 
@@ -191,7 +236,17 @@ INIT_SECT = b'__fe10_initfn'   # host main runs these (section$start/end$__DATA$
 COFF_INIT_SECT = b'.fe10$m\0'  # PE sorts .fe10$a < .fe10$m < .fe10$z (host_main.cpp)
 
 
+ELF_INIT_SECT = 'fe10_initfn'   # the linker defines __start_/__stop_fe10_initfn (host_main.cpp)
+
+
+def _elf_init_sects(d):
+    return [n for (n, typ, *_r) in _elf_sections(d)
+            if typ == 14 and (n == b'.init_array' or n.startswith(b'.init_array.') or n == b'.ctors' or n.startswith(b'.ctors.'))]
+
+
 def has_mod_init(path):
+    if _is_elf_file(path):
+        return bool(_elf_init_sects(open(path, 'rb').read()))
     if _is_coff_file(path):
         d = open(path, 'rb').read()
         _mach, nsects, _ts, symoff, nsyms, opthdr, _chars = struct.unpack_from('<HHIIIHH', d, 0)
@@ -238,11 +293,46 @@ def coff_weaken(src, dst, names, move_init=False):
     return done
 
 
+def elf_weaken(src, dst, names, move_init=False):
+    """ELF: STB_GLOBAL -> STB_WEAK on the definitions in `names` (in place in a copy of the
+    symbol table), and with move_init the .init_array sections become fe10_initfn (llvm-objcopy):
+    a plain data section the host main runs after fe10_host_init."""
+    d = bytearray(open(src, 'rb').read())
+    sects = _elf_sections(d)
+    done = 0
+    if names:
+        for (_n, typ, _f, off, size, link, ent) in sects:
+            if typ != 2:
+                continue
+            stro = sects[link][3]
+            for i in range(1, size // (ent or 24)):
+                o = off + i * 24
+                nm, info, _other, shndx = struct.unpack_from('<IBBH', d, o)
+                if (info >> 4) != 1 or shndx == 0:
+                    continue
+                e = d.index(b'\0', stro + nm)
+                if d[stro + nm:e].decode('latin-1') in names:
+                    d[o + 4] = (2 << 4) | (info & 0xF)
+                    done += 1
+    with open(dst, 'wb') as f:
+        f.write(d)
+    if move_init:
+        objcopy = os.environ.get('FE10_OBJCOPY') or shutil.which('llvm-objcopy') or 'objcopy'
+        args = [objcopy]
+        for n in _elf_init_sects(d):
+            args += ['--rename-section', '%s=%s,alloc,load,data,contents' % (n.decode(), ELF_INIT_SECT)]
+            done += 1
+        subprocess.run(args + [dst], check=True)
+    return done
+
+
 def weaken(src, dst, names, move_init=False):
     """copy src to dst with N_WEAK_DEF on the external definitions in `names`; with
     move_init, the C++ static initialiser list (__DATA,__mod_init_func) becomes a plain
     data section __DATA,__fe10_initfn, so dyld does not run game initialisers before the
     host main (the Wii runs them from __init_cpp after OSInit)."""
+    if _is_elf_file(src):
+        return elf_weaken(src, dst, names, move_init=move_init)
     if _is_coff_file(src):
         return coff_weaken(src, dst, names, move_init=move_init)
     d = bytearray(open(src, 'rb').read())
@@ -408,8 +498,9 @@ def main():
     # P4: markers around the game objects (ld64 lays __text out in input order): the OS layer
     # preempts a spinning thread only while its pc is game code (os_rvl.cpp preemptHandler)
     is_win = (sys.platform == 'win32') or (os.environ.get('FE10_TARGET_OS') == 'windows')
-    cc = os.environ.get('FE10_CC') or ('clang' if is_win else 'cc')
-    default_cflags = '' if is_win else '-arch arm64'
+    is_linux = gen_data.IS_LINUX
+    cc = os.environ.get('FE10_CC') or ('clang' if (is_win or is_linux) else 'cc')
+    default_cflags = '' if is_win else ('-fPIE' if is_linux else '-arch arm64')
     flags = os.environ.get('FE10_MARKER_CFLAGS', default_cflags).split()
     marks = []
     for nm_ in ('fe10_game_text_begin', 'fe10_game_text_end'):
@@ -422,7 +513,7 @@ def main():
         marks.append(obj)
     files = [marks[0]] + files + [marks[1]]
     with open(os.path.join(out, 'objects.txt'), 'w') as f:
-        if is_win:
+        if is_win or is_linux:   # a response file (@objects.txt): quote paths with spaces
             lines = []
             for p in files:
                 p = p.replace('\\', '/')
@@ -437,17 +528,20 @@ def main():
         defined |= set(info[o][0])
         undefined |= info[o][1]
     defined |= {game_name(n) for n in defined if n in RENAMED}
-    nm_tool = os.environ.get('FE10_NM') or ('llvm-nm' if is_win else 'nm')
+    nm_tool = os.environ.get('FE10_NM') or ('llvm-nm' if (is_win or is_linux) else 'nm')
     for lib in a.extern_libs:
-        nm_args = [nm_tool, '--defined-only', '-g', lib] if is_win else [nm_tool, '-gU', lib]
+        if is_linux:
+            nm_args = [nm_tool, '--defined-only', '-g'] + (['-D'] if '.so' in os.path.basename(lib) else []) + [lib]
+        else:
+            nm_args = [nm_tool, '--defined-only', '-g', lib] if is_win else [nm_tool, '-gU', lib]
         out_ = subprocess.run(nm_args, capture_output=True, text=True).stdout
         for line in out_.splitlines():
             parts = line.split()
-            if is_win:
+            if is_win or is_linux:
                 if len(parts) == 3 and parts[1] in ('T', 'D', 'S', 'B', 'R', 'W'):
-                    defined.add(parts[2])
+                    defined.add(parts[2].split("@")[0])   # versioned (libSDL3.so: SDL_SetHint@@SDL3_0.0.0)
                 elif len(parts) == 2 and parts[0] in ('T', 'D', 'S', 'B', 'R', 'W'):
-                    defined.add(parts[1])
+                    defined.add(parts[1].split("@")[0])
             elif len(parts) == 3 and parts[1] in ('T', 'D', 'S', 'B'):
                 defined.add(parts[2][1:] if parts[2].startswith('_') else parts[2])
     g = gen_data.HostGen(defined, undefined - defined, version=a.version)

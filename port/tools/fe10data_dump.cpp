@@ -170,6 +170,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     fe10_host_init();
+    fe10_data_from_disc(root);
     fe10_set_files_root(root);
     fn_800784E0();
     fn_800785FC("fe10host", 64u << 20);

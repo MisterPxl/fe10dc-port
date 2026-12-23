@@ -1,4 +1,7 @@
 #include "game/rI_801DD7D4/fn_thp.h"
+#if TARGET_PC
+#include "fe10/hdmovie.h"
+#endif
 #pragma auto_inline off
 extern "C" {
 extern u8 lbl_804203A8[], lbl_804203C8[];
@@ -94,6 +97,9 @@ void fn_802358B8(RB* rb) {
         case 1: {
             AB* msg = m;
             msg->a8 = fn_8032D644(msg->a0, (u32)ptr + *sizes * T.ec, 0);
+#if TARGET_PC   /* host: the sound of a replacement movie (0x90: sndFrequency) */
+            fe10_hdmovie_audio((u32)(rb->frame + T.c0) % T.a50, msg->a0, msg->a8, *(u32*)((u8*)&T + 0x90));
+#endif
             msg->a4 = msg->a0;
             fn_8031D284(lbl_804203C8, msg, 1);
             return; }

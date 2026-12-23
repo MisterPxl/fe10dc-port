@@ -1,92 +1,48 @@
 # Fire Emblem: Radiant Dawn – native port
 
-An unofficial native PC port of *Fire Emblem: Radiant Dawn* (Wii, US release `RFEE01`,
-revision 0 or 1). The game code comes from the
-[Radiant Dawn decompilation](https://github.com/Cenzo239/radiant-dawn-decomp), compiled with
-clang and linked into one native program. Graphics go through
-[Aurora](https://github.com/encounter/aurora) (the Wii's GX on WebGPU), sound through a native
-mixer, input through SDL3 (keyboard, mouse, Xbox/PlayStation/Switch controllers).
+**Playable start to finish**, from the prologue to the ending.
 
-Build and package locally on **macOS 13 or later on Apple Silicon** (Metal) or
-**Windows 10/11 x64** (D3D12). Track interactive Windows and macOS package verification in
-the [release checks](docs/port/RELEASE_CHECKS.md). Linux is planned.
+[![Install With Decomp Buddy](https://decompbuddy.com/install-button.svg)](https://decompbuddy.com/games/fire-emblem-radiant-dawn-wii?install)
 
-On top of the original game there is an in-game mod menu with optional extras: rewind, turbo
-and enemy-phase speed, mouse control, sharper fonts, controller button icons, battle models on
-the map and more (see [Features](#features)).
+Radiant Dawn, running natively on Mac, Linux and Windows. No emulator: the game code comes from
+the [Radiant Dawn decompilation](https://github.com/Cenzo239/radiant-dawn-decomp) and is compiled
+into a regular program, with modern graphics, sound and controller support.
 
-## Bring your own game – no game data included
+It's the sister project of the Path of Radiance port
+([fe9-port](https://github.com/Cenzo239/fe9-port)).
 
-This repository contains **source code only**: no disc image, no `main.dol`, no textures,
-models, audio, video, text or saves, and no prebuilt app. To build and play it you need **your
-own, legally obtained copy** of *Fire Emblem: Radiant Dawn* for the Wii (US version, game ID
-`RFEE01`, revision 0 or 1), dumped from your disc (e.g. with CleanRip on a Wii, as `.iso` or
-`.wbfs`). The build and launcher verify the US game ID, revision byte and matching
-[`main.dol` SHA-1](docs/port/DISC_REVISIONS.md). Both revisions run the same native
-game code based on Rev 1. Other regions (`RFEP01`, `RFEJ01`) are unsupported.
+## You need your own copy
 
-The build generates data tables from your `main.dol`, so **a built app is for your own use:
-do not share it**, and do not share game files or mods made from them.
+There is **no game data** in this repository. You need your own Wii disc of *Fire Emblem:
+Radiant Dawn* (US version, `RFEE01`, revision 0 or 1) as a disc image
+(`.iso`, `.wbfs`, `.rvz`, `.wia`, `.ciso`, `.gcz`) or as an extracted disc folder. On the first
+start the game asks for it and unpacks it once into its own folder. Other regions are not
+supported.
 
-This project is not affiliated with, endorsed or sponsored by Nintendo or Intelligent Systems.
-*Fire Emblem* is a trademark of Nintendo.
+The downloads contain no game data either: the game reads it from your disc files at every start.
+Don't share the game files, or mods and local builds made from them.
 
-## Build and package
+Not affiliated with Nintendo or Intelligent Systems. *Fire Emblem* is a trademark of Nintendo.
 
-Run the build and packaging commands from your checkout of the desktop launcher source.
+## Getting it
 
-### macOS on Apple Silicon
+The upstream project publishes downloads on its
+[Releases](https://github.com/Cenzo239/fe10dc-port/releases) page. They start with a simpler setup
+window instead of the desktop launcher described below:
 
-- Xcode Command Line Tools (`xcode-select --install`) and [Homebrew](https://brew.sh):
+| | |
+|---|---|
+| **Mac** (Apple Silicon, tested on macOS 26, older versions untested) | `ferd-macOS-arm64.dmg`: drag *Radiant Dawn* to Applications. The first start is blocked because the app isn't signed by Apple: *System Settings* > *Privacy & Security* > *Open Anyway*. |
+| **Windows** (x64) | `ferd-windows-x86_64.zip`: unzip it and run `fe10_host.exe`. On an "unknown publisher" warning: *More info* > *Run anyway*. |
+| **Linux** (x86-64, Vulkan, Ubuntu 24.04 or newer) | `ferd-linux-x86_64.AppImage`: `chmod +x`, then start it. |
 
-  ```sh
-  brew install cmake ninja pkg-config python sdl3 libpng freetype zstd abseil cairo
-  ```
+To build it yourself instead, see [below](#building-it-yourself).
 
-  (`cairo` is only needed for the optional controller button icons.)
-- About 6 GB of free disk space (extracted disc in the checkout, the build, and the game files
-  the app extracts on its first start).
-- An internet connection for the first build: it downloads
-  [decomp-toolkit](https://github.com/encounter/decomp-toolkit), clones Aurora at a pinned
-  commit, and Aurora's CMake configure fetches its dependencies (Dawn, imgui, fmt, ...; about
-  250 MB).
-
-```sh
-tools/macos/build.sh "/path/to/Fire Emblem - Radiant Dawn (USA) (Rev 1).wbfs"
-```
-
-`build.sh` takes a disc image (`.wbfs`, `.iso`, `.rvz`, ...) or a folder with an already
-extracted disc (`files/` and `sys/`). It runs these steps, each skipped when already done:
-
-1. extracts the disc to `orig/RFEE01/` (a folder is linked instead) and checks `main.dol`;
-2. `tools/port/rfee01.py` splits `main.dol` with decomp-toolkit for the detected revision
-   (no CodeWarrior compiler is needed for the port);
-3. clones Aurora into `deps/aurora` at the pinned commit and applies `port/aurora-patches/`;
-4. `tools/port/host_build.sh --aurora deps/aurora`: compiles the game (`build/port-gfx/fe10_host`,
-   a few minutes on the first run);
-5. `tools/macos/make_app.sh`: creates `dist/Radiant Dawn.app`.
-
-Double-click `dist/Radiant Dawn.app` in Finder. You can move it to `/Applications`.
-The app bundles the required Homebrew libraries and is signed ad hoc for your Mac.
-After pulling updates, rerun `tools/macos/build.sh`. To package an existing build,
-run `tools/macos/make_app.sh`. [macOS packaging](docs/port/MAC_APP.md)
-
-### Windows x64
-
-Install the build tools listed in [Windows requirements](docs/port/WINDOWS.md#1-requirements).
-From PowerShell in the checkout, build with your local disc image or extracted folder and
-stage the package with the same disc tool.
-
-```powershell
-.\tools\windows\build.ps1 -Disc 'D:\Wii\Radiant Dawn.iso' -LlvmBin 'C:\llvm-mingw\bin' -Dtk 'C:\tools\dtk.exe'
-.\tools\windows\package.ps1 -LlvmBin 'C:\llvm-mingw\bin' -DtkExe 'C:\tools\dtk.exe'
-```
-
-Open `dist\Radiant Dawn\fe10_host.exe` from Explorer. If you move the game, move the
-entire `Radiant Dawn` folder so the executable can find its DLLs and disc tool.
-[Windows packaging](docs/port/WINDOWS.md#packaging-and-first-launch)
+To get the launcher (Mac and Windows), build the game yourself, see [below](#building-it-yourself).
 
 ## First start
+
+Mac and Windows builds open the launcher:
 
 1. Select **Set up game → Choose disc image** for an ISO, WBFS or RVZ. Image import
    requires 3.2 GB of free space and extracts under `disc-images/` in your profile.
@@ -101,6 +57,17 @@ entire `Radiant Dawn` folder so the executable can find its DLLs and disc tool.
 The profile holds `settings.ini`, saves, mods, artwork, caches and reports. The defaults are
 `~/Library/Application Support/Radiant Dawn/` on macOS and `%APPDATA%\Radiant Dawn\` on
 Windows. **Settings → General → Open folder** opens the active profile and related folders.
+
+On Linux one window asks for everything instead: your game, and optionally the HD pack and a mod
+folder. **Start** does the rest.
+
+**HD pack and mod folder.** In the game, open the mod menu → **Mods**:
+
+- **Generate HD Pack** makes battle models for the map, sharp fonts, button icons and rounder map
+  props from your game. It takes 3 to 15 minutes once and 300 to 500 MB of disk space.
+- **Set Mod Folder** takes a folder with your HD texture pack (Dolphin format) or your
+  *Fire Emblem HD Movie Collection* Blu-ray ([formats](docs/port/HD_MOVIES.md#from-the-blu-ray),
+  without copy protection). The movies need about 900 MB of extra disk space.
 
 ## Customize the launcher and game
 
@@ -129,148 +96,110 @@ opens reports and the last game log and can save a redacted report locally.
 [Session recovery and diagnostics](docs/port/CRASH.md#desktop-diagnostics) ·
 [Restore a save backup](docs/port/SAVE_TRANSFER.md#restore-an-automatic-backup)
 
-## Features
+## Controls
 
-Open the **mod menu** with **Select+Start** held for half a second (Wii −/+, Xbox View+Menu,
-PlayStation Create/Options), **F1**, the **Mod Settings** entry of the map menu, or **Minus** in
-the title's file menu. Everything below is off or set to the original behaviour unless noted.
+**F11** switches between window and fullscreen.
 
-- **Graphics**: window or fullscreen, 16:9 widescreen mode (default), 4:3, MSAA, texture filter,
-  internal resolution, battle models on the map; HD texture packs (see below).
-- **Speed**: turbo (Tab / RB, hold or toggle, 1.5x–4x), a separate speed for the enemy phase,
-  instant text, skipping already read conversations, battle animation options.
-- **Rewind**: undo actions in the player phase (R / LB or the map menu entry), with a number of
-  uses per chapter and a choice whether the RNG rerolls.
-- **Map**: danger zone of all enemies (Y), next unit (N / RT), hidden items, always find buried
-  treasure.
-- **Game rules**: fixed or maximum level-ups, unlock Hard without a Normal clear.
-- **Controls**: keyboard and controller bindings, mouse control of the map and menus, Nintendo
-  controllers by label or position, touch input.
-- **Saves**: export all saves (a folder usable in Dolphin) or one slot (`.rdsave`), and import
-  saves from an export, from Dolphin (`FE10_US.dat`) or from a Wii SD export (`data.bin`); the
-  current saves are backed up first. Importing a `data.bin` needs the Wii SD key and IV, which are
-  Nintendo's and not included: add them to `settings.ini` as `[saves] wii_sd_key = …` and
-  `wii_sd_iv = …` (32 hex digits each).
-- **Battle saves** and a crash report dialog (a crash writes a report folder and can keep the
-  game running when it is safe to continue).
+### Keyboard
 
-### Enhancement mods (made from your game files)
+| Keys | |
+|---|---|
+| W A S D | cursor |
+| X, Space or Return | confirm |
+| Z, Backspace or Escape | back |
+| Arrow keys | move the map camera (directions in menus) |
+| C / E / M | next unit / unit status and help / map menu |
+| V / R / Tab | danger zone / rewind / turbo |
+| P / Q | conditions, skip / camera mode |
+| J L I K | turn and tilt the camera |
 
-Some extras need files generated from your own copy. On macOS, build them with:
+Every key and controller button can be changed in the mod menu under **Controls > Button Bindings**.
 
-```sh
-tools/macos/make_mods.sh               # all; or --only font,icons,props,models
-```
+## What's new compared to the original
 
-On Windows, run `.\tools\windows\make_mods.ps1`. Both scripts install into the default
-profile's `mods` folder. Switch the enhancements on in the launcher or in the mod menu.
+Everything is optional and can be switched in the mod menu. A few things are on from the start:
+the HD pack made on the first start, mouse control, unit portraits in the base menus, and Hard mode
+without a Normal clear. Options that change how the game plays or reveal hidden things (marked hidden
+items, always finding buried treasure) are off until you switch them on. With everything off,
+the game plays like the original.
 
-| mod | what it does | time |
-|---|---|---|
-| `sharp-font` | the game's fonts redrawn at 4x from a vector font | ~4 min |
-| `button-icons` | Xbox / PlayStation / Switch button glyphs instead of the Wii Remote's | ~10 s |
-| `refined-props` | round barrels, wheels and columns on the maps | ~10 min |
-| `battle-models` | map animations for "Battle models on the map" | ~1 h |
+Open the mod menu with **F1**, by holding **Select+Start** (Xbox View+Menu, PlayStation
+Create/Options), or from **Mod Settings** in the map menu.
 
-The script installs Pillow, numpy and cairosvg into `build/venv`.
+- **Rewind** a turn or a single action, with a choice whether the RNG rerolls
+- **Restart** the chapter from the map menu: from its start, the base or the preparations
+- **Speed:** turbo, a separate speed for the enemy phase, faster battle animations, instant text
+- **Mouse control** on the map and in menus, **keyboard controls** with your own keys
+- **Danger zone** for enemy ranges, next unit, hidden items
+- **Camera** on the right stick (turn and tilt), unit status on one button
+- **Graphics:** widescreen, higher resolution, MSAA, texture filtering
+- **HD textures** (any Dolphin-format pack), **sharper font**, **button icons** for
+  Xbox / PlayStation / Switch, **rounder map props**
+- **HD movies** from your own Blu-ray or your own WebM files, with English subtitles
+  ([how to](docs/port/HD_MOVIES.md))
+- **Battle models on the map** instead of the small map models
+- **Game rules:** average or maximum level-ups, Hard mode without a Normal clear
+- **Saves:** import and export Dolphin saves, and bring over your *Path of Radiance* clear data
+  (a GameCube save or a save from the Path of Radiance port)
+- A crash report window instead of a silent crash, with a button that fills in a GitHub issue for you
 
-**Font.** The sharp font is drawn from **Palatino as installed with macOS**
-(`/System/Library/Fonts/Palatino.ttc`); no font file is shipped. To use another font, pass
-`--font /path/Regular.otf[,/path/Bold.otf]` or put `.ttf`/`.otf` files in
-`~/Library/Application Support/Radiant Dawn/mods/fonts/` (a file with "bold" in its name is
-used for the bold variant). If Palatino is missing, the script downloads
-[TeX Gyre Pagella](https://www.gust.org.pl/projects/e-foundry/tex-gyre/pagella), a free
-Palatino-like font (GUST Font License, ~0.4 MB), from CTAN. Japanese glyphs use Hiragino Sans.
+## Where your files go
 
-### HD texture packs
+Saves, settings, mods and crash reports all go to one folder, so updating or deleting the game
+never deletes them:
 
-**No texture pack comes with this project** – but you can add your own. The port reads
-replacement textures in **Dolphin's format** (`tex1_<w>x<h>_<hash>_<fmt>.png` or `.dds`, also
-`tex1_<w>x<h>_<hash>_$_<fmt>` palette wildcards and `_mip<n>` mipmaps), so a Dolphin HD pack for
-*Radiant Dawn* (`RFEE01`) works as it is.
+- **Mac:** `~/Library/Application Support/Radiant Dawn`
+- **Windows:** `%APPDATA%\Radiant Dawn`
+- **Linux:** `~/.local/share/Radiant Dawn`, or a `Radiant Dawn Data` folder next to the AppImage
+  if you want it portable (your saves still stay in `~/.local/share/Radiant Dawn`)
 
-- **In the game:** mod menu → **Mods** → **Add texture pack…**, then choose the pack's folder or
-  `.zip` file. It is copied into the mods folder (an APFS clone when it is on the same disk, so a
-  big pack costs no extra space) and turned on.
-- **By hand:** put the pack folder into the profile's `mods/` directory
-  (**Settings → General → Open folder → Mods** opens it),
-  then **Mods** → **Rescan mods folder** or restart. Any layout works: a Dolphin `RFEE01/` folder
-  with subfolders, or a mod folder with `textures/portraits|illustrations|fonts|other/` and an
-  optional `mod.ini` (name, description, `default = on|off`).
-- **Switching:** each pack is a row on the **Mods** page (on/off); the **Textures** page switches
-  HD/original per category (portraits, illustrations, fonts, other), and **F2** flips everything
-  between HD and original at once to compare.
+## Building it yourself
 
-Packs made from the game are game data: keep them to yourself and never commit them (the
-game-data guard refuses them).
+One script per platform builds the game from this repository. It needs your disc image, a few
+developer tools and an internet connection the first time:
 
-#### Make your own pack
+| | |
+|---|---|
+| **Mac** | `tools/macos/build.sh <disc>` makes `dist/Radiant Dawn.app`. |
+| **Linux** | `tools/linux/build.sh <disc>`, then `tools/linux/package.sh --appimage` makes `dist/Radiant_Dawn-x86_64.AppImage`. |
+| **Windows** | `tools\windows\build.ps1 -Disc <disc> …`, then `tools\windows\package.ps1` makes the folder `dist\Radiant Dawn\`; start `fe10_host.exe`. |
 
-From your own copy (the disc in `orig/RFEE01`, set up by `build.sh`):
+Everything else is in [docs/port/BUILDING.md](docs/port/BUILDING.md): requirements, the build on
+each platform, the enhancement mods and HD texture packs. Platform notes:
+[docs/port/MAC_APP.md](docs/port/MAC_APP.md), [docs/port/LINUX.md](docs/port/LINUX.md),
+[docs/port/WINDOWS.md](docs/port/WINDOWS.md).
 
-```sh
-build/venv/bin/python3 tools/mods/texkeys.py build/mods/texkeys.tsv          # texture keys
-build/venv/bin/python3 tools/mods/extract_textures.py build/textures/src     # decode all textures (~20,000 PNGs)
-# upscale build/textures/src/*.png 4x with the tool of your choice into build/textures/up/
-# keeping the file names (e.g. Upscayl / Real-ESRGAN, or tools/upscale/up_pt.py below)
-build/venv/bin/python3 tools/mods/build_pack.py --keys build/mods/texkeys.tsv --copy \
-    --out ~/Library/Application\ Support/Radiant\ Dawn/mods --id hd-textures \
-    --name "HD textures" build/textures/up
-```
-
-`tools/upscale/up_pt.py MODEL.safetensors IN_DIR OUT_DIR` upscales with any
-[spandrel](https://github.com/chaiNNer-org/spandrel)-supported model on the Mac's GPU (needs
-`pip install torch spandrel numpy pillow`); it fills colour under transparent pixels and
-upscales the alpha channel separately, which avoids dark fringes. A full pack of the whole disc
-takes many hours. Packs made from the game are game data: keep them to yourself.
+A guard (`tools/guard/`, hooks and CI) keeps game files out of the repository.
 
 ## Known issues
 
-- Closing the window while a map is running can crash on exit (the game state is fine; the
-  crash happens during shutdown).
-- Movies (THP) play at their original resolution.
-- Some rarely used code paths still run from functions that are not fully decompiled yet; if
-  one is hit, the crash dialog explains what happened and where the report is.
-- The desktop build scripts target Apple Silicon and Windows x64. The
-  [experimental iOS build](docs/port/IOS.md) uses a separate workflow.
-
-## Repository layout
-
-- `port/`: the native layer (`port/rvl-extra/`: OS, DVD, NAND, sound, input, graphics glue,
-  mods, first-start setup), CMake build, Aurora patches
-- `src/game/`: decompiled game functions (from the decompilation project; one file per
-  function), `src/tu/`: generated translation units
-- `lib/`: SDK, NW4R, HOME Button menu and MSL sources from other public decompilations
-- `config/RFEE01/`: decomp-toolkit config and symbols
-- `tools/macos/`: build, app and mod scripts; `tools/port/`: build generators and test tools
-  (playtest, bot, oracle); `tools/mods/`: mod generators; `tools/formats/`: file format readers
-- `docs/port/`: technical notes on the port (boot, graphics, sound, input, mods, rewind, save
-  format, app); `docs/`: notes from the decompilation
-
-Developer runs without the app: `build/port-gfx/fe10_host orig/RFEE01/files` (user folder
-`~/Library/Application Support/fe10_host`). The game-data guard (`tools/guard/`) checks every
-commit and push for game data; install its hooks with `sh tools/guard/install.sh`.
+- A few rarely used code paths are not fully decompiled yet; if one is hit, the crash window says
+  what happened and lets you report it on GitHub.
+- The desktop launcher runs on Apple Silicon and Windows x64. Linux uses the setup window, and the
+  [experimental iOS build](docs/port/IOS.md) has its own workflow.
+- Intel Macs and Windows on ARM are not supported.
 
 ## Credits
 
-- The [Radiant Dawn decompilation](https://github.com/Cenzo239/radiant-dawn-decomp).
-- [Aurora](https://github.com/encounter/aurora) (MIT), [decomp-toolkit](https://github.com/encounter/decomp-toolkit),
-  [dtk-template](https://github.com/encounter/dtk-template) and [objdiff](https://github.com/encounter/objdiff)
-  by encounter and contributors.
-- Library sources in `lib/` from [doldecomp/ogws](https://github.com/doldecomp/ogws),
+- The [Radiant Dawn decompilation](https://github.com/Cenzo239/radiant-dawn-decomp) and
+  everything it builds on: decomp-toolkit, dtk-template and objdiff by encounter, and the library
+  sources in `lib/` from [doldecomp/ogws](https://github.com/doldecomp/ogws),
   [koopthekoopa/wii-ipl](https://github.com/koopthekoopa/wii-ipl),
   [SMGCommunity/Petari](https://github.com/SMGCommunity/Petari),
   [xbret/xenoblade](https://github.com/xbret/xenoblade),
-  [Nikman800/wiiplay-pc](https://github.com/Nikman800/wiiplay-pc),
-  [TeamOrre/xd-decomp](https://github.com/TeamOrre/xd-decomp); their license files are kept
-  where they have one.
-- Controller button glyphs: "Input Prompts" by [Kenney](https://kenney.nl) (CC0 1.0), see
-  `tools/mods/button_icons/kenney/License.txt` and `tools/mods/button_icons/LICENSE.txt`.
-- Third-party components of the built app: `tools/macos/THIRD_PARTY.txt`.
-- Much of the work was done with the help of AI coding agents and checked against the original
-  game.
+  [Nikman800/wiiplay-pc](https://github.com/Nikman800/wiiplay-pc) and
+  [TeamOrre/xd-decomp](https://github.com/TeamOrre/xd-decomp).
+- [Aurora](https://github.com/encounter/aurora) by encounter, with Dawn, SDL3 and Dear ImGui,
+  and FFmpeg, libvpx and Opus for the HD movies (licenses in [tools/macos/THIRD_PARTY.txt](tools/macos/THIRD_PARTY.txt),
+  [tools/windows/THIRD_PARTY.txt](tools/windows/THIRD_PARTY.txt) and
+  [tools/linux/THIRD_PARTY.txt](tools/linux/THIRD_PARTY.txt)).
+- Button icons from Kenney's Input Prompts (CC0).
+- The Windows port was contributed by [MisterPxl](https://github.com/MisterPxl)
+  ([pull request #1](https://github.com/Cenzo239/fe10dc-port/pull/1)).
+- A lot of this was written together with AI coding agents and checked against the real game
+  in Dolphin.
 
 ## License
 
-The project's own code is released under [CC0 1.0](LICENSE). Files under `lib/` keep the
-license of the project they come from; Aurora and the other dependencies keep theirs.
+Our own code is [CC0 1.0](LICENSE). Files under `lib/` and other code from other projects keep
+their original license.

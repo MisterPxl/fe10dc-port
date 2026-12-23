@@ -45,16 +45,10 @@ def mat_identity():
 
 def mat_mul(a, b):
     """3x4 affine a*b (row-major, column vectors, like PSMTXConcat)."""
-    r = []
-    for i in range(3):
-        row = []
-        for j in range(4):
-            v = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]
-            if j == 3:
-                v += a[i][3]
-            row.append(v)
-        r.append(row)
-    return r
+    # written out: the battle models' builder calls this millions of times
+    (b0, b1, b2, b3), (b4, b5, b6, b7), (b8, b9, b10, b11) = b
+    return [[x * b0 + y * b4 + z * b8, x * b1 + y * b5 + z * b9, x * b2 + y * b6 + z * b10,
+             x * b3 + y * b7 + z * b11 + w] for x, y, z, w in a]
 
 
 def mat_trans(x, y, z):
