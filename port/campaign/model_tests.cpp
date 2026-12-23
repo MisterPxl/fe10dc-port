@@ -77,6 +77,9 @@ int main() {
         auto calm = *next;
         calm.chapters[0].units[2].ai = "hold";
         calm.chapters[0].units[2].turn = 3;
+        calm.chapters[0].units.push_back(calm.chapters[0].units[2]);
+        calm.chapters[0].units[3].ai = "walk";
+        calm.chapters[0].units[3].to = fe10::campaign::Tile{2, 1};
         calm.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}, {"chest", {2, 0}, {}, {}, "lamp"},
                                     {"door", {3, 0}}, {"door", {0, 1}, {}, {}, {}, 1}};
         calm.chapters[0].moments = {{"dusk", "turn", 2}, {"gate", "area", 0, {1, 2}, 3, 4}, {"duel", "battle", 0, {}, 1, 1, "sentry", "courier"}};
@@ -87,6 +90,7 @@ int main() {
         CHECK(text.at("chapters/crossing.json").find("{\"id\": \"duel\", \"on\": \"battle\", \"unit\": \"sentry\", \"with\": \"courier\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"text\": \"Late.\", \"side\": \"left\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"ai\": \"walk\", \"to\": {\"x\": 2, \"y\": 1}, \"turn\": 3}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"visit\", \"x\": 1, \"y\": 0, \"speaker\": \"watch\", \"text\": \"Go.\", \"item\": \"lamp\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"chest\", \"x\": 2, \"y\": 0, \"item\": \"lamp\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"door\", \"x\": 3, \"y\": 0}") != std::string::npos);
@@ -153,6 +157,7 @@ int main() {
         weapon.weapon = {{"might", 9}, {"hit", 0}, {"crit", 5}, {"weight", 7}};
         weapon.rank = "C";
         next->terrain[0].own = {{"avoid", 20}, {"heal", 0}};
+        next->terrain[0].costs = {{"foot", 4}, {"rider", 0}};
         const auto docs = fe10::campaign::encode(*next);
         for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
         auto again = fe10::campaign::load(copy, error);
@@ -165,7 +170,7 @@ int main() {
         CHECK(again->classes[0].looks == next->classes[0].looks && again->classes[1].looks.empty());
         CHECK(same(again->characters[0].own, person));
         CHECK(same(again->items[0].own, weapon));
-        CHECK(again->terrain[0].own == next->terrain[0].own && again->terrain[1].own.empty());
+        CHECK(again->terrain[0].own == next->terrain[0].own && !again->terrain[1].changed() && again->terrain[0].costs == next->terrain[0].costs);
         CHECK(again->classes[0].own.skills && again->classes[0].own.skills->empty());
         CHECK(!again->classes[1].own.skills && !again->items[0].own.skills);
         CHECK(fe10::campaign::encode(*again) == docs);
@@ -174,6 +179,7 @@ int main() {
         person = {};
         weapon = {};
         next->terrain[0].own.clear();
+        next->terrain[0].costs.clear();
     }
     // Heights come back exactly in both formats, and a grid of the wrong size is refused.
     for (auto* source : {&*project, &*next}) {

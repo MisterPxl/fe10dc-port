@@ -22,8 +22,10 @@ inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "kni
 inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
 inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
 inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
+// Who pays a cost to enter a terrain.
+inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
 // What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
-inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle"};
+inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle", "walk"};
 
 // Format 2: what a new record changes in the record of the disc it copies. What is absent stays as it is there.
 struct Values {
@@ -60,6 +62,8 @@ struct Item : Record {
 struct Terrain : Record {
     std::string radiant{};
     std::map<std::string, int> own{}; // Format 2: by terrain_numbers, in place of those of `radiant`
+    std::map<std::string, int> costs{}; // Format 2: by terrain_walkers, in place of those of `radiant`. 0: cannot enter
+    bool changed() const { return !own.empty() || !costs.empty(); }
 };
 
 struct Tile { int x, y; };
@@ -71,6 +75,7 @@ struct Unit {
     std::string deploy{};
     std::string ai{}; // Format 2, the other sides: one of unit_ai, or empty
     int turn = 0;     // Format 2: arrives as this turn starts. 0: there from the start
+    std::optional<Tile> to{}; // Format 2: where the ai "walk" goes, and nobody else
 };
 struct Reach {
     std::string unit;

@@ -49,6 +49,27 @@ def texts(raw):
     return out
 
 
+def orders(root):
+    """The move orders of Cp/cp_data.cms, by name: number in the list, first command (words), and all other bytes."""
+    b = ISBin(lz10.decompress(data(root, 'Cp/cp_data.cms')))
+    word = lambda at: int.from_bytes(b.data[at:at + 4], 'big')
+    name = lambda at: b.data[word(at):b.data.index(b'\0', word(at))].decode('shift_jis') if at in b.pointer_set else None
+    out, at = {}, b.labels['CP_MOVSEQ_LIST']
+    while name(at):
+        where = b.labels.get(name(at))
+        if where is not None:
+            assert name(where + 0x18) == name(at)
+            out[name(at)] = (word(where + 0x2c), [name(q) or word(q) for q in range(where + 0x50, where + 0xa0, 4)])
+        at += 4
+    return out, b
+
+
+def walk_order(root, tile):
+    """The order that walks to a tile of the scene and ends there."""
+    want = [0xc8, 0, 0xffff, tile[0] << 16 | tile[1]] + [0] * 6 + [0x3e9] + [0] * 9
+    return next((n for n, (_, words) in orders(root)[0].items() if words == want), 'no order for %d,%d' % tile)
+
+
 def spoken(raw):
     """What one message of a chapter shows: [(face, side, text)]. A window without a portrait has no face and no side."""
     flat = lambda b: ' '.join(b.replace(b'\x11', b' ').replace(b'\x10', b' ').decode().split())
@@ -107,8 +128,10 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
             want.update(move=r['move'], caps=dict(base['caps'], **r.get('caps', {})), skills=skills(base, r))
             if 'ranks' in r:
                 top = ranks(r)
-                low = ''.join(t if t == '-' or fe10data.RANK_WEXP[s] > fe10data.RANK_WEXP[t] else s
-                              for s, t in zip(base['base_ranks_str'], top))
+                # A type of `looks` starts at the rank of the class it looks like.
+                first = [tables['classes'][r['looks'][t]]['base_ranks_str'][i] if t in r.get('looks', {}) else c
+                         for i, (t, c) in enumerate(zip(fe10data.RANK_TYPES, base['base_ranks_str']))]
+                low = ''.join(t if t == '-' or fe10data.RANK_WEXP[s] > fe10data.RANK_WEXP[t] else s for s, t in zip(first, top))
                 want.update(max_ranks_str=top, max_ranks=decoded(top), base_ranks_str=low, base_ranks=decoded(low))
         elif table == 'items':
             want.update({k: r[k] for k in ('uses', 'might', 'hit', 'crit', 'weight') if k in r})
@@ -133,7 +156,7 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                 want.update(weapon_ranks_str=ranks(r), weapon_ranks=decoded(ranks(r)))
         check('%s: a copy of %s with its own values' % (r['id'], r['base']), made == dict(base, **want))
 
-# A terrain with bonuses of its own takes the record of a variant that the disc does not use, in this order.
+# A terrain with bonuses or costs of its own takes the record of a variant that the disc does not use, in this order.
 SPARE = [5, 6, 7, 9, 10, 11, 12, 18, 19, 20, 23, 24, 25, 28, 48, 49, 52, 53, 54, 56]
 LOOKS = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
 ground_a, ground_b = ([{k: v for k, v in r.items() if k != 'params_offset'} for r in fe10data.parse_terrain(d)] for d in (old, new))
@@ -141,18 +164,22 @@ fights_a, fights_b = (fe10data.parse_battle_terrain(d) for d in (old, new))
 index_of = {}
 for r in ground_a:
     index_of.setdefault(r['name_jp'], r['index'])
-changed = [t for t in db['terrain'] if {'avoid', 'def', 'res', 'heal'} & set(t)]
+changed = [t for t in db['terrain'] if {'avoid', 'def', 'res', 'heal', 'costs'} & set(t)]
+# Who pays each of the 23 costs of a terrain, by the movement type of the classes (fe10data.md); laguz and villagers keep the preset's.
+WALKERS = ['foot'] * 4 + ['armor'] * 2 + ['mage'] * 2 + ['rider'] * 2 + ['flier'] + ['thief'] * 2 + ['brigand'] + [None] * 9
 terrain_name = {t['id']: LOOKS.get(t.get('radiant')) for t in db['terrain']}
 wanted = [dict(r) for r in ground_a]
 for t, at in zip(changed, SPARE):
     like = ground_a[index_of[LOOKS[t['radiant']]]]
     wanted[at] = dict(like, index=at, id=ground_a[at]['id'], unk_0d=ground_a[at]['unk_0d'], name_jp=ground_a[at]['name_jp'],
                       name_msg='MT_own_' + t['id'], heal=t.get('heal', like['heal']),
-                      bonus_a={k: t.get(k, like['bonus_a'][k]) for k in ('avoid', 'def', 'res')})
+                      bonus_a={k: t.get(k, like['bonus_a'][k]) for k in ('avoid', 'def', 'res')},
+                      flags=like['flags'] & (~1 if any(v and w != 'flier' for w, v in t.get('costs', {}).items()) else ~0),
+                      move_cost=[t['costs'][w] or None if w in t.get('costs', {}) else c for w, c in zip(WALKERS, like['move_cost'])])
     terrain_name[t['id']] = ground_a[at]['name_jp']
     for m in fights_a['maps']:
         m['bg_index'][at] = m['bg_index'][like['index']]
-check('terrain: %d with bonuses of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
+check('terrain: %d with bonuses or costs of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
 check('terrain: a fight has the ground of the preset', fights_a == fights_b)
 rest = [fe10data.parse_skills, fe10data.parse_game_data]
 check('other tables unchanged', all(json.dumps(p(old), default=str) == json.dumps(p(new), default=str) for p in rest))
@@ -240,6 +267,11 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     acts = {'advance': ('SEQ_ALLUNITATTACK100', 'SEQ_NEARESTUNITMOVE'), 'near': ('SEQ_ALLUNITATTACK100', 'SEQ_ATTACK2RANGEMOVE'),
             'wait': ('SEQ_ALLUNITATTACK100', 'SEQ_NOMOVE'), 'hold': ('SEQ_NOMOVEATTACK100', 'SEQ_NOMOVE'),
             'idle': ('SEQ_NOATTACK', 'SEQ_NOMOVE')}
+
+    def act(u):
+        if u.get('ai') == 'walk':
+            return 'SEQ_ALLUNITATTACK100', walk_order(built, (u['to']['x'] + ox, u['to']['y'] + oy))
+        return acts['idle' if u['side'] == 'player' else u.get('ai', 'advance')]
     for rank in 'nh':
         groups = dispos.parse(os.path.join(built, 'zmap', place, 'dispos_%s.bin' % rank))['groups']
         want = {}
@@ -251,7 +283,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             who = 'PID_' + u['character'] if 'character' in u else None
             want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
                 ((u['x'] + ox, u['y'] + oy), kind, who, ['IID_' + i for i in u.get('items', [])],
-                 acts['idle' if u['side'] == 'player' else u.get('ai', 'advance')]))
+                 act(u)))
         got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'],
                             (u['ai']['attack'], u['ai']['move']))
                            for u in g['units']] for g in groups}

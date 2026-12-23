@@ -35,8 +35,58 @@ string group_name(const Slot& slot, const Side& s, int turn) {
     return slot.map + s.group + (turn ? "_t" + std::to_string(turn) : "");
 }
 
+// The game walks to a tile by an order of Cp/cp_data.cms that holds the tile: maps_events.md, "What a unit does in its turn".
+// Saves keep an order by its number in CP_MOVSEQ_LIST, so a new one takes over one that only a chapter of the disc's story uses.
+using Walks = std::map<std::pair<int, int>, string>; // tile of the scene to order
+string add_walks(const Project& p, const Disc& disc, Files& files, Walks& out) {
+    for (auto& c : p.chapters)
+        for (auto& u : c.units) if (u.to) out[{u.to->x + c.radiant->origin.x, u.to->y + c.radiant->origin.y}];
+    if (out.empty()) return {};
+    const string path = "Cp/cp_data.cms", damaged = path + " has an unknown layout.";
+    Bytes file, raw;
+    Image image;
+    if (!disc(path, file)) return "Cannot read " + path + " of your disc.";
+    const auto* list = lz10_read(file, raw) && image.read(raw) ? image.find("CP_MOVSEQ_LIST") : nullptr;
+    if (!list) return damaged;
+    auto& b = image.data;
+    const std::set<uint32_t> fields(image.pointers.begin(), image.pointers.end());
+    auto text = [&](uint32_t field) {
+        string s;
+        if (fields.count(field)) for (uint32_t at = be(b, field); at < b.size() && b[at]; ++at) s += char(b[at]);
+        return s;
+    };
+    std::map<string, int> named; // how many times
+    for (auto field : fields) ++named[text(field)];
+    // Commands of 0x28 bytes: the name of the order, its number in the list, what to do, the end.
+    constexpr uint32_t command = 0x28, size = 4*command, point_move = 0xc8, done = 0x3e9;
+    auto walk = out.begin();
+    for (uint32_t i = 0; walk != out.end(); ++i) {
+        const string order = text(list->offset + 4*i);
+        if (order.empty()) return damaged;
+        if (order.rfind("SEQ_0", 0) != 0 || named[order] != 2) continue; // the disc names a chapter so; in the list and in itself only
+        const auto* label = image.find(order);
+        if (!label) continue;
+        const uint32_t at = label->offset;
+        const bool room = at + uint64_t(size) <= b.size() &&
+            std::none_of(image.labels.begin(), image.labels.end(), [&](auto& l) { return l.offset > at && l.offset < at + size; });
+        if (!room) continue;
+        if (be(b, at) != 0xfffffffe || text(at + 0x18) != order || be(b, at + command) != 0xffffffff || be(b, at + command + 4) != i) return damaged;
+        const uint32_t act = at + 2*command, end = at + size;
+        image.pointers.erase(std::remove_if(image.pointers.begin(), image.pointers.end(), [&](auto f) { return f >= act && f < end; }), image.pointers.end());
+        std::fill(b.begin() + act, b.begin() + end, uint8_t(0));
+        set_be(b, act, point_move);
+        set_be(b, act + 8, 0xffff);
+        set_be(b, act + 0xc, uint32_t(walk->first.first) << 16 | uint32_t(walk->first.second));
+        set_be(b, act + command, done);
+        walk++->second = order;
+    }
+    files[path] = lz10_write(image.write());
+    return {};
+}
+
 // Who stands where. The flags decide who joins and who fills a place: maps_events.md 3.2.
-Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char* rank, const std::map<string, int>& levels) {
+Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char* rank, const std::map<string, int>& levels,
+                const Walks& walks) {
     enum : uint32_t { Enemy = 0x48, Join = 0x1848, Forced = 0x1c40, Free = 0x440, Leader = 4 };
     Bytes data, pointers, labels, names;
     std::map<uint32_t, string> refs;
@@ -76,7 +126,7 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             // The game tries to attack, and moves only when it could not. Its own sequences, from Cp/cp_data.cms.
             const bool idle = !s.army || u->ai == "idle";
             refs[at + 84] = idle ? "SEQ_NOATTACK" : u->ai == "hold" ? "SEQ_NOMOVEATTACK100" : "SEQ_ALLUNITATTACK100";
-            refs[at + 88] = idle || u->ai == "hold" || u->ai == "wait" ? "SEQ_NOMOVE" :
+            refs[at + 88] = u->to ? walks.at({u->to->x + origin.x, u->to->y + origin.y}) : idle || u->ai == "hold" || u->ai == "wait" ? "SEQ_NOMOVE" :
                             u->ai == "near" ? "SEQ_ATTACK2RANGEMOVE" : "SEQ_NEARESTUNITMOVE";
             refs[at + 92] = s.army ? "SEQ_NORMALHEAL" : "SEQ_NOHEAL";
             refs[at + 96] = "MTYPE_NORMAL";
@@ -546,6 +596,8 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     if (auto why = add_records(data, p, icons); !why.empty()) return why;
     if (auto why = add_terrains(data, p); !why.empty()) return why;
     result.files["FE10Data.cms"] = lz10_write(data.write());
+    Walks walks;
+    if (auto why = add_walks(p, disc, result.files, walks); !why.empty()) return why;
     std::map<string, int> levels;
     for (auto& c : p.characters) levels[c.id] = person_level(data, pid(c.id));
 
@@ -561,7 +613,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     for (auto& c : p.characters) name("M" + pid(c.id), c.name, 18);
     for (auto& c : p.classes) name("M" + jid(c.id), c.name, 18);
     for (auto& i : p.items) name("M" + iid(i.id), i.name, 18);
-    for (auto& t : p.terrain) if (!t.own.empty()) name(terrain_label(t), t.name, 18);
+    for (auto& t : p.terrain) if (t.changed()) name(terrain_label(t), t.name, 18);
 
     Bytes scene_file;
     if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;
@@ -599,7 +651,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         auto& archive = result.files["zmap/" + slot.map + "/map.cmp"] = scene_file;
         if (auto why = scene(archive, place, disc); !why.empty()) return where + why;
         for (auto rank : {"n", "h"})
-            result.files["zmap/" + slot.map + "/dispos_" + rank + ".bin"] = placement(p, c, slot, rank, levels);
+            result.files["zmap/" + slot.map + "/dispos_" + rank + ".bin"] = placement(p, c, slot, rank, levels, walks);
 
         Messages dialogue;
         Cues cues;

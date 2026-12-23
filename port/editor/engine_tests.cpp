@@ -1232,6 +1232,13 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     joins.position = {2,0};
     joins.turn = 2;
     c.units.push_back(joins);
+    auto walker = c.units[2]; // without a weapon, so it only goes to its tile
+    walker.id = "walker";
+    walker.position = {1,2};
+    walker.items.clear();
+    walker.ai = "walk";
+    walker.to = Tile{2,2};
+    c.units.push_back(walker);
     CHECK(keep(sample.parent_path() / "river-post-2",*source,base / "late"));
     Desk desk(game,base / "late",out);
     desk.deadline = SDL_GetTicks()+60000;
@@ -1253,13 +1260,14 @@ static int run_arrive(const fs::path& sample, const fs::path& host, const fs::pa
     CHECK(desk.key(ImGuiKey_Enter,200)); // the item is shown, and the turn ends
     CHECK(desk.wait_for([&]{ return game.state != Preview::Live || (game.frame.turn == 2 && game.frame.phase == 0); }) && desk.frames(300));
     desk.picture("arrive.ppm");
-    for (int i = 0; i < 6; ++i) std::fprintf(stderr,"%d,%d hp %d\n",units[i].x,units[i].y,units[i].hp);
+    for (int i = 0; i < 7; ++i) std::fprintf(stderr,"%d,%d hp %d\n",units[i].x,units[i].y,units[i].hp);
     CHECK(game.state == Preview::Live && units[0].hp > 0 && units[2].hp <= 0);
     CHECK(units[3].x == 10 && units[3].y == 6 && units[3].hp == 8 && units[4].x == 11 && units[4].y == 6 && units[4].hp == 8);
     CHECK(units[5].x == 9 && units[5].y == 6 && units[5].hp == 16);
+    CHECK(units[6].x == 9 && units[6].y == 8 && units[6].hp == 8);
     game.stop();
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The arrivals passed. F5 shows two enemies that come at turn 2, after one of the same character died, a player unit too, and a visit.");
+    std::puts("The arrivals passed. F5 shows two enemies that come at turn 2, after one of the same character died, a player unit too, a visit, and an enemy that walks to its tile.");
     return 0;
 }
 

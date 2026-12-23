@@ -12,7 +12,7 @@ local lanes, frames = 0, 0
 local struck: { [number]: boolean } = {}
 
 host.on_update(function()
-	if lanes > 0 or game.state().turn ~= 1 or game.state().phase ~= 0 then return end
+	if lanes > 0 or game.state().turn < 1 or game.state().phase ~= 0 then return end
 	frames += 1
 	if frames < 90 then return end
 	for i = 1, units.count() do

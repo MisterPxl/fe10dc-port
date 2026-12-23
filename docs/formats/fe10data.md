@@ -233,7 +233,10 @@ set B, for units that fly; [6] heal %; [7] flags; [8,12,16] ptr EID and two SFX 
 2026-12-22 (macOS ARM64, Rev 0, `script_checks/terrain`): set A in the forecast, set B for a
 Dragon Knight, and the healing at the start of a turn. `fn_8002F14C` chooses the set and
 reads the bonuses as signed bytes; the AI looks for tiles that heal (`fn_80164064`, code only).
-The flags and the costs are guessed.
+The costs were verified on 2026-12-23 (same platform, `script_checks/costs`) for types 0, 1, 4, 6, 8, 10, 11 and 13: the byte at 20 + type is what a unit pays
+(`fn_801151BC`), and a negative one closes the tile. Types by the classes that have them: 0 to 3 on foot, 4 and 5 armor, 6 and 7 mages, 8 and 9 riders, 10 fliers,
+11 and 12 thieves, 13 the Bandit, 14 to 17 laguz and dragons, 18 villagers. **Flag 1** says that nobody stops there (崖, 溶岩, 森), fliers included: when a map starts, the
+game puts a unit of such a tile on the nearest one that is free (`fn_8010B7F8`, seen in play). The other flags are guessed.
 
 **Free records.** No record can be added: 199 is in the code. No map, script or placement of the disc names these
 ones, all variants whose first record is used in their place (a search of the 386 files of `zmap`, `Scripts` and the root, Rev 0, 2026-12-22):

@@ -106,8 +106,9 @@ This also covers what no test has: the system's save dialog, a drop with the mou
 
 **Next work here: step 6 of [PHASE4_NEXT.md](PHASE4_NEXT.md)**, the Prologue and Chapter 1 of FE7 US in Lyn Hard Mode (chosen by the user on 2026-12-22). Done: the rules in Luau and the first list of gaps,
 [GBA_RULES.md](GBA_RULES.md). **F5** runs the rules of a project (`--rules`). The bonuses of a terrain (forest, gate, fort) are fields of the format, with F5 and in the game ([record](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22)). Both chapters are rebuilt **in a folder outside this repository** (ask the user for the place) and a bot plays them to the end, with a save between them ([record and gaps](GBA_RULES.md#the-two-chapters)).
-Now: the user plays them by hand, also with **F5**; the gaps that matter (costs and look of a terrain, an enemy who walks to a tile);
-then the comparison with the original. That needs a copy of the game that belongs to the user (`AE7E`): none was found on the Mac.
+Now: the user plays them by hand, also with **F5**; the gaps that are left are in [GBA_RULES.md](GBA_RULES.md#gaps-of-the-engine).
+The data was compared with a Japanese ROM ([record](GBA_RULES.md#compared-with-the-japanese-rom)); a comparison in a running game, or with an American copy (`AE7E`), is open.
+**An enemy who walks to a tile** (`walk` with `to`) and the **`costs` of a terrain** work since 2026-12-23 ([record](EDITOR_PLAN.md#an-order-to-walk-to-a-tile-macos-arm64-rfee01-rev-0-2026-12-23), [record](EDITOR_PLAN.md#costs-of-terrain-macos-arm64-rfee01-rev-0-2026-12-23)).
 Add a field to the format only with its game effect tested.
 **Riders with sword and lance** work since 2026-12-22: the field `looks` of a class ([campaign.md](../formats/campaign.md#database)), and Kent and Sain have both weapons.
 The same work found that battle scenes of format 2 campaigns opened **without fighters** for most new classes, and with empty hands: fixed in the host ([why](../formats/fe10data.md#adding-records)). The bots had not shown it, as the fight still counted.
@@ -139,7 +140,8 @@ ctest --test-dir build/ci-gfx/editor -j3 --output-on-failure
 build/ci-gfx/editor/fe10_editor_engine_tests --tale sdk/campaigns/river-post $PWD/build/ci-gfx/fe10_host $PWD/orig/RFEE01/files
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/campaign/check.sh NEW_FOLDER   # 57 PASS, 35 s
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/values/check.sh NEW_FOLDER     # 42 PASS, 15 s: the values of the Database
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 57 PASS, 16 s: the `ai` of units
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/behaviour/check.sh NEW_FOLDER  # 69 PASS, 30 s: the `ai` of units, also after a Battle Save
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/costs/check.sh NEW_FOLDER      # 64 PASS, 15 s: the `costs` of a terrain
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/arrivals/check.sh NEW_FOLDER   # 79 PASS, 25 s: the `turn` of units
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/members/check.sh NEW_FOLDER    # 78 PASS, 50 s: the `turn` of player units, also after a Battle Save
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 42 PASS, 30 s: the visits of a chapter

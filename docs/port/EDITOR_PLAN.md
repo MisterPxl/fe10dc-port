@@ -592,6 +592,27 @@ First part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`ai`](../form
 - **Not solved:** an enemy with a staff did not heal in the test ([what was seen](../formats/maps_events.md)). The cause is not known.
 - Not run: Windows, Rev 1, the `other` side with an `ai`, laguz, ranged weapons. Not tried by hand.
 
+### Costs of terrain, macOS ARM64, RFEE01 Rev 0, 2026-12-23
+
+[`costs`](../formats/campaign.md#terrain) on a terrain, by the kind of a class. A terrain with costs takes over a record like one with bonuses; a project without them gives the same files as before.
+
+- **In the game:** `costs/check.sh`, 64 lines. Fifteen lanes, one turn: each of the seven kinds and a promoted class on an opened cliff, the cliff as it is, a plain that is closed.
+  The first version moved the units that start on an opened cliff to other tiles: [flag 1](../formats/fe10data.md) of the preset. The builder clears it now.
+- **The Scene** is a format 1 project without costs, so `stage` looks at who stands where in the chapter itself.
+- **In Campaign Studio:** **Database → Terrain → Costs of movement**. `fe10_editor_ui` changes them and takes them back.
+- Not run: Windows, Rev 1, laguz. Not tried by hand.
+
+### An order to walk to a tile, macOS ARM64, RFEE01 Rev 0, 2026-12-23
+
+`walk` with `to`, for the bandit of FE7 who takes a forest and waits. A project without it gives the same files as before, so `builder_version` stays.
+
+- **How:** the order of the game holds the tile, so the builder writes `Cp/cp_data.cms` with one changed sequence for each tile ([layout](../formats/maps_events.md)).
+- **In the game:** `behaviour/check.sh`, 69 lines. Six new lanes: a target in reach, out of reach, a walk of several turns, away from the target, an ally, a tile that
+  is taken. The game is also saved on turn 2 and resumed: every unit of the 19 lanes goes on as it would have. With **F5**: `--arrive`.
+- **In the files:** `verify.py` reads the order again. With 40 tiles, 40 orders change, all of chapters of the story, and no name or place; 41 tiles are refused.
+- **In Campaign Studio:** `fe10_editor_ui` chooses the order, changes the tile and undoes. The green mark was not looked at in the real application.
+- Not run: Windows, Rev 1, the `other` side. Not tried by hand.
+
 ### Values of the Database, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Step 5, item 1 of [PHASE4_NEXT.md](PHASE4_NEXT.md). Format 2 has [optional fields](../formats/campaign.md#database-1) for the level, statistics, growths, weapon ranks and

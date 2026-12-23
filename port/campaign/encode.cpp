@@ -110,6 +110,7 @@ string chapter(const Chapter& c) {
                return "{\"id\": " + quote(u.id) + optional("character", u.character) +
                       ", \"side\": " + quote(u.side) + optional("deploy", u.deploy) + position(u.position) +
                       (items ? ", \"items\": " + ids(u.items) : "") + optional("ai", u.ai) +
+                      (u.to ? ", \"to\": {\"x\": " + to_string(u.to->x) + ", \"y\": " + to_string(u.to->y) + "}" : "") +
                       (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + "}";
            }) +
            ",\n  \"victory\": " + win +
@@ -167,6 +168,11 @@ Documents encode(const Project& p) {
             for (const char* name : terrain_numbers)
                 if (auto found = t.own.find(name); found != t.own.end())
                     own += ", \"" + string(name) + "\": " + to_string(found->second);
+            string costs;
+            for (const char* name : terrain_walkers)
+                if (auto found = t.costs.find(name); found != t.costs.end())
+                    costs += (costs.empty() ? "" : ", ") + quote(name) + ": " + to_string(found->second);
+            if (!costs.empty()) own += ", \"costs\": {" + costs + "}";
             return record(t) + preset(t.radiant) + own + "}";
         }) + "\n}\n";
     for (const auto& c : p.chapters) docs["chapters/" + c.id + ".json"] = chapter(c);

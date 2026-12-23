@@ -243,23 +243,31 @@ Not tried: a weapon that breaks, an enemy with two types, a class on foot with t
 
 ### Terrain
 
-A terrain with a `radiant` preset can change its bonuses. All four fields are optional integers; what is absent stays as in the preset.
+A terrain with a `radiant` preset can change its bonuses and its costs. All fields are optional; what is absent stays as in the preset.
 
 | Field | Meaning |
 |---|---|
 | `avoid`, `def`, `res` | Added to a unit that stands on the tile, in a fight and in its forecast. |
 | `heal` | Percent of its highest HP that a unit there gets back at the start of its side's turn. |
+| `costs` | What a unit pays to enter the tile, by the kind of its class: `foot`, `armor`, `mage`, `rider`, `flier`, `thief`, `brigand`. 0: it cannot enter. |
 
 ```json
 {"id": "forest", "name": "Forest", "radiant": "bushes", "avoid": 20, "def": 1}
 {"id": "fort", "name": "Fort", "radiant": "paved", "avoid": 20, "def": 2, "heal": 20}
+{"id": "mountain", "name": "Mountain", "radiant": "cliff", "avoid": 30, "def": 1, "costs": {"foot": 4, "rider": 0, "brigand": 3}}
 ```
 
+- The kind of a class is that of its `base`: `brigand` is the Bandit alone, `thief` also the Rogue and the Assassin, `mage` also those who heal, `rider` everyone on a horse.
+  Laguz, dragons and villagers keep the costs of the preset.
+- Costs separate the rules of a terrain from its look: a mountain that units climb takes the look of `cliff`, a river that they cross that of `deep`.
+  Without `costs` only fliers enter both presets, and on `cliff` they cannot stop.
+- `costs` that let somebody walk also let units, the goal and visits stand there. The checker does not compare the kind of a unit with the costs of its tile.
+
 - The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
-  Without any of the four fields it still shows the name of the preset.
-- Movement costs, the look on a flat map and the ground of a fight stay those of the preset. There is no field for them.
+  Without any of these fields it still shows the name of the preset.
+- The look on a flat map and the ground of a fight stay those of the preset. There is no field for them.
 - Units that fly have a second set of bonuses in the game. It stays that of the preset, 0 for all of them; healing counts for them too (from the code, not tested).
-- For Radiant Dawn (`--fe10-limits`): 100 at most for each, and 20 such terrains in a campaign.
+- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 such terrains in a campaign.
 - The scene in Campaign Studio does not have the bonuses. **F5** and the package do.
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/terrain/check.sh NEW_FOLDER`.
@@ -321,12 +329,17 @@ in a chapter when the `defeat` names it, or when it cannot be on the map (no uni
 | `wait` | Stays until it can reach an opponent in this turn, then attacks. |
 | `hold` | Never leaves its tile. Attacks from there. |
 | `idle` | Never acts. It strikes back. |
+| `walk` | Attacks an opponent it can reach, or else walks to the tile `to` and stays there. |
 
 ```json
 {"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"], "ai": "hold"}
+{"id": "scout", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "walk", "to": {"x": 2, "y": 1}}
 ```
 
-Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/behaviour/check.sh NEW_FOLDER`. A unit that only carries a staff did not heal
+`to` is a tile of the chapter. `walk` needs it and no other `ai` takes it. If somebody else stands on that tile, the unit stops beside it. The checker does not
+say whether the unit can get there. A campaign has room for 40 different tiles, counted in each chapter (`--fe10-limits`).
+
+Each was seen in the running game (2026-12-22, `walk` on 2026-12-23 and also after a Battle Save; macOS ARM64, Rev 0): `tools/port/script_checks/behaviour/check.sh NEW_FOLDER`. A unit that only carries a staff did not heal
 in that test, so do not count on enemy healers yet.
 
 ### Arrivals

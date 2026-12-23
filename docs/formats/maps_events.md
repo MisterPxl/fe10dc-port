@@ -140,7 +140,7 @@ Flags @0x14:
   The slope inside a tile never blocks or costs anything. A cliff of the disc (崖) is a slope without a step: its terrain closes it,
   not its height. **[C]**; the slope was also seen in play (a bandit walked down 1.5 tiles in one tile).
 - **Terrain closed on foot.** The last 23 bytes of the parameter block are costs by movement type. 水路, 湖, 海 are closed to most units but
-  cost 2 for type 13, which bandits have: one crossed 水路 in play. 池, 崖, 岩, 堀 are open to type 10 (fliers) only. **[V]** for 池 and 水路
+  cost 2 for type 13, which bandits have: one crossed 水路 in play. 池, 崖, 岩, 堀 are open to type 10 (fliers) only, who cannot stop on 崖. **[V]** for 池 and 水路
 - **Height in combat.** From 0.5 tile of difference (`fn_8002ABE0`, `fn_8002F220`), the higher side gets a bonus. Size and exact conditions
   were only read in the code, not checked in play. **[G]**
 
@@ -417,6 +417,13 @@ the ally side (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-22) **[V]*
 | `SEQ_ALLUNITATTACK100` | `SEQ_NOMOVE` | attacks who it can reach, or else stays |
 | `SEQ_NOMOVEATTACK100` | `SEQ_NOMOVE` | attacks from its tile only |
 | `SEQ_NOATTACK` | `SEQ_NOMOVE` | does nothing |
+| `SEQ_ALLUNITATTACK100` | one that starts with `CP_POINTMOVE` | attacks who it can reach, or else walks to a tile and stays |
+
+A sequence starts with two commands that are not run: `0xfffffffe` with a pointer to its name at 0x18, then `0xffffffff` with its place in `CP_MOVSEQ_LIST` (121
+names), the byte that a save keeps for the unit. `0x3e9` ends it. **`CP_POINTMOVE`** is number 0xc8 (`fn_8015B1C4`): u32 distance from the tile that counts as
+arrived, u32 0xffff, u16 x and u16 y of the tile on the whole map, then u32 0 and flags. The tile is in the command, so the builder of campaigns writes it into a
+sequence that only a chapter of the story uses (`SEQ_0...`, named nowhere else in the file), and keeps the name and the place of that sequence. Played, also after
+a Battle Save (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-23) **[V]**.
 
 `SEQ_ATTACKRANGEMOVE`, `SEQ_ATTACK1.5RANGEMOVE` and `SEQ_ATTACK3RANGEMOVE` differ only in the factor, and `SEQ_NEARESTUNITMOVE_FROM_2TURN` and `_FROM_3TURN` wait one and two turns
 first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for staves and for stealing.

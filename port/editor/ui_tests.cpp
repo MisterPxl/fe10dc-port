@@ -689,6 +689,19 @@ static int run() {
     CHECK(encode(q) == whole);
     hit("undo");
     CHECK(q.chapters[1].units[3].ai == "wait" && back());
+    pick("behaviour","walk"); // to the tile it stands on, until the fields say another
+    const auto from = q.chapters[1].units[3].position;
+    CHECK(q.chapters[1].units[3].to && same(*q.chapters[1].units[3].to,from) && tale.problem.empty());
+    const auto east = writer.at("field/Goes to X");
+    const bool edge = from.x+1 == int(q.chapters[1].map.front().size());
+    writer.click(ImVec2(Hands::spot("field/Goes to X").high.x-(edge ? 34 : 8),east.y));
+    CHECK(q.chapters[1].units[3].to->x == from.x+(edge ? -1 : 1) && tale.problem.empty());
+    hit("scene"); // marks the tile too
+    hit("map");
+    pick("behaviour","wait");
+    CHECK(!q.chapters[1].units[3].to && tale.problem.empty());
+    hit("undo"); hit("undo");
+    CHECK(back());
     // Turn of arrival: the two buttons at the end of the field.
     auto arrive = [&](bool later) {
         const auto middle = writer.at("field/Turn of arrival");
@@ -941,6 +954,11 @@ static int run() {
     fill("BONUSES/avoid","20");
     fill("BONUSES/heal","900"); // no more than all of it
     CHECK(q.terrain[0].own == (std::map<string,int>{{"avoid",20},{"heal",100}}) && tale.problem.empty() && tale.limits.empty());
+    fill("COSTS OF MOVEMENT/foot","3");
+    fill("COSTS OF MOVEMENT/rider","90");
+    CHECK(q.terrain[0].costs == (std::map<string,int>{{"foot",3},{"rider",20}}) && tale.problem.empty() && tale.limits.empty());
+    hit("restore/COSTS OF MOVEMENT");
+    CHECK(q.terrain[0].costs.empty());
     hit("restore/BONUSES");
     CHECK(q.terrain[0].own.empty() && encode(q) == whole);
     while (tale.dirty()) hit("undo");

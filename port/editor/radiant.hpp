@@ -44,7 +44,7 @@ inline constexpr Ground grounds[]{
     {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass},        // 進入禁止, the margin
 };
 
-// TerrainData has 199 records and no room for more. A terrain with bonuses of its own takes one of these, variants
+// TerrainData has 199 records and no room for more. A terrain with bonuses or costs of its own takes one of these, variants
 // that no map, script or placement of the disc names, in the order of the project (docs/formats/fe10data.md).
 inline constexpr const char* own_terrains[]{
     "\x95\xbd\x92\x6e\x82\x54", // 平地５
@@ -68,7 +68,7 @@ inline constexpr const char* own_terrains[]{
     "\x8d\x72\x92\x6e\x82\x52", // 荒地３
     "\x90\xf3\x90\xa3\x82\x51", // 浅瀬２
 };
-// Of the terrain at `index`, or nullptr when it has no bonuses of its own or there are too many.
+// Of the terrain at `index`, or nullptr when it changes nothing or there are too many.
 const char* own_terrain(const Project& p, size_t index);
 
 // The class of the game behind a project's preset, or nothing.
@@ -188,7 +188,7 @@ struct Plan {
 };
 
 // The map part of a plan: scene, size, margins and terrain of one chapter.
-string lay(const Project& project, const Chapter& chapter, Plan& out);
+string lay(const Project& project, const Chapter& chapter, Plan& out, bool standing = true);
 // Text is data, never an escape into the message interpreter. False when it has other characters than
 // plain ASCII; common smart punctuation is folded first.
 bool plain(string& text, bool multiline);

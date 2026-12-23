@@ -1,4 +1,4 @@
-# Ends two turns. The player does nothing.
+# Ends two turns, and saves between them. The player does nothing else.
 wait 5830
 need 0 40 60000
 press 0x200 4 40
@@ -10,6 +10,17 @@ phase 1
 nextturn 30000
 wait 120
 shot
+cursor 9 7
+wait 30
+press 0x100 4 60
+pick Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
 phase 1
 nextturn 30000
 wait 120

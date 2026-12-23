@@ -72,12 +72,20 @@ std::vector<string> pages(string line) {
 }
 
 const char* own_terrain(const Project& p, size_t index) {
-    if (p.terrain[index].own.empty()) return nullptr;
-    const auto n = std::count_if(p.terrain.begin(), p.terrain.begin() + std::ptrdiff_t(index), [](auto& t) { return !t.own.empty(); });
+    if (!p.terrain[index].changed()) return nullptr;
+    const auto n = std::count_if(p.terrain.begin(), p.terrain.begin() + std::ptrdiff_t(index), [](auto& t) { return t.changed(); });
     return size_t(n) < std::size(own_terrains) ? own_terrains[n] : nullptr;
 }
 
-string lay(const Project& p, const Chapter& c, Plan& out) {
+// Nobody but fliers enters. The costs of a project can open a closed preset, or close another one.
+static bool shut(const Terrain& t, const Ground& preset) {
+    return std::all_of(std::begin(terrain_walkers), std::end(terrain_walkers), [&](const string& who) {
+        const auto own = t.costs.find(who);
+        return who == "flier" || (own == t.costs.end() ? preset.closed : own->second == 0);
+    });
+}
+
+string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
     if (!c.radiant || (c.radiant->map != disc_scene && c.radiant->map != flat_scene))
         return "Choose the bmap0101 scene or a flat map in Chapter settings.";
     out.map = disc_scene; // the slot of the prologue, also for a flat map
@@ -112,13 +120,11 @@ string lay(const Project& p, const Chapter& c, Plan& out) {
             auto preset = std::find_if(std::begin(grounds), std::end(grounds),
                                        [&](auto& e) { return (t.radiant.empty() ? "plain" : t.radiant) == e.key; });
             if (preset == std::end(grounds)) return "Choose an RD preset for " + t.name + " in Terrain.";
-            if (preset->closed) {
-                if (needed(c, {int(x), int(y)}))
-                    return "Move the unit, goal or visit at " + std::to_string(x) + ", " + std::to_string(y) +
-                           ": nobody can stand on " + t.name + ".";
-            }
+            if (standing && shut(t, *preset) && needed(c, {int(x), int(y)}))
+                return "Move the unit, goal or visit at " + std::to_string(x) + ", " + std::to_string(y) +
+                       ": nobody can stand on " + t.name + ".";
             const char* own = own_terrain(p, size_t(kind));
-            if (!own && !t.own.empty()) return "A campaign can have " + std::to_string(std::size(own_terrains)) + " terrains with bonuses of their own.";
+            if (!own && t.changed()) return "A campaign can have " + std::to_string(std::size(own_terrains)) + " terrains with bonuses or costs of their own.";
             out.terrain.push_back({absolute({int(x), int(y)}), preset->name, {}, own ? own : ""});
         }
     }
@@ -177,14 +183,14 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.lose_if_lost.clear();
     if (play) out.modules = p.modules; // the rules act on fights and turns
     if (!play) { // the scene has no fight and no turn
-        for (auto& t : out.terrain) t.own.clear();
+        for (auto& t : out.terrain) t.own.clear(), t.costs.clear();
         map.boss.clear();
         map.survive = map.limit = 0;
         map.also_lost.clear();
         map.moments.clear();
         map.music.clear();
     }
-    if (!play && !map.places.empty()) { // the scene is a format 1 project, which has none: check their tiles here
+    if (!play) { // the scene is a format 1 project, without costs and places: check the tiles here
         Plan tiles;
         if (auto why = lay(p, c, tiles); !why.empty()) return why;
         for (auto& place : map.places) if (place.closed())
@@ -247,7 +253,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (u.character.empty()) continue; // nobody is left for this place
         }
         u.deploy = play && u.side == "player" ? "join" : "";
-        if (!play) u.ai.clear(), u.turn = 0; // nobody acts in the scene, and everybody is there
+        if (!play) u.ai.clear(), u.to.reset(), u.turn = 0; // nobody acts in the scene, and everybody is there
         if (auto why = cast(u.character, u.id); !why.empty()) return why;
         for (auto& id : u.items) if (auto why = equip(id); !why.empty()) return why;
         if (map.lose_if_lost.empty() && u.side == "player") map.lose_if_lost = u.id;
@@ -293,7 +299,7 @@ string plan(const Project& p, int index, Plan& out, bool edit) {
     out = {};
     if (index < 0 || size_t(index) >= p.chapters.size()) return "Select a chapter.";
     const auto& c = p.chapters[index];
-    if (auto why = lay(p, c, out); !why.empty()) return why;
+    if (auto why = lay(p, c, out, !edit); !why.empty()) return why; // stage() has looked at who stands where
     const auto origin = c.radiant->origin;
     auto absolute = [&](Tile pos) { return Tile{pos.x + origin.x, pos.y + origin.y}; };
     if (c.units.size() > 32) return "The RD preview supports up to 32 deployments.";

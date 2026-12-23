@@ -314,7 +314,7 @@ struct Catalog {
             picture(i, "icon", project.items.back().icon);
         });
         db["terrain"].each([&](Field t) {
-            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal"} : Keys{"radiant"});
+            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal", "costs"} : Keys{"radiant"});
             project.terrain.push_back({{t["id"].define(terrain), t["name"].text()}});
             auto& last = project.terrain.back();
             if (t.value.find("radiant")) last.radiant = t["radiant"].id();
@@ -322,6 +322,13 @@ struct Catalog {
                 if (!t.value.find(name)) continue;
                 last.own[name] = t[name].number();
                 if (last.radiant.empty()) t[name].fail("needs a radiant terrain to change");
+            }
+            if (t.value.find("costs")) {
+                auto costs = t["costs"];
+                costs.object({}, Keys(std::begin(terrain_walkers), std::end(terrain_walkers)));
+                for (auto name : terrain_walkers) if (costs.value.find(name)) last.costs[name] = costs[name].number();
+                if (last.costs.empty()) costs.fail("expected at least one cost");
+                if (last.radiant.empty()) costs.fail("needs a radiant terrain to change");
             }
         });
     }
@@ -334,8 +341,10 @@ struct Catalog {
             if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
         }
         if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "turn"});
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn"});
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
+            if (unit.ai == "walk" && !u.value.find("to")) u.fail("missing field to");
+            if (unit.ai != "walk" && u.value.find("to")) u["to"].fail("only the ai walk goes to a tile");
             if (army.count(u["character"].ref(characters, "character")))
                 u["character"].fail("a character of the army can only be a player unit");
             return true;
@@ -422,6 +431,10 @@ struct Catalog {
             const bool named = !v2 || deployment(u, unit, placed);
             if (!v2) u.object({"id", "character", "side", "x", "y", "items"});
             unit.id = u["id"].define(units);
+            if (unit.ai == "walk") {
+                u["to"].object({"x", "y"});
+                unit.to = position(u["to"]);
+            }
             if (named) who[unit.id] = unit.character = u["character"].ref(characters, "character");
             unit.side = u["side"].choice({"player", "enemy", "ally", "other"});
             if (unit.side == "player" && named) players.insert(unit.id);

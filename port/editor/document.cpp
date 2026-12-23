@@ -131,7 +131,7 @@ bool can_resize(const Chapter& c, int w, int h) {
     auto fits = [=](Tile p) { return p.x < w && p.y < h; };
     if (w < 1 || h < 1 || (c.reach && !fits(c.reach->target))) return false;
     for (const auto& u : c.units)
-        if (!fits(u.position)) return false;
+        if (!fits(u.position) || (u.to && !fits(*u.to))) return false;
     for (const auto& p : c.props)
         if (!fits(far_end(p))) return false;
     for (const auto& p : c.places)
@@ -261,6 +261,7 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     }
     u.deploy = deploy;
     u.ai.clear();
+    u.to.reset();
     if (deploy == "free") {
         u.character.clear();
         u.items.clear();

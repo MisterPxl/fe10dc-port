@@ -175,6 +175,31 @@
               },
               "turn": {"$ref": "#/definitions/arrival"}
             }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "character", "side", "x", "y", "items", "ai", "to"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "character": {"$ref": "../common.schema.json#/definitions/id"},
+              "side": {"enum": ["enemy", "ally", "other"]},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "ai": {"const": "walk"},
+              "to": {
+                "description": "The tile it walks to when it cannot attack.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["x", "y"],
+                "properties": {
+                  "x": {"$ref": "../common.schema.json#/definitions/natural"},
+                  "y": {"$ref": "../common.schema.json#/definitions/natural"}
+                }
+              },
+              "turn": {"$ref": "#/definitions/arrival"}
+            }
           }
         ]
       }

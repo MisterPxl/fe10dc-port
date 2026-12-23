@@ -141,7 +141,11 @@ constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills
 
 // TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
 // terrain_numbers at these places. Units that fly have a set of their own, in 3 to 5.
-constexpr uint32_t terrain_records = 199, terrain_block = 0x2c, terrain_place[]{0, 1, 2, 6};
+constexpr uint32_t terrain_records = 199, terrain_block = 0x2c, terrain_place[]{0, 1, 2, 6}, terrain_flags = 7;
+// Then a cost for each kind of movement, 0xff for none. The kinds of terrain_walkers, from the classes of the disc that have them;
+// 14 and more are laguz, dragons and the people of the villages.
+constexpr struct { uint32_t first, last; } terrain_cost[]{{20, 23}, {24, 25}, {26, 27}, {28, 29}, {30, 30}, {31, 32}, {33, 33}};
+static_assert(std::size(terrain_cost) == std::size(terrain_walkers));
 uint32_t terrain_record(const Image& image, uint32_t index) { return image.find("TerrainData")->offset + 4 + 16*index; }
 // Index by name; the first one counts, as in the game. Nothing when the table is not as expected.
 std::optional<std::map<string, uint32_t>> find_terrains(const Image& image, const Data& data) {
@@ -383,9 +387,13 @@ string read_catalog(const Disc& disc, Catalog& out) {
     }
     if (auto found = find_terrains(image, data))
         for (auto& ground : grounds)
-            if (auto at = found->find(ground.name); *ground.key && at != found->end())
-                for (size_t n = 0; n < std::size(terrain_numbers); ++n)
-                    c.terrain[ground.key][terrain_numbers[n]] = image.data[be(image.data, terrain_record(image, at->second) + 8) + terrain_place[n]];
+            if (auto at = found->find(ground.name); *ground.key && at != found->end()) {
+                const auto* rules = &image.data[be(image.data, terrain_record(image, at->second) + 8)];
+                auto& known = c.terrain[ground.key];
+                for (size_t n = 0; n < std::size(terrain_numbers); ++n) known[terrain_numbers[n]] = rules[terrain_place[n]];
+                for (size_t n = 0; n < std::size(terrain_walkers); ++n)
+                    known[terrain_walkers[n]] = rules[terrain_cost[n].first] == 0xff ? 0 : rules[terrain_cost[n].first];
+            }
     out = std::move(c);
     return {};
 }
@@ -436,7 +444,7 @@ std::map<string, int> icon_numbers(const Image& image) {
 string terrain_label(const Terrain& t) { return "MT_own_" + t.id; }
 
 string add_terrains(Image& image, const Project& p) {
-    if (std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return t.own.empty(); })) return {};
+    if (std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return !t.changed(); })) return {};
     const char* damaged = "FE10Data.cms has an unknown terrain table.";
     constexpr uint32_t row = 404; // of a map in BattleTerrIndex: its name, then the ground of a fight on each terrain
     const auto* scenes = image.find("BattleTerrIndex");
@@ -460,6 +468,11 @@ string add_terrains(Image& image, const Project& p) {
         auto rules = data.take(source, terrain_block); // costs, sounds and flags of the preset
         for (size_t n = 0; n < std::size(terrain_numbers); ++n)
             if (auto own = t.own.find(terrain_numbers[n]); own != t.own.end()) rules.bytes[terrain_place[n]] = uint8_t(own->second);
+        for (size_t n = 0; n < std::size(terrain_walkers); ++n)
+            if (auto own = t.costs.find(terrain_walkers[n]); own != t.costs.end())
+                for (auto at = terrain_cost[n].first; at <= terrain_cost[n].last; ++at) rules.bytes[at] = own->second ? uint8_t(own->second) : 0xff;
+        if (std::any_of(t.costs.begin(), t.costs.end(), [](auto& cost) { return cost.second > 0 && cost.first != "flier"; }))
+            rules.bytes[terrain_flags] &= uint8_t(~1u); // or the game puts nobody there when a map starts (fn_8010B7F8)
         data.point(record + 8, data.put(rules));
         data.write(record + 4, terrain_label(t));
         for (uint32_t m = 0; m < maps; ++m) // the ground of the fight on each map

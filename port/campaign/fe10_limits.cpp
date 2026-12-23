@@ -1,5 +1,8 @@
 #include "campaign.hpp"
 
+#include <set>
+#include <utility>
+
 namespace fe10::campaign {
 
 // Projection checks, separate from the source format. See docs/port/EDITOR_PLAN.md
@@ -58,12 +61,15 @@ std::vector<std::string> fe10_limits(const Project& project) {
         // An own terrain takes the place of a variant that no map of the disc uses (own_terrains, port/editor/radiant.hpp).
         size_t changed = 0;
         for (size_t i = 0; i < project.terrain.size(); ++i) {
-            changed += !project.terrain[i].own.empty();
+            changed += project.terrain[i].changed();
             for (const auto& [name, value] : project.terrain[i].own)
                 if (value > 100)
                     issues.push_back("database.json#/terrain/" + std::to_string(i) + "/" + name + ": exceeds 100");
+            for (const auto& [name, value] : project.terrain[i].costs)
+                if (value > 20)
+                    issues.push_back("database.json#/terrain/" + std::to_string(i) + "/costs/" + name + ": exceeds 20");
         }
-        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses of their own");
+        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own");
     }
     if (project.terrain.size() > 256)
         issues.push_back("database.json#/terrain: exceeds byte terrain IDs");
@@ -76,6 +82,14 @@ std::vector<std::string> fe10_limits(const Project& project) {
     for (size_t i = 0; i < project.items.size(); ++i)
         if (project.items[i].uses > 255)
             issues.push_back("database.json#/items/" + std::to_string(i) + "/uses: exceeds ItemData byte (255)");
+    // Each tile that a unit walks to takes over one order of the disc's story: add_walks, port/editor/build.cpp.
+    size_t walks = 0;
+    for (const auto& chapter : project.chapters) {
+        std::set<std::pair<int, int>> tiles;
+        for (const auto& unit : chapter.units) if (unit.to) tiles.emplace(unit.to->x, unit.to->y);
+        walks += tiles.size();
+    }
+    if (walks > 40) issues.push_back("campaign.json#/chapters: exceeds 40 different tiles that units walk to");
     for (const auto& chapter : project.chapters) {
         const auto path = "chapters/" + chapter.id + ".json#";
         if (chapter.map.size() > 64 || (!chapter.map.empty() && chapter.map.front().size() > 64))

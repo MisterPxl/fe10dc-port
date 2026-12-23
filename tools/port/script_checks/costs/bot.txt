@@ -1,0 +1,13 @@
+# Ends one turn. The player does nothing.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+shot
+phase 1
+nextturn 30000
+wait 120
+shot
+quit

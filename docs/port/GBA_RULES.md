@@ -34,7 +34,7 @@ Already the same: a second attack at 4 more speed, a critical hit three times th
 Sources of the formulas, read on 2026-12-22: [Serenes Forest](https://serenesforest.net/blazing-sword/miscellaneous/calculations/) and Fire Emblem Wiki
 ([hit](https://fireemblemwiki.org/wiki/Hit_rate), [speed](https://fireemblemwiki.org/wiki/Attack_speed), [triangle](https://fireemblemwiki.org/wiki/Weapon_triangle),
 [EXP](https://fireemblemwiki.org/wiki/Experience), [random numbers and level-ups](https://fireemblemwiki.org/wiki/Random_number_generator),
-[terrain](https://fireemblemwiki.org/wiki/Terrain/Game_Boy_Advance_games)). **Nothing was compared with a running copy of the game yet.** Neither source says which EXP factor Lyn's modes have: the module takes 1.
+[terrain](https://fireemblemwiki.org/wiki/Terrain/Game_Boy_Advance_games)). **Nothing was compared with a running copy of the game yet**, only the data of the two chapters with a [Japanese ROM](#compared-with-the-japanese-rom). Neither source says which EXP factor Lyn's modes have: the module takes 1.
 
 ## Evidence
 
@@ -53,23 +53,27 @@ with it (two strikes) and 21 without. A module with a syntax error, and one that
 
 | Terrain there | In the project |
 |---|---|
-| Forest | `bushes` with `avoid` 20, `def` 1. Cost on foot: 2 in both |
+| Forest | `bushes` with `avoid` 20, `def` 1. Costs: 2, riders 3 |
 | Fort | `paved` or `plain` with `avoid` 20, `def` 2, `heal` 20 |
 | Gate | The same with `heal` 10 |
-| Mountain | `marsh` with `avoid` 30, `def` 1. Cost 4 on foot and 3 for brigands in both; riders pay 5 here and cannot enter there |
+| Mountain | The look of `cliff` with `avoid` 30, `def` 1. Costs: 4 on foot, 3 for brigands, closed to riders |
+| Peak | `cliff` with `avoid` 40, `def` 2. Cost: 4 for brigands, closed to the others |
+| River | `deep`. Costs: 5 on foot and for brigands, closed to riders. Water that nobody crosses is a terrain of its own |
 
 **Also closed on 2026-12-22:** riders with two weapon types. A Cavalier uses swords and lances there, and no rider of the disc without wings has both.
 The field [`looks`](../formats/campaign.md#database) gives a class the models of another one with a weapon type: `JID_SWORDKNIGHT` with the look of `JID_LANCEKNIGHT` for the lance.
+
+**Closed on 2026-12-23:** an enemy who walks to a tile, with `walk` and `to` ([format](../formats/campaign.md#behaviour)).
+
+**Also closed on 2026-12-23:** the costs and the look of a terrain. `costs` opens a closed preset, so a mountain looks like rock and no more like a marsh.
+The costs in the table are those of the Japanese ROM for the classes of the two chapters.
 
 What stands between a rebuilt chapter and the original, to extend while the two chapters are made:
 
 | Gap | Detail | Way out |
 |---|---|---|
-| An enemy who walks to a tile | One bandit there takes a forest on turn 1, then waits. `ai` has no such order: here he has `wait` from his first tile | A tile to walk to in `ai` |
 | Moving again | There a rider may move on after a trade or a visit, not after an attack. Canto here also follows an attack, so the riders have no such skill | A hook, or nothing |
 | Random values of enemies | Some enemies there differ a little in every game. Here they are fixed, inside the same range | Growths of enemies in Luau, when it matters |
-| Look of a terrain | A mountain made from `marsh` looks like a marsh, also with `heights` | A field for the look of a terrain, apart from its rules |
-| Costs | Forest: brigands pay 2 there, 1 on `bushes`. River: 5 for a Lord and a brigand there, closed as `deep`. Peak: 4 for a brigand there, closed as `cliff` | A field for the costs of a terrain. Nothing lies behind them in the Prologue. In Chapter 1 the river has two bridges, and only they lead across |
 | Large tent | The disc has no tent of that size as a preset; a low house of 3 × 2 stands there | A model from the asset browser |
 | Faces and map models | Those of the `base` character. Own faces are possible ([portraits](../formats/campaign.md)), own models are not | Later |
 | Arrow of the biorhythm | The unit window still shows it, without effect | A switch in the engine, if it disturbs |
@@ -92,7 +96,7 @@ Rebuilt on 2026-12-22 as a format 2 project **outside this repository**: map, tw
 | Forecasts | Attack, speed, hit, avoid, rate and critical of the four match-ups equal the formulas of the original, with the gate's bonuses |
 | Also equal by formula | Damage on a forest and on the gate, 10 % healing of the boss, EXP of a fight, a kill and the boss |
 | With real dice | Four games: the boss falls in three, the player in one, and the chapter starts again. The bot never heals |
-| Enemies | The boss stays on the gate. The other walks from the first turn; whether it waits in the original is **not known** |
+| Enemies | The boss stays on the gate. The other walks from the first turn; so it does in the Japanese ROM ([below](#compared-with-the-japanese-rom)) |
 | Not done | A run by hand, **F5** in Campaign Studio, the comparison with a running copy |
 
 ### Chapter 1
@@ -107,8 +111,24 @@ Rebuilt on 2026-12-22 as the second chapter of the same project: map, three play
 | With real dice | Three games from that save: two won on turn 6, one not finished after eight turns. The lance rider died in two |
 | Both knights in one class | Since the same day: sword and lance for both, with their ranks there. Kent takes his lance from the menu and fights with it, on the map and in the battle scene; the chapter is won. Four more games from a new save: two with forced hits won, two with dice (equal ones) not finished after five turns, Sain dead |
 | Numbers | 150 forecast sides, 76 strikes and 39 EXP gains of four games equal the formulas of the original, computed from the project files, on plain and forest, with a level-up. The Prologue: 94, 51 and 19 |
-| Not known | Which knight starts on which of the two tiles, the ground under three enemies (hidden in the picture of the map), and what two of the enemies do before somebody is in reach |
 | Not done | A run by hand, **F5** in Campaign Studio, the comparison with a running copy |
+
+### Compared with the Japanese ROM
+
+On 2026-12-23 the data of both chapters was read from a Japanese ROM (`AE7J`, revision 0), kept outside this repository. **Data only:** no game was run, and no formula was read from its code.
+The project follows the American version, which can differ. A value that differs is noted here, and the project keeps its own until the user decides.
+
+| | Result |
+|---|---|
+| Characters, classes, weapons | 154 values compared (statistics, growths, ranks, caps, movement, items): 150 equal. The other four are one enemy with a level given by the game (`autolevel`), one point above its base |
+| Units | Same tiles, levels and items for all of them. Kent and Sain stand where the project has them |
+| Orders | Both bosses hold their tile. One bandit of the Prologue and two of Chapter 1 pursue from the start, one waits for a unit in reach |
+| The south bandit of Chapter 1 | His order starts with a command that names a tile, a forest three tiles west of him. The meaning of the command is read from its numbers. **Corrected on 2026-12-23**: he has the new `ai` `walk` to that tile. In three games of a bot he goes there on turn 1, and strikes who is in reach |
+| Maps | 298 of 300 tiles agree. Chapter 1: the tile under Kent is a **forest**, not a plain (corrected in the project on 2026-12-23); one tile of the south river is another kind of closed ground. The ground under the enemies is right. The tent of the Prologue closes its six tiles |
+| Terrain | Forest, mountain and the costs of the table above agree |
+| Gate | **30 avoid and 3 defense**, against 20 and 2 in the project. Fire Emblem Wiki says that the bonuses of gates and thrones were [reduced outside Japan](https://fireemblemwiki.org/wiki/List_of_version_differences/Fire_Emblem:_The_Blazing_Blade), so the project keeps 20 and 2 |
+
+The same page says that most effective weapons have three times the might in Japan. For the American values of a gate, of effective weapons and for the texts, only an American copy (`AE7E`) can tell.
 
 ## Not tested
 

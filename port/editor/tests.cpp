@@ -337,6 +337,24 @@ int check_terrain_bonuses() {
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.classes[0].looks.empty() && out.classes[0].own.ranks.empty());
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());
+    // Costs also need a record. They open a closed preset, or close another one.
+    {
+        auto q = p;
+        q.terrain[1].radiant = "cliff";
+        q.terrain[1].costs = {{"rider", 0}, {"foot", 4}};
+        auto& c = q.chapters[0];
+        const auto at = c.units[0].position;
+        c.map[at.y][at.x] = q.terrain[1].id;
+        CHECK(string(rd::own_terrain(q, 1)) == rd::own_terrains[1]);
+        CHECK(rd::lay(q, c, played).empty() && rd::stage(q, 0, out, from, false).empty() && !out.terrain[1].changed());
+        CHECK(rd::plan(out, 0, still, true).empty() && !rd::plan(out, 0, still, false).empty());
+        q.terrain[1].costs = {{"flier", 2}};
+        CHECK(rd::stage(q, 0, out, from, false).find("nobody can stand") != string::npos);
+        q.terrain[1].radiant = "plain";
+        CHECK(rd::stage(q, 0, out, from, false).empty());
+        for (auto who : terrain_walkers) q.terrain[1].costs[who] = 0;
+        CHECK(rd::stage(q, 0, out, from, false).find("nobody can stand") != string::npos);
+    }
     for (int i = 0; i < 20; ++i) p.terrain.push_back(p.terrain[0]), p.terrain.back().id = "own-" + std::to_string(i);
     CHECK(!rd::own_terrain(p, p.terrain.size() - 1));
     return 0;
@@ -510,11 +528,13 @@ static int check_army(const fs::path& copy) {
     CHECK(deploy_unit(p, 0, 1, "enemy").empty()); // Ivo changes side and leaves the army
     CHECK(ford.units[1].deploy.empty() && ford.units[1].items == Names{"knife"} && p.army == Names{"nell"});
     CHECK(validate(p, copy).empty());
-    p.chapters[0].units[1].ai = "hold";
+    p.chapters[0].units[1].ai = "walk";
+    p.chapters[0].units[1].to = Tile{int(ford.map.front().size())-1,0};
+    CHECK(!can_resize(ford,int(ford.map.front().size())-1,int(ford.map.size())));
     p.chapters[0].units[1].turn = 4;
     CHECK(validate(p, copy).empty());
     CHECK(deploy_unit(p, 0, 1, "player").empty()); // and has no behaviour again, but comes at the same turn
-    CHECK(ford.units[1].ai.empty() && ford.units[1].turn == 4 && ford.units[1].deploy == "join" && p.army == Names({"nell", "ivo"}) && validate(p, copy).empty());
+    CHECK(ford.units[1].ai.empty() && !ford.units[1].to && ford.units[1].turn == 4 && ford.units[1].deploy == "join" && p.army == Names({"nell", "ivo"}) && validate(p, copy).empty());
     p.chapters[0].units[1].turn = 0;
     // The free place takes a name, then an enemy, then is free again.
     CHECK(deploy_unit(p, 1, 1, "player").empty());

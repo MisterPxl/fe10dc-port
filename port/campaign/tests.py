@@ -362,7 +362,7 @@ class Format2Tests(Project):
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
-        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100},
+        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100, "costs": {"foot": 4, "rider": 0}},
     }
 
     def with_new_fields(self):
@@ -464,7 +464,13 @@ class Format2Tests(Project):
         self.check(target=True)
         self.invalid(DB, [(f"{at}/{field}", value, f"#/{at}/{field}: {problem}") for field, value, problem in (
             ("avoid", -1, "expected an integer"), ("def", "1", "expected an integer"), ("heal", None, "expected an integer"))] +
-            [(f"{at}/hit", 5, "unknown field hit")])
+            [(f"{at}/hit", 5, "unknown field hit"), (f"{at}/costs", {}, f"#/{at}/costs: expected at least one cost"),
+             (f"{at}/costs", {"boat": 1}, "unknown field boat"), (f"{at}/costs", {"foot": -1}, f"#/{at}/costs/foot: expected an integer"),
+             (f"{at}/costs", 3, f"#/{at}/costs: expected an object")])
+        self.write(DB, dict(db, terrain=[dict(t, costs={"foot": 21}) if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"database.json#/{at}/costs/foot: exceeds 20", target=True)
+        self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "costs": {"foot": 1}} if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"#/{at}/costs: needs a radiant terrain to change")
         db["terrain"][preset]["heal"] = 101
         self.write(DB, db)
         self.check()  # only the target has limits
@@ -477,7 +483,7 @@ class Format2Tests(Project):
         for n in range(20):
             db["terrain"].append(dict(db["terrain"][preset], id=f"own-{n}"))
         self.write(DB, db)
-        self.check("database.json#/terrain: exceeds 20 terrains with bonuses of their own", target=True)
+        self.check("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own", target=True)
 
     def test_value_limits(self):
         original = self.with_new_fields()
@@ -517,7 +523,10 @@ class Format2Tests(Project):
             ("units/0/side", "enemy", "unknown field deploy"),
             ("units/2/side", "player", "missing field deploy"),
             ("units/0/ai", "wait", "#/units/0/ai: a player unit has none"),
-            ("units/2/ai", "flee", "expected one of advance near wait hold idle"),
+            ("units/2/ai", "flee", "expected one of advance near wait hold idle walk"),
+            ("units/2/ai", "walk", "#/units/2: missing field to"),
+            ("units/2/to", {"x": 0, "y": 0}, "#/units/2/to: only the ai walk goes to a tile"),
+            ("units/0/to", {"x": 0, "y": 0}, "unknown field to"),
             ("units/2/ai", 1, "#/units/2/ai"),
             ("units/0/turn", 2, "#/defeat/unit: courier arrives later"),
             ("units/1/turn", 1, "#/units/1/turn: expected an integer in 2..99"),
@@ -817,7 +826,8 @@ class Format2Tests(Project):
                                     ("characters", "level", 21), ("characters", "skills", ["SID_A"] * 2),
                                     ("characters", "skills", [f"SID_{i}" for i in range(7)]),
                                     ("characters", "skills", ["wrath"]), ("items", "might", 256),
-                                    ("items", "rank", "Z"), ("terrain", "heal", 101), ("terrain", "def", "1")):
+                                    ("items", "rank", "Z"), ("terrain", "heal", 101), ("terrain", "def", "1"),
+                                    ("terrain", "costs", {}), ("terrain", "costs", {"foot": 21}), ("terrain", "costs", {"boat": 1})):
             with self.subTest(table=table, field=field, value=value):
                 db = self.with_new_fields()
                 db[table][0][field] = value
@@ -835,6 +845,18 @@ class Format2Tests(Project):
             self.write(MAP, obj)
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
+        obj["units"][2].update(ai="walk", to={"x": 0, "y": 1})
+        self.write(MAP, obj)
+        self.check(target=True)
+        self.assertTrue(match(self.root, folder / "v2", MAP))
+        for to in ({"x": 99, "y": 0}, {"x": 0, "y": 99}, {"x": 0}, {"x": 0, "y": 0, "z": 0}, 3):
+            self.write(MAP, dict(obj, units=obj["units"][:2] + [dict(obj["units"][2], to=to)]))
+            self.check("#/units/2/to")
+        for wrong in ({"ai": "wait"}, {"to": 3}, {"to": {"x": 0}}, {"side": "player", "deploy": "join"}):
+            self.write(MAP, dict(obj, units=obj["units"][:2] + [dict(obj["units"][2], **wrong)]))
+            self.assertFalse(match(self.root, folder / "v2", MAP))
+        obj["units"][2].update(ai="idle")
+        del obj["units"][2]["to"]
         for turn in (2, 99):
             obj["units"][1]["turn"] = obj["units"][2]["turn"] = turn
             self.write(MAP, obj)

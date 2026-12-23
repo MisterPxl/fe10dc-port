@@ -8,6 +8,7 @@
     "stat": {"type": "integer", "minimum": 0, "maximum": 127},
     "byte": {"type": "integer", "minimum": 0, "maximum": 255},
     "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+    "cost": {"type": "integer", "minimum": 0, "maximum": 20},
     "rank": {"enum": ["E", "D", "C", "B", "A", "S", "SS"]},
     "stats": {
       "type": "object",
@@ -204,9 +205,24 @@
           "avoid": {"$ref": "#/definitions/percent"},
           "def": {"$ref": "#/definitions/percent"},
           "res": {"$ref": "#/definitions/percent"},
-          "heal": {"$ref": "#/definitions/percent"}
+          "heal": {"$ref": "#/definitions/percent"},
+          "costs": {
+            "description": "What a unit pays to enter, by the kind of its class. 0: it cannot enter.",
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "foot": {"$ref": "#/definitions/cost"},
+              "armor": {"$ref": "#/definitions/cost"},
+              "mage": {"$ref": "#/definitions/cost"},
+              "rider": {"$ref": "#/definitions/cost"},
+              "flier": {"$ref": "#/definitions/cost"},
+              "thief": {"$ref": "#/definitions/cost"},
+              "brigand": {"$ref": "#/definitions/cost"}
+            }
+          }
         },
-        "dependencies": {"avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"]}
+        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"]}
       }
     }
   }

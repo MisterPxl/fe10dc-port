@@ -239,13 +239,15 @@ void Studio::class_values(Class& role) {
 }
 
 void Studio::terrain_values(Terrain& t) {
-    if (t.radiant.empty() && t.own.empty()) return; // the tile stays as the scene has it
+    if (t.radiant.empty() && !t.changed()) return; // the tile stays as the scene has it
     if (t.radiant.empty()) wrap("Choose an RD terrain: these numbers change it.",gold);
     auto copied = catalog.terrain.find(t.radiant);
-    value_grid("BONUSES",t.own,{std::begin(terrain_numbers),std::end(terrain_numbers)},
-               copied == catalog.terrain.end() ? std::map<string,int>{} : copied->second,100);
+    const auto preset = copied == catalog.terrain.end() ? std::map<string,int>{} : copied->second;
+    value_grid("BONUSES",t.own,{std::begin(terrain_numbers),std::end(terrain_numbers)},preset,100);
     wrap("Avoid, defense and resistance of a unit that stands here, and the HP it gets back at the start of its turn, "
          "in percent. Units that fly keep the bonuses of the preset.",faint);
+    value_grid("COSTS OF MOVEMENT",t.costs,{std::begin(terrain_walkers),std::end(terrain_walkers)},preset,20);
+    wrap("What a unit pays to enter, by the kind of its class. 0: it cannot enter. The look stays that of the preset.",faint);
 }
 
 void Studio::item_values(Item& item) {

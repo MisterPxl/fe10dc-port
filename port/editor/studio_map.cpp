@@ -392,6 +392,11 @@ bool Studio::canvas(float height) {
         flag(center(tile)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),cell*(occupied ? .38f : .63f));
         corners(point(tile),cell,gold);
     }
+    if (const int unit = occupant(c,selected); unit >= 0 && c.units[unit].to) {
+        const auto from = point(*c.units[unit].to);
+        d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x2f7d5b,90));
+        corners(from,cell,mint);
+    }
     for (auto& place : c.places) {
         const auto from = point(place.position);
         d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x5aa9ff,70));

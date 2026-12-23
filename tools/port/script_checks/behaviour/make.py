@@ -19,10 +19,11 @@ def save(name, value):
         json.dump(value, f)
 
 
-# Who acts, its ai, tiles to the target. A Bandit walks 4 tiles and strikes 1 further.
+# Who acts, its ai (and the column it walks to), tiles to the target, the column of an idle unit that stands in the way. A Bandit walks 4 tiles and strikes 1 further.
 LANES = [('enemy', 'hold', 1), ('enemy', 'idle', 1), ('enemy', 'wait', 4), ('enemy', 'hold', 4), ('enemy', 'idle', 4),
          ('enemy', 'wait', 6), ('enemy', 'near', 6), ('enemy', 'near', 9), ('enemy', 'near', 10), ('enemy', 'advance', 15),
-         ('enemy', None, 15), ('ally', 'wait', 4), ('ally', 'hold', 4)]
+         ('enemy', None, 15), ('ally', 'wait', 4), ('ally', 'hold', 4), ('enemy', 'walk 9', 4), ('enemy', 'walk 6', 10),
+         ('enemy', 'walk 6', 15), ('enemy', 'walk 13', 9), ('ally', 'walk 9', 15), ('enemy', 'walk 6', 14, 6)]
 WIDTH = 16
 db = load('database.json')
 marks = ['mark%d' % i for i, lane in enumerate(LANES) if lane[0] == 'enemy']
@@ -31,7 +32,7 @@ db['characters'] = (
     [{'id': who, 'name': who.capitalize(), 'class': 'warden', 'hp': 30, 'base': 'PID_GOON'} for who in ('foe', 'friend', 'still')])
 db['terrain'].append({'id': 'lake', 'name': 'Lake', 'radiant': 'deep'})
 units, rows = [], []
-for i, (who, ai, far) in enumerate(LANES):
+for i, (who, ai, far, *stone) in enumerate(LANES):
     rows += [['bank'] * WIDTH, ['lake'] * WIDTH]
     y = 2*i
     target = {'id': 'target%d' % i, 'x': 0, 'y': y, 'items': []}
@@ -42,7 +43,11 @@ for i, (who, ai, far) in enumerate(LANES):
     actor = {'id': 'actor%d' % i, 'x': far, 'y': y, 'side': who,
              'character': {'enemy': 'foe', 'ally': 'friend'}[who], 'items': ['hatchet']}
     if ai:
-        actor['ai'] = ai
+        actor['ai'] = ai.split()[0]
+    if ai and ' ' in ai:
+        actor['to'] = {'x': int(ai.split()[1]), 'y': y}
+    for x in stone:
+        units.append({'id': 'stone%d' % i, 'x': x, 'y': y, 'side': 'enemy', 'character': 'still', 'ai': 'idle', 'items': []})
     units += [target, actor]
 save('database.json', db)
 campaign = load('campaign.json')

@@ -267,6 +267,7 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, bool elsewhere) {
         mark(place.position,blue,rgb(0x5aa9ff,60));
         if (place.kind == "visit" && occupant(c,place.position) < 0 && quad(place.position,at)) icon(Icon::Bubble,(at[0]+at[3])*.5f,IM_COL32_WHITE);
     }
+    if (const int unit = occupant(c,selected); unit >= 0 && c.units[unit].to) mark(*c.units[unit].to,mint,rgb(0x2f7d5b,90));
     if (tool == Tool::Select) mark(selected,IM_COL32_WHITE,0,2);
     if (tool == Tool::Scenery) {
         const int index = prop_at(c,selected);

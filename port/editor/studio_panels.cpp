@@ -13,7 +13,7 @@ const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout a
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
                                               {"rout","Rout all enemies"},{"boss","Defeat a boss"},{"survive","Survive"}};
 const std::vector<Record> behaviours = {{"advance","Goes for the nearest"},{"near","Goes for those nearby"},{"wait","Waits for a target"},
-                                        {"hold","Never moves"},{"idle","Does nothing"}};
+                                        {"hold","Never moves"},{"idle","Does nothing"},{"walk","Goes to a tile"}};
 const std::vector<Record> deployments = {{"join","Joins the army here"},{"forced","Must stand here"},{"free","Free place"}};
 
 bool enlisted(const Project& p, const string& who) { return std::find(p.army.begin(),p.army.end(),who) != p.army.end(); }
@@ -318,10 +318,18 @@ void Studio::behaviour(Unit& unit) {
     if (combo("behaviour",now,behaviours)) {
         doc.before_change();
         unit.ai = now == behaviours.front().id ? string{} : now;
+        unit.to.reset();
+        if (now == "walk") unit.to = unit.position;
+    }
+    if (unit.to) {
+        const auto& map = doc.current().map;
+        number("Goes to X",unit.to->x,0,int(map.front().size())-1);
+        number("Goes to Y",unit.to->y,0,int(map.size())-1);
     }
     wrap(now == "advance" ? "Attacks who it can reach, or else walks to the nearest opponent." :
          now == "near" ? "Stays until an opponent is two turns away, then goes for it." :
          now == "wait" ? "Stays until it can reach an opponent in one turn, then attacks." :
+         now == "walk" ? "Attacks who it can reach, or else walks to that tile and stays there. The picture and the map mark it." :
          now == "hold" ? "Attacks from its tile only." : "Only strikes back.",faint);
 }
 
