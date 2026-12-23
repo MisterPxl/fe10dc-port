@@ -1,5 +1,6 @@
 #include "game/rI_801DD7D4/fn_thp.h"
 #if TARGET_PC
+#include "fe10/hdmovie.h"
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 #pragma auto_inline off
@@ -116,6 +117,16 @@ void* y, void* u, void* v, s16 x0, s16 y0, s16 z0, const C4* c, s16 w, s16 h, s1
     int wr; int h2; int w2; u8 same = 0;
     if (w == tw && h == th) same = 1;
     wr = same == 0;
+#if TARGET_PC   /* host: the picture of a replacement movie, any size (the quad stays the same) */
+    {
+        int hw, hh;
+        const int frame = (u32)(lbl_80420420.fc[3] + lbl_80420420.c0) % lbl_80420420.a50;
+        fe10_movie_subtitle_picture(frame);
+        if (fe10_hdmovie_planes(frame, &y, &u, &v, &hw, &hh)) {
+            w = hw; h = hh; wr = 1;
+        }
+    }
+#endif
     fn_80305A40(ty, y, w, h, 1, 0, 0, 0);
     fn_80305C94(ty, wr, wr, 0, 0, 0, 0.0f, 0.0f, 0.0f);
     fn_80022254(ty, 0);

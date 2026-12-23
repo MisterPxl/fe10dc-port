@@ -1,5 +1,8 @@
 /* fn_801B6738: unit list: draw each visible row's 3D unit model (tilted, scaled, greyed by the sort column state). */
 #include "game/rF_8017F400/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma use_lmw_stmw off
 extern "C" {
 typedef struct Vec3 { f32 x, y, z; } Vec3;
@@ -122,7 +125,11 @@ void fn_801B6738(LView* p) {
             fn_80312378(&t, &s, h + 0x10);
             fn_80008F20(h, 0xFF);
             fn_80008F64(h, 0xFF);
+#if TARGET_PC
+            fe10_calm_step(h);   /* units standing in the unit list */
+#else
             fn_800081D4(h);
+#endif
             fn_80007C58(h);
             fn_800F629C(u, h);
             fn_8007E154();

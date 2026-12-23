@@ -38,8 +38,14 @@ struct PairEnt {
 };
 #endif
 
+#if TARGET_PC
+/* lbl_803EC418 is a runtime array with native 32-bit slots (fn_80112F64.cpp), not file data */
+struct PairEntR { FE10_P32(void) a; FE10_P32(void) b; u8 c; u8 d; };
+#else
+#define PairEntR PairEnt
+#endif
 extern PairEnt* lbl_804CB7E4;
-extern PairEnt lbl_803EC418[];
+extern PairEntR lbl_803EC418[];
 extern int lbl_804CB800;
 
 #if TARGET_PC
@@ -63,7 +69,7 @@ void fn_80112C84(void) {
 }
 
 void fn_801131D8(void* w) {
-    PairEnt* e;
+    PairEntR* e;
     int i;
     fn_8008A5E4(w, lbl_804CB800);
     e = lbl_803EC418;
@@ -81,7 +87,7 @@ static inline void* PairMap(void* map, int id) {
 }
 
 void fn_80113274(void* r) {
-    PairEnt* e;
+    PairEntR* e;
     void* map = lbl_804CBFC8;
     int i;
     lbl_804CB800 = fn_8008A1DC(r);

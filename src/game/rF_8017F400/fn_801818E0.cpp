@@ -1,5 +1,8 @@
 /* fn_801818E0: world map per-frame update. */
 #include "game/rF_8017F400/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 extern "C" {
 typedef s64 OSTime;
 typedef struct Gfx { u8 pad[8]; u16 x8; u8 pada[0x10-0xa]; u8 x10; u8 pad11[0x64-0x11]; u8 x64, x65, x66, x67; u8 x68[1]; } Gfx;
@@ -71,7 +74,11 @@ void fn_801818E0(GMap* m) {
     Spr* o;
 /*E*/
     f32 mtx[3][4];
+#if TARGET_PC
+    m->x240 = (fe10_calm_time() / (OS_BUS_CLOCK / 4 / 1000)) % 3000;
+#else
     m->x240 = (OSGetTime() / (OS_BUS_CLOCK / 4 / 1000)) % 3000;
+#endif
     if (m->x252) {
         m->x252--;
         m->x10 = fn_8017F68C(m->x2c, m->x258, m->x25c, m->x254 - m->x252, m->x254);

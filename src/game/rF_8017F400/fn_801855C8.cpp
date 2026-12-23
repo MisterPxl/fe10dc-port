@@ -1,4 +1,7 @@
 #include "game/rF_8017F400/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 
 #pragma auto_inline off
 
@@ -163,7 +166,11 @@ typedef struct Struct8018574C {
 /* draw scrolling full-screen background (608x480) */
 void fn_8018574C(Struct8018574C* p)
 {
+#if TARGET_PC
+    p->scroll = fe10_calm_frames() & 0x3FF;
+#else
     p->scroll = fn_8017FA1C() & 0x3FF;
+#endif
     fn_8007E154();
     fn_8007E4E4(0.0f, 0.0f, 900.0f, 1.0f);
     fn_8007E374(p->tex, 0, 0);

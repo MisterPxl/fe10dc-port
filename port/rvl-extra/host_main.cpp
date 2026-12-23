@@ -23,12 +23,17 @@
  * return 0). Diagnostics: FE10_SKIP_INIT=1 skips __init_cpp, FE10_TRACE_INIT=1 prints
  * each clang initialiser.
  */
+#if defined(_WIN32)
+#include <io.h>
+#endif
+#include <stdio.h>
 #include <filesystem>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "fe10/host.h"
+#include "crashissue.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -42,6 +47,14 @@
 /* standalone Radiant Dawn.app (docs/port/MAC_APP.md, tools/macos/make_app.sh) */
 #include <limits.h>
 #include <mach-o/dyld.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <string>
+#endif
+
+#if defined(__linux__)
+#include <sys/personality.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <string>
@@ -64,6 +77,11 @@ extern void (*const fe10_init_start[1])(void);
 extern void (*const fe10_init_end[1])(void);
 __attribute__((used, section(".fe10$a"))) void (*const fe10_init_start[1])(void) = { nullptr };
 __attribute__((used, section(".fe10$z"))) void (*const fe10_init_end[1])(void) = { nullptr };
+#elif defined(__linux__)
+/* ELF: host_link.py renames .init_array to fe10_initfn; the linker defines its bounds
+   (weak: a build without game initialisers has no such section) */
+extern void (*const fe10_init_start[])(void) __asm("__start_fe10_initfn") __attribute__((weak));
+extern void (*const fe10_init_end[])(void) __asm("__stop_fe10_initfn") __attribute__((weak));
 #else
 extern void (*const fe10_init_start[])(void) __asm("section$start$__DATA$__fe10_initfn");
 extern void (*const fe10_init_end[])(void) __asm("section$end$__DATA$__fe10_initfn");
@@ -72,6 +90,9 @@ extern const char* const fe10_ctor_names[];
 int fe10_game_main(void);
 extern "C" int fe10_crash_dialog_main(int argc, char** argv);   /* crashreport.cpp: the crash alert process */
 extern "C" int fe10_texpack_main(int argc, char** argv);        /* texpack.cpp: install an HD texture pack */
+#ifdef _WIN32
+extern "C" void fe10_win_hold(void);                            /* os_min.cpp */
+#endif
 void fe10_os_run_main(int (*fn)(void));
 void fe10_dvd_set_root(const char* files);
 }
@@ -122,6 +143,20 @@ static int boot(void) {
     exit(r);
 }
 
+extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir);
+static int gArgc;
+static char** gArgv;
+#ifdef FE10_AURORA
+const char* fe10_setup_run(int argc, char** argv, const char* userDir, const char* exeDir);   /* setupui.cpp */
+#endif
+/* the setup pages in the app's window (setupui.cpp) where the build has graphics */
+static const char* gameSetup(const char* user, const char* exeDir) {
+#ifdef FE10_AURORA
+    return fe10_setup_run(gArgc, gArgv, user, exeDir);
+#else
+    return fe10_game_setup(user, exeDir);
+#endif
+}
 #if defined(__APPLE__) && !defined(FE10_IOS)
 /* Radiant Dawn.app (docs/port/MAC_APP.md, tools/macos/make_app.sh): the executable is
    <app>/Contents/MacOS/fe10_host. The app holds no game data: on the first start
@@ -161,30 +196,58 @@ static const char* appBundleSetup(void) {
     /* mods: <user dir>/mods (tools/macos/make_mods.sh); a bundle with its own mods wins */
     if (!getenv("FE10_MODS_DIR") && isDir(res + "/mods")) setenv("FE10_MODS_DIR", (res + "/mods").c_str(), 1);
     if (isDir(res + "/game/files") && !getenv("FE10_DISC")) files = res + "/game/files";
-    else files = fe10_game_setup(user.c_str(), macos.c_str());
+    else files = gameSetup(user.c_str(), macos.c_str());
     chdir(user.c_str());   /* anything relative lands in the user folder, never the bundle */
     return files.c_str();
 }
 #endif
 
 #ifdef _WIN32
+/* The user folder: %APPDATA%\Radiant Dawn. Portable mode (as the Linux package and the Path of
+   Radiance port): a folder "Radiant Dawn Data" next to fe10_host.exe (the release zip has one)
+   holds settings, mods and the game files instead, when the program can write there (else the
+   user folder is used, e.g. under Program Files). The saves (nand\, save_backups beside it, the
+   PoR save store) always stay in the user folder: they never travel with, or get lost with, the
+   program folder. */
+static bool winWritable(const std::string& dir) {
+    std::string t = dir + "\\.fe10-write-test";
+    HANDLE h = CreateFileA(t.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(h);
+    return true;
+}
 static void winDefaultDirs(void) {
+    const char* ad = getenv("APPDATA");
+    const std::string home = std::string((ad && *ad) ? ad : ".") + "\\Radiant Dawn";
+    bool portable = false;
+    std::error_code ec;
     if (!getenv("FE10_USER_DIR")) {
-        const char* ad = getenv("APPDATA");
-        std::string base = (ad && *ad) ? std::string(ad) : ".";
-        std::string user = base + "\\Radiant Dawn";
-        std::error_code ec;
-        std::filesystem::create_directories(user, ec);
-        _putenv_s("FE10_USER_DIR", user.c_str());
+        char raw[MAX_PATH];
+        DWORD n = GetModuleFileNameA(nullptr, raw, sizeof raw);
+        if (n > 0 && n < sizeof raw) {
+            std::string exe(raw, n);
+            std::string port = exe.substr(0, exe.find_last_of("\\/")) + "\\Radiant Dawn Data";
+            if (std::filesystem::is_directory(port, ec)) {
+                if (winWritable(port)) {
+                    _putenv_s("FE10_USER_DIR", port.c_str());
+                    portable = true;
+                    fprintf(stderr, "fe10: portable mode: %s (saves stay in %s\\nand)\n", port.c_str(), home.c_str());
+                } else {
+                    fprintf(stderr, "fe10: %s is not writable: using %s\n", port.c_str(), home.c_str());
+                }
+            }
+        }
+    }
+    if (!getenv("FE10_USER_DIR")) {
+        std::filesystem::create_directories(home, ec);
+        _putenv_s("FE10_USER_DIR", home.c_str());
     }
     if (!getenv("FE10_NAND_DIR")) {
         const char* u = getenv("FE10_USER_DIR");
-        if (u && *u) {
-            std::string nand = std::string(u) + "\\nand";
-            std::error_code ec;
-            std::filesystem::create_directories(nand, ec);
-            _putenv_s("FE10_NAND_DIR", nand.c_str());
-        }
+        std::string nand = portable ? home + "\\nand" : std::string(u && *u ? u : ".") + "\\nand";
+        std::filesystem::create_directories(nand, ec);
+        _putenv_s("FE10_NAND_DIR", nand.c_str());
     }
 }
 
@@ -205,14 +268,161 @@ static const char* winGameSetup(void) {
     size_t slash = exeDir.find_last_of("\\/");
     exeDir = slash == std::string::npos ? std::string(".") : exeDir.substr(0, slash);
     std::string user = getenv("FE10_USER_DIR") ? getenv("FE10_USER_DIR") : ".";
-    files = fe10_game_setup(user.c_str(), exeDir.c_str());
+    files = gameSetup(user.c_str(), exeDir.c_str());
     SetCurrentDirectoryA(user.c_str());
     return files.c_str();
 }
 #endif
 
+#if defined(__linux__)
+/* Linux (docs/port/LINUX.md): the user folder follows the XDG base directory spec,
+   $XDG_DATA_HOME/Radiant Dawn (default ~/.local/share/Radiant Dawn); FE10_USER_DIR wins. */
+static void mkdirs(const std::string& p) {
+    std::error_code ec;
+    std::filesystem::create_directories(p, ec);
+}
+static void linuxDefaultDirs(void) {
+    /* the user folder: $XDG_DATA_HOME/Radiant Dawn (default ~/.local/share/Radiant Dawn) */
+    std::string base;
+    const char* x = getenv("XDG_DATA_HOME");
+    if (x && *x == '/') base = x;
+    else base = std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share";
+    const std::string home = base + "/Radiant Dawn";
+    bool portable = false;
+    if (!getenv("FE10_USER_DIR")) {
+        /* portable mode: a folder "Radiant Dawn Data" next to the AppImage (or next to fe10_host)
+           holds settings, mods and the game files instead of the user folder. The saves stay in
+           the user folder (below), so they never travel with (or get lost with) the program. */
+        std::string beside;
+        if (const char* ai = getenv("APPIMAGE"); ai && *ai) beside = ai;
+        else {
+            char raw[PATH_MAX];
+            ssize_t n = readlink("/proc/self/exe", raw, sizeof raw - 1);
+            if (n > 0) beside.assign(raw, (size_t)n);
+        }
+        size_t sl = beside.rfind('/');
+        if (sl != std::string::npos) {
+            std::string port = beside.substr(0, sl) + "/Radiant Dawn Data";
+            struct stat st;
+            if (stat(port.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+                if (access(port.c_str(), W_OK | X_OK) == 0) {
+                    setenv("FE10_USER_DIR", port.c_str(), 1);
+                    portable = true;
+                    fprintf(stderr, "fe10: portable mode: %s (saves stay in %s/nand)\n", port.c_str(), home.c_str());
+                } else {   /* e.g. next to an AppImage on a read-only medium: the user folder */
+                    fprintf(stderr, "fe10: %s is not writable: using %s\n", port.c_str(), home.c_str());
+                }
+            }
+        }
+    }
+    if (!getenv("FE10_USER_DIR")) {
+        mkdirs(home);
+        setenv("FE10_USER_DIR", home.c_str(), 1);
+    }
+    if (!getenv("FE10_NAND_DIR")) {
+        /* saves (and save_backups beside nand/): always the user folder, also in portable mode */
+        const char* u = getenv("FE10_USER_DIR");
+        std::string nand = portable ? home + "/nand" : std::string(u ? u : ".") + "/nand";
+        mkdirs(nand);
+        setenv("FE10_NAND_DIR", nand.c_str(), 1);
+    }
+}
+/* Mods that come with the program (AppImage: $APPDIR/usr/share/radiant-dawn/mods, set in
+   FE10_BUNDLED_MODS by the AppRun script): each one is linked into <user>/mods under its own name.
+   A real folder of the same name in <user>/mods (copied there by the player) wins; links left from
+   an earlier start (the AppImage mount point changes every start) are pointed at the current copy. */
+static void linuxBundledMods(void) {
+    const char* b = getenv("FE10_BUNDLED_MODS");
+    const char* u = getenv("FE10_USER_DIR");
+    if (!b || !*b || !u || !*u) return;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory(b, ec)) return;
+    fs::path mods = getenv("FE10_MODS_DIR") && *getenv("FE10_MODS_DIR") ? fs::path(getenv("FE10_MODS_DIR")) : fs::path(u) / "mods";
+    fs::create_directories(mods, ec);
+    for (const auto& e : fs::directory_iterator(b, ec)) {
+        if (!e.is_directory(ec)) continue;
+        fs::path dst = mods / e.path().filename();
+        if (fs::is_symlink(fs::symlink_status(dst, ec))) {
+            if (fs::read_symlink(dst, ec) == e.path()) continue;
+            fs::remove(dst, ec);
+        } else if (fs::exists(fs::symlink_status(dst, ec))) {
+            continue;   /* the player's own copy */
+        }
+        fs::create_directory_symlink(e.path(), dst, ec);
+        if (ec) fprintf(stderr, "fe10: bundled mod %s: %s\n", e.path().filename().c_str(), ec.message().c_str());
+    }
+}
+/* as winGameSetup: no command line and no orig/RFEE01/files in the working folder (a run
+   from the desktop starter): gamesetup.cpp finds or asks for the player's own disc */
+extern "C" const char* fe10_game_setup(const char* userDir, const char* exeDir);
+static const char* linuxGameSetup(void) {
+    const char* disc = getenv("FE10_DISC");
+    std::error_code ec;
+    if ((!disc || !*disc) && std::filesystem::is_directory("orig/RFEE01/files", ec)) return nullptr;
+    static std::string files;
+    char raw[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", raw, sizeof raw - 1);
+    std::string exeDir = n > 0 ? std::string(raw, (size_t)n) : std::string("./fe10_host");
+    size_t slash = exeDir.rfind('/');
+    exeDir = slash == std::string::npos ? std::string(".") : exeDir.substr(0, slash);
+    std::string user = getenv("FE10_USER_DIR") ? getenv("FE10_USER_DIR") : ".";
+    files = gameSetup(user.c_str(), exeDir.c_str());
+    if (chdir(user.c_str()) != 0) perror("chdir");
+    return files.c_str();
+}
+#endif
+
+#if defined(_WIN32)
+/* The game is a GUI program (no console window). Started without redirected output it has no
+   standard streams: stderr has no descriptor and the log tee (crashreport.cpp, last_run.log) would
+   stay empty. Open NUL as 0, 1 and 2. Redirected output (scripts, tests) stays as it is. */
+static void openStdStreams() {
+    FILE* const f[3] = {stdin, stdout, stderr};
+    if (_fileno(f[2]) >= 0) return;
+    for (int i = 0; i < 3; i++)
+        if (_fileno(f[i]) < 0) _close(i);
+    for (int i = 0; i < 3; i++)
+        if (_fileno(f[i]) < 0) (void)freopen("NUL", i ? "w" : "r", f[i]);
+}
+#endif
 int main(int argc, char** argv) {
+#if defined(_WIN32)
+    openStdStreams();
+#endif
+    gArgc = argc, gArgv = argv;
+#if defined(__linux__)
+    /* The game window needs fixed low addresses (0x10000000.., 0x50000000.., 0x80000000..). With
+       address randomisation the kernel puts the brk heap anywhere up to 1 GB after the executable
+       (linked at 0x40000000), sometimes on those regions. Run once more without randomisation, as
+       Windows does with its fixed image base. FE10_ASLR=1 keeps it on (tests). */
+    if (!getenv("FE10_ASLR")) {
+        int pers = personality(0xffffffff);
+        if (pers != -1 && !(pers & ADDR_NO_RANDOMIZE) && personality((unsigned long)pers | ADDR_NO_RANDOMIZE) != -1) {
+            char self[PATH_MAX];   /* the real path, not /proc/self/exe: the process keeps its name (ps, window class) */
+            ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+            if (n > 0) self[n] = 0;
+            execv(n > 0 ? self : "/proc/self/exe", argv);
+            perror("fe10: re-exec without address randomisation");
+        }
+    }
+#endif
+#if defined(__linux__)
+    /* AppImage (tools/linux/AppRun): LD_LIBRARY_PATH points at the bundled libraries. This process
+       has loaded them by now; the programs it starts (xdg-open, dtk, the message box helper SDL may
+       start) must get the system's own: zenity crashed on the bundled libpng (png_get_cICP), so
+       "Choose Disc Image" opened nothing (2026-12-19) */
+    if (const char* orig = getenv("FE10_ORIG_LD_LIBRARY_PATH")) {
+        if (*orig) setenv("LD_LIBRARY_PATH", orig, 1);
+        else unsetenv("LD_LIBRARY_PATH");
+        unsetenv("FE10_ORIG_LD_LIBRARY_PATH");
+    }
+#endif
     if (argc > 1 && !strcmp(argv[1], "--fe10-crash-dialog")) return fe10_crash_dialog_main(argc, argv);
+    if (argc > 2 && !strcmp(argv[1], "--fe10-crash-issue")) {   /* tests: the address behind "Report on GitHub" */
+        puts(fe10_crash_issue_url(argv[2]).c_str());
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "--fe10-install-texpack")) {   /* texpack.cpp: copy an HD pack into mods/ */
 #if defined(__APPLE__) && !defined(FE10_IOS)
         char raw[PATH_MAX];
@@ -222,11 +432,17 @@ int main(int argc, char** argv) {
                                      "/Library/Application Support/Radiant Dawn").c_str(), 1);
 #elif defined(_WIN32)
         winDefaultDirs();
+#elif defined(__linux__)
+        linuxDefaultDirs();
 #endif
         return fe10_texpack_main(argc, argv);
     }
 #ifdef _WIN32
+    fe10_win_hold();   /* os_min.cpp: keep the game window's regions free during the setup pages */
     winDefaultDirs();
+#elif defined(__linux__)
+    linuxDefaultDirs();
+    linuxBundledMods();
 #endif
     const char* files = argc > 1 ? argv[1] : "orig/RFEE01/files";
 #if defined(__APPLE__) && !defined(FE10_IOS)
@@ -237,6 +453,10 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     if (argc <= 1) {
         if (const char* f = winGameSetup()) files = f;
+    }
+#elif defined(__linux__)
+    if (argc <= 1) {
+        if (const char* f = linuxGameSetup()) files = f;
     }
 #endif
 #if defined(FE10_IOS)
@@ -251,6 +471,7 @@ int main(int argc, char** argv) {
     setvbuf(stderr, NULL, _IONBF, 0);
     fprintf(stderr, "fe10-boot: host init (window, arena, static data, locks)\n");
     fe10_host_init();
+    fe10_data_from_disc(files);   /* the game's data bytes come from the player's main.dol */
     fe10_set_files_root(files);
     fe10_dvd_set_root(files);
     fprintf(stderr, "fe10-boot: window at %#llx, files from %s\n", (unsigned long long)fe10_win, files);

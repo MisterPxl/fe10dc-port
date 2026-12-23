@@ -1,0 +1,94 @@
+diff --git a/lib/gfx/pipeline_cache.cpp b/lib/gfx/pipeline_cache.cpp
+index 46a9903..2566062 100644
+--- a/lib/gfx/pipeline_cache.cpp
++++ b/lib/gfx/pipeline_cache.cpp
+@@ -24,6 +24,7 @@
+ #include <ranges>
+ #include <variant>
+ #include <thread>
++#include <vector>
+ 
+ #include <SDL3/SDL_iostream.h>
+ #include <absl/container/flat_hash_map.h>
+@@ -80,7 +81,7 @@ constexpr size_t BuildPipelinesPerFrame = 5;
+ #else
+ constexpr size_t BuildPipelinesPerFrame = 1;
+ #endif
+-static std::thread g_pipelineThread;
++static std::vector<std::thread> g_pipelineThreads;
+ static std::atomic_bool g_pipelineThreadEnd = false;
+ static std::condition_variable g_pipelineQueueCv;
+ static std::condition_variable g_pipelineReadyCv;
+@@ -960,17 +961,14 @@ static void pipeline_worker() {
+   tracy::SetThreadName("Pipeline compilation thread");
+ #endif
+ 
+-  bool hasMore = false;
+   while (g_hasPipelineThread || g_pipelinesPerFrame < BuildPipelinesPerFrame) {
+     PendingPipeline pending;
+     {
+       std::unique_lock lock{g_pipelineMutex};
+       if (g_hasPipelineThread) {
+-        if (!hasMore) {
+-          g_pipelineQueueCv.wait(lock, [] {
+-            return !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty() || g_pipelineThreadEnd;
+-          });
+-        }
++        g_pipelineQueueCv.wait(lock, [] {
++          return !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty() || g_pipelineThreadEnd;
++        });
+       } else if (g_pipelineQueue.empty() && g_backgroundPipelineQueue.empty()) {
+         return;
+       }
+@@ -987,7 +985,6 @@ static void pipeline_worker() {
+       std::lock_guard lock{g_pipelineMutex};
+       g_pipelines.try_emplace(pending.hash, std::move(result));
+       g_pendingPipelines.erase(pending.hash);
+-      hasMore = !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty();
+     }
+     if (!g_hasPipelineThread) {
+       g_pipelinesPerFrame += std::max(1u, pipelineCount);
+@@ -1146,7 +1143,11 @@ void initialize_pipeline_cache() {
+     g_hasPipelineThread = false;
+   } else {
+     g_hasPipelineThread = true;
+-    g_pipelineThread = std::thread(pipeline_worker);
++    // Several compilers: a new scene needs dozens of pipelines at once, and the frame waits for them (get_pipeline).
++    const unsigned count = std::clamp(std::thread::hardware_concurrency() / 2, 1u, 4u);
++    for (unsigned i = 0; i < count; ++i) {
++      g_pipelineThreads.emplace_back(pipeline_worker);
++    }
+   }
+ 
+   const size_t loadedCount = load_pipeline_cache();
+@@ -1165,7 +1166,10 @@ void shutdown_pipeline_cache() {
+     g_pipelineThreadEnd = true;
+     g_pipelineQueueCv.notify_all();
+     g_pipelineReadyCv.notify_all();
+-    g_pipelineThread.join();
++    for (auto& thread : g_pipelineThreads) {
++      thread.join();
++    }
++    g_pipelineThreads.clear();
+   }
+   g_hasPipelineThread = false;
+ 
+@@ -1201,8 +1205,16 @@ void end_pipeline_frame() {
+ }
+ 
+ bool get_pipeline(PipelineRef ref, CompiledPipeline& pipeline) {
+-  std::lock_guard guard{g_pipelineMutex};
+-  const auto it = g_pipelines.find(ref);
++  std::unique_lock lock{g_pipelineMutex};
++  auto it = g_pipelines.find(ref);
++  if (it == g_pipelines.end() && g_hasPipelineThread && g_pendingPipelines.contains(ref)) {
++    // Still compiling: wait instead of dropping the draw. Dropped draws show as missing or broken geometry for
++    // seconds when a map or battle loads with a cold cache. This runs on the render worker, so the FIFO processor
++    // keeps reading the game's vertex data on time and queues the frame's other pipelines meanwhile.
++    ZoneScopedN("Wait for pipeline");
++    g_pipelineReadyCv.wait(lock, [=] { return !g_pendingPipelines.contains(ref) || g_pipelineThreadEnd; });
++    it = g_pipelines.find(ref);
++  }
+   if (it == g_pipelines.end() || !it->second.main) {
+     return false;
+   }

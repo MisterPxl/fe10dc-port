@@ -17,11 +17,14 @@
    Nothing here runs unless such a fault happens; the only work at start is the log tee
    (interactive runs) that keeps the last log lines for the report.
 
+   The alert's "Report on GitHub" opens a filled-in new issue in the browser (crashissue.cpp).
+
    Interactive = no automation variable set (FE10_BOT, FE10_OFFSCREEN, FE10_FAST, FE10_AUTOPRESS, ...);
    FE10_CRASH_DIALOG=0/1 overrides. Non-interactive runs (bots, tests) keep the old behaviour:
    the log output and exit code are unchanged, only report.txt is written in addition.
    FE10_CRASH_CONTINUE=1 continues a continuable fault without asking (tests). */
 #include "fe10/mods.h"
+#include "crashissue.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -407,7 +410,11 @@ void fe10_crash_fatal(int sig, void* si, void* uc) {
         snprintf(msg, sizeof msg,
                  "The game ran into an error it cannot recover from and has to close:\n%s.\n\n"
                  "A crash report was saved to:\n%s\n\n"
-                 "Open the crash report folder in Explorer?",
+                 "Report this crash on GitHub?\n\n"
+                 "Yes: opens your browser with a filled-in report, without file paths or saves. You can read and "
+                 "change it there; nothing is sent until you submit it (needs a GitHub account).\n"
+                 "No: opens the crash report folder.\n"
+                 "Cancel: closes this window.",
                  what, dir[0] ? dir : "(could not be written)");
         if (!spawnDialog("Radiant Dawn has crashed", msg, dir)) fprintf(stderr, "fe10: crash alert not shown (error %lu)\n", GetLastError());
     }
@@ -422,24 +429,25 @@ const char* fe10_crash_last_report(void) { return gLastReport; }
 int fe10_crash_dialog_main(int argc, char** argv) {
     if (argc < 6) return 2;
     bool fatal = !strcmp(argv[2], "fatal");
-    /* FE10_CRASH_DIALOG_TIMEOUT=N (tests): the alert closes after N s, as if No was pressed */
+    /* FE10_CRASH_DIALOG_TIMEOUT=N (tests): the alert closes after N s, as if Cancel was pressed */
     if (const char* t = getenv("FE10_CRASH_DIALOG_TIMEOUT"); t && atof(t) > 0)
         CloseHandle(CreateThread(nullptr, 0, [](LPVOID ms) -> DWORD {
             Sleep((DWORD)(uintptr_t)ms);
             ExitProcess(0);
         }, (LPVOID)(uintptr_t)(atof(t) * 1000), 0, nullptr));
-    int r = MessageBoxA(nullptr, argv[4], argv[3], (fatal ? MB_YESNO : MB_OKCANCEL) | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    int r = MessageBoxA(nullptr, argv[4], argv[3], (fatal ? MB_YESNOCANCEL : MB_OKCANCEL) | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
     bool first = (r == IDYES || r == IDOK);
     if (!fatal) {
         printf("%s", first ? "Continue" : "Quit");
         fflush(stdout);
     }
-    if (fatal && first && argv[5][0]) {
+    std::string open = !fatal ? "" : r == IDYES ? fe10_crash_issue_url(argv[5]) : r == IDNO ? argv[5] : "";
+    if (!open.empty()) {
         HMODULE sh = LoadLibraryA("shell32.dll");
         if (sh) {
             using ShellExecFn = HINSTANCE(WINAPI*)(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
             auto pExec = (ShellExecFn)GetProcAddress(sh, "ShellExecuteA");
-            if (pExec) pExec(nullptr, "open", argv[5], nullptr, nullptr, SW_SHOWNORMAL);
+            if (pExec) pExec(nullptr, "open", open.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
     }
     return 0;
@@ -466,11 +474,31 @@ int fe10_crash_dialog_main(int argc, char** argv) {
 #include <unistd.h>
 #include <dlfcn.h>
 #include <execinfo.h>
+#ifdef __APPLE__
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <TargetConditionals.h>
 #if TARGET_OS_OSX
 #include <CoreFoundation/CoreFoundation.h>
+#endif
+#define FE10_CR_DIALOG TARGET_OS_OSX
+/* arm64 thread state of a signal's ucontext */
+#define UC_PC(uc) ((uc)->uc_mcontext->__ss.__pc)
+#define UC_LR(uc) ((uc)->uc_mcontext->__ss.__lr)
+#define UC_FP(uc) ((uc)->uc_mcontext->__ss.__fp)
+#define UC_SP(uc) ((uc)->uc_mcontext->__ss.__sp)
+#else
+/* Linux x86-64 (docs/port/LINUX.md): no link register; the return address of a call through a
+   bad pointer is on top of the stack. Alerts: SDL message box in a child process. */
+#include <sys/uio.h>
+#include <SDL3/SDL_messagebox.h>
+#include <Zydis/Zydis.h>
+#define FE10_CR_DIALOG 1
+#define UC_PC(uc) ((uc)->uc_mcontext.gregs[REG_RIP])
+#define UC_FP(uc) ((uc)->uc_mcontext.gregs[REG_RBP])
+#define UC_SP(uc) ((uc)->uc_mcontext.gregs[REG_RSP])
+namespace { uintptr_t ucRetAddr(ucontext_t* uc); }
+#define UC_LR(uc) (ucRetAddr(uc))
 #endif
 
 extern "C" {
@@ -510,7 +538,7 @@ char gLastReport[1200];
 int gReports;
 bool gQuit;   /* the player already chose Quit in the continue alert */
 
-std::atomic<pthread_t> gOwner{nullptr};
+std::atomic<pthread_t> gOwner{pthread_t()};   /* pthread_t(): nobody (a pointer on macOS, an integer on Linux) */
 __thread int tDepth;
 
 void wr(int fd, const char* s, size_t n) {
@@ -539,7 +567,11 @@ void pump(const char* b, size_t n) {
     if (gLogFd >= 0 && gLogBytes.fetch_add(n) < (64u << 20)) wr(gLogFd, b, n);
 }
 void* teeMain(void*) {
+#ifdef __APPLE__
     pthread_setname_np("fe10 log");
+#else
+    pthread_setname_np(pthread_self(), "fe10 log");
+#endif
     char b[4096];
     for (;;) {
         ssize_t n = read(gPipeR, b, sizeof b);
@@ -582,10 +614,17 @@ void ringTail(int fd, int lines) {
     if (k) wr(fd, b, k);
 }
 
+#ifdef __APPLE__
 bool safeRead(uintptr_t a, void* out, size_t n) {
     vm_size_t got = 0;
     return vm_read_overwrite(mach_task_self(), (vm_address_t)a, n, (vm_address_t)out, &got) == KERN_SUCCESS && got == n;
 }
+#else
+bool safeRead(uintptr_t a, void* out, size_t n) {
+    struct iovec l = {out, n}, r = {(void*)a, n};
+    return process_vm_readv(getpid(), &l, 1, &r, 1, 0) == (ssize_t)n;
+}
+#endif
 bool inMain(uintptr_t pc) {
     Dl_info di;
     return pc && dladdr((void*)pc, &di) && di.dli_fbase == gMainHdr;
@@ -605,10 +644,10 @@ void sym(char* b, size_t n, uintptr_t pc) {
 /* the code site of a fault: pc, or for a call through a bad pointer the caller (lr) */
 void siteName(char* b, size_t n, uintptr_t fault, ucontext_t* uc) {
     if (!uc) { snprintf(b, n, "?"); return; }
-    uintptr_t pc = (uintptr_t)uc->uc_mcontext->__ss.__pc;
+    uintptr_t pc = (uintptr_t)UC_PC(uc);
     if (fault == pc) {
         char c[256];
-        sym(c, sizeof c, (uintptr_t)uc->uc_mcontext->__ss.__lr);
+        sym(c, sizeof c, (uintptr_t)UC_LR(uc));
         snprintf(b, n, "the call before %s", c);
     } else
         sym(b, n, pc);
@@ -646,6 +685,90 @@ void classify(char* b, size_t n, int sig, uintptr_t a, uintptr_t pc) {
 enum Skip { kNone, kLoad, kStore, kCall };
 /* Decodes the arm64 load/store at pc and skips it: loads give 0, stores are dropped, base
    register write-back is applied. Returns kNone for anything it does not know. */
+#ifdef __linux__
+/* x86-64: Zydis decodes the instruction. A load into a general or XMM register gives 0, a store
+   (memory destination) is dropped; anything else (push/pop, string ops, read-modify-write
+   with flags, ...) is kNone. A call through a bad pointer returns 0 to the call site. */
+uintptr_t ucRetAddr(ucontext_t* uc) {
+    uintptr_t r = 0;
+    safeRead((uintptr_t)uc->uc_mcontext.gregs[REG_RSP], &r, 8);
+    return r;
+}
+greg_t* gregOf(ucontext_t* uc, ZydisRegister reg, unsigned* bits) {
+    static const ZydisRegister base64[16] = {ZYDIS_REGISTER_RAX, ZYDIS_REGISTER_RCX, ZYDIS_REGISTER_RDX, ZYDIS_REGISTER_RBX,
+                                             ZYDIS_REGISTER_RSP, ZYDIS_REGISTER_RBP, ZYDIS_REGISTER_RSI, ZYDIS_REGISTER_RDI,
+                                             ZYDIS_REGISTER_R8, ZYDIS_REGISTER_R9, ZYDIS_REGISTER_R10, ZYDIS_REGISTER_R11,
+                                             ZYDIS_REGISTER_R12, ZYDIS_REGISTER_R13, ZYDIS_REGISTER_R14, ZYDIS_REGISTER_R15};
+    static const int gidx[16] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
+                                 REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
+    ZydisRegister r64 = ZydisRegisterGetLargestEnclosing(ZYDIS_MACHINE_MODE_LONG_64, reg);
+    for (int i = 0; i < 16; i++)
+        if (base64[i] == r64) {
+            *bits = ZydisRegisterGetWidth(ZYDIS_MACHINE_MODE_LONG_64, reg);
+            return &uc->uc_mcontext.gregs[gidx[i]];
+        }
+    return nullptr;
+}
+Skip skipAccess(ucontext_t* uc, uintptr_t fault, bool apply) {
+    uintptr_t pc = (uintptr_t)UC_PC(uc);
+    if (fault == pc || !inMain(pc)) {
+        uintptr_t ret = ucRetAddr(uc);
+        if (fault != pc || !inMain(ret)) return kNone;
+        if (apply) {
+            uc->uc_mcontext.gregs[REG_RAX] = 0;
+            uc->uc_mcontext.gregs[REG_RIP] = (greg_t)ret;
+            uc->uc_mcontext.gregs[REG_RSP] += 8;
+        }
+        return kCall;
+    }
+    static ZydisDecoder dec;
+    static bool inited;
+    if (!inited) {
+        ZydisDecoderInit(&dec, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
+        inited = true;
+    }
+    uint8_t code[15];
+    if (!safeRead(pc, code, sizeof code)) return kNone;
+    ZydisDecodedInstruction in;
+    ZydisDecodedOperand ops[ZYDIS_MAX_OPERAND_COUNT];
+    if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&dec, code, sizeof code, &in, ops))) return kNone;
+    switch (in.mnemonic) {
+    case ZYDIS_MNEMONIC_MOV: case ZYDIS_MNEMONIC_MOVZX: case ZYDIS_MNEMONIC_MOVSX: case ZYDIS_MNEMONIC_MOVSXD:
+    case ZYDIS_MNEMONIC_MOVSS: case ZYDIS_MNEMONIC_MOVSD: case ZYDIS_MNEMONIC_MOVD: case ZYDIS_MNEMONIC_MOVQ:
+    case ZYDIS_MNEMONIC_MOVAPS: case ZYDIS_MNEMONIC_MOVUPS: case ZYDIS_MNEMONIC_MOVAPD: case ZYDIS_MNEMONIC_MOVUPD:
+    case ZYDIS_MNEMONIC_MOVDQA: case ZYDIS_MNEMONIC_MOVDQU: case ZYDIS_MNEMONIC_MOVLPS: case ZYDIS_MNEMONIC_MOVHPS:
+    case ZYDIS_MNEMONIC_CVTSS2SD: case ZYDIS_MNEMONIC_CVTSD2SS:
+        break;
+    default:
+        return kNone;
+    }
+    if (in.operand_count_visible < 2) return kNone;
+    const ZydisDecodedOperand& d = ops[0];
+    bool load;
+    if (d.type == ZYDIS_OPERAND_TYPE_MEMORY) load = false;
+    else if (d.type == ZYDIS_OPERAND_TYPE_REGISTER && ops[1].type == ZYDIS_OPERAND_TYPE_MEMORY) load = true;
+    else return kNone;
+    if (apply && load) {
+        ZydisRegister r = d.reg.value;
+        if (r >= ZYDIS_REGISTER_XMM0 && r <= ZYDIS_REGISTER_XMM15) {
+            if (uc->uc_mcontext.fpregs) memset(&uc->uc_mcontext.fpregs->_xmm[r - ZYDIS_REGISTER_XMM0], 0, 16);
+        } else {
+            unsigned bits = 0;
+            greg_t* g = gregOf(uc, r, &bits);
+            if (!g) return kNone;
+            if (bits >= 32) *g = 0;
+            else if (bits == 16) *g &= ~(greg_t)0xFFFF;
+            else *g &= ~(greg_t)0xFF;
+        }
+    } else if (load) {
+        ZydisRegister r = d.reg.value;
+        unsigned bits = 0;
+        if (!(r >= ZYDIS_REGISTER_XMM0 && r <= ZYDIS_REGISTER_XMM15) && !gregOf(uc, r, &bits)) return kNone;
+    }
+    if (apply) uc->uc_mcontext.gregs[REG_RIP] += in.length;
+    return load ? kLoad : kStore;
+}
+#else
 Skip skipAccess(ucontext_t* uc, uintptr_t fault, bool apply) {
     __darwin_arm_thread_state64& ts = uc->uc_mcontext->__ss;
     uintptr_t pc = (uintptr_t)ts.__pc;
@@ -704,6 +827,7 @@ Skip skipAccess(ucontext_t* uc, uintptr_t fault, bool apply) {
     }
     return load ? kLoad : kStore;
 }
+#endif
 
 /* ---- report ---- */
 int openReport(char* dir, size_t n) {
@@ -721,7 +845,7 @@ int openReport(char* dir, size_t n) {
 }
 void writeReport(int fd, int sig, siginfo_t* si, ucontext_t* uc, const char* what, const char* outcome) {
     uintptr_t a = (uintptr_t)(si ? si->si_addr : 0);
-    uintptr_t pc = uc ? (uintptr_t)uc->uc_mcontext->__ss.__pc : 0;
+    uintptr_t pc = uc ? (uintptr_t)UC_PC(uc) : 0;
     char s[256];
     pf(fd, "Fire Emblem: Radiant Dawn (native port) - crash report\n");
     pf(fd, "=======================================================\n\n");
@@ -731,7 +855,7 @@ void writeReport(int fd, int sig, siginfo_t* si, ucontext_t* uc, const char* wha
     pf(fd, "Signal:        %d (%s), fault address %#lx\n", sig, sigName(sig), (unsigned long)a);
     pf(fd, "Code site:     %s\n", s);
     if (uc) {
-        sym(s, sizeof s, (uintptr_t)uc->uc_mcontext->__ss.__lr);
+        sym(s, sizeof s, (uintptr_t)UC_LR(uc));
         pf(fd, "Return addr:   %s\n", s);
     }
     pf(fd, "Program:       %s\n", gExe);
@@ -751,10 +875,9 @@ void writeReport(int fd, int sig, siginfo_t* si, ucontext_t* uc, const char* wha
 
     pf(fd, "Call chain (frame pointers)\n---------------------------\n");
     if (uc) {
-        const __darwin_arm_thread_state64& ts = uc->uc_mcontext->__ss;
         sym(s, sizeof s, pc);
         pf(fd, "  #0  %s\n", s);
-        uintptr_t lr = (uintptr_t)ts.__lr, fp = (uintptr_t)ts.__fp, sp = (uintptr_t)ts.__sp;
+        uintptr_t lr = (uintptr_t)UC_LR(uc), fp = (uintptr_t)UC_FP(uc), sp = (uintptr_t)UC_SP(uc);
         int k = 1;
         uintptr_t first = 0;
         if (lr) {
@@ -781,11 +904,19 @@ void writeReport(int fd, int sig, siginfo_t* si, ucontext_t* uc, const char* wha
         backtrace_symbols_fd(bt, n, fd);
     }
     if (uc) {
+#ifdef __APPLE__
         const __darwin_arm_thread_state64& ts = uc->uc_mcontext->__ss;
         pf(fd, "\nRegisters\n---------\npc %016llx lr %016llx sp %016llx fp %016llx\n", (unsigned long long)ts.__pc,
            (unsigned long long)ts.__lr, (unsigned long long)ts.__sp, (unsigned long long)ts.__fp);
         for (int i = 0; i < 29; i++)
             pf(fd, "x%-2d %016llx%s", i, (unsigned long long)ts.__x[i], i % 4 == 3 ? "\n" : "  ");
+#else
+        static const char* const nm[] = {"r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "rdi", "rsi", "rbp",
+                                         "rbx", "rdx", "rax", "rcx", "rsp", "rip", "efl"};
+        pf(fd, "\nRegisters\n---------\n");
+        for (int i = 0; i < 18; i++)
+            pf(fd, "%-3s %016llx%s", nm[i], (unsigned long long)uc->uc_mcontext.gregs[i], i % 4 == 3 ? "\n" : "  ");
+#endif
         pf(fd, "\nwindow base %#lx\n", (unsigned long)fe10_win);
         uint32_t in = 0;
         if (pc && safeRead(pc, &in, 4)) pf(fd, "instruction at pc: %08x\n", in);
@@ -816,7 +947,7 @@ const char* kScript =
     "fi\n"
     "exec \"$EXE\" --fe10-crash-dialog \"$2\" \"$3\" \"$4\" \"$1\"\n";
 pid_t spawnDialog(const char* dir, const char* kind, const char* title, const char* msg, int* outFd) {
-#if TARGET_OS_OSX
+#if FE10_CR_DIALOG
     int p[2] = {-1, -1};
     if (outFd && pipe(p) != 0) return -1;
     char envN[1100], envU[1100], envE[1100];
@@ -825,7 +956,20 @@ pid_t spawnDialog(const char* dir, const char* kind, const char* title, const ch
     snprintf(envE, sizeof envE, "EXE=%s", gExe);
     char envT[64];
     snprintf(envT, sizeof envT, "FE10_CRASH_DIALOG_TIMEOUT=%s", getenv("FE10_CRASH_DIALOG_TIMEOUT") ? getenv("FE10_CRASH_DIALOG_TIMEOUT") : "0");
-    const char* env[] = {envN, envU, envE, envT, "PATH=/usr/bin:/bin:/usr/sbin:/sbin", nullptr};
+#ifdef __APPLE__
+    char envH[1100];   /* crashissue.cpp takes the user name out of the text */
+    snprintf(envH, sizeof envH, "HOME=%s", getenv("HOME") ? getenv("HOME") : "");
+    const char* env[] = {envN, envU, envE, envT, envH, "PATH=/usr/bin:/bin:/usr/sbin:/sbin", nullptr};
+#else
+    /* the whole environment: the message box needs the display of the session, and a browser started
+       by xdg-open needs HOME, the session bus, the desktop's variables, ... */
+    const char* env[512] = {envN, envU, envE, envT};
+    int ne = 4;
+    for (char** e = environ; *e && ne < 511; e++)
+        if (strncmp(*e, "NANDDIR=", 8) && strncmp(*e, "USERDIR=", 8) && strncmp(*e, "EXE=", 4) &&
+            strncmp(*e, "FE10_CRASH_DIALOG_TIMEOUT=", 26))
+            env[ne++] = *e;
+#endif
     const char* argv[] = {"sh", "-c", kScript, "sh", dir, kind, title, msg, nullptr};
     pid_t pid = fork();
     if (pid == 0) {
@@ -848,13 +992,13 @@ pid_t spawnDialog(const char* dir, const char* kind, const char* title, const ch
 
 void lock() {
     pthread_t me = pthread_self();
-    pthread_t none = nullptr;
+    pthread_t none = pthread_t();
     while (!gOwner.compare_exchange_weak(none, me)) {
-        none = nullptr;
+        none = pthread_t();
         usleep(20000);
     }
 }
-void unlock() { gOwner.store(nullptr); }
+void unlock() { gOwner.store(pthread_t()); }
 }  // namespace
 
 extern "C" {
@@ -869,16 +1013,23 @@ void fe10_crash_init(void) {
     const char* nd = getenv("FE10_NAND_DIR");
     if (nd && *nd) snprintf(gNand, sizeof gNand, "%s", nd);
     else snprintf(gNand, sizeof gNand, "%s/nand", gUser);
+#ifdef __APPLE__
     uint32_t n = sizeof gExe;
     if (_NSGetExecutablePath(gExe, &n) != 0) gExe[0] = 0;
     gMainHdr = _dyld_get_image_header(0);
+#else
+    ssize_t n = readlink("/proc/self/exe", gExe, sizeof gExe - 1);
+    gExe[n > 0 ? n : 0] = 0;
+    Dl_info di;
+    if (dladdr((void*)&fe10_crash_init, &di)) gMainHdr = di.dli_fbase;
+#endif
     static const char* const autoVars[] = {"FE10_BOT", "FE10_OFFSCREEN", "FE10_FAST", "FE10_HEADLESS", "FE10_AUTOPRESS", "FE10_INPUT_SIM",
                                            "FE10_QUIT_FRAME", "FE10_CLOSE_FRAME", "FE10_VPAD_PRESS", "FE10_MOUSE_SIM", "FE10_TOUCH_SIM",
                                            "FE10_STATEDUMP_AT", "FE10_SHOT", "FE10_SET_AT", "FE10_TEX_FLIP"};
     gInteractive = true;
     for (const char* v : autoVars)
         if (getenv(v)) gInteractive = false;
-#if !TARGET_OS_OSX
+#if !FE10_CR_DIALOG
     gInteractive = false;   /* no alert from a signal handler on iOS */
 #endif
     if (const char* e = getenv("FE10_CRASH_DIALOG")) gInteractive = atoi(e) != 0;
@@ -934,7 +1085,7 @@ int fe10_crash_try_continue(int sig, siginfo_t* si, void* ucv) {
     uintptr_t a = (uintptr_t)(si ? si->si_addr : 0);
     Skip k = skipAccess(uc, a, false);
     if (k == kNone) return 0;
-    uintptr_t pc = (uintptr_t)uc->uc_mcontext->__ss.__pc;
+    uintptr_t pc = (uintptr_t)UC_PC(uc);
     tDepth++;
     lock();
     bool known = false;
@@ -961,6 +1112,7 @@ int fe10_crash_try_continue(int sig, siginfo_t* si, void* ucv) {
                      "The game tried to %s an invalid address (%#lx) in %s.\n\n"
                      "It can try to keep going by skipping this access, but the game may behave strangely or crash later. "
                      "If you continue, make a Battle Save in a NEW slot (keep your good saves).\n\n"
+                     "\"Quit and Report\" opens a filled-in GitHub issue in your browser; nothing is sent until you submit it.\n\n"
                      "Report: %s",
                      verb, (unsigned long)a, s, dir[0] ? dir : "(could not be written)");
             sigset_t all, old;
@@ -1026,7 +1178,7 @@ void fe10_crash_fatal(int sig, siginfo_t* si, void* ucv) {
     lock();
     ucontext_t* uc = (ucontext_t*)ucv;
     uintptr_t a = (uintptr_t)(si ? si->si_addr : 0);
-    uintptr_t pc = uc ? (uintptr_t)uc->uc_mcontext->__ss.__pc : 0;
+    uintptr_t pc = uc ? (uintptr_t)UC_PC(uc) : 0;
     char what[512], cls[300], s[256];
     classify(cls, sizeof cls, sig, a, pc);
     siteName(s, sizeof s, a, uc);
@@ -1044,7 +1196,8 @@ void fe10_crash_fatal(int sig, siginfo_t* si, void* ucv) {
         snprintf(msg, sizeof msg,
                  "The game ran into an error it cannot recover from and has to close:\n%s.\n\n"
                  "A crash report was saved to:\n%s\n\n"
-                 "Please send that folder (report.txt is the important part) so the bug can be fixed. "
+                 "\"Report on GitHub\" opens your browser with a filled-in report, without file paths or saves. You can "
+                 "read and change it there; nothing is sent until you submit it (needs a GitHub account).\n\n"
                  "Progress since your last save is lost.",
                  what, dir[0] ? dir : "(could not be written)");
         spawnDialog(dir, "fatal", "Radiant Dawn has crashed", msg, nullptr);
@@ -1059,24 +1212,60 @@ int fe10_crash_frame_now(void) { return gFrame.load(); }
 const char* fe10_crash_last_report(void) { return gLastReport; }
 
 /* host_main.cpp main(): the alert process (see kScript). Prints the button for the
-   continue alert ("Continue" / "Quit"); reveals the report in Finder when asked. */
+   continue alert ("Continue" / "Quit"); then reveals the report in Finder or opens the filled-in
+   GitHub issue when asked. */
 int fe10_crash_dialog_main(int argc, char** argv) {
-#if TARGET_OS_OSX
+#if defined(__linux__)
+    if (argc < 6) return 2;
+    bool fatal = !strcmp(argv[2], "fatal");
+    enum { kFirst, kQuit, kIssue };   /* kFirst: "Show Report" / "Continue" */
+    SDL_MessageBoxButtonData bt[3] = {{0, kIssue, fatal ? "Report on GitHub" : "Quit and Report"},
+                                      {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, kFirst, fatal ? "Show Report" : "Continue"},
+                                      {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, kQuit, "Quit"}};
+    SDL_MessageBoxData d = {};
+    d.flags = SDL_MESSAGEBOX_ERROR;
+    d.title = argv[3];
+    d.message = argv[4];
+    d.numbuttons = 3;
+    d.buttons = bt;
+    int r = kQuit;
+    if (getenv("FE10_CRASH_DIALOG_TIMEOUT") && atof(getenv("FE10_CRASH_DIALOG_TIMEOUT")) > 0) r = kFirst;   /* tests */
+    else if (!SDL_ShowMessageBox(&d, &r)) r = kQuit;
+    if (!fatal) printf("%s", r == kFirst ? "Continue" : "Quit");
+    fflush(stdout);
+    std::string url;
+    const char* open = nullptr;
+    if (r == kIssue) open = (url = fe10_crash_issue_url(argv[5])).c_str();
+    else if (fatal == (r == kFirst)) open = argv[5];   /* "Show Report", or "Quit" of the continue alert: the report folder */
+    if (open) {
+        if (!fatal) {   /* the game reads our stdout until it closes */
+            int nul = ::open("/dev/null", O_WRONLY);
+            if (nul >= 0) dup2(nul, 1);
+        }
+        const char* av[] = {"xdg-open", open, nullptr};
+        execvp(av[0], (char* const*)av);
+    }
+#elif TARGET_OS_OSX
     if (argc < 6) return 2;
     bool fatal = !strcmp(argv[2], "fatal");
     auto cf = [](const char* t) { return CFStringCreateWithCString(nullptr, t, kCFStringEncodingUTF8); };
     CFStringRef title = cf(argv[3]), msg = cf(argv[4]);
-    CFStringRef b0 = cf(fatal ? "Show Report" : "Continue"), b1 = cf("Quit");
+    CFStringRef b0 = cf(fatal ? "Show Report" : "Continue"), b1 = cf("Quit"), b2 = cf(fatal ? "Report on GitHub" : "Quit and Report");
     CFOptionFlags r = kCFUserNotificationAlternateResponse;
     /* FE10_CRASH_DIALOG_TIMEOUT=N (tests): the alert closes after N s and counts as the
        right-hand button (Continue / Show Report) */
     double timeout = getenv("FE10_CRASH_DIALOG_TIMEOUT") ? atof(getenv("FE10_CRASH_DIALOG_TIMEOUT")) : 0;
     SInt32 rc = CFUserNotificationDisplayAlert(timeout, kCFUserNotificationStopAlertLevel, nullptr, nullptr, nullptr, title, msg, b0, b1,
-                                               nullptr, &r);
+                                               b2, &r);
     bool first = rc == 0 && ((r & 3) == kCFUserNotificationDefaultResponse ||
                              (timeout > 0 && (r & 3) == kCFUserNotificationCancelResponse));
     if (!fatal) printf("%s", first ? "Continue" : "Quit");
     fflush(stdout);
+    if (rc == 0 && (r & 3) == kCFUserNotificationOtherResponse) {
+        std::string url = fe10_crash_issue_url(argv[5]);
+        const char* av[] = {"/usr/bin/open", url.c_str(), nullptr};
+        execv(av[0], (char* const*)av);
+    }
     if (fatal == first) {   /* fatal: "Show Report"; continue alert: "Quit" */
         char rep[1200];
         snprintf(rep, sizeof rep, "%s/report.txt", argv[5]);

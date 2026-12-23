@@ -3,6 +3,20 @@
 
 #pragma use_lmw_stmw on
 
+#if TARGET_PC
+/* host: the stream layout of MemStream (rD fn_80089AA8.cpp) and Block (rJ fn_800799AC.cpp): base 0,
+   cur 8, size 0x10, owned 0x18, vtable 0x20 (the generated table, MWCC slot 0x08 = entry 0); the
+   virtual calls go through that table (fe10/vcall.h) */
+#include "fe10/vcall.h"
+struct BufData { u8* buf; u8* cur; int size; int sizeHi; u8 own; };
+class Buf : public BufData {
+public:
+    void* vt;
+    void* v08() { return ((void*(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x08))(this); }   /* fn_8007A454: data */
+    int v0C() { return ((int(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x0C))(this); }
+    void* v10() { return ((void*(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x10))(this); }
+};
+#else
 struct BufData { u8* buf; u8* cur; int size; u8 own; };
 class Buf : public BufData {
 public:
@@ -10,6 +24,7 @@ public:
     virtual u32 v0C();
     virtual u32 v10();
 };
+#endif
 struct Reader : public BufData { void* vt; };
 
 extern "C" {
@@ -296,7 +311,11 @@ void fn_8026CA0C(void*, u8* data) {
     u32 i;
     u8* t1;
     e = data + 8;
+#if TARGET_PC   /* written by the stream (fn_8008A5E4): big-endian */
+    n = fe10_ld32(data + 4);
+#else
     n = *(u32*)(data + 4);
+#endif
     t1 = fn_80077064(lbl_8037336C + 5);
     t2 = fn_80077064(lbl_8037336C);
     for (i = 0; i < n; e += 0x24, i++) {
@@ -368,7 +387,11 @@ u8* q;
     int n;
     const char* s;
     base = data + 8;
+#if TARGET_PC   /* big-endian stream word */
+    count = (int)fe10_ld32(data + 4);
+#else
     count = *(int*)(data + 4);
+#endif
     fn_8008A4B0(&r, lbl_8037336C + 0x2A, 0);
     n = fn_8008A1DC(&r);
     zero = 0;

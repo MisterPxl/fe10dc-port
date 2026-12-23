@@ -308,14 +308,16 @@ def _load_any(p):
         return None
 
 
-def _iter_tpls(root):
+def _iter_tpls(root, want=None):
     """Yield (label, raw) for every TPL under root (any extension, raw or LZ10), including
-    inside packs."""
+    inside packs. want: a function of the file's path; files it refuses are not read."""
     from pack import Pack
     for dp, dns, fns in os.walk(root):
         dns.sort()
         for fn in sorted(fns):
             p = os.path.join(dp, fn)
+            if want and not want(p):
+                continue
             raw = _load_any(p)
             if raw is None:
                 continue

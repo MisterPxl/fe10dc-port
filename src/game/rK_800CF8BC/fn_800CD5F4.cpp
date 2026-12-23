@@ -196,7 +196,13 @@ extern "C" {
 /* Near miss from fn_800CCF84.cpp, same declarations.
  * fn_800CD5F4: the old "r3/r4 swap" in the fn_800620A8 argument block was the missing first argument. */
 static inline SaveData* XY(SaveData* s) { return s; }
+#if TARGET_PC
+void fe10_restart_dispatch(void);   /* port/rvl-extra/restart.cpp */
+#endif
 void fn_800CD5F4() {
+#if TARGET_PC
+    fe10_restart_dispatch();
+#endif
     ChapReq* r = fn_8024BCA0();
     fn_8023FC0C();
     fn_80150990();

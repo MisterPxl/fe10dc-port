@@ -12,6 +12,7 @@
  * chapter changes rebuild the heap stack), the overflow blocks of the old heap there are freed.
  */
 #include <stdint.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,11 +35,12 @@ typedef struct MEMiHeapHead MEMiHeapHead;
 MEMiHeapHead* MEMCreateExpHeapEx(void* start, uint32_t size, uint16_t opt);
 void* MEMAllocFromExpHeapEx(MEMiHeapHead* heap, uint32_t size, int32_t align);
 void MEMFreeToExpHeap(MEMiHeapHead* heap, void* p);
+extern void (*fe10_on_mem_free)(const void* p, uint32_t size);   /* os_mem.c */
 }
 
 namespace {
-#ifdef _WIN32
-constexpr uint32_t kLo = 0x50000000u;   /* 0x40000000.. holds the .exe image (--image-base) */
+#ifdef FE10_LOWWIN
+constexpr uint32_t kLo = 0x50000000u;   /* 0x40000000.. holds the .exe / ELF image (--image-base) */
 #else
 constexpr uint32_t kLo = 0x40000000u;
 #endif
@@ -108,8 +110,13 @@ extern "C" void* fe10_heap_overflow_alloc(void* heap, uint32_t size) {
     return p;
 }
 
-/* rJ fn_80078E24 (free): 1 if the block (its header) came from the overflow region */
+/* rJ fn_80078E24 (free): 1 if the block (its header) came from the overflow region. Called first
+   for every block the game frees, so the hook of the renderer covers the game heaps too. */
 extern "C" int fe10_heap_overflow_free(void* header) {
+    if (fe10_on_mem_free && header) {
+        const int32_t n = ((const Block*)header)->size;   /* negative while in use (game heaps) */
+        fe10_on_mem_free((const Block*)header + 1, (uint32_t)(n < 0 ? -n : n));
+    }
     std::lock_guard<std::mutex> g(gMu);
     Block* b = (Block*)header;
     if (!gHeap || !b || b->heap != kLo) return 0;
@@ -124,6 +131,7 @@ extern "C" int fe10_heap_overflow_free(void* header) {
 /* rJ fn_800785FC (heap create at `heap`): blocks lent to an old heap at that address die
    with it */
 extern "C" void fe10_heap_overflow_drop(void* heap) {
+    if (fe10_on_mem_free) fe10_on_mem_free(nullptr, 0);
     std::lock_guard<std::mutex> g(gMu);
     if (!gHeap || gBlocks.empty()) return;
     uint32_t h = wii(heap);
@@ -184,6 +192,22 @@ extern "C" void fe10_mem2_extend(void* heap) {
     fprintf(stderr, "fe10: MEM2 file cache +%u MB (battle models on the map)\n", size >> 20);
 }
 
+#if defined(__linux__) && defined(FE10_LOWWIN)
+/* Linux: as on Windows, os_min.cpp maps the window region by region; both regions are reserved
+   at start (PROT_NONE, MAP_FIXED_NOREPLACE) and made writable on first use (mprotect above) */
+extern "C" void fe10_heapover_reserve(void) {
+    const uint32_t regions[][2] = {{kLo, kSize}, {kMem2ExtLo, kMem2ExtSize}};
+    for (const auto& r : regions) {
+        void* p = (void*)(fe10_win + r[0]);
+        void* got = mmap(p, r[1], PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0);
+        if (got != p) {
+            fprintf(stderr, "fe10: cannot reserve %#x..%#x of the game window (got %p, %s)\n", r[0], r[0] + r[1], got, strerror(errno));
+            if (got != MAP_FAILED) munmap(got, r[1]);
+        }
+    }
+}
+#endif
+
 #ifdef _WIN32
 /* Windows: os_min.cpp maps the game window region by region (FE10_WIN_BASE 0, no 4 GB
    reservation). The overflow region first sat at 0x40000000, where fe10_host.exe is linked, so
@@ -192,6 +216,11 @@ extern "C" void fe10_mem2_extend(void* heap) {
    both regions are reserved at start (fe10_host_init) so that no later allocation of the process
    (GPU driver, mod textures) can take them; they are committed on first use. */
 extern "C" void fe10_heapover_reserve(void) {
+    /* called by fe10_win_hold (os_min.cpp) at the very start, before the setup pages' GPU
+       allocations, and again by fe10_host_init: once is enough */
+    static bool sDone;
+    if (sDone) return;
+    sDone = true;
     const uint32_t regions[][2] = {{kLo, kSize}, {kMem2ExtLo, kMem2ExtSize}};
     for (const auto& r : regions) {
         void* p = (void*)(fe10_win + r[0]);

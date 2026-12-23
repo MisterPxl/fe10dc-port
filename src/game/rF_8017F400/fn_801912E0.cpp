@@ -24,6 +24,9 @@ extern const char* fn_800CF05C(void);
 extern const char* fn_800CF134(void);
 extern const char* fn_800D0864(const char*);
 extern int fn_80290DDC(char*, const char*, ...);
+#if TARGET_PC
+const char* fe10_input_status_glyph(void);
+#endif
 extern void* fn_80083B84(void*);
 extern void* fn_80085708(const char*);
 extern void fn_8007E154(void);
@@ -45,6 +48,9 @@ void fn_801912E0(CI* d) {
     const char* d2 = fn_800CEDD4();
     const char* e = fn_800CF05C();
     const char* f = fn_800CF134();
+#if TARGET_PC
+    if (const char* g = fe10_input_status_glyph()) d2 = g;   /* Mac port: LT instead of B + 1 (input.cpp) */
+#endif
     if (((*st >> 18) & 3) == 2) return;
     switch (lbl_803CAB38[0x92C]) {
     case 0: fn_80290DDC(d->buf, ""); break;

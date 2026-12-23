@@ -11,6 +11,7 @@
 #include <stdarg.h>
 #include <stddef.h>
 #endif
+#include <stdint.h>   /* uintptr_t (MEM/mem_heapCommon.h): glibc's <string.h> does not bring it as macOS' does */
 
 #include <decomp/compat.h>
 #include <decomp/decomp.h>

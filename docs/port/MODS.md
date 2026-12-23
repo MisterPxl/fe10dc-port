@@ -25,6 +25,7 @@ mods/
       other/                    everything else (and any unknown subfolder)
       icons/                    window/icon*.cms sheets: item, weapon, skill, affinity icons
       <cat>-original/           only "categories = ignore" mods: shown while <cat> = original
+    videos/<name>.webm          replacement movies (HD_MOVIES.md)
     (text/, patches/            reserved for later mods)
 ```
 
@@ -38,6 +39,9 @@ fonts = hd
 other = hd
 icons = hd
 labels = hd
+movies = hd             ; replacement movies (HD_MOVIES.md)
+movie_sound = video     ; video (menu: Japanese) | game (menu: English)
+movie_subtitles = on    ; on | off
 [mods]
 hd-textures = on        ; one line per mod folder, default on
 [speed] / [battle] / [text] / [map]   placeholders the menu already stores (MOD_HOOKS.md)
@@ -47,7 +51,12 @@ Unknown keys survive a save, so older and newer builds can share the file.
 
 ## Adding texture packs (texpack.cpp, 2026-11-28)
 
-Mod menu "Mods": **Add texture pack...** (osascript Folder/ZIP dialog, then
+Since 2026-12-20 the menu entry is **Textures > Load HD Textures** (modtools.cpp, MOD_MENU.md
+"Rework"): the chosen folder is used in place (`[textures] hd_folder`), nothing is copied.
+**Textures > Add texture pack...** keeps the copy installer, which also takes a ZIP, and so does
+`--fe10-install-texpack`.
+
+**Add texture pack...** (osascript Folder/ZIP dialog, then
 `fe10_texpack_install` on a worker thread: the folder is copied with `cp -cRL` (APFS clone), a
 ZIP extracted with `ditto -x -k`, into `<mods>/<name>/textures/` plus a `mod.ini`; a pack that
 already has `textures/` keeps its layout; nothing is installed without at least one
@@ -194,11 +203,28 @@ ImGui overlay). The game itself uses no CPU readbacks.
 
 `os_rvl.cpp` keeps the console clock as piecewise linear segments; `fe10_os_set_turbo(f)` starts
 a new segment with rate f (OSGetTime stays monotonic, the timer thread re-plans). Retrace,
-alarms and OSGetTime all run f times faster, so the whole game (animations, movies, menus) speeds
+alarms and OSGetTime all run f times faster, so the whole game (animations, menus) speeds
 up; sound keeps playing at normal pitch. Settings `[speed] turbo_factor = 1.5|2|3|4`,
 `turbo_mode = hold|toggle`; binding: action "turbo" (Tab / RB). Measured: 1,800 frames take 34 s
 normally and 12 s with Tab held at 3x (including ~4 s start-up). A "Turbo 3x" badge shows in the
 top right corner while it is on.
+
+Movies always play at normal speed and to their end: while the THP player runs (state "playing",
+endless background movies excepted), `fe10_gameplay_frame` reports it with `fe10_input_set_movie`,
+and turbo ("Max" too) and the scene tempos pause until it is over, also when turbo is switched in
+the middle. The sound of a movie always plays in real time and the pictures follow it, but what
+counts game frames beside it does not (title of the chapter card, movies without sound).
+`FE10_FAST` runs stay fast. `FE10_TRACE_TURBO=1` prints the start and end of each movie.
+
+Units standing on the map keep their normal tempo while turbo or a scene tempo (`speed.enemy`
+etc.) is on: rE fn_800F7D04 steps every map unit, original map model or battle model, and
+advances idle motions (`wait_N` and `twait_N`, the wounded stance) by the real time since the last game
+frame (`fe10_map_idle_step`, gameplay.cpp) instead of one frame. Walking, attacks and everything
+else run at the turbo speed. At normal speed and in `FE10_FAST` runs the step is exactly one
+frame. Decoration keeps its normal tempo in the same way (`fe10/calm.h`): map cursor, treasure veils, animated
+map props, blinking unit icons, the menu hand and pulsing highlights, the orb of the main menu, the
+moving menu background, units in the unit list and effects that run until they are removed.
+`FE10_TRACE_IDLE=1` prints the game frames and idle frames per second once a second.
 
 ## Level-ups (item 17, 2026-11-19)
 
@@ -249,7 +275,7 @@ Everything defaults to the original behaviour; all switches are live.
 | `text.auto` | off, slow, normal, fast | fn_80151AA0 (`[A]` wait) gives its wait proc (fn_801519B8, advances when its counter reaches 1) a timeout: 75/45/20 frames + 5/4/2 frames per character printed on the page |
 | `text.skip_read` | off, on | each conversation text is hashed (FNV-1a 64) when it starts (fn_8014BC80, fn_8014BED4, fn_8014C148) and added to `$FE10_USER_DIR/read_text.bin` when the next text starts or the Talk proc is gone; a text already in the set makes fn_8014D220 act as if the skip button (pad 0x800, Wii 1; see INPUT.md "Game pad bits") was pressed, so the game's own skip runs (flag rules such as `[sd]` still apply) |
 | `map.danger_zone` | off, on | fn_80117A84 (part of the per-move grid rebuild fn_80114D00) marks the threat area of every enemy unit as if the player had marked each one (unit flag 0x800, the game's own orange-bordered tiles drawn by fn_8013F3D8). Only armies hostile to the player are marked: the game's own filter (fn_8010E41C mode 1) is "hostile to the side whose phase it is", which without this check marked the player's own units during the enemy phase. Like single marks, the zone is hidden during the enemy phase. Switching it calls fn_80114D00 at the next free map cursor of the player phase |
-| `map.danger_color` | original (default, since 2026-12-14), yellow, green, pink, white | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
+| `map.danger_color` | original (default), yellow, green, pink, white | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
 | `map.battle_models_on_map` | off, on | Prototype, restart needed: chosen map units are drawn with their battle-scene model (zu/) instead of the map model (ymu/); see [BATTLE_MODELS.md](BATTLE_MODELS.md). `map.battle_models_scale` (default 1.8) and `map.battle_models_units` (`<ymu>=<zu>:<weapon pak>,...`) tune it; `map.battle_models_motions` = map (default: map-model motions retargeted by tools/mods/battle_retarget.py, mod folder `battle-models/motions`) or battle; env `FE10_BATTLE_MODELS=0/1`, `FE10_BATTLE_MODELS_SCALE`, `FE10_BATTLE_MODELS_UNITS`, `FE10_BATTLE_MODELS_MOTIONS`; `map.battle_models_weapons` = `<ymu>=<xwp>@<node>[*scale],...` overrides the weapon of the equipped item |
 
 The clock factors are 1 while a conversation is on screen, and the turbo key wins over them.
@@ -353,11 +379,23 @@ builds `build/mods/sharp-font` with `mod.ini` `variants = Palatino, Palatino Bol
 `<mod>/<variant>/files|textures`, setting `[mods] sharp-font.variant`; the menu shows the
 variants as radio buttons (`labels = ...` in mod.ini can rename them); the font files switch
 at the next start). Replaced: alpha, ruby,
-system, talk, bigkana (+ `_w` 16:9 variants). Kept original: fe_font (decorative script
-initials/swashes) and debug. Installed as a symlink
+system, talk, bigkana (+ `_w` 16:9 variants), and fe_font by tracing (next section). Kept
+original: debug. Installed as a symlink
 `~/Library/Application Support/fe10_host/mods/sharp-font`, next to `hd-textures`
 (9,543 of 12,732 keys at install time). Only system.cms is verified in game so far (file
 menu); talk.cms needs a dialogue scene.
+
+### Ancient Language script (2026-12-22)
+
+`fe_font` / `fe_font_w` hold the invented script of the Ancient Language (Micaiah, the herons,
+Volug, ...): message text after the code `#F01` is drawn with it, letter by letter from the
+English text. No vector font has these shapes, so `tools/mods/font_trace.py FILES/Fonts OUTDIR...`
+traces the game's own glyphs: the two files are two samplings of the same outlines (a pixel of
+`_w` is 21/16 as wide), and for each of the 71 glyphs one smooth shape is fitted that gives both
+pictures when reduced to their pixels (rms coverage error at most 0.09, a warning above 0.10).
+It writes one 8x sheet per font as a texture replacement; the font files, and with them all
+metrics, stay the original ones. Every sharp-font builder runs it for both variants (about 15 s).
+Quick look in game: save `prologue_pp1`, Micaiah attacks the bandit ("O light, gather").
 
 ## Icon category (2026-12-09)
 

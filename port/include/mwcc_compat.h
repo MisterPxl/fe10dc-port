@@ -7,6 +7,13 @@
 #define MWCC_COMPAT_H
 
 #define TARGET_PC 1   /* Dusklight convention: host-only code paths */
+
+/* Linux: -fms-compatibility leaves __GNUC__ (and in C++ __GNUC_STDC_INLINE__) undefined, so glibc's
+   <sys/cdefs.h> does not define these, which its C++ <string.h> overloads use */
+#if defined(__linux__) && defined(__cplusplus) && !defined(__extern_always_inline)
+#define __extern_inline extern __inline __attribute__((__gnu_inline__))
+#define __extern_always_inline extern __inline __attribute__((__always_inline__)) __attribute__((__gnu_inline__))
+#endif
 #define AVOID_UB 1    /* Dusklight convention: UB the Wii build tolerates */
 
 /* Function names and the 32-bit pointer helpers. No libc headers here: the game
@@ -25,7 +32,7 @@
    code is recognised on re-runs, and the text stays distinct from the original declarations,
    which tools/build/gen_tu.py de-duplicates across the files of a C unit. */
 #define FE10_PROTO
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)   /* COFF / ELF: no leading '_' on C symbols */
 #define FE10_ASM_SYM(s) __asm__(s)
 #ifdef __cplusplus
 #define FE10_EXT_C extern "C"

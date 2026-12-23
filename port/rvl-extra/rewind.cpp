@@ -552,7 +552,7 @@ int fe10_rewind_limit(void) {
     int n = fe10_setting_int("rewind.per_chapter", 3);
     return n < 0 ? 0 : n;
 }
-int fe10_rewind_same_rng(void) { return strcmp(fe10_setting("rewind.rng", "new"), "same") == 0; }
+int fe10_rewind_same_rng(void) { return strcmp(fe10_setting("rewind.rng", "same"), "new") != 0; }   /* default keep (2026-12-20) */
 
 void fe10_rewind_map_start(int resume) {
     gResumed = true;
@@ -648,6 +648,7 @@ void fe10_rewind_frame(void) {
     if (gRing.empty() || gRing.back().sig != sig) takeSnapshot(sig, signature(true));
 }
 
+int fe10_map_free_cursor(void) { return gMap && gReady && !gGameOver; }
 int fe10_rewind_ready(void) { return gReady && gStable >= kStableFrames && !gRestored && !gRing.empty() && gRing.back().sig == gLastSig; }
 int fe10_rewind_count(void) { return (int)gRing.size(); }
 const char* fe10_rewind_what(int i) { return i >= 0 && i < (int)gRing.size() ? gRing[i].what.c_str() : gEmpty.c_str(); }

@@ -20,6 +20,9 @@
 #include <cstring>
 #include <thread>
 #include <vector>
+#include <string>
+#include <mutex>
+#include <algorithm>
 
 #if defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
@@ -37,6 +40,13 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <condition_variable>
+#elif defined(__linux__)
+/* Linux (docs/port/LINUX.md): SDL3 audio stream (PipeWire, PulseAudio, ALSA, ...). SDL converts
+   the 32 kHz float stereo to the device format; its callback only reads the ring. */
+#include <SDL3/SDL_audio.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_error.h>
 #endif
 
 #include "fe10/host.h"
@@ -522,6 +532,51 @@ bool openDevice() {
     if (openWasapi()) return true;
     return openWaveOut();
 }
+#elif defined(__linux__)
+SDL_AudioStream* gStream = nullptr;
+std::string gSdlDriver;
+void SDLCALL sdlFeed(void*, SDL_AudioStream* st, int additional, int) {
+    if (additional <= 0) return;
+    uint32_t frames = (uint32_t)additional / 8;
+    static thread_local std::vector<float> out;
+    out.resize((size_t)frames * 2);
+    if (gFastMute.load()) {   /* fast forward: the mixer runs ahead in console time, play silence */
+        std::fill(out.begin(), out.end(), 0.0f);
+        gRd.store(gWr.load(std::memory_order_acquire), std::memory_order_release);
+    } else {
+        size_t have = ringFill();
+        size_t r = gRd.load(std::memory_order_relaxed);
+        for (uint32_t i = 0; i < frames; i++) {
+            if (i < have) {
+                size_t k = (r + i) % kRingFrames;
+                out[2 * i] = gRing[2 * k];
+                out[2 * i + 1] = gRing[2 * k + 1];
+            } else {
+                out[2 * i] = out[2 * i + 1] = 0.0f;
+            }
+        }
+        gRd.store(r + std::min<size_t>(have, frames), std::memory_order_release);
+    }
+    SDL_PutAudioStreamData(st, out.data(), (int)(frames * 8));
+}
+bool openDevice() {
+    /* a small device buffer: the ring is kept 40 ms ahead, the default would add ~20-40 ms more */
+    SDL_SetHint("SDL_AUDIO_DEVICE_SAMPLE_FRAMES", "512");
+    if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        fprintf(stderr, "fe10-snd: SDL audio init failed: %s\n", SDL_GetError());
+        return false;
+    }
+    SDL_AudioSpec spec = {SDL_AUDIO_F32, 2, (int)snd::kRate};
+    gStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, sdlFeed, nullptr);
+    if (!gStream) {
+        fprintf(stderr, "fe10-snd: no audio device: %s\n", SDL_GetError());
+        return false;
+    }
+    SDL_ResumeAudioStreamDevice(gStream);
+    const char* d = SDL_GetCurrentAudioDriver();
+    gSdlDriver = d ? d : "?";
+    return true;
+}
 #elif !defined(__APPLE__)
 bool openDevice() { return false; }
 #endif
@@ -530,6 +585,8 @@ void onExit() {
     gQuit.store(true);
 #if defined(__APPLE__)
     if (gUnit) AudioOutputUnitStop(gUnit);
+#elif defined(__linux__)
+    if (gStream) SDL_PauseAudioStreamDevice(gStream);
 #endif
     std::this_thread::sleep_for(std::chrono::milliseconds(20));   /* let a running frame finish */
     if (gWav) {
@@ -606,6 +663,9 @@ void fe10_snd_output_start(void) {
 #elif defined(_WIN32)
     fprintf(stderr, "fe10-snd: output %s%s\n", gDevice ? gWinBackend : "none (real-time null)",
             gWav ? ", WAV copy" : "");
+#elif defined(__linux__)
+    fprintf(stderr, "fe10-snd: output %s%s%s\n", gDevice ? "SDL3 32 kHz via " : "none (real-time null)",
+            gDevice ? gSdlDriver.c_str() : "", gWav ? ", WAV copy" : "");
 #else
     fprintf(stderr, "fe10-snd: output %s%s\n", gDevice ? "device 32 kHz" : "none (real-time null)",
             gWav ? ", WAV copy" : "");

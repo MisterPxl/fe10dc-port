@@ -33,8 +33,18 @@ set(FE10_GAME_FLAGS ${FE10_COMMON} -fno-strict-return -fno-delete-null-pointer-c
     -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-implicit-function-declaration
     -Wno-return-type -Wno-main-return-type -Wno-pointer-sign -Wno-register
     -Wpointer-to-int-cast -Wint-to-pointer-cast -Wvoid-pointer-to-int-cast)
+# Linux x86-64 (docs/port/LINUX.md): ELF, the Windows memory model (window at 0, executable
+# linked at 0x40000000) and the Windows fault emulation with Zydis
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(FE10_LINUX ON)
+  # (no -fgnuc-version as on Windows: with __GNUC__ but without __STDC__, which -fms-compatibility
+  # drops in C, glibc's <sys/cdefs.h> refuses to compile)
+  list(APPEND FE10_GAME_FLAGS -Wno-ignored-attributes "-Wno-#warnings")
+endif()
 if(WIN32)
   list(APPEND FE10_GAME_FLAGS -fgnuc-version=4.2.1 -Wno-ignored-attributes)
+endif()
+if(WIN32 OR FE10_LINUX)
   include(FetchContent)
   set(ZYDIS_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
   set(ZYDIS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -50,7 +60,21 @@ if(WIN32)
     GIT_SHALLOW TRUE
   )
   FetchContent_MakeAvailable(Zydis)
-
+  set_target_properties(Zydis Zycore PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+if(FE10_LINUX)
+  get_filename_component(_fe10_cc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+  find_program(FE10_NM_EXE NAMES llvm-nm nm HINTS "${_fe10_cc_dir}")
+  find_program(FE10_OBJCOPY_EXE NAMES llvm-objcopy objcopy HINTS "${_fe10_cc_dir}")
+  set(FE10_LINUX_LINK_ENV ${CMAKE_COMMAND} -E env
+      "FE10_CC=${CMAKE_C_COMPILER}"
+      "FE10_NM=${FE10_NM_EXE}"
+      "FE10_OBJCOPY=${FE10_OBJCOPY_EXE}"
+      "FE10_TARGET_OS=linux")
+  # the executable sits below 4 GB at a fixed address, like the Windows build (fe10/host.h)
+  set(FE10_LINUX_LINK_OPTS -fuse-ld=lld -no-pie -Wl,--image-base=0x40000000 -rdynamic)
+endif()
+if(WIN32)
   set(FE10_NM_EXE "${CMAKE_NM}")
   if(NOT FE10_NM_EXE)
     get_filename_component(_fe10_cc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
@@ -121,6 +145,8 @@ target_include_directories(fe10host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(fe10host PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti -DFE10_M1_LOADER=1)
 if(WIN32)
   target_link_libraries(fe10host PUBLIC Zydis dbghelp)
+elseif(FE10_LINUX)
+  target_link_libraries(fe10host PUBLIC Zydis)
 endif()
 
 add_library(fe10dumpobj OBJECT tools/fe10data_dump.cpp)
@@ -132,6 +158,8 @@ set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
 set(FE10_M1_ENV)
 if(WIN32)
   set(FE10_M1_ENV ${FE10_WIN_LINK_ENV} "FE10_WIN_BASE=0")
+elseif(FE10_LINUX)
+  set(FE10_M1_ENV ${FE10_LINUX_LINK_ENV} "FE10_WIN_BASE=0")
 endif()
 add_custom_command(
   OUTPUT ${GEN}/m1_data.c ${GEN}/m1_stubs.c ${GEN}/m1_report.txt
@@ -152,6 +180,10 @@ if(WIN32)
     -Wl,--whole-archive fe10game fe10host fe10gen -Wl,--no-whole-archive Zydis dbghelp)
   target_link_options(fe10data_dump PRIVATE
     -Wl,--image-base,0x40000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va)
+elseif(FE10_LINUX)
+  target_link_libraries(fe10data_dump PRIVATE
+    -Wl,--whole-archive fe10game fe10host fe10gen -Wl,--no-whole-archive Zydis dl pthread)
+  target_link_options(fe10data_dump PRIVATE ${FE10_LINUX_LINK_OPTS})
 else()
   target_link_libraries(fe10data_dump PRIVATE
     -Wl,-all_load fe10game fe10host fe10gen)
@@ -176,8 +208,8 @@ if(FE10_HOST)
     target_include_directories(fe10_game_all PRIVATE ${FE10_WIN64_ABI_INC})
   endif()
   target_include_directories(fe10_game_all PRIVATE ${FE10_ROOT}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  if(WIN32)
-    # Windows compiles generated copies of many game sources (build/port-host/win64_abi,
+  if(WIN32 OR FE10_LINUX)
+    # Windows (and Linux) compiles generated copies of many game sources (build/port-host/win64_abi,
     # tools/port/win64_abi.py), so an edit under src/game only counts once host_sources.py has run
     # again. This rule makes ninja do it: sources.cmake is included above, so ninja regenerates it
     # (and runs CMake again) before it looks at the rest of the build.
@@ -201,22 +233,45 @@ if(FE10_HOST)
     set_source_files_properties(${f} TARGET_DIRECTORY fe10_game_all PROPERTIES COMPILE_OPTIONS "${opts}")
   endforeach()
 
+  # replacement movies (docs/port/HD_MOVIES.md): WebM reader and VP8/VP9 decoder
+  option(FE10_HD_MOVIES "play videos/<name>.webm of a mod instead of Movie/<name>.thp" ON)
+  if(FE10_HD_MOVIES)
+    include(libvpx/libvpx.cmake)
+  endif()
+
   add_library(fe10_host_rt OBJECT rvl-extra/os_min.cpp rvl-extra/os_rvl.cpp rvl-extra/game_cxx.cpp rvl-extra/dvd_rvl.cpp rvl-extra/dvd_folder.cpp
-              rvl-extra/host_main.cpp rvl-extra/nand_host.cpp rvl-extra/heapcheck.cpp rvl-extra/fmt_gs.cpp rvl-extra/game_ps.cpp
+              rvl-extra/host_main.cpp rvl-extra/nand_host.cpp rvl-extra/card_host.cpp rvl-extra/heapcheck.cpp rvl-extra/fmt_gs.cpp rvl-extra/game_ps.cpp
               rvl-extra/snd_nw4r.cpp rvl-extra/snd_engine.cpp rvl-extra/snd_archive.cpp rvl-extra/snd_output.cpp rvl-extra/snd_fx.cpp
-              rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/battlemodels.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp
-              rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp)
+              rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/restart.cpp rvl-extra/battlemodels.cpp rvl-extra/bmlineup.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp rvl-extra/crashissue.cpp
+              rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp
+              rvl-extra/modtools.cpp rvl-extra/hdmovie.cpp rvl-extra/moviesubs.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
-  if(WIN32)
+  if(WIN32 OR FE10_LINUX)
     target_link_libraries(fe10_host_rt PRIVATE Zydis)
   endif()
   set(FE10_ICLOUD_CONTAINER "iCloud.local.fe10.host" CACHE STRING "iCloud container of the cloud saves (cloud.cpp)")
+  # modtools.cpp: "Generate Battle Models" runs tools/mods/build_battle_models.py from this checkout
   set_source_files_properties(rvl-extra/cloud.cpp PROPERTIES COMPILE_DEFINITIONS "FE10_ICLOUD_CONTAINER=\"${FE10_ICLOUD_CONTAINER}\"")
+  # crashissue.cpp: the commit in a crash issue, to find its build again (configure time)
+  find_package(Git QUIET)
+  set(FE10_BUILD_ID "")
+  if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} -c safe.directory=* log -1 --format=%h WORKING_DIRECTORY ${FE10_ROOT}
+                    OUTPUT_VARIABLE FE10_BUILD_ID OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  endif()
+  if(NOT FE10_BUILD_ID)
+    set(FE10_BUILD_ID "unknown")
+  endif()
+  set_source_files_properties(rvl-extra/crashissue.cpp PROPERTIES COMPILE_DEFINITIONS "FE10_BUILD_ID=\"${FE10_BUILD_ID}\"")
   if(IOS)
     target_compile_definitions(fe10_host_rt PRIVATE FE10_IOS=1)
     enable_language(OBJCXX)
     target_sources(fe10_host_rt PRIVATE rvl-extra/cloud_apple.mm)
+  endif()
+  if(FE10_HD_MOVIES)
+    target_link_libraries(fe10_host_rt PRIVATE fe10_vpx opus)
+    set_source_files_properties(rvl-extra/hdmovie.cpp PROPERTIES COMPILE_DEFINITIONS "FE10_HD_MOVIES=1")
   endif()
   # P3: SDK library sources from lib/ compiled for the host (docs/port/P3_BOOT.md 1), with a
   # host types.h (32-bit u32/s32) ahead of lib/ogws/include
@@ -232,7 +287,7 @@ if(FE10_HOST)
   target_compile_options(fe10_host_sdk PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -std=gnu99 -fms-extensions
                          -Wno-macro-redefined -Wno-ignored-pragmas -Wno-incompatible-library-redeclaration
                          -Wno-int-to-void-pointer-cast -Wno-return-type)
-  if(WIN32)
+  if(WIN32 OR FE10_LINUX)
     target_compile_options(fe10_host_sdk PRIVATE -fcommon -fgnu89-inline)
   endif()
 
@@ -268,7 +323,7 @@ if(FE10_HOST)
     if(FE10_AURORA_FETCHCONTENT_DIR)
       set(FETCHCONTENT_BASE_DIR "${_fe10_saved_fc_base}" CACHE PATH "" FORCE)
     endif()
-    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp)
+    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/restart_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp rvl-extra/setupui.cpp rvl-extra/modbuild.cpp)
     set_target_properties(fe10_gfx PROPERTIES CXX_STANDARD 20)
     target_compile_options(fe10_gfx PRIVATE ${FE10_COMMON} -fno-rtti)
     target_include_directories(fe10_gfx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -277,6 +332,11 @@ if(FE10_HOST)
     if(IOS)
       target_compile_definitions(fe10_gfx PRIVATE FE10_IOS=1)
       target_link_libraries(fe10_host_rt PRIVATE ${AURORA_SDL3_TARGET})
+    endif()
+    if(FE10_LINUX)
+      # Linux: snd_output.cpp (SDL3 audio), gamesetup/crashreport (SDL message boxes), Zydis (crashreport.cpp)
+      target_link_libraries(fe10_host_rt PRIVATE ${AURORA_SDL3_TARGET})
+      target_link_libraries(fe10_gfx PRIVATE Zydis)
     endif()
     set(FE10_GFX_OBJECTS $<TARGET_OBJECTS:fe10_gfx>)
     if(WIN32)
@@ -288,12 +348,19 @@ if(FE10_HOST)
     endif()
   endif()
 
-  if(WIN32)
+  if(WIN32 OR FE10_LINUX)
     if(FE10_EXTERN_LIBS)
       list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
     else()
       set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
     endif()
+  endif()
+
+  if(FE10_HD_MOVIES)
+    if(NOT FE10_EXTERN_LIBS)
+      set(FE10_EXTERN_LIBS --extern-libs)
+    endif()
+    list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:fe10_vpx> $<TARGET_FILE:opus>)
   endif()
 
   set(HGEN ${CMAKE_CURRENT_BINARY_DIR}/hostgen)
@@ -307,6 +374,9 @@ if(FE10_HOST)
         target_compile_definitions(${t} PRIVATE FE10_WIN_BASE=${FE10_WIN_BASE}ull)
       endif()
     endforeach()
+  endif()
+  if(FE10_LINUX)
+    set(FE10_LINK_ENV ${FE10_LINUX_LINK_ENV} "FE10_WIN_BASE=0")
   endif()
   if(WIN32)
     set(FE10_LINK_ENV ${FE10_WIN_LINK_ENV})
@@ -347,6 +417,14 @@ if(FE10_HOST)
   endif()
   if(WIN32)
     target_link_libraries(fe10_host PRIVATE Zydis dbghelp winmm ole32 shell32 bcrypt comdlg32 user32)
+    # the manifest makes UTF-8 the program's code page (paths with umlauts etc.)
+    enable_language(RC)
+    target_sources(fe10_host PRIVATE rvl-extra/windows_app.rc)
+    set_source_files_properties(rvl-extra/windows_app.rc PROPERTIES
+      OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rvl-extra/windows_app.manifest)
+  endif()
+  if(FE10_LINUX)
+    target_link_libraries(fe10_host PRIVATE Zydis dl pthread)
   endif()
   if(IOS)
     # iOS/iPadOS app bundle (docs/port/IOS.md, tools/ios/ios_build.sh)
@@ -360,14 +438,24 @@ if(FE10_HOST)
     target_link_libraries(fe10_host PRIVATE aurora::gx aurora::thp aurora::vi aurora::mtx aurora::kpad aurora::wpad aurora::pad aurora::core)
     add_dependencies(fe10_host_prep aurora_gx aurora_vi aurora_mtx aurora_kpad aurora_wpad aurora_pad aurora_core)
   endif()
+  if(FE10_HD_MOVIES)
+    target_link_libraries(fe10_host PRIVATE fe10_vpx opus)
+    add_dependencies(fe10_host_prep fe10_vpx opus)
+  endif()
   add_dependencies(fe10_host fe10_host_prep)
-  if(FE10_STACK_CHECK AND WIN32)
+  if(FE10_STACK_CHECK AND (WIN32 OR FE10_LINUX))
     target_sources(fe10_host PRIVATE rvl-extra/stackcheck.c)
   endif()
   if(WIN32)
     target_link_options(fe10_host PRIVATE
+      -mwindows   # no console window; host_main.cpp opens the missing standard streams
       "@${HGEN}/objects.txt"
       -Wl,--image-base,0x40000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va)
+  elseif(FE10_LINUX)
+    target_link_options(fe10_host PRIVATE "@${HGEN}/objects.txt" ${FE10_LINUX_LINK_OPTS})
+    if(FE10_AURORA_DIR)
+      target_link_libraries(fe10_host PRIVATE ${AURORA_SDL3_TARGET})
+    endif()
   else()
     target_link_options(fe10_host PRIVATE -Wl,-filelist,${HGEN}/objects.txt)
   endif()

@@ -16,7 +16,8 @@ const char* fe10_user_dir(void);
 /* mod folder: $FE10_MODS_DIR, else <user dir>/mods (read only) */
 const char* fe10_mods_dir(void);
 void fe10_settings_load(void);
-void fe10_settings_save(void);
+int fe10_settings_save(void);            /* 0 = the file could not be written */
+int fe10_settings_backup(const char* suffix);   /* copy settings.ini to settings.ini<suffix>; 0 = failed */
 const char* fe10_setting(const char* key, const char* def);
 int fe10_setting_int(const char* key, int def);
 int fe10_setting_bool(const char* key, int def);

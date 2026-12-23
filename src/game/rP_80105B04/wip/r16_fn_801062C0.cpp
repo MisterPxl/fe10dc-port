@@ -61,11 +61,19 @@ static inline void SysInit(SysF* h) {
 }
 struct FHdr {
     u8 pad[0x40];
+#if TARGET_PC   /* Path of Radiance's save as read from the card: big-endian */
+    FE10_BE32 magic;
+    FE10_BE32 ver;
+    FE10_BE32 time;
+    FE10_BE32 size;
+    FE10_BE32 crc;
+#else
     u32 magic;
     u32 ver;
     u32 time;
     u32 size;
     u32 crc;
+#endif
     u8 pad54[0xc];
     u8 x60, x61, x62, x63;
     u8 pad64[0xc];
@@ -89,8 +97,13 @@ static inline BOOL Valid(FHdr* h) {
     return h->ver == 0x20050201;
 }
 static inline BOOL SysValid(FHdr* h) {
+#if TARGET_PC   /* card data: big-endian (lbl_803EC180 gets these words copied as they are) */
+    if (fe10_ld32(&h->sys.magic) != 0x53595346) return 0;
+    return fe10_ld32(&h->sys.ver) == 0x20050201;
+#else
     if (h->sys.magic != 0x53595346) return 0;
     return h->sys.ver == 0x20050201;
+#endif
 }
 static inline BOOL CrcOk(FHdr* h) {
     void* w;

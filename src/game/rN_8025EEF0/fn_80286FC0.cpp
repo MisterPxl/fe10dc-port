@@ -1,5 +1,8 @@
 /* Item preview model draw */
 #include "game/rN_8025EEF0/prim2d.h"
+#if TARGET_PC
+#include "fe10/calm.h"
+#endif
 
 struct Vec3 { f32 x, y, z; };
 struct Mtx34 { f32 m[3][4]; };
@@ -51,7 +54,11 @@ void fn_80286FC0(void* const* p, f32 a, f32 b) {
     fn_80008F10(mdl, 0x80, 0x80, 0x80);
     fn_80008F20(mdl, 0xFF);
     fn_80008F64(mdl, 0xFF);
+#if TARGET_PC
+    fe10_calm_step(mdl);   /* standing model in a list */
+#else
     fn_800081D4(mdl);
+#endif
     fn_80007C58(mdl);
     if (o != 0) {
         fn_800F629C(o, mdl);

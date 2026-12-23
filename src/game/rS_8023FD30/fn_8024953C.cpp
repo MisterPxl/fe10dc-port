@@ -304,6 +304,9 @@ static inline void headerSeal(SaveHeader* h, int size) {
    stamp the new slot number and use count, re-seal, write. Retries while the
    file system reports busy (-3). */
 struct CopyArg { s8 a; s8 b; };
+#if TARGET_PC
+void fe10_restart_copied(int from, int to);   /* port/rvl-extra/restart.cpp */
+#endif
 int fn_8024953C(CopyArg* arg) {
     SaveHeader* buf;
     void* work;
@@ -371,6 +374,9 @@ int fn_8024953C(CopyArg* arg) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
+#if TARGET_PC
+    if (err == 0) fe10_restart_copied(arg->a, arg->b);
+#endif
     fn_80079978(buf);
     fn_80079978(work);
     return 0;

@@ -6,6 +6,7 @@
 /* Round 20, functionally equal (check_regs.py: sched): fn_800156C8. Self-contained. fn_80016368.c with exported bodies removed plus the draft from wip/fn_800156C8.c. Moved (harmless): the two int-to-float conversion temporaries use each other's stack slot (0x8/0x10), so their stw/lfd pairs are interleaved differently; before the second inner loop the two sth resets are scheduled before instead of after the lwz of the vertex pointer. */
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
+#include "fe10/calm.h"
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 
@@ -300,7 +301,11 @@ void fn_800156C8(PActor* a) {
     s = info->segs;
     for (; i < info->n; i++, s++, b++) {
         if (s->flags & 0x10) {
+#if TARGET_PC
+            b->delta = a->x5C * fe10_calm_rate();   /* free-running particles do not use the frame step */
+#else
             b->delta = a->x5C;
+#endif
             b->cur += b->delta;
             {
                 f32 len = b->hi - b->lo;

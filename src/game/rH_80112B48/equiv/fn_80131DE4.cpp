@@ -258,8 +258,8 @@ void fn_80131DE4(void) {
         }
 #if TARGET_PC
         {
-            extern void fe10_mouse_cursor_after(void);
-            fe10_mouse_cursor_after();
+            extern void fe10_mouse_cursor_after(int held);
+            fe10_mouse_cursor_after(lbl_804CB5B8->v34());
         }
 #endif
         W.b6D4 = 0;

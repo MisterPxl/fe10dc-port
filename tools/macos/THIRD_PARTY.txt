@@ -16,6 +16,15 @@ Bundled or linked components and their licenses:
   https://github.com/encounter/decomp-toolkit - MIT OR Apache-2.0.
 - Homebrew libraries copied into Contents/Frameworks: SDL3 (zlib), libpng (libpng License),
   zstd (BSD-3-Clause), FreeType (FreeType License), Brotli (MIT), Abseil (Apache-2.0).
+- FFmpeg 9.0.3 (Contents/Resources/modbuilder/ffmpeg/ffmpeg, a separate program that converts the movies of the
+  player's Blu-ray), https://ffmpeg.org - LGPL-2.1-or-later, built without GPL parts by
+  tools/ffmpeg/build.sh from the unchanged source
+  https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz, with libvpx and Opus (below) linked in.
+  Its license texts are beside it in LICENSE.txt.
+- libvpx (VP8/VP9 decoder), https://github.com/webmproject/libvpx - BSD-3-Clause, Copyright (c)
+  2010 The WebM Project authors; nestegg (WebM reader), https://github.com/mozilla/nestegg - ISC
+  License, Copyright (c) 2010 Mozilla Foundation; Opus (audio decoder), https://opus-codec.org -
+  BSD-3-Clause, Copyright (c) 2001-2023 Xiph.Org and contributors. All linked statically.
 - SDK, NW4R and runtime library sources from public decompilation projects (lib/ in the source
   tree): doldecomp/ogws, koopthekoopa/wii-ipl, SMGCommunity/Petari, xbret/xenoblade,
   Nikman800/wiiplay-pc, TeamOrre/xd-decomp - each under its own license.

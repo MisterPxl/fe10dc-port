@@ -373,6 +373,10 @@ by default.
 * Visual only: a texture the game copies from the EFB in a skipped frame (transitions, blur)
   keeps its older content in drawn frames. Drawn frames still differ from N=1 by only
   0.03-0.3 % of the pixels.
+* In fast forward (`FE10_FAST`) draws wait for their pipeline (`AuroraSetDrawsBlocking(true)`
+  every frame, `gx_aurora.cpp` `drawsBlockingForFast`). Without it, fast forward ran a whole
+  battle before the pipelines were ready (flat blue 1-6 battle, 2026-12-15). Normal play waits on
+  the render thread instead, see "Missing and stretched geometry while loading".
 * `FE10_TRACE_FAST=1` reports `render skip: every N, ... drawn, ... skipped, GXCopyTex ...`
   every 300 frames; `FE10_TRACE_RETRACE=1` prints the VI retrace count per frame.
 
@@ -444,3 +448,36 @@ Every one of them calls `DCFlushRange` after writing. `os_rvl.cpp` passes that c
 flushes per address range. At `GXLoadTexObj` / `GXLoadTlut`, an object whose data was flushed since its last load gets a new data version, so Aurora hashes the
 pixels again and uploads them if they changed. Cost on chapter id 35: 224 ranges known, 0.36 s of lookups in 14,200 frames.
 Seen working: the light mask (ORACLE.md, "Pictures of 26 maps"). The other effects were not compared with Dolphin.
+
+## Missing and stretched geometry while loading (2026-12-22)
+
+Report from a Windows tester: "when stuff is being loaded in, you can have a lot of missing geometry and vertex
+explosions". Two separate faults, both in shared code (Mac and Linux too).
+
+**Missing geometry.** Aurora compiled pipelines on one worker thread and dropped every draw whose pipeline was not
+ready. With an empty cache (first start, new version, new GPU driver) that is not "a frame or two": the 1-5 map
+appeared piece by piece for about a second, and the fighters of the first battle stayed invisible for about two
+(RTX 4080, i7-13700; about 220 pipelines, 8 s of compile time up to the end of that battle). Aurora patch 0008:
+the render thread waits for a pipeline that is still compiling (`get_pipeline`), and up to four threads compile. The
+picture now stands still instead, once per new scene and only until the cache is filled: about 1 s at the
+map load and again at the first battle.
+
+| compile threads | total wait, map load + first battle |
+|---|---|
+| 1 | 7.8 s |
+| 2 | 4.7 s |
+| 4 | 3.3 s |
+| 8 | 2.7 s |
+
+**Stretched geometry.** Aurora reads vertex arrays, matrices and textures on its FIFO thread, a little after the
+game issued the draw. The game frees models in the middle of a frame, and the block can be cleared or filled again at
+once. Seen in the unit overview of 1-9's preparations (the commander's model next to the list changes with the
+cursor), with battle models on the map: the old model was drawn with zeros or with the new model's vertices, and
+grey triangles covered the screen for one frame. It needs a busy CPU, so it showed mostly while loading. A second
+cause gave the same picture: array bases of the freed model cut the arrays of the new one short (`flushArrays`).
+Now every free (`fe10_on_mem_free`: `os_mem.c`, `heapover.cpp`) waits for the draws issued so far
+(`AuroraGXWaitDraws`, Aurora patch 0009) and forgets the array bases in the block, and arrays with a known extent
+are no longer bounded by their neighbours.
+
+Windows checkouts that were built before these patches: delete `deps/aurora/.fe10-patched` once, so that the build
+applies the whole series again (the Mac and Linux scripts notice it themselves).

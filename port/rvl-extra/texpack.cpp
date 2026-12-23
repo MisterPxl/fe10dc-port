@@ -31,7 +31,7 @@
 #endif
 #include <windows.h>
 #include <commdlg.h>
-#include <shlobj.h>
+#include "winfolder.h"
 #include <shellapi.h>
 #else
 #include <fcntl.h>
@@ -48,6 +48,10 @@
 #include <vector>
 
 #include "fe10/mods.h"
+#if defined(__linux__)
+#include <strings.h>
+#include "fe10/filedialog.h"
+#endif
 
 #ifndef _WIN32
 extern char** environ;
@@ -243,6 +247,14 @@ int fe10_texpack_install(const char* srcC, char* msg, size_t msgLen) {
             fs::remove_all(tmp, ec);
             return fail("The ZIP file could not be extracted.");
         }
+#elif defined(__linux__)
+        /* bsdtar (libarchive) or unzip keep UTF-8 names (one battle-models folder needs that) */
+        if (run({"bsdtar", "-xf", src, "-C", x.string()}, nullptr) != 0 &&
+            run({"unzip", "-q", "-o", src, "-d", x.string()}, nullptr) != 0 &&
+            run({"python3", "-m", "zipfile", "-e", src, x.string()}, nullptr) != 0) {
+            fs::remove_all(tmp, ec);
+            return fail("The ZIP file could not be extracted (install unzip or bsdtar).");
+        }
 #else
         if (run({"/usr/bin/ditto", "-x", "-k", src, x.string()}, nullptr) != 0) {
             fs::remove_all(tmp, ec);
@@ -329,6 +341,8 @@ void fe10_texpack_open_mods_dir(void) {
         auto pExec = (ShellExecFn)GetProcAddress(sh, "ShellExecuteA");
         if (pExec) pExec(nullptr, "open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     }).detach();
+#elif defined(__linux__)
+    std::thread([] { run({"xdg-open", fe10_mods_dir()}, nullptr); }).detach();
 #else
     std::thread([] { run({"/usr/bin/open", fe10_mods_dir()}, nullptr); }).detach();
 #endif
@@ -355,26 +369,7 @@ void fe10_texpack_pick_async(void) {
             "Radiant Dawn",
             MB_YESNOCANCEL | MB_ICONINFORMATION);
         if (choice == IDYES) {
-            HMODULE sh = LoadLibraryA("shell32.dll");
-            HMODULE ole = LoadLibraryA("ole32.dll");
-            if (sh) {
-                using BrowseFn = PIDLIST_ABSOLUTE(WINAPI*)(LPBROWSEINFOA);
-                using PathFn = BOOL(WINAPI*)(PCIDLIST_ABSOLUTE, LPSTR);
-                using FreeFn = void(WINAPI*)(LPVOID);
-                auto pBrowse = (BrowseFn)GetProcAddress(sh, "SHBrowseForFolderA");
-                auto pPath = (PathFn)GetProcAddress(sh, "SHGetPathFromIDListA");
-                auto pFree = ole ? (FreeFn)GetProcAddress(ole, "CoTaskMemFree") : nullptr;
-                if (pBrowse && pPath) {
-                    BROWSEINFOA bi{};
-                    bi.lpszTitle = "Choose the texture pack folder:";
-                    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-                    if (PIDLIST_ABSOLUTE pidl = pBrowse(&bi)) {
-                        char path[MAX_PATH] = "";
-                        if (pPath(pidl, path)) out = path;
-                        if (pFree) pFree(pidl);
-                    }
-                }
-            }
+            out = fe10_win_pick_folder("Choose the texture pack folder");
         } else if (choice == IDNO) {
             HMODULE cd = LoadLibraryA("comdlg32.dll");
             if (cd) {
@@ -395,6 +390,22 @@ void fe10_texpack_pick_async(void) {
         } else {
             rc = 1;
         }
+#elif defined(__linux__)
+        /* the desktop's file chooser (fe10/filedialog.h): a ZIP file, or any file inside the pack's
+           folder (its folder is taken) */
+        static const SDL_DialogFileFilter kFilters[] = {
+            {"Texture pack ZIP file", "zip"},
+            {"Texture pack folder: pick any file in it", "png;dds;ini;txt"},
+            {"All files", "*"},
+        };
+        fe10_pick_result r = fe10_pick(SDL_FILEDIALOG_OPENFILE,
+                                       "Add an HD texture pack (Dolphin format, RFEE01): a .zip file, or any file inside the pack's folder",
+                                       kFilters, 3, nullptr, "Add Pack");
+        out = r.path;
+        if (!out.empty() && !(out.size() > 4 && strcasecmp(out.c_str() + out.size() - 4, ".zip") == 0))
+            out = fs::path(out).parent_path().string();
+        rc = out.empty() ? 1 : 0;
+        if (r.failed) fprintf(stderr, "fe10: texture pack: no file chooser (xdg-desktop-portal); copy the pack into %s\n", fe10_mods_dir());
 #else
         rc = run({"/usr/bin/osascript", "-e",
                       "set k to button returned of (display dialog \"Add an HD texture pack: a folder or a .zip file with "

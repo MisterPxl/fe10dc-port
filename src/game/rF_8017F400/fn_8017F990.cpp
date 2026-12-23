@@ -1,4 +1,7 @@
 #include "game/rF_8017F400/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 extern "C" {
 
 typedef s64 OSTime;
@@ -20,7 +23,11 @@ extern OSTime lbl_804CB8E8; /* current frame time */
 int fn_8017F990(int a, int b)
 {
     int range = fn_8028DB54(b - a);
+#if TARGET_PC
+    int r = (fe10_calm_time() / (OS_TIMER_CLOCK / 1000)) % range;   /* all callers are pulses */
+#else
     int r = (OSGetTime() / (OS_TIMER_CLOCK / 1000)) % range;
+#endif
     if (a < b) {
         return r + a;
     }

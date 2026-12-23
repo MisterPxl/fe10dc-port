@@ -14,13 +14,11 @@
 
 struct GRow {
     enum Kind {
-        Section,   /* opens a page (act) */
+        Section,   /* opens a page (act); names[0], if any, is shown as its value (Action too) */
         Toggle,    /* names = {Off, On}; cur 0/1; set(v) */
         Choice,    /* names[]; cur; set(i); left/right steps, Confirm steps forward */
         Action,    /* act() on Confirm */
         Info,      /* text only, not selectable */
-        Binding,   /* input binding: names = {keyboard text, controller text}; left/right picks the
-                      column (cur), Confirm captures a new input for it (set(col)) */
     } kind = Info;
     std::string label;
     std::vector<std::string> names;
@@ -45,6 +43,18 @@ GRow grow_action(const std::string& label, std::function<void()> act, const std:
    button glyphs as the menu. The caller owns the selection and the input; this only draws it
    (every frame while it is shown, from the game thread inside the ImGui frame) and reports the
    mouse. */
+/* one key or button in the hint line at the bottom of the menu (input.cpp fills it, gamemenu.cpp
+   draws it) */
+struct GKey {
+    enum Shape { Cap, Pill, Face, Cross, Circle, Square, Triangle, DpadV, DpadH };
+    Shape shape = Cap;   /* Cap: key of the keyboard; Pill: shoulder button, stick ...; Face: round, one letter */
+    std::string text;
+    int color = 0;       /* Face: 0 white, 1 green, 2 red, 3 blue, 4 yellow */
+};
+/* what the player presses for action a (and b: a pair of directions), for the device used last:
+   keyboard and mouse (also at the start) or the controller. Empty: the touch overlay */
+std::vector<GKey> fe10_input_hint(int a, int b = -1);
+
 struct GPopupItem {
     std::string label;   /* left, in the menu font */
     std::string tag;     /* right, dimmer (turn number ...) */
@@ -81,6 +91,8 @@ void fe10_rows_rules(GRows& r);
 void fe10_rows_turbo(GRows& r);       /* input.cpp */
 void fe10_rows_controls(GRows& r);
 void fe10_rows_bindings(GRows& r);
+void fe10_rows_control_edit(GRows& r);   /* the inputs of the control chosen there */
+std::string fe10_input_key_name(int action);   /* its first key, "" without one */
 void fe10_rows_touch(GRows& r);       /* touch.cpp */
 void fe10_rows_rewind(GRows& r);      /* rewind_ui.cpp */
 void fe10_rows_saves(GRows& r);       /* savetransfer.cpp */
@@ -100,6 +112,8 @@ void fe10_gamemenu_opened(int how);     /* the menu was opened (0 key/pad, 1 gam
 void fe10_gamemenu_closed(void);
 int fe10_gamemenu_classic(void);        /* 1: the classic ImGui window is shown instead */
 void fe10_gamemenu_set_classic(int on);
+void fe10_gamemenu_go(const char* title);       /* game thread: open the page with that title */
+void fe10_gamemenu_select(const char* label);   /* any thread: select the row with that label (a literal) */
 void fe10_menu_sound(const char* name); /* game thread: one of the game's SFX_SYS_* sounds */
 void fe10_mods_settings_changed(void);  /* re-apply mod/texture switches (mods.cpp) */
 int fe10_present_aspect(void);          /* FE10_ASPECT_* the picture is shown with (mods.cpp) */

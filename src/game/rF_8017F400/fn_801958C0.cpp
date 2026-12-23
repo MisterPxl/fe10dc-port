@@ -1,4 +1,7 @@
 #include "game/rF_8017F400/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 
 extern "C" {
 
@@ -639,6 +642,11 @@ void fn_801985DC(Tween8* p)
     }
 }
 
+#if TARGET_PC
+#define FE10_ORB_TIME fe10_calm_time
+#else
+#define FE10_ORB_TIME OSGetTime
+#endif
 void fn_8019AD58(FMMarker* m)
 {
     if (m->model != NULL) {
@@ -654,7 +662,7 @@ void fn_8019AD58(FMMarker* m)
                 fe10_mouse_hand(m->x6, m->x8 - 15, 0);
             }
 #endif
-            f32 off = 6.0f * (f32)fn_80295940(3.141592f * (2.0f * ((f32)((OSGetTime() / (OS_TIMER_CLOCK / 1000)) % 2000) / 2000.0f)));
+            f32 off = 6.0f * (f32)fn_80295940(3.141592f * (2.0f * ((f32)((FE10_ORB_TIME() / (OS_TIMER_CLOCK / 1000)) % 2000) / 2000.0f)));
             if (m->model != NULL) {
                 fn_800E57B4(m->model, m->x6, m->x8 + off);
             }

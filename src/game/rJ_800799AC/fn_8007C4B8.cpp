@@ -144,7 +144,24 @@ void fn_8007C4B8(Pad* p, u8* wii, void* arg) {
 
 #define W (*(u32*)wii)
 #define TRG(m) ((p->raw & (m)) ? 0xFF : 0)
+#if TARGET_PC
+/* Mac port: the map camera's second stick (Wii B + d-pad on the remote) from its own bindings,
+   the right stick by default (fe10_input_camera, input.cpp); camera mode = B + A's raw 0x40 */
+int fe10_input_camera(short* x, short* y, int* mode);
+#define PORT_CAMERA \
+    { \
+        short cx, cy; \
+        int cm; \
+        if (fe10_input_camera(&cx, &cy, &cm)) { \
+            if (cx || cy) p->axis[2] = cx, p->axis[3] = cy; \
+            if (cm) p->raw |= 0x40; \
+        } \
+    }
+#else
+#define PORT_CAMERA
+#endif
 #define TAIL \
+    PORT_CAMERA \
     if (p->vE8() != 0) { \
         p->vD4(p->v14()); \
     } else if (p->vE4(arg) != 0) { \

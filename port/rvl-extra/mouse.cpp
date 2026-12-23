@@ -48,6 +48,8 @@ extern uint8_t lbl_803CAB38[];                            /* GameData: cursor ta
 extern uint8_t lbl_803CA870[];                            /* UnitCmdState (rC): action id +0x0C */
 extern uint32_t lbl_804CB700;                             /* map state flags (0x80 cursor locked, 0x400 restricted, 0x20 / 0x800 see demo()) */
 extern uint8_t lbl_803E7320[];                            /* tile list of the current map selection (rK) */
+void fn_80062230(void* gameData, float x, float y);       /* sets the camera target (+0x93C/+0x940) and its height (+0x94C) */
+void* fn_8000F470(void);                                  /* map camera: +0x108 its yaw in degrees */
 void* fn_800CFCB4(void* list, signed char x, signed char y); /* its entry for a tile, or null */
 }
 
@@ -68,6 +70,16 @@ float gView[3][4], gProj[7], gVp[6], gFbW = 608, gFbH = 456;
 /* the mouse placed the cursor: camera target kept in gCam (x, y, height) */
 bool gOwn;
 float gCam[3], gLastX, gLastY;
+/* camera keys (the arrow keys, input.cpp cameraKeys): they move the camera target over the map in
+   the screen's directions while the cursor stays. The view stays there until the cursor changes
+   its cell, or until a button is pressed while the cursor is out of the picture: then the game's
+   camera glides back to it. */
+bool gPanned;               /* gOwn, and the camera keys moved it: no sliding back to the cursor */
+bool gByMouse;              /* the mouse was the last to place the cursor: it follows the tile under the
+                               resting pointer while the map glides */
+float gPanX, gPanY;         /* -1..1, right / up on the picture */
+int gFreeFrame = -1000;     /* the player moves the map cursor (free or move target, not target choice) */
+int gFollowFrame = -1000;   /* the camera keys moved the view: the pointer is over another tile */
 
 /* click: Pending (waiting for the cursor hook) -> Ready (cursor placed) -> Press (button held) */
 enum { kIdle, kPending, kReady, kPress } gClick = kIdle;
@@ -365,7 +377,7 @@ bool demo() {
     if (!(lbl_804CB700 & 0x820)) return false;
     gUsedSerial = gMoveSerial;
     if (gClick == kPending) gClick = kReady, gClickFrame = gFrame;
-    gChase.on = gCyc.on = gIdx.on = gOwn = false;   /* gOwn: the camera is the script's */
+    gChase.on = gCyc.on = gIdx.on = gOwn = gPanned = gByMouse = false;   /* gOwn: the camera is the script's */
     return true;
 }
 
@@ -778,12 +790,12 @@ void fe10_mouse_map_drawn(const float* view) {
         fprintf(stderr, "fe10: mouse map camera: vp %.0f,%.0f %.0fx%.0f fb %.0fx%.0f proj %s\n", gVp[0], gVp[1], gVp[2], gVp[3],
                 gFbW, gFbH, gProj[0] == 0.f ? "perspective" : "ortho");
     gCamFrame = gFrame;
-    if (gTrace && gFrame % 100 == 0) {   /* where the cursor tile lands on the picture */
+    if (gTrace && gFrame % 20 == 0) {   /* where the cursor tile lands on the picture, the camera target */
         float cx = *(float*)(lbl_803CAB38 + 0x934), cy = *(float*)(lbl_803CAB38 + 0x938), sx, sy, d;
         int ix = (int)cx, iy = (int)cy;
         if (ix >= 0 && iy >= 0 && ix < 64 && iy < 64 &&
             project(ix + 0.5f, iy + 0.5f, (fn_801146A8(lbl_803EC898, ix, iy, 0) + fn_801146A8(lbl_803EC898, ix, iy, 3)) * 0.5f, sx, sy, d))
-            fprintf(stderr, "fe10: mouse frame %d cursor %d,%d at content %.3f,%.3f flags %#x hook %d cmd %02x %02x %02x %02x\n", gFrame, ix, iy, sx / gFbW, sy / gFbH, lbl_804CB700, gFrame - gHookFrame, lbl_803CA870[0xC], lbl_803CA870[0xD], lbl_803CA870[0xE], lbl_803CA870[0xF]);
+            fprintf(stderr, "fe10: mouse frame %d cursor %d,%d at content %.3f,%.3f camera %.2f,%.2f flags %#x hook %d cmd %02x %02x %02x %02x\n", gFrame, ix, iy, sx / gFbW, sy / gFbH, *(float*)(lbl_803CAB38 + 0x93C), *(float*)(lbl_803CAB38 + 0x940), lbl_804CB700, gFrame - gHookFrame, lbl_803CA870[0xC], lbl_803CA870[0xD], lbl_803CA870[0xE], lbl_803CA870[0xF]);
     }
 }
 
@@ -791,9 +803,20 @@ void fe10_mouse_map_drawn(const float* view) {
    centre) or 0 */
 int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
     std::lock_guard lk{gM};
+    if (gPanned && gFrame - gHookFrame > 1) {   /* back from a menu, a battle, the enemy's phase */
+        const float* t = (const float*)(lbl_803CAB38 + 0x93C);
+        if (std::fabs(t[0] - gCam[0]) + std::fabs(t[1] - gCam[1]) > 0.01f) gOwn = gPanned = false;   /* the game moved the camera */
+    }
     gHookFrame = gFrame;
-    if (gOwn && (cx != gLastX || cy != gLastY)) gOwn = false;   /* d-pad / stick moved it: the game's camera again */
-    if (!gEnabled || gFrame - gCamFrame > 3 || demo()) return 0;
+    /* d-pad / stick moved it: the game's camera again (after the camera keys the game may still be
+       centring the cursor in its cell) */
+    const bool cell = (int)cx != (int)gLastX || (int)cy != (int)gLastY;
+    if (gPanned || !gOwn ? cell : cx != gLastX || cy != gLastY) gByMouse = gOwn = gPanned = false;
+    const bool target = gSelect || ((lbl_804CB700 & 0x400) && lbl_803CA870[0xC]);
+    const bool script = demo();
+    if (!target && !script) gFreeFrame = gFrame;
+    if (gByMouse && gFrame - gFollowFrame <= 60) gMoveSerial++;   /* the map slides under the pointer (the camera eases out for about a second) */
+    if (!gEnabled || gFrame - gCamFrame > 3 || script) return 0;
     int tx, ty;
     if (gClick == kPending) {
         gClick = kReady, gClickFrame = gFrame;
@@ -824,7 +847,11 @@ int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
         if (gClick == kReady && gClickFrame == gFrame) gClick = kIdle;   /* a click there does nothing */
         return 0;
     }
-    if ((int)cx == tx && (int)cy == ty) return 0;
+    if ((int)cx == tx && (int)cy == ty) {
+        if (!gOwn) gLastX = cx, gLastY = cy;
+        gByMouse = true;
+        return 0;
+    }
     if (gTrace) fprintf(stderr, "fe10: mouse cursor %d,%d -> %d,%d flags %#x (frame %d)\n", (int)cx, (int)cy, tx, ty, lbl_804CB700, gFrame);
     *x = tx + 0.5f;
     *y = ty + 0.5f;
@@ -834,31 +861,66 @@ int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
         gOwn = true;
     }
     gLastX = *x, gLastY = *y;
+    gByMouse = true, gPanned = false;
     return 1;
 }
 
 /* end of rH fn_80131DE4: while the mouse placed the cursor, the camera target (GameData
    +0x93C/+0x940, height +0x94C; rH fn_8012FCD8 follows it) stays put; only when the cursor gets
-   close to the edge of the picture it slides toward the cursor (edge scrolling) */
-void fe10_mouse_cursor_after(void) {
+   close to the edge of the picture it slides toward the cursor (edge scrolling). The camera keys
+   move it here. held = the game's pad bits held now */
+void fe10_mouse_cursor_after(int held) {
     std::lock_guard lk{gM};
-    if (!gOwn) return;
+    const bool pan = gFreeFrame == gFrame && (gPanX != 0 || gPanY != 0);
+    if (!gOwn && !pan) return;
     float* tgt = (float*)(lbl_803CAB38 + 0x93C);
     float cx = *(float*)(lbl_803CAB38 + 0x944), cy = *(float*)(lbl_803CAB38 + 0x948);
+    if (pan) {
+        if (!gOwn) {
+            gCam[0] = tgt[0], gCam[1] = tgt[1], gCam[2] = tgt[4];
+            gLastX = cursorX(), gLastY = cursorY();
+            gOwn = true;
+        }
+        if (!gPanned && gTrace) fprintf(stderr, "fe10: camera keys from %.1f,%.1f (frame %d)\n", gCam[0], gCam[1], gFrame);
+        gPanned = true;
+        gFollowFrame = gFrame;
+        /* as fast as the stick moves the cursor, turned with the camera as rH fn_80131DE4 does */
+        const float yaw = -*(const float*)((const uint8_t*)fn_8000F470() + 0x108) * 0.017453292f;
+        const float k = 0.22f / std::max(1.f, std::sqrt(gPanX * gPanX + gPanY * gPanY));
+        const signed char* b = (const signed char*)lbl_803EC898 + 8;   /* x0 y0 x1 y1 */
+        gCam[0] += k * (std::cos(yaw) * gPanX - std::sin(yaw) * gPanY);
+        gCam[1] -= k * (std::sin(yaw) * gPanX + std::cos(yaw) * gPanY);
+        gCam[0] = std::clamp(gCam[0], (float)b[0], std::max((float)b[0], b[2] - 0.01f));
+        gCam[1] = std::clamp(gCam[1], (float)b[1], std::max((float)b[1], b[3] - 0.01f));
+        fn_80062230(lbl_803CAB38, gCam[0], gCam[1]);
+        gCam[2] = tgt[4];
+    }
     float sx, sy, d;
+    bool seen = false;   /* the cursor is on the picture */
     int ix = (int)cx, iy = (int)cy;
     if (gFrame - gCamFrame <= 3 && ix >= 0 && iy >= 0 && ix < 64 && iy < 64 &&
         project(cx, cy, fn_801146A8(lbl_803EC898, ix, iy, 0), sx, sy, d)) {
         float u = sx / gFbW, v = sy / gFbH;
-        const float k = 0.12f;   /* tiles per frame */
+        seen = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+        const float k = gPanned ? 0.f : 0.12f;   /* tiles per frame */
         float dx = cx - gCam[0], dy = cy - gCam[1];
         if ((u < 0.12f && dx < 0) || (u > 0.88f && dx > 0)) gCam[0] += dx < -k ? -k : dx > k ? k : dx;
         if ((v < 0.18f && dy < 0) || (v > 0.82f && dy > 0)) gCam[1] += dy < -k ? -k : dy > k ? k : dy;
+    }
+    if (gPanned && !pan && !seen && (held & ~0xF)) {   /* a button for a cursor out of sight: back to it */
+        if (gTrace) fprintf(stderr, "fe10: camera back to the cursor (frame %d)\n", gFrame);
+        gOwn = gPanned = gByMouse = false;
+        return;
     }
     tgt[0] = gCam[0];
     tgt[1] = gCam[1];
     tgt[4] = gCam[2];
 }
+
+/* input.cpp: the camera keys, every pad read */
+void fe10_mouse_pan(float x, float y) { std::lock_guard lk{gM}; gPanX = x, gPanY = y; }
+/* the player is moving the map cursor: the camera keys are the camera's */
+int fe10_mouse_map_free(void) { std::lock_guard lk{gM}; return gFrame - gFreeFrame <= 3; }
 
 /* rK menus (fn_800D4FAC, every frame while a menu is active): the menu's position x, y (top
    left, 2D space 608 x 448 = rJ fn_8007EA48 ortho inside the GX viewport; these menus are

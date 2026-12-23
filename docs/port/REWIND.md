@@ -29,8 +29,8 @@ later Fire Emblem games. Code: `port/rvl-extra/rewind.cpp` (snapshots, restore, 
 [rewind]
 enabled = on          ; default off
 per_chapter = 3       ; 1..10, 0 = unlimited; default 3
-rng = new             ; new (default): repeating an attack can turn out differently
-                      ; same: the RNG goes back too, the same action gives the same result
+rng = same            ; same (default): the RNG goes back too, the same action gives the same result
+                      ; new: repeating an attack can turn out differently
 ```
 
 ## How it works
@@ -91,7 +91,7 @@ hashes and the restore writes them back after reading the stream.
 `+0x10`, chapter = GameData `+0x10`). A battle map that appears without a suspend having been
 resumed counts as a fresh chapter start and sets the count to 0; `fn_80044588` (resume) calls
 `fe10_rewind_map_start(1)`, which keeps it. So reloading a Battle Save does not give uses back;
-restarting the chapter from its start save does reset them (as a new attempt). Snapshots
+restarting the chapter from its start save or with Restart (RESTART.md) does reset them (as a new attempt). Snapshots
 themselves are not saved: after loading a Battle Save the list starts again at that point.
 
 **Map menu entry.** The map menu definition `lbl_804CB160` points at the 0-terminated entry list
@@ -120,7 +120,7 @@ snapshot, rewind and map start. Scripts: `../private/rewind/tests/`.
 | Part 2, 2-3 turn 4 suspend (ch2_3_t4): actions, rewind 2, end turn, rewind over the phase change, next turn | correct states, no crash to frame 40000 |
 | Overlay via keyboard (FE10_INPUT_SIM R, Up, Space held 30 frames) | rewinds, the held Space does not reach the game |
 | Map menu entry (bot `pick 0x800 Rewind`) | overlay opens after the menu closes |
-| Rewind off | no snapshots, menu without the entry, R shows "Rewind is off (F1 > Rewind)" |
+| Rewind off | no snapshots, menu without the entry, R shows "Rewind is off (mod menu > Rewind)" |
 | playtest.py --fast prologue_pp1 (rewind off by default) | PASS 2/2 |
 
 Second round (2026-11-22, branch rewind-tests):

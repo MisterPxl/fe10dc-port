@@ -34,6 +34,8 @@
 extern "C" void fe10_cloud_init(const char* localDir);
 extern "C" void fe10_cloud_saved(const char* localPath);
 
+extern "C" const char* fe10_user_dir(void);   /* settings.cpp */
+
 namespace {
 enum {
     NAND_OK = 0,
@@ -160,6 +162,8 @@ const std::string& root() {
                     s = std::string(u && *u ? u : ".") + "\\fe10_host\\nand";
                 }
             }
+#elif defined(__linux__)
+            s = std::string(fe10_user_dir()) + "/nand";
 #else
             const char* h = getenv("HOME");
             s = std::string(h ? h : ".") + "/Library/Application Support/fe10_host/nand";
@@ -385,11 +389,3 @@ extern "C" int fe10_nand_backup(const char* why, char* out, int size) {
     return ok ? 1 : 0;
 }
 
-/* GameCube memory card (the game looks for Path of Radiance data in slot A to carry it over):
-   no card is attached on the host. */
-extern "C" int fe10_CARDProbeEx(int chan, int* memSize, int* sectorSize) {
-    (void)chan;
-    if (memSize) *memSize = 0;
-    if (sectorSize) *sectorSize = 0;
-    return -3;   /* CARD_RESULT_NOCARD */
-}

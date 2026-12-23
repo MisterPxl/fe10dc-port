@@ -13,7 +13,7 @@ Steps (each skipped when already present):
   3. Checkout Aurora at the pinned commit and apply port\aurora-patches\*.patch.
   4. Generate build\port-host\sources.cmake (with Win64 F/I ABI shims via win64_abi.py).
   5. Configure and build build\port-gfx\fe10_host.exe with LLVM-MinGW (Clang + lld + Ninja).
-  6. Copy runtime DLLs (webgpu_dawn, dxcompiler, dxil, SDL3, libpng16, libzlib, libc++, libunwind)
+  6. Copy runtime DLLs (webgpu_dawn, dxcompiler, dxil, SDL3, libpng16, libzlib1, libc++, libunwind)
      into the output directory alongside fe10_host.exe.
 #>
 param(
@@ -30,6 +30,28 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# Runs a native program. Windows PowerShell 5.1 turns every stderr line of a native program into an
+# error record when the output is redirected (`*>&1 | Out-File`), and "Stop" makes the first one (e.g. a
+# CMake deprecation warning) abort the build. Native steps are judged by their exit code instead.
+function Invoke-Native([scriptblock]$Block) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { & $Block } finally { $ErrorActionPreference = $prev }
+}
+
+# The real Python interpreter for a name or path. On a fresh Windows, `python` on PATH is often the
+# Microsoft Store placeholder (WindowsApps\python.exe), which only opens the Store; it prints nothing and
+# fails, so ask each candidate for sys.executable; only the default name falls back to the `py` launcher.
+function Resolve-Python([string]$Name) {
+    foreach ($cand in @(@($Name) + @(if ($Name -eq "python") { "py" }))) {
+        $pre = @(if ($cand -eq "py") { "-3" })
+        if (-not (Get-Command $cand -ErrorAction SilentlyContinue)) { continue }
+        $exe = Invoke-Native { & $cand @pre -c "import sys; print(sys.executable)" 2>$null }
+        if ($LASTEXITCODE -eq 0 -and $exe -and (Test-Path ([string]$exe).Trim())) { return ([string]$exe).Trim() }
+    }
+    throw "No working Python 3 found ('$Name'). Install Python 3 from python.org (the Microsoft Store placeholder in WindowsApps is not Python) or pass -Python <path to python.exe>."
+}
 $AuroraCommit = "f77492f74b0a81895511220bafa6bdc7e8bb9734"
 $DolSha1 = "D1B8DEABFEC5A96BF38945665FFE203867612C1C"
 
@@ -55,7 +77,7 @@ try {
         } else {
             if (-not $Dtk) { $Dtk = Join-Path $Root "build\tools\dtk.exe" }
             if (-not (Test-Path $Dtk)) { throw "dtk.exe not found; pass -Dtk <path to dtk.exe> to extract a disc image." }
-            & $Dtk disc extract -q $Disc (Join-Path $Root "orig\RFEE01")
+            Invoke-Native { & $Dtk disc extract -q $Disc (Join-Path $Root "orig\RFEE01") }
             if ($LASTEXITCODE -ne 0) { throw "dtk disc extract failed ($LASTEXITCODE)" }
         }
     }
@@ -71,7 +93,7 @@ try {
         if (-not $Dtk) { $Dtk = Join-Path $Root "build\tools\dtk.exe" }
         if (-not (Test-Path $Dtk)) { throw "dtk.exe not found at $Dtk; pass -Dtk <path>" }
         Write-Host "== 2. splitting main.dol with dtk"
-        & $Dtk dol split (Join-Path $Root "config\RFEE01\config.yml") (Join-Path $Root "build\RFEE01")
+        Invoke-Native { & $Dtk dol split (Join-Path $Root "config\RFEE01\config.yml") (Join-Path $Root "build\RFEE01") }
         if ($LASTEXITCODE -ne 0) { throw "dtk dol split failed ($LASTEXITCODE)" }
     } else {
         Write-Host "== 2. build\RFEE01\asm already present"
@@ -115,7 +137,8 @@ try {
     $SourcesFile = Join-Path $Root "build\port-host\sources.cmake"
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SourcesFile) | Out-Null
     Write-Host "== 4. generating sources.cmake (tools\port\host_sources.py)"
-    & $Python (Join-Path $Root "tools\port\host_sources.py") --clang $Clang --out $SourcesFile -j $Jobs
+    $Python = Resolve-Python $Python
+    Invoke-Native { & $Python (Join-Path $Root "tools\port\host_sources.py") --clang $Clang --out $SourcesFile -j $Jobs }
     if ($LASTEXITCODE -ne 0) { throw "host_sources.py failed ($LASTEXITCODE)" }
 
     # --- 5. Configure + build fe10_host.exe ---
@@ -136,9 +159,9 @@ try {
         $CmakeArgs += "-DFE10_AURORA_FETCHCONTENT_DIR=$($AuroraFetchContentDir -replace '\\','/')"
     }
     Write-Host "== 5. configuring and building fe10_host.exe"
-    & $Cmake @CmakeArgs
+    Invoke-Native { & $Cmake @CmakeArgs }
     if ($LASTEXITCODE -ne 0) { throw "CMake configure failed ($LASTEXITCODE)" }
-    & $Ninja -C $BuildDir -j $Jobs fe10_host
+    Invoke-Native { & $Ninja -C $BuildDir -j $Jobs fe10_host }
     if ($LASTEXITCODE -ne 0) { throw "Ninja build failed ($LASTEXITCODE)" }
 
     # --- 6. Stage runtime DLLs ---

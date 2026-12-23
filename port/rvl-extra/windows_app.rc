@@ -1,0 +1,2 @@
+/* fe10_host.exe: the application manifest (1 = CREATEPROCESS_MANIFEST_RESOURCE_ID, 24 = RT_MANIFEST) */
+1 24 "windows_app.manifest"

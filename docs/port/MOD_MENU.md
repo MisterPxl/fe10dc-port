@@ -12,8 +12,8 @@ screenshot tooling).
 |---|---|
 | anywhere (title, map, cutscenes, movies) | hold **Select+Start** (Wii −/+; Xbox View+Menu, PlayStation Share/Options) for 0.5 s; again to close |
 | anywhere | F1 / the controller's guide button (as before) |
-| title file menu (and the chapter-end save menus) | the game's help bar shows "⊖ Mod Settings"; **Minus** (pad Select, key M) opens the menu |
-| map menu (player phase) | entry **Mod Settings** between Battle Save / Rewind and End |
+| title file menu (and the chapter-end save menus) | the game's help bar shows "⊖ Mod Settings"; **Minus** (pad Select, key 3) opens the menu |
+| map menu (player phase) | entry **Mod Settings** between Battle Save / Rewind / Restart and End |
 
 The game's file menu has six fixed entries filling the screen (Resume Chapter … Extras, six
 window slots in its 0x4F0-byte state at `lbl_804CB934`) and the US version has no options menu on
@@ -80,8 +80,34 @@ the button hints sit at the bottom. Mouse: hovering selects (a resting pointer d
 activates, clicks on the left/right half of a value step it, wheel moves the selection, right
 click = Cancel; the gauntlet stays the mouse pointer.
 
-Button Bindings: Left/Right picks the keyboard or controller column, Confirm waits for the next
-key or button (Esc or 6 s cancels), "Reset all bindings". Restart notes appear as orange rows.
+Button Bindings lists the controls with their inputs, Confirm opens "Change Control" (remove, add,
+default; [INPUT.md](INPUT.md), "Keyboard layout and changing controls"), "Reset all controls" asks
+once more. Restart notes appear as orange rows.
+
+## Rework (2026-12-20)
+
+| Page | Change |
+|---|---|
+| all | Opening or leaving a page no longer skips a frame: `drawAndHandle` used to return after the input that changed the page ("drawn next frame"), so the dark backdrop and window vanished for one frame (visible flicker). Now the new page is drawn in the same frame (`redraw`, input off). `FE10_TRACE_MENU=1` logs "frame N without the menu (flicker)": 8 page changes gave 8 such frames before, 0 now. The help area has three lines (was two, longer texts were cut). |
+| Textures | **Load HD Textures**: the system folder dialog (`modtools.cpp`: osascript "choose folder" / `winfolder.h`: IFileOpenDialog, a path can be typed / desktop portal), the chosen folder is used in place as mod `hd-folder` (`[textures] hd_folder`, priority 5): a Dolphin pack (`tex1_*`, any subfolders) or a mod-style `textures/` folder; nothing is copied. It is checked for `tex1_*.png/.dds` first; "Remove HD textures folder" forgets it. Texture-only mods of the mods folder (the HD pack) are listed here as toggles. **Sharp fonts** (Off / variants, restart) and **Button icons** moved here from Mods. |
+| Mods | Battle models: none installed: only **Generate Battle Models**; installed: **Battle Models** On / Off (`map.battle_models_on_map`, the same switch as on the Graphics page; On also turns the mod on) and **Regenerate Battle Models**. The generator: `tools/mods/build_battle_models.py` runs in the background with Python 3 (`modtools.cpp`, progress in the row, log `<user dir>/battle_models.log`), result = the approved final state (bmreview README), restart to use. |
+| Mods (2026-12-22) | A mod with `videos/` is listed here with everything about the movies below it: **Movie language** and **Subtitles** ([HD_MOVIES.md](HD_MOVIES.md)). Its On / Off also works in the middle of a movie. |
+| Mods (2026-12-22) | **Generate HD Pack** (**Regenerate HD Pack** once all of it is there) and **Set Mod Folder** (both were "Build Mods from Disc..."): the choices of the first-start page, one window each (`modbuild.cpp`, [RELEASE.md](RELEASE.md)); a new HD pack is used after a restart, new movies at once. |
+| Mods (2026-12-22) | **Import HD Movies from Blu-ray**: takes a folder of its own (`mods.movies_folder`) and leaves the HD texture folder alone. Only there while some of the ten movies are missing in `hd-movies/videos`; without any movies it stands alone, without **Movie language** and **Subtitles**. |
+| Speed | "EXP and level-up" renamed **EXP and level-up animation**. Turbo button default **Toggle**. |
+| Text and Battles | **Danger zone** + colour moved here from Map; the help names the in-game button (Wii B tapped alone: the bound controller button and key, default Y / Triangle and V). |
+| Rewind | RNG afterwards default **Keep** (`rewind.rng = same`). |
+| Game Rules | Level-ups "Random" renamed **Random (original)**. |
+
+Battle model generator (`tools/mods/build_battle_models.py --files DISC --mods MODS`): all map
+models from `battle_retarget.py` in N parallel parts (CPU count - 1), then the Black Knight
+(`battle_retarget_bk.py`, `BM_RARM_DOWN=0.5`, line `ja*<size x REVIEW 1.1>^1.9`) and Sanaki
+(`battle_retarget_r1.py`) over them; old motions kept as `motions.bak_regen`. Check 2026-12-20:
+5.5 min on 10 cores, 200 models, every file and `units.txt` identical to the installed motions of
+the Mac app (2026-12-19 sync). The game finds the source folder by `FE10_SOURCE_DIR` (env, then
+`[mods] source_dir`, then the checkout it was built from, then parent folders of the executable).
+Tests: `FE10_BMGEN_ONLY=a,b` limits a run, `FE10_SET_AT="F:textures.hd_folder=PATH"` loads a
+folder like the dialog.
 
 ## Tests (2026-11-22, windowed, HD pack + sharp font, `FAST=0`)
 
@@ -90,7 +116,7 @@ Screenshots: `../private/modmenu_controller/`.
 | Test | Result |
 |---|---|
 | title file menu (prologue_pp1, `P` twice) | help bar "⊖ Mod Settings" drawn by the game (01) |
-| key M in the file menu | menu opens, pages Graphics / Controls / Bindings navigated by arrow keys + Return / Escape (02-05) |
+| key M (now 3) in the file menu | menu opens, pages Graphics / Controls / Bindings navigated by arrow keys + Return / Escape (02-05) |
 | virtual Xbox pad (`FE10_VPAD=xbox`): View+Menu held 40 frames in the file menu | opens (no Minus open/close flicker); bindings page: Confirm, pad press R-stick -> `pad.wii_b = rightstick` saved (06) |
 | map menu (prologue map) | "Mod Settings" listed; with rewind on: Battle Save, Rewind (grey), Mod Settings, End (10, 11) |
 | map menu entry -> Map page -> Danger zone On -> close | `map.danger_zone = on`, map back at the free cursor with the danger zone drawn, map menu opens again (12-14) |
@@ -99,8 +125,7 @@ Screenshots: `../private/modmenu_controller/`.
 | Select+Start held during the intro movie | menu over the movie; after closing the movie keeps playing (30, 31); control run: a plain Start tap at the same frame skips to the title (32) |
 | `FE10_ASPECT=4:3` | panel fits, value column sized to the page (40) |
 
-Test inputs: `FE10_INPUT_SIM` (keys set the state directly, so key *capture* in the bindings page
-can only be tested with the virtual pad), `FE10_VPAD`/`FE10_VPAD_PRESS` (real SDL gamepad
+Test inputs: `FE10_INPUT_SIM` (keys set the state directly; capture in the bindings page sees them), `FE10_VPAD`/`FE10_VPAD_PRESS` (real SDL gamepad
 events), `FE10_TRACE_MENU=1` (page/row changes), `FE10_MENU_PAGE=<title>` (open on a page),
 `FE10_MENU=1` (open at start).
 
@@ -109,6 +134,6 @@ events), `FE10_TRACE_MENU=1` (page/row changes), `FE10_MENU_PAGE=<title>` (open 
 - Mouse use of the new menu was checked only by code review (hover/click/wheel); no automated
   mouse test.
 - Base / preparation menus have no "Mod Settings" entry (Select+Start works there).
-- The help text area holds two lines; longer help texts are cut.
+- The help text area holds three lines; longer help texts are cut.
 - The game's own Options screen (map menu > Options) is unchanged; mod settings are not merged
   into it.
