@@ -763,13 +763,13 @@ class Format2Tests(Project):
                 ([dict(nell, background="s/f94")], None), ([hall, without(nell, "speaker")], None), ([dict(hall, music="BGM_EVT_NORMAL1"), nell], None),
                 ([hall, dict(without(nell, "text"), side="left"), ivo], None), ([hall, dict(nell, side="mid-left", mood="smile", eyes="closed"), gone, nell], None),
                 ([hall, hall, nell], None), (crowd and [hall] + crowd, None), ([dict(hall, **{"if": flag}), dict(nell, **{"if": flag})], None),
-                ([nell], "#/events/0: the intro has no map: its first line needs a background"),
-                ([dict(nell, on="outro"), dict(hall, on="outro")], "#/events/0: the outro has no map"),
+                ([nell], "#/events/0: the intro has no battle map: its first line needs a background or a map"),
+                ([dict(nell, on="outro"), dict(hall, on="outro")], "#/events/0: the outro has no battle map"),
                 ([dict(hall, background="views/none.png"), nell], "#/events/0/background"), ([dict(hall, background="s/hall"), nell], "#/events/0/background"),
                 ([dict(hall, background="../hall.png"), nell], "#/events/0/background"),
                 ([dict(hall, music="hall.wav"), nell], "#/events/0/music"), ([hall, dict(nell, music="BGM_EVT_NORMAL1")], "#/events/1/music: needs a background"),
-                ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background, in the intro or the outro"),
-                ([hall, dict(nell, **{"if": flag})], "#/events/1: the lines of a scene have the same if as its background"),
+                ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background or a map, in the intro or the outro"),
+                ([hall, dict(nell, **{"if": flag})], "#/events/1: the lines of a scene have the same if as its first line"),
                 ([hall, gone], "#/events/1/leave: nell is not in the scene"), ([hall, dict(nell, side="left"), dict(gone, text="Bye.")], "#/events/2/leave: goes without text and side"),
                 ([hall, dict(nell, side="left"), dict(ivo, side="left"), gone], "#/events/3/leave: nell is not in the scene"),
                 ([hall, dict(nell, side="left"), dict(gone, leave=False)], "#/events/2/leave: expected true"),
@@ -781,6 +781,32 @@ class Format2Tests(Project):
             with self.subTest(lines=lines):
                 self.write(MAP, dict(original, events=lines))
                 self.check(problem, target=True)
+        # On a world map, own or the disc's.
+        sea, there = {"on": "intro", "map": "views/hall.png"}, {"x": 10, "y": 20}
+        view, mark, route = dict(there, height=100), dict(there, color="yellow"), {"points": [there, there], "color": "blue"}
+        does = lambda **fields: dict({"on": "intro"}, **fields)
+        for lines, problem in (
+                ([sea, nell], None), ([dict(nell, map="tellius", music="BGM_EVT_NORMAL1", view=view, marks=[mark], route=route)], None), ([dict(sea, on="outro")], None),
+                ([sea, does(view=view), does(marks=[]), does(route=route), dict(nell, side="left"), gone], None), ([hall, nell, sea, nell, hall], None),
+                ([sea] + [does(route=route)] * 8, None), ([sea] + [does(route=route)] * 9, "#/events/9/route: more than 8 routes on one map"),
+                ([sea] + [does(route=route)] * 8 + [sea, does(route=route)], None), ([dict(sea, marks=[mark] * 20)], None), ([dict(sea, marks=[mark] * 21)], "#/events/0/marks: more than 20 marks"),
+                ([dict(sea, background="s/f94")], "#/events/0/map: a line has a map or a background, not both"),
+                ([dict(sea, on="start"), dict(nell, on="start")], "#/events/0/map: the world map shows in the intro and the outro only"),
+                ([hall, does(view=view)], "#/events/1/view: needs a map before it"), ([hall, dict(nell, marks=[])], "#/events/1/marks: needs a map before it"),
+                ([hall, sea, hall, does(route=route)], "#/events/3/route: needs a map before it"), ([sea, dict(nell, side="left", mood="smile")], "#/events/1/mood: faces do not move on the world map"),
+                ([dict(sea, map="crimea")], "#/events/0/map: expected a portable relative path"), ([dict(sea, map="views/none.png")], "#/events/0/map"), ([dict(sea, map="../hall.png")], "#/events/0/map"),
+                ([dict(sea, view=there)], "#/events/0/view: missing field height"), ([dict(sea, view=dict(view, height=0))], "#/events/0/view/height"),
+                ([dict(sea, marks=[dict(mark, color="pink")])], "#/events/0/marks/0/color: expected one of red green blue yellow"),
+                ([dict(sea, route=dict(route, color="yellow"))], "#/events/0/route/color: expected one of red green blue"),
+                ([dict(sea, route=dict(route, points=[there]))], "#/events/0/route/points: expected 2 to 16 points"), ([dict(sea, route=dict(route, points=[there] * 17))], "#/events/0/route/points: expected 2 to 16 points")):
+            with self.subTest(lines=lines):
+                self.write(MAP, dict(original, events=lines))
+                self.check(problem, target=True)
+        for name in ("a.png", "b.png"):
+            (picture.parent / name).write_bytes(b"\x89PNG")
+        for names, problem in ((("hall", "a", "hall"), None), (("hall", "a", "b"), "#/chapters: exceeds 2 world maps of its own")):
+            self.write(MAP, dict(original, events=[dict(sea, map="views/%s.png" % n) for n in names] + [dict(sea, map="tellius")]))
+            self.check(problem, target=True)
         # Five portraits stand at once.
         db = self.read(DB)
         names = ["p%d" % i for i in range(6)]

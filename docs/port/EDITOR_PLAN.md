@@ -437,6 +437,21 @@ All are optional.
 - **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
 - Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, a full pack at the victory.
 
+### The world map, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A line of the `intro` or the `outro` can open a world map, with a camera, lights, routes and portraits ([format](../formats/campaign.md#the-world-map), [what the game does](../formats/maps_events.md#5-the-world-map)).
+`script_checks/worlds` plays one campaign in 4:3 and 16:9 at once, in under a minute: every line passes.
+
+- **Seen in the game:** two maps of the project and that of the disc; camera, lights, routes and portraits at their places in both formats; a map before and after a background, in the `intro` and the `outro`; a text of two pages.
+  By hand-written bots, looked at in pictures: 20 lights, 5 portraits and 8 routes at once; the scene skipped with PLUS in the `intro` and in the `outro`, and the chapter goes on.
+- **How:** the game knows its maps by name and has four pictures. The builder replaces two of them and writes the scripts as the disc's are. Three bits that no script of the disc uses tell the port to count places
+  in pixels of the picture, or of the screen for portraits: on 16:9 the disc's own scripts leave the camera beside its place. `ppcheck`: identical.
+- **A fault of the port, corrected:** the lines of the routes did not show, only the arrow heads, on the maps of the disc as well ([P4_GFX.md](P4_GFX.md)). The scenes of *Radiant Dawn* itself were not played again, nor compared with Dolphin.
+- **`verify.py`** reads the scripts, the texts, the routes and the pictures again without the builder's code.
+- **In Campaign Studio:** the map of a line, camera, lights and routes with their numbers. `fe10_editor_ui` clicks them. Not looked at in the real application, and nothing is placed by a click on the picture.
+- **The rest:** the 21 other campaign checks of `script_checks` pass; 47 projects without the new fields, the FE7 chapters among them, build the same files as before; graphics tests 15 of 15, format tests 5 of 5, both also with ASan and UBSan but for the interface.
+- Not done: small figures that walk on the map. Not run: Windows, Rev 1.
+
 ### Scenes of fights, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 A fight takes the 3D scene of the terrain where the attacked unit stands, and a terrain can name another one with `fight` ([format](../formats/campaign.md#terrain)).

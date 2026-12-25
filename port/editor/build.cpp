@@ -6,6 +6,7 @@
 #include "scenery.hpp"
 #include "document.hpp"
 #include "script.hpp"
+#include "world.hpp"
 
 #include <algorithm>
 #include <set>
@@ -180,13 +181,44 @@ string blocked_walk(const Project& p, const Chapter& c, const Plan& map, const I
 }
 
 struct Step { string who; int x, y; bool leave; }; // on the map of the game
-struct Line { string label, flag, music{}; std::vector<Step> walks{}; };
+// What happens on the world map, and then the text, if there is one.
+struct Shot { std::optional<Camera> camera{}; std::vector<campaign::Mark> marks{}; bool marked = false; std::optional<Curve> route{}; string come{}, side{}, leave{}, label{}; };
+struct Line { string label, flag, music{}; std::vector<Step> walks{}; string gid{}; std::vector<Shot> shots{}; };
 using Cues = std::map<string, std::vector<Line>>;
+
+// What a line of a map scene does there, for the script.
+string add_shot(const Dialogue& e, const World& world, const string& route, std::vector<Shot>& shots) {
+    const string size = " The map has " + std::to_string(world.width) + " x " + std::to_string(world.height) + " pixels.";
+    auto outside = [&](const Tile& at) { return at.x >= world.width || at.y >= world.height; };
+    auto place = [&](const Tile& at) { return std::to_string(at.x) + ", " + std::to_string(at.y); };
+    auto& shot = shots.emplace_back();
+    if (e.view || !e.map.empty()) {
+        if (e.view && outside(e.view->at)) return "the view at " + place(e.view->at) + " is outside its map." + size;
+        if (e.view && e.view->height > world.height) return "a view of " + std::to_string(e.view->height) + " pixels is higher than its map." + size;
+        shot.camera = camera(world, e.view);
+        if (shot.camera->scale > closest_view)
+            return "a view of this map needs at least " + std::to_string(int(4480000.0/closest_view*world.height/world.down) + 1) + " pixels from top to bottom.";
+    }
+    if (e.marks) {
+        shot.marked = true;
+        for (auto& mark : *e.marks) {
+            if (outside(mark.at)) return "the mark at " + place(mark.at) + " is outside its map." + size;
+            shot.marks.push_back({{int(world.x(mark.at.x)), int(world.y(mark.at.y))}, mark.color});
+        }
+    }
+    if (e.route) {
+        for (auto& at : e.route->points) if (outside(at)) return "the route through " + place(at) + " is outside its map." + size;
+        shot.route = route_curve(route, *e.route, world);
+    }
+    if (e.leave) shot.leave = e.speaker;
+    else if (!e.side.empty()) shot.come = e.speaker, shot.side = e.side;
+    return {};
+}
 
 bool in_scene(const Chapter& c, const string& who) { // campaign::staged knows that a background stays open
     std::set<string> open;
     for (auto& e : c.events) {
-        if (!e.background.empty()) open.insert(e.trigger);
+        if (e.opens()) open.insert(e.trigger);
         if (e.speaker == who && open.count(e.trigger)) return true;
     }
     return false;
@@ -353,6 +385,20 @@ string scene_text(const std::vector<const Dialogue*>& lines, const string& pictu
     return out;
 }
 
+// One line on the world map, in the window of the disc's narration. It has no portraits: the script shows them.
+string map_text(const Dialogue& e) {
+    string out;
+    if (!e.speaker.empty()) out += "\x05" "FL|L_" + e.speaker + "||";
+    out += "\x02" "BO\x04RGMAP\x89\xef\x98\x62|"; // RID_GMAP会話
+    if (!e.speaker.empty()) out += "\x0c" "07\x0e" "7D\x07" "07"; // off the screen, for the name
+    const char* separator = "";
+    for (auto& page : pages_of(e.text, 44)) {
+        out += separator + said(page) + "\x11";
+        separator = "\x10";
+    }
+    return out;
+}
+
 // Face/facedata.bin, uncompressed: a record for each of these characters, with its own picture or the portrait of the
 // person it copies, and its own name. The balloons show the name of the portrait. docs/formats/containers.md.
 struct Shown {
@@ -489,6 +535,64 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         for (auto& step : steps) // whoever carries somebody stays, or both would go
             if (step.leave) unless(Carries | Carried, step.who, [&] { s.call("UnitEscapeByPID", step.who); });
     };
+    // As the disc's: the map is built behind a black screen. The lights stand on the screen, not on the map: they go before
+    // the camera does and come back after it. 0x100 and 0x1000 say that the places are pixels of the map, and
+    // 0x100000 that a portrait has its place on the screen: fn_80095294, fn_80095514, fn_80096C28.
+    auto world = [&](const Line& line) {
+        constexpr int slow = 90, on_the_map = 0x100, light = 100 | 0x1000, on_the_screen = 0x100000;
+        constexpr int colors[]{0x8c3120, 0x208c31, 0x20318c, 0x8c7a20}; // of map_colors, the first and the third are the disc's
+        s.call("BlackOut");
+        s.call("GMapBuild", line.gid);
+        s.call("WaitF", 1);
+        s.call("GMapSetCurrentGID", line.gid);
+        s.call("GMapHazeOff", 0);
+        for (auto& shot : line.shots) if (shot.route) s.call("GMapCurveEntry", shot.route->name);
+        if (!line.music.empty()) s.call("BGM1Start", line.music);
+        std::vector<campaign::Mark> lit;
+        std::map<string, std::pair<string, int>> on; // who stands where, and the number of the face
+        bool open = false;
+        auto go = [&](std::map<string, std::pair<string, int>>::iterator who) {
+            s.call("FaceDelete", who->second.second, 400);
+            on.erase(who);
+        };
+        for (auto& shot : line.shots) {
+            const bool moves = shot.camera && open;
+            if ((shot.marked || moves) && !lit.empty()) s.call("GMapPointOffAll");
+            if (shot.camera) s.call("GMapMove", shot.camera->x, shot.camera->y, shot.camera->scale, shot.camera->scale, open ? slow : 0, on_the_map | 2);
+            if (moves) s.call("WaitF", slow);
+            if (!open) s.call("FadeIn_Wait", 600);
+            if (shot.marked) lit = shot.marks;
+            if (shot.marked || moves) {
+                if (open && !lit.empty()) s.call("WaitF", 30); // until those before are gone
+                for (size_t i = 0; i < lit.size(); ++i) {
+                    const auto color = std::find(std::begin(campaign::map_colors), std::end(campaign::map_colors), lit[i].color) - std::begin(campaign::map_colors);
+                    s.call("GMapPointOn", int(i), lit[i].at.x, lit[i].at.y, light, colors[color]);
+                }
+            }
+            if (shot.route) s.call("GMapCurveDraw", shot.route->name);
+            if (auto who = on.find(shot.leave); who != on.end()) go(who);
+            if (auto who = on.find(shot.come); !shot.come.empty() && (who == on.end() || who->second.first != shot.side)) {
+                if (who != on.end()) go(who);
+                for (auto it = on.begin(); it != on.end(); ++it) if (it->second.first == shot.side) { go(it); break; }
+                const auto place = size_t(std::find(std::begin(campaign::scene_places), std::end(campaign::scene_places), shot.side) - std::begin(campaign::scene_places));
+                constexpr int across[]{80, 150, 215, 304, 393, 458, 528}, down = 270; // on a screen of 608 x 448
+                int free = 0;
+                while (std::any_of(on.begin(), on.end(), [&](auto& f) { return f.second.second == free; })) ++free;
+                s.call("FaceCreate", free, fid(shot.come), across[place], down, 400, on_the_screen | (place < 4 ? 0x680f : 0x680e)); // which way it looks
+                on[shot.come] = {shot.side, free};
+            }
+            if (!shot.label.empty()) s.call("TalkEvent", shot.label);
+            else {
+                if (shot.route) s.call("WaitF", shot.route->frames);
+                s.call("WaitM", 500);
+            }
+            open = true;
+        }
+        s.call("FadeOut_Wait", 600);
+        s.call("FaceDeleteImmAll");
+        s.call("GMapKill", line.gid);
+        s.call("BlackOut");
+    };
     auto speak = [&](const string& trigger) {
         auto found = cues.find(trigger);
         if (found == cues.end()) return;
@@ -498,8 +602,10 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 s.value("get", flag_name(line.flag));
                 skip = s.skip_if_false();
             }
-            if (!line.music.empty()) s.call("BGM1Start", line.music);
-            if (line.walks.empty()) s.call("TalkEvent", line.label);
+            if (!line.gid.empty()) world(line);
+            else if (!line.music.empty()) s.call("BGM1Start", line.music);
+            if (!line.gid.empty()) {}
+            else if (line.walks.empty()) s.call("TalkEvent", line.label);
             else walk(line.walks);
             if (!line.flag.empty()) s.here(skip);
         }
@@ -932,6 +1038,17 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
             result.files[folder + large_face_name(c.id)] = std::move(shown.scene[wide].file);
         }
     }
+    std::map<string, World> worlds;
+    for (auto& c : p.chapters) for (auto& e : c.events) {
+        if (e.map.empty() || worlds.count(e.map)) continue;
+        Picture view;
+        const bool own = campaign::own_map(e.map);
+        if (own) if (auto why = picture("Map", e.map, view); !why.empty()) return why;
+        const size_t number = worlds.size() - worlds.count(campaign::disc_map);
+        if (own && number >= own_worlds) return "A campaign has room for " + std::to_string(own_worlds) + " world maps of its own.";
+        const auto& world = worlds[e.map] = world_of(e.map, number, view.width, view.height);
+        if (own) for (bool wide : {false, true}) result.files["gmap/tpl/" + world.file + (wide ? "_w.cms" : ".cms")] = world_file(view, world, wide);
+    }
     std::map<string, size_t> own_backgrounds;
     std::map<string, string> backgrounds; // of the disc
     for (auto& c : p.chapters) for (auto& e : c.events) {
@@ -941,6 +1058,10 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         Picture view;
         if (auto why = picture("Background", e.background, view); !why.empty()) return why;
         result.files["s/" + own_background(own_backgrounds.at(e.background))] = background_file(view);
+    }
+    if (!worlds.empty()) {
+        common["MPID_" + string(nobody)] = "";
+        portraits[nobody] = {"FID_DUMMY", true};
     }
     if (!own_backgrounds.empty() || !backgrounds.empty()) {
         Image rects;
@@ -992,9 +1113,15 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         // Lines with portraits follow each other in one conversation, as long as the trigger and the flag stay the same.
         // Those of other triggers may stand between them in the file.
         std::map<string, std::vector<const Dialogue*>> talks;
+        std::map<string, std::vector<Shot>> shots; // of the map that is open
+        size_t routes = 0;
         auto close = [&](const string& trigger) {
             auto& lines = talks[trigger];
-            if (!lines.empty()) {
+            if (!lines.empty() && !lines.front()->map.empty()) {
+                const auto& first = *lines.front();
+                cues[trigger].push_back({"", first.flag, first.music, {}, worlds.at(first.map).gid, std::move(shots[trigger])});
+                shots[trigger].clear();
+            } else if (!lines.empty()) {
                 const auto& picture = lines.front()->background;
                 add(*lines.front(), picture.empty() ? conversation(lines) :
                                     scene_text(lines, campaign::own_background(picture) ? own_background(own_backgrounds.at(picture)) : backgrounds.at(picture)));
@@ -1018,12 +1145,25 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
                 continue;
             }
             auto& open = talks[e.trigger];
-            if (!e.background.empty() || (!open.empty() && !open.front()->background.empty())) { // a scene
+            if (e.opens() || (!open.empty() && open.front()->opens())) { // a scene
                 if (e.text.size() > 4096 || !plain(e.text, true))
                     return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
-                if (!e.background.empty()) close(e.trigger);
+                if (e.opens()) close(e.trigger);
                 open.push_back(&e);
                 if (!e.speaker.empty()) shows(e.speaker).large = true;
+                if (const auto& picture = open.front()->map; !picture.empty()) {
+                    const auto& world = worlds.at(picture);
+                    auto& done = shots[e.trigger];
+                    if (auto why = add_shot(e, world, "own_" + std::to_string(n) + "_" + std::to_string(routes), done); !why.empty()) return where + why;
+                    if (!e.text.empty()) {
+                        done.back().label = "MS_" + std::to_string(dialogue.size());
+                        dialogue.emplace(done.back().label, map_text(e));
+                    }
+                    if (e.route) {
+                        ++routes;
+                        result.files["gmap/curve/" + done.back().route->name + ".bin"] = done.back().route->file;
+                    }
+                }
                 if (cast_of(open).size() > most_in_scene) return where + "a scene has room for " + std::to_string(most_in_scene) + " characters.";
                 continue;
             }

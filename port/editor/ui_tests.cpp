@@ -861,6 +861,40 @@ static int run() {
     CHECK(said().events[last].speaker.empty() && tale.problem.empty()); // a picture alone
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole);
+    // The world map: the disc's, a camera, a light and a route, and all of it goes away again.
+    hit("add line");
+    {
+        const auto at = said().events.size() - 1;
+        auto now = [&]() -> const auto& { return said().events[at]; };
+        pick("Trigger","intro");
+        hit("disc map");
+        CHECK(now().map == "tellius" && tale.problem.empty());
+        pick("camera","here");
+        CHECK(now().view && now().view->height == 160 && tale.problem.empty());
+        const auto spot = writer.at("field/View X");
+        writer.click(ImVec2(Hands::spot("field/View X").high.x-8,spot.y));
+        CHECK(now().view->at.x == 241 && tale.problem.empty());
+        pick("marks","here");
+        CHECK(now().marks && now().marks->empty() && tale.problem.empty());
+        hit("add mark");
+        pick("Mark color 1","yellow");
+        CHECK(now().marks->size() == 1 && now().marks->front().color == "yellow" && now().marks->front().at.x == 241 && tale.problem.empty());
+        hit("remove mark 1");
+        CHECK(now().marks->empty());
+        hit("add route"); hit("add point");
+        pick("Route color","blue");
+        CHECK(now().route && now().route->points.size() == 3 && now().route->color == "blue" && tale.problem.empty());
+        hit("remove point 1");
+        CHECK(now().route->points.size() == 2);
+        hit("no route");
+        CHECK(!now().route && tale.problem.empty());
+        hit("no world map");
+        CHECK(now().map.empty() && !tale.problem.empty()); // the camera has no map, and its field stays in sight
+        pick("camera","");
+        CHECK(!now().view);
+    }
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole);
     // Units that walk: a line becomes a walk, takes a second unit, and speaks again.
     hit("add line");
     const auto told = said().events.size() - 1;
@@ -1102,6 +1136,20 @@ static int run() {
     std::ofstream(gallery_home / "bad.png") << "no picture";
     CHECK(choose(gallery_home / "bad.png") && q.characters[0].portrait == sitter+"-2.png" && FindWindowByName("##studio dialog")->Active);
     type(ImGuiKey_Escape);
+    { // A world map of the project, for a line.
+        auto& lines = const_cast<Chapter&>(q.chapters[0]).events;
+        hit("tree/chapter/"+q.chapters[0].id+"/dialogue");
+        CHECK(lines.empty());
+        hit("add line");
+        pick("Trigger","intro");
+        CHECK(choose(gallery_home / "one.png","world map") && lines[0].map == q.chapters[0].id+"-map.png" && lines[0].background.empty() && tale.problem.empty());
+        hit("no world map");
+        CHECK(lines[0].map.empty());
+        CHECK(choose(gallery_home / "one.png","background") && lines[0].background == q.chapters[0].id+"-scene.png" && lines[0].map.empty());
+        for (int i = 0; i < 5; ++i) hit("undo");
+        CHECK(q.chapters[0].events.empty() && tale.problem.empty());
+        hit("tree/database/Characters");
+    }
     hit("no portrait");
     CHECK(q.characters[0].portrait.empty() && tale.problem.empty());
     // And one for an item, under a name of its own.

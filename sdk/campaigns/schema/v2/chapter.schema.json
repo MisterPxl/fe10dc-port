@@ -324,7 +324,7 @@
           },
           "side": {
             "enum": ["left", "right", "far-left", "mid-left", "center", "mid-right", "far-right"],
-            "description": "Show the speaker's portrait there. On the map only left and right: lines with one that follow each other make one conversation. In front of a background the speaker stays there, and all seven places exist."
+            "description": "Show the speaker's portrait there. On the map only left and right: lines with one that follow each other make one conversation. In front of a background or on a world map the speaker stays there, and all seven places exist."
           },
           "background": {
             "description": "From here on the lines play in front of this picture: one in the folder art/, or one of the disc by its path, s/ and three characters.",
@@ -333,10 +333,65 @@
             "pattern": "([^/]\\.png|^s/[a-z0-9]{3})$"
           },
           "music": {
-            "description": "Music of the disc that starts with this background. Only in the intro and the outro.",
+            "description": "Music of the disc that starts with this background or map. Only in the intro and the outro.",
             "type": "string",
             "maxLength": 64,
             "pattern": "^BGM_[A-Z0-9_]+$"
+          },
+          "map": {
+            "description": "From here on the lines play on this world map: a picture in the folder art/, or tellius for the disc's. Only in the intro and the outro, and not with background.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "([^/]\\.png|^tellius)$"
+          },
+          "view": {
+            "description": "Where the camera goes on the open world map, in pixels of its picture: the middle, and how much shows from top to bottom.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "height"],
+            "properties": {
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "height": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+            }
+          },
+          "marks": {
+            "description": "Lights on the open world map, in pixels of its picture. They replace those before. An empty list puts them out.",
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "color"],
+              "properties": {
+                "x": {"$ref": "../common.schema.json#/definitions/natural"},
+                "y": {"$ref": "../common.schema.json#/definitions/natural"},
+                "color": {"enum": ["red", "green", "blue", "yellow"]}
+              }
+            }
+          },
+          "route": {
+            "description": "An arrow that grows from point to point on the open world map, in pixels of its picture, and stays. Up to 8 on one map.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["points", "color"],
+            "properties": {
+              "color": {"enum": ["red", "green", "blue"]},
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["x", "y"],
+                  "properties": {
+                    "x": {"$ref": "../common.schema.json#/definitions/natural"},
+                    "y": {"$ref": "../common.schema.json#/definitions/natural"}
+                  }
+                }
+              }
+            }
           },
           "mood": {"enum": ["smile"], "description": "The other mouth of the portrait, for this line."},
           "eyes": {"enum": ["closed", "half"], "description": "How the speaker keeps the eyes during this line."},

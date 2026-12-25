@@ -32,7 +32,11 @@ public:
     size_t text(const std::string& s) { return push(strings, s); }
     void op(uint8_t opcode) { code.push_back(opcode); }
     void arg(const std::string& s) { operand(0x1d, text(s)); }
-    void arg(int n) { operand(0x1a, size_t(n)); }
+    void arg(int n) {
+        if (n <= 0x7fff) return operand(0x1a, size_t(n));
+        op(0x1b);
+        word(code, uint32_t(n));
+    }
     template<class... Args> void value(const char* name, Args... args) {
         (arg(args), ...);
         invoke(name, sizeof...(args));

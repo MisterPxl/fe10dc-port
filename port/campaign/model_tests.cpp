@@ -114,6 +114,11 @@ int main() {
         lines[had + 3].speaker = "nell", lines[had + 3].leave = true;
         lines.emplace_back(), lines.back().trigger = "start";
         lines.back().walks = {{"courier", {1, 1}}, {"guide", {4, 2}, true}}, lines.back().flag = "beacon_warned";
+        lines.emplace_back(), lines.back().trigger = "intro", lines.back().map = "tellius";
+        lines.back().view = fe10::campaign::View{{5, 6}, 70};
+        lines.back().marks = {{{1, 2}, "red"}, {{3, 4}, "yellow"}};
+        lines.back().route = fe10::campaign::Route{{{1, 2}, {3, 4}}, "blue"};
+        lines.emplace_back(), lines.back().trigger = "intro", lines.back().marks.emplace(); // puts them out
         calm.characters[0].portrait = "nell.png";
         calm.characters[0].mouth = {"mouth.png", {8, 40}};
         const auto scene = fe10::campaign::encode(calm);
@@ -123,6 +128,10 @@ int main() {
         CHECK(has("chapters/crossing.json", "\"mood\": \"smile\", \"eyes\": \"closed\""));
         CHECK(has("chapters/crossing.json", "{\"on\": \"outro\", \"speaker\": \"nell\", \"leave\": true}"));
         CHECK(has("chapters/crossing.json", "\"if\": \"beacon_warned\", \"walk\": [{\"unit\": \"courier\", \"x\": 1, \"y\": 1}, {\"unit\": \"guide\", \"x\": 4, \"y\": 2, \"leave\": true}]}"));
+        CHECK(has("chapters/crossing.json", "\"map\": \"tellius\"") && has("chapters/crossing.json", "\"view\": {\"x\": 5, \"y\": 6, \"height\": 70}"));
+        CHECK(has("chapters/crossing.json", "\"marks\": [{\"x\": 1, \"y\": 2, \"color\": \"red\"}, {\"x\": 3, \"y\": 4, \"color\": \"yellow\"}]"));
+        CHECK(has("chapters/crossing.json", "\"route\": {\"points\": [{\"x\": 1, \"y\": 2}, {\"x\": 3, \"y\": 4}], \"color\": \"blue\"}"));
+        CHECK(has("chapters/crossing.json", "{\"on\": \"intro\", \"marks\": []}"));
         CHECK(has("database.json", "\"mouth\": {\"picture\": \"mouth.png\", \"x\": 8, \"y\": 40}") && !has("database.json", "\"eyes\""));
     }
     const auto& hill = next->chapters[1];
@@ -153,11 +162,13 @@ int main() {
         fs::create_directories(copy / "art/views");
         std::ofstream(copy / "art/army/eyes.png") << "eyes";
         std::ofstream(copy / "art/views/hall.png") << "a hall";
+        drawn.chapters[0].events[1].map = "views/sea.png", drawn.chapters[0].events[1].trigger = "outro";
+        std::ofstream(copy / "art/views/sea.png") << "a sea";
         drawn.items[0].icon = "knife.png";
         drawn.chapters[0].music = "ford.wav"; // it goes with the pictures
         drawn.chapters[1].music = "BGM_MAP04";
         std::ofstream(copy / "art/ford.wav") << "a song";
-        const std::vector<std::string> named{"army/eyes.png", "army/nell.png", "ford.wav", "knife.png", "views/hall.png"};
+        const std::vector<std::string> named{"army/eyes.png", "army/nell.png", "ford.wav", "knife.png", "views/hall.png", "views/sea.png"};
         CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
         fe10::campaign::ProjectFiles pictured;
         CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());

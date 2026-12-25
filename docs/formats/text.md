@@ -147,6 +147,7 @@ the effect is only a flag write, the meaning is a guess and marked so.
 - `0x0A` only starts a new row: the text scrolls on. `[NewPage]` empties the window, so one stands between the lines of a scene.
 - The window holds three rows of about 44 characters (the disc goes up to 50 with narrow letters).
 - In the disc's English scenes every "..." (1359 of 1359) is `[mc]...[md]`; `[w4]` usually follows a sentence and `[w2]` a comma.
+- A text on the world map is `[BO][RGMAP会話]` instead, with `[FL:...]` only for the name, and the script shows the portraits ([maps_events.md](maps_events.md#5-the-world-map)).
 - `[F:s]` changes to the first set of mouths (a smile, on the faces looked at) and `[F:a]` back.
 
 ### Inline `#` codes (UI text renderer, `800C8000.c`)

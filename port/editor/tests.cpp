@@ -578,7 +578,7 @@ static int check_army(const fs::path& copy) {
     {
         auto& c = p.chapters[0];
         const int at = int(c.events.size());
-        c.events.push_back({"start"});
+        c.events.push_back({"start", "", ""});
         CHECK(add_walk(c, at, {1, 1}).empty() && add_walk(c, at, {1, 1}).empty() && add_walk(c, at, c.units[0].position).empty());
         auto& walks = c.events.back().walks;
         CHECK(walks.size() == 3 && walks[0].unit == "courier" && same(walks[0].to, {1, 1}) && walks[1].unit == "guide" && walks[2].unit == "sentry");

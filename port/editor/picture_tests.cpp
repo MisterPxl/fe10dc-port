@@ -2,9 +2,12 @@
 #include "formats.hpp"
 #include "portrait.hpp"
 #include "texture.hpp"
+#include "world.hpp"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <cmath>
 
 using namespace fe10::editor::rd;
 
@@ -269,6 +272,35 @@ int main() {
             broken = stored(broken);
             draw_icons(broken, {{0, square}});
         }
+    }
+    { // World maps: the texture, the camera and the routes.
+        const auto sea = world_of("sea.png", 0, 480, 320), tall = world_of("tall.png", 1, 100, 400), disc = world_of("tellius", 2, 0, 0);
+        CHECK(sea.across == 1024 && sea.down == 680 && tall.across == 256 && tall.down == 1024 && disc.width == 1024 && disc.down == 760);
+        CHECK(sea.gid != tall.gid && sea.file != tall.file && sea.gid != disc.gid && tall.gid != disc.gid && sea.file != disc.file && tall.file != disc.file);
+        CHECK(world_of("small.png", 0, 24, 16).across == 96); // no more than four times as large
+        Picture red{480, 320, Bytes(480*320*4, 255)};
+        for (size_t i = 0; i < red.rgba.size(); ++i) if (i%4 == 1 || i%4 == 2) red.rgba[i] = 0;
+        Bytes raw;
+        std::vector<Texture> images;
+        for (bool wide : {false, true}) {
+            CHECK(lz10_read(world_file(red, sea, wide), raw) && textures_read(raw, images) && images.size() == 1);
+            CHECK(images[0].width == 1024 && images[0].height == 680);
+            auto shade = [&](int x) { return images[0].rgba[size_t(340*1024 + x)*4]; };
+            CHECK(shade(512) == 255 && shade(130) == 255 && (shade(60) == 255) == !wide && (shade(960) == 255) == !wide); // squeezed towards the middle
+        }
+        const auto all = camera(sea, {}), near = camera(sea, fe10::campaign::View{{0, 0}, 32}), far = camera(sea, fe10::campaign::View{{479, 319}, 32}), whole = camera(sea, fe10::campaign::View{{0, 0}, 320});
+        CHECK(all.x == 512 && all.y == 340 && all.scale == int(std::round(608/(1024*0.7638191)*10000)));
+        CHECK(near.scale == int(std::round(448/68.0*10000)) && near.y == 34 && near.x > 34 && near.x < 70 && far.x == 1024 - near.x && far.y == 680 - near.y); // stays on the picture
+        CHECK(whole.x == 512 && whole.y == 340 && near.scale > closest_view);
+        const auto curve = route_curve("own_1_0", {{{0, 0}, {240, 160}, {479, 0}}, "blue"}, sea);
+        CHECK(curve.file.size() == 0x30 + 3*24 && curve.file[4] == 'o' && curve.file[0x1f] == curve.frames && curve.file[0x23] == 3 && curve.file[0x2b] == 2);
+        auto number = [&](size_t at) {
+            const uint32_t bits = uint32_t(curve.file[at]) << 24 | uint32_t(curve.file[at+1]) << 16 | uint32_t(curve.file[at+2]) << 8 | curve.file[at+3];
+            float f;
+            std::memcpy(&f, &bits, 4);
+            return f;
+        };
+        CHECK(number(0x30) == 0 && number(0x48) == 304 && number(0x4c) == 224 && number(0x3c) == 304); // 608 x 448 for the whole picture
     }
     std::puts("Picture checks passed.");
 }

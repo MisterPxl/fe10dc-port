@@ -5,6 +5,7 @@ import itertools
 import json
 import os
 import re
+import struct
 import sys
 import wave
 
@@ -71,6 +72,7 @@ def walk_order(root, tile):
     return next((n for n, (_, words) in orders(root)[0].items() if words == want), 'no order for %d,%d' % tile)
 
 
+GMAP = b'\x02BO\x04R' + 'GMAP会話'.encode('cp932') + b'|'
 PLACES = {0: 'far-left', 5: 'mid-left', 1: 'left', 2: 'center', 3: 'right', 6: 'mid-right', 4: 'far-right', 7: None}
 
 
@@ -95,6 +97,109 @@ def scene(raw, flat):
         elif flat(text):
             out.append((names[spot[0]][2:], PLACES[spot[1]], flat(text)))
     return out
+
+
+def own_maps(chapters):
+    """The world maps to the name of the game's map and of its picture, by the first use."""
+    out, free = {}, [('GID_0108_2', 'gmap_dayne'), ('GID_0202', 'gmap_crimea')]
+    for e in [e for ch in chapters for e in ch['events'] if 'map' in e]:
+        if e['map'] not in out:
+            out[e['map']] = ('GID_0302', 'gmap_zentai') if e['map'] == 'tellius' else free.pop(0)
+    return out
+
+
+def map_size(name):
+    """Of the picture of the project, and of the game's texture for it."""
+    if name == 'tellius':
+        return (1024, 760), (1024, 760)
+    w, h, _ = tpl.read_png(os.path.join(source, 'art', *name.split('/')))
+    scale = min(1024 / w, 1024 / h, 4)
+    return (w, h), (int(w * scale + 0.5) // 4 * 4, int(h * scale + 0.5) // 4 * 4)
+
+
+LIGHTS = {0x8c3120: 'red', 0x208c31: 'green', 0x20318c: 'blue', 0x8c7a20: 'yellow'}
+ACROSS = {80: 'far-left', 150: 'mid-left', 215: 'left', 304: 'center', 393: 'right', 458: 'mid-right', 528: 'far-right'}
+
+
+def maps_in(events, maps):
+    """What the lines of a trigger do on world maps, in order."""
+    out, name, on, marks = [], None, {}, []
+    for e in events:
+        if 'background' in e:
+            name = None
+        first, name = 'map' in e, e.get('map', name)
+        if name is None:
+            continue
+        if first:
+            on, marks = {}, []
+            out.append(('map', maps[name][0]))
+        (w, h), (across, down) = map_size(name)
+        at = lambda p: (p['x'] * across // w, p['y'] * down // h)
+        if first or 'view' in e:
+            out.append(('camera', round(448 * h / (e['view']['height'] * down), 2) if 'view' in e else None))
+        marks = e.get('marks', marks)
+        if marks and ('marks' in e or 'view' in e):
+            out.append(('marks', [at(m) + (m['color'],) for m in marks]))
+        if 'route' in e:
+            out.append(('route', e['route']['color'], [(p['x'] / w, p['y'] / h) for p in e['route']['points']]))
+        who, side = e.get('speaker'), e.get('side')
+        if e.get('leave'):
+            del on[who]
+            out.append(('leaves', who))
+        elif side and on.get(who) != side:
+            gone = [o for o in on if o == who or on[o] == side]
+            out += [('leaves', o) for o in sorted(gone, key=lambda o: o != who)]
+            on = {o: s for o, s in on.items() if o not in gone}
+            on[who] = side
+            out.append(('comes', who, side))
+        if 'text' in e:
+            out.append('text')
+    return out
+
+
+def maps_of(body, built):
+    """The same from the listing of an event."""
+    out, faces, inside = [], {}, False
+    for l in body.split('\n'):
+        call = re.search(r'(\w+)\((.*)\)', l)
+        name, args = (call[1], [a.strip().strip('"') for a in call[2].split(',')]) if call else ('', [])
+        if name == 'GMapBuild':
+            inside, faces = True, {}
+            out.append(('map', args[0]))
+        elif name == 'GMapKill':
+            inside = False
+        elif not inside:
+            continue
+        elif name == 'GMapMove':
+            out.append(('camera', round(int(args[2], 0) / 10000, 2)) if args[2] == args[3] and int(args[5], 0) == 0x102 else l)
+        elif name == 'GMapPointOn':
+            number, x, y, size, colour = [int(a, 0) for a in args]
+            if number == 0:
+                out.append(('marks', []))
+            out[-1][1].append((x, y, LIGHTS[colour]) if len(out[-1][1]) == number and size == 0x1000 + 100 else l)
+        elif name == 'GMapCurveDraw':
+            raw = data(built, 'gmap/curve/%s.bin' % args[0])
+            count, line, colour = struct.unpack_from('>III', raw, 0x20)
+            points = [struct.unpack_from('>ff', raw, 0x30 + 24 * i) for i in range(count)]
+            good = raw[4:0x1c].rstrip(b'\0').decode() == args[0] and line == 3 and len(raw) == 0x30 + 24 * count and 'GMapCurveEntry("%s")' % args[0] in body
+            out.append(('route', ['red', 'green', 'blue'][colour], [(x / 608, y / 448) for x, y in points]) if good else l)
+        elif name == 'FaceCreate':
+            who = args[1][len('FID_'):]
+            side = ACROSS[int(args[2], 0)]
+            looks = 0x10680f if side in ('far-left', 'mid-left', 'left', 'center') else 0x10680e
+            out.append(('comes', who, side) if args[0] not in faces and int(args[5], 0) == looks else l)
+            faces[args[0]] = who
+        elif name == 'FaceDelete':
+            out.append(('leaves', faces.pop(args[0])))
+        elif name == 'TalkEvent':
+            out.append('text')
+    return out
+
+
+def same_maps(a, b):
+    near = lambda p, q: all(abs(x - y) < 1e-4 for m, n in zip(p, q) for x, y in zip(m, n))
+    return len(a) == len(b) and all(x == y or x[0] == y[0] == 'route' and x[1] == y[1] and len(x[2]) == len(y[2]) and near(x[2], y[2]) or
+                                    x[0] == y[0] == 'camera' and (y[1] is None or abs(x[1] - y[1]) < 0.011) for x, y in zip(a, b))
 
 
 def walks_in(events, pid, ox, oy):
@@ -139,7 +244,7 @@ def in_scenes(events):
     for e in events:
         if 'walk' in e:
             continue
-        if 'background' in e:
+        if 'background' in e or 'map' in e:
             open_[e['on']] = {}
         on = open_.get(e['on'])
         if on is not None:
@@ -161,6 +266,10 @@ def in_scenes(events):
 def spoken(raw):
     """What one message of a chapter shows: [(face, side, text)]. A window without a portrait has no face and no side."""
     flat = lambda b: ' '.join(b.replace(b'\x11', b' ').replace(b'\x10', b' ').decode().split())
+    if GMAP in raw:  # the script shows who stands there
+        head, text = re.sub(rb'\x02(w\d|e[cho])|\x01[as]', b'', raw).split(GMAP)
+        assert re.fullmatch(rb'(\x05FL\|L_\w+\|\|)?', head) and (not head or text.startswith(b'\x0c07\x0e7D\x0707'))
+        return [(head[6:-2].decode() or '0', None, flat(text[9:] if head else text))]
     if not raw.startswith(b'\x05FL|'):
         return [(None, None, flat(raw.split(b'|\x02sd')[-1]))]
     raw = re.sub(rb'\x02(mc|md|w\d|e[cho])|\x01[as]', b'', raw)  # how the face looks and pauses
@@ -209,6 +318,7 @@ for e in [e for ch in chapters for e in ch['events'] if 'background' in e]:
                                                  text(at(at(o + 0x14) + 8)) == e['background']))
     else:
         scenery.setdefault(e['background'], 'own_%d' % n)
+maps = own_maps(chapters)
 by_id = {t: {r['id']: r for r in db[t]} for t in db}
 old, new = (fe10data.load(os.path.join(root, 'FE10Data.cms')) for root in (disc, built))
 
@@ -459,7 +569,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
-                     for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END' and not v.startswith(b'\x05'))
+                     for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END' and not v.startswith(b'\x05') and GMAP not in v)
     plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
     # One event for each place: its texts, a flag of its own that is registered first, and the item.
     places, found = ch.get('places', []), code.split('event[location ')[1:]
@@ -479,7 +589,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
     # Portraits and moments: one event for each moment, and under each trigger its lines in order, whoever says them.
-    if moments or any('side' in e or 'background' in e or 'walk' in e for e in ch['events']):
+    if moments or any({'side', 'background', 'walk', 'map'} & set(e) for e in ch['events']):
         pid = lambda u: next('PID_' + v['character'] for v in ch['units'] if v['id'] == u) if u else ''
         heads = {'start': 'Opening0() {', 'victory': 'event[flag_set "gf_complete"]', 'defeat': 'event[unit_defeat "%s"]' % leader}
         good = True
@@ -516,13 +626,14 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
                 bodies = bodies[1:]
             body = '\n'.join(bodies)
             said = [p for l in body.split('\n') if 'TalkEvent(' in l for p in spoken(lines[l.split('"')[1]])]
-            want = []
+            want, mapped = [], False
             for e, behind, place in sum(([i for i in in_scenes(ch['events']) if i[0]['on'] == on]
                                          for on in {'start': ('intro', 'start'), 'victory': ('victory', 'outro')}.get(trigger, (trigger,))), []):
                 text = ' '.join(e.get('text', '').translate(plain).split())
                 if behind:
                     want += [(None, 'background', e['background'])] if 'background' in e else []
-                    want += [(e.get('speaker', '0'), place, text)] if text else []
+                    mapped = mapped and 'background' not in e or 'map' in e
+                    want += [(e.get('speaker', '0'), None if mapped else place, text)] if text else []
                 elif 'side' in e:
                     want.append((e['speaker'], e['side'], text))
                 else:
@@ -530,6 +641,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             want = [(who, where, scenery.get(what, what) if where == 'background' else what) for who, where, what in want]
             merge = lambda parts: [(who, where, ' '.join(p[2] for p in same)) for (who, where), same in itertools.groupby(parts, lambda p: p[:2])]
             check('%s: who says what, %s' % (cid, trigger), merge(said) == merge(want))
+            here = [e for on in {'start': ('intro',), 'victory': ('outro',)}.get(trigger, ()) for e in ch['events'] if e['on'] == on]
+            if any('map' in e for e in here):
+                check('%s: what the world map shows, %s' % (cid, trigger), same_maps(maps_of(body, built), maps_in(here, maps)))
             if any('walk' in e and e['on'] == trigger for e in ch['events']):
                 check('%s: who walks when, %s' % (cid, trigger), walks_of(body) == walks_in([e for e in ch['events'] if e['on'] == trigger], pid, ox, oy))
 
@@ -543,11 +657,16 @@ if pictures:
     images = [tpl.TPL.from_file(os.path.join(built, 's', scenery[k])).images for k in pictures]
     check('backgrounds: 608 x 296', all([(i.width, i.height) for i in of] == [(608, 296)] for of in images))
 
+for name, (_, file) in maps.items():
+    if name != 'tellius':
+        shapes = [[(i.width, i.height, i.format) for i in tpl.TPL.from_file(os.path.join(built, 'gmap', 'tpl', file + end)).images] for end in ('.cms', '_w.cms')]
+        check('world map %s: %d x %d, for both screens' % ((file,) + map_size(name)[1]), shapes == [[map_size(name)[1] + (4,)]] * 2)
+
 # Portraits: the disc's records stay first, then one for each character who speaks with one or has a picture of the project.
 # Without a picture it is the face of the person it copies.
 own = {c['id']: c['portrait'] for c in db['characters'] if 'portrait' in c}
 staged = {e.get('speaker', '0') for ch in chapters for e, behind, _ in in_scenes(ch['events']) if behind and ('speaker' in e or 'text' in e)}
-staged |= {'0'} if scenery else set()
+staged |= {'0'} if scenery or maps else set()
 talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e} | set(own) | staged)
 new_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(new)}
 check('persons show their own picture', all(new_faces['PID_' + who] == 'FID_' + who for who in own))

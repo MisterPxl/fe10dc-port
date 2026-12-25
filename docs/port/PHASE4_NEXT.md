@@ -178,6 +178,9 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
 7. [x] Units that walk on the map during a talk (2026-12-25, macOS ARM64, Rev 0,
        [evidence](EDITOR_PLAN.md#units-that-walk-in-a-talk-macos-arm64-rfee01-rev-0-2026-12-25)).
 
+8. [x] The world map with narration, before and after the map of a chapter: camera, lights, routes, portraits, chosen by the user on 2026-12-25 (macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#the-world-map-macos-arm64-rfee01-rev-0-2026-12-25)). Small figures that walk on it are not part of it.
+
 Later: supports, forge, shops, custom 3D characters.
 
 ### Step 6 · First non-FE10 chapters (M4.3)
@@ -221,7 +224,7 @@ from a Fire Emblem disc or ROM. Update the roadmap, `EDITOR.md` (E) and the form
 
 ## 5. Not now
 
-Full-game conversions, other importers, pair-up, battalions, combat arts, world map, GBA-style 2D battles, general
+Full-game conversions, other importers, pair-up, battalions, combat arts, a world map to walk on, GBA-style 2D battles, general
 3D model import, plug-ins for the editor. Each waits for the gap list of step 6.
 
 ## 6. Rules for every step

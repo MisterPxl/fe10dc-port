@@ -69,6 +69,9 @@ std::vector<std::string> fe10_limits(const Project& project) {
                 if (value > 20)
                     issues.push_back("database.json#/terrain/" + std::to_string(i) + "/costs/" + name + ": exceeds 20");
         }
+        std::set<std::string> maps;
+        for (const auto& chapter : project.chapters) for (const auto& line : chapter.events) if (own_map(line.map)) maps.insert(line.map);
+        if (maps.size() > 2) issues.push_back("campaign.json#/chapters: exceeds 2 world maps of its own"); // own_worlds, port/editor/world.hpp
         if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses, costs or fights of their own");
     }
     if (project.terrain.size() > 256)

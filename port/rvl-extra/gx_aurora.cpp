@@ -842,6 +842,7 @@ void fe10_GXInitTexObjLOD(void* o, GXTexFilter minf, GXTexFilter magf, f32 minLo
     GXInitTexObjLOD(texm(o), minf, magf, minLod, maxLod, bias, clamp, edge, aniso);
 }
 void fe10_GXInitTexObjFilter(void* o, GXTexFilter minf, GXTexFilter magf) { GXInitTexObjFilter(texm(o), minf, magf); }
+void fe10_GXInitTexObjWrapMode(void* o, GXTexWrapMode ws, GXTexWrapMode wt) { GXInitTexObjWrapMode(texm(o), ws, wt); }
 void fe10_GXLoadTexObj(void* o, GXTexMapID id) {
     static const char* spec = getenv("FE10_TRACE_TEV");
     if (spec && gFrameNo == atoi(spec)) {

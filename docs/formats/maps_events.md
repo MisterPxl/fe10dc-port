@@ -2,7 +2,7 @@
 
 Covers the battle map grid (`zmap/*/map.cmp` → `map.bin`), unit placement
 (`zmap/*/dispos_{n,h,c}.bin`), and the event script VM (`Scripts/*.cmb`).
-It also gives short notes on `gmap/rect`, `gmap/curve` and `FE10Conversation.cms`.
+It also describes the world map (`gmap/`) and gives short notes on `FE10Conversation.cms`.
 
 Tools (Python 3.9, stdlib only, in `tools/formats/`):
 
@@ -768,16 +768,36 @@ Read in the scripts of the disc and in the code, and played with scripts of our 
 - **Openings only:** C0101, C0111, C0201, C0301 and C0302 move whole groups with `InstantDisposFirstRank(group)` and `DisposContinueRank(group)`, which find the units by the serial of their placement (unit +0x37E).
   `fn_8013A054` clears it before each 3D battle scene, so this does not work later in a chapter.
 
-## 5. Brief: other files
+## 5. The world map
+
+Read in the code and in the scripts of the disc, and used by the builder of campaigns (`port/editor/world.cpp`, `script_checks/worlds`, macOS ARM64, Rev 0, 2026-12-25). **[V]** unless marked.
+
+- **Maps.** `lbl_80387D10` in the DOL has 16 bytes for each: ptr name (`GID_0302`), u16 picture, ptr message file, ptr `gmap/rect` file. The number of the picture chooses one of four fixed files of
+  `gmap/tpl/`: 0 `gmap_zentai` (1024 x 960, of which the code takes 760 rows), 1 `gmap_dayne`, 2 `gmap_crimea`, 3 `gmap_tokasakusen`. The size of 1 and 2 comes from the file.
+- **Two screens.** Each picture has a copy `_w` for 16:9, squeezed to 0.7638191 of its width, towards the middle, in a frame of the same size. The code squeezes lights, routes and portraits in the same way.
+- **Script.** `GMapBuild(name)`, `GMapSetCurrentGID(name)`, `GMapHazeOff(0)`, `GMapKill(name)`. Names and commands as in the disc's scripts:
+
+| Command | Meaning |
+|---|---|
+| `GMapMove(x, y, sx, sy, frames, mode)` | The pixel x, y of the picture goes to the middle of the screen of 608 x 448, and the scale is sx, sy / 10000. Mode 0, 1 or 2 is the kind of movement; 2 slows down at the end |
+| `GMapPointOn(i, x, y, size, rgb)`, `GMapPointOffAll()` | One of 20 lights, at a place **of the screen**: it does not follow the camera. Size in percent |
+| `GMapCurveEntry(name)`, `GMapCurveDraw(name)` | Loads a route, then lets it grow. Eight at once |
+| `FaceCreate(i, face, x, y, ms, flags)`, `FaceDelete(i, ms)`, `FaceDeleteImmAll()` | A portrait at a place of the screen. Flags 0x680f looks to the right, 0x680e to the left. On a 16:9 screen the place moves towards the middle **of the map**, wherever that is |
+
+- **Text.** The window `[RGMAP会話]` (`RID_GMAP会話`) has a dark strip at the bottom, a plate for the name and no portraits. `[R背景会話]` hides the map.
+- **Routes**, `gmap/curve/NAME.bin`, big-endian: u32 0, char name[0x18] at 4, u32 frames at 0x1C, u32 number of points n at 0x20, u32 kind of line at 0x24 (1 to 8, a width in `linedefineN.bin` and an image of `gmap.tpl`; 3 is the most usual),
+  u32 colour at 0x28 (0 red, 1 green, 2 blue), u32 0, then n x {f32 place[3], f32 tangent[3]}, a Hermite spline with z = 0. The whole picture is 608 wide and 448 high. The size is 0x30 + 24n; files of 20 bytes are stubs.
+  The colour grows brighter and darker all the time.
+
+Bits that only the port knows (`#if TARGET_PC`), for campaigns: 0x100 in the mode of `GMapMove` corrects the place for 16:9, 0x1000 in the size of `GMapPointOn` takes pixels of the picture, 0x100000 in the flags of
+`FaceCreate` keeps the place of the screen. No script of the disc uses them.
+
+## 6. Brief: other files
 
 - **gmap/rect/RectGmapNNNN*.bin** are IS containers. Each label `RID_GMAPNNNN<name>` has a 0x3C-byte
   record: ptr name, u32 0x01000384, …, ptr texture `gmap/tpl/gmap_NNNN.cms` (+0x20),
   then position and size data (for example `00f0 0150`). These are world-map sprite rectangles, the same
   "RID" rect format as `window/Rect*.bin` and `s/rect.bin`. **[G]**
-- **gmap/curve/curveNNNN_k.bin** are raw big-endian, 0x30-byte header: u32 0, char name[0x18]
-  (@4), u32 duration (frames?) @0x1C, u32 point count n @0x20, u32 ? @0x24, u32 ? @0x28,
-  u32 0 @0x2C. Then n × {f32 pos[3], f32 tangent[3]} (z = 0), so file size = 0x30 + 24n.
-  This is likely a world-map army movement path (Hermite spline). 20-byte files are stubs. **[V]** size rule, **[G]** meaning.
 - **FE10Conversation.cms** (LZ10 + IS container): `CONV_INFO_DATA` = u32 count (101)
   followed by 0x30-byte entries {ptr CID, ptr MID title, ptr MID text, ptr FLG_ flag,
   ptr PID[7], u32 value (2/3…)}. These are base conversations, each also labelled
@@ -786,7 +806,7 @@ Read in the scripts of the disc and in the code, and played with scripts of our 
 
 ---
 
-## 6. Open questions
+## 7. Open questions
 
 - Which US difficulty uses which dispos file. Read the settings byte +0x11 at runtime.
 - Unit bytes 0x11 (high values), 0x13, 0x14..0x1B (stat modifiers?), 0x1C, and the 0x1D/0x1E facing encoding. Also group byte 3.

@@ -15,11 +15,27 @@ std::vector<Record> with(const char* none, std::vector<Record> all) {
     all.insert(all.begin(),{"",none});
     return all;
 }
-// Behind the line stands a background, its own or that of a line before.
-bool staged(const Chapter& c, int line) {
-    for (int i = line; i >= 0; --i)
-        if (c.events[size_t(i)].trigger == c.events[size_t(line)].trigger && !c.events[size_t(i)].background.empty()) return true;
-    return false;
+// What stands behind the line: a background or a world map, its own or that of a line before.
+enum class Behind { Nothing, Background, Map };
+Behind behind(const Chapter& c, int line) {
+    for (int i = line; i >= 0; --i) {
+        auto& e = c.events[size_t(i)];
+        if (e.trigger == c.events[size_t(line)].trigger && e.opens()) return e.map.empty() ? Behind::Background : Behind::Map;
+    }
+    return Behind::Nothing;
+}
+// A line without a word, in the list.
+string silent(const Dialogue& e) {
+    return !e.side.empty() ? "Comes in" : !e.map.empty() ? "World map "+e.map : !e.background.empty() ? "Background "+e.background :
+           e.route ? "Route" : e.view ? "View" : "Marks";
+}
+std::vector<Record> tints(int count) {
+    std::vector<Record> out;
+    for (int i = 0; i < count; ++i) {
+        string name = campaign::map_colors[i];
+        out.push_back({name,char(name[0]-'a'+'A')+name.substr(1)});
+    }
+    return out;
 }
 const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout all enemies"}};
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
@@ -812,7 +828,7 @@ void Studio::event_list() {
         label(top+ImVec2(44,7),!e.walks.empty() ? "Walk" : e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
         label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : e.trigger == "intro" ? "Opening" : e.trigger == "outro" ? "Closing" : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
-        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : !e.side.empty() ? "Comes in" : "Background "+e.background,i == line ? white : muted,nullptr,space()-58);
+        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : silent(e),i == line ? white : muted,nullptr,space()-58);
         PopID();
     }
 }
@@ -913,6 +929,97 @@ void Studio::walk_fields() {
     wrap("They set out together, and the next line waits for all of them. Two lines: one after the other.",faint);
 }
 
+void Studio::world_fields(Dialogue& event, bool mapped) {
+    constexpr int farthest = 4096; // the build knows the size of the picture and says when a place is outside
+    prop("World map");
+    if (event.map == campaign::disc_map) {
+        wrap("The map of the disc, 1024 x 760. The lines from here on play on it.",faint);
+        if (button("no world map","No world map here",Icon::Cross,-1,Look::Flat)) {
+            doc.before_change();
+            event.map.clear();
+        }
+    } else {
+        if (picture_field(Table::Characters,doc.current().id,event.map,"world map","With one, the lines from here on play on it, with a camera, marks and routes.",line))
+            wrap("Up to 1024 x 1024 in the game. A campaign has room for 2 of its own.",faint);
+        else if (button("disc map","Use the map of the disc",Icon::Map,-1,Look::Flat)) {
+            doc.before_change();
+            event.map = campaign::disc_map;
+        }
+    }
+    if (!mapped && !event.on_map()) return;
+    string does = event.view ? "here" : "";
+    prop("Camera");
+    if (combo("camera",does,{{"",event.map.empty() ? "As before" : "The whole map"},{"here","Shows a place"}})) {
+        doc.before_change();
+        if (does.empty()) event.view.reset();
+        else event.view = campaign::View{{240,160},160};
+    }
+    if (event.view) {
+        number("View X",event.view->at.x,0,farthest);
+        number("View Y",event.view->at.y,0,farthest);
+        number("View height",event.view->height,1,farthest);
+        wrap("In pixels of the picture: what stands in the middle, and how much shows from top to bottom.",faint);
+    }
+    does = event.marks ? "here" : "";
+    prop("Marks");
+    if (combo("marks",does,{{"","As before"},{"here","These"}})) {
+        doc.before_change();
+        if (does.empty()) event.marks.reset();
+        else event.marks.emplace();
+    }
+    int gone = -1;
+    if (event.marks) {
+        auto& marks = *event.marks;
+        for (int i = 0; i < int(marks.size()); ++i) {
+            const string n = " "+to_string(i+1);
+            rule();
+            number(("Mark X"+n).c_str(),marks[size_t(i)].at.x,0,farthest);
+            number(("Mark Y"+n).c_str(),marks[size_t(i)].at.y,0,farthest);
+            reference(("Mark color"+n).c_str(),marks[size_t(i)].color,tints(int(std::size(campaign::map_colors))));
+            if (button(("remove mark"+n).c_str(),"Remove",Icon::Bin,-1,Look::Delete)) gone = i;
+        }
+        if (gone >= 0) {
+            doc.before_change();
+            marks.erase(marks.begin()+gone);
+        }
+        if (marks.size() < size_t(campaign::most_marks) && button("add mark","Add a mark",Icon::Plus,-1,Look::Normal,"A light on the map. It stays until a line has other marks")) {
+            doc.before_change();
+            marks.push_back({event.view ? event.view->at : Tile{240,160},campaign::map_colors[0]});
+        }
+        if (marks.empty()) wrap("Puts out all marks.",faint);
+    }
+    prop("Route");
+    if (!event.route) {
+        if (button("add route","Draw a route",Icon::Plus,-1,Look::Normal,"An arrow that grows from point to point, and stays")) {
+            const Tile from = event.view ? event.view->at : Tile{240,160};
+            doc.before_change();
+            event.route = campaign::Route{{from,{from.x+60,from.y}},campaign::map_colors[0]};
+        }
+        return;
+    }
+    reference("Route color",event.route->color,tints(campaign::route_colors));
+    auto& points = event.route->points;
+    gone = -1;
+    for (int i = 0; i < int(points.size()); ++i) {
+        const string n = " "+to_string(i+1);
+        number(("Point X"+n).c_str(),points[size_t(i)].x,0,farthest);
+        number(("Point Y"+n).c_str(),points[size_t(i)].y,0,farthest);
+        if (points.size() > 2 && button(("remove point"+n).c_str(),"Remove",Icon::Bin,-1,Look::Delete)) gone = i;
+    }
+    if (gone >= 0) {
+        doc.before_change();
+        points.erase(points.begin()+gone);
+    }
+    if (points.size() < campaign::most_points && button("add point","Add a point",Icon::Plus,-1,Look::Normal)) {
+        doc.before_change();
+        points.push_back({points.back().x+30,points.back().y});
+    }
+    if (button("no route","No route here",Icon::Cross,-1,Look::Flat)) {
+        doc.before_change();
+        event.route.reset();
+    }
+}
+
 void Studio::event_properties() {
     auto& c = doc.current();
     heading("Dialogue");
@@ -934,7 +1041,8 @@ void Studio::event_properties() {
             add_moment(c,line);
         }
     }
-    const bool scene = doc.army() && staged(c,line);
+    const auto back = doc.army() ? behind(c,line) : Behind::Nothing;
+    const bool scene = back != Behind::Nothing;
     if (!event.walks.empty()) walk_fields();
     else {
         reference("Speaker",event.speaker,scene ? with("Nobody",records(doc.project.characters)) : records(doc.project.characters));
@@ -964,17 +1072,18 @@ void Studio::event_properties() {
         if (doc.army() && !event.leave && (!event.speaker.empty() || !event.side.empty() || looks)) {
             reference("Portrait",event.side,scene ? scene_portraits : portraits);
             if (!event.side.empty() && !scene) wrap("Lines with a portrait make one conversation.",faint);
-            if (scene || !event.side.empty() || looks) {
+            if ((scene && back != Behind::Map) || (!scene && !event.side.empty()) || looks) {
                 reference("Expression",event.mood,{{"","Usual"},{"smile","Smile"}});
                 reference("Eyes",event.eyes,{{"","Open"},{"half","Half open"},{"closed","Closed"}});
             }
         }
         if (!event.leave) edit("Text",event.text,145);
         if (doc.army()) {
+            if (campaign::scene_only(event.trigger) || !event.map.empty() || event.on_map()) world_fields(event,back == Behind::Map);
             prop("Background");
             if (picture_field(Table::Characters,c.id,event.background,"background","With one, the lines from here on play in front of it, with large portraits.",line))
                 wrap("608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
-            if ((!event.background.empty() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
+            if ((event.opens() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
                 std::vector<Record> choices{{"","As before"}};
                 choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
                 if (!event.music.empty() && find_id(choices,event.music) < 0) choices.push_back({event.music,event.music});
@@ -1117,6 +1226,7 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
     if (button(name,path.empty() ? "Choose a PNG..." : path.c_str(),Icon::Folder,-1)) {
         sitter = {of,id};
         backed = scene;
+        backed_by_map = scene >= 0 && &path == &doc.current().events[size_t(scene)].map;
         requested = Picker::Picture;
     }
     EndDisabled();
@@ -1132,7 +1242,8 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
         GetWindowDrawList()->AddRectFilled(at,at+ImVec2(cell,cell),raised,3);
         Image(ImTextureID(gallery.texture(shown.page)),{cell,cell},from,from+ImVec2(1,1)*((cell-1)/page));
     } else if (shown.state == Gallery::Missing && !preview.files.empty()) wrap("This picture cannot be shown.",gold);
-    if (button(("no "+string(name)).c_str(),scene >= 0 ? "No background here" : of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
+    const string away = string("No ")+name+" here";
+    if (button(("no "+string(name)).c_str(),scene >= 0 ? away.c_str() : of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
         doc.before_change();
         path.clear();
     }

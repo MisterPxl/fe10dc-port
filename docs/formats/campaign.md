@@ -525,7 +525,7 @@ Two triggers exist only for them: `intro`, before the map is there, and `outro`,
 | Field | Meaning |
 |---|---|
 | `background` | A PNG in `art/`, or a picture of the disc (`s/` and its three characters). Another one later in the same trigger changes the place, and nobody stands there yet |
-| `music` | Only with a `background`, in the `intro` or the `outro`: a label of the disc, `BGM_...`. It plays until another one, or until the map |
+| `music` | Only with a `background` or a [`map`](#the-world-map), in the `intro` or the `outro`: a label of the disc, `BGM_...`. It plays until another one, or until the map |
 | `speaker` | May be missing: a text without a name |
 | `text` | May be missing: the line is then only a picture, or somebody who comes in without a word |
 | `side` | The place of the speaker: `far-left`, `mid-left`, `left`, `center`, `right`, `mid-right`, `far-right`. They stay there until they leave, move, or somebody else takes the place. Who speaks without ever having had one is a voice from outside |
@@ -533,11 +533,41 @@ Two triggers exist only for them: `intro`, before the map is there, and `outro`,
 | `leave` | `true`: the speaker goes. No text then |
 
 - Everybody but the speaker is darker. At most five stand there at once.
-- All lines of a scene have the same `if` as its `background`.
+- All lines of a scene have the same `if` as its first line.
 - The picture fills 608x296 and is cut where it does not fit. The game shows it with ornaments on both sides on a 16:9 screen.
 - The builder writes the rhythm of the disc's English texts: a rest after a sentence, a shorter one after a comma, a closed mouth for "...". A page ends with a sentence when it can. Balloons with a portrait have it too.
 
 Seen in the running game (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/scenes/check.sh NEW_FOLDER`.
+
+### The world map
+
+A line of the `intro` or the `outro` with a `map` opens a world map instead of a background: the narration of the game, with a camera, lights on places, routes that grow, and portraits.
+The lines after it play there, until another `map` or `background`.
+
+```json
+{"on": "intro", "map": "maps/sea.png", "music": "BGM_EVT_NORMAL1", "text": "Two towns by the sea."},
+{"on": "intro", "text": "This is the west.", "view": {"x": 120, "y": 60, "height": 130}, "marks": [{"x": 120, "y": 60, "color": "red"}]},
+{"on": "intro", "speaker": "nell", "side": "left", "text": "I am on my way.",
+ "route": {"points": [{"x": 120, "y": 60}, {"x": 250, "y": 60}, {"x": 380, "y": 100}], "color": "blue"}}
+```
+
+| Field | Meaning |
+|---|---|
+| `map` | A PNG in `art/`, or `tellius`: the map of the disc, 1024 x 760 |
+| `view` | Where the camera goes: what stands in the middle, and how many pixels show from top to bottom. The first line of a map shows all that fills a 16:9 screen when it has none |
+| `marks` | Lights, up to 20: `red`, `green`, `blue` or `yellow`. They stay until a line has other marks; an empty list puts them out |
+| `route` | An arrow that grows from point to point, 2 to 16 of them: `red`, `green` or `blue`. It stays. Up to 8 on one map |
+| `speaker`, `side`, `leave`, `text`, `music`, `if` | As in a [scene](#scenes). The portraits are smaller and do not move: no `mood` and no `eyes` |
+
+- All places are pixels of the picture, from its top left corner. The game shows it up to 1024 pixels a side: a larger one is made smaller, a smaller one up to four times as large. The builder refuses a place outside the picture.
+- The camera never leaves the picture, if it is large enough: a place near the edge is then not in the middle. The same height shows on a 4:3 and on a 16:9 screen, which shows more on the sides.
+- In a line everything happens in this order: camera, lights, route, who leaves, who comes in, text. A line without `text` waits until its route is drawn.
+- The text and the name stand in the lower quarter of the screen: keep what matters above.
+- **A campaign has room for two maps of its own**, and `tellius` besides. They may show in any number of chapters.
+- There are no small figures that walk on the map. A route stands for them.
+
+What the game does: [maps_events.md](maps_events.md#5-the-world-map).
+Seen in the running game in 4:3 and 16:9 (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/worlds/check.sh NEW_FOLDER`.
 
 ### Pictures
 
@@ -588,7 +618,7 @@ Heard in the running game's own recording (2026-12-22, macOS ARM64, Rev 0): `too
 ### Target limits
 
 `--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
-15 characters in the ID of a class, character or item. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
+15 characters in the ID of a class, character or item, and two [world maps](#the-world-map) of its own. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
 255, `level` at 20, and a `skills` list holds 6 skills at most. The game has 128 places for flags and needs some for itself: with
 all of them taken it cannot register `gf_complete`, and no chapter can be won.
 
@@ -604,6 +634,8 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 | `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
 | A character in a [scene](#scenes) | A record `FID_L_nell` in both tables, and for an own `portrait` the files `own_L_nell.cms`, up to 288x280 |
 | `background` | A TPL in `s/` and a record `RID_own_0` at the end of `s/rect.bin`. One of the disc keeps its own |
+| `map` | One of the pictures `gmap/tpl/gmap_dayne` and `gmap_crimea`, with its copy for 16:9, under the name of a map of the disc that shows it. `tellius` is `GID_0302` |
+| `route` | A file `gmap/curve/own_<chapter>_<n>.bin` |
 | `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |
 | Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
 | `music` of a chapter | The record of its slot in `Sound/sound_data_en.cms`. A file of the project is a stream in `Sound/strm/`, under the name of one that only scenes of the disc play ([sound.md](sound.md#own-music-of-a-campaign)) |

@@ -1248,6 +1248,13 @@ int fn_80095514(int a, int b, int c, int d, u32 color)
     if (q == NULL) {
         return 0;
     }
+#if TARGET_PC
+    if (d & 0x1000) {   /* campaigns (port/editor/build.cpp): b and c are pixels of the map. fn_80183944 squeezes for 16:9. */
+        b = (int)(*(f32*)((u8*)q + 0x10) + b * *(f32*)((u8*)q + 0x18));
+        c = (int)(*(f32*)((u8*)q + 0x14) + c * *(f32*)((u8*)q + 0x1c));
+        d &= 0xfff;
+    }
+#endif
     {
         f32 v = 0.01f * d;
         Color2 col(color);

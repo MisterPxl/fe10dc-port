@@ -92,6 +92,18 @@ string walks(const std::vector<Walk>& all) {
     return out.empty() ? out : out + "]";
 }
 
+string on_map(const Dialogue& e) {
+    string out;
+    if (e.view) out += ", \"view\": {\"x\": " + to_string(e.view->at.x) + ", \"y\": " + to_string(e.view->at.y) + ", \"height\": " + to_string(e.view->height) + "}";
+    if (e.marks) out += ", \"marks\": " + list(*e.marks, [](const Mark& m) {
+        return "{\"x\": " + to_string(m.at.x) + ", \"y\": " + to_string(m.at.y) + ", \"color\": " + quote(m.color) + "}";
+    }, false);
+    if (e.route) out += ", \"route\": {\"points\": " + list(e.route->points, [](const Tile& at) {
+        return "{\"x\": " + to_string(at.x) + ", \"y\": " + to_string(at.y) + "}";
+    }, false) + ", \"color\": " + quote(e.route->color) + "}";
+    return out;
+}
+
 string chapter(const Chapter& c) {
     string win = "{\"kind\": \"rout\"";
     if (c.reach)
@@ -131,9 +143,9 @@ string chapter(const Chapter& c) {
            (c.also_lost.empty() ? "" : ", \"others\": " + ids(c.also_lost)) +
            (c.limit ? ", \"turns\": " + to_string(c.limit) : "") + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
-               return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("music", e.music) + optional("speaker", e.speaker) +
+               return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("map", e.map) + optional("music", e.music) + optional("speaker", e.speaker) +
                       optional("text", e.text) + optional("if", e.flag) + optional("side", e.side) + optional("mood", e.mood) +
-                      optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + walks(e.walks) + "}";
+                      optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + walks(e.walks) + on_map(e) + "}";
            }) +
            (c.moments.empty() ? "" : ",\n  \"moments\": " + list(c.moments, [](const Moment& m) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +

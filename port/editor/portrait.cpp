@@ -227,24 +227,30 @@ Face face(const Picture& picture, const Moving& mouth, const Moving& eyes, bool 
     return out;
 }
 
-// RGB565 in blocks of 4 x 4. The picture covers the whole frame; what does not fit is cut off on both sides.
-Bytes background_file(const Picture& picture) {
-    auto frame = empty(background_width, background_height);
-    const double scale_y = std::max(double(background_width)/picture.width/background_stretch, double(background_height)/picture.height);
-    const double scale_x = scale_y*background_stretch;
-    place(picture, (background_width - picture.width*scale_x)/2, (background_height - picture.height*scale_y)/2, scale_x, scale_y, frame);
+// RGB565 in blocks of 4 x 4.
+Bytes plain_file(const Picture& picture, int width, int height, double left, double top, double scale_x, double scale_y) {
+    auto frame = empty(width, height);
+    place(picture, left, top, scale_x, scale_y, frame);
     Bytes b;
     constexpr uint32_t head = 20, data = 0x40;
-    for (uint32_t n : {0x0020AF30u, 1u, 12u, head, 0u, uint32_t(background_height) << 16 | uint32_t(background_width), 4u, data, 0u, 0u, 1u, 1u, 0u, 0u}) word(b, n);
+    for (uint32_t n : {0x0020AF30u, 1u, 12u, head, 0u, uint32_t(height) << 16 | uint32_t(width), 4u, data, 0u, 0u, 1u, 1u, 0u, 0u}) word(b, n);
     b.resize(data);
-    for (int top = 0; top < background_height; top += 4) for (int left = 0; left < background_width; left += 4)
-        for (int y = top; y < top + 4; ++y) for (int x = left; x < left + 4; ++x) {
-            const uint8_t* p = &frame.rgba[(size_t(y)*size_t(background_width) + size_t(x))*4];
+    for (int y0 = 0; y0 < height; y0 += 4) for (int x0 = 0; x0 < width; x0 += 4)
+        for (int y = y0; y < y0 + 4; ++y) for (int x = x0; x < x0 + 4; ++x) {
+            const uint8_t* p = &frame.rgba[(size_t(y)*size_t(width) + size_t(x))*4];
             auto level = [&](int k, int most) { return (p[k]*p[3]/255*most + 127)/255; };
             const int v = level(0, 31) << 11 | level(1, 63) << 5 | level(2, 31);
             b.push_back(uint8_t(v >> 8)), b.push_back(uint8_t(v));
         }
     return b;
+}
+
+// The picture covers the whole frame; what does not fit is cut off on both sides.
+Bytes background_file(const Picture& picture) {
+    const double scale_y = std::max(double(background_width)/picture.width/background_stretch, double(background_height)/picture.height);
+    const double scale_x = scale_y*background_stretch;
+    return plain_file(picture, background_width, background_height, (background_width - picture.width*scale_x)/2,
+                      (background_height - picture.height*scale_y)/2, scale_x, scale_y);
 }
 
 // The sheet has 12 rows of 32 cells, and the last 8 are the items. All cells share 256 colours: the pictures get those
