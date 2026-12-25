@@ -149,6 +149,8 @@ FE10_HOST=FOLDER/fe10_host tools/port/script_checks/members/check.sh NEW_FOLDER 
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 42 PASS, 30 s: the visits of a chapter
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/chests/check.sh NEW_FOLDER     # 48 PASS, 20 s: its chests
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/doors/check.sh NEW_FOLDER      # 54 PASS, 30 s: its doors, also after a Battle Save
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/walls/check.sh NEW_FOLDER      # 52 PASS, 30 s: its cracked walls, items to win and personal weapons
+
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 191 PASS, 35 s: its victories and defeats, four games at once
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 150 PASS, 26 s: its moments and portraits, three games at once
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/scenes/check.sh NEW_FOLDER     # 57 PASS, 14 s: scenes in front of a picture, faces that move

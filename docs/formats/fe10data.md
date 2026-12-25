@@ -177,7 +177,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x35 | 1 | u8 | attribute count `a` | | verified |
 | 0x36 | 1 | u8 | effectiveness count `e` | | verified |
 | 0x37 | 1 | u8 | flags: bit0 stat bonus present, bit1 growth bonus present | | verified |
-| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...) | | verified |
+| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...). `eqA` to `eqI` make a weapon personal: only a person with the skill `SID_EQ_A` to `SID_EQ_I` can use it (played with copies, `script_checks/walls`) | | verified |
 | +0 | 4·e | ptr[] | SFXC_* effective-against classes | flags at +0x0c | verified |
 | +0 | 10 | s8 | (if flag bit0) bonus to HP Str Mag Skl Spd Lck Def Res Mov Con | +0x22..0x2b | verified |
 | +0 | 8 | s8 | (if flag bit1) growth bonus (unused in this file) | +0x2d..0x34 | code |

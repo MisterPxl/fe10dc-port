@@ -92,6 +92,7 @@ string chapter(const Chapter& c) {
     else if (!c.boss.empty()) win = "{\"kind\": \"boss\", \"unit\": " + quote(c.boss);
     else if (c.survive) win = "{\"kind\": \"survive\", \"turns\": " + to_string(c.survive);
     if (!c.sets.empty()) win += ", \"set\": " + ids(c.sets);
+    win += optional("item", c.prize);
     win += "}";
     string scene;
     if (c.radiant)
@@ -114,7 +115,7 @@ string chapter(const Chapter& c) {
                const bool items = u.deploy.empty() || u.deploy == "join" || !u.items.empty();
                return "{\"id\": " + quote(u.id) + optional("character", u.character) +
                       ", \"side\": " + quote(u.side) + optional("deploy", u.deploy) + position(u.position) +
-                      (items ? ", \"items\": " + ids(u.items) : "") + optional("ai", u.ai) +
+                      (items ? ", \"items\": " + ids(u.items) : "") + optional("drop", u.drop) + optional("ai", u.ai) +
                       (u.to ? ", \"to\": {\"x\": " + to_string(u.to->x) + ", \"y\": " + to_string(u.to->y) + "}" : "") +
                       (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + "}";
            }) +
@@ -134,7 +135,7 @@ string chapter(const Chapter& c) {
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
-                      optional("text", p.text) + optional("item", p.item) +
+                      optional("text", p.text) + optional("item", p.item) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
                       (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + "}";
            })) + "\n}\n";
 }
@@ -167,7 +168,8 @@ Documents encode(const Project& p) {
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
-                   optional("base", i.base) + optional("icon", i.icon) + values(i.own) + "}";
+                   optional("base", i.base) + optional("icon", i.icon) + values(i.own) + optional("only", i.only) +
+                   (i.effective.empty() ? "" : ", \"effective\": " + ids(i.effective)) + "}";
         }) +
         ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) {
             string own;

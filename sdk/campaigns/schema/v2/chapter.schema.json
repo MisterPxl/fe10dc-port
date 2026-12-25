@@ -12,6 +12,14 @@
       "maximum": 99
     },
     "turns": {"type": "integer", "minimum": 1, "maximum": 98},
+    "prize": {
+      "description": "Item that this victory gives to the unit of the defeat.",
+      "$ref": "../common.schema.json#/definitions/id"
+    },
+    "drop": {
+      "description": "One of the items of this unit: whoever defeats it gets it.",
+      "$ref": "../common.schema.json#/definitions/id"
+    },
     "sets": {
       "description": "Story flags set by this victory.",
       "type": "array",
@@ -68,7 +76,7 @@
       }
     },
     "places": {
-      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns.",
+      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP.",
       "type": "array",
       "items": {
         "oneOf": [
@@ -105,6 +113,18 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "turn": {"type": "integer", "minimum": 0, "maximum": 3}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "hp"],
+            "properties": {
+              "kind": {"const": "wall"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "turn": {"type": "integer", "minimum": 0, "maximum": 3},
+              "hp": {"type": "integer", "minimum": 1, "maximum": 100}
             }
           }
         ]
@@ -169,6 +189,7 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "drop": {"$ref": "#/definitions/drop"},
               "ai": {
                 "description": "What the unit does in its turn. Without it: advance.",
                 "enum": ["advance", "near", "wait", "hold", "idle"]
@@ -187,6 +208,7 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "drop": {"$ref": "#/definitions/drop"},
               "ai": {"const": "walk"},
               "to": {
                 "description": "The tile it walks to when it cannot attack.",
@@ -212,7 +234,8 @@
           "required": ["kind"],
           "properties": {
             "kind": {"const": "rout"},
-            "set": {"$ref": "#/definitions/sets"}
+            "set": {"$ref": "#/definitions/sets"},
+            "item": {"$ref": "#/definitions/prize"}
           }
         },
         {
@@ -227,7 +250,8 @@
             "unit": {"$ref": "../common.schema.json#/definitions/id"},
             "x": {"$ref": "../common.schema.json#/definitions/natural"},
             "y": {"$ref": "../common.schema.json#/definitions/natural"},
-            "set": {"$ref": "#/definitions/sets"}
+            "set": {"$ref": "#/definitions/sets"},
+            "item": {"$ref": "#/definitions/prize"}
           }
         },
         {
@@ -240,7 +264,8 @@
               "description": "An enemy unit. Nobody else in the chapter has its character.",
               "$ref": "../common.schema.json#/definitions/id"
             },
-            "set": {"$ref": "#/definitions/sets"}
+            "set": {"$ref": "#/definitions/sets"},
+            "item": {"$ref": "#/definitions/prize"}
           }
         },
         {
@@ -250,7 +275,8 @@
           "properties": {
             "kind": {"const": "survive"},
             "turns": {"$ref": "#/definitions/turns"},
-            "set": {"$ref": "#/definitions/sets"}
+            "set": {"$ref": "#/definitions/sets"},
+            "item": {"$ref": "#/definitions/prize"}
           }
         }
       ]

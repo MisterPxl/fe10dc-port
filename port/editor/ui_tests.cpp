@@ -769,6 +769,10 @@ static int run() {
     CHECK(places().size() == 1 && places()[0].kind == "door" && places()[0].turn == 1 && tale.problem.empty() && tale.unplayable.empty());
     hit("remove place");
     CHECK(encode(q) == whole);
+    square({0,0}); hit("wall");
+    CHECK(places().size() == 1 && places()[0].kind == "wall" && places()[0].hp == 20 && tale.problem.empty() && tale.unplayable.empty());
+    hit("remove place");
+    CHECK(encode(q) == whole);
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     hit("add chapter"); // Nell cannot have died

@@ -141,7 +141,7 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
     head[14] = uint8_t(plan.width/2);
     head[15] = uint8_t(plan.height/2);
     head[17] = uint8_t(std::min(plan.margin.x, plan.margin.y)); // units cannot enter this border
-    const bool doors = std::find(kinds.begin(), kinds.end(), &door) != kinds.end();
+    const bool doors = std::any_of(kinds.begin(), kinds.end(), opens);
     set_be(head, 20, doors ? be(head, 20) | 0x10000000u : be(head, 20) & ~0x10000000u); // the roof layer
     shader[18] = 0; // no material override
 
@@ -162,9 +162,9 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
     const string margin = grounds[std::size(grounds) - 1].name;
     std::vector<string> grid(size_t(plan.width)*plan.height, margin);
     for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.rules();
-    auto opened = grid; // with every door open
+    auto opened = grid; // with every door open and every cracked wall down
     std::vector<bool> doorway(grid.size());
-    for (auto& prop : plan.props) if (prop.kind == &door) doorway[size_t(prop.tile.y)*plan.width + prop.tile.x] = true;
+    for (auto& prop : plan.props) if (opens(prop.kind)) doorway[size_t(prop.tile.y)*plan.width + prop.tile.x] = true;
     for (auto& paint : plan.terrain)
         if (const size_t at = size_t(paint.tile.y)*plan.width + paint.tile.x; doorway[at]) opened[at] = paint.name;
     std::vector<int> tops(grid.size(), -1); // of the scenery, in raw units

@@ -372,6 +372,10 @@ bool Studio::add_place() {
         place.item = doc.project.items.front().id;
     }
     if (room && button("door","Add a door",Icon::Door,-1,Look::Normal,"Closes this tile until a player unit next to it opens it with a key")) place.kind = "door";
+    if (room && button("wall","Add a cracked wall",Icon::Door,-1,Look::Normal,"Closes this tile until attacks take its HP")) {
+        place.kind = "wall";
+        place.hp = 20;
+    }
     if (place.kind.empty()) return false;
     auto next = doc.project;
     next.chapters[doc.chapter].places.push_back(std::move(place));
@@ -384,12 +388,15 @@ void Studio::place_properties(int index) {
     auto& places = doc.current().places;
     auto& place = places[index];
     if (!category(kind_name(place))) return;
-    if (place.kind == "door") {
+    if (place.turns()) {
         if (button("turn door","Turn",Icon::Redo,-1)) {
             doc.before_change();
             place.turn = (place.turn+1)%4;
         }
-        wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
+        if (place.kind == "wall") {
+            number("HP",place.hp,1,campaign::strongest_wall);
+            wrap("Nobody passes until player units next to it, or in range, have attacked it down: the command is Break Wall.",faint);
+        } else wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
              "one if its character copies Sothe or Heather. Close the way around it with walls.",faint);
     } else if (place.kind == "chest") {
         reference("Holds",place.item,records(p.items));
@@ -401,7 +408,7 @@ void Studio::place_properties(int index) {
         reference("Gives",place.item,with("Nothing",records(p.items)));
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
     }
-    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
+    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         places.erase(places.begin()+index);
     }
@@ -519,6 +526,7 @@ void Studio::unit_details(int index) {
             if (combo("held",item,records(p.items),space()-GetFrameHeight()-GetStyle().ItemSpacing.x)) {
                 doc.before_change();
                 u.items[i] = item;
+                if (std::find(u.items.begin(),u.items.end(),u.drop) == u.items.end()) u.drop.clear();
             }
             SameLine();
             const bool remove = button("remove","",Icon::Cross,GetFrameHeight(),Look::Flat,"Remove item",GetFrameHeight());
@@ -527,6 +535,7 @@ void Studio::unit_details(int index) {
             if (remove) {
                 doc.before_change();
                 u.items.erase(u.items.begin()+i);
+                if (std::find(u.items.begin(),u.items.end(),u.drop) == u.items.end()) u.drop.clear();
                 return;
             }
         }
@@ -573,6 +582,12 @@ void Studio::unit_details(int index) {
                 return;
             }
         }
+    }
+    if (carries && army && u.side != "player" && !u.items.empty()) {
+        std::vector<Record> held{{"","Nothing"}};
+        for (auto& id : u.items)
+            if (find_id(held,id) < 0) held.push_back({id,name_of(p.items,id)});
+        reference("Leaves when defeated",u.drop,held);
     }
     gap(4);
     BeginDisabled(locked);
@@ -641,6 +656,10 @@ void Studio::chapter_properties() {
     if (c.reach) {
         reference("Unit to move",c.reach->unit,players);
         wrap("Destination   ("+coord(c.reach->target)+")\nClick a tile to move the flag.",gold);
+    }
+    if (doc.army()) {
+        reference("Item won",c.prize,with("Nothing",records(p.items)));
+        if (!c.prize.empty()) wrap("For the unit that must survive, after the lines of the victory.",faint);
     }
     if (!p.flags.empty()) {
         caption("Flags set by the victory");

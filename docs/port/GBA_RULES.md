@@ -76,6 +76,7 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 | Random values of enemies | Some enemies there differ a little in every game. Here they are fixed, inside the same range | Growths of enemies in Luau, when it matters |
 | Large tent | The disc has no tent of that size as a preset; a low house of 3 × 2 stands there | A model from the asset browser |
 | Faces and map models | Those of the `base` character. Own faces are possible, with eyes and a mouth that move ([pictures](../formats/campaign.md#pictures)), own models are not | Later |
+| Last words of a boss | A `battle` moment comes before the fight; nothing speaks when the unit falls | One more kind of moment |
 | Arrow of the biorhythm | The unit window still shows it, without effect | A switch in the engine, if it disturbs |
 | Enemy choices | The enemy's search uses its own copy of the speed rule and does not see the hooks ([SCRIPTING.md](SCRIPTING.md#fe10battle)). Its priorities differ too | Compare the turns first |
 | Effective weapons | Three times the might here (not measured), twice in the western FE7 | A hook on the factor. Not known yet if the two chapters need it |
@@ -87,7 +88,7 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 
 **Story of both chapters** (2026-12-25, macOS ARM64, Rev 0, outside this repository): opening and closing [scenes](../formats/campaign.md#scenes) with backgrounds and music, talks and battle talks, with faces that blink and speak.
 The faces and backgrounds come from the user's own ROM with a script that stays with the project, and the lines are an adaptation in our own words. A bot played it once from the opening of the Prologue through the save into the end of Chapter 1, with
-shortened battles (survive one turn, the bosses next to Lyn). Open: units that walk during a talk, and the pictures of the original on the map itself.
+shortened battles (survive one turn, the bosses next to Lyn). Open: units that walk during a talk (in work), and the pictures of the original on the map itself.
 
 ### Prologue
 
@@ -116,6 +117,20 @@ Rebuilt on 2026-12-22 as the second chapter of the same project: map, three play
 | Both knights in one class | Since the same day: sword and lance for both, with their ranks there. Kent takes his lance from the menu and fights with it, on the map and in the battle scene; the chapter is won. Four more games from a new save: two with forced hits won, two with dice (equal ones) not finished after five turns, Sain dead |
 | Numbers | 150 forecast sides, 76 strikes and 39 EXP gains of four games equal the formulas of the original, computed from the project files, on plain and forest, with a level-up. The Prologue: 94, 51 and 19 |
 | Not done | A run by hand, **F5** in Campaign Studio, the comparison with a running copy |
+
+### Chapter 2
+
+Rebuilt on 2026-12-25 as the third chapter of the same project, outside this repository, from the Japanese ROM: map, tiles, levels and orders of the six enemies, three houses, a cracked wall of 20 HP, Seize. Gates and thrones keep the
+American bonuses (Fire Emblem Wiki: a throne gives 20 avoid, 2 defense and 5 resistance). The boss leaves his vulnerary, and the victory gives Lyn the sword that only she can use (might 8, hit 80, critical 20, weight 3, 45 uses, against armor and riders).
+
+| | State (macOS ARM64, Rev 0, `fe10_host --campaign`, played by a bot) |
+|---|---|
+| In order | The three chapters in one game with a save after each. The first two were cut to one turn of survival for this. Lyn, Kent and Sain arrive with their items |
+| Scenes | Opening, talk on the map, both battle talks that were tried, the closing scenes: all lines, with their faces and backgrounds |
+| Goal | Two visits, the first blow on the wall, the boss defeated with changed numbers (1 HP), Seize, the sword in the pack |
+| Enemies | Three turns with their real orders: three bandits come from the first turn, two wait, the boss stays on the throne. They strike and are struck |
+| Files | `verify.py`: 131 lines, all PASS for the three chapters |
+| Not done | A whole game with the real numbers and enemies, a run by hand, the words of a dying boss (the format has no such moment), the original in a running game |
 
 ### Compared with the Japanese ROM
 

@@ -123,6 +123,8 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             data[at + 19] = s.army ? 1 : 0;
             data[at + 29] = data[at + 30] = 1;
             for (size_t i = 0; i < u->items.size(); ++i) refs[at + 36 + uint32_t(4*i)] = iid(u->items[i]);
+            if (!u->drop.empty()) // the last one of that kind
+                refs[at + 36 + uint32_t(4*(u->items.rend() - std::find(u->items.rbegin(), u->items.rend(), u->drop) - 1))] += "/D";
             // The game tries to attack, and moves only when it could not. Its own sequences, from Cp/cp_data.cms.
             const bool idle = !s.army || u->ai == "idle";
             refs[at + 84] = idle ? "SEQ_NOATTACK" : u->ai == "hold" ? "SEQ_NOMOVEATTACK100" : "SEQ_ALLUNITATTACK100";
@@ -468,6 +470,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     std::vector<size_t> flagged; // the moments with a flag
     for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn") flagged.push_back(i);
     for (size_t i : flagged) s.call("regist", moment_flag(i));
+    for (auto& place : c.places) if (place.kind == "wall") s.call("SetFragile", place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, place.hp);
     s.finish("Startup");
     s.call("BlackOut");
     speak("intro");
@@ -497,14 +500,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     // As the disc's villages, doors and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
     for (size_t i = 0; i < c.places.size(); ++i) {
         const auto& place = c.places[i];
-        const bool chest = place.kind == "chest", door = place.kind == "door";
+        const bool chest = place.kind == "chest", door = place.kind == "door", wall = place.kind == "wall";
         const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
         if (chest) s.call("TBoxOpen", x, y);
-        else if (door) s.call("DoorOpen", x, y);
+        else if (door || wall) s.call("DoorOpen", x, y);
         else speak(place_flag(i));
         s.call("set", place_flag(i));
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
-        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : Visit), uint16_t(s.text(place_flag(i)))});
+        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : wall ? Break : Visit), uint16_t(s.text(place_flag(i)))});
     }
 
     // Moments of the dialogue. Those of a turn come after its arrivals.
@@ -613,6 +616,12 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
 
     // As the disc's chapters end. The game adds one to the number of BMSetChapter.
     speak("victory");
+    if (!c.prize.empty()) {
+        s.value("UnitGetByPID", hero);
+        s.arg(iid(c.prize));
+        s.invoke("UnitGetItemShowing", 2); // of startup.cmb. A full pack asks what to send away
+        s.op(0x20);
+    }
     if (next) {
         for (auto& flag : c.sets) s.call("set", flag_name(flag));
         if (seize) hero_skill("UnitClrSkill", target);

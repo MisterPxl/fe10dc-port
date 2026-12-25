@@ -205,6 +205,17 @@
             "type": "string",
             "maxLength": 240,
             "pattern": "[^/]\\.png$"
+          },
+          "only": {
+            "description": "The one character who can use this weapon.",
+            "$ref": "../common.schema.json#/definitions/id"
+          },
+          "effective": {
+            "description": "Kinds of units that this weapon is effective against, in place of those of the copied record.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["armor", "horse", "flier", "beast", "dragon"]}
           }
         }
       }

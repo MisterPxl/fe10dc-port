@@ -315,12 +315,22 @@ struct Catalog {
             }
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon"}, {"radiant", "base"}));
+            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon", "only", "effective"}, {"radiant", "base"}));
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
             base(i, "IID_", project.items.back().base);
             values(i, project.items.back().own);
-            picture(i, "icon", project.items.back().icon);
+            auto& last = project.items.back();
+            picture(i, "icon", last.icon);
+            if (i.value.find("only")) last.only = i["only"].ref(characters, "character");
+            if (i.value.find("effective")) {
+                Ids seen;
+                i["effective"].each([&](Field kind) {
+                    last.effective.push_back(kind.choice(Keys(std::begin(effective_kinds), std::end(effective_kinds))));
+                    if (!seen.insert(last.effective.back()).second) kind.fail("duplicate kind");
+                });
+                if (seen.empty()) i["effective"].fail("expected at least one kind");
+            }
         });
         db["terrain"].each([&](Field t) {
             t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal", "costs"} : Keys{"radiant"});
@@ -350,7 +360,7 @@ struct Catalog {
             if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
         }
         if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn"});
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn", "drop"});
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
             if (unit.ai == "walk" && !u.value.find("to")) u.fail("missing field to");
             if (unit.ai != "walk" && u.value.find("to")) u["to"].fail("only the ai walk goes to a tile");
@@ -498,6 +508,7 @@ struct Catalog {
             unit.position = position(u);
             if (!occupied.emplace(unit.position.x, unit.position.y).second) u.fail("tile already occupied");
             if (u.value.find("items")) u["items"].each([&](Field item) { unit.items.push_back(item.ref(items, "item")); });
+            if (u.value.find("drop")) unit.drop = u["drop"].ref(Ids(unit.items.begin(), unit.items.end()), "item of this unit");
         });
         if (players.empty()) return doc["units"].fail(v2 ? "expected at least one player unit that joins or is forced"
                                                          : "expected at least one player unit");
@@ -515,7 +526,7 @@ struct Catalog {
         };
         auto win = doc["victory"];
         const auto kind = win["kind"].choice(v2 ? Keys{"rout", "boss", "survive", "seize", "arrive", "escape"} : Keys{"reach", "rout"});
-        const Keys sets = v2 ? Keys{"set"} : Keys{};
+        const Keys sets = v2 ? Keys{"set", "item"} : Keys{};
         if (kind == "rout") {
             win.object({"kind"}, sets);
             if (!enemy) win.fail(v2 ? "rout requires an enemy who is there from the start" : "rout requires an enemy");
@@ -538,6 +549,7 @@ struct Catalog {
                 if (!seen.insert(out.sets.back()).second) flag.fail("duplicate flag");
             });
         }
+        if (win.value.find("item")) out.prize = win["item"].ref(items, "item");
         auto loss = doc["defeat"];
         loss.object({"kind", "unit"}, v2 ? Keys{"others", "turns"} : Keys{});
         loss["kind"].choice({"unit_lost"});
@@ -628,9 +640,10 @@ struct Catalog {
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
             auto& place = out.places.emplace_back();
-            place.kind = p["kind"].choice({"visit", "chest", "door"});
+            place.kind = p["kind"].choice({"visit", "chest", "door", "wall"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
             else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn"});
+            else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
             else p.object({"kind", "x", "y", "text"}, {"speaker", "item"});
             place.position = position(p);
             if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
@@ -639,6 +652,8 @@ struct Catalog {
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
             if (p.value.find("item")) place.item = p["item"].ref(items, "item");
             if (p.value.find("turn")) place.turn = p["turn"].number();
+            if (place.kind == "wall") place.hp = p["hp"].number(1);
+            if (place.hp > strongest_wall) p["hp"].fail("expected an integer in 1.." + std::to_string(strongest_wall));
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
         });
         // Everyone who can stand on this map can die in it, except the units of the defeat.

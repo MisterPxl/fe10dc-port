@@ -136,6 +136,7 @@ int8_t s8(uint8_t v) { return int8_t(v); }
 // Offsets in a record of ItemData, in the order of weapon_numbers, and in the numbers at the end of the others.
 // The game's words for weapon_types, in the order of a rank string.
 constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
+constexpr const char* disc_kinds[]{"SFXC_ARMOR", "SFXC_KNIGHT", "SFXC_FLY", "SFXC_BEAST", "SFXC_DRAGON"}; // as effective_kinds
 constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24;
 constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
@@ -577,6 +578,26 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
     }
     if (!data.grow(jobs, added)) return damaged;
 
+    // The game ties a weapon to a person with a letter: the attribute eqA goes with the skill SID_EQ_A. Those of the
+    // records that the project copies stay theirs.
+    string letters = "ABCDEFGHI";
+    auto keeps = [&](const string& text, const string& start) {
+        if (text.size() == start.size() + 1 && text.rfind(start, 0) == 0) letters.erase(std::remove(letters.begin(), letters.end(), text.back()), letters.end());
+    };
+    for (auto& c : p.characters)
+        if (auto found = people->find(c.base); found != people->end())
+            for (uint32_t i = 0; i < image.data[found->second.first]; ++i) keeps(data.text(found->second.first + person_skills + 4*i), "SID_EQ_");
+    for (auto& i : p.items)
+        if (auto found = things->find(i.base); found != things->end())
+            for (uint32_t n = 0; n < image.data[found->second.first + 0x35]; ++n) keeps(data.text(found->second.first + 0x38 + 4*n), "eq");
+    std::map<string, char> owners; // by character
+    for (auto& i : p.items) {
+        if (i.only.empty() || owners.count(i.only)) continue;
+        if (letters.empty()) return "Item " + i.id + ": the game has no room for one more character with weapons of their own.";
+        owners[i.only] = letters.front();
+        letters.erase(letters.begin());
+    }
+
     added.clear();
     for (auto& i : p.items) {
         auto found = things->find(i.base);
@@ -589,7 +610,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             r.bytes[item_icon] = 0;
             r.bytes[item_icon + 1] = uint8_t(own->second);
         }
-        if (!i.own.weapon.empty() || !i.own.rank.empty()) {
+        if (!i.own.weapon.empty() || !i.own.rank.empty() || !i.only.empty() || !i.effective.empty()) {
             const auto type = data.text(found->second.first + 0x0c);
             if (std::find(std::begin(disc_types), std::end(disc_types), type) == std::end(disc_types))
                 return "Item " + i.id + ": " + i.base + " is not a weapon.";
@@ -597,6 +618,24 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                 if (auto own = i.own.weapon.find(weapon_numbers[n]); own != i.own.weapon.end())
                     r.bytes[weapon_offset + n] = uint8_t(own->second);
             if (!i.own.rank.empty()) r.text(item_rank, string(1, letter(i.own.rank)));
+            if (!i.only.empty()) {
+                for (uint32_t n = r.bytes[0x35]; n-- > 0;) // whoever the copied one was for
+                    if (const auto text = data.text(found->second.first + 0x38 + 4*n); text.size() == 3 && text.rfind("eq", 0) == 0) {
+                        r.drop(0x38 + 4*n);
+                        --r.bytes[0x35];
+                    }
+                r.insert(0x38 + 4*r.bytes[0x35], string("eq") + owners.at(i.only));
+                ++r.bytes[0x35];
+            }
+            if (!i.effective.empty()) {
+                const uint32_t list = 0x38 + 4*r.bytes[0x35];
+                for (; r.bytes[0x36]; --r.bytes[0x36]) r.drop(list);
+                for (size_t n = 0; n < std::size(effective_kinds); ++n) {
+                    if (std::find(i.effective.begin(), i.effective.end(), effective_kinds[n]) == i.effective.end()) continue;
+                    r.insert(list + 4*r.bytes[0x36], disc_kinds[n]);
+                    ++r.bytes[0x36];
+                }
+            }
         }
         added.push_back(std::move(r));
     }
@@ -633,6 +672,10 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             }
         const string name = "Character " + c.id;
         if (auto why = teach(r, 0, person_skills, c.own, name); !why.empty()) return why;
+        if (auto own = owners.find(c.id); own != owners.end()) {
+            r.insert(person_skills + 4*r.bytes[0], string("SID_EQ_") + own->second);
+            ++r.bytes[0];
+        }
         tail = 0x20 + 4*r.bytes[0];
         if ((c.own.skills || role.own.skills) && stand.skills + visible(r, 0, person_skills).size() > 6)
             return name + ": more than the 6 skills a unit shows, those of " + role.id + " included.";

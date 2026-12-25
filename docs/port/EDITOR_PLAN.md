@@ -425,6 +425,18 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Cracked walls, items to win and personal weapons, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+What Chapter 2 of The Blazing Blade needed ([record](GBA_RULES.md#chapter-2)): [`places`](../formats/campaign.md#places) with the kind `wall`, `drop` of a unit, `item` of a victory, `only` and `effective` of an item.
+All are optional.
+
+- **In the game:** `tools/port/script_checks/walls/check.sh`, 11 checks in the game and 52 lines in all. Three walls close three lanes: nobody crosses, a wall of 1 HP falls at the first blow, one of 100 stays. After a Battle Save
+  and a resume the walls are as they were, and the second blow takes the other one down, so its HP were kept. A weapon of another character gives no **Break Wall**, one's own does. The defeated enemy leaves its item, and the victory gives its own.
+- **In the files:** `verify.py` compares the HP, event, model, turn and terrain of each wall, the mark of the dropped item, who gets the item of the victory, and the letter and the kinds of a weapon.
+- **In Campaign Studio:** `fe10_editor_ui` adds and removes a wall. The fields for the drop, the item of the victory, the owner and the kinds exist; no test clicks them and nobody looked at them.
+- **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
+- Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, the factor of `effective`, a full pack at the victory.
+
 ### Scenes, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 Dialogue in front of a picture, before the map (`intro`), after the victory (`outro`) or during a chapter, and portraits whose eyes and mouth move ([format](../formats/campaign.md#scenes)).

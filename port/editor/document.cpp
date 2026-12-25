@@ -217,6 +217,8 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
     }
     if (table == Table::Classes)
         for (auto& ch : p.characters) rename(ch.class_id);
+    if (table == Table::Characters)
+        for (auto& i : p.items) rename(i.only);
     for (auto& c : p.chapters) {
         if (table == Table::Characters) {
             for (auto& u : c.units) rename(u.character);
@@ -225,8 +227,12 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
         } else if (table == Table::Terrain) {
             for (auto& row : c.map) for (auto& t : row) rename(t);
         } else if (table == Table::Items) {
-            for (auto& u : c.units) for (auto& i : u.items) rename(i);
+            for (auto& u : c.units) {
+                for (auto& i : u.items) rename(i);
+                rename(u.drop);
+            }
             for (auto& p : c.places) rename(p.item);
+            rename(c.prize);
         }
     }
 }

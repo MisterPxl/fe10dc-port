@@ -204,10 +204,16 @@ stays as in the record of the disc.
 | item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
 | item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
 | item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
+| item | `only` | The one character who can use this weapon. It replaces the owner of a personal weapon of the disc. See below. |
+| item | `effective` | Kinds of units it is effective against, in place of those of the copy: `armor`, `horse`, `flier`, `beast`, `dragon`. Only when `base` is a weapon or a staff. |
 
 Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
 Ranks are `E`, `D`, `C`, `B`, `A`, `S` and `SS`. The game gives the class's starting rank first. A rank of the character then
 replaces it, never above the highest of the class. A unit placed with a weapon above its rank gets the rank of that weapon.
+
+`only` uses the letters of the disc's personal weapons: the attribute `eqA` of an item goes with the hidden skill `SID_EQ_A` of a person. The game has nine, `A` to `I`. A project can have up to nine
+such characters, fewer when it copies a person or an item of the disc that already has a letter: that one keeps it. Several weapons of one character share a letter. Anybody may carry the weapon; only its owner can
+attack with it. The rank is still needed. Seen in the running game (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walls/check.sh`). The factor of `effective` was not measured.
 
 ```json
 {"id": "runner", "name": "Runner", "move": 6, "base": "JID_BLADE",
@@ -312,7 +318,8 @@ would give it to somebody who has left. The `defeat` lines are said for every de
 
 Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/goals/check.sh NEW_FOLDER`. Not tried: a unit that leaves while it carries another.
 
-`reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets. An event can have `"if": "flag"`: its line shows only
+`reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets, and `"item": "lamp"`, an item
+for the `unit` of the defeat: it comes after the `victory` lines and before the `outro`. An event can have `"if": "flag"`: its line shows only
 when the flag is set.
 
 **No dead end.** The unit of an objective or of a defeat must be alive. If a character could have died in an earlier
@@ -336,6 +343,8 @@ in a chapter when the `defeat` names it, or when it cannot be on the map (no uni
 {"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"], "ai": "hold"}
 {"id": "scout", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "walk", "to": {"x": 2, "y": 1}}
 ```
+
+`drop` names one of the unit's `items`: whoever defeats it gets that item. Without it the unit leaves nothing. A player unit has none.
 
 `to` is a tile of the chapter. `walk` needs it and no other `ai` takes it. If somebody else stands on that tile, the unit stops beside it. The checker does not
 say whether the unit can get there. A campaign has room for 40 different tiles, counted in each chapter (`--fe10-limits`).
@@ -376,11 +385,12 @@ Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/
 
 `places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. With the `kind` `visit`, a unit that ends its move
 there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
-With `door`, the tile is closed until a unit next to it chooses **Door**.
+With `door`, the tile is closed until a unit next to it chooses **Door**. With `wall`, it is closed until attacks have taken its HP.
 
 ```json
 "places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
-           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}, {"kind": "door", "x": 3, "y": 2, "turn": 1}]
+           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}, {"kind": "door", "x": 3, "y": 2, "turn": 1},
+           {"kind": "wall", "x": 6, "y": 2, "turn": 1, "hp": 20}]
 ```
 
 A visit:
@@ -408,13 +418,21 @@ A door:
 - The builder puts the gate `gate_day01` of the disc there, which goes with the scenery `wall`. Only its own tile is closed: put walls or closed ground beside it.
 - As for a chest, the map must be a flat one, no unit or scenery can be on the tile, and the checker does not look for a key or a way.
 
+A wall, cracked:
+
+- `hp` (1 to 100) is needed. `turn` is that of a door. There is no `item` or `text`.
+- A player unit with a weapon that reaches the tile has **Break Wall** in its menu. The attack always takes the attack power of the unit from the HP, and ends its action. At 0 the wall falls and the tile has its painted terrain.
+- The HP that are left stay in a Battle Save.
+- The builder puts the cracked sandstone wall `wall_sand_br01` of the disc there. `bmap0105/wall_sand01` is the same wall without a crack. Only its own tile is closed.
+- As for a door, the map must be a flat one and no unit or scenery can be on the tile. Nobody of the other sides was seen attacking one.
+
 All:
 
 - Two places cannot share a tile, nor can a place have the tile of the objective.
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
 The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
-`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`. The others come from the code and the checker.
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`. The others come from the code and the checker.
 
 ### Moments
 

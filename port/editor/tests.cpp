@@ -491,6 +491,25 @@ static int check_army(const fs::path& copy) {
     CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::door);
     CHECK(rd::lay(p, p.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::door && plan.props.back().turn == 1);
     CHECK(plan.terrain[1].rules() == rd::door.terrain && plan.terrain[1].name != rd::door.terrain);
+    // So does a cracked wall.
+    p.chapters[0].places[0] = {"wall", {1, 0}, {}, {}, {}, 1, 20};
+    CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty() && barred(p.chapters[0], {1, 0}));
+    CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].props.back().model == rd::cracked.key);
+    CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::cracked);
+    CHECK(rd::lay(p, p.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::cracked && plan.terrain[1].rules() == rd::cracked.terrain);
+    // The item of a victory and the character of a personal weapon follow their records, also to a chapter tried alone.
+    p.chapters[0].places.clear();
+    p.chapters[0].prize = "salve";
+    p.items[size_t(find_id(p.items, "salve"))].only = "guard";
+    CHECK(references(p, Table::Items, "salve").back().label.find("Victory") != string::npos && references(p, Table::Characters, "guard").front().path.find("/items/") != string::npos);
+    CHECK(rd::stage(p, 0, shown, from, true).empty() && find_id(shown.items, "salve") >= 0 && find_id(shown.characters, "guard") >= 0);
+    rename_refs(p, Table::Items, "salve", "balm");
+    rename_refs(p, Table::Characters, "guard", "keeper");
+    CHECK(p.chapters[0].prize == "balm" && p.items[size_t(find_id(p.items, "salve"))].only == "keeper");
+    rename_refs(p, Table::Characters, "keeper", "guard");
+    p.items[size_t(find_id(p.items, "salve"))].only.clear();
+    p.chapters[0].prize.clear();
+    p.chapters[0].places.emplace_back();
     p.chapters[0].places[0] = {"visit", {1, 0}, "guard", "Go.", "salve"};
     p.terrain[0].radiant = "deep"; // the bank
     p.chapters[0].units[2].position = {3, 1};

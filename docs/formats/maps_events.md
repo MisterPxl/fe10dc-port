@@ -585,6 +585,11 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   as `扉`, 182, which nobody enters, fliers neither) and the main panel the open ground. `DoorOpen` finds the model with `fn_80135800(0x1000, 0x10)`, writes the object 0x21, plays the animation and marks the instance as gone, so `fn_801379F8` no longer
   applies its roof panels **[C]**. The maps of the disc have a different model each (`gate_day01` on 0104 with event 11 at (18, 12), `indr0405dr01`...). Breakable walls (`壊れる…`) and towers have the same flags.
   A roof layer that equals the main one except under the doors is enough. The menu asks which door to open, even when there is only one. A Battle Save keeps the open doors.
+- **A breakable wall is a door with HP [V]:** `SetFragile(x, y, hp)` (`fn_80097E88`) writes a map object of type 4 with the HP left and the full HP, kept with the list of traps in a save. The disc calls it from
+  `RegistLocationTT`, 5 to 70 HP: C0105 `SetFragile(11, 9, 40)`. The model is a roof as that of a door (`wall_sand_br01` on 0105, `indr0205br01` on 0205, doors too, as `gate_day01` on 0104), with the roof terrain
+  `壊れる射壁`, `壊れる外射壁` or `壊れる土嚢`, closed to everybody. The menu shows `MMM_FRAGW` ("Break Wall") for a unit whose weapon reaches the tile. At 0 HP the event 58 of the tile runs, as the disc writes it:
+  `DoorOpen(EventGetX(), EventGetY()); set(flag)`. Played with a map of our own (`script_checks/walls`, macOS ARM64, Rev 0, 2026-12-25): the damage is the attack power, and the HP left come back with a Battle Save.
+  A wall of the disc was not attacked.
 - `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
 - **Area, talk and battle talk [C]** (`fn_8009F768`, `fn_8009FC94`, `fn_8009FFE4`), all played (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-22):

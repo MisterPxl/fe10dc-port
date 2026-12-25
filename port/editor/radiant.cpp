@@ -150,7 +150,7 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
     }
     for (auto& place : c.places) {
         if (!place.closed()) continue;
-        const auto& kind = place.kind == "door" ? door : chest;
+        const auto& kind = piece(place);
         const auto [x, y] = place.position;
         const string spot = "The " + place.kind + " at " + std::to_string(x) + ", " + std::to_string(y);
         if (!out.flat) return spot + " needs a map of our own. Choose a flat map in Chapter settings.";
@@ -179,6 +179,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.name = "Scene";
     map.events.clear();
     map.sets.clear();
+    if (!play) map.prize.clear();
     map.units.clear();
     map.lose_if_lost.clear();
     if (play) out.modules = p.modules; // the rules act on fights and turns
@@ -194,7 +195,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         Plan tiles;
         if (auto why = lay(p, c, tiles); !why.empty()) return why;
         for (auto& place : map.places) if (place.closed())
-            map.props.push_back({place.kind == "door" ? door.key : chest.key, place.position, place.turn});
+            map.props.push_back({piece(place).key, place.position, place.turn});
         map.places.clear();
     }
     std::vector<const Unit*> army; // in the order they joined
@@ -234,9 +235,11 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         if (id.empty()) return {};
         if (item < 0 || p.items[size_t(item)].base.empty())
             return (item < 0 ? id : p.items[size_t(item)].name) + needs;
+        if (const auto& only = p.items[size_t(item)].only; play && !only.empty())
+            if (auto why = cast(only, p.items[size_t(item)].name); !why.empty()) return why;
         if (find_id(out.items, id) < 0) {
             out.items.push_back(p.items[size_t(item)]);
-            if (!play) out.items.back().own = {}, out.items.back().icon.clear();
+            if (!play) out.items.back() = {{out.items.back().id, out.items.back().name}, out.items.back().uses, {}, out.items.back().base};
         }
         return {};
     };
@@ -253,7 +256,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (u.character.empty()) continue; // nobody is left for this place
         }
         u.deploy = play && u.side == "player" ? "join" : "";
-        if (!play) u.ai.clear(), u.to.reset(), u.turn = 0; // nobody acts in the scene, and everybody is there
+        if (!play) u.ai.clear(), u.to.reset(), u.drop.clear(), u.turn = 0; // nobody acts in the scene, and everybody is there
         if (auto why = cast(u.character, u.id); !why.empty()) return why;
         for (auto& id : u.items) if (auto why = equip(id); !why.empty()) return why;
         if (map.lose_if_lost.empty() && u.side == "player") map.lose_if_lost = u.id;
@@ -287,6 +290,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
                 if (auto why = cast(place.speaker, "A visit"); !why.empty()) return why;
             if (auto why = equip(place.item); !why.empty()) return why;
         }
+        if (auto why = equip(map.prize); !why.empty()) return why;
         return {};
     }
     // The scene draws the goal itself. A flag on the map needs a kind that format 1 has.

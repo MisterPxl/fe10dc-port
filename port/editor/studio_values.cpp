@@ -254,7 +254,7 @@ void Studio::item_values(Item& item) {
     const auto& disc = catalog;
     const auto* copied = find(disc,item.base);
     if (disc.item(item.base) && !copied) { // of the disc, and not a weapon
-        if (item.own.weapon.empty() && item.own.rank.empty()) return;
+        if (item.own.weapon.empty() && item.own.rank.empty() && item.only.empty() && item.effective.empty()) return;
         wrap("The copied item is not a weapon: it cannot have these numbers.",gold);
     }
     value_grid("WEAPON",item.own.weapon,{std::begin(weapon_numbers),std::end(weapon_numbers)},
@@ -262,5 +262,26 @@ void Studio::item_values(Item& item) {
     std::vector<Record> choices{{"","As the copy"+(copied && !copied->rank.empty() ? " ("+copied->rank+")" : string{})}};
     for (const char* rank : weapon_ranks) choices.push_back({rank,rank});
     reference("Rank to use it",item.own.rank,choices);
+    std::vector<Record> owners{{"","As the copy"}};
+    for (auto& who : doc.project.characters) owners.push_back({who.id,who.name});
+    reference("Only for",item.only,owners);
+    caption(item.effective.empty() ? "Effective against: as the copy" : "Effective against");
+    for (const char* kind : effective_kinds) {
+        const auto at = std::find(item.effective.begin(),item.effective.end(),kind);
+        bool on = at != item.effective.end();
+        PushID(kind);
+        const bool ticked = Checkbox("##effective",&on);
+        note(string("effective/")+kind);
+        if (ticked) {
+            const auto position = at-item.effective.begin();
+            doc.before_change();
+            if (on) item.effective.push_back(kind);
+            else item.effective.erase(item.effective.begin()+position);
+        }
+        SameLine();
+        SetCursorPosY(GetCursorPosY()+5);
+        caption(kind,text);
+        PopID();
+    }
 }
 } // namespace fe10::editor

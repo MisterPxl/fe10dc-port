@@ -160,7 +160,7 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
         if (found.empty() || found[32] != kind->width || found[33] != kind->depth) return problem + "another footprint.";
         set_be(found, 28, 0);
         // The roof layer of a generated map only knows its doors: any other roof or door would be left undrawn or take its tiles.
-        set_be(found, 24, be(found, 24) & ~(kind == &door ? 0x1000802u : 0x1001802u));
+        set_be(found, 24, be(found, 24) & ~(opens(kind) ? 0x1000802u : 0x1001802u));
         descriptors.push_back(std::move(found));
     }
     *file(pack, "texpack.tpl") = write_pictures(pictures);

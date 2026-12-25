@@ -191,6 +191,8 @@ Later: supports, forge, shops, custom 3D characters, scenes with units that walk
 - [x] Bonuses of a terrain (forest, fort, gate) in the format, the game and with F5 (2026-12-22, [evidence](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22)).
 - [x] Costs of a terrain in the format and the game: `costs`, which also gives a mountain the look of rock (2026-12-23, [evidence](EDITOR_PLAN.md#costs-of-terrain-macos-arm64-rfee01-rev-0-2026-12-23)).
 - [x] Riders with sword and lance: the field `looks` of a class, with F5's host and in packages (2026-12-22, macOS ARM64, Rev 0, `script_checks/looks`, [format](../formats/campaign.md#database)).
+- [x] Chapter 2, asked for by the user on 2026-12-25: cracked walls, dropped items, an item of the victory, personal weapons
+      ([evidence](EDITOR_PLAN.md#cracked-walls-items-to-win-and-personal-weapons-macos-arm64-rfee01-rev-0-2026-12-25), [record](GBA_RULES.md#chapter-2)). Not played whole with its real numbers.
 - [ ] Compare with the original: movement, forecast, EXP, enemy turn. List the differences; do not hide them.
       Data compared with a Japanese ROM on 2026-12-23: units, values and maps agree but for a few points ([record](GBA_RULES.md#compared-with-the-japanese-rom)).
       Two were corrected the same day: a forest, and a bandit who walks to a tile (new `ai` `walk`, `script_checks/behaviour`). Nothing compared in a running game.

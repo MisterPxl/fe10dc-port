@@ -29,12 +29,12 @@ inline int place_at(const Chapter& c, Tile t) { // or -1
         if (same(c.places[i].position, t)) return int(i);
     return -1;
 }
-// A chest or a door closes its tile: units open it from the next one.
+// A chest, a door or a cracked wall closes its tile: units open or attack it from the next one.
 inline bool shut_at(const Chapter& c, Tile t) {
     const int i = place_at(c, t);
     return i >= 0 && c.places[size_t(i)].closed();
 }
-inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : "Visit"; }
+inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : p.kind == "wall" ? "Cracked wall" : "Visit"; }
 // Whether somebody must be able to stand here: a unit, the goal or a visit.
 inline bool needed(const Chapter& c, Tile t) {
     return occupant(c, t) >= 0 || (c.reach && same(c.reach->target, t)) || (place_at(c, t) >= 0 && !shut_at(c, t));
@@ -78,7 +78,7 @@ constexpr int ground_level = 10, highest = 100;
 bool set_height(Chapter& c, Tile tile, int height);
 int height_at(const Chapter& c, int x, int y); // of a corner
 int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
-bool barred(const Chapter& c, Tile tile); // a chest, a door or a piece of scenery stands here that keeps units on foot out
+bool barred(const Chapter& c, Tile tile); // a chest, a door, a cracked wall or a piece of scenery stands here that keeps units on foot out
 // Whether a prop fits: on the map, clear of units, of the goal, of places and of the others, except `except`.
 bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);

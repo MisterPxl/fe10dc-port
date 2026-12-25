@@ -76,7 +76,8 @@ PLACES = {0: 'far-left', 5: 'mid-left', 1: 'left', 2: 'center', 3: 'right', 6: '
 
 def scene(raw, flat):
     """The same for a scene in front of a picture: who speaks and where they stand. First the picture, as a line of nobody."""
-    names, rest = raw[4:].split(b'||', 1)
+    names, rest = raw[3:].split(b'||', 1)  # nobody at all: only the picture
+    names = names[1:] if names else names
     names = names.decode().split('|')
     assert len(names) <= 16 and rest.startswith(b'\x02BO\x04R' + '背景会話'.encode('cp932') + b'|')
     out, on, spot = [], {}, None
@@ -127,7 +128,8 @@ def spoken(raw):
     raw = re.sub(rb'\x02(mc|md|w\d|e[cho])|\x01[as]', b'', raw)  # how the face looks and pauses
     if b'\x02BO' in raw:
         return scene(raw, flat)
-    names, rest = raw[4:].split(b'||', 1)
+    names, rest = raw[3:].split(b'||', 1)  # nobody at all: only the picture
+    names = names[1:] if names else names
     names = names.decode().split('|')
     out, at, face, side, on = [], rest.index(b'|') + 1, None, None, {}
     while at < len(rest):
@@ -180,6 +182,12 @@ skills = lambda base, r: [s for s in base['skills'] if s in hidden] + r['skills'
 letter = lambda rank: '*' if rank == 'SS' else rank
 ranks = lambda r: ''.join(letter(r['ranks'].get(t, '-')) for t in fe10data.RANK_TYPES)
 decoded = lambda s: {t: c for t, c in zip(fe10data.RANK_TYPES, s) if c != '-'}
+# A weapon of one character: the first free letter of the game, on the item and on the person.
+bases = lambda t, key, parse: {r[key]: r for r in parse(old)}
+taken = {s[-1] for r in db['characters'] for s in bases('characters', 'pid', fe10data.parse_persons)[r['base']]['skills'] if s.startswith('SID_EQ_') and len(s) == 8}
+taken |= {a[-1] for r in db['items'] for a in bases('items', 'iid', fe10data.parse_items)[r['base']]['attributes'] if a.startswith('eq')}
+owner = dict(zip(dict.fromkeys(r['only'] for r in db['items'] if 'only' in r), [c for c in 'ABCDEFGHI' if c not in taken]))
+KINDS = {'armor': 'SFXC_ARMOR', 'horse': 'SFXC_KNIGHT', 'flier': 'SFXC_FLY', 'beast': 'SFXC_BEAST', 'dragon': 'SFXC_DRAGON'}
 for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters', 'pid', fe10data.parse_persons),
                           ('items', 'iid', fe10data.parse_items)):
     a, b = [[clean(r) for r in parse(d)] for d in (old, new)]
@@ -201,6 +209,10 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
             want.update({k: r[k] for k in ('uses', 'might', 'hit', 'crit', 'weight') if k in r})
             if 'rank' in r:
                 want['rank'] = letter(r['rank'])
+            if 'only' in r:
+                want['attributes'] = [a for a in base['attributes'] if not a.startswith('eq')] + ['eq' + owner[r['only']]]
+            if 'effective' in r:
+                want['effective_vs'] = [KINDS[k] for k in KINDS if k in r['effective']]
             if 'icon' in r:  # its cell is checked with the pictures
                 want['icon'] = made['icon']
         else:
@@ -209,7 +221,7 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
             if 'con' in stats:
                 want['con'] = stats.pop('con') - job['con']
             want.update(help_msg='MNPID_' + r['id'], job='JID_' + r['class'],
-                        skills=[s for s in skills(base, r) if s != 'SID_HERO'],
+                        skills=[s for s in skills(base, r) if s != 'SID_HERO'] + (['SID_EQ_' + owner[r['id']]] if r['id'] in owner else []),
                         bases=dict(base['bases'], **{k: v - (0 if k == 'lck' else job['bases'][k]) for k, v in stats.items()}),
                         growths=dict(base['growths'], **r.get('growths', {})))
             if 'portrait' in r:
@@ -294,7 +306,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     place, (ox, oy) = r['map'], (ch['radiant']['x'], ch['radiant']['y'])
 
     m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
-    # What the game sees at the start: a map of ours has a roof layer only for its closed doors.
+    # What the game sees at the start: a map of ours has a roof layer only for its closed doors and cracked walls.
     grid, rows = m.terrain_grid('roof' if 'roof' in m.layers and ch['radiant']['map'] == 'flat' else 'main'), ch['map']
     w, h = len(rows[0]), len(rows)
     flat = ch['radiant']['map'] == 'flat'
@@ -307,16 +319,17 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     # Scenery changes the rules under its footprint: one placement for each piece, after the ground.
     under = [i['rect'] for i in m.mapinst()[1:]] if flat else []
     chests = [(v['x'] + ox, v['y'] + oy) for v in ch.get('places', []) if v['kind'] == 'chest']
-    doors = [(v['x'] + ox, v['y'] + oy, v.get('turn', 0)) for v in ch.get('places', []) if v['kind'] == 'door']
+    ROOFS = {'door': '扉', 'wall': '壊れる射壁'}
+    doors = [(v['x'] + ox, v['y'] + oy, v.get('turn', 0), ROOFS[v['kind']]) for v in ch.get('places', []) if v['kind'] in ROOFS]
     check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests) + len(doors))
     if flat:
-        check(cid + ': a roof layer only with doors', ('roof' in m.layers) == bool(m.header['flags'] & 0x10000000) == bool(doors))
+        check(cid + ': a roof layer only with doors and cracked walls', ('roof' in m.layers) == bool(m.header['flags'] & 0x10000000) == bool(doors))
     if doors:
         shown = [(i['x'], i['y'], i['rot']) for i in m.mapinst() if m.mapdesc()[i['desc']]['flags'] & 0x1000]
         opened = m.terrain_grid()
         apart = {(x, y) for y in range(size[1]) for x in range(size[0]) if grid[y][x] != opened[y][x]}
-        check(cid + ': doors', sorted(shown) == sorted((x, y, -64 * turn % 256) for x, y, turn in doors) and apart == {d[:2] for d in doors} and
-              all(grid[y][x] == '扉' and opened[y][x] == wanted[y][x] for x, y, _ in doors))
+        check(cid + ': doors', sorted(shown) == sorted((x, y, -64 * turn % 256) for x, y, turn, _ in doors) and apart == {d[:2] for d in doors} and
+              all(grid[y][x] == roof and opened[y][x] == wanted[y][x] for x, y, _, roof in doors))
     if chests:
         shown = [tuple(i['rect'][:2]) for i in m.mapinst() if i['model'] == 'trsr01']
         check(cid + ': chests', all(shown.count(at) == 1 and grid[at[1]][at[0]] == '宝箱' for at in chests))
@@ -340,13 +353,16 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         groups = dispos.parse(os.path.join(built, 'zmap', place, 'dispos_%s.bin' % rank))['groups']
         want = {}
         for u in ch['units']:
+            held = ['IID_' + i for i in u.get('items', [])]
+            if 'drop' in u:
+                held[len(held) - 1 - u['items'][::-1].index(u['drop'])] += '/D'
             g = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
             g += '_t%d' % u['turn'] if 'turn' in u else ''
             kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
             kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
             who = 'PID_' + u['character'] if 'character' in u else None
             want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
-                ((u['x'] + ox, u['y'] + oy), kind, who, ['IID_' + i for i in u.get('items', [])],
+                ((u['x'] + ox, u['y'] + oy), kind, who, held,
                  act(u)))
         got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'],
                             (u['ai']['attack'], u['ai']['move']))
@@ -397,11 +413,14 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     good = len(found) == len(places) + ('x' in win)
     for i, v in enumerate(places):
         flag = 'place_%d' % i
-        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'door': 11, 'chest': 12}[v['kind']], flag))]
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'door': 11, 'chest': 12, 'wall': 58}[v['kind']], flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
-            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] == 'door')
+            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] in ROOFS)
     check(cid + ': places', good)
+    tough = re.findall(r'SetFragile\((\w+), (\w+), (\w+)\)', code)
+    check(cid + ': HP of the walls', [tuple(int(n, 0) for n in t) for t in tough] == [(v['x'] + ox, v['y'] + oy, v['hp']) for v in places if v['kind'] == 'wall'])
+    check(cid + ': item won', re.findall(r'UnitGetItemShowing\(UnitGetByPID\("(\w+)"\), "(\w+)"\)', code) == ([(leader, 'IID_' + win['item'])] if 'item' in win else []))
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
                       for e in [e for e, behind, _ in in_scenes(ch.get('events', [])) if 'side' not in e and not behind] + [v for v in places if v['kind'] == 'visit'])
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and

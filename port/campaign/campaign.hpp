@@ -22,6 +22,8 @@ inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "kni
 inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
 inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
 inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
+// Kinds of units that a weapon can be effective against.
+inline constexpr const char* effective_kinds[]{"armor", "horse", "flier", "beast", "dragon"};
 // Who pays a cost to enter a terrain.
 inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
 // What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
@@ -66,6 +68,8 @@ struct Item : Record {
     std::string base{}; // IID_*. Format 2
     Values own{};
     std::string icon{}; // Format 2: a PNG in art/. Empty: the icon of `base`
+    std::string only{}; // Format 2: the one character who can use this weapon. Empty: as `base`
+    std::vector<std::string> effective{}; // Format 2: of effective_kinds, in place of those of `base`
 };
 struct Terrain : Record {
     std::string radiant{};
@@ -84,6 +88,7 @@ struct Unit {
     std::string ai{}; // Format 2, the other sides: one of unit_ai, or empty
     int turn = 0;     // Format 2: arrives as this turn starts. 0: there from the start
     std::optional<Tile> to{}; // Format 2: where the ai "walk" goes, and nobody else
+    std::string drop{}; // Format 2, the other sides: the one of its items that it leaves to whoever defeats it
 };
 struct Reach {
     std::string unit;
@@ -116,13 +121,15 @@ struct Moment {
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
 struct Place {
-    std::string kind; // visit, chest or door
+    std::string kind; // visit, chest, door or wall
     Tile position;
     std::string speaker{}; // a character, or empty: the text shows no name
     std::string text{};    // of a visit only
-    std::string item{};    // for the unit, or empty. A chest always has one, a door never
-    int turn = 0;          // quarter turns of a door
+    std::string item{};    // for the unit, or empty. A chest always has one, a door and a wall never
+    int turn = 0;          // quarter turns of a door or a wall
+    int hp = 0;            // of a wall: attacks take them, and it falls at 0
     bool closed() const { return kind != "visit"; } // keeps units out: they use it from the next tile
+    bool turns() const { return kind == "door" || kind == "wall"; }
 };
 struct Scene {
     std::string map;
@@ -144,6 +151,7 @@ struct Chapter : Record {
     std::vector<Dialogue> events;
     std::optional<Scene> radiant{};
     std::vector<std::string> sets{}; // Format 2: flags set by the victory
+    std::string prize{};             // Format 2: item that the victory gives to `lose_if_lost`
     std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
     std::vector<Prop> props{};
     std::vector<Place> places{};
@@ -163,6 +171,7 @@ struct Chapter : Record {
 };
 inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
 inline bool own_background(const std::string& picture) { return picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0); }
+inline constexpr int strongest_wall = 100; // HP
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 
