@@ -33,6 +33,9 @@ string add_records(Image& data, const Project& project, const std::map<string, i
 std::map<string, int> icon_numbers(const Image& data); // by IID_*
 // The bonuses of the terrains that have their own: each takes over one record of own_terrains. records.cpp
 string add_terrains(Image& data, const Project& project);
+struct Slot { string script, map; }; // of a chapter record: C0101 and bmap0101
+// The 3D scenes of the fights, by the terrain of the unit that is attacked.
+string add_fights(Image& data, const Project& project, const std::vector<Slot>& slots);
 string terrain_label(const Terrain& t); // of its name in Mess/e_common.m
 int person_level(const Image& data, const string& pid); // 1 for an unknown one
 int movement_of(const Image& data, const string& jid);  // the kind of movement of a class, -1 for an unknown one
@@ -91,7 +94,6 @@ inline std::vector<string> defeat_labels(const Chapter& c) {
 }
 constexpr size_t longest_id = 15; // the longest item name of the disc has 19 bytes
 
-struct Slot { string script, map; }; // of a chapter record: C0101 and bmap0101
 constexpr int ending_slot = 55;      // CFINAL
 // The slots of the disc in play order; empty when the data has an unknown layout.
 std::vector<Slot> chapter_slots(const Image& data);

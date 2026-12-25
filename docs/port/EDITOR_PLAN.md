@@ -437,6 +437,20 @@ All are optional.
 - **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
 - Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, a full pack at the victory.
 
+### Scenes of fights, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A fight takes the 3D scene of the terrain where the attacked unit stands, and a terrain can name another one with `fight` ([format](../formats/campaign.md#terrain)).
+`script_checks/fights` plays 17 packages, six at a time, in under a minute: 17 PASS.
+
+- **Before:** the scenes came from the disc chapter whose place a chapter takes. A first chapter on a plain fought in a town, a third one indoors.
+- **Seen in the game:** the fourteen scenes, each read from the disc by the game and looked at in pictures; the scenes of the presets `bushes`, `shallows` and `paved`. The prologue of the FE7 campaign, in a copy: Lyn is attacked in a wood.
+- **How:** the builder writes the game's two tables again ([fe10data.md](../formats/fe10data.md#battleterrindex--battleterrname)), no hook. `verify.py` reads them with `fe10data.py`.
+- **Choice of the scenes:** 30 were compared in pictures. Those of the disc for general use, which no map names, give the plain, the wood and the mountain.
+- **Not a fault of a scene:** the ground or the fighters can be missing in the first seconds of a scene seen for the first time, in fast mode with several games at once. The same scenes were whole when four games ran instead of six, and again with the same cache.
+- **Found by failing:** the tile behind an opened door or a fallen wall lost the bonuses and costs of its terrain. It keeps them now; `verify.py` sees it, in `script_checks/fights`.
+- **In the editor:** **Database → Terrain → Scene of a fight**, clicked by `fe10_editor_ui`. Not looked at.
+- Not run: Windows, Rev 1, two fliers over each scene, shots over water, a bridge made of scenery.
+
 ### Last words, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 A [moment](../formats/campaign.md#moments) of the kind `death`: lines as a unit falls. The builder writes a `unit_defeat` event before the one that ends the chapter, as [the disc](../formats/maps_events.md#42-trigger-kinds) does.

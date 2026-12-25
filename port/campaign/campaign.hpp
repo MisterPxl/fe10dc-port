@@ -26,6 +26,9 @@ inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
 inline constexpr const char* effective_kinds[]{"armor", "horse", "flier", "beast", "dragon"};
 // Who pays a cost to enter a terrain.
 inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
+// Where a fight on a terrain takes place.
+inline constexpr const char* terrain_fights[]{"plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert",
+                                              "snow", "village", "town", "rampart", "hall", "cave"};
 // What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
 inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle", "walk"};
 
@@ -75,7 +78,8 @@ struct Terrain : Record {
     std::string radiant{};
     std::map<std::string, int> own{}; // Format 2: by terrain_numbers, in place of those of `radiant`
     std::map<std::string, int> costs{}; // Format 2: by terrain_walkers, in place of those of `radiant`. 0: cannot enter
-    bool changed() const { return !own.empty() || !costs.empty(); }
+    std::string fight{}; // Format 2: one of terrain_fights, in place of that of `radiant`
+    bool changed() const { return !own.empty() || !costs.empty() || !fight.empty(); }
 };
 
 struct Tile { int x, y; };

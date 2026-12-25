@@ -166,7 +166,7 @@ string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<B
     std::vector<bool> doorway(grid.size());
     for (auto& prop : plan.props) if (opens(prop.kind)) doorway[size_t(prop.tile.y)*plan.width + prop.tile.x] = true;
     for (auto& paint : plan.terrain)
-        if (const size_t at = size_t(paint.tile.y)*plan.width + paint.tile.x; doorway[at]) opened[at] = paint.name;
+        if (const size_t at = size_t(paint.tile.y)*plan.width + paint.tile.x; doorway[at]) opened[at] = paint.own.empty() ? paint.name : paint.own;
     std::vector<int> tops(grid.size(), -1); // of the scenery, in raw units
     for (auto& prop : plan.props)
         for (int y = 0; *prop.terrain && !prop.deck() && y < prop.depth(); ++y)

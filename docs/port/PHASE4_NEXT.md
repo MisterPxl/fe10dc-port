@@ -193,6 +193,8 @@ Later: supports, forge, shops, custom 3D characters.
 - [x] Bonuses of a terrain (forest, fort, gate) in the format, the game and with F5 (2026-12-22, [evidence](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22)).
 - [x] Costs of a terrain in the format and the game: `costs`, which also gives a mountain the look of rock (2026-12-23, [evidence](EDITOR_PLAN.md#costs-of-terrain-macos-arm64-rfee01-rev-0-2026-12-23)).
 - [x] Riders with sword and lance: the field `looks` of a class, with F5's host and in packages (2026-12-22, macOS ARM64, Rev 0, `script_checks/looks`, [format](../formats/campaign.md#database)).
+- [x] The scene of a fight follows the terrain, with the field `fight` to choose it (2026-12-25, [evidence](EDITOR_PLAN.md#scenes-of-fights-macos-arm64-rfee01-rev-0-2026-12-25)).
+      Before, each chapter had the scenes of the disc chapter whose place it takes: a town for the prologue of FE7. 2D battles stay out.
 - [x] Chapter 2, asked for by the user on 2026-12-25: cracked walls, dropped items, an item of the victory, personal weapons,
       last words and the factor of effective weapons ([evidence](EDITOR_PLAN.md#last-words-macos-arm64-rfee01-rev-0-2026-12-25))
       ([evidence](EDITOR_PLAN.md#cracked-walls-items-to-win-and-personal-weapons-macos-arm64-rfee01-rev-0-2026-12-25), [record](GBA_RULES.md#chapter-2)). Not played whole with its real numbers.

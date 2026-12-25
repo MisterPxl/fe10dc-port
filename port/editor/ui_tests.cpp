@@ -1040,6 +1040,9 @@ static int run() {
     CHECK(q.terrain[0].costs == (std::map<string,int>{{"foot",3},{"rider",20}}) && tale.problem.empty() && tale.limits.empty());
     hit("restore/COSTS OF MOVEMENT");
     CHECK(q.terrain[0].costs.empty());
+    pick("Scene of a fight","forest"); // near the top of the list
+    CHECK(q.terrain[0].fight == "forest" && tale.problem.empty() && tale.limits.empty());
+    pick("Scene of a fight","");
     hit("restore/BONUSES");
     CHECK(q.terrain[0].own.empty() && encode(q) == whole);
     while (tale.dirty()) hit("undo");

@@ -248,6 +248,13 @@ void Studio::terrain_values(Terrain& t) {
          "in percent. Units that fly keep the bonuses of the preset.",faint);
     value_grid("COSTS OF MOVEMENT",t.costs,{std::begin(terrain_walkers),std::end(terrain_walkers)},preset,20);
     wrap("What a unit pays to enter, by the kind of its class. 0: it cannot enter. The look stays that of the preset.",faint);
+    std::vector<Record> choices{{"","As the preset"}};
+    for (auto& g : rd::grounds)
+        for (auto& f : rd::fights)
+            if (*g.key && t.radiant == g.key && string(g.fight) == f.key) choices[0].name += " ("+string(f.label)+")";
+    for (auto& f : rd::fights) choices.push_back({f.key,f.label});
+    reference("Scene of a fight",t.fight,choices);
+    wrap("Where the 3D battle takes place when somebody is attacked here.",faint);
 }
 
 void Studio::item_values(Item& item) {

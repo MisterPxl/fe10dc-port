@@ -362,7 +362,7 @@ class Format2Tests(Project):
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
-        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100, "costs": {"foot": 4, "rider": 0}},
+        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100, "costs": {"foot": 4, "rider": 0}, "fight": "hall"},
     }
 
     def with_new_fields(self):
@@ -466,11 +466,13 @@ class Format2Tests(Project):
             ("avoid", -1, "expected an integer"), ("def", "1", "expected an integer"), ("heal", None, "expected an integer"))] +
             [(f"{at}/hit", 5, "unknown field hit"), (f"{at}/costs", {}, f"#/{at}/costs: expected at least one cost"),
              (f"{at}/costs", {"boat": 1}, "unknown field boat"), (f"{at}/costs", {"foot": -1}, f"#/{at}/costs/foot: expected an integer"),
-             (f"{at}/costs", 3, f"#/{at}/costs: expected an object")])
+             (f"{at}/costs", 3, f"#/{at}/costs: expected an object"), (f"{at}/fight", "moon", f"#/{at}/fight: expected one of")])
         self.write(DB, dict(db, terrain=[dict(t, costs={"foot": 21}) if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"database.json#/{at}/costs/foot: exceeds 20", target=True)
         self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "costs": {"foot": 1}} if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"#/{at}/costs: needs a radiant terrain to change")
+        self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "fight": "cave"} if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"#/{at}/fight: needs a radiant terrain to change")
         db["terrain"][preset]["heal"] = 101
         self.write(DB, db)
         self.check()  # only the target has limits
@@ -483,7 +485,7 @@ class Format2Tests(Project):
         for n in range(20):
             db["terrain"].append(dict(db["terrain"][preset], id=f"own-{n}"))
         self.write(DB, db)
-        self.check("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own", target=True)
+        self.check("database.json#/terrain: exceeds 20 terrains with bonuses, costs or fights of their own", target=True)
 
     def test_value_limits(self):
         original = self.with_new_fields()

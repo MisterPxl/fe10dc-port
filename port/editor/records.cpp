@@ -461,12 +461,6 @@ string terrain_label(const Terrain& t) { return "MT_own_" + t.id; }
 string add_terrains(Image& image, const Project& p) {
     if (std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return !t.changed(); })) return {};
     const char* damaged = "FE10Data.cms has an unknown terrain table.";
-    constexpr uint32_t row = 404; // of a map in BattleTerrIndex: its name, then the ground of a fight on each terrain
-    const auto* scenes = image.find("BattleTerrIndex");
-    if (!scenes || !room(image.data, scenes->offset, 4)) return damaged;
-    const uint32_t views = scenes->offset + 4;
-    const uint32_t maps = uint32_t(image.data[scenes->offset + 2]) << 8 | image.data[scenes->offset + 3];
-    if (!room(image.data, views, uint64_t(maps)*row)) return damaged;
     Data data(image);
     const auto known = find_terrains(image, data);
     if (!known) return damaged;
@@ -490,9 +484,66 @@ string add_terrains(Image& image, const Project& p) {
             rules.bytes[terrain_flags] &= uint8_t(~1u); // or the game puts nobody there when a map starts (fn_8010B7F8)
         data.point(record + 8, data.put(rules));
         data.write(record + 4, terrain_label(t));
-        for (uint32_t m = 0; m < maps; ++m) // the ground of the fight on each map
-            std::copy_n(image.data.begin() + views + m*row + 4 + 2*from->second, 2, image.data.begin() + views + m*row + 4 + 2*to->second);
     }
+    return {};
+}
+
+// Both tables are written again, with a row for each chapter: the disc has none for some of the maps that a long campaign
+// uses, and no name for some of the scenes.
+string add_fights(Image& image, const Project& p, const std::vector<Slot>& slots) {
+    const char* damaged = "FE10Data.cms has an unknown terrain table.";
+    auto label = [&](const char* name) {
+        return std::find_if(image.labels.begin(), image.labels.end(), [&](auto& l) { return l.name == name; });
+    };
+    const auto rows = label("BattleTerrIndex"), names = label("BattleTerrName");
+    if (rows == image.labels.end() || names == image.labels.end() || slots.size() < p.chapters.size()) return damaged;
+    Data data(image);
+    const auto known = find_terrains(image, data);
+    if (!known) return damaged;
+
+    std::vector<string> scenes;
+    auto number = [&](const string& scene) {
+        auto at = std::find(scenes.begin(), scenes.end(), scene);
+        if (at == scenes.end()) at = scenes.insert(at, scene);
+        return uint16_t(at - scenes.begin());
+    };
+    auto usual = [&](const char* key) {
+        return number(std::find_if(std::begin(fights), std::end(fights), [&](auto& f) { return string(key) == f.key; })->scene);
+    };
+    Record index;
+    auto half = [&](uint16_t v) { index.bytes.push_back(uint8_t(v >> 8)), index.bytes.push_back(uint8_t(v)); };
+    half(terrain_records);
+    half(uint16_t(p.chapters.size()));
+    for (size_t n = 0; n < p.chapters.size(); ++n) {
+        const auto& map = p.chapters[n].radiant;
+        const bool flat = map && map->map == flat_scene;
+        std::vector<uint16_t> row(terrain_records + 1, 0xffff); // the game then takes the first one, and rows are aligned
+        row[0] = usual(flat ? "plain" : "town"); // the only map of the disc is the town of the prologue
+        if (auto deck = known->find(bridge_deck); flat && deck != known->end()) row[deck->second] = usual("bridge");
+        for (size_t i = 0; i < p.terrain.size(); ++i) {
+            const auto& t = p.terrain[i];
+            const char* scene = flat || !t.fight.empty() ? fight_scene(t) : nullptr;
+            if (!scene) continue;
+            const char* rules = own_terrain(p, i);
+            for (auto& g : grounds) if (!rules && t.radiant == g.key) rules = g.name;
+            const auto at = known->find(rules ? rules : "");
+            if (at == known->end()) return damaged;
+            row[at->second] = number(scene);
+        }
+        index.texts[uint32_t(index.bytes.size())] = slots[n].map;
+        index.bytes.insert(index.bytes.end(), 4, uint8_t(0));
+        for (auto v : row) half(v);
+    }
+    Record list;
+    for (auto& scene : scenes) {
+        list.texts[uint32_t(list.bytes.size())] = scene;
+        list.bytes.insert(list.bytes.end(), 4, uint8_t(0));
+    }
+    align(image.data);
+    rows->offset = data.put(index);
+    names->offset = data.put(list);
+    for (auto& [at, s] : index.texts) data.write(rows->offset + at, s);
+    for (auto& [at, s] : list.texts) data.write(names->offset + at, s);
     return {};
 }
 

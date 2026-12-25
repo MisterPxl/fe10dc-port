@@ -257,12 +257,14 @@ A terrain with a `radiant` preset can change its bonuses and its costs. All fiel
 |---|---|
 | `avoid`, `def`, `res` | Added to a unit that stands on the tile, in a fight and in its forecast. |
 | `heal` | Percent of its highest HP that a unit there gets back at the start of its side's turn. |
+| `fight` | The 3D scene of a fight against a unit that stands on the tile: `plain`, `forest`, `mountain`, `cliff`, `river`, `bridge`, `marsh`, `desert`, `snow`, `village`, `town`, `rampart`, `hall` or `cave`. |
 | `costs` | What a unit pays to enter the tile, by the kind of its class: `foot`, `armor`, `mage`, `rider`, `flier`, `thief`, `brigand`. 0: it cannot enter. |
 
 ```json
 {"id": "forest", "name": "Forest", "radiant": "bushes", "avoid": 20, "def": 1}
 {"id": "fort", "name": "Fort", "radiant": "paved", "avoid": 20, "def": 2, "heal": 20}
 {"id": "mountain", "name": "Mountain", "radiant": "cliff", "avoid": 30, "def": 1, "costs": {"foot": 4, "rider": 0, "brigand": 3}}
+{"id": "floor", "name": "Temple floor", "radiant": "paved", "fight": "hall"}
 ```
 
 - The kind of a class is that of its `base`: `brigand` is the Bandit alone, `thief` also the Rogue and the Assassin, `mage` also those who heal, `rider` everyone on a horse.
@@ -273,12 +275,17 @@ A terrain with a `radiant` preset can change its bonuses and its costs. All fiel
 
 - The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
   Without any of these fields it still shows the name of the preset.
-- The look on a flat map and the ground of a fight stay those of the preset. There is no field for them.
+- The look on a flat map stays that of the preset. There is no field for it.
+- **Fights.** With battle scenes on, a fight takes place where the attacked unit stands, as in the game: an archer in the open who shoots at somebody
+  in a wood fights in the wood. The scenes are those of the disc. Without `fight` a flat map takes the scene of the preset: `plain` plain, `paved` town,
+  `shallows` and `deep` river, `sand` desert, `bushes` forest, `marsh` marsh, `cliff` mountain. A bridge has its own scene, and stairs that of `plain`.
+  On `bmap0101` every fight is in its town, except on a terrain with `fight`.
 - Units that fly have a second set of bonuses in the game. It stays that of the preset, 0 for all of them; healing counts for them too (from the code, not tested).
-- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 such terrains in a campaign.
+- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 terrains with any of these fields in a campaign.
 - The scene in Campaign Studio does not have the bonuses. **F5** and the package do.
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/terrain/check.sh NEW_FOLDER`.
+The fourteen scenes were (2026-12-25, same platform): `tools/port/script_checks/fights/check.sh NEW_FOLDER`.
 
 ### Units
 

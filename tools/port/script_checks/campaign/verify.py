@@ -270,15 +270,20 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                 want.update(weapon_ranks_str=ranks(r), weapon_ranks=decoded(ranks(r)))
         check('%s: a copy of %s with its own values' % (r['id'], r['base']), made == dict(base, **want))
 
-# A terrain with bonuses or costs of its own takes the record of a variant that the disc does not use, in this order.
+# A terrain with bonuses, costs or a fight of its own takes the record of a variant that the disc does not use, in this order.
 SPARE = [5, 6, 7, 9, 10, 11, 12, 18, 19, 20, 23, 24, 25, 28, 48, 49, 52, 53, 54, 56]
 LOOKS = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
 ground_a, ground_b = ([{k: v for k, v in r.items() if k != 'params_offset'} for r in fe10data.parse_terrain(d)] for d in (old, new))
-fights_a, fights_b = (fe10data.parse_battle_terrain(d) for d in (old, new))
+# The 3D scene of a fight by terrain: the campaign writes these tables again, a row for each chapter.
+SCENES = {'plain': 'bg汎用01草原2', 'forest': 'bg汎用02森林', 'mountain': 'bg汎用03岩山', 'cliff': 'bg0313崖1', 'river': 'bg0107川',
+          'bridge': 'bg0107橋上', 'marsh': 'bg0303沼地', 'desert': 'bg0404砂漠', 'snow': 'bg0315平地1', 'village': 'bg0202村1',
+          'town': 'bg0101街', 'rampart': 'bg0205城壁1', 'hall': 'bg0111室内1', 'cave': 'bg0203洞窟2'}
+FIGHTS = {'plain': 'plain', 'paved': 'town', 'shallows': 'river', 'sand': 'desert', 'bushes': 'forest', 'marsh': 'marsh', 'deep': 'river',
+          'cliff': 'mountain'}
 index_of = {}
 for r in ground_a:
     index_of.setdefault(r['name_jp'], r['index'])
-changed = [t for t in db['terrain'] if {'avoid', 'def', 'res', 'heal', 'costs'} & set(t)]
+changed = [t for t in db['terrain'] if {'avoid', 'def', 'res', 'heal', 'costs', 'fight'} & set(t)]
 # Who pays each of the 23 costs of a terrain, by the movement type of the classes (fe10data.md); laguz and villagers keep the preset's.
 WALKERS = ['foot'] * 4 + ['armor'] * 2 + ['mage'] * 2 + ['rider'] * 2 + ['flier'] + ['thief'] * 2 + ['brigand'] + [None] * 9
 terrain_name = {t['id']: LOOKS.get(t.get('radiant')) for t in db['terrain']}
@@ -291,16 +296,26 @@ for t, at in zip(changed, SPARE):
                       flags=like['flags'] & (~1 if any(v and w != 'flier' for w, v in t.get('costs', {}).items()) else ~0),
                       move_cost=[t['costs'][w] or None if w in t.get('costs', {}) else c for w, c in zip(WALKERS, like['move_cost'])])
     terrain_name[t['id']] = ground_a[at]['name_jp']
-    for m in fights_a['maps']:
-        m['bg_index'][at] = m['bg_index'][like['index']]
-check('terrain: %d with bonuses or costs of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
-check('terrain: a fight has the ground of the preset', fights_a == fights_b)
+check('terrain: %d with bonuses, costs or fights of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
 rest = [fe10data.parse_skills, fe10data.parse_game_data]
 check('other tables unchanged', all(json.dumps(p(old), default=str) == json.dumps(p(new), default=str) for p in rest))
 before, after = fe10data.parse_chapters(old), fe10data.parse_chapters(new)
 count = len(chapters)
 check('chapter records outside the campaign unchanged',
       [clean(r) for r in before[:1] + before[count + 1:]] == [clean(r) for r in after[:1] + after[count + 1:]])
+fights, rows = fe10data.parse_battle_terrain(new), []
+for r, ch in zip(before[1:count + 1], chapters):
+    flat = ch['radiant']['map'] == 'flat'
+    row = dict.fromkeys(range(199))
+    row[0] = SCENES['plain' if flat else 'town']
+    if flat:
+        row[index_of['橋']] = SCENES['bridge']
+    for t in db['terrain']:
+        if 'radiant' in t and (flat or 'fight' in t):
+            row[index_of[terrain_name[t['id']]]] = SCENES[t.get('fight', FIGHTS[t['radiant']])]
+    rows.append({'map': r['map'], 'bg_index': list(row.values())})
+check('the scene of a fight on each terrain', rows == [dict(m, bg_index=[None if i is None else fights['names'][i] for i in m['bg_index']])
+                                                      for m in fights['maps']])
 common, common_old = texts(data(built, 'Mess/e_common.m')), texts(data(disc, 'Mess/e_common.m'))
 slots = [r['cid'] for r in before[1:count + 1]]
 titles = {'MCT' + s[1:] + t for s in slots for t in ('', '_0', '_1', '_2')}

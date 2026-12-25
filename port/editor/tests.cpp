@@ -331,6 +331,19 @@ int check_terrain_bonuses() {
     rd::Plan played, still;
     CHECK(rd::plan(p, 0, played, false).empty() && rd::stage(p, 0, out, from, false).empty() && rd::plan(out, 0, still, true).empty());
     CHECK(played.terrain[0].rules() == rd::own_terrains[1] && played.terrain[0].name == still.terrain[0].rules() && played.terrain[1].own.empty());
+    { // so does a fight somewhere else, and every fight has its scene
+        auto q = p;
+        CHECK(string(rd::fight_scene(q.terrain[1])) != rd::fight_scene(q.terrain[0]) || q.terrain[1].radiant == q.terrain[0].radiant);
+        q.terrain[1].fight = "cave";
+        CHECK(string(rd::own_terrain(q, 1)) == rd::own_terrains[1] && string(rd::own_terrain(q, 2)) == rd::own_terrains[2]);
+        CHECK(string(rd::fight_scene(q.terrain[1])) == std::end(rd::fights)[-1].scene && !rd::fight_scene({}));
+        for (size_t i = 0; i < std::size(rd::fights); ++i) CHECK(string(rd::fights[i].key) == terrain_fights[i]);
+        for (auto& g : rd::grounds) {
+            Terrain t;
+            t.fight = g.fight;
+            CHECK(rd::fight_scene(t));
+        }
+    }
     p.classes[0].own.ranks = {{"sword", "A"}, {"lance", "A"}};
     p.classes[0].looks = {{"lance", "JID_LANCEKNIGHT"}};
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.classes[0].looks == p.classes[0].looks);

@@ -77,6 +77,14 @@ const char* own_terrain(const Project& p, size_t index) {
     return size_t(n) < std::size(own_terrains) ? own_terrains[n] : nullptr;
 }
 
+const char* fight_scene(const Terrain& t) {
+    string key = t.fight;
+    if (key.empty())
+        for (auto& g : grounds) if (*g.key && t.radiant == g.key) key = g.fight;
+    for (auto& f : fights) if (key == f.key) return f.scene;
+    return nullptr;
+}
+
 // Nobody but fliers enters. The costs of a project can open a closed preset, or close another one.
 static bool shut(const Terrain& t, const Ground& preset) {
     return std::all_of(std::begin(terrain_walkers), std::end(terrain_walkers), [&](const string& who) {
@@ -124,7 +132,7 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
                 return "Move the unit, goal or visit at " + std::to_string(x) + ", " + std::to_string(y) +
                        ": nobody can stand on " + t.name + ".";
             const char* own = own_terrain(p, size_t(kind));
-            if (!own && t.changed()) return "A campaign can have " + std::to_string(std::size(own_terrains)) + " terrains with bonuses or costs of their own.";
+            if (!own && t.changed()) return "A campaign can have " + std::to_string(std::size(own_terrains)) + " terrains with bonuses, costs or fights of their own.";
             out.terrain.push_back({absolute({int(x), int(y)}), preset->name, {}, own ? own : ""});
         }
     }
@@ -184,7 +192,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.lose_if_lost.clear();
     if (play) out.modules = p.modules; // the rules act on fights and turns
     if (!play) { // the scene has no fight and no turn
-        for (auto& t : out.terrain) t.own.clear(), t.costs.clear();
+        for (auto& t : out.terrain) t.own.clear(), t.costs.clear(), t.fight.clear();
         map.boss.clear();
         map.survive = map.limit = 0;
         map.also_lost.clear();

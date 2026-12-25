@@ -188,7 +188,7 @@ Documents encode(const Project& p) {
                 if (auto found = t.costs.find(name); found != t.costs.end())
                     costs += (costs.empty() ? "" : ", ") + quote(name) + ": " + to_string(found->second);
             if (!costs.empty()) own += ", \"costs\": {" + costs + "}";
-            return record(t) + preset(t.radiant) + own + "}";
+            return record(t) + preset(t.radiant) + own + optional("fight", t.fight) + "}";
         }) + "\n}\n";
     for (const auto& c : p.chapters) docs["chapters/" + c.id + ".json"] = chapter(c);
     return docs;

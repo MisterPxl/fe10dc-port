@@ -69,7 +69,7 @@ std::vector<std::string> fe10_limits(const Project& project) {
                 if (value > 20)
                     issues.push_back("database.json#/terrain/" + std::to_string(i) + "/costs/" + name + ": exceeds 20");
         }
-        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own");
+        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses, costs or fights of their own");
     }
     if (project.terrain.size() > 256)
         issues.push_back("database.json#/terrain: exceeds byte terrain IDs");

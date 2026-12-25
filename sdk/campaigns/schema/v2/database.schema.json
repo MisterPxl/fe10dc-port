@@ -235,6 +235,7 @@
           "def": {"$ref": "#/definitions/percent"},
           "res": {"$ref": "#/definitions/percent"},
           "heal": {"$ref": "#/definitions/percent"},
+          "fight": {"description": "The 3D scene of a fight against a unit that stands here.", "enum": ["plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert", "snow", "village", "town", "rampart", "hall", "cave"]},
           "costs": {
             "description": "What a unit pays to enter, by the kind of its class. 0: it cannot enter.",
             "type": "object",
@@ -251,7 +252,7 @@
             }
           }
         },
-        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"]}
+        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"], "fight": ["radiant"]}
       }
     }
   }

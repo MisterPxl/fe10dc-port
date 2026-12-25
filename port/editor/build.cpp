@@ -875,6 +875,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     }
     if (auto why = add_records(data, p, icons); !why.empty()) return why;
     if (auto why = add_terrains(data, p); !why.empty()) return why;
+    if (auto why = add_fights(data, p, slots); !why.empty()) return why;
     result.files["FE10Data.cms"] = lz10_write(data.write());
     Walks walks;
     if (auto why = add_walks(p, disc, result.files, walks); !why.empty()) return why;
