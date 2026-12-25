@@ -554,6 +554,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             'wait': ('SEQ_ALLUNITATTACK100', 'SEQ_NOMOVE'), 'hold': ('SEQ_NOMOVEATTACK100', 'SEQ_NOMOVE'),
             'idle': ('SEQ_NOATTACK', 'SEQ_NOMOVE')}
 
+    # Whom a visit brings has a group of its own, which the visit calls. With a turn it also comes then, unless the visit was made.
+    brought = {v['unit']: i for i, v in enumerate(ch.get('places', [])) if 'unit' in v}
+
     def act(u):
         if u.get('ai') == 'walk':
             return 'SEQ_ALLUNITATTACK100', walk_order(built, (u['to']['x'] + ox, u['to']['y'] + oy))
@@ -566,7 +569,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             if 'drop' in u:
                 held[len(held) - 1 - u['items'][::-1].index(u['drop'])] += '/D'
             g = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
-            g += '_t%d' % u['turn'] if 'turn' in u else ''
+            g += '_v%d' % brought[u['id']] if u['id'] in brought else '_t%d' % u['turn'] if 'turn' in u else ''
             kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
             kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
             who = 'PID_' + u['character'] if 'character' in u else None
@@ -600,8 +603,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     arrivals = {}
     for u in ch['units']:
         if 'turn' in u:
-            arrivals.setdefault(u['turn'], set()).add({'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']])
-    want = {'event[turn %d, %d, 0]' % (t, t): sorted('DisposRank("%s_%s_t%d")' % (place, g, t) for g in gs) for t, gs in arrivals.items()}
+            side = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
+            arrivals.setdefault(u['turn'], set()).add('%s_v%d' % (side, brought[u['id']]) if u['id'] in brought else '%s_t%d' % (side, u['turn']))
+    want = {'event[turn %d, %d, 0]' % (t, t): sorted('DisposRank("%s_%s")' % (place, g) for g in gs) for t, gs in arrivals.items()}
     got = {}
     for block in code.split('event[turn ')[1:]:
         body = block.split('\n}', 1)[0]
@@ -609,8 +613,14 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     moments = ch.get('moments', [])
     check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss) +
           sum(m['on'] == 'turn' for m in moments))
+    # Such a turn asks first whether the visit was made, and ends it.
+    for who, i in brought.items():
+        if 'turn' in unit[who]:
+            body = code.split('event[turn %d, %d, 0]' % (unit[who]['turn'], unit[who]['turn']), 1)[1].split('\n}', 1)[0]
+            check('%s: %s comes once' % (cid, who), 0 <= body.find('get("place_%d")' % i) < body.find('set("place_%d")' % i) < body.find('_mikata_v%d"' % i))
     # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
-    joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join'})]
+    joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join' and u['id'] not in brought})]
+    joins = ['InstantDisposRank("%s_mikata_v%d")' % (place, i) for i in sorted((i for who, i in brought.items() if 'turn' in unit[who]), reverse=True)] + joins
     won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]
     check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
@@ -625,6 +635,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'door': 11, 'chest': 12, 'wall': 58}[v['kind']], flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
+            [l.split('"')[1] for l in mine[0].split('\n') if 'DisposRank(' in l] == (['%s_mikata_v%d' % (place, i)] if 'unit' in v else []) and \
             ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] in ROOFS)
     check(cid + ': places', good)
     tough = re.findall(r'SetFragile\((\w+), (\w+), (\w+)\)', code)
@@ -641,6 +652,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         good = True
         for i, m in enumerate(moments):
             flag, kind = 'moment_%d' % i, m['on']
+            if kind == 'arrival': # said where the unit comes, see below
+                good = good and 'regist("%s")' % flag not in code
+                continue
             if kind == 'turn':
                 heads[m['id']] = 'event[turn %d, %d, 0]' % (m['turn'], m['turn'])
                 continue
@@ -662,10 +676,24 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             good = good and code.count(heads[m['id']]) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in body and \
                 [l.split('"')[1] for l in body.split('\n') if 'BossTalkExclusion(' in l] == apart
         check(cid + ': moments', good)
-        for trigger, head in heads.items():
+        # Each place where units come, with what is said there: a turn, first about those of the turn, then about those whose visit
+        # nobody made, or a visit. Then the other triggers.
+        greets = lambda who: [m['id'] for m in moments if m['on'] == 'arrival' and m['unit'] in who]
+        come = []
+        for t in sorted(arrivals):
+            by_visit = [v['unit'] for v in places if 'unit' in v and unit[v['unit']].get('turn') == t]
+            come.append(('turn %d' % t, 'event[turn %d, %d, 0]' % (t, t), 'DisposRank(',
+                         sum([greets({u['id']}) for u in ch['units'] if u.get('turn') == t and u['id'] not in brought] + [greets({w}) for w in by_visit], [])))
+        for i, v in enumerate(places):
+            if 'unit' in v: come.append(('visit %d' % i, 'event[location %d, %d, 9, "place_%d"]' % (v['x'] + ox, v['y'] + oy, i), 'DisposRank(', greets({v['unit']})))
+        for trigger, head, first, triggers in [c for c in come if c[3]] + [(t, h, None, None) for t, h in heads.items()]:
             # A turn may have two events: arrivals, then the lines.
             # The fall of a unit may have two as well: its last words, then the end of the chapter.
             bodies = [b.split('\n}', 1)[0] for b in code.split(head)[1:]]
+            if first:
+                bodies = [b.split(first, 1)[1] for b in bodies if first in b]
+            elif head.startswith('event[turn '):
+                bodies = [b for b in bodies if 'DisposRank(' not in b]
             if any(m['id'] == trigger and m['on'] == 'death' for m in moments):
                 bodies = bodies[:1]
             elif any(m['on'] == 'death' and heads[m['id']] == head for m in moments):
@@ -674,7 +702,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             said = framed(body, lines)
             want, mapped = [], False
             for e, behind, place in sum(([i for i in in_scenes(ch['events']) if i[0]['on'] == on]
-                                         for on in {'start': ('intro', 'start'), 'victory': ('victory', 'outro')}.get(trigger, (trigger,))), []):
+                                         for on in triggers or {'start': ('intro', 'start'), 'victory': ('victory', 'outro')}.get(trigger, (trigger,))), []):
                 text = ' '.join(e.get('text', '').translate(plain).split())
                 if behind:
                     want += [(None, k, e[k]) for k in ('background', 'illustration') if k in e]

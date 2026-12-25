@@ -779,6 +779,22 @@ static int run() {
     CHECK(q.chapters.size() == 3 && q.chapters[2].units[0].character == "nell" && tale.problem.empty());
     CHECK(back());
     open_chapter("crossing");
+    square({1,0}); hit("visit"); // which brings the second unit of the player
+    auto home = [&]() -> auto& { return q.chapters[0]; };
+    const string friendly = home().units[1].id;
+    pick("Brings",friendly);
+    CHECK(home().places.size() == 1 && home().places[0].unit == friendly && home().late(home().units[1]) && tale.problem.empty() && tale.unplayable.empty());
+    hit("tree/chapter/crossing/dialogue"); // what it says as it comes
+    hit("add line"); hit("new moment");
+    pick("moment","arrival");
+    CHECK(home().moments.size() == 1 && home().moments[0].kind == "arrival" && home().moments[0].unit == friendly && Hands::sees("Who arrives") && tale.problem.empty());
+    hit("undo"); hit("undo"); hit("undo");
+    CHECK(home().moments.empty() && home().places[0].unit == friendly);
+    open_chapter("crossing");
+    square(home().units[1].position); hit("remove unit"); // the visit stays, and brings nobody
+    CHECK(home().units.size() == 2 && home().places[0].unit.empty());
+    while (tale.can_undo() && encode(q) != whole) hit("undo");
+    CHECK(encode(q) == whole);
     type(ImGuiKey_4); // Goal: the victory no longer sets the flag, then the unit seizes instead of arriving
     hit("flag/"+q.flags[0]);
     CHECK(q.chapters[0].sets.empty() && tale.problem.empty());

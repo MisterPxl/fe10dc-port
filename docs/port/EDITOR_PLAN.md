@@ -425,6 +425,20 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Units that a visit recruits, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+What Chapter 3 of The Blazing Blade needed: a [visit](../formats/campaign.md#recruits) has a `unit` that joins with it, and [`moments`](../formats/campaign.md#moments) have the kind `arrival`. Both are optional.
+In that game the visit and a turn event share one flag: the archer comes with the visit, or by himself at turn 3. Here the unit has a `turn` for that; without one the visit can be missed for good.
+
+- **How:** each such unit has a group of its own (`_mikata_v0` for the first place). The visit calls `DisposRank` with it. The turn event asks for the flag of the place first, sets it and calls the same group.
+- **In the game:** `tools/port/script_checks/recruits/check.sh`, 8 checks in the game. A unit comes with the visit beside its taken tile; one that came and walked away stays where it is at its turn; one comes by itself, and the
+  visit is over then; one joins at the victory; two never join, and their `forced` places of the next chapter are free. Each says its lines once.
+- **In the files:** `verify.py` compares the groups, the two events, their order and the lines of each arrival.
+- **In Campaign Studio:** `fe10_editor_ui` chooses whom a visit **Brings**, then the trigger **A unit arrives**, and removes the unit: the visit stays and brings nobody. Not looked at in the real application.
+- Not run: Windows, Rev 1, a Battle Save between the visit and the turn, a Seize by such a unit.
+
+**Found on the way:** the labels of the goals held the ID of the chapter, and the game keeps 11 letters of a label (`fn_80062318`, `fn_8006234C`). A longer ID showed `MW_mercenari` in place of the goal. They now hold the number of the chapter.
+
 ### Cracked walls, items to win and personal weapons, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 What Chapter 2 of The Blazing Blade needed ([record](GBA_RULES.md#chapter-2)): [`places`](../formats/campaign.md#places) with the kind `wall`, `drop` of a unit, `item` of a victory, `only` and `effective` of an item.

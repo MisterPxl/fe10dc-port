@@ -7,7 +7,7 @@ using namespace ui;
 namespace {
 const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally","Ally"},{"other","Other"}};
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
-const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"},{"death","A unit falls"}};
+const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"},{"death","A unit falls"},{"arrival","A unit arrives"}};
 const std::vector<Record> portraits = {{"","None"},{"left","Left"},{"right","Right"}};
 const std::vector<Record> scene_portraits = {{"","As before"},{"far-left","Far left"},{"mid-left","Middle left"},{"left","Left"},
     {"center","Center"},{"right","Right"},{"mid-right","Middle right"},{"far-right","Far right"}};
@@ -370,7 +370,10 @@ void Studio::arrival(Unit& unit, bool locked) {
     number("Turn of arrival",turn,1,99);
     EndDisabled();
     unit.turn = turn == 1 ? 0 : turn;
-    wrap(!unit.turn ? "On the map from the start." :
+    const bool visit = doc.current().bringer(unit.id) >= 0;
+    wrap(visit && !unit.turn ? "Comes with the visit that brings it, and never without. With a turn here, it comes then at the latest." :
+         visit ? "Comes with the visit that brings it, or by itself as this turn starts. The visit is over then." :
+         !unit.turn ? "On the map from the start." :
          "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
     if (unit.turn && unit.deploy == "join") wrap("If the chapter is won before, it joins the army then.",faint);
 }
@@ -424,6 +427,13 @@ void Studio::place_properties(int index) {
         edit("Text",place.text,90);
         reference("Speaker",place.speaker,with("No name",records(p.characters)));
         reference("Gives",place.item,with("Nothing",records(p.items)));
+        auto& c = doc.current();
+        std::vector<Record> recruits;
+        for (auto& u : c.units)
+            if (u.deploy == "join" && u.id != c.lose_if_lost && (u.id == place.unit || (c.bringer(u.id) < 0 && (u.turn || !c.reach || c.reach->unit != u.id))))
+                recruits.push_back({u.id,unit_name(p,u)});
+        reference("Brings",place.unit,with("Nobody",recruits));
+        if (!place.unit.empty()) wrap("This unit joins with the visit. It is not on the map before, and appears where it is placed.",faint);
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
     }
     if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
@@ -611,6 +621,7 @@ void Studio::unit_details(int index) {
     BeginDisabled(locked);
     if (button("remove unit","Remove from the map",Icon::Bin,-1,Look::Delete,locked ? reason : "")) {
         doc.before_change();
+        for (auto& place : c.places) if (place.unit == u.id) place.unit.clear();
         c.units.erase(c.units.begin()+index);
     }
     EndDisabled();
@@ -647,7 +658,7 @@ void Studio::chapter_properties() {
     for (auto& unit : c.units) {
         if (unit.side == "player" && !unit.character.empty()) {
             players.push_back({unit.id,unit.id});
-            if (!unit.turn) present.push_back(players.back());
+            if (!c.late(unit)) present.push_back(players.back());
         }
         if (unit.side == "enemy") foes.push_back({unit.id,unit.id});
     }
@@ -790,6 +801,7 @@ void Studio::chapter_properties() {
         next.id = unique_id(p.chapters,"chapter");
         for (auto& u : next.units) // format 2: who joins in this chapter is in the army by the next one
             if (u.deploy == "join") { u.deploy = "forced"; u.items.clear(); }
+        for (auto& place : next.places) place.unit.clear(); // nobody joins twice
         doc.before_change();
         p.chapters.insert(p.chapters.begin()+at,std::move(next));
         select_chapter(at);
@@ -868,7 +880,12 @@ void Studio::moment_fields(int index) {
         all.push_back({u.id,u.id});
         if (u.id != m.unit) others.push_back({u.id,u.id});
     }
-    if (m.kind == "talk") {
+    if (m.kind == "arrival") {
+        std::vector<Record> coming;
+        for (auto& u : c.units) if (!u.character.empty() && c.late(u)) coming.push_back({u.id,u.id});
+        reference("Who arrives",m.unit,coming);
+        wrap("Once the unit stands on the map, at its turn or with the visit that brings it.",faint);
+    } else if (m.kind == "talk") {
         reference("Who talks",m.unit,players);
         reference("To whom",m.with,others);
         wrap("Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
@@ -1453,6 +1470,7 @@ void Studio::rename() {
             if (m.with == id) m.with = draft;
         }
         for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == id) w.unit = draft;
+        for (auto& place : c.places) if (place.unit == id) place.unit = draft;
         id = draft;
     }
     if (id_kind == Id::Database) {

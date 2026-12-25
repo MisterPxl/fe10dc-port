@@ -226,9 +226,9 @@ struct Source {
 
 struct Catalog {
     Ids classes, characters, items, terrain;
-    // Format 2. The army is followed in play order: who joined so far, and who may have died since.
+    // Format 2. The army is followed in play order: who joined so far, who may have died since, and who may have been left behind.
     int format = 1;
-    Ids army, flags, joined, mortal;
+    Ids army, flags, joined, mortal, missable;
 
     // The fields that change something in the copied record. Which ones exist is up to the caller.
     static void values(Field record, Values& out) {
@@ -458,11 +458,16 @@ struct Catalog {
             return *std::find_if(c.units.begin(), c.units.end(), [&](auto& u) { return u.id == id; });
         };
         auto& start = known["start"];
-        for (auto& u : c.units) if (!u.turn) start.stands[u.id] = u.position;
-        for (auto& u : c.units) if (u.turn) {
-            const std::string why = "arrives at turn " + std::to_string(u.turn) + ", after this line";
+        for (auto& u : c.units) if (!c.late(u)) start.stands[u.id] = u.position;
+        for (auto& u : c.units) if (c.late(u)) {
+            const bool visit = c.bringer(u.id) >= 0; // which can be made in turn 1
+            const std::string why = visit ? "comes with a visit, which nobody has made before this line" : "arrives at turn " + std::to_string(u.turn) + ", after this line";
             start.gone[u.id] = why;
-            for (auto& m : c.moments) if (m.kind == "turn" && m.turn < u.turn) known[m.id].gone[u.id] = why;
+            for (auto& m : c.moments) {
+                int turn = m.kind == "turn" ? m.turn : 99; // of the moment, where a project tells
+                if (m.kind == "arrival" && c.bringer(m.unit) < 0) turn = unit_of(m.unit).turn;
+                if (turn < (visit ? 2 : u.turn)) known[m.id].gone[u.id] = why;
+            }
         }
         if (!c.boss.empty()) known["victory"].gone[c.boss] = "is defeated in the victory";
         if (c.reach && c.reach->kind == "escape") known["victory"].gone[c.reach->unit] = "has left in the victory";
@@ -592,7 +597,8 @@ struct Catalog {
                                                          : "expected at least one player unit");
         auto needed = [&](Field unit) {
             auto id = unit.ref(players, "player unit");
-            if (mortal.count(who[id]))
+            if (missable.count(who[id])) unit.fail(who[id] + " may never have joined: nobody has to make the visit that brings it");
+            else if (mortal.count(who[id]))
                 unit.fail(who[id] + " may have died before, name it in the defeat of every earlier chapter it can fight in");
             return id;
         };
@@ -660,7 +666,7 @@ struct Catalog {
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
             auto& moment = out.moments.emplace_back();
             moment.id = m["id"].define(known);
-            moment.kind = m["on"].choice({"turn", "area", "talk", "battle", "death"});
+            moment.kind = m["on"].choice({"turn", "area", "talk", "battle", "death", "arrival"});
             // The game knows the units by their characters.
             Ids named;
             for (auto& [id, character] : who) named.insert(id);
@@ -684,6 +690,11 @@ struct Catalog {
                 moment.unit = party("unit", players, "player unit");
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
+            } else if (moment.kind == "arrival") {
+                m.object({"id", "on", "unit"});
+                moment.unit = m["unit"].ref(named, "unit with a character");
+                const auto& unit = *std::find_if(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == moment.unit; });
+                if (unit.deploy == "forced" && mortal.count(unit.character)) m["unit"].fail(unit.character + " may have died before, so nobody knows whether it arrives");
             } else if (moment.kind == "death") {
                 m.object({"id", "on", "unit"});
                 moment.unit = party("unit", named, "unit with a character");
@@ -763,18 +774,35 @@ struct Catalog {
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
             else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn"});
             else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
-            else p.object({"kind", "x", "y", "text"}, {"speaker", "item"});
+            else p.object({"kind", "x", "y", "text"}, {"speaker", "item", "unit"});
             place.position = position(p);
             if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
             if (place.closed() && occupied.count({place.position.x, place.position.y})) p.fail("a unit stands on the tile of the " + place.kind);
             if (!place.closed()) place.text = p["text"].text();
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
             if (p.value.find("item")) place.item = p["item"].ref(items, "item");
+            if (p.value.find("unit")) {
+                const auto id = p["unit"].ref(players, "player unit");
+                const auto& unit = *std::find_if(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == id; });
+                if (unit.deploy != "join") p["unit"].fail(id + " is in the army already, a visit brings a unit that joins");
+                if (out.bringer(id) >= 0) p["unit"].fail(id + " comes with another visit");
+                if (id == out.lose_if_lost) p["unit"].fail(id + " arrives later, the defeat needs a unit who is there from the start");
+                if (out.reach && out.reach->unit == id && !unit.turn) p["unit"].fail("nobody has to make this visit, the victory needs " + id + ": give it a turn too");
+                if (!unit.turn) missable.insert(unit.character);
+                place.unit = id;
+            }
             if (p.value.find("turn")) place.turn = p["turn"].number();
             if (place.kind == "wall") place.hp = p["hp"].number(1);
             if (place.hp > strongest_wall) p["hp"].fail("expected an integer in 1.." + std::to_string(strongest_wall));
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
         });
+        if (v2 && doc.error.empty() && doc.value.find("moments")) {
+            size_t i = 0;
+            doc["moments"].each([&](Field m) {
+                const auto& moment = out.moments[i++];
+                if (moment.kind == "arrival" && !late.count(moment.unit) && out.bringer(moment.unit) < 0) m["unit"].fail(moment.unit + " is there from the start");
+            });
+        }
         if (v2 && doc.error.empty()) walking(doc["events"], out, who, uses);
         // Everyone who can stand on this map can die in it, except the units of the defeat.
         joined.insert(placed.begin(), placed.end());
@@ -782,6 +810,7 @@ struct Catalog {
         for (auto& id : out.also_lost) safe.insert(who[id]);
         for (const auto& c : open ? joined : placed)
             if (!safe.count(c)) mortal.insert(c);
+        mortal.insert(missable.begin(), missable.end());
     }
 };
 

@@ -142,11 +142,12 @@ inline constexpr size_t most_on_stage = 5; // that the game keeps
 bool scene_only(const std::string& trigger); // intro and outro: no map to speak on
 // Format 2: when lines of dialogue play in the middle of a chapter. Once each.
 struct Moment {
-    std::string id, kind; // turn, area, talk, battle or death
+    std::string id, kind; // turn, area, talk, battle, death or arrival
+    bool flagged() const { return kind != "turn" && kind != "death" && kind != "arrival"; } // the others happen once by themselves
     int turn = 0;         // as the player's phase of this turn starts
     Tile position{0, 0};  // of an area, its top left tile: a player unit ends its move in it
     int width = 1, height = 1;
-    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy. death: who falls
+    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy. death: who falls. arrival: who comes
     std::string with{};   // battle: the player unit who fights it, or empty for any other
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
@@ -158,6 +159,7 @@ struct Place {
     std::string item{};    // for the unit, or empty. A chest always has one, a door and a wall never
     int turn = 0;          // quarter turns of a door or a wall
     int hp = 0;            // of a wall: attacks take them, and it falls at 0
+    std::string unit{};    // of a visit: this player unit joins with it. With a turn of its own it comes then at the latest
     bool closed() const { return kind != "visit"; } // keeps units out: they use it from the next tile
     bool turns() const { return kind == "door" || kind == "wall"; }
 };
@@ -189,6 +191,11 @@ struct Chapter : Record {
     // Format 2. The other victories, one at most: an enemy to defeat, or the turns to hold out.
     std::string boss{};
     int survive = 0;
+    int bringer(const std::string& unit) const { // the visit that brings this unit, or -1
+        const auto at = std::find_if(places.begin(), places.end(), [&](auto& p) { return p.unit == unit; });
+        return unit.empty() || at == places.end() ? -1 : int(at - places.begin());
+    }
+    bool late(const Unit& u) const { return u.turn || bringer(u.id) >= 0; } // not there from the start
     bool rout() const { return !reach && boss.empty() && !survive; }
     // Format 2. The other defeats: more units to keep alive, and the last turn. 0: no limit.
     std::vector<std::string> also_lost{};

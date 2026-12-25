@@ -25,15 +25,19 @@ string file_name(string s) {
 struct Side { const char *side, *group; uint8_t army, param; };
 constexpr Side sides[]{{"player", "_mikata", 0, 1}, {"enemy", "_teki", 1, 14}, {"ally", "_midori", 2, 7}, {"other", "_ki", 3, 6}};
 
-// The turns with arrivals of a side, in order. 0 is the start of the chapter.
-std::set<int> turns(const Chapter& c, const Side& s) {
+// When a unit comes: at a turn, 0 for the start of the chapter, or with a visit: -1 for the first place, -2 for the second.
+int coming(const Chapter& c, const Unit& u) {
+    const int visit = c.bringer(u.id);
+    return visit < 0 ? u.turn : -1 - visit;
+}
+std::set<int> arrivals_of(const Chapter& c, const Side& s) {
     std::set<int> out;
-    for (auto& u : c.units) if (u.side == s.side) out.insert(u.turn);
+    for (auto& u : c.units) if (u.side == s.side) out.insert(coming(c, u));
     return out;
 }
-// A group of its own for each turn: maps_events.md, "Units that arrive".
-string group_name(const Slot& slot, const Side& s, int turn) {
-    return slot.map + s.group + (turn ? "_t" + std::to_string(turn) : "");
+// A group of its own for each turn and each visit: maps_events.md, "Units that arrive".
+string group_name(const Slot& slot, const Side& s, int when) {
+    return slot.map + s.group + (when > 0 ? "_t" + std::to_string(when) : when < 0 ? "_v" + std::to_string(-1 - when) : "");
 }
 
 // The game walks to a tile by an order of Cp/cp_data.cms that holds the tile: maps_events.md, "What a unit does in its turn".
@@ -93,14 +97,14 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
     std::map<uint32_t, string> refs;
     uint32_t serial = rank[0] == 'n' ? 4000 : 6000;
     const auto origin = c.radiant->origin;
-    for (auto& s : sides) for (int turn : turns(c, s)) {
+    for (auto& s : sides) for (int when : arrivals_of(c, s)) {
         // Named units first: a free place takes whoever is left.
         std::vector<const Unit*> group;
         for (bool named : {true, false})
             for (auto& u : c.units)
-                if (u.side == s.side && u.turn == turn && u.character.empty() != named) group.push_back(&u);
+                if (u.side == s.side && coming(c, u) == when && u.character.empty() != named) group.push_back(&u);
         word(labels, uint32_t(data.size()));
-        word(labels, uint32_t(push(names, group_name(slot, s, turn) + "_" + rank)));
+        word(labels, uint32_t(push(names, group_name(slot, s, when) + "_" + rank)));
         data.insert(data.end(), {uint8_t(group.size()), 7, 1, s.param});
         for (auto* u : group) {
             const auto at = uint32_t(data.size());
@@ -670,11 +674,19 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 hero_skill("UnitClrSkill", pid(u.character));
     };
     // The unit of the Seize joins only when it comes.
-    const int target_joins = seize && unit(c, c.reach->unit).deploy == "join" ? unit(c, c.reach->unit).turn : 0;
+    const int target_joins = seize && unit(c, c.reach->unit).deploy == "join" && c.bringer(c.reach->unit) < 0 ? unit(c, c.reach->unit).turn : 0;
+    // What is said once a unit has come, whichever way.
+    auto greet = [&](const string& id) { for (auto& m : c.moments) if (m.kind == "arrival" && m.unit == id) speak(m.id); };
+    // Whoever a visit brings, in the visit or at its turn.
+    auto brought = [&](size_t place) {
+        s.call("DisposRank", group_name(slot, sides[0], -1 - int(place)));
+        if (seize && c.places[place].unit == c.reach->unit) hero_skill("UnitAddSkill", target);
+        greet(c.places[place].unit);
+    };
 
     for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     std::vector<size_t> flagged; // the moments with a flag
-    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn" && c.moments[i].kind != "death") flagged.push_back(i);
+    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].flagged()) flagged.push_back(i);
     for (size_t i : flagged) s.call("regist", moment_flag(i));
     for (auto& place : c.places) if (place.kind == "wall") s.call("SetFragile", place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, place.hp);
     s.finish("Startup");
@@ -684,7 +696,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     s.call("MapLoad", slot.map);
     for (auto& u : c.units) if (u.deploy == "forced" && u.turn) hero_skill("UnitAddSkill", pid(u.character));
     for (auto& side : sides)
-        if (turns(c, side).count(0)) s.call("InstantDisposRank", group_name(slot, side, 0));
+        if (arrivals_of(c, side).count(0)) s.call("InstantDisposRank", group_name(slot, side, 0));
     if (seize && !unit(c, c.reach->unit).turn) hero_skill("UnitAddSkill", target);
     s.call("UnitFocusByPID_Wait", hero);
     s.call("FadeIn", 100);
@@ -695,11 +707,22 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
 
     // Arrivals, as the player's phase starts. DisposRank waits until they stand.
     std::set<int> arrivals;
-    for (auto& side : sides) for (int turn : turns(c, side)) if (turn) arrivals.insert(turn);
+    for (auto& side : sides) for (int turn : arrivals_of(c, side)) if (turn > 0) arrivals.insert(turn);
+    for (auto& place : c.places) if (!place.unit.empty() && unit(c, place.unit).turn) arrivals.insert(unit(c, place.unit).turn);
     for (int turn : arrivals) {
-        for (auto& side : sides) if (turns(c, side).count(turn)) s.call("DisposRank", group_name(slot, side, turn));
+        for (auto& side : sides) if (arrivals_of(c, side).count(turn)) s.call("DisposRank", group_name(slot, side, turn));
         release(turn);
         if (turn == target_joins) hero_skill("UnitAddSkill", target);
+        for (auto& u : c.units) if (coming(c, u) == turn) greet(u.id);
+        // Nobody has made the visit: the unit comes by itself, and the visit is over.
+        for (size_t i = 0; i < c.places.size(); ++i) {
+            if (c.places[i].unit.empty() || unit(c, c.places[i].unit).turn != turn) continue;
+            s.value("get", place_flag(i));
+            const auto made = s.skip_if_true();
+            s.call("set", place_flag(i));
+            brought(i);
+            s.here(made);
+        }
         s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
     }
 
@@ -712,6 +735,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         else if (door || wall) s.call("DoorOpen", x, y);
         else speak(place_flag(i));
         s.call("set", place_flag(i));
+        if (!place.unit.empty()) brought(i);
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
         s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : wall ? Break : Visit), uint16_t(s.text(place_flag(i)))});
     }
@@ -720,6 +744,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     auto who = [&](const string& id) { return id.empty() ? string{} : pid(unit(c, id).character); };
     for (size_t i = 0; i < c.moments.size(); ++i) {
         const auto& m = c.moments[i];
+        if (m.kind == "arrival") continue; // said above
         if (m.kind == "turn") {
             speak(m.id);
             s.finish("", Turn, {uint16_t(m.turn), uint16_t(m.turn), 0});
@@ -845,7 +870,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         // Whoever has not come yet joins now, behind the dark screen: the next chapters count on them. Those who
         // came only change tile, and nobody comes back to life.
         std::set<int> joins;
-        for (auto& u : c.units) if (u.deploy == "join" && u.turn) joins.insert(u.turn);
+        for (auto& u : c.units) if (u.deploy == "join" && u.turn) joins.insert(coming(c, u));
         for (int turn : joins) s.call("InstantDisposRank", group_name(slot, sides[0], turn));
         s.call("AllUnitEscape");
         s.call("UnitResetStatusWholeForce", 5);

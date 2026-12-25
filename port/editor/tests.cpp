@@ -495,6 +495,15 @@ static int check_army(const fs::path& copy) {
     rename_refs(p, Table::Items, "lamp", "lantern");
     rename_refs(p, Table::Characters, "watch", "guard");
     CHECK(p.chapters[0].places[0].item == "lantern" && p.chapters[0].places[0].speaker == "guard" && validate(p, copy).empty());
+    { // whom a visit brings: only somebody who joins
+        auto q = p;
+        auto& c = q.chapters[0];
+        const auto guide = std::find_if(c.units.begin(), c.units.end(), [&](auto& u) { return u.side == "player" && u.id != c.lose_if_lost; });
+        CHECK(guide != c.units.end() && guide->deploy == "join");
+        c.places[0].unit = guide->id;
+        CHECK(validate(q, copy).empty() && scene_problem(q, 0).empty() && c.late(*guide));
+        CHECK(deploy_unit(q, 0, int(guide - c.units.begin()), "player", "free").empty() && c.places[0].unit.empty() && validate(q, copy).empty());
+    }
     p.items.push_back({{"salve", "Salve"}, 2, {}, "IID_HERB"}); // carried by nobody
     p.chapters[0].places[0].item = "salve";
     Project shown;
@@ -564,6 +573,14 @@ static int check_army(const fs::path& copy) {
         CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].moments.empty());
         CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1 && shown.chapters[0].events.back().side == "left");
         if (string(kind) == "area") CHECK(!can_resize(crossing, 4, 3) && crossing.moments[0].position.x == 4);
+    }
+    { // an arrival needs somebody who comes later
+        auto q = p;
+        auto& c = q.chapters[0];
+        CHECK(!set_moment(c, 0, "arrival", {4, 1}).empty() && c.moments[0].kind == "talk");
+        c.units[2].turn = 2;
+        CHECK(set_moment(c, 0, "arrival", {4, 1}).empty() && c.moments[0].unit == c.units[2].id && moment_name(c.moments[0]) == "Arrival" && validate(q, copy).empty());
+        CHECK(rd::stage(q, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1);
     }
     crossing.events[talks].flag = p.flags[0]; // not set yet in the first chapter: nothing is left to say
     CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.empty());

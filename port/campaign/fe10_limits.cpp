@@ -101,12 +101,12 @@ std::vector<std::string> fe10_limits(const Project& project) {
         if (project.format == 2) { // the army keeps its slots, on the map or not
             live = project.army.size();
             for (const auto& unit : chapter.units) live += unit.side != "player";
-            // Each place, and each moment but those of a turn or a death, has a flag of its own while its chapter lasts.
+            // Each place, and each moment but those of a turn, a death or an arrival, has a flag of its own while its chapter lasts.
             size_t own = chapter.places.size();
             if (project.flags.size() <= 96 && project.flags.size() + own > 96)
                 issues.push_back(path + "/places: exceeds 96 flag positions, with the flags of the campaign");
             else {
-                for (const auto& moment : chapter.moments) own += moment.kind != "turn" && moment.kind != "death";
+                for (const auto& moment : chapter.moments) own += moment.flagged();
                 if (project.flags.size() <= 96 && project.flags.size() + own > 96)
                     issues.push_back(path + "/moments: exceeds 96 flag positions, with the places and the flags of the campaign");
             }
