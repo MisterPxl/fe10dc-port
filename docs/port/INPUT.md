@@ -354,6 +354,9 @@ Skips, read from the code, not tested in game:
     Library Terms list (rN `fn_80261728`, 9 rows of 0x1C at 0x18,0x78) and its tabs (hover = one
     d-pad press, `fe10_mouse_step_v`; a click on the list enters it).
   `fe10_mouse_rows[_at]` is the shared row hit test (2D space, optional rJ matrix).
+  - New-game difficulty window (rF `fn_80194D58` input, `fn_8019A82C` draw): three boxes 0x73
+    apart from window x+0x55, y+0x5C; hover selects, a click confirms, a click elsewhere is
+    ignored. Checked with `FE10_MOUSE_SIM` (hover Hard and Normal, click Hard and Normal).
 - **Relation chart** (Library, rN `fn_80262744`): the free chart cursor (+0x2A/+0x2C in chart
   space, screen = chart * zoom - scroll) goes under the mouse; a click there opens the unit.
 - **Status screen and other pagers:** when no mouse handler is active, a click on the left/right
