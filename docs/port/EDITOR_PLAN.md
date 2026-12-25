@@ -425,6 +425,20 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Less friction in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+Four gaps met while building Chapter 3 of The Blazing Blade in the editor. [How they work](EDITOR.md).
+
+- **Files changed elsewhere.** A save refused them already, but the only way on was to reopen or to save a copy. `ProjectFiles::stamp` (dates and sizes) is compared once a
+  second, then the bytes. The project is read again only after two equal looks, since a script may still be writing. A reload is one undo step.
+  `fe10_editor_core` and `fe10_editor_ui` cover both answers, an added chapter, a deleted file and a half-written one.
+- **Weapon of a new unit.** `weapon_for` replaces the Bronze weapon that every placement added to the items. With the disc, each of the 114 classes that start
+  with a weapon gets it when the campaign has it, and nothing otherwise: `fe10_editor_engine_tests --units`.
+- **Duplicate entry** and **names instead of unit IDs**: the same two tests.
+- **In the real application**, on a copy of a campaign: the automatic reload, the question with unsaved changes and **Reload**, a Warrior who gets the Iron Axe of the campaign,
+  a Bishop who gets nothing, the list of bosses with four Bandits, a duplicated terrain. **Keep mine** and **Save a copy** were not clicked there.
+- **Not run:** Windows, Linux and Rev 1. Nothing that the builder writes has changed, so the checks in the game were not run again.
+
 ### Units that a visit recruits, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
 What Chapter 3 of The Blazing Blade needed: a [visit](../formats/campaign.md#recruits) has a `unit` that joins with it, and [`moments`](../formats/campaign.md#moments) have the kind `arrival`. Both are optional.

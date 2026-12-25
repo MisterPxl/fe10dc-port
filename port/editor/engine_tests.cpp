@@ -812,7 +812,23 @@ static int run_units(const fs::path& sample, const fs::path& host, const fs::pat
     Play play{Session(host,files),out};
     auto& game = play.game;
     const auto made = crossing(*source,5);
+    // Every class of the disc gets its usual weapon when the project has it, and only then.
+    int unarmed = 0;
+    for (auto& job : catalog.jobs) {
+        auto lone = made;
+        const auto id = adopt_class(lone,catalog,job.id);
+        const auto who = lone.characters[size_t(find_id(lone.characters,id))];
+        CHECK(weapon_for(lone,catalog,who).empty());
+        if (job.weapon.empty()) continue;
+        const auto usual = adopt_item(lone,catalog,job.weapon);
+        if (weapon_for(lone,catalog,who) == usual) continue;
+        std::fprintf(stderr,"no weapon for %s, which starts with %s\n",job.id.c_str(),job.weapon.c_str());
+        ++unarmed;
+    }
+    CHECK(!unarmed);
     auto more = made;
+    adopt_item(more,catalog,catalog.job("JID_SOLDIER")->weapon);
+    adopt_item(more,catalog,catalog.job(catalog.person("PID_IKE")->job)->weapon);
     // Ike takes the player's place; the others are enemies around him.
     CHECK(place_unit(more,0,catalog,"PID_IKE",{6,5},"enemy") == 0);
     for (auto& [record,tile] : std::vector<std::pair<string,Tile>>{

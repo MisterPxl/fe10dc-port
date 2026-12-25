@@ -141,11 +141,6 @@ inline string name_of(const auto& list, const string& id) {
     return i < 0 ? id : list[i].name;
 }
 
-// A free place of format 2 has no character of its own.
-inline string unit_name(const Project& p, const Unit& u) {
-    return u.character.empty() ? "Free place" : name_of(p.characters,u.character);
-}
-
 // Whether `text` holds what was typed, whatever the case.
 inline bool matches(const string& typed, const string& value) {
     const auto lower = [](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); };

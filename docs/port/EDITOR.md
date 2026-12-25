@@ -114,6 +114,15 @@ publication. An interrupted save can leave a `.fe10-save` directory. Preserve
 it and compare its `previous` JSON snapshot before recovering manually.
 Automatic interrupted-save recovery is pending.
 
+A script, a text editor or another Studio may write the project while it is open. The editor looks once a second and reads the
+project again when you have no changes of your own; **Undo** goes back to what you had. With unsaved changes it asks, and asks again at a save:
+
+- **Reload** takes what is on disk. **Undo** then brings your version back.
+- **Keep mine** replaces the files that changed at the next save. A chapter that the other program added stays on disk, but leaves the campaign.
+- **Save a copy** writes your version in another folder. **Later** changes nothing.
+
+Only the JSON documents are watched, not the pictures, music or modules.
+
 ## Format 2 projects
 
 Open the folder of a [format 2](../formats/campaign.md#format-2) project as any other. The menu bar shows the format beside the name. Every field survives a save; a file that
@@ -158,7 +167,8 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 - **Dialogue during the chapter.** **During the chapter...** makes a line play at a turn, in an area, in a talk or before a fight: **When** chooses which. Other lines can then have the same **Trigger**. The moment goes with its last line.
   **Portrait** shows the speaker's face on the left or on the right.
 - **Flags** are in **Project settings**. One in use cannot be removed. Keep their order once the campaign is published.
-- **Database.** **Copies** is the `base` of a character, class or item: type it or choose it from your disc.
+- **Names.** The lists of units in **Goal**, visits and dialogue show the name of the character, with the tile when several units have the same one. The ID is in the tooltip.
+- **Database.** **Duplicate entry** adds a copy below an entry, with an ID of its own. A copied character is not in the army. **Copies** is the `base` of a character, class or item: type it or choose it from your disc.
   Below it are the values that a record can change in its copy: level, statistics, growths, weapon ranks and skills of a character; caps, highest
   ranks and skills of a class; might, hit, critical, weight and rank of a weapon. A grey number is that of the copy. Type over it to
   change it, clear the field or use **As the copy** to go back. Without a disc folder the grey text says only `copy`.
@@ -213,7 +223,8 @@ The asset browser lists the units of your disc: **Characters** (people of the
 story) and **Classes** (nameless units of any class). **This campaign** has the characters of the project. Each is a card with a picture of
 its map model. Drag one onto the map, or click it and then a tile.
 The list beside the search sets their side; a drop on a unit takes its place and keeps its side, which is how to change the player.
-A new unit holds a basic weapon of its class; laguz and dragons get their natural one from the game.
+A new unit holds a weapon of the campaign that it can use: of the best type of its class and of the lowest rank there is. Without one it has none, and
+the foot of the window says so; nothing is added to the items of the campaign. Laguz and dragons get their natural weapon from the game.
 
 ## Cards
 
@@ -226,7 +237,7 @@ stay in memory: no file holds them. A few models have no picture (a texture that
 cards are kept in `assets.txt` beside the editor's settings.
 
 Click a unit on the map or in the outliner. **Details** has its side, class, HP, movement, weapons and items, and removes it. Another class brings its HP and
-basic weapon. Movement belongs to the class, so it changes every unit of that class; the panel says how many others there are. The game has one movement per class of
+a weapon of the campaign that it can use. Movement belongs to the class, so it changes every unit of that class; the panel says how many others there are. The game has one movement per class of
 its own: a class of the disc added beside a preset of the same class (`JID_BLADE` for `myrmidon`, `JID_BANDIT` for `bandit`)
 takes the movement of the preset, and a chapter whose units give one class two movements does not run. A unit keeps the name and looks the
 game gives it. The project stores only the record names (`base`), never anything read from the disc.

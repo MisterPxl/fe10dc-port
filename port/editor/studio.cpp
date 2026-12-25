@@ -3,6 +3,7 @@
 #include "pack.hpp"
 #include "png.hpp"
 
+#include <imgui_internal.h> // ClearActiveID
 #include <cstdlib>
 
 namespace fe10::editor {
@@ -161,8 +162,44 @@ void Studio::apply() {
     notice.clear();
 }
 
+// A script, a text editor or another Studio may write the project while it is open here.
+void Studio::look_outside() {
+    if (GetTime() < next_look) return;
+    next_look = GetTime()+1;
+    if (test || dialog != Dialog::None || requested != Picker::None || IsAnyMouseDown() || doc.root().empty() || doc.example) return;
+    const auto now = doc.stamp();
+    if (now == seen) return;
+    if (now != fresh) { // it may still be writing: look again
+        fresh = now;
+        return;
+    }
+    seen = now;
+    if (doc.outside().empty()) return;
+    error.clear();
+    if (!doc.dirty()) {
+        error = reload();
+        if (error.empty()) return;
+    }
+    saving = false;
+    dialog = Dialog::Outside;
+}
+
+string Studio::reload() {
+    string why;
+    ClearActiveID(); // a field keeps its own text
+    stay([&] { why = doc.reload(); });
+    if (why.empty()) tell("The project changed on disk and was reloaded");
+    return why;
+}
+
 void Studio::save(bool copy) {
     doc.refresh();
+    if (!copy && !doc.root().empty() && !doc.example && !doc.outside().empty()) {
+        error.clear();
+        saving = true;
+        dialog = Dialog::Outside;
+        return;
+    }
     if (!doc.problem.empty()) return fail(doc.problem);
     if (copy || doc.root().empty() || doc.example) requested = Picker::SaveAs;
     else if (auto why = doc.save(); !why.empty()) fail(why);
@@ -321,18 +358,20 @@ bool Studio::commit(Project next) {
     return true;
 }
 
-void Studio::history(bool redo) {
-    if (redo ? !doc.can_redo() : !doc.can_undo()) return;
+template<class F>
+void Studio::stay(F change) {
     auto was = page;
     auto mode = tool;
     auto tile = selected;
     int event = line;
     const auto view_pan = pan;
     const float view_zoom = zoom;
-    int index = doc.chapter;
-    if (redo) doc.redo(); else doc.undo();
-    select_chapter(doc.chapter,index == doc.chapter); // the session reloads, or says it cannot
-    if (index == doc.chapter) {
+    const int index = doc.chapter;
+    const auto id = doc.current().id;
+    change();
+    const bool same_one = index == doc.chapter || id == doc.current().id;
+    select_chapter(doc.chapter,same_one); // the session reloads, or says it cannot
+    if (same_one) {
         page = was;
         tool = mode;
         pan = view_pan;
@@ -340,6 +379,11 @@ void Studio::history(bool redo) {
         if (inside(doc.current(),tile)) selected = tile;
         line = std::clamp(event,0,std::max(0,int(doc.current().events.size())-1));
     }
+}
+
+void Studio::history(bool redo) {
+    if (redo ? !doc.can_redo() : !doc.can_undo()) return;
+    stay([&] { if (redo) doc.redo(); else doc.undo(); });
     tell(redo ? "Redid change" : "Undid change");
 }
 

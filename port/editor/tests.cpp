@@ -399,11 +399,18 @@ int check_disc_units(const Project& sample) {
     catalog.jobs = {{"JID_BLADE", "Myrmidon", "IID_BRONZESWORD", 6, 18, 30},
                     {"JID_BEASTTRIBE_C/F", "Cat", "IID_CLAW", 7, 20, 40}};
     catalog.people = {{"PID_EDDIE", "Edward", "JID_BLADE", 2, false}, {"PID_NOBODY", "Myrmidon", "JID_BLADE", 0, true}};
-    catalog.gear = {{"IID_BRONZESWORD", "Bronze Sword", "sword", "E", 50, 7}, {"IID_CLAW", "Claw", "strike", "E", 0, 0}};
+    catalog.gear = {{"IID_BRONZESWORD", "Bronze Sword", "sword", "E", 50, 7}, {"IID_CLAW", "Claw", "blow", "E", 0, 0}};
 
     Project p = sample;
     p.overlays.clear(); // files of the folder, not needed here
     p.modules.clear();
+    const auto own = p.items.size();
+    CHECK(place_unit(p, 0, catalog, "PID_EDDIE", {2, 2}, "enemy") >= 0); // the project has no weapon of the disc: none is added
+    CHECK(p.chapters[0].units.back().items.empty() && p.items.size() == own);
+    p = sample;
+    p.overlays.clear();
+    p.modules.clear();
+    CHECK(adopt_item(p, catalog, "IID_BRONZESWORD") == "iid_bronzesword" && adopt_item(p, catalog, "IID_CLAW") == "iid_claw");
     auto& c = p.chapters[0];
     rd::Plan before, after;
     CHECK(rd::plan(p, 0, before).empty());
@@ -603,7 +610,7 @@ static int check_army(const fs::path& copy) {
         CHECK(!add_walk(c, at, {2, 2}).empty() && walks.size() == 3);
         walks.resize(1);
         walks.push_back({"guide", {int(c.map.front().size())-1, 2}, true});
-        CHECK(walk_text(c.events.back()) == "courier to 1,1, guide leaves by 4,2" && validate(p, copy).empty());
+        CHECK(walk_text(p, c, c.events.back()) == unit_label(p, c, c.units[size_t(find_id(c.units, "courier"))]) + " to 1,1, " + unit_label(p, c, c.units[size_t(find_id(c.units, "guide"))]) + " leaves by 4,2" && validate(p, copy).empty());
         CHECK(!can_resize(c, 4, 3) && can_resize(c, 5, 3));
         // F5 of a chapter whose units are all there keeps the line, and the still scene has no dialogue to play.
         CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].events.back().walks.size() == 2);
@@ -758,8 +765,65 @@ static int check_stage() {
     catalog.jobs = {{"JID_BLADE", "Myrmidon", "IID_BRONZESWORD", 6, 18, 30}, {"JID_BANDIT", "Bandit", "", 5, 20, 40}};
     catalog.people = {{"PID_EDDIE", "Edward", "JID_BLADE", 2, false},
                       {"PID_A_VERY_LONG_NAME_OF_SOMEONE", "Myrmidon", "JID_BLADE", 0, true}};
-    catalog.gear = {{"IID_BRONZESWORD", "Bronze Sword", "sword", "E", 50, 7}};
+    catalog.gear = {{"IID_BRONZESWORD", "Bronze Sword", "sword", "E", 50, 7}, {"IID_IRONSWORD", "Iron Sword", "sword", "D", 40, 8},
+                    {"IID_BRONZEAXE", "Bronze Axe", "axe", "E", 50, 7}, {"IID_HEAL", "Heal", "rod", "E", 30, 9}, {"IID_HERB", "Herb", "item", "", 3, 1}};
+    // A unit gets a weapon of the campaign that it can use, or none. The database stays as it is.
     p = doc.project;
+    auto& edward = p.characters.emplace_back(Character{{"edward", "Edward"}, "runner", 20, "PID_EDDIE"});
+    CHECK(rd::weapon_kind("rod") == "staff" && rd::weapon_kind("item").empty());
+    CHECK(weapon_for(p, catalog, edward).empty()); // the knife copies an Iron Sword, of rank D
+    catalog.jobs[0].start = {{"sword", "D"}, {"staff", "E"}};
+    CHECK(weapon_for(p, catalog, edward) == "knife");
+    catalog.values["JID_BLADE"].ranks = {{"sword", "E"}, {"staff", "A"}}; // the best of the class
+    CHECK(weapon_for(p, catalog, edward).empty());
+    p.items.push_back({{"mend", "Mend"}, 30, {}, "IID_HEAL"});
+    CHECK(weapon_for(p, catalog, edward) == "mend"); // nothing to attack with
+    catalog.values.clear();
+    CHECK(weapon_for(p, catalog, edward) == "knife");
+    edward.own.ranks = {{"axe", "E"}}; // the campaign's own rank comes first
+    CHECK(weapon_for(p, catalog, edward) == "knife");
+    catalog.jobs[0].start.clear();
+    CHECK(weapon_for(p, catalog, edward) == "hatchet");
+    p.items[1].own.rank = "B";
+    CHECK(weapon_for(p, catalog, edward) == "mend" || weapon_for(p, catalog, edward).empty());
+    p.items[1].own.rank.clear();
+    p.items[1].only = "nell";
+    CHECK(weapon_for(p, catalog, edward) != "hatchet");
+    p.items[1].only = "edward";
+    CHECK(weapon_for(p, catalog, edward) == "hatchet");
+    catalog.jobs[0].natural = true;
+    CHECK(weapon_for(p, catalog, edward).empty());
+    catalog.jobs[0].natural = false;
+
+    // A copy stands next to its original, with an ID of the format and outside the army.
+    p = doc.project;
+    duplicate(p, Table::Characters, 0);
+    CHECK(p.characters.size() == 4 && p.characters[1].id == "nell_1" && p.characters[1].name == "Nell (copy)" && p.characters[1].class_id == "runner");
+    duplicate(p, Table::Characters, 1);
+    CHECK(p.characters[2].id == "nell_2" && p.army == doc.project.army && p.characters[3].id == "ivo");
+    p.classes[0].id = "a-class-of-15-c";
+    rename_refs(p, Table::Classes, "runner", "a-class-of-15-c");
+    duplicate(p, Table::Classes, 0);
+    CHECK(p.classes[1].id == "a-class-of-1_1" && p.classes[1].move == p.classes[0].move);
+    duplicate(p, Table::Items, 2);
+    duplicate(p, Table::Terrain, 0);
+    CHECK(p.items[3].id == "lamp_1" && p.items[3].uses == p.items[2].uses && p.terrain[1].radiant == p.terrain[0].radiant);
+    CHECK(validate(p, "../river-post-2").empty());
+
+    // Units are named by their character, and by their tile when several have the same name.
+    p = doc.project;
+    {
+        auto& c = p.chapters[0];
+        CHECK(unit_label(p, c, c.units[0]) == "Nell");
+        auto twin = c.units[2];
+        twin.id = "other", twin.position = {5, 0};
+        c.units.push_back(twin);
+        const auto name = unit_name(p, c.units[2]);
+        CHECK(unit_label(p, c, c.units[3]) == name + " (5, 0)" && unit_label(p, c, c.units[2]) == name + " (" + std::to_string(c.units[2].position.x) + ", " + std::to_string(c.units[2].position.y) + ")");
+    }
+
+    p = doc.project;
+    CHECK(adopt_item(p, catalog, "IID_BRONZESWORD") == "bronzesword");
     auto& ford = p.chapters[0];
     // Edward is not Nell, whose record is a copy of his. As a player unit he joins the army with his weapon.
     int unit = place_unit(p, 0, catalog, "PID_EDDIE", {1, 0}, "player");
@@ -865,10 +929,51 @@ int main() {
     doc.project.chapters.push_back(blank_chapter(doc.project));
     CHECK(!doc.save().empty() && read(copy / "chapters/chapter_1.json") == "other");
     doc.undo();
+    CHECK(doc.save().empty() && doc.outside().empty());
+    const auto stamp = doc.stamp();
     std::ofstream(copy / "database.json", std::ios::app) << " ";
-    CHECK(!doc.save().empty());
+    CHECK(!doc.save().empty() && doc.stamp() != stamp && doc.outside() == std::vector<string>{"database.json"});
     CHECK(doc.save(root / "rescue").empty());
     CHECK(!fs::exists(root / "rescue/draft.txt"));
+
+    // Another program writes the project while it is open here: both sides are kept until somebody chooses.
+    const auto shared = root / "rescue";
+    const auto mine = encode(doc.project);
+    {
+        Document other;
+        CHECK(other.open(shared).empty());
+        other.before_change();
+        other.current().name = "Written elsewhere";
+        other.project.chapters.insert(other.project.chapters.begin(), blank_chapter(other.project));
+        CHECK(other.save().empty() && fs::exists(shared / "chapters/chapter_1.json"));
+    }
+    const auto selected = doc.current().id;
+    CHECK(!doc.dirty() && doc.outside().size() == 2 && doc.reload().empty());
+    CHECK(!doc.dirty() && doc.outside().empty() && doc.chapter == 1 && doc.current().id == selected && doc.current().name == "Written elsewhere");
+    doc.undo(); // the version of before is one step away
+    CHECK(doc.dirty() && encode(doc.project) == mine);
+    doc.redo();
+    CHECK(!doc.dirty());
+    doc.undo();
+    { // Ours wins, and the chapter that was never opened here is not touched
+        Document other;
+        CHECK(other.open(shared).empty());
+        other.before_change();
+        other.current().id = "added"; // chapter_1 goes, added comes
+        CHECK(other.save().empty() && !fs::exists(shared / "chapters/chapter_1.json"));
+    }
+    CHECK(!doc.save().empty());
+    doc.overrule();
+    CHECK(doc.dirty() && doc.save().empty() && !doc.dirty());
+    CHECK(fs::exists(shared / "chapters/added.json"));
+    Document check;
+    CHECK(check.open(shared).empty() && encode(check.project) == mine);
+    // A file that is half written: nothing to take, and ours can still replace it, or a deleted one.
+    std::ofstream(shared / "campaign.json") << "{";
+    fs::remove(shared / "database.json");
+    CHECK(!doc.reload().empty() && encode(doc.project) == mine && doc.outside().size() == 2);
+    doc.overrule();
+    CHECK(doc.dirty() && doc.save().empty() && check.open(shared).empty() && encode(check.project) == mine);
 
     doc.create();
     CHECK(doc.dirty() && doc.problem.empty() && doc.unplayable.empty() && doc.save(root / "new").empty());

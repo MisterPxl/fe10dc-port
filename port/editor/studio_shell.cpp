@@ -386,7 +386,7 @@ void Studio::outliner() {
                     chapter = i; tile = c.props[size_t(k)].position; with = Tool::Scenery;
                 }
         }
-        auto speaker = [&](const Dialogue& e) { return e.walks.empty() ? name_of(p.characters,e.speaker)+": "+e.text : "Walk: "+walk_text(e); };
+        auto speaker = [&](const Dialogue& e) { return e.walks.empty() ? name_of(p.characters,e.speaker)+": "+e.text : "Walk: "+walk_text(p,c,e); };
         if (!narrowed || std::any_of(c.events.begin(),c.events.end(),[&](auto& e) { return hit(speaker(e)); })) {
             const auto lines = line_of(key+"/dialogue",1,Icon::Bubble,violet,"Dialogue",to_string(c.events.size())+(c.events.size() == 1 ? " line" : " lines"),
                                        false,c.events.empty() ? leaf : shut);
@@ -498,6 +498,7 @@ void Studio::draw() {
     held = taps = 0;
     pointed.clear();
     shortcuts();
+    look_outside();
     BeginDisabled(requested != Picker::None);
     menus(w);
     SetCursorPosX(0);
@@ -530,8 +531,14 @@ void Studio::draw() {
         const auto [unit,tile] = *dropped;
         dropped.reset();
         auto next = doc.project;
-        if (place_unit(next,doc.chapter,catalog,unit,tile,side) < 0) tell("Cannot place this unit here");
+        const int placed = place_unit(next,doc.chapter,catalog,unit,tile,side);
+        if (placed < 0) tell("Cannot place this unit here");
         else if (commit(std::move(next))) {
+            const auto& put = doc.current().units[size_t(placed)];
+            const int who = find_id(doc.project.characters,put.character);
+            const int role = who < 0 ? -1 : find_id(doc.project.classes,doc.project.characters[size_t(who)].class_id);
+            const auto* job = role < 0 ? nullptr : catalog.job(doc.project.classes[size_t(role)].base);
+            if (put.items.empty() && put.deploy != "forced" && job && !job->weapon.empty()) tell("Placed without a weapon: the campaign has none for this class");
             selected = tile;
             remember(unit);
             if (tool == Tool::Place) change_tool(Tool::Select);

@@ -118,7 +118,7 @@ void Studio::overlay(ImVec2 top, ImVec2 area) {
     const auto& c = doc.current();
     auto called = [&](const string& id) {
         const auto i = find_id(c.units,id);
-        return i >= 0 ? unit_name(doc.project,c.units[size_t(i)]) : id;
+        return i >= 0 ? unit_label(doc.project,c,c.units[size_t(i)]) : id;
     };
     string goal = !c.boss.empty() ? "Defeat "+called(c.boss) :
                   c.survive ? "Survive "+to_string(c.survive)+(c.survive == 1 ? " turn" : " turns") : "Rout all enemies";

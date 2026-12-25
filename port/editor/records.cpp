@@ -192,6 +192,11 @@ size_t weapon_type(const string& type) {
     return size_t(std::find(std::begin(weapon_types), std::end(weapon_types), type) - std::begin(weapon_types));
 }
 
+string weapon_kind(const string& word) {
+    const auto at = std::find(std::begin(disc_types), std::end(disc_types), word) - std::begin(disc_types);
+    return size_t(at) < std::size(weapon_types) ? weapon_types[at] : string{};
+}
+
 namespace {
 template<class T>
 const T* by_id(const std::vector<T>& list, const string& id) {
@@ -313,7 +318,7 @@ string read_catalog(const Disc& disc, Catalog& out) {
         c.jobs.push_back({id, shown(names, data.text(at + 4), id),
                           basic_weapon(natural, data.text(at + 0x24), c.gear), image.data[at + 0x35],
                           s8(image.data[stats + 8]), image.data[stats], !natural.empty(),
-                          !data.text(at + 0x18).empty(), look(data.text(at + 0x20))});
+                          !data.text(at + 0x18).empty(), look(data.text(at + 0x20)), read_ranks(data.text(at + job_ranks))});
         for (uint32_t i = 0; i < image.data[at + 0x31]; ++i) {
             const auto skill = data.text(at + 0x3c + 4*i);
             if (skill == "SID_HIGHER") tiers[id] = 1;

@@ -431,7 +431,7 @@ void Studio::place_properties(int index) {
         std::vector<Record> recruits;
         for (auto& u : c.units)
             if (u.deploy == "join" && u.id != c.lose_if_lost && (u.id == place.unit || (c.bringer(u.id) < 0 && (u.turn || !c.reach || c.reach->unit != u.id))))
-                recruits.push_back({u.id,unit_name(p,u)});
+                recruits.push_back({u.id,unit_label(p,c,u)});
         reference("Brings",place.unit,with("Nobody",recruits));
         if (!place.unit.empty()) wrap("This unit joins with the visit. It is not on the map before, and appears where it is placed.",faint);
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
@@ -508,7 +508,7 @@ void Studio::unit_details(int index) {
                     PopID();
                 }
                 EndCombo();
-            } else tip("Another class brings its HP and its basic weapon.");
+            } else tip("Another class brings its HP, and a weapon of the campaign that it can use.");
             if (!chosen.empty()) {
                 auto next = p;
                 if (reclass(next,doc.chapter,index,disc,chosen)) commit(std::move(next));
@@ -657,10 +657,10 @@ void Studio::chapter_properties() {
     std::vector<Record> players, present, foes; // present: from the start
     for (auto& unit : c.units) {
         if (unit.side == "player" && !unit.character.empty()) {
-            players.push_back({unit.id,unit.id});
+            players.push_back({unit.id,unit_label(p,c,unit)});
             if (!c.late(unit)) present.push_back(players.back());
         }
-        if (unit.side == "enemy") foes.push_back({unit.id,unit.id});
+        if (unit.side == "enemy") foes.push_back({unit.id,unit_label(p,c,unit)});
     }
     section("Objective");
     prop("Victory");
@@ -732,7 +732,7 @@ void Studio::chapter_properties() {
             }
             SameLine();
             SetCursorPosY(GetCursorPosY()+5);
-            caption(who.id,text);
+            caption(who.name,text);
             PopID();
         }
         number("Turn limit",c.limit,0,campaign::last_turn);
@@ -842,7 +842,7 @@ void Studio::event_list() {
         label(top+ImVec2(44,7),!e.walks.empty() ? "Walk" : e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
         label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : e.trigger == "intro" ? "Opening" : e.trigger == "outro" ? "Closing" : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
-        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : silent(e),i == line ? white : muted,nullptr,space()-58);
+        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(doc.project,doc.current(),e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : silent(e),i == line ? white : muted,nullptr,space()-58);
         PopID();
     }
 }
@@ -875,14 +875,14 @@ void Studio::moment_fields(int index) {
     std::vector<Record> players, foes, others, all;
     for (auto& u : c.units) {
         if (!singular(c,u)) continue;
-        if (u.side == "player") players.push_back({u.id,u.id});
-        if (u.side == "enemy") foes.push_back({u.id,u.id});
-        all.push_back({u.id,u.id});
-        if (u.id != m.unit) others.push_back({u.id,u.id});
+        if (u.side == "player") players.push_back({u.id,unit_label(doc.project,c,u)});
+        if (u.side == "enemy") foes.push_back({u.id,unit_label(doc.project,c,u)});
+        all.push_back({u.id,unit_label(doc.project,c,u)});
+        if (u.id != m.unit) others.push_back({u.id,unit_label(doc.project,c,u)});
     }
     if (m.kind == "arrival") {
         std::vector<Record> coming;
-        for (auto& u : c.units) if (!u.character.empty() && c.late(u)) coming.push_back({u.id,u.id});
+        for (auto& u : c.units) if (!u.character.empty() && c.late(u)) coming.push_back({u.id,unit_label(doc.project,c,u)});
         reference("Who arrives",m.unit,coming);
         wrap("Once the unit stands on the map, at its turn or with the visit that brings it.",faint);
     } else if (m.kind == "talk") {
@@ -914,7 +914,7 @@ void Studio::walk_fields() {
         return;
     }
     std::vector<Record> units;
-    for (auto& u : c.units) if (singular(c,u)) units.push_back({u.id,u.id});
+    for (auto& u : c.units) if (singular(c,u)) units.push_back({u.id,unit_label(doc.project,c,u)});
     int gone = -1;
     for (int i = 0; i < int(event.walks.size()); ++i) {
         auto& walk = event.walks[size_t(i)];
@@ -1364,6 +1364,13 @@ void Studio::database_properties() {
     }
     rule();
     bool only = !uses.empty() && list.size() == 1;
+    if (button("duplicate","Duplicate entry",Icon::Copy,-1,Look::Normal,"Adds a copy with an ID of its own")) {
+        doc.before_change();
+        duplicate(p,table,record);
+        database(table,record+1);
+        reveal = true;
+        return;
+    }
     BeginDisabled(only);
     if (button("remove","Delete entry",Icon::Bin,-1,Look::Delete)) {
         dialog = Dialog::Remove;
@@ -1555,6 +1562,34 @@ void Studio::popup() {
         BeginDisabled(!uses.empty() && replacement.empty());
         if (button("remove","Delete",Icon::Bin,0,Look::Delete)) remove_record();
         EndDisabled(); SameLine(); cancel();
+    } else if (dialog == Dialog::Outside) {
+        heading("The project changed on disk");
+        const auto files = doc.outside();
+        string names;
+        for (size_t i = 0; i < files.size() && i < 4; ++i) names += (i ? ", " : "")+files[i];
+        if (files.size() > 4) names += " and "+to_string(files.size()-4)+" more";
+        if (!names.empty()) wrap("Another program has written "+names+".",text);
+        if (doc.dirty()) wrap("Your own changes here are not saved. Reload takes what is on disk, and Undo then brings yours back. Keep mine replaces those files at the next save.");
+        else wrap("Reload takes what is on disk. Keep mine replaces those files at the next save.");
+        if (!error.empty()) wrap("The project on disk cannot be read: "+error,red);
+        gap(9);
+        if (button("reload","Reload",Icon::Redo,0,Look::Primary)) {
+            error = reload();
+            if (error.empty()) dialog = Dialog::None;
+        }
+        SameLine();
+        if (button("keep mine","Keep mine",Icon::Check)) {
+            doc.overrule();
+            dialog = Dialog::None;
+            if (saving) save(false);
+        }
+        SameLine();
+        if (button("copy mine","Save a copy",Icon::Copy)) {
+            dialog = Dialog::None;
+            save(true);
+        }
+        SameLine();
+        if (button("cancel","Later",Icon::None,0,Look::Flat)) dialog = Dialog::None;
     } else {
         if (dialog == Dialog::Packed) {
             heading("Package ready");

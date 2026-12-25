@@ -344,6 +344,11 @@ static int run() {
     click("add entry");
     CHECK(p.characters.size() == 3 && doc.problem.empty());
     click("undo");
+    click("entry/"+p.characters[0].id);
+    click("duplicate");
+    CHECK(p.characters.size() == 3 && p.characters[1].id == p.characters[0].id+"_1" && p.characters[1].class_id == p.characters[0].class_id && doc.problem.empty());
+    CHECK(Hands::sees("entry/"+p.characters[1].id));
+    click("undo");
     CHECK(encode(p) == original && doc.chapter == 1);
     click("tab/"+p.chapters[0].name); // each chapter keeps its tab
     CHECK(doc.chapter == 0 && Hands::sees("picture"));
@@ -406,6 +411,54 @@ static int run() {
     frame();
     CHECK(encode(p) == saved && doc.problem.empty());
     frame();
+    {
+        // Another program writes the project. Without changes here it is read again, in the same view.
+        auto look = [&] { io.DeltaTime = 1.1f; for (int i = 0; i < 4; ++i) frame(); io.DeltaTime = 1.f/60; frame(); };
+        auto elsewhere = [&](const string& name) {
+            Document other;
+            if (!other.open(root).empty()) return false;
+            other.before_change();
+            other.current().name = name;
+            return other.save().empty();
+        };
+        look();
+        click(beacon);
+        CHECK(doc.chapter == 1 && elsewhere("First"));
+        look();
+        CHECK(p.chapters[0].name == "First" && !doc.dirty() && doc.chapter == 1 && !Hands::sees("reload"));
+        // With changes here, it is a question. Later leaves both, and the save asks again.
+        click("add chapter");
+        CHECK(doc.dirty() && elsewhere("Second"));
+        look();
+        CHECK(Hands::sees("reload") && Hands::sees("keep mine") && Hands::sees("copy mine") && p.chapters[0].name == "First");
+        click("cancel");
+        look();
+        CHECK(!Hands::sees("reload") && doc.dirty());
+        click("save");
+        CHECK(Hands::sees("reload"));
+        click("reload");
+        CHECK(!Hands::sees("reload") && !doc.dirty() && p.chapters.size() == 2 && p.chapters[0].name == "Second");
+        click("undo");
+        CHECK(doc.dirty() && p.chapters.size() == 3 && p.chapters[0].name == "First");
+        CHECK(elsewhere("Third"));
+        click("save");
+        click("keep mine"); // and the save goes on
+        CHECK(!doc.dirty() && p.chapters[0].name == "First");
+        Document other;
+        CHECK(other.open(root).empty() && other.project.chapters.size() == 3 && other.current().name == "First");
+        // Unreadable: the reason, and what is here stays.
+        const auto kept = encode(p);
+        std::ofstream(root / "campaign.json") << "{";
+        look();
+        CHECK(Hands::sees("reload") && encode(p) == kept);
+        click("reload");
+        CHECK(Hands::sees("reload") && encode(p) == kept);
+        click("keep mine");
+        CHECK(doc.dirty());
+        click("save");
+        CHECK(!doc.dirty() && other.open(root).empty() && encode(other.project) == kept);
+    }
+    frame();
     click("add chapter");
     CHECK(doc.dirty());
     studio.close();
@@ -445,7 +498,7 @@ static int run() {
     user.click("source/people");
     user.carry("card/PID_EDDIE",tile(2,1));
     CHECK(units().size() == 3 && units()[2].character == "pid_eddie" && units()[2].side == "enemy");
-    CHECK(units()[2].items == std::vector<string>{"iid_bronzesword"} && desk.document().problem.empty());
+    CHECK(units()[2].items.empty() && desk.document().problem.empty());
     CHECK(Hands::sees("rename/"+units()[2].id) && Hands::sees("class")); // the details are the new unit's
     user.click("undo");
     CHECK(encode(desk.document().project) == before); // one drop is one step
@@ -1011,7 +1064,7 @@ static int run() {
     CHECK(tale.problem.empty() && back());
     pick("new side","player");
     bring(eddie,ground);
-    CHECK(posts()[4].deploy == "join" && posts()[4].items == std::vector<string>{"bronzesword"} && q.army.size() == 3);
+    CHECK(posts()[4].deploy == "join" && posts()[4].items == std::vector<string>{"knife"} && q.army.size() == 3);
     CHECK(tale.problem.empty() && back());
     hit("source/own");
     const string first_own = string("card/")+free_place, second_own = "card/nell";

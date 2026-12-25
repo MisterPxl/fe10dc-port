@@ -55,6 +55,39 @@ string ProjectFiles::save_as(const Project& project, const fs::path& path) {
     return write(project, path, true);
 }
 
+std::optional<string> ProjectFiles::on_disk(const string& name) const {
+    std::ifstream in(directory / name, std::ios::binary);
+    if (!in) return {};
+    string bytes{std::istreambuf_iterator<char>(in), {}};
+    if (in.bad()) return {};
+    return bytes;
+}
+
+string ProjectFiles::stamp() const {
+    string out;
+    for (const auto& [name, data] : originals) {
+        std::error_code ec;
+        const auto size = fs::file_size(directory / name, ec);
+        const auto date = fs::last_write_time(directory / name, ec);
+        out += name + (ec ? " -" : " " + std::to_string(size) + " " + std::to_string(static_cast<long long>(date.time_since_epoch().count()))) + "\n";
+    }
+    return out;
+}
+
+std::vector<string> ProjectFiles::changed() const {
+    std::vector<string> names;
+    for (const auto& [name, data] : originals)
+        if (on_disk(name) != data) names.push_back(name);
+    return names;
+}
+
+void ProjectFiles::overrule() {
+    for (const auto& name : changed()) {
+        if (auto bytes = on_disk(name)) originals[name] = std::move(*bytes);
+        else originals.erase(name);
+    }
+}
+
 string ProjectFiles::write(const Project& project, const fs::path& path, bool copy) {
     // IDs and asset paths become filesystem paths only after validation.
     if (auto error = validate(project, directory); !error.empty()) return error;
@@ -90,15 +123,14 @@ string ProjectFiles::write(const Project& project, const fs::path& path, bool co
     } else {
         // Only replace documents that this instance opened. Unlisted drafts,
         // unrelated files and asset directories must survive a save untouched.
-        ProjectFiles disk;
-        if (!disk.open(path, error) || disk.originals != originals)
-            return "Project changed on disk. Reload it or use Save as to keep your edits. " + error;
+        if (!changed().empty()) return "Project changed on disk. Reload it or use Save as to keep your edits.";
         for (const auto& [name, data] : output) {
             if (name == "campaign.json") continue;
             const auto prior = originals.find(name);
             if (prior == originals.end() || prior->second != data) changes.push_back(name);
         }
-        if (originals.at("campaign.json") != output.at("campaign.json")) changes.push_back("campaign.json");
+        const auto manifest = originals.find("campaign.json");
+        if (manifest == originals.end() || manifest->second != output.at("campaign.json")) changes.push_back("campaign.json");
         // Remove retired chapter documents only after publishing the manifest.
         for (const auto& [name, data] : originals)
             if (!output.count(name)) changes.push_back(name);

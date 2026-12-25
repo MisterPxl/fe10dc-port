@@ -39,7 +39,7 @@ private:
     enum class Tool { Select, Paint, Place, Goal, Height, Scenery };
     static constexpr int tool_count = int(Tool::Scenery)+1; // every table indexed by Tool asserts it
     enum class Action { New, Example, Open, Exit };
-    enum class Dialog { None, Discard, Rename, Remove, Error, Help, Packed };
+    enum class Dialog { None, Discard, Rename, Remove, Error, Help, Packed, Outside };
     // What the asset browser lists.
     enum class Source { People, Classes, Own, Scenery };
     // A document of the strip above the tool bar. `kind` is never Scene: that is a view of the map.
@@ -60,6 +60,9 @@ private:
     Id id_kind{};
     string draft, error, replacement, notice, filter;
     double notice_until = 0;
+    string seen, fresh;            // stamps of the project on disk: the last one dealt with, and the one of the last look
+    double next_look = 0;
+    bool saving = false;           // the question about the files came up at a save, which goes on after the answer
     bool vacant = false;           // format 2: the Place tool puts down free places
     struct Proposal { Project project; Tile tile; };
     std::optional<Proposal> proposed; // a unit or a goal put on a tile, committed after the map is drawn
@@ -107,6 +110,9 @@ private:
     void request(Action action);
     void apply();
     void save(bool copy);
+    void look_outside();
+    string reload(); // the project as it is on disk. Why it cannot be read, or nothing
+    template<class F> void stay(F change); // the same view after a change that may replace the whole project
     void package();
     void write_parcel(fs::path out);
     void fail(string why);

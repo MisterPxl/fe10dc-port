@@ -45,19 +45,19 @@ void Studio::unit_palette() {
     // A card, and what it is sorted and filtered by.
     struct Entry { Card card; int hp = 0, move = 0; string weapon; };
     std::vector<Entry> entries;
+    static const std::vector<Record> weapons = {{"","Any weapon"},{"sword","Swords"},{"lance","Lances"},{"axe","Axes"},{"bow","Bows"},
+                                   {"knife","Knives"},{"blow","Strike"},{"flame","Fire"},{"thunder","Thunder"},{"wind","Wind"},
+                                   {"light","Light"},{"dark","Dark"},{"rod","Staves"},{"natural","Natural weapon"}};
     auto add = [&](const string& id, const string& name, const rd::Catalog::Job& job, int hp, const rd::Catalog::Look& look, bool person) {
         const auto* gear = disc.item(job.weapon);
         const string weapon = job.natural ? "natural" : gear ? gear->type : "";
         if (!marked(id) || (!unit_filter.empty() && unit_filter != weapon)) return;
-        const string arms = job.natural ? "natural weapon" : gear ? gear->name : "no weapon";
+        const string arms = weapon.empty() ? "No weapon" : name_of(weapons,weapon);
         entries.push_back({{id,name,person ? job.name : arms,
                             job.name+"\n"+to_string(hp)+" HP, moves "+to_string(job.move)+"\n"+arms+"\n"+id,picture(look)},
                            hp,job.move,weapon});
     };
     auto controls = [&](bool of_disc) {
-        static const std::vector<Record> weapons = {{"","Any weapon"},{"sword","Swords"},{"lance","Lances"},{"axe","Axes"},{"bow","Bows"},
-                                       {"knife","Knives"},{"blow","Strike"},{"flame","Fire"},{"thunder","Thunder"},{"wind","Wind"},
-                                       {"light","Light"},{"dark","Dark"},{"rod","Staves"},{"natural","Natural weapon"}};
         Flow flow;
         flow.next(170);
         SetNextItemWidth(170);

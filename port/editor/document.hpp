@@ -72,7 +72,9 @@ bool singular(const Chapter&, const Unit&);
 // One more unit walks in a line of the dialogue: the first that can, to `tile` or else to the free tile nearest to it.
 // Returns what is missing, or nothing.
 string add_walk(Chapter&, int line, Tile tile);
-string walk_text(const Dialogue&); // who goes where, on one line
+string walk_text(const Project&, const Chapter&, const Dialogue&); // who goes where, on one line
+string unit_name(const Project&, const Unit&);
+string unit_label(const Project&, const Chapter&, const Unit&); // with its tile too when others here have the same name
 bool can_resize(const Chapter&, int width, int height);
 // New tiles get `terrain` and the height of the old edge.
 void resize(Chapter& c, int w, int h, const string& terrain);
@@ -106,14 +108,19 @@ std::vector<Link> references(const Project&, Table, const string& id);
 string adopt_person(Project&, const rd::Catalog&, const string& pid);
 string adopt_class(Project&, const rd::Catalog&, const string& jid); // a new character each time
 string adopt_item(Project&, const rd::Catalog&, const string& iid);
-// Puts a unit on a tile: a person or a class of the disc with its basic weapon, or a character of the project.
+// The weapon of the project for a character who gets none by hand: one that it can use, of the best type of its class
+// and of the lowest rank. Empty when there is none, or for a class that fights with a natural weapon.
+string weapon_for(const Project&, const rd::Catalog&, const Character&);
+// Adds a copy of a record right after it, with an ID of its own. A copied character is not in the army.
+void duplicate(Project&, Table, int record);
+// Puts a unit on a tile: a person or a class of the disc, or a character of the project, with its `weapon_for`.
 // On a unit, takes its place: the ID, side and tile stay. In format 2 also `free_place`, and the army follows.
 // Returns the unit, or -1.
 constexpr char free_place[] = "*free";
 int place_unit(Project&, int chapter, const rd::Catalog&, const string& record, Tile, const string& side);
 // The character of one unit, as a record of its own: a change to it must not reach the unit's neighbours.
 Character& own_character(Project&, int chapter, int unit);
-// Another class of the disc for one unit, with the HP and the basic weapon that come with it.
+// Another class of the disc for one unit, with the HP that comes with it and its `weapon_for`.
 bool reclass(Project&, int chapter, int unit, const rd::Catalog&, const string& jid);
 
 // Use the reader's file and JSON pointer convention for references and
@@ -150,6 +157,12 @@ public:
     void create();
     string open(const fs::path& path, bool is_example = false);
     string save(const fs::path& destination = {});
+    // Another program may write the project while it is open. See ProjectFiles.
+    string stamp() const { return example ? string{} : files.stamp(); }
+    std::vector<string> outside() const { return example ? std::vector<string>{} : files.changed(); }
+    // Takes the project as it is on disk, as one step that undo takes back. Returns why it cannot be read, or nothing.
+    string reload();
+    void overrule(); // the next save replaces what the other program wrote
     void before_change(uint64_t group = 0);
     void end_group() { active = 0; }
     void undo();

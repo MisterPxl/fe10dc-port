@@ -53,6 +53,7 @@ struct Catalog {
         bool natural = false;    // the game arms its units itself
         bool transforms = false; // needs a second class: the builder cannot copy it yet
         Look look{};
+        std::map<string, string> start{}; // the weapon ranks it begins with, by weapon type
     };
     struct Person {
         string id, name, job;
@@ -81,6 +82,7 @@ string read_catalog(const Disc& disc, Catalog& out);
 inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }
 size_t weapon_type(const string& type); // position in weapon_types. records.cpp
+string weapon_kind(const string& word); // of weapon_types, for a Gear::type of the disc. Empty: no weapon
 inline string iid(const string& id) { return "IID_" + id; }
 inline string fid(const string& id) { return "FID_" + id; }
 inline string large_fid(const string& id) { return "FID_L_" + id; } // the game looks for "FID_L_"

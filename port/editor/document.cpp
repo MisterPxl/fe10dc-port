@@ -129,10 +129,26 @@ string add_walk(Chapter& c, int line, Tile tile) {
     return event.walks.empty() ? "A walk needs a unit with a character of its own, who is there then." : "Everybody who can walks already.";
 }
 
-string walk_text(const Dialogue& line) {
+string unit_name(const Project& p, const Unit& u) {
+    if (u.character.empty()) return "Free place";
+    const int who = find_id(p.characters, u.character);
+    return who < 0 ? u.character : p.characters[size_t(who)].name;
+}
+
+string unit_label(const Project& p, const Chapter& c, const Unit& u) {
+    const auto name = unit_name(p, u);
+    const auto others = std::count_if(c.units.begin(), c.units.end(), [&](auto& other) { return unit_name(p, other) == name; });
+    return others < 2 ? name : name + " (" + std::to_string(u.position.x) + ", " + std::to_string(u.position.y) + ")";
+}
+
+string walk_text(const Project& p, const Chapter& c, const Dialogue& line) {
     string out;
+    auto label = [&](const string& id) {
+        const int unit = find_id(c.units, id);
+        return unit < 0 ? id : unit_label(p, c, c.units[size_t(unit)]);
+    };
     for (auto& w : line.walks)
-        out += (out.empty() ? "" : ", ") + w.unit + (w.leave ? " leaves by " : " to ") + std::to_string(w.to.x) + "," + std::to_string(w.to.y);
+        out += (out.empty() ? "" : ", ") + label(w.unit) + (w.leave ? " leaves by " : " to ") + std::to_string(w.to.x) + "," + std::to_string(w.to.y);
     return out;
 }
 
@@ -380,6 +396,28 @@ string Document::save(const fs::path& destination) {
     return error;
 }
 
+string Document::reload() {
+    string error;
+    ProjectFiles input;
+    auto read = input.open(files.root(), error);
+    if (!read) return error;
+    const auto id = current().id;
+    before_change();
+    end_group();
+    project = std::move(*read);
+    files = std::move(input);
+    const int same_one = find_id(project.chapters, id);
+    chapter = same_one >= 0 ? same_one : std::min(chapter, int(project.chapters.size()) - 1);
+    saved = version;
+    refresh();
+    return {};
+}
+
+void Document::overrule() {
+    files.overrule();
+    saved = 0; // no version is on disk
+}
+
 void Document::before_change(uint64_t group) {
     changed = true;
     if (group && active == group) return;
@@ -520,6 +558,67 @@ string adopt_item(Project& p, const rd::Catalog& catalog, const string& iid) {
     return id;
 }
 
+string weapon_for(const Project& p, const rd::Catalog& catalog, const Character& who) {
+    const int at = find_id(p.classes, who.class_id);
+    const auto* job = at < 0 || who.base.empty() ? nullptr : catalog.job(p.classes[size_t(at)].base);
+    if (!job || job->natural) return {};
+    const auto& role = p.classes[size_t(at)];
+    auto order = [](const string& rank) {
+        return std::find(std::begin(weapon_ranks), std::end(weapon_ranks), rank) - std::begin(weapon_ranks);
+    };
+    auto known = [&](const string& record) {
+        const auto found = catalog.values.find(record);
+        return found == catalog.values.end() ? std::map<string, string>{} : found->second.ranks;
+    };
+    // The ranks of the character, and those the class begins with for the other types. None above the best of the class.
+    auto ranks = who.own.ranks.empty() ? known(who.base) : who.own.ranks;
+    ranks.insert(job->start.begin(), job->start.end());
+    string usual;
+    if (const auto* gear = catalog.item(job->weapon)) {
+        usual = rd::weapon_kind(gear->type);
+        if (!usual.empty()) ranks.emplace(usual, gear->rank);
+    }
+    if (const auto best = role.own.ranks.empty() ? known(job->id) : role.own.ranks; !best.empty())
+        for (auto it = ranks.begin(); it != ranks.end();) {
+            const auto top = best.find(it->first);
+            if (top == best.end()) { it = ranks.erase(it); continue; }
+            if (order(it->second) > order(top->second)) it->second = top->second;
+            ++it;
+        }
+    const Item* chosen = nullptr;
+    std::pair<int, std::ptrdiff_t> least;
+    for (auto& item : p.items) {
+        const auto* gear = catalog.item(item.base);
+        const auto kind = gear ? rd::weapon_kind(gear->type) : string{};
+        const auto mine = ranks.find(kind);
+        if (mine == ranks.end() || (!item.only.empty() && item.only != who.id)) continue;
+        const auto rank = order(item.own.rank.empty() ? gear->rank : item.own.rank);
+        if (rank > order(mine->second) || size_t(rank) >= std::size(weapon_ranks)) continue;
+        const std::pair<int, std::ptrdiff_t> cost{kind == usual ? 0 : kind == "staff" ? 2 : 1, rank};
+        if (!chosen || cost < least) chosen = &item, least = cost;
+    }
+    return chosen ? chosen->id : string{};
+}
+
+void duplicate(Project& p, Table table, int record) {
+    auto copy = [&](auto& list) {
+        auto one = list.at(size_t(record));
+        // The copy of bandit_2 is bandit_3, not bandit_2_1.
+        auto stem = one.id;
+        const auto digits = stem.find_last_not_of("0123456789");
+        if (digits != string::npos && digits > 0 && digits + 1 < stem.size() && stem[digits] == '_') stem.resize(digits);
+        one.id = next_id(p, list, stem);
+        one.name += " (copy)";
+        list.insert(list.begin() + record + 1, std::move(one));
+    };
+    switch (table) {
+    case Table::Characters: copy(p.characters); break;
+    case Table::Classes: copy(p.classes); break;
+    case Table::Items: copy(p.items); break;
+    case Table::Terrain: copy(p.terrain); break;
+    }
+}
+
 int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& record, Tile tile, const string& side) {
     if (index < 0 || size_t(index) >= p.chapters.size() || !inside(p.chapters[size_t(index)], tile)) return -1;
     if (record == free_place) {
@@ -539,14 +638,12 @@ int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& 
     const int person = find_id(p.characters, who);
     if (person < 0) return -1;
     std::vector<string> items;
-    const int role = find_id(p.classes, p.characters[size_t(person)].class_id);
-    const auto* job = role < 0 || p.characters[size_t(person)].base.empty() ? nullptr : catalog.job(p.classes[size_t(role)].base);
     auto& c = p.chapters[size_t(index)];
     int unit = occupant(c, tile);
     const string to = unit < 0 ? side : c.units[size_t(unit)].side;
     const bool armed = p.format == 2 && to == "player" && joined_before(p, index, who); // the army's own items
-    if (job && !job->weapon.empty() && !armed)
-        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
+    if (!armed)
+        if (auto weapon = weapon_for(p, catalog, p.characters[size_t(person)]); !weapon.empty()) items.push_back(weapon);
     if (unit < 0) {
         unit = int(c.units.size());
         c.units.push_back({unique_id(c.units, "unit"), who, side, tile, items});
@@ -584,8 +681,7 @@ bool reclass(Project& p, int chapter, int unit, const rd::Catalog& catalog, cons
     who.hp = full_hp(*job, *person);
     std::vector<string> items;
     if (p.chapters[size_t(chapter)].units[size_t(unit)].deploy == "forced") return true;
-    if (!job->weapon.empty())
-        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
+    if (auto weapon = weapon_for(p, catalog, who); !weapon.empty()) items.push_back(weapon);
     p.chapters[size_t(chapter)].units[size_t(unit)].items = items;
     return true;
 }

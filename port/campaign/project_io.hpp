@@ -29,10 +29,17 @@ public:
     std::string save(const Project& project);
     // Use a new or empty directory and include all declared assets.
     std::string save_as(const Project& project, const std::filesystem::path& path);
+    // Dates and sizes of the documents: the same text as before means that nobody has written them since.
+    std::string stamp() const;
+    // The documents that another program has changed or deleted since open or save.
+    std::vector<std::string> changed() const;
+    // The next save replaces those too. It still leaves files alone that this instance never opened.
+    void overrule();
 
 private:
     std::filesystem::path directory;
     Documents originals;
+    std::optional<std::string> on_disk(const std::string& name) const;
     std::string write(const Project&, const std::filesystem::path&, bool copy);
 };
 
