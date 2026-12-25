@@ -4,8 +4,7 @@ Stages a self-contained Windows x64 distribution folder from an existing build.
 .\tools\windows\package.ps1
 .\tools\windows\package.ps1 -BuildDir build\port-gfx -OutDir "dist\Radiant Dawn"
 
-The folder holds fe10_host.exe, its DLLs, dtk.exe (used on first start to extract the user's own
-disc image), LICENSE, THIRD_PARTY.txt and README.txt. It never contains game data.
+The folder holds fe10_host.exe, its DLLs, dtk.exe (the launcher extracts disc images with it), LICENSE, THIRD_PARTY.txt and README.txt. It never contains game data.
 
 .PARAMETER BuildDir     build folder with fe10_host.exe (default build\port-gfx)
 .PARAMETER OutDir       output folder (default dist\Radiant Dawn); files are copied over it
@@ -50,11 +49,13 @@ function Resolve-InRoot([string]$p) {
 $BuildDir = Resolve-InRoot $BuildDir
 $OutDir = Resolve-InRoot $OutDir
 $DtkExe = Resolve-InRoot $DtkExe
+$NodDll = Resolve-InRoot "build\tools\nod\nod.dll"
 $Ffmpeg = Resolve-InRoot $Ffmpeg
 
 $exe = Join-Path $BuildDir "fe10_host.exe"
 if (-not (Test-Path -LiteralPath $exe)) { throw "fe10_host.exe not found in $BuildDir (build it first with tools\windows\build.ps1)" }
 if (-not (Test-Path -LiteralPath $DtkExe)) { throw "dtk.exe not found at $DtkExe (build it first with tools\windows\build.ps1)" }
+if (-not (Test-Path -LiteralPath $NodDll)) { throw "nod.dll not found at $NodDll (python -I tools\port\fetch_nod.py)" }
 
 if ($Release) {
     foreach ($n in "ffmpeg.exe", "LICENSE.txt") {
@@ -67,6 +68,10 @@ if ($Release) {
     if (-not $nops -or [int]$nops.Matches[0].Groups[1].Value -eq 0) {
         throw "$exe has no data-from-disc ops (built with FE10_DATA_EMBED=1?): never release it"
     }
+    # an installed game refuses a package whose program has another number (docs/port/UPDATE.md)
+    $want = (Get-Content -LiteralPath (Join-Path $Root "port\version.txt") -TotalCount 1).Trim()
+    $got = (& $exe --fe10-version | Out-String).Trim()
+    if ($got -ne $want) { throw "$exe says version '$got', port\version.txt $want" }
     # a clean folder: nothing of an earlier (own-use) package may end up in the zip
     if (Test-Path -LiteralPath $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
 }
@@ -92,6 +97,7 @@ if ($PipelineCache) {
     Remove-Item -LiteralPath $seed -Force
 }
 Copy-Item -LiteralPath $DtkExe -Destination (Join-Path $OutDir "dtk.exe") -Force
+Copy-Item -LiteralPath $NodDll -Destination (Join-Path $OutDir "nod.dll") -Force
 Copy-Item -LiteralPath (Join-Path $Root "LICENSE") -Destination $OutDir -Force
 Copy-Item -LiteralPath (Join-Path $Root "port/ui/RmlUi-LICENSE.txt") -Destination $OutDir -Force
 Copy-Item -LiteralPath (Join-Path $Root "tools\windows\THIRD_PARTY.txt") -Destination $OutDir -Force
@@ -218,9 +224,10 @@ if ($Release) {
     if ($LASTEXITCODE) { throw "the bundled Python cannot import Pillow / numpy" }
 
     # scripts: everything build_all.py runs (tools/mods, its button_icons and the format readers)
+    # and the updater (app_update.py)
     $tm = Join-Path $mb "tools\mods"; $tb = Join-Path $tm "button_icons"; $tf = Join-Path $mb "tools\formats"
     New-Item -ItemType Directory -Force -Path $tb, $tf, (Join-Path $mb "fonts") | Out-Null
-    Copy-Item -Path (Join-Path $Root "tools\mods\*.py"), (Join-Path $Root "tools\mods\*.json") -Destination $tm
+    Copy-Item -Path (Join-Path $Root "tools\mods\*.py"), (Join-Path $Root "tools\mods\*.json"), (Join-Path $Root "tools\mods\mod_versions.tsv") -Destination $tm
     foreach ($n in "build_button_icons.py", "mapping.tsv", "styles.tsv", "LICENSE.txt", "README.md") {
         Copy-Item -LiteralPath (Join-Path $Root "tools\mods\button_icons\$n") -Destination $tb
     }
@@ -293,7 +300,7 @@ How to start
   1. Run fe10_host.exe. Windows may warn about an unknown publisher (the program is not
      signed): More info > Run anyway.
   2. On the first start one window asks for everything:
-     - your disc, which is unpacked once (about 3 GB)
+     - your disc image, which is read where it is
      - Generate HD Pack: battle models on the map (your units in full battle detail), plus
        sharp fonts, button icons and other improved 3D models
      - a mod folder (optional): put your HD texture pack (Dolphin format) or your Blu-ray
@@ -308,9 +315,9 @@ The game starts in fullscreen. F11 (or Alt+Return) switches between fullscreen a
 Where things are
   Save files: %APPDATA%\Radiant Dawn\nand (backups in save_backups beside it). They stay when
   you delete or update the game.
-  Everything else (settings, controls, mods, the unpacked disc, logs): the folder "Radiant Dawn
-  Data" next to fe10_host.exe. Put it next to the new fe10_host.exe when you update, or the
-  game asks for your disc and offers to make the HD pack again. Where the game cannot write
+  Everything else (settings, controls, mods, logs): the folder "Radiant Dawn
+  Data" next to fe10_host.exe. Updates from the mod menu (F1, Updates) keep it. When you update
+  by hand, put it next to the new fe10_host.exe, or the game asks for your disc and offers to make the HD pack again. Where the game cannot write
   there (or the folder is missing) it uses %APPDATA%\Radiant Dawn for this too.
 
 License: see LICENSE (CC0 1.0). The game itself belongs to its owners and is not included.

@@ -51,7 +51,7 @@ extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
     return whole + (now - before);
 }
 
-/* ===== Tempo, text and skips (mod menu "Speed" and "Text and battles", docs/port/MODS.md "Tempo and text")
+/* ===== Tempo, text and skips (mod menu "Speed" and "Mods", docs/port/MODS.md "Tempo and text")
 
    settings.ini                         default    effect
    [speed] map = original | fast        original   unit movement on the map as the game's Game
@@ -62,10 +62,8 @@ extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
            battle = 1 | 1.5 | 2 | 3     1          clock factor while a full battle animation
                                                    runs (proc E_BMainSeq2)
            windows = 1 | 2 | 3          1          clock factor for EXP bar / level-up windows
-           enemy_button = off | on      off        the confirm button (A) during another army's
-                                                   phase steps [speed] enemy 1 -> 2 -> 3 -> 5 -> 1
-                                                   (saved; a badge shows the speed). At 3x and
-                                                   more only every 3rd/5th frame is drawn.
+                                                   At 3x and more only every 3rd/5th
+                                                   frame is drawn.
    [battle] anims = game | map | off    game       Attack Animations, overriding the game option
                                                    (fn_801220A0 through FE10_ANIMOPT)
    [text] instant = on | off            off        whole pages at once, no [W] pauses (as the
@@ -95,7 +93,7 @@ extern "C" uintptr_t fe10_win;
 
 namespace {
 struct Cfg {
-    int hidden = 0, sure = 0, mapFast = 0, anims = 0, instant = 0, autoMode = 0, skipRead = 0, danger = 0, enemyButton = 0;
+    int hidden = 0, sure = 0, mapFast = 0, anims = 0, instant = 0, autoMode = 0, skipRead = 0, danger = 0;
     unsigned dangerRgb = 0;   /* 0 = the game's orange; else 0xRRGGBB for the global danger zone */
     float enemy = 1.f, battle = 1.f, windows = 1.f;
 };
@@ -127,7 +125,6 @@ void refresh() {
     c.hidden = fe10_setting_bool("map.hidden_items", 0);
     c.sure = fe10_setting_bool("map.treasure_sure", 0);
     c.enemy = factor("speed.enemy", 5.f);
-    c.enemyButton = fe10_setting_bool("speed.enemy_button", 0);
     c.battle = factor("speed.battle");
     c.windows = factor("speed.windows");
     gCfg = c;
@@ -188,28 +185,13 @@ uint64_t fnv(const char* s) {
 }
 } // namespace
 
-/* ---- enemy phase speed button ---- */
-extern "C" uint32_t fe10_pad_trig_take(void);              /* gx_aurora.cpp: presses since the last call */
+/* ---- enemy phase speed, danger zone badge ---- */
 extern "C" void fe10_gfx_set_scene_render_every(int n);    /* gx_aurora.cpp */
-extern "C" bool fe10_bot_active(void);
 namespace {
-const float kEnemySteps[] = {1.f, 2.f, 3.f, 5.f};
 bool gEnemyPhase;                    /* another army's phase on the map, this frame */
-std::atomic<long long> gBadgeUntilMs{0};   /* show the badge after a press until then (steady clock ms) */
 std::atomic<long long> gDangerBadgeUntilMs{0};   /* danger zone toggled from the map (Y) */
 long long nowMs() {
     return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-void stepEnemySpeed(float cur) {
-    float next = 1.f;
-    for (float v : kEnemySteps)
-        if (v > cur + 0.01f) { next = v; break; }
-    char b[8];
-    snprintf(b, sizeof b, "%g", next);
-    fe10_setting_set("speed.enemy", b);
-    fe10_settings_save();
-    gBadgeUntilMs = nowMs() + 2000;
-    fprintf(stderr, "fe10: enemy phase speed %gx\n", next);
 }
 } // namespace
 
@@ -321,16 +303,10 @@ extern "C" void fe10_calm_step(void* actor) {
 }
 
 extern "C" {
-/* mods.cpp badge: text of the enemy phase speed badge, 0 = none */
-int fe10_enemy_speed_badge(char* buf, int n) {
-    const Cfg& c = cfg();
-    if (nowMs() - gDangerBadgeUntilMs.load() < 0) {   /* Y on the map just toggled the danger zone */
-        snprintf(buf, n, "Danger zone %s", fe10_setting_bool("map.danger_zone", 0) ? "on" : "off");
-        return 1;
-    }
-    if (!c.enemyButton || !gEnemyPhase) return 0;
-    if (c.enemy <= 1.f && nowMs() - gBadgeUntilMs.load() > 0) return 0;
-    snprintf(buf, n, "Enemy phase %gx", c.enemy);
+/* mods.cpp badge: Y on the map just switched the danger zone; 0 = none */
+int fe10_danger_badge(char* buf, int n) {
+    if (nowMs() - gDangerBadgeUntilMs.load() >= 0) return 0;
+    snprintf(buf, n, "Danger zone %s", fe10_setting_bool("map.danger_zone", 0) ? "on" : "off");
     return 1;
 }
 void fe10_talk_end(void);
@@ -369,14 +345,6 @@ float fe10_gameplay_frame(void) {
     gEnemyPhase = lbl_803CAB38[0x11] != 0 && procRunning(kMap, 1);
     bool battle = procRunning(kBattle, 1), windows = procRunning(kWindows, 2);
     gBattleScene = battle;
-    /* the confirm button (Wii 2 = A on a controller, Return / Space) during another army's phase
-       steps the speed; not while text, the EXP bar or a level-up waits for it, nor for the bot */
-    uint32_t trig = fe10_pad_trig_take();
-    if ((trig & 0x0100) && c.enemyButton && gEnemyPhase && !gTalkHash && !windows && !fe10_mods_menu_open() &&
-        !fe10_bot_active()) {
-        stepEnemySpeed(c.enemy);
-        refresh();
-    }
     float f = 1.f;
     int every = 1;
     if (!gTalkHash) {   /* text on screen: never faster */

@@ -25,10 +25,23 @@ void fn_801D607C(void) {
     temp_r0 = lbl_804CBE0C - 1;
     lbl_804CBE0C = temp_r0;
     if (temp_r0 == 0) {
+#if TARGET_PC /* the slots, not their contents; the callee clears 32 bits only */
+        fn_80006A2C(&lbl_804CBDF8);
+        lbl_804CBDF8 = 0;
+        fn_80006A2C(&lbl_804CBDFC);
+        lbl_804CBDFC = 0;
+        fn_80006A2C(&lbl_804CBE00);
+        lbl_804CBE00 = 0;
+        fn_80006A2C(&lbl_804CBE04);
+        lbl_804CBE04 = 0;
+        fn_80006A2C(&lbl_804CBE08);
+        lbl_804CBE08 = 0;
+#else
         fn_80006A2C(lbl_804CBDF8);
         fn_80006A2C(lbl_804CBDFC);
         fn_80006A2C(lbl_804CBE00);
         fn_80006A2C(lbl_804CBE04);
         fn_80006A2C(lbl_804CBE08);
+#endif
     }
 }

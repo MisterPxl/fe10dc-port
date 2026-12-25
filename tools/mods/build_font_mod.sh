@@ -28,5 +28,6 @@ description = Game fonts redrawn (Palatino, Japanese in Hiragino Sans), 4x
 default = on
 variants = Palatino, Palatino fett
 labels = Palatino, Palatino Bold
+version = $(awk -F'\t' '$2 == "sharp-font" {print $3}' tools/mods/mod_versions.tsv)
 INI
 echo "built $OUT"

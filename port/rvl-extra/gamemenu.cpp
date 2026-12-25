@@ -31,6 +31,7 @@
 #include "fe10/input.h"
 #include "fe10/mods.h"
 #include "fe10/rewind.h"
+#include "fe10/update.h"
 
 #include <aurora/imgui.h>
 #include <imgui.h>
@@ -108,8 +109,7 @@ ImTextureID upload(int w, int h, const std::vector<uint8_t>& rgba) {
     if (w <= 0 || h <= 0 || rgba.size() < (size_t)w * h * 4) return 0;
     return aurora_imgui_add_texture((uint32_t)w, (uint32_t)h, rgba.data());
 }
-ImTextureID uploadPng(const std::string& path) {
-    SDL_Surface* s = SDL_LoadPNG(path.c_str());
+ImTextureID uploadSurface(SDL_Surface* s) {   /* and frees it */
     if (!s) return 0;
     SDL_Surface* c = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGBA32);
     SDL_DestroySurface(s);
@@ -121,6 +121,7 @@ ImTextureID uploadPng(const std::string& path) {
     return id;
 }
 
+ImTextureID uploadPng(const std::string& path) { return uploadSurface(SDL_LoadPNG(path.c_str())); }
 std::string keyName(int w, int h, uint64_t th, int fmt, bool tlut, uint64_t lh) {
     char b[96];
     if (tlut) snprintf(b, sizeof b, "tex1_%dx%d_%016llx_%016llx_%d", w, h, (unsigned long long)th, (unsigned long long)lh, fmt);
@@ -552,14 +553,13 @@ const Page kPages[] = {
     {"Textures", fe10_rows_textures},
     {"Mods", fe10_rows_mods},
     {"Speed", rowsSpeed},
-    {"Text and Battles", fe10_rows_text},
-    {"Map", fe10_rows_map},
-    {"Rewind", fe10_rows_rewind},
+    {"Rewind and Checkpoints", fe10_rows_rewind},
     {"Game Rules", fe10_rows_rules},
     {"Controls", rowsControls},
     {"Button Bindings", fe10_rows_bindings},
     {"Touch", fe10_rows_touch},
     {"Saves", fe10_rows_saves},
+    {"Updates", fe10_rows_updates},
 #ifdef FE10_PRELAUNCH
     {"Audio", rowsAudio},
     {"Cloud", rowsCloud},
@@ -567,7 +567,7 @@ const Page kPages[] = {
 #endif
 };
 constexpr int kNumPages = sizeof kPages / sizeof kPages[0];
-enum { P_MAIN = 0, P_BINDINGS = 10, P_SAVES = 12 };
+enum { P_MAIN = 0, P_BINDINGS = 8, P_TOUCH = 9, P_SAVES = 10, P_UPDATES = 11 };
 #ifdef FE10_PRELAUNCH
 constexpr int P_AUDIO = kNumPages - 3;
 constexpr int P_CLOUD = kNumPages - 2;
@@ -699,25 +699,30 @@ void rowsMain(GRows& r) {
         s.act = [p] { go(p); };
         r.push_back(s);
     };
-    sec(1, "Resolution, aspect ratio, anti-aliasing, VSync, battle models on the map.");
+    sec(1, "Resolution, aspect ratio, anti-aliasing, texture filter, fullscreen and VSync.");
 #ifdef FE10_PRELAUNCH
     sec(P_AUDIO, "Master volume and mute.");
 #endif
-    sec(2, "Load HD Textures, the texture categories, sharp fonts and button icons.");
-    sec(3, "Battle models (generate them here), refined map props and other installed mods.");
-    sec(4, "Turbo button and the speed of battles, enemy phases and the EXP and level-up animation.");
-    sec(5, "Battle animations, instant text, auto-advance, skipping read dialogue, the danger zone.");
-    sec(6, "Hidden items and treasure.");
-    sec(7, "Undo your last actions on the map.");
-    sec(8, "How level-ups decide stat gains.");
-    sec(9, "Change keys and buttons, arrow keys for the camera or the cursor, mouse.");
+    sec(2, "The texture categories, sharp fonts and button icons.");
+    sec(3, "Hidden items, portraits, battle models, HD movies, other installed mods and the danger zone.");
+    if (!fe10_modbuild_rebuild(nullptr).empty()) r.back().names = {"Rebuild"};
+    sec(4, "Turbo, the speed of battles, enemy phases and level-ups, instant text and auto-advance.");
+    sec(5, "Undo your last actions on the map, or save any moment of your turn and load it again later.");
+    sec(7, "Change keys and buttons, arrow keys for the camera or the cursor, mouse.");
+    sec(6, "How level-ups decide stat gains.");
+#if !defined(FE10_IOS)
+    const std::string update = fe10_update_value();
+    sec(P_UPDATES, update.empty() ? "Look for a newer version of the game and install it."
+                                  : "There is a newer version of the game: see what is new and install it.");
+    if (!update.empty()) r.back().names = {update};
+#endif
 #if !defined(FE10_IOS)
     sec(P_SAVES, "Export your saves to files and import saves (also from Dolphin or a Wii).");
 #endif
 #if defined(FE10_IOS)
-    sec(11, "On-screen touch controls.");
+    sec(P_TOUCH, "On-screen touch controls.");
 #else
-    if (fe10_touch_enabled()) sec(11, "On-screen touch controls.");
+    if (fe10_touch_enabled()) sec(P_TOUCH, "On-screen touch controls.");
 #endif
 #ifdef FE10_PRELAUNCH
     sec(P_CLOUD, "Sync saves in the next game session.");
@@ -763,7 +768,7 @@ void envPage() {
         }
 }
 
-bool selectable(const GRow& r) { return r.kind != GRow::Info; }
+bool selectable(const GRow& r) { return r.kind != GRow::Info || r.scroll; }
 int firstSel(const GRows& rows) {
     for (int i = 0; i < (int)rows.size(); i++)
         if (selectable(rows[i])) return i;
@@ -851,6 +856,39 @@ struct Layout {
     float rowTop, rowBot;      /* scrolling area */
     float sc, rowH, helpY;
 };
+
+constexpr float kPanelW = 520.f, kTextSc = 1.05f, kValueMax = 0.45f;   /* widest panel, menu text, share of the values */
+float valueW(const GRows& rows, float sc, float u, float panelW) {
+    float w = 0;
+    for (const GRow& r : rows)
+        if (r.kind != GRow::Info && r.kind != GRow::Binding)
+            for (const std::string& n : r.names) w = std::max(w, textW(toGame(n), sc));
+    return std::clamp(w + 48 * u, panelW * 0.22f, panelW * kValueMax);
+}
+/* FE10_TRACE_MENU: names, values and help texts of every page that do not fit (the panel is 520 units
+   wide in 16:9 and 4:3; the numbers are those of drawAndHandle) */
+void traceCut() {
+    const float W = kPanelW, sc = kTextSc;
+    int n = 0;
+    auto cut = [&](int p, const char* what, const std::string& t, float over) {
+        fprintf(stderr, "fe10-menu: cut [%s] %s (+%.0f): %s\n", kPages[p].title, what, over, t.c_str());
+        n++;
+    };
+    for (int p = 0; p < kNumPages; p++) {
+        GRows rows;
+        kPages[p].build(rows);
+        const float valW = valueW(rows, sc, 1.f, W);
+        for (const GRow& r : rows) {
+            if (size_t k = wrapText(toGame(r.help), 0.92f, W - 70.f).size(); k > 3) cut(p, "help", r.help, k - 3.f);
+            if (r.kind == GRow::Info) continue;
+            const float lw = W - 84.f - (r.names.empty() ? 0.f : valW + 10.f);
+            if (float w = textW(toGame(r.label), sc); w > lw) cut(p, "name", r.label, w - lw);
+            for (const std::string& v : r.names)
+                if (float w = textW(toGame(v), sc); w > valW - 26.f) cut(p, "value", r.label + " = " + v, w - valW + 26.f);
+        }
+    }
+    fprintf(stderr, "fe10-menu: %d texts do not fit\n", n);
+}
 
 GRows buildRows(int& selected, void (*build)(GRows&)) {
     GRows rows;
@@ -989,13 +1027,13 @@ void drawAndHandle(bool drawUi, bool input = true) {
     float u = picH / 448.f;
     Layout L;
     L.u = u;
-    float wU = std::min(picW / u - 56.f, 520.f);
+    float wU = std::min(picW / u - 56.f, kPanelW);
     float hU = std::min(picH / u - 36.f, 420.f);
     L.x0 = (ds.x - wU * u) * 0.5f;
     L.x1 = L.x0 + wU * u;
     L.y0 = (ds.y - hU * u) * 0.5f;
     L.y1 = L.y0 + hU * u;
-    L.sc = u * 1.05f;                 /* menu text: system font a bit larger, like the map menu */
+    L.sc = u * kTextSc;                 /* menu text: system font a bit larger, like the map menu */
     L.rowH = gFont.lineH * L.sc + 6 * u;
     float titleY = L.y0 + 24 * u;
     L.rowTop = titleY + gFont.lineH * u * 1.35f + 10 * u;
@@ -1005,11 +1043,7 @@ void drawAndHandle(bool drawUi, bool input = true) {
     L.rowBot = L.helpY - 8 * u;
     float labelX = L.x0 + 50 * u, valR = L.x1 - 34 * u;
     /* value column: as wide as the longest value of the page (plus the arrows) */
-    float valW = 0;
-    for (const GRow& r : rows)
-        if (r.kind != GRow::Info && r.kind != GRow::Binding)
-            for (const std::string& n : r.names) valW = std::max(valW, textW(toGame(n), L.sc));
-    valW = std::clamp(valW + 48 * u, (L.x1 - L.x0) * 0.22f, (L.x1 - L.x0) * 0.45f);
+    float valW = valueW(rows, L.sc, u, L.x1 - L.x0);
     for (const GRow& r : rows)
         if (r.kind == GRow::Binding) valW = (L.x1 - L.x0) * 0.42f;
 
@@ -1036,7 +1070,7 @@ void drawAndHandle(bool drawUi, bool input = true) {
     float& scroll = gScroll[gPage];
     float selTop = ry[sel], selBot = ry[sel] + rh[sel];
     /* keep the notes right below the selection in view too */
-    for (int k = sel + 1; k < (int)rows.size() && rows[k].kind == GRow::Info && selBot - selTop < area * 0.5f; k++) selBot += rh[k];
+    for (int k = sel + 1; k < (int)rows.size() && !selectable(rows[k]) && selBot - selTop < area * 0.5f; k++) selBot += rh[k];
     if (sel == firstSel(rows)) selTop = 0;   /* show the notes above the first entry */
     if (selTop < scroll) scroll = selTop;
     if (selBot > scroll + area) scroll = selBot - area;
@@ -1089,6 +1123,8 @@ void drawAndHandle(bool drawUi, bool input = true) {
 
     /* ---- draw ---- */
     gDrawn = true;
+    static bool sCut = getenv("FE10_TRACE_MENU") != nullptr;
+    if (sCut) sCut = false, traceCut();
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     float fade = std::min(1.f, (gAnim + 1) / 8.f);
     dl->AddRectFilled(ImVec2(0, 0), ds, IM_COL32(0, 0, 0, (int)(110 * fade)));
@@ -1115,7 +1151,7 @@ void drawAndHandle(bool drawUi, bool input = true) {
         if (r.kind == GRow::Info) {
             float isc = u * 0.95f;
             for (size_t k = 0; k < lines[i].size(); k++)
-                text(dl, labelX, top + k * gFont.lineH * isc, isc, lines[i][k], r.warn ? kWarn : kGrey);
+                text(dl, labelX, top + k * gFont.lineH * isc, isc, lines[i][k], r.warn ? kWarn : on ? kWhite : kGrey);
             continue;
         }
         if (on) bar(dl, L.x0 + 30 * u, top, L.x1 - 16 * u, top + L.rowH, IM_COL32(255, 255, 255, 70));
@@ -1205,6 +1241,11 @@ void drawAndHandle(bool drawUi, bool input = true) {
 
 /* ------------------------------------------------------------------ row helpers */
 
+void fe10_gamemenu_bindings() { go(P_BINDINGS); }
+bool fe10_gamemenu_value_fits(const std::string& text) {
+    return textW(toGame(text), kTextSc) <= kPanelW * kValueMax - 26.f;
+}
+
 GRow grow_info(const std::string& t, bool warn) {
     GRow r;
     r.kind = GRow::Info;
@@ -1275,7 +1316,53 @@ PicBox picBox() {
     float picW = std::min(ds.x, ds.y * want), picH = picW / want;
     return {picH / 448.f, picW, picH, (ds.x - picW) * 0.5f, (ds.y - picH) * 0.5f};
 }
+/* pictures of list entries; without one the entry stays empty until fe10_gamemenu_picture_changed */
+std::map<std::string, Tex> gPictures;
+const Tex* popupPicture(const GPopup& p, const std::string& key) {
+    if (key.empty() || !p.load) return nullptr;
+    auto it = gPictures.find(key);
+    if (it == gPictures.end()) {
+        Tex t;
+        std::vector<uint8_t> png;
+        if (p.load(key, png))
+            if (SDL_Surface* s = SDL_LoadPNG_IO(SDL_IOFromConstMem(png.data(), png.size()), true)) {
+                t.w = s->w, t.h = s->h;
+                t.id = uploadSurface(s);
+            }
+        it = gPictures.emplace(key, t).first;
+    }
+    return it->second ? &it->second : nullptr;
+}
 } // namespace
+
+void fe10_gamemenu_picture_changed(const std::string& key) { gPictures.erase(key); }
+
+std::vector<uint8_t> fe10_small_png(const uint8_t* rgba, unsigned sw, unsigned sh, unsigned w, unsigned h) {
+    std::vector<uint8_t> out;
+    if (!sw || !sh) return out;
+    const float k = std::min(1.f, std::min((float)w / sw, (float)h / sh));
+    w = std::max(1u, (unsigned)(sw * k + 0.5f)), h = std::max(1u, (unsigned)(sh * k + 0.5f));
+    std::vector<uint8_t> px((size_t)w * h * 3);
+    for (unsigned y = 0; y < h; y++)
+        for (unsigned x = 0; x < w; x++) {
+            const unsigned x0 = x * sw / w, x1 = std::max(x0 + 1, (x + 1) * sw / w), y0 = y * sh / h, y1 = std::max(y0 + 1, (y + 1) * sh / h);
+            uint64_t sum[3] = {};
+            for (unsigned yy = y0; yy < y1; yy++)
+                for (unsigned xx = x0; xx < x1; xx++)
+                    for (int c = 0; c < 3; c++) sum[c] += rgba[((size_t)yy * sw + xx) * 4 + c];
+            for (int c = 0; c < 3; c++) px[((size_t)y * w + x) * 3 + c] = (uint8_t)(sum[c] / ((uint64_t)(x1 - x0) * (y1 - y0)));
+        }
+    SDL_Surface* s = SDL_CreateSurfaceFrom((int)w, (int)h, SDL_PIXELFORMAT_RGB24, px.data(), (int)w * 3);
+    SDL_IOStream* io = SDL_IOFromDynamicMem();
+    if (s && io && SDL_SavePNG_IO(s, io, false)) {
+        const Sint64 n = SDL_TellIO(io);
+        const void* d = SDL_GetPointerProperty(SDL_GetIOProperties(io), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr);
+        if (d && n > 0) out.assign((const uint8_t*)d, (const uint8_t*)d + n);
+    }
+    if (io) SDL_CloseIO(io);
+    if (s) SDL_DestroySurface(s);
+    return out;
+}
 
 GPopupResult fe10_gamemenu_popup(const GPopup& p) {
     GPopupResult res;
@@ -1287,13 +1374,28 @@ GPopupResult fe10_gamemenu_popup(const GPopup& p) {
     const ImU32 kWhite = IM_COL32(255, 255, 255, 255), kGrey = IM_COL32(150, 146, 138, 255),
                 kGold = IM_COL32(246, 226, 160, 255), kWarn = IM_COL32(255, 196, 110, 255), kDim = IM_COL32(200, 196, 188, 255);
     float sc = u * 1.0f;
-    float rowH = gFont.lineH * sc + 6 * u;
+    bool tall = false;
+    for (const GPopupItem& it : p.items) tall |= !it.sub.empty();
+    const float shotW = 80 * u, shotH = 45 * u, subSc = sc * 0.85f, textX = tall ? shotW + 12 * u : 0;
+    float rowH = tall ? shotH + 5 * u : gFont.lineH * sc + 6 * u;
     float noteSc = u * 0.9f, noteH = gFont.lineH * noteSc + 2 * u;
     int n = (int)p.items.size();
     int vis = std::max(1, std::min(p.rows, n));
-    float wU = (float)std::min<float>(p.width, pb.w / u - 40.f);
+    float wU = (float)p.width;
+    if (p.fit)
+        for (const GPopupItem& it : p.items)
+            wU = std::max(wU, (std::max(textW(toGame(it.label), sc), textW(toGame(it.sub), subSc)) + textX) / u + 84);
+    const std::string title = toGame(p.title);
+    float titleSc = u * 1.25f;
+    if (p.fit) wU = std::min(std::max(wU, textW(title, titleSc) / u + 76), 600.f);
+    wU = std::min(wU, pb.w / u - 40.f);
+    if (const float tw = textW(title, titleSc), room = (wU - 60) * u; tw > room) titleSc *= room / tw;
+    std::vector<std::string> help = p.help.empty() ? std::vector<std::string>{} : wrapText(toGame(p.help), noteSc, (wU - 70) * u);
+    if (help.size() > 3) help.resize(3);
+    const Tex* big = popupPicture(p, p.big);
+    const float bigW = 208 * u, bigH = big ? 117 * u : 0, bigGap = big ? bigH + 8 * u : 0;
     float titleH = gFont.lineH * u * 1.25f + 14 * u;
-    float hU = 24 + titleH / u + vis * rowH / u + 8 + p.notes.size() * noteH / u + 6 + 22 + 30;
+    float hU = 24 + titleH / u + (bigGap + vis * rowH) / u + 8 + (p.notes.size() + help.size()) * noteH / u + 6 + 22 + 30;
     hU = std::min(hU, pb.h / u - 30.f);
     float x0 = pb.ox + (pb.w - wU * u) * 0.5f, y0 = pb.oy + (pb.h - hU * u) * 0.5f;
     float x1 = x0 + wU * u, y1 = y0 + hU * u;
@@ -1303,13 +1405,17 @@ GPopupResult fe10_gamemenu_popup(const GPopup& p) {
     dl->AddRectFilled(ImVec2(0, 0), ds, IM_COL32(0, 0, 0, (int)(70 * fade)));
     frame(dl, x0, y0, x1, y1, u);
     float titleY = y0 + 22 * u;
-    {
-        std::string t = toGame(p.title);
-        float tsc = u * 1.25f;
-        text(dl, (x0 + x1) * 0.5f - textW(t, tsc) * 0.5f, titleY, tsc, t, kGold);
-    }
+    text(dl, (x0 + x1) * 0.5f - textW(title, titleSc) * 0.5f, titleY, titleSc, title, kGold);
     float rowTop = titleY + titleH - 8 * u;
     dl->AddLine(ImVec2(x0 + 30 * u, rowTop - 4 * u), ImVec2(x1 - 30 * u, rowTop - 4 * u), IM_COL32(200, 190, 170, 90), std::max(1.f, u * 0.8f));
+    auto shot = [&](const Tex* t, float px, float py, float w, float h) {
+        dl->AddRectFilled(ImVec2(px - u, py - u), ImVec2(px + w + u, py + h + u), IM_COL32(200, 190, 170, 90));
+        dl->AddRectFilled(ImVec2(px, py), ImVec2(px + w, py + h), IM_COL32(12, 8, 14, 255));
+        if (!t) return;
+        const float k = std::min(w / t->w, h / t->h), tw = t->w * k, th = t->h * k;
+        img(dl, *t, px + (w - tw) * 0.5f, py + (h - th) * 0.5f, px + (w + tw) * 0.5f, py + (h + th) * 0.5f, 0, 0, (float)t->w, (float)t->h);
+    };
+    if (big) shot(big, (x0 + x1 - bigW) * 0.5f, rowTop + u, bigW, bigH), rowTop += bigGap;
     int first = std::clamp(p.sel - vis / 2, 0, std::max(0, n - vis));
     float labelX = x0 + 46 * u, tagR = x1 - 34 * u;
     ImVec2 mp = io.MousePos;
@@ -1325,7 +1431,14 @@ GPopupResult fe10_gamemenu_popup(const GPopup& p) {
         float ty = top + (rowH - gFont.lineH * sc) * 0.5f;
         std::string tag = toGame(it.tag);
         float tw = tag.empty() ? 0.f : textW(tag, sc * 0.9f) + 10 * u;
-        text(dl, labelX, ty, sc, ellipsize(toGame(it.label), sc, tagR - labelX - tw), it.dim ? kGrey : kWhite);
+        float lx = labelX;
+        if (!it.sub.empty()) {
+            shot(popupPicture(p, it.picture), labelX, top + (rowH - shotH) * 0.5f, shotW, shotH);
+            lx += textX;
+            ty = top + (rowH - gFont.lineH * (sc + subSc) - 2 * u) * 0.5f;
+            text(dl, lx, ty + gFont.lineH * sc + 2 * u, subSc, ellipsize(toGame(it.sub), subSc, tagR - lx), on ? kDim : kGrey);
+        }
+        text(dl, lx, ty, sc, ellipsize(toGame(it.label), sc, tagR - lx - tw), it.dim ? kGrey : kWhite);
         if (!tag.empty()) text(dl, tagR - textW(tag, sc * 0.9f), ty + 1 * u, sc * 0.9f, tag, on ? kGold : kDim);
         if (on && gArt.hand) {
             float hs = 40 * u, bob = std::sin(p.anim * 0.16f) * 2.5f * u;
@@ -1343,11 +1456,12 @@ GPopupResult fe10_gamemenu_popup(const GPopup& p) {
         dl->AddTriangleFilled(ImVec2(cx, y + 5 * u), ImVec2(cx - 6 * u, y - 1 * u), ImVec2(cx + 6 * u, y - 1 * u), kGold);
     }
     float ny = rowTop + vis * rowH + 8 * u;
-    if (!p.notes.empty()) dl->AddLine(ImVec2(x0 + 30 * u, ny - 3 * u), ImVec2(x1 - 30 * u, ny - 3 * u), IM_COL32(200, 190, 170, 90), std::max(1.f, u * 0.8f));
+    if (!p.notes.empty() || !help.empty()) dl->AddLine(ImVec2(x0 + 30 * u, ny - 3 * u), ImVec2(x1 - 30 * u, ny - 3 * u), IM_COL32(200, 190, 170, 90), std::max(1.f, u * 0.8f));
     for (size_t k = 0; k < p.notes.size(); k++) {
         std::string g = ellipsize(toGame(p.notes[k]), noteSc, x1 - x0 - 70 * u);
         text(dl, labelX - 6 * u, ny + k * noteH, noteSc, g, (int)k == p.warnNote ? kWarn : kDim);
     }
+    for (size_t k = 0; k < help.size(); k++) text(dl, labelX - 6 * u, ny + (p.notes.size() + k) * noteH, noteSc, help[k], kDim);
     {   /* button hints */
         std::vector<Hint> hs;
         for (auto& h : p.hints) hs.push_back({std::clamp(h.glyph, 0, 3), toGame(h.text)});
@@ -1364,6 +1478,7 @@ void fe10_gamemenu_message(const std::string& text_, int frames, bool warn) {
     float sc = u * 0.95f;
     std::string g = toGame(text_);
     float tw = textW(g, sc);
+    if (const float room = pb.w - 101 * u; tw > room) sc *= std::max(0.7f, room / tw * 0.99f), tw = textW(g, sc);   /* smaller before it is cut */
     float wU = std::min(tw / u + 90.f, pb.w / u - 30.f), hU = 22 + 24 + gFont.lineH * 0.95f + 14;
     float x0 = pb.ox + (pb.w - wU * u) * 0.5f, y0 = pb.oy + 40 * u;
     float a = std::min(1.f, std::min((frames + 1) / 6.f, 1.f));
@@ -1463,6 +1578,13 @@ void fe10_gamemenu_frame(int drawUi) {
         gRmlSaveRowsChanged = false;
     }
 #endif
+    if (!open && drawUi && fe10_filemenu_active()) {   /* file menu: there is a newer version of the game */
+        static std::string note;
+        static int calls, shown;
+        if (calls++ % 60 == 0) note = fe10_update_note();
+        if (note.empty()) shown = 0;
+        else if (shown < 300) fe10_gamemenu_message(note, shown++);   /* 5 s: it covers an entry */
+    }
     if (!open || gClassic) return;
     if (fe10_modbuild_open()) return;   /* its window covers the menu and has the input */
 #ifdef FE10_PRELAUNCH

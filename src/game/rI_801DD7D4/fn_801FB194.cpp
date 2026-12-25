@@ -443,7 +443,11 @@ public:
     virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual u32 v30();
 };
 #endif
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline Pt wpos(WV* a) { u32 r = a->v30(); Pt p0; p0.x = (s16)r; p0.y = (s16)(r >> 16); return p0; }
+#else
 static inline Pt wpos(WV* a) { u32 r = a->v30(); Pt p0; p0.x = r >> 16; p0.y = r; return p0; }
+#endif
 void fn_801E6B64(const char*, void*, f32, f32);
 typedef struct K24 { u8 pad[0x24]; u8 x24; } K24;
 static inline void setHelp(void* o, const char* const& s) {

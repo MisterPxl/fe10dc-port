@@ -24,7 +24,7 @@
 
    Switches (settings.ini, see settings.cpp):
      [textures] portraits / illustrations / fonts / other / icons = hd | original   (default hd)
-     [textures] hd_folder = <folder>   "Load HD Textures" (Textures page): a texture pack used where
+     [textures] hd_folder = <folder>   "Set Mod Folder" (Mods page): a texture pack used where
                                        it is (Dolphin layout, any subfolders, or a mod-style
                                        textures/ folder), as mod "hd-folder"; nothing is copied
      [mods] <mod folder name> = on | off                             (default on)
@@ -39,8 +39,10 @@
 #include "fe10/mods.h"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/setup.h"
+#include "fe10/update.h"
 #include "fe10/input.h"
 #include "fe10/rewind.h"
+#include "fe10/checkpoints.h"
 #include "fe10/gamemenu.h"
 #include "fe10/shader_progress.hpp"
 
@@ -90,8 +92,8 @@ std::string fe10_input_bind_text(int action, int col);   /* input.cpp */
 namespace {
 namespace mods = fe10::mods;
 constexpr auto& kCats = mods::categories;
-constexpr const char* kCatNames[] = {"Portraits", "Illustrations", "Fonts", "Other (map, menus, 3D)",
-                                     "Icons (items, weapons, skills)", "Text labels (Time, Turn, HP ...)"};
+constexpr const char* kCatNames[] = {"Portraits", "Illustrations", "Fonts", "Maps, menus, 3D",
+                                     "Item and skill icons", "Text labels"};
 constexpr int kNumCats = mods::categoryCount;
 constexpr const char* kButtonIcons = "button-icons"; /* tools/mods/button_icons */
 constexpr const char* kSharpFont = "sharp-font";     /* tools/mods/font_build.py */
@@ -104,7 +106,7 @@ bool isDir(const std::string& path) {
 }
 
 struct Mod : mods::Manifest {
-    std::string root; /* folder outside the mods folder ("Load HD Textures"); "" = <mods>/<id> */
+    std::string root; /* folder outside the mods folder ("Set Mod Folder"); "" = <mods>/<id> */
     mods::TextureLayout layout;
     int effectivePriority = 0;
     std::vector<std::string> loadedDirs[kNumCats];
@@ -117,7 +119,7 @@ struct Mod : mods::Manifest {
 
 std::vector<Mod> gMods;
 std::string gModsDir;
-std::string gPackStatus;   /* last "Load HD Textures" result */
+std::string gPackStatus;   /* why the chosen texture folder is not used */
 std::string gInstallStatus; /* last "Add texture pack..." result (texpack.cpp) */
 std::string gGenStatus;    /* battle model generator (modtools.cpp) */
 int gGenState;             /* 0 idle, 1 running */
@@ -135,7 +137,7 @@ void rescanMods() {
 void fill(Mod& m, std::string variant) {
     m.variant = std::move(variant);
     std::error_code ec;
-    if (!m.root.empty()) {   /* a pack folder from "Load HD Textures", used where it is */
+    if (!m.root.empty()) {   /* a pack folder from "Set Mod Folder", used where it is */
         m.layout = mods::pack_layout(m.root);
         m.hasFiles = m.hasVideos = false;
         return;
@@ -176,7 +178,7 @@ void scan() {
         }
     }
 }
-/* a mod that only brings textures (an HD pack): listed on the Textures page, not under Mods */
+/* a mod that only brings textures (an HD pack) */
 bool isTexPack(const Mod& m) {
     if (m.hasFiles || m.ignoreCategories || m.id == kButtonIcons || m.id == kSharpFont || m.id == kBattleModels) return false;
     return !m.layout.extra.empty() ||
@@ -189,6 +191,7 @@ const Mod* findMod(const char* id) {
 }
 std::string modLabel(const Mod& m) {
     if (m.id == "hd-textures") return "HD Textures (Upscale)";   /* the pack's mod.ini name is German */
+    if (m.id == kHdFolder) return "HD Textures (mod folder)";     /* any folder name: the path is in the help */
     return m.name;
 }
 /* any tex1_*.png / .dds within a few folder levels (a check before a folder is used as a pack) */
@@ -228,15 +231,15 @@ std::string dangerButton() {
 void loadHdFolder(const std::string& path) {
     if (path.empty()) return;   /* cancelled */
     if (!hasTextures(path)) {
-        gPackStatus = "No HD textures (tex1_*.png / .dds) in " + path + ".";
+        gPackStatus = "No HD textures found in the mod folder.";
         return;
     }
     fe10_setting_set("textures.hd_folder", path.c_str());
     fe10_setting_set((std::string("mods.") + kHdFolder).c_str(), "on");
     fe10_settings_save();
     rescanMods();
-    gPackStatus = "HD textures loaded from " + path + ".";
-    fprintf(stderr, "fe10: %s\n", gPackStatus.c_str());
+    gPackStatus.clear();
+    fprintf(stderr, "fe10: HD textures loaded from %s\n", path.c_str());
 }
 
 bool catOn(int c) { return mods::category_hd(c); }
@@ -246,7 +249,7 @@ void apply() {
     const auto order = mods::read_order();
     std::vector<mods::Manifest> ranked(gMods.begin(), gMods.end());
     mods::order_by_priority(ranked, order, false);
-    /* the "Load HD Textures" folder is not in the player's order: above the packs, below the button icons */
+    /* the "Set Mod Folder" folder is not in the player's order: above the packs, below the button icons */
     const auto hd = std::find_if(ranked.begin(), ranked.end(), [](const auto& entry) { return entry.id == kHdFolder; });
     if (hd != ranked.end()) {
         mods::Manifest entry = std::move(*hd);
@@ -293,7 +296,7 @@ void flipAll() {
 
 /* one settings key as a row of radio buttons (value strings vals[], first = default) */
 bool radioRow(const char* label, const char* key, const char* const* vals, const char* const* names, int n,
-              const char* const* tips = nullptr, float col = 190.f) {
+              const char* const* tips = nullptr, float col = 215.f) {
     std::string cur = fe10_setting(key, vals[0]);
     bool changed = false;
     ImGui::PushID(key);
@@ -334,19 +337,15 @@ void tempoMenu(bool& changed) {
     static const char* kE4V[] = {"1", "2", "3", "5"};
     static const char* kE4N[] = {"1x", "2x", "3x", "5x"};
     changed |= radioRow("Enemy phase", "speed.enemy", kE4V, kE4N, 4);
-    bool eb = fe10_setting_bool("speed.enemy_button", 0) != 0;
-    if (ImGui::Checkbox("A button changes the enemy phase speed", &eb)) {
-        fe10_setting_set("speed.enemy_button", eb ? "on" : "off");
-        changed = true;
-    }
     changed |= radioRow("EXP and level-up animation", "speed.windows", kF3V, kF3N, 3);
-    ImGui::TextDisabled("Dialogue always runs at normal speed; the turbo key overrides all of these.");
 }
 void dangerMenu(bool& changed) {
     std::string tip = "Shows every tile any enemy can attack on its next turn (like marking single enemies in the "
                       "game, but for all of them). In game: press " + dangerButton() + " on the map.";
     changed |= onOff("Danger zone", "map.danger_zone", tip.c_str());
+    ImGui::PushTextWrapPos();
     ImGui::TextDisabled("In game: %s on the map switches it on or off.", dangerButton().c_str());
+    ImGui::PopTextWrapPos();
     static const char* kDcV[] = {"original", "yellow", "green", "pink", "white"};
     static const char* kDcN[] = {"Orange (game)", "Yellow", "Green", "Pink", "White"};
     changed |= radioRow("Danger zone colour", "map.danger_color", kDcV, kDcN, 5);
@@ -361,6 +360,16 @@ void mapMenu(bool& changed) {
     changed |= onOff("Always find treasure", "map.treasure_sure",
                      "A unit that waits on a tile with buried treasure always finds it. In the original game "
                      "the search is a random roll and can fail.");
+}
+void unitMenu(bool& changed) {
+    /* key stays in [map] (settings.ini written by older versions keep working) */
+    changed |= onOff("Battle models on map", "map.battle_models_on_map",
+                     "Draws units on the map with their detailed battle scene models instead of the small "
+                     "map models, with the map animations carried over (needs the Battle Models: Map "
+                     "Animations mod). Takes effect after a restart.", 1);
+    changed |= onOff("Portraits in base menus", "ui.prep_portraits",
+                     "Base Items and Skills screens: the unit panel shows the unit's portrait instead of "
+                     "the small turning map model.", 1);
 }
 void textMenu(bool& changed) {
     static const char* kAnV[] = {"game", "map", "off"};
@@ -380,7 +389,6 @@ void textMenu(bool& changed) {
                      "Conversations whose text was already shown in full skip themselves "
                      "(like pressing the skip button). New conversations play normally.");
     ImGui::TextDisabled("Cutscenes: skip with Wii + as in the original (default key P, pad Start).");
-    dangerMenu(changed);
 }
 
 /* ---- graphics (settings.ini [graphics]) ----
@@ -510,21 +518,15 @@ void graphicsMenu(bool& changed) {
     }
     changed |= onOff("Shader progress bar", "graphics.shader_progress",
                      "Shows a small bar while shaders compile.", 1);
-    /* key stays in [map] (settings.ini written by older versions keep working) */
-    changed |= onOff("Battle models on the map", "map.battle_models_on_map",
-                     "Draws units on the map with their detailed battle scene models instead of the small "
-                     "map models, with the map animations carried over (needs the Battle Models: Map "
-                     "Animations mod).", 1);
-    ImGui::TextDisabled("Battle models take effect after a restart.");
 }
 
-extern "C" int fe10_enemy_speed_badge(char* buf, int n);   /* gameplay.cpp */
+extern "C" int fe10_danger_badge(char* buf, int n);   /* gameplay.cpp */
 /* top right: turbo as a fast-forward symbol (two triangles, drawn as vectors so it stays sharp
-   at any window size), without text; else the enemy phase speed badge (text) */
+   at any window size), without text; else the danger zone badge (text) */
 void turboBadge() {
     char b[32] = "";
     bool turbo = fe10_input_turbo() != 0;
-    if (!turbo && !fe10_enemy_speed_badge(b, sizeof b)) return;
+    if (!turbo && !fe10_danger_badge(b, sizeof b)) return;
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     ImGuiIO& io = ImGui::GetIO();
     float fs = io.DisplaySize.y * 0.03f;
@@ -630,19 +632,6 @@ void menu() {
         const bool disabled = fe10_session_mods_disabled();
         if (disabled) ImGui::TextDisabled("Mods are disabled for this recovery session.");
         if (!disabled && header("Textures")) {
-            if (ImGui::Button(fe10_pick_folder_busy() ? "Load HD Textures (choosing ...)" : "Load HD Textures...") && !fe10_pick_folder_busy())
-                fe10_pick_folder_async("Choose the folder with the HD textures (tex1_*.png / .dds files, Dolphin texture pack format):");
-            if (const char* f = fe10_setting("textures.hd_folder", ""); f && *f) {
-                ImGui::SameLine();
-                ImGui::TextDisabled("%s", f);
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Remove")) {
-                    fe10_setting_set("textures.hd_folder", "");
-                    rescanMods();
-                    changed = true;
-                }
-            }
-            if (!gPackStatus.empty()) ImGui::TextDisabled("%s", gPackStatus.c_str());
             for (int c = 0; c < kNumCats; c++) {
                 int v = catOn(c) ? 1 : 0;
                 ImGui::TextUnformatted(kCatNames[c]);
@@ -682,10 +671,13 @@ void menu() {
             }
         }
         if (!disabled && header("Mods")) {
+            mapMenu(changed);
+            unitMenu(changed);
+            ImGui::Separator();
             if (gMods.empty()) ImGui::TextDisabled("No mods in %s", gModsDir.c_str());
             for (Mod& m : gMods) {
                 bool on = modOn(m);
-                if (ImGui::Checkbox(m.name.c_str(), &on)) {
+                if (ImGui::Checkbox(modLabel(m).c_str(), &on)) {
                     fe10_setting_set(("mods." + m.id).c_str(), on ? "on" : "off");
                     changed = true;
                 }
@@ -722,9 +714,11 @@ void menu() {
                 if (!gGenStatus.empty()) ImGui::TextDisabled("%s", gGenStatus.c_str());
                 else if (!can && gGenState != 1) ImGui::TextDisabled("%s", why);
             }
+            if (std::string l = fe10_modbuild_rebuild(nullptr); !l.empty() && ImGui::Button((l + "...").c_str())) fe10_modbuild_show(FE10_WIN_REBUILD);
             if (ImGui::Button("Set Mod Folder...")) fe10_modbuild_show(FE10_WIN_FOLDER);
             ImGui::SameLine();
             if (ImGui::Button(fe10_modbuild_have_pack() ? "Regenerate HD Pack..." : "Generate HD Pack...")) fe10_modbuild_show(FE10_WIN_PACK);
+            if (!gPackStatus.empty()) ImGui::TextDisabled("%s", gPackStatus.c_str());
             if (ImGui::Button("Rescan mods folder")) {
                 rescanMods();
                 changed = true;
@@ -735,19 +729,28 @@ void menu() {
             ImGui::SameLine();
             if (ImGui::Button("Open mods folder")) fe10_texpack_open_mods_dir();
             if (!gInstallStatus.empty()) ImGui::TextDisabled("%s", gInstallStatus.c_str());
+            ImGui::Separator();
+            dangerMenu(changed);
         }
         if (header("Speed")) {
             fe10_input_speed_menu();
             ImGui::Separator();
             tempoMenu(changed);
+            textMenu(changed);
         }
-        if (header("Text and battles")) textMenu(changed);
-        if (header("Map")) mapMenu(changed);
         {   /* FE10_MENU=rewind: scroll to this section once (screenshots) */
             static int sScroll = getenv("FE10_MENU") && strcmp(getenv("FE10_MENU"), "rewind") == 0 ? 3 : 0;
             if (sScroll > 0 && --sScroll == 0) ImGui::SetScrollHereY(0.05f);
         }
-        if (header("Rewind")) fe10_rewind_menu();
+        if (header("Rewind and Checkpoints")) {
+            fe10_rewind_menu();
+            ImGui::Separator();
+            fe10_checkpoint_menu();
+        }
+        /* FE10_MENU=2: start with the input page open (screenshots) */
+        static bool sOpenInput = getenv("FE10_MENU") && atoi(getenv("FE10_MENU")) == 2;
+        if (sOpenInput) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
+        if (header("Controls", false)) fe10_input_menu();
         if (header("Game rules", false)) {
             static const char* kLvVals[] = {"original", "fixed", "max"};
             static const char* kLvNames[] = {"Random", "Average", "Maximum"};
@@ -765,14 +768,13 @@ void menu() {
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", kLvTips[i]);
             }
             ImGui::TextDisabled("Stat caps and the bonus EXP rules still apply");
-            changed |= onOff("Unlock Hard on new game", "rules.unlock_hard",
+            changed |= onOff("Unlock Hard mode", "rules.unlock_hard",
                              "Hard can be chosen when starting a new game. In the original it is locked "
                              "until the game was cleared on Normal. Save files are not changed.", 1);
         }
-        /* FE10_MENU=2: start with the input page open (screenshots) */
-        static bool sOpenInput = getenv("FE10_MENU") && atoi(getenv("FE10_MENU")) == 2;
-        if (sOpenInput) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
-        if (header("Controls", false)) fe10_input_menu();
+#if !defined(FE10_IOS)
+        if (header("Updates", false)) fe10_update_menu();
+#endif
         if (header("Touch", false)) fe10_touch_menu();
 #if !defined(FE10_IOS)
         if (header("Saves", false)) fe10_saves_menu();
@@ -812,6 +814,7 @@ void fe10_mods_event(const void* ev) {
     (void)ev;   /* hotkeys (menu F1, texture flip F2) are input actions now (input.cpp) */
 }
 void fe10_mods_flip_textures(void) { gFlip = true; }
+int fe10_mods_msaa(void) { return gStartMsaa; }
 void fe10_mods_gfx_config(void* c) {
     AuroraConfig* cfg = (AuroraConfig*)c;
     gStartMsaa = fe10_setting_int("graphics.msaa", 1) >= 4 ? 4 : 1;
@@ -876,7 +879,7 @@ void fe10_mods_frame(void) {
             std::string kv(c + 1, e);
             size_t q = kv.find('=');
             if (q != std::string::npos && kv.substr(0, q) == "textures.hd_folder") {
-                loadHdFolder(kv.substr(q + 1));   /* like a folder picked in "Load HD Textures" */
+                loadHdFolder(kv.substr(q + 1));   /* like a folder picked in "Set Mod Folder" */
             } else if (q != std::string::npos) {
                 fe10_setting_set(kv.substr(0, q).c_str(), kv.substr(q + 1).c_str());
                 fprintf(stderr, "fe10: frame %d set %s\n", frame, kv.c_str());
@@ -894,9 +897,8 @@ void fe10_mods_frame(void) {
             fprintf(stderr, "fe10: texture pack: %s\n", st);
         }
     }
-    {   /* "Load HD Textures" dialog result; battle model generator (modtools.cpp) */
+    {   /* battle model generator (modtools.cpp) */
         char b[1024];
-        if (!fe10_modbuild_choosing() && fe10_pick_folder_poll(b, sizeof b)) loadHdFolder(b);
         if (gGenState == 1 && frame % 15 == 0) {
             int g = fe10_bmgen_poll(b, sizeof b);
             gGenStatus = b;
@@ -904,8 +906,10 @@ void fe10_mods_frame(void) {
             if (g == 2) rescanMods();
         }
     }
+    fe10_update_frame();   /* update.cpp: confirms a new version, installs a downloaded one */
     fe10_input_frame();
     gSceneFactor = fe10_gameplay_frame();
+    if (fe10_leave_skipping()) gSceneFactor = 8.f;   /* a checkpoint waits in black for the end of a battle */
     fe10_input_set_scene_speed(gSceneFactor);
     fe10_rewind_ui_frame(ui);
     fe10_saves_frame();
@@ -958,6 +962,8 @@ std::string fe10_mods_find_texture(const std::string& key, int cat) {
 
 extern "C" void fe10_mods_settings_changed(void) { gDirty = true; }
 extern "C" int fe10_present_aspect(void) { return presentAspect(); }
+/* graphics.black_borders: black instead of the ornamental side panels of the game's 4:3 scenes (rK fn_800D363C) */
+extern "C" int fe10_black_side_borders(void) { return fe10_setting_bool("graphics.black_borders", 0); }
 
 void fe10_rows_graphics(GRows& r) {
     r.push_back(grow_choice("Internal resolution", "graphics.resolution", {kResVals, kResVals + kNumRes},
@@ -969,6 +975,9 @@ void fe10_rows_graphics(GRows& r) {
     r.back().cur = fe10_aspect_setting() == FE10_ASPECT_16_9 ? 2 : fe10_aspect_setting() == FE10_ASPECT_4_3 ? 1 : 0;
     if ((fe10_aspect_setting() == FE10_ASPECT_16_9) != (fe10_aspect_boot() == FE10_ASPECT_16_9))
         r.push_back(grow_info("Switching 16:9 on/off takes effect after a restart.", true));
+    r.push_back(grow_toggle("Black side borders", "graphics.black_borders",
+                            "Conversations and other 4:3 scenes: black at the left and right instead of the "
+                            "ornamental panels (looks better on OLED screens). Only with 16:9."));
     r.push_back(grow_choice("Anti-aliasing", "graphics.msaa", {"1", "4"}, {"Off", "4x MSAA"},
                             "Smooths jagged edges of the 3D models (restart needed)."));
     r.push_back(grow_choice("Texture filter", "graphics.anisotropy", {"1", "4", "16"}, {"Bilinear", "4x aniso.", "16x aniso."},
@@ -979,12 +988,6 @@ void fe10_rows_graphics(GRows& r) {
     r.push_back(grow_toggle("VSync", "graphics.vsync", "Prevents tearing. Turbo turns it off while it is active."));
     r.push_back(grow_toggle("Shader progress bar", "graphics.shader_progress",
                             "Shows a small bar while shaders compile. The game does not wait for them.", 1));
-    /* key stays in [map] (older settings.ini files keep working) */
-    r.push_back(grow_toggle("Battle models on the map", "map.battle_models_on_map",
-                            "Draws units with their detailed battle models instead of the small map models (restart needed).", 1));
-    r.push_back(grow_toggle("Portraits in base panels", "ui.prep_portraits",
-                            "Base Items and Skills screens: the unit panel shows the unit's portrait instead of "
-                            "the small turning map model.", 1));
 }
 
 /* "Generate / Regenerate Battle Models" (modtools.cpp runs tools/mods/build_battle_models.py) */
@@ -1059,48 +1062,9 @@ void fe10_rows_textures(GRows& r) {
     }
     r.push_back(grow_action("Compare Original / HD", [] { gFlip = true; },
                             "Switches every category between Original and HD at once (key F2)."));
-    /* HD texture packs: a folder chosen here, and the packs in the mods folder */
-    r.push_back(grow_action(fe10_pick_folder_busy() ? "Load HD Textures (choosing a folder ...)" : "Load HD Textures",
-                            [] {
-                                fe10_pick_folder_async("Choose the folder with the HD textures (tex1_*.png / .dds files, "
-                                                       "Dolphin texture pack format):");
-                                fe10_menu_sound("SFX_SYS_SELECT1");
-                            },
-                            "Choose the folder with your HD textures (a Dolphin texture pack: tex1_*.png / .dds "
-                            "files). The folder is used where it is, nothing is copied."));
-    r.push_back(grow_action("Add texture pack...", [] {
-        if (!fe10_texpack_busy()) fe10_texpack_pick_async();
-        fe10_menu_sound("SFX_SYS_SELECT1");
-    }, "Copies an HD texture pack (a folder or .zip with tex1_*.png/.dds files in Dolphin's format) into the "
-       "mods folder and turns it on."));
-    if (!gInstallStatus.empty()) r.push_back(grow_info(gInstallStatus));
-    std::string folder = fe10_setting("textures.hd_folder", "");
-    for (Mod& m : gMods) {
-        if (!isTexPack(m)) continue;
-        GRow row;
-        row.kind = GRow::Toggle;
-        row.label = "   " + modLabel(m);
-        row.names = {"Off", "On"};
-        row.cur = modOn(m) ? 1 : 0;
-        std::string id = m.id;
-        row.set = [id](int v) {
-            fe10_setting_set(("mods." + id).c_str(), v ? "on" : "off");
-            fe10_settings_save();
-            gDirty = true;
-        };
-        row.help = m.id == kHdFolder ? "HD textures from " + folder + "."
-                   : m.description.empty() ? "HD texture pack in the mods folder (\"" + m.id + "\")." : m.description;
-        r.push_back(row);
-    }
-    if (!folder.empty())
-        r.push_back(grow_action("   Remove HD textures folder", [] {
-            fe10_setting_set("textures.hd_folder", "");
-            fe10_settings_save();
-            rescanMods();
-            gPackStatus.clear();
-            fe10_menu_sound("SFX_SYS_SELECT1");
-        }, "Stops using " + folder + " (the folder itself is not touched)."));
-    if (!gPackStatus.empty()) r.push_back(grow_info(gPackStatus, gPackStatus.compare(0, 3, "No ") == 0));
+    bool pack = false;   /* switched on the Mods page */
+    for (const Mod& m : gMods) pack |= isTexPack(m) && modOn(m);
+    if (!pack) r.push_back(grow_info("No HD texture pack is on (page Mods)."));
     for (int c = 0; c < kNumCats; c++) {
         GRow row = grow_choice(kCatNames[c], (std::string("textures.") + kCats[c]).c_str(), {"original", "hd"},
                                {"Original", "HD"}, "");
@@ -1108,8 +1072,8 @@ void fe10_rows_textures(GRows& r) {
         row.help = c == 2   ? "Sharp font sheets (from the HD pack or a font mod)."
                    : c == 3 ? "Maps, menus, windows, 3D models and effects."
                    : c == 4 ? "Item, weapon, skill and affinity icons: smoothly redrawn (HD) or the original pixel icons."
-                   : c == 5 ? "Words drawn as pictures (Time, Clear, Turn, Hit/Dmg/Crt, HP, status tabs, map help): "
-                              "re-set with a matching font (HD) or the original small pixel lettering."
+                   : c == 5 ? "Words drawn as pictures (Time, Turn, HP, Hit/Dmg/Crt, status tabs): a matching font "
+                              "(HD) or the original pixel lettering."
                             : "Upscaled artwork from the HD pack.";
         r.push_back(row);
     }
@@ -1135,11 +1099,35 @@ static void rowBluray(GRows& r) {
     const int st = fe10_modbuild_state();
     const bool busy = st == FE10_BUILD_RUNNING || st == FE10_BUILD_MOVIES;
     if (!busy && fe10_modbuild_movies() == 10) return;
-    r.push_back(grow_action(busy ? "Import HD Movies (working ...)" : "Import HD Movies from Blu-ray", [] {
+    r.push_back(grow_action(busy ? "Import HD Movies (working)" : "Import HD Movies from Blu-ray", [] {
         fe10_modbuild_show(FE10_WIN_MOVIES);
         fe10_menu_sound("SFX_SYS_SELECT1");
     }, busy ? "Shows how far it is. Each movie is used as soon as it is done."
             : "Converts the movies of your own Blu-ray \"Fire Emblem HD Movie Collection\" for the game."));
+}
+
+/* the port's own switches: first rows of the Mods page (the danger zone is at its end) */
+static void rowsPort(GRows& r) {
+    r.push_back(grow_toggle("Hidden items", "map.hidden_items",
+                            "Marks tiles with buried treasure with a soft golden glow. Spoiler: shows every hidden item."));
+    r.push_back(grow_toggle("Always find treasure", "map.treasure_sure",
+                            "A unit that waits on buried treasure always finds it (normally a random roll)."));
+    r.push_back(grow_toggle("Portraits in base menus", "ui.prep_portraits",
+                            "Base Items and Skills screens: the unit panel shows the unit's portrait instead of "
+                            "the small turning map model.", 1));
+    /* key stays in [map] (older settings.ini files keep working) */
+    GRow row = grow_toggle("Battle models on map", "map.battle_models_on_map",
+                           "Draws units with their detailed battle models instead of the small map models (restart needed).", 1);
+    const bool have = findMod(kBattleModels) != nullptr;
+    if (have) {   /* one switch: the models with their map animations (the mod) */
+        auto set = row.set;
+        row.set = [set](int v) {
+            if (v) fe10_setting_set((std::string("mods.") + kBattleModels).c_str(), "on"), gDirty = true;
+            set(v);
+        };
+    }
+    r.push_back(row);
+    fe10_rows_bmgen(r, have);
 }
 
 void fe10_rows_mods(GRows& r) {
@@ -1147,7 +1135,14 @@ void fe10_rows_mods(GRows& r) {
         r.push_back(grow_info("Mods are disabled for this recovery session."));
         return;
     }
-    bool any = false;
+    std::string what;
+    if (std::string l = fe10_modbuild_rebuild(&what); !l.empty())
+        r.push_back(grow_action(l, [] {
+            fe10_modbuild_show(FE10_WIN_REBUILD);
+            fe10_menu_sound("SFX_SYS_SELECT1");
+        }, "Made by an older version: " + what + ". This version makes " +
+               (what.find(", ") == std::string::npos ? "a better one." : "better ones.")));
+    rowsPort(r);
     const bool hd = strcmp(fe10_setting("textures.movies", "hd"), "original") != 0;   /* F2 */
     const Mod* lastMovies = nullptr;
     bool moviesOn = false;
@@ -1159,24 +1154,12 @@ void fe10_rows_mods(GRows& r) {
             moviesOn |= hd && modOn(m);
         }
     for (Mod& m : gMods) {
-        if (!m.hasVideos && (isTexPack(m) || m.id == kButtonIcons || m.id == kSharpFont)) continue;   /* Textures page */
+        if (!m.hasVideos && (m.id == kButtonIcons || m.id == kSharpFont)) continue;   /* Textures page */
+        if (m.id == kBattleModels) continue;   /* rowsPort */
         if (noMovies(m)) continue;
-        any = true;
-        if (m.id == kBattleModels) {   /* one switch: the models (as on the Graphics page) with their map animations */
-            GRow row = grow_toggle("Battle Models", "map.battle_models_on_map",
-                                   "Draws units on the map with their detailed battle models (restart needed).", 1);
-            auto set = row.set;
-            row.set = [set](int v) {
-                if (v) fe10_setting_set((std::string("mods.") + kBattleModels).c_str(), "on"), gDirty = true;
-                set(v);
-            };
-            r.push_back(row);
-            fe10_rows_bmgen(r, true);
-            continue;
-        }
         GRow row;
         row.kind = GRow::Toggle;
-        row.label = m.name;
+        row.label = modLabel(m);
         row.names = {"Off", "On"};
         row.cur = modOn(m) && (hd || !m.hasVideos) ? 1 : 0;
         std::string id = m.id;
@@ -1193,8 +1176,11 @@ void fe10_rows_mods(GRows& r) {
             fe10_settings_save();
             gDirty = true;
         };
-        row.help = !m.description.empty() ? m.description
+        row.help = m.id == "refined-props" ? "Round barrels, wagon wheels and columns on the maps instead of the angular ones."
+                   : m.id == kHdFolder ? "The HD textures in the folder chosen with Set Mod Folder."
+                   : !m.description.empty() ? m.description
                    : m.hasVideos ? "Movies from the mod folder \"" + m.id + "\" in place of the original ones."
+                   : isTexPack(m) ? "HD texture pack in the mods folder (\"" + m.id + "\")."
                                  : "Mod folder \"" + m.id + "\".";
         r.push_back(row);
         if (!m.variants.empty()) {
@@ -1221,15 +1207,7 @@ void fe10_rows_mods(GRows& r) {
             rowBluray(r);
         }
     }
-    if (!findMod(kBattleModels)) {
-        fe10_rows_bmgen(r, false);
-        any = true;
-    }
-    if (!lastMovies) {
-        rowBluray(r);
-        any = true;
-    }
-    if (!any) r.push_back(grow_info("No mods in " + gModsDir));
+    if (!lastMovies) rowBluray(r);
     r.push_back(grow_action(fe10_modbuild_have_pack() ? "Regenerate HD Pack" : "Generate HD Pack", [] {
         fe10_modbuild_show(FE10_WIN_PACK);
         fe10_menu_sound("SFX_SYS_SELECT1");
@@ -1237,7 +1215,8 @@ void fe10_rows_mods(GRows& r) {
     r.push_back(grow_action("Set Mod Folder", [] {
         fe10_modbuild_show(FE10_WIN_FOLDER);
         fe10_menu_sound("SFX_SYS_SELECT1");
-    }, "The folder with your HD texture pack or your Blu-ray."));
+    }, "Choose or remove the folder with your HD texture pack or your Blu-ray."));
+    if (!gPackStatus.empty()) r.push_back(grow_info(gPackStatus, true));
     r.push_back(grow_action("Open mods folder", [] {
         fe10_texpack_open_mods_dir();
         fe10_menu_sound("SFX_SYS_SELECT1");
@@ -1246,23 +1225,11 @@ void fe10_rows_mods(GRows& r) {
         rescanMods();
         fe10_menu_sound("SFX_SYS_SELECT1");
     }, "Looks for new or removed mods in the mods folder."));
-}
-
-void fe10_rows_tempo(GRows& r) {
-    r.push_back(grow_choice("Units on the map", "speed.map", {"original", "fast"}, {"Game option", "Fast"},
-                            "Game option follows the game's Game Speed; Fast always moves units at the fast speed."));
-    r.push_back(grow_choice("Battle scenes", "speed.battle", {"1", "1.5", "2", "3"}, {"1x", "1.5x", "2x", "3x"},
-                            "Speed while a full battle scene plays (battle dialogue stays normal)."));
-    r.push_back(grow_choice("Enemy phase", "speed.enemy", {"1", "2", "3", "5"}, {"1x", "2x", "3x", "5x"},
-                            "Speed of the enemy and allied phases, their battles included."));
-    r.push_back(grow_toggle("A changes enemy speed", "speed.enemy_button",
-                            "During the enemy phase, each press of A (Confirm) switches 1x, 2x, 3x, 5x, 1x.", 0));
-    r.push_back(grow_choice("EXP and level-up animation", "speed.windows", {"1", "2", "3"}, {"1x", "2x", "3x"},
-                            "Speed of the EXP bar and the level-up window."));
-    r.push_back(grow_info("Dialogue always runs at normal speed; the turbo button overrides all of these."));
-}
-
-static void dangerRows(GRows& r) {
+    r.push_back(grow_action(fe10_texpack_busy() ? "Add texture pack (working)" : "Add texture pack", [] {
+        if (!fe10_texpack_busy()) fe10_texpack_pick_async();
+        fe10_menu_sound("SFX_SYS_SELECT1");
+    }, "Copies an HD texture pack (a folder or .zip in Dolphin's format) into the mods folder and turns it on."));
+    if (!gInstallStatus.empty()) r.push_back(grow_info(gInstallStatus));
     r.push_back(grow_toggle("Danger zone", "map.danger_zone",
                             "Shows every tile any enemy can attack on its next turn. In game: press " + dangerButton() +
                                 " on the map to switch it on or off."));
@@ -1272,32 +1239,31 @@ static void dangerRows(GRows& r) {
                             "the others keep the two apart."));
 }
 
-void fe10_rows_text(GRows& r) {
-    r.push_back(grow_choice("Battle animations", "battle.anims", {"game", "map", "off"}, {"Game option", "Map only", "Off"},
-                            "Game option follows the game's Animation setting; Map only always uses the short map "
-                            "animations; Off shows only the result."));
+void fe10_rows_tempo(GRows& r) {
+    r.push_back(grow_choice("Units on the map", "speed.map", {"original", "fast"}, {"Game option", "Fast"},
+                            "Game option follows the game's Game Speed; Fast always moves units at the fast speed."));
+    r.push_back(grow_choice("Battle scenes", "speed.battle", {"1", "1.5", "2", "3"}, {"1x", "1.5x", "2x", "3x"},
+                            "Speed while a full battle scene plays (battle dialogue stays normal)."));
+    r.push_back(grow_choice("Enemy phase", "speed.enemy", {"1", "2", "3", "5"}, {"1x", "2x", "3x", "5x"},
+                            "Speed of the enemy and allied phases, their battles included."));
+    r.push_back(grow_choice("EXP and level-up animation", "speed.windows", {"1", "2", "3"}, {"1x", "2x", "3x"},
+                            "Speed of the EXP bar and the level-up window."));
     r.push_back(grow_toggle("Instant text", "text.instant", "Whole pages appear at once, without pauses (like Text Speed Max)."));
     r.push_back(grow_choice("Auto-advance dialogue", "text.auto", {"off", "slow", "normal", "fast"}, {"Off", "Slow", "Normal", "Fast"},
                             "Pages turn by themselves after a reading pause; long pages wait longer."));
     r.push_back(grow_toggle("Skip read dialogue", "text.skip_read",
                             "Conversations already shown in full skip themselves. New conversations play normally."));
-    r.push_back(grow_info("Cutscenes: skip with Wii + as in the original."));
-    dangerRows(r);
-}
-
-void fe10_rows_map(GRows& r) {
-    r.push_back(grow_toggle("Hidden items", "map.hidden_items",
-                            "Marks tiles with buried treasure with a soft golden glow. Spoiler: shows every hidden item."));
-    r.push_back(grow_toggle("Always find treasure", "map.treasure_sure",
-                            "A unit that waits on buried treasure always finds it (normally a random roll)."));
+    r.push_back(grow_choice("Battle animations", "battle.anims", {"game", "map", "off"}, {"Game option", "Map only", "Off"},
+                            "Game option follows the game's Animation setting; Map only always uses the short map "
+                            "animations; Off shows only the result."));
 }
 
 void fe10_rows_rules(GRows& r) {
     r.push_back(grow_choice("Level-up growth", "rules.levelups", {"original", "fixed", "max"}, {"Random", "Average", "Maximum"},
-                            "Random: as in the game. Average: no randomness, each stat rises as often as its growth "
-                            "rate gives. Maximum: every stat with a growth rate rises."));
+                            "Random: as in the game. Average: no luck, stats rise as often as their growth rates say. "
+                            "Maximum: every stat with a growth rate rises."));
     r.push_back(grow_info("Stat caps and the bonus EXP rules still apply."));
-    r.push_back(grow_toggle("Unlock Hard on new game", "rules.unlock_hard",
+    r.push_back(grow_toggle("Unlock Hard mode", "rules.unlock_hard",
                             "Hard can be chosen when starting a new game. In the original it is locked until "
                             "the game was cleared on Normal. Your save files are not changed.", 1));
 }

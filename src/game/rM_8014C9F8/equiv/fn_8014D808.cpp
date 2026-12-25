@@ -1,6 +1,9 @@
 /* Round 18, functionally equal (check_regs.py: renamed/regs): fn_8014D808. Self-contained: fn_8014D370.cpp with its exported fn_ bodies removed (originals the function inlines kept as static inline *_inl copies) plus the function. From wip/near.cpp. */
 /* Snow particles: three flakes per process, 8014D370..8014DC50. */
 #include "game/rM_8014C9F8/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 
 #if TARGET_PC
 struct Flake {
@@ -146,6 +149,9 @@ void fn_8014DC18(Proc* p);
 extern "C" {
 /* from fn_8014D370.cpp */
 void fn_8014D808(Snow* s) {
+#if TARGET_PC
+    if (fe10_calm_tick() == 0) return;
+#endif
     while (1) {
         if (s->acc < 0.0f) {
             s->acc += s->rate;

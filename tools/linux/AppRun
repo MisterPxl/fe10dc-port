@@ -1,10 +1,9 @@
 #!/bin/sh
 # AppRun of the Radiant Dawn AppImage / package folder (tools/linux/package.sh).
-# Saves, settings, mods and the extracted game go to ~/.local/share/Radiant Dawn
+# Saves, settings and mods go to ~/.local/share/Radiant Dawn
 # ($XDG_DATA_HOME); with a folder "Radiant Dawn Data" next to the AppImage (portable mode) all but
 # the saves go there (saves always stay in the user folder).
 HERE="$(dirname "$(readlink -f "$0")")"
-export FE10_DTK="$HERE/usr/libexec/radiant-dawn/dtk"
 export FE10_BUNDLED_MODS="$HERE/usr/share/radiant-dawn/mods"
 export FE10_APP=1
 LIBS="$HERE/usr/lib"
@@ -20,7 +19,7 @@ need_compat() {
 if [ -d "$HERE/usr/lib/compat" ] && { need_compat libstdc++.so.6 || need_compat libgcc_s.so.1; }; then
   LIBS="$LIBS:$HERE/usr/lib/compat"
 fi
-# the system's own value, restored by fe10_host for the programs it starts (xdg-open, dtk)
+# the system's own value, restored by fe10_host for the programs it starts (xdg-open)
 export FE10_ORIG_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 export LD_LIBRARY_PATH="$LIBS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 # --install-desktop: menu entry + icon for this AppImage (tools/linux/install_desktop.sh does the same)

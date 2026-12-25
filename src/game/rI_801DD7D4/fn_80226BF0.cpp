@@ -197,7 +197,11 @@ void fn_8022D998(void* s) {
 void fn_8022DD70(void* s) { fn_801E4F50(s, fn_801E5640(s, 0, 0), 1); }
 void fn_8022DDB4(u8* o) {
     if (o != NULL) {
+#if TARGET_PC
+        if (fe10_ld32(o + 0x44) >> 31) {
+#else
         if ((u8*)((u32)o + 0x44) != NULL && (u32)*(int*)(o + 0x44) >> 31) {
+#endif
 #if TARGET_PC
             fn_80079210(((void*)fe10_p32(*(u32*)(o + 0x4c))));
 #else

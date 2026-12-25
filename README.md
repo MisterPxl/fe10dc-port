@@ -16,8 +16,9 @@ It's the sister project of the Path of Radiance port
 There is **no game data** in this repository. You need your own Wii disc of *Fire Emblem:
 Radiant Dawn* (US version, `RFEE01`, revision 0 or 1) as a disc image
 (`.iso`, `.wbfs`, `.rvz`, `.wia`, `.ciso`, `.gcz`) or as an extracted disc folder. On the first
-start the game asks for it and unpacks it once into its own folder. Other regions are not
-supported.
+start the game asks for it. The launcher (Mac and Windows builds of this repository) unpacks an
+image once into its own folder; the downloads play straight from it, so leave the file where it is.
+Other regions are not supported.
 
 The downloads contain no game data either: the game reads it from your disc files at every start.
 Don't share the game files, or mods and local builds made from them.
@@ -28,17 +29,24 @@ Not affiliated with Nintendo or Intelligent Systems. *Fire Emblem* is a trademar
 
 The upstream project publishes downloads on its
 [Releases](https://github.com/Cenzo239/fe10dc-port/releases) page. They start with a simpler setup
-window instead of the desktop launcher described below:
+window instead of the desktop launcher described below.
 
-| | |
+**Easy setup in two steps:**
+
+1. **Download and open the release** for your system from the [Releases](https://github.com/Cenzo239/fe10dc-port/releases) page.
+2. **Choose your disc image** in the window that opens, optionally set your mod folder, and press
+   **Start**.
+
+The game plays straight from your disc image. Nothing gets unpacked.
+
+| Download | Opening it the first time |
 |---|---|
 | **Mac** (Apple Silicon, tested on macOS 26, older versions untested) | `ferd-macOS-arm64.dmg`: drag *Radiant Dawn* to Applications. The first start is blocked because the app isn't signed by Apple: *System Settings* > *Privacy & Security* > *Open Anyway*. |
 | **Windows** (x64) | `ferd-windows-x86_64.zip`: unzip it and run `fe10_host.exe`. On an "unknown publisher" warning: *More info* > *Run anyway*. |
 | **Linux** (x86-64, Vulkan, Ubuntu 24.04 or newer) | `ferd-linux-x86_64.AppImage`: `chmod +x`, then start it. |
 
-To build it yourself instead, see [below](#building-it-yourself).
-
 To get the launcher (Mac and Windows), build the game yourself, see [below](#building-it-yourself).
+
 
 ## First start
 
@@ -98,8 +106,6 @@ opens reports and the last game log and can save a redacted report locally.
 
 ## Controls
 
-**F11** switches between window and fullscreen.
-
 ### Keyboard
 
 | Keys | |
@@ -110,8 +116,10 @@ opens reports and the last game log and can save a redacted report locally.
 | Arrow keys | move the map camera (directions in menus) |
 | C / E / M | next unit / unit status and help / map menu |
 | V / R / Tab | danger zone / rewind / turbo |
+| F5 / F9 | save a checkpoint / load the newest (when checkpoints are on) |
 | P / Q | conditions, skip / camera mode |
 | J L I K | turn and tilt the camera |
+| F11 | window / fullscreen |
 
 Every key and controller button can be changed in the mod menu under **Controls > Button Bindings**.
 
@@ -126,13 +134,14 @@ the game plays like the original.
 Open the mod menu with **F1**, by holding **Select+Start** (Xbox View+Menu, PlayStation
 Create/Options), or from **Mod Settings** in the map menu.
 
+- **Checkpoints**: save at any moment of your turn and load it again later, even after closing the game; export and import as files
 - **Rewind** a turn or a single action, with a choice whether the RNG rerolls
 - **Restart** the chapter from the map menu: from its start, the base or the preparations
 - **Speed:** turbo, a separate speed for the enemy phase, faster battle animations, instant text
 - **Mouse control** on the map and in menus, **keyboard controls** with your own keys
 - **Danger zone** for enemy ranges, next unit, hidden items
 - **Camera** on the right stick (turn and tilt), unit status on one button
-- **Graphics:** widescreen, higher resolution, MSAA, texture filtering
+- **Graphics:** widescreen, higher resolution, MSAA, texture filtering, black instead of ornamental side borders (for OLED screens)
 - **HD textures** (any Dolphin-format pack), **sharper font**, **button icons** for
   Xbox / PlayStation / Switch, **rounder map props**
 - **HD movies** from your own Blu-ray or your own WebM files, with English subtitles
@@ -141,6 +150,8 @@ Create/Options), or from **Mod Settings** in the map menu.
 - **Game rules:** average or maximum level-ups, Hard mode without a Normal clear
 - **Saves:** import and export Dolphin saves, and bring over your *Path of Radiance* clear data
   (a GameCube save or a save from the Path of Radiance port)
+- **Updates** from the mod menu: looks for a new version when you ask it to (or at every start, if
+  you switch that on), installs it and restarts
 - A crash report window instead of a silent crash, with a button that fills in a GitHub issue for you
 
 ## Where your files go

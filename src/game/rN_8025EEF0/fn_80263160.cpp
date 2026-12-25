@@ -80,7 +80,11 @@ void fn_80263160(void) {
         fn_80290DDC(buf, s1 + 0x180, fn_800CF3A4(), e1, d1, c1, b1, a1);
         DictState* st = lbl_804CC004;
         if (st->page == 0
+#if TARGET_PC
+            && (s16)fe10_ld16((u8*)st->list[st->cur] + 0xC) >= 0) {
+#else
             && *(s16*)((u8*)st->list[st->cur] + 0xC) >= 0) {
+#endif
             f1 = fn_800D0864(s1 + 0x1C8);
             fn_80290DDC(sub, s1 + 0x1C2, fn_800CEB4C(), f1);
             fn_80291110(buf, sub);

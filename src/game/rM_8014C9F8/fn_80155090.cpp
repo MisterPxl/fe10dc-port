@@ -72,7 +72,11 @@ u8 fn_80155090(Filter* f, void* arg, void* itm, int act) {
                 cur.t = v;
                 if (fn_8015797C(u, &cur, arg)) {
                     if (fn_8016D070()) {
+#if TARGET_PC
+                        if (fe10_ld32(fn_80158C98() + 0x14) & 0x100) {
+#else
                         if (*(u32*)(fn_80158C98() + 0x14) & 0x100) {
+#endif
                             if (!(cur.fl & 8)) goto P;
                             continue;
                         }

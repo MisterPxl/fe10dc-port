@@ -13,13 +13,13 @@
 #   2. build/RFEE01     decomp configure + DOL split (python3 configure.py; ninja build/RFEE01/config.json)
 #   3. deps/aurora      Aurora at the pinned commit + port/aurora-patches/*.patch
 #   4. build/port-gfx   the game (tools/port/host_build.sh --aurora deps/aurora)
-#   5. OUTPUT_DIR       dist/Radiant Dawn/: fe10_host, its libraries, dtk, a start script and a
+#   5. OUTPUT_DIR       dist/Radiant Dawn/: fe10_host, its libraries, a start script and a
 #                       .desktop file (tools/linux/package.sh)
 #
 # Requirements: clang + lld (the port is built with clang, like on macOS and Windows), cmake,
 # ninja, python3, git, pkg-config, the SDL3 development files and a Vulkan driver. If cmake is
 # missing, it is installed into build/venv with pip (no root needed).
-# Network: step 2 downloads decomp-toolkit (dtk) from GitHub, step 3 clones Aurora, and Aurora's
+# Network: step 2 downloads decomp-toolkit (dtk) and nod from GitHub, step 3 clones Aurora, and Aurora's
 # first CMake configure downloads its dependencies (Dawn/WebGPU prebuilt, imgui, fmt, Zydis, ...).
 # Extra CMake arguments for step 4 can be passed in FE10_CMAKE_ARGS.
 set -euo pipefail
@@ -108,6 +108,9 @@ if [[ ! -d build/RFEE01/asm ]]; then
 fi
 [[ -d build/RFEE01/asm ]] || { echo "error: the DOL split did not produce build/RFEE01/asm" >&2; exit 1; }
 echo "== 2. DOL split: build/RFEE01/asm"
+
+# --- the library that reads disc images -------------------------------------------------------
+[[ -f build/tools/nod/libnod.so ]] || python3 -I tools/port/fetch_nod.py
 
 # --- 3. Aurora ----------------------------------------------------------------------------------
 A="deps/aurora"

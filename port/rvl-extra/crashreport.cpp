@@ -1061,6 +1061,15 @@ void fe10_crash_init(void) {
         }
     }
 }
+/* before a restart by execv: stderr is the log pipe, whose reader ends with this program. The next one
+   would write into a broken pipe, and so would the mod builder it starts (it failed that way) */
+void fe10_crash_log_end(void) {
+    if (gPipeR < 0) return;
+    fflush(stderr);
+    const int old = gOrigErr >= 0 ? gOrigErr : open("/dev/null", O_WRONLY);
+    if (old >= 0) dup2(old, 2);   /* closes the pipe: the reader writes what is left and ends */
+    usleep(100000);
+}
 /* FE10_CRASH_TEST=FRAME:KIND (read, write, call, null, abort): provoke one fault at that frame
    (tests of this file; the address is the one of the chapter 3-1 crash, an unmapped Wii address) */
 __attribute__((noinline)) void fe10_crash_test(const char* kind) {

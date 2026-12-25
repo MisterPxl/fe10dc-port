@@ -123,6 +123,7 @@ default = on
 variants = Regular, Bold
 labels = $name, $name Bold
 INI
+  "$PY" -B tools/mods/mod_versions.py stamp "$T"
   rm -rf "$OUT/sharp-font"; mv "$T" "$OUT/sharp-font"
 fi
 
@@ -135,6 +136,7 @@ if want icons; then
   rm -rf "$T"
   "$PY" tools/mods/button_icons/build_button_icons.py --kenney tools/mods/button_icons/kenney \
       --keys "$WORK/texkeys_window.tsv" --src "$WORK/src" --out "$T"
+  "$PY" -B tools/mods/mod_versions.py stamp "$T"
   rm -rf "$OUT/button-icons"; mv "$T" "$OUT/button-icons"
 fi
 
@@ -144,6 +146,7 @@ if want props; then
   T="$WORK/refined-props"
   rm -rf "$T"
   "$PY" tools/mods/refined_props.py "$FILES" "$T" >/dev/null
+  "$PY" -B tools/mods/mod_versions.py stamp "$T"
   rm -rf "$OUT/refined-props"; mv "$T" "$OUT/refined-props"
 fi
 
@@ -159,6 +162,7 @@ if want models; then
 name = Battle Models: Map Animations
 description = Poses and animations of the map models, carried over to the battle models (setting Graphics > Battle models on the map). Built with tools/mods/battle_retarget.py.
 INI
+  "$PY" -B tools/mods/mod_versions.py stamp "$T"
   rm -rf "$OUT/battle-models"; mv "$T" "$OUT/battle-models"
 fi
 echo "done: $OUT"

@@ -191,6 +191,7 @@ default = on
 variants = Regular, Bold
 labels = $name, $name Bold
 "@
+    Run-Py (Join-Path $Root "tools\mods\mod_versions.py") stamp $T
     Publish $T "sharp-font"
 }
 
@@ -203,6 +204,7 @@ if (Want "icons") {
     if (Test-Path $T) { Remove-Item -Recurse -Force $T }
     Run-Py -Show (Join-Path $Root "tools\mods\button_icons\build_button_icons.py") --kenney (Join-Path $Root "tools\mods\button_icons\kenney") `
         --keys (Join-Path $Work "texkeys_window.tsv") --src (Join-Path $Work "src") --out $T
+    Run-Py (Join-Path $Root "tools\mods\mod_versions.py") stamp $T
     Publish $T "button-icons"
 }
 
@@ -212,6 +214,7 @@ if (Want "props") {
     $T = Join-Path $Work "refined-props"
     if (Test-Path $T) { Remove-Item -Recurse -Force $T }
     Run-Py (Join-Path $Root "tools\mods\refined_props.py") $Files $T
+    Run-Py (Join-Path $Root "tools\mods\mod_versions.py") stamp $T
     Publish $T "refined-props"
 }
 
@@ -229,6 +232,7 @@ if (Want "models") {
 name = Battle Models: Map Animations
 description = Poses and animations of the map models, carried over to the battle models (setting Graphics > Battle models on the map). Built with tools/mods/battle_retarget.py.
 "@
+    Run-Py (Join-Path $Root "tools\mods\mod_versions.py") stamp $T
     Publish $T "battle-models"
 }
 Write-Host "done: $Out"

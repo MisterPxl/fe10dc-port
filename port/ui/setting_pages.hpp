@@ -99,8 +99,6 @@ inline const std::vector<Page> pages = {
          {{"1", "1x"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}},
         {"speed.enemy", "Enemy and allied phases", "Sets the speed of other armies' turns, including their battles.",
          {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}, {"5", "5x"}}},
-        {"speed.enemy_button", "Confirm changes enemy speed", "Cycle speeds with Confirm during another army's turn.",
-         {{"off", "Off"}, {"on", "On"}}},
         {"speed.windows", "EXP and level-ups", "Sets the speed of the EXP bar and the level-up window.",
          {{"1", "1x"}, {"2", "2x"}, {"3", "3x"}}},
         {"speed.turbo_factor", "Turbo speed", "Max runs as fast as your computer can go and mutes audio.",

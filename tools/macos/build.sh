@@ -14,7 +14,7 @@
 #   4. build/port-gfx   the game (tools/port/host_build.sh --aurora deps/aurora)
 #   5. OUTPUT_DIR       Radiant Dawn.app (tools/macos/make_app.sh), default dist/
 #
-# Network: step 2 downloads decomp-toolkit (dtk) from GitHub, step 3 clones Aurora, and Aurora's
+# Network: step 2 downloads decomp-toolkit (dtk) and nod from GitHub, step 3 clones Aurora, and Aurora's
 # first CMake configure downloads its dependencies (Dawn/WebGPU prebuilt, imgui, fmt, ...).
 # Extra CMake arguments for step 4 can be passed in FE10_CMAKE_ARGS.
 set -euo pipefail
@@ -75,6 +75,9 @@ if [[ ! -f orig/RFEE01/sys/main.dol ]]; then
 fi
 # --- 2. Verify and split the native build's DOL --------------------------------------------------
 python3 -I tools/port/rfee01.py --dtk build/tools/dtk
+
+# --- the library that reads disc images -------------------------------------------------------
+[[ -f build/tools/nod/libnod.dylib ]] || python3 -I tools/port/fetch_nod.py
 
 # --- 3. Aurora ----------------------------------------------------------------------------------
 A="deps/aurora"

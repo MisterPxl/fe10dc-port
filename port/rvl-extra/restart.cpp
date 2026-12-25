@@ -10,8 +10,12 @@
 
    The save file FE10_US.dat is never written here. Checkpoints go into files of their own,
    $FE10_USER_DIR/restart/slot<N>.rst and battle<N>.rst, written together with the save slot or
-   battle save they belong to, so a resumed Battle Save can still be restarted. */
+   battle save they belong to, so a resumed Battle Save can still be restarted.
+
+   The same way back into a chapter serves the checkpoints of the running map (checkpoints.cpp):
+   their image is a battle save (stage 8), which fn_800CD5F4 resumes on the map. */
 #include "fe10/restart.h"
+#include "fe10/checkpoints.h"
 #include "fe10/rewind.h"
 #include "fe10/mods.h"
 
@@ -72,6 +76,7 @@ struct Record {
 std::mutex gMu;   /* the save hooks run on the game's save thread */
 Record gRec;
 std::vector<uint8_t> gPending;   /* image the main process is about to enter */
+bool gPendingCheckpoint;         /* it is a checkpoint (checkpoints.cpp), not a restart */
 
 bool trace() {
     static const bool t = getenv("FE10_TRACE_RESTART") != nullptr;
@@ -175,7 +180,44 @@ void fromSaveSlot(int slot) {
     fprintf(stderr, "fe10-restart: checkpoint %d taken from save slot %d\n", point, slot + 1);
 }
 
-/* ---- checkpoints ---- */
+/* The chapter of a loaded checkpoint can be another one than the running one: the restart points
+   stored with any save of it (gMu held) */
+void recordOfCheckpoint() {
+    if (current()) return;
+    for (int i = 0; i < 12; i++) {
+        Record r;
+        if (readRecord(r, i % 6, i < 6) && r.playthrough == playthrough() && r.chapter == chapter()) {
+            gRec = std::move(r);
+            return;
+        }
+    }
+    gRec = Record{};
+    gRec.playthrough = playthrough();
+    gRec.chapter = chapter();
+    for (int i = 0; i < 6; i++) fromSaveSlot(i);
+}
+/* The game's save slot a checkpoint goes on with: the next Battle Save is written there without a
+   question, so it must not be a slot with another playthrough. The checkpoint's own slot if it
+   still holds this playthrough, else another one that does, else an empty one. */
+int saveSlotFor(uint64_t pt, int own) {
+    std::vector<uint8_t> d = readFile(std::filesystem::path(fe10_nand_data_dir()) / "FE10_US.dat");
+    if (d.size() < 0x4000 + 12 * kSlot) return own;
+    int state[6];   /* 0 = empty, 1 = this playthrough, 2 = another one */
+    for (int i = 0; i < 6; i++) {
+        state[i] = 0;
+        for (int k = 0; k < 2; k++) {
+            const uint8_t* p = d.data() + 0x4000 + (size_t)(i + 6 * k) * kSlot;
+            if (!memcmp(p, "FE10ADAT", 8)) state[i] = std::max(state[i], be64(p + 0x10) == pt ? 1 : 2);
+        }
+    }
+    if (own >= 0 && own < 6 && state[own] < 2) return own;
+    for (int want = 1; want >= 0; want--)
+        for (int i = 0; i < 6; i++)
+            if (state[i] == want) return i;
+    return own;
+}
+
+/* ---- restart points ---- */
 /* everything the player can change in the two menus: units with their items, gold, bonus EXP */
 uint64_t signature() {
     uint64_t h = 1469598103934665603ULL;
@@ -185,14 +227,15 @@ uint64_t signature() {
     for (int i = 0; lbl_804CB810 && i < 0xFE; i++) mix(lbl_804CB810 + (size_t)i * 0x3F0 + 0xEC, 0x3F0 - 0xEC);
     return h;
 }
-void capture(int point) {
-    if (trial() || !lbl_804CB810) return;
-    std::vector<uint8_t> v(kSlot, 0xFF);
+/* the running game as a save slot (0x18000 bytes, 0xFF behind the end); stage < 0: a battle save */
+bool writeImage(std::vector<uint8_t>& v, int stageByte) {
+    v.assign(kSlot, 0xFF);
     static uint8_t hdr[kHeader];
     memcpy(hdr, lbl_80429400, kHeader);   /* the writer stamps header fields; keep them */
     uint8_t stage = lbl_803CAB38[0x9C];
-    lbl_80429400[0x31] = 0;               /* a normal save, not a battle save */
-    lbl_803CAB38[0x9C] = (uint8_t)kStage[point];
+    lbl_80429400[0x31] = stageByte < 0;
+    if (stageByte < 0) lbl_80429400[0x32] = lbl_80429400[0x30];   /* as rS fn_8024A410 */
+    else lbl_803CAB38[0x9C] = (uint8_t)stageByte;
     MemStream w{};
     w.vtbl = lbl_80380928;
     w.base = w.cur = v.data();
@@ -200,7 +243,12 @@ void capture(int point) {
     fn_8024BD18(&w);
     lbl_803CAB38[0x9C] = stage;
     memcpy(lbl_80429400, hdr, kHeader);
-    if ((size_t)(w.cur - w.base) > kSlot || !slotImage(v.data(), kSlot)) {
+    return (size_t)(w.cur - w.base) <= kSlot && slotImage(v.data(), kSlot);
+}
+void capture(int point) {
+    if (trial() || !lbl_804CB810) return;
+    std::vector<uint8_t> v;
+    if (!writeImage(v, kStage[point])) {
         fprintf(stderr, "fe10-restart: checkpoint %d failed\n", point);
         return;
     }
@@ -243,6 +291,14 @@ struct Watch {
         sig = s;
     }
 };
+/* the game's way from the map to the title (rA fn_80025B0C), but to the label after a load */
+void leaveMap() {
+    fn_800CDE60();
+    fn_800C4348();
+    fn_800CD4A4(0x1F);
+    fn_800444F4(6);
+    fn_80084F0C(lbl_80379288);
+}
 Watch gBase{FE10_RESTART_BASE, 0, 0}, gPrep{FE10_RESTART_PREP, 0, 0};
 }  // namespace
 
@@ -257,6 +313,12 @@ void fe10_restart_dispatch(void) {
         gPending.clear();
         fn_8024BCAC();   /* fn_800CD5F4 reads the stage from the header and the rest itself */
         fprintf(stderr, "fe10-restart: entering chapter %d, stage %d\n", chapter(), lbl_80429400[0x37]);
+        if (gPendingCheckpoint) {
+            gPendingCheckpoint = false;
+            std::lock_guard lk{gMu};
+            recordOfCheckpoint();
+            fe10_checkpoint_loaded();
+        }
         return;
     }
     /* loaded in the File Menu: the checkpoints that were stored with this save */
@@ -340,13 +402,32 @@ int fe10_restart_go(int point) {
     memcpy(v.data() + 0x40, now + 0x40, 0x20);
     v[0x43] = (uint8_t)((v[0x43] & ~0x38) | chapterBits);
     gPending = std::move(v);
+    gPendingCheckpoint = false;
     fprintf(stderr, "fe10-restart: restart chapter %d from point %d\n", chapter(), point);
-    /* the game's way from the map to the title (rA fn_80025B0C), with another target */
-    fn_800CDE60();
-    fn_800C4348();
-    fn_800CD4A4(0x1F);
-    fn_800444F4(6);
-    fn_80084F0C(lbl_80379288);
+    leaveMap();
     return 1;
 }
+}
+
+bool fe10_restart_image(std::vector<uint8_t>& out) {
+    if (trial() || !lbl_804CB810 || !writeImage(out, -1)) return false;
+    put32(out.data() + 0x18, crc32(out.data(), kSlot, 0x18));   /* a whole battle save, as in the save file */
+    trim(out);
+    return true;
+}
+bool fe10_restart_image_ok(const std::vector<uint8_t>& v) {
+    return slotImage(v.data(), v.size()) && v[0x31] == 1 && v[0x37] == 8;
+}
+void fe10_restart_checkpoint(std::vector<uint8_t> v) {
+    const uint32_t count = std::max(be32(v.data() + 0x1C), *(const uint32_t*)(lbl_80429400 + 0x1C));
+    const int own = (int8_t)v[0x30], slot = saveSlotFor(be64(v.data() + 0x10), own);
+    put32(v.data() + 0x1C, count);
+    v[0x30] = v[0x32] = (uint8_t)slot;
+    gPending = std::move(v);
+    gPendingCheckpoint = true;
+    fprintf(stderr, "fe10-restart: checkpoint of chapter %d, save slot %d (was %d)\n", gPending[0x36], slot + 1, own + 1);
+}
+void fe10_restart_checkpoint_from_cursor(std::vector<uint8_t> v) {
+    fe10_restart_checkpoint(std::move(v));
+    leaveMap();
 }

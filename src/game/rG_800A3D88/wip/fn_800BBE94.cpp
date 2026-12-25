@@ -151,7 +151,11 @@ extern char lbl_803657E8[];
 struct W3 { u32 a, b, c; };
 struct Mtx34 { f32 m[3][4]; };
 union VU { Vec v; W3 w; };
+#if TARGET_PC
+struct InfoQ { u8 p[8]; FE10_BE16 m8; };
+#else
 struct InfoQ { u8 p[8]; u16 m8; };
+#endif
 #if TARGET_PC
 struct PData { u8 p[4]; s16 m4; u8 p6[8]; u8 mE; u8 pf[9]; u32 m18; u8 p1c[0xC]; Vec m28; Vec m34; u8 p40[0x9C-0x40]; FE10_P32(void) m9c; FE10_P32(void) mA0; u8 pA4[0xC4-0xA4]; FE10_P32(InfoQ) mC4; };
 #else

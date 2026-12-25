@@ -76,6 +76,7 @@ int fe10_mods_menu_open(void);       /* the game should ignore its input while t
 int fe10_gfx_skipping(void);         /* gx_aurora.cpp: 1 while FE10_RENDER_EVERY drops this frame's draws */
 void fe10_mods_menu_toggle(void);    /* open/close the menu (touch overlay menu button, input.cpp) */
 void fe10_mods_flip_textures(void);  /* all texture categories original <-> HD (any thread) */
+int fe10_mods_msaa(void);                     /* samples per pixel of this session (1 or 4) */
 void fe10_mods_gfx_config(void* auroraConfig); /* before aurora_initialize: settings.ini [graphics]
                                         values that need a restart (msaa, anisotropy, vsync) */
 

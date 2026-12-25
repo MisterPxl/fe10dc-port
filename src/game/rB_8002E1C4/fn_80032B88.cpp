@@ -42,7 +42,11 @@ FE10_PROTO ptr32<void> fn_801091E0(void* list, int i);
 void* fn_801091E0(void* list, int i);
 #endif
 void fn_800718F0(BUnit* p, int a, int b, int c);
+#if TARGET_PC
+void fn_800718D0(int a, int x, int w, int h, int k, int d);
+#else
 void fn_800718D0(int a, int x, int w, int h, u8 k, int d);
+#endif
 void fn_80032198(BUnit* p, int x, int y, int dhp, int showItems);
 void fn_80032334(BUnit* p, int x, int y, const char* s);
 void fn_80032A34(int kind, int x, int y);

@@ -6,6 +6,8 @@
    Script: one command per line, '#' comments.
      wait N                 idle N frames
      press MASK [HOLD] [AFTER]   hold MASK for HOLD reads (default 4), then idle AFTER frames (30)
+     key NAME               hold a key, mouse or controller button for 6 frames ("F5", "Return", "south"), like a
+                            real one: also in the mod menu, the rewind and the checkpoint window
      cursor X Y             move the map cursor to tile X,Y (d-pad; when it does not move, OK to
                             dismiss a dialog, up to 20 times)
      unit I                 move the cursor onto unit I (index into the unit table, 1-based)
@@ -56,6 +58,11 @@
      rewindopen             press the rewind button (overlay, rewind_ui.cpp)
      restart POINT [TIMEOUT]  wait for the free map cursor, then restart the chapter (0 preparations, 1 base,
                             2 chapter start; restart.cpp)
+     cpsave [TIMEOUT]       save a checkpoint at the next free map cursor (checkpoints.cpp)
+     cpload N [TIMEOUT]     load the N-th checkpoint (0 = newest) as soon as that is possible
+     cpwait [TIMEOUT]       wait until the loaded checkpoint is on the map
+     procs LABEL            print the process trees and heaps (leave.cpp)
+     waitproc SCRIPT [MASK] [TIMEOUT]  wait until a process of this script address runs, pressing MASK every 60 frames
      restartinfo            print which restart points this chapter has
      door|instdoor|chest X Y  open a door (animated / instant) or a chest at X,Y (scenery tests)
      statedump PATH [LABEL] write the game memory for the state oracle (statedump.cpp,
@@ -71,7 +78,11 @@
    +0x102/+0x103 x/y, +0x10C flags, +0x114 hp). */
 #include "fe10/rewind.h"
 #include "fe10/restart.h"
+#include "fe10/checkpoints.h"
+#include "fe10/input.h"
 #include <cmath>
+extern "C" void fe10_leave_dump(const char* label);
+extern "C" int fe10_proc_running(uint32_t script);
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -1375,6 +1386,46 @@ void step() {
             next();
         } else if (gStepFrames > (c.b > 0 ? c.b : 6000)) {
             fprintf(stderr, "fe10-bot: restart timeout (frame %d)\n", gFrame);
+            next();
+        }
+    } else if (c.op == "procs") {   /* procs LABEL: print the process trees and heaps (leave.cpp) */
+        fe10_leave_dump(c.text.c_str());
+        next();
+    } else if (c.op == "waitproc") {   /* waitproc SCRIPT [MASK] [TIMEOUT]: until a process of this script runs; MASK every 60 frames */
+        const bool there = fe10_proc_running((uint32_t)c.a);
+        if (there || gStepFrames > (c.c > 0 ? c.c : 6000)) {
+            fprintf(stderr, "fe10-bot: process %08llx %s after %d frames (frame %d)\n", c.a, there ? "runs" : "did not come", gStepFrames, gFrame);
+            next();
+        } else if (c.b && gStepFrames % 60 == 0) press((uint32_t)c.b, 4);
+    } else if (c.op == "key") {   /* key NAME: like a real key or button (input.cpp), also in the port's windows */
+        if (gStepFrames == 1) {
+            fprintf(stderr, "fe10-bot: key %s (frame %d)\n", c.text.c_str(), gFrame);
+            fe10_input_sim_key(c.text.c_str(), 6);
+        }
+        if (gStepFrames >= 30) next();
+    } else if (c.op == "cpsave") {   /* cpsave [TIMEOUT]: save a checkpoint at the next free cursor */
+        if (fe10_checkpoint_ready()) {
+            const int i = fe10_checkpoint_save(-1);
+            fprintf(stderr, "fe10-bot: checkpoint save -> %d: %s (frame %d)\n", i, i < 0 ? "failed" : fe10_checkpoint_label(fe10_checkpoints()[i]).c_str(), gFrame);
+            next();
+        } else if (gStepFrames > (c.a > 0 ? c.a : 6000)) {
+            fprintf(stderr, "fe10-bot: checkpoint save timeout (frame %d)\n", gFrame);
+            next();
+        }
+    } else if (c.op == "cpload") {   /* cpload N [TIMEOUT]: load the N-th checkpoint (0 = newest) as soon as possible */
+        if (fe10_checkpoint_can_load()) {
+            fprintf(stderr, "fe10-bot: checkpoint load %lld: %s (frame %d)\n", c.a, fe10_checkpoint_load((int)c.a) ? "ok" : "refused", gFrame);
+            next();
+        } else if (gStepFrames > (c.b > 0 ? c.b : 6000)) {
+            fprintf(stderr, "fe10-bot: checkpoint load timeout (frame %d)\n", gFrame);
+            next();
+        }
+    } else if (c.op == "cpwait") {   /* cpwait [TIMEOUT]: until the loaded checkpoint is on the map */
+        if (!fe10_checkpoint_loading()) {
+            fprintf(stderr, "fe10-bot: checkpoint is back after %d frames (frame %d)\n", gStepFrames, gFrame);
+            next();
+        } else if (gStepFrames > (c.a > 0 ? c.a : 6000)) {
+            fprintf(stderr, "fe10-bot: checkpoint wait timeout (frame %d)\n", gFrame);
             next();
         }
     } else if (c.op == "restartinfo") {

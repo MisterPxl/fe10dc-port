@@ -5,7 +5,7 @@
 #   tools/linux/package.sh [-o OUTPUT_DIR] [--appimage] [--mods DIR] [--icon PNG] [--release]
 #
 #   OUTPUT_DIR/Radiant Dawn/           AppDir: AppRun, usr/bin/fe10_host, usr/lib (bundled libraries),
-#                                      usr/libexec/radiant-dawn/dtk, usr/share/radiant-dawn/mods,
+#                                      usr/share/radiant-dawn/mods,
 #                                      radiant-dawn.desktop + icon; start it with ./AppRun
 #   OUTPUT_DIR/Radiant_Dawn-x86_64.AppImage   with --appimage (appimagetool is downloaded once into
 #                                      build/tools)
@@ -75,10 +75,12 @@ done
 EXE="$(realpath -m "${FE10_EXE:-$ROOT/build/port-gfx/fe10_host}")"
 # FE10_LIB_PATH: where ldd finds libraries the build made itself (a build without RUNPATH)
 [[ -n "${FE10_LIB_PATH:-}" ]] && export LD_LIBRARY_PATH="$(realpath -m "$FE10_LIB_PATH")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-DTK="$ROOT/build/tools/dtk"
+NOD="$ROOT/build/tools/nod/libnod.so"
 [[ -x "$EXE" ]] || { echo "error: $EXE missing: run tools/linux/build.sh first" >&2; exit 1; }
-[[ -x "$DTK" ]] || { echo "error: $DTK missing (python3 configure.py && ninja build/tools/dtk)" >&2; exit 1; }
+[[ -f "$NOD" ]] || { echo "error: $NOD missing (python3 tools/port/fetch_nod.py)" >&2; exit 1; }
 if (( RELEASE )); then
+  # an installed game refuses a package whose program has another number (docs/port/UPDATE.md)
+  [[ "$("$EXE" --fe10-version)" == "$(head -n1 "$ROOT/port/version.txt")" ]] || { echo "error: $EXE is not version $(head -n1 "$ROOT/port/version.txt")" >&2; exit 1; }
   # a release holds no game data: the build must read it from the player's main.dol
   [[ -n "$(nm "$EXE" 2>/dev/null | grep -E ' [RDdr] fe10_dol_ops$')" ]] || { echo "error: $EXE has no data-from-disc ops" >&2; exit 1; }
   ! grep -q 'fe10_dol_nops = 0;' "$(dirname "$EXE")/hostgen/host_data.c" 2>/dev/null ||
@@ -93,7 +95,7 @@ fi
 
 A="$OUT/Radiant Dawn"
 rm -rf "$A"
-mkdir -p "$A/usr/bin" "$A/usr/lib" "$A/usr/libexec/radiant-dawn" "$A/usr/share/radiant-dawn/mods" \
+mkdir -p "$A/usr/bin" "$A/usr/lib" "$A/usr/share/radiant-dawn/mods" \
          "$A/usr/share/applications" "$A/usr/share/icons/hicolor/256x256/apps"
 cp "$EXE" "$A/usr/bin/fe10_host"
 # no DWARF (it names every source path of this machine) and no RUNPATH into the build tree
@@ -102,7 +104,6 @@ if readelf -d "$A/usr/bin/fe10_host" | grep -qE 'R(UN)?PATH'; then
   if command -v patchelf >/dev/null; then patchelf --remove-rpath "$A/usr/bin/fe10_host"
   else echo "note: fe10_host has a RUNPATH into the build tree (install patchelf to remove it)"; fi
 fi
-cp "$DTK" "$A/usr/libexec/radiant-dawn/dtk"
 cp "$ROOT/LICENSE" "$A/usr/share/radiant-dawn/LICENSE"
 cp "$ROOT/tools/linux/THIRD_PARTY.txt" "$A/usr/share/radiant-dawn/THIRD_PARTY.txt"
 
@@ -114,6 +115,7 @@ ldd "$EXE" | sed -n 's/^[[:space:]]*\([^ ]*\) => \(\/.*\) (0x[0-9a-f]*)$/\1\t\2/
   [[ "$name" =~ $EXCLUDE ]] && continue
   cp -L "$path" "$A/usr/lib/$name"
 done
+cp "$NOD" "$A/usr/lib/libnod.so"   # loaded at run time (disc_image.cpp): ldd does not list it
 # libstdc++/libgcc_s: bundled too, but AppRun only uses them when the system's are older
 mkdir -p "$A/usr/lib/compat"
 for n in libstdc++.so.6 libgcc_s.so.1; do
@@ -168,7 +170,8 @@ if (( RELEASE )); then
          "$MB/python/bin"/pydoc* "$MB/python/bin"/2to3* "$MB/python/bin"/python3*-config
   PYTHONDONTWRITEBYTECODE=1 "$PYB" -I -c 'import PIL.Image, PIL.ImageFont, numpy, sys; print("   mod builder Python:", sys.version.split()[0], "Pillow", PIL.__version__, "numpy", numpy.__version__)'
   # scripts: everything build_all.py runs (tools/mods, its button_icons and the format readers)
-  cp "$ROOT"/tools/mods/*.py "$ROOT"/tools/mods/*.json "$MB/tools/mods/"
+  # and the updater (app_update.py)
+  cp "$ROOT"/tools/mods/*.py "$ROOT"/tools/mods/*.json "$ROOT/tools/mods/mod_versions.tsv" "$MB/tools/mods/"
   cp "$ROOT"/tools/mods/button_icons/{build_button_icons.py,mapping.tsv,styles.tsv,LICENSE.txt,README.md} "$MB/tools/mods/button_icons/"
   cp -a "$ROOT/tools/mods/button_icons/glyphs" "$MB/tools/mods/button_icons/glyphs"
   cp "$ROOT"/tools/formats/*.py "$MB/tools/formats/"
@@ -240,14 +243,14 @@ StartupWMClass=fe10_host
 EOF
 cp "$A/radiant-dawn.desktop" "$A/usr/share/applications/radiant-dawn.desktop"
 cp "$ROOT/tools/linux/AppRun" "$A/AppRun"
-chmod 755 "$A/AppRun" "$A/usr/bin/fe10_host" "$A/usr/libexec/radiant-dawn/dtk"
+chmod 755 "$A/AppRun" "$A/usr/bin/fe10_host"
 echo "== folder: $A (start ./AppRun)"
 
 if (( RELEASE )); then
   # no bytes of the game in anything that goes out
   python3 -I "$ROOT/tools/port/check_release.py" --dol "$DOL" --third-party '/usr/lib/(compat/)?[^/]+\.so[.0-9]*$' \
       --third-party '/modbuilder/python/' --third-party '/modbuilder/ffmpeg/ffmpeg$' --third-party '/modbuilder/fonts/[^/]+\.otf$' \
-      --third-party '/usr/libexec/radiant-dawn/dtk$' "$A" ||
+      "$A" ||
     { echo "error: check_release.py found game data in $A: not packaged" >&2; exit 1; }
   # nor the folders (and user name) of the machine it was built on
   python3 -I "$ROOT/tools/port/check_paths.py" "$A" "$ROOT" "${FE10_HOST_HOME:-$HOME}" ||

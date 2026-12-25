@@ -17,13 +17,13 @@
 #           FE10_RELEASE_SITE    site-packages with Pillow and numpy for it; unset: pip
 #           FE10_RELEASE_FFMPEG  folder made by tools/ffmpeg/build.sh (ffmpeg, LICENSE.txt); unset:
 #                                build/ffmpeg, built when it is missing
-#           FE10_VERSION         version shown in Finder (default 0.1.0)
 #
 # The bundle holds no disc files: on its first start the app asks for your own disc image or
 # extracted disc (port/rvl-extra/gamesetup.cpp) and keeps everything it writes in
 # ~/Library/Application Support/Radiant Dawn.
 #   Contents/MacOS/fe10_host      the game
-#   Contents/Helpers/dtk          decomp-toolkit (disc image reader)
+#   Contents/Helpers/dtk          decomp-toolkit (the launcher extracts disc images)
+#   Contents/Frameworks/libnod.dylib  nod (plays from a disc image)
 #   Contents/Frameworks/*.dylib   Homebrew libraries (SDL3, libpng, ...), see bundle_dylibs.py
 #   Contents/Resources/AppIcon.icns  launcher portrait
 #
@@ -37,6 +37,7 @@ OUT="$ROOT/dist"
 BIN="$ROOT/build/port-gfx/fe10_host"
 DTK="$ROOT/build/tools/dtk"
 SEED=""
+NOD="$ROOT/build/tools/nod/libnod.dylib"
 RELEASE=0
 # pinned mod-builder Python (python-build-standalone) and packages, used when FE10_RELEASE_PYTHON /
 # FE10_RELEASE_SITE are not given (the same as the Path of Radiance port's release)
@@ -60,9 +61,12 @@ BUNDLE_ID="local.fe10port.radiantdawn"
 
 [[ -x "$BIN" ]] || { echo "error: no game binary at $BIN (build it first: tools/macos/build.sh)" >&2; exit 1; }
 [[ -x "$DTK" ]] || { echo "error: no dtk at $DTK (python3 configure.py && ninja build/tools/dtk)" >&2; exit 1; }
+[[ -f "$NOD" ]] || { echo "error: no libnod.dylib at $NOD (python3 tools/port/fetch_nod.py)" >&2; exit 1; }
 [[ "$APP" == */"$NAME.app" ]] || { echo "error: refusing to replace $APP" >&2; exit 1; }
 
 if (( RELEASE )); then
+  # an installed game refuses a package whose program has another number (docs/port/UPDATE.md)
+  [[ "$("$BIN" --fe10-version)" == "$(<"$ROOT/port/version.txt")" ]] || { echo "error: $BIN is not version $(<"$ROOT/port/version.txt")" >&2; exit 1; }
   # a release holds no game data: the build must read it from the player's main.dol
   [[ -n "$(nm "$BIN" | grep ' _fe10_dol_ops$')" ]] || { echo "error: $BIN has no data-from-disc ops" >&2; exit 1; }
   grep -q 'fe10_dol_nops = 0;' "${BIN:h}/hostgen/host_data.c" 2>/dev/null &&
@@ -80,6 +84,8 @@ cp "$BIN" "$B/MacOS/fe10_host"
 cp "$DTK" "$B/Helpers/dtk"
 chmod 755 "$B/MacOS/fe10_host" "$B/Helpers/dtk"
 /usr/bin/python3 -I "$HERE/bundle_dylibs.py" "$B" "$B/MacOS/fe10_host"
+cp "$NOD" "$B/Frameworks/libnod.dylib"   # loaded at run time (disc_image.cpp)
+chmod 755 "$B/Frameworks/libnod.dylib"
 if [[ -n "$SEED" ]]; then
   /usr/bin/python3 -I "$ROOT/tools/port/pipeline_seed.py" "$SEED" "$B/Resources/initial_pipeline_cache.db"
 fi
@@ -118,7 +124,8 @@ if (( RELEASE )); then
   rm -rf "$SITE"/pip "$SITE"/pip-*.dist-info "$SITE"/bin   # bin/: console scripts with this machine's path
   PYTHONDONTWRITEBYTECODE=1 "$PYB" -I -c 'import PIL.Image, numpy, sys; print("  mod builder Python:", sys.version.split()[0], "Pillow", PIL.__version__, "numpy", numpy.__version__)'
   # scripts: everything build_all.py runs (tools/mods, its button_icons and the format readers)
-  cp "$ROOT"/tools/mods/*.py "$ROOT"/tools/mods/*.json "$MB/tools/mods/"
+  # and the updater (app_update.py)
+  cp "$ROOT"/tools/mods/*.py "$ROOT"/tools/mods/*.json "$ROOT/tools/mods/mod_versions.tsv" "$MB/tools/mods/"
   cp "$ROOT"/tools/mods/button_icons/{build_button_icons.py,mapping.tsv,styles.tsv,LICENSE.txt,README.md} "$MB/tools/mods/button_icons/"
   ditto "$ROOT/tools/mods/button_icons/glyphs" "$MB/tools/mods/button_icons/glyphs"
   cp "$ROOT"/tools/formats/*.py "$MB/tools/formats/"
@@ -157,6 +164,7 @@ iconutil -c icns "$ICONSET" -o "$B/Resources/AppIcon.icns"
 
 # --- Info.plist ---------------------------------------------------------------------------
 VERSION="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
+SHORT_VERSION="$(<"$ROOT/port/version.txt")"   # the release's number (docs/port/UPDATE.md)
 cat > "$B/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -168,7 +176,7 @@ cat > "$B/Info.plist" <<EOF
   <key>CFBundleExecutable</key><string>fe10_host</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>${FE10_VERSION:-0.1.0}</string>
+  <key>CFBundleShortVersionString</key><string>$SHORT_VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.role-playing-games</string>

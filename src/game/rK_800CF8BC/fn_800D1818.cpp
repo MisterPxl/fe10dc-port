@@ -377,11 +377,19 @@ void fn_800D2188(ChapProc* p) {
         fn_80081A90(p);
         return;
     }
+#if TARGET_PC
+    if (fn_801D09F0() == 0) {
+        fn_80290D04(p->s44, 0x3F, lbl_80366474 + 0x14, LangStr(), (const char*)fe10_p32((u32)(p->o30 + 1)));
+    } else {
+        fn_80290D04(p->s44, 0x3F, lbl_80366474 + 0x14, LangStr(), (const char*)fe10_p32((u32)(p->o30 + 1)));
+    }
+#else
     if (fn_801D09F0() == 0) {
         fn_80290D04(p->s44, 0x3F, lbl_80366474 + 0x14, LangStr(), p->o30 + 1);
     } else {
         fn_80290D04(p->s44, 0x3F, lbl_80366474 + 0x14, LangStr(), p->o30 + 1);
     }
+#endif
     p->b83 = 0;
     fn_800068A0(&p->o34, p->s44);
 }

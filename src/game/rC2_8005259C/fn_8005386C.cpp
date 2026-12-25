@@ -33,7 +33,11 @@ extern "C" void fn_8005386C(void* p) {
     MU* u;
     s8 x, y;
     lbl_803CAB38.b92c = 0;
+#if TARGET_PC
+    u = (MU*)fe10_p32(*(u32*)lbl_803CA870); /* 32-bit slot */
+#else
     u = lbl_803CA870[0];
+#endif
     u8* grid = fn_80116A4C(lbl_803EC898);
     fn_8014089C(grid);
     {

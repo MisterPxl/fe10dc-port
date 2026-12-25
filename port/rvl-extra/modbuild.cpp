@@ -28,6 +28,7 @@
 #include <imgui.h>
 
 #include "fe10/mods.h"
+#include "fe10/disc_image.h"
 #include "fe10/setup.h"
 
 #include <algorithm>
@@ -37,6 +38,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -172,6 +174,66 @@ Builder findBuilder() {
     if (b.py.empty()) b.py = "python3";
 #endif
     return b;
+}
+
+/* ---- versions of the built mods (docs/port/MODS.md) ----
+   tools/mods/mod_versions.tsv: what this version's builder makes. A mod whose mod.ini has a lower
+   `version` should be built again. Without that line it was built by 0.3.0 or older: version 1, or
+   the one whose file (column "since") it has. */
+struct Made {
+    std::string step, folder, since, note;
+    int version;
+};
+const std::vector<Made>& madeMods() {
+    static const std::vector<Made> v = [] {
+        std::vector<Made> r;
+        std::ifstream f(fs::path(findBuilder().script).parent_path() / "mod_versions.tsv");
+        for (std::string l; std::getline(f, l);) {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            if (l.empty() || l[0] == '#') continue;
+            std::vector<std::string> c(1);
+            for (char ch : l)
+                if (ch == '\t') c.emplace_back();
+                else c.back() += ch;
+            if (c.size() == 6) r.push_back({c[0], c[1], c[4] == "-" ? "" : c[4], c[5] == "-" ? "" : c[5], atoi(c[2].c_str())});
+        }
+        return r;
+    }();
+    return v;
+}
+int builtVersion(const Made& m) {   /* 0 = not built (or a link to a mod the package brings) */
+    std::error_code ec;
+    const fs::path mod = fs::path(fe10_mods_dir()) / m.folder;
+    if (!fs::is_directory(mod, ec) || fs::is_symlink(mod, ec)) return 0;
+    std::ifstream f(mod / "mod.ini");
+    int n;
+    for (std::string l; std::getline(f, l);)
+        if (sscanf(l.c_str(), " version = %d", &n) == 1) return n;
+    /* "2:path": built mods with that file have version 2 */
+    if (size_t c = m.since.find(':'); c != std::string::npos && fs::exists(mod / m.since.substr(c + 1), ec)) return atoi(m.since.c_str());
+    return 1;
+}
+bool switchedOn(const Made& m) {
+    if (m.step == "models" && !fe10_setting_bool("map.battle_models_on_map", 1)) return false;
+    return fe10_mod_enabled(fe10_mods_dir(), m.folder.c_str());
+}
+/* fresh: suggested before the game, so only mods that are switched on and were not put off */
+std::vector<const Made*> outdatedMods(bool fresh) {
+    std::vector<const Made*> r;
+    if (const char* e = getenv("FE10_MODS_DIR"); e && *e) return r;   /* mods inside an own package, tests */
+    for (const Made& m : madeMods()) {
+        const int have = builtVersion(m);
+        if (!have || have >= m.version) continue;
+        if (fresh && (!switchedOn(m) || fe10_setting_int(("mods." + m.folder + ".later").c_str(), 0) >= m.version)) continue;
+        r.push_back(&m);
+    }
+    return r;
+}
+std::vector<const Made*> gRebuild;   /* what the page / window FE10_WIN_REBUILD offers */
+bool rebuilds(const char* step) {
+    for (const Made* m : gRebuild)
+        if (m->step == step) return true;
+    return false;
 }
 
 void handleLine(const std::string& l) {
@@ -423,6 +485,38 @@ void runBuilder(std::vector<std::string> args) {
 }
 #endif
 
+/* Playing from a disc image: the scripts read files, so the folders this build needs are unpacked
+   to <user dir>/modbuild-disc and removed after it (0.05 to 2 GB, a few seconds) */
+fs::path discDir() { return fs::path(fe10_user_dir()) / "modbuild-disc"; }
+void removeDiscDir() {
+    std::error_code ec;
+    for (int k = 0; k < 50; k++) {   /* Windows: a cancelled script may need a moment to let go */
+        fs::remove_all(discDir(), ec);
+        if (!ec) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    fprintf(stderr, "fe10-modbuild: %s not removed\n", discDir().string().c_str());
+}
+std::atomic<bool> gDiscUsed;   /* this session wrote it */
+void runFromImage(std::vector<std::string> args, std::string image, std::vector<std::string> what) {
+    gDiscUsed = true;
+    removeDiscDir();
+    fprintf(stderr, "fe10-modbuild: unpacking what the build needs from the disc image\n");
+    const std::string err = fe10_disc_unpack(image, discDir().string(), what, nullptr, [] { return gCancelled.load(); });
+    if (!err.empty() || gCancelled) {
+        removeDiscDir();
+        {
+            std::lock_guard<std::mutex> g(gLock);
+            for (auto& s : gSteps)
+                if (s.want) s.state = 3, s.msg = gCancelled ? "stopped" : err;
+        }
+        builderEnded();
+        return;
+    }
+    runBuilder(args);
+    removeDiscDir();
+}
+
 int gWin = FE10_WIN_ALL;  /* what the window (or the first-start page: ALL) offers */
 std::string gMoviesFrom;  /* the folder the movies are converted from */
 std::string modFolder() {
@@ -451,6 +545,19 @@ void start() {
     std::string files = gSetupFiles;
     if (files.empty())
         if (const char* r = fe10_dvd_root(); r && *r) files = fs::absolute(r).string();
+    std::error_code fec;
+    const bool image = fs::is_regular_file(files, fec);
+    const std::string disc = files;
+    std::vector<std::string> what = {"Fonts", "window"};   /* build_all.py looks for these two */
+    if (image) {
+        files = discDir().string();
+        for (auto& s : gSteps) {
+            if (!s.want) continue;
+            if (!strcmp(s.id, "props")) what.insert(what.end(), {"zmap", "zbg"});
+            if (!strcmp(s.id, "models")) what.insert(what.end(), {"ymu", "zu", "FE10Anim.cms", "FE10Battle.cms", "FE10Data.cms"});
+            if (!strcmp(s.id, "movies")) what.push_back("Movie");
+        }
+    }
     std::vector<std::string> a = {b.py, "-B", "-E", "-s", "-X", "utf8", b.script, "--files", files, "--mods",
                                   fe10_mods_dir(), "--only", only};
     if (!b.dir.empty()) {
@@ -466,7 +573,8 @@ void start() {
     if (const char* hd = fe10_setting("textures.hd_folder", ""); hd && *hd) a.insert(a.end(), {"--hd", hd});
     if (const char* g = getenv("FE10_MODBUILDER_GLYPHS"); g && *g) a.insert(a.end(), {"--glyphs", g});
     gPhase = 1;
-    std::thread(runBuilder, a).detach();
+    if (image) std::thread(runFromImage, a, disc, what).detach();
+    else std::thread(runBuilder, a).detach();
 }
 
 /* ---- the mod folder: what is in it (looked at on a worker thread) ---- */
@@ -621,6 +729,7 @@ float packShare(const Step** now) {
     *now = nullptr;
     for (int i = 0; i < kPack; i++) {
         const Step& s = gSteps[i];
+        if (s.state == 4) continue;
         /* props: up to 8 processes, models: every core but one */
         const unsigned n = !strcmp(s.id, "props") ? std::min(8u, cores - 1) : !strcmp(s.id, "models") ? cores - 1 : 1;
         const float w = s.weight / (float)n;
@@ -628,7 +737,7 @@ float packShare(const Step** now) {
         done += s.state >= 2 ? w : s.total ? w * (float)s.done / (float)s.total : 0.f;
         if (s.state == 1) *now = &s;
     }
-    return done / all;
+    return all > 0 ? done / all : 0.f;
 }
 
 /* the window in the game. true = close it */
@@ -636,7 +745,8 @@ bool drawWindow() {
     const int st = fe10_modbuild_state();
     bool leave = false;
     if (st == FE10_BUILD_IDLE) {
-        fe10ui::beginPanel(gWin == FE10_WIN_MOVIES ? "Import HD Movies from Blu-ray" : gWin == FE10_WIN_PACK ? "Generate HD Pack" : "Set Mod Folder", false);
+        fe10ui::beginPanel(gWin == FE10_WIN_MOVIES ? "Import HD Movies from Blu-ray" : gWin == FE10_WIN_PACK ? "Generate HD Pack"
+                          : gWin == FE10_WIN_REBUILD ? "Rebuild Your Mods?" : "Set Mod Folder", false);
         fe10_modbuild_options();
         fe10ui::beginFooter();
         ImGui::BeginDisabled(!fe10_modbuild_wanted() || gChoosing.load());
@@ -656,6 +766,7 @@ bool drawWindow() {
     fe10ui::beginPanel(running ? "Working..." : st == FE10_BUILD_OK ? "Ready" : "Not everything worked", false);
     fe10ui::text(st == FE10_BUILD_RUNNING  ? "This takes a while. The game waits."
                  : st == FE10_BUILD_MOVIES ? "You can go on playing: each movie is used as soon as it is done."
+                 : newPack && gWin == FE10_WIN_REBUILD ? "The new mods are used after a restart of the game."
                  : newPack                 ? "The new HD pack is used after a restart of the game."
                  : st == FE10_BUILD_OK     ? "The movies are used from now on."
                                            : "You can try again here.");
@@ -683,6 +794,20 @@ void fe10_modbuild_options(void) {
     takeChosen();
     static int frames;            /* files may be put into the folder while the page is shown */
     if (frames++ % 180 == 0) lookAgain();
+    if (gWin == FE10_WIN_REBUILD) {
+        fe10ui::text("This version of the game makes a better version of:");
+        fe10ui::gap(6);
+        for (const Made* m : gRebuild) {
+            for (const Step& s : gSteps)
+                if (m->step == s.id) fe10ui::heading(s.title);
+            if (!m->note.empty()) fe10ui::hint(m->note.c_str());
+            fe10ui::gap(4);
+        }
+        fe10ui::text("They are made from your own game again. What you have now keeps working until then.");
+        fe10ui::hint(rebuilds("models") ? "Takes 1 to 10 minutes, depending on your machine." : "Takes a few minutes at most.");
+        fe10ui::hint("You can also do it later: mod menu, page Mods.");
+        return;
+    }
     if (gWin == FE10_WIN_MOVIES) {
         fe10ui::text("Choose the folder with your Blu-ray \"Fire Emblem HD Movie Collection\".");
         fe10ui::hint("ISO, BDMV folder, M2TS, MKV, MP4 or ZIP, without copy protection.");
@@ -719,7 +844,7 @@ void fe10_modbuild_options(void) {
     if (dir.empty()) return;
     if (gWin != FE10_WIN_MOVIES) {
         ImGui::SameLine();
-        if (fe10ui::button("Remove", fe10ui::Secondary)) {
+        if (fe10ui::button("Remove", fe10ui::Secondary) || fe10ui::autoPress("remove")) {
             setFolder("");
             return;
         }
@@ -736,12 +861,13 @@ void fe10_modbuild_options(void) {
 }
 bool fe10_modbuild_wanted(void) {
     if (gWin == FE10_WIN_MOVIES) return !found().videos.empty();
+    if (gWin == FE10_WIN_REBUILD) return !gRebuild.empty();
     return (gPackWant && gWin != FE10_WIN_FOLDER) || (!modFolder().empty() && gWin != FE10_WIN_PACK);
 }
 bool fe10_modbuild_start(void) {
     const std::string dir = modFolder();
     bool movies = false;
-    if (!dir.empty() && gWin != FE10_WIN_PACK) {
+    if (!dir.empty() && gWin != FE10_WIN_PACK && gWin != FE10_WIN_REBUILD) {
         Found f = found();
         if (f.dir.empty()) f = look(dir);   /* Start was pressed before the first look was over */
         if (gWin != FE10_WIN_MOVIES && f.textures != fe10_setting("textures.hd_folder", "")) fe10_mods_hd_folder_set(f.textures.c_str());
@@ -749,8 +875,8 @@ bool fe10_modbuild_start(void) {
         fprintf(stderr, "fe10-modbuild: mod folder %s: textures %s, videos %s\n", dir.c_str(),
                 f.textures.empty() ? "-" : f.textures.c_str(), movies ? f.videos.c_str() : "-");
     }
-    const bool pack = gPackWant && (gWin == FE10_WIN_ALL || gWin == FE10_WIN_PACK);
-    for (int i = 0; i < kPack; i++) gSteps[i].want = pack;
+    const bool pack = gPackWant && (gWin == FE10_WIN_ALL || gWin == FE10_WIN_PACK || gWin == FE10_WIN_REBUILD);
+    for (int i = 0; i < kPack; i++) gSteps[i].want = pack && (gWin != FE10_WIN_REBUILD || rebuilds(gSteps[i].id));
     gSteps[kPack].want = movies;
     gMoviesFrom = dir;
     if (!pack && !movies) return false;
@@ -777,14 +903,16 @@ int fe10_modbuild_state(void) {
 }
 void fe10_modbuild_rows(void) {
     std::lock_guard<std::mutex> g(gLock);
-    if (gSteps[0].state != 4) {
+    bool any = false;
+    for (int i = 0; i < kPack; i++) any |= gSteps[i].state != 4;
+    if (any) {
         const Step* now;
         const float f = packShare(&now);
         bool failed = false, over = true;
         for (int i = 0; i < kPack; i++) failed |= gSteps[i].state == 3, over &= gSteps[i].state >= 2;
         char s[64];
         snprintf(s, sizeof s, over ? (failed ? "Not complete" : "Done") : "%d%%", (int)(f * 100));
-        fe10ui::progress("HD pack", f, s, over && failed);
+        fe10ui::progress(gWin == FE10_WIN_REBUILD ? "Your mods" : "HD pack", f, s, over && failed);
         if (now) fe10ui::hint(now->title);
         for (int i = 0; i < kPack; i++)
             if (gSteps[i].state == 3) fe10ui::error((std::string(gSteps[i].title) + ": " + gSteps[i].msg).c_str());
@@ -812,6 +940,17 @@ void fe10_modbuild_background(void) {
     }
     fe10_settings_save();
 }
+/* disc files left by a build that was killed (this one's, "Generate Battle Models"'); a day old: a
+   build started by an earlier session may still read them */
+void fe10_modbuild_cleanup(void) {
+    std::error_code ec;
+    for (const fs::path& p : {discDir(), fs::path(fe10_user_dir()) / "battle-models-disc"}) {
+        const auto t = fs::last_write_time(p, ec);
+        if (ec || fs::file_time_type::clock::now() - t < std::chrono::hours(24)) continue;
+        fs::remove_all(p, ec);
+    }
+}
+void fe10_modbuild_pack_off(void) { gPackWant = false; }
 void fe10_modbuild_resume(void) {
     if (const char* p = fe10_setting("mods.movies_pending", ""); !p || !*p) return;
     else gMoviesFrom = p;
@@ -822,9 +961,9 @@ void fe10_modbuild_resume(void) {
     start();
 }
 void fe10_modbuild_stop(void) {
-    if (gPhase.load() != 1) return;
-    cancelBuilder();
+    if (gPhase.load() == 1) cancelBuilder();
     for (int k = 0; k < 100 && gPhase.load() == 1; k++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    if (gDiscUsed) removeDiscDir();   /* the program ends now, maybe before the build thread gets to it */
 }
 std::string fe10_modbuilder_dir(void) { return findBuilder().dir; }
 std::string fe10_modbuilder_python(void) { return findBuilder().py; }
@@ -844,6 +983,35 @@ int fe10_modbuild_movies(void) {
 }
 int fe10_modbuild_open(void) { return gOpen.load(); }
 bool fe10_modbuild_choosing(void) { return gChoosing.load(); }
+bool fe10_modbuild_outdated(void) {
+    std::vector<const Made*> v = outdatedMods(true);
+    if (v.empty()) return false;
+    gRebuild = std::move(v);
+    gWin = FE10_WIN_REBUILD;
+    gPackWant = true;
+    return true;
+}
+void fe10_modbuild_later(void) {
+    for (const Made* m : gRebuild)
+        if (builtVersion(*m) < m->version) fe10_setting_set_int(("mods." + m->folder + ".later").c_str(), m->version);
+    fe10_settings_save();
+}
+/* game thread; the menu asks every frame, the files are looked at now and then */
+std::string fe10_modbuild_rebuild(std::string* what) {
+    static std::string label, names;
+    static int age;
+    if (age-- <= 0) {
+        age = 120;
+        label.clear(), names.clear();
+        const std::vector<const Made*> v = outdatedMods(false);
+        for (const Made* m : v)
+            for (const Step& s : gSteps)
+                if (m->step == s.id) label = s.title, names += (names.empty() ? "" : ", ") + label;
+        if (!v.empty()) label = v.size() == 1 ? "Rebuild " + label : "Rebuild " + std::to_string(v.size()) + " Mods";
+    }
+    if (what) *what = names;
+    return label;
+}
 bool fe10_modbuild_have_pack(void) {
     std::error_code ec;
     for (const char* m : {"sharp-font", "button-icons", "refined-props", "battle-models"})
@@ -854,7 +1022,8 @@ void fe10_modbuild_show(int win) {
     fe10_modbuild_done();
     if (gPhase.load() == 0) {
         gWin = win;
-        gPackWant = win == FE10_WIN_PACK;
+        gPackWant = win == FE10_WIN_PACK || win == FE10_WIN_REBUILD;
+        if (win == FE10_WIN_REBUILD) gRebuild = outdatedMods(false);
         lookAgain();
     }
     gOpen = true;

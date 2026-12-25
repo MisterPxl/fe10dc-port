@@ -2,7 +2,11 @@
 #include "game/rT_80026898/types.h"
 extern "C" {
 extern Unit* lbl_804CB3E0;
+#if TARGET_PC
+extern FE10_P32(void) lbl_804CB3E8; /* 32-bit slot; the item bytes b4/b5 follow at +4 */
+#else
 extern void* lbl_804CB3E8;
+#endif
 void fn_8011B32C(void*, void*);
 void* fn_8011A158(void*);
 void fn_80111B34(Item*);

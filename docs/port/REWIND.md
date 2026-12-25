@@ -7,7 +7,7 @@ later Fire Emblem games. Code: `port/rvl-extra/rewind.cpp` (snapshots, restore, 
 
 ## Use
 
-- Mod menu (F1) section **Rewind**: "Enable rewind", "Uses per chapter" (1..10 or
+- Mod menu (F1) page **Rewind and Checkpoints**: "Enable rewind", "Uses per chapter" (1..10 or
   "Unlimited"), "RNG afterwards" ("Reroll" / "Keep"), status line and a button "Rewind now...".
 - In the map's player phase, with no unit selected:
   - button **R** (keyboard) or **LB** (controller); input action `rewind`, rebindable on the

@@ -49,7 +49,11 @@ static inline Card* at2(CD* d, int i) { Card* c = d->c; return &c[i]; }
 static inline Card* at3(CD* d, int i) { return (Card*)((char*)d + 4) + i; }
 static inline CD* cd() { return (CD*)fn_80077064(lbl_80371974 + 0x17d); }
 void fn_8021C31C(SO* o) {
+#if TARGET_PC
+    u8 st[8]; /* fn_80089BFC writes 6 bytes */
+#else
     u8 st[4];
+#endif
 /*P*/
     s8 n;
     u8 r;

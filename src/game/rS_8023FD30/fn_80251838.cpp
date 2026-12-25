@@ -226,12 +226,17 @@ static inline void* heapAlloc(u32 size) {
     return fn_8030E344(lbl_804CBFDC, size, 0x20);
 }
 
+#if TARGET_PC   /* rand() of the Wii library ends at 32767; on macOS and Linux it goes far beyond */
+#define SND_RAND() (fn_80290EAC() & 0x7FFF)
+#else
+#define SND_RAND() fn_80290EAC()
+#endif
 static inline f32 randA(SndCfg* cfg) {
-    return fn_8017F68C(0, cfg->rndB, cfg->rndA, fn_80290EAC(), 32767.0f);
+    return fn_8017F68C(0, cfg->rndB, cfg->rndA, SND_RAND(), 32767.0f);
 }
 
 static inline f32 randB(SndCfg* cfg) {
-    return fn_8017F68C(0, cfg->v1B, cfg->v1A, fn_80290EAC(), 32767.0f);
+    return fn_8017F68C(0, cfg->v1B, cfg->v1A, SND_RAND(), 32767.0f);
 }
 
 static inline f32 pitchVar(SndCfg* cfg, f32 r) {

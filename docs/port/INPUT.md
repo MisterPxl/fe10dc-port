@@ -227,6 +227,7 @@ The same layout as the Path of Radiance port. `kActs` in input.cpp is the table.
 | J L I K | turn / tilt the camera | B + d-pad |
 | H | Home | Home |
 | R / Tab / F1 / F2 / F11 | rewind / turbo / mod menu / HD textures on/off / fullscreen | |
+| F5 / F9 | save a checkpoint / load the newest ([CHECKPOINTS.md](CHECKPOINTS.md)); no controller button by default | |
 
 The mouse wheel is up/down as before, the controller defaults did not change.
 

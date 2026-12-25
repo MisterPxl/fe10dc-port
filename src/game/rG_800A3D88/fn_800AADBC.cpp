@@ -33,7 +33,11 @@ void fn_800AADBC(SA* p, int k) {
         fn_801CE2F4(q, v, p);
     }
 }
+#if TARGET_PC
+struct Hh { u16 pad0[4]; FE10_BE16 m8; };
+#else
 struct Hh { u16 pad0[4]; u16 m8; };
+#endif
 #if TARGET_PC
 struct In { u8 pad[0x18]; u32 m18; f32 m1c, m20, m24; u8 p28[0x9C-0x28]; u32 m9c; u8 pa0[4]; FE10_P32(Chr) a4; u8 pa8[8]; FE10_P32(void) mb0; u8 pb4[0xC4-0xB4]; FE10_P32(Hh) c4; };
 #else

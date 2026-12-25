@@ -9,7 +9,8 @@
 #include <cstdio>
 #include <string>
 
-inline std::string fe10_win_pick_folder(const char* title) {
+/* files: several of them, one path per line, only those with this extension ("*.checkpoint") */
+inline std::string fe10_win_pick(const char* title, const wchar_t* files) {
     std::string out;
     const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     IFileOpenDialog* d = nullptr;
@@ -20,24 +21,33 @@ inline std::string fe10_win_pick_folder(const char* title) {
         d->SetTitle(t);
         DWORD o = 0;
         d->GetOptions(&o);
-        d->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
-        IShellItem* it = nullptr;
+        d->SetOptions(o | (files ? FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST : FOS_PICKFOLDERS) | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
+                      FOS_NOCHANGEDIR);
+        const COMDLG_FILTERSPEC kind = {files, files};
+        if (files) d->SetFileTypes(1, &kind);
+        IShellItemArray* all = nullptr;
+        DWORD n = 0;
         hr = d->Show(nullptr);
-        if (SUCCEEDED(hr)) hr = d->GetResult(&it);
-        if (SUCCEEDED(hr)) {
+        if (SUCCEEDED(hr)) hr = d->GetResults(&all);
+        if (SUCCEEDED(hr)) hr = all->GetCount(&n);
+        for (DWORD i = 0; SUCCEEDED(hr) && i < n; i++) {
+            IShellItem* it = nullptr;
             wchar_t* w = nullptr;
-            hr = it->GetDisplayName(SIGDN_FILESYSPATH, &w);
+            hr = all->GetItemAt(i, &it);
+            if (SUCCEEDED(hr)) hr = it->GetDisplayName(SIGDN_FILESYSPATH, &w);
             if (SUCCEEDED(hr)) {
-                const int n = WideCharToMultiByte(CP_ACP, 0, w, -1, nullptr, 0, nullptr, nullptr);
-                if (n > 1) {
-                    out.resize((size_t)n);
-                    WideCharToMultiByte(CP_ACP, 0, w, -1, &out[0], n, nullptr, nullptr);
-                    out.resize((size_t)n - 1);
+                const int len = WideCharToMultiByte(CP_ACP, 0, w, -1, nullptr, 0, nullptr, nullptr);
+                if (len > 1) {
+                    std::string one((size_t)len, 0);
+                    WideCharToMultiByte(CP_ACP, 0, w, -1, &one[0], len, nullptr, nullptr);
+                    one.resize((size_t)len - 1);
+                    out += (out.empty() ? "" : "\n") + one;
                 }
                 CoTaskMemFree(w);
             }
-            it->Release();
+            if (it) it->Release();
         }
+        if (all) all->Release();
         d->Release();
     }
     if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
@@ -45,5 +55,6 @@ inline std::string fe10_win_pick_folder(const char* title) {
     if (SUCCEEDED(init)) CoUninitialize();
     return out;
 }
+inline std::string fe10_win_pick_folder(const char* title) { return fe10_win_pick(title, nullptr); }
 #endif
 #endif

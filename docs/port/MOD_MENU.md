@@ -38,7 +38,7 @@ and controller assignment remain open.
 | anywhere (title, map, cutscenes, movies) | hold **Select+Start** (Wii −/+; Xbox View+Menu, PlayStation Share/Options) for 0.5 s; again to close |
 | anywhere | F1 / the controller's guide button (as before) |
 | title file menu (and the chapter-end save menus) | the game's help bar shows "⊖ Mod Settings"; **Minus** (pad Select, key 3) opens the menu |
-| map menu (player phase) | entry **Mod Settings** between Battle Save / Rewind / Restart and End |
+| map menu (player phase) | entry **Mod Settings** between Battle Save / Rewind / Checkpoints / Restart and End |
 
 The game's file menu has six fixed entries filling the screen (Resume Chapter … Extras, six
 window slots in its 0x4F0-byte state at `lbl_804CB934`) and the US version has no options menu on
@@ -53,8 +53,8 @@ again or held 10 frames alone, so pressing Select as the first half of Select+St
 open and then immediately close the menu.
 
 The map menu entry uses the Rewind mechanism (REWIND.md "Map menu entry"): a copy of End's
-vtable with name/help/state/select replaced; `rewind_ui.cpp` now builds two lists, both with
-Mod Settings before End, one also with Rewind, and switches `lbl_804CB160[0]` with the rewind
+vtable with name/help/state/select replaced; `rewind_ui.cpp` builds four lists, all with
+Mod Settings before End, with and without Rewind and Checkpoints, and switches `lbl_804CB160[0]` with the rewind
 setting. Select returns 1|4 (close + the game's select sound); the mod menu opens on the next
 frame and the map is back at the free cursor when it closes.
 
@@ -95,9 +95,9 @@ height / 448, the panel is at most 520 x 420 units, centred, so it fits 4:3 and 
 
 ## Pages and navigation
 
-Main page: Graphics (also "Battle models on the map", key still `[map]
-battle_models_on_map`; "Shader progress bar", `[graphics] shader_progress`, a bar in the bottom
-right corner while shader pipelines compile, on by default), Textures, Mods, Speed, Text and Battles, Map, Rewind, Game Rules, Controls (with Button Bindings), Saves (export / import, [SAVE_TRANSFER.md](SAVE_TRANSFER.md); not on iOS), Touch (iOS / when touch is on), Advanced View. Each page
+Main page: Graphics ("Shader progress bar", `[graphics] shader_progress`: a bar in the bottom
+right corner while shader pipelines compile, on by default), Audio (launcher builds), Textures, Mods (also "Battle models on map", key still `[map]
+battle_models_on_map`), Speed, Rewind and Checkpoints, Controls (with Button Bindings), Game Rules, Updates (search and install, [UPDATE.md](UPDATE.md)), Saves (export / import, [SAVE_TRANSFER.md](SAVE_TRANSFER.md); not on iOS), Touch (iOS / when touch is on), Advanced View. Each page
 is a list of rows (`fe10/gamemenu.h`: Section, Toggle, Choice, Action, Info, Binding) built every
 frame by the file that owns the setting (`fe10_rows_*` in mods.cpp, input.cpp, touch.cpp,
 rewind_ui.cpp), so values are always current. Up/Down select (with repeat), Left/Right change a
@@ -122,6 +122,11 @@ once more. Restart notes appear as orange rows.
 | Mods (2026-12-22) | **Import HD Movies from Blu-ray**: takes a folder of its own (`mods.movies_folder`) and leaves the HD texture folder alone. Only there while some of the ten movies are missing in `hd-movies/videos`; without any movies it stands alone, without **Movie language** and **Subtitles**. |
 | Speed | "EXP and level-up" renamed **EXP and level-up animation**. Turbo button default **Toggle**. |
 | Text and Battles | **Danger zone** + colour moved here from Map; the help names the in-game button (Wii B tapped alone: the bound controller button and key, default Y / Triangle and V). |
+| Speed, Mods (2026-12-23) | The pages Text and Battles and Map are gone. **Instant text** and **Auto-advance** are on Speed; **Danger zone**, **Danger zone colour**, **Hidden items** and **Always find treasure** are on Mods, and so are **Battle models on map** (now a single row there, with Generate / Regenerate below it) and **Portraits in base menus** from Graphics (was "Portraits in base unit panels"); the danger zone rows are the last ones of the page. The settings keys are the same. The notes under Auto-advance and EXP and level-up animation are gone, the turbo inputs are named in the help text of **Turbo button**. Main page: **Controls** right after Rewind, **Updates** after Game Rules. |
+| all (2026-12-23) | No name, value or help text is cut off any more. Shorter names: **Item and skill icons**, **Text labels** (Textures), **Unlock Hard mode** (Game Rules), **Mouse control** (Controls); the save slots say "+ Battle" (the turn is in the help text). Button Bindings shows the first key, the first button and the number of the others ("X, A / Cross +4") when the list is too long, the help text has all. Check: `FE10_TRACE_MENU=1` logs "cut [page] ..." for each text that does not fit and "0 texts do not fit". |
+| Textures, Mods, Speed (2026-12-23) | **Load HD Textures** and **Remove HD textures folder** are gone from Textures: **Mods > Set Mod Folder** chooses and removes the folder (also one chosen on Textures before). The On / Off row of each HD texture pack is on Mods now, with the same `[mods]` key; Textures says so when no pack is on. **A changes enemy speed** is gone from Speed together with its function and its "Enemy phase Nx" badge; an old `speed.enemy_button = on` does nothing. |
+| Rewind and Checkpoints (2026-12-24) | The page Rewind also holds the checkpoints ([CHECKPOINTS.md](CHECKPOINTS.md)). Options show only while their switch is on; "Random numbers" is one of the Rewind options and stands above Checkpoints. |
+| Speed, Mods, Graphics (2026-12-25, this fork) | **Units on the map**, **Battle animations** and **Skip read dialogue** are on Speed, **Add texture pack** is on Mods, **Shader progress bar** is on Graphics. Upstream has no rows for them. Button Bindings keeps the two columns of the launcher; there is no page "Change Control". |
 | Rewind | RNG afterwards default **Keep** (`rewind.rng = same`). |
 | Game Rules | Level-ups "Random" renamed **Random (original)**. |
 

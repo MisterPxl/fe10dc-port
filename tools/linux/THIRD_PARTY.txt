@@ -17,7 +17,7 @@ Bundled or linked components and their licenses:
   https://github.com/zyantific/zydis - MIT License.
 - GCC runtime libraries (libstdc++, libgcc_s), used only when the system's are older -
   GPL-3.0 WITH GCC-exception-3.1.
-- decomp-toolkit (dtk, disc image reader), https://github.com/encounter/decomp-toolkit -
+- nod v2.0.0-alpha.12 (libnod.so, disc image reader), https://github.com/encounter/nod -
   MIT OR Apache-2.0.
 - FFmpeg 9.0.3 (modbuilder/ffmpeg/ffmpeg, a separate program that converts the movies of the
   player's Blu-ray), https://ffmpeg.org - LGPL-2.1-or-later, built without GPL parts by

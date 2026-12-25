@@ -7,7 +7,7 @@ extern u8* lbl_804CB668;
 int fn_80109A2C(u8**);
 int fn_80291188(const char*, const char*);
 #if TARGET_PC
-struct Entry10 { FE10_P32(const char) name; s16 slot[5]; u8 pad[2]; };
+struct Entry10 { FE10_P32(const char) name; FE10_BES16 slot[5]; u8 pad[2]; };
 #else
 struct Entry10 { const char* name; s16 slot[5]; u8 pad[2]; };
 #endif

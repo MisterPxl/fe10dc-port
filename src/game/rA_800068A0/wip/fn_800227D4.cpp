@@ -111,6 +111,9 @@ extern void fn_802355D4(void);
 extern void fn_80011D50(void);
 extern void fn_8017FA40(void);
 extern void fn_8008A15C(void);
+#if TARGET_PC
+extern void fe10_leave_tick(void);   /* port/rvl-extra/leave.cpp */
+#endif
 int main(void) {
     lbl_804CB0F4 = fn_8031F69C();
     while (SCCheckStatus() == 1) {
@@ -162,6 +165,9 @@ int main(void) {
     fn_800CDF44();
     fn_8007F7E0();
     while (1) {
+#if TARGET_PC
+        fe10_leave_tick();
+#endif
         while (lbl_804CB0F0 != 0) {
             fn_80320548(fn_8031F69C());
         }

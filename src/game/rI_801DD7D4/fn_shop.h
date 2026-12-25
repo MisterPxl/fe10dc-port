@@ -252,7 +252,11 @@ struct Ps { s16 x, y; };
 #define MV(w, xv, yv) {     s16 y = yv;     Pt p;     p.x = xv;     p.y = y;     fn_801E495C(o, w, &p, 0); }
 
 extern char lbl_8041EB20[];
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline Pt mk(u32 r) { Pt p; p.x = (s16)r; p.y = (s16)(r >> 16); return p; }
+#else
 static inline Pt mk(u32 r) { Pt p; p.x = r >> 16; p.y = r; return p; }
+#endif
 void fn_80207EEC_(void);
 #define PRICE(o, it) ((int)(*(f32*)((u8*)o + 0x60) * (f32)fn_80111074(it)))
 

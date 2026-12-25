@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "fe10/disc_image.h"
 #include "fe10/endian.h"
 #include "fe10/host.h"
 
@@ -209,7 +210,11 @@ void fe10_ClearEffect__Q44nw4r3snd6detail9AxManagerFQ34nw4r3snd6AuxBusi(void*, i
     std::lock_guard<std::mutex> g(snd::lock());
     snd::setBusEffect(bus, 0);
 }
-void fe10_SetOutputMode__Q44nw4r3snd6detail9AxManagerFQ34nw4r3snd10OutputMode(void*, int m) { gOutputMode = m; }
+void fe10_SetOutputMode__Q44nw4r3snd6detail9AxManagerFQ34nw4r3snd10OutputMode(void*, int m) {
+    std::lock_guard<std::mutex> g(snd::lock());
+    gOutputMode = m;   /* 0 stereo, 2 Dolby Pro Logic II (played as stereo), 3 mono */
+    snd::setMono(m == 3);
+}
 int fe10_GetOutputMode__Q44nw4r3snd6detail9AxManagerFv(void*) { return gOutputMode; }
 void fe10_PrepareReset__Q44nw4r3snd6detail9AxManagerFv(void*) {}
 
@@ -266,6 +271,7 @@ int fe10_Open__Q34nw4r3snd15DvdSoundArchiveFPCc(void* arc, const char* path) {
     initOnce();
     const char* p = (const char*)HP(path);
     std::lock_guard<std::mutex> g(snd::lock());
+    snd::gSource = {fe10_disc_find, fe10_disc_read};
     if (!snd::init(brsarPath(p).c_str())) return 0;
     /* the game reads the RSAR header copy at +0x108 (SYMB size at +0x11C, INFO size at
        +0x124) to size the buffers it hands to LoadHeader / LoadLabelStringData */

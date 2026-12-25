@@ -27,6 +27,8 @@ struct UV {
 struct PrimCmd {
     FE10_P32(PrimCmd) next; /* 0x00 */
     u8 type;       /* 0x04 */
+    u8 size;       /* 0x05 */
+    u8 overHole;   /* 0x06: free on the Wii, fe10_prim_over_hole */
     f32 z;         /* 0x08 */
     RGBA col;      /* 0x0C */
     union {
@@ -87,6 +89,9 @@ struct PrimCmd {
 
 extern "C" {
 
+#if TARGET_PC
+void fe10_prim_snap(f32* q);   /* gx_aurora.cpp */
+#endif
 void fn_80304314(int prim, int fmt, int n);
 void fn_80304538(int a, int b);
 void fn_80080CD4(PrimCmd* c, u8 r, u8 g, u8 b, u8 a);
@@ -176,6 +181,19 @@ void fn_8007F048(PrimCmd* c, u32 alpha, u8 s) {
         case 0:
             break;
         case 1:
+#if TARGET_PC
+            if (c->overHole) {
+                UV q[2] = {c->quad.v[0], c->quad.v[1]};
+                fe10_prim_snap(&q[0].x);
+                fn_80304314(0x98, 0, 4);
+                for (int i = 0; i < 4; i++) {
+                    pos3(q[i & 1].x, q[i >> 1].y, c->z);
+                    col4(r, g, b, a);
+                    tex2(q[i & 1].u, q[i >> 1].v);
+                }
+                break;
+            }
+#endif
             fn_80304314(0x98, 0, 4);
             RV(0, 0)
             RV(1, 0)

@@ -76,8 +76,9 @@ Linux x86-64 can map addresses below 4 GB, so the port uses the Windows layout
 ## Packaging (`tools/linux/package.sh`)
 
 AppDir `dist/Radiant Dawn/`: `AppRun`, `usr/bin/fe10_host`, `usr/lib` (all libraries except the base
-system: glibc, GPU driver, Vulkan loader, X11/Wayland, sound servers), `usr/lib/compat` (libstdc++,
-libgcc_s, used only when the system's are older), `usr/libexec/radiant-dawn/dtk`,
+system: glibc, GPU driver, Vulkan loader, X11/Wayland, sound servers; also `libnod.so`, which reads
+the disc image, [DISC_IMAGE.md](DISC_IMAGE.md)), `usr/lib/compat` (libstdc++,
+libgcc_s, used only when the system's are older),
 `usr/share/radiant-dawn/mods` (bundled mods: `AppRun` exports `FE10_BUNDLED_MODS`, `host_main.cpp`
 links each into the user's mods folder unless a real folder of that name is there). `--appimage`
 packs it with appimagetool 1.9.0 (downloaded once into `build/tools`). The package only runs on

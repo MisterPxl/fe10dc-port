@@ -41,7 +41,7 @@ std::string active_root(const std::string& directory, const Manifest& manifest, 
 void visit_files(const std::filesystem::path& root, bool skipHidden,
                  const std::function<void(const std::filesystem::directory_entry&)>& visit);
 TextureLayout texture_layout(const Manifest& manifest, const std::string& root);
-// A texture pack outside the mods folder ("Load HD Textures"): <pack>/textures, or the pack folder itself.
+// A texture pack outside the mods folder ("Set Mod Folder"): <pack>/textures, or the pack folder itself.
 TextureLayout pack_layout(const std::string& root);
 bool category_hd(int category);
 std::vector<std::string> texture_folders(const Manifest& manifest, const TextureLayout& layout, int category);

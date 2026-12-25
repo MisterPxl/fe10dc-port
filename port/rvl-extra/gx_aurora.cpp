@@ -23,6 +23,7 @@
 #include <aurora/gfx.h>
 #include <chrono>
 #include <thread>
+#include <aurora/math.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 #include <dolphin/vi.h>
@@ -71,6 +72,7 @@ static inline void* dlsym(void*, const char* name) { return (void*)GetProcAddres
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -81,6 +83,7 @@ std::mutex gGfx;
 static unsigned long gPipeWrites, gBegins;
 static int gFrameNo;
 extern "C" u32 fe10_bot_buttons(int frame, u32* trig);   /* bot.cpp */
+extern "C" u32 fe10_leave_buttons(u32* trig);   /* leave.cpp */
 extern "C" bool fe10_bot_active(void);
 extern "C" bool fe10_bot_take_shot(void);
 namespace {
@@ -484,6 +487,42 @@ void fe10_wgpipe_write(unsigned size, unsigned long long v) {
    capture is read back asynchronously, a few frames later) */
 extern "C" const char* fe10_lineup_shot_take(int* crop);   /* bmlineup.cpp: named, cropped captures */
 extern "C" void fe10_lineup_shot_written(void);
+/* pictures for the program itself (checkpointmenu.cpp), read back like the test shots but to memory */
+extern "C++" {
+struct PictureRequest { std::string key; void (*fn)(const std::string&, const uint8_t*, unsigned, unsigned); };
+static std::mutex gPictureLock;   /* its own: the menu windows run with gGfx held */
+static std::vector<PictureRequest> gPictureRequests;
+void fe10_gfx_request_picture(const std::string& key, void (*fn)(const std::string& key, const uint8_t* rgba, unsigned w, unsigned h)) {
+    std::lock_guard lk{gPictureLock};
+    if (gActive) gPictureRequests.push_back({key, fn});
+}
+static void pictures(int frame, bool drawn) {
+    static AuroraReadbackStream stream;
+    static PictureRequest now;
+    static u32 w, h;
+    static int pending = -1;
+    if (pending >= 0) {
+        std::vector<u32> px((size_t)w * h);
+        AuroraReadbackDest d{(u64)pending, px.data(), (u32)(px.size() * 4), GX_FALSE};
+        if (AuroraReadbackGet(stream, &d, 1) && d.found) {
+            std::thread([px = std::move(px), r = now, pw = w, ph = h] { r.fn(r.key, (const uint8_t*)px.data(), pw, ph); }).detach();
+            pending = -1;
+        } else if (frame - pending > 600) {
+            pending = -1;
+        }
+    }
+    if (pending >= 0 || !drawn) return;
+    {
+        std::lock_guard lk{gPictureLock};
+        if (gPictureRequests.empty()) return;
+        now = std::move(gPictureRequests.front());
+        gPictureRequests.erase(gPictureRequests.begin());
+    }
+    if (!stream) stream = AuroraReadbackCreateStream();
+    if (AuroraReadbackCaptureColor(stream, (u64)frame, &w, &h)) pending = frame;
+}
+
+}   /* extern "C++" */
 static void shots(int frame, bool drawn) {
     static const char* spec = getenv("FE10_SHOT");
     static AuroraReadbackStream stream;
@@ -651,7 +690,7 @@ void fe10_gfx_frame(void) {
     if (!gActive) return;
     static int sFrames;
     std::unique_lock lk{gGfx};
-    if (gInFrame) shots(sFrames, !gSkipping);
+    if (gInFrame) shots(sFrames, !gSkipping), pictures(sFrames, !gSkipping);
     if (!gSkipping) {
         gRendered++;
         /* The frame that opens next stays open while the map is taken down (below) and is the first one
@@ -1044,8 +1083,6 @@ extern "C" {
 /* ---- input: KPAD through Aurora (SDL gamepads / keyboard). FE10_AUTOPRESS="F:MASK,..." ORs
    MASK into the buttons of channel 0 at frame F (hold + trig), for unattended tests:
    A = 0x800, B = 0x400, PLUS = 0x10, MINUS = 0x1000, 1 = 0x200, 2 = 0x100, d-pad 1/2/4/8 ---- */
-static std::atomic<u32> gPadTrig{0};
-extern "C" u32 fe10_pad_trig_take(void) { return gPadTrig.exchange(0, std::memory_order_relaxed); }
 s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     s32 n = KPADRead(chan, samples, count);
     /* fast forward (FE10_FAST / turbo Max): Aurora samples the remote in real time (~200 Hz,
@@ -1124,7 +1161,9 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     /* FE10_BOT closed-loop test driver (bot.cpp) */
     if (chan == 0 && count > 0) {
         u32 t = 0;
-        u32 m = fe10_bot_buttons(gFrameNo, &t);
+        u32 m = fe10_bot_buttons(gFrameNo, &t), lt = 0;
+        m |= fe10_leave_buttons(&lt);
+        t |= lt;
         if (m) {
             if (n <= 0) {
                 memset(samples, 0, sizeof(KPADStatus));
@@ -1151,9 +1190,6 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
         }
         sPrev = m;
     }
-    /* presses the game sees on channel 0, for the enemy phase speed button (gameplay.cpp) */
-    if (chan == 0)
-        for (s32 i = 0; i < n; i++) gPadTrig.fetch_or(samples[i].trig, std::memory_order_relaxed);
     if (getenv("FE10_TRACE_PAD") && chan == 0) {
         static s32 ln = -99;
         static u32 lh = ~0u;
@@ -1484,4 +1520,62 @@ extern "C" void fe10_trace_fill(int x, int y, int lim, void* ra) {
     if (!on) return;
     Dl_info di{};
     fprintf(stderr, "fe10: fill f%d at %d,%d limit %d <- %s\n", gFrameNo, x, y, lim, dladdr(ra, &di) && di.dli_sname ? di.dli_sname : "?");
+}
+
+/* ---- eye and mouth sprites of portraits with MSAA (docs/port/P4_GFX.md "Dark lines across portraits") ----
+   A portrait has see-through holes and the sprites are drawn exactly over them. With MSAA a sprite covers a pixel at
+   its edge only in part, but the portrait's texture is read once, at the pixel's centre: there the hole, so the
+   background showed as a thin line. The edges of these sprites go to the pixel edges, the UVs along with them, so that
+   they cover exactly the pixels whose centre is inside, as without MSAA. */
+namespace aurora::vi {
+Vec2<uint32_t> configured_fb_size() noexcept;
+}
+/* the 2D command made last (rJ fn_8007DEE4.cpp CUR()) is such a sprite: free byte +6 of the command */
+extern "C" uint8_t* lbl_804CB5C0;
+extern "C" void fe10_prim_over_hole(void) {
+    const uint8_t* node = (const uint8_t*)fe10_p32(*(const uint32_t*)(lbl_804CB5C0 + 0xC));
+    ((uint8_t*)fe10_p32(*(const uint32_t*)(node + 4)))[6] = 1;
+}
+static const float* gPrimMtx;   /* 3x4 position matrix of the 2D node being drawn */
+extern "C" void fe10_prim_mtx(const float* m) { gPrimMtx = m; }
+/* one axis: positions q[0] and q[4], their UVs q[2] and q[6]; pixel = k * position + c */
+static void snapAxis(float* q, float k, float c) {
+    const float p0 = q[0], p1 = q[4], u0 = q[2], u1 = q[6];
+    if (k == 0.f || p0 == p1) return;
+    const float n0 = (std::ceil(k * p0 + c - 0.5f) - c) / k, n1 = (std::ceil(k * p1 + c - 0.5f) - c) / k;
+    if (std::fabs(k * (n1 - n0)) < 0.5f) return;   /* thinner than a pixel */
+    const float du = (u1 - u0) / (p1 - p0);
+    q[0] = n0, q[4] = n1;
+    q[2] = u0 + (n0 - p0) * du, q[6] = u1 + (n1 - p1) * du;
+}
+/* q: x0 y0 u0 v0 x1 y1 u1 v1 */
+extern "C" void fe10_prim_snap(float* q) {
+    if (!gActive || !gPrimMtx || fe10_mods_msaa() <= 1) return;
+    const float* m = gPrimMtx;
+    float p[7], vp[6];
+    GXGetProjectionv(p);
+    GXGetViewportv(vp);
+    if (p[0] == 0.f || m[1] != 0.f || m[4] != 0.f) return;   /* perspective or rotated */
+    const AuroraWindowSize ws = aurora_get_window_size();
+    const auto fb = aurora::vi::configured_fb_size();
+    if (!fb.x || !fb.y) return;
+    const float sx = (float)ws.fb_width / fb.x, sy = (float)ws.fb_height / fb.y;
+    const float hx = vp[2] / 2 * sx, hy = -vp[3] / 2 * sy;
+    snapAxis(q, hx * p[1] * m[0], hx * (p[1] * m[3] + p[2] + 1.f) + vp[0] * sx);
+    snapAxis(q + 1, hy * p[3] * m[5], hy * (p[3] * m[7] + p[4] - 1.f) + vp[1] * sy);
+}
+
+/* Depth under the sun, for its lens flare (rG fn_800A8CC0, the only GXPeekZ of the game). The value comes from a capture
+   of an earlier frame. Where the GPU cannot read depth back (4x MSAA), only the sun's position decides, as if nothing
+   stood in front of it. */
+extern "C" uint32_t fe10_peek_z(uint16_t x, uint16_t y) {
+    static AuroraReadbackStream stream;
+    static uint32_t last = 0xFFFFFF;
+    if (!gActive) return 0xFFFFFF;
+    if (!stream) stream = AuroraReadbackCreateStream();
+    AuroraReadbackDest d{0, &last, sizeof last, GX_FALSE};
+    AuroraReadbackGet(stream, &d, 1);
+    const AuroraReadbackPeekRequest rq{0, AURORA_READBACK_PEEK_Z, x, y};
+    if (!AuroraReadbackCapturePeeks(stream, &rq, 1)) last = 0xFFFFFF;
+    return last;
 }

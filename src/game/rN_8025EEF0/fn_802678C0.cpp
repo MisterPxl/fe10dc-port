@@ -38,7 +38,11 @@ struct SlotAnim { u8 pad[0x30]; u8 m30; s8 m31; u8 pad32[0xA]; FE10_P32(void) un
 struct SlotAnim { u8 pad[0x30]; u8 m30; s8 m31; u8 pad32[0xA]; void* unit; u8 pad40[8]; f32 m48; f32 m4C; f32 m50; };
 #endif
 struct PtP { s16 x, y; };
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline PtP mk(u32 r) { PtP p; p.x = (s16)r; p.y = (s16)(r >> 16); return p; }
+#else
 static inline PtP mk(u32 r) { PtP p; p.x = r >> 16; p.y = r; return p; }
+#endif
 #define NXT m->p.x = (g2 + 1) % 3; m->p.y &= ~3;
 struct SlotMenuB { u8 pad[0x30]; };
 #if TARGET_PC

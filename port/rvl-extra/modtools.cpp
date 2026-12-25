@@ -43,11 +43,14 @@
 #endif
 
 #include <atomic>
+#include <chrono>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "fe10/disc_image.h"
 #include "fe10/mods.h"
 #include "fe10/setup.h"
 #if defined(__linux__) && __has_include("fe10/filedialog.h")
@@ -170,10 +173,36 @@ std::string pickFolder(const std::string& prompt) {
     return out;
 }
 
+}   /* namespace */
+/* for checkpointmenu.cpp; both block: call them off the game thread. "" = cancelled */
+std::string fe10_pick_folder(const std::string& prompt) { return pickFolder(prompt); }
+std::string fe10_pick_checkpoints(const std::string& prompt) {   /* several files, one path per line */
+    std::string out;
+#ifdef _WIN32
+    out = fe10_win_pick(prompt.c_str(), L"*.checkpoint");
+#elif defined(__APPLE__)
+    if (run({"/usr/bin/osascript", "-e", "set r to \"\"", "-e",
+             "repeat with f in (choose file with prompt \"" + prompt + "\" of type {\"checkpoint\"} with multiple selections allowed)", "-e",
+             "set r to r & POSIX path of f & linefeed", "-e", "end repeat", "-e", "r"}, &out) != 0) out.clear();
+#elif defined(FE10_HAVE_PORTAL)
+    static const SDL_DialogFileFilter kind[] = {{"Checkpoints", "checkpoint"}};
+    fe10_pick_result r = fe10_pick(SDL_FILEDIALOG_OPENFILE, prompt.c_str(), kind, 1, nullptr, "Import", true);
+    out = r.path;
+    if (r.failed) fprintf(stderr, "fe10: file dialog: no file chooser (xdg-desktop-portal)\n");
+#else
+    if (run({"zenity", "--file-selection", "--multiple", "--separator=\n", "--file-filter=*.checkpoint", "--title=" + prompt}, &out) != 0) out.clear();
+#endif
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    return out;
+}
+namespace {
+
 /* ---------------------------------------------------------------- battle model generator */
 std::mutex gGenMu;
 std::string gGenMsg;   /* last result ("" = none) */
 bool gGenRunning;
+std::atomic<bool> gGenStop;   /* the game is being closed */
+bool gGenUnpacking;    /* playing from a disc image: its files are written for the generator */
 #ifdef _WIN32
 HANDLE gGenProc;
 #else
@@ -192,6 +221,9 @@ std::string readLine(const std::string& p) {
     while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
     return s;
 }
+
+/* the disc files for the generator when the game plays from an image; the script removes them */
+std::string genDiscDir() { return std::string(fe10_user_dir()) + "/battle-models-disc"; }
 
 const char* kScript = "tools/mods/build_battle_models.py";
 std::string exeDir() {
@@ -254,6 +286,55 @@ void finished(int code) {
     fprintf(stderr, "fe10: battle models: %s\n", gGenMsg.c_str());
 }
 
+/* under gGenMu; false: gGenMsg says why */
+bool launchGenerator(const std::vector<std::string>& args, const std::string& src) {
+    (void)src;
+    remove(statusPath().c_str());
+#ifdef _WIN32
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    HANDLE log = CreateFileA(logPath().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, nullptr);
+    STARTUPINFOA si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    si.hStdOutput = log;
+    si.hStdError = log;
+    PROCESS_INFORMATION pi{};
+    std::string cmd = cmdLine(args);
+    std::vector<char> cb(cmd.begin(), cmd.end());
+    cb.push_back(0);
+    BOOL ok = CreateProcessA(nullptr, cb.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS,
+                             nullptr, src.c_str(), &si, &pi);
+    if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
+    if (!ok) {
+        gGenMsg = "Python could not be started.";
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    gGenProc = pi.hProcess;
+#else
+    std::vector<char*> av;
+    std::vector<std::string> full = {"/usr/bin/nice", "-n", "10"};
+    full.insert(full.end(), args.begin(), args.end());
+    for (auto& a : full) av.push_back(const_cast<char*>(a.c_str()));
+    av.push_back(nullptr);
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_addopen(&fa, 1, logPath().c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    posix_spawn_file_actions_adddup2(&fa, 1, 2);
+    int rc = posix_spawn(&gGenPid, exists("/usr/bin/nice") ? av[0] : av[3], &fa, nullptr,
+                         exists("/usr/bin/nice") ? av.data() : av.data() + 3, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    if (rc != 0) {
+        gGenPid = -1;
+        gGenMsg = "Python could not be started.";
+        return false;
+    }
+#endif
+    return true;
+}
+
 } // namespace
 
 extern "C" {
@@ -304,56 +385,52 @@ int fe10_bmgen_start(void) {
         return 0;
     }
     std::string mods = absPath(fe10_mods_dir()), files = absPath(fe10_dvd_root());
+    const bool image = fe10_disc_active();
     std::vector<std::string> args = py;
-    args.insert(args.end(), {src + "/" + kScript, "--files", files, "--mods", mods, "--status", statusPath()});
+    args.insert(args.end(), {src + "/" + kScript, "--files", image ? genDiscDir() : files, "--mods", mods, "--status", statusPath()});
+    if (image) args.push_back("--remove-files");
     if (const char* o = getenv("FE10_BMGEN_ONLY"); o && *o) args.insert(args.end(), {"--only", o});   /* tests */
-    remove(statusPath().c_str());
-#ifdef _WIN32
-    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
-    HANDLE log = CreateFileA(logPath().c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, nullptr);
-    STARTUPINFOA si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    si.hStdOutput = log;
-    si.hStdError = log;
-    PROCESS_INFORMATION pi{};
-    std::string cmd = cmdLine(args);
-    std::vector<char> cb(cmd.begin(), cmd.end());
-    cb.push_back(0);
-    BOOL ok = CreateProcessA(nullptr, cb.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS,
-                             nullptr, src.c_str(), &si, &pi);
-    if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
-    if (!ok) {
-        gGenMsg = "Python could not be started.";
-        return 0;
+    if (!image) {
+        if (!launchGenerator(args, src)) return 0;
+    } else {
+        gGenUnpacking = true;
+        std::thread([args, src] {
+            std::error_code ec;
+            std::filesystem::remove_all(genDiscDir(), ec);
+            std::string err = fe10_disc_unpack(fe10_disc_path(), genDiscDir(),
+                                               {"ymu", "zu", "FE10Anim.cms", "FE10Battle.cms", "FE10Data.cms"},
+                                               nullptr, [] { return gGenStop.load(); });
+            std::lock_guard lk{gGenMu};
+            gGenUnpacking = false;
+            if (err.empty() && !gGenStop && launchGenerator(args, src)) return;
+            if (!err.empty()) gGenMsg = "Generating failed: " + err;
+            gGenRunning = false;
+            std::filesystem::remove_all(genDiscDir(), ec);
+        }).detach();
     }
-    CloseHandle(pi.hThread);
-    gGenProc = pi.hProcess;
-#else
-    std::vector<char*> av;
-    std::vector<std::string> full = {"/usr/bin/nice", "-n", "10"};
-    full.insert(full.end(), args.begin(), args.end());
-    for (auto& a : full) av.push_back(const_cast<char*>(a.c_str()));
-    av.push_back(nullptr);
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_addopen(&fa, 1, logPath().c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    posix_spawn_file_actions_adddup2(&fa, 1, 2);
-    int rc = posix_spawn(&gGenPid, exists("/usr/bin/nice") ? av[0] : av[3], &fa, nullptr,
-                         exists("/usr/bin/nice") ? av.data() : av.data() + 3, environ);
-    posix_spawn_file_actions_destroy(&fa);
-    if (rc != 0) {
-        gGenPid = -1;
-        gGenMsg = "Python could not be started.";
-        return 0;
-    }
-#endif
     gGenRunning = true;
     gGenMsg.clear();
     fprintf(stderr, "fe10: battle models: generating with %s (source %s)\n", py[0].c_str(), src.c_str());
     return 1;
+}
+
+/* the game is being closed or started again (os_rvl.cpp, savetransfer.cpp): stop what would leave
+   disc files behind. A running generator goes on without the game and removes them itself. */
+void fe10_builds_quit(void) {
+    gGenStop = true;
+    fe10_modbuild_stop();
+    for (int k = 0; k < 100; k++) {
+        {
+            std::lock_guard lk{gGenMu};   /* the unpacking thread removes its files under it */
+            if (!gGenUnpacking) return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+}
+
+int fe10_bmgen_running(void) {
+    std::lock_guard lk{gGenMu};
+    return gGenRunning;
 }
 
 /* 0 idle, 1 running, 2 = just finished successfully (once: rescan the mods); text for the menu */
@@ -361,7 +438,7 @@ int fe10_bmgen_poll(char* text, size_t n) {
     int code = -1;
     {
         std::lock_guard lk{gGenMu};
-        if (gGenRunning) {
+        if (gGenRunning && !gGenUnpacking) {
 #ifdef _WIN32
             if (WaitForSingleObject(gGenProc, 0) == WAIT_OBJECT_0) {
                 DWORD c = 1;
@@ -387,6 +464,10 @@ int fe10_bmgen_poll(char* text, size_t n) {
     }
     std::lock_guard lk{gGenMu};
     if (gGenRunning) {
+        if (gGenUnpacking) {
+            snprintf(text, n, "Generating battle models: reading the disc ...");
+            return 1;
+        }
         std::string st = readLine(statusPath());
         int done = 0, total = 0;
         if (sscanf(st.c_str(), "progress %d %d", &done, &total) == 2 && total > 1)

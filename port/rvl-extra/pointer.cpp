@@ -5,6 +5,7 @@
    Source: the replacement PNG of an installed texture mod (the HD pack has it at 160x160:
    mods/<id>/textures/.../tex1_40x40_475f6c20a69d2292_14.png), else the disc texture decoded
    here. settings.ini [input] pointer = gauntlet | system. Main thread only (SDL events). */
+#include "fe10/disc_image.h"
 #include "fe10/input.h"
 #include "fe10/mods.h"
 
@@ -59,14 +60,20 @@ uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 /* window/route.tpl image 19 (CMPR = GX DXT1 in 8x8 tiles of four 4x4 blocks) -> RGBA */
 SDL_Surface* decodeDisc() {
     std::string path = std::string(fe10_files_root()) + "/window/route.tpl";
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) return nullptr;
     std::vector<uint8_t> b;
-    fseek(f, 0, SEEK_END);
-    b.resize((size_t)ftell(f));
-    fseek(f, 0, SEEK_SET);
-    size_t n = fread(b.data(), 1, b.size(), f);
-    fclose(f);
+    size_t n = 0;
+    if (uint32_t entry, len; fe10_disc_find(path, &entry, &len)) {   /* playing from the disc image */
+        b.resize(len);
+        n = (size_t)fe10_disc_read(entry, b.data(), len, 0);
+    } else {
+        FILE* f = fopen(path.c_str(), "rb");
+        if (!f) return nullptr;
+        fseek(f, 0, SEEK_END);
+        b.resize((size_t)ftell(f));
+        fseek(f, 0, SEEK_SET);
+        n = fread(b.data(), 1, b.size(), f);
+        fclose(f);
+    }
     if (n != b.size() || b.size() < 12 || be32(&b[0]) != 0x0020AF30u || be32(&b[4]) <= 19) return nullptr;
     uint32_t ent = be32(&b[8]) + 19 * 8;
     if (ent + 8 > b.size()) return nullptr;

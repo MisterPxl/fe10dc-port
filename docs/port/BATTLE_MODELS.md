@@ -1,7 +1,7 @@
 # Battle models on the map (prototype, branch port-battle-models)
 
-Mod switch `settings.ini` `[map] battle_models_on_map = on` (mod menu "Graphics" ->
-"Battle models on the map", takes effect at the next start). Code:
+Mod switch `settings.ini` `[map] battle_models_on_map = on` (mod menu "Mods" ->
+"Battle models on map", takes effect at the next start). Code:
 `port/rvl-extra/battlemodels.cpp`, hooks in `dvd_rvl.cpp` (DVDInit) and rE `fn_800F7A98`.
 
 ## How the game picks the models
@@ -318,7 +318,7 @@ Side-by-side shots: `private/battle_models_on_map/aktuell2/`.
   2, and the BtlProc script (fn_800EC358) then jumps past the attack motion (fn_800EC5A8 /
   fn_800ECCCC). Same on the Wii. With "Map" (option, or settings.ini `[battle] anims = map`) the
   retargeted atk/tack/avoid motions play on the battle models.
-- Merged with port-plan ca37a789 (English UI); the menu entry is "Battle models on the map".
+- Merged with port-plan ca37a789 (English UI); the menu entry is "Battle models on map" (Mods page since 2026-12-23).
   Shots `private/battle_models_on_map/aktuell3/`, `aktuell4/`, videos `video/endgame_*`.
 
 ## Polish 3 (2026-11-22): bow and footsteps

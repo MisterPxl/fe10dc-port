@@ -1,0 +1,13 @@
+diff --git a/lib/gfx/texture_replacement.cpp b/lib/gfx/texture_replacement.cpp
+index 03dda46..69c238d 100644
+--- a/lib/gfx/texture_replacement.cpp
++++ b/lib/gfx/texture_replacement.cpp
+@@ -846,7 +846,7 @@ void start_worker_pool() {
+     s_workers.emplace_back(
+         thread::Options{
+             .name = fmt::format("Aurora texture worker {}", i),
+-            .priority = thread::Priority::Low,
++            .priority = thread::Priority::Normal,
+         },
+         worker_main);
+   }

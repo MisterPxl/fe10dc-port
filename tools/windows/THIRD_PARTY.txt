@@ -23,7 +23,7 @@ Bundled or linked components and their licenses:
   (linked statically) - ZPL 2.1 / public domain parts.
 - Microsoft Visual C++ runtime (vcruntime140*.dll, msvcp140*.dll), copied from the builder's
   system by tools/windows/package.ps1 - Microsoft Visual C++ Redistributable license.
-- decomp-toolkit (dtk.exe, disc image reader), https://github.com/encounter/decomp-toolkit -
+- nod v2.0.0-alpha.12 (nod.dll, disc image reader), https://github.com/encounter/nod -
   MIT OR Apache-2.0.
 - FFmpeg 9.0.3 (modbuilder\ffmpeg\ffmpeg.exe, a separate program that converts the movies of the
   player's Blu-ray), https://ffmpeg.org - LGPL-2.1-or-later, built without GPL parts by

@@ -124,6 +124,10 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SourcesFile) | Out-Null
     Write-Host "== 4. generating sources.cmake (tools\port\host_sources.py)"
     $Python = Resolve-Python $Python
+    if (-not (Test-Path (Join-Path $Root "build\tools\nod\nod.dll"))) {
+        Invoke-Native { & $Python -I (Join-Path $Root "tools\port\fetch_nod.py") }   # reads disc images
+        if ($LASTEXITCODE -ne 0) { throw "fetch_nod.py failed ($LASTEXITCODE)" }
+    }
     Invoke-Native { & $Python (Join-Path $Root "tools\port\host_sources.py") --clang $Clang --out $SourcesFile -j $Jobs }
     if ($LASTEXITCODE -ne 0) { throw "host_sources.py failed ($LASTEXITCODE)" }
 

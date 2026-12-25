@@ -42,7 +42,11 @@ static inline LN* adv(LN* it, s16 n) {
     return it;
 }
 struct WS { u8 pad[0x68]; s16 cur[0x10]; Slot sl[4]; };
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline Pt mk(u32 r) { Pt p; p.x = (s16)r; p.y = (s16)(r >> 16); return p; }
+#else
 static inline Pt mk(u32 r) { Pt p; p.x = r >> 16; p.y = r; return p; }
+#endif
 #if TARGET_PC
 #define ATS(name, SZ, CU) \
 static inline ptr32<void>* name(VF* w, int i) { \

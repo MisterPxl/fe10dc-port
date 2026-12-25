@@ -2,7 +2,11 @@
 
 // Battle camera: start a camera effect if it differs from the running one.
 extern "C" {
+#if TARGET_PC
+struct Cam { u8 p[8]; FE10_BE16 m8; u8 pA; u8 mB; };
+#else
 struct Cam { u8 p[8]; u16 m8; u8 pA; u8 mB; };
+#endif
 struct CamR { u8 p[0x18]; int m18; };
 #if TARGET_PC
 struct Mod { u8 p[0x44]; FE10_P32(CamR) m44; u8 p48[0x58 - 0x48]; f32 m58; };

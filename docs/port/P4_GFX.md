@@ -438,6 +438,14 @@ overlapped pixels twice: a translucent portrait (dimmed behind the Items menu, `
 line there instead. Sprites are exactly the size of the hole again, and the portrait and its sprites are both moved
 by 1/64 unit (`FACE_POS`, `TARGET_PC`), so that no pixel centre lies on the common edge (2026-12-14).
 
+With 4x MSAA thin lines stayed around the eyes and the mouth of the original portraits (2026-12-24). A sprite covers a
+pixel at its edge only in part, while the portrait's texture is read once, at the pixel's centre: there the hole, so
+the background shows; on the other side the sprite overlaps the portrait, a bright line on see-through portraits. Now
+`fe10_prim_over_hole` marks the two sprites (free byte +6 of the 2D command) and with MSAA `fe10_prim_snap`
+(`gx_aurora.cpp`) puts their edges on pixel edges, with the UVs along: they cover the pixels whose centre is inside, as
+without MSAA. All other quads stay as they are. Checked at 2560x1440, 1920x1080 and 4:3: a talk of the prologue
+(9 to 17 lines per picture before, 0 after) and the Items menu; HD portraits had no lines before and have none now.
+
 ## Textures rewritten in place (2026-12-13)
 
 Aurora decodes a texture object once and keeps the result until the object is initialised again or its data version changes; it does not watch the

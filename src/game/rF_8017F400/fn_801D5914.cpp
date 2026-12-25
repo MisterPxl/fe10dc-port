@@ -259,7 +259,11 @@ void fn_801D5914(Widget* w, void* a) {
     ww = F(w, s16, 0xE) - F(w, s16, 0xA);
     int x = F(w, s16, 0x58);
     s16 room = (s16)ww - (x + pad);
+#if TARGET_PC
+    int sh = !(F(w, be32, 0x40) >> 31);
+#else
     int sh = !(F(w, u32, 0x40) >> 31);
+#endif
     if (WIDSEL(w, sh) != NULL) {
         switch (F(w, int, 0x4C)) {
         case 0:

@@ -23,8 +23,8 @@ struct FnT { MF f; FE10_P32(void) arg; };
 struct FnT { MF f; void* arg; };
 #endif
 extern MF lbl_8038F770;
-#if TARGET_PC   /* icon glyph ids: 6 native u32 words (data:4byte), not host pointers */
-extern const u32 lbl_803718F0[];
+#if TARGET_PC
+extern const u32 lbl_803718F0[]; /* icon numbers, 32 bits each */
 #else
 extern const char* lbl_803718F0[];
 #endif
@@ -127,7 +127,7 @@ void fn_802173C0(K* o, void* a) {
         fn_8007E154();
         fn_8007E720(-0.1f);
         fn_8007E164();
-        #if TARGET_PC
+#if TARGET_PC
         FONT->v18(x, (s16)y + ty2, (const char*)(uintptr_t)*sp);
 #else
         FONT->v18(x, (s16)y + ty2, *sp);

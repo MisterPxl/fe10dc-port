@@ -148,7 +148,11 @@ int fn_801658E4(Unit* u, s8 x, s8 y) {
         return 0;
     }
     s = fn_80158C98();
+#if TARGET_PC
+    if (s && (fe10_ld32(s + 0x14) & 0x800)) {
+#else
     if (s && (*(u32*)(s + 0x14) & 0x800)) {
+#endif
         return 0;
     }
     if (lbl_803EC898.ter[4][x + y * 0x40] == 0) {

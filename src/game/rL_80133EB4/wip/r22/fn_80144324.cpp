@@ -21,6 +21,9 @@
  */
 /* Cloud layer scroll: moves the texture offset and rebuilds its projection matrix. */
 #include "game/rL_80133EB4/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 struct Mtx { f32 m[12]; };
 struct Mtx44 { f32 m[12]; };
 struct Cloud {
@@ -57,10 +60,18 @@ void fn_80144324(Cloud* c) {
     if (fn_80068D74() == 0) return;
     Mtx mp;
     Mtx mv;
+#if TARGET_PC
+    c->x30 += w->x48 * w->x3c * fe10_calm_tick();
+#else
     c->x30 += w->x48 * w->x3c;
+#endif
     f32 k = 32.0f;
     f32 tx = k + c->x30;
+#if TARGET_PC
+    c->x34 += w->x4c * w->x3c * fe10_calm_tick();
+#else
     c->x34 += w->x4c * w->x3c;
+#endif
     f32 ty = k + c->x34;
     Vec e = tab[1], t = tab[0]; Look(&mv, tab[3], T(e, k + c->x30, k + c->x34), T(t, tx, ty));
     fn_80312D2C(&mp, -k, k, -k, k, 0.5f, 0.5f, 0.5f, 0.5f);

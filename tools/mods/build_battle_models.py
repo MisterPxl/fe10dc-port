@@ -27,6 +27,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import mod_versions  # noqa: E402
 
 SPECIAL = {
     # folder: (tool, extra environment)
@@ -67,6 +68,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--status", help="status file for the game's menu")
     ap.add_argument("--only", help="tests: only these map models (comma list)")
+    ap.add_argument("--remove-files", action="store_true",
+                    help="the game wrote --files out of a disc image for this run: remove it at the end")
     a = ap.parse_args()
     st = a.status
     procs = []
@@ -187,6 +190,8 @@ def main():
         os.replace(motions, cur)
         with open(os.path.join(mod, "mod.ini"), "w", encoding="utf-8", newline="\n") as f:
             f.write(MOD_INI)
+        if not a.only:
+            mod_versions.stamp(mod)
         shutil.rmtree(work, ignore_errors=True)
         status(st, "done %d" % n)
         return 0
@@ -196,6 +201,12 @@ def main():
                 p[1].kill()
         status(st, "error %s" % str(e).replace("\n", " "))
         return 1
+    finally:
+        # only the folder the game makes for this, whatever is passed
+        if a.remove_files and os.path.basename(os.path.normpath(a.files)) == "battle-models-disc":
+            for p in procs:
+                p[1].wait()
+            shutil.rmtree(a.files, ignore_errors=True)
 
 
 if __name__ == "__main__":

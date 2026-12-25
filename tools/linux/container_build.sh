@@ -18,6 +18,7 @@ PARENT="$(dirname "$ROOT")"   # mounted at the same path: mod links and --icon m
 UBU="${FE10_UBUNTU:-24.04}"
 IMG=fe10-linux-build:$UBU
 [[ -d "$ROOT/build/RFEE01/asm" && -d "$ROOT/deps/aurora/.git" ]] || { echo "error: run tools/linux/build.sh first (steps 1-3)" >&2; exit 1; }
+[[ -f "$ROOT/build/tools/nod/libnod.so" ]] || python3 -I "$ROOT/tools/port/fetch_nod.py"   # checkouts from before the disc image reader
 if ! "$D" image inspect "$IMG" >/dev/null 2>&1 || ! "$D" run --rm "$IMG" sh -c '! dpkg -s libsqlite3-dev >/dev/null 2>&1 && command -v desktop-file-validate >/dev/null && command -v patchelf >/dev/null && command -v nasm >/dev/null && python3 -c "import numpy, cairosvg"'; then
   "$D" build --build-arg UBU="$UBU" -t "$IMG" - <<'EOF'
 ARG UBU

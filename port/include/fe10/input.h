@@ -44,6 +44,7 @@ enum {
     FE10_ACT_STATUS,    /* unit status / help in one press: the game's Wii B + 1 */
     FE10_ACT_PAN_UP, FE10_ACT_PAN_DOWN, FE10_ACT_PAN_LEFT, FE10_ACT_PAN_RIGHT,   /* arrow keys: move
                            the camera over the map; the screen directions everywhere else */
+    FE10_ACT_CHECKPOINT_SAVE, FE10_ACT_CHECKPOINT_LOAD,   /* shortcuts of checkpointmenu.cpp */
     FE10_ACT_COUNT
 };
 
@@ -80,6 +81,7 @@ int fe10_input_chord_active(void);
    tap of Wii B alone (Y on a controller) made in this or the previous game frame */
 int fe10_input_take_next_unit(void);
 int fe10_input_take_b_tap(void);     /* the mod-menu button pair is held (input.cpp) */
+void fe10_input_sim_key(const char* name, int frames); /* bot.cpp: as if this key was held */
 void fe10_input_reload(void);            /* re-read settings.ini [input] / turbo (game-style menu) */
 void fe10_input_cancel_rebind(void);     /* the mod menu closed: drop a rebinding in progress */
 

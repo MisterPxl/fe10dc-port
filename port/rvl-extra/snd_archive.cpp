@@ -1,10 +1,12 @@
 /* Host sound engine: RSAR 1.4 archive and WaveInfo reader (docs/formats/sound.md 3).
-   The .brsar is memory-mapped; every table is parsed once at open. */
+   The .brsar is memory-mapped (from a disc image: read whole); every table is parsed once at open. */
 #include "snd_engine.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <thread>
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -24,7 +26,29 @@ inline uint16_t be16(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
 inline int16_t bes16(const uint8_t* p) { return (int16_t)be16(p); }
 }  // namespace
 
-bool MappedFile::map(const std::string& path) {
+Source gSource;
+
+bool MappedFile::map(const std::string& path, bool stream) {
+    uint32_t entry = 0, len = 0;
+    if (gSource.find && gSource.find(path, &entry, &len) && len) {
+        /* zeros until they are read: a stream that is ever faster than the disc is silent there */
+        std::shared_ptr<uint8_t> d((uint8_t*)calloc(1, len), free);
+        if (!d) return false;
+        static constexpr size_t kPart = 256 << 10;   /* several seconds of music, with all tables before them */
+        const size_t first = stream ? std::min<size_t>(len, kPart) : len;
+        if (gSource.read(entry, d.get(), first, 0) != (int64_t)first) return false;
+        if (first < len)
+            std::thread([d, entry, len, first] {
+                for (size_t at = first; at < len && d.use_count() > 1; at += kPart) {   /* 1: the sound is gone */
+                    const size_t k = std::min<size_t>(len - at, kPart);
+                    if (gSource.read(entry, d.get() + at, k, at) != (int64_t)k) return;
+                }
+            }).detach();
+        own = std::move(d);
+        p = own.get();
+        n = len;
+        return true;
+    }
 #ifdef _WIN32
     HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -61,6 +85,7 @@ bool MappedFile::map(const std::string& path) {
 }
 
 void MappedFile::unmap() {
+    if (own) p = nullptr, own.reset();
 #ifdef _WIN32
     if (p) UnmapViewOfFile(p);
 #else
@@ -78,6 +103,7 @@ bool Archive::open(const std::string& hostPath) {
     }
     raw = mf.p;
     size = mf.n;
+    bytes = mf.own;
     path = hostPath;
     size_t sl = hostPath.find_last_of("/\\");
     dir = sl == std::string::npos ? std::string() : hostPath.substr(0, sl + 1);

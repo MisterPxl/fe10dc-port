@@ -51,7 +51,7 @@ s32 fn_800B5AB8(s8 *arg0) {
         return var_r31_2;
     }
 #if TARGET_PC
-    if (M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x7C))), u16 *, 8) & 0x800)
+    if (fe10_ld16((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x7C)) + 8) & 0x800)   /* FE10BMotion record, big-endian */
 #else
     if (M2C_FIELD(M2C_FIELD(arg0, s8 **, 0x7C), u16 *, 8) & 0x800)
 #endif

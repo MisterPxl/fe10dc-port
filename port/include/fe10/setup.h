@@ -8,27 +8,29 @@
 #include <string>
 
 /* ---- the game disc (gamesetup.cpp, per platform) ---- */
-/* the tree to run from when one is stored and usable (settings.ini game.root, <user>/game):
-   its files/ folder, else "" */
+/* what to run from when it is stored and usable (settings.ini game.root, <user>/game): the files/
+   folder of a tree or the path of a disc image, else "" */
 std::string fe10_game_stored(const std::string& userDir);
 /* the system's file dialog (folder = an extracted disc); blocks, call it off the main thread.
    "" = cancelled. err: why no dialog could be opened ("" = fine) */
 std::string fe10_game_choose(bool folder, std::string& err);
-/* a chosen path: an extracted disc is checked and used in place; a disc image is checked and
-   extracted to <user>/game (progress(bytes done, bytes total) on the calling thread, cancel
-   stops it). Returns "" and the files/ folder, or why it cannot be used (for the player). */
-std::string fe10_game_use(const std::string& path, const std::string& userDir, const std::string& exeDir,
-                          std::string& files, const std::function<void(double, double)>& progress,
-                          const bool* cancel);
-bool fe10_game_is_image(const std::string& path);   /* not a folder: extracting needed */
+/* a chosen path (disc image or extracted disc) is checked, remembered and used in place. Returns
+   "" and the files/ folder (or the image), or why it cannot be used (for the player). */
+std::string fe10_game_use(const std::string& path, std::string& files);
+bool fe10_game_is_image(const std::string& path);   /* not a folder */
+bool fe10_game_plays_image(const std::string& root);   /* root is a disc image the game can run from */
+std::string fe10_game_play_image(const std::string& path, std::string& files);   /* check and remember it; "" or an error */
+void fe10_game_remember(const std::string& root, const std::string& source);
+std::string fe10_game_problem(void);   /* why the stored game cannot be played (moved, unreadable), for the player; else "" */
 /* can the chosen path be used (game, region, revision)? "" or why not; copies nothing */
-std::string fe10_game_check(const std::string& path, const std::string& exeDir);
+std::string fe10_game_check(const std::string& path);
 
 /* ---- setup pages (setupui.cpp) ---- */
 /* host_main.cpp: the files/ folder to run from, after the pages when something is to set up
    (no stored disc, or the page not seen yet); opens the window when it shows them.
    automated runs and FE10_DISC never show pages (they use fe10_game_setup's old path) */
 const char* fe10_setup_run(int argc, char** argv, const char* userDir, const char* exeDir);
+bool fe10_setup_automated(void);          /* a test run: no pages, no search for updates */
 
 /* ---- HD pack and mod folder (modbuild.cpp) ---- */
 void fe10_modbuild_options(void);         /* draws "Generate HD Pack" and the mod folder */
@@ -40,16 +42,24 @@ int fe10_modbuild_state(void);            /* MOVIES: only the movies are left, t
 void fe10_modbuild_cancel(void);
 void fe10_modbuild_done(void);            /* the result was seen: idle again */
 void fe10_modbuild_background(void);      /* the game starts while the movies are converted */
+void fe10_modbuild_cleanup(void);         /* at the start: disc files a killed build left */
+void fe10_modbuild_pack_off(void);        /* "Generate HD Pack" is not ticked when the page opens */
 void fe10_modbuild_resume(void);          /* go on with movies left over from the last session */
-void fe10_modbuild_stop(void);            /* the window was closed: stop a running build */
+void fe10_modbuild_stop(void);            /* the program ends: stop a running build, remove its disc files */
+extern "C" void fe10_builds_quit(void);   /* modtools.cpp: the same for the game, with "Generate Battle Models" */
 void fe10_modbuild_frame(void);           /* game thread, inside an ImGui frame (mods.cpp) */
-/* the mod menu's windows: "Generate HD Pack", "Set Mod Folder", "Import HD Movies from Blu-ray" (ALL: first start) */
-enum { FE10_WIN_ALL, FE10_WIN_PACK, FE10_WIN_FOLDER, FE10_WIN_MOVIES };
+/* the mod menu's windows: "Generate HD Pack", "Set Mod Folder", "Import HD Movies from Blu-ray" (ALL: first start),
+   "Rebuild ..." */
+enum { FE10_WIN_ALL, FE10_WIN_PACK, FE10_WIN_FOLDER, FE10_WIN_MOVIES, FE10_WIN_REBUILD };
 void fe10_modbuild_show(int win);
+/* mods made by an older version of the game that this one makes better (tools/mods/mod_versions.tsv) */
+bool fe10_modbuild_outdated(void);        /* suggest it before the game; prepares the page (WIN_REBUILD) */
+void fe10_modbuild_later(void);           /* the page was left: do not show it again for these versions */
+std::string fe10_modbuild_rebuild(std::string* what);   /* label of the menu entry, "" = nothing to rebuild; what: the mods */
 bool fe10_modbuild_have_pack(void);       /* all parts of the HD pack are there */
 int fe10_modbuild_movies(void);           /* how many of the Blu-ray's ten movies are converted */
 int fe10_modbuild_open(void);             /* the window is shown (the game ignores its input) */
-bool fe10_modbuild_choosing(void);        /* its folder dialog is open: the result is not for mods.cpp */
+bool fe10_modbuild_choosing(void);        /* its folder dialog is open */
 /* the package's mod builder folder (tools/mods/build_all.py inside) and its Python; "" = none */
 std::string fe10_modbuilder_dir(void);
 std::string fe10_modbuilder_python(void);

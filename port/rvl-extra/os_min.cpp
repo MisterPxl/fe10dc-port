@@ -94,6 +94,7 @@ typedef EXCEPTION_POINTERS* PEXCEPTION_POINTERS;
 #include <mach-o/getsect.h>
 #endif
 
+#include "fe10/disc_image.h"
 #include "fe10/host.h"
 
 /* ASan does not know the window (it is mmap'ed). In sanitizer builds the host part of
@@ -1792,9 +1793,11 @@ extern "C" void fe10_data_from_disc(const char* files) {
     while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
     size_t cut = path.find_last_of("/\\");
     path = (cut == std::string::npos ? std::string(".") : path.substr(0, cut)) + "/sys/main.dol";
-    FILE* f = fopen(path.c_str(), "rb");
     std::vector<uint8_t> d;
-    if (f) {
+    if (fe10_disc_active()) {   /* no unpacked disc: main.dol out of the image */
+        path = fe10_disc_path();
+        d = fe10_disc_dol();
+    } else if (FILE* f = fopen(path.c_str(), "rb")) {
         fseek(f, 0, SEEK_END);
         long n = ftell(f);
         fseek(f, 0, SEEK_SET);

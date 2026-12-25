@@ -88,13 +88,13 @@ git clone https://github.com/Cenzo239/fe10dc-port.git
 cd fe10dc-port
 .\tools\windows\build.ps1 -Disc "C:\path\to\Fire Emblem - Radiant Dawn (USA) (Rev 1).wbfs" `
     -LlvmBin C:\llvm-mingw\bin -Dtk C:\tools\dtk.exe
-.\tools\windows\package.ps1 -LlvmBin C:\llvm-mingw\bin -DtkExe C:\tools\dtk.exe
+.\tools\windows\package.ps1 -LlvmBin C:\llvm-mingw\bin
 ```
 
 `build.ps1` takes a disc image or an extracted disc folder, checks `main.dol`, splits it, clones
 Aurora at the pinned commit with `port/aurora-patches/`, and builds `build\port-gfx\fe10_host.exe`
-(each step is skipped when already done). `package.ps1` puts the game, its DLLs, `dtk.exe`,
-`LICENSE` and `THIRD_PARTY.txt` into `dist\Radiant Dawn\`, a folder you can move anywhere.
+(each step is skipped when already done). `package.ps1` puts the game, its DLLs (with `nod.dll`,
+which reads the disc image), `LICENSE` and `THIRD_PARTY.txt` into `dist\Radiant Dawn\`, a folder you can move anywhere.
 
 ### First start
 
@@ -130,7 +130,7 @@ tools/linux/build.sh "/path/to/Fire Emblem - Radiant Dawn (USA) (Rev 1).wbfs"
 ```
 
 Same steps as on macOS (disc, DOL split, Aurora, game), then `tools/linux/package.sh` puts the game
-with its libraries and `dtk` into `dist/Radiant Dawn/` (start `AppRun`); with `--appimage` it also
+with its libraries into `dist/Radiant Dawn/` (start `AppRun`); with `--appimage` it also
 writes one file, `dist/Radiant_Dawn-x86_64.AppImage`. `--mods DIR` bundles small mods (fonts,
 button icons, battle models); big ones like the HD texture pack stay in the user folder.
 `tools/linux/install_desktop.sh` (or `Radiant_Dawn-x86_64.AppImage --install-desktop`) adds it to
@@ -168,7 +168,7 @@ pages):
 | `sharp-font` | the game's fonts redrawn at 4x from a vector font (Linux: `--scale 8` for 4K screens) | ~4 min |
 | `button-icons` | Xbox / PlayStation / Switch button glyphs instead of the Wii Remote's | ~10 s |
 | `refined-props` | round barrels, wheels and columns on the maps | ~10 min |
-| `battle-models` | map animations for "Battle models on the map" | ~1 h |
+| `battle-models` | map animations for "Battle models on map" | ~1 h |
 
 The battle models can also be made from inside the game: mod menu → **Mods** → **Generate Battle
 Models** (or **Regenerate**) runs `tools/mods/build_battle_models.py` from this checkout with
@@ -196,15 +196,15 @@ replacement textures in **Dolphin's format** (`tex1_<w>x<h>_<hash>_<fmt>.png` or
 `tex1_<w>x<h>_<hash>_$_<fmt>` palette wildcards and `_mip<n>` mipmaps), so a Dolphin HD pack for
 *Radiant Dawn* (`RFEE01`) works as it is.
 
-- **In the game:** mod menu → **Textures** → **Load HD Textures**, then choose the pack's folder
-  (unzip a `.zip` pack first). The folder is used where it is, nothing is copied; **Remove HD
-  textures folder** forgets it again.
+- **In the game:** mod menu → **Mods** → **Set Mod Folder**, choose the pack's folder (unzip a `.zip`
+  pack first) and press **Start**. The folder is used where it is, nothing is copied; **Remove** in
+  the same window forgets it again.
 - **By hand:** put the pack folder into the mods folder,
   `~/Library/Application Support/Radiant Dawn/mods/` or `%APPDATA%\Radiant Dawn\mods\` (**Mods** → **Open mods folder** shows it),
   then **Mods** → **Rescan mods folder** or restart. Any layout works: a Dolphin `RFEE01/` folder
   with subfolders, or a mod folder with `textures/portraits|illustrations|fonts|other/` and an
   optional `mod.ini` (name, description, `default = on|off`).
-- **Switching:** each pack is a row on the **Textures** page (on/off), which also switches
+- **Switching:** each pack is a row on the **Mods** page (on/off). The **Textures** page switches
   HD/original per category (portraits, illustrations, fonts, other), and **F2** flips everything
   between HD and original at once to compare.
 

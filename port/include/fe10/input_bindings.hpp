@@ -48,7 +48,7 @@ inline constexpr ActionInfo kActs[FE10_ACT_COUNT] = {
     {"menu", "Mod menu", "F1", "guide, back+start", "F1", "Opens and closes the mod menu."},
     {"texflip", "HD textures on/off", "F2", "", "F2", "Switches between the original and the HD textures."},
     {"fullscreen", "Fullscreen", "F11", "", "F11", "Switches between fullscreen and window."},
-    {"rewind", "Rewind", "R", "leftshoulder", "R", "Undoes your last actions on the map (page Rewind)."},
+    {"rewind", "Rewind", "R", "leftshoulder", "R", "Undoes your last actions on the map (page Rewind and Checkpoints)."},
     {"next_unit", "Next unit", "C", "righttrigger", "N", "Jumps to the next unit that can still act."},
     {"cam_left", "Turn camera left", "J", "rightx-", "J", kTurnHelp},
     {"cam_right", "Turn camera right", "L", "rightx+", "L", kTurnHelp},
@@ -61,6 +61,8 @@ inline constexpr ActionInfo kActs[FE10_ACT_COUNT] = {
     {"pan_down", "Camera down", "Down", "", "", kPanHelp},
     {"pan_left", "Camera left", "Left", "", "", kPanHelp},
     {"pan_right", "Camera right", "Right", "", "", kPanHelp},
+    {"checkpoint_save", "Save checkpoint", "F5", "", "F5", "Saves a checkpoint (page Rewind and Checkpoints)."},
+    {"checkpoint_load", "Load checkpoint", "F9", "", "F9", "Loads the newest checkpoint at once, without asking."},
 };
 /* the order of every binding list: what is used most comes first */
 inline constexpr int kOrder[] = {
@@ -68,7 +70,7 @@ inline constexpr int kOrder[] = {
     FE10_ACT_PLUS, FE10_ACT_CAM_MODE, FE10_ACT_UP, FE10_ACT_DOWN, FE10_ACT_LEFT, FE10_ACT_RIGHT,
     FE10_ACT_PAN_UP, FE10_ACT_PAN_DOWN, FE10_ACT_PAN_LEFT, FE10_ACT_PAN_RIGHT,
     FE10_ACT_CAM_LEFT, FE10_ACT_CAM_RIGHT, FE10_ACT_CAM_UP, FE10_ACT_CAM_DOWN,
-    FE10_ACT_TURBO, FE10_ACT_REWIND, FE10_ACT_MENU, FE10_ACT_FULLSCREEN, FE10_ACT_TEXFLIP, FE10_ACT_MINUS, FE10_ACT_HOME};
+    FE10_ACT_TURBO, FE10_ACT_REWIND, FE10_ACT_CHECKPOINT_SAVE, FE10_ACT_CHECKPOINT_LOAD, FE10_ACT_MENU, FE10_ACT_FULLSCREEN, FE10_ACT_TEXFLIP, FE10_ACT_MINUS, FE10_ACT_HOME};
 static_assert(sizeof kOrder / sizeof kOrder[0] == FE10_ACT_COUNT, "every action has a row");
 inline bool isPan(int action) { return action >= FE10_ACT_PAN_UP && action <= FE10_ACT_PAN_RIGHT; }
 /* The console button, then what the action does. */

@@ -215,7 +215,11 @@ extern int fn_80007630(void*, char*);
 
 extern Vec fn_800076E8(void*, int);
 
+#if TARGET_PC
+extern void fn_800E48C8(EvCmd*, const Vec*);
+#else
 extern void fn_800E48C8(EvCmd*, Vec);
+#endif
 
 typedef struct UnitList {
     s32 count;

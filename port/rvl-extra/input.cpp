@@ -35,6 +35,7 @@
 #include "fe10/bindings.hpp"
 #include "fe10/input_bindings.hpp"
 #include "fe10/rewind.h"
+#include "fe10/checkpoints.h"
 #include "fe10/mods.h"
 #include "fe10/gamemenu.h"
 #include "fe10/setup.h"
@@ -338,6 +339,10 @@ void evaluate() {
         case FE10_ACT_REWIND:
             if (rise && !menu) fe10_rewind_request();
             break;
+        case FE10_ACT_CHECKPOINT_SAVE:
+        case FE10_ACT_CHECKPOINT_LOAD:
+            if (rise && !menu) fe10_checkpoint_key(a == FE10_ACT_CHECKPOINT_LOAD);
+            break;
         case FE10_ACT_NEXT_UNIT:
             if (rise && !menu && !fe10_rewind_overlay_open()) gNextUnitReq++;
             break;
@@ -528,6 +533,13 @@ bool capture(const In& in) {
     return true;
 }
 
+/* the bound inputs of an action as text (gMtx held; col 0 keyboard, 1 controller) */
+std::string bindText(int a, int col) {
+    if (listening() && gRebind.action() == a && gRebind.column() == static_cast<Column>(col))
+        return col ? "Press a button..." : "Press a key...";
+    const std::string t = gBindings.text(a, static_cast<Column>(col));
+    return t.empty() ? "-" : t;
+}
 } // namespace
 
 extern "C" {
@@ -690,7 +702,30 @@ void fe10_input_event(const void* ev) {
 /* FE10_INPUT_SIM="F:NAME[:N];..." (tests without a keyboard/controller): from frame F, the input
    NAME (binding syntax: "Space", "Tab", "south", "leftx+", "Mouse Left") is held for N frames
    (default 10), as if it came from a real device (isolated simulated controller) */
+static std::string gSimKey;   /* the test driver's "key" command (bot.cpp, the same thread) */
+static int gSimFrames;
+void fe10_input_sim_key(const char* name, int frames) { gSimKey = name, gSimFrames = frames; }
+static void simulateBot(void) {
+    static In in;
+    static int left;
+    bool changed = false;
+    auto set = [&](bool on) {
+        changed = true;
+        if (in.kind == In::Key) gKey[in.code] = on;
+        else if (in.kind == In::MouseBtn) gMouse[in.code] = on;
+        else if (in.kind == In::PadBtn) gPads[kSimulatedPad].btn[in.code] = on;
+        if (on) gLastDev = in.kind == In::PadBtn ? DEV_PAD : DEV_KEYS, gLastPad = kSimulatedPad;
+    };
+    if (left > 0 && --left == 0) set(false);
+    if (!gSimKey.empty()) {
+        if (left > 0) set(false), left = 0;
+        if (parseIn(gSimKey, in)) set(true), left = gSimFrames;
+        gSimKey.clear();
+    }
+    if (changed) evaluate();
+}
 static void simulate(int frame) {
+    simulateBot();
     static const char* spec = getenv("FE10_INPUT_SIM");
     static int left[32];
     static In ins[32];
@@ -1120,9 +1155,13 @@ void fe10_input_menu(void) {
         fe10_settings_save();
     }
 #if defined(__APPLE__)
+    ImGui::PushTextWrapPos();
     ImGui::TextDisabled("Cmd+F or Cmd+Return also switch fullscreen. In this menu: controller D-pad + A navigate.");
+    ImGui::PopTextWrapPos();
 #else
+    ImGui::PushTextWrapPos();
     ImGui::TextDisabled("Alt+Return also switches fullscreen. In this menu: controller D-pad + A navigate.");
+    ImGui::PopTextWrapPos();
 #endif
 }
 
@@ -1143,22 +1182,24 @@ void fe10_input_speed_menu(void) {
             if (gTurboOn) applyTurbo(true);
         }
     }
-    ImGui::TextDisabled("Max: as fast as your computer can go, sound muted.");
+    ImGui::PushTextWrapPos();
+    ImGui::TextDisabled("Max pushes your computer to its limit (full load, more heat and power use) and mutes the sound.");
+    ImGui::PopTextWrapPos();
     int mode = gTurboToggleMode ? 1 : 0;
     ImGui::TextUnformatted("Turbo key:");
     ImGui::SameLine();
+    std::string tip = "Keyboard: " + bindText(FE10_ACT_TURBO, 0) + ", controller: " + bindText(FE10_ACT_TURBO, 1) + " (change under Controls)";
     if (ImGui::RadioButton("Hold", mode == 0)) mode = 0;
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip.c_str());
     ImGui::SameLine();
     if (ImGui::RadioButton("Toggle", mode == 1)) mode = 1;
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip.c_str());
     if ((mode == 1) != gTurboToggleMode) {
         gTurboToggleMode = mode == 1;
         gTurboToggled = false;
         fe10_setting_set("speed.turbo_mode", gTurboToggleMode ? "toggle" : "hold");
         fe10_settings_save();
     }
-    const std::string k = gBindings.text(FE10_ACT_TURBO, Column::Keyboard);
-    const std::string p = gBindings.text(FE10_ACT_TURBO, Column::Controller);
-    ImGui::TextDisabled("Key: %s / controller: %s (change under Controls)", k.empty() ? "-" : k.c_str(), p.empty() ? "-" : p.c_str());
 }
 
 } /* extern "C" */
@@ -1183,12 +1224,6 @@ extern "C" void fe10_input_reload(void) {
 }
 
 namespace {
-std::string bindText(int a, int col) {
-    if (listening() && gRebind.action() == a && gRebind.column() == static_cast<Column>(col))
-        return col ? "Press a button..." : "Press a key...";
-    const std::string t = gBindings.text(a, static_cast<Column>(col));
-    return t.empty() ? "-" : t;
-}
 GRow reloading(GRow r) {
     auto s = r.set;
     r.set = [s](int i) {
@@ -1329,8 +1364,8 @@ std::string fe10_input_key_name(int a) {
 void fe10_rows_turbo(GRows& r) {
     r.push_back(reloading(grow_choice("Turbo speed", "speed.turbo_factor", {"1.5", "2", "3", "4", "max"},
                                       {"1.5x", "2x", "3x", "4x", "Max"},
-                                      "How fast the game runs while turbo is on. Max: as fast as your computer can "
-                                      "go, sound muted.")));
+                                      "How fast the game runs while turbo is on. Max pushes your computer to its "
+                                      "limit (full load, more heat and power use) and mutes the sound.")));
     {
         std::lock_guard lk{gMtx};
         static const float kF[] = {1.5f, 2.f, 3.f, 4.f, 0.f};
@@ -1338,10 +1373,10 @@ void fe10_rows_turbo(GRows& r) {
             if (std::fabs(gTurboFactor - kF[i]) < 0.01f) r.back().cur = i;
     }
     r.push_back(reloading(grow_choice("Turbo button", "speed.turbo_mode", {"hold", "toggle"}, {"Hold", "Toggle"},
-                                      "Hold: turbo while the button is held. Toggle: press once to switch on, again to switch off.",
+                                      "Hold: turbo while the button is held. Toggle: press once to switch on, again to switch "
+                                      "off. Keyboard: " + fe10_input_bind_text(FE10_ACT_TURBO, 0) +
+                                          ", controller: " + fe10_input_bind_text(FE10_ACT_TURBO, 1) + ".",
                                       "toggle")));
-    std::lock_guard lk{gMtx};
-    r.push_back(grow_info("Turbo: " + bindText(FE10_ACT_TURBO, 0) + " / controller " + bindText(FE10_ACT_TURBO, 1)));
 }
 
 void fe10_rows_controls(GRows& r) {
@@ -1353,7 +1388,7 @@ void fe10_rows_controls(GRows& r) {
     {
         GRow m;
         m.kind = GRow::Toggle;
-        m.label = "Mouse points at tiles and menus";
+        m.label = "Mouse control";
         m.names = {"Off", "On"};
         m.cur = fe10_mouse_enabled() ? 1 : 0;
         m.set = [](int v) { fe10_mouse_set(v, fe10_mouse_hover()); };
@@ -1395,7 +1430,20 @@ void fe10_rows_controls(GRows& r) {
     r.push_back(grow_info("This menu: " + mk + " / controller " + mp + " (button pairs: hold half a second)."));
 }
 
-/* page "Button Bindings": every control with its inputs; Confirm opens "Change Control" */
+/* one control on another page: shows its inputs, Confirm opens the page "Button Bindings" */
+GRow fe10_input_control_row(int a) {
+    std::lock_guard lk{gMtx};
+    GRow g;
+    g.kind = GRow::Section;
+    g.label = kActs[a].label;
+    const std::string all = bindText(a, 0) + " / " + bindText(a, 1);
+    g.names = {fe10_gamemenu_value_fits(all) ? all : bindText(a, 0)};
+    g.help = actionHelp(a) + " Now: " + all + ". Confirm opens Button Bindings.";
+    g.act = fe10_gamemenu_bindings;
+    return g;
+}
+
+/* page "Button Bindings": every control with its two columns, keys and controller */
 void fe10_rows_bindings(GRows& r) {
     static int gBindCol = -1;   /* the column the player last used: 0 keys, 1 controller */
     std::lock_guard lk{gMtx};

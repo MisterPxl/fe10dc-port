@@ -12,6 +12,9 @@
 /* ===== fn_80145980: about 62 words: volatile registers in the frame loop, and subi r12 belongs in the 4th vertex ===== */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
+#if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 struct Mtx { f32 m[12]; };
@@ -37,6 +40,9 @@ union Fifo { volatile s16 s; volatile u8 b; };
 #endif
 extern "C" {
 extern u8 lbl_80386540[];
+#if TARGET_PC
+extern int fe10_rain_slot;   /* fn_80146554.cpp */
+#endif
 extern WP* fn_80083B84(void*);
 extern void fn_80006A64(void*, void*, int);
 extern u32 fn_8017FA1C(void);
@@ -128,7 +134,13 @@ void fn_80145980(RP* p) {
     dz = w->x68 - w->x5c;
     al = w->x34;
     fn_80006A64(p->x3c, &tex, 7);
+#if TARGET_PC
+    /* The original's frame counter is one further here than in the update. The calm counter is not
+       always: the step of the next frame is already set. So count from the block written last. */
+    fr = (fe10_rain_slot + 1) & 7;
+#else
     fr = fn_8017FA1C() & 7;
+#endif
     n = p->x34;
     n2 = p->x36;
     cnt = p->x32;
@@ -218,7 +230,11 @@ void fn_80145980(RP* p) {
             fn_80021784(0);
             fn_80304314(0xA8, 0, (u16)(n2 * 2));
             for (int q = n2 * 2 - 1; q >= 0; q--) FIFO.s = q;
+#if TARGET_PC
+            en->y -= fe10_calm_tick();
+#else
             en->y -= 1.0f;
+#endif
         }
     }
 }

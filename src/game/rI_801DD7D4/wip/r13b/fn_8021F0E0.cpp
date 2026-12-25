@@ -2,7 +2,11 @@
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
 extern "C" {
+#if TARGET_PC   /* a trivial copy: the callee takes the colour in the register */
+struct C4 { u8 r, g, b, a; };
+#else
 struct C4 { u8 r, g, b, a; C4(const C4& o) { r = o.r; g = o.g; b = o.b; a = o.a; } };
+#endif
 void fn_8007E154(void);
 void fn_8007E164(void);
 #if TARGET_PC

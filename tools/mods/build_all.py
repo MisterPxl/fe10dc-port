@@ -10,7 +10,8 @@ same from a checkout.
 
 FILES    the files/ folder of the extracted disc the game uses
 MODSDIR  the mods folder; each mod is written to a folder next to its final one and moved in
-         place when it is complete, so a cancelled build leaves the old mod as it was
+         place when it is complete, so a cancelled build leaves the old mod as it was. Its mod.ini
+         gets the version from mod_versions.tsv
 font     sharp-font: the game fonts redrawn at 4x with --latin / --jp (macOS default: Palatino
          and Hiragino Sans; elsewhere fonts the package ships, modbuilder/fonts); the Ancient
          Language script is traced from the game's own glyphs at 8x (font_trace.py)
@@ -40,6 +41,8 @@ import sys
 import tempfile
 import threading
 import time
+
+import mod_versions
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
@@ -224,6 +227,7 @@ def main():
                         build_icons(a.files, out, a, work)
                     else:
                         build_props(a.files, out)
+                    mod_versions.stamp(out)
                     old = final + '.old'
                     shutil.rmtree(old, ignore_errors=True)
                     if os.path.lexists(final):

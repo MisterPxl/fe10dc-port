@@ -250,8 +250,8 @@ if(FE10_HOST)
   add_library(fe10_host_rt OBJECT rvl-extra/os_min.cpp rvl-extra/os_rvl.cpp rvl-extra/game_cxx.cpp rvl-extra/dvd_rvl.cpp rvl-extra/dvd_folder.cpp
               rvl-extra/host_main.cpp rvl-extra/nand_host.cpp rvl-extra/card_host.cpp rvl-extra/heapcheck.cpp rvl-extra/fmt_gs.cpp rvl-extra/game_ps.cpp
               rvl-extra/snd_nw4r.cpp rvl-extra/snd_engine.cpp rvl-extra/snd_archive.cpp rvl-extra/snd_output.cpp rvl-extra/snd_fx.cpp
-              rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/restart.cpp rvl-extra/battlemodels.cpp rvl-extra/bmlineup.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp rvl-extra/crashissue.cpp
-              rvl-extra/gamesetup.cpp rvl-extra/texpack.cpp
+              rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/restart.cpp rvl-extra/checkpoints.cpp rvl-extra/leave.cpp rvl-extra/battlemodels.cpp rvl-extra/bmlineup.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp rvl-extra/crashissue.cpp
+              rvl-extra/gamesetup.cpp rvl-extra/disc_image.cpp rvl-extra/texpack.cpp
               rvl-extra/modtools.cpp rvl-extra/hdmovie.cpp rvl-extra/moviesubs.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
@@ -272,6 +272,10 @@ if(FE10_HOST)
     set(FE10_BUILD_ID "unknown")
   endif()
   set_source_files_properties(rvl-extra/crashissue.cpp PROPERTIES COMPILE_DEFINITIONS "FE10_BUILD_ID=\"${FE10_BUILD_ID}\"")
+  # the release's number (docs/port/UPDATE.md): the updater compares it with the releases on GitHub
+  file(STRINGS version.txt FE10_VERSION LIMIT_COUNT 1)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/version.txt)
+  set_source_files_properties(rvl-extra/host_main.cpp PROPERTIES COMPILE_DEFINITIONS "FE10_VERSION=\"${FE10_VERSION}\"")
   if(IOS)
     target_compile_definitions(fe10_host_rt PRIVATE FE10_IOS=1)
     enable_language(OBJCXX)
@@ -335,7 +339,7 @@ if(FE10_HOST)
     if(FE10_AURORA_FETCHCONTENT_DIR)
       set(FETCHCONTENT_BASE_DIR "${_fe10_saved_fc_base}" CACHE PATH "" FORCE)
     endif()
-    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/bindings.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/restart_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp rvl-extra/save_transfer.cpp rvl-extra/setupui.cpp rvl-extra/modbuild.cpp)
+    add_library(fe10_gfx OBJECT rvl-extra/gx_aurora.cpp rvl-extra/bot.cpp rvl-extra/statedump.cpp rvl-extra/verify.cpp rvl-extra/verify_tables.cpp rvl-extra/mods.cpp rvl-extra/thp_host.cpp rvl-extra/touch.cpp rvl-extra/input.cpp rvl-extra/bindings.cpp rvl-extra/mouse.cpp rvl-extra/pointer.cpp rvl-extra/rewind_ui.cpp rvl-extra/checkpointmenu.cpp rvl-extra/restart_ui.cpp rvl-extra/gamemenu.cpp rvl-extra/savetransfer.cpp rvl-extra/save_transfer.cpp rvl-extra/setupui.cpp rvl-extra/modbuild.cpp rvl-extra/update.cpp)
     set_target_properties(fe10_gfx PROPERTIES CXX_STANDARD 20)
     target_compile_options(fe10_gfx PRIVATE ${FE10_COMMON} -fno-rtti)
     target_include_directories(fe10_gfx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -366,7 +370,7 @@ if(FE10_HOST)
       target_sources(fe10_gfx PRIVATE ui/game_settings.cpp)
       target_include_directories(fe10_gfx PRIVATE ui ${CMAKE_CURRENT_BINARY_DIR})
       set(launcher_saves rvl-extra/save_transfer.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
-      set(launcher_runtime ${launcher_saves} rvl-extra/settings.cpp rvl-extra/gamesetup.cpp rvl-extra/bindings.cpp
+      set(launcher_runtime ${launcher_saves} rvl-extra/settings.cpp rvl-extra/gamesetup.cpp ui/disc_image_stub.cpp rvl-extra/bindings.cpp
                            $<TARGET_OBJECTS:fe10_ui>)
       add_executable(fe10_launcher EXCLUDE_FROM_ALL ui/preview.cpp ${launcher_runtime})
       if(WIN32)
@@ -384,7 +388,7 @@ if(FE10_HOST)
         endif()
       endforeach()
       add_executable(fe10_desktop_tests EXCLUDE_FROM_ALL ui/desktop_tests.cpp ui/desktop.cpp
-                     rvl-extra/settings.cpp rvl-extra/gamesetup.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
+                     rvl-extra/settings.cpp rvl-extra/gamesetup.cpp ui/disc_image_stub.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
       target_include_directories(fe10_desktop_tests PRIVATE include)
       target_compile_features(fe10_desktop_tests PRIVATE cxx_std_20)
       if(APPLE)
@@ -498,7 +502,7 @@ if(FE10_HOST)
     file(GENERATE OUTPUT ${HGEN}/disc.sha1 CONTENT "${FE10_DOL_HASH}")
     set(FE10_DISC_DEPS ${HGEN}/disc.sha1 "${FE10_DOL}")
     # The launcher compares the selected disc with the one behind these tables.
-    set_source_files_properties(rvl-extra/gamesetup.cpp PROPERTIES
+    set_source_files_properties(rvl-extra/gamesetup.cpp rvl-extra/disc_image.cpp PROPERTIES
       COMPILE_DEFINITIONS "FE10_BUILD_DOL_SHA1=\"${FE10_DOL_HASH}\"")
   endif()
   file(GENERATE OUTPUT ${HGEN}/game_objects.txt CONTENT "$<JOIN:$<TARGET_OBJECTS:fe10_game_all>,\n>\n")

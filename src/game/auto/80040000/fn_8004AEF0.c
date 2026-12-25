@@ -18,5 +18,9 @@ void fn_8004AEF0(s8 *arg0) /* host: the running Proc* (process-script callback) 
 void fn_8004AEF0(s32 arg0)
 #endif
 {
+#if TARGET_PC
+    fn_80031B24(&lbl_804CB3E8, arg0, lbl_804CB3E0); /* the item reference itself, not the item */
+#else
     fn_80031B24(lbl_804CB3E8, arg0, lbl_804CB3E0);
+#endif
 }

@@ -20,7 +20,11 @@ typedef struct BtlProc {
 } BtlProc;
 #endif
 typedef struct MAct { u8 pad[4]; Vec pos; } MAct;
+#if TARGET_PC
+typedef struct MDef { u8 pad[8]; FE10_BE16 flags; } MDef;
+#else
 typedef struct MDef { u8 pad[8]; u16 flags; } MDef;
+#endif
 #if TARGET_PC
 typedef struct Ctl { u8 pad[0xC4]; FE10_P32(MDef) def; } Ctl;
 #else

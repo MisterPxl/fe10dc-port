@@ -504,7 +504,7 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
   game; the Palatino Linotype / Yu Gothic rendering is not compared with the macOS output; `button-icons` was rendered with resvg,
   not cairo (anti-aliasing may differ slightly); texture keys are not compared with the macOS table.
 - [ ] **Standalone packaging**: verify self-contained `dist\Radiant Dawn\` distribution (clean machine test without LLVM-MinGW installed, first-start `gamesetup.cpp` disc extraction with bundled `dtk.exe`, `crashreport.cpp` dialog, `texpack.cpp` ZIP extraction).
-  Packaging: `tools\windows\package.ps1` (options `-BuildDir`, `-OutDir`, `-DtkExe`, `-IncludeMods`) stages
+  Packaging: `tools\windows\package.ps1` (options `-BuildDir`, `-OutDir`, `-IncludeMods`) stages
   `dist\Radiant Dawn\` from an existing build: `fe10_host.exe`, every DLL of the build folder, `dtk.exe`, `LICENSE` and a
   `README.txt`. The package omits disc files by default. `-IncludeMods` adds `build\mods-out` as `mods-optional` for personal use.
   It also copies the VC++ runtime (`vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`,
@@ -548,7 +548,7 @@ player phase, btest, enemy phase). The game logic is single-threaded, so more co
   D3D12 `SamplerHeapCache`, a hash set without a mutex. The GX worker creates bind groups while the render worker creates
   and releases its own (copy conversion, palette conversion, resample). When one thread grows the table, the other reads
   freed memory; the UTF-16 text in `rax` ("ts/F") fits a file path written there since. Dawn's D3D12 backend only makes this safe with the
-  `ImplicitDeviceSynchronization` device feature, which Aurora did not request. `0010-d3d12-device-lock.patch` requests it
+  `ImplicitDeviceSynchronization` device feature, which Aurora did not request. `0012-d3d12-device-lock.patch` requests it
   on D3D12 only. In the pinned Dawn, Vulkan and D3D11 declare this call thread-safe without it. Metal does not yet (a later
   Dawn does); its backend has no such cache, so it is left alone until someone can test it on macOS.
   Evidence: a two-thread program on the same DLL never finished in 33 runs without the feature (25 access violations, 6 of

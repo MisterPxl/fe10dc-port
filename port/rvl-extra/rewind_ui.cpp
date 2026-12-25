@@ -5,6 +5,7 @@
    from the port. */
 #include "fe10/rewind.h"
 #include "fe10/restart.h"
+#include "fe10/checkpoints.h"
 #include "fe10/input.h"
 #include "fe10/mods.h"
 #include "fe10/gamemenu.h"
@@ -54,7 +55,7 @@ int left() {
 }
 void open() {
     if (!fe10_rewind_enabled()) {
-        toast("Rewind is off (mod menu > Rewind)", true);
+        toast("Rewind is off (mod menu > Rewind and Checkpoints)", true);
         return;
     }
     if (!fe10_rewind_ready()) {
@@ -140,14 +141,17 @@ void draw() {
    (20 host slots, MWCC slot +0x0C name, +0x10 help text, +0x24 state 0 = on / 2 = grey /
    3 = hidden, +0x30 select -> menu result bits: 1 close, 4 select sound). The rewind entry is a
    copy of End's vtable with those four slots replaced, put in a list of its own (window memory,
-   fe10_alloc) right before End; the definition points at that list while rewind is on. */
+   fe10_alloc) right before End; the definition points at that list while rewind is on. The other
+   entries work the same way: Checkpoints (while they are on), Restart and Mod Settings. */
 char* gName;
 char* gHelp;
 char* gRstName;
 char* gRstHelp;
 char* gModName;
 char* gModHelp;
-uint32_t gListOn, gListOff;   /* with / without the Rewind entry (both carry Mod Settings) */
+char* gCpName;
+char* gCpHelp;
+uint32_t gLists[4];   /* bit 0: with Rewind, bit 1: with Checkpoints (all carry Mod Settings) */
 uint32_t gListOrig;
 std::atomic<bool> gModReq{false};
 
@@ -176,6 +180,14 @@ int rstState(void*) {
 int rstSelect(void*, void*, uint8_t* entry) {
     if (entry && entry[0x39]) return 0;
     fe10_restart_request();
+    return 1 | 4;
+}
+/* "Checkpoints" entry: opens the window of checkpointmenu.cpp once the map menu has closed */
+const char* cpName(void*) { return gCpName; }
+const char* cpHelp(void*) { return gCpHelp; }
+int cpState(void*) { return 0; }
+int cpSelect(void*, void*, uint8_t*) {
+    fe10_checkpoint_request();
     return 1 | 4;
 }
 /* "Mod Settings" entry: opens the mod menu (gamemenu.cpp) once the map menu has closed */
@@ -210,49 +222,55 @@ void mapMenuEntry() {
         gListOrig = lbl_804CB160[0];
         if (gListOrig != c32(lbl_80379060)) {   /* someone else changed the menu: leave it alone */
             fprintf(stderr, "fe10-rewind: map menu list is not the original one, no menu entries\n");
-            gListOn = gListOff = gListOrig;
+            for (uint32_t& l : gLists) l = gListOrig;
             return;
         }
         gName = winStr("Rewind");   /* US English, like the rest of the game menus */
         gHelp = winStr("Undo your last actions.");
+        gCpName = winStr("Checkpoints");
+        gCpHelp = winStr("Save this moment or load an earlier one.");
         gRstName = winStr("Restart");
         gRstHelp = winStr("Return to the preparations, the base or the chapter start.");
         gModName = winStr("Mod Settings");
         gModHelp = winStr("Open the mod menu (or hold Select+Start).");
         void* rw = entryObj(itemName, itemHelp, itemState, itemSelect);
+        void* cp = entryObj(cpName, cpHelp, cpState, cpSelect);
         void* rs = entryObj(rstName, rstHelp, rstState, rstSelect);
         void* md = entryObj(modName, modHelp, modState, modSelect);
         int n = 0;
         while (lbl_80379060[n]) n++;
-        /* Battle Save, [Rewind], Restart Chapter, Mod Settings, End */
-        for (int withRw = 0; withRw < 2; withRw++) {
-            uint32_t* list = (uint32_t*)fe10_alloc((size_t)(n + 4) * 4, 4);
+        /* Battle Save, [Rewind], [Checkpoints], Restart Chapter, Mod Settings, End */
+        for (int with = 0; with < 4; with++) {
+            uint32_t* list = (uint32_t*)fe10_alloc((size_t)(n + 5) * 4, 4);
             for (int i = 0, k = 0; i < n; i++) {
                 if (i == n - 1) {
-                    if (withRw) list[k++] = c32(rw);
+                    if (with & 1) list[k++] = c32(rw);
+                    if (with & 2) list[k++] = c32(cp);
                     list[k++] = c32(rs);
                     list[k++] = c32(md);
                 }
                 list[k++] = lbl_80379060[i];
             }
-            (withRw ? gListOn : gListOff) = c32(list);
+            gLists[with] = c32(list);
         }
     }
     if (gListOrig != c32(lbl_80379060)) return;
-    lbl_804CB160[0] = fe10_rewind_enabled() ? gListOn : gListOff;
+    lbl_804CB160[0] = gLists[(fe10_rewind_enabled() ? 1 : 0) | (fe10_checkpoints_enabled() ? 2 : 0)];
 }
 
 } // namespace
 
 extern "C" {
 void fe10_rewind_request(void) { gReq = true; }
-int fe10_rewind_overlay_open(void) { return gOpen || gSwallow || fe10_restart_overlay_open(); }
+int fe10_rewind_overlay_open(void) { return gOpen || gSwallow || fe10_restart_overlay_open() || fe10_checkpoint_overlay_open(); }
 
 void fe10_rewind_ui_frame(int drawUi) {
     static bool sInit;
     if (!sInit) sInit = true, fe10_rewind_set_notify(notifyFromCore);
     fe10_rewind_frame();
+    fe10_checkpoint_frame();
     fe10_restart_ui_frame(drawUi);
+    fe10_checkpoint_ui_frame(drawUi);
     uint32_t now = fe10_input_actions();
     if (gSwallow && now == 0) gSwallow = false;
     mapMenuEntry();
@@ -262,7 +280,7 @@ void fe10_rewind_ui_frame(int drawUi) {
     }
     if (gReq.exchange(false)) {
         if (gOpen) close();
-        else if (!fe10_mods_menu_open() && !fe10_restart_overlay_open()) {
+        else if (!fe10_mods_menu_open() && !fe10_restart_overlay_open() && !fe10_checkpoint_overlay_open()) {
             if (gReqWait > 0 && !fe10_rewind_ready()) gReq = true;   /* wait for the free cursor */
             else open();
         }
@@ -319,8 +337,7 @@ void fe10_rewind_menu(void) {
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Undo your own actions in the player phase, even across phase changes "
                           "(like Divine Pulse / Mila's Turnwheel in later Fire Emblem games).");
-    ImGui::BeginDisabled(!on);
-    {
+    if (on) {
         static const char* kNames[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Unlimited"};
         int lim = fe10_rewind_limit();
         int idx = lim >= 1 && lim <= 10 ? lim - 1 : 10;
@@ -352,51 +369,57 @@ void fe10_rewind_menu(void) {
             gReq = true;
         }
     }
-    ImGui::EndDisabled();
     if (changed) fe10_settings_save();
 }
 }
 
-/* game-style menu page "Rewind" (gamemenu.cpp) */
+/* game-style menu page "Rewind and Checkpoints" (gamemenu.cpp). Rows appear and go only below the
+   switch they belong to, so that the selection stays on it. */
 void fe10_rows_rewind(GRows& r) {
-    bool on = fe10_rewind_enabled() != 0;
-    r.push_back(grow_toggle("Enable rewind", "rewind.enabled",
+    const bool on = fe10_rewind_enabled() != 0;
+    r.push_back(grow_toggle("Rewind", "rewind.enabled",
                             "Undo your own actions in the player phase, even across phase changes (like Divine "
                             "Pulse / Mila's Turnwheel in later Fire Emblem games)."));
-    GRow n = grow_choice("Uses per chapter", "rewind.per_chapter", {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0"},
-                         {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Unlimited"}, "How often you may rewind in one chapter.");
-    int lim = fe10_rewind_limit();
-    n.cur = lim >= 1 && lim <= 10 ? lim - 1 : 10;
-    n.enabled = on;
-    n.slider = true;
-    r.push_back(n);
-    GRow g = grow_choice("RNG afterwards", "rewind.rng", {"new", "same"}, {"Reroll", "Keep"},
-                         "Reroll: repeating an attack can turn out differently. Keep: the same action gives the same result.",
-                         "same");
-    g.cur = fe10_rewind_same_rng() ? 1 : 0;
-    g.enabled = on;
-    r.push_back(g);
-    GRow go = grow_toggle("Rewind on Game Over", "rewind.gameover",
-                          "When a lord falls and rewinds are left, go back one step instead of Game Over.", 1);
-    go.enabled = on;
-    r.push_back(go);
-    int c = fe10_rewind_count();
-    char b[128];
-    if (lim) snprintf(b, sizeof b, "This chapter: %d of %d used, %d steps saved.", fe10_rewind_uses(), lim, c > 0 ? c - 1 : 0);
-    else snprintf(b, sizeof b, "This chapter: %d used, %d steps saved.", fe10_rewind_uses(), c > 0 ? c - 1 : 0);
-    r.push_back(grow_info(b));
-    GRow now = grow_action("Rewind now", [] {
-        fe10_mods_menu_toggle();
-        gReq = true;
-        gReqWait = 120;
-    }, "Closes this menu and opens the rewind window (map, player phase). Button: LB / key R.");
-    now.enabled = on;
-    r.push_back(now);
+    if (on) {
+        GRow n = grow_choice("Uses per chapter", "rewind.per_chapter", {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "0"},
+                             {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Unlimited"}, "How often you may rewind in one chapter.");
+        const int lim = fe10_rewind_limit(), c = std::max(0, fe10_rewind_count() - 1);
+        n.cur = lim >= 1 && lim <= 10 ? lim - 1 : 10;
+        n.slider = true;
+        r.push_back(n);
+        r.push_back(grow_toggle("Rewind on Game Over", "rewind.gameover",
+                                "When a lord falls and rewinds are left, go back one step instead of Game Over.", 1));
+        GRow g = grow_choice("Random numbers", "rewind.rng", {"new", "same"}, {"Reroll", "Keep"},
+                             fe10_checkpoints_enabled()
+                                 ? "After a rewind or a loaded checkpoint. Reroll: repeating an attack can turn out differently. "
+                                   "Keep: the same action gives the same result."
+                                 : "After a rewind. Reroll: repeating an attack can turn out differently. Keep: the same action "
+                                   "gives the same result.", "same");
+        g.cur = fe10_rewind_same_rng() ? 1 : 0;
+        r.push_back(g);
+        r.push_back(grow_action("Rewind now", [] {
+            fe10_mods_menu_toggle();
+            gReq = true;
+            gReqWait = 120;
+        }, "Closes this menu and opens the rewind window (map, player phase). Button: LB / key R."));
+        char b[128];
+        if (lim) snprintf(b, sizeof b, "This chapter: %d of %d used, %d steps saved.", fe10_rewind_uses(), lim, c);
+        else snprintf(b, sizeof b, "This chapter: %d used, %d steps saved.", fe10_rewind_uses(), c);
+        r.push_back(grow_info(b));
+    }
+    fe10_rows_checkpoints(r);
     GRow rst = grow_action("Restart chapter", [] {
         fe10_mods_menu_toggle();
         fe10_restart_request();
     }, "Closes this menu and asks where to go back to: preparations, base or chapter start (map, player phase). "
-       "Also in the map menu; works with rewind off.");
+       "Works with rewind off.");
     rst.enabled = rstState(nullptr) == 0;
     r.push_back(rst);
+    /* the result of a dialog goes last: a line above the entries would move the selection */
+    bool warn;
+    if (const std::string s = fe10_checkpoints_status(&warn); !s.empty()) {
+        GRow i = grow_info(s, warn);
+        i.wrap = true;
+        r.push_back(i);
+    }
 }

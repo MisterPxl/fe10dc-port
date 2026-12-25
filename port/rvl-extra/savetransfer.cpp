@@ -34,6 +34,8 @@
 #ifdef FE10_PRELAUNCH
 #include "fe10/prelaunch.hpp"
 #endif
+#include "fe10/setup.h"
+#include "fe10/update.h"
 
 #include <imgui.h>
 
@@ -97,6 +99,9 @@ extern "C" int fe10_por_info(char* text, int size);
 extern "C" int fe10_por_probe(const char* path);
 extern "C" int fe10_por_remove(void);
 #ifndef _WIN32
+extern "C" void fe10_crash_log_end(void);                     /* crashreport.cpp */
+#endif
+#ifndef _WIN32
 extern char** environ;
 #endif
 
@@ -149,9 +154,12 @@ std::vector<std::string> localSlotTexts() {
     return cache;
 }
 
-/* restart the program so that the game reads the imported saves from the beginning */
-[[noreturn]] void restart() {
+/* restart the program so that the game reads the imported saves from the beginning. updated: another
+   version lies in the program's place now (update.cpp): start that one */
+[[noreturn]] void restart(bool updated = false) {
     fprintf(stderr, "fe10-saves: restart\n");
+    fe10_builds_quit();
+    if (!updated) fe10_update_clean_exit();
     fflush(nullptr);
     if (getenv("FE10_SAVES_NO_RESTART")) _exit(0);
 #if defined(_WIN32) && defined(FE10_PRELAUNCH)
@@ -183,6 +191,7 @@ std::vector<std::string> localSlotTexts() {
        pending at execv reaches the new program before it has a handler and ends it. An ignored
        signal stays ignored across execv, until initPreempt sets the handler again. */
     signal(SIGUSR2, SIG_IGN);
+    fe10_crash_log_end();
     unsetenv("FE10_SAVES_AT");          /* tests: do not import again */
     unsetenv("FE10_NAND_TEMPLATE");     /* tests: keep the imported saves */
     unsetenv("FE10_SAVES_PICK");
@@ -207,8 +216,20 @@ std::vector<std::string> localSlotTexts() {
         std::vector<char*> av;
         for (size_t i = 0; i < cl.size(); i += strlen(&cl[i]) + 1) av.push_back(&cl[i]);
         av.push_back(nullptr);
-        for (int fd = 3; fd < 256; fd++) fcntl(fd, F_SETFD, FD_CLOEXEC);
-        execv("/proc/self/exe", av.data());
+        /* the package (AppImage) stays mounted as long as the pipe its starter handed over is open;
+           without it libnod.so and the mod builder are gone after the restart */
+        const char* image = getenv("APPIMAGE");
+        const bool package = image && !updated;
+        for (int fd = 3; fd < 256; fd++) {
+            struct stat st;
+            if (package && fstat(fd, &st) == 0 && S_ISFIFO(st.st_mode)) continue;
+            fcntl(fd, F_SETFD, FD_CLOEXEC);
+        }
+        if (updated && image) {   /* /proc/self/exe is the old version, in its mounted package */
+            av[0] = const_cast<char*>(image);
+            execv(image, av.data());
+        } else
+            execv("/proc/self/exe", av.data());
         fprintf(stderr, "fe10-saves: restart failed (%s)\n", strerror(errno));
     }
 #endif
@@ -739,26 +760,31 @@ void fe10_rows_saves(GRows& r) {
         i.wrap = true;
         r.push_back(i);
     }
-    GRow a = grow_action("Export All Saves...", askExportAll,
+    GRow a = grow_action("Export All Saves", askExportAll,
                          "Writes FE10_US.dat and banner.bin into a new folder: a copy of everything, usable in Dolphin too.");
     a.enabled = !gBusy;
     r.push_back(a);
     r.push_back(grow_info("Export one slot (with its battle save):"));
     std::vector<std::string> t = localSlotTexts();
     for (int i = 0; i < 6; i++) {
-        GRow s = grow_action(slotLine(i, t[i]), [i] { askExportSlot(i); },
-                             "Writes this slot and its battle save into one .rdsave file.");
+        std::string line = slotLine(i, t[i]), help = "Writes this slot and its battle save into one .rdsave file.";
+        if (size_t p = line.find(" + Battle Save"); p != std::string::npos) {   /* the rest does not fit into the row */
+            const size_t at = line.find_first_not_of(", ", p + 14);   /* "turn 3" or "1-5, turn 3" */
+            if (at != std::string::npos) help = "Writes this slot and its Battle Save (" + line.substr(at) + ") into one .rdsave file.";
+            line.resize(p + 9);
+        }
+        GRow s = grow_action(line, [i] { askExportSlot(i); }, help);
         s.enabled = !gBusy && t[i] != "empty" && t[i] != "damaged";
         r.push_back(s);
     }
-    GRow im = grow_action("Import Saves...", [] { askImport(); },
-                          "From an exported folder, a .rdsave file, Dolphin's FE10_US.dat or a Wii data.bin: all saves or one slot. "
-                          "Your saves are backed up first; the game restarts.");
+    GRow im = grow_action("Import Saves", [] { askImport(); },
+                          "An exported folder, a .rdsave file, Dolphin's FE10_US.dat or a Wii data.bin. Your saves are backed up "
+                          "first; the game restarts.");
     im.enabled = !gBusy;
     r.push_back(im);
     static bool sDolphin = isFile(dolphinDat().string());   /* once: the page is built every frame */
     if (sDolphin) {
-        GRow d = grow_action("Import from Dolphin...", [] { askImport(dolphinDat().string()); },
+        GRow d = grow_action("Import from Dolphin", [] { askImport(dolphinDat().string()); },
                              "Your Dolphin saves of this game (Dolphin's Wii save folder on this Mac): all or one slot. "
                              "Your saves here are backed up first; the game restarts.");
         d.enabled = !gBusy;
@@ -769,10 +795,9 @@ void fe10_rows_saves(GRows& r) {
     GRow pl = grow_info(gPor.line);
     pl.wrap = true;
     r.push_back(pl);
-    GRow pi = grow_action("Import Path of Radiance Save...", [] { askPorImport(); },
-                          "A Path of Radiance save (.gci from Dolphin or the Path of Radiance port, or a memory card "
-                          "image .raw). It acts as the GameCube memory card in slot A: at a New Game the game offers to "
-                          "load its clear data (stronger allies, Path of Radiance supports in the library).");
+    GRow pi = grow_action("Import Path of Radiance Save", [] { askPorImport(); },
+                          "A .gci save or a memory card image (.raw). A New Game then offers its clear data: stronger "
+                          "allies, old supports in the library.");
     pi.enabled = !gBusy;
     r.push_back(pi);
     for (const PorSource& src : gPor.found) {
@@ -847,12 +872,16 @@ void fe10_saves_menu(void) {
         if (ImGui::Button("Remove")) porRemove();
     }
     ImGui::EndDisabled();
+    ImGui::PushTextWrapPos();
     ImGui::TextDisabled("Used as the memory card in slot A: start a New Game and the game asks whether to load the clear data.");
+    ImGui::PopTextWrapPos();
     ImGui::Separator();
     if (ImGui::Button("Show backups in " FE10_FILE_MANAGER)) openInFinder(backupsDir());
     ImGui::SameLine();
     if (ImGui::Button("Show save folder")) openInFinder(localDir());
+    ImGui::PushTextWrapPos();
     ImGui::TextDisabled("Before every import all saves are copied to save_backups; the game restarts after an import.");
+    ImGui::PopTextWrapPos();
 }
 
 extern "C" void fe10_saves_frame(void) {
@@ -869,3 +898,4 @@ extern "C" void fe10_saves_frame(void) {
 
 /* modbuild.cpp "Restart Now": the same program again */
 extern "C" void fe10_restart_game(void) { restart(); }
+extern "C" void fe10_restart_updated(void) { restart(true); }

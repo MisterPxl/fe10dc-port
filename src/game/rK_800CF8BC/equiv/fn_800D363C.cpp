@@ -9,6 +9,9 @@
    Built with tools/equiv/mkself.py from fn_800D2560.cpp plus the old fragment
    in wip/fn_800D2560.cpp, FenceDraw written out in place. */
 #include "game/rK_800CF8BC/types.h"
+#if TARGET_PC
+extern "C" int fe10_black_side_borders(void);   /* port/rvl-extra/mods.cpp */
+#endif
 
 #pragma use_lmw_stmw on
 
@@ -607,6 +610,25 @@ void fn_800D363C(WinProc* p) {
         fn_8007E7DC(p->alpha);
         fn_8007E374(p->fence, 0, 0x11);
         fn_8007E164();
+#if TARGET_PC
+        if (fe10_black_side_borders()) {
+            /* the option "Black side borders" (docs/port/WIDESCREEN.md): the panel's texture times black,
+               without the part that fades into the picture: the whole 4:3 picture stays visible */
+            Color k = {0x00, 0x00, 0x00, 0xFF};
+            fn_800800D4(3);
+            fn_80080388(0.0f, 0.0f, 72.0f, 448.0f);
+            fn_800803C8(0.0f, 0.0f, 72.0f, 448.0f);
+            fn_80080578(0);
+            fn_80080940(k, k, k, k);
+            fn_80080308();
+            fn_800800D4(3);
+            fn_80080388(536.0f, 0.0f, 72.0f, 448.0f);
+            fn_800803C8(0.0f, 0.0f, 72.0f, 448.0f);
+            fn_80080578(0);
+            fn_80080940(k, k, k, k);
+            fn_80080308();
+        } else
+#endif
         {
     Color c0 = {0xFF, 0xFF, 0xFF, 0xFF};
     Color c1 = {0xFF, 0xFF, 0xFF, 0x00};

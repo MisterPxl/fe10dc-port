@@ -7,7 +7,7 @@ for prerequisites and [first start](../../README.md#first-start) for setup.
 
 ```sh
 tools/macos/build.sh <disc image or extracted folder>   # all steps
-tools/macos/make_app.sh [-o DIR] [-b BIN] [-d DTK]       # only the app, from build/port-gfx/fe10_host
+tools/macos/make_app.sh [-o DIR] [-b BIN]                 # only the app, from build/port-gfx/fe10_host
 tools/macos/make_mods.sh [--only font,icons,props,models]  # optional mods into the user folder
 ```
 
@@ -20,14 +20,14 @@ Use the [release checks](RELEASE_CHECKS.md) to record fresh-profile results.
 ```
 Radiant Dawn.app/Contents/
   MacOS/fe10_host            the game (main executable)
-  Helpers/dtk                decomp-toolkit, reads the player's disc image on the first start
+  Frameworks/libnod.dylib    nod, reads the player's disc image
   Frameworks/*.dylib         SDL3, libpng, zstd, freetype, brotli, abseil (from Homebrew,
                              rewritten to @executable_path/../Frameworks by bundle_dylibs.py)
   Resources/AppIcon.icns     launcher portrait from assets/launcher/AppIcon.png
   Resources/LICENSE.txt, THIRD_PARTY.txt
 ```
 
-The bundle holds no disc files and no mods. It is signed ad hoc (libraries and dtk, then the
+The bundle holds no disc files and no mods. It is signed ad hoc (libraries, then the
 whole bundle) and never written at run time. The game binary contains data tables generated from
 the builder's `main.dol` (tools/port/gen_data.py), so a built app is for the builder's own use.
 
@@ -76,6 +76,10 @@ are embedded at configure time. The focus and document lifetime follow the CC0
    and `game.partial-*` folders in `disc-images/` that are more than a day old and
    not in use, such as leftovers from an interrupted import. Folders chosen with
    **Use extracted folder** are never deleted.
+
+Builds without the launcher (Linux, the upstream releases) show the setup page of
+[RELEASE.md](RELEASE.md) and play an image from where it is ([DISC_IMAGE.md](DISC_IMAGE.md)). The
+launcher cannot do that yet: when `[game] root` is an image, it asks for the disc again.
 4. A folder is accepted as it is (or its `DATA/` partition folder, or the parent of a picked
    `files/`/`sys/` folder) and not copied.
 5. Every tree must have `sys/boot.bin` starting with `RFEE01`, `sys/fst.bin`, `files/`, and a
@@ -93,7 +97,8 @@ See [desktop controls](INPUT.md#desktop-controls) for the launcher and game shor
 
 `FE10_DISC=<image or folder>` bypasses prelaunch. Automated runs (`FE10_OFFSCREEN`,
 `FE10_BOT`, `FE10_FAST`, etc.) exit with a message when nothing is configured.
-`FE10_DTK` overrides the dtk binary.
+`FE10_DTK` overrides the dtk binary, `FE10_NOD` the nod library. With `FE10_DISC` an image is
+played from where it is.
 
 The [Mods manager](MODS.md#launcher-mod-manager) accepts folders and ZIP packages.
 The [Saves manager](SAVE_TRANSFER.md#desktop-launcher) handles local slots and imports

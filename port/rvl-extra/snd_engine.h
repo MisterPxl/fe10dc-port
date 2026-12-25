@@ -14,6 +14,7 @@
    snd_mix_frame(); one mutex (snd_lock) protects all engine state. */
 #ifndef FE10_SND_ENGINE_H
 #define FE10_SND_ENGINE_H
+#include <memory>
 #include <cstdint>
 #include <cstddef>
 #include <mutex>
@@ -70,6 +71,7 @@ struct SoundInfo {
 
 struct Archive {
     const uint8_t* raw = nullptr;    /* the whole .brsar, memory-mapped */
+    std::shared_ptr<uint8_t> bytes;  /* or its bytes from a disc image */
     size_t size = 0;
     std::string path;                /* host path of the .brsar */
     std::string dir;                 /* host directory for external files (streams) */
@@ -95,13 +97,20 @@ struct Archive {
     bool file(uint32_t fileId, const uint8_t** data, const uint8_t** wave) const;
 };
 
-/* a memory-mapped host file (streams) */
+/* a file of the game: memory-mapped, or read into memory when gSource has it (a disc image) */
 struct MappedFile {
     const uint8_t* p = nullptr;
     size_t n = 0;
-    bool map(const std::string& path);
+    std::shared_ptr<uint8_t> own;   /* the bytes when they are not mapped */
+    bool map(const std::string& path, bool stream = false);   /* stream: the first part now, the rest on a thread */
     void unmap();
 };
+/* where game files that are no host files come from (snd_nw4r.cpp: the disc image) */
+struct Source {
+    bool (*find)(const std::string& path, uint32_t* entry, uint32_t* length) = nullptr;
+    int64_t (*read)(uint32_t entry, void* dst, size_t len, uint64_t off) = nullptr;
+};
+extern Source gSource;
 
 bool readWaveInfo(const uint8_t* info, const uint8_t* pool, WaveData* out);
 
@@ -147,6 +156,7 @@ void setAmbient(Sound*, float vol, float pitch, float pan, float fx, float lpf);
    1 reverb, 2 chorus) */
 void setReverb(const void* reverbHiParam);
 void setChorus(const void* chorusParam);
+void setMono(bool on);
 void setBusEffect(int bus, int kind);
 void forEach(void (*fn)(Sound*, void*), void* ctx);
 void* userData(Sound*);

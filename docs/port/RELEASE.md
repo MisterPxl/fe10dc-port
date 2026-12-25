@@ -58,12 +58,18 @@ runs (227 text, 21 sequences, 317 library-table runs); before (templates with ga
 Not in a release either: the mods made from the player's disc (sharp font, button icons,
 refined props, battle models), the HD texture pack, the Wii SD key, a local app icon.
 
+## Version
+
+`port/version.txt` is the version of the release: raise it before building, the tag is `v` + that
+number. The packaging scripts refuse a program that says another one. Rules for release notes and
+file names, which the updater in the mod menu relies on: [UPDATE.md](UPDATE.md#rules-for-a-release).
+
 ## First start (all platforms)
 
 `port/rvl-extra/setupui.cpp` shows one page in the game's window, before the game starts, the same
 on Mac, Windows and Linux. Everything is chosen there, **Start** does the rest:
 
-- **Your game**: Choose Disc Image... (ISO, WBFS, RVZ, WIA, CISO, GCZ: what the bundled dtk reads) or
+- **Your game**: Choose Disc Image... (ISO, WBFS, RVZ, WIA, CISO, GCZ: what the bundled nod library reads) or
   Choose Extracted Folder... (Dolphin's Extract Entire Disc). The checks of `gamesetup.cpp` run at
   once (RFEE01 revision 1, SHA-1 of main.dol).
 - **Generate HD Pack** (on by default): the sharp font with the runes, controller button icons, rounder map
@@ -73,15 +79,19 @@ on Mac, Windows and Linux. Everything is chosen there, **Start** does the rest:
   Blu-ray "Fire Emblem HD Movie Collection" in any form `tools/mods/hd_movies.py` reads
   ([HD_MOVIES.md](HD_MOVIES.md#from-the-blu-ray)). The page shows what it found in it.
 
-Then a page with a progress row each for the game files (dtk unpacks an image into
-`<user folder>/game`), the HD pack and the HD movies (`port/rvl-extra/modbuild.cpp` runs the
-bundled `tools/mods/build_all.py`, output in `<user folder>/mods`). While only movies are left,
+Then a page with a progress row each for the HD pack and the HD movies
+(`port/rvl-extra/modbuild.cpp` runs the bundled `tools/mods/build_all.py`, output in
+`<user folder>/mods`), and the game starts; it plays from the disc image where it is
+([DISC_IMAGE.md](DISC_IMAGE.md)). While only movies are left,
 **Play Now** starts the game and they go on in the background; a conversion that was broken off
 goes on at the next start (`mods.movies_pending`). `mods.setup=done` in settings.ini keeps the page from
 coming back. The mod menu has **Generate HD Pack** and **Set Mod Folder** for later.
 
+After an update that makes a mod differently, "Rebuild Your Mods?" comes once in the same way, with
+**Rebuild Now** and **Later** ([MODS.md](MODS.md), "Versions of the built mods").
+
 Test hooks: `FE10_SETUP_PICK=<path>` and `FE10_SETUP_PICK_MODS=<folder>` instead of the file dialogs,
-`FE10_SETUP_AUTO=disc,mods,start` (also folder, nopack, play, cancel, go, again) presses buttons
+`FE10_SETUP_AUTO=disc,mods,start` (also folder, nopack, play, cancel, go, again, rebuild, later) presses buttons
 after `FE10_SETUP_AUTO_DELAY` frames (300), `FE10_SETUP_PAGES=1` shows the pages in an automated run
 (`FE10_FAST` and so on) too (with `FE10_OFFSCREEN` they need an Aurora patched to draw ImGui without a window), `FE10_NO_MODS_SETUP=1` skips the mods. `FE10_DISC` and the other automated-run
 variables keep the old path without pages.
@@ -114,7 +124,7 @@ tools/macos/make_app.sh -r                           # dist/Radiant Dawn.app + d
 (`strip -S`), bundles the mod builder (pinned python-build-standalone 3.11.16 20260901 with its
 SHA-256, Pillow 13.0.0, numpy 2.4.6; or `FE10_RELEASE_PYTHON` / `FE10_RELEASE_SITE`), removes
 `__pycache__`, pip and console scripts, signs every Mach-O ad hoc, runs `check_release.py`
-(Frameworks dylibs, the bundled Python and dtk counted as third party) and
+(Frameworks dylibs, the bundled Python counted as third party) and
 `check_paths.py` (no folder of the build machine, its home or the CMake dependency folders in
 any file) and makes the DMG (app + Applications link). The glyph pre-render needs a Python with
 cairosvg on the build machine (`build/venv`, `brew install cairo`).
