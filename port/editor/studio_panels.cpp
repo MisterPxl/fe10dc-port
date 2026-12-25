@@ -9,6 +9,18 @@ const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally"
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
 const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"}};
 const std::vector<Record> portraits = {{"","None"},{"left","Left"},{"right","Right"}};
+const std::vector<Record> scene_portraits = {{"","As before"},{"far-left","Far left"},{"mid-left","Middle left"},{"left","Left"},
+    {"center","Center"},{"right","Right"},{"mid-right","Middle right"},{"far-right","Far right"}};
+std::vector<Record> with(const char* none, std::vector<Record> all) {
+    all.insert(all.begin(),{"",none});
+    return all;
+}
+// Behind the line stands a background, its own or that of a line before.
+bool staged(const Chapter& c, int line) {
+    for (int i = line; i >= 0; --i)
+        if (c.events[size_t(i)].trigger == c.events[size_t(line)].trigger && !c.events[size_t(i)].background.empty()) return true;
+    return false;
+}
 const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout all enemies"}};
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
                                               {"rout","Rout all enemies"},{"boss","Defeat a boss"},{"survive","Survive"}};
@@ -372,10 +384,6 @@ void Studio::place_properties(int index) {
     auto& places = doc.current().places;
     auto& place = places[index];
     if (!category(kind_name(place))) return;
-    auto with = [](const char* none, std::vector<Record> all) {
-        all.insert(all.begin(),{"",none});
-        return all;
-    };
     if (place.kind == "door") {
         if (button("turn door","Turn",Icon::Redo,-1)) {
             doc.before_change();
@@ -782,10 +790,10 @@ void Studio::event_list() {
         note("event/"+to_string(i));
         if (reveal && i == line) { SetScrollHereY(); reveal = false; }
         label(top+ImVec2(12,8),nth(i),i == line ? white : faint,small);
-        label(top+ImVec2(44,7),name_of(doc.project.characters,e.speaker),text,bold,space()-153);
-        label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : name_of(triggers,e.trigger),
+        label(top+ImVec2(44,7),e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
+        label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : e.trigger == "intro" ? "Opening" : e.trigger == "outro" ? "Closing" : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
-        label(top+ImVec2(44,26),e.text,i == line ? white : muted,nullptr,space()-58);
+        label(top+ImVec2(44,26),e.leave ? "Leaves" : !e.text.empty() ? e.text : !e.side.empty() ? "Comes in" : "Background "+e.background,i == line ? white : muted,nullptr,space()-58);
         PopID();
     }
 }
@@ -841,6 +849,10 @@ void Studio::event_properties() {
     line = std::clamp(line,0,int(c.events.size())-1);
     auto& event = c.events[line];
     auto when = triggers;
+    if (doc.army()) {
+        when.insert(when.begin(),{"intro","Opening scene, before the map"});
+        when.push_back({"outro","Closing scene, after the victory"});
+    }
     for (auto& m : c.moments) when.push_back({m.id,moment_name(m)+"   "+m.id});
     reference("Trigger",event.trigger,when);
     drop_silent_moments(c); // within the change above
@@ -851,12 +863,39 @@ void Studio::event_properties() {
             add_moment(c,line);
         }
     }
-    reference("Speaker",event.speaker,records(doc.project.characters));
-    if (doc.army()) {
-        reference("Portrait",event.side,portraits);
-        if (!event.side.empty()) wrap("The face of the disc's person this character copies. Lines with a portrait make one conversation.",faint);
+    const bool scene = doc.army() && staged(c,line);
+    reference("Speaker",event.speaker,scene ? with("Nobody",records(doc.project.characters)) : records(doc.project.characters));
+    // A field that no longer applies stays in sight while it is set: the project says what is wrong, and here it goes away.
+    if ((scene && !event.speaker.empty()) || event.leave) {
+        prop("Does");
+        string does = event.leave ? "leave" : "";
+        if (combo("does",does,{{"","Speaks or comes in"},{"leave","Leaves the scene"}})) {
+            doc.before_change();
+            event.leave = !does.empty();
+            if (event.leave) for (auto* field : {&event.text,&event.side,&event.mood,&event.eyes}) field->clear();
+        }
     }
-    edit("Text",event.text,145);
+    const bool looks = !event.mood.empty() || !event.eyes.empty();
+    if (doc.army() && !event.leave && (!event.speaker.empty() || !event.side.empty() || looks)) {
+        reference("Portrait",event.side,scene ? scene_portraits : portraits);
+        if (!event.side.empty() && !scene) wrap("Lines with a portrait make one conversation.",faint);
+        if (scene || !event.side.empty() || looks) {
+            reference("Expression",event.mood,{{"","Usual"},{"smile","Smile"}});
+            reference("Eyes",event.eyes,{{"","Open"},{"half","Half open"},{"closed","Closed"}});
+        }
+    }
+    if (!event.leave) edit("Text",event.text,145);
+    if (doc.army()) {
+        prop("Background");
+        if (picture_field(Table::Characters,c.id,event.background,"background","With one, the lines from here on play in front of it, with large portraits.",line))
+            wrap("608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
+        if ((!event.background.empty() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
+            std::vector<Record> choices{{"","As before"}};
+            choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
+            if (!event.music.empty() && find_id(choices,event.music) < 0) choices.push_back({event.music,event.music});
+            reference("Music from here",event.music,choices);
+        }
+    }
     if (!doc.project.flags.empty()) {
         std::vector<Record> shown = {{"","Always"}};
         for (auto& id : doc.project.flags) shown.push_back({id,"If "+id});
@@ -986,11 +1025,12 @@ void Studio::base_record(string& base, const char* prefix) {
 }
 
 // True when there is a picture and it can be described.
-bool Studio::picture_field(Table of, const string& id, string& path, const char* name, const char* without) {
+bool Studio::picture_field(Table of, const string& id, string& path, const char* name, const char* without, int scene) {
     const bool kept = !doc.root().empty() && !doc.example;
     BeginDisabled(!kept);
     if (button(name,path.empty() ? "Choose a PNG..." : path.c_str(),Icon::Folder,-1)) {
         sitter = {of,id};
+        backed = scene;
         requested = Picker::Picture;
     }
     EndDisabled();
@@ -1006,7 +1046,7 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
         GetWindowDrawList()->AddRectFilled(at,at+ImVec2(cell,cell),raised,3);
         Image(ImTextureID(gallery.texture(shown.page)),{cell,cell},from,from+ImVec2(1,1)*((cell-1)/page));
     } else if (shown.state == Gallery::Missing && !preview.files.empty()) wrap("This picture cannot be shown.",gold);
-    if (button(("no "+string(name)).c_str(),of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
+    if (button(("no "+string(name)).c_str(),scene >= 0 ? "No background here" : of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
         doc.before_change();
         path.clear();
     }
@@ -1016,7 +1056,7 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
 void Studio::portrait_field(Character& who) {
     prop("Portrait");
     if (picture_field(Table::Characters,who.id,who.portrait,"portrait","Without one, the face of the disc's person this character copies."))
-        wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear, and the eyes and mouth do not move.",faint);
+        wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear. The eyes and mouth move with the fields mouth and eyes of the database.",faint);
 }
 
 void Studio::icon_field(Item& item) {

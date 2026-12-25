@@ -274,7 +274,8 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             auto sets = [&](auto& before) { return std::find(before.sets.begin(), before.sets.end(), e.flag) != before.sets.end(); };
             if (!e.flag.empty() && std::none_of(p.chapters.begin(), p.chapters.begin() + index, sets)) continue;
             e.flag.clear();
-            if (auto why = cast(e.speaker, "A line of the dialogue"); !why.empty()) return why;
+            if (!e.speaker.empty())
+                if (auto why = cast(e.speaker, "A line of the dialogue"); !why.empty()) return why;
             map.events.push_back(std::move(e));
         }
         // One whose lines all wait for a flag has nothing to say.

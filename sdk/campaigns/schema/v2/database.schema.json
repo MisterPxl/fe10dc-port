@@ -5,6 +5,16 @@
   "additionalProperties": false,
   "required": ["classes", "characters", "items", "terrain"],
   "definitions": {
+    "frames": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["picture", "x", "y"],
+      "properties": {
+        "picture": {"description": "Picture in the folder art/.", "type": "string", "maxLength": 240, "pattern": "[^/]\\.png$"},
+        "x": {"type": "integer", "minimum": 0},
+        "y": {"type": "integer", "minimum": 0}
+      }
+    },
     "stat": {"type": "integer", "minimum": 0, "maximum": 127},
     "byte": {"type": "integer", "minimum": 0, "maximum": 255},
     "percent": {"type": "integer", "minimum": 0, "maximum": 100},
@@ -157,6 +167,14 @@
             "type": "string",
             "maxLength": 240,
             "pattern": "[^/]\\.png$"
+          },
+          "mouth": {
+            "description": "Frames of the mouth, one under the other: open, half open and closed, and the same three with a smile. x and y are their top left corner in the portrait.",
+            "allOf": [{"$ref": "#/definitions/frames"}]
+          },
+          "eyes": {
+            "description": "Three frames of the eyes, one under the other: open, half open and closed. x and y are their top left corner in the portrait.",
+            "allOf": [{"$ref": "#/definitions/frames"}]
           }
         }
       }

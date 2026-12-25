@@ -284,11 +284,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["on", "speaker", "text"],
+        "required": ["on"],
         "properties": {
           "on": {
             "allOf": [{"$ref": "../common.schema.json#/definitions/id"}],
-            "description": "start, victory, defeat or the ID of a moment."
+            "description": "start, victory, defeat or the ID of a moment. Or a scene without the map: intro before the chapter, outro after its victory."
           },
           "speaker": {"$ref": "../common.schema.json#/definitions/id"},
           "text": {"$ref": "../common.schema.json#/definitions/text"},
@@ -297,9 +297,24 @@
             "description": "Show this line only when the flag is set."
           },
           "side": {
-            "enum": ["left", "right"],
-            "description": "Show the speaker's portrait on this side. Lines with one that follow each other make one conversation."
-          }
+            "enum": ["left", "right", "far-left", "mid-left", "center", "mid-right", "far-right"],
+            "description": "Show the speaker's portrait there. On the map only left and right: lines with one that follow each other make one conversation. In front of a background the speaker stays there, and all seven places exist."
+          },
+          "background": {
+            "description": "From here on the lines play in front of this picture: one in the folder art/, or one of the disc by its path, s/ and three characters.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "([^/]\\.png|^s/[a-z0-9]{3})$"
+          },
+          "music": {
+            "description": "Music of the disc that starts with this background. Only in the intro and the outro.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^BGM_[A-Z0-9_]+$"
+          },
+          "mood": {"enum": ["smile"], "description": "The other mouth of the portrait, for this line."},
+          "eyes": {"enum": ["closed", "half"], "description": "How the speaker keeps the eyes during this line."},
+          "leave": {"const": true, "description": "The speaker leaves the scene, without a word."}
         }
       }
     },

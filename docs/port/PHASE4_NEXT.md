@@ -173,7 +173,10 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
        [evidence](EDITOR_PLAN.md#own-icons-of-items-macos-arm64-rfee01-rev-0-2026-12-22)). **Music done**
        (theme of the map, [evidence](EDITOR_PLAN.md#music-of-chapters-macos-arm64-rfee01-rev-0-2026-12-22)). Themes of fights and phases stay those of the disc.
 
-Later: supports, forge, shops, custom 3D characters, cutscenes.
+6. [x] Scenes in front of a picture, before and after the map, with own backgrounds, music and faces that move (2026-12-25, macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#scenes-macos-arm64-rfee01-rev-0-2026-12-25)).
+
+Later: supports, forge, shops, custom 3D characters, scenes with units that walk.
 
 ### Step 6 · First non-FE10 chapters (M4.3)
 

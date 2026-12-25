@@ -695,7 +695,8 @@ class Format2Tests(Project):
                 ([dict(talk, unit="sentry")], "unknown player unit sentry"), ([dict(talk, **{"with": "courier"})], "a unit cannot talk to itself"),
                 ([dict(talk, **{"with": "nobody"})], "unknown unit with a character nobody"), ([without(talk, "with")], "missing field with"),
                 ([dict(battle, unit="guide")], "unknown enemy unit guide"), ([dict(battle, **{"with": "sentry"})], "unknown player unit sentry"),
-                ([], "#/events/1/on: expected one of start victory defeat")):
+                ([dict(turn, id="outro")], "#/moments/0/id: duplicate ID outro"),
+                ([], "#/events/1/on: expected one of start victory defeat intro outro")):
             with self.subTest(moments=moments):
                 self.write(MAP, dict(original, moments=moments, events=[original["events"][0], line]))
                 self.check(problem, target=True)
@@ -704,7 +705,8 @@ class Format2Tests(Project):
         for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
             self.write(MAP, dict(original, units=original["units"] + [twin], moments=[moment], events=[line]))
             self.check(problem, target=True)
-        for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of left right")):
+        for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of far-left mid-left left center right mid-right far-right"),
+                              ("center", "#/events/0/side: without a background, expected one of left right")):
             self.write(MAP, dict(original, events=[dict(original["events"][0], side=side)]))
             self.check(problem, target=True)
         m = self.read(MANIFEST)
@@ -714,6 +716,65 @@ class Format2Tests(Project):
         for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False)): # a turn takes no position
             self.write(MAP, dict(original, moments=[moment], events=[line], **({"places": places} if places else {})))
             self.check(None if fits else "#/moments: exceeds 96 flag positions", target=True)
+
+    def test_scenes(self):
+        """Lines in front of a picture, before the map, after it or on it."""
+        original = self.read(MAP)
+        picture = self.root / "art" / "views" / "hall.png"
+        picture.parent.mkdir(parents=True)
+        picture.write_bytes(b"\x89PNG")
+        hall = {"on": "intro", "background": "views/hall.png"}
+        nell = {"on": "intro", "speaker": "nell", "text": "Hello."}
+        ivo = {"on": "intro", "speaker": "ivo", "text": "Good day."}
+        gone = {"on": "intro", "speaker": "nell", "leave": True}
+        flag = self.read(MANIFEST)["flags"][0]
+        without = lambda line, field: {k: v for k, v in line.items() if k != field}
+        crowd = [dict(who, side=side) for side in ("far-left", "left", "center", "right", "far-right") for who in (nell,)]
+        for lines, problem in (
+                ([hall, nell], None), ([dict(hall, on="outro"), dict(nell, on="outro")], None), ([dict(hall, on="start"), dict(nell, on="start", side="center")], None),
+                ([dict(nell, background="s/f94")], None), ([hall, without(nell, "speaker")], None), ([dict(hall, music="BGM_EVT_NORMAL1"), nell], None),
+                ([hall, dict(without(nell, "text"), side="left"), ivo], None), ([hall, dict(nell, side="mid-left", mood="smile", eyes="closed"), gone, nell], None),
+                ([hall, hall, nell], None), (crowd and [hall] + crowd, None), ([dict(hall, **{"if": flag}), dict(nell, **{"if": flag})], None),
+                ([nell], "#/events/0: the intro has no map: its first line needs a background"),
+                ([dict(nell, on="outro"), dict(hall, on="outro")], "#/events/0: the outro has no map"),
+                ([dict(hall, background="views/none.png"), nell], "#/events/0/background"), ([dict(hall, background="s/hall"), nell], "#/events/0/background"),
+                ([dict(hall, background="../hall.png"), nell], "#/events/0/background"),
+                ([dict(hall, music="hall.wav"), nell], "#/events/0/music"), ([hall, dict(nell, music="BGM_EVT_NORMAL1")], "#/events/1/music: needs a background"),
+                ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background, in the intro or the outro"),
+                ([hall, dict(nell, **{"if": flag})], "#/events/1: the lines of a scene have the same if as its background"),
+                ([hall, gone], "#/events/1/leave: nell is not in the scene"), ([hall, dict(nell, side="left"), dict(gone, text="Bye.")], "#/events/2/leave: goes without text and side"),
+                ([hall, dict(nell, side="left"), dict(ivo, side="left"), gone], "#/events/3/leave: nell is not in the scene"),
+                ([hall, dict(nell, side="left"), dict(gone, leave=False)], "#/events/2/leave: expected true"),
+                ([hall, {"on": "intro", "speaker": "nell"}], "#/events/1: missing field text"), ([hall, dict(without(nell, "speaker"), side="left")], "#/events/1: missing field speaker"),
+                ([hall, dict(nell, eyes="closed")], "#/events/1: mood and eyes need somebody in the scene"), ([hall, dict(nell, side="left", eyes="shut")], "#/events/1/eyes: expected one of closed half"),
+                ([hall, dict(nell, side="left", mood="angry")], "#/events/1/mood: expected one of smile"),
+                ([dict(gone, on="start")], "#/events/0: missing field text"), ([dict(nell, on="start", eyes="half")], "#/events/0: mood and eyes need a side"),
+                ([dict(nell, on="start", side="left", eyes="half")], None), ([dict(nell, on="start", voice="x")], "unknown field voice")):
+            with self.subTest(lines=lines):
+                self.write(MAP, dict(original, events=lines))
+                self.check(problem, target=True)
+        # Five portraits stand at once.
+        db = self.read(DB)
+        names = ["p%d" % i for i in range(6)]
+        db["characters"] += [dict(db["characters"][1], id=n) for n in names]
+        self.write(DB, db)
+        places = ("far-left", "mid-left", "left", "center", "right", "mid-right")
+        for count, problem in ((5, None), (6, "#/events/6/side: more than 5 portraits in the scene")):
+            self.write(MAP, dict(original, events=[hall] + [dict(nell, speaker=n, side=side) for n, side in zip(names[:count], places)]))
+            self.check(problem, target=True)
+        # The mouth and the eyes of a portrait.
+        for name in ("nell.png", "mouth.png"):
+            (self.root / "art" / name).write_bytes(b"\x89PNG")
+        frames = {"picture": "mouth.png", "x": 8, "y": 40}
+        self.write(MAP, original)
+        for fields, problem in (({"portrait": "nell.png", "mouth": frames, "eyes": frames}, None), ({"portrait": "nell.png", "eyes": frames}, None),
+                                ({"mouth": frames}, "#/characters/0/mouth: needs a portrait"),
+                                ({"portrait": "nell.png", "mouth": without(frames, "x")}, "#/characters/0/mouth: missing field x"),
+                                ({"portrait": "nell.png", "mouth": dict(frames, x=-1)}, "#/characters/0/mouth/x"),
+                                ({"portrait": "nell.png", "eyes": dict(frames, picture="none.png")}, "#/characters/0/eyes/picture")):
+            with self.subTest(fields=fields):
+                self.write(DB, dict(db, characters=[dict(db["characters"][0], **fields)] + db["characters"][1:]))
+                self.check(problem, target=True)
 
     def test_dead_units(self):
         """A chapter cannot depend on somebody who may have died in an earlier one."""

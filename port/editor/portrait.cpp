@@ -99,15 +99,21 @@ Palette reduced(const std::map<uint16_t, int>& counts, size_t most) {
 // GX CI8, the only kind that the game draws as a face: 256 colours and a number for each pixel, in blocks of 8 x 4.
 struct Indexed { std::vector<uint16_t> palette; Bytes blocks; };
 size_t in_block(int x, int y, int width) { return size_t(y/4)*size_t(width)*4 + size_t(x/8)*32 + size_t(y%4*8 + x%8); }
+Bytes numbered(const Picture& p, const std::map<uint16_t, uint8_t>& number) {
+    const int width = (p.width + 7) & ~7, height = (p.height + 3) & ~3; // whole blocks
+    Bytes blocks(size_t(width)*size_t(height));
+    for (int y = 0; y < p.height; ++y) for (int x = 0; x < p.width; ++x)
+        blocks[in_block(x, y, width)] = number.at(packed(&p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]));
+    return blocks;
+}
+void count(const Picture& p, std::map<uint16_t, int>& counts) {
+    for (size_t i = 0; i < p.rgba.size(); i += 4) ++counts[packed(&p.rgba[i])];
+}
 Indexed indexed(const Picture& p) {
     std::map<uint16_t, int> counts;
-    for (size_t i = 0; i < p.rgba.size(); i += 4) ++counts[packed(&p.rgba[i])];
+    count(p, counts);
     auto [palette, number] = reduced(counts, 256);
-    palette.resize(256);
-    Bytes blocks(p.rgba.size()/4);
-    for (int y = 0; y < p.height; ++y) for (int x = 0; x < p.width; ++x)
-        blocks[in_block(x, y, p.width)] = number.at(packed(&p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]));
-    return {std::move(palette), std::move(blocks)};
+    return {std::move(palette), numbered(p, number)};
 }
 } // namespace
 
@@ -119,31 +125,126 @@ Picture stand(const Picture& picture, int width, int height, bool wide) {
     return out;
 }
 
-Bytes face_file(const Picture& picture, bool wide) {
-    // The icon is the middle of the balloon's picture, half as large. The margin of the wide one is part of it.
-    const auto face = stand(picture, face_width, face_height, wide);
-    auto icon = empty(face_icon, face_icon);
-    constexpr double half = double(face_icon)/face_height;
-    place(face, -(face_width - face_height)/2*half, 0, half, half, icon);
-
+namespace {
+// Images of 256 colours, and which one stands at each place of the file. Several places may share one. With `one_palette`
+// they also share their colours, as on the disc.
+Bytes tpl(const std::vector<Picture>& pictures, const std::vector<size_t>& places, bool one_palette) {
     Bytes b;
-    constexpr uint32_t table = 12, first = table + 3*8, palette = 12, both = palette + 0x24, data = 0xa0, colours = 2*256;
-    static_assert(first + 2*both <= data && data % 32 == 0);
-    for (uint32_t n : {0x0020AF30u, 3u, table, first + palette, first, first + palette, first, first + both + palette, first + both}) word(b, n);
-    const Picture* pictures[]{&face, &icon};
+    constexpr uint32_t table = 12, palette = 12, both = palette + 0x24, colours = 2*256;
+    const uint32_t first = table + uint32_t(places.size())*8;
+    const uint32_t data = (first + uint32_t(pictures.size())*both + 31) & ~31u;
+    for (uint32_t n : {0x0020AF30u, uint32_t(places.size()), table}) word(b, n);
+    for (auto n : places) for (uint32_t part : {palette, 0u}) word(b, first + uint32_t(part || !one_palette ? n : 0)*both + part);
+    std::map<uint16_t, int> counts;
+    if (one_palette) for (auto& p : pictures) count(p, counts);
+    const auto common = one_palette ? reduced(counts, 256) : Palette{};
     Bytes body;
-    for (auto* p : pictures) {
-        const auto drawn = indexed(*p);
+    for (auto& p : pictures) {
+        auto drawn = one_palette ? Indexed{common.colours, numbered(p, common.number)} : indexed(p);
+        drawn.palette.resize(256);
+        const bool colourless = one_palette && !body.empty(); // the palette is already there
         const uint32_t at = data + uint32_t(body.size());
-        for (uint32_t n : {256u << 16, 2u, at}) word(b, n); // RGB5A3
-        word(b, uint32_t(p->height) << 16 | uint32_t(p->width));
-        for (uint32_t n : {9u, at + colours, 0u, 0u, 0u, 0u, 0u, 0u}) word(b, n); // CI8, the rest as on the disc
-        for (auto v : drawn.palette) body.push_back(uint8_t(v >> 8)), body.push_back(uint8_t(v));
+        for (uint32_t n : {256u << 16, 2u, one_palette ? data : at}) word(b, n); // RGB5A3
+        word(b, uint32_t(p.height) << 16 | uint32_t(p.width));
+        for (uint32_t n : {9u, colourless ? at : at + colours, 0u, 0u, 0u, 0u, 0u, 0u}) word(b, n); // CI8, the rest as on the disc
+        if (!colourless) for (auto v : drawn.palette) body.push_back(uint8_t(v >> 8)), body.push_back(uint8_t(v));
         body.insert(body.end(), drawn.blocks.begin(), drawn.blocks.end());
+        body.resize((body.size() + 31) & ~size_t(31));
     }
     b.resize(data);
     b.insert(b.end(), body.begin(), body.end());
-    return lz10_write(b);
+    return b;
+}
+
+// `part` over `picture`, in its pixels.
+Picture over(Picture picture, const Picture& part, int left, int top) {
+    for (int y = 0; y < part.height; ++y) for (int x = 0; x < part.width; ++x) {
+        const int u = left + x, v = top + y;
+        const uint8_t* from = &part.rgba[(size_t(y)*size_t(part.width) + size_t(x))*4];
+        if (u < 0 || v < 0 || u >= picture.width || v >= picture.height || from[3] < 128) continue;
+        std::copy(from, from + 4, &picture.rgba[(size_t(v)*size_t(picture.width) + size_t(u))*4]);
+    }
+    return picture;
+}
+} // namespace
+
+Bytes face_file(const Picture& picture, bool wide) { return face(picture, {}, {}, false, wide).file; }
+
+Face face(const Picture& picture, const Moving& mouth, const Moving& eyes, bool large, bool wide) {
+    int width = face_width, height = face_height;
+    if (large) { // as large as it fits, in whole blocks
+        const double scale = std::min(double(large_width)/picture.width, double(large_height)/picture.height);
+        width = (int(std::lround(picture.width*scale)) + 7) & ~7;
+        height = (int(std::lround(picture.height*scale)) + 3) & ~3;
+    }
+    std::vector<Picture> images{stand(picture, width, height, wide)};
+    std::vector<size_t> places{0, 0};
+    Face out;
+    const double scale = std::min(double(width)/picture.width, double(height)/picture.height), across = wide ? scale*narrow : scale;
+    const double left = (width - picture.width*across)/2, top = height - picture.height*scale;
+    // What a frame changes is cut out of the whole portrait, drawn with that frame: no seam around it.
+    auto part = [&](const Moving& m, Tile& at) {
+        std::vector<size_t> drawn;
+        if (m.frames.empty()) return drawn;
+        at = {std::max(0, int(std::lround(left + m.at.x*across))), std::max(0, int(std::lround(top + m.at.y*scale)))};
+        const int right = int(std::lround(left + (m.at.x + m.frames[0].width)*across)), bottom = int(std::lround(top + (m.at.y + m.frames[0].height)*scale));
+        for (auto& frame : m.frames) {
+            const auto whole = stand(over(picture, frame, m.at.x, m.at.y), width, height, wide);
+            auto cut = empty(std::max(1, std::min(right, width) - at.x), std::max(1, std::min(bottom, height) - at.y));
+            for (int y = 0; y < cut.height && at.y + y < height; ++y) for (int x = 0; x < cut.width && at.x + x < width; ++x) {
+                const uint8_t* from = &whole.rgba[(size_t(at.y + y)*size_t(width) + size_t(at.x + x))*4];
+                std::copy(from, from + 4, &cut.rgba[(size_t(y)*size_t(cut.width) + size_t(x))*4]);
+            }
+            drawn.push_back(images.size());
+            images.push_back(std::move(cut));
+        }
+        return drawn;
+    };
+    // The game counts six mouths, the first three with a smile, then three of the left eye and three of the right one.
+    // It draws no left eye that stands where the right one does: here one image holds both.
+    if (auto n = part(mouth, out.mouth); !n.empty())
+        for (size_t i : {3, 4, 5, 0, 1, 2}) places.push_back(n[i % n.size()]);
+    if (auto n = part(eyes, out.eyes); !n.empty())
+        for (size_t i = 0; i < 6; ++i) places.push_back(n[i % 3]);
+    out.icon = int(places.size());
+    if (large) places.push_back(0); // nobody shows the icon of a large one
+    else {
+        // The icon is the middle of the balloon's picture, half as large. The margin of the wide one is part of it.
+        auto icon = empty(face_icon, face_icon);
+        constexpr double half = double(face_icon)/face_height;
+        place(images[0], -(face_width - face_height)/2*half, 0, half, half, icon);
+        places.push_back(images.size());
+        images.push_back(std::move(icon));
+    }
+    // The game draws the frames behind the portrait, which is open there.
+    for (auto& [m, at] : {std::pair{&mouth, out.mouth}, {&eyes, out.eyes}}) {
+        if (m->frames.empty()) continue;
+        const auto& frame = images[places[m == &mouth ? 2 : size_t(out.icon) - 1]];
+        for (int y = 0; y < frame.height; ++y) for (int x = 0; x < frame.width; ++x)
+            images[0].rgba[(size_t(at.y + y)*size_t(width) + size_t(at.x + x))*4 + 3] = 0;
+    }
+    out.file = lz10_write(tpl(images, places, out.mouth.x >= 0 || out.eyes.x >= 0));
+    return out;
+}
+
+// RGB565 in blocks of 4 x 4. The picture covers the whole frame; what does not fit is cut off on both sides.
+Bytes background_file(const Picture& picture) {
+    auto frame = empty(background_width, background_height);
+    const double scale_y = std::max(double(background_width)/picture.width/background_stretch, double(background_height)/picture.height);
+    const double scale_x = scale_y*background_stretch;
+    place(picture, (background_width - picture.width*scale_x)/2, (background_height - picture.height*scale_y)/2, scale_x, scale_y, frame);
+    Bytes b;
+    constexpr uint32_t head = 20, data = 0x40;
+    for (uint32_t n : {0x0020AF30u, 1u, 12u, head, 0u, uint32_t(background_height) << 16 | uint32_t(background_width), 4u, data, 0u, 0u, 1u, 1u, 0u, 0u}) word(b, n);
+    b.resize(data);
+    for (int top = 0; top < background_height; top += 4) for (int left = 0; left < background_width; left += 4)
+        for (int y = top; y < top + 4; ++y) for (int x = left; x < left + 4; ++x) {
+            const uint8_t* p = &frame.rgba[(size_t(y)*size_t(background_width) + size_t(x))*4];
+            auto level = [&](int k, int most) { return (p[k]*p[3]/255*most + 127)/255; };
+            const int v = level(0, 31) << 11 | level(1, 63) << 5 | level(2, 31);
+            b.push_back(uint8_t(v >> 8)), b.push_back(uint8_t(v));
+        }
+    return b;
 }
 
 // The sheet has 12 rows of 32 cells, and the last 8 are the items. All cells share 256 colours: the pictures get those

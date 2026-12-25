@@ -26,13 +26,13 @@ play() {  # MODE
 for mode in talks fights struck; do play $mode & done
 wait
 for mode in talks fights struck; do cat "$OUT/$mode/verify.log"; done
-# MODE: the texts in the order of the game, without control characters or the list of faces, and the marks of the bot
+# MODE: the texts in the order of the game, without control characters (~w2 is a rest after a comma) or the list of faces, and the marks of the bot
 said() { LC_ALL=C tr -d '\r' < "$OUT/$1/game.log" | LC_ALL=C sed -nE "s/.*mod 'watch' info: ([TE].*)/\1/p; s/.*fe10-bot: MARK ([a-z]+).*/MARK \1/p" | tr '\n' '|'; }
 check() { if [[ $2 == "$3" ]]; then echo "PASS $1 (${2:-nothing})"; else echo "FAIL $1: ${2:-nothing}, not $3"; fi; }
 echo "-- in the game"
 check "start; an area; talks to an ally and to an enemy; a turn, where one with a flag not set is silent, then a plain window; a second time in the area is silent; a talk the other way round; victory" \
   "$(said talks)" "T1 P0 ~00~0DSTART one~11~1DSTART two~|T1 P0 ~01~1DGATE~|T1 P0 ~00~0DGREET~11~1DGREET back~|T1 P0 ~00~0DPLEAD~11~1DPLEAD no~|"\
-"T2 P0 ~00~0DDUSK one~11~1DThis one is long enough for two~balloons: it goes on about the~river, the bridge, the mill and the~road, then about the weather, and it~stops here.~DUSK same balloon~00~20~0DDUSK takes the left side~11~10~0DDUSK changes side~|"\
+"T2 P0 ~00~0DDUSK one~11~1DThis one is long enough for two~balloons: it goes on about the~river,~w2 the bridge,~w2 the mill and the~road,~w2 then about the weather,~w2 and it~stops here.~DUSK same balloon~00~20~0DDUSK takes the left side~11~10~0DDUSK changes side~|"\
 "T2 P0 Wren: DUSK plain window~|MARK quiet|MARK loud|T2 P0 ~00~0DPALS~|T3 P0 ~00~0DWON~|END C0101 cleared=true turn=3|"
 check "the enemy has words for one unit and others for anybody else, once each" \
   "$(said fights)" "T1 P0 ~01~1DDUEL~10~0DDUEL back~|MARK others|T1 P0 ~01~1DTAUNT~|MARK again|T3 P0 ~00~0DWON~|END C0101 cleared=true turn=3|"

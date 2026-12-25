@@ -298,12 +298,21 @@ struct Catalog {
             }
         });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait"}, {"base"}));
+            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait", "mouth", "eyes"}, {"base"}));
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);
             values(c, project.characters.back().own);
-            picture(c, "portrait", project.characters.back().portrait);
+            auto& last = project.characters.back();
+            picture(c, "portrait", last.portrait);
+            for (auto [name, frames] : {std::pair{"mouth", &last.mouth}, {"eyes", &last.eyes}}) {
+                if (!c.value.find(name)) continue;
+                auto part = c[name];
+                part.object({"picture", "x", "y"});
+                picture(part, "picture", frames->picture);
+                frames->at = {part["x"].number(), part["y"].number()};
+                if (last.portrait.empty()) part.fail("needs a portrait");
+            }
         });
         db["items"].each([&](Field i) {
             i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon"}, {"radiant", "base"}));
@@ -366,7 +375,48 @@ struct Catalog {
         return true;
     }
 
+    static std::string background(Field f) {
+        const auto s = f.text();
+        const bool disc = s.size() == 5 && s.rfind("s/", 0) == 0 && s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789", 2) == std::string::npos;
+        if (!disc && !(portable_path(s) && s.size() > 4 && s.compare(s.size() - 4, 4, ".png") == 0))
+            f.fail("expected a portable relative path to a .png file, or s/NAME of the disc");
+        return s;
+    }
+
+    // Who stands in front of the picture of a scene, line after line of one trigger.
+    struct Stage { bool open = false; std::string flag; std::map<std::string, std::string> places; }; // by character
+    static void staged(Field e, const Dialogue& line, Stage& stage) {
+        if (!line.background.empty()) stage = {true, line.flag, {}};
+        if (!line.music.empty() && (line.background.empty() || !scene_only(line.trigger)))
+            e["music"].fail("needs a background, in the intro or the outro");
+        if (!stage.open) {
+            if (scene_only(line.trigger)) return e.fail("the " + line.trigger + " has no map: its first line needs a background");
+            if (line.speaker.empty()) return e.fail("missing field speaker");
+            if (line.text.empty()) return e.fail("missing field text");
+            if (!line.side.empty() && line.side != "left" && line.side != "right") return e["side"].fail("without a background, expected one of left right");
+            if (line.leave) return e["leave"].fail("needs a background");
+            if (line.side.empty() && !(line.mood + line.eyes).empty()) e.fail("mood and eyes need a side");
+            return;
+        }
+        if (line.flag != stage.flag) return e.fail("the lines of a scene have the same if as its background");
+        const bool there = stage.places.count(line.speaker) != 0;
+        if (line.speaker.empty() && (!line.side.empty() || line.leave || !(line.mood + line.eyes).empty())) return e.fail("missing field speaker");
+        if (line.leave) {
+            if (!line.text.empty() || !line.side.empty()) return e["leave"].fail("goes without text and side");
+            if (!there) return e["leave"].fail(line.speaker + " is not in the scene");
+            stage.places.erase(line.speaker);
+            return;
+        }
+        if (line.text.empty() && line.side.empty() && line.background.empty()) return e.fail("missing field text");
+        if (!line.side.empty()) {
+            for (auto it = stage.places.begin(); it != stage.places.end();) it = it->second == line.side ? stage.places.erase(it) : std::next(it);
+            stage.places[line.speaker] = line.side;
+            if (stage.places.size() > most_on_stage) e["side"].fail("more than " + std::to_string(most_on_stage) + " portraits in the scene");
+        } else if (!there && !(line.mood + line.eyes).empty()) e.fail("mood and eyes need somebody in the scene");
+    }
+
     void chapter(Field doc, Chapter& out) {
+        std::map<std::string, Stage> stages; // by trigger
         const bool v2 = format == 2;
         doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
@@ -516,7 +566,7 @@ struct Catalog {
             if (out.survive >= out.limit) loss["turns"].fail("the turn limit must be longer than the " + std::to_string(out.survive) + " turns of the victory");
             else if (late.count(goal) && late[goal] > out.limit) loss["turns"].fail(goal + " arrives after the turn limit");
         }
-        Ids known{"start", "victory", "defeat"};
+        Ids known{"start", "victory", "defeat", "intro", "outro"};
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
             auto& moment = out.moments.emplace_back();
             moment.id = m["id"].define(known);
@@ -551,13 +601,25 @@ struct Catalog {
             }
         });
         Keys triggers{"start", "victory", "defeat"};
+        if (v2) triggers.insert(triggers.end(), {"intro", "outro"});
         for (auto& m : out.moments) triggers.push_back(m.id);
         doc["events"].each([&](Field e) {
-            e.object({"on", "speaker", "text"}, v2 ? Keys{"if", "side"} : Keys{});
-            out.events.push_back({e["on"].choice(triggers),
-                                  e["speaker"].ref(characters, "character"), e["text"].text()});
-            if (e.value.find("if")) out.events.back().flag = e["if"].ref(flags, "flag");
-            if (e.value.find("side")) out.events.back().side = e["side"].choice({"left", "right"});
+            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave"});
+            else e.object({"on", "speaker", "text"});
+            auto& line = out.events.emplace_back();
+            line.trigger = e["on"].choice(triggers);
+            auto has = [&](const char* field) { return e.value.find(field) != nullptr; };
+            if (!v2 || has("speaker")) line.speaker = e["speaker"].ref(characters, "character");
+            if (!v2 || has("text")) line.text = e["text"].text();
+            if (has("if")) line.flag = e["if"].ref(flags, "flag");
+            if (has("side")) line.side = e["side"].choice(Keys(std::begin(scene_places), std::end(scene_places)));
+            if (has("background")) line.background = background(e["background"]);
+            if (has("music")) line.music = e["music"].disc("BGM_");
+            if (has("mood")) line.mood = e["mood"].choice({"smile"});
+            if (has("eyes")) line.eyes = e["eyes"].choice({"closed", "half"});
+            if (has("leave")) line.leave = e["leave"].boolean();
+            if (has("leave") && !line.leave) e["leave"].fail("expected true, or no such field");
+            if (v2) staged(e, line, stages[line.trigger]);
         });
         for (size_t i = 0; i < out.moments.size() && doc.error.empty(); ++i)
             if (std::none_of(out.events.begin(), out.events.end(), [&](auto& e) { return e.trigger == out.moments[i].id; }))
@@ -640,7 +702,9 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         return false;
     };
     for (size_t i = 0; i < project.characters.size(); ++i)
-        if (!stored(project.characters[i].portrait, "database.json#/characters/" + std::to_string(i) + "/portrait", 4)) return std::nullopt;
+        for (auto [name, path] : {std::pair{"/portrait", &project.characters[i].portrait}, {"/mouth/picture", &project.characters[i].mouth.picture},
+                                  {"/eyes/picture", &project.characters[i].eyes.picture}})
+            if (!stored(*path, "database.json#/characters/" + std::to_string(i) + name, 4)) return std::nullopt;
     for (size_t i = 0; i < project.items.size(); ++i)
         if (!stored(project.items[i].icon, "database.json#/items/" + std::to_string(i) + "/icon", 4)) return std::nullopt;
     for (size_t i = 0; i < project.army.size(); ++i)
@@ -652,12 +716,17 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         if (!source.document("chapters/" + chapter.id + ".json", [&](Field doc) {
             catalog.chapter(doc, chapter);
         })) return std::nullopt;
+        for (size_t i = 0; i < chapter.events.size(); ++i)
+            if (own_background(chapter.events[i].background) &&
+                !stored(chapter.events[i].background, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/background", 4)) return std::nullopt;
         if (own_music(chapter.music) && !stored(chapter.music, "chapters/" + chapter.id + ".json#/music", 64)) return std::nullopt;
     }
     return project;
 }
 
 } // namespace
+
+bool scene_only(const std::string& trigger) { return trigger == "intro" || trigger == "outro"; }
 
 bool scenery_id(const std::string& s) {
     const auto name = s.find('/');
@@ -679,7 +748,10 @@ std::optional<Project> load(const fs::path& root, std::string& error, Documents&
 
 std::vector<std::string> art_files(const Project& project) {
     std::set<std::string> names;
-    for (const auto& c : project.characters) if (!c.portrait.empty()) names.insert(c.portrait);
+    for (const auto& c : project.characters)
+        for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture}) if (!path.empty()) names.insert(path);
+    for (const auto& c : project.chapters)
+        for (const auto& e : c.events) if (own_background(e.background)) names.insert(e.background);
     for (const auto& i : project.items) if (!i.icon.empty()) names.insert(i.icon);
     for (const auto& c : project.chapters) if (own_music(c.music)) names.insert(c.music);
     return {names.begin(), names.end()};

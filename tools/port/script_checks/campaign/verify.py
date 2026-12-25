@@ -4,6 +4,7 @@ usage: verify.py CAMPAIGN DISC_FILES BUILT_FILES"""
 import itertools
 import json
 import os
+import re
 import sys
 import wave
 
@@ -70,11 +71,62 @@ def walk_order(root, tile):
     return next((n for n, (_, words) in orders(root)[0].items() if words == want), 'no order for %d,%d' % tile)
 
 
+PLACES = {0: 'far-left', 5: 'mid-left', 1: 'left', 2: 'center', 3: 'right', 6: 'mid-right', 4: 'far-right', 7: None}
+
+
+def scene(raw, flat):
+    """The same for a scene in front of a picture: who speaks and where they stand. First the picture, as a line of nobody."""
+    names, rest = raw[4:].split(b'||', 1)
+    names = names.decode().split('|')
+    assert len(names) <= 16 and rest.startswith(b'\x02BO\x04R' + '背景会話'.encode('cp932') + b'|')
+    out, on, spot = [], {}, None
+    for code, two, where, picture, text in re.findall(rb'([\x07\x0c])(..)|([\x08\x0e]\dD|[\x09\x0f])|\x04B([^|]*)\||([^\x04\x07-\x09\x0c\x0e\x0f]+)', rest.split(b'|', 1)[1], re.S):
+        if code:
+            spot = int(two[:1], 16), int(two[1:], 16)
+            assert code == b'\x0c' or on[spot[1]] == spot[0], 'speaks without a place'
+        elif where[:1] in (b'\x08', b'\x0e') and where:
+            assert int(where[1:2]) == spot[1] and spot[1] not in on and spot[0] not in on.values()
+            on[spot[1]] = spot[0]
+        elif where:
+            assert on.pop(spot[1]) == spot[0]
+        elif picture:
+            out.append((None, 'background', picture.decode('cp932')))
+        elif flat(text):
+            out.append((names[spot[0]][2:], PLACES[spot[1]], flat(text)))
+    return out
+
+
+def in_scenes(events):
+    """The events with what stands behind them, or None, and with where the speaker is then."""
+    open_, out = {}, []
+    for e in events:
+        if 'background' in e:
+            open_[e['on']] = {}
+        on = open_.get(e['on'])
+        if on is not None:
+            who = e.get('speaker', '0')
+            if e.get('leave'):
+                del on[who]
+            elif 'side' in e:
+                for other in [o for o, at in on.items() if at == e['side']]:
+                    del on[other]
+                on[who] = e['side']
+            elif 'text' in e:  # a voice keeps the place outside the screen until somebody else needs it
+                on.setdefault(who, None)
+                for other in [o for o, at in on.items() if at is None and o != who and on[who] is None]:
+                    del on[other]
+        out.append((e, on is not None, None if on is None else on.get(e.get('speaker', '0'))))
+    return out
+
+
 def spoken(raw):
     """What one message of a chapter shows: [(face, side, text)]. A window without a portrait has no face and no side."""
     flat = lambda b: ' '.join(b.replace(b'\x11', b' ').replace(b'\x10', b' ').decode().split())
     if not raw.startswith(b'\x05FL|'):
         return [(None, None, flat(raw.split(b'|\x02sd')[-1]))]
+    raw = re.sub(rb'\x02(mc|md|w\d|e[cho])|\x01[as]', b'', raw)  # how the face looks and pauses
+    if b'\x02BO' in raw:
+        return scene(raw, flat)
     names, rest = raw[4:].split(b'||', 1)
     names = names.decode().split('|')
     out, at, face, side, on = [], rest.index(b'|') + 1, None, None, {}
@@ -105,6 +157,18 @@ def spoken(raw):
 
 campaign, db = load('campaign.json'), load('database.json')
 chapters = [load('chapters/%s.json' % c) for c in campaign['chapters']]
+# Backgrounds to the name that the texts use, by the first use.
+scenery = {}
+for e in [e for ch in chapters for e in ch['events'] if 'background' in e]:
+    n = sum(not re.fullmatch('s/[a-z0-9]{3}', k) for k in scenery)
+    if re.fullmatch('s/[a-z0-9]{3}', e['background']):
+        rects = ISBin(data(disc, 's/rect.bin'))
+        at = lambda o: int.from_bytes(rects.data[o:o + 4], 'big')
+        text = lambda o: rects.data[o:rects.data.index(b'\0', o)].decode('cp932')
+        scenery.setdefault(e['background'], next(n[4:] for n, o in rects.labels.items() if n.startswith('RID_') and rects.data[o + 4] == 1 and
+                                                 text(at(at(o + 0x14) + 8)) == e['background']))
+    else:
+        scenery.setdefault(e['background'], 'own_%d' % n)
 by_id = {t: {r['id']: r for r in db[t]} for t in db}
 old, new = (fe10data.load(os.path.join(root, 'FE10Data.cms')) for root in (disc, built))
 
@@ -339,11 +403,11 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] == 'door')
     check(cid + ': places', good)
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
-                      for e in [e for e in ch.get('events', []) if 'side' not in e] + [v for v in places if v['kind'] == 'visit'])
+                      for e in [e for e, behind, _ in in_scenes(ch.get('events', [])) if 'side' not in e and not behind] + [v for v in places if v['kind'] == 'visit'])
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
     # Portraits and moments: one event for each moment, and under each trigger its lines in order, whoever says them.
-    if moments or any('side' in e for e in ch['events']):
+    if moments or any('side' in e or 'background' in e for e in ch['events']):
         pid = lambda u: next('PID_' + v['character'] for v in ch['units'] if v['id'] == u) if u else ''
         heads = {'start': 'Opening0() {', 'victory': 'event[flag_set "gf_complete"]', 'defeat': 'event[unit_defeat "%s"]' % leader}
         good = True
@@ -368,16 +432,37 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             # A turn may have two events: arrivals, then the lines.
             body = '\n'.join(b.split('\n}', 1)[0] for b in code.split(head)[1:])
             said = [p for l in body.split('\n') if 'TalkEvent(' in l for p in spoken(lines[l.split('"')[1]])]
-            want = [(e['speaker'], e['side'], ' '.join(e['text'].translate(plain).split())) if 'side' in e else
-                    (None, None, ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' + e['text']).translate(plain).split()))
-                    for e in ch['events'] if e['on'] == trigger]
+            want = []
+            for e, behind, place in sum(([i for i in in_scenes(ch['events']) if i[0]['on'] == on]
+                                         for on in {'start': ('intro', 'start'), 'victory': ('victory', 'outro')}.get(trigger, (trigger,))), []):
+                text = ' '.join(e.get('text', '').translate(plain).split())
+                if behind:
+                    want += [(None, 'background', e['background'])] if 'background' in e else []
+                    want += [(e.get('speaker', '0'), place, text)] if text else []
+                elif 'side' in e:
+                    want.append((e['speaker'], e['side'], text))
+                else:
+                    want.append((None, None, by_id['characters'][e['speaker']]['name'] + ': ' + text))
+            want = [(who, where, scenery.get(what, what) if where == 'background' else what) for who, where, what in want]
             merge = lambda parts: [(who, where, ' '.join(p[2] for p in same)) for (who, where), same in itertools.groupby(parts, lambda p: p[:2])]
             check('%s: who says what, %s' % (cid, trigger), merge(said) == merge(want))
+
+# Backgrounds of the project: the table of the disc keeps its own records, each new one names a picture of the size of the disc's.
+pictures = [k for k in scenery if not re.fullmatch('s/[a-z0-9]{3}', k)]
+if pictures:
+    before, after = [ISBin(data(r, 's/rect.bin')) for r in (disc, built)]
+    a, b = before.labels, after.labels
+    check('backgrounds: %d added' % len(pictures), {n: b.get(n) for n in a} == a and after.data[:len(before.data)] == before.data and
+          sorted(set(b) - set(a)) == sorted('RID_' + scenery[k] for k in pictures))
+    images = [tpl.TPL.from_file(os.path.join(built, 's', scenery[k])).images for k in pictures]
+    check('backgrounds: 608 x 296', all([(i.width, i.height) for i in of] == [(608, 296)] for of in images))
 
 # Portraits: the disc's records stay first, then one for each character who speaks with one or has a picture of the project.
 # Without a picture it is the face of the person it copies.
 own = {c['id']: c['portrait'] for c in db['characters'] if 'portrait' in c}
-talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e} | set(own))
+staged = {e.get('speaker', '0') for ch in chapters for e, behind, _ in in_scenes(ch['events']) if behind and ('speaker' in e or 'text' in e)}
+staged |= {'0'} if scenery else set()
+talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e} | set(own) | staged)
 new_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(new)}
 check('persons show their own picture', all(new_faces['PID_' + who] == 'FID_' + who for who in own))
 if talkers:
@@ -394,21 +479,35 @@ if talkers:
         name = folder + 'facedata.bin'
         before, after = faces(disc, name), faces(built, name)
         known = {f[0]: f for f in before}
-        good = after[:len(before)] == before and len(after) == len(before) + len(talkers)
+        good = after[:len(before)] == before and len(after) == len(before) + len(talkers) + len(staged)
+        for who, f in zip(sorted(staged), after[len(before) + len(talkers):]):
+            good = good and f[0] == 'FID_L_' + who and f[2] == 'MPID_' + who and not f[4][0x11] & 4 and (who not in own or f[3] == 'own_L_' + who + '.cms')
         for who, f in zip(talkers, after[len(before):]):
             if who in own:  # no eyes and no mouth to move, a large variant, the icon in image 2, nothing in minipack.cms
                 want = ['FID_' + who, 'FID_L_' + who, 'MPID_' + who, 'own_' + who + '.cms']
                 numbers = f[4]
-                good = (good and f[:4] == want and numbers[:12] == b'\xff' * 12 and numbers[0x10:0x14] == b'\0\4\0\2' and
+                moves = [k in by_id['characters'][who] for k in ('eyes', 'mouth')]
+                if any(moves):  # the icon is the last image, and each place is inside the picture
+                    places_ = [int.from_bytes(numbers[i:i + 2], 'big', signed=True) for i in range(0, 12, 2)]
+                    good = (good and f[:4] == want and numbers[0x11] == moves[0] + 2 * moves[1] + 4 * (who not in staged) and
+                            all((0 <= v < 192) == moves[i // 4] for i, v in enumerate(places_)))
+                    continue
+                good = (good and f[:4] == want and numbers[:12] == b'\xff' * 12 and numbers[0x10:0x14] == bytes([0, 0 if who in staged else 4, 0, 2]) and
                         numbers[0x1c:0x1e] == b'\xff\xff')
                 continue
-            origin = known[disc_faces[by_id['characters'][who]['base']]]
+            origin = known[disc_faces[by_id['characters'][who]['base']] if who != '0' else 'FID_DUMMY']
             numbers = bytearray(origin[4])
             numbers[0x11] &= 0xfb  # no large variant
             good = good and f == ['FID_' + who, origin[1], 'MPID_' + who, origin[3], bytes(numbers)]
         check(name + ': %d portraits added' % len(talkers), good)
         for who, path in own.items():
             images = tpl.TPL.from_file(os.path.join(built, *folder.split('/'), 'own_' + who + '.cms')).images
+            c = by_id['characters'][who]
+            if 'mouth' in c or 'eyes' in c:
+                count = 3 + 6 * ('mouth' in c) + 6 * ('eyes' in c)
+                check('%sown_%s.cms: %d images' % (folder, who, count), len(images) == count and all(i.format == 9 for i in images) and
+                      [(images[i].width, images[i].height) for i in (0, 1, -1)] == [(192, 128), (192, 128), (64, 64)])
+                continue
             check('%sown_%s.cms: a palette each, 192 x 128 twice and 64 x 64' % (folder, who),
                   [(i.width, i.height, i.format) for i in images] == [(192, 128, 9), (192, 128, 9), (64, 64, 9)])
             w, h, rgba = tpl.read_png(os.path.join(source, 'art', *path.split('/')))

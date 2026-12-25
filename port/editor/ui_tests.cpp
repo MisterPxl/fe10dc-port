@@ -816,6 +816,25 @@ static int run() {
     CHECK(said().moments.size() == 1 && tale.problem.empty());
     hit("remove");
     CHECK(said().moments.empty() && tale.problem.empty());
+    // A scene: a line in front of a picture takes any place, a face, or nobody.
+    hit("add line");
+    auto& stage = const_cast<Chapter&>(said()).events;
+    const auto last = stage.size() - 1;
+    stage[last].background = "s/f94";
+    turn();
+    CHECK(tale.problem.empty());
+    pick("Portrait","mid-left");
+    pick("Expression","smile");
+    pick("Eyes","closed");
+    CHECK(said().events[last].side == "mid-left" && said().events[last].mood == "smile" && said().events[last].eyes == "closed" && tale.problem.empty());
+    pick("Trigger","outro");
+    CHECK(said().events[last].trigger == "outro" && tale.problem.empty());
+    pick("does","leave");
+    CHECK(said().events[last].leave && said().events[last].side.empty() && said().events[last].text.empty() && !tale.problem.empty()); // nobody came in
+    pick("does","");
+    CHECK(!said().events[last].leave);
+    pick("Speaker","");
+    CHECK(said().events[last].speaker.empty() && tale.problem.empty()); // a picture alone
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole);
     hit("settings");

@@ -96,6 +96,24 @@ int main() {
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"door\", \"x\": 3, \"y\": 0}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"door\", \"x\": 0, \"y\": 1, \"turn\": 1}") != std::string::npos);
         CHECK(fe10::campaign::encode(*next).at("chapters/crossing.json").find("\"ai\"") == std::string::npos);
+        // Scenes: a line may be only a picture, somebody who comes in, or somebody who leaves.
+        auto& lines = calm.chapters[0].events;
+        const auto had = lines.size();
+        lines.resize(had + 4);
+        for (auto i = had; i < lines.size(); ++i) lines[i].trigger = "outro";
+        lines[had].background = "views/hall.png", lines[had].music = "BGM_EVT_NORMAL1";
+        lines[had + 1].speaker = "nell", lines[had + 1].side = "far-left";
+        lines[had + 2].speaker = "nell", lines[had + 2].text = "Hm.", lines[had + 2].mood = "smile", lines[had + 2].eyes = "closed";
+        lines[had + 3].speaker = "nell", lines[had + 3].leave = true;
+        calm.characters[0].portrait = "nell.png";
+        calm.characters[0].mouth = {"mouth.png", {8, 40}};
+        const auto scene = fe10::campaign::encode(calm);
+        auto has = [&](const char* file, const char* part) { return scene.at(file).find(part) != std::string::npos; };
+        CHECK(has("chapters/crossing.json", "{\"on\": \"outro\", \"background\": \"views/hall.png\", \"music\": \"BGM_EVT_NORMAL1\"}"));
+        CHECK(has("chapters/crossing.json", "{\"on\": \"outro\", \"speaker\": \"nell\", \"side\": \"far-left\"}"));
+        CHECK(has("chapters/crossing.json", "\"mood\": \"smile\", \"eyes\": \"closed\""));
+        CHECK(has("chapters/crossing.json", "{\"on\": \"outro\", \"speaker\": \"nell\", \"leave\": true}"));
+        CHECK(has("database.json", "\"mouth\": {\"picture\": \"mouth.png\", \"x\": 8, \"y\": 40}") && !has("database.json", "\"eyes\""));
     }
     const auto& hill = next->chapters[1];
     CHECK(!hill.rout() && hill.keeps(hill.lose_if_lost) && !hill.limit && hill.also_lost.empty());
@@ -118,17 +136,27 @@ int main() {
         std::ofstream(copy / "art/spare.png") << "another";
         auto drawn = *next;
         drawn.characters[0].portrait = drawn.characters[1].portrait = "army/nell.png";
+        drawn.characters[0].eyes = {"army/eyes.png", {4, 5}};
+        drawn.chapters[0].events[0].background = "views/hall.png";
+        drawn.chapters[0].events[0].side = "center";
+        drawn.chapters[1].events[0].background = "s/f94"; // of the disc
+        fs::create_directories(copy / "art/views");
+        std::ofstream(copy / "art/army/eyes.png") << "eyes";
+        std::ofstream(copy / "art/views/hall.png") << "a hall";
         drawn.items[0].icon = "knife.png";
         drawn.chapters[0].music = "ford.wav"; // it goes with the pictures
         drawn.chapters[1].music = "BGM_MAP04";
         std::ofstream(copy / "art/ford.wav") << "a song";
-        const std::vector<std::string> named{"army/nell.png", "ford.wav", "knife.png"};
+        const std::vector<std::string> named{"army/eyes.png", "army/nell.png", "ford.wav", "knife.png", "views/hall.png"};
         CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
         fe10::campaign::ProjectFiles pictured;
         CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());
         CHECK(fs::file_size(own / "art/army/nell.png") == 9 && fs::file_size(own / "art/knife.png") == 7 && !fs::exists(own / "art/spare.png"));
         auto again = pictured.open(own, error);
         CHECK(again && again->characters[0].portrait == "army/nell.png" && again->characters[2].portrait.empty() &&
+              again->characters[0].eyes.picture == "army/eyes.png" && again->characters[0].eyes.at.y == 5 && again->characters[0].mouth.picture.empty() &&
+              fs::file_size(own / "art/views/hall.png") == 6 && again->chapters[0].events[0].background == "views/hall.png" &&
+              again->chapters[0].events[0].side == "center" && again->chapters[1].events[0].background == "s/f94" &&
               again->items[0].icon == "knife.png" && again->items[1].icon.empty() &&
               again->chapters[0].music == "ford.wav" && again->chapters[1].music == "BGM_MAP04");
         fs::remove_all(own);

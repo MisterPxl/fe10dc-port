@@ -36,6 +36,7 @@ string add_terrains(Image& data, const Project& project);
 string terrain_label(const Terrain& t); // of its name in Mess/e_common.m
 int person_level(const Image& data, const string& pid); // 1 for an unknown one
 inline string face_name(const string& id) { return "own_" + id + ".cms"; } // in Face/. No file of the disc starts so
+inline string large_face_name(const string& id) { return "own_L_" + id + ".cms"; }
 string person_face(const Image& data, const string& pid); // FID_*, empty for an unknown one
 
 // What the player's disc holds, to place it in a chapter as it is. records.cpp

@@ -75,7 +75,7 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 | Moving again | There a rider may move on after a trade or a visit, not after an attack. Canto here also follows an attack, so the riders have no such skill | A hook, or nothing |
 | Random values of enemies | Some enemies there differ a little in every game. Here they are fixed, inside the same range | Growths of enemies in Luau, when it matters |
 | Large tent | The disc has no tent of that size as a preset; a low house of 3 × 2 stands there | A model from the asset browser |
-| Faces and map models | Those of the `base` character. Own faces are possible ([portraits](../formats/campaign.md)), own models are not | Later |
+| Faces and map models | Those of the `base` character. Own faces are possible, with eyes and a mouth that move ([pictures](../formats/campaign.md#pictures)), own models are not | Later |
 | Arrow of the biorhythm | The unit window still shows it, without effect | A switch in the engine, if it disturbs |
 | Enemy choices | The enemy's search uses its own copy of the speed rule and does not see the hooks ([SCRIPTING.md](SCRIPTING.md#fe10battle)). Its priorities differ too | Compare the turns first |
 | Effective weapons | Three times the might here (not measured), twice in the western FE7 | A hook on the factor. Not known yet if the two chapters need it |
@@ -84,6 +84,10 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 | EXP below 1 | The sources disagree on the least EXP of a fight with damage; the module gives 0. It needs an enemy 29 levels lower | Reference copy |
 
 ## The two chapters
+
+**Story of both chapters** (2026-12-25, macOS ARM64, Rev 0, outside this repository): opening and closing [scenes](../formats/campaign.md#scenes) with backgrounds and music, talks and battle talks, with faces that blink and speak.
+The faces and backgrounds come from the user's own ROM with a script that stays with the project, and the lines are an adaptation in our own words. A bot played it once from the opening of the Prologue through the save into the end of Chapter 1, with
+shortened battles (survive one turn, the bosses next to Lyn). Open: units that walk during a talk, and the pictures of the original on the map itself.
 
 ### Prologue
 

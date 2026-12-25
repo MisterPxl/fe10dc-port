@@ -30,7 +30,7 @@ menu() { step $1 $2 | sed -nE 's/.*bot: menu (.*Wait.*)/\1/p' | head -1; }
 ends() { step $1 $2 | sed -nE "s/.*mod 'watch' info: (END.*)/\1/p"; }
 check() { if [[ $2 == $3 ]]; then echo "PASS $1 (${2:-nothing})"; else echo "FAIL $1: $2, not $3"; fi; }   # $3 is a pattern
 has() { menu $1 $2 | tr '|' '\n' | grep -cx "$3" || true; }   # 1: the menu has the entry; 0: not
-check "a menu was read for every step" "$(for s in micaiah-arrive edward-seize edward-arrive edward-escape micaiah-wait; do menu own $s; done | wc -l)" 5
+check "a menu was read for every step" "$(for s in micaiah-arrive edward-seize edward-arrive edward-escape micaiah-wait; do menu own $s; done | wc -l | tr -d " ")" 5
 check "Seize (13): Micaiah, not Edward" "$(has own micaiah-wait Seize) $(has own edward-seize Seize)" "1 0"
 check "Arrive (42): Edward, not Micaiah, as our script says" "$(has own edward-arrive Arrive) $(has own micaiah-arrive Arrive)" "1 0"
 check "Escape (14): Edward" "$(has own edward-escape Escape)" 1

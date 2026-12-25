@@ -1278,7 +1278,9 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
     if (!source) { std::fprintf(stderr,"%s\n",error.c_str()); return 1; }
     const auto base = out.empty() ? fs::temp_directory_path() / ("fe10-goals-"+std::to_string(SDL_GetTicksNS())) : out;
     Session game(host,files);
-    for (std::string goal : {"boss","survive","limit","talk"}) {
+    const char* only = std::getenv("FE10_GOAL"); // one of them alone
+    for (std::string goal : {"boss","survive","limit","talk","scene"}) {
+        if (only && goal != only) continue;
         auto p = *source;
         auto& c = p.chapters[0];
         p.items[0].own.weapon = {{"might",60},{"hit",255}};
@@ -1286,8 +1288,8 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         c.units.erase(c.units.begin()+1);
         if (goal == "boss" || goal == "talk") c.units[1].position = {1,1};
         if (goal != "boss") c.units[1].ai = "idle";
-        CHECK(set_victory(c,goal == "limit" ? "rout" : goal == "talk" ? "survive" : goal,{0,0}).empty());
-        if (goal == "survive" || goal == "talk") c.survive = 1;
+        CHECK(set_victory(c,goal == "limit" ? "rout" : goal == "talk" || goal == "scene" ? "survive" : goal,{0,0}).empty());
+        if (goal == "survive" || goal == "talk" || goal == "scene") c.survive = 1;
         if (goal == "talk") {
             c.events = {{"start",c.units[0].character,"Good evening.",{},"left"},{"start",c.units[1].character,"Who goes there?",{},"right"}};
             add_moment(c,0);
@@ -1328,9 +1330,32 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
             heard->chapters[0].music = goal == "limit" ? "BGM_MAP04" : "hum.wav";
             CHECK(project.save(*heard).empty());
         }
+        if (goal == "scene") { // in front of a magenta picture before the map, and of a cyan one after the victory
+            char pixel[] = {'\x89','P','N','G',13,10,26,10, 0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,2,0,0,0,0,0,0,0,
+                                  0,0,0,15,'I','D','A','T',0x78,1,1,4,0,'\xfb','\xff',0,'\xff',0,'\xff',0,0,0,0,0,0,0,0,0,0,0,0,'I','E','N','D',0,0,0,0};
+            fs::create_directories(base / goal / "art");
+            std::ofstream(base / goal / "art/dusk.png",std::ios::binary).write(pixel,sizeof pixel);
+            pixel[49] = 0, pixel[50] = '\xff';
+            std::ofstream(base / goal / "art/dawn.png",std::ios::binary).write(pixel,sizeof pixel);
+            ProjectFiles project;
+            auto told = project.open(base / goal,error);
+            CHECK(told);
+            auto& lines = told->chapters[0].events;
+            const auto who = told->chapters[0].units[0].character;
+            lines = {{"intro",who,"Good evening.",{},"center"},{"outro",who,"Good morning.",{},"left"}};
+            lines[0].background = "dusk.png", lines[1].background = "dawn.png";
+            CHECK(project.save(*told).empty());
+        }
         Desk desk(game,base / goal,out);
         desk.deadline = SDL_GetTicks()+60000;
         CHECK(desk.live() && desk.key(ImGuiKey_F5) && desk.live() && desk.frames(500));
+        if (goal == "scene") {
+            desk.picture("scene-0.ppm");
+            const int magenta = count(desk.last,true,false);
+            std::fprintf(stderr,"opening scene: %d pixels\n",magenta);
+            CHECK(magenta > 20000 && desk.key(ImGuiKey_Enter,700));
+            desk.picture("scene-1.ppm");
+        }
         if (goal == "talk") { // the panel of the map shows the weapon
             desk.picture("talk-0.ppm");
             const int cyan = count(desk.last,false,true);
@@ -1349,6 +1374,12 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
             CHECK(desk.key(ImGuiKey_Enter,250) && game.frame.units[1].hp == 8);
         }
         CHECK(desk.key(ImGuiKey_UpArrow,35) && desk.key(ImGuiKey_Enter,200)); // Wait, the last entry
+        if (goal == "scene") {
+            CHECK(desk.wait_for([&]{ return count(desk.last,false,true) > 20000 || game.state != Preview::Live; }));
+            desk.picture("scene-2.ppm");
+            std::fprintf(stderr,"closing scene: %d pixels\n",count(desk.last,false,true));
+            CHECK(count(desk.last,false,true) > 20000 && desk.frames(200) && desk.key(ImGuiKey_Enter,100));
+        }
         CHECK(desk.wait_for([&]{ return game.state != Preview::Live; }));
         std::fprintf(stderr,"%s: %s\n",goal.c_str(),game.state == Preview::Victory ? "victory" : game.state == Preview::Defeat ? "defeat" : "?");
         CHECK(game.state == (goal == "limit" ? Preview::Defeat : Preview::Victory));
@@ -1356,7 +1387,8 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
         game.stop();
     }
     if (out.empty()) { std::error_code ec; fs::remove_all(base,ec); }
-    std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit. A unit with a picture of the project talks to an enemy.");
+    if (only) std::printf("The goal %s passed.\n",only);
+    else std::puts("The goals passed. F5 ends with a boss, after the turns to survive, and at a turn limit. A unit with a picture of the project talks to an enemy. Scenes play before the map and after the victory.");
     return 0;
 }
 

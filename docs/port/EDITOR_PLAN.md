@@ -425,6 +425,21 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Scenes, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+Dialogue in front of a picture, before the map (`intro`), after the victory (`outro`) or during a chapter, and portraits whose eyes and mouth move ([format](../formats/campaign.md#scenes)).
+`script_checks/scenes` packages a campaign with made-up pictures and plays it in 14 s, 57 PASS.
+
+- **Seen in the game:** two own pictures and one of the disc; the places, who leaves, a voice from outside, the darker ones; closed eyes in a scene and in a balloon; the map after the opening scene; the closing scene after the victory. 16:9 picture.
+- **Heard only as a trace** (`FE10_TRACE_BGM`): the music starts, changes with a new background and ends before the map.
+- **Found by failing:** the frames of a face stand behind the portrait, which needs holes there ([containers.md](../formats/containers.md#facefacedatabin-portrait-table)). F5 gave up on a chapter with an opening scene
+  ("RD could not place the units"), as it waited for units while the lines waited for the player: it now counts from the map on, and shows the scene.
+- **In the editor:** **Dialogue** has the opening and closing scene as triggers, **Background**, **Music from here**, places, expression, eyes, and who leaves. The UI test does it. **F5** plays them: `fe10_editor_engine_tests --goals`, case `scene`
+  (`FE10_GOAL=scene` for it alone). The `mouth` and `eyes` of a character have no panel: write them in `database.json`.
+- **Independent check:** `verify.py` reads the scenes again, line by line, with the places, the pictures and the records.
+- The River Post and the campaign of `portraits` build the same files as before, byte for byte. Balloons with a portrait changed on purpose: a rest after commas and sentences, and pages that end with a sentence.
+- **Not tested:** a 4:3 picture, Windows, Rev 1, the panel by hand, a Battle Save after a scene in the middle of a chapter, skipping a scene with the skip button.
+
 ### Own portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), first part: `portrait` on a character names a PNG in `art/` of the project

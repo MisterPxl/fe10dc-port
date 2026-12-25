@@ -45,12 +45,20 @@ struct Class : Record {
     Values own{};
     std::map<std::string, std::string> looks{}; // Format 2, by weapon type: JID_* it looks like with one in hand
 };
+// Format 2: the parts of a portrait that move. A PNG in art/ with the frames one under the other, each drawn over the
+// portrait at the same place, in its own pixels.
+struct Frames {
+    std::string picture{}; // empty: they do not move
+    struct { int x = 0, y = 0; } at{};
+};
 struct Character : Record {
     std::string class_id;
     int hp;
     std::string base{}; // PID_*. Format 2
     Values own{};
     std::string portrait{}; // Format 2: a PNG in art/. Empty: the face of `base`
+    Frames mouth{};         // open, half open, closed, then the same three with a smile
+    Frames eyes{};          // open, half open, closed
 };
 struct Item : Record {
     int uses;
@@ -83,10 +91,20 @@ struct Reach {
     std::string kind = "reach"; // format 2: seize, arrive or escape
 };
 struct Dialogue {
-    std::string trigger, speaker, text; // start, victory, defeat or, in format 2, the ID of a moment
+    std::string trigger, speaker, text; // start, victory, defeat or, in format 2, intro, outro or the ID of a moment
     std::string flag{}; // Format 2: shown only when this flag is set
     std::string side{}; // Format 2: left or right, where the speaker's portrait stands. Empty: a window without one
+    // Format 2: a scene in front of a picture, until the next one or the end of the trigger. `side` is then one of
+    // scene_places, and whoever has a place keeps it. A line without text only moves people.
+    std::string background{}; // a PNG in art/, or s/NAME of the disc
+    std::string music{};      // BGM_* of the disc, from this background on. Only in the intro and the outro
+    std::string mood{};       // smile, for this line
+    std::string eyes{};       // closed or half, for this line
+    bool leave = false;       // the speaker goes away
 };
+inline constexpr const char* scene_places[]{"far-left", "mid-left", "left", "center", "right", "mid-right", "far-right"};
+inline constexpr size_t most_on_stage = 5; // that the game keeps
+bool scene_only(const std::string& trigger); // intro and outro: no map to speak on
 // Format 2: when lines of dialogue play in the middle of a chapter. Once each.
 struct Moment {
     std::string id, kind; // turn, area, talk or battle
@@ -144,6 +162,7 @@ struct Chapter : Record {
     bool names(const std::string& unit) const { return keeps(unit) || unit == boss || (reach && reach->unit == unit); }
 };
 inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
+inline bool own_background(const std::string& picture) { return picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0); }
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 

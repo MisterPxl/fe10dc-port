@@ -163,9 +163,10 @@ private:
     bool add_place(); // the buttons, where a visit, a chest or a door can be. True after a change, which moves every record
     void portrait_field(Character&);
     void icon_field(Item&);
-    bool picture_field(Table, const string& id, string& path, const char* name, const char* without);
+    bool picture_field(Table, const string& id, string& path, const char* name, const char* without, int scene = -1);
     string import_picture(const fs::path& picture); // for `sitter`. Why it cannot, or nothing
     std::pair<Table,string> sitter; // the character or item whose picture is being chosen
+    int backed = -1;                // or, when not negative, the line whose background it is, in the chapter of this ID
     void music_field(Chapter&);
     string import_music(const fs::path& sound); // for `scored`, the chapter whose music is being chosen
     string scored;

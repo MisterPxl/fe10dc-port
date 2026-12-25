@@ -144,14 +144,61 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
     return container(data, pointers, labels, names);
 }
 
-struct Line { string label, flag; };
+struct Line { string label, flag, music{}; };
 using Cues = std::map<string, std::vector<Line>>;
+
+bool in_scene(const Chapter& c, const string& who) { // campaign::staged knows that a background stays open
+    std::set<string> open;
+    for (auto& e : c.events) {
+        if (!e.background.empty()) open.insert(e.trigger);
+        if (e.speaker == who && open.count(e.trigger)) return true;
+    }
+    return false;
+}
 
 // One flag for each place, for this chapter only. Set: nothing more to do there.
 string place_flag(size_t i) { return "place_" + std::to_string(i); }
 // The same for a moment. One of a turn needs none.
 string moment_flag(size_t i) { return "moment_" + std::to_string(i); }
 
+// As in the disc's English texts: "..." always with a closed mouth, and a rest after a sentence and, shorter, after a comma.
+string said(const string& page) {
+    string out;
+    for (size_t i = 0; i < page.size(); ++i) {
+        const bool dots = page.compare(i, 3, "...") == 0;
+        if (dots) out += "\x02mc...\x02md", i += 2;
+        else out += page[i];
+        if (i + 1 == page.size() || (page[i + 1] != ' ' && page[i + 1] != '\n')) continue;
+        if (page[i] == '.' || page[i] == '!' || page[i] == '?') out += "\x02w4";
+        else if (page[i] == ',') out += "\x02w2";
+    }
+    return out;
+}
+// The face of the speaker while this line lasts.
+string face_of(const Dialogue& e, bool begins) {
+    string out;
+    if (!e.mood.empty()) out += begins ? "\x01s" : "\x01" "a";
+    if (!e.eyes.empty()) out += !begins ? "\x02" "eo" : e.eyes == "half" ? "\x02" "eh" : "\x02" "ec";
+    return out;
+}
+
+// A page of a balloon or of the window ends with a sentence, unless a single one is longer.
+std::vector<string> pages_of(const string& text, size_t width) {
+    std::vector<string> out;
+    string open;
+    auto close = [&] { for (auto& page : rows(open, width)) out.push_back(page); open.clear(); };
+    for (size_t from = 0; from < text.size();) {
+        size_t to = from;
+        while (to < text.size() && !(string(".!?").find(text[to]) != string::npos && (to + 1 == text.size() || text[to + 1] == ' ' || text[to + 1] == '\n'))) ++to;
+        to = std::min(text.size(), to + 2); // with the space
+        const string sentence = text.substr(from, to - from);
+        if (!open.empty() && rows(open + sentence, width).size() > 1) close();
+        open += sentence;
+        from = to;
+    }
+    close();
+    return out;
+}
 // Lines with portraits, as one conversation of the disc: docs/formats/text.md. A face has a number, its place in the
 // list at the start, and stands on one of two sides until somebody else takes it.
 constexpr size_t most_faces = 8; // the game draws eight
@@ -180,18 +227,104 @@ string conversation(const std::vector<const Dialogue*>& lines) {
             if (enters) out += "\x08" + std::to_string(side) + "D";
         }
         now = side;
+        out += face_of(*e, true);
         const char* separator = "";
-        for (auto& page : rows(e->text, 36)) {
-            out += separator + page + "\x11";
+        for (auto& page : pages_of(e->text, 36)) {
+            out += separator + said(page) + "\x11";
             separator = "\x10";
         }
+        out += face_of(*e, false);
     }
+    return out;
+}
+
+// A scene in front of a picture, as one conversation of the disc: the large portraits stand side by side over one window.
+// The lines are those of campaign::staged: a background first, then who comes, speaks and goes.
+constexpr size_t most_in_scene = 15;      // the list holds 16, one for a text that nobody says
+constexpr const char* nobody = "0";       // no ID starts with a digit
+constexpr int offstage = 7;               // the window whose portrait stands outside the screen
+int window_of(const string& side) {       // the places of the game, by number: 0, 1, 2, 5 look to the right
+    constexpr int windows[]{0, 5, 1, 2, 3, 6, 4};
+    for (size_t i = 0; i < std::size(windows); ++i) if (side == campaign::scene_places[i]) return windows[i];
+    return offstage;
+}
+std::vector<string> cast_of(const std::vector<const Dialogue*>& lines) {
+    std::vector<string> out;
+    for (auto* e : lines) {
+        if (e->speaker.empty() && e->text.empty()) continue;
+        const string who = e->speaker.empty() ? nobody : e->speaker;
+        if (std::find(out.begin(), out.end(), who) == out.end()) out.push_back(who);
+    }
+    return out;
+}
+string scene_text(const std::vector<const Dialogue*>& lines, const string& picture) {
+    const auto cast = cast_of(lines);
+    string out = "\x05" "FL|";
+    for (auto& id : cast) out += "L_" + id + "|";
+    out += "|\x02" "BO\x04R\x94\x77\x8c\x69\x89\xef\x98\x62|"; // RID_背景会話
+    std::map<string, int> on; // who stands where
+    constexpr char digits[] = "0123456789ABCDEF";
+    auto spot = [&](const string& who) {
+        const auto face = size_t(std::find(cast.begin(), cast.end(), who) - cast.begin());
+        return string{digits[face], digits[on.at(who)]};
+    };
+    bool shown = false, spoke = false;
+    auto show = [&] { if (!shown) out += "\x04" "B" + picture + "|"; shown = true; };
+    auto go = [&](const string& who, bool wait) {
+        out += "\x0c" + spot(who) + (wait ? "\x09" : "\x0f");
+        on.erase(who);
+    };
+    auto come = [&](const string& who, int window) {
+        if (auto it = on.find(who); it != on.end()) {
+            if (it->second == window) return;
+            go(who, true);
+        }
+        for (auto it = on.begin(); it != on.end(); ++it) if (it->second == window) { go(it->first, true); break; }
+        on[who] = window;
+        // Before the picture shows, everybody is put in place at once. Later each one appears.
+        out += "\x0c" + spot(who) + (shown ? "\x08" : "\x0e") + std::to_string(window) + "D";
+    };
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const auto& e = *lines[i];
+        const string who = e.speaker.empty() ? nobody : e.speaker;
+        if (e.leave) {
+            if (spoke) out += '\x10', spoke = false;
+            show();
+            go(who, true);
+            continue;
+        }
+        if (e.text.empty()) {
+            if (e.side.empty()) continue; // the background alone
+            if (spoke) out += '\x10', spoke = false;
+            come(who, window_of(e.side));
+            continue;
+        }
+        if (spoke) out += '\x10';
+        if (!e.side.empty()) come(who, window_of(e.side));
+        else if (!on.count(who)) come(who, offstage);
+        show();
+        out += "\x07" + spot(who);
+        out += face_of(e, true);
+        const char* separator = "";
+        for (auto& page : pages_of(e.text, 44)) {
+            out += separator + said(page) + "\x11";
+            separator = "\x10";
+        }
+        out += face_of(e, false);
+        spoke = true;
+    }
+    show();
     return out;
 }
 
 // Face/facedata.bin, uncompressed: a record for each of these characters, with its own picture or the portrait of the
 // person it copies, and its own name. The balloons show the name of the portrait. docs/formats/containers.md.
-bool add_faces(Image& faces, const std::map<string, string>& wanted) { // character, FID of the disc or empty for its own
+struct Shown {
+    string base{};                // FID of the disc, or empty for its own picture
+    bool large = false;           // in a scene: one more record
+    Face small[2]{}, scene[2]{};  // of its own picture: 4:3, 16:9
+};
+bool add_faces(Image& faces, const std::map<string, Shown>& wanted, bool wide) { // by character
     constexpr uint32_t size = 0x30;
     auto& b = faces.data;
     if (b.size() < 8) return false;
@@ -213,26 +346,82 @@ bool add_faces(Image& faces, const std::map<string, string>& wanted) { // charac
     };
     for (uint32_t i = 0; i < count; ++i) copy(table + i*size);
     std::vector<std::pair<uint32_t, string>> added;
-    for (auto& [id, face] : wanted) {
-        auto found = known.find(face);
+    std::vector<std::pair<uint32_t, string>> large;
+    for (bool scene : {false, true}) for (auto& [id, face] : wanted) {
+        if (scene && !face.large) continue;
+        auto found = known.find(face.base);
         if (found == known.end()) found = known.find("FID_DUMMY");
         if (found == known.end()) return false;
-        added.emplace_back(copy(found->second), id);
+        (scene ? large : added).emplace_back(copy(found->second), id);
     }
+    auto moving = [&](uint32_t at, const Face& face) {
+        const bool mouth = face.mouth.x >= 0, eyes = face.eyes.x >= 0;
+        if (!mouth && !eyes) return;
+        // Eye A, eye B, mouth, then the corner of the balloon's picture in the large one: here each has its own record.
+        const int numbers[]{face.eyes.x, face.eyes.y, face.eyes.x, face.eyes.y, face.mouth.x, face.mouth.y, 0, 0};
+        for (size_t i = 0; i < std::size(numbers); ++i) b[at + 0x10 + 2*i] = uint8_t(numbers[i] >> 8), b[at + 0x11 + 2*i] = uint8_t(numbers[i]);
+        b[at + 0x21] = uint8_t(b[at + 0x21] | (eyes ? 1 : 0) | (mouth ? 2 : 0));
+        b[at + 0x23] = uint8_t(face.icon);
+    };
     for (auto& [at, id] : added) {
-        if (wanted.at(id).empty()) { // the record of FID_DUMMY: no eyes and no mouth over the picture
+        const auto& face = wanted.at(id);
+        if (face.base.empty()) { // the record of FID_DUMMY: no eyes and no mouth over the picture
             set_be(b, at + 4, uint32_t(push(b, large_fid(id))));
             set_be(b, at + 12, uint32_t(push(b, face_name(id))));
             set_be(b, at + 0x20, 4u << 16 | 2); // it has a large variant, and image 2 is the icon
             b[at + 0x2c] = b[at + 0x2d] = 0xff; // not in minipack.cms
+            if (face.large) b[at + 0x21] = 0; // that one follows
+            moving(at, face.small[wide]);
         } else b[at + 0x21] &= uint8_t(~4); // its large variant keeps the disc's record
         set_be(b, at, uint32_t(push(b, fid(id))));
         set_be(b, at + 8, uint32_t(push(b, "M" + pid(id))));
     }
+    for (auto& [at, id] : large) {
+        const auto& face = wanted.at(id);
+        if (face.base.empty()) {
+            set_be(b, at + 12, uint32_t(push(b, large_face_name(id))));
+            set_be(b, at + 0x20, uint32_t(face.scene[wide].icon));
+            b[at + 0x2c] = b[at + 0x2d] = 0xff;
+            moving(at, face.scene[wide]);
+        }
+        b[at + 0x21] &= uint8_t(~4); // it is the large one itself
+        set_be(b, at, uint32_t(push(b, large_fid(id))));
+        set_be(b, at + 8, uint32_t(push(b, "M" + pid(id))));
+    }
     align(b);
-    set_be(b, 0, count + uint32_t(added.size()));
+    set_be(b, 0, count + uint32_t(added.size() + large.size()));
     set_be(b, 4, to);
     return true;
+}
+
+// s/rect.bin, uncompressed: a record for each picture of the project, by number, as the disc's own of one layer. And the names
+// that the texts use for pictures of the disc. docs/formats/containers.md.
+string own_background(size_t n) { return "own_" + std::to_string(n); } // RID_ and s/. No file of the disc starts so
+bool add_backgrounds(Image& rects, size_t count, std::map<string, string>& disc) { // s/NAME to RID without its prefix
+    auto& b = rects.data;
+    constexpr uint32_t head = 0x18, layer = 0x24;
+    auto text = [&](uint32_t at) { return at < b.size() ? string(b.begin() + at, std::find(b.begin() + at, b.end(), uint8_t(0))) : string{}; };
+    for (auto& [offset, name] : rects.labels) {
+        if (offset + uint64_t(head) > b.size() || name.rfind("RID_", 0) != 0) continue;
+        const uint32_t at = be(b, offset + 0x14);
+        if (b[offset + 4] != 1 || at + uint64_t(layer) > b.size()) continue;
+        if (auto found = disc.find(text(be(b, at + 8))); found != disc.end() && found->second.empty()) found->second = name.substr(4);
+    }
+    for (size_t n = 0; n < count; ++n) {
+        align(b);
+        const uint32_t at = uint32_t(b.size());
+        for (uint32_t v : {0u, 0x01000384u, 0x3f800000u, 0xffff0081u, 0u, at + head, 0x01000000u, 0u, 0u, 0u, 0x010000ffu, 0u, 0u, 0u,
+                           uint32_t(background_width) << 16 | uint32_t(background_height)}) word(b, v);
+        const string name = own_background(n);
+        set_be(b, at, uint32_t(push(b, "RID_" + name)));
+        set_be(b, at + head + 8, uint32_t(push(b, "s/" + name)));
+        for (uint32_t field : {at, at + 0x14, at + head + 8}) rects.pointers.push_back(field);
+        // Sorted, as on the disc. The tables with exports keep theirs at the end.
+        const auto end = rects.labels.end() - std::ptrdiff_t(rects.exports);
+        rects.labels.insert(std::lower_bound(rects.labels.begin(), end, "RID_" + name, [](auto& l, const string& s) { return l.name < s; }), {at, "RID_" + name});
+    }
+    align(b);
+    return !rects.labels.empty();
 }
 
 Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) { // next: 0 for none
@@ -249,9 +438,15 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 s.value("get", flag_name(line.flag));
                 skip = s.skip_if_false();
             }
+            if (!line.music.empty()) s.call("BGM1Start", line.music);
             s.call("TalkEvent", line.label);
             if (!line.flag.empty()) s.here(skip);
         }
+    };
+    auto quiet = [&](const string& trigger) { // the music of a scene ends with it
+        auto found = cues.find(trigger);
+        if (found != cues.end() && std::any_of(found->second.begin(), found->second.end(), [](auto& l) { return !l.music.empty(); }))
+            s.call("BGM1FadeOut_Wait");
     };
     auto hero_skill = [&](const char* change, const string& who) {
         s.value("UnitGetByPID", who);
@@ -275,6 +470,8 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     for (size_t i : flagged) s.call("regist", moment_flag(i));
     s.finish("Startup");
     s.call("BlackOut");
+    speak("intro");
+    quiet("intro");
     s.call("MapLoad", slot.map);
     for (auto& u : c.units) if (u.deploy == "forced" && u.turn) hero_skill("UnitAddSkill", pid(u.character));
     for (auto& side : sides)
@@ -430,7 +627,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.call("AllUnitEscape");
         s.call("UnitResetStatusWholeForce", 5);
         s.call("MapFree");
+        speak("outro");
+        quiet("outro");
         s.call("BMSetChapter", next - 1);
+    } else if (cues.count("outro")) { // tried alone: the map stays
+        s.call("FadeOut", 500);
+        s.call("WaitM", 500);
+        speak("outro");
+        quiet("outro");
     }
     s.finish("", FlagSet, {uint16_t(s.text("gf_complete"))});
     return s.assemble(slot.script + ".cmb");
@@ -617,13 +821,58 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
 
     Bytes scene_file;
     if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;
-    std::map<string, string> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
+    std::map<string, Shown> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
     for (auto& c : p.characters) {
         if (c.portrait.empty()) continue;
-        Picture face;
-        if (auto why = picture("Portrait of " + c.name, c.portrait, face); !why.empty()) return why;
-        for (bool wide : {false, true}) result.files[(wide ? "Face/wide/" : "Face/") + face_name(c.id)] = face_file(face, wide);
-        portraits[c.id];
+        Picture still;
+        if (auto why = picture("Portrait of " + c.name, c.portrait, still); !why.empty()) return why;
+        auto moves = [&](const char* what, const campaign::Frames& part, size_t count, Moving& to) -> string {
+            if (part.picture.empty()) return {};
+            Picture sheet;
+            if (auto why = picture(what + string(" of ") + c.name, part.picture, sheet); !why.empty()) return why;
+            const int height = sheet.height/int(count);
+            if (sheet.height % int(count)) return what + string(" of ") + c.name + ", art/" + part.picture + ": " + std::to_string(count) + " frames of one height, one below the other, are needed.";
+            if (!height || part.at.x + sheet.width > still.width || part.at.y + height > still.height)
+                return what + string(" of ") + c.name + ", art/" + part.picture + ": its frames do not fit in the portrait.";
+            to.at = {part.at.x, part.at.y};
+            for (size_t n = 0; n < count; ++n) {
+                const auto from = sheet.rgba.begin() + std::ptrdiff_t(n*size_t(height)*size_t(sheet.width)*4);
+                to.frames.push_back({sheet.width, height, Bytes(from, from + std::ptrdiff_t(size_t(height)*size_t(sheet.width)*4))});
+            }
+            return {};
+        };
+        Moving mouth, eyes;
+        if (auto why = moves("Mouth", c.mouth, 6, mouth); !why.empty()) return why;
+        if (auto why = moves("Eyes", c.eyes, 3, eyes); !why.empty()) return why;
+        auto& shown = portraits[c.id];
+        shown.large = std::any_of(p.chapters.begin(), p.chapters.end(), [&](auto& chapter) { return in_scene(chapter, c.id); });
+        for (bool wide : {false, true}) {
+            const string folder = wide ? "Face/wide/" : "Face/";
+            shown.small[wide] = face(still, mouth, eyes, false, wide);
+            result.files[folder + face_name(c.id)] = std::move(shown.small[wide].file);
+            if (!shown.large) continue;
+            shown.scene[wide] = face(still, mouth, eyes, true, wide);
+            result.files[folder + large_face_name(c.id)] = std::move(shown.scene[wide].file);
+        }
+    }
+    std::map<string, size_t> own_backgrounds;
+    std::map<string, string> backgrounds; // of the disc
+    for (auto& c : p.chapters) for (auto& e : c.events) {
+        if (e.background.empty()) continue;
+        if (!campaign::own_background(e.background)) { backgrounds[e.background]; continue; }
+        if (!own_backgrounds.emplace(e.background, own_backgrounds.size()).second) continue;
+        Picture view;
+        if (auto why = picture("Background", e.background, view); !why.empty()) return why;
+        result.files["s/" + own_background(own_backgrounds.at(e.background))] = background_file(view);
+    }
+    if (!own_backgrounds.empty() || !backgrounds.empty()) {
+        Image rects;
+        if (auto why = read("s/rect.bin", file); !why.empty()) return why;
+        if (!rects.read(file) || !add_backgrounds(rects, own_backgrounds.size(), backgrounds)) return "s/rect.bin has an unknown layout.";
+        for (auto& [path, name] : backgrounds) if (name.empty()) return "Your disc has no background called " + path + ".";
+        if (!own_backgrounds.empty()) result.files["s/rect.bin"] = rects.write();
+        common["MPID_" + string(nobody)] = "";
+        portraits[nobody] = {"FID_DUMMY", true};
     }
     for (size_t n = 0; n < p.chapters.size(); ++n) {
         const auto& c = p.chapters[n];
@@ -659,7 +908,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         for (size_t i = 0; i < c.places.size(); ++i) if (c.places[i].kind == "visit") said.push_back({place_flag(i), c.places[i].speaker, c.places[i].text});
         auto add = [&](const Dialogue& e, string text) {
             auto label = "MS_" + std::to_string(dialogue.size());
-            cues[e.trigger].push_back({label, e.flag});
+            cues[e.trigger].push_back({label, e.flag, e.music});
             dialogue.emplace(std::move(label), std::move(text));
         };
         // Lines with portraits follow each other in one conversation, as long as the trigger and the flag stay the same.
@@ -667,10 +916,32 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         std::map<string, std::vector<const Dialogue*>> talks;
         auto close = [&](const string& trigger) {
             auto& lines = talks[trigger];
-            if (!lines.empty()) add(*lines.front(), conversation(lines));
+            if (!lines.empty()) {
+                const auto& picture = lines.front()->background;
+                add(*lines.front(), picture.empty() ? conversation(lines) :
+                                    scene_text(lines, campaign::own_background(picture) ? own_background(own_backgrounds.at(picture)) : backgrounds.at(picture)));
+            }
             lines.clear();
         };
+        auto shows = [&](const string& who) -> Shown& {
+            auto [it, fresh] = portraits.try_emplace(who);
+            if (fresh) {
+                const string face = person_face(data, pid(who));
+                it->second.base = face.empty() ? "FID_DUMMY" : face;
+            }
+            return it->second;
+        };
         for (auto& e : said) {
+            auto& open = talks[e.trigger];
+            if (!e.background.empty() || (!open.empty() && !open.front()->background.empty())) { // a scene
+                if (e.text.size() > 4096 || !plain(e.text, true))
+                    return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
+                if (!e.background.empty()) close(e.trigger);
+                open.push_back(&e);
+                if (!e.speaker.empty()) shows(e.speaker).large = true;
+                if (cast_of(open).size() > most_in_scene) return where + "a scene has room for " + std::to_string(most_in_scene) + " characters.";
+                continue;
+            }
             if (!e.side.empty()) {
                 if (e.text.size() > 4096 || !plain(e.text, true))
                     return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
@@ -679,10 +950,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
                 for (auto* line : lines) speakers.insert(line->speaker);
                 if (!lines.empty() && (lines.front()->flag != e.flag || speakers.size() > most_faces)) close(e.trigger);
                 talks[e.trigger].push_back(&e);
-                if (!portraits.count(e.speaker)) {
-                    const string face = person_face(data, pid(e.speaker));
-                    portraits[e.speaker] = face.empty() ? "FID_DUMMY" : face;
-                }
+                shows(e.speaker);
                 continue;
             }
             close(e.trigger);
@@ -717,7 +985,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         Image faces;
         for (string path : {"Face/facedata.bin", "Face/wide/facedata.bin"}) { // 4:3 and 16:9
             if (auto why = read(path, file); !why.empty()) return why;
-            if (!faces.read(file) || !add_faces(faces, portraits)) return path + " has an unknown layout.";
+            if (!faces.read(file) || !add_faces(faces, portraits, path.find("wide") != string::npos)) return path + " has an unknown layout.";
             result.files[path] = faces.write();
         }
     }

@@ -139,7 +139,7 @@ The file name supplies the chapter ID. A chapter contains six required fields, a
 | `units` | Initial placements, each with a chapter-local `id`, a `character` ID, `side` (`player`, `enemy`, `ally` or `other`), zero-based `x` and `y`, and an ordered `items` array of item IDs. Repeats create separate items. Require one or more players and one unit at most per tile. |
 | `victory` | `{"kind":"reach","unit":"courier","x":4,"y":1}` names a player placement and an in-bounds tile. `{"kind":"rout"}` means clear all enemies and requires an initial enemy. |
 | `defeat` | `{"kind":"unit_lost","unit":"courier"}` names a player placement. |
-| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`; in format 2 also a [moment](#moments)), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
+| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`; in format 2 also a [moment](#moments), and `intro` or `outro` for a [scene](#scenes)), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
 
 The intended event order is start lines after placement, then the matching outcome lines
 before leaving the chapter. If both outcomes apply at the same check, defeat takes priority.
@@ -196,6 +196,7 @@ stays as in the record of the disc.
 | character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | character | `ranks` | Weapon type to rank. |
 | character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
+| character | `mouth`, `eyes` | Pictures with the frames that move over the `portrait`, and where they stand. See [Pictures](#pictures). |
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
 | class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
@@ -443,6 +444,36 @@ A person of the disc without a face of its own shows an emblem (`PID_GOON`: an a
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
 
+### Scenes
+
+A line with a `background` starts a scene: from there on, the lines of the same trigger play in front of that picture, with large portraits and one window of text, as the story scenes of the game do.
+Two triggers exist only for them: `intro`, before the map is there, and `outro`, after the `victory` lines. Any other trigger may have one too.
+
+```json
+{"on": "intro", "background": "views/hall.png", "music": "BGM_EVT_NORMAL1"},
+{"on": "intro", "text": "The next morning."},
+{"on": "intro", "speaker": "ivo", "side": "left"},
+{"on": "intro", "speaker": "nell", "text": "Hm... No.", "side": "far-right", "mood": "smile", "eyes": "closed"},
+{"on": "intro", "speaker": "nell", "leave": true}
+```
+
+| Field | Meaning |
+|---|---|
+| `background` | A PNG in `art/`, or a picture of the disc (`s/` and its three characters). Another one later in the same trigger changes the place, and nobody stands there yet |
+| `music` | Only with a `background`, in the `intro` or the `outro`: a label of the disc, `BGM_...`. It plays until another one, or until the map |
+| `speaker` | May be missing: a text without a name |
+| `text` | May be missing: the line is then only a picture, or somebody who comes in without a word |
+| `side` | The place of the speaker: `far-left`, `mid-left`, `left`, `center`, `right`, `mid-right`, `far-right`. They stay there until they leave, move, or somebody else takes the place. Who speaks without ever having had one is a voice from outside |
+| `mood`, `eyes` | How the speaker looks while this line lasts: `smile`; `closed` or `half`. Also for a balloon on the map, with a `side` |
+| `leave` | `true`: the speaker goes. No text then |
+
+- Everybody but the speaker is darker. At most five stand there at once.
+- All lines of a scene have the same `if` as its `background`.
+- The picture fills 608x296 and is cut where it does not fit. The game shows it with ornaments on both sides on a 16:9 screen.
+- The builder writes the rhythm of the disc's English texts: a rest after a sentence, a shorter one after a comma, a closed mouth for "...". A page ends with a sentence when it can. Balloons with a portrait have it too.
+
+Seen in the running game (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/scenes/check.sh NEW_FOLDER`.
+
 ### Pictures
 
 `portrait` (optional, on a character) and `icon` (optional, on an item) name a PNG in the `art/` folder of the project. The game then shows it wherever it shows this person's face: the balloons of
@@ -457,7 +488,9 @@ a line with a `side`, the panel of the map, the status screen; or this item's ic
 - **Portrait.** Draw the bust on a transparent background, wider than tall (192x128 is the size of the face in a balloon). The builder scales the picture to fit, without distortion, and stands it at the bottom centre.
   The small face of the map panel is the same picture, 64x64.
 - The game's faces have 256 colors, transparency included. The builder reduces them, so soft gradients can show steps.
-- The eyes and the mouth do not move. Nothing else changes: a person without `portrait` keeps the face of its `base`.
+- **Eyes and mouth.** Without more, they do not move. `"mouth": {"picture": "nell-mouth.png", "x": 32, "y": 48}` names a sheet of frames, one below the other, and the pixel of the portrait where they stand:
+  always six: open, half open, closed, then the same with a smile (repeat the first three if it has none). `eyes` has three: open, half open, closed, both eyes in one frame. The mouth then moves with the text, and the eyes blink.
+- A person without `portrait` keeps the face of its `base`, which moves as on the disc.
 - **Icon.** 24x24 pixels, on a transparent background. Another size is made to fit, in the middle, without distortion.
 - All icons of the game are on one sheet of 256 colors. The disc's own need about 220 of them, so all icons of a campaign share about 36 new ones: a color that finds no place becomes the closest one.
   Use few colors, the same ones for all icons.
@@ -504,6 +537,8 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 |---|---|
 | Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
 | `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
+| A character in a [scene](#scenes) | A record `FID_L_nell` in both tables, and for an own `portrait` the files `own_L_nell.cms`, up to 288x280 |
+| `background` | A TPL in `s/` and a record `RID_own_0` at the end of `s/rect.bin`. One of the disc keeps its own |
 | `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |
 | Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
 | `music` of a chapter | The record of its slot in `Sound/sound_data_en.cms`. A file of the project is a stream in `Sound/strm/`, under the name of one that only scenes of the disc play ([sound.md](sound.md#own-music-of-a-campaign)) |

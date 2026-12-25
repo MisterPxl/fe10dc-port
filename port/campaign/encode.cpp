@@ -42,6 +42,11 @@ string optional(const char* field, const string& value) {
     return value.empty() ? "" : ", \"" + string(field) + "\": " + quote(value);
 }
 
+string frames(const char* field, const Frames& f) {
+    return f.picture.empty() ? "" : ", \"" + string(field) + "\": {\"picture\": " + quote(f.picture) + ", \"x\": " + to_string(f.at.x) +
+                                    ", \"y\": " + to_string(f.at.y) + "}";
+}
+
 string preset(const string& id) { return optional("radiant", id); }
 
 // What a record changes in its copy, always in the same order.
@@ -118,8 +123,9 @@ string chapter(const Chapter& c) {
            (c.also_lost.empty() ? "" : ", \"others\": " + ids(c.also_lost)) +
            (c.limit ? ", \"turns\": " + to_string(c.limit) : "") + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
-               return "{\"on\": " + quote(e.trigger) + ", \"speaker\": " + quote(e.speaker) +
-                      ", \"text\": " + quote(e.text) + optional("if", e.flag) + optional("side", e.side) + "}";
+               return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("music", e.music) + optional("speaker", e.speaker) +
+                      optional("text", e.text) + optional("if", e.flag) + optional("side", e.side) + optional("mood", e.mood) +
+                      optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + "}";
            }) +
            (c.moments.empty() ? "" : ",\n  \"moments\": " + list(c.moments, [](const Moment& m) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +
@@ -157,7 +163,7 @@ Documents encode(const Project& p) {
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
             return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
-                   optional("base", c.base) + optional("portrait", c.portrait) + values(c.own) + "}";
+                   optional("base", c.base) + optional("portrait", c.portrait) + frames("mouth", c.mouth) + frames("eyes", c.eyes) + values(c.own) + "}";
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +

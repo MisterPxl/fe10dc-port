@@ -216,6 +216,8 @@ layer: +0x00 u8 1, +0x04 u32 0, +0x08 ptr TPL path ("s/9s0"), +0x0C u32 0,
        +0x20 u16, u16  (e.g. 0x0260, 0x0128: size or position; unverified)
 ```
 
+The builder of campaigns adds pictures (2026-12-25): a TPL of 608x296 in RGB565, and a copy of a record with one layer, its name and its path changed, with a label. The game shows them with `[B<name>]`.
+
 `window/RectBase_en.bin` etc. use the same RID record type for UI panels.
 
 ## `Face/facedata.bin` (portrait table)
@@ -244,6 +246,10 @@ record (0x30 bytes):
 **Images of a face [C]**: 0 is the balloon (192x128 for the overlays to fit), 1 the large one, used for a name that contains `FID_L_`. With flags 1 and 2 both set, 2 to 7 are
 mouths and 8 to 13 eyes. The icon is where +0x22 says. The size comes from the TPL, and the image stands at its bottom centre. The FID of a person in `FE10Data` (+0x10)
 gives the icon of the map panel and the face of the status screen. `fn_800C4C3C` does not check +0x2C for -1: it then draws image 0 of the minipack.
+
+**Moving parts stand behind the portrait** (2026-12-25, macOS ARM64, Rev 0): the game draws the frames of the eyes and the mouth first in depth, so the portrait must be clear where they stand. In `WAYU.cms` those
+rectangles have no opaque pixel, in images 0 and 1. A portrait without holes blinks and speaks unseen. All images of a face share one palette there, and frames have exact sizes (13x14), not whole blocks.
+Mouths 2 to 4 are those of the message command `[F:s]` (a smile), 5 to 7 the usual ones. When eye A has the same x as eye B, the game draws only one: one frame can hold both eyes.
 
 **A face needs a palette [C]**, seen to fail (2026-12-22): `fn_8007E41C` always draws with one. An RGBA8 image stops the port with "unhandled tcg src 21". CI8 with an RGB5A3
 palette works. The files in `Face/wide/` are narrower around the centre, by about 0.77 (measured on a few faces), for the 16:9 picture that widens them again.

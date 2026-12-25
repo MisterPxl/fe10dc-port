@@ -81,7 +81,7 @@ the effect is only a flag write, the meaning is a guess and marked so.
 
 | c | Effect |
 |---|---|
-| `a` / `s` | set / clear face flag 0x800 (alternate expression on/off; guessed "a"=angry/alt, "s"=standard) |
+| `a` / `s` | set / clear face flag 0x800: with it the usual mouths (images 5 to 7), without it the others (2 to 4), a smile |
 | `*` | close balloon (sets 0x100) then behaves like `@` |
 | `@` | finish the balloon (fn_8014CAC0) |
 | `H` | wait until the balloon is hidden (re-executes itself until done) |
@@ -139,6 +139,15 @@ the effect is only a flag write, the meaning is a guess and marked so.
 - `[A]` and a line break end a balloon, `[A][NewPage]` goes on in it. A balloon holds three rows of about 36 characters.
 - Before another face takes a window, `[CloseSpeaker]` sends the old one away, after `[Select:XY]` when it is not the one that spoke last.
 - The name on the balloon is the message of the face's record (`facedata.bin` +0x08), not that of the unit.
+
+**A scene in front of a picture**, as `port/editor/build.cpp` writes it (2026-12-25, macOS ARM64, Rev 0; `script_checks/scenes`):
+
+- `[FL:...]`, `[BO]`, `[R背景会話]`, then `[B<name>]` for the picture. The faces are the large ones, `L_` and the name.
+- The window number is the place: 0, 5, 1, 2, 3, 6, 4 from left to right, and 7 off the screen, for a voice. The engine darkens whoever does not speak. Eight faces and sixteen names are its limits.
+- `0x0A` only starts a new row: the text scrolls on. `[NewPage]` empties the window, so one stands between the lines of a scene.
+- The window holds three rows of about 44 characters (the disc goes up to 50 with narrow letters).
+- In the disc's English scenes every "..." (1359 of 1359) is `[mc]...[md]`; `[w4]` usually follows a sentence and `[w2]` a comma.
+- `[F:s]` changes to the first set of mouths (a smile, on the faces looked at) and `[F:a]` back.
 
 ### Inline `#` codes (UI text renderer, `800C8000.c`)
 
