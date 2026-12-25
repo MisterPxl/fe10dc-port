@@ -39,6 +39,9 @@
 #include "fe10/mods.h"
 #include "fe10/gamemenu.h"
 #include "fe10/setup.h"
+#ifdef FE10_PRELAUNCH
+#include "../editor/host.hpp"
+#endif
 
 #include <algorithm>
 #include <imgui.h>
@@ -273,7 +276,13 @@ bool gTurboPaused;   /* gMtx held */
 std::atomic<bool> gMovie{false};
 bool gMousePressed;  /* gMtx held: the game sees the left click as a button right now */
 void applyTurbo(bool on) {
-    static const bool envFast = getenv("FE10_FAST") && atoi(getenv("FE10_FAST")) > 0;
+    static const bool envVar = getenv("FE10_FAST") && atoi(getenv("FE10_FAST")) > 0;
+#ifdef FE10_PRELAUNCH
+    /* the editor's session fast-forwards to its chapter: the movies on the way must not end that */
+    const bool envFast = envVar || fe10::editor::host::booting();
+#else
+    const bool envFast = envVar;
+#endif
     if (getenv("FE10_TRACE_TURBO")) fprintf(stderr, "fe10: turbo clock %s%s\n", on ? "on" : "off", gTurboPaused ? " (paused: button held)" : gMovie ? " (paused: movie)" : "");
     if ((gTurboPaused || gMovie) && (on || gSceneSpeed.load() != 1.f)) {   /* also not the scene tempo: plain 1x */
         fe10_os_set_turbo(1.f);
