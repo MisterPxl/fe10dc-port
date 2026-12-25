@@ -90,6 +90,12 @@ struct Reach {
     Tile target;
     std::string kind = "reach"; // format 2: seize, arrive or escape
 };
+// One unit of a line of the dialogue that walks. Those of one line walk together.
+struct Walk {
+    std::string unit;
+    Tile to;
+    bool leave = false; // and goes off the map there
+};
 struct Dialogue {
     std::string trigger, speaker, text; // start, victory, defeat or, in format 2, intro, outro or the ID of a moment
     std::string flag{}; // Format 2: shown only when this flag is set
@@ -101,6 +107,8 @@ struct Dialogue {
     std::string mood{};       // smile, for this line
     std::string eyes{};       // closed or half, for this line
     bool leave = false;       // the speaker goes away
+    // Format 2: units cross the map, and the next line waits for them. Such a line has only `trigger` and `flag` besides.
+    std::vector<Walk> walks{};
 };
 inline constexpr const char* scene_places[]{"far-left", "mid-left", "left", "center", "right", "mid-right", "far-right"};
 inline constexpr size_t most_on_stage = 5; // that the game keeps

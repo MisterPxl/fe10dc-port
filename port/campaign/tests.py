@@ -825,6 +825,61 @@ class Format2Tests(Project):
             else:
                 self.check(target=True)
 
+    def test_walks(self):
+        """Lines in which units walk on the map."""
+        original = self.read(MAP)
+        flag = self.read(MANIFEST)["flags"][0]
+        db = self.read(DB)
+        db["characters"].append(dict(next(c for c in db["characters"] if c["id"] == "watch"), id="late"))
+        self.write(DB, db)
+        go = lambda unit, x, y, **more: dict({"unit": unit, "x": x, "y": y}, **more)
+        line = lambda *walks, on="start", **more: dict({"on": on, "walk": list(walks)}, **more)
+        turn = {"id": "dusk", "on": "turn", "turn": 2}
+        duel = {"id": "duel", "on": "battle", "unit": "sentry"}
+        late = dict(original["units"][2], id="late", character="late", x=4, y=2, turn=3)
+        hall = {"on": "start", "background": "s/f94"}
+        cases = [
+            ([line(go("courier", 1, 1))], {}, None), ([line(go("courier", 1, 1), go("sentry", 4, 0))], {}, None),
+            ([line(go("guide", 4, 2, leave=True))], {}, None), ([line(go("sentry", 4, 0), **{"if": flag})], {}, None),
+            ([line(go("guide", 1, 2)), line(go("courier", 0, 2))], {}, None), # one makes room, then in one line
+            ([line(go("guide", 1, 2), go("courier", 0, 2))], {}, None),
+            ([line(go("sentry", 3, 1), on="victory"), line(go("sentry", 3, 1), on="defeat")], {}, None),
+            ([line(go("sentry", 3, 1), on="dusk")], {"moments": [turn]}, None), ([line(go("guide", 3, 1), on="duel")], {"moments": [duel]}, None),
+            ([line(go("guide", 1, 2)), hall, {"on": "start", "speaker": "nell", "text": "There."}], {}, None),
+            ([line()], {}, "#/events/0/walk: expected at least one unit"),
+            ([line(go("nobody", 1, 1))], {}, "#/events/0/walk/0/unit: unknown unit"),
+            ([line(go("nell", 1, 1))], {}, "#/events/0/walk/0/unit: unknown unit"),
+            ([line(go("courier", 5, 1))], {}, "#/events/0/walk/0/x: outside map width"), ([line(go("courier", 1, 3))], {}, "#/events/0/walk/0/y: outside map height"),
+            ([line({"unit": "courier", "x": 1})], {}, "#/events/0/walk/0: missing field y"), ([line(go("courier", 1, 1, run=True))], {}, "unknown field run"),
+            ([line(go("guide", 1, 1, leave=False))], {}, "#/events/0/walk/0/leave: expected true"),
+            ([line(go("courier", 1, 1), speaker="nell")], {}, "unknown field speaker"), ([line(go("courier", 1, 1), text="Go.")], {}, "unknown field text"),
+            ([line(go("courier", 1, 1), on="intro")], {}, "#/events/0/walk: the intro has no map to walk on"),
+            ([line(go("courier", 1, 1), on="outro")], {}, "#/events/0/walk: the outro has no map to walk on"),
+            ([hall, line(go("courier", 1, 1))], {}, "#/events/1/walk: nobody walks behind a background: put the walk before the scene"),
+            ([line(go("courier", 0, 2))], {}, "guide stands on this tile"), ([line(go("courier", 0, 2), go("guide", 1, 2))], {}, "guide stands on this tile"),
+            ([line(go("courier", 0, 1))], {}, "courier stands on this tile already"),
+            ([line(go("courier", 1, 1), go("courier", 2, 1))], {}, "#/events/0/walk/1/unit: courier walks twice in this line"),
+            ([line(go("courier", 1, 1), go("guide", 1, 1))], {}, "#/events/0/walk/1: two units of this line walk to the same tile"),
+            ([line(go("guide", 4, 2, leave=True)), line(go("guide", 1, 1))], {}, "#/events/1/walk/0/unit: guide has left before"),
+            ([line(go("courier", 1, 1, leave=True))], {}, "#/events/0/walk/0/leave: courier is a unit of the victory or the defeat"),
+            ([line(go("courier", 1, 1), on="defeat")], {}, "courier is lost in the defeat"),
+            ([line(go("sentry", 3, 1), on="duel")], {"moments": [duel]}, "sentry is about to fight in duel"),
+            ([line(go("late", 3, 2))], {"units": original["units"][::2] + [late]}, "late arrives at turn 3, after this line"),
+            ([line(go("late", 3, 2), on="dusk")], {"units": original["units"][::2] + [late], "moments": [turn]}, "late arrives at turn 3, after this line"),
+            ([line(go("late", 3, 2), on="dusk")], {"units": original["units"][::2] + [late], "moments": [dict(turn, turn=3)]}, None),
+            ([line(go("late", 1, 1))], {"units": original["units"] + [dict(late, character="watch", turn=2)]}, "watch is placed twice in this chapter, a walk needs a character of its own"),
+            ([line(go("sentry", 2, 1))], {"places": [{"kind": "door", "x": 2, "y": 1}]}, "a door closes this tile")]
+        for lines, more, problem in cases:
+            with self.subTest(lines=lines, more=more):
+                self.write(MAP, {**original, "events": lines, **more})
+                self.check(problem, target=True)
+        # Nobody knows who takes a free place.
+        last = self.read(self.LAST)
+        place = next(u["id"] for u in last["units"] if u.get("deploy") == "free")
+        self.write(MAP, original)
+        self.write(self.LAST, dict(last, events=[line(go(place, 0, 0))]))
+        self.check(place + " is a free place: nobody knows who stands there", target=True)
+
     def test_schemas(self):
         """The editing hints accept both examples and refuse what the checker refuses."""
         folder = EXAMPLE.parent / "schema"
@@ -878,6 +933,12 @@ class Format2Tests(Project):
                     # A format 2 database is also a format 1 one: campaign.json says which it is.
                     if not (root == EXAMPLE2 and name == DB):
                         self.assertFalse(match(root, other, name))
+        told = self.read(MAP)
+        for walk, fine in (([{"unit": "guide", "x": 1, "y": 1}], True), ([{"unit": "guide", "x": 1, "y": 1, "leave": True}], True), ([], False),
+                           ([{"unit": "guide", "x": 1}], False), ([{"unit": "guide", "x": 1, "y": 1, "leave": False}], False)):
+            self.write(MAP, dict(told, events=[{"on": "start", "walk": walk}]))
+            self.assertEqual(match(self.root, folder / "v2", MAP), fine)
+        self.write(MAP, told)
         self.write(DB, self.with_new_fields())
         self.assertTrue(match(self.root, folder / "v2", DB))
         for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "ranks", {"sword": "F"}),

@@ -790,10 +790,10 @@ void Studio::event_list() {
         note("event/"+to_string(i));
         if (reveal && i == line) { SetScrollHereY(); reveal = false; }
         label(top+ImVec2(12,8),nth(i),i == line ? white : faint,small);
-        label(top+ImVec2(44,7),e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
+        label(top+ImVec2(44,7),!e.walks.empty() ? "Walk" : e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
         label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : e.trigger == "intro" ? "Opening" : e.trigger == "outro" ? "Closing" : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
-        label(top+ImVec2(44,26),e.leave ? "Leaves" : !e.text.empty() ? e.text : !e.side.empty() ? "Comes in" : "Background "+e.background,i == line ? white : muted,nullptr,space()-58);
+        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : !e.side.empty() ? "Comes in" : "Background "+e.background,i == line ? white : muted,nullptr,space()-58);
         PopID();
     }
 }
@@ -842,6 +842,54 @@ void Studio::moment_fields(int index) {
     }
 }
 
+// A line in which units walk. The panel for the one that speaks is below.
+void Studio::walk_fields() {
+    auto& c = doc.current();
+    auto& event = c.events[size_t(line)];
+    prop("Does");
+    string does = "walk";
+    if (combo("does",does,{{"walk","Units walk"},{"","Speaks"}})) {
+        doc.before_change();
+        event.walks.clear();
+        event.speaker = doc.project.characters.front().id;
+        event.text = "New dialogue";
+        return;
+    }
+    std::vector<Record> units;
+    for (auto& u : c.units) if (singular(c,u)) units.push_back({u.id,u.id});
+    int gone = -1;
+    for (int i = 0; i < int(event.walks.size()); ++i) {
+        auto& walk = event.walks[size_t(i)];
+        const string n = event.walks.size() > 1 ? " "+to_string(i+1) : "";
+        rule();
+        reference(("Who walks"+n).c_str(),walk.unit,units);
+        number(("To X"+n).c_str(),walk.to.x,0,int(c.map.front().size())-1);
+        number(("To Y"+n).c_str(),walk.to.y,0,int(c.map.size())-1);
+        PushID(i);
+        bool leaves = walk.leave;
+        const bool ticked = Checkbox("Leaves the map there",&leaves);
+        note("walk leaves"+n);
+        if (ticked) {
+            doc.before_change();
+            walk.leave = leaves;
+        }
+        if (event.walks.size() > 1 && button("remove walk","Remove",Icon::Bin,-1,Look::Delete)) gone = i;
+        PopID();
+    }
+    if (gone >= 0) {
+        doc.before_change();
+        event.walks.erase(event.walks.begin()+gone);
+    }
+    gap(4);
+    if (button("add walk","Another unit",Icon::Plus,-1,Look::Normal,"It walks at the same time")) {
+        auto next = c;
+        if (auto why = add_walk(next,line,selected); !why.empty()) return fail(why);
+        doc.before_change();
+        event.walks = std::move(next.events[size_t(line)].walks);
+    }
+    wrap("They set out together, and the next line waits for all of them. Two lines: one after the other.",faint);
+}
+
 void Studio::event_properties() {
     auto& c = doc.current();
     heading("Dialogue");
@@ -864,36 +912,51 @@ void Studio::event_properties() {
         }
     }
     const bool scene = doc.army() && staged(c,line);
-    reference("Speaker",event.speaker,scene ? with("Nobody",records(doc.project.characters)) : records(doc.project.characters));
-    // A field that no longer applies stays in sight while it is set: the project says what is wrong, and here it goes away.
-    if ((scene && !event.speaker.empty()) || event.leave) {
-        prop("Does");
-        string does = event.leave ? "leave" : "";
-        if (combo("does",does,{{"","Speaks or comes in"},{"leave","Leaves the scene"}})) {
-            doc.before_change();
-            event.leave = !does.empty();
-            if (event.leave) for (auto* field : {&event.text,&event.side,&event.mood,&event.eyes}) field->clear();
+    if (!event.walks.empty()) walk_fields();
+    else {
+        reference("Speaker",event.speaker,scene ? with("Nobody",records(doc.project.characters)) : records(doc.project.characters));
+        // A field that no longer applies stays in sight while it is set: the project says what is wrong, and here it goes away.
+        const bool leaves = (scene && !event.speaker.empty()) || event.leave, on_map = doc.army() && !scene && !campaign::scene_only(event.trigger);
+        if (leaves || on_map) {
+            prop("Does");
+            string does = event.leave ? "leave" : "";
+            std::vector<Record> choices{{"",scene ? "Speaks or comes in" : "Speaks"}};
+            if (leaves) choices.push_back({"leave","Leaves the scene"});
+            if (on_map) choices.push_back({"walk","Units walk"});
+            if (combo("does",does,choices)) {
+                auto next = c;
+                if (does == "walk")
+                    if (auto why = add_walk(next,line,selected); !why.empty()) return fail(why);
+                doc.before_change();
+                event.leave = does == "leave";
+                if (!does.empty()) for (auto* field : {&event.text,&event.side,&event.mood,&event.eyes}) field->clear();
+                if (does == "walk") {
+                    event.speaker.clear();
+                    event.walks = std::move(next.events[size_t(line)].walks);
+                    return;
+                }
+            }
         }
-    }
-    const bool looks = !event.mood.empty() || !event.eyes.empty();
-    if (doc.army() && !event.leave && (!event.speaker.empty() || !event.side.empty() || looks)) {
-        reference("Portrait",event.side,scene ? scene_portraits : portraits);
-        if (!event.side.empty() && !scene) wrap("Lines with a portrait make one conversation.",faint);
-        if (scene || !event.side.empty() || looks) {
-            reference("Expression",event.mood,{{"","Usual"},{"smile","Smile"}});
-            reference("Eyes",event.eyes,{{"","Open"},{"half","Half open"},{"closed","Closed"}});
+        const bool looks = !event.mood.empty() || !event.eyes.empty();
+        if (doc.army() && !event.leave && (!event.speaker.empty() || !event.side.empty() || looks)) {
+            reference("Portrait",event.side,scene ? scene_portraits : portraits);
+            if (!event.side.empty() && !scene) wrap("Lines with a portrait make one conversation.",faint);
+            if (scene || !event.side.empty() || looks) {
+                reference("Expression",event.mood,{{"","Usual"},{"smile","Smile"}});
+                reference("Eyes",event.eyes,{{"","Open"},{"half","Half open"},{"closed","Closed"}});
+            }
         }
-    }
-    if (!event.leave) edit("Text",event.text,145);
-    if (doc.army()) {
-        prop("Background");
-        if (picture_field(Table::Characters,c.id,event.background,"background","With one, the lines from here on play in front of it, with large portraits.",line))
-            wrap("608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
-        if ((!event.background.empty() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
-            std::vector<Record> choices{{"","As before"}};
-            choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
-            if (!event.music.empty() && find_id(choices,event.music) < 0) choices.push_back({event.music,event.music});
-            reference("Music from here",event.music,choices);
+        if (!event.leave) edit("Text",event.text,145);
+        if (doc.army()) {
+            prop("Background");
+            if (picture_field(Table::Characters,c.id,event.background,"background","With one, the lines from here on play in front of it, with large portraits.",line))
+                wrap("608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
+            if ((!event.background.empty() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
+                std::vector<Record> choices{{"","As before"}};
+                choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
+                if (!event.music.empty() && find_id(choices,event.music) < 0) choices.push_back({event.music,event.music});
+                reference("Music from here",event.music,choices);
+            }
         }
     }
     if (!doc.project.flags.empty()) {
@@ -1240,6 +1303,7 @@ void Studio::rename() {
             if (m.unit == id) m.unit = draft;
             if (m.with == id) m.with = draft;
         }
+        for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == id) w.unit = draft;
         id = draft;
     }
     if (id_kind == Id::Database) {

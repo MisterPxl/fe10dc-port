@@ -386,6 +386,11 @@ struct Catalog {
     // Who stands in front of the picture of a scene, line after line of one trigger.
     struct Stage { bool open = false; std::string flag; std::map<std::string, std::string> places; }; // by character
     static void staged(Field e, const Dialogue& line, Stage& stage) {
+        if (!line.walks.empty()) {
+            if (scene_only(line.trigger)) return e["walk"].fail("the " + line.trigger + " has no map to walk on");
+            if (stage.open) e["walk"].fail("nobody walks behind a background: put the walk before the scene");
+            return;
+        }
         if (!line.background.empty()) stage = {true, line.flag, {}};
         if (!line.music.empty() && (line.background.empty() || !scene_only(line.trigger)))
             e["music"].fail("needs a background, in the intro or the outro");
@@ -413,6 +418,59 @@ struct Catalog {
             stage.places[line.speaker] = line.side;
             if (stage.places.size() > most_on_stage) e["side"].fail("more than " + std::to_string(most_on_stage) + " portraits in the scene");
         } else if (!there && !(line.mood + line.eyes).empty()) e.fail("mood and eyes need somebody in the scene");
+    }
+
+    // Whether the units that walk in the dialogue can be there, as far as a project tells. Where they stand is known at
+    // the start only: later the player and the game move them.
+    static void walking(Field events, const Chapter& c, const std::map<std::string, std::string>& who, const std::map<std::string, int>& uses) {
+        struct Known { std::map<std::string, Tile> stands; std::map<std::string, std::string> gone; };
+        std::map<std::string, Known> known; // by trigger
+        auto unit_of = [&](const std::string& id) -> const Unit& {
+            return *std::find_if(c.units.begin(), c.units.end(), [&](auto& u) { return u.id == id; });
+        };
+        auto& start = known["start"];
+        for (auto& u : c.units) if (!u.turn) start.stands[u.id] = u.position;
+        for (auto& u : c.units) if (u.turn) {
+            const std::string why = "arrives at turn " + std::to_string(u.turn) + ", after this line";
+            start.gone[u.id] = why;
+            for (auto& m : c.moments) if (m.kind == "turn" && m.turn < u.turn) known[m.id].gone[u.id] = why;
+        }
+        if (!c.boss.empty()) known["victory"].gone[c.boss] = "is defeated in the victory";
+        if (c.reach && c.reach->kind == "escape") known["victory"].gone[c.reach->unit] = "has left in the victory";
+        if (c.rout()) for (auto& u : c.units) if (u.side == "enemy") known["victory"].gone[u.id] = "is defeated in the victory";
+        if (c.also_lost.empty() && !c.limit) known["defeat"].gone[c.lose_if_lost] = "is lost in the defeat";
+        for (auto& m : c.moments) if (m.kind == "battle")
+            for (auto& id : {m.unit, m.with}) if (!id.empty()) known[m.id].gone[id] = "is about to fight in " + m.id;
+        size_t i = 0;
+        events.each([&](Field e) {
+            const auto& line = c.events[i++];
+            if (line.walks.empty()) return;
+            auto& now = known[line.trigger];
+            Ids moved;
+            std::set<std::pair<int, int>> goals;
+            size_t n = 0;
+            e["walk"].each([&](Field w) {
+                const auto& walk = line.walks[n++];
+                const auto& id = walk.unit;
+                const auto& unit = unit_of(id);
+                if (unit.character.empty()) return w["unit"].fail(id + " is a free place: nobody knows who stands there");
+                // The game finds the unit by its character.
+                if (uses.at(who.at(id)) > 1) return w["unit"].fail(who.at(id) + " is placed twice in this chapter, a walk needs a character of its own");
+                if (auto gone = now.gone.find(id); gone != now.gone.end()) return w["unit"].fail(id + " " + gone->second);
+                if (!moved.insert(id).second) return w["unit"].fail(id + " walks twice in this line, use another line");
+                if (!goals.emplace(walk.to.x, walk.to.y).second) return w.fail("two units of this line walk to the same tile");
+                for (auto& place : c.places)
+                    if (place.closed() && place.position.x == walk.to.x && place.position.y == walk.to.y) return w.fail("a " + place.kind + " closes this tile");
+                for (auto& [other, tile] : now.stands)
+                    if (tile.x == walk.to.x && tile.y == walk.to.y)
+                        return w.fail(other == id ? id + " stands on this tile already" : other + " stands on this tile: it can walk away first, before " + id + " in the list");
+                if (walk.leave && c.names(id)) return w["leave"].fail(id + " is a unit of the victory or the defeat");
+                now.stands.erase(id);
+                if (!line.flag.empty()) return; // whether it walks is only known in the game
+                if (walk.leave) now.gone[id] = "has left before";
+                else if (line.trigger == "start") now.stands[id] = walk.to;
+            });
+        });
     }
 
     void chapter(Field doc, Chapter& out) {
@@ -604,7 +662,7 @@ struct Catalog {
         if (v2) triggers.insert(triggers.end(), {"intro", "outro"});
         for (auto& m : out.moments) triggers.push_back(m.id);
         doc["events"].each([&](Field e) {
-            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave"});
+            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave", "walk"});
             else e.object({"on", "speaker", "text"});
             auto& line = out.events.emplace_back();
             line.trigger = e["on"].choice(triggers);
@@ -619,6 +677,19 @@ struct Catalog {
             if (has("eyes")) line.eyes = e["eyes"].choice({"closed", "half"});
             if (has("leave")) line.leave = e["leave"].boolean();
             if (has("leave") && !line.leave) e["leave"].fail("expected true, or no such field");
+            if (has("walk")) {
+                e.object({"on", "walk"}, {"if"});
+                e["walk"].each([&](Field w) {
+                    w.object({"unit", "x", "y"}, {"leave"});
+                    auto& walk = line.walks.emplace_back(Walk{w["unit"].ref(units, "unit"), position(w)});
+                    if (!w.value.find("leave")) return;
+                    walk.leave = w["leave"].boolean();
+                    if (!walk.leave) w["leave"].fail("expected true, or no such field");
+                    // The game gives a free place to the first member of the army who is not on the map.
+                    if (free_later && who.count(walk.unit) && army.count(who[walk.unit])) w["leave"].fail("a chapter with a free place that has a turn would call this unit back");
+                });
+                if (line.walks.empty()) e["walk"].fail("expected at least one unit");
+            }
             if (v2) staged(e, line, stages[line.trigger]);
         });
         for (size_t i = 0; i < out.moments.size() && doc.error.empty(); ++i)
@@ -641,6 +712,7 @@ struct Catalog {
             if (p.value.find("turn")) place.turn = p["turn"].number();
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
         });
+        if (v2 && doc.error.empty()) walking(doc["events"], out, who, uses);
         // Everyone who can stand on this map can die in it, except the units of the defeat.
         joined.insert(placed.begin(), placed.end());
         Ids safe{who[out.lose_if_lost]};

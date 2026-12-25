@@ -314,7 +314,23 @@
           },
           "mood": {"enum": ["smile"], "description": "The other mouth of the portrait, for this line."},
           "eyes": {"enum": ["closed", "half"], "description": "How the speaker keeps the eyes during this line."},
-          "leave": {"const": true, "description": "The speaker leaves the scene, without a word."}
+          "leave": {"const": true, "description": "The speaker leaves the scene, without a word."},
+          "walk": {
+            "description": "Units that walk on the map, together. The next line waits for them. Only with on and if, and only on the map: not in the intro, the outro or in front of a background.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["unit", "x", "y"],
+              "properties": {
+                "unit": {"$ref": "../common.schema.json#/definitions/id"},
+                "x": {"$ref": "../common.schema.json#/definitions/natural"},
+                "y": {"$ref": "../common.schema.json#/definitions/natural"},
+                "leave": {"const": true, "description": "The unit leaves the map once it is there."}
+              }
+            }
+          }
         }
       }
     },

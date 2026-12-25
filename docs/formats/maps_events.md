@@ -743,6 +743,23 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
   keeps its own ID, name, map and script (+0x00 to +0x0C). Set in each copy: message file (+0x10), goals (+0x24: three difficulties of
   0x20 bytes, victory text at +0, defeat text at +0x0C), number (+0x84) and leader (+0xA4). Writer: `port/editor/records.cpp`.
 
+### 4.5 How a script walks units
+
+Read in the scripts of the disc and in the code, and played with scripts of our own (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walks`).
+
+- `UnitMovePos(unit, x, y)` (`fn_800D9AC8`) starts one walk and returns at once. Several in a row set out together. `UnitMoveWait()` of `startup.cmb` waits for all of them.
+  Example: C0102, turn 1: `TalkEvent_Map`, `UnitMovePos(v1, 11, 8)`, `UnitMoveWait()`, then the next talk.
+- The unit is on its new tile at once for the rules (`fn_80126EB0`); then `fn_80103410` shows the walk, about 12 frames for each tile. Its drawn position is the two f32 at unit +4 and +8.
+- The way comes from `fn_8010B964`: around ground that is closed to the class, and over tiles where other units stand. When the last tile is taken, the unit stops at the last free one of the way, or at the nearest free one.
+- **With no way to the tile** that path can lead anywhere and has no end mark: the unit walked off the map and never stopped. Whether a script of the disc can ask for that was not looked at. A real way (`fn_80116294`) always ends on its tile with 0x40. In the port, `UnitMovePos` then leaves the unit where it is.
+- While the player skips an event (`lbl_804CB700 & 0x8001`) there is no walk: the unit is put on the tile.
+- **Camera:** it follows a unit that walks while the unit has the option 0x40, which is on by default. `UnitFocusOn` and `UnitFocusOff` (`fn_800D8124`, `fn_800D805C`) change it. `UnitFocusByPID_Wait` goes to a unit first.
+- **Departure:** the scripts walk the unit to the edge, wait, and call `UnitEscape` (C0101, `ED_03`). A player unit goes to side 5 with it and is still in the army.
+- **By person:** `UnitMovePosByPID`, `UnitEscapeByPID` and `UnitFocusByPID` of `startup.cmb` do nothing for somebody who is not on the map (sides 0 to 3).
+- **Rescue:** a carrier moves the unit it carries, and `UnitEscape` takes both away. `UnitTstStatus(unit, 4)` is true for one who is carried, with 2 for one who carries.
+- **Openings only:** C0101, C0111, C0201, C0301 and C0302 move whole groups with `InstantDisposFirstRank(group)` and `DisposContinueRank(group)`, which find the units by the serial of their placement (unit +0x37E).
+  `fn_8013A054` clears it before each 3D battle scene, so this does not work later in a chapter.
+
 ## 5. Brief: other files
 
 - **gmap/rect/RectGmapNNNN*.bin** are IS containers. Each label `RID_GMAPNNNN<name>` has a 0x3C-byte

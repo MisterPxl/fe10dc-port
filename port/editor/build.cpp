@@ -144,7 +144,41 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
     return container(data, pointers, labels, names);
 }
 
-struct Line { string label, flag, music{}; };
+// Where a walk of the dialogue goes: nobody stops halfway because the ground is closed to them. Units and heights do not count.
+// Behind a door the map is open once the chapter is under way, and the player can carry a unit anywhere.
+string blocked_walk(const Project& p, const Chapter& c, const Plan& map, const Image& data) {
+    const int columns = int(c.map.front().size()), lines = int(c.map.size());
+    std::map<std::pair<int, int>, string> ground; // of the disc's own scene only the painted tiles are known
+    for (auto& paint : map.terrain) ground[{paint.tile.x - c.radiant->origin.x, paint.tile.y - c.radiant->origin.y}] = paint.rules();
+    for (auto& e : c.events) for (auto& walk : e.walks) {
+        const auto& who = unit(c, walk.unit);
+        const int movement = movement_of(data, jid(p.characters[size_t(find_id(p.characters, who.character))].class_id));
+        std::map<string, bool> known;
+        auto open = [&](Tile t) {
+            const auto found = ground.find({t.x, t.y});
+            if (found == ground.end() || (shut_at(c, t) && e.trigger != "start")) return true;
+            auto [it, fresh] = known.try_emplace(found->second);
+            if (fresh) it->second = enters(data, found->second, movement);
+            return it->second;
+        };
+        const string where = who.id + " cannot walk to " + std::to_string(walk.to.x) + ", " + std::to_string(walk.to.y) + ": ";
+        if (!open(walk.to)) return where + "its class cannot enter " + p.terrain[size_t(find_id(p.terrain, c.map[size_t(walk.to.y)][size_t(walk.to.x)]))].name + " or what stands there.";
+        if (who.side == "player" && e.trigger != "start") continue;
+        std::vector<Tile> reached{who.position};
+        std::set<std::pair<int, int>> seen{{who.position.x, who.position.y}};
+        for (size_t i = 0; i < reached.size(); ++i)
+            for (auto [x, y] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                const Tile next{reached[i].x + x, reached[i].y + y};
+                if (next.x < 0 || next.y < 0 || next.x >= columns || next.y >= lines || !open(next)) continue;
+                if (seen.emplace(next.x, next.y).second) reached.push_back(next);
+            }
+        if (!seen.count({walk.to.x, walk.to.y})) return where + "no way leads there.";
+    }
+    return {};
+}
+
+struct Step { string who; int x, y; bool leave; }; // on the map of the game
+struct Line { string label, flag, music{}; std::vector<Step> walks{}; };
 using Cues = std::map<string, std::vector<Line>>;
 
 bool in_scene(const Chapter& c, const string& who) { // campaign::staged knows that a background stays open
@@ -429,6 +463,30 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     const string hero = pid(unit(c, c.lose_if_lost).character);
     const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
     const bool seize = c.reach && c.reach->kind == "seize";
+    // As the disc's scenes on the map do: everybody sets out, then the script waits. The functions ...ByPID of startup.cmb do
+    // nothing for a unit that is not on the map. One that is carried has to stay: the game would move its carrier too.
+    // When the player skips the event, the game puts each unit on its tile at once.
+    enum : int { Carries = 2, Carried = 4 };
+    auto unless = [&](int status, const string& who, auto act) {
+        s.value("UnitGetByPID", who);
+        s.arg(status);
+        s.invoke("UnitTstStatus", 2);
+        const auto skip = s.skip_if_true();
+        act();
+        s.here(skip);
+    };
+    auto walk = [&](const std::vector<Step>& steps) {
+        s.call("UnitFocusByPID_Wait", steps.front().who);
+        for (size_t i = 0; i < steps.size(); ++i) {
+            const auto& step = steps[i];
+            if (i == 1) s.call("UnitFocusOff"); // the camera goes with the first one
+            unless(Carried, step.who, [&] { s.call("UnitMovePosByPID", step.who, step.x, step.y); });
+        }
+        if (steps.size() > 1) s.call("UnitFocusOn");
+        s.call("UnitMoveWait");
+        for (auto& step : steps) // whoever carries somebody stays, or both would go
+            if (step.leave) unless(Carries | Carried, step.who, [&] { s.call("UnitEscapeByPID", step.who); });
+    };
     auto speak = [&](const string& trigger) {
         auto found = cues.find(trigger);
         if (found == cues.end()) return;
@@ -439,7 +497,8 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 skip = s.skip_if_false();
             }
             if (!line.music.empty()) s.call("BGM1Start", line.music);
-            s.call("TalkEvent", line.label);
+            if (line.walks.empty()) s.call("TalkEvent", line.label);
+            else walk(line.walks);
             if (!line.flag.empty()) s.here(skip);
         }
     };
@@ -896,6 +955,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
 
         Plan place;
         if (auto why = lay(p, c, place); !why.empty()) return where + why;
+        if (auto why = blocked_walk(p, c, place, data); !why.empty()) return where + why;
         place.map = slot.map;
         auto& archive = result.files["zmap/" + slot.map + "/map.cmp"] = scene_file;
         if (auto why = scene(archive, place, disc); !why.empty()) return where + why;
@@ -932,6 +992,13 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
             return it->second;
         };
         for (auto& e : said) {
+            if (!e.walks.empty()) { // between two conversations
+                close(e.trigger);
+                Line line{"", e.flag};
+                for (auto& w : e.walks) line.walks.push_back({pid(unit(c, w.unit).character), w.to.x + c.radiant->origin.x, w.to.y + c.radiant->origin.y, w.leave});
+                cues[e.trigger].push_back(std::move(line));
+                continue;
+            }
             auto& open = talks[e.trigger];
             if (!e.background.empty() || (!open.empty() && !open.front()->background.empty())) { // a scene
                 if (e.text.size() > 4096 || !plain(e.text, true))

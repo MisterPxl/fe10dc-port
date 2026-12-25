@@ -425,6 +425,21 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Units that walk in a talk, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A line of `events` can have `walk` instead of a text: units go to a tile, together, and the next line waits ([format](../formats/campaign.md#units-that-walk)).
+`script_checks/walks` packages two campaigns and plays them five times in half a minute, 152 PASS.
+
+- **Seen in the game** (each tile of each walk in the log, and pictures): one unit around closed ground and past another one; four sides at once; the unit that enters an area; both sides of a talk, who can still act; somebody else before a fight; two
+  who leave, and the player's one in the next chapter; after the victory; a line whose flag is not set; the places after a Battle Save and a resume; PLUS before and during a walk; somebody who is carried; somebody behind a closed door.
+- **How:** the functions of the disc's own scripts ([maps_events.md](../formats/maps_events.md#45-how-a-script-walks-units)), no hook.
+- **Found by failing:** with no way to the tile, the game walked the unit off the map for good. The builder refuses the ways it can know, and `UnitMovePos` of the port (`TARGET_PC`) leaves the unit where it is.
+- **In the editor:** **Dialogue → Does → Units walk**, with who, where, **Leaves the map there** and **Another unit**. The Scene and the layout mark where the selected unit is sent. The UI test does it, with undo; one picture of the panel was looked at.
+  **F5** plays it: `fe10_editor_engine_tests --goals`, case `talk`.
+- **Independent check:** `verify.py` reads the walks again in the scripts: who, where, who leaves, and that the script waits.
+- The River Post and the three campaigns of `moments` build the same files as before, byte for byte, so `builder_version` stays. The new bot command `drawn` logs where the units are drawn.
+- **Not tested:** Windows, Rev 1, a flying unit, a map with heights, a walk by hand in the editor, the events of the disc after its prologue with the change in `UnitMovePos`.
+
 ### Scenes, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 Dialogue in front of a picture, before the map (`intro`), after the victory (`outro`) or during a chapter, and portraits whose eyes and mouth move ([format](../formats/campaign.md#scenes)).

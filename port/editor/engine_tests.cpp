@@ -1295,6 +1295,8 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
             add_moment(c,0);
             CHECK(set_moment(c,0,"talk",{0,0}).empty());
             c.events[1].trigger = c.events[0].trigger;
+            c.events.push_back({c.events[0].trigger}); // then the enemy walks away
+            c.events.back().walks = {{c.units[1].id,{1,0}}};
         }
         if (goal == "limit") c.limit = 1;
         CHECK(keep(sample.parent_path() / "river-post-2",p,base / goal));
@@ -1372,6 +1374,8 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
             CHECK(desk.key(ImGuiKey_Enter,250));
             desk.picture("talk-2.ppm");
             CHECK(desk.key(ImGuiKey_Enter,250) && game.frame.units[1].hp == 8);
+            CHECK(desk.wait_for([&]{ return game.frame.units[1].x == c.radiant->origin.x+1 && game.frame.units[1].y == c.radiant->origin.y; }) && desk.frames(60));
+            desk.picture("talk-3.ppm");
         }
         CHECK(desk.key(ImGuiKey_UpArrow,35) && desk.key(ImGuiKey_Enter,200)); // Wait, the last entry
         if (goal == "scene") {

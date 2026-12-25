@@ -837,6 +837,33 @@ static int run() {
     CHECK(said().events[last].speaker.empty() && tale.problem.empty()); // a picture alone
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole);
+    // Units that walk: a line becomes a walk, takes a second unit, and speaks again.
+    hit("add line");
+    const auto told = said().events.size() - 1;
+    pick("does","walk");
+    CHECK(said().events[told].walks.size() == 1 && said().events[told].speaker.empty() && said().events[told].text.empty() && tale.problem.empty());
+    const auto first = said().events[told].walks[0];
+    hit("add walk");
+    CHECK(said().events[told].walks.size() == 2 && tale.problem.empty());
+    pick("Who walks 2",said().units[2].id);
+    CHECK(said().events[told].walks[1].unit == said().units[2].id && tale.problem.empty());
+    hit("walk leaves 2");
+    CHECK(said().events[told].walks[1].leave && tale.problem.empty());
+    hit("undo"); hit("undo"); hit("undo");
+    CHECK(said().events[told].walks.size() == 1 && said().events[told].walks[0].unit == first.unit && same(said().events[told].walks[0].to,first.to));
+    const auto goal = writer.at("field/To X");
+    writer.click(ImVec2(Hands::spot("field/To X").high.x-8,goal.y));
+    CHECK(said().events[told].walks[0].to.x == first.to.x+1);
+    hit("tree/chapter/crossing/unit/courier");
+    hit("scene"); // the tile is marked for the unit that is selected
+    hit("map");
+    hit("tree/chapter/crossing/dialogue");
+    hit("undo");
+    CHECK(said().events[told].walks[0].to.x == first.to.x);
+    pick("does","");
+    CHECK(said().events[told].walks.empty() && !said().events[told].speaker.empty() && !said().events[told].text.empty() && tale.problem.empty());
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole);
     hit("settings");
     hit("add flag");
     CHECK(q.flags == std::vector<string>({"beacon_warned","flag_1"}) && tale.problem.empty());

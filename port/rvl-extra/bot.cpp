@@ -51,6 +51,8 @@
      rngset A B C           set the game's RNG state (3 x u16; seeded from the clock at boot, so two
                             runs only play the same battles after this, docs/port/ORACLE.md)
      dump                   print the units (index, side, x, y, hp, flags)
+     drawn 1|0              print "drawn U X Y of TX TY" each time the picture of unit U passes to another tile while the
+                            unit itself is on TX,TY: a walk goes over the tiles between, a unit that is only put there does not
      rewind STEPS [TIMEOUT] wait for the free map cursor, then rewind STEPS snapshots (rewind.cpp)
      rewindinfo             print the rewind snapshots and uses
      rewindopen             press the rewind button (overlay, rewind_ui.cpp)
@@ -94,6 +96,7 @@ extern uint8_t lbl_803EC898[];
 static std::vector<std::string> gMenu;
 static int gMenuSerial;
 static bool gTutNo;   /* tutno */
+static bool gDrawn;   /* drawn */
 static int gMarkSerial;
 static bool gCantoDone;
 static signed char* gMenuCur;   /* cursor of the menu opened last (MenuProc::cur) */
@@ -1342,6 +1345,9 @@ void step() {
     } else if (c.op == "dump") {
         dump();
         next();
+    } else if (c.op == "drawn") {   /* drawn 1|0: see drawnFrame */
+        gDrawn = c.a != 0;
+        next();
     } else if (c.op == "rewind") {   /* rewind STEPS [TIMEOUT]: once the rewind is ready, go back STEPS snapshots */
         if (fe10_rewind_ready() && fe10_rewind_count() > c.a) {
             int to = fe10_rewind_count() - 1 - (int)c.a;
@@ -1442,6 +1448,22 @@ static void keepFrame(void) {
         if (v && *(uint32_t*)(v + 0xEC) && unitSide(v) == 0 && (int8_t)v[0x114] > 0 && (int8_t)v[0x114] < 120) v[0x119] = 100, v[0x114] = 120;
     }
 }
+static void drawnFrame(void) {
+    static std::map<int, std::pair<int, int>> last;
+    if (!gDrawn) return last.clear();
+    for (int i = 1; i <= 0xFE; i++) {
+        uint8_t* v = unitPtr(i);
+        if (!v || !*(uint32_t*)(v + 0xEC) || unitSide(v) < 0 || unitSide(v) > 3) {
+            if (last.erase(i)) fprintf(stderr, "fe10-bot: drawn %d gone (frame %d)\n", i, gFrame);
+            continue;
+        }
+        const std::pair<int, int> at((int)floorf(*(float*)(v + 4)), (int)floorf(*(float*)(v + 8)));   /* UnitGetDispX, UnitGetDispY */
+        auto it = last.find(i);
+        if (it != last.end() && it->second == at) continue;
+        last[i] = at;
+        fprintf(stderr, "fe10-bot: drawn %d %d %d of %d %d (frame %d)\n", i, at.first, at.second, (int8_t)v[0x102], (int8_t)v[0x103], gFrame);
+    }
+}
 static void guardFrame(void) {
     struct Saved { uint32_t who; uint8_t gain; };
     static std::map<int, Saved> saved;   /* unit index -> person, original hp gain */
@@ -1486,6 +1508,7 @@ uint32_t fe10_bot_buttons(int frame, uint32_t* trig) {
         }
         guardFrame();
         keepFrame();
+        drawnFrame();
         if (gHoldLeft <= 0) step();
     }
     if (gHoldLeft > 0) {

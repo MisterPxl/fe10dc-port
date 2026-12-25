@@ -105,6 +105,8 @@ int main() {
         lines[had + 1].speaker = "nell", lines[had + 1].side = "far-left";
         lines[had + 2].speaker = "nell", lines[had + 2].text = "Hm.", lines[had + 2].mood = "smile", lines[had + 2].eyes = "closed";
         lines[had + 3].speaker = "nell", lines[had + 3].leave = true;
+        lines.push_back({"start"});
+        lines.back().walks = {{"courier", {1, 1}}, {"guide", {4, 2}, true}}, lines.back().flag = "beacon_warned";
         calm.characters[0].portrait = "nell.png";
         calm.characters[0].mouth = {"mouth.png", {8, 40}};
         const auto scene = fe10::campaign::encode(calm);
@@ -113,6 +115,7 @@ int main() {
         CHECK(has("chapters/crossing.json", "{\"on\": \"outro\", \"speaker\": \"nell\", \"side\": \"far-left\"}"));
         CHECK(has("chapters/crossing.json", "\"mood\": \"smile\", \"eyes\": \"closed\""));
         CHECK(has("chapters/crossing.json", "{\"on\": \"outro\", \"speaker\": \"nell\", \"leave\": true}"));
+        CHECK(has("chapters/crossing.json", "\"if\": \"beacon_warned\", \"walk\": [{\"unit\": \"courier\", \"x\": 1, \"y\": 1}, {\"unit\": \"guide\", \"x\": 4, \"y\": 2, \"leave\": true}]}"));
         CHECK(has("database.json", "\"mouth\": {\"picture\": \"mouth.png\", \"x\": 8, \"y\": 40}") && !has("database.json", "\"eyes\""));
     }
     const auto& hill = next->chapters[1];
