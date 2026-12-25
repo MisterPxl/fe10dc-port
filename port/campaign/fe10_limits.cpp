@@ -69,7 +69,10 @@ std::vector<std::string> fe10_limits(const Project& project) {
                 if (value > 20)
                     issues.push_back("database.json#/terrain/" + std::to_string(i) + "/costs/" + name + ": exceeds 20");
         }
-        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own");
+        std::set<std::string> maps;
+        for (const auto& chapter : project.chapters) for (const auto& line : chapter.events) if (own_map(line.map)) maps.insert(line.map);
+        if (maps.size() > 2) issues.push_back("campaign.json#/chapters: exceeds 2 world maps of its own"); // own_worlds, port/editor/world.hpp
+        if (changed > 20) issues.push_back("database.json#/terrain: exceeds 20 terrains with bonuses, costs or fights of their own");
     }
     if (project.terrain.size() > 256)
         issues.push_back("database.json#/terrain: exceeds byte terrain IDs");
@@ -98,12 +101,12 @@ std::vector<std::string> fe10_limits(const Project& project) {
         if (project.format == 2) { // the army keeps its slots, on the map or not
             live = project.army.size();
             for (const auto& unit : chapter.units) live += unit.side != "player";
-            // Each place, and each moment but those of a turn, has a flag of its own while its chapter lasts.
+            // Each place, and each moment but those of a turn or a death, has a flag of its own while its chapter lasts.
             size_t own = chapter.places.size();
             if (project.flags.size() <= 96 && project.flags.size() + own > 96)
                 issues.push_back(path + "/places: exceeds 96 flag positions, with the flags of the campaign");
             else {
-                for (const auto& moment : chapter.moments) own += moment.kind != "turn";
+                for (const auto& moment : chapter.moments) own += moment.kind != "turn" && moment.kind != "death";
                 if (project.flags.size() <= 96 && project.flags.size() + own > 96)
                     issues.push_back(path + "/moments: exceeds 96 flag positions, with the places and the flags of the campaign");
             }

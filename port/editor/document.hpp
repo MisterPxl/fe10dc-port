@@ -29,12 +29,12 @@ inline int place_at(const Chapter& c, Tile t) { // or -1
         if (same(c.places[i].position, t)) return int(i);
     return -1;
 }
-// A chest or a door closes its tile: units open it from the next one.
+// A chest, a door or a cracked wall closes its tile: units open or attack it from the next one.
 inline bool shut_at(const Chapter& c, Tile t) {
     const int i = place_at(c, t);
     return i >= 0 && c.places[size_t(i)].closed();
 }
-inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : "Visit"; }
+inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : p.kind == "wall" ? "Cracked wall" : "Visit"; }
 // Whether somebody must be able to stand here: a unit, the goal or a visit.
 inline bool needed(const Chapter& c, Tile t) {
     return occupant(c, t) >= 0 || (c.reach && same(c.reach->target, t)) || (place_at(c, t) >= 0 && !shut_at(c, t));
@@ -64,11 +64,15 @@ string victory_kind(const Chapter&);
 void add_moment(Chapter&, int line);
 void drop_silent_moments(Chapter&);
 int moment_of(const Chapter&, const string& trigger); // or -1
-string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle
+string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle, Last words
 // Changes the kind of a moment and picks what the new one needs. Returns what is missing, or nothing.
 string set_moment(Chapter&, int moment, const string& kind, Tile tile);
 // Whether a talk or a battle can name this unit: nobody else in the chapter has its character.
 bool singular(const Chapter&, const Unit&);
+// One more unit walks in a line of the dialogue: the first that can, to `tile` or else to the free tile nearest to it.
+// Returns what is missing, or nothing.
+string add_walk(Chapter&, int line, Tile tile);
+string walk_text(const Dialogue&); // who goes where, on one line
 bool can_resize(const Chapter&, int width, int height);
 // New tiles get `terrain` and the height of the old edge.
 void resize(Chapter& c, int w, int h, const string& terrain);
@@ -78,7 +82,7 @@ constexpr int ground_level = 10, highest = 100;
 bool set_height(Chapter& c, Tile tile, int height);
 int height_at(const Chapter& c, int x, int y); // of a corner
 int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
-bool barred(const Chapter& c, Tile tile); // a chest, a door or a piece of scenery stands here that keeps units on foot out
+bool barred(const Chapter& c, Tile tile); // a chest, a door, a cracked wall or a piece of scenery stands here that keeps units on foot out
 // Whether a prop fits: on the map, clear of units, of the goal, of places and of the others, except `except`.
 bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);

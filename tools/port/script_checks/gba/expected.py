@@ -27,7 +27,7 @@ def check(name, got, want):
     print('PASS %s (%s)' % (name, got) if got == want else 'FAIL %s: %s, not %s' % (name, got, want))
 
 
-NELL = dict(lv=1, str=2, skl=9, spd=6, lck=7, df=5, con=8, might=9, hit=50, crit=0, weight=9)
+NELL = dict(lv=1, str=2, skl=9, spd=6, lck=7, df=5, con=8, might=4, strong=True, hit=50, crit=0, weight=9)
 WATCH = dict(lv=8, str=10, skl=4, spd=8, lck=5, df=3, con=5, might=2, hit=70, crit=0, weight=12)
 
 
@@ -35,12 +35,12 @@ def rate(n):
     return max(0, min(100, n))
 
 
-def side(a, d, triangle):
-    """One side of a forecast: sword against axe, both on plain ground."""
+def side(a, d, triangle, effective=2):
+    """One side of a forecast: sword against axe, both on plain ground. The sword is effective."""
     speed = [max(0, u['spd'] - max(0, u['weight'] - u['con'])) for u in (a, d)]
     hit = a['hit'] + 2 * a['skl'] + a['lck'] // 2 + 15 * triangle
     avoid = [2 * s + u['lck'] for s, u in zip(speed, (a, d))]
-    return dict(attack=a['str'] + a['might'] + triangle, speed=speed[0], hit=hit, avoid=avoid[0], rate=rate(hit - avoid[1]),
+    return dict(attack=a['str'] + (a['might'] + triangle) * (effective if a.get('strong') else 1), speed=speed[0], hit=hit, avoid=avoid[0], rate=rate(hit - avoid[1]),
                 crit=rate(a['crit'] + a['skl'] // 2 - d['lck']))
 
 
@@ -71,6 +71,7 @@ check('EXP of the fight and of the kill of a boss', said(rules, 'GAINED'), [str(
 check('EXP formulas', said(rules, 'EXP'), [' '.join(map(str, (
     exp(1, 2, False), exp(1, 2), exp(1, 2, killed=True), exp(20, 1, killed=True), exp(1, 4, killed=True, bonus=40),
     (31 + 5 + 20 - 10) // 3 + (5 * 3 + 60 - 10 * 3 + 20))))])  # a promoted opponent
+check('attack with an effective weapon', said(rules, 'STRONG'), ['12 26 5 6'])
 check('level-ups without a gain are rolled again, twice', said(rules, 'GAINS'), ['1/0 after 2', '0/1 after 4', '0/0 after 6', '1/0 after 2'])
 
 growths = [40, 45, 0, 50, 55, 35, 30, 25]
@@ -86,4 +87,6 @@ check('the level-up, from the same random stream', said(rules, 'LEVELUP'),
 # Without the rules: strength carries the weapon. Nell stops at 0, not at -1, and the sentry, at 6, strikes twice.
 speeds = {tuple(map(int, re.findall(r'speed (\d+)', f))) for f in said(plain, 'FORECAST') if f.startswith('PID_nell')}
 check('speeds without the rules', speeds, {(0, 6)})
+attacks = {int(re.search(r'attack (\d+)', f).group(1)) for f in said(plain, 'FORECAST') if f.startswith('PID_nell')}
+check('attack without the rules: three times the might and the triangle', attacks, {side(NELL, WATCH, 1, 3)['attack']})
 check('strikes of the first fight without the rules', [s.split()[0] for s in said(plain, 'STRIKE')][:3], ['PID_nell', 'PID_watch', 'PID_watch'])

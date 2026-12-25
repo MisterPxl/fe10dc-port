@@ -6,6 +6,7 @@
 #include "scenery.hpp"
 #include "document.hpp"
 #include "script.hpp"
+#include "world.hpp"
 
 #include <algorithm>
 #include <set>
@@ -123,6 +124,8 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             data[at + 19] = s.army ? 1 : 0;
             data[at + 29] = data[at + 30] = 1;
             for (size_t i = 0; i < u->items.size(); ++i) refs[at + 36 + uint32_t(4*i)] = iid(u->items[i]);
+            if (!u->drop.empty()) // the last one of that kind
+                refs[at + 36 + uint32_t(4*(u->items.rend() - std::find(u->items.rbegin(), u->items.rend(), u->drop) - 1))] += "/D";
             // The game tries to attack, and moves only when it could not. Its own sequences, from Cp/cp_data.cms.
             const bool idle = !s.army || u->ai == "idle";
             refs[at + 84] = idle ? "SEQ_NOATTACK" : u->ai == "hold" ? "SEQ_NOMOVEATTACK100" : "SEQ_ALLUNITATTACK100";
@@ -144,14 +147,128 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
     return container(data, pointers, labels, names);
 }
 
-struct Line { string label, flag; };
+// Where a walk of the dialogue goes: nobody stops halfway because the ground is closed to them. Units and heights do not count.
+// Behind a door the map is open once the chapter is under way, and the player can carry a unit anywhere.
+string blocked_walk(const Project& p, const Chapter& c, const Plan& map, const Image& data) {
+    const int columns = int(c.map.front().size()), lines = int(c.map.size());
+    std::map<std::pair<int, int>, string> ground; // of the disc's own scene only the painted tiles are known
+    for (auto& paint : map.terrain) ground[{paint.tile.x - c.radiant->origin.x, paint.tile.y - c.radiant->origin.y}] = paint.rules();
+    for (auto& e : c.events) for (auto& walk : e.walks) {
+        const auto& who = unit(c, walk.unit);
+        const int movement = movement_of(data, jid(p.characters[size_t(find_id(p.characters, who.character))].class_id));
+        std::map<string, bool> known;
+        auto open = [&](Tile t) {
+            const auto found = ground.find({t.x, t.y});
+            if (found == ground.end() || (shut_at(c, t) && e.trigger != "start")) return true;
+            auto [it, fresh] = known.try_emplace(found->second);
+            if (fresh) it->second = enters(data, found->second, movement);
+            return it->second;
+        };
+        const string where = who.id + " cannot walk to " + std::to_string(walk.to.x) + ", " + std::to_string(walk.to.y) + ": ";
+        if (!open(walk.to)) return where + "its class cannot enter " + p.terrain[size_t(find_id(p.terrain, c.map[size_t(walk.to.y)][size_t(walk.to.x)]))].name + " or what stands there.";
+        if (who.side == "player" && e.trigger != "start") continue;
+        std::vector<Tile> reached{who.position};
+        std::set<std::pair<int, int>> seen{{who.position.x, who.position.y}};
+        for (size_t i = 0; i < reached.size(); ++i)
+            for (auto [x, y] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                const Tile next{reached[i].x + x, reached[i].y + y};
+                if (next.x < 0 || next.y < 0 || next.x >= columns || next.y >= lines || !open(next)) continue;
+                if (seen.emplace(next.x, next.y).second) reached.push_back(next);
+            }
+        if (!seen.count({walk.to.x, walk.to.y})) return where + "no way leads there.";
+    }
+    return {};
+}
+
+struct Step { string who; int x, y; bool leave; }; // on the map of the game
+// What happens on the world map, and then the text, if there is one.
+struct Shot { std::optional<Camera> camera{}; std::vector<campaign::Mark> marks{}; bool marked = false; std::optional<Curve> route{}; string come{}, side{}, leave{}, label{}; };
+// What the script shows behind texts, black where there is no picture: its RID_ without the prefix, its place and its size in percent.
+struct Frame { string picture{}; int x = 0, y = 0, scale = 100; std::vector<string> labels{}; };
+struct Line { string label, flag, music{}; std::vector<Step> walks{}; string gid{}; std::vector<Shot> shots{}; std::optional<Frame> frame{}; };
 using Cues = std::map<string, std::vector<Line>>;
+
+// What a line of a map scene does there, for the script.
+string add_shot(const Dialogue& e, const World& world, const string& route, std::vector<Shot>& shots) {
+    const string size = " The map has " + std::to_string(world.width) + " x " + std::to_string(world.height) + " pixels.";
+    auto outside = [&](const Tile& at) { return at.x >= world.width || at.y >= world.height; };
+    auto place = [&](const Tile& at) { return std::to_string(at.x) + ", " + std::to_string(at.y); };
+    auto& shot = shots.emplace_back();
+    if (e.view || !e.map.empty()) {
+        if (e.view && outside(e.view->at)) return "the view at " + place(e.view->at) + " is outside its map." + size;
+        if (e.view && e.view->height > world.height) return "a view of " + std::to_string(e.view->height) + " pixels is higher than its map." + size;
+        shot.camera = camera(world, e.view);
+        if (shot.camera->scale > closest_view)
+            return "a view of this map needs at least " + std::to_string(int(4480000.0/closest_view*world.height/world.down) + 1) + " pixels from top to bottom.";
+    }
+    if (e.marks) {
+        shot.marked = true;
+        for (auto& mark : *e.marks) {
+            if (outside(mark.at)) return "the mark at " + place(mark.at) + " is outside its map." + size;
+            shot.marks.push_back({{int(world.x(mark.at.x)), int(world.y(mark.at.y))}, mark.color});
+        }
+    }
+    if (e.route) {
+        for (auto& at : e.route->points) if (outside(at)) return "the route through " + place(at) + " is outside its map." + size;
+        shot.route = route_curve(route, *e.route, world);
+    }
+    if (e.leave) shot.leave = e.speaker;
+    else if (!e.side.empty()) shot.come = e.speaker, shot.side = e.side;
+    return {};
+}
+
+bool in_scene(const Chapter& c, const string& who) { // campaign::staged knows that a background stays open
+    std::set<string> open;
+    for (auto& e : c.events) {
+        if (e.opens()) open.insert(e.trigger);
+        if (e.speaker == who && open.count(e.trigger)) return true;
+    }
+    return false;
+}
 
 // One flag for each place, for this chapter only. Set: nothing more to do there.
 string place_flag(size_t i) { return "place_" + std::to_string(i); }
 // The same for a moment. One of a turn needs none.
 string moment_flag(size_t i) { return "moment_" + std::to_string(i); }
 
+// As in the disc's English texts: "..." always with a closed mouth, and a rest after a sentence and, shorter, after a comma.
+string said(const string& page) {
+    string out;
+    for (size_t i = 0; i < page.size(); ++i) {
+        const bool dots = page.compare(i, 3, "...") == 0;
+        if (dots) out += "\x02mc...\x02md", i += 2;
+        else out += page[i];
+        if (i + 1 == page.size() || (page[i + 1] != ' ' && page[i + 1] != '\n')) continue;
+        if (page[i] == '.' || page[i] == '!' || page[i] == '?') out += "\x02w4";
+        else if (page[i] == ',') out += "\x02w2";
+    }
+    return out;
+}
+// The face of the speaker while this line lasts.
+string face_of(const Dialogue& e, bool begins) {
+    string out;
+    if (!e.mood.empty()) out += begins ? "\x01s" : "\x01" "a";
+    if (!e.eyes.empty()) out += !begins ? "\x02" "eo" : e.eyes == "half" ? "\x02" "eh" : "\x02" "ec";
+    return out;
+}
+
+// A page of a balloon or of the window ends with a sentence, unless a single one is longer.
+std::vector<string> pages_of(const string& text, size_t width) {
+    std::vector<string> out;
+    string open;
+    auto close = [&] { for (auto& page : rows(open, width)) out.push_back(page); open.clear(); };
+    for (size_t from = 0; from < text.size();) {
+        size_t to = from;
+        while (to < text.size() && !(string(".!?").find(text[to]) != string::npos && (to + 1 == text.size() || text[to + 1] == ' ' || text[to + 1] == '\n'))) ++to;
+        to = std::min(text.size(), to + 2); // with the space
+        const string sentence = text.substr(from, to - from);
+        if (!open.empty() && rows(open + sentence, width).size() > 1) close();
+        open += sentence;
+        from = to;
+    }
+    close();
+    return out;
+}
 // Lines with portraits, as one conversation of the disc: docs/formats/text.md. A face has a number, its place in the
 // list at the start, and stands on one of two sides until somebody else takes it.
 constexpr size_t most_faces = 8; // the game draws eight
@@ -180,18 +297,133 @@ string conversation(const std::vector<const Dialogue*>& lines) {
             if (enters) out += "\x08" + std::to_string(side) + "D";
         }
         now = side;
+        out += face_of(*e, true);
         const char* separator = "";
-        for (auto& page : rows(e->text, 36)) {
-            out += separator + page + "\x11";
+        for (auto& page : pages_of(e->text, 36)) {
+            out += separator + said(page) + "\x11";
             separator = "\x10";
         }
+        out += face_of(*e, false);
+    }
+    return out;
+}
+
+// A scene in front of a picture, as one conversation of the disc: the large portraits stand side by side over one window.
+// The lines are those of campaign::staged: a background first, then who comes, speaks and goes.
+constexpr size_t most_in_scene = 15;      // the list holds 16, one for a text that nobody says
+constexpr const char* nobody = "0";       // no ID starts with a digit
+constexpr int offstage = 7;               // the window whose portrait stands outside the screen
+int window_of(const string& side) {       // the places of the game, by number: 0, 1, 2, 5 look to the right
+    constexpr int windows[]{0, 5, 1, 2, 3, 6, 4};
+    for (size_t i = 0; i < std::size(windows); ++i) if (side == campaign::scene_places[i]) return windows[i];
+    return offstage;
+}
+std::vector<string> cast_of(const std::vector<const Dialogue*>& lines) {
+    std::vector<string> out;
+    for (auto* e : lines) {
+        if (e->speaker.empty() && e->text.empty()) continue;
+        const string who = e->speaker.empty() ? nobody : e->speaker;
+        if (std::find(out.begin(), out.end(), who) == out.end()) out.push_back(who);
+    }
+    return out;
+}
+constexpr const char* over_picture = "\x94\x77\x8c\x69\x89\xef\x98\x62";                  // RID_背景会話
+constexpr const char* over_black = "\x94\x77\x8c\x69\x82\xc8\x82\xb5\x89\xef\x98\x62"; // RID_背景なし会話
+constexpr const char* text_only = "\x82\xcc\x82\xdd\x89\xef\x98\x62";                     // RID_のみ会話: no portraits
+// Without a picture, the script shows what stands behind.
+string scene_text(const std::vector<const Dialogue*>& lines, const string& picture, const string& window = over_picture) {
+    const auto cast = cast_of(lines);
+    string out = "\x05" "FL|";
+    for (auto& id : cast) out += "L_" + id + "|";
+    out += "|\x02" "BO\x04R" + window + "|";
+    std::map<string, int> on; // who stands where
+    constexpr char digits[] = "0123456789ABCDEF";
+    auto spot = [&](const string& who) {
+        const auto face = size_t(std::find(cast.begin(), cast.end(), who) - cast.begin());
+        return string{digits[face], digits[on.at(who)]};
+    };
+    bool shown = false, spoke = false;
+    auto show = [&] { if (!shown && !picture.empty()) out += "\x04" "B" + picture + "|"; shown = true; };
+    auto go = [&](const string& who, bool wait) {
+        out += "\x0c" + spot(who) + (wait ? "\x09" : "\x0f");
+        on.erase(who);
+    };
+    auto come = [&](const string& who, int window) {
+        if (auto it = on.find(who); it != on.end()) {
+            if (it->second == window) return;
+            go(who, true);
+        }
+        for (auto it = on.begin(); it != on.end(); ++it) if (it->second == window) { go(it->first, true); break; }
+        on[who] = window;
+        // Before the picture shows, everybody is put in place at once. Later each one appears.
+        out += "\x0c" + spot(who) + (shown ? "\x08" : "\x0e") + std::to_string(window) + "D";
+    };
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const auto& e = *lines[i];
+        const string who = e.speaker.empty() ? nobody : e.speaker;
+        if (e.leave) {
+            if (spoke) out += '\x10', spoke = false;
+            show();
+            go(who, true);
+            continue;
+        }
+        if (e.text.empty()) {
+            if (e.side.empty()) continue; // the background alone
+            if (spoke) out += '\x10', spoke = false;
+            come(who, window_of(e.side));
+            continue;
+        }
+        if (spoke) out += '\x10';
+        if (!e.side.empty()) come(who, window_of(e.side));
+        else if (!on.count(who)) come(who, offstage);
+        show();
+        out += "\x07" + spot(who);
+        out += face_of(e, true);
+        const char* separator = "";
+        for (auto& page : pages_of(e.text, 44)) {
+            out += separator + said(page) + "\x11";
+            separator = "\x10";
+        }
+        out += face_of(e, false);
+        spoke = true;
+    }
+    show();
+    return out;
+}
+
+// Texts that nobody says, over an illustration: without a list of faces the window has no plate for the name.
+string narration(const std::vector<const Dialogue*>& lines) {
+    string out = "\x02" "BO\x04R" + string(text_only) + "|";
+    const char* separator = "";
+    for (auto* e : lines) if (!e->text.empty()) for (auto& page : pages_of(e->text, 44)) {
+        out += separator + said(page) + "\x11";
+        separator = "\x10";
+    }
+    return out;
+}
+
+// One line on the world map, in the window of the disc's narration. It has no portraits: the script shows them.
+string map_text(const Dialogue& e) {
+    string out;
+    if (!e.speaker.empty()) out += "\x05" "FL|L_" + e.speaker + "||";
+    out += "\x02" "BO\x04RGMAP\x89\xef\x98\x62|"; // RID_GMAP会話
+    if (!e.speaker.empty()) out += "\x0c" "07\x0e" "7D\x07" "07"; // off the screen, for the name
+    const char* separator = "";
+    for (auto& page : pages_of(e.text, 44)) {
+        out += separator + said(page) + "\x11";
+        separator = "\x10";
     }
     return out;
 }
 
 // Face/facedata.bin, uncompressed: a record for each of these characters, with its own picture or the portrait of the
 // person it copies, and its own name. The balloons show the name of the portrait. docs/formats/containers.md.
-bool add_faces(Image& faces, const std::map<string, string>& wanted) { // character, FID of the disc or empty for its own
+struct Shown {
+    string base{};                // FID of the disc, or empty for its own picture
+    bool large = false;           // in a scene: one more record
+    Face small[2]{}, scene[2]{};  // of its own picture: 4:3, 16:9
+};
+bool add_faces(Image& faces, const std::map<string, Shown>& wanted, bool wide) { // by character
     constexpr uint32_t size = 0x30;
     auto& b = faces.data;
     if (b.size() < 8) return false;
@@ -213,26 +445,84 @@ bool add_faces(Image& faces, const std::map<string, string>& wanted) { // charac
     };
     for (uint32_t i = 0; i < count; ++i) copy(table + i*size);
     std::vector<std::pair<uint32_t, string>> added;
-    for (auto& [id, face] : wanted) {
-        auto found = known.find(face);
+    std::vector<std::pair<uint32_t, string>> large;
+    for (bool scene : {false, true}) for (auto& [id, face] : wanted) {
+        if (scene && !face.large) continue;
+        auto found = known.find(face.base);
         if (found == known.end()) found = known.find("FID_DUMMY");
         if (found == known.end()) return false;
-        added.emplace_back(copy(found->second), id);
+        (scene ? large : added).emplace_back(copy(found->second), id);
     }
+    auto moving = [&](uint32_t at, const Face& face) {
+        const bool mouth = face.mouth.x >= 0, eyes = face.eyes.x >= 0;
+        if (!mouth && !eyes) return;
+        // Eye A, eye B, mouth, then the corner of the balloon's picture in the large one: here each has its own record.
+        const int numbers[]{face.eyes.x, face.eyes.y, face.eyes.x, face.eyes.y, face.mouth.x, face.mouth.y, 0, 0};
+        for (size_t i = 0; i < std::size(numbers); ++i) b[at + 0x10 + 2*i] = uint8_t(numbers[i] >> 8), b[at + 0x11 + 2*i] = uint8_t(numbers[i]);
+        b[at + 0x21] = uint8_t(b[at + 0x21] | (eyes ? 1 : 0) | (mouth ? 2 : 0));
+        b[at + 0x23] = uint8_t(face.icon);
+    };
     for (auto& [at, id] : added) {
-        if (wanted.at(id).empty()) { // the record of FID_DUMMY: no eyes and no mouth over the picture
+        const auto& face = wanted.at(id);
+        if (face.base.empty()) { // the record of FID_DUMMY: no eyes and no mouth over the picture
             set_be(b, at + 4, uint32_t(push(b, large_fid(id))));
             set_be(b, at + 12, uint32_t(push(b, face_name(id))));
             set_be(b, at + 0x20, 4u << 16 | 2); // it has a large variant, and image 2 is the icon
             b[at + 0x2c] = b[at + 0x2d] = 0xff; // not in minipack.cms
+            if (face.large) b[at + 0x21] = 0; // that one follows
+            moving(at, face.small[wide]);
         } else b[at + 0x21] &= uint8_t(~4); // its large variant keeps the disc's record
         set_be(b, at, uint32_t(push(b, fid(id))));
         set_be(b, at + 8, uint32_t(push(b, "M" + pid(id))));
     }
+    for (auto& [at, id] : large) {
+        const auto& face = wanted.at(id);
+        if (face.base.empty()) {
+            set_be(b, at + 12, uint32_t(push(b, large_face_name(id))));
+            set_be(b, at + 0x20, uint32_t(face.scene[wide].icon));
+            b[at + 0x2c] = b[at + 0x2d] = 0xff;
+            moving(at, face.scene[wide]);
+        }
+        b[at + 0x21] &= uint8_t(~4); // it is the large one itself
+        set_be(b, at, uint32_t(push(b, large_fid(id))));
+        set_be(b, at + 8, uint32_t(push(b, "M" + pid(id))));
+    }
     align(b);
-    set_be(b, 0, count + uint32_t(added.size()));
+    set_be(b, 0, count + uint32_t(added.size() + large.size()));
     set_be(b, 4, to);
     return true;
+}
+
+// s/rect.bin, uncompressed: a record for each picture of the project, by number, as the disc's own of one layer. And the names
+// that the texts use for pictures of the disc. docs/formats/containers.md.
+string own_background(size_t n) { return "own_" + std::to_string(n); } // RID_ and s/. No file of the disc starts so
+struct Backdrop { string name; int width = background_width, height = background_height; }; // RID without its prefix
+bool add_backgrounds(Image& rects, const std::vector<int>& heights, std::map<string, Backdrop>& disc) { // by s/NAME
+    auto& b = rects.data;
+    constexpr uint32_t head = 0x18, layer = 0x24;
+    auto text = [&](uint32_t at) { return at < b.size() ? string(b.begin() + at, std::find(b.begin() + at, b.end(), uint8_t(0))) : string{}; };
+    for (auto& [offset, name] : rects.labels) {
+        if (offset + uint64_t(head) > b.size() || name.rfind("RID_", 0) != 0) continue;
+        const uint32_t at = be(b, offset + 0x14);
+        if (b[offset + 4] != 1 || at + uint64_t(layer) > b.size()) continue;
+        if (auto found = disc.find(text(be(b, at + 8))); found != disc.end() && found->second.name.empty())
+            found->second = {name.substr(4), int(be(b, at + 0x20) >> 16), int(be(b, at + 0x20) & 0xffff)};
+    }
+    for (size_t n = 0; n < heights.size(); ++n) {
+        align(b);
+        const uint32_t at = uint32_t(b.size());
+        for (uint32_t v : {0u, 0x01000384u, 0x3f800000u, 0xffff0081u, 0u, at + head, 0x01000000u, 0u, 0u, 0u, 0x010000ffu, 0u, 0u, 0u,
+                           uint32_t(background_width) << 16 | uint32_t(heights[n])}) word(b, v);
+        const string name = own_background(n);
+        set_be(b, at, uint32_t(push(b, "RID_" + name)));
+        set_be(b, at + head + 8, uint32_t(push(b, "s/" + name)));
+        for (uint32_t field : {at, at + 0x14, at + head + 8}) rects.pointers.push_back(field);
+        // Sorted, as on the disc. The tables with exports keep theirs at the end.
+        const auto end = rects.labels.end() - std::ptrdiff_t(rects.exports);
+        rects.labels.insert(std::lower_bound(rects.labels.begin(), end, "RID_" + name, [](auto& l, const string& s) { return l.name < s; }), {at, "RID_" + name});
+    }
+    align(b);
+    return !rects.labels.empty();
 }
 
 Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) { // next: 0 for none
@@ -240,6 +530,109 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     const string hero = pid(unit(c, c.lose_if_lost).character);
     const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
     const bool seize = c.reach && c.reach->kind == "seize";
+    // As the disc's scenes on the map do: everybody sets out, then the script waits. The functions ...ByPID of startup.cmb do
+    // nothing for a unit that is not on the map. One that is carried has to stay: the game would move its carrier too.
+    // When the player skips the event, the game puts each unit on its tile at once.
+    enum : int { Carries = 2, Carried = 4 };
+    auto unless = [&](int status, const string& who, auto act) {
+        s.value("UnitGetByPID", who);
+        s.arg(status);
+        s.invoke("UnitTstStatus", 2);
+        const auto skip = s.skip_if_true();
+        act();
+        s.here(skip);
+    };
+    auto walk = [&](const std::vector<Step>& steps) {
+        s.call("UnitFocusByPID_Wait", steps.front().who);
+        for (size_t i = 0; i < steps.size(); ++i) {
+            const auto& step = steps[i];
+            if (i == 1) s.call("UnitFocusOff"); // the camera goes with the first one
+            unless(Carried, step.who, [&] { s.call("UnitMovePosByPID", step.who, step.x, step.y); });
+        }
+        if (steps.size() > 1) s.call("UnitFocusOn");
+        s.call("UnitMoveWait");
+        for (auto& step : steps) // whoever carries somebody stays, or both would go
+            if (step.leave) unless(Carries | Carried, step.who, [&] { s.call("UnitEscapeByPID", step.who); });
+    };
+    // As the disc's: the map is built behind a black screen. The lights stand on the screen, not on the map: they go before
+    // the camera does and come back after it. 0x100 and 0x1000 say that the places are pixels of the map, and
+    // 0x100000 that a portrait has its place on the screen: fn_80095294, fn_80095514, fn_80096C28.
+    auto world = [&](const Line& line) {
+        constexpr int slow = 90, on_the_map = 0x100, light = 100 | 0x1000, on_the_screen = 0x100000;
+        constexpr int colors[]{0x8c3120, 0x208c31, 0x20318c, 0x8c7a20}; // of map_colors, the first and the third are the disc's
+        s.call("BlackOut");
+        s.call("GMapBuild", line.gid);
+        s.call("WaitF", 1);
+        s.call("GMapSetCurrentGID", line.gid);
+        s.call("GMapHazeOff", 0);
+        for (auto& shot : line.shots) if (shot.route) s.call("GMapCurveEntry", shot.route->name);
+        if (!line.music.empty()) s.call("BGM1Start", line.music);
+        std::vector<campaign::Mark> lit;
+        std::map<string, std::pair<string, int>> on; // who stands where, and the number of the face
+        bool open = false;
+        auto go = [&](std::map<string, std::pair<string, int>>::iterator who) {
+            s.call("FaceDelete", who->second.second, 400);
+            on.erase(who);
+        };
+        for (auto& shot : line.shots) {
+            const bool moves = shot.camera && open;
+            if ((shot.marked || moves) && !lit.empty()) s.call("GMapPointOffAll");
+            if (shot.camera) s.call("GMapMove", shot.camera->x, shot.camera->y, shot.camera->scale, shot.camera->scale, open ? slow : 0, on_the_map | 2);
+            if (moves) s.call("WaitF", slow);
+            if (!open) s.call("FadeIn_Wait", 600);
+            if (shot.marked) lit = shot.marks;
+            if (shot.marked || moves) {
+                if (open && !lit.empty()) s.call("WaitF", 30); // until those before are gone
+                for (size_t i = 0; i < lit.size(); ++i) {
+                    const auto color = std::find(std::begin(campaign::map_colors), std::end(campaign::map_colors), lit[i].color) - std::begin(campaign::map_colors);
+                    s.call("GMapPointOn", int(i), lit[i].at.x, lit[i].at.y, light, colors[color]);
+                }
+            }
+            if (shot.route) s.call("GMapCurveDraw", shot.route->name);
+            if (auto who = on.find(shot.leave); who != on.end()) go(who);
+            if (auto who = on.find(shot.come); !shot.come.empty() && (who == on.end() || who->second.first != shot.side)) {
+                if (who != on.end()) go(who);
+                for (auto it = on.begin(); it != on.end(); ++it) if (it->second.first == shot.side) { go(it); break; }
+                const auto place = size_t(std::find(std::begin(campaign::scene_places), std::end(campaign::scene_places), shot.side) - std::begin(campaign::scene_places));
+                constexpr int across[]{80, 150, 215, 304, 393, 458, 528}, down = 270; // on a screen of 608 x 448
+                int free = 0;
+                while (std::any_of(on.begin(), on.end(), [&](auto& f) { return f.second.second == free; })) ++free;
+                s.call("FaceCreate", free, fid(shot.come), across[place], down, 400, on_the_screen | (place < 4 ? 0x680f : 0x680e)); // which way it looks
+                on[shot.come] = {shot.side, free};
+            }
+            if (!shot.label.empty()) s.call("TalkEvent", shot.label);
+            else {
+                if (shot.route) s.call("WaitF", shot.route->frames);
+                s.call("WaitM", 500);
+            }
+            open = true;
+        }
+        s.call("FadeOut_Wait", 600);
+        s.call("FaceDeleteImmAll");
+        s.call("GMapKill", line.gid);
+        s.call("BlackOut");
+    };
+    // A picture for the whole screen, or none, over whatever is there. RID_MASK is the black one of the game.
+    auto frame = [&](const Line& line, bool map) {
+        const auto& shown = *line.frame;
+        const string picture = "RID_" + shown.picture;
+        if (map) s.call("FadeOut_Wait", 400);
+        else s.call("BlackOut");
+        s.call("EvRectSet", "RID_MASK", 1);
+        if (!shown.picture.empty()) {
+            s.call("EvRectSet", picture, 1);
+            s.call("RectSetXYS", picture, shown.x, shown.y, shown.scale);
+        }
+        if (!line.music.empty()) s.call("BGM1Start", line.music);
+        s.call("FadeIn_Wait", 600);
+        for (auto& label : shown.labels) s.call("TalkEvent", label);
+        if (shown.labels.empty()) s.call("WaitM", 3000);
+        s.call("FadeOut_Wait", 600);
+        if (!shown.picture.empty()) s.call("RectKill", picture);
+        s.call("RectKill", "RID_MASK");
+        if (map) s.call("FadeIn_Wait", 400);
+        else s.call("BlackOut");
+    };
     auto speak = [&](const string& trigger) {
         auto found = cues.find(trigger);
         if (found == cues.end()) return;
@@ -249,9 +642,19 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 s.value("get", flag_name(line.flag));
                 skip = s.skip_if_false();
             }
-            s.call("TalkEvent", line.label);
+            if (!line.gid.empty()) world(line);
+            else if (line.frame) frame(line, !campaign::scene_only(trigger));
+            else if (!line.music.empty()) s.call("BGM1Start", line.music);
+            if (!line.gid.empty() || line.frame) {}
+            else if (line.walks.empty()) s.call("TalkEvent", line.label);
+            else walk(line.walks);
             if (!line.flag.empty()) s.here(skip);
         }
+    };
+    auto quiet = [&](const string& trigger) { // the music of a scene ends with it
+        auto found = cues.find(trigger);
+        if (found != cues.end() && std::any_of(found->second.begin(), found->second.end(), [](auto& l) { return !l.music.empty(); }))
+            s.call("BGM1FadeOut_Wait");
     };
     auto hero_skill = [&](const char* change, const string& who) {
         s.value("UnitGetByPID", who);
@@ -271,10 +674,13 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
 
     for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     std::vector<size_t> flagged; // the moments with a flag
-    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn") flagged.push_back(i);
+    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn" && c.moments[i].kind != "death") flagged.push_back(i);
     for (size_t i : flagged) s.call("regist", moment_flag(i));
+    for (auto& place : c.places) if (place.kind == "wall") s.call("SetFragile", place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, place.hp);
     s.finish("Startup");
     s.call("BlackOut");
+    speak("intro");
+    quiet("intro");
     s.call("MapLoad", slot.map);
     for (auto& u : c.units) if (u.deploy == "forced" && u.turn) hero_skill("UnitAddSkill", pid(u.character));
     for (auto& side : sides)
@@ -300,14 +706,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     // As the disc's villages, doors and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
     for (size_t i = 0; i < c.places.size(); ++i) {
         const auto& place = c.places[i];
-        const bool chest = place.kind == "chest", door = place.kind == "door";
+        const bool chest = place.kind == "chest", door = place.kind == "door", wall = place.kind == "wall";
         const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
         if (chest) s.call("TBoxOpen", x, y);
-        else if (door) s.call("DoorOpen", x, y);
+        else if (door || wall) s.call("DoorOpen", x, y);
         else speak(place_flag(i));
         s.call("set", place_flag(i));
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
-        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : Visit), uint16_t(s.text(place_flag(i)))});
+        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : wall ? Break : Visit), uint16_t(s.text(place_flag(i)))});
     }
 
     // Moments of the dialogue. Those of a turn come after its arrivals.
@@ -317,6 +723,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         if (m.kind == "turn") {
             speak(m.id);
             s.finish("", Turn, {uint16_t(m.turn), uint16_t(m.turn), 0});
+            continue;
+        }
+        // Before what the loss of this unit brings, so that a boss speaks before the chapter ends. As the disc, which has no flag here.
+        if (m.kind == "death") {
+            s.call("BGMQuietOn", 500);
+            speak(m.id);
+            s.call("BGMQuietOff", 1000);
+            s.finish("", UnitDefeat, {uint16_t(s.text(who(m.unit)))});
             continue;
         }
         // What an enemy says to anybody is not for those it has words of their own for. As the bosses of the disc.
@@ -416,6 +830,12 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
 
     // As the disc's chapters end. The game adds one to the number of BMSetChapter.
     speak("victory");
+    if (!c.prize.empty()) {
+        s.value("UnitGetByPID", hero);
+        s.arg(iid(c.prize));
+        s.invoke("UnitGetItemShowing", 2); // of startup.cmb. A full pack asks what to send away
+        s.op(0x20);
+    }
     if (next) {
         for (auto& flag : c.sets) s.call("set", flag_name(flag));
         if (seize) hero_skill("UnitClrSkill", target);
@@ -430,7 +850,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.call("AllUnitEscape");
         s.call("UnitResetStatusWholeForce", 5);
         s.call("MapFree");
+        speak("outro");
+        quiet("outro");
         s.call("BMSetChapter", next - 1);
+    } else if (cues.count("outro")) { // tried alone: the map stays
+        s.call("FadeOut", 500);
+        s.call("WaitM", 500);
+        speak("outro");
+        quiet("outro");
     }
     s.finish("", FlagSet, {uint16_t(s.text("gf_complete"))});
     return s.assemble(slot.script + ".cmb");
@@ -595,6 +1022,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     }
     if (auto why = add_records(data, p, icons); !why.empty()) return why;
     if (auto why = add_terrains(data, p); !why.empty()) return why;
+    if (auto why = add_fights(data, p, slots); !why.empty()) return why;
     result.files["FE10Data.cms"] = lz10_write(data.write());
     Walks walks;
     if (auto why = add_walks(p, disc, result.files, walks); !why.empty()) return why;
@@ -617,13 +1045,88 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
 
     Bytes scene_file;
     if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;
-    std::map<string, string> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
+    std::map<string, Shown> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
     for (auto& c : p.characters) {
         if (c.portrait.empty()) continue;
-        Picture face;
-        if (auto why = picture("Portrait of " + c.name, c.portrait, face); !why.empty()) return why;
-        for (bool wide : {false, true}) result.files[(wide ? "Face/wide/" : "Face/") + face_name(c.id)] = face_file(face, wide);
-        portraits[c.id];
+        Picture still;
+        if (auto why = picture("Portrait of " + c.name, c.portrait, still); !why.empty()) return why;
+        auto moves = [&](const char* what, const campaign::Frames& part, size_t count, Moving& to) -> string {
+            if (part.picture.empty()) return {};
+            Picture sheet;
+            if (auto why = picture(what + string(" of ") + c.name, part.picture, sheet); !why.empty()) return why;
+            const int height = sheet.height/int(count);
+            if (sheet.height % int(count)) return what + string(" of ") + c.name + ", art/" + part.picture + ": " + std::to_string(count) + " frames of one height, one below the other, are needed.";
+            if (!height || part.at.x + sheet.width > still.width || part.at.y + height > still.height)
+                return what + string(" of ") + c.name + ", art/" + part.picture + ": its frames do not fit in the portrait.";
+            to.at = {part.at.x, part.at.y};
+            for (size_t n = 0; n < count; ++n) {
+                const auto from = sheet.rgba.begin() + std::ptrdiff_t(n*size_t(height)*size_t(sheet.width)*4);
+                to.frames.push_back({sheet.width, height, Bytes(from, from + std::ptrdiff_t(size_t(height)*size_t(sheet.width)*4))});
+            }
+            return {};
+        };
+        Moving mouth, eyes;
+        if (auto why = moves("Mouth", c.mouth, 6, mouth); !why.empty()) return why;
+        if (auto why = moves("Eyes", c.eyes, 3, eyes); !why.empty()) return why;
+        auto& shown = portraits[c.id];
+        shown.large = std::any_of(p.chapters.begin(), p.chapters.end(), [&](auto& chapter) { return in_scene(chapter, c.id); });
+        for (bool wide : {false, true}) {
+            const string folder = wide ? "Face/wide/" : "Face/";
+            shown.small[wide] = face(still, mouth, eyes, false, wide);
+            result.files[folder + face_name(c.id)] = std::move(shown.small[wide].file);
+            if (!shown.large) continue;
+            shown.scene[wide] = face(still, mouth, eyes, true, wide);
+            result.files[folder + large_face_name(c.id)] = std::move(shown.scene[wide].file);
+        }
+    }
+    std::map<string, World> worlds;
+    for (auto& c : p.chapters) for (auto& e : c.events) {
+        if (e.map.empty() || worlds.count(e.map)) continue;
+        Picture view;
+        const bool own = campaign::own_map(e.map);
+        if (own) if (auto why = picture("Map", e.map, view); !why.empty()) return why;
+        const size_t number = worlds.size() - worlds.count(campaign::disc_map);
+        if (own && number >= own_worlds) return "A campaign has room for " + std::to_string(own_worlds) + " world maps of its own.";
+        const auto& world = worlds[e.map] = world_of(e.map, number, view.width, view.height);
+        if (own) for (bool wide : {false, true}) result.files["gmap/tpl/" + world.file + (wide ? "_w.cms" : ".cms")] = world_file(view, world, wide);
+    }
+    std::map<std::pair<string, bool>, size_t> own_scenery; // the picture, and whether it shows whole
+    std::vector<int> heights;                              // by number
+    std::map<string, Backdrop> disc_scenery;
+    bool scenes = false;
+    for (auto& c : p.chapters) for (auto& e : c.events) {
+        const bool whole = !e.illustration.empty();
+        const auto& path = whole ? e.illustration : e.background;
+        if (path.empty()) continue;
+        scenes = true;
+        if (path == campaign::dark) continue;
+        if (!campaign::own_background(path)) { disc_scenery[path]; continue; }
+        if (!own_scenery.emplace(std::pair{path, whole}, heights.size()).second) continue;
+        Picture view;
+        if (auto why = picture(whole ? "Illustration" : "Background", path, view); !why.empty()) return why;
+        result.files["s/" + own_background(heights.size())] = whole ? illustration_file(view) : background_file(view);
+        heights.push_back(whole ? illustration_height : background_height);
+    }
+    auto scenery = [&](const string& path, bool whole) -> Backdrop {
+        if (path == campaign::dark) return {"", background_width, illustration_height};
+        if (!campaign::own_background(path)) return disc_scenery.at(path);
+        const auto n = own_scenery.at({path, whole});
+        return {own_background(n), background_width, heights[n]};
+    };
+    if (!worlds.empty()) {
+        common["MPID_" + string(nobody)] = "";
+        portraits[nobody] = {"FID_DUMMY", true};
+    }
+    if (!heights.empty() || !disc_scenery.empty()) {
+        Image rects;
+        if (auto why = read("s/rect.bin", file); !why.empty()) return why;
+        if (!rects.read(file) || !add_backgrounds(rects, heights, disc_scenery)) return "s/rect.bin has an unknown layout.";
+        for (auto& [path, found] : disc_scenery) if (found.name.empty()) return "Your disc has no background called " + path + ".";
+        if (!heights.empty()) result.files["s/rect.bin"] = rects.write();
+    }
+    if (scenes) {
+        common["MPID_" + string(nobody)] = "";
+        portraits[nobody] = {"FID_DUMMY", true};
     }
     for (size_t n = 0; n < p.chapters.size(); ++n) {
         const auto& c = p.chapters[n];
@@ -647,6 +1150,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
 
         Plan place;
         if (auto why = lay(p, c, place); !why.empty()) return where + why;
+        if (auto why = blocked_walk(p, c, place, data); !why.empty()) return where + why;
         place.map = slot.map;
         auto& archive = result.files["zmap/" + slot.map + "/map.cmp"] = scene_file;
         if (auto why = scene(archive, place, disc); !why.empty()) return where + why;
@@ -659,18 +1163,92 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         for (size_t i = 0; i < c.places.size(); ++i) if (c.places[i].kind == "visit") said.push_back({place_flag(i), c.places[i].speaker, c.places[i].text});
         auto add = [&](const Dialogue& e, string text) {
             auto label = "MS_" + std::to_string(dialogue.size());
-            cues[e.trigger].push_back({label, e.flag});
+            cues[e.trigger].push_back({label, e.flag, e.music});
             dialogue.emplace(std::move(label), std::move(text));
         };
         // Lines with portraits follow each other in one conversation, as long as the trigger and the flag stay the same.
         // Those of other triggers may stand between them in the file.
         std::map<string, std::vector<const Dialogue*>> talks;
+        std::map<string, std::vector<Shot>> shots; // of the map that is open
+        size_t routes = 0;
         auto close = [&](const string& trigger) {
             auto& lines = talks[trigger];
-            if (!lines.empty()) add(*lines.front(), conversation(lines));
+            if (!lines.empty() && !lines.front()->map.empty()) {
+                const auto& first = *lines.front();
+                cues[trigger].push_back({"", first.flag, first.music, {}, worlds.at(first.map).gid, std::move(shots[trigger])});
+                shots[trigger].clear();
+            } else if (!lines.empty() && (!lines.front()->illustration.empty() || lines.front()->background == campaign::dark)) {
+                const auto& first = *lines.front();
+                const bool whole = !first.illustration.empty();
+                Frame frame;
+                if (whole) { // in the middle of the screen, which is as large as an illustration of the project
+                    const auto shown = scenery(first.illustration, true);
+                    frame.picture = shown.name;
+                    frame.scale = std::max(1, int(100*std::min(double(background_width)/shown.width, double(illustration_height)/shown.height)));
+                    frame.x = (background_width - shown.width)/2; // the game scales around the middle of the picture
+                    frame.y = (illustration_height - shown.height)/2;
+                }
+                auto tell = [&](const std::vector<const Dialogue*>& part) {
+                    if (std::none_of(part.begin(), part.end(), [](auto* l) { return !l->text.empty() || !l->side.empty(); })) return;
+                    const bool told = std::all_of(part.begin(), part.end(), [](auto* l) { return l->speaker.empty(); });
+                    frame.labels.push_back("MS_" + std::to_string(dialogue.size()));
+                    dialogue.emplace(frame.labels.back(), told ? narration(part) : scene_text(part, "", whole ? text_only : over_black));
+                };
+                if (whole) { // without portraits, a text that nobody says can do without the plate for the name
+                    std::vector<const Dialogue*> part;
+                    for (auto* l : lines) {
+                        if (l->text.empty()) continue;
+                        if (!part.empty() && part.back()->speaker.empty() != l->speaker.empty()) { tell(part); part.clear(); }
+                        part.push_back(l);
+                    }
+                    tell(part);
+                } else tell(lines);
+                cues[trigger].push_back({"", first.flag, first.music, {}, {}, {}, std::move(frame)});
+            } else if (!lines.empty()) {
+                const auto& picture = lines.front()->background;
+                add(*lines.front(), picture.empty() ? conversation(lines) : scene_text(lines, scenery(picture, false).name));
+            }
             lines.clear();
         };
+        auto shows = [&](const string& who) -> Shown& {
+            auto [it, fresh] = portraits.try_emplace(who);
+            if (fresh) {
+                const string face = person_face(data, pid(who));
+                it->second.base = face.empty() ? "FID_DUMMY" : face;
+            }
+            return it->second;
+        };
         for (auto& e : said) {
+            if (!e.walks.empty()) { // between two conversations
+                close(e.trigger);
+                Line line{"", e.flag};
+                for (auto& w : e.walks) line.walks.push_back({pid(unit(c, w.unit).character), w.to.x + c.radiant->origin.x, w.to.y + c.radiant->origin.y, w.leave});
+                cues[e.trigger].push_back(std::move(line));
+                continue;
+            }
+            auto& open = talks[e.trigger];
+            if (e.opens() || (!open.empty() && open.front()->opens())) { // a scene
+                if (e.text.size() > 4096 || !plain(e.text, true))
+                    return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
+                if (e.opens()) close(e.trigger);
+                open.push_back(&e);
+                if (!e.speaker.empty()) shows(e.speaker).large = true;
+                if (const auto& picture = open.front()->map; !picture.empty()) {
+                    const auto& world = worlds.at(picture);
+                    auto& done = shots[e.trigger];
+                    if (auto why = add_shot(e, world, "own_" + std::to_string(n) + "_" + std::to_string(routes), done); !why.empty()) return where + why;
+                    if (!e.text.empty()) {
+                        done.back().label = "MS_" + std::to_string(dialogue.size());
+                        dialogue.emplace(done.back().label, map_text(e));
+                    }
+                    if (e.route) {
+                        ++routes;
+                        result.files["gmap/curve/" + done.back().route->name + ".bin"] = done.back().route->file;
+                    }
+                }
+                if (cast_of(open).size() > most_in_scene) return where + "a scene has room for " + std::to_string(most_in_scene) + " characters.";
+                continue;
+            }
             if (!e.side.empty()) {
                 if (e.text.size() > 4096 || !plain(e.text, true))
                     return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
@@ -679,10 +1257,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
                 for (auto* line : lines) speakers.insert(line->speaker);
                 if (!lines.empty() && (lines.front()->flag != e.flag || speakers.size() > most_faces)) close(e.trigger);
                 talks[e.trigger].push_back(&e);
-                if (!portraits.count(e.speaker)) {
-                    const string face = person_face(data, pid(e.speaker));
-                    portraits[e.speaker] = face.empty() ? "FID_DUMMY" : face;
-                }
+                shows(e.speaker);
                 continue;
             }
             close(e.trigger);
@@ -717,7 +1292,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         Image faces;
         for (string path : {"Face/facedata.bin", "Face/wide/facedata.bin"}) { // 4:3 and 16:9
             if (auto why = read(path, file); !why.empty()) return why;
-            if (!faces.read(file) || !add_faces(faces, portraits)) return path + " has an unknown layout.";
+            if (!faces.read(file) || !add_faces(faces, portraits, path.find("wide") != string::npos)) return path + " has an unknown layout.";
             result.files[path] = faces.write();
         }
     }

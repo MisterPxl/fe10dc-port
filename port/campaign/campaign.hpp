@@ -22,8 +22,13 @@ inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "kni
 inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
 inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
 inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
+// Kinds of units that a weapon can be effective against.
+inline constexpr const char* effective_kinds[]{"armor", "horse", "flier", "beast", "dragon"};
 // Who pays a cost to enter a terrain.
 inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
+// Where a fight on a terrain takes place.
+inline constexpr const char* terrain_fights[]{"plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert",
+                                              "snow", "village", "town", "rampart", "hall", "cave"};
 // What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
 inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle", "walk"};
 
@@ -45,12 +50,20 @@ struct Class : Record {
     Values own{};
     std::map<std::string, std::string> looks{}; // Format 2, by weapon type: JID_* it looks like with one in hand
 };
+// Format 2: the parts of a portrait that move. A PNG in art/ with the frames one under the other, each drawn over the
+// portrait at the same place, in its own pixels.
+struct Frames {
+    std::string picture{}; // empty: they do not move
+    struct { int x = 0, y = 0; } at{};
+};
 struct Character : Record {
     std::string class_id;
     int hp;
     std::string base{}; // PID_*. Format 2
     Values own{};
     std::string portrait{}; // Format 2: a PNG in art/. Empty: the face of `base`
+    Frames mouth{};         // open, half open, closed, then the same three with a smile
+    Frames eyes{};          // open, half open, closed
 };
 struct Item : Record {
     int uses;
@@ -58,12 +71,15 @@ struct Item : Record {
     std::string base{}; // IID_*. Format 2
     Values own{};
     std::string icon{}; // Format 2: a PNG in art/. Empty: the icon of `base`
+    std::string only{}; // Format 2: the one character who can use this weapon. Empty: as `base`
+    std::vector<std::string> effective{}; // Format 2: of effective_kinds, in place of those of `base`
 };
 struct Terrain : Record {
     std::string radiant{};
     std::map<std::string, int> own{}; // Format 2: by terrain_numbers, in place of those of `radiant`
     std::map<std::string, int> costs{}; // Format 2: by terrain_walkers, in place of those of `radiant`. 0: cannot enter
-    bool changed() const { return !own.empty() || !costs.empty(); }
+    std::string fight{}; // Format 2: one of terrain_fights, in place of that of `radiant`
+    bool changed() const { return !own.empty() || !costs.empty() || !fight.empty(); }
 };
 
 struct Tile { int x, y; };
@@ -76,35 +92,74 @@ struct Unit {
     std::string ai{}; // Format 2, the other sides: one of unit_ai, or empty
     int turn = 0;     // Format 2: arrives as this turn starts. 0: there from the start
     std::optional<Tile> to{}; // Format 2: where the ai "walk" goes, and nobody else
+    std::string drop{}; // Format 2, the other sides: the one of its items that it leaves to whoever defeats it
 };
 struct Reach {
     std::string unit;
     Tile target;
     std::string kind = "reach"; // format 2: seize, arrive or escape
 };
+// One unit of a line of the dialogue that walks. Those of one line walk together.
+struct Walk {
+    std::string unit;
+    Tile to;
+    bool leave = false; // and goes off the map there
+};
+// The world map of a scene. All places on it are pixels of its picture.
+struct View { Tile at; int height; };          // the camera: what stands in the middle, and how much of the picture is seen from top to bottom
+struct Mark { Tile at; std::string color; };   // a light that blinks: one of map_colors
+struct Route { std::vector<Tile> points; std::string color; }; // an arrow that grows from the first point to the last: one of the first three
+inline constexpr const char* map_colors[]{"red", "green", "blue", "yellow"};
+inline constexpr size_t route_colors = 3, most_marks = 20, most_routes = 8; // that the game knows, the last two at once
+inline constexpr size_t most_points = 16; // of a route
+inline constexpr char dark[] = "black";         // instead of a picture
+inline constexpr char disc_map[] = "tellius";  // the only map of the disc that a project can name
 struct Dialogue {
-    std::string trigger, speaker, text; // start, victory, defeat or, in format 2, the ID of a moment
+    std::string trigger, speaker, text; // start, victory, defeat or, in format 2, intro, outro or the ID of a moment
     std::string flag{}; // Format 2: shown only when this flag is set
     std::string side{}; // Format 2: left or right, where the speaker's portrait stands. Empty: a window without one
+    // Format 2: a scene in front of a picture, until the next one or the end of the trigger. `side` is then one of
+    // scene_places, and whoever has a place keeps it. A line without text only moves people.
+    std::string background{}; // a PNG in art/, s/NAME of the disc, or dark
+    std::string illustration{}; // the same, whole on the screen: nobody stands in front of it
+    std::string music{};      // BGM_* of the disc, from this picture on. Only in the intro and the outro
+    std::string mood{};       // smile, for this line
+    std::string eyes{};       // closed or half, for this line
+    bool leave = false;       // the speaker goes away
+    // Format 2: units cross the map, and the next line waits for them. Such a line has only `trigger` and `flag` besides.
+    std::vector<Walk> walks{};
+    // Format 2: a scene on a world map, as in front of a `background`, in the intro and the outro only. What the line does
+    // on the map comes before what it says.
+    std::string map{};                          // a PNG in art/, or disc_map: it starts the scene
+    std::optional<View> view{};                 // where the camera goes, or stands with `map`
+    std::optional<std::vector<Mark>> marks{};   // instead of those before. An empty list takes them away
+    std::optional<Route> route{};               // stays until the scene ends
+    bool opens() const { return !(background + illustration + map).empty(); } // a scene
+    bool on_map() const { return view || marks || route; }
 };
+inline constexpr const char* scene_places[]{"far-left", "mid-left", "left", "center", "right", "mid-right", "far-right"};
+inline constexpr size_t most_on_stage = 5; // that the game keeps
+bool scene_only(const std::string& trigger); // intro and outro: no map to speak on
 // Format 2: when lines of dialogue play in the middle of a chapter. Once each.
 struct Moment {
-    std::string id, kind; // turn, area, talk or battle
+    std::string id, kind; // turn, area, talk, battle or death
     int turn = 0;         // as the player's phase of this turn starts
     Tile position{0, 0};  // of an area, its top left tile: a player unit ends its move in it
     int width = 1, height = 1;
-    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy
+    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy. death: who falls
     std::string with{};   // battle: the player unit who fights it, or empty for any other
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
 struct Place {
-    std::string kind; // visit, chest or door
+    std::string kind; // visit, chest, door or wall
     Tile position;
     std::string speaker{}; // a character, or empty: the text shows no name
     std::string text{};    // of a visit only
-    std::string item{};    // for the unit, or empty. A chest always has one, a door never
-    int turn = 0;          // quarter turns of a door
+    std::string item{};    // for the unit, or empty. A chest always has one, a door and a wall never
+    int turn = 0;          // quarter turns of a door or a wall
+    int hp = 0;            // of a wall: attacks take them, and it falls at 0
     bool closed() const { return kind != "visit"; } // keeps units out: they use it from the next tile
+    bool turns() const { return kind == "door" || kind == "wall"; }
 };
 struct Scene {
     std::string map;
@@ -126,6 +181,7 @@ struct Chapter : Record {
     std::vector<Dialogue> events;
     std::optional<Scene> radiant{};
     std::vector<std::string> sets{}; // Format 2: flags set by the victory
+    std::string prize{};             // Format 2: item that the victory gives to `lose_if_lost`
     std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
     std::vector<Prop> props{};
     std::vector<Place> places{};
@@ -144,6 +200,9 @@ struct Chapter : Record {
     bool names(const std::string& unit) const { return keeps(unit) || unit == boss || (reach && reach->unit == unit); }
 };
 inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
+inline bool own_map(const std::string& picture) { return !picture.empty() && picture != disc_map; }
+inline bool own_background(const std::string& picture) { return picture != dark && (picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0)); }
+inline constexpr int strongest_wall = 100; // HP
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 

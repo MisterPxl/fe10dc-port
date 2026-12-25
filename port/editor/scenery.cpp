@@ -159,7 +159,7 @@ std::map<string, const Scenery*>& by_key() {
 
 const Scenery* scenery(const string& key) {
     for (auto& s : sceneries) if (key == s.key) return &s;
-    for (auto* s : {&chest, &door}) if (key == s->key) return s;
+    for (auto* s : {&chest, &door, &cracked}) if (key == s->key) return s;
     const auto found = by_key().find(key);
     return found == by_key().end() ? nullptr : found->second;
 }

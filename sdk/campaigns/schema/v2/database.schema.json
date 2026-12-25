@@ -5,6 +5,16 @@
   "additionalProperties": false,
   "required": ["classes", "characters", "items", "terrain"],
   "definitions": {
+    "frames": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["picture", "x", "y"],
+      "properties": {
+        "picture": {"description": "Picture in the folder art/.", "type": "string", "maxLength": 240, "pattern": "[^/]\\.png$"},
+        "x": {"type": "integer", "minimum": 0},
+        "y": {"type": "integer", "minimum": 0}
+      }
+    },
     "stat": {"type": "integer", "minimum": 0, "maximum": 127},
     "byte": {"type": "integer", "minimum": 0, "maximum": 255},
     "percent": {"type": "integer", "minimum": 0, "maximum": 100},
@@ -157,6 +167,14 @@
             "type": "string",
             "maxLength": 240,
             "pattern": "[^/]\\.png$"
+          },
+          "mouth": {
+            "description": "Frames of the mouth, one under the other: open, half open and closed, and the same three with a smile. x and y are their top left corner in the portrait.",
+            "allOf": [{"$ref": "#/definitions/frames"}]
+          },
+          "eyes": {
+            "description": "Three frames of the eyes, one under the other: open, half open and closed. x and y are their top left corner in the portrait.",
+            "allOf": [{"$ref": "#/definitions/frames"}]
           }
         }
       }
@@ -187,6 +205,17 @@
             "type": "string",
             "maxLength": 240,
             "pattern": "[^/]\\.png$"
+          },
+          "only": {
+            "description": "The one character who can use this weapon.",
+            "$ref": "../common.schema.json#/definitions/id"
+          },
+          "effective": {
+            "description": "Kinds of units that this weapon is effective against, in place of those of the copied record.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"enum": ["armor", "horse", "flier", "beast", "dragon"]}
           }
         }
       }
@@ -206,6 +235,7 @@
           "def": {"$ref": "#/definitions/percent"},
           "res": {"$ref": "#/definitions/percent"},
           "heal": {"$ref": "#/definitions/percent"},
+          "fight": {"description": "The 3D scene of a fight against a unit that stands here.", "enum": ["plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert", "snow", "village", "town", "rampart", "hall", "cave"]},
           "costs": {
             "description": "What a unit pays to enter, by the kind of its class. 0: it cannot enter.",
             "type": "object",
@@ -222,7 +252,7 @@
             }
           }
         },
-        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"]}
+        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"], "fight": ["radiant"]}
       }
     }
   }

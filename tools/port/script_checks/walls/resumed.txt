@@ -1,0 +1,46 @@
+# The battle save of turn 2. The owner's wall has 33 HP left of 100: one more attack takes it down only if they were kept.
+wait 2600
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+shot
+log MARK owner
+cursor 8 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Break Wall
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+shot
+log MARK drop
+cursor 8 6
+wait 30
+press 0x100 4 60
+cursor 11 6
+wait 20
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 300
+shot
+wait 300
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+log MARK end
+quit

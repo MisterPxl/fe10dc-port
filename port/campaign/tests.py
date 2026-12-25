@@ -362,7 +362,7 @@ class Format2Tests(Project):
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
-        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100, "costs": {"foot": 4, "rider": 0}},
+        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100, "costs": {"foot": 4, "rider": 0}, "fight": "hall"},
     }
 
     def with_new_fields(self):
@@ -466,11 +466,13 @@ class Format2Tests(Project):
             ("avoid", -1, "expected an integer"), ("def", "1", "expected an integer"), ("heal", None, "expected an integer"))] +
             [(f"{at}/hit", 5, "unknown field hit"), (f"{at}/costs", {}, f"#/{at}/costs: expected at least one cost"),
              (f"{at}/costs", {"boat": 1}, "unknown field boat"), (f"{at}/costs", {"foot": -1}, f"#/{at}/costs/foot: expected an integer"),
-             (f"{at}/costs", 3, f"#/{at}/costs: expected an object")])
+             (f"{at}/costs", 3, f"#/{at}/costs: expected an object"), (f"{at}/fight", "moon", f"#/{at}/fight: expected one of")])
         self.write(DB, dict(db, terrain=[dict(t, costs={"foot": 21}) if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"database.json#/{at}/costs/foot: exceeds 20", target=True)
         self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "costs": {"foot": 1}} if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"#/{at}/costs: needs a radiant terrain to change")
+        self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "fight": "cave"} if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"#/{at}/fight: needs a radiant terrain to change")
         db["terrain"][preset]["heal"] = 101
         self.write(DB, db)
         self.check()  # only the target has limits
@@ -483,7 +485,7 @@ class Format2Tests(Project):
         for n in range(20):
             db["terrain"].append(dict(db["terrain"][preset], id=f"own-{n}"))
         self.write(DB, db)
-        self.check("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own", target=True)
+        self.check("database.json#/terrain: exceeds 20 terrains with bonuses, costs or fights of their own", target=True)
 
     def test_value_limits(self):
         original = self.with_new_fields()
@@ -644,16 +646,19 @@ class Format2Tests(Project):
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
         chest = {"kind": "chest", "x": 0, "y": 0, "item": "lamp"}
         door = {"kind": "door", "x": 0, "y": 0}
+        wall = {"kind": "wall", "x": 0, "y": 0, "hp": 20}
         original = self.read(MAP)
         for places, problem in (
                 ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
-                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest door"),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest door wall"),
                 ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
                 ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
                 ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
                 ([door, visit], None), ([dict(door, turn=3)], None), ([dict(door, turn=4)], "#/places/0/turn: expected an integer in 0..3"),
                 ([dict(door, item="lamp")], "unknown field item"), ([dict(chest, turn=1)], "unknown field turn"),
                 ([dict(door, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the door"),
+                ([wall, visit], None), ([dict(wall, turn=2, hp=100)], None), ([dict(wall, hp=0)], "#/places/0/hp"), ([dict(wall, hp=101)], "#/places/0/hp: expected an integer in 1..100"),
+                ([dict(door, kind="wall")], "missing field hp"), ([dict(door, hp=9)], "unknown field hp"),
                 ([dict(visit, x=5)], "#/places/0/x: outside map width"),
                 ([visit, visit], "#/places/1: tile already used"),
                 ([dict(visit, x=4, y=1)], "#/places/0: tile already used by the objective"),
@@ -672,6 +677,26 @@ class Format2Tests(Project):
             self.write(MAP, dict(original, places=[visit, dict(visit, x=0)][:count]))
             self.check(None if count == 1 else "#/places: exceeds 96 flag positions", target=True)
 
+    def test_drops_prizes_and_personal_weapons(self):
+        original, database = self.read(MAP), self.read("database.json")
+        foe = lambda **more: dict(original, units=original["units"][:2] + [dict(original["units"][2], **more)] + original["units"][3:])
+        held = original["units"][2]["items"][0]
+        for chapter, problem in (
+                (foe(drop=held), None), (foe(drop="lamp"), "#/units/2/drop: unknown item of this unit lamp"),
+                (foe(items=[], drop=held), "#/units/2/drop"), (dict(original, units=[dict(original["units"][0], drop="lamp")] + original["units"][1:]), "unknown field drop"),
+                (dict(original, victory=dict(original["victory"], item="lamp")), None),
+                (dict(original, victory=dict(original["victory"], item="gold")), "#/victory/item: unknown item gold")):
+            with self.subTest(problem=problem):
+                self.write(MAP, chapter)
+                self.check(problem, target=True)
+        self.write(MAP, original)
+        for more, problem in (({"only": "nell"}, None), ({"only": "nobody"}, "#/items/0/only: unknown character nobody"),
+                              ({"effective": ["horse", "armor"]}, None), ({"effective": []}, "#/items/0/effective: expected at least one kind"),
+                              ({"effective": ["horse", "horse"]}, "#/items/0/effective/1: duplicate kind"), ({"effective": ["ship"]}, "#/items/0/effective/0: expected one of")):
+            with self.subTest(more=more):
+                self.write("database.json", dict(database, items=[dict(database["items"][0], **more)] + database["items"][1:]))
+                self.check(problem, target=True)
+
     def test_moments(self):
         original = self.read(MAP)
         line = {"on": "soon", "speaker": "nell", "text": "Now."}
@@ -686,7 +711,7 @@ class Format2Tests(Project):
                 ([battle], None), ([dict(battle, **{"with": "courier"})], None),
                 ([dict(turn, id="start")], "#/moments/0/id: duplicate ID start"), ([turn, area], "#/moments/1/id: duplicate ID soon"),
                 ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"),
-                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle"),
+                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle death"),
                 ([dict(turn, turn=0)], "#/moments/0/turn: expected an integer in 1.."), ([dict(turn, turn=99)], "#/moments/0/turn: expected an integer in 1..98"),
                 ([dict(turn, x=1)], "unknown field x"), ([without(turn, "turn")], "missing field turn"),
                 ([dict(area, x=0, y=0, width=columns, height=rows)], None), ([dict(area, x=columns)], "#/moments/0/x: outside map width"),
@@ -695,25 +720,131 @@ class Format2Tests(Project):
                 ([dict(talk, unit="sentry")], "unknown player unit sentry"), ([dict(talk, **{"with": "courier"})], "a unit cannot talk to itself"),
                 ([dict(talk, **{"with": "nobody"})], "unknown unit with a character nobody"), ([without(talk, "with")], "missing field with"),
                 ([dict(battle, unit="guide")], "unknown enemy unit guide"), ([dict(battle, **{"with": "sentry"})], "unknown player unit sentry"),
-                ([], "#/events/1/on: expected one of start victory defeat")):
+                ([dict(battle, on="death")], None), ([dict(battle, on="death", unit="courier")], None),
+                ([dict(battle, on="death", unit="nobody")], "unknown unit with a character nobody"),
+                ([dict(battle, on="death", **{"with": "courier"})], "unknown field with"), ([without(dict(battle, on="death"), "unit")], "missing field unit"),
+                ([dict(turn, id="outro")], "#/moments/0/id: duplicate ID outro"),
+                ([], "#/events/1/on: expected one of start victory defeat intro outro")):
             with self.subTest(moments=moments):
                 self.write(MAP, dict(original, moments=moments, events=[original["events"][0], line]))
                 self.check(problem, target=True)
         # Two units of one character: the game cannot tell them apart.
         twin = dict(original["units"][2], id="twin", x=0, y=0)
-        for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
+        for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(battle, on="death"), "watch is placed twice in this chapter, a death"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
             self.write(MAP, dict(original, units=original["units"] + [twin], moments=[moment], events=[line]))
             self.check(problem, target=True)
-        for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of left right")):
+        for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of far-left mid-left left center right mid-right far-right"),
+                              ("center", "#/events/0/side: without a background, expected one of left right")):
             self.write(MAP, dict(original, events=[dict(original["events"][0], side=side)]))
             self.check(problem, target=True)
         m = self.read(MANIFEST)
         m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
         self.write(MANIFEST, m)
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
-        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False)): # a turn takes no position
+        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False), (dict(battle, on="death"), [visit], True)): # neither a turn nor a death takes a position
             self.write(MAP, dict(original, moments=[moment], events=[line], **({"places": places} if places else {})))
             self.check(None if fits else "#/moments: exceeds 96 flag positions", target=True)
+
+    def test_scenes(self):
+        """Lines in front of a picture, before the map, after it or on it."""
+        original = self.read(MAP)
+        picture = self.root / "art" / "views" / "hall.png"
+        picture.parent.mkdir(parents=True)
+        picture.write_bytes(b"\x89PNG")
+        hall = {"on": "intro", "background": "views/hall.png"}
+        nell = {"on": "intro", "speaker": "nell", "text": "Hello."}
+        ivo = {"on": "intro", "speaker": "ivo", "text": "Good day."}
+        gone = {"on": "intro", "speaker": "nell", "leave": True}
+        flag = self.read(MANIFEST)["flags"][0]
+        without = lambda line, field: {k: v for k, v in line.items() if k != field}
+        crowd = [dict(who, side=side) for side in ("far-left", "left", "center", "right", "far-right") for who in (nell,)]
+        for lines, problem in (
+                ([hall, nell], None), ([dict(hall, on="outro"), dict(nell, on="outro")], None), ([dict(hall, on="start"), dict(nell, on="start", side="center")], None),
+                ([dict(nell, background="s/f94")], None), ([hall, without(nell, "speaker")], None), ([dict(hall, music="BGM_EVT_NORMAL1"), nell], None),
+                ([hall, dict(without(nell, "text"), side="left"), ivo], None), ([hall, dict(nell, side="mid-left", mood="smile", eyes="closed"), gone, nell], None),
+                ([hall, hall, nell], None), (crowd and [hall] + crowd, None), ([dict(hall, **{"if": flag}), dict(nell, **{"if": flag})], None),
+                ([nell], "#/events/0: the intro has no battle map: its first line needs a background, an illustration or a map"),
+                ([dict(nell, on="outro"), dict(hall, on="outro")], "#/events/0: the outro has no battle map"),
+                ([dict(hall, background="views/none.png"), nell], "#/events/0/background"), ([dict(hall, background="s/hall"), nell], "#/events/0/background"),
+                ([dict(hall, background="../hall.png"), nell], "#/events/0/background"),
+                ([dict(hall, music="hall.wav"), nell], "#/events/0/music"), ([hall, dict(nell, music="BGM_EVT_NORMAL1")], "#/events/1/music: needs a background"),
+                ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background, an illustration or a map, in the intro or the outro"),
+                ([hall, dict(nell, **{"if": flag})], "#/events/1: the lines of a scene have the same if as its first line"),
+                ([hall, gone], "#/events/1/leave: nell is not in the scene"), ([hall, dict(nell, side="left"), dict(gone, text="Bye.")], "#/events/2/leave: goes without text and side"),
+                ([hall, dict(nell, side="left"), dict(ivo, side="left"), gone], "#/events/3/leave: nell is not in the scene"),
+                ([hall, dict(nell, side="left"), dict(gone, leave=False)], "#/events/2/leave: expected true"),
+                ([hall, {"on": "intro", "speaker": "nell"}], "#/events/1: missing field text"), ([hall, dict(without(nell, "speaker"), side="left")], "#/events/1: missing field speaker"),
+                ([hall, dict(nell, eyes="closed")], "#/events/1: mood and eyes need somebody in the scene"), ([hall, dict(nell, side="left", eyes="shut")], "#/events/1/eyes: expected one of closed half"),
+                ([hall, dict(nell, side="left", mood="angry")], "#/events/1/mood: expected one of smile"),
+                ([dict(gone, on="start")], "#/events/0: missing field text"), ([dict(nell, on="start", eyes="half")], "#/events/0: mood and eyes need a side"),
+                ([dict(nell, on="start", side="left", eyes="half")], None), ([dict(nell, on="start", voice="x")], "unknown field voice")):
+            with self.subTest(lines=lines):
+                self.write(MAP, dict(original, events=lines))
+                self.check(problem, target=True)
+        # In front of black, or over a picture for the whole screen.
+        black, whole = {"on": "intro", "background": "black"}, {"on": "intro", "illustration": "views/hall.png"}
+        for lines, problem in (
+                ([black, nell], None), ([dict(black, text="Far away."), dict(nell, side="left", mood="smile"), gone], None), ([dict(black, music="BGM_EVT_NORMAL1")], None),
+                ([dict(black, on="start"), dict(nell, on="start")], None), ([whole, nell, without(nell, "speaker")], None), ([dict(nell, illustration="s/f94", music="BGM_EVT_NORMAL1")], None),
+                ([dict(whole, on="victory"), dict(nell, on="victory")], None), ([hall, dict(nell, side="left"), whole, nell, black, dict(nell, side="right")], None),
+                ([dict(whole, illustration="black"), nell], None), ([dict(whole, background="black")], "#/events/0/illustration: a line has an illustration, a map or a background, not two of them"),
+                ([dict(whole, map="tellius")], "#/events/0/illustration: a line has an illustration"),
+                ([whole, dict(nell, side="left")], "#/events/1/side: nobody stands in front of an illustration"), ([whole, dict(nell, mood="smile")], "#/events/1/mood: nobody stands"),
+                ([whole, dict(nell, eyes="half")], "#/events/1/eyes: nobody stands"), ([whole, gone], "#/events/1/leave: nobody stands"),
+                ([whole, dict(nell, view={"x": 1, "y": 1, "height": 9})], "#/events/1/view: needs a map before it"),
+                ([dict(whole, illustration="views/none.png")], "#/events/0/illustration"), ([dict(whole, illustration="white")], "#/events/0/illustration: expected a portable relative path to a .png file, s/NAME of the disc or black"),
+                ([dict(whole, map="black", illustration="s/f94")], "#/events/0/map")):
+            with self.subTest(lines=lines):
+                self.write(MAP, dict(original, events=lines))
+                self.check(problem, target=True)
+        # On a world map, own or the disc's.
+        sea, there = {"on": "intro", "map": "views/hall.png"}, {"x": 10, "y": 20}
+        view, mark, route = dict(there, height=100), dict(there, color="yellow"), {"points": [there, there], "color": "blue"}
+        does = lambda **fields: dict({"on": "intro"}, **fields)
+        for lines, problem in (
+                ([sea, nell], None), ([dict(nell, map="tellius", music="BGM_EVT_NORMAL1", view=view, marks=[mark], route=route)], None), ([dict(sea, on="outro")], None),
+                ([sea, does(view=view), does(marks=[]), does(route=route), dict(nell, side="left"), gone], None), ([hall, nell, sea, nell, hall], None),
+                ([sea] + [does(route=route)] * 8, None), ([sea] + [does(route=route)] * 9, "#/events/9/route: more than 8 routes on one map"),
+                ([sea] + [does(route=route)] * 8 + [sea, does(route=route)], None), ([dict(sea, marks=[mark] * 20)], None), ([dict(sea, marks=[mark] * 21)], "#/events/0/marks: more than 20 marks"),
+                ([dict(sea, background="s/f94")], "#/events/0/map: a line has a map or a background, not both"),
+                ([dict(sea, on="start"), dict(nell, on="start")], "#/events/0/map: the world map shows in the intro and the outro only"),
+                ([hall, does(view=view)], "#/events/1/view: needs a map before it"), ([hall, dict(nell, marks=[])], "#/events/1/marks: needs a map before it"),
+                ([hall, sea, hall, does(route=route)], "#/events/3/route: needs a map before it"), ([sea, dict(nell, side="left", mood="smile")], "#/events/1/mood: faces do not move on the world map"),
+                ([dict(sea, map="crimea")], "#/events/0/map: expected a portable relative path"), ([dict(sea, map="views/none.png")], "#/events/0/map"), ([dict(sea, map="../hall.png")], "#/events/0/map"),
+                ([dict(sea, view=there)], "#/events/0/view: missing field height"), ([dict(sea, view=dict(view, height=0))], "#/events/0/view/height"),
+                ([dict(sea, marks=[dict(mark, color="pink")])], "#/events/0/marks/0/color: expected one of red green blue yellow"),
+                ([dict(sea, route=dict(route, color="yellow"))], "#/events/0/route/color: expected one of red green blue"),
+                ([dict(sea, route=dict(route, points=[there]))], "#/events/0/route/points: expected 2 to 16 points"), ([dict(sea, route=dict(route, points=[there] * 17))], "#/events/0/route/points: expected 2 to 16 points")):
+            with self.subTest(lines=lines):
+                self.write(MAP, dict(original, events=lines))
+                self.check(problem, target=True)
+        for name in ("a.png", "b.png"):
+            (picture.parent / name).write_bytes(b"\x89PNG")
+        for names, problem in ((("hall", "a", "hall"), None), (("hall", "a", "b"), "#/chapters: exceeds 2 world maps of its own")):
+            self.write(MAP, dict(original, events=[dict(sea, map="views/%s.png" % n) for n in names] + [dict(sea, map="tellius")]))
+            self.check(problem, target=True)
+        # Five portraits stand at once.
+        db = self.read(DB)
+        names = ["p%d" % i for i in range(6)]
+        db["characters"] += [dict(db["characters"][1], id=n) for n in names]
+        self.write(DB, db)
+        places = ("far-left", "mid-left", "left", "center", "right", "mid-right")
+        for count, problem in ((5, None), (6, "#/events/6/side: more than 5 portraits in the scene")):
+            self.write(MAP, dict(original, events=[hall] + [dict(nell, speaker=n, side=side) for n, side in zip(names[:count], places)]))
+            self.check(problem, target=True)
+        # The mouth and the eyes of a portrait.
+        for name in ("nell.png", "mouth.png"):
+            (self.root / "art" / name).write_bytes(b"\x89PNG")
+        frames = {"picture": "mouth.png", "x": 8, "y": 40}
+        self.write(MAP, original)
+        for fields, problem in (({"portrait": "nell.png", "mouth": frames, "eyes": frames}, None), ({"portrait": "nell.png", "eyes": frames}, None),
+                                ({"mouth": frames}, "#/characters/0/mouth: needs a portrait"),
+                                ({"portrait": "nell.png", "mouth": without(frames, "x")}, "#/characters/0/mouth: missing field x"),
+                                ({"portrait": "nell.png", "mouth": dict(frames, x=-1)}, "#/characters/0/mouth/x"),
+                                ({"portrait": "nell.png", "eyes": dict(frames, picture="none.png")}, "#/characters/0/eyes/picture")):
+            with self.subTest(fields=fields):
+                self.write(DB, dict(db, characters=[dict(db["characters"][0], **fields)] + db["characters"][1:]))
+                self.check(problem, target=True)
 
     def test_dead_units(self):
         """A chapter cannot depend on somebody who may have died in an earlier one."""
@@ -763,6 +894,62 @@ class Format2Tests(Project):
                     self.check(problem, target=True)
             else:
                 self.check(target=True)
+
+    def test_walks(self):
+        """Lines in which units walk on the map."""
+        original = self.read(MAP)
+        flag = self.read(MANIFEST)["flags"][0]
+        db = self.read(DB)
+        db["characters"].append(dict(next(c for c in db["characters"] if c["id"] == "watch"), id="late"))
+        self.write(DB, db)
+        go = lambda unit, x, y, **more: dict({"unit": unit, "x": x, "y": y}, **more)
+        line = lambda *walks, on="start", **more: dict({"on": on, "walk": list(walks)}, **more)
+        turn = {"id": "dusk", "on": "turn", "turn": 2}
+        duel = {"id": "duel", "on": "battle", "unit": "sentry"}
+        late = dict(original["units"][2], id="late", character="late", x=4, y=2, turn=3)
+        hall = {"on": "start", "background": "s/f94"}
+        cases = [
+            ([line(go("courier", 1, 1))], {}, None), ([line(go("courier", 1, 1), go("sentry", 4, 0))], {}, None),
+            ([line(go("guide", 4, 2, leave=True))], {}, None), ([line(go("sentry", 4, 0), **{"if": flag})], {}, None),
+            ([line(go("guide", 1, 2)), line(go("courier", 0, 2))], {}, None), # one makes room, then in one line
+            ([line(go("guide", 1, 2), go("courier", 0, 2))], {}, None),
+            ([line(go("sentry", 3, 1), on="victory"), line(go("sentry", 3, 1), on="defeat")], {}, None),
+            ([line(go("sentry", 3, 1), on="dusk")], {"moments": [turn]}, None), ([line(go("guide", 3, 1), on="duel")], {"moments": [duel]}, None),
+            ([line(go("guide", 1, 2)), hall, {"on": "start", "speaker": "nell", "text": "There."}], {}, None),
+            ([line()], {}, "#/events/0/walk: expected at least one unit"),
+            ([line(go("nobody", 1, 1))], {}, "#/events/0/walk/0/unit: unknown unit"),
+            ([line(go("nell", 1, 1))], {}, "#/events/0/walk/0/unit: unknown unit"),
+            ([line(go("courier", 5, 1))], {}, "#/events/0/walk/0/x: outside map width"), ([line(go("courier", 1, 3))], {}, "#/events/0/walk/0/y: outside map height"),
+            ([line({"unit": "courier", "x": 1})], {}, "#/events/0/walk/0: missing field y"), ([line(go("courier", 1, 1, run=True))], {}, "unknown field run"),
+            ([line(go("guide", 1, 1, leave=False))], {}, "#/events/0/walk/0/leave: expected true"),
+            ([line(go("courier", 1, 1), speaker="nell")], {}, "unknown field speaker"), ([line(go("courier", 1, 1), text="Go.")], {}, "unknown field text"),
+            ([line(go("courier", 1, 1), on="intro")], {}, "#/events/0/walk: the intro has no map to walk on"),
+            ([line(go("courier", 1, 1), on="outro")], {}, "#/events/0/walk: the outro has no map to walk on"),
+            ([hall, line(go("courier", 1, 1))], {}, "#/events/1/walk: nobody walks behind a background: put the walk before the scene"),
+            ([line(go("courier", 0, 2))], {}, "guide stands on this tile"), ([line(go("courier", 0, 2), go("guide", 1, 2))], {}, "guide stands on this tile"),
+            ([line(go("courier", 0, 1))], {}, "courier stands on this tile already"),
+            ([line(go("courier", 1, 1), go("courier", 2, 1))], {}, "#/events/0/walk/1/unit: courier walks twice in this line"),
+            ([line(go("courier", 1, 1), go("guide", 1, 1))], {}, "#/events/0/walk/1: two units of this line walk to the same tile"),
+            ([line(go("guide", 4, 2, leave=True)), line(go("guide", 1, 1))], {}, "#/events/1/walk/0/unit: guide has left before"),
+            ([line(go("courier", 1, 1, leave=True))], {}, "#/events/0/walk/0/leave: courier is a unit of the victory or the defeat"),
+            ([line(go("courier", 1, 1), on="defeat")], {}, "courier is lost in the defeat"),
+            ([line(go("sentry", 3, 1), on="duel")], {"moments": [duel]}, "sentry is about to fight in duel"),
+            ([line(go("sentry", 3, 1), on="duel")], {"moments": [dict(duel, on="death")]}, "sentry falls in duel"),
+            ([line(go("late", 3, 2))], {"units": original["units"][::2] + [late]}, "late arrives at turn 3, after this line"),
+            ([line(go("late", 3, 2), on="dusk")], {"units": original["units"][::2] + [late], "moments": [turn]}, "late arrives at turn 3, after this line"),
+            ([line(go("late", 3, 2), on="dusk")], {"units": original["units"][::2] + [late], "moments": [dict(turn, turn=3)]}, None),
+            ([line(go("late", 1, 1))], {"units": original["units"] + [dict(late, character="watch", turn=2)]}, "watch is placed twice in this chapter, a walk needs a character of its own"),
+            ([line(go("sentry", 2, 1))], {"places": [{"kind": "door", "x": 2, "y": 1}]}, "a door closes this tile")]
+        for lines, more, problem in cases:
+            with self.subTest(lines=lines, more=more):
+                self.write(MAP, {**original, "events": lines, **more})
+                self.check(problem, target=True)
+        # Nobody knows who takes a free place.
+        last = self.read(self.LAST)
+        place = next(u["id"] for u in last["units"] if u.get("deploy") == "free")
+        self.write(MAP, original)
+        self.write(self.LAST, dict(last, events=[line(go(place, 0, 0))]))
+        self.check(place + " is a free place: nobody knows who stands there", target=True)
 
     def test_schemas(self):
         """The editing hints accept both examples and refuse what the checker refuses."""
@@ -817,6 +1004,12 @@ class Format2Tests(Project):
                     # A format 2 database is also a format 1 one: campaign.json says which it is.
                     if not (root == EXAMPLE2 and name == DB):
                         self.assertFalse(match(root, other, name))
+        told = self.read(MAP)
+        for walk, fine in (([{"unit": "guide", "x": 1, "y": 1}], True), ([{"unit": "guide", "x": 1, "y": 1, "leave": True}], True), ([], False),
+                           ([{"unit": "guide", "x": 1}], False), ([{"unit": "guide", "x": 1, "y": 1, "leave": False}], False)):
+            self.write(MAP, dict(told, events=[{"on": "start", "walk": walk}]))
+            self.assertEqual(match(self.root, folder / "v2", MAP), fine)
+        self.write(MAP, told)
         self.write(DB, self.with_new_fields())
         self.assertTrue(match(self.root, folder / "v2", DB))
         for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "ranks", {"sword": "F"}),
@@ -864,7 +1057,9 @@ class Format2Tests(Project):
             self.assertTrue(match(self.root, folder / "v2", MAP))
         obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
                          {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"},
-                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}]
+                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}, {"kind": "wall", "x": 2, "y": 1, "hp": 20}]
+        obj["units"][2]["drop"] = obj["units"][2]["items"][0]
+        obj["victory"]["item"] = "lamp"
         self.write(MAP, obj)
         self.check(target=True)
         self.assertTrue(match(self.root, folder / "v2", MAP))
@@ -893,7 +1088,7 @@ class Format2Tests(Project):
                           dict(fine, defeat=dict(fine["defeat"], turns=0)), dict(fine, defeat=dict(fine["defeat"], others=["a", "b", "c", "d"]))):
                 self.write(MAP, wrong)
                 self.assertFalse(match(self.root, folder / "v2", MAP))
-        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest")):
+        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest"), (3, "wall"), (4, "door")):
             wrong = json.loads(json.dumps(obj))
             wrong["places"][i]["kind"] = kind
             self.write(MAP, wrong)

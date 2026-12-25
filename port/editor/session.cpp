@@ -118,8 +118,8 @@ bool reloadable(const Project& was, const Project& next, const rd::Plan& next_la
         }
     // The game reads the bonuses, costs and names of a project's own terrains once, when it starts.
     auto bonuses = [](const Project& p) {
-        std::vector<std::tuple<string, string, string, std::map<string, int>, std::map<string, int>>> found;
-        for (auto& t : p.terrain) if (t.changed()) found.emplace_back(t.id, t.name, t.radiant, t.own, t.costs);
+        std::vector<std::tuple<string, string, string, std::map<string, int>, std::map<string, int>, string>> found;
+        for (auto& t : p.terrain) if (t.changed()) found.emplace_back(t.id, t.name, t.radiant, t.own, t.costs, t.fight);
         return found;
     };
     if (bonuses(rest) != bonuses(kept)) return false;

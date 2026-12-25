@@ -82,7 +82,7 @@ void icon(Icon kind, ImVec2 center, Color color, float size) {
     }
 }
 
-Icon place_icon(const string& kind) { return kind == "chest" ? Icon::Box : kind == "door" ? Icon::Door : Icon::Bubble; }
+Icon place_icon(const string& kind) { return kind == "chest" ? Icon::Box : kind == "door" || kind == "wall" ? Icon::Door : Icon::Bubble; }
 
 Color side_color(const string& side) {
     if (side == "player") return blue;

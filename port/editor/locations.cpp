@@ -17,6 +17,9 @@ std::vector<Link> references(const Project& p, Table table, const string& id) {
     if (table == Table::Characters)
         for (size_t i = 0; i < p.army.size(); ++i)
             if (p.army[i] == id) links.push_back({"The army","campaign.json#/army/"+to_string(i)});
+    if (table == Table::Characters)
+        for (size_t i = 0; i < p.items.size(); ++i)
+            if (p.items[i].only == id) links.push_back({p.items[i].name,"database.json#/items/"+to_string(i)});
     for (auto& c : p.chapters) {
         auto path = "chapters/"+c.id+".json#/";
         auto label = c.name+"  ·  ";
@@ -46,6 +49,7 @@ std::vector<Link> references(const Project& p, Table table, const string& id) {
         for (size_t i = 0; i < c.places.size(); ++i)
             if (table == Table::Items ? c.places[i].item == id : table == Table::Characters && c.places[i].speaker == id)
                 links.push_back({label+kind_name(c.places[i])+" "+to_string(i+1),path+"places/"+to_string(i)});
+        if (table == Table::Items && c.prize == id) links.push_back({label+"Victory",path+"victory"});
     }
     return links;
 }

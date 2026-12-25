@@ -177,7 +177,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x35 | 1 | u8 | attribute count `a` | | verified |
 | 0x36 | 1 | u8 | effectiveness count `e` | | verified |
 | 0x37 | 1 | u8 | flags: bit0 stat bonus present, bit1 growth bonus present | | verified |
-| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...) | | verified |
+| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...). `eqA` to `eqI` make a weapon personal: only a person with the skill `SID_EQ_A` to `SID_EQ_I` can use it (played with copies, `script_checks/walls`) | | verified |
 | +0 | 4·e | ptr[] | SFXC_* effective-against classes | flags at +0x0c | verified |
 | +0 | 10 | s8 | (if flag bit0) bonus to HP Str Mag Skl Spd Lck Def Res Mov Con | +0x22..0x2b | verified |
 | +0 | 8 | s8 | (if flag bit1) growth bonus (unused in this file) | +0x2d..0x34 | code |
@@ -242,16 +242,27 @@ game puts a unit of such a tile on the nearest one that is free (`fn_8010B7F8`, 
 ones, all variants whose first record is used in their place (a search of the 386 files of `zmap`, `Scripts` and the root, Rev 0, 2026-12-22):
 平地５ to 平地７ (5 to 7), 湿地２ to 湿地５ (9 to 12), 雪原３ to 雪原５ (18 to 20), 石畳３ to 石畳５ (23 to 25), 洞窟３ (28), 海岸 and 海岸２ (48, 49),
 荒地１ to 荒地３ (52 to 54), 浅瀬２ (56) and more. The builder of campaigns gives them to terrains with bonuses of their own, in this order
-(`own_terrains`, `port/editor/radiant.hpp`): the name stays, the parameter block is a new copy, the message is new,
-and `BattleTerrIndex` gets the ground of the preset for each map.
+(`own_terrains`, `port/editor/radiant.hpp`): the name stays, the parameter block is a new copy and the message is new.
 
 ## BattleTerrIndex / BattleTerrName
 
 BattleTerrIndex is a u16 terrain count (199), a u16 map count (44), then per map:
 a ptr map name (`bmap00`, ...) followed by 199 × u16 indices into BattleTerrName,
 where 0xffff means none. The record is padded to 404 bytes. BattleTerrName is an
-array of ptrs to background names (`bg0101街`, ...). Guessed but consistent: the
-records end exactly at BattleTerrName.
+array of ptrs to background names (`bg0101街`, ...). The records end exactly at BattleTerrName.
+
+Read in the code (2026-12-25) and seen in the running game with tables of our own (macOS ARM64, Rev 0, `tools/port/script_checks/fights`):
+
+- `fn_8002CEB0` prepares a fight. It takes the terrain of the attacked unit (of the attacker when there is only one unit) and the name of the map, and
+  `fn_8011D3A4` looks both up here. When a shot passes over a terrain with flag 0x20, that terrain counts instead.
+- No index (0xffff): the game takes the first one of the row, of terrain 0. All maps of the disc give one there. A map without a row gets a fixed default name.
+- A name is a record of `FE10BMapData` in `FE10Battle.cms` (119 records of 16 bytes after a u16 count: ptr name, then up to five u16 indices into
+  `FE10BMapModel`, 0xffff for none). `FE10BMapModel` has 146 records of 24 bytes: ptr folder of `zbg/`, then more. The second and third model are the
+  views used when both fly, among others (guessed).
+- 13 names there have no place in this table. Some are tests or for events; others say "for general use" (汎用): `bg汎用01草原1` to `3` (grassland, `bg0001grd`), `bg汎用02森林` (wood, `bg0002wod`),
+  `bg汎用03岩山` (rocky mountain, `bg0003clf`), `bg汎用04雪山` (snowy mountain), `bg汎用05崖淵` (edge of a cliff, `bg0005clf`). They work when a table names them.
+- The game finds both tables by their labels, so a file can move them. The builder of campaigns writes new ones at the end, with one row for each chapter
+  (`add_fights`, `port/editor/records.cpp`).
 
 ## ChapterData (0x24278): 60 records × 0xb4 (fixed)
 

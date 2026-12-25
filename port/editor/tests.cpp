@@ -331,10 +331,43 @@ int check_terrain_bonuses() {
     rd::Plan played, still;
     CHECK(rd::plan(p, 0, played, false).empty() && rd::stage(p, 0, out, from, false).empty() && rd::plan(out, 0, still, true).empty());
     CHECK(played.terrain[0].rules() == rd::own_terrains[1] && played.terrain[0].name == still.terrain[0].rules() && played.terrain[1].own.empty());
+    { // so does a fight somewhere else, and every fight has its scene
+        auto q = p;
+        CHECK(string(rd::fight_scene(q.terrain[1])) != rd::fight_scene(q.terrain[0]) || q.terrain[1].radiant == q.terrain[0].radiant);
+        q.terrain[1].fight = "cave";
+        CHECK(string(rd::own_terrain(q, 1)) == rd::own_terrains[1] && string(rd::own_terrain(q, 2)) == rd::own_terrains[2]);
+        CHECK(string(rd::fight_scene(q.terrain[1])) == std::end(rd::fights)[-1].scene && !rd::fight_scene({}));
+        for (size_t i = 0; i < std::size(rd::fights); ++i) CHECK(string(rd::fights[i].key) == terrain_fights[i]);
+        for (auto& g : rd::grounds) {
+            Terrain t;
+            t.fight = g.fight;
+            CHECK(rd::fight_scene(t));
+        }
+    }
     p.classes[0].own.ranks = {{"sword", "A"}, {"lance", "A"}};
     p.classes[0].looks = {{"lance", "JID_LANCEKNIGHT"}};
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.classes[0].looks == p.classes[0].looks);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.classes[0].looks.empty() && out.classes[0].own.ranks.empty());
+    { // nothing that format 1 does not know stays in the scene, or the game refuses to show it
+        auto q = p;
+        q.items.push_back({{"axe", "Axe"}, 5, {}, "IID_IRONAXE"});
+        q.items[1].icon = "i.png", q.items[1].effective = {"armor"}, q.items[1].only = "foe";
+        auto who = q.characters[0];
+        who.id = "foe", who.portrait = "a.png", who.mouth = {"m.png", {1, 2}}, who.eyes = {"e.png", {3, 4}}, who.own.level = 3;
+        q.characters.push_back(who);
+        auto& c = q.chapters[0];
+        auto foe = c.units[0];
+        foe.id = foe.character = "foe", foe.side = "enemy", foe.deploy.clear(), foe.items = {"axe"}, foe.drop = "axe";
+        foe.position = {c.units[0].position.x ? 0 : 1, c.units[0].position.y};
+        c.units.push_back(foe);
+        c.prize = "axe";
+        c.places.push_back({"wall", {2, 2}, {}, {}, {}, 1, 20});
+        c.moments.push_back({"end", "death"}), c.moments.back().unit = "foe";
+        c.events.push_back({"end", "foe", "No..."});
+        CHECK(rd::stage(q, 0, out, from, false).empty() && out.characters.size() == 2 && validate(out, ".").empty());
+        CHECK(out.characters[1].mouth.picture.empty() && out.characters[1].eyes.picture.empty() && out.characters[1].hp == who.hp);
+        CHECK(rd::stage(q, 0, out, from, true).empty() && out.characters[1].mouth.picture == "m.png" && out.chapters[0].moments.size() == 1);
+    }
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());
     // Costs also need a record. They open a closed preset, or close another one.
@@ -491,6 +524,25 @@ static int check_army(const fs::path& copy) {
     CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::door);
     CHECK(rd::lay(p, p.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::door && plan.props.back().turn == 1);
     CHECK(plan.terrain[1].rules() == rd::door.terrain && plan.terrain[1].name != rd::door.terrain);
+    // So does a cracked wall.
+    p.chapters[0].places[0] = {"wall", {1, 0}, {}, {}, {}, 1, 20};
+    CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty() && barred(p.chapters[0], {1, 0}));
+    CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].props.back().model == rd::cracked.key);
+    CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::cracked);
+    CHECK(rd::lay(p, p.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::cracked && plan.terrain[1].rules() == rd::cracked.terrain);
+    // The item of a victory and the character of a personal weapon follow their records, also to a chapter tried alone.
+    p.chapters[0].places.clear();
+    p.chapters[0].prize = "salve";
+    p.items[size_t(find_id(p.items, "salve"))].only = "guard";
+    CHECK(references(p, Table::Items, "salve").back().label.find("Victory") != string::npos && references(p, Table::Characters, "guard").front().path.find("/items/") != string::npos);
+    CHECK(rd::stage(p, 0, shown, from, true).empty() && find_id(shown.items, "salve") >= 0 && find_id(shown.characters, "guard") >= 0);
+    rename_refs(p, Table::Items, "salve", "balm");
+    rename_refs(p, Table::Characters, "guard", "keeper");
+    CHECK(p.chapters[0].prize == "balm" && p.items[size_t(find_id(p.items, "salve"))].only == "keeper");
+    rename_refs(p, Table::Characters, "keeper", "guard");
+    p.items[size_t(find_id(p.items, "salve"))].only.clear();
+    p.chapters[0].prize.clear();
+    p.chapters[0].places.emplace_back();
     p.chapters[0].places[0] = {"visit", {1, 0}, "guard", "Go.", "salve"};
     p.terrain[0].radiant = "deep"; // the bank
     p.chapters[0].units[2].position = {3, 1};
@@ -507,7 +559,7 @@ static int check_army(const fs::path& copy) {
     add_moment(crossing, int(talks));
     CHECK(crossing.moments.size() == 1 && crossing.moments[0].id == crossing.events[talks].trigger && moment_name(crossing.moments[0]) == "Turn 2");
     CHECK(moment_of(crossing, crossing.moments[0].id) == 0 && moment_of(crossing, "start") == -1 && validate(p, copy).empty());
-    for (auto* kind : {"area", "talk", "battle", "turn", "talk"}) {
+    for (auto* kind : {"area", "talk", "battle", "death", "turn", "talk"}) {
         CHECK(set_moment(crossing, 0, kind, {4, 1}).empty() && crossing.moments[0].kind == kind && validate(p, copy).empty());
         CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].moments.empty());
         CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1 && shown.chapters[0].events.back().side == "left");
@@ -520,6 +572,32 @@ static int check_army(const fs::path& copy) {
     crossing.events.pop_back();
     drop_silent_moments(crossing);
     CHECK(crossing.moments.empty());
+
+    // Units that walk in a line: the first who can, to the tile asked for or the nearest free one.
+    p = doc.project;
+    {
+        auto& c = p.chapters[0];
+        const int at = int(c.events.size());
+        c.events.push_back({"start", "", ""});
+        CHECK(add_walk(c, at, {1, 1}).empty() && add_walk(c, at, {1, 1}).empty() && add_walk(c, at, c.units[0].position).empty());
+        auto& walks = c.events.back().walks;
+        CHECK(walks.size() == 3 && walks[0].unit == "courier" && same(walks[0].to, {1, 1}) && walks[1].unit == "guide" && walks[2].unit == "sentry");
+        CHECK(!same(walks[1].to, {1, 1}) && !same(walks[2].to, c.units[0].position) && validate(p, copy).empty());
+        CHECK(!add_walk(c, at, {2, 2}).empty() && walks.size() == 3);
+        walks.resize(1);
+        walks.push_back({"guide", {int(c.map.front().size())-1, 2}, true});
+        CHECK(walk_text(c.events.back()) == "courier to 1,1, guide leaves by 4,2" && validate(p, copy).empty());
+        CHECK(!can_resize(c, 4, 3) && can_resize(c, 5, 3));
+        // F5 of a chapter whose units are all there keeps the line, and the still scene has no dialogue to play.
+        CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].events.back().walks.size() == 2);
+        add_moment(c, at);
+        CHECK(set_moment(c, 0, "battle", {0, 0}).empty() && c.moments[0].unit == "sentry");
+        walks.clear();
+        CHECK(add_walk(c, at, {1, 1}).empty() && add_walk(c, at, {2, 2}).empty() && !add_walk(c, at, {3, 2}).empty()); // the sentry is about to fight
+        c.units[1].character = "nell"; // a twin
+        walks.clear();
+        CHECK(!add_walk(c, at, {1, 1}).empty() && walks.empty());
+    }
 
     // An enemy becomes a player: its character enters the army, and joins or is forced as the story asks.
     p = doc.project;

@@ -139,7 +139,7 @@ The file name supplies the chapter ID. A chapter contains six required fields, a
 | `units` | Initial placements, each with a chapter-local `id`, a `character` ID, `side` (`player`, `enemy`, `ally` or `other`), zero-based `x` and `y`, and an ordered `items` array of item IDs. Repeats create separate items. Require one or more players and one unit at most per tile. |
 | `victory` | `{"kind":"reach","unit":"courier","x":4,"y":1}` names a player placement and an in-bounds tile. `{"kind":"rout"}` means clear all enemies and requires an initial enemy. |
 | `defeat` | `{"kind":"unit_lost","unit":"courier"}` names a player placement. |
-| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`; in format 2 also a [moment](#moments)), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
+| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`; in format 2 also a [moment](#moments), and `intro` or `outro` for a [scene](#scenes)), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
 
 The intended event order is start lines after placement, then the matching outcome lines
 before leaving the chapter. If both outcomes apply at the same check, defeat takes priority.
@@ -196,6 +196,7 @@ stays as in the record of the disc.
 | character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | character | `ranks` | Weapon type to rank. |
 | character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
+| character | `mouth`, `eyes` | Pictures with the frames that move over the `portrait`, and where they stand. See [Pictures](#pictures). |
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
 | class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
@@ -203,10 +204,17 @@ stays as in the record of the disc.
 | item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
 | item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
 | item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
+| item | `only` | The one character who can use this weapon. It replaces the owner of a personal weapon of the disc. See below. |
+| item | `effective` | Kinds of units it is effective against, in place of those of the copy: `armor`, `horse`, `flier`, `beast`, `dragon`. Only when `base` is a weapon or a staff. |
 
 Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
 Ranks are `E`, `D`, `C`, `B`, `A`, `S` and `SS`. The game gives the class's starting rank first. A rank of the character then
 replaces it, never above the highest of the class. A unit placed with a weapon above its rank gets the rank of that weapon.
+
+`only` uses the letters of the disc's personal weapons: the attribute `eqA` of an item goes with the hidden skill `SID_EQ_A` of a person. The game has nine, `A` to `I`. A project can have up to nine
+such characters, fewer when it copies a person or an item of the disc that already has a letter: that one keeps it. Several weapons of one character share a letter. Anybody may carry the weapon; only its owner can
+attack with it. The rank is still needed. Seen in the running game (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walls/check.sh`). An effective weapon counts its might and the bonus of the triangle three times, as on the disc; the
+[rules of the GBA games](../port/GBA_RULES.md) make it two.
 
 ```json
 {"id": "runner", "name": "Runner", "move": 6, "base": "JID_BLADE",
@@ -249,12 +257,14 @@ A terrain with a `radiant` preset can change its bonuses and its costs. All fiel
 |---|---|
 | `avoid`, `def`, `res` | Added to a unit that stands on the tile, in a fight and in its forecast. |
 | `heal` | Percent of its highest HP that a unit there gets back at the start of its side's turn. |
+| `fight` | The 3D scene of a fight against a unit that stands on the tile: `plain`, `forest`, `mountain`, `cliff`, `river`, `bridge`, `marsh`, `desert`, `snow`, `village`, `town`, `rampart`, `hall` or `cave`. |
 | `costs` | What a unit pays to enter the tile, by the kind of its class: `foot`, `armor`, `mage`, `rider`, `flier`, `thief`, `brigand`. 0: it cannot enter. |
 
 ```json
 {"id": "forest", "name": "Forest", "radiant": "bushes", "avoid": 20, "def": 1}
 {"id": "fort", "name": "Fort", "radiant": "paved", "avoid": 20, "def": 2, "heal": 20}
 {"id": "mountain", "name": "Mountain", "radiant": "cliff", "avoid": 30, "def": 1, "costs": {"foot": 4, "rider": 0, "brigand": 3}}
+{"id": "floor", "name": "Temple floor", "radiant": "paved", "fight": "hall"}
 ```
 
 - The kind of a class is that of its `base`: `brigand` is the Bandit alone, `thief` also the Rogue and the Assassin, `mage` also those who heal, `rider` everyone on a horse.
@@ -265,12 +275,17 @@ A terrain with a `radiant` preset can change its bonuses and its costs. All fiel
 
 - The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
   Without any of these fields it still shows the name of the preset.
-- The look on a flat map and the ground of a fight stay those of the preset. There is no field for them.
+- The look on a flat map stays that of the preset. There is no field for it.
+- **Fights.** With battle scenes on, a fight takes place where the attacked unit stands, as in the game: an archer in the open who shoots at somebody
+  in a wood fights in the wood. The scenes are those of the disc. Without `fight` a flat map takes the scene of the preset: `plain` plain, `paved` town,
+  `shallows` and `deep` river, `sand` desert, `bushes` forest, `marsh` marsh, `cliff` mountain. A bridge has its own scene, and stairs that of `plain`.
+  On `bmap0101` every fight is in its town, except on a terrain with `fight`.
 - Units that fly have a second set of bonuses in the game. It stays that of the preset, 0 for all of them; healing counts for them too (from the code, not tested).
-- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 such terrains in a campaign.
+- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 terrains with any of these fields in a campaign.
 - The scene in Campaign Studio does not have the bonuses. **F5** and the package do.
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/terrain/check.sh NEW_FOLDER`.
+The fourteen scenes were (2026-12-25, same platform): `tools/port/script_checks/fights/check.sh NEW_FOLDER`.
 
 ### Units
 
@@ -311,7 +326,8 @@ would give it to somebody who has left. The `defeat` lines are said for every de
 
 Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/goals/check.sh NEW_FOLDER`. Not tried: a unit that leaves while it carries another.
 
-`reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets. An event can have `"if": "flag"`: its line shows only
+`reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets, and `"item": "lamp"`, an item
+for the `unit` of the defeat: it comes after the `victory` lines and before the `outro`. An event can have `"if": "flag"`: its line shows only
 when the flag is set.
 
 **No dead end.** The unit of an objective or of a defeat must be alive. If a character could have died in an earlier
@@ -335,6 +351,8 @@ in a chapter when the `defeat` names it, or when it cannot be on the map (no uni
 {"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"], "ai": "hold"}
 {"id": "scout", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "walk", "to": {"x": 2, "y": 1}}
 ```
+
+`drop` names one of the unit's `items`: whoever defeats it gets that item. Without it the unit leaves nothing. A player unit has none.
 
 `to` is a tile of the chapter. `walk` needs it and no other `ai` takes it. If somebody else stands on that tile, the unit stops beside it. The checker does not
 say whether the unit can get there. A campaign has room for 40 different tiles, counted in each chapter (`--fe10-limits`).
@@ -375,11 +393,12 @@ Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/
 
 `places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. With the `kind` `visit`, a unit that ends its move
 there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
-With `door`, the tile is closed until a unit next to it chooses **Door**.
+With `door`, the tile is closed until a unit next to it chooses **Door**. With `wall`, it is closed until attacks have taken its HP.
 
 ```json
 "places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
-           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}, {"kind": "door", "x": 3, "y": 2, "turn": 1}]
+           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}, {"kind": "door", "x": 3, "y": 2, "turn": 1},
+           {"kind": "wall", "x": 6, "y": 2, "turn": 1, "hp": 20}]
 ```
 
 A visit:
@@ -407,13 +426,21 @@ A door:
 - The builder puts the gate `gate_day01` of the disc there, which goes with the scenery `wall`. Only its own tile is closed: put walls or closed ground beside it.
 - As for a chest, the map must be a flat one, no unit or scenery can be on the tile, and the checker does not look for a key or a way.
 
+A wall, cracked:
+
+- `hp` (1 to 100) is needed. `turn` is that of a door. There is no `item` or `text`.
+- A player unit with a weapon that reaches the tile has **Break Wall** in its menu. The attack always takes the attack power of the unit from the HP, and ends its action. At 0 the wall falls and the tile has its painted terrain.
+- The HP that are left stay in a Battle Save.
+- The builder puts the cracked sandstone wall `wall_sand_br01` of the disc there. `bmap0105/wall_sand01` is the same wall without a crack. Only its own tile is closed.
+- As for a door, the map must be a flat one and no unit or scenery can be on the tile. Nobody of the other sides was seen attacking one.
+
 All:
 
 - Two places cannot share a tile, nor can a place have the tile of the objective.
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
 The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
-`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`. The others come from the code and the checker.
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`. The others come from the code and the checker.
 
 ### Moments
 
@@ -431,17 +458,135 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - `talk`: the player unit `unit` has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
 - `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
   It does not matter who attacks.
-- A talk and a battle need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
+- `death`: as `unit`, of any side, falls: after the fight, on the map, while it is still there. What it leaves comes after the lines. If its loss ends the chapter, the lines come before those of `victory` or `defeat`.
+- A talk, a battle and a death need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
+- The unit of a `death` cannot [walk](#units-that-walk) in its lines.
 - A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
 - A moment only shows lines: it sets no flag, gives no item and changes no side.
-- Each one but those of a turn takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
+- Each one but those of a turn or a death takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
 It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
 Lines with a `side` that follow each other at the same trigger, with the same `if`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
 A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
 
-Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
+Seen in the running game (2026-12-22, `death` on 2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
+
+### Units that walk
+
+A line with `walk` has no speaker and no text: units walk on the map, and the next line comes when all of them have arrived.
+
+```json
+{"on": "start", "speaker": "nell", "text": "Wait here, I'll look.", "side": "left"},
+{"on": "start", "walk": [{"unit": "courier", "x": 3, "y": 1}, {"unit": "guide", "x": 4, "y": 2, "leave": true}]},
+{"on": "start", "speaker": "nell", "text": "Nobody. Come.", "side": "left"}
+```
+
+| Field | Meaning |
+|---|---|
+| `unit` | The ID of a unit of this chapter, of any side. Its character stands only once in the chapter |
+| `x`, `y` | The tile where it goes, and stays. A battle save keeps it there |
+| `leave` | `true`: the unit leaves the map there. One of the player's is back in the next chapter. Not for the units of the victory and the defeat |
+
+- The units of one line set out together. Two lines: one after the other. The camera goes to the first unit of the line and follows it.
+- They go around closed ground and past other units, whatever their `move`. It costs no action: in a talk, whoever talks can still act afterwards, from the new tile.
+- With `if`, they only walk when the flag is set. No other field goes with `walk`.
+- At any trigger on the map: `start`, `victory`, `defeat` and the [moments](#moments). Not in the `intro` or the `outro`, nor after a `background` or an `illustration`.
+- **Somebody who comes in:** place the unit at the edge of the map, or let it [arrive](#arrivals) there, and walk it from there: in `start`, or in a moment of the turn of its arrival.
+- The faces of a conversation go away before a walk. The next line shows them again.
+- When the player skips the talk with PLUS, everybody is put on the last tile.
+
+**Refused:** a `free` place (nobody knows who stands there); somebody who arrives later, has left before, falls in the victory or the defeat, or is about to fight in this `battle`; the tile of a door or a chest; a tile closed to the class;
+no way to the tile; and in `start`, where the places are known, a tile that is taken.
+
+What stays open when the campaign is built, and what the game then does:
+
+- After `start` nobody knows who stands where. If the tile is taken, the unit stops at the nearest free one. Somebody dead or absent does not walk.
+- Doors count as open after `start`, and the way of a player unit is only looked for in `start`. With no way, the unit stays where it is.
+- Somebody who is carried stays with the carrier. The carrier walks with them, and does not leave.
+- Heights do not count when a way is looked for, and on a map of the disc only the painted tiles are known.
+
+What the game does: [maps_events.md](maps_events.md#45-how-a-script-walks-units).
+Seen in the running game (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/walks/check.sh NEW_FOLDER`.
+
+### Scenes
+
+A line with a `background` starts a scene: from there on, the lines of the same trigger play in front of that picture, with large portraits and one window of text, as the story scenes of the game do.
+Two triggers exist only for them: `intro`, before the map is there, and `outro`, after the `victory` lines. Any other trigger may have one too.
+
+```json
+{"on": "intro", "background": "views/hall.png", "music": "BGM_EVT_NORMAL1"},
+{"on": "intro", "text": "The next morning."},
+{"on": "intro", "speaker": "ivo", "side": "left"},
+{"on": "intro", "speaker": "nell", "text": "Hm... No.", "side": "far-right", "mood": "smile", "eyes": "closed"},
+{"on": "intro", "speaker": "nell", "leave": true}
+```
+
+| Field | Meaning |
+|---|---|
+| `background` | A PNG in `art/`, a picture of the disc (`s/` and its three characters), or `black` for no picture. Another one later in the same trigger changes the place, and nobody stands there yet |
+| `illustration` | Instead of a `background`, and named like one: the picture shows whole, on the whole screen, and [nobody stands in front of it](#black-screens-and-illustrations) |
+| `music` | Only with a `background`, an `illustration` or a [`map`](#the-world-map), in the `intro` or the `outro`: a label of the disc, `BGM_...`. It plays until another one, or until the map |
+| `speaker` | May be missing: a text without a name |
+| `text` | May be missing: the line is then only a picture, or somebody who comes in without a word |
+| `side` | The place of the speaker: `far-left`, `mid-left`, `left`, `center`, `right`, `mid-right`, `far-right`. They stay there until they leave, move, or somebody else takes the place. Who speaks without ever having had one is a voice from outside |
+| `mood`, `eyes` | How the speaker looks while this line lasts: `smile`; `closed` or `half`. Also for a balloon on the map, with a `side` |
+| `leave` | `true`: the speaker goes. No text then |
+
+- Everybody but the speaker is darker. At most five stand there at once.
+- All lines of a scene have the same `if` as its first line.
+- The picture of a `background` fills 608x296 and is cut where it does not fit. The game shows it with ornaments on both sides on a 16:9 screen.
+- The builder writes the rhythm of the disc's English texts: a rest after a sentence, a shorter one after a comma, a closed mouth for "...". A page ends with a sentence when it can. Balloons with a portrait have it too.
+
+Seen in the running game (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/scenes/check.sh NEW_FOLDER`.
+
+#### Black screens and illustrations
+
+```json
+{"on": "intro", "background": "black", "speaker": "stranger", "text": "Can you hear me?"},
+{"on": "intro", "speaker": "nell", "side": "left", "text": "Who is there?"},
+{"on": "intro", "illustration": "views/shore.png", "text": "She had slept on the shore."},
+{"on": "intro", "speaker": "nell", "text": "Where am I?"}
+```
+
+- In front of `black` people stand and speak as in any scene. When nobody does from there on, the texts have a smaller window without a plate for a name.
+- Somebody whom nobody knows yet is a character of the database called `??` (`"name": "??"`), who speaks without a `side`: a voice.
+- Over an illustration only texts show, with the name of the speaker if there is one: no `side`, `leave`, `mood` or `eyes`.
+- An illustration is 608x448 in the game. Another shape is made to fit, in the middle of a black screen: nothing is cut off. On a 16:9 screen the game shows it with ornaments on both sides.
+- The window lies over the lower quarter of the picture. An illustration without any text shows for three seconds.
+- Both also work on the map, at `start`, `victory`, `defeat` and the [moments](#moments): the screen fades out and in again, and the map comes back at the end of the trigger.
+
+Seen in the running game in 4:3 and 16:9 (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/frames/check.sh NEW_FOLDER`.
+
+### The world map
+
+A line of the `intro` or the `outro` with a `map` opens a world map instead of a background: the narration of the game, with a camera, lights on places, routes that grow, and portraits.
+The lines after it play there, until another `map`, `background` or `illustration`.
+
+```json
+{"on": "intro", "map": "maps/sea.png", "music": "BGM_EVT_NORMAL1", "text": "Two towns by the sea."},
+{"on": "intro", "text": "This is the west.", "view": {"x": 120, "y": 60, "height": 130}, "marks": [{"x": 120, "y": 60, "color": "red"}]},
+{"on": "intro", "speaker": "nell", "side": "left", "text": "I am on my way.",
+ "route": {"points": [{"x": 120, "y": 60}, {"x": 250, "y": 60}, {"x": 380, "y": 100}], "color": "blue"}}
+```
+
+| Field | Meaning |
+|---|---|
+| `map` | A PNG in `art/`, or `tellius`: the map of the disc, 1024 x 760 |
+| `view` | Where the camera goes: what stands in the middle, and how many pixels show from top to bottom. The first line of a map shows all that fills a 16:9 screen when it has none |
+| `marks` | Lights, up to 20: `red`, `green`, `blue` or `yellow`. They stay until a line has other marks; an empty list puts them out |
+| `route` | An arrow that grows from point to point, 2 to 16 of them: `red`, `green` or `blue`. It stays. Up to 8 on one map |
+| `speaker`, `side`, `leave`, `text`, `music`, `if` | As in a [scene](#scenes). The portraits are smaller and do not move: no `mood` and no `eyes` |
+
+- All places are pixels of the picture, from its top left corner. The game shows it up to 1024 pixels a side: a larger one is made smaller, a smaller one up to four times as large. The builder refuses a place outside the picture.
+- The camera never leaves the picture, if it is large enough: a place near the edge is then not in the middle. The same height shows on a 4:3 and on a 16:9 screen, which shows more on the sides.
+- In a line everything happens in this order: camera, lights, route, who leaves, who comes in, text. A line without `text` waits until its route is drawn.
+- The text and the name stand in the lower quarter of the screen: keep what matters above.
+- **A campaign has room for two maps of its own**, and `tellius` besides. They may show in any number of chapters.
+- There are no small figures that walk on the map. A route stands for them.
+
+What the game does: [maps_events.md](maps_events.md#5-the-world-map).
+Seen in the running game in 4:3 and 16:9 (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/worlds/check.sh NEW_FOLDER`.
 
 ### Pictures
 
@@ -457,7 +602,9 @@ a line with a `side`, the panel of the map, the status screen; or this item's ic
 - **Portrait.** Draw the bust on a transparent background, wider than tall (192x128 is the size of the face in a balloon). The builder scales the picture to fit, without distortion, and stands it at the bottom centre.
   The small face of the map panel is the same picture, 64x64.
 - The game's faces have 256 colors, transparency included. The builder reduces them, so soft gradients can show steps.
-- The eyes and the mouth do not move. Nothing else changes: a person without `portrait` keeps the face of its `base`.
+- **Eyes and mouth.** Without more, they do not move. `"mouth": {"picture": "nell-mouth.png", "x": 32, "y": 48}` names a sheet of frames, one below the other, and the pixel of the portrait where they stand:
+  always six: open, half open, closed, then the same with a smile (repeat the first three if it has none). `eyes` has three: open, half open, closed, both eyes in one frame. The mouth then moves with the text, and the eyes blink.
+- A person without `portrait` keeps the face of its `base`, which moves as on the disc.
 - **Icon.** 24x24 pixels, on a transparent background. Another size is made to fit, in the middle, without distortion.
 - All icons of the game are on one sheet of 256 colors. The disc's own need about 220 of them, so all icons of a campaign share about 36 new ones: a color that finds no place becomes the closest one.
   Use few colors, the same ones for all icons.
@@ -490,7 +637,7 @@ Heard in the running game's own recording (2026-12-22, macOS ARM64, Rev 0): `too
 ### Target limits
 
 `--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
-15 characters in the ID of a class, character or item. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
+15 characters in the ID of a class, character or item, and two [world maps](#the-world-map) of its own. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
 255, `level` at 20, and a `skills` list holds 6 skills at most. The game has 128 places for flags and needs some for itself: with
 all of them taken it cannot register `gf_complete`, and no chapter can be won.
 
@@ -504,6 +651,11 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 |---|---|
 | Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
 | `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
+| A character in a [scene](#scenes) | A record `FID_L_nell` in both tables, and for an own `portrait` the files `own_L_nell.cms`, up to 288x280 |
+| `background` | A TPL in `s/` and a record `RID_own_0` at the end of `s/rect.bin`. One of the disc keeps its own, and `black` is `RID_MASK`, the black screen of the game |
+| `illustration` | The same, 608x448. The script shows it over `RID_MASK` |
+| `map` | One of the pictures `gmap/tpl/gmap_dayne` and `gmap_crimea`, with its copy for 16:9, under the name of a map of the disc that shows it. `tellius` is `GID_0302` |
+| `route` | A file `gmap/curve/own_<chapter>_<n>.bin` |
 | `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |
 | Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
 | `music` of a chapter | The record of its slot in `Sound/sound_data_en.cms`. A file of the project is a stream in `Sound/strm/`, under the name of one that only scenes of the disc play ([sound.md](sound.md#own-music-of-a-campaign)) |

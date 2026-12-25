@@ -90,6 +90,8 @@ faint behind the models, from the depth of the game's picture. [Record](EDITOR_P
 [Record](EDITOR_PLAN.md#music-of-chapters-macos-arm64-rfee01-rev-0-2026-12-22).
 **Bonuses of terrain, done** (2026-12-22): `avoid`, `def`, `res` and `heal` on a terrain, for forests, forts and gates, checked in the game. First engine gap of step 6.
 [Record](EDITOR_PLAN.md#bonuses-of-terrain-macos-arm64-rfee01-rev-0-2026-12-22).
+**Scenes, done** (2026-12-25): dialogue in front of a picture, before the map and after the victory, with places, expressions and music, and own portraits whose eyes and mouth move; in the game and with F5.
+[Record](EDITOR_PLAN.md#scenes-macos-arm64-rfee01-rev-0-2026-12-25). The two chapters of FE7 use it, outside this repository ([record](GBA_RULES.md#the-two-chapters)).
 
 ## Next session
 
@@ -147,8 +149,13 @@ FE10_HOST=FOLDER/fe10_host tools/port/script_checks/members/check.sh NEW_FOLDER 
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/places/check.sh NEW_FOLDER     # 42 PASS, 30 s: the visits of a chapter
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/chests/check.sh NEW_FOLDER     # 48 PASS, 20 s: its chests
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/doors/check.sh NEW_FOLDER      # 54 PASS, 30 s: its doors, also after a Battle Save
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/walls/check.sh NEW_FOLDER      # 52 PASS, 30 s: its cracked walls, items to win and personal weapons
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/walks/check.sh NEW_FOLDER      # 158 PASS, 30 s: units that walk during a talk
+
+
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 191 PASS, 35 s: its victories and defeats, four games at once
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 150 PASS, 26 s: its moments and portraits, three games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 259 PASS, 25 s: its moments and portraits, five games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/scenes/check.sh NEW_FOLDER     # 57 PASS, 14 s: scenes in front of a picture, faces that move
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/portraits/check.sh NEW_FOLDER  # 53 PASS, 9 s: own pictures as faces
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/icons/check.sh NEW_FOLDER      # 49 PASS, 9 s: own pictures as icons of items
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/music/check.sh NEW_FOLDER      # 84 PASS, 50 s: the music of chapters, from a recording

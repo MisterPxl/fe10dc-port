@@ -2,9 +2,12 @@
 #include "formats.hpp"
 #include "portrait.hpp"
 #include "texture.hpp"
+#include "world.hpp"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <cmath>
 
 using namespace fe10::editor::rd;
 
@@ -111,7 +114,7 @@ static bool refused(const Bytes& file) {
     Picture p{1, 1, {9, 9, 9, 9}};
     return !png_read(file, p).empty() && p.width == 1 && p.rgba.size() == 4;
 }
-static const uint8_t* at(const Picture& p, int x, int y) { return &p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]; }
+template <class T> static const uint8_t* at(const T& p, int x, int y) { return &p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]; }
 
 int main() {
     for (auto* text : {dynamic, fixed}) {
@@ -174,6 +177,49 @@ int main() {
     // Few colours stay exact, and so does what is clear.
     CHECK(lz10_read(face_file(small, false), raw) && textures_read(raw, images) && images[0].rgba == stand(small, face_width, face_height).rgba);
     CHECK(face_file(exact, true) != face_file(exact, false));
+    // Eyes and mouth that move. The game draws them behind the portrait, which is open there.
+    auto filled = [](int width, int height, uint8_t r, uint8_t g, uint8_t b) {
+        Picture p{width, height, {}};
+        for (int i = 0; i < width*height; ++i) for (uint8_t v : {r, g, b, uint8_t(255)}) p.rgba.push_back(v);
+        return p;
+    };
+    const auto head = filled(96, 64, 200, 0, 0); // twice as large in the balloon
+    const Moving mouth{{filled(9, 5, 0, 200, 0), filled(9, 5, 0, 100, 0), filled(9, 5, 0, 50, 0)}, {40, 40}};
+    const Moving eyes{{filled(10, 4, 0, 0, 200), filled(10, 4, 0, 0, 100), filled(10, 4, 0, 0, 50)}, {38, 20}};
+    auto moved = face(head, mouth, eyes, false, false);
+    CHECK(moved.mouth.x == 80 && moved.mouth.y == 80 && moved.eyes.x == 76 && moved.eyes.y == 40 && moved.icon == 14);
+    CHECK(lz10_read(moved.file, raw) && textures_read(raw, images) && images.size() == 15);
+    CHECK(images[2].width == 18 && images[2].height == 10 && images[8].width == 20 && images[8].height == 8 && images[14].width == face_icon);
+    for (int y = 0; y < face_height; ++y) for (int x = 0; x < face_width; ++x) {
+        const bool open = (x >= 80 && x < 98 && y >= 80 && y < 90) || (x >= 76 && x < 96 && y >= 40 && y < 48);
+        CHECK((at(images[0], x, y)[3] == 0) == open && (at(images[1], x, y)[3] == 0) == open);
+    }
+    CHECK(images[14].rgba[(32*64 + 32)*4 + 3] == 255); // the icon is whole
+    CHECK(images[2].rgba[1] > 190 && images[3].rgba[1] > 90 && images[3].rgba[1] < 110 && images[8].rgba[2] > 190 && images[8].rgba == images[11].rgba);
+    for (uint32_t i = 0; i < 15; ++i) CHECK(be(raw, 12 + i*8 + 4) == be(raw, 16)); // one palette, as on the disc
+    moved = face(head, mouth, {}, false, true);
+    CHECK(moved.mouth.x > 80 && moved.eyes.x == -1 && moved.icon == 8 && lz10_read(moved.file, raw) && textures_read(raw, images) && images.size() == 9);
+    moved = face(head, mouth, eyes, true, false); // 96 x 64 becomes 288 x 192
+    CHECK(lz10_read(moved.file, raw) && textures_read(raw, images) && images[0].width == large_width && images[0].height == 192);
+    CHECK(moved.mouth.x == 120 && moved.mouth.y == 120 && images[2].width == 27 && images[2].height == 15);
+
+    // A background covers its frame, and what does not fit is cut off.
+    Picture striped = filled(4, 1, 255, 0, 0);
+    for (int x : {1, 2}) striped.rgba[size_t(x)*4] = 0, striped.rgba[size_t(x)*4 + 2] = 255;
+    const auto view = background_file(striped);
+    CHECK(textures_read(view, images) && images.size() == 1 && images[0].width == background_width && images[0].height == background_height);
+    for (int x : {0, 604}) CHECK(at(images[0], x, 148)[0] == 255 && at(images[0], x, 148)[2] == 0); // 8 pixels are left of the ends
+    for (int x : {20, 304, 590}) CHECK(at(images[0], x, 148)[2] == 255 && at(images[0], x, 148)[0] == 0);
+    CHECK(view.size() == 0x40 + size_t(background_width)*size_t(background_height)*2);
+
+    // An illustration shows whole, on black.
+    CHECK(textures_read(illustration_file(striped), images) && images.size() == 1 && images[0].width == background_width && images[0].height == illustration_height);
+    for (int y : {100, 144, 303, 340}) { // 152 of 448 rows, in the middle
+        const auto end = at(images[0], 4, y), middle = at(images[0], 304, y);
+        const bool there = y > 148 && y < 300;
+        CHECK((end[0] == 255) == there && (middle[2] == 255) == there && end[2] == 0);
+    }
+    CHECK(at(images[0], 4, 224)[0] == 255 && at(images[0], 604, 224)[0] == 255 && at(images[0], 304, 224)[2] == 255);
 
     // Icons on a sheet of 12 rows of 32 cells, made up: each cell has a colour of its own out of 200, as wide as the one for 16:9.
     for (int across : {icon_side, 18}) {
@@ -235,6 +281,35 @@ int main() {
             broken = stored(broken);
             draw_icons(broken, {{0, square}});
         }
+    }
+    { // World maps: the texture, the camera and the routes.
+        const auto sea = world_of("sea.png", 0, 480, 320), tall = world_of("tall.png", 1, 100, 400), disc = world_of("tellius", 2, 0, 0);
+        CHECK(sea.across == 1024 && sea.down == 680 && tall.across == 256 && tall.down == 1024 && disc.width == 1024 && disc.down == 760);
+        CHECK(sea.gid != tall.gid && sea.file != tall.file && sea.gid != disc.gid && tall.gid != disc.gid && sea.file != disc.file && tall.file != disc.file);
+        CHECK(world_of("small.png", 0, 24, 16).across == 96); // no more than four times as large
+        Picture red{480, 320, Bytes(480*320*4, 255)};
+        for (size_t i = 0; i < red.rgba.size(); ++i) if (i%4 == 1 || i%4 == 2) red.rgba[i] = 0;
+        Bytes raw;
+        std::vector<Texture> images;
+        for (bool wide : {false, true}) {
+            CHECK(lz10_read(world_file(red, sea, wide), raw) && textures_read(raw, images) && images.size() == 1);
+            CHECK(images[0].width == 1024 && images[0].height == 680);
+            auto shade = [&](int x) { return images[0].rgba[size_t(340*1024 + x)*4]; };
+            CHECK(shade(512) == 255 && shade(130) == 255 && (shade(60) == 255) == !wide && (shade(960) == 255) == !wide); // squeezed towards the middle
+        }
+        const auto all = camera(sea, {}), near = camera(sea, fe10::campaign::View{{0, 0}, 32}), far = camera(sea, fe10::campaign::View{{479, 319}, 32}), whole = camera(sea, fe10::campaign::View{{0, 0}, 320});
+        CHECK(all.x == 512 && all.y == 340 && all.scale == int(std::round(608/(1024*0.7638191)*10000)));
+        CHECK(near.scale == int(std::round(448/68.0*10000)) && near.y == 34 && near.x > 34 && near.x < 70 && far.x == 1024 - near.x && far.y == 680 - near.y); // stays on the picture
+        CHECK(whole.x == 512 && whole.y == 340 && near.scale > closest_view);
+        const auto curve = route_curve("own_1_0", {{{0, 0}, {240, 160}, {479, 0}}, "blue"}, sea);
+        CHECK(curve.file.size() == 0x30 + 3*24 && curve.file[4] == 'o' && curve.file[0x1f] == curve.frames && curve.file[0x23] == 3 && curve.file[0x2b] == 2);
+        auto number = [&](size_t at) {
+            const uint32_t bits = uint32_t(curve.file[at]) << 24 | uint32_t(curve.file[at+1]) << 16 | uint32_t(curve.file[at+2]) << 8 | curve.file[at+3];
+            float f;
+            std::memcpy(&f, &bits, 4);
+            return f;
+        };
+        CHECK(number(0x30) == 0 && number(0x48) == 304 && number(0x4c) == 224 && number(0x3c) == 304); // 608 x 448 for the whole picture
     }
     std::puts("Picture checks passed.");
 }

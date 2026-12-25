@@ -68,6 +68,7 @@ int slots[32];
 bool editing = false; // edit mode: the opening never ends
 bool story = false;   // a chapter of a format 2 campaign, played from the files that its package would give
 bool deployed = false;
+int opened = 0; // the last frame before there was a map
 int started = -1;
 int complete = 0; // the first frame whose picture shows everything again
 
@@ -615,13 +616,15 @@ void frame(int number, bool drawn) {
     if (!deployed) {
         deployed = deploy(editing && number - started > 300);
         if (deployed && editing) forget_drawing(number); // units that change side get another model
-        if (number - started > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
+        if (!fn_8013B9A8()) opened = number; // a scene before the map: its lines wait for the player
+        if (number - std::max(started, opened) > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&
         request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request, number);
     if (editing && deployed) aim();
     if (story && !editing && deployed) follow(state.turn);
-    if (drawn && deployed && number - started >= 24 && number >= complete) capture(number, state);
+    const bool scene = story && !editing && !deployed && !fn_8013B9A8();
+    if (drawn && (deployed || scene) && number - started >= 24 && number >= complete) capture(number, state);
 }
 
 uint32_t buttons(int number) {

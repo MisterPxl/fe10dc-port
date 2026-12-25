@@ -209,6 +209,9 @@ then button 2 = confirm on the sideways remote). Bug classes found and fixed:
   for a few frames under its old generation word, and a copy with an older generation resolves
   to that snapshot. Before, every part showed the last texture (repeated bracket caps, no
   pattern).
+* **`GXInitTexObjWrapMode` needs its wrapper too** (2026-12-25): without `fe10_GXInitTexObjWrapMode` the generated alias went straight to Aurora, which wrote into
+  the handle that stands in the Wii object. Its only caller draws the routes of the world map (rF fn_80182D24): the arrow heads showed, the lines did not, on the
+  maps of the disc as well. Not compared with Dolphin.
 * m2c MemStream helpers use the host MemStream layout (cur at +8); save-object vtable
   methods take pointers; Pad / SObj views dispatch through `fe10_vt`.
 * Debug-print lesson: a function-local `extern int fprintf(...)` in a C++ function has C++

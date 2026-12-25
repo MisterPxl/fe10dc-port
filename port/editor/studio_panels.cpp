@@ -7,8 +7,38 @@ using namespace ui;
 namespace {
 const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally","Ally"},{"other","Other"}};
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
-const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"}};
+const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"},{"death","A unit falls"}};
 const std::vector<Record> portraits = {{"","None"},{"left","Left"},{"right","Right"}};
+const std::vector<Record> scene_portraits = {{"","As before"},{"far-left","Far left"},{"mid-left","Middle left"},{"left","Left"},
+    {"center","Center"},{"right","Right"},{"mid-right","Middle right"},{"far-right","Far right"}};
+std::vector<Record> with(const char* none, std::vector<Record> all) {
+    all.insert(all.begin(),{"",none});
+    return all;
+}
+// What stands behind the line, its own or that of a line before.
+enum class Behind { Nothing, Background, Illustration, Map };
+Behind behind(const Chapter& c, int line) {
+    for (int i = line; i >= 0; --i) {
+        auto& e = c.events[size_t(i)];
+        if (e.trigger == c.events[size_t(line)].trigger && e.opens())
+            return !e.map.empty() ? Behind::Map : !e.illustration.empty() ? Behind::Illustration : Behind::Background;
+    }
+    return Behind::Nothing;
+}
+// A line without a word, in the list.
+string silent(const Dialogue& e) {
+    return !e.side.empty() ? "Comes in" : !e.map.empty() ? "World map "+e.map : e.background == campaign::dark ? "Black screen" :
+           !e.background.empty() ? "Background "+e.background : !e.illustration.empty() ? "Illustration "+e.illustration :
+           e.route ? "Route" : e.view ? "View" : "Marks";
+}
+std::vector<Record> tints(int count) {
+    std::vector<Record> out;
+    for (int i = 0; i < count; ++i) {
+        string name = campaign::map_colors[i];
+        out.push_back({name,char(name[0]-'a'+'A')+name.substr(1)});
+    }
+    return out;
+}
 const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout all enemies"}};
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
                                               {"rout","Rout all enemies"},{"boss","Defeat a boss"},{"survive","Survive"}};
@@ -360,6 +390,10 @@ bool Studio::add_place() {
         place.item = doc.project.items.front().id;
     }
     if (room && button("door","Add a door",Icon::Door,-1,Look::Normal,"Closes this tile until a player unit next to it opens it with a key")) place.kind = "door";
+    if (room && button("wall","Add a cracked wall",Icon::Door,-1,Look::Normal,"Closes this tile until attacks take its HP")) {
+        place.kind = "wall";
+        place.hp = 20;
+    }
     if (place.kind.empty()) return false;
     auto next = doc.project;
     next.chapters[doc.chapter].places.push_back(std::move(place));
@@ -372,16 +406,15 @@ void Studio::place_properties(int index) {
     auto& places = doc.current().places;
     auto& place = places[index];
     if (!category(kind_name(place))) return;
-    auto with = [](const char* none, std::vector<Record> all) {
-        all.insert(all.begin(),{"",none});
-        return all;
-    };
-    if (place.kind == "door") {
+    if (place.turns()) {
         if (button("turn door","Turn",Icon::Redo,-1)) {
             doc.before_change();
             place.turn = (place.turn+1)%4;
         }
-        wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
+        if (place.kind == "wall") {
+            number("HP",place.hp,1,campaign::strongest_wall);
+            wrap("Nobody passes until player units next to it, or in range, have attacked it down: the command is Break Wall.",faint);
+        } else wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
              "one if its character copies Sothe or Heather. Close the way around it with walls.",faint);
     } else if (place.kind == "chest") {
         reference("Holds",place.item,records(p.items));
@@ -393,7 +426,7 @@ void Studio::place_properties(int index) {
         reference("Gives",place.item,with("Nothing",records(p.items)));
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
     }
-    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
+    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         places.erase(places.begin()+index);
     }
@@ -511,6 +544,7 @@ void Studio::unit_details(int index) {
             if (combo("held",item,records(p.items),space()-GetFrameHeight()-GetStyle().ItemSpacing.x)) {
                 doc.before_change();
                 u.items[i] = item;
+                if (std::find(u.items.begin(),u.items.end(),u.drop) == u.items.end()) u.drop.clear();
             }
             SameLine();
             const bool remove = button("remove","",Icon::Cross,GetFrameHeight(),Look::Flat,"Remove item",GetFrameHeight());
@@ -519,6 +553,7 @@ void Studio::unit_details(int index) {
             if (remove) {
                 doc.before_change();
                 u.items.erase(u.items.begin()+i);
+                if (std::find(u.items.begin(),u.items.end(),u.drop) == u.items.end()) u.drop.clear();
                 return;
             }
         }
@@ -565,6 +600,12 @@ void Studio::unit_details(int index) {
                 return;
             }
         }
+    }
+    if (carries && army && u.side != "player" && !u.items.empty()) {
+        std::vector<Record> held{{"","Nothing"}};
+        for (auto& id : u.items)
+            if (find_id(held,id) < 0) held.push_back({id,name_of(p.items,id)});
+        reference("Item dropped",u.drop,held);
     }
     gap(4);
     BeginDisabled(locked);
@@ -633,6 +674,10 @@ void Studio::chapter_properties() {
     if (c.reach) {
         reference("Unit to move",c.reach->unit,players);
         wrap("Destination   ("+coord(c.reach->target)+")\nClick a tile to move the flag.",gold);
+    }
+    if (doc.army()) {
+        reference("Item won",c.prize,with("Nothing",records(p.items)));
+        if (!c.prize.empty()) wrap("For the unit that must survive, after the lines of the victory.",faint);
     }
     if (!p.flags.empty()) {
         caption("Flags set by the victory");
@@ -782,10 +827,10 @@ void Studio::event_list() {
         note("event/"+to_string(i));
         if (reveal && i == line) { SetScrollHereY(); reveal = false; }
         label(top+ImVec2(12,8),nth(i),i == line ? white : faint,small);
-        label(top+ImVec2(44,7),name_of(doc.project.characters,e.speaker),text,bold,space()-153);
-        label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : name_of(triggers,e.trigger),
+        label(top+ImVec2(44,7),!e.walks.empty() ? "Walk" : e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
+        label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : e.trigger == "intro" ? "Opening" : e.trigger == "outro" ? "Closing" : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
-        label(top+ImVec2(44,26),e.text,i == line ? white : muted,nullptr,space()-58);
+        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : silent(e),i == line ? white : muted,nullptr,space()-58);
         PopID();
     }
 }
@@ -815,22 +860,165 @@ void Studio::moment_fields(int index) {
         wrap("Once, when a player unit ends its move here.",faint);
         return;
     }
-    std::vector<Record> players, foes, others;
+    std::vector<Record> players, foes, others, all;
     for (auto& u : c.units) {
         if (!singular(c,u)) continue;
         if (u.side == "player") players.push_back({u.id,u.id});
         if (u.side == "enemy") foes.push_back({u.id,u.id});
+        all.push_back({u.id,u.id});
         if (u.id != m.unit) others.push_back({u.id,u.id});
     }
     if (m.kind == "talk") {
         reference("Who talks",m.unit,players);
         reference("To whom",m.with,others);
         wrap("Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
+    } else if (m.kind == "death") {
+        reference("Who falls",m.unit,all);
+        wrap("After the fight, while the unit is still there. A boss speaks before the chapter ends.",faint);
     } else {
         reference("Enemy",m.unit,foes);
         players.insert(players.begin(),{"","Anybody else"});
         reference("Against",m.with,players);
         wrap("Once, before a fight between them, whoever attacks.",faint);
+    }
+}
+
+// A line in which units walk. The panel for the one that speaks is below.
+void Studio::walk_fields() {
+    auto& c = doc.current();
+    auto& event = c.events[size_t(line)];
+    prop("Does");
+    string does = "walk";
+    if (combo("does",does,{{"walk","Units walk"},{"","Speaks"}})) {
+        doc.before_change();
+        event.walks.clear();
+        event.speaker = doc.project.characters.front().id;
+        event.text = "New dialogue";
+        return;
+    }
+    std::vector<Record> units;
+    for (auto& u : c.units) if (singular(c,u)) units.push_back({u.id,u.id});
+    int gone = -1;
+    for (int i = 0; i < int(event.walks.size()); ++i) {
+        auto& walk = event.walks[size_t(i)];
+        const string n = event.walks.size() > 1 ? " "+to_string(i+1) : "";
+        rule();
+        reference(("Who walks"+n).c_str(),walk.unit,units);
+        number(("To X"+n).c_str(),walk.to.x,0,int(c.map.front().size())-1);
+        number(("To Y"+n).c_str(),walk.to.y,0,int(c.map.size())-1);
+        PushID(i);
+        bool leaves = walk.leave;
+        const bool ticked = Checkbox("Leaves the map there",&leaves);
+        note("walk leaves"+n);
+        if (ticked) {
+            doc.before_change();
+            walk.leave = leaves;
+        }
+        if (event.walks.size() > 1 && button("remove walk","Remove",Icon::Bin,-1,Look::Delete)) gone = i;
+        PopID();
+    }
+    if (gone >= 0) {
+        doc.before_change();
+        event.walks.erase(event.walks.begin()+gone);
+    }
+    gap(4);
+    if (button("add walk","Another unit",Icon::Plus,-1,Look::Normal,"It walks at the same time")) {
+        auto next = c;
+        if (auto why = add_walk(next,line,selected); !why.empty()) return fail(why);
+        doc.before_change();
+        event.walks = std::move(next.events[size_t(line)].walks);
+    }
+    wrap("They set out together, and the next line waits for all of them. Two lines: one after the other.",faint);
+}
+
+void Studio::world_fields(Dialogue& event, bool mapped) {
+    constexpr int farthest = 4096; // the build knows the size of the picture and says when a place is outside
+    prop("World map");
+    if (event.map == campaign::disc_map) {
+        wrap("The map of the disc, 1024 x 760. The lines from here on play on it.",faint);
+        if (button("no world map","No world map here",Icon::Cross,-1,Look::Flat)) {
+            doc.before_change();
+            event.map.clear();
+        }
+    } else {
+        if (picture_field(Table::Characters,doc.current().id,event.map,"world map","With one, the lines from here on play on it, with a camera, marks and routes.",line))
+            wrap("Up to 1024 x 1024 in the game. A campaign has room for 2 of its own.",faint);
+        else if (button("disc map","Use the map of the disc",Icon::Map,-1,Look::Flat)) {
+            doc.before_change();
+            event.map = campaign::disc_map;
+        }
+    }
+    if (!mapped && !event.on_map()) return;
+    string does = event.view ? "here" : "";
+    prop("Camera");
+    if (combo("camera",does,{{"",event.map.empty() ? "As before" : "The whole map"},{"here","Shows a place"}})) {
+        doc.before_change();
+        if (does.empty()) event.view.reset();
+        else event.view = campaign::View{{240,160},160};
+    }
+    if (event.view) {
+        number("View X",event.view->at.x,0,farthest);
+        number("View Y",event.view->at.y,0,farthest);
+        number("View height",event.view->height,1,farthest);
+        wrap("In pixels of the picture: what stands in the middle, and how much shows from top to bottom.",faint);
+    }
+    does = event.marks ? "here" : "";
+    prop("Marks");
+    if (combo("marks",does,{{"","As before"},{"here","These"}})) {
+        doc.before_change();
+        if (does.empty()) event.marks.reset();
+        else event.marks.emplace();
+    }
+    int gone = -1;
+    if (event.marks) {
+        auto& marks = *event.marks;
+        for (int i = 0; i < int(marks.size()); ++i) {
+            const string n = " "+to_string(i+1);
+            rule();
+            number(("Mark X"+n).c_str(),marks[size_t(i)].at.x,0,farthest);
+            number(("Mark Y"+n).c_str(),marks[size_t(i)].at.y,0,farthest);
+            reference(("Mark color"+n).c_str(),marks[size_t(i)].color,tints(int(std::size(campaign::map_colors))));
+            if (button(("remove mark"+n).c_str(),"Remove",Icon::Bin,-1,Look::Delete)) gone = i;
+        }
+        if (gone >= 0) {
+            doc.before_change();
+            marks.erase(marks.begin()+gone);
+        }
+        if (marks.size() < size_t(campaign::most_marks) && button("add mark","Add a mark",Icon::Plus,-1,Look::Normal,"A light on the map. It stays until a line has other marks")) {
+            doc.before_change();
+            marks.push_back({event.view ? event.view->at : Tile{240,160},campaign::map_colors[0]});
+        }
+        if (marks.empty()) wrap("Puts out all marks.",faint);
+    }
+    prop("Route");
+    if (!event.route) {
+        if (button("add route","Draw a route",Icon::Plus,-1,Look::Normal,"An arrow that grows from point to point, and stays")) {
+            const Tile from = event.view ? event.view->at : Tile{240,160};
+            doc.before_change();
+            event.route = campaign::Route{{from,{from.x+60,from.y}},campaign::map_colors[0]};
+        }
+        return;
+    }
+    reference("Route color",event.route->color,tints(campaign::route_colors));
+    auto& points = event.route->points;
+    gone = -1;
+    for (int i = 0; i < int(points.size()); ++i) {
+        const string n = " "+to_string(i+1);
+        number(("Point X"+n).c_str(),points[size_t(i)].x,0,farthest);
+        number(("Point Y"+n).c_str(),points[size_t(i)].y,0,farthest);
+        if (points.size() > 2 && button(("remove point"+n).c_str(),"Remove",Icon::Bin,-1,Look::Delete)) gone = i;
+    }
+    if (gone >= 0) {
+        doc.before_change();
+        points.erase(points.begin()+gone);
+    }
+    if (points.size() < campaign::most_points && button("add point","Add a point",Icon::Plus,-1,Look::Normal)) {
+        doc.before_change();
+        points.push_back({points.back().x+30,points.back().y});
+    }
+    if (button("no route","No route here",Icon::Cross,-1,Look::Flat)) {
+        doc.before_change();
+        event.route.reset();
     }
 }
 
@@ -841,22 +1029,79 @@ void Studio::event_properties() {
     line = std::clamp(line,0,int(c.events.size())-1);
     auto& event = c.events[line];
     auto when = triggers;
+    if (doc.army()) {
+        when.insert(when.begin(),{"intro","Opening scene, before the map"});
+        when.push_back({"outro","Closing scene, after the victory"});
+    }
     for (auto& m : c.moments) when.push_back({m.id,moment_name(m)+"   "+m.id});
     reference("Trigger",event.trigger,when);
     drop_silent_moments(c); // within the change above
     if (doc.army()) {
         if (const int at = moment_of(c,event.trigger); at >= 0) moment_fields(at);
-        else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk or before a fight")) {
+        else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk, before a fight or as a unit falls")) {
             doc.before_change();
             add_moment(c,line);
         }
     }
-    reference("Speaker",event.speaker,records(doc.project.characters));
-    if (doc.army()) {
-        reference("Portrait",event.side,portraits);
-        if (!event.side.empty()) wrap("The face of the disc's person this character copies. Lines with a portrait make one conversation.",faint);
+    const auto back = doc.army() ? behind(c,line) : Behind::Nothing;
+    const bool scene = back != Behind::Nothing;
+    if (!event.walks.empty()) walk_fields();
+    else {
+        reference("Speaker",event.speaker,scene ? with("Nobody",records(doc.project.characters)) : records(doc.project.characters));
+        // A field that no longer applies stays in sight while it is set: the project says what is wrong, and here it goes away.
+        const bool stage = scene && back != Behind::Illustration; // for portraits
+        const bool leaves = (stage && !event.speaker.empty()) || event.leave, on_map = doc.army() && !scene && !campaign::scene_only(event.trigger);
+        if (leaves || on_map) {
+            prop("Does");
+            string does = event.leave ? "leave" : "";
+            std::vector<Record> choices{{"",scene ? "Speaks or comes in" : "Speaks"}};
+            if (leaves) choices.push_back({"leave","Leaves the scene"});
+            if (on_map) choices.push_back({"walk","Units walk"});
+            if (combo("does",does,choices)) {
+                auto next = c;
+                if (does == "walk")
+                    if (auto why = add_walk(next,line,selected); !why.empty()) return fail(why);
+                doc.before_change();
+                event.leave = does == "leave";
+                if (!does.empty()) for (auto* field : {&event.text,&event.side,&event.mood,&event.eyes}) field->clear();
+                if (does == "walk") {
+                    event.speaker.clear();
+                    event.walks = std::move(next.events[size_t(line)].walks);
+                    return;
+                }
+            }
+        }
+        const bool looks = !event.mood.empty() || !event.eyes.empty();
+        if (doc.army() && !event.leave && ((!event.speaker.empty() && back != Behind::Illustration) || !event.side.empty() || looks)) {
+            reference("Portrait",event.side,scene ? scene_portraits : portraits);
+            if (!event.side.empty() && !scene) wrap("Lines with a portrait make one conversation.",faint);
+            if ((scene && back != Behind::Map) || (!scene && !event.side.empty()) || looks) {
+                reference("Expression",event.mood,{{"","Usual"},{"smile","Smile"}});
+                reference("Eyes",event.eyes,{{"","Open"},{"half","Half open"},{"closed","Closed"}});
+            }
+        }
+        if (!event.leave) edit("Text",event.text,145);
+        if (doc.army()) {
+            if (campaign::scene_only(event.trigger) || !event.map.empty() || event.on_map()) world_fields(event,back == Behind::Map);
+            prop("Background");
+            if (picture_field(Table::Characters,c.id,event.background,"background","With one, the lines from here on play in front of it, with large portraits.",line))
+                wrap(event.background == campaign::dark ? "Lines that nobody says need no portrait here." :
+                     "608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
+            else if (event.background.empty() && button("black screen","Black screen",Icon::Plus,-1,Look::Flat,"The lines from here on play in front of black")) {
+                doc.before_change();
+                event.background = campaign::dark;
+            }
+            prop("Illustration");
+            if (picture_field(Table::Characters,c.id,event.illustration,"illustration","With one, the lines from here on play over a picture of the whole screen, without portraits.",line))
+                wrap("608 x 448 is the size in the game. Another size is made to fit on black, and nothing is cut off.",faint);
+            if ((event.opens() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
+                std::vector<Record> choices{{"","As before"}};
+                choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
+                if (!event.music.empty() && find_id(choices,event.music) < 0) choices.push_back({event.music,event.music});
+                reference("Music from here",event.music,choices);
+            }
+        }
     }
-    edit("Text",event.text,145);
     if (!doc.project.flags.empty()) {
         std::vector<Record> shown = {{"","Always"}};
         for (auto& id : doc.project.flags) shown.push_back({id,"If "+id});
@@ -986,11 +1231,16 @@ void Studio::base_record(string& base, const char* prefix) {
 }
 
 // True when there is a picture and it can be described.
-bool Studio::picture_field(Table of, const string& id, string& path, const char* name, const char* without) {
+bool Studio::picture_field(Table of, const string& id, string& path, const char* name, const char* without, int scene) {
     const bool kept = !doc.root().empty() && !doc.example;
+    const bool black = scene >= 0 && path == campaign::dark;
     BeginDisabled(!kept);
-    if (button(name,path.empty() ? "Choose a PNG..." : path.c_str(),Icon::Folder,-1)) {
+    if (button(name,path.empty() ? "Choose a PNG..." : black ? "Black screen" : path.c_str(),Icon::Folder,-1)) {
         sitter = {of,id};
+        backed = scene;
+        if (scene >= 0)
+            for (auto field : {&Dialogue::background,&Dialogue::illustration,&Dialogue::map})
+                if (&path == &(doc.current().events[size_t(scene)].*field)) backing = field;
         requested = Picker::Picture;
     }
     EndDisabled();
@@ -1000,13 +1250,15 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
     }
     const auto folder = (doc.root() / "art").u8string();
     const auto shown = gallery.look({Gallery::Subject::File,string(folder.begin(),folder.end()),path});
-    if (shown.state == Gallery::Ready) {
+    if (black) {}
+    else if (shown.state == Gallery::Ready) {
         constexpr float page = Gallery::page_size, cell = Gallery::size;
         const ImVec2 from{(shown.column*cell+.5f)/page,(shown.row*cell+.5f)/page}, at = GetCursorScreenPos();
         GetWindowDrawList()->AddRectFilled(at,at+ImVec2(cell,cell),raised,3);
         Image(ImTextureID(gallery.texture(shown.page)),{cell,cell},from,from+ImVec2(1,1)*((cell-1)/page));
     } else if (shown.state == Gallery::Missing && !preview.files.empty()) wrap("This picture cannot be shown.",gold);
-    if (button(("no "+string(name)).c_str(),of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
+    const string away = string("No ")+name+" here";
+    if (button(("no "+string(name)).c_str(),scene >= 0 ? away.c_str() : of == Table::Items ? "Use the icon of the copy" : "Use the face of the copy",Icon::Cross,-1,Look::Flat)) {
         doc.before_change();
         path.clear();
     }
@@ -1016,7 +1268,7 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
 void Studio::portrait_field(Character& who) {
     prop("Portrait");
     if (picture_field(Table::Characters,who.id,who.portrait,"portrait","Without one, the face of the disc's person this character copies."))
-        wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear, and the eyes and mouth do not move.",faint);
+        wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear. The eyes and mouth move with the fields mouth and eyes of the database.",faint);
 }
 
 void Studio::icon_field(Item& item) {
@@ -1200,6 +1452,7 @@ void Studio::rename() {
             if (m.unit == id) m.unit = draft;
             if (m.with == id) m.with = draft;
         }
+        for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == id) w.unit = draft;
         id = draft;
     }
     if (id_kind == Id::Database) {

@@ -163,9 +163,12 @@ private:
     bool add_place(); // the buttons, where a visit, a chest or a door can be. True after a change, which moves every record
     void portrait_field(Character&);
     void icon_field(Item&);
-    bool picture_field(Table, const string& id, string& path, const char* name, const char* without);
+    bool picture_field(Table, const string& id, string& path, const char* name, const char* without, int scene = -1);
     string import_picture(const fs::path& picture); // for `sitter`. Why it cannot, or nothing
     std::pair<Table,string> sitter; // the character or item whose picture is being chosen
+    int backed = -1;                // or, when not negative, the line whose picture it is, in the chapter of this ID
+    string Dialogue::*backing = &Dialogue::background; // and which one: background, illustration or map
+    void world_fields(Dialogue&, bool mapped); // the world map of a line, and what it does there
     void music_field(Chapter&);
     string import_music(const fs::path& sound); // for `scored`, the chapter whose music is being chosen
     string scored;
@@ -197,6 +200,7 @@ private:
     void scenery_properties();
     void event_list();
     void event_properties();
+    void walk_fields();
     void moment_fields(int index); // when the lines of a moment play
     void database_list();
     void database_properties();

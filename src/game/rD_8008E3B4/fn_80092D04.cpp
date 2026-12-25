@@ -1339,6 +1339,9 @@ int fn_80095138(int x, int y, int dur, int mode, f32 sx, f32 sy)
     return 1;
 }
 
+#if TARGET_PC
+extern int fn_801D09F0(void);   /* 16:9? */
+#endif
 int fn_80095294(int x, int y, int sx, int sy, int dur, int mode)
 {
     f32 fsx;
@@ -1348,6 +1351,15 @@ int fn_80095294(int x, int y, int sx, int sy, int dur, int mode)
     }
     fsx = sx / 10000.0f;
     fsy = sy / 10000.0f;
+#if TARGET_PC
+    if (mode & 0x100) {   /* campaigns (port/editor/build.cpp): on a 16:9 screen the picture is squeezed towards its middle, and the
+                             disc's scripts do not mind that the camera then looks beside its place. No script of the disc has 0x100. */
+        u8* q = IsValidPtr(lbl_803E5028) ? (u8*)fn_80184648(lbl_803E5028) : NULL;
+        f32 middle = q != NULL ? 0.5f * *(f32*)(q + 0x20) : x;
+        f32 at = fn_801D09F0() ? 0.7638191f * (x - middle) + middle : x;
+        return fn_80095138(304.0f - at * fsx, 224.0f - y * fsy, dur, mode & 0xff, fsx, fsy);
+    }
+#endif
     return fn_80095138(304.0f - x * fsx, 224.0f - y * fsy, dur, mode, fsx, fsy);
 }
 
@@ -1832,12 +1844,21 @@ int fn_80096C28(int id, char* name, int x, int y, int ms, int flags)
         fx = x;
     } else {
         q = fn_80184648(lbl_803E5028);
+#if TARGET_PC
+        if (flags & 0x100000) {   /* campaigns (port/editor/build.cpp): x is a place on the screen, wherever the map is.
+                                     No script of the disc has 0x100000. */
+            q = NULL;
+        }
+#endif
         if (q == NULL) {
             fx = 0.7638191f * (x - 304.0f) + 304.0f;
         } else {
             fx = fn_801813D0(q, x);
         }
     }
+#if TARGET_PC
+    flags &= ~0x100000;
+#endif
     fn_800C5EA4(id, name, fx, y, flags | 0x80, 0, 0);
     fn_800C7324(id, ms * 60 / 1000, 0);
     return 1;

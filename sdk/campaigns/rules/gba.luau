@@ -55,22 +55,48 @@ function gba.gains(growths: { number }, roll: () -> number): { number }
 	return gains
 end
 
--- The weight of the weapon that a unit holds, 0 without one.
-local weights: { [string]: number } = {}
-local function held(unit: Unit): number
+-- Attack with an effective weapon. The game counts what the weapon gives three times, triangle included; there it counts
+-- twice. `carry` is the statistic in the attack. Below twice the might something has cancelled the effect: nothing changes.
+function gba.effective(attack: number, carry: number, might: number): number
+	local thrice = attack - carry
+	return if thrice >= 2 * might and thrice % 3 == 0 then attack - thrice // 3 else attack
+end
+
+-- What the module needs of the weapon that a unit holds, nil without one.
+type Weapon = { weight: number, might: number, against: number, magic: boolean, bare: boolean }
+local weapons: { [string]: Weapon } = {}
+local function held(unit: Unit): Weapon?
 	for _, item in unit.items do
 		if item.flags >= 0x80 then -- equipped
-			local weight = weights[item.iid]
-			if not weight then
+			local weapon = weapons[item.iid]
+			if not weapon then
 				local record = data.find("item", item.iid)
 				local fields = record and data.get("item", record)
-				weight = if fields then fields.weight :: number else 0
-				weights[item.iid] = weight
+				if not fields then return nil end
+				local kind = fields.type2_rt :: number
+				weapon = {
+					weight = fields.weight :: number, might = fields.might :: number, against = fields.effective_vs_rt :: number,
+					magic = kind >= 6 and kind <= 10 or kind >= 16 and kind <= 18,
+					bare = bit32.band(fields.flags_lo :: number, 0x4000) ~= 0, -- no statistic in the attack
+				}
+				weapons[item.iid] = weapon
 			end
-			return weight
+			return weapon
 		end
 	end
-	return 0
+	return nil
+end
+
+-- The kinds of a class: armor, horse, flier...
+local kinds: { [string]: number } = {}
+local function kind(jid: string?): number
+	if not jid then return 0 end
+	if not kinds[jid] then
+		local record = data.find("job", jid)
+		local fields = record and data.get("job", record)
+		kinds[jid] = if fields then fields.class_types_rt :: number else 0
+	end
+	return kinds[jid]
 end
 
 local stats = { "hp", "str", "mag", "skl", "spd", "lck", "def", "res" }
@@ -96,17 +122,23 @@ function gba.apply(options: Options?)
 	end)
 
 	-- Speed: constitution carries the weapon, not strength. Hit: half of the luck. The game decides on a
-	-- second attack from this speed, 4 above the other's in both games.
+	-- second attack from this speed, 4 above the other's in both games. An effective weapon has twice its might.
 	battle.on_forecast(function(f)
-		local function side(s: ForecastSide): (ForecastSideChange?)
+		local function side(s: ForecastSide, other: ForecastSide): (ForecastSideChange?)
 			local unit = s.unit and units.get(s.unit)
 			local now = s.unit and units.stats(s.unit)
 			if not unit or not now then return nil end
-			local weight = held(unit)
+			local weapon = held(unit)
+			local weight = if weapon then weapon.weight else 0
 			local change = gba.speed(now.spd, weight, now.con) - gba.speed(now.spd, weight, now.str)
-			return { speed = s.speed + change, avoid = s.avoid + 2 * change, hit = s.hit - now.lck + now.lck // 2 }
+			local new: ForecastSideChange = { speed = s.speed + change, avoid = s.avoid + 2 * change, hit = s.hit - now.lck + now.lck // 2 }
+			local foe = other.unit and units.get(other.unit)
+			if weapon and foe and bit32.band(weapon.against, kind(foe.jid)) ~= 0 then
+				new.attack = gba.effective(s.attack, if weapon.bare then 0 elseif weapon.magic then now.mag else now.str, weapon.might)
+			end
+			return new
 		end
-		local a, d = side(f.attacker), side(f.defender)
+		local a, d = side(f.attacker, f.defender), side(f.defender, f.attacker)
 		if not a or not d then return nil end
 		-- A rate that is not the plain difference was decided by the game: a side that cannot strike, a skill.
 		local function rate(s: ForecastSide, other: ForecastSide, new: ForecastSideChange, against: ForecastSideChange)

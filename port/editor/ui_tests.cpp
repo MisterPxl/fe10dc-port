@@ -769,6 +769,10 @@ static int run() {
     CHECK(places().size() == 1 && places()[0].kind == "door" && places()[0].turn == 1 && tale.problem.empty() && tale.unplayable.empty());
     hit("remove place");
     CHECK(encode(q) == whole);
+    square({0,0}); hit("wall");
+    CHECK(places().size() == 1 && places()[0].kind == "wall" && places()[0].hp == 20 && tale.problem.empty() && tale.unplayable.empty());
+    hit("remove place");
+    CHECK(encode(q) == whole);
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     hit("add chapter"); // Nell cannot have died
@@ -778,6 +782,12 @@ static int run() {
     type(ImGuiKey_4); // Goal: the victory no longer sets the flag, then the unit seizes instead of arriving
     hit("flag/"+q.flags[0]);
     CHECK(q.chapters[0].sets.empty() && tale.problem.empty());
+    CHECK(back());
+    pick("Item won",q.items[1].id);
+    CHECK(q.chapters[0].prize == q.items[1].id && tale.problem.empty() && tale.limits.empty());
+    pick("Item won","");
+    CHECK(q.chapters[0].prize.empty() && encode(q) == whole);
+    hit("undo");
     CHECK(back());
     pick("victory","seize");
     CHECK(q.chapters[0].reach->kind == "seize" && same(q.chapters[0].reach->target,{4,1}) && tale.problem.empty());
@@ -794,6 +804,16 @@ static int run() {
     hit("kept/"+q.chapters[0].units[1].id);
     CHECK(q.chapters[0].also_lost == std::vector<string>{q.chapters[0].units[1].id} && tale.problem.empty());
     CHECK(back());
+    // What an enemy leaves when it falls. It goes with the item itself; a player unit has no such field.
+    hit("tree/chapter/crossing/unit/courier");
+    CHECK(Hands::sees("add item") && !Hands::sees("Item dropped"));
+    hit("tree/chapter/crossing/unit/sentry");
+    pick("Item dropped",q.chapters[0].units[2].items[0]);
+    CHECK(q.chapters[0].units[2].drop == q.chapters[0].units[2].items[0] && tale.problem.empty() && tale.limits.empty());
+    hit("item/0/remove");
+    CHECK(q.chapters[0].units[2].items.empty() && q.chapters[0].units[2].drop.empty() && tale.problem.empty());
+    hit("undo");
+    CHECK(!q.chapters[0].units[2].drop.empty() && back());
     // A line that plays during the chapter, with a portrait. The moment goes with its last line.
     hit("tree/chapter/crossing/dialogue");
     hit("add line");
@@ -808,6 +828,10 @@ static int run() {
     pick("moment","battle");
     pick("Against",said().units[0].id);
     CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with == said().units[0].id && tale.problem.empty());
+    pick("moment","death");
+    CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with.empty() && tale.problem.empty());
+    pick("Who falls",said().units[1].id);
+    CHECK(said().moments[0].unit == said().units[1].id && tale.problem.empty());
     pick("moment","area");
     CHECK(said().moments[0].kind == "area" && tale.problem.empty());
     pick("Trigger","start");
@@ -816,6 +840,86 @@ static int run() {
     CHECK(said().moments.size() == 1 && tale.problem.empty());
     hit("remove");
     CHECK(said().moments.empty() && tale.problem.empty());
+    // A scene: a line in front of a picture takes any place, a face, or nobody.
+    hit("add line");
+    auto& stage = const_cast<Chapter&>(said()).events;
+    const auto last = stage.size() - 1;
+    stage[last].background = "s/f94";
+    turn();
+    CHECK(tale.problem.empty());
+    pick("Portrait","mid-left");
+    pick("Expression","smile");
+    pick("Eyes","closed");
+    CHECK(said().events[last].side == "mid-left" && said().events[last].mood == "smile" && said().events[last].eyes == "closed" && tale.problem.empty());
+    pick("Trigger","outro");
+    CHECK(said().events[last].trigger == "outro" && tale.problem.empty());
+    pick("does","leave");
+    CHECK(said().events[last].leave && said().events[last].side.empty() && said().events[last].text.empty() && !tale.problem.empty()); // nobody came in
+    pick("does","");
+    CHECK(!said().events[last].leave);
+    pick("Speaker","");
+    CHECK(said().events[last].speaker.empty() && tale.problem.empty()); // a picture alone
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole);
+    // The world map: the disc's, a camera, a light and a route, and all of it goes away again.
+    hit("add line");
+    {
+        const auto at = said().events.size() - 1;
+        auto now = [&]() -> const auto& { return said().events[at]; };
+        pick("Trigger","intro");
+        hit("disc map");
+        CHECK(now().map == "tellius" && tale.problem.empty());
+        pick("camera","here");
+        CHECK(now().view && now().view->height == 160 && tale.problem.empty());
+        const auto spot = writer.at("field/View X");
+        writer.click(ImVec2(Hands::spot("field/View X").high.x-8,spot.y));
+        CHECK(now().view->at.x == 241 && tale.problem.empty());
+        pick("marks","here");
+        CHECK(now().marks && now().marks->empty() && tale.problem.empty());
+        hit("add mark");
+        pick("Mark color 1","yellow");
+        CHECK(now().marks->size() == 1 && now().marks->front().color == "yellow" && now().marks->front().at.x == 241 && tale.problem.empty());
+        hit("remove mark 1");
+        CHECK(now().marks->empty());
+        hit("add route"); hit("add point");
+        pick("Route color","blue");
+        CHECK(now().route && now().route->points.size() == 3 && now().route->color == "blue" && tale.problem.empty());
+        hit("remove point 1");
+        CHECK(now().route->points.size() == 2);
+        hit("no route");
+        CHECK(!now().route && tale.problem.empty());
+        hit("no world map");
+        CHECK(now().map.empty() && !tale.problem.empty()); // the camera has no map, and its field stays in sight
+        pick("camera","");
+        CHECK(!now().view);
+    }
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole);
+    // Units that walk: a line becomes a walk, takes a second unit, and speaks again.
+    hit("add line");
+    const auto told = said().events.size() - 1;
+    pick("does","walk");
+    CHECK(said().events[told].walks.size() == 1 && said().events[told].speaker.empty() && said().events[told].text.empty() && tale.problem.empty());
+    const auto first = said().events[told].walks[0];
+    hit("add walk");
+    CHECK(said().events[told].walks.size() == 2 && tale.problem.empty());
+    pick("Who walks 2",said().units[2].id);
+    CHECK(said().events[told].walks[1].unit == said().units[2].id && tale.problem.empty());
+    hit("walk leaves 2");
+    CHECK(said().events[told].walks[1].leave && tale.problem.empty());
+    hit("undo"); hit("undo"); hit("undo");
+    CHECK(said().events[told].walks.size() == 1 && said().events[told].walks[0].unit == first.unit && same(said().events[told].walks[0].to,first.to));
+    const auto goal = writer.at("field/To X");
+    writer.click(ImVec2(Hands::spot("field/To X").high.x-8,goal.y));
+    CHECK(said().events[told].walks[0].to.x == first.to.x+1);
+    hit("tree/chapter/crossing/unit/courier");
+    hit("scene"); // the tile is marked for the unit that is selected
+    hit("map");
+    hit("tree/chapter/crossing/dialogue");
+    hit("undo");
+    CHECK(said().events[told].walks[0].to.x == first.to.x);
+    pick("does","");
+    CHECK(said().events[told].walks.empty() && !said().events[told].speaker.empty() && !said().events[told].text.empty() && tale.problem.empty());
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole);
     hit("settings");
@@ -949,6 +1053,17 @@ static int run() {
     CHECK(q.items[0].own.weapon.size() == 1 && back());
     pick("Rank to use it","E");
     CHECK(q.items[0].own.rank == "E" && tale.problem.empty() && back());
+    pick("Only for",q.characters[0].id);
+    CHECK(q.items[0].only == q.characters[0].id && tale.problem.empty() && tale.limits.empty());
+    hit("effective/horse"); hit("effective/armor");
+    CHECK(q.items[0].effective == (std::vector<string>{"horse","armor"}) && tale.problem.empty() && tale.limits.empty());
+    hit("effective/horse");
+    CHECK(q.items[0].effective == std::vector<string>{"armor"} && tale.problem.empty());
+    pick("Only for","");
+    hit("effective/armor"); // as the copy again
+    CHECK(q.items[0].only.empty() && q.items[0].effective.empty() && encode(q) == whole);
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
 
     hit("tree/database/Terrain"); // the riverbank
     fill("BONUSES/avoid","20");
@@ -959,6 +1074,9 @@ static int run() {
     CHECK(q.terrain[0].costs == (std::map<string,int>{{"foot",3},{"rider",20}}) && tale.problem.empty() && tale.limits.empty());
     hit("restore/COSTS OF MOVEMENT");
     CHECK(q.terrain[0].costs.empty());
+    pick("Scene of a fight","forest"); // near the top of the list
+    CHECK(q.terrain[0].fight == "forest" && tale.problem.empty() && tale.limits.empty());
+    pick("Scene of a fight","");
     hit("restore/BONUSES");
     CHECK(q.terrain[0].own.empty() && encode(q) == whole);
     while (tale.dirty()) hit("undo");
@@ -1018,6 +1136,29 @@ static int run() {
     std::ofstream(gallery_home / "bad.png") << "no picture";
     CHECK(choose(gallery_home / "bad.png") && q.characters[0].portrait == sitter+"-2.png" && FindWindowByName("##studio dialog")->Active);
     type(ImGuiKey_Escape);
+    { // A world map of the project, for a line.
+        auto& lines = const_cast<Chapter&>(q.chapters[0]).events;
+        hit("tree/chapter/"+q.chapters[0].id+"/dialogue");
+        CHECK(lines.empty());
+        hit("add line");
+        pick("Trigger","intro");
+        CHECK(choose(gallery_home / "one.png","world map") && lines[0].map == q.chapters[0].id+"-map.png" && lines[0].background.empty() && tale.problem.empty());
+        hit("no world map");
+        CHECK(lines[0].map.empty());
+        CHECK(choose(gallery_home / "one.png","background") && lines[0].background == q.chapters[0].id+"-scene.png" && lines[0].map.empty());
+        hit("no background");
+        hit("black screen");
+        CHECK(lines[0].background == fe10::campaign::dark && tale.problem.empty());
+        hit("no background");
+        CHECK(choose(gallery_home / "one.png","illustration") && lines[0].illustration == q.chapters[0].id+"-picture.png" && lines[0].background.empty() && tale.problem.empty());
+        hit("add line");
+        CHECK(Hands::sees("Portrait"));
+        pick("Trigger","intro");
+        CHECK(lines.size() == 2 && lines[1].trigger == "intro" && tale.problem.empty() && !Hands::sees("Portrait")); // nobody stands there
+        for (int i = 0; i < 11; ++i) hit("undo");
+        CHECK(q.chapters[0].events.empty() && tale.problem.empty());
+        hit("tree/database/Characters");
+    }
     hit("no portrait");
     CHECK(q.characters[0].portrait.empty() && tale.problem.empty());
     // And one for an item, under a name of its own.

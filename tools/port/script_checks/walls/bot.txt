@@ -1,0 +1,63 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit walks one tile, next to its wall at column 9.
+# After Break Wall the game asks for the weapon and the wall: OK takes the first of each.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK blocked
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 11 10
+wait 20
+press 0x100 4 150
+log MARK other
+cursor 8 10
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 60
+log MARK owner
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 8 8
+wait 20
+press 0x100 4 150
+pick Break Wall
+wait 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+shot
+wait 600
+log MARK breaker
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+pick Break Wall
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+shot
+wait 300
+log MARK save
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+quit

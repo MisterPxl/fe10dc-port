@@ -385,7 +385,7 @@ void Studio::outliner() {
                     chapter = i; tile = c.props[size_t(k)].position; with = Tool::Scenery;
                 }
         }
-        auto speaker = [&](const Dialogue& e) { return name_of(p.characters,e.speaker)+": "+e.text; };
+        auto speaker = [&](const Dialogue& e) { return e.walks.empty() ? name_of(p.characters,e.speaker)+": "+e.text : "Walk: "+walk_text(e); };
         if (!narrowed || std::any_of(c.events.begin(),c.events.end(),[&](auto& e) { return hit(speaker(e)); })) {
             const auto lines = line_of(key+"/dialogue",1,Icon::Bubble,violet,"Dialogue",to_string(c.events.size())+(c.events.size() == 1 ? " line" : " lines"),
                                        false,c.events.empty() ? leaf : shut);

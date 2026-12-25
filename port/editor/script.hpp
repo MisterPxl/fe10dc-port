@@ -12,7 +12,7 @@ namespace fe10::editor::rd {
 enum EventKind : uint8_t { Plain = 0, FlagSet = 1, Turn = 3, Area = 4, Location = 5, AfterAction = 7, Talk = 8, BattleTalk = 9, UnitDefeat = 11 };
 
 // Commands of a Location event: maps_events.md 4.2.
-enum Command : uint16_t { Visit = 9, Door = 11, Chest = 12, Seize = 13, Escape = 14, Arrive = 42 };
+enum Command : uint16_t { Visit = 9, Door = 11, Chest = 12, Seize = 13, Escape = 14, Arrive = 42, Break = 58 };
 
 class Script {
     Bytes strings, code;
@@ -32,7 +32,15 @@ public:
     size_t text(const std::string& s) { return push(strings, s); }
     void op(uint8_t opcode) { code.push_back(opcode); }
     void arg(const std::string& s) { operand(0x1d, text(s)); }
-    void arg(int n) { operand(0x1a, size_t(n)); }
+    void arg(int n) {
+        if (n < 0) { // as the disc's scripts do
+            arg(-n);
+            return op(0x27);
+        }
+        if (n <= 0x7fff) return operand(0x1a, size_t(n));
+        op(0x1b);
+        word(code, uint32_t(n));
+    }
     template<class... Args> void value(const char* name, Args... args) {
         (arg(args), ...);
         invoke(name, sizeof...(args));

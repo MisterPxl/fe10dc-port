@@ -279,19 +279,22 @@ string Studio::import_music(const fs::path& sound) {
     return {};
 }
 
-// The copy has the ID of the character or item.
+// The copy has the ID of the character, item or chapter.
 string Studio::import_picture(const fs::path& picture) {
     const auto& [of,id] = sitter;
-    const bool item = of == Table::Items;
-    const int who = item ? find_id(doc.project.items,id) : find_id(doc.project.characters,id);
+    const bool item = of == Table::Items, scene = backed >= 0;
+    const int who = scene ? find_id(doc.project.chapters,id) : item ? find_id(doc.project.items,id) : find_id(doc.project.characters,id);
+    if (scene && who >= 0 && size_t(backed) >= doc.project.chapters[size_t(who)].events.size()) return "This line of the dialogue is gone.";
     if (who < 0 || !doc.army() || doc.example || doc.root().empty()) return "Save the project first.";
     rd::Bytes bytes;
     rd::Picture seen;
     if (!read(picture,4,bytes)) return "Choose a PNG picture of 4 MB at most.";
     if (auto why = rd::png_read(bytes,seen); !why.empty()) return "Cannot use this picture: "+why+".";
+    const char* suffix = !scene ? item ? "-icon" : "" : backing == &Dialogue::map ? "-map" : backing == &Dialogue::illustration ? "-picture" : "-scene";
     string name;
-    if (auto why = keep(picture,bytes,id+(item ? "-icon" : ""),".png",name); !why.empty()) return why;
-    auto& kept = item ? doc.project.items[size_t(who)].icon : doc.project.characters[size_t(who)].portrait;
+    if (auto why = keep(picture,bytes,id+suffix,".png",name); !why.empty()) return why;
+    auto* told = scene ? &doc.project.chapters[size_t(who)].events[size_t(backed)] : nullptr;
+    auto& kept = told ? told->*backing : item ? doc.project.items[size_t(who)].icon : doc.project.characters[size_t(who)].portrait;
     if (kept != name) {
         doc.before_change();
         kept = name;

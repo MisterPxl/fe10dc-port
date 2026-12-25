@@ -585,6 +585,19 @@ int fn_800D9AC8(int id, int ax, int ay) {
     x = ax;
     y = ay;
     path = fn_8010B964(u, &x, &y, 0, 0);
+#if TARGET_PC
+    /* With no way to the tile the path can lead anywhere and has no end: the unit would walk off the map for good. A script of
+       a campaign can ask for that (docs/formats/maps_events.md 4.5). A real path always ends on its tile. */
+    if (path) {
+        const u8* step = (const u8*)path;
+        int px = u->x, py = u->y;
+        for (int i = 0; i < 0x100 && *step != 0x40; i++, step++) {
+            px += (*step == 2) - (*step == 1);
+            py += (*step == 4) - (*step == 8);
+        }
+        if (*step != 0x40 || px != x || py != y) path = 0;
+    }
+#endif
     if (path) {
         fn_80126EB0(u, (s8)*(u8*)&x, (s8)*(u8*)&y);
         if (lbl_804CB700 & 0x8001) {

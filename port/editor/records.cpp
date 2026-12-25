@@ -136,8 +136,9 @@ int8_t s8(uint8_t v) { return int8_t(v); }
 // Offsets in a record of ItemData, in the order of weapon_numbers, and in the numbers at the end of the others.
 // The game's words for weapon_types, in the order of a rank string.
 constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
+constexpr const char* disc_kinds[]{"SFXC_ARMOR", "SFXC_KNIGHT", "SFXC_FLY", "SFXC_BEAST", "SFXC_DRAGON"}; // as effective_kinds
 constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24;
-constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
+constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_movement = 0x34, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
 // TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
 // terrain_numbers at these places. Units that fly have a set of their own, in 3 to 5.
@@ -423,6 +424,20 @@ int person_level(const Image& image, const string& id) {
     return std::max<int>(1, image.data[people->at(id).first + 2]);
 }
 
+int movement_of(const Image& image, const string& id) {
+    Image copy = image;
+    uint32_t begin = 0, end = 0;
+    const auto classes = Data(copy).walk(jobs, begin, end);
+    return classes && classes->count(id) ? image.data[classes->at(id).first + job_movement] : -1;
+}
+
+bool enters(const Image& image, const string& terrain, int movement) {
+    Image copy = image;
+    const auto known = find_terrains(image, Data(copy));
+    if (movement < 0 || !known || !known->count(terrain)) return true;
+    return image.data[be(image.data, terrain_record(image, known->at(terrain)) + 8) + terrain_cost[0].first + uint32_t(movement)] != 0xff;
+}
+
 string person_face(const Image& image, const string& id) {
     Image copy = image;
     uint32_t begin = 0, end = 0;
@@ -446,12 +461,6 @@ string terrain_label(const Terrain& t) { return "MT_own_" + t.id; }
 string add_terrains(Image& image, const Project& p) {
     if (std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return !t.changed(); })) return {};
     const char* damaged = "FE10Data.cms has an unknown terrain table.";
-    constexpr uint32_t row = 404; // of a map in BattleTerrIndex: its name, then the ground of a fight on each terrain
-    const auto* scenes = image.find("BattleTerrIndex");
-    if (!scenes || !room(image.data, scenes->offset, 4)) return damaged;
-    const uint32_t views = scenes->offset + 4;
-    const uint32_t maps = uint32_t(image.data[scenes->offset + 2]) << 8 | image.data[scenes->offset + 3];
-    if (!room(image.data, views, uint64_t(maps)*row)) return damaged;
     Data data(image);
     const auto known = find_terrains(image, data);
     if (!known) return damaged;
@@ -475,9 +484,66 @@ string add_terrains(Image& image, const Project& p) {
             rules.bytes[terrain_flags] &= uint8_t(~1u); // or the game puts nobody there when a map starts (fn_8010B7F8)
         data.point(record + 8, data.put(rules));
         data.write(record + 4, terrain_label(t));
-        for (uint32_t m = 0; m < maps; ++m) // the ground of the fight on each map
-            std::copy_n(image.data.begin() + views + m*row + 4 + 2*from->second, 2, image.data.begin() + views + m*row + 4 + 2*to->second);
     }
+    return {};
+}
+
+// Both tables are written again, with a row for each chapter: the disc has none for some of the maps that a long campaign
+// uses, and no name for some of the scenes.
+string add_fights(Image& image, const Project& p, const std::vector<Slot>& slots) {
+    const char* damaged = "FE10Data.cms has an unknown terrain table.";
+    auto label = [&](const char* name) {
+        return std::find_if(image.labels.begin(), image.labels.end(), [&](auto& l) { return l.name == name; });
+    };
+    const auto rows = label("BattleTerrIndex"), names = label("BattleTerrName");
+    if (rows == image.labels.end() || names == image.labels.end() || slots.size() < p.chapters.size()) return damaged;
+    Data data(image);
+    const auto known = find_terrains(image, data);
+    if (!known) return damaged;
+
+    std::vector<string> scenes;
+    auto number = [&](const string& scene) {
+        auto at = std::find(scenes.begin(), scenes.end(), scene);
+        if (at == scenes.end()) at = scenes.insert(at, scene);
+        return uint16_t(at - scenes.begin());
+    };
+    auto usual = [&](const char* key) {
+        return number(std::find_if(std::begin(fights), std::end(fights), [&](auto& f) { return string(key) == f.key; })->scene);
+    };
+    Record index;
+    auto half = [&](uint16_t v) { index.bytes.push_back(uint8_t(v >> 8)), index.bytes.push_back(uint8_t(v)); };
+    half(terrain_records);
+    half(uint16_t(p.chapters.size()));
+    for (size_t n = 0; n < p.chapters.size(); ++n) {
+        const auto& map = p.chapters[n].radiant;
+        const bool flat = map && map->map == flat_scene;
+        std::vector<uint16_t> row(terrain_records + 1, 0xffff); // the game then takes the first one, and rows are aligned
+        row[0] = usual(flat ? "plain" : "town"); // the only map of the disc is the town of the prologue
+        if (auto deck = known->find(bridge_deck); flat && deck != known->end()) row[deck->second] = usual("bridge");
+        for (size_t i = 0; i < p.terrain.size(); ++i) {
+            const auto& t = p.terrain[i];
+            const char* scene = flat || !t.fight.empty() ? fight_scene(t) : nullptr;
+            if (!scene) continue;
+            const char* rules = own_terrain(p, i);
+            for (auto& g : grounds) if (!rules && t.radiant == g.key) rules = g.name;
+            const auto at = known->find(rules ? rules : "");
+            if (at == known->end()) return damaged;
+            row[at->second] = number(scene);
+        }
+        index.texts[uint32_t(index.bytes.size())] = slots[n].map;
+        index.bytes.insert(index.bytes.end(), 4, uint8_t(0));
+        for (auto v : row) half(v);
+    }
+    Record list;
+    for (auto& scene : scenes) {
+        list.texts[uint32_t(list.bytes.size())] = scene;
+        list.bytes.insert(list.bytes.end(), 4, uint8_t(0));
+    }
+    align(image.data);
+    rows->offset = data.put(index);
+    names->offset = data.put(list);
+    for (auto& [at, s] : index.texts) data.write(rows->offset + at, s);
+    for (auto& [at, s] : list.texts) data.write(names->offset + at, s);
     return {};
 }
 
@@ -577,6 +643,26 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
     }
     if (!data.grow(jobs, added)) return damaged;
 
+    // The game ties a weapon to a person with a letter: the attribute eqA goes with the skill SID_EQ_A. Those of the
+    // records that the project copies stay theirs.
+    string letters = "ABCDEFGHI";
+    auto keeps = [&](const string& text, const string& start) {
+        if (text.size() == start.size() + 1 && text.rfind(start, 0) == 0) letters.erase(std::remove(letters.begin(), letters.end(), text.back()), letters.end());
+    };
+    for (auto& c : p.characters)
+        if (auto found = people->find(c.base); found != people->end())
+            for (uint32_t i = 0; i < image.data[found->second.first]; ++i) keeps(data.text(found->second.first + person_skills + 4*i), "SID_EQ_");
+    for (auto& i : p.items)
+        if (auto found = things->find(i.base); found != things->end())
+            for (uint32_t n = 0; n < image.data[found->second.first + 0x35]; ++n) keeps(data.text(found->second.first + 0x38 + 4*n), "eq");
+    std::map<string, char> owners; // by character
+    for (auto& i : p.items) {
+        if (i.only.empty() || owners.count(i.only)) continue;
+        if (letters.empty()) return "Item " + i.id + ": the game has no room for one more character with weapons of their own.";
+        owners[i.only] = letters.front();
+        letters.erase(letters.begin());
+    }
+
     added.clear();
     for (auto& i : p.items) {
         auto found = things->find(i.base);
@@ -589,7 +675,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             r.bytes[item_icon] = 0;
             r.bytes[item_icon + 1] = uint8_t(own->second);
         }
-        if (!i.own.weapon.empty() || !i.own.rank.empty()) {
+        if (!i.own.weapon.empty() || !i.own.rank.empty() || !i.only.empty() || !i.effective.empty()) {
             const auto type = data.text(found->second.first + 0x0c);
             if (std::find(std::begin(disc_types), std::end(disc_types), type) == std::end(disc_types))
                 return "Item " + i.id + ": " + i.base + " is not a weapon.";
@@ -597,6 +683,24 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                 if (auto own = i.own.weapon.find(weapon_numbers[n]); own != i.own.weapon.end())
                     r.bytes[weapon_offset + n] = uint8_t(own->second);
             if (!i.own.rank.empty()) r.text(item_rank, string(1, letter(i.own.rank)));
+            if (!i.only.empty()) {
+                for (uint32_t n = r.bytes[0x35]; n-- > 0;) // whoever the copied one was for
+                    if (const auto text = data.text(found->second.first + 0x38 + 4*n); text.size() == 3 && text.rfind("eq", 0) == 0) {
+                        r.drop(0x38 + 4*n);
+                        --r.bytes[0x35];
+                    }
+                r.insert(0x38 + 4*r.bytes[0x35], string("eq") + owners.at(i.only));
+                ++r.bytes[0x35];
+            }
+            if (!i.effective.empty()) {
+                const uint32_t list = 0x38 + 4*r.bytes[0x35];
+                for (; r.bytes[0x36]; --r.bytes[0x36]) r.drop(list);
+                for (size_t n = 0; n < std::size(effective_kinds); ++n) {
+                    if (std::find(i.effective.begin(), i.effective.end(), effective_kinds[n]) == i.effective.end()) continue;
+                    r.insert(list + 4*r.bytes[0x36], disc_kinds[n]);
+                    ++r.bytes[0x36];
+                }
+            }
         }
         added.push_back(std::move(r));
     }
@@ -633,6 +737,10 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             }
         const string name = "Character " + c.id;
         if (auto why = teach(r, 0, person_skills, c.own, name); !why.empty()) return why;
+        if (auto own = owners.find(c.id); own != owners.end()) {
+            r.insert(person_skills + 4*r.bytes[0], string("SID_EQ_") + own->second);
+            ++r.bytes[0];
+        }
         tail = 0x20 + 4*r.bytes[0];
         if ((c.own.skills || role.own.skills) && stand.skills + visible(r, 0, person_skills).size() > 6)
             return name + ": more than the 6 skills a unit shows, those of " + role.id + " included.";

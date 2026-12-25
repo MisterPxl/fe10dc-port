@@ -425,6 +425,104 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Cracked walls, items to win and personal weapons, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+What Chapter 2 of The Blazing Blade needed ([record](GBA_RULES.md#chapter-2)): [`places`](../formats/campaign.md#places) with the kind `wall`, `drop` of a unit, `item` of a victory, `only` and `effective` of an item.
+All are optional.
+
+- **In the game:** `tools/port/script_checks/walls/check.sh`, 11 checks in the game and 52 lines in all. Three walls close three lanes: nobody crosses, a wall of 1 HP falls at the first blow, one of 100 stays. After a Battle Save
+  and a resume the walls are as they were, and the second blow takes the other one down, so its HP were kept. A weapon of another character gives no **Break Wall**, one's own does. The defeated enemy leaves its item, and the victory gives its own.
+- **In the files:** `verify.py` compares the HP, event, model, turn and terrain of each wall, the mark of the dropped item, who gets the item of the victory, and the letter and the kinds of a weapon.
+- **In Campaign Studio:** `fe10_editor_ui` adds and removes a wall. It also clicks the item dropped, the item of the victory, the owner and the kinds. They were looked at in the real application, with a campaign that uses them.
+- **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
+- Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, a full pack at the victory.
+
+### Black screens and illustrations, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A scene can play in front of black, or over a picture that shows whole on the screen ([format](../formats/campaign.md#black-screens-and-illustrations)).
+`script_checks/frames` plays one campaign in 4:3 and 16:9 at once, in under half a minute: every line passes.
+
+- **Seen in the game**, in both formats: a text without a name, a voice called `??` and a portrait in front of black; a picture of the project of 4:3, a wide one and a tall one, with all sides on the screen; three of the disc, larger than the screen;
+  a picture without a text; before the map, at its start, at the victory and after it.
+- **By hand-written bots**, looked at in 16:9 pictures: the same at a turn, in an area, in a talk, before a fight, at a death and at the defeat, and the map comes back; the scenes skipped with PLUS in the `intro` and at the victory.
+- **How:** the commands and windows of the disc's own scripts ([containers.md](../formats/containers.md#s-directory-and-srectbin-conversation-backgrounds-and-cgs), [text.md](../formats/text.md)), no hook and no change in the game code.
+- **Found by failing:** the builder could not write a negative number in a script, and said "too much dialogue". It now does as the disc: the number, then `neg`.
+- **`verify.py`** reads the windows, the pictures, their places and their sizes again without the builder's code.
+- **In Campaign Studio:** **Dialogue** has **Black screen** and **Illustration**. `fe10_editor_ui` clicks them. **F5** plays an illustration after the victory (`FE10_GOAL=scene fe10_editor_engine_tests --goals`). Not looked at in the real application.
+- **The rest:** the 22 other campaign checks of `script_checks` pass; 51 projects without the new fields build the same files as before; graphics tests 15 of 15, format tests 35 of 35, editor tests with ASan and UBSan 6 of 6.
+- **Known:** with nine games at once on one computer, some pictures of a trial stayed black, also before any such scene. Two at a time, the same campaigns show everything. The cause was not looked for.
+- Not run: Windows, Rev 1, a comparison with Dolphin, a Battle Save after such a scene.
+
+### The world map, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A line of the `intro` or the `outro` can open a world map, with a camera, lights, routes and portraits ([format](../formats/campaign.md#the-world-map), [what the game does](../formats/maps_events.md#5-the-world-map)).
+`script_checks/worlds` plays one campaign in 4:3 and 16:9 at once, in under a minute: every line passes.
+
+- **Seen in the game:** two maps of the project and that of the disc; camera, lights, routes and portraits at their places in both formats; a map before and after a background, in the `intro` and the `outro`; a text of two pages.
+  By hand-written bots, looked at in pictures: 20 lights, 5 portraits and 8 routes at once; the scene skipped with PLUS in the `intro` and in the `outro`, and the chapter goes on.
+- **How:** the game knows its maps by name and has four pictures. The builder replaces two of them and writes the scripts as the disc's are. Three bits that no script of the disc uses tell the port to count places
+  in pixels of the picture, or of the screen for portraits: on 16:9 the disc's own scripts leave the camera beside its place. `ppcheck`: identical.
+- **A fault of the port, corrected:** the lines of the routes did not show, only the arrow heads, on the maps of the disc as well ([P4_GFX.md](P4_GFX.md)). The scenes of *Radiant Dawn* itself were not played again, nor compared with Dolphin.
+- **`verify.py`** reads the scripts, the texts, the routes and the pictures again without the builder's code.
+- **In Campaign Studio:** the map of a line, camera, lights and routes with their numbers. `fe10_editor_ui` clicks them. Not looked at in the real application, and nothing is placed by a click on the picture.
+- **The rest:** the 21 other campaign checks of `script_checks` pass; 47 projects without the new fields, the FE7 chapters among them, build the same files as before; graphics tests 15 of 15, format tests 5 of 5, both also with ASan and UBSan but for the interface.
+- Not done: small figures that walk on the map. Not run: Windows, Rev 1.
+
+### Scenes of fights, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A fight takes the 3D scene of the terrain where the attacked unit stands, and a terrain can name another one with `fight` ([format](../formats/campaign.md#terrain)).
+`script_checks/fights` plays 17 packages, six at a time, in under a minute: 17 PASS.
+
+- **Before:** the scenes came from the disc chapter whose place a chapter takes. A first chapter on a plain fought in a town, a third one indoors.
+- **Seen in the game:** the fourteen scenes, each read from the disc by the game and looked at in pictures; the scenes of the presets `bushes`, `shallows` and `paved`. The prologue of the FE7 campaign, in a copy: Lyn is attacked in a wood.
+- **How:** the builder writes the game's two tables again ([fe10data.md](../formats/fe10data.md#battleterrindex--battleterrname)), no hook. `verify.py` reads them with `fe10data.py`.
+- **Choice of the scenes:** 30 were compared in pictures. Those of the disc for general use, which no map names, give the plain, the wood and the mountain.
+- **Not a fault of a scene:** the ground or the fighters can be missing in the first seconds of a scene seen for the first time, in fast mode with several games at once. The same scenes were whole when four games ran instead of six, and again with the same cache.
+- **Found by failing:** the tile behind an opened door or a fallen wall lost the bonuses and costs of its terrain. It keeps them now; `verify.py` sees it, in `script_checks/fights`.
+- **In the editor:** **Database → Terrain → Scene of a fight**, clicked by `fe10_editor_ui`. Not looked at.
+- Not run: Windows, Rev 1, two fliers over each scene, shots over water, a bridge made of scenery.
+
+### Last words, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A [moment](../formats/campaign.md#moments) of the kind `death`: lines as a unit falls. The builder writes a `unit_defeat` event before the one that ends the chapter, as [the disc](../formats/maps_events.md#42-trigger-kinds) does.
+
+- **In the game:** two more campaigns in `script_checks/moments`, 259 PASS with the others. A hurt enemy says nothing; one who dies speaks and is answered, then leaves its item; a boss speaks before the lines of the victory; the leader, killed in the enemy's
+  phase, before those of the defeat.
+- **In Campaign Studio:** **During the chapter → A unit falls**, clicked by `fe10_editor_ui` and looked at.
+- **Found by looking:** the Scene of a campaign whose characters have a `mouth` or `eyes` did not open ("unknown field mouth"), since the story scenes. The copy for the Scene, in format 1, now keeps only what that format has, and a test builds one with every newer field.
+  The Scene and **F5** of the three-chapter campaign were then seen to work.
+- Not run: Windows, Rev 1, a death on the turn of a green or yellow unit, by poison, or in a Battle Save.
+
+### Units that walk in a talk, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A line of `events` can have `walk` instead of a text: units go to a tile, together, and the next line waits ([format](../formats/campaign.md#units-that-walk)).
+`script_checks/walks` packages two campaigns and plays them five times in half a minute, 152 PASS.
+
+- **Seen in the game** (each tile of each walk in the log, and pictures): one unit around closed ground and past another one; four sides at once; the unit that enters an area; both sides of a talk, who can still act; somebody else before a fight; two
+  who leave, and the player's one in the next chapter; after the victory; a line whose flag is not set; the places after a Battle Save and a resume; PLUS before and during a walk; somebody who is carried; somebody behind a closed door.
+- **How:** the functions of the disc's own scripts ([maps_events.md](../formats/maps_events.md#45-how-a-script-walks-units)), no hook.
+- **Found by failing:** with no way to the tile, the game walked the unit off the map for good. The builder refuses the ways it can know, and `UnitMovePos` of the port (`TARGET_PC`) leaves the unit where it is.
+- **In the editor:** **Dialogue → Does → Units walk**, with who, where, **Leaves the map there** and **Another unit**. The Scene and the layout mark where the selected unit is sent. The UI test does it, with undo; one picture of the panel was looked at.
+  **F5** plays it: `fe10_editor_engine_tests --goals`, case `talk`.
+- **Independent check:** `verify.py` reads the walks again in the scripts: who, where, who leaves, and that the script waits.
+- The River Post and the three campaigns of `moments` build the same files as before, byte for byte, so `builder_version` stays. The new bot command `drawn` logs where the units are drawn.
+- **Not tested:** Windows, Rev 1, a flying unit, a map with heights, a walk by hand in the editor, the events of the disc after its prologue with the change in `UnitMovePos`.
+
+### Scenes, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+Dialogue in front of a picture, before the map (`intro`), after the victory (`outro`) or during a chapter, and portraits whose eyes and mouth move ([format](../formats/campaign.md#scenes)).
+`script_checks/scenes` packages a campaign with made-up pictures and plays it in 14 s, 57 PASS.
+
+- **Seen in the game:** two own pictures and one of the disc; the places, who leaves, a voice from outside, the darker ones; closed eyes in a scene and in a balloon; the map after the opening scene; the closing scene after the victory. 16:9 picture.
+- **Heard only as a trace** (`FE10_TRACE_BGM`): the music starts, changes with a new background and ends before the map.
+- **Found by failing:** the frames of a face stand behind the portrait, which needs holes there ([containers.md](../formats/containers.md#facefacedatabin-portrait-table)). F5 gave up on a chapter with an opening scene
+  ("RD could not place the units"), as it waited for units while the lines waited for the player: it now counts from the map on, and shows the scene.
+- **In the editor:** **Dialogue** has the opening and closing scene as triggers, **Background**, **Music from here**, places, expression, eyes, and who leaves. The UI test does it. **F5** plays them: `fe10_editor_engine_tests --goals`, case `scene`
+  (`FE10_GOAL=scene` for it alone). The `mouth` and `eyes` of a character have no panel: write them in `database.json`.
+- **Independent check:** `verify.py` reads the scenes again, line by line, with the places, the pictures and the records.
+- The River Post and the campaign of `portraits` build the same files as before, byte for byte. Balloons with a portrait changed on purpose: a rest after commas and sentences, and pages that end with a sentence.
+- **Not tested:** a 4:3 picture, Windows, Rev 1, the panel by hand, a Battle Save after a scene in the middle of a chapter, skipping a scene with the skip button.
+
 ### Own portraits, macOS ARM64, RFEE01 Rev 0, 2026-12-22
 
 Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), first part: `portrait` on a character names a PNG in `art/` of the project

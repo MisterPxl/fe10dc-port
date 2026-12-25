@@ -16,6 +16,8 @@ local function exp(l1: number, l2: number, dealt: boolean, killed: boolean, bonu
 end
 log.info(string.format("EXP %d %d %d %d %d %d", exp(1, 2, false, false, 0), exp(1, 2, true, false, 0), exp(1, 2, true, true, 0),
 	exp(20, 1, true, true, 0), exp(1, 4, true, true, 40), exp(10, 5, true, true, 0, 60)))
+-- Three times 5 on 2, three times 8 on 10; an effect that the game has cancelled; an attack of 0 by a skill.
+log.info(string.format("STRONG %d %d %d %d", gba.effective(17, 2, 4), gba.effective(34, 10, 8), gba.effective(5, 2, 4), gba.effective(6, 6, 0)))
 local rolls = 0
 local function sequence(list: { number }): () -> number
 	rolls = 0

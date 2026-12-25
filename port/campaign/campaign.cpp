@@ -298,23 +298,42 @@ struct Catalog {
             }
         });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait"}, {"base"}));
+            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait", "mouth", "eyes"}, {"base"}));
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);
             values(c, project.characters.back().own);
-            picture(c, "portrait", project.characters.back().portrait);
+            auto& last = project.characters.back();
+            picture(c, "portrait", last.portrait);
+            for (auto [name, frames] : {std::pair{"mouth", &last.mouth}, {"eyes", &last.eyes}}) {
+                if (!c.value.find(name)) continue;
+                auto part = c[name];
+                part.object({"picture", "x", "y"});
+                picture(part, "picture", frames->picture);
+                frames->at = {part["x"].number(), part["y"].number()};
+                if (last.portrait.empty()) part.fail("needs a portrait");
+            }
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon"}, {"radiant", "base"}));
+            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon", "only", "effective"}, {"radiant", "base"}));
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
             base(i, "IID_", project.items.back().base);
             values(i, project.items.back().own);
-            picture(i, "icon", project.items.back().icon);
+            auto& last = project.items.back();
+            picture(i, "icon", last.icon);
+            if (i.value.find("only")) last.only = i["only"].ref(characters, "character");
+            if (i.value.find("effective")) {
+                Ids seen;
+                i["effective"].each([&](Field kind) {
+                    last.effective.push_back(kind.choice(Keys(std::begin(effective_kinds), std::end(effective_kinds))));
+                    if (!seen.insert(last.effective.back()).second) kind.fail("duplicate kind");
+                });
+                if (seen.empty()) i["effective"].fail("expected at least one kind");
+            }
         });
         db["terrain"].each([&](Field t) {
-            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal", "costs"} : Keys{"radiant"});
+            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal", "costs", "fight"} : Keys{"radiant"});
             project.terrain.push_back({{t["id"].define(terrain), t["name"].text()}});
             auto& last = project.terrain.back();
             if (t.value.find("radiant")) last.radiant = t["radiant"].id();
@@ -330,6 +349,10 @@ struct Catalog {
                 if (last.costs.empty()) costs.fail("expected at least one cost");
                 if (last.radiant.empty()) costs.fail("needs a radiant terrain to change");
             }
+            if (t.value.find("fight")) {
+                last.fight = t["fight"].choice(Keys(std::begin(terrain_fights), std::end(terrain_fights)));
+                if (last.radiant.empty()) t["fight"].fail("needs a radiant terrain to change");
+            }
         });
     }
 
@@ -341,7 +364,7 @@ struct Catalog {
             if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
         }
         if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn"});
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn", "drop"});
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
             if (unit.ai == "walk" && !u.value.find("to")) u.fail("missing field to");
             if (unit.ai != "walk" && u.value.find("to")) u["to"].fail("only the ai walk goes to a tile");
@@ -366,7 +389,122 @@ struct Catalog {
         return true;
     }
 
+    static std::string background(Field f) {
+        const auto s = f.text();
+        const bool disc = s.size() == 5 && s.rfind("s/", 0) == 0 && s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789", 2) == std::string::npos;
+        if (!disc && s != dark && !(portable_path(s) && s.size() > 4 && s.compare(s.size() - 4, 4, ".png") == 0))
+            f.fail("expected a portable relative path to a .png file, s/NAME of the disc or " + std::string(dark));
+        return s;
+    }
+
+    static std::string world(Field f) {
+        const auto s = f.text();
+        if (s != disc_map && !(portable_path(s) && s.size() > 4 && s.compare(s.size() - 4, 4, ".png") == 0))
+            f.fail("expected a portable relative path to a .png file, or " + std::string(disc_map));
+        return s;
+    }
+
+    // Who stands in front of the picture of a scene, line after line of one trigger.
+    struct Stage { bool open = false, map = false, whole = false; size_t routes = 0; std::string flag; std::map<std::string, std::string> places; }; // by character
+    static void staged(Field e, const Dialogue& line, Stage& stage) {
+        if (!line.walks.empty()) {
+            if (scene_only(line.trigger)) return e["walk"].fail("the " + line.trigger + " has no map to walk on");
+            if (stage.open) e["walk"].fail("nobody walks behind a background: put the walk before the scene");
+            return;
+        }
+        if (!line.map.empty() && !line.background.empty()) return e["map"].fail("a line has a map or a background, not both");
+        if (!line.illustration.empty() && !(line.map + line.background).empty()) return e["illustration"].fail("a line has an illustration, a map or a background, not two of them");
+        if (!line.map.empty() && !scene_only(line.trigger)) return e["map"].fail("the world map shows in the intro and the outro only");
+        if (line.opens()) stage = {true, !line.map.empty(), !line.illustration.empty(), 0, line.flag, {}};
+        if (!line.music.empty() && (!line.opens() || !scene_only(line.trigger)))
+            e["music"].fail("needs a background, an illustration or a map, in the intro or the outro");
+        if (line.on_map() && !stage.map) return e[line.view ? "view" : line.marks ? "marks" : "route"].fail("needs a map before it");
+        if (line.route && ++stage.routes > most_routes) e["route"].fail("more than " + std::to_string(most_routes) + " routes on one map");
+        if (!stage.open) {
+            if (scene_only(line.trigger)) return e.fail("the " + line.trigger + " has no battle map: its first line needs a background, an illustration or a map");
+            if (line.speaker.empty()) return e.fail("missing field speaker");
+            if (line.text.empty()) return e.fail("missing field text");
+            if (!line.side.empty() && line.side != "left" && line.side != "right") return e["side"].fail("without a background, expected one of left right");
+            if (line.leave) return e["leave"].fail("needs a background");
+            if (line.side.empty() && !(line.mood + line.eyes).empty()) e.fail("mood and eyes need a side");
+            return;
+        }
+        if (line.flag != stage.flag) return e.fail("the lines of a scene have the same if as its first line");
+        if (stage.whole && (!line.side.empty() || line.leave || !(line.mood + line.eyes).empty()))
+            return e[!line.side.empty() ? "side" : line.leave ? "leave" : line.mood.empty() ? "eyes" : "mood"].fail("nobody stands in front of an illustration");
+        if (stage.map && !(line.mood + line.eyes).empty()) return e[line.mood.empty() ? "eyes" : "mood"].fail("faces do not move on the world map");
+        const bool there = stage.places.count(line.speaker) != 0;
+        if (line.speaker.empty() && (!line.side.empty() || line.leave || !(line.mood + line.eyes).empty())) return e.fail("missing field speaker");
+        if (line.leave) {
+            if (!line.text.empty() || !line.side.empty()) return e["leave"].fail("goes without text and side");
+            if (!there) return e["leave"].fail(line.speaker + " is not in the scene");
+            stage.places.erase(line.speaker);
+            return;
+        }
+        if (line.text.empty() && line.side.empty() && !line.opens() && !line.on_map()) return e.fail("missing field text");
+        if (!line.side.empty()) {
+            for (auto it = stage.places.begin(); it != stage.places.end();) it = it->second == line.side ? stage.places.erase(it) : std::next(it);
+            stage.places[line.speaker] = line.side;
+            if (stage.places.size() > most_on_stage) e["side"].fail("more than " + std::to_string(most_on_stage) + " portraits in the scene");
+        } else if (!there && !(line.mood + line.eyes).empty()) e.fail("mood and eyes need somebody in the scene");
+    }
+
+    // Whether the units that walk in the dialogue can be there, as far as a project tells. Where they stand is known at
+    // the start only: later the player and the game move them.
+    static void walking(Field events, const Chapter& c, const std::map<std::string, std::string>& who, const std::map<std::string, int>& uses) {
+        struct Known { std::map<std::string, Tile> stands; std::map<std::string, std::string> gone; };
+        std::map<std::string, Known> known; // by trigger
+        auto unit_of = [&](const std::string& id) -> const Unit& {
+            return *std::find_if(c.units.begin(), c.units.end(), [&](auto& u) { return u.id == id; });
+        };
+        auto& start = known["start"];
+        for (auto& u : c.units) if (!u.turn) start.stands[u.id] = u.position;
+        for (auto& u : c.units) if (u.turn) {
+            const std::string why = "arrives at turn " + std::to_string(u.turn) + ", after this line";
+            start.gone[u.id] = why;
+            for (auto& m : c.moments) if (m.kind == "turn" && m.turn < u.turn) known[m.id].gone[u.id] = why;
+        }
+        if (!c.boss.empty()) known["victory"].gone[c.boss] = "is defeated in the victory";
+        if (c.reach && c.reach->kind == "escape") known["victory"].gone[c.reach->unit] = "has left in the victory";
+        if (c.rout()) for (auto& u : c.units) if (u.side == "enemy") known["victory"].gone[u.id] = "is defeated in the victory";
+        if (c.also_lost.empty() && !c.limit) known["defeat"].gone[c.lose_if_lost] = "is lost in the defeat";
+        for (auto& m : c.moments) if (m.kind == "battle")
+            for (auto& id : {m.unit, m.with}) if (!id.empty()) known[m.id].gone[id] = "is about to fight in " + m.id;
+        for (auto& m : c.moments) if (m.kind == "death") known[m.id].gone[m.unit] = "falls in " + m.id;
+        size_t i = 0;
+        events.each([&](Field e) {
+            const auto& line = c.events[i++];
+            if (line.walks.empty()) return;
+            auto& now = known[line.trigger];
+            Ids moved;
+            std::set<std::pair<int, int>> goals;
+            size_t n = 0;
+            e["walk"].each([&](Field w) {
+                const auto& walk = line.walks[n++];
+                const auto& id = walk.unit;
+                const auto& unit = unit_of(id);
+                if (unit.character.empty()) return w["unit"].fail(id + " is a free place: nobody knows who stands there");
+                // The game finds the unit by its character.
+                if (uses.at(who.at(id)) > 1) return w["unit"].fail(who.at(id) + " is placed twice in this chapter, a walk needs a character of its own");
+                if (auto gone = now.gone.find(id); gone != now.gone.end()) return w["unit"].fail(id + " " + gone->second);
+                if (!moved.insert(id).second) return w["unit"].fail(id + " walks twice in this line, use another line");
+                if (!goals.emplace(walk.to.x, walk.to.y).second) return w.fail("two units of this line walk to the same tile");
+                for (auto& place : c.places)
+                    if (place.closed() && place.position.x == walk.to.x && place.position.y == walk.to.y) return w.fail("a " + place.kind + " closes this tile");
+                for (auto& [other, tile] : now.stands)
+                    if (tile.x == walk.to.x && tile.y == walk.to.y)
+                        return w.fail(other == id ? id + " stands on this tile already" : other + " stands on this tile: it can walk away first, before " + id + " in the list");
+                if (walk.leave && c.names(id)) return w["leave"].fail(id + " is a unit of the victory or the defeat");
+                now.stands.erase(id);
+                if (!line.flag.empty()) return; // whether it walks is only known in the game
+                if (walk.leave) now.gone[id] = "has left before";
+                else if (line.trigger == "start") now.stands[id] = walk.to;
+            });
+        });
+    }
+
     void chapter(Field doc, Chapter& out) {
+        std::map<std::string, Stage> stages; // by trigger
         const bool v2 = format == 2;
         doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
@@ -448,6 +586,7 @@ struct Catalog {
             unit.position = position(u);
             if (!occupied.emplace(unit.position.x, unit.position.y).second) u.fail("tile already occupied");
             if (u.value.find("items")) u["items"].each([&](Field item) { unit.items.push_back(item.ref(items, "item")); });
+            if (u.value.find("drop")) unit.drop = u["drop"].ref(Ids(unit.items.begin(), unit.items.end()), "item of this unit");
         });
         if (players.empty()) return doc["units"].fail(v2 ? "expected at least one player unit that joins or is forced"
                                                          : "expected at least one player unit");
@@ -465,7 +604,7 @@ struct Catalog {
         };
         auto win = doc["victory"];
         const auto kind = win["kind"].choice(v2 ? Keys{"rout", "boss", "survive", "seize", "arrive", "escape"} : Keys{"reach", "rout"});
-        const Keys sets = v2 ? Keys{"set"} : Keys{};
+        const Keys sets = v2 ? Keys{"set", "item"} : Keys{};
         if (kind == "rout") {
             win.object({"kind"}, sets);
             if (!enemy) win.fail(v2 ? "rout requires an enemy who is there from the start" : "rout requires an enemy");
@@ -488,6 +627,7 @@ struct Catalog {
                 if (!seen.insert(out.sets.back()).second) flag.fail("duplicate flag");
             });
         }
+        if (win.value.find("item")) out.prize = win["item"].ref(items, "item");
         auto loss = doc["defeat"];
         loss.object({"kind", "unit"}, v2 ? Keys{"others", "turns"} : Keys{});
         loss["kind"].choice({"unit_lost"});
@@ -516,12 +656,14 @@ struct Catalog {
             if (out.survive >= out.limit) loss["turns"].fail("the turn limit must be longer than the " + std::to_string(out.survive) + " turns of the victory");
             else if (late.count(goal) && late[goal] > out.limit) loss["turns"].fail(goal + " arrives after the turn limit");
         }
-        Ids known{"start", "victory", "defeat"};
+        Ids known{"start", "victory", "defeat", "intro", "outro"};
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
             auto& moment = out.moments.emplace_back();
             moment.id = m["id"].define(known);
-            moment.kind = m["on"].choice({"turn", "area", "talk", "battle"});
-            // The game knows the two units by their characters.
+            moment.kind = m["on"].choice({"turn", "area", "talk", "battle", "death"});
+            // The game knows the units by their characters.
+            Ids named;
+            for (auto& [id, character] : who) named.insert(id);
             auto party = [&](const char* field, const Ids& units, const char* kind) {
                 auto id = m[field].ref(units, kind);
                 if (uses[who[id]] > 1) m[field].fail(who[id] + " is placed twice in this chapter, a " + moment.kind + " needs a character of its own");
@@ -540,10 +682,11 @@ struct Catalog {
             } else if (moment.kind == "talk") {
                 m.object({"id", "on", "unit", "with"});
                 moment.unit = party("unit", players, "player unit");
-                Ids named;
-                for (auto& [id, character] : who) named.insert(id);
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
+            } else if (moment.kind == "death") {
+                m.object({"id", "on", "unit"});
+                moment.unit = party("unit", named, "unit with a character");
             } else {
                 m.object({"id", "on", "unit"}, {"with"});
                 moment.unit = party("unit", enemies, "enemy unit");
@@ -551,13 +694,63 @@ struct Catalog {
             }
         });
         Keys triggers{"start", "victory", "defeat"};
+        if (v2) triggers.insert(triggers.end(), {"intro", "outro"});
         for (auto& m : out.moments) triggers.push_back(m.id);
         doc["events"].each([&](Field e) {
-            e.object({"on", "speaker", "text"}, v2 ? Keys{"if", "side"} : Keys{});
-            out.events.push_back({e["on"].choice(triggers),
-                                  e["speaker"].ref(characters, "character"), e["text"].text()});
-            if (e.value.find("if")) out.events.back().flag = e["if"].ref(flags, "flag");
-            if (e.value.find("side")) out.events.back().side = e["side"].choice({"left", "right"});
+            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave", "walk", "illustration", "map", "view", "marks", "route"});
+            else e.object({"on", "speaker", "text"});
+            auto& line = out.events.emplace_back();
+            line.trigger = e["on"].choice(triggers);
+            auto has = [&](const char* field) { return e.value.find(field) != nullptr; };
+            if (!v2 || has("speaker")) line.speaker = e["speaker"].ref(characters, "character");
+            if (!v2 || has("text")) line.text = e["text"].text();
+            if (has("if")) line.flag = e["if"].ref(flags, "flag");
+            if (has("side")) line.side = e["side"].choice(Keys(std::begin(scene_places), std::end(scene_places)));
+            if (has("background")) line.background = background(e["background"]);
+            if (has("music")) line.music = e["music"].disc("BGM_");
+            if (has("illustration")) line.illustration = background(e["illustration"]);
+            if (has("map")) line.map = world(e["map"]);
+            auto point = [](Field p) { return Tile{p["x"].number(), p["y"].number()}; };
+            if (has("view")) {
+                e["view"].object({"x", "y", "height"});
+                line.view = View{point(e["view"]), e["view"]["height"].number(1)};
+            }
+            if (has("marks")) {
+                line.marks.emplace();
+                e["marks"].each([&](Field m) {
+                    m.object({"x", "y", "color"});
+                    line.marks->push_back({point(m), m["color"].choice(Keys(std::begin(map_colors), std::end(map_colors)))});
+                });
+                if (line.marks->size() > most_marks) e["marks"].fail("more than " + std::to_string(most_marks) + " marks");
+            }
+            if (has("route")) {
+                e["route"].object({"points", "color"});
+                line.route.emplace();
+                line.route->color = e["route"]["color"].choice(Keys(map_colors, map_colors + route_colors));
+                e["route"]["points"].each([&](Field p) {
+                    p.object({"x", "y"});
+                    line.route->points.push_back(point(p));
+                });
+                if (line.route->points.size() < 2 || line.route->points.size() > most_points) e["route"]["points"].fail("expected 2 to " + std::to_string(most_points) + " points");
+            }
+            if (has("mood")) line.mood = e["mood"].choice({"smile"});
+            if (has("eyes")) line.eyes = e["eyes"].choice({"closed", "half"});
+            if (has("leave")) line.leave = e["leave"].boolean();
+            if (has("leave") && !line.leave) e["leave"].fail("expected true, or no such field");
+            if (has("walk")) {
+                e.object({"on", "walk"}, {"if"});
+                e["walk"].each([&](Field w) {
+                    w.object({"unit", "x", "y"}, {"leave"});
+                    auto& walk = line.walks.emplace_back(Walk{w["unit"].ref(units, "unit"), position(w)});
+                    if (!w.value.find("leave")) return;
+                    walk.leave = w["leave"].boolean();
+                    if (!walk.leave) w["leave"].fail("expected true, or no such field");
+                    // The game gives a free place to the first member of the army who is not on the map.
+                    if (free_later && who.count(walk.unit) && army.count(who[walk.unit])) w["leave"].fail("a chapter with a free place that has a turn would call this unit back");
+                });
+                if (line.walks.empty()) e["walk"].fail("expected at least one unit");
+            }
+            if (v2) staged(e, line, stages[line.trigger]);
         });
         for (size_t i = 0; i < out.moments.size() && doc.error.empty(); ++i)
             if (std::none_of(out.events.begin(), out.events.end(), [&](auto& e) { return e.trigger == out.moments[i].id; }))
@@ -566,9 +759,10 @@ struct Catalog {
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
             auto& place = out.places.emplace_back();
-            place.kind = p["kind"].choice({"visit", "chest", "door"});
+            place.kind = p["kind"].choice({"visit", "chest", "door", "wall"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
             else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn"});
+            else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
             else p.object({"kind", "x", "y", "text"}, {"speaker", "item"});
             place.position = position(p);
             if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
@@ -577,8 +771,11 @@ struct Catalog {
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
             if (p.value.find("item")) place.item = p["item"].ref(items, "item");
             if (p.value.find("turn")) place.turn = p["turn"].number();
+            if (place.kind == "wall") place.hp = p["hp"].number(1);
+            if (place.hp > strongest_wall) p["hp"].fail("expected an integer in 1.." + std::to_string(strongest_wall));
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
         });
+        if (v2 && doc.error.empty()) walking(doc["events"], out, who, uses);
         // Everyone who can stand on this map can die in it, except the units of the defeat.
         joined.insert(placed.begin(), placed.end());
         Ids safe{who[out.lose_if_lost]};
@@ -640,7 +837,9 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         return false;
     };
     for (size_t i = 0; i < project.characters.size(); ++i)
-        if (!stored(project.characters[i].portrait, "database.json#/characters/" + std::to_string(i) + "/portrait", 4)) return std::nullopt;
+        for (auto [name, path] : {std::pair{"/portrait", &project.characters[i].portrait}, {"/mouth/picture", &project.characters[i].mouth.picture},
+                                  {"/eyes/picture", &project.characters[i].eyes.picture}})
+            if (!stored(*path, "database.json#/characters/" + std::to_string(i) + name, 4)) return std::nullopt;
     for (size_t i = 0; i < project.items.size(); ++i)
         if (!stored(project.items[i].icon, "database.json#/items/" + std::to_string(i) + "/icon", 4)) return std::nullopt;
     for (size_t i = 0; i < project.army.size(); ++i)
@@ -652,12 +851,21 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         if (!source.document("chapters/" + chapter.id + ".json", [&](Field doc) {
             catalog.chapter(doc, chapter);
         })) return std::nullopt;
+        for (size_t i = 0; i < chapter.events.size(); ++i)
+            if (own_background(chapter.events[i].background) &&
+                !stored(chapter.events[i].background, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/background", 4)) return std::nullopt;
+            else if (own_background(chapter.events[i].illustration) &&
+                     !stored(chapter.events[i].illustration, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/illustration", 4)) return std::nullopt;
+            else if (own_map(chapter.events[i].map) &&
+                     !stored(chapter.events[i].map, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/map", 4)) return std::nullopt;
         if (own_music(chapter.music) && !stored(chapter.music, "chapters/" + chapter.id + ".json#/music", 64)) return std::nullopt;
     }
     return project;
 }
 
 } // namespace
+
+bool scene_only(const std::string& trigger) { return trigger == "intro" || trigger == "outro"; }
 
 bool scenery_id(const std::string& s) {
     const auto name = s.find('/');
@@ -679,7 +887,13 @@ std::optional<Project> load(const fs::path& root, std::string& error, Documents&
 
 std::vector<std::string> art_files(const Project& project) {
     std::set<std::string> names;
-    for (const auto& c : project.characters) if (!c.portrait.empty()) names.insert(c.portrait);
+    for (const auto& c : project.characters)
+        for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture}) if (!path.empty()) names.insert(path);
+    for (const auto& c : project.chapters)
+        for (const auto& e : c.events) {
+            for (auto* picture : {&e.background, &e.illustration}) if (own_background(*picture)) names.insert(*picture);
+            if (own_map(e.map)) names.insert(e.map);
+        }
     for (const auto& i : project.items) if (!i.icon.empty()) names.insert(i.icon);
     for (const auto& c : project.chapters) if (own_music(c.music)) names.insert(c.music);
     return {names.begin(), names.end()};

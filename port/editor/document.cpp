@@ -80,7 +80,7 @@ string set_victory(Chapter& c, const string& kind, Tile tile) {
 int moment_of(const Chapter& c, const string& trigger) { return find_id(c.moments, trigger); }
 
 string moment_name(const Moment& m) {
-    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : "Battle";
+    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : m.kind == "death" ? "Last words" : "Battle";
 }
 
 void add_moment(Chapter& c, int line) {
@@ -104,6 +104,37 @@ bool singular(const Chapter& c, const Unit& unit) {
            std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == unit.character; }) == 1;
 }
 
+string add_walk(Chapter& c, int line, Tile tile) {
+    auto& event = c.events[size_t(line)];
+    auto taken = [&](Tile t) {
+        return occupant(c, t) >= 0 || barred(c, t) || std::any_of(event.walks.begin(), event.walks.end(), [&](auto& w) { return same(w.to, t); });
+    };
+    const int at = moment_of(c, event.trigger);
+    const auto* moment = at < 0 ? nullptr : &c.moments[size_t(at)];
+    for (auto& u : c.units) {
+        if (!singular(c, u) || std::any_of(event.walks.begin(), event.walks.end(), [&](auto& w) { return w.unit == u.id; })) continue;
+        if (u.turn && (event.trigger == "start" || (moment && moment->kind == "turn" && moment->turn < u.turn))) continue; // not there yet
+        if (moment && (moment->kind == "battle" || moment->kind == "death") && (u.id == moment->unit || u.id == moment->with)) continue;
+        std::optional<Tile> to;
+        auto far = [&](Tile t) { return std::abs(t.x - u.position.x) + std::abs(t.y - u.position.y); };
+        if (inside(c, tile) && !taken(tile)) to = tile;
+        else for (int y = 0; y < int(c.map.size()); ++y)
+            for (int x = 0; x < int(c.map.front().size()); ++x)
+                if (!taken({x, y}) && (!to || far({x, y}) < far(*to))) to = Tile{x, y};
+        if (!to) return "Every tile is taken.";
+        event.walks.push_back({u.id, *to});
+        return {};
+    }
+    return event.walks.empty() ? "A walk needs a unit with a character of its own, who is there then." : "Everybody who can walks already.";
+}
+
+string walk_text(const Dialogue& line) {
+    string out;
+    for (auto& w : line.walks)
+        out += (out.empty() ? "" : ", ") + w.unit + (w.leave ? " leaves by " : " to ") + std::to_string(w.to.x) + "," + std::to_string(w.to.y);
+    return out;
+}
+
 string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
     Moment next;
     next.id = c.moments[size_t(index)].id;
@@ -118,6 +149,10 @@ string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
         next.unit = first([](auto& u) { return u.side == "player"; });
         next.with = first([&](auto& u) { return u.id != next.unit; });
         if (next.unit.empty() || next.with.empty()) return "A talk needs a player unit and another one, each with a character of its own.";
+    } else if (kind == "death") {
+        next.unit = first([](auto& u) { return u.side == "enemy"; });
+        if (next.unit.empty()) next.unit = first([](auto&) { return true; });
+        if (next.unit.empty()) return "Last words need a unit whose character nobody else has in this chapter.";
     } else {
         next.unit = first([](auto& u) { return u.side == "enemy"; });
         if (next.unit.empty()) return "A battle needs an enemy whose character nobody else has in this chapter.";
@@ -136,6 +171,8 @@ bool can_resize(const Chapter& c, int w, int h) {
         if (!fits(far_end(p))) return false;
     for (const auto& p : c.places)
         if (!fits(p.position)) return false;
+    for (const auto& e : c.events)
+        for (const auto& w : e.walks) if (!fits(w.to)) return false;
     for (const auto& m : c.moments)
         if (m.kind == "area" && !fits({m.position.x + m.width - 1, m.position.y + m.height - 1})) return false;
     return true;
@@ -217,6 +254,8 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
     }
     if (table == Table::Classes)
         for (auto& ch : p.characters) rename(ch.class_id);
+    if (table == Table::Characters)
+        for (auto& i : p.items) rename(i.only);
     for (auto& c : p.chapters) {
         if (table == Table::Characters) {
             for (auto& u : c.units) rename(u.character);
@@ -225,8 +264,12 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
         } else if (table == Table::Terrain) {
             for (auto& row : c.map) for (auto& t : row) rename(t);
         } else if (table == Table::Items) {
-            for (auto& u : c.units) for (auto& i : u.items) rename(i);
+            for (auto& u : c.units) {
+                for (auto& i : u.items) rename(i);
+                rename(u.drop);
+            }
             for (auto& p : c.places) rename(p.item);
+            rename(c.prize);
         }
     }
 }

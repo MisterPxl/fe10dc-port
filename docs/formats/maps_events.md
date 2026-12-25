@@ -2,7 +2,7 @@
 
 Covers the battle map grid (`zmap/*/map.cmp` → `map.bin`), unit placement
 (`zmap/*/dispos_{n,h,c}.bin`), and the event script VM (`Scripts/*.cmb`).
-It also gives short notes on `gmap/rect`, `gmap/curve` and `FE10Conversation.cms`.
+It also describes the world map (`gmap/`) and gives short notes on `FE10Conversation.cms`.
 
 Tools (Python 3.9, stdlib only, in `tools/formats/`):
 
@@ -533,7 +533,7 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 8 | talk | pid_a, pid_b, both ways, flag/cond (Talk command) | C |
 | 9 | battle_talk | pid_a, pid_b (empty = anybody), both ways, flag/cond (boss quotes) | C |
 | 10 | unit_retreat | pid (startup.cmb, player units) | G |
-| 11 | unit_defeat | pid | C/G |
+| 11 | unit_defeat | pid. After the fight, before the unit fades (last words, below) | V |
 | 12 | clear_bonus | one string. Bodies call `Achieve_CLEAR_BONUS` and similar | G |
 | 14 | base_conversation | title, flag/function (`拠点会話_*`) | G |
 | 15 | unit_action | none. Bodies use `MindGetMe()` (tutorial hints) | G |
@@ -585,6 +585,14 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   as `扉`, 182, which nobody enters, fliers neither) and the main panel the open ground. `DoorOpen` finds the model with `fn_80135800(0x1000, 0x10)`, writes the object 0x21, plays the animation and marks the instance as gone, so `fn_801379F8` no longer
   applies its roof panels **[C]**. The maps of the disc have a different model each (`gate_day01` on 0104 with event 11 at (18, 12), `indr0405dr01`...). Breakable walls (`壊れる…`) and towers have the same flags.
   A roof layer that equals the main one except under the doors is enough. The menu asks which door to open, even when there is only one. A Battle Save keeps the open doors.
+- **A breakable wall is a door with HP [V]:** `SetFragile(x, y, hp)` (`fn_80097E88`) writes a map object of type 4 with the HP left and the full HP, kept with the list of traps in a save. The disc calls it from
+  `RegistLocationTT`, 5 to 70 HP: C0105 `SetFragile(11, 9, 40)`. The model is a roof as that of a door (`wall_sand_br01` on 0105, `indr0205br01` on 0205, doors too, as `gate_day01` on 0104), with the roof terrain
+  `壊れる射壁`, `壊れる外射壁` or `壊れる土嚢`, closed to everybody. The menu shows `MMM_FRAGW` ("Break Wall") for a unit whose weapon reaches the tile. At 0 HP the event 58 of the tile runs, as the disc writes it:
+  `DoorOpen(EventGetX(), EventGetY()); set(flag)`. Played with a map of our own (`script_checks/walls`, macOS ARM64, Rev 0, 2026-12-25): the damage is the attack power, and the HP left come back with a Battle Save.
+  A wall of the disc was not attacked.
+- **Last words [V]:** a `unit_defeat` with `TalkEvent_Die("MS_...")` for an enemy, and `LocalDieTalkWithBgmChange` with `BGM_DEAD1` for a leader, with `gf_complete` after the words of a boss (C0202) and `gf_gameover` before those of a
+  leader (C0104). Several `unit_defeat` for one person all run, in the order of the file. `TalkEvent_Die` is `BGMQuietOn(500)`, `TalkEvent`, `BGMQuietOff(1000)`. Played with an enemy, a boss and a leader of our own
+  (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-25): the unit kneels while it speaks.
 - `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
 - **Area, talk and battle talk [C]** (`fn_8009F768`, `fn_8009FC94`, `fn_8009FFE4`), all played (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-22):
@@ -743,16 +751,53 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
   keeps its own ID, name, map and script (+0x00 to +0x0C). Set in each copy: message file (+0x10), goals (+0x24: three difficulties of
   0x20 bytes, victory text at +0, defeat text at +0x0C), number (+0x84) and leader (+0xA4). Writer: `port/editor/records.cpp`.
 
-## 5. Brief: other files
+### 4.5 How a script walks units
+
+Read in the scripts of the disc and in the code, and played with scripts of our own (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walks`).
+
+- `UnitMovePos(unit, x, y)` (`fn_800D9AC8`) starts one walk and returns at once. Several in a row set out together. `UnitMoveWait()` of `startup.cmb` waits for all of them.
+  Example: C0102, turn 1: `TalkEvent_Map`, `UnitMovePos(v1, 11, 8)`, `UnitMoveWait()`, then the next talk.
+- The unit is on its new tile at once for the rules (`fn_80126EB0`); then `fn_80103410` shows the walk, about 12 frames for each tile. Its drawn position is the two f32 at unit +4 and +8.
+- The way comes from `fn_8010B964`: around ground that is closed to the class, and over tiles where other units stand. When the last tile is taken, the unit stops at the last free one of the way, or at the nearest free one.
+- **With no way to the tile** that path can lead anywhere and has no end mark: the unit walked off the map and never stopped. Whether a script of the disc can ask for that was not looked at. A real way (`fn_80116294`) always ends on its tile with 0x40. In the port, `UnitMovePos` then leaves the unit where it is.
+- While the player skips an event (`lbl_804CB700 & 0x8001`) there is no walk: the unit is put on the tile.
+- **Camera:** it follows a unit that walks while the unit has the option 0x40, which is on by default. `UnitFocusOn` and `UnitFocusOff` (`fn_800D8124`, `fn_800D805C`) change it. `UnitFocusByPID_Wait` goes to a unit first.
+- **Departure:** the scripts walk the unit to the edge, wait, and call `UnitEscape` (C0101, `ED_03`). A player unit goes to side 5 with it and is still in the army.
+- **By person:** `UnitMovePosByPID`, `UnitEscapeByPID` and `UnitFocusByPID` of `startup.cmb` do nothing for somebody who is not on the map (sides 0 to 3).
+- **Rescue:** a carrier moves the unit it carries, and `UnitEscape` takes both away. `UnitTstStatus(unit, 4)` is true for one who is carried, with 2 for one who carries.
+- **Openings only:** C0101, C0111, C0201, C0301 and C0302 move whole groups with `InstantDisposFirstRank(group)` and `DisposContinueRank(group)`, which find the units by the serial of their placement (unit +0x37E).
+  `fn_8013A054` clears it before each 3D battle scene, so this does not work later in a chapter.
+
+## 5. The world map
+
+Read in the code and in the scripts of the disc, and used by the builder of campaigns (`port/editor/world.cpp`, `script_checks/worlds`, macOS ARM64, Rev 0, 2026-12-25). **[V]** unless marked.
+
+- **Maps.** `lbl_80387D10` in the DOL has 16 bytes for each: ptr name (`GID_0302`), u16 picture, ptr message file, ptr `gmap/rect` file. The number of the picture chooses one of four fixed files of
+  `gmap/tpl/`: 0 `gmap_zentai` (1024 x 960, of which the code takes 760 rows), 1 `gmap_dayne`, 2 `gmap_crimea`, 3 `gmap_tokasakusen`. The size of 1 and 2 comes from the file.
+- **Two screens.** Each picture has a copy `_w` for 16:9, squeezed to 0.7638191 of its width, towards the middle, in a frame of the same size. The code squeezes lights, routes and portraits in the same way.
+- **Script.** `GMapBuild(name)`, `GMapSetCurrentGID(name)`, `GMapHazeOff(0)`, `GMapKill(name)`. Names and commands as in the disc's scripts:
+
+| Command | Meaning |
+|---|---|
+| `GMapMove(x, y, sx, sy, frames, mode)` | The pixel x, y of the picture goes to the middle of the screen of 608 x 448, and the scale is sx, sy / 10000. Mode 0, 1 or 2 is the kind of movement; 2 slows down at the end |
+| `GMapPointOn(i, x, y, size, rgb)`, `GMapPointOffAll()` | One of 20 lights, at a place **of the screen**: it does not follow the camera. Size in percent |
+| `GMapCurveEntry(name)`, `GMapCurveDraw(name)` | Loads a route, then lets it grow. Eight at once |
+| `FaceCreate(i, face, x, y, ms, flags)`, `FaceDelete(i, ms)`, `FaceDeleteImmAll()` | A portrait at a place of the screen. Flags 0x680f looks to the right, 0x680e to the left. On a 16:9 screen the place moves towards the middle **of the map**, wherever that is |
+
+- **Text.** The window `[RGMAP会話]` (`RID_GMAP会話`) has a dark strip at the bottom, a plate for the name and no portraits. `[R背景会話]` hides the map.
+- **Routes**, `gmap/curve/NAME.bin`, big-endian: u32 0, char name[0x18] at 4, u32 frames at 0x1C, u32 number of points n at 0x20, u32 kind of line at 0x24 (1 to 8, a width in `linedefineN.bin` and an image of `gmap.tpl`; 3 is the most usual),
+  u32 colour at 0x28 (0 red, 1 green, 2 blue), u32 0, then n x {f32 place[3], f32 tangent[3]}, a Hermite spline with z = 0. The whole picture is 608 wide and 448 high. The size is 0x30 + 24n; files of 20 bytes are stubs.
+  The colour grows brighter and darker all the time.
+
+Bits that only the port knows (`#if TARGET_PC`), for campaigns: 0x100 in the mode of `GMapMove` corrects the place for 16:9, 0x1000 in the size of `GMapPointOn` takes pixels of the picture, 0x100000 in the flags of
+`FaceCreate` keeps the place of the screen. No script of the disc uses them.
+
+## 6. Brief: other files
 
 - **gmap/rect/RectGmapNNNN*.bin** are IS containers. Each label `RID_GMAPNNNN<name>` has a 0x3C-byte
   record: ptr name, u32 0x01000384, …, ptr texture `gmap/tpl/gmap_NNNN.cms` (+0x20),
   then position and size data (for example `00f0 0150`). These are world-map sprite rectangles, the same
   "RID" rect format as `window/Rect*.bin` and `s/rect.bin`. **[G]**
-- **gmap/curve/curveNNNN_k.bin** are raw big-endian, 0x30-byte header: u32 0, char name[0x18]
-  (@4), u32 duration (frames?) @0x1C, u32 point count n @0x20, u32 ? @0x24, u32 ? @0x28,
-  u32 0 @0x2C. Then n × {f32 pos[3], f32 tangent[3]} (z = 0), so file size = 0x30 + 24n.
-  This is likely a world-map army movement path (Hermite spline). 20-byte files are stubs. **[V]** size rule, **[G]** meaning.
 - **FE10Conversation.cms** (LZ10 + IS container): `CONV_INFO_DATA` = u32 count (101)
   followed by 0x30-byte entries {ptr CID, ptr MID title, ptr MID text, ptr FLG_ flag,
   ptr PID[7], u32 value (2/3…)}. These are base conversations, each also labelled
@@ -761,7 +806,7 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
 
 ---
 
-## 6. Open questions
+## 7. Open questions
 
 - Which US difficulty uses which dispos file. Read the settings byte +0x11 at runtime.
 - Unit bytes 0x11 (high values), 0x13, 0x14..0x1B (stat modifiers?), 0x1C, and the 0x1D/0x1E facing encoding. Also group byte 3.

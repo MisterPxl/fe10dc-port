@@ -29,22 +29,47 @@ struct Ground {
     const char* name;
     uint8_t low[3], high[3];
     enum Pattern { Grass, Stone, Water, Sand, Leaves, Pools, Rock } pattern;
+    const char* fight; // of terrain_fights
     bool closed = false; // to everyone but fliers
 };
 inline constexpr Ground grounds[]{
-    {"plain", "\x95\xbd\x92\x6e", {104, 134, 72}, {176, 198, 112}, Ground::Grass},                   // 平地
-    {"paved", "\x90\xce\x8f\xf4", {104, 98, 90}, {224, 214, 198}, Ground::Stone},                // 石畳
-    {"shallows", "\x90\xf3\x90\xa3\x82\x50", {62, 134, 172}, {206, 240, 246}, Ground::Water},    // 浅瀬１
-    {"sand", "\x8d\xbb\x92\x6e\x82\x50", {206, 178, 124}, {248, 228, 178}, Ground::Sand},         // 砂地１
-    {"bushes", "\x96\xce\x82\xdd", {48, 78, 36}, {138, 182, 82}, Ground::Leaves},                  // 茂み
-    {"marsh", "\x8f\xc0", {146, 138, 80}, {92, 126, 120}, Ground::Pools},                             // 沼
+    {"plain", "\x95\xbd\x92\x6e", {104, 134, 72}, {176, 198, 112}, Ground::Grass, "plain"},                   // 平地
+    {"paved", "\x90\xce\x8f\xf4", {104, 98, 90}, {224, 214, 198}, Ground::Stone, "town"},                // 石畳
+    {"shallows", "\x90\xf3\x90\xa3\x82\x50", {62, 134, 172}, {206, 240, 246}, Ground::Water, "river"},    // 浅瀬１
+    {"sand", "\x8d\xbb\x92\x6e\x82\x50", {206, 178, 124}, {248, 228, 178}, Ground::Sand, "desert"},         // 砂地１
+    {"bushes", "\x96\xce\x82\xdd", {48, 78, 36}, {138, 182, 82}, Ground::Leaves, "forest"},                  // 茂み
+    {"marsh", "\x8f\xc0", {146, 138, 80}, {92, 126, 120}, Ground::Pools, "marsh"},                             // 沼
     // Not 水路, 湖 or 海: bandits cross those.
-    {"deep", "\x92\x72", {22, 62, 112}, {96, 158, 196}, Ground::Water, true},                        // 池
-    {"cliff", "\x8a\x52", {84, 74, 62}, {186, 170, 142}, Ground::Rock, true},                        // 崖
-    {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass},        // 進入禁止, the margin
+    {"deep", "\x92\x72", {22, 62, 112}, {96, 158, 196}, Ground::Water, "river", true},                        // 池
+    {"cliff", "\x8a\x52", {84, 74, 62}, {186, 170, 142}, Ground::Rock, "mountain", true},                        // 崖
+    {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass, "plain"},        // 進入禁止, the margin
 };
 
-// TerrainData has 199 records and no room for more. A terrain with bonuses or costs of its own takes one of these, variants
+// The 3D scene of a fight, in the order of terrain_fights: its name in FE10BMapData of FE10Battle.cms (Shift-JIS). The game's
+// own maps never name those with 汎用, "for general use".
+struct Fight { const char* key; const char* label; const char* scene; };
+inline constexpr Fight fights[]{
+    {"plain", "Plain", "\x62\x67\x94\xc4\x97\x70\x30\x31\x91\x90\x8c\xb4\x32"}, // bg汎用01草原2
+    {"forest", "Forest", "\x62\x67\x94\xc4\x97\x70\x30\x32\x90\x58\x97\xd1"}, // bg汎用02森林
+    {"mountain", "Mountain", "\x62\x67\x94\xc4\x97\x70\x30\x33\x8a\xe2\x8e\x52"}, // bg汎用03岩山
+    {"cliff", "Edge of a cliff", "\x62\x67\x30\x33\x31\x33\x8a\x52\x31"}, // bg0313崖1
+    {"river", "River", "\x62\x67\x30\x31\x30\x37\x90\xec"}, // bg0107川
+    {"bridge", "Bridge", "\x62\x67\x30\x31\x30\x37\x8b\xb4\x8f\xe3"}, // bg0107橋上
+    {"marsh", "Marsh", "\x62\x67\x30\x33\x30\x33\x8f\xc0\x92\x6e"}, // bg0303沼地
+    {"desert", "Desert", "\x62\x67\x30\x34\x30\x34\x8d\xbb\x94\x99"}, // bg0404砂漠
+    {"snow", "Snow", "\x62\x67\x30\x33\x31\x35\x95\xbd\x92\x6e\x31"}, // bg0315平地1
+    {"village", "Village", "\x62\x67\x30\x32\x30\x32\x91\xba\x31"}, // bg0202村1
+    {"town", "Town", "\x62\x67\x30\x31\x30\x31\x8a\x58"}, // bg0101街
+    {"rampart", "Rampart", "\x62\x67\x30\x32\x30\x35\x8f\xe9\x95\xc7\x31"}, // bg0205城壁1
+    {"hall", "Hall", "\x62\x67\x30\x31\x31\x31\x8e\xba\x93\xe0\x31"}, // bg0111室内1
+    {"cave", "Cave", "\x62\x67\x30\x32\x30\x33\x93\xb4\x8c\x41\x32"}, // bg0203洞窟2
+};
+static_assert(std::size(fights) == std::size(terrain_fights));
+constexpr char bridge_deck[] = "\x8b\xb4"; // 橋, the terrain on a bridge
+// Of a fight on this terrain; nullptr when it keeps what the scene has.
+const char* fight_scene(const Terrain& t);
+
+// TerrainData has 199 records and no room for more. A terrain with bonuses, costs or a fight of its own takes one of these, variants
 // that no map, script or placement of the disc names, in the order of the project (docs/formats/fe10data.md).
 inline constexpr const char* own_terrains[]{
     "\x95\xbd\x92\x6e\x82\x54", // 平地５
@@ -119,6 +144,10 @@ inline constexpr Scenery chest{"bmap0000/trsr01", "Treasure chest", "bmap0000", 
 // roof layer gives the rules of its tile, and DoorOpen takes it away. As plain scenery the same model stays open.
 // The disc writes 外扉 here, which the game reads as 扉: the host compares terrains, so write what it reads.
 inline constexpr Scenery door{"door", "Door", "bmap0104", "gate_day01", 1, 1, "\x94\xe0", 100}; // 扉
+// A wall that falls to attacks: for the game, a door with HP. As in C0105.
+inline constexpr Scenery cracked{"cracked", "Cracked wall", "bmap0105", "wall_sand_br01", 1, 1, "\x89\xf3\x82\xea\x82\xe9\x8e\xcb\x95\xc7", 100}; // 壊れる射壁
+inline bool opens(const Scenery* kind) { return kind == &door || kind == &cracked; } // a roof that DoorOpen takes away
+inline const Scenery& piece(const campaign::Place& p) { return p.kind == "door" ? door : p.kind == "wall" ? cracked : chest; } // of a closed place
 const Scenery* scenery(const string& key); // or nullptr
 
 // The terrain that a piece puts in place of the painted one, or "" when that stays.
