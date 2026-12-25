@@ -40,9 +40,20 @@ static void sheet(const fs::path& path, int w, int h) {
     SDL_DestroySurface(s);
 }
 static bool close(float a, float b) { return std::fabs(a - b) < 1e-4f; }
+static bool raw(const char* motion, const char* texture, Fe10Sprite& s) {
+    const Fe10SpriteUnit u{nullptr, nullptr, 0, motion, texture, 0, 0, 0};
+    return fe10_sprite_get(&u, &s) != 0;
+}
+static bool who(const char* person, const char* job, int side, const char* motion, float yaw, unsigned clock, Fe10Sprite& s) {
+    const std::string a = std::string("ymu/archer1/") + motion + ".ga";
+    const Fe10SpriteUnit u{person, job, side, a.c_str(), "ymu/archer1/archer1.tpl", yaw, 0, clock};
+    return fe10_sprite_get(&u, &s) != 0;
+}
+static uint32_t width(const Fe10Sprite& s) { return static_cast<const uint32_t*>(s.tex)[0]; }
 static bool get(const char* model, const char* motion, const char* texture, float yaw, float phase, Fe10Sprite& s) {
     const std::string a = std::string("ymu/") + model + "/" + motion + ".ga", t = std::string("ymu/") + model + "/" + texture + ".tpl";
-    return fe10_sprite_get(a.c_str(), t.c_str(), yaw, phase, &s) != 0;
+    const Fe10SpriteUnit u{nullptr, nullptr, 0, a.c_str(), t.c_str(), yaw, phase, 0};
+    return fe10_sprite_get(&u, &s) != 0;
 }
 
 int main() {
@@ -63,6 +74,18 @@ int main() {
     sheet(a / "large" / "wait_1.png", 32, 32);
     text(a / "knight1_sp_\xEF\xBD\x86" / "sprite.json", R"({"frame": [8, 8], "directions": 1})");
     sheet(a / "knight1_sp_\xEF\xBD\x86" / "wait_1.png", 8, 8);
+    // by class and side, with its own timing; one person of that class looks different
+    text(a / "JID_lord" / "sprite.json", R"({"pixels_per_tile": 16, "directions": 3, "mirror": true, "texture": "player", "brightness": 1.5,
+        "frame": [16, 16], "origin": [8, 14], "motions": {"wait_1": {"ticks": [30, 5, 30]}}})");
+    sheet(a / "JID_lord" / "player" / "wait_1.png", 48, 16);
+    sheet(a / "JID_lord" / "enemy" / "wait_1.png", 64, 16);
+    sheet(a / "JID_lord" / "player" / "atk_1.png", 32, 48);
+    text(a / "PID_lyn" / "sprite.json", R"({"frame": [16, 16]})");
+    sheet(a / "PID_lyn" / "wait_1.png", 80, 16);
+    text(a / "JID_BIRD-F" / "sprite.json", R"({"frame": [16, 16]})");
+    sheet(a / "JID_BIRD-F" / "wait_1.png", 96, 16);
+    text(a / "JID_slow" / "sprite.json", R"({"frame": [16, 16], "ticks": [0]})");
+    sheet(a / "JID_slow" / "wait_1.png", 16, 16);
     SDL_setenv_unsafe("FE10_USER_DIR", (root / "user").string().c_str(), 1);
     SDL_setenv_unsafe("FE10_MODS_DIR", mods.string().c_str(), 1);
 
@@ -88,16 +111,35 @@ int main() {
     CHECK(get("archer1", "wait_2", "archer1", 0, 0, s) && close(s.right - s.left, 10 / 16.0f));
     CHECK(get("archer1", "atk_1", "archer1", 0, 0, s) && close(s.right - s.left, 10 / 16.0f));
     // the folder of a battle model on the map is the same unit
-    CHECK(fe10_sprite_get("ymu/archer1~/wait_1.ga", "ymu/archer1~/archer1.tpl", 0, 0, &s));
+    CHECK(raw("ymu/archer1~/wait_1.ga", "ymu/archer1~/archer1.tpl", s));
     CHECK(get("lord", "wait_1", "any", 90, 0, s) && close(s.v0, 1 / 3.0f) && s.u0 < s.u1 && close(s.left, -6 / 32.0f));
     CHECK(get("lord", "wait_1", "any", 270, 0, s) && close(s.v0, 1 / 3.0f) && s.u0 > s.u1 && close(s.left, -10 / 32.0f));
     CHECK(get("lord", "wait_1", "any", 180, 0, s) && close(s.v0, 2 / 3.0f));
-    CHECK(fe10_sprite_get("ymu/knight1_sp_\x82\x86/wait_1.ga", "", 0, 0, &s));
+    CHECK(raw("ymu/knight1_sp_\x82\x86/wait_1.ga", "", s));
+    // person before class before model, and the side of the unit
+    CHECK(who("PID_lyn", "JID_lord", 0, "wait_1", 0, 0, s) && width(s) == 80 && close(s.brightness, 1));
+    CHECK(who("PID_kent", "JID_lord", 0, "wait_1", 0, 0, s) && width(s) == 48 && close(s.brightness, 1.5f));
+    CHECK(who("PID_kent", "JID_lord", 1, "wait_1", 0, 0, s) && width(s) == 64);
+    CHECK(who("PID_kent", "JID_lord", 2, "wait_1", 0, 0, s) && width(s) == 48);
+    CHECK(who("PID_kent", "JID_other", 0, "wait_1", 0, 0, s) && width(s) == 40);
+    CHECK(who(nullptr, "JID_BIRD/F", 7, "wait_1", 0, 0, s) && width(s) == 96);
+    CHECK(who(nullptr, "JID_slow", 0, "wait_1", 0, 0, s) && width(s) == 40);
+    // every kind of attack takes the sheet of an attack
+    CHECK(who(nullptr, "JID_lord", 0, "mag2_1", 0, 0, s) && width(s) == 32);
+    CHECK(who(nullptr, "JID_lord", 0, "poise_1", 0, 0, s) && width(s) == 48);
+    // its own timing, whatever the motion does, again and again
+    CHECK(who(nullptr, "JID_lord", 0, "wait_1", 0, 29, s) && close(s.u0, 0));
+    CHECK(who(nullptr, "JID_lord", 0, "wait_1", 0, 30, s) && close(s.u0, 1 / 3.0f));
+    CHECK(who(nullptr, "JID_lord", 0, "wait_1", 0, 64, s) && close(s.u0, 2 / 3.0f));
+    CHECK(who(nullptr, "JID_lord", 0, "wait_1", 0, 65, s) && close(s.u0, 0));
+    // a single row looks the same from every side, it is not flipped
+    CHECK(who(nullptr, "JID_lord", 0, "wait_1", 270, 0, s) && s.u0 < s.u1 && close(s.v0, 0) && close(s.v1, 1));
+    CHECK(who(nullptr, "JID_lord", 0, "atk_1", 270, 0, s) && s.u0 > s.u1);
     // these keep their 3D model
     CHECK(!get("broken", "wait_1", "any", 0, 0, s));
     CHECK(!get("large", "wait_1", "any", 0, 0, s));
     CHECK(!get("mage1", "wait_1", "mage1", 0, 0, s));
-    CHECK(!fe10_sprite_get("zmap/common.ga", "", 0, 0, &s) && !fe10_sprite_get(nullptr, nullptr, 0, 0, &s));
+    CHECK(!raw("zmap/common.ga", "", s) && !raw(nullptr, nullptr, s));
     const int read = textures;
     CHECK(get("archer1", "wait_1", "archer1", 0, 0, s) && textures == read);
 

@@ -86,7 +86,7 @@ res/<module>.luau           optional additional modules
 | `id`, `name` | Stable project ID and display text. |
 | `revision` | Positive content revision chosen by the author. Increment for a release. This alone gives no save compatibility guarantee. |
 | `chapters` | Non-empty ordered list of unique chapter IDs. The first is the entry, victory advances to the next, the last ends the campaign. No branches in v1. |
-| `overlays` (optional) | Array of paths relative to `files/`. Each path is also its VFS destination. |
+| `overlays` (optional) | Array of paths relative to `files/`. Each path is also its VFS destination. Those under `sprites/` are [pictures of the units](../port/UNIT_SPRITES.md#in-a-campaign). |
 | `rules` (optional) | Object with `runtime` equal to `"fe10.luau@1"` and `modules`, a list of relative `.luau` paths under `res/` including exactly one `main.luau`. Only main is the entry point. |
 
 Only listed files and the fixed JSON documents are inputs. For example, the

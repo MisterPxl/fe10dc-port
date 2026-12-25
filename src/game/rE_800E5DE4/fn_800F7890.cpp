@@ -526,7 +526,15 @@ static int SPR_Get(MapUnit* m, Fe10Sprite* s) {
     const char* a = fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), m->unkC7 < 0 ? 0 : m->unkC7);
     snprintf(motion, sizeof motion, "%s", a ? a : "");
     memcpy(lbl_803E8F98, keep, sizeof keep);
-    return fe10_sprite_get(motion, tex, SPR_Yaw((Mtx34*)((u8*)m + 0x38), (Mtx34*)fn_8000FB88()), SPR_Phase(m), s);
+    Fe10SpriteUnit u = {NULL, NULL, m->unkF4->unk8, motion, tex, SPR_Yaw((Mtx34*)((u8*)m + 0x38), (Mtx34*)fn_8000FB88()),
+                        SPR_Phase(m), (unsigned)fn_8017FA1C()};
+    if (!(m->flags & 4)) {                /* 4: transformed, only its model says what it is */
+        const u32* person = (const u32*)(void*)m->tbl;
+        const u32* job = (const u32*)(void*)m->data;
+        if (person) u.person = (const char*)fe10_p32(person[1]);
+        if (job) u.job = (const char*)fe10_p32(job[0]);
+    }
+    return fe10_sprite_get(&u, s);
 }
 static inline void SPR_Vtx(const f32* p, u32 c, f32 u, f32 v) {
     for (int k = 0; k < 3; k++) fe10_wgpipe.f32 = p[k];
@@ -589,6 +597,7 @@ static int SPR_Draw(MapUnit* m) {
     u32 c = 0;
     for (int k = 0; k < 3; k++) {
         int l = light ? set[2 + k] + (int)(light[4 + k] * lit) : set[2 + k] * 2;
+        l = (int)(l * s.brightness);
         int t = tint[k] * pulse >> 7;
         if (plain || acted) t = t < 0x80 ? t * 2 : 255;    /* these two do not double the colour later */
         c = c << 8 | (u32)(t * (l > 255 ? 255 : l) / 255);

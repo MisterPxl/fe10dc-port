@@ -1,7 +1,8 @@
 /* unitsprites.cpp: 2.5D sprites instead of the 3D map units (docs/port/UNIT_SPRITES.md).
  *
- * A mod folder may hold sprites/<map model>/sprite.json and sheets
- * sprites/<map model>/[<texture>/]<motion>.png (columns = frames, rows = directions). The map
+ * A mod folder may hold sprites/<name>/sprite.json and sheets
+ * sprites/<name>/[<side or texture>/]<motion>.png (columns = frames, rows = directions). The name is
+ * a person (PID_*), a class (JID_*) or a map model. The map
  * keeps its 3D unit: position, facing, motion and its events (hits, steps) stay as they are,
  * only the drawing changes. rE fe10_sprite_unit (fn_800F7890.cpp) asks here for the picture of
  * the current motion and draws it as an upright panel that faces the camera. A unit without a
@@ -37,10 +38,13 @@ namespace {
 namespace fs = std::filesystem;
 constexpr int kMaxSide = 4096;
 
-struct Cell { int w = 0, h = 0, ox = 0, oy = 0; };   /* size of a frame, position of the feet in it */
+struct Cell {
+    int w = 0, h = 0, ox = 0, oy = 0;                /* size of a frame, position of the feet in it */
+    std::vector<int> ticks;                          /* how long each frame shows; empty: spread over the motion */
+};
 struct Look {                                        /* one sprite.json */
     fs::path dir;
-    float ppt = 32;
+    float ppt = 32, brightness = 1;
     int directions = 8;
     bool mirror = false;
     std::string texture;                             /* folder used for a texture without its own */
@@ -56,8 +60,8 @@ struct Picture { const Look* look = nullptr; Sheet* sheet = nullptr; Cell cell; 
 
 std::atomic<bool> gStale{true};
 std::vector<fs::path> gRoots;                        /* sprites/ of the active mods, first wins */
-std::map<std::string, std::unique_ptr<Look>> gLooks; /* by map model; null: no mod has it */
-std::map<std::string, Picture> gPictures;            /* by "model/texture/motion" */
+std::map<std::string, std::unique_ptr<Look>> gLooks; /* by folder; null: no mod has it */
+std::map<std::string, Picture> gPictures;            /* by "folder/side/texture/motion" */
 /* Decoded sheets stay for the session: the draw queue and Aurora may still read one that a
    switch just turned off. The key holds the file time, so an edited sheet is read again. */
 std::map<std::string, std::unique_ptr<Sheet>> gSheets;
@@ -72,6 +76,14 @@ bool cellOf(const fe10::json::Value& v, Cell& c) {
         a = (int)x, b = (int)y;
         return true;
     };
+    if (const auto* ticks = v.find("ticks")) {
+        if (!ticks->is_array() || ticks->array.size() > 256) return false;
+        c.ticks.clear();
+        for (const auto& t : ticks->array) {
+            if (!t.is_number() || !(t.number >= 1 && t.number <= 3600)) return false;
+            c.ticks.push_back((int)t.number);
+        }
+    }
     return pair("frame", c.w, c.h) && pair("origin", c.ox, c.oy);
 }
 
@@ -85,15 +97,17 @@ std::unique_ptr<Look> readLook(const fs::path& dir) {
     auto look = std::make_unique<Look>();
     look->dir = dir;
     if (parsed && (!parsed->is_object() || !cellOf(*parsed, look->cell))) {
-        why = "wrong \"frame\" or \"origin\"";
+        why = "wrong \"frame\", \"origin\" or \"ticks\"";
     } else if (parsed) {
         const auto& v = *parsed;
         look->ppt = (float)v.number_or("pixels_per_tile", 32);
+        look->brightness = (float)v.number_or("brightness", 1);
         const double n = v.number_or("directions", 8);
         look->directions = n >= 1 && n <= 64 ? (int)n : 0;
         look->mirror = v.bool_or("mirror", false);
         look->texture = v.string_or("texture");
         if (!(look->ppt >= 1 && look->ppt <= 1024)) why = "wrong \"pixels_per_tile\"";
+        if (!(look->brightness >= 0 && look->brightness <= 4)) why = "wrong \"brightness\"";
         if (!look->directions || (look->mirror && look->directions < 2)) why = "wrong \"directions\"";
         if (const auto* m = v.find("motions"); m && m->is_object())
             for (const auto& [name, item] : m->object) {
@@ -165,9 +179,10 @@ const Look* lookOf(const std::string& model) {
     return slot.get();
 }
 
-bool open(const Look& look, const std::string& texture, const std::string& motion, Picture& out) {
+bool open(const Look& look, const std::string& side, const std::string& texture, const std::string& motion, Picture& out) {
     const std::string file = motion + ".png";
-    Sheet* sheet = texture.empty() ? nullptr : readSheet(look.dir / fe10::mods::host_path(texture) / file);
+    Sheet* sheet = side.empty() ? nullptr : readSheet(look.dir / side / file);
+    if (!sheet && !texture.empty()) sheet = readSheet(look.dir / fe10::mods::host_path(texture) / file);
     if (!sheet && !look.texture.empty()) sheet = readSheet(look.dir / fe10::mods::host_path(look.texture) / file);
     if (!sheet) sheet = readSheet(look.dir / file);
     if (!sheet) return false;
@@ -182,18 +197,20 @@ bool open(const Look& look, const std::string& texture, const std::string& motio
 }
 
 /* The sheet of a motion, else the closest one the mod has. */
-const Picture& pictureOf(const std::string& model, const std::string& texture, const std::string& motion) {
-    const auto [it, fresh] = gPictures.try_emplace(model + "/" + texture + "/" + motion);
+const Picture& pictureOf(const std::string& name, const std::string& side, const std::string& texture, const std::string& motion) {
+    const auto [it, fresh] = gPictures.try_emplace(name + "/" + side + "/" + texture + "/" + motion);
     if (!fresh) return it->second;
-    const Look* look = lookOf(model);
+    const Look* look = lookOf(name);
     if (!look) return it->second;
     const std::string stem = motion.substr(0, motion.rfind('_'));
     std::vector<std::string> names{motion, stem + "_1"};
     if (stem == "walk") names.push_back("move_1");
     if (stem == "move") names.push_back("walk_1");
+    for (const char* attack : {"atk", "tack", "mag", "arc", "rod"})   /* atk2, atku, mag2... */
+        if (!stem.compare(0, strlen(attack), attack)) names.push_back("atk_1");
     names.push_back("wait_1");
-    for (const auto& name : names)
-        if (open(*look, texture, name, it->second)) break;
+    for (const auto& file : names)
+        if (open(*look, side, texture, file, it->second)) break;
     return it->second;
 }
 
@@ -219,28 +236,54 @@ extern "C" int fe10_sprites_active(void) {
     return !gRoots.empty();
 }
 
-extern "C" int fe10_sprite_get(const char* motionPath, const char* texturePath, float yaw, float phase, Fe10Sprite* out) {
+/* The folder of a person or a class: a few class names of the disc hold a "/" */
+static std::string folderOf(const char* id) {
+    std::string s = id ? id : "";
+    for (char& c : s)
+        if (c == '/') c = '-';
+    return s;
+}
+
+extern "C" int fe10_sprite_get(const Fe10SpriteUnit* unit, Fe10Sprite* out) {
     if (!fe10_sprites_active()) return 0;
     std::string model, motion, other, texture;
-    if (!split(motionPath, model, motion)) return 0;
-    if (!split(texturePath, other, texture)) texture.clear();
-    const Picture& p = pictureOf(model, texture, motion);
-    if (!p.sheet) return 0;
+    if (!split(unit->motionPath, model, motion)) return 0;
+    if (!split(unit->texturePath, other, texture)) texture.clear();
+    static const char* const sides[] = {"player", "enemy", "ally", "other"};
+    const std::string side = unit->side >= 0 && unit->side < 4 ? sides[unit->side] : "";
+    const Picture* found = nullptr;
+    for (const std::string& name : {folderOf(unit->person), folderOf(unit->job), model}) {
+        if (name.empty()) continue;
+        found = &pictureOf(name, side, texture, motion);
+        if (found->sheet) break;
+    }
+    if (!found || !found->sheet) return 0;
+    const Picture& p = *found;
+    const float yaw = unit->yaw, phase = unit->phase;
     /* row: the side the camera sees. With "mirror" the rows go from the front to the back and
        the other half of the circle shows them flipped. */
     float turn = yaw - 360.0f * std::floor(yaw / 360.0f);
     bool flip = false;
     int row;
     if (p.look->mirror) {
-        if (turn > 180.0f) turn = 360.0f - turn, flip = true;
+        if (turn > 180.0f) turn = 360.0f - turn, flip = p.rows > 1;   /* a single row is the same from every side */
         row = (int)std::lround(turn / (180.0f / (float)(p.look->directions - 1)));
     } else {
         row = (int)std::lround(turn / (360.0f / (float)p.look->directions)) % p.look->directions;
     }
     row = std::min(row, p.rows - 1);
-    const int frame = std::min(std::max((int)(phase * (float)p.frames), 0), p.frames - 1);
+    int frame = std::min(std::max((int)(phase * (float)p.frames), 0), p.frames - 1);
+    if (!p.cell.ticks.empty()) {
+        int all = 0;
+        for (int t : p.cell.ticks) all += t;
+        int at = (int)(unit->clock % (unsigned)all);
+        frame = 0;
+        while (at >= p.cell.ticks[frame]) at -= p.cell.ticks[frame++];
+        frame = std::min(frame, p.frames - 1);
+    }
     const float w = (float)p.sheet->w, h = (float)p.sheet->h;
     out->tex = p.sheet->obj;
+    out->brightness = p.look->brightness;
     out->u0 = (float)(frame * p.cell.w) / w, out->u1 = (float)((frame + 1) * p.cell.w) / w;
     out->v0 = (float)(row * p.cell.h) / h, out->v1 = (float)((row + 1) * p.cell.h) / h;
     out->left = -(float)p.cell.ox / p.look->ppt, out->right = (float)(p.cell.w - p.cell.ox) / p.look->ppt;
