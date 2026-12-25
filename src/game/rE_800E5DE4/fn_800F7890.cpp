@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include "fe10/wgpipe.h"
+#include "fe10/unitsprites.h"
 #endif
 #pragma auto_inline off
 
@@ -458,6 +460,218 @@ void fe10_bm_weapon_draw(MapUnit* m) {
         }
     }
     BMW_DrawOn(w, (void*)m->model, m->color, 0x8E);   /* the unit's main pass */
+}
+
+/* ---- mod: 2.5D sprites (port/rvl-extra/unitsprites.cpp, docs/port/UNIT_SPRITES.md) ----
+   The unit keeps its model, motion and events; the mod's picture of the motion is drawn in its place, as
+   a panel that stands upright on the tile and looks to the camera. */
+extern int fn_800F43B0(MapUnit*);
+extern char* fn_800F47FC(MapUnit*, u8);
+extern const char* fn_800F0CBC(void*, int, int);
+extern char lbl_803E8F98[];               /* path buffer of the two above */
+extern f32* fn_8000FB88(void);            /* view matrix */
+extern void fn_80010788(int, u8, void*, void*);
+extern void fn_80011838(int);
+extern void fn_803031CC(void);
+extern void fn_80302B80(int, int);
+extern void fn_80303200(int, int, int, int, int);
+extern void fn_80304314(int, int, int);
+extern void fn_80307E48(f32*, int);
+extern void fn_800217CC(int);
+extern void fn_80021784(int);
+extern void fn_80021808(int, u8, int, int, u8);
+extern void fn_80021860(int, int, u8);
+extern void fn_80021A08(int, int, int, int, int, int, int);
+extern void fn_80021B2C(int);
+extern void fn_80021B68(int);
+extern void fn_80021BA4(int, int, int, int);
+extern void fn_80021BF4(int);
+extern void fn_80021C34(int);
+extern void fn_80021CB4(int, int, int, int);
+extern void fn_80021D18(int, int, int, int, u8, int);
+extern void fn_80021D9C(int, int, int, int, u8, int);
+extern void fn_80021E20(int, int, int, int, int);
+extern void fn_80021E8C(int, int, int, int, int);
+extern void fn_80021F7C(int, int, int, int);
+extern void fn_80022158(int, int, int);   /* swap tables of a stage */
+extern void fn_80022254(const void*, int);
+extern void fn_80306FD8(int, int, int, int, int);
+extern int fn_801092C4(void*);            /* the unit is in a pulsing state */
+extern int fn_8017FA1C(void);
+extern u8 fn_8001F060(int, int, int, int);
+extern u8* fn_80010BB0(int);              /* light set: ambient at +2 */
+extern u8* fn_80010DA4(u8*, int);         /* its light of a type: colour at +4 */
+
+/* the running motion of a unit's model (rA GActor +0x58 frame, +0x44 motion: start +0x14, end +0x18) */
+static f32 SPR_Phase(MapUnit* m) {
+    const u8* anim = (const u8*)fe10_p32(*(u32*)((u8*)m->model + 0x44));
+    if (!anim) return 0.0f;
+    int start = *(const s32*)(anim + 0x14), end = *(const s32*)(anim + 0x18);
+    return end > start ? (*(f32*)((u8*)m->model + 0x58) - start) / (end - start) : 0.0f;
+}
+/* degrees from the front of the model (+z) to the camera, seen from above */
+static f32 SPR_Yaw(const Mtx34* model, const Mtx34* view) {
+    f32 x = 0.0f, z = 0.0f;
+    for (int r = 0; r < 3; r++) {
+        x += view->m[2][r] * model->m[r][0];
+        z += view->m[2][r] * model->m[r][2];
+    }
+    return atan2f(x, z) * 57.29578f;
+}
+static int SPR_Get(MapUnit* m, Fe10Sprite* s) {
+    char keep[0x40], tex[0x40], motion[0x40];
+    memcpy(keep, lbl_803E8F98, sizeof keep);
+    const char* t = fn_800F47FC(m, m->unkF4->unk8);
+    snprintf(tex, sizeof tex, "%s", t ? t : "");
+    const char* a = fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), m->unkC7 < 0 ? 0 : m->unkC7);
+    snprintf(motion, sizeof motion, "%s", a ? a : "");
+    memcpy(lbl_803E8F98, keep, sizeof keep);
+    return fe10_sprite_get(motion, tex, SPR_Yaw((Mtx34*)((u8*)m + 0x38), (Mtx34*)fn_8000FB88()), SPR_Phase(m), s);
+}
+static inline void SPR_Vtx(const f32* p, u32 c, f32 u, f32 v) {
+    for (int k = 0; k < 3; k++) fe10_wgpipe.f32 = p[k];
+    fe10_wgpipe.u8 = c >> 24; fe10_wgpipe.u8 = c >> 16; fe10_wgpipe.u8 = c >> 8; fe10_wgpipe.u8 = c;
+    fe10_wgpipe.f32 = u; fe10_wgpipe.f32 = v;
+}
+/* How much of a distant light (fn_8000F48C.cpp GLight) the visible side of a round body gets on average:
+   2/3 with the light behind the camera, less the more it shines from behind the unit */
+static f32 SPR_Lit(const u8* light, const Mtx34* view) {
+    if (!light) return 0.0f;
+    const f32* pos = (const f32*)(light + 8);         /* the light shines along this direction */
+    f32 len = sqrtf(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]);
+    if (!(len > 1e-6f)) return 0.5f;
+    f32 c = -(view->m[2][0] * pos[0] + view->m[2][1] * pos[1] + view->m[2][2] * pos[2]) / len;
+    c = c > 1.0f ? 1.0f : c < -1.0f ? -1.0f : c;
+    f32 angle = acosf(c);
+    return 2.0f / (3.0f * 3.14159265f) * (sinf(angle) + (3.14159265f - angle) * c) * (light[2] ? light[2] / 100.0f : 1.0f);
+}
+static int SPR_Draw(MapUnit* m) {
+    Fe10Sprite s;
+    if (!(m->flags & 2) || !SPR_Get(m, &s)) return 0;
+    const Mtx34* view = (const Mtx34*)fn_8000FB88();
+    const Mtx34* model = (const Mtx34*)((u8*)m + 0x38);
+    /* The picture shows the unit from above as the camera does. Standing upright it would look
+       shorter, so it is stretched by the angle of the camera; the part below the feet lies on the
+       ground towards the camera. On the screen both give the picture as it was drawn, in the depth
+       they are where the unit stands: walls behind it do not cut it. */
+    f32 up = -view->m[1][2], down = -view->m[2][2];   /* map: up is -z */
+    f32 stand = 1.0f / (up > 0.35f ? up : 0.35f), lie = 1.0f / (down > 0.35f ? down : 0.35f);
+    /* 1 for a unit of 100 %; the larger scale of a battle model on the map is not for the sprite */
+    f32 size = BMW_Len(model, 0) / (0.06f * fe10_battle_model_scale(fn_800F43F0(m)));
+    f32 fx = view->m[2][0], fy = view->m[2][1];       /* on the ground, towards the camera */
+    f32 fn = sqrtf(fx * fx + fy * fy);
+    if (fn > 1e-4f) fx /= fn, fy /= fn;
+    f32 row[3][3];                                    /* top, feet, bottom: offset from the unit */
+    f32 t = s.top * stand * size, b = -s.bottom * lie * size;
+    row[0][0] = 0.0f, row[0][1] = 0.0f, row[0][2] = -t;
+    row[1][0] = 0.0f, row[1][1] = 0.0f, row[1][2] = 0.0f;
+    row[2][0] = fx * b, row[2][1] = fy * b, row[2][2] = 0.0f;
+    f32 vtx[3][2][3];
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 2; c++) {
+            f32 side = (c ? s.right : s.left) * size, w[3], v[3];
+            for (int k = 0; k < 3; k++) w[k] = model->m[k][3] + row[r][k] + view->m[0][k] * side;
+            for (int k = 0; k < 3; k++) v[k] = view->m[k][0] * w[0] + view->m[k][1] * w[1] + view->m[k][2] * w[2] + view->m[k][3];
+            /* a little nearer on the line to the eye: same place on the screen, but in front of the ground */
+            f32 near_ = v[2] < -1.0f ? 1.0f + 0.12f / v[2] : 1.0f;
+            for (int k = 0; k < 3; k++) vtx[r][c][k] = v[k] * near_;
+        }
+    f32 vm = s.top - s.bottom > 0.0f ? s.v0 + (s.v1 - s.v0) * s.top / (s.top - s.bottom) : s.v1;
+    /* the colour of the model (0x80 = as it is; grey after its turn, flashes, fades) in the light of the map */
+    u8* set = fn_80010BB0(((const s8*)m->model)[0x81]);   /* the lights of the map */
+    u8* light = fn_80010DA4(set, 1);
+    const f32 lit = SPR_Lit(light, view);
+    const u8* tint = (const u8*)m->model + 8;
+    /* the states of a unit that fn_800FB9D0 shows on the model: one colour, grey after its turn, pulsing */
+    u8* state = (u8*)m + 0x110;
+    const bool plain = *(const u16*)state & 1, acted = !plain && *(const u32*)((const u8*)m + 0x10C) & 1;
+    const int pulse = !plain && fn_801092C4(state) ? (u8)fn_8001F060(0x40, 0x80, 0x80, fn_8017FA1C()) : 0x80;
+    u32 c = 0;
+    for (int k = 0; k < 3; k++) {
+        int l = light ? set[2 + k] + (int)(light[4 + k] * lit) : set[2 + k] * 2;
+        int t = tint[k] * pulse >> 7;
+        if (plain || acted) t = t < 0x80 ? t * 2 : 255;    /* these two do not double the colour later */
+        c = c << 8 | (u32)(t * (l > 255 ? 255 : l) / 255);
+    }
+    c = c << 8 | tint[3];
+    static const bool trace = getenv("FE10_TRACE_SPRITES") != NULL;
+    static int traced;
+    if (trace && traced++ % 200 == 0)
+        fprintf(stderr, "fe10: sprite at %d,%d: camera %.1f degrees above the ground, ambient %d %d %d, light %d %d %d x %.2f, tint %d %d %d %d\n",
+                m->mapX, m->mapY, asinf(-view->m[2][2]) * 57.29578f, set[2], set[3], set[4], light ? light[4] : 0,
+                light ? light[5] : 0, light ? light[6] : 0, lit, tint[0], tint[1], tint[2], tint[3]);
+    fn_80011838(-1);
+    fn_80022254(s.tex, 0);
+    fn_803031CC();
+    fn_80302B80(9, 1);
+    fn_80302B80(0xB, 1);
+    fn_80302B80(0xD, 1);
+    fn_80303200(0, 9, 1, 4, 0);
+    fn_80303200(0, 0xB, 1, 5, 0);
+    fn_80303200(0, 0xD, 1, 4, 0);
+    fn_80021C34(1);
+    fn_80021F7C(0, 1, 4, 0x3C);
+    fn_80021B2C(1);
+    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
+    fn_80021BF4(1);
+    fn_80021CB4(0, 0, 0, 4);
+    fn_80021B68(0);
+    if (plain) {
+        fn_80021E20(0, 0xF, 0xA, 0xA, 0xF);
+        fn_80021D18(0, 0, 0, 3, 1, 0);
+    } else if (acted) {                   /* the green of the texture for all three */
+        fn_80306FD8(1, 1, 1, 1, 3);
+        fn_80022158(0, 0, 1);
+        fn_80021E20(0, 0xF, 8, 0xA, 0xA);
+        fn_80021D18(0, 0, 2, 3, 1, 0);
+    } else {
+        fn_80021E20(0, 0xF, 8, 0xA, 0xF); /* texture * colour * 2 */
+        fn_80021D18(0, 0, 0, 1, 1, 0);
+    }
+    fn_80021E8C(0, 7, 4, 5, 7);
+    fn_80021D9C(0, 0, 0, 0, 1, 0);
+    fn_80021BA4(1, 4, 5, 7);
+    fn_800217CC(0);                       /* depth after the alpha test: the empty part hides nothing */
+    fn_80021808(4, 0, 1, 0, 0);
+    fn_80021860(1, 3, 1);
+    Mtx34 one = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
+    fn_80307E48(&one.m[0][0], 0);
+    fn_80021784(0);
+    fn_80304314(0x98, 0, 6);
+    for (int r = 0; r < 3; r++) {
+        f32 v = r == 0 ? s.v0 : r == 1 ? vm : s.v1;
+        SPR_Vtx(vtx[r][0], c, s.u0, v);
+        SPR_Vtx(vtx[r][1], c, s.u1, v);
+    }
+    if (acted) fn_80022158(0, 0, 0);
+    fn_80011838(-1);
+    return 1;
+}
+/* The draw queue keeps Wii code addresses, so it only takes functions of the game: a sprite is queued as
+   the first draw list of its model (fn_800183F0), which asks here before it draws. */
+extern void fn_800183F0(void*);
+static MapUnit* sSprite[256];
+static int sSprites;
+int fe10_sprite_actor(void* actor) {
+    for (int i = 0; i < sSprites; i++)
+        if ((void*)sSprite[i]->model == actor) {
+            MapUnit* m = sSprite[i];
+            sSprite[i] = sSprite[--sSprites];
+            return SPR_Draw(m);
+        }
+    return 0;
+}
+/* rE fn_800F91B8 / fn_800F93E4: 1 = a sprite is queued, the model is not drawn */
+int fe10_sprite_unit(MapUnit* m) {
+    Fe10Sprite s;
+    if (!fe10_sprites_active() || !SPR_Get(m, &s)) return 0;
+    if (!((const u8*)m->model)[8 + 3]) return 1;     /* faded out */
+    int i = 0;
+    while (i < sSprites && sSprite[i] != m) i++;   /* still there when the last frame was not drawn */
+    if (i == 256) return 0;
+    if (i == sSprites) sSprite[sSprites++] = m;
+    fn_80010788(1, 0x8E, (void*)fn_800183F0, m->model);
+    return 1;
 }
 #endif
 }

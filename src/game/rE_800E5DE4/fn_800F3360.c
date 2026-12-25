@@ -895,6 +895,7 @@ BOOL fn_800F69E4(MapUnit* m) {
 #if TARGET_PC
 extern void fe10_bm_weapon_release(MapUnit* m);   /* mod: battle models on the map */
 extern void fe10_bm_weapon_draw(MapUnit* m);
+extern int fe10_sprite_unit(MapUnit* m);             /* mod: 2.5D sprites, 1 = drawn instead of the model */
 #endif
 static inline void MU_Release(MapUnit* m) {
     if (*(volatile u16*)&m->flags & 2) {
@@ -1131,6 +1132,10 @@ void fn_800F91B8(MapUnit* m) {
         void* s40 = a->unk40;
         void* s44 = a->unk44;
         fn_8001B254(mdl);
+#if TARGET_PC
+        const int sprite = fe10_sprite_unit(m);
+        if (!sprite) {
+#endif
         a->unk3C = s3c;
         a->unk40 = s40;
         a->unk44 = NULL;
@@ -1147,9 +1152,12 @@ void fn_800F91B8(MapUnit* m) {
         a->unk40 = s40;
         a->unk44 = s44;
         mdl->unk82 = save;
+#if TARGET_PC
+        }
+#endif
         fn_800F629C(m, NULL);
 #if TARGET_PC
-        fe10_bm_weapon_draw(m);
+        if (!sprite) fe10_bm_weapon_draw(m);
 #endif
         { int tx = m->x; int ty = m->y; fn_80008F64(mdl, (tx + ty * 5) % 25 * 4 + 0x9B); }
         {

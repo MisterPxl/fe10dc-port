@@ -1,0 +1,254 @@
+/* unitsprites.cpp: 2.5D sprites instead of the 3D map units (docs/port/UNIT_SPRITES.md).
+ *
+ * A mod folder may hold sprites/<map model>/sprite.json and sheets
+ * sprites/<map model>/[<texture>/]<motion>.png (columns = frames, rows = directions). The map
+ * keeps its 3D unit: position, facing, motion and its events (hits, steps) stay as they are,
+ * only the drawing changes. rE fe10_sprite_unit (fn_800F7890.cpp) asks here for the picture of
+ * the current motion and draws it as an upright panel that faces the camera. A unit without a
+ * sheet keeps its model.
+ */
+#include <SDL3/SDL.h>
+#include <dolphin/gx.h>
+
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "fe10/json.hpp"
+#include "fe10/mod_catalog.hpp"
+#include "fe10/mods.h"
+#include "fe10/unitsprites.h"
+
+extern "C" void fe10_GXInitTexObj(void* o, const void* data, u16 w, u16 h, GXTexFmt fmt, GXTexWrapMode ws,
+                                  GXTexWrapMode wt, GXBool mip);
+extern "C" void fe10_GXInitTexObjFilter(void* o, GXTexFilter minf, GXTexFilter magf);
+std::string fe10_dvd_host_name(const std::string& sjis);   /* dvd_rvl.cpp */
+
+namespace {
+namespace fs = std::filesystem;
+constexpr int kMaxSide = 4096;
+
+struct Cell { int w = 0, h = 0, ox = 0, oy = 0; };   /* size of a frame, position of the feet in it */
+struct Look {                                        /* one sprite.json */
+    fs::path dir;
+    float ppt = 32;
+    int directions = 8;
+    bool mirror = false;
+    std::string texture;                             /* folder used for a texture without its own */
+    Cell cell;
+    std::map<std::string, Cell> motions;
+};
+struct Sheet {
+    alignas(8) uint32_t obj[8] = {};                 /* the game's GXTexObj (0x20 bytes) */
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+};
+struct Picture { const Look* look = nullptr; Sheet* sheet = nullptr; Cell cell; int frames = 1, rows = 1; };
+
+std::atomic<bool> gStale{true};
+std::vector<fs::path> gRoots;                        /* sprites/ of the active mods, first wins */
+std::map<std::string, std::unique_ptr<Look>> gLooks; /* by map model; null: no mod has it */
+std::map<std::string, Picture> gPictures;            /* by "model/texture/motion" */
+/* Decoded sheets stay for the session: the draw queue and Aurora may still read one that a
+   switch just turned off. The key holds the file time, so an edited sheet is read again. */
+std::map<std::string, std::unique_ptr<Sheet>> gSheets;
+
+bool cellOf(const fe10::json::Value& v, Cell& c) {
+    auto pair = [&](const char* key, int& a, int& b) {
+        const auto* p = v.find(key);
+        if (!p) return true;
+        if (!p->is_array() || p->array.size() != 2 || !p->array[0].is_number() || !p->array[1].is_number()) return false;
+        const double x = p->array[0].number, y = p->array[1].number;
+        if (!(std::fabs(x) <= kMaxSide && std::fabs(y) <= kMaxSide)) return false;
+        a = (int)x, b = (int)y;
+        return true;
+    };
+    return pair("frame", c.w, c.h) && pair("origin", c.ox, c.oy);
+}
+
+std::unique_ptr<Look> readLook(const fs::path& dir) {
+    std::ifstream in(dir / "sprite.json", std::ios::binary);
+    if (!in) return nullptr;
+    std::stringstream text;
+    text << in.rdbuf();
+    std::string why;
+    const auto parsed = fe10::json::parse(text.str(), &why);
+    auto look = std::make_unique<Look>();
+    look->dir = dir;
+    if (parsed && (!parsed->is_object() || !cellOf(*parsed, look->cell))) {
+        why = "wrong \"frame\" or \"origin\"";
+    } else if (parsed) {
+        const auto& v = *parsed;
+        look->ppt = (float)v.number_or("pixels_per_tile", 32);
+        const double n = v.number_or("directions", 8);
+        look->directions = n >= 1 && n <= 64 ? (int)n : 0;
+        look->mirror = v.bool_or("mirror", false);
+        look->texture = v.string_or("texture");
+        if (!(look->ppt >= 1 && look->ppt <= 1024)) why = "wrong \"pixels_per_tile\"";
+        if (!look->directions || (look->mirror && look->directions < 2)) why = "wrong \"directions\"";
+        if (const auto* m = v.find("motions"); m && m->is_object())
+            for (const auto& [name, item] : m->object) {
+                Cell c = look->cell;
+                if (cellOf(item, c)) look->motions[name] = c;
+                else why = "wrong motion \"" + name + "\"";
+            }
+    }
+    if (why.empty()) return look;
+    fprintf(stderr, "fe10: sprites: %s: %s\n", fe10::mods::path_text(dir / "sprite.json").c_str(), why.c_str());
+    return nullptr;
+}
+
+Sheet* readSheet(const fs::path& path) {
+    std::error_code ec;
+    const auto time = fs::last_write_time(path, ec);
+    if (ec) return nullptr;
+    const std::string name = fe10::mods::path_text(path);
+    const std::string key = name + "|" + std::to_string((long long)time.time_since_epoch().count());
+    const auto known = gSheets.find(key);
+    if (known != gSheets.end()) return known->second.get();
+    auto& slot = gSheets[key];                       /* stays null for a file that cannot be read */
+    SDL_Surface* raw = SDL_LoadPNG(name.c_str());
+    SDL_Surface* s = raw ? SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32) : nullptr;
+    SDL_DestroySurface(raw);
+    if (!s || s->w > kMaxSide || s->h > kMaxSide) {
+        fprintf(stderr, "fe10: sprites: cannot use %s: %s\n", name.c_str(), s ? "larger than 4096 pixels" : SDL_GetError());
+        SDL_DestroySurface(s);
+        return nullptr;
+    }
+    auto sheet = std::make_unique<Sheet>();
+    sheet->w = s->w, sheet->h = s->h;
+    sheet->px.resize((size_t)s->w * s->h * 4);
+    for (int y = 0; y < s->h; y++)
+        memcpy(&sheet->px[(size_t)y * s->w * 4], (const uint8_t*)s->pixels + (size_t)y * s->pitch, (size_t)s->w * 4);
+    SDL_DestroySurface(s);
+    fe10_GXInitTexObj(sheet->obj, sheet->px.data(), (u16)sheet->w, (u16)sheet->h, (GXTexFmt)GX_TF_RGBA8_PC, GX_CLAMP,
+                      GX_CLAMP, GX_FALSE);
+    fe10_GXInitTexObjFilter(sheet->obj, GX_NEAR, GX_NEAR);
+    slot = std::move(sheet);
+    return slot.get();
+}
+
+void refresh() {
+    gRoots.clear();
+    gPictures.clear();
+    gLooks.clear();
+    if (fe10_session_mods_disabled()) return;
+    const std::string directory = fe10_mods_dir();
+    auto mods = fe10::mods::discover(directory);
+    fe10::mods::order_by_priority(mods, fe10::mods::read_order(), true);
+    for (const auto& mod : mods) {
+        if (!fe10::mods::enabled(mod)) continue;
+        const auto dir = fe10::mods::host_path(
+            fe10::mods::active_root(directory, mod, fe10::mods::selected_variant(mod))) / "sprites";
+        std::error_code ec;
+        if (!fs::is_directory(dir, ec)) continue;
+        gRoots.push_back(dir);
+        fprintf(stderr, "fe10: sprites: %s\n", fe10::mods::path_text(dir).c_str());
+    }
+}
+
+const Look* lookOf(const std::string& model) {
+    const auto it = gLooks.find(model);
+    if (it != gLooks.end()) return it->second.get();
+    auto& slot = gLooks[model];
+    for (const auto& root : gRoots)
+        if ((slot = readLook(root / fe10::mods::host_path(model)))) break;
+    return slot.get();
+}
+
+bool open(const Look& look, const std::string& texture, const std::string& motion, Picture& out) {
+    const std::string file = motion + ".png";
+    Sheet* sheet = texture.empty() ? nullptr : readSheet(look.dir / fe10::mods::host_path(texture) / file);
+    if (!sheet && !look.texture.empty()) sheet = readSheet(look.dir / fe10::mods::host_path(look.texture) / file);
+    if (!sheet) sheet = readSheet(look.dir / file);
+    if (!sheet) return false;
+    const auto it = look.motions.find(motion);
+    Cell c = it == look.motions.end() ? look.cell : it->second;
+    if (c.w <= 0 || c.h <= 0 || c.w > sheet->w || c.h > sheet->h) {
+        fprintf(stderr, "fe10: sprites: %s: \"frame\" does not fit %s\n", fe10::mods::path_text(look.dir).c_str(), file.c_str());
+        return false;
+    }
+    out = {&look, sheet, c, sheet->w / c.w, std::min(sheet->h / c.h, look.directions)};
+    return true;
+}
+
+/* The sheet of a motion, else the closest one the mod has. */
+const Picture& pictureOf(const std::string& model, const std::string& texture, const std::string& motion) {
+    const auto [it, fresh] = gPictures.try_emplace(model + "/" + texture + "/" + motion);
+    if (!fresh) return it->second;
+    const Look* look = lookOf(model);
+    if (!look) return it->second;
+    const std::string stem = motion.substr(0, motion.rfind('_'));
+    std::vector<std::string> names{motion, stem + "_1"};
+    if (stem == "walk") names.push_back("move_1");
+    if (stem == "move") names.push_back("walk_1");
+    names.push_back("wait_1");
+    for (const auto& name : names)
+        if (open(*look, texture, name, it->second)) break;
+    return it->second;
+}
+
+/* "ymu/<model>/<file>.<ext>" -> model and file; the "~" of battle-model folders is dropped */
+bool split(const char* path, std::string& model, std::string& file) {
+    if (!path || strncmp(path, "ymu/", 4)) return false;
+    std::string s = path + 4;
+    for (unsigned char c : s)
+        if (c >= 0x80) { s = fe10_dvd_host_name(s); break; }
+    const size_t slash = s.find('/'), dot = s.rfind('.');
+    if (slash == std::string::npos || dot == std::string::npos || dot < slash) return false;
+    model = s.substr(0, slash);
+    if (!model.empty() && model.back() == '~') model.pop_back();
+    file = s.substr(slash + 1, dot - slash - 1);
+    return !model.empty() && !file.empty();
+}
+} // namespace
+
+extern "C" void fe10_sprites_reload(void) { gStale = true; }
+
+extern "C" int fe10_sprites_active(void) {
+    if (gStale.exchange(false)) refresh();
+    return !gRoots.empty();
+}
+
+extern "C" int fe10_sprite_get(const char* motionPath, const char* texturePath, float yaw, float phase, Fe10Sprite* out) {
+    if (!fe10_sprites_active()) return 0;
+    std::string model, motion, other, texture;
+    if (!split(motionPath, model, motion)) return 0;
+    if (!split(texturePath, other, texture)) texture.clear();
+    const Picture& p = pictureOf(model, texture, motion);
+    if (!p.sheet) return 0;
+    /* row: the side the camera sees. With "mirror" the rows go from the front to the back and
+       the other half of the circle shows them flipped. */
+    float turn = yaw - 360.0f * std::floor(yaw / 360.0f);
+    bool flip = false;
+    int row;
+    if (p.look->mirror) {
+        if (turn > 180.0f) turn = 360.0f - turn, flip = true;
+        row = (int)std::lround(turn / (180.0f / (float)(p.look->directions - 1)));
+    } else {
+        row = (int)std::lround(turn / (360.0f / (float)p.look->directions)) % p.look->directions;
+    }
+    row = std::min(row, p.rows - 1);
+    const int frame = std::min(std::max((int)(phase * (float)p.frames), 0), p.frames - 1);
+    const float w = (float)p.sheet->w, h = (float)p.sheet->h;
+    out->tex = p.sheet->obj;
+    out->u0 = (float)(frame * p.cell.w) / w, out->u1 = (float)((frame + 1) * p.cell.w) / w;
+    out->v0 = (float)(row * p.cell.h) / h, out->v1 = (float)((row + 1) * p.cell.h) / h;
+    out->left = -(float)p.cell.ox / p.look->ppt, out->right = (float)(p.cell.w - p.cell.ox) / p.look->ppt;
+    out->top = (float)p.cell.oy / p.look->ppt, out->bottom = -(float)(p.cell.h - p.cell.oy) / p.look->ppt;
+    if (flip) {
+        std::swap(out->u0, out->u1);
+        const float l = out->left;
+        out->left = -out->right, out->right = -l;
+    }
+    return 1;
+}

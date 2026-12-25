@@ -30,9 +30,10 @@ A package is one folder. Its name is the mod's identity in `settings.ini` (see
   overlay/              same, Dusklight's folder name; applied after files/
   textures/             texture replacement, see MODS.md (portraits/, illustrations/, fonts/,
                         other/, icons/, <category>-original/)
+  sprites/              pictures instead of the 3D map units, see UNIT_SPRITES.md
   res/                  script mods only ("runtime": "fe10.luau@1"): res/main.luau and the
                         Luau modules and data it reads, see SCRIPTING.md
-  <variant>/            only when the manifest lists variants: the four folders above
+  <variant>/            only when the manifest lists variants: the folders above
                         live inside the variant folder, mod.json stays at the root
 ```
 
