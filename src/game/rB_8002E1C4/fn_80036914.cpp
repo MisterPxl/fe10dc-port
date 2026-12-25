@@ -1,4 +1,7 @@
 #include "game/rE_800E5DE4/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 #pragma inline_depth(30)
 #pragma inline_max_size(8000)
@@ -31,7 +34,11 @@ extern void fn_80080940(C4*, C4*, C4*, C4*);
 #endif
 extern u32 fn_8017FA1C(void);
 static inline C4 Col0(const C4& s) { C4 c; c.r = s.r; c.g = s.g; c.b = s.b; c.a = s.a; return c; }
+#if TARGET_PC
+#define IDX(k) p->pal[((k) - (u32)fe10_calm_frames()) & 0x1F]
+#else
 #define IDX(k) p->pal[((k) - fn_8017FA1C()) & 0x1F]
+#endif
 #define WRAP(a, b) static inline void a(Pn* p, int c) { b(p, c); }
 #define GD(name, C, a1, a2, a3, a4) static inline void name(Pn* p, int c) { C4 d = C(IDX(a1)); C4 k = C(IDX(a2)); C4 b = C(IDX(a3)); C4 a = C(IDX(a4)); fn_80080940(&a, &b, &k, &d); }
 static inline C4 Col1(const C4& s) { return Col0(s); }

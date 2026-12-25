@@ -13,7 +13,11 @@ FE10_PROTO void * fn_8012E390(void* a);
 #else
 int fn_8012E390(void* a);
 #endif
+#if TARGET_PC
+void fn_8012EDA0(void* a, void* v);
+#else
 void fn_8012EDA0(void* a, int v);
+#endif
 void fn_8012E398(void* a, void* b);
 void fn_8012E88C(void* a, s8 i, u8 v);
 extern u8* lbl_804CB808;

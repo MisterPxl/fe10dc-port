@@ -1,5 +1,8 @@
 /* Window frames with shadow, bars, and pulsing sprites: fn_8006E610, fn_8006FB94, fn_800712E8, fn_80072ACC. */
 #include "game/rO_80065D64/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 struct Tex {
     u32 d[8];
@@ -223,7 +226,7 @@ void fn_80072ACC(int x, int y, int w, int color, int p5, int p6, int f) {
         w = 0x50;
     }
 #if TARGET_PC
-    f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(OSGetTime(), (*(u32*)FE10_ABS(0x800000F8) >> 2) / 1000), 1500)) / 1500.0f;
+    f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(fe10_calm_time(), (*(u32*)FE10_ABS(0x800000F8) >> 2) / 1000), 1500)) / 1500.0f;
 #else
     f32 ms = fn_8028C764(fn_8028C634(fn_8028C418(OSGetTime(), (*(u32*)0x800000F8 >> 2) / 1000), 1500)) / 1500.0f;
 #endif

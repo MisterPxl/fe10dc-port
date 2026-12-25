@@ -408,7 +408,11 @@ class WV { public:
 #endif
 static inline void mv2(Sc* s, Wi* w, s16 x, s16 y, int f) { Pt p; p.x = x; p.y = y; fn_801E495C(s, w, &p, f); }
 
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline Pt wpos(WV* a) { u32 r = a->v3C(); Pt p0; p0.x = (s16)r; p0.y = (s16)(r >> 16); return p0; }
+#else
 static inline Pt wpos(WV* a) { u32 r = a->v3C(); Pt p0; p0.x = r >> 16; p0.y = r; return p0; }
+#endif
 static inline void msgAt(const char* m, void* s, s16 x, s16 y) { f32 fx = x; f32 fy = y; fn_801E6B64(m, s, fx, fy); }
 static inline void msgAt2(const char* const& m, void* s, f32 x, f32 y) { fn_801E6B64(m, s, x, y); }
 void fn_8021491C(Sc* s) {

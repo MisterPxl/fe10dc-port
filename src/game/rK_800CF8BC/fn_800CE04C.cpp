@@ -1,6 +1,9 @@
 /* Sprite sheet objects: a file with a texture and optional palette, the blink
  * draw, and three draw variants that pick a cell from a frame number. */
 #include "game/rK_800CF8BC/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 
 struct Colr {
     u8 r, g, b, a;
@@ -171,7 +174,7 @@ extern "C" void fn_800CE240(Spr* p, int x, int y, int k, int on, u32 a, int peri
     } else {
         int half = period >> 1;
 #if TARGET_PC
-        u32 t = (OSGetTime() / (*(u32*)FE10_ABS(0x800000F8) / 4 / 1000)) % period;
+        u32 t = (fe10_calm_time() / (*(u32*)FE10_ABS(0x800000F8) / 4 / 1000)) % period;
 #else
         u32 t = (OSGetTime() / (*(u32*)0x800000F8 / 4 / 1000)) % period;
 #endif

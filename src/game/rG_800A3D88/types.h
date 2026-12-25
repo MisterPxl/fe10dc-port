@@ -22,6 +22,12 @@ typedef int BOOL;
    amount on the host, see docs/port/P4_GFX.md "Dark lines across portraits". */
 #if TARGET_PC
 #define FACE_POS(v) ((v) + 0.015625f)
+/* the sprite drawn last lies exactly over a hole of the portrait: with MSAA its edges go to pixel edges
+   (gx_aurora.cpp fe10_prim_snap) */
+#ifdef __cplusplus
+extern "C"
+#endif
+void fe10_prim_over_hole(void);
 #else
 #define FACE_POS(v) (v)
 #endif

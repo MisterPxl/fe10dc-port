@@ -130,7 +130,11 @@ int fn_800474C8(void* proc) {
     if (d) m = *(u16*)(d + 0x16); else m = 0;
     v = fn_80110F08(it);
     w = fn_801110C4(it, 1);
+#if TARGET_PC
+    fn_80290D04(buf, 0x80, lbl_803619D0 + 0x6f, w, (const char*)fe10_p32((u32)(v)), (u8)m + 0x80);
+#else
     fn_80290D04(buf, 0x80, lbl_803619D0 + 0x6f, w, v, (u8)m + 0x80);
+#endif
     fn_800D0B38(0, buf);
     fn_801ABBA8(fn_800D08B4(lbl_803619D0 + 0x7a, fn_8011B77C(s->x12c, lbl_804CA4DC)), lbl_803619D0 + 0x85, proc, 1);
     return 1;

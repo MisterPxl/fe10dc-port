@@ -72,7 +72,11 @@ static inline BOOL inputBlocked() {
     if ((a & 0x10) && !(b & 0x20)) r = 1;
     return r;
 }
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline Pt16 mk(u32 r) { Pt16 t; t.x = (s16)r; t.y = (s16)(r >> 16); return t; }
+#else
 static inline Pt16 mk(u32 r) { Pt16 t; t.x = r >> 16; t.y = r; return t; }
+#endif
 extern "C" {
 void fn_8024212C(void* proc) {
     ListW* a = fn_801E5640(proc, 0x81, 0);

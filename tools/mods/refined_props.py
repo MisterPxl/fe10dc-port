@@ -25,7 +25,9 @@ ORIG_FILES is the disc's files/ folder. Writes MODDIR/files/zmap/<map>/map.cmp a
 MODDIR/files/zbg/<bg>/bf.* for every pack with a rounded prop, plus MODDIR/mod.ini.
 The output is game data: keep it out of git.
 """
+import concurrent.futures
 import math
+import multiprocessing
 import os
 import struct
 import sys
@@ -763,6 +765,73 @@ def map_instances(zdir, mp):
 
 
 # --------------------------------------------------------------------------- main
+def do_job(job, a, kinds):
+    """one pack (a map or a battle background): (log lines, report rows, packs written)"""
+    mp, src, rel, compressed, segs, where = job
+    inst = map_instances(*where)
+    rep_rows = []
+    log = []
+    pk = Pack(load(src) if compressed else open(src, "rb").read())
+    names = pk.names()
+    entries = []
+    any_new = False
+    tri_old = tri_new = 0
+    for i, n in enumerate(names):
+        data = pk.get(n)
+        noff = struct.unpack_from(">I", pk.raw, 8 + 16 * i + 4)[0]
+        rawname = pk.raw[noff:pk.raw.index(b"\0", noff)]   # may be Shift-JIS
+        if n.endswith(".gs"):
+            rep = []
+            try:
+                new = rebuild_gs(data, n[:-3], segs, a.rows, rep, kinds)
+            except Exception as e:
+                log.append("%s/%s: skipped (%s)" % (mp, n, e))
+                new = None
+                rep = []
+            cnt = inst.get(n[:-3], 0)
+            told = sum(r[3] for r in rep) if rep else 0
+            tnew = sum(r[4] for r in rep) if new else told
+            tri_old += told * cnt
+            tri_new += tnew * cnt
+            if new is not None:
+                kc = {}
+                for r in rep:
+                    if r[0]:
+                        kc[r[0]] = kc.get(r[0], 0) + 1
+                sg = sorted({r[2] for r in rep if r[0]})
+                log.append("%s/%s x%d: %s, segments %s, triangles %d -> %d, %d -> %d bytes" % (
+                    mp, n, cnt, kc, sg, told, tnew, len(data), len(new)))
+                rep_rows.append((mp, n[:-3], cnt, ",".join("%s=%d" % kv for kv in sorted(kc.items())),
+                                 told, tnew))
+                if a.dump_obj:
+                    os.makedirs(a.dump_obj, exist_ok=True)
+                    dump_obj(data, os.path.join(a.dump_obj, "%s_%s_old.obj" % (mp, n[:-3])))
+                    dump_obj(new, os.path.join(a.dump_obj, "%s_%s_new.obj" % (mp, n[:-3])))
+                if a.dump_gs:
+                    os.makedirs(a.dump_gs, exist_ok=True)
+                    open(os.path.join(a.dump_gs, "%s_%s_new.gs" % (mp, n[:-3])), "wb").write(new)
+                GModel(new)   # parses back
+                data = new
+                any_new = True
+        entries.append((rawname, data))
+    if any_new:
+        log.append("%s: placed triangles %d -> %d (+%d)" % (mp, tri_old, tri_new, tri_new - tri_old))
+        rep_rows.append((mp, "*", 0, "total", tri_old, tri_new))
+    if not any_new or not a.moddir:
+        return log, rep_rows, 0
+    out = os.path.join(a.moddir, "files", rel)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "wb") as f:
+        packed = build_pack(entries)
+        if compressed:
+            comp = lz10_compress(packed)
+            assert decompress(comp) == packed
+            f.write(comp)
+        else:
+            f.write(packed)
+    return log, rep_rows, 1
+
+
 def main(argv):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -778,15 +847,18 @@ def main(argv):
     ap.add_argument("--dump-obj", default="")
     ap.add_argument("--dump-gs", default="", help="write original/new .gs files here (for propview.py)")
     ap.add_argument("--report", default="", help="write a TSV: map, model, kind counts, triangles")
+    ap.add_argument("--jobs", type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)),
+                    help="processes (default: every core but one, at most 8: each needs up to 400 MB)")
+    ap.add_argument("--progress", action="store_true", help="PROGRESS lines for build_all.py")
     a = ap.parse_args(argv)
     kinds = tuple(a.kinds.split(","))
-    jobs = []      # (label, src, out relative to files/, compressed, segments)
+    jobs = []      # (label, src, out relative to files/, compressed, segments, map folder)
     zdir = os.path.join(a.orig_files, "zmap")
     maps = a.maps.split(",") if a.maps else sorted(os.listdir(zdir))
     for mp in maps:
         src = os.path.join(zdir, mp, "map.cmp")
         if os.path.exists(src):
-            jobs.append((mp, src, "zmap/%s/map.cmp" % mp, True, a.segments, map_instances(zdir, mp)))
+            jobs.append((mp, src, "zmap/%s/map.cmp" % mp, True, a.segments, (zdir, mp)))
     bdir = os.path.join(a.orig_files, "zbg")
     if a.bg and os.path.isdir(bdir) and not a.maps:
         # battle backgrounds: same pack format, props seen close up -> 1.5x segments
@@ -795,69 +867,36 @@ def main(argv):
                 src = os.path.join(bdir, bg, fn)
                 if os.path.exists(src):
                     jobs.append((bg, src, "zbg/%s/%s" % (bg, fn), comp, int(a.segments * 1.5),
-                                 map_instances(bdir, bg)))
+                                 (bdir, bg)))
     done = 0
     rep_rows = []
-    for mp, src, rel, compressed, segs, inst in jobs:
-        pk = Pack(load(src) if compressed else open(src, "rb").read())
-        names = pk.names()
-        entries = []
-        any_new = False
-        tri_old = tri_new = 0
-        for i, n in enumerate(names):
-            data = pk.get(n)
-            noff = struct.unpack_from(">I", pk.raw, 8 + 16 * i + 4)[0]
-            rawname = pk.raw[noff:pk.raw.index(b"\0", noff)]   # may be Shift-JIS
-            if n.endswith(".gs"):
-                rep = []
-                try:
-                    new = rebuild_gs(data, n[:-3], segs, a.rows, rep, kinds)
-                except Exception as e:
-                    print("%s/%s: skipped (%s)" % (mp, n, e))
-                    new = None
-                    rep = []
-                cnt = inst.get(n[:-3], 0)
-                told = sum(r[3] for r in rep) if rep else 0
-                tnew = sum(r[4] for r in rep) if new else told
-                tri_old += told * cnt
-                tri_new += tnew * cnt
-                if new is not None:
-                    kc = {}
-                    for r in rep:
-                        if r[0]:
-                            kc[r[0]] = kc.get(r[0], 0) + 1
-                    sg = sorted({r[2] for r in rep if r[0]})
-                    print("%s/%s x%d: %s, segments %s, triangles %d -> %d, %d -> %d bytes" % (
-                        mp, n, cnt, kc, sg, told, tnew, len(data), len(new)))
-                    rep_rows.append((mp, n[:-3], cnt, ",".join("%s=%d" % kv for kv in sorted(kc.items())),
-                                     told, tnew))
-                    if a.dump_obj:
-                        os.makedirs(a.dump_obj, exist_ok=True)
-                        dump_obj(data, os.path.join(a.dump_obj, "%s_%s_old.obj" % (mp, n[:-3])))
-                        dump_obj(new, os.path.join(a.dump_obj, "%s_%s_new.obj" % (mp, n[:-3])))
-                    if a.dump_gs:
-                        os.makedirs(a.dump_gs, exist_ok=True)
-                        open(os.path.join(a.dump_gs, "%s_%s_new.gs" % (mp, n[:-3])), "wb").write(new)
-                    GModel(new)   # parses back
-                    data = new
-                    any_new = True
-            entries.append((rawname, data))
-        if any_new:
-            print("%s: placed triangles %d -> %d (+%d)" % (mp, tri_old, tri_new, tri_new - tri_old))
-            rep_rows.append((mp, "*", 0, "total", tri_old, tri_new))
-        if not any_new or not a.moddir:
-            continue
-        out = os.path.join(a.moddir, "files", rel)
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out, "wb") as f:
-            packed = build_pack(entries)
-            if compressed:
-                comp = lz10_compress(packed)
-                assert decompress(comp) == packed
-                f.write(comp)
-            else:
-                f.write(packed)
-        done += 1
+    n = max(1, min(a.jobs, len(jobs) or 1, 60))   # Windows: at most 61
+    # the packs do not depend on each other: spread over the cores, biggest first (else the
+    # few large maps run alone at the end); output and report keep the order of the list
+    results = [None] * len(jobs)
+    if n > 1:
+        order = sorted(range(len(jobs)), key=lambda i: -os.path.getsize(jobs[i][1]))
+        ctx = multiprocessing.get_context("spawn")
+        with concurrent.futures.ProcessPoolExecutor(n, mp_context=ctx) as ex:
+            fs = {ex.submit(do_job, jobs[i], a, kinds): i for i in order}
+            try:
+                for k, f in enumerate(concurrent.futures.as_completed(fs)):
+                    results[fs[f]] = f.result()
+                    if a.progress:
+                        print("PROGRESS props %d %d" % (k + 1, len(jobs)), flush=True)
+            except BaseException:
+                ex.shutdown(wait=False, cancel_futures=True)
+                raise
+    else:
+        for i, job in enumerate(jobs):
+            results[i] = do_job(job, a, kinds)
+            if a.progress:
+                print("PROGRESS props %d %d" % (i + 1, len(jobs)), flush=True)
+    for log, rows, wrote in results:
+        for ln in log:
+            print(ln)
+        rep_rows += rows
+        done += wrote
     if a.report:
         with open(a.report, "w") as f:
             f.write("map\tmodel\tplaced\trounded\ttris_old\ttris_new\n")

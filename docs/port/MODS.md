@@ -33,7 +33,8 @@ mods/
       other/                    everything else (and any unknown subfolder)
       icons/                    window/icon*.cms sheets: item, weapon, skill, affinity icons
       <cat>-original/           only "categories = ignore" mods: shown while <cat> = original
-    sprites/<model>/            pictures instead of the 3D map units (UNIT_SPRITES.md)
+    sprites/<name>/             pictures instead of the 3D map units (UNIT_SPRITES.md)
+    videos/<name>.webm          replacement movies (HD_MOVIES.md)
     (text/, patches/            reserved for later mods)
 ```
 
@@ -47,6 +48,9 @@ fonts = hd
 other = hd
 icons = hd
 labels = hd
+movies = hd             ; replacement movies (HD_MOVIES.md)
+movie_sound = video     ; video (menu: Japanese) | game (menu: English)
+movie_subtitles = on    ; on | off
 [mods]
 hd-textures = on        ; one line per mod folder, default on
 [speed] / [battle] / [text] / [map]   placeholders the menu already stores (MOD_HOOKS.md)
@@ -107,7 +111,11 @@ disk while the screen stays open are counted the next time it opens.
 
 ## Adding texture packs (texpack.cpp, 2026-11-28)
 
-Mod menu "Mods": **Add texture pack...** (osascript Folder/ZIP dialog, then
+Since 2026-12-23 the menu entry is **Mods > Set Mod Folder** (modbuild.cpp, MOD_MENU.md
+"Rework"): the chosen folder is used in place (`[textures] hd_folder`), nothing is copied. The
+copy installer below, which also takes a ZIP, is **Mods > Add texture pack** and `--fe10-install-texpack`.
+
+**Add texture pack...** (osascript Folder/ZIP dialog, then
 `fe10_texpack_install` on a worker thread: the folder is copied with `cp -cRL` (APFS clone), a
 ZIP extracted with `ditto -x -k`, into `<mods>/<name>/textures/` plus a `mod.ini`; a pack that
 already has `textures/` keeps its layout; nothing is installed without at least one
@@ -245,6 +253,7 @@ frames. `FE10_SHOT` captures the EFB, which does not include the ImGui overlay.
 | `anisotropy` | `1`, `4`, `16` (default 16) | at start |
 | `vsync` | `on`, `off` (default off, as before) | live; turbo switches it off while active |
 | `aspect` | `16:9` (default: the game's own widescreen mode, docs/port/WIDESCREEN.md), `4:3` (pillarbox), `stretch` (fill the window, the old behaviour) | stretch/4:3 live, 16:9 on/off at start |
+| `black_borders` | `on`, `off` (default off): black instead of the ornamental side panels of 4:3 scenes in 16:9 (WIDESCREEN.md) | live |
 
 With MSAA on, Aurora has no asynchronous readback, so `FE10_SHOT` writes nothing; use
 `FE10_PRINT_WINID=1` and `screencapture -l <number>` (captures only the game window, with the
@@ -254,11 +263,32 @@ ImGui overlay). The game itself uses no CPU readbacks.
 
 `os_rvl.cpp` keeps the console clock as piecewise linear segments; `fe10_os_set_turbo(f)` starts
 a new segment with rate f (OSGetTime stays monotonic, the timer thread re-plans). Retrace,
-alarms and OSGetTime all run f times faster, so the whole game (animations, movies, menus) speeds
+alarms and OSGetTime all run f times faster, so the whole game (animations, menus) speeds
 up; sound keeps playing at normal pitch. Settings `[speed] turbo_factor = 1.5|2|3|4`,
 `turbo_mode = hold|toggle`; binding: action "turbo" (Tab / RB). Measured: 1,800 frames take 34 s
 normally and 12 s with Tab held at 3x (including ~4 s start-up). A "Turbo 3x" badge shows in the
 top right corner while it is on.
+
+Movies always play at normal speed and to their end: while the THP player runs (state "playing",
+endless background movies excepted), `fe10_gameplay_frame` reports it with `fe10_input_set_movie`,
+and turbo ("Max" too) and the scene tempos pause until it is over, also when turbo is switched in
+the middle. The sound of a movie always plays in real time and the pictures follow it, but what
+counts game frames beside it does not (title of the chapter card, movies without sound).
+`FE10_FAST` runs stay fast. `FE10_TRACE_TURBO=1` prints the start and end of each movie.
+
+Units standing on the map keep their normal tempo while turbo or a scene tempo (`speed.enemy`
+etc.) is on: rE fn_800F7D04 steps every map unit, original map model or battle model, and
+advances idle motions (`wait_N` and `twait_N`, the wounded stance) by the real time since the last game
+frame (`fe10_map_idle_step`, gameplay.cpp) instead of one frame. Walking, attacks and everything
+else run at the turbo speed. At normal speed and in `FE10_FAST` runs the step is exactly one
+frame. Decoration keeps its normal tempo in the same way (`fe10/calm.h`): map cursor, treasure veils, animated
+map props, blinking unit icons, the menu hand and pulsing highlights, the orb of the main menu, the
+moving menu background, units in the unit list and effects that run until they are removed.
+Weather too: rain, falling snow and embers, haze, cloud shadows, rippling and scrolling water on the
+map, and the snow, fog and light particles over the background pictures of talk scenes. They move by
+`fe10_calm_tick()` (0 or 1 per game frame) and are still drawn in every frame. Effects the game waits
+for (attacks, spells, doors, fades) stay fast.
+`FE10_TRACE_IDLE=1` prints the game frames and idle frames per second once a second.
 
 ## Level-ups (item 17, 2026-11-19)
 
@@ -275,7 +305,7 @@ its doubled chance); max = every stat with growth > 0 rises. Caps, the at-least-
 BEXP rule stay. Test (Edward lv 4 -> 5): original +HP +Str +Spd +Def, fixed +HP +Str +Spd +Lck +Def,
 max all eight.
 
-## Unlock Hard on new game (2026-11-23)
+## Unlock Hard mode (2026-11-23)
 
 Menu section "Game Rules", settings.ini `[rules] unlock_hard = on | off` (default **on**), live.
 In the US release the new-game difficulty window offers Easy / Normal / Hard (message ids
@@ -294,7 +324,7 @@ Hard is grey and the confirm is refused, as in the original.
 
 ## Tempo, text, skips and danger zone (items 6, 7, 8, 10, 2026-11-19)
 
-`port/rvl-extra/gameplay.cpp`, menu sections "Tempo" (lower half), "Text and battles", "Map".
+`port/rvl-extra/gameplay.cpp`, menu pages "Speed" (speeds, text) and "Mods" (danger zone).
 Everything defaults to the original behaviour; all switches are live.
 
 | settings.ini | values (default first) | how |
@@ -302,14 +332,14 @@ Everything defaults to the original behaviour; all switches are live.
 | `speed.map` | original, fast | the 13 Game Speed readers of the map movers (rE) read the option through `FE10_GAMESPEED` → `fe10_gamespeed()`, which reports "Fast" (2) |
 | `speed.battle` | 1, 1.5, 2, 3 | clock factor (as the turbo key, `fe10_input_set_scene_speed`) while proc `E_BMainSeq2` (script 0x8038224C, the 3D battle scene) runs |
 | `speed.enemy` | 1, 2, 3, 5 | ... for the whole phase of another army (`E_BMapMain` runs and the phase side lbl_803CAB38+0x11 is not the player), its battle scenes and EXP windows included (the higher of the two factors). At 3x and 5x outside battle scenes only every 3rd / 5th frame is drawn (dynamic render skip, `fe10_gfx_set_scene_render_every`, gx_aurora.cpp), so the host draws ~60 frames a second; vsync is off while any scene factor is above 1 |
-| `speed.enemy_button` | off, on (off since 2026-12-14: pressing A out of habit left the enemy phase at 2x or more for good) | during another army's phase each press of Confirm (Wii 2: controller A, Return) steps `speed.enemy` 1 → 2 → 3 → 5 → 1 and saves it, so the next enemy phase runs at the same speed. Presses are read from what the game sees on channel 0 (`fe10_pad_trig_take`, fe10_KPADRead). Ignored while text is on screen, while the EXP bar / level-up runs, while the mod menu is open and for the bot. Badge "Enemy phase Nx" top right during the phase while above 1x, and 2 s after every press |
+| `speed.enemy_button` | removed 2026-12-23 | A stepped `speed.enemy` during the enemy phase; the key is ignored in older settings files |
 | `speed.windows` | 1, 2, 3 | ... while `E_ExpWindow` / `E_GrowSeq` (EXP bar, level-up) run |
 | `battle.anims` | game, map, off | fn_801220A0 replaces the Attack Animations option (before the "at home" and By Unit rules) |
 | `text.instant` | off, on | fn_80148D44 prints whole pages and fn_80151DE8 skips `[W]` pauses, as Message Speed "Max" |
 | `text.auto` | off, slow, normal, fast | fn_80151AA0 (`[A]` wait) gives its wait proc (fn_801519B8, advances when its counter reaches 1) a timeout: 75/45/20 frames + 5/4/2 frames per character printed on the page |
 | `text.skip_read` | off, on | each conversation text is hashed (FNV-1a 64) when it starts (fn_8014BC80, fn_8014BED4, fn_8014C148) and added to `$FE10_USER_DIR/read_text.bin` when the next text starts or the Talk proc is gone; a text already in the set makes fn_8014D220 act as if the skip button (pad 0x800, Wii 1; see INPUT.md "Game pad bits") was pressed, so the game's own skip runs (flag rules such as `[sd]` still apply) |
 | `map.danger_zone` | off, on | fn_80117A84 (part of the per-move grid rebuild fn_80114D00) marks the threat area of every enemy unit as if the player had marked each one (unit flag 0x800, the game's own orange-bordered tiles drawn by fn_8013F3D8). Only armies hostile to the player are marked: the game's own filter (fn_8010E41C mode 1) is "hostile to the side whose phase it is", which without this check marked the player's own units during the enemy phase. Like single marks, the zone is hidden during the enemy phase. Switching it calls fn_80114D00 at the next free map cursor of the player phase |
-| `map.danger_color` | original (default, since 2026-12-14), yellow, green, pink, white | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
+| `map.danger_color` | original (default), yellow, green, pink, white | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
 | `map.battle_models_on_map` | off, on | Prototype, restart needed: chosen map units are drawn with their battle-scene model (zu/) instead of the map model (ymu/); see [BATTLE_MODELS.md](BATTLE_MODELS.md). `map.battle_models_scale` (default 1.8) and `map.battle_models_units` (`<ymu>=<zu>:<weapon pak>,...`) tune it; `map.battle_models_motions` = map (default: map-model motions retargeted by tools/mods/battle_retarget.py, mod folder `battle-models/motions`) or battle; env `FE10_BATTLE_MODELS=0/1`, `FE10_BATTLE_MODELS_SCALE`, `FE10_BATTLE_MODELS_UNITS`, `FE10_BATTLE_MODELS_MOTIONS`; `map.battle_models_weapons` = `<ymu>=<xwp>@<node>[*scale],...` overrides the weapon of the equipped item |
 
 The clock factors are 1 while a conversation is on screen, and the turbo key wins over them.
@@ -319,7 +349,7 @@ switch tests, e.g. `3000:map.danger_zone=on` from prologue_pp1).
 
 ## Hidden items (2026-11-21)
 
-`map.hidden_items` (off | on, default off; menu "Map" > "Hidden items"). Buried treasures
+`map.hidden_items` (off | on, default off; menu "Mods" > "Hidden items"). Buried treasures
 are chapter-script events: kind 4 (area x0,y0,x1,y1,army,flag) whose flag name starts with the
 Shift-JIS text 埋宝 (埋宝１..), body `GetRndTreasure(item, flag)`; they fire only while the flag is
 unset (fn_8009F768). `fe10_hidden_begin()` (gameplay.cpp) walks the event list (fn_800C3BC8,
@@ -336,7 +366,7 @@ Found treasures vanish because the script sets the flag. Spoiler by nature (show
 Digging can fail: GetRndTreasure (startup.cmb) only works for force 0 and succeeds when unit
 field 0xC (UnitGet(u, 0xc)) >= GetRnd(101), or always on a tile with TT kind 0x15; only success
 calls `set(flag)`. A failed dig keeps the flag clear, so the veil stays, as the treasure does.
-`map.treasure_sure` (off | on, default off; menu "Map" > "Always find treasure"): fn_80097DF8
+`map.treasure_sure` (off | on, default off; menu "Mods" > "Always find treasure"): fn_80097DF8
 (script GetTT) answers 1 for kind 0x15, which only GetRndTreasure asks, so v3 = rnd and the dig
 always succeeds (the game's own "sure" path; the following ClrTT finds no entry and does nothing).
 Tested 2026-11-21 from ch1_5_pp1 with the bot (Ilyana unit 25: turn 1 to 4,6, turn 2 to 3,3, Wait):
@@ -351,6 +381,11 @@ Test: `FE10_NAND_TEMPLATE=private/saves/ch1_5_pp1` (1-5 = C0106, treasures at 3,
 settings `[map] hidden_items=on`, `FE10_TRACE_HIDDEN=1` (scripts, events, tile count),
 `FE10_HID_TEST_SET=N` calls the script command `set` (fn_8009317C) for 埋宝２ at the N-th draw:
 the count drops 2 -> 1 and the veil at 11,11 is gone in the next frame (checked 2026-11-21).
+
+## Checkpoints (2026-12-24)
+
+Mod menu page "Rewind and Checkpoints", settings.ini `[checkpoints] enabled = on|off` (default off), `keys = on|off`
+(default on). Saves the running map as a file of its own. See [CHECKPOINTS.md](CHECKPOINTS.md).
 
 ## Rewind (2026-11-22)
 
@@ -421,11 +456,45 @@ builds `build/mods/sharp-font` with `mod.ini` `variants = Palatino, Palatino Bol
 `<mod>/<variant>/files|textures`, setting `[mods] sharp-font.variant`; the menu shows the
 variants as radio buttons (`labels = ...` in mod.ini can rename them); the font files switch
 at the next start). Replaced: alpha, ruby,
-system, talk, bigkana (+ `_w` 16:9 variants). Kept original: fe_font (decorative script
-initials/swashes) and debug. Installed as a symlink
+system, talk, bigkana (+ `_w` 16:9 variants), and fe_font by tracing (next section). Kept
+original: debug. Installed as a symlink
 `~/Library/Application Support/fe10_host/mods/sharp-font`, next to `hd-textures`
 (9,543 of 12,732 keys at install time). Only system.cms is verified in game so far (file
 menu); talk.cms needs a dialogue scene.
+
+### Ancient Language script (2026-12-22)
+
+`fe_font` / `fe_font_w` hold the invented script of the Ancient Language (Micaiah, the herons,
+Volug, ...): message text after the code `#F01` is drawn with it, letter by letter from the
+English text. No vector font has these shapes, so `tools/mods/font_trace.py FILES/Fonts OUTDIR...`
+traces the game's own glyphs: the two files are two samplings of the same outlines (a pixel of
+`_w` is 21/16 as wide), and for each of the 71 glyphs one smooth shape is fitted that gives both
+pictures when reduced to their pixels (rms coverage error at most 0.09, a warning above 0.10).
+It writes one 8x sheet per font as a texture replacement; the font files, and with them all
+metrics, stay the original ones. Every sharp-font builder runs it for both variants (about 15 s).
+Quick look in game: save `prologue_pp1`, Micaiah attacks the bandit ("O light, gather").
+
+## Versions of the built mods (2026-12-23)
+
+Each mod that `build_all.py` or `build_battle_models.py` makes from the player's disc has a number of its
+own: `tools/mods/mod_versions.tsv` says what the current scripts make, `version = N` in the
+built mod's `mod.ini` what the player has. When the installed number is lower (the game was
+updated in the mod menu or by hand), the page "Rebuild Your Mods?" comes once before the game and
+offers only the affected mods; after "Later" the mod menu's **Mods** page keeps the entry. Nothing
+is shown when nothing changed. Left out: mods the player has switched off (on the page before the
+game), HD texture packs, own mods, links to mods of a package. `hd-movies` has no number: its
+films are the player's own and converted one by one.
+
+Mods made by 0.3.0 or older have no number. They count as version 1, or as the version whose file
+(column `since`) they hold: 0.3.0 made today's font and battle models, 0.2.0 older ones.
+
+When a script changes what a mod looks like:
+
+1. raise the mod's version in `mod_versions.tsv` and say in its note what is new (shown to players),
+2. build the mods with a macOS release package and run `mod_versions.py write MODSDIR`.
+
+Before a release, `mod_versions.py check MODSDIR` compares freshly built mods with the stored digests:
+"DIFFERENT" means step 1 was forgotten (or the change does not matter: then only `write`).
 
 ## Icon category (2026-12-09)
 

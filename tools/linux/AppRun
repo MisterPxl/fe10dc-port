@@ -1,0 +1,37 @@
+#!/bin/sh
+# AppRun of the Radiant Dawn AppImage / package folder (tools/linux/package.sh).
+# Saves, settings and mods go to ~/.local/share/Radiant Dawn
+# ($XDG_DATA_HOME); with a folder "Radiant Dawn Data" next to the AppImage (portable mode) all but
+# the saves go there (saves always stay in the user folder).
+HERE="$(dirname "$(readlink -f "$0")")"
+export FE10_BUNDLED_MODS="$HERE/usr/share/radiant-dawn/mods"
+export FE10_APP=1
+LIBS="$HERE/usr/lib"
+# the bundled libstdc++ / libgcc_s only where the system's are older than the build machine's
+need_compat() {
+  sys="$(ldconfig -p 2>/dev/null | awk -v n="$1" '$1==n {print $NF; exit}')"
+  [ -n "$sys" ] || return 0
+  want="$(strings "$HERE/usr/lib/compat/$1" 2>/dev/null | grep -E '^(GLIBCXX|GCC)_[0-9.]+$' | sort -V | tail -1)"
+  [ -n "$want" ] || return 1
+  strings "$sys" 2>/dev/null | grep -qx "$want" && return 1
+  return 0
+}
+if [ -d "$HERE/usr/lib/compat" ] && { need_compat libstdc++.so.6 || need_compat libgcc_s.so.1; }; then
+  LIBS="$LIBS:$HERE/usr/lib/compat"
+fi
+# the system's own value, restored by fe10_host for the programs it starts (xdg-open)
+export FE10_ORIG_LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="$LIBS${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# --install-desktop: menu entry + icon for this AppImage (tools/linux/install_desktop.sh does the same)
+if [ "$1" = "--install-desktop" ]; then
+  target="${APPIMAGE:-$HERE/AppRun}"
+  apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+  mkdir -p "$apps" "$icons"
+  cp "$HERE/radiant-dawn.png" "$icons/radiant-dawn.png"
+  sed "s|^Exec=.*|Exec=\"$target\"|" "$HERE/radiant-dawn.desktop" > "$apps/radiant-dawn.desktop"
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" >/dev/null 2>&1
+  echo "Installed $apps/radiant-dawn.desktop"
+  exit 0
+fi
+exec "$HERE/usr/bin/fe10_host" "$@"

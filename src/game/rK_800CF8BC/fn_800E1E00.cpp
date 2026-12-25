@@ -1,6 +1,9 @@
 /* Model processes: load and release of the files behind a character model
  * (.cmp, .gs, .g, .ga, .tpl), language suffixes, event hooks in the animation. */
 #include "game/rK_800CF8BC/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 
 #pragma pool_strings on
 #pragma readonly_strings on /* the pool is .rodata (lbl_80366F40) */
@@ -1291,13 +1294,22 @@ void fn_800E515C(ModelProc* p) {
         if (((const ModelData*)p->d)->flags & 0x1000) {
             g = (Rng*)fn_80007F10(h);
             int m = g->b - g->a;
+#if TARGET_PC
+            int v = g->a + (u32)fe10_calm_frames() % m;
+#else
             int v = g->a + fn_8017FA1C() % m;
+#endif
             fn_8000866C(h, v);
         }
         {
             u32 f = p->d->flags;
             if ((f & 0x80000800) == 0) {
+#if TARGET_PC
+                if (f & 4) fe10_calm_step(h);   /* runs until it is removed (menu orb, glows), nothing waits for its end */
+                else fn_800081D4(h);
+#else
                 fn_800081D4(h);
+#endif
             }
         }
         if (p->d->cb9C) {

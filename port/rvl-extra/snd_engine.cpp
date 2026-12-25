@@ -37,12 +37,14 @@ float volumeRatio(float db) {            /* Util::CalcVolumeRatio */
 float pitchRatio(float microtones) {     /* Util::CalcPitchRatio, 256 per semitone */
     return powf(2.0f, microtones / (12.0f * 256.0f));
 }
-/* PAN_CURVE_SQRT table: tbl[i] = sqrt(1 - i/256); the only curve FE10 sounds use (pan curve 0) */
-float panRatio(float pan) {
+/* PAN_CURVE_SQRT table: tbl[i] = sqrt(1 - i/256), the curve of all archive sounds; PAN_CURVE_SINCOS:
+   tbl[i] = cos(i/256 * pi/2), set by Sound3DActor::SetupSound for sounds with a place on the map or stage */
+float panRatio(float pan, bool sinCos) {
     pan = (clampv(pan, -1.0f, 1.0f) + 1.0f) / 2.0f;
     int i = (int)(pan * 256 + 0.5f);
-    return sqrtf(1.0f - i / 256.0f);
+    return sinCos ? cosf(i / 256.0f * ((float)M_PI / 2)) : sqrtf(1.0f - i / 256.0f);
 }
+bool gMono = false;   /* Options > Sound > Mono (OUTPUT_MODE_MONO) */
 uint32_t gRand = 0x12345678;
 int32_t calcRandom() {                   /* Util::CalcRandom */
     gRand = gRand * 0x19660Du + 0x3C6EF35Fu;
@@ -213,7 +215,7 @@ struct Strm {
 };
 
 bool Strm::open(const std::string& path) {
-    if (!file.mapDisc(path)) return false;
+    if (!file.mapDisc(path, true)) return false;
     const uint8_t* r = file.p;
     if (file.n < 0x40 || memcmp(r, "RSTM", 4) != 0) return false;
     uint32_t headOff = be32(r + 0x10), adpcOff = be32(r + 0x18), dataOff = be32(r + 0x20);
@@ -418,12 +420,13 @@ void Voice::mix(float* out, float* const* aux, int n) {
 /* output gains of one voice (Voice::CalcMixParam, stereo output, PAN_MODE_DUAL);
    lpf is the nw4r scale (1.0 = open, Util::CalcLpfFreq) */
 void setGains(Voice& v, int nch, int c, float volume, float pan, float mainOut, float mainSend,
-              const float* fx, float lpf) {
+              const float* fx, float lpf, bool sinCos) {
     float voicePan = nch == 2 ? (c == 0 ? -1.0f : 1.0f) : 0.0f;
     float p = pan + voicePan;
     float vol = clampv(volume, 0.0f, 1.0f) * mainOut;
-    v.tL = vol * panRatio(p);
-    v.tR = vol * panRatio(-p);
+    v.tL = vol * panRatio(p, sinCos);
+    v.tR = vol * panRatio(-p, sinCos);
+    if (gMono) v.tL = v.tR = 0.5f * (v.tL + v.tR);
     v.sMain = clampv(mainSend + 1.0f, 0.0f, 1.0f);
     for (int b = 0; b < 3; b++) v.sFx[b] = fx ? clampv(fx[b], 0.0f, 1.0f) : 0.0f;
     int freq = (int)(32000 * pow(2.0, 10.0 * (clampv(lpf, 0.0f, 1.0f) - 1.0)));
@@ -452,6 +455,7 @@ struct Channel {
     float initVolume = 1, initPan = 0, tune = 1;
     float userVolume = 1, userPitch = 0, userPitchRatio = 1, userPan = 0, userLpf = 0;
     float mainOut = 1, mainSend = 0, fxSend[3] = {0, 0, 0};
+    bool sinCosPan = false;
     float sweepPitch = 0;
     int sweepLength = 0, sweepCounter = 0;
     Env env;
@@ -467,7 +471,7 @@ struct Channel {
         length = 0; key = 60; originalKey = 60;
         initVolume = 1; initPan = 0; tune = 1;
         userVolume = 1; userPitch = 0; userPitchRatio = 1; userPan = 0; userLpf = 0;
-        mainOut = 1; mainSend = 0; fxSend[0] = fxSend[1] = fxSend[2] = 0;
+        mainOut = 1; mainSend = 0; fxSend[0] = fxSend[1] = fxSend[2] = 0; sinCosPan = false;
         sweepPitch = 0; sweepLength = 0; sweepCounter = 0;
         env.init();
         lfo.p = LfoParam();
@@ -540,7 +544,7 @@ void Channel::update(bool periodic) {
         Voice& v = voice[c];
         v.paused = pause;
         v.pitch = pitch;
-        setGains(v, nch, c, volume * ve, pan, mainOut, mainSend, fxSend, 1.0f + userLpf);
+        setGains(v, nch, c, volume * ve, pan, mainOut, mainSend, fxSend, 1.0f + userLpf, sinCosPan);
         if (v.active) allEnded = false;
     }
     if (allEnded) stop(false);
@@ -569,6 +573,7 @@ Channel* allocChannel(int priority, ChannelCallback cb, void* arg) {
 struct PlayerParams {   /* BasicPlayer: set by the sound (game frame), read by the player (3 ms) */
     float volume = 1, pitch = 1, pan = 0, surroundPan = 0, lpf = 0, mainOut = 1, mainSend = 0;
     float fxSend[3] = {0, 0, 0};
+    bool sinCosPan = false;
 };
 
 struct Player {
@@ -877,6 +882,7 @@ void Track::updateChannelParam() {
         c->userPitch = pitch;
         c->userPitchRatio = pr;
         c->userPan = pn;
+        c->sinCosPan = p->prm.sinCosPan;
         c->mainOut = p->prm.mainOut;
         c->mainSend = mainS;
         c->lfo.p = lfo;
@@ -1258,6 +1264,7 @@ struct WsdPlayer : Player {
         ch->userVolume = prm.volume;
         ch->userPitchRatio = prm.pitch * infoPitch;
         ch->userPan = pan + prm.pan;
+        ch->sinCosPan = prm.sinCosPan;
         ch->mainOut = prm.mainOut;
         ch->mainSend = (infoMainSend / 127.0f) - 1.0f + prm.mainSend;
         ch->userLpf = prm.lpf;
@@ -1284,7 +1291,7 @@ struct StrmPlayer : Player {
         for (int c = 0; c < s->info.channels; c++) {
             v[c].paused = paused;
             v[c].pitch = prm.pitch;
-            setGains(v[c], s->info.channels, c, vol, pan, prm.mainOut, prm.mainSend, prm.fxSend, 1.0f + prm.lpf);
+            setGains(v[c], s->info.channels, c, vol, pan, prm.mainOut, prm.mainSend, prm.fxSend, 1.0f + prm.lpf, prm.sinCosPan);
             if (v[c].active) any = true;
         }
         if (!any) active = false;
@@ -1400,6 +1407,7 @@ void updateParams(Sound* s) {
     float pv = pid < 8 ? gPlayerVolume[pid] : 1.0f;
     p.volume = s->initVolume * pv * s->ext.cur * s->fade.cur * s->pauseVol.cur * s->amb[0] * s->actorVol;
     p.pan = s->extPan + s->amb[2] + s->actorPan;
+    p.sinCosPan = s->actor != nullptr;
     p.surroundPan = s->extSurround;
     p.pitch = s->extPitch * s->amb[1];
     p.lpf = s->lpf + s->amb[4];
@@ -1656,6 +1664,7 @@ int gBusFx[3] = {0, 0, 0};   /* 0 none, 1 reverb, 2 chorus */
 
 void setReverb(const void* p) { ReverbParam r; memcpy(&r, p, sizeof r); gReverb.set(r); }
 void setChorus(const void* p) { ChorusParam c; memcpy(&c, p, sizeof c); gChorus.set(c); }
+void setMono(bool on) { gMono = on; }
 void setBusEffect(int bus, int kind) { if (bus >= 0 && bus < 3) gBusFx[bus] = kind; }
 
 void mixFrame(float* out) {

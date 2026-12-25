@@ -677,6 +677,45 @@ class Format2Tests(Project):
             self.write(MAP, dict(original, places=[visit, dict(visit, x=0)][:count]))
             self.check(None if count == 1 else "#/places: exceeds 96 flag positions", target=True)
 
+    def test_visits_that_bring_a_unit(self):
+        original, last = self.read(MAP), self.read(self.LAST)
+        visit = {"kind": "visit", "x": 1, "y": 0, "text": "Take me with you.", "unit": "guide"}
+        def chapter(*places, turn=None, **more):
+            units = json.loads(json.dumps(original["units"]))
+            if turn: units[1]["turn"] = turn
+            return dict(original, units=units, places=list(places), **more)
+        walk = lambda on: [{"on": on, "walk": [{"unit": "guide", "x": 1, "y": 1}]}]
+        dusk = lambda turn: [{"id": "dusk", "on": "turn", "turn": turn}]
+        arrive = dict(original["victory"], unit="guide")
+        for value, problem in (
+                (chapter(visit), None), (chapter(visit, turn=3), None),
+                (chapter(dict(visit, unit="nobody")), "#/places/0/unit: unknown player unit nobody"),
+                (chapter(dict(visit, unit="sentry")), "#/places/0/unit: unknown player unit sentry"),
+                (chapter(dict(visit, unit="courier")), "#/places/0/unit: courier arrives later, the defeat needs a unit who is there from the start"),
+                (chapter(visit, dict(visit, x=0)), "#/places/1/unit: guide comes with another visit"),
+                (chapter({"kind": "chest", "x": 0, "y": 0, "item": "lamp", "unit": "guide"}), "unknown field unit"),
+                (chapter(visit, victory=arrive), "#/places/0/unit: nobody has to make this visit, the victory needs guide"),
+                (chapter(visit, turn=3, victory=arrive), None),
+                (chapter(visit, events=original["events"] + walk("start")), "guide comes with a visit, which nobody has made before this line"),
+                (chapter(visit, turn=3, events=original["events"] + walk("dusk"), moments=dusk(1)), "guide comes with a visit"),
+                (chapter(visit, turn=3, events=original["events"] + walk("dusk"), moments=dusk(2)), None),
+                # Its arrival has lines of its own, whichever way it comes.
+                (chapter(visit, events=original["events"] + walk("met"), moments=[{"id": "met", "on": "arrival", "unit": "guide"}]), None),
+                (chapter(turn=3, events=original["events"] + walk("met"), moments=[{"id": "met", "on": "arrival", "unit": "guide"}]), None),
+                (chapter(events=original["events"] + walk("met"), moments=[{"id": "met", "on": "arrival", "unit": "guide"}]), "#/moments/0/unit: guide is there from the start")):
+            with self.subTest(problem=problem):
+                self.write(MAP, value)
+                self.check(problem, target=True)
+        # Without a turn nobody knows whether the character is in the army later, even when its death would be a defeat.
+        others = dict(original["defeat"], others=["guide"])
+        later = dict(last, units=[u for u in last["units"] if u.get("deploy") != "free"])
+        later["units"] = [u for u in later["units"] if u.get("character") != "ivo"] + [{"id": "friend", "character": "ivo", "side": "player", "deploy": "forced", "x": 0, "y": 0}]
+        for named, turn, problem in ((False, None, None), (True, None, "ivo may never have joined"), (True, 3, None)):
+            with self.subTest(named=named, turn=turn):
+                self.write(MAP, chapter(visit, turn=turn, defeat=others))
+                self.write(self.LAST, dict(later, defeat=dict(later["defeat"], **({"others": ["friend"]} if named else {}))))
+                self.check(problem, target=True)
+
     def test_drops_prizes_and_personal_weapons(self):
         original, database = self.read(MAP), self.read("database.json")
         foe = lambda **more: dict(original, units=original["units"][:2] + [dict(original["units"][2], **more)] + original["units"][3:])
@@ -711,7 +750,7 @@ class Format2Tests(Project):
                 ([battle], None), ([dict(battle, **{"with": "courier"})], None),
                 ([dict(turn, id="start")], "#/moments/0/id: duplicate ID start"), ([turn, area], "#/moments/1/id: duplicate ID soon"),
                 ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"),
-                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle death"),
+                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle death arrival"),
                 ([dict(turn, turn=0)], "#/moments/0/turn: expected an integer in 1.."), ([dict(turn, turn=99)], "#/moments/0/turn: expected an integer in 1..98"),
                 ([dict(turn, x=1)], "unknown field x"), ([without(turn, "turn")], "missing field turn"),
                 ([dict(area, x=0, y=0, width=columns, height=rows)], None), ([dict(area, x=columns)], "#/moments/0/x: outside map width"),
@@ -720,6 +759,8 @@ class Format2Tests(Project):
                 ([dict(talk, unit="sentry")], "unknown player unit sentry"), ([dict(talk, **{"with": "courier"})], "a unit cannot talk to itself"),
                 ([dict(talk, **{"with": "nobody"})], "unknown unit with a character nobody"), ([without(talk, "with")], "missing field with"),
                 ([dict(battle, unit="guide")], "unknown enemy unit guide"), ([dict(battle, **{"with": "sentry"})], "unknown player unit sentry"),
+                ([dict(battle, on="arrival")], "#/moments/0/unit: sentry is there from the start"), ([dict(battle, on="arrival", unit="nobody")], "unknown unit with a character nobody"),
+                ([dict(battle, on="arrival", **{"with": "courier"})], "unknown field with"),
                 ([dict(battle, on="death")], None), ([dict(battle, on="death", unit="courier")], None),
                 ([dict(battle, on="death", unit="nobody")], "unknown unit with a character nobody"),
                 ([dict(battle, on="death", **{"with": "courier"})], "unknown field with"), ([without(dict(battle, on="death"), "unit")], "missing field unit"),
@@ -741,7 +782,7 @@ class Format2Tests(Project):
         m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
         self.write(MANIFEST, m)
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
-        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False), (dict(battle, on="death"), [visit], True)): # neither a turn nor a death takes a position
+        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False), (dict(battle, on="death"), [visit], True)): # neither a turn, a death nor an arrival takes a position
             self.write(MAP, dict(original, moments=[moment], events=[line], **({"places": places} if places else {})))
             self.check(None if fits else "#/moments: exceeds 96 flag positions", target=True)
 
@@ -1056,7 +1097,7 @@ class Format2Tests(Project):
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
         obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
-                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"},
+                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp", "unit": "guide"},
                          {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}, {"kind": "wall", "x": 2, "y": 1, "hp": 20}]
         obj["units"][2]["drop"] = obj["units"][2]["items"][0]
         obj["victory"]["item"] = "lamp"

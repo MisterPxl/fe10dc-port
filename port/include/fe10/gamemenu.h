@@ -7,13 +7,14 @@
 #define FE10_GAMEMENU_H
 
 #ifdef __cplusplus
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
 
 struct GRow {
     enum Kind {
-        Section,   /* opens a page (act) */
+        Section,   /* opens a page (act); names[0], if any, is shown as its value (Action too) */
         Toggle,    /* names = {Off, On}; cur 0/1; set(v) */
         Choice,    /* names[]; cur; set(i); left/right steps, Confirm steps forward */
         Action,    /* act() on Confirm */
@@ -33,6 +34,7 @@ struct GRow {
     bool slider = false;     /* Choice: a slider over the names in the RmlUi view; Confirm does nothing */
     bool focus = false;      /* select this row; set for one build when the page's rows change */
     bool dismiss = false;    /* Action: Cancel / Back runs it instead of leaving the page */
+    bool scroll = false;     /* Info: can be selected, so that a long text scrolls */
 };
 using GRows = std::vector<GRow>;
 
@@ -47,10 +49,24 @@ GRow grow_action(const std::string& label, std::function<void()> act, const std:
    button glyphs as the menu. The caller owns the selection and the input; this only draws it
    (every frame while it is shown, from the game thread inside the ImGui frame) and reports the
    mouse. */
+/* one key or button in the hint line at the bottom of the menu (input.cpp fills it, gamemenu.cpp
+   draws it) */
+struct GKey {
+    enum Shape { Cap, Pill, Face, Cross, Circle, Square, Triangle, DpadV, DpadH };
+    Shape shape = Cap;   /* Cap: key of the keyboard; Pill: shoulder button, stick ...; Face: round, one letter */
+    std::string text;
+    int color = 0;       /* Face: 0 white, 1 green, 2 red, 3 blue, 4 yellow */
+};
+/* what the player presses for action a (and b: a pair of directions), for the device used last:
+   keyboard and mouse (also at the start) or the controller. Empty: the touch overlay */
+std::vector<GKey> fe10_input_hint(int a, int b = -1);
+
 struct GPopupItem {
     std::string label;   /* left, in the menu font */
     std::string tag;     /* right, dimmer (turn number ...) */
     bool dim = false;
+    std::string sub;       /* second, smaller line: the list gets higher rows with a picture on the left */
+    std::string picture;   /* its key for GPopup::load */
 };
 struct GPopup {
     std::string title;
@@ -63,31 +79,46 @@ struct GPopup {
     struct Hint { int glyph; std::string text; };   /* glyph: 0 up/down, 1 left/right, 2 cancel, 3 confirm */
     std::vector<Hint> hints;
     int anim = 0;                         /* frames since opened (fade in) */
+    bool fit = false;                     /* wider than width when an entry needs it (up to 600) */
+    std::string help;                     /* wrapped text below the notes, up to three lines */
+    std::string big;                      /* key of a larger picture above the list */
+    bool (*load)(const std::string& key, std::vector<uint8_t>& png) = nullptr;   /* pictures, kept once loaded */
 };
 struct GPopupResult {
     int clicked = -1;   /* item under a mouse click, or -1 */
     int wheel = 0;      /* -1 / +1: mouse wheel over the window */
 };
 GPopupResult fe10_gamemenu_popup(const GPopup& p);
+void fe10_gamemenu_picture_changed(const std::string& key);   /* load it again */
+/* RGBA to a PNG of at most w x h, every pixel the mean of those it covers (any thread) */
+std::vector<uint8_t> fe10_small_png(const uint8_t* rgba, unsigned sw, unsigned sh, unsigned w, unsigned h);
+/* the picture of the game without any window, to fn on a thread of its own (gx_aurora.cpp, any thread) */
+void fe10_gfx_request_picture(const std::string& key, void (*fn)(const std::string& key, const uint8_t* rgba, unsigned w, unsigned h));
 /* one-line message in a small window near the top of the picture; frames = how long it has been shown */
 void fe10_gamemenu_message(const std::string& text, int frames, bool warn = false);
+
+bool fe10_gamemenu_value_fits(const std::string& text);   /* a value of this length is shown without "..." */
 
 /* page builders, each in the file that owns the state */
 void fe10_rows_graphics(GRows& r);    /* mods.cpp */
 void fe10_rows_textures(GRows& r);
 void fe10_rows_mods(GRows& r);
 void fe10_rows_tempo(GRows& r);
-void fe10_rows_text(GRows& r);
-void fe10_rows_map(GRows& r);
 void fe10_rows_rules(GRows& r);
 void fe10_rows_turbo(GRows& r);       /* input.cpp */
 void fe10_rows_controls(GRows& r);
 void fe10_rows_bindings(GRows& r);
+std::string fe10_input_key_name(int action);   /* its first key, "" without one */
 void fe10_rows_touch(GRows& r);       /* touch.cpp */
 void fe10_rows_rewind(GRows& r);      /* rewind_ui.cpp */
+void fe10_rows_checkpoints(GRows& r); /* checkpointmenu.cpp: part of the same page */
+std::string fe10_checkpoints_status(bool* warn);   /* its last line */
+void fe10_gamemenu_bindings();   /* opens the page "Button Bindings" */
+GRow fe10_input_control_row(int action);   /* a control of the page "Button Bindings" (input.cpp) */
 void fe10_rows_saves(GRows& r);       /* savetransfer.cpp */
 void fe10_rows_save_folders(GRows& r);
 [[noreturn]] void fe10_saves_restart();
+void fe10_rows_updates(GRows& r);     /* update.cpp */
 void fe10_saves_menu(void);           /* savetransfer.cpp: Advanced View section */
 
 /* replacement PNG for a texture key "tex1_..." in the enabled mods (mods.cpp), honouring the

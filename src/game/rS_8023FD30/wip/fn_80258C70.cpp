@@ -8,7 +8,7 @@ struct UCfg {
     u8 pad04[4];
     u8 type;   /* +0x08 */
     u8 v09;
-    s16 v0A;
+    fe10_sbe16 v0A;
     s8 v0C;
     s8 v0D;
     s8 v0E;
@@ -188,7 +188,11 @@ f32 fn_80313508(Vec3*);
 void fn_802BAC48(void*, void*);
 void fn_802BAB0C(void*, int);
 void fn_802BAD54(void*);
+#if TARGET_PC
+double fn_80295AA4(double, double);   /* pow */
+#else
 double fn_80295AA4(double, f32);
+#endif
 void fn_802A1E30(void*);
 void fn_802A2F5C(void*, f32, int);
 void fn_802A3000(void*, f32);

@@ -58,7 +58,7 @@ public:
     uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
     int v08() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x08); } int v0C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x0C); } int v10() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x10); } int v14() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x14); } int v18() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x18); } int v1C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x1C); }
     int v20() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x20); } int v24() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x24); } int v28() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x28); } int v2C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x2C); } int v30() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x30); } int v34() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x34); }
-    int v38() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x38); } int v3C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x3C); } int v40() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x40); } int v44() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x44); }
+    int v38() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x38); } int v3C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x3C); } int v40() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x40); } int v44(int a0) { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x44, a0); }
 };
 #else
 class LW {
@@ -67,6 +67,11 @@ public:
     virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual int v30(); virtual int v34();
     virtual int v38(); virtual int v3C(); virtual int v40(); virtual int v44();
 };
+#endif
+#if TARGET_PC
+#define V44(o, a) (o)->v44(a) /* the method reads the item, still in r4 on the Wii */
+#else
+#define V44(o, a) o->v44()
 #endif
 #define INS2(fn, base, nmax, str) \
 typedef struct LW##fn { u8 pad[base]; RL2 l[1]; } LW##fn; \
@@ -99,7 +104,7 @@ static inline void ins##fn(RL2* l, LN2* const& e, const V2& v) { \
 } \
 void fn(LW* o, int a, int b) { \
     int k; \
-    k = o->v44(); \
+    k = V44(o, a); \
     if (k != nmax) { \
         V2 v; \
         RL2* l = &((LW##fn*)o)->l[k]; \

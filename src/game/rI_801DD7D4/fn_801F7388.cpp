@@ -3,7 +3,11 @@ extern "C" {
 extern char lbl_8036F03C[];
 extern u8 lbl_8038D668[];
 typedef struct Pt { s16 x, y; } Pt;
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline Pt mk(u32 r) { Pt p; p.x = (s16)r; p.y = (s16)(r >> 16); return p; }
+#else
 static inline Pt mk(u32 r) { Pt p; p.x = r >> 16; p.y = r; return p; }
+#endif
 struct Win { u32 flags; u8 pad[0x100]; };
 extern Win lbl_8041EB20;
 #if TARGET_PC

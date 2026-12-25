@@ -22,6 +22,7 @@ Game data: never commit the output.
 import argparse
 import math
 import os
+import re
 import struct
 import sys
 
@@ -33,6 +34,55 @@ import pack  # noqa: E402
 
 FOOT_SIZE, MOUNT_SIZE, BEAST_SIZE, WYVERN_SIZE, RIDER_SCALE = 1.8, 1.15, 1.15, 0.8, 1.3
 DEFAULT_UNITS = "mikaya1=micL:mg,sworder1_e=swoLe:sw,archer1_le=arcLl:bw"
+# per-unit corrections from the review of 2026-12-18 (map model folder / units.txt key):
+# size = factor on the drawing size, rider = rider scale on the mount (instead of RIDER_SCALE),
+# weapon = factor on the battle weapon (units.txt ^f)
+REVIEW = {
+    "knight1_sp_ｆ": {"size": 1.15, "rider": 1.45},        # Fiona bigger, horse as before (round 6; until then the game never found this folder on Windows)
+    "knight3_s": {"size": 1.15}, "knight3_m": {"size": 1.15}, "knight3_t": {"size": 1.15},   # round 3: bigger
+    "knight2_f~": {"rider": 1.45}, "knight3_f~": {"rider": 1.45},   # Fiona a bit bigger
+    "knight2_ax_k": {"size": 1.15},                       # Kieran: horse bigger
+    "knight2_sw_m": {"size": 1.15},                       # Makalov bigger
+    "knight2_t": {"size": 1.15},                          # Titania bigger
+    "knight2_o": {"size": 1.08},                          # Oscar a bit bigger
+    "armor_2_ta~": {"size": 1.25}, "armor3_t": {"size": 1.2},   # Tauroneo: as big as the map model
+    "armor2_ga": {"size": 1.15}, "armor3_g": {"size": 1.25},    # Gatrie: body bigger
+    "armor_2hi": {"size": 1.1, "cloth_held": True},   # round 10: Enzo keeps the round-2 files (runs\bm\gen\keep_bk_r2); this entry is not used for him   # round 7: cape as in round 1, arms from the current tool                           # Black Knight a bit bigger
+    "cleric": {"flip_weapon": True},                      # Mist: sword the other way round
+    "soldier1~": {"no_shield": True, "shield_turn": [("x", -65.0), ("y", 15.0), ("z", -15.0)]},   # Aran: straight wrist; round 3: shield upright
+    "rafiel": {"wings": "bind", "hide_wings": True, "arm_r_rest": "in_all"}, "rieusion": {"wings": "idle"},   # Rafiel folded, Reyson spread
+    "sworder3_r": {"stand_yaw": 45.0}, "sworder3_w": {"stand_yaw": 45.0},   # Lucia, Mia: front-left -> front
+    # Danved as Sentinel: battle motions since round 4 (shield over his head: track_euler()), walk clips from the map
+    "soldier3_u": {"battle_motions": True, "cloth_held": True},
+    "nesara": {"cape_on_back": True},   # Naesala: coat along the back
+    "mage2_w_s": {"arm_r_rest": True},   # Soren: right arm relaxed when standing (round 4)
+    "thief2_s": {"arm_l_from": "thief3_s"},              # Sothe: left arm like Whisper (round 3)
+    "kainegis": {"cloth_bind": True},                    # Caineghis: cape hangs straight (round 3)
+    "sanaki": {"cloth_r4": True, "use_r1": True},   # round 7: Enzo wants these three as in round 1 -> battle_retarget_r1.py
+    # Ilyana as Thunder Mage: standing and fighting as in battle, walking as on the map; the cape
+    # stays around the shoulders like in the battle stance (bind pose: spread like wings)
+    "magef": {"battle_motions": True, "cloth_held": True},
+    "thief2_h": {"arm_r_rest": "left", "cape_back": 0.8, "cape_close": 0.0, "cloth_spread": 0.3},   # round 7: cape off the back, no clipping
+    "nasir": {"cape_back": 0.6}, "priest3_k": {"cape_back": 0.25},   # round 6: back / shoulder through the cape
+    "p_knight2_m": {"weapon_turn": [("x", -90.0)]},   # v055: lance tip down, not through the cape (round 6)   # Heather: right hand off the hair (round 6)
+    "d_knight3_j": {"weapon_turn": [("z", 60.0)]},   # v030: axe blade down (round 6)   # Ilyana: arms close to the body (round 6)   # round 6: Black Knight, Sanaki, Caineghis as in round 4
+    "fighter2_b": {"weapon": 1.3}, "fighter3_b": {"weapon": 1.3},   # Boyd: axe a bit bigger
+}
+CLOTH_WORLD = os.environ.get("BM_CLOTH", "world") == "world"
+CLOTH_SPREAD = float(os.environ.get("BM_CLOTH_SPREAD", "0.35"))
+MOUNT_SKIRT_OUT = float(os.environ.get("BM_MOUNT_SKIRT_OUT", "0.9"))
+MOUNT_SKIRT_BACK = float(os.environ.get("BM_MOUNT_SKIRT_BACK", "0.7"))
+ARM_DOWN_UPPER = [float(x) for x in os.environ.get("BM_ARM_UP", "0.3,-1,0.05").split(",")]
+ARM_DOWN_FORE = [float(x) for x in os.environ.get("BM_ARM_FORE", "0.3,-0.9,0.5").split(",")]
+ARM_TWIST = float(os.environ.get("BM_ARM_TWIST", "-90"))
+CAPE_CLOSE = float(os.environ.get("BM_CAPE_CLOSE", "0.15"))
+CLOTH_BIND = os.environ.get("BM_CLOTH_BIND", "1") != "0"
+CLOTH_CLEAR = float(os.environ.get("BM_CLOTH_CLEAR", "6"))     # degrees beyond the legs (walking)
+CLOTH_DRAPE = float(os.environ.get("BM_CLOTH_DRAPE", "0.35"))   # riders' capes: down per unit back
+CLOTH_NAMES = ("mant", "cape", "cover", "skirt", "muf", "nuno", "cloth", "robe", "cloak", "coat",
+               "sode", "sleeve")   # round 3: Soren's sleeves hang down
+SEAT_FOLLOW = os.environ.get("BM_SEAT_FOLLOW", "1") != "0"
+HEAD_NODES = ("_head_", "head") if os.environ.get("BM_HEAD_BIND", "1") != "0" else ()
 
 # map joint -> (battle joint, map child for the bone direction, battle child) ; None child =
 # no direction alignment (torso/head: both skeletons upright) or reuse of the parent's.
@@ -61,16 +111,21 @@ RIGHT_WEAPON_ALIGN = os.environ.get("BM_RIGHT_WEAPON", "1") != "0"
 
 def rot(m):
     """rotation part of a 3x4 matrix, orthonormalised (removes scale)"""
-    cols = []
-    for j in range(3):
-        c = [m[i][j] for i in range(3)]
-        n = math.sqrt(sum(v * v for v in c)) or 1.0
-        cols.append([v / n for v in c])
-    return [[cols[j][i] for j in range(3)] for i in range(3)]
+    # written out, like mul: most of the build time is spent in these two. The order of the
+    # additions (from 0, as sum() does) decides the last bit of the result: keep it
+    (a, b, c, *_), (d, e, f, *_), (g, h, k, *_) = m
+    n = math.sqrt(0 + a * a + d * d + g * g) or 1.0
+    o = math.sqrt(0 + b * b + e * e + h * h) or 1.0
+    p = math.sqrt(0 + c * c + f * f + k * k) or 1.0
+    return [[a / n, b / o, c / p], [d / n, e / o, f / p], [g / n, h / o, k / p]]
 
 
 def mul(a, b):
-    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    (a0, a1, a2), (a3, a4, a5), (a6, a7, a8) = a
+    (b0, b1, b2), (b3, b4, b5), (b6, b7, b8) = b
+    return [[0 + a0 * b0 + a1 * b3 + a2 * b6, 0 + a0 * b1 + a1 * b4 + a2 * b7, 0 + a0 * b2 + a1 * b5 + a2 * b8],
+            [0 + a3 * b0 + a4 * b3 + a5 * b6, 0 + a3 * b1 + a4 * b4 + a5 * b7, 0 + a3 * b2 + a4 * b5 + a5 * b8],
+            [0 + a6 * b0 + a7 * b3 + a8 * b6, 0 + a6 * b1 + a7 * b4 + a8 * b7, 0 + a6 * b2 + a7 * b5 + a8 * b8]]
 
 
 def tr(a):
@@ -109,8 +164,46 @@ def euler_xyz(m):
     return [math.degrees(rx), math.degrees(ry), math.degrees(rz)]
 
 
+def track_euler(n, m):
+    """rotation track values of battle node n for the local rotation m: the game puts the node's
+    joint orient (flag 0x40) and rotate axis (0x800) around the track again"""
+    f, v = n.flags, n.values
+    if f & 0x40:
+        m = mul(tr(rot(gmodel.mat_euler(v[9], v[10], v[11], n.rot_order))), m)
+    if f & 0x800:
+        m = mul(m, tr(rot(gmodel.mat_euler(v[24], v[25], v[26], n.rot_order))))
+    return euler_xyz(m)
+
+
 def pos(m):
     return [m[0][3], m[1][3], m[2][3]]
+
+
+def bhead_bind(rt, hi):
+    """bind world rotation of a head joint relative to the bind heading of its hips"""
+    if not hasattr(rt, "_bw0"):
+        rt._bw0 = rt.b.world_matrices()
+    nodes = rt.b.nodes
+    hp = hi
+    while hp >= 0 and nodes[hp].name != "Hips":
+        hp = nodes[hp].parent
+    return mul(tr(yaw_m(rot(rt._bw0[hp]))), rot(rt._bw0[hi]))
+
+
+def yaw_m(r):
+    """rotation about world y by the heading of r (its local +z projected on the ground)"""
+    fx, fz = r[0][2], r[2][2]
+    a = math.atan2(fx, fz)
+    return [[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]
+
+
+def euler_to_m(e):
+    """inverse of euler_xyz: degrees (rx, ry, rz) -> Rz * Ry * Rx"""
+    x, y, z = (math.radians(a) for a in e)
+    rx = [[1, 0, 0], [0, math.cos(x), -math.sin(x)], [0, math.sin(x), math.cos(x)]]
+    ry = [[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]]
+    rz = [[math.cos(z), -math.sin(z), 0], [math.sin(z), math.cos(z), 0], [0, 0, 1]]
+    return mul(rz, mul(ry, rx))
 
 
 # ---------------------------------------------------------------- shields
@@ -390,6 +483,12 @@ def canonical_names(scene):
     out = {}
     side_keys = {}
     for n in scene.nodes:
+        # round 5 (Tauroneo: L_shoulder / L_arm / L_hand, his arms were not mapped and kept
+        # the battle idle's guard with the shield over the head)
+        m2 = re.match(r"^([LR])_(shoulder|arm|hand)$", n.name)
+        if m2:
+            side_keys.setdefault("%s_%s" % (m2.group(2), m2.group(1).lower()), (n.index, True))
+            continue
         m = re.match(r"^(.*)_([lr])\d*$", n.name) if n.file_flags & 2 else None
         if not m:
             out.setdefault(n.name, n.index)
@@ -411,7 +510,8 @@ def wing_chain_by_shape(scene, side):
     """unnamed map wing (Tibarn: joint3..joint6 under chest): the longest straight chain under
     chest that reaches out to |x| > 8 on the given side ("L" = +x)"""
     W = scene.world_matrices()
-    ch = canonical_names(scene).get("chest")
+    cn = canonical_names(scene)
+    ch = cn.get("chest")
     if ch is None:
         return []
     best = []
@@ -424,7 +524,8 @@ def wing_chain_by_shape(scene, side):
             if i >= 0 and scene.nodes[i].next >= 0:
                 break
         xs = [W[k][0][3] for k in [c] + chain]
-        named = [scene.nodes[k].name for k in chain]
+        # (Naesala: joint4..joint6 also name his hair and coat joints: "#<index>" is unambiguous)
+        named = [nm if cn.get(nm) == k else "#%d" % k for k, nm in ((k, scene.nodes[k].name) for k in chain)]
         # only chains without arm/leg names (those are mapped already)
         if chain and not any(t in nm for nm in named for t in ("shoulder", "arm", "hand", "thigh", "knee", "foot")) \
                 and (max(xs) > 8 if side == "L" else min(xs) < -8) and len(chain) > len(best):
@@ -455,6 +556,8 @@ def wing_joints(mscene, bscene):
         c = ([lw] if lw in bn else []) + [lw + str(i) for i in range(2, 10) if lw + str(i) in bn]
         if len(c) > len(bchain):
             bchain = c
+        if not bchain:   # ravens with a cloak or skirt of their own (Naesala, Vika): l_wind1..6
+            bchain = [w for w in (side.lower() + "_wind%d" % i for i in range(1, 10)) if w in bn]
         if not mchain:
             mchain = wing_chain_by_shape(mscene, side)
         if len(mchain) >= 3 and len(bchain) >= len(mchain) + 2:
@@ -476,18 +579,27 @@ def wing_joints(mscene, bscene):
 
 
 class Retarget:
-    def __init__(self, mscene, bscene, base=None, joints=None, root=("body", "Hips"), shields=None, weapon=None):
+    def __init__(self, mscene, bscene, base=None, joints=None, root=("body", "Hips"), shields=None, weapon=None, wings=None):
         """base: battle idle motion (pois): joints that have no map partner and are not on a
         mapped chain (hair, scarf, fingers, skirt) hold its first frame instead of the bind
         pose, which has the cloth sticking out"""
         self.m, self.b = mscene, bscene
         self.mi = canonical_names(mscene)
+        # round-3 review: swordmasters' map root is "body1" (body turned -25 in wait_1); without it
+        # Hips had no track and the standing model faced another way than the map model
+        if "body" not in self.mi and "body1" in self.mi and joints is None:
+            self.mi["body"] = self.mi["body1"]
         self.bi = {n.name: n.index for n in bscene.nodes}
         self.mrest = map_world(mscene)
         self.brest = bscene.world_matrices()
         self.pairs = []   # (map idx, battle idx, C)
         cs = {}
-        wj = [] if joints else wing_joints(mscene, bscene)
+        # wings="bind" (folded on the back) / "idle" (the battle idle's spread wings): review fixes
+        wj = [] if joints or wings in ("bind", "idle") else wing_joints(mscene, bscene)
+        for t in wj:
+            for k in t[0], t[2]:
+                if k and k[0] == "#":
+                    self.mi[k] = int(k[1:])
         for mj, bj, mc, bc in (joints or (JOINTS + wj)):
             if mj not in self.mi or bj not in self.bi:
                 continue
@@ -561,7 +673,7 @@ class Retarget:
         # wings that follow map wing bones (Rafiel, Reyson, bird tribe): the rest of the wing
         # stays folded; without map wing bones (Tibarn) the battle idle's spread wings are kept,
         # like the map model
-        self.fold_wings = bool(wj)
+        self.fold_wings = bool(wj) or wings == "bind"
         self.scaled = {}
         mb, bh = self.mi.get(root[0]), self.bi.get(root[1])
         mh = pos(self.mrest[mb])[1] if mb is not None else 0.0
@@ -598,15 +710,171 @@ class Retarget:
         # bones (and their feathers) are not held from the idle
         def winged(i):
             while i >= 0:
-                if "wing" in self.b.nodes[i].name.lower():
+                if "wing" in self.b.nodes[i].name.lower() or self.b.nodes[i].name[:6] in ("l_wind", "r_wind"):
                     return True
                 i = self.b.nodes[i].parent
             return False
         fold = getattr(self, "fold_wings", False)
+        # the head joint below the mapped Neck (2026-12-18 review: heads turned ~35 degrees and
+        # tilted): the battle idle turns the head toward the enemy (sideways combat stance); the map
+        # head motion already arrives on Neck, so the head keeps its bind pose (straight on the neck)
+        head = lambda i: self.b.nodes[i].name.lower() in HEAD_NODES and self.b.nodes[i].parent in mapped
         if base is not None:
             for node, tr_ in base.sample(base.start_frame).items():
-                if node not in mapped and node not in chain and not (fold and winged(node)):
+                if node not in mapped and node not in chain and not (fold and winged(node)) and not head(node):
                     self.held[node] = tr_
+        # cloth (2026-12-18 review: capes and skirts stood out sideways or swung through the arms):
+        # held from the idle, a cape turns with the chest, which the map motions bend and turn far
+        # from the sideways combat stance. Cloth roots keep their idle WORLD orientation instead,
+        # turned only by the yaw of the hips (the cape hangs down as in battle)
+        self.cloth = []
+        if CLOTH_WORLD and base is not None and not getattr(self, "cloth_held", False):
+            s0 = base.sample(base.start_frame)
+            nodes = self.b.nodes
+            r4_ = getattr(self, "cloth_r4", False)   # (round 6: Enzo wanted these as in round 4)
+            if getattr(self, "cloth_bind", False) or (CLOTH_BIND and not r4_):
+                # review (Caineghis: the cape chain stayed blown out sideways): cloth below the
+                # roots keeps the bind pose (hanging straight) instead of the idle's
+                def under_cloth(i):
+                    p_ = nodes[i].parent
+                    while p_ >= 0:
+                        nm_ = nodes[p_].name.lower()
+                        if any(k in nm_ for k in CLOTH_NAMES) and "hair" not in nm_:
+                            return True
+                        p_ = nodes[p_].parent
+                    return False
+                drop = [i for i in list(self.held) if under_cloth(i)]
+                for i in drop:
+                    self.held.pop(i, None)
+                s0 = {k: v for k, v in s0.items() if k not in drop}
+            iw = self.b.world_matrices(s0)
+            if CLOTH_BIND and not getattr(self, "cloth_r4", False):
+                # round-4 review (Heather, Ilyana: capes spread wide like in the battle stance):
+                # the cloth roots start from the bind pose too, where capes and skirts hang
+                # straight; the battle idle blows them out
+                bw0 = self.b.world_matrices()
+                self.bind_nodes = []
+                for i in range(len(nodes)):
+                    nm_ = nodes[i].name.lower()
+                    if any(k in nm_ for k in CLOTH_NAMES) and "hair" not in nm_ and i not in mapped:
+                        self.held.pop(i, None)
+                        self.bind_nodes.append(i)   # written at bind (no track = the battle idle's pose)
+                # whole bind pose (round 5: from the idle chest the cape kept the combat stance's
+                # chest twist, Heather's hung off one shoulder)
+                iw = bw0
+
+            def is_cloth(i):
+                nm = nodes[i].name.lower()
+                return any(k in nm for k in CLOTH_NAMES) and "hair" not in nm
+
+            def hips_of(i):
+                p = nodes[i].parent
+                while p >= 0 and nodes[p].name != "Hips":
+                    p = nodes[p].parent
+                return p
+            # (all cloth roots, also those without an idle track: round-3 review, most skirt
+            # pieces of the lance knights stayed at bind and the legs went through them)
+            raw = []
+            for i in range(len(nodes)):
+                p = nodes[i].parent
+                if p < 0 or i in mapped or not is_cloth(i) or is_cloth(p) or p not in mapped | chain:
+                    continue
+                h = hips_of(i)
+                if h < 0 or "horse" in nodes[nodes[h].parent].name.lower():
+                    continue   # (the horse's blanket: posed by the horse's own motion)
+                y0 = yaw_m(rot(iw[h]))
+                rel0 = mul(tr(y0), rot(iw[i]))
+                sub = _subtree(self.b, i)
+                tipw = max(sub, key=lambda j: math.dist(pos(iw[j]), pos(iw[i])))
+                tw = [a - b for a, b in zip(pos(iw[tipw]), pos(iw[i]))]
+                tw = [sum(y0[j][k] * tw[j] for j in range(3)) for k in range(3)]   # yaw frame
+                at = [a - b for a, b in zip(pos(iw[i]), pos(iw[h]))]
+                at = [sum(y0[j][k] * at[j] for j in range(3)) for k in range(3)]
+                # pieces of one cape (round-4 review, Heather: the cape fell apart into strips):
+                # all cloth roots on one upper-body joint turn together, keeping the cape's
+                # shape; skirt pieces on the hips each on their own (the legs push them apart)
+                gid = ("g", p) if nodes[p].name != "Hips" else ("s", i)
+                if r4_:
+                    gid = ("p", i)
+                raw.append((i, p, h, rel0, tw, at, gid))
+            groups = {}
+            for r in raw:
+                groups.setdefault(r[6], []).append(r)
+            for gid, rs in groups.items():
+                tw = [sum(r[4][k] for r in rs) for k in range(3)]
+                at = [sum(r[5][k] for r in rs) / len(rs) for k in range(3)]
+                p = rs[0][1]
+                G, want_d = None, None
+                if math.sqrt(sum(x * x for x in tw)) > 1e-3:
+                    # the idle's first frame often has the cloth blown out (Rhys's cape sideways,
+                    # Elincia's up): turn it so its tip hangs down, keeping a little of its
+                    # spread (CLOTH_SPREAD of the sideways part)
+                    d = norm(tw)
+                    sp_ = getattr(self, "cloth_spread", None)
+                    sp_ = CLOTH_SPREAD if sp_ is None else sp_
+                    want_d = norm([d[0] * sp_, -1.0, d[2] * sp_])
+                    # round-3 review (knights' capes hung straight down into the horse): on a
+                    # mount, capes from the upper body lie back over the horse like the map model
+                    if getattr(self, "mounted", False) and nodes[p].name != "Hips":
+                        want_d = norm([d[0] * CLOTH_SPREAD, -CLOTH_DRAPE, -1.0])
+                    # round 5 (Titania: the red back skirt hung down behind the saddle out of
+                    # sight; on the map model it lies over the horse's back)
+                    hz_ = math.hypot(at[0], at[2])
+                    if getattr(self, "mounted", False) and nodes[p].name == "Hips" and hz_ > 1e-3:
+                        if at[2] < -0.25 * hz_:
+                            want_d = norm([d[0] * CLOTH_SPREAD, -CLOTH_DRAPE, -1.0])
+                        elif abs(at[0]) > 0.25 * hz_:
+                            # side skirts lie out over the horse's flanks and back (they hung
+                            # straight down into the horse's body)
+                            want_d = norm([math.copysign(MOUNT_SKIRT_OUT, at[0]), -1.0, -MOUNT_SKIRT_BACK])
+                    if getattr(self, "cape_back", 0) and nodes[p].name != "Hips" and not getattr(self, "mounted", False):
+                        # round 6 (Nasir: his stooped back went through the cape): the cape hangs
+                        # a little away from the back
+                        want_d = norm([want_d[0], want_d[1], want_d[2] - self.cape_back])
+                    G = align(d, want_d)
+                # front or back piece (where it hangs from, around the hips): the legs swing into it
+                hz = math.hypot(at[0], at[2])
+                sgn = lambda x: 1 if x > 0.25 * hz else -1 if x < -0.25 * hz else 0
+                side = (sgn(at[0]), sgn(at[2])) if hz > 1e-3 else (0, 0)
+                if gid[0] == "g" and side[1] < 0:
+                    side = (0, -1)   # a cape on the back: swing back only, not sideways
+                for i, p_, h, rel0, tw_i, _, _ in rs:
+                    Gi = G
+                    cc_ = getattr(self, "cape_close", None)
+                    cc_ = CAPE_CLOSE if cc_ is None else cc_
+                    if cc_ > 0 and gid[0] == "g" and not getattr(self, "mounted", False) and not r4_ \
+                            and math.sqrt(sum(x * x for x in tw_i)) > 1e-3:
+                        # round 5 (Ilyana: the bind cape fans out like wings): each piece hangs a
+                        # little closer to straight down, the cape closes around the body
+                        di = norm(mul_v(G, tw_i)) if G else norm(tw_i)
+                        wi = norm([di[0] * (1 - cc_), di[1], di[2] * (1 - cc_)])
+                        Gi = mul(align(di, wi), G) if G else align(di, wi)
+                    self.cloth.append((i, p_, h, mul(Gi, rel0) if Gi else rel0, want_d, side, gid, at))
+            if os.environ.get("BM_DEBUG_CLOTH"):
+                print("cloth roots", [(nodes[c[0]].name, c[4] and [round(x, 2) for x in c[4]]) for c in self.cloth])
+            # legs of each hips, for the walking clearance in frame()
+            self.cloth_legs = {}
+            if not getattr(self, "mounted", False):
+                for _, _, h, _, _, _, _, _ in self.cloth:
+                    if h in self.cloth_legs:
+                        continue
+                    legs = []
+                    for side in ("Left", "Right"):
+                        # path UpLeg -> Leg -> Foot (roll joints in between): (joint, its local offset)
+                        ft = next((j for j in range(len(nodes)) if nodes[j].name == side + "Foot" and hips_of(j) == h), None)
+                        path, j = [], ft
+                        while j is not None and j >= 0 and nodes[j].name != side + "UpLeg":
+                            path.append((j, nodes[j].parent, pos(nodes[j].local_matrix()), nodes[j].name == side + "Leg"))
+                            j = nodes[j].parent
+                        if ft is not None and j is not None and j >= 0:
+                            # (the UpLeg's own offset from the hips first: angles from the cloth pivot)
+                            legs.append(([] if r4_ else [(j, h, pos(nodes[j].local_matrix()), False)]) + list(reversed(path)))
+                    self.cloth_legs[h] = legs
+                    if os.environ.get("BM_DEBUG_CLOTH"):
+                        print("cloth legs", nodes[h].name, legs)
+        self.gaze = None
+        _w0 = self.b.world_matrices()
+        self._bw0h = lambda i: rot(_w0[i])
         # battle nodes in hierarchy order (parents first)
         self.order = []
 
@@ -678,6 +946,12 @@ class Retarget:
         for i in self.order:
             n = self.b.nodes[i]
             pr = bw[n.parent] if n.parent >= 0 else [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+            ad = None
+            if ad and n.name in ad and self.hips_i in bw:
+                # round 5 (Tauroneo: the rigid map arm lifted the shield over his head): the
+                # shield arm hangs at the side, forearm forward, in the hips' yaw frame
+                bd = [a - b for a, b in zip(pos(self.brest[ad[n.name][0]]), pos(self.brest[i]))]
+                want[i] = mul(yaw_m(bw[self.hips_i]), mul(align(norm(bd), norm(ad[n.name][1])), rot(self.brest[i])))
             if i in want:
                 lr = mul(tr(pr), want[i])
                 local[i] = lr
@@ -690,7 +964,93 @@ class Retarget:
             trans[bi] = [base_t[k] + self.hscale * dp[k] for k in range(3)]
         if ik and getattr(self, "legs", None):
             self._foot_ik(mw, bw, local, trans)
-        out = {i: euler_xyz(local[i]) for i in local}
+        out = {i: track_euler(self.b.nodes[i], local[i]) for i in local}
+        if getattr(self, "arm_down", None):
+            self._arm_down(dict(out), bw)   # (arm pose for the sleeves below; final locals at the end)
+        gcorr = {}
+        for i, p, h, rel, wd, side, gid, at in getattr(self, "cloth", []):
+            y = yaw_m(bw[h])
+            legs = getattr(self, "cloth_legs", {}).get(h)
+            if gid in gcorr:
+                if gcorr[gid] is not None:
+                    rel = mul(gcorr[gid], rel)
+            elif legs and wd is not None and CLOTH_CLEAR > 0 and any(side) and "Arm" not in self.b.nodes[p].name:
+                # round-3 review (legs went through skirts and capes while walking): front and
+                # back pieces swing out of the way of the thighs and shins (sagittal angle of the
+                # cloth tip at least CLOTH_CLEAR degrees beyond each leg's, in the hips' yaw frame)
+                # (and side pieces out of the way of the legs spread sideways: round-3, Brom's legs
+                # stuck out of his skirt)
+                sx, sz = side
+                yt = tr(y)
+                lv = []
+                for path in legs:
+                    v = [0.0, 0.0, 0.0]
+                    for j, pj, off, knee in path:
+                        v = [v[r] + sum(bw[pj][r][c] * off[c] for c in range(3)) for r in range(3)]
+                        if knee or j == path[-1][0]:
+                            # round 5: seen from the cloth's pivot (capes hang from the shoulders:
+                            # measured from the hips they swung out far too much)
+                            lv.append([sum(yt[r][c] * v[c] for c in range(3)) - (0 if getattr(self, "cloth_r4", False) else at[r]) for r in range(3)])
+                angz = lambda v: math.degrees(math.atan2(v[2], -v[1]))
+                angx = lambda v: math.degrees(math.atan2(v[0], -v[1]))
+
+                def clear(a0, vals, s):
+                    if not s or not vals:
+                        return a0
+                    return max(a0, max(vals) + CLOTH_CLEAR) if s > 0 else min(a0, min(vals) - CLOTH_CLEAR)
+                az0, ax0 = angz(wd), angx(wd)
+                az1 = clear(az0, [angz(v) for v in lv], sz)
+                ax1 = clear(ax0, [angx(v) for v in lv if angx(v) * sx > 0], sx)
+                if os.environ.get("BM_DEBUG_CLOTH"):
+                    print("cloth", self.b.nodes[i].name, side, "z %.0f->%.0f x %.0f->%.0f" % (az0, az1, ax0, ax1))
+                gcorr[gid] = None
+                if abs(az1 - az0) > 0.1 or abs(ax1 - ax0) > 0.1:
+                    cl = lambda a: math.tan(math.radians(max(-75.0, min(75.0, a))))
+                    nd = norm([cl(ax1), -1.0, cl(az1)])
+                    gcorr[gid] = align(wd, nd)
+                    rel = mul(gcorr[gid], rel)
+            loc = mul(tr(bw[p]), mul(y, rel))   # (joint orient left in: capes were approved like this)
+            if getattr(self, "cape_on_back", False) and self.b.nodes[p].name != "Hips":
+                # Naesala: the hanging coat stood out sideways and fell over his head when he
+                # flies; at its bind pose it lies along the back in every motion, like on the map
+                loc = euler_to_m(self.b.nodes[i].values[3:6])
+            out[i] = euler_xyz(loc)
+        # round-2 review (Laura, Zihark...: the head looked 50-60 degrees to the side): the map
+        # neck/head motion carries the map model's head turn toward the camera on top of its
+        # body; on the battle body that reads as looking sideways. Gaze straight ahead like the
+        # battle model: Neck at bind, head upright and facing the unit's facing (model forward;
+        # the hips of the sideways combat stance face 45-90 degrees off it)
+        if HEAD_NODES and getattr(self, "gaze", None) is None:
+            nodes = self.b.nodes
+            self.gaze = []
+            for hi, hn in enumerate(nodes):
+                nk = hn.parent
+                # people: _head_ under Neck (Neck reset to bind too); dragons: _head_ under Neck2
+                # (round-3 review: the dragon head pointed down at the chest), only the head
+                if hn.name.lower() == "_head_" or (hn.name.lower() in HEAD_NODES and nk >= 0 and nodes[nk].name == "Neck"):
+                    hp = nk
+                    while hp >= 0 and nodes[hp].name != "Hips":
+                        hp = nodes[hp].parent
+                    if hp >= 0:
+                        self.gaze.append((hi, nk, nodes[nk].parent, hp))
+        for hi, nk, sp, hp in getattr(self, "gaze", None) or []:
+            if sp not in bw or hp not in bw:
+                continue
+            if self.b.nodes[nk].name == "Neck":
+                nloc = rot(self.b.nodes[nk].local_matrix())
+                out[nk] = track_euler(self.b.nodes[nk], nloc)
+                nw = mul(bw[sp], nloc)
+            else:
+                # held neck chain (dragons): world from the held idle rotations up to a posed joint
+                chain_, j = [], nk
+                while j >= 0 and j not in local and j in self.held:
+                    chain_.append(j)
+                    j = self.b.nodes[j].parent
+                nw = bw[j] if j >= 0 else [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+                for j in reversed(chain_):
+                    v = self.held[j]["values"]
+                    nw = mul(nw, euler_to_m([v.get(3, 0.0), v.get(4, 0.0), v.get(5, 0.0)]))
+            out[hi] = track_euler(self.b.nodes[hi], mul(tr(nw), self._bw0h(hi)))
         self.frame_scale = {}
         bow = getattr(self, "bow", None)
         if bow:
@@ -712,7 +1072,61 @@ class Retarget:
             if bow.get("ar") is not None:
                 s = ch(bow["ar_m"], 0, 0.0)
                 self.frame_scale[bow["ar"]] = 1.0 if s > 0.5 else 0.0
+        if getattr(self, "arm_down", None):
+            self._arm_down(out)
         return out, trans
+
+    def _arm_down(self, out, bw=None):
+        """round 5 (Tauroneo: his rigid map arm is not mapped, the arm kept the battle idle's
+        guard with the shield over his head): the shield arm hangs at the side, forearm forward,
+        in the hips' yaw frame, under the final (gaze-corrected) torso"""
+        nodes = self.b.nodes
+        cache = {}
+
+        def world(i):
+            if i in cache:
+                return cache[i]
+            if i in out:
+                lr = euler_to_m(out[i])
+            elif i in self.held and all(k in self.held[i]["values"] for k in (3, 4, 5)):
+                lr = euler_to_m([self.held[i]["values"][k] for k in (3, 4, 5)])
+            else:
+                lr = rot(nodes[i].local_matrix())
+            if i not in out and nodes[i].parent >= 0:
+                out[i] = euler_xyz(lr)   # (written: without a track the game keeps the battle idle's)
+            cache[i] = mul(world(nodes[i].parent), lr) if nodes[i].parent >= 0 else lr
+            return cache[i]
+        yh = yaw_m(world(self.hips_i))
+        for nm1 in [k for k in ("LeftArm", "LeftForeArm", "RightArm", "RightForeArm") if k in self.arm_down]:
+            i1 = next(k for k, n_ in enumerate(nodes) if n_.name == nm1)
+            i2, wd_ = self.arm_down[nm1][:2]
+            tw_ = self.arm_down[nm1][2] if len(self.arm_down[nm1]) > 2 else 0.0
+            bd = [x - y for x, y in zip(pos(self.brest[i2]), pos(self.brest[i1]))]
+            Wd = mul(align(norm(bd), norm(wd_)), rot(self.brest[i1]))
+            if tw_:
+                # turn about the forearm: the shield stands upright at the side
+                x, y, z = norm(wd_)
+                c_, s_ = math.cos(math.radians(tw_)), math.sin(math.radians(tw_))
+                Rt = [[c_ + x * x * (1 - c_), x * y * (1 - c_) - z * s_, x * z * (1 - c_) + y * s_],
+                      [y * x * (1 - c_) + z * s_, c_ + y * y * (1 - c_), y * z * (1 - c_) - x * s_],
+                      [z * x * (1 - c_) - y * s_, z * y * (1 - c_) + x * s_, c_ + z * z * (1 - c_)]]
+                Wd = mul(Rt, Wd)
+            Wd = mul(yh, Wd)
+            out[i1] = euler_xyz(mul(tr(world(nodes[i1].parent)), Wd))
+            cache[i1] = Wd
+            if bw is not None:
+                bw[i1] = Wd
+            if nm1.endswith("ForeArm") and not tw_:   # (a relaxed hand: straight wrist, palm to the thigh)
+                out[i2] = euler_xyz(rot(nodes[i2].local_matrix()))
+            for j, n_ in enumerate(nodes):   # roll joints below at bind
+                if n_.parent == i1 and "Roll" in n_.name:
+                    out[j] = euler_xyz(rot(n_.local_matrix()))
+                    cache[j] = mul(Wd, rot(n_.local_matrix()))
+                    if bw is not None:
+                        bw[j] = cache[j]
+                        for k_, m_ in enumerate(nodes):   # (the hand under the roll: for the sleeves)
+                            if m_.parent == j and k_ in bw:
+                                bw[k_] = mul(bw[j], euler_to_m(out[k_]) if k_ in out else rot(m_.local_matrix()))
 
     def _foot_ik(self, mw, bw, local, trans):
         """feet on the map model's footprints: the battle legs are longer or shorter than the
@@ -776,10 +1190,14 @@ MOUNT_JOINTS = {
         ("hand_l", "LeftHand", "@arm_l", None),
         ("shoulder_r", "RightArm", "arm_r", "RightForeArm"), ("arm_r", "RightForeArm", "hand_r", "RightHand"),
         ("hand_r", "RightHand", "@arm_r", None),
-        ("thigh_l", "LeftUpLeg", "knee_l", "LeftLeg"), ("knee_l", "LeftLeg", "foot_l", "LeftFoot"),
-        ("foot_l", "LeftFoot", "@knee_l", None),
-        ("thigh_r", "RightUpLeg", "knee_r", "RightLeg"), ("knee_r", "RightLeg", "foot_r", "RightFoot"),
-        ("foot_r", "RightFoot", "@knee_r", None),
+        # hind legs (2026-12-18 review: hocks bent the wrong way): the map leg has three bones,
+        # hip > hock (knee_l) > hoof; the battle leg four, UpLeg > Leg (stifle) > Foot (hock) >
+        # ToeBase. The map thigh turns UpLeg (aimed at the hock, Leg keeps its bind bend), the
+        # map cannon bone turns Foot, the map foot ToeBase
+        ("thigh_l", "LeftUpLeg", "knee_l", "LeftFoot"), ("knee_l", "LeftFoot", "foot_l", "LeftToeBase"),
+        ("foot_l", "LeftToeBase", "@knee_l", None),
+        ("thigh_r", "RightUpLeg", "knee_r", "RightFoot"), ("knee_r", "RightFoot", "foot_r", "RightToeBase"),
+        ("foot_r", "RightToeBase", "@knee_r", None),
         ("tail1", "Tale1", "tail2", "Tale3"), ("tail2", "Tale3", "tail3", "Tale5"), ("tail3", "Tale5", "@tail2", None),
         ("wing_l_1", "LeftWing1", "wing_l_2", "LeftWing2"), ("wing_l_2", "LeftWing2", "wing_l_3", "LeftWing4"),
         ("wing_l_3", "LeftWing4", "@wing_l_2", None),
@@ -818,6 +1236,29 @@ RIDER_JOINTS = [
 ]
 
 
+def mul_v(m, v):
+    return [sum(m[r][c] * v[c] for c in range(3)) for r in range(3)]
+
+
+def _rebuild_world(scene, iw, bw0):
+    """world matrices where cloth nodes take their bind LOCAL transform under the (idle-posed)
+    parent: the cloth hangs from the idle body in its bind shape"""
+    out = list(iw)
+    nodes = scene.nodes
+    for i, n in enumerate(nodes):   # parents come first in these skeletons
+        nm = n.name.lower()
+        if n.parent >= 0 and any(k in nm for k in CLOTH_NAMES) and "hair" not in nm:
+            out[i] = _mat_mul(out[n.parent], n.local_matrix())
+    return out
+
+
+def _mat_mul(a, b):
+    """3x4 * 3x4 (affine)"""
+    r = [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    t = [sum(a[i][k] * b[k][3] for k in range(3)) + a[i][3] for i in range(3)]
+    return [r[i] + [t[i]] for i in range(3)]
+
+
 def _subtree(scene, root):
     out, stack = set(), [root]
     while stack:
@@ -830,12 +1271,29 @@ def _subtree(scene, root):
     return out
 
 
+# map horse skeletons with other names (2026-12-18 review: gold/silver knights and Mist's valkyrie
+# kept the rider standing inside the horse): third-tier knights "hip_j1"; the valkyrie (cleric2)
+# hip > body1 > neck / shoulder_f_l.. (front legs) / body (rider) > chest > ..., hind legs on hip
+HORSE_ALIAS = {"hip_j1": "hip_j"}
+VALKYRIE_ALIAS = {"hip": "hip_j", "body1": "body_j", "neck": "neck_j",
+                  "shoulder_f_l": "shoulder_l", "arm_f_l": "arm_l", "hand_f_l": "hand_l",
+                  "shoulder_f_r1": "shoulder_r", "arm_f_r1": "arm_r", "hand_f_r1": "hand_r"}
+
+
+def horse_style(names):
+    if "hip_j" in names or "hip_j1" in names:
+        return "knight"
+    if "shoulder_f_l" in names and "body1" in names and "hip" in names:
+        return "valkyrie"
+    return None
+
+
 def mount_kind(mscene, bscene):
     names = {n.name for n in mscene.nodes}
     bnames = {n.name for n in bscene.nodes}
     if "human_all" not in bnames:
         return None
-    if "hip_j" in names and "horse_all" in bnames:
+    if horse_style(names) and "horse_all" in bnames:
         return "horse"
     if "body_d" in names and "dragon_all" in bnames:
         return "dragon"
@@ -848,25 +1306,41 @@ class MountRetarget(Retarget):
         self.mrest = map_world(mscene)
         self.brest = bscene.world_matrices()
         mroot = {n.name: n.index for n in mscene.nodes}
-        rider_root = mroot.get("hip") if kind == "horse" else mroot.get("body")
+        style = horse_style(set(mroot)) if kind == "horse" else None
+        alias = VALKYRIE_ALIAS if style == "valkyrie" else HORSE_ALIAS
+        if kind == "horse":
+            mroot = dict(mroot)
+            for k, v in alias.items():
+                if k in mroot and v not in mroot:
+                    mroot[v] = mroot[k]
+        if style == "valkyrie":
+            # the rider hangs on body1 as "body" (the horse root is "hip")
+            body1 = mroot["body_j"]
+            rider_root = next((n.index for n in mscene.nodes if n.name == "body" and n.parent == body1), None)
+        else:
+            rider_root = mroot.get("hip") if kind == "horse" else mroot.get("body")
         rider_m = _subtree(mscene, rider_root) if rider_root is not None else set()
         mount_m = set(range(len(mscene.nodes))) - rider_m
         broot = {n.name: n.index for n in bscene.nodes}
         rider_b = _subtree(bscene, broot["human_all"])
         mount_b = _subtree(bscene, broot["horse_all" if kind == "horse" else "dragon_all"])
 
-        def names(scene, sub, norm):
+        def names(scene, sub, norm, al=None):
             d = {}
             for i in sorted(sub):
                 k = scene.nodes[i].name
+                if al and k in al:
+                    k = al[k]
                 if norm:
                     k = k.lower().replace("food", "foot")
                 d[k] = i   # duplicates (pegasus rider "chest" > "chest"): the deeper one wins
+            if norm and "head" not in d and "face" in d:
+                d["head"] = d["face"]   # gold knights: the rider's head joint is "face"
             return d
         self.pairs = []
         self.mi, self.bi = {}, {}
         for joints, ms, bs in ((MOUNT_JOINTS[kind], mount_m, mount_b), (RIDER_JOINTS, rider_m, rider_b)):
-            mi, bi = names(mscene, ms, True), names(bscene, bs, False)
+            mi, bi = names(mscene, ms, True, alias if ms is mount_m and kind == "horse" else None), names(bscene, bs, False)
             cs = {}
             for mj, bj, mc, bc in joints:
                 if mj not in mi or bj not in bi or any(p[1] == bi[bj] for p in self.pairs):
@@ -903,10 +1377,62 @@ class MountRetarget(Retarget):
         # the rider is tiny next to the battle mount on the map: scale the rider tree at
         # its hips (constant scale channels on that track; skinning follows the bone matrices)
         self.fold_wings = False
+        self.mounted = True
         # wyverns are drawn at WYVERN_SIZE: their riders get scaled up to infantry height
         rs = FOOT_SIZE / WYVERN_SIZE if kind == "dragon" else RIDER_SCALE
         self.scaled = {rider_hips: rs} if rider_hips is not None else {}
+        if os.environ.get("BM_SCALE_NODE") and rider_hips is not None:   # (test: where a scale shows in game)
+            self.scaled = {bscene.nodes[rider_hips].parent if os.environ["BM_SCALE_NODE"] == "up" else min(i for i in rider_b if bscene.nodes[i].name == os.environ["BM_SCALE_NODE"]): rs}
         self._finish(base)
+        # the rider sits on the saddle (2026-12-18 review: riders floated in front of or behind the
+        # saddle, or sank into the horse, whenever the mount's hips moved or turned): the rider hips
+        # follow the battle saddle joint (mount Spine1 / Spine2) with the battle idle's offset, plus
+        # the map rider's own movement against the map saddle (bobbing while walking)
+        self.seat = None
+        msad = mroot.get("body_j" if kind == "horse" else "chest_d")
+        bsad = min((i for i in mount_b if bscene.nodes[i].name == ("Spine1" if kind == "horse" else "Spine2")), default=None)
+        if SEAT_FOLLOW and None not in (msad, bsad, rider_root, rider_hips):
+            iw = bscene.world_matrices(b0) if b0 else self.brest
+            off = [a - b for a, b in zip(pos(iw[rider_hips]), pos(iw[bsad]))]
+            r_idle = rot(iw[bsad])
+            off = [sum(r_idle[j][k] * off[j] for j in range(3)) for k in range(3)]   # in the saddle frame
+            self.seat = (msad, rider_root, bsad, rider_hips, off)
+
+    def frame(self, pose, ik=False):
+        out, trans = super().frame(pose, ik)
+        if not self.seat:
+            return out, trans
+        msad, mrid, bsad, bhip, off = self.seat
+        mw = map_world(self.m, pose)
+        n = self.b.nodes
+        # battle world rotations / positions from the new local rotations and translations
+        R, P = {}, {}
+        for i in self.order:
+            p = n[i].parent
+            if i in out:
+                lr = euler_to_m(out[i])
+            else:
+                lr = rot(n[i].local_matrix())
+            t = trans.get(i, self.tloc[i])
+            if p < 0:
+                R[i], P[i] = lr, list(t)
+            else:
+                R[i] = mul(R[p], lr)
+                P[i] = [P[p][k] + sum(R[p][k][j] * t[j] for j in range(3)) for k in range(3)]
+        tgt = [P[bsad][k] + sum(R[bsad][k][j] * off[j] for j in range(3)) for k in range(3)]
+        # map rider against the map saddle, change from the rest pose, in world axes
+        dm = mul(rot(mw[msad]), tr(rot(self.mrest[msad])))
+        rest_rel = [a - b for a, b in zip(pos(self.mrest[mrid]), pos(self.mrest[msad]))]
+        now_rel = [a - b for a, b in zip(pos(mw[mrid]), pos(mw[msad]))]
+        bob = [now_rel[k] - sum(dm[k][j] * rest_rel[j] for j in range(3)) for k in range(3)]
+        tgt = [tgt[k] + self.hscale * bob[k] for k in range(3)]
+        p = n[bhip].parent
+        if p >= 0:
+            d = [tgt[k] - P[p][k] for k in range(3)]
+            trans[bhip] = [sum(R[p][j][k] * d[j] for j in range(3)) for k in range(3)]
+        else:
+            trans[bhip] = tgt
+        return out, trans
 
 
 # ---------------------------------------------------------------- laguz beast / dragon forms
@@ -938,8 +1464,9 @@ BEAST_JOINTS = {
         ("Feather_tail_J1", "tale_0", "Feather_tail_J2", "tale_1"),
     ]),
     "dragon": _mirror([
+        # neck not mapped (round-2 review: with the map neck the head hung toward the chest; the
+        # battle idle holds the neck up and the head looking forward)
         ("hip", "Hips", None, None), ("bleast", "Spine2", None, None),
-        ("neck1", "Neck", "neck2", "Neck1"), ("neck2", "Neck1", "@neck1", None),
         ("shoulder_l", "LeftArm", "arm_l", "LeftForeArm"), ("arm_l", "LeftForeArm", "hand_l", "LeftHand"),
         ("hand_l", "LeftHand", "@arm_l", None),
         ("wing1_l", "LeftWing_1", "wing2_l", "LeftWing_2"), ("wing2_l", "LeftWing_2", "wing3_l", "LeftWing_3"),
@@ -1074,11 +1601,27 @@ def write_ga(src, tracks, start, end):
     return bytes(body)
 
 
-def retarget_anim(rt, anim, ik=False):
+def retarget_anim(rt, anim, ik=False, yaw=0.0):
     start, end = anim.start_frame, anim.end_frame
     per, trans, scl = {}, {}, {}
+    hips = next((i for i, n in enumerate(rt.b.nodes) if n.name == "Hips"), None) if yaw else None
+    if hips is not None:
+        a_ = math.radians(yaw)
+        ry = [[math.cos(a_), 0, math.sin(a_)], [0, 1, 0], [-math.sin(a_), 0, math.cos(a_)]]
     for f in range(start, end + 1):
         out, tr_ = rt.frame(anim.sample(f), ik)
+        if getattr(rt, "arm_src", None):
+            sa, idx = rt.arm_src
+            n_ = max(1, end - start)
+            fs = sa.start_frame + round((f - start) * (sa.end_frame - sa.start_frame) / n_)
+            ss = sa.sample(fs)
+            for i, j in idx.items():
+                v = ss.get(j, {}).get("values", {})
+                if all(k in v for k in (3, 4, 5)):
+                    out[i] = [v[3], v[4], v[5]]
+        if hips is not None and hips in out:
+            # review: turn the standing model (Lucia, Mia: their stance faced front-left)
+            out[hips] = euler_xyz(mul(ry, euler_to_m(out[hips])))
         for i, v in getattr(rt, "frame_scale", {}).items():
             scl.setdefault(i, []).append(v)
         for i, e in out.items():
@@ -1090,7 +1633,7 @@ def retarget_anim(rt, anim, ik=False):
             for k in range(3):
                 trans[i][k].append(t[k])
     tracks = []
-    for i in sorted(set(per) | set(trans) | set(scl)):
+    for i in sorted(set(per) | set(trans) | set(scl) | set(getattr(rt, "scaled", {}))):
         chans = {}
         if i in per:
             chans.update({3 + k: unwrap(per[i][k]) for k in range(3)})
@@ -1105,9 +1648,154 @@ def retarget_anim(rt, anim, ik=False):
             flags |= 0x8
         tracks.append((i, flags, chans))
     n = end - start + 1
+    done = {i: k for k, (i, _, _) in enumerate(tracks)}
+    # round-2 review: Spine1/Spine2/Neck/_head_ had no track at all, so the game kept them from
+    # the battle idle (head turned toward the enemy, ~60 degrees sideways). Write them at bind.
+    if HEAD_NODES:
+        nodes = rt.b.nodes
+        for hi, hn in enumerate(nodes):
+            if hn.name.lower() not in HEAD_NODES:
+                continue
+            j = hi
+            # (Hips too: without a Hips track (swordmasters) the game kept the battle idle's
+            # turned hips, while frame() posed everything from Hips at bind)
+            while j >= 0 and nodes[j].name != "all":
+                if j not in done and j not in rt.held:
+                    # (Danved's Sentinel model: Spine2 and Neck have a joint orient; written on
+                    # top of it, the upper body tipped over and the shield stood above his head)
+                    e = track_euler(nodes[j], rot(nodes[j].local_matrix()))
+                    tracks.append((j, 0x10, {3 + k: [e[k]] * n for k in range(3)}))
+                    done[j] = len(tracks) - 1
+                j = nodes[j].parent
+    for i, e in getattr(rt, "fixed_rot", {}).items():
+        t_ = (i, 0x10, {3 + k: [e[k]] * n for k in range(3)})
+        if i in done:
+            tracks[done[i]] = t_
+        else:
+            tracks.append(t_)
+            done[i] = len(tracks) - 1
+    for i in getattr(rt, "bind_nodes", []):
+        if i not in done and i not in rt.held:
+            e = euler_xyz(rot(rt.b.nodes[i].local_matrix()))
+            tracks.append((i, 0x10, {3 + k: [e[k]] * n for k in range(3)}))
+            done[i] = len(tracks) - 1
     for i, t in sorted(rt.held.items()):
+        if i in done:
+            # cloth roots turned per frame (frame(): CLOTH): the held track adds its other channels
+            j, fl, ch_ = tracks[done[i]]
+            for ch, v in t["values"].items():
+                if ch not in ch_:
+                    ch_[ch] = [v] * n
+            tracks[done[i]] = (j, fl | t["flags"], ch_)
+            continue
         tracks.append((i, t["flags"], {ch: [v] * n for ch, v in t["values"].items()}))
     return write_ga(anim, tracks, start, end)
+
+
+class ArmFrom:
+    """review: the left arm of another map model's motion of the same name (round-3: Sothe's
+    raised left arm -> Whisper's, "natürliche Pose wie bei Sothe Whisper-Klasse")"""
+    NAMES = ("shoulder_l", "arm_l", "hand_l", "_l_hand_")
+
+    def __init__(self, anim, ms, files, other, name):
+        self.anim, self.start_frame, self.end_frame = anim, anim.start_frame, anim.end_frame
+        self.other = None
+        try:
+            om = motions(files, other)
+            src = om.get(name) or om.get(name.split("_")[0] + "_1.ga")
+            os_ = gmodel.GScene(pack.open_file(os.path.join(files, "ymu", other, "pack.cmp")).get("skeleton.g"))
+        except Exception:  # noqa: BLE001
+            return
+        if src is None:
+            return
+        self.other = gmodel.GAnim(src)
+        oi = {n.name: n.index for n in os_.nodes}
+        self.map = [(n.index, oi[n.name]) for n in ms.nodes if n.name in self.NAMES and n.name in oi]
+
+    def __getattr__(self, k):
+        return getattr(self.anim, k)
+
+    def sample(self, f):
+        p = self.anim.sample(f)
+        if self.other is None:
+            return p
+        s, e, o = self.start_frame, self.end_frame, self.other
+        fo = o.start_frame + (round((f - s) * (o.end_frame - o.start_frame) / (e - s)) if e > s else 0)
+        q = o.sample(fo)
+        for mi, oi in self.map:
+            if oi in q:
+                p[mi] = q[oi]
+            else:
+                p.pop(mi, None)
+        return p
+
+
+def review_hand(rt, rv):
+    """review: turn the battle left hand (and its shield) about the forearm ("arm") or the hand's
+    own x/y/z axis in the battle rest pose, by degrees (round-3: Aran's shield lay flat,
+    Tauroneo's stood above his head)"""
+    st = rv.get("shield_turn")
+    if st and os.environ.get("BM_SHIELD_TURN"):
+        st = [(a[0], float(a[1:])) for a in os.environ["BM_SHIELD_TURN"].split(",")]
+    if st:
+        # round 5 (Aran: turning the whole hand bent the wrist): turn only the shield node
+        # under the hand, the wrist stays straight
+        nodes = rt.b.nodes
+        for i, n in enumerate(nodes):
+            if n.name.lower() in ("tate", "_shield_") and (n.name == "tate" or not any(m.name == "tate" for m in nodes)):
+                R = rot(n.local_matrix())
+                for axis, deg in st:
+                    k = "xyz".index(axis)
+                    c_, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                    M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+                    a, b = [(1, 2), (2, 0), (0, 1)][k]
+                    M[a][a], M[a][b], M[b][a], M[b][b] = c_, -s_, s_, c_
+                    # (about the hand's own axis: through the nodes between hand and shield)
+                    C = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+                    q = n.parent
+                    while q >= 0 and nodes[q].name != "LeftHand":
+                        C = mul(rot(nodes[q].local_matrix()), C)
+                        q = nodes[q].parent
+                    R = mul(mul(tr(C), mul(M, C)), R)
+                rt.fixed_rot = getattr(rt, "fixed_rot", {})
+                rt.fixed_rot[i] = euler_xyz(R)
+                break
+    wt = rv.get("weapon_turn")
+    if os.environ.get("BM_WEAPON_TURN"):
+        wt = [(a[0], float(a[1:])) for a in os.environ["BM_WEAPON_TURN"].split(",")]
+    if wt:
+        # round 6 (pegasus knight: the lance's butt went back through the cape): turn the
+        # weapon node in the right hand about its own axes
+        for i, n in enumerate(rt.b.nodes):
+            if n.name == "_r_hand_":
+                R = rot(n.local_matrix())
+                for axis, deg in wt:
+                    k = "xyz".index(axis)
+                    c_, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                    M = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+                    a, b = [(1, 2), (2, 0), (0, 1)][k]
+                    M[a][a], M[a][b], M[b][a], M[b][b] = c_, -s_, s_, c_
+                    R = mul(R, M)
+                rt.fixed_rot = getattr(rt, "fixed_rot", {})
+                rt.fixed_rot[i] = euler_xyz(R)
+                break
+    turn = rv.get("hand_turn")
+    if not turn or "LeftHand" not in rt.bi:
+        return
+    bh = rt.bi["LeftHand"]
+    for axis, deg in turn:
+        if axis == "arm" and "LeftForeArm" in rt.bi:
+            ax = norm([a - b for a, b in zip(pos(rt.brest[bh]), pos(rt.brest[rt.bi["LeftForeArm"]]))])
+        else:
+            r0 = rot(rt.brest[bh])
+            k = "xyz".index(axis)
+            ax = [r0[0][k], r0[1][k], r0[2][k]]
+        c_, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        x, y, z = ax
+        R = [[c_ + x * x * (1 - c_), x * y * (1 - c_) - z * s_, x * z * (1 - c_) + y * s_],
+             [y * x * (1 - c_) + z * s_, c_ + y * y * (1 - c_), y * z * (1 - c_) - x * s_],
+             [z * x * (1 - c_) - y * s_, z * y * (1 - c_) + x * s_, c_ + z * z * (1 - c_)]]
+        rt.pairs = [((m_, b_, mul(c, R)) if b_ == bh else (m_, b_, c)) for m_, b_, c in rt.pairs]
 
 
 def motions(files, mid):
@@ -1133,6 +1821,7 @@ def _str(b, off):
 # 2026-12-10: Izuka's map model looks better than his battle model -> keeps it
 KEEP_MAP = {"summoner"}
 # event folder -> plan key of the same unit's regular folder
+EXTRA_NAMED = {"bea_li_k": {"lionS": ["bea_li_s"], "lionJ": ["bea_li_g"]}}
 EVENT_FOLDERS = {"thief2_s_no": "thief2_s", "armor_2_ta_ev": "armor_2_ta~"}
 
 
@@ -1313,20 +2002,35 @@ def build_mapping(files):
         # PID_BRAD, AID_SOLDIER_BL in soldier1: zu/solLb; with the generic solL he wore red
         # Begnion armour): only their textures get it, from the virtual folder ymu/<dir>~/
         named = [c for c in cands if units[c[4]][0] != zu and "一般" not in c[4]]
+        # several named units in one folder (bea_ca: Ranulf, Lethe, Lyre; bea_li_k: Caineghis,
+        # Skrimir, Giffca): the first battle model keeps "<dir>~", the others get "<dir>~<zu>" (lower case: the game lower-cases DVD paths)
+        # (2026-12-18 review: Lethe, Lyre, Mordecai, Muarim wore the generic cat/tiger)
         if named and not only:
-            nzu = units[named[0][4]][0]
-            ntex = {}
-            for _, _, a2, tx2, u2 in named:
-                if units[u2][0] == nzu and tx2 not in ntex:
-                    bt_tex = btex(u2, a2, nzu, tx2)
-                    if bt_tex:
-                        ntex[tx2] = bt_tex
-            if ntex:
-                out[d + "~"] = {"zu": nzu, "tex": ntex, "aid": named[0][2], "unit": named[0][4],
-                                "only": True, "dir": d}
+            seen = []
+            for c in named:
+                if units[c[4]][0] not in seen:
+                    seen.append(units[c[4]][0])
+            for k, nzu in enumerate(seen):
+                ntex, first = {}, None
+                for _, _, a2, tx2, u2 in named:
+                    if units[u2][0] == nzu and tx2 not in ntex:
+                        bt_tex = btex(u2, a2, nzu, tx2)
+                        if bt_tex:
+                            ntex[tx2] = bt_tex
+                            first = first or (a2, u2)
+                if ntex:
+                    out[d + "~" + ("" if k == 0 else nzu.lower())] = {"zu": nzu, "tex": ntex, "aid": first[0],
+                                                              "unit": first[1], "only": True, "dir": d}
     # event-only folders of a named unit (cutscene models: Sothe without weapons, Tauroneo in the
     # 1-8 tent talk): the battle model of the unit's regular folder, every texture of the event
     # folder onto its main battle texture
+    # named laguz the unit data does not tie to their battle model (Skrimir, Giffca as lions:
+    # zu/lionS, zu/lionJ): same set as the folder's named unit, their own model and texture
+    for d, extra in EXTRA_NAMED.items():
+        base = out.get(d + "~")
+        for zu, texs in extra.items():
+            if base and os.path.exists(os.path.join(files, "zu", zu, zu + ".tpl")):
+                out[d + "~" + zu.lower()] = dict(base, zu=zu, tex={t: zu for t in texs})
     for d, src in EVENT_FOLDERS.items():
         if d in out or src not in out or not os.path.exists(os.path.join(ymu, d, "pack.cmp")):
             continue
@@ -1334,9 +2038,65 @@ def build_mapping(files):
         main = next(iter(p["tex"].values()), p["zu"])
         tex = {f[:-4]: main for f in os.listdir(os.path.join(ymu, d)) if f.endswith(".tpl")}
         out[d] = {"zu": p["zu"], "tex": tex, "aid": p["aid"], "unit": p["unit"], "only": False}
+    # event figures (FE10Data PID_<X>_EV, PID_<X>2_EV ...) have animation sets of their own
+    # (AID_ARMOR2_TA_EV in ymu/armor_2_ta_ev/): their plans take the review rules of the same
+    # person's regular plan (Tauroneo's size, Sothe's arm), like the PoR port maps PID_X_EV to PID_X
+    for d, src in event_sources(an, files, out).items():
+        if d in out and src in out and src != d:
+            out[d]["src"] = src
+    # the goddess's army (Part IV and the endgame) is gold: "_sei" on the map, "_s" in the battle
+    # data (PID_APOSTLE*), generals one texture per weapon (armU_ssw/_ssp/_sax)
+    for p in out.values():
+        for t in p["tex"]:
+            if t.endswith("_sei"):
+                stem = re.sub(r"_[a-z]$", "", p["tex"][t])   # knilU_b (the unit's first army) -> knilU
+                gold = [s for s in (stem + "_s", stem + "_ssw")
+                        if os.path.exists(os.path.join(files, "zu", p["zu"], s + ".tpl"))]
+                if gold:
+                    p["tex"][t] = gold[0]
     for d in KEEP_MAP:
         out.pop(d, None)
     return out
+
+
+def event_sources(an, files, out):
+    """{event folder: plan key of the person's regular folder} for every event person of
+    FE10Data whose animation set lies in another folder than the regular person's set of the
+    same slot. FE10AnimData record: +0 AID, +0xC map texture, +0x10 model record (+0 folder)."""
+    aid_dir = {}
+    for p in sorted(an.pointer_set):
+        a = _str(an, p)
+        if a and a.startswith("AID_") and p + 0x14 <= len(an.data) and p + 0x10 in an.pointer_set:
+            r = int.from_bytes(an.data[p + 0x10:p + 0x14], "big")
+            d, t = _str(an, r), _str(an, p + 0xC)
+            if d and t:
+                aid_dir.setdefault(a, (d, t))
+    persons = {pr["pid"]: pr for pr in fe10data.parse_persons(fe10data.load(os.path.join(files, "FE10Data.cms")))}
+
+    def key_of(aid):
+        if aid not in aid_dir:
+            return None
+        d, t = aid_dir[aid]
+        named = sorted(k for k in out if k.startswith(d + "~") and t in out[k]["tex"])
+        if named:
+            return named[0]
+        return d if d in out and t in out[d]["tex"] else None
+    res = {}
+    for pid, pr in persons.items():
+        if not pid.endswith("_EV"):
+            continue
+        reg = persons.get(re.sub(r"(\d+(_\d+)?)?_EV$", "", pid))
+        if not reg:
+            continue
+        ra = reg.get("anims") or []
+        for i, a in enumerate(pr.get("anims") or []):
+            if not a or a not in aid_dir:
+                continue
+            cands = ([ra[i]] if i < len(ra) and ra[i] else []) + [x for x in ra if x]
+            src = next((k for k in map(key_of, cands) if k), None)
+            if src and aid_dir[a][0] != src.split("~")[0]:
+                res.setdefault(aid_dir[a][0], src)
+    return res
 
 
 def battle_paks(files, zu):
@@ -1399,11 +2159,12 @@ def main():
     else:
         todo = build_mapping(a.files)
         if a.only:
-            todo = {k: v for k, v in todo.items() if k.rstrip("~") in a.only.split(",")}
+            todo = {k: v for k, v in todo.items() if k.split("~")[0] in a.only.split(",")}
     os.makedirs(a.out, exist_ok=True)
     lines = []
     for mid, m in sorted(todo.items()):
         bid = m["zu"]
+        rvk = mid if mid in REVIEW else m.get("src", mid)   # event folders: the person's rules
         mdir = m.get("dir", mid)   # "<dir>~": named unit of a shared folder (virtual folder in the port)
         try:
             ms = gmodel.GScene(pack.open_file(os.path.join(a.files, "ymu", mdir, "pack.cmp")).get("skeleton.g"))
@@ -1431,6 +2192,13 @@ def main():
             continue
         try:
             kind = mount_kind(ms, bs)
+            Retarget.cloth_bind = bool(REVIEW.get(rvk, {}).get("cloth_bind"))
+            Retarget.cloth_r4 = bool(REVIEW.get(rvk, {}).get("cloth_r4"))
+            Retarget.cape_back = float(os.environ.get("BM_CAPE_BACK", REVIEW.get(rvk, {}).get("cape_back", 0.0)))
+            Retarget.cape_close = REVIEW.get(rvk, {}).get("cape_close")
+            Retarget.cloth_held = bool(REVIEW.get(rvk, {}).get("cloth_held"))   # (round 7: Black Knight, cloth as in round 1)
+            Retarget.cape_on_back = bool(REVIEW.get(rvk, {}).get("cape_on_back"))
+            Retarget.cloth_spread = REVIEW.get(rvk, {}).get("cloth_spread")
             if bkind:
                 rt = Retarget(ms, bs, base, BEAST_JOINTS[bkind], (BEAST_ROOT[bkind], "Hips"))
             elif kind:
@@ -1447,22 +2215,95 @@ def main():
                     wp = map_weapon(ms, mmodel, ms.world_matrices())
                 except Exception as e:  # noqa: BLE001
                     print("  %s: no shield check (%s)" % (mid, e))
-                rt = Retarget(ms, bs, base, shields=sh, weapon=wp)
+                rv0 = REVIEW.get(rvk, {})
+                if rv0.get("flip_weapon") and wp:
+                    wp = [-x for x in wp]   # review: the weapon tip points the other way
+                rt = Retarget(ms, bs, base, shields=None if rv0.get("no_shield") else sh, weapon=wp,
+                              wings=rv0.get("wings"))
         except Exception as e:  # noqa: BLE001
             print("%s <- %s: skipped (%s)" % (mid, bid, e))
             continue
+        rv = REVIEW.get(rvk, {})
+        if rv.get("rider") and getattr(rt, "scaled", None):
+            rt.scaled = {k: rv["rider"] for k in rt.scaled}
+        review_hand(rt, rv)
+        if rv.get("hide_wings"):
+            # round-3 review (Rafiel: "Flügel einklappen wie beim Original"): the map model shows
+            # no wings (folded under the cloak); the battle wing roots are scaled to nothing
+            bn = rt.b.nodes
+            for i, n_ in enumerate(bn):
+                if "wing" in n_.name.lower() and not (n_.parent >= 0 and "wing" in bn[n_.parent].name.lower()):
+                    rt.scaled[i] = 0.001
+        if rv.get("arm_down") and isinstance(rt, Retarget):
+            nm_ = {n_.name: k_ for k_, n_ in enumerate(rt.b.nodes)}
+            rt.hips_i = nm_.get("Hips")
+            rt.arm_down = {"LeftArm": (nm_["LeftForeArm"], ARM_DOWN_UPPER), "LeftForeArm": (nm_["LeftHand"], ARM_DOWN_FORE, ARM_TWIST)}
+        if rv.get("arm_r_rest") and isinstance(rt, Retarget):
+            # round 5 (Soren: the right arm stood out bent with an open hand, the map model's
+            # knife hold): standing, the right arm hangs relaxed at the side
+            nm_ = {n_.name: k_ for k_, n_ in enumerate(rt.b.nodes)}
+            rt.hips_i = nm_.get("Hips")
+            rt.arm_rest_r = {"RightArm": (nm_["RightForeArm"], [-0.25, -1.0, 0.0]),
+                             "RightForeArm": (nm_["RightHand"], [-0.15, -1.0, 0.35])}
+            if rv.get("arm_r_rest") == "both":   # (Rafiel: both arms clear of the robe)
+                rt.arm_rest_r.update({"LeftArm": (nm_["LeftForeArm"], [0.3, -1.0, 0.0]),
+                                      "LeftForeArm": (nm_["LeftHand"], [0.2, -1.0, 0.35])})
+                rt.arm_rest_r["RightArm"] = (nm_["RightForeArm"], [-0.3, -1.0, 0.0])
+                rt.arm_rest_r["RightForeArm"] = (nm_["RightHand"], [-0.2, -1.0, 0.35])
+            if rv.get("arm_r_rest") == "left":   # (Heather: her left hand stood at her hair)
+                rt.arm_rest_r = {"LeftArm": (nm_["LeftForeArm"], [0.25, -1.0, 0.0]),
+                                 "LeftForeArm": (nm_["LeftHand"], [0.15, -1.0, 0.35])}
+            if rv.get("arm_r_rest") in ("in", "in_all"):
+                # round 6 (Ilyana, Rafiel: arms close to the body, under the cloak as on the map)
+                ux, fx, fz = [float(v) for v in os.environ.get("BM_ARM_IN", "0.1,0.05,0.3").split(",")]
+                rt.arm_rest_r = {"LeftArm": (nm_["LeftForeArm"], [ux, -1.0, 0.0]),
+                                 "LeftForeArm": (nm_["LeftHand"], [fx, -1.0, fz]),
+                                 "RightArm": (nm_["RightForeArm"], [-ux, -1.0, 0.0]),
+                                 "RightForeArm": (nm_["RightHand"], [-fx, -1.0, fz])}
+            if isinstance(rv.get("arm_r_rest"), list) or os.environ.get("BM_ARM_R"):
+                # round 9 (Black Knight: the raised sword arm looked odd from the left, the
+                # sword may sit closer to the body): explicit upper / forearm directions
+                v_ = rv.get("arm_r_rest") if isinstance(rv.get("arm_r_rest"), list) else \
+                    [float(x) for x in os.environ["BM_ARM_R"].split(",")]
+                rt.arm_rest_r = {"RightArm": (nm_["RightForeArm"], list(v_[0:3])),
+                                 "RightForeArm": (nm_["RightHand"], list(v_[3:6]))}
+            rt.arm_rest_all = rv.get("arm_r_rest") in ("in_all", "left")
         if len(rt.pairs) < a.min_joints:
             print("%s <- %s: skipped (%d joints mapped)" % (mid, bid, len(rt.pairs)))
             continue
         od = os.path.join(a.out, mid)
         os.makedirs(od, exist_ok=True)
         n = 0
+        # round 6 (Danved as Sentinel, Ilyana as Thunder Mage: the retargeted standing pose
+        # looked twisted): battle_motions = no files, the game plays the battle motions instead.
+        # Except the walk clips: the mage and lance paks have no "move", the game then showed the
+        # standing pose and the unit slid over the map (Ilyana, Danved; 2026-12-22)
         for name, raw in motions(a.files, mdir).items():
+            if rv.get("battle_motions") and not name.startswith(("move", "walk")):
+                continue
             try:
                 anim = gmodel.GAnim(raw)
                 # walk clips: feet on the map footprints (frame(ik=True), _foot_ik)
                 rt.javelin_clip = isinstance(rt, Retarget) and rt.javelin_turned(anim)
-                data = retarget_anim(rt, anim, name.startswith(("move", "walk")))
+                if getattr(rt, "arm_rest_r", None):
+                    rt.arm_down = None if name.startswith(("move", "walk")) and not getattr(rt, "arm_rest_all", False) else rt.arm_rest_r
+                if rv.get("arm_l_from") and (rv.get("arm_l_all") or name.startswith(("wait", "twait"))):
+                    anim = ArmFrom(anim, ms, a.files, rv["arm_l_from"], name)
+                rt.arm_src = None
+                if rv.get("battle_arm_l_from"):
+                    # round 5 (Tauroneo: his map arm is a rigid part that lifts the shield over
+                    # the head on the battle arm): the battle left arm of another generated unit
+                    src_mid, src_zu = rv["battle_arm_l_from"]
+                    sp = os.path.join(a.out, src_mid, name)
+                    if os.path.exists(sp):
+                        sbs = gmodel.GScene(pack.open_file(os.path.join(a.files, "zu", src_zu, "pack.cmp")).get("skeleton.g"))
+                        snm = {n_.name: k_ for k_, n_ in enumerate(sbs.nodes)}
+                        idx = {i: snm[n_.name] for i, n_ in enumerate(rt.b.nodes)
+                               if n_.name in snm and n_.name.startswith(("LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"))
+                               and not n_.name.startswith(("LeftHandThumb", "LeftHandIndex", "LeftHandMiddle", "LeftHandRing", "LeftHandPinky"))}
+                        rt.arm_src = (gmodel.GAnim(open(sp, "rb").read()), idx)
+                data = retarget_anim(rt, anim, name.startswith(("move", "walk")),
+                                     rv.get("stand_yaw", 0.0) if name.startswith(("wait", "twait", "poise")) else 0.0)
                 gmodel.GAnim(data)   # parses
             except Exception as e:  # noqa: BLE001
                 print("  %s/%s: %s" % (mid, name, e))
@@ -1492,14 +2333,16 @@ def main():
                 size = max(BEAST_SIZE, BEAST_SIZE * extent_ratio(ms, bs))
                 if bkind == "beast":   # wolves/tigers: the map beast's tail reaches into the
                     size *= 1.15       # next tile (play-test, Volug)
-        lines.append("%s=%s:%s*%.2f%s%s" % (mid, bid, weapon, size, "!" if m.get("only") else "",
+        size *= rv.get("size", 1.0)
+        lines.append("%s=%s:%s*%.2f%s%s%s" % (mid, bid, weapon, size, ("^%.2f" % rv["weapon"]) if rv.get("weapon") else "",
+                                              "!" if m.get("only") else "",
                                             (";" + tex) if tex else ""))
         print("%s <- %s (%s): %d motions, %d joints mapped, %d held, hip scale %.3f" % (
             mid, bid, m.get("unit", ""), n, len(rt.pairs), len(rt.held), rt.hscale), flush=True)
     # units.txt: the map models this folder covers, for the port (battlemodels.cpp):
     # <map model>=<battle model>:<weapon pak>[*<scale>][!][;<map tpl>=<battle tpl>,...]
-# "!": only units wearing one of the listed map textures get the battle model
-    with open(os.path.join(a.out, "units.txt"), "w") as f:
+    # "!": only units wearing one of the listed map textures get the battle model
+    with open(os.path.join(a.out, "units.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# generated by tools/mods/battle_retarget.py\n")
         f.write("\n".join(lines) + "\n")
     if a.sheet and figs:

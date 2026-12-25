@@ -173,8 +173,13 @@ static inline void drawP(Pt* p, u8*& o, int& ox, int& oy) {
 #else
     u8* d = *(u8**)(o + 0x34);
 #endif
+#if TARGET_PC
+    ox = (s16)fe10_ld16(d + 0x28);   /* facedata.bin, big-endian */
+    oy = (s16)fe10_ld16(d + 0x2A);
+#else
     ox = rd4(d + 0x28);
     oy = *(s16*)(d + 0x2A);
+#endif
     s16 tt = p->x16 + p->x1A - 0x20;
     s16 l = p->x18 + (ox + p->x14);
     p->x20 = l;

@@ -1,6 +1,9 @@
 /* fn_8014EAC4: exact (round m2, agent m2-a). From equiv/fn_8014EAC4.cpp: the loop walks a Fog* that steps by sizeof(Layer) and reads l->l[0] (the original's strength-reduced pointer starts as a copy of p, offsets 0x30..), which puts the counter's li before the copy and fixes the r29/r30 swap. */
 /* Fog layer process and message-log text ring, 8014EABC..8014FC6C. */
 #include "game/rM_8014C9F8/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 
 struct Color {
     u8 r, g, b, a;
@@ -284,8 +287,13 @@ void fn_8014EAC4(Fog* p) {
     int i;
     Fog* l;
     for (i = 0, l = p; i < 2; i++, l = (Fog*)((u8*)l + sizeof(Layer))) {
+#if TARGET_PC
+        l->l[0].x += l->l[0].vx * fe10_calm_tick();
+        l->l[0].y += l->l[0].vy * fe10_calm_tick();
+#else
         l->l[0].x += l->l[0].vx;
         l->l[0].y += l->l[0].vy;
+#endif
         f32 z = p->z - (f32)i;
         fn_8007E154();
         fn_8007E4E4(0.0f, 0.0f, z, 1.0f);

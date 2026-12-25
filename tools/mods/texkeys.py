@@ -44,6 +44,14 @@ CI = {0x8: "CI4", 0x9: "CI8", 0xA: "CI14X2"}
 
 
 def _xxh_lib():
+    # a release package (docs/port/RELEASE.md): the helper is prebuilt next to this script
+    for name in ("libxxh64.dylib", "libxxh64.so", "xxh64.dll"):
+        if os.path.exists(os.path.join(HERE, name)):
+            out = os.path.join(HERE, name)
+            lib = ctypes.CDLL(out)
+            lib.fe10_xxh64.restype = ctypes.c_ulonglong
+            lib.fe10_xxh64.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+            return lib
     out = os.path.join(ROOT, "build", "mods", "libxxh64.dylib")
     if not os.path.exists(out):
         cands = [os.environ.get("FE10_XXHASH_DIR", ""),
@@ -131,11 +139,29 @@ def png_stem(rel):
     return rel.replace("/", "_").replace(":", "_").rsplit(".", 1)[0]
 
 
+def flat(rel):
+    return rel.replace("/", "_").replace(":", "_")
+
+
+def file_filter(files, prefixes):
+    """for _iter_tpls: only the files that hold sources below the prefixes, and those whose
+    sources can share a png name with one of them (png_stems needs these too). Unpacking the
+    whole disc for a few window/ textures took minutes."""
+    if not prefixes:
+        return None
+    ps = [flat(p).split(".", 1)[0] for p in prefixes]
+
+    def want(path):
+        f = flat(os.path.relpath(path, files).replace(os.sep, "/"))
+        return any(f.startswith(p) or p.startswith(f) for p in ps)
+    return want
+
+
 def png_stems(rels):
     """png name stem per source (images are <stem>_<index>.png): the extension is dropped,
     except for sources that would share a stem (window/butai.cms, window/butai.tpl), which
-    keep it ("window_butai.cms"). rels: every source on the disc, so that a prefix filter
-    does not change the names."""
+    keep it ("window_butai.cms"). rels: every source on the disc or all that file_filter lets
+    through, so that a prefix filter does not change the names."""
     by = {}
     for rel in rels:
         by.setdefault(png_stem(rel), []).append(rel)
@@ -152,7 +178,7 @@ def main(argv):
     n = 0
     tpls = []
     rels = []
-    for label, raw in _iter_tpls(files):
+    for label, raw in _iter_tpls(files, file_filter(files, prefixes)):
         rel = os.path.relpath(label, files).replace(os.sep, "/")
         rels.append(rel)
         if prefixes and not rel.startswith(tuple(prefixes)):

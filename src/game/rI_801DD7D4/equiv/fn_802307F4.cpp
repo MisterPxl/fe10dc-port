@@ -374,7 +374,11 @@ class SV { public: virtual int v08(); virtual int v0C(); virtual int v10(); virt
 #endif
 struct SS { u8 p[0x40]; u8 a40; };
 static inline void popup(const char* m, void* s, XY p) { f32 x = p.x; f32 y = p.y; fn_801E6B64(m, s, x, y); }
+#if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
+static inline XY mk(u32 r) { XY q; q.x = (s16)r; q.y = (s16)(r >> 16); return q; }
+#else
 static inline XY mk(u32 r) { XY q; q.x = r >> 16; q.y = r; return q; }
+#endif
 static inline void msgAt(const char* m, void* s, Wy* a) {
     popup(m, s, mk(((SV*)a)->v3C()));
 }

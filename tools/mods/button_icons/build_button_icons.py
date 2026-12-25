@@ -34,7 +34,10 @@ try:
     import cairosvg
 except (ImportError, OSError):  # no native cairo (e.g. Windows): use resvg
     cairosvg = None
-    import resvg_py
+    try:
+        import resvg_py
+    except ImportError:  # a release package: pre-rendered .png next to each .svg
+        resvg_py = None
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,6 +76,11 @@ def read_styles():
 
 
 def render_svg(path, size):
+    png_path = path[:-4] + ".png"
+    if not cairosvg and not resvg_py and os.path.exists(png_path):
+        # a release package: glyphs pre-rendered at 512 px (tools/mods/button_icons/prerender.py),
+        # no SVG renderer needed on the player's computer
+        return Image.open(png_path).convert("RGBA").resize((size, size), Image.LANCZOS)
     if cairosvg:
         png = cairosvg.svg2png(url=path, output_width=size, output_height=size)
     else:

@@ -1,0 +1,85 @@
+# The flat map has a margin of 7 columns and 6 rows. Chapter 1, turn 1: Nell visits Ivo, Pia visits Dana, who then walks away, and Rory waits on Wren's visit.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 120
+log MARK ivo
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 10 6
+wait 20
+press 0x100 4 150
+pick Visit
+wait 200
+shot
+press 0x100 4 300
+shot
+press 0x100 4 200
+log MARK dana
+cursor 7 12
+wait 30
+press 0x100 4 60
+cursor 9 12
+wait 20
+press 0x100 4 150
+pick Visit
+wait 200
+press 0x100 4 300
+press 0x100 4 200
+cursor 11 12
+wait 30
+press 0x100 4 60
+cursor 13 12
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK wren
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 9 8
+wait 20
+press 0x100 4 150
+pick Wait
+wait 60
+phase 9 2200
+shot
+log MARK closed
+cursor 9 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+pick Wait
+wait 60
+log MARK victory
+cursor 10 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+pick Arrive
+wait 60
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 400
+press 0x2 4 60
+press 0x100 4 90
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 200
+need 1 40 6000
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+phase 9 2200
+shot
+quit

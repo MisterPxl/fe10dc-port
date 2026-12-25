@@ -76,7 +76,11 @@ struct ChS {
     s16 x88; s16 x8A;
 };
 #endif
+#if TARGET_PC
+struct Node { u8 pad0[0xC]; FE10_BES16 xC; FE10_BES16 xE; };   /* dictionary.bin */
+#else
 struct Node { u8 pad0[0xC]; s16 xC; s16 xE; };
+#endif
 #define CH ((ChS*)lbl_804CC008)
 
 extern "C" void fn_80262744(void) {

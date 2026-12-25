@@ -154,7 +154,7 @@ string chapter(const Chapter& c) {
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
-                      optional("text", p.text) + optional("item", p.item) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
+                      optional("text", p.text) + optional("item", p.item) + optional("unit", p.unit) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
                       (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + "}";
            })) + "\n}\n";
 }

@@ -397,14 +397,17 @@ static bool binding_model(const fs::path& dir) {
     CHECK(pad.text(FE10_ACT_UP, Column::Controller) == "Y / Triangle");
     CHECK(pad.text(FE10_ACT_DOWN, Column::Controller) == shared.text(FE10_ACT_DOWN, Column::Controller));
     entries = pad.capture({FE10_ACT_DOWN, Column::Controller, west});
-    CHECK(entries.size() == 1 && entries[0].key == "controller.pad1.down" && entries[0].value == "west");
+    CHECK(entries.size() == 2 && entries[0].key == "controller.pad1.down" && entries[0].value == "west");
+    // West is the map menu's default, which would otherwise give way to the new entry.
+    CHECK(entries[1].key == "controller.pad1.wii_a" && entries[1].value == "west");
     entries = pad.capture({FE10_ACT_DOWN, Column::Keyboard, keyF});
     CHECK(entries.size() == 1 && entries[0].key == "input.key.down");
 
     Bindings other;
     other.load("pad2");
     entries = other.capture({FE10_ACT_DOWN, Column::Controller, west});
-    CHECK(!other.customized() && entries.size() == 1 && entries[0].key == "input.pad.down");
+    CHECK(!other.customized() && entries.size() == 2 && entries[0].key == "input.pad.down" &&
+          entries[1].key == "input.pad.wii_a");
     Bindings::write(other.customize());
     other.load("pad2");
     CHECK(other.customized() && !other.differs(FE10_ACT_DOWN));
@@ -448,7 +451,10 @@ static bool binding_model(const fs::path& dir) {
     CHECK(set.conflicts({FE10_ACT_CONFIRM, Column::Controller, south}).empty());
     const Change stolen{FE10_ACT_TURBO, Column::Controller, south};
     CHECK(set.conflicts(stolen) == std::vector<int>{FE10_ACT_CONFIRM});
-    CHECK(set.capture(stolen).size() == 1);
+    // Keep both writes the other action's line too: its default would leave out the taken input.
+    entries = set.capture(stolen);
+    CHECK(entries.size() == 2 && entries[0].value == "south" && entries[1].key == "input.pad.confirm" &&
+          entries[1].value == "south");
     // Swap: the other action takes the replaced binding. Move: it only loses the input.
     entries = set.capture(stolen, true);
     CHECK(entries.size() == 2 && entries[0].value == "south" && entries[1].key == "input.pad.confirm" &&
@@ -471,9 +477,30 @@ static bool binding_model(const fs::path& dir) {
     rebinding.listen(CaptureMode::Replace);
     CHECK(rebinding.receive(set, {In::PadBtn, SDL_GAMEPAD_BUTTON_NORTH}).empty());
     CHECK(rebinding.step() == Rebinding::Step::Conflict);
-    CHECK(rebinding.question(set) == "Already used by Wii B.");
+    CHECK(rebinding.question(set) == "Already used by Danger zone.");
     CHECK(std::string_view(rebinding.takeLabel(set)) == "Swap");
-    CHECK(rebinding.resolve(set, false).size() == 1 && rebinding.step() == Rebinding::Step::Idle);
+    CHECK(rebinding.resolve(set, false).size() == 2 && rebinding.step() == Rebinding::Step::Idle);
+
+    // A settings file from before the WASD layout: old defaults become the new ones, own keys stay.
+    const auto shown = [&](int action) { return set.text(action, Column::Keyboard); };
+    std::ofstream(dir / "settings.ini") << "[input]\nkey.confirm = " << kActs[FE10_ACT_CONFIRM].oldKeys << "\n";
+    fe10_settings_load();
+    migrateKeyLayout();
+    set.load("");
+    CHECK(fe10_setting_int("input.layout", 1) == 2 && fs::exists(dir / "settings.ini.old"));
+    CHECK(set.list(FE10_ACT_CONFIRM, Column::Keyboard).size() == parseList(kActs[FE10_ACT_CONFIRM].defKeys).size());
+    const std::string wasd = shown(FE10_ACT_UP);
+    std::ofstream(dir / "settings.ini") << "[input]\nkey.confirm = G\n";
+    fe10_settings_load();
+    migrateKeyLayout();
+    set.load("");
+    CHECK(shown(FE10_ACT_CONFIRM) == "G" && shown(FE10_ACT_UP) != wasd);
+    // A default leaves out what another line took.
+    std::ofstream(dir / "settings.ini") << "[input]\nlayout = 2\nkey.turbo = W\n";
+    fe10_settings_load();
+    set.load("");
+    CHECK(shown(FE10_ACT_TURBO) == "W" && shown(FE10_ACT_UP) != wasd);
+    fs::remove(dir / "settings.ini.old");
 
     std::ofstream(dir / "settings.ini") << previous;
     fe10_settings_load();
@@ -507,11 +534,16 @@ static bool controllers(const fs::path& dir) {
         CHECK(!alone.captureKey(SDL_SCANCODE_G));
         alone.action(row);
         alone.action("capture-replace");
-        CHECK(!alone.captureKey(SDL_SCANCODE_COMMA) && alone.isCapturing());
+        CHECK(!alone.captureKey(SDL_SCANCODE_UNKNOWN) && alone.isCapturing());
         CHECK(alone.back() && !alone.modal() && keys() == "F, Mouse Middle");
+        // The separator of a settings line has a name of its own.
+        alone.action(row);
+        alone.action("capture-add");
+        CHECK(alone.captureKey(SDL_SCANCODE_COMMA) && keys() == "F, Mouse Middle, Comma");
+        CHECK(parseList(keys().c_str()).size() == 3);
         alone.action(row);
         alone.action("capture-reset");
-        CHECK(!alone.modal() && keys() == "Space, Return, Mouse Left");
+        CHECK(!alone.modal() && keys() == kActs[FE10_ACT_CONFIRM].defKeys);
 
         // Reset all asks first, and recording a binding turns custom bindings back on.
         fe10_setting_set("input.layer", "off");
@@ -527,7 +559,7 @@ static bool controllers(const fs::path& dir) {
         CHECK(!alone.back());
         alone.action("reset-all");
         alone.action("reset-all-confirm");
-        CHECK(!alone.confirming() && keys() == "Space, Return, Mouse Left");
+        CHECK(!alone.confirming() && keys() == kActs[FE10_ACT_CONFIRM].defKeys);
     }
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -582,13 +614,13 @@ static bool controllers(const fs::path& dir) {
     CHECK(!manager.captureButton(psId, SDL_GAMEPAD_BUTTON_WEST));
     CHECK(manager.back() && !manager.modal());
 
-    // Assigning does not customize the pad: a capture changes the shared set. North is Wii B's.
+    // Assigning does not customize the pad: a capture changes the shared set. North is Danger zone's.
     rebind("capture-replace");
     CHECK(manager.isCapturing());
     CHECK(!manager.captureButton(xboxId, SDL_GAMEPAD_BUTTON_NORTH));
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_NORTH));
     CHECK(!manager.isCapturing() && manager.focusId() == "conflict-take");
-    CHECK(manager.notice() == "Already used by Wii B.");
+    CHECK(manager.notice() == "Already used by Danger zone.");
     CHECK(manager.html().find("Swap") != std::string::npos);
     CHECK(padBinding(xboxProfile, FE10_ACT_CONFIRM) == "south");
     manager.action("conflict-take");
@@ -621,6 +653,8 @@ static bool controllers(const fs::path& dir) {
     fs::remove(dir / "settings.ini.tmp");
     rebind("capture-replace");
     CHECK(manager.captureAxis(psId, SDL_GAMEPAD_AXIS_RIGHTX, -0.8f));
+    CHECK(manager.notice().find("Already used by") != std::string::npos); // The camera's stick.
+    manager.action("conflict-keep");
     CHECK(padBinding(psProfile, FE10_ACT_CONFIRM) == "rightx-");
     rebind("capture-add");
     CHECK(manager.captureButton(psId, SDL_GAMEPAD_BUTTON_LEFT_STICK));

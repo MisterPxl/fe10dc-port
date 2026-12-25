@@ -40,6 +40,23 @@ visible left and right). Some files have widescreen variants, picked by `[lang][
   given, so reference images keep their size. Other test runs with FE10_SHOT now get
   796:456 images (e.g. 2560x1467 offscreen) unless they set FE10_ASPECT=stretch.
 
+## Black side borders
+
+`[graphics] black_borders = on` (F1 → Graphics → Black side borders, default off, applied at once)
+shows black (0,0,0) instead of the ornamental side panels, for OLED screens.
+
+The panels are one texture, `window/fence.tpl` (92x448). `fn_800D339C` loads it in 16:9 for every
+layout with flag 0x80 (byte +0xF), and `fn_800D363C` draws it over the layout: 72 units solid on each
+side (exactly what is left beside a 4:3 picture: (608 - 464.4) / 2) and 20 units fading into the
+picture. No other code draws it. The flag is set in 436 layouts, all in `s/rect.bin`: the talk
+backgrounds, the single pictures of the story and the support background.
+
+With the option only the solid 72 units are drawn, with black vertex colours, so the picture ends in a
+straight edge and is visible in full (its outer 20 units are otherwise under the fade). The texture is
+still bound but multiplied by zero, so the HD pack makes no difference. 4:3 and stretch have no panels.
+Checked: talks of the prologue and 1-1, a base conversation, HD pack, 4x MSAA, switching during a talk.
+The world map, title and game over fill the 16:9 picture and stay as they are.
+
 ## What still looks off
 
 - Pictures designed for 4:3 stay 4:3 inside the wide frame: the talk-scene backgrounds have

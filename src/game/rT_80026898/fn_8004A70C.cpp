@@ -33,7 +33,11 @@ extern u8 lbl_803E9000[];
 extern u8 lbl_8041EB20[];
 extern Unit* lbl_804CB3D8;
 extern Unit* lbl_804CB3E0;
+#if TARGET_PC
+extern FE10_P32(void) lbl_804CB3E8; /* 32-bit slot; the item bytes b4/b5 follow at +4 */
+#else
 extern void* lbl_804CB3E8;
+#endif
 extern u8 lbl_804CB3EC;
 extern u8 lbl_804CB3ED;
 extern Slot lbl_803CAAE0;
@@ -289,7 +293,11 @@ int fn_8004B2E0(void) {
 void fn_8004B338(void) {
     char buf[0x40];
     int n = fn_8011A054(lbl_804CB3E8);
+#if TARGET_PC
+    fn_80290D04(buf, 0x40, lbl_8037D274, ((u8*)lbl_804CB3E8)[0x1f] - 1, (const char*)fe10_p32((u32)(n)));
+#else
     fn_80290D04(buf, 0x40, lbl_8037D274, ((u8*)lbl_804CB3E8)[0x1f] - 1, n);
+#endif
     buf[0x3f] = 0;
     fn_800D0B38(0, buf);
     fn_800D0864(lbl_8037D268);
@@ -304,7 +312,11 @@ void fn_8004B4B0(void) {
     Slot* s = getSlot((s8)lbl_803CA870.item);
     u16 m = s->data ? *(u16*)(s->data + 0x16) : 0;
     int n = fn_80110F08(s);
+#if TARGET_PC
+    fn_80290D04(buf, 0x40, lbl_8037D2A0, (u8)m + 0x80, (const char*)fe10_p32((u32)(n)));
+#else
     fn_80290D04(buf, 0x40, lbl_8037D2A0, (u8)m + 0x80, n);
+#endif
     buf[0x3f] = 0;
     fn_800D0B38(0, buf);
     fn_800D0864(lbl_8037D294);

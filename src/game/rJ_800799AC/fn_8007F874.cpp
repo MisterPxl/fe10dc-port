@@ -35,6 +35,9 @@ void fn_80021784(int a);
 void fn_8007EB30(u16 f, void* tex, void* a, void* b);
 void fn_8007F048(void* a, u32 b, u8 c);
 void fn_80307E48(void* a, int b);
+#if TARGET_PC
+void fe10_prim_mtx(const f32* m);   /* gx_aurora.cpp */
+#endif
 u32 OSGetTick(void);
 #if TARGET_PC
 ptr32<u8>* fn_8007FFDC(void);
@@ -189,6 +192,9 @@ void fn_8007FCB8(u8** np)
     }
     fn_80021784(*(s16*)(*np + 0xC));
     n = *np;
+#if TARGET_PC
+    fe10_prim_mtx((const f32*)(n + 0x50));
+#endif
     if (*(u16*)(n + 0x10) & 0x2000) {
 #if TARGET_PC
         ((NodeCbH)fe10_p32(*(u32*)(n + 0x1C)))(*(u16*)(n + 0x10), fe10_p32(*(u32*)(n + 0x20)), n + 0x24, n + 0x44, n[0x12]);

@@ -61,8 +61,8 @@ gamepad) and 4 can be built now; touch-to-tile and pinch need the map camera.
 | Go back in the launcher | Escape | Cancel, usually Xbox B, PlayStation Circle or Switch B |
 | Adjust launcher values | Left/Right | D-pad Left/Right |
 | Switch Settings tabs | Tab / Shift+Tab | Right / left shoulder |
-| Move in game | Arrows or WASD | D-pad or left stick |
-| Confirm / cancel in game | Space or Enter / Escape or Backspace | Confirm / Cancel |
+| Move the cursor in game | WASD (arrows move the camera on the map) | D-pad or left stick |
+| Confirm / cancel in game | X, Space or Enter / Z, Escape or Backspace | Confirm / Cancel |
 | Open Mod Settings | F1 | Guide, or hold Select+Start for half a second |
 | Switch windowed / fullscreen during play | F11 | |
 
@@ -130,43 +130,59 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   the first two "Confirm" and "Cancel", with the Wii button as a hint; the others keep their Wii
   names until their roles are checked in play.
 - `settings.ini [input]`: `key.<action>` (SDL scancode names, `Mouse Left/Right/Middle`,
-  `Wheel Up/Down`), `pad.<action>` (`south east west north back guide start leftstick rightstick
+  `Wheel Up/Down`; the comma and semicolon keys are written `Comma`, `Semicolon`, `Keypad Comma`),
+  `pad.<action>` (`south east west north back guide start leftstick rightstick
   leftshoulder rightshoulder dpup dpdown dpleft dpright misc1 paddle1-4 touchpad`, axes
   `leftx+ leftx- lefty+ lefty- rightx+ ... lefttrigger righttrigger`, chord `back+start`),
   comma-separated alternatives. `dpad = sideways|upright`, `layer = on|off` (off = Aurora's
   mapping as before).
+- Hint line of the game-style menu (Select / Change / Back / Confirm): `fe10_input_hint` gives the
+  first binding of the action on the device used last, keyboard at the start (a key before a mouse
+  button), a controller after a press on it, with the names of its make (Xbox, PlayStation,
+  Nintendo). gamemenu.cpp draws the caps itself, so no mod is needed. Touch keeps the Wii cells.
 - Nintendo controllers by label (`[input] pad_labels = label`, default; menu "Controls"):
   on gamepad added, `SDL_GetGamepadButtonLabel` gives each face position its letter; a button
   labelled A/B/X/Y then counts as the Xbox position of that letter (Switch Pro: A on the right =
   "south" = confirm, B at the bottom = cancel). PlayStation labels are left alone. Bindings,
   rebinding capture and ImGui navigation all see the remapped button. `position` = raw SDL
-  positions. Test: `FE10_VPAD=switch|xbox` attaches an SDL virtual gamepad with that
+  positions. Test: `FE10_VPAD=switch|xbox|ps` attaches an SDL virtual gamepad with that
   controller's USB ids (also inits SDL's gamepad subsystem, which Aurora skips offscreen),
   `FE10_VPAD_PRESS="F:POS[:N];..."` holds a physical position; `FE10_TRACE_PADEV=1` prints pad
   SDL events. Verified on the prologue map: virtual Switch "east" (A) selects Micaiah, "south"
   (B) and virtual Xbox "east" (B) do not.
-- Defaults: keyboard arrows/WASD, Space/Return/left click = confirm, Escape/Backspace/right
-  click = cancel, Q = Wii A, E = Wii B, P = +, M = -, H = Home, Tab = turbo, F1 = menu,
-  F2 = texture flip, F11 or Cmd+F/Cmd+Return = fullscreen, R = rewind (docs/port/REWIND.md),
-  mouse wheel = up/down.
+- Keyboard and mouse defaults: see "Keyboard layout and changing controls" below.
   Controller (Xbox names): stick/d-pad = directions, A = confirm, B = cancel, X = Wii A,
-  Y = Wii B, Menu = +, View = -, RB = turbo, LB = rewind, Xbox button or View+Menu held 0.5 s = mod menu (chord buttons never reach the game,
+  Y = Wii B, Menu = +, View = -, RB = turbo, LB = rewind, right stick = map camera, R3 = camera mode, LT = unit status, Xbox button or View+Menu held 0.5 s = mod menu (chord buttons never reach the game,
   [MOD_MENU.md](MOD_MENU.md)).
-- **Map shortcuts** (free map cursor only, hook in rC2 fn_80052B64): `Next unit` (RT, key N;
+- **Map shortcuts** (free map cursor only, hook in rC2 fn_80052B64): `Next unit` (RT, key C;
   action `next_unit`) feeds the game's own B+2 jump to the next unit that has not moved (game
-  pad bit 0x1000, fn_80067880). Wii B alone (Y, key E) does nothing on the map in the original
+  pad bit 0x1000, fn_80067880). Wii B alone (Y, key V) does nothing on the map in the original
   (it is the modifier of B+2 next unit, B+1 status, B+d-pad); a tap of it with no other game
   button joining toggles the mod menu's danger zone (`map.danger_zone`, saved, mark/unmark
   sound, badge "Danger zone on/off"). Y+A still works as before. Test:
   `FE10_VPAD=xbox FE10_VPAD_PRESS="3000:righttrigger:6;3600:north:8"` from prologue_pp1.
   Wii->game pad bits on the free cursor: 2 -> 0x400, 1 -> 0x800, A -> 0x10 (map menu),
   + -> 0x4000, - -> 0x100, B+2 -> 0x1000, B+1 -> 0x2000, B+d-pad -> 0x2000000, Home -> 0x10000.
+- **Map camera** (2026-12-20): the original turns and tilts the map camera with the pad's second
+  stick: B + d-pad on the sideways remote (rJ fn_8007CC1C writes pad axis[2]/[3]), the right stick
+  on the Classic Controller; B + A (raw 0x40) switches the camera mode. Camera updates rH
+  fn_80131628 (smooth) / fn_80131828 (45-degree snaps with sounds). Port actions `cam_left
+  cam_right cam_up cam_down cam_mode` (controller right stick / R3, keys J L I K / Q) are written
+  into axis[2]/[3] and raw 0x40 at the end of both remote readers (`PORT_CAMERA`,
+  fe10_input_camera): analogue on a stick, no Wii B needed, so Y + direction (V + WASD) still
+  works as before and the Y tap (danger zone) is not triggered. Test: `FE10_VPAD=xbox
+  FE10_VPAD_PRESS="3000:rightx+:30;3300:rightx-:30;3800:righty+:80;4100:rightstick:6"` from
+  prologue_pp1 (map ~2700).
+- **Unit status in one press** (2026-12-20): action `status` (LT, key E) holds the game's own
+  Wii B + 1 (status of the unit under the map cursor, friend or enemy; Help in menus that offer
+  B + 1). The map help bar (rF fn_801912E0) then shows the trigger cell `#P048` (Classic ZL,
+  drawn as LT / L2 / ZL by the button-icons mod) in place of "B + 1" while `pad.status` is
+  `lefttrigger` (fe10_input_status_glyph). Test: `FE10_VPAD_PRESS="3000:lefttrigger:8"` from
+  prologue_pp1 -> Micaiah's status screen.
 - With the layer on, `fe10_KPADRead` clears Aurora's button bits and ORs the port mask into
   channel 0; `fe10_PADRead` reports no GameCube pads (Aurora would present every controller as
   one too). `fe10_WPADProbe` reports a connected remote.
-- Rebinding: page "Controls" → "Button Bindings" (or the classic table), pick a cell, choose
-  Replace or Add alternative, press the new key/button (Esc cancels, 8 s timeout), then Swap /
-  Move or Keep both if another action uses it. "Default" resets a row in the classic table.
+- Rebinding: see "Keyboard layout and changing controls" below.
 - Binding model (2026-12-21, `fe10::input::Bindings`, `port/include/fe10/bindings.hpp`,
   `port/rvl-extra/bindings.cpp`): the launcher's Controllers screen and the game's Controls
   pages read the binding lists and compute their changes through it. It reads `settings.ini`
@@ -179,9 +195,8 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   the steps (choose, listen, conflict) for both screens. While the game listens, and until the
   captured input is released, no menu action fires. The source is built into `fe10_gfx` and into the launcher
   executables, not into `fe10_ui`, which the game links as well.
-- Known limit: a binding is stored as its name list, so a key whose SDL name contains a comma
-  (the "," key) does not survive `settings.ini`. Since the model, the game reads a capture
-  back from `settings.ini` at once instead of keeping it in memory until the next start.
+- A key whose SDL name contains a comma (",") is stored under a name of its own (`Comma`,
+  `Semicolon`, `Keypad Comma`), because `settings.ini` separates the inputs of a line by commas.
 - Touch (touch.cpp, from the iOS branch): virtual pad, drag = direction, tap = confirm
   (`[touch] tap`), two-finger tap = cancel; page "Touch" (overlay auto/on/off, opacity).
   Pinch zoom and tap-to-tile need the map camera transform (for the mouse: see "Mouse" below).
@@ -191,6 +206,59 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
 
 Still open: pinch zoom, haptics (item 15), virtual gamepad layout editor (item 12), tap on a
 map tile for touch (the mouse code below has the transform).
+
+## Keyboard layout and changing controls (2026-12-22)
+
+The same layout as the Path of Radiance port. `kActs` in input.cpp is the table.
+
+| Keys | Control | Wii Remote (sideways) |
+|---|---|---|
+| W A S D | cursor, menus | d-pad |
+| X, Space, Return, Keypad Enter, left click | confirm | 2 |
+| Z, Backspace, Escape, right click | back | 1 |
+| arrow keys | map camera; directions everywhere else | |
+| C | next unit | B + 2 |
+| E | unit status, help | B + 1 |
+| M | map menu | A |
+| V | danger zone (tapped alone) | B |
+| P | conditions on the map, skip | + |
+| 3 | mod menu in the file menu | - |
+| Q | camera mode | B + A |
+| J L I K | turn / tilt the camera | B + d-pad |
+| H | Home | Home |
+| R / Tab / F1 / F2 / F11 | rewind / turbo / mod menu / HD textures on/off / fullscreen | |
+| F5 / F9 | save a checkpoint / load the newest ([CHECKPOINTS.md](CHECKPOINTS.md)); no controller button by default | |
+
+The mouse wheel is up/down as before, the controller defaults did not change.
+
+- **Escape** is only Back. It also closes the Advanced View. Fullscreen: F11, on the Mac also Cmd+F and
+  Cmd+Return, on Windows and Linux also Alt+Return. Return pressed with Cmd or Alt never confirms in the
+  game, also when Cmd or Alt is let go first (key repeats are ignored, only a new press counts).
+- **Camera keys** (`pan_up pan_down pan_left pan_right`): while the player moves the map cursor (free or
+  for a move target) they move the camera target (GameData +0x93C/+0x940) by 0.22 tiles per frame,
+  turned by the camera's yaw and kept on the map (`fe10_mouse_pan`, mouse.cpp). In menus, target choice
+  and everywhere else they are the directions; one held from the map into a menu does nothing there until
+  it is pressed again. The cursor stays where it is. The game gets the camera back when the cursor moves
+  to another tile or the game moves the camera itself; a game button pressed while the cursor is
+  outside the picture brings the view back to it. If the mouse placed the cursor last, the cursor
+  follows the tile under the resting pointer. `[input] arrows = camera|cursor` ("Arrow keys (map)" on
+  the Controls page): with `cursor` they are always the directions.
+- **Changing controls**: Mod menu > Controls > Button Bindings lists every control with its keyboard and
+  controller inputs, and the launcher's Controllers screen shows the same rows. Pick a cell, choose Replace or
+  Add alternative and press the new key or button (Escape or 8 s cancel). If another control uses it, choose
+  Swap / Move or Keep both. In the game "Reset all controls" asks once more (5 s). Keys are shown by the
+  player's keyboard layout, settings.ini stores the position (SDL scancode names). The Advanced View has the
+  same as a table. Unlike upstream, the last key of Confirm, Back, a direction or Mod menu is not protected:
+  the launcher's own keys are fixed, so "Reset" there always works.
+- **Settings from before** (no `[input] layout = 2`): if every key line is an old default, the keys become
+  the new ones and the old file is kept as `settings.ini.old`; if one is the player's own, all keys stay
+  as they were (missing lines get the old defaults) and Escape is added to Back if it is free.
+  With `layout = 2`, a missing line means the default without the inputs other lines use, and an empty
+  line or `none` means no input. "Keep both" therefore writes the other control's line too.
+- Tests: `FE10_INPUT_SIM="2900:Right:60;3050:D:4"` from prologue_pp1 with `FE10_TRACE_MOUSE=1` (camera target,
+  cursor, "camera keys from", "camera back to the cursor"). Capture works with `FE10_INPUT_SIM` too:
+  `"2900:F1:4;2960:Return:4;3000:Return:4;3040:B:4"` with `FE10_MENU_PAGE="Button Bindings"` replaces the
+  keys of Confirm by B.
 
 ## Game pad bits (2026-12-14)
 
@@ -232,7 +300,9 @@ Skips, read from the code, not tested in game:
   (a choice over a list); on its line, beside it, the chase goes left/right. A press that does
   not move the gauntlet (end of a list, a number prompt) stops the chase, swallows that click and
   turns later clicks into plain Confirm until the gauntlet moves. The title screen and dialogs
-  without a gauntlet: a click is Confirm. Base menu, base submenus, Buy/Quit, the preparation
+  without a gauntlet: a click is Confirm. Exception: the new-game difficulty window (rF
+  `fn_80194D58`) has its own hook: hover moves the frame to Easy / Normal / Hard, a click selects
+  the choice under the mouse and then confirms it. Base menu, base submenus, Buy/Quit, the preparation
   menu are rK menus (above).
 - **Target selection** (Attack, staves, Trade partner: an action picked, UnitCmdState
   `lbl_803CA870+0x0C` != 0 with the range flag 0x400): the cursor goes only onto tiles with a
@@ -284,6 +354,9 @@ Skips, read from the code, not tested in game:
     Library Terms list (rN `fn_80261728`, 9 rows of 0x1C at 0x18,0x78) and its tabs (hover = one
     d-pad press, `fe10_mouse_step_v`; a click on the list enters it).
   `fe10_mouse_rows[_at]` is the shared row hit test (2D space, optional rJ matrix).
+  - New-game difficulty window (rF `fn_80194D58` input, `fn_8019A82C` draw): three boxes 0x73
+    apart from window x+0x55, y+0x5C; hover selects, a click confirms, a click elsewhere is
+    ignored. Checked with `FE10_MOUSE_SIM` (hover Hard and Normal, click Hard and Normal).
 - **Relation chart** (Library, rN `fn_80262744`): the free chart cursor (+0x2A/+0x2C in chart
   space, screen = chart * zoom - scroll) goes under the mouse; a click there opens the unit.
 - **Status screen and other pagers:** when no mouse handler is active, a click on the left/right
@@ -316,8 +389,8 @@ Skips, read from the code, not tested in game:
 - Settings: `[input] mouse = on|off` (off: left click is only the bound button, as before),
   `mouse_hover = on|off` (off: the cursor moves only on click). Mod menu page "Controls".
 - Test hook `FE10_MOUSE_SIM="F:U,V[:c];..."`: from frame F the mouse is at picture position U,V
-  (0..1), `:c` clicks. `FE10_TRACE_MOUSE=1` logs picks, menu hits and every 100 frames where the
-  cursor tile lands on the picture. Checked from `prologue_pp1` (16:9, HD pack): hover onto the
+  (0..1), `:c` clicks. `FE10_TRACE_MOUSE=1` logs picks, menu hits and, every 20
+  frames, the camera target and where the cursor tile lands on the picture. Checked from `prologue_pp1` (16:9, HD pack): hover onto the
   bandit, click Micaiah, click a free tile, hover/click Items and Wait in the command menu,
   click an empty tile, hover over all five map menu entries and both edges, click End.
   Gauntlet chase checked: title (click) -> file menu hover New Game, click Start Chapter

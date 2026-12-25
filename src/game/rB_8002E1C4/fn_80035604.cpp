@@ -1,4 +1,7 @@
 #include "game/rE_800E5DE4/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 typedef GXColor C4;
 #if TARGET_PC
@@ -38,7 +41,11 @@ static inline C4 Col1(const C4& s) { return Col(s); }
 static inline C4 Col2(const C4& s) { return Col1(s); }
 static inline C4 Col3(const C4& s) { return Col2(s); }
 static inline C4 Col4(const C4& s) { return Col3(s); }
+#if TARGET_PC
+#define IDX(k) p->pal[((k) - (u32)fe10_calm_frames()) & 0x1F]
+#else
 #define IDX(k) p->pal[((k) - fn_8017FA1C()) & 0x1F]
+#endif
 static inline C4 Fz(Pn* p, int k) { return Col4(IDX(k)); }
 #define GD(name,C,a1,a2,a3,a4) static inline void name(Pn* p, int c) { C4 d = C(IDX(a1)); C4 k = C(IDX(a2)); C4 b = C(IDX(a3)); C4 a = C(IDX(a4)); fn_80080940(&a, &b, &k, &d); }
 GD(G0101,Col3,c,c + 1,c,c + 1)

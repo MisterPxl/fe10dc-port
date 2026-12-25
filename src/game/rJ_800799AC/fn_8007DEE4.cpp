@@ -114,7 +114,17 @@ void* fn_8007DF48(int size) {
 
 GState* fn_8007DF58(u32 size) {
     if (size == 0) {
+#if TARGET_PC
+        /* The list has no limit check. Each command joins the state node with the same 0x70-byte key
+           (fn_8007E090), but the key holds the GXTexObj, and a host texture object carries a running number
+           (gx_aurora.cpp, texm): no two inits compare equal, so every sprite gets a 0x80-byte node of its own.
+           The four 0x50-byte sprites per unit of the Conditions minimap need 0x340 bytes instead of 0x140, and
+           a map with over 100 units drew past the end, into the unit table behind it. Four times the room
+           holds what fits on the Wii. */
+        size = 0x16570 * 4;
+#else
         size = 0x16570;
+#endif
     }
     size &= ~7;
     lbl_804CB5C0 = (GState*)lbl_804CA3C0(size);
@@ -1077,6 +1087,9 @@ void fn_800800D4(u32 type) {
 #endif
     c[4] = type;
     c[5] = size;
+#if TARGET_PC
+    c[6] = 0;   /* free byte: fe10_prim_over_hole */
+#endif
     F(c, 8) = 0.0f;
     *(int*)(c + 0xC) = -1;
 #if TARGET_PC

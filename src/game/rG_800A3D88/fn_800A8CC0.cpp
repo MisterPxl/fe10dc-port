@@ -34,6 +34,9 @@ double fn_80295A90(double);
 double fn_80295A90(f32);
 #endif
 void fn_80303E8C(u16, u16, u32*);
+#if TARGET_PC
+u32 fe10_peek_z(u16 x, u16 y);   /* port/rvl-extra/gx_aurora.cpp */
+#endif
 void fn_8007E154();
 void fn_8007E164();
 void fn_8007E4E4(f32, f32, f32, f32);
@@ -105,7 +108,11 @@ u8 c3;
         ang = 57.29578f * c;
     }
     u32 z;
+#if TARGET_PC
+    z = fe10_peek_z(s.x * hw + hw, hh - s.y * hh);
+#else
     fn_80303E8C(s.x * hw + hw, hh - s.y * hh, &z);
+#endif
     if (z <= 0xFFC000) {
         if (p->m4c != 0) p->m4c--;
     } else {

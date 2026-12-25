@@ -106,7 +106,11 @@ extern void fn_800482F8(void*, void*);
 
 #define HASTARGETS() (lbl_803E7320.n != 0)
 BOOL fn_801C8380(u8* u, void* b) {
+#if TARGET_PC
+    if (fn_8011B77C(u + 0x12C, lbl_804CA504)) return 0; /* the SID pointer, not its text */
+#else
     if (fn_8011B77C(u + 0x12C, *(u32*)lbl_804CA504)) return 0;
+#endif
     fn_80039AE4(u, b);
     return HASTARGETS();
 }

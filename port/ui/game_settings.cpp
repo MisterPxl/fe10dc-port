@@ -135,7 +135,10 @@ std::string rowMarkup(const GRows& rows) {
             for (int column = 0; column < 2; ++column)
                 contents += "<div class='settings-value binding" + std::string(row.cur == column ? " active" : "") +
                             "' data-direction='" + (column == 0 ? "-1" : "1") + "'>" + value(row, column) + "</div>";
-        } else if (row.kind == GRow::Section) {
+        } else if (!row.names.empty()) { // A section or an action with a value.
+            contents += "<div class='settings-value'>" + value(row, 0) + "</div>";
+        }
+        if (row.kind == GRow::Section) {
             contents += "<div class='settings-chevron'>&gt;</div>";
         }
         const std::string classes = std::string(row.enabled ? "" : "unavailable ") + (row.slider ? "slider" : "");

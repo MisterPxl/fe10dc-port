@@ -5,6 +5,7 @@
 # Build dir: build/port-host (build/port-host-san with --sanitize). The compiler output
 # (warnings) goes to <build>/build.log. Needs a verified RFEE01 split
 # from the platform build script or tools/port/rfee01.py.
+# FE10_BUILD_DIR: another build dir for --aurora (tools/linux/container_build.sh).
 # Extra CMake arguments: $FE10_CMAKE_ARGS (e.g. FETCHCONTENT_SOURCE_DIR_<DEP>=... for offline builds).
 # Run: <build>/fe10_host [orig/RFEE01/files]
 set -e
@@ -16,7 +17,7 @@ JOBS=12
 while [ $# -gt 0 ]; do
     case "$1" in
         --sanitize) BUILD=build/port-host-san; FLAGS=-DFE10_SANITIZE=ON ;;
-        --aurora) BUILD=build/port-gfx; AURORA=$(cd "$2" && pwd); shift ;;
+        --aurora) BUILD=${FE10_BUILD_DIR:-build/port-gfx}; AURORA=$(cd "$2" && pwd); shift ;;
         -j) JOBS=$2; shift ;;
         -j*) JOBS=${1#-j} ;;
         *) echo "usage: $0 [--sanitize] [--aurora DIR] [-j N]"; exit 2 ;;

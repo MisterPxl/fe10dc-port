@@ -1,4 +1,7 @@
 #include "game/rL_80133EB4/map3d.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 extern "C" {
@@ -334,6 +337,9 @@ void fn_80145704(RP2* r) {
     WeatherP* w = (WeatherP*)fn_80083B84(s80386540);
     if (w->x30 && (w->x32 || fn_80068D74())) {
         OSInitFastCast();
+#if TARGET_PC
+        n = fe10_calm_tick();   /* 0: drawn where they are */
+#endif
         if (r->x32) n = 0x3C;
         r->x32 = 0;
         for (i = 0; i < n; i++) {

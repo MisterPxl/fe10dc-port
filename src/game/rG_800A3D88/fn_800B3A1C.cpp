@@ -4,7 +4,11 @@
 extern "C" {
 struct Vec { f32 x, y, z; };
 struct W3 { u32 a, b, c; };
+#if TARGET_PC
+struct Anm { u8 p[8]; FE10_BE16 m8; u8 pa; u8 mb; };
+#else
 struct Anm { u8 p[8]; u16 m8; u8 pa; u8 mb; };
+#endif
 struct Mo { u8 p[0x14]; int m14; };
 #if TARGET_PC
 struct ChrU { u8 p[0x30]; FE10_P32(void) mdl; u8 p34[0x5A - 0x34]; s16 m5a; u8 p5c[0x78 - 0x5C]; FE10_P32(void) data; FE10_P32(Anm) m7c; };

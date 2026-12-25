@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools", "formats"))
 from tpl import TPL, _iter_tpls, write_png  # noqa: E402
 sys.path.insert(0, HERE)
-from texkeys import png_stems  # noqa: E402
+from texkeys import file_filter, png_stems  # noqa: E402
 
 
 def main(argv):
@@ -32,8 +32,9 @@ def main(argv):
     files = os.path.realpath(files)
     os.makedirs(out, exist_ok=True)
     n = skipped = 0
-    stems = png_stems([os.path.relpath(label, files).replace(os.sep, "/") for label, _raw in _iter_tpls(files)])
-    for label, raw in _iter_tpls(files):
+    want = file_filter(files, prefixes)
+    stems = png_stems([os.path.relpath(label, files).replace(os.sep, "/") for label, _raw in _iter_tpls(files, want)])
+    for label, raw in _iter_tpls(files, want):
         rel = os.path.relpath(label, files).replace(os.sep, "/")
         if rel.startswith("Fonts/") or (prefixes and not rel.startswith(prefixes)):
             continue

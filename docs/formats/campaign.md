@@ -404,11 +404,27 @@ With `door`, the tile is closed until a unit next to it chooses **Door**. With `
 A visit:
 
 - `text` is needed. `speaker` is a character, whose name comes before the text; without it the text stands alone. `item` may be absent.
+- `unit` (optional) is a player unit of the chapter with `deploy` `join`, whom the visit [recruits](#recruits).
 - Choosing **Visit** ends the action of the unit. Choosing **Wait** leaves the visit for later.
 - With a full pack the game asks what to drop.
 - Any player unit can visit. The other sides never do, and nobody can destroy the place.
 - A unit may start on one. Somebody on foot must be able to stand there: no deep water, cliff or closed scenery.
 - Nothing marks the tile in the game: put a piece of scenery beside it, a house for example.
+
+<a id="recruits"></a>A visit that recruits:
+
+```json
+"units": [{"id": "archer", "character": "wren", "side": "player", "deploy": "join", "x": 3, "y": 0, "items": ["bow"], "turn": 3}],
+"places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "elder", "text": "Take my son with you.", "unit": "archer"}],
+"moments": [{"id": "met", "on": "arrival", "unit": "archer"}]
+```
+
+- The unit is not on the map until then. It appears on its own tile, or on the nearest free one, after the text of the visit, and can act in the same turn.
+- With a `turn`, it comes by itself as that turn starts if nobody has made the visit, and the visit is over: its text and its item are lost. If the chapter is won before, it joins at the victory.
+- Without a `turn`, it never joins when nobody makes the visit. In later chapters its `forced` place is then free, as if it had died, and no `defeat` or objective can name it.
+  It cannot get a second chance: a character has one `join` in the campaign.
+- One visit for each unit. The `unit` of the `defeat` cannot come this way, and that of an objective needs a `turn`.
+- What it says is a moment with [`arrival`](#moments), which plays whichever way it comes.
 
 A chest:
 
@@ -440,7 +456,7 @@ All:
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
 The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
-`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`. The others come from the code and the checker.
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`; those of a recruit, except the acting in the same turn as it comes by itself, on 2026-12-26 with `recruits/check.sh`. The others come from the code and the checker.
 
 ### Moments
 
@@ -459,11 +475,12 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
   It does not matter who attacks.
 - `death`: as `unit`, of any side, falls: after the fight, on the map, while it is still there. What it leaves comes after the lines. If its loss ends the chapter, the lines come before those of `victory` or `defeat`.
+- `arrival`: once `unit`, of any side, has come at its [`turn`](#arrivals) or with a [visit](#recruits). Not when it joins at the victory. A member of the army who may have died before cannot have one.
 - A talk, a battle and a death need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
 - The unit of a `death` cannot [walk](#units-that-walk) in its lines.
 - A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
 - A moment only shows lines: it sets no flag, gives no item and changes no side.
-- Each one but those of a turn or a death takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
+- Each one but those of a turn, a death or an arrival takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
 It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.

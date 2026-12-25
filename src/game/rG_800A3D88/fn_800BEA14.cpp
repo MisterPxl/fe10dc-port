@@ -7,7 +7,11 @@ struct ChQ { u8 p[0x30]; FE10_P32(Mdl) mdl; u8 p34[0x58 - 0x34]; s16 m58, m5a; }
 #else
 struct ChQ { u8 p[0x30]; Mdl* mdl; u8 p34[0x58 - 0x34]; s16 m58, m5a; };
 #endif
+#if TARGET_PC
+struct EffC { u8 p[0x8]; FE10_BE16 m8; };
+#else
 struct EffC { u8 p[0x8]; u16 m8; };
+#endif
 #if TARGET_PC
 struct EffN { u8 p[0xA4]; FE10_P32(ChQ) mA4; u8 pa8[0xC4 - 0xA8]; FE10_P32(EffC) mC4; };
 #else

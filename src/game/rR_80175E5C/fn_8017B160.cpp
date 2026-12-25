@@ -246,7 +246,11 @@ void fn_8017C2F4(void* a) {
     }
 }
 
+#if TARGET_PC   /* the original returns a dead local; it still holds white there */
+static inline C4 White() {
+#else
 static inline const C4& White() {
+#endif
     C4 c = {0xFF, 0xFF, 0xFF, 0xFF};
     return c;
 }

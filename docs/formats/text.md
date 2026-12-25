@@ -197,8 +197,8 @@ x64, Rev 1, `tools/port/script_checks/formats/check.sh`): the game read the new 
 
 ## Fonts (`Fonts/*.cms`)
 
-LZ10-compressed bitmap fonts. `talk` = dialogue, `system` = menus, `fe_font`,
-`alpha` and `bigkana` = large title glyphs, `ruby` = furigana, `debug`. `_w`
+LZ10-compressed bitmap fonts. `talk` = dialogue, `system` = menus, `fe_font` =
+Ancient Language script (text after `#F01`), `alpha` and `bigkana` = large title glyphs, `ruby` = furigana, `debug`. `_w`
 variants are for 16:9.
 
 ```

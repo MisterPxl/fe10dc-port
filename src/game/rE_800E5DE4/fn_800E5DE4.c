@@ -515,7 +515,11 @@ void fn_800E7B38(EvCmd* c) {
     int idx = fn_80007630(mdl, (char*)lbl_8036707C + 0x2A);
     if (idx >= 0) {
         Vec pos = fn_800076E8(mdl, idx);
+#if TARGET_PC
+        fn_800E48C8(c, &pos);
+#else
         fn_800E48C8(c, pos);
+#endif
     }
 }
 

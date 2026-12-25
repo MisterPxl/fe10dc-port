@@ -29,6 +29,10 @@ FILE_DEFS = {
     # the game's main(): renamed, the host main() calls it (port/rvl-extra/host_main.cpp)
     'src/game/rA_800068A0/wip/fn_800227D4.cpp': ['-Dmain=fe10_game_main'],
 }
+if sys.platform.startswith('linux'):
+    # libstdc++'s <type_traits> (through <math.h>) names char16_t, which -fms-compatibility makes a
+    # keyword only from MSVC 19 on (libc++ on macOS does not need it)
+    FILE_DEFS['src/game/rE_800E5DE4/fn_800F7890.cpp'] = ['-fms-compatibility-version=19']
 
 
 def kind(rel):
@@ -145,7 +149,9 @@ def main():
     ok = [f for f in files if res[f] == 'ok']
     shadow_map, shadow_incs = {}, {}
     win64_abi_inc = ''
-    if sys.platform == 'win32':
+    if sys.platform == 'win32' or sys.platform.startswith('linux'):
+        # Linux x86-64 uses the same shims: a call with the callee's own parameter types is right
+        # under any ABI, and the narrow-return casts are needed there too (setcc writes only al)
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python -I drops the script dir
         import win64_abi
         out_dir = os.path.dirname(os.path.abspath(a.out))
@@ -180,7 +186,8 @@ def main():
                 for inc_d in shadow_incs[rel]:
                     opts.append('-I' + inc_d)
             if opts:
-                f.write('  "%s|%s"\n' % (emitted_path[rel], ';'.join(opts)))
+                # '|' between all parts: a ';' would split the entry in CMake's foreach (CMakeLists.txt)
+                f.write('  "%s|%s"\n' % (emitted_path[rel], '|'.join(opts)))
         f.write(')\n')
     rep = os.path.splitext(a.out)[0] + '.tsv'
     stats = {}

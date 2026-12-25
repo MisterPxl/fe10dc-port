@@ -1,5 +1,8 @@
 /* Cloud layer scroll step, then queues its draw callback. */
 #include "game/rL_80133EB4/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 struct WeatherP {
     u8 pad0[0x30];
     u8 x30;
@@ -71,8 +74,13 @@ void fn_80144938(DP2* p) {
             k = 1.0f;
             int i;
             for (i = 0; i < 2; i++) {
+#if TARGET_PC
+                (&p->a0)[i] += w->x6c * k * fe10_calm_tick() - a.x;   /* a: camera movement */
+                (&p->b0)[i] += w->x70 * k * fe10_calm_tick() - a.y;
+#else
                 (&p->a0)[i] += w->x6c * k - a.x;
                 (&p->b0)[i] += w->x70 * k - a.y;
+#endif
                 (&p->a0)[i] -= (int)((&p->a0)[i] / 128.0f) << 7;
                 (&p->b0)[i] -= (int)((&p->b0)[i] / 128.0f) << 7;
                 k *= 1.5f;

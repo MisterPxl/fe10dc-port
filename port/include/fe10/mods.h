@@ -21,6 +21,7 @@ const char* fe10_mods_dir(void);
 int fe10_session_mods_disabled(void);
 void fe10_settings_load(void);
 int fe10_settings_save(void);  /* nonzero when the file was replaced */
+int fe10_settings_backup(const char* suffix);   /* copy settings.ini to settings.ini<suffix>; 0 = failed */
 const char* fe10_setting(const char* key, const char* def);
 int fe10_setting_int(const char* key, int def);
 int fe10_setting_bool(const char* key, int def);
@@ -77,6 +78,7 @@ int fe10_mods_menu_open(void);       /* the game should ignore its input while t
 int fe10_gfx_skipping(void);         /* gx_aurora.cpp: 1 while FE10_RENDER_EVERY drops this frame's draws */
 void fe10_mods_menu_toggle(void);    /* open/close the menu (touch overlay menu button, input.cpp) */
 void fe10_mods_flip_textures(void);  /* all texture categories original <-> HD (any thread) */
+int fe10_mods_msaa(void);                     /* samples per pixel of this session (1 or 4) */
 void fe10_mods_gfx_config(void* auroraConfig); /* before aurora_initialize: settings.ini [graphics]
                                         values that need a restart (msaa, anisotropy, vsync) */
 

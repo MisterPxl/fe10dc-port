@@ -23,6 +23,7 @@
 #include <aurora/gfx.h>
 #include <chrono>
 #include <thread>
+#include <aurora/math.hpp>
 #include <dolphin/gx.h>
 #include <dolphin/gx/GXAurora.h>
 #include <dolphin/vi.h>
@@ -39,7 +40,12 @@
 #include "../editor/campaign_host.hpp"
 #include "fe10/mod_catalog.hpp"
 #endif
+#include "fe10/setup.h"
+#include "fe10/restart.h"
+#include <SDL3/SDL_video.h>
+#include <filesystem>
 
+#include <algorithm>
 #include <atomic>
 #ifdef _WIN32
 #include <direct.h>
@@ -69,6 +75,7 @@ static inline void* dlsym(void*, const char* name) { return (void*)GetProcAddres
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -79,6 +86,7 @@ std::mutex gGfx;
 static unsigned long gPipeWrites, gBegins;
 static int gFrameNo;
 extern "C" u32 fe10_bot_buttons(int frame, u32* trig);   /* bot.cpp */
+extern "C" u32 fe10_leave_buttons(u32* trig);   /* leave.cpp */
 extern "C" bool fe10_bot_active(void);
 extern "C" bool fe10_bot_take_shot(void);
 namespace {
@@ -256,10 +264,97 @@ static void tracePipelines(int frame) {
             __atomic_load_n(&stats->createdPipelines, __ATOMIC_RELAXED));
 }
 
+extern "C" void (*fe10_on_mem_free)(const void* p, u32 size);  /* os_mem.c */
+static void onMemFree(const void* p, u32 size);
+/* Fast forward (FE10_FAST, test runs): draws wait for their pipeline while they are recorded.
+   Normal play waits too, but on Aurora's render thread, with all pipelines of the frame compiling
+   side by side (aurora patch 0008); here the simpler wait keeps test runs in step. */
+static void drawsBlockingForFast() {
+    static const bool fast = [] { const char* f = getenv("FE10_FAST"); return f && atoi(f) > 0; }();
+    if (fast) AuroraSetDrawsBlocking(true);
+}
+static void imguiInit(const AuroraWindowSize*) { fe10ui::initFonts(); }   /* setupui.cpp */
+static bool gSetupWindow;   /* the window was opened for the setup pages (fe10_gfx_setup_open) */
+static void gameConfig(AuroraConfig& cfg);
+/* setupui.cpp: the window for the pages before the game (as large as the page needs, never fullscreen) */
+int fe10_gfx_setup_open(int argc, char** argv) {
+    if (gActive) return 1;
+    AuroraConfig cfg{};
+    gameConfig(cfg);
+    cfg.startFullscreen = false;
+    cfg.windowWidth = 960;
+    cfg.windowHeight = 640;
+    aurora_initialize(argc, argv, &cfg);
+    if (SDL_Window* w = aurora_get_window()) {
+        SDL_SetWindowTitle(w, "Radiant Dawn");
+        /* no larger than the desktop without its bars (and the title bar); the page shrinks then */
+        int ww, wh;
+        fe10ui::windowSize(&ww, &wh);
+        SDL_Rect r;
+        if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(w), &r)) {
+            int top = 0, left = 0, bottom = 0, right = 0;
+            if (!SDL_GetWindowBordersSize(w, &top, &left, &bottom, &right) || !top) top = 32;
+            r.x += left, r.y += top, r.w -= left + right, r.h -= top + bottom;
+            ww = std::min(ww, r.w), wh = std::min(wh, r.h);
+            SDL_SetWindowSize(w, ww, wh);
+            SDL_SetWindowPosition(w, r.x + (r.w - ww) / 2, r.y + (r.h - wh) / 2);
+        } else {
+            SDL_SetWindowSize(w, ww, wh);
+            SDL_SetWindowPosition(w, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+        }
+    }
+    gActive = true;
+    gSetupWindow = true;
+    return 1;
+}
+/* one frame of a setup page; 0 = the window was closed */
+int fe10_gfx_setup_frame(void (*draw)(void)) {
+    if (!gActive) return 0;
+    std::lock_guard lk{gGfx};
+    for (const AuroraEvent* ev = aurora_update(); ev && ev->type != AURORA_NONE; ++ev)
+        if (ev->type == AURORA_EXIT) return 0;
+    if (!gInFrame) gInFrame = aurora_begin_frame();   /* none while minimised */
+    if (!gInFrame) return 1;
+    draw();
+    aurora_end_frame();
+    gInFrame = aurora_begin_frame();
+    return 1;
+}
 int fe10_gfx_init(int argc, char** argv) {
     if (getenv("FE10_HEADLESS")) return 0;
     fe10_on_dcflush = onFlush;
+    fe10_on_mem_free = onMemFree;
+    if (gSetupWindow) {
+        /* after the setup pages: the window becomes the game's (size, fullscreen setting) */
+        gSetupWindow = false;
+        if (SDL_Window* w = aurora_get_window()) {
+            SDL_SetWindowSize(w, 1280, 960);
+            SDL_SetWindowPosition(w, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+            if (fe10_setting_bool("graphics.fullscreen", 1)) SDL_SetWindowFullscreen(w, true);
+        }
+        return 1;
+    }
     AuroraConfig cfg{};
+    gameConfig(cfg);
+    pipelineStart = std::chrono::steady_clock::now();
+    aurora_initialize(argc, argv, &cfg);
+#ifdef FE10_PRELAUNCH
+    if (fe10::campaign::host::active() ||
+        (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
+                       !strcmp(argv[1], fe10::disc::unmoddedSessionArgument))))
+        fe10::ui::applyGameIcon(aurora_get_window());
+#endif
+    if (getenv("FE10_TRACE_PIPELINES")) tracePipelines(0);
+#if defined(FE10_IOS)
+    /* phone/tablet screens are wider than 4:3: keep the game's aspect (pillarbox; the touch
+       overlay sits on the side bars) instead of stretching it (docs/port/IOS.md) */
+    AuroraSetViewportPolicy(AURORA_VIEWPORT_FIT);
+#endif
+    return 1;
+}
+
+static void gameConfig(AuroraConfig& cfg) {
+    cfg.imGuiInitCallback = imguiInit;
     cfg.appName = "FE10";
     cfg.logCallback = &logCb;
     /* Negative: let SDL place the window. The zero default puts the client area at the
@@ -271,8 +366,35 @@ int fe10_gfx_init(int argc, char** argv) {
         cfg.cachePath = d;
         cfg.allowTextureDumps = true;
     }
-    /* Packaged desktop app (host_main.cpp sets FE10_APP): keep Aurora's pipeline and Dawn
-       caches in the same user profile as the launcher and game settings. */
+    /* Aurora's own files (imgui.ini: mod menu window size; input.json: controller mappings) go
+       to the user folder (FE10_USER_DIR, "Radiant Dawn"; host_main.cpp sets it on every
+       platform) instead of SDL's pref path "FE10". Older builds wrote them there: copy them
+       over once, the old folder stays as it is. */
+    static std::string userCfg;
+    if (getenv("FE10_USER_DIR")) {
+        namespace fs = std::filesystem;
+        userCfg = fe10_user_dir();
+        std::error_code ec;
+        fs::create_directories(userCfg, ec);
+        /* SDL_GetPrefPath(nullptr, "FE10") would create the folder, so spell it out */
+        fs::path old;
+#if defined(_WIN32)
+        if (const char* a = getenv("APPDATA")) old = fs::path(a) / "FE10";
+#elif defined(__APPLE__)
+        if (const char* h = getenv("HOME")) old = fs::path(h) / "Library/Application Support/FE10";
+#else
+        if (const char* x = getenv("XDG_DATA_HOME"); x && *x) old = fs::path(x) / "FE10";
+        else if (const char* h = getenv("HOME")) old = fs::path(h) / ".local/share/FE10";
+#endif
+        if (!old.empty())
+            for (const char* f : {"imgui.ini", "input.json"}) {
+                fs::path from = old / f, to = fs::path(userCfg) / f;
+                if (!fs::exists(to, ec) && fs::exists(from, ec)) fs::copy_file(from, to, ec);
+            }
+        cfg.userPath = userCfg.c_str();
+    }
+    /* Radiant Dawn.app (host_main.cpp sets FE10_APP): Aurora's caches (pipeline, Dawn) go to
+       <user dir>/cache instead of ~/Library/Application Support/FE10 */
     static std::string appCache;
     if (!cfg.cachePath && getenv("FE10_APP")) {
         const auto nativeCache = std::string(fe10_user_dir()) + "/cache";
@@ -308,21 +430,6 @@ int fe10_gfx_init(int argc, char** argv) {
         cfg.vsync = false;
         fprintf(stderr, "fe10: offscreen %ux%u\n", w, h);
     }
-    pipelineStart = std::chrono::steady_clock::now();
-    aurora_initialize(argc, argv, &cfg);
-#ifdef FE10_PRELAUNCH
-    if (fe10::campaign::host::active() ||
-        (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
-                       !strcmp(argv[1], fe10::disc::unmoddedSessionArgument))))
-        fe10::ui::applyGameIcon(aurora_get_window());
-#endif
-    if (getenv("FE10_TRACE_PIPELINES")) tracePipelines(0);
-#if defined(FE10_IOS)
-    /* phone/tablet screens are wider than 4:3: keep the game's aspect (pillarbox; the touch
-       overlay sits on the side bars) instead of stretching it (docs/port/IOS.md) */
-    AuroraSetViewportPolicy(AURORA_VIEWPORT_FIT);
-#endif
-    return 1;
 }
 
 /* The launcher owns the window until the disc and DVD roots are ready. */
@@ -347,9 +454,10 @@ void fe10_gfx_start_game(void) {
                 type == SDL_EVENT_GAMEPAD_REMAPPED)
                 fe10_input_event(&event->sdl);
         }
-        gInFrame = aurora_begin_frame();
+        if (!gInFrame) gInFrame = aurora_begin_frame();   /* open already after the setup pages */
         if (!gInFrame) std::this_thread::sleep_for(std::chrono::milliseconds(12));
     } while (!gInFrame);
+    drawsBlockingForFast();
 }
 int fe10_gfx_active(void) { return gActive; }
 
@@ -387,11 +495,51 @@ void fe10_wgpipe_write(unsigned size, unsigned long long v) {
 /* ---- frame boundary ---- */
 /* FE10_SHOT=N[,M,...]: write the EFB of frame N to build/port-gfx/shot_N.ppm (debugging; the
    capture is read back asynchronously, a few frames later) */
+extern "C" const char* fe10_lineup_shot_take(int* crop);   /* bmlineup.cpp: named, cropped captures */
+extern "C" void fe10_lineup_shot_written(void);
+/* pictures for the program itself (checkpointmenu.cpp), read back like the test shots but to memory */
+extern "C++" {
+struct PictureRequest { std::string key; void (*fn)(const std::string&, const uint8_t*, unsigned, unsigned); };
+static std::mutex gPictureLock;   /* its own: the menu windows run with gGfx held */
+static std::vector<PictureRequest> gPictureRequests;
+void fe10_gfx_request_picture(const std::string& key, void (*fn)(const std::string& key, const uint8_t* rgba, unsigned w, unsigned h)) {
+    std::lock_guard lk{gPictureLock};
+    if (gActive) gPictureRequests.push_back({key, fn});
+}
+static void pictures(int frame, bool drawn) {
+    static AuroraReadbackStream stream;
+    static PictureRequest now;
+    static u32 w, h;
+    static int pending = -1;
+    if (pending >= 0) {
+        std::vector<u32> px((size_t)w * h);
+        AuroraReadbackDest d{(u64)pending, px.data(), (u32)(px.size() * 4), GX_FALSE};
+        if (AuroraReadbackGet(stream, &d, 1) && d.found) {
+            std::thread([px = std::move(px), r = now, pw = w, ph = h] { r.fn(r.key, (const uint8_t*)px.data(), pw, ph); }).detach();
+            pending = -1;
+        } else if (frame - pending > 600) {
+            pending = -1;
+        }
+    }
+    if (pending >= 0 || !drawn) return;
+    {
+        std::lock_guard lk{gPictureLock};
+        if (gPictureRequests.empty()) return;
+        now = std::move(gPictureRequests.front());
+        gPictureRequests.erase(gPictureRequests.begin());
+    }
+    if (!stream) stream = AuroraReadbackCreateStream();
+    if (AuroraReadbackCaptureColor(stream, (u64)frame, &w, &h)) pending = frame;
+}
+
+}   /* extern "C++" */
 static void shots(int frame, bool drawn) {
     static const char* spec = getenv("FE10_SHOT");
     static AuroraReadbackStream stream;
     static u32 w, h;
     static int pending = -1;
+    static std::string pendName;
+    static int pendCrop[4];
     if (!spec && !fe10_bot_active()) return;
     if (!stream) stream = AuroraReadbackCreateStream();
     if (pending >= 0) {
@@ -399,20 +547,44 @@ static void shots(int frame, bool drawn) {
         AuroraReadbackDest d{(u64)pending, px.data(), (u32)(px.size() * 4), GX_FALSE};
         if (AuroraReadbackGet(stream, &d, 1) && d.found) {
             char name[256];
-            snprintf(name, sizeof name, "%s/shot_%d.ppm", getenv("FE10_SHOT_DIR") ? getenv("FE10_SHOT_DIR") : ".", pending);
+            const char* dir = getenv("FE10_SHOT_DIR") ? getenv("FE10_SHOT_DIR") : ".";
+            u32 x0 = 0, y0 = 0, cw = w, ch = h;
+            if (!pendName.empty()) {
+                snprintf(name, sizeof name, "%s/%s.ppm", dir, pendName.c_str());
+                if (pendCrop[2] > 0 && pendCrop[3] > 0) {
+                    x0 = (u32)pendCrop[0] < w ? (u32)pendCrop[0] : 0;
+                    y0 = (u32)pendCrop[1] < h ? (u32)pendCrop[1] : 0;
+                    cw = x0 + pendCrop[2] <= w ? (u32)pendCrop[2] : w - x0;
+                    ch = y0 + pendCrop[3] <= h ? (u32)pendCrop[3] : h - y0;
+                }
+            } else {
+                snprintf(name, sizeof name, "%s/shot_%d.ppm", dir, pending);
+            }
             if (FILE* f = fopen(name, "wb")) {
-                fprintf(f, "P6\n%u %u\n255\n", w, h);
-                for (u32 v : px) {
-                    const u8* b = (const u8*)&v;  /* RGBA8 in memory order */
-                    fwrite(b, 1, 3, f);
+                fprintf(f, "P6\n%u %u\n255\n", cw, ch);
+                std::vector<u8> row((size_t)cw * 3);
+                for (u32 y = y0; y < y0 + ch; y++) {
+                    for (u32 x = 0; x < cw; x++) {
+                        const u8* b = (const u8*)&px[(size_t)y * w + x0 + x];  /* RGBA8 in memory order */
+                        row[x * 3] = b[0], row[x * 3 + 1] = b[1], row[x * 3 + 2] = b[2];
+                    }
+                    fwrite(row.data(), 1, row.size(), f);
                 }
                 fclose(f);
-                fprintf(stderr, "fe10: wrote %s (%ux%u)\n", name, w, h);
+                if (pendName.empty()) fprintf(stderr, "fe10: wrote %s (%ux%u)\n", name, cw, ch);
             }
+            if (!pendName.empty()) fe10_lineup_shot_written();
+            pendName.clear();
             pending = -1;
         }
     }
     if (!drawn) return;   /* render skipping: nothing to capture (FE10_SHOT / bot shots force a drawn frame) */
+    if (pending < 0) {
+        int crop[4];
+        if (const char* n = fe10_lineup_shot_take(crop)) {
+            if (AuroraReadbackCaptureColor(stream, (u64)frame, &w, &h)) pending = frame, pendName = n, memcpy(pendCrop, crop, sizeof crop);
+        }
+    }
     if (pending < 0 && fe10_bot_take_shot()) {
         if (AuroraReadbackCaptureColor(stream, (u64)frame, &w, &h)) pending = frame;
     }
@@ -484,6 +656,7 @@ static std::atomic<int> gSceneEvery{1};
 extern "C" void fe10_gfx_set_scene_render_every(int n) { gSceneEvery.store(n > 1 ? n : 1, std::memory_order_relaxed); }
 static unsigned long gRendered, gSkipped, gCopies, gCopiesDropped;
 extern "C" bool fe10_bot_shot_pending(void);
+extern "C" bool fe10_lineup_shot_pending(void);
 extern "C" int fe10_gfx_skipping(void) { return gSkipping; }
 extern "C" void fe10_GXCopyTex(void* dest, GXBool clear) {
     gCopies++;
@@ -506,9 +679,15 @@ static int renderEvery() {
     int s = gSceneEvery.load(std::memory_order_relaxed);
     return s > gRenderEvery ? s : gRenderEvery;
 }
+/* a chapter restart takes the map down (restart.cpp): the last picture stays; at most two seconds */
+static bool restartLeaving() {
+    static int n;
+    n = fe10_restart_leaving() ? n + 1 : 0;
+    return n > 0 && n <= 120;
+}
 static bool renderFrame(int frame) {
     int every = renderEvery();
-    return every <= 1 || frame % every == 0 || shotFrame(frame) || fe10_bot_shot_pending();
+    return every <= 1 || frame % every == 0 || shotFrame(frame) || fe10_bot_shot_pending() || fe10_lineup_shot_pending();
 }
 static void renderSkipReport(int frames) {
     if (gRenderEvery > 1)
@@ -524,13 +703,17 @@ void fe10_gfx_frame(void) {
     if (!gActive) return;
     static int sFrames;
     std::unique_lock lk{gGfx};
-    if (gInFrame) shots(sFrames, !gSkipping);
+    if (gInFrame) shots(sFrames, !gSkipping), pictures(sFrames, !gSkipping);
 #ifdef FE10_PRELAUNCH
     if (gInFrame) fe10::editor::host::frame(sFrames, !gSkipping);
     fe10::campaign::host::frame();
 #endif
     if (!gSkipping) {
         gRendered++;
+        /* The frame that opens next stays open while the map is taken down (below) and is the first one
+           shown after that: it must not start with the map's background colour (1-3, 1-6: one plain
+           frame). Before the end of this frame, which drains the FIFO: the next one takes the colour then */
+        if (gInFrame && fe10_restart_leaving()) GXSetCopyClear(GXColor{0, 0, 0, 255}, 0xFFFFFF);
         if (gInFrame) aurora_end_frame();
         // Minimize or a surface transition can reject begin_frame. Returning
         // to the game now would send GX draws to a closed FIFO frame. Let
@@ -540,6 +723,7 @@ void fe10_gfx_frame(void) {
             std::this_thread::sleep_for(std::chrono::milliseconds(12));
             lk.lock();
         }
+        drawsBlockingForFast();
     } else {
         gSkipped++;   /* the Aurora frame stays open; its command processor keeps up on its own thread */
     }
@@ -554,8 +738,9 @@ void fe10_gfx_frame(void) {
        fast forward a slow host frame, mostly at boot, can let an extra retrace pass, which
        shifts every retrace-timed animation of the run by one; docs/port/P4_GFX.md) */
     if (static bool tr = getenv("FE10_TRACE_RETRACE"); tr) fprintf(stderr, "fe10: frame %d retrace %u\n", sFrames, VIGetRetraceCount());
-    if ((renderEvery() > 1 || gSkipping) && gInFrame) {
-        const bool skip = !renderFrame(sFrames);
+    const bool leaving = restartLeaving();
+    if ((renderEvery() > 1 || gSkipping || leaving) && gInFrame) {
+        const bool skip = leaving || !renderFrame(sFrames);
         if (skip != gSkipping) {
             AuroraSetSkipDraws(skip);
             gSkipping = skip;
@@ -693,8 +878,10 @@ static u32 gameHeapRest(const void* p_) {
 namespace {
 struct Extent { u32 size; int frame; };
 std::map<uintptr_t, Extent> gExtents;
+std::mutex gArrMu;   /* gExtents, gBases: draws and frees come from different game threads */
 }
 extern "C" void fe10_gx_array_extent(const void* p, u32 size) {
+    std::lock_guard lk{gArrMu};
     if (gExtents.size() > 4096) gExtents.clear();
     gExtents[(uintptr_t)p] = {size, gFrameNo};
 }
@@ -707,24 +894,21 @@ static u32 extentRest(const void* p_) {
     if (it->second.frame < gFrameNo - 1 || p >= it->first + it->second.size) return 0;
     return (u32)(it->first + it->second.size - p);
 }
+static u32 gFreeSerial;   /* onMemFree: sizes cached before a free are void */
 static u32 arraySize(const void* p) {
     /* Aurora uploads [p, p+size) to its 8 MiB per-frame storage buffer for every array change,
        so the size must be close to the real array: the rest of the heap block holding p (model
        files are game-heap or MEM blocks), capped at 64 KiB; 64 KiB outside the heaps.
-       Cached per frame (blocks do not move while a frame is drawn). */
+       Cached per frame, until a block is freed. */
     constexpr u32 kCap = 0x40000;
-    struct Ent { const void* p; int frame; u32 size; };
+    struct Ent { const void* p; int frame; u32 serial, size; };
     static Ent cache[512];
     Ent& e = cache[((uintptr_t)p >> 2) & 511];
-    if (e.p == p && e.frame == gFrameNo) return e.size;
-    if (const u32 x = extentRest(p)) {   /* exact, from the game code that filled the array */
-        e = {p, gFrameNo, x};
-        return x;
-    }
+    if (e.p == p && e.frame == gFrameNo && e.serial == gFreeSerial) return e.size;
     u32 r = gameHeapRest(p);
     if (r == 0) r = fe10_mem_rest(p);
     const u32 sz = (r == 0 || r > kCap) ? kCap : r;
-    e = {p, gFrameNo, sz};
+    e = {p, gFrameNo, gFreeSerial, sz};
     return sz;
 }
 /* GXSetArray is deferred to the next draw (GXBegin / GXCallDisplayList): by then every array
@@ -740,6 +924,27 @@ PendArr gPend[GX_VA_MAX_ATTR];
 bool gPendAny;
 std::map<uintptr_t, int> gBases;   /* array base -> last frame it was set */
 }
+/* Before a block is freed (os_mem.c, heapover.cpp). The game frees models in the middle of a frame,
+   for example when a unit leaves the map or changes its model, and a new model often gets the same
+   memory at once. Two things then stretched meshes across the screen for a frame:
+   * Aurora reads vertex arrays, matrices and textures on its own thread, a little after the game
+     issued the draw. On a busy CPU it read the block after it had been cleared or filled again.
+     So the free waits for the draws issued before it.
+   * The array bases of the old model (this or the previous frame) cut the arrays of the new one
+     short (flushArrays). So they are forgotten here. */
+static void onMemFree(const void* p, u32 size) {
+    AuroraGXWaitDraws();
+    std::lock_guard lk{gArrMu};
+    gFreeSerial++;
+    if (!p) {   /* a whole heap */
+        gBases.clear();
+        gExtents.clear();
+        return;
+    }
+    const uintptr_t lo = (uintptr_t)p;
+    gBases.erase(gBases.lower_bound(lo), gBases.lower_bound(lo + size));
+    gExtents.erase(gExtents.lower_bound(lo), gExtents.lower_bound(lo + size));
+}
 static void flushArrays() {
     if (!gPendAny) return;
     gPendAny = false;
@@ -749,12 +954,14 @@ static void flushArrays() {
         a.dirty = false;
         u32 size = 0;
         if (a.data) {
-            size = arraySize(a.data);
+            std::lock_guard lk{gArrMu};
+            const u32 exact = extentRest(a.data);   /* known extent: no guess, no neighbour bound */
+            size = exact ? exact : arraySize(a.data);
             const uintptr_t p = (uintptr_t)a.data;
             auto it = gBases.lower_bound(p + (a.stride ? a.stride : 1));
             while (it != gBases.end() && it->second < gFrameNo - 1) it = gBases.erase(it);   /* stale */
             static const bool nb = getenv("FE10_ARRAY_NOBOUND") != nullptr;   /* testing: heap-block bound only */
-            if (!nb && it != gBases.end() && it->first - p < size) size = (u32)(it->first - p);
+            if (!nb && !exact && it != gBases.end() && it->first - p < size) size = (u32)(it->first - p);
         }
         static const char* const traceArr = getenv("FE10_TRACE_ARR");
         if (const char* ta = traceArr; ta && gFrameNo >= atoi(ta))
@@ -770,6 +977,7 @@ void fe10_GXSetArray(GXAttr attr, const void* data, u8 stride) {
     a = {data, stride, true};
     gPendAny = true;
     if (data) {
+        std::lock_guard lk{gArrMu};
         if (gBases.size() > 200000) gBases.clear();
         gBases[(uintptr_t)data] = gFrameNo;
     }
@@ -893,8 +1101,6 @@ extern "C" {
 /* ---- input: KPAD through Aurora (SDL gamepads / keyboard). FE10_AUTOPRESS="F:MASK,..." ORs
    MASK into the buttons of channel 0 at frame F (hold + trig), for unattended tests:
    A = 0x800, B = 0x400, PLUS = 0x10, MINUS = 0x1000, 1 = 0x200, 2 = 0x100, d-pad 1/2/4/8 ---- */
-static std::atomic<u32> gPadTrig{0};
-extern "C" u32 fe10_pad_trig_take(void) { return gPadTrig.exchange(0, std::memory_order_relaxed); }
 s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     s32 n = KPADRead(chan, samples, count);
     /* fast forward (FE10_FAST / turbo Max): Aurora samples the remote in real time (~200 Hz,
@@ -973,7 +1179,9 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     /* FE10_BOT closed-loop test driver (bot.cpp) */
     if (chan == 0 && count > 0) {
         u32 t = 0;
-        u32 m = fe10_bot_buttons(gFrameNo, &t);
+        u32 m = fe10_bot_buttons(gFrameNo, &t), lt = 0;
+        m |= fe10_leave_buttons(&lt);
+        t |= lt;
         if (m) {
             if (n <= 0) {
                 memset(samples, 0, sizeof(KPADStatus));
@@ -996,7 +1204,9 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
             m = fe10::editor::host::buttons(gFrameNo);
         }
 #endif
-        if ((m || sPrev) && n <= 0) {
+        short cx, cy;
+        int cm;
+        if ((m || sPrev || fe10_input_camera(&cx, &cy, &cm)) && n <= 0) {   /* the pad reader runs only on a sample */
             memset(samples, 0, sizeof(KPADStatus));
             n = 1;
         }
@@ -1007,9 +1217,6 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
         }
         sPrev = m;
     }
-    /* presses the game sees on channel 0, for the enemy phase speed button (gameplay.cpp) */
-    if (chan == 0)
-        for (s32 i = 0; i < n; i++) gPadTrig.fetch_or(samples[i].trig, std::memory_order_relaxed);
     if (getenv("FE10_TRACE_PAD") && chan == 0) {
         static s32 ln = -99;
         static u32 lh = ~0u;
@@ -1344,4 +1551,62 @@ extern "C" void fe10_trace_fill(int x, int y, int lim, void* ra) {
     if (!on) return;
     Dl_info di{};
     fprintf(stderr, "fe10: fill f%d at %d,%d limit %d <- %s\n", gFrameNo, x, y, lim, dladdr(ra, &di) && di.dli_sname ? di.dli_sname : "?");
+}
+
+/* ---- eye and mouth sprites of portraits with MSAA (docs/port/P4_GFX.md "Dark lines across portraits") ----
+   A portrait has see-through holes and the sprites are drawn exactly over them. With MSAA a sprite covers a pixel at
+   its edge only in part, but the portrait's texture is read once, at the pixel's centre: there the hole, so the
+   background showed as a thin line. The edges of these sprites go to the pixel edges, the UVs along with them, so that
+   they cover exactly the pixels whose centre is inside, as without MSAA. */
+namespace aurora::vi {
+Vec2<uint32_t> configured_fb_size() noexcept;
+}
+/* the 2D command made last (rJ fn_8007DEE4.cpp CUR()) is such a sprite: free byte +6 of the command */
+extern "C" uint8_t* lbl_804CB5C0;
+extern "C" void fe10_prim_over_hole(void) {
+    const uint8_t* node = (const uint8_t*)fe10_p32(*(const uint32_t*)(lbl_804CB5C0 + 0xC));
+    ((uint8_t*)fe10_p32(*(const uint32_t*)(node + 4)))[6] = 1;
+}
+static const float* gPrimMtx;   /* 3x4 position matrix of the 2D node being drawn */
+extern "C" void fe10_prim_mtx(const float* m) { gPrimMtx = m; }
+/* one axis: positions q[0] and q[4], their UVs q[2] and q[6]; pixel = k * position + c */
+static void snapAxis(float* q, float k, float c) {
+    const float p0 = q[0], p1 = q[4], u0 = q[2], u1 = q[6];
+    if (k == 0.f || p0 == p1) return;
+    const float n0 = (std::ceil(k * p0 + c - 0.5f) - c) / k, n1 = (std::ceil(k * p1 + c - 0.5f) - c) / k;
+    if (std::fabs(k * (n1 - n0)) < 0.5f) return;   /* thinner than a pixel */
+    const float du = (u1 - u0) / (p1 - p0);
+    q[0] = n0, q[4] = n1;
+    q[2] = u0 + (n0 - p0) * du, q[6] = u1 + (n1 - p1) * du;
+}
+/* q: x0 y0 u0 v0 x1 y1 u1 v1 */
+extern "C" void fe10_prim_snap(float* q) {
+    if (!gActive || !gPrimMtx || fe10_mods_msaa() <= 1) return;
+    const float* m = gPrimMtx;
+    float p[7], vp[6];
+    GXGetProjectionv(p);
+    GXGetViewportv(vp);
+    if (p[0] == 0.f || m[1] != 0.f || m[4] != 0.f) return;   /* perspective or rotated */
+    const AuroraWindowSize ws = aurora_get_window_size();
+    const auto fb = aurora::vi::configured_fb_size();
+    if (!fb.x || !fb.y) return;
+    const float sx = (float)ws.fb_width / fb.x, sy = (float)ws.fb_height / fb.y;
+    const float hx = vp[2] / 2 * sx, hy = -vp[3] / 2 * sy;
+    snapAxis(q, hx * p[1] * m[0], hx * (p[1] * m[3] + p[2] + 1.f) + vp[0] * sx);
+    snapAxis(q + 1, hy * p[3] * m[5], hy * (p[3] * m[7] + p[4] - 1.f) + vp[1] * sy);
+}
+
+/* Depth under the sun, for its lens flare (rG fn_800A8CC0, the only GXPeekZ of the game). The value comes from a capture
+   of an earlier frame. Where the GPU cannot read depth back (4x MSAA), only the sun's position decides, as if nothing
+   stood in front of it. */
+extern "C" uint32_t fe10_peek_z(uint16_t x, uint16_t y) {
+    static AuroraReadbackStream stream;
+    static uint32_t last = 0xFFFFFF;
+    if (!gActive) return 0xFFFFFF;
+    if (!stream) stream = AuroraReadbackCreateStream();
+    AuroraReadbackDest d{0, &last, sizeof last, GX_FALSE};
+    AuroraReadbackGet(stream, &d, 1);
+    const AuroraReadbackPeekRequest rq{0, AURORA_READBACK_PEEK_Z, x, y};
+    if (!AuroraReadbackCapturePeeks(stream, &rq, 1)) last = 0xFFFFFF;
+    return last;
 }

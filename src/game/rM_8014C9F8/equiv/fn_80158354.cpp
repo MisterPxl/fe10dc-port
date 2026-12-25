@@ -3,6 +3,9 @@
  * with pow() when adj is set. With map flag 0x100 the attack is treated as two strikes (all hit/crit
  * combinations weighted), otherwise as one. Returns 0 when dmg <= 0. Names are guesses. Self-contained. */
 #include "game/rM_8014C9F8/types.h"
+#if TARGET_PC
+#define FE10_FM(a, b, c) ((f32)((f64)(f32)(a) * (f64)(f32)(b) + (f64)(f32)(c)))
+#endif
 extern "C" {
 extern void* fn_80030CBC(void*);
 extern u32* fn_801116B8(void*);
@@ -83,13 +86,26 @@ int fn_80158354(u8* at, u8* d, int adj, int alt) {
         CLAMP01(p5);
         CLAMP01(p6);
         CLAMP01(p9);
+#if TARGET_PC
+        /* one rounding per step like the Wii's fmadds (x64 without FMA was off by one now and then) */
+        r = p8 * (3.0f * dmg + dmg);
+        r = FE10_FM(p7, 3.0f * dmg + 3.0f * dmg, r);
+        r = FE10_FM(p5, dmg + dmg, r);
+        r = FE10_FM(3.0f * dmg, p6, r);
+        r = FE10_FM(dmg, p9, r);
+#else
         r = p7 * (3.0f * dmg + 3.0f * dmg) + p8 * (3.0f * dmg + dmg) + p5 * (dmg + dmg) + 3.0f * dmg * p6 + dmg * p9;
+#endif
     } else {
         f32 p3 = crit * hit;
         f32 p2 = crit * (1.0f - hit);
         CLAMP01(p3);
         CLAMP01(p2);
+#if TARGET_PC
+        r = FE10_FM(3.0f * dmg, p3, dmg * p2);
+#else
         r = 3.0f * dmg * p3 + dmg * p2;
+#endif
     }
     return r;
 }

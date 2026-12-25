@@ -192,7 +192,11 @@ void* fn_80271E4C(void* p, int del) {
 
 void* fn_80271E8C(u8* p, int del) {
     if (p != 0) {
+#if TARGET_PC
+        if (fe10_ld32(p + 0x14) >> 31) {
+#else
         if (p + 0x14 != 0 && *(u32*)(p + 0x14) >> 31) {
+#endif
 #if TARGET_PC
             fn_80079210(((void*)fe10_p32(*(u32*)(p + 0x1C))));
 #else

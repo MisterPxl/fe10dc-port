@@ -64,7 +64,11 @@ u8 fn_80152C20(Filter* f, void* arg, int act) {
                         cur.t = v;
                         if (fn_80155D2C(u, &cur, arg)) {
                             if (fn_8016D070()) {
+#if TARGET_PC
+                                if (fe10_ld32(fn_80158C98() + 0x14) & 0x100) {
+#else
                                 if (*(u32*)(fn_80158C98() + 0x14) & 0x100) {
+#endif
                                     if (!(cur.fl & 8)) goto P;
                                     continue;
                                 }
@@ -152,7 +156,11 @@ u8 fn_80153070(Filter* f, void* arg, int act) {
                         cur.t = v;
                         if (fn_8015639C(u, &cur, arg)) {
                             if (fn_8016D070()) {
+#if TARGET_PC
+                                if (fe10_ld32(fn_80158C98() + 0x14) & 0x100) {
+#else
                                 if (*(u32*)(fn_80158C98() + 0x14) & 0x100) {
+#endif
                                     if (!(cur.fl & 8)) goto P;
                                     continue;
                                 }
@@ -240,7 +248,11 @@ u8 fn_801534C0(Filter* f, void* arg, int act) {
                         cur.t = v;
                         if (fn_80156A18(u, &cur, arg)) {
                             if (fn_8016D070()) {
+#if TARGET_PC
+                                if (fe10_ld32(fn_80158C98() + 0x14) & 0x100) {
+#else
                                 if (*(u32*)(fn_80158C98() + 0x14) & 0x100) {
+#endif
                                     if (!(cur.fl & 8)) goto P;
                                     continue;
                                 }

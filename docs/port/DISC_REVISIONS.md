@@ -14,9 +14,11 @@ than the executable's revision is still refused.
 | 1 | `d1b8deabfec5a96bf38945665ffe203867612c1c` | `build/RFEE01/asm` |
 
 Both run the same native source based on Rev 1. The native build generates its data
-tables from the disc in `orig/RFEE01`. A launcher selection supplies the game files
-at runtime and does not regenerate the tables. To build from a different revision,
-move the previous extract aside before running the platform build script again.
+tables from the disc in `orig/RFEE01`. The bytes of `main.dol` themselves are not in the
+executable: it holds their physical addresses for the build's revision and a hash, and
+reads them at every start from `sys/main.dol` of the selected disc. A disc of the other
+revision therefore cannot start. To build from a different revision, move the previous
+extract aside before running the platform build script again.
 
 CMake passes the SHA-1 of the build's `main.dol` to `gamesetup.cpp`. The launcher and
 `FE10_DISC` refuse a disc of the other revision and name both revisions in the error.
@@ -24,11 +26,8 @@ An image is refused before extraction. A saved root of the other revision is ref
 at startup and the launcher returns to **Set up game**. Builds configured without
 `orig/RFEE01`, such as object-only CI, accept both revisions as before.
 
-A mixed build and disc pair has not been verified. To verify one, set
-`FE10_ALLOW_REVISION_MISMATCH=1`. The disc is then accepted, and the launcher shows a
-notice on Home and under **Settings → General** (stderr for `FE10_DISC` runs). Once a
-pair passes the [gameplay verification](GAMEPLAY_VERIFY.md), record the result here and
-remove the refusal for that pair.
+`FE10_ALLOW_REVISION_MISMATCH=1` only skips the check of the launcher and `FE10_DISC`. Since the
+game reads its tables from the disc, it then stops at the start with an error naming `main.dol`.
 
 ## Native addresses
 

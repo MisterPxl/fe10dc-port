@@ -34,7 +34,7 @@ icon	2	2	1	west	Classic x
 icon	2	3	1	north	Classic y
 icon	2	4	2	lb	Classic L
 icon	2	6	2	rb	Classic R
-icon	2	8	1	lt	Classic ZL
+icon	2	8	1	lt	Classic ZL	also the port's map help bar for Unit status (pad.status = lefttrigger, #P048)
 icon	2	9	1	rt	Classic ZR
 icon	2	10	1	start	Classic +
 icon	2	11	1	dpad	Classic D-pad

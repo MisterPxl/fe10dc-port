@@ -48,7 +48,7 @@ struct Txt {
     int x8;
     FE10_P32(u8) xC;
     FE10_P32(char) cur;
-    u32 s0;
+    FE10_BE32 s0;   /* string header as the MSL string code writes it */
     u32 slen;
     FE10_P32(char) sp;
     u8 x20;
@@ -243,7 +243,11 @@ static inline void setText(Side* o, const char* key) {
     s = fn_800D0864(key);
     u32 n = (t->s0 >> 31) == 0 ? (*(u8*)&t->s0 & 0x7F) : t->slen;
     Empty e;
+#if TARGET_PC
+    fn_800250B0((u32*)&t->s0, 0, n, s, s + strlen(s), e);
+#else
     fn_800250B0(&t->s0, 0, n, s, s + strlen(s), e);
+#endif
 #if TARGET_PC
     t->cur = (t->s0 >> 31) == 0 ? (char*)&t->s0 + 1 : (char*)t->sp;
 #else

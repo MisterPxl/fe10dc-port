@@ -215,7 +215,11 @@ static inline G48* newInfo() {
     return o;
 }
 static inline BOOL usable(u8* u, int* it) {
+#if TARGET_PC
+    u8* g = (u8*)fe10_p32(*(u32*)lbl_803CA870); /* 32-bit slot */
+#else
     u8* g = lbl_803CA870[0];
+#endif
     if (u == NULL) return TRUE;
     if (u == g) return FALSE;
 #if TARGET_PC

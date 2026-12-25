@@ -1,5 +1,8 @@
 /* Snow particles: three flakes per process, 8014D370..8014DC50. */
 #include "game/rM_8014C9F8/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 
 #if TARGET_PC
 struct Flake {
@@ -86,8 +89,13 @@ static inline void FlakeDraw(Flake* f) {
     fn_8007E154();
     fn_8007E7DC(0xFF);
     fn_8007E164();
+#if TARGET_PC
+    f->x += f->vx * fe10_calm_tick();
+    f->y += f->vy * fe10_calm_tick();
+#else
     f->x += f->vx;
     f->y += f->vy;
+#endif
     if (f->x < -0x80000) {
         f->x = 0x2600000;
     }

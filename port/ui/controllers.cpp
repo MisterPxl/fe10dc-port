@@ -209,9 +209,7 @@ bool Controllers::captureAxis(SDL_JoystickID id, SDL_GamepadAxis axis, float val
 bool Controllers::captureKey(SDL_Scancode key) {
     if (!capturingKeys()) return false;
     const In in{In::Key, key};
-    // settings.ini lists bindings by name, separated by commas.
-    const std::string name = inName(in);
-    if (name.empty() || name.find(',') != std::string::npos) return false;
+    if (inName(in).empty()) return false; // settings.ini lists bindings by name.
     finishCapture(in);
     return true;
 }
@@ -299,7 +297,7 @@ std::string Controllers::listHtml() const {
     if (device) header += std::string("<span class='binding-cell'>Controller") +
                           (bindings.customized() ? " (* own)" : "") + "</span>";
     html += "<div class='binding-header'>" + header + "</div>";
-    for (int action = 0; action < FE10_ACT_COUNT; ++action) {
+    for (const int action : kOrder) {
         std::string cells = "<span class='binding-action'>" + EncodeRml(kActs[action].label) +
                             "</span><span class='binding-cell cell-key' data-direction='-1'>" +
                             EncodeRml(bindingLabel(action, Column::Keyboard)) + "</span>";
@@ -308,7 +306,7 @@ std::string Controllers::listHtml() const {
                      EncodeRml((bindings.differs(action) ? "* " : "") + bindingLabel(action, Column::Controller)) +
                      "</span>";
         html += buttonMarkup("bind-" + std::to_string(action), "manager-button binding-row", cells,
-                             {.help = kActs[action].hint});
+                             {.help = actionHelp(action)});
     }
     return html + row("reset-all", "Reset all bindings");
 }

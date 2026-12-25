@@ -4,6 +4,9 @@
    function entry: they are declared in each caller and passed by reference (order cx, cy, cz, hx, hy).
    ChildrenB is a copy of Children with its locals declared in a different order (needed by fn_80133B10). */
 #include "game/rH_80112B48/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 extern "C" {
 typedef f32 Mtx[3][4];
 struct Quat { f32 x, y, z, w; };
@@ -222,9 +225,17 @@ static inline void Update(f32& cx, f32& cy, f32& cz, f32& hx, f32& hy) {
 }
 static inline void Reset(void) {
     if (W.b6D5) {
+#if TARGET_PC
+        fe10_calm_step(&W.b);   /* the map cursor */
+#else
         fn_800081D4(&W.b);
+#endif
         fn_80007C58(&W.b);
+#if TARGET_PC
+        fe10_calm_step(&W.a);
+#else
         fn_800081D4(&W.a);
+#endif
         fn_80007C58(&W.a);
     }
 }

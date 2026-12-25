@@ -80,7 +80,7 @@ string set_victory(Chapter& c, const string& kind, Tile tile) {
 int moment_of(const Chapter& c, const string& trigger) { return find_id(c.moments, trigger); }
 
 string moment_name(const Moment& m) {
-    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : m.kind == "death" ? "Last words" : "Battle";
+    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : m.kind == "death" ? "Last words" : m.kind == "arrival" ? "Arrival" : "Battle";
 }
 
 void add_moment(Chapter& c, int line) {
@@ -113,7 +113,8 @@ string add_walk(Chapter& c, int line, Tile tile) {
     const auto* moment = at < 0 ? nullptr : &c.moments[size_t(at)];
     for (auto& u : c.units) {
         if (!singular(c, u) || std::any_of(event.walks.begin(), event.walks.end(), [&](auto& w) { return w.unit == u.id; })) continue;
-        if (u.turn && (event.trigger == "start" || (moment && moment->kind == "turn" && moment->turn < u.turn))) continue; // not there yet
+        const int first = c.bringer(u.id) >= 0 ? 2 : u.turn; // a visit can be made in turn 1
+        if (c.late(u) && (event.trigger == "start" || (moment && moment->kind == "turn" && moment->turn < first))) continue; // not there yet
         if (moment && (moment->kind == "battle" || moment->kind == "death") && (u.id == moment->unit || u.id == moment->with)) continue;
         std::optional<Tile> to;
         auto far = [&](Tile t) { return std::abs(t.x - u.position.x) + std::abs(t.y - u.position.y); };
@@ -149,6 +150,9 @@ string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
         next.unit = first([](auto& u) { return u.side == "player"; });
         next.with = first([&](auto& u) { return u.id != next.unit; });
         if (next.unit.empty() || next.with.empty()) return "A talk needs a player unit and another one, each with a character of its own.";
+    } else if (kind == "arrival") {
+        for (auto& u : c.units) if (next.unit.empty() && !u.character.empty() && c.late(u)) next.unit = u.id;
+        if (next.unit.empty()) return "An arrival needs a unit that comes at a later turn or with a visit.";
     } else if (kind == "death") {
         next.unit = first([](auto& u) { return u.side == "enemy"; });
         if (next.unit.empty()) next.unit = first([](auto&) { return true; });
@@ -293,9 +297,11 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     auto& u = c.units[size_t(unit)];
     u.side = side;
     if (p.format != 2) return {};
+    auto stays = [&] { for (auto& place : c.places) if (place.unit == u.id) place.unit.clear(); }; // a visit brings only who joins
     auto enlisted = [&](const string& who) { return std::find(p.army.begin(), p.army.end(), who) != p.army.end(); };
     if (side != "player") {
         u.deploy.clear();
+        stays();
         for (auto& who : p.characters)
             if (u.character.empty() && !enlisted(who.id)) u.character = who.id;
         if (u.character.empty()) return "Add a character outside the army first.";
@@ -306,6 +312,7 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     u.ai.clear();
     u.to.reset();
     if (deploy == "free") {
+        stays();
         u.character.clear();
         u.items.clear();
         return {};
@@ -319,7 +326,7 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     if (u.character.empty()) return "Everyone in the army already stands in this chapter.";
     if (!enlisted(u.character)) p.army.push_back(u.character);
     if (deploy.empty()) u.deploy = joined_before(p, chapter, u.character) ? "forced" : "join";
-    if (u.deploy == "forced") u.items.clear();
+    if (u.deploy == "forced") u.items.clear(), stays();
     return {};
 }
 

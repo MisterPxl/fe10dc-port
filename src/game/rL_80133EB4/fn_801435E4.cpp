@@ -1,5 +1,8 @@
 /* Mostly process callbacks for map screens: phase banner, fades, weather, screen capture. */
 #include "game/rL_80133EB4/map3d.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 
@@ -110,12 +113,20 @@ struct PB { u8 pad0[0x30]; u32 t; f32 x34; u8 pad38[4]; void* x3c; };
 
 void fn_80143660(PB* p) {
     MapModel* mm;
+#if TARGET_PC
+    if (fe10_calm_tick())   /* ripples */
+#endif
     fn_80143908(p);
     if (p->x3c) fn_80010788(0, 0x42, fn_80140E68, 0);
     mm = fn_8013B9A8();
     if (mm) {
+#if TARGET_PC
+        p->x34 += 0.01f * fe10_calm_tick();   /* scrolling water */
+        p->t += ((u8*)mm)[0x65] * fe10_calm_tick();
+#else
         p->x34 += 0.01f;
         p->t += ((u8*)mm)[0x65];
+#endif
     }
 }
 

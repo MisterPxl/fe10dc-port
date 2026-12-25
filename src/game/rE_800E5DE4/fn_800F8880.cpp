@@ -1,4 +1,7 @@
 #include "game/rE_800E5DE4/mapunit.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration at normal tempo in turbo */
+#endif
 #pragma auto_inline off
 #if TARGET_PC
 typedef struct UBits {
@@ -101,7 +104,11 @@ void fn_800F8880(MU2* m) {
         if (n > 0) {
             list[n++] = 0;
             fn_8017FA1C();
+#if TARGET_PC
+            s16 icon = list[((u32)fe10_calm_frames() >> 6) % n];
+#else
             s16 icon = list[(fn_8017FA1C() >> 6) % n];
+#endif
             if (icon) {
                 u8 a = m->unk33 * lbl_804CB741 / 255;
                 if (a) {
@@ -115,7 +122,11 @@ void fn_800F8880(MU2* m) {
             }
         }
         if ((u32)m->flags2 & 0x800) {
+#if TARGET_PC
+            if ((fe10_calm_frames() & 0x1F) < 0x14) {
+#else
             if ((fn_8017FA1C() & 0x1F) < 0x14) {
+#endif
                 fn_8007E154();
                 fn_8007E4E4(p.x, p.y, 980.0f, 1.0f);
                 fn_8007E164();

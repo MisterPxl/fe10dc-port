@@ -28,6 +28,7 @@
    a suspend having been resumed) sets it to 0; resuming a suspend (rT fn_80044588 calls
    fe10_rewind_map_start) keeps it, so loading a battle save does not give the uses back. */
 #include "fe10/rewind.h"
+#include "fe10/checkpoints.h"
 #include "fe10/mods.h"
 
 #include <cmath>
@@ -420,7 +421,11 @@ std::string unitName(const UInfo& u) {
             const char* t = fn_800D0864((const char*)(fe10_win + mpid));
             if (t && *t) {
                 std::string g;
-                for (const char* c = t; *c && g.size() < 40; c++) g += (unsigned char)*c >= 0x20 && (unsigned char)*c < 0x7F ? *c : '?';
+                for (const unsigned char* c = (const unsigned char*)t; *c >= 0x20 && g.size() < 40; c++) {
+                    if (*c < 0x7F) g += (char)*c;   /* the game's text is Windows-1252, ours is UTF-8 */
+                    else if (*c >= 0xA0) g += (char)(0xC0 | *c >> 6), g += (char)(0x80 | (*c & 0x3F));
+                    else g += '?';
+                }
                 if (!g.empty()) r = g;
             }
         }
@@ -492,6 +497,30 @@ void putExtra(void* ctx, const void* data, unsigned long size) {
     v->insert(v->end(), static_cast<const uint8_t*>(data), static_cast<const uint8_t*>(data) + size);
 }
 
+/* ---- the newest action (checkpoints.cpp names its files after it), kept with rewind off too ---- */
+std::vector<UInfo> gActUnits;
+uint64_t gActCore;
+int gActTurn;
+std::string gAct;   /* "Edward attacked Bandit"; "start" = nothing done in this turn yet; "" = not known */
+void noteAction() {
+    uint64_t core = signature(true);
+    if (!gActUnits.empty() && core == gActCore) return;
+    std::vector<UInfo> now;
+    captureUnits(now);
+    if (gActUnits.empty()) {   /* the map has just begun, or a battle save of any moment was resumed: "" */
+        gAct = "start";
+        for (const UInfo& u : now)
+            if (u.person && u.side == 0 && u.acted) gAct.clear();
+    } else {
+        gAct = gActTurn != turnNow() ? "start" : describe(gActUnits, now);
+    }
+    gActUnits.swap(now);
+    gActCore = core;
+    gActTurn = turnNow();
+}
+
+const char kResumed[] = "Battle resumed";   /* first step of a map entered in the middle of a turn, last action not known */
+
 void takeSnapshot(uint64_t sig, uint64_t core) {
     Snap s;
     s.data.assign(kStreamSize, 0xFF);
@@ -533,7 +562,10 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
         return;
     }
     s.action = (!gRing.empty() && gRing.back().turn == s.turn) ? gRing.back().action + 1 : 0;
-    if (gRing.empty()) s.what = s.turn <= 1 ? "Chapter start" : "Start of the turn";
+    if (gRing.empty() && gAct != "start") {   /* a loaded checkpoint or battle save (noteAction ran just before) */
+        s.action = 1;
+        s.what = gAct.empty() ? kResumed : gAct;
+    } else if (gRing.empty()) s.what = s.turn <= 1 ? "Chapter start" : "Start of the turn";
     else if (gRing.back().turn != s.turn) s.what = "Turn ended, enemy phase";
     else s.what = describe(gRing.back().units, s.units);
     char b[160];
@@ -568,7 +600,7 @@ int fe10_rewind_limit(void) {
     int n = fe10_setting_int("rewind.per_chapter", 3);
     return n < 0 ? 0 : n;
 }
-int fe10_rewind_same_rng(void) { return strcmp(fe10_setting("rewind.rng", "new"), "same") == 0; }
+int fe10_rewind_same_rng(void) { return strcmp(fe10_setting("rewind.rng", "same"), "new") != 0; }   /* default keep (2026-12-20) */
 
 void fe10_rewind_map_start(int resume) {
     gResumed = true;
@@ -580,6 +612,8 @@ void mapStart(bool resume) {
     gRing.clear();
     gStable = 0;
     gRestored = false;
+    gActUnits.clear();
+    gAct.clear();
     if (getenv("FE10_TRACE_REWIND"))
         fprintf(stderr, "fe10-rewind: map start (%s), playthrough %016llx chapter %d\n", resume ? "resumed" : "fresh",
                 (unsigned long long)chapterKey().first, chapterKey().second);
@@ -634,7 +668,7 @@ void fe10_rewind_frame(void) {
         }
         return;
     }
-    if (!gReady || !fe10_rewind_enabled()) {
+    if (!gReady || (!fe10_rewind_enabled() && !fe10_checkpoints_enabled())) {
         gStable = 0;
         return;
     }
@@ -656,6 +690,8 @@ void fe10_rewind_frame(void) {
         return;
     }
     if (++gStable < kStableFrames) return;
+    if (gStable == kStableFrames) noteAction();
+    if (!fe10_rewind_enabled()) return;
     if (gRestored && !gRing.empty()) {
         gRing.back().sig = sig;
         gRing.back().core = signature(true);
@@ -664,6 +700,18 @@ void fe10_rewind_frame(void) {
     if (gRing.empty() || gRing.back().sig != sig) takeSnapshot(sig, signature(true));
 }
 
+const char* fe10_last_action(void) {
+    if (fe10_map_free_cursor()) noteAction();
+    return gAct.c_str();
+}
+/* the units have just been replaced: what happened before them is WHAT */
+void fe10_last_action_set(const char* what) {
+    captureUnits(gActUnits);
+    gActCore = signature(true);
+    gActTurn = turnNow();
+    gAct = what;
+}
+int fe10_map_free_cursor(void) { return gMap && gReady && !gGameOver; }
 int fe10_rewind_ready(void) { return gReady && gStable >= kStableFrames && !gRestored && !gRing.empty() && gRing.back().sig == gLastSig; }
 int fe10_rewind_count(void) { return (int)gRing.size(); }
 const char* fe10_rewind_what(int i) { return i >= 0 && i < (int)gRing.size() ? gRing[i].what.c_str() : gEmpty.c_str(); }
@@ -720,6 +768,7 @@ int restoreTo(int i, bool force) {
     gLastSig = 0;
     gStable = 0;
     gRestored = true;
+    fe10_last_action_set(!s.action ? "start" : s.what == kResumed ? "" : s.what.c_str());
     {
         std::lock_guard lk{gUsesMu};
         loadUses();

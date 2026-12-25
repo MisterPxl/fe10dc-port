@@ -10,7 +10,11 @@ extern void* lbl_8038C294[];
 
 struct SprV { virtual void v08(); virtual void v0C(); };
 struct Spr {
+#if TARGET_PC
+    FE10_P32(void) vt;   /* Wii layout: fn_801DD7D4 works on it */
+#else
     void* vt;
+#endif
     int x4;
     int kind;
     u8 xc;
@@ -37,7 +41,11 @@ struct Spr {
         b = 0x80;
         a = 0xff;
         x24 = 0.0f;
+#if TARGET_PC
+        fe10_vcall<void>(this, 0, 0x0C);
+#else
         ((SprV*)this)->v0C();
+#endif
     }
     void setPos(s16 px, s16 py, s16 pz) { x = px; y = py; z = pz; }
 #if TARGET_PC
@@ -49,6 +57,7 @@ struct Spr {
 };
 
 #if TARGET_PC
+static_assert(sizeof(Spr) == 0x28, "Wii layout");
 struct AdjProc {
     u8 pad[0x30];
     FE10_P32(void) img;      /* 0x30 */

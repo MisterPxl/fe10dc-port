@@ -218,7 +218,11 @@ static inline void Txt(int px, int r5, const void* s, f32 x, f32 y) { fn_801B5EB
 extern "C" {
 
 
+#if TARGET_PC
+void fn_801BB530(void* self, Row* e, int r5, int /* column, as the vtable call passes it */, f32 x, f32 y) {
+#else
 void fn_801BB530(void* self, Row* e, int r5, f32 x, f32 y) {
+#endif
     Slot* out[6];
     U* o;
     int k;

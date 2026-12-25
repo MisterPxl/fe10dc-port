@@ -29,6 +29,8 @@
 
 #if defined(__APPLE__)
 #include <CommonCrypto/CommonCryptor.h>
+#elif defined(__linux__)
+#include <dlfcn.h>
 #endif
 
 extern "C" const char* fe10_nand_data_dir(void);
@@ -199,7 +201,7 @@ bool readLocal(std::vector<uint8_t>& dat) {
     return readFile(localDir() / kDatName, dat) && checkDat(dat).empty();
 }
 
-#if defined(__APPLE__) || defined(_WIN32)
+#if defined(__APPLE__) || defined(_WIN32) || defined(__linux__)
 /* Wii SD export (data.bin), same layout as tools/formats/wiisave.py / Dolphin WiiSave.cpp.
    The SD key and IV belong to Nintendo and are NOT part of this project: the player supplies them
    (FE10_WII_SD_KEY / FE10_WII_SD_IV, or settings.ini [saves] wii_sd_key / wii_sd_iv, 32 hex
@@ -266,6 +268,36 @@ bool aesDec(const uint8_t* key, const uint8_t* in, size_t n, const uint8_t* iv, 
     pDestroy(hKey);
     pClose(alg, 0);
     return st >= 0 && moved == n;
+#elif defined(__linux__)
+    /* OpenSSL's libcrypto, loaded at run time (no build dependency; present on every desktop) */
+    static void* lib = [] {
+        for (const char* n : {"libcrypto.so.3", "libcrypto.so.1.1", "libcrypto.so"})
+            if (void* h = dlopen(n, RTLD_NOW | RTLD_LOCAL)) return h;
+        return (void*)nullptr;
+    }();
+    if (!lib) return false;
+    using NewFn = void* (*)();
+    using FreeFn = void (*)(void*);
+    using CipherFn = const void* (*)();
+    using InitFn = int (*)(void*, const void*, void*, const unsigned char*, const unsigned char*);
+    using PadFn = int (*)(void*, int);
+    using UpdFn = int (*)(void*, unsigned char*, int*, const unsigned char*, int);
+    using FinFn = int (*)(void*, unsigned char*, int*);
+    auto cNew = (NewFn)dlsym(lib, "EVP_CIPHER_CTX_new");
+    auto cFree = (FreeFn)dlsym(lib, "EVP_CIPHER_CTX_free");
+    auto cAes = (CipherFn)dlsym(lib, "EVP_aes_128_cbc");
+    auto cInit = (InitFn)dlsym(lib, "EVP_DecryptInit_ex");
+    auto cPad = (PadFn)dlsym(lib, "EVP_CIPHER_CTX_set_padding");
+    auto cUpd = (UpdFn)dlsym(lib, "EVP_DecryptUpdate");
+    auto cFin = (FinFn)dlsym(lib, "EVP_DecryptFinal_ex");
+    if (!cNew || !cFree || !cAes || !cInit || !cPad || !cUpd || !cFin) return false;
+    void* c = cNew();
+    if (!c) return false;
+    int l1 = 0, l2 = 0;
+    bool ok = cInit(c, cAes(), nullptr, key, iv) == 1 && cPad(c, 0) == 1 &&
+              cUpd(c, out.data(), &l1, in, (int)n) == 1 && cFin(c, out.data() + l1, &l2) == 1 && (size_t)(l1 + l2) == n;
+    cFree(c);
+    return ok;
 #endif
 }
 std::string readDataBin(const std::vector<uint8_t>& d, Source& s) {
@@ -381,7 +413,7 @@ Source readSource(fs::path path) {
         if (readFile(path.parent_path() / kBannerName, b) && b.size() == kBanner && memcmp(b.data(), "WIBN", 4) == 0) s.banner = b;
         return s;
     }
-#if defined(__APPLE__) || defined(_WIN32)
+#if defined(__APPLE__) || defined(_WIN32) || defined(__linux__)
     if (d.size() >= 0xF140) {
         s.what = "Wii save export";
         s.err = readDataBin(d, s);
@@ -709,6 +741,17 @@ fs::path dolphinDat() {
     }
     const char* u = getenv("USERPROFILE");
     return std::string(u ? u : "") + "\\Documents\\Dolphin Emulator\\Wii\\title\\00010000\\52464545\\data\\" + kDatName;
+#elif defined(__linux__)
+    const char* h = getenv("HOME");
+    const char* x = getenv("XDG_DATA_HOME");
+    const std::string home = h ? h : "";
+    const std::string base = x && *x == '/' ? std::string(x) : home + "/.local/share";
+    const std::string tail = "/Wii/title/00010000/52464545/data/" + std::string(kDatName);
+    for (const std::string& c : {base + "/dolphin-emu" + tail,
+                                 home + "/.var/app/org.DolphinEmu.dolphin-emu/data/dolphin-emu" + tail,
+                                 home + "/.dolphin-emu" + tail})
+        if (isFile(c)) return c;
+    return base + "/dolphin-emu" + tail;
 #else
     const char* h = getenv("HOME");
     return std::string(h ? h : "") + "/Library/Application Support/Dolphin/Wii/title/00010000/52464545/data/" + kDatName;

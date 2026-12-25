@@ -1,5 +1,8 @@
 /* fn_8014DC50: particle emitter process step (moves along a Lissajous path, spawns and draws particles). */
 #include "game/rM_8014C9F8/types.h"
+#if TARGET_PC
+#include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
+#endif
 struct Part {
     f32 x, y;
     u8 ang, spd, pad, b;
@@ -149,6 +152,12 @@ void fn_8014DC50(Emit* p) {
     f32 s;
     int j;
 /*E*/
+#if TARGET_PC
+    if (fe10_calm_tick() == 0) {   /* nothing moves in this frame */
+        for (j = 0; j < 0x400; j++) Draw(&p->parts[j]);
+        return;
+    }
+#endif
     p->px = p->x;
     p->py = p->y;
     {

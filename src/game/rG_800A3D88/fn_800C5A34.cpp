@@ -94,6 +94,9 @@ int h;
         fn_80080410(0.0f, 0.0f, tw, th);
     }
     fn_800804D4(g, g, g, a);
+#if TARGET_PC
+    fe10_prim_over_hole();
+#endif
     fn_80080308();
 }
 }

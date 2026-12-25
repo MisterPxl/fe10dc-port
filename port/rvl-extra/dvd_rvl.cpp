@@ -1,4 +1,5 @@
-/* dvd_rvl.cpp: RVL DVD file API over the extracted disc folder (P3, docs/port/P3_BOOT.md 6).
+/* dvd_rvl.cpp: RVL DVD file API over the extracted disc folder (P3, docs/port/P3_BOOT.md 6) or
+ * the disc image itself (disc_image.cpp, docs/port/DISC_IMAGE.md).
  *
  * The file system is the disc's own FST (orig/<ver>/sys/fst.bin, next to the files
  * folder), so entry numbers, directory order and DVDConvertPathToEntrynum behave as on the
@@ -41,6 +42,7 @@
 #include <mutex>
 #include <vector>
 
+#include "fe10/disc_image.h"
 #include "fe10/host.h"
 #include "fe10/mods.h"
 #include "fe10/mod_catalog.hpp"
@@ -53,6 +55,8 @@
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
+#elif defined(__linux__)
+#include <iconv.h>
 #endif
 
 namespace {
@@ -96,6 +100,20 @@ std::string hostName(const std::string& sjis) {
         CFRelease(cf);
         if (ok) return buf;
     }
+#elif defined(__linux__)
+    /* glibc iconv; CP932 is the Windows/Nintendo superset of Shift-JIS */
+    for (const char* enc : {"CP932", "SHIFT_JIS"}) {
+        iconv_t cd = iconv_open("UTF-8", enc);
+        if (cd == (iconv_t)-1) continue;
+        std::string in = sjis;
+        char out[1024];
+        char* ip = &in[0];
+        char* op = out;
+        size_t il = in.size(), ol = sizeof out - 1;
+        size_t r = iconv(cd, &ip, &il, &op, &ol);
+        iconv_close(cd);
+        if (r != (size_t)-1 && il == 0) return std::string(out, (size_t)(op - out));
+    }
 #elif defined(_WIN32)
     int wlen = MultiByteToWideChar(932 /* Shift-JIS */, 0, sjis.data(), (int)sjis.size(), nullptr, 0);
     if (wlen > 0) {
@@ -127,6 +145,18 @@ FILE* openUtf8Read(const std::string& path) {
 std::string gRoot = "orig/RFEE01/files";
 uint32_t gCurDir;
 bool gInit;
+
+/* len bytes (inside the file) of an entry without in-memory data: mod file (`host`), else disc image or
+   unpacked disc. The bytes read, or -1 when it cannot be opened or read */
+int64_t readFile(uint32_t ent, const std::string& host, void* dst, size_t len, uint32_t off) {
+    if (host.empty() && fe10_disc_active()) return ent < gDiscCount ? fe10_disc_read(ent, dst, len, off) : -1;
+    FILE* f = openUtf8Read(host.empty() ? gRoot + "/" + gFst[ent].path : host);
+    if (!f) return -1;
+    fseek(f, (long)off, SEEK_SET);
+    const size_t got = fread(dst, 1, len, f);
+    fclose(f);
+    return (int64_t)got;
+}
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
@@ -191,6 +221,8 @@ int32_t lookupHost(const std::string& path) {
 
 /* Shift-JIS game name (FST / FE10AnimData strings) -> host UTF-8 form */
 std::string fe10_dvd_host_name(const std::string& sjis) { return hostName(sjis); }
+/* fopen of a UTF-8 host path (Windows: _wfopen; the battle-models mod's motion folders, Fiona's knight1_sp_\uFF46) */
+FILE* fe10_fopen_utf8(const std::string& path) { return openUtf8Read(path); }
 
 /* The game calls the DVD API from its main thread and from the file loader thread, and the
    battle-models mod replaces entries from whichever thread opens a folder first: the open-file
@@ -203,13 +235,10 @@ void fe10_battle_models_apply();   /* battlemodels.cpp */
 void fe10_battle_models_touch(const std::string& path);
 
 namespace {
-bool readFile(const std::string& path, uint32_t length, std::vector<uint8_t>& out) {
-    FILE* f = openUtf8Read(path);
-    if (!f) return false;
+/* all the bytes of a file without in-memory data; `original`: the disc's own file, not the mod's */
+bool readAll(uint32_t ent, bool original, uint32_t length, std::vector<uint8_t>& out) {
     out.resize(length);
-    size_t got = length ? fread(out.data(), 1, out.size(), f) : 0;
-    fclose(f);
-    return got == out.size();
+    return readFile(ent, original ? std::string() : gFst[ent].host, out.data(), length, 0) == (int64_t)length;
 }
 
 /* a new file: created, or given new data. The caller does not hold gDvdMu. */
@@ -249,7 +278,7 @@ bool fe10_dvd_read_disc(const std::string& path, std::vector<uint8_t>& out) {
     fe10::vfs::Source source;
     if (!fe10::vfs::resolve(path, source)) return false;
     if (source.memory) { out = *source.memory; return true; }
-    return readFile(source.host, source.length, out);
+    return readAll((uint32_t)lookupHost(path), false, source.length, out);
 }
 std::vector<std::string> fe10_dvd_list(const std::string& dir) {
     std::vector<std::string> r;
@@ -297,7 +326,7 @@ bool read(const std::string& path, std::vector<uint8_t>& out) { return fe10_dvd_
 bool read_original(const std::string& path, std::vector<uint8_t>& out) {
     int32_t e = lookupHost(path);
     if (e < 0 || (uint32_t)e >= gDiscCount || gFst[(uint32_t)e].dir) return false;
-    return readFile(gRoot + "/" + gFst[(uint32_t)e].path, gFst[(uint32_t)e].discLength, out);
+    return readAll((uint32_t)e, true, gFst[(uint32_t)e].discLength, out);
 }
 bool add_buffer(const std::string& path, std::vector<uint8_t>&& bytes) {
     int32_t e = lookupHost(path);
@@ -379,17 +408,22 @@ void vfsSelfTest(const char* paths) {
 void loadFst() {
     if (gInit) return;
     gInit = true;
+    const bool image = fe10_disc_active();
     std::string sys = gRoot + "/../sys/";
-    FILE* f = fopen((sys + "fst.bin").c_str(), "rb");
-    if (!f) {
-        fprintf(stderr, "fe10: DVD: cannot open %sfst.bin\n", sys.c_str());
-        exit(2);
-    }
     std::vector<uint8_t> d;
-    uint8_t buf[65536];
-    size_t n;
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0) d.insert(d.end(), buf, buf + n);
-    fclose(f);
+    if (image) {
+        d = fe10_disc_fst();
+    } else {
+        FILE* f = fopen((sys + "fst.bin").c_str(), "rb");
+        if (!f) {
+            fprintf(stderr, "fe10: DVD: cannot open %sfst.bin\n", sys.c_str());
+            exit(2);
+        }
+        uint8_t buf[65536];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, f)) > 0) d.insert(d.end(), buf, buf + n);
+        fclose(f);
+    }
     uint32_t count = be32(&d[8]);
     const char* strs = (const char*)&d[count * 12];
     gFst.reserve(count + kNewFiles);   /* room for new files: no reallocation under readers */
@@ -420,11 +454,13 @@ void loadFst() {
 #endif
     fe10_battle_models_apply();
     /* disc ID at 0x80000000 (OSBootInfo.diskID) */
-    if ((f = fopen((sys + "boot.bin").c_str(), "rb"))) {
+    if (image) {
+        memcpy(FE10_WII(0x80000000), fe10_disc_boot().data(), std::min<size_t>(0x20, fe10_disc_boot().size()));
+    } else if (FILE* f = fopen((sys + "boot.bin").c_str(), "rb")) {
         if (fread(FE10_WII(0x80000000), 1, 0x20, f) != 0x20) fprintf(stderr, "fe10: DVD: short boot.bin\n");
         fclose(f);
     }
-    fprintf(stderr, "fe10: DVD: %u FST entries from %sfst.bin\n", count, sys.c_str());
+    fprintf(stderr, "fe10: DVD: %u FST entries from %s\n", count, image ? fe10_disc_path().c_str() : (sys + "fst.bin").c_str());
     if (const char* paths = getenv("FE10_VFS_SELFTEST")) vfsSelfTest(paths);
     /* script mods start here: their buffers are in place before the game reads a file */
     fe10_scripts_init();
@@ -446,7 +482,8 @@ int32_t lookupNew(uint32_t dir, const char* rest, bool hostForm) {
 
 int32_t lookupPath(const char* path, bool hostForm) {
     loadFst();
-    if (strstr(path, "~/")) {   /* virtual battle-model folder (battlemodels.cpp) */
+    const char* tl = strchr(path, '~');
+    if (tl && strchr(tl, '/')) {   /* virtual battle-model folder "<dir>~/" or "<dir>~<zu>/" (battlemodels.cpp) */
         std::string p = path[0] == '/' ? path + 1 : path;
         fe10_battle_models_touch(p);
         return lookupNew(0, p.c_str(), true);
@@ -510,17 +547,13 @@ int32_t readEntry(uint32_t ent, void* dst, int32_t len, int32_t off) {
         memcpy(dst, mem->data() + off, (size_t)len);
         return want;
     }
-    std::string path = x.host.empty() ? gRoot + "/" + x.path : x.host;
-    FILE* f = openUtf8Read(path);
-    if (!f) {
-        fprintf(stderr, "fe10: DVD: cannot open %s\n", path.c_str());
+    int64_t got = readFile(ent, x.host, dst, (size_t)len, (uint32_t)off);
+    if (got < 0) {
+        fprintf(stderr, "fe10: DVD: cannot open %s\n", (x.host.empty() ? gRoot + "/" + x.path : x.host).c_str());
         return -1;
     }
-    fseek(f, off, SEEK_SET);
-    size_t got = fread(dst, 1, (size_t)len, f);
-    fclose(f);
-    if (got != (size_t)len) fprintf(stderr, "fe10: DVD: short read %s +%#x %#x -> %p\n", x.path.c_str(), off, len, dst);
-    if (got == (size_t)len) got = (size_t)want;
+    if (got != len) fprintf(stderr, "fe10: DVD: short read %s +%#x %#x -> %p\n", x.path.c_str(), off, len, dst);
+    if (got == len) got = want;
     if (getenv("FE10_TRACE_DVD"))
         fprintf(stderr, "fe10: DVD read %s +%#x %#x -> %p\n", x.path.c_str(), off, len, dst);
     return (int32_t)got;
@@ -542,6 +575,7 @@ void complete(void* p) {
 extern "C" {
 
 void fe10_dvd_set_root(const char* files) { gRoot = files; }
+const char* fe10_dvd_root(void) { return gRoot.c_str(); }   /* the disc files/ folder, or the disc image (modtools.cpp, modbuild.cpp) */
 
 void DVDInit(void) { loadFst(); }
 void DVDSetAutoFatalMessaging(int on) { (void)on; }

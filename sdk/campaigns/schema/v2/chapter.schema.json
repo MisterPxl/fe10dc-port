@@ -76,7 +76,7 @@
       }
     },
     "places": {
-      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP.",
+      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text, gets the item and brings the unit, a player unit that joins. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP.",
       "type": "array",
       "items": {
         "oneOf": [
@@ -90,7 +90,8 @@
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "speaker": {"$ref": "../common.schema.json#/definitions/id"},
               "text": {"$ref": "../common.schema.json#/definitions/text"},
-              "item": {"$ref": "../common.schema.json#/definitions/id"}
+              "item": {"$ref": "../common.schema.json#/definitions/id"},
+              "unit": {"$ref": "../common.schema.json#/definitions/id"}
             }
           },
           {
@@ -479,6 +480,16 @@
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "death"},
               "unit": {"description": "A unit of any side. The lines play as it falls.", "$ref": "../common.schema.json#/definitions/id"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "on", "unit"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "on": {"const": "arrival"},
+              "unit": {"description": "A unit that comes at a turn or with a visit. The lines play once it stands on the map.", "$ref": "../common.schema.json#/definitions/id"}
             }
           }
         ]

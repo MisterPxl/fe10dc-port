@@ -136,7 +136,11 @@ extern void fn_80080308(void);
 
 void fn_8002468C(VP0* self, WinA* a, WinB* b);
 
+#if TARGET_PC   /* a trivial copy: the callee takes the colour in the register */
+struct C4 { u8 r, g, b, a; };
+#else
 struct C4 { u8 r, g, b, a; C4(const C4& o) : r(o.r), g(o.g), b(o.b), a(o.a) {} };
+#endif
 extern const C4& fn_800CD204(int);
 extern void fn_80080508(C4);
 

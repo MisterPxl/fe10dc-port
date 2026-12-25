@@ -54,7 +54,11 @@ u8 fn_80165240(Unit* u, s8 a) {
         return 0;
     }
     k = fn_80158C98();
+#if TARGET_PC
+    if (fn_8011B77C((u8*)u + 0x12C, lbl_804CA514) && !(fe10_ld32(k + 0x14) & 0x400)) {
+#else
     if (fn_8011B77C((u8*)u + 0x12C, lbl_804CA514) && !(*(u32*)(k + 0x14) & 0x400)) {
+#endif
         if (!fn_801719A4(u, 0x100, &x, &y)) {
             return 0;
         }

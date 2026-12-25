@@ -1419,9 +1419,18 @@ static inline void callColor(void* q, int a, int b, int c, GXColor col, f32 v)
 
 
 
+/* argument that is a name (string): 32-bit value in the script, pointer in the callee */
+#if TARGET_PC
+#define WIN_NAME p32arg
+#define WIN_PROTO FE10_PROTO
+#else
+#define WIN_NAME int
+#define WIN_PROTO
+#endif
+
 /* GMap commands on the map named by lbl_803E5028 (GMapSetCurrentGID), skipped while fast-forwarding. */
-#define WIN_F_CALL1(name, func)               \
-void func(void* q, int v);                    \
+#define WIN_F_CALL1(name, func, T)            \
+WIN_PROTO void func(void* q, T v);           \
 int name(int v)                               \
 {                                             \
     void* q;                                  \
@@ -1471,8 +1480,8 @@ int name(int v)                               \
     return 0;                                 \
 }
 
-#define WIN_CALL1(name, func)                 \
-void func(void* q, int v);                    \
+#define WIN_CALL1(name, func, T)              \
+WIN_PROTO void func(void* q, T v);           \
 int name(int v)                               \
 {                                             \
     void* q;                                  \
@@ -1487,7 +1496,7 @@ int name(int v)                               \
     return 1;                                 \
 }
 
-WIN_F_CALL1(fn_8009563C, fn_80183B10)
+WIN_F_CALL1(fn_8009563C, fn_80183B10, int)
 WIN_F_CALL0(fn_800956E8, fn_80183B30)
 WIN_TEST1(fn_80095784, fn_80183BA8)
 
@@ -1514,7 +1523,7 @@ int fn_8009581C(int a, int b)
     return 1;
 }
 
-WIN_F_CALL1(fn_800958D8, fn_80183C60)
+WIN_F_CALL1(fn_800958D8, fn_80183C60, int)
 WIN_F_CALL0(fn_80095984, fn_80183C80)
 WIN_TEST1(fn_80095A20, fn_80183CF4)
 
@@ -1539,17 +1548,17 @@ int fn_80095AB8(int a, int b, int c, int d, int e)
 }
 #pragma use_lmw_stmw off
 
-WIN_F_CALL1(fn_80095B8C, fn_80183E34)
+WIN_F_CALL1(fn_80095B8C, fn_80183E34, int)
 WIN_F_CALL0(fn_80095C38, fn_80183E54)
 WIN_TEST1(fn_80095CD4, fn_80183EA8)
-WIN_CALL1(fn_80095D6C, fn_8018277C)
-WIN_F_CALL1(fn_80095E04, fn_80182820)
-WIN_F_CALL1(fn_80095EB0, fn_801828B8)
-WIN_F_CALL1(fn_80095F5C, fn_8018295C)
+WIN_CALL1(fn_80095D6C, fn_8018277C, WIN_NAME)
+WIN_F_CALL1(fn_80095E04, fn_80182820, WIN_NAME)
+WIN_F_CALL1(fn_80095EB0, fn_801828B8, WIN_NAME)
+WIN_F_CALL1(fn_80095F5C, fn_8018295C, WIN_NAME)
 
 
 #define WIN_F_CALL_BOOL(name, func)           \
-void func(void* q, int a, BOOL b);            \
+WIN_PROTO void func(void* q, WIN_NAME a, BOOL b); \
 int name(int a, int b)                        \
 {                                             \
     void* q;                                  \
@@ -1616,8 +1625,8 @@ int fn_80096218(void)
 }
 
 
-WIN_F_CALL1(fn_80096308, fn_80183EC8)
-WIN_F_CALL1(fn_800963B4, fn_80183EEC)
+WIN_F_CALL1(fn_80096308, fn_80183EC8, int)
+WIN_F_CALL1(fn_800963B4, fn_80183EEC, int)
 
 void* fn_8010B094(u8 v);
 #if TARGET_PC

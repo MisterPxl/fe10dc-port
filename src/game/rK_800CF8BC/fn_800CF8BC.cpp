@@ -67,6 +67,15 @@ struct Img {
     u16 w;
     u16 h;
 };
+#if TARGET_PC
+struct Cap {   /* file data (caption_data.bin): big-endian */
+    FE10_BES32 id;
+    FE10_BES32 x4;
+    FE10_BES32 x8;
+    FE10_BES32 xC;
+    FE10_BES32 x10;
+};
+#else
 struct Cap {
     int id;
     int x4;
@@ -74,6 +83,7 @@ struct Cap {
     int xC;
     int x10;
 };
+#endif
 #if TARGET_PC
 struct CapProc {
     u8 proc[0x30];
@@ -134,6 +144,19 @@ void fn_800068EC(void*, void*, int);
 void fn_80006A64(void*, Tex*, int);
 u16 fn_80305DF8(Tex*);
 u16 fn_80305E0C(Tex*);
+#if TARGET_PC
+void* fn_80305DEC(Tex*);   /* GXGetTexObjData */
+u32 fn_80305E20(Tex*);     /* GXGetTexObjFmt */
+int fe10_movie_subtitle(void* obj, const void* texels, int w, int h, int fmt);   /* fe10/hdmovie.h */
+u32 fe10_movie_subtitle_tick(int first);                      /* moviesubs.cpp: frame of the phase, from 1 */
+void fe10_movie_subtitle_next(f32 frames, int line_end);
+/* host: the lines follow the pictures of the movie, not the count of game frames */
+#define CAP_TICK(p, first) fe10_movie_subtitle_tick(first)
+#define CAP_NEXT(d, end) fe10_movie_subtitle_next(d, end);
+#else
+#define CAP_TICK(p, first) p->t + 1   /* no extra tokens for MWCC (tools/port/ppcheck.py) */
+#define CAP_NEXT(d, end)
+#endif
 void fn_8007E154();
 void fn_8007E164();
 void fn_8007E4E4(f32, f32, f32, f32);
@@ -577,6 +600,9 @@ void fn_800D0E70(CapProc* p) {
 }
 
 static inline void ImgDraw(Img* i, u8 a) {
+#if TARGET_PC   /* host: subtitles can be switched off, and are sharpened over a replacement movie */
+    if (!fe10_movie_subtitle(&i->t, fn_80305DEC(&i->t), i->w, i->h, (int)fn_80305E20(&i->t))) return;
+#endif
     fn_8007E154();
     fn_8007E4E4(0.0f, 0.0f, 9.0f, 1.0f);
     fn_8007E7DC(0xFF);
@@ -596,7 +622,8 @@ static inline void ImgDraw(Img* i, u8 a) {
 void fn_800D0EE0(CapProc* p) {
     Cap* c = p->cap;
     f32 d = c->x10 / 16.666666f;
-    if (d <= (f32)(p->t = p->t + 1)) {
+    if (d <= (f32)(p->t = CAP_TICK(p, 0))) {
+        CAP_NEXT(d, 1)
         p->t = 0;
         p->cap++;
         if (p->cap->id >= 0) {
@@ -619,7 +646,8 @@ void fn_800D0EE0(CapProc* p) {
 void fn_800D1124(CapProc* p) {
     Cap* c = p->cap;
     f32 d = c->xC / 16.666666f;
-    if (d <= (f32)(p->t = p->t + 1)) {
+    if (d <= (f32)(p->t = CAP_TICK(p, 0))) {
+        CAP_NEXT(d, 0)
         p->t = 0;
         Tex t;
         fn_80006A64(p->o38, &t, p->cap->id);
@@ -643,7 +671,8 @@ void fn_800D1124(CapProc* p) {
 void fn_800D1418(CapProc* p) {
     Cap* c = p->cap;
     f32 d = c->x8 / 16.666666f;
-    if (d <= (f32)(p->t = p->t + 1)) {
+    if (d <= (f32)(p->t = CAP_TICK(p, 0))) {
+        CAP_NEXT(d, 0)
         p->t = 0;
         Tex t;
         fn_80006A64(p->o38, &t, p->cap->id);
@@ -667,10 +696,11 @@ void fn_800D1418(CapProc* p) {
 
 void fn_800D176C(CapProc* p) {
     Cap* c = p->cap;
-    if (c->x4 / 16.666666f <= (f32)(p->t = p->t + 1)) {
+    if (c->x4 / 16.666666f <= (f32)(p->t = CAP_TICK(p, p->o38 == 0 && p->t == 0))) {
         if (p->o38 == 0) {
             fn_800068EC(&p->o38, p->o30, 0x2080);
         }
+        CAP_NEXT(c->x4 / 16.666666f, 0)
         p->t = 0;
         fn_80083B78(p);
     }

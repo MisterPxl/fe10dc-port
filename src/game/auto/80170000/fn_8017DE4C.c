@@ -12,7 +12,11 @@ void fn_8017DE4C(s8 *arg0, f32 farg0, f32 farg1) {
     if (arg0 != NULL) {
         temp_r3 = fn_80007F10(arg0);
         if (temp_r3 != NULL) {
+#if TARGET_PC
+            fn_8017DC24(farg0, farg1, M2C_FIELD(arg0, f32 *, 0x58), M2C_FIELD(temp_r3, s32 *, 0x14), M2C_FIELD(temp_r3, s32 *, 0x18));
+#else
             fn_8017DC24(M2C_FIELD(temp_r3, s32 *, 0x14), M2C_FIELD(temp_r3, s32 *, 0x18), farg0, farg1, M2C_FIELD(arg0, f32 *, 0x58));
+#endif
         }
     }
 }

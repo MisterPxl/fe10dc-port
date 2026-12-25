@@ -1,6 +1,6 @@
 # Crash reports and "Continue" after a memory error (2026-11-22)
 
-Code: `port/rvl-extra/crashreport.cpp`, called from the signal handler `crash()` in
+Code: `port/rvl-extra/crashreport.cpp` (GitHub issue: `crashissue.cpp`), called from the signal handler `crash()` in
 `os_min.cpp` (after `emulateHw`, which still silently handles the known patterns: hardware
 registers, raw / sign-extended Wii addresses, the wide area, NULL+4..0xFFFF). On-screen notice:
 `crashBadge()` in `mods.cpp`.
@@ -10,12 +10,14 @@ registers, raw / sign-extended Wii addresses, the wide area, NULL+4..0xFFFF). On
 **Fatal crash** (abort, trap, illegal instruction, a fault inside a system library, an
 instruction the handler cannot decode, or "Quit" chosen below). The desktop launcher opens
 [Session recovery](#desktop-diagnostics) when the game exits. A standalone macOS game shows an
-alert with the reason and report folder, which **Show Report** reveals in Finder. The game
+alert with the reason and report folder: **Show Report** reveals it in Finder and
+**Report on GitHub** opens a filled-in issue (below). The game
 exits with the same exit code as before (128 + signal).
 
 **Bad pointer in game code** (a load/store through an invalid address: an unmapped Wii address
 in the window, a 32-bit value used as a host pointer, NULL, ...; or a call through a bad
-function pointer): an alert "Radiant Dawn: memory error" with **Continue** / **Quit**.
+function pointer): an alert "Radiant Dawn: memory error" with **Continue** / **Quit** /
+**Quit and Report** (Quit, then the filled-in GitHub issue).
 Continue skips that one instruction: a load gives 0, a store is dropped, the bad call returns 0
 to its caller. The same code site is skipped silently afterwards (counted). A red notice at the
 bottom says so for 10 s (with the report name and "make a Battle Save in a NEW slot"), then a
@@ -23,6 +25,20 @@ small badge "Unstable: N memory errors skipped" stays for the session. Honest li
 is a guess like Dolphin's "ignore invalid access"; the game can misbehave or crash later, and a
 save made afterwards can contain wrong values. More than 64 different sites or 5 million skipped
 accesses (a loop over garbage) end the game with a fatal report.
+
+## Report on GitHub
+
+The button opens GitHub's "new issue" form of this repository in the browser, with title and text
+filled in from `report.txt`: what happened, code site, the build's commit, system, game state, call
+chain and as many of the newest log lines before the crash as fit. The game sends nothing itself; the player adds what
+they were doing and submits it (GitHub account needed).
+
+An issue is public, so every line is cut where a file path begins (`<path removed>`), the user name
+and the computer name are replaced, and registers, `mem1.bin`, the saves and `settings.ini` stay out.
+The address is at most 4,500 characters long (Windows 2,000, its limit for opening addresses), so on
+Windows there are fewer log lines. Windows asks with Yes (report) / No (open the folder) / Cancel.
+
+`fe10_host --fe10-crash-issue <report folder>` prints the address without opening it (tests).
 
 ## Report folder
 
@@ -36,7 +52,8 @@ accesses (a loop over garbage) end the game with a fatal report.
   (copy of the saves) and `settings.ini`.
 
 Interactive runs also write the whole log to `$FE10_USER_DIR/last_run.log` (log tee: stderr
-goes through a pipe to the terminal, a ring buffer and that file; capped at 64 MB).
+goes through a pipe to the terminal, a ring buffer and that file; capped at 64 MB). Windows: the program has no console
+window (linked with `-mwindows`); without redirected output `last_run.log` is where its messages are.
 
 ## Desktop Diagnostics
 
@@ -137,5 +154,5 @@ Until this date an interactive crash left much less than this page says. Fixed, 
 - the log tee did not exist: `last_run.log` and the last 200 log lines of the report. The console of a double-clicked game closes with it;
 - a garbage Wii pointer was described as a "missing window base".
 
-Reports hold local paths (the program, and the disc image in `settings.ini`) and a copy of the saves: look before sharing one.
+The files in the report folder hold local paths (the program, and the disc image in `settings.ini`) and a copy of the saves: look before sharing one ("Report on GitHub" leaves all of that out).
 Not checked: the button that opens the folder.
