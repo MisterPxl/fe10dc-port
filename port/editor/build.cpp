@@ -1139,10 +1139,10 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         name(title + "_1", number, 8);
         name(title + "_2", c.name, 24);
         auto lasting = [](int turns) { return std::to_string(turns) + (turns == 1 ? " turn" : " turns"); };
-        name("MW_" + c.id, !c.boss.empty() ? "Defeat " + called(c.boss) : c.survive ? "Survive for " + lasting(c.survive) :
+        name(win_label(n), !c.boss.empty() ? "Defeat " + called(c.boss) : c.survive ? "Survive for " + lasting(c.survive) :
                            !c.reach ? "Rout enemy" : c.reach->kind == "seize" ? "Seize" :
                            called(c.reach->unit) + (c.reach->kind == "escape" ? " escapes" : " arrives"), 26);
-        auto defeats = defeat_labels(c);
+        auto defeats = defeat_labels(c, n);
         name(defeats[0], called(c.lose_if_lost) + " dies", 26);
         for (size_t i = 0; i < c.also_lost.size(); ++i) name(defeats[i + 1], called(c.also_lost[i]) + " dies", 26);
         if (c.limit) name(defeats.back(), lasting(c.limit) + " complete", 26);

@@ -802,8 +802,8 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         for (uint32_t difficulty = 0; difficulty < 3; ++difficulty) {
             const uint32_t goals = at + 0x24 + difficulty*0x20;
             for (uint32_t f = 0; f < 0x20; f += 4) data.clear(goals + f);
-            data.write(goals, "MW_" + p.chapters[i].id);
-            const auto defeats = defeat_labels(p.chapters[i]);
+            data.write(goals, win_label(i));
+            const auto defeats = defeat_labels(p.chapters[i], i);
             for (size_t n = 0; n < defeats.size(); ++n) data.write(goals + 12 + 4*uint32_t(n), defeats[n]);
         }
         for (auto& u : p.chapters[i].units)

@@ -495,8 +495,10 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     leader = 'PID_' + unit[ch['defeat']['unit']]['character']
     win, loss, name = ch['victory'], ch['defeat'], campaign['chapters'][n]
     others = [unit[u]['character'] for u in loss.get('others', [])]
-    dies = ['ML_' + name] + ['ML%d_%s' % (i + 1, name) for i in range(len(others))]
-    goal = {'win': ['MW_' + name], 'lose': dies + ['MLT_' + name] * ('turns' in loss)}
+    label = 'c%d' % (n + 1)
+    dies = ['ML_' + label] + ['ML%d_%s' % (i + 1, label) for i in range(len(others))]
+    goal = {'win': ['MW_' + label], 'lose': dies + ['MLT_' + label] * ('turns' in loss)}
+    check(cid + ': the game keeps the labels of the goals whole', all(len(k) < 12 for k in goal['win'] + goal['lose']))
     called = lambda u: by_id['characters'][unit[u]['character']]['name']
     lasting = lambda t: '%d turn%s' % (t, 's' * (t > 1))
     said = {'rout': lambda: 'Rout enemy', 'seize': lambda: 'Seize', 'boss': lambda: 'Defeat ' + called(win['unit']),
