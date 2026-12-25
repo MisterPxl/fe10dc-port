@@ -215,6 +215,27 @@ void fn_80194D58(void* proc) {
     u32 trig = lbl_804CB5B8->getHeld();
     u32 rep = lbl_804CB5B8->getRepeat();
     SysInfo* sys = fn_8024BC94();
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): three boxes 110 x 28, 0x73 apart */
+    {
+        extern int fe10_mouse_point(float* x, float* y, const float* m60);
+        extern void fe10_mouse_confirm(void);
+        float mx, my;
+        int mr = fe10_mouse_point(&mx, &my, 0);
+        if (mr) {
+            HelpBar::FMCursor* mc = CUR;
+            float dx = mx - (mc->x6 + 0x55 - 0x39), dy = my - (mc->x8 + 0x5C - 18);
+            if (dx >= 0 && dx < 3 * 0x73 && dy >= 0 && dy < 36) {
+                int n = (int)dx / 0x73;
+                if (n != mc->sel) {
+                    mc->sel = n;
+                    FM_MoveRect(mc, mc->x6 + 0x55 + n * 0x73, mc->x8 + 0x5C, 4, 4);
+                    fn_80253EE4(0.0f, lbl_8036C5E8 + 0x91);
+                }
+                if (mr == 2) fe10_mouse_confirm();
+            }
+        }
+    }
+#endif
     if (trig & 0x400) {
         if (lbl_804CB934->cur.sel == 2 && HARD_LOCKED(sys)) {
             fn_80253EE4(0.0f, lbl_8036C5E8 + 0x63);
