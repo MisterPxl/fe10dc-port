@@ -5,9 +5,13 @@ A PowerPC register holds both the same way, so the original code does not care. 
 does not: `sin` declared `f64 (f32)` reads the float's bits as a double and returns 0.
 
 Reads the declarations that `tools/port/sigcheck.py` caches: run it first. Cached results of older
-versions of a file are skipped when the line no longer names the function. Drafts (wip/) and
-declarations without any call or definition in the file are only counted.
+versions of a file are skipped when the line no longer names the function. Drafts (wip/) are read
+only when the host build links them: pass its `hostgen/selection.tsv` with --selection. Declarations
+without any call or definition in the file are only counted.
+
+  tools/port/fltwidth.py [--selection build/port-gfx/hostgen/selection.tsv]
 """
+import argparse
 import collections
 import glob
 import json
@@ -29,12 +33,20 @@ def lines(rel):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--selection', help='selection.tsv of a host build: also read the drafts it links')
+    args = ap.parse_args()
+    linked = set()
+    if args.selection:
+        linked = {l.split('\t')[1] for l in open(args.selection, encoding='utf-8') if l.count('\t') >= 2}
+    files = set()
     seen = collections.defaultdict(lambda: collections.defaultdict(set))
     for path in glob.glob(os.path.join(ROOT, 'build/port/sigcheck/pc/*/*.json')):
         for d in json.load(open(path, encoding='utf-8'))['decls']:
             rel = d['file'].replace('\\', '/')
-            if d['kind'] != 'fn' or d['implicit'] or not rel.startswith('src/') or '/wip/' in rel:
+            if d['kind'] != 'fn' or d['implicit'] or not rel.startswith('src/') or ('/wip/' in rel and rel not in linked):
                 continue
+            files.add(rel)
             src = lines(rel)
             if not 0 < d['line'] <= len(src) or d['name'] not in src[d['line'] - 1]:
                 continue
@@ -62,6 +74,8 @@ def main():
         print(name)
         for k, v in kinds.items():
             print('   %s (%s): %d, %s' % (k[0], ', '.join(k[1]), len(v), ', '.join(sorted(f for f, _, _ in v)[:6])))
+    if not files:
+        raise SystemExit('no cached declarations: run tools/port/sigcheck.py first')
     print('%d functions with mixed float widths in use, %d only declared' % (bad, unused))
 
 
