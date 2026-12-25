@@ -222,7 +222,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         // The scene has no fight, so it does not need the numbers of the records.
         if (find_id(out.characters, who.id) < 0) {
             out.characters.push_back(who);
-            if (!play) out.characters.back().own = {}, out.characters.back().portrait.clear();
+            if (!play) out.characters.back() = {{who.id, who.name}, who.class_id, who.hp, who.base};
         }
         if (find_id(out.classes, role.id) < 0) {
             out.classes.push_back(role);

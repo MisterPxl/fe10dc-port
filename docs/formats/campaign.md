@@ -213,7 +213,8 @@ replaces it, never above the highest of the class. A unit placed with a weapon a
 
 `only` uses the letters of the disc's personal weapons: the attribute `eqA` of an item goes with the hidden skill `SID_EQ_A` of a person. The game has nine, `A` to `I`. A project can have up to nine
 such characters, fewer when it copies a person or an item of the disc that already has a letter: that one keeps it. Several weapons of one character share a letter. Anybody may carry the weapon; only its owner can
-attack with it. The rank is still needed. Seen in the running game (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walls/check.sh`). The factor of `effective` was not measured.
+attack with it. The rank is still needed. Seen in the running game (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walls/check.sh`). An effective weapon counts its might and the bonus of the triangle three times, as on the disc; the
+[rules of the GBA games](../port/GBA_RULES.md) make it two.
 
 ```json
 {"id": "runner", "name": "Runner", "move": 6, "base": "JID_BLADE",
@@ -450,17 +451,19 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - `talk`: the player unit `unit` has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
 - `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
   It does not matter who attacks.
-- A talk and a battle need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
+- `death`: as `unit`, of any side, falls: after the fight, on the map, while it is still there. What it leaves comes after the lines. If its loss ends the chapter, the lines come before those of `victory` or `defeat`.
+- A talk, a battle and a death need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
+- The unit of a `death` cannot [walk](#units-that-walk) in its lines.
 - A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
 - A moment only shows lines: it sets no flag, gives no item and changes no side.
-- Each one but those of a turn takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
+- Each one but those of a turn or a death takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
 It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
 Lines with a `side` that follow each other at the same trigger, with the same `if`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
 A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
 
-Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
+Seen in the running game (2026-12-22, `death` on 2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
 
 ### Units that walk
 

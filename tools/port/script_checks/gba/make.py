@@ -29,7 +29,7 @@ def change(name, edit):
 def database(db):
     records = {r['id']: r for t in db.values() for r in t}
     records['runner'].update(skills=[])
-    records['warden'].update(skills=[])
+    records['warden'].update(base='JID_AXARMOR', skills=[])  # an armored class
     # The weapons are heavier than either carries: 7 and 2 too much by strength, 1 and 7 by constitution. 7 is more
     # than the speed of Nell, which stops at 0.
     records['nell'].update(
@@ -37,8 +37,8 @@ def database(db):
         growths={'hp': 40, 'str': 45, 'mag': 0, 'skl': 50, 'spd': 55, 'lck': 35, 'def': 30, 'res': 25}, skills=[])
     records['watch'].update(
         level=8, hp=30, stats={'str': 10, 'mag': 0, 'skl': 4, 'spd': 8, 'lck': 5, 'def': 3, 'res': 0, 'con': 5}, skills=[])
-    records['knife'].update(might=9, hit=50, crit=0, weight=9)
-    records['hatchet'].update(might=2, hit=70, crit=0, weight=12)
+    records['knife'].update(might=4, hit=50, crit=0, weight=9, effective=['armor'])
+    records['hatchet'].update(might=2, hit=70, crit=0, weight=12, effective=['dragon'])  # Nell is none
 
 
 def chapter(ch):

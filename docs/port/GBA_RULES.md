@@ -25,6 +25,7 @@ require("./gba").apply({ bosses = { PID_batta = true } }) -- PID_ and the ID of 
 | Hit | Weapon + 2 × skill + luck | Weapon + 2 × skill + **half of the luck** | `on_forecast` |
 | Avoid | 2 × attack speed + luck | The same, from the new speed | `on_forecast` |
 | Weapon triangle | 1 damage, 10 hit | 1 damage, **15 hit** | `on_triangle` |
+| Effective weapon | 3 × (might + triangle) | **2 ×** (might + triangle) | `on_forecast` |
 | Biorhythm, affinity of the chapter | Yes | None. Supports stay those of the game | `on_biorhythm`, `on_affinity` |
 | EXP | Its own formula | Fight, kill, boss, thief; 1 without damage | `on_exp` |
 | Level-up | One roll for each statistic | All rolled again, twice at most, when none rises. From the random stream of the campaign | `on_levelup_gain` |
@@ -33,15 +34,17 @@ Already the same: a second attack at 4 more speed, a critical hit three times th
 
 Sources of the formulas, read on 2026-12-22: [Serenes Forest](https://serenesforest.net/blazing-sword/miscellaneous/calculations/) and Fire Emblem Wiki
 ([hit](https://fireemblemwiki.org/wiki/Hit_rate), [speed](https://fireemblemwiki.org/wiki/Attack_speed), [triangle](https://fireemblemwiki.org/wiki/Weapon_triangle),
-[EXP](https://fireemblemwiki.org/wiki/Experience), [random numbers and level-ups](https://fireemblemwiki.org/wiki/Random_number_generator),
+[EXP](https://fireemblemwiki.org/wiki/Experience), [effective weapons](https://fireemblemwiki.org/wiki/Bonus_damage), read on 2026-12-25: twice for every weapon outside Japan, [random numbers and level-ups](https://fireemblemwiki.org/wiki/Random_number_generator),
 [terrain](https://fireemblemwiki.org/wiki/Terrain/Game_Boy_Advance_games)). **Nothing was compared with a running copy of the game yet**, only the data of the two chapters with a [Japanese ROM](#compared-with-the-japanese-rom). Neither source says which EXP factor Lyn's modes have: the module takes 1.
 
 ## Evidence
 
-`tools/port/script_checks/gba/check.sh NEW_FOLDER` (8 PASS, about 20 s) plays the same made-up chapter with and without the module: two fights, a kill, a level-up.
+`tools/port/script_checks/gba/check.sh NEW_FOLDER` (10 PASS, about 20 s) plays the same made-up chapter with and without the module: two fights, a kill, a level-up.
 `expected.py` computes every number again from the project, not from the module. With the rules the player strikes twice (speed 5 against 1), without them the enemy does (0 against 6).
 The player's weapon weighs more than strength and speed together: the game stops the speed at 0 before the hook. The first version of the module did not count with that and gave
 slow units with a heavy weapon too much speed. The Prologue below showed it; the check now has such a unit, and the old module fails it.
+The player's weapon is effective against the class of the enemy: might 4, triangle 1 and strength 2 give 17 without the rules and 12 with them. The game's own code says the same (`fn_8002F220`).
+That the triangle is doubled as well is our reading of the formula: the pages below give the factor, not this detail.
 Rolls are forced to hit: a fight without damage and a level-up without a gain were only checked as formulas.
 
 **With F5** (2026-12-22, same platform): `fe10_editor_engine_tests --rules` plays one fight from Campaign Studio with the module and without. The sentry keeps 12 of 30 HP
@@ -65,6 +68,8 @@ The field [`looks`](../formats/campaign.md#database) gives a class the models of
 
 **Closed on 2026-12-23:** an enemy who walks to a tile, with `walk` and `to` ([format](../formats/campaign.md#behaviour)).
 
+**Closed on 2026-12-25:** the last words of a boss, with the moment [`death`](../formats/campaign.md#moments), and the factor of effective weapons, two instead of three.
+
 **Also closed on 2026-12-23:** the costs and the look of a terrain. `costs` opens a closed preset, so a mountain looks like rock and no more like a marsh.
 The costs in the table are those of the Japanese ROM for the classes of the two chapters.
 
@@ -76,10 +81,8 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 | Random values of enemies | Some enemies there differ a little in every game. Here they are fixed, inside the same range | Growths of enemies in Luau, when it matters |
 | Large tent | The disc has no tent of that size as a preset; a low house of 3 × 2 stands there | A model from the asset browser |
 | Faces and map models | Those of the `base` character. Own faces are possible, with eyes and a mouth that move ([pictures](../formats/campaign.md#pictures)), own models are not | Later |
-| Last words of a boss | A `battle` moment comes before the fight; nothing speaks when the unit falls | One more kind of moment |
 | Arrow of the biorhythm | The unit window still shows it, without effect | A switch in the engine, if it disturbs |
 | Enemy choices | The enemy's search uses its own copy of the speed rule and does not see the hooks ([SCRIPTING.md](SCRIPTING.md#fe10battle)). Its priorities differ too | Compare the turns first |
-| Effective weapons | Three times the might here (not measured), twice in the western FE7 | A hook on the factor. Not known yet if the two chapters need it |
 | Magic triangle, reaver weapons, rank S, bonus of the Swordmaster | Left as in Radiant Dawn | Later, when a chapter needs them |
 | Status screen | Whether it shows the new speed and hit was not looked at | Look, then decide |
 | EXP below 1 | The sources disagree on the least EXP of a fight with damage; the module gives 0. It needs an enemy 29 levels lower | Reference copy |
@@ -128,10 +131,11 @@ American bonuses (Fire Emblem Wiki: a throne gives 20 avoid, 2 defense and 5 res
 |---|---|
 | In order | The three chapters in one game with a save after each. The first two were cut to one turn of survival for this. Lyn, Kent and Sain arrive with their items |
 | Scenes | Opening, talk on the map, both battle talks that were tried, the closing scenes: all lines, with their faces and backgrounds |
+| Last words | The bosses of the three chapters speak as they fall, each defeated once with changed numbers (1 HP). The vulnerary of the last one comes after |
 | Goal | Two visits, the first blow on the wall, the boss defeated with changed numbers (1 HP), Seize, the sword in the pack |
 | Enemies | Three turns with their real orders: three bandits come from the first turn, two wait, the boss stays on the throne. They strike and are struck |
 | Files | `verify.py`: 131 lines, all PASS for the three chapters |
-| Not done | A whole game with the real numbers and enemies, a run by hand, the words of a dying boss (the format has no such moment), the original in a running game |
+| Not done | A whole game with the real numbers and enemies, a run by hand, the original in a running game |
 
 ### Compared with the Japanese ROM
 

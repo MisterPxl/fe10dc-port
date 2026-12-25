@@ -64,7 +64,7 @@ string victory_kind(const Chapter&);
 void add_moment(Chapter&, int line);
 void drop_silent_moments(Chapter&);
 int moment_of(const Chapter&, const string& trigger); // or -1
-string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle
+string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle, Last words
 // Changes the kind of a moment and picks what the new one needs. Returns what is missing, or nothing.
 string set_moment(Chapter&, int moment, const string& kind, Tile tile);
 // Whether a talk or a battle can name this unit: nobody else in the chapter has its character.

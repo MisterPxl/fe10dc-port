@@ -783,6 +783,12 @@ static int run() {
     hit("flag/"+q.flags[0]);
     CHECK(q.chapters[0].sets.empty() && tale.problem.empty());
     CHECK(back());
+    pick("Item won",q.items[1].id);
+    CHECK(q.chapters[0].prize == q.items[1].id && tale.problem.empty() && tale.limits.empty());
+    pick("Item won","");
+    CHECK(q.chapters[0].prize.empty() && encode(q) == whole);
+    hit("undo");
+    CHECK(back());
     pick("victory","seize");
     CHECK(q.chapters[0].reach->kind == "seize" && same(q.chapters[0].reach->target,{4,1}) && tale.problem.empty());
     CHECK(back());
@@ -798,6 +804,16 @@ static int run() {
     hit("kept/"+q.chapters[0].units[1].id);
     CHECK(q.chapters[0].also_lost == std::vector<string>{q.chapters[0].units[1].id} && tale.problem.empty());
     CHECK(back());
+    // What an enemy leaves when it falls. It goes with the item itself; a player unit has no such field.
+    hit("tree/chapter/crossing/unit/courier");
+    CHECK(Hands::sees("add item") && !Hands::sees("Item dropped"));
+    hit("tree/chapter/crossing/unit/sentry");
+    pick("Item dropped",q.chapters[0].units[2].items[0]);
+    CHECK(q.chapters[0].units[2].drop == q.chapters[0].units[2].items[0] && tale.problem.empty() && tale.limits.empty());
+    hit("item/0/remove");
+    CHECK(q.chapters[0].units[2].items.empty() && q.chapters[0].units[2].drop.empty() && tale.problem.empty());
+    hit("undo");
+    CHECK(!q.chapters[0].units[2].drop.empty() && back());
     // A line that plays during the chapter, with a portrait. The moment goes with its last line.
     hit("tree/chapter/crossing/dialogue");
     hit("add line");
@@ -812,6 +828,10 @@ static int run() {
     pick("moment","battle");
     pick("Against",said().units[0].id);
     CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with == said().units[0].id && tale.problem.empty());
+    pick("moment","death");
+    CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with.empty() && tale.problem.empty());
+    pick("Who falls",said().units[1].id);
+    CHECK(said().moments[0].unit == said().units[1].id && tale.problem.empty());
     pick("moment","area");
     CHECK(said().moments[0].kind == "area" && tale.problem.empty());
     pick("Trigger","start");
@@ -999,6 +1019,17 @@ static int run() {
     CHECK(q.items[0].own.weapon.size() == 1 && back());
     pick("Rank to use it","E");
     CHECK(q.items[0].own.rank == "E" && tale.problem.empty() && back());
+    pick("Only for",q.characters[0].id);
+    CHECK(q.items[0].only == q.characters[0].id && tale.problem.empty() && tale.limits.empty());
+    hit("effective/horse"); hit("effective/armor");
+    CHECK(q.items[0].effective == (std::vector<string>{"horse","armor"}) && tale.problem.empty() && tale.limits.empty());
+    hit("effective/horse");
+    CHECK(q.items[0].effective == std::vector<string>{"armor"} && tale.problem.empty());
+    pick("Only for","");
+    hit("effective/armor"); // as the copy again
+    CHECK(q.items[0].only.empty() && q.items[0].effective.empty() && encode(q) == whole);
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
 
     hit("tree/database/Terrain"); // the riverbank
     fill("BONUSES/avoid","20");

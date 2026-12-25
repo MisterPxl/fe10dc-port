@@ -451,6 +451,7 @@ struct Catalog {
         if (c.also_lost.empty() && !c.limit) known["defeat"].gone[c.lose_if_lost] = "is lost in the defeat";
         for (auto& m : c.moments) if (m.kind == "battle")
             for (auto& id : {m.unit, m.with}) if (!id.empty()) known[m.id].gone[id] = "is about to fight in " + m.id;
+        for (auto& m : c.moments) if (m.kind == "death") known[m.id].gone[m.unit] = "falls in " + m.id;
         size_t i = 0;
         events.each([&](Field e) {
             const auto& line = c.events[i++];
@@ -640,8 +641,10 @@ struct Catalog {
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
             auto& moment = out.moments.emplace_back();
             moment.id = m["id"].define(known);
-            moment.kind = m["on"].choice({"turn", "area", "talk", "battle"});
-            // The game knows the two units by their characters.
+            moment.kind = m["on"].choice({"turn", "area", "talk", "battle", "death"});
+            // The game knows the units by their characters.
+            Ids named;
+            for (auto& [id, character] : who) named.insert(id);
             auto party = [&](const char* field, const Ids& units, const char* kind) {
                 auto id = m[field].ref(units, kind);
                 if (uses[who[id]] > 1) m[field].fail(who[id] + " is placed twice in this chapter, a " + moment.kind + " needs a character of its own");
@@ -660,10 +663,11 @@ struct Catalog {
             } else if (moment.kind == "talk") {
                 m.object({"id", "on", "unit", "with"});
                 moment.unit = party("unit", players, "player unit");
-                Ids named;
-                for (auto& [id, character] : who) named.insert(id);
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
+            } else if (moment.kind == "death") {
+                m.object({"id", "on", "unit"});
+                moment.unit = party("unit", named, "unit with a character");
             } else {
                 m.object({"id", "on", "unit"}, {"with"});
                 moment.unit = party("unit", enemies, "enemy unit");

@@ -527,7 +527,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
 
     for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     std::vector<size_t> flagged; // the moments with a flag
-    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn") flagged.push_back(i);
+    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn" && c.moments[i].kind != "death") flagged.push_back(i);
     for (size_t i : flagged) s.call("regist", moment_flag(i));
     for (auto& place : c.places) if (place.kind == "wall") s.call("SetFragile", place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, place.hp);
     s.finish("Startup");
@@ -576,6 +576,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         if (m.kind == "turn") {
             speak(m.id);
             s.finish("", Turn, {uint16_t(m.turn), uint16_t(m.turn), 0});
+            continue;
+        }
+        // Before what the loss of this unit brings, so that a boss speaks before the chapter ends. As the disc, which has no flag here.
+        if (m.kind == "death") {
+            s.call("BGMQuietOn", 500);
+            speak(m.id);
+            s.call("BGMQuietOff", 1000);
+            s.finish("", UnitDefeat, {uint16_t(s.text(who(m.unit)))});
             continue;
         }
         // What an enemy says to anybody is not for those it has words of their own for. As the bosses of the disc.

@@ -533,7 +533,7 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 8 | talk | pid_a, pid_b, both ways, flag/cond (Talk command) | C |
 | 9 | battle_talk | pid_a, pid_b (empty = anybody), both ways, flag/cond (boss quotes) | C |
 | 10 | unit_retreat | pid (startup.cmb, player units) | G |
-| 11 | unit_defeat | pid | C/G |
+| 11 | unit_defeat | pid. After the fight, before the unit fades (last words, below) | V |
 | 12 | clear_bonus | one string. Bodies call `Achieve_CLEAR_BONUS` and similar | G |
 | 14 | base_conversation | title, flag/function (`拠点会話_*`) | G |
 | 15 | unit_action | none. Bodies use `MindGetMe()` (tutorial hints) | G |
@@ -590,6 +590,9 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   `壊れる射壁`, `壊れる外射壁` or `壊れる土嚢`, closed to everybody. The menu shows `MMM_FRAGW` ("Break Wall") for a unit whose weapon reaches the tile. At 0 HP the event 58 of the tile runs, as the disc writes it:
   `DoorOpen(EventGetX(), EventGetY()); set(flag)`. Played with a map of our own (`script_checks/walls`, macOS ARM64, Rev 0, 2026-12-25): the damage is the attack power, and the HP left come back with a Battle Save.
   A wall of the disc was not attacked.
+- **Last words [V]:** a `unit_defeat` with `TalkEvent_Die("MS_...")` for an enemy, and `LocalDieTalkWithBgmChange` with `BGM_DEAD1` for a leader, with `gf_complete` after the words of a boss (C0202) and `gf_gameover` before those of a
+  leader (C0104). Several `unit_defeat` for one person all run, in the order of the file. `TalkEvent_Die` is `BGMQuietOn(500)`, `TalkEvent`, `BGMQuietOff(1000)`. Played with an enemy, a boss and a leader of our own
+  (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-25): the unit kneels while it speaks.
 - `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
   `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
 - **Area, talk and battle talk [C]** (`fn_8009F768`, `fn_8009FC94`, `fn_8009FFE4`), all played (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-22):

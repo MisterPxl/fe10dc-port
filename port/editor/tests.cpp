@@ -335,6 +335,26 @@ int check_terrain_bonuses() {
     p.classes[0].looks = {{"lance", "JID_LANCEKNIGHT"}};
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.classes[0].looks == p.classes[0].looks);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.classes[0].looks.empty() && out.classes[0].own.ranks.empty());
+    { // nothing that format 1 does not know stays in the scene, or the game refuses to show it
+        auto q = p;
+        q.items.push_back({{"axe", "Axe"}, 5, {}, "IID_IRONAXE"});
+        q.items[1].icon = "i.png", q.items[1].effective = {"armor"}, q.items[1].only = "foe";
+        auto who = q.characters[0];
+        who.id = "foe", who.portrait = "a.png", who.mouth = {"m.png", {1, 2}}, who.eyes = {"e.png", {3, 4}}, who.own.level = 3;
+        q.characters.push_back(who);
+        auto& c = q.chapters[0];
+        auto foe = c.units[0];
+        foe.id = foe.character = "foe", foe.side = "enemy", foe.deploy.clear(), foe.items = {"axe"}, foe.drop = "axe";
+        foe.position = {c.units[0].position.x ? 0 : 1, c.units[0].position.y};
+        c.units.push_back(foe);
+        c.prize = "axe";
+        c.places.push_back({"wall", {2, 2}, {}, {}, {}, 1, 20});
+        c.moments.push_back({"end", "death"}), c.moments.back().unit = "foe";
+        c.events.push_back({"end", "foe", "No..."});
+        CHECK(rd::stage(q, 0, out, from, false).empty() && out.characters.size() == 2 && validate(out, ".").empty());
+        CHECK(out.characters[1].mouth.picture.empty() && out.characters[1].eyes.picture.empty() && out.characters[1].hp == who.hp);
+        CHECK(rd::stage(q, 0, out, from, true).empty() && out.characters[1].mouth.picture == "m.png" && out.chapters[0].moments.size() == 1);
+    }
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());
     // Costs also need a record. They open a closed preset, or close another one.
@@ -526,7 +546,7 @@ static int check_army(const fs::path& copy) {
     add_moment(crossing, int(talks));
     CHECK(crossing.moments.size() == 1 && crossing.moments[0].id == crossing.events[talks].trigger && moment_name(crossing.moments[0]) == "Turn 2");
     CHECK(moment_of(crossing, crossing.moments[0].id) == 0 && moment_of(crossing, "start") == -1 && validate(p, copy).empty());
-    for (auto* kind : {"area", "talk", "battle", "turn", "talk"}) {
+    for (auto* kind : {"area", "talk", "battle", "death", "turn", "talk"}) {
         CHECK(set_moment(crossing, 0, kind, {4, 1}).empty() && crossing.moments[0].kind == kind && validate(p, copy).empty());
         CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].moments.empty());
         CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1 && shown.chapters[0].events.back().side == "left");

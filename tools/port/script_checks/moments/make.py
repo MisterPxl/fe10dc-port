@@ -1,5 +1,5 @@
 """Writes a campaign that tries the moments of the dialogue and the portraits, and the bot script that plays it.
-usage: make.py talks|fights|struck SAMPLE NEW_CAMPAIGN NEW_BOT_SCRIPT"""
+usage: make.py talks|fights|struck|falls|lost SAMPLE NEW_CAMPAIGN NEW_BOT_SCRIPT"""
 import json
 import os
 import shutil
@@ -68,6 +68,13 @@ db['characters'] = [dict({'id': m, 'name': m.capitalize(), 'class': c, 'hp': hp,
 for i in db['items']:
     if i['id'] in ('knife', 'hatchet'):
         i.update(might=1, hit=255)
+knife = next(i for i in db['items'] if i['id'] == 'knife')
+hatchet = next(i for i in db['items'] if i['id'] == 'hatchet')
+if mode == 'falls':
+    db['items'].append(dict(hatchet, id='maul', name='Maul', might=60))
+    weapons['wren'] = ['maul']
+elif mode == 'lost':
+    db['items'].append(dict(knife, id='maul', name='Maul', might=60))
 save('database.json', db)
 
 long = ('This one is long enough for two balloons: it goes on about the river, the bridge, the mill and the road, '
@@ -108,6 +115,28 @@ if mode == 'talks':
     read(1)
     stay()
     steps += ['pick 0x800 End', 'wait 500']
+elif mode == 'falls':
+    # Nell only hurts the chief, who says nothing. Wren kills the foe, who leaves a lamp, and then the chief, whose loss is the victory.
+    units = [dict(foe('chief', 2, 2)), dict(foe('foe', 3, 5), items=['hatchet', 'lamp'], drop='lamp')]
+    moments = [{'id': 'foe_falls', 'on': 'death', 'unit': 'e_foe'}, {'id': 'chief_falls', 'on': 'death', 'unit': 'e_chief'}]
+    events = [line('foe_falls', 'foe', 'FOE falls', 'right'), line('foe_falls', 'wren', 'FOE never', 'left', 'never'), line('foe_falls', 'wren', 'FOE answer', 'left'),
+              line('chief_falls', 'chief', 'CHIEF falls', 'right'), line('victory', 'nell', 'WON', 'left')]
+    attack = ['pick Attack'] + ['press 0x100 4 60'] * 3
+    act(0, 0, 1, 2, *attack)
+    steps += ['wait 900', 'shot', 'log MARK hurt']
+    act(0, 4, 2, 5, *attack)
+    read(2, 700)
+    steps += ['wait 300', 'shot', 'press 0x100 4 60', 'wait 200', 'log MARK items', 'dump', 'pick 0x800 End', 'wait 700']
+    act(2, 5, 2, 3, *attack)
+    read(1, 700)
+    steps += ['wait 900']
+elif mode == 'lost':
+    # The chief kills Nell in his phase: her words, then those of the defeat.
+    units = [dict(foe('chief', 1, 0, ai='hold'), items=['maul'])]
+    moments = [{'id': 'nell_falls', 'on': 'death', 'unit': 'u_nell'}]
+    events = [line('nell_falls', 'nell', 'NELL falls', 'left'), line('defeat', 'ivo', 'LOST', 'right')]
+    steps += ['cursor %d %d' % (4 + OX, 3 + OY), 'wait 30', 'pick 0x800 End', 'wait 300']
+    read(2, 700)
 elif mode == 'struck':
     # The chief attacks, from his tile: his words come first all the same.
     units = [foe('chief', 1, 0, ai='hold')]
@@ -138,7 +167,7 @@ steps += ['shot', 'press 0x100 4 400', 'press 0x100 4 400', 'shot', 'quit']
 save('chapters/moments.json', {
     'name': 'Moments', 'radiant': {'map': 'flat', 'x': OX, 'y': OY}, 'map': [['bank'] * 10] * 7,
     'units': [member('nell', 0, 0), member('ivo', 0, 2 if mode == 'talks' else 6), member('wren', 0, 4)] + units,
-    'victory': {'kind': 'survive', 'turns': 2}, 'defeat': {'kind': 'unit_lost', 'unit': 'u_nell'}, 'moments': moments, 'events': events})
+    'victory': {'kind': 'boss', 'unit': 'e_chief'} if mode == 'falls' else {'kind': 'survive', 'turns': 2}, 'defeat': {'kind': 'unit_lost', 'unit': 'u_nell'}, 'moments': moments, 'events': events})
 
 save('campaign.json', dict(load('campaign.json'), chapters=['moments'], army=['nell', 'ivo', 'wren'], flags=['never']))
 for name in os.listdir(os.path.join(out, 'chapters')):

@@ -433,9 +433,20 @@ All are optional.
 - **In the game:** `tools/port/script_checks/walls/check.sh`, 11 checks in the game and 52 lines in all. Three walls close three lanes: nobody crosses, a wall of 1 HP falls at the first blow, one of 100 stays. After a Battle Save
   and a resume the walls are as they were, and the second blow takes the other one down, so its HP were kept. A weapon of another character gives no **Break Wall**, one's own does. The defeated enemy leaves its item, and the victory gives its own.
 - **In the files:** `verify.py` compares the HP, event, model, turn and terrain of each wall, the mark of the dropped item, who gets the item of the victory, and the letter and the kinds of a weapon.
-- **In Campaign Studio:** `fe10_editor_ui` adds and removes a wall. The fields for the drop, the item of the victory, the owner and the kinds exist; no test clicks them and nobody looked at them.
+- **In Campaign Studio:** `fe10_editor_ui` adds and removes a wall. It also clicks the item dropped, the item of the victory, the owner and the kinds. They were looked at in the real application, with a campaign that uses them.
 - **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
-- Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, the factor of `effective`, a full pack at the victory.
+- Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, a full pack at the victory.
+
+### Last words, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A [moment](../formats/campaign.md#moments) of the kind `death`: lines as a unit falls. The builder writes a `unit_defeat` event before the one that ends the chapter, as [the disc](../formats/maps_events.md#42-trigger-kinds) does.
+
+- **In the game:** two more campaigns in `script_checks/moments`, 259 PASS with the others. A hurt enemy says nothing; one who dies speaks and is answered, then leaves its item; a boss speaks before the lines of the victory; the leader, killed in the enemy's
+  phase, before those of the defeat.
+- **In Campaign Studio:** **During the chapter → A unit falls**, clicked by `fe10_editor_ui` and looked at.
+- **Found by looking:** the Scene of a campaign whose characters have a `mouth` or `eyes` did not open ("unknown field mouth"), since the story scenes. The copy for the Scene, in format 1, now keeps only what that format has, and a test builds one with every newer field.
+  The Scene and **F5** of the three-chapter campaign were then seen to work.
+- Not run: Windows, Rev 1, a death on the turn of a green or yellow unit, by poison, or in a Battle Save.
 
 ### Units that walk in a talk, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 

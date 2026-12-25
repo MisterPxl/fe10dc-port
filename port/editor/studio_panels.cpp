@@ -7,7 +7,7 @@ using namespace ui;
 namespace {
 const std::vector<Record> sides = {{"player","Player"},{"enemy","Enemy"},{"ally","Ally"},{"other","Other"}};
 const std::vector<Record> triggers = {{"start","Start"},{"victory","Victory"},{"defeat","Defeat"}};
-const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"}};
+const std::vector<Record> moments = {{"turn","A turn starts"},{"area","A unit enters an area"},{"talk","Two units talk"},{"battle","A fight with an enemy"},{"death","A unit falls"}};
 const std::vector<Record> portraits = {{"","None"},{"left","Left"},{"right","Right"}};
 const std::vector<Record> scene_portraits = {{"","As before"},{"far-left","Far left"},{"mid-left","Middle left"},{"left","Left"},
     {"center","Center"},{"right","Right"},{"mid-right","Middle right"},{"far-right","Far right"}};
@@ -587,7 +587,7 @@ void Studio::unit_details(int index) {
         std::vector<Record> held{{"","Nothing"}};
         for (auto& id : u.items)
             if (find_id(held,id) < 0) held.push_back({id,name_of(p.items,id)});
-        reference("Leaves when defeated",u.drop,held);
+        reference("Item dropped",u.drop,held);
     }
     gap(4);
     BeginDisabled(locked);
@@ -842,17 +842,21 @@ void Studio::moment_fields(int index) {
         wrap("Once, when a player unit ends its move here.",faint);
         return;
     }
-    std::vector<Record> players, foes, others;
+    std::vector<Record> players, foes, others, all;
     for (auto& u : c.units) {
         if (!singular(c,u)) continue;
         if (u.side == "player") players.push_back({u.id,u.id});
         if (u.side == "enemy") foes.push_back({u.id,u.id});
+        all.push_back({u.id,u.id});
         if (u.id != m.unit) others.push_back({u.id,u.id});
     }
     if (m.kind == "talk") {
         reference("Who talks",m.unit,players);
         reference("To whom",m.with,others);
         wrap("Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
+    } else if (m.kind == "death") {
+        reference("Who falls",m.unit,all);
+        wrap("After the fight, while the unit is still there. A boss speaks before the chapter ends.",faint);
     } else {
         reference("Enemy",m.unit,foes);
         players.insert(players.begin(),{"","Anybody else"});
@@ -925,7 +929,7 @@ void Studio::event_properties() {
     drop_silent_moments(c); // within the change above
     if (doc.army()) {
         if (const int at = moment_of(c,event.trigger); at >= 0) moment_fields(at);
-        else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk or before a fight")) {
+        else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk, before a fight or as a unit falls")) {
             doc.before_change();
             add_moment(c,line);
         }

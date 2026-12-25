@@ -120,11 +120,11 @@ inline constexpr size_t most_on_stage = 5; // that the game keeps
 bool scene_only(const std::string& trigger); // intro and outro: no map to speak on
 // Format 2: when lines of dialogue play in the middle of a chapter. Once each.
 struct Moment {
-    std::string id, kind; // turn, area, talk or battle
+    std::string id, kind; // turn, area, talk, battle or death
     int turn = 0;         // as the player's phase of this turn starts
     Tile position{0, 0};  // of an area, its top left tile: a player unit ends its move in it
     int width = 1, height = 1;
-    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy
+    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy. death: who falls
     std::string with{};   // battle: the player unit who fights it, or empty for any other
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.

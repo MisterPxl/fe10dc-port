@@ -154,7 +154,7 @@ FE10_HOST=FOLDER/fe10_host tools/port/script_checks/walks/check.sh NEW_FOLDER   
 
 
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/goals/check.sh NEW_FOLDER      # 191 PASS, 35 s: its victories and defeats, four games at once
-FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 150 PASS, 26 s: its moments and portraits, three games at once
+FE10_HOST=FOLDER/fe10_host tools/port/script_checks/moments/check.sh NEW_FOLDER    # 259 PASS, 25 s: its moments and portraits, five games at once
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/scenes/check.sh NEW_FOLDER     # 57 PASS, 14 s: scenes in front of a picture, faces that move
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/portraits/check.sh NEW_FOLDER  # 53 PASS, 9 s: own pictures as faces
 FE10_HOST=FOLDER/fe10_host tools/port/script_checks/icons/check.sh NEW_FOLDER      # 49 PASS, 9 s: own pictures as icons of items

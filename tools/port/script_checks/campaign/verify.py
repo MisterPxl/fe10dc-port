@@ -473,6 +473,12 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             if kind == 'turn':
                 heads[m['id']] = 'event[turn %d, %d, 0]' % (m['turn'], m['turn'])
                 continue
+            if kind == 'death':
+                # Before the event of the same unit that ends the chapter, which must not be the one with the lines.
+                heads[m['id']] = 'event[unit_defeat "%s"]' % pid(m['unit'])
+                first = code.split(heads[m['id']], 1)[-1].split('\n}', 1)[0]
+                good = good and 'BGMQuietOn(' in first and 'gf_' not in first and 'regist("%s")' % flag not in code
+                continue
             if kind == 'area':
                 x, y = m['x'] + ox, m['y'] + oy
                 heads[m['id']] = 'event[area %d, %d, %d, %d, 0, "%s"]' % (x, y, x + m['width'] - 1, y + m['height'] - 1, flag)
@@ -487,7 +493,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         check(cid + ': moments', good)
         for trigger, head in heads.items():
             # A turn may have two events: arrivals, then the lines.
-            body = '\n'.join(b.split('\n}', 1)[0] for b in code.split(head)[1:])
+            # The fall of a unit may have two as well: its last words, then the end of the chapter.
+            bodies = [b.split('\n}', 1)[0] for b in code.split(head)[1:]]
+            if any(m['id'] == trigger and m['on'] == 'death' for m in moments):
+                bodies = bodies[:1]
+            elif any(m['on'] == 'death' and heads[m['id']] == head for m in moments):
+                bodies = bodies[1:]
+            body = '\n'.join(bodies)
             said = [p for l in body.split('\n') if 'TalkEvent(' in l for p in spoken(lines[l.split('"')[1]])]
             want = []
             for e, behind, place in sum(([i for i in in_scenes(ch['events']) if i[0]['on'] == on]

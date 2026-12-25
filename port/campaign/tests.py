@@ -709,7 +709,7 @@ class Format2Tests(Project):
                 ([battle], None), ([dict(battle, **{"with": "courier"})], None),
                 ([dict(turn, id="start")], "#/moments/0/id: duplicate ID start"), ([turn, area], "#/moments/1/id: duplicate ID soon"),
                 ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"),
-                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle"),
+                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle death"),
                 ([dict(turn, turn=0)], "#/moments/0/turn: expected an integer in 1.."), ([dict(turn, turn=99)], "#/moments/0/turn: expected an integer in 1..98"),
                 ([dict(turn, x=1)], "unknown field x"), ([without(turn, "turn")], "missing field turn"),
                 ([dict(area, x=0, y=0, width=columns, height=rows)], None), ([dict(area, x=columns)], "#/moments/0/x: outside map width"),
@@ -718,6 +718,9 @@ class Format2Tests(Project):
                 ([dict(talk, unit="sentry")], "unknown player unit sentry"), ([dict(talk, **{"with": "courier"})], "a unit cannot talk to itself"),
                 ([dict(talk, **{"with": "nobody"})], "unknown unit with a character nobody"), ([without(talk, "with")], "missing field with"),
                 ([dict(battle, unit="guide")], "unknown enemy unit guide"), ([dict(battle, **{"with": "sentry"})], "unknown player unit sentry"),
+                ([dict(battle, on="death")], None), ([dict(battle, on="death", unit="courier")], None),
+                ([dict(battle, on="death", unit="nobody")], "unknown unit with a character nobody"),
+                ([dict(battle, on="death", **{"with": "courier"})], "unknown field with"), ([without(dict(battle, on="death"), "unit")], "missing field unit"),
                 ([dict(turn, id="outro")], "#/moments/0/id: duplicate ID outro"),
                 ([], "#/events/1/on: expected one of start victory defeat intro outro")):
             with self.subTest(moments=moments):
@@ -725,7 +728,7 @@ class Format2Tests(Project):
                 self.check(problem, target=True)
         # Two units of one character: the game cannot tell them apart.
         twin = dict(original["units"][2], id="twin", x=0, y=0)
-        for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
+        for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(battle, on="death"), "watch is placed twice in this chapter, a death"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
             self.write(MAP, dict(original, units=original["units"] + [twin], moments=[moment], events=[line]))
             self.check(problem, target=True)
         for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of far-left mid-left left center right mid-right far-right"),
@@ -736,7 +739,7 @@ class Format2Tests(Project):
         m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
         self.write(MANIFEST, m)
         visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
-        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False)): # a turn takes no position
+        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False), (dict(battle, on="death"), [visit], True)): # neither a turn nor a death takes a position
             self.write(MAP, dict(original, moments=[moment], events=[line], **({"places": places} if places else {})))
             self.check(None if fits else "#/moments: exceeds 96 flag positions", target=True)
 
@@ -887,6 +890,7 @@ class Format2Tests(Project):
             ([line(go("courier", 1, 1, leave=True))], {}, "#/events/0/walk/0/leave: courier is a unit of the victory or the defeat"),
             ([line(go("courier", 1, 1), on="defeat")], {}, "courier is lost in the defeat"),
             ([line(go("sentry", 3, 1), on="duel")], {"moments": [duel]}, "sentry is about to fight in duel"),
+            ([line(go("sentry", 3, 1), on="duel")], {"moments": [dict(duel, on="death")]}, "sentry falls in duel"),
             ([line(go("late", 3, 2))], {"units": original["units"][::2] + [late]}, "late arrives at turn 3, after this line"),
             ([line(go("late", 3, 2), on="dusk")], {"units": original["units"][::2] + [late], "moments": [turn]}, "late arrives at turn 3, after this line"),
             ([line(go("late", 3, 2), on="dusk")], {"units": original["units"][::2] + [late], "moments": [dict(turn, turn=3)]}, None),

@@ -409,6 +409,16 @@
               "unit": {"description": "An enemy unit. The lines play before its fight.", "$ref": "../common.schema.json#/definitions/id"},
               "with": {"description": "The player unit it fights. Without it: anybody who has no moment of their own with this enemy.", "$ref": "../common.schema.json#/definitions/id"}
             }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "on", "unit"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "on": {"const": "death"},
+              "unit": {"description": "A unit of any side. The lines play as it falls.", "$ref": "../common.schema.json#/definitions/id"}
+            }
           }
         ]
       }

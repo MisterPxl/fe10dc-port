@@ -80,7 +80,7 @@ string set_victory(Chapter& c, const string& kind, Tile tile) {
 int moment_of(const Chapter& c, const string& trigger) { return find_id(c.moments, trigger); }
 
 string moment_name(const Moment& m) {
-    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : "Battle";
+    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : m.kind == "death" ? "Last words" : "Battle";
 }
 
 void add_moment(Chapter& c, int line) {
@@ -114,7 +114,7 @@ string add_walk(Chapter& c, int line, Tile tile) {
     for (auto& u : c.units) {
         if (!singular(c, u) || std::any_of(event.walks.begin(), event.walks.end(), [&](auto& w) { return w.unit == u.id; })) continue;
         if (u.turn && (event.trigger == "start" || (moment && moment->kind == "turn" && moment->turn < u.turn))) continue; // not there yet
-        if (moment && moment->kind == "battle" && (u.id == moment->unit || u.id == moment->with)) continue;
+        if (moment && (moment->kind == "battle" || moment->kind == "death") && (u.id == moment->unit || u.id == moment->with)) continue;
         std::optional<Tile> to;
         auto far = [&](Tile t) { return std::abs(t.x - u.position.x) + std::abs(t.y - u.position.y); };
         if (inside(c, tile) && !taken(tile)) to = tile;
@@ -149,6 +149,10 @@ string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
         next.unit = first([](auto& u) { return u.side == "player"; });
         next.with = first([&](auto& u) { return u.id != next.unit; });
         if (next.unit.empty() || next.with.empty()) return "A talk needs a player unit and another one, each with a character of its own.";
+    } else if (kind == "death") {
+        next.unit = first([](auto& u) { return u.side == "enemy"; });
+        if (next.unit.empty()) next.unit = first([](auto&) { return true; });
+        if (next.unit.empty()) return "Last words need a unit whose character nobody else has in this chapter.";
     } else {
         next.unit = first([](auto& u) { return u.side == "enemy"; });
         if (next.unit.empty()) return "A battle needs an enemy whose character nobody else has in this chapter.";
