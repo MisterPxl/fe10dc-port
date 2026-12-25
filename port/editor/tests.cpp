@@ -540,6 +540,32 @@ static int check_army(const fs::path& copy) {
     drop_silent_moments(crossing);
     CHECK(crossing.moments.empty());
 
+    // Units that walk in a line: the first who can, to the tile asked for or the nearest free one.
+    p = doc.project;
+    {
+        auto& c = p.chapters[0];
+        const int at = int(c.events.size());
+        c.events.push_back({"start"});
+        CHECK(add_walk(c, at, {1, 1}).empty() && add_walk(c, at, {1, 1}).empty() && add_walk(c, at, c.units[0].position).empty());
+        auto& walks = c.events.back().walks;
+        CHECK(walks.size() == 3 && walks[0].unit == "courier" && same(walks[0].to, {1, 1}) && walks[1].unit == "guide" && walks[2].unit == "sentry");
+        CHECK(!same(walks[1].to, {1, 1}) && !same(walks[2].to, c.units[0].position) && validate(p, copy).empty());
+        CHECK(!add_walk(c, at, {2, 2}).empty() && walks.size() == 3);
+        walks.resize(1);
+        walks.push_back({"guide", {int(c.map.front().size())-1, 2}, true});
+        CHECK(walk_text(c.events.back()) == "courier to 1,1, guide leaves by 4,2" && validate(p, copy).empty());
+        CHECK(!can_resize(c, 4, 3) && can_resize(c, 5, 3));
+        // F5 of a chapter whose units are all there keeps the line, and the still scene has no dialogue to play.
+        CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].events.back().walks.size() == 2);
+        add_moment(c, at);
+        CHECK(set_moment(c, 0, "battle", {0, 0}).empty() && c.moments[0].unit == "sentry");
+        walks.clear();
+        CHECK(add_walk(c, at, {1, 1}).empty() && add_walk(c, at, {2, 2}).empty() && !add_walk(c, at, {3, 2}).empty()); // the sentry is about to fight
+        c.units[1].character = "nell"; // a twin
+        walks.clear();
+        CHECK(!add_walk(c, at, {1, 1}).empty() && walks.empty());
+    }
+
     // An enemy becomes a player: its character enters the army, and joins or is forced as the story asks.
     p = doc.project;
     auto& ford = p.chapters[0];

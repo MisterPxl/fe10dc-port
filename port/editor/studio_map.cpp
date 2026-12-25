@@ -397,6 +397,8 @@ bool Studio::canvas(float height) {
         d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x2f7d5b,90));
         corners(from,cell,mint);
     }
+    if (const int unit = occupant(c,selected); unit >= 0)
+        for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == c.units[unit].id) corners(point(w.to),cell,violet);
     for (auto& place : c.places) {
         const auto from = point(place.position);
         d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x5aa9ff,70));

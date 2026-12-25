@@ -97,10 +97,48 @@ def scene(raw, flat):
     return out
 
 
+def walks_in(events, pid, ox, oy):
+    """What the lines of a trigger do on the map: 'talk' for lines in a row, and for each walk who sets out, the wait and who leaves."""
+    out = []
+    for e in events:
+        if 'walk' in e:
+            flag = [('if', 'C_' + e['if'])] if 'if' in e else []
+            out += flag + [('move', pid(w['unit']), w['x'] + ox, w['y'] + oy) for w in e['walk']] + ['wait']
+            out += [('escape', pid(w['unit'])) for w in e['walk'] if w.get('leave')]
+        elif not out or out[-1] != 'talk':
+            out.append('talk')
+    return out
+
+
+def walks_of(body):
+    """The same from the listing of an event. A unit that is carried does not move, and one that carries does not leave either."""
+    out, flag, test = [], None, None
+    for l in body.split('\n'):
+        if m := re.search(r'if \(!get\("(C_\w+)"\)\)', l):
+            flag = m[1]
+        elif m := re.search(r'if \(UnitTstStatus\(UnitGetByPID\("(\w+)"\), (\d)\)\) goto', l):
+            test = m.groups()
+        elif 'TalkEvent(' in l:
+            flag = None
+            if not out or out[-1] != 'talk':
+                out.append('talk')
+        elif m := re.search(r'UnitMovePosByPID\("(\w+)", (\w+), (\w+)\)', l):
+            out += [('if', flag)] if flag else []
+            out.append(('move', m[1], int(m[2], 0), int(m[3], 0)) if test == (m[1], '4') else l)
+            flag = None
+        elif 'UnitMoveWait()' in l:
+            out.append('wait')
+        elif m := re.search(r'UnitEscapeByPID\("(\w+)"\)', l):
+            out.append(('escape', m[1]) if test == (m[1], '6') else l)
+    return out
+
+
 def in_scenes(events):
-    """The events with what stands behind them, or None, and with where the speaker is then."""
+    """The events that speak, with what stands behind them, or None, and with where the speaker is then."""
     open_, out = {}, []
     for e in events:
+        if 'walk' in e:
+            continue
         if 'background' in e:
             open_[e['on']] = {}
         on = open_.get(e['on'])
@@ -426,7 +464,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
     # Portraits and moments: one event for each moment, and under each trigger its lines in order, whoever says them.
-    if moments or any('side' in e or 'background' in e for e in ch['events']):
+    if moments or any('side' in e or 'background' in e or 'walk' in e for e in ch['events']):
         pid = lambda u: next('PID_' + v['character'] for v in ch['units'] if v['id'] == u) if u else ''
         heads = {'start': 'Opening0() {', 'victory': 'event[flag_set "gf_complete"]', 'defeat': 'event[unit_defeat "%s"]' % leader}
         good = True
@@ -465,6 +503,8 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             want = [(who, where, scenery.get(what, what) if where == 'background' else what) for who, where, what in want]
             merge = lambda parts: [(who, where, ' '.join(p[2] for p in same)) for (who, where), same in itertools.groupby(parts, lambda p: p[:2])]
             check('%s: who says what, %s' % (cid, trigger), merge(said) == merge(want))
+            if any('walk' in e and e['on'] == trigger for e in ch['events']):
+                check('%s: who walks when, %s' % (cid, trigger), walks_of(body) == walks_in([e for e in ch['events'] if e['on'] == trigger], pid, ox, oy))
 
 # Backgrounds of the project: the table of the disc keeps its own records, each new one names a picture of the size of the disc's.
 pictures = [k for k in scenery if not re.fullmatch('s/[a-z0-9]{3}', k)]

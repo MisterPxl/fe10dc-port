@@ -138,7 +138,7 @@ int8_t s8(uint8_t v) { return int8_t(v); }
 constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
 constexpr const char* disc_kinds[]{"SFXC_ARMOR", "SFXC_KNIGHT", "SFXC_FLY", "SFXC_BEAST", "SFXC_DRAGON"}; // as effective_kinds
 constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24;
-constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
+constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_movement = 0x34, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
 // TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
 // terrain_numbers at these places. Units that fly have a set of their own, in 3 to 5.
@@ -422,6 +422,20 @@ int person_level(const Image& image, const string& id) {
     const auto people = Data(copy).walk(persons, begin, end);
     if (!people || !people->count(id)) return 1;
     return std::max<int>(1, image.data[people->at(id).first + 2]);
+}
+
+int movement_of(const Image& image, const string& id) {
+    Image copy = image;
+    uint32_t begin = 0, end = 0;
+    const auto classes = Data(copy).walk(jobs, begin, end);
+    return classes && classes->count(id) ? image.data[classes->at(id).first + job_movement] : -1;
+}
+
+bool enters(const Image& image, const string& terrain, int movement) {
+    Image copy = image;
+    const auto known = find_terrains(image, Data(copy));
+    if (movement < 0 || !known || !known->count(terrain)) return true;
+    return image.data[be(image.data, terrain_record(image, known->at(terrain)) + 8) + terrain_cost[0].first + uint32_t(movement)] != 0xff;
 }
 
 string person_face(const Image& image, const string& id) {

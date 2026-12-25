@@ -88,7 +88,8 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 
 **Story of both chapters** (2026-12-25, macOS ARM64, Rev 0, outside this repository): opening and closing [scenes](../formats/campaign.md#scenes) with backgrounds and music, talks and battle talks, with faces that blink and speak.
 The faces and backgrounds come from the user's own ROM with a script that stays with the project, and the lines are an adaptation in our own words. A bot played it once from the opening of the Prologue through the save into the end of Chapter 1, with
-shortened battles (survive one turn, the bosses next to Lyn). Open: units that walk during a talk (in work), and the pictures of the original on the map itself.
+shortened battles (survive one turn, the bosses next to Lyn). Open: the pictures of the original on the map itself. Units can walk during a talk since the same day
+([format](../formats/campaign.md#units-that-walk)); the chapters do not use it yet.
 
 ### Prologue
 

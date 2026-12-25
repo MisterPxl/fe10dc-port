@@ -462,6 +462,43 @@ A person of the disc without a face of its own shows an emblem (`PID_GOON`: an a
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
 
+### Units that walk
+
+A line with `walk` has no speaker and no text: units walk on the map, and the next line comes when all of them have arrived.
+
+```json
+{"on": "start", "speaker": "nell", "text": "Wait here, I'll look.", "side": "left"},
+{"on": "start", "walk": [{"unit": "courier", "x": 3, "y": 1}, {"unit": "guide", "x": 4, "y": 2, "leave": true}]},
+{"on": "start", "speaker": "nell", "text": "Nobody. Come.", "side": "left"}
+```
+
+| Field | Meaning |
+|---|---|
+| `unit` | The ID of a unit of this chapter, of any side. Its character stands only once in the chapter |
+| `x`, `y` | The tile where it goes, and stays. A battle save keeps it there |
+| `leave` | `true`: the unit leaves the map there. One of the player's is back in the next chapter. Not for the units of the victory and the defeat |
+
+- The units of one line set out together. Two lines: one after the other. The camera goes to the first unit of the line and follows it.
+- They go around closed ground and past other units, whatever their `move`. It costs no action: in a talk, whoever talks can still act afterwards, from the new tile.
+- With `if`, they only walk when the flag is set. No other field goes with `walk`.
+- At any trigger on the map: `start`, `victory`, `defeat` and the [moments](#moments). Not in the `intro` or the `outro`, nor after a `background`.
+- **Somebody who comes in:** place the unit at the edge of the map, or let it [arrive](#arrivals) there, and walk it from there: in `start`, or in a moment of the turn of its arrival.
+- The faces of a conversation go away before a walk. The next line shows them again.
+- When the player skips the talk with PLUS, everybody is put on the last tile.
+
+**Refused:** a `free` place (nobody knows who stands there); somebody who arrives later, has left before, falls in the victory or the defeat, or is about to fight in this `battle`; the tile of a door or a chest; a tile closed to the class;
+no way to the tile; and in `start`, where the places are known, a tile that is taken.
+
+What stays open when the campaign is built, and what the game then does:
+
+- After `start` nobody knows who stands where. If the tile is taken, the unit stops at the nearest free one. Somebody dead or absent does not walk.
+- Doors count as open after `start`, and the way of a player unit is only looked for in `start`. With no way, the unit stays where it is.
+- Somebody who is carried stays with the carrier. The carrier walks with them, and does not leave.
+- Heights do not count when a way is looked for, and on a map of the disc only the painted tiles are known.
+
+What the game does: [maps_events.md](maps_events.md#45-how-a-script-walks-units).
+Seen in the running game (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/walks/check.sh NEW_FOLDER`.
+
 ### Scenes
 
 A line with a `background` starts a scene: from there on, the lines of the same trigger play in front of that picture, with large portraits and one window of text, as the story scenes of the game do.

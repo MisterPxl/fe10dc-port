@@ -85,6 +85,13 @@ string looks(const std::map<string, string>& by_type) {
     return out.empty() ? out : out + "}";
 }
 
+string walks(const std::vector<Walk>& all) {
+    string out;
+    for (auto& w : all)
+        out += (out.empty() ? ", \"walk\": [" : ", ") + string("{\"unit\": ") + quote(w.unit) + position(w.to) + (w.leave ? ", \"leave\": true" : "") + "}";
+    return out.empty() ? out : out + "]";
+}
+
 string chapter(const Chapter& c) {
     string win = "{\"kind\": \"rout\"";
     if (c.reach)
@@ -126,7 +133,7 @@ string chapter(const Chapter& c) {
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
                return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("music", e.music) + optional("speaker", e.speaker) +
                       optional("text", e.text) + optional("if", e.flag) + optional("side", e.side) + optional("mood", e.mood) +
-                      optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + "}";
+                      optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + walks(e.walks) + "}";
            }) +
            (c.moments.empty() ? "" : ",\n  \"moments\": " + list(c.moments, [](const Moment& m) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +

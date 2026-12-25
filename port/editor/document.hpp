@@ -69,6 +69,10 @@ string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle
 string set_moment(Chapter&, int moment, const string& kind, Tile tile);
 // Whether a talk or a battle can name this unit: nobody else in the chapter has its character.
 bool singular(const Chapter&, const Unit&);
+// One more unit walks in a line of the dialogue: the first that can, to `tile` or else to the free tile nearest to it.
+// Returns what is missing, or nothing.
+string add_walk(Chapter&, int line, Tile tile);
+string walk_text(const Dialogue&); // who goes where, on one line
 bool can_resize(const Chapter&, int width, int height);
 // New tiles get `terrain` and the height of the old edge.
 void resize(Chapter& c, int w, int h, const string& terrain);
