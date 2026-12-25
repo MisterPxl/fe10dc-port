@@ -35,6 +35,8 @@ extern int lbl_804CB798;      /* job count */
 extern uint8_t* lbl_804CB79C; /* jobs */
 extern int lbl_804CB7A0;      /* item count */
 extern uint8_t* lbl_804CB7A4; /* items */
+/* Script hook in the game's RNG (port/mods): no script runtime in this tool. */
+void fe10_scripts_rng_draw(int, int, int) {}
 }
 
 static uint8_t u8at(const uint8_t* p, int o) { return p[o]; }

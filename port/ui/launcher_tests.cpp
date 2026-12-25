@@ -6,6 +6,7 @@
 #include "fe10/cloud.h"
 #include "fe10/input_bindings.hpp"
 #include "fe10/shader_progress.hpp"
+#include "fe10/vfs.hpp"
 
 #include <SDL3/SDL_init.h>
 #include "mod_manager.hpp"
@@ -822,6 +823,847 @@ static bool diagnostics(const fs::path& dir) {
     return true;
 }
 
+// Like CHECK, but keeps going so that one run reports every wrong expectation of the mod.json suite.
+#define EXPECT(condition) do { if (!(condition)) { \
+    std::fprintf(stderr, "Mod manifest test failed on line %d: %s\n", __LINE__, #condition); \
+    pass = false; \
+} } while (false)
+
+// mod.json manifests, dependency resolution, load order hints, version and ID helpers, the
+// disc overlay folders, the VFS path helpers and the Mods screen on top of them.
+static bool mod_manifests(const fs::path& dir) {
+    namespace mods = fe10::mods;
+    bool pass = true;
+    const auto root = dir / "catalog";
+    // Writes <root>/<scenario>/<folder>/mod.json for each pair and returns the scenario's mods folder.
+    const auto build = [&](const std::string& scenario,
+                           std::initializer_list<std::pair<std::string, std::string>> list) {
+        const auto folder = root / scenario;
+        fs::create_directories(folder);
+        for (const auto& [name, text] : list) {
+            fs::create_directories(folder / name);
+            std::ofstream(folder / name / "mod.json", std::ios::binary) << text;
+        }
+        return folder.generic_string();
+    };
+    const auto find = [](const std::vector<mods::Manifest>& catalog, const std::string& id) {
+        for (const auto& mod : catalog)
+            if (mod.id == id) return mod;
+        return mods::Manifest{};
+    };
+    const auto position = [](const std::vector<mods::Manifest>& catalog, const std::string& id) {
+        for (size_t i = 0; i < catalog.size(); ++i)
+            if (catalog[i].id == id) return static_cast<int>(i);
+        return -1;
+    };
+    const auto blocking = [](const std::vector<mods::Issue>& found, const std::string& id, const std::string& text) {
+        for (const auto& issue : found)
+            if (issue.mod == id && issue.blocking && issue.text.find(text) != std::string::npos) return true;
+        return false;
+    };
+    const auto note = [](const std::vector<mods::Issue>& found, const std::string& id, const std::string& text) {
+        for (const auto& issue : found)
+            if (issue.mod == id && !issue.blocking && issue.text.find(text) != std::string::npos) return true;
+        return false;
+    };
+    const auto count = [](const std::vector<mods::Issue>& found, const std::string& id) {
+        return std::count_if(found.begin(), found.end(), [&](const auto& issue) { return issue.mod == id; });
+    };
+
+    // --- read_manifest: every key ---
+    auto single = build("keys", {{"full-folder",
+        R"({"id": "full.pack", "name": "Full Pack", "version": "1.2.3", "author": "Ann", "description": "Desc",
+            "min_port_version": "0.9", "update_url": "https://example.invalid/u", "runtime": "native",
+            "default": false, "priority": -7, "categories": "ignore",
+            "variants": ["a", {"folder": "b", "label": "Bee"}, {"folder": "../x"}, "c/d", "..", "e:f", {"label": "none"}],
+            "dependencies": ["dep1", {"id": "dep2", "version": "2.0", "optional": true}, {"version": "1"}, 7],
+            "conflicts": ["c1", {"id": "c2"}],
+            "load_order": {"after": ["x1", "x2"], "before": ["y1"]}})"}});
+    auto full = mods::read_manifest(single, "full-folder");
+    EXPECT(full.present && full.json && full.error.empty());
+    EXPECT(full.id == "full-folder" && full.packageId == "full.pack" && full.name == "Full Pack");
+    EXPECT(full.version == "1.2.3" && full.author == "Ann" && full.description == "Desc");
+    EXPECT(full.minPortVersion == "0.9" && full.updateUrl == "https://example.invalid/u" && full.runtime == "native");
+    EXPECT(!full.defaultEnabled && full.priority == -7 && full.ignoreCategories);
+    EXPECT(full.variants == (std::vector<std::string>{"a", "b"}));   // unsafe folder names are dropped
+    EXPECT(full.labels == (std::vector<std::string>{"a", "Bee"}));
+    EXPECT(full.dependencies.size() == 2);
+    if (full.dependencies.size() == 2) {
+        EXPECT(full.dependencies[0].id == "dep1" && full.dependencies[0].minVersion.empty() && !full.dependencies[0].optional);
+        EXPECT(full.dependencies[1].id == "dep2" && full.dependencies[1].minVersion == "2.0" && full.dependencies[1].optional);
+    }
+    EXPECT(full.conflicts == (std::vector<std::string>{"c1", "c2"}));
+    EXPECT(full.loadAfter == (std::vector<std::string>{"x1", "x2"}) && full.loadBefore == (std::vector<std::string>{"y1"}));
+    EXPECT(!mods::switched_on(full));
+
+    // Name falls back to the folder name, and defaults apply.
+    single = build("fallback", {{"Folder Name", R"({"version": "1"})"}, {"empty-name", R"({"name": ""})"}});
+    const auto fallback = mods::read_manifest(single, "Folder Name");
+    EXPECT(fallback.json && fallback.name == "Folder Name" && fallback.packageId == "Folder Name");
+    EXPECT(fallback.defaultEnabled && fallback.priority == 0 && !fallback.ignoreCategories && fallback.error.empty());
+    EXPECT(mods::read_manifest(single, "empty-name").name == "empty-name");
+
+    // mod.json wins over mod.ini in the same folder; a folder with only mod.ini reads as before.
+    single = build("both", {{"both", R"({"name": "From JSON", "priority": 3})"}});
+    std::ofstream(root / "both" / "both" / "mod.ini") << "[mod]\nname = From INI\npriority = 9\nvariants = X\n";
+    fs::create_directories(root / "both" / "inionly");
+    std::ofstream(root / "both" / "inionly" / "mod.ini") << "[mod]\nname = Legacy\npriority = 4\ndefault = off\nvariants = A, B\n";
+    const auto both = mods::read_manifest(single, "both");
+    EXPECT(both.json && both.name == "From JSON" && both.priority == 3 && both.variants.empty());
+    const auto legacy = mods::read_manifest(single, "inionly");
+    EXPECT(!legacy.json && legacy.present && legacy.packageId == "inionly" && legacy.id == "inionly");
+    EXPECT(legacy.name == "Legacy" && legacy.priority == 4 && !legacy.defaultEnabled && legacy.variants.size() == 2);
+    EXPECT(legacy.version.empty() && legacy.author.empty() && legacy.dependencies.empty() && legacy.error.empty());
+
+    // --- error cases ---
+    const std::string huge = std::string("{\"name\": \"") + std::string(1 << 20, 'a') + "\"}";
+    single = build("errors", {{"bad-json", "{\"id\": "}, {"array", "[1, 2]"}, {"bad-id", R"({"id": "Bad ID"})"},
+                              {"num-id", R"({"id": 5})"}, {"huge", huge}, {"fine", R"({"name": "Fine"})"}});
+    auto errors = mods::discover(single);
+    for (const char* id : {"bad-json", "array", "bad-id", "num-id", "huge"}) {
+        const auto mod = find(errors, id);
+        EXPECT(mod.json && !mod.error.empty());
+        EXPECT(mods::switched_on(mod) && !mods::enabled(mod));
+        EXPECT(mod.id == id && mod.present);
+    }
+    EXPECT(find(errors, "array").error.find("object") != std::string::npos);
+    EXPECT(find(errors, "bad-id").error.find("id") != std::string::npos);
+    EXPECT(find(errors, "huge").error.find("large") != std::string::npos);
+    EXPECT(find(errors, "fine").error.empty() && mods::enabled(find(errors, "fine")));
+    const auto errorIssues = mods::issues(errors);
+    EXPECT(blocking(errorIssues, "bad-json", "mod.json") && blocking(errorIssues, "huge", "mod.json"));
+    EXPECT(count(errorIssues, "fine") == 0);
+    // Exactly 1 MiB still reads.
+    const std::string edge = std::string("{\"name\": \"") + std::string((1 << 20) - 12, 'a') + "\"}";
+    EXPECT(edge.size() == (1u << 20));
+    single = build("edge", {{"edge", edge}});
+    EXPECT(mods::read_manifest(single, "edge").error.empty());
+
+    // --- resolve / discover ---
+    const std::string portNow = mods::portVersion;
+    auto resolved = mods::discover(build("resolve", {
+        {"r-lib", R"({"id": "r.lib", "version": "1.5"})"},
+        {"r-missing", R"({"dependencies": ["r.ghost"]})"},
+        {"r-low", R"({"dependencies": [{"id": "r.lib", "version": "1.6"}]})"},
+        {"r-equal", R"({"dependencies": [{"id": "r.lib", "version": "1.5"}]})"},
+        {"r-high", R"({"dependencies": [{"id": "r.lib", "version": "1.4"}]})"},
+        {"r-optional", R"({"dependencies": [{"id": "r.ghost", "optional": true}, {"id": "r.lib", "version": "9", "optional": true}]})"},
+        {"r-port-above", R"({"min_port_version": "99.0"})"},
+        {"r-port-equal", std::string(R"({"min_port_version": ")") + portNow + "\"}"},
+        {"r-port-older", R"({"min_port_version": "0.1"})"},
+        {"r-chain-a", R"({"dependencies": ["r-chain-b"]})"},
+        {"r-chain-b", R"({"dependencies": ["r-chain-c"]})"},
+        {"r-chain-c", R"({"dependencies": ["r.ghost"]})"},
+        {"r-by-folder", R"({"dependencies": ["r-lib"]})"},
+        {"r-cycle-a", R"({"dependencies": ["r-cycle-b"]})"},
+        {"r-cycle-b", R"({"dependencies": ["r-cycle-a"]})"},
+    }));
+    EXPECT(resolved.size() == 15);
+    EXPECT(find(resolved, "r-missing").error.find("r.ghost") != std::string::npos);
+    EXPECT(!mods::enabled(find(resolved, "r-missing")));
+    EXPECT(!find(resolved, "r-low").error.empty() && !mods::enabled(find(resolved, "r-low")));
+    EXPECT(find(resolved, "r-equal").error.empty() && mods::enabled(find(resolved, "r-equal")));
+    EXPECT(find(resolved, "r-high").error.empty() && mods::enabled(find(resolved, "r-high")));
+    EXPECT(find(resolved, "r-optional").error.empty() && mods::enabled(find(resolved, "r-optional")));
+    EXPECT(find(resolved, "r-optional").required.empty());
+    EXPECT(!find(resolved, "r-port-above").error.empty() && !mods::enabled(find(resolved, "r-port-above")));
+    EXPECT(find(resolved, "r-port-equal").error.empty() && mods::enabled(find(resolved, "r-port-equal")));
+    EXPECT(find(resolved, "r-port-older").error.empty());
+    EXPECT(!find(resolved, "r-chain-c").error.empty());
+    EXPECT(!find(resolved, "r-chain-b").error.empty() && !find(resolved, "r-chain-a").error.empty());
+    EXPECT(!mods::enabled(find(resolved, "r-chain-a")) && !mods::enabled(find(resolved, "r-chain-b")));
+    EXPECT(find(resolved, "r-by-folder").error.empty() && mods::enabled(find(resolved, "r-by-folder")));
+    EXPECT(find(resolved, "r-by-folder").required.size() == 1 && find(resolved, "r-by-folder").required[0].id == "r-lib");
+    EXPECT(find(resolved, "r-cycle-a").error.empty() && find(resolved, "r-cycle-b").error.empty());
+    EXPECT(mods::enabled(find(resolved, "r-cycle-a")) && mods::enabled(find(resolved, "r-cycle-b")));
+    EXPECT(find(resolved, "r-lib").error.empty() && find(resolved, "r-lib").required.empty());
+    // Required folders are direct and indirect, without the mod itself.
+    EXPECT(find(resolved, "r-cycle-a").required.size() == 1 && find(resolved, "r-cycle-a").required[0].id == "r-cycle-b");
+    // Calling resolve again on its own result changes nothing.
+    auto again = resolved;
+    mods::resolve(again);
+    for (size_t i = 0; i < again.size() && i < resolved.size(); ++i)
+        EXPECT(again[i].error == resolved[i].error && again[i].required.size() == resolved[i].required.size());
+
+    // --- enabled() versus switched_on() ---
+    auto chain = mods::discover(build("switch", {{"sw-a", R"({"dependencies": ["sw-b"]})"},
+                                                 {"sw-b", R"({"dependencies": ["sw-c"]})"}, {"sw-c", "{}"}}));
+    EXPECT(find(chain, "sw-a").required.size() == 2);
+    for (const char* id : {"sw-a", "sw-b", "sw-c"}) EXPECT(mods::switched_on(find(chain, id)) && mods::enabled(find(chain, id)));
+    EXPECT(mods::issues(chain).empty());
+    fe10_setting_set("mods.sw-c", "off");
+    EXPECT(!mods::switched_on(find(chain, "sw-c")) && !mods::enabled(find(chain, "sw-c")));
+    for (const char* id : {"sw-a", "sw-b"}) {
+        EXPECT(mods::switched_on(find(chain, id)));
+        EXPECT(!mods::enabled(find(chain, id)));
+    }
+    auto offIssues = mods::issues(chain);
+    EXPECT(blocking(offIssues, "sw-a", "switched off") && blocking(offIssues, "sw-b", "switched off"));
+    EXPECT(count(offIssues, "sw-a") == 1 && count(offIssues, "sw-b") == 1 && count(offIssues, "sw-c") == 0);
+    // A mod the user switched off itself reports nothing.
+    fe10_setting_set("mods.sw-a", "off");
+    EXPECT(count(mods::issues(chain), "sw-a") == 0);
+    fe10_setting_set("mods.sw-a", "on");
+    fe10_setting_set("mods.sw-c", "on");
+    for (const char* id : {"sw-a", "sw-b", "sw-c"}) EXPECT(mods::enabled(find(chain, id)));
+    EXPECT(mods::issues(chain).empty());
+
+    // --- issues: conflicts, duplicate IDs, contradictory load order ---
+    auto cf = mods::discover(build("conflicts", {{"cf-a", R"({"conflicts": ["cf-b", "cf-self-missing"]})"},
+                                                 {"cf-b", "{}"}, {"cf-c", R"({"id": "cf.c"})"},
+                                                 {"cf-d", R"({"conflicts": ["cf.c"]})"}}));
+    auto cfIssues = mods::issues(cf);
+    EXPECT(note(cfIssues, "cf-a", "Conflicts with") && count(cfIssues, "cf-b") == 0);
+    EXPECT(note(cfIssues, "cf-d", "Conflicts with") && !blocking(cfIssues, "cf-a", "Conflicts"));   // by package ID
+    fe10_setting_set("mods.cf-b", "off");
+    cfIssues = mods::issues(cf);
+    EXPECT(count(cfIssues, "cf-a") == 0 && count(cfIssues, "cf-d") == 1);
+    fe10_setting_set("mods.cf-c", "off");
+    EXPECT(mods::issues(cf).empty());
+    fe10_setting_set("mods.cf-b", "on");
+    fe10_setting_set("mods.cf-c", "on");
+    EXPECT(mods::enabled(find(cf, "cf-a")));   // a conflict does not stop loading
+
+    auto dup = mods::discover(build("dups", {{"dup-1", R"({"id": "same.id", "name": "First"})"},
+                                             {"dup-2", R"({"id": "same.id", "name": "Second"})"},
+                                             {"dup-3", R"({"id": "other.id"})"}}));
+    const auto dupIssues = mods::issues(dup);
+    EXPECT(dupIssues.size() == 1 && note(dupIssues, "dup-2", "same.id") && count(dupIssues, "dup-1") == 0);
+
+    auto lo = mods::discover(build("loadorder", {
+        {"lo-a", R"({"load_order": {"before": ["lo-b"]}})"}, {"lo-b", R"({"load_order": {"before": ["lo-a"]}})"},
+        {"lo-c", R"({"load_order": {"before": ["lo-d"], "after": ["lo-d"]}})"}, {"lo-d", "{}"},
+        {"lo-e", R"({"dependencies": ["lo-f"], "load_order": {"before": ["lo-f"]}})"}, {"lo-f", "{}"},
+        {"lo-g", R"({"load_order": {"before": ["lo-h"]}})"}, {"lo-h", "{}"}}));
+    const auto loIssues = mods::issues(lo);
+    EXPECT(note(loIssues, "lo-a", "load order") && note(loIssues, "lo-b", "load order"));
+    EXPECT(note(loIssues, "lo-c", "load order") && note(loIssues, "lo-e", "load order"));
+    EXPECT(count(loIssues, "lo-g") == 0 && count(loIssues, "lo-d") == 0 && count(loIssues, "lo-f") == 0);
+
+    // --- order_by_priority hints ---
+    // Legacy order is by folder name, highest first: z-dep, y-aft, b-bef, a-mod.
+    auto hinted = mods::discover(build("order", {
+        {"a-mod", R"({"dependencies": ["z-dep"], "load_order": {"after": ["y-aft"], "before": ["b-bef"]}})"},
+        {"z-dep", "{}"}, {"y-aft", "{}"}, {"b-bef", "{}"}}));
+    for (const bool disc : {true, false}) {
+        auto ranked = hinted;
+        mods::order_by_priority(ranked, {}, disc);
+        EXPECT(ranked.size() == 4);
+        EXPECT(position(ranked, "b-bef") < position(ranked, "a-mod"));
+        EXPECT(position(ranked, "a-mod") < position(ranked, "z-dep"));
+        EXPECT(position(ranked, "a-mod") < position(ranked, "y-aft"));
+        // A saved order lists the mods: the hints no longer apply.
+        const std::vector<std::string> saved{"z-dep", "y-aft", "b-bef", "a-mod"};
+        ranked = hinted;
+        mods::order_by_priority(ranked, saved, disc);
+        EXPECT(position(ranked, "z-dep") == 0 && position(ranked, "y-aft") == 1);
+        EXPECT(position(ranked, "b-bef") == 2 && position(ranked, "a-mod") == 3);
+        // Only some are saved: they stay first, the others follow their hints.
+        ranked = hinted;
+        mods::order_by_priority(ranked, {"z-dep"}, disc);
+        EXPECT(position(ranked, "z-dep") == 0);
+        EXPECT(position(ranked, "b-bef") < position(ranked, "a-mod") && position(ranked, "a-mod") < position(ranked, "y-aft"));
+    }
+    auto loop = mods::discover(build("hintloop", {{"h-a", R"({"load_order": {"after": ["h-b"]}})"},
+                                                  {"h-b", R"({"load_order": {"after": ["h-a"]}})"}, {"h-c", "{}"}}));
+    for (const bool disc : {true, false}) {
+        mods::order_by_priority(loop, {}, disc);
+        EXPECT(loop.size() == 3 && loop[0].id == "h-c" && loop[1].id == "h-b" && loop[2].id == "h-a");   // legacy: name, descending
+    }
+    // The priority still decides when the screen orders mods without hints.
+    auto prio = mods::discover(build("priority", {{"p-low", R"({"priority": 1})"}, {"p-high", R"({"priority": 50})"}}));
+    mods::order_by_priority(prio, {}, false);
+    EXPECT(prio[0].id == "p-high");
+    mods::order_by_priority(prio, {}, true);
+    EXPECT(prio[0].id == "p-low");   // legacy disc order ignores the priority: name, descending
+
+    // --- compare_versions, valid_package_id ---
+    EXPECT(mods::compare_versions("1.2", "1.10") < 0 && mods::compare_versions("1.10", "1.2") > 0);
+    EXPECT(mods::compare_versions("1.0", "1") == 0 && mods::compare_versions("1", "1.0.0") == 0);
+    EXPECT(mods::compare_versions("1.2-beta", "1.2") == 0 && mods::compare_versions("", "0") == 0);
+    EXPECT(mods::compare_versions("", "") == 0 && mods::compare_versions("2", "10") < 0);
+    EXPECT(mods::compare_versions("1.0.1", "1") > 0 && mods::compare_versions("1", "1.0.1") < 0);
+    EXPECT(mods::compare_versions("1.2", "1.2.0.0") == 0 && mods::compare_versions("0.9", "1.0") < 0);
+    EXPECT(!mods::valid_package_id("") && mods::valid_package_id("a") && mods::valid_package_id("9"));
+    EXPECT(mods::valid_package_id(std::string(64, 'a')) && !mods::valid_package_id(std::string(65, 'a')));
+    EXPECT(!mods::valid_package_id("Abc") && !mods::valid_package_id("aBc"));
+    EXPECT(!mods::valid_package_id(".abc") && !mods::valid_package_id("_abc") && !mods::valid_package_id("-abc"));
+    EXPECT(mods::valid_package_id("a.b_c-d") && mods::valid_package_id("a-"));
+    EXPECT(!mods::valid_package_id("a b") && !mods::valid_package_id("a/b") && !mods::valid_package_id("a+b"));
+    EXPECT(!mods::valid_package_id("a\xC3\xA9"));
+
+    // --- disc_folders ---
+    const auto discs = root / "disc";
+    fs::create_directories(discs / "none");
+    fs::create_directories(discs / "files-only" / "files");
+    fs::create_directories(discs / "overlay-only" / "overlay");
+    fs::create_directories(discs / "both" / "overlay");
+    fs::create_directories(discs / "both" / "files");
+    const auto folderOf = [&](const char* name) { return (discs / name).generic_string(); };
+    EXPECT(mods::disc_folders(folderOf("none")).empty());
+    EXPECT(mods::disc_folders(folderOf("files-only")) == (std::vector<std::string>{folderOf("files-only") + "/files"}));
+    EXPECT(mods::disc_folders(folderOf("overlay-only")) == (std::vector<std::string>{folderOf("overlay-only") + "/overlay"}));
+    EXPECT(mods::disc_folders(folderOf("both")) ==
+           (std::vector<std::string>{folderOf("both") + "/files", folderOf("both") + "/overlay"}));
+    EXPECT(mods::disc_folders(folderOf("missing")).empty());
+
+    // --- fe10::vfs::normalize and key ---
+    EXPECT(fe10::vfs::normalize("") == "" && fe10::vfs::normalize("/") == "" && fe10::vfs::normalize("///") == "");
+    EXPECT(fe10::vfs::normalize("/a//b\\c/") == "a/b/c" && fe10::vfs::normalize("a") == "a");
+    EXPECT(fe10::vfs::normalize("\\\\a\\\\b\\") == "a/b" && fe10::vfs::normalize("a/./b") == "a/./b");
+    EXPECT(fe10::vfs::normalize("Scripts//C0101.cmb") == "Scripts/C0101.cmb");
+    EXPECT(fe10::vfs::key("") == "" && fe10::vfs::key("/Scripts\\C0101.CMB/") == "scripts/c0101.cmb");
+    EXPECT(fe10::vfs::key("\\\\\xC3\x89" "A/\xC3\x80" "B") == "\xC3\x89" "a/\xC3\x80" "b");   // non-ASCII bytes stay
+    EXPECT(fe10::vfs::key("\xC3\x89") == "\xC3\x89" && fe10::vfs::key("Z@[`{") == "z@[`{");
+
+    // --- the Mods screen ---
+    // fe10_mods_dir() is fixed by the first test: use its folder and keep only these mods in it.
+    const fs::path screen = fe10_mods_dir();
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(screen, ec)) fs::remove_all(entry.path());
+    const auto put = [&](const char* folder, const std::string& text) {
+        fs::create_directories(screen / folder);
+        std::ofstream(screen / folder / "mod.json") << text;
+    };
+    put("mm-user", R"({"name": "UserMod", "author": "Zed", "dependencies": ["mm-lib"]})");
+    put("mm-lib", R"({"name": "LibMod", "version": "1.0.0"})");
+    put("mm-host", R"({"name": "HostMod", "version": "<b>&\"", "author": "<i>'x'&"})");
+    fs::create_directories(screen / "mm-legacy");
+    std::ofstream(screen / "mm-legacy" / "mod.ini") << "[mod]\nname = LegacyMod\n";
+    fs::create_directories(screen / "mm-host" / "files" / "Sub");
+    fs::create_directories(screen / "mm-host" / "overlay" / "sub");
+    std::ofstream(screen / "mm-host" / "files" / "Sub" / "a.bin").close();
+    std::ofstream(screen / "mm-host" / "overlay" / "sub" / "A.bin").close();   // the same path in both folders
+    fs::create_directories(screen / "mm-lib" / "overlay" / "Sub");
+    std::ofstream(screen / "mm-lib" / "overlay" / "Sub" / "a.BIN").close();
+    ModManager manager;
+    auto page = manager.html();
+    const auto toggleOf = [&](const std::string& text, const char* name) {
+        const auto at = text.find(name);
+        const auto id = at == std::string::npos ? at : text.find("mod-toggle-", at);
+        return id == std::string::npos ? std::string() : text.substr(id, text.find('\'', id) - id);
+    };
+    const auto buttonOf = [&](const std::string& text, const std::string& id) {
+        const auto at = text.find("id='" + id + "'");
+        return at == std::string::npos ? std::string() : text.substr(at, text.find("</button>", at) - at);
+    };
+    EXPECT(page.find("Version &lt;b&gt;&amp;&quot;") != std::string::npos);
+    EXPECT(page.find("by &lt;i&gt;&#39;x&#39;&amp;") != std::string::npos);
+    EXPECT(page.find("<b>") == std::string::npos && page.find("<i>") == std::string::npos);
+    EXPECT(page.find("Version 1.0.0</p>") != std::string::npos && page.find("by Zed</p>") != std::string::npos);
+    EXPECT(page.find("\xC2\xB7") != std::string::npos);   // the separator, only for the mod with both
+    EXPECT(page.find("\xC2\xB7", page.find("\xC2\xB7") + 1) == std::string::npos);
+    EXPECT(page.find("Version 1.0.0 ") == std::string::npos && page.find("by Zed") == page.rfind("by Zed"));
+    {
+        const auto legacyAt = page.find("LegacyMod");
+        const auto legacyEnd = page.find("mod-row-", legacyAt);
+        EXPECT(legacyAt != std::string::npos);
+        EXPECT(page.substr(legacyAt, legacyEnd - legacyAt).find("Version") == std::string::npos);
+        EXPECT(page.substr(legacyAt, legacyEnd - legacyAt).find(" by ") == std::string::npos);
+    }
+    EXPECT(page.find("Not loaded") == std::string::npos && page.find("mod-blocked") == std::string::npos);
+    // The same path in two folders of one mod counts once, and the other mod's overlay folder counts.
+    EXPECT(page.find("Shares 1 disc file with") != std::string::npos && page.find("Shares 2 disc") == std::string::npos);
+    EXPECT(page.find("Shares 1 disc file with") != page.rfind("Shares 1 disc file with"));   // both mods say it
+
+    // Switching the library off: the mod that needs it is still switched on but does not load.
+    const auto userToggle = toggleOf(page, "UserMod");
+    const auto libToggle = toggleOf(page, "LibMod");
+    EXPECT(!userToggle.empty() && !libToggle.empty() && userToggle != libToggle);
+    EXPECT(buttonOf(page, userToggle).find("Disable") != std::string::npos);
+    manager.action(libToggle);
+    EXPECT(std::string(fe10_setting("mods.mm-lib", "")) == "off");
+    page = manager.html();
+    EXPECT(page.find("Not loaded") != std::string::npos);
+    EXPECT(page.find("switched off") != std::string::npos && page.find("class='mod-conflict mod-blocked'") != std::string::npos);
+    EXPECT(buttonOf(page, userToggle).find("Disable") != std::string::npos);   // the switch, not "loads"
+    EXPECT(buttonOf(page, libToggle).find("Enable") != std::string::npos);
+    EXPECT(page.find("Shares") == std::string::npos);   // only loading mods count: the host has nobody to share with
+    // The dependent can be switched off although it does not load, and the notices go away.
+    manager.action(userToggle);
+    EXPECT(std::string(fe10_setting("mods.mm-user", "")) == "off");
+    page = manager.html();
+    EXPECT(page.find("Not loaded") == std::string::npos && page.find("switched off") == std::string::npos);
+    EXPECT(buttonOf(page, userToggle).find("Enable") != std::string::npos);
+    manager.action(userToggle);
+    manager.action(libToggle);
+    EXPECT(std::string(fe10_setting("mods.mm-user", "")) == "on" && std::string(fe10_setting("mods.mm-lib", "")) == "on");
+    page = manager.html();
+    EXPECT(page.find("Not loaded") == std::string::npos && page.find("Shares 1 disc file with") != std::string::npos);
+
+    // Other issues show under their mod, escaped, with a plain note for the non-blocking ones.
+    put("mm-user", R"({"name": "UserMod", "dependencies": ["mm-lib"], "conflicts": ["mm-host"]})");
+    put("mm-bad", R"({"name": "Bad <mod>", "dependencies": ["no.such<mod>"]})");
+    manager.refresh();
+    page = manager.html();
+    EXPECT(page.find("Conflicts with &quot;HostMod&quot;.") != std::string::npos);
+    EXPECT(page.find("class='mod-conflict'>Conflicts with") != std::string::npos);
+    EXPECT(page.find("class='mod-conflict mod-blocked'>Needs the mod &quot;no.such&lt;mod&gt;&quot;") != std::string::npos);
+    EXPECT(page.find("Bad &lt;mod&gt;") != std::string::npos && page.find("Bad <mod>") == std::string::npos);
+    EXPECT(page.find("Not loaded") != std::string::npos);   // the mod with the missing dependency is switched on
+    return pass;
+}
+
+// "settings" of mod.json: parsing, the stored value, and the controls of the Mods screen.
+static bool mod_settings(const fs::path& dir) {
+    namespace mods = fe10::mods;
+    bool pass = true;
+    const auto root = dir / "catalog-settings";
+    const auto put = [&](const fs::path& base, const std::string& folder, const std::string& text) {
+        fs::create_directories(base / folder);
+        std::ofstream(base / folder / "mod.json", std::ios::binary) << text;
+    };
+    const auto settingOf = [](const mods::Manifest& mod, const std::string& name) {
+        for (const auto& setting : mod.settings)
+            if (setting.name == name) return setting;
+        return mods::Manifest::Setting{};
+    };
+    const auto names = [](const mods::Manifest& mod) {
+        std::string list;
+        for (const auto& setting : mod.settings) list += setting.name + ",";
+        return list;
+    };
+    const std::string all = R"json({"name": "All", "settings": [
+        {"name": "fast", "type": "bool", "default": true},
+        {"name": "level", "type": "int", "default": 3, "min": 1, "max": 4, "label": "Level", "description": "How much"},
+        {"name": "gain", "type": "float", "default": 0.5, "min": 0, "max": 1},
+        {"name": "mode", "type": "string", "default": "a", "options": ["a", {"value": "b", "label": "Bee"}]},
+        {"name": "pick", "type": "int", "default": 2, "options": [1, {"value": 2, "label": "Two"}, 3]},
+        {"name": "title", "type": "string", "default": "hello"}]})json";
+    put(root, "s-all", all);
+
+    // --- parsing ---
+    const auto mod = mods::read_manifest(root.generic_string(), "s-all");
+    EXPECT(mod.error.empty() && mod.settings.size() == 6);
+    EXPECT(names(mod) == "fast,level,gain,mode,pick,title,");
+    const auto fast = settingOf(mod, "fast"), level = settingOf(mod, "level"), gain = settingOf(mod, "gain");
+    const auto modeSetting = settingOf(mod, "mode"), pick = settingOf(mod, "pick"), title = settingOf(mod, "title");
+    EXPECT(fast.type == mods::settingBool && fast.fallback == "on" && fast.label == "fast" && fast.description.empty());
+    EXPECT(!fast.hasMin && !fast.hasMax && fast.options.empty());
+    EXPECT(level.type == mods::settingInt && level.fallback == "3" && level.label == "Level" && level.description == "How much");
+    EXPECT(level.hasMin && level.hasMax && level.min == 1 && level.max == 4);
+    EXPECT(gain.type == mods::settingFloat && gain.fallback == "0.5" && gain.hasMin && gain.min == 0 && gain.max == 1);
+    EXPECT(modeSetting.type == mods::settingString && modeSetting.fallback == "a" && modeSetting.options.size() == 2);
+    EXPECT(modeSetting.options[0].value == "a" && modeSetting.options[0].label == "a");
+    EXPECT(modeSetting.options[1].value == "b" && modeSetting.options[1].label == "Bee");
+    EXPECT(pick.options.size() == 3 && pick.options[0].value == "1" && pick.options[1].label == "Two");
+    EXPECT(title.type == mods::settingString && title.fallback == "hello" && title.options.empty());
+    EXPECT(mods::setting_key(mod, "fast") == "mod-config.s-all.fast");
+
+    // Every refusal skips its entry; the valid ones around it stay.
+    std::string skip = R"json({"settings": [{"name": "ok1", "type": "bool", "default": false},)json";
+    for (const char* bad : {
+             R"json({"name": "a b", "type": "bool", "default": true})json",
+             R"json({"name": "", "type": "bool", "default": true})json",
+             R"json({"name": "dot.name", "type": "bool", "default": true})json",
+             R"json({"name": "x", "type": "color", "default": true})json",
+             R"json({"name": "x", "default": true})json",
+             R"json({"name": "x", "type": "bool"})json",
+             R"json({"name": "x", "type": "bool", "default": 1})json",
+             R"json({"name": "x", "type": "int", "default": 1.5})json",
+             R"json({"name": "x", "type": "int", "default": "1"})json",
+             R"json({"name": "x", "type": "float", "default": "1"})json",
+             R"json({"name": "x", "type": "string", "default": 7})json",
+             R"json({"name": "x", "type": "string", "default": "a ;b"})json",
+             R"json({"name": "x", "type": "string", "default": " padded"})json",
+             R"json({"name": "x", "type": "string", "default": "line\nbreak"})json",
+             R"json({"name": "x", "type": "int", "default": 1, "min": 5, "max": 2})json",
+             R"json({"name": "x", "type": "int", "default": 9, "max": 5})json",
+             R"json({"name": "x", "type": "bool", "default": true, "min": 0})json",
+             R"json({"name": "x", "type": "int", "default": 1, "options": [1, 1.5]})json",
+             R"json({"name": "x", "type": "int", "default": 3, "options": [1, 2]})json",
+             R"json({"name": "x", "type": "float", "default": 1, "options": [1]})json",
+             R"json({"name": "x", "type": "string", "default": "a", "label": 5})json",
+             R"json({"name": "ok1", "type": "int", "default": 1})json",
+             "12", "null"})
+        skip += std::string(bad) + ",";
+    skip += R"json({"name": "ok2", "type": "int", "default": 2, "options": [2, 4]}, {"name": "ok3", "type": "string", "default": ""}]})json";
+    put(root, "s-skip", skip);
+    const auto skipped = mods::read_manifest(root.generic_string(), "s-skip");
+    EXPECT(skipped.error.empty() && names(skipped) == "ok1,ok2,ok3,");
+    EXPECT(settingOf(skipped, "ok1").fallback == "off" && settingOf(skipped, "ok3").fallback.empty());
+
+    std::string many = R"json({"settings": [)json";
+    for (int i = 0; i < 40; ++i)
+        many += std::string(i ? "," : "") + R"json({"name": "s)json" + std::to_string(i) + R"json(", "type": "bool", "default": true})json";
+    put(root, "s-many", many + "]}");
+    const auto limited = mods::read_manifest(root.generic_string(), "s-many");
+    EXPECT(limited.settings.size() == 32 && limited.settings.front().name == "s0" && limited.settings.back().name == "s31");
+    put(root, "s-object", R"json({"name": "O", "settings": {"name": "x"}})json");
+    const auto notArray = mods::read_manifest(root.generic_string(), "s-object");
+    EXPECT(notArray.error.empty() && notArray.settings.empty());
+    EXPECT(mods::read_manifest(root.generic_string(), "s-none").settings.empty());
+
+    // --- the stored value ---
+    const auto value = [&](const char* name, const char* stored) {
+        const auto key = mods::setting_key(mod, name);
+        if (stored) fe10_setting_set(key.c_str(), stored);
+        return mods::setting_value(mod, settingOf(mod, name));
+    };
+    EXPECT(value("fast", nullptr) == "on" && value("level", nullptr) == "3" && value("gain", nullptr) == "0.5");
+    EXPECT(value("mode", nullptr) == "a" && value("pick", nullptr) == "2" && value("title", nullptr) == "hello");
+    EXPECT(value("fast", "off") == "off" && value("fast", "no") == "off" && value("fast", "true") == "on");
+    EXPECT(value("fast", "maybe") == "on" && value("fast", "") == "on");
+    EXPECT(value("level", "2") == "2" && value("level", "1") == "1" && value("level", "4") == "4");
+    EXPECT(value("level", "5") == "3" && value("level", "0") == "3" && value("level", "abc") == "3");
+    EXPECT(value("level", "2.5") == "3" && value("level", "") == "3" && value("level", "9999999999999999999999") == "3");
+    EXPECT(value("gain", "0.25") == "0.25" && value("gain", "1") == "1" && value("gain", "2") == "0.5");
+    EXPECT(value("gain", "nan") == "0.5" && value("gain", "inf") == "0.5" && value("gain", "x") == "0.5");
+    EXPECT(value("mode", "b") == "b" && value("mode", "zzz") == "a" && value("mode", "") == "a");
+    EXPECT(value("pick", "3") == "3" && value("pick", "4") == "2" && value("pick", "x") == "2");
+    EXPECT(value("title", "any text") == "any text" && value("title", "") .empty());
+    EXPECT(value("title", " pad") == "hello" && value("title", "a ;b") == "hello" && value("title", "tab\there") == "hello");
+    EXPECT(value("title", std::string(1025, 'a').c_str()) == "hello");
+    for (const char* name : {"fast", "level", "gain", "mode", "pick", "title"})
+        fe10_setting_set(mods::setting_key(mod, name).c_str(), "");
+
+    // --- the Mods screen ---
+    const fs::path screen = fe10_mods_dir();
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(screen, ec)) fs::remove_all(entry.path());
+    put(screen, "cfg-on", R"json({"name": "CfgOn", "settings": [
+        {"name": "fast", "type": "bool", "default": false, "label": "Fast <b>&\"", "description": "Desc <i>&'x'"},
+        {"name": "level", "type": "int", "default": 3, "min": 1, "max": 4, "label": "Level"},
+        {"name": "gain", "type": "float", "default": 0.5, "min": 0, "max": 1, "label": "Gain"},
+        {"name": "mode", "type": "string", "default": "a", "label": "Mode",
+         "options": ["a", {"value": "b", "label": "Bee <u>&\""}]},
+        {"name": "title", "type": "string", "default": "he<l>lo", "label": "Title"},
+        {"name": "free", "type": "float", "default": 5, "label": "Free"}]})json");
+    put(screen, "cfg-off", R"json({"name": "CfgOff", "default": false,
+        "settings": [{"name": "fast", "type": "bool", "default": false, "label": "OffLabel"}]})json");
+    put(screen, "cfg=bad", R"json({"name": "CfgBad",
+        "settings": [{"name": "fast", "type": "bool", "default": false, "label": "BadLabel"}]})json");
+    put(screen, "cfg-none", R"json({"name": "CfgNone"})json");
+    ModManager manager;
+    auto page = manager.html();
+    const auto indexOf = [&](const std::string& text, const char* name) {
+        const auto at = text.find(name);
+        const auto id = at == std::string::npos ? at : text.find("mod-toggle-", at);
+        return id == std::string::npos ? std::string() : text.substr(id + 11, text.find('\'', id) - id - 11);
+    };
+    const auto section = [&](const std::string& text, const char* name) {
+        const auto at = text.find(std::string("<strong>") + name);
+        return at == std::string::npos ? std::string() : text.substr(at, text.find("mod-row-", at) - at);
+    };
+    const auto on = indexOf(page, "CfgOn");
+    const auto off = indexOf(page, "CfgOff");
+    const auto bad = indexOf(page, "CfgBad");
+    EXPECT(!on.empty() && !off.empty() && !bad.empty());
+    const auto buttonOf = [&](const std::string& text, const std::string& id) {
+        const auto at = text.find("id='" + id + "'");
+        return at == std::string::npos ? std::string() : text.substr(at, text.find("</button>", at) - at);
+    };
+    const auto control = [&](const std::string& index, const char* suffix) { return "mod-cfg-" + index + "-" + suffix; };
+    const auto stored = [&](const char* folder, const char* name) {
+        return std::string(fe10_setting((std::string("mod-config.") + folder + "." + name).c_str(), "<unset>"));
+    };
+    // The labels and descriptions are escaped; one control of each kind is there.
+    EXPECT(page.find("Fast &lt;b&gt;&amp;&quot;") != std::string::npos);
+    EXPECT(page.find("Desc &lt;i&gt;&amp;&#39;x&#39;") != std::string::npos);
+    EXPECT(page.find("Bee &lt;u&gt;&amp;&quot;") != std::string::npos && page.find("he&lt;l&gt;lo") != std::string::npos);
+    EXPECT(page.find("<b>") == std::string::npos && page.find("<i>") == std::string::npos &&
+           page.find("<u>") == std::string::npos && page.find("<l>") == std::string::npos);
+    EXPECT(page.find("id='" + control(on, "0-toggle") + "'") != std::string::npos);
+    EXPECT(page.find("id='" + control(on, "1-dec") + "'") != std::string::npos);
+    EXPECT(page.find("id='" + control(on, "1-inc") + "'") != std::string::npos);
+    EXPECT(page.find("id='" + control(on, "3-o0") + "'") != std::string::npos);
+    EXPECT(page.find("id='" + control(on, "3-o1") + "'") != std::string::npos);
+    EXPECT(page.find("id='" + control(on, "4-") ) == std::string::npos);   // a free string has no control
+    EXPECT(page.find("Edit it in settings.ini.") != std::string::npos);
+    EXPECT(page.find("<span>3</span>") != std::string::npos && page.find("<span>0.5</span>") != std::string::npos);
+    EXPECT(page.find("Bee &lt;u&gt;&amp;&quot; (selected)") == std::string::npos && page.find("a (selected)") != std::string::npos);
+    EXPECT(section(page, "CfgNone").find("mod-cfg-") == std::string::npos);
+    // A mod that is switched off or whose folder cannot be part of a key gets no controls.
+    EXPECT(page.find("OffLabel") == std::string::npos && page.find("BadLabel") == std::string::npos);
+    EXPECT(section(page, "CfgBad").find("folder name cannot be used") != std::string::npos);
+    EXPECT(section(page, "CfgBad").find("mod-cfg-") == std::string::npos);
+
+    // bool
+    EXPECT(buttonOf(page, control(on, "0-toggle")).find("Off") != std::string::npos);
+    manager.action(control(on, "0-toggle"));
+    EXPECT(stored("cfg-on", "fast") == "on");
+    EXPECT(buttonOf(manager.html(), control(on, "0-toggle")).find(">On") != std::string::npos);
+    manager.action(control(on, "0-toggle"));
+    EXPECT(stored("cfg-on", "fast") == "off");
+    // int: steps of one, clamped to min and max
+    manager.action(control(on, "1-inc"));
+    EXPECT(stored("cfg-on", "level") == "4");
+    manager.action(control(on, "1-inc"));
+    EXPECT(stored("cfg-on", "level") == "4");
+    EXPECT(manager.html().find("<span>4</span>") != std::string::npos);
+    for (int i = 0; i < 5; ++i) manager.action(control(on, "1-dec"));
+    EXPECT(stored("cfg-on", "level") == "1");
+    // float: a twentieth of the range, clamped
+    manager.action(control(on, "2-inc"));
+    EXPECT(stored("cfg-on", "gain") == "0.55");
+    for (int i = 0; i < 12; ++i) manager.action(control(on, "2-inc"));
+    EXPECT(stored("cfg-on", "gain") == "1");
+    for (int i = 0; i < 25; ++i) manager.action(control(on, "2-dec"));
+    EXPECT(stored("cfg-on", "gain") == "0");
+    manager.action(control(on, "2-inc"));
+    EXPECT(stored("cfg-on", "gain") == "0.05");
+    // float without bounds: steps of 0.1
+    manager.action(control(on, "5-inc"));
+    manager.action(control(on, "5-inc"));
+    manager.action(control(on, "5-inc"));
+    EXPECT(stored("cfg-on", "free") == "5.3");
+    // options
+    manager.action(control(on, "3-o1"));
+    EXPECT(stored("cfg-on", "mode") == "b");
+    EXPECT(manager.html().find("Bee &lt;u&gt;&amp;&quot; (selected)") != std::string::npos);
+    manager.action(control(on, "3-o7"));
+    EXPECT(stored("cfg-on", "mode") == "b");
+    manager.action(control(on, "3-o0"));
+    EXPECT(stored("cfg-on", "mode") == "a");
+    // Values with no control, a wrong operation or a bad index change nothing.
+    manager.action(control(on, "4-inc"));
+    manager.action(control(on, "4-o0"));
+    manager.action(control(on, "0-inc"));
+    manager.action(control(on, "3-inc"));
+    manager.action(control(on, "9-toggle"));
+    manager.action(control(on, "x-toggle"));
+    manager.action("mod-cfg-" + on);
+    manager.action("mod-cfg-" + on + "-");
+    EXPECT(stored("cfg-on", "title") == "<unset>");
+    // The changes were saved to settings.ini.
+    fe10_settings_load();
+    EXPECT(stored("cfg-on", "level") == "1" && stored("cfg-on", "free") == "5.3" && stored("cfg-on", "fast") == "off");
+    EXPECT(readText(fs::path(fe10_user_dir()) / "settings.ini").find("[mod-config]") != std::string::npos);
+    // Switched-off and unsafe-folder mods: the action is refused too.
+    manager.action(control(off, "0-toggle"));
+    manager.action(control(bad, "0-toggle"));
+    EXPECT(stored("cfg-off", "fast") == "<unset>" && stored("cfg=bad", "fast") == "<unset>");
+    // Switching the mod off hides its controls; switching it on brings them back with the saved values.
+    manager.action("mod-toggle-" + on);
+    page = manager.html();
+    EXPECT(page.find("Fast &lt;b&gt;") == std::string::npos && page.find("mod-cfg-" + on + "-") == std::string::npos);
+    manager.action(control(on, "1-inc"));
+    EXPECT(stored("cfg-on", "level") == "1");
+    manager.action("mod-toggle-" + on);
+    EXPECT(manager.html().find("Fast &lt;b&gt;") != std::string::npos);
+    // The switched-off mod shows them once it is switched on.
+    manager.action("mod-toggle-" + off);
+    EXPECT(manager.html().find("OffLabel") != std::string::npos);
+    return pass;
+}
+
+// The "panel" of mod.json, the status values file and the panel page of the Mods screen.
+static bool mod_panel(const fs::path& dir) {
+    namespace mods = fe10::mods;
+    bool pass = true;
+    std::vector<mods::Manifest::Setting> settings;
+    const auto settingsJson = fe10::json::parse(R"json([{"name": "seed", "type": "int", "default": 7}])json");
+    EXPECT(settingsJson && mods::parse_settings(&*settingsJson, true, settings) && settings.size() == 1);
+    const auto parse = [&](const std::string& text, bool strict, mods::Panel& panel, std::vector<std::string>& problems) {
+        problems.clear();
+        const auto document = fe10::json::parse(text);
+        return document && mods::parse_panel(&*document, settings, strict, panel, &problems);
+    };
+    mods::Panel panel;
+    std::vector<std::string> problems;
+
+    // --- parsing ---
+    EXPECT(parse(R"json({"title": "Growth randomizer", "items": [
+        {"type": "heading", "text": "Seed"},
+        {"type": "text", "text": "Line one\nline two"},
+        {"type": "setting", "name": "seed"},
+        {"type": "status", "key": "last_seed", "label": "Last seed", "fallback": "not played yet"},
+        {"type": "status", "key": "Other-2", "future": true}], "future": 1})json", true, panel, problems));
+    EXPECT(problems.empty() && panel.present && panel.title == "Growth randomizer" && panel.items.size() == 5);
+    if (panel.items.size() == 5) {
+        EXPECT(panel.items[0].type == mods::panelHeading && panel.items[0].text == "Seed");
+        EXPECT(panel.items[1].type == mods::panelText && panel.items[1].text == "Line one\nline two");
+        EXPECT(panel.items[2].type == mods::panelSetting && panel.items[2].name == "seed");
+        EXPECT(panel.items[3].type == mods::panelStatus && panel.items[3].name == "last_seed" &&
+               panel.items[3].label == "Last seed" && panel.items[3].fallback == "not played yet");
+        EXPECT(panel.items[4].name == "Other-2" && panel.items[4].label.empty() && panel.items[4].fallback.empty());
+    }
+    EXPECT(parse(R"json({})json", true, panel, problems) && panel.present && panel.title.empty() && panel.items.empty());
+    EXPECT(mods::parse_panel(nullptr, settings, true, panel, &problems) && !panel.present);
+
+    // Each refusal: the strict check fails; the lenient one skips the item with one warning.
+    const std::string longText(mods::maxPanelText + 1, 'a');
+    for (const std::string& bad : std::vector<std::string>{
+             R"json({"type": "picture", "text": "x"})json",
+             R"json({"text": "no type"})json",
+             R"json("text")json",
+             R"json({"type": "heading"})json",
+             R"json({"type": "heading", "text": ""})json",
+             R"json({"type": "heading", "text": 5})json",
+             R"json({"type": "heading", "text": "two\nlines"})json",
+             R"json({"type": "text", "text": "tab\there"})json",
+             "{\"type\": \"text\", \"text\": \"" + longText + "\"}",
+             R"json({"type": "setting", "name": "unknown"})json",
+             R"json({"type": "setting", "name": "a b"})json",
+             R"json({"type": "setting"})json",
+             R"json({"type": "status", "key": "a b"})json",
+             R"json({"type": "status", "key": ""})json",
+             R"json({"type": "status", "key": 5})json",
+             "{\"type\": \"status\", \"key\": \"" + std::string(65, 'k') + "\"}",
+             R"json({"type": "status", "key": "k", "label": 5})json",
+             "{\"type\": \"status\", \"key\": \"k\", \"fallback\": \"" + longText + "\"}",
+             R"json({"type": "status", "key": "k", "fallback": "a\nb"})json"}) {
+        const auto text = R"json({"items": [{"type": "heading", "text": "kept"}, )json" + bad + "]}";
+        EXPECT(!parse(text, true, panel, problems));
+        EXPECT(parse(text, false, panel, problems) && panel.present && panel.items.size() == 1);
+        EXPECT(problems.size() == 1 && problems[0].find("skips 1 invalid item") != std::string::npos);
+    }
+    EXPECT(parse(R"json({"items": [{"type": "setting", "name": "gone"}, 3]})json", false, panel, problems));
+    EXPECT(problems.size() == 1 && problems[0].find("skips 2 invalid items (first: item 1: unknown setting \"gone\")") !=
+                                       std::string::npos);
+    std::string many = R"json({"items": [)json";
+    for (size_t i = 0; i <= mods::maxPanelItems; ++i)
+        many += std::string(i ? "," : "") + R"json({"type": "heading", "text": "h)json" + std::to_string(i) + "\"}";
+    many += "]}";
+    EXPECT(!parse(many, true, panel, problems));
+    EXPECT(parse(many, false, panel, problems) && panel.items.size() == mods::maxPanelItems);
+    EXPECT(problems.size() == 1 && problems[0].find("more than 64 items") != std::string::npos);
+    EXPECT(!parse(R"json([1])json", true, panel, problems));
+    EXPECT(parse(R"json([1])json", false, panel, problems) && !panel.present && problems.size() == 1);
+    EXPECT(!parse(R"json({"items": {}})json", true, panel, problems));
+    EXPECT(parse(R"json({"items": {}})json", false, panel, problems) && panel.present && panel.items.empty());
+    const auto longTitle = "{\"title\": \"" + std::string(mods::maxPanelTitle + 1, 't') + "\"}";
+    EXPECT(parse("{\"title\": \"" + std::string(mods::maxPanelTitle, 't') + "\"}", true, panel, problems));
+    EXPECT(!parse(longTitle, true, panel, problems) && !parse(R"json({"title": 1})json", true, panel, problems));
+    EXPECT(parse(longTitle, false, panel, problems) && panel.present && panel.title.empty() && problems.size() == 1);
+
+    // --- the status values ---
+    std::vector<std::pair<std::string, std::string>> values;
+    using Values = std::vector<std::pair<std::string, std::string>>;
+    EXPECT(mods::parse_panel_values(R"json({"version": 1, "values": {"a": "x", "B_2-c": "y <z>"}})json", values));
+    EXPECT(values == (Values{{"a", "x"}, {"B_2-c", "y <z>"}}));
+    EXPECT(mods::parse_panel_values(R"json({"version": 1})json", values) && values.empty());
+    for (const std::string& refused : std::vector<std::string>{R"json({"version": 2, "values": {"a": "x"}})json",
+                                      R"json({"version": "1", "values": {"a": "x"}})json",
+                                      R"json({"values": {"a": "x"}})json",
+                                      R"json({"version": 1, "values": ["x"]})json",
+                                      R"json([1])json", R"json({"version": 1, "values": {"a": "x"})json", ""}) {
+        EXPECT(!mods::parse_panel_values(refused, values) && values.empty());
+    }
+    std::string padded = R"json({"version": 1, "values": {"a": "x"}})json";
+    padded += std::string(mods::maxPanelValuesFile - padded.size(), ' ');
+    EXPECT(mods::parse_panel_values(padded, values) && values.size() == 1);
+    padded += ' ';
+    EXPECT(!mods::parse_panel_values(padded, values) && values.empty());
+    EXPECT(mods::parse_panel_values("{\"version\": 1, \"values\": {\"ok\": \"1\", \"a b\": \"x\", \"\": \"x\", \"" +
+                                    std::string(65, 'k') + "\": \"x\", \"num\": 5, \"obj\": {}, \"ctl\": \"a\\u0001\", "
+                                    "\"nl\": \"a\\nb\", \"long\": \"" + std::string(mods::maxPanelValue + 1, 'v') +
+                                    "\", \"max\": \"" + std::string(mods::maxPanelValue, 'v') + "\", \"ok\": \"2\"}}",
+                                    values));
+    EXPECT(values == (Values{{"ok", "2"}, {"max", std::string(mods::maxPanelValue, 'v')}}));
+    std::string full = R"json({"version": 1, "values": {)json";
+    for (size_t i = 0; i <= mods::maxPanelValues; ++i)
+        full += std::string(i ? "," : "") + "\"k" + std::to_string(i) + "\": \"v\"";
+    EXPECT(mods::parse_panel_values(full + ", \"k0\": \"again\"}}", values) && values.size() == mods::maxPanelValues);
+    EXPECT(!values.empty() && values.front().second == "again" && values.back().first == "k31");
+
+    // --- the Mods screen ---
+    const fs::path screen = fe10_mods_dir();
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(screen, ec)) fs::remove_all(entry.path());
+    const auto put = [&](const std::string& folder, const std::string& text) {
+        fs::create_directories(screen / folder);
+        std::ofstream(screen / folder / "mod.json", std::ios::binary) << text;
+    };
+    put("panel-mod", R"json({"name": "Panel <Mod>", "settings": [
+        {"name": "seed", "type": "int", "default": 7, "min": 0, "max": 9, "label": "Seed <n>"}],
+        "panel": {"title": "Seeds <&>", "items": [
+            {"type": "heading", "text": "About <b>"},
+            {"type": "text", "text": "First <script>\nsecond"},
+            {"type": "setting", "name": "seed"},
+            {"type": "status", "key": "last_seed", "label": "Last <seed>", "fallback": "not played <yet>"},
+            {"type": "status", "key": "rolls", "label": "Rolls"},
+            {"type": "status", "key": "plain"},
+            {"type": "picture", "text": "skipped"}]}})json");
+    put("plain-mod", R"json({"name": "Plain", "panel": 5})json");
+    const auto userDir = fs::path(fe10_user_dir());
+    const auto statusFile = userDir / "mod-ui" / "panel-mod.json";
+    const auto writeStatus = [&](const std::string& text) {
+        fs::create_directories(statusFile.parent_path());
+        std::ofstream(statusFile, std::ios::binary) << text;
+    };
+    writeStatus(R"json({"version": 1, "values": {"last_seed": "12<34>", "bad key": "x"}})json");
+    ModManager manager;
+    auto html = manager.html();
+    const auto rowOf = [&](const std::string& text, const char* name) {
+        const auto at = text.find(name);
+        const auto id = at == std::string::npos ? at : text.find("mod-toggle-", at);
+        return id == std::string::npos ? std::string() : text.substr(id + 11, text.find('\'', id) - id - 11);
+    };
+    const auto row = rowOf(html, "Panel &lt;Mod&gt;");
+    const auto plain = rowOf(html, "Plain");
+    EXPECT(!row.empty() && !plain.empty());
+    EXPECT(html.find("id='mod-panel-" + row + "'") != std::string::npos);
+    EXPECT(html.find("id='mod-panel-" + plain + "'") == std::string::npos);
+    EXPECT(html.find("Its panel skips 1 invalid item (item 7: unknown type).") != std::string::npos);
+    EXPECT(html.find("Its mod.json &quot;panel&quot; is not an object") != std::string::npos);
+    EXPECT(!manager.showingPanel());
+    manager.action("mod-panel-" + plain);
+    EXPECT(!manager.showingPanel());
+
+    manager.action("mod-panel-" + row);
+    EXPECT(manager.showingPanel() && !manager.confirming());
+    html = manager.html();
+    EXPECT(html.find("Seeds &lt;&amp;&gt;") != std::string::npos && html.find("About &lt;b&gt;") != std::string::npos);
+    EXPECT(html.find("First &lt;script&gt;<br/>second") != std::string::npos);
+    EXPECT(html.find("<script>") == std::string::npos && html.find("<b>") == std::string::npos);
+    EXPECT(html.find("Seed &lt;n&gt;") != std::string::npos);
+    EXPECT(html.find("id='mod-cfg-" + row + "-0-inc'") != std::string::npos);
+    EXPECT(html.find("<span>Last &lt;seed&gt;</span><span>12&lt;34&gt;</span>") != std::string::npos);
+    EXPECT(html.find("<span>Rolls</span><span>\xE2\x80\x94</span>") != std::string::npos);
+    EXPECT(html.find("<span>plain</span><span>\xE2\x80\x94</span>") != std::string::npos);
+    EXPECT(html.find("skipped") == std::string::npos && html.find("mod-toggle-") == std::string::npos);
+    EXPECT(html.find("Plain") == std::string::npos);
+    EXPECT(html.find("<span>Last") < html.find("<span>Rolls") && html.find("About") < html.find("First"));
+
+    // The setting controls work and save as on the list; the other row actions wait.
+    manager.action("mod-cfg-" + row + "-0-inc");
+    fe10_settings_load();
+    EXPECT(std::string(fe10_setting("mod-config.panel-mod.seed", "")) == "8");
+    EXPECT(manager.showingPanel() && manager.html().find("<span>8</span>") != std::string::npos);
+    manager.action("mod-toggle-" + row);
+    manager.action("mod-remove-" + row);
+    EXPECT(manager.showingPanel() && !manager.confirming() && fe10_mod_enabled(fe10_mods_dir(), "panel-mod"));
+
+    // The status file is read when the page opens and on refresh().
+    writeStatus(R"json({"version": 1, "values": {"last_seed": "99", "rolls": "3"}})json");
+    EXPECT(manager.html().find("<span>12&lt;34&gt;</span>") != std::string::npos);
+    manager.refresh();
+    html = manager.html();
+    EXPECT(manager.showingPanel() && html.find("<span>99</span>") != std::string::npos &&
+           html.find("<span>Rolls</span><span>3</span>") != std::string::npos);
+    writeStatus(R"json({"version": 1, "values": {"last_seed": ")json" + std::string(mods::maxPanelValuesFile, 'x') + "\"}}");
+    manager.refresh();
+    EXPECT(manager.html().find("<span>not played &lt;yet&gt;</span>") != std::string::npos);
+    writeStatus(R"json({"version": 3, "values": {"last_seed": "99"}})json");
+    manager.refresh();
+    EXPECT(manager.html().find("<span>not played &lt;yet&gt;</span>") != std::string::npos);
+    fs::remove(statusFile);
+    manager.refresh();
+    EXPECT(manager.showingPanel() && manager.html().find("<span>not played &lt;yet&gt;</span>") != std::string::npos);
+
+    // Back returns to the list; a switched-off mod shows its settings without controls.
+    EXPECT(manager.back() && !manager.showingPanel() && !manager.back());
+    EXPECT(manager.html().find("id='mod-panel-" + row + "'") != std::string::npos);
+    manager.action("mod-toggle-" + row);
+    EXPECT(!fe10_mod_enabled(fe10_mods_dir(), "panel-mod"));
+    manager.action("mod-panel-" + row);
+    html = manager.html();
+    EXPECT(manager.showingPanel() && html.find("Enable the mod to change its settings.") != std::string::npos);
+    EXPECT(html.find("mod-cfg-") == std::string::npos && html.find("<span>8</span>") != std::string::npos);
+    manager.action("mod-cfg-" + row + "-0-inc");
+    fe10_settings_load();
+    EXPECT(std::string(fe10_setting("mod-config.panel-mod.seed", "")) == "8");
+    EXPECT(manager.back());
+    manager.action("mod-toggle-" + row);
+    // A mod whose panel disappears closes the page.
+    manager.action("mod-panel-" + row);
+    put("panel-mod", R"json({"name": "Panel <Mod>"})json");
+    manager.refresh();
+    EXPECT(manager.html().find("Plain") != std::string::npos && !manager.showingPanel());
+    return pass;
+}
+
 int main() {
     auto dir = fs::temp_directory_path() /
         ("fe10-launcher-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -831,7 +1673,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && sliders(dir) && extraction_bar() && shader_bar() && progress(dir) && mod_manager(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && sliders(dir) && extraction_bar() && shader_bar() && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

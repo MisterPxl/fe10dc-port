@@ -1,0 +1,30 @@
+{
+  "id": "org.fe10port.growth-randomizer",
+  "name": "Growth Randomizer",
+  "version": "1.0.0",
+  "author": "FE10 port contributors",
+  "description": "Randomizes the growth rates of every character in memory when the game's tables are loaded. Changes nothing on disc. Off by default.",
+  "min_port_version": "1.0.0",
+  "dependencies": [],
+  "conflicts": [],
+  "load_order": {
+    "after": [],
+    "before": []
+  },
+  "variants": [],
+  "default": false,
+  "priority": 0,
+  "categories": "",
+  "update_url": "",
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "seed", "type": "int", "default": 0, "min": 0, "max": 2147483647, "label": "Seed",
+      "description": "0 picks a seed once and remembers it (see the log). The same seed gives the same growths." },
+    { "name": "spread", "type": "int", "default": 20, "min": 0, "max": 100, "label": "Spread",
+      "description": "Largest change of one growth, in percentage points. 0 changes nothing." },
+    { "name": "keep_total", "type": "bool", "default": true, "label": "Keep total",
+      "description": "Keep each character's sum of the eight growths." },
+    { "name": "log_changes", "type": "bool", "default": false, "label": "Log changes",
+      "description": "Write one log line per changed character." }
+  ]
+}

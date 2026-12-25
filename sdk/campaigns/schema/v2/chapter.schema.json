@@ -1,0 +1,360 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Campaign chapter v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "map", "units", "victory", "defeat", "events"],
+  "definitions": {
+    "arrival": {
+      "description": "Arrives as this turn starts. Without it: there from the start. The first unit of the defeat has none.",
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 99
+    },
+    "turns": {"type": "integer", "minimum": 1, "maximum": 98},
+    "sets": {
+      "description": "Story flags set by this victory.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "../common.schema.json#/definitions/id"}
+    }
+  },
+  "properties": {
+    "name": {"$ref": "../common.schema.json#/definitions/text"},
+    "radiant": {
+      "description": "Optional RD scene. The origin translates chapter tiles to absolute scene tiles.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["map", "x", "y"],
+      "properties": {
+        "map": {"$ref": "../common.schema.json#/definitions/id"},
+        "x": {"$ref": "../common.schema.json#/definitions/natural"},
+        "y": {"$ref": "../common.schema.json#/definitions/natural"}
+      }
+    },
+    "music": {
+      "description": "Optional. Theme of the map: music of the player's disc, or a WAV file in art/ (PCM of 16 or 24 bits, mono or stereo, 8000 to 48000 Hz, up to 64 MiB). Absent: the theme of the disc's chapter at this place.",
+      "anyOf": [
+        {"type": "string", "maxLength": 64, "pattern": "^BGM_[A-Z0-9_]+$"},
+        {"allOf": [{"$ref": "../common.schema.json#/definitions/path"}, {"pattern": "\\.wav$"}]}
+      ]
+    },
+    "map": {
+      "description": "Terrain IDs in rows. The top left cell is (0, 0).",
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "array", "minItems": 1, "items": {"$ref": "../common.schema.json#/definitions/id"}}
+    },
+    "heights": {
+      "description": "Optional. Height of each tile corner in tenths of a tile: one row and column more than map, heights[y][x] being the top left corner of tile (x, y). Absent means level ground.",
+      "type": "array",
+      "minItems": 2,
+      "items": {"type": "array", "minItems": 2, "items": {"type": "integer", "minimum": 0, "maximum": 100}}
+    },
+    "props": {
+      "description": "Optional. Scenery of the generated map. x and y are the top left tile of the footprint once turned, turn counts quarter turns. model is a preset or MAP/MODEL of the disc. closed says whether units on foot are kept out; without it the rules of the disc hold.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model", "x", "y"],
+        "properties": {
+          "model": {"anyOf": [{"$ref": "../common.schema.json#/definitions/id"}, {"type": "string", "pattern": "^bmap[0-9]{4}[a-z]?/[a-z0-9_]{1,40}$"}]},
+          "x": {"$ref": "../common.schema.json#/definitions/natural"},
+          "y": {"$ref": "../common.schema.json#/definitions/natural"},
+          "turn": {"type": "integer", "minimum": 0, "maximum": 3},
+          "closed": {"type": "boolean"}
+        }
+      }
+    },
+    "places": {
+      "description": "Optional. Tiles where a player unit can do something, once. visit: the unit on the tile reads the text and gets the item. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "text"],
+            "properties": {
+              "kind": {"const": "visit"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "speaker": {"$ref": "../common.schema.json#/definitions/id"},
+              "text": {"$ref": "../common.schema.json#/definitions/text"},
+              "item": {"$ref": "../common.schema.json#/definitions/id"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "item"],
+            "properties": {
+              "kind": {"const": "chest"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "item": {"$ref": "../common.schema.json#/definitions/id"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y"],
+            "properties": {
+              "kind": {"const": "door"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "turn": {"type": "integer", "minimum": 0, "maximum": 3}
+            }
+          }
+        ]
+      }
+    },
+    "units": {
+      "description": "Initial placements. Each ID is local to this chapter. A player unit joins, is forced, or is a free place.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "character", "side", "deploy", "x", "y", "items"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "character": {"$ref": "../common.schema.json#/definitions/id"},
+              "side": {"const": "player"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "deploy": {"const": "join"},
+              "turn": {"$ref": "#/definitions/arrival"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "character", "side", "deploy", "x", "y"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "character": {"$ref": "../common.schema.json#/definitions/id"},
+              "side": {"const": "player"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "deploy": {"const": "forced"},
+              "turn": {"$ref": "#/definitions/arrival"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "side", "deploy", "x", "y"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "side": {"const": "player"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "deploy": {"const": "free"},
+              "turn": {"$ref": "#/definitions/arrival"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "character", "side", "x", "y", "items"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "character": {"$ref": "../common.schema.json#/definitions/id"},
+              "side": {"enum": ["enemy", "ally", "other"]},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "ai": {
+                "description": "What the unit does in its turn. Without it: advance.",
+                "enum": ["advance", "near", "wait", "hold", "idle"]
+              },
+              "turn": {"$ref": "#/definitions/arrival"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "character", "side", "x", "y", "items", "ai", "to"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "character": {"$ref": "../common.schema.json#/definitions/id"},
+              "side": {"enum": ["enemy", "ally", "other"]},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "ai": {"const": "walk"},
+              "to": {
+                "description": "The tile it walks to when it cannot attack.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["x", "y"],
+                "properties": {
+                  "x": {"$ref": "../common.schema.json#/definitions/natural"},
+                  "y": {"$ref": "../common.schema.json#/definitions/natural"}
+                }
+              },
+              "turn": {"$ref": "#/definitions/arrival"}
+            }
+          }
+        ]
+      }
+    },
+    "victory": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {"const": "rout"},
+            "set": {"$ref": "#/definitions/sets"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "unit", "x", "y"],
+          "properties": {
+            "kind": {
+              "description": "escape: any player unit may leave by the tile, and the chapter is won when this one does. It is a unit of the defeat.",
+              "enum": ["seize", "arrive", "escape"]
+            },
+            "unit": {"$ref": "../common.schema.json#/definitions/id"},
+            "x": {"$ref": "../common.schema.json#/definitions/natural"},
+            "y": {"$ref": "../common.schema.json#/definitions/natural"},
+            "set": {"$ref": "#/definitions/sets"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "unit"],
+          "properties": {
+            "kind": {"const": "boss"},
+            "unit": {
+              "description": "An enemy unit. Nobody else in the chapter has its character.",
+              "$ref": "../common.schema.json#/definitions/id"
+            },
+            "set": {"$ref": "#/definitions/sets"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "turns"],
+          "properties": {
+            "kind": {"const": "survive"},
+            "turns": {"$ref": "#/definitions/turns"},
+            "set": {"$ref": "#/definitions/sets"}
+          }
+        }
+      ]
+    },
+    "defeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "unit"],
+      "properties": {
+        "kind": {"const": "unit_lost"},
+        "unit": {
+          "description": "A player unit who is there from the start.",
+          "$ref": "../common.schema.json#/definitions/id"
+        },
+        "others": {
+          "description": "More player units to keep alive. They may arrive later.",
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {"$ref": "../common.schema.json#/definitions/id"}
+        },
+        "turns": {
+          "description": "The last turn: the chapter is lost as the next one starts.",
+          "$ref": "#/definitions/turns"
+        }
+      }
+    },
+    "events": {
+      "description": "Dialogue lines in order. The speaker is a character ID.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["on", "speaker", "text"],
+        "properties": {
+          "on": {
+            "allOf": [{"$ref": "../common.schema.json#/definitions/id"}],
+            "description": "start, victory, defeat or the ID of a moment."
+          },
+          "speaker": {"$ref": "../common.schema.json#/definitions/id"},
+          "text": {"$ref": "../common.schema.json#/definitions/text"},
+          "if": {
+            "allOf": [{"$ref": "../common.schema.json#/definitions/id"}],
+            "description": "Show this line only when the flag is set."
+          },
+          "side": {
+            "enum": ["left", "right"],
+            "description": "Show the speaker's portrait on this side. Lines with one that follow each other make one conversation."
+          }
+        }
+      }
+    },
+    "moments": {
+      "description": "Optional. When lines of the dialogue play during the chapter, once each. A line names the ID in on. Each needs a line.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "on", "turn"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "on": {"const": "turn"},
+              "turn": {"$ref": "#/definitions/turns"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "on", "x", "y", "width", "height"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "on": {"const": "area", "description": "A player unit ends its move here. x and y are the top left tile."},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "width": {"type": "integer", "minimum": 1},
+              "height": {"type": "integer", "minimum": 1}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "on", "unit", "with"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "on": {"const": "talk"},
+              "unit": {"description": "The player unit who may choose Talk.", "$ref": "../common.schema.json#/definitions/id"},
+              "with": {"description": "Another unit. If it is the player's too, either may start.", "$ref": "../common.schema.json#/definitions/id"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "on", "unit"],
+            "properties": {
+              "id": {"$ref": "../common.schema.json#/definitions/id"},
+              "on": {"const": "battle"},
+              "unit": {"description": "An enemy unit. The lines play before its fight.", "$ref": "../common.schema.json#/definitions/id"},
+              "with": {"description": "The player unit it fights. Without it: anybody who has no moment of their own with this enemy.", "$ref": "../common.schema.json#/definitions/id"}
+            }
+          }
+        ]
+      }
+    }
+  }
+}

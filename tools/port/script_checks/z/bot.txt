@@ -1,0 +1,17 @@
+# Closing lot Z check (check.sh, run_lot.sh ... 34000): second prologue entry, Micaiah waits,
+# fixed RNG, Edward (unit 6) attacks the nearest bandit, the phase ends by itself
+# (nobody left to act), the enemy phase runs and the dump is taken at turn 2.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+pick Wait
+settle 200
+log MARK setup
+dump
+rngset 4660 22136 39612
+wait 30
+log MARK attack
+act 6 1 1
+settle 300
+log MARK after
+dump

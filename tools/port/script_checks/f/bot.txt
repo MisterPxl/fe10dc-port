@@ -1,0 +1,40 @@
+wait 100
+rngset 291 1110 1929
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+pick Wait
+settle 200
+blinkpin 1
+settle 200
+log MARK start
+rewindinfo
+rngset 4660 22136 39612
+wait 30
+settle 200
+log MARK after-A
+statedump @OUT@/after-A.fe10dump after-A
+act 6 1 1
+settle 300
+log MARK after-attack
+statedump @OUT@/after-attack.fe10dump after-attack
+rewindinfo
+rngset 8738 13107 17476
+wait 30
+settle 200
+log MARK after-C
+rewind 1 600
+settle 200
+rewind 1 600
+settle 200
+rewind 1 600
+settle 200
+rewind 1 600
+settle 200
+log MARK after-rewind
+rewindinfo
+rngset 4369 8738 13107
+wait 30
+settle 200
+log MARK end
+quit

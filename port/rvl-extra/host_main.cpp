@@ -1,6 +1,7 @@
 /* host_main.cpp: entry point of fe10_host, the whole game linked natively (P2).
  *
  *   fe10_host [FILES_DIR]        FILES_DIR defaults to orig/RFEE01/files; a disc image works too
+ *   fe10_host --campaign PACKAGE [FILES_DIR]   a packaged campaign, with its own saves
  *
  * Does what the Wii boot does before the game's main (__start @ 0x80006124, crt0):
  *   __init_registers / __init_hardware (__OSPSInit, __OSFPRInit, __OSCacheInit)
@@ -37,6 +38,8 @@
 #ifdef FE10_PRELAUNCH
 #include "fe10/prelaunch.hpp"
 #include "../ui/desktop.hpp"
+#include "../editor/campaign_host.hpp"
+#include "fe10/mod_catalog.hpp"
 #include <atomic>
 extern "C" void aurora_shutdown(void);
 #include "fe10/setup.h"
@@ -491,6 +494,18 @@ int main(int argc, char** argv) {
 #ifdef FE10_PRELAUNCH
     const bool noModsSession = argc == 3 && !strcmp(argv[1], fe10::disc::unmoddedSessionArgument);
     gameSession = noModsSession || (argc == 3 && !strcmp(argv[1], fe10::disc::gameSessionArgument));
+    const bool campaign = argc > 1 && !strcmp(argv[1], fe10::disc::campaignArgument);
+    const char* campaignFiles = argc > 3 ? argv[3] : "orig/RFEE01/files";
+    if (campaign) {
+        const auto error = argc == 3 || argc == 4
+            ? fe10::campaign::host::prepare(fe10::mods::host_path(argv[2]), campaignFiles)
+            : std::string("Usage: fe10_host --campaign PACKAGE_FOLDER [FILES_DIR]");
+        if (!error.empty()) {   /* never fall back to the normal game and its saves */
+            fe10::campaign::host::show_error(error);
+            return fe10::disc::campaignRefused;
+        }
+        gameSession = true;
+    }
     const bool bypassDirectLaunch = !gameSession && fe10::ui::startupShiftHeld();
     if (gameSession) fe10_crash_use_launcher();
     if (noModsSession) {
@@ -502,6 +517,12 @@ int main(int argc, char** argv) {
     }
 #endif
     const char* files = argc > 1 ? argv[1] : "orig/RFEE01/files";
+#ifndef FE10_PRELAUNCH
+    if (argc > 1 && !strcmp(argv[1], "--campaign")) {
+        fprintf(stderr, "fe10: campaigns need the desktop build\n");
+        return 3;
+    }
+#endif
 #if defined(__APPLE__) && !defined(FE10_IOS)
     if (argc <= 1 || !strncmp(argv[1], "-psn", 4) || !strcmp(argv[1], "-NSDocumentRevisionsDebugMode")) {
         if (const char* f = appBundleSetup()) files = f;
@@ -550,7 +571,7 @@ int main(int argc, char** argv) {
 #endif
     bool graphics = fe10_gfx_init(argc, argv) != 0;
 #ifdef FE10_PRELAUNCH
-    if (gameSession) files = argv[2];
+    if (gameSession) files = campaign ? campaignFiles : argv[2];
     if (!launcherDir.empty()) {
         fe10::ui::prelaunch(launcherDir, launcherExecutable, bypassDirectLaunch);
         aurora_shutdown();

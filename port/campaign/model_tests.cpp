@@ -1,0 +1,213 @@
+// The checker must return a usable model, including the distinction between
+// a character template and multiple placements of that character.
+#include "campaign.hpp"
+#include "project_io.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    std::fprintf(stderr, "Campaign model test failed on line %d: %s\n", __LINE__, #condition); \
+    return 1; \
+} } while (false)
+
+int main() {
+    std::string error = "previous error";
+    auto project = fe10::campaign::load(".", error);
+    CHECK(project && error.empty());
+    CHECK(project->id == "river-post" && project->name == "The River Post" && project->revision == 1);
+    CHECK(project->classes.size() == 2 && project->classes[0].move == 5);
+    CHECK(project->classes[0].radiant == "myrmidon" && project->classes[1].radiant == "bandit");
+    CHECK(project->characters.size() == 2 && project->characters[0].class_id == "runner");
+    CHECK(project->items.size() == 1 && project->items[0].uses == 3);
+    CHECK(project->items[0].radiant == "herb");
+    CHECK(project->terrain.size() == 3 && project->terrain[1].id == "ford");
+    CHECK(project->overlays.size() == 1 && project->overlays[0] == "river/sign.txt");
+    CHECK(project->modules.size() == 1 && project->modules[0] == "main.luau");
+    CHECK(project->chapters.size() == 2);
+    const auto& first = project->chapters[0];
+    CHECK(first.id == "crossing" && first.name == "Across the ford");
+    CHECK(first.radiant && first.radiant->map == "bmap0101");
+    CHECK(first.radiant->origin.x == 15 && first.radiant->origin.y == 17);
+    CHECK(first.map.size() == 3 && first.map[1].size() == 5 && first.map[1][2] == "ford");
+    CHECK(first.units.size() == 2 && first.units[0].character == "nell");
+    CHECK(first.units[0].items.size() == 1 && first.units[0].items[0] == "lamp");
+    CHECK(first.reach && first.reach->unit == first.units[0].id);
+    CHECK(first.reach->target.x == 4 && first.reach->target.y == 1);
+    CHECK(first.lose_if_lost == "courier");
+    CHECK(first.events.size() == 2 && first.events[1].trigger == "victory");
+    CHECK(first.events[1].speaker == "nell" && first.events[1].text.find("One light") == 0);
+    const auto& last = project->chapters[1];
+    CHECK(last.id == "beacon" && !last.reach && last.units.size() == 3);
+    CHECK(last.units[1].character == last.units[2].character && last.units[1].id != last.units[2].id);
+    CHECK(last.units[1].position.x == 2 && last.units[2].position.x == 0);
+    CHECK(fe10::campaign::fe10_limits(*project).empty());
+    CHECK(project->terrain[0].radiant.empty() && project->terrain[1].radiant.empty());
+
+    // The preset survives encode and load; terrain without one writes no field.
+    namespace fs = std::filesystem;
+    const auto copy = fs::temp_directory_path() / "fe10_campaign_terrain_preset";
+    fs::remove_all(copy);
+    fs::copy(".", copy, fs::copy_options::recursive);
+    project->terrain[1].radiant = "deep_water";
+    const auto docs = fe10::campaign::encode(*project);
+    CHECK(docs.at("database.json").find("\"radiant\": \"deep_water\"") != std::string::npos);
+    for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
+    auto reread = fe10::campaign::load(copy, error);
+    CHECK(reread && error.empty());
+    CHECK(reread->terrain[1].radiant == "deep_water" && reread->terrain[0].radiant.empty());
+    reread->terrain[1].radiant.clear();
+    CHECK(fe10::campaign::encode(*reread).at("database.json").find("deep_water") == std::string::npos);
+    fs::remove_all(copy);
+
+    // Format 2. The example is in the writer's own layout, so every field must come back.
+    fe10::campaign::ProjectFiles files;
+    auto next = files.open("../river-post-2", error);
+    CHECK(next && error.empty() && next->format == 2);
+    CHECK(next->army == std::vector<std::string>({"nell", "ivo"}) && next->flags.size() == 1);
+    CHECK(next->classes[0].base == "JID_BLADE" && next->characters[2].base == "PID_GOON");
+    CHECK(next->items[2].base == "IID_HERB" && next->classes[0].radiant.empty());
+    const auto& ford = next->chapters[0];
+    CHECK(ford.reach && ford.reach->kind == "arrive" && ford.sets == next->flags);
+    CHECK(ford.units[0].deploy == "join" && ford.units[0].items.size() == 2 && ford.units[2].deploy.empty());
+    {
+        auto calm = *next;
+        calm.chapters[0].units[2].ai = "hold";
+        calm.chapters[0].units[2].turn = 3;
+        calm.chapters[0].units.push_back(calm.chapters[0].units[2]);
+        calm.chapters[0].units[3].ai = "walk";
+        calm.chapters[0].units[3].to = fe10::campaign::Tile{2, 1};
+        calm.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}, {"chest", {2, 0}, {}, {}, "lamp"},
+                                    {"door", {3, 0}}, {"door", {0, 1}, {}, {}, {}, 1}};
+        calm.chapters[0].moments = {{"dusk", "turn", 2}, {"gate", "area", 0, {1, 2}, 3, 4}, {"duel", "battle", 0, {}, 1, 1, "sentry", "courier"}};
+        calm.chapters[0].events.push_back({"dusk", "nell", "Late.", {}, "left"});
+        const auto text = fe10::campaign::encode(calm);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"dusk\", \"on\": \"turn\", \"turn\": 2}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"gate\", \"on\": \"area\", \"x\": 1, \"y\": 2, \"width\": 3, \"height\": 4}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"duel\", \"on\": \"battle\", \"unit\": \"sentry\", \"with\": \"courier\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"text\": \"Late.\", \"side\": \"left\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"ai\": \"walk\", \"to\": {\"x\": 2, \"y\": 1}, \"turn\": 3}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"visit\", \"x\": 1, \"y\": 0, \"speaker\": \"watch\", \"text\": \"Go.\", \"item\": \"lamp\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"chest\", \"x\": 2, \"y\": 0, \"item\": \"lamp\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"door\", \"x\": 3, \"y\": 0}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"door\", \"x\": 0, \"y\": 1, \"turn\": 1}") != std::string::npos);
+        CHECK(fe10::campaign::encode(*next).at("chapters/crossing.json").find("\"ai\"") == std::string::npos);
+    }
+    const auto& hill = next->chapters[1];
+    CHECK(!hill.rout() && hill.keeps(hill.lose_if_lost) && !hill.limit && hill.also_lost.empty());
+    CHECK(hill.reach && hill.reach->kind == "seize" && hill.units[0].deploy == "forced");
+    CHECK(hill.units[1].deploy == "free" && hill.units[1].character.empty());
+    CHECK(hill.events[0].flag == "beacon_warned" && hill.events[1].flag.empty());
+    for (const auto& [name, text] : fe10::campaign::encode(*next)) {
+        std::ifstream in(fs::path("../river-post-2") / name, std::ios::binary);
+        std::string source((std::istreambuf_iterator<char>(in)), {});
+        source.erase(std::remove(source.begin(), source.end(), '\r'), source.end()); // a Windows checkout
+        CHECK(source == text);
+    }
+    CHECK(files.save_as(*next, copy).empty());
+    {
+        // Pictures go along with a copy, and only those the project names.
+        const auto own = fs::path(copy).concat("-own");
+        fs::create_directories(copy / "art/army");
+        std::ofstream(copy / "art/army/nell.png") << "a picture";
+        std::ofstream(copy / "art/knife.png") << "an icon";
+        std::ofstream(copy / "art/spare.png") << "another";
+        auto drawn = *next;
+        drawn.characters[0].portrait = drawn.characters[1].portrait = "army/nell.png";
+        drawn.items[0].icon = "knife.png";
+        drawn.chapters[0].music = "ford.wav"; // it goes with the pictures
+        drawn.chapters[1].music = "BGM_MAP04";
+        std::ofstream(copy / "art/ford.wav") << "a song";
+        const std::vector<std::string> named{"army/nell.png", "ford.wav", "knife.png"};
+        CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
+        fe10::campaign::ProjectFiles pictured;
+        CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());
+        CHECK(fs::file_size(own / "art/army/nell.png") == 9 && fs::file_size(own / "art/knife.png") == 7 && !fs::exists(own / "art/spare.png"));
+        auto again = pictured.open(own, error);
+        CHECK(again && again->characters[0].portrait == "army/nell.png" && again->characters[2].portrait.empty() &&
+              again->items[0].icon == "knife.png" && again->items[1].icon.empty() &&
+              again->chapters[0].music == "ford.wav" && again->chapters[1].music == "BGM_MAP04");
+        fs::remove_all(own);
+        CHECK(pictured.open(copy, error) && pictured.save(*next).empty() && files.open(copy, error));
+    }
+    next->army.push_back("watch"); // also an enemy
+    CHECK(!files.save(*next).empty());
+    next->army.pop_back();
+    next->chapters[1].units[1].items.push_back("lamp"); // never drop a field silently
+    CHECK(!files.save(*next).empty());
+    next->chapters[1].units[1].items.pop_back();
+    // What a record changes in its base comes back, and an empty skill list is not an absent one.
+    {
+        auto& role = next->classes[0].own;
+        auto& person = next->characters[0].own;
+        auto& weapon = next->items[0].own;
+        role.caps = {{"hp", 60}, {"res", 20}};
+        role.ranks = {{"sword", "SS"}, {"staff", "E"}};
+        role.skills.emplace();
+        next->classes[0].looks = {{"sword", "JID_BLADE"}, {"staff", "JID_PRIEST"}};
+        person.level = 5;
+        person.stats = {{"str", 9}, {"con", 8}};
+        person.growths = {{"hp", 80}, {"res", 0}};
+        person.ranks = {{"sword", "B"}};
+        person.skills = std::vector<std::string>{"SID_WRATH", "SID_A/B"};
+        weapon.weapon = {{"might", 9}, {"hit", 0}, {"crit", 5}, {"weight", 7}};
+        weapon.rank = "C";
+        next->terrain[0].own = {{"avoid", 20}, {"heal", 0}};
+        next->terrain[0].costs = {{"foot", 4}, {"rider", 0}};
+        const auto docs = fe10::campaign::encode(*next);
+        for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
+        auto again = fe10::campaign::load(copy, error);
+        CHECK(again && error.empty());
+        const auto same = [](const fe10::campaign::Values& a, const fe10::campaign::Values& b) {
+            return a.level == b.level && a.stats == b.stats && a.growths == b.growths && a.caps == b.caps &&
+                   a.ranks == b.ranks && a.skills == b.skills && a.weapon == b.weapon && a.rank == b.rank;
+        };
+        CHECK(same(again->classes[0].own, role));
+        CHECK(again->classes[0].looks == next->classes[0].looks && again->classes[1].looks.empty());
+        CHECK(same(again->characters[0].own, person));
+        CHECK(same(again->items[0].own, weapon));
+        CHECK(again->terrain[0].own == next->terrain[0].own && !again->terrain[1].changed() && again->terrain[0].costs == next->terrain[0].costs);
+        CHECK(again->classes[0].own.skills && again->classes[0].own.skills->empty());
+        CHECK(!again->classes[1].own.skills && !again->items[0].own.skills);
+        CHECK(fe10::campaign::encode(*again) == docs);
+        role = {};
+        next->classes[0].looks.clear();
+        person = {};
+        weapon = {};
+        next->terrain[0].own.clear();
+        next->terrain[0].costs.clear();
+    }
+    // Heights come back exactly in both formats, and a grid of the wrong size is refused.
+    for (auto* source : {&*project, &*next}) {
+        auto& chapter = source->chapters[0];
+        const auto before = fe10::campaign::encode(*source).at("chapters/" + chapter.id + ".json");
+        CHECK(before.find("heights") == std::string::npos);
+        chapter.heights.assign(chapter.map.size() + 1, std::vector<int>(chapter.map[0].size() + 1));
+        chapter.heights[1][2] = 100;
+        chapter.props = {{"house", {1, 0}, 0}, {"fence", {2, 2}, 3, false}, {"bmap0104/tree_day01", {0, 1}, 0, true}};
+        const auto docs = fe10::campaign::encode(*source);
+        CHECK(docs.at("chapters/" + chapter.id + ".json").find("\"heights\": [\n    [0, 0") != std::string::npos);
+        fs::remove_all(copy);
+        fs::copy(source == &*project ? "." : "../river-post-2", copy, fs::copy_options::recursive);
+        for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
+        auto again = fe10::campaign::load(copy, error);
+        CHECK(again && error.empty() && again->chapters[0].heights == chapter.heights);
+        CHECK(again->chapters[0].props.size() == 3 && again->chapters[0].props[1].model == "fence" && again->chapters[0].props[1].turn == 3);
+        CHECK(!again->chapters[0].props[0].closed && again->chapters[0].props[1].closed == false);
+        CHECK(again->chapters[0].props[2].model == "bmap0104/tree_day01" && again->chapters[0].props[2].closed == true);
+        CHECK(fe10::campaign::encode(*again) == docs);
+        CHECK(fe10::campaign::validate(*source, copy).empty());
+        chapter.heights[0].pop_back();
+        CHECK(!fe10::campaign::validate(*source, copy).empty());
+        chapter.heights[0].push_back(101);
+        CHECK(!fe10::campaign::validate(*source, copy).empty());
+        chapter.heights.clear();
+        chapter.props.clear();
+    }
+    fs::remove_all(copy);
+    return 0;
+}

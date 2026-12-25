@@ -36,6 +36,9 @@
 #include "appearance.hpp"
 #include "desktop.hpp"
 #include "fe10/prelaunch.hpp"
+#include "../editor/host.hpp"
+#include "../editor/campaign_host.hpp"
+#include "fe10/mod_catalog.hpp"
 #endif
 #include "fe10/setup.h"
 #include "fe10/restart.h"
@@ -336,8 +339,9 @@ int fe10_gfx_init(int argc, char** argv) {
     pipelineStart = std::chrono::steady_clock::now();
     aurora_initialize(argc, argv, &cfg);
 #ifdef FE10_PRELAUNCH
-    if (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
-                      !strcmp(argv[1], fe10::disc::unmoddedSessionArgument)))
+    if (fe10::campaign::host::active() ||
+        (argc == 3 && (!strcmp(argv[1], fe10::disc::gameSessionArgument) ||
+                       !strcmp(argv[1], fe10::disc::unmoddedSessionArgument))))
         fe10::ui::applyGameIcon(aurora_get_window());
 #endif
     if (getenv("FE10_TRACE_PIPELINES")) tracePipelines(0);
@@ -400,7 +404,9 @@ static void gameConfig(AuroraConfig& cfg) {
         mkdir(nativeCache.c_str(), 0755);
 #endif
 #ifdef FE10_PRELAUNCH
-        appCache = fe10::ui::desktopShaderCachePath();
+        // A campaign has its own profile, but draws with the same shaders.
+        const char* shared = getenv("FE10_CAMPAIGN_CACHE");
+        appCache = shared && *shared ? fe10::mods::path_text(fe10::mods::host_path(shared)) : fe10::ui::desktopShaderCachePath();
 #else
         appCache = nativeCache;
 #endif
@@ -431,6 +437,10 @@ void fe10_gfx_start_game(void) {
     fe10_mods_init();
     fe10_input_init();
     fe10_touch_init();
+#ifdef FE10_PRELAUNCH
+    if (fe10::campaign::host::active()) VISetWindowTitle(fe10::campaign::host::title());
+    else
+#endif
     VISetWindowTitle("Fire Emblem: Radiant Dawn (fe10_host)");
     gActive = true;
     // No game thread exists yet. Pump the window here until the first
@@ -663,6 +673,9 @@ static bool shotFrame(int frame) {
     return false;
 }
 static int renderEvery() {
+#ifdef FE10_PRELAUNCH
+    if (fe10::editor::host::booting()) return 8;
+#endif
     int s = gSceneEvery.load(std::memory_order_relaxed);
     return s > gRenderEvery ? s : gRenderEvery;
 }
@@ -691,6 +704,10 @@ void fe10_gfx_frame(void) {
     static int sFrames;
     std::unique_lock lk{gGfx};
     if (gInFrame) shots(sFrames, !gSkipping), pictures(sFrames, !gSkipping);
+#ifdef FE10_PRELAUNCH
+    if (gInFrame) fe10::editor::host::frame(sFrames, !gSkipping);
+    fe10::campaign::host::frame();
+#endif
     if (!gSkipping) {
         gRendered++;
         /* The frame that opens next stays open while the map is taken down (below) and is the first one
@@ -1177,6 +1194,15 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     if (chan == 0 && count > 0) {
         static u32 sPrev;
         u32 m = fe10_input_port_buttons();
+#ifdef FE10_PRELAUNCH
+        if (fe10::editor::host::active()) {
+            // A headless window has no physical pad. Supply exactly one
+            // sample even on release so each editor tap has a single edge.
+            n = 1;
+            memset(samples, 0, sizeof(KPADStatus));
+            m = fe10::editor::host::buttons(gFrameNo);
+        }
+#endif
         short cx, cy;
         int cm;
         if ((m || sPrev || fe10_input_camera(&cx, &cy, &cm)) && n <= 0) {   /* the pad reader runs only on a sample */
@@ -1228,7 +1254,11 @@ u32 fe10_PADRead(void* wii) {
    reads the injected buttons when no controller is attached */
 s32 fe10_WPADProbe(s32 chan, u32* type) {
     s32 r = WPADProbe(chan, type);
-    if ((getenv("FE10_AUTOPRESS") || fe10_bot_active() || fe10_input_virtual_remote()) && chan == 0 && r != 0) {
+    bool remote = getenv("FE10_AUTOPRESS") || fe10_bot_active() || fe10_input_virtual_remote();
+#ifdef FE10_PRELAUNCH
+    remote |= fe10::editor::host::active();
+#endif
+    if (remote && chan == 0 && r != 0) {
         if (type) *type = 0;
         r = 0;
     }

@@ -1,0 +1,32 @@
+# Lot E1 check (check.sh -> run_lot.sh). The bot plays to Micaiah's action menu (the fourth one
+# with Wait): Wait, then turn 1 ends; in the enemy phase a goon attacks Micaiah, which
+# triggers the battle talk C0101 #19. Tutorial offers are answered No, Micaiah is kept alive.
+# Turn 2 ends (the turn event #28 runs, in the enemy phase or, with mode 1's set_param, at the
+# start of the player phase). At turn 3 setflag sets gf_complete as the script command set()
+# does (the bot cannot play the prologue's town map to a rout: see docs/port/SERVICES.md, lot E1);
+# and the turn is ended; the chapter's own events then end it (#25, mandatory), and OK is pressed
+# through the ending into Part 1 chapter 1.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+pick Wait
+settle 200
+tutno 1
+guard 1
+keep 5
+pick 0x800 End
+nextturn
+log MARK turn2
+need 5
+settle 200
+pick 0x800 End
+nextturn
+log MARK turn3
+need 5
+settle 200
+setflag gf_complete
+settle 200
+pick 0x800 End
+label tail
+log MARK ending
+need 250 70 20000

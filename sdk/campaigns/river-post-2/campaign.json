@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "id": "river-post",
+  "name": "The River Post",
+  "revision": 2,
+  "chapters": ["crossing", "beacon"],
+  "army": ["nell", "ivo"],
+  "flags": ["beacon_warned"],
+  "rules": {
+    "runtime": "fe10.luau@1",
+    "modules": ["main.luau"]
+  }
+}

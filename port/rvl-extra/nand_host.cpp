@@ -32,6 +32,9 @@
 #endif
 
 #include "fe10/cloud.h"
+#include "fe10/nand_observer.h"
+
+#include <atomic>
 
 extern "C" const char* fe10_user_dir(void);   /* settings.cpp */
 
@@ -55,6 +58,7 @@ struct SafeCopy {
 };
 std::vector<SafeCopy> gSafe;
 std::unordered_map<const void*, void*> gUser;
+std::atomic<const Fe10NandObserver*> gObserver{nullptr};   /* fe10/nand_observer.h */
 
 void mkdirs(const std::string& path);
 /* FE10_NAND_TEMPLATE=DIR (tests): DIR holds save files (FE10_US.dat, banner.bin, i.e. the
@@ -373,7 +377,9 @@ int32_t NANDClose(void* info) {
         c.tmp.clear();
     }
     gFiles[fd] = nullptr;
-    if (res == NAND_OK && *((uint8_t*)info + 0x88) != 1) fe10_cloud_saved(gPaths[fd].c_str());
+    const bool committed = res == NAND_OK && *((uint8_t*)info + 0x88) != 1;
+    if (committed) fe10_cloud_saved(gPaths[fd].c_str());
+    if (const Fe10NandObserver* o = gObserver.load()) o->close(fd, committed);
     *(int32_t*)info = -1;
     return res;
 }
@@ -381,8 +387,10 @@ int32_t NANDSafeClose(void* info) { return NANDClose(info); }
 int32_t NANDRead(void* info, void* buf, uint32_t len) {
     FILE* f = fileOf(info);
     if (!f) return NAND_INVALID;
+    const long at = ftell(f);
     size_t n = fread(buf, 1, len, f);
-    if (trace()) fprintf(stderr, "fe10: NANDRead %u -> %zu\n", len, n);
+    if (trace()) fprintf(stderr, "fe10: NANDRead %u at 0x%lx -> %zu\n", len, at, n);
+    if (const Fe10NandObserver* o = gObserver.load()) o->read(*(int32_t*)info, gPaths[*(int32_t*)info].c_str(), at, buf, n);
     return (int32_t)n;
 }
 int32_t NANDReadAsync(void* info, void* buf, uint32_t len, NANDCallback cb, void* block) {
@@ -393,9 +401,11 @@ int32_t NANDReadAsync(void* info, void* buf, uint32_t len, NANDCallback cb, void
 int32_t NANDWrite(void* info, const void* buf, uint32_t len) {
     FILE* f = fileOf(info);
     if (!f) return NAND_INVALID;
+    const long at = ftell(f);
     size_t n = fwrite(buf, 1, len, f);
     if (fflush(f) != 0 || n != len) gSafe[*(int32_t*)info].ok = false;
-    if (trace()) fprintf(stderr, "fe10: NANDWrite %u -> %zu\n", len, n);
+    if (trace()) fprintf(stderr, "fe10: NANDWrite %u at 0x%lx -> %zu\n", len, at, n);
+    if (const Fe10NandObserver* o = gObserver.load()) o->write(*(int32_t*)info, gPaths[*(int32_t*)info].c_str(), at, buf, n);
     return (int32_t)n;
 }
 int32_t NANDSeek(void* info, int32_t off, int32_t whence) {
@@ -430,6 +440,8 @@ void NANDInitBanner(void* banner, uint32_t flag, const uint16_t* title, const ui
 }
 
 /* save export / import (savetransfer.cpp) */
+extern "C" void fe10_nand_set_observer(const Fe10NandObserver* observer) { gObserver.store(observer); }
+
 extern "C" const char* fe10_nand_local_data_dir(void) {
     static const std::string d = localRoot() + kHome;
     return d.c_str();

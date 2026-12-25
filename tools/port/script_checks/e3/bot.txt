@@ -1,0 +1,67 @@
+# Lot E3 check (check.sh -> run_lot.sh). From Micaiah's action menu of the prologue (the
+# scripted prologue input) each map is ended with the test shortcut `setflag gf_complete` (the
+# script command set(), as lot E1's check does) and End: the chapter's own flag_set event ends it,
+# and the next chapter starts (C0102, C0103, C0104). After C0104 the game opens the first base
+# (C0105, Part 1 chapter 4): `need` jumps to "label tail" when the base menu shows up.
+# Tutorial offers and the post-chapter save prompts are answered No.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+tutno 1
+guard 1
+keep 5
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+settle 200
+log MARK c0102
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+settle 200
+log MARK c0103
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+settle 200
+log MARK c0104
+setflag gf_complete
+settle 200
+pick 0x800 End
+need 0 40 60000
+label tail
+log MARK base
+basemenu
+tutno 0
+shot
+# Shop > Armory (weapon shop): 2 cancels leave it ("Come again.", then back to the submenu)
+basepick Shop
+wait 300
+press 0x100 4 600
+shot
+log MARK armory
+press 0x200 4 300
+press 0x200 4 300
+# Shop > Shop (item shop), one down in the submenu
+press 0x1 6 80
+press 0x100 4 600
+shot
+log MARK itemshop
+press 0x200 4 300
+press 0x200 4 300
+press 0x200 4 300
+shot
+# End: the next-chapter prompt starts on No, left is Yes
+basepick End
+wait 200
+press 0x8 4 60
+press 0x100 4 600
+tutno 1
+need 0 40 30000
+log MARK map
+wait 400
+shot
+quit

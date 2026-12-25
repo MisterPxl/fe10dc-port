@@ -141,8 +141,37 @@ static inline u8 Kind(MapUnit* m) {
 #if TARGET_PC   /* mod: battle models on the map (port/rvl-extra/battlemodels.cpp) */
 extern void* fn_800F43F0(MapUnit*);
 extern f32 fe10_battle_model_scale(const void* charData);
+extern const char* (*fe10_unit_look)(void* unit, int use);   /* fn_800F3360.c */
+extern void* fn_800F43F0(MapUnit*);
+extern char* fn_800F416C(MapUnit*);
+extern void fn_800F7410(MapUnit*, int);
+extern void fn_800F6AEC(MapUnit*, u32);
+extern void fn_800F4B94(MapUnit*, int);
+/* A class that looks like another one with some weapons: takes the other map model once the unit holds one.
+   Not during an attack or another motion that ends by itself: whoever started it waits for its end. */
+static void LookOfWeapon(MapUnit* m) {
+    if (!fe10_unit_look || !(m->flags & 2) || m->unkDA >= 0 || !fe10_unit_look(m, 2)) return;
+    int k = m->unkC7;
+    if (!((k >= 0 && k <= 3) || k == 27)) return;   /* wait, move, twait, walk, poise */
+    void* had = m->unkDC;
+    m->unkDC = NULL;   /* a unit without a model is asked for the one of its weapon */
+    void* wanted = fn_800F43F0(m);
+    m->unkDC = (struct UnitRef*)had;
+    if (wanted == had) return;
+    GXColor color = m->color;
+    Vec off = *(Vec*)&m->offX;
+    fn_800F7410(m, 0);
+    fn_800F6AEC(m, 0);
+    fn_800F4B94(m, k == 2 ? -1 : k);   /* tired or not is for the game to say */
+    if (getenv("FE10_TRACE_LOOK")) fprintf(stderr, "fe10: unit at %d,%d looks like %s, motion %d\n", m->mapX, m->mapY, fn_800F416C(m), k);
+    *(Vec*)&m->offX = off;
+    m->color = color;
+}
 #endif
 void fn_800F7A98(MapUnit* m) {
+#if TARGET_PC
+    LookOfWeapon(m);
+#endif
     Mtx34 t, rx, ry, s;
     Vec a = *(Vec*)&m->x;
     Vec b = *(Vec*)&m->offX;

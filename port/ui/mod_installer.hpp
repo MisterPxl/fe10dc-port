@@ -9,13 +9,14 @@
 
 namespace fe10::ui {
 
-// The questions around installModPackage(): one package waits for Install, is being
+// The questions around installModPackage(), for a mod or a campaign: one package waits for Install, is being
 // installed on a worker thread, or waits for Replace. Other mod actions pause meanwhile.
 class ModInstaller {
 public:
     struct Outcome {
         std::string notice; // Empty when html() now asks to replace a mod.
         bool installed = false;
+        bool campaign = false; // The package is a campaign, installed or not.
     };
 
     void offer(std::string package) { offered_ = std::move(package); }
@@ -37,6 +38,7 @@ private:
 
     std::string offered_, package_;
     std::string conflict_, conflictId_; // The package and the installed folder ID it would replace.
+    bool campaign_ = false;             // It would replace a campaign, and conflictId_ is its name.
     std::future<ModInstall> job_;
 };
 

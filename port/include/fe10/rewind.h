@@ -43,6 +43,15 @@ int fe10_rewind_overlay_open(void);     /* any thread: the game gets no port inp
 void fe10_rewind_ui_frame(int drawUi);  /* game thread, from fe10_mods_frame */
 void fe10_rewind_menu(void);            /* mod menu section "Rewind" */
 
+/* ---- extra snapshot state (lot F: fe10.rng mod streams) ----
+   A host module keeps state of its own with every snapshot. `save` is called on the game thread
+   when a snapshot is taken and gives its bytes through `put` (any number of calls, appended);
+   `restore` gets them back, on the game thread, when the game returns to that snapshot (after
+   the game state was read, whatever [rewind] rng says). At most 8 pairs; 1 = registered. */
+typedef void (*Fe10RewindPut)(void* ctx, const void* data, unsigned long size);
+int fe10_rewind_add_state(void (*save)(Fe10RewindPut put, void* ctx),
+                          void (*restore)(const void* data, unsigned long size));
+
 #ifdef __cplusplus
 }
 #endif

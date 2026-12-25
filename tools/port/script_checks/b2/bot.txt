@@ -1,0 +1,64 @@
+# Session 1 of check.sh: Micaiah waits, marker A (the mod's writes in mode 1), screenshots, the
+# enemy phase, turn 2, rewind to after the writes (marker B), Battle Save, rewind to before the
+# writes (marker C).
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+pick Wait
+settle 200
+blinkpin 1
+settle 200
+log MARK start
+dump
+rngset 4660 22136 39612
+wait 30
+settle 300
+log MARK after-write
+dump
+rewindinfo
+shot
+unit 7
+wait 60
+shot
+unit 6
+wait 60
+shot
+pick 0x800 End
+side 1
+nextturn
+log MARK turn2
+settle 300
+dump
+rewindinfo
+shot
+rewind 1
+settle 200
+rngset 4369 8738 13107
+wait 30
+settle 200
+log MARK rewound-1
+dump
+rewindinfo
+shot
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+log MARK saved
+wait 300
+press 0x200 4 200
+press 0x200 4 200
+rewind 1
+settle 200
+rngset 17476 21845 26214
+wait 30
+settle 200
+log MARK rewound-2
+dump
+rewindinfo
+shot
+quit

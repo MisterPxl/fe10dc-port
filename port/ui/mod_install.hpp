@@ -9,9 +9,10 @@ struct ModInstall {
     std::string error;    // empty on success
     std::string existing; // folder ID already installed, when that is why a plain install stopped
     bool replaced = false;
+    bool campaign = false; // a campaign package, installed to <user dir>/campaigns/<id>/package
 };
 
-// Install a folder or ZIP containing one mod.ini package. Without replace, an installed
+// Install a folder or ZIP containing one mod, or one campaign package (docs/formats/campaign.md). Without replace, an installed
 // mod with the same folder ID is left alone and named in the result. With replace, the
 // new package is copied and checked first, then swapped with the installed folder. If the
 // swap fails, the installed folder is put back.

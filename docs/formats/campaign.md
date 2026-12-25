@@ -1,0 +1,594 @@
+# Campaign source format
+
+Two formats exist. This page describes format 1, which Campaign Studio plays in the running game, then what changes in
+[format 2](#format-2), made for campaigns that keep their army from chapter to chapter.
+
+A campaign is a folder you can edit in a text editor. Start with
+[The River Post](../../sdk/campaigns/river-post/campaign.json), an original two-chapter
+example. The [C++ reader](../../port/campaign/campaign.cpp) checks the source without
+a disc, a GPU or a running game. [Campaign Studio](../port/EDITOR.md) can write the
+source and run the supported subset in a disposable Radiant Dawn session. A campaign in
+format 2 can be [packaged, installed and played](#install-and-play) with its own saves.
+
+## Try a change
+
+From the repository root, with CMake 3.20+, a C++17 compiler, Ninja and Python 3 for tests,
+run these commands. On Windows use the project's LLVM-MinGW toolchain with clang++.
+
+```sh
+cmake -S port/campaign -B build/campaign -G Ninja -DCMAKE_CXX_COMPILER=clang++
+cmake --build build/campaign
+ctest --test-dir build/campaign --output-on-failure --no-tests=error
+build/campaign/fe10_campaign_check sdk/campaigns/river-post
+build/campaign/fe10_campaign_check --fe10-limits sdk/campaigns/river-post
+```
+
+Copy the example into a working directory, for example `build/my-campaign`. Give it a new
+`id` and `name`. In [crossing.json](../../sdk/campaigns/river-post/chapters/crossing.json)
+change the courier's `x` from 0 to 1. Check the copy. Try 5 next. The map has five columns
+numbered 0 through 4, so the checker reports
+`chapters/crossing.json#/units/0/x: outside map width`.
+For a third chapter, copy an existing chapter to `chapters/return.json`, change its name
+and append `"return"` to the manifest's `chapters` array.
+
+The CLI reports the first source error with a relative file name and a zero-based field
+path, or a byte offset for malformed JSON. Exit 0 means the requested checks passed, 1
+means a source or target error, and 2 means invalid command syntax. The optional target
+pass reports all [known projection limits](../port/EDITOR_PLAN.md#engine-constraints).
+It cannot prove a map is solvable, compile new tables or simulate the game.
+
+The [JSON Schemas](../../sdk/campaigns/schema/) give field suggestions and check individual
+documents. The repository's VS Code settings associate them with `sdk/campaigns/*/`.
+For another location, associate the same three files by pattern in your workspace.
+Keep the common schema beside them. Run the checker for duplicate keys, cross-file
+references, file names, tile occupancy and target limits.
+
+## Layout and identity
+
+```text
+campaign.json               project identity and play order
+database.json               shared records
+chapters/<id>.json          one file per listed chapter
+files/<disc path>           optional VFS overlay
+art/<name>.png              optional pictures that the database names (format 2)
+art/<name>.wav              optional music that chapters name (format 2)
+res/main.luau               required only with rules
+res/<module>.luau           optional additional modules
+```
+
+- JSON uses UTF-8. A leading BOM is accepted. No duplicate keys, comments, unknown fields,
+  trailing commas or implicit type conversions. All fields are required unless marked optional.
+  Each JSON document is limited to 2 MiB, the total to 32 MiB and nesting to 64 levels.
+- Text must contain something besides spaces, tabs or line breaks. NUL is forbidden.
+  Use an integer literal from 0 to 2,147,483,647 for numeric values, with the narrower
+  ranges below. The checker rejects fractions and exponent notation before rounding.
+- IDs match `[a-z][a-z0-9_-]{0,63}`. The names `con`, `prn`, `aux`, `nul`, `com0` through
+  `com9` and `lpt0` through `lpt9` are reserved. Display names can change independently.
+  IDs are unique within each table, the play order or one chapter's deployments.
+- References use IDs. Reordering database records preserves identity. An ID rename must update
+  every reference. Keep a published campaign's ID stable across revisions.
+
+## Manifest
+
+```json
+{
+  "format": 1,
+  "id": "river-post",
+  "name": "The River Post",
+  "revision": 1,
+  "chapters": ["crossing", "beacon"]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `format` | 1, or 2 for [format 2](#format-2). An incompatible document needs a new format number and a migration. |
+| `id`, `name` | Stable project ID and display text. |
+| `revision` | Positive content revision chosen by the author. Increment for a release. This alone gives no save compatibility guarantee. |
+| `chapters` | Non-empty ordered list of unique chapter IDs. The first is the entry, victory advances to the next, the last ends the campaign. No branches in v1. |
+| `overlays` (optional) | Array of paths relative to `files/`. Each path is also its VFS destination. |
+| `rules` (optional) | Object with `runtime` equal to `"fe10.luau@1"` and `modules`, a list of relative `.luau` paths under `res/` including exactly one `main.luau`. Only main is the entry point. |
+
+Only listed files and the fixed JSON documents are inputs. For example, the
+[full manifest](../../sdk/campaigns/river-post/campaign.json) declares `river/sign.txt`
+and `main.luau`. Unlisted drafts are ignored. Both optional sections can be omitted.
+
+Use forward slashes and exact case for all declared paths. Each component is 1–64 ASCII
+letters, digits, dot, underscore or hyphen. Leading and trailing dots, reserved device stems,
+empty components and paths longer than 240 bytes are rejected. The checker rejects duplicate
+paths within each list using the [VFS key](../port/VFS.md), including ASCII case aliases.
+Below the selected root, paths must reach regular files without symlinks or Windows reparse
+points. Each module is limited to 4 MiB to match [Luau](../port/SCRIPTING.md#limits).
+
+The checker examines local paths and module sizes. It never evaluates Luau, resolves
+`require`, mounts an overlay or checks asset contents. Use a stable working tree. An
+installer for untrusted archives still needs separate extraction and publication checks.
+
+## Database
+
+[database.json](../../sdk/campaigns/river-post/database.json) contains four arrays.
+Each record has an `id` and a display `name`, plus the following fields.
+
+| Array | Additional fields | Meaning |
+|---|---|---|
+| `classes` | `move` ≥ 0, optional `radiant` ID | Base movement before costs. The preset selects an RD actor and equipment. |
+| `characters` | `class`, `hp` ≥ 1 | Class ID and starting HP. Multiple placements may use the same template. |
+| `items` | `uses` ≥ 1, optional `radiant` ID | Initial charges per instance. A preset selects an RD effect. The array can be empty. |
+| `terrain` | Optional `radiant` ID | Terrain labels for painting the grid. The preset names an FE10 terrain. Costs, collision and artwork are outside v1. |
+
+Classes, characters and items may also have `base`: a record of the player's own disc, such as `JID_SNIPER`, `PID_IKE` or
+`IID_SILVERBOW` (a few class names hold a `/`). The preview then uses that record instead of a preset. A character with a
+`base` needs a class with one: the game shows the person's own name and looks, with the project's `hp` and the class's `move`.
+An item with a `base` is that item, with its name, and the project's `uses`. The checker only checks the form of the name.
+
+These are author values. For example, starting HP cannot simply be written to a
+[PersonData](fe10data.md) base modifier. A target adapter must account for class bases,
+gains and caps.
+
+## Chapters
+
+The file name supplies the chapter ID. A chapter contains six required fields, an optional scene, optional heights and optional scenery.
+
+| Field | Contract |
+|---|---|
+| `name` | Display text. |
+| `radiant` (optional) | Object with a portable `map` ID and nonnegative integers `x` and `y`. This is the RD scene tile corresponding to source tile (0, 0). |
+| `map` | Non-empty rectangular array of non-empty rows of terrain IDs. Width and height follow from the rows. `map[y][x]` starts at the top left. X increases right and Y increases down. |
+| `heights` (optional) | Rows of integers, the height of each tile corner in tenths of a tile, 0 to 100: `map` has W columns and H rows, so `heights` has H+1 rows of W+1 values, and `heights[y][x]` is the top left corner of tile (x, y). Neighbouring tiles share corners, so the ground has no gaps. Absent means level ground. |
+| `props` (optional) | Scenery: `{"model":"house","x":0,"y":0,"turn":1}`. `x` and `y` are the top left tile of its footprint once turned, `turn` (optional, 0 to 3) counts quarter turns. `model` is a preset of the adapter, as for terrain, or `MAP/MODEL`, a model of a battle map of the disc such as `bmap0310/hors01`. `closed` (optional, `true` or `false`) keeps units on foot out of its tiles or lets them through; without it the piece follows the disc: closed when most of its tiles there are. The project never holds the model: the player's own disc gives it. |
+| `units` | Initial placements, each with a chapter-local `id`, a `character` ID, `side` (`player`, `enemy`, `ally` or `other`), zero-based `x` and `y`, and an ordered `items` array of item IDs. Repeats create separate items. Require one or more players and one unit at most per tile. |
+| `victory` | `{"kind":"reach","unit":"courier","x":4,"y":1}` names a player placement and an in-bounds tile. `{"kind":"rout"}` means clear all enemies and requires an initial enemy. |
+| `defeat` | `{"kind":"unit_lost","unit":"courier"}` names a player placement. |
+| `events` | Ordered dialogue lines. Each has `on` (`start`, `victory` or `defeat`; in format 2 also a [moment](#moments)), `speaker` (database character ID) and plain `text`. An empty array is allowed. |
+
+The intended event order is start lines after placement, then the matching outcome lines
+before leaving the chapter. If both outcomes apply at the same check, defeat takes priority.
+The two watch placements in [beacon.json](../../sdk/campaigns/river-post/chapters/beacon.json)
+share a character and have distinct unit IDs. The speaker can be off-map. A repeated
+placement ID across chapters implies no automatic carry-over of inventory or progress.
+The [RD adapter](../port/EDITOR.md#projection-limits) handles the three triggers with
+the native VM. It supports a single player, so both victory and loss can refer to that
+unit unambiguously. Each chapter starts with its authored deployment.
+
+For example, the first chapter's `"radiant": {"map":"bmap0101","x":15,"y":17}`
+places Nell at source (0, 1) on RD (15, 18). Reaching source (4, 1) means ending an
+action on RD (19, 18). Painting a source cell does not rewrite the 3D model of
+that scene. The map ID `flat` asks the adapter to make a flat map of the chapter's grid
+instead, ground included. `x` and `y` are then the margin around it, 1 or more.
+A terrain `radiant` ID names an FE10 terrain preset. With the Radiant Dawn adapter, a
+painted cell whose terrain has a preset gets that terrain's rules in the running game, such as
+movement cost and bonuses. Terrain without a preset keeps what the scene has. The adapter's
+presets are listed in [EDITOR.md](../port/EDITOR.md). Unknown preset IDs remain valid source IDs so
+another adapter can implement them. The current preview refuses unsupported bindings.
+
+## Format 2
+
+Status on 2026-12-20: a campaign in format 2 can be checked, [built](#what-the-builder-makes), [packaged](#package), then
+[installed and played](#install-and-play) from the launcher (Windows x64, Rev 1). Campaign Studio
+[opens, edits and saves it](../port/EDITOR.md#format-2-projects) in **Layout** and **Scene**, plays one chapter at a time with **F5** and makes its package. The decision and its evidence are in
+[EDITOR_PLAN.md](../port/EDITOR_PLAN.md#format-v2-after-spikes-2a-to-2d). Example:
+[The River Post in format 2](../../sdk/campaigns/river-post-2/campaign.json). Schemas: `sdk/campaigns/schema/v2/`.
+
+Everything above stays true, except what follows.
+
+### Manifest
+
+| Field | Meaning |
+|---|---|
+| `format` | 2 |
+| `army` | Non-empty list of character IDs: those who last. Their level, items and death follow them through the campaign. |
+| `flags` (optional) | List of story flag IDs. Saves know a flag by its **position**: add new ones at the end, never reorder or remove one in a published campaign. The checker cannot see the earlier version. |
+
+### Database
+
+Classes, characters and items have an optional `base` in place of `radiant`: the record of the player's own disc that the new one copies,
+such as `JID_BLADE`, `PID_EDDIE` or `IID_IRONSWORD`. The other fields replace values of that copy. There is no hidden
+equipment as in the format 1 presets: weapons are items. A draft may leave `base` out, `--fe10-limits` asks for it. The checker
+does not know the disc, so it only checks the form of the name. Terrain keeps `radiant`, and can have [bonuses of its own](#terrain).
+
+A record can also change some values of its copy. All these fields are optional, and format 1 has none of them. What is absent
+stays as in the record of the disc.
+
+| Record | Field | Meaning |
+|---|---|---|
+| character | `level` | Starting level, 1 or more. |
+| character | `stats` | Starting values: `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`, `con`. Absolute, as `hp`, which stays outside. |
+| character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
+| character | `ranks` | Weapon type to rank. |
+| character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
+| class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
+| class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
+| class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
+| class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. |
+| item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
+| item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
+| item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
+
+Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
+Ranks are `E`, `D`, `C`, `B`, `A`, `S` and `SS`. The game gives the class's starting rank first. A rank of the character then
+replaces it, never above the highest of the class. A unit placed with a weapon above its rank gets the rank of that weapon.
+
+```json
+{"id": "runner", "name": "Runner", "move": 6, "base": "JID_BLADE",
+ "caps": {"hp": 50, "spd": 30}, "ranks": {"sword": "A"}, "skills": []}
+{"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE",
+ "level": 3, "stats": {"str": 9, "con": 8}, "growths": {"spd": 70}, "ranks": {"sword": "C"}}
+```
+
+Each field was seen to act in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/values/check.sh NEW_FOLDER`.
+What the game does with them, to know before balancing a chapter:
+
+- A statistic at its cap is not rolled at a level-up.
+- The skills of a class count too: a class with `"skills": []` made from the Myrmidon loses its critical bonus of 5.
+- The scene in Campaign Studio shows the units without these values. **F5** and the package use them.
+
+There is no field for the range or the price of an item, or for the base values and growths of a class.
+
+`looks` gives a class a weapon type that its `base` does not have. No rider of the disc without wings has both sword and lance, for
+instance: the model of the sword rider has no motion with a lance. This one becomes the lance rider when it takes a lance:
+
+```json
+{"id": "cavalier", "name": "Cavalier", "move": 7, "base": "JID_SWORDKNIGHT",
+ "ranks": {"sword": "A", "lance": "A"}, "looks": {"lance": "JID_LANCEKNIGHT"}}
+```
+
+- Each type of `looks` needs its rank in `ranks`. The first rank, for a character without one, is that of the other class.
+- Only the look changes: movement, statistics, skills and the kind of unit stay those of `base`. Choose a class of the same kind.
+- The map model changes when the weapon does: in the menu or before a fight. It keeps the colors of the character
+  when the other class has them too: the disc has `AID_KINGHT_SW_Cr` and `AID_KINGHT_SP_Cr` for the riders of Crimea.
+- The scene in Campaign Studio shows the look of `base`. **F5** and the package show the others.
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0), with battle scenes and with map animations: `tools/port/script_checks/looks/check.sh NEW_FOLDER`.
+Not tried: a weapon that breaks, an enemy with two types, a class on foot with the look of a rider, Windows.
+
+### Terrain
+
+A terrain with a `radiant` preset can change its bonuses and its costs. All fields are optional; what is absent stays as in the preset.
+
+| Field | Meaning |
+|---|---|
+| `avoid`, `def`, `res` | Added to a unit that stands on the tile, in a fight and in its forecast. |
+| `heal` | Percent of its highest HP that a unit there gets back at the start of its side's turn. |
+| `costs` | What a unit pays to enter the tile, by the kind of its class: `foot`, `armor`, `mage`, `rider`, `flier`, `thief`, `brigand`. 0: it cannot enter. |
+
+```json
+{"id": "forest", "name": "Forest", "radiant": "bushes", "avoid": 20, "def": 1}
+{"id": "fort", "name": "Fort", "radiant": "paved", "avoid": 20, "def": 2, "heal": 20}
+{"id": "mountain", "name": "Mountain", "radiant": "cliff", "avoid": 30, "def": 1, "costs": {"foot": 4, "rider": 0, "brigand": 3}}
+```
+
+- The kind of a class is that of its `base`: `brigand` is the Bandit alone, `thief` also the Rogue and the Assassin, `mage` also those who heal, `rider` everyone on a horse.
+  Laguz, dragons and villagers keep the costs of the preset.
+- Costs separate the rules of a terrain from its look: a mountain that units climb takes the look of `cliff`, a river that they cross that of `deep`.
+  Without `costs` only fliers enter both presets, and on `cliff` they cannot stop.
+- `costs` that let somebody walk also let units, the goal and visits stand there. The checker does not compare the kind of a unit with the costs of its tile.
+
+- The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
+  Without any of these fields it still shows the name of the preset.
+- The look on a flat map and the ground of a fight stay those of the preset. There is no field for them.
+- Units that fly have a second set of bonuses in the game. It stays that of the preset, 0 for all of them; healing counts for them too (from the code, not tested).
+- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 such terrains in a campaign.
+- The scene in Campaign Studio does not have the bonuses. **F5** and the package do.
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/terrain/check.sh NEW_FOLDER`.
+
+### Units
+
+A player unit has one more field, `deploy`:
+
+| `deploy` | Other fields | Meaning |
+|---|---|---|
+| `join` | `character`, `items` | Joins the army here, with these items. Once per character. |
+| `forced` | `character` | A member of the army who must stand here, with the items it has. If it is dead, the place is free. |
+| `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
+
+The character of a `join` or `forced` unit is in `army`. Each of the three can have a [`turn`](#arrivals). Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and [`turn`](#arrivals), and with characters outside
+the army. A chapter needs at least one `join` or `forced` unit.
+
+### Victory, defeat and events
+
+| Victory | Meaning |
+|---|---|
+| `{"kind": "rout"}` | No enemy left on the map. Those who [arrive later](#arrivals) do not count. |
+| `{"kind": "seize", "unit": "courier", "x": 1, "y": 0}` | The unit chooses Seize on the tile. |
+| `{"kind": "arrive", "unit": "courier", "x": 4, "y": 1}` | The unit chooses Arrive on the tile. |
+| `{"kind": "escape", "unit": "courier", "x": 4, "y": 1}` | The unit chooses Escape on the tile. Any player unit may leave there before it: it is off the map until the next chapter. |
+| `{"kind": "boss", "unit": "sentry"}` | This enemy falls, whoever else still stands. No other unit of the chapter has its character. It may [arrive later](#arrivals). |
+| `{"kind": "survive", "turns": 8}` | Won as turn 9 starts. 1 to 98. |
+
+The defeat names a unit, and can have two more fields:
+
+```json
+"defeat": {"kind": "unit_lost", "unit": "courier", "others": ["guide"], "turns": 10}
+```
+
+- `unit` is a player unit who is there from the start, so the player always has somebody on the map.
+- `others`: up to three more player units. The chapter is lost when one of them dies. They may arrive later.
+- `turns`: the last turn, 1 to 98. The chapter is lost as the next one starts. It must be longer than a `survive`, and the unit of the victory must come before its end.
+
+The unit of an `escape` is one that the defeat names, there from the start: whoever must leave last stands on the map until then. Such a chapter has no `free` place with a `turn`, because the game
+would give it to somebody who has left. The `defeat` lines are said for every defeat.
+
+Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/goals/check.sh NEW_FOLDER`. Not tried: a unit that leaves while it carries another.
+
+`reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets. An event can have `"if": "flag"`: its line shows only
+when the flag is set.
+
+**No dead end.** The unit of an objective or of a defeat must be alive. If a character could have died in an earlier
+chapter, the checker refuses to make the chapter depend on it: `#/defeat/unit: ivo may have died before`. A character is safe
+in a chapter when the `defeat` names it, or when it cannot be on the map (no unit for it and no free place).
+
+### Behaviour
+
+`ai` says what an enemy, ally or other unit does in its turn. A player unit has none.
+
+| `ai` | Effect |
+|---|---|
+| `advance` | Attacks an opponent it can reach, or else walks to the nearest one. The same as no `ai`. |
+| `near` | Stays until an opponent is within twice its movement plus the range of its weapon, then acts as `advance`. |
+| `wait` | Stays until it can reach an opponent in this turn, then attacks. |
+| `hold` | Never leaves its tile. Attacks from there. |
+| `idle` | Never acts. It strikes back. |
+| `walk` | Attacks an opponent it can reach, or else walks to the tile `to` and stays there. |
+
+```json
+{"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"], "ai": "hold"}
+{"id": "scout", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "walk", "to": {"x": 2, "y": 1}}
+```
+
+`to` is a tile of the chapter. `walk` needs it and no other `ai` takes it. If somebody else stands on that tile, the unit stops beside it. The checker does not
+say whether the unit can get there. A campaign has room for 40 different tiles, counted in each chapter (`--fe10-limits`).
+
+Each was seen in the running game (2026-12-22, `walk` on 2026-12-23 and also after a Battle Save; macOS ARM64, Rev 0): `tools/port/script_checks/behaviour/check.sh NEW_FOLDER`. A unit that only carries a staff did not heal
+in that test, so do not count on enemy healers yet.
+
+### Arrivals
+
+`turn`, from 2 to 99, brings a unit as that turn starts. Without it the unit is there from the start.
+
+```json
+{"id": "patrol", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "ai": "near", "turn": 3}
+```
+
+- It comes at the beginning of the player's phase, so the player sees it before it acts in the same turn.
+- If somebody stands on its tile, it takes the nearest free one. Two units of a chapter still cannot have the same tile in the file.
+- Its character may be on the map already, or may have died there: each unit is a new one.
+- A `rout` does not wait: when the last enemy on the map falls, the chapter is won, whoever was still to come. So it needs an enemy who is there from the start.
+- Units still to come count for the limit of 254.
+
+A player unit can arrive too, with any `deploy`:
+
+```json
+{"id": "scout", "character": "ivo", "side": "player", "deploy": "join", "x": 0, "y": 2, "items": ["knife"], "turn": 2}
+```
+
+- `join`: if the chapter is won before that turn, the character joins the army at the victory, with its items. The next chapters can count on it.
+- `forced`: the character is kept for that turn. No `free` place of the chapter takes it before. If it is dead, the place is free from that turn.
+- `free`: the first living member who is not on the map and is not kept for later comes at that turn.
+- The `unit` of the `defeat` cannot have a `turn`: the player always has somebody on the map. Its `others` and the unit of an objective can, except that of an `escape`. As for any other, it must not have been able to
+  die in an earlier chapter.
+
+Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER` for the other sides,
+`tools/port/script_checks/members/check.sh NEW_FOLDER` for the player's.
+
+### Places
+
+`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. With the `kind` `visit`, a unit that ends its move
+there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
+With `door`, the tile is closed until a unit next to it chooses **Door**.
+
+```json
+"places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
+           {"kind": "chest", "x": 4, "y": 0, "item": "salve"}, {"kind": "door", "x": 3, "y": 2, "turn": 1}]
+```
+
+A visit:
+
+- `text` is needed. `speaker` is a character, whose name comes before the text; without it the text stands alone. `item` may be absent.
+- Choosing **Visit** ends the action of the unit. Choosing **Wait** leaves the visit for later.
+- With a full pack the game asks what to drop.
+- Any player unit can visit. The other sides never do, and nobody can destroy the place.
+- A unit may start on one. Somebody on foot must be able to stand there: no deep water, cliff or closed scenery.
+- Nothing marks the tile in the game: put a piece of scenery beside it, a house for example.
+
+A chest:
+
+- `item` is needed. There is no `text` or `speaker`.
+- A unit opens it with an item whose `base` is `IID_TREASUREKEY`; one use of the key is spent. A character whose `base` is `PID_SOTHE` or `PID_HEATHER` needs no key, because the copy
+  keeps the hidden skill `SID_KEYFREE`. That skill cannot be named in `skills`. A key with the base `IID_DOORKEY` opens no chest.
+- The builder puts the disc's chest on the tile, and closes the tile. It opens in the game and stays open. No unit and no scenery can be there, and the map must be a flat one.
+- The project may have a chest that nobody can open, or that nobody can reach: the checker does not look at it.
+
+A door:
+
+- `turn` (0 to 3, 0 when absent) counts quarter turns. At 0 and 2 the gate stands in a wall that runs from west to east; at 1 and 3, from north to south. There is no `item` or `text`.
+- A unit opens it with an item whose `base` is `IID_DOORKEY`; one use of the key is spent. A copy of `PID_SOTHE` or `PID_HEATHER` needs no key. A key with the base `IID_TREASUREKEY` opens no door.
+- Closed, nobody enters or crosses the tile, fliers neither (from the rules of the terrain; only seen on foot). Opened, it has its painted terrain, and stays open, also in a Battle Save.
+- The builder puts the gate `gate_day01` of the disc there, which goes with the scenery `wall`. Only its own tile is closed: put walls or closed ground beside it.
+- As for a chest, the map must be a flat one, no unit or scenery can be on the tile, and the checker does not look for a key or a way.
+
+All:
+
+- Two places cannot share a tile, nor can a place have the tile of the objective.
+- Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
+
+The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`. The others come from the code and the checker.
+
+### Moments
+
+`moments` (optional) says when lines of `events` play in the middle of a chapter. Each has an `id`, which a line names in `on` where the others have
+`start`, `victory` or `defeat`. Each plays once.
+
+```json
+"moments": [{"id": "dusk", "on": "turn", "turn": 2}, {"id": "gate", "on": "area", "x": 3, "y": 0, "width": 2, "height": 1},
+            {"id": "meet", "on": "talk", "unit": "courier", "with": "guide"}, {"id": "duel", "on": "battle", "unit": "sentry", "with": "courier"}],
+"events": [{"on": "dusk", "speaker": "nell", "text": "It gets dark.", "side": "left"}, {"on": "dusk", "speaker": "ivo", "text": "Faster, then.", "side": "right"}]
+```
+
+- `turn` (1 to 98): as the player's phase of this turn starts, after the units that arrive.
+- `area`: when a player unit ends its move on one of these tiles. `x` and `y` are the top left one.
+- `talk`: the player unit `unit` has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
+- `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
+  It does not matter who attacks.
+- A talk and a battle need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
+- A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
+- A moment only shows lines: it sets no flag, gives no item and changes no side.
+- Each one but those of a turn takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
+
+**Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
+It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
+Lines with a `side` that follow each other at the same trigger, with the same `if`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
+A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
+
+### Pictures
+
+`portrait` (optional, on a character) and `icon` (optional, on an item) name a PNG in the `art/` folder of the project. The game then shows it wherever it shows this person's face: the balloons of
+a line with a `side`, the panel of the map, the status screen; or this item's icon: the panel of the map, the status screen, the lists of items.
+
+```json
+{"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE", "portrait": "nell.png"}
+{"id": "knife", "name": "Boat knife", "uses": 40, "base": "IID_IRONSWORD", "icon": "icons/knife.png"}
+```
+
+- A portable relative path that ends in `.png`; folders inside `art/` are allowed. Several records may share a picture. At most 4 MiB and 2048 pixels a side, any color type, not interlaced.
+- **Portrait.** Draw the bust on a transparent background, wider than tall (192x128 is the size of the face in a balloon). The builder scales the picture to fit, without distortion, and stands it at the bottom centre.
+  The small face of the map panel is the same picture, 64x64.
+- The game's faces have 256 colors, transparency included. The builder reduces them, so soft gradients can show steps.
+- The eyes and the mouth do not move. Nothing else changes: a person without `portrait` keeps the face of its `base`.
+- **Icon.** 24x24 pixels, on a transparent background. Another size is made to fit, in the middle, without distortion.
+- All icons of the game are on one sheet of 256 colors. The disc's own need about 220 of them, so all icons of a campaign share about 36 new ones: a color that finds no place becomes the closest one.
+  Use few colors, the same ones for all icons.
+- The sheet has 256 cells for items. An own icon takes one that no item of the campaign shows, so the disc's icons in use never change. Records with the same picture share a cell.
+- The PNG is in the package as the author made it. It is converted on the player's machine.
+
+Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/portraits/check.sh NEW_FOLDER` and `icons/check.sh`.
+
+### Music
+
+`music` (optional, on a chapter) is the theme of its map: a piece of the player's disc, or a file of the project.
+
+```json
+"music": "BGM_MAP04"
+"music": "songs/ford.wav"
+```
+
+- **A piece of the disc** has a name in capitals that starts with `BGM_`. Campaign Studio lists those of the Sound Room with their titles (`BGM_MAP04` is A Gathering of Storms).
+  The builder refuses a name that the player's disc does not have.
+- **A file of the project** is a WAV in the `art/` folder, `art/songs/ford.wav` here: a portable relative path that ends in `.wav`. PCM of 16 or 24 bits, mono or stereo, 8000 to 48000 samples per second,
+  at least one second, 64 MiB at most (about 6 minutes at 44100 Hz in stereo). 32000 Hz is the rate of the game: it converts another one in a simple way, so convert it yourself for the best sound.
+- It repeats without a break: from the loop marked in the file (its `smpl` chunk, which many sound editors write), else from the start. What stands after the end of that loop never plays.
+- Several chapters may share a file. There is room for a different one in each of the 54 chapters.
+- Without `music`, the map keeps the theme of the disc's chapter in the same slot: `BGM_MAP00` for the first chapter.
+- The jingles at the start of a phase, the themes of fights and the music of the base and the preparations stay those of the disc.
+- A package holds the WAV as the author made it, without compression: it can be large. Only use music that you may distribute.
+
+Heard in the running game's own recording (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/music/check.sh NEW_FOLDER`.
+
+### Target limits
+
+`--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
+15 characters in the ID of a class, character or item. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
+255, `level` at 20, and a `skills` list holds 6 skills at most. The game has 128 places for flags and needs some for itself: with
+all of them taken it cannot register `gf_complete`, and no chapter can be won.
+
+### What the builder makes
+
+`port/editor/build.hpp` turns a project and the player's own disc into files of the game, in memory. No file of the disc is
+changed, and **the result holds disc data: it is never part of a package**. The same inputs give the same bytes.
+A new usable item works like its `base`: the host gives it the same effect (`Built::effects`).
+
+| Project | In the game |
+|---|---|
+| Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
+| `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
+| `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |
+| Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
+| `music` of a chapter | The record of its slot in `Sound/sound_data_en.cms`. A file of the project is a stream in `Sound/strm/`, under the name of one that only scenes of the disc play ([sound.md](sound.md#own-music-of-a-campaign)) |
+| Flag `beacon_warned` | `C_beacon_warned`, registered in `startup.cmb` after those of the disc, in the order of the manifest |
+| Chapter 1, 2, ... | The slots of the disc in play order: `C0101`, `C0102`, ... each with its own script, messages, map, placements and goals |
+| After the last chapter | The ending (`CFINAL`) with the army of the campaign, then the screen for the clear data |
+
+Rules for `base`, checked when the player's disc is read:
+
+- A laguz class is refused: it needs a second class.
+- `hp` and the `stats` of a character must stay within the caps of its class (`con` has none), and not too far from the class's base values.
+- The `ranks` of a character stay within the highest ranks of its class, and a class only uses weapon types of its `base` or of its `looks`.
+- An item with weapon fields needs a weapon or a staff as `base`.
+- A class in `looks` must be on the disc, fight with that weapon type, and not transform.
+- A skill must be on the disc and visible to the player. A character and its class show 6 skills at most together.
+- A character with battle models of its own cannot move to an unrelated class.
+- Names need 1 to 18 plain ASCII characters.
+
+Not done yet:
+
+- **No base** between chapters, only the save screen. Nobody can trade with the convoy or spend bonus experience.
+- **The ending** shows the name of each survivor over an empty text: the format has no field for it.
+
+### Package
+
+What an author shares: a folder, or a ZIP with that folder inside, named after the campaign ID. **Make package** in Campaign Studio writes the ZIP.
+Without the editor:
+
+```bash
+ninja -C build/port-gfx fe10_campaign_pack
+build/port-gfx/fe10_campaign_pack MY_PROJECT orig/RFEE01/files my-campaign.zip   # a name without .zip gives a folder
+fe10_campaign_check --package FOLDER                                             # reads one again, without a disc
+```
+
+- **It holds the declared sources only:** `campaign.json`, `database.json`, the listed chapters, `files/`, `res/` and the files of `art/` that a character, an item or a chapter names. Drafts stay out. The
+  JSON is written again in one layout; overlays, modules, pictures and music keep their bytes. There is no second manifest.
+- **The same project gives the same ZIP, byte for byte.** Files are sorted, stored without compression and dated 1980-01-01. A Git checkout
+  that changes the line ends of a module changes its bytes, so the ZIP too.
+- **Content hash.** SHA-256 of a text: the line `fe10 campaign package 1`, then one `sha256sum` line (`<hash>  <path>`) for each file in
+  byte order of the paths, each line ended by LF. The reader computes it from the files. It is not stored in the package, which could lie. It names the
+  exact version of a campaign, and its [saves](#install-and-play).
+- **Reading is strict.** Every file must be declared; links and junctions are refused. Only `.DS_Store`, `Thumbs.db` and `desktop.ini` are ignored.
+- **Limits:** 1 GiB and 20,000 files. Modules are Luau source in UTF-8, not bytecode.
+
+**No disc data.** The tool needs the author's own disc to check this. It refuses to write a package when:
+
+- the campaign does not build with this disc;
+- an overlay has the name of a file the builder makes, such as `FE10Data.cms`;
+- an overlay is a file of the disc, under any name;
+- an overlay that replaces a file of the disc still shares 64 bytes in a row with it, LZ10 packed or not. A run with fewer than 12 different
+  values, such as padding, does not count.
+
+It cannot find everything: a changed disc file under a new name, a converted picture or sound, or a copied dialogue passes. The author remains responsible.
+
+### Install and play
+
+Drop the ZIP on the launcher and confirm **Install**, then **Campaigns**, **Play**. The player needs their own *Radiant Dawn*, already set up. For
+tests, without the launcher:
+
+```bash
+fe10_host --campaign PACKAGE_FOLDER [FILES_DIR]
+```
+
+The package is read and built at every start. On any error the game says why and stops with code 3. It never starts the normal game instead.
+
+| In the user folder | Content |
+|---|---|
+| `campaigns/<id>/package/` | The installed package. **Remove** deletes this folder only |
+| `campaigns/<id>/saves/<content>-<builder>/` | The whole profile of one version: `nand/`, `mods/`, `settings.ini`, backups, logs |
+
+- **Saves belong to one exact version**: the first 16 digits of the content hash, then `builder_version` (`port/editor/build.hpp`). Saves hold the
+  positions of records and flags, so another version cannot read them safely. A new version starts with no save. The old saves stay, and load
+  again when the old version is installed again. No migration exists.
+- `identity.json` in that folder holds the campaign ID, its revision, the full hash and the builder version. When it does not match, for a folder
+  renamed by hand, nothing starts and nothing changes.
+- **The normal profile is only read.** Controls, sound and picture are copied from it when its `settings.ini` is the newer one. The player's mods,
+  cloud sync and `FE10_NAND_TEMPLATE` are not used. Both share `cache/` (shaders).
+- `files/` is mounted over the disc, below the built files. `res/main.luau` runs as a script mod.
+
+### From format 1 to 2
+
+By hand, in a copy of the project:
+
+1. In `campaign.json`, set `format` to 2 and list the player characters in `army`.
+2. In `database.json`, replace `radiant` with `base` for classes and items, add `base` to characters, and add the weapons that the presets
+   gave (`IID_IRONSWORD` for `myrmidon`, `IID_BRONZEAXE` for `bandit`).
+3. In each chapter, give the player units a `deploy`, put the weapons in `items`, and remove `items` from `forced` units.
+4. Replace `reach` with `arrive`.

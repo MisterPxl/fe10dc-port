@@ -66,6 +66,7 @@ static inline int Fetch32_(VM* vm) {
 extern "C" {
 extern int* lbl_804CB6A8;
 #if TARGET_PC
+void fe10_scripts_event_end(const void* header, int result); /* port/mods: a top-level script function returned */
 FE10_PROTO void fn_800C3584(p32arg);
 #else
 void fn_800C3584(int);
@@ -331,6 +332,7 @@ void fn_801D0EC0(VM* vm) {
         case 0x39:
             ret = Pop();
         common: {
+            u8* done = vm->fn; /* the returning function's header (port/mods event end) */
             int n = F(vm->fn, s16, 0x12) * 4;
             vm->sp = (int*)((u8*)vm->locals + n) + 3;
             vm->locals = IP(int*, *vm->sp--);
@@ -340,6 +342,7 @@ void fn_801D0EC0(VM* vm) {
             vm->sp = (int*)((u8*)vm->sp - n);
             Push(ret);
             if (vm->pc != NULL) continue;
+            fe10_scripts_event_end(done, ret);
             return;
         }
         case 0x45:
@@ -424,6 +427,7 @@ static inline long NARG(int a) { return a ? (long)fe10_p32((u32)a) : 0; }  /* lo
 void fe10_trace_vm(void* f, int argc, const int* a);
 extern "C" int fe10_watch_on;
 extern "C" void fe10_watch_check(const void* script, const void* fn);
+extern "C" int fe10_scripts_cmb_call(unsigned word, int argc, const void* vm, const int* args); /* port/mods (lot E2) */
 #define CALLN(T, args) { int r = (int)((long (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
 void fn_801D20D4(VM* vm, u8* fn) {
     int saved = fn_800C3558();
@@ -432,6 +436,12 @@ void fn_801D20D4(VM* vm, u8* fn) {
     vm->s1F = 0;
     vm->sp -= (s8)F(fn, u8, 0xD);
     int* a = vm->sp;
+    /* port/mods (lot E2): a mod's host builtin; its function word is a sentinel handle
+       0xFE10xxxx (fe_events_cmb_logic.hpp), not a function address */
+    if ((F(fn, u32, 4) & 0xFFFF0000u) == 0xFE100000u) {
+        int r = fe10_scripts_cmb_call(F(fn, u32, 4), (s8)F(fn, u8, 0xD), vm, a);
+        int* s = vm->sp; *s = r; vm->sp = s + 1;
+    } else {
     fe10_trace_vm(fe10_p32(F(fn, u32, 4)), (s8)F(fn, u8, 0xD), a);   /* FE10_TRACE_VM=1 */
     switch ((s8)F(fn, u8, 0xD)) {
     case 0: CALLN((), ())
@@ -444,6 +454,7 @@ void fn_801D20D4(VM* vm, u8* fn) {
     case 7: CALLN((long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6])))
     case 8: CALLN((long, long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7])))
     case 9: CALLN((long, long, long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7]), NARG(a[8])))
+    }
     }
     if (vm->s1F == 0) fn_800C3560(saved);
 }

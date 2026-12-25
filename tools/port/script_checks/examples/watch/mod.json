@@ -1,0 +1,11 @@
+{
+  "id": "local.test.watch",
+  "name": "units and strikes",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "Logs the units and the strikes for tools/port/script_checks/examples/check.sh. Changes nothing.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "load_order": { "after": ["org.fe10port.randomizer", "org.fe10port.custom-skill-demo"] },
+  "runtime": "fe10.luau@1"
+}

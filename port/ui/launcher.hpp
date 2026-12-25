@@ -1,5 +1,6 @@
 #pragma once
 
+#include "campaigns.hpp"
 #include "controllers.hpp"
 #include "desktop.hpp"
 #include "diagnostics.hpp"
@@ -34,7 +35,7 @@ inline constexpr const char* validationHelp =
 // session. The members are defined by area:
 //   launcher.cpp          lifetime, Home, artwork and per-frame updates
 //   launcher_settings.cpp the Settings tabs
-//   launcher_screens.cpp  Mods, Saves, Controllers and the other screens
+//   launcher_screens.cpp  Mods, Campaigns, Saves, Controllers and the other screens
 //   launcher_input.cpp    keyboard, gamepad, pointer and document events
 //
 // The input layer and listeners live exactly as long as the visible document.
@@ -43,8 +44,8 @@ class Launcher final : public Rml::EventListener {
 public:
     enum class Action {
         None, Play, Setup, Appearance, PickArt, Image, Folder, Settings, Controllers, Mods, Saves, Diagnostics,
-        Manage, ModZip, ModFolder, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache, Direct,
-        PlayWithoutMods, Discard, CancelImport,
+        Manage, ModZip, ModFolder, Reorder, Quit, Option, Save, Reset, Cancel, ChangeDisc, Recheck, Folders, ClearCache,
+        Direct, PlayWithoutMods, Discard, CancelImport, Campaigns, PlayCampaign,
     };
 
     Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot);
@@ -80,13 +81,15 @@ public:
     bool beginTransition();
     void startSession();
     void showSessionFailure();
+    const std::string& campaign() const { return campaigns.path(); } // The package PlayCampaign is about.
+    void showCampaigns(int result); // Back to the list a campaign was started from.
     void resetInput();
     void resume();
 
 private:
     enum class Screen {
         None, Setup, Folders, ClearCache, Appearance, Mods, Saves, Controllers, Diagnostics, Recovery, ResetGraphics,
-        DiscardSettings,
+        DiscardSettings, Campaigns,
     };
     struct Button {
         Rml::Element* element;
@@ -138,6 +141,7 @@ private:
     ScreenView foldersView() const;
     ScreenView clearCacheView() const;
     ScreenView modsView();
+    ScreenView campaignsView();
     ScreenView recoveryView() const;
     Action buttonAction(const std::string& id) const;
     void manage(const std::string& id);
@@ -207,6 +211,7 @@ private:
     std::string recoveryFocus, screenHelp, notice;
     std::string source, target; // Dragged mod rows.
     ModManager mods;
+    fe10::ui::Campaigns campaigns;
     ModInstaller installer;
     SaveManager saves;
     Controllers controllers;

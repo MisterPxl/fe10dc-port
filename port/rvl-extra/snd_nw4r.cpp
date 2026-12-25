@@ -24,7 +24,6 @@
 #include "fe10/endian.h"
 #include "fe10/host.h"
 
-extern "C" const char* fe10_files_root(void);   /* dvd_folder.cpp */
 extern "C" void fe10_snd_ai_dma(const void* p, uint32_t len);
 
 namespace {
@@ -134,8 +133,7 @@ void detachHandle(uint32_t* slot) {
 std::string brsarPath(const char* path) {
     std::string p = path ? path : "";
     while (!p.empty() && (p[0] == '/' || p[0] == '\\')) p.erase(0, 1);
-    const char* root = fe10_files_root();
-    return std::string(root && *root ? root : ".") + "/" + p;
+    return p;   /* disc path: the engine opens the archive and its streams through fe10::vfs */
 }
 
 /* prepare a sound into a SoundHandle slot; returns nw4r StartResult (0 success) */

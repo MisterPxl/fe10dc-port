@@ -1,0 +1,20 @@
+{
+  "id": "com.example.template-mod",
+  "name": "Template Mod",
+  "version": "1.0.0",
+  "author": "Your Name",
+  "description": "A minimal script mod. It logs a line at start and changes nothing in the game.",
+  "min_port_version": "1.0.0",
+  "dependencies": [],
+  "conflicts": [],
+  "load_order": {
+    "after": [],
+    "before": []
+  },
+  "variants": [],
+  "default": true,
+  "priority": 0,
+  "categories": "",
+  "update_url": "",
+  "runtime": "fe10.luau@1"
+}

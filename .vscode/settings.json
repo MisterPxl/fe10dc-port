@@ -14,6 +14,14 @@
   "files.autoSave": "onFocusChange",
   "files.insertFinalNewline": true,
   "files.trimFinalNewlines": true,
+  "json.schemas": [
+    {"fileMatch": ["/sdk/campaigns/*/campaign.json", "!/sdk/campaigns/river-post-2/campaign.json"], "url": "./sdk/campaigns/schema/campaign.schema.json"},
+    {"fileMatch": ["/sdk/campaigns/river-post-2/campaign.json"], "url": "./sdk/campaigns/schema/v2/campaign.schema.json"},
+    {"fileMatch": ["/sdk/campaigns/*/database.json", "!/sdk/campaigns/river-post-2/database.json"], "url": "./sdk/campaigns/schema/database.schema.json"},
+    {"fileMatch": ["/sdk/campaigns/river-post-2/database.json"], "url": "./sdk/campaigns/schema/v2/database.schema.json"},
+    {"fileMatch": ["/sdk/campaigns/*/chapters/*.json", "!/sdk/campaigns/river-post-2/chapters/*.json"], "url": "./sdk/campaigns/schema/chapter.schema.json"},
+    {"fileMatch": ["/sdk/campaigns/river-post-2/chapters/*.json"], "url": "./sdk/campaigns/schema/v2/chapter.schema.json"}
+  ],
   "files.associations": {
     "*.inc": "c",
     "*.pch": "c",

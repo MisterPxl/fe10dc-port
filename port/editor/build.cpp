@@ -1,0 +1,738 @@
+// Chapters, messages and scripts of a format 2 campaign. How the game runs them:
+// docs/formats/maps_events.md 3.2, 4.2 and 4.4. Independent check: tools/port/script_checks/campaign/.
+#include "build.hpp"
+#include "music.hpp"
+#include "portrait.hpp"
+#include "scenery.hpp"
+#include "document.hpp"
+#include "script.hpp"
+
+#include <algorithm>
+#include <set>
+
+namespace fe10::editor::rd {
+namespace {
+const Unit& unit(const Chapter& c, const string& id) {
+    return *std::find_if(c.units.begin(), c.units.end(), [&](auto& u) { return u.id == id; });
+}
+
+string file_name(string s) {
+    for (char& ch : s) if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
+    return s;
+}
+
+struct Side { const char *side, *group; uint8_t army, param; };
+constexpr Side sides[]{{"player", "_mikata", 0, 1}, {"enemy", "_teki", 1, 14}, {"ally", "_midori", 2, 7}, {"other", "_ki", 3, 6}};
+
+// The turns with arrivals of a side, in order. 0 is the start of the chapter.
+std::set<int> turns(const Chapter& c, const Side& s) {
+    std::set<int> out;
+    for (auto& u : c.units) if (u.side == s.side) out.insert(u.turn);
+    return out;
+}
+// A group of its own for each turn: maps_events.md, "Units that arrive".
+string group_name(const Slot& slot, const Side& s, int turn) {
+    return slot.map + s.group + (turn ? "_t" + std::to_string(turn) : "");
+}
+
+// The game walks to a tile by an order of Cp/cp_data.cms that holds the tile: maps_events.md, "What a unit does in its turn".
+// Saves keep an order by its number in CP_MOVSEQ_LIST, so a new one takes over one that only a chapter of the disc's story uses.
+using Walks = std::map<std::pair<int, int>, string>; // tile of the scene to order
+string add_walks(const Project& p, const Disc& disc, Files& files, Walks& out) {
+    for (auto& c : p.chapters)
+        for (auto& u : c.units) if (u.to) out[{u.to->x + c.radiant->origin.x, u.to->y + c.radiant->origin.y}];
+    if (out.empty()) return {};
+    const string path = "Cp/cp_data.cms", damaged = path + " has an unknown layout.";
+    Bytes file, raw;
+    Image image;
+    if (!disc(path, file)) return "Cannot read " + path + " of your disc.";
+    const auto* list = lz10_read(file, raw) && image.read(raw) ? image.find("CP_MOVSEQ_LIST") : nullptr;
+    if (!list) return damaged;
+    auto& b = image.data;
+    const std::set<uint32_t> fields(image.pointers.begin(), image.pointers.end());
+    auto text = [&](uint32_t field) {
+        string s;
+        if (fields.count(field)) for (uint32_t at = be(b, field); at < b.size() && b[at]; ++at) s += char(b[at]);
+        return s;
+    };
+    std::map<string, int> named; // how many times
+    for (auto field : fields) ++named[text(field)];
+    // Commands of 0x28 bytes: the name of the order, its number in the list, what to do, the end.
+    constexpr uint32_t command = 0x28, size = 4*command, point_move = 0xc8, done = 0x3e9;
+    auto walk = out.begin();
+    for (uint32_t i = 0; walk != out.end(); ++i) {
+        const string order = text(list->offset + 4*i);
+        if (order.empty()) return damaged;
+        if (order.rfind("SEQ_0", 0) != 0 || named[order] != 2) continue; // the disc names a chapter so; in the list and in itself only
+        const auto* label = image.find(order);
+        if (!label) continue;
+        const uint32_t at = label->offset;
+        const bool room = at + uint64_t(size) <= b.size() &&
+            std::none_of(image.labels.begin(), image.labels.end(), [&](auto& l) { return l.offset > at && l.offset < at + size; });
+        if (!room) continue;
+        if (be(b, at) != 0xfffffffe || text(at + 0x18) != order || be(b, at + command) != 0xffffffff || be(b, at + command + 4) != i) return damaged;
+        const uint32_t act = at + 2*command, end = at + size;
+        image.pointers.erase(std::remove_if(image.pointers.begin(), image.pointers.end(), [&](auto f) { return f >= act && f < end; }), image.pointers.end());
+        std::fill(b.begin() + act, b.begin() + end, uint8_t(0));
+        set_be(b, act, point_move);
+        set_be(b, act + 8, 0xffff);
+        set_be(b, act + 0xc, uint32_t(walk->first.first) << 16 | uint32_t(walk->first.second));
+        set_be(b, act + command, done);
+        walk++->second = order;
+    }
+    files[path] = lz10_write(image.write());
+    return {};
+}
+
+// Who stands where. The flags decide who joins and who fills a place: maps_events.md 3.2.
+Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char* rank, const std::map<string, int>& levels,
+                const Walks& walks) {
+    enum : uint32_t { Enemy = 0x48, Join = 0x1848, Forced = 0x1c40, Free = 0x440, Leader = 4 };
+    Bytes data, pointers, labels, names;
+    std::map<uint32_t, string> refs;
+    uint32_t serial = rank[0] == 'n' ? 4000 : 6000;
+    const auto origin = c.radiant->origin;
+    for (auto& s : sides) for (int turn : turns(c, s)) {
+        // Named units first: a free place takes whoever is left.
+        std::vector<const Unit*> group;
+        for (bool named : {true, false})
+            for (auto& u : c.units)
+                if (u.side == s.side && u.turn == turn && u.character.empty() != named) group.push_back(&u);
+        word(labels, uint32_t(data.size()));
+        word(labels, uint32_t(push(names, group_name(slot, s, turn) + "_" + rank)));
+        data.insert(data.end(), {uint8_t(group.size()), 7, 1, s.param});
+        for (auto* u : group) {
+            const auto at = uint32_t(data.size());
+            data.resize(at + 104);
+            uint32_t flags = Enemy;
+            if (s.army == 0) flags = u->deploy == "join" ? Join : u->deploy == "forced" ? Forced : Free;
+            if (u->id == c.lose_if_lost) flags |= Leader;
+            set_be(data, at, serial++ << 16 | flags);
+            // A free place needs a name too. The game looks at it only when that unit has SID_HERO: it would come here.
+            const auto& who = p.characters[size_t(find_id(p.characters, u->character.empty() ? p.army.front() : u->character))];
+            const bool hero = u->character.empty() && std::any_of(c.units.begin(), c.units.end(), [&](auto& other) {
+                return other.character == who.id && ((other.deploy == "forced" && other.turn) ||
+                                                     (u->turn && c.reach && c.reach->kind == "seize" && c.reach->unit == other.id));
+            });
+            refs[at + 4] = hero ? "PID_MICAIAH" : pid(who.id); // no campaign has her: its characters are copies
+            refs[at + 8] = jid(who.class_id);
+            data[at + 12] = data[at + 14] = uint8_t(u->position.x + origin.x);
+            data[at + 13] = data[at + 15] = uint8_t(u->position.y + origin.y);
+            data[at + 16] = uint8_t(levels.at(who.id));
+            data[at + 17] = s.army;
+            data[at + 19] = s.army ? 1 : 0;
+            data[at + 29] = data[at + 30] = 1;
+            for (size_t i = 0; i < u->items.size(); ++i) refs[at + 36 + uint32_t(4*i)] = iid(u->items[i]);
+            // The game tries to attack, and moves only when it could not. Its own sequences, from Cp/cp_data.cms.
+            const bool idle = !s.army || u->ai == "idle";
+            refs[at + 84] = idle ? "SEQ_NOATTACK" : u->ai == "hold" ? "SEQ_NOMOVEATTACK100" : "SEQ_ALLUNITATTACK100";
+            refs[at + 88] = u->to ? walks.at({u->to->x + origin.x, u->to->y + origin.y}) : idle || u->ai == "hold" || u->ai == "wait" ? "SEQ_NOMOVE" :
+                            u->ai == "near" ? "SEQ_ATTACK2RANGEMOVE" : "SEQ_NEARESTUNITMOVE";
+            refs[at + 92] = s.army ? "SEQ_NORMALHEAL" : "SEQ_NOHEAL";
+            refs[at + 96] = "MTYPE_NORMAL";
+            refs[at + 100] = "SEQ_NOMOVE";
+        }
+    }
+    std::map<string, uint32_t> pool;
+    for (auto& [field, text] : refs) {
+        word(pointers, field);
+        auto [it, fresh] = pool.try_emplace(text, uint32_t(data.size()));
+        if (fresh) push(data, text);
+        set_be(data, field, it->second);
+    }
+    align(data);
+    return container(data, pointers, labels, names);
+}
+
+struct Line { string label, flag; };
+using Cues = std::map<string, std::vector<Line>>;
+
+// One flag for each place, for this chapter only. Set: nothing more to do there.
+string place_flag(size_t i) { return "place_" + std::to_string(i); }
+// The same for a moment. One of a turn needs none.
+string moment_flag(size_t i) { return "moment_" + std::to_string(i); }
+
+// Lines with portraits, as one conversation of the disc: docs/formats/text.md. A face has a number, its place in the
+// list at the start, and stands on one of two sides until somebody else takes it.
+constexpr size_t most_faces = 8; // the game draws eight
+string conversation(const std::vector<const Dialogue*>& lines) {
+    std::vector<string> faces;
+    for (auto* e : lines) if (std::find(faces.begin(), faces.end(), e->speaker) == faces.end()) faces.push_back(e->speaker);
+    string out = "\x05" "FL|";
+    for (auto& id : faces) out += id + "|";
+    out += "|\x04R\x8f\xe3\x89\xba\x89\xef\x98\x62|"; // RID_上下会話
+    int on[2]{-1, -1}, now = -1; // the face of each side, and the side that speaks
+    for (auto* e : lines) {
+        const int side = e->side == "right", face = int(std::find(faces.begin(), faces.end(), e->speaker) - faces.begin());
+        auto spot = [&](int s) { return std::to_string(on[s]) + std::to_string(s); };
+        if (now == side && on[side] == face) out += '\x10'; // the next page of the same balloon
+        else {
+            if (now >= 0) out += '\n';
+            for (int s : {0, 1}) // whoever stands here leaves, and so does this face on the other side
+                if (on[s] >= 0 && (s == side) != (on[s] == face)) {
+                    if (now != s) out += "\x0c" + spot(s);
+                    out += '\x09';
+                    on[s] = -1;
+                }
+            const bool enters = on[side] < 0;
+            on[side] = face;
+            out += "\x07" + spot(side);
+            if (enters) out += "\x08" + std::to_string(side) + "D";
+        }
+        now = side;
+        const char* separator = "";
+        for (auto& page : rows(e->text, 36)) {
+            out += separator + page + "\x11";
+            separator = "\x10";
+        }
+    }
+    return out;
+}
+
+// Face/facedata.bin, uncompressed: a record for each of these characters, with its own picture or the portrait of the
+// person it copies, and its own name. The balloons show the name of the portrait. docs/formats/containers.md.
+bool add_faces(Image& faces, const std::map<string, string>& wanted) { // character, FID of the disc or empty for its own
+    constexpr uint32_t size = 0x30;
+    auto& b = faces.data;
+    if (b.size() < 8) return false;
+    const uint32_t count = be(b, 0), table = be(b, 4);
+    if (table > b.size() || (b.size() - table)/size < count) return false;
+    auto text = [&](uint32_t at) { return at < b.size() ? string(b.begin() + at, std::find(b.begin() + at, b.end(), uint8_t(0))) : string{}; };
+    std::map<string, uint32_t> known;
+    for (uint32_t i = 0; i < count; ++i) known[text(be(b, table + i*size))] = table + i*size;
+    align(b);
+    // The table moves to the end, with the new records behind it. The old bytes stay unused.
+    const uint32_t to = uint32_t(b.size());
+    const std::set<uint32_t> old(faces.pointers.begin(), faces.pointers.end());
+    auto copy = [&](uint32_t from) {
+        const uint32_t at = uint32_t(b.size());
+        const Bytes record(b.begin() + from, b.begin() + from + size);
+        b.insert(b.end(), record.begin(), record.end());
+        for (uint32_t field = 0; field < size; field += 4) if (old.count(from + field)) faces.pointers.push_back(at + field);
+        return at;
+    };
+    for (uint32_t i = 0; i < count; ++i) copy(table + i*size);
+    std::vector<std::pair<uint32_t, string>> added;
+    for (auto& [id, face] : wanted) {
+        auto found = known.find(face);
+        if (found == known.end()) found = known.find("FID_DUMMY");
+        if (found == known.end()) return false;
+        added.emplace_back(copy(found->second), id);
+    }
+    for (auto& [at, id] : added) {
+        if (wanted.at(id).empty()) { // the record of FID_DUMMY: no eyes and no mouth over the picture
+            set_be(b, at + 4, uint32_t(push(b, large_fid(id))));
+            set_be(b, at + 12, uint32_t(push(b, face_name(id))));
+            set_be(b, at + 0x20, 4u << 16 | 2); // it has a large variant, and image 2 is the icon
+            b[at + 0x2c] = b[at + 0x2d] = 0xff; // not in minipack.cms
+        } else b[at + 0x21] &= uint8_t(~4); // its large variant keeps the disc's record
+        set_be(b, at, uint32_t(push(b, fid(id))));
+        set_be(b, at + 8, uint32_t(push(b, "M" + pid(id))));
+    }
+    align(b);
+    set_be(b, 0, count + uint32_t(added.size()));
+    set_be(b, 4, to);
+    return true;
+}
+
+Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) { // next: 0 for none
+    Script s;
+    const string hero = pid(unit(c, c.lose_if_lost).character);
+    const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
+    const bool seize = c.reach && c.reach->kind == "seize";
+    auto speak = [&](const string& trigger) {
+        auto found = cues.find(trigger);
+        if (found == cues.end()) return;
+        for (auto& line : found->second) {
+            size_t skip = 0;
+            if (!line.flag.empty()) {
+                s.value("get", flag_name(line.flag));
+                skip = s.skip_if_false();
+            }
+            s.call("TalkEvent", line.label);
+            if (!line.flag.empty()) s.here(skip);
+        }
+    };
+    auto hero_skill = [&](const char* change, const string& who) {
+        s.value("UnitGetByPID", who);
+        s.arg("SID_HERO");
+        s.invoke(change, 2);
+        s.op(0x20);
+    };
+    // Members of the army who come later. A free place takes the first member who is not on the map, but nobody
+    // with SID_HERO: they have it until they come. Whoever has the goal of a Seize keeps it.
+    auto release = [&](int turn) { // 0: everybody
+        for (auto& u : c.units)
+            if (u.deploy == "forced" && u.turn && (!turn || u.turn == turn) && !(seize && pid(u.character) == target))
+                hero_skill("UnitClrSkill", pid(u.character));
+    };
+    // The unit of the Seize joins only when it comes.
+    const int target_joins = seize && unit(c, c.reach->unit).deploy == "join" ? unit(c, c.reach->unit).turn : 0;
+
+    for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
+    std::vector<size_t> flagged; // the moments with a flag
+    for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].kind != "turn") flagged.push_back(i);
+    for (size_t i : flagged) s.call("regist", moment_flag(i));
+    s.finish("Startup");
+    s.call("BlackOut");
+    s.call("MapLoad", slot.map);
+    for (auto& u : c.units) if (u.deploy == "forced" && u.turn) hero_skill("UnitAddSkill", pid(u.character));
+    for (auto& side : sides)
+        if (turns(c, side).count(0)) s.call("InstantDisposRank", group_name(slot, side, 0));
+    if (seize && !unit(c, c.reach->unit).turn) hero_skill("UnitAddSkill", target);
+    s.call("UnitFocusByPID_Wait", hero);
+    s.call("FadeIn", 100);
+    s.call("FadeWait");
+    speak("start");
+    s.call("MapInfoShow");
+    s.finish("Opening0");
+
+    // Arrivals, as the player's phase starts. DisposRank waits until they stand.
+    std::set<int> arrivals;
+    for (auto& side : sides) for (int turn : turns(c, side)) if (turn) arrivals.insert(turn);
+    for (int turn : arrivals) {
+        for (auto& side : sides) if (turns(c, side).count(turn)) s.call("DisposRank", group_name(slot, side, turn));
+        release(turn);
+        if (turn == target_joins) hero_skill("UnitAddSkill", target);
+        s.finish("", Turn, {uint16_t(turn), uint16_t(turn), 0});
+    }
+
+    // As the disc's villages, doors and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
+    for (size_t i = 0; i < c.places.size(); ++i) {
+        const auto& place = c.places[i];
+        const bool chest = place.kind == "chest", door = place.kind == "door";
+        const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
+        if (chest) s.call("TBoxOpen", x, y);
+        else if (door) s.call("DoorOpen", x, y);
+        else speak(place_flag(i));
+        s.call("set", place_flag(i));
+        if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
+        s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : Visit), uint16_t(s.text(place_flag(i)))});
+    }
+
+    // Moments of the dialogue. Those of a turn come after its arrivals.
+    auto who = [&](const string& id) { return id.empty() ? string{} : pid(unit(c, id).character); };
+    for (size_t i = 0; i < c.moments.size(); ++i) {
+        const auto& m = c.moments[i];
+        if (m.kind == "turn") {
+            speak(m.id);
+            s.finish("", Turn, {uint16_t(m.turn), uint16_t(m.turn), 0});
+            continue;
+        }
+        // What an enemy says to anybody is not for those it has words of their own for. As the bosses of the disc.
+        if (m.kind == "battle" && m.with.empty())
+            for (auto& other : c.moments)
+                if (other.kind == "battle" && other.unit == m.unit && !other.with.empty()) {
+                    s.value("BossTalkExclusion", who(other.with)); // of startup.cmb: is this unit in the fight?
+                    const auto free = s.skip_if_false();
+                    s.op(0x45);
+                    s.here(free);
+                }
+        speak(m.id);
+        s.call("set", moment_flag(i));
+        const auto flag = uint16_t(s.text(moment_flag(i)));
+        if (m.kind == "area") {
+            const int x = m.position.x + c.radiant->origin.x, y = m.position.y + c.radiant->origin.y;
+            s.finish("", Area, {uint16_t(x), uint16_t(y), uint16_t(x + m.width - 1), uint16_t(y + m.height - 1), 0, flag});
+        } else {
+            // 1: whoever of the two starts. An enemy never starts a talk.
+            const bool either = m.kind == "battle" || unit(c, m.with).side == "player";
+            s.finish("", m.kind == "talk" ? Talk : BattleTalk,
+                     {uint16_t(s.text(who(m.unit))), uint16_t(s.text(who(m.with))), uint16_t(either), flag});
+        }
+    }
+
+    if (!c.boss.empty()) {
+        s.call("set", "gf_complete");
+        s.finish("", UnitDefeat, {uint16_t(s.text(pid(unit(c, c.boss).character)))});
+    } else if (c.survive) { // as the player's phase after the last of them starts
+        s.call("set", "gf_complete");
+        s.finish("", Turn, {uint16_t(c.survive + 1), uint16_t(c.survive + 1), 0});
+    } else if (c.reach && c.reach->kind == "escape") { // as C0102: anybody may leave, or be carried out
+        auto leave = [&]() {
+            s.call("UnitFocusOff");
+            s.call("UnitFadeOut");
+            s.call("WaitM", 500);
+            s.call("UnitFadeOff");
+            s.value("MindGetMe");
+            s.invoke("UnitEscape", 1);
+            s.op(0x20);
+        };
+        s.value("MindGetMe");
+        s.value("UnitGetByPID", target);
+        s.op(0x2f);
+        const auto last = s.skip_if_true();
+        s.value("MindGetMe");
+        s.arg(4); // whom this unit carries
+        s.invoke("UnitGet", 2);
+        s.value("UnitGetByPID", target);
+        s.op(0x2f);
+        const auto other = s.skip_if_false();
+        s.here(last);
+        leave();
+        s.call("set", "gf_complete");
+        s.op(0x45);
+        s.here(other);
+        leave();
+        s.finish("", Location, {uint16_t(c.reach->target.x + c.radiant->origin.x), uint16_t(c.reach->target.y + c.radiant->origin.y),
+                                Escape, uint16_t(s.text(""))});
+    } else if (c.reach) {
+        const auto at = c.reach->target;
+        const auto origin = c.radiant->origin;
+        std::vector<uint16_t> tile{uint16_t(at.x + origin.x), uint16_t(at.y + origin.y), uint16_t(seize ? Seize : Arrive),
+                                   uint16_t(s.text(""))};
+        size_t ask = 0;
+        if (!seize) { // the game first runs an Arrive with Check() true: may this unit?
+            s.value("Check");
+            ask = s.skip_if_true();
+        }
+        s.call("set", "gf_complete");
+        if (!seize) {
+            s.op(0x45);
+            s.here(ask);
+            s.value("MindGetMe");
+            s.value("UnitGetByPID", target);
+            s.op(0x2f);
+            s.op(0x39);
+        }
+        s.finish("", Location, tile);
+    } else {
+        s.value("ForceGetCount", 1);
+        const auto playing = s.skip_if_true();
+        s.call("set", "gf_complete");
+        s.here(playing);
+        s.finish("", AfterAction);
+    }
+
+    auto lose = [&](const string& who) { // empty: at the turn limit
+        speak("defeat");
+        s.call("set", "gf_gameover");
+        if (who.empty()) s.finish("", Turn, {uint16_t(c.limit + 1), uint16_t(c.limit + 1), 0});
+        else s.finish("", UnitDefeat, {uint16_t(s.text(who))});
+    };
+    lose(hero);
+    for (auto& id : c.also_lost) lose(pid(unit(c, id).character));
+    if (c.limit) lose({});
+
+    // As the disc's chapters end. The game adds one to the number of BMSetChapter.
+    speak("victory");
+    if (next) {
+        for (auto& flag : c.sets) s.call("set", flag_name(flag));
+        if (seize) hero_skill("UnitClrSkill", target);
+        release(0);
+        s.call("FadeOut", 500);
+        s.call("WaitM", 500);
+        // Whoever has not come yet joins now, behind the dark screen: the next chapters count on them. Those who
+        // came only change tile, and nobody comes back to life.
+        std::set<int> joins;
+        for (auto& u : c.units) if (u.deploy == "join" && u.turn) joins.insert(u.turn);
+        for (int turn : joins) s.call("InstantDisposRank", group_name(slot, sides[0], turn));
+        s.call("AllUnitEscape");
+        s.call("UnitResetStatusWholeForce", 5);
+        s.call("MapFree");
+        s.call("BMSetChapter", next - 1);
+    }
+    s.finish("", FlagSet, {uint16_t(s.text("gf_complete"))});
+    return s.assemble(slot.script + ".cmb");
+}
+
+Bytes ending_script() {
+    Script s;
+    for (auto name : {"Startup", "BeforeEpilogue", "AfterEpilogue", "GrandFinale"}) s.finish(name);
+    return s.assemble("CFINAL.cmb");
+}
+
+// FE10Epilogue.bin: who the ending shows, in order, and with which texts. A count, then 11 words each:
+// person, text if alive, if missing, if dead, two special pairs, a byte. The game reads on without a limit
+// when nobody in the table exists (fn_8027163C), so a campaign needs its own.
+Bytes epilogue(const std::vector<string>& army) {
+    Bytes data(8), pointers, labels, names; // the disc has a date and an author first
+    word(data, uint32_t(army.size()));
+    data.resize(data.size() + army.size()*0x2c);
+    for (size_t i = 0; i < army.size(); ++i) {
+        uint32_t field = uint32_t(12 + i*0x2c);
+        for (auto& text : {pid(army[i]), "MEP_ALIVE_" + army[i], string("MEP_PARTY_COMMON"), string("MEP_DEAD_COMMON")}) {
+            word(pointers, field);
+            const auto at = uint32_t(push(data, text));
+            set_be(data, field, at);
+            field += 4;
+        }
+    }
+    align(data);
+    word(labels, 8);
+    word(labels, uint32_t(push(names, "EPILOGUE_DATA")));
+    return container(data, pointers, labels, names);
+}
+
+// Adds the campaign's flags after the game's own in RegistGlobalFlags of startup.cmb. A chapter script
+// cannot do it: the game keeps a pointer to the name, and frees that script with its chapter.
+bool add_flags(Bytes& b, const std::vector<string>& flags) {
+    auto le = [&](size_t at) {
+        return at + 4 <= b.size() ? uint32_t(b[at]) | uint32_t(b[at+1]) << 8 | uint32_t(b[at+2]) << 16 | uint32_t(b[at+3]) << 24
+                                  : 0xffffffffu;
+    };
+    if (b.size() < 44 || b[0] != 'c' || b[1] != 'm' || b[2] != 'b') return false;
+    const uint32_t texts = le(36);
+    std::vector<uint32_t> table;
+    for (uint32_t at = le(40); ; at += 4) {
+        const uint32_t h = le(at);
+        if (h > b.size()) return false;
+        if (!h) break;
+        table.push_back(h);
+    }
+    const string wanted = "RegistGlobalFlags";
+    size_t index = 0;
+    for (; index < table.size(); ++index) {
+        const uint32_t name = le(table[index]);
+        if (name && uint64_t(name) + wanted.size() < b.size() && !b[name + wanted.size()] &&
+            std::equal(wanted.begin(), wanted.end(), b.begin() + name)) break;
+    }
+    if (index == table.size()) return false;
+    // It is a plain list: pushs NAME, callname global 1, pop, ..., return 0. Anything else is unknown.
+    const uint32_t header = table[index], begin = le(header + 4);
+    uint32_t end = begin, width = 0, call = 0;
+    while (end + 9 < b.size() && b[end] != 0x45) {
+        width = b[end] == 0x1c ? 2 : b[end] == 0x1d ? 3 : b[end] == 0x1e ? 5 : 0;
+        call = end + width;
+        if (!width || call + 5 > b.size() || b[call] != 0x38 || b[call+3] != 1 || b[call+4] != 0x20) return false;
+        end = call + 5;
+    }
+    if (!call || end >= b.size() || b[end] != 0x45) return false;
+    const Bytes global(b.begin() + call, b.begin() + call + 5);
+    Bytes body(b.begin() + begin, b.begin() + end);
+    for (auto& flag : flags) {
+        const size_t at = push(b, flag_name(flag)) - texts; // may be past what a 16-bit operand reaches
+        body.push_back(0x1e);
+        word(body, uint32_t(at));
+        body.insert(body.end(), global.begin(), global.end());
+    }
+    body.push_back(0x45);
+    align(b);
+    // The same header, with a new body, in the same place of a new table.
+    table[index] = uint32_t(b.size());
+    const Bytes old(b.begin() + header, b.begin() + header + 20);
+    b.insert(b.end(), old.begin(), old.end());
+    set_le(b, table[index] + 4, uint32_t(b.size()));
+    b.insert(b.end(), body.begin(), body.end());
+    align(b);
+    set_le(b, 40, uint32_t(b.size()));
+    table.push_back(0);
+    for (auto h : table) {
+        b.resize(b.size() + 4);
+        set_le(b, b.size() - 4, h);
+    }
+    return true;
+}
+
+Bytes message_file(const Messages& texts) {
+    Bytes data, labels, names;
+    for (auto& [label, text] : texts) {
+        word(labels, uint32_t(push(data, text)));
+        word(labels, uint32_t(push(names, label)));
+        align(data);
+    }
+    return container(data, {}, labels, names);
+}
+
+// Where the pictures of items go, by path: in cells that no item of the disc uses, then in those of icons that nothing in
+// this campaign shows. Empty when there are more of them than cells.
+std::map<string, int> icon_cells(const Project& p, const std::map<string, int>& disc) {
+    std::set<string> pictures;
+    std::set<int> shown, known;
+    for (auto& [id, icon] : disc) known.insert(icon);
+    for (auto& i : p.items)
+        if (!i.icon.empty()) pictures.insert(i.icon);
+        else if (auto found = disc.find(i.base); found != disc.end()) shown.insert(found->second);
+    std::vector<int> cells;
+    for (bool used : {false, true}) for (int n = item_icons - 1; n >= 0; --n)
+        if (bool(known.count(n)) == used && !shown.count(n)) cells.push_back(n);
+    std::map<string, int> out;
+    if (pictures.size() > cells.size()) return out;
+    for (auto& path : pictures) {
+        const int cell = cells[out.size()];
+        out[path] = cell;
+    }
+    return out;
+}
+} // namespace
+
+string build(const Project& p, const Disc& disc, const Disc& art, Built& out, int alone) {
+    if (p.format != 2) return "Only a format 2 campaign can be built.";
+    if (auto issues = fe10_limits(p); !issues.empty()) return issues.front();
+    if (auto why = learn(disc, p); !why.empty()) return why;
+    Built result;
+    auto read = [&](const string& path, Bytes& bytes) -> string {
+        bytes.clear();
+        return disc(path, bytes) ? "" : "Cannot read " + path + " of your disc.";
+    };
+
+    Bytes file, raw;
+    Image data;
+    if (auto why = read("FE10Data.cms", file); !why.empty()) return why;
+    if (!lz10_read(file, raw) || !data.read(raw)) return "FE10Data.cms has an unknown layout.";
+    const auto slots = chapter_slots(data);
+    if (slots.size() < p.chapters.size()) return "FE10Data.cms has an unknown layout.";
+    auto picture = [&](const string& what, const string& path, Picture& to) -> string {
+        const string why = art(path, file) ? png_read(file, to) : "it cannot be read";
+        return why.empty() ? why : what + ", art/" + path + ": " + why + ".";
+    };
+    std::map<string, int> icons; // by item
+    if (std::any_of(p.items.begin(), p.items.end(), [](auto& i) { return !i.icon.empty(); })) {
+        const auto cells = icon_cells(p, icon_numbers(data));
+        if (cells.empty()) return "The items of a campaign can show " + std::to_string(item_icons) + " different icons at most.";
+        std::map<int, Picture> drawn;
+        for (auto& i : p.items) {
+            if (i.icon.empty()) continue;
+            const int cell = icons[i.id] = cells.at(i.icon);
+            if (drawn.count(cell)) continue;
+            if (auto why = picture("Icon of " + i.name, i.icon, drawn[cell]); !why.empty()) return why;
+        }
+        for (string path : {"window/icon.cms", "window/icon_wide.cms"}) { // 4:3 and 16:9
+            if (auto why = read(path, file); !why.empty()) return why;
+            if (!draw_icons(file, drawn)) return path + " has an unknown layout.";
+            result.files[path] = file;
+        }
+    }
+    if (auto why = add_records(data, p, icons); !why.empty()) return why;
+    if (auto why = add_terrains(data, p); !why.empty()) return why;
+    result.files["FE10Data.cms"] = lz10_write(data.write());
+    Walks walks;
+    if (auto why = add_walks(p, disc, result.files, walks); !why.empty()) return why;
+    std::map<string, int> levels;
+    for (auto& c : p.characters) levels[c.id] = person_level(data, pid(c.id));
+
+    // Names the player reads. The windows of the game hold about this much.
+    Messages common;
+    string problem;
+    auto name = [&](const string& label, string text, size_t limit) {
+        if (!plain(text, false) || text.empty() || text.size() > limit) {
+            if (problem.empty())
+                problem = "\"" + text + "\" needs 1 to " + std::to_string(limit) + " plain ASCII characters, without # and |.";
+        } else common[label] = text;
+    };
+    for (auto& c : p.characters) name("M" + pid(c.id), c.name, 18);
+    for (auto& c : p.classes) name("M" + jid(c.id), c.name, 18);
+    for (auto& i : p.items) name("M" + iid(i.id), i.name, 18);
+    for (auto& t : p.terrain) if (t.changed()) name(terrain_label(t), t.name, 18);
+
+    Bytes scene_file;
+    if (auto why = read("zmap/" + string(disc_scene) + "/map.cmp", scene_file); !why.empty()) return why;
+    std::map<string, string> portraits; // who has a record of its own: with its picture, or to speak with the face of its base
+    for (auto& c : p.characters) {
+        if (c.portrait.empty()) continue;
+        Picture face;
+        if (auto why = picture("Portrait of " + c.name, c.portrait, face); !why.empty()) return why;
+        for (bool wide : {false, true}) result.files[(wide ? "Face/wide/" : "Face/") + face_name(c.id)] = face_file(face, wide);
+        portraits[c.id];
+    }
+    for (size_t n = 0; n < p.chapters.size(); ++n) {
+        const auto& c = p.chapters[n];
+        const auto& slot = slots[n];
+        const string where = "Chapter " + c.id + ": ";
+        auto called = [&](const string& id) { return p.characters[size_t(find_id(p.characters, unit(c, id).character))].name; };
+        const string title = "MCT" + slot.script.substr(1), number = "Ch." + std::to_string(alone ? size_t(alone) : n + 1);
+        name(title, number + "-" + c.name, 32);
+        common[title + "_0"] = ""; // "Part I" on the disc, too short a field for the campaign's name
+        name(title + "_1", number, 8);
+        name(title + "_2", c.name, 24);
+        auto lasting = [](int turns) { return std::to_string(turns) + (turns == 1 ? " turn" : " turns"); };
+        name("MW_" + c.id, !c.boss.empty() ? "Defeat " + called(c.boss) : c.survive ? "Survive for " + lasting(c.survive) :
+                           !c.reach ? "Rout enemy" : c.reach->kind == "seize" ? "Seize" :
+                           called(c.reach->unit) + (c.reach->kind == "escape" ? " escapes" : " arrives"), 26);
+        auto defeats = defeat_labels(c);
+        name(defeats[0], called(c.lose_if_lost) + " dies", 26);
+        for (size_t i = 0; i < c.also_lost.size(); ++i) name(defeats[i + 1], called(c.also_lost[i]) + " dies", 26);
+        if (c.limit) name(defeats.back(), lasting(c.limit) + " complete", 26);
+        if (!problem.empty()) return where + problem;
+
+        Plan place;
+        if (auto why = lay(p, c, place); !why.empty()) return where + why;
+        place.map = slot.map;
+        auto& archive = result.files["zmap/" + slot.map + "/map.cmp"] = scene_file;
+        if (auto why = scene(archive, place, disc); !why.empty()) return where + why;
+        for (auto rank : {"n", "h"})
+            result.files["zmap/" + slot.map + "/dispos_" + rank + ".bin"] = placement(p, c, slot, rank, levels, walks);
+
+        Messages dialogue;
+        Cues cues;
+        auto said = c.events;
+        for (size_t i = 0; i < c.places.size(); ++i) if (c.places[i].kind == "visit") said.push_back({place_flag(i), c.places[i].speaker, c.places[i].text});
+        auto add = [&](const Dialogue& e, string text) {
+            auto label = "MS_" + std::to_string(dialogue.size());
+            cues[e.trigger].push_back({label, e.flag});
+            dialogue.emplace(std::move(label), std::move(text));
+        };
+        // Lines with portraits follow each other in one conversation, as long as the trigger and the flag stay the same.
+        // Those of other triggers may stand between them in the file.
+        std::map<string, std::vector<const Dialogue*>> talks;
+        auto close = [&](const string& trigger) {
+            auto& lines = talks[trigger];
+            if (!lines.empty()) add(*lines.front(), conversation(lines));
+            lines.clear();
+        };
+        for (auto& e : said) {
+            if (!e.side.empty()) {
+                if (e.text.size() > 4096 || !plain(e.text, true))
+                    return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
+                auto& lines = talks[e.trigger];
+                std::set<string> speakers{e.speaker};
+                for (auto* line : lines) speakers.insert(line->speaker);
+                if (!lines.empty() && (lines.front()->flag != e.flag || speakers.size() > most_faces)) close(e.trigger);
+                talks[e.trigger].push_back(&e);
+                if (!portraits.count(e.speaker)) {
+                    const string face = person_face(data, pid(e.speaker));
+                    portraits[e.speaker] = face.empty() ? "FID_DUMMY" : face;
+                }
+                continue;
+            }
+            close(e.trigger);
+            auto text = (e.speaker.empty() ? "" : p.characters[size_t(find_id(p.characters, e.speaker))].name + ": ") + e.text;
+            if (text.size() > 4096 || !plain(text, true))
+                return where + "dialogue needs plain English text without controls, # or | (up to 4096 bytes).";
+            for (auto& page : pages(text)) add(e, std::move(page));
+        }
+        for (auto& [trigger, lines] : talks) close(trigger);
+        dialogue.emplace("MS_END", ""); // never an empty table
+        result.files["Mess/e_" + file_name(slot.script) + ".m"] = message_file(dialogue);
+        const bool last = n + 1 == p.chapters.size();
+        auto& script = result.files["Scripts/" + slot.script + ".cmb"] =
+            chapter_script(c, slot, cues, alone ? 0 : last ? ending_slot : int(n) + 2);
+        if (script.empty()) return where + "too much dialogue for one chapter.";
+    }
+    if (!problem.empty()) return problem;
+
+    if (auto why = read("Mess/e_common.m", file); !why.empty()) return why;
+    if (!messages(file, common, true)) return "Mess/e_common.m has an unknown layout.";
+    result.files["Mess/e_common.m"] = file;
+    result.files["Scripts/CFINAL.cmb"] = ending_script();
+    // The ending shows each survivor with an epithet and a text. A campaign has no field for them yet:
+    // both stay empty.
+    if (auto why = read("Mess/e_epilogue.m", file); !why.empty()) return why;
+    Messages epitaphs;
+    for (auto& id : p.army) epitaphs["MEP_ALIVE_" + id] = epitaphs["MN" + pid(id)] = "";
+    if (!messages(file, epitaphs, true)) return "Mess/e_epilogue.m has an unknown layout.";
+    result.files["Mess/e_epilogue.m"] = file;
+    result.files["FE10Epilogue.bin"] = epilogue(p.army);
+    if (!portraits.empty()) {
+        Image faces;
+        for (string path : {"Face/facedata.bin", "Face/wide/facedata.bin"}) { // 4:3 and 16:9
+            if (auto why = read(path, file); !why.empty()) return why;
+            if (!faces.read(file) || !add_faces(faces, portraits)) return path + " has an unknown layout.";
+            result.files[path] = faces.write();
+        }
+    }
+    if (auto why = add_music(p, slots, disc, art, result.files); !why.empty()) return why;
+    if (!p.flags.empty()) {
+        if (auto why = read("Scripts/startup.cmb", file); !why.empty()) return why;
+        if (!add_flags(file, p.flags)) return "Scripts/startup.cmb has an unknown layout.";
+        result.files["Scripts/startup.cmb"] = file;
+    }
+    for (auto& i : p.items) result.effects.emplace_back(iid(i.id), i.base);
+    for (auto& c : p.classes) {
+        result.looks.push_back({jid(c.id), c.base});
+        for (auto& [type, base] : c.looks) result.looks.push_back({jid(c.id), base, int(weapon_type(type))});
+    }
+    out = std::move(result);
+    return {};
+}
+} // namespace fe10::editor::rd

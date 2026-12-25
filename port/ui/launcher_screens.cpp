@@ -18,6 +18,7 @@ Launcher::Screen Launcher::screenFor(Action action) {
     case Action::ClearCache: return Screen::ClearCache;
     case Action::Appearance: return Screen::Appearance;
     case Action::Mods: return Screen::Mods;
+    case Action::Campaigns: return Screen::Campaigns;
     case Action::Saves: return Screen::Saves;
     case Action::Controllers: return Screen::Controllers;
     case Action::Diagnostics: return Screen::Diagnostics;
@@ -34,6 +35,7 @@ void Launcher::openScreen(Screen next) {
     screen = next;
     notice.clear();
     if (screen == Screen::Mods) mods.refresh();
+    else if (screen == Screen::Campaigns) campaigns.refresh();
     else if (screen == Screen::Saves) saves.refresh();
     else if (screen == Screen::Controllers) controllers.open();
     else if (screen == Screen::Diagnostics) diagnostics.open();
@@ -87,6 +89,19 @@ Launcher::ScreenView Launcher::modsView() {
     return view;
 }
 
+Launcher::ScreenView Launcher::campaignsView() {
+    ScreenView view{"Campaigns", "Each version of a campaign has its own saves. Your Radiant Dawn saves and mods are "
+                                 "not used.", notice};
+    if (installer.active()) {
+        view.content = installer.html();
+    } else {
+        if (view.notice.empty()) view.notice = "Drop a campaign .zip here to install it.";
+        view.content = campaigns.html(!root.empty());
+    }
+    view.confirm = installer.confirming() || campaigns.confirming();
+    return view;
+}
+
 Launcher::ScreenView Launcher::recoveryView() const {
     return {"Session recovery", "Launching once without mods keeps your selections and load order.", notice,
             (root.empty() ? managerButton("retry-setup", "Set up game")
@@ -102,6 +117,7 @@ Launcher::ScreenView Launcher::view() {
     case Screen::Folders: return foldersView();
     case Screen::ClearCache: return clearCacheView();
     case Screen::Mods: return modsView();
+    case Screen::Campaigns: return campaignsView();
     case Screen::Recovery: return recoveryView();
     case Screen::ResetGraphics:
         return {"Reset graphics?", "", "",
@@ -138,6 +154,7 @@ Launcher::Action Launcher::buttonAction(const std::string& id) const {
     if (screen == Screen::Mods && id == "install-folder") return Action::ModFolder;
     if (screen == Screen::Recovery && id == "retry") return Action::Play;
     if (screen == Screen::Recovery && id == "retry-clean") return Action::PlayWithoutMods;
+    if (screen == Screen::Campaigns && fe10::ui::Campaigns::plays(id)) return Action::PlayCampaign;
     return Action::Manage;
 }
 
@@ -197,6 +214,12 @@ void Launcher::manage(const std::string& id) {
         if (!installer.action(id)) {
             notice.clear();
             mods.action(id);
+        }
+        break;
+    case Screen::Campaigns:
+        if (!installer.action(id)) {
+            notice.clear();
+            campaigns.action(id);
         }
         break;
     default: return;
@@ -297,6 +320,10 @@ bool Launcher::stepBack() {
         if (installer.cancel()) mods.refresh();
         else if (!mods.back()) return false;
         break;
+    case Screen::Campaigns:
+        if (installer.cancel()) campaigns.refresh();
+        else if (!campaigns.back()) return false;
+        break;
     default: return false;
     }
     renderScreen();
@@ -306,7 +333,7 @@ bool Launcher::stepBack() {
 void Launcher::drop(const char* path) {
     if (std::getenv("FE10_TRACE_LAUNCHER")) std::fprintf(stderr, "fe10-launcher: file drop\n");
     if (launching || cancellable || !path || !*path || page >= 0 || visible.empty() || busy() || installer.confirming() ||
-        (screen != Screen::None && screen != Screen::Mods) || pending != Action::None) return;
+        (screen != Screen::None && screen != Screen::Mods && screen != Screen::Campaigns) || pending != Action::None) return;
     offerMod(path);
 }
 
@@ -324,8 +351,9 @@ void Launcher::finishModPick(const std::string& path, const std::string& error) 
 void Launcher::offerMod(const std::string& path) {
     installer.offer(path);
     notice.clear();
-    mods.back(); // A pending removal gives way to the dropped package.
-    screen = Screen::Mods;
+    mods.back(); // A pending removal gives way to the new package.
+    campaigns.back();
+    if (screen != Screen::Campaigns) screen = Screen::Mods; // pollJobs() moves to Campaigns when it is one.
     renderScreen();
 }
 
@@ -333,7 +361,10 @@ bool Launcher::pollJobs() {
     if (auto outcome = installer.poll()) {
         notice = std::move(outcome->notice);
         if (outcome->installed) toast(notice);
+        if (outcome->campaign) screen = Screen::Campaigns;
+        else if (outcome->installed || installer.confirming()) screen = Screen::Mods;
         mods.refresh();
+        campaigns.refresh();
         renderScreen();
     }
     if (screen == Screen::Saves) {
@@ -353,6 +384,15 @@ void Launcher::recovery(std::string message, const std::string& keep) {
 void Launcher::showSessionFailure() {
     diagnostics.showFailure();
     recovery(diagnostics.notice());
+}
+
+// Session recovery is for the normal game: it must not be what "Try again" starts after a campaign.
+void Launcher::showCampaigns(int result) {
+    openScreen(Screen::Campaigns);
+    if (result == fe10_return_to_launcher) return;
+    notice = result == disc::campaignRefused ? campaigns.name() + " could not start."
+        : campaigns.name() + " closed unexpectedly (code " + std::to_string(result) + "). The report is in its save folder.";
+    renderScreen();
 }
 
 void Launcher::finishArtwork(const std::string& path, const std::string& error) {

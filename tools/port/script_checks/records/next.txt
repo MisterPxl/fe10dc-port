@@ -1,0 +1,22 @@
+# From the base save: the unit list of Items, then the next chapter's map (1-4).
+wait 2600
+basemenu
+wait 100
+rngset 24158 24158 1
+wait 60
+basepick Items
+wait 300
+shot
+press 0x200 4 200
+press 0x200 4 200
+basepick End
+wait 200
+press 0x8 4 60
+press 0x100 4 600
+tutno 1
+need 0 40 30000
+wait 400
+rngset 24158 24158 2
+wait 60
+log MARK map
+quit

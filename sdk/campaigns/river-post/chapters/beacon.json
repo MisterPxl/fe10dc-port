@@ -1,0 +1,20 @@
+{
+  "name": "The beacon",
+  "radiant": {"map": "bmap0101", "x": 15, "y": 16},
+  "map": [
+    ["bank", "path", "bank"],
+    ["bank", "path", "bank"],
+    ["path", "path", "path"],
+    ["bank", "path", "bank"]
+  ],
+  "units": [
+    {"id": "courier", "character": "nell", "side": "player", "x": 1, "y": 3, "items": ["lamp"]},
+    {"id": "east", "character": "watch", "side": "enemy", "x": 2, "y": 2, "items": []},
+    {"id": "west", "character": "watch", "side": "enemy", "x": 0, "y": 2, "items": []}
+  ],
+  "victory": {"kind": "rout"},
+  "defeat": {"kind": "unit_lost", "unit": "courier"},
+  "events": [
+    {"on": "defeat", "speaker": "watch", "text": "Put out the beacon."}
+  ]
+}

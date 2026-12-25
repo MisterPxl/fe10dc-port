@@ -1,0 +1,71 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit walks one tile, next to its chest.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK key-opens
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+shot
+pick Chest
+wait 100
+shot
+wait 100
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+log MARK thief-opens
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 8 8
+wait 20
+press 0x100 4 150
+pick Chest
+wait 100
+shot
+wait 100
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+log MARK wrong-key
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 8 10
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 60
+log MARK no-key
+cursor 7 12
+wait 30
+press 0x100 4 60
+cursor 8 12
+wait 20
+press 0x100 4 150
+pick Wait
+wait 60
+phase 9 2200
+log MARK thief-again
+cursor 8 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+pick Wait
+wait 60
+log MARK end
+shot
+quit

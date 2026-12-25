@@ -1,0 +1,170 @@
+// Source format for hand-authored projects. No runtime handles or game table indices.
+#pragma once
+
+#include <algorithm>
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace fe10::campaign {
+
+struct Record {
+    std::string id, name;
+};
+
+// Names in a project, in the order of the game's own tables.
+inline constexpr const char* stat_names[]{"hp", "str", "mag", "skl", "spd", "lck", "def", "res", "con"};
+inline constexpr size_t grown_stats = 8; // con neither grows nor has a cap
+inline constexpr const char* weapon_types[]{"sword", "lance", "axe", "bow", "knife", "strike",
+                                            "fire", "thunder", "wind", "light", "dark", "staff"};
+inline constexpr const char* weapon_ranks[]{"E", "D", "C", "B", "A", "S", "SS"};
+inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
+inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
+// Who pays a cost to enter a terrain.
+inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
+// What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
+inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle", "walk"};
+
+// Format 2: what a new record changes in the record of the disc it copies. What is absent stays as it is there.
+struct Values {
+    int level = 0;                                  // character, 0 when absent
+    std::map<std::string, int> stats{};             // character, when the campaign starts. HP has its own field
+    std::map<std::string, int> growths{};           // character, in percent
+    std::map<std::string, int> caps{};              // class
+    std::map<std::string, std::string> ranks{};     // by weapon type: a character's own, or the highest of a class
+    std::optional<std::vector<std::string>> skills{}; // SID_*, those a player sees. Character and class
+    std::map<std::string, int> weapon{};            // item
+    std::string rank{};                             // item
+};
+struct Class : Record {
+    int move;
+    std::string radiant{}; // Optional projection preset, never a game pointer. Format 1
+    std::string base{};    // Disc record to copy, JID_*. Format 2
+    Values own{};
+    std::map<std::string, std::string> looks{}; // Format 2, by weapon type: JID_* it looks like with one in hand
+};
+struct Character : Record {
+    std::string class_id;
+    int hp;
+    std::string base{}; // PID_*. Format 2
+    Values own{};
+    std::string portrait{}; // Format 2: a PNG in art/. Empty: the face of `base`
+};
+struct Item : Record {
+    int uses;
+    std::string radiant{};
+    std::string base{}; // IID_*. Format 2
+    Values own{};
+    std::string icon{}; // Format 2: a PNG in art/. Empty: the icon of `base`
+};
+struct Terrain : Record {
+    std::string radiant{};
+    std::map<std::string, int> own{}; // Format 2: by terrain_numbers, in place of those of `radiant`
+    std::map<std::string, int> costs{}; // Format 2: by terrain_walkers, in place of those of `radiant`. 0: cannot enter
+    bool changed() const { return !own.empty() || !costs.empty(); }
+};
+
+struct Tile { int x, y; };
+struct Unit {
+    std::string id, character, side;
+    Tile position;
+    std::vector<std::string> items;
+    // Format 2, player side only: join, forced, or free (then without a character).
+    std::string deploy{};
+    std::string ai{}; // Format 2, the other sides: one of unit_ai, or empty
+    int turn = 0;     // Format 2: arrives as this turn starts. 0: there from the start
+    std::optional<Tile> to{}; // Format 2: where the ai "walk" goes, and nobody else
+};
+struct Reach {
+    std::string unit;
+    Tile target;
+    std::string kind = "reach"; // format 2: seize, arrive or escape
+};
+struct Dialogue {
+    std::string trigger, speaker, text; // start, victory, defeat or, in format 2, the ID of a moment
+    std::string flag{}; // Format 2: shown only when this flag is set
+    std::string side{}; // Format 2: left or right, where the speaker's portrait stands. Empty: a window without one
+};
+// Format 2: when lines of dialogue play in the middle of a chapter. Once each.
+struct Moment {
+    std::string id, kind; // turn, area, talk or battle
+    int turn = 0;         // as the player's phase of this turn starts
+    Tile position{0, 0};  // of an area, its top left tile: a player unit ends its move in it
+    int width = 1, height = 1;
+    std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy
+    std::string with{};   // battle: the player unit who fights it, or empty for any other
+};
+// Format 2: a tile where a player unit can do something of its own, once in the chapter.
+struct Place {
+    std::string kind; // visit, chest or door
+    Tile position;
+    std::string speaker{}; // a character, or empty: the text shows no name
+    std::string text{};    // of a visit only
+    std::string item{};    // for the unit, or empty. A chest always has one, a door never
+    int turn = 0;          // quarter turns of a door
+    bool closed() const { return kind != "visit"; } // keeps units out: they use it from the next tile
+};
+struct Scene {
+    std::string map;
+    Tile origin;
+};
+struct Prop {
+    std::string model; // preset of the adapter, as for terrain, or MAP/MODEL of the player's disc
+    Tile position;     // top left tile of the footprint, once turned
+    int turn = 0;      // quarter turns
+    std::optional<bool> closed{}; // on foot; as on the disc without it
+};
+// Whether a text can name a model of the disc: bmap0104/tree_day01.
+bool scenery_id(const std::string& model);
+struct Chapter : Record {
+    std::vector<std::vector<std::string>> map;
+    std::vector<Unit> units;
+    std::optional<Reach> reach; // a victory on a tile
+    std::string lose_if_lost;
+    std::vector<Dialogue> events;
+    std::optional<Scene> radiant{};
+    std::vector<std::string> sets{}; // Format 2: flags set by the victory
+    std::vector<std::vector<int>> heights{}; // of tile corners, in tenths of a tile: one row and column more than map. Empty: level
+    std::vector<Prop> props{};
+    std::vector<Place> places{};
+    std::vector<Moment> moments{};
+    // Format 2. The other victories, one at most: an enemy to defeat, or the turns to hold out.
+    std::string boss{};
+    int survive = 0;
+    bool rout() const { return !reach && boss.empty() && !survive; }
+    // Format 2. The other defeats: more units to keep alive, and the last turn. 0: no limit.
+    std::vector<std::string> also_lost{};
+    int limit = 0;
+    std::string music{}; // Format 2: of the map. BGM_* of the disc, or a WAV in art/. Empty: that of the disc's chapter at this place
+    bool keeps(const std::string& unit) const { // a defeat if it dies
+        return unit == lose_if_lost || std::find(also_lost.begin(), also_lost.end(), unit) != also_lost.end();
+    }
+    bool names(const std::string& unit) const { return keeps(unit) || unit == boss || (reach && reach->unit == unit); }
+};
+inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
+inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
+inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
+
+struct Project : Record {
+    int revision;
+    std::vector<Class> classes;
+    std::vector<Character> characters;
+    std::vector<Item> items;
+    std::vector<Terrain> terrain;
+    std::vector<Chapter> chapters; // play order
+    std::vector<std::string> overlays; // relative to files/
+    std::vector<std::string> modules;  // relative to res/, empty or fe10.luau@1 with main.luau
+    int format = 1;
+    std::vector<std::string> army{};  // Format 2: characters that last, see docs/formats/campaign.md
+    std::vector<std::string> flags{}; // Format 2: saved by position, append only
+};
+
+// Validates all declared sources in a local project. No script execution or VFS mounts.
+std::optional<Project> load(const std::filesystem::path& root, std::string& error);
+
+// Known representation limits only. Passing these checks does not imply playability.
+std::vector<std::string> fe10_limits(const Project& project);
+
+} // namespace fe10::campaign

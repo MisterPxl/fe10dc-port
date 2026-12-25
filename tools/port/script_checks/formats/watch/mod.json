@@ -1,0 +1,10 @@
+{
+  "id": "local.test.formatwatch",
+  "name": "what the rebuilt files gave",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game side of tools/port/script_checks/formats/check.sh. Changes nothing.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1"
+}

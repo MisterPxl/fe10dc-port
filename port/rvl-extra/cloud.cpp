@@ -141,7 +141,12 @@ std::string cloudDir() {
 #endif
 }
 
-bool enabled() { return strcmp(fe10_setting(fe10::cloud::key, "off"), "icloud") == 0; }
+bool campaign() {
+    const char* id = getenv("FE10_CAMPAIGN");   /* campaign_host.cpp: its saves stay on this machine */
+    return id && *id;
+}
+
+bool enabled() { return !campaign() && strcmp(fe10_setting(fe10::cloud::key, "off"), "icloud") == 0; }
 
 bool testSave() {
     const char* dir = getenv("FE10_CLOUD_DIR");
@@ -242,6 +247,7 @@ void fe10_cloud_saved(const char* localPath) {
 }
 const char* fe10_cloud_unavailable(void) {
     if (testSave()) return "Cloud sync is unavailable for test saves.";
+    if (campaign()) return "Cloud sync is unavailable in a campaign.";
     if (!cloudDir().empty()) return nullptr;
 #ifdef _WIN32
     return "iCloud save sync is unavailable on Windows.";

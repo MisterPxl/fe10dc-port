@@ -8,12 +8,16 @@
 namespace fe10::ui {
 
 std::string ModInstaller::html() const {
-    if (!offered_.empty()) return confirmationMarkup("Install this mod?\n" + offered_, "install", "Install");
+    if (!offered_.empty()) return confirmationMarkup("Install this package?\n" + offered_, "install", "Install");
+    if (!conflict_.empty() && campaign_)
+        return confirmationMarkup(conflictId_ + " is already installed. Replace it with this package?\n" + conflict_ +
+            "\nSaves made with another version do not load in the new one. They are kept, and load again if you "
+            "install that version again.", "replace-mod", "Replace campaign");
     if (!conflict_.empty())
         return confirmationMarkup("A mod named " + conflictId_ + " is already installed. Replace it with this "
             "package?\n" + conflict_ + "\nThe installed folder is deleted once the new package has been "
             "checked and put in its place. Your settings for the mod are kept.", "replace-mod", "Replace mod");
-    return busy() ? "Installing mod..." : "";
+    return busy() ? "Installing..." : "";
 }
 
 bool ModInstaller::action(const std::string& id) {
@@ -45,10 +49,12 @@ std::optional<ModInstaller::Outcome> ModInstaller::poll() {
         // Ask before touching the installed mod.
         conflict_ = std::move(package);
         conflictId_ = std::move(result.existing);
-        return Outcome{};
+        campaign_ = result.campaign;
+        return Outcome{{}, false, result.campaign};
     }
-    if (!result.error.empty()) return Outcome{std::move(result.error)};
-    return Outcome{result.replaced ? "Mod replaced." : "Mod installed.", true};
+    if (!result.error.empty()) return Outcome{std::move(result.error), false, result.campaign};
+    return Outcome{std::string(result.campaign ? "Campaign " : "Mod ") + (result.replaced ? "replaced." : "installed."), true,
+                   result.campaign};
 }
 
 void ModInstaller::start(std::string package, bool replace) {

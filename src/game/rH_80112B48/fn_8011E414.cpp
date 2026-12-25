@@ -207,6 +207,12 @@ static inline void Purge4(Unit* u) { BOOL t2; int i; Inv* e = u->inv;
 const char* dumS() { return "PID_SOTHE"; }
 #pragma push
 #pragma use_lmw_stmw on
+#if TARGET_PC
+void fe10_scripts_unit_side(void* unit, int from, int to, int dead); /* port/mods */
+#define SIDE(k) fe10_scripts_unit_side(u, u->team ? u->team[8] : -1, k, 1); /* fe10.units on_side: defeated */
+#else
+#define SIDE(k)
+#endif
 BOOL fn_8011E414(Unit* u) {
 /*P*/
 int i;
@@ -228,6 +234,7 @@ s8 k;
     fn_80128E14(u, 0);
     fn_801283F8(u);
     u->flags10C |= 8;
+    SIDE(u->team ? u->team[8] : -1)
     fn_800F7410(u, 1);
     if (!(u->flags10C & 0x20000000)) {
         k = u->b380;
@@ -253,6 +260,7 @@ s8 k;
                 }
                 u->flags10C |= 0x20;
             }
+            SIDE(6)
             fn_8010E27C(u->team, u);
             fn_8010E054(lbl_804CB814 + 0x48, u);
             u->flags |= 0x8000ULL;
@@ -280,6 +288,7 @@ fn_8012A850(u);
         fn_8012EEFC(u);
     }
     fn_80121E3C(u);
+    SIDE(4)
     fn_8010E27C(u->team, u);
     fn_801221E8(u, -1);
     fn_8010E168(lbl_804CB814 + 0x30, u);

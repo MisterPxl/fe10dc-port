@@ -24,6 +24,9 @@ int fn_80291188(const char*, const char*);
 const char* fn_800F416C(UnitA*);
 const char* fn_801283C0(UnitA*);
 const char* fn_801283DC(UnitA*);
+#if TARGET_PC
+extern const char* (*fe10_unit_look)(void* unit, int use);   /* rE fn_800F3360.c; 1: the battle scene */
+#endif
 static inline int FindN(E154* e, const char* name) {
 int n;
 int k;
@@ -44,7 +47,12 @@ int fn_800A6F98(E154* e, UnitA* u) {
         if (k >= 0) return k;
         k = FindN(e, fn_801283C0(u));
         if (k >= 0) return k;
+#if TARGET_PC
+        const char* look = fe10_unit_look ? fe10_unit_look(u, 1) : NULL;
+        k = FindN(e, look ? look : fn_801283DC(u));
+#else
         k = FindN(e, fn_801283DC(u));
+#endif
         if (k >= 0) return k;
         switch (u->f4->m8) {
         case 0: return FindN(e, S(0x803651E1));

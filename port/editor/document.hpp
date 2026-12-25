@@ -1,0 +1,170 @@
+#pragma once
+
+#include "project_io.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <deque>
+#include <string>
+
+namespace fe10::editor {
+namespace rd { struct Catalog; }
+using namespace campaign;
+namespace fs = std::filesystem;
+using std::string;
+
+enum class Table { Characters, Classes, Items, Terrain };
+inline bool same(Tile a, Tile b) { return a.x == b.x && a.y == b.y; }
+inline bool inside(const Chapter& c, Tile t) {
+    return t.y >= 0 && t.x >= 0 && size_t(t.y) < c.map.size() && size_t(t.x) < c.map[t.y].size();
+}
+inline int occupant(const Chapter& c, Tile t) {
+    for (size_t i = 0; i < c.units.size(); ++i)
+        if (same(c.units[i].position, t)) return int(i);
+    return -1;
+}
+
+inline int place_at(const Chapter& c, Tile t) { // or -1
+    for (size_t i = 0; i < c.places.size(); ++i)
+        if (same(c.places[i].position, t)) return int(i);
+    return -1;
+}
+// A chest or a door closes its tile: units open it from the next one.
+inline bool shut_at(const Chapter& c, Tile t) {
+    const int i = place_at(c, t);
+    return i >= 0 && c.places[size_t(i)].closed();
+}
+inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : "Visit"; }
+// Whether somebody must be able to stand here: a unit, the goal or a visit.
+inline bool needed(const Chapter& c, Tile t) {
+    return occupant(c, t) >= 0 || (c.reach && same(c.reach->target, t)) || (place_at(c, t) >= 0 && !shut_at(c, t));
+}
+
+template<class T>
+int find_id(const std::vector<T>& records, const string& id) {
+    for (size_t i = 0; i < records.size(); ++i)
+        if (records[i].id == id) return int(i);
+    return -1;
+}
+
+template<class T>
+string unique_id(const std::vector<T>& records, const string& base) {
+    for (int i = 1; ; ++i) {
+        string id = base + "_" + std::to_string(i);
+        if (find_id(records, id) < 0) return id;
+    }
+}
+
+Project blank();
+Chapter blank_chapter(const Project&);
+// Changes the kind of the victory and picks what the new one needs. Returns what is missing, or nothing.
+string set_victory(Chapter&, const string& kind, Tile tile);
+string victory_kind(const Chapter&);
+// A moment lives as long as a line of the dialogue plays at it. The first adds one for a line that has another trigger.
+void add_moment(Chapter&, int line);
+void drop_silent_moments(Chapter&);
+int moment_of(const Chapter&, const string& trigger); // or -1
+string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle
+// Changes the kind of a moment and picks what the new one needs. Returns what is missing, or nothing.
+string set_moment(Chapter&, int moment, const string& kind, Tile tile);
+// Whether a talk or a battle can name this unit: nobody else in the chapter has its character.
+bool singular(const Chapter&, const Unit&);
+bool can_resize(const Chapter&, int width, int height);
+// New tiles get `terrain` and the height of the old edge.
+void resize(Chapter& c, int w, int h, const string& terrain);
+// Puts a whole tile at one height, in tenths of a tile. Its neighbours share corners and become slopes.
+// The first change puts the rest of the map at `ground_level`, so that a river can go down.
+constexpr int ground_level = 10, highest = 100;
+bool set_height(Chapter& c, Tile tile, int height);
+int height_at(const Chapter& c, int x, int y); // of a corner
+int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
+bool barred(const Chapter& c, Tile tile); // a chest, a door or a piece of scenery stands here that keeps units on foot out
+// Whether a prop fits: on the map, clear of units, of the goal, of places and of the others, except `except`.
+bool fits(const Chapter& c, const Prop& prop, int except = -1);
+bool move_unit(Chapter&, int index, Tile);
+void rename_refs(Project&, Table, const string& from, const string& to);
+// Puts a unit on a side. In format 2 this also keeps `deploy`, the inventory and the army in step:
+// - a player unit joins the first time and is forced in later chapters, unless `deploy` says otherwise.
+//   Its character enters the army. A forced unit has no items of its own, a free place no character either;
+// - any other unit has no `deploy`. Its character leaves the army, unless a player unit still needs it.
+// A unit without a character that needs one gets the first that fits. Returns an error, or nothing.
+string deploy_unit(Project&, int chapter, int unit, const string& side, const string& deploy = {});
+// Format 2: whether a character already stands on a side, in any chapter.
+bool deployed(const Project&, const string& character, bool player);
+bool joined_before(const Project&, int chapter, const string& character); // the army, in an earlier chapter
+void rename_flag(Project&, const string& from, const string& to);
+bool flag_used(const Project&, const string& flag);
+struct Link { string label, path; };
+std::vector<Link> references(const Project&, Table, const string& id);
+
+// A project names a record of the player's disc (PID_, JID_, IID_) in `base`. These add the records that
+// place such a unit, or find the ones already there, and return their ID; empty for an unknown record.
+string adopt_person(Project&, const rd::Catalog&, const string& pid);
+string adopt_class(Project&, const rd::Catalog&, const string& jid); // a new character each time
+string adopt_item(Project&, const rd::Catalog&, const string& iid);
+// Puts a unit on a tile: a person or a class of the disc with its basic weapon, or a character of the project.
+// On a unit, takes its place: the ID, side and tile stay. In format 2 also `free_place`, and the army follows.
+// Returns the unit, or -1.
+constexpr char free_place[] = "*free";
+int place_unit(Project&, int chapter, const rd::Catalog&, const string& record, Tile, const string& side);
+// The character of one unit, as a record of its own: a change to it must not reach the unit's neighbours.
+Character& own_character(Project&, int chapter, int unit);
+// Another class of the disc for one unit, with the HP and the basic weapon that come with it.
+bool reclass(Project&, int chapter, int unit, const rd::Catalog&, const string& jid);
+
+// Use the reader's file and JSON pointer convention for references and
+// diagnostics. Resolve paths against the current document before navigating.
+struct Location {
+    enum Kind { Campaign, Database, Settings, Cell, Event } kind;
+    int chapter = 0, index = 0;
+    Table table = Table::Characters;
+    Tile tile{};
+};
+Location locate(const Project&, const string& path);
+
+// Why the game cannot show the map of a chapter with its units, or nothing. Dialogue is not on the map.
+string scene_problem(const Project&, int chapter);
+
+// Record before the first change in a stroke or text field. Each history state
+// has a unique serial, so undo, redo and branching respect the saved version.
+class Document {
+public:
+    Project project{};
+    int chapter = 0;
+    bool example = false;
+    string problem;
+    string unplayable; // the scene_problem of the selected chapter
+    std::vector<string> limits;
+
+    const fs::path& root() const { return files.root(); }
+    Chapter& current() { return project.chapters.at(chapter); }
+    const Chapter& current() const { return project.chapters.at(chapter); }
+    bool army() const { return project.format == 2; } // the campaign keeps its army, flags and own records
+    bool dirty() const { return version != saved; }
+    bool can_undo() const { return !past.empty(); }
+    bool can_redo() const { return !future.empty(); }
+    void create();
+    string open(const fs::path& path, bool is_example = false);
+    string save(const fs::path& destination = {});
+    void before_change(uint64_t group = 0);
+    void end_group() { active = 0; }
+    void undo();
+    void redo();
+    void refresh();
+    void recheck() { changed = true; } // the disc has changed what the project can name
+    // Commit operations which depend on validation, such as ID changes.
+    string replace(Project candidate);
+    // The same for a step that may leave or find the project broken. The reader's error stays in `problem`.
+    void force(Project candidate);
+
+private:
+    struct State { Project project; int chapter; uint64_t version; size_t cost; };
+    ProjectFiles files;
+    std::deque<State> past, future;
+    uint64_t version = 1, saved = 1, next = 1, active = 0;
+    size_t cost = 0, past_bytes = 0;
+    int planned = -1; // the chapter of `unplayable`
+    bool changed = true;
+    void travel(std::deque<State>& from, std::deque<State>& to);
+};
+} // namespace fe10::editor

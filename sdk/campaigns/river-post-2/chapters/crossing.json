@@ -1,0 +1,20 @@
+{
+  "name": "Across the ford",
+  "radiant": {"map": "flat", "x": 7, "y": 6},
+  "map": [
+    ["bank", "bank", "ford", "bank", "path"],
+    ["path", "path", "ford", "path", "path"],
+    ["bank", "bank", "ford", "bank", "bank"]
+  ],
+  "units": [
+    {"id": "courier", "character": "nell", "side": "player", "deploy": "join", "x": 0, "y": 1, "items": ["knife", "lamp"]},
+    {"id": "guide", "character": "ivo", "side": "player", "deploy": "join", "x": 0, "y": 2, "items": ["knife"]},
+    {"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"]}
+  ],
+  "victory": {"kind": "arrive", "unit": "courier", "x": 4, "y": 1, "set": ["beacon_warned"]},
+  "defeat": {"kind": "unit_lost", "unit": "courier"},
+  "events": [
+    {"on": "start", "speaker": "nell", "text": "The tide is turning. I can still see the stones."},
+    {"on": "victory", "speaker": "nell", "text": "One light on the hill. They’ve seen me."}
+  ]
+}

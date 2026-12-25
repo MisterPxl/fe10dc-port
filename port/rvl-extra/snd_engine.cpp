@@ -215,7 +215,7 @@ struct Strm {
 };
 
 bool Strm::open(const std::string& path) {
-    if (!file.map(path, true)) return false;
+    if (!file.mapDisc(path, true)) return false;
     const uint8_t* r = file.p;
     if (file.n < 0x40 || memcmp(r, "RSTM", 4) != 0) return false;
     uint32_t headOff = be32(r + 0x10), adpcOff = be32(r + 0x18), dataOff = be32(r + 0x20);
@@ -300,7 +300,9 @@ int16_t Voice::next() {
     if (pos >= w.end) {
         if (!w.loop) { ended = true; return 0; }
         pos = w.loopStart;
-        if (strm) {
+        if (w.format != 2) {
+            /* PCM: no decoder history */
+        } else if (strm) {
             /* history at the loop block from the ADPC table, then decode up to the loop sample */
             uint32_t b = pos / strm->blockSamples;
             const uint8_t* a = strm->adpc + ((size_t)b * strm->nch + ch) * 4;
@@ -323,7 +325,7 @@ int16_t Voice::next() {
                 pos = s + 14;
                 return buf[bufI++];
             }
-        } else if (w.format == 2) {
+        } else {
             h1 = w.ch[ch].loopYn1;
             h2 = w.ch[ch].loopYn2;
         }
@@ -1418,10 +1420,10 @@ void updateParams(Sound* s) {
 std::mutex& lock() { return gLock; }
 Archive* archive() { return gReady ? &gArchive : nullptr; }
 
-bool init(const char* brsarPath) {
+bool init(const char* brsarDiscPath) {
     gTrace = getenv("FE10_TRACE_SND") != nullptr;
     if (gReady) return true;
-    if (!gArchive.open(brsarPath)) return false;
+    if (!gArchive.open(brsarDiscPath)) return false;
     gReady = true;
     return true;
 }

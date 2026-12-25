@@ -1,0 +1,168 @@
+--!strict
+-- Battle rules of the Game Boy Advance games (The Blazing Blade, western version) for a campaign.
+-- Copy this file to res/ of a project, list it in "rules" and call it from res/main.luau:
+--   require("./gba").apply({ bosses = { PID_batta = true } })
+-- What it changes, what it cannot, and the evidence: docs/port/GBA_RULES.md.
+local units = require("fe10.units")
+local data = require("fe10.data")
+local battle = require("fe10.battle")
+local rng = require("fe10.rng")
+
+export type Options = {
+	--- PID_* of the bosses: 40 more EXP for a kill.
+	bosses: { [string]: boolean }?,
+	--- JID_* of the thieves: 20 more EXP for a kill.
+	thieves: { [string]: boolean }?,
+	--- JID_* to the power of the class in the EXP formulas. 3 for a class that is not here.
+	power: { [string]: number }?,
+	--- JID_* of the promoted classes to their bonus for a kill: 60, or 40 for a few.
+	promoted: { [string]: number }?,
+}
+
+local gba = {}
+
+local function clamp(value: number, low: number, high: number): number
+	return math.max(low, math.min(high, value))
+end
+
+-- EXP of a fight. `power`, `level`, `promoted` are those of the unit, the others those of its opponent.
+export type Fighter = { level: number, power: number, promoted: number? }
+function gba.exp(own: Fighter, other: Fighter, dealt: boolean, killed: boolean, bonus: number): number
+	if not dealt then return 1 end
+	local function rank(f: Fighter): number return f.level + (if f.promoted then 20 else 0) end
+	local function worth(f: Fighter): number return f.level * f.power + (f.promoted or 0) end
+	local exp = math.max(0, 31 + rank(other) - rank(own)) // own.power
+	if killed then exp += math.max(0, worth(other) - worth(own) + 20 + bonus) end
+	return clamp(exp, 0, 100)
+end
+
+-- Attack speed: what the weapon weighs over the statistic that carries it slows the unit, down to 0.
+function gba.speed(speed: number, weight: number, carry: number): number
+	return math.max(0, speed - math.max(0, weight - carry))
+end
+
+-- Gains of one level: all are rolled again, twice at most, when none rises. `roll` gives 0 to 99.
+function gba.gains(growths: { number }, roll: () -> number): { number }
+	local gains: { number } = {}
+	for _ = 1, 3 do
+		local any = false
+		for i, growth in growths do
+			gains[i] = growth // 100 + (if roll() < growth % 100 then 1 else 0)
+			any = any or gains[i] > 0
+		end
+		if any then break end
+	end
+	return gains
+end
+
+-- The weight of the weapon that a unit holds, 0 without one.
+local weights: { [string]: number } = {}
+local function held(unit: Unit): number
+	for _, item in unit.items do
+		if item.flags >= 0x80 then -- equipped
+			local weight = weights[item.iid]
+			if not weight then
+				local record = data.find("item", item.iid)
+				local fields = record and data.get("item", record)
+				weight = if fields then fields.weight :: number else 0
+				weights[item.iid] = weight
+			end
+			return weight
+		end
+	end
+	return 0
+end
+
+local stats = { "hp", "str", "mag", "skl", "spd", "lck", "def", "res" }
+
+function gba.apply(options: Options?)
+	local o: Options = options or {}
+	local bosses, thieves = o.bosses or {}, o.thieves or {}
+	local power, promoted = o.power or {}, o.promoted or {}
+
+	-- Triangle: 1 damage and 15 hit. The game gives the side that has the advantage.
+	battle.on_triangle(function(e)
+		return {
+			attacker_damage = math.sign(e.attacker_damage), attacker_hit = 15 * math.sign(e.attacker_hit),
+			defender_damage = math.sign(e.defender_damage), defender_hit = 15 * math.sign(e.defender_hit),
+		}
+	end)
+
+	-- Neither biorhythm nor the affinity of the chapter exists there.
+	battle.on_biorhythm(function() return { hit = 0, avoid = 0, crit = 0, skill = 0 } end)
+	battle.on_affinity(function(e)
+		if e.kind ~= "chapter" then return nil end
+		return { attack = 0, defense = 0, hit = 0, avoid = 0, crit = 0, crit_avoid = 0 }
+	end)
+
+	-- Speed: constitution carries the weapon, not strength. Hit: half of the luck. The game decides on a
+	-- second attack from this speed, 4 above the other's in both games.
+	battle.on_forecast(function(f)
+		local function side(s: ForecastSide): (ForecastSideChange?)
+			local unit = s.unit and units.get(s.unit)
+			local now = s.unit and units.stats(s.unit)
+			if not unit or not now then return nil end
+			local weight = held(unit)
+			local change = gba.speed(now.spd, weight, now.con) - gba.speed(now.spd, weight, now.str)
+			return { speed = s.speed + change, avoid = s.avoid + 2 * change, hit = s.hit - now.lck + now.lck // 2 }
+		end
+		local a, d = side(f.attacker), side(f.defender)
+		if not a or not d then return nil end
+		-- A rate that is not the plain difference was decided by the game: a side that cannot strike, a skill.
+		local function rate(s: ForecastSide, other: ForecastSide, new: ForecastSideChange, against: ForecastSideChange)
+			if s.hit_rate == clamp(s.hit - other.avoid, 0, 100) then
+				new.hit_rate = clamp((new.hit :: number) - (against.avoid :: number), 0, 100)
+			end
+		end
+		rate(f.attacker, f.defender, a, d)
+		rate(f.defender, f.attacker, d, a)
+		return { attacker = a, defender = d }
+	end)
+
+	-- EXP. A fight without damage gives 1.
+	local struck: { [number]: number } = {} -- unit to the opponent it has hurt
+	battle.on_strike(function(e)
+		if e.damage > 0 and e.attacker and e.defender then struck[e.attacker] = e.defender end
+		return nil
+	end)
+	local growing: string? = nil -- PID of the unit whose level may rise now
+	battle.on_exp(function(e)
+		local own = e.unit and units.get(e.unit)
+		local other = e.opponent and units.get(e.opponent)
+		if not own or not other then return nil end
+		local dealt = struck[own.index] == other.index
+		struck[own.index] = nil
+		growing = own.pid
+		local function fighter(u: Unit): Fighter
+			local job = u.jid or ""
+			return { level = u.level, power = power[job] or 3, promoted = promoted[job] }
+		end
+		local bonus = (if bosses[other.pid or ""] then 40 else 0) + (if thieves[other.jid or ""] then 20 else 0)
+		return gba.exp(fighter(own), fighter(other), dealt, e.killed == true, bonus)
+	end)
+	battle.on_staff_exp(function(e)
+		local own = e.unit and units.get(e.unit)
+		growing = own and own.pid
+		return nil
+	end)
+
+	-- Level-up. The game asks for one statistic after the other and skips those at their cap, so all are
+	-- rolled at the first question.
+	local growths: { number }?, gains: { number }? = nil, nil
+	battle.on_levelup_gain(function(e)
+		if growing then
+			local record = data.find("person", growing)
+			local person = record and data.get("person", record)
+			growing, growths, gains = nil, nil, nil
+			if person then
+				local all: { number } = {}
+				for i, stat in stats do all[i] = person["growth_" .. stat] :: number end
+				growths, gains = all, gba.gains(all, function() return rng.random(0, 99) end)
+			end
+		end
+		if not growths or not gains or growths[e.stat + 1] ~= e.growth then return nil end -- not this unit
+		return gains[e.stat + 1]
+	end)
+end
+
+return gba

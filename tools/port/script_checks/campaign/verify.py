@@ -1,0 +1,483 @@
+"""Reads the files of fe10_campaign_build again with the readers of tools/formats and compares them with
+the campaign and with the disc. Shares no code with the builder.
+usage: verify.py CAMPAIGN DISC_FILES BUILT_FILES"""
+import itertools
+import json
+import os
+import sys
+import wave
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'formats'))
+import brstm
+import cmb
+import dispos
+import fe10data
+import lz10
+import mapdata
+import tpl
+from brsar import Rsar
+from isbin import ISBin
+from pack import unpack
+from sound_data import SoundData
+
+source, disc, built = sys.argv[1:4]
+failed = 0
+
+
+def check(name, ok):
+    global failed
+    failed += not ok
+    print('%s %s' % ('PASS' if ok else 'FAIL', name))
+
+
+def load(name):
+    with open(os.path.join(source, name), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def data(root, path):
+    with open(os.path.join(root, *path.split('/')), 'rb') as f:
+        return f.read()
+
+
+def texts(raw):
+    b = ISBin(raw)
+    out = {}
+    for at, name in b.label_raw:
+        assert at % 4 == 0, name  # the game reads texts from 4-byte boundaries
+        out[name.decode('shift_jis')] = b.data[at:b.data.index(b'\0', at)]
+    return out
+
+
+def orders(root):
+    """The move orders of Cp/cp_data.cms, by name: number in the list, first command (words), and all other bytes."""
+    b = ISBin(lz10.decompress(data(root, 'Cp/cp_data.cms')))
+    word = lambda at: int.from_bytes(b.data[at:at + 4], 'big')
+    name = lambda at: b.data[word(at):b.data.index(b'\0', word(at))].decode('shift_jis') if at in b.pointer_set else None
+    out, at = {}, b.labels['CP_MOVSEQ_LIST']
+    while name(at):
+        where = b.labels.get(name(at))
+        if where is not None:
+            assert name(where + 0x18) == name(at)
+            out[name(at)] = (word(where + 0x2c), [name(q) or word(q) for q in range(where + 0x50, where + 0xa0, 4)])
+        at += 4
+    return out, b
+
+
+def walk_order(root, tile):
+    """The order that walks to a tile of the scene and ends there."""
+    want = [0xc8, 0, 0xffff, tile[0] << 16 | tile[1]] + [0] * 6 + [0x3e9] + [0] * 9
+    return next((n for n, (_, words) in orders(root)[0].items() if words == want), 'no order for %d,%d' % tile)
+
+
+def spoken(raw):
+    """What one message of a chapter shows: [(face, side, text)]. A window without a portrait has no face and no side."""
+    flat = lambda b: ' '.join(b.replace(b'\x11', b' ').replace(b'\x10', b' ').decode().split())
+    if not raw.startswith(b'\x05FL|'):
+        return [(None, None, flat(raw.split(b'|\x02sd')[-1]))]
+    names, rest = raw[4:].split(b'||', 1)
+    names = names.decode().split('|')
+    out, at, face, side, on = [], rest.index(b'|') + 1, None, None, {}
+    while at < len(rest):
+        c = rest[at]
+        if c == 7:  # speaks: a face and its side
+            face, side = int(rest[at + 1:at + 2]), int(rest[at + 2:at + 3])
+            assert on.get(side, face) == face, 'two faces on one side'
+            on[side] = face
+            assert list(on.values()).count(face) == 1, 'a face on two sides'
+            out.append((names[face], ('left', 'right')[side], b''))
+            at += 3
+        elif c == 8:  # its balloon opens
+            assert rest[at + 1:at + 3] == b'%dD' % side
+            at += 3
+        elif c == 12:  # the face that leaves, when it is not the one that spoke
+            face, side = int(rest[at + 1:at + 2]), int(rest[at + 2:at + 3])
+            assert on[side] == face
+            at += 3
+        elif c == 9:
+            del on[side]
+            at += 1
+        else:
+            out[-1] = out[-1][:2] + (out[-1][2] + rest[at:at + 1],)
+            at += 1
+    return [(who, where, flat(text)) for who, where, text in out]
+
+
+campaign, db = load('campaign.json'), load('database.json')
+chapters = [load('chapters/%s.json' % c) for c in campaign['chapters']]
+by_id = {t: {r['id']: r for r in db[t]} for t in db}
+old, new = (fe10data.load(os.path.join(root, 'FE10Data.cms')) for root in (disc, built))
+
+# Records: the disc's own come first and stay as they were, offsets aside.
+clean = lambda r: {k: v for k, v in r.items() if k not in ('offset', 'index')}
+tables = {}
+hidden = {s['sid'] for s in fe10data.parse_skills(old) if s['unk_1d'] == 3 and s['capacity'] == 0}
+skills = lambda base, r: [s for s in base['skills'] if s in hidden] + r['skills'] if 'skills' in r else base['skills']
+letter = lambda rank: '*' if rank == 'SS' else rank
+ranks = lambda r: ''.join(letter(r['ranks'].get(t, '-')) for t in fe10data.RANK_TYPES)
+decoded = lambda s: {t: c for t, c in zip(fe10data.RANK_TYPES, s) if c != '-'}
+for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters', 'pid', fe10data.parse_persons),
+                          ('items', 'iid', fe10data.parse_items)):
+    a, b = [[clean(r) for r in parse(d)] for d in (old, new)]
+    check('%s of the disc unchanged, %d added' % (table, len(db[table])), b[:len(a)] == a and len(b) == len(a) + len(db[table]))
+    tables[table] = {r[key]: r for r in b}
+    for r in db[table]:
+        base, made = dict(tables[table][r['base']]), tables[table][key.upper() + '_' + r['id']]
+        want = {key: made[key], 'name_msg': 'M%s_%s' % (key.upper(), r['id'])}
+        if table == 'classes':
+            want.update(move=r['move'], caps=dict(base['caps'], **r.get('caps', {})), skills=skills(base, r))
+            if 'ranks' in r:
+                top = ranks(r)
+                # A type of `looks` starts at the rank of the class it looks like.
+                first = [tables['classes'][r['looks'][t]]['base_ranks_str'][i] if t in r.get('looks', {}) else c
+                         for i, (t, c) in enumerate(zip(fe10data.RANK_TYPES, base['base_ranks_str']))]
+                low = ''.join(t if t == '-' or fe10data.RANK_WEXP[s] > fe10data.RANK_WEXP[t] else s for s, t in zip(first, top))
+                want.update(max_ranks_str=top, max_ranks=decoded(top), base_ranks_str=low, base_ranks=decoded(low))
+        elif table == 'items':
+            want.update({k: r[k] for k in ('uses', 'might', 'hit', 'crit', 'weight') if k in r})
+            if 'rank' in r:
+                want['rank'] = letter(r['rank'])
+            if 'icon' in r:  # its cell is checked with the pictures
+                want['icon'] = made['icon']
+        else:
+            job = tables['classes']['JID_' + r['class']]
+            stats = dict(r.get('stats', {}), hp=r['hp'])
+            if 'con' in stats:
+                want['con'] = stats.pop('con') - job['con']
+            want.update(help_msg='MNPID_' + r['id'], job='JID_' + r['class'],
+                        skills=[s for s in skills(base, r) if s != 'SID_HERO'],
+                        bases=dict(base['bases'], **{k: v - (0 if k == 'lck' else job['bases'][k]) for k, v in stats.items()}),
+                        growths=dict(base['growths'], **r.get('growths', {})))
+            if 'portrait' in r:
+                want['face'] = 'FID_' + r['id']
+            if 'level' in r:
+                want['level'] = r['level']
+            if 'ranks' in r:
+                want.update(weapon_ranks_str=ranks(r), weapon_ranks=decoded(ranks(r)))
+        check('%s: a copy of %s with its own values' % (r['id'], r['base']), made == dict(base, **want))
+
+# A terrain with bonuses or costs of its own takes the record of a variant that the disc does not use, in this order.
+SPARE = [5, 6, 7, 9, 10, 11, 12, 18, 19, 20, 23, 24, 25, 28, 48, 49, 52, 53, 54, 56]
+LOOKS = {'plain': '平地', 'paved': '石畳', 'shallows': '浅瀬１', 'sand': '砂地１', 'bushes': '茂み', 'marsh': '沼', 'deep': '池', 'cliff': '崖'}
+ground_a, ground_b = ([{k: v for k, v in r.items() if k != 'params_offset'} for r in fe10data.parse_terrain(d)] for d in (old, new))
+fights_a, fights_b = (fe10data.parse_battle_terrain(d) for d in (old, new))
+index_of = {}
+for r in ground_a:
+    index_of.setdefault(r['name_jp'], r['index'])
+changed = [t for t in db['terrain'] if {'avoid', 'def', 'res', 'heal', 'costs'} & set(t)]
+# Who pays each of the 23 costs of a terrain, by the movement type of the classes (fe10data.md); laguz and villagers keep the preset's.
+WALKERS = ['foot'] * 4 + ['armor'] * 2 + ['mage'] * 2 + ['rider'] * 2 + ['flier'] + ['thief'] * 2 + ['brigand'] + [None] * 9
+terrain_name = {t['id']: LOOKS.get(t.get('radiant')) for t in db['terrain']}
+wanted = [dict(r) for r in ground_a]
+for t, at in zip(changed, SPARE):
+    like = ground_a[index_of[LOOKS[t['radiant']]]]
+    wanted[at] = dict(like, index=at, id=ground_a[at]['id'], unk_0d=ground_a[at]['unk_0d'], name_jp=ground_a[at]['name_jp'],
+                      name_msg='MT_own_' + t['id'], heal=t.get('heal', like['heal']),
+                      bonus_a={k: t.get(k, like['bonus_a'][k]) for k in ('avoid', 'def', 'res')},
+                      flags=like['flags'] & (~1 if any(v and w != 'flier' for w, v in t.get('costs', {}).items()) else ~0),
+                      move_cost=[t['costs'][w] or None if w in t.get('costs', {}) else c for w, c in zip(WALKERS, like['move_cost'])])
+    terrain_name[t['id']] = ground_a[at]['name_jp']
+    for m in fights_a['maps']:
+        m['bg_index'][at] = m['bg_index'][like['index']]
+check('terrain: %d with bonuses or costs of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
+check('terrain: a fight has the ground of the preset', fights_a == fights_b)
+rest = [fe10data.parse_skills, fe10data.parse_game_data]
+check('other tables unchanged', all(json.dumps(p(old), default=str) == json.dumps(p(new), default=str) for p in rest))
+before, after = fe10data.parse_chapters(old), fe10data.parse_chapters(new)
+count = len(chapters)
+check('chapter records outside the campaign unchanged',
+      [clean(r) for r in before[:1] + before[count + 1:]] == [clean(r) for r in after[:1] + after[count + 1:]])
+common, common_old = texts(data(built, 'Mess/e_common.m')), texts(data(disc, 'Mess/e_common.m'))
+slots = [r['cid'] for r in before[1:count + 1]]
+titles = {'MCT' + s[1:] + t for s in slots for t in ('', '_0', '_1', '_2')}
+check('messages of the disc unchanged, except the titles', all(common[k] == v for k, v in common_old.items() if k not in titles))
+check('names of the terrains with bonuses', all(common['MT_own_' + t['id']].decode() == t['name'] for t in changed))
+check('names', all(common['M%sID_%s' % (p, r['id'])].decode() == r['name']
+                   for t, p in (('classes', 'J'), ('characters', 'P'), ('items', 'I')) for r in db[t]))
+
+start = lambda root: cmb.Script(data(root, 'Scripts/startup.cmb'))
+listing = lambda s: [(f.name, f.kind, f.argc, f.index, '\n'.join(s.pseudo(f))) for f in s.functions]
+if campaign.get('flags'):
+    a, b = listing(start(disc)), listing(start(built))
+    index = next(i for i, f in enumerate(a) if f[0] == 'RegistGlobalFlags')
+    flags = ''.join('    global("C_%s");\n' % f for f in campaign['flags'])
+    body = a[index][4].replace('    return 0;', flags + '    return 0;')
+    check('startup script: only the flags added, at the end',
+          a[:index] + [a[index][:4] + (body,)] + a[index + 1:] == b)
+
+person = lambda u: by_id['characters'][u['character']]
+for n, (cid, ch) in enumerate(zip(slots, chapters)):
+    r = after[n + 1]
+    unit = {u['id']: u for u in ch['units']}
+    leader = 'PID_' + unit[ch['defeat']['unit']]['character']
+    win, loss, name = ch['victory'], ch['defeat'], campaign['chapters'][n]
+    others = [unit[u]['character'] for u in loss.get('others', [])]
+    dies = ['ML_' + name] + ['ML%d_%s' % (i + 1, name) for i in range(len(others))]
+    goal = {'win': ['MW_' + name], 'lose': dies + ['MLT_' + name] * ('turns' in loss)}
+    called = lambda u: by_id['characters'][unit[u]['character']]['name']
+    lasting = lambda t: '%d turn%s' % (t, 's' * (t > 1))
+    said = {'rout': lambda: 'Rout enemy', 'seize': lambda: 'Seize', 'boss': lambda: 'Defeat ' + called(win['unit']),
+            'survive': lambda: 'Survive for ' + lasting(win['turns']), 'arrive': lambda: called(win['unit']) + ' arrives',
+            'escape': lambda: called(win['unit']) + ' escapes'}[win['kind']]()
+    texts_of = [said] + [called(u) + ' dies' for u in [loss['unit']] + loss.get('others', [])]
+    texts_of += [lasting(loss['turns']) + ' complete'] if 'turns' in loss else []
+    check(cid + ': goals on screen', [common[k].decode() for k in goal['win'] + goal['lose']] == texts_of)
+    same = ('unk_88', 'unk_89', 'unk_8a', 'unk_8c', 'weather', 'battle_bg', 'base_room')
+    check(cid + ': chapter record', r['cid'] == r['script'] == r['message_file'] == cid and r['chapter_no'] == n + 1 and
+          r['map'] == before[n + 1]['map'] and r['leader'] == leader and r['conditions'] == [goal] * 3 and
+          all(r[k] == before[1][k] for k in same))
+    check(cid + ': titles', common['MCT%s_2' % cid[1:]].decode() == ch['name'])
+    place, (ox, oy) = r['map'], (ch['radiant']['x'], ch['radiant']['y'])
+
+    m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
+    # What the game sees at the start: a map of ours has a roof layer only for its closed doors.
+    grid, rows = m.terrain_grid('roof' if 'roof' in m.layers and ch['radiant']['map'] == 'flat' else 'main'), ch['map']
+    w, h = len(rows[0]), len(rows)
+    flat = ch['radiant']['map'] == 'flat'
+    size = (w + 2 * ox, h + 2 * oy) if flat else (32, 30)
+    inside = lambda x, y: ox <= x < ox + w and oy <= y < oy + h
+    ground = lambda x, y: terrain_name[rows[y - oy][x - ox]] or ('平地' if flat else None)
+    disc_map = None if flat else mapdata.open_file(os.path.join(disc, 'zmap', 'bmap0101', 'map.cmp')).terrain_grid()
+    wanted = [[(inside(x, y) and ground(x, y)) or ('進入禁止' if flat else disc_map[y][x]) for x in range(size[0])]
+              for y in range(size[1])]
+    # Scenery changes the rules under its footprint: one placement for each piece, after the ground.
+    under = [i['rect'] for i in m.mapinst()[1:]] if flat else []
+    chests = [(v['x'] + ox, v['y'] + oy) for v in ch.get('places', []) if v['kind'] == 'chest']
+    doors = [(v['x'] + ox, v['y'] + oy, v.get('turn', 0)) for v in ch.get('places', []) if v['kind'] == 'door']
+    check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests) + len(doors))
+    if flat:
+        check(cid + ': a roof layer only with doors', ('roof' in m.layers) == bool(m.header['flags'] & 0x10000000) == bool(doors))
+    if doors:
+        shown = [(i['x'], i['y'], i['rot']) for i in m.mapinst() if m.mapdesc()[i['desc']]['flags'] & 0x1000]
+        opened = m.terrain_grid()
+        apart = {(x, y) for y in range(size[1]) for x in range(size[0]) if grid[y][x] != opened[y][x]}
+        check(cid + ': doors', sorted(shown) == sorted((x, y, -64 * turn % 256) for x, y, turn in doors) and apart == {d[:2] for d in doors} and
+              all(grid[y][x] == '扉' and opened[y][x] == wanted[y][x] for x, y, _ in doors))
+    if chests:
+        shown = [tuple(i['rect'][:2]) for i in m.mapinst() if i['model'] == 'trsr01']
+        check(cid + ': chests', all(shown.count(at) == 1 and grid[at[1]][at[0]] == '宝箱' for at in chests))
+    for x0, y0, x1, y1 in under:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if grid[y][x] != wanted[y][x]:
+                    wanted[y][x] = grid[y][x]
+    check('%s: map %s, %d x %d' % ((cid, place) + size), m.prefix == place and grid == wanted)
+
+    # What a unit does in its turn: the attack and move sequences of the game.
+    acts = {'advance': ('SEQ_ALLUNITATTACK100', 'SEQ_NEARESTUNITMOVE'), 'near': ('SEQ_ALLUNITATTACK100', 'SEQ_ATTACK2RANGEMOVE'),
+            'wait': ('SEQ_ALLUNITATTACK100', 'SEQ_NOMOVE'), 'hold': ('SEQ_NOMOVEATTACK100', 'SEQ_NOMOVE'),
+            'idle': ('SEQ_NOATTACK', 'SEQ_NOMOVE')}
+
+    def act(u):
+        if u.get('ai') == 'walk':
+            return 'SEQ_ALLUNITATTACK100', walk_order(built, (u['to']['x'] + ox, u['to']['y'] + oy))
+        return acts['idle' if u['side'] == 'player' else u.get('ai', 'advance')]
+    for rank in 'nh':
+        groups = dispos.parse(os.path.join(built, 'zmap', place, 'dispos_%s.bin' % rank))['groups']
+        want = {}
+        for u in ch['units']:
+            g = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
+            g += '_t%d' % u['turn'] if 'turn' in u else ''
+            kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
+            kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
+            who = 'PID_' + u['character'] if 'character' in u else None
+            want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
+                ((u['x'] + ox, u['y'] + oy), kind, who, ['IID_' + i for i in u.get('items', [])],
+                 act(u)))
+        got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'],
+                            (u['ai']['attack'], u['ai']['move']))
+                           for u in g['units']] for g in groups}
+        check('%s: units, rank %s' % (cid, rank), {k: sorted(map(str, v)) for k, v in want.items()} ==
+              {k: sorted(map(str, v)) for k, v in got.items()} and
+              all(tables['classes'].get(u['jid']) for g in groups for u in g['units']))
+
+    s = cmb.Script(data(built, 'Scripts/%s.cmb' % cid))
+    code = cmb.listing(s)
+    at = '%s, %s' % (win['x'] + ox, win['y'] + oy) if 'x' in win else ''
+    next_turn = lambda t: 'event[turn %d, %d, 0]' % (t + 1, t + 1)
+    event = {'rout': lambda: 'event[after_action', 'seize': lambda: 'event[location %s, 13, ""]' % at,
+             'arrive': lambda: 'event[location %s, 42, ""]' % at, 'escape': lambda: 'event[location %s, 14, ""]' % at,
+             'survive': lambda: next_turn(win['turns']), 'boss': lambda: 'event[unit_defeat "PID_%s"]' % unit[win['unit']]['character']}[win['kind']]()
+    # Each event that ends the chapter, with what it sets.
+    ends = {b.split(']', 1)[0] + ']': 'gf_complete' if 'set("gf_complete")' in b else 'gf_gameover'
+            for b in ('event[' + e.split('\n}', 1)[0] for e in code.split('event[')[1:]) if 'set("gf_' in b}
+    wanted_ends = {'event[unit_defeat "PID_%s"]' % w: 'gf_gameover' for w in [leader[4:]] + others}
+    wanted_ends.update({next_turn(loss['turns']): 'gf_gameover'} if 'turns' in loss else {})
+    number = int(code.rsplit('BMSetChapter(', 1)[1].split(')')[0], 0)
+    check(cid + ': script', any(k.startswith(event) and v == 'gf_complete' for k, v in ends.items()) and
+          len(ends) == len(wanted_ends) + 1 and wanted_ends.items() <= ends.items() and
+          number == (54 if n + 1 == count else n + 1) and all('set("C_%s")' % f in code for f in win.get('set', [])))
+    # One event for each turn with arrivals, in the player's phase. It brings the groups of that turn and no other.
+    arrivals = {}
+    for u in ch['units']:
+        if 'turn' in u:
+            arrivals.setdefault(u['turn'], set()).add({'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']])
+    want = {'event[turn %d, %d, 0]' % (t, t): sorted('DisposRank("%s_%s_t%d")' % (place, g, t) for g in gs) for t, gs in arrivals.items()}
+    got = {}
+    for block in code.split('event[turn ')[1:]:
+        body = block.split('\n}', 1)[0]
+        if 'Dispos' in body: got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
+    moments = ch.get('moments', [])
+    check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss) +
+          sum(m['on'] == 'turn' for m in moments))
+    # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
+    joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join'})]
+    won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]
+    check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
+    lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
+    shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
+                     for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END' and not v.startswith(b'\x05'))
+    plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
+    # One event for each place: its texts, a flag of its own that is registered first, and the item.
+    places, found = ch.get('places', []), code.split('event[location ')[1:]
+    good = len(found) == len(places) + ('x' in win)
+    for i, v in enumerate(places):
+        flag = 'place_%d' % i
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'door': 11, 'chest': 12}[v['kind']], flag))]
+        good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
+            [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
+            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] == 'door')
+    check(cid + ': places', good)
+    wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
+                      for e in [e for e in ch.get('events', []) if 'side' not in e] + [v for v in places if v['kind'] == 'visit'])
+    check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
+          all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
+    # Portraits and moments: one event for each moment, and under each trigger its lines in order, whoever says them.
+    if moments or any('side' in e for e in ch['events']):
+        pid = lambda u: next('PID_' + v['character'] for v in ch['units'] if v['id'] == u) if u else ''
+        heads = {'start': 'Opening0() {', 'victory': 'event[flag_set "gf_complete"]', 'defeat': 'event[unit_defeat "%s"]' % leader}
+        good = True
+        for i, m in enumerate(moments):
+            flag, kind = 'moment_%d' % i, m['on']
+            if kind == 'turn':
+                heads[m['id']] = 'event[turn %d, %d, 0]' % (m['turn'], m['turn'])
+                continue
+            if kind == 'area':
+                x, y = m['x'] + ox, m['y'] + oy
+                heads[m['id']] = 'event[area %d, %d, %d, %d, 0, "%s"]' % (x, y, x + m['width'] - 1, y + m['height'] - 1, flag)
+            else:
+                side = next((u['side'] for u in ch['units'] if u['id'] == m.get('with')), None)
+                heads[m['id']] = 'event[%s "%s", "%s", %d, "%s"]' % ({'talk': 'talk', 'battle': 'battle_talk'}[kind], pid(m['unit']),
+                                                                     pid(m.get('with')), kind == 'battle' or side == 'player', flag)
+            body = code.split(heads[m['id']], 1)[-1].split('\n}', 1)[0]
+            apart = [pid(o['with']) for o in moments if kind == o['on'] == 'battle' and 'with' not in m and o['unit'] == m['unit'] and 'with' in o]
+            good = good and code.count(heads[m['id']]) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in body and \
+                [l.split('"')[1] for l in body.split('\n') if 'BossTalkExclusion(' in l] == apart
+        check(cid + ': moments', good)
+        for trigger, head in heads.items():
+            # A turn may have two events: arrivals, then the lines.
+            body = '\n'.join(b.split('\n}', 1)[0] for b in code.split(head)[1:])
+            said = [p for l in body.split('\n') if 'TalkEvent(' in l for p in spoken(lines[l.split('"')[1]])]
+            want = [(e['speaker'], e['side'], ' '.join(e['text'].translate(plain).split())) if 'side' in e else
+                    (None, None, ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' + e['text']).translate(plain).split()))
+                    for e in ch['events'] if e['on'] == trigger]
+            merge = lambda parts: [(who, where, ' '.join(p[2] for p in same)) for (who, where), same in itertools.groupby(parts, lambda p: p[:2])]
+            check('%s: who says what, %s' % (cid, trigger), merge(said) == merge(want))
+
+# Portraits: the disc's records stay first, then one for each character who speaks with one or has a picture of the project.
+# Without a picture it is the face of the person it copies.
+own = {c['id']: c['portrait'] for c in db['characters'] if 'portrait' in c}
+talkers = sorted({e['speaker'] for ch in chapters for e in ch['events'] if 'side' in e} | set(own))
+new_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(new)}
+check('persons show their own picture', all(new_faces['PID_' + who] == 'FID_' + who for who in own))
+if talkers:
+    disc_faces = {p['pid']: p['face'] for p in fe10data.parse_persons(old)}
+
+    def faces(root, name):
+        b = ISBin(data(root, name))
+        word = lambda at: int.from_bytes(b.data[at:at + 4], 'big')
+        text = lambda at: b.data[at:b.data.index(b'\0', at)].decode('shift_jis')
+        return [[text(word(at + 4 * i)) for i in range(4)] + [b.data[at + 16:at + 48]]
+                for at in range(word(4), word(4) + 0x30 * word(0), 0x30)]
+
+    for folder in ('Face/', 'Face/wide/'):
+        name = folder + 'facedata.bin'
+        before, after = faces(disc, name), faces(built, name)
+        known = {f[0]: f for f in before}
+        good = after[:len(before)] == before and len(after) == len(before) + len(talkers)
+        for who, f in zip(talkers, after[len(before):]):
+            if who in own:  # no eyes and no mouth to move, a large variant, the icon in image 2, nothing in minipack.cms
+                want = ['FID_' + who, 'FID_L_' + who, 'MPID_' + who, 'own_' + who + '.cms']
+                numbers = f[4]
+                good = (good and f[:4] == want and numbers[:12] == b'\xff' * 12 and numbers[0x10:0x14] == b'\0\4\0\2' and
+                        numbers[0x1c:0x1e] == b'\xff\xff')
+                continue
+            origin = known[disc_faces[by_id['characters'][who]['base']]]
+            numbers = bytearray(origin[4])
+            numbers[0x11] &= 0xfb  # no large variant
+            good = good and f == ['FID_' + who, origin[1], 'MPID_' + who, origin[3], bytes(numbers)]
+        check(name + ': %d portraits added' % len(talkers), good)
+        for who, path in own.items():
+            images = tpl.TPL.from_file(os.path.join(built, *folder.split('/'), 'own_' + who + '.cms')).images
+            check('%sown_%s.cms: a palette each, 192 x 128 twice and 64 x 64' % (folder, who),
+                  [(i.width, i.height, i.format) for i in images] == [(192, 128, 9), (192, 128, 9), (64, 64, 9)])
+            w, h, rgba = tpl.read_png(os.path.join(source, 'art', *path.split('/')))
+            if (w, h) == (192, 128) and folder == 'Face/':  # shown as it is, but for the colours
+                got = images[0].decode()[2]
+                off = [abs(a - b) for i in range(0, len(rgba), 4) if rgba[i + 3] > 40 for a, b in zip(rgba[i:i + 4], got[i:i + 4])]
+                check('%sown_%s.cms: the picture of the project, %d off at most' % (folder, who, max(off)), max(off) < 40)
+
+end = cmb.Script(data(built, 'Scripts/CFINAL.cmb'))
+# Icons: the sheets keep every cell of the disc but those of the pictures, which nothing else in the campaign shows.
+drawn = {r['id']: r['icon'] for r in db['items'] if 'icon' in r}
+if drawn:
+    cells = {i: tables['items']['IID_' + i]['icon'] for i in drawn}
+    others = {tables['items']['IID_' + r['id']]['icon'] for r in db['items'] if 'icon' not in r}
+    check('icons: a cell for each picture', len(set(cells.values())) == len(set(drawn.values())) == len(set(zip(cells.values(), drawn.values()))) and
+          not others & set(cells.values()) and all(0 <= c < 256 for c in cells.values()))
+    for name, across in ('icon.cms', 24), ('icon_wide.cms', 18):
+        a, b = [tpl.TPL.from_file(os.path.join(root, 'window', name)).images for root in (disc, built)]
+        w, h = a[0].width, a[0].height
+        before_, after_ = a[0].decode()[2], b[0].decode()[2]
+        cell = lambda img, n: [img[4 * (w * (n // 32 * 24 + y) + n % 32 * across):][:4 * across] for y in range(24)]
+        check('%s: the other icons unchanged' % name, (w, h) == (b[0].width, b[0].height) == (32 * across, 288) and
+              a[1].decode() == b[1].decode() and
+              all(cell(before_, n) == cell(after_, n) for n in range(384) if n - 128 not in cells.values()))
+        for who, path in sorted(drawn.items()):
+            pw, ph, rgba = tpl.read_png(os.path.join(source, 'art', *path.split('/')))
+            assert pw == ph
+            rows, far = cell(after_, 128 + cells[who]), 0
+            for y in range(24):
+                for x in range(across):  # the middle of the pixel in the picture
+                    at = 4 * (int((y + .5) * ph / 24) * pw + int((x + .5) * pw / across))
+                    p, q = rgba[at:at + 4], rows[y][4 * x:4 * x + 4]
+                    far += abs(p[3] - q[3]) + (sum(abs(p[k] - q[k]) for k in range(3)) if p[3] and q[3] else 0)
+            check('%s: %s, %.1f off a pixel' % (name, who, far / 24 / across), far / 24 / across < 30)
+# Music: the records of the chapters name it, and a file of the project is a stream under the name of one of the disc.
+music = [c.get('music') for c in chapters]
+if any(music):
+    name = 'Sound/sound_data_en.cms'
+    quiet, loud = [SoundData(os.path.join(root, *name.split('/'))) for root in (disc, built)]
+    archive = Rsar(data(disc, 'Sound/sound_us.brsar'))
+    path_of = {s['label']: archive.files[s['file']]['external'] for s in archive.sounds}
+    was, now = [{r['label']: r for r in t.dump('bgm')} for t in (quiet, loud)]
+    themes, hosts = dict(zip(slots, music)), {}
+    ok = True
+    for a, b in zip(quiet.dump('map_bgm'), loud.dump('map_bgm')):
+        want = themes.get(a['chapter'])
+        if want and want.endswith('.wav'):
+            ok &= hosts.setdefault(want, b['map'][0]) == b['map'][0]
+            a['map'][0] = b['map'][0]
+        elif want:
+            a['map'][0] = want
+        ok &= a == b
+    check('music: the theme of each chapter, and nothing else in its record', ok)
+    check('music: the other sounds unchanged', all(now[k] == was[k] for k in was if k not in hosts.values()) and was.keys() == now.keys() and
+          all(quiet.dump(t) == loud.dump(t) for t in ('battle_bgm', 'sfx', 'voice')))
+    paths = [path_of[now[label]['sound']] for label in hosts.values()]
+    elsewhere = {path_of.get(r['sound']) for k, r in was.items() if not k.startswith(('BGM_EVT_', 'BGM_ROOM_'))}
+    elsewhere |= {path_of[was[m]['sound']] for m in music if m in was}
+    check('music: a stream of its own for each file, of a scene of the disc', len(set(paths)) == len(paths) and not set(paths) & elsewhere)
+    for wav, path in zip(hosts, paths):
+        with wave.open(os.path.join(source, 'art', *wav.split('/')), 'rb') as w:
+            step, count, sample_rate = w.getsampwidth(), w.getnframes(), w.getframerate()
+            raw = w.readframes(count)
+            channels = w.getnchannels()
+        stream = brstm.load(os.path.join(built, 'Sound', *path.split('/')))
+        got = stream.decode()
+        want = [[int.from_bytes(raw[at + step - 2:at + step], 'little', signed=True) for at in range(c * step, stream.nsamples * channels * step, channels * step)]
+                for c in range(channels)]
+        check('%s: the samples of %s, looped from %s' % (path, wav, stream.loop_start), stream.rate == sample_rate and stream.loop and
+              stream.nsamples <= count and [list(c) for c in got] == want)
+check('ending', [f.name for f in end.functions] == ['Startup', 'BeforeEpilogue', 'AfterEpilogue', 'GrandFinale'])
+sys.exit(failed != 0)

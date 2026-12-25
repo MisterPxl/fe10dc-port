@@ -262,6 +262,9 @@ void* fn_80109A88(u8** s);
 #endif
 u8 fn_801194FC(void* s);
 
+#if TARGET_PC
+void fe10_scripts_deploy(void* rec); /* port/mods */
+#endif
 void fn_8010BCBC(u8** s, ItemFull* r, u8 id, int kind) {
     int i;
     switch (kind) {
@@ -310,5 +313,8 @@ void fn_8010BCBC(u8** s, ItemFull* r, u8 id, int kind) {
     *s = (u8*)(((u32)*s + 3) & ~3);
 #endif
     r->x67 = id;
+#if TARGET_PC
+    if (kind == 7) fe10_scripts_deploy(r); /* the record is complete: fe10.map on_deploy */
+#endif
 }
 }

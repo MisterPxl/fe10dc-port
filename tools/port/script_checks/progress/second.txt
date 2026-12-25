@@ -1,0 +1,68 @@
+# The base save, resumed: Save again at once, then chapter 2. Edward (3) kills one bandit on turn 1. On
+# turn 2 the script brings Laura; Micaiah (2) moves to 5,8 and waits. Battle Save, quit.
+wait 2600
+tutno 1
+basemenu
+wait 100
+shot
+basepick Save
+wait 300
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 300
+log MARK saved
+press 0x200 4 60
+press 0x200 4 60
+basemenu
+basepick End
+wait 200
+press 0x8 4 60
+press 0x100 4 600
+need 0 40 30000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+weaken 1 1
+rnglow 1
+unit 3
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+rnglow 0
+shot
+pick 0x800 End
+nextturn 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+shot
+unit 2
+wait 30
+press 0x100 4 60
+cursor 5 8
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 300
+shot
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+shot
+log MARK battle
+quit

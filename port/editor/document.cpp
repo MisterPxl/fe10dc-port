@@ -1,0 +1,555 @@
+#include "document.hpp"
+#include "build.hpp"
+#include "radiant.hpp"
+
+namespace fe10::editor {
+
+Chapter blank_chapter(const Project& p) {
+    Chapter c{};
+    c.id = unique_id(p.chapters, "chapter");
+    c.name = "New chapter";
+    c.map.assign(6, std::vector<string>(8, p.terrain.front().id));
+    c.units.push_back({"leader", p.characters.front().id, "player", {1, 3}, {}});
+    c.reach = Reach{"leader", {6, 3}};
+    c.lose_if_lost = "leader";
+    c.radiant = Scene{rd::flat_scene, {5, 4}}; // 18 x 14 tiles in all
+    if (p.format != 2) return c;
+    // The leader must be alive here, whatever happened before: the reader knows who is.
+    c.reach->kind = "arrive";
+    Project next = p;
+    next.overlays.clear();
+    next.modules.clear();
+    next.chapters.push_back(c);
+    const int at = int(p.chapters.size());
+    auto lead = [&](const string& who) {
+        next.chapters.back().units.front().character = who;
+        deploy_unit(next, at, 0, "player");
+        return validate(next, {}).empty();
+    };
+    for (auto& who : p.army) if (lead(who)) return next.chapters.back();
+    lead(p.army.front()); // nobody is: the reader says what to change
+    return next.chapters.back();
+}
+
+Project blank() {
+    Project p{};
+    p.format = 2;
+    p.id = "new-campaign";
+    p.name = "Untitled campaign";
+    p.revision = 1;
+    p.classes = {{{"scout", "Scout"}, 4, {}, "JID_BLADE"}, {{"brigand", "Brigand"}, 4, {}, "JID_BANDIT"}};
+    // The second one is the first enemy: nobody of the army stands on the other side.
+    p.characters = {{{"guide", "Guide"}, "scout", 20, "PID_EDDIE"}, {{"raider", "Raider"}, "brigand", 18, "PID_GOON"}};
+    p.items = {{{"bronzesword", "Bronze Sword"}, 50, {}, "IID_BRONZESWORD"}};
+    p.army = {"guide"};
+    p.terrain = {{{"bank", "Meadow"}, "plain"}, {{"path", "Road"}, "paved"}, {{"ford", "Ford"}, "shallows"}};
+    p.chapters.push_back(blank_chapter(p));
+    p.chapters.front().units.front().items = {"bronzesword"};
+    return p;
+}
+
+string victory_kind(const Chapter& c) {
+    return c.reach ? c.reach->kind : !c.boss.empty() ? "boss" : c.survive ? "survive" : "rout";
+}
+
+string set_victory(Chapter& c, const string& kind, Tile tile) {
+    auto next = c;
+    next.boss.clear();
+    next.survive = 0;
+    if (kind == "rout" || kind == "boss" || kind == "survive") next.reach.reset();
+    if (kind == "rout") {
+        if (std::none_of(c.units.begin(), c.units.end(), [](auto& u) { return u.side == "enemy" && !u.turn; }))
+            return "Rout needs an enemy who is there from the start.";
+    } else if (kind == "boss") {
+        for (auto& u : c.units)
+            if (u.side == "enemy" && std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == u.character; }) == 1) {
+                next.boss = u.id;
+                break;
+            }
+        if (next.boss.empty()) return "A boss needs an enemy whose character nobody else has in this chapter.";
+    } else if (kind == "survive") next.survive = std::max(1, std::min(8, c.limit ? c.limit - 1 : 8));
+    else {
+        if (!next.reach) next.reach = Reach{c.lose_if_lost, tile};
+        next.reach->kind = kind;
+        if (kind == "escape") next.reach->unit = c.lose_if_lost;
+    }
+    c = std::move(next);
+    return {};
+}
+
+int moment_of(const Chapter& c, const string& trigger) { return find_id(c.moments, trigger); }
+
+string moment_name(const Moment& m) {
+    return m.kind == "turn" ? "Turn " + std::to_string(m.turn) : m.kind == "area" ? "Area" : m.kind == "talk" ? "Talk" : "Battle";
+}
+
+void add_moment(Chapter& c, int line) {
+    Moment m;
+    m.id = unique_id(c.moments, "moment");
+    m.kind = "turn";
+    m.turn = 2;
+    c.events[size_t(line)].trigger = m.id;
+    c.moments.push_back(std::move(m));
+    drop_silent_moments(c);
+}
+
+void drop_silent_moments(Chapter& c) {
+    c.moments.erase(std::remove_if(c.moments.begin(), c.moments.end(), [&](auto& m) {
+        return std::none_of(c.events.begin(), c.events.end(), [&](auto& e) { return e.trigger == m.id; });
+    }), c.moments.end());
+}
+
+bool singular(const Chapter& c, const Unit& unit) {
+    return !unit.character.empty() &&
+           std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == unit.character; }) == 1;
+}
+
+string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
+    Moment next;
+    next.id = c.moments[size_t(index)].id;
+    next.kind = kind;
+    auto first = [&](auto wanted) {
+        for (auto& u : c.units) if (singular(c, u) && wanted(u)) return u.id;
+        return string{};
+    };
+    if (kind == "turn") next.turn = 2;
+    else if (kind == "area") next.position = tile;
+    else if (kind == "talk") {
+        next.unit = first([](auto& u) { return u.side == "player"; });
+        next.with = first([&](auto& u) { return u.id != next.unit; });
+        if (next.unit.empty() || next.with.empty()) return "A talk needs a player unit and another one, each with a character of its own.";
+    } else {
+        next.unit = first([](auto& u) { return u.side == "enemy"; });
+        if (next.unit.empty()) return "A battle needs an enemy whose character nobody else has in this chapter.";
+    }
+    c.moments[size_t(index)] = std::move(next);
+    return {};
+}
+
+static Tile far_end(const Prop& prop);
+bool can_resize(const Chapter& c, int w, int h) {
+    auto fits = [=](Tile p) { return p.x < w && p.y < h; };
+    if (w < 1 || h < 1 || (c.reach && !fits(c.reach->target))) return false;
+    for (const auto& u : c.units)
+        if (!fits(u.position) || (u.to && !fits(*u.to))) return false;
+    for (const auto& p : c.props)
+        if (!fits(far_end(p))) return false;
+    for (const auto& p : c.places)
+        if (!fits(p.position)) return false;
+    for (const auto& m : c.moments)
+        if (m.kind == "area" && !fits({m.position.x + m.width - 1, m.position.y + m.height - 1})) return false;
+    return true;
+}
+
+void resize(Chapter& c, int w, int h, const string& terrain) {
+    c.map.resize(h);
+    for (auto& row : c.map) row.resize(w, terrain);
+    if (c.heights.empty()) return;
+    c.heights.resize(h + 1, std::vector<int>(c.heights.back()));
+    for (auto& row : c.heights) row.resize(w + 1, int(row.back()));
+}
+
+int height_at(const Chapter& c, int x, int y) { return c.heights.empty() ? ground_level : c.heights[y][x]; }
+
+bool set_height(Chapter& c, Tile tile, int height) {
+    if (!inside(c, tile) || height < 0 || height > highest) return false;
+    if (c.heights.empty()) c.heights.assign(c.map.size() + 1, std::vector<int>(c.map.front().size() + 1, ground_level));
+    for (int y = tile.y; y <= tile.y + 1; ++y)
+        for (int x = tile.x; x <= tile.x + 1; ++x) c.heights[y][x] = height;
+    return true;
+}
+
+// The last tile of a prop's footprint.
+static Tile far_end(const Prop& prop) {
+    const auto* kind = rd::scenery(prop.model);
+    if (!kind) return prop.position;
+    const rd::Placed put{kind, prop.position, prop.turn};
+    return {prop.position.x + put.width() - 1, prop.position.y + put.depth() - 1};
+}
+
+bool closed(const Prop& prop) {
+    const auto* kind = rd::scenery(prop.model);
+    if (!kind) return true;
+    const rd::Placed put{kind, prop.position, prop.turn, rd::cover(*kind, prop.closed)};
+    return *put.terrain && !put.deck();
+}
+
+bool barred(const Chapter& c, Tile t) {
+    const int i = prop_at(c, t);
+    if (shut_at(c, t)) return true;
+    return i >= 0 && closed(c.props[size_t(i)]);
+}
+
+int prop_at(const Chapter& c, Tile t) {
+    for (size_t i = 0; i < c.props.size(); ++i) {
+        const auto from = c.props[i].position, to = far_end(c.props[i]);
+        if (t.x >= from.x && t.y >= from.y && t.x <= to.x && t.y <= to.y) return int(i);
+    }
+    return -1;
+}
+
+bool fits(const Chapter& c, const Prop& prop, int except) {
+    const auto to = far_end(prop);
+    if (!inside(c, prop.position) || !inside(c, to)) return false;
+    for (int y = prop.position.y; y <= to.y; ++y)
+        for (int x = prop.position.x; x <= to.x; ++x) {
+            const int other = prop_at(c, {x, y});
+            if (other >= 0 && other != except) return false;
+            if (shut_at(c, {x, y}) || (closed(prop) && needed(c, {x, y}))) return false;
+        }
+    return true;
+}
+
+bool move_unit(Chapter& c, int index, Tile dest) {
+    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0 || barred(c, dest))
+        return false;
+    c.units[index].position = dest;
+    return true;
+}
+
+void rename_refs(Project& p, Table table, const string& from, const string& to) {
+    auto rename = [&](string& ref) { if (ref == from) ref = to; };
+    if (table == Table::Characters) {
+        // A replacement may be in the army already.
+        if (std::find(p.army.begin(), p.army.end(), to) == p.army.end())
+            for (auto& who : p.army) rename(who);
+        else p.army.erase(std::remove(p.army.begin(), p.army.end(), from), p.army.end());
+    }
+    if (table == Table::Classes)
+        for (auto& ch : p.characters) rename(ch.class_id);
+    for (auto& c : p.chapters) {
+        if (table == Table::Characters) {
+            for (auto& u : c.units) rename(u.character);
+            for (auto& e : c.events) rename(e.speaker);
+            for (auto& p : c.places) rename(p.speaker);
+        } else if (table == Table::Terrain) {
+            for (auto& row : c.map) for (auto& t : row) rename(t);
+        } else if (table == Table::Items) {
+            for (auto& u : c.units) for (auto& i : u.items) rename(i);
+            for (auto& p : c.places) rename(p.item);
+        }
+    }
+}
+
+bool deployed(const Project& p, const string& who, bool player) {
+    for (auto& c : p.chapters)
+        for (auto& u : c.units)
+            if (u.character == who && (u.side == "player") == player) return true;
+    return false;
+}
+
+bool joined_before(const Project& p, int chapter, const string& who) {
+    for (int i = 0; i < chapter; ++i)
+        for (auto& u : p.chapters[size_t(i)].units)
+            if (u.side == "player" && u.character == who) return true;
+    return false;
+}
+
+string deploy_unit(Project& p, int chapter, int unit, const string& side, const string& deploy) {
+    auto& c = p.chapters[size_t(chapter)];
+    auto& u = c.units[size_t(unit)];
+    u.side = side;
+    if (p.format != 2) return {};
+    auto enlisted = [&](const string& who) { return std::find(p.army.begin(), p.army.end(), who) != p.army.end(); };
+    if (side != "player") {
+        u.deploy.clear();
+        for (auto& who : p.characters)
+            if (u.character.empty() && !enlisted(who.id)) u.character = who.id;
+        if (u.character.empty()) return "Add a character outside the army first.";
+        if (!deployed(p, u.character, true)) p.army.erase(std::remove(p.army.begin(), p.army.end(), u.character), p.army.end());
+        return {};
+    }
+    u.deploy = deploy;
+    u.ai.clear();
+    u.to.reset();
+    if (deploy == "free") {
+        u.character.clear();
+        u.items.clear();
+        return {};
+    }
+    if (u.character.empty())
+        for (auto& who : p.army)
+            if (std::none_of(c.units.begin(), c.units.end(), [&](auto& other) { return other.character == who; })) {
+                u.character = who;
+                break;
+            }
+    if (u.character.empty()) return "Everyone in the army already stands in this chapter.";
+    if (!enlisted(u.character)) p.army.push_back(u.character);
+    if (deploy.empty()) u.deploy = joined_before(p, chapter, u.character) ? "forced" : "join";
+    if (u.deploy == "forced") u.items.clear();
+    return {};
+}
+
+void rename_flag(Project& p, const string& from, const string& to) {
+    auto rename = [&](string& ref) { if (ref == from) ref = to; };
+    for (auto& flag : p.flags) rename(flag);
+    for (auto& c : p.chapters) {
+        for (auto& flag : c.sets) rename(flag);
+        for (auto& e : c.events) rename(e.flag);
+    }
+}
+
+bool flag_used(const Project& p, const string& flag) {
+    for (auto& c : p.chapters) {
+        if (std::find(c.sets.begin(), c.sets.end(), flag) != c.sets.end()) return true;
+        for (auto& e : c.events) if (e.flag == flag) return true;
+    }
+    return false;
+}
+
+void Document::create() {
+    *this = Document{};
+    project = blank();
+    saved = 0;
+    refresh();
+}
+
+string Document::open(const fs::path& path, bool is_example) {
+    string error;
+    ProjectFiles input;
+    auto read = input.open(path, error);
+    if (!read) return error;
+    *this = Document{};
+    project = std::move(*read);
+    files = std::move(input);
+    example = is_example;
+    refresh();
+    return {};
+}
+
+string Document::save(const fs::path& destination) {
+    refresh();
+    if (!problem.empty()) return problem;
+    if (example && destination.empty()) return "Save a copy of the bundled example.";
+    auto error = destination.empty() ? files.save(project) : files.save_as(project, destination);
+    if (error.empty()) {
+        saved = version;
+        example = false;
+        end_group();
+    }
+    return error;
+}
+
+void Document::before_change(uint64_t group) {
+    changed = true;
+    if (group && active == group) return;
+    active = group;
+    future.clear();
+    past.push_back({project, chapter, version, cost});
+    past_bytes += cost;
+    while (past.size() > 1 && (past.size() > 64 || past_bytes > (48u << 20))) {
+        past_bytes -= past.front().cost;
+        past.pop_front();
+    }
+    version = ++next;
+}
+
+void Document::travel(std::deque<State>& from, std::deque<State>& to) {
+    if (from.empty()) return;
+    end_group();
+    to.push_back({std::move(project), chapter, version, cost});
+    auto& old = from.back();
+    project = std::move(old.project);
+    chapter = old.chapter;
+    version = old.version;
+    cost = old.cost;
+    from.pop_back();
+    changed = true;
+    refresh();
+}
+
+void Document::undo() {
+    if (can_undo()) {
+        past_bytes -= past.back().cost;
+        travel(past, future);
+    }
+}
+void Document::redo() {
+    if (can_redo()) {
+        past_bytes += cost;
+        travel(future, past);
+    }
+}
+
+string scene_problem(const Project& p, int chapter) {
+    Project shown;
+    std::vector<int> from;
+    rd::Plan plan;
+    if (auto why = rd::stage(p, chapter, shown, from); !why.empty()) return why;
+    return rd::plan(shown, 0, plan, p.format == 2);
+}
+
+void Document::refresh() {
+    if (changed || planned != chapter) {
+        unplayable = scene_problem(project, chapter);
+        planned = chapter;
+    }
+    if (!changed) return;
+    problem = validate(project, files.root());
+    limits = fe10_limits(project);
+    cost = 0;
+    for (const auto& file : encode(project)) cost += file.second.size();
+    for (const auto& c : project.chapters)
+        for (const auto& row : c.map) cost += row.size() * sizeof(string);
+    changed = false;
+}
+
+namespace {
+// A project ID for a record of the disc: JID_BEASTTRIBE_C/F is jid_beasttribe_c-f.
+string local_id(string record) {
+    for (auto& c : record) c = c == '/' ? '-' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    return record.substr(0, 56);
+}
+// Another ID after `base`. In format 2 it is the name of a record in the game: 15 characters at most.
+template<class T>
+string next_id(const Project& p, const std::vector<T>& records, const string& base) {
+    return unique_id(records, p.format == 2 ? base.substr(0, 12) : base);
+}
+template<class T>
+string free_id(const Project& p, const std::vector<T>& records, const string& record) {
+    auto id = local_id(record);
+    if (p.format == 2) { // without PID_, which the game's name gets anyway
+        id = id.substr(4, 15);
+        if (id.empty() || id[0] < 'a' || id[0] > 'z') id = ("x" + id).substr(0, 15);
+    }
+    return find_id(records, id) < 0 ? id : next_id(p, records, id);
+}
+// A record that stands for one of the disc. In format 2 a copy with another name is someone else.
+template<class T, class D>
+bool stands_for(const Project& p, const T& record, const D& disc) {
+    return record.base == disc.id && (p.format != 2 || record.name == disc.name);
+}
+string adopt_job(Project& p, const rd::Catalog::Job& job) {
+    for (auto& c : p.classes) if (stands_for(p, c, job)) return c.id;
+    // The game has one movement per class: a preset of the same class has set it already.
+    int move = job.move;
+    for (auto& c : p.classes) if (rd::preset_job(c.radiant) == job.id) move = c.move;
+    const auto id = free_id(p, p.classes, job.id);
+    p.classes.push_back({{id, job.name}, std::clamp(move, 1, 15), {}, job.id});
+    return id;
+}
+int full_hp(const rd::Catalog::Job& job, const rd::Catalog::Person& who) {
+    return std::clamp(job.hp + who.hp, 1, std::clamp(job.cap, 1, 127));
+}
+} // namespace
+
+string adopt_person(Project& p, const rd::Catalog& catalog, const string& pid) {
+    const auto* who = catalog.person(pid);
+    const auto* job = who ? catalog.job(who->job) : nullptr;
+    if (!job) return {};
+    for (auto& c : p.characters) {
+        const int role = find_id(p.classes, c.class_id);
+        if (stands_for(p, c, *who) && role >= 0 && !p.classes[size_t(role)].base.empty()) return c.id;
+    }
+    const auto role = adopt_job(p, *job);
+    const auto id = free_id(p, p.characters, pid);
+    p.characters.push_back({{id, who->name}, role, full_hp(*job, *who), pid});
+    return id;
+}
+
+string adopt_class(Project& p, const rd::Catalog& catalog, const string& jid) {
+    const auto* job = catalog.job(jid);
+    if (!job) return {};
+    // A nameless person of the disc carries the class: one made for it if there is one.
+    const rd::Catalog::Person* who = nullptr;
+    for (auto& person : catalog.people)
+        if (person.generic && (!who || (person.job == jid && who->job != jid))) who = &person;
+    if (!who) return {};
+    const auto role = adopt_job(p, *job);
+    const auto id = p.format == 2 ? free_id(p, p.characters, jid) : unique_id(p.characters, local_id(jid));
+    p.characters.push_back({{id, job->name}, role, full_hp(*job, *who), who->id});
+    return id;
+}
+
+string adopt_item(Project& p, const rd::Catalog& catalog, const string& iid) {
+    const auto* item = catalog.item(iid);
+    if (!item) return {};
+    for (auto& i : p.items) if (stands_for(p, i, *item)) return i.id;
+    const auto id = free_id(p, p.items, iid);
+    p.items.push_back({{id, item->name}, std::clamp(item->uses, 1, 255), {}, iid});
+    return id;
+}
+
+int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& record, Tile tile, const string& side) {
+    if (index < 0 || size_t(index) >= p.chapters.size() || !inside(p.chapters[size_t(index)], tile)) return -1;
+    if (record == free_place) {
+        auto& c = p.chapters[size_t(index)];
+        int unit = occupant(c, tile);
+        if (p.format != 2 || (unit < 0 ? side : c.units[size_t(unit)].side) != "player") return -1;
+        if (unit < 0) {
+            unit = int(c.units.size());
+            c.units.push_back({unique_id(c.units, "unit"), {}, side, tile, {}});
+        } else if (c.names(c.units[size_t(unit)].id)) return -1;
+        deploy_unit(p, index, unit, side, "free");
+        return unit;
+    }
+    string who = record;
+    if (record.rfind("PID_", 0) == 0) who = adopt_person(p, catalog, record);
+    else if (record.rfind("JID_", 0) == 0) who = adopt_class(p, catalog, record);
+    const int person = find_id(p.characters, who);
+    if (person < 0) return -1;
+    std::vector<string> items;
+    const int role = find_id(p.classes, p.characters[size_t(person)].class_id);
+    const auto* job = role < 0 || p.characters[size_t(person)].base.empty() ? nullptr : catalog.job(p.classes[size_t(role)].base);
+    auto& c = p.chapters[size_t(index)];
+    int unit = occupant(c, tile);
+    const string to = unit < 0 ? side : c.units[size_t(unit)].side;
+    const bool armed = p.format == 2 && to == "player" && joined_before(p, index, who); // the army's own items
+    if (job && !job->weapon.empty() && !armed)
+        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
+    if (unit < 0) {
+        unit = int(c.units.size());
+        c.units.push_back({unique_id(c.units, "unit"), who, side, tile, items});
+    } else {
+        c.units[size_t(unit)].character = who;
+        c.units[size_t(unit)].items = items;
+    }
+    if (!deploy_unit(p, index, unit, to).empty()) return -1;
+    return unit;
+}
+
+Character& own_character(Project& p, int chapter, int unit) {
+    auto& u = p.chapters[size_t(chapter)].units[size_t(unit)];
+    const int at = find_id(p.characters, u.character);
+    // A member of the army is one person in every chapter.
+    if (std::find(p.army.begin(), p.army.end(), u.character) != p.army.end()) return p.characters[size_t(at)];
+    int uses = 0;
+    for (auto& c : p.chapters)
+        for (auto& other : c.units) uses += other.character == u.character;
+    if (uses < 2) return p.characters[size_t(at)];
+    auto copy = p.characters[size_t(at)];
+    copy.id = next_id(p, p.characters, copy.id);
+    u.character = copy.id;
+    p.characters.push_back(copy);
+    return p.characters.back();
+}
+
+bool reclass(Project& p, int chapter, int unit, const rd::Catalog& catalog, const string& jid) {
+    const auto* job = catalog.job(jid);
+    if (!job) return false;
+    auto& who = own_character(p, chapter, unit);
+    const auto* person = catalog.person(who.base);
+    if (!person) return false;
+    who.class_id = adopt_job(p, *job);
+    who.hp = full_hp(*job, *person);
+    std::vector<string> items;
+    if (p.chapters[size_t(chapter)].units[size_t(unit)].deploy == "forced") return true;
+    if (!job->weapon.empty())
+        if (auto weapon = adopt_item(p, catalog, job->weapon); !weapon.empty()) items.push_back(weapon);
+    p.chapters[size_t(chapter)].units[size_t(unit)].items = items;
+    return true;
+}
+
+string Document::replace(Project candidate) {
+    if (auto error = validate(candidate, files.root()); !error.empty()) return error;
+    force(std::move(candidate));
+    return {};
+}
+
+void Document::force(Project candidate) {
+    before_change();
+    project = std::move(candidate);
+    chapter = std::min(chapter, int(project.chapters.size()) - 1);
+    refresh();
+}
+} // namespace fe10::editor

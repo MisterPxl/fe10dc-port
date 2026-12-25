@@ -1,0 +1,41 @@
+# Session 1 of check.sh (also usable alone with run_lot.sh): Micaiah waits, marker, status screen,
+# Edward attacks (forecast), Battle Save.
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+pick Wait
+settle 200
+blinkpin 1
+settle 200
+log MARK start
+rngset 4660 22136 39612
+wait 30
+settle 200
+log MARK after-write
+unit 6
+wait 60
+press 0x600 6 240
+shot
+press 0x4 4 120
+shot
+press 0x4 4 120
+shot
+press 0x1 4 120
+shot
+press 0x200 4 200
+press 0x200 4 200
+log MARK status-closed
+act 6 1 1
+settle 300
+log MARK after-attack
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+log MARK saved
+wait 300
+quit

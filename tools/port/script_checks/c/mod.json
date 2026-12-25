@@ -1,0 +1,13 @@
+{
+  "id": "local.test.c",
+  "name": "fe10.map checks (lot C)",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game checks of fe10.map 1.1: terrain overrides, ranges, fog, map objects, dispos.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}

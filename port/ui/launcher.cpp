@@ -15,9 +15,9 @@ using namespace aurora::input;
 
 Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std::string& gameRoot)
     : document(doc), buttons{
-    {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("mods"), Action::Mods},
-    {get("saves"), Action::Saves}, {get("settings"), Action::Settings}, {get("quit"), Action::Quit},
-    {get("cancel-import"), Action::CancelImport},
+    {get("play"), Action::Play}, {get("setup"), Action::Setup}, {get("campaigns"), Action::Campaigns},
+    {get("mods"), Action::Mods}, {get("saves"), Action::Saves}, {get("settings"), Action::Settings},
+    {get("quit"), Action::Quit}, {get("cancel-import"), Action::CancelImport},
 }, tabs(*get("tabs")), root(gameRoot), window(hostWindow) {
     art.appearance.load(window);
     configurePresentation();
@@ -86,6 +86,7 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
         if (button.element->GetParentNode() != get("actions")) continue;
         const bool enabled = busy.empty() && (button.action == Action::Quit || button.action == Action::Settings ||
                                               button.action == Action::Mods || button.action == Action::Saves ||
+                                              button.action == Action::Campaigns ||
                                               button.action == (ready ? Action::Play : Action::Setup));
         button.element->SetClass("hidden", !enabled);
         if (!enabled) continue;
@@ -108,6 +109,7 @@ Launcher::Action Launcher::takeAction(bool ready) {
     case Action::PickArt:
         if (pickArtwork()) return action;
         break;
+    case Action::PlayCampaign: campaigns.choose(visible.current().element->GetId()); return action;
     case Action::ModZip:
     case Action::ModFolder:
         picking = true;

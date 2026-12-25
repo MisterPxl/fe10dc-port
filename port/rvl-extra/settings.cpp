@@ -6,6 +6,7 @@
    settings survive an older build. Accessed as "section.key". */
 #include "fe10/mods.h"
 #include "fe10/mod_catalog.hpp"
+#include "fe10/json.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -130,6 +131,12 @@ const char* fe10_user_dir(void) {
         }
     }
     return gDir.c_str();
+}
+void fe10_user_dir_changed(void) {
+    std::lock_guard lk{gMu};
+    gDir.clear();
+    gEntries.clear();
+    gLoaded = false;
 }
 const char* fe10_mods_dir(void) {
     static std::string d;
@@ -315,12 +322,141 @@ std::string host_text(const fs::path& path) {
 #endif
 }
 
+namespace {
+constexpr std::streamoff maxManifestBytes = 1 << 20;
+
+void add_variant(Manifest& info, const std::string& name, const std::string& label) {
+    if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+        return;
+    info.variants.push_back(name);
+    info.labels.push_back(label.empty() ? name : label);
+}
+
+// "dependencies" and "conflicts" items: "id" or {"id": ..., "version": ..., "optional": ...}
+bool reference(const json::Value& item, Manifest::Dependency& out) {
+    if (item.is_string()) out.id = item.string;
+    else if (item.is_object()) {
+        out.id = item.string_or("id");
+        out.minVersion = item.string_or("version");
+        out.optional = item.bool_or("optional", false);
+    }
+    return !out.id.empty();
+}
+
+std::vector<std::string> id_list(const json::Value* list) {
+    std::vector<std::string> ids;
+    if (list && list->is_array())
+        for (const auto& item : list->array) {
+            Manifest::Dependency entry;
+            if (reference(item, entry)) ids.push_back(std::move(entry.id));
+        }
+    return ids;
+}
+
+void read_json(Manifest& info, std::ifstream& file, const std::string& folderName) {
+    info.json = true;
+    file.seekg(0, std::ios::end);
+    const std::streamoff size = file.tellg();
+    file.seekg(0);
+    std::string text, problem;
+    if (size >= 0 && size <= maxManifestBytes) {
+        text.resize(static_cast<size_t>(size));
+        file.read(text.data(), size);
+        text.resize(static_cast<size_t>(file.gcount()));
+    } else {
+        problem = "the file is too large";
+    }
+    const auto document = problem.empty() ? json::parse(text, &problem) : std::nullopt;
+    if (document && !document->is_object()) problem = "the top level is not an object";
+    if (!problem.empty() || !document) {
+        info.error = "mod.json cannot be read (" + problem + ").";
+        return;
+    }
+    const auto& doc = *document;
+    if (const auto* id = doc.find("id")) {
+        if (!id->is_string() || !valid_package_id(id->string)) {
+            info.error = "mod.json has an invalid \"id\".";
+            return;
+        }
+        info.packageId = id->string;
+    }
+    info.name = doc.string_or("name", folderName);
+    if (info.name.empty()) info.name = folderName;
+    info.description = doc.string_or("description");
+    info.version = doc.string_or("version");
+    info.author = doc.string_or("author");
+    info.minPortVersion = doc.string_or("min_port_version");
+    info.updateUrl = doc.string_or("update_url");
+    info.runtime = doc.string_or("runtime");
+    info.defaultEnabled = doc.bool_or("default", true);
+    info.priority = static_cast<int>(std::clamp(doc.number_or("priority", 0), -1e6, 1e6));
+    info.ignoreCategories = doc.string_or("categories") == "ignore";
+    if (const auto* variants = doc.find("variants"); variants && variants->is_array())
+        for (const auto& item : variants->array) {
+            if (item.is_string()) add_variant(info, item.string, {});
+            else if (item.is_object()) add_variant(info, item.string_or("folder"), item.string_or("label"));
+        }
+    if (const auto* list = doc.find("dependencies"); list && list->is_array())
+        for (const auto& item : list->array) {
+            Manifest::Dependency dependency;
+            if (reference(item, dependency)) info.dependencies.push_back(std::move(dependency));
+        }
+    info.conflicts = id_list(doc.find("conflicts"));
+    parse_settings(doc.find("settings"), false, info.settings);
+    if (const auto* order = doc.find("load_order"); order && order->is_object()) {
+        info.loadAfter = id_list(order->find("after"));
+        info.loadBefore = id_list(order->find("before"));
+    }
+}
+} // namespace
+
+bool script_runtime(const std::string& runtime) {
+#if defined(FE10_LUAU) && !FE10_LUAU
+    (void)runtime;
+    return false; // built without the script runtime
+#else
+    const size_t at = runtime.find('@');
+    if (at == std::string::npos || runtime.compare(0, at, scriptRuntimeId) != 0) return false;
+    int major = -1, minor = 0;
+    const char* text = runtime.c_str() + at + 1;
+    const char* end = runtime.c_str() + runtime.size();
+    auto parsed = std::from_chars(text, end, major);
+    if (parsed.ec != std::errc{}) return false;
+    if (parsed.ptr != end) {
+        if (*parsed.ptr != '.') return false;
+        parsed = std::from_chars(parsed.ptr + 1, end, minor);
+        if (parsed.ec != std::errc{} || parsed.ptr != end) return false;
+    }
+    return major == scriptRuntimeMajor && minor >= 0 && minor <= scriptRuntimeMinor;
+#endif
+}
+
+int compare_versions(const std::string& a, const std::string& b) {
+    const char *pa = a.c_str(), *pb = b.c_str();
+    for (;;) {
+        unsigned long long va = 0, vb = 0;
+        bool da = false, db = false;
+        for (; *pa >= '0' && *pa <= '9'; ++pa, da = true) va = std::min(va * 10 + (*pa - '0'), 1000000000ULL);
+        for (; *pb >= '0' && *pb <= '9'; ++pb, db = true) vb = std::min(vb * 10 + (*pb - '0'), 1000000000ULL);
+        if (va != vb) return va < vb ? -1 : 1;
+        const bool moreA = da && *pa == '.', moreB = db && *pb == '.';
+        if (!moreA && !moreB) return 0;
+        if (moreA) ++pa; else pa = "";
+        if (moreB) ++pb; else pb = "";
+    }
+}
+
 Manifest read_manifest(const std::string& directory, const std::string& id) {
     Manifest info;
-    info.id = id;
+    info.id = info.packageId = id;
     // The folder name keeps the host encoding as an identifier. Show it as UTF-8.
     const auto folderName = path_text(host_path(id));
     info.name = folderName;
+    if (std::ifstream json(host_path(directory + "/" + id + "/mod.json"), std::ios::binary); json.is_open()) {
+        info.present = true;
+        read_json(info, json, folderName);
+        return info;
+    }
     std::ifstream file(host_path(directory + "/" + id + "/mod.ini"));
     info.present = file.is_open();
     std::string variants, labels, line;
@@ -346,24 +482,132 @@ Manifest read_manifest(const std::string& directory, const std::string& id) {
     }
     const auto names = split_list(variants);
     const auto display = split_list(labels);
-    for (size_t i = 0; i < names.size(); ++i) {
-        const auto& name = names[i];
-        if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
-            continue;
-        info.variants.push_back(name);
-        info.labels.push_back(i < display.size() && !display[i].empty() ? display[i] : name);
-    }
+    for (size_t i = 0; i < names.size(); ++i)
+        add_variant(info, names[i], i < display.size() ? display[i] : std::string());
     return info;
+}
+
+namespace {
+// A mod named in another manifest: by package ID first, else by folder name.
+int find_mod(const std::vector<Manifest>& mods, const std::string& name) {
+    for (size_t i = 0; i < mods.size(); ++i)
+        if (mods[i].packageId == name) return static_cast<int>(i);
+    for (size_t i = 0; i < mods.size(); ++i)
+        if (mods[i].id == name) return static_cast<int>(i);
+    return -1;
+}
+
+bool setting_on(const std::string& id, bool defaultEnabled) {
+    return fe10_setting_bool(("mods." + id).c_str(), defaultEnabled);
+}
+} // namespace
+
+void resolve(std::vector<Manifest>& mods) {
+    for (auto& mod : mods) {
+        mod.required.clear();
+        if (mod.error.empty() && !mod.minPortVersion.empty() && compare_versions(mod.minPortVersion, portVersion) > 0)
+            mod.error = "Needs version " + mod.minPortVersion + " of the port or later (this is " + portVersion + ").";
+        if (mod.error.empty() && !mod.runtime.empty() && !script_runtime(mod.runtime))
+            mod.error = "Needs the script runtime \"" + mod.runtime + "\", which this version of the port does not have.";
+        for (const auto& dependency : mod.dependencies) {
+            if (!mod.error.empty() || dependency.optional) continue;
+            const int target = find_mod(mods, dependency.id);
+            if (target < 0)
+                mod.error = "Needs the mod \"" + dependency.id + "\", which is not installed.";
+            else if (!dependency.minVersion.empty() &&
+                     compare_versions(mods[target].version, dependency.minVersion) < 0)
+                mod.error = "Needs version " + dependency.minVersion + " or later of \"" + mods[target].name +
+                            "\" (installed: " + (mods[target].version.empty() ? "unknown" : mods[target].version) + ").";
+        }
+    }
+    // A mod cannot load when one it needs cannot. Repeat until nothing changes (chains).
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (auto& mod : mods) {
+            if (!mod.error.empty()) continue;
+            for (const auto& dependency : mod.dependencies) {
+                const int target = dependency.optional ? -1 : find_mod(mods, dependency.id);
+                if (target < 0 || mods[target].error.empty()) continue;
+                mod.error = "Needs the mod \"" + mods[target].name + "\", which cannot load.";
+                changed = true;
+                break;
+            }
+        }
+    }
+    for (size_t i = 0; i < mods.size(); ++i) {
+        std::vector<int> pending{static_cast<int>(i)};
+        std::vector<bool> seen(mods.size(), false);
+        seen[i] = true;
+        while (!pending.empty()) {
+            const int current = pending.back();
+            pending.pop_back();
+            for (const auto& dependency : mods[current].dependencies) {
+                const int target = dependency.optional ? -1 : find_mod(mods, dependency.id);
+                if (target < 0 || seen[target]) continue;
+                seen[target] = true;
+                mods[i].required.push_back({mods[target].id, mods[target].defaultEnabled});
+                pending.push_back(target);
+            }
+        }
+    }
 }
 
 std::vector<Manifest> discover(const std::string& directory) {
     std::vector<Manifest> result;
     for (const auto& id : directories(directory)) result.push_back(read_manifest(directory, id));
+    resolve(result);
     return result;
 }
 
+bool switched_on(const Manifest& manifest) { return setting_on(manifest.id, manifest.defaultEnabled); }
+
 bool enabled(const Manifest& manifest) {
-    return fe10_setting_bool(("mods." + manifest.id).c_str(), manifest.defaultEnabled);
+    if (!manifest.error.empty() || !switched_on(manifest)) return false;
+    return std::all_of(manifest.required.begin(), manifest.required.end(), [](const auto& requirement) {
+        return setting_on(requirement.id, requirement.defaultEnabled);
+    });
+}
+
+std::vector<Issue> issues(const std::vector<Manifest>& mods) {
+    std::vector<Issue> found;
+    for (size_t i = 0; i < mods.size(); ++i) {
+        const auto& mod = mods[i];
+        if (!mod.error.empty()) {
+            found.push_back({mod.id, true, mod.error});
+            continue;
+        }
+        for (size_t j = 0; j < i; ++j)
+            if (mods[j].json && mod.json && mods[j].packageId == mod.packageId)
+                found.push_back({mod.id, false, "Has the same package ID as \"" + mods[j].name + "\" (" + mod.packageId + ")."});
+        if (!switched_on(mod)) continue;
+        for (const auto& requirement : mod.required)
+            if (!setting_on(requirement.id, requirement.defaultEnabled)) {
+                const int target = find_mod(mods, requirement.id);
+                found.push_back({mod.id, true, "Needs the mod \"" + (target < 0 ? requirement.id : mods[target].name) +
+                                               "\", which is switched off."});
+                break;
+            }
+        for (const auto& name : mod.conflicts) {
+            const int target = find_mod(mods, name);
+            if (target >= 0 && static_cast<size_t>(target) != i && enabled(mods[target]))
+                found.push_back({mod.id, false, "Conflicts with \"" + mods[target].name + "\"."});
+        }
+        // "after" and "before" naming each other, directly or through dependencies
+        for (const auto& name : mod.loadBefore) {
+            const int target = find_mod(mods, name);
+            if (target < 0) continue;
+            const auto& other = mods[target];
+            const bool needs = std::any_of(mod.required.begin(), mod.required.end(),
+                                           [&](const auto& requirement) { return requirement.id == other.id; });
+            const bool after = std::find(mod.loadAfter.begin(), mod.loadAfter.end(), name) != mod.loadAfter.end();
+            const bool otherBefore = std::any_of(other.loadBefore.begin(), other.loadBefore.end(), [&](const auto& id) {
+                return id == mod.packageId || id == mod.id;
+            });
+            if (needs || after || otherBefore)
+                found.push_back({mod.id, false, "Its load order contradicts \"" + other.name + "\"; the list order is used."});
+        }
+    }
+    return found;
 }
 
 std::string selected_variant(const Manifest& manifest) {
@@ -374,8 +618,64 @@ std::string selected_variant(const Manifest& manifest) {
     return manifest.variants.front();
 }
 
+std::string setting_key(const Manifest& manifest, const std::string& name) {
+    const auto& folder = manifest.id;
+    if (folder.empty() || folder.front() == ' ' || folder.back() == ' ' ||
+        folder.find_first_of("=[];#") != std::string::npos) return {};
+    for (unsigned char c : folder)
+        if (c < 0x20 || c == 0x7F) return {};
+    return "mod-config." + folder + "." + name;
+}
+
+std::string setting_value(const Manifest& manifest, const Manifest::Setting& setting) {
+    const auto key = setting_key(manifest, setting.name);
+    const char* stored = key.empty() ? nullptr : fe10_setting(key.c_str(), nullptr);
+    if (!stored) return setting.fallback;
+    const std::string text = stored;
+    std::string value;
+    switch (setting.type) {
+    case settingBool:
+        if (text == "on" || text == "true" || text == "1" || text == "yes") value = "on";
+        else if (text == "off" || text == "false" || text == "0" || text == "no") value = "off";
+        else return setting.fallback;
+        break;
+    case settingInt: {
+        long long parsed = 0;
+        const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed);
+        if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
+            !setting_in_range(setting, static_cast<double>(parsed))) return setting.fallback;
+        value = std::to_string(parsed);
+        break;
+    }
+    case settingFloat: {
+        if (text.empty()) return setting.fallback;
+        char* end = nullptr;
+        const double parsed = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() + text.size() || !std::isfinite(parsed) || !setting_in_range(setting, parsed))
+            return setting.fallback;
+        value = setting_float_text(parsed);
+        break;
+    }
+    default:
+        if (!valid_setting_string(text)) return setting.fallback;
+        value = text;
+        break;
+    }
+    if (!setting.options.empty() &&
+        std::none_of(setting.options.begin(), setting.options.end(),
+                     [&](const Manifest::Option& option) { return option.value == value; })) return setting.fallback;
+    return value;
+}
+
 std::string active_root(const std::string& directory, const Manifest& manifest, const std::string& variant) {
     return directory + "/" + manifest.id + (variant.empty() ? "" : "/" + variant);
+}
+
+std::vector<std::string> disc_folders(const std::string& root) {
+    std::vector<std::string> folders;
+    for (const char* name : {"/files", "/overlay"})
+        if (directory_exists(root + name)) folders.push_back(root + name);
+    return folders;
 }
 
 void visit_files(const fs::path& root, bool skipHidden,
@@ -434,7 +734,7 @@ TextureLayout texture_layout(const Manifest& manifest, const std::string& root) 
     auto textures = root + "/textures";
     if (directory_exists(textures)) {
         layout = folder_layout(textures);
-    } else if (!manifest.present && manifest.variants.empty() && !directory_exists(root + "/files") &&
+    } else if (!manifest.present && manifest.variants.empty() && disc_folders(root).empty() &&
                !directory_exists(root + "/videos")) {
         layout.hd[otherCategory] = root;
     }
@@ -506,12 +806,59 @@ void order_by_priority(std::vector<Manifest>& mods, const std::vector<std::strin
         if (!disc && a.priority != b.priority) return a.priority > b.priority;
         return a.id > b.id;
     });
+    // Manifest hints among the mods the user has not placed, which the sort left at the end:
+    // above[j] lists the mods that must rank above mod j.
+    const size_t first = std::partition_point(mods.begin(), mods.end(), [&](const Manifest& mod) {
+        return std::find(order.begin(), order.end(), mod.id) != order.end();
+    }) - mods.begin();
+    const size_t count = mods.size() - first;
+    std::vector<std::vector<size_t>> above(count);
+    bool hints = false;
+    const auto unplaced = [&](const std::string& name) -> int {
+        for (int pass = 0; pass < 2; ++pass)
+            for (size_t i = 0; i < count; ++i)
+                if ((pass ? mods[first + i].id : mods[first + i].packageId) == name) return static_cast<int>(i);
+        return -1;
+    };
+    const auto rank = [&](size_t winner, int loser) {
+        if (loser < 0 || winner == static_cast<size_t>(loser)) return;
+        above[static_cast<size_t>(loser)].push_back(winner);
+        hints = true;
+    };
+    for (size_t i = 0; i < count; ++i) {
+        const auto& mod = mods[first + i];
+        for (const auto& dependency : mod.dependencies) rank(i, unplaced(dependency.id));
+        for (const auto& name : mod.loadAfter) rank(i, unplaced(name));
+        for (const auto& name : mod.loadBefore)
+            if (const int winner = unplaced(name); winner >= 0) rank(static_cast<size_t>(winner), static_cast<int>(i));
+    }
+    if (!hints) return;
+    // Stable topological order: always the first remaining mod with nothing left above it,
+    // or simply the first remaining one when the hints form a cycle.
+    std::vector<Manifest> sorted;
+    std::vector<bool> placed(count, false);
+    for (size_t done = 0; done < count; ++done) {
+        size_t pick = count;
+        for (size_t i = 0; i < count && pick == count; ++i) {
+            if (placed[i]) continue;
+            const bool free = std::all_of(above[i].begin(), above[i].end(), [&](size_t j) { return placed[j]; });
+            if (free) pick = i;
+        }
+        for (size_t i = 0; i < count && pick == count; ++i)
+            if (!placed[i]) pick = i;
+        placed[pick] = true;
+        sorted.push_back(std::move(mods[first + pick]));
+    }
+    std::move(sorted.begin(), sorted.end(), mods.begin() + static_cast<std::ptrdiff_t>(first));
 }
 } // namespace fe10::mods
 
 extern "C" {
 int fe10_mod_enabled(const char* modsDir, const char* id) {
-    return !fe10_session_mods_disabled() && fe10::mods::enabled(fe10::mods::read_manifest(modsDir, id));
+    if (fe10_session_mods_disabled()) return 0;
+    for (const auto& mod : fe10::mods::discover(modsDir))   /* the whole set: dependencies */
+        if (mod.id == id) return fe10::mods::enabled(mod);
+    return 0;
 }
 const char* fe10_mod_variants(const char* modsDir, const char* id) {
     thread_local std::string variants;

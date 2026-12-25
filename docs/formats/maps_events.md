@@ -101,7 +101,7 @@ Checks:
 | 0x0C | s8,s8 | `bg_origin` → map+0xAB/AC. Equals −(x,y) of the big ground instance in 94/128 maps. Used as `(64 − v)·5k` in the shadow projection (`fn_80141650`) | C |
 | 0x0E | s8,s8 | `shadow_center` → map+0xAD/AE, about (w/2, h/2) | C |
 | 0x10 | u8 | `shadow_size` → map+0xAF (32 or 64); half of it is the ortho extent (`fn_80141DCC`) | C |
-| 0x11 | u8 | → map+0xB0, 0..20, unknown | – |
+| 0x11 | u8 | → map+0xB0: border width in tiles. `fn_80113428` sets the playable rectangle `Map +8..+0xB` to `border .. w - border`, `border .. h - border`; the AI skips units outside it (`MapOutU`, rQ `fn_80168098`). 10 on `bmap0101` (see SERVICES.md, fe10.units 1.5) | C |
 | 0x12 | u8 | `fow_fill` → `lbl_804CA734`: fill byte of the fog/shadow tile texture (`fn_80144xxx` l.2871) | C |
 | 0x13 | u8 | skipped | V |
 | 0x14 | u32 | flags, see below | C |
@@ -133,7 +133,16 @@ Flags @0x14:
 - Runtime: `fn_80137BC8` copies the panel corners to grid+0x15422 ("top" heights) and the
   base corners to grid+0x1D42C. It then marks planar tiles (both triangle normals
   within 0.999..1.001) in the bit set grid+0x2542C. Planar tiles are interpolated as one plane,
-  other tiles as two triangles (`fn_801142F0`). **[C]**
+  other tiles as four triangles around the tile centre, whose height is the mean of the corners
+  (`fn_8011843C`, `fn_801142F0`). **[C]**
+- **Heights and movement.** `fn_80113C74` compares the two corners each pair of neighbours has on its common edge, in the main
+  layer (roof included). A difference of 0.2 tile (400 raw) or more closes that edge to movement and to the range fill.
+  The slope inside a tile never blocks or costs anything. A cliff of the disc (崖) is a slope without a step: its terrain closes it,
+  not its height. **[C]**; the slope was also seen in play (a bandit walked down 1.5 tiles in one tile).
+- **Terrain closed on foot.** The last 23 bytes of the parameter block are costs by movement type. 水路, 湖, 海 are closed to most units but
+  cost 2 for type 13, which bandits have: one crossed 水路 in play. 池, 崖, 岩, 堀 are open to type 10 (fliers) only, who cannot stop on 崖. **[V]** for 池 and 水路
+- **Height in combat.** From 0.5 tile of difference (`fn_8002ABE0`, `fn_8002F220`), the higher side gets a bonus. Size and exact conditions
+  were only read in the code, not checked in play. **[G]**
 
 ### 2.3 Layers: main / base / roof
 
@@ -178,6 +187,15 @@ Descriptor flags. Draw-pass ids go to `fn_80008F54`; their materials are documen
 | 0x8000000 | culling bbox min.y lerped by mapshader+0x58 | C |
 | 0x10000000 | y scale = `fn_8001ECE4(0,1,1,s,2)` instead of s (curve not decoded; mapdata.py uses s) | C |
 | 0x100, 0x1, 0x100000 | common, meaning unknown | – |
+
+#### Bridges and stairs
+
+Heights of the base layer under every `brdg*` and `strs*` instance of the 43 `bmap*` packs, against the height of the instance. **[V]**
+
+- Stairs (terrain `階段`): the origin of the model is at their foot. The base layer rises 0.5 tile per tile towards row 0 of the footprint, so 2 rows climb 1 tile and 4 rows climb 2.
+  A `rot` of 64 puts the high side east, 192 west.
+- Bridges (terrain `橋`): the base layer is flat, 0 to 0.15 tile above the origin. `brdg_day01` (28 x 8) covers a whole map.
+- Not so regular: `strs_day03` and `strs_crm05` carry units on some columns only, `ladd01` stands on plain floor.
 
 ### 2.5 `mapinst`: placed props (0x14 bytes, fn_801CBA60 → 0xD0 runtime)
 
@@ -288,6 +306,35 @@ The bits are neighbour connections, read by `fn_800392FC` / `fn_800394E0`:
 and 123 zbg `bf.cmp/.pak`. The 6 failures are the old-layout zbg test files.
 `--obj` was spot-checked on bmap0101, bmap0404, emap0102a and lmap01 (≤1 s each, rest pose).
 
+### 2.11 What can be reused when building a map? (RFEE01 Rev0 spot checks)
+
+The terrain grid, the visible ground and the scenery are separate. On `bmap0101`,
+`mapdata.py --props` gives 46 descriptors and 206 placements, including the
+80 × 72 ground at (−23, −19) and a separate water model. The play grid is
+32 × 30. The remaining 204 placements include 13 copies of `house_day05`
+(3 × 2) and 45 of `fnce_day01` (1 × 1). At (16, 16) the base panel is at
+height 2, the barrel model sits at 2 and the main barrel panel is at 2.5.
+A visual edit alone does not update the terrain, heights or roof logic (§2.3).
+
+The ground has reusable patterns **within** a mesh. In `bmap0101.gs`,
+`GMesh.triangles()` gives 1,354 triangles in `map_base` and 476 in `map_wall`.
+Group horizontal triangles in the first mesh by their minimum XYZ. Keep pairs
+with four corners of a 20 × 20 model-unit square and a shared diagonal. This
+finds 269 squares (including off-map scenery) with the same four UV0 assignments
+relative to the square. One spans [13, 17) × [9, 13) in grid coordinates.
+These 4 × 4 patches sample the same area of the paving atlas. All 269 are
+part of the ground mesh and share a single placement.
+
+Asset references are local to the pack. In `bmap0101`, `bmap0102` and `bmap0104`,
+`house_day05.gs` differs at just one byte, the first layer's texture index
+(4, 2 and 9 respectively). The three images from `TPLImage.decode()` have
+identical dimensions and RGBA bytes. Resolve the material against its source
+`texpack.tpl` before using the model elsewhere. Reuse varies by map. Counting
+`mapinst()` by model name in each of the 43 `zmap/bmap*` directories found
+repeated placements in 40. At the other extreme `bmap0407c` has just one
+placement of `indr0407c`. These checks cover files on disc. Runtime loading
+of rebuilt maps and reuse across other maps require separate verification.
+
 ## 3. Unit placement: `dispos_{n,h,c}.bin`
 
 `dispos.py`. These are IS binary containers, LZ10-optional. Path built by `fn_8010DD58` /
@@ -339,7 +386,7 @@ Unit (0x68 bytes):
 | off | type | meaning | conf |
 |---|---|---|---|
 | 0x00 | u16 | serial, unique in the file (c: 2000+, n: 4000+, h: 6000+) | V |
-| 0x02 | u16 | flags. The loader tests 0x0008 and 0x0800. Players usually have 0x0440 or 0x184C, enemies 0x0049 | C |
+| 0x02 | u16 | flags. See "Who stands on a player's record" below. Enemies usually have 0x0049 | C |
 | 0x04 | ptr | PID_* | V |
 | 0x08 | ptr | JID_* | V |
 | 0x0C | u8,u8 | start x, y | V |
@@ -356,9 +403,80 @@ Unit (0x68 bytes):
 | 0x20 | ptr | affinity name (`invalid`, `fire`, `thunder`, `wind`, …) | C |
 | 0x24 | ptr[7] | items IID_* (`/D` suffix = droppable) | V |
 | 0x40 | ptr[5] | skills SID_* (`SID_FIXEDBEAST`, `SID_BOSS`, …) | V |
-| 0x54 | ptr[5] | AI: attack sequence, move sequence, heal sequence, movement type `MTYPE_*`, last sequence (null becomes `SEQ_SAFETYMOVE`) | C |
+| 0x54 | ptr[5] | AI: attack sequence, move sequence, heal sequence, movement type `MTYPE_*`, last sequence (null becomes `SEQ_SAFETYMOVE`). See "What a unit does in its turn" below | C |
+
+**What a unit does in its turn.** The sequences are small programs in `Cp/cp_data.cms` (LZ10), a label each: commands of 0x28 bytes that start with a
+number, whose handlers and names (`CP_ALLUNITROD`, ...) are in a table of the executable (`lbl_8036A780`). The game runs the attack sequence, then the
+move sequence if it did not act. Those that name nobody and no chapter, read from the file **[C]** and played on a map of lanes, for the enemy side and in part for
+the ally side (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-22) **[V]**:
+
+| Attack | Move | Effect |
+|---|---|---|
+| `SEQ_ALLUNITATTACK100` | `SEQ_NEARESTUNITMOVE` | attacks who it can reach, or else walks to the nearest opponent |
+| `SEQ_ALLUNITATTACK100` | `SEQ_ATTACK2RANGEMOVE` | the same, but walks only when an opponent is within 2 x movement + range of its weapon (`CP_CHECKINVADE`: 9 yes and 10 no, for 4 and 1) |
+| `SEQ_ALLUNITATTACK100` | `SEQ_NOMOVE` | attacks who it can reach, or else stays |
+| `SEQ_NOMOVEATTACK100` | `SEQ_NOMOVE` | attacks from its tile only |
+| `SEQ_NOATTACK` | `SEQ_NOMOVE` | does nothing |
+| `SEQ_ALLUNITATTACK100` | one that starts with `CP_POINTMOVE` | attacks who it can reach, or else walks to a tile and stays |
+
+A sequence starts with two commands that are not run: `0xfffffffe` with a pointer to its name at 0x18, then `0xffffffff` with its place in `CP_MOVSEQ_LIST` (121
+names), the byte that a save keeps for the unit. `0x3e9` ends it. **`CP_POINTMOVE`** is number 0xc8 (`fn_8015B1C4`): u32 distance from the tile that counts as
+arrived, u32 0xffff, u16 x and u16 y of the tile on the whole map, then u32 0 and flags. The tile is in the command, so the builder of campaigns writes it into a
+sequence that only a chapter of the story uses (`SEQ_0...`, named nowhere else in the file), and keeps the name and the place of that sequence. Played, also after
+a Battle Save (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-23) **[V]**.
+
+`SEQ_ATTACKRANGEMOVE`, `SEQ_ATTACK1.5RANGEMOVE` and `SEQ_ATTACK3RANGEMOVE` differ only in the factor, and `SEQ_NEARESTUNITMOVE_FROM_2TURN` and `_FROM_3TURN` wait one and two turns
+first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for staves and for stealing.
+**Open:** in the same test an enemy Priest with a copy of the Heal staff never healed an enemy at 5 of 30 HP, 1 or 3 tiles away, in up to three turns. The cause
+is not known; the disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
+
+**Units that arrive.** The disc puts them in a group of their own (`_zNN_`) and brings it with a turn event: `event[turn 8, 8, 0]` calls `DisposRank("bmap0103_z02")`, in
+the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010BED8`, `fn_8010C408`, `fn_8010B964`) **[C]** and played for enemy, ally and other
+(`script_checks/arrivals`, macOS ARM64, Rev 0, 2026-12-22) **[V]**:
+
+- In a group of gtype 1, as nearly all `_zNN_` groups are, a unit whose tile is taken goes to the free tile that costs it the least movement. In a group of another gtype
+  the code leaves that unit out (not played).
+- A record of side 1 to 3 with flag 8 makes a new unit, also when its PID is on the map or has died there.
+- `ForceGetCount(1)` counts who is on the map: a rout does not wait for a group that has not come.
+
+For the player the disc does the same: Sothe joins at turn 3 of C0103 with `bmap0103_z01`, flags 0x48. A group whose name contains `_mikata` follows the rules below at any turn
+(`script_checks/members`, macOS ARM64, Rev 0, 2026-12-22) **[V]**.
+
+**Who stands on a player's record [C]** (`fn_8010B964.cpp`, `fn_8010C200`; played in `script_checks/progress/`):
+
+| Flags | Disc use | Effect |
+|---|---|---|
+| 8 | 0x48, 0x1848, 0x184C | **joins**: the unit is made if its PID does not exist yet |
+| 0x800 | 0x1C40, 0x1C44, 0x1848 | **forced**: this unit of the army stands here. `SID_HERO` has the same effect |
+| neither | 0x440 | **a free place**: the first living unit of the army that is not on the map yet takes it, but nobody with `SID_HERO`. The PID of the record counts only if that unit has `SID_HERO`: then it comes here, even from another tile **[V]** |
+| 4 | 0x184C, 0x1C44 | marks the leader (unit flag 0x100, `fn_8011E048`) |
+
+A record of a dead unit becomes a free place, even with 8 and 0x800: nobody comes back to life. A unit without a record stays in the
+army, and a later group can bring it (flags 0x1C40). An unforced record does not create anyone: a first chapter
+where everybody has 0x440 starts with no unit. In a save, force 0 is on the map, 5 in the army, 6 dead.
 
 ---
+
+### 3.3 Writing
+
+`dispos.py FILE --json > map.json`, edit, `dispos.py build map.json -o OUT.bin`
+(`build(info)` in the library takes the dict of `parse()`). Units: change `pid`, `jid`,
+`level`, `army`, `start`/`end`, `flags`, `stat_mod`, `items`, `skills`, `ai`, `affinity`;
+add or remove entries of `units`; add/remove/rename groups (`name`) or change `date`.
+`count` and `offset` keys are ignored (count = `len(units)`). `items_slots`/`skills_slots`
+keep the slot position of null entries; they are used only while they still agree with
+`items`/`skills`, so editing the compact lists is enough. Fields not in the JSON default
+to 0/null; `pid` and `jid` are required; byte fields are range checked (0..255,
+`stat_mod` -128..127), `version` must be 7, group names unique.
+
+Layout written like the disc's files: date pointer, groups in the given order (each
+`0x68`-byte units), then the sorted unique string pool; labels sorted by name; strings are
+shared.
+
+Verified (2026-12-19, RFEE01 Rev 1): all 201 `dispos_{n,h,c}.bin` rebuilt from
+`parse()` are **byte-identical**. Unit 0x1F and group data outside the documented fields
+are written as 0 (they are 0 on the disc). In the game (2026-12-19, port on Windows x64, Rev 1,
+`tools/port/script_checks/formats/check.sh`): the game deployed the units of an edited file.
 
 ## 4. Event scripts: `Scripts/*.cmb`
 
@@ -409,11 +527,11 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 1 | flag_set | flag (fires when the flag is set, for example `gf_complete`) | C |
 | 3 | turn | turn_min, turn_max (0 = any), phase (−1 = any; compared to `lbl_803CAB38[0x11]`, turn = `+0x12`) | C |
 | 4 | area | x0, y0, x1, y1 (≤0 = measured from the far edge), army (−1 = any), flag/cond | C |
-| 5 | location | x, y, command/type id, flag/cond (villages, chests, doors, escape points) | C/G |
+| 5 | location | x, y, command id (below), flag/cond | C |
 | 6 | turn_end | same as 3, different hook | C/G |
 | 7 | after_action | none. Win/lose checks run after actions | G |
-| 8 | talk | pid_a, pid_b, int, flag/cond (Talk command) | C/G |
-| 9 | battle_talk | pid_a, pid_b, int, flag/cond (boss quotes) | C |
+| 8 | talk | pid_a, pid_b, both ways, flag/cond (Talk command) | C |
+| 9 | battle_talk | pid_a, pid_b (empty = anybody), both ways, flag/cond (boss quotes) | C |
 | 10 | unit_retreat | pid (startup.cmb, player units) | G |
 | 11 | unit_defeat | pid | C/G |
 | 12 | clear_bonus | one string. Bodies call `Achieve_CLEAR_BONUS` and similar | G |
@@ -421,6 +539,73 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 | 15 | unit_action | none. Bodies use `MindGetMe()` (tutorial hints) | G |
 | 17/18/19 | – | 4/5/4 strings (C0000, C0110, C0314, C0404) | – |
 | 20 | epilogue | pid, condition function (CFINAL.cmb) | G |
+
+**Who runs them [C].** Kinds 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 15, 17 and 18 are run by one proc,
+`fn_8009E900`: a scanner (`fn_8009EEEC` 1, `fn_8009F1A8` 2, `fn_8009EBC4` 3, `fn_8009F958` 4,
+`fn_8009ECD8` 6, `fn_8009FB28` 7, `fn_8009FEB0` 8, `fn_800A026C` 9, `fn_8009F3F0` 10/11,
+`fn_8009FBF4` 15, `fn_800A1140` 17, `fn_800A14C0` 18) creates it with a kind (+0x34) and a
+condition function (+0x38); it then walks all loaded functions and runs each one of that kind
+whose condition holds, one VM call at a time (it returns and resumes while a function waits).
+Kinds 5, 13, 14, 19 and 20 are run directly by `fn_800A04C8`, `fn_800A1848` and
+`fn_8009CF6C`. There is no per-event "done" mark: a function fires every time its condition holds,
+so talks, battle talks and area events rely on the flag parameter their body sets, and turn events
+on their turn range. Functions of a suspended script (magic `cmbS`, set by `fn_800C3A48`) are not run (`fn_8009E900` tests byte 3 for 0x53), and
+`fn_800C3BC8` skips suspended files when it crosses from one file to the next. A turn event's
+trigger is checked at every phase start, so C0101's turn 1 events matched again inside the
+tutorial map that turn 3 opens; they did not run, which fits C0101 being suspended while T01.cmb
+runs (not checked by reading the magic at that moment). Observed with the fe10.events
+on_trigger hook (docs/port/SCRIPTING.md), Rev 0.
+
+**Command ids of kind 5 [C].** The unit menu shows an entry when a kind 5 function has the unit's tile and the id, and its
+flag is not set. Choosing the entry runs the function; choosing Wait does not.
+
+| id | Menu entry | Who | Hidden while this flag is set | Seen in the game |
+|---|---|---|---|---|
+| 9 | Visit (`fn_800515B8`) | any unit | `訪問隠す` | yes |
+| 11, 12 | door, chest (`fn_80051428`) | next to the tile, with a key or `SID_KEYFREE` (below) | – | yes |
+| **13** | **Seize** (`fn_80051C40`) | a unit with the skill **`SID_HERO`** | `制圧隠す` | yes |
+| 14 | Escape (`fn_800517E8`) | any unit | `離脱隠す` | yes |
+| 42 | Arrive (`fn_80051A14`) | **the function itself decides** | `到達隠す` | yes |
+
+- **Visit, as the disc writes it** (C0102, C0202): `VisitIn`, `TalkEvent_Visit(text)`, `VisitOut`, `set(flag)`, `MindGetItem(iid)`. The flag is the one in the event's
+  parameters, registered by `Startup` with `regist`. `VisitIn` does nothing (`fn_800DE5FC` returns 1). `MindGetItem` is a function of `startup.cmb`: it shows "You got ...",
+  and with 7 items carried it asks which one to drop. Each village of C0202 has a second event with id 38 and the same flag, which plays an axe attack and `BuildDestruction`.
+  Seen in the game without the two `Visit` calls (`script_checks/places`, macOS ARM64, Rev 0, 2026-12-22).
+- **Door and chest, as the disc writes them** (C0103, C0104): `DoorOpen(x, y)` or `TBoxOpen(x, y)`, then `set(flag)`, and `MindGetItem` for a chest. Both were played (`script_checks/chests` and `doors`, macOS ARM64, Rev 0, 2026-12-22):
+  the unit stands **next to** the tile, not on it. `fn_8003AA60` looks at the four neighbours with a mask (1 chests, 2 doors) and `fn_8003BE9C` keeps those with an event 12 or 11.
+  `fn_80172B18` is the same test for the AI, which also wants a free inventory slot for a chest.
+- **Who may open [C]** (`fn_80051428`, `fn_8012C5D8`, `fn_8010F4F0`): a unit with the skill `SID_KEYFREE` opens everything, with nothing spent. One with `SID_KEY50` does so from
+  the chapter number 50 on; before that its entry shows greyed without the right key. Anybody else needs `IID_TREASUREKEY` (chests) or `IID_DOORKEY` (doors) in the inventory; a third item
+  gives the mask 0x80, not identified. **The game compares the item with these very records**, so a copy of a key under another ID opens nothing.
+  For a campaign the host puts the disc's record in place of the copy (`fe10_item_original` in `fn_8010F4F0`, set by `port/editor/campaign_host.cpp`). `SID_KEYFREE` belongs to `PID_SOTHE` and
+  `PID_HEATHER`, `SID_KEY50` to `PID_VOLKE`; both are hidden skills (type 3, no cost).
+- **The model of a chest [V]:** every event 12 of the disc's battle maps but one has the model `trsr01` on its tile (flags 0x80200, 1 x 1, animated), and the terrain `宝箱`, closed on foot. `TBoxOpen` looks for
+  a model on the tile with flag 0x200 and without 0x410 (`fn_80135800`), starts its animation and writes the object 0x23. The exception is (1, 14) of `C0000`, on stairs.
+- **A door is a roof [V]** (2.3): its model has flag 0x1000 and not 0x10, and the header flag 0x10000000 is set. The `roofpanel` of its tile has the closed terrain (`扉` or `外扉`: `fn_8011D1E4` reads both
+  as `扉`, 182, which nobody enters, fliers neither) and the main panel the open ground. `DoorOpen` finds the model with `fn_80135800(0x1000, 0x10)`, writes the object 0x21, plays the animation and marks the instance as gone, so `fn_801379F8` no longer
+  applies its roof panels **[C]**. The maps of the disc have a different model each (`gate_day01` on 0104 with event 11 at (18, 12), `indr0405dr01`...). Breakable walls (`壊れる…`) and towers have the same flags.
+  A roof layer that equals the main one except under the doors is enough. The menu asks which door to open, even when there is only one. A Battle Save keeps the open doors.
+- `SID_HERO` belongs to `PID_MICAIAH` and `PID_IKE` in `FE10Data.cms`. The chapters of other leaders give it in their script:
+  `UnitAddSkill(unit, "SID_HERO")` (C0201 to C0205, C0310, C0313, C0403, C0406) and take it back at the end with `UnitClrSkill`.
+- **Area, talk and battle talk [C]** (`fn_8009F768`, `fn_8009FC94`, `fn_8009FFE4`), all played (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-22):
+  - The body sets the flag of its parameters itself, or the event comes again. In 8 and 9 that text may name a function of the script instead (`TalkCheck_0308_ZIHARK`), which says whether the event may run. In 4 it is only a flag.
+  - The `int` of 8: with 1, either of the two may start the talk; with 0, only the first. The `int` of 9: with 1, the two may be attacker or target; with 0, the first must be the attacker. An empty second person means anybody.
+  - Both compare persons, so two units of one person are the same to them. In 4, an army of 0 is the player's, and an `x1` or `y1` (the last tile) of 0 or less counts from the far edge.
+  - A boss with words for everybody starts them with `BossTalkExclusion(pid)` (of `startup.cmb`), which is true when that unit is in the fight, and returns: that unit has an event of its own (C0102).
+  - After a talk the unit may still act. Its menu no longer has **Talk**.
+- For 42 the game first runs the function with `Check()` true (`fn_800A0D20`): it must return 1 to show the entry. C0103 compares
+  `MindGetMe()` with Laura there. Without the `Check()` branch the entry never shows. The game asks nothing for 9, 13 and 14.
+- **Escape, as the disc writes it** (C0102, C0104): any unit may choose it. The body fades and walks the unit out, calls `UnitEscape(unit)`, then does `set("gf_complete")` only when that unit, or the one it carries
+  (`UnitGet(unit, 4)`), is the leader. It asks Yes or No too. `UnitEscape` moves a player unit to side 5 with the flag 0x4000. A later group can bring it back: the loop of a free place (`fn_8010C200`) tests the flag
+  0x200000 and `SID_HERO`, not 0x4000 **[C]**. In the next chapter it is in the army as before **[V]** (`script_checks/goals`, macOS ARM64, Rev 0, 2026-12-22).
+- **Other ends, as the disc writes them:** a boss is an `event[unit_defeat PID]` that sets `gf_complete` (C0202); N turns to survive are an `event[turn N+1, N+1, 0]` that sets it (C0201: 9 for 8 turns);
+  a turn limit is the same with `gf_gameover` (C0302: 13 for 12 turns); each unit that must live has its own `unit_defeat` with `gf_gameover`. All four **[V]**, same check. The chapter record has room for three victories and
+  five defeats; the disc uses up to two and four.
+- Seize and Arrive ask "... and clear map?" with No selected. The event body then only does `set("gf_complete")`.
+- The goal shown on screen is separate: `BMSetWinTerm(0, "MW_制圧")`, or the chapter's record.
+- Ids 38, 45, 55, 58 and 59 also exist on the disc; they were not traced.
+
+Evidence: the code, and `tools/port/script_checks/seize/check.sh` (9 of 9, Windows x64, Rev 1, 2026-12-19).
 
 ### 4.3 VM and opcodes **[V]**
 
@@ -481,11 +666,82 @@ These checks pass over all 50 scripts (≈137k instructions):
 Script-defined helpers such as `UnitCheckLive` and `DisposUnitGetByPID` live in `startup.cmb`
 (586 functions) and C0000.cmb.
 
+**Name lookup and 16-bit operands [C].** Natives and named script functions share the global
+name hash (rO `fn_80076D48`: bucket `h37 % 0x7EB`, appended at the tail; `h = c + h*37`). The
+lookup `fn_80076F54` compares only the 31-hash (`g = c + g*31`) and returns the **last** match in
+the bucket, so a function registered later under the same name (a later function of the same
+script, a later script) hides an earlier one for `callname` and `fn_801D0C88`; `call` (0x37) by
+index is unaffected. The interpreter reads the 16-bit operands of `push` (0x1A), `pushs` (0x1D)
+and `callname` (0x38) with `Fetch16`, which **sign-extends**: values and string offsets from
+0x8000 up become negative. The disc uses that for `push`: `0xD8F0` (-10000) 11 times (C0101 #9,
+C0308 #7, startup.cmb #108, #582, #583) and `0xFCBD` (-835) once (startup.cmb #367), which
+`cmb.py` shows unsigned (55536, 64701); so the table's "push u16" is really s16. No disc string
+offset of `pushs` or `callname` reaches 0x8000. Both were
+used and confirmed in game by the lot E2 check (a patched C0101 `Startup` hid the disc's one);
+see docs/port/SERVICES.md. On the PC port, mod builtins (`fe10.events.register_builtin`) are
+entries of the same table whose function word is a handle `0xFE10xxxx`, not an address.
+
 The pseudo-C listing comes from a symbolic stack. Arguments are named `aN`, locals `vN`, globals `GN`.
 `discard(...)` marks values dropped by `popn`. The switch selector is kept in temporaries `tN`.
 Control flow stays as `if (...) goto loc_XXXX`.
 
 ---
+
+### 4.4 How chapters follow each other
+
+Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev 1,
+`tools/port/script_checks/chapters/check.sh`, 9 of 9). The game controller (`lbl_803832E0`) runs one chapter like this:
+
+1. Loads `Scripts/<script>.cmb` of the current `ChapterData` record (`fn_80044654`), then runs `Startup` and
+   `Opening0`.
+2. If the script has a function `Opening1`, opens the **base**, then runs `Opening1`. Without it, no base. The record does not
+   decide this. Played with a base before `C0105`.
+3. If it has `Opening2`, opens the **preparations**, then runs `Opening2`. Read in the code only.
+4. The map. A script ends it with `set("gf_complete")`; the event of kind 1 on that flag then runs (those of the disc fade out, call
+   `AllUnitEscape`, `UnitResetStatusWholeForce(5)`, `MapFree`). `set("gf_gameover")` gives Game Over, then the title
+   (seen with the flag set by the bot, not after a real defeat).
+5. `fn_80067EE8` picks the next chapter: **the current number + 1**. It skips optional records (byte 0x8D not zero) not
+   meant for the current difficulty. Then the save screen, and back to 1.
+
+- **Choosing another chapter.** `BMSetChapter(n - 1)` at the end of the `gf_complete` event leads to chapter `n`.
+  Played: 2 to 5, and 5 to 55. No hook in the host is needed. On the disc only the tutorials use this command.
+- **The ending** starts when the next record is named `CFINAL` (number 55, `fn_8009C47C`). Its functions `BeforeEpilogue`,
+  `AfterEpilogue` and `GrandFinale` may be empty. The epitaphs come from `FE10Epilogue.bin`;
+  then the screen that saves the clear data.
+  - **`FE10Epilogue.bin`**, label `EPILOGUE_DATA`: a count (72 on the disc), then records of 0x2C bytes in the order of the screen. Pointers to
+    the person (+0x00) and to the names of three messages: `MEP_ALIVE_...` (+0x04), `MEP_PARTY_COMMON` (+0x08), `MEP_DEAD_COMMON` (+0x0C). Then pairs
+    of another person and another message (Micaiah has one for Pelleas at +0x18). The byte at +0x28 (`fn_8026FD98`) was not studied, nor when
+    the last two messages are used. The texts and the epithets (`MNPID_...`) are in `Mess/e_epilogue.m`.
+  - **If nobody in the table is in the game, the ending crashes** (null text in `fn_8026FE48`). New characters need their own table.
+- **The army** carries over by itself: a `dispos` record places the existing unit (flags: 3.2). Level, EXP, items,
+  skills, the convoy, the gold and the dead are kept, also through a save in the base and a Battle Save.
+- **Flags** are 128 bits with a name each, and they are saved by **position**, without the name.
+  - **The game keeps a pointer to the name**, not a copy. Register lasting flags from `startup.cmb`, which stays loaded.
+  - **With no free position, a registration fails without a message.** With 101 flags more than the disc, `gf_complete` had no
+    position left: no chapter could be won. 100 worked with a small script; the campaign format stops at 96.
+  - `global("G_...")` takes the first free position. The flag lives for the whole game and the saves. The disc registers its own in
+    `RegistGlobalFlags` of `startup.cmb` (positions 8 to 26; no script of the disc uses `G_reserve_for_talk0`). Add new ones after
+    them, and never reorder them between two versions of a campaign.
+  - `regist("...")`, in the `Startup` of a chapter, takes positions from the end. The flag lives for that chapter, Battle Save included.
+  - `set` on a name that was not registered does nothing, without a message.
+- **The map is loaded again in the middle of a chapter.** The battle scene frees it before each battle and loads it after
+  (`fn_800AE688`, `fn_800AE6C8`); the commands `MapFree`, `MapLoad` and `MapReload` (`fn_800DBE58`, `fn_800DBE1C`,
+  `fn_800DBEE0`) do the same from a script. `MapLoad` (`fn_80062380`) reads `map.cmp` again by name, so a new file
+  in its place is taken, and it rebuilds the tactical map. `fn_80134DB0` and `fn_80134E30` keep the state of the map
+  objects across it. Played: the editor's host replaces a chapter's map this way in about 20 ms (2026-12-21, macOS
+  ARM64, Rev 0, [EDITOR_PLAN.md](../port/EDITOR_PLAN.md#reload-without-a-restart-m42e-step-1-macos-arm64-rfee01-rev-0-2026-12-21)).
+- **An opening that never ends** (`yield`, then `jmp` back to it, at the end of `Opening0`) keeps the game in event state:
+  the map and the units are drawn, units in their idle pose, with no HUD, cursor, turn banner or input. The game
+  reports turn 1, phase 0. `UnitSetPos`'s code moves units there (2026-12-21, macOS ARM64, Rev 0, editor edit mode).
+- **The map's name is inside `map.bin`**, in its labels (`bmap0101:...`). Under another file name the map loads empty (8 x 8, black) until
+  these are changed too.
+- **Titles.** The save screen uses the messages `MCT0102_0` (part, a short field: a long text runs into the next one), `_1` (number) and `_2` (name). The card shown by
+  `ChapterTitle` is a picture (`window/title/<language>ch<number>.cms`): a campaign brings its own or leaves the command out.
+- **Still from the record:** the conditions on screen, music, weather, battle background, base room and party. With our scripts
+  alone, `C0102` still shows "Defeat boss".
+- **A copied record works.** Bytes 0x14 to 0xB3 of record 1 copied over records 2 to 54 gave 54 chapters in one session. Each record
+  keeps its own ID, name, map and script (+0x00 to +0x0C). Set in each copy: message file (+0x10), goals (+0x24: three difficulties of
+  0x20 bytes, victory text at +0, defeat text at +0x0C), number (+0x84) and leader (+0xA4). Writer: `port/editor/records.cpp`.
 
 ## 5. Brief: other files
 
@@ -509,9 +765,9 @@ Control flow stays as `if (...) goto loc_XXXX`.
 
 - Which US difficulty uses which dispos file. Read the settings byte +0x11 at runtime.
 - Unit bytes 0x11 (high values), 0x13, 0x14..0x1B (stat modifiers?), 0x1C, and the 0x1D/0x1E facing encoding. Also group byte 3.
-- map.bin: header byte 0x11 and the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
+- map.bin: the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
 - map.bin: which light set (0 or 1) lights props versus units; consumers of mapshader +0x54..0x69 and the shader version-2 material override fields.
 - map.bin: the `fn_8001ECE4` y-scale curve (desc flag 0x10000000), several descriptor flag bits, the exact meaning of the maplink bits, and the old 'B' layout of 6 zbg files.
-- Trigger kinds 2, 13, 17, 18, 19 and the int parameter of talk/battle_talk. Exact hook points of kinds 3 vs 6 and 7 vs 15.
+- Trigger kinds 2, 13, 17, 18 and 19. Exact hook points of kinds 3 vs 6 and 7 vs 15.
 - Which runtime pointer is used for global variable slots (`lbl_804CB6A8`) versus the per-script static base (+0x10 of the VM state is set but not used by any opcode seen).
 - The meaning of lmap01..12 for the Part 4 sub-chapters.

@@ -252,9 +252,53 @@ if(FE10_HOST)
               rvl-extra/snd_nw4r.cpp rvl-extra/snd_engine.cpp rvl-extra/snd_archive.cpp rvl-extra/snd_output.cpp rvl-extra/snd_fx.cpp
               rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/restart.cpp rvl-extra/checkpoints.cpp rvl-extra/leave.cpp rvl-extra/battlemodels.cpp rvl-extra/bmlineup.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp rvl-extra/crashissue.cpp
               rvl-extra/gamesetup.cpp rvl-extra/disc_image.cpp rvl-extra/texpack.cpp
-              rvl-extra/modtools.cpp rvl-extra/hdmovie.cpp rvl-extra/moviesubs.cpp)
+              rvl-extra/modtools.cpp rvl-extra/hdmovie.cpp rvl-extra/moviesubs.cpp
+              mods/registry.cpp mods/services.cpp mods/fe_services.cpp mods/save_service.cpp mods/texture_service.cpp
+              mods/ui_service.cpp
+              # Fire Emblem domain services (fe_common.hpp); one file per module or lot
+              # (docs/port/DOMAIN_SERVICES_PLAN.md), registered here up front so lots never edit this list
+              mods/fe_data.cpp mods/fe_data_tables.cpp mods/fe_game.cpp mods/fe_units.cpp mods/fe_map.cpp mods/fe_deploy.cpp mods/fe_rng.cpp
+              mods/fe_battle.cpp mods/fe_battle_resolve.cpp mods/fe_events.cpp mods/fe_events_base.cpp mods/fe_events_cmb.cpp)
   target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_compile_options(fe10_host_rt PRIVATE ${FE10_COMMON} -DTARGET_PC=1 -fno-rtti)
+
+  # Script runtime for mods (docs/port/SCRIPTING.md): Luau, MIT, pinned by archive hash.
+  # Offline builds: -DFETCHCONTENT_SOURCE_DIR_LUAU=<checkout of the same tag>.
+  if(IOS)
+    option(FE10_LUAU "embed the Luau script runtime for mods" OFF)
+  else()
+    option(FE10_LUAU "embed the Luau script runtime for mods" ON)
+  endif()
+  if(FE10_LUAU)
+    include(FetchContent)
+    set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+    set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    # SOURCE_SUBDIR names no CMake project, so MakeAvailable only downloads; the subdirectory
+    # is added by hand to keep Luau's unused targets (analysis, CLI) out of the default build.
+    FetchContent_Declare(luau
+      URL https://github.com/luau-lang/luau/archive/refs/tags/0.750.tar.gz
+      URL_HASH SHA256=a9606cd79527923a1c9fb05678e81bee8fa4b3acc7e15085b965ebfbec2bf99c
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+      SOURCE_SUBDIR fe10-no-cmake-project)
+    FetchContent_MakeAvailable(luau)
+    add_subdirectory(${luau_SOURCE_DIR} ${luau_BINARY_DIR} EXCLUDE_FROM_ALL)
+    # luau_runtime.cpp and the domain modules split from it (luau_internal.hpp), one file per
+    # module or lot (docs/port/DOMAIN_SERVICES_PLAN.md).
+    set(FE10_LUAU_SOURCES mods/luau_runtime.cpp
+        mods/luau_fe_data.cpp mods/luau_fe_data_tables.cpp mods/luau_fe_game.cpp mods/luau_fe_units.cpp
+        mods/luau_fe_map.cpp mods/luau_fe_rng.cpp mods/luau_fe_battle.cpp mods/luau_fe_battle_resolve.cpp
+        mods/luau_fe_events.cpp mods/luau_fe_events_base.cpp mods/luau_fe_events_cmb.cpp)
+    target_sources(fe10_host_rt PRIVATE ${FE10_LUAU_SOURCES})
+    # The VM reports script errors with C++ exceptions. Only these files talk to the VM, so
+    # only they are built with exceptions; nothing is thrown across their entry points.
+    set_source_files_properties(${FE10_LUAU_SOURCES} PROPERTIES COMPILE_OPTIONS "-fexceptions;-frtti")
+    target_link_libraries(fe10_host_rt PRIVATE Luau.VM Luau.Compiler)
+    target_compile_definitions(fe10_host_rt PRIVATE FE10_LUAU=1)
+  else()
+    target_sources(fe10_host_rt PRIVATE mods/script_stub.cpp)
+    target_compile_definitions(fe10_host_rt PRIVATE FE10_LUAU=0)
+  endif()
+  target_include_directories(fe10_host_rt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mods)
   if(WIN32 OR FE10_LINUX)
     target_link_libraries(fe10_host_rt PRIVATE Zydis)
   endif()
@@ -360,11 +404,11 @@ if(FE10_HOST)
       add_library(fe10_ui OBJECT ui/prelaunch.cpp ui/launcher.cpp ui/launcher_settings.cpp
                   ui/launcher_screens.cpp ui/launcher_input.cpp ui/desktop.cpp ui/launcher_art.cpp ui/launcher_audio.cpp
                   ui/appearance.cpp ui/controllers.cpp ui/diagnostics.cpp ui/mod_manager.cpp
-                  ui/mod_install.cpp ui/mod_installer.cpp ui/save_manager.cpp ui/disc_progress.cpp)
+                  ui/mod_install.cpp ui/mod_installer.cpp ui/campaigns.cpp ui/save_manager.cpp ui/disc_progress.cpp)
       set_target_properties(fe10_ui PROPERTIES CXX_STANDARD 20)
       target_compile_options(fe10_ui PRIVATE ${FE10_COMMON} -fno-rtti)
       target_include_directories(fe10_ui PRIVATE include ${CMAKE_CURRENT_BINARY_DIR})
-      target_link_libraries(fe10_ui PRIVATE aurora::core ZLIB::ZLIB)
+      target_link_libraries(fe10_ui PRIVATE aurora::core ZLIB::ZLIB fe10_campaign)
       target_compile_definitions(fe10_host_rt PRIVATE FE10_PRELAUNCH=1)
       target_compile_definitions(fe10_gfx PRIVATE FE10_PRELAUNCH=1)
       target_sources(fe10_gfx PRIVATE ui/game_settings.cpp)
@@ -380,7 +424,7 @@ if(FE10_HOST)
       foreach(launcher IN ITEMS fe10_launcher fe10_launcher_session_tests)
         target_include_directories(${launcher} PRIVATE include)
         target_compile_features(${launcher} PRIVATE cxx_std_20)
-        target_link_libraries(${launcher} PRIVATE aurora::gx aurora::vi aurora::core ZLIB::ZLIB)
+        target_link_libraries(${launcher} PRIVATE aurora::gx aurora::vi aurora::core ZLIB::ZLIB fe10_campaign)
         if(APPLE)
           target_link_libraries(${launcher} PRIVATE "-framework CoreFoundation" "-framework CoreGraphics")
         elseif(WIN32)
@@ -412,7 +456,29 @@ if(FE10_HOST)
                      ui/mod_installer.cpp)
       target_include_directories(fe10_mod_install_tests PRIVATE include)
       target_compile_features(fe10_mod_install_tests PRIVATE cxx_std_20)
-      target_link_libraries(fe10_mod_install_tests PRIVATE ZLIB::ZLIB)
+      target_link_libraries(fe10_mod_install_tests PRIVATE ZLIB::ZLIB fe10_campaign)
+      foreach(suite IN ITEMS fe10_mod_install_tests fe10_launcher_session_tests)
+        target_compile_definitions(${suite} PRIVATE
+          FE10_SAMPLE_CAMPAIGN="${CMAKE_CURRENT_SOURCE_DIR}/../sdk/campaigns/river-post-2")
+      endforeach()
+      add_executable(fe10_services_tests EXCLUDE_FROM_ALL mods/services_tests.cpp mods/registry.cpp mods/services.cpp
+                     mods/save_service.cpp mods/texture_service.cpp mods/ui_service.cpp
+                     rvl-extra/settings.cpp)
+      target_include_directories(fe10_services_tests PRIVATE include mods)
+      target_compile_features(fe10_services_tests PRIVATE cxx_std_17)
+      if(WIN32)
+        target_link_libraries(fe10_services_tests PRIVATE shell32)
+      endif()
+      # Pure logic of the domain services (validation, clamping, tables) without game globals:
+      # one file per module under mods/tests/ (docs/port/DOMAIN_SERVICES_PLAN.md).
+      add_executable(fe10_fe_logic_tests EXCLUDE_FROM_ALL mods/tests/fe_logic_tests.cpp
+                     mods/tests/fe_data_tests.cpp mods/tests/fe_units_tests.cpp mods/tests/fe_map_tests.cpp
+                     mods/tests/fe_battle_tests.cpp mods/tests/fe_events_tests.cpp mods/tests/fe_rng_tests.cpp)
+      target_include_directories(fe10_fe_logic_tests PRIVATE include mods)
+      target_compile_features(fe10_fe_logic_tests PRIVATE cxx_std_17)
+      add_executable(fe10_json_tests EXCLUDE_FROM_ALL ui/json_tests.cpp)
+      target_include_directories(fe10_json_tests PRIVATE include)
+      target_compile_features(fe10_json_tests PRIVATE cxx_std_17)
       target_include_directories(fe10_launcher_tests PRIVATE include)
       target_compile_features(fe10_launcher_tests PRIVATE cxx_std_20)
       add_executable(fe10_save_manager_tests EXCLUDE_FROM_ALL ui/save_manager_tests.cpp
@@ -420,9 +486,15 @@ if(FE10_HOST)
       target_include_directories(fe10_save_manager_tests PRIVATE include)
       target_compile_features(fe10_save_manager_tests PRIVATE cxx_std_20)
       set(fe10_graphics_tests fe10_desktop_tests fe10_launcher_tests fe10_launcher_session_tests
-                             fe10_mod_install_tests fe10_save_manager_tests)
+                             fe10_mod_install_tests fe10_save_manager_tests fe10_json_tests
+                             fe10_services_tests fe10_fe_logic_tests)
       enable_testing()
-      add_custom_target(fe10_graphics_tests DEPENDS ${fe10_graphics_tests})
+      add_subdirectory(campaign EXCLUDE_FROM_ALL)
+      add_subdirectory(editor EXCLUDE_FROM_ALL)
+      target_sources(fe10_gfx PRIVATE editor/host.cpp editor/campaign_host.cpp)
+      target_include_directories(fe10_gfx PRIVATE campaign)
+      add_custom_target(fe10_graphics_tests DEPENDS ${fe10_graphics_tests} fe10_editor_tests fe10_editor_formats_tests
+          fe10_editor_texture_tests fe10_editor_model_tests fe10_editor_picture_tests fe10_editor_music_tests fe10_editor_ui_tests)
       foreach(suite IN LISTS fe10_graphics_tests)
         string(REGEX REPLACE "_tests$" "" test_name "${suite}")
         add_test(NAME ${test_name} COMMAND ${suite})
@@ -467,7 +539,10 @@ if(FE10_HOST)
     endif()
     if(TARGET fe10_ui)
       list(APPEND FE10_GFX_OBJECTS $<TARGET_OBJECTS:fe10_ui>)
-      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:rmlui_core>)
+      # Include the editor bridge in host_link's scan too. Otherwise the
+      # generated stubs shadow its static library even on a successful link.
+      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:rmlui_core> $<TARGET_FILE:fe10_radiant> $<TARGET_FILE:fe10_campaign>)
+      set(FE10_EDITOR_DEPS fe10_radiant fe10_campaign)
       # On Windows scan the import library, not the DLL, for host symbols.
       if(WIN32)
         list(APPEND FE10_EXTERN_LIBS $<TARGET_LINKER_FILE:ZLIB::ZLIB>)
@@ -482,6 +557,14 @@ if(FE10_HOST)
       list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
     else()
       set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:Zydis> $<TARGET_FILE:Zycore>)
+    endif()
+  endif()
+  if(FE10_LUAU)
+    # host_link.py stubs every symbol it cannot find: it must see the VM and the compiler.
+    if(FE10_EXTERN_LIBS)
+      list(APPEND FE10_EXTERN_LIBS $<TARGET_FILE:Luau.VM> $<TARGET_FILE:Luau.Compiler>)
+    else()
+      set(FE10_EXTERN_LIBS --extern-libs $<TARGET_FILE:Luau.VM> $<TARGET_FILE:Luau.Compiler>)
     endif()
   endif()
 
@@ -539,7 +622,7 @@ if(FE10_HOST)
             --host $<TARGET_OBJECTS:fe10_host_rt> $<TARGET_OBJECTS:fe10_host_sdk> ${FE10_GFX_OBJECTS}
             ${FE10_EXTERN_LIBS}
     DEPENDS $<TARGET_OBJECTS:fe10_game_all> $<TARGET_OBJECTS:fe10_host_rt> $<TARGET_OBJECTS:fe10_host_sdk>
-            ${FE10_GFX_OBJECTS}
+            ${FE10_GFX_OBJECTS} ${FE10_EDITOR_DEPS}
             ${HGEN}/game_objects.txt ${FE10_DISC_DEPS}
             ${FE10_ROOT}/tools/port/rfee01.py
             ${FE10_ROOT}/config/RFEE01/config.yml ${FE10_ROOT}/config/RFEE01/splits.txt
@@ -593,7 +676,14 @@ if(FE10_HOST)
     target_link_libraries(fe10_host PRIVATE fe10_vpx opus)
     add_dependencies(fe10_host_prep fe10_vpx opus)
   endif()
+  if(FE10_LUAU)
+    target_link_libraries(fe10_host PRIVATE Luau.VM Luau.Compiler)
+    add_dependencies(fe10_host_prep Luau.VM Luau.Compiler)
+  endif()
   add_dependencies(fe10_host fe10_host_prep)
+  if(TARGET fe10_radiant)
+    target_link_libraries(fe10_host PRIVATE fe10_radiant)
+  endif()
   if(FE10_STACK_CHECK AND (WIN32 OR FE10_LINUX))
     target_sources(fe10_host PRIVATE rvl-extra/stackcheck.c)
   endif()

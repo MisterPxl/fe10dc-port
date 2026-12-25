@@ -1,0 +1,11 @@
+# The battle save of turn 2, resumed: ends that turn.
+wait 2600
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+settle 60
+phase 1
+nextturn 30000
+wait 120
+shot
+quit

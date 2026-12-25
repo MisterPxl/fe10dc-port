@@ -160,7 +160,7 @@ bool chooseMod(Launcher& home, const LauncherRuntime& runtime, bool folder) {
 // The launcher keeps its document, GPU and event loop. Each game owns a fresh Wii
 // scheduler and process-global game state. False when the app should quit.
 bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::string& executable, std::string& root,
-                 bool transition, bool withoutMods) {
+                 bool transition, Action action) {
     if (transition && home.beginTransition()) {
         const auto end = SDL_GetTicks() + 180;
         while (SDL_GetTicks() < end)
@@ -170,7 +170,7 @@ bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::stri
     SDL_HideWindow(runtime.window);
     std::vector<SDL_Event> controllerChanges;
     bool quitRequested = false;
-    const int result = disc::runSession(executable, root + "/files", [&] {
+    const auto poll = [&] {
         // Aurora blocks in SDL_WaitEvent when hidden. Poll without waiting so
         // the child can exit even when the launcher receives no window input.
         SDL_Event event;
@@ -181,7 +181,10 @@ bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::stri
             else if (event.type == SDL_EVENT_QUIT)
                 quitRequested = true; // Honoured once the game has closed and saved.
         }
-    }, withoutMods);
+    };
+    const bool campaign = action == Action::PlayCampaign;
+    const int result = campaign ? disc::runCampaign(executable, home.campaign(), root + "/files", poll)
+                                : disc::runSession(executable, root + "/files", poll, action == Action::PlayWithoutMods);
     if (result == 0 || quitRequested) return false;
     home.resetInput();
     fe10_settings_load();
@@ -190,7 +193,8 @@ bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::stri
     std::fprintf(stderr, "fe10: back at launcher (game exit %d)\n", result);
     home.loadArt();
     home.show(!root.empty(), error);
-    if (result != fe10_return_to_launcher) home.showSessionFailure();
+    if (campaign) home.showCampaigns(result);
+    else if (result != fe10_return_to_launcher) home.showSessionFailure();
     SDL_ShowWindow(runtime.window);
     SDL_RaiseWindow(runtime.window);
     // Replay device changes through Aurora after restoring the launcher.
@@ -232,9 +236,10 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
             if (!chooseMod(home, runtime, action == Action::ModFolder)) break;
         } else if (action == Action::Image || action == Action::Folder) {
             if (!choose(home, runtime, action == Action::Folder, exeDir, root)) break;
-        } else if ((action == Action::Play || action == Action::PlayWithoutMods) && !root.empty()) {
+        } else if ((action == Action::Play || action == Action::PlayWithoutMods || action == Action::PlayCampaign) &&
+                   !root.empty()) {
             if (executable.empty()) return root + "/files"; // standalone preview
-            if (!playSession(home, runtime, executable, root, !automatic, action == Action::PlayWithoutMods)) break;
+            if (!playSession(home, runtime, executable, root, !automatic, action)) break;
         }
     }
     while (home.pollJobs()) {

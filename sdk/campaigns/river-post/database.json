@@ -1,0 +1,18 @@
+{
+  "classes": [
+    {"id": "runner", "name": "Runner", "move": 5, "radiant": "myrmidon"},
+    {"id": "warden", "name": "Warden", "move": 4, "radiant": "bandit"}
+  ],
+  "characters": [
+    {"id": "nell", "name": "Nell", "class": "runner", "hp": 18},
+    {"id": "watch", "name": "Night Watch", "class": "warden", "hp": 8}
+  ],
+  "items": [
+    {"id": "lamp", "name": "Signal lamp", "uses": 3, "radiant": "herb"}
+  ],
+  "terrain": [
+    {"id": "bank", "name": "Riverbank"},
+    {"id": "ford", "name": "Shallow water"},
+    {"id": "path", "name": "Towpath"}
+  ]
+}

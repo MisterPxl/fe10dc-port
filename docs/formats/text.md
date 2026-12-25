@@ -8,6 +8,16 @@ Readers: `tools/formats/mess.py`, `tools/formats/font.py`.
 with **no pointer table**. Each label is a message ID and points at a
 NUL-terminated string in the data region.
 
+**Writer alignment (RFEE01 rev 0, macOS ARM64, 2026-12-16).** Align the start
+of each text in the data region to four bytes, including newly appended messages.
+A local rebuild of `e_common.m` and `e_c0101.m` with tightly packed text produced
+truncated names in the HUD and a null page fault in `fn_801513E4` during
+`TalkEvent`. With padding after each NUL, the same placements and script showed
+the correct names, objective and native dialogue. The [editor writer](../../port/editor/compile.cpp)
+retains the original table and appends aligned replacements. See the [synthetic
+table test](../../port/editor/tests.cpp) and [live test](../../port/editor/engine_tests.cpp).
+This observation covers those two English tables on that host.
+
 * Language by prefix: none = Japanese, `e_` = English (US). The US disc only
   has these two sets (plus language variants of a few other files).
 * File naming: `c0314.m` / `n0314.m` = chapter texts (Part 3, chapter 14;
@@ -122,6 +132,14 @@ the effect is only a flag write, the meaning is a guess and marked so.
 | `rc` | `rc|name|a|b|c|d|e|` rectangle/illustration placement (fn_80094648) |
 | `FX` | `FX|name|n|` start a screen effect |
 
+**A conversation on the map**, as 493 of the 519 disc messages named `_BT`, `_TK`, `_VT` or `_EV` have it and as `port/editor/build.cpp` writes it (played with new faces, 2026-12-22, macOS ARM64, Rev 0):
+
+- It starts with `[FL:A,B]` and `[R上下会話]`. In `[Speaker:XY]`, X is the place of the face in that list and Y the window: 0 is at the top left, 1 at the bottom right. 4 and 5 exist too and were not tried.
+- `[Say:YD]` opens the balloon of a face that has just come. The next lines of the same face only need `[Speaker:XY]`.
+- `[A]` and a line break end a balloon, `[A][NewPage]` goes on in it. A balloon holds three rows of about 36 characters.
+- Before another face takes a window, `[CloseSpeaker]` sends the old one away, after `[Select:XY]` when it is not the one that spoke last.
+- The name on the balloon is the message of the face's record (`facedata.bin` +0x08), not that of the unit.
+
 ### Inline `#` codes (UI text renderer, `800C8000.c`)
 
 Parsed by the string renderer near 0x800CB928; numbers are fixed-width
@@ -137,6 +155,33 @@ decimal digits (fn_800CA1B4).
 | `#Pnnn` | inline icon (3 digits), e.g. `#P011` axe icon |
 | `#Snn` `#Xnn` `#Ynn` / `#s` `#x` | scale both / x / y, and reset |
 | `#E` `#e`, `#O` `#o`, `#K` `#k`, `#Inn` `#i`, `#D` | style toggles (unverified) |
+
+## Writing messages
+
+`mess.py build IN.m EDITS.json|EDITS.tsv -o OUT.m [--escaped] [--compact]`.
+EDITS is `{id: text}` (the shape of `mess.py --json`; `null` deletes a message) or lines
+`id<TAB>text` (`\n`, `\t`, `\\` escapes). Unlisted messages are kept; ids not in the file
+are added. Text uses the tags `mess.py` prints (`[Speaker:01]`, `[Say:1D]`, `[A]`,
+`[NewPage]`, `[FL:A,B]`, `[F:*]`, `[W4]`, `[R...]`, a bare two-character tag is a 0x02
+command, ...). Characters must exist in Shift-JIS.
+
+Literal `[` is ambiguous in the plain dump (`@[A]OK` is text on the disc but `[A]` is also
+the wait-for-button command). `mess.py FILE --json OUT --escape` writes `[[` for a literal
+`[` and `build --escaped` reads that form: **exact inverse**. Without `--escaped` a bracket
+pair is read as a tag only if it is one of the known forms (names above, `NAME:a,b` for
+`FL`, `rc`, `FX`, a field starting with `R B V F s W N b`), everything else stays text; a
+literal `[A]`, `[Select..]` etc. must then be written `[[A]`.
+Layout written: labels sorted by name (as on the disc); unchanged messages keep their
+offsets, edited and new ones are appended (`--compact` repacks all, sharing equal strings). Every
+text written starts on a 4-byte boundary, as all 4,202 of the disc's `e_common.m` do (added 2026-12-19,
+after the in-game run below; "Writer alignment" above says why).
+
+Verified (2026-12-19, RFEE01 Rev 1): all 214 `Mess/*.m` rebuilt with no edits are
+**byte-identical**; for all 25910 messages `encode(render(raw, escape))` equals the raw bytes
+(0 failures). The unescaped plain form round-trips all but 281 messages (literal `[A]`-like
+text). Edit tests (change, add, delete, compact) pass. In the game (2026-12-19, port on Windows
+x64, Rev 1, `tools/port/script_checks/formats/check.sh`): the game read the new text. The
+`0x02` argument `WO` (5 uses) is written `[WO]`; `[W<digit>]` is the wait command `w<digit>`.
 
 ## Fonts (`Fonts/*.cms`)
 

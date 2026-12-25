@@ -1,0 +1,917 @@
+"""Black-box checks against copies of the SDK project. Standard library only."""
+import json
+import re
+from copy import deepcopy
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+CHECK, EXAMPLE, EXAMPLE2 = map(Path, sys.argv[1:4])
+MANIFEST = "campaign.json"
+DB = "database.json"
+MAP = "chapters/crossing.json"
+
+
+class Project(unittest.TestCase):
+    example = EXAMPLE
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "Une île"
+        shutil.copytree(self.example, self.root)
+
+    def read(self, name):
+        return json.loads((self.root / name).read_text(encoding="utf-8"))
+
+    def write(self, name, obj):
+        (self.root / name).write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+
+    def check(self, message=None, *, target=False):
+        args = [CHECK, *(["--fe10-limits"] if target else []), self.root]
+        result = subprocess.run(args, capture_output=True, timeout=10)
+        output = result.stdout.decode("utf-8")
+        error = result.stderr.decode("utf-8")
+        self.assertEqual(result.returncode, int(message is not None), (output, error))
+        if message is None:
+            self.assertIn("Valid campaign source", output)
+            self.assertEqual(error, "")
+        else:
+            self.assertIn(message, error)
+        return output
+
+    def invalid(self, name, cases):
+        original = self.read(name)
+        for path, replacement, expected in cases:
+            with self.subTest(path=path, value=replacement):
+                obj = deepcopy(original)
+                node = obj
+                *parents, field = path.split("/")
+                for key in parents:
+                    node = node[int(key)] if isinstance(node, list) else node[key]
+                node[int(field) if isinstance(node, list) else field] = replacement
+                self.write(name, obj)
+                self.check(expected)
+        self.write(name, original)
+
+
+class ProjectTests(Project):
+    def test_usage(self):
+        for args in ([], ["--unknown"], ["--fe10-limits"], ["--unknown", self.root]):
+            result = subprocess.run([CHECK, *args], capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b"Usage", result.stderr)
+
+    def test_minimal_manifest(self):
+        m = self.read(MANIFEST)
+        del m["rules"], m["overlays"]
+        m["chapters"] = ["beacon"]
+        self.write(MANIFEST, m)
+        shutil.rmtree(self.root / "res")
+        shutil.rmtree(self.root / "files")
+        (self.root / MAP).write_bytes(b"not declared")
+        self.assertIn("overlays 0", self.check())
+
+    def test_no_script_execution_or_project_writes(self):
+        (self.root / "res/main.luau").write_text('error("do not run")', encoding="utf-8")
+
+        def contents():
+            return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+        before = contents()
+        self.check(target=True)
+        self.assertEqual(contents(), before)
+
+    def test_manifest(self):
+        self.invalid(MANIFEST, [
+            ("format", 3, "unsupported campaign format"),
+            ("format", 0, "unsupported campaign format"),
+            ("army", ["nell"], "unknown field army"),
+            ("format", "1", "expected an integer"),
+            ("revision", 0, "#/revision"),
+            ("revision", 1.5, "integer literal"),
+            ("revision", True, "#/revision"),
+            ("name", "  ", "#/name"),
+            ("name", "Text\0rest", "#/name"),
+            ("id", "MixedCase", "#/id"),
+            ("chapters", [], "at least one chapter"),
+            ("chapters", "crossing", "expected an array"),
+            ("chapters", ["crossing", "crossing"], "duplicate ID"),
+            ("chapters", ["../outside"], "portable lowercase ID"),
+            ("chapters", ["nul"], "portable lowercase ID"),
+            ("chapters", ["not_here"], "chapters/not_here.json"),
+            ("rules/runtime", "fe10.luau@2", "#/rules/runtime"),
+            ("rules/modules", [], "expected main.luau"),
+            ("rules/modules", ["main.lua"], "expected a .luau module"),
+            ("rules/modules", ["main.luau", "test.luau"], "res/test.luau"),
+            ("rules/modules", ["main.luau", "main.luau"], "duplicate path"),
+            ("overlays", ["river/sign.txt", "RIVER/SIGN.txt"], "duplicate path"),
+            ("overlays", ["River/sign.txt"], "mis-cased"),
+        ])
+
+    def test_paths(self):
+        bad = ["../x", "/tmp/file", "a//b", "a/./b", "a/", "a\\b", "C:/x", "nul.txt",
+               "CON", "lpt0.txt", ".hidden", "a.", "a\x00b", "a" * 65, "a:b"]
+        self.invalid(MANIFEST, [("overlays", [p], "#/overlays/0: expected") for p in bad])
+
+    def test_module_size(self):
+        with (self.root / "res/main.luau").open("wb") as stream:
+            stream.truncate(4 * 1024 * 1024 + 1)
+        self.check("4 MiB")
+
+    def test_links(self):
+        for name in ("database.json", "chapters", "res/main.luau", "files/river"):
+            with self.subTest(name=name):
+                path = self.root / name
+                target = self.root.parent / path.name
+                path.rename(target)
+                try:
+                    path.symlink_to(target, target_is_directory=target.is_dir())
+                except OSError as err:
+                    if sys.platform == "win32" and err.winerror == 1314:
+                        self.skipTest("No privilege to create symlinks")
+                    raise
+                self.check("link")
+                path.unlink()
+                target.rename(path)
+
+    def test_json(self):
+        source = (self.root / MANIFEST).read_bytes()
+        for data, error in [
+            (source + b"[]", "trailing"),
+            (source.replace(b'"format": 1', b'"format": 1.0000000000000000001'), "integer literal"),
+            (source.replace(b'"format": 1', b'"format": 1e0'), "integer literal"),
+            (source.replace(b'"format"', b'"format": 99, "format"'), "duplicate field format"),
+            (source.replace(b'"modules"', b'"modules": [], "modules"'), "duplicate field modules"),
+            (source.replace(b'"name"', b'"title"'), "unknown field title"),
+            (source.replace(b'River', b'\xff'), "UTF-8"),
+            (b'{}', "missing field format"),
+            (b'[]', "expected an object"),
+            (b' ' * (2 * 1024 * 1024 + 1), "size limit"),
+        ]:
+            with self.subTest(error=error):
+                (self.root / MANIFEST).write_bytes(data)
+                self.check(error)
+
+    def test_database(self):
+        self.invalid(DB, [
+            ("classes/1/id", "runner", "duplicate ID runner"),
+            ("classes/0/move", -1, "#/classes/0/move"),
+            ("classes/1/radiant", "../bad", "#/classes/1/radiant"),
+            ("characters/0/hp", 0, "#/characters/0/hp"),
+            ("characters/1/class", "unknown", "unknown class"),
+            ("items/0/uses", 2147483648, "#/items/0/uses"),
+            ("items/0/radiant", 31, "#/items/0/radiant"),
+            ("terrain/0/name", None, "#/terrain/0/name"),
+            ("terrain/1/radiant", "../bad", "#/terrain/1/radiant"),
+            ("terrain/1/radiant", 31, "#/terrain/1/radiant"),
+            ("terrain/1/cost", 2, "unknown field cost"),
+            ("classes/0/base", "PID_EDDIE", "such as JID_NAME"),
+            ("characters/0/base", "nell", "such as PID_NAME"),
+            ("items/0/base", "IID_IRON SWORD", "such as IID_NAME"),
+            ("terrain", [], "unknown terrain"),
+        ])
+
+    def test_disc_record(self):
+        """Format 1 may name a record of the player's disc, to use it as it is."""
+        db = self.read(DB)
+        db["classes"][0]["base"] = "JID_BEASTTRIBE_C/F"
+        db["characters"][0]["base"] = "PID_IKE"
+        db["items"][0]["base"] = "IID_IRONSWORD"
+        self.write(DB, db)
+        self.check()
+
+    def test_terrain_preset(self):
+        db = self.read(DB)
+        db["terrain"][1]["radiant"] = "water"
+        self.write(DB, db)
+        self.check()
+        del db["terrain"][1]["radiant"]
+        self.write(DB, db)
+        self.check()
+
+    def test_chapter(self):
+        self.invalid(MAP, [
+            ("radiant", None, "#/radiant"),
+            ("radiant", {"map": "bmap0101", "x": 1}, "missing field y"),
+            ("radiant/map", "../scene", "#/radiant/map"),
+            ("radiant/x", -1, "#/radiant/x"),
+            ("radiant/y", 1.5, "expected an integer literal"),
+            ("map", [], "at least one row"),
+            ("map", [[]], "rectangular"),
+            ("map/1", ["bank"], "rectangular"),
+            ("map/1/1", "road", "#/map/1/1: unknown terrain road"),
+            ("units", [], "at least one player"),
+            ("units/0/character", "who", "unknown character"),
+            ("units/0/items/0", "stone", "unknown item"),
+            ("units/0/x", -1, "#/units/0/x"),
+            ("units/1/y", 3, "outside map height"),
+            ("units/1/id", "courier", "duplicate ID courier"),
+            ("units/1/side", "blue", "#/units/1/side"),
+            ("units/1", dict(self.read(MAP)["units"][0], id="second"), "tile already occupied"),
+            ("victory/x", 5, "outside map width"),
+            ("victory/unit", "sentry", "unknown player unit"),
+            ("victory", {"kind": "rout", "unit": "courier"}, "unknown field unit"),
+            ("victory", {"kind": "wait"}, "#/victory/kind"),
+            ("victory/kind", "seize", "#/victory/kind"),
+            ("victory/set", [], "unknown field set"),
+            ("units/0/deploy", "join", "unknown field deploy"),
+            ("units/1/ai", "wait", "unknown field ai"),
+            ("units/1/turn", 2, "unknown field turn"),
+            ("places", [], "unknown field places"),
+            ("moments", [], "unknown field moments"),
+            ("events/0/side", "left", "unknown field side"),
+            ("events/0/if", "late", "unknown field if"),
+            ("defeat/unit", "nell", "unknown player unit"),
+            ("events/0/on", "turn", "#/events/0/on"),
+            ("events/0/speaker", "courier", "unknown character"),
+            ("events/0/text", "", "#/events/0/text"),
+        ])
+        chapter = self.read(MAP)
+        chapter["units"][1]["side"] = "ally"
+        chapter["victory"] = {"kind": "rout"}
+        self.write(MAP, chapter)
+        self.check("rout requires an enemy")
+
+    def test_props(self):
+        chapter = self.read(MAP)
+        props = [{"model": "house", "x": 0, "y": 0}, {"model": "fence", "x": 1, "y": 2, "turn": 3}]
+        for good in ([], props):
+            self.write(MAP, dict(chapter, props=good))
+            self.check()
+        self.write(MAP, dict(chapter, props=props))
+        self.invalid(MAP, [
+            ("props/0/model", "House 1", "#/props/0/model"),
+            ("props/0/x", len(chapter["map"][0]), "#/props/0/x: outside map width"),
+            ("props/1/y", len(chapter["map"]), "#/props/1/y: outside map height"),
+            ("props/1/turn", 4, "#/props/1/turn: expected an integer in 0..3"),
+            ("props/1", {"model": "fence", "x": 1}, "#/props/1"),
+            ("props/0/model", "bmap0104/tree_day01", None),
+            ("props/0/model", "bmap0407a/x", None),
+            ("props/0/model", "bmap0104/" + "a" * 40, None),
+            ("props/0/model", "bmap104/x", "#/props/0/model"),
+            ("props/0/model", "bmap0104/", "#/props/0/model"),
+            ("props/0/model", "bmap0104/../x", "#/props/0/model"),
+            ("props/0/model", "bmap0104/A", "#/props/0/model"),
+            ("props/0/model", "zmap/x", "#/props/0/model"),
+            ("props/0/model", "bmap0104/" + "a" * 41, "#/props/0/model"),
+            ("props/0/closed", True, None),
+            ("props/0/closed", False, None),
+            ("props/0/closed", 1, "#/props/0/closed: expected true or false"),
+            ("props/0/closed", "yes", "#/props/0/closed: expected true or false"),
+        ])
+
+    def test_heights(self):
+        chapter = self.read(MAP)
+        w, h = len(chapter["map"][0]), len(chapter["map"])
+        level = [[0] * (w + 1) for _ in range(h + 1)]
+        rows = f"#/heights: expected {h + 1} rows"
+        self.write(MAP, dict(chapter, heights=[[10 * (x + y) % 101 for x in range(w + 1)] for y in range(h + 1)]))
+        self.check()
+        self.invalid(MAP, [
+            ("heights", [], rows),
+            ("heights", level[1:], rows),
+            ("heights", level + [level[0]], rows),
+            ("heights/1", level[1][1:], "#/heights/1: expected"),
+            ("heights/2", level[2] + [0], "#/heights/2: expected"),
+            ("heights/1/2", 100, None),
+            ("heights/1/2", 101, "#/heights/1/2: expected an integer in 0..100"),
+            ("heights/1/2", -1, "#/heights/1/2: expected an integer"),
+            ("heights/1/2", 1.5, "expected an integer literal"),
+            ("heights/1/2", "5", "#/heights/1/2: expected an integer"),
+        ])
+
+    def test_target_limits(self):
+        m, db, ch = map(self.read, [MANIFEST, DB, MAP])
+        for extra in (0, 1):
+            db["classes"][0]["move"] = 255 + extra
+            db["items"][0]["uses"] = 255 + extra
+            db["characters"][0]["hp"] = 127 + extra
+            db["terrain"] = db["terrain"][:3] + [
+                {"id": f"t{i}", "name": "Tile"} for i in range(253 + extra)]
+            self.write(DB, db)
+            ch["map"] = [["bank"] * (64 + extra) for _ in range(64)]
+            ch["units"] = ch["units"][:2] + [
+                dict(ch["units"][1], id=f"u{i}", x=i % 64, y=i // 64 + 2)
+                for i in range(252 + extra)]
+            ch["units"][0]["items"] = ["lamp"] * (7 + extra)
+            self.write(MAP, ch)
+            m["chapters"] = ["crossing"] + [f"c{i}" for i in range(59 + extra)]
+            for name in m["chapters"][1:]:
+                shutil.copyfile(self.root / "chapters/beacon.json", self.root / f"chapters/{name}.json")
+            self.write(MANIFEST, m)
+            self.check()
+            if extra:
+                for problem in ("60 chapter", "byte terrain", "64 x 64", "254 live", "7 inventory",
+                                "JobData byte", "ItemData byte", "live HP"):
+                    self.check(problem, target=True)
+            else:
+                self.check(target=True)
+
+
+class Format2Tests(Project):
+    """Only what differs from format 1. The same reader handles the rest."""
+    example = EXAMPLE2
+    LAST = "chapters/beacon.json"
+
+    def test_manifest(self):
+        self.check(target=True)
+        self.invalid(MANIFEST, [
+            ("army", [], "at least one character"),
+            ("army", ["nell", "nell"], "duplicate ID nell"),
+            ("army", ["nell", "ivo", "who"], "#/army/2: unknown character who"),
+            ("army", ["nell"], "unknown army character ivo"),
+            ("flags", ["late", "late"], "duplicate ID late"),
+            ("flags", [], "unknown flag beacon_warned"),
+            ("flags", ["Late"], "portable lowercase ID"),
+        ])
+        m = self.read(MANIFEST)
+        del m["army"]
+        self.write(MANIFEST, m)
+        self.check("missing field army")
+
+    def test_base(self):
+        self.invalid(DB, [
+            ("classes/0/base", "PID_EDDIE", "such as JID_NAME"),
+            ("characters/0/base", "PID_", "such as PID_NAME"),
+            ("characters/0/base", "nell", "such as PID_NAME"),
+            ("items/0/base", "IID_IRON SWORD", "such as IID_NAME"),
+            ("items/0/base", "IID_" + "A" * 61, "such as IID_NAME"),
+            ("classes/0/radiant", "myrmidon", "unknown field radiant"),
+        ])
+        db = self.read(DB)
+        for table in ("classes", "characters", "items"):
+            del db[table][0]["base"]
+        self.write(DB, db)
+        self.check()  # a draft; the target needs all of them
+        for table in ("classes", "characters", "items"):
+            self.check(f"#/{table}/0: needs a base record", target=True)
+        for size, problem in ((15, None), (16, "#/characters/3: ID exceeds 15 characters")):
+            shutil.copyfile(self.example / DB, self.root / DB)
+            db = self.read(DB)
+            db["characters"].append(dict(db["characters"][2], id="w" * size))
+            self.write(DB, db)
+            self.check(problem, target=True)
+
+    NEW_FIELDS = {
+        "classes": {"caps": {"hp": 60, "res": 20}, "ranks": {"sword": "SS", "staff": "E"}, "skills": [],
+                    "looks": {"staff": "JID_PRIEST"}},
+        "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
+                       "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
+        "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
+        "terrain": {"avoid": 20, "def": 1, "res": 0, "heal": 100, "costs": {"foot": 4, "rider": 0}},
+    }
+
+    def with_new_fields(self):
+        db = self.read(DB)
+        for table, fields in self.NEW_FIELDS.items():
+            db[table][0].update(deepcopy(fields))
+        return db
+
+    def test_values(self):
+        self.write(DB, self.with_new_fields())
+        self.check(target=True)
+        self.invalid(DB, [
+            ("classes/0/caps", {"con": 1}, "unknown field con"),
+            ("classes/0/caps", [], "#/classes/0/caps: expected an object"),
+            ("classes/0/ranks", {"spear": "E"}, "unknown field spear"),
+            ("classes/0/ranks", {}, "#/classes/0/ranks: expected at least one weapon type"),
+            ("classes/0/ranks/sword", "F", "expected one of E D C B A S SS"),
+            ("classes/0/looks", {}, "#/classes/0/looks: expected at least one weapon type"),
+            ("classes/0/looks", {"spear": "JID_PRIEST"}, "unknown field spear"),
+            ("classes/0/looks/staff", "PID_PRIEST", "such as JID_NAME"),
+            ("classes/0/looks", {"lance": "JID_SOLDIER"}, "#/classes/0/looks/lance: needs a highest rank in ranks"),
+            ("characters/0/looks", {"sword": "JID_BLADE"}, "unknown field looks"),
+            ("classes/0/level", 2, "unknown field level"),
+            ("characters/0/stats", {"luck": 1}, "unknown field luck"),
+            ("characters/0/stats", {"hp": 20}, "unknown field hp"),
+            ("characters/0/stats/str", -1, "#/characters/0/stats/str: expected an integer"),
+            ("characters/0/stats/str", 1.5, "integer literal"),
+            ("characters/0/growths", {"con": 1}, "unknown field con"),
+            ("characters/0/growths/hp", "80", "#/characters/0/growths/hp: expected an integer"),
+            ("characters/0/ranks/sword", "s", "expected one of"),
+            ("characters/0/level", 0, "#/characters/0/level: expected an integer in 1.."),
+            ("characters/0/level", 2.5, "integer literal"),
+            ("characters/0/caps", {}, "unknown field caps"),
+            ("characters/0/skills", "SID_WRATH", "expected an array"),
+            ("characters/0/skills", ["SID_WRATH"] * 2, "duplicate skill"),
+            ("characters/0/skills", ["wrath"], "such as SID_NAME"),
+            ("characters/0/skills", ["SID_"], "such as SID_NAME"),
+            ("items/0/might", -1, "#/items/0/might: expected an integer"),
+            ("items/0/weight", 0.5, "integer literal"),
+            ("items/0/rank", "Z", "expected one of"),
+            ("items/0/range", 2, "unknown field range"),
+            ("items/0/skills", [], "unknown field skills"),
+        ])
+
+    def test_portrait(self):
+        art = self.root / "art"
+        (art / "army").mkdir(parents=True)
+        (art / "army/nell.png").write_bytes(b"not read here")
+        db = self.read(DB)
+        for person in db["characters"][:2]:  # two may share one
+            person["portrait"] = "army/nell.png"
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [("characters/0/portrait", path, "#/characters/0/portrait: " + problem) for path, problem in (
+            ("", "expected non-blank"), (3, "expected"), ("nell.jpg", "expected a portable"), (".png", "expected a portable"),
+            ("../nell.png", "expected a portable"), ("/nell.png", "expected a portable"), ("army\\nell.png", "expected a portable"),
+            ("nell.png", "missing, mis-cased or linked file art/nell.png"), ("Army/nell.png", "missing, mis-cased"))])
+        with (art / "army/nell.png").open("wb") as stream:
+            stream.truncate((4 << 20) + 1)
+        self.check("#/characters/0/portrait: unreadable or larger than 4 MiB: art/army/nell.png")
+
+    def test_icon(self):
+        art = self.root / "art"
+        (art / "items").mkdir(parents=True)
+        (art / "items/knife.png").write_bytes(b"not read here")
+        db = self.read(DB)
+        for item in db["items"][:2]:  # two may share one
+            item["icon"] = "items/knife.png"
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [("items/0/icon", path, "#/items/0/icon: " + problem) for path, problem in (
+            ("", "expected non-blank"), (3, "expected"), ("knife.jpg", "expected a portable"), ("../knife.png", "expected a portable"),
+            ("knife.png", "missing, mis-cased or linked file art/knife.png"))])
+
+    def test_music(self):
+        art = self.root / "art"
+        (art / "songs").mkdir(parents=True)
+        (art / "songs/ford.wav").write_bytes(b"not read here")
+        chapter = self.read(MAP)
+        for music in ("BGM_MAP04", "songs/ford.wav"):
+            chapter["music"] = music
+            self.write(MAP, chapter)
+            self.check(target=True)
+        self.invalid(MAP, [("music", value, "#/music: " + problem) for value, problem in (
+            ("", "expected non-blank"), (3, "expected"), ("BGM_", "expected a disc record"), ("bgm_map04", "expected a disc record"),
+            ("songs/ford.mp3", "expected a disc record"), ("../ford.wav", "expected a portable"),
+            ("ford.wav", "missing, mis-cased or linked file art/ford.wav"))])
+        with (art / "songs/ford.wav").open("wb") as f:
+            f.truncate((64 << 20) + 1)
+        self.check(MAP + "#/music: unreadable or larger than 64 MiB: art/songs/ford.wav")
+
+    def test_terrain_bonuses(self):
+        db = self.read(DB)
+        preset = next(i for i, t in enumerate(db["terrain"]) if "radiant" in t)
+        at = f"terrain/{preset}"
+        db["terrain"][preset].update(avoid=20, heal=0, res=100)
+        db["terrain"][preset]["def"] = 1
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [(f"{at}/{field}", value, f"#/{at}/{field}: {problem}") for field, value, problem in (
+            ("avoid", -1, "expected an integer"), ("def", "1", "expected an integer"), ("heal", None, "expected an integer"))] +
+            [(f"{at}/hit", 5, "unknown field hit"), (f"{at}/costs", {}, f"#/{at}/costs: expected at least one cost"),
+             (f"{at}/costs", {"boat": 1}, "unknown field boat"), (f"{at}/costs", {"foot": -1}, f"#/{at}/costs/foot: expected an integer"),
+             (f"{at}/costs", 3, f"#/{at}/costs: expected an object")])
+        self.write(DB, dict(db, terrain=[dict(t, costs={"foot": 21}) if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"database.json#/{at}/costs/foot: exceeds 20", target=True)
+        self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "costs": {"foot": 1}} if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"#/{at}/costs: needs a radiant terrain to change")
+        db["terrain"][preset]["heal"] = 101
+        self.write(DB, db)
+        self.check()  # only the target has limits
+        self.check(f"database.json#/{at}/heal: exceeds 100", target=True)
+        db["terrain"][preset]["heal"] = 10
+        bare = deepcopy(db)
+        del bare["terrain"][preset]["radiant"]
+        self.write(DB, bare)
+        self.check(f"#/{at}/avoid: needs a radiant terrain to change")
+        for n in range(20):
+            db["terrain"].append(dict(db["terrain"][preset], id=f"own-{n}"))
+        self.write(DB, db)
+        self.check("database.json#/terrain: exceeds 20 terrains with bonuses or costs of their own", target=True)
+
+    def test_value_limits(self):
+        original = self.with_new_fields()
+        skills = [f"SID_{i}" for i in range(7)]
+        for path, at, over, problem in (
+                ("characters/0/stats/str", 127, 128, "exceeds 127"),
+                ("classes/0/caps/hp", 127, 128, "exceeds 127"),
+                ("characters/0/growths/hp", 255, 256, "exceeds 255"),
+                ("items/0/might", 255, 256, "exceeds 255"),
+                ("items/0/weight", 255, 256, "exceeds 255"),
+                ("characters/0/level", 20, 21, "exceeds 20"),
+                ("characters/0/skills", skills[:6], skills, "exceeds the 6 skills"),
+                ("classes/0/skills", skills[:6], skills, "exceeds the 6 skills")):
+            for value, expected in ((at, None), (over, f"database.json#/{path}: {problem}")):
+                with self.subTest(path=path, value=value):
+                    db = deepcopy(original)
+                    table, index, *keys, field = path.split("/")
+                    node = db[table][int(index)]
+                    for key in keys:
+                        node = node[key]
+                    node[field] = value
+                    self.write(DB, db)
+                    self.check()  # only the target has limits
+                    self.check(expected, target=True)
+
+    def test_values_need_format_2(self):
+        shutil.rmtree(self.root)
+        shutil.copytree(EXAMPLE, self.root)
+        self.invalid(DB, [(f"{table}/0/{field}", value, f"unknown field {field}")
+                          for table, fields in self.NEW_FIELDS.items() for field, value in fields.items()])
+
+    def test_deployment(self):
+        self.invalid(MAP, [
+            ("units/0/deploy", "forced", "unknown field items"),
+            ("units/0/deploy", "free", "unknown field"),
+            ("units/0/deploy", "later", "#/units/0/deploy"),
+            ("units/0/side", "enemy", "unknown field deploy"),
+            ("units/2/side", "player", "missing field deploy"),
+            ("units/0/ai", "wait", "#/units/0/ai: a player unit has none"),
+            ("units/2/ai", "flee", "expected one of advance near wait hold idle walk"),
+            ("units/2/ai", "walk", "#/units/2: missing field to"),
+            ("units/2/to", {"x": 0, "y": 0}, "#/units/2/to: only the ai walk goes to a tile"),
+            ("units/0/to", {"x": 0, "y": 0}, "unknown field to"),
+            ("units/2/ai", 1, "#/units/2/ai"),
+            ("units/0/turn", 2, "#/defeat/unit: courier arrives later"),
+            ("units/1/turn", 1, "#/units/1/turn: expected an integer in 2..99"),
+            ("units/2/turn", 1, "#/units/2/turn: expected an integer in 2..99"),
+            ("units/2/turn", 100, "#/units/2/turn: expected an integer in 2..99"),
+            ("units/2/turn", "3", "#/units/2/turn"),
+            ("units/2/deploy", "join", "unknown field deploy"),
+            ("units/0/character", "watch", "unknown army character watch"),
+            ("units/2/character", "ivo", "can only be a player unit"),
+            ("units/1/character", "nell", "placed twice"),
+            ("units/0", "courier", "#/units/0: expected an object"),
+            ("units/0", {"id": "a", "side": "player", "deploy": "forced", "character": "nell", "x": 0, "y": 1},
+             "nell has not joined"),
+        ])
+        for name, unit in ((MAP, 1), (self.LAST, 1)):  # who joins, and a free place
+            ch = self.read(name)
+            ch["units"][unit]["turn"] = 2
+            self.write(name, ch)
+            self.check(target=True)
+            del ch["units"][unit]["turn"]
+            self.write(name, ch)
+        self.invalid(self.LAST, [
+            ("units/0", dict(self.read(self.LAST)["units"][0], deploy="join", items=[]), "nell joined in an earlier"),
+            ("units/1/character", "ivo", "unknown field character"),
+            ("units/1/items", [], "unknown field items"),
+        ])
+        ch = self.read(MAP)
+        ch["units"][0] = {"id": "courier", "side": "player", "deploy": "free", "x": 0, "y": 1}
+        ch["units"][1]["deploy"] = "free"
+        for field in ("items", "character"):
+            del ch["units"][1][field]
+        self.write(MAP, ch)
+        self.check("at least one player unit that joins or is forced")
+
+    def test_objectives(self):
+        self.invalid(MAP, [
+            ("victory/kind", "reach", "expected one of rout boss survive seize arrive escape"),
+            ("victory/unit", "sentry", "unknown player unit"),
+            ("victory/x", 5, "outside map width"),
+            ("victory/set", ["other"], "unknown flag other"),
+            ("victory/set", ["beacon_warned"] * 2, "duplicate flag"),
+            ("victory", {"kind": "rout", "x": 1}, "unknown field x"),
+            ("events/0/if", "other", "unknown flag other"),
+        ])
+        self.invalid(self.LAST, [("victory/unit", "second", "unknown player unit second")])  # nobody yet
+        ch = self.read(MAP)
+        ch["victory"] = {"kind": "rout", "set": ["beacon_warned"]}
+        self.write(MAP, ch)
+        self.check(target=True)
+        ch["units"][2]["turn"] = 3  # the only enemy: the chapter would be won before it comes
+        self.write(MAP, ch)
+        self.check("#/victory: rout requires an enemy who is there from the start")
+
+    def test_other_objectives(self):
+        original = self.read(MAP)
+        self.assertEqual([u["id"] for u in original["units"]], ["courier", "guide", "sentry"])
+        lost = {"kind": "unit_lost", "unit": "courier"}
+        leave = {"kind": "escape", "unit": "courier", "x": 4, "y": 1}
+        both = dict(lost, others=["guide"])
+
+        def case(victory, defeat, problem=None, turns={}, twice=False):
+            with self.subTest(victory=victory, defeat=defeat, turns=turns):
+                ch = json.loads(json.dumps(original))
+                ch.update(victory=victory, defeat=defeat)
+                for unit, turn in turns.items():
+                    ch["units"][unit]["turn"] = turn
+                if twice:
+                    ch["units"].append(dict(ch["units"][2], id="again", x=0, y=0))
+                self.write(MAP, ch)
+                self.check(*([problem] if problem else []), **({} if problem else {"target": True}))
+
+        boss = {"kind": "boss", "unit": "sentry"}
+        case(boss, lost)
+        case(boss, lost, turns={2: 4})  # a boss may come later
+        case(boss, lost, "#/victory/unit: watch is placed twice", twice=True)
+        case(dict(boss, unit="guide"), lost, "#/victory/unit: unknown enemy unit guide")
+        case(dict(boss, x=1), lost, "unknown field x")
+        case({"kind": "survive", "turns": 98, "set": ["beacon_warned"]}, both)
+        for turns in (0, 99):
+            case({"kind": "survive", "turns": turns}, lost, "#/victory/turns: expected an integer in 1..")
+        case({"kind": "survive"}, lost, "missing field turns")
+        case(leave, lost)
+        case(dict(leave, unit="guide"), lost, "#/victory/unit: an escape needs a unit of the defeat")
+        case(dict(leave, unit="guide"), both)
+        case(dict(leave, unit="guide"), both, "#/victory/unit: an escape needs a unit of the defeat", turns={1: 2})
+        case(leave, dict(lost, turns=98))
+        for turns in (0, 99):
+            case(leave, dict(lost, turns=turns), "#/defeat/turns: expected an integer in 1..")
+        case(boss, dict(both, turns=3), "#/defeat/turns: sentry arrives after the turn limit", turns={2: 4})
+        case(boss, dict(both, turns=4), turns={1: 3, 2: 4})  # a unit of the defeat may come later, not the first one
+        case({"kind": "survive", "turns": 5}, dict(lost, turns=5), "#/defeat/turns: the turn limit must be longer than the 5")
+        case({"kind": "survive", "turns": 5}, dict(lost, turns=6))
+        case(boss, dict(lost, others=["courier"]), "#/defeat/others/0: duplicate unit")
+        case(boss, dict(lost, others=["guide", "guide"]), "#/defeat/others/1: duplicate unit")
+        case(boss, dict(lost, others=["sentry"]), "#/defeat/others/0: unknown player unit sentry")
+        # Whoever a defeat names is alive in the next chapter, and may be its goal.
+        last = self.read(self.LAST)
+        ivo = {"id": "second", "character": "ivo", "side": "player", "deploy": "forced", "x": last["units"][1]["x"], "y": last["units"][1]["y"]}
+        last["units"][1] = ivo
+        last["defeat"]["others"] = ["second"]
+        self.write(self.LAST, last)
+        case(boss, lost, "#/defeat/others/0: ivo may have died before")
+        case(boss, both)
+        # Whoever has left would take the free place of a later turn.
+        last["units"][1] = {"id": "second", "side": "player", "deploy": "free", "x": ivo["x"], "y": ivo["y"]}
+        last["victory"]["kind"] = "escape"
+        last["defeat"] = {"kind": "unit_lost", "unit": last["victory"]["unit"]}
+        self.write(self.LAST, last)
+        self.check(target=True)
+        last["units"][1]["turn"] = 2
+        self.write(self.LAST, last)
+        self.check("#/victory: a chapter with an escape has no free place with a turn")
+
+    def test_places(self):
+        visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
+        chest = {"kind": "chest", "x": 0, "y": 0, "item": "lamp"}
+        door = {"kind": "door", "x": 0, "y": 0}
+        original = self.read(MAP)
+        for places, problem in (
+                ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest door"),
+                ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
+                ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
+                ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
+                ([door, visit], None), ([dict(door, turn=3)], None), ([dict(door, turn=4)], "#/places/0/turn: expected an integer in 0..3"),
+                ([dict(door, item="lamp")], "unknown field item"), ([dict(chest, turn=1)], "unknown field turn"),
+                ([dict(door, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the door"),
+                ([dict(visit, x=5)], "#/places/0/x: outside map width"),
+                ([visit, visit], "#/places/1: tile already used"),
+                ([dict(visit, x=4, y=1)], "#/places/0: tile already used by the objective"),
+                ([dict(visit, text="")], "#/places/0/text"),
+                ([dict(visit, speaker="nobody")], "unknown character nobody"),
+                ([dict(visit, item="gold")], "unknown item gold"),
+                ([dict(visit, once=True)], "unknown field once"),
+                ([{"kind": "visit", "x": 1, "y": 0}], "missing field text")):
+            with self.subTest(places=places):
+                self.write(MAP, dict(original, places=places))
+                self.check(problem, target=True)
+        m = self.read(MANIFEST)
+        m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
+        self.write(MANIFEST, m)
+        for count in (1, 2): # each takes one of the 96 positions
+            self.write(MAP, dict(original, places=[visit, dict(visit, x=0)][:count]))
+            self.check(None if count == 1 else "#/places: exceeds 96 flag positions", target=True)
+
+    def test_moments(self):
+        original = self.read(MAP)
+        line = {"on": "soon", "speaker": "nell", "text": "Now."}
+        turn = {"id": "soon", "on": "turn", "turn": 2}
+        area = {"id": "soon", "on": "area", "x": 1, "y": 1, "width": 2, "height": 2}
+        talk = {"id": "soon", "on": "talk", "unit": "courier", "with": "guide"}
+        battle = {"id": "soon", "on": "battle", "unit": "sentry"}
+        without = lambda moment, field: {k: v for k, v in moment.items() if k != field}
+        columns, rows = len(original["map"][0]), len(original["map"])
+        for moments, problem in (
+                ([turn], None), ([area], None), ([talk], None), ([dict(talk, **{"with": "sentry"})], None),
+                ([battle], None), ([dict(battle, **{"with": "courier"})], None),
+                ([dict(turn, id="start")], "#/moments/0/id: duplicate ID start"), ([turn, area], "#/moments/1/id: duplicate ID soon"),
+                ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"),
+                ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle"),
+                ([dict(turn, turn=0)], "#/moments/0/turn: expected an integer in 1.."), ([dict(turn, turn=99)], "#/moments/0/turn: expected an integer in 1..98"),
+                ([dict(turn, x=1)], "unknown field x"), ([without(turn, "turn")], "missing field turn"),
+                ([dict(area, x=0, y=0, width=columns, height=rows)], None), ([dict(area, x=columns)], "#/moments/0/x: outside map width"),
+                ([dict(area, width=columns)], "#/moments/0/width: outside map width"), ([dict(area, height=rows)], "#/moments/0/height: outside map height"),
+                ([dict(area, width=0)], "#/moments/0/width"), ([without(area, "height")], "missing field height"),
+                ([dict(talk, unit="sentry")], "unknown player unit sentry"), ([dict(talk, **{"with": "courier"})], "a unit cannot talk to itself"),
+                ([dict(talk, **{"with": "nobody"})], "unknown unit with a character nobody"), ([without(talk, "with")], "missing field with"),
+                ([dict(battle, unit="guide")], "unknown enemy unit guide"), ([dict(battle, **{"with": "sentry"})], "unknown player unit sentry"),
+                ([], "#/events/1/on: expected one of start victory defeat")):
+            with self.subTest(moments=moments):
+                self.write(MAP, dict(original, moments=moments, events=[original["events"][0], line]))
+                self.check(problem, target=True)
+        # Two units of one character: the game cannot tell them apart.
+        twin = dict(original["units"][2], id="twin", x=0, y=0)
+        for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
+            self.write(MAP, dict(original, units=original["units"] + [twin], moments=[moment], events=[line]))
+            self.check(problem, target=True)
+        for side, problem in (("left", None), ("right", None), ("top", "#/events/0/side: expected one of left right")):
+            self.write(MAP, dict(original, events=[dict(original["events"][0], side=side)]))
+            self.check(problem, target=True)
+        m = self.read(MANIFEST)
+        m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
+        self.write(MANIFEST, m)
+        visit = {"kind": "visit", "x": 1, "y": 0, "text": "Nobody."}
+        for moment, places, fits in ((turn, [visit], True), (area, [], True), (area, [visit], False)): # a turn takes no position
+            self.write(MAP, dict(original, moments=[moment], events=[line], **({"places": places} if places else {})))
+            self.check(None if fits else "#/moments: exceeds 96 flag positions", target=True)
+
+    def test_dead_units(self):
+        """A chapter cannot depend on somebody who may have died in an earlier one."""
+        ivo = {"id": "second", "character": "ivo", "side": "player", "deploy": "forced", "x": 0, "y": 3}
+        ch = self.read(self.LAST)
+        ch["units"][1] = ivo
+        self.write(self.LAST, ch)
+        self.check()  # he may be missing, nothing needs him
+        self.invalid(self.LAST, [
+            ("victory/unit", "second", "#/victory/unit: ivo may have died before"),
+            ("defeat/unit", "second", "#/defeat/unit: ivo may have died before"),
+        ])
+        # Ivo leads a middle chapter without Nell. A free place there, or his own when he may be dead,
+        # can bring her: then she can die too.
+        m = self.read(MANIFEST)
+        m["chapters"] = ["crossing", "middle", "beacon"]
+        self.write(MANIFEST, m)
+        first = self.read(MAP)
+        first["units"] = [first["units"][0], first["units"][2]]
+        self.write(MAP, first)
+        middle = self.read(self.LAST)
+        middle["units"] = [{"id": "lead", "character": "ivo", "side": "player", "deploy": "join",
+                            "x": 1, "y": 3, "items": []}] + middle["units"][2:]
+        middle["victory"]["unit"] = middle["defeat"]["unit"] = "lead"
+        self.write("chapters/middle.json", middle)
+        self.check()
+        middle["units"].append({"id": "spare", "side": "player", "deploy": "free", "x": 0, "y": 3})
+        self.write("chapters/middle.json", middle)
+        self.check("nell may have died before")
+
+    def test_target_limits(self):
+        m, db, ch, last = map(self.read, [MANIFEST, DB, MAP, self.LAST])
+        for extra in (0, 1):
+            m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(95 + extra)]
+            m["army"] = ["nell", "ivo"] + [f"p{i}" for i in range(251 + extra)]
+            db["characters"] = db["characters"][:3] + [
+                dict(db["characters"][1], id=name) for name in m["army"][2:]]
+            m["chapters"] = ["crossing"] + [f"c{i}" for i in range(53 + extra)]
+            last["units"] = last["units"][:3]  # one enemy besides the army of 253
+            for name in m["chapters"][1:]:
+                self.write(f"chapters/{name}.json", last)
+            self.write(DB, db)
+            self.write(MANIFEST, m)
+            self.check()
+            if extra:
+                for problem in ("54 chapter slots", "96 free flag", "254 live"):
+                    self.check(problem, target=True)
+            else:
+                self.check(target=True)
+
+    def test_schemas(self):
+        """The editing hints accept both examples and refuse what the checker refuses."""
+        folder = EXAMPLE.parent / "schema"
+
+        def fits(value, rule, base):
+            if "$ref" in rule:
+                name, pointer = rule["$ref"].split("#")
+                path = (base.parent / name).resolve() if name else base
+                target = json.loads(path.read_text(encoding="utf-8"))
+                for key in pointer.strip("/").split("/"):
+                    target = target[key]
+                return fits(value, target, path)
+            kinds = {"object": dict, "array": list, "string": str, "integer": int}
+            known = {"$schema", "definitions", "maxItems", "minProperties", "title", "description", "type", "const", "enum", "not", "allOf", "oneOf", "pattern",
+                     "maxLength", "minimum", "maximum", "minItems", "uniqueItems", "contains", "items",
+                     "required", "additionalProperties", "properties", "dependencies"}
+            self.assertLessEqual(set(rule), known)
+            if "type" in rule and not isinstance(value, kinds[rule["type"]]):
+                return False
+            ok = value == rule.get("const", value) and value in rule.get("enum", [value])
+            ok = ok and not ("not" in rule and fits(value, rule["not"], base))
+            ok = ok and all(fits(value, r, base) for r in rule.get("allOf", []))
+            ok = ok and ("oneOf" not in rule or sum(fits(value, r, base) for r in rule["oneOf"]) == 1)
+            if isinstance(value, str):
+                ok = ok and re.search(rule.get("pattern", ""), value) and len(value) <= rule.get("maxLength", 1 << 30)
+            elif isinstance(value, int):
+                ok = ok and rule.get("minimum", value) <= value <= rule.get("maximum", value)
+            elif isinstance(value, list):
+                ok = ok and rule.get("minItems", 0) <= len(value) <= rule.get("maxItems", 1 << 30)
+                ok = ok and not (rule.get("uniqueItems") and len(set(value)) != len(value))
+                ok = ok and ("contains" not in rule or any(fits(v, rule["contains"], base) for v in value))
+                ok = ok and all(fits(v, rule.get("items", {}), base) for v in value)
+            elif isinstance(value, dict):
+                fields = rule.get("properties", {})
+                ok = ok and all(k in value for k in rule.get("required", [])) and len(value) >= rule.get("minProperties", 0)
+                ok = ok and all(k in value for name in value for k in rule.get("dependencies", {}).get(name, []))
+                ok = ok and not (rule.get("additionalProperties") is False and set(value) - set(fields))
+                ok = ok and all(fits(v, fields[k], base) for k, v in value.items() if k in fields)
+            return bool(ok)
+
+        def match(root, schemas, name):
+            kind = "chapter" if name.startswith("chapters/") else name[:-5]
+            path = schemas / f"{kind}.schema.json"
+            data = json.loads((root / name).read_text(encoding="utf-8"))
+            return fits(data, json.loads(path.read_text(encoding="utf-8")), path)
+
+        for root, schemas, other in ((EXAMPLE, folder, folder / "v2"), (EXAMPLE2, folder / "v2", folder)):
+            for name in (MANIFEST, DB, MAP, self.LAST):
+                with self.subTest(root=root.name, name=name):
+                    self.assertTrue(match(root, schemas, name))
+                    # A format 2 database is also a format 1 one: campaign.json says which it is.
+                    if not (root == EXAMPLE2 and name == DB):
+                        self.assertFalse(match(root, other, name))
+        self.write(DB, self.with_new_fields())
+        self.assertTrue(match(self.root, folder / "v2", DB))
+        for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "ranks", {"sword": "F"}),
+                                    ("classes", "ranks", {}), ("classes", "looks", {}),
+                                    ("classes", "looks", {"sword": "blade"}), ("characters", "looks", {"sword": "JID_BLADE"}),
+                                    ("characters", "stats", {"hp": 1}), ("characters", "stats", {"str": 128}),
+                                    ("characters", "level", 21), ("characters", "skills", ["SID_A"] * 2),
+                                    ("characters", "skills", [f"SID_{i}" for i in range(7)]),
+                                    ("characters", "skills", ["wrath"]), ("items", "might", 256),
+                                    ("items", "rank", "Z"), ("terrain", "heal", 101), ("terrain", "def", "1"),
+                                    ("terrain", "costs", {}), ("terrain", "costs", {"foot": 21}), ("terrain", "costs", {"boat": 1})):
+            with self.subTest(table=table, field=field, value=value):
+                db = self.with_new_fields()
+                db[table][0][field] = value
+                self.write(DB, db)
+                self.assertFalse(match(self.root, folder / "v2", DB))
+            shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
+        db = self.with_new_fields()
+        del db["terrain"][0]["radiant"]
+        self.write(DB, db)
+        self.assertFalse(match(self.root, folder / "v2", DB))
+        shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
+        for ai in ("advance", "near", "wait", "hold", "idle"):
+            obj = self.read(MAP)
+            obj["units"][2]["ai"] = ai
+            self.write(MAP, obj)
+            self.check(target=True)
+            self.assertTrue(match(self.root, folder / "v2", MAP))
+        obj["units"][2].update(ai="walk", to={"x": 0, "y": 1})
+        self.write(MAP, obj)
+        self.check(target=True)
+        self.assertTrue(match(self.root, folder / "v2", MAP))
+        for to in ({"x": 99, "y": 0}, {"x": 0, "y": 99}, {"x": 0}, {"x": 0, "y": 0, "z": 0}, 3):
+            self.write(MAP, dict(obj, units=obj["units"][:2] + [dict(obj["units"][2], to=to)]))
+            self.check("#/units/2/to")
+        for wrong in ({"ai": "wait"}, {"to": 3}, {"to": {"x": 0}}, {"side": "player", "deploy": "join"}):
+            self.write(MAP, dict(obj, units=obj["units"][:2] + [dict(obj["units"][2], **wrong)]))
+            self.assertFalse(match(self.root, folder / "v2", MAP))
+        obj["units"][2].update(ai="idle")
+        del obj["units"][2]["to"]
+        for turn in (2, 99):
+            obj["units"][1]["turn"] = obj["units"][2]["turn"] = turn
+            self.write(MAP, obj)
+            self.check(target=True)
+            self.assertTrue(match(self.root, folder / "v2", MAP))
+        obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
+                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp"},
+                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}]
+        self.write(MAP, obj)
+        self.check(target=True)
+        self.assertTrue(match(self.root, folder / "v2", MAP))
+        moments = [{"id": "dusk", "on": "turn", "turn": 2}, {"id": "gate", "on": "area", "x": 0, "y": 0, "width": 2, "height": 1},
+                   {"id": "meet", "on": "talk", "unit": "courier", "with": "guide"}, {"id": "duel", "on": "battle", "unit": "sentry"},
+                   {"id": "feud", "on": "battle", "unit": "sentry", "with": "courier"}]
+        lines = [{"on": m["id"], "speaker": "nell", "text": "Now.", "side": "right"} for m in moments]
+        self.write(MAP, dict(obj, moments=moments, events=lines))
+        self.check(target=True)
+        self.assertTrue(match(self.root, folder / "v2", MAP))
+        for at, field, value in ((0, "on", "area"), (0, "turn", 99), (1, "width", 0), (2, "on", "battles"), (3, "x", 1), (4, "id", "No")):
+            wrong = json.loads(json.dumps(moments))
+            wrong[at][field] = value
+            self.write(MAP, dict(obj, moments=wrong, events=lines))
+            self.assertFalse(match(self.root, folder / "v2", MAP))
+        self.write(MAP, dict(obj, moments=moments, events=[dict(lines[0], side="top")]))
+        self.assertFalse(match(self.root, folder / "v2", MAP))
+        obj["units"][2]["turn"] = 9
+        for win in ({"kind": "boss", "unit": "sentry"}, {"kind": "survive", "turns": 3}, {"kind": "escape", "unit": "courier", "x": 4, "y": 1}):
+            for loss in ({}, {"others": ["guide"]}, {"others": ["guide"], "turns": 9}):
+                fine = dict(obj, victory=win, defeat=dict({"kind": "unit_lost", "unit": "courier"}, **loss))
+                self.write(MAP, fine)
+                self.check(target=True)
+                self.assertTrue(match(self.root, folder / "v2", MAP))
+            for wrong in (dict(fine, victory=dict(win, kind="rout")), dict(fine, victory=dict(win, turns=99)), dict(fine, victory=dict(win, z=1)),
+                          dict(fine, defeat=dict(fine["defeat"], turns=0)), dict(fine, defeat=dict(fine["defeat"], others=["a", "b", "c", "d"]))):
+                self.write(MAP, wrong)
+                self.assertFalse(match(self.root, folder / "v2", MAP))
+        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest")):
+            wrong = json.loads(json.dumps(obj))
+            wrong["places"][i]["kind"] = kind
+            self.write(MAP, wrong)
+            self.assertFalse(match(self.root, folder / "v2", MAP))
+        shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
+        for path, value in (("units/0/turn", 1), ("units/2/turn", 1), ("units/0/deploy", "forced"), ("units/2/deploy", "join"), ("victory/kind", "reach"),
+                            ("units/0/side", "enemy"), ("units/0/ai", "wait"), ("units/2/ai", "flee"), ("events/0/if", "Late")):
+            with self.subTest(path=path):
+                obj = self.read(MAP)
+                node = obj
+                *parents, field = path.split("/")
+                for key in parents:
+                    node = node[int(key)] if isinstance(node, list) else node[key]
+                node[field] = value
+                self.write(MAP, obj)
+                self.assertFalse(match(self.root, folder / "v2", MAP))
+                shutil.copyfile(EXAMPLE2 / MAP, self.root / MAP)
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]])

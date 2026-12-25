@@ -2,6 +2,8 @@
    The .brsar is memory-mapped (from a disc image: read whole); every table is parsed once at open. */
 #include "snd_engine.h"
 
+#include "fe10/vfs.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -50,8 +52,18 @@ bool MappedFile::map(const std::string& path, bool stream) {
         return true;
     }
 #ifdef _WIN32
-    HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    /* mod files have UTF-8 paths; the disc root comes from the command line (ANSI) */
+    HANDLE hFile = INVALID_HANDLE_VALUE;
+    int wlen = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.c_str(), -1, nullptr, 0);
+    if (wlen > 0) {
+        std::wstring wide((size_t)wlen, L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, &wide[0], wlen);
+        hFile = CreateFileW(wide.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    if (hFile == INVALID_HANDLE_VALUE)
+        hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return false;
     LARGE_INTEGER sz{};
     if (!GetFileSizeEx(hFile, &sz) || sz.QuadPart <= 0) {
@@ -84,7 +96,24 @@ bool MappedFile::map(const std::string& path, bool stream) {
 #endif
 }
 
+bool MappedFile::mapDisc(const std::string& discPath, bool stream) {
+    fe10::vfs::Source source;
+    if (!fe10::vfs::resolve(discPath, source)) return false;
+    if (!source.memory) return map(source.host, stream);
+    if (source.memory->empty()) return false;
+    held = std::move(source.memory);
+    p = held->data();
+    n = held->size();
+    return true;
+}
+
 void MappedFile::unmap() {
+    if (held) {
+        held.reset();
+        p = nullptr;
+        n = 0;
+        return;
+    }
     if (own) p = nullptr, own.reset();
 #ifdef _WIN32
     if (p) UnmapViewOfFile(p);
@@ -95,20 +124,21 @@ void MappedFile::unmap() {
     n = 0;
 }
 
-bool Archive::open(const std::string& hostPath) {
+bool Archive::open(const std::string& discPath) {
     MappedFile mf;
-    if (!mf.map(hostPath)) {
-        fprintf(stderr, "fe10-snd: cannot open %s\n", hostPath.c_str());
+    if (!mf.mapDisc(discPath)) {
+        fprintf(stderr, "fe10-snd: cannot open %s\n", discPath.c_str());
         return false;
     }
     raw = mf.p;
     size = mf.n;
     bytes = mf.own;
-    path = hostPath;
-    size_t sl = hostPath.find_last_of("/\\");
-    dir = sl == std::string::npos ? std::string() : hostPath.substr(0, sl + 1);
-    if (memcmp(raw, "RSAR", 4) != 0) {
-        fprintf(stderr, "fe10-snd: %s is not an RSAR\n", hostPath.c_str());
+    held = std::move(mf.held);
+    path = discPath;
+    size_t sl = discPath.find_last_of("/\\");
+    dir = sl == std::string::npos ? std::string() : discPath.substr(0, sl + 1);
+    if (size < 0x28 || memcmp(raw, "RSAR", 4) != 0) {
+        fprintf(stderr, "fe10-snd: %s is not an RSAR\n", discPath.c_str());
         return false;
     }
     for (int i = 0; i < 10; i++) hdr[i] = be32(raw + 4 * i);
@@ -220,7 +250,7 @@ bool Archive::open(const std::string& hostPath) {
     std::sort(soundIndex.begin(), soundIndex.end());
     std::sort(groupIndex.begin(), groupIndex.end());
     fprintf(stderr, "fe10-snd: %s: %zu sounds, %zu banks, %zu players, %zu files, %zu groups\n",
-            hostPath.c_str(), sounds.size(), bankFile.size(), players.size(), files.size(), groups.size());
+            discPath.c_str(), sounds.size(), bankFile.size(), players.size(), files.size(), groups.size());
     return true;
 }
 

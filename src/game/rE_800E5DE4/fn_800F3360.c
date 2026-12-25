@@ -576,10 +576,22 @@ static inline BOOL InMidRange(int v) {
     return v >= 15 && v < 30;
 }
 
+#if TARGET_PC
+/* Campaigns (port/editor/campaign_host.cpp): what a unit looks like, 0 for the game's own choice. `use`: 0 the
+   AID_* of its map model, 1 the JID_* of its battle model, 2 any text if its class has several looks. */
+FE10_PROTO const char *(*fe10_unit_look)(void *, int) = 0;
+#endif
+
 char* fn_800F416C(MapUnit* m) {
     MUData* d = m->data;
     int i;
     char* s;
+#if TARGET_PC
+    if (fe10_unit_look) {
+        const char* look = fe10_unit_look(m, 0);
+        if (look) return (char*)look;
+    }
+#endif
     if (m->flags & 4) {
         d = ((MUOwner*)d)->data;
     }

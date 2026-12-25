@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "river-post",
+  "name": "The River Post",
+  "revision": 1,
+  "chapters": ["crossing", "beacon"],
+  "overlays": ["river/sign.txt"],
+  "rules": {
+    "runtime": "fe10.luau@1",
+    "modules": ["main.luau"]
+  }
+}

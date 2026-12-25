@@ -44,7 +44,7 @@ body {
 .bl { bottom: -2dp; left: -2dp; transform: scaleY(-1); }
 .br { bottom: -2dp; right: -2dp; transform: rotate(180deg); }
 .corner { width: 100%; height: 100%; }
-#menu { position: absolute; left: 6%; top: 15%; width: 430dp; }
+#menu { position: absolute; left: 6%; top: 10%; width: 430dp; }
 #ornament { height: 34dp; }
 .crest { width: 120dp; height: 32dp; }
 #series {
@@ -56,7 +56,7 @@ body {
     font-effect: shadow(0dp 3dp #081323);
 }
 #rule {
-    position: relative; height: 1dp; width: 400dp; margin: 10dp auto 36dp;
+    position: relative; height: 1dp; width: 400dp; margin: 10dp auto 14dp;
     decorator: linear-gradient(to right, #dcb87500, #dcb875, #dcb87500);
 }
 .left-vine, .right-vine { position: absolute; top: -14dp; width: 174dp; height: 28dp; }
@@ -238,6 +238,7 @@ button.manager-button, #manager-back {
 .mod-handle { display: inline-block; margin-right: 12dp; padding: 0dp 8dp; background-color: #09162690; drag: clone; cursor: move; color: #ffdf9e; }
 .mod-row:dragover { background-color: #ae88405a; }
 .mod-conflict { color: #ffceaa; }
+.mod-blocked { color: #ffcba0; }
 .mod-options { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
 .mod-options button { width: auto; padding: 0dp 10dp; margin: 3dp; }
 .mod-options.save-row { justify-content: space-between; min-height: 36dp; }

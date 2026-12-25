@@ -17,6 +17,7 @@
 #include <memory>
 #include <cstdint>
 #include <cstddef>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -73,8 +74,9 @@ struct Archive {
     const uint8_t* raw = nullptr;    /* the whole .brsar, memory-mapped */
     std::shared_ptr<uint8_t> bytes;  /* or its bytes from a disc image */
     size_t size = 0;
-    std::string path;                /* host path of the .brsar */
-    std::string dir;                 /* host directory for external files (streams) */
+    std::shared_ptr<const std::vector<uint8_t>> held;   /* set when raw is a VFS buffer */
+    std::string path;                /* disc path of the .brsar */
+    std::string dir;                 /* disc directory for external files (streams), with '/' */
     uint32_t hdr[10] = {};           /* RSAR header words 0x00..0x27 (native) */
     std::vector<SoundInfo> sounds;
     std::vector<uint32_t> bankFile;  /* bank id -> file id */
@@ -90,19 +92,23 @@ struct Archive {
     std::vector<Group> groups;
     std::vector<std::pair<std::string, uint32_t>> soundIndex, groupIndex;   /* sorted */
 
-    bool open(const std::string& hostPath);
+    bool open(const std::string& discPath);
     uint32_t soundId(const char* label) const;
     uint32_t groupId(const char* label) const;
     /* internal file bytes and its wave pool (null if external / missing) */
     bool file(uint32_t fileId, const uint8_t** data, const uint8_t** wave) const;
 };
 
-/* a file of the game: memory-mapped, or read into memory when gSource has it (a disc image) */
+/* a file of the game: memory-mapped, read into memory when gSource has it (a disc image), or a
+   buffer of the virtual file system */
 struct MappedFile {
     const uint8_t* p = nullptr;
     size_t n = 0;
     std::shared_ptr<uint8_t> own;   /* the bytes when they are not mapped */
     bool map(const std::string& path, bool stream = false);   /* stream: the first part now, the rest on a thread */
+    std::shared_ptr<const std::vector<uint8_t>> held;   /* buffer overlay: p points into it */
+    /* a disc path through fe10::vfs: buffer, else mod file, else the disc's file */
+    bool mapDisc(const std::string& discPath, bool stream = false);
     void unmap();
 };
 /* where game files that are no host files come from (snd_nw4r.cpp: the disc image) */
@@ -118,7 +124,7 @@ bool readWaveInfo(const uint8_t* info, const uint8_t* pool, WaveData* out);
 struct Sound;   /* engine object behind one nw4r BasicSound */
 
 std::mutex& lock();
-bool init(const char* filesRoot);
+bool init(const char* brsarDiscPath);
 Archive* archive();
 /* create a sound; returns null when the id is invalid or the player refused it */
 Sound* prepare(uint32_t soundId, const float* actorPos /* or null */, void* actor);

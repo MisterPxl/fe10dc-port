@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Campaign database v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["classes", "characters", "items", "terrain"],
+  "properties": {
+    "classes": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "move"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/definitions/id"},
+          "name": {"$ref": "common.schema.json#/definitions/text"},
+          "move": {"$ref": "common.schema.json#/definitions/natural"},
+          "radiant": {"$ref": "common.schema.json#/definitions/id"},
+          "base": {"type": "string", "pattern": "^JID_[A-Z0-9_/]+$", "description": "A record of the player's own disc, used as it is."}
+        }
+      }
+    },
+    "characters": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "class", "hp"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/definitions/id"},
+          "name": {"$ref": "common.schema.json#/definitions/text"},
+          "class": {"$ref": "common.schema.json#/definitions/id"},
+          "hp": {"$ref": "common.schema.json#/definitions/positive"},
+          "base": {"type": "string", "pattern": "^PID_[A-Z0-9_/]+$", "description": "A record of the player's own disc, used as it is."}
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "uses"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/definitions/id"},
+          "name": {"$ref": "common.schema.json#/definitions/text"},
+          "uses": {"$ref": "common.schema.json#/definitions/positive"},
+          "radiant": {"$ref": "common.schema.json#/definitions/id"},
+          "base": {"type": "string", "pattern": "^IID_[A-Z0-9_/]+$", "description": "A record of the player's own disc, used as it is."}
+        }
+      }
+    },
+    "terrain": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/definitions/id"},
+          "name": {"$ref": "common.schema.json#/definitions/text"},
+          "radiant": {"$ref": "common.schema.json#/definitions/id"}
+        }
+      }
+    }
+  }
+}

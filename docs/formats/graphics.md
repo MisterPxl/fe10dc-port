@@ -74,6 +74,29 @@ on macOS as BC1. iOS has no BC support (A-series GPUs), so convert to ASTC or RG
 
 ---
 
+### 2.1 Writing (PNG to TPL)
+
+`tpl.py encode IN.png OUT.tpl|.cms [--format RGBA8|RGB5A3|RGB565|I8|IA8|CMPR]`
+(`.cms` = LZ10). Library: `read_png` (stdlib `zlib`; non-interlaced, any bit depth, grey /
+RGB / palette / alpha, `tRNS`), `encode_image(rgba, w, h, fmt)`, `build_tpl(images)`. One image,
+one mip level, no palettes (CI formats are not written). Container layout like the disc's:
+`0x0C` table, `0x24`-byte image headers, data 0x20-aligned; edge blocks repeat the last
+row/column; default wrap clamp, linear filters.
+
+* RGBA8, RGB565, I8 (luma), IA8: exact inverse of the decoder (565 verified for all 65536
+  values).
+* RGB5A3: per pixel the opaque 5-5-5 or the 3-4-4-4 form with the smaller error;
+  re-encoding a decoded image is exact (all 65536 values).
+* CMPR: bounding-box endpoints with inset, nearest-index; lossy, one-bit alpha (3-colour
+  blocks when a pixel has alpha < 128).
+
+Verified (2026-12-19, RFEE01 Rev 1): 111 images of `window/` in RGBA8, RGB5A3, RGB565, I8 and
+IA8 (up to 25 per format, up to 70000 px) decoded and re-encoded: data **byte-identical**
+111/111. 25 CMPR images re-encoded: mean PSNR 39.1 dB (min 33.8) against the original
+decode. Mip levels and palettes are not produced.
+In the game (2026-12-19, port on Windows x64, Rev 1, `tools/port/script_checks/formats/check.sh`): a rebuilt
+CMPR file of the file menu shows on screen.
+
 ## 3. `.g`: node hierarchy / skeleton
 
 Plain self-relative file (not the IS container). One per model: `skeleton.g` for units,
@@ -431,6 +454,25 @@ Example: map water `bmap0101_water0.ga` has 0 tracks and one type-8 block (scrol
 Value scaling per type is not confirmed.
 
 ---
+
+### 5.9 Map model of a unit: `FE10Anim.cms`
+
+A person or class names an animation ID, `AID_*`. Label `FE10AnimHeader`: u16 count (390), then from offset 4 records of 0x14 bytes. **[V]**: all
+385 IDs used by persons and classes lead to an existing `pack.cmp`.
+
+| off | type | meaning |
+|---|---|---|
+| 0x00 | ptr | `AID_*` |
+| 0x04 | ptr | Japanese name |
+| 0x0C | ptr | texture name: `ymu/<folder>/<texture>.tpl` |
+| 0x10 | u32 | offset of the record; its first pointer is the folder name in `ymu/` (Shift-JIS; one has a full-width letter) |
+
+`ymu/<folder>/pack.cmp` holds `body.gs`, `skeleton.g` and `wait_1.ga`. Some IDs name a texture that the disc does not have; most of their folders have `<folder>.tpl`
+or `<folder>_man.tpl` instead.
+
+A person has four IDs, after its skills (`fe10data.py`: `anims`). `fn_800F416C` and `fn_800F43F0` choose one: the first by default, the second for a class with
+`SID_HIGHER`, the third with `SID_HIGHEST`; laguz use the first in human form and the others by gauge. An empty one falls back to the ID of the class. **[C]**, the skill
+names being inferred from the classes that have them.
 
 ## 6. Tools
 

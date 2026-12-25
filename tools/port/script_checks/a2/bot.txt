@@ -1,0 +1,13 @@
+wait 5830
+untilmenu 0x100 70 4 Wait
+wait 60
+pick Wait
+settle 200
+unit 2
+wait 90
+shot
+log MARK cursor-on-bandit
+phase 1
+settle 200
+wait 900
+log MARK end

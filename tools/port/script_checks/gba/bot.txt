@@ -1,0 +1,36 @@
+# Nell attacks the sentry, who only strikes back, in two turns: a fight, then a kill and a level-up.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 300
+rnglow 1
+cursor 7 7
+wait 30
+press 0x100 4 60
+cursor 10 7
+wait 20
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 1500
+press 0x100 4 200
+phase 9 2200
+cursor 10 7
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 1500
+shot
+press 0x100 4 200
+press 0x100 4 200
+quit

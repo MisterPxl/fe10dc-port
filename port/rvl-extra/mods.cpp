@@ -37,6 +37,7 @@
    hd and original (A/B comparison). */
 #include "fe10/hdmovie.h"
 #include "fe10/mods.h"
+#include "fe10/scripts.h"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/setup.h"
 #include "fe10/update.h"
@@ -52,6 +53,7 @@
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
 #include <aurora/texture.hpp>
+#include "fe10/texture_backend.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <SDL3/SDL_events.h>
@@ -66,6 +68,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <map>
+#include <memory>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -144,7 +148,7 @@ void fill(Mod& m, std::string variant) {
     }
     const auto root = mods::active_root(gModsDir, m, m.variant);
     m.layout = mods::texture_layout(m, root);
-    m.hasFiles = std::filesystem::is_directory(mods::host_path(root + "/files"), ec);
+    m.hasFiles = !mods::disc_folders(root).empty();
     m.hasVideos = std::filesystem::is_directory(mods::host_path(root + "/videos"), ec);   /* played by hdmovie.cpp */
 }
 
@@ -789,8 +793,47 @@ void menu() {
 }
 } // namespace
 
+/* ---- backend of the fe10.texture script service (port/mods/texture_service.cpp) ----
+   A script texture is an encoded PNG or DDS file held here and served to Aurora through a
+   virtual source. It ranks above every texture pack (packs use the mod order, far below). */
+namespace scripttex {
+constexpr int32_t kPriority = 1 << 24;
+struct Blob {
+    std::string path;
+    std::vector<uint8_t> bytes;
+};
+std::map<uint64_t, std::pair<aurora::texture::ReplacementRegistration, std::unique_ptr<Blob>>> gTextures;
+
+/* Aurora worker threads: the blob is not changed while registered. Mip sidecars ("_mipN") of
+   the path are not provided. */
+bool read(void* user, const char* path, std::vector<uint8_t>& out) {
+    const Blob* blob = static_cast<const Blob*>(user);
+    if (blob->path != path) return false;
+    out = blob->bytes;
+    return true;
+}
+int validName(void*, const char* name) { return aurora::texture::parse_replacement_filename(name).has_value(); }
+uint64_t add(void*, const char* path, const uint8_t* data, size_t size) {
+    auto blob = std::make_unique<Blob>();
+    blob->path = path;
+    blob->bytes.assign(data, data + size);
+    const auto reg = aurora::texture::register_virtual_replacement(blob->path, {read, blob.get()}, {.priority = kPriority});
+    if (!reg.id) return 0;
+    gTextures[reg.id] = {reg, std::move(blob)};
+    return reg.id;
+}
+void remove(void*, uint64_t handle) {
+    const auto it = gTextures.find(handle);
+    if (it == gTextures.end()) return;
+    aurora::texture::unregister_replacement(it->second.first);   /* waits for a read in flight */
+    gTextures.erase(it);
+}
+const Fe10TextureBackend kBackend = {nullptr, validName, add, remove};
+} // namespace scripttex
+
 extern "C" {
 void fe10_mods_init(void) {
+    fe10_texture_set_backend(&scripttex::kBackend);
     fe10_settings_load();
     scan();
     if (getenv("FE10_MENU")) gMenu = true; /* open the menu at start (tests, screenshots) */
@@ -908,6 +951,7 @@ void fe10_mods_frame(void) {
     }
     fe10_update_frame();   /* update.cpp: confirms a new version, installs a downloaded one */
     fe10_input_frame();
+    fe10_scripts_frame();
     gSceneFactor = fe10_gameplay_frame();
     if (fe10_leave_skipping()) gSceneFactor = 8.f;   /* a checkpoint waits in black for the end of a battle */
     fe10_input_set_scene_speed(gSceneFactor);

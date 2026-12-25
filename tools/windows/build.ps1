@@ -6,6 +6,9 @@ One-step Windows x64 build of the native Fire Emblem: Radiant Dawn PC port.
 .EXAMPLE
 .\tools\windows\build.ps1 -Disc C:\path\to\RFEE01 -LlvmBin C:\llvm-mingw\bin
 
+.EXAMPLE
+.\tools\windows\build.ps1 -Editor
+
 .DESCRIPTION
 Steps (each skipped when already present):
   1. Verify orig\RFEE01\sys\main.dol (US Rev 0 or 1).
@@ -15,6 +18,8 @@ Steps (each skipped when already present):
   5. Configure and build build\port-gfx\fe10_host.exe with LLVM-MinGW (Clang + lld + Ninja).
   6. Copy runtime DLLs (webgpu_dawn, dxcompiler, dxil, SDL3, libpng16, libzlib1, libc++, libunwind)
      into the output directory alongside fe10_host.exe.
+With -Editor, step 5 also builds Campaign Studio (fe10_editor.exe, same directory) and its
+engine test (docs\port\EDITOR.md).
 #>
 param(
     [string]$Disc = "",
@@ -26,6 +31,7 @@ param(
     [string]$AuroraRepo = "https://github.com/encounter/aurora.git",
     [string]$AuroraFetchContentDir = "",
     [string]$OutDir = "",
+    [switch]$Editor,
     [int]$Jobs = [Environment]::ProcessorCount
 )
 
@@ -151,7 +157,9 @@ try {
     Write-Host "== 5. configuring and building fe10_host.exe"
     Invoke-Native { & $Cmake @CmakeArgs }
     if ($LASTEXITCODE -ne 0) { throw "CMake configure failed ($LASTEXITCODE)" }
-    Invoke-Native { & $Ninja -C $BuildDir -j $Jobs fe10_host }
+    $Targets = @("fe10_host")
+    if ($Editor) { $Targets += "fe10_editor", "fe10_editor_engine_tests" }
+    Invoke-Native { & $Ninja -C $BuildDir -j $Jobs @Targets }
     if ($LASTEXITCODE -ne 0) { throw "Ninja build failed ($LASTEXITCODE)" }
 
     # --- 6. Stage runtime DLLs ---

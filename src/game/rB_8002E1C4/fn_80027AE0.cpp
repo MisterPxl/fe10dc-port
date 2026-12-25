@@ -28,6 +28,9 @@ int fn_801237EC(BU* a);
 void fn_8003092C(BU* a);
 #define BT ((Battle*)lbl_803C8E80)
 
+#if TARGET_PC
+int fe10_scripts_counter(void* battle, void* attacker, void* defender, int damage, int kind); /* port/mods */
+#endif
 void fn_80027AE0(Battle* b, BU* a, BU* d) {
     if (a->x486 == 0) return;
     if (a->x486 == 0x64) {
@@ -67,6 +70,9 @@ void fn_80027AE0(Battle* b, BU* a, BU* d) {
     }
     if (a->x488 < 0) a->x488 = 0;
     if (a->x488 > 0x7f) a->x488 = 0x7f;
+#if TARGET_PC
+    a->x488 = (s16)fe10_scripts_counter(b, d, a, a->x488, a->x486); /* d answers a; before Mercy's cap */
+#endif
     if (fn_8011B77C(d->u.x12c, lbl_804CA6A0) && !(fn_801116B8(fn_80030CBC(d))->lo & 0x4000) && a->x488 > a->u.s114 - 1) {
         a->x488 = a->u.s114 - 1;
     }
@@ -88,6 +94,9 @@ static inline int ne(int a, int b) { return a != b; }
     if (U->x470 != U->x452) fn_8002600C(b->log, c4, U->x452); \
     if (U->x472 != U->x458) fn_8002600C(b->log, c5, U->x458);
 
+#if TARGET_PC
+void fe10_scripts_forecast(void* b, void* a, void* d);   /* script mods (port/mods) */
+#endif
 void fn_800282A0(Battle* b, BU* a, BU* d, int quiet) {
     if (!(b->f15ec & 1)) {
         fn_8002A8A4(b, a, d);
@@ -114,6 +123,9 @@ void fn_800282A0(Battle* b, BU* a, BU* d, int quiet) {
         a->x452 = 100;
         a->x458 = 0;
     }
+#if TARGET_PC
+    if (d) fe10_scripts_forecast(b, a, d);   /* the stats are final here (preview, battle start, every exchange) */
+#endif
     if (quiet == 0) {
         fn_80026208(b->log, 0x73);
         DIFF(a, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e)

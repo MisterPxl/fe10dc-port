@@ -1,0 +1,23 @@
+# The script lets only Edward use the Arrive tile: he ends the chapter there.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+shot
+log MARK edward-arrive
+unit 3
+wait 30
+press 0x100 4 60
+cursor 12 11
+wait 20
+press 0x100 4 150
+shot
+pick Arrive
+wait 60
+shot
+press 0x8 4 60
+press 0x100 4 900
+shot
+log MARK end
+quit

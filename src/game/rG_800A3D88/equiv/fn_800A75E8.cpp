@@ -579,9 +579,16 @@ static inline Entry154* Find154(const char* name) {
     return NULL;
 }
 
+#if TARGET_PC
+extern const char* (*fe10_unit_look)(void* unit, int use);   /* rE fn_800F3360.c; 1: the battle scene */
+#endif
 static inline Rule* GetRule(UnitChr* u) {
     void* x = *u->ec;
     void* y = *u->f0;
+#if TARGET_PC
+    const char* look = fe10_unit_look ? fe10_unit_look(u, 1) : NULL;
+    if (look) y = (void*)look;
+#endif
     return fn_800A7770(y, x, fn_800F416C(u));
 }
 Entry154* fn_800A75E8(UnitChr* u, int flag) {

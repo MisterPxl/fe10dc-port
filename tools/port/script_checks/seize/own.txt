@@ -1,0 +1,82 @@
+# Micaiah is unit 2, Edward 3. The menu of each on the Seize tile 10,11 and the Arrive tile 12,11; Edward also on Escape 13,13.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+shot
+log MARK micaiah-arrive
+unit 2
+wait 30
+press 0x100 4 60
+cursor 12 11
+wait 20
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK edward-seize
+unit 3
+wait 30
+press 0x100 4 60
+cursor 10 11
+wait 20
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK edward-arrive
+unit 3
+wait 30
+press 0x100 4 60
+cursor 12 11
+wait 20
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK edward-escape
+unit 3
+wait 30
+press 0x100 4 60
+cursor 13 13
+wait 20
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK micaiah-wait
+unit 2
+wait 30
+press 0x100 4 60
+cursor 10 11
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 400
+shot
+log MARK waited
+pick 0x800 End
+nextturn 6000
+wait 60
+log MARK micaiah-seize
+unit 2
+wait 30
+press 0x100 4 60
+cursor 10 11
+wait 20
+press 0x100 4 150
+shot
+pick Seize
+wait 60
+shot
+press 0x8 4 60
+press 0x100 4 900
+shot
+log MARK end
+quit

@@ -1,0 +1,92 @@
+# Three chapters, each won by killing its bandit (brought to 1 hp first), then the ending. The
+# game's own save screen after the first one saves into the last slot.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+shot
+weaken 1 1
+unit 3
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+shot
+press 0x2 4 60
+press 0x100 4 90
+press 0x8 4 60
+shot
+press 0x100 4 400
+shot
+press 0x100 4 200
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+shot
+weaken 1 1
+unit 3
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+need 0 40 8000
+label tail
+basemenu
+shot
+basepick End
+wait 200
+press 0x8 4 60
+press 0x100 4 600
+need 0 40 9000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+shot
+weaken 1 1
+unit 3
+wait 30
+press 0x100 4 60
+press 0x100 4 90
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+# no save, the epilogue, then its save screen
+press 0x200 4 300
+press 0x200 4 300
+press 0x200 4 300
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+press 0x100 4 120
+shot
+press 0x200 4 200
+shot
+quit

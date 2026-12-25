@@ -32,6 +32,9 @@ void fn_80025FD0(Roll* r);
 void fn_8002600C(void* log, int code, int v);
 void fn_800285CC(Battle* b, BU* a, BU* d, int i);
 void fn_80027AE0(Battle* b, BU* a, BU* d);
+#if TARGET_PC
+int fe10_scripts_strikes(void* b, void* a, void* d, int n, int forecast);   /* script mods (port/mods) */
+#endif
 #define BT ((Battle*)lbl_803C8E80)
 
 static inline int rollP(int n) {
@@ -41,6 +44,16 @@ static inline int rollP(int n) {
     }
     return fn_80089D68(n);
 }
+#if TARGET_PC
+int fe10_scripts_proc(void* battle, void* unit, void* skill, int rate, int proc);   /* fe10.battle on_proc */
+static inline int fe10_roll(BU* a, void* skill, int n) {
+    int r = rollP(n);   /* drawn first: the random state is the same with a handler */
+    return fe10_scripts_proc(BT, a, skill, n, r);
+}
+#define PROC(skill, n) fe10_roll(a, skill, n)
+#else
+#define PROC(skill, n) rollP(n)
+#endif
 static inline int over(Battle* b) {
     if (b->a.u.s114 == 0) return 1;
     return b->b.u.s114 == 0;
@@ -53,6 +66,9 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, u8 code, int follow) {
     {
     int n = 1;
     if (fn_801116B8(fn_80030CBC(a))->lo & 0x100) n = 2;
+#if TARGET_PC
+    n = fe10_scripts_strikes(b, a, d, n, 0);   /* fe10.battle on_strikes: before Astra, Adept and the doubling skill */
+#endif
     {
     int got = 0;
     int uses = 0;
@@ -70,7 +86,7 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, u8 code, int follow) {
                 if (!fn_8011B77C(a->u.x12c, lbl_804CA5E8)) continue;
                 if (b->f15ec & 0x100) continue;
                 if (a->x48a) continue;
-                if (!rollP(f + fn_80123AC4(a) / 2)) continue;
+                if (!PROC(lbl_804CA5E8, f + fn_80123AC4(a) / 2)) continue;
                 if (uses < k + 5) continue;
             }
             fn_800263A0(&lbl_803C8DA0, k);
@@ -87,7 +103,7 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, u8 code, int follow) {
                 if (!fn_8011B77C(a->u.x12c, lbl_804CA5E4)) continue;
                 if (b->f15ec & 0x100) continue;
                 if (a->x48a) continue;
-                if (!rollP(f + fn_80123AC4(a) / 2)) continue;
+                if (!PROC(lbl_804CA5E4, f + fn_80123AC4(a) / 2)) continue;
                 if (uses < k + 2) continue;
             }
             fn_80026360(&lbl_803C8DA0, k);
@@ -96,7 +112,7 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, u8 code, int follow) {
         if (got > 0) {
             n += got;
         } else if ((lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & 8)
-                   || (fn_8011B77C(a->u.x12c, lbl_804CA690) && rollP(f + fn_80123BF0(a)) && uses >= n * 2)) {
+                   || (fn_8011B77C(a->u.x12c, lbl_804CA690) && PROC(lbl_804CA690, f + fn_80123BF0(a)) && uses >= n * 2)) {
             fn_80026440(&lbl_803C8DA0, n);
             n *= 2;
         }

@@ -1,0 +1,13 @@
+{
+  "id": "local.test.e3",
+  "name": "fe10.events checks (lot E3)",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game checks of fe10.events: messages, base, preparations and shop hooks, shop stock.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}

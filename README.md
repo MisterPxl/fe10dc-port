@@ -90,6 +90,7 @@ folder. **Start** does the rest.
   to set a background, title logo or running window icon, and **Restore** to return to the
   default for that item. [Artwork dimensions and behavior](docs/port/MAC_APP.md#custom-artwork)
 - Drop a mod folder or ZIP containing `mod.ini` on Home or **Mods**, then confirm **Install**.
+- Drop a [campaign](docs/formats/campaign.md#install-and-play) ZIP the same way, then start it from **Campaigns**. It has its own saves.
   Use the mod list to toggle mods, choose variants and set priority.
   [Package requirements and priority rules](docs/port/MODS.md#launcher-mod-manager)
 - Open **Saves** on Home to import Wii or Dolphin saves, export all saves or a single slot,

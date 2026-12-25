@@ -3,6 +3,9 @@
 Branch `mod-layer` (worktree `../fe10-mods`, based on `port-plan`). Graphics builds only
 (`tools/port/host_build.sh --aurora ../deps/aurora`).
 
+Related: [MOD_FORMAT.md](MOD_FORMAT.md) (package format), [VFS.md](VFS.md) (disc overlay and
+virtual files), [MODDING_GUIDE.md](MODDING_GUIDE.md) (how to make a mod).
+
 Files: `port/include/fe10/mods.h`, `port/rvl-extra/settings.cpp`, `port/rvl-extra/mods.cpp`,
 three hooks in `port/rvl-extra/gx_aurora.cpp` (init, SDL events, frame start), tools in
 `tools/mods/`. Research for the game-side switches: [MOD_HOOKS.md](MOD_HOOKS.md).
@@ -19,7 +22,8 @@ Packaged macOS and Windows apps use the same mod layout. Open **Settings → Gen
 settings.ini                    all switches (written by the menu; INI, keys "section.key")
 mods/
   <mod>/
-    mod.ini                     optional: [mod] name, description, priority, default,
+    mod.json                    optional manifest, read first (MOD_FORMAT.md)
+    mod.ini                     optional legacy manifest: [mod] name, description, priority, default,
                                 variants, labels (menu names of the variants, same
                                 order; folder names stay as they are), categories = ignore
     textures/
@@ -55,21 +59,26 @@ Unknown keys survive a save, so older and newer builds can share the file.
 
 ## Launcher mod manager
 
-The launcher's **Mods** screen reads the same installed folders and `mod.ini` files
-as the game. It uses `name`, `description`, `default`, and the ordered `variants` and
-`labels` lists. Variant choices use the folder name in `settings.ini`, so changing a
+The launcher's **Mods** screen reads the same installed folders and manifests
+(`mod.json`, else `mod.ini`) as the game. It uses `name`, `description`, `default`, and the
+ordered `variants` and labels. Keys, IDs, dependencies and load order: [MOD_FORMAT.md](MOD_FORMAT.md). Variant choices use the folder name in `settings.ini`, so changing a
 display label keeps the existing selection.
 
+A mod whose `mod.json` has `settings` shows its controls under its row while it is switched
+on: On/Off buttons, option buttons, and minus and plus buttons for numbers. A string setting
+without options is shown but is edited in `settings.ini`. The rules are in
+[MOD_FORMAT.md](MOD_FORMAT.md#settings).
+
 Drop one folder or ZIP on Home or **Mods** and choose **Install**.
-The package must contain a root `mod.ini`, optionally inside one enclosing folder.
+The package must contain a root `mod.json` or `mod.ini`, optionally inside one enclosing folder.
 The installer accepts stored and deflated single-volume ZIP32 archives, checks CRCs,
 rejects links and unsafe paths, and stages files before publishing a new folder.
 For a raw Dolphin texture pack without a manifest, use the separate in-game
 installer below.
 
 When a mod with the same folder ID is already installed, the launcher asks whether to
-replace it. The ID is the name of the folder that holds `mod.ini`, or the ZIP or
-folder name when `mod.ini` is at the package root, so keep that name between versions.
+replace it. The ID is the name of the folder that holds the manifest, or the ZIP or
+folder name when the manifest is at the package root, so keep that name between versions.
 On **Replace mod** the new package is copied and checked again. The installed folder is
 then set aside under a hidden name, the new one takes its place, and the old one is
 deleted. If the new package fails a check, the installed mod is untouched. If the
@@ -90,7 +99,7 @@ The launcher initially lists mods in texture priority order.
 The conflict count covers matching disc paths and matching Aurora replacement keys across
 enabled mods, using each mod's selected variant and active texture categories. Disc paths
 are compared case-insensitively for ASCII letters. A disc match indicates that the packs
-contain the same path under `files/`; only paths in the selected disc's FST can be replaced.
+contain the same path under `files/` or `overlay/`; a path the disc does not have is added as a new file ([VFS.md](VFS.md)).
 Texture counts include different filename extensions that resolve to the same replacement
 key. The count describes exact replacement keys, including identical wildcard keys.
 Disc file changes are applied at game startup.
@@ -424,7 +433,8 @@ otherwise it generates stubs for the ImGui symbols and the link fails with dupli
 
 `dvd_rvl.cpp` now serves `<user dir>/mods/<mod>/files/<disc path>` instead of the disc file
 for every enabled mod (FST entry number kept, length taken from the new file; applied at
-DVDInit, so it needs a restart). The launcher order governs overlapping replacements.
+DVDInit, so it needs a restart). Since 2026-12-14 `overlay/` is accepted next to `files/` and
+paths outside the FST become new files ([VFS.md](VFS.md)). The launcher order governs overlapping replacements.
 Without a saved order, later mod folder names alphabetically win.
 
 `tools/mods/font_build.py FONT.cms MODDIR VECTOR_FONT [--latin VECTOR_FONT]` builds a complete

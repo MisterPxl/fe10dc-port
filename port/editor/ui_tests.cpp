@@ -1,0 +1,1077 @@
+// Exercise our actual ImGui widgets. No SDL window, clipboard, GPU or game.
+#include "ui.hpp"
+#include <imgui_internal.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+
+using namespace fe10::editor;
+using namespace ImGui;
+
+#define CHECK(test) do { if (!(test)) { \
+    std::fprintf(stderr, "Editor UI check failed on line %d: %s\n", __LINE__, #test); \
+    return 1; \
+} } while (false)
+
+struct Scratch {
+    fs::path path;
+    ~Scratch() { std::error_code ec; fs::remove_all(path, ec); }
+};
+
+// The pointer and the keys on one Studio. It finds a widget by the name that ui.hpp notes, wherever the panels are.
+struct Hands {
+    static inline std::map<string,ui::Spot> places; // of the last frame
+    static inline string last;                      // clicked by name
+    Studio& studio;
+
+    void frame() {
+        places.clear();
+        ui::spots = &places;
+        NewFrame();
+        studio.draw();
+        Render();
+    }
+    static bool sees(const string& name) { return places.count(name) != 0; }
+    static ui::Spot spot(const string& name) {
+        const auto found = places.find(name);
+        if (found != places.end()) return found->second;
+        std::fprintf(stderr,"The editor does not show \"%s\", after a click on \"%s\".\n",name.c_str(),last.c_str());
+        std::exit(1);
+    }
+    // In the middle of the widget, after its panel has scrolled to it.
+    ImVec2 at(const string& name) {
+        auto middle = [&] { const auto s = spot(name); return (s.low+s.high)*.5f; };
+        // A panel that has just become shorter loses its scrollbar one frame later. The text then wraps at another
+        // place and moves what is below it, or not: that depends on the fonts of the system.
+        for (int i = 0; i < 4; ++i) {
+            const auto before = middle();
+            frame();
+            const auto now = middle();
+            if (now.x == before.x && now.y == before.y) break;
+        }
+        for (auto* window : GetCurrentContext()->Windows) {
+            const auto* parent = window->ParentWindow;
+            if (!window->Active || !parent || window->ScrollMax.y <= 0) continue;
+            if (string(parent->Name) != (name.rfind("tree/",0) == 0 ? "Outliner" : "Details")) continue;
+            const auto rect = window->InnerRect;
+            const auto now = middle();
+            if (now.x < rect.Min.x || now.x > rect.Max.x || (now.y > rect.Min.y+12 && now.y < rect.Max.y-12)) continue;
+            SetScrollY(window,std::clamp(window->Scroll.y+now.y-rect.GetCenter().y,0.f,window->ScrollMax.y));
+            frame(); frame();
+        }
+        return middle();
+    }
+    // Tile (2,1) is in the middle of the picture, see Capture::shape.
+    static ImVec2 tile(int x, int y) {
+        const auto s = spot("picture");
+        return (s.low+s.high)*.5f+ImVec2(float(x-2),float(y-1))*side();
+    }
+    static float side() { const auto s = spot("picture"); return (s.high.x-s.low.x)/8; }
+    ImVec2 cell(int x, int y) const { // of the grid
+        const auto s = spot("cells");
+        const auto& map = studio.document().current().map;
+        const ImVec2 one{(s.high.x-s.low.x)/float(map.front().size()),(s.high.y-s.low.y)/float(map.size())};
+        return s.low+ImVec2((x+.5f)*one.x,(y+.5f)*one.y);
+    }
+    void move(ImVec2 to) { GetIO().AddMousePosEvent(to.x,to.y); frame(); }
+    void hold(bool down, int button = 0) { GetIO().AddMouseButtonEvent(button,down); frame(); }
+    void click(ImVec2 where, int button = 0) { move(where); hold(true,button); hold(false,button); frame(); }
+    void click(const string& name) { click(at(name)); last = name; }
+    void choose(const string& list, const string& option) { click(list); click(list+"/"+option); }
+    void sweep(ImVec2 from, ImVec2 to) { move(from); hold(true); move(to); frame(); frame(); hold(false); frame(); }
+    void carry(const string& name, ImVec2 to) { // a card
+        const auto from = at(name);
+        move(from); hold(true); move(from-ImVec2(30,0)); move(to); frame(); hold(false); frame(); frame();
+    }
+    void key(ImGuiKey code) { GetIO().AddKeyEvent(code,true); frame(); GetIO().AddKeyEvent(code,false); frame(); }
+    void write(const string& text) { GetIO().AddInputCharactersUTF8(text.c_str()); frame(); frame(); }
+    void fill(const string& name, const char* typed) {
+        click(name);
+        key(ImGuiKey_End);
+        for (int i=0; i<4; ++i) key(ImGuiKey_Backspace);
+        write(typed);
+        const auto* view = FindWindowByName("Viewport"); // elsewhere, to leave the field
+        click(ImVec2(view->Pos.x+30,view->Pos.y+view->Size.y-20));
+    }
+};
+
+static int run() {
+    auto root = fs::temp_directory_path() / ("fe10-studio-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    CHECK(fs::create_directory(root));
+    Scratch scratch{root};
+    struct Capture : Preview {
+        int chapter = -1, launches = 0, reloads = 0;
+        uint32_t buttons = 0;
+        bool playing = false, editing = false;
+        decltype(Chapter::map) shown; // the terrain last sent to the game
+        void start(const Project& p, int index, bool run) override {
+            ++launches;
+            chapter = index;
+            playing = run;
+            editing = false;
+            state = Live;
+            frame.x = 16;
+            frame.y = 18;
+            frame.width = 1280;
+            frame.height = 733;
+            frame.camera = {{7.5f,6.5f,-1},0,40,16};
+            image = 1;
+            shape(p,index);
+        }
+        // Straight above the chapter, tile (2,1) in the middle, 8 tiles across. It leans enough for a
+        // height to move the ground on the picture, as under the game's camera.
+        void shape(const Project& p, int index) {
+            const auto& c = p.chapters[index];
+            shown = c.map;
+            if (!c.radiant) return;
+            const Tile at = c.radiant->origin;
+            frame.map_width = frame.map_height = 32;
+            const float view[3][4] = {{1,0,0,-(at.x+2.5f)},{0,-1,0,at.y+1.5f},{0,0,-1,-10}};
+            std::memcpy(frame.view,view,sizeof view);
+            const float across = 2.f/8, down = across*1280/733;
+            const float projection[4][4] = {{across,0,0,0},{0,down,down,9*down},{0,0,1,0},{0,0,0,1}};
+            std::memcpy(frame.projection,projection,sizeof projection);
+            for (int y = 0; y < 32; ++y)
+                for (int x = 0; x < 32; ++x)
+                    for (int i = 0; i < 4; ++i) {
+                        const Tile t{x-at.x,y-at.y};
+                        frame.ground[x+64*y][i] = inside(c,t) ? -height_at(c,t.x+i%2,t.y+i/2)/10.f : -1.f;
+                    }
+        }
+        void edit(const Project& p, int index) override {
+            start(p,index,false);
+            editing = true;
+        }
+        bool reload(const Project& p, int index) override {
+            ++reloads;
+            shape(p,index);
+            return editing && index == chapter; // another chapter needs a new session
+        }
+        void look(const rd::Camera& c) override { frame.camera = c; }
+        void stop() override { state = Idle; }
+        void input(uint32_t held, uint32_t taps) override { buttons |= held | taps; }
+        void select_disc(const fs::path&) override {}
+    } capture;
+    Studio studio(".",capture);
+    const auto& doc = studio.document();
+    auto& io = GetIO();
+    Hands hands{studio};
+    auto frame = [&] { hands.frame(); };
+    auto click = [&](const string& name) { hands.click(name); };
+    auto key = [&](ImGuiKey code) { hands.key(code); };
+    auto tile = Hands::tile;
+
+    frame(); frame();
+    CHECK(GetDrawData()->TotalVtxCount > 500 && doc.example && !doc.dirty());
+    auto original = encode(doc.project);
+    auto& p = doc.project;
+    CHECK(capture.state == Preview::Live && !capture.playing && capture.editing && capture.chapter == 0);
+    // The Scene view steers the game's camera: right drag turns, middle drag moves, the wheel zooms.
+    auto drag = [&](int button, float dx, float dy) {
+        const auto from = tile(2,1);
+        hands.move(from);
+        hands.hold(true,button);
+        hands.move(from+ImVec2(dx,dy));
+        hands.hold(false,button);
+    };
+    const auto& seen = capture.frame.camera;
+    drag(1,40,-20);
+    CHECK(std::abs(seen.yaw-12) < 1e-3f && std::abs(seen.pitch-46) < 1e-3f && seen.distance == 16);
+    drag(2,0,0);
+    CHECK(seen.target[0] == 7.5f && seen.target[1] == 6.5f);
+    drag(2,-30,0); // the ground follows the pointer to the left, so the target goes right of the view
+    CHECK(seen.target[0] > 7.5f && seen.target[2] == -1 && std::abs(seen.yaw-12) < 1e-3f);
+    io.AddMouseWheelEvent(0,1); frame();
+    CHECK(std::abs(seen.distance-14.4f) < 1e-3f && capture.launches == 1);
+    // The tools act on the picture as on the grid.
+    auto stroke = [&](Tile from, Tile to) { hands.sweep(tile(from.x,from.y),tile(to.x,to.y)); };
+    auto pick_up = [&](Tile at) { hands.click(tile(at.x,at.y),1); };
+    auto undo = [&] { click("undo"); return encode(p) == original && capture.launches == 1; };
+    key(ImGuiKey_2); // Paint
+    stroke({1,1},{3,1});
+    for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    CHECK(undo());
+    pick_up({2,0}); // a right click that does not drag takes the terrain
+    stroke({0,0},{0,0});
+    CHECK(p.chapters[0].map[0][0] == "ford" && std::abs(seen.yaw-12) < 1e-3f);
+    CHECK(undo());
+    pick_up({0,0});
+    key(ImGuiKey_1); // Select: drag a unit
+    stroke({0,1},{1,1});
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    key(ImGuiKey_3); // Place
+    stroke({1,1},{1,1});
+    CHECK(p.chapters[0].units.size() == 3 && doc.problem.empty());
+    CHECK(undo());
+    key(ImGuiKey_4); // Goal
+    stroke({1,1},{1,1});
+    CHECK(same(p.chapters[0].reach->target,{1,1}));
+    CHECK(undo());
+    key(ImGuiKey_5); // Height: the lowered ground must not slide the next tile under a still pointer
+    stroke({2,1},{2,1});
+    int changed = 0;
+    for (auto& row : p.chapters[0].heights) changed += int(std::count_if(row.begin(),row.end(),[](int h) { return h != 10; }));
+    CHECK(changed == 4 && p.chapters[0].heights[1][2] == 5 && p.chapters[0].heights[2][3] == 5);
+    CHECK(undo());
+    key(ImGuiKey_6); // Scenery: place, turn with the handle, drag
+    studio.choose("fence-long");
+    stroke({1,0},{1,0});
+    CHECK(p.chapters[0].props.size() == 1 && p.chapters[0].props[0].turn == 0);
+    hands.click((tile(1,0)+tile(2,0))*.5f-ImVec2(0,.95f*Hands::side()+18)); // above the fence
+    CHECK(p.chapters[0].props.size() == 1 && p.chapters[0].props[0].turn == 1);
+    stroke({1,0},{2,0});
+    CHECK(same(p.chapters[0].props[0].position,{2,0}) && doc.problem.empty());
+    click("undo"); click("undo");
+    CHECK(undo());
+    key(ImGuiKey_1);
+    studio.choose("house"); // as the grid checks below expect
+    // A model is taken where it is seen: a unit by the body, a tree by the crown, a tile above its own.
+    auto above = [&](int x, int y) { return tile(x,y)-ImVec2(0,Hands::side()); };
+    auto drag_model = [&](ImVec2 from, ImVec2 to) { hands.sweep(from,to); };
+    drag_model(above(0,1),above(1,1));
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    key(ImGuiKey_6);
+    studio.choose("tree");
+    stroke({1,1},{1,1});
+    key(ImGuiKey_1); // Select takes scenery by its model too
+    drag_model(above(1,1),above(2,1));
+    CHECK(p.chapters[0].props.size() == 1 && same(p.chapters[0].props[0].position,{2,1}));
+    click("undo");
+    CHECK(undo());
+    studio.choose("house");
+    key(ImGuiKey_1);
+    // The grid under the picture: one document and one gesture for both, without a new session.
+    key(ImGuiKey_G); frame();
+    auto low = [&](int x, int y) { return hands.cell(x,y); };
+    auto high = tile; // in the picture, now smaller
+    int sent = capture.reloads;
+    key(ImGuiKey_2); // Paint, still with bank
+    drag_model(low(1,1),low(3,1));
+    for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    CHECK(capture.shown[1][3] == "bank" && capture.reloads > sent); // the game has it in the same frame
+    CHECK(undo());
+    drag_model(high(1,1),high(1,1));
+    CHECK(p.chapters[0].map[1][1] == "bank" && p.chapters[0].map[1][2] == "ford");
+    CHECK(undo());
+    key(ImGuiKey_1);
+    drag_model(low(0,1),low(1,1));
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    drag_model(low(0,1),high(1,1)); // a gesture ends in the view where it began
+    CHECK(encode(p) == original);
+    drag_model(high(0,1),low(1,1));
+    CHECK(encode(p) == original);
+    key(ImGuiKey_G); frame();
+    stroke({0,1},{1,1}); // the picture has its place back
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    CHECK(undo());
+    // A new session of the same chapter takes the designer's camera.
+    capture.state = Preview::Idle;
+    frame(); frame();
+    CHECK(capture.launches == 2 && std::abs(seen.yaw-12) < 1e-3f && std::abs(seen.distance-14.4f) < 1e-3f);
+    // The grid, in the place of the picture.
+    click("map");
+    auto cell = [&](int x, int y) { return hands.cell(x,y); };
+    click("Paint"); // still with bank
+    hands.sweep(cell(1,1),cell(3,1));
+    CHECK(doc.dirty() && doc.problem.empty());
+    for (int x=1; x<=3; ++x) CHECK(p.chapters[0].map[1][x] == "bank");
+    CHECK(capture.launches == 2 && capture.reloads > 0 && capture.state == Preview::Live); // the edit session stays up
+    click("undo");
+    CHECK(encode(p) == original && !doc.dirty());
+    click("redo");
+    CHECK(doc.dirty() && p.chapters[0].map[1][2] == "bank");
+    click("undo");
+    key(ImGuiKey_1);
+    hands.sweep(cell(0,1),cell(1,1));
+    CHECK(same(p.chapters[0].units[0].position,{1,1}));
+    click("undo");
+    click("Place");
+    hands.click(cell(1,1));
+    CHECK(p.chapters[0].units.size() == 3 && doc.problem.empty());
+    click("undo");
+    click("Goal");
+    hands.click(cell(1,1));
+    CHECK(same(p.chapters[0].reach->target,{1,1}));
+    click("undo");
+    // The footer has a line for every tool, hidden while a notice shows.
+    io.DeltaTime = 5; frame();
+    io.DeltaTime = 1.f/60;
+    for (auto code : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_5,ImGuiKey_6}) { key(code); frame(); }
+    click("Height");
+    hands.sweep(cell(1,1),cell(3,1));
+    CHECK(p.chapters[0].heights.size() == 4 && p.chapters[0].heights[1] == std::vector<int>({10,5,5,5,5,10}));
+    CHECK(p.chapters[0].heights[0] == std::vector<int>(6,10));
+    click("undo"); // the whole stroke
+    CHECK(encode(p) == original && !doc.dirty());
+    // Scenery: a fence on free ground, moved, turned by the model, removed with undo.
+    click("Scenery");
+    hands.click(cell(1,0)); // a house does not fit at (1,0): the enemy stands in its way
+    CHECK(p.chapters[0].props.empty());
+    studio.choose("fence");
+    hands.click(cell(1,0));
+    CHECK(p.chapters[0].props.size() == 1 && p.chapters[0].props[0].model == "fence" && same(p.chapters[0].props[0].position,{1,0}));
+    hands.sweep(cell(1,0),cell(2,0));
+    CHECK(p.chapters[0].props.size() == 1 && same(p.chapters[0].props[0].position,{2,0}) && doc.problem.empty());
+    click("undo"); click("undo");
+    CHECK(encode(p) == original && !doc.dirty());
+    key(ImGuiKey_1);
+
+    // The outliner leads everywhere, and what it opens becomes a tab.
+    const string ford = "tree/chapter/"+p.chapters[0].id, beacon = "tree/chapter/"+p.chapters[1].id;
+    const string enemy = p.chapters[0].units[1].id;
+    click(ford+"/unit/"+enemy);
+    CHECK(Hands::sees("rename/"+enemy) && Hands::sees("cells")); // its details, and the view stays the grid
+    click("scene");
+    CHECK(Hands::sees("picture") && Hands::sees("rename/"+enemy));
+    click(beacon);
+    frame();
+    CHECK(doc.chapter == 1 && capture.chapter == 1 && capture.editing);
+    CHECK(Hands::sees("tab/"+p.chapters[0].name) && Hands::sees("tab/"+p.chapters[1].name));
+    click(beacon+"/dialogue");
+    click("add line");
+    CHECK(p.chapters[1].events.size() == 2);
+    click("undo");
+    CHECK(encode(p) == original);
+    click("tree/database/Characters");
+    click("add entry");
+    CHECK(p.characters.size() == 3 && doc.problem.empty());
+    click("undo");
+    CHECK(encode(p) == original && doc.chapter == 1);
+    click("tab/"+p.chapters[0].name); // each chapter keeps its tab
+    CHECK(doc.chapter == 0 && Hands::sees("picture"));
+    click("close/"+p.chapters[0].name);
+    CHECK(!Hands::sees("tab/"+p.chapters[0].name) && doc.chapter == 1 && encode(p) == original);
+    click("tab/Characters");
+    CHECK(Hands::sees("entry/"+p.characters[0].id));
+    click("close/Characters");
+    CHECK(!Hands::sees("entry/"+p.characters[0].id) && !Hands::sees("tab/Characters"));
+    // A panel closes and comes back from the Window menu.
+    click(beacon);
+    click("menu/Window"); click("menu/Outliner");
+    frame();
+    CHECK(!Hands::sees("outline"));
+    click("menu/Window"); click("menu/Reset layout");
+    frame(); frame();
+    CHECK(Hands::sees("outline") && Hands::sees("source/people"));
+    click("add menu"); click("menu/New chapter");
+    CHECK(doc.chapter == 2 && p.chapters.size() == 3 && doc.problem.empty());
+    click("undo");
+    CHECK(p.chapters.size() == 2 && encode(p) == original);
+
+    click(ford);
+    click("test");
+    CHECK(studio.playing() && capture.playing && capture.chapter == 0);
+    frame();
+    CHECK(!Hands::sees("outline") && !Hands::sees("source/people")); // the picture has their room
+    key(ImGuiKey_Space);
+    key(ImGuiKey_RightArrow);
+    key(ImGuiKey_X);
+    CHECK((capture.buttons & rd::Right) && (capture.buttons & rd::Confirm) && (capture.buttons & rd::Cancel));
+    int runs = capture.launches;
+    key(ImGuiKey_R);
+    CHECK(capture.launches == runs+1);
+    capture.state = Preview::Victory;
+    key(ImGuiKey_Enter);
+    CHECK(capture.chapter == 1 && studio.playing());
+    key(ImGuiKey_Escape);
+    CHECK(!studio.playing() && !capture.playing && encode(p) == original);
+    key(ImGuiKey_F5);
+    CHECK(studio.playing() && capture.playing);
+    key(ImGuiKey_F5);
+    CHECK(!studio.playing() && encode(p) == original);
+
+    click("settings");
+    click("field/Display name");
+    io.AddInputCharactersUTF8("ABC"); frame();
+    io.AddInputCharactersUTF8("D"); frame();
+    CHECK(p.name.find("ABCD") != string::npos && doc.dirty());
+    click("undo");
+    CHECK(!doc.dirty() && encode(p) == original);
+    click("redo");
+    click("save"); // the example is never written: a copy
+    CHECK(studio.requested == Picker::SaveAs);
+    studio.picked(Picker::SaveAs,root,{});
+    frame();
+    CHECK(!doc.example && !doc.dirty() && doc.root() == root);
+    auto saved = encode(p);
+    studio.open(root / "campaign.json");
+    frame();
+    CHECK(encode(p) == saved && doc.problem.empty());
+    frame();
+    click("add chapter");
+    CHECK(doc.dirty());
+    studio.close();
+    frame(); frame();
+    CHECK(!studio.exiting);
+    key(ImGuiKey_Escape);
+    CHECK(!studio.exiting && doc.dirty());
+    click("undo");
+    CHECK(!doc.dirty());
+    // The smallest window: every tool is there, and none covers another.
+    io.DisplaySize = {1000,640};
+    frame(); frame();
+    float reached = 0;
+    for (auto* name : {"save","undo","redo","Select","Paint","Place","Goal","Height","Scenery","add menu","test","package","settings"}) {
+        const auto s = Hands::spot(name);
+        CHECK(s.low.x >= reached && s.high.x <= 1000);
+        reached = s.high.x;
+    }
+    for (auto k : {ImGuiKey_1,ImGuiKey_2,ImGuiKey_3,ImGuiKey_4,ImGuiKey_F5,ImGuiKey_Escape}) key(k);
+    studio.close();
+    CHECK(studio.exiting);
+
+    // The asset browser: drag a unit of the disc onto the scene. A hand-made catalogue.
+    io.DisplaySize = {1280,800};
+    Capture placed;
+    Studio desk(".",placed);
+    rd::Catalog catalog;
+    catalog.jobs = {{"JID_BLADE","Myrmidon","IID_BRONZESWORD",6,18,30}};
+    catalog.people = {{"PID_EDDIE","Edward","JID_BLADE",2,false,true},{"PID_NOBODY","Myrmidon","JID_BLADE",0,true}};
+    catalog.gear = {{"IID_BRONZESWORD","Bronze Sword","sword","E",50,7}};
+    desk.use(catalog);
+    Hands user{desk};
+    user.frame(); user.frame(); user.frame();
+    // A drop replaces the project: read it again each time.
+    auto units = [&]() -> const auto& { return desk.document().project.chapters[0].units; };
+    const auto before = encode(desk.document().project);
+    user.click("source/people");
+    user.carry("card/PID_EDDIE",tile(2,1));
+    CHECK(units().size() == 3 && units()[2].character == "pid_eddie" && units()[2].side == "enemy");
+    CHECK(units()[2].items == std::vector<string>{"iid_bronzesword"} && desk.document().problem.empty());
+    CHECK(Hands::sees("rename/"+units()[2].id) && Hands::sees("class")); // the details are the new unit's
+    user.click("undo");
+    CHECK(encode(desk.document().project) == before); // one drop is one step
+    user.click("source/classes");
+    user.carry("card/JID_BLADE",tile(0,1)); // onto the player: same unit and side, another class
+    CHECK(units().size() == 2 && units()[0].id == "courier" && units()[0].side == "player");
+    CHECK(units()[0].character == "jid_blade_1" && desk.document().problem.empty());
+    // The same on the grid under the scene.
+    user.click("undo"); // a person stands once beside the player
+    CHECK(encode(desk.document().project) == before);
+    user.key(ImGuiKey_G);
+    user.click("source/people");
+    user.carry("card/PID_EDDIE",user.cell(2,1));
+    CHECK(units().size() == 3 && same(units()[2].position,{2,1}));
+    const auto newcomer = "rename/"+units()[2].id;
+    user.click(user.cell(4,2));
+    CHECK(!Hands::sees(newcomer));
+    user.click(user.cell(2,1));
+    CHECK(Hands::sees(newcomer));
+
+    // Cards: a click takes a unit to a tile, a right click marks a favourite; marks last between two runs.
+    const auto marks = root / "marks";
+    auto kept = [&] {
+        std::ifstream in(marks);
+        return std::string(std::istreambuf_iterator<char>(in),{});
+    };
+    for (int run_again = 0; run_again < 2; ++run_again) {
+        Capture seen_by;
+        Studio shelf(".",seen_by);
+        shelf.use(catalog);
+        shelf.use_marks(marks);
+        const auto& mine = shelf.document();
+        Hands hand{shelf};
+        hand.frame(); hand.frame(); hand.frame();
+        const auto clean = encode(mine.project);
+        const string eddie = "card/PID_EDDIE";
+        auto place = [&] {
+            hand.click(eddie);
+            hand.click(tile(2,1));
+            return mine.project.chapters[0].units.size() == 3 &&
+                   mine.project.chapters[0].units[2].character == "pid_eddie";
+        };
+        auto mark = [&] { hand.click(hand.at(eddie),1); };
+        auto take_back = [&] { hand.click("undo"); return encode(mine.project) == clean && !mine.can_undo(); };
+        if (!run_again) {
+            CHECK(place() && take_back()); // one step
+            mark();
+            CHECK(kept().find("* PID_EDDIE\n") != std::string::npos);
+            hand.choose("shelf","favourites");
+            CHECK(place() && take_back());
+            mark(); // no favourite any more: the card leaves the shelf
+            CHECK(kept().find("* PID_EDDIE") == std::string::npos);
+            CHECK(!Hands::sees(eddie) && encode(mine.project) == clean);
+            hand.choose("shelf","");
+            CHECK(place());
+            hand.choose("shelf","chapter");
+            mark();
+            CHECK(kept().find("* PID_EDDIE\n") != std::string::npos);
+            mark();
+            CHECK(kept().find("* PID_EDDIE") == std::string::npos && take_back());
+            CHECK(!Hands::sees(eddie)); // nobody of the disc stands there any more
+            hand.choose("shelf","");
+            mark();
+            const auto slider = Hands::spot("card size");
+            hand.click(ImVec2(slider.low.x+5,(slider.low.y+slider.high.y)*.5f)); // the smallest size: a list
+            CHECK(kept().find("# 0\n") == 0 && kept().find("* PID_EDDIE\n") != std::string::npos);
+        } else {
+            hand.choose("shelf","favourites");
+            CHECK(place() && take_back());
+        }
+    }
+
+    // What the game cannot show is refused, or said on the picture, and never freezes the scene in silence.
+    Document made;
+    made.create();
+    made.project.terrain.push_back({{"lake","Lake"},"deep"});
+    made.project.chapters[0].map[0][0] = "lake";
+    made.project.chapters[0].map[0][1] = "path";
+    CHECK(made.save(root / "blank").empty());
+    Capture field;
+    Studio bench(root / "blank",field);
+    const auto& work = bench.document();
+    const auto& land = work.project;
+    Hands worker{bench};
+    auto step = [&] { worker.frame(); };
+    auto press = [&](ImGuiKey code) { worker.key(code); };
+    auto sweep = [&](ImVec2 from, ImVec2 to) { worker.sweep(from,to); };
+    auto tap = [&](ImVec2 where) { worker.click(where); };
+    auto shown = [&] { return Hands::sees("remove unit"); };
+    auto drawn = [&](ImU32 color) {
+        for (const auto* list : GetDrawData()->CmdLists)
+            for (const auto& v : list->VtxBuffer) if (v.col == color) return true;
+        return false;
+    };
+    const ImU32 warning = IM_COL32(24,24,24,235);
+    step(); step();
+    const auto empty_field = encode(land);
+    CHECK(field.editing && work.unplayable.empty());
+    press(ImGuiKey_3); // the first click of a new project places an enemy that the game takes
+    tap(tile(2,2));
+    CHECK(land.chapters[0].units.size() == 2 && land.chapters[0].units[1].character == "raider");
+    CHECK(work.problem.empty() && work.unplayable.empty());
+    worker.click("undo");
+    CHECK(encode(land) == empty_field);
+    press(ImGuiKey_6);
+    bench.choose("fence");
+    tap(tile(3,1));
+    CHECK(land.chapters[0].props.size() == 1);
+    const auto fenced = encode(land);
+    press(ImGuiKey_1);
+    sweep(tile(1,3),tile(3,1)); // a unit let go on scenery stays, without a step to undo
+    CHECK(encode(land) == fenced);
+    worker.click("undo");
+    CHECK(encode(land) == empty_field && !work.can_undo() && work.can_redo());
+    worker.click("redo"); // Redo
+    CHECK(encode(land) == fenced);
+    for (auto tool : {ImGuiKey_3,ImGuiKey_4}) { // nor a new unit, nor the goal: a message says why
+        press(tool);
+        tap(tile(3,1));
+        CHECK(encode(land) == fenced && work.unplayable.empty());
+        press(ImGuiKey_Escape);
+    }
+    // The details stay those of a unit through the undo of another change.
+    press(ImGuiKey_1);
+    tap(tile(1,3));
+    CHECK(shown());
+    worker.click("undo");
+    CHECK(encode(land) == empty_field && shown());
+    worker.click("redo"); // Redo
+    CHECK(encode(land) == fenced && shown());
+    tap(tile(4,2)); // an empty tile has its own
+    CHECK(!shown());
+    // The paint shows its colour under the pointer: a Meadow is the preset "plain".
+    press(ImGuiKey_2);
+    io.AddMousePosEvent(tile(2,2).x,tile(2,2).y); step(); step();
+    CHECK(drawn(IM_COL32(176,198,112,110)));
+    // Deep water under the leader: the picture says that it is out of date.
+    auto take_from = [&](Tile at) { worker.click(tile(at.x,at.y),1); };
+    take_from({0,0});
+    CHECK(!drawn(warning));
+    tap(tile(1,3));
+    CHECK(land.chapters[0].map[3][1] == "lake" && work.problem.empty() && !work.unplayable.empty() && drawn(warning));
+    // A session that could not start on it tries again by itself, once, when it is mended.
+    field.state = Preview::Idle;
+    step();
+    field.state = Preview::Error;
+    const int tries = field.launches;
+    step(); step();
+    CHECK(field.launches == tries && field.state == Preview::Error);
+    worker.click("undo");
+    CHECK(encode(land) == fenced && field.launches == tries+1 && field.state == Preview::Live && !drawn(warning));
+    field.state = Preview::Error; // another failure waits for Retry
+    worker.click("redo"); worker.click("undo");
+    CHECK(field.launches == tries+1);
+    field.state = Preview::Live;
+    step();
+    take_from({1,0}); // Road
+    // The same view after an undo: a second click on the same pixel paints the same tile.
+    worker.click("map");
+    press(ImGuiKey_1);
+    tap(worker.cell(2,2));
+    io.AddMouseWheelEvent(0,6); step(); step();
+    press(ImGuiKey_2);
+    const auto unpainted = encode(land);
+    const auto* bench_view = FindWindowByName("Viewport");
+    const ImVec2 pixel = bench_view->Pos+bench_view->Size*ImVec2(.7f,.3f);
+    auto painted = [&] {
+        tap(pixel);
+        return encode(land);
+    };
+    const auto once = painted();
+    CHECK(once != unpainted);
+    worker.click("undo");
+    CHECK(encode(land) == unpainted && painted() == once);
+    worker.click("undo");
+    // A card of scenery dragged onto the map places its piece. Without a disc the presets are the cards.
+    {
+        Capture garden;
+        Studio yard(root / "blank",garden);
+        const auto& grown = yard.document();
+        Hands gardener{yard};
+        gardener.frame(); gardener.frame();
+        gardener.key(ImGuiKey_6); gardener.frame();
+        const auto clean = encode(grown.project);
+        const string first_card = string("card/")+rd::sceneries[0].key;
+        gardener.carry(first_card,tile(0,1));
+        const auto& placed_props = grown.project.chapters[0].props;
+        CHECK(placed_props.size() == 1 && placed_props[0].model == rd::sceneries[0].key);
+        CHECK(same(grown.project.chapters[0].props[0].position,{0,1}) && grown.problem.empty());
+        gardener.click("undo");
+        CHECK(encode(grown.project) == clean && !grown.can_undo());
+
+        // Q and E turn the next piece, also while its card is carried.
+        for (int i = 0; i < 3; ++i) gardener.key(ImGuiKey_E);
+        const auto from = gardener.at(first_card);
+        gardener.move(from); gardener.hold(true); gardener.move(from-ImVec2(30,0));
+        gardener.key(ImGuiKey_Q);
+        gardener.move(tile(0,1)); gardener.frame();
+        gardener.hold(false); gardener.frame();
+        CHECK(grown.project.chapters[0].props.size() == 1 && grown.project.chapters[0].props[0].turn == 2);
+    }
+
+    // Format 2: the army, free places, flags and disc records. Scene and Layout show a chapter, F5 plays it.
+    Capture story;
+    Studio saga(".",story);
+    Hands writer{saga};
+    auto turn = [&] { writer.frame(); };
+    auto hit = [&](const string& name) { writer.click(name); };
+    auto pick = [&](const string& list, const string& option) { writer.choose(list,option); };
+    auto type = [&](ImGuiKey code) { writer.key(code); };
+    turn(); turn();
+    saga.open("../river-post-2");
+    turn(); turn();
+    const auto& tale = saga.document();
+    const auto& q = tale.project;
+    CHECK(tale.army() && !tale.dirty() && story.state == Preview::Live && story.editing && story.chapter == 0);
+    const auto whole = encode(q);
+    auto back = [&] { hit("undo"); return encode(q) == whole && !tale.dirty(); };
+    type(ImGuiKey_F5);
+    turn();
+    CHECK(saga.playing() && story.playing && story.chapter == 0);
+    type(ImGuiKey_Escape);
+    turn();
+    CHECK(!saga.playing() && !story.playing && story.editing);
+    auto open_chapter = [&](const string& id) { hit("tree/chapter/"+id); if (Hands::sees("map")) hit("map"); }; // in Layout
+    auto square = [&](Tile at) { writer.click(writer.cell(at.x,at.y)); };
+    open_chapter("beacon");
+    CHECK(story.editing && story.chapter == 1);
+    square(q.chapters[1].units[1].position); // the free place
+    pick("deployment",""); // someone in particular
+    CHECK(q.chapters[1].units[1].character == "ivo" && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
+    pick("deployment","free"); // and free again
+    CHECK(encode(q) == whole);
+    hit("undo");
+    CHECK(q.chapters[1].units[1].character == "ivo");
+    CHECK(back());
+    square(q.chapters[1].units[3].position); // a Night Watch: the other one keeps this character out of the army
+    pick("behaviour","wait");
+    CHECK(q.chapters[1].units[3].ai == "wait" && tale.problem.empty());
+    pick("behaviour","advance"); // and the first one again
+    CHECK(encode(q) == whole);
+    hit("undo");
+    CHECK(q.chapters[1].units[3].ai == "wait" && back());
+    pick("behaviour","walk"); // to the tile it stands on, until the fields say another
+    const auto from = q.chapters[1].units[3].position;
+    CHECK(q.chapters[1].units[3].to && same(*q.chapters[1].units[3].to,from) && tale.problem.empty());
+    const auto east = writer.at("field/Goes to X");
+    const bool edge = from.x+1 == int(q.chapters[1].map.front().size());
+    writer.click(ImVec2(Hands::spot("field/Goes to X").high.x-(edge ? 34 : 8),east.y));
+    CHECK(q.chapters[1].units[3].to->x == from.x+(edge ? -1 : 1) && tale.problem.empty());
+    hit("scene"); // marks the tile too
+    hit("map");
+    pick("behaviour","wait");
+    CHECK(!q.chapters[1].units[3].to && tale.problem.empty());
+    hit("undo"); hit("undo");
+    CHECK(back());
+    // Turn of arrival: the two buttons at the end of the field.
+    auto arrive = [&](bool later) {
+        const auto middle = writer.at("field/Turn of arrival");
+        writer.click(ImVec2(Hands::spot("field/Turn of arrival").high.x-(later ? 8 : 34),middle.y));
+    };
+    arrive(true); // one later than the start
+    CHECK(q.chapters[1].units[3].turn == 2 && tale.problem.empty());
+    arrive(true);
+    CHECK(q.chapters[1].units[3].turn == 3);
+    arrive(false); arrive(false); // and from the start again
+    CHECK(encode(q) == whole);
+    arrive(false); // no turn before the first
+    CHECK(encode(q) == whole);
+    for (int i = 0; i < 4; ++i) hit("undo");
+    CHECK(encode(q) == whole && !tale.dirty());
+    square(q.chapters[1].units[1].position); // the free place may come later
+    arrive(true);
+    CHECK(q.chapters[1].units[1].turn == 2 && tale.problem.empty() && back());
+    square(q.chapters[1].units[0].position); // the unit of the defeat may not
+    arrive(true);
+    CHECK(encode(q) == whole);
+    square(q.chapters[1].units[3].position);
+    pick("allegiance","player");
+    CHECK(encode(q) == whole);
+    type(ImGuiKey_Escape);
+    type(ImGuiKey_3); // Place, for the player's side
+    pick("new side of unit","player");
+    const Tile spare{2,0};
+    CHECK(occupant(q.chapters[1],spare) < 0);
+    square(spare); // refused for the same reason
+    CHECK(encode(q) == whole);
+    type(ImGuiKey_Escape);
+    type(ImGuiKey_3);
+    hit("vacant"); // Free place
+    square(spare);
+    CHECK(q.chapters[1].units.size() == 5 && q.chapters[1].units[4].deploy == "free" && tale.problem.empty());
+    CHECK(back());
+    type(ImGuiKey_1);
+    square({0,0}); hit("visit"); // a visit on an empty tile
+    auto places = [&]() -> auto& { return q.chapters[1].places; }; // each addition replaces the project
+    CHECK(places().size() == 1 && same(places()[0].position,{0,0}) && !places()[0].text.empty() && tale.problem.empty());
+    pick("Speaker","watch");
+    pick("Gives","lamp");
+    CHECK(places()[0].speaker == "watch" && places()[0].item == "lamp" && tale.problem.empty() && tale.unplayable.empty());
+    square({1,0}); hit("tree/chapter/beacon/place/0"); // the outliner selects its tile
+    hit("scene"); // the same panel for the selected tile
+    hit("remove place");
+    CHECK(encode(q) == whole);
+    hit("visit");
+    CHECK(places().size() == 1 && same(places()[0].position,{0,0}) && tale.problem.empty());
+    hit("map");
+    hit("remove place");
+    CHECK(encode(q) == whole);
+    for (int i = 0; i < 6; ++i) hit("undo");
+    CHECK(encode(q) == whole && !tale.dirty());
+    square({0,0}); hit("chest"); // no unit can go on it
+    pick("Holds","lamp");
+    CHECK(places().size() == 1 && places()[0].kind == "chest" && places()[0].item == "lamp" && tale.problem.empty() && tale.unplayable.empty());
+    writer.sweep(writer.cell(q.chapters[1].units[3].position.x,q.chapters[1].units[3].position.y),writer.cell(0,0));
+    CHECK(occupant(q.chapters[1],{0,0}) < 0);
+    square({0,0});
+    hit("remove place");
+    CHECK(encode(q) == whole);
+    square({0,0}); hit("door"); hit("turn door");
+    CHECK(places().size() == 1 && places()[0].kind == "door" && places()[0].turn == 1 && tale.problem.empty() && tale.unplayable.empty());
+    hit("remove place");
+    CHECK(encode(q) == whole);
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole && !tale.dirty());
+    hit("add chapter"); // Nell cannot have died
+    CHECK(q.chapters.size() == 3 && q.chapters[2].units[0].character == "nell" && tale.problem.empty());
+    CHECK(back());
+    open_chapter("crossing");
+    type(ImGuiKey_4); // Goal: the victory no longer sets the flag, then the unit seizes instead of arriving
+    hit("flag/"+q.flags[0]);
+    CHECK(q.chapters[0].sets.empty() && tale.problem.empty());
+    CHECK(back());
+    pick("victory","seize");
+    CHECK(q.chapters[0].reach->kind == "seize" && same(q.chapters[0].reach->target,{4,1}) && tale.problem.empty());
+    CHECK(back());
+    pick("victory","boss");
+    CHECK(!q.chapters[0].reach && q.chapters[0].boss == q.chapters[0].units[2].id && tale.problem.empty());
+    CHECK(back());
+    pick("victory","survive");
+    CHECK(!q.chapters[0].reach && q.chapters[0].survive == 8 && tale.problem.empty());
+    CHECK(back());
+    pick("victory","escape");
+    CHECK(q.chapters[0].reach->kind == "escape" && q.chapters[0].reach->unit == q.chapters[0].lose_if_lost && tale.problem.empty());
+    CHECK(back());
+    hit("kept/"+q.chapters[0].units[1].id);
+    CHECK(q.chapters[0].also_lost == std::vector<string>{q.chapters[0].units[1].id} && tale.problem.empty());
+    CHECK(back());
+    // A line that plays during the chapter, with a portrait. The moment goes with its last line.
+    hit("tree/chapter/crossing/dialogue");
+    hit("add line");
+    pick("Portrait","right");
+    hit("new moment");
+    const auto said = [&]() -> const Chapter& { return q.chapters[0]; }; // undo replaces the project
+    CHECK(said().moments.size() == 1 && said().moments[0].kind == "turn" && said().events.back().side == "right" && tale.problem.empty());
+    pick("moment","talk");
+    CHECK(said().moments[0].unit == said().units[0].id && said().moments[0].with == said().units[1].id && tale.problem.empty());
+    pick("To whom",said().units[2].id);
+    CHECK(said().moments[0].with == said().units[2].id && tale.problem.empty());
+    pick("moment","battle");
+    pick("Against",said().units[0].id);
+    CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with == said().units[0].id && tale.problem.empty());
+    pick("moment","area");
+    CHECK(said().moments[0].kind == "area" && tale.problem.empty());
+    pick("Trigger","start");
+    CHECK(said().moments.empty() && said().events.back().trigger == "start" && tale.problem.empty());
+    hit("undo");
+    CHECK(said().moments.size() == 1 && tale.problem.empty());
+    hit("remove");
+    CHECK(said().moments.empty() && tale.problem.empty());
+    while (tale.can_undo()) hit("undo");
+    CHECK(encode(q) == whole);
+    hit("settings");
+    hit("add flag");
+    CHECK(q.flags == std::vector<string>({"beacon_warned","flag_1"}) && tale.problem.empty());
+    CHECK(back());
+    for (auto* name : ui::tables) { // a new record of each table
+        hit(string("tree/database/")+name); hit("add entry");
+        CHECK(tale.problem.empty() && tale.limits.size() == (string(name) != "Terrain"));
+        CHECK(back());
+    }
+    // The beacon first: Nell now joins there. Two steps, and the project is broken between them.
+    open_chapter("beacon");
+    type(ImGuiKey_4);
+    hit("up");
+    CHECK(q.chapters[0].id == "beacon" && !tale.problem.empty());
+    type(ImGuiKey_1);
+    square(q.chapters[0].units[0].position);
+    pick("deployment","join");
+    CHECK(q.chapters[0].units[0].deploy == "join" && tale.problem.find("chapters/crossing.json#/units/0/deploy") == 0);
+    // The checks have a panel of their own, which leads to what is wrong.
+    hit("checks");
+    turn();
+    hit("show");
+    CHECK(tale.chapter == 1);
+    open_chapter("crossing");
+    square(q.chapters[1].units[0].position);
+    pick("deployment","forced"); // must stand here
+    CHECK(q.chapters[1].units[0].deploy == "forced" && q.chapters[1].units[0].items.empty() && tale.problem.empty());
+    hit("undo"); hit("undo");
+    CHECK(back());
+    // A copy of the first chapter: who joined in the original is in the army.
+    open_chapter("crossing");
+    type(ImGuiKey_4);
+    hit("copy");
+    CHECK(q.chapters.size() == 3 && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
+    CHECK(back());
+    // The same project in Scene: units of the disc join the army, the details follow the deployment.
+    Values person, job, sword;
+    person.level = 4;
+    person.stats = {{"str",2},{"mag",0},{"skl",3},{"spd",3},{"lck",8},{"def",0},{"res",0},{"con",0}};
+    person.growths = {{"hp",85},{"str",60},{"mag",5},{"skl",65},{"spd",60},{"lck",50},{"def",35},{"res",20}};
+    person.ranks = {{"sword","D"}};
+    person.skills = {"SID_WRATH"};
+    job.stats = {{"str",5},{"mag",0},{"skl",8},{"spd",9},{"lck",0},{"def",5},{"res",0},{"con",7}};
+    job.caps = {{"hp",30},{"str",20},{"mag",10},{"skl",20},{"spd",20},{"lck",30},{"def",20},{"res",10}};
+    job.ranks = {{"sword","A"}};
+    job.skills = {"SID_SHOVE","SID_CRIT5"};
+    sword.weapon = {{"might",6},{"hit",90},{"crit",0},{"weight",7}};
+    sword.rank = "D";
+    Values lancer = job;
+    lancer.ranks = {{"lance","A"}};
+    catalog.values = {{"PID_EDDIE",person},{"JID_BLADE",job},{"JID_SOLDIER",lancer},{"JID_HALBERDIER",lancer},{"IID_IRONSWORD",sword}};
+    for (const char* id : {"JID_HALBERDIER","JID_SOLDIER"}) // of the same move as the Myrmidon, or not
+        if (!catalog.job(id)) catalog.jobs.push_back({id,id+4,"",string(id) == "JID_SOLDIER" ? catalog.job("JID_BLADE")->move : 9,18,30});
+    catalog.gear.push_back({"IID_IRONSWORD","Iron Sword","sword","D",40,12});
+    catalog.skills = {{"SID_CRIT5","Critical +5"},{"SID_SHOVE","Shove"},{"SID_WRATH","Wrath"}};
+    saga.use(catalog);
+    auto bring = [&](const string& card, ImVec2 to) { writer.carry(card,to); };
+    hit("tree/chapter/beacon"); hit("scene");
+    type(ImGuiKey_1);
+    const ImVec2 ground = tile(0,0);
+    // A drop replaces the project: read the units again each time.
+    auto posts = [&]() -> const auto& { return q.chapters[1].units; };
+    CHECK(story.editing && story.chapter == 1);
+    hit("menu/Window"); hit("menu/Project checks"); // closed again: the assets have the panel
+    turn();
+    hit("source/people");
+    const string eddie = "card/PID_EDDIE";
+    pick("new side","enemy");
+    bring(eddie,ground); // an enemy, with his own weapon
+    CHECK(posts().size() == 5 && posts()[4].side == "enemy" && posts()[4].character == "eddie" && same(posts()[4].position,{0,0}) && q.army.size() == 2);
+    CHECK(tale.problem.empty() && back());
+    pick("new side","player");
+    bring(eddie,ground);
+    CHECK(posts()[4].deploy == "join" && posts()[4].items == std::vector<string>{"bronzesword"} && q.army.size() == 3);
+    CHECK(tale.problem.empty() && back());
+    hit("source/own");
+    const string first_own = string("card/")+free_place, second_own = "card/nell";
+    bring(first_own,ground); // a free place, on the ground and never for the leader
+    CHECK(posts().size() == 5 && posts()[4].deploy == "free" && tale.problem.empty() && back());
+    bring(first_own,tile(1,3));
+    CHECK(encode(q) == whole);
+    bring(second_own,tile(0,3)); // Nell stands on the map already
+    CHECK(encode(q) == whole);
+    type(ImGuiKey_Escape); // the message
+    writer.sweep(tile(0,3),ground); // the free place moves
+    CHECK(same(posts()[1].position,{0,0}) && posts()[1].deploy == "free" && back());
+    writer.click(tile(0,3));
+    pick("deployment",""); // someone in particular
+    CHECK(posts()[1].character == "ivo" && posts()[1].deploy == "forced" && back());
+    CHECK(story.editing && story.chapter == 1 && !story.playing);
+
+    // Database: the numbers, ranks and skills a record changes in the one it copies.
+    auto fill = [&](const string& name, const char* typed) { writer.fill(name,typed); };
+    hit("tree/database/Characters"); // Nell
+    fill("field/Starting level","7");
+    CHECK(q.characters[0].own.level == 7 && tale.problem.empty() && back());
+    fill("STARTING STATISTICS/str","12");
+    CHECK(q.characters[0].own.stats == (std::map<string,int>{{"str",12}}) && tale.problem.empty());
+    fill("STARTING STATISTICS/str",""); // the copy's again
+    CHECK(q.characters[0].own.stats.empty() && encode(q) == whole);
+    while (tale.dirty()) hit("undo");
+    fill("GROWTHS, IN PERCENT/str","900"); // no more than a byte
+    CHECK(q.characters[0].own.growths == (std::map<string,int>{{"str",255}}) && tale.problem.empty() && back());
+    pick("rank sword","C"); // after E and D
+    CHECK(q.characters[0].own.ranks == (std::map<string,string>{{"sword","C"}}) && tale.problem.empty() && back());
+    hit("skill/SID_WRATH/remove");
+    CHECK(q.characters[0].own.skills && q.characters[0].own.skills->empty() && tale.problem.empty() && back());
+    hit("tree/database/Classes"); // Runner
+    fill("HIGHEST STATISTICS/hp","40");
+    CHECK(q.classes[0].own.caps == (std::map<string,int>{{"hp",40}}) && tale.problem.empty() && back());
+    pick("add type","lance"); // with the look of a class that has it and moves as far
+    CHECK(q.classes[0].own.ranks == (std::map<string,string>{{"sword","A"},{"lance","A"}}) && tale.problem.empty());
+    CHECK(q.classes[0].looks == (std::map<string,string>{{"lance","JID_SOLDIER"}}));
+    pick("look lance","JID_HALBERDIER");
+    CHECK(q.classes[0].looks.at("lance") == "JID_HALBERDIER" && tale.problem.empty());
+    pick("rank lance","D"); // so that the list opens near its top
+    pick("rank lance",""); // Cannot use it
+    CHECK(q.classes[0].looks.empty() && !q.classes[0].own.ranks.count("lance") && tale.problem.empty());
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
+    hit("skill/SID_CRIT5/remove");
+    CHECK(q.classes[0].own.skills == std::vector<string>{"SID_SHOVE"} && tale.problem.empty() && back());
+    hit("tree/database/Items"); // the knife
+    fill("WEAPON/might","9");
+    CHECK(q.items[0].own.weapon == (std::map<string,int>{{"might",9}}) && tale.problem.empty());
+    hit("restore/WEAPON"); // As the copy
+    CHECK(encode(q) == whole);
+    hit("undo");
+    CHECK(q.items[0].own.weapon.size() == 1 && back());
+    pick("Rank to use it","E");
+    CHECK(q.items[0].own.rank == "E" && tale.problem.empty() && back());
+
+    hit("tree/database/Terrain"); // the riverbank
+    fill("BONUSES/avoid","20");
+    fill("BONUSES/heal","900"); // no more than all of it
+    CHECK(q.terrain[0].own == (std::map<string,int>{{"avoid",20},{"heal",100}}) && tale.problem.empty() && tale.limits.empty());
+    fill("COSTS OF MOVEMENT/foot","3");
+    fill("COSTS OF MOVEMENT/rider","90");
+    CHECK(q.terrain[0].costs == (std::map<string,int>{{"foot",3},{"rider",20}}) && tale.problem.empty() && tale.limits.empty());
+    hit("restore/COSTS OF MOVEMENT");
+    CHECK(q.terrain[0].costs.empty());
+    hit("restore/BONUSES");
+    CHECK(q.terrain[0].own.empty() && encode(q) == whole);
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
+
+    // A package is a format 2 campaign with an ID of its own, checked against a disc.
+    auto pack = [&] { hit("menu/Build"); hit("menu/Make package..."); };
+    pack(); // no disc
+    CHECK(saga.requested == Picker::None && FindWindowByName("##studio dialog")->Active);
+    type(ImGuiKey_Escape);
+    hit("menu/File"); hit("menu/New campaign");
+    CHECK(q.format == 2 && q.id == "new-campaign" && tale.root().empty() && tale.problem.empty() && tale.limits.empty());
+    CHECK(q.army.size() == 1 && q.chapters[0].units[0].deploy == "join" && q.chapters[0].units[0].items.size() == 1);
+    CHECK(story.editing && tale.unplayable.empty());
+    pack();
+    type(ImGuiKey_Escape);
+    CHECK(saga.requested == Picker::None && FindWindowByName("##studio dialog") && q.id == "new-campaign");
+    hit("rename/new-campaign"); // the refusal opened Project settings: Rename
+    io.AddKeyEvent(ImGuiMod_Ctrl,true); type(ImGuiKey_A); io.AddKeyEvent(ImGuiMod_Ctrl,false); turn();
+    io.AddInputCharactersUTF8("first-steps"); turn();
+    type(ImGuiKey_Enter); turn();
+    CHECK(q.id == "first-steps" && saga.package_place() == fs::path("first-steps.zip"));
+
+    // A picture for a character: the project keeps a copy, so it needs a folder first.
+    hit("tree/database/Characters");
+    hit("portrait");
+    CHECK(saga.requested == Picker::None && q.characters[0].portrait.empty());
+    const auto gallery_home = fs::path(root).concat("-faces");
+    fs::remove_all(gallery_home);
+    fs::create_directories(gallery_home);
+    hit("save");
+    CHECK(saga.requested == Picker::SaveAs);
+    saga.picked(Picker::SaveAs,gallery_home / "project",{});
+    turn();
+    // One grey pixel, stored without compression.
+    auto grey = [&](const char* name, char shade) {
+        const char bytes[] = {'\x89','P','N','G',13,10,26,10, 0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,0,0,0,0,0,0,0,0,
+                              0,0,0,13,'I','D','A','T',0x78,1,1,2,0,'\xfd','\xff',0,shade,0,0,0,0,0,0,0,0,0,0,0,0,'I','E','N','D',0,0,0,0};
+        std::ofstream(gallery_home / name,std::ios::binary).write(bytes,sizeof bytes);
+        return gallery_home / name;
+    };
+    const auto sitter = q.characters[0].id;
+    auto choose = [&](const fs::path& picture, const char* field = "portrait") {
+        hit(field);
+        const bool asked = saga.requested == Picker::Picture;
+        saga.picked(Picker::Picture,picture,{});
+        turn();
+        return asked;
+    };
+    CHECK(choose({}) && q.characters[0].portrait.empty() && !tale.dirty()); // cancelled
+    CHECK(choose(grey("one.png",'\x10')) && q.characters[0].portrait == sitter+".png" && tale.problem.empty() && tale.dirty());
+    CHECK(fs::exists(gallery_home / "project/art" / (sitter+".png")));
+    CHECK(choose(grey("two.png",'\x20')) && q.characters[0].portrait == sitter+"-2.png"); // the first stays, for undo
+    hit("undo");
+    CHECK(q.characters[0].portrait == sitter+".png" && tale.problem.empty());
+    CHECK(choose(gallery_home / "two.png") && q.characters[0].portrait == sitter+"-2.png" && !fs::exists(gallery_home / "project/art" / (sitter+"-3.png")));
+    std::ofstream(gallery_home / "bad.png") << "no picture";
+    CHECK(choose(gallery_home / "bad.png") && q.characters[0].portrait == sitter+"-2.png" && FindWindowByName("##studio dialog")->Active);
+    type(ImGuiKey_Escape);
+    hit("no portrait");
+    CHECK(q.characters[0].portrait.empty() && tale.problem.empty());
+    // And one for an item, under a name of its own.
+    hit("tree/database/Items");
+    const auto thing = q.items[0].id;
+    CHECK(choose(gallery_home / "one.png","icon") && q.items[0].icon == thing+"-icon.png" && q.characters[0].portrait.empty());
+    CHECK(fs::exists(gallery_home / "project/art" / (thing+"-icon.png")) && tale.problem.empty());
+    hit("save");
+    CHECK(!tale.dirty());
+    std::string trouble;
+    const auto stored = fe10::campaign::load(gallery_home / "project",trouble);
+    CHECK(stored && stored->items[0].icon == q.items[0].icon);
+    hit("no icon");
+    CHECK(q.items[0].icon.empty() && tale.problem.empty());
+    hit("undo");
+    CHECK(q.items[0].icon == thing+"-icon.png");
+    // Music of a chapter: a WAV file, or a piece of the disc.
+    hit("tree/chapter/"+q.chapters[0].id+"/goal");
+    const auto place = q.chapters[0].id;
+    auto play = [&](const fs::path& sound) {
+        hit("own music");
+        const bool asked = saga.requested == Picker::Music;
+        saga.picked(Picker::Music,sound,{});
+        turn();
+        return asked;
+    };
+    CHECK(play(gallery_home / "bad.png") && q.chapters[0].music.empty() && FindWindowByName("##studio dialog")->Active);
+    type(ImGuiKey_Escape);
+    string sound("RIFF\0\0\0\0WAVEfmt \x10\0\0\0\1\0\1\0\x40\x1f\0\0\x80\x3e\0\0\2\0\x10\0" "data\x80\x3e\0\0",44);
+    sound.resize(44+16000); // a second of silence
+    std::ofstream(gallery_home / "hum.wav",std::ios::binary) << sound;
+    CHECK(play(gallery_home / "hum.wav") && q.chapters[0].music == place+".wav" && tale.problem.empty() && tale.dirty());
+    CHECK(fs::file_size(gallery_home / "project/art" / (place+".wav")) == sound.size());
+    pick("Theme of the map","");
+    CHECK(q.chapters[0].music.empty() && tale.problem.empty());
+    hit("undo");
+    CHECK(q.chapters[0].music == place+".wav");
+    fs::remove_all(gallery_home);
+    std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
+    return 0;
+}
+
+int main() {
+    IMGUI_CHECKVERSION();
+    CreateContext();
+    Studio::configure(1);
+    auto& io = GetIO();
+    io.DisplaySize = {1280,800};
+    io.DeltaTime = 1.f/60;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+    unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
+    int status = run();
+    DestroyContext();
+    return status;
+}
