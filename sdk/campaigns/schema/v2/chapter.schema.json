@@ -327,19 +327,25 @@
             "description": "Show the speaker's portrait there. On the map only left and right: lines with one that follow each other make one conversation. In front of a background or on a world map the speaker stays there, and all seven places exist."
           },
           "background": {
-            "description": "From here on the lines play in front of this picture: one in the folder art/, or one of the disc by its path, s/ and three characters.",
+            "description": "From here on the lines play in front of this picture: one in the folder art/, one of the disc by its path, s/ and three characters, or black for no picture.",
             "type": "string",
             "maxLength": 240,
-            "pattern": "([^/]\\.png|^s/[a-z0-9]{3})$"
+            "pattern": "([^/]\\.png|^s/[a-z0-9]{3}|^black)$"
+          },
+          "illustration": {
+            "description": "From here on the lines play over this picture, which shows whole on the screen: named as a background. Nobody stands in front of it. Not with background or map.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "([^/]\\.png|^s/[a-z0-9]{3}|^black)$"
           },
           "music": {
-            "description": "Music of the disc that starts with this background or map. Only in the intro and the outro.",
+            "description": "Music of the disc that starts with this background, illustration or map. Only in the intro and the outro.",
             "type": "string",
             "maxLength": 64,
             "pattern": "^BGM_[A-Z0-9_]+$"
           },
           "map": {
-            "description": "From here on the lines play on this world map: a picture in the folder art/, or tellius for the disc's. Only in the intro and the outro, and not with background.",
+            "description": "From here on the lines play on this world map: a picture in the folder art/, or tellius for the disc's. Only in the intro and the outro, and not with background or illustration.",
             "type": "string",
             "maxLength": 240,
             "pattern": "([^/]\\.png|^tellius)$"

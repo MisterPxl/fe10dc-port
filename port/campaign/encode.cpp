@@ -143,7 +143,7 @@ string chapter(const Chapter& c) {
            (c.also_lost.empty() ? "" : ", \"others\": " + ids(c.also_lost)) +
            (c.limit ? ", \"turns\": " + to_string(c.limit) : "") + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
-               return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("map", e.map) + optional("music", e.music) + optional("speaker", e.speaker) +
+               return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("illustration", e.illustration) + optional("map", e.map) + optional("music", e.music) + optional("speaker", e.speaker) +
                       optional("text", e.text) + optional("if", e.flag) + optional("side", e.side) + optional("mood", e.mood) +
                       optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + walks(e.walks) + on_map(e) + "}";
            }) +

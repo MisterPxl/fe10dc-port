@@ -290,10 +290,11 @@ string Studio::import_picture(const fs::path& picture) {
     rd::Picture seen;
     if (!read(picture,4,bytes)) return "Choose a PNG picture of 4 MB at most.";
     if (auto why = rd::png_read(bytes,seen); !why.empty()) return "Cannot use this picture: "+why+".";
+    const char* suffix = !scene ? item ? "-icon" : "" : backing == &Dialogue::map ? "-map" : backing == &Dialogue::illustration ? "-picture" : "-scene";
     string name;
-    if (auto why = keep(picture,bytes,id+(scene ? backed_by_map ? "-map" : "-scene" : item ? "-icon" : ""),".png",name); !why.empty()) return why;
+    if (auto why = keep(picture,bytes,id+suffix,".png",name); !why.empty()) return why;
     auto* told = scene ? &doc.project.chapters[size_t(who)].events[size_t(backed)] : nullptr;
-    auto& kept = told ? backed_by_map ? told->map : told->background : item ? doc.project.items[size_t(who)].icon : doc.project.characters[size_t(who)].portrait;
+    auto& kept = told ? told->*backing : item ? doc.project.items[size_t(who)].icon : doc.project.characters[size_t(who)].portrait;
     if (kept != name) {
         doc.before_change();
         kept = name;

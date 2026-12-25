@@ -491,7 +491,7 @@ A line with `walk` has no speaker and no text: units walk on the map, and the ne
 - The units of one line set out together. Two lines: one after the other. The camera goes to the first unit of the line and follows it.
 - They go around closed ground and past other units, whatever their `move`. It costs no action: in a talk, whoever talks can still act afterwards, from the new tile.
 - With `if`, they only walk when the flag is set. No other field goes with `walk`.
-- At any trigger on the map: `start`, `victory`, `defeat` and the [moments](#moments). Not in the `intro` or the `outro`, nor after a `background`.
+- At any trigger on the map: `start`, `victory`, `defeat` and the [moments](#moments). Not in the `intro` or the `outro`, nor after a `background` or an `illustration`.
 - **Somebody who comes in:** place the unit at the edge of the map, or let it [arrive](#arrivals) there, and walk it from there: in `start`, or in a moment of the turn of its arrival.
 - The faces of a conversation go away before a walk. The next line shows them again.
 - When the player skips the talk with PLUS, everybody is put on the last tile.
@@ -524,8 +524,9 @@ Two triggers exist only for them: `intro`, before the map is there, and `outro`,
 
 | Field | Meaning |
 |---|---|
-| `background` | A PNG in `art/`, or a picture of the disc (`s/` and its three characters). Another one later in the same trigger changes the place, and nobody stands there yet |
-| `music` | Only with a `background` or a [`map`](#the-world-map), in the `intro` or the `outro`: a label of the disc, `BGM_...`. It plays until another one, or until the map |
+| `background` | A PNG in `art/`, a picture of the disc (`s/` and its three characters), or `black` for no picture. Another one later in the same trigger changes the place, and nobody stands there yet |
+| `illustration` | Instead of a `background`, and named like one: the picture shows whole, on the whole screen, and [nobody stands in front of it](#black-screens-and-illustrations) |
+| `music` | Only with a `background`, an `illustration` or a [`map`](#the-world-map), in the `intro` or the `outro`: a label of the disc, `BGM_...`. It plays until another one, or until the map |
 | `speaker` | May be missing: a text without a name |
 | `text` | May be missing: the line is then only a picture, or somebody who comes in without a word |
 | `side` | The place of the speaker: `far-left`, `mid-left`, `left`, `center`, `right`, `mid-right`, `far-right`. They stay there until they leave, move, or somebody else takes the place. Who speaks without ever having had one is a voice from outside |
@@ -534,15 +535,33 @@ Two triggers exist only for them: `intro`, before the map is there, and `outro`,
 
 - Everybody but the speaker is darker. At most five stand there at once.
 - All lines of a scene have the same `if` as its first line.
-- The picture fills 608x296 and is cut where it does not fit. The game shows it with ornaments on both sides on a 16:9 screen.
+- The picture of a `background` fills 608x296 and is cut where it does not fit. The game shows it with ornaments on both sides on a 16:9 screen.
 - The builder writes the rhythm of the disc's English texts: a rest after a sentence, a shorter one after a comma, a closed mouth for "...". A page ends with a sentence when it can. Balloons with a portrait have it too.
 
 Seen in the running game (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/scenes/check.sh NEW_FOLDER`.
 
+#### Black screens and illustrations
+
+```json
+{"on": "intro", "background": "black", "speaker": "stranger", "text": "Can you hear me?"},
+{"on": "intro", "speaker": "nell", "side": "left", "text": "Who is there?"},
+{"on": "intro", "illustration": "views/shore.png", "text": "She had slept on the shore."},
+{"on": "intro", "speaker": "nell", "text": "Where am I?"}
+```
+
+- In front of `black` people stand and speak as in any scene. When nobody does from there on, the texts have a smaller window without a plate for a name.
+- Somebody whom nobody knows yet is a character of the database called `??` (`"name": "??"`), who speaks without a `side`: a voice.
+- Over an illustration only texts show, with the name of the speaker if there is one: no `side`, `leave`, `mood` or `eyes`.
+- An illustration is 608x448 in the game. Another shape is made to fit, in the middle of a black screen: nothing is cut off. On a 16:9 screen the game shows it with ornaments on both sides.
+- The window lies over the lower quarter of the picture. An illustration without any text shows for three seconds.
+- Both also work on the map, at `start`, `victory`, `defeat` and the [moments](#moments): the screen fades out and in again, and the map comes back at the end of the trigger.
+
+Seen in the running game in 4:3 and 16:9 (2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/frames/check.sh NEW_FOLDER`.
+
 ### The world map
 
 A line of the `intro` or the `outro` with a `map` opens a world map instead of a background: the narration of the game, with a camera, lights on places, routes that grow, and portraits.
-The lines after it play there, until another `map` or `background`.
+The lines after it play there, until another `map`, `background` or `illustration`.
 
 ```json
 {"on": "intro", "map": "maps/sea.png", "music": "BGM_EVT_NORMAL1", "text": "Two towns by the sea."},
@@ -633,7 +652,8 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 | Character `nell`, class `runner`, item `knife` | `PID_nell`, `JID_runner`, `IID_knife`: copies of `base` at the end of their tables. The disc has no lowercase name, so nothing collides |
 | `portrait` of `nell` | `Face/own_nell.cms` and `Face/wide/own_nell.cms`, a record at the end of both tables of faces, and the face of `PID_nell` |
 | A character in a [scene](#scenes) | A record `FID_L_nell` in both tables, and for an own `portrait` the files `own_L_nell.cms`, up to 288x280 |
-| `background` | A TPL in `s/` and a record `RID_own_0` at the end of `s/rect.bin`. One of the disc keeps its own |
+| `background` | A TPL in `s/` and a record `RID_own_0` at the end of `s/rect.bin`. One of the disc keeps its own, and `black` is `RID_MASK`, the black screen of the game |
+| `illustration` | The same, 608x448. The script shows it over `RID_MASK` |
 | `map` | One of the pictures `gmap/tpl/gmap_dayne` and `gmap_crimea`, with its copy for 16:9, under the name of a map of the disc that shows it. `tellius` is `GID_0302` |
 | `route` | A file `gmap/curve/own_<chapter>_<n>.bin` |
 | `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |

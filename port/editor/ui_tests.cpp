@@ -1146,7 +1146,16 @@ static int run() {
         hit("no world map");
         CHECK(lines[0].map.empty());
         CHECK(choose(gallery_home / "one.png","background") && lines[0].background == q.chapters[0].id+"-scene.png" && lines[0].map.empty());
-        for (int i = 0; i < 5; ++i) hit("undo");
+        hit("no background");
+        hit("black screen");
+        CHECK(lines[0].background == fe10::campaign::dark && tale.problem.empty());
+        hit("no background");
+        CHECK(choose(gallery_home / "one.png","illustration") && lines[0].illustration == q.chapters[0].id+"-picture.png" && lines[0].background.empty() && tale.problem.empty());
+        hit("add line");
+        CHECK(Hands::sees("Portrait"));
+        pick("Trigger","intro");
+        CHECK(lines.size() == 2 && lines[1].trigger == "intro" && tale.problem.empty() && !Hands::sees("Portrait")); // nobody stands there
+        for (int i = 0; i < 11; ++i) hit("undo");
         CHECK(q.chapters[0].events.empty() && tale.problem.empty());
         hit("tree/database/Characters");
     }

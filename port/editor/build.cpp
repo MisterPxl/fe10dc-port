@@ -183,7 +183,9 @@ string blocked_walk(const Project& p, const Chapter& c, const Plan& map, const I
 struct Step { string who; int x, y; bool leave; }; // on the map of the game
 // What happens on the world map, and then the text, if there is one.
 struct Shot { std::optional<Camera> camera{}; std::vector<campaign::Mark> marks{}; bool marked = false; std::optional<Curve> route{}; string come{}, side{}, leave{}, label{}; };
-struct Line { string label, flag, music{}; std::vector<Step> walks{}; string gid{}; std::vector<Shot> shots{}; };
+// What the script shows behind texts, black where there is no picture: its RID_ without the prefix, its place and its size in percent.
+struct Frame { string picture{}; int x = 0, y = 0, scale = 100; std::vector<string> labels{}; };
+struct Line { string label, flag, music{}; std::vector<Step> walks{}; string gid{}; std::vector<Shot> shots{}; std::optional<Frame> frame{}; };
 using Cues = std::map<string, std::vector<Line>>;
 
 // What a line of a map scene does there, for the script.
@@ -325,11 +327,15 @@ std::vector<string> cast_of(const std::vector<const Dialogue*>& lines) {
     }
     return out;
 }
-string scene_text(const std::vector<const Dialogue*>& lines, const string& picture) {
+constexpr const char* over_picture = "\x94\x77\x8c\x69\x89\xef\x98\x62";                  // RID_背景会話
+constexpr const char* over_black = "\x94\x77\x8c\x69\x82\xc8\x82\xb5\x89\xef\x98\x62"; // RID_背景なし会話
+constexpr const char* text_only = "\x82\xcc\x82\xdd\x89\xef\x98\x62";                     // RID_のみ会話: no portraits
+// Without a picture, the script shows what stands behind.
+string scene_text(const std::vector<const Dialogue*>& lines, const string& picture, const string& window = over_picture) {
     const auto cast = cast_of(lines);
     string out = "\x05" "FL|";
     for (auto& id : cast) out += "L_" + id + "|";
-    out += "|\x02" "BO\x04R\x94\x77\x8c\x69\x89\xef\x98\x62|"; // RID_背景会話
+    out += "|\x02" "BO\x04R" + window + "|";
     std::map<string, int> on; // who stands where
     constexpr char digits[] = "0123456789ABCDEF";
     auto spot = [&](const string& who) {
@@ -337,7 +343,7 @@ string scene_text(const std::vector<const Dialogue*>& lines, const string& pictu
         return string{digits[face], digits[on.at(who)]};
     };
     bool shown = false, spoke = false;
-    auto show = [&] { if (!shown) out += "\x04" "B" + picture + "|"; shown = true; };
+    auto show = [&] { if (!shown && !picture.empty()) out += "\x04" "B" + picture + "|"; shown = true; };
     auto go = [&](const string& who, bool wait) {
         out += "\x0c" + spot(who) + (wait ? "\x09" : "\x0f");
         on.erase(who);
@@ -382,6 +388,17 @@ string scene_text(const std::vector<const Dialogue*>& lines, const string& pictu
         spoke = true;
     }
     show();
+    return out;
+}
+
+// Texts that nobody says, over an illustration: without a list of faces the window has no plate for the name.
+string narration(const std::vector<const Dialogue*>& lines) {
+    string out = "\x02" "BO\x04R" + string(text_only) + "|";
+    const char* separator = "";
+    for (auto* e : lines) if (!e->text.empty()) for (auto& page : pages_of(e->text, 44)) {
+        out += separator + said(page) + "\x11";
+        separator = "\x10";
+    }
     return out;
 }
 
@@ -479,7 +496,8 @@ bool add_faces(Image& faces, const std::map<string, Shown>& wanted, bool wide) {
 // s/rect.bin, uncompressed: a record for each picture of the project, by number, as the disc's own of one layer. And the names
 // that the texts use for pictures of the disc. docs/formats/containers.md.
 string own_background(size_t n) { return "own_" + std::to_string(n); } // RID_ and s/. No file of the disc starts so
-bool add_backgrounds(Image& rects, size_t count, std::map<string, string>& disc) { // s/NAME to RID without its prefix
+struct Backdrop { string name; int width = background_width, height = background_height; }; // RID without its prefix
+bool add_backgrounds(Image& rects, const std::vector<int>& heights, std::map<string, Backdrop>& disc) { // by s/NAME
     auto& b = rects.data;
     constexpr uint32_t head = 0x18, layer = 0x24;
     auto text = [&](uint32_t at) { return at < b.size() ? string(b.begin() + at, std::find(b.begin() + at, b.end(), uint8_t(0))) : string{}; };
@@ -487,13 +505,14 @@ bool add_backgrounds(Image& rects, size_t count, std::map<string, string>& disc)
         if (offset + uint64_t(head) > b.size() || name.rfind("RID_", 0) != 0) continue;
         const uint32_t at = be(b, offset + 0x14);
         if (b[offset + 4] != 1 || at + uint64_t(layer) > b.size()) continue;
-        if (auto found = disc.find(text(be(b, at + 8))); found != disc.end() && found->second.empty()) found->second = name.substr(4);
+        if (auto found = disc.find(text(be(b, at + 8))); found != disc.end() && found->second.name.empty())
+            found->second = {name.substr(4), int(be(b, at + 0x20) >> 16), int(be(b, at + 0x20) & 0xffff)};
     }
-    for (size_t n = 0; n < count; ++n) {
+    for (size_t n = 0; n < heights.size(); ++n) {
         align(b);
         const uint32_t at = uint32_t(b.size());
         for (uint32_t v : {0u, 0x01000384u, 0x3f800000u, 0xffff0081u, 0u, at + head, 0x01000000u, 0u, 0u, 0u, 0x010000ffu, 0u, 0u, 0u,
-                           uint32_t(background_width) << 16 | uint32_t(background_height)}) word(b, v);
+                           uint32_t(background_width) << 16 | uint32_t(heights[n])}) word(b, v);
         const string name = own_background(n);
         set_be(b, at, uint32_t(push(b, "RID_" + name)));
         set_be(b, at + head + 8, uint32_t(push(b, "s/" + name)));
@@ -593,6 +612,27 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         s.call("GMapKill", line.gid);
         s.call("BlackOut");
     };
+    // A picture for the whole screen, or none, over whatever is there. RID_MASK is the black one of the game.
+    auto frame = [&](const Line& line, bool map) {
+        const auto& shown = *line.frame;
+        const string picture = "RID_" + shown.picture;
+        if (map) s.call("FadeOut_Wait", 400);
+        else s.call("BlackOut");
+        s.call("EvRectSet", "RID_MASK", 1);
+        if (!shown.picture.empty()) {
+            s.call("EvRectSet", picture, 1);
+            s.call("RectSetXYS", picture, shown.x, shown.y, shown.scale);
+        }
+        if (!line.music.empty()) s.call("BGM1Start", line.music);
+        s.call("FadeIn_Wait", 600);
+        for (auto& label : shown.labels) s.call("TalkEvent", label);
+        if (shown.labels.empty()) s.call("WaitM", 3000);
+        s.call("FadeOut_Wait", 600);
+        if (!shown.picture.empty()) s.call("RectKill", picture);
+        s.call("RectKill", "RID_MASK");
+        if (map) s.call("FadeIn_Wait", 400);
+        else s.call("BlackOut");
+    };
     auto speak = [&](const string& trigger) {
         auto found = cues.find(trigger);
         if (found == cues.end()) return;
@@ -603,8 +643,9 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 skip = s.skip_if_false();
             }
             if (!line.gid.empty()) world(line);
+            else if (line.frame) frame(line, !campaign::scene_only(trigger));
             else if (!line.music.empty()) s.call("BGM1Start", line.music);
-            if (!line.gid.empty()) {}
+            if (!line.gid.empty() || line.frame) {}
             else if (line.walks.empty()) s.call("TalkEvent", line.label);
             else walk(line.walks);
             if (!line.flag.empty()) s.here(skip);
@@ -1049,26 +1090,41 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         const auto& world = worlds[e.map] = world_of(e.map, number, view.width, view.height);
         if (own) for (bool wide : {false, true}) result.files["gmap/tpl/" + world.file + (wide ? "_w.cms" : ".cms")] = world_file(view, world, wide);
     }
-    std::map<string, size_t> own_backgrounds;
-    std::map<string, string> backgrounds; // of the disc
+    std::map<std::pair<string, bool>, size_t> own_scenery; // the picture, and whether it shows whole
+    std::vector<int> heights;                              // by number
+    std::map<string, Backdrop> disc_scenery;
+    bool scenes = false;
     for (auto& c : p.chapters) for (auto& e : c.events) {
-        if (e.background.empty()) continue;
-        if (!campaign::own_background(e.background)) { backgrounds[e.background]; continue; }
-        if (!own_backgrounds.emplace(e.background, own_backgrounds.size()).second) continue;
+        const bool whole = !e.illustration.empty();
+        const auto& path = whole ? e.illustration : e.background;
+        if (path.empty()) continue;
+        scenes = true;
+        if (path == campaign::dark) continue;
+        if (!campaign::own_background(path)) { disc_scenery[path]; continue; }
+        if (!own_scenery.emplace(std::pair{path, whole}, heights.size()).second) continue;
         Picture view;
-        if (auto why = picture("Background", e.background, view); !why.empty()) return why;
-        result.files["s/" + own_background(own_backgrounds.at(e.background))] = background_file(view);
+        if (auto why = picture(whole ? "Illustration" : "Background", path, view); !why.empty()) return why;
+        result.files["s/" + own_background(heights.size())] = whole ? illustration_file(view) : background_file(view);
+        heights.push_back(whole ? illustration_height : background_height);
     }
+    auto scenery = [&](const string& path, bool whole) -> Backdrop {
+        if (path == campaign::dark) return {"", background_width, illustration_height};
+        if (!campaign::own_background(path)) return disc_scenery.at(path);
+        const auto n = own_scenery.at({path, whole});
+        return {own_background(n), background_width, heights[n]};
+    };
     if (!worlds.empty()) {
         common["MPID_" + string(nobody)] = "";
         portraits[nobody] = {"FID_DUMMY", true};
     }
-    if (!own_backgrounds.empty() || !backgrounds.empty()) {
+    if (!heights.empty() || !disc_scenery.empty()) {
         Image rects;
         if (auto why = read("s/rect.bin", file); !why.empty()) return why;
-        if (!rects.read(file) || !add_backgrounds(rects, own_backgrounds.size(), backgrounds)) return "s/rect.bin has an unknown layout.";
-        for (auto& [path, name] : backgrounds) if (name.empty()) return "Your disc has no background called " + path + ".";
-        if (!own_backgrounds.empty()) result.files["s/rect.bin"] = rects.write();
+        if (!rects.read(file) || !add_backgrounds(rects, heights, disc_scenery)) return "s/rect.bin has an unknown layout.";
+        for (auto& [path, found] : disc_scenery) if (found.name.empty()) return "Your disc has no background called " + path + ".";
+        if (!heights.empty()) result.files["s/rect.bin"] = rects.write();
+    }
+    if (scenes) {
         common["MPID_" + string(nobody)] = "";
         portraits[nobody] = {"FID_DUMMY", true};
     }
@@ -1121,10 +1177,36 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
                 const auto& first = *lines.front();
                 cues[trigger].push_back({"", first.flag, first.music, {}, worlds.at(first.map).gid, std::move(shots[trigger])});
                 shots[trigger].clear();
+            } else if (!lines.empty() && (!lines.front()->illustration.empty() || lines.front()->background == campaign::dark)) {
+                const auto& first = *lines.front();
+                const bool whole = !first.illustration.empty();
+                Frame frame;
+                if (whole) { // in the middle of the screen, which is as large as an illustration of the project
+                    const auto shown = scenery(first.illustration, true);
+                    frame.picture = shown.name;
+                    frame.scale = std::max(1, int(100*std::min(double(background_width)/shown.width, double(illustration_height)/shown.height)));
+                    frame.x = (background_width - shown.width)/2; // the game scales around the middle of the picture
+                    frame.y = (illustration_height - shown.height)/2;
+                }
+                auto tell = [&](const std::vector<const Dialogue*>& part) {
+                    if (std::none_of(part.begin(), part.end(), [](auto* l) { return !l->text.empty() || !l->side.empty(); })) return;
+                    const bool told = std::all_of(part.begin(), part.end(), [](auto* l) { return l->speaker.empty(); });
+                    frame.labels.push_back("MS_" + std::to_string(dialogue.size()));
+                    dialogue.emplace(frame.labels.back(), told ? narration(part) : scene_text(part, "", whole ? text_only : over_black));
+                };
+                if (whole) { // without portraits, a text that nobody says can do without the plate for the name
+                    std::vector<const Dialogue*> part;
+                    for (auto* l : lines) {
+                        if (l->text.empty()) continue;
+                        if (!part.empty() && part.back()->speaker.empty() != l->speaker.empty()) { tell(part); part.clear(); }
+                        part.push_back(l);
+                    }
+                    tell(part);
+                } else tell(lines);
+                cues[trigger].push_back({"", first.flag, first.music, {}, {}, {}, std::move(frame)});
             } else if (!lines.empty()) {
                 const auto& picture = lines.front()->background;
-                add(*lines.front(), picture.empty() ? conversation(lines) :
-                                    scene_text(lines, campaign::own_background(picture) ? own_background(own_backgrounds.at(picture)) : backgrounds.at(picture)));
+                add(*lines.front(), picture.empty() ? conversation(lines) : scene_text(lines, scenery(picture, false).name));
             }
             lines.clear();
         };

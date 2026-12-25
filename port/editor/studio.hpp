@@ -166,8 +166,8 @@ private:
     bool picture_field(Table, const string& id, string& path, const char* name, const char* without, int scene = -1);
     string import_picture(const fs::path& picture); // for `sitter`. Why it cannot, or nothing
     std::pair<Table,string> sitter; // the character or item whose picture is being chosen
-    int backed = -1;                // or, when not negative, the line whose background it is, in the chapter of this ID
-    bool backed_by_map = false;     // or its world map
+    int backed = -1;                // or, when not negative, the line whose picture it is, in the chapter of this ID
+    string Dialogue::*backing = &Dialogue::background; // and which one: background, illustration or map
     void world_fields(Dialogue&, bool mapped); // the world map of a line, and what it does there
     void music_field(Chapter&);
     string import_music(const fs::path& sound); // for `scored`, the chapter whose music is being chosen

@@ -218,6 +218,10 @@ layer: +0x00 u8 1, +0x04 u32 0, +0x08 ptr TPL path ("s/9s0"), +0x0C u32 0,
 
 The builder of campaigns adds pictures (2026-12-25): a TPL of 608x296 in RGB565, and a copy of a record with one layer, its name and its path changed, with a label. The game shows them with `[B<name>]`.
 
+A script shows a picture without a text: `EvRectSet(RID, 1)`, then `RectSetXYS(RID, x, y, percent)`, and `RectKill(RID)` at the end (2026-12-25, `script_checks/frames`). The screen is 608x448; `x` and `y` are the top left corner of the
+picture at its full size, and the size changes around its middle. The last field of a layer is thus its width and height: 608x448 for 126 records of one layer, 608x296 for 166, up to 1024 pixels a side for others, which the disc's scripts move across the screen.
+`RID_MASK` (black) and `RID_WMASK` (white) cover the whole screen, the map too. They are records of `window/RectDesc*.bin`.
+
 `window/RectBase_en.bin` etc. use the same RID record type for UI panels.
 
 ## `Face/facedata.bin` (portrait table)

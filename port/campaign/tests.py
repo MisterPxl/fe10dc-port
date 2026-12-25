@@ -763,12 +763,12 @@ class Format2Tests(Project):
                 ([dict(nell, background="s/f94")], None), ([hall, without(nell, "speaker")], None), ([dict(hall, music="BGM_EVT_NORMAL1"), nell], None),
                 ([hall, dict(without(nell, "text"), side="left"), ivo], None), ([hall, dict(nell, side="mid-left", mood="smile", eyes="closed"), gone, nell], None),
                 ([hall, hall, nell], None), (crowd and [hall] + crowd, None), ([dict(hall, **{"if": flag}), dict(nell, **{"if": flag})], None),
-                ([nell], "#/events/0: the intro has no battle map: its first line needs a background or a map"),
+                ([nell], "#/events/0: the intro has no battle map: its first line needs a background, an illustration or a map"),
                 ([dict(nell, on="outro"), dict(hall, on="outro")], "#/events/0: the outro has no battle map"),
                 ([dict(hall, background="views/none.png"), nell], "#/events/0/background"), ([dict(hall, background="s/hall"), nell], "#/events/0/background"),
                 ([dict(hall, background="../hall.png"), nell], "#/events/0/background"),
                 ([dict(hall, music="hall.wav"), nell], "#/events/0/music"), ([hall, dict(nell, music="BGM_EVT_NORMAL1")], "#/events/1/music: needs a background"),
-                ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background or a map, in the intro or the outro"),
+                ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background, an illustration or a map, in the intro or the outro"),
                 ([hall, dict(nell, **{"if": flag})], "#/events/1: the lines of a scene have the same if as its first line"),
                 ([hall, gone], "#/events/1/leave: nell is not in the scene"), ([hall, dict(nell, side="left"), dict(gone, text="Bye.")], "#/events/2/leave: goes without text and side"),
                 ([hall, dict(nell, side="left"), dict(ivo, side="left"), gone], "#/events/3/leave: nell is not in the scene"),
@@ -778,6 +778,22 @@ class Format2Tests(Project):
                 ([hall, dict(nell, side="left", mood="angry")], "#/events/1/mood: expected one of smile"),
                 ([dict(gone, on="start")], "#/events/0: missing field text"), ([dict(nell, on="start", eyes="half")], "#/events/0: mood and eyes need a side"),
                 ([dict(nell, on="start", side="left", eyes="half")], None), ([dict(nell, on="start", voice="x")], "unknown field voice")):
+            with self.subTest(lines=lines):
+                self.write(MAP, dict(original, events=lines))
+                self.check(problem, target=True)
+        # In front of black, or over a picture for the whole screen.
+        black, whole = {"on": "intro", "background": "black"}, {"on": "intro", "illustration": "views/hall.png"}
+        for lines, problem in (
+                ([black, nell], None), ([dict(black, text="Far away."), dict(nell, side="left", mood="smile"), gone], None), ([dict(black, music="BGM_EVT_NORMAL1")], None),
+                ([dict(black, on="start"), dict(nell, on="start")], None), ([whole, nell, without(nell, "speaker")], None), ([dict(nell, illustration="s/f94", music="BGM_EVT_NORMAL1")], None),
+                ([dict(whole, on="victory"), dict(nell, on="victory")], None), ([hall, dict(nell, side="left"), whole, nell, black, dict(nell, side="right")], None),
+                ([dict(whole, illustration="black"), nell], None), ([dict(whole, background="black")], "#/events/0/illustration: a line has an illustration, a map or a background, not two of them"),
+                ([dict(whole, map="tellius")], "#/events/0/illustration: a line has an illustration"),
+                ([whole, dict(nell, side="left")], "#/events/1/side: nobody stands in front of an illustration"), ([whole, dict(nell, mood="smile")], "#/events/1/mood: nobody stands"),
+                ([whole, dict(nell, eyes="half")], "#/events/1/eyes: nobody stands"), ([whole, gone], "#/events/1/leave: nobody stands"),
+                ([whole, dict(nell, view={"x": 1, "y": 1, "height": 9})], "#/events/1/view: needs a map before it"),
+                ([dict(whole, illustration="views/none.png")], "#/events/0/illustration"), ([dict(whole, illustration="white")], "#/events/0/illustration: expected a portable relative path to a .png file, s/NAME of the disc or black"),
+                ([dict(whole, map="black", illustration="s/f94")], "#/events/0/map")):
             with self.subTest(lines=lines):
                 self.write(MAP, dict(original, events=lines))
                 self.check(problem, target=True)

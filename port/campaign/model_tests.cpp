@@ -119,6 +119,7 @@ int main() {
         lines.back().marks = {{{1, 2}, "red"}, {{3, 4}, "yellow"}};
         lines.back().route = fe10::campaign::Route{{{1, 2}, {3, 4}}, "blue"};
         lines.emplace_back(), lines.back().trigger = "intro", lines.back().marks.emplace(); // puts them out
+        lines.emplace_back(), lines.back().trigger = "intro", lines.back().illustration = "views/hall.png";
         calm.characters[0].portrait = "nell.png";
         calm.characters[0].mouth = {"mouth.png", {8, 40}};
         const auto scene = fe10::campaign::encode(calm);
@@ -132,6 +133,7 @@ int main() {
         CHECK(has("chapters/crossing.json", "\"marks\": [{\"x\": 1, \"y\": 2, \"color\": \"red\"}, {\"x\": 3, \"y\": 4, \"color\": \"yellow\"}]"));
         CHECK(has("chapters/crossing.json", "\"route\": {\"points\": [{\"x\": 1, \"y\": 2}, {\"x\": 3, \"y\": 4}], \"color\": \"blue\"}"));
         CHECK(has("chapters/crossing.json", "{\"on\": \"intro\", \"marks\": []}"));
+        CHECK(has("chapters/crossing.json", "{\"on\": \"intro\", \"illustration\": \"views/hall.png\"}"));
         CHECK(has("database.json", "\"mouth\": {\"picture\": \"mouth.png\", \"x\": 8, \"y\": 40}") && !has("database.json", "\"eyes\""));
     }
     const auto& hill = next->chapters[1];
@@ -164,11 +166,15 @@ int main() {
         std::ofstream(copy / "art/views/hall.png") << "a hall";
         drawn.chapters[0].events[1].map = "views/sea.png", drawn.chapters[0].events[1].trigger = "outro";
         std::ofstream(copy / "art/views/sea.png") << "a sea";
+        const auto trigger = drawn.chapters[1].events[1].trigger;
+        drawn.chapters[1].events.push_back({trigger, "", ""}), drawn.chapters[1].events.back().illustration = "views/dusk.png";
+        drawn.chapters[1].events.push_back({trigger, "", ""}), drawn.chapters[1].events.back().background = fe10::campaign::dark; // no file
+        std::ofstream(copy / "art/views/dusk.png") << "dusk";
         drawn.items[0].icon = "knife.png";
         drawn.chapters[0].music = "ford.wav"; // it goes with the pictures
         drawn.chapters[1].music = "BGM_MAP04";
         std::ofstream(copy / "art/ford.wav") << "a song";
-        const std::vector<std::string> named{"army/eyes.png", "army/nell.png", "ford.wav", "knife.png", "views/hall.png", "views/sea.png"};
+        const std::vector<std::string> named{"army/eyes.png", "army/nell.png", "ford.wav", "knife.png", "views/dusk.png", "views/hall.png", "views/sea.png"};
         CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
         fe10::campaign::ProjectFiles pictured;
         CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());

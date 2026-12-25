@@ -15,18 +15,20 @@ std::vector<Record> with(const char* none, std::vector<Record> all) {
     all.insert(all.begin(),{"",none});
     return all;
 }
-// What stands behind the line: a background or a world map, its own or that of a line before.
-enum class Behind { Nothing, Background, Map };
+// What stands behind the line, its own or that of a line before.
+enum class Behind { Nothing, Background, Illustration, Map };
 Behind behind(const Chapter& c, int line) {
     for (int i = line; i >= 0; --i) {
         auto& e = c.events[size_t(i)];
-        if (e.trigger == c.events[size_t(line)].trigger && e.opens()) return e.map.empty() ? Behind::Background : Behind::Map;
+        if (e.trigger == c.events[size_t(line)].trigger && e.opens())
+            return !e.map.empty() ? Behind::Map : !e.illustration.empty() ? Behind::Illustration : Behind::Background;
     }
     return Behind::Nothing;
 }
 // A line without a word, in the list.
 string silent(const Dialogue& e) {
-    return !e.side.empty() ? "Comes in" : !e.map.empty() ? "World map "+e.map : !e.background.empty() ? "Background "+e.background :
+    return !e.side.empty() ? "Comes in" : !e.map.empty() ? "World map "+e.map : e.background == campaign::dark ? "Black screen" :
+           !e.background.empty() ? "Background "+e.background : !e.illustration.empty() ? "Illustration "+e.illustration :
            e.route ? "Route" : e.view ? "View" : "Marks";
 }
 std::vector<Record> tints(int count) {
@@ -1047,7 +1049,8 @@ void Studio::event_properties() {
     else {
         reference("Speaker",event.speaker,scene ? with("Nobody",records(doc.project.characters)) : records(doc.project.characters));
         // A field that no longer applies stays in sight while it is set: the project says what is wrong, and here it goes away.
-        const bool leaves = (scene && !event.speaker.empty()) || event.leave, on_map = doc.army() && !scene && !campaign::scene_only(event.trigger);
+        const bool stage = scene && back != Behind::Illustration; // for portraits
+        const bool leaves = (stage && !event.speaker.empty()) || event.leave, on_map = doc.army() && !scene && !campaign::scene_only(event.trigger);
         if (leaves || on_map) {
             prop("Does");
             string does = event.leave ? "leave" : "";
@@ -1069,7 +1072,7 @@ void Studio::event_properties() {
             }
         }
         const bool looks = !event.mood.empty() || !event.eyes.empty();
-        if (doc.army() && !event.leave && (!event.speaker.empty() || !event.side.empty() || looks)) {
+        if (doc.army() && !event.leave && ((!event.speaker.empty() && back != Behind::Illustration) || !event.side.empty() || looks)) {
             reference("Portrait",event.side,scene ? scene_portraits : portraits);
             if (!event.side.empty() && !scene) wrap("Lines with a portrait make one conversation.",faint);
             if ((scene && back != Behind::Map) || (!scene && !event.side.empty()) || looks) {
@@ -1082,7 +1085,15 @@ void Studio::event_properties() {
             if (campaign::scene_only(event.trigger) || !event.map.empty() || event.on_map()) world_fields(event,back == Behind::Map);
             prop("Background");
             if (picture_field(Table::Characters,c.id,event.background,"background","With one, the lines from here on play in front of it, with large portraits.",line))
-                wrap("608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
+                wrap(event.background == campaign::dark ? "Lines that nobody says need no portrait here." :
+                     "608 x 296 is the size in the game. Another size fills the frame, and what does not fit is cut off.",faint);
+            else if (event.background.empty() && button("black screen","Black screen",Icon::Plus,-1,Look::Flat,"The lines from here on play in front of black")) {
+                doc.before_change();
+                event.background = campaign::dark;
+            }
+            prop("Illustration");
+            if (picture_field(Table::Characters,c.id,event.illustration,"illustration","With one, the lines from here on play over a picture of the whole screen, without portraits.",line))
+                wrap("608 x 448 is the size in the game. Another size is made to fit on black, and nothing is cut off.",faint);
             if ((event.opens() && campaign::scene_only(event.trigger)) || !event.music.empty()) {
                 std::vector<Record> choices{{"","As before"}};
                 choices.insert(choices.end(),catalog.music.begin(),catalog.music.end());
@@ -1222,11 +1233,14 @@ void Studio::base_record(string& base, const char* prefix) {
 // True when there is a picture and it can be described.
 bool Studio::picture_field(Table of, const string& id, string& path, const char* name, const char* without, int scene) {
     const bool kept = !doc.root().empty() && !doc.example;
+    const bool black = scene >= 0 && path == campaign::dark;
     BeginDisabled(!kept);
-    if (button(name,path.empty() ? "Choose a PNG..." : path.c_str(),Icon::Folder,-1)) {
+    if (button(name,path.empty() ? "Choose a PNG..." : black ? "Black screen" : path.c_str(),Icon::Folder,-1)) {
         sitter = {of,id};
         backed = scene;
-        backed_by_map = scene >= 0 && &path == &doc.current().events[size_t(scene)].map;
+        if (scene >= 0)
+            for (auto field : {&Dialogue::background,&Dialogue::illustration,&Dialogue::map})
+                if (&path == &(doc.current().events[size_t(scene)].*field)) backing = field;
         requested = Picker::Picture;
     }
     EndDisabled();
@@ -1236,7 +1250,8 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
     }
     const auto folder = (doc.root() / "art").u8string();
     const auto shown = gallery.look({Gallery::Subject::File,string(folder.begin(),folder.end()),path});
-    if (shown.state == Gallery::Ready) {
+    if (black) {}
+    else if (shown.state == Gallery::Ready) {
         constexpr float page = Gallery::page_size, cell = Gallery::size;
         const ImVec2 from{(shown.column*cell+.5f)/page,(shown.row*cell+.5f)/page}, at = GetCursorScreenPos();
         GetWindowDrawList()->AddRectFilled(at,at+ImVec2(cell,cell),raised,3);

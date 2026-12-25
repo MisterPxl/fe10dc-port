@@ -112,6 +112,7 @@ struct Route { std::vector<Tile> points; std::string color; }; // an arrow that 
 inline constexpr const char* map_colors[]{"red", "green", "blue", "yellow"};
 inline constexpr size_t route_colors = 3, most_marks = 20, most_routes = 8; // that the game knows, the last two at once
 inline constexpr size_t most_points = 16; // of a route
+inline constexpr char dark[] = "black";         // instead of a picture
 inline constexpr char disc_map[] = "tellius";  // the only map of the disc that a project can name
 struct Dialogue {
     std::string trigger, speaker, text; // start, victory, defeat or, in format 2, intro, outro or the ID of a moment
@@ -119,8 +120,9 @@ struct Dialogue {
     std::string side{}; // Format 2: left or right, where the speaker's portrait stands. Empty: a window without one
     // Format 2: a scene in front of a picture, until the next one or the end of the trigger. `side` is then one of
     // scene_places, and whoever has a place keeps it. A line without text only moves people.
-    std::string background{}; // a PNG in art/, or s/NAME of the disc
-    std::string music{};      // BGM_* of the disc, from this background on. Only in the intro and the outro
+    std::string background{}; // a PNG in art/, s/NAME of the disc, or dark
+    std::string illustration{}; // the same, whole on the screen: nobody stands in front of it
+    std::string music{};      // BGM_* of the disc, from this picture on. Only in the intro and the outro
     std::string mood{};       // smile, for this line
     std::string eyes{};       // closed or half, for this line
     bool leave = false;       // the speaker goes away
@@ -132,7 +134,7 @@ struct Dialogue {
     std::optional<View> view{};                 // where the camera goes, or stands with `map`
     std::optional<std::vector<Mark>> marks{};   // instead of those before. An empty list takes them away
     std::optional<Route> route{};               // stays until the scene ends
-    bool opens() const { return !(background + map).empty(); } // a scene
+    bool opens() const { return !(background + illustration + map).empty(); } // a scene
     bool on_map() const { return view || marks || route; }
 };
 inline constexpr const char* scene_places[]{"far-left", "mid-left", "left", "center", "right", "mid-right", "far-right"};
@@ -199,7 +201,7 @@ struct Chapter : Record {
 };
 inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
 inline bool own_map(const std::string& picture) { return !picture.empty() && picture != disc_map; }
-inline bool own_background(const std::string& picture) { return picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0); }
+inline bool own_background(const std::string& picture) { return picture != dark && (picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0)); }
 inline constexpr int strongest_wall = 100; // HP
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later

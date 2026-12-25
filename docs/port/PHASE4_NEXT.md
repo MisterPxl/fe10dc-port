@@ -180,6 +180,8 @@ Only what step 6 needs, in this order. Add a field to the format only with its g
 
 8. [x] The world map with narration, before and after the map of a chapter: camera, lights, routes, portraits, chosen by the user on 2026-12-25 (macOS ARM64, Rev 0,
        [evidence](EDITOR_PLAN.md#the-world-map-macos-arm64-rfee01-rev-0-2026-12-25)). Small figures that walk on it are not part of it.
+9. [x] Black screens and whole pictures in scenes, asked for by the user on 2026-12-25 (macOS ARM64, Rev 0,
+       [evidence](EDITOR_PLAN.md#black-screens-and-illustrations-macos-arm64-rfee01-rev-0-2026-12-25)).
 
 Later: supports, forge, shops, custom 3D characters.
 

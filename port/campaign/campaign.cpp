@@ -392,8 +392,8 @@ struct Catalog {
     static std::string background(Field f) {
         const auto s = f.text();
         const bool disc = s.size() == 5 && s.rfind("s/", 0) == 0 && s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789", 2) == std::string::npos;
-        if (!disc && !(portable_path(s) && s.size() > 4 && s.compare(s.size() - 4, 4, ".png") == 0))
-            f.fail("expected a portable relative path to a .png file, or s/NAME of the disc");
+        if (!disc && s != dark && !(portable_path(s) && s.size() > 4 && s.compare(s.size() - 4, 4, ".png") == 0))
+            f.fail("expected a portable relative path to a .png file, s/NAME of the disc or " + std::string(dark));
         return s;
     }
 
@@ -405,7 +405,7 @@ struct Catalog {
     }
 
     // Who stands in front of the picture of a scene, line after line of one trigger.
-    struct Stage { bool open = false, map = false; size_t routes = 0; std::string flag; std::map<std::string, std::string> places; }; // by character
+    struct Stage { bool open = false, map = false, whole = false; size_t routes = 0; std::string flag; std::map<std::string, std::string> places; }; // by character
     static void staged(Field e, const Dialogue& line, Stage& stage) {
         if (!line.walks.empty()) {
             if (scene_only(line.trigger)) return e["walk"].fail("the " + line.trigger + " has no map to walk on");
@@ -413,14 +413,15 @@ struct Catalog {
             return;
         }
         if (!line.map.empty() && !line.background.empty()) return e["map"].fail("a line has a map or a background, not both");
+        if (!line.illustration.empty() && !(line.map + line.background).empty()) return e["illustration"].fail("a line has an illustration, a map or a background, not two of them");
         if (!line.map.empty() && !scene_only(line.trigger)) return e["map"].fail("the world map shows in the intro and the outro only");
-        if (line.opens()) stage = {true, !line.map.empty(), 0, line.flag, {}};
+        if (line.opens()) stage = {true, !line.map.empty(), !line.illustration.empty(), 0, line.flag, {}};
         if (!line.music.empty() && (!line.opens() || !scene_only(line.trigger)))
-            e["music"].fail("needs a background or a map, in the intro or the outro");
+            e["music"].fail("needs a background, an illustration or a map, in the intro or the outro");
         if (line.on_map() && !stage.map) return e[line.view ? "view" : line.marks ? "marks" : "route"].fail("needs a map before it");
         if (line.route && ++stage.routes > most_routes) e["route"].fail("more than " + std::to_string(most_routes) + " routes on one map");
         if (!stage.open) {
-            if (scene_only(line.trigger)) return e.fail("the " + line.trigger + " has no battle map: its first line needs a background or a map");
+            if (scene_only(line.trigger)) return e.fail("the " + line.trigger + " has no battle map: its first line needs a background, an illustration or a map");
             if (line.speaker.empty()) return e.fail("missing field speaker");
             if (line.text.empty()) return e.fail("missing field text");
             if (!line.side.empty() && line.side != "left" && line.side != "right") return e["side"].fail("without a background, expected one of left right");
@@ -429,6 +430,8 @@ struct Catalog {
             return;
         }
         if (line.flag != stage.flag) return e.fail("the lines of a scene have the same if as its first line");
+        if (stage.whole && (!line.side.empty() || line.leave || !(line.mood + line.eyes).empty()))
+            return e[!line.side.empty() ? "side" : line.leave ? "leave" : line.mood.empty() ? "eyes" : "mood"].fail("nobody stands in front of an illustration");
         if (stage.map && !(line.mood + line.eyes).empty()) return e[line.mood.empty() ? "eyes" : "mood"].fail("faces do not move on the world map");
         const bool there = stage.places.count(line.speaker) != 0;
         if (line.speaker.empty() && (!line.side.empty() || line.leave || !(line.mood + line.eyes).empty())) return e.fail("missing field speaker");
@@ -694,7 +697,7 @@ struct Catalog {
         if (v2) triggers.insert(triggers.end(), {"intro", "outro"});
         for (auto& m : out.moments) triggers.push_back(m.id);
         doc["events"].each([&](Field e) {
-            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave", "walk", "map", "view", "marks", "route"});
+            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave", "walk", "illustration", "map", "view", "marks", "route"});
             else e.object({"on", "speaker", "text"});
             auto& line = out.events.emplace_back();
             line.trigger = e["on"].choice(triggers);
@@ -705,6 +708,7 @@ struct Catalog {
             if (has("side")) line.side = e["side"].choice(Keys(std::begin(scene_places), std::end(scene_places)));
             if (has("background")) line.background = background(e["background"]);
             if (has("music")) line.music = e["music"].disc("BGM_");
+            if (has("illustration")) line.illustration = background(e["illustration"]);
             if (has("map")) line.map = world(e["map"]);
             auto point = [](Field p) { return Tile{p["x"].number(), p["y"].number()}; };
             if (has("view")) {
@@ -850,6 +854,8 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         for (size_t i = 0; i < chapter.events.size(); ++i)
             if (own_background(chapter.events[i].background) &&
                 !stored(chapter.events[i].background, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/background", 4)) return std::nullopt;
+            else if (own_background(chapter.events[i].illustration) &&
+                     !stored(chapter.events[i].illustration, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/illustration", 4)) return std::nullopt;
             else if (own_map(chapter.events[i].map) &&
                      !stored(chapter.events[i].map, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/map", 4)) return std::nullopt;
         if (own_music(chapter.music) && !stored(chapter.music, "chapters/" + chapter.id + ".json#/music", 64)) return std::nullopt;
@@ -885,7 +891,7 @@ std::vector<std::string> art_files(const Project& project) {
         for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture}) if (!path.empty()) names.insert(path);
     for (const auto& c : project.chapters)
         for (const auto& e : c.events) {
-            if (own_background(e.background)) names.insert(e.background);
+            for (auto* picture : {&e.background, &e.illustration}) if (own_background(*picture)) names.insert(*picture);
             if (own_map(e.map)) names.insert(e.map);
         }
     for (const auto& i : project.items) if (!i.icon.empty()) names.insert(i.icon);

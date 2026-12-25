@@ -33,6 +33,9 @@ Face face(const Picture& picture, const Moving& mouth, const Moving& eyes, bool 
 constexpr int background_width = 608, background_height = 296;
 constexpr double background_stretch = 1; // of the game, sideways
 Bytes background_file(const Picture& picture);
+// The same for the whole screen: nothing is cut off, and black fills the rest.
+constexpr int illustration_height = 448;
+Bytes illustration_file(const Picture& picture);
 // A texture without compression: the picture on black, with its top left corner there and larger by these factors.
 Bytes plain_file(const Picture& picture, int width, int height, double left, double top, double scale_x, double scale_y);
 

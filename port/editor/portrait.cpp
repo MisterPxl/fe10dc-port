@@ -253,6 +253,11 @@ Bytes background_file(const Picture& picture) {
                       (background_height - picture.height*scale_y)/2, scale_x, scale_y);
 }
 
+Bytes illustration_file(const Picture& picture) {
+    const double scale = std::min(double(background_width)/picture.width, double(illustration_height)/picture.height);
+    return plain_file(picture, background_width, illustration_height, (background_width - picture.width*scale)/2, (illustration_height - picture.height*scale)/2, scale, scale);
+}
+
 // The sheet has 12 rows of 32 cells, and the last 8 are the items. All cells share 256 colours: the pictures get those
 // that the cells left do not need, and take the closest one when that is not enough. The disc's icons do not change.
 bool draw_icons(Bytes& file, const std::map<int, Picture>& icons) {

@@ -1344,8 +1344,8 @@ static int run_goals(const fs::path& sample, const fs::path& host, const fs::pat
             CHECK(told);
             auto& lines = told->chapters[0].events;
             const auto who = told->chapters[0].units[0].character;
-            lines = {{"intro",who,"Good evening.",{},"center"},{"outro",who,"Good morning.",{},"left"}};
-            lines[0].background = "dusk.png", lines[1].background = "dawn.png";
+            lines = {{"intro",who,"Good evening.",{},"center"},{"outro",who,"Good morning."}};
+            lines[0].background = "dusk.png", lines[1].illustration = "dawn.png";
             CHECK(project.save(*told).empty());
         }
         Desk desk(game,base / goal,out);

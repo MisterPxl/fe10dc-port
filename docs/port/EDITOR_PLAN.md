@@ -437,6 +437,22 @@ All are optional.
 - **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
 - Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, a full pack at the victory.
 
+### Black screens and illustrations, macOS ARM64, RFEE01 Rev 0, 2026-12-25
+
+A scene can play in front of black, or over a picture that shows whole on the screen ([format](../formats/campaign.md#black-screens-and-illustrations)).
+`script_checks/frames` plays one campaign in 4:3 and 16:9 at once, in under half a minute: every line passes.
+
+- **Seen in the game**, in both formats: a text without a name, a voice called `??` and a portrait in front of black; a picture of the project of 4:3, a wide one and a tall one, with all sides on the screen; three of the disc, larger than the screen;
+  a picture without a text; before the map, at its start, at the victory and after it.
+- **By hand-written bots**, looked at in 16:9 pictures: the same at a turn, in an area, in a talk, before a fight, at a death and at the defeat, and the map comes back; the scenes skipped with PLUS in the `intro` and at the victory.
+- **How:** the commands and windows of the disc's own scripts ([containers.md](../formats/containers.md#s-directory-and-srectbin-conversation-backgrounds-and-cgs), [text.md](../formats/text.md)), no hook and no change in the game code.
+- **Found by failing:** the builder could not write a negative number in a script, and said "too much dialogue". It now does as the disc: the number, then `neg`.
+- **`verify.py`** reads the windows, the pictures, their places and their sizes again without the builder's code.
+- **In Campaign Studio:** **Dialogue** has **Black screen** and **Illustration**. `fe10_editor_ui` clicks them. **F5** plays an illustration after the victory (`FE10_GOAL=scene fe10_editor_engine_tests --goals`). Not looked at in the real application.
+- **The rest:** the 22 other campaign checks of `script_checks` pass; 51 projects without the new fields build the same files as before; graphics tests 15 of 15, format tests 35 of 35, editor tests with ASan and UBSan 6 of 6.
+- **Known:** with nine games at once on one computer, some pictures of a trial stayed black, also before any such scene. Two at a time, the same campaigns show everything. The cause was not looked for.
+- Not run: Windows, Rev 1, a comparison with Dolphin, a Battle Save after such a scene.
+
 ### The world map, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 A line of the `intro` or the `outro` can open a world map, with a camera, lights, routes and portraits ([format](../formats/campaign.md#the-world-map), [what the game does](../formats/maps_events.md#5-the-world-map)).

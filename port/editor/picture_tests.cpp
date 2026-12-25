@@ -212,6 +212,15 @@ int main() {
     for (int x : {20, 304, 590}) CHECK(at(images[0], x, 148)[2] == 255 && at(images[0], x, 148)[0] == 0);
     CHECK(view.size() == 0x40 + size_t(background_width)*size_t(background_height)*2);
 
+    // An illustration shows whole, on black.
+    CHECK(textures_read(illustration_file(striped), images) && images.size() == 1 && images[0].width == background_width && images[0].height == illustration_height);
+    for (int y : {100, 144, 303, 340}) { // 152 of 448 rows, in the middle
+        const auto end = at(images[0], 4, y), middle = at(images[0], 304, y);
+        const bool there = y > 148 && y < 300;
+        CHECK((end[0] == 255) == there && (middle[2] == 255) == there && end[2] == 0);
+    }
+    CHECK(at(images[0], 4, 224)[0] == 255 && at(images[0], 604, 224)[0] == 255 && at(images[0], 304, 224)[2] == 255);
+
     // Icons on a sheet of 12 rows of 32 cells, made up: each cell has a colour of its own out of 200, as wide as the one for 16:9.
     for (int across : {icon_side, 18}) {
         const int width = 32*across, height = 12*icon_side;

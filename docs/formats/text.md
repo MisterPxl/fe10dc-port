@@ -148,6 +148,8 @@ the effect is only a flag write, the meaning is a guess and marked so.
 - The window holds three rows of about 44 characters (the disc goes up to 50 with narrow letters).
 - In the disc's English scenes every "..." (1359 of 1359) is `[mc]...[md]`; `[w4]` usually follows a sentence and `[w2]` a comma.
 - A text on the world map is `[BO][RGMAP会話]` instead, with `[FL:...]` only for the name, and the script shows the portraits ([maps_events.md](maps_events.md#5-the-world-map)).
+- Over what the script shows (2026-12-25, `script_checks/frames`), the window is `[R背景なし会話]`, the same with portraits, or `[Rのみ会話]`: a low window without portraits, with the name of the speaker. Neither has a `[B<name>]`.
+  Without `[FL:...]` the plate for the name is not there either, with `[Rのみ会話]`, `[R背景のみ会話]` (which takes a `[B<name>]`) and `[RGMAP会話]`. `[R背景上下会話]` is two balloons over a picture.
 - `[F:s]` changes to the first set of mouths (a smile, on the faces looked at) and `[F:a]` back.
 
 ### Inline `#` codes (UI text renderer, `800C8000.c`)

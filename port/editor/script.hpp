@@ -33,6 +33,10 @@ public:
     void op(uint8_t opcode) { code.push_back(opcode); }
     void arg(const std::string& s) { operand(0x1d, text(s)); }
     void arg(int n) {
+        if (n < 0) { // as the disc's scripts do
+            arg(-n);
+            return op(0x27);
+        }
         if (n <= 0x7fff) return operand(0x1a, size_t(n));
         op(0x1b);
         word(code, uint32_t(n));
