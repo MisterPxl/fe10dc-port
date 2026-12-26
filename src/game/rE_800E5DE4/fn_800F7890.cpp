@@ -519,6 +519,28 @@ static f32 SPR_Yaw(const Mtx34* model, const Mtx34* view) {
     }
     return atan2f(x, z) * 57.29578f;
 }
+/* What the player does with the unit. The player phase is a process (script lbl_8037DB60, src/game/rB_8002E1C4/
+   fn_80047DCC.cpp); its position in the script says how far an order is: 0x10..0x2C the free cursor (as
+   rewind.cpp), from 0x5C the unit that was chosen, 0x80 its move range, 0xD0 the way, 0xF4 the command menu,
+   from 0x130 the end of its turn. (The flag for a shown range, lbl_804CB700 & 0x400, is no help: the menu
+   sets it too when an enemy is in reach.) */
+extern u8 lbl_803CA870[];                 /* +0 the unit that was chosen last */
+extern u8 lbl_803D9A58[];                 /* the processes: 0x100 of 0xB0 bytes; +0 script, +4 position */
+extern char lbl_8037DB60[];
+static int SPR_State(MapUnit* m) {
+    if (m->unkF4->unk8 != 0 || lbl_803CAB38[0x11] != 0 || m->flags2 & 1) return FE10_SPRITE_IDLE;
+    const u32 script = fe10_c32(lbl_8037DB60);
+    u32 at = 0;
+    for (int i = 0; i < 0x100; i++) {
+        const u32* p = (const u32*)(void*)(lbl_803D9A58 + i * 0xB0);
+        if (p[0] == script) { at = p[1] - p[0]; break; }
+    }
+    if (at >= 0x5C && at < 0x130)
+        return *(const u32*)(void*)lbl_803CA870 != fe10_c32(m) ? FE10_SPRITE_IDLE
+             : at < 0xD0 ? FE10_SPRITE_SELECTED : FE10_SPRITE_ORDER;
+    const bool under = m->mapX == (int)*(const f32*)(void*)(lbl_803CAB38 + 0x934) && m->mapY == (int)*(const f32*)(void*)(lbl_803CAB38 + 0x938);
+    return under && at >= 0x10 && at <= 0x2C ? FE10_SPRITE_CURSOR : FE10_SPRITE_IDLE;
+}
 static int SPR_Get(MapUnit* m, Fe10Sprite* s) {
     char keep[0x40], tex[0x40], motion[0x40];
     memcpy(keep, lbl_803E8F98, sizeof keep);
@@ -528,7 +550,7 @@ static int SPR_Get(MapUnit* m, Fe10Sprite* s) {
     snprintf(motion, sizeof motion, "%s", a ? a : "");
     memcpy(lbl_803E8F98, keep, sizeof keep);
     Fe10SpriteUnit u = {NULL, NULL, m->unkF4->unk8, motion, tex, SPR_Yaw((Mtx34*)((u8*)m + 0x38), (Mtx34*)fn_8000FB88()),
-                        SPR_Phase(m), (unsigned)fn_8017FA1C()};
+                        SPR_Phase(m), (unsigned)fn_8017FA1C(), m, SPR_State(m)};
     if (!(m->flags & 4)) {                /* 4: transformed, only its model says what it is */
         const u32* person = (const u32*)(void*)m->tbl;
         const u32* job = (const u32*)(void*)m->data;

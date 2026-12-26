@@ -41,6 +41,7 @@ constexpr int kMaxSide = 4096;
 struct Cell {
     int w = 0, h = 0, ox = 0, oy = 0;                /* size of a frame, position of the feet in it */
     std::vector<int> ticks;                          /* how long each frame shows; empty: spread over the motion */
+    bool restart = false;                            /* the ticks begin when the unit takes the sheet or turns */
 };
 struct Look {                                        /* one sprite.json */
     fs::path dir;
@@ -56,12 +57,20 @@ struct Sheet {
     std::vector<uint8_t> px;
     int w = 0, h = 0;
 };
+struct Shown {                                       /* what a unit did in its last frame */
+    unsigned last = 0, cursor = 0, start = 0;        /* clock: of that frame, since the cursor is on it, since this row */
+    const Sheet* sheet = nullptr;
+    int row = 0;
+    bool under = false, moved = false;
+};
+constexpr unsigned kRest = 5;                        /* frames the cursor stays on a unit before its sheet shows */
 struct Picture { const Look* look = nullptr; Sheet* sheet = nullptr; Cell cell; int frames = 1, rows = 1; };
 
 std::atomic<bool> gStale{true};
 std::vector<fs::path> gRoots;                        /* sprites/ of the active mods, first wins */
 std::map<std::string, std::unique_ptr<Look>> gLooks; /* by folder; null: no mod has it */
 std::map<std::string, Picture> gPictures;            /* by "folder/side/texture/motion" */
+std::map<const void*, Shown> gShown;
 /* Decoded sheets stay for the session: the draw queue and Aurora may still read one that a
    switch just turned off. The key holds the file time, so an edited sheet is read again. */
 std::map<std::string, std::unique_ptr<Sheet>> gSheets;
@@ -84,6 +93,10 @@ bool cellOf(const fe10::json::Value& v, Cell& c) {
             c.ticks.push_back((int)t.number);
         }
     }
+    if (const auto* restart = v.find("restart")) {
+        if (!restart->is_bool()) return false;
+        c.restart = restart->boolean;
+    }
     return pair("frame", c.w, c.h) && pair("origin", c.ox, c.oy);
 }
 
@@ -97,7 +110,7 @@ std::unique_ptr<Look> readLook(const fs::path& dir) {
     auto look = std::make_unique<Look>();
     look->dir = dir;
     if (parsed && (!parsed->is_object() || !cellOf(*parsed, look->cell))) {
-        why = "wrong \"frame\", \"origin\" or \"ticks\"";
+        why = "wrong \"frame\", \"origin\", \"ticks\" or \"restart\"";
     } else if (parsed) {
         const auto& v = *parsed;
         look->ppt = (float)v.number_or("pixels_per_tile", 32);
@@ -196,6 +209,18 @@ bool open(const Look& look, const std::string& side, const std::string& texture,
     return true;
 }
 
+/* The sheet for what the player does with a unit that stands; none: its motion as always. */
+const Picture* pictureOfState(const std::string& name, const std::string& side, const std::string& texture, int state) {
+    static const char* const files[] = {"", "cursor", "selected", "moved"};
+    for (; state > 0; state--) {                     /* moved, else selected, else cursor */
+        const auto [it, fresh] = gPictures.try_emplace(name + "/" + side + "/" + texture + "/" + files[state]);
+        if (fresh)
+            if (const Look* look = lookOf(name)) open(*look, side, texture, files[state], it->second);
+        if (it->second.sheet) return &it->second;
+    }
+    return nullptr;
+}
+
 /* The sheet of a motion, else the closest one the mod has. */
 const Picture& pictureOf(const std::string& name, const std::string& side, const std::string& texture, const std::string& motion) {
     const auto [it, fresh] = gPictures.try_emplace(name + "/" + side + "/" + texture + "/" + motion);
@@ -251,35 +276,67 @@ extern "C" int fe10_sprite_get(const Fe10SpriteUnit* unit, Fe10Sprite* out) {
     if (!split(unit->texturePath, other, texture)) texture.clear();
     static const char* const sides[] = {"player", "enemy", "ally", "other"};
     const std::string side = unit->side >= 0 && unit->side < 4 ? sides[unit->side] : "";
+    const std::string stem = motion.substr(0, motion.rfind('_'));
+    Shown none, *shown = &none;
+    int state = 0;                                   /* 1 cursor, 2 selected, 3 selected and moved */
+    if (unit->unit) {
+        shown = &gShown[unit->unit];
+        const bool gap = unit->clock - shown->last > 2;    /* it was not on the screen, or another map */
+        if (gap) shown->under = false, shown->sheet = nullptr;
+        shown->last = unit->clock;
+        const bool under = unit->state == FE10_SPRITE_CURSOR;
+        if (under && !shown->under) shown->cursor = unit->clock;
+        shown->under = under;
+        if (unit->state != FE10_SPRITE_ORDER) shown->moved = false;
+        else if (stem == "move" || stem == "walk") shown->moved = true;
+        if (stem == "wait" || stem == "twait")       /* twait: badly hurt */
+            state = under ? unit->clock - shown->cursor >= kRest : unit->state == FE10_SPRITE_SELECTED ? 2
+                  : unit->state == FE10_SPRITE_ORDER ? 2 + shown->moved : 0;
+    }
     const Picture* found = nullptr;
     for (const std::string& name : {folderOf(unit->person), folderOf(unit->job), model}) {
         if (name.empty()) continue;
-        found = &pictureOf(name, side, texture, motion);
+        found = pictureOfState(name, side, texture, state);
+        if (!found) found = &pictureOf(name, side, texture, motion);
         if (found->sheet) break;
     }
     if (!found || !found->sheet) return 0;
     const Picture& p = *found;
     const float yaw = unit->yaw, phase = unit->phase;
     /* row: the side the camera sees. With "mirror" the rows go from the front to the back and
-       the other half of the circle shows them flipped. */
+       the other half of the circle shows them flipped, but not the front and the back themselves:
+       a weapon would change hands with each small turn. */
     float turn = yaw - 360.0f * std::floor(yaw / 360.0f);
     bool flip = false;
     int row;
     if (p.look->mirror) {
-        if (turn > 180.0f) turn = 360.0f - turn, flip = p.rows > 1;   /* a single row is the same from every side */
+        const bool other = turn > 180.0f;
+        if (other) turn = 360.0f - turn;
         row = (int)std::lround(turn / (180.0f / (float)(p.look->directions - 1)));
+        flip = other && p.rows > 1 && row > 0 && row < p.look->directions - 1;   /* a single row is the same from every side */
     } else {
         row = (int)std::lround(turn / (360.0f / (float)p.look->directions)) % p.look->directions;
     }
     row = std::min(row, p.rows - 1);
+    const int way = flip ? -1 - row : row;
+    if (shown->sheet != p.sheet || shown->row != way) shown->sheet = p.sheet, shown->row = way, shown->start = unit->clock;
     int frame = std::min(std::max((int)(phase * (float)p.frames), 0), p.frames - 1);
     if (!p.cell.ticks.empty()) {
         int all = 0;
         for (int t : p.cell.ticks) all += t;
-        int at = (int)(unit->clock % (unsigned)all);
+        int at = (int)((p.cell.restart ? unit->clock - shown->start : unit->clock) % (unsigned)all);
         frame = 0;
         while (at >= p.cell.ticks[frame]) at -= p.cell.ticks[frame++];
         frame = std::min(frame, p.frames - 1);
+    }
+    /* FE10_TRACE_SPRITES=2: each new picture of each unit, to compare the order and the timing with the source */
+    static const bool trace = [] { const char* e = getenv("FE10_TRACE_SPRITES"); return e && atoi(e) >= 2; }();
+    if (trace && unit->unit) {
+        static std::map<const void*, std::string> last;
+        const char* const as = state == 0 ? motion.c_str() : state == 1 ? "cursor" : state == 2 ? "selected" : "moved";
+        const std::string now = std::string(as) + " row " + std::to_string(row) + (flip ? " flipped" : "") + " frame " + std::to_string(frame);
+        if (auto& before = last[unit->unit]; before != now)
+            fprintf(stderr, "fe10: sprite %s %s clock %u: %s\n", unit->job ? unit->job : "-", side.c_str(), unit->clock, (before = now).c_str());
     }
     const float w = (float)p.sheet->w, h = (float)p.sheet->h;
     out->tex = p.sheet->obj;

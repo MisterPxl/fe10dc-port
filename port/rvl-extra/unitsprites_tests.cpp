@@ -49,6 +49,12 @@ static bool who(const char* person, const char* job, int side, const char* motio
     const Fe10SpriteUnit u{person, job, side, a.c_str(), "ymu/archer1/archer1.tpl", yaw, 0, clock};
     return fe10_sprite_get(&u, &s) != 0;
 }
+// one unit, frame after frame: what the player does with it
+static bool order(const void* unit, const char* job, const char* motion, int state, float yaw, unsigned clock, Fe10Sprite& s) {
+    const std::string a = std::string("ymu/archer1/") + motion + ".ga";
+    const Fe10SpriteUnit u{nullptr, job, 0, a.c_str(), "ymu/archer1/archer1.tpl", yaw, 0, clock, unit, state};
+    return fe10_sprite_get(&u, &s) != 0;
+}
 static uint32_t width(const Fe10Sprite& s) { return static_cast<const uint32_t*>(s.tex)[0]; }
 static bool get(const char* model, const char* motion, const char* texture, float yaw, float phase, Fe10Sprite& s) {
     const std::string a = std::string("ymu/") + model + "/" + motion + ".ga", t = std::string("ymu/") + model + "/" + texture + ".tpl";
@@ -86,6 +92,19 @@ int main() {
     sheet(a / "JID_BIRD-F" / "wait_1.png", 96, 16);
     text(a / "JID_slow" / "sprite.json", R"({"frame": [16, 16], "ticks": [0]})");
     sheet(a / "JID_slow" / "wait_1.png", 16, 16);
+    // sheets for the cursor and for a chosen unit; their ticks begin with the sheet
+    text(a / "JID_rider" / "sprite.json", R"({"frame": [16, 16], "directions": 3, "mirror": true, "ticks": [13, 6], "restart": true,
+        "motions": {"wait_1": {"ticks": [30, 5], "restart": false}}})");
+    sheet(a / "JID_rider" / "wait_1.png", 32, 16);
+    sheet(a / "JID_rider" / "cursor.png", 48, 16);
+    sheet(a / "JID_rider" / "selected.png", 64, 16);
+    sheet(a / "JID_rider" / "moved.png", 80, 48);
+    sheet(a / "JID_rider" / "move_1.png", 96, 48);
+    text(a / "JID_pose" / "sprite.json", R"({"frame": [16, 16]})");
+    sheet(a / "JID_pose" / "wait_1.png", 32, 16);
+    sheet(a / "JID_pose" / "cursor.png", 48, 16);
+    text(a / "JID_word" / "sprite.json", R"({"frame": [16, 16], "restart": 1})");
+    sheet(a / "JID_word" / "wait_1.png", 16, 16);
     SDL_setenv_unsafe("FE10_USER_DIR", (root / "user").string().c_str(), 1);
     SDL_setenv_unsafe("FE10_MODS_DIR", mods.string().c_str(), 1);
 
@@ -135,6 +154,38 @@ int main() {
     // a single row looks the same from every side, it is not flipped
     CHECK(who(nullptr, "JID_lord", 0, "wait_1", 270, 0, s) && s.u0 < s.u1 && close(s.v0, 0) && close(s.v1, 1));
     CHECK(who(nullptr, "JID_lord", 0, "atk_1", 270, 0, s) && s.u0 > s.u1);
+    // front and back are never flipped, whatever small angle the unit stands at
+    CHECK(get("lord", "wait_1", "any", 350, 0, s) && close(s.v0, 0) && s.u0 < s.u1);
+    CHECK(get("lord", "wait_1", "any", 190, 0, s) && close(s.v0, 2 / 3.0f) && s.u0 < s.u1);
+    // the cursor on a unit: its sheet after 5 frames, from its first picture
+    const int one = 0, two = 0;
+    unsigned t = 1000;
+    for (; t < 1005; t++) CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_CURSOR, 0, t, s) && width(s) == 32);
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_CURSOR, 0, t, s) && width(s) == 48 && close(s.u0, 0));
+    for (; t < 1005 + 13; t++) CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_CURSOR, 0, t, s) && close(s.u0, 0));
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_CURSOR, 0, t, s) && close(s.u0, 1 / 3.0f));
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_CURSOR, 0, t, s) && close(s.u0, 1 / 3.0f));   // drawn twice in a frame
+    CHECK(order(&two, "JID_rider", "wait_1", FE10_SPRITE_IDLE, 0, t, s) && width(s) == 32);            // not the others
+    // gone and back: it waits again
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_IDLE, 0, ++t, s) && width(s) == 32);
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_CURSOR, 0, ++t, s) && width(s) == 32);
+    // chosen, on its way, in the menu after it, badly hurt too; taken back
+    CHECK(order(&one, "JID_rider", "twait_1", FE10_SPRITE_SELECTED, 90, ++t, s) && width(s) == 64 && close(s.v1, 1));
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_ORDER, 90, ++t, s) && width(s) == 64);
+    CHECK(order(&one, "JID_rider", "move_2", FE10_SPRITE_ORDER, 90, ++t, s) && width(s) == 96 && close(s.u0, 0));
+    for (int i = 0; i < 13; i++) CHECK(order(&one, "JID_rider", "move_2", FE10_SPRITE_ORDER, 90, ++t, s));
+    CHECK(close(s.u0, 1 / 6.0f) && close(s.v0, 1 / 3.0f));
+    CHECK(order(&one, "JID_rider", "move_2", FE10_SPRITE_ORDER, 180, ++t, s) && close(s.u0, 0) && close(s.v0, 2 / 3.0f));   // turned
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_ORDER, 180, ++t, s) && width(s) == 80 && close(s.v0, 2 / 3.0f));
+    CHECK(order(&one, "JID_rider", "atk_1", FE10_SPRITE_ORDER, 180, ++t, s) && width(s) == 32);
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_ORDER, 180, ++t, s) && width(s) == 80);
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_SELECTED, 180, ++t, s) && width(s) == 64);
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_ORDER, 180, ++t, s) && width(s) == 64);
+    CHECK(order(&one, "JID_rider", "wait_1", FE10_SPRITE_IDLE, 180, ++t, s) && width(s) == 32);
+    // one sheet serves all three; without any, the motion as always
+    CHECK(order(&two, "JID_pose", "wait_1", FE10_SPRITE_SELECTED, 0, t, s) && width(s) == 48);
+    CHECK(order(&two, "JID_lord", "wait_1", FE10_SPRITE_SELECTED, 0, t, s) && width(s) == 48 && close(s.brightness, 1.5f));
+    CHECK(who(nullptr, "JID_word", 0, "wait_1", 0, 0, s) && width(s) == 40);
     // these keep their 3D model
     CHECK(!get("broken", "wait_1", "any", 0, 0, s));
     CHECK(!get("large", "wait_1", "any", 0, 0, s));
