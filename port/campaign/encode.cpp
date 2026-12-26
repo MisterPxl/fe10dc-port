@@ -144,13 +144,14 @@ string chapter(const Chapter& c) {
            (c.limit ? ", \"turns\": " + to_string(c.limit) : "") + "}" +
            ",\n  \"events\": " + list(c.events, [](const Dialogue& e) {
                return "{\"on\": " + quote(e.trigger) + optional("background", e.background) + optional("illustration", e.illustration) + optional("map", e.map) + optional("music", e.music) + optional("speaker", e.speaker) +
-                      optional("text", e.text) + optional("if", e.flag) + optional("side", e.side) + optional("mood", e.mood) +
+                      optional("text", e.text) + optional("if", e.flag) + optional("unless", e.unless) + optional("side", e.side) + optional("mood", e.mood) +
                       optional("eyes", e.eyes) + (e.leave ? ", \"leave\": true" : "") + walks(e.walks) + on_map(e) + "}";
            }) +
            (c.moments.empty() ? "" : ",\n  \"moments\": " + list(c.moments, [](const Moment& m) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +
                       (m.kind == "area" ? position(m.position) + ", \"width\": " + to_string(m.width) + ", \"height\": " + to_string(m.height) : "") +
-                      optional("unit", m.unit) + optional("with", m.with) + (m.joins ? ", \"joins\": true" : "") + "}";
+                      optional("unit", m.unit) + optional("with", m.with) + (m.joins ? ", \"joins\": true" : "") +
+                      (m.sets.empty() ? "" : ", \"set\": " + ids(m.sets)) + "}";
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +

@@ -126,7 +126,7 @@ struct Dialogue {
     std::string mood{};       // smile, for this line
     std::string eyes{};       // closed or half, for this line
     bool leave = false;       // the speaker goes away
-    // Format 2: units cross the map, and the next line waits for them. Such a line has only `trigger` and `flag` besides.
+    // Format 2: units cross the map, and the next line waits for them. Such a line has only `trigger`, `flag` and `unless` besides.
     std::vector<Walk> walks{};
     // Format 2: a scene on a world map, as in front of a `background`, in the intro and the outro only. What the line does
     // on the map comes before what it says.
@@ -134,6 +134,9 @@ struct Dialogue {
     std::optional<View> view{};                 // where the camera goes, or stands with `map`
     std::optional<std::vector<Mark>> marks{};   // instead of those before. An empty list takes them away
     std::optional<Route> route{};               // stays until the scene ends
+    std::string unless{};                       // Format 2: not shown when this flag is set
+    bool sometimes() const { return !(flag + unless).empty(); }
+    bool same_condition(const Dialogue& other) const { return flag == other.flag && unless == other.unless; }
     bool opens() const { return !(background + illustration + map).empty(); } // a scene
     bool on_map() const { return view || marks || route; }
 };
@@ -150,6 +153,7 @@ struct Moment {
     std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy. death: who falls. arrival: who comes
     std::string with{};   // battle: the player unit who fights it, or empty for any other
     bool joins = false;   // talk: `with`, who is not the player's, joins the army after the lines
+    std::vector<std::string> sets{}; // flags of the campaign, after the lines
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
 struct Place {
@@ -230,6 +234,9 @@ struct Project : Record {
     std::vector<std::string> army{};  // Format 2: characters that last, see docs/formats/campaign.md
     std::vector<std::string> flags{}; // Format 2: saved by position, append only
 };
+
+// Whether every system can have a file of a project at this relative path.
+bool portable_path(const std::string& path);
 
 // Validates all declared sources in a local project. No script execution or VFS mounts.
 std::optional<Project> load(const std::filesystem::path& root, std::string& error);

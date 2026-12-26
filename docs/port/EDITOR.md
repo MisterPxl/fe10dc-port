@@ -163,11 +163,12 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   an item that copies the Chest Key, or without one if its character copies Sothe or Heather. Visits, chests and doors are in the **Outliner** too.
 - **Door.** Select an empty tile of a flat map, then **Add a door** at the end of **Details**. **Turn** makes it face the other way. It closes its own tile only, so put walls beside it. A unit next to it opens it with an
   item that copies the Door Key, or as Sothe and Heather do.
-- **Goal.** Arrive, Seize, Escape, Rout, Defeat a boss or Survive, and the story flags that the victory sets. **Also defeat if lost** ticks up to three more units to keep alive, and **Turn limit** sets the last turn (0: none). **Dialogue → Shown** ties a line to a flag.
+- **Goal.** Arrive, Seize, Escape, Rout, Defeat a boss or Survive, and the story flags that the victory sets. **Also defeat if lost** ticks up to three more units to keep alive, allies too, and **Turn limit** sets the last turn (0: none). **Dialogue → Shown** ties a line to a flag, and **Hidden** keeps it silent once a flag is set.
 - **Dialogue during the chapter.** **During the chapter...** makes a line play at a turn, in an area, in a talk or before a fight: **When** chooses which. Other lines can then have the same **Trigger**. The moment goes with its last line.
   **Portrait** shows the speaker's face on the left or on the right.
-- **Recruiting in a talk.** Choose **Two units talk** in **When**, an enemy, ally or other unit in **To whom**, then tick **Joins the army after it**. Its character enters the army, and leaves it when the tick, or the last line of the talk, goes.
+- **Recruiting in a talk.** Choose **Two units talk** in **When**, an enemy, ally or other unit in **To whom**, then tick **Joins the army after it**. Its character enters the army, and leaves it when the tick, or the last line of the talk, goes. It can then start talks itself: **Who talks** offers it.
   The character needs to be this unit's alone: Studio refuses one that is on another side in another chapter, or the boss of the victory. **Item dropped** goes away. Add the same talk for each unit who may win it over.
+- **Flags set after the lines**, below **When**, ticks the story flags that the moment sets. A line of the same chapter or of a later one can be tied to them with **Shown**, or kept silent by them with **Hidden**.
 - **Writing a conversation.** **Enter** in **Text** adds the next line, right after this one, with the same trigger and the same flag, and the last two speakers take turns. A picture behind the lines stays.
   **Tab** gives the line to somebody else: first those who speak at the same moment, then the rest of the chapter; **Shift+Tab** goes back. Whoever is new in a scene gets a free place, and on the map the other side.
   **Shift+Enter** breaks the line. **Enter** in a new line without a text ends the conversation, **Backspace** goes back to the line before, and a new line that stays empty goes away. One undo takes one line.
@@ -180,7 +181,7 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   change it, clear the field or use **As the copy** to go back. Without a disc folder the grey text says only `copy`.
   The scene does not use these values: play with **F5** to see them.
 - **Picture.** **Database → Characters → Choose a PNG...** gives a character a face of your own, in the balloons, on the map and in the status screen. The editor copies the file
-  to `art/` in the project, so save the project first. **Use the face of the copy** goes back. Draw a bust on a transparent background, wider than tall ([format](../formats/campaign.md#pictures)).
+  to `art/` in the project, so save the project first. A picture that is in `art/` already is used where it is. **Use the face of the copy** goes back. Draw a bust on a transparent background, wider than tall ([format](../formats/campaign.md#pictures)).
 - **Mouth and eyes.** Below the portrait, **Mouth** and **Eyes** take a PNG each: 6 frames for the mouth (open, half open, closed, then the same with a smile) and 3 for the eyes (open, half open, closed), one below the other.
   When a frame is cut out of the portrait, the editor finds where it belongs; else it takes a likely place. Drag it on the picture, or type **X** and **Y** in pixels of the portrait. The picture speaks and blinks at the pace of the game:
   **Speaks** and **Smiles** change what it does there, not the project. It reads the files again when you save them in your drawing program. A portrait of another size moves both along.

@@ -439,6 +439,23 @@ Four gaps met while building Chapter 3 of The Blazing Blade in the editor. [How 
   a Bishop who gets nothing, the list of bosses with four Bandits, a duplicated terrain. **Keep mine** and **Save a copy** were not clicked there.
 - **Not run:** Windows, Linux and Rev 1. Nothing that the builder writes has changed, so the checks in the game were not run again.
 
+### Allies to keep alive, talks of a recruit, flags of moments and hidden lines, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+What Chapter 4 of The Blazing Blade needs besides the recruit: it is lost when an ally dies, the recruit then talks to that ally, and the end depends on whether he came and still lives. All four are optional and in format 2.
+
+- **Defeat:** `others` takes units of the sides `ally` and `other`. The event is the one of a player unit: the game knows who fell by the character.
+- **Talk:** `unit` may be one that joins in another talk of the chapter. The game shows **Talk** for the player's units only, so there is nothing to forbid before.
+- **Flags:** `set` on a moment calls `set` of the script after the lines, as a victory does. Restarting a chapter loads the state of its start, flags included ([RESTART.md](RESTART.md)). With F5, a line tied to such a flag asks for it in the game.
+- **Hidden lines:** `unless` on a line is the contrary of `if`. So a recruit who died says nothing at the end: his `death` sets the flag that hides his lines.
+- **In the game:** `script_checks/goals` has a fifth campaign, lost as an ally dies. In `script_checks/turncoats` a recruit starts a talk, two talks set flags that the victory and the next chapter know, and the flag of a talk
+  nobody had stays unset. Lines with `unless`, alone and with `if`, show and hide as they should.
+- **A whole chapter with it:** Chapter 4 of The Blazing Blade, in a private campaign, made with the panels of Campaign Studio and without a script. The panels were driven by a program without a window, not by hand in the application.
+  Played by the bot: seven turns held to the victory, lost as the ally dies and as the leader dies, the recruit and his talk with the ally, and the three ends (he came, he fell, nobody spoke to him).
+  The bot restores hit points, and ends the last two of these early with `gf_complete`; no person has played the chapter or judged how hard it is.
+- **Found on the way:** the **Add line** button scrolled out of sight with a long dialogue; now only the lines scroll. A picture that is already in `art/` is no longer copied when it is chosen again.
+- **Still missing:** two units cannot arrive on the same tile, not even at different turns; a wave of enemies needs one unit for each arrival; enemies do not break a cracked wall.
+- Not run: Windows, Linux, Rev 1, a Battle Save after such a flag, a unit of the side `other`.
+
 ### Units that a talk recruits, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
 What Chapter 4 of The Blazing Blade needs: a [talk](../formats/campaign.md#talks-that-recruit) with `joins` brings an enemy, an ally or another unit into the army. The field is optional.

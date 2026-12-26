@@ -622,6 +622,13 @@ class Format2Tests(Project):
         case({"kind": "survive", "turns": 5}, dict(lost, turns=5), "#/defeat/turns: the turn limit must be longer than the 5")
         case({"kind": "survive", "turns": 5}, dict(lost, turns=6))
         case(boss, dict(lost, others=["courier"]), "#/defeat/others/0: duplicate unit")
+        case({"kind": "survive", "turns": 5}, dict(lost, others=["sentry"]), "#/defeat/others/0: unknown player unit sentry")
+        original["units"][2]["side"] = "ally"
+        case({"kind": "survive", "turns": 5}, dict(lost, others=["guide", "sentry"]))
+        case({"kind": "survive", "turns": 5}, dict(lost, others=["sentry"]), turns={2: 2})
+        case({"kind": "survive", "turns": 5}, dict(lost, others=["sentry"]), "#/defeat/others/0: watch is placed twice in this chapter, a defeat needs", twice=True)
+        case({"kind": "survive", "turns": 5}, dict(lost, unit="sentry"), "#/defeat/unit: unknown player unit sentry")
+        original["units"][2]["side"] = "enemy"
         case(boss, dict(lost, others=["guide", "guide"]), "#/defeat/others/1: duplicate unit")
         case(boss, dict(lost, others=["sentry"]), "#/defeat/others/0: unknown player unit sentry")
         # Whoever a defeat names is alive in the next chapter, and may be its goal.
@@ -734,6 +741,11 @@ class Format2Tests(Project):
                 (chapter(talk), None), (chapter(talk, again), None), (chapter(talk, more={"turn": 3}), None),
                 (chapter(talk, more={"side": "ally"}), None), (chapter(talk, more={"side": "other"}), None),
                 (chapter(talk, {"id": "last", "on": "death", "unit": "sentry"}), None),
+                # Once it has joined it starts a talk itself, wherever that stands in the list.
+                (chapter(talk, {"id": "after", "on": "talk", "unit": "sentry", "with": "guide"}), None),
+                (chapter({"id": "after", "on": "talk", "unit": "sentry", "with": "guide"}, talk), None),
+                (chapter(talk, {"id": "after", "on": "talk", "unit": "sentry", "with": "sentry"}), "#/moments/1/with: a unit cannot talk to itself"),
+                (chapter(dict(talk, set=["beacon_warned"])), None),
                 (chapter(dict(talk, joins=False)), "#/moments/0/joins: expected true, or no such field"),
                 (chapter(dict(talk, joins=1)), "#/moments/0/joins: expected true or false"),
                 (chapter(dict(talk, **{"with": "guide"})), "#/moments/0/joins: guide is a player unit already"),
@@ -813,6 +825,11 @@ class Format2Tests(Project):
             with self.subTest(moments=moments):
                 self.write(MAP, dict(original, moments=moments, events=[original["events"][0], line]))
                 self.check(problem, target=True)
+        for moment in (turn, area, talk, battle, dict(battle, on="death")):
+            for flags, problem in ((["beacon_warned"], None), (["beacon_warned"] * 2, "#/moments/0/set/1: duplicate flag"), (["lit"], "#/moments/0/set/0: unknown flag lit"), ("lit", "#/moments/0/set")):
+                with self.subTest(moment=moment, flags=flags):
+                    self.write(MAP, dict(original, moments=[dict(moment, set=flags)], events=[original["events"][0], line]))
+                    self.check(problem, target=True)
         # Two units of one character: the game cannot tell them apart.
         twin = dict(original["units"][2], id="twin", x=0, y=0)
         for moment, problem in ((battle, "watch is placed twice in this chapter, a battle"), (dict(battle, on="death"), "watch is placed twice in this chapter, a death"), (dict(talk, **{"with": "twin"}), "a talk needs a character of its own"), (turn, None)):
@@ -855,6 +872,10 @@ class Format2Tests(Project):
                 ([dict(hall, music="hall.wav"), nell], "#/events/0/music"), ([hall, dict(nell, music="BGM_EVT_NORMAL1")], "#/events/1/music: needs a background"),
                 ([dict(hall, on="start", music="BGM_EVT_NORMAL1"), dict(nell, on="start")], "#/events/0/music: needs a background, an illustration or a map, in the intro or the outro"),
                 ([hall, dict(nell, **{"if": flag})], "#/events/1: the lines of a scene have the same if as its first line"),
+                ([dict(hall, unless=flag), dict(nell, unless=flag)], None),
+                ([hall, dict(nell, unless=flag)], "#/events/1: the lines of a scene have the same unless as its first line"),
+                ([dict(hall, unless="lit")], "#/events/0/unless: unknown flag lit"),
+                ([dict(hall, **{"if": flag, "unless": flag})], "#/events/0/unless: the same flag as if"),
                 ([hall, gone], "#/events/1/leave: nell is not in the scene"), ([hall, dict(nell, side="left"), dict(gone, text="Bye.")], "#/events/2/leave: goes without text and side"),
                 ([hall, dict(nell, side="left"), dict(ivo, side="left"), gone], "#/events/3/leave: nell is not in the scene"),
                 ([hall, dict(nell, side="left"), dict(gone, leave=False)], "#/events/2/leave: expected true"),
@@ -995,7 +1016,7 @@ class Format2Tests(Project):
         hall = {"on": "start", "background": "s/f94"}
         cases = [
             ([line(go("courier", 1, 1))], {}, None), ([line(go("courier", 1, 1), go("sentry", 4, 0))], {}, None),
-            ([line(go("guide", 4, 2, leave=True))], {}, None), ([line(go("sentry", 4, 0), **{"if": flag})], {}, None),
+            ([line(go("guide", 4, 2, leave=True))], {}, None), ([line(go("sentry", 4, 0), **{"if": flag})], {}, None), ([line(go("sentry", 4, 0), unless=flag)], {}, None),
             ([line(go("guide", 1, 2)), line(go("courier", 0, 2))], {}, None), # one makes room, then in one line
             ([line(go("guide", 1, 2), go("courier", 0, 2))], {}, None),
             ([line(go("sentry", 3, 1), on="victory"), line(go("sentry", 3, 1), on="defeat")], {}, None),

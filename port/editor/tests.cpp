@@ -484,7 +484,10 @@ static int check_army(const fs::path& copy) {
     auto p = doc.project;
     p.characters[0].id = "messenger";
     rename_refs(p, Table::Characters, "nell", "messenger");
+    p.chapters[1].events.back().unless = "beacon_warned";
     rename_flag(p, "beacon_warned", "warned");
+    CHECK(p.chapters[1].events.back().unless == "warned");
+    p.chapters[1].events.back().unless.clear();
     CHECK(validate(p, copy).empty() && p.army == Names({"messenger", "ivo"}));
     CHECK(p.chapters[0].sets == Names{"warned"} && p.chapters[1].events[0].flag == "warned" && flag_used(p, "warned"));
     CHECK(references(p, Table::Characters, "ivo").front().path == "campaign.json#/army/1");
@@ -610,6 +613,20 @@ static int check_army(const fs::path& copy) {
         auto later = q; // the next chapter shows it, with what it carried
         later.chapters[1].units[1] = {"friend", "turncoat", "player", later.chapters[1].units[1].position, {}, "forced"};
         CHECK(validate(later, copy).empty() && rd::stage(later, 1, shown, from).empty() && shown.chapters[0].units[1].items == c.units[2].items);
+        { // then it starts a talk of its own, which sets a flag for a line of this chapter
+            auto more = q;
+            auto from_unless = q;
+            auto& d = more.chapters[0];
+            d.moments.push_back({"after", "talk", 0, {}, 1, 1, foe, d.units[1].id, false, {p.flags[0]}});
+            d.events.push_back({"after", d.events.back().speaker, "Hello."});
+            d.events.push_back({"victory", d.events.back().speaker, "They talked."});
+            d.events.back().flag = p.flags[0];
+            CHECK(validate(more, copy).empty() && !set_joins(more, 0, 0, false).empty());
+            CHECK(rd::stage(more, 0, shown, from, true).empty() && shown.flags == Names{p.flags[0]});
+            std::swap(d.events.back().flag, d.events.back().unless);
+            CHECK(rd::stage(more, 0, from_unless, from, true).empty() && from_unless.chapters[0].events.back().unless == p.flags[0]);
+            CHECK(shown.chapters[0].events.back().flag == p.flags[0] && shown.chapters[0].moments.back().sets == Names{p.flags[0]});
+        }
         auto silent = q;
         silent.chapters[0].events.pop_back();
         drop_silent_moments(silent, 0);
@@ -827,6 +844,13 @@ static int check_stage() {
     CHECK(played().events.size() == 2 && played().events[0].flag.empty());
     p = doc.project;
     p.chapters[0].sets.clear(); // nobody sets the flag any more: its line is not said
+    { // with `unless` it is the other way round
+        auto other = doc.project;
+        std::swap(other.chapters[1].events[0].flag, other.chapters[1].events[0].unless);
+        CHECK(rd::stage(other, 1, shown, from, true).empty() && played().events.size() == doc.project.chapters[1].events.size()-1);
+        other.chapters[0].sets.clear();
+        CHECK(rd::stage(other, 1, shown, from, true).empty() && played().events.size() == doc.project.chapters[1].events.size() && !played().events[0].sometimes());
+    }
     p.chapters[1].events[1].speaker = "ivo";
     CHECK(rd::stage(p, 1, shown, from, true).empty() && played().events.size() == 1 && played().events[0].trigger == "defeat");
     p.chapters[1].units[1] = p.chapters[1].units[2]; // Ivo is not on the map, and still speaks

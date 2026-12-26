@@ -318,7 +318,7 @@ The defeat names a unit, and can have two more fields:
 ```
 
 - `unit` is a player unit who is there from the start, so the player always has somebody on the map.
-- `others`: up to three more player units. The chapter is lost when one of them dies. They may arrive later.
+- `others`: up to three more units, the player's or of the side `ally` or `other`. The chapter is lost when one of them dies. They may arrive later. One that is not the player's has a character that nobody else has in the chapter.
 - `turns`: the last turn, 1 to 98. The chapter is lost as the next one starts. It must be longer than a `survive`, and the unit of the victory must come before its end.
 
 The unit of an `escape` is one that the defeat names, there from the start: whoever must leave last stands on the map until then. Such a chapter has no `free` place with a `turn`, because the game
@@ -328,7 +328,7 @@ Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/
 
 `reach` is gone. Every victory can have `"set": ["flag", ...]`, the flags it sets, and `"item": "lamp"`, an item
 for the `unit` of the defeat: it comes after the `victory` lines and before the `outro`. An event can have `"if": "flag"`: its line shows only
-when the flag is set.
+when the flag is set. With `"unless": "flag"` it shows only when that flag is not set. With both, both must hold.
 
 **No dead end.** The unit of an objective or of a defeat must be alive. If a character could have died in an earlier
 chapter, the checker refuses to make the chapter depend on it: `#/defeat/unit: ivo may have died before`. A character is safe
@@ -471,7 +471,7 @@ The first three points of a visit, who opens a chest or a door and what happens 
 
 - `turn` (1 to 98): as the player's phase of this turn starts, after the units that arrive.
 - `area`: when a player unit ends its move on one of these tiles. `x` and `y` are the top left one.
-- `talk`: the player unit `unit` has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
+- `talk`: the player unit `unit`, or one that [joins in another talk](#talks-that-recruit) of the chapter once it has, has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
   With `"joins": true`, `with` [joins the army](#talks-that-recruit) after the lines.
 - `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
   It does not matter who attacks.
@@ -479,8 +479,10 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - `arrival`: once `unit`, of any side, has come at its [`turn`](#arrivals) or with a [visit](#recruits). Not when it joins at the victory. A member of the army who may have died before cannot have one.
 - A talk, a battle and a death need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
 - The unit of a `death` cannot [walk](#units-that-walk) in its lines.
-- A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
-- A moment only shows lines, except a talk with `joins`: it sets no flag, gives no item and changes no side.
+- A moment needs at least one line. If the `if` or the `unless` of its lines keeps all of them silent, it shows nothing, but a talk still has its entry in the menu.
+- `"set": ["flag", ...]` on a moment of any kind sets these flags of the campaign after its lines, also when all of them stayed silent. The lines that come later in the chapter know them, those of the `victory`
+  and the `outro` too, and so do the next chapters. Nothing clears a flag, but a chapter that starts again has those it began with.
+- A moment gives no item, and only a talk with `joins` changes a side.
 - Each one but those of a turn, a death or an arrival takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
 <a id="talks-that-recruit"></a>A talk that recruits:
@@ -496,11 +498,11 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - Nobody has to talk to it, and it may die before. In later chapters its `forced` place is then free, and no `defeat` or objective can name it, as after a [visit](#recruits) without a `turn`.
 - It cannot be the `unit` of the victory `boss`, nor leave the map in a [walk](#units-that-walk). A `rout` is won when the last enemy joins.
 
-Seen in the running game (2026-12-26, macOS ARM64, Rev 0), except a unit of the side `other`: `tools/port/script_checks/turncoats/check.sh NEW_FOLDER`.
+Seen in the running game (2026-12-26, macOS ARM64, Rev 0), except a unit of the side `other`: `tools/port/script_checks/turncoats/check.sh NEW_FOLDER`. It also has a talk that a recruit starts, and flags set by talks.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
 It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
-Lines with a `side` that follow each other at the same trigger, with the same `if`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
+Lines with a `side` that follow each other at the same trigger, with the same `if` and `unless`, make one conversation: both faces stay, and whoever takes a side sends away the face that stood there.
 A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
 
 Seen in the running game (2026-12-22, `death` on 2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
@@ -523,7 +525,7 @@ A line with `walk` has no speaker and no text: units walk on the map, and the ne
 
 - The units of one line set out together. Two lines: one after the other. The camera goes to the first unit of the line and follows it.
 - They go around closed ground and past other units, whatever their `move`. It costs no action: in a talk, whoever talks can still act afterwards, from the new tile.
-- With `if`, they only walk when the flag is set. No other field goes with `walk`.
+- With `if` or `unless`, they only walk when the flag says so. No other field goes with `walk`.
 - At any trigger on the map: `start`, `victory`, `defeat` and the [moments](#moments). Not in the `intro` or the `outro`, nor after a `background` or an `illustration`.
 - **Somebody who comes in:** place the unit at the edge of the map, or let it [arrive](#arrivals) there, and walk it from there: in `start`, or in a moment of the turn of its arrival.
 - The faces of a conversation go away before a walk. The next line shows them again.
@@ -567,7 +569,7 @@ Two triggers exist only for them: `intro`, before the map is there, and `outro`,
 | `leave` | `true`: the speaker goes. No text then |
 
 - Everybody but the speaker is darker. At most five stand there at once.
-- All lines of a scene have the same `if` as its first line.
+- All lines of a scene have the same `if` and `unless` as its first line.
 - The picture of a `background` fills 608x296 and is cut where it does not fit. The game shows it with ornaments on both sides on a 16:9 screen.
 - The builder writes the rhythm of the disc's English texts: a rest after a sentence, a shorter one after a comma, a closed mouth for "...". A page ends with a sentence when it can. Balloons with a portrait have it too.
 
@@ -609,7 +611,7 @@ The lines after it play there, until another `map`, `background` or `illustratio
 | `view` | Where the camera goes: what stands in the middle, and how many pixels show from top to bottom. The first line of a map shows all that fills a 16:9 screen when it has none |
 | `marks` | Lights, up to 20: `red`, `green`, `blue` or `yellow`. They stay until a line has other marks; an empty list puts them out |
 | `route` | An arrow that grows from point to point, 2 to 16 of them: `red`, `green` or `blue`. It stays. Up to 8 on one map |
-| `speaker`, `side`, `leave`, `text`, `music`, `if` | As in a [scene](#scenes). The portraits are smaller and do not move: no `mood` and no `eyes` |
+| `speaker`, `side`, `leave`, `text`, `music`, `if`, `unless` | As in a [scene](#scenes). The portraits are smaller and do not move: no `mood` and no `eyes` |
 
 - All places are pixels of the picture, from its top left corner. The game shows it up to 1024 pixels a side: a larger one is made smaller, a smaller one up to four times as large. The builder refuses a place outside the picture.
 - The camera never leaves the picture, if it is large enough: a place near the edge is then not in the middle. The same height shows on a 4:3 and on a 16:9 screen, which shows more on the sides.

@@ -189,7 +189,7 @@ struct Step { string who; int x, y; bool leave; }; // on the map of the game
 struct Shot { std::optional<Camera> camera{}; std::vector<campaign::Mark> marks{}; bool marked = false; std::optional<Curve> route{}; string come{}, side{}, leave{}, label{}; };
 // What the script shows behind texts, black where there is no picture: its RID_ without the prefix, its place and its size in percent.
 struct Frame { string picture{}; int x = 0, y = 0, scale = 100; std::vector<string> labels{}; };
-struct Line { string label, flag, music{}; std::vector<Step> walks{}; string gid{}; std::vector<Shot> shots{}; std::optional<Frame> frame{}; };
+struct Line { string label, flag, music{}; std::vector<Step> walks{}; string gid{}; std::vector<Shot> shots{}; std::optional<Frame> frame{}; string unless{}; };
 using Cues = std::map<string, std::vector<Line>>;
 
 // What a line of a map scene does there, for the script.
@@ -641,10 +641,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         auto found = cues.find(trigger);
         if (found == cues.end()) return;
         for (auto& line : found->second) {
-            size_t skip = 0;
+            size_t skip = 0, hide = 0;
             if (!line.flag.empty()) {
                 s.value("get", flag_name(line.flag));
                 skip = s.skip_if_false();
+            }
+            if (!line.unless.empty()) {
+                s.value("get", flag_name(line.unless));
+                hide = s.skip_if_true();
             }
             if (!line.gid.empty()) world(line);
             else if (line.frame) frame(line, !campaign::scene_only(trigger));
@@ -652,6 +656,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
             if (!line.gid.empty() || line.frame) {}
             else if (line.walks.empty()) s.call("TalkEvent", line.label);
             else walk(line.walks);
+            if (!line.unless.empty()) s.here(hide);
             if (!line.flag.empty()) s.here(skip);
         }
     };
@@ -676,7 +681,11 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     // The unit of the Seize joins only when it comes.
     const int target_joins = seize && unit(c, c.reach->unit).deploy == "join" && c.bringer(c.reach->unit) < 0 ? unit(c, c.reach->unit).turn : 0;
     // What is said once a unit has come, whichever way.
-    auto greet = [&](const string& id) { for (auto& m : c.moments) if (m.kind == "arrival" && m.unit == id) speak(m.id); };
+    auto said = [&](const Moment& m) {
+        speak(m.id);
+        for (auto& flag : m.sets) s.call("set", flag_name(flag));
+    };
+    auto greet = [&](const string& id) { for (auto& m : c.moments) if (m.kind == "arrival" && m.unit == id) said(m); };
     // Whoever a visit brings, in the visit or at its turn.
     auto brought = [&](size_t place) {
         s.call("DisposRank", group_name(slot, sides[0], -1 - int(place)));
@@ -746,14 +755,14 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         const auto& m = c.moments[i];
         if (m.kind == "arrival") continue; // said above
         if (m.kind == "turn") {
-            speak(m.id);
+            said(m);
             s.finish("", Turn, {uint16_t(m.turn), uint16_t(m.turn), 0});
             continue;
         }
         // Before what the loss of this unit brings, so that a boss speaks before the chapter ends. As the disc, which has no flag here.
         if (m.kind == "death") {
             s.call("BGMQuietOn", 500);
-            speak(m.id);
+            said(m);
             s.call("BGMQuietOff", 1000);
             s.finish("", UnitDefeat, {uint16_t(s.text(who(m.unit)))});
             continue;
@@ -767,7 +776,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                     s.op(0x45);
                     s.here(free);
                 }
-        speak(m.id);
+        said(m);
         s.call("set", moment_flag(i));
         if (m.joins) { // as the disc. Nobody else can win it over any more
             for (size_t k = 0; k < c.moments.size(); ++k) if (k != i && c.moments[k].joins && c.moments[k].with == m.with) s.call("set", moment_flag(k));
@@ -1186,9 +1195,10 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         auto add = [&](const Dialogue& e, string text) {
             auto label = "MS_" + std::to_string(dialogue.size());
             cues[e.trigger].push_back({label, e.flag, e.music});
+            cues[e.trigger].back().unless = e.unless;
             dialogue.emplace(std::move(label), std::move(text));
         };
-        // Lines with portraits follow each other in one conversation, as long as the trigger and the flag stay the same.
+        // Lines with portraits follow each other in one conversation, as long as the trigger and the condition stay the same.
         // Those of other triggers may stand between them in the file.
         std::map<string, std::vector<const Dialogue*>> talks;
         std::map<string, std::vector<Shot>> shots; // of the map that is open
@@ -1198,6 +1208,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
             if (!lines.empty() && !lines.front()->map.empty()) {
                 const auto& first = *lines.front();
                 cues[trigger].push_back({"", first.flag, first.music, {}, worlds.at(first.map).gid, std::move(shots[trigger])});
+                cues[trigger].back().unless = first.unless;
                 shots[trigger].clear();
             } else if (!lines.empty() && (!lines.front()->illustration.empty() || lines.front()->background == campaign::dark)) {
                 const auto& first = *lines.front();
@@ -1226,6 +1237,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
                     tell(part);
                 } else tell(lines);
                 cues[trigger].push_back({"", first.flag, first.music, {}, {}, {}, std::move(frame)});
+                cues[trigger].back().unless = first.unless;
             } else if (!lines.empty()) {
                 const auto& picture = lines.front()->background;
                 add(*lines.front(), picture.empty() ? conversation(lines) : scene_text(lines, scenery(picture, false).name));
@@ -1244,6 +1256,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
             if (!e.walks.empty()) { // between two conversations
                 close(e.trigger);
                 Line line{"", e.flag};
+                line.unless = e.unless;
                 for (auto& w : e.walks) line.walks.push_back({pid(unit(c, w.unit).character), w.to.x + c.radiant->origin.x, w.to.y + c.radiant->origin.y, w.leave});
                 cues[e.trigger].push_back(std::move(line));
                 continue;
@@ -1277,7 +1290,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
                 auto& lines = talks[e.trigger];
                 std::set<string> speakers{e.speaker};
                 for (auto* line : lines) speakers.insert(line->speaker);
-                if (!lines.empty() && (lines.front()->flag != e.flag || speakers.size() > most_faces)) close(e.trigger);
+                if (!lines.empty() && (!lines.front()->same_condition(e) || speakers.size() > most_faces)) close(e.trigger);
                 talks[e.trigger].push_back(&e);
                 shows(e.speaker);
                 continue;

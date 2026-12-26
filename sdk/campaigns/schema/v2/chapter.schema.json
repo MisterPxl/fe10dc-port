@@ -21,7 +21,7 @@
       "$ref": "../common.schema.json#/definitions/id"
     },
     "sets": {
-      "description": "Story flags set by this victory.",
+      "description": "Story flags set by this victory, or after the lines of this moment.",
       "type": "array",
       "uniqueItems": true,
       "items": {"$ref": "../common.schema.json#/definitions/id"}
@@ -293,7 +293,7 @@
           "$ref": "../common.schema.json#/definitions/id"
         },
         "others": {
-          "description": "More player units to keep alive. They may arrive later.",
+          "description": "More units to keep alive, of any side but the enemy. They may arrive later.",
           "type": "array",
           "maxItems": 3,
           "uniqueItems": true,
@@ -322,6 +322,10 @@
           "if": {
             "allOf": [{"$ref": "../common.schema.json#/definitions/id"}],
             "description": "Show this line only when the flag is set."
+          },
+          "unless": {
+            "allOf": [{"$ref": "../common.schema.json#/definitions/id"}],
+            "description": "Do not show this line when the flag is set. With if, both must hold."
           },
           "side": {
             "enum": ["left", "right", "far-left", "mid-left", "center", "mid-right", "far-right"],
@@ -434,6 +438,7 @@
             "properties": {
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "turn"},
+              "set": {"$ref": "#/definitions/sets"},
               "turn": {"$ref": "#/definitions/turns"}
             }
           },
@@ -444,6 +449,7 @@
             "properties": {
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "area", "description": "A player unit ends its move here. x and y are the top left tile."},
+              "set": {"$ref": "#/definitions/sets"},
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "width": {"type": "integer", "minimum": 1},
@@ -457,7 +463,8 @@
             "properties": {
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "talk"},
-              "unit": {"description": "The player unit who may choose Talk.", "$ref": "../common.schema.json#/definitions/id"},
+              "set": {"$ref": "#/definitions/sets"},
+              "unit": {"description": "The player unit who may choose Talk, or one that joins in another talk of the chapter.", "$ref": "../common.schema.json#/definitions/id"},
               "with": {"description": "Another unit. If it is the player's too, either may start.", "$ref": "../common.schema.json#/definitions/id"},
               "joins": {"const": true, "description": "Optional. The other unit, of another side, joins the army after the lines. Its character is in the army of the campaign."}
             }
@@ -469,6 +476,7 @@
             "properties": {
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "battle"},
+              "set": {"$ref": "#/definitions/sets"},
               "unit": {"description": "An enemy unit. The lines play before its fight.", "$ref": "../common.schema.json#/definitions/id"},
               "with": {"description": "The player unit it fights. Without it: anybody who has no moment of their own with this enemy.", "$ref": "../common.schema.json#/definitions/id"}
             }
@@ -480,6 +488,7 @@
             "properties": {
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "death"},
+              "set": {"$ref": "#/definitions/sets"},
               "unit": {"description": "A unit of any side. The lines play as it falls.", "$ref": "../common.schema.json#/definitions/id"}
             }
           },
@@ -490,6 +499,7 @@
             "properties": {
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "arrival"},
+              "set": {"$ref": "#/definitions/sets"},
               "unit": {"description": "A unit that comes at a turn or with a visit. The lines play once it stands on the map.", "$ref": "../common.schema.json#/definitions/id"}
             }
           }

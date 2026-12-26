@@ -657,13 +657,14 @@ void Studio::chapter_properties() {
     heading("Chapter "+to_string(doc.chapter+1));
     edit("Title",c.name);
     id_button(Id::Chapter,c.id);
-    std::vector<Record> players, present, foes; // present: from the start
+    std::vector<Record> players, present, foes, friends; // present: from the start
     for (auto& unit : c.units) {
         if (unit.side == "player" && !unit.character.empty()) {
             players.push_back({unit.id,unit_label(p,c,unit)});
             if (!c.late(unit)) present.push_back(players.back());
         }
         if (unit.side == "enemy" && !c.recruits(unit.id)) foes.push_back({unit.id,unit_label(p,c,unit)});
+        if (unit.side != "enemy" && unit.side != "player" && singular(c,unit)) friends.push_back({unit.id,unit_label(p,c,unit)});
     }
     section("Objective");
     prop("Victory");
@@ -693,32 +694,15 @@ void Studio::chapter_properties() {
         reference("Item won",c.prize,with("Nothing",records(p.items)));
         if (!c.prize.empty()) wrap("For the unit that must survive, after the lines of the victory.",faint);
     }
-    if (!p.flags.empty()) {
-        caption("Flags set by the victory");
-        for (auto& id : p.flags) {
-            const auto at = std::find(c.sets.begin(),c.sets.end(),id);
-            bool set = at != c.sets.end();
-            PushID(id.c_str());
-            const bool ticked = Checkbox("##set",&set);
-            note("flag/"+id);
-            if (ticked) {
-                const auto position = at-c.sets.begin();
-                doc.before_change();
-                if (set) c.sets.push_back(id);
-                else c.sets.erase(c.sets.begin()+position);
-            }
-            SameLine();
-            SetCursorPosY(GetCursorPosY()+5);
-            caption(id,text);
-            PopID();
-        }
-    }
+    flag_boxes("Flags set by the victory",c.sets);
     const auto first = c.lose_if_lost;
     reference("Defeat if lost",c.lose_if_lost,present);
     if (c.lose_if_lost != first) std::replace(c.also_lost.begin(),c.also_lost.end(),string(c.lose_if_lost),first); // they trade places
     if (doc.army()) {
         caption("Also defeat if lost");
-        for (auto& who : players) {
+        auto kept_alive = players;
+        kept_alive.insert(kept_alive.end(),friends.begin(),friends.end());
+        for (auto& who : kept_alive) {
             if (who.id == c.lose_if_lost) continue;
             const auto at = std::find(c.also_lost.begin(),c.also_lost.end(),who.id);
             bool kept = at != c.also_lost.end();
@@ -837,6 +821,7 @@ void Studio::event_list() {
     }
     auto& events = doc.current().events;
     gap(4);
+    BeginChild("lines"); // the button stays in sight above a long dialogue
     if (events.empty()) wrap("Add a line to the opening, victory or defeat sequence.");
     for (int i=0; i<int(events.size()); ++i) {
         auto& e = events[i];
@@ -855,6 +840,7 @@ void Studio::event_list() {
         GetWindowDrawList()->AddText(GetFont(),GetFontSize(),{std::round(top.x+44),std::round(top.y+26)},i == line ? white : muted,said.c_str(),nullptr,std::max(20.f,width));
         PopID();
     }
+    EndChild();
 }
 
 void Studio::add_line(ImGuiID group) {
@@ -947,6 +933,28 @@ bool Studio::line_text(Dialogue& event) {
     return false;
 }
 
+void Studio::flag_boxes(const char* title, std::vector<string>& sets) {
+    if (doc.project.flags.empty()) return;
+    caption(title);
+    for (auto& id : doc.project.flags) {
+        const auto at = std::find(sets.begin(),sets.end(),id);
+        bool set = at != sets.end();
+        PushID(id.c_str());
+        const bool ticked = Checkbox("##set",&set);
+        note("flag/"+id);
+        if (ticked) {
+            const auto position = at-sets.begin();
+            doc.before_change();
+            if (set) sets.push_back(id);
+            else sets.erase(sets.begin()+position);
+        }
+        SameLine();
+        SetCursorPosY(GetCursorPosY()+5);
+        caption(id,text);
+        PopID();
+    }
+}
+
 void Studio::moment_fields(int index) {
     auto& c = doc.current();
     prop("When");
@@ -977,7 +985,7 @@ void Studio::moment_fields(int index) {
     std::vector<Record> players, foes, others, all;
     for (auto& u : c.units) {
         if (!singular(c,u)) continue;
-        if (u.side == "player") players.push_back({u.id,unit_label(doc.project,c,u)});
+        if (u.side == "player" || (m.kind == "talk" && c.recruits(u.id) && u.id != m.with)) players.push_back({u.id,unit_label(doc.project,c,u)});
         if (u.side == "enemy") foes.push_back({u.id,unit_label(doc.project,c,u)});
         all.push_back({u.id,unit_label(doc.project,c,u)});
         if (u.id != m.unit) others.push_back({u.id,unit_label(doc.project,c,u)});
@@ -1171,7 +1179,10 @@ void Studio::event_properties() {
     reference("Trigger",event.trigger,when);
     drop_silent_moments(doc.project,doc.chapter); // within the change above
     if (doc.army()) {
-        if (const int at = moment_of(c,event.trigger); at >= 0) moment_fields(at);
+        if (const int at = moment_of(c,event.trigger); at >= 0) {
+            moment_fields(at);
+            flag_boxes("Flags set after the lines",c.moments[size_t(at)].sets);
+        }
         else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk, before a fight or as a unit falls")) {
             doc.before_change();
             add_moment(c,line);
@@ -1240,6 +1251,8 @@ void Studio::event_properties() {
         std::vector<Record> shown = {{"","Always"}};
         for (auto& id : doc.project.flags) shown.push_back({id,"If "+id});
         reference("Shown",event.flag,shown);
+        shown.front().name = "Never";
+        reference("Hidden",event.unless,shown);
     }
     rule();
     reorder(doc,c.events,line);

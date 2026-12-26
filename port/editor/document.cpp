@@ -198,6 +198,7 @@ Dialogue reply(const Project& p, const Chapter& c, int line) {
     Dialogue made;
     made.trigger = before.trigger;
     made.flag = before.flag;
+    made.unless = before.unless;
     next.events.insert(next.events.begin() + line + 1, made);
     const auto at = setting(next, line + 1);
     // Whoever left the scene does not answer.
@@ -236,6 +237,7 @@ string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
     Moment next;
     next.id = c.moments[size_t(index)].id;
     next.kind = kind;
+    next.sets = c.moments[size_t(index)].sets;
     auto first = [&](auto wanted) {
         for (auto& u : c.units) if (singular(c, u) && wanted(u)) return u.id;
         return string{};
@@ -444,7 +446,12 @@ string set_joins(Project& p, int chapter, int moment, bool joins) {
     auto& c = p.chapters[size_t(chapter)];
     auto& m = c.moments[size_t(moment)];
     m.joins = joins;
-    if (!joins) return discharge(p), string{};
+    if (!joins) {
+        discharge(p);
+        for (auto& other : c.moments)
+            if (other.kind == "talk" && !c.recruits(m.with) && other.unit == m.with) return "This unit starts another talk, which needs it in the army.";
+        return {};
+    }
     auto& u = c.units[size_t(find_id(c.units, m.with))];
     if (u.id == c.boss) return "The victory needs this enemy defeated.";
     if (joined_before(p, chapter, u.character)) return "This character joined in an earlier chapter.";
@@ -468,14 +475,16 @@ void rename_flag(Project& p, const string& from, const string& to) {
     for (auto& flag : p.flags) rename(flag);
     for (auto& c : p.chapters) {
         for (auto& flag : c.sets) rename(flag);
-        for (auto& e : c.events) rename(e.flag);
+        for (auto& m : c.moments) for (auto& flag : m.sets) rename(flag);
+        for (auto& e : c.events) rename(e.flag), rename(e.unless);
     }
 }
 
 bool flag_used(const Project& p, const string& flag) {
     for (auto& c : p.chapters) {
         if (std::find(c.sets.begin(), c.sets.end(), flag) != c.sets.end()) return true;
-        for (auto& e : c.events) if (e.flag == flag) return true;
+        for (auto& e : c.events) if (e.flag == flag || e.unless == flag) return true;
+        for (auto& m : c.moments) if (std::find(m.sets.begin(), m.sets.end(), flag) != m.sets.end()) return true;
     }
     return false;
 }

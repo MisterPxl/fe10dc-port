@@ -1,5 +1,5 @@
 """Writes a campaign that tries victories and defeats, and the bot script that plays it.
-usage: make.py wins|lost|late|limit SAMPLE NEW_CAMPAIGN NEW_BOT_SCRIPT"""
+usage: make.py wins|lost|late|limit|ally SAMPLE NEW_CAMPAIGN NEW_BOT_SCRIPT"""
 import json
 import os
 import shutil
@@ -98,14 +98,16 @@ else:
     # Ivo has 1 HP and dies in the first enemy phase, or as soon as he comes at turn 2, unless the chapter ends by its limit.
     lost = mode != 'limit'
     ivo = member('ivo', 'join', 8, 6, 2 if mode == 'late' else None)
+    if mode == 'ally': # not the player's
+        ivo = {'id': 'u_ivo', 'character': 'ivo', 'side': 'ally', 'x': 8, 'y': 6, 'items': [], 'ai': 'idle'}
     chapter('watch', [member('nell', 'join', 0, 0), ivo, foe('foe', 9, 6, 'hold' if lost else 'idle')],
             {'kind': 'survive', 'turns': 9} if lost else {'kind': 'rout'}, **({'others': ['u_ivo']} if lost else {'turns': 2}))
     steps += ['shot'] + CLOSE
-    for _ in range(1 if mode == 'lost' else 2):
+    for _ in range(1 if mode in ('lost', 'ally') else 2):
         steps += ['pick 0x800 End', 'wait 1500', 'shot']
     steps += ['press 0x100 4 300', 'shot']
 steps.append('quit')
-save('campaign.json', dict(load('campaign.json'), chapters=chapters, army=['nell', 'ivo', 'wren', 'rory'] if mode == 'wins' else ['nell', 'ivo'], flags=[]))
+save('campaign.json', dict(load('campaign.json'), chapters=chapters, army=['nell', 'ivo', 'wren', 'rory'] if mode == 'wins' else ['nell'] if mode == 'ally' else ['nell', 'ivo'], flags=[]))
 for name in os.listdir(os.path.join(out, 'chapters')):
     if name[:-5] not in chapters:
         os.remove(os.path.join(out, 'chapters', name))

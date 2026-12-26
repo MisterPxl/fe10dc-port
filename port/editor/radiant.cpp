@@ -281,10 +281,23 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         map.id = c.id;
         map.name = c.name;
         map.lose_if_lost = c.lose_if_lost;
+        enum Known { Unset, Set, Asked };
         for (auto e : c.events) {
-            auto sets = [&](auto& before) { return std::find(before.sets.begin(), before.sets.end(), e.flag) != before.sets.end(); };
-            if (!e.flag.empty() && std::none_of(p.chapters.begin(), p.chapters.begin() + index, sets)) continue;
-            e.flag.clear();
+            // Of the chapters before it is known what they set. What this one sets is only known while it is played.
+            auto before = [&](const string& flag) {
+                auto sets = [&](auto& from) { return std::find(from.sets.begin(), from.sets.end(), flag) != from.sets.end(); };
+                if (!flag.empty() && std::any_of(map.moments.begin(), map.moments.end(), sets)) {
+                    if (std::find(out.flags.begin(), out.flags.end(), flag) == out.flags.end()) out.flags.push_back(flag);
+                    return Asked;
+                }
+                return !flag.empty() && std::any_of(p.chapters.begin(), p.chapters.begin() + index, [&](auto& c) {
+                    return sets(c) || std::any_of(c.moments.begin(), c.moments.end(), sets);
+                }) ? Set : Unset;
+            };
+            if (const auto shown = before(e.flag); shown == Unset && !e.flag.empty()) continue;
+            else if (shown != Asked) e.flag.clear();
+            if (const auto hidden = before(e.unless); hidden == Set) continue;
+            else if (hidden != Asked) e.unless.clear();
             if (!e.walks.empty()) { // whoever is not on this map does not walk
                 e.walks.erase(std::remove_if(e.walks.begin(), e.walks.end(), [&](auto& w) { return find_id(map.units, w.unit) < 0; }), e.walks.end());
                 if (e.walks.empty()) continue;
@@ -297,6 +310,10 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         map.moments.erase(std::remove_if(map.moments.begin(), map.moments.end(), [&](auto& m) {
             return std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
         }), map.moments.end());
+        for (auto& m : map.moments) // the others matter to other chapters only
+            m.sets.erase(std::remove_if(m.sets.begin(), m.sets.end(), [&](auto& flag) {
+                return std::find(out.flags.begin(), out.flags.end(), flag) == out.flags.end();
+            }), m.sets.end());
         for (auto& u : map.units) if (map.recruits(u.id)) out.army.push_back(u.character);
         for (auto& place : map.places) {
             if (!place.speaker.empty())

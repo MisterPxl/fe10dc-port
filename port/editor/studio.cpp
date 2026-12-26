@@ -288,11 +288,14 @@ bool read(const fs::path& path, unsigned most, rd::Bytes& out) {
 }
 } // namespace
 
-// A file that is there stays: undo may name it again.
+// A file of that folder is used where it is. A copy leaves the files that are there: undo may name them again.
 string Studio::keep(const fs::path& from, const rd::Bytes& bytes, const string& stem, const string& ending, string& name) {
     std::error_code ec;
     const auto art = doc.root() / "art";
     fs::create_directories(art,ec);
+    const auto own = fs::relative(from,art,ec).generic_u8string();
+    name.assign(own.begin(),own.end());
+    if (!ec && campaign::portable_path(name) && name.size() > ending.size() && name.compare(name.size()-ending.size(),ending.size(),ending) == 0) return {};
     for (int i = 1; ; ++i) {
         name = stem+(i > 1 ? "-"+to_string(i) : "")+ending;
         rd::Bytes there;

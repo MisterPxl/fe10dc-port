@@ -89,14 +89,14 @@ int main() {
         calm.items[0].only = "nell";
         calm.items[0].effective = {"armor", "horse"};
         calm.chapters[0].moments = {{"dusk", "turn", 2}, {"gate", "area", 0, {1, 2}, 3, 4}, {"duel", "battle", 0, {}, 1, 1, "sentry", "courier"},
-                                     {"sway", "talk", 0, {}, 1, 1, "courier", "sentry", true}};
+                                     {"sway", "talk", 0, {}, 1, 1, "courier", "sentry", true, {"beacon_warned"}}};
         CHECK(calm.chapters[0].recruits("sentry") && !calm.chapters[0].recruits("courier"));
         calm.chapters[0].events.push_back({"dusk", "nell", "Late.", {}, "left"});
         const auto text = fe10::campaign::encode(calm);
         CHECK(text.at("chapters/crossing.json").find("{\"id\": \"dusk\", \"on\": \"turn\", \"turn\": 2}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"id\": \"gate\", \"on\": \"area\", \"x\": 1, \"y\": 2, \"width\": 3, \"height\": 4}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"id\": \"duel\", \"on\": \"battle\", \"unit\": \"sentry\", \"with\": \"courier\"}") != std::string::npos);
-        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"sway\", \"on\": \"talk\", \"unit\": \"courier\", \"with\": \"sentry\", \"joins\": true}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"id\": \"sway\", \"on\": \"talk\", \"unit\": \"courier\", \"with\": \"sentry\", \"joins\": true, \"set\": [\"beacon_warned\"]}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"text\": \"Late.\", \"side\": \"left\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"drop\": \"hatchet\", \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"ai\": \"walk\", \"to\": {\"x\": 2, \"y\": 1}, \"turn\": 3}") != std::string::npos);

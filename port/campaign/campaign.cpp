@@ -125,6 +125,8 @@ struct Field {
     }
 };
 
+} // namespace
+
 bool portable_path(const std::string& path) {
     if (path.empty() || path.size() > 240 || path.back() == '/') return false;
     size_t start = 0;
@@ -140,6 +142,7 @@ bool portable_path(const std::string& path) {
     return true;
 }
 
+namespace {
 struct Source {
     const fs::path& root;
     std::string& error;
@@ -404,7 +407,7 @@ struct Catalog {
     }
 
     // Who stands in front of the picture of a scene, line after line of one trigger.
-    struct Stage { bool open = false, map = false, whole = false; size_t routes = 0; std::string flag; std::map<std::string, std::string> places; }; // by character
+    struct Stage { bool open = false, map = false, whole = false; size_t routes = 0; std::string flag, unless; std::map<std::string, std::string> places; }; // by character
     static void staged(Field e, const Dialogue& line, Stage& stage) {
         if (!line.walks.empty()) {
             if (scene_only(line.trigger)) return e["walk"].fail("the " + line.trigger + " has no map to walk on");
@@ -414,7 +417,7 @@ struct Catalog {
         if (!line.map.empty() && !line.background.empty()) return e["map"].fail("a line has a map or a background, not both");
         if (!line.illustration.empty() && !(line.map + line.background).empty()) return e["illustration"].fail("a line has an illustration, a map or a background, not two of them");
         if (!line.map.empty() && !scene_only(line.trigger)) return e["map"].fail("the world map shows in the intro and the outro only");
-        if (line.opens()) stage = {true, !line.map.empty(), !line.illustration.empty(), 0, line.flag, {}};
+        if (line.opens()) stage = {true, !line.map.empty(), !line.illustration.empty(), 0, line.flag, line.unless, {}};
         if (!line.music.empty() && (!line.opens() || !scene_only(line.trigger)))
             e["music"].fail("needs a background, an illustration or a map, in the intro or the outro");
         if (line.on_map() && !stage.map) return e[line.view ? "view" : line.marks ? "marks" : "route"].fail("needs a map before it");
@@ -429,6 +432,7 @@ struct Catalog {
             return;
         }
         if (line.flag != stage.flag) return e.fail("the lines of a scene have the same if as its first line");
+        if (line.unless != stage.unless) return e.fail("the lines of a scene have the same unless as its first line");
         if (stage.whole && (!line.side.empty() || line.leave || !(line.mood + line.eyes).empty()))
             return e[!line.side.empty() ? "side" : line.leave ? "leave" : line.mood.empty() ? "eyes" : "mood"].fail("nobody stands in front of an illustration");
         if (stage.map && !(line.mood + line.eyes).empty()) return e[line.mood.empty() ? "eyes" : "mood"].fail("faces do not move on the world map");
@@ -513,7 +517,7 @@ struct Catalog {
                         return w.fail(other == id ? id + " stands on this tile already" : other + " stands on this tile: it can walk away first, before " + id + " in the list");
                 if (walk.leave && c.names(id)) return w["leave"].fail(id + " is a unit of the victory or the defeat");
                 now.stands.erase(id);
-                if (!line.flag.empty()) return; // whether it walks is only known in the game
+                if (line.sometimes()) return; // whether it walks is only known in the game
                 if (walk.leave) now.gone[id] = "has left before";
                 else if (line.trigger == "start") now.stands[id] = walk.to;
             });
@@ -573,7 +577,7 @@ struct Catalog {
             if (prop.turn > 3) p["turn"].fail("expected an integer in 0..3");
             if (p.value.find("closed")) prop.closed = p["closed"].boolean();
         });
-        Ids units, players, enemies, placed;
+        Ids units, players, enemies, friends, placed;
         std::map<std::string, int> late; // the units that arrive at a turn
         std::map<std::string, int> uses; // of a character, in this chapter
         bool free_later = false; // a free place that opens at a turn
@@ -594,6 +598,7 @@ struct Catalog {
             unit.side = u["side"].choice({"player", "enemy", "ally", "other"});
             if (unit.side == "player" && named) players.insert(unit.id);
             if (unit.side == "enemy") enemies.insert(unit.id);
+            else if (unit.side != "player") friends.insert(unit.id);
             if (unit.turn) late[unit.id] = unit.turn;
             if (named) ++uses[unit.character];
             free_later = free_later || (!named && unit.turn);
@@ -638,13 +643,14 @@ struct Catalog {
             win.object({"kind", "unit", "x", "y"}, sets);
             out.reach = Reach{needed(win["unit"]), position(win), kind};
         }
-        if (win.value.find("set")) {
+        auto sets_flags = [&](Field from, std::vector<std::string>& to) {
             Ids seen;
-            win["set"].each([&](Field flag) {
-                out.sets.push_back(flag.ref(flags, "flag"));
-                if (!seen.insert(out.sets.back()).second) flag.fail("duplicate flag");
+            from["set"].each([&](Field flag) {
+                to.push_back(flag.ref(flags, "flag"));
+                if (!seen.insert(to.back()).second) flag.fail("duplicate flag");
             });
-        }
+        };
+        if (win.value.find("set")) sets_flags(win, out.sets);
         if (win.value.find("item")) out.prize = win["item"].ref(items, "item");
         auto loss = doc["defeat"];
         loss.object({"kind", "unit"}, v2 ? Keys{"others", "turns"} : Keys{});
@@ -655,7 +661,10 @@ struct Catalog {
         if (loss.value.find("others")) {
             Ids seen{out.lose_if_lost};
             loss["others"].each([&](Field f) {
-                out.also_lost.push_back(needed(f));
+                const bool friendly = f.value.is_string() && friends.count(f.value.string);
+                out.also_lost.push_back(friendly ? f.value.string : needed(f));
+                // The game says who fell by the name of the character.
+                if (friendly && uses[who[out.also_lost.back()]] > 1) f.fail(who[out.also_lost.back()] + " is placed twice in this chapter, a defeat needs a character of its own");
                 if (!seen.insert(out.also_lost.back()).second) f.fail("duplicate unit");
                 if (out.also_lost.size() > most_also_lost) f.fail("expected up to " + std::to_string(most_also_lost) + " units");
             });
@@ -675,6 +684,11 @@ struct Catalog {
             else if (late.count(goal) && late[goal] > out.limit) loss["turns"].fail(goal + " arrives after the turn limit");
         }
         Ids known{"start", "victory", "defeat", "intro", "outro"};
+        Ids talkers = players; // and those who join in a talk of the chapter
+        if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
+            const auto* with = m.value.is_object() && m.value.find("joins") ? m.value.find("with") : nullptr;
+            if (with && with->is_string()) talkers.insert(with->string);
+        });
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
             auto& moment = out.moments.emplace_back();
             moment.id = m["id"].define(known);
@@ -688,18 +702,18 @@ struct Catalog {
                 return id;
             };
             if (moment.kind == "turn") {
-                m.object({"id", "on", "turn"});
+                m.object({"id", "on", "turn"}, {"set"});
                 moment.turn = turns(m["turn"]);
             } else if (moment.kind == "area") {
-                m.object({"id", "on", "x", "y", "width", "height"});
+                m.object({"id", "on", "x", "y", "width", "height"}, {"set"});
                 moment.position = position(m);
                 moment.width = m["width"].number(1);
                 moment.height = m["height"].number(1);
                 if (size_t(moment.width) > out.map.front().size() - size_t(moment.position.x)) m["width"].fail("outside map width");
                 if (size_t(moment.height) > out.map.size() - size_t(moment.position.y)) m["height"].fail("outside map height");
             } else if (moment.kind == "talk") {
-                m.object({"id", "on", "unit", "with"}, {"joins"});
-                moment.unit = party("unit", players, "player unit");
+                m.object({"id", "on", "unit", "with"}, {"joins", "set"});
+                moment.unit = party("unit", talkers, "player unit");
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
                 if (m.value.find("joins")) {
@@ -711,24 +725,25 @@ struct Catalog {
                     else if (moment.with == out.boss) m["joins"].fail(moment.with + " is the boss of the victory: nobody could defeat it any more");
                 }
             } else if (moment.kind == "arrival") {
-                m.object({"id", "on", "unit"});
+                m.object({"id", "on", "unit"}, {"set"});
                 moment.unit = m["unit"].ref(named, "unit with a character");
                 const auto& unit = *std::find_if(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == moment.unit; });
                 if (unit.deploy == "forced" && mortal.count(unit.character)) m["unit"].fail(unit.character + " may have died before, so nobody knows whether it arrives");
             } else if (moment.kind == "death") {
-                m.object({"id", "on", "unit"});
+                m.object({"id", "on", "unit"}, {"set"});
                 moment.unit = party("unit", named, "unit with a character");
             } else {
-                m.object({"id", "on", "unit"}, {"with"});
+                m.object({"id", "on", "unit"}, {"with", "set"});
                 moment.unit = party("unit", enemies, "enemy unit");
                 if (m.value.find("with")) moment.with = party("with", players, "player unit");
             }
+            if (m.value.find("set")) sets_flags(m, moment.sets);
         });
         Keys triggers{"start", "victory", "defeat"};
         if (v2) triggers.insert(triggers.end(), {"intro", "outro"});
         for (auto& m : out.moments) triggers.push_back(m.id);
         doc["events"].each([&](Field e) {
-            if (v2) e.object({"on"}, {"speaker", "text", "if", "side", "background", "music", "mood", "eyes", "leave", "walk", "illustration", "map", "view", "marks", "route"});
+            if (v2) e.object({"on"}, {"speaker", "text", "if", "unless", "side", "background", "music", "mood", "eyes", "leave", "walk", "illustration", "map", "view", "marks", "route"});
             else e.object({"on", "speaker", "text"});
             auto& line = out.events.emplace_back();
             line.trigger = e["on"].choice(triggers);
@@ -736,6 +751,8 @@ struct Catalog {
             if (!v2 || has("speaker")) line.speaker = e["speaker"].ref(characters, "character");
             if (!v2 || has("text")) line.text = e["text"].text();
             if (has("if")) line.flag = e["if"].ref(flags, "flag");
+            if (has("unless")) line.unless = e["unless"].ref(flags, "flag");
+            if (!line.unless.empty() && line.unless == line.flag) e["unless"].fail("the same flag as if: this line would never show");
             if (has("side")) line.side = e["side"].choice(Keys(std::begin(scene_places), std::end(scene_places)));
             if (has("background")) line.background = background(e["background"]);
             if (has("music")) line.music = e["music"].disc("BGM_");
@@ -769,7 +786,7 @@ struct Catalog {
             if (has("leave")) line.leave = e["leave"].boolean();
             if (has("leave") && !line.leave) e["leave"].fail("expected true, or no such field");
             if (has("walk")) {
-                e.object({"on", "walk"}, {"if"});
+                e.object({"on", "walk"}, {"if", "unless"});
                 e["walk"].each([&](Field w) {
                     w.object({"unit", "x", "y"}, {"leave"});
                     auto& walk = line.walks.emplace_back(Walk{w["unit"].ref(units, "unit"), position(w)});

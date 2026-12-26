@@ -233,6 +233,7 @@ private:
     void event_properties();
     void walk_fields();
     void moment_fields(int index); // when the lines of a moment play
+    void flag_boxes(const char* title, std::vector<string>& sets);
     void database_list();
     void database_properties();
     void project_properties();

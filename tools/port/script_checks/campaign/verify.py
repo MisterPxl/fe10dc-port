@@ -211,7 +211,7 @@ def walks_in(events, pid, ox, oy):
     out = []
     for e in events:
         if 'walk' in e:
-            flag = [('if', 'C_' + e['if'])] if 'if' in e else []
+            flag = [(k, 'C_' + e[k]) for k in ('if', 'unless') if k in e]
             out += flag + [('move', pid(w['unit']), w['x'] + ox, w['y'] + oy) for w in e['walk']] + ['wait']
             out += [('escape', pid(w['unit'])) for w in e['walk'] if w.get('leave')]
         elif not out or out[-1] != 'talk':
@@ -221,20 +221,20 @@ def walks_in(events, pid, ox, oy):
 
 def walks_of(body):
     """The same from the listing of an event. A unit that is carried does not move, and one that carries does not leave either."""
-    out, flag, test = [], None, None
+    out, flag, test = [], [], None
     for l in body.split('\n'):
-        if m := re.search(r'if \(!get\("(C_\w+)"\)\)', l):
-            flag = m[1]
+        if m := re.search(r'if \((!?)get\("(C_\w+)"\)\)', l):
+            flag.append(('if' if m[1] else 'unless', m[2]))
         elif m := re.search(r'if \(UnitTstStatus\(UnitGetByPID\("(\w+)"\), (\d)\)\) goto', l):
             test = m.groups()
         elif 'TalkEvent(' in l:
-            flag = None
+            flag = []
             if not out or out[-1] != 'talk':
                 out.append('talk')
         elif m := re.search(r'UnitMovePosByPID\("(\w+)", (\w+), (\w+)\)', l):
-            out += [('if', flag)] if flag else []
+            out += flag
             out.append(('move', m[1], int(m[2], 0), int(m[3], 0)) if test == (m[1], '4') else l)
-            flag = None
+            flag = []
         elif 'UnitMoveWait()' in l:
             out.append('wait')
         elif m := re.search(r'UnitEscapeByPID\("(\w+)"\)', l):
@@ -652,6 +652,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         good = True
         for i, m in enumerate(moments):
             flag, kind = 'moment_%d' % i, m['on']
+            good = good and all('set("C_%s")' % f in code for f in m.get('set', []))
             if kind == 'arrival': # said where the unit comes, see below
                 good = good and 'regist("%s")' % flag not in code
                 continue
@@ -672,6 +673,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
                 heads[m['id']] = 'event[%s "%s", "%s", %d, "%s"]' % ({'talk': 'talk', 'battle': 'battle_talk'}[kind], pid(m['unit']),
                                                                      pid(m.get('with')), kind == 'battle' or side == 'player', flag)
             body = code.split(heads[m['id']], 1)[-1].split('\n}', 1)[0]
+            good = good and all('set("C_%s")' % f in body for f in m.get('set', []))
             won = ['moment_%d' % k for k, o in enumerate(moments) if o.get('joins') and o['with'] == m['with']] if 'joins' in m else []
             good = good and all('set("%s")' % f in body for f in won) and \
                 re.findall(r'UnitTransferToForceByPID\("(\w+)", (\w+)\)', body) == ([(pid(m['with']), '0')] if won else [])

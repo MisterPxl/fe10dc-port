@@ -84,7 +84,7 @@ def chapter(name, terrain, units, victory, moments, events, **more):
         'defeat': {'kind': 'unit_lost', 'unit': 'u_nell'}, 'moments': moments, 'events': events, **more})
 
 
-NEVER = {'if': 'never'}
+NEVER, ALWAYS = {'if': 'never'}, {'unless': 'never'}
 start = ['wait 5830', 'drawn 1', 'press 0x100 4 30', 'press 0x100 4 30', 'wait 500']  # the first page waits for a button
 control = ['need 0 40 60000'] + ['press 0x200 4 40'] * 3 + ['wait 60']
 battle_save = ['drawn 0', 'wait 60', 'cursor 9 14', 'wait 30', 'press 0x100 4 60', 'pick Battle Save', 'wait 200'] + ['press 0x8 4 60', 'press 0x100 4 300'] * 3
@@ -106,7 +106,7 @@ if mode == 'talks':
         line('start', 'nell', 'START one', 'left'), walk('start', ('u_nell', 5, 1)),
         line('start', 'ivo', 'START two', 'right'), walk('start', ('u_ivo', 5, 3), ('e_foe', 7, 3), ('e_guest', 7, 5), ('e_loner', 7, 8)),
         line('start', 'foe', 'START three'), walk('start', ('u_wren', 5, 5), **NEVER), line('start', 'nell', 'START four', 'left'),
-        line('gate', 'wren', 'GATE one', 'left'), walk('gate', ('u_wren', 4, 7)), line('gate', 'wren', 'GATE two', 'left'),
+        line('gate', 'wren', 'GATE one', 'left'), walk('gate', ('u_wren', 4, 7), **ALWAYS), line('gate', 'wren', 'GATE two', 'left'),
         line('plead', 'ivo', 'PLEAD one', 'left'), walk('plead', ('e_foe', 9, 3)), line('plead', 'foe', 'PLEAD two', 'right'),
         walk('plead', ('u_ivo', 5, 4)), line('plead', 'ivo', 'PLEAD three', 'left'),
         line('duel', 'chief', 'DUEL one', 'right'), walk('duel', ('e_loner', 9, 7)), line('duel', 'chief', 'DUEL two', 'right'),

@@ -931,7 +931,14 @@ static int run() {
         CHECK(said().moments[0].joins && q.army.back() == "turncoat" && tale.problem.empty() && tale.unplayable.empty());
         hit("undo");
         CHECK(encode(q) == plain);
-        hit("redo");
+        hit("flag/"+q.flags[0]);
+        CHECK(said().moments[0].sets == std::vector<string>{q.flags[0]} && tale.problem.empty());
+        pick("Hidden",q.flags[0]);
+        CHECK(said().events.back().unless == q.flags[0] && said().events.back().flag.empty() && tale.problem.empty());
+        hit("undo");
+        hit("undo");
+        CHECK(encode(q) == plain);
+        hit("joins");
         hit("tree/chapter/crossing/dialogue");
         pick("To whom",said().units[1].id); // a player unit does not join
         CHECK(!said().moments[0].joins && q.army == enlisted && tale.problem.empty());
@@ -969,6 +976,15 @@ static int run() {
         auto with = [&](ImGuiKey mod, ImGuiKey code) { io.AddKeyEvent(mod,true); type(code); io.AddKeyEvent(mod,false); turn(); };
         const auto command = io.ConfigMacOSXBehaviors ? ImGuiMod_Super : ImGuiMod_Ctrl; // ImGui swaps the two on macOS
         auto writes = [&](const string& words) { for (char c : words) { io.AddInputCharacter(unsigned(c)); } turn(); };
+        { // The button stays where it is, however long the dialogue gets.
+            const auto button = Hands::spot("add line");
+            const auto before = encode(q);
+            for (int i = 0; i < 30; ++i) { hit("add line"); writes("More."); }
+            const auto now = Hands::spot("add line");
+            CHECK(now.low.x == button.low.x && now.low.y == button.low.y);
+            while (tale.can_undo() && encode(q) != before) hit("undo");
+            CHECK(encode(q) == before);
+        }
         const auto old = lines().size();
         hit("add line");
         const auto at = lines().size() == old+1 ? size_t(lines().size()-1) : 0;
@@ -1330,6 +1346,14 @@ static int run() {
     hit("undo");
     CHECK(q.characters[0].portrait == sitter+".png" && tale.problem.empty());
     CHECK(choose(gallery_home / "two.png") && q.characters[0].portrait == sitter+"-2.png" && !fs::exists(gallery_home / "project/art" / (sitter+"-3.png")));
+    { // One of the project's own pictures: no copy.
+        fs::create_directories(gallery_home / "project/art/faces");
+        fs::copy_file(gallery_home / "two.png",gallery_home / "project/art/faces/three.png");
+        CHECK(choose(gallery_home / "project/art/faces/three.png") && q.characters[0].portrait == "faces/three.png" && tale.problem.empty());
+        CHECK(!fs::exists(gallery_home / "project/art" / (sitter+"-3.png")));
+        hit("undo");
+        CHECK(q.characters[0].portrait == sitter+"-2.png");
+    }
     std::ofstream(gallery_home / "bad.png") << "no picture";
     CHECK(choose(gallery_home / "bad.png") && q.characters[0].portrait == sitter+"-2.png" && FindWindowByName("##studio dialog")->Active);
     type(ImGuiKey_Escape);

@@ -36,6 +36,9 @@ press 0x100 4 60
 cursor 12 6
 wait 20
 press 0x100 4 150
+pick Talk
+press 0x100 4 200
+press 0x100 4 200
 pick Wait
 wait 100
 log MARK pia
@@ -91,12 +94,16 @@ wait 60
 press 0x8 4 60
 press 0x100 4 400
 press 0x100 4 400
+press 0x100 4 400
+press 0x100 4 400
+press 0x100 4 400
 press 0x2 4 60
 press 0x100 4 90
 press 0x8 4 60
 press 0x100 4 400
 press 0x100 4 200
 need 1 40 6000
+wait 400
 need 0 40 6000
 press 0x200 4 40
 press 0x200 4 40
@@ -119,5 +126,8 @@ wait 400
 shot
 press 0x100 4 400
 shot
+press 0x100 4 300
+press 0x100 4 300
+press 0x100 4 300
 wait 600
 quit
