@@ -147,6 +147,13 @@ it, by a key made from the texture's bytes (MODS.md, "Texture replacement").
   `.ga` motion files ([BATTLE_MODELS.md](BATTLE_MODELS.md)). They are examples of a pack being
   rebuilt for one purpose, not editing tools.
 
+## Units on the map as 2.5D sprites
+
+`sprites/<model>/` in a package replaces the 3D model of a map unit with pictures that face the camera:
+one sheet for each motion, a row for each direction. Draw them, or let `tools/mods/sprite_bake.py` make
+them from your disc (for yourself: those are game data). Format and limits:
+[UNIT_SPRITES.md](UNIT_SPRITES.md).
+
 ## Music and voices
 
 - **Disc paths:** `Sound/strm/*.brstm` (all music and voice clips), `Sound/sound_us.brsar` (the

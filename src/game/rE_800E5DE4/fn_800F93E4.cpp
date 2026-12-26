@@ -9,6 +9,7 @@ extern void fn_800180F0(void*);
 extern void fn_80007C58(void*);
 #if TARGET_PC
 extern void fe10_bm_weapon_draw(MapUnit* m);
+extern int fe10_sprite_unit(MapUnit* m);
 #endif
 static inline int Vis(MapUnit* m) {
     if (m->flags2 & 0x40100009CULL) return 0;
@@ -30,6 +31,12 @@ void fn_800F93E4(MapUnit* m) {
     if (!Vis(m) && (m->flags & 0x22U) == 2 && (((const MapUnit*)m)->flags2 & 0x10000DCULL) == 0x40) {
         SetC(m, 11);
         fn_8001B254(mdl);
+#if TARGET_PC
+        if (fe10_sprite_unit(m)) {   /* mod: 2.5D sprites (fn_800F7890.cpp) */
+            fn_80007C58(mdl);
+            return;
+        }
+#endif
         fn_800180F0(mdl);
         fn_80007C58(mdl);
 #if TARGET_PC

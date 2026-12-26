@@ -37,6 +37,7 @@
    hd and original (A/B comparison). */
 #include "fe10/hdmovie.h"
 #include "fe10/mods.h"
+#include "fe10/unitsprites.h"
 #include "fe10/scripts.h"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/setup.h"
@@ -250,6 +251,7 @@ bool catOn(int c) { return mods::category_hd(c); }
 bool modOn(const Mod& m) { return mods::enabled(m); }
 
 void apply() {
+    fe10_sprites_reload();
     const auto order = mods::read_order();
     std::vector<mods::Manifest> ranked(gMods.begin(), gMods.end());
     mods::order_by_priority(ranked, order, false);

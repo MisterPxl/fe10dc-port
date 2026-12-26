@@ -33,6 +33,7 @@ mods/
       other/                    everything else (and any unknown subfolder)
       icons/                    window/icon*.cms sheets: item, weapon, skill, affinity icons
       <cat>-original/           only "categories = ignore" mods: shown while <cat> = original
+    sprites/<name>/             pictures instead of the 3D map units (UNIT_SPRITES.md)
     videos/<name>.webm          replacement movies (HD_MOVIES.md)
     (text/, patches/            reserved for later mods)
 ```

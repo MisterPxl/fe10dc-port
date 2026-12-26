@@ -199,6 +199,25 @@ bool scripts(const fs::path& mods_dir, const Package& package) {
     }
     return write(mod, "mod.json", campaign::rules_manifest(p));
 }
+
+// Overlays under sprites/ are the pictures of the units (docs/port/UNIT_SPRITES.md). They run as a mod of their own,
+// so that the player can go back to the 3D models in the Mods menu.
+constexpr const char* sprite_folder = "sprites/";
+bool is_sprite(const string& overlay) { return overlay.rfind(sprite_folder, 0) == 0; }
+
+bool sprites(const fs::path& mods_dir, const Package& package) {
+    const auto& p = package.project;
+    const auto mod = mods_dir / ("campaign-" + p.id + "-sprites");
+    bool any = false;
+    for (const auto& overlay : p.overlays) {
+        if (!is_sprite(overlay)) continue;
+        const auto path = mod / mods::path_from_text(overlay);
+        if (!write(path.parent_path(), path.filename().string(), package.files.at("files/" + overlay))) return false;
+        any = true;
+    }
+    return !any || write(mod, "mod.json", "{\"id\": " + quote(p.id + "-sprites") + ", \"name\": \"2.5D sprites\", \"version\": \"" +
+                                              std::to_string(p.revision) + "\", \"default\": true}\n");
+}
 } // namespace
 
 fs::path profile(const fs::path& user, const string& id, const string& content) {
@@ -215,7 +234,7 @@ string prepare(const fs::path& folder, const string& files) {
     if (ec) return "Cannot create the campaign's save folder: " + mods::path_text(dir);
     if (auto why = claim(dir, next.package); !why.empty()) return why;
     fs::create_directories(dir / "nand", ec);
-    if (ec || !settings(user, dir) || !scripts(dir / "mods", next.package))
+    if (ec || !settings(user, dir) || !scripts(dir / "mods", next.package) || !sprites(dir / "mods", next.package))
         return "Cannot write the campaign's save folder: " + mods::path_text(dir);
 
     // From here on, no code of this process knows the normal profile. Only the shader cache is shared.
@@ -251,7 +270,7 @@ void mount() {
     };
     for (const auto& path : session->package.project.overlays) {
         auto& bytes = session->package.files.at("files/" + path);
-        add(path, {bytes.begin(), bytes.end()});
+        if (!is_sprite(path)) add(path, {bytes.begin(), bytes.end()});
         string().swap(bytes);
     }
     const size_t built = session->built.files.size();
