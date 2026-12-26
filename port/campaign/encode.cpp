@@ -150,7 +150,7 @@ string chapter(const Chapter& c) {
            (c.moments.empty() ? "" : ",\n  \"moments\": " + list(c.moments, [](const Moment& m) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +
                       (m.kind == "area" ? position(m.position) + ", \"width\": " + to_string(m.width) + ", \"height\": " + to_string(m.height) : "") +
-                      optional("unit", m.unit) + optional("with", m.with) + "}";
+                      optional("unit", m.unit) + optional("with", m.with) + (m.joins ? ", \"joins\": true" : "") + "}";
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +

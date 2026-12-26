@@ -332,10 +332,11 @@ bool Studio::deployment(int index, bool lead, bool locked) {
     }
     std::vector<Record> choices;
     for (auto& who : p.characters)
-        if (player ? !deployed(p,who.id,false) : !enlisted(p,who.id)) choices.push_back(who);
+        if (player ? !deployed(p,who.id,false) : !enlisted(p,who.id) || who.id == u.character) choices.push_back(who);
     prop("Character");
     auto who = u.character;
     if (combo("character of unit",who,choices)) return change(u.side,who,"");
+    if (!player && doc.current().recruits(u.id)) wrap("Joins the army in a talk of this chapter.",faint);
     if (!player) behaviour(doc.current().units[index]);
     // The unit of a goal may come later, the first one of the defeat and that of an escape may not.
     const auto& c = doc.current();
@@ -613,7 +614,7 @@ void Studio::unit_details(int index) {
             }
         }
     }
-    if (carries && army && u.side != "player" && !u.items.empty()) {
+    if (carries && army && u.side != "player" && !u.items.empty() && !c.recruits(u.id)) {
         std::vector<Record> held{{"","Nothing"}};
         for (auto& id : u.items)
             if (find_id(held,id) < 0) held.push_back({id,name_of(p.items,id)});
@@ -662,7 +663,7 @@ void Studio::chapter_properties() {
             players.push_back({unit.id,unit_label(p,c,unit)});
             if (!c.late(unit)) present.push_back(players.back());
         }
-        if (unit.side == "enemy") foes.push_back({unit.id,unit_label(p,c,unit)});
+        if (unit.side == "enemy" && !c.recruits(unit.id)) foes.push_back({unit.id,unit_label(p,c,unit)});
     }
     section("Objective");
     prop("Victory");
@@ -802,7 +803,8 @@ void Studio::chapter_properties() {
         next.name += " (copy)";
         next.id = unique_id(p.chapters,"chapter");
         for (auto& u : next.units) // format 2: who joins in this chapter is in the army by the next one
-            if (u.deploy == "join") { u.deploy = "forced"; u.items.clear(); }
+            if (u.deploy == "join" || next.recruits(u.id)) u.side = "player", u.deploy = "forced", u.items.clear(), u.ai.clear(), u.to.reset();
+        for (auto& m : next.moments) m.joins = false;
         for (auto& place : next.places) place.unit.clear(); // nobody joins twice
         doc.before_change();
         p.chapters.insert(p.chapters.begin()+at,std::move(next));
@@ -935,7 +937,7 @@ bool Studio::line_text(Dialogue& event) {
             doc.end_group();
             doc.before_change();
             c.events.erase(c.events.begin()+line);
-            drop_silent_moments(c);
+            drop_silent_moments(doc.project,doc.chapter);
             line = std::max(0,was-1);
         }
         if (typed.back && was > 0) writing = 1;
@@ -953,7 +955,9 @@ void Studio::moment_fields(int index) {
         auto next = c;
         if (auto why = set_moment(next,index,kind,selected); !why.empty()) return fail(why);
         doc.before_change();
+        const bool joined = c.moments[size_t(index)].joins;
         c.moments = std::move(next.moments); // only these: the panel holds a line of the dialogue
+        if (joined) set_joins(doc.project,doc.chapter,index,false);
     }
     auto& m = c.moments[size_t(index)];
     if (m.kind == "turn") {
@@ -985,8 +989,23 @@ void Studio::moment_fields(int index) {
         wrap("Once the unit stands on the map, at its turn or with the visit that brings it.",faint);
     } else if (m.kind == "talk") {
         reference("Who talks",m.unit,players);
+        const auto was = m.with;
         reference("To whom",m.with,others);
-        wrap("Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
+        if (m.joins && m.with != was) set_joins(doc.project,doc.chapter,index,false); // within the change above
+        const int other = find_id(c.units,m.with);
+        if (other >= 0 && c.units[size_t(other)].side != "player") {
+            bool joins = m.joins;
+            const bool toggled = Checkbox("Joins the army after it",&joins);
+            note("joins");
+            if (toggled) {
+                auto next = doc.project;
+                if (auto why = set_joins(next,doc.chapter,index,joins); !why.empty()) return fail(why);
+                doc.before_change();
+                set_joins(doc.project,doc.chapter,index,joins);
+            }
+        }
+        wrap(m.joins ? "Once. The unit chooses Talk next to the other, who then fights for the player and keeps its items. Nobody has to: without the talk it never joins, and its place in later chapters is free." :
+             "Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
     } else if (m.kind == "death") {
         reference("Who falls",m.unit,all);
         wrap("After the fight, while the unit is still there. A boss speaks before the chapter ends.",faint);
@@ -1150,7 +1169,7 @@ void Studio::event_properties() {
     }
     for (auto& m : c.moments) when.push_back({m.id,moment_name(m)+"   "+m.id});
     reference("Trigger",event.trigger,when);
-    drop_silent_moments(c); // within the change above
+    drop_silent_moments(doc.project,doc.chapter); // within the change above
     if (doc.army()) {
         if (const int at = moment_of(c,event.trigger); at >= 0) moment_fields(at);
         else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk, before a fight or as a unit falls")) {
@@ -1228,7 +1247,7 @@ void Studio::event_properties() {
     if (button("remove","",Icon::Bin,32,Look::Delete,"Remove this line",32)) {
         doc.before_change();
         c.events.erase(c.events.begin()+line);
-        drop_silent_moments(c);
+        drop_silent_moments(doc.project,doc.chapter);
         line = std::max(0,line-1);
     }
     gap();

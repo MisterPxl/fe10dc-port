@@ -589,6 +589,38 @@ static int check_army(const fs::path& copy) {
         CHECK(set_moment(c, 0, "arrival", {4, 1}).empty() && c.moments[0].unit == c.units[2].id && moment_name(c.moments[0]) == "Arrival" && validate(q, copy).empty());
         CHECK(rd::stage(q, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1);
     }
+    { // the enemy joins after the talk: its character is in the army as long as that lasts
+        auto q = p;
+        auto& c = q.chapters[0];
+        const auto army = q.army;
+        const string foe = c.units[2].id;
+        c.moments[0].with = foe;
+        CHECK(!set_joins(q, 0, 0, true).empty()); // the watch fights the player in the second chapter too
+        q = p;
+        q.characters.push_back(q.characters.back());
+        q.characters.back().id = "turncoat";
+        c.units[2].character = "turncoat";
+        c.units[2].drop = c.units[2].items.front();
+        c.moments[0].with = foe;
+        auto apart = q;
+        CHECK(set_joins(q, 0, 0, true).empty() && c.recruits(foe) && c.units[2].drop.empty() && q.army.back() == "turncoat" && validate(q, copy).empty());
+        CHECK(deployed(q, "turncoat", true) && !deployed(q, "turncoat", false) && joined_before(q, 1, "turncoat") && !joined_before(q, 0, "turncoat"));
+        CHECK(rd::stage(q, 0, shown, from).empty() && rd::stage(q, 0, shown, from, true).empty() && shown.army.back() == "turncoat" && shown.chapters[0].recruits(foe));
+        CHECK(!set_victory(c, "boss", {0, 0}).empty()); // nobody else is left to defeat
+        auto later = q; // the next chapter shows it, with what it carried
+        later.chapters[1].units[1] = {"friend", "turncoat", "player", later.chapters[1].units[1].position, {}, "forced"};
+        CHECK(validate(later, copy).empty() && rd::stage(later, 1, shown, from).empty() && shown.chapters[0].units[1].items == c.units[2].items);
+        auto silent = q;
+        silent.chapters[0].events.pop_back();
+        drop_silent_moments(silent, 0);
+        CHECK(silent.army == army && validate(silent, copy).empty());
+        auto turned = q;
+        CHECK(deploy_unit(turned, 0, 2, "ally").empty() && turned.army == q.army && turned.chapters[0].recruits(foe) && validate(turned, copy).empty());
+        CHECK(deploy_unit(turned, 0, 2, "player").empty() && !turned.chapters[0].recruits(foe) && turned.chapters[0].units[2].deploy == "join" && validate(turned, copy).empty());
+        CHECK(set_joins(q, 0, 0, false).empty() && q.army == army && validate(q, copy).empty());
+        apart.chapters[0].boss = foe;
+        CHECK(!set_joins(apart, 0, 0, true).empty());
+    }
     crossing.events[talks].flag = p.flags[0]; // not set yet in the first chapter: nothing is left to say
     CHECK(rd::stage(p, 0, shown, from, true).empty() && shown.chapters[0].moments.empty());
     crossing.units[2].character = "nell"; // a twin

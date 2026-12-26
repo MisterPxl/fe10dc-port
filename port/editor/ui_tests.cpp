@@ -894,6 +894,10 @@ static int run() {
     CHECK(said().moments[0].unit == said().units[0].id && said().moments[0].with == said().units[1].id && tale.problem.empty());
     pick("To whom",said().units[2].id);
     CHECK(said().moments[0].with == said().units[2].id && tale.problem.empty());
+    const auto enlisted = q.army;
+    hit("joins"); // refused: the watch is an enemy in the next chapter too
+    type(ImGuiKey_Escape);
+    CHECK(!said().moments[0].joins && q.army == enlisted && tale.problem.empty());
     pick("moment","battle");
     pick("Against",said().units[0].id);
     CHECK(said().moments[0].unit == said().units[2].id && said().moments[0].with == said().units[0].id && tale.problem.empty());
@@ -909,6 +913,35 @@ static int run() {
     CHECK(said().moments.size() == 1 && tale.problem.empty());
     hit("remove");
     CHECK(said().moments.empty() && tale.problem.empty());
+    while (tale.can_undo() && encode(q) != whole) hit("undo");
+    CHECK(encode(q) == whole);
+    { // with a character of its own the enemy joins the army, until the line is gone
+        auto alone = q;
+        alone.characters.push_back(alone.characters.back());
+        alone.characters.back().id = "turncoat";
+        alone.chapters[0].units[2].character = "turncoat";
+        CHECK(const_cast<Document&>(tale).replace(std::move(alone)).empty());
+        const auto before = encode(q);
+        hit("tree/chapter/crossing/dialogue");
+        hit("add line"); hit("new moment");
+        pick("moment","talk");
+        pick("To whom",said().units[2].id);
+        const auto plain = encode(q);
+        hit("joins");
+        CHECK(said().moments[0].joins && q.army.back() == "turncoat" && tale.problem.empty() && tale.unplayable.empty());
+        hit("undo");
+        CHECK(encode(q) == plain);
+        hit("redo");
+        hit("tree/chapter/crossing/dialogue");
+        pick("To whom",said().units[1].id); // a player unit does not join
+        CHECK(!said().moments[0].joins && q.army == enlisted && tale.problem.empty());
+        hit("undo");
+        hit("remove");
+        CHECK(said().moments.empty() && q.army == enlisted && encode(q) == before);
+        while (tale.can_undo() && encode(q) != whole) hit("undo");
+        CHECK(encode(q) == whole);
+        hit("tree/chapter/crossing/dialogue");
+    }
     // A scene: a line in front of a picture takes any place, a face, or nobody.
     hit("add line");
     auto& stage = const_cast<Chapter&>(said()).events;
@@ -1102,6 +1135,25 @@ static int run() {
     hit("copy");
     CHECK(q.chapters.size() == 3 && q.chapters[1].units[1].deploy == "forced" && tale.problem.empty());
     CHECK(back());
+    { // and so is an enemy who joined in a talk
+        auto won = q;
+        won.characters.push_back(won.characters.back());
+        won.characters.back().id = "turncoat";
+        won.army.push_back("turncoat");
+        auto& first = won.chapters[0];
+        first.units[2].character = "turncoat";
+        first.moments.push_back({"sway","talk",0,{},1,1,first.units[0].id,first.units[2].id,true});
+        first.events.push_back({"sway","turncoat","I am with you."});
+        CHECK(const_cast<Document&>(tale).replace(std::move(won)).empty());
+        open_chapter("crossing");
+        type(ImGuiKey_4);
+        hit("copy");
+        const auto& next = q.chapters[1];
+        CHECK(next.units[2].side == "player" && next.units[2].deploy == "forced" && next.units[2].items.empty() && !next.moments[0].joins);
+        hit("undo");
+        hit("undo");
+        CHECK(encode(q) == whole);
+    }
     // The same project in Scene: units of the disc join the army, the details follow the deployment.
     Values person, job, sword;
     person.level = 4;

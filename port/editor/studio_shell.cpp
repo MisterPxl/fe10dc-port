@@ -356,6 +356,7 @@ void Studio::outliner() {
             string kind = u.side;
             kind[0] = char(std::toupper((unsigned char)kind[0]));
             if (c.bringer(u.id) >= 0) kind += ", by a visit";
+            if (c.recruits(u.id)) kind += ", joins";
             if (u.turn) kind += ", turn "+to_string(u.turn);
             if (line_of(key+"/unit/"+u.id,1,Icon::User,side_color(u.side),name,kind,
                         here && on_map && tool == Tool::Select && same(selected,u.position)).clicked) {

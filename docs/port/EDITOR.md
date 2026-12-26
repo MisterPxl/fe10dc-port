@@ -166,6 +166,8 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
 - **Goal.** Arrive, Seize, Escape, Rout, Defeat a boss or Survive, and the story flags that the victory sets. **Also defeat if lost** ticks up to three more units to keep alive, and **Turn limit** sets the last turn (0: none). **Dialogue → Shown** ties a line to a flag.
 - **Dialogue during the chapter.** **During the chapter...** makes a line play at a turn, in an area, in a talk or before a fight: **When** chooses which. Other lines can then have the same **Trigger**. The moment goes with its last line.
   **Portrait** shows the speaker's face on the left or on the right.
+- **Recruiting in a talk.** Choose **Two units talk** in **When**, an enemy, ally or other unit in **To whom**, then tick **Joins the army after it**. Its character enters the army, and leaves it when the tick, or the last line of the talk, goes.
+  The character needs to be this unit's alone: Studio refuses one that is on another side in another chapter, or the boss of the victory. **Item dropped** goes away. Add the same talk for each unit who may win it over.
 - **Writing a conversation.** **Enter** in **Text** adds the next line, right after this one, with the same trigger and the same flag, and the last two speakers take turns. A picture behind the lines stays.
   **Tab** gives the line to somebody else: first those who speak at the same moment, then the rest of the chapter; **Shift+Tab** goes back. Whoever is new in a scene gets a free place, and on the map the other side.
   **Shift+Enter** breaks the line. **Enter** in a new line without a text ends the conversation, **Backspace** goes back to the line before, and a new line that stays empty goes away. One undo takes one line.

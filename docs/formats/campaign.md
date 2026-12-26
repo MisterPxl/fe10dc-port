@@ -298,7 +298,7 @@ A player unit has one more field, `deploy`:
 | `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
 
 The character of a `join` or `forced` unit is in `army`. Each of the three can have a [`turn`](#arrivals). Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and [`turn`](#arrivals), and with characters outside
-the army. A chapter needs at least one `join` or `forced` unit.
+the army, except one that [joins in a talk](#talks-that-recruit). A chapter needs at least one `join` or `forced` unit.
 
 ### Victory, defeat and events
 
@@ -472,6 +472,7 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - `turn` (1 to 98): as the player's phase of this turn starts, after the units that arrive.
 - `area`: when a player unit ends its move on one of these tiles. `x` and `y` are the top left one.
 - `talk`: the player unit `unit` has **Talk** in its menu next to `with`, a unit of any side. If `with` is the player's too, either may start. The unit may still act afterwards.
+  With `"joins": true`, `with` [joins the army](#talks-that-recruit) after the lines.
 - `battle`: before a fight with the enemy `unit`. With `with`, only against this player unit; without it, against anybody who has no moment of their own with this enemy.
   It does not matter who attacks.
 - `death`: as `unit`, of any side, falls: after the fight, on the map, while it is still there. What it leaves comes after the lines. If its loss ends the chapter, the lines come before those of `victory` or `defeat`.
@@ -479,8 +480,23 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - A talk, a battle and a death need units whose character nobody else has in the chapter: the game knows them by it. So a `free` place cannot be named.
 - The unit of a `death` cannot [walk](#units-that-walk) in its lines.
 - A moment needs at least one line. If the `if` of all its lines asks for a flag that is not set, it shows nothing, but a talk still has its entry in the menu.
-- A moment only shows lines: it sets no flag, gives no item and changes no side.
+- A moment only shows lines, except a talk with `joins`: it sets no flag, gives no item and changes no side.
 - Each one but those of a turn, a death or an arrival takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
+
+<a id="talks-that-recruit"></a>A talk that recruits:
+
+```json
+"units": [{"id": "sentry", "character": "watch", "side": "enemy", "x": 3, "y": 0, "items": ["hatchet"]}],
+"moments": [{"id": "sway", "on": "talk", "unit": "courier", "with": "sentry", "joins": true}]
+```
+
+- `with` is an `enemy`, an `ally` or an `other` unit, whose character is in `army` and has not joined in an earlier chapter. This is the only case where a character of the army may stand on another side.
+- After the lines it is the player's, on its tile and with its items, and can act in the same turn. It has no `drop`.
+- Several talks may win over the same unit, each with its own lines. The first one done ends the others.
+- Nobody has to talk to it, and it may die before. In later chapters its `forced` place is then free, and no `defeat` or objective can name it, as after a [visit](#recruits) without a `turn`.
+- It cannot be the `unit` of the victory `boss`, nor leave the map in a [walk](#units-that-walk). A `rout` is won when the last enemy joins.
+
+Seen in the running game (2026-12-26, macOS ARM64, Rev 0), except a unit of the side `other`: `tools/port/script_checks/turncoats/check.sh NEW_FOLDER`.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
 It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.

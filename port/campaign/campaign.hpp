@@ -149,6 +149,7 @@ struct Moment {
     int width = 1, height = 1;
     std::string unit{};   // talk: the player unit who speaks to `with`. battle: the enemy. death: who falls. arrival: who comes
     std::string with{};   // battle: the player unit who fights it, or empty for any other
+    bool joins = false;   // talk: `with`, who is not the player's, joins the army after the lines
 };
 // Format 2: a tile where a player unit can do something of its own, once in the chapter.
 struct Place {
@@ -194,6 +195,9 @@ struct Chapter : Record {
     int bringer(const std::string& unit) const { // the visit that brings this unit, or -1
         const auto at = std::find_if(places.begin(), places.end(), [&](auto& p) { return p.unit == unit; });
         return unit.empty() || at == places.end() ? -1 : int(at - places.begin());
+    }
+    bool recruits(const std::string& unit) const { // in a talk, from another side
+        return std::any_of(moments.begin(), moments.end(), [&](auto& m) { return m.joins && m.with == unit; });
     }
     bool late(const Unit& u) const { return u.turn || bringer(u.id) >= 0; } // not there from the start
     bool rout() const { return !reach && boss.empty() && !survive; }

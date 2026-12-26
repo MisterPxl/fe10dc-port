@@ -63,10 +63,13 @@ string victory_kind(const Chapter&);
 // A moment lives as long as a line of the dialogue plays at it. The first adds one for a line that has another trigger.
 void add_moment(Chapter&, int line);
 void drop_silent_moments(Chapter&);
+void drop_silent_moments(Project&, int chapter); // whoever would have joined in one of them leaves the army
 int moment_of(const Chapter&, const string& trigger); // or -1
 string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle, Last words
 // Changes the kind of a moment and picks what the new one needs. Returns what is missing, or nothing.
 string set_moment(Chapter&, int moment, const string& kind, Tile tile);
+// Whether the unit of another side that a talk names joins the army after it. Keeps the army in step. Returns why not, or nothing.
+string set_joins(Project&, int chapter, int moment, bool joins);
 // Whether a talk or a battle can name this unit: nobody else in the chapter has its character.
 bool singular(const Chapter&, const Unit&);
 // The line after `line` in a conversation, without a text yet: at the same moment and under the same condition. Of the
@@ -100,10 +103,10 @@ void rename_refs(Project&, Table, const string& from, const string& to);
 // Puts a unit on a side. In format 2 this also keeps `deploy`, the inventory and the army in step:
 // - a player unit joins the first time and is forced in later chapters, unless `deploy` says otherwise.
 //   Its character enters the army. A forced unit has no items of its own, a free place no character either;
-// - any other unit has no `deploy`. Its character leaves the army, unless a player unit still needs it.
+// - any other unit has no `deploy`. Its character leaves the army, unless a player unit still needs it or it joins in a talk.
 // A unit without a character that needs one gets the first that fits. Returns an error, or nothing.
 string deploy_unit(Project&, int chapter, int unit, const string& side, const string& deploy = {});
-// Format 2: whether a character already stands on a side, in any chapter.
+// Format 2: whether a character already stands on a side, in any chapter. Whoever joins in a talk counts as a player unit.
 bool deployed(const Project&, const string& character, bool player);
 bool joined_before(const Project&, int chapter, const string& character); // the army, in an earlier chapter
 void rename_flag(Project&, const string& from, const string& to);

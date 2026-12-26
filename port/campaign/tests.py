@@ -537,7 +537,7 @@ class Format2Tests(Project):
             ("units/2/turn", "3", "#/units/2/turn"),
             ("units/2/deploy", "join", "unknown field deploy"),
             ("units/0/character", "watch", "unknown army character watch"),
-            ("units/2/character", "ivo", "can only be a player unit"),
+            ("units/2/character", "ivo", "#/units/2/character: a character of the army is a player unit, or joins in a talk of this chapter"),
             ("units/1/character", "nell", "placed twice"),
             ("units/0", "courier", "#/units/0: expected an object"),
             ("units/0", {"id": "a", "side": "player", "deploy": "forced", "character": "nell", "x": 0, "y": 1},
@@ -714,6 +714,50 @@ class Format2Tests(Project):
             with self.subTest(named=named, turn=turn):
                 self.write(MAP, chapter(visit, turn=turn, defeat=others))
                 self.write(self.LAST, dict(later, defeat=dict(later["defeat"], **({"others": ["friend"]} if named else {}))))
+                self.check(problem, target=True)
+
+    def test_talks_that_recruit(self):
+        original, last, manifest = self.read(MAP), self.read(self.LAST), self.read(MANIFEST)
+        self.write(MANIFEST, dict(manifest, army=manifest["army"] + ["watch"]))
+        units = [u for u in last["units"] if u.get("deploy") != "free" and u.get("character") != "watch"]
+        self.write(self.LAST, dict(last, units=units)) # there it is an enemy
+        talk = {"id": "sway", "on": "talk", "unit": "courier", "with": "sentry", "joins": True}
+        again = dict(talk, id="plea", unit="guide")
+        line = lambda on: {"on": on, "speaker": "watch", "text": "I am with you."}
+        def chapter(*moments, more={}, events=(), **fields):
+            units = json.loads(json.dumps(original["units"]))
+            units[2].update(more)
+            return dict(original, units=units, moments=list(moments), events=[line(m["id"]) for m in moments] + list(events), **fields)
+        held = original["units"][2]["items"][0]
+        leaves = {"on": "start", "walk": [{"unit": "sentry", "x": 1, "y": 1, "leave": True}]}
+        for value, problem in (
+                (chapter(talk), None), (chapter(talk, again), None), (chapter(talk, more={"turn": 3}), None),
+                (chapter(talk, more={"side": "ally"}), None), (chapter(talk, more={"side": "other"}), None),
+                (chapter(talk, {"id": "last", "on": "death", "unit": "sentry"}), None),
+                (chapter(dict(talk, joins=False)), "#/moments/0/joins: expected true, or no such field"),
+                (chapter(dict(talk, joins=1)), "#/moments/0/joins: expected true or false"),
+                (chapter(dict(talk, **{"with": "guide"})), "#/moments/0/joins: guide is a player unit already"),
+                (chapter({"id": "sway", "on": "battle", "unit": "sentry", "joins": True}), "unknown field joins"),
+                (chapter(), "#/units/2/character: a character of the army is a player unit, or joins in a talk of this chapter"),
+                (chapter(talk, more={"drop": held}), "#/units/2/drop: sentry joins in a talk and keeps its items"),
+                (chapter(talk, victory={"kind": "boss", "unit": "sentry"}), "#/moments/0/joins: sentry is the boss of the victory"),
+                (chapter(talk, events=[leaves]), "sentry joins in a talk, it has to stay for it")):
+            with self.subTest(problem=problem):
+                self.write(MAP, value)
+                self.check(problem, target=True)
+        self.write(MANIFEST, manifest)
+        self.write(MAP, chapter(talk))
+        self.check("#/moments/0/joins: watch needs to be in the army of the campaign", target=True)
+        # Nobody has to talk: later the character may stand here, but no goal can count on it. It joins once.
+        self.write(MANIFEST, dict(manifest, army=manifest["army"] + ["watch"]))
+        friend = {"id": "friend", "character": "watch", "side": "player", "deploy": "forced", "x": 0, "y": 0}
+        foe = dict(original["units"][2], id="friend", x=0, y=0)
+        for unit, more, problem in (
+                (friend, {}, None), (friend, {"defeat": dict(last["defeat"], others=["friend"])}, "watch may never have joined"),
+                (dict(friend, deploy="join", items=[]), {}, "watch joined in an earlier chapter"),
+                (foe, {"moments": [dict(talk, unit=units[0]["id"], **{"with": "friend"})], "events": [line("sway")]}, "#/moments/0/joins: watch joined in an earlier chapter")):
+            with self.subTest(unit=unit, problem=problem):
+                self.write(self.LAST, dict(last, units=units + [unit], **more))
                 self.check(problem, target=True)
 
     def test_drops_prizes_and_personal_weapons(self):

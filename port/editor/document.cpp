@@ -62,7 +62,7 @@ string set_victory(Chapter& c, const string& kind, Tile tile) {
             return "Rout needs an enemy who is there from the start.";
     } else if (kind == "boss") {
         for (auto& u : c.units)
-            if (u.side == "enemy" && std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == u.character; }) == 1) {
+            if (u.side == "enemy" && !c.recruits(u.id) && std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == u.character; }) == 1) {
                 next.boss = u.id;
                 break;
             }
@@ -377,14 +377,14 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
 bool deployed(const Project& p, const string& who, bool player) {
     for (auto& c : p.chapters)
         for (auto& u : c.units)
-            if (u.character == who && (u.side == "player") == player) return true;
+            if (u.character == who && (u.side == "player" || c.recruits(u.id)) == player) return true;
     return false;
 }
 
 bool joined_before(const Project& p, int chapter, const string& who) {
     for (int i = 0; i < chapter; ++i)
         for (auto& u : p.chapters[size_t(i)].units)
-            if (u.side == "player" && u.character == who) return true;
+            if (u.character == who && (u.side == "player" || p.chapters[size_t(i)].recruits(u.id))) return true;
     return false;
 }
 
@@ -401,10 +401,16 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
         for (auto& who : p.characters)
             if (u.character.empty() && !enlisted(who.id)) u.character = who.id;
         if (u.character.empty()) return "Add a character outside the army first.";
+        if (c.recruits(u.id)) { // in a talk
+            if (joined_before(p, chapter, u.character)) return "This character joined in an earlier chapter.";
+            if (!enlisted(u.character)) p.army.push_back(u.character);
+            return {};
+        }
         if (!deployed(p, u.character, true)) p.army.erase(std::remove(p.army.begin(), p.army.end(), u.character), p.army.end());
         return {};
     }
     u.deploy = deploy;
+    for (auto& m : c.moments) if (m.with == u.id) m.joins = false;
     u.ai.clear();
     u.to.reset();
     if (deploy == "free") {
@@ -424,6 +430,37 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     if (deploy.empty()) u.deploy = joined_before(p, chapter, u.character) ? "forced" : "join";
     if (u.deploy == "forced") u.items.clear(), stays();
     return {};
+}
+
+// Characters of the army who are only on other sides, and join in no talk any more, leave it.
+static void discharge(Project& p) {
+    for (auto& c : p.chapters)
+        for (auto& u : c.units)
+            if (u.side != "player" && !deployed(p, u.character, true) && p.army.size() > 1)
+                p.army.erase(std::remove(p.army.begin(), p.army.end(), u.character), p.army.end());
+}
+
+string set_joins(Project& p, int chapter, int moment, bool joins) {
+    auto& c = p.chapters[size_t(chapter)];
+    auto& m = c.moments[size_t(moment)];
+    m.joins = joins;
+    if (!joins) return discharge(p), string{};
+    auto& u = c.units[size_t(find_id(c.units, m.with))];
+    if (u.id == c.boss) return "The victory needs this enemy defeated.";
+    if (joined_before(p, chapter, u.character)) return "This character joined in an earlier chapter.";
+    for (auto& e : c.events)
+        for (auto& w : e.walks) if (w.unit == u.id && w.leave) return "This unit leaves the map in a line of the dialogue.";
+    if (deployed(p, u.character, false)) return "Another chapter has this character on another side.";
+    if (std::find(p.army.begin(), p.army.end(), u.character) == p.army.end()) p.army.push_back(u.character);
+    u.drop.clear(); // it keeps its items
+    return {};
+}
+
+void drop_silent_moments(Project& p, int chapter) {
+    auto& c = p.chapters[size_t(chapter)];
+    const auto before = c.moments.size();
+    drop_silent_moments(c);
+    if (c.moments.size() != before) discharge(p);
 }
 
 void rename_flag(Project& p, const string& from, const string& to) {

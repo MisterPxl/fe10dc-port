@@ -439,6 +439,54 @@ Four gaps met while building Chapter 3 of The Blazing Blade in the editor. [How 
   a Bishop who gets nothing, the list of bosses with four Bandits, a duplicated terrain. **Keep mine** and **Save a copy** were not clicked there.
 - **Not run:** Windows, Linux and Rev 1. Nothing that the builder writes has changed, so the checks in the game were not run again.
 
+### Units that a talk recruits, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+What Chapter 4 of The Blazing Blade needs: a [talk](../formats/campaign.md#talks-that-recruit) with `joins` brings an enemy, an ally or another unit into the army. The field is optional.
+
+- **How:** as the disc does for Brad, Jill and Ziharc (`C0104`, `C0308`). After the lines the event sets the flag of the talk and calls `UnitTransferToForceByPID` of `startup.cmb`, which checks that the unit lives, with force 0.
+  It also sets the flags of the other talks with the same unit. The disc shares one flag between them. Its music for a recruit (`TalkEvent_Join`) is not used: the map keeps its theme.
+- **The checker** treats who joins this way like a visit without a turn: it may never have joined.
+- **In the game:** `tools/port/script_checks/turncoats/check.sh`, 11 checks. An enemy, an ally and an enemy who arrives at turn 2 join and keep their items; the first acts in the same turn; a second speaker has no **Talk** left; one dies
+  before the talk and one is never talked to, and their places of the next chapter are free; the rout is won as the last enemy joins.
+- **In the files:** `verify.py` compares the flags and the call of each talk.
+- **In Campaign Studio:** `fe10_editor_core` and `fe10_editor_ui` tick **Joins the army after it**, untick it, change the unit, remove the line and undo. A copied chapter has the unit as a member who must stand there. Not looked at in the real application.
+- Not run: Windows, Linux, Rev 1, a Battle Save after the talk, a unit of the side `other`.
+
+### Research: a shop on the map, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+Nothing is built yet, and Chapter 4 of The Blazing Blade does not need it: its event list in the ROM has no shop. Chapter 3 has an armory, Chapter 5 too, and 23 of the lists have at least one.
+**Chapter 4 needs something else first:** an enemy who changes side when the leader talks to him. That is [built](#units-that-a-talk-recruits-macos-arm64-rfee01-rev-0-2026-12-26) since.
+
+Question: can a unit walk into an armory or a vendor, as in the GBA games, with the game's own shop screen? **Yes.** A throwaway prototype opened both shops from a visit, bought a sword and went back to the map.
+
+**What the game has.** No map of the disc has a shop. The base and the preparations open them (`fn_80205778` weapons, `fn_80205AE4` items). The preparations do so over the loaded map. Both functions take a parent process and the label of a
+stock list, any label. No function of the event scripts opens a shop, so the host has to add one.
+
+**What it needs**, in this order (as `fn_80058798`, `fn_80058848` and `fn_80059704` do for the preparations):
+
+1. Preload the interface pictures (`fn_801D5DC4`) and `shop/shopitem_{n,h,m}.bin`, wait until both are there, then register them with `fn_80075FB4`. Without this the game crashes: the labels are unknown.
+2. A shopkeeper for the chapter: `SHOP_PERSON_<CID>`, 4 bytes, weapons first and items second. It is 0 in the first chapters of the disc, and 0 crashes. 1 is Muston, 2 is Aimee. There is one pair for each chapter, not for each shop.
+3. Open the shop as a child of the event process (`fn_8009E898`). The script must yield once (`WaitF`): it then stands still until the player leaves.
+4. Release both files. The shop leaves a black screen: `FadeIn` brings the map back. `Fade(3, 300)` does not.
+
+**Seen in the game** (hidden window, bot, pictures): both screens over the map, items of the disc and of the project with their prices, 5000 G to 4500 G, the sword in the bag of the unit that was chosen, the map again, and the next unit moving.
+
+**What a campaign lacks:**
+
+- **Gold.** A campaign starts with 0 G. `fn_800615DC` sets it, and saves have it already.
+- **Prices.** The game counts a price for each use. A copy keeps that of its `base`: 2 uses of a Herb at 60 cost 120.
+
+**What differs from the GBA games:** the shop lists the whole army as buyers, not only the visitor. No way to sell was seen in it.
+
+**Proposal**, format 2, all optional:
+
+- `places` get the kinds `armory` and `vendor`, with `items`, a list of item IDs. The entry stays after a visit, and choosing it ends the action of the unit.
+- `items` get `price` (for all uses), and the campaign gets `gold` at the start.
+- The menu says **Visit**. The two shopkeepers of the disc serve everywhere.
+- In Studio: **Add an armory** and **Add a vendor** beside **Add a visit**, a list of what it sells, **Price** in the panel of an item, **Gold** in the settings of the campaign.
+
+**Not known:** a purchase for a full bag (the convoy), a Battle Save and a rewind after a purchase, hard and maniac modes, whether the buyers can be limited to the visitor, Windows, Rev 1.
+
 ### Mouth and eyes in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
 The [`mouth` and `eyes`](../formats/campaign.md#pictures) of a character had to be written in `database.json`, with coordinates measured by hand. [How it works](EDITOR.md).

@@ -769,6 +769,10 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
                 }
         speak(m.id);
         s.call("set", moment_flag(i));
+        if (m.joins) { // as the disc. Nobody else can win it over any more
+            for (size_t k = 0; k < c.moments.size(); ++k) if (k != i && c.moments[k].joins && c.moments[k].with == m.with) s.call("set", moment_flag(k));
+            s.call("UnitTransferToForceByPID", who(m.with), 0); // of startup.cmb
+        }
         const auto flag = uint16_t(s.text(moment_flag(i)));
         if (m.kind == "area") {
             const int x = m.position.x + c.radiant->origin.x, y = m.position.y + c.radiant->origin.y;

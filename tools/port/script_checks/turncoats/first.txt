@@ -1,0 +1,123 @@
+# The flat map has a margin of 7 columns and 6 rows. Chapter 1, turn 1: Nell wins Ivo over, Rory finds no talk left, Ivo acts at once, Pia wins
+# Dana over and Olin defeats Tess. Turn 2: Pia wins Wren over, Nell arrives. Chapter 2: Nell wins the last enemy over.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 120
+log MARK nell
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 9 6
+wait 20
+press 0x100 4 150
+pick Talk
+press 0x100 4 200
+shot
+press 0x100 4 200
+log MARK after
+pick Wait
+wait 100
+log MARK rory
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 10 7
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK ivo
+cursor 10 6
+wait 30
+press 0x100 4 60
+cursor 12 6
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK pia
+cursor 7 12
+wait 30
+press 0x100 4 60
+cursor 10 12
+wait 20
+press 0x100 4 150
+pick Talk
+press 0x100 4 200
+shot
+press 0x100 4 200
+pick Wait
+wait 100
+log MARK olin
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 9 10
+wait 20
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+shot
+phase 9 2200
+shot
+log MARK wren
+cursor 10 12
+wait 30
+press 0x100 4 60
+cursor 11 11
+wait 20
+press 0x100 4 150
+pick Talk
+press 0x100 4 200
+shot
+press 0x100 4 200
+pick Wait
+wait 100
+log MARK victory
+cursor 9 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+pick Arrive
+wait 60
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 400
+press 0x2 4 60
+press 0x100 4 90
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 200
+need 1 40 6000
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK greta
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 8 8
+wait 20
+press 0x100 4 150
+pick Talk
+press 0x100 4 200
+shot
+press 0x100 4 200
+pick Wait
+wait 400
+shot
+press 0x100 4 400
+shot
+wait 600
+quit

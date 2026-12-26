@@ -209,7 +209,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     std::vector<const Unit*> army; // in the order they joined
     for (int i = 0; i < index; ++i) {
         const auto first = army.size();
-        for (auto& u : p.chapters[size_t(i)].units) if (u.deploy == "join") army.push_back(&u);
+        for (auto& u : p.chapters[size_t(i)].units) if (u.deploy == "join" || p.chapters[size_t(i)].recruits(u.id)) army.push_back(&u);
         std::stable_sort(army.begin() + std::ptrdiff_t(first), army.end(), [](auto* a, auto* b) { return a->turn < b->turn; });
     }
     auto stands = [&](const string& who) {
@@ -297,6 +297,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         map.moments.erase(std::remove_if(map.moments.begin(), map.moments.end(), [&](auto& m) {
             return std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
         }), map.moments.end());
+        for (auto& u : map.units) if (map.recruits(u.id)) out.army.push_back(u.character);
         for (auto& place : map.places) {
             if (!place.speaker.empty())
                 if (auto why = cast(place.speaker, "A visit"); !why.empty()) return why;

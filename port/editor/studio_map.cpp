@@ -433,6 +433,7 @@ bool Studio::canvas(float height) {
             if (i >= 0) {
                 hint += "\n"+unit_name(doc.project,c.units[i])+"  ·  "+c.units[i].side;
                 if (c.bringer(c.units[i].id) >= 0) hint += "  ·  comes with a visit";
+                if (c.recruits(c.units[i].id)) hint += "  ·  joins in a talk";
                 if (c.units[i].turn) hint += "  ·  turn "+std::to_string(c.units[i].turn);
             }
             if (const int place = place_at(c,hover_tile); place >= 0) {

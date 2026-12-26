@@ -458,7 +458,8 @@
               "id": {"$ref": "../common.schema.json#/definitions/id"},
               "on": {"const": "talk"},
               "unit": {"description": "The player unit who may choose Talk.", "$ref": "../common.schema.json#/definitions/id"},
-              "with": {"description": "Another unit. If it is the player's too, either may start.", "$ref": "../common.schema.json#/definitions/id"}
+              "with": {"description": "Another unit. If it is the player's too, either may start.", "$ref": "../common.schema.json#/definitions/id"},
+              "joins": {"const": true, "description": "Optional. The other unit, of another side, joins the army after the lines. Its character is in the army of the campaign."}
             }
           },
           {

@@ -672,6 +672,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
                 heads[m['id']] = 'event[%s "%s", "%s", %d, "%s"]' % ({'talk': 'talk', 'battle': 'battle_talk'}[kind], pid(m['unit']),
                                                                      pid(m.get('with')), kind == 'battle' or side == 'player', flag)
             body = code.split(heads[m['id']], 1)[-1].split('\n}', 1)[0]
+            won = ['moment_%d' % k for k, o in enumerate(moments) if o.get('joins') and o['with'] == m['with']] if 'joins' in m else []
+            good = good and all('set("%s")' % f in body for f in won) and \
+                re.findall(r'UnitTransferToForceByPID\("(\w+)", (\w+)\)', body) == ([(pid(m['with']), '0')] if won else [])
             apart = [pid(o['with']) for o in moments if kind == o['on'] == 'battle' and 'with' not in m and o['unit'] == m['unit'] and 'with' in o]
             good = good and code.count(heads[m['id']]) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in body and \
                 [l.split('"')[1] for l in body.split('\n') if 'BossTalkExclusion(' in l] == apart

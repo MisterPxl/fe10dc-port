@@ -368,8 +368,7 @@ struct Catalog {
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
             if (unit.ai == "walk" && !u.value.find("to")) u.fail("missing field to");
             if (unit.ai != "walk" && u.value.find("to")) u["to"].fail("only the ai walk goes to a tile");
-            if (army.count(u["character"].ref(characters, "character")))
-                u["character"].fail("a character of the army can only be a player unit");
+            u["character"].ref(characters, "character"); // one of the army must join in a talk: see turncoats
             return true;
         }
         if (u.value.find("ai")) u["ai"].fail("a player unit has none");
@@ -447,6 +446,19 @@ struct Catalog {
             stage.places[line.speaker] = line.side;
             if (stage.places.size() > most_on_stage) e["side"].fail("more than " + std::to_string(most_on_stage) + " portraits in the scene");
         } else if (!there && !(line.mood + line.eyes).empty()) e.fail("mood and eyes need somebody in the scene");
+    }
+
+    // Members of the army who start on another side. They join in a talk, which nobody has to choose.
+    void turncoats(Field units, const Chapter& c, Ids& placed) {
+        size_t i = 0;
+        units.each([&](Field u) {
+            const auto& unit = c.units[i++];
+            if (unit.side == "player" || !army.count(unit.character)) return;
+            if (!c.recruits(unit.id)) return u["character"].fail("a character of the army is a player unit, or joins in a talk of this chapter");
+            if (!unit.drop.empty()) return u["drop"].fail(unit.id + " joins in a talk and keeps its items");
+            placed.insert(unit.character);
+            missable.insert(unit.character);
+        });
     }
 
     // Whether the units that walk in the dialogue can be there, as far as a project tells. Where they stand is known at
@@ -597,7 +609,7 @@ struct Catalog {
                                                          : "expected at least one player unit");
         auto needed = [&](Field unit) {
             auto id = unit.ref(players, "player unit");
-            if (missable.count(who[id])) unit.fail(who[id] + " may never have joined: nobody has to make the visit that brings it");
+            if (missable.count(who[id])) unit.fail(who[id] + " may never have joined: nobody has to make the visit or the talk that brings it");
             else if (mortal.count(who[id]))
                 unit.fail(who[id] + " may have died before, name it in the defeat of every earlier chapter it can fight in");
             return id;
@@ -686,10 +698,18 @@ struct Catalog {
                 if (size_t(moment.width) > out.map.front().size() - size_t(moment.position.x)) m["width"].fail("outside map width");
                 if (size_t(moment.height) > out.map.size() - size_t(moment.position.y)) m["height"].fail("outside map height");
             } else if (moment.kind == "talk") {
-                m.object({"id", "on", "unit", "with"});
+                m.object({"id", "on", "unit", "with"}, {"joins"});
                 moment.unit = party("unit", players, "player unit");
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
+                if (m.value.find("joins")) {
+                    moment.joins = m["joins"].boolean();
+                    if (!moment.joins) m["joins"].fail("expected true, or no such field");
+                    else if (players.count(moment.with)) m["joins"].fail(moment.with + " is a player unit already");
+                    else if (!army.count(who[moment.with])) m["joins"].fail(who[moment.with] + " needs to be in the army of the campaign");
+                    else if (joined.count(who[moment.with])) m["joins"].fail(who[moment.with] + " joined in an earlier chapter");
+                    else if (moment.with == out.boss) m["joins"].fail(moment.with + " is the boss of the victory: nobody could defeat it any more");
+                }
             } else if (moment.kind == "arrival") {
                 m.object({"id", "on", "unit"});
                 moment.unit = m["unit"].ref(named, "unit with a character");
@@ -757,6 +777,7 @@ struct Catalog {
                     walk.leave = w["leave"].boolean();
                     if (!walk.leave) w["leave"].fail("expected true, or no such field");
                     // The game gives a free place to the first member of the army who is not on the map.
+                    if (out.recruits(walk.unit)) w["leave"].fail(walk.unit + " joins in a talk, it has to stay for it");
                     if (free_later && who.count(walk.unit) && army.count(who[walk.unit])) w["leave"].fail("a chapter with a free place that has a turn would call this unit back");
                 });
                 if (line.walks.empty()) e["walk"].fail("expected at least one unit");
@@ -803,6 +824,7 @@ struct Catalog {
                 if (moment.kind == "arrival" && !late.count(moment.unit) && out.bringer(moment.unit) < 0) m["unit"].fail(moment.unit + " is there from the start");
             });
         }
+        if (v2 && doc.error.empty()) turncoats(doc["units"], out, placed);
         if (v2 && doc.error.empty()) walking(doc["events"], out, who, uses);
         // Everyone who can stand on this map can die in it, except the units of the defeat.
         joined.insert(placed.begin(), placed.end());
