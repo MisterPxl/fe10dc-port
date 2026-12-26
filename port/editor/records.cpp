@@ -137,7 +137,7 @@ int8_t s8(uint8_t v) { return int8_t(v); }
 // The game's words for weapon_types, in the order of a rank string.
 constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
 constexpr const char* disc_kinds[]{"SFXC_ARMOR", "SFXC_KNIGHT", "SFXC_FLY", "SFXC_BEAST", "SFXC_DRAGON"}; // as effective_kinds
-constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24;
+constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24, item_price = 0x26;
 constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_movement = 0x34, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
 // TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
@@ -195,6 +195,13 @@ size_t weapon_type(const string& type) {
 string weapon_kind(const string& word) {
     const auto at = std::find(std::begin(disc_types), std::end(disc_types), word) - std::begin(disc_types);
     return size_t(at) < std::size(weapon_types) ? weapon_types[at] : string{};
+}
+// The lists of the two shops of the game. What is in neither stays invisible there: claws and the like.
+const char* shop_of(const string& type) {
+    for (const char* sold : {"rod", "item", "card"}) if (type == sold) return "vendor";
+    for (const char* sold : {"sword", "lance", "axe", "bow", "ballista", "knife", "flame", "thunder", "wind", "light", "dark"})
+        if (type == sold) return "armory";
+    return "";
 }
 
 namespace {
@@ -676,6 +683,11 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         r.text(0, iid(i.id));
         r.text(4, "M" + iid(i.id));
         r.bytes[0x2c] = uint8_t(i.uses);
+        if (i.price) { // the record has that of one use
+            const int each = *i.price / i.uses;
+            r.bytes[item_price] = uint8_t(each >> 8);
+            r.bytes[item_price + 1] = uint8_t(each);
+        }
         if (auto own = icons.find(i.id); own != icons.end()) {
             r.bytes[item_icon] = 0;
             r.bytes[item_icon + 1] = uint8_t(own->second);
@@ -709,6 +721,17 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         }
         added.push_back(std::move(r));
     }
+    for (auto& c : p.chapters)
+        for (auto& place : c.places)
+            for (auto& id : place.stock) {
+                const auto& sold = *by_id(p.items, id);
+                const uint32_t at = things->find(sold.base)->second.first;
+                const string what = c.name + ": the " + place.kind + " at " + std::to_string(place.position.x) + ", " +
+                                    std::to_string(place.position.y) + " cannot sell " + sold.name;
+                if (const string shop = shop_of(data.text(at + 0x0c)); shop != place.kind)
+                    return what + (shop.empty() ? ". No shop of the game can." : ". Only " + string(shop == "armory" ? "an armory" : "a vendor") + " can.");
+                if (!sold.price.value_or(image.data[at + item_price] << 8 | image.data[at + item_price + 1])) return what + ": it has no price.";
+            }
     if (!data.grow(items, added)) return damaged;
 
     added.clear();

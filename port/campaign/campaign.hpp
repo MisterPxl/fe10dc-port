@@ -71,6 +71,7 @@ struct Item : Record {
     std::string base{}; // IID_*. Format 2
     Values own{};
     std::string icon{}; // Format 2: a PNG in art/. Empty: the icon of `base`
+    std::optional<int> price{}; // Format 2: of a new one, with all its uses. Without it, each use costs what it does in `base`
     std::string only{}; // Format 2: the one character who can use this weapon. Empty: as `base`
     std::vector<std::string> effective{}; // Format 2: of effective_kinds, in place of those of `base`
 };
@@ -155,9 +156,9 @@ struct Moment {
     bool joins = false;   // talk: `with`, who is not the player's, joins the army after the lines
     std::vector<std::string> sets{}; // flags of the campaign, after the lines
 };
-// Format 2: a tile where a player unit can do something of its own, once in the chapter.
+// Format 2: a tile where a player unit can do something of its own. Once in the chapter, except in a shop.
 struct Place {
-    std::string kind; // visit, chest, door or wall
+    std::string kind; // visit, armory, vendor, chest, door or wall
     Tile position;
     std::string speaker{}; // a character, or empty: the text shows no name
     std::string text{};    // of a visit only
@@ -165,7 +166,9 @@ struct Place {
     int turn = 0;          // quarter turns of a door or a wall
     int hp = 0;            // of a wall: attacks take them, and it falls at 0
     std::string unit{};    // of a visit: this player unit joins with it. With a turn of its own it comes then at the latest
-    bool closed() const { return kind != "visit"; } // keeps units out: they use it from the next tile
+    std::vector<std::string> stock{}; // of an armory or a vendor: the items it sells
+    bool shop() const { return kind == "armory" || kind == "vendor"; }
+    bool closed() const { return kind == "chest" || turns(); } // keeps units out: they use it from the next tile
     bool turns() const { return kind == "door" || kind == "wall"; }
 };
 struct Scene {
@@ -219,6 +222,8 @@ inline bool own_map(const std::string& picture) { return !picture.empty() && pic
 inline bool own_background(const std::string& picture) { return picture != dark && (picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0)); }
 inline constexpr int strongest_wall = 100; // HP
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
+inline constexpr int most_gold = 9999999;   // the game counts no further
+inline constexpr int highest_price = 65535; // of one use
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 
 struct Project : Record {
@@ -233,6 +238,7 @@ struct Project : Record {
     int format = 1;
     std::vector<std::string> army{};  // Format 2: characters that last, see docs/formats/campaign.md
     std::vector<std::string> flags{}; // Format 2: saved by position, append only
+    int gold = 0;                     // Format 2: of the army, at the start of the first chapter
 };
 
 // Whether every system can have a file of a project at this relative path.

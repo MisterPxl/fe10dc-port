@@ -162,7 +162,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x14 | 4 | ptr | rank string (E..S, `*`, N) | u16 wexp +0x18 | verified |
 | 0x18 | 4·3 | ptr[3] | EID effect IDs | +0x40..0x48 | verified (IDs) |
 | 0x24 | 2 | u16 | icon index, only the low byte is used ([sheet](containers.md#windowiconcms-icons)) | +0x16 | [C] |
-| 0x26 | 2 | u16 | price per use (total price = value × uses?) | +0x10 | guessed |
+| 0x26 | 2 | u16 | price per use: a shop asks value × uses | +0x10 | verified (own prices in the shop, 2026-12-26, `script_checks/shops`) |
 | 0x28 | 1 | u8 | might | +0x1c | verified (Ragnell 18) |
 | 0x29 | 1 | u8 | hit | +0x1d | verified (Ragnell 80, Iron Sword 90) |
 | 0x2a | 1 | u8 | crit | +0x1f | verified (Killing Edge 30, Ragnell 5) |
@@ -321,8 +321,9 @@ units or FE9 save-transfer adjustment (purpose guessed; layout verified).
 
 These are uncompressed IS containers, one per difficulty. The labels are suffixed
 with a chapter ID:
-- `SHOP_PERSON_<CID>`: 4 bytes (often 01 02 03 04 or 06 06 06 00). Unknown;
-  possibly a shopkeeper or portrait selection.
+- `SHOP_PERSON_<CID>`: 4 bytes (often 01 02 03 04 or 06 06 06 00): the
+  shopkeepers, that of the weapon shop first and that of the item shop second. 1 is Muston, 2 is Aimee; 0 crashes the
+  screen. Seen for the first two bytes (2026-12-26); the others are not read by these two shops.
 - `WSHOP_ITEMS_<CID>` (weapon shop) and `ISHOP_ITEMS_<CID>` (item shop):
   {ptr IID, u32 unk} pairs, terminated by a null IID. In the item shops, unk is
   often `01 nn 00 00`, which may mark limited or bargain stock (guessed).

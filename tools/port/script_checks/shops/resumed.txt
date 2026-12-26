@@ -1,0 +1,21 @@
+# The Battle Save of turn 2: the shop is still open, for the gold that is left.
+wait 2600
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+log MARK again
+cursor 9 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Visit
+wait 260
+shot
+press 0x200 4 250
+press 0x200 4 250
+wait 200
+shot
+log MARK end
+quit

@@ -200,6 +200,11 @@
             "maxLength": 64,
             "pattern": "^IID_[A-Z0-9_/]+$"
           },
+          "price": {
+            "description": "Optional. What a shop asks for a new one, with all its uses: a multiple of uses, at most 65535 for each. Absent: each use costs what it does in the copied record.",
+            "type": "integer",
+            "minimum": 0
+          },
           "icon": {
             "description": "Picture in the folder art/, shown in place of the icon of the copied record.",
             "type": "string",

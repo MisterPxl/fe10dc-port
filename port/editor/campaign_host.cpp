@@ -46,6 +46,8 @@ std::vector<Effect> effects; // the item, and the item whose effect it has
 std::vector<Effect> keys;    // the same for keys, without the _UFX of the others
 std::vector<Effect> copies;  // the same for all of them
 
+bool playing = false; // a campaign, or one of its chapters from the editor
+
 std::vector<rd::ClassLook> looks;
 
 // `at` holds a pointer of the game, or 0.
@@ -58,18 +60,6 @@ void* item_look(void* item) {
             if (!std::strcmp(copy.name, id))
                 if (auto* base = fn_8010B228(const_cast<char*>(copy.base))) return base;
     return item;
-}
-
-// Text for the game, kept for good.
-const char* keep(const string& text) {
-    static std::map<string, const char*> kept;
-    auto& place = kept[text];
-    if (!place)
-        if (auto* copy = static_cast<char*>(fe10_alloc(text.size() + 1, 4))) {
-            std::memcpy(copy, text.c_str(), text.size() + 1);
-            place = copy;
-        }
-    return place;
 }
 
 // The map model of a class for this person. The disc has the same variants for most classes, such as _Cr for the
@@ -220,6 +210,18 @@ bool sprites(const fs::path& mods_dir, const Package& package) {
 }
 } // namespace
 
+// Text for the game, kept for good.
+const char* keep(const string& text) {
+    static std::map<string, const char*> kept;
+    auto& place = kept[text];
+    if (!place)
+        if (auto* copy = static_cast<char*>(fe10_alloc(text.size() + 1, 4))) {
+            std::memcpy(copy, text.c_str(), text.size() + 1);
+            place = copy;
+        }
+    return place;
+}
+
 fs::path profile(const fs::path& user, const string& id, const string& content) {
     return user / "campaigns" / id / "saves" / (content.substr(0, 16) + "-" + std::to_string(rd::builder_version));
 }
@@ -291,6 +293,7 @@ void share_effects(const std::vector<std::pair<string, string>>& items) {
         copies.push_back(copy);
         if (base == "IID_TREASUREKEY" || base == "IID_DOORKEY") keys.push_back(copy);
     }
+    playing = true;
     fe10_item_look = item_look;
     if (!keys.empty()) fe10_item_original = original;
 }
@@ -302,6 +305,7 @@ void share_looks(const std::vector<rd::ClassLook>& list) {
 
 // The game registers the effects of its own items after the title, and again later. Follow it.
 void frame() {
+    if (playing) serve_shops();
     for (const auto& effect : effects)
         if (!fn_80077064(effect.name))
             if (auto* data = fn_80077064(effect.base)) {

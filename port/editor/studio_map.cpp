@@ -439,6 +439,7 @@ bool Studio::canvas(float height) {
             if (const int place = place_at(c,hover_tile); place >= 0) {
                 const auto& gift = c.places[place].item;
                 hint += string("\n")+kind_name(c.places[place])+(gift.empty() ? "" : "  ·  "+name_of(doc.project.items,gift));
+                for (auto& sold : c.places[place].stock) hint += (&sold == &c.places[place].stock.front() ? "  ·  " : ", ")+name_of(doc.project.items,sold);
             }
             SetTooltip("%s",hint.c_str());
         }

@@ -151,7 +151,7 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
                 if (!taken.insert({x, y}).second) return string(kind->label) + spot + " stands on another piece of scenery.";
                 if (!*put.terrain) continue;
                 if (!put.deck() && needed(c, {x, y}))
-                    return string(kind->label) + spot + " stands on a unit, the goal or a visit.";
+                    return string(kind->label) + spot + " stands on a unit, the goal, a visit or a shop.";
                 out.terrain[size_t(y)*columns + x].above = put.terrain;
             }
         out.props.push_back(put);
@@ -277,6 +277,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         out.id = p.id;
         out.name = p.name;
         out.revision = p.revision;
+        out.gold = p.gold;
         out.format = 2;
         map.id = c.id;
         map.name = c.name;
@@ -319,6 +320,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (!place.speaker.empty())
                 if (auto why = cast(place.speaker, "A visit"); !why.empty()) return why;
             if (auto why = equip(place.item); !why.empty()) return why;
+            for (auto& id : place.stock) if (auto why = equip(id); !why.empty()) return why;
         }
         if (auto why = equip(map.prize); !why.empty()) return why;
         return {};

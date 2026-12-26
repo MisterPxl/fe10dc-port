@@ -826,6 +826,19 @@ static int run() {
     CHECK(places().size() == 1 && places()[0].kind == "wall" && places()[0].hp == 20 && tale.problem.empty() && tale.unplayable.empty());
     hit("remove place");
     CHECK(encode(q) == whole);
+    square({0,0}); hit("vendor");
+    CHECK(places().size() == 1 && places()[0].kind == "vendor" && places()[0].stock.size() == 1 && tale.problem.empty() && tale.unplayable.empty());
+    {
+        const auto sold = places()[0].stock[0], other = q.items[q.items[0].id == sold ? 1 : 0].id;
+        hit("sell"); hit("sell/"+other);
+        CHECK(places()[0].stock == (std::vector<string>{sold,other}) && tale.problem.empty() && tale.unplayable.empty());
+        hit("sold/"+sold+"/remove");
+        CHECK(places()[0].stock == std::vector<string>{other} && tale.problem.empty());
+        hit("sold/"+other+"/remove"); // the last one stays
+        CHECK(places()[0].stock == std::vector<string>{other});
+    }
+    hit("remove place");
+    CHECK(encode(q) == whole);
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     hit("add chapter"); // Nell cannot have died
@@ -1264,6 +1277,20 @@ static int run() {
     CHECK(encode(q) == whole);
     hit("undo");
     CHECK(q.items[0].own.weapon.size() == 1 && back());
+    fill("field/PRICE OF EACH USE","12"); // kept when the uses change
+    CHECK(q.items[0].price == 12*q.items[0].uses && tale.problem.empty());
+    fill("field/Initial uses","7");
+    CHECK(q.items[0].uses == 7 && q.items[0].price == 84 && tale.problem.empty());
+    fill("field/PRICE OF EACH USE","");
+    CHECK(!q.items[0].price && tale.problem.empty());
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
+    hit("settings");
+    fill("field/Gold","1200");
+    CHECK(q.gold == 1200 && tale.problem.empty());
+    while (tale.dirty()) hit("undo");
+    CHECK(back());
+    hit("tree/database/Items");
     pick("Rank to use it","E");
     CHECK(q.items[0].own.rank == "E" && tale.problem.empty() && back());
     pick("Only for",q.characters[0].id);

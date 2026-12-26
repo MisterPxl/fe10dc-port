@@ -21,6 +21,8 @@ void mount(); // once the disc's file table is read, before scripts start
 void frame(); // game thread
 // Items that work like another one, from then on: new item ID, copied item ID.
 void share_effects(const std::vector<std::pair<std::string, std::string>>& effects);
+const char* keep(const std::string& text); // a copy where the game can point to it, for good. Null without memory
+void serve_shops(); // adds the commands that open one from a script. campaign_shop.cpp
 void share_looks(const std::vector<editor::rd::ClassLook>& looks);
 
 // The profile of this exact version of a campaign: its saves never meet those of another one.

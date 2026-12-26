@@ -370,7 +370,13 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
                 for (auto& i : u.items) rename(i);
                 rename(u.drop);
             }
-            for (auto& p : c.places) rename(p.item);
+            for (auto& p : c.places) {
+                rename(p.item);
+                // A shop sells nothing twice.
+                if (std::find(p.stock.begin(), p.stock.end(), to) != p.stock.end())
+                    p.stock.erase(std::remove(p.stock.begin(), p.stock.end(), from), p.stock.end());
+                else for (auto& i : p.stock) rename(i);
+            }
             rename(c.prize);
         }
     }

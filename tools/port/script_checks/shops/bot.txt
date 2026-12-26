@@ -1,0 +1,84 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit walks two tiles to its shop.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+# A purchase: the item, how many, Buy, for whom, Yes.
+log MARK one-buys
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 9 6
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+shot
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+shot
+press 0x200 4 250
+press 0x200 4 250
+wait 200
+# The unit has a full pack: the sword goes to the second of the list. There is not enough gold for another.
+log MARK full-buys
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 9 10
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x4 4 30
+shot
+press 0x100 4 250
+press 0x100 4 250
+shot
+press 0x100 4 250
+shot
+press 0x100 4 250
+press 0x200 4 250
+press 0x200 4 250
+wait 200
+# To the right are the items. The unit buys for the first of the list.
+log MARK two-buys
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 9 8
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+shot
+press 0x4 4 40
+shot
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+shot
+press 0x200 4 250
+press 0x200 4 250
+wait 200
+phase 9 2200
+log MARK save
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+quit

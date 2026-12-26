@@ -169,7 +169,11 @@ private:
     bool deployment(int index, bool lead, bool locked);
     void behaviour(Unit& unit);
     void arrival(Unit& unit, bool locked);
-    void place_properties(int index);
+    bool place_properties(int index); // true after a change that moves every record
+    bool stock(Place& place); // what a shop sells. True after a change that moves every record
+    bool suits(const Item& item, const string& shop) const; // whether this kind of shop can sell it. True without the disc
+    // A list to add an item from. `shop`: only what this kind of place sells, and none of `there`. One of the two is set by a choice.
+    void item_list(const char* name, const char* hint, const string& shop, const std::vector<string>& there, string& own, string& added);
     bool add_place(); // the buttons, where a visit, a chest or a door can be. True after a change, which moves every record
     void portrait_field(Character&);
     bool part_field(Character&, campaign::Frames Character::*part); // its mouth or eyes. True while there are some
@@ -189,6 +193,7 @@ private:
     campaign::Frames Character::*held_part = nullptr; // dragged, and where in it the pointer is
     ImVec2 held_at{};
     void icon_field(Item&);
+    void price_field(Item&);
     bool picture_field(Table, const string& id, string& path, const char* name, const char* without, int scene = -1);
     string import_picture(const fs::path& picture); // for `sitter`. Why it cannot, or nothing
     std::pair<Table,string> sitter; // the character or item whose picture is being chosen

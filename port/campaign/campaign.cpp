@@ -318,13 +318,19 @@ struct Catalog {
             }
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon", "only", "effective"}, {"radiant", "base"}));
+            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon", "price", "only", "effective"}, {"radiant", "base"}));
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
             base(i, "IID_", project.items.back().base);
             values(i, project.items.back().own);
             auto& last = project.items.back();
             picture(i, "icon", last.icon);
+            if (i.value.find("price")) {
+                last.price = i["price"].number();
+                if (!last.uses) return; // refused already
+                if (*last.price % last.uses) i["price"].fail("the game counts a price for each use: expected a multiple of " + std::to_string(last.uses));
+                else if (*last.price / last.uses > highest_price) i["price"].fail("expected at most " + std::to_string(highest_price) + " for each use");
+            }
             if (i.value.find("only")) last.only = i["only"].ref(characters, "character");
             if (i.value.find("effective")) {
                 Ids seen;
@@ -808,15 +814,24 @@ struct Catalog {
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
             auto& place = out.places.emplace_back();
-            place.kind = p["kind"].choice({"visit", "chest", "door", "wall"});
+            place.kind = p["kind"].choice({"visit", "armory", "vendor", "chest", "door", "wall"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
             else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn"});
             else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
+            else if (place.shop()) p.object({"kind", "x", "y", "items"});
             else p.object({"kind", "x", "y", "text"}, {"speaker", "item", "unit"});
             place.position = position(p);
             if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
             if (place.closed() && occupied.count({place.position.x, place.position.y})) p.fail("a unit stands on the tile of the " + place.kind);
-            if (!place.closed()) place.text = p["text"].text();
+            if (place.kind == "visit") place.text = p["text"].text();
+            if (place.shop()) {
+                Ids sold;
+                p["items"].each([&](Field item) {
+                    place.stock.push_back(item.ref(items, "item"));
+                    if (!sold.insert(place.stock.back()).second) item.fail("sold twice here");
+                });
+                if (sold.empty()) p["items"].fail("expected at least one item");
+            }
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
             if (p.value.find("item")) place.item = p["item"].ref(items, "item");
             if (p.value.find("unit")) {
@@ -867,7 +882,7 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         if (project.format == 1)
             manifest.object({"format", "id", "name", "revision", "chapters"}, {"overlays", "rules"});
         else if (project.format == 2)
-            manifest.object({"format", "id", "name", "revision", "chapters", "army"}, {"flags", "overlays", "rules"});
+            manifest.object({"format", "id", "name", "revision", "chapters", "army"}, {"gold", "flags", "overlays", "rules"});
         else return manifest["format"].fail("unsupported campaign format");
         project.id = manifest["id"].id();
         project.name = manifest["name"].text();
@@ -878,6 +893,8 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         if (project.format == 2) {
             manifest["army"].each([&](Field id) { project.army.push_back(id.define(catalog.army)); });
             if (project.army.empty()) return manifest["army"].fail("expected at least one character");
+            if (manifest.value.find("gold")) project.gold = manifest["gold"].number();
+            if (project.gold > most_gold) manifest["gold"].fail("expected an integer in 0.." + std::to_string(most_gold));
             if (manifest.value.find("flags"))
                 manifest["flags"].each([&](Field id) { project.flags.push_back(id.define(catalog.flags)); });
         }

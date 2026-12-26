@@ -257,6 +257,17 @@ void Studio::terrain_values(Terrain& t) {
     wrap("Where the 3D battle takes place when somebody is attacked here.",faint);
 }
 
+void Studio::price_field(Item& item) {
+    const auto* listed = catalog.item(item.base);
+    std::optional<int> each;
+    if (item.price) each = *item.price/item.uses;
+    if (value_field("PRICE OF EACH USE",each,listed ? to_string(listed->price) : "copy",0,campaign::highest_price)) {
+        if (each) item.price = price_of(*each,item.uses);
+        else item.price.reset();
+    }
+    if (each || listed) caption("A shop asks "+to_string(price_of(each ? *each : listed->price,item.uses))+" G for all "+to_string(item.uses)+" uses.");
+}
+
 void Studio::item_values(Item& item) {
     const auto& disc = catalog;
     const auto* copied = find(disc,item.base);

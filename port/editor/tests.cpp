@@ -570,6 +570,26 @@ static int check_army(const fs::path& copy) {
     p.chapters[0].places.clear();
     CHECK(scene_problem(p, 0).empty());
 
+    // A shop: units stand on it, its stock follows the items, and a chapter tried alone takes them and the gold along.
+    p.items.push_back({{"balm", "Balm"}, 3, {}, "IID_HERB"});
+    p.items.back().price = 300;
+    p.gold = 1200;
+    p.chapters[0].places.emplace_back();
+    p.chapters[0].places[0].position = {1, 1};
+    p.chapters[0].units[1].position = {3, 0};
+    p.chapters[0].places[0].kind = "vendor";
+    p.chapters[0].places[0].stock = {"salve", "balm"};
+    CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty() && needed(p.chapters[0], {1, 1}) && !barred(p.chapters[0], {1, 1}));
+    CHECK(references(p, Table::Items, "balm").back().label.find("Vendor 1") != string::npos);
+    CHECK(rd::stage(p, 0, shown, from, true).empty() && find_id(shown.items, "balm") >= 0 && shown.gold == 1200);
+    CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].places.empty() && find_id(shown.items, "balm") < 0);
+    p.items.back().id = "ointment";
+    rename_refs(p, Table::Items, "balm", "ointment");
+    CHECK((p.chapters[0].places[0].stock == Names{"salve", "ointment"}) && validate(p, copy).empty());
+    rename_refs(p, Table::Items, "ointment", "salve"); // which it sells already
+    CHECK(p.chapters[0].places[0].stock == Names{"salve"} && validate(p, copy).empty());
+    CHECK(rd::shop_of("flame") == string("armory") && rd::shop_of("rod") == string("vendor") && !*rd::shop_of("blow"));
+
     // Moments: they live with their lines, take the units they need, and stay out of the Scene.
     p = doc.project;
     auto& crossing = p.chapters[0];

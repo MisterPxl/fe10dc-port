@@ -469,9 +469,24 @@ What Chapter 4 of The Blazing Blade needs: a [talk](../formats/campaign.md#talks
 - **In Campaign Studio:** `fe10_editor_core` and `fe10_editor_ui` tick **Joins the army after it**, untick it, change the unit, remove the line and undo. A copied chapter has the unit as a member who must stand there. Not looked at in the real application.
 - Not run: Windows, Linux, Rev 1, a Battle Save after the talk, a unit of the side `other`.
 
+### Shops on the map, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+A place can be an `armory` or a `vendor`, an item has a `price`, and the campaign has `gold`. [The format](../formats/campaign.md#shops), [in Studio](EDITOR.md).
+
+- **How:** `port/editor/campaign_shop.cpp` gives the event scripts of a campaign four commands: `CampaignShopLoad`, `CampaignShopReady`, `CampaignShopOpen` and `CampaignShopClose`. The game asks the host for them through
+  `fe10_campaign_command` in `fn_801D20D4`, for function words `0xFE11xxxx` only, and the hook is set only while a campaign plays. The stock and the shopkeepers are labels that exist during the visit.
+  `BMSetMoney` sets the gold in the first chapter. A shop registers the flag of its place but never sets it, so it stays open.
+- **The lists.** Armory: sword, lance, axe, bow with crossbows, knife, tome. Vendor: staff, item with cards, and Bargain, which stays empty. Anything else is not shown, without an error, so the builder refuses it.
+- **In the game:** `tools/port/script_checks/shops/check.sh`, 10 checks: the gold at the start, prices, the visitor and somebody else who get an item, a visitor with a full pack, too little gold, a vendor, the refusals, and a Battle Save
+  of turn 2 resumed with the shop open and the gold that was left. The pictures were looked at: both screens, the map after them.
+- **In the files:** `verify.py` compares the gold, the price of each item and what each shop sells.
+- **In Campaign Studio:** `fe10_editor_core` and `fe10_editor_ui`: adding and removing, the stock, renamed items, the price, the gold, undo. The panels were drawn to a picture with the disc's items and looked at, not in the real application.
+- Campaigns without a shop, gold or price build the same files as before, byte for byte, so `builder_version` stays.
+- **Not run:** Windows, Linux, Rev 1, hard and maniac modes, a rewind after a purchase, the gold in the next chapter, and more items than a list shows at once.
+
 ### Research: a shop on the map, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
-Nothing is built yet, and Chapter 4 of The Blazing Blade does not need it: its event list in the ROM has no shop. Chapter 3 has an armory, Chapter 5 too, and 23 of the lists have at least one.
+Chapter 4 of The Blazing Blade does not need it: its event list in the ROM has no shop. Chapter 3 has an armory, Chapter 5 too, and 23 of the lists have at least one.
 **Chapter 4 needs something else first:** an enemy who changes side when the leader talks to him. That is [built](#units-that-a-talk-recruits-macos-arm64-rfee01-rev-0-2026-12-26) since.
 
 Question: can a unit walk into an armory or a vendor, as in the GBA games, with the game's own shop screen? **Yes.** A throwaway prototype opened both shops from a visit, bought a sword and went back to the map.
@@ -495,14 +510,7 @@ stock list, any label. No function of the event scripts opens a shop, so the hos
 
 **What differs from the GBA games:** the shop lists the whole army as buyers, not only the visitor. No way to sell was seen in it.
 
-**Proposal**, format 2, all optional:
-
-- `places` get the kinds `armory` and `vendor`, with `items`, a list of item IDs. The entry stays after a visit, and choosing it ends the action of the unit.
-- `items` get `price` (for all uses), and the campaign gets `gold` at the start.
-- The menu says **Visit**. The two shopkeepers of the disc serve everywhere.
-- In Studio: **Add an armory** and **Add a vendor** beside **Add a visit**, a list of what it sells, **Price** in the panel of an item, **Gold** in the settings of the campaign.
-
-**Not known:** a purchase for a full bag (the convoy), a Battle Save and a rewind after a purchase, hard and maniac modes, whether the buyers can be limited to the visitor, Windows, Rev 1.
+It is [built](#shops-on-the-map-macos-arm64-rfee01-rev-0-2026-12-26) since.
 
 ### Mouth and eyes in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 

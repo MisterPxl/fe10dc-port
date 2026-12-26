@@ -428,6 +428,8 @@ void fe10_trace_vm(void* f, int argc, const int* a);
 extern "C" int fe10_watch_on;
 extern "C" void fe10_watch_check(const void* script, const void* fn);
 extern "C" int fe10_scripts_cmb_call(unsigned word, int argc, const void* vm, const int* args); /* port/mods (lot E2) */
+/* The commands that a campaign adds, whose function word is 0xFE11xxxx (port/editor/campaign_shop.cpp). */
+extern "C" { int (*fe10_campaign_command)(unsigned word, const int* args) = 0; }
 #define CALLN(T, args) { int r = (int)((long (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
 void fn_801D20D4(VM* vm, u8* fn) {
     int saved = fn_800C3558();
@@ -440,6 +442,9 @@ void fn_801D20D4(VM* vm, u8* fn) {
        0xFE10xxxx (fe_events_cmb_logic.hpp), not a function address */
     if ((F(fn, u32, 4) & 0xFFFF0000u) == 0xFE100000u) {
         int r = fe10_scripts_cmb_call(F(fn, u32, 4), (s8)F(fn, u8, 0xD), vm, a);
+        int* s = vm->sp; *s = r; vm->sp = s + 1;
+    } else if ((F(fn, u32, 4) & 0xFFFF0000u) == 0xFE110000u) {
+        int r = fe10_campaign_command ? fe10_campaign_command(F(fn, u32, 4), a) : 0;
         int* s = vm->sp; *s = r; vm->sp = s + 1;
     } else {
     fe10_trace_vm(fe10_p32(F(fn, u32, 4)), (s8)F(fn, u8, 0xD), a);   /* FE10_TRACE_VM=1 */

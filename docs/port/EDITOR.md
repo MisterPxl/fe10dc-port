@@ -160,9 +160,12 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   **Brings** makes a player unit that joins in this chapter come with the visit. Without a **Turn of arrival** it never comes when nobody visits; with one, it comes then at the latest. For what it says, choose the trigger
   **A unit arrives** in **Dialogue**.
 - **Chest.** Select an empty tile of a flat map, then **Add a chest** at the end of **Details**, and choose what it **holds**. The Scene and the game show the disc's chest. A unit next to it opens it with
-  an item that copies the Chest Key, or without one if its character copies Sothe or Heather. Visits, chests and doors are in the **Outliner** too.
+  an item that copies the Chest Key, or without one if its character copies Sothe or Heather. Visits, chests, doors and shops are in the **Outliner** too.
 - **Door.** Select an empty tile of a flat map, then **Add a door** at the end of **Details**. **Turn** makes it face the other way. It closes its own tile only, so put walls beside it. A unit next to it opens it with an
   item that copies the Door Key, or as Sothe and Heather do.
+- **Armory and vendor.** Select an empty tile, then **Add an armory** or **Add a vendor** at the end of **Details**. **Sell another item** lists only what that shop can sell, with its price: the project's items first, then
+  those of the disc, which are copied into the project. The unit chooses **Visit** in the game, in any turn. **Settings → Gold** is what the army has at the start of the campaign. **Items → Price of each use** changes a price; it stays the same
+  when **Initial uses** changes, and empty it is that of the copied item. As for a visit, the game shows nothing on the tile.
 - **Goal.** Arrive, Seize, Escape, Rout, Defeat a boss or Survive, and the story flags that the victory sets. **Also defeat if lost** ticks up to three more units to keep alive, allies too, and **Turn limit** sets the last turn (0: none). **Dialogue → Shown** ties a line to a flag, and **Hidden** keeps it silent once a flag is set.
 - **Dialogue during the chapter.** **During the chapter...** makes a line play at a turn, in an area, in a talk or before a fight: **When** chooses which. Other lines can then have the same **Trigger**. The moment goes with its last line.
   **Portrait** shows the speaker's face on the left or on the right.

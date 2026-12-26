@@ -177,6 +177,7 @@ Everything above stays true, except what follows.
 |---|---|
 | `format` | 2 |
 | `army` | Non-empty list of character IDs: those who last. Their level, items and death follow them through the campaign. |
+| `gold` (optional) | What the army has at the start of the first chapter, 0 to 9999999. Absent: nothing. A chapter that is tried alone starts with it too. See [Shops](#shops). |
 | `flags` (optional) | List of story flag IDs. Saves know a flag by its **position**: add new ones at the end, never reorder or remove one in a published campaign. The checker cannot see the earlier version. |
 
 ### Database
@@ -202,6 +203,7 @@ stays as in the record of the disc.
 | class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
 | class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. |
 | item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
+| item | `price` | What a shop asks for a new one, with all its uses: a multiple of `uses`, at most 65535 for each. Absent: each use costs what it does in the copied record. See [Shops](#shops). |
 | item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
 | item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
 | item | `only` | The one character who can use this weapon. It replaces the owner of a personal weapon of the disc. See below. |
@@ -391,9 +393,10 @@ Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/
 
 ### Places
 
-`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter. With the `kind` `visit`, a unit that ends its move
+`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter except in a shop. With the `kind` `visit`, a unit that ends its move
 there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
 With `door`, the tile is closed until a unit next to it chooses **Door**. With `wall`, it is closed until attacks have taken its HP.
+With `armory` or `vendor`, a unit that ends its move there can [buy](#shops).
 
 ```json
 "places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
@@ -450,13 +453,28 @@ A wall, cracked:
 - The builder puts the cracked sandstone wall `wall_sand_br01` of the disc there. `bmap0105/wall_sand01` is the same wall without a crack. Only its own tile is closed.
 - As for a door, the map must be a flat one and no unit or scenery can be on the tile. Nobody of the other sides was seen attacking one.
 
+<a id="shops"></a>An armory or a vendor:
+
+```json
+"places": [{"kind": "armory", "x": 5, "y": 1, "items": ["knife", "hatchet"]}, {"kind": "vendor", "x": 6, "y": 1, "items": ["salve"]}]
+```
+
+- `items` is needed: what it sells, each item once and at least one. There is no `text` or `speaker`.
+- An armory sells weapons and tomes, crossbows too; a vendor staves, cards and other items. The game's screens have no list for anything else, so the builder refuses an item in the wrong shop, and claws in both.
+  It also refuses an item without a price: some records of the disc have none, so give a copy of them a `price`.
+- The menu says **Visit**. The game's own shop opens over the map, with the shopkeepers of the disc: Muston in an armory, Aimee at a vendor. Leaving ends the action of the unit, whether it bought something or not.
+- A shop stays open: any player unit can come, in any turn, and its stock has no end.
+- The game asks who gets what is bought and lists the whole army on the map, not only the visitor. Somebody with a full pack is grey. Nothing can be sold.
+- The gold is that of the army. It is kept from chapter to chapter, and in a Battle Save.
+- As for a visit, a unit may start on one, somebody on foot must be able to stand there, and nothing marks the tile in the game.
+
 All:
 
 - Two places cannot share a tile, nor can a place have the tile of the objective.
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
 The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
-`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`; those of a recruit, except the acting in the same turn as it comes by itself, on 2026-12-26 with `recruits/check.sh`. The others come from the code and the checker.
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`; those of a recruit, except the acting in the same turn as it comes by itself, on 2026-12-26 with `recruits/check.sh`; those of a shop on 2026-12-26 with `shops/check.sh`, except the gold in the next chapter. The others come from the code and the checker.
 
 ### Moments
 

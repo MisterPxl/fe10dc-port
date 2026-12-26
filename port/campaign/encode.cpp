@@ -155,7 +155,8 @@ string chapter(const Chapter& c) {
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
-                      optional("text", p.text) + optional("item", p.item) + optional("unit", p.unit) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
+                      optional("text", p.text) + optional("item", p.item) + optional("unit", p.unit) +
+                      (p.stock.empty() ? "" : ", \"items\": " + ids(p.stock)) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
                       (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + "}";
            })) + "\n}\n";
 }
@@ -173,6 +174,7 @@ Documents encode(const Project& p) {
                       ",\n  \"revision\": " + to_string(p.revision) +
                       ",\n  \"chapters\": " + list(p.chapters, [](const Chapter& c) { return quote(c.id); }, false);
     if (!p.army.empty()) manifest += ",\n  \"army\": " + ids(p.army);
+    if (p.gold) manifest += ",\n  \"gold\": " + to_string(p.gold);
     if (!p.flags.empty()) manifest += ",\n  \"flags\": " + ids(p.flags);
     if (!p.overlays.empty()) manifest += ",\n  \"overlays\": " + ids(p.overlays);
     if (!p.modules.empty())
@@ -188,7 +190,7 @@ Documents encode(const Project& p) {
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
-                   optional("base", i.base) + optional("icon", i.icon) + values(i.own) + optional("only", i.only) +
+                   optional("base", i.base) + optional("icon", i.icon) + (i.price ? ", \"price\": " + to_string(*i.price) : "") + values(i.own) + optional("only", i.only) +
                    (i.effective.empty() ? "" : ", \"effective\": " + ids(i.effective)) + "}";
         }) +
         ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) {

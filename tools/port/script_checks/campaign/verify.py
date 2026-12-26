@@ -403,6 +403,8 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                 want['rank'] = letter(r['rank'])
             if 'only' in r:
                 want['attributes'] = [a for a in base['attributes'] if not a.startswith('eq')] + ['eq' + owner[r['only']]]
+            if 'price' in r:
+                want['price_per_use'] = r['price'] // r['uses']
             if 'effective' in r:
                 want['effective_vs'] = [KINDS[k] for k in KINDS if k in r['effective']]
             if 'icon' in r:  # its cell is checked with the pictures
@@ -632,13 +634,15 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     good = len(found) == len(places) + ('x' in win)
     for i, v in enumerate(places):
         flag = 'place_%d' % i
-        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'door': 11, 'chest': 12, 'wall': 58}[v['kind']], flag))]
-        good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in mine[0] and \
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'armory': 9, 'vendor': 9, 'door': 11, 'chest': 12, 'wall': 58}[v['kind']], flag))]
+        good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and ('set("%s")' % flag in mine[0]) == ('items' not in v) and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'DisposRank(' in l] == (['%s_mikata_v%d' % (place, i)] if 'unit' in v else []) and \
+            re.findall(r'CampaignShopOpen\((\d), "([^"]*)"\)', mine[0]) == ([(str(int(v['kind'] == 'vendor')), ' '.join('IID_' + n for n in v['items']))] if 'items' in v else []) and \
             ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] in ROOFS)
     check(cid + ': places', good)
     tough = re.findall(r'SetFragile\((\w+), (\w+), (\w+)\)', code)
+    check(cid + ': gold', [int(g, 0) for g in re.findall(r'BMSetMoney\((\w+)\)', code)] == ([campaign['gold']] if n == 0 and campaign.get('gold') else []))
     check(cid + ': HP of the walls', [tuple(int(n, 0) for n in t) for t in tough] == [(v['x'] + ox, v['y'] + oy, v['hp']) for v in places if v['kind'] == 'wall'])
     check(cid + ': item won', re.findall(r'UnitGetItemShowing\(UnitGetByPID\("(\w+)"\), "(\w+)"\)', code) == ([(leader, 'IID_' + win['item'])] if 'item' in win else []))
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']

@@ -210,7 +210,7 @@ void Studio::map_properties() {
     bool paint = tool == Tool::Paint;
     heading(paint ? "Terrain brush" : "Tile   "+coord(selected));
     if (const int place = paint ? -1 : place_at(c,selected); place >= 0) {
-        place_properties(place);
+        if (place_properties(place)) return;
         rule();
     }
     wrap(paint ? "Drag to paint. Right-click a tile to pick its terrain." : "Nobody stands here. Choose the terrain of the tile.");
@@ -400,18 +400,35 @@ bool Studio::add_place() {
         place.kind = "wall";
         place.hp = 20;
     }
+    string fresh; // of the disc, for a shop when the project has nothing that it could sell
+    for (const bool arms : {true,false}) {
+        const string kind = arms ? "armory" : "vendor";
+        string first;
+        for (auto& item : doc.project.items) {
+            const auto* copied = catalog.item(item.base);
+            if (first.empty() && suits(item,kind) && (item.price ? *item.price > 0 : !copied || copied->price)) first = item.id;
+        }
+        const char* usual = arms ? "IID_IRONSWORD" : "IID_HERB";
+        if (first.empty() && !catalog.item(usual)) continue;
+        if (!button(kind.c_str(),arms ? "Add an armory" : "Add a vendor",Icon::Item,-1,Look::Normal,
+                    arms ? "A player unit on this tile can choose Visit to buy weapons" : "A player unit on this tile can choose Visit to buy staves and items")) continue;
+        place.kind = kind;
+        if (first.empty()) fresh = usual;
+        else place.stock = {first};
+    }
     if (place.kind.empty()) return false;
     auto next = doc.project;
+    if (!fresh.empty()) place.stock = {adopt_item(next,catalog,fresh)};
     next.chapters[doc.chapter].places.push_back(std::move(place));
     commit(std::move(next));
     return true;
 }
 
-void Studio::place_properties(int index) {
+bool Studio::place_properties(int index) {
     auto& p = doc.project;
     auto& places = doc.current().places;
     auto& place = places[index];
-    if (!category(kind_name(place))) return;
+    if (!category(kind_name(place))) return false;
     if (place.turns()) {
         if (button("turn door","Turn",Icon::Redo,-1)) {
             doc.before_change();
@@ -426,6 +443,10 @@ void Studio::place_properties(int index) {
         reference("Holds",place.item,records(p.items));
         wrap("A player unit next to it can open it, once: with a key (an item that copies the disc's Chest Key), or without one if "
              "its character copies Sothe or Heather. A full pack asks what to drop.",faint);
+    } else if (place.shop()) {
+        if (stock(place)) return true;
+        wrap("A player unit that ends its move here can choose Visit, in any turn. The whole army can receive what it buys. "
+             "The gold at the start is in Campaign settings, the prices in the database, under Items.",faint);
     } else {
         edit("Text",place.text,90);
         reference("Speaker",place.speaker,with("No name",records(p.characters)));
@@ -439,10 +460,84 @@ void Studio::place_properties(int index) {
         if (!place.unit.empty()) wrap("This unit joins with the visit. It is not on the map before, and appears where it is placed.",faint);
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
     }
-    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
+    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" :
+               place.shop() ? "Remove the shop" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         places.erase(places.begin()+index);
     }
+    return false;
+}
+
+bool Studio::suits(const Item& item, const string& shop) const {
+    const auto* copied = catalog.item(item.base);
+    return !copied || rd::shop_of(copied->type) == shop;
+}
+
+void Studio::item_list(const char* name, const char* hint, const string& shop, const std::vector<string>& there, string& own, string& added) {
+    PushID(name);
+    SetNextItemWidth(-1);
+    const bool open = BeginCombo("##add",hint,ImGuiComboFlags_HeightLarge);
+    if (!open) note(name);
+    if (open) {
+        if (IsWindowAppearing()) SetKeyboardFocusHere();
+        SetNextItemWidth(-1);
+        InputTextWithHint("##find item","Search by name, type or ID",&item_search);
+        for (auto& item : doc.project.items) { // the campaign's own first
+            if (!matches(item_search,item.name+" "+item.id)) continue;
+            if (!shop.empty() && (!suits(item,shop) || std::find(there.begin(),there.end(),item.id) != there.end())) continue;
+            PushID(item.id.c_str());
+            if (Selectable((item.name+"   project").c_str())) own = item.id;
+            note(string(name)+"/"+item.id);
+            PopID();
+        }
+        for (auto& g : catalog.gear) {
+            if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
+            if (!shop.empty() && (shop != rd::shop_of(g.type) || !g.price)) continue;
+            PushID(g.id.c_str());
+            if (Selectable((g.name+"   "+g.type+(g.type == "item" ? "" : " "+g.rank)+(shop.empty() ? "" : "   "+to_string(g.price*g.uses)+" G")).c_str())) added = g.id;
+            note(string(name)+"/"+g.id);
+            PopID();
+        }
+        EndCombo();
+    }
+    PopID();
+}
+
+bool Studio::stock(Place& place) {
+    auto& p = doc.project;
+    caption("Sells");
+    for (int i = 0; i < int(place.stock.size()); ++i) {
+        PushID(i);
+        const auto& item = p.items[size_t(find_id(p.items,place.stock[size_t(i)]))];
+        const auto* copied = catalog.item(item.base);
+        const auto top = GetCursorScreenPos();
+        const auto price = item.price ? *item.price : copied ? price_of(copied->price,item.uses) : -1;
+        label(top+ImVec2(2,8),item.name+(price < 0 ? string{} : "   "+to_string(price)+" G"),suits(item,place.kind) && price ? text : gold,nullptr,space()-44);
+        SetCursorPosX(GetCursorPosX()+space()-32);
+        const bool last = place.stock.size() == 1;
+        BeginDisabled(last);
+        const bool remove = button("remove","",Icon::Cross,32,Look::Flat,last ? "A shop sells at least one item" : "Stop selling it",32);
+        EndDisabled();
+        note("sold/"+item.id+"/remove");
+        PopID();
+        if (!suits(item,place.kind)) wrap(place.kind == "armory" ? "An armory sells only weapons and tomes." : "A vendor sells only staves and items.",gold);
+        else if (!price) wrap("It has no price. Give it one in the database, under Items.",gold);
+        if (remove) {
+            doc.before_change();
+            place.stock.erase(place.stock.begin()+i);
+            return false;
+        }
+    }
+    string own, added;
+    item_list("sell","Sell another item",place.kind,place.stock,own,added);
+    if (own.empty() && added.empty()) return false;
+    auto next = p;
+    auto& shop = next.chapters[size_t(doc.chapter)].places[size_t(&place-doc.current().places.data())];
+    if (!added.empty()) own = adopt_item(next,catalog,added);
+    if (own.empty() || std::find(shop.stock.begin(),shop.stock.end(),own) != shop.stock.end()) return false;
+    shop.stock.push_back(own);
+    commit(std::move(next));
+    return true;
 }
 
 // The selected unit, whichever view it was chosen in. A unit of the disc keeps its name and looks; its class,
@@ -574,30 +669,8 @@ void Studio::unit_details(int index) {
             if (button("create","Open items",Icon::Item,-1)) return database(Table::Items);
         } else {
             BeginDisabled(u.items.size() >= 7);
-            SetNextItemWidth(-1);
             string added, own;
-            const bool open = BeginCombo("##add item","Add a weapon or item",ImGuiComboFlags_HeightLarge);
-            if (!open) note("add item");
-            if (open) {
-                if (IsWindowAppearing()) SetKeyboardFocusHere();
-                SetNextItemWidth(-1);
-                InputTextWithHint("##find item","Search by name, type or ID",&item_search);
-                for (auto& item : p.items) { // the campaign's own first
-                    if (!matches(item_search,item.name+" "+item.id)) continue;
-                    PushID(item.id.c_str());
-                    if (Selectable((item.name+"   project").c_str())) own = item.id;
-                    note("add item/"+item.id);
-                    PopID();
-                }
-                for (auto& g : disc.gear) {
-                    if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
-                    PushID(g.id.c_str());
-                    if (Selectable((g.name+"   "+g.type+(g.type == "item" ? "" : " "+g.rank)).c_str())) added = g.id;
-                    note("add item/"+g.id);
-                    PopID();
-                }
-                EndCombo();
-            }
+            item_list("add item","Add a weapon or item",{},{},own,added);
             EndDisabled();
             if (!own.empty()) {
                 doc.before_change();
@@ -1461,7 +1534,13 @@ void Studio::database_properties() {
         break;
     case Table::Items:
         edit("Display name",p.items[record].name);
-        number("Initial uses",p.items[record].uses);
+        {
+            auto& item = p.items[record];
+            const int uses = item.uses;
+            number("Initial uses",item.uses);
+            if (item.price) item.price = price_of(*item.price/uses,item.uses); // the same for each use
+            if (doc.army()) price_field(item);
+        }
         if (doc.army()) { base_record(p.items[record].base,"IID_"); icon_field(p.items[record]); item_values(p.items[record]); break; }
         reference("RD effect",p.items[record].radiant,{{"","Unbound"},{"herb","Herb · healing"}});
         wrap("The game uses the native Herb effect, with your item name and use count.",faint);
@@ -1515,6 +1594,8 @@ void Studio::project_properties() {
     wrap("Keep the ID stable after release. Increase the revision when publishing new content.",faint);
     if (doc.army()) {
         auto& p = doc.project;
+        number("Gold",p.gold,0,campaign::most_gold);
+        wrap("What the army has at the start of the first chapter. It spends it in an armory or a vendor on a map.",faint);
         rule();
         section("Army");
         for (auto& id : p.army) caption(name_of(p.characters,id)+"   ·   "+id,text);

@@ -402,6 +402,7 @@ class Format2Tests(Project):
             ("characters/0/skills", ["SID_"], "such as SID_NAME"),
             ("items/0/might", -1, "#/items/0/might: expected an integer"),
             ("items/0/weight", 0.5, "integer literal"),
+            ("items/0/price", -1, "#/items/0/price: expected an integer"),
             ("items/0/rank", "Z", "expected one of"),
             ("items/0/range", 2, "unknown field range"),
             ("items/0/skills", [], "unknown field skills"),
@@ -654,10 +655,11 @@ class Format2Tests(Project):
         chest = {"kind": "chest", "x": 0, "y": 0, "item": "lamp"}
         door = {"kind": "door", "x": 0, "y": 0}
         wall = {"kind": "wall", "x": 0, "y": 0, "hp": 20}
+        shop = {"kind": "vendor", "x": 1, "y": 0, "items": ["hatchet", "lamp"]}
         original = self.read(MAP)
         for places, problem in (
                 ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
-                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit chest door wall"),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit armory vendor chest door wall"),
                 ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
                 ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
                 ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
@@ -668,6 +670,10 @@ class Format2Tests(Project):
                 ([dict(door, kind="wall")], "missing field hp"), ([dict(door, hp=9)], "unknown field hp"),
                 ([dict(visit, x=5)], "#/places/0/x: outside map width"),
                 ([visit, visit], "#/places/1: tile already used"),
+                ([dict(shop, kind="armory"), dict(shop, x=0)], None), ([dict(shop, items=[])], "#/places/0/items"),
+                ([dict(shop, items=["lamp", "lamp"])], "#/places/0/items/1: sold twice here"), ([dict(shop, items=["gold"])], "unknown item gold"),
+                ([dict(shop, text="Hello.")], "unknown field text"), ([dict(visit, items=["lamp"])], "unknown field items"),
+                ([{"kind": "vendor", "x": 1, "y": 0}], "missing field items"), ([dict(shop, x=4, y=1)], "#/places/0: tile already used by the objective"),
                 ([dict(visit, x=4, y=1)], "#/places/0: tile already used by the objective"),
                 ([dict(visit, text="")], "#/places/0/text"),
                 ([dict(visit, speaker="nobody")], "unknown character nobody"),
@@ -683,6 +689,21 @@ class Format2Tests(Project):
         for count in (1, 2): # each takes one of the 96 positions
             self.write(MAP, dict(original, places=[visit, dict(visit, x=0)][:count]))
             self.check(None if count == 1 else "#/places: exceeds 96 flag positions", target=True)
+
+    def test_prices_and_gold(self):
+        db, m = self.read(DB), self.read(MANIFEST)
+        uses = db["items"][0]["uses"]
+        for price, problem in ((0, None), (uses * 10, None), (uses * 65535, None), (uses * 10 + 1, "expected a multiple of"),
+                               (uses * 65536, "expected at most 65535 for each use")):
+            with self.subTest(price=price):
+                db["items"][0]["price"] = price
+                self.write(DB, db)
+                self.check(problem, target=True)
+        self.write(DB, dict(db, items=[dict(db["items"][0], price=uses)] + db["items"][1:]))
+        for gold, problem in ((0, None), (9999999, None), (10000000, "#/gold: expected an integer in 0..9999999"), (-1, "#/gold: expected an integer")):
+            with self.subTest(gold=gold):
+                self.write(MANIFEST, dict(m, gold=gold))
+                self.check(problem, target=True)
 
     def test_visits_that_bring_a_unit(self):
         original, last = self.read(MAP), self.read(self.LAST)
@@ -1163,7 +1184,8 @@ class Format2Tests(Project):
             self.assertTrue(match(self.root, folder / "v2", MAP))
         obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
                          {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp", "unit": "guide"},
-                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}, {"kind": "wall", "x": 2, "y": 1, "hp": 20}]
+                         {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}, {"kind": "wall", "x": 2, "y": 1, "hp": 20},
+                         {"kind": "armory", "x": 3, "y": 0, "items": ["hatchet"]}]
         obj["units"][2]["drop"] = obj["units"][2]["items"][0]
         obj["victory"]["item"] = "lamp"
         self.write(MAP, obj)
@@ -1194,7 +1216,7 @@ class Format2Tests(Project):
                           dict(fine, defeat=dict(fine["defeat"], turns=0)), dict(fine, defeat=dict(fine["defeat"], others=["a", "b", "c", "d"]))):
                 self.write(MAP, wrong)
                 self.assertFalse(match(self.root, folder / "v2", MAP))
-        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest"), (3, "wall"), (4, "door")):
+        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest"), (3, "wall"), (4, "door"), (5, "visit")):
             wrong = json.loads(json.dumps(obj))
             wrong["places"][i]["kind"] = kind
             self.write(MAP, wrong)

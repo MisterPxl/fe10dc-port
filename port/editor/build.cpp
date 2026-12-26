@@ -529,7 +529,7 @@ bool add_backgrounds(Image& rects, const std::vector<int>& heights, std::map<str
     return !rects.labels.empty();
 }
 
-Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next) { // next: 0 for none
+Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int next, int gold) { // next: 0 for none
     Script s;
     const string hero = pid(unit(c, c.lose_if_lost).character);
     const string target = c.reach ? pid(unit(c, c.reach->unit).character) : "";
@@ -693,6 +693,24 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         greet(c.places[place].unit);
     };
 
+    // The commands of port/editor/campaign_shop.cpp. The script stands still while the shop is open, and the screen
+    // is black after it.
+    auto shop = [&](const campaign::Place& place) {
+        string stock;
+        for (auto& item : place.stock) stock += (stock.empty() ? "" : " ") + iid(item);
+        s.call("CampaignShopLoad");
+        const auto wait = s.mark();
+        s.value("CampaignShopReady");
+        const auto loaded = s.skip_if_true();
+        s.call("WaitF", 1);
+        s.back(wait);
+        s.here(loaded);
+        s.call("CampaignShopOpen", place.kind == "vendor" ? 1 : 0, stock);
+        s.call("WaitF", 1);
+        s.call("CampaignShopClose");
+        s.call("FadeIn_Wait", 300);
+    };
+
     for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     std::vector<size_t> flagged; // the moments with a flag
     for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].flagged()) flagged.push_back(i);
@@ -700,6 +718,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     for (auto& place : c.places) if (place.kind == "wall") s.call("SetFragile", place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, place.hp);
     s.finish("Startup");
     s.call("BlackOut");
+    if (gold) s.call("BMSetMoney", gold);
     speak("intro");
     quiet("intro");
     s.call("MapLoad", slot.map);
@@ -742,8 +761,9 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
         const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
         if (chest) s.call("TBoxOpen", x, y);
         else if (door || wall) s.call("DoorOpen", x, y);
+        else if (place.shop()) shop(place);
         else speak(place_flag(i));
-        s.call("set", place_flag(i));
+        if (!place.shop()) s.call("set", place_flag(i)); // a shop stays open
         if (!place.unit.empty()) brought(i);
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
         s.finish("", Location, {uint16_t(x), uint16_t(y), uint16_t(chest ? Chest : door ? Door : wall ? Break : Visit), uint16_t(s.text(place_flag(i)))});
@@ -1306,7 +1326,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         result.files["Mess/e_" + file_name(slot.script) + ".m"] = message_file(dialogue);
         const bool last = n + 1 == p.chapters.size();
         auto& script = result.files["Scripts/" + slot.script + ".cmb"] =
-            chapter_script(c, slot, cues, alone ? 0 : last ? ending_slot : int(n) + 2);
+            chapter_script(c, slot, cues, alone ? 0 : last ? ending_slot : int(n) + 2, n ? 0 : p.gold);
         if (script.empty()) return where + "too much dialogue for one chapter.";
     }
     if (!problem.empty()) return problem;
