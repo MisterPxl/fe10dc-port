@@ -1352,6 +1352,7 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
     BeginDisabled(!kept);
     if (button(name,path.empty() ? "Choose a PNG..." : black ? "Black screen" : path.c_str(),Icon::Folder,-1)) {
         sitter = {of,id};
+        limb = nullptr;
         backed = scene;
         if (scene >= 0)
             for (auto field : {&Dialogue::background,&Dialogue::illustration,&Dialogue::map})
@@ -1365,7 +1366,7 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
     }
     const auto folder = (doc.root() / "art").u8string();
     const auto shown = gallery.look({Gallery::Subject::File,string(folder.begin(),folder.end()),path});
-    if (black) {}
+    if (black || string(name) == "portrait") {} // face_view shows that one
     else if (shown.state == Gallery::Ready) {
         constexpr float page = Gallery::page_size, cell = Gallery::size;
         const ImVec2 from{(shown.column*cell+.5f)/page,(shown.row*cell+.5f)/page}, at = GetCursorScreenPos();
@@ -1378,12 +1379,6 @@ bool Studio::picture_field(Table of, const string& id, string& path, const char*
         path.clear();
     }
     return true;
-}
-
-void Studio::portrait_field(Character& who) {
-    prop("Portrait");
-    if (picture_field(Table::Characters,who.id,who.portrait,"portrait","Without one, the face of the disc's person this character copies."))
-        wrap("192 x 128 is the size in the game. Another size is made to fit, on the bottom edge. Clear parts stay clear. The eyes and mouth move with the fields mouth and eyes of the database.",faint);
 }
 
 void Studio::icon_field(Item& item) {

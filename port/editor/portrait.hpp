@@ -23,6 +23,27 @@ Bytes face_file(const Picture& picture, bool wide);
 // Frames of one size, over the portrait from this pixel on. The mouth: open, half open, closed, then the same with a
 // smile or not. The eyes: open, half open, closed. No frames: it does not move.
 struct Moving { std::vector<Picture> frames; Tile at{0, 0}; };
+// Cuts a sheet: `count` frames of one height, one below the other, and all of them inside `still`. Why not, or nothing.
+std::string cut(const Picture& sheet, int count, const Picture& still, Tile at, Moving& out);
+// Where these frames belong: where one of them looks like the portrait, as when both come from one drawing. When none does,
+// a likely place for a mouth or for eyes.
+Tile place_of(const std::vector<Picture>& frames, const Picture& still, bool mouth);
+
+// Which frames show, and the portrait with them.
+struct Pose { int mouth = 2, eyes = 0; };
+inline bool operator==(Pose a, Pose b) { return a.mouth == b.mouth && a.eyes == b.eyes; }
+Picture posed(const Picture& still, const Moving& mouth, const Moving& eyes, Pose pose);
+// How the game moves them, a step each sixtieth of a second: fn_800C6468 for the mouth, fn_800C6ADC and fn_800C6634 for the
+// eyes. The pauses between sentences are our own, since the text makes them.
+class Acting {
+    unsigned chance = 1;
+    int lips = 0, hold = 1, breath = 0, lid = 0, wait = 60;
+    bool closing = false;
+    int random(int below);
+public:
+    Pose step(bool speaks, bool smiles);
+};
+
 // A file of Face/ and the numbers of its record: where the parts stand, and which image is the icon. A large one is for a scene
 // in front of a picture, and has a record of its own.
 struct Face { Bytes file; Tile mouth{-1, -1}, eyes{-1, -1}; int icon = 2; };

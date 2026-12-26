@@ -1281,6 +1281,86 @@ static int run() {
     std::ofstream(gallery_home / "bad.png") << "no picture";
     CHECK(choose(gallery_home / "bad.png") && q.characters[0].portrait == sitter+"-2.png" && FindWindowByName("##studio dialog")->Active);
     type(ImGuiKey_Escape);
+    { // The mouth and the eyes of the portrait: chosen, placed by themselves, moved by hand.
+        auto person = [&]() -> const Character& { return q.characters[0]; };
+        // Grey pixels, stored without compression.
+        auto drawing = [&](const char* name, int width, int height, auto shade) {
+            string body;
+            for (int y = 0; y < height; ++y) {
+                body += '\0';
+                for (int x = 0; x < width; ++x) body += char(shade(x,y));
+            }
+            auto word = [](unsigned v) { return string{char(v >> 24),char(v >> 16),char(v >> 8),char(v)}; };
+            const auto size = unsigned(body.size());
+            const string block = string("\x78\x01\x01",3)+char(size)+char(size >> 8)+char(~size)+char(~size >> 8)+body+word(0);
+            auto chunk = [&](const char* kind, const string& data) { return word(unsigned(data.size()))+kind+data+word(0); };
+            std::ofstream(gallery_home / name,std::ios::binary) << "\x89PNG\r\n\x1a\n" << chunk("IHDR",word(unsigned(width))+word(unsigned(height))+string("\x08\0\0\0\0",5)) << chunk("IDAT",block) << chunk("IEND",{});
+            return gallery_home / name;
+        };
+        auto shade = [](int x, int y) { return int((unsigned(x+50)*7919u ^ unsigned(y+50)*104729u)%239u); }; // no part twice
+        const auto was = encode(q);
+        CHECK(choose(drawing("bust.png",96,80,shade)) && person().portrait == sitter+"-3.png" && tale.problem.empty());
+        CHECK(Hands::sees("face") && !Hands::sees("face/mouth") && !Hands::sees("speaks"));
+        // The third mouth and the first eyes are cut out of the portrait: that is where they go.
+        const auto mouth = drawing("mouth.png",32,96,[&](int x, int y) { return y/16 == 2 ? shade(24+x,48+y-32) : 250; });
+        CHECK(choose(mouth,"mouth") && person().mouth.picture == sitter+"-mouth.png" && person().mouth.at.x == 24 && person().mouth.at.y == 48);
+        const auto eyes = drawing("eyes.png",32,48,[&](int x, int y) { return y/16 == 0 ? shade(30+x,20+y) : 250; });
+        CHECK(choose(eyes,"eyes") && person().eyes.picture == sitter+"-eyes.png" && person().eyes.at.x == 30 && person().eyes.at.y == 20 && tale.problem.empty());
+        turn();
+        const auto face = Hands::spot("face"), box = Hands::spot("face/mouth");
+        const float scale = (face.high.x-face.low.x)/96;
+        CHECK(Hands::sees("face/eyes") && Hands::sees("smiles") && std::abs(box.low.x-face.low.x-24*scale) < 1 && std::abs(box.high.y-face.low.y-64*scale) < 1);
+        // A drag is one step, and stops at the edge.
+        auto drag = [&](ImVec2 from, ImVec2 by) {
+            io.AddMousePosEvent(from.x,from.y); turn();
+            io.AddMouseButtonEvent(0,true); turn();
+            for (int i = 1; i <= 4; ++i) { io.AddMousePosEvent(from.x+by.x*float(i)/4,from.y+by.y*float(i)/4); turn(); }
+            io.AddMouseButtonEvent(0,false); turn(); turn();
+        };
+        drag(writer.at("face/mouth"),{-5*scale,3*scale});
+        CHECK(person().mouth.at.x == 19 && person().mouth.at.y == 51 && person().eyes.at.x == 30 && tale.problem.empty());
+        drag(writer.at("face/eyes"),{900,-900});
+        CHECK(person().eyes.at.x == 64 && person().eyes.at.y == 0 && person().mouth.at.x == 19);
+        hit("undo");
+        CHECK(person().eyes.at.x == 30 && person().eyes.at.y == 20);
+        hit("undo");
+        CHECK(person().mouth.at.x == 24 && person().mouth.at.y == 48);
+        { // The button goes up in the frame of the only move.
+            const auto from = writer.at("face/mouth");
+            io.AddMousePosEvent(from.x,from.y); turn();
+            io.AddMouseButtonEvent(0,true); turn();
+            io.AddMousePosEvent(from.x+4*scale,from.y); io.AddMouseButtonEvent(0,false); turn(); turn();
+            CHECK(person().mouth.at.x == 28 && person().mouth.at.y == 48);
+            hit("undo");
+            writer.click("face/mouth"); // moves nothing
+            CHECK(person().mouth.at.x == 24 && person().mouth.at.y == 48);
+        }
+        drag({face.low.x+2,face.low.y+2},{40,40}); // beside both
+        CHECK(person().mouth.at.x == 24 && person().eyes.at.x == 30);
+        // Another sheet of the same size stays where the author put it.
+        drag(writer.at("face/mouth"),{2*scale,0});
+        CHECK(person().mouth.at.x == 26);
+        CHECK(choose(drawing("mouth-2.png",32,96,[&](int x, int y) { return y/16 == 2 ? shade(24+x,48+y-32) : 240; }),"mouth") && person().mouth.picture == sitter+"-mouth-2.png" && person().mouth.at.x == 26);
+        hit("undo"); hit("undo");
+        // Not a sheet of six frames, and one that is larger than the portrait.
+        for (auto& [name,width,height] : {std::tuple{"odd.png",32,95},{"wide.png",97,96}}) {
+            CHECK(choose(drawing(name,width,height,shade),"mouth") && person().mouth.picture == sitter+"-mouth.png" && FindWindowByName("##studio dialog")->Active);
+            type(ImGuiKey_Escape); turn();
+        }
+        hit("speaks"); hit("smiles");
+        // A larger portrait takes them along.
+        CHECK(choose(drawing("bust-2.png",120,100,[&](int x, int y) { return shade(x-10,y-15); })) && person().portrait == sitter+"-4.png");
+        CHECK(person().mouth.at.x == 34 && person().mouth.at.y == 63 && person().eyes.at.x == 40 && person().eyes.at.y == 35 && tale.problem.empty());
+        hit("undo");
+        CHECK(person().mouth.at.x == 24);
+        hit("no eyes");
+        CHECK(person().eyes.picture.empty() && !person().mouth.picture.empty() && tale.problem.empty());
+        hit("undo");
+        hit("no portrait"); // all of it goes in one step
+        CHECK(person().portrait.empty() && person().mouth.picture.empty() && person().eyes.picture.empty() && tale.problem.empty());
+        for (int i = 0; i < 4; ++i) hit("undo");
+        CHECK(encode(q) == was);
+    }
     { // A world map of the project, for a line.
         auto& lines = const_cast<Chapter&>(q.chapters[0]).events;
         hit("tree/chapter/"+q.chapters[0].id+"/dialogue");

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 
 namespace fe10::editor::rd {
@@ -167,6 +168,77 @@ Picture over(Picture picture, const Picture& part, int left, int top) {
     return picture;
 }
 } // namespace
+
+std::string cut(const Picture& sheet, int count, const Picture& still, Tile at, Moving& out) {
+    const int height = sheet.height/count;
+    if (!height || sheet.height % count) return std::to_string(count) + " frames of one height, one below the other, are needed";
+    if (at.x < 0 || at.y < 0 || at.x + sheet.width > still.width || at.y + height > still.height) return "its frames do not fit in the portrait";
+    out = {{}, at};
+    const size_t bytes = size_t(height)*size_t(sheet.width)*4;
+    for (size_t n = 0; n < size_t(count); ++n) {
+        const auto from = sheet.rgba.begin() + std::ptrdiff_t(n*bytes);
+        out.frames.push_back({sheet.width, height, Bytes(from, from + std::ptrdiff_t(bytes))});
+    }
+    return {};
+}
+
+Tile place_of(const std::vector<Picture>& frames, const Picture& still, bool mouth) {
+    const int across = still.width - frames[0].width, down = still.height - frames[0].height;
+    if (across < 0 || down < 0) return {0, 0};
+    const Tile likely{across/2, std::min(down, std::max(0, still.height*(mouth ? 13 : 9)/20 - frames[0].height/2))};
+    // Some pixels of each frame stand for all: few enough for a second at most.
+    constexpr double most = 3e8;
+    const double tries = (across + 1.0)*(down + 1.0)*double(frames.size());
+    const int side = std::clamp(int(std::sqrt(most/tries)), 4, 24);
+    struct Spot { int x, y; const uint8_t* p; };
+    long best = -1; // in thousandths, a pixel
+    Tile at = likely;
+    for (auto& frame : frames) {
+        std::vector<Spot> spots;
+        for (int j = 0; j < std::min(side, frame.height); ++j) for (int i = 0; i < std::min(side, frame.width); ++i) {
+            const int x = (2*i + 1)*frame.width/(2*std::min(side, frame.width)), y = (2*j + 1)*frame.height/(2*std::min(side, frame.height));
+            const uint8_t* p = &frame.rgba[(size_t(y)*size_t(frame.width) + size_t(x))*4];
+            if (p[3] >= 128) spots.push_back({x, y, p});
+        }
+        if (spots.empty()) continue;
+        const long whole = long(spots.size());
+        for (int y = 0; y <= down; ++y) for (int x = 0; x <= across; ++x) {
+            const long limit = best < 0 ? -1 : best*whole/1000;
+            long sum = 0;
+            for (auto& s : spots) {
+                const uint8_t* p = &still.rgba[(size_t(y + s.y)*size_t(still.width) + size_t(x + s.x))*4];
+                sum += p[3] < 128 ? 765 : std::abs(p[0] - s.p[0]) + std::abs(p[1] - s.p[1]) + std::abs(p[2] - s.p[2]);
+                if (limit >= 0 && sum > limit) break;
+            }
+            if (limit >= 0 && sum > limit) continue;
+            const long mean = sum*1000/whole;
+            auto far = [&](Tile t) { return (t.x - likely.x)*(t.x - likely.x) + (t.y - likely.y)*(t.y - likely.y); };
+            if (best < 0 || mean < best || (mean == best && far({x, y}) < far(at))) best = mean, at = {x, y};
+        }
+    }
+    return best >= 0 && best < 60000 ? at : likely; // 20 of 255 in each color
+}
+
+Picture posed(const Picture& still, const Moving& mouth, const Moving& eyes, Pose pose) {
+    auto out = still;
+    if (size_t(pose.mouth) < mouth.frames.size()) out = over(std::move(out), mouth.frames[size_t(pose.mouth)], mouth.at.x, mouth.at.y);
+    if (size_t(pose.eyes) < eyes.frames.size()) out = over(std::move(out), eyes.frames[size_t(pose.eyes)], eyes.at.x, eyes.at.y);
+    return out;
+}
+
+int Acting::random(int below) {
+    chance = chance*1103515245 + 12345;
+    return int((chance >> 16) & 0x7fff) % below;
+}
+Pose Acting::step(bool speaks, bool smiles) {
+    if (--hold <= 0) hold = random(8) + 1, lips = (lips + 1) & 3;
+    breath = (breath + 1) % 160;
+    if (closing) closing = ++lid < 5;
+    else if (lid > 0) --lid;
+    else if (--wait < 0) wait = random(512) + 60, closing = true;
+    const int mouth = !speaks || breath >= 120 ? 2 : lips == 3 ? 1 : lips;
+    return {mouth + (smiles ? 3 : 0), lid == 0 ? 0 : lid < 3 ? 1 : 2};
+}
 
 Bytes face_file(const Picture& picture, bool wide) { return face(picture, {}, {}, false, wide).file; }
 

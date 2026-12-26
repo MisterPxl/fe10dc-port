@@ -330,13 +330,45 @@ string Studio::import_picture(const fs::path& picture) {
     rd::Picture seen;
     if (!read(picture,4,bytes)) return "Choose a PNG picture of 4 MB at most.";
     if (auto why = rd::png_read(bytes,seen); !why.empty()) return "Cannot use this picture: "+why+".";
-    const char* suffix = !scene ? item ? "-icon" : "" : backing == &Dialogue::map ? "-map" : backing == &Dialogue::illustration ? "-picture" : "-scene";
+    const auto art = rd::disc_folder(doc.root() / "art");
+    auto open_art = [&](const string& name, rd::Picture& to) { rd::Bytes file; return !name.empty() && art(name,file) && rd::png_read(file,to).empty(); };
+    const bool face = !scene && !item;
+    const char* suffix = scene ? backing == &Dialogue::map ? "-map" : backing == &Dialogue::illustration ? "-picture" : "-scene" :
+                         item ? "-icon" : !limb ? "" : limb == &Character::mouth ? "-mouth" : "-eyes";
     string name;
+    // Parts that move: the first frame that looks like the portrait tells where they belong. A place that was chosen stays.
+    Character next;
+    if (face) {
+        next = doc.project.characters[size_t(who)];
+        rd::Picture still;
+        rd::Moving part;
+        if (limb) {
+            if (!open_art(next.portrait,still)) return "The portrait comes first: this one cannot be read.";
+            const bool mouth = limb == &Character::mouth;
+            auto& now = next.*limb;
+            if (auto why = rd::cut(seen,mouth ? 6 : 3,still,{0,0},part); !why.empty()) return "Cannot use this picture: "+why+".";
+            rd::Picture old;
+            const bool same = open_art(now.picture,old) && old.width == seen.width && old.height == seen.height;
+            if (!same || !rd::cut(seen,mouth ? 6 : 3,still,{now.at.x,now.at.y},part).empty()) {
+                const auto at = rd::place_of(part.frames,still,mouth);
+                now.at = {at.x,at.y};
+            }
+        } else for (auto each : {&Character::mouth,&Character::eyes}) { // a portrait of another size moves them
+            auto& now = next.*each;
+            const int count = each == &Character::mouth ? 6 : 3;
+            rd::Picture sheet;
+            const bool resized = open_art(next.portrait,still) && (still.width != seen.width || still.height != seen.height);
+            if (!resized || !open_art(now.picture,sheet) || !rd::cut(sheet,count,seen,{0,0},part).empty()) continue;
+            const auto at = rd::place_of(part.frames,seen,each == &Character::mouth);
+            now.at = {at.x,at.y};
+        }
+    }
     if (auto why = keep(picture,bytes,id+suffix,".png",name); !why.empty()) return why;
     auto* told = scene ? &doc.project.chapters[size_t(who)].events[size_t(backed)] : nullptr;
-    auto& kept = told ? told->*backing : item ? doc.project.items[size_t(who)].icon : doc.project.characters[size_t(who)].portrait;
+    auto& kept = told ? told->*backing : item ? doc.project.items[size_t(who)].icon : limb ? (doc.project.characters[size_t(who)].*limb).picture : doc.project.characters[size_t(who)].portrait;
     if (kept != name) {
         doc.before_change();
+        if (face) doc.project.characters[size_t(who)] = std::move(next);
         kept = name;
         doc.recheck();
     }

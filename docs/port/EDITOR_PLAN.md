@@ -439,6 +439,19 @@ Four gaps met while building Chapter 3 of The Blazing Blade in the editor. [How 
   a Bishop who gets nothing, the list of bosses with four Bandits, a duplicated terrain. **Keep mine** and **Save a copy** were not clicked there.
 - **Not run:** Windows, Linux and Rev 1. Nothing that the builder writes has changed, so the checks in the game were not run again.
 
+### Mouth and eyes in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+The [`mouth` and `eyes`](../formats/campaign.md#pictures) of a character had to be written in `database.json`, with coordinates measured by hand. [How it works](EDITOR.md).
+
+- **The place.** `place_of` looks for the frame that is most like a part of the portrait. The 16 characters with both in an existing campaign were made by a script that knows the places: it finds all 32 of them, in 1 to 2 ms each.
+  The worst case, a flat picture of 2048 x 2048, takes half a second.
+- **The rhythm** is read in the decompilation. Mouth (`fn_800C6468`): open, half open, closed, half open, each for 1 to 8 frames. Eyes: a blink every 60 to 571 frames (`fn_800C6ADC`), and a lid that moves by one step of five in each frame
+  (`fn_800C6634`). The pauses of the mouth between sentences are our own: in the game the text makes them. The preview has not been compared with the game side by side.
+- **The builder** and the editor cut the sheets with the same `cut`, so both refuse the same ones.
+- **Checked:** `fe10_editor_picture` (cut, place, pose, rhythm) and `fe10_editor_ui` (choosing, the place, drags, undo, wrong sheets, a larger portrait).
+- **In the real application**, on a copy of a campaign: a portrait that speaks, blinks and smiles, a drag, undo, and a mouth removed and chosen again in the file dialog, which came back to its place.
+- **Not run:** Windows, Linux, Rev 1.
+
 ### Writing dialogue in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
 A chapter of The Blazing Blade has 38 to 85 lines, and each took a click on **Add line**, a trigger, a speaker and a side, in a field that did not wrap. [How it works](EDITOR.md).
@@ -558,7 +571,7 @@ Dialogue in front of a picture, before the map (`intro`), after the victory (`ou
 - **Found by failing:** the frames of a face stand behind the portrait, which needs holes there ([containers.md](../formats/containers.md#facefacedatabin-portrait-table)). F5 gave up on a chapter with an opening scene
   ("RD could not place the units"), as it waited for units while the lines waited for the player: it now counts from the map on, and shows the scene.
 - **In the editor:** **Dialogue** has the opening and closing scene as triggers, **Background**, **Music from here**, places, expression, eyes, and who leaves. The UI test does it. **F5** plays them: `fe10_editor_engine_tests --goals`, case `scene`
-  (`FE10_GOAL=scene` for it alone). The `mouth` and `eyes` of a character have no panel: write them in `database.json`.
+  (`FE10_GOAL=scene` for it alone). The `mouth` and `eyes` of a character had no panel until 2026-12-26.
 - **Independent check:** `verify.py` reads the scenes again, line by line, with the places, the pictures and the records.
 - The River Post and the campaign of `portraits` build the same files as before, byte for byte. Balloons with a portrait changed on purpose: a rest after commas and sentences, and pages that end with a sentence.
 - **Not tested:** a 4:3 picture, Windows, Rev 1, the panel by hand, a Battle Save after a scene in the middle of a chapter, skipping a scene with the skip button.

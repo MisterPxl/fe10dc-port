@@ -179,7 +179,10 @@ saves, [package](../formats/campaign.md#package) it and use the launcher. **New 
   The scene does not use these values: play with **F5** to see them.
 - **Picture.** **Database → Characters → Choose a PNG...** gives a character a face of your own, in the balloons, on the map and in the status screen. The editor copies the file
   to `art/` in the project, so save the project first. **Use the face of the copy** goes back. Draw a bust on a transparent background, wider than tall ([format](../formats/campaign.md#pictures)).
-  **Database → Items → Choose a PNG...** does the same for the icon of an item: 24x24 pixels, few colors.
+- **Mouth and eyes.** Below the portrait, **Mouth** and **Eyes** take a PNG each: 6 frames for the mouth (open, half open, closed, then the same with a smile) and 3 for the eyes (open, half open, closed), one below the other.
+  When a frame is cut out of the portrait, the editor finds where it belongs; else it takes a likely place. Drag it on the picture, or type **X** and **Y** in pixels of the portrait. The picture speaks and blinks at the pace of the game:
+  **Speaks** and **Smiles** change what it does there, not the project. It reads the files again when you save them in your drawing program. A portrait of another size moves both along.
+- **Icon.** **Database → Items → Choose a PNG...** does the same for the icon of an item: 24x24 pixels, few colors.
 - **Music.** **Goal → Theme of the map** lists the pieces of your disc by title. **Use a WAV file...** takes one of your own: the editor copies it to `art/`, so save the project first
   ([format](../formats/campaign.md#music)). There is no player in the editor: hear it with **F5**.
 - A new chapter is led by a member who cannot have died before. A copied chapter forces those who joined in the original.

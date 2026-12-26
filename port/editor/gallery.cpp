@@ -161,6 +161,11 @@ bool Gallery::turn(const Subject& subject, float yaw) {
 }
 
 void Gallery::update(const Upload& upload) {
+    if (posed && upload) {
+        if (pages.empty()) pages.resize(1);
+        if (const auto made = upload(0, large, 0, *posed)) pages[0] = made;
+        posed.reset();
+    }
     if (!worker.joinable()) return;
     std::vector<Done> ready;
     {
@@ -189,7 +194,7 @@ void Gallery::update(const Upload& upload) {
         if (cell.state != Waiting) continue; // drawn twice
         if (picture.rgba.empty()) { cell.state = Missing; continue; }
         if (!upload) continue;
-        while (count/across < 2 && count%across < 2) ++count; // of the large picture
+        while (count/across < 2 && count%across < 4) ++count; // of the two large pictures
         const Shown at{Ready, count/(across*across), count%across, count/across%across};
         if (!put(at.page, at.column*size, at.row*size, picture)) { cell.state = Missing; continue; }
         cell = at;

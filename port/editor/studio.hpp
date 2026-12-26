@@ -5,6 +5,7 @@
 #include "pick.hpp"
 #include "pack.hpp"
 #include "gallery.hpp"
+#include "portrait.hpp"
 
 #include <climits>
 #include <set>
@@ -171,10 +172,27 @@ private:
     void place_properties(int index);
     bool add_place(); // the buttons, where a visit, a chest or a door can be. True after a change, which moves every record
     void portrait_field(Character&);
+    bool part_field(Character&, campaign::Frames Character::*part); // its mouth or eyes. True while there are some
+    void face_view(Character&); // the portrait as it moves, where a drag places them
+    struct Sitting {             // what face_view shows, read again when a file changes
+        string key, wrong;       // wrong: why something does not move
+        rd::Picture still;
+        rd::Moving mouth, eyes;
+        std::map<std::pair<int,int>,rd::Picture> drawn; // by frame of the mouth and the eyes
+        std::optional<rd::Pose> shown;
+        ImVec2 size{};           // in pixels, of the picture
+    } sitting;
+    rd::Acting acting;
+    rd::Pose pose{};
+    int64_t acted = 0;           // the last step
+    bool speaks = true, smiles = false;
+    campaign::Frames Character::*held_part = nullptr; // dragged, and where in it the pointer is
+    ImVec2 held_at{};
     void icon_field(Item&);
     bool picture_field(Table, const string& id, string& path, const char* name, const char* without, int scene = -1);
     string import_picture(const fs::path& picture); // for `sitter`. Why it cannot, or nothing
     std::pair<Table,string> sitter; // the character or item whose picture is being chosen
+    campaign::Frames Character::*limb = nullptr; // or, when set, the character whose mouth or eyes it is
     int backed = -1;                // or, when not negative, the line whose picture it is, in the chapter of this ID
     string Dialogue::*backing = &Dialogue::background; // and which one: background, illustration or map
     void world_fields(Dialogue&, bool mapped); // the world map of a line, and what it does there

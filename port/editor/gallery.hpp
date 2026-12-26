@@ -43,6 +43,9 @@ public:
     // a new one is drawn when the last has arrived. False until there is one of this asset.
     static constexpr int large = 2*size;
     bool turn(const Subject& subject, float yaw);
+    // One more large picture, made by the caller, at most `large` a side, to the right of that one. It shows after the next update,
+    // also without a disc.
+    void pose(rd::Picture picture) { posed = std::move(picture); }
     uint64_t texture(int page) const { return size_t(page) < pages.size() ? pages[size_t(page)] : 0; }
     // All scenery of the disc, read by the thread. True once, when it has arrived.
     bool take_pieces(std::vector<rd::Piece>& out, string& error);
@@ -55,6 +58,7 @@ private:
     int count = 0;
     std::vector<Subject> asked; // this frame
     std::optional<Subject> turned; // whose large picture is in the page
+    std::optional<rd::Picture> posed; // to upload
     bool turning = false;          // one is on its way
 
     std::thread worker;

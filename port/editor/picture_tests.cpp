@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
+#include <algorithm>
 
 using namespace fe10::editor::rd;
 
@@ -56,6 +57,53 @@ static const char* fixed =
     "73dacd2e154fd33d5bb554e544e316e9c31d8785f6f55fe2dc39ed21c396b91fc4d72ff9cfb76a351febd24db27f16ecd4f93cfb80f5ab69c7bd"
     "1e4e3c1779a387d18061c27f760160ce231bbfc42b4ffb9c2ccb10d60089d0a7d022571a1aa14fa145ae343442817c7e209f7f363442817cc106"
     "20e6864628902f0c941706aa1701f245807c5106e49c4c860f402e169047f581302a0d00a0bb2f45eaca52680000000049454e44ae426082";
+
+// What moves over a portrait: the sheet, its place, the pose and the rhythm.
+static int check_moving() {
+    auto blank = [](int width, int height) { return Picture{width, height, Bytes(size_t(width)*size_t(height)*4, 255)}; };
+    auto dot = [](Picture& p, int x, int y, int r, int g, int b) {
+        const uint8_t to[4]{uint8_t(r), uint8_t(g), uint8_t(b), 255};
+        std::copy(to, to + 4, &p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]);
+    };
+    auto still = blank(96, 80);
+    for (int y = 0; y < 80; ++y) for (int x = 0; x < 96; ++x) dot(still, x, y, x*2, y*3, (x*7 + y*13) % 251);
+    // Six frames of 20 x 8: the third is the portrait itself at 31, 47.
+    auto sheet = blank(20, 48);
+    for (int y = 0; y < 48; ++y) for (int x = 0; x < 20; ++x) dot(sheet, x, y, y < 24 && y >= 16 ? (31 + x)*2 : 9*(y/8), y < 24 && y >= 16 ? (47 + y - 16)*3 : 200, y < 24 && y >= 16 ? ((31 + x)*7 + (47 + y - 16)*13) % 251 : 40);
+    Moving mouth, eyes;
+    CHECK(cut(sheet, 6, still, {0, 0}, mouth).empty() && mouth.frames.size() == 6 && mouth.frames[0].width == 20 && mouth.frames[0].height == 8);
+    CHECK(place_of(mouth.frames, still, true).x == 31 && place_of(mouth.frames, still, true).y == 47);
+    CHECK(cut(sheet, 6, still, {76, 72}, mouth).empty() && !cut(sheet, 6, still, {77, 72}, mouth).empty() && !cut(sheet, 6, still, {0, 73}, mouth).empty() && !cut(sheet, 6, still, {-1, 0}, mouth).empty());
+    CHECK(cut(sheet, 5, still, {0, 0}, mouth).find("5 frames") == 0 && !cut(blank(4, 2), 3, still, {0, 0}, mouth).empty() && !cut(blank(97, 3), 3, still, {0, 0}, mouth).empty());
+    // Nothing alike, or all alike: a likely place, the eyes above the mouth. Too large: the corner.
+    const std::vector<Picture> white{blank(20, 8)};
+    const auto low = place_of(white, still, true), high = place_of(white, still, false), same = place_of(white, blank(96, 80), true);
+    CHECK(low.x == 38 && high.x == 38 && high.y < low.y && low.y + 8 < 80 && same.x == low.x && same.y == low.y);
+    CHECK(place_of(white, blank(10, 80), true).x == 0);
+    // Only the pixels of the frame change, and clear ones do not.
+    auto parts = blank(2, 6);
+    for (int y = 0; y < 6; ++y) for (int x = 0; x < 2; ++x) dot(parts, x, y, 10 + y/2, 0, 0);
+    parts.rgba[3] = 0;
+    CHECK(cut(parts, 3, still, {5, 6}, eyes).empty());
+    const auto open = posed(still, {}, eyes, {2, 0}), closed = posed(still, {}, eyes, {2, 2});
+    auto red = [](const Picture& p, int x, int y) { return int(p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]); };
+    CHECK(red(open, 5, 6) == 10 && red(open, 6, 6) == 10 && red(open, 7, 6) == 14 && red(closed, 5, 6) == 12);
+    CHECK(posed(still, {}, {}, {5, 2}).rgba == still.rgba);
+    // Ten seconds: every mouth while it speaks, only the closed one when it does not, and the eyes close now and then.
+    Acting acting;
+    int mouths[6] = {}, lids[3] = {}, blinks = 0, before = 0;
+    for (int i = 0; i < 6000; ++i) {
+        const auto pose = acting.step(true, false);
+        ++mouths[pose.mouth], ++lids[pose.eyes];
+        CHECK(std::abs(pose.eyes - before) <= 1); // never without the half open one
+        blinks += pose.eyes == 2 && before == 1;
+        before = pose.eyes;
+    }
+    CHECK(mouths[0] > 400 && mouths[1] > 800 && mouths[2] > 1500 && !mouths[3] && !mouths[4] && !mouths[5]);
+    CHECK(lids[0] > 5000 && blinks > 8 && blinks < 60);
+    for (int i = 0; i < 100; ++i) CHECK(acting.step(false, false).mouth == 2 && acting.step(false, true).mouth == 5);
+    return 0;
+}
 
 static Bytes wanted() {
     Bytes out;
@@ -117,6 +165,7 @@ static bool refused(const Bytes& file) {
 template <class T> static const uint8_t* at(const T& p, int x, int y) { return &p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]; }
 
 int main() {
+    if (check_moving()) return 1;
     for (auto* text : {dynamic, fixed}) {
         const auto file = hex(text);
         CHECK(reads(file, wanted()));

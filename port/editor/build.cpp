@@ -1075,19 +1075,12 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         if (c.portrait.empty()) continue;
         Picture still;
         if (auto why = picture("Portrait of " + c.name, c.portrait, still); !why.empty()) return why;
-        auto moves = [&](const char* what, const campaign::Frames& part, size_t count, Moving& to) -> string {
+        auto moves = [&](const char* what, const campaign::Frames& part, int count, Moving& to) -> string {
             if (part.picture.empty()) return {};
             Picture sheet;
             if (auto why = picture(what + string(" of ") + c.name, part.picture, sheet); !why.empty()) return why;
-            const int height = sheet.height/int(count);
-            if (sheet.height % int(count)) return what + string(" of ") + c.name + ", art/" + part.picture + ": " + std::to_string(count) + " frames of one height, one below the other, are needed.";
-            if (!height || part.at.x + sheet.width > still.width || part.at.y + height > still.height)
-                return what + string(" of ") + c.name + ", art/" + part.picture + ": its frames do not fit in the portrait.";
-            to.at = {part.at.x, part.at.y};
-            for (size_t n = 0; n < count; ++n) {
-                const auto from = sheet.rgba.begin() + std::ptrdiff_t(n*size_t(height)*size_t(sheet.width)*4);
-                to.frames.push_back({sheet.width, height, Bytes(from, from + std::ptrdiff_t(size_t(height)*size_t(sheet.width)*4))});
-            }
+            if (auto why = cut(sheet, count, still, {part.at.x, part.at.y}, to); !why.empty())
+                return what + string(" of ") + c.name + ", art/" + part.picture + ": " + why + ".";
             return {};
         };
         Moving mouth, eyes;
