@@ -1,4 +1,6 @@
 #include "ui.hpp"
+#include "prose.hpp"
+#include <imgui_internal.h> // ClearActiveID
 #include "radiant.hpp"
 
 namespace fe10::editor {
@@ -29,7 +31,7 @@ Behind behind(const Chapter& c, int line) {
 string silent(const Dialogue& e) {
     return !e.side.empty() ? "Comes in" : !e.map.empty() ? "World map "+e.map : e.background == campaign::dark ? "Black screen" :
            !e.background.empty() ? "Background "+e.background : !e.illustration.empty() ? "Illustration "+e.illustration :
-           e.route ? "Route" : e.view ? "View" : "Marks";
+           e.route ? "Route" : e.view ? "View" : e.marks ? "Marks" : "...";
 }
 std::vector<Record> tints(int count) {
     std::vector<Record> out;
@@ -90,7 +92,7 @@ void Studio::edit(const char* title, string& field, float multiline) {
     else prop(title);
     SetNextItemWidth(-1);
     auto value = field;
-    if (multiline ? InputTextMultiline("##edit",&value,{-1,multiline}) : InputText("##edit",&value)) {
+    if (multiline ? prose("##edit",value,multiline).changed : InputText("##edit",&value)) {
         doc.before_change(GetItemID());
         field = std::move(value);
     }
@@ -820,31 +822,127 @@ void Studio::chapter_properties() {
 
 namespace fe10::editor {
 void Studio::event_list() {
-    auto& events = doc.current().events;
     auto p = GetCursorScreenPos();
     label(p+ImVec2(0,4),"Dialogue of "+doc.current().name,white,brand,space()-110);
     SetCursorPosX(GetCursorPosX()+space()-96);
     if (button("add line","Add line",Icon::Plus,96)) {
-        doc.before_change();
-        events.push_back({"start",doc.project.characters.front().id,"New dialogue"});
-        line = int(events.size())-1;
+        settle(true);
+        line = std::clamp(line,0,std::max(0,int(doc.current().events.size())-1));
+        add_line(0);
+        doc.current().events[size_t(line)].text = "New dialogue"; // the first letter replaces it
+        added = 0;
+        writing = 2;
     }
+    auto& events = doc.current().events;
     gap(4);
     if (events.empty()) wrap("Add a line to the opening, victory or defeat sequence.");
     for (int i=0; i<int(events.size()); ++i) {
         auto& e = events[i];
         PushID(i);
         auto top = GetCursorScreenPos();
-        if (row("event",48,i == line)) line = i;
+        const float width = space()-58;
+        const auto said = !e.walks.empty() ? walk_text(doc.project,doc.current(),e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : silent(e);
+        const float tall = GetFont()->CalcTextSizeA(GetFontSize(),FLT_MAX,std::max(20.f,width),said.c_str()).y;
+        if (row("event",35+tall,i == line)) line = i;
         note("event/"+to_string(i));
         if (reveal && i == line) { SetScrollHereY(); reveal = false; }
         label(top+ImVec2(12,8),nth(i),i == line ? white : faint,small);
         label(top+ImVec2(44,7),!e.walks.empty() ? "Walk" : e.speaker.empty() ? "Nobody" : name_of(doc.project.characters,e.speaker),text,bold,space()-153);
         label(top+ImVec2(space()-70,7),moment_of(doc.current(),e.trigger) >= 0 ? moment_name(doc.current().moments[size_t(moment_of(doc.current(),e.trigger))]) : e.trigger == "intro" ? "Opening" : e.trigger == "outro" ? "Closing" : name_of(triggers,e.trigger),
               i == line ? white : e.trigger == "victory" ? mint : e.trigger == "defeat" ? red : blue,bold,64);
-        label(top+ImVec2(44,26),!e.walks.empty() ? walk_text(doc.project,doc.current(),e) : e.leave ? "Leaves" : !e.text.empty() ? e.text : silent(e),i == line ? white : muted,nullptr,space()-58);
+        GetWindowDrawList()->AddText(GetFont(),GetFontSize(),{std::round(top.x+44),std::round(top.y+26)},i == line ? white : muted,said.c_str(),nullptr,std::max(20.f,width));
         PopID();
     }
+}
+
+void Studio::add_line(ImGuiID group) {
+    auto& events = doc.current().events;
+    auto next = events.empty() ? Dialogue{"start",doc.project.characters.front().id,{}} : reply(doc.project,doc.current(),line);
+    doc.end_group();
+    doc.before_change(group);
+    line = events.empty() ? 0 : line+1;
+    events.insert(events.begin()+line,std::move(next));
+    added = doc.edition();
+    added_line = line;
+    reveal = true;
+    writing = 1;
+}
+
+bool Studio::unwritten() const {
+    const auto& events = doc.current().events;
+    return added && added == doc.edition() && size_t(added_line) < events.size() && events[size_t(added_line)].text.empty();
+}
+
+void Studio::settle(bool here) {
+    if (!added) return;
+    const auto& c = doc.current();
+    if (added != doc.edition()) { // changed since: it stays
+        added = 0;
+        return;
+    }
+    const bool on_it = page == Page::Dialogue && line == added_line;
+    if (on_it && !here) return;
+    added = 0;
+    if (size_t(added_line) >= c.events.size() || !c.events[size_t(added_line)].text.empty()) return;
+    if (line >= added_line) line = std::max(0,line-1);
+    const int chapter = doc.chapter;
+    doc.undo();
+    doc.chapter = std::min(chapter,int(doc.project.chapters.size())-1);
+}
+
+// Enter writes line after line: each has the moment of the one before, and the last two speakers take turns.
+bool Studio::line_text(Dialogue& event) {
+    PushID("Text");
+    caption("Text",text);
+    auto value = event.text;
+    const auto take = writing == 2 ? Caret::All : writing ? Caret::End : Caret::Keep;
+    writing = 0;
+    const auto typed = prose("##edit",value,90,true,take);
+    const auto group = GetItemID();
+    note("field/Text");
+    PopID();
+    if (typed.changed) {
+        doc.before_change(group);
+        event.text = std::move(value);
+    }
+    if (IsItemDeactivated() && take == Caret::Keep) doc.end_group();
+    auto& c = doc.current();
+    const bool blank = unwritten() && line == added_line;
+    if (typed.turn) {
+        const auto all = voices(c,line);
+        const auto at = std::find(all.begin(),all.end(),event.speaker)-all.begin(), count = std::ptrdiff_t(all.size());
+        if (count > 1 || (count && at == count)) {
+            doc.before_change(group);
+            recast(c,line,all[size_t(at == count ? (typed.turn > 0 ? 0 : count-1) : (at+typed.turn+count)%count)]);
+        }
+    }
+    if (typed.undo) {
+        ClearActiveID();
+        doc.end_group();
+        added = 0;
+        history(false);
+        return true;
+    }
+    if (typed.next && !blank) {
+        add_line(group);
+        return true;
+    }
+    if (typed.next || typed.back) { // an empty line ends the conversation, or goes away
+        const int was = line;
+        ClearActiveID();
+        if (blank) settle(true);
+        else {
+            doc.end_group();
+            doc.before_change();
+            c.events.erase(c.events.begin()+line);
+            drop_silent_moments(c);
+            line = std::max(0,was-1);
+        }
+        if (typed.back && was > 0) writing = 1;
+        return true;
+    }
+    wrap("Enter: next line, by the other speaker.  Tab: somebody else.  Shift + Enter: line break.",faint);
+    return false;
 }
 
 void Studio::moment_fields(int index) {
@@ -1097,7 +1195,7 @@ void Studio::event_properties() {
                 reference("Eyes",event.eyes,{{"","Open"},{"half","Half open"},{"closed","Closed"}});
             }
         }
-        if (!event.leave) edit("Text",event.text,145);
+        if (!event.leave && line_text(event)) return;
         if (doc.army()) {
             if (campaign::scene_only(event.trigger) || !event.map.empty() || event.on_map()) world_fields(event,back == Behind::Map);
             prop("Background");
@@ -1605,6 +1703,7 @@ void Studio::popup() {
             wrap("Drag a unit to move it. Right-click a tile to sample it. Scroll to zoom and drag with the middle button to pan.");
             wrap("WASD moves the map cursor. F applies the current tool. In Select, target an empty tile to move the selected unit.");
             wrap("Ctrl or Cmd with N, O or S creates, opens or saves. Shift + S with that modifier saves a copy. Z undoes, Shift + Z redoes.");
+            wrap("In the text of a dialogue, Enter writes the next line, by the other speaker, and Tab gives it to somebody else. Shift + Enter breaks the line. Enter in an empty line ends.");
             wrap("F5 starts or stops Radiant Dawn. Arrows move the cursor, Enter confirms, X goes back and R restarts the chapter. In Scene and Layout the same tools edit the map. In Scene, G shows the grid under the picture. Drag the tab of a panel to move it; Reset layout, in the Window menu, puts all of them back.");
         } else {
             heading("Could not complete the action");

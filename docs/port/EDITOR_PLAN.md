@@ -439,6 +439,18 @@ Four gaps met while building Chapter 3 of The Blazing Blade in the editor. [How 
   a Bishop who gets nothing, the list of bosses with four Bandits, a duplicated terrain. **Keep mine** and **Save a copy** were not clicked there.
 - **Not run:** Windows, Linux and Rev 1. Nothing that the builder writes has changed, so the checks in the game were not run again.
 
+### Writing dialogue in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+A chapter of The Blazing Blade has 38 to 85 lines, and each took a click on **Add line**, a trigger, a speaker and a side, in a field that did not wrap. [How it works](EDITOR.md).
+
+- **The field.** The ImGui of Aurora (1.91.9b) cannot wrap a text that is edited, so `port/editor/prose.cpp` is a field of our own: wrap, selection, words, clipboard, undo and accents. The wrap is only drawn; a line break in the project is one
+  that the author typed. The text of a visit uses it too.
+- **The next line.** `reply` takes the moment and the flag of the line before, and of the last two speakers the other one. In the four chapters that exist this gives the right speaker for 82 of 183 lines, against 43 for the
+  speaker of the line before; most of the others are somebody who has not spoken yet or a third person. **Tab** (`voices`, `recast`) does those.
+- **Checked:** `fe10_editor_core` (who answers, from which place, in a scene, on the map and in front of an illustration) and `fe10_editor_ui` (the keys, a drag, empty lines, undo).
+- **In the real application**, on a copy of a campaign: a long text with accents, four lines with **Enter** and **Tab**, an empty line that goes away, a double click and a drag.
+- **Not run:** Windows, Linux, Rev 1, an input method with a window of its own (Japanese, for instance). The builder has not changed.
+
 ### Units that a visit recruits, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
 What Chapter 3 of The Blazing Blade needed: a [visit](../formats/campaign.md#recruits) has a `unit` that joins with it, and [`moments`](../formats/campaign.md#moments) have the kind `arrival`. Both are optional.

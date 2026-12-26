@@ -930,6 +930,82 @@ static int run() {
     CHECK(said().events[last].speaker.empty() && tale.problem.empty()); // a picture alone
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole);
+    // Line after line from the keyboard: the text wraps on the screen only, Enter goes on with the other speaker.
+    {
+        auto lines = [&]() -> const auto& { return said().events; };
+        auto with = [&](ImGuiKey mod, ImGuiKey code) { io.AddKeyEvent(mod,true); type(code); io.AddKeyEvent(mod,false); turn(); };
+        const auto command = io.ConfigMacOSXBehaviors ? ImGuiMod_Super : ImGuiMod_Ctrl; // ImGui swaps the two on macOS
+        auto writes = [&](const string& words) { for (char c : words) { io.AddInputCharacter(unsigned(c)); } turn(); };
+        const auto old = lines().size();
+        hit("add line");
+        const auto at = lines().size() == old+1 ? size_t(lines().size()-1) : 0;
+        CHECK(at && lines()[at].text == "New dialogue");
+        const auto trigger = lines()[at].trigger, one = lines()[at].speaker;
+        const auto small = Hands::spot("field/Text");
+        const string speech = "The ford is low tonight, and whoever holds the far bank holds the road to the mountains. We cross before the moon is up, or we do not cross at all.";
+        writes(speech); // over the whole text, without a click
+        turn();
+        const auto grown = Hands::spot("field/Text");
+        CHECK(lines()[at].text == speech && grown.high.y-grown.low.y > small.high.y-small.low.y-1 && grown.high.x == small.high.x);
+        // Up, End and Home follow the rows that are seen.
+        type(ImGuiKey_UpArrow); type(ImGuiKey_End); writes("#");
+        CHECK(lines()[at].text.size() == speech.size()+1 && lines()[at].text.back() != '#');
+        const auto cut = lines()[at].text.find('#');
+        CHECK(lines()[at].text[cut+1] == ' ');
+        type(ImGuiKey_Backspace); type(ImGuiKey_DownArrow); type(ImGuiKey_Home); writes("#");
+        CHECK(lines()[at].text.find('#') == cut+1);
+        type(ImGuiKey_Backspace);
+        CHECK(lines()[at].text == speech);
+        with(ImGuiMod_Shift,ImGuiKey_Home); type(ImGuiKey_LeftArrow);
+        with(command,ImGuiKey_End); with(ImGuiMod_Shift,ImGuiKey_Enter); writes("Now.");
+        CHECK(lines()[at].text == speech+"\nNow.");
+        with(command,ImGuiKey_Z); with(command,ImGuiKey_Z);
+        CHECK(lines()[at].text == speech && lines().size() == old+1);
+        with(command,ImGuiKey_Y);
+        CHECK(lines()[at].text == speech+"\n");
+        with(command,ImGuiKey_Z);
+        // A drag selects, also when the button goes up in the same frame as the last move.
+        {
+            const auto field = Hands::spot("field/Text");
+            const float x = field.low.x+8, y = field.low.y+10;
+            io.AddMousePosEvent(x,y); turn();
+            io.AddMouseButtonEvent(0,true); turn();
+            io.AddMousePosEvent(field.high.x-4,y); io.AddMouseButtonEvent(0,false); turn(); turn();
+            writes("#");
+            CHECK(lines()[at].text.size() > 1 && lines()[at].text.size() < speech.size() && lines()[at].text.find('#') <= 1);
+            with(command,ImGuiKey_Z);
+            CHECK(lines()[at].text == speech);
+            with(command,ImGuiKey_End);
+        }
+        // Tab: somebody else says it. Then the two of them take turns.
+        type(ImGuiKey_Enter);
+        CHECK(lines().size() == old+2 && lines()[at+1].text.empty() && lines()[at+1].trigger == trigger);
+        while (lines()[at+1].speaker == one) type(ImGuiKey_Tab);
+        const auto two = lines()[at+1].speaker;
+        writes("Then we cross.");
+        type(ImGuiKey_Enter); writes("Good.");
+        type(ImGuiKey_Enter); writes("Quietly.");
+        CHECK(lines().size() == old+4 && lines()[at+2].speaker == one && lines()[at+3].speaker == two && lines()[at+3].text == "Quietly." && tale.problem.empty());
+        // An empty line does not stay: Enter ends, Backspace goes back to the line before, and so does leaving it.
+        type(ImGuiKey_Enter); type(ImGuiKey_Enter);
+        CHECK(lines().size() == old+4);
+        CHECK(tale.problem.empty());
+        turn();
+        CHECK(!io.WantTextInput);
+        hit("field/Text"); with(command,ImGuiKey_End); type(ImGuiKey_Enter); type(ImGuiKey_Backspace); writes("!");
+        CHECK(lines().size() == old+4 && lines()[at+3].text == "Quietly.!");
+        type(ImGuiKey_Enter);
+        CHECK(lines().size() == old+5);
+        hit("event/"+std::to_string(at)); turn();
+        CHECK(lines().size() == old+4 && tale.problem.empty());
+        // In the middle, and one undo takes one line.
+        hit("field/Text"); type(ImGuiKey_Enter); writes("Wait.");
+        CHECK(lines().size() == old+5 && lines()[at+1].text == "Wait." && lines()[at+2].text == "Then we cross.");
+        type(ImGuiKey_Escape); hit("undo");
+        CHECK(lines().size() == old+4 && lines()[at+1].text == "Then we cross.");
+        while (tale.can_undo()) hit("undo");
+        CHECK(encode(q) == whole);
+    }
     // The world map: the disc's, a camera, a light and a route, and all of it goes away again.
     hit("add line");
     {
@@ -1220,11 +1296,9 @@ static int run() {
         CHECK(lines[0].background == fe10::campaign::dark && tale.problem.empty());
         hit("no background");
         CHECK(choose(gallery_home / "one.png","illustration") && lines[0].illustration == q.chapters[0].id+"-picture.png" && lines[0].background.empty() && tale.problem.empty());
-        hit("add line");
-        CHECK(Hands::sees("Portrait"));
-        pick("Trigger","intro");
+        hit("add line"); // it goes on with the scene
         CHECK(lines.size() == 2 && lines[1].trigger == "intro" && tale.problem.empty() && !Hands::sees("Portrait")); // nobody stands there
-        for (int i = 0; i < 11; ++i) hit("undo");
+        for (int i = 0; i < 10; ++i) hit("undo");
         CHECK(q.chapters[0].events.empty() && tale.problem.empty());
         hit("tree/database/Characters");
     }

@@ -597,6 +597,48 @@ static int check_army(const fs::path& copy) {
     drop_silent_moments(crossing);
     CHECK(crossing.moments.empty());
 
+    // The next line of a conversation, and who says it from where.
+    p = doc.project;
+    {
+        auto& c = p.chapters[0];
+        auto say = [&](const string& who, const string& side = {}) { c.events.push_back({"start", who, "Words."}); c.events.back().side = side; return int(c.events.size()) - 1; };
+        c.events.clear();
+        int at = say("nell");
+        CHECK(reply(p, c, at).speaker == "nell" && reply(p, c, at).trigger == "start" && reply(p, c, at).text.empty()); // nobody else yet
+        at = say("ivo");
+        CHECK(reply(p, c, at).speaker == "nell" && reply(p, c, 0).speaker == "nell");
+        c.events[size_t(at)].flag = "seen";
+        CHECK(reply(p, c, at).flag == "seen");
+        c.events.push_back({"victory", "watch", "Words."});
+        CHECK(reply(p, c, 2).speaker == "watch" && reply(p, c, 2).trigger == "victory"); // each moment by itself
+        CHECK(voices(c, 2).front() == "watch" && voices(c, 0).front() == "nell" && voices(c, 0).size() >= 3);
+        // On the map with portraits: from their side, a newcomer from across.
+        c.events.clear();
+        say("nell", "left"), at = say("ivo", "right");
+        CHECK(reply(p, c, at).side == "left");
+        recast(c, at, "watch");
+        CHECK(c.events[size_t(at)].side == "right" && reply(p, c, at).speaker == "nell");
+        // In a scene whoever has a place keeps it, a newcomer takes a free one, and who has left does not answer.
+        c.events.clear();
+        say("nell", "left"), c.events[0].background = "s/f94";
+        at = say("ivo", "right");
+        CHECK(reply(p, c, at).speaker == "nell" && reply(p, c, at).side.empty());
+        at = say("watch");
+        recast(c, at, "watch");
+        CHECK(c.events[size_t(at)].side == "center" && validate(p, copy).empty());
+        c.events[size_t(at)].mood = "smile";
+        recast(c, at, "ivo");
+        CHECK(c.events[size_t(at)].side.empty() && c.events[size_t(at)].mood == "smile" && validate(p, copy).empty());
+        c.events.push_back({"start", "nell", ""}), c.events.back().leave = true;
+        CHECK(reply(p, c, int(c.events.size()) - 1).speaker == "ivo");
+        c.events.push_back({"start", "", "The wind."});
+        CHECK(reply(p, c, int(c.events.size()) - 1).speaker.empty()); // a text without a name goes on
+        c.events.push_back({"start", "nell", "Words."}), c.events.back().illustration = "s/f94";
+        at = say("ivo");
+        recast(c, at, "ivo");
+        CHECK(c.events[size_t(at)].side.empty() && validate(p, copy).empty()); // nobody stands in front of it
+    }
+
     // Units that walk in a line: the first who can, to the tile asked for or the nearest free one.
     p = doc.project;
     {

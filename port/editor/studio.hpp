@@ -66,6 +66,9 @@ private:
     bool vacant = false;           // format 2: the Place tool puts down free places
     struct Proposal { Project project; Tile tile; };
     std::optional<Proposal> proposed; // a unit or a goal put on a tile, committed after the map is drawn
+    uint64_t added = 0;            // the edition of the document with a line that nobody has written yet, or 0
+    int added_line = 0;
+    int writing = 0;               // the text of the line takes the caret: 1 at its end, 2 with all of it selected
     int record = 0, line = 0, flag_row = 0, width = 0, height = 0, level = 5;
     string brush, actor, side = "enemy";
     Prop piece{"house",{}}; // to place
@@ -205,6 +208,10 @@ private:
     bool commit(Project next); // one undo step, refused if it would stop a scene that works
     void scenery_properties();
     void event_list();
+    bool line_text(Dialogue&);    // true after a change that moves every line
+    void add_line(ImGuiID group); // after the selected one, ready to write. In one step with what `group` types there
+    bool unwritten() const;       // there is such a line, still empty
+    void settle(bool here);       // an added line without a text goes away, once somebody leaves it or, with `here`, now
     void event_properties();
     void walk_fields();
     void moment_fields(int index); // when the lines of a moment play

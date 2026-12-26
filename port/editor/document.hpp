@@ -69,6 +69,14 @@ string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle, Last wo
 string set_moment(Chapter&, int moment, const string& kind, Tile tile);
 // Whether a talk or a battle can name this unit: nobody else in the chapter has its character.
 bool singular(const Chapter&, const Unit&);
+// The line after `line` in a conversation, without a text yet: at the same moment and under the same condition. Of the
+// last two people who spoke, the other one says it.
+Dialogue reply(const Project&, const Chapter&, int line);
+// Gives a line to somebody else, who speaks from where they stood last. In a scene a newcomer takes a free place; on the
+// map the side across from the line before, if that has a portrait.
+void recast(Chapter&, int line, const string& speaker);
+// Who can say a line, for a key that goes through them: those of the same moment, of the chapter, then its units.
+std::vector<string> voices(const Chapter&, int line);
 // One more unit walks in a line of the dialogue: the first that can, to `tile` or else to the free tile nearest to it.
 // Returns what is missing, or nothing.
 string add_walk(Chapter&, int line, Tile tile);
@@ -152,6 +160,7 @@ public:
     const Chapter& current() const { return project.chapters.at(chapter); }
     bool army() const { return project.format == 2; } // the campaign keeps its army, flags and own records
     bool dirty() const { return version != saved; }
+    uint64_t edition() const { return version; } // another one after each step
     bool can_undo() const { return !past.empty(); }
     bool can_redo() const { return !future.empty(); }
     void create();

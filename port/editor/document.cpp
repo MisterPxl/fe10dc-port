@@ -152,6 +152,86 @@ string walk_text(const Project& p, const Chapter& c, const Dialogue& line) {
     return out;
 }
 
+namespace {
+struct Setting {
+    bool scene = false, whole = false;    // in front of a picture; one that nobody stands in front of
+    std::map<string, string> places{};    // by character. Of a scene as campaign::staged keeps them, or the last sides on the map
+};
+Setting setting(const Chapter& c, int line) { // before what this line does itself, but with the picture it brings
+    Setting out;
+    const auto& trigger = c.events[size_t(line)].trigger;
+    for (int i = 0; i <= line; ++i) {
+        const auto& e = c.events[size_t(i)];
+        if (e.trigger != trigger) continue;
+        if (e.opens()) out = {true, !e.illustration.empty(), {}};
+        if (i == line) break;
+        if (e.leave) out.places.erase(e.speaker);
+        else if (!e.side.empty()) {
+            if (out.scene) for (auto it = out.places.begin(); it != out.places.end();) it = it->second == e.side ? out.places.erase(it) : std::next(it);
+            out.places[e.speaker] = e.side;
+        }
+    }
+    return out;
+}
+} // namespace
+
+void recast(Chapter& c, int line, const string& speaker) {
+    auto& e = c.events[size_t(line)];
+    const auto at = setting(c, line);
+    const auto place = at.places.find(speaker);
+    e.speaker = speaker;
+    e.side.clear();
+    if (speaker.empty() || at.whole) {
+    } else if (at.scene) {
+        if (place == at.places.end() && at.places.size() < most_on_stage)
+            for (const char* side : {"left", "right", "center", "far-left", "far-right", "mid-left", "mid-right"})
+                if (std::none_of(at.places.begin(), at.places.end(), [&](auto& other) { return other.second == side; })) { e.side = side; break; }
+    } else if (place != at.places.end()) e.side = place->second;
+    else if (line > 0 && c.events[size_t(line - 1)].trigger == e.trigger && !c.events[size_t(line - 1)].side.empty())
+        e.side = c.events[size_t(line - 1)].side == "left" ? "right" : "left";
+    if (at.whole || (e.side.empty() && place == at.places.end())) e.mood.clear(), e.eyes.clear();
+}
+
+Dialogue reply(const Project& p, const Chapter& c, int line) {
+    const auto& before = c.events[size_t(line)];
+    auto next = c;
+    Dialogue made;
+    made.trigger = before.trigger;
+    made.flag = before.flag;
+    next.events.insert(next.events.begin() + line + 1, made);
+    const auto at = setting(next, line + 1);
+    // Whoever left the scene does not answer.
+    auto gone = [&](const string& who) {
+        for (int i = line; at.scene && i >= 0; --i) {
+            const auto& e = c.events[size_t(i)];
+            if (e.trigger == made.trigger && e.speaker == who) return e.leave;
+        }
+        return false;
+    };
+    std::vector<string> spoke; // the last two, the last one first
+    for (int i = line; i >= 0 && spoke.size() < 2; --i) {
+        const auto& e = c.events[size_t(i)];
+        if (e.trigger != made.trigger || e.text.empty() || gone(e.speaker)) continue;
+        if (std::find(spoke.begin(), spoke.end(), e.speaker) == spoke.end()) spoke.push_back(e.speaker);
+        else if (e.speaker.empty()) break;
+        if (spoke.front().empty()) break; // a text without a name goes on
+    }
+    recast(next, line + 1, spoke.empty() ? p.characters.front().id : spoke.back());
+    if (!at.scene && next.events[size_t(line + 1)].speaker.empty()) recast(next, line + 1, p.characters.front().id);
+    return next.events[size_t(line + 1)];
+}
+
+std::vector<string> voices(const Chapter& c, int line) {
+    std::vector<string> out;
+    auto add = [&](const string& who) {
+        if (!who.empty() && std::find(out.begin(), out.end(), who) == out.end()) out.push_back(who);
+    };
+    for (auto& e : c.events) if (e.trigger == c.events[size_t(line)].trigger) add(e.speaker);
+    for (auto& e : c.events) add(e.speaker);
+    for (auto& u : c.units) add(u.character);
+    return out;
+}
+
 string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
     Moment next;
     next.id = c.moments[size_t(index)].id;

@@ -453,10 +453,11 @@ void Studio::footer(float w) {
     float y = GetIO().DisplaySize.y-foot;
     auto* d = GetWindowDrawList();
     d->AddRectFilled({0,y},{w,y+foot},frame);
-    const string why = unshown();
-    const bool ok = doc.problem.empty() && why.empty();
-    Color tint = !doc.problem.empty() ? red : ok && doc.limits.empty() ? mint : gold;
-    string status = !doc.problem.empty() ? doc.problem : !why.empty() ? "RD cannot show this chapter. "+why
+    const bool blank = unwritten(); // no mistake yet: somebody is about to write it
+    const string why = blank ? string() : unshown();
+    const bool ok = blank || (doc.problem.empty() && why.empty());
+    Color tint = blank ? muted : !doc.problem.empty() ? red : ok && doc.limits.empty() ? mint : gold;
+    string status = blank ? "New line" : !doc.problem.empty() ? doc.problem : !why.empty() ? "RD cannot show this chapter. "+why
                   : !doc.limits.empty() ? "Check FE10 limits" : "Source valid";
     float left = ok ? 150.f : w-330;
     SetCursorScreenPos({6,y+1});
@@ -497,6 +498,7 @@ void Studio::draw() {
     PopStyleVar(2);
     held = taps = 0;
     pointed.clear();
+    settle(false);
     shortcuts();
     look_outside();
     BeginDisabled(requested != Picker::None);

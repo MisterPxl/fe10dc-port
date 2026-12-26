@@ -131,6 +131,7 @@ void Studio::tell(string what) {
 
 void Studio::request(Action action) {
     if (requested != Picker::None || dialog != Dialog::None) return;
+    settle(true);
     pending = action;
     if (doc.dirty()) dialog = Dialog::Discard;
     else apply();
@@ -193,6 +194,7 @@ string Studio::reload() {
 }
 
 void Studio::save(bool copy) {
+    settle(true);
     doc.refresh();
     if (!copy && !doc.root().empty() && !doc.example && !doc.outside().empty()) {
         error.clear();
@@ -208,6 +210,7 @@ void Studio::save(bool copy) {
 
 // What is on the screen, saved or not. Checked against the disc before anyone chooses a name.
 void Studio::package() {
+    settle(true);
     doc.end_group();
     doc.refresh();
     if (doc.project.format != 2)
@@ -388,6 +391,7 @@ void Studio::history(bool redo) {
 }
 
 void Studio::toggle_test() {
+    settle(true);
     doc.end_group();
     preview.stop();
     test = !test;
