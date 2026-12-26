@@ -310,6 +310,12 @@ layer 0's texture index and `index + 1`. In bmap0101 UV0 and UV1 are identical, 
 no-op there; the mask (texpack image 1) looks like baked prop shadows. The rendered cobblestone
 from UV0 is plausible; the exact projection of the mask was not checked [G].
 
+**Shadows on other grounds** (fn_80141DCC or fn_80142D90 by map kind, map flag 4) [D, V by render]: added to every material of a descriptor with flags
+0x110 that has no type-1 callback, so not to `map_base`. It multiplies the result by the texture of the material's **last layer**, projected
+from above over `shadow_size` tiles. The disc's `map_wall` has the baked shadows there: `(t, 0), (t+1, 0), (overlay, 1)`, where the mode-0
+layer ends the usual chain. A ground material with a single layer is multiplied by its own texture and comes out far too dark: grass of
+mean (91, 102, 38) was drawn as (29, 38, 5). A white last layer avoids it.
+
 ## 8. Porting: fragment shaders
 
 Vertex stage (all programs): GX per-vertex lighting

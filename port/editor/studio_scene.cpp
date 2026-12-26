@@ -285,7 +285,7 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, bool elsewhere) {
         const int painted = tool == Tool::Paint ? find_id(doc.project.terrain,brush) : -1;
         if (painted >= 0)
             for (const auto& g : rd::grounds)
-                if (*g.key && doc.project.terrain[painted].radiant == g.key) fill = IM_COL32(g.high[0],g.high[1],g.high[2],110);
+                if (*g.key && doc.project.terrain[painted].radiant == g.key) fill = IM_COL32(g.color[0],g.color[1],g.color[2],110);
         mark(hover_tile,gold,fill,2);
         if (!carried.empty()) unit_ghost(hover_tile,occupant(c,hover_tile) < 0 ? side : c.units[occupant(c,hover_tile)].side);
         else if (dragged >= 0 && dragged < int(c.units.size())) unit_ghost(hover_tile,c.units[dragged].side);

@@ -277,7 +277,8 @@ A terrain with a `radiant` preset can change its bonuses and its costs. All fiel
 
 - The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
   Without any of these fields it still shows the name of the preset.
-- The look on a flat map stays that of the preset. There is no field for it.
+- The look on a flat map stays that of the preset. There is no field for it. It is a ground texture of the game's own maps, read from the
+  player's disc when the map is built: grass, cobbles, water, sand, leaves, swamp, rock.
 - **Fights.** With battle scenes on, a fight takes place where the attacked unit stands, as in the game: an archer in the open who shoots at somebody
   in a wood fights in the wood. The scenes are those of the disc. Without `fight` a flat map takes the scene of the preset: `plain` plain, `paved` town,
   `shallows` and `deep` river, `sand` desert, `bushes` forest, `marsh` marsh, `cliff` mountain. A bridge has its own scene, and stairs that of `plain`.

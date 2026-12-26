@@ -425,6 +425,22 @@ Step 5, item 5 of [PHASE4_NEXT.md](PHASE4_NEXT.md), second part: `icon` on an it
 - **Not tested:** a 4:3 picture, the battle forecast, a shop, Windows, Rev 1, the file dialog and the preview by hand, a drawn icon (only made-up test pictures).
 - **Known:** an HD texture pack knows the sheet by its content, so it no longer replaces the sheet of a campaign with own icons (from [MODS.md](MODS.md), not tried).
 
+### Ground textures of the disc, macOS ARM64, RFEE01 Rev 0, 2026-12-26
+
+A flat map shows the grounds of the game's own maps in place of the computed pictures of step 1c. Nothing changes in the format.
+
+- **Where they are.** The ground of a battle map is one sheet of 512 x 1024 pixels in `texpack.tpl` (CMPR, three mip levels), made of squares of 256 or 128 pixels that repeat
+  without a seam. Water is a texture of 256 x 256 of its own. Nine squares of five maps (`bmap0104`, `0202`, `0203`, `0303`, `0404`) make the eight presets and the margin: `grounds` in `radiant.hpp`.
+- **How.** `ground.cpp` copies the blocks of a square from each level, without decoding them. A square covers 4 x 4 tiles, as on the disc's maps. The map is built when the game or the editor
+  loads the campaign, so a package still has no data of the disc.
+- **Found on the way:** the ground of every flat map was multiplied by its own texture, also the computed ones ([materials.md](../formats/materials.md) 7.1). A white last layer ends that.
+- **Light:** that of `bmap0202`, a clear day, in place of that of the first map of the game. Units and scenery on a flat map are brighter too. The fog stays the black one
+  of the first map: that of `bmap0202` is pink, and shows when the camera of the Studio goes far away.
+- **Without a disc:** `fe10_editor_core` builds sheets whose blocks say where they are, and follows each one to its place. A missing map or another layout is refused and leaves the archive alone.
+- **Seen in the game:** four chapters imported from The Blazing Blade, and a map with strips of the terrains. Building a map of 30 x 30 tiles takes about 35 ms.
+- **Limits:** water does not move, and the edge between two terrains is a straight line. A project cannot choose another square for a terrain.
+- **Not run:** Windows, Linux and Rev 1.
+
 ### Less friction in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26
 
 Four gaps met while building Chapter 3 of The Blazing Blade in the editor. [How they work](EDITOR.md).
@@ -1430,7 +1446,7 @@ Four chapters were ended with a test shortcut, not played. Not run: Rev 0, macOS
 
 ### Flat ground (step 1c), Windows x64, RFEE01 Rev 1, 2026-12-19
 
-`port/editor/ground.cpp` writes the ground of a flat map from nothing: a `.g` with one node, a `.gs` with one lit, one-layer
+Since 2026-12-26 the textures come from the disc (above). `port/editor/ground.cpp` writes the ground of a flat map from nothing: a `.g` with one node, a `.gs` with one lit, one-layer
 material and one opaque mesh per terrain in use, and a TPL of seven 128 × 128 RGB565 textures with mipmaps. The pictures are
 computed with integers; nothing is copied from the disc. The pack holds these three files and `map.bin`. The ground
 goes 28 tiles past the map on each side.

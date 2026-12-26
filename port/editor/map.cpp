@@ -8,7 +8,8 @@
 #include <cstring>
 
 namespace fe10::editor::rd {
-Pack ground(const Plan& plan); // ground.cpp: model, scene and textures
+// ground.cpp: model, scene and textures. `light` gets the map.bin of light_scene.
+string ground(Pack& out, Image& light, const Plan& plan, const Disc& disc);
 std::vector<const Scenery*> models(const Plan& plan); // props.cpp, as furnish()
 string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes>& descriptors);
 
@@ -78,14 +79,16 @@ void half(Bytes& b, uint32_t n) {
     b.push_back(uint8_t(n));
 }
 // A map.bin of our own, with the plan's size, heights and terrain, and the model of ground().
-// The disc's scene only lends its header flags, light, fog and shader settings.
-string flat(Image& out, const Image& disc, const Plan& plan, const std::vector<Bytes>& descriptors) {
+// The disc's scene only lends its header flags and its fog, which fades to black; `light` its light and shader settings.
+string flat(Image& out, const Image& disc, const Image& light, const Plan& plan, const std::vector<Bytes>& descriptors) {
     const string prefix = plan.map + ":";
     std::map<string, Bytes> old;
     for (auto [name, size] : {std::pair{"mapdata", 40}, {"maplight", 32}, {"mapfog", 12}, {"mapshader", 24}}) {
-        auto s = section(disc, string(disc_scene) + ":" + name);
+        const bool ours = name[3] == 'd' || name[3] == 'f';
+        auto& from = ours ? disc : light;
+        auto s = section(from, string(ours ? disc_scene : light_scene) + ":" + name);
         if (!s || s->end - s->begin < uint32_t(size)) return "The scene has no usable " + string(name) + ".";
-        old[name] = Bytes(disc.data.begin() + s->begin, disc.data.begin() + s->begin + size);
+        old[name] = Bytes(from.data.begin() + s->begin, from.data.begin() + s->begin + size);
     }
     Bytes head = old["mapdata"], shader = old["mapshader"];
     if (head[0] != 4) return "The scene has an unknown header.";
@@ -231,10 +234,12 @@ string scene(Bytes& archive, const Plan& plan, const Disc& disc) {
     if (!image.find(string(disc_scene) + ":mapdata")) return "The archive is not the scene " + string(disc_scene) + ".";
     if (plan.flat) {
         Image made;
-        auto dressed = ground(plan);
+        Pack dressed;
+        Image light;
+        if (auto why = ground(dressed, light, plan, disc); !why.empty()) return why;
         std::vector<Bytes> descriptors;
         if (auto why = furnish(dressed, plan, disc, descriptors); !why.empty()) return why;
-        if (auto why = flat(made, image, plan, descriptors); !why.empty()) return why;
+        if (auto why = flat(made, image, light, plan, descriptors); !why.empty()) return why;
         image = std::move(made);
         pack = std::move(dressed);
         pack.push_back({"map.bin", {}});

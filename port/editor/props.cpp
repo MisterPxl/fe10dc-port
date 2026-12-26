@@ -3,66 +3,13 @@
 #include "radiant.hpp"
 #include "bytes.hpp"
 #include "formats.hpp"
+#include "texture.hpp"
 
 #include <algorithm>
 #include <cstring>
 
 namespace fe10::editor::rd {
-namespace {
-size_t half_at(const Bytes& b, size_t at) { return size_t(b[at]) << 8 | b[at+1]; }
-
-struct Picture { Bytes head, data; }; // the header's data offset is not valid
-
-// Size of one level, or 0 for a format that map models do not use (palettes and 32-bit).
-size_t level_size(uint32_t format, size_t w, size_t h) {
-    auto blocks = [&](size_t bw, size_t bh) { return ((w + bw - 1)/bw)*((h + bh - 1)/bh)*32; };
-    switch (format) {
-    case 0: case 14: return blocks(8, 8);
-    case 1: case 2: return blocks(8, 4);
-    case 3: case 4: case 5: return blocks(4, 4);
-    default: return 0;
-    }
-}
-
-bool read_pictures(const Bytes& b, std::vector<Picture>& out) {
-    if (b.size() < 12 || be(b, 0) != 0x0020af30) return false;
-    const size_t count = be(b, 4), table = be(b, 8);
-    if (count > 4096 || table > b.size() || (b.size() - table)/8 < count) return false;
-    for (size_t i = 0; i < count; ++i) {
-        const size_t head = be(b, table + 8*i);
-        if (head > b.size() || b.size() - head < 0x24) return false;
-        const size_t h = half_at(b, head), w = half_at(b, head+2), data = be(b, head+8), levels = b[head+34] + 1u;
-        size_t size = 0;
-        for (size_t l = 0; l < levels && l < 16; ++l)
-            size += level_size(be(b, head+4), std::max<size_t>(1, w >> l), std::max<size_t>(1, h >> l));
-        if (be(b, table + 8*i + 4)) size = 0;
-        if (data > b.size() || b.size() - data < size) return false;
-        out.push_back({Bytes(b.begin() + head, b.begin() + head + 0x24), Bytes(b.begin() + data, b.begin() + data + size)});
-    }
-    return true;
-}
-
-Bytes write_pictures(const std::vector<Picture>& pictures) {
-    const auto count = uint32_t(pictures.size());
-    Bytes b;
-    for (uint32_t n : {0x0020af30u, count, 12u}) word(b, n);
-    uint32_t at = 12 + 8*count;
-    for (uint32_t i = 0; i < count; ++i, at += 0x24) {
-        word(b, at);
-        word(b, 0);
-    }
-    at = (at + 31)/32*32;
-    for (auto& p : pictures) {
-        const size_t head = b.size();
-        b.insert(b.end(), p.head.begin(), p.head.end());
-        set_be(b, head + 8, at);
-        at += uint32_t(p.data.size());
-    }
-    while (b.size() % 32) b.push_back(0);
-    for (auto& p : pictures) b.insert(b.end(), p.data.begin(), p.data.end());
-    return b;
-}
-} // namespace
+static size_t half_at(const Bytes& b, size_t at) { return size_t(b[at]) << 8 | b[at+1]; }
 
 const char* cover(const Scenery& kind, std::optional<bool> closed) {
     if (!closed || (!*closed && kind.deck)) return kind.terrain;
@@ -104,10 +51,10 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
         for (auto& e : from) if (e.name == name) return &e.data;
         return nullptr;
     };
-    struct Source { Pack pack; Image map; std::vector<Picture> pictures; std::map<size_t, size_t> used; };
+    struct Source { Pack pack; Image map; std::vector<PackedTexture> pictures; std::map<size_t, size_t> used; };
     std::map<string, Source> sources;
-    std::vector<Picture> pictures;
-    if (!read_pictures(*file(pack, "texpack.tpl"), pictures)) return "The ground has no textures.";
+    std::vector<PackedTexture> pictures;
+    if (!packed_read(*file(pack, "texpack.tpl"), pictures)) return "The ground has no textures.";
     for (auto* kind : models(plan)) {
         const string where = "zmap/" + string(kind->map) + "/map.cmp", name = kind->model;
         const string problem = "Cannot take " + name + " from " + where + ": ";
@@ -117,7 +64,7 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
             Bytes archive, raw;
             if (!disc(where, archive) || !lz10_read(archive, raw) || !pack_read(raw, from.pack)) return problem + "no such archive.";
             auto *map = file(from.pack, "map.bin"), *textures = file(from.pack, "texpack.tpl");
-            if (!map || !from.map.read(*map) || !textures || !read_pictures(*textures, from.pictures))
+            if (!map || !from.map.read(*map) || !textures || !packed_read(*textures, from.pictures))
                 return problem + "unknown layout.";
         }
         auto *node = file(from.pack, name + ".g"), *shape = file(from.pack, name + ".gs");
@@ -163,7 +110,7 @@ string furnish(Pack& pack, const Plan& plan, const Disc& disc, std::vector<Bytes
         set_be(found, 24, be(found, 24) & ~(opens(kind) ? 0x1000802u : 0x1001802u));
         descriptors.push_back(std::move(found));
     }
-    *file(pack, "texpack.tpl") = write_pictures(pictures);
+    *file(pack, "texpack.tpl") = packed_write(pictures);
     return {};
 }
 } // namespace fe10::editor::rd

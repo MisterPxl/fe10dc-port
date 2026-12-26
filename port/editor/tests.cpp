@@ -90,6 +90,49 @@ static bool open_scene(const rd::Bytes& archive, rd::Pack& pack, rd::Image& imag
     return false;
 }
 
+// The maps that lend a flat map its ground, with sheets of our own: each block of 8 x 8 pixels says where it is.
+static rd::Bytes sheet_block(int map, int picture, int level, int x, int y) {
+    rd::Bytes b(32, uint8_t(map*16 + picture));
+    b[0] = uint8_t(level);
+    b[1] = uint8_t(x);
+    b[2] = uint8_t(y);
+    return b;
+}
+static const string sheets[]{"bmap0104", "bmap0202", "bmap0203", "bmap0303", "bmap0404"};
+static bool ground_disc(const string& path, rd::Bytes& to) {
+    static const auto made = [] {
+        rd::Files out;
+        for (int m = 0; m < int(std::size(sheets)); ++m) {
+            rd::Bytes t;
+            for (uint32_t n : {0x0020af30u, 3u, 12u}) rd::word(t, n);
+            for (uint32_t i = 0; i < 3; ++i) rd::word(t, 36 + 36*i), rd::word(t, 0);
+            uint32_t at = 160;
+            rd::Bytes data;
+            for (int i = 0; i < 3; ++i) {
+                const int w = i ? 256 : 512, h = i ? 256 : 1024;
+                for (uint32_t n : {uint32_t(h << 16 | w), 14u, at + uint32_t(data.size()), 0u, 0u, 5u, 1u, 0u, 0x00000200u}) rd::word(t, n);
+                for (int l = 0; l < 3; ++l)
+                    for (int y = 0; y < (h >> l)/8; ++y)
+                        for (int x = 0; x < (w >> l)/8; ++x) {
+                            const auto b = sheet_block(m, i, l, x, y);
+                            data.insert(data.end(), b.begin(), b.end());
+                        }
+            }
+            t.resize(at);
+            t.insert(t.end(), data.begin(), data.end());
+            rd::Pack pack;
+            rd::Image image;
+            open_scene(small_scene(sheets[m]), pack, image);
+            pack.push_back({"texpack.tpl", t});
+            out["zmap/" + sheets[m] + "/map.cmp"] = rd::lz10_write(rd::pack_write(pack));
+        }
+        return out;
+    }();
+    const auto found = made.find(path);
+    if (found != made.end()) to = found->second;
+    return found != made.end();
+}
+
 #define REQUIRE(test) do { if (!(test)) { \
     std::fprintf(stderr, "Editor check failed on line %d: %s\n", __LINE__, #test); \
     return false; \
@@ -110,7 +153,7 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
     const size_t materials = unsigned_at(d, 0x54), meshes = unsigned_at(d, 0x58);
     const size_t at_points = rd::be(d, 0x24), at_normals = rd::be(d, 0x28), at_coords = rd::be(d, 0x2c);
     const size_t at_materials = rd::be(d, 0x34), at_meshes = rd::be(d, 0x3c);
-    REQUIRE(points && (normals == 1) == plan.heights.empty() && coords == 40 && materials && materials == meshes);
+    REQUIRE(points && (normals == 1) == plan.heights.empty() && coords == 80 && materials && materials == meshes);
     REQUIRE(at_points + 6*points <= d.size() && at_normals + 3*normals <= d.size());
     REQUIRE(at_coords + 4*coords <= d.size() && at_materials + 0x20*materials <= d.size());
     REQUIRE(rd::be(d, 0x38) + 0x24 <= d.size() && at_meshes + 0x20 <= d.size());
@@ -121,6 +164,8 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
         const size_t m = at_materials + 0x20*(rd::be(d, mesh+8) & 0xffff), layer = rd::be(d, m+20);
         REQUIRE((rd::be(d, mesh+8) & 0xffff) < materials && layer + 0x1c <= d.size());
         const int tex = int(unsigned_at(d, layer+4));
+        // The game darkens a ground with the texture of the last layer: a white one, after those of the terrains.
+        REQUIRE(d[m+6] == 2 && layer + 0x38 <= d.size() && d[layer+3] == 0 && unsigned_at(d, layer+0x20) == std::size(rd::grounds));
         REQUIRE(tex < int(std::size(rd::grounds)));
         const size_t list = rd::be(d, mesh+20), size = rd::be(d, mesh+24);
         REQUIRE(list % 32 == 0 && size % 32 == 0 && size && list + size <= d.size());
@@ -143,9 +188,10 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
                 s[v] = half_at(d, at_coords + 4*c);
                 t[v] = half_at(d, at_coords + 4*c + 2);
             }
-            // Strip order: (0,0) (0,1) (1,0) (1,1). Half a texture, 0x2000 of 0x4000, per tile.
+            // Strip order: (0,0) (0,1) (1,0) (1,1). A quarter of a texture, 0x1000 of 0x4000, per tile.
             REQUIRE(x[0] == x[1] && x[2] == x[3] && z[0] == z[2] && z[1] == z[3] && x[2] > x[0] && z[1] > z[0]);
-            for (int v = 1; v < 4; ++v) REQUIRE(s[v] - s[0] == (x[v]-x[0])*0x2000 && t[v] - t[0] == (z[v]-z[0])*0x2000);
+            for (int v = 1; v < 4; ++v) REQUIRE(s[v] - s[0] == (x[v]-x[0])*0x1000 && t[v] - t[0] == (z[v]-z[0])*0x1000);
+            REQUIRE((s[0] - x[0]*0x1000) % 0x4000 == 0 && (t[0] - z[0]*0x1000) % 0x4000 == 0); // goes on in the next tile
             REQUIRE(x[0] >= 0 && z[0] >= 0 && x[3] <= width && z[3] <= height);
             // A large rectangle is level. Light comes from the outside of the tile, at unit length.
             for (int j = z[0]; j <= z[3]; ++j)
@@ -158,7 +204,7 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
                 for (int i = 0; i < 6; ++i) REQUIRE(d[vertex + 6 + i] == d[vertex + 30 + i]);
                 REQUIRE(unsigned_at(d, vertex+2) < normals && q + 4 <= d.size() && p + 6 <= d.size());
                 REQUIRE(half_at(d, p) == x[0]*160 + 80 && half_at(d, p+4) == z[0]*160 + 80 && half_at(d, p+2) == 4*(a + b + c + e));
-                REQUIRE(half_at(d, q) == s[0] + 0x1000 && half_at(d, q+2) == t[0] + 0x1000);
+                REQUIRE((half_at(d, q) - s[0] - 0x800) % 0x4000 == 0 && (half_at(d, q+2) - t[0] - 0x800) % 0x4000 == 0);
             }
             for (auto& n : light) {
                 REQUIRE(std::abs(n[0]*n[0] + n[1]*n[1] + n[2]*n[2] - 64*64) < 260);
@@ -177,25 +223,44 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
     return true;
 }
 
+// Each square is cut out of the sheet it names, at every mip level.
 static bool check_textures(const rd::Bytes& b) {
     const size_t count = std::size(rd::grounds);
-    REQUIRE(b.size() > 12 + 8*count && rd::be(b, 0) == 0x0020af30 && rd::be(b, 4) == count && rd::be(b, 8) == 12);
-    std::vector<rd::Bytes> pictures;
+    REQUIRE(b.size() > 20 + 8*count && rd::be(b, 0) == 0x0020af30 && rd::be(b, 4) == count + 1 && rd::be(b, 8) == 12);
     for (size_t i = 0; i < count; ++i) {
+        const auto& from = rd::grounds[i].from;
+        const int map = int(std::find(std::begin(sheets), std::end(sheets), from.map) - std::begin(sheets));
         const size_t head = rd::be(b, 12 + 8*i);
         REQUIRE(rd::be(b, 16 + 8*i) == 0 && head + 0x24 <= b.size());
-        REQUIRE(unsigned_at(b, head) == 128 && unsigned_at(b, head+2) == 128 && rd::be(b, head+4) == 4);
-        REQUIRE(rd::be(b, head+12) == 1 && rd::be(b, head+16) == 1); // repeat
-        const size_t data = rd::be(b, head+8), levels = b[head+34] + 1u;
-        REQUIRE(data % 32 == 0 && levels == 6); // 128, 64, 32, 16, 8, 4
-        size_t size = 0;
-        for (size_t l = 0; l < levels; ++l) size += (128 >> l)*(128 >> l)*2;
-        REQUIRE(data + size <= b.size());
-        pictures.emplace_back(b.begin() + data, b.begin() + data + size);
+        REQUIRE(unsigned_at(b, head) == 256 && unsigned_at(b, head+2) == 256 && rd::be(b, head+4) == 14);
+        REQUIRE(rd::be(b, head+12) == 1 && rd::be(b, head+16) == 1 && b[head+34] == 2); // repeat, three levels
+        size_t at = rd::be(b, head+8);
+        REQUIRE(at % 32 == 0 && at + 32*(1024 + 256 + 64) <= b.size());
+        for (int l = 0; l < 3; ++l)
+            for (int y = 0; y < 32 >> l; ++y)
+                for (int x = 0; x < 32 >> l; ++x, at += 32) {
+                    const int side = from.side/8 >> l;
+                    const auto want = sheet_block(map, from.picture, l, (from.x/8 >> l) + x % side, (from.y/8 >> l) + y % side);
+                    REQUIRE(std::equal(want.begin(), want.end(), b.begin() + std::ptrdiff_t(at)));
+                }
     }
-    for (size_t i = 0; i < count; ++i)
-        for (size_t j = i + 1; j < count; ++j) REQUIRE(pictures[i] != pictures[j]);
+    const size_t white = rd::be(b, 12 + 8*count), data = rd::be(b, white + 8);
+    REQUIRE(unsigned_at(b, white) == 8 && rd::be(b, white + 4) == 0 && data + 32 <= b.size());
+    for (int i = 0; i < 32; ++i) REQUIRE(b[data + i] == 0xff);
     return true;
+}
+
+// A map whose first texture is too small for a ground sheet.
+static rd::Bytes flat_sheets() {
+    rd::Bytes file, raw, t;
+    rd::Pack pack;
+    ground_disc("zmap/bmap0404/map.cmp", file);
+    rd::lz10_read(file, raw);
+    rd::pack_read(raw, pack);
+    for (uint32_t n : {0x0020af30u, 1u, 12u, 20u, 0u, 8u << 16 | 8u, 14u, 64u, 0u, 0u, 5u, 1u, 0u, 0u}) rd::word(t, n);
+    t.resize(96);
+    pack.back().data = t;
+    return rd::lz10_write(rd::pack_write(pack));
 }
 
 struct Panel { int height = -1; string terrain; };
@@ -1235,9 +1300,15 @@ int main() {
     CHECK(flat.goal && same(*flat.goal, {11, 7}));
     auto flat_disc = small_scene(flat.map);
     auto flat_made = flat_disc;
-    CHECK(rd::scene(flat_made, flat).empty() && flat_made != flat_disc && flat_made != rebuilt);
+    CHECK(rd::scene(flat_made, flat, ground_disc).empty() && flat_made != flat_disc && flat_made != rebuilt);
+    // Refused, archive unchanged: no disc, a map missing on it, ground sheets of another game.
+    for (const rd::Disc& bad : {rd::Disc{}, rd::Disc([](const string& path, rd::Bytes& to) { return path != "zmap/bmap0404/map.cmp" && ground_disc(path, to); }),
+                                rd::Disc([](const string& path, rd::Bytes& to) { return ground_disc(path == "zmap/bmap0404/map.cmp" ? "" : path, to) || (to = flat_sheets(), true); })}) {
+        auto kept = flat_disc;
+        CHECK(!rd::scene(kept, flat, bad).empty() && kept == flat_disc);
+    }
     auto flat_again = flat_disc;
-    CHECK(rd::scene(flat_again, flat).empty() && flat_again == flat_made);
+    CHECK(rd::scene(flat_again, flat, ground_disc).empty() && flat_again == flat_made);
     rd::Pack flat_pack, disc_pack;
     rd::Image out, in;
     CHECK(open_scene(flat_made, flat_pack, out) && open_scene(flat_disc, disc_pack, in));
@@ -1294,10 +1365,15 @@ int main() {
     }
     for (int i = 0; i < 8; ++i) CHECK(d[at("basepanel")+i] == 0);
     CHECK(name_at(at("basepanel")+8) == closed);
-    // Light, fog and shader come from the scene. The shader loses its material override.
-    for (int i = 0; i < 32; ++i) CHECK(d[at("maplight")+i] == in.data[old("maplight")+i]);
+    // Fog comes from the scene, light and shader from the map that lends the grass. The shader loses its material override.
+    rd::Bytes day_file;
+    rd::Pack day_pack;
+    rd::Image day;
+    CHECK(ground_disc("zmap/bmap0202/map.cmp", day_file) && open_scene(day_file, day_pack, day));
+    auto lent = [&](const char* name) { return size_t(day.find(string("bmap0202:") + name)->offset); };
+    for (int i = 0; i < 32; ++i) CHECK(d[at("maplight")+i] == day.data[lent("maplight")+i]);
     for (int i = 0; i < 12; ++i) CHECK(d[at("mapfog")+i] == in.data[old("mapfog")+i]);
-    for (int i = 0; i < 24; ++i) CHECK(d[at("mapshader")+i] == (i == 18 ? 0 : in.data[old("mapshader")+i]));
+    for (int i = 0; i < 24; ++i) CHECK(d[at("mapshader")+i] == (i == 18 ? 0 : day.data[lent("mapshader")+i]));
     // The node file: one node, no relatives, identity matrices.
     const auto& node = flat_pack[0].data;
     CHECK(node.size() > 0x100 && rd::be(node, 8) == 1 && rd::be(node, 16) == ~0u && rd::be(node, 20) == ~0u && rd::be(node, 24) == ~0u);
@@ -1324,7 +1400,7 @@ int main() {
     auto plain_made = flat_disc;
     rd::Pack plain_pack;
     rd::Image plain_image;
-    CHECK(rd::scene(plain_made, flat).empty() && open_scene(plain_made, plain_pack, plain_image));
+    CHECK(rd::scene(plain_made, flat, ground_disc).empty() && open_scene(plain_made, plain_pack, plain_image));
     std::fill(want.begin(), want.end(), int(std::size(rd::grounds)) - 1);
     for (auto& p : flat.terrain) {
         CHECK(p.name == plain);
@@ -1340,7 +1416,7 @@ int main() {
     auto hills_made = flat_disc, hills_again = flat_disc;
     rd::Pack hills_pack;
     rd::Image hills_image;
-    CHECK(rd::scene(hills_made, flat).empty() && rd::scene(hills_again, flat).empty() && hills_made == hills_again);
+    CHECK(rd::scene(hills_made, flat, ground_disc).empty() && rd::scene(hills_again, flat, ground_disc).empty() && hills_made == hills_again);
     CHECK(open_scene(hills_made, hills_pack, hills_image));
     CHECK(check_ground(hills_pack[1].data, total_w, total_h, want, flat));
     const auto& h = hills_image.data;
@@ -1371,6 +1447,7 @@ int main() {
         CHECK(flat.props[1].width() == 1 && flat.props[1].depth() == 2 && same(flat.props[1].tile, {11, 7}));
         auto disc = [&](int width, bool picture) {
             return [&, width, picture](const string& path, rd::Bytes& to) {
+                if (path != "zmap/bmap0101/map.cmp") return ground_disc(path, to);
                 rd::Pack files = plain_pack;
                 rd::Image map = plain_image;
                 const size_t desc = map.find("bmap0101:mapdesc")->offset, head = map.find("bmap0101:mapdata")->offset;
@@ -1390,11 +1467,11 @@ int main() {
                          {"fnce_day02.g", node}, {"fnce_day02.gs", shape}};
                 if (!picture) files[0].data.resize(40);
                 to = rd::lz10_write(rd::pack_write(files));
-                return path == "zmap/bmap0101/map.cmp";
+                return true;
             };
         };
         auto made = flat_disc, again = flat_disc;
-        CHECK(!rd::scene(made, flat).empty() && made == flat_disc); // no disc to take the models from
+        CHECK(!rd::scene(made, flat).empty() && !rd::scene(made, flat, ground_disc).empty() && made == flat_disc); // nowhere to take the models from
         CHECK(!rd::scene(made, flat, disc(3, true)).empty() && !rd::scene(made, flat, disc(2, false)).empty());
         CHECK(made == flat_disc);
         const auto why = rd::scene(made, flat, disc(2, true));
@@ -1407,17 +1484,17 @@ int main() {
         auto picture = [](const rd::Bytes& t, size_t i) {
             const size_t head = rd::be(t, 12 + 8*i), data = rd::be(t, head + 8);
             size_t size = 0;
-            for (size_t l = 0; l < t[head + 34] + 1u; ++l) size += (128 >> l)*(128 >> l)*2;
+            for (size_t l = 0; l < t[head + 34] + 1u; ++l) size += (unsigned_at(t, head) >> l)*(unsigned_at(t, head) >> l)/2;
             return rd::Bytes(t.begin() + data, t.begin() + data + size);
         };
         rd::Image was, now;
         CHECK(was.read(plain_pack[1].data) && now.read(files[4].data) && was.data.size() == now.data.size());
-        const size_t ours = std::size(rd::grounds), count = unsigned_at(was.data, 0x54);
-        CHECK(count && rd::be(files[2].data, 4) == ours + count);
+        const size_t ours = std::size(rd::grounds) + 1, count = unsigned_at(was.data, 0x54);
+        CHECK(count && rd::be(files[2].data, 4) == ours + count + 1); // and the white one once more
         for (size_t i = 0; i < count; ++i) {
             const size_t layer = rd::be(was.data, rd::be(was.data, 0x34) + 0x20*i + 0x14);
             const size_t before = unsigned_at(was.data, layer + 4), after = unsigned_at(now.data, layer + 4);
-            CHECK(after >= ours && after < ours + count && picture(files[2].data, after) == picture(plain_pack[2].data, before));
+            CHECK(after >= ours && after <= ours + count && picture(files[2].data, after) == picture(plain_pack[2].data, before));
         }
         for (size_t i = 0; i < ours; ++i) CHECK(picture(files[2].data, i) == picture(plain_pack[2].data, i));
         auto find = [&](const char* name) { return size_t(map.find(string("bmap0101:") + name)->offset); };
@@ -1579,10 +1656,10 @@ int main() {
     }
     changed.chapters[0].radiant = Scene{rd::flat_scene, {7, 6}};
     CHECK(rd::plan(changed, 0, flat).empty());
-    // Refused, archive unchanged: a header of another version, no light.
-    for (auto bad : {small_scene(flat.map, 3), small_scene(flat.map, 4, false)}) {
+    // Refused, archive unchanged: a header of another version.
+    for (auto bad : {small_scene(flat.map, 3), small_scene(flat.map, 5)}) {
         auto untouched = bad;
-        CHECK(!rd::scene(bad, flat).empty() && bad == untouched);
+        CHECK(!rd::scene(bad, flat, ground_disc).empty() && bad == untouched);
     }
 
     // A tiny original fixture, no disc bytes. Unaligned text corrupts RD's

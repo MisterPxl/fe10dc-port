@@ -19,30 +19,33 @@ constexpr char disc_scene[] = "bmap0101"; // the only scene of the disc a projec
 constexpr int scene_width = 32, scene_height = 30;
 // Scene name of a map made from the chapter's own grid. Its origin is the margin around the grid.
 constexpr char flat_scene[] = "flat";
+constexpr char light_scene[] = "bmap0202"; // lends a flat map its light and shader settings: a clear day
 
 constexpr int apron = 28; // tiles of ground around a flat map, for the camera
 
-// A terrain preset: its key in a project, its name in FE10's TerrainData (Shift-JIS) and how a flat
-// map paints it. The host checks the ID of each name in the running game.
+// A terrain preset: its key in a project, its name in FE10's TerrainData (Shift-JIS) and the texture of the
+// player's disc that a flat map shows. The host checks the ID of each name in the running game.
 struct Ground {
     const char* key;
     const char* name;
-    uint8_t low[3], high[3];
-    enum Pattern { Grass, Stone, Water, Sand, Leaves, Pools, Rock } pattern;
+    uint8_t color[3]; // of the brush in the Studio
+    // A square of texture `picture` of the map's texpack.tpl. It repeats without a seam: every 4 tiles, as on the
+    // disc's maps, or every 2 for one of 128 pixels.
+    struct { const char* map; int picture, x, y, side; } from;
     const char* fight; // of terrain_fights
     bool closed = false; // to everyone but fliers
 };
 inline constexpr Ground grounds[]{
-    {"plain", "\x95\xbd\x92\x6e", {104, 134, 72}, {176, 198, 112}, Ground::Grass, "plain"},                   // 平地
-    {"paved", "\x90\xce\x8f\xf4", {104, 98, 90}, {224, 214, 198}, Ground::Stone, "town"},                // 石畳
-    {"shallows", "\x90\xf3\x90\xa3\x82\x50", {62, 134, 172}, {206, 240, 246}, Ground::Water, "river"},    // 浅瀬１
-    {"sand", "\x8d\xbb\x92\x6e\x82\x50", {206, 178, 124}, {248, 228, 178}, Ground::Sand, "desert"},         // 砂地１
-    {"bushes", "\x96\xce\x82\xdd", {48, 78, 36}, {138, 182, 82}, Ground::Leaves, "forest"},                  // 茂み
-    {"marsh", "\x8f\xc0", {146, 138, 80}, {92, 126, 120}, Ground::Pools, "marsh"},                             // 沼
+    {"plain", "\x95\xbd\x92\x6e", {96, 122, 40}, {"bmap0202", 0, 0, 0, 256}, "plain"},                       // 平地
+    {"paved", "\x90\xce\x8f\xf4", {120, 124, 122}, {"bmap0202", 0, 256, 512, 256}, "town"},                  // 石畳
+    {"shallows", "\x90\xf3\x90\xa3\x82\x50", {112, 128, 112}, {"bmap0203", 2, 0, 0, 256}, "river"},          // 浅瀬１
+    {"sand", "\x8d\xbb\x92\x6e\x82\x50", {160, 142, 100}, {"bmap0404", 0, 0, 0, 256}, "desert"},             // 砂地１
+    {"bushes", "\x96\xce\x82\xdd", {70, 84, 50}, {"bmap0202", 0, 0, 256, 128}, "forest"},                    // 茂み
+    {"marsh", "\x8f\xc0", {92, 84, 28}, {"bmap0303", 2, 0, 0, 256}, "marsh"},                                // 沼
     // Not 水路, 湖 or 海: bandits cross those.
-    {"deep", "\x92\x72", {22, 62, 112}, {96, 158, 196}, Ground::Water, "river", true},                        // 池
-    {"cliff", "\x8a\x52", {84, 74, 62}, {186, 170, 142}, Ground::Rock, "mountain", true},                        // 崖
-    {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {70, 74, 70}, {108, 114, 100}, Ground::Grass, "plain"},        // 進入禁止, the margin
+    {"deep", "\x92\x72", {44, 66, 70}, {"bmap0104", 2, 0, 0, 256}, "river", true},                           // 池
+    {"cliff", "\x8a\x52", {118, 116, 100}, {"bmap0202", 0, 256, 768, 256}, "mountain", true},                // 崖
+    {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {96, 88, 72}, {"bmap0203", 0, 0, 512, 256}, "plain"},           // 進入禁止, the margin
 };
 
 // The 3D scene of a fight, in the order of terrain_fights: its name in FE10BMapData of FE10Battle.cms (Shift-JIS). The game's
