@@ -18,6 +18,13 @@ typedef struct Fe10Sprite {
 int fe10_sprites_active(void);
 /* mod switches changed: look at the mods again at the next draw */
 void fe10_sprites_reload(void);
+/* what the player does with a unit (Fe10SpriteUnit.state) */
+enum {
+    FE10_SPRITE_IDLE,                  /* nothing, or not a unit the player can order now */
+    FE10_SPRITE_CURSOR,                /* the map cursor is on it and it can still act */
+    FE10_SPRITE_SELECTED,              /* chosen, its move range is shown */
+    FE10_SPRITE_ORDER                  /* chosen, on its way or in its command menu */
+};
 typedef struct Fe10SpriteUnit {
     const char* person;                /* "PID_...", or NULL */
     const char* job;                   /* "JID_...", or NULL */
@@ -27,6 +34,8 @@ typedef struct Fe10SpriteUnit {
     float yaw;                         /* degrees from the front of the unit to the camera */
     float phase;                       /* 0..1 through the motion */
     unsigned clock;                    /* frames of the game, 60 a second, for sheets with their own timing */
+    const void* unit;                  /* which unit, the same pointer every frame; NULL: nothing is remembered */
+    int state;                         /* FE10_SPRITE_* */
 } Fe10SpriteUnit;
 /* The picture of a unit: the sprite of the person, else of the class, else of the model.
    0: no mod has a sprite, draw the model. */
