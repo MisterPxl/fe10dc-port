@@ -247,8 +247,13 @@ void Studio::terrain_values(Terrain& t) {
     wrap("Avoid, defense and resistance of a unit that stands here, and the HP it gets back at the start of its turn, "
          "in percent. Units that fly keep the bonuses of the preset.",faint);
     value_grid("COSTS OF MOVEMENT",t.costs,{std::begin(terrain_walkers),std::end(terrain_walkers)},preset,20);
-    wrap("What a unit pays to enter, by the kind of its class. 0: it cannot enter. The look stays that of the preset.",faint);
+    wrap("What a unit pays to enter, by the kind of its class. 0: it cannot enter.",faint);
     std::vector<Record> choices{{"","As the preset"}};
+    for (auto& g : rd::grounds) if (*g.key && t.radiant == g.key) choices[0].name += " ("+string(rd::look_of(g.look).label)+")";
+    for (auto& l : rd::looks) choices.push_back({l.key,l.label});
+    reference("Ground texture",t.look,choices);
+    wrap("What the ground looks like on a flat map. The rules stay the same.",faint);
+    choices = {{"","As the preset"}};
     for (auto& g : rd::grounds)
         for (auto& f : rd::fights)
             if (*g.key && t.radiant == g.key && string(g.fight) == f.key) choices[0].name += " ("+string(f.label)+")";

@@ -342,7 +342,7 @@ struct Catalog {
             }
         });
         db["terrain"].each([&](Field t) {
-            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal", "costs", "fight"} : Keys{"radiant"});
+            t.object({"id", "name"}, v2 ? Keys{"radiant", "avoid", "def", "res", "heal", "costs", "fight", "look"} : Keys{"radiant", "look"});
             project.terrain.push_back({{t["id"].define(terrain), t["name"].text()}});
             auto& last = project.terrain.back();
             if (t.value.find("radiant")) last.radiant = t["radiant"].id();
@@ -361,6 +361,10 @@ struct Catalog {
             if (t.value.find("fight")) {
                 last.fight = t["fight"].choice(Keys(std::begin(terrain_fights), std::end(terrain_fights)));
                 if (last.radiant.empty()) t["fight"].fail("needs a radiant terrain to change");
+            }
+            if (t.value.find("look")) {
+                last.look = t["look"].choice(Keys(std::begin(terrain_looks), std::end(terrain_looks)));
+                if (last.radiant.empty()) t["look"].fail("needs a radiant terrain to change");
             }
         });
     }

@@ -634,7 +634,8 @@ static int run() {
     // The paint shows its colour under the pointer: a Meadow is the preset "plain".
     press(ImGuiKey_2);
     io.AddMousePosEvent(tile(2,2).x,tile(2,2).y); step(); step();
-    CHECK(drawn(IM_COL32(176,198,112,110)));
+    const auto& meadow = rd::look_of("grass").color;
+    CHECK(drawn(IM_COL32(meadow[0],meadow[1],meadow[2],110)));
     // Deep water under the leader: the picture says that it is out of date.
     auto take_from = [&](Tile at) { worker.click(tile(at.x,at.y),1); };
     take_from({0,0});
@@ -1314,6 +1315,10 @@ static int run() {
     CHECK(q.terrain[0].costs == (std::map<string,int>{{"foot",3},{"rider",20}}) && tale.problem.empty() && tale.limits.empty());
     hit("restore/COSTS OF MOVEMENT");
     CHECK(q.terrain[0].costs.empty());
+    pick("Ground texture","grass-dry"); // near the top of the list
+    CHECK(q.terrain[0].look == "grass-dry" && tale.problem.empty() && tale.limits.empty());
+    pick("Ground texture","");
+    CHECK(q.terrain[0].look.empty());
     pick("Scene of a fight","forest"); // near the top of the list
     CHECK(q.terrain[0].fight == "forest" && tale.problem.empty() && tale.limits.empty());
     pick("Scene of a fight","");

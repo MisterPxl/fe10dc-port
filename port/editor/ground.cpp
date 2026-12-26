@@ -1,4 +1,4 @@
-// The ground of a map of our own, written from nothing: a model with one mesh per terrain, its one-node
+// The ground of a map of our own, written from nothing: a model with one mesh per look, its one-node
 // scene and its textures, which come from the maps of the player's own disc, at build time.
 // Layouts: docs/formats/graphics.md 2 to 4. Independent checks: tools/formats/{gmodel,tpl}.py.
 #include "radiant.hpp"
@@ -28,43 +28,48 @@ void real(Bytes& b, float f) {
 }
 void pad32(Bytes& b) { while (b.size() % 32) b.push_back(0); }
 
-// One texture per terrain, in the order of `grounds`, and a white one. The disc's grounds are sheets of squares in 8 x 8 pixel
+// The textures of the looks in `used`, in this order, and a white one. The disc's grounds are sheets of squares in 8 x 8 pixel
 // blocks (CMPR), so a square is cut out of each mip level without decoding it. `light` gets the map.bin of light_scene.
-string textures(const Disc& disc, Bytes& out, Image& light) {
+string textures(const Disc& disc, const std::vector<size_t>& used, Bytes& out, Image& light) {
     if (!disc) return "The ground of a flat map needs the files of the game.";
     std::map<string, std::vector<PackedTexture>> sheets;
-    std::vector<PackedTexture> made;
-    for (auto& ground : grounds) {
-        const auto& from = ground.from;
-        const string where = "zmap/" + string(from.map) + "/map.cmp";
-        auto [sheet, fresh] = sheets.try_emplace(from.map);
-        if (fresh) {
-            Bytes archive, raw;
-            Pack pack;
-            if (!disc(where, archive) || !lz10_read(archive, raw) || !pack_read(raw, pack)) return "Cannot read " + where + " of your disc.";
-            for (auto& e : pack) {
-                if (e.name == "texpack.tpl") packed_read(e.data, sheet->second);
-                if (e.name == "map.bin" && sheet->first == light_scene) light.read(e.data);
-            }
+    auto open = [&](const string& map) -> string {
+        auto [sheet, fresh] = sheets.try_emplace(map);
+        if (!fresh) return {};
+        const string where = "zmap/" + map + "/map.cmp";
+        Bytes archive, raw;
+        Pack pack;
+        if (!disc(where, archive) || !lz10_read(archive, raw) || !pack_read(raw, pack)) return "Cannot read " + where + " of your disc.";
+        for (auto& e : pack) {
+            if (e.name == "texpack.tpl") packed_read(e.data, sheet->second);
+            if (e.name == "map.bin" && map == light_scene) light.read(e.data);
         }
-        const auto& all = sheet->second;
+        return {};
+    };
+    if (auto why = open(light_scene); !why.empty()) return why;
+    std::vector<PackedTexture> made;
+    for (const size_t index : used) {
+        const auto& from = looks[index];
+        if (auto why = open(from.map); !why.empty()) return why;
+        const auto& all = sheets[from.map];
         const auto number = [&](size_t at) { return int(be(all[from.picture].head, at) >> 16); };
         if (all.size() <= size_t(from.picture) || all[from.picture].data.empty() || be(all[from.picture].head, 4) != 14 /* CMPR */ ||
             number(0) % side || number(2) % side || number(0) < from.y + from.side || number(2) < from.x + from.side ||
             all[from.picture].head[34] < levels - 1)
-            return "The ground textures of " + where + " are not those of the game.";
+            return "The ground textures of zmap/" + string(from.map) + "/map.cmp are not those of the game.";
         const auto& sheet_data = all[from.picture].data;
+        const int skip = from.side > side; // a square of 512 pixels gives its smaller levels only
         PackedTexture square;
         half(square.head, side);
         half(square.head, side);
         for (uint32_t n : {14u, 0u, 1u, 1u /* repeat */, 5u, 1u /* trilinear */, 0u}) word(square.head, n);
-        square.head.insert(square.head.end(), {0, 0, levels - 1, 0});
+        square.head.insert(square.head.end(), {0, 0, uint8_t(levels - 1 - skip), 0});
         size_t level = 0;
         for (int l = 0; l < levels; ++l) {
-            const int row = (number(2) >> l)/8; // blocks of 32 bytes
-            for (int y = 0; y < side >> l; y += 8)
-                for (int x = 0; x < side >> l; x += 8) {
-                    const int u = ((from.x >> l) + x % (from.side >> l))/8, v = ((from.y >> l) + y % (from.side >> l))/8;
+            const int row = (number(2) >> l)/8, size = side >> l << skip, wide = from.side >> l; // rows of blocks of 32 bytes
+            for (int y = 0; l >= skip && y < size; y += 8)
+                for (int x = 0; x < size; x += 8) {
+                    const int u = ((from.x >> l) + x % wide)/8, v = ((from.y >> l) + y % wide)/8;
                     const auto block = sheet_data.begin() + std::ptrdiff_t(level + 32*(size_t(v)*row + u));
                     square.data.insert(square.data.end(), block, block + 32);
                 }
@@ -143,7 +148,7 @@ class Mesh {
     }
 public:
     explicit Mesh(const Plan& plan) : plan(plan) {}
-    std::vector<Bytes> lists = std::vector<Bytes>(std::size(grounds)); // display list of each terrain
+    std::vector<Bytes> lists = std::vector<Bytes>(std::size(looks)); // display list of each look
 
     // Rectangle in tiles, up to 4 x 4 so that the texture coordinates stay in -1 to 0.75.
     void add(size_t kind, int x, int y, int w, int h) {
@@ -177,9 +182,7 @@ public:
     const Bytes& directions() const { return normals; }
 };
 
-Bytes model(Mesh& mesh, int width, int height, int top) {
-    std::vector<size_t> used;
-    for (size_t i = 0; i < mesh.lists.size(); ++i) if (!mesh.lists[i].empty()) used.push_back(i);
+Bytes model(Mesh& mesh, const std::vector<size_t>& used, int width, int height, int top) {
     const auto count = uint32_t(used.size());
     Image image;
     Bytes& b = image.data;
@@ -230,7 +233,7 @@ Bytes model(Mesh& mesh, int width, int height, int top) {
         for (int k = 0; k < 2; ++k) {
             const size_t at = l + 0x1c*k;
             set_be(b, at, k ? 0x00010001 : 0x00010000); // no transform; texture x light, which ends the usual chain
-            set_be(b, at + 4, uint32_t(k ? std::size(grounds) : used[i]) << 16 | 0x0101);
+            set_be(b, at + 4, (k ? count : i) << 16 | 0x0101);
             set_be(b, at + 16, 0x3f800000); // scale 1, 1
             set_be(b, at + 20, 0x3f800000);
         }
@@ -255,9 +258,8 @@ Bytes model(Mesh& mesh, int width, int height, int top) {
 } // namespace
 
 string ground(Pack& out, Image& light, const Plan& plan, const Disc& disc) {
-    Bytes pictures;
-    if (auto why = textures(disc, pictures, light); !why.empty()) return why;
-    constexpr size_t outside = std::size(grounds) - 1;
+    const auto number = [](const Look& look) { return size_t(&look - looks); };
+    const size_t outside = number(look_of(std::end(grounds)[-1].look));
     const int width = plan.width + 2*apron, height = plan.height + 2*apron;
     Mesh mesh(plan);
     auto fill = [&](int x0, int y0, int x1, int y1) {
@@ -271,10 +273,13 @@ string ground(Pack& out, Image& light, const Plan& plan, const Disc& disc) {
     fill(0, top, left, height - top);
     fill(width - left, top, width, height - top);
     for (auto& paint : plan.terrain)
-        for (size_t i = 0; i < outside; ++i)
-            if (paint.name == grounds[i].name) mesh.add(i, paint.tile.x + apron, paint.tile.y + apron, 1, 1);
+        mesh.add(number(*paint.look), paint.tile.x + apron, paint.tile.y + apron, 1, 1);
     const int top_height = plan.heights.empty() ? 0 : *std::max_element(plan.heights.begin(), plan.heights.end());
-    out = {{"ground.g", node()}, {"ground.gs", model(mesh, width, height, top_height)}, {"texpack.tpl", std::move(pictures)}};
+    std::vector<size_t> used;
+    for (size_t i = 0; i < mesh.lists.size(); ++i) if (!mesh.lists[i].empty()) used.push_back(i);
+    Bytes pictures;
+    if (auto why = textures(disc, used, pictures, light); !why.empty()) return why;
+    out = {{"ground.g", node()}, {"ground.gs", model(mesh, used, width, height, top_height)}, {"texpack.tpl", std::move(pictures)}};
     return {};
 }
 } // namespace fe10::editor::rd

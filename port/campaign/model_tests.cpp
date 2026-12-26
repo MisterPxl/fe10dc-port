@@ -226,6 +226,7 @@ int main() {
         next->terrain[0].own = {{"avoid", 20}, {"heal", 0}};
         next->terrain[0].costs = {{"foot", 4}, {"rider", 0}};
         next->terrain[0].fight = "hall";
+        next->terrain[0].look = "snow-patches";
         const auto docs = fe10::campaign::encode(*next);
         for (const auto& [name, text] : docs) std::ofstream(copy / name, std::ios::binary) << text;
         auto again = fe10::campaign::load(copy, error);
@@ -239,7 +240,7 @@ int main() {
         CHECK(same(again->characters[0].own, person));
         CHECK(same(again->items[0].own, weapon));
         CHECK(again->terrain[0].own == next->terrain[0].own && !again->terrain[1].changed() && again->terrain[0].costs == next->terrain[0].costs &&
-              again->terrain[0].fight == "hall");
+              again->terrain[0].fight == "hall" && again->terrain[0].look == "snow-patches");
         CHECK(again->classes[0].own.skills && again->classes[0].own.skills->empty());
         CHECK(!again->classes[1].own.skills && !again->items[0].own.skills);
         CHECK(fe10::campaign::encode(*again) == docs);
@@ -250,6 +251,7 @@ int main() {
         next->terrain[0].own.clear();
         next->terrain[0].costs.clear();
         next->terrain[0].fight.clear();
+        next->terrain[0].look.clear();
     }
     // Heights come back exactly in both formats, and a grid of the wrong size is refused.
     for (auto* source : {&*project, &*next}) {

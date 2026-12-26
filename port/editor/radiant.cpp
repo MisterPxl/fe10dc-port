@@ -77,6 +77,10 @@ const char* own_terrain(const Project& p, size_t index) {
     return size_t(n) < std::size(own_terrains) ? own_terrains[n] : nullptr;
 }
 
+const Look& look_of(const string& key) {
+    return *std::find_if(std::begin(looks), std::end(looks) - 1, [&](auto& l) { return key == l.key; });
+}
+
 const char* fight_scene(const Terrain& t) {
     string key = t.fight;
     if (key.empty())
@@ -133,7 +137,8 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
                        ": nobody can stand on " + t.name + ".";
             const char* own = own_terrain(p, size_t(kind));
             if (!own && t.changed()) return "A campaign can have " + std::to_string(std::size(own_terrains)) + " terrains with bonuses, costs or fights of their own.";
-            out.terrain.push_back({absolute({int(x), int(y)}), preset->name, {}, own ? own : ""});
+            out.terrain.push_back({absolute({int(x), int(y)}), preset->name, {}, own ? own : "",
+                                   out.flat ? &look_of(t.look.empty() ? preset->look : t.look) : nullptr});
         }
     }
     if (!c.props.empty() && !out.flat) return "Only a map of our own takes scenery. Choose a flat map in Chapter settings.";

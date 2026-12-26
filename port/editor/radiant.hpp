@@ -23,29 +23,75 @@ constexpr char light_scene[] = "bmap0202"; // lends a flat map its light and sha
 
 constexpr int apron = 28; // tiles of ground around a flat map, for the camera
 
-// A terrain preset: its key in a project, its name in FE10's TerrainData (Shift-JIS) and the texture of the
-// player's disc that a flat map shows. The host checks the ID of each name in the running game.
+// A ground texture of the player's disc, in the order of terrain_looks: a square of texture `picture` of the map's
+// texpack.tpl that repeats without a seam. One of 256 or 512 pixels covers 4 x 4 tiles, one of 128 covers 2 x 2.
+struct Look {
+    const char* key;
+    const char* label;
+    uint8_t color[3]; // of the brush in the Studio
+    const char* map;
+    int picture, x, y, side;
+};
+inline constexpr Look looks[]{
+    {"grass", "Grass", {91, 102, 38}, "bmap0202", 0, 0, 0, 256},
+    {"grass-stony", "Grass with stones", {93, 91, 56}, "bmap0101", 0, 0, 0, 256},
+    {"grass-dry", "Dry grass", {115, 104, 62}, "bmap0203", 0, 0, 256, 256},
+    {"straw", "Yellow meadow", {136, 122, 72}, "bmap0202", 0, 256, 0, 256},
+    {"field", "Ploughed field", {123, 108, 62}, "bmap0202", 0, 128, 256, 128},
+    {"leaves", "Leaves", {78, 83, 51}, "bmap0202", 0, 0, 256, 128},
+    {"leaves-yellow", "Yellow leaves", {87, 81, 21}, "bmap0203", 0, 256, 512, 128},
+    {"leaves-dark", "Dark leaves", {59, 57, 38}, "bmap0101", 0, 384, 640, 128},
+    {"earth", "Earth", {86, 80, 60}, "bmap0203", 0, 0, 512, 256},
+    {"earth-dark", "Dark earth", {79, 71, 62}, "bmap0101", 0, 256, 0, 256},
+    {"earth-red", "Red earth", {89, 61, 50}, "bmap0106", 0, 256, 512, 256},
+    {"dust", "Dusty ground", {115, 106, 90}, "bmap0101", 0, 0, 768, 256},
+    {"gravel", "Gravel", {109, 107, 88}, "bmap0202", 0, 0, 384, 128},
+    {"rubble", "Broken stones", {92, 94, 83}, "bmap0101", 0, 256, 640, 128},
+    {"cobbles", "Cobbles", {96, 96, 85}, "bmap0202", 0, 256, 512, 256},
+    {"cobbles-light", "Light cobbles", {113, 108, 99}, "bmap0101", 0, 0, 512, 256},
+    {"cobbles-grass", "Cobbles in grass", {125, 117, 79}, "bmap0202", 0, 0, 512, 256},
+    {"bricks", "Bricks", {118, 111, 98}, "bmap0101", 0, 0, 256, 256},
+    {"slabs", "Sandstone slabs", {115, 100, 64}, "bmap0202", 0, 256, 256, 256},
+    {"slabs-dark", "Dark slabs", {66, 73, 69}, "bmap0101", 0, 256, 512, 128},
+    {"sand", "Sand dunes", {139, 127, 95}, "bmap0404", 0, 0, 0, 256},
+    {"sand-flat", "Flat sand", {149, 134, 97}, "bmap0404", 0, 0, 512, 256},
+    {"rock", "Rock", {114, 111, 92}, "bmap0202", 0, 256, 768, 256},
+    {"rock-dark", "Dark rock", {74, 73, 62}, "bmap0312", 0, 256, 768, 256},
+    {"rock-brown", "Brown rock", {74, 69, 46}, "bmap0203", 0, 0, 768, 256},
+    {"rock-pale", "Pale rock", {130, 129, 125}, "bmap0312", 0, 256, 512, 256},
+    {"snow", "Snow", {250, 251, 252}, "bmap0312", 0, 128, 512, 128},
+    {"snow-patches", "Patches of snow", {191, 195, 198}, "bmap0312", 0, 0, 0, 512},
+    {"embers", "Glowing embers", {76, 33, 12}, "bmap0309", 0, 0, 0, 256},
+    {"ash", "Burnt ground", {25, 23, 12}, "bmap0309", 0, 0, 256, 256},
+    {"water", "Shallow water", {85, 90, 71}, "bmap0203", 2, 0, 0, 256},
+    {"water-deep", "Deep water", {38, 55, 53}, "bmap0104", 2, 0, 0, 256},
+    {"water-dark", "Dark water", {49, 52, 40}, "bmap0101", 2, 0, 0, 256},
+    {"water-muddy", "Muddy water", {104, 90, 62}, "bmap0307", 2, 0, 0, 256},
+    {"swamp", "Swamp", {75, 72, 25}, "bmap0303", 2, 0, 0, 256},
+};
+static_assert(std::size(looks) == std::size(terrain_looks));
+const Look& look_of(const string& key); // of terrain_looks
+
+// A terrain preset: its key in a project, its name in FE10's TerrainData (Shift-JIS) and how a flat map shows it.
+// The host checks the ID of each name in the running game.
 struct Ground {
     const char* key;
     const char* name;
-    uint8_t color[3]; // of the brush in the Studio
-    // A square of texture `picture` of the map's texpack.tpl. It repeats without a seam: every 4 tiles, as on the
-    // disc's maps, or every 2 for one of 128 pixels.
-    struct { const char* map; int picture, x, y, side; } from;
+    const char* look; // of terrain_looks
     const char* fight; // of terrain_fights
     bool closed = false; // to everyone but fliers
 };
 inline constexpr Ground grounds[]{
-    {"plain", "\x95\xbd\x92\x6e", {96, 122, 40}, {"bmap0202", 0, 0, 0, 256}, "plain"},                       // 平地
-    {"paved", "\x90\xce\x8f\xf4", {120, 124, 122}, {"bmap0202", 0, 256, 512, 256}, "town"},                  // 石畳
-    {"shallows", "\x90\xf3\x90\xa3\x82\x50", {112, 128, 112}, {"bmap0203", 2, 0, 0, 256}, "river"},          // 浅瀬１
-    {"sand", "\x8d\xbb\x92\x6e\x82\x50", {160, 142, 100}, {"bmap0404", 0, 0, 0, 256}, "desert"},             // 砂地１
-    {"bushes", "\x96\xce\x82\xdd", {70, 84, 50}, {"bmap0202", 0, 0, 256, 128}, "forest"},                    // 茂み
-    {"marsh", "\x8f\xc0", {92, 84, 28}, {"bmap0303", 2, 0, 0, 256}, "marsh"},                                // 沼
+    {"plain", "\x95\xbd\x92\x6e", "grass", "plain"},                         // 平地
+    {"paved", "\x90\xce\x8f\xf4", "cobbles", "town"},                        // 石畳
+    {"shallows", "\x90\xf3\x90\xa3\x82\x50", "water", "river"},              // 浅瀬１
+    {"sand", "\x8d\xbb\x92\x6e\x82\x50", "sand", "desert"},                  // 砂地１
+    {"bushes", "\x96\xce\x82\xdd", "leaves", "forest"},                      // 茂み
+    {"marsh", "\x8f\xc0", "swamp", "marsh"},                                 // 沼
     // Not 水路, 湖 or 海: bandits cross those.
-    {"deep", "\x92\x72", {44, 66, 70}, {"bmap0104", 2, 0, 0, 256}, "river", true},                           // 池
-    {"cliff", "\x8a\x52", {118, 116, 100}, {"bmap0202", 0, 256, 768, 256}, "mountain", true},                // 崖
-    {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", {96, 88, 72}, {"bmap0203", 0, 0, 512, 256}, "plain"},           // 進入禁止, the margin
+    {"deep", "\x92\x72", "water-deep", "river", true},                       // 池
+    {"cliff", "\x8a\x52", "rock", "mountain", true},                         // 崖
+    {"", "\x90\x69\x93\xfc\x8b\xd6\x8e\x7e", "earth", "plain"},              // 進入禁止, the margin
 };
 
 // The 3D scene of a fight, in the order of terrain_fights: its name in FE10BMapData of FE10Battle.cms (Shift-JIS). The game's
@@ -192,7 +238,8 @@ struct Paint {
     Tile tile;
     string name; // TerrainData, Shift-JIS
     string above{}; // of the scenery that stands here, for the rules only
-    string own{};   // the record of a terrain with bonuses of its own, which looks like `name`
+    string own{};   // the record of a terrain with bonuses of its own, in place of `name`
+    const Look* look = nullptr; // on a flat map
     const string& rules() const { return !above.empty() ? above : !own.empty() ? own : name; }
 };
 

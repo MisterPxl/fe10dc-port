@@ -9,6 +9,7 @@
 #include "scenery.hpp"
 #include "gallery.hpp"
 
+#include <set>
 #include <tuple>
 #include <algorithm>
 #include <chrono>
@@ -98,7 +99,17 @@ static rd::Bytes sheet_block(int map, int picture, int level, int x, int y) {
     b[2] = uint8_t(y);
     return b;
 }
-static const string sheets[]{"bmap0104", "bmap0202", "bmap0203", "bmap0303", "bmap0404"};
+static const std::vector<string> sheets = [] {
+    std::set<string> maps;
+    for (auto& l : rd::looks) maps.insert(l.map);
+    return std::vector<string>(maps.begin(), maps.end());
+}();
+static int look(const string& key) { return int(&rd::look_of(key) - rd::looks); }
+// The looks on a map, in the order of its textures.
+static std::vector<int> used(const std::vector<int>& tiles) {
+    const std::set<int> found(tiles.begin(), tiles.end());
+    return {found.begin(), found.end()};
+}
 static bool ground_disc(const string& path, rd::Bytes& to) {
     static const auto made = [] {
         rd::Files out;
@@ -142,9 +153,10 @@ static int half_at(const rd::Bytes& b, size_t at) { return int16_t(b[at] << 8 | 
 static size_t unsigned_at(const rd::Bytes& b, size_t at) { return size_t(b[at]) << 8 | b[at+1]; }
 
 // Decodes a flat map's ground model on its own: `want` is the texture of each tile of the
-// width x height area, row by row. Every tile must be drawn once, at the plan's heights, with its texture.
+// width x height area, row by row, as an index of `looks`. Every tile must be drawn once, at the plan's heights, with its texture.
 static bool check_ground(const rd::Bytes& file, int width, int height, const std::vector<int>& want, const rd::Plan& plan) {
     auto up = [&](int x, int z) { return plan.height_at(x - rd::apron, z - rd::apron); };
+    const auto shown = used(want);
     rd::Image image;
     REQUIRE(image.read(file));
     const auto& d = image.data;
@@ -165,8 +177,8 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
         REQUIRE((rd::be(d, mesh+8) & 0xffff) < materials && layer + 0x1c <= d.size());
         const int tex = int(unsigned_at(d, layer+4));
         // The game darkens a ground with the texture of the last layer: a white one, after those of the terrains.
-        REQUIRE(d[m+6] == 2 && layer + 0x38 <= d.size() && d[layer+3] == 0 && unsigned_at(d, layer+0x20) == std::size(rd::grounds));
-        REQUIRE(tex < int(std::size(rd::grounds)));
+        REQUIRE(d[m+6] == 2 && layer + 0x38 <= d.size() && d[layer+3] == 0 && unsigned_at(d, layer+0x20) == shown.size());
+        REQUIRE(tex < int(shown.size()));
         const size_t list = rd::be(d, mesh+20), size = rd::be(d, mesh+24);
         REQUIRE(list % 32 == 0 && size % 32 == 0 && size && list + size <= d.size());
         size_t o = 0;
@@ -213,7 +225,7 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
             for (int j = z[0]; j < z[3]; ++j)
                 for (int i = x[0]; i < x[3]; ++i) {
                     ++drawn[size_t(j)*width + i];
-                    texture[size_t(j)*width + i] = tex;
+                    texture[size_t(j)*width + i] = shown[tex];
                 }
         }
         for (; o < size; ++o) REQUIRE(d[list+o] == 0);
@@ -223,22 +235,24 @@ static bool check_ground(const rd::Bytes& file, int width, int height, const std
     return true;
 }
 
-// Each square is cut out of the sheet it names, at every mip level.
-static bool check_textures(const rd::Bytes& b) {
-    const size_t count = std::size(rd::grounds);
+// Each square is cut out of the sheet it names, at every mip level. One of 512 pixels leaves its largest level out.
+static bool check_textures(const rd::Bytes& b, const std::vector<int>& want) {
+    const auto shown = used(want);
+    const size_t count = shown.size();
     REQUIRE(b.size() > 20 + 8*count && rd::be(b, 0) == 0x0020af30 && rd::be(b, 4) == count + 1 && rd::be(b, 8) == 12);
     for (size_t i = 0; i < count; ++i) {
-        const auto& from = rd::grounds[i].from;
+        const auto& from = rd::looks[shown[i]];
+        const int skip = from.side == 512;
         const int map = int(std::find(std::begin(sheets), std::end(sheets), from.map) - std::begin(sheets));
         const size_t head = rd::be(b, 12 + 8*i);
         REQUIRE(rd::be(b, 16 + 8*i) == 0 && head + 0x24 <= b.size());
         REQUIRE(unsigned_at(b, head) == 256 && unsigned_at(b, head+2) == 256 && rd::be(b, head+4) == 14);
-        REQUIRE(rd::be(b, head+12) == 1 && rd::be(b, head+16) == 1 && b[head+34] == 2); // repeat, three levels
+        REQUIRE(rd::be(b, head+12) == 1 && rd::be(b, head+16) == 1 && b[head+34] == 2 - skip); // repeat, three levels
         size_t at = rd::be(b, head+8);
         REQUIRE(at % 32 == 0 && at + 32*(1024 + 256 + 64) <= b.size());
-        for (int l = 0; l < 3; ++l)
-            for (int y = 0; y < 32 >> l; ++y)
-                for (int x = 0; x < 32 >> l; ++x, at += 32) {
+        for (int l = skip; l < 3; ++l)
+            for (int y = 0; y < 32 >> (l - skip); ++y)
+                for (int x = 0; x < 32 >> (l - skip); ++x, at += 32) {
                     const int side = from.side/8 >> l;
                     const auto want = sheet_block(map, from.picture, l, (from.x/8 >> l) + x % side, (from.y/8 >> l) + y % side);
                     REQUIRE(std::equal(want.begin(), want.end(), b.begin() + std::ptrdiff_t(at)));
@@ -641,7 +655,7 @@ static int check_army(const fs::path& copy) {
     p.gold = 1200;
     p.chapters[0].places.emplace_back();
     p.chapters[0].places[0].position = {1, 1};
-    p.chapters[0].units[1].position = {3, 0};
+    p.chapters[0].units[1].position = {4, 0};
     p.chapters[0].places[0].kind = "vendor";
     p.chapters[0].places[0].stock = {"salve", "balm"};
     CHECK(validate(p, copy).empty() && scene_problem(p, 0).empty() && needed(p.chapters[0], {1, 1}) && !barred(p.chapters[0], {1, 1}));
@@ -1302,8 +1316,8 @@ int main() {
     auto flat_made = flat_disc;
     CHECK(rd::scene(flat_made, flat, ground_disc).empty() && flat_made != flat_disc && flat_made != rebuilt);
     // Refused, archive unchanged: no disc, a map missing on it, ground sheets of another game.
-    for (const rd::Disc& bad : {rd::Disc{}, rd::Disc([](const string& path, rd::Bytes& to) { return path != "zmap/bmap0404/map.cmp" && ground_disc(path, to); }),
-                                rd::Disc([](const string& path, rd::Bytes& to) { return ground_disc(path == "zmap/bmap0404/map.cmp" ? "" : path, to) || (to = flat_sheets(), true); })}) {
+    for (const rd::Disc& bad : {rd::Disc{}, rd::Disc([](const string& path, rd::Bytes& to) { return path != "zmap/bmap0203/map.cmp" && ground_disc(path, to); }),
+                                rd::Disc([](const string& path, rd::Bytes& to) { return ground_disc(path == "zmap/bmap0203/map.cmp" ? "" : path, to) || (to = flat_sheets(), true); })}) {
         auto kept = flat_disc;
         CHECK(!rd::scene(kept, flat, bad).empty() && kept == flat_disc);
     }
@@ -1388,12 +1402,41 @@ int main() {
     };
     CHECK(identity(32) && identity(32 + 48 + 124) && string(reinterpret_cast<const char*>(node.data() + node.size()) - 8) == "unknown");
     // The model: each tile of the area, apron included, drawn once with its terrain's texture.
-    std::vector<int> want(size_t(total_w)*total_h, int(std::size(rd::grounds)) - 1);
+    std::vector<int> want(size_t(total_w)*total_h, look("earth"));
     for (auto& p : flat.terrain)
-        for (size_t i = 0; i < std::size(rd::grounds); ++i)
-            if (p.name == rd::grounds[i].name) want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = int(i);
+        for (auto& g : rd::grounds)
+            if (p.name == g.name) want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = look(g.look);
     CHECK(check_ground(flat_pack[1].data, total_w, total_h, want, flat));
-    CHECK(check_textures(flat_pack[2].data));
+    CHECK(check_textures(flat_pack[2].data, want));
+    { // Every other ground texture of the disc, some at a time. The rules and the rest of the map stay the same.
+        for (size_t i = 0; i < std::size(rd::looks); ++i)
+            CHECK(string(rd::looks[i].key) == terrain_looks[i] && look(terrain_looks[i]) == int(i));
+        auto painted = flat;
+        auto tiles = want;
+        for (size_t next = 0; next < std::size(rd::looks);) {
+            for (auto& p : painted.terrain) {
+                p.look = &rd::looks[next++ % std::size(rd::looks)];
+                tiles[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = int(p.look - rd::looks);
+            }
+            auto made = flat_disc;
+            rd::Pack pack;
+            rd::Image image;
+            CHECK(rd::scene(made, painted, ground_disc).empty() && open_scene(made, pack, image) && image.data == d);
+            CHECK(check_ground(pack[1].data, total_w, total_h, tiles, painted) && check_textures(pack[2].data, tiles));
+        }
+        // A project names one. It needs no record of its own, unlike bonuses.
+        auto named = changed;
+        named.terrain[1].look = "snow";
+        rd::Plan snow;
+        CHECK(!named.terrain[1].changed() && rd::plan(named, 0, snow).empty() && snow.terrain.size() == flat.terrain.size());
+        for (size_t i = 0; i < flat.terrain.size(); ++i) {
+            const auto& was = flat.terrain[i];
+            CHECK(snow.terrain[i].rules() == was.rules());
+            const auto& map = named.chapters[0].map;
+            const bool there = map[size_t(was.tile.y - flat.margin.y)][size_t(was.tile.x - flat.margin.x)] == named.terrain[1].id;
+            CHECK(snow.terrain[i].look == (there ? &rd::look_of("snow") : was.look));
+        }
+    }
     // Without a preset on any terrain, every tile inside the margin is plain.
     changed.terrain[1].radiant.clear();
     CHECK(rd::plan(changed, 0, flat).empty() && flat.terrain.size() == 15);
@@ -1401,10 +1444,10 @@ int main() {
     rd::Pack plain_pack;
     rd::Image plain_image;
     CHECK(rd::scene(plain_made, flat, ground_disc).empty() && open_scene(plain_made, plain_pack, plain_image));
-    std::fill(want.begin(), want.end(), int(std::size(rd::grounds)) - 1);
+    std::fill(want.begin(), want.end(), look("earth"));
     for (auto& p : flat.terrain) {
         CHECK(p.name == plain);
-        want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = 0;
+        want[size_t(p.tile.y + apron)*total_w + p.tile.x + apron] = look("grass");
     }
     CHECK(check_ground(plain_pack[1].data, total_w, total_h, want, flat));
     // Heights: a bank, a ditch and a step of 3 tiles. The same corners in the ground, the panels and the base.
@@ -1489,7 +1532,7 @@ int main() {
         };
         rd::Image was, now;
         CHECK(was.read(plain_pack[1].data) && now.read(files[4].data) && was.data.size() == now.data.size());
-        const size_t ours = std::size(rd::grounds) + 1, count = unsigned_at(was.data, 0x54);
+        const size_t ours = rd::be(plain_pack[2].data, 4), count = unsigned_at(was.data, 0x54);
         CHECK(count && rd::be(files[2].data, 4) == ours + count + 1); // and the white one once more
         for (size_t i = 0; i < count; ++i) {
             const size_t layer = rd::be(was.data, rd::be(was.data, 0x34) + 0x20*i + 0x14);

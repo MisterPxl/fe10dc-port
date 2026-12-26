@@ -26,6 +26,12 @@ inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
 inline constexpr const char* effective_kinds[]{"armor", "horse", "flier", "beast", "dragon"};
 // Who pays a cost to enter a terrain.
 inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
+// The ground texture of a terrain on a flat map.
+inline constexpr const char* terrain_looks[]{
+    "grass", "grass-stony", "grass-dry", "straw", "field", "leaves", "leaves-yellow", "leaves-dark", "earth",
+    "earth-dark", "earth-red", "dust", "gravel", "rubble", "cobbles", "cobbles-light", "cobbles-grass", "bricks",
+    "slabs", "slabs-dark", "sand", "sand-flat", "rock", "rock-dark", "rock-brown", "rock-pale", "snow",
+    "snow-patches", "embers", "ash", "water", "water-deep", "water-dark", "water-muddy", "swamp"};
 // Where a fight on a terrain takes place.
 inline constexpr const char* terrain_fights[]{"plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert",
                                               "snow", "village", "town", "rampart", "hall", "cave"};
@@ -80,6 +86,8 @@ struct Terrain : Record {
     std::map<std::string, int> own{}; // Format 2: by terrain_numbers, in place of those of `radiant`
     std::map<std::string, int> costs{}; // Format 2: by terrain_walkers, in place of those of `radiant`. 0: cannot enter
     std::string fight{}; // Format 2: one of terrain_fights, in place of that of `radiant`
+    std::string look{}; // One of terrain_looks, in place of that of `radiant`. Only on a flat map
+    // Whether the rules differ from those of `radiant`. The look is only a picture.
     bool changed() const { return !own.empty() || !costs.empty() || !fight.empty(); }
 };
 

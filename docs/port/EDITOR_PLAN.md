@@ -438,7 +438,10 @@ A flat map shows the grounds of the game's own maps in place of the computed pic
   of the first map: that of `bmap0202` is pink, and shows when the camera of the Studio goes far away.
 - **Without a disc:** `fe10_editor_core` builds sheets whose blocks say where they are, and follows each one to its place. A missing map or another layout is refused and leaves the archive alone.
 - **Seen in the game:** four chapters imported from The Blazing Blade, and a map with strips of the terrains. Building a map of 30 x 30 tiles takes about 35 ms.
-- **Limits:** water does not move, and the edge between two terrains is a straight line. A project cannot choose another square for a terrain.
+- **Limits:** water does not move, and the edge between two terrains is a straight line.
+- **A texture for each terrain.** The field `look` of both formats ([format](../formats/campaign.md#terrain)) names one of 35 squares of 10 maps: `looks` in `radiant.hpp`.
+  A preset is a default look, and a map copies only the textures that it uses. **Patches of snow** is a square of 512 pixels: only its two smaller levels are copied,
+  so that it too covers 4 x 4 tiles. The Scene shows a new choice at once: `fe10_editor_engine_tests --army`. All 35 were seen in the running game.
 - **Not run:** Windows, Linux and Rev 1.
 
 ### Less friction in Campaign Studio, macOS ARM64, RFEE01 Rev 0, 2026-12-26

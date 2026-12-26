@@ -114,7 +114,7 @@ Each record has an `id` and a display `name`, plus the following fields.
 | `classes` | `move` ≥ 0, optional `radiant` ID | Base movement before costs. The preset selects an RD actor and equipment. |
 | `characters` | `class`, `hp` ≥ 1 | Class ID and starting HP. Multiple placements may use the same template. |
 | `items` | `uses` ≥ 1, optional `radiant` ID | Initial charges per instance. A preset selects an RD effect. The array can be empty. |
-| `terrain` | Optional `radiant` ID | Terrain labels for painting the grid. The preset names an FE10 terrain. Costs, collision and artwork are outside v1. |
+| `terrain` | Optional `radiant` ID and [`look`](#terrain) | Terrain labels for painting the grid. The preset names an FE10 terrain, the look a ground texture for a flat map. Costs, collision and artwork are outside v1. |
 
 Classes, characters and items may also have `base`: a record of the player's own disc, such as `JID_SNIPER`, `PID_IKE` or
 `IID_SILVERBOW` (a few class names hold a `/`). The preview then uses that record instead of a preset. A character with a
@@ -260,31 +260,36 @@ A terrain with a `radiant` preset can change its bonuses and its costs. All fiel
 | `avoid`, `def`, `res` | Added to a unit that stands on the tile, in a fight and in its forecast. |
 | `heal` | Percent of its highest HP that a unit there gets back at the start of its side's turn. |
 | `fight` | The 3D scene of a fight against a unit that stands on the tile: `plain`, `forest`, `mountain`, `cliff`, `river`, `bridge`, `marsh`, `desert`, `snow`, `village`, `town`, `rampart`, `hall` or `cave`. |
+| `look` | The ground texture on a flat map, one of the list below. |
 | `costs` | What a unit pays to enter the tile, by the kind of its class: `foot`, `armor`, `mage`, `rider`, `flier`, `thief`, `brigand`. 0: it cannot enter. |
 
 ```json
 {"id": "forest", "name": "Forest", "radiant": "bushes", "avoid": 20, "def": 1}
 {"id": "fort", "name": "Fort", "radiant": "paved", "avoid": 20, "def": 2, "heal": 20}
 {"id": "mountain", "name": "Mountain", "radiant": "cliff", "avoid": 30, "def": 1, "costs": {"foot": 4, "rider": 0, "brigand": 3}}
-{"id": "floor", "name": "Temple floor", "radiant": "paved", "fight": "hall"}
+{"id": "floor", "name": "Temple floor", "radiant": "paved", "fight": "hall", "look": "slabs"}
+{"id": "snow", "name": "Snow", "radiant": "sand", "look": "snow", "fight": "snow"}
 ```
 
 - The kind of a class is that of its `base`: `brigand` is the Bandit alone, `thief` also the Rogue and the Assassin, `mage` also those who heal, `rider` everyone on a horse.
   Laguz, dragons and villagers keep the costs of the preset.
-- Costs separate the rules of a terrain from its look: a mountain that units climb takes the look of `cliff`, a river that they cross that of `deep`.
+- Costs separate the rules of a terrain from its look: a mountain that units climb takes the preset `cliff`, a river that they cross `deep`.
   Without `costs` only fliers enter both presets, and on `cliff` they cannot stop.
 - `costs` that let somebody walk also let units, the goal and visits stand there. The checker does not compare the kind of a unit with the costs of its tile.
 
 - The game's terrain window shows the project's `name` for such a terrain, and its numbers. The name follows the rule of the others: 1 to 18 plain ASCII characters.
-  Without any of these fields it still shows the name of the preset.
-- The look on a flat map stays that of the preset. There is no field for it. It is a ground texture of the game's own maps, read from the
-  player's disc when the map is built: grass, cobbles, water, sand, leaves, swamp, rock.
+  Without any of these fields, or with `look` alone, it still shows the name of the preset.
+- **Looks.** The ground of a flat map is a texture of the game's own maps, read from the player's disc when the map is built. Without `look` it is that of the
+  preset: `plain` grass, `paved` cobbles, `shallows` water, `sand` sand, `bushes` leaves, `marsh` swamp, `deep` water-deep, `cliff` rock. The values are:
+  `grass`, `grass-stony`, `grass-dry`, `straw`, `field`, `leaves`, `leaves-yellow`, `leaves-dark`, `earth`, `earth-dark`, `earth-red`, `dust`, `gravel`, `rubble`, `cobbles`, `cobbles-light`, `cobbles-grass`, `bricks`, `slabs`, `slabs-dark`, `sand`, `sand-flat`, `rock`, `rock-dark`, `rock-brown`, `rock-pale`, `snow`, `snow-patches`, `embers`, `ash`, `water`, `water-deep`, `water-dark`, `water-muddy`, `swamp`.
+  A look is only a picture: the terrain keeps the rules, the name and the scene of a fight of its preset. It does not count for the 20 terrains below.
+  It changes nothing on `bmap0101`. Format 1 has this field too.
 - **Fights.** With battle scenes on, a fight takes place where the attacked unit stands, as in the game: an archer in the open who shoots at somebody
   in a wood fights in the wood. The scenes are those of the disc. Without `fight` a flat map takes the scene of the preset: `plain` plain, `paved` town,
   `shallows` and `deep` river, `sand` desert, `bushes` forest, `marsh` marsh, `cliff` mountain. A bridge has its own scene, and stairs that of `plain`.
   On `bmap0101` every fight is in its town, except on a terrain with `fight`.
 - Units that fly have a second set of bonuses in the game. It stays that of the preset, 0 for all of them; healing counts for them too (from the code, not tested).
-- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 terrains with any of these fields in a campaign.
+- For Radiant Dawn (`--fe10-limits`): 100 at most for each bonus, 20 for each cost, and 20 terrains with any of these fields but `look` in a campaign.
 - The scene in Campaign Studio does not have the bonuses. **F5** and the package do.
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/terrain/check.sh NEW_FOLDER`.

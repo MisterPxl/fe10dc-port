@@ -55,8 +55,10 @@
         "properties": {
           "id": {"$ref": "common.schema.json#/definitions/id"},
           "name": {"$ref": "common.schema.json#/definitions/text"},
-          "radiant": {"$ref": "common.schema.json#/definitions/id"}
-        }
+          "radiant": {"$ref": "common.schema.json#/definitions/id"},
+          "look": {"description": "The ground texture on a flat map.", "enum": ["grass", "grass-stony", "grass-dry", "straw", "field", "leaves", "leaves-yellow", "leaves-dark", "earth", "earth-dark", "earth-red", "dust", "gravel", "rubble", "cobbles", "cobbles-light", "cobbles-grass", "bricks", "slabs", "slabs-dark", "sand", "sand-flat", "rock", "rock-dark", "rock-brown", "rock-pale", "snow", "snow-patches", "embers", "ash", "water", "water-deep", "water-dark", "water-muddy", "swamp"]}
+        },
+        "dependencies": {"look": ["radiant"]}
       }
     }
   }

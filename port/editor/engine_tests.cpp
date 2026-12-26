@@ -913,6 +913,19 @@ static int run_army(const fs::path& sample, const fs::path& host, const fs::path
     CHECK(place_unit(p,0,catalog,"PID_IKE",{1,0},"player") == 3 && place_unit(p,0,catalog,"PID_EDDIE",{3,1},"player") == 4);
     CHECK(reload(p,0,-1,"army-more.ppm"));
     for (int i = 0; i < 6; ++i) CHECK(reload(i%2 ? p : *source,0,-1,"army-again.ppm"));
+    { // a ground texture changes in the running game, like the tiles
+        auto snowy = [&] { // how much of the picture is white, in thousandths
+            size_t found = 0;
+            for (size_t i = 0; i+3 < play.last.size(); i += 4)
+                found += std::min({play.last[i],play.last[i+1],play.last[i+2]}) > 170;
+            return found*4000/std::max<size_t>(1,play.last.size());
+        };
+        CHECK(reload(p,0,-1,"army-again.ppm") && snowy() < 5);
+        auto white = p;
+        for (auto& t : white.terrain) t.look = "snow";
+        CHECK(reload(white,0,-1,"army-snow.ppm") && snowy() > 25);
+        CHECK(reload(p,0,-1,"army-again.ppm") && snowy() < 5);
+    }
     CHECK(!game.reload(*source,1)); // another chapter needs a new session
 
     game.edit(*source,1);

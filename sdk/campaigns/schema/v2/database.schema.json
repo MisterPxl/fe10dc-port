@@ -241,6 +241,7 @@
           "res": {"$ref": "#/definitions/percent"},
           "heal": {"$ref": "#/definitions/percent"},
           "fight": {"description": "The 3D scene of a fight against a unit that stands here.", "enum": ["plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert", "snow", "village", "town", "rampart", "hall", "cave"]},
+          "look": {"description": "The ground texture on a flat map.", "enum": ["grass", "grass-stony", "grass-dry", "straw", "field", "leaves", "leaves-yellow", "leaves-dark", "earth", "earth-dark", "earth-red", "dust", "gravel", "rubble", "cobbles", "cobbles-light", "cobbles-grass", "bricks", "slabs", "slabs-dark", "sand", "sand-flat", "rock", "rock-dark", "rock-brown", "rock-pale", "snow", "snow-patches", "embers", "ash", "water", "water-deep", "water-dark", "water-muddy", "swamp"]},
           "costs": {
             "description": "What a unit pays to enter, by the kind of its class. 0: it cannot enter.",
             "type": "object",
@@ -257,7 +258,7 @@
             }
           }
         },
-        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"], "fight": ["radiant"]}
+        "dependencies": {"costs": ["radiant"], "avoid": ["radiant"], "def": ["radiant"], "res": ["radiant"], "heal": ["radiant"], "fight": ["radiant"], "look": ["radiant"]}
       }
     }
   }

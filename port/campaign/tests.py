@@ -372,7 +372,9 @@ class Format2Tests(Project):
         return db
 
     def test_values(self):
-        self.write(DB, self.with_new_fields())
+        db = self.with_new_fields()
+        db["terrain"][0]["look"] = "snow"
+        self.write(DB, db)
         self.check(target=True)
         self.invalid(DB, [
             ("classes/0/caps", {"con": 1}, "unknown field con"),
@@ -467,13 +469,16 @@ class Format2Tests(Project):
             ("avoid", -1, "expected an integer"), ("def", "1", "expected an integer"), ("heal", None, "expected an integer"))] +
             [(f"{at}/hit", 5, "unknown field hit"), (f"{at}/costs", {}, f"#/{at}/costs: expected at least one cost"),
              (f"{at}/costs", {"boat": 1}, "unknown field boat"), (f"{at}/costs", {"foot": -1}, f"#/{at}/costs/foot: expected an integer"),
-             (f"{at}/costs", 3, f"#/{at}/costs: expected an object"), (f"{at}/fight", "moon", f"#/{at}/fight: expected one of")])
+             (f"{at}/costs", 3, f"#/{at}/costs: expected an object"), (f"{at}/fight", "moon", f"#/{at}/fight: expected one of"),
+             (f"{at}/look", "moon", f"#/{at}/look: expected one of")])
         self.write(DB, dict(db, terrain=[dict(t, costs={"foot": 21}) if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"database.json#/{at}/costs/foot: exceeds 20", target=True)
         self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "costs": {"foot": 1}} if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"#/{at}/costs: needs a radiant terrain to change")
         self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "fight": "cave"} if n == preset else t for n, t in enumerate(db["terrain"])]))
         self.check(f"#/{at}/fight: needs a radiant terrain to change")
+        self.write(DB, dict(db, terrain=[{"id": t["id"], "name": t["name"], "look": "snow"} if n == preset else t for n, t in enumerate(db["terrain"])]))
+        self.check(f"#/{at}/look: needs a radiant terrain to change")
         db["terrain"][preset]["heal"] = 101
         self.write(DB, db)
         self.check()  # only the target has limits
@@ -517,6 +522,13 @@ class Format2Tests(Project):
         shutil.copytree(EXAMPLE, self.root)
         self.invalid(DB, [(f"{table}/0/{field}", value, f"unknown field {field}")
                           for table, fields in self.NEW_FIELDS.items() for field, value in fields.items()])
+        db = self.read(DB)
+        db["terrain"][0]["look"] = "snow"  # the ground texture of a preset, in both formats
+        self.write(DB, db)
+        self.check("" if "radiant" in db["terrain"][0] else "#/terrain/0/look: needs a radiant terrain to change")
+        db["terrain"][0]["radiant"] = "plain"
+        self.write(DB, db)
+        self.check()
 
     def test_deployment(self):
         self.invalid(MAP, [
