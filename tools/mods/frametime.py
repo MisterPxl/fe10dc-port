@@ -42,6 +42,7 @@ def run_once(a, mods, work):
         "FE10_AUTOPRESS": RESUME,
         "FE10_FAST": "1",
         "FE10_OFFSCREEN": "1",
+        "FE10_SND_OUT": "null",
         "FE10_TRACE_FRAMES": "1",
         "FE10_QUIT_FRAME": str(a.to + 120),
         "FE10_ASPECT": "stretch",

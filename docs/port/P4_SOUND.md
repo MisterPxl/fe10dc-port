@@ -74,7 +74,7 @@ work.
 
 | variable | effect |
 |---|---|
-| `FE10_SND_OUT=null` | no device (frames still produced in real time) |
+| `FE10_SND_OUT=null` | no device (frames still produced in real time). The [in-game checks](../../tools/port/script_checks/lib.sh) and the engine tests of Campaign Studio set it, so they are silent |
 | `FE10_SND_WAV=file` | also write the output to a 32 kHz stereo WAV |
 | `FE10_SND_VOLUME=x` | master volume (default 1.0; 0 = silent test) |
 | `FE10_NO_SOUND=1` | no mixer thread |

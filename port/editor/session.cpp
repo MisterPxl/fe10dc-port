@@ -189,7 +189,7 @@ bool Session::spawn() {
     auto vars = SDL_GetEnvironmentVariables(env);
     bool ok = vars != nullptr;
     for (auto v = vars; v && *v; ++v) {
-        if (SDL_strncasecmp(*v, "FE10_", 5) != 0) continue;
+        if (SDL_strncasecmp(*v, "FE10_", 5) != 0 || SDL_strncasecmp(*v, "FE10_SND_OUT=", 13) == 0) continue; // tests are silent
         string key(*v);
         ok &= SDL_UnsetEnvironmentVariable(env, key.substr(0, key.find('=')).c_str());
     }

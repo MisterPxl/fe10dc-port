@@ -1697,6 +1697,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (!SDL_Init(0)) return 1;
+    SDL_setenv_unsafe("FE10_SND_OUT","null",0); // no sound comes out of the computer
     IMGUI_CHECKVERSION();
     CreateContext();
     Studio::configure(1);

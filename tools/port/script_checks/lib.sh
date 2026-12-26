@@ -16,6 +16,8 @@ if [[ -z ${FE10_HOST:-} ]]; then
 fi
 HOST=$(abspath "${FE10_HOST:-$ROOT/build/ci-gfx/fe10_host}"); export FE10_HOST=$HOST
 DISC=$(abspath "${FE10_DISC:-$ROOT/orig/RFEE01/files}"); export FE10_DISC=$DISC
+# No sound comes out of the computer; FE10_SND_OUT=device lets one hear a check.
+export FE10_SND_OUT=${FE10_SND_OUT-null}
 # the Windows "python3" may be the Store stub: take the first command that runs
 PY=python3; "$PY" -c "" > /dev/null 2>&1 || PY=python
 py() { "$PY" -X utf8 -I "$@" | tr -d '\r'; return "${PIPESTATUS[0]}"; }

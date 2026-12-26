@@ -24,7 +24,7 @@ def measure(exe: Path, profile: Path, log: Path, args: argparse.Namespace, *, se
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("FE10_")}
     profile.mkdir(exist_ok=True)
     env.update(FE10_USER_DIR=str(profile), FE10_NAND_DIR=str(profile / "nand"),
-               FE10_DISC=str(args.disc), FE10_OFFSCREEN="640x480", FE10_FAST="1",
+               FE10_DISC=str(args.disc), FE10_OFFSCREEN="640x480", FE10_FAST="1", FE10_SND_OUT="null",
                FE10_TRACE_PIPELINES="1", FE10_CLOSE_FRAME=str(args.frame + 1))
     if args.bot:
         env["FE10_BOT"] = str(args.bot)
