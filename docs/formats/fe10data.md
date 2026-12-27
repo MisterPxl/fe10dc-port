@@ -420,7 +420,7 @@ and, four chapters later, from a save in the base, and was on the map of 1-4. Th
   magic of the user), its animation (`fn_801C89B4`) and what it heals at the start of a turn (`fn_801C875C`) compare the item with the records of
   the disc. A copy healed the magic only, with no animation; its `might` counts for nothing. For a campaign the host puts the disc's record in place
   of the copy (`fe10_item_original`, `port/editor/campaign_host.cpp`; 2026-12-26, macOS ARM64, Rev 0, `script_checks/staves`; the start of a turn
-  from the code only). A mod that adds items itself does not have this.
+  from the code only). The AI does the same with the staff of a healer ([Staves](maps_events.md)). A mod that adds items itself does not have this.
 - **An item lying on a map tile** keeps only the low byte of its number (`fn_800663D8`): 297 would become 41. This already
   holds for the disc's items 256 to 296 (the skill scrolls and a few more). A chest names its item by its ID string and is not affected, from the code only.
 - **Supports.** Without a `RelianceData` record a character has none, and the support menu shows it in

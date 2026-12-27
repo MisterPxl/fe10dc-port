@@ -832,7 +832,7 @@ First part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`ai`](../form
 - **In Campaign Studio:** the list was seen in the real application (**Layout**). `fe10_editor_ui` changes it, takes the first choice again and undoes.
 - `port/campaign` tests, the editor suites, `campaign/check.sh` (43), `values/check.sh` (33) and all modes of `fe10_editor_engine_tests` pass. Core and
   format suites and the builder pass with AddressSanitizer.
-- **Not solved:** an enemy with a staff did not heal in the test ([what was seen, and the likely cause](../formats/maps_events.md)).
+- An enemy with a staff did not heal in this test. Solved on 2026-12-27: the AI did not know a copied staff ([cause](../formats/maps_events.md), `script_checks/healers`).
 - Not run: Windows, Rev 1, the `other` side with an `ai`, laguz, ranged weapons. Not tried by hand.
 
 ### Costs of terrain, macOS ARM64, RFEE01 Rev 0, 2026-12-23

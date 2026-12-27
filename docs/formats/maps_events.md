@@ -427,9 +427,12 @@ a Battle Save (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-23) **[V]*
 
 `SEQ_ATTACKRANGEMOVE`, `SEQ_ATTACK1.5RANGEMOVE` and `SEQ_ATTACK3RANGEMOVE` differ only in the factor, and `SEQ_NEARESTUNITMOVE_FROM_2TURN` and `_FROM_3TURN` wait one and two turns
 first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for staves and for stealing.
-**Open:** in the same test an enemy Priest with a copy of the Heal staff never healed an enemy at 5 of 30 HP, 1 or 3 tiles away, in up to three turns. The likely
-cause, from the code: the AI looks a staff up by its record in a list of the disc's items (`lbl_80387690`, filled by name in `fn_80164CD0`), and a copy is not in it. Its
-choice of a healing item (`fn_801633C0`) does the same. Not changed yet. Besides, the disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
+**Staves.** The AI looks the staff of a unit up by its record in a list of the disc's items (`lbl_80387690`: `IID_LIVE` to `IID_MSHIELD`, filled by name in `fn_80169510`),
+and the row gives the function that picks who to use it on. A campaign's staff is a copy with its own record, so its healers did nothing, while the disc's Heal in the same hands healed. The two places
+that search the list (`FindAct` in `fn_80165B48.cpp` and `equiv/fn_80169558.cpp`) now ask `fe10_item_original` first. `SEQ_ALLUNITATTACK100` and `SEQ_NOMOVEATTACK100` then heal
+a wounded unit of their side, `SEQ_NOATTACK` does not (`script_checks/healers`, macOS ARM64, Rev 0, 2026-12-27) **[V]**.
+**Open**, from the code only **[C]**: the same comparison keeps the AI from other copies: healing items for itself (`ItemVal` in `fn_801633C0`, `fn_801635B8`, `fn_80163808`: Herb, Vulnerary, Concoction,
+Elixir), and keys, Holy Water, the antidote and the torch item (`lbl_80387380`, filled in `fn_80164CD0`, and `fn_801718FC`). Not changed. The disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
 
 **Units that arrive.** The disc puts them in a group of their own (`_zNN_`) and brings it with a turn event: `event[turn 8, 8, 0]` calls `DisposRank("bmap0103_z02")`, in
 the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010BED8`, `fn_8010C408`, `fn_8010B964`) **[C]** and played for enemy, ally and other

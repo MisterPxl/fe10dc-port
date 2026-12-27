@@ -22,9 +22,16 @@ extern "C" {
 extern SkillAct lbl_80387690[];
 int fn_8012BB48(Unit*, void*);
 }
+#if TARGET_PC
+/* fn_8010F4F0.c: a campaign's staff is a copy */
+extern "C" FE10_PROTO void *(*fe10_item_original)(void *);
+#endif
 static inline SkillAct* FindAct(Unit* u, u8* it) {
     if (fn_8012BB48(u, it)) {
         SkillAct* e;
+#if TARGET_PC
+        if (fe10_item_original) it = (u8*)fe10_item_original(it);
+#endif
         for (e = lbl_80387690; e->name; e++) {
             if (it == e->item && e->func) {
                 return e;
