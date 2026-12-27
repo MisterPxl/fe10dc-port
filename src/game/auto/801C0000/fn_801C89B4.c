@@ -19,6 +19,8 @@ FE10_PROTO void fn_800E7A00(void *, void (*)(void *));
 FE10_PROTO void fn_800E7A48(void *, void (*)(void *));
 FE10_PROTO void fn_800E7A90(void *, void (*)(void *));
 FE10_PROTO void * fn_8010B228(char *);
+/* fn_8010F4F0.c: a campaign's staff is a copy */
+FE10_PROTO extern void *(*fe10_item_original)(void *);
 #else
 M2C_UNK fn_800E6F7C();
 M2C_UNK fn_800E700C();
@@ -49,6 +51,9 @@ void *arg0, void *arg1, s32 arg2
 u32 arg0, s32 arg1, s32 arg2
 #endif
 ) {
+#if TARGET_PC
+    if (fe10_item_original) arg0 = fe10_item_original(arg0);
+#endif
     if (arg0 == fn_8010B228(lbl_8036E6D8 + 0x66)) {
         fn_800E709C(arg1, 0);
         return;

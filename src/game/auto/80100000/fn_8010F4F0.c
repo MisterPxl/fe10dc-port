@@ -6,7 +6,7 @@ u32 fn_8010B228();
 #endif
 extern u8 lbl_803680E8[0x678];
 #if TARGET_PC
-/* A campaign's key is a copy: gives the key of the disc it works like (port/editor/campaign_host.cpp).
+/* A campaign's item is a copy: gives the item of the disc it works like (port/editor/campaign_host.cpp).
  * The value makes it a definition: the host link takes a common symbol for a missing one. */
 FE10_PROTO void *(*fe10_item_original)(void *) = 0;
 #endif

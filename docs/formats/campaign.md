@@ -209,6 +209,9 @@ stays as in the record of the disc.
 | item | `only` | The one character who can use this weapon. It replaces the owner of a personal weapon of the disc. See below. |
 | item | `effective` | Kinds of units it is effective against, in place of those of the copy: `armor`, `horse`, `flier`, `beast`, `dragon`. Only when `base` is a weapon or a staff. |
 
+A staff heals like its `base`: `IID_LIVE` 10 HP, `IID_RELIVE` 20 and `IID_RECOVER` all, plus the magic of the user. Its `might` changes nothing.
+Seen in the game (2026-12-26, macOS ARM64, Rev 0): `tools/port/script_checks/staves/check.sh NEW_FOLDER`.
+
 Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
 Ranks are `E`, `D`, `C`, `B`, `A`, `S` and `SS`. The game gives the class's starting rank first. A rank of the character then
 replaces it, never above the highest of the class. A unit placed with a weapon above its rank gets the rank of that weapon.

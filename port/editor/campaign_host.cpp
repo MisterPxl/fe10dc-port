@@ -23,7 +23,7 @@ void* fe10_alloc(size_t size, size_t align);          // memory the game can poi
 void* fn_80077064(const char* name);                  // the game's name registry
 void fn_80076D48(const char* name, void* data);       // adds a name; keeps the pointer to it
 void* fn_8010B228(char* id);                          // the record of an item
-extern void* (*fe10_item_original)(void* item);       // in fn_8010F4F0, which says what a key opens
+extern void* (*fe10_item_original)(void* item);       // where the game knows an item by its ID: keys, healing staves
 extern void* (*fe10_item_look)(void* item);           // in fn_800A80F8, which finds the model of a weapon
 extern const char* (*fe10_unit_look)(void* unit, int use); // in fn_800F416C, what a unit looks like
 void* fn_8012759C(void* unit);                        // the slot of the weapon in hand
@@ -43,8 +43,7 @@ struct Session {
 std::optional<Session> session;
 struct Effect { const char *name, *base; };
 std::vector<Effect> effects; // the item, and the item whose effect it has
-std::vector<Effect> keys;    // the same for keys, without the _UFX of the others
-std::vector<Effect> copies;  // the same for all of them
+std::vector<Effect> copies;  // the same without the _UFX
 
 bool playing = false; // a campaign, or one of its chapters from the editor
 
@@ -53,7 +52,8 @@ std::vector<rd::ClassLook> looks;
 // `at` holds a pointer of the game, or 0.
 template<class T = uint8_t> T* follow(const void* at) { return static_cast<T*>(fe10_p32(*static_cast<const uint32_t*>(at))); }
 
-void* item_look(void* item) {
+// The disc's record that an item of the project copies, or the item itself.
+void* original(void* item) {
     const char* id = item ? follow<const char>(item) : nullptr;
     if (id)
         for (const auto& copy : copies)
@@ -104,12 +104,6 @@ const char* look(void* unit, int use) {
     if (use == 0) return map;
     if (use == 1) return other || usual ? keep(other ? *other : *usual) : nullptr;
     return several ? id : nullptr;
-}
-
-void* original(void* item) {
-    for (const auto& key : keys)
-        if (item && item == fn_8010B228(const_cast<char*>(key.name))) return fn_8010B228(const_cast<char*>(key.base));
-    return item;
 }
 
 string load(const fs::path& folder, const string& files, Session& out) {
@@ -289,13 +283,10 @@ void share_effects(const std::vector<std::pair<string, string>>& items) {
         const Effect effect{keep(item + "_UFX"), keep(base + "_UFX")};
         if (effect.name && effect.base) effects.push_back(effect);
         const Effect copy{keep(item), keep(base)};
-        if (!copy.name || !copy.base) continue;
-        copies.push_back(copy);
-        if (base == "IID_TREASUREKEY" || base == "IID_DOORKEY") keys.push_back(copy);
+        if (copy.name && copy.base) copies.push_back(copy);
     }
     playing = true;
-    fe10_item_look = item_look;
-    if (!keys.empty()) fe10_item_original = original;
+    fe10_item_look = fe10_item_original = original;
 }
 
 void share_looks(const std::vector<rd::ClassLook>& list) {

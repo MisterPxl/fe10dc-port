@@ -427,8 +427,9 @@ a Battle Save (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-23) **[V]*
 
 `SEQ_ATTACKRANGEMOVE`, `SEQ_ATTACK1.5RANGEMOVE` and `SEQ_ATTACK3RANGEMOVE` differ only in the factor, and `SEQ_NEARESTUNITMOVE_FROM_2TURN` and `_FROM_3TURN` wait one and two turns
 first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for staves and for stealing.
-**Open:** in the same test an enemy Priest with a copy of the Heal staff never healed an enemy at 5 of 30 HP, 1 or 3 tiles away, in up to three turns. The cause
-is not known; the disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
+**Open:** in the same test an enemy Priest with a copy of the Heal staff never healed an enemy at 5 of 30 HP, 1 or 3 tiles away, in up to three turns. The likely
+cause, from the code: the AI looks a staff up by its record in a list of the disc's items (`lbl_80387690`, filled by name in `fn_80164CD0`), and a copy is not in it. Its
+choice of a healing item (`fn_801633C0`) does the same. Not changed yet. Besides, the disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
 
 **Units that arrive.** The disc puts them in a group of their own (`_zNN_`) and brings it with a turn event: `event[turn 8, 8, 0]` calls `DisposRank("bmap0103_z02")`, in
 the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010BED8`, `fn_8010C408`, `fn_8010B964`) **[C]** and played for enemy, ally and other
@@ -577,7 +578,7 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
 - **Who may open [C]** (`fn_80051428`, `fn_8012C5D8`, `fn_8010F4F0`): a unit with the skill `SID_KEYFREE` opens everything, with nothing spent. One with `SID_KEY50` does so from
   the chapter number 50 on; before that its entry shows greyed without the right key. Anybody else needs `IID_TREASUREKEY` (chests) or `IID_DOORKEY` (doors) in the inventory; a third item
   gives the mask 0x80, not identified. **The game compares the item with these very records**, so a copy of a key under another ID opens nothing.
-  For a campaign the host puts the disc's record in place of the copy (`fe10_item_original` in `fn_8010F4F0`, set by `port/editor/campaign_host.cpp`). `SID_KEYFREE` belongs to `PID_SOTHE` and
+  For a campaign the host puts the disc's record in place of the copy (`fe10_item_original` in `fn_8010F4F0`, also for staves, set by `port/editor/campaign_host.cpp`). `SID_KEYFREE` belongs to `PID_SOTHE` and
   `PID_HEATHER`, `SID_KEY50` to `PID_VOLKE`; both are hidden skills (type 3, no cost).
 - **The model of a chest [V]:** every event 12 of the disc's battle maps but one has the model `trsr01` on its tile (flags 0x80200, 1 x 1, animated), and the terrain `宝箱`, closed on foot. `TBoxOpen` looks for
   a model on the tile with flag 0x200 and without 0x410 (`fn_80135800`), starts its animation and writes the object 0x23. The exception is (1, 14) of `C0000`, on stairs.

@@ -1,0 +1,44 @@
+# The flat map has a margin of 7 columns and 6 rows. Each healer heals the patient at its side.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK heal0
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 40
+wait 500
+log MARK heal1
+cursor 7 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 40
+wait 500
+log MARK heal2
+cursor 7 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 40
+wait 500
+quit

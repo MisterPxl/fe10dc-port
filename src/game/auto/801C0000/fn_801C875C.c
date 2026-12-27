@@ -1,6 +1,8 @@
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO void * fn_8010B228(char *);
+/* fn_8010F4F0.c: a campaign's staff is a copy */
+FE10_PROTO extern void *(*fe10_item_original)(void *);
 #else
 u32 fn_8010B228();
 #endif
@@ -16,6 +18,9 @@ extern u8 lbl_8036E6D8[0x258];
 s32 fn_801C875C(u32 arg0) {
     u32 temp_r3;
 
+#if TARGET_PC
+    if (fe10_item_original) arg0 = fe10_c32(fe10_item_original(fe10_p32(arg0)));
+#endif
     if (arg0 == IID_W(lbl_8036E6D8)) {
         return 5;
     }
