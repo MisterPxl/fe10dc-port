@@ -239,6 +239,7 @@ private:
     void walk_fields();
     void moment_fields(int index); // when the lines of a moment play
     void flag_boxes(const char* title, std::vector<string>& sets);
+    void door_boxes(std::vector<Tile>& opens); // that a moment opens
     void database_list();
     void database_properties();
     void project_properties();

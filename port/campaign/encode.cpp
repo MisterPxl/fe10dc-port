@@ -151,13 +151,14 @@ string chapter(const Chapter& c) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +
                       (m.kind == "area" ? position(m.position) + ", \"width\": " + to_string(m.width) + ", \"height\": " + to_string(m.height) : "") +
                       optional("unit", m.unit) + optional("with", m.with) + (m.joins ? ", \"joins\": true" : "") +
-                      (m.sets.empty() ? "" : ", \"set\": " + ids(m.sets)) + "}";
+                      (m.sets.empty() ? "" : ", \"set\": " + ids(m.sets)) +
+                      (m.opens.empty() ? "" : ", \"opens\": " + list(m.opens, [](Tile t) { return "{\"x\": " + to_string(t.x) + ", \"y\": " + to_string(t.y) + "}"; }, false)) + "}";
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
                       optional("text", p.text) + optional("item", p.item) + optional("unit", p.unit) +
                       (p.stock.empty() ? "" : ", \"items\": " + ids(p.stock)) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
-                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + "}";
+                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + (p.sealed ? ", \"sealed\": true" : "") + "}";
            })) + "\n}\n";
 }
 } // namespace

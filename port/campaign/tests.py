@@ -695,6 +695,18 @@ class Format2Tests(Project):
             with self.subTest(places=places):
                 self.write(MAP, dict(original, places=places))
                 self.check(problem, target=True)
+        at = {"x": 0, "y": 0}
+        gate = {"id": "gate", "on": "turn", "turn": 2, "opens": [at]}
+        said = original["events"] + [dict(original["events"][0], on="gate")]
+        for sealed, moment, problem in (
+                (door, gate, None), (dict(door, sealed=True), gate, None), (dict(door, sealed=True), dict(gate, opens=[]), "#/moments/0/opens: expected at least one door"),
+                (dict(door, sealed=False), gate, "#/places/0/sealed: expected true, or no such field"), (dict(wall, sealed=True), gate, "unknown field sealed"),
+                (wall, gate, "#/moments/0/opens: no door stands on 0, 0"), (door, dict(gate, opens=[at, at]), "#/moments/0/opens/1: the same door twice"),
+                (door, dict(gate, opens=[dict(at, x=5)]), "#/moments/0/opens/0/x: outside map width")):
+            with self.subTest(place=sealed, moment=moment):
+                self.write(MAP, dict(original, places=[sealed], moments=[moment], events=said))
+                self.check(problem, target=True)
+        self.write(MAP, original)
         m = self.read(MANIFEST)
         m["flags"] = ["beacon_warned"] + [f"f{i}" for i in range(94)]
         self.write(MANIFEST, m)

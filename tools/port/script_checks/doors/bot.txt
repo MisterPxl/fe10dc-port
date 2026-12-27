@@ -1,4 +1,5 @@
 # The flat map has a margin of 7 columns and 6 rows. Each unit walks one tile, next to its door at column 9.
+# The turn ends by itself after the sealed door: everybody who can has acted.
 # After the entry Door the game asks which one: OK takes the only one.
 wait 5830
 need 0 40 60000
@@ -55,7 +56,32 @@ press 0x100 4 150
 shot
 pick Wait
 wait 60
-phase 9 2200
+log MARK picks-lock
+cursor 7 16
+wait 30
+press 0x100 4 60
+cursor 8 16
+wait 20
+press 0x100 4 150
+pick Door
+wait 60
+press 0x100 4 300
+shot
+log MARK sealed
+cursor 7 14
+wait 30
+press 0x100 4 60
+cursor 8 14
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 300
+shot
+press 0x100 4 600
+shot
+log MARK lever-done
+wait 900
 log MARK thief-again
 cursor 8 8
 wait 30

@@ -686,6 +686,15 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     auto said = [&](const Moment& m) {
         speak(m.id);
         for (auto& flag : m.sets) s.call("set", flag_name(flag));
+        for (auto at : m.opens) {
+            const auto door = size_t(place_at(c, at));
+            s.value("get", place_flag(door));
+            const auto open = s.skip_if_true(); // with a key, or in another moment
+            s.call("Focus_Wait", at.x + c.radiant->origin.x, at.y + c.radiant->origin.y); // of startup.cmb: the camera
+            s.call("DoorOpen", at.x + c.radiant->origin.x, at.y + c.radiant->origin.y);
+            s.call("set", place_flag(door));
+            s.here(open);
+        }
     };
     auto greet = [&](const string& id) { for (auto& m : c.moments) if (m.kind == "arrival" && m.unit == id) said(m); };
     // Whoever a visit brings, in the visit or at its turn.
@@ -759,6 +768,7 @@ Bytes chapter_script(const Chapter& c, const Slot& slot, const Cues& cues, int n
     // As the disc's villages, doors and chests do. MindGetItem is a function of startup.cmb: it shows the item and gives it.
     for (size_t i = 0; i < c.places.size(); ++i) {
         const auto& place = c.places[i];
+        if (place.sealed) continue; // nobody has Door in its menu
         const bool chest = place.kind == "chest", door = place.kind == "door", wall = place.kind == "wall";
         const int x = place.position.x + c.radiant->origin.x, y = place.position.y + c.radiant->origin.y;
         if (chest) s.call("TBoxOpen", x, y);

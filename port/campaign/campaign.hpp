@@ -163,6 +163,7 @@ struct Moment {
     std::string with{};   // battle: the player unit who fights it, or empty for any other
     bool joins = false;   // talk: `with`, who is not the player's, joins the army after the lines
     std::vector<std::string> sets{}; // flags of the campaign, after the lines
+    std::vector<Tile> opens{};       // doors of the chapter, after the lines
 };
 // Format 2: a tile where a player unit can do something of its own. Once in the chapter, except in a shop.
 struct Place {
@@ -175,6 +176,7 @@ struct Place {
     int hp = 0;            // of a wall: attacks take them, and it falls at 0
     std::string unit{};    // of a visit: this player unit joins with it. With a turn of its own it comes then at the latest
     std::vector<std::string> stock{}; // of an armory or a vendor: the items it sells
+    bool sealed = false;             // a door that no unit opens, only a moment
     bool shop() const { return kind == "armory" || kind == "vendor"; }
     bool closed() const { return kind == "chest" || turns(); } // keeps units out: they use it from the next tile
     bool turns() const { return kind == "door" || kind == "wall"; }

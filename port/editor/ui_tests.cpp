@@ -921,6 +921,25 @@ static int run() {
     CHECK(said().moments[0].unit == said().units[1].id && tale.problem.empty());
     pick("moment","area");
     CHECK(said().moments[0].kind == "area" && tale.problem.empty());
+    { // a door that only these lines open. Without the door nothing is left to open
+        const auto plain = encode(q);
+        const auto lines = tale.can_undo();
+        CHECK(lines && said().places.empty());
+        open_chapter("crossing");
+        square({0,0}); hit("door"); hit("sealed");
+        CHECK(said().places.size() == 1 && said().places[0].sealed && tale.problem.empty());
+        hit("tree/chapter/crossing/dialogue");
+        hit("opens/0, 0");
+        CHECK(said().moments[0].opens.size() == 1 && same(said().moments[0].opens[0],{0,0}) && tale.problem.empty() && tale.unplayable.empty());
+        hit("opens/0, 0");
+        CHECK(said().moments[0].opens.empty() && tale.problem.empty());
+        hit("opens/0, 0");
+        open_chapter("crossing");
+        square({0,0}); hit("remove place");
+        CHECK(said().places.empty() && said().moments[0].opens.empty() && tale.problem.empty());
+        while (encode(q) != plain) hit("undo");
+        hit("tree/chapter/crossing/dialogue");
+    }
     pick("Trigger","start");
     CHECK(said().moments.empty() && said().events.back().trigger == "start" && tale.problem.empty());
     hit("undo");

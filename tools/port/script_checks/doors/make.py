@@ -25,11 +25,13 @@ LANES = [
     ('thief', 'PID_HEATHER', []),
     ('wrong', 'PID_EDDIE', ['chestkey']),
     ('none', 'PID_EDDIE', []),
+    ('lever', 'PID_EDDIE', ['doorkey']),  # its door is sealed: only a moment opens it
+    ('picker', 'PID_EDDIE', []),
 ]
 army = [lane[0] for lane in LANES]
 db = load('database.json')
 db['characters'] = (
-    [{'id': who, 'name': who.capitalize(), 'class': 'rogue' if who == 'thief' else 'runner', 'hp': 30, 'base': base, 'skills': []} for who, base, _ in LANES] +
+    [{'id': who, 'name': who.capitalize(), 'class': 'rogue' if who == 'thief' else 'runner', 'hp': 30, 'base': base, 'skills': ['SID_KEYFREE'] if who == 'picker' else []} for who, base, _ in LANES] +
     [{'id': 'foe', 'name': 'Foe', 'class': 'warden', 'hp': 30, 'base': 'PID_GOON'}])
 db['classes'].append({'id': 'rogue', 'name': 'Rogue', 'move': 5, 'base': 'JID_ROGUE_F'})
 db['items'] += [
@@ -41,6 +43,7 @@ for i, (who, _, items) in enumerate(LANES):
     rows += [['bank'] * 8, ['lake'] * 8]
     units.append({'id': who, 'character': who, 'side': 'player', 'deploy': 'join', 'x': 0, 'y': 2*i, 'items': items})
     places.append(dict({'kind': 'door', 'x': 2, 'y': 2*i}, **({'turn': 1} if i else {})))  # the first one lies along its lane
+places[army.index('lever')]['sealed'] = True
 rows.append(['bank'] * 8)
 units.append({'id': 'foe', 'character': 'foe', 'side': 'enemy', 'x': 7, 'y': 2*len(LANES), 'items': ['hatchet'], 'ai': 'idle'})
 save('database.json', db)
@@ -49,4 +52,5 @@ campaign.update(chapters=['crossing'], army=army, flags=[])
 save('campaign.json', campaign)
 save('chapters/crossing.json', {
     'name': 'Doors', 'radiant': {'map': 'flat', 'x': 7, 'y': 6}, 'map': rows, 'units': units, 'places': places,
-    'victory': {'kind': 'rout'}, 'defeat': {'kind': 'unit_lost', 'unit': 'key'}, 'events': []})
+    'moments': [{'id': 'lever', 'on': 'area', 'x': 1, 'y': 8, 'width': 1, 'height': 1, 'opens': [{'x': 2, 'y': 6}, {'x': 2, 'y': 8}]}],
+    'victory': {'kind': 'rout'}, 'defeat': {'kind': 'unit_lost', 'unit': 'key'}, 'events': [{'on': 'lever', 'speaker': 'lever', 'text': 'Something moves in the wall.'}]})

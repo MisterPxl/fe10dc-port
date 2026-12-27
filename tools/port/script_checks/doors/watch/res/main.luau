@@ -25,5 +25,5 @@ host.on_update(function()
 			note("AT " .. u.pid, u.x .. "," .. u.y)
 		end
 	end
-	for y = 6, 12, 2 do note("DOOR " .. y, map.door(9, y) or "none") end
+	for y = 6, 16, 2 do note("DOOR " .. y, map.door(9, y) or "none") end
 end)

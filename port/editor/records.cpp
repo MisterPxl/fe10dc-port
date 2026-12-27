@@ -162,7 +162,8 @@ std::optional<std::map<string, uint32_t>> find_terrains(const Image& image, cons
 }
 
 // Skills of the disc. The game keeps some to itself, such as SID_FLY or SID_HIGHER: no name on screen, no cost.
-// A copy keeps those, and a project cannot name them.
+// A copy keeps those, and a project cannot name them, except the one that opens chests and doors without a key.
+constexpr char keyless[] = "SID_KEYFREE";
 std::map<string, bool> read_skills(const Image& image, const Data& data) { // ID, true for one players see
     std::map<string, bool> found;
     auto label = image.find("SkillData");
@@ -358,6 +359,7 @@ string read_catalog(const Disc& disc, Catalog& out) {
 
     const auto skills = read_skills(image, data);
     for (auto& [id, seen] : skills) if (seen && portable(id, "SID_")) c.skills.push_back({id, shown(names, "M" + id, id)});
+    if (skills.count(keyless)) c.skills.push_back({keyless, "Opens locks"});
     order(c.skills);
     auto known = [&](uint32_t count, uint32_t list) {
         std::vector<string> found;
@@ -594,7 +596,10 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         for (auto& id : *own.skills) {
             auto known = skills.find(id);
             if (known == skills.end()) return who + ": your disc has no " + id + ".";
-            if (!known->second) return who + ": the game keeps " + id + " to itself.";
+            if (id == keyless) { // not on screen, and the copy may have it already
+                const auto has = [&](auto& all, auto name) { return std::any_of(all.begin(), all.end(), [&](auto& f) { return f.first >= list && f.first < list + 4*r.bytes[count] && name(f.second) == id; }); };
+                if (has(r.texts, [](auto& t) { return t; }) || has(r.pointers, [&](auto p) { return data.target(p); })) continue;
+            } else if (!known->second) return who + ": the game keeps " + id + " to itself.";
             r.insert(list + 4*r.bytes[count], id);
             ++r.bytes[count];
         }

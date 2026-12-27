@@ -437,12 +437,22 @@ bool Studio::place_properties(int index) {
         if (place.kind == "wall") {
             number("HP",place.hp,1,campaign::strongest_wall);
             wrap("Nobody passes until player units next to it, or in range, have attacked it down: the command is Break Wall.",faint);
-        } else wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
-             "one if its character copies Sothe or Heather. Close the way around it with walls.",faint);
+        } else {
+            bool sealed = place.sealed;
+            const bool toggled = Checkbox("Only the dialogue opens it",&sealed);
+            note("sealed");
+            if (toggled) {
+                doc.before_change();
+                place.sealed = sealed;
+            }
+        }
+        if (place.sealed) wrap("Nobody passes until lines that play during the chapter open it: choose it there, under Doors opened after the lines.",faint);
+        else if (place.kind == "door") wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
+             "one if its character copies Sothe or Heather, or has the skill Opens locks. Close the way around it with walls.",faint);
     } else if (place.kind == "chest") {
         reference("Holds",place.item,records(p.items));
         wrap("A player unit next to it can open it, once: with a key (an item that copies the disc's Chest Key), or without one if "
-             "its character copies Sothe or Heather. A full pack asks what to drop.",faint);
+             "its character copies Sothe or Heather, or has the skill Opens locks. A full pack asks what to drop.",faint);
     } else if (place.shop()) {
         if (stock(place)) return true;
         wrap("A player unit that ends its move here can choose Visit, in any turn. The whole army can receive what it buys. "
@@ -463,6 +473,8 @@ bool Studio::place_properties(int index) {
     if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" :
                place.shop() ? "Remove the shop" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
+        for (auto& m : doc.current().moments)
+            m.opens.erase(std::remove_if(m.opens.begin(),m.opens.end(),[&](Tile t) { return same(t,place.position); }),m.opens.end());
         places.erase(places.begin()+index);
     }
     return false;
@@ -1028,6 +1040,25 @@ void Studio::flag_boxes(const char* title, std::vector<string>& sets) {
     }
 }
 
+void Studio::door_boxes(std::vector<Tile>& opens) {
+    bool first = true;
+    for (auto& place : doc.current().places) {
+        if (place.kind != "door") continue;
+        if (first) caption("Doors opened after the lines");
+        first = false;
+        const auto at = std::find_if(opens.begin(),opens.end(),[&](Tile t) { return same(t,place.position); });
+        bool open = at != opens.end();
+        const auto name = "Door at "+coord(place.position);
+        const bool ticked = Checkbox(name.c_str(),&open);
+        note("opens/"+coord(place.position));
+        if (!ticked) continue;
+        const auto position = at-opens.begin();
+        doc.before_change();
+        if (open) opens.push_back(place.position);
+        else opens.erase(opens.begin()+position);
+    }
+}
+
 void Studio::moment_fields(int index) {
     auto& c = doc.current();
     prop("When");
@@ -1255,6 +1286,7 @@ void Studio::event_properties() {
         if (const int at = moment_of(c,event.trigger); at >= 0) {
             moment_fields(at);
             flag_boxes("Flags set after the lines",c.moments[size_t(at)].sets);
+            door_boxes(c.moments[size_t(at)].opens);
         }
         else if (button("new moment","During the chapter...",Icon::Plus,-1,Look::Normal,"This line plays at a turn, in an area, in a talk, before a fight or as a unit falls")) {
             doc.before_change();

@@ -632,9 +632,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
     # One event for each place: its texts, a flag of its own that is registered first, and the item.
     places, found = ch.get('places', []), code.split('event[location ')[1:]
-    good = len(found) == len(places) + ('x' in win)
+    # A sealed door has no event: only moments open it. Its flag is there for them.
+    good = len(found) == sum('sealed' not in v for v in places) + ('x' in win)
     for i, v in enumerate(places):
         flag = 'place_%d' % i
+        if 'sealed' in v:
+            good = good and code.count('regist("%s")' % flag) == 1 and 'event[location %d, %d, 11' % (v['x'] + ox, v['y'] + oy) not in code
+            continue
         mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'armory': 9, 'vendor': 9, 'door': 11, 'chest': 12, 'wall': 58}[v['kind']], flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and ('set("%s")' % flag in mine[0]) == ('items' not in v) and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
@@ -685,6 +689,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             apart = [pid(o['with']) for o in moments if kind == o['on'] == 'battle' and 'with' not in m and o['unit'] == m['unit'] and 'with' in o]
             good = good and code.count(heads[m['id']]) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in body and \
                 [l.split('"')[1] for l in body.split('\n') if 'BossTalkExclusion(' in l] == apart
+        spots = lambda text, call: sorted((int(x, 0), int(y, 0)) for x, y in re.findall(call + r'\((\w+), (\w+)\)', text))
+        opened = sorted((d['x'] + ox, d['y'] + oy) for m in moments for d in m.get('opens', []))
+        good = good and spots(code, 'Focus_Wait') == opened == sorted(set(spots(code, 'DoorOpen')) & set(opened))
         check(cid + ': moments', good)
         # Each place where units come, with what is said there: a turn, first about those of the turn, then about those whose visit
         # nobody made, or a visit. Then the other triggers.

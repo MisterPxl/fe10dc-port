@@ -712,17 +712,17 @@ struct Catalog {
                 return id;
             };
             if (moment.kind == "turn") {
-                m.object({"id", "on", "turn"}, {"set"});
+                m.object({"id", "on", "turn"}, {"set", "opens"});
                 moment.turn = turns(m["turn"]);
             } else if (moment.kind == "area") {
-                m.object({"id", "on", "x", "y", "width", "height"}, {"set"});
+                m.object({"id", "on", "x", "y", "width", "height"}, {"set", "opens"});
                 moment.position = position(m);
                 moment.width = m["width"].number(1);
                 moment.height = m["height"].number(1);
                 if (size_t(moment.width) > out.map.front().size() - size_t(moment.position.x)) m["width"].fail("outside map width");
                 if (size_t(moment.height) > out.map.size() - size_t(moment.position.y)) m["height"].fail("outside map height");
             } else if (moment.kind == "talk") {
-                m.object({"id", "on", "unit", "with"}, {"joins", "set"});
+                m.object({"id", "on", "unit", "with"}, {"joins", "set", "opens"});
                 moment.unit = party("unit", talkers, "player unit");
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
@@ -735,19 +735,29 @@ struct Catalog {
                     else if (moment.with == out.boss) m["joins"].fail(moment.with + " is the boss of the victory: nobody could defeat it any more");
                 }
             } else if (moment.kind == "arrival") {
-                m.object({"id", "on", "unit"}, {"set"});
+                m.object({"id", "on", "unit"}, {"set", "opens"});
                 moment.unit = m["unit"].ref(named, "unit with a character");
                 const auto& unit = *std::find_if(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == moment.unit; });
                 if (unit.deploy == "forced" && mortal.count(unit.character)) m["unit"].fail(unit.character + " may have died before, so nobody knows whether it arrives");
             } else if (moment.kind == "death") {
-                m.object({"id", "on", "unit"}, {"set"});
+                m.object({"id", "on", "unit"}, {"set", "opens"});
                 moment.unit = party("unit", named, "unit with a character");
             } else {
-                m.object({"id", "on", "unit"}, {"with", "set"});
+                m.object({"id", "on", "unit"}, {"with", "set", "opens"});
                 moment.unit = party("unit", enemies, "enemy unit");
                 if (m.value.find("with")) moment.with = party("with", players, "player unit");
             }
             if (m.value.find("set")) sets_flags(m, moment.sets);
+            if (m.value.find("opens")) {
+                std::set<std::pair<int, int>> seen;
+                m["opens"].each([&](Field door) {
+                    door.object({"x", "y"});
+                    const auto at = position(door);
+                    moment.opens.push_back(at);
+                    if (!seen.emplace(at.x, at.y).second) door.fail("the same door twice");
+                });
+                if (seen.empty()) m["opens"].fail("expected at least one door");
+            }
         });
         Keys triggers{"start", "victory", "defeat"};
         if (v2) triggers.insert(triggers.end(), {"intro", "outro"});
@@ -820,7 +830,7 @@ struct Catalog {
             auto& place = out.places.emplace_back();
             place.kind = p["kind"].choice({"visit", "armory", "vendor", "chest", "door", "wall"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
-            else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn"});
+            else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn", "sealed"});
             else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
             else if (place.shop()) p.object({"kind", "x", "y", "items"});
             else p.object({"kind", "x", "y", "text"}, {"speaker", "item", "unit"});
@@ -849,6 +859,10 @@ struct Catalog {
                 place.unit = id;
             }
             if (p.value.find("turn")) place.turn = p["turn"].number();
+            if (p.value.find("sealed")) {
+                place.sealed = p["sealed"].boolean();
+                if (!place.sealed) p["sealed"].fail("expected true, or no such field");
+            }
             if (place.kind == "wall") place.hp = p["hp"].number(1);
             if (place.hp > strongest_wall) p["hp"].fail("expected an integer in 1.." + std::to_string(strongest_wall));
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
@@ -858,6 +872,9 @@ struct Catalog {
             doc["moments"].each([&](Field m) {
                 const auto& moment = out.moments[i++];
                 if (moment.kind == "arrival" && !late.count(moment.unit) && out.bringer(moment.unit) < 0) m["unit"].fail(moment.unit + " is there from the start");
+                for (const auto at : moment.opens)
+                    if (std::none_of(out.places.begin(), out.places.end(), [&](auto& p) { return p.kind == "door" && p.position.x == at.x && p.position.y == at.y; }))
+                        m["opens"].fail("no door stands on " + std::to_string(at.x) + ", " + std::to_string(at.y));
             });
         }
         if (v2 && doc.error.empty()) turncoats(doc["units"], out, placed);

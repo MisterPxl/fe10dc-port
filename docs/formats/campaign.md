@@ -201,7 +201,7 @@ stays as in the record of the disc.
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
 | class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
-| class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. |
+| class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. `SID_KEYFREE` is one of those, which [opens locks](#doors), and the only one that can be named. |
 | item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
 | item | `price` | What a shop asks for a new one, with all its uses: a multiple of `uses`, at most 65535 for each. Absent: each use costs what it does in the copied record. See [Shops](#shops). |
 | item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
@@ -450,14 +450,15 @@ A chest:
 
 - `item` is needed. There is no `text` or `speaker`.
 - A unit opens it with an item whose `base` is `IID_TREASUREKEY`; one use of the key is spent. A character whose `base` is `PID_SOTHE` or `PID_HEATHER` needs no key, because the copy
-  keeps the hidden skill `SID_KEYFREE`. That skill cannot be named in `skills`. A key with the base `IID_DOORKEY` opens no chest.
+  keeps the hidden skill `SID_KEYFREE`; any other character or class gets it with that name in its `skills`. A key with the base `IID_DOORKEY` opens no chest.
 - The builder puts the disc's chest on the tile, and closes the tile. It opens in the game and stays open. No unit and no scenery can be there, and the map must be a flat one.
 - The project may have a chest that nobody can open, or that nobody can reach: the checker does not look at it.
 
-A door:
+<a id="doors"></a>A door:
 
 - `turn` (0 to 3, 0 when absent) counts quarter turns. At 0 and 2 the gate stands in a wall that runs from west to east; at 1 and 3, from north to south. There is no `item` or `text`.
-- A unit opens it with an item whose `base` is `IID_DOORKEY`; one use of the key is spent. A copy of `PID_SOTHE` or `PID_HEATHER` needs no key. A key with the base `IID_TREASUREKEY` opens no door.
+- A unit opens it with an item whose `base` is `IID_DOORKEY`; one use of the key is spent. A copy of `PID_SOTHE` or `PID_HEATHER`, or whoever has `SID_KEYFREE` in its `skills`, needs no key. A key with the base `IID_TREASUREKEY` opens no door.
+- With `"sealed": true`, no unit has **Door** in its menu there, with a key or without: only the `opens` of a [moment](#moments) opens it. The checker does not look for one.
 - Closed, nobody enters or crosses the tile, fliers neither (from the rules of the terrain; only seen on foot). Opened, it has its painted terrain, and stays open, also in a Battle Save.
 - The builder puts the gate `gate_day01` of the disc there, which goes with the scenery `wall`. Only its own tile is closed: put walls or closed ground beside it.
 - As for a chest, the map must be a flat one, no unit or scenery can be on the tile, and the checker does not look for a key or a way.
@@ -518,6 +519,8 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - A moment needs at least one line. If the `if` or the `unless` of its lines keeps all of them silent, it shows nothing, but a talk still has its entry in the menu.
 - `"set": ["flag", ...]` on a moment of any kind sets these flags of the campaign after its lines, also when all of them stayed silent. The lines that come later in the chapter know them, those of the `victory`
   and the `outro` too, and so do the next chapters. Nothing clears a flag, but a chapter that starts again has those it began with.
+- `"opens": [{"x": 3, "y": 2}]` on a moment of any kind opens these [doors](#doors) after its lines and its flags, without a key: a lever, for example, is an `area` of one tile.
+  The camera goes to each one as it opens. One that is open already stays as it is.
 - A moment gives no item, and only a talk with `joins` changes a side.
 - Each one but those of a turn, a death or an arrival takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
@@ -542,6 +545,7 @@ Lines with a `side` that follow each other at the same trigger, with the same `i
 A person of the disc without a face of its own shows an emblem (`PID_GOON`: an axe).
 
 Seen in the running game (2026-12-22, `death` on 2026-12-25, macOS ARM64, Rev 0): `tools/port/script_checks/moments/check.sh NEW_FOLDER`.
+The `opens` of an `area`, a sealed door and `SID_KEYFREE` on a door: 2026-12-27, `doors/check.sh`. Not tried: `opens` on the other kinds, that skill on a chest.
 
 ### Units that walk
 
@@ -741,7 +745,7 @@ Rules for `base`, checked when the player's disc is read:
 - The `ranks` of a character stay within the highest ranks of its class, and a class only uses weapon types of its `base` or of its `looks`.
 - An item with weapon fields needs a weapon or a staff as `base`.
 - A class in `looks` must be on the disc, fight with that weapon type, and not transform.
-- A skill must be on the disc and visible to the player. A character and its class show 6 skills at most together.
+- A skill must be on the disc and visible to the player, or `SID_KEYFREE`. A character and its class show 6 skills at most together.
 - A character with battle models of its own cannot move to an unrelated class.
 - Names need 1 to 18 plain ASCII characters.
 

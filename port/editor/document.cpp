@@ -238,6 +238,7 @@ string set_moment(Chapter& c, int index, const string& kind, Tile tile) {
     next.id = c.moments[size_t(index)].id;
     next.kind = kind;
     next.sets = c.moments[size_t(index)].sets;
+    next.opens = c.moments[size_t(index)].opens;
     auto first = [&](auto wanted) {
         for (auto& u : c.units) if (singular(c, u) && wanted(u)) return u.id;
         return string{};
