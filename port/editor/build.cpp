@@ -92,7 +92,7 @@ string add_walks(const Project& p, const Disc& disc, Files& files, Walks& out) {
 // Who stands where. The flags decide who joins and who fills a place: maps_events.md 3.2.
 Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char* rank, const std::map<string, int>& levels,
                 const Walks& walks) {
-    enum : uint32_t { Enemy = 0x48, Join = 0x1848, Forced = 0x1c40, Free = 0x440, Leader = 4 };
+    enum : uint32_t { Enemy = 0x48, Join = 0x1848, Forced = 0x1c40, Free = 0x440, Leader = 4, Stay = 2 };
     Bytes data, pointers, labels, names;
     std::map<uint32_t, string> refs;
     uint32_t serial = rank[0] == 'n' ? 4000 : 6000;
@@ -112,6 +112,7 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             uint32_t flags = Enemy;
             if (s.army == 0) flags = u->deploy == "join" ? Join : u->deploy == "forced" ? Forced : Free;
             if (u->id == c.lose_if_lost) flags |= Leader;
+            if (u->ai == "hold") flags |= Stay; // or it walks to a healer when it is wounded
             set_be(data, at, serial++ << 16 | flags);
             // A free place needs a name too. The game looks at it only when that unit has SID_HERO: it would come here.
             const auto& who = p.characters[size_t(find_id(p.characters, u->character.empty() ? p.army.front() : u->character))];
@@ -135,7 +136,8 @@ Bytes placement(const Project& p, const Chapter& c, const Slot& slot, const char
             refs[at + 84] = idle ? "SEQ_NOATTACK" : u->ai == "hold" ? "SEQ_NOMOVEATTACK100" : "SEQ_ALLUNITATTACK100";
             refs[at + 88] = u->to ? walks.at({u->to->x + origin.x, u->to->y + origin.y}) : idle || u->ai == "hold" || u->ai == "wait" ? "SEQ_NOMOVE" :
                             u->ai == "near" ? "SEQ_ATTACK2RANGEMOVE" : "SEQ_NEARESTUNITMOVE";
-            refs[at + 92] = s.army ? "SEQ_NORMALHEAL" : "SEQ_NOHEAL";
+            // NOACT: a healer comes to it when it is wounded, but it does nothing itself.
+            refs[at + 92] = !s.army ? "SEQ_NOHEAL" : idle ? "SEQ_NORMALHEAL_NOACT" : "SEQ_NORMALHEAL";
             refs[at + 96] = "MTYPE_NORMAL";
             refs[at + 100] = "SEQ_NOMOVE";
         }

@@ -19,11 +19,11 @@ def save(name, value):
         json.dump(value, f)
 
 
-# The side, the ai of the healer, the staff of the disc that its staff copies, tiles to the patient.
+# The side, the ai of the healer, the staff of the disc that its staff copies, tiles to the patient, the ai of the patient (idle).
 # The watch mod gives the staff of the disc itself to a healer without one, to compare with.
 LANES = [('enemy', 'wait', None, 1), ('enemy', 'wait', 'LIVE', 1), ('enemy', 'wait', 'RELIVE', 1), ('enemy', 'wait', 'RECOVER', 1),
          ('enemy', 'wait', 'LIVE', 4), ('enemy', None, 'LIVE', 4), ('enemy', 'hold', 'LIVE', 1), ('enemy', 'hold', 'LIVE', 4),
-         ('enemy', 'idle', 'LIVE', 1), ('ally', 'wait', 'LIVE', 4)]
+         ('enemy', 'idle', 'LIVE', 1), ('ally', 'wait', 'LIVE', 4), ('enemy', 'hold', 'LIVE', 4, 'hold'), ('enemy', 'hold', 'LIVE', 4, 'wait')]
 WIDTH = 8
 db = load('database.json')
 db['classes'] += [{'id': 'healer', 'name': 'Healer', 'move': 5, 'base': 'JID_PRIEST_F', 'ranks': {'staff': 'A'}, 'skills': []},
@@ -36,14 +36,14 @@ rows = [['bank'] * WIDTH]
 for side in ('enemy', 'ally'):
     db['characters'] += [{'id': side + '_healer', 'name': 'Healer', 'class': 'healer', 'hp': 20, 'base': 'PID_LAURA', 'ranks': {'staff': 'A'}, 'skills': []},
                          {'id': side + '_patient', 'name': 'Patient', 'class': 'patient', 'hp': 60, 'base': 'PID_GOON', 'skills': []}]
-for i, (side, ai, staff, far) in enumerate(LANES):
+for i, (side, ai, staff, far, *other) in enumerate(LANES):
     rows += [['lake'] * WIDTH, ['bank'] * WIDTH]
     y = 2*i + 2
     healer = {'id': 'healer%d' % i, 'character': side + '_healer', 'side': side, 'x': far, 'y': y,
               'items': ['staff_' + staff.lower()] if staff else []}
     if ai:
         healer['ai'] = ai
-    units += [healer, {'id': 'patient%d' % i, 'character': side + '_patient', 'side': side, 'x': 0, 'y': y, 'items': [], 'ai': 'idle'}]
+    units += [healer, {'id': 'patient%d' % i, 'character': side + '_patient', 'side': side, 'x': 0, 'y': y, 'items': [], 'ai': (other or ['idle'])[0]}]
 save('database.json', db)
 campaign = load('campaign.json')
 campaign.update(chapters=['crossing'], army=['player'], flags=[])

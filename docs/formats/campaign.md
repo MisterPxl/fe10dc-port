@@ -370,9 +370,14 @@ say whether the unit can get there. A campaign has room for 40 different tiles, 
 
 Each was seen in the running game (2026-12-22, `walk` on 2026-12-23 and also after a Battle Save; macOS ARM64, Rev 0): `tools/port/script_checks/behaviour/check.sh NEW_FOLDER`.
 
-A unit that carries only a staff that heals uses it on its own side: `advance` and `wait` walk to a wounded unit in reach, `hold` heals from its tile, `idle` does nothing.
-Seen in the game for enemy units, and with `wait` for an ally (2026-12-27, macOS ARM64, Rev 0): `tools/port/script_checks/healers/check.sh NEW_FOLDER`. `near`, `walk` and the staves that do not heal
-(Sleep, Silence, ...) were not tried. An enemy does not use a healing item or a key of a campaign for itself yet.
+What the game does besides, for every unit it plays:
+
+- **A healer** that carries only a staff that heals uses it on its own side: `advance` and `wait` walk to a wounded unit in reach, `hold` heals from its tile, `idle` does nothing.
+- **A wounded unit** (below 30 % of its HP) uses the healing item it carries that fits best. Without one it walks to a healer. `hold` uses its item, but stays on its tile; `idle` does neither, and can still be healed.
+- **A key** is only carried, as by the enemies of the disc: no `ai` opens a chest or a door.
+
+Seen in the game (2026-12-27, macOS ARM64, Rev 0): `tools/port/script_checks/healers/check.sh NEW_FOLDER` and `potions/check.sh`. Healers with `near` or `walk` and the staves that do not heal
+(Sleep, Silence, ...) were not tried.
 
 ### Arrivals
 

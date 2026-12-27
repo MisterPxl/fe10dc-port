@@ -574,12 +574,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             g += '_v%d' % brought[u['id']] if u['id'] in brought else '_t%d' % u['turn'] if 'turn' in u else ''
             kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
             kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
+            kind |= 2 if u.get('ai') == 'hold' else 0
             who = 'PID_' + u['character'] if 'character' in u else None
             want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
                 ((u['x'] + ox, u['y'] + oy), kind, who, held,
-                 act(u)))
+                 act(u) + ('SEQ_NOHEAL' if u['side'] == 'player' else 'SEQ_NORMALHEAL_NOACT' if u.get('ai') == 'idle' else 'SEQ_NORMALHEAL',)))
         got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'],
-                            (u['ai']['attack'], u['ai']['move']))
+                            (u['ai']['attack'], u['ai']['move'], u['ai']['heal']))
                            for u in g['units']] for g in groups}
         check('%s: units, rank %s' % (cid, rank), {k: sorted(map(str, v)) for k, v in want.items()} ==
               {k: sorted(map(str, v)) for k, v in got.items()} and

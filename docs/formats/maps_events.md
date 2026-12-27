@@ -431,8 +431,22 @@ first (from the file only). `SEQ_ALLUNITATTACK100` also begins with commands for
 and the row gives the function that picks who to use it on. A campaign's staff is a copy with its own record, so its healers did nothing, while the disc's Heal in the same hands healed. The two places
 that search the list (`FindAct` in `fn_80165B48.cpp` and `equiv/fn_80169558.cpp`) now ask `fe10_item_original` first. `SEQ_ALLUNITATTACK100` and `SEQ_NOMOVEATTACK100` then heal
 a wounded unit of their side, `SEQ_NOATTACK` does not (`script_checks/healers`, macOS ARM64, Rev 0, 2026-12-27) **[V]**.
-**Open**, from the code only **[C]**: the same comparison keeps the AI from other copies: healing items for itself (`ItemVal` in `fn_801633C0`, `fn_801635B8`, `fn_80163808`: Herb, Vulnerary, Concoction,
-Elixir), and keys, Holy Water, the antidote and the torch item (`lbl_80387380`, filled in `fn_80164CD0`, and `fn_801718FC`). Not changed. The disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
+The disc gives most of its healers `SEQ_ALLUNITROD100`, which was not tried.
+
+**What kind of item it is.** When the game loads its items (`fn_8010A958`), `fn_8010F988` gives each a kind for the AI (+0x14 of the record in memory) by comparing its ID with a list: 0x81 heals (Heal to Physic, Herb
+to Elixir), 0x83 to 0x88 the others, 0x13 or 0x85 an ID that is not in it. A copy was not, so no unit used its healing items, and a healer was not known as one. For a campaign the kind is now that of the item
+it copies. The choice between healing items (`ItemVal` in `fn_801633C0`, `fn_801635B8`, `fn_80163808`) compares records, and asks `fe10_item_original` too. Units with copies then do as those with the disc's
+items (`script_checks/potions`, macOS ARM64, Rev 0, 2026-12-27) **[V]**.
+
+**A wounded unit.** The heal sequence is not a program but a name and four bytes: `SEQ_NORMALHEAL` has 2, 30, 60, 1. Below 30 % of its HP a unit counts as wounded, until 60 %; the last byte lets it act on that. It uses
+an item, or else walks to a healer or a tile that heals (`fn_8015F2DC.cpp`, `fn_80164064`) **[C]**; the item and the healer were seen **[V]**. Healers only go to units that count as wounded. `SEQ_NOHEAL` never does, so nobody heals that unit;
+the `_NOACT` ones do, but do nothing themselves **[V]**. Flag 2 of the placement record keeps a unit on its tile in all this: 174 units of the disc with `SEQ_NOMOVEATTACK100` and `SEQ_NOMOVE` have it. The builder
+sets it for `hold`, and `SEQ_NORMALHEAL_NOACT` for `idle`; before, both walked to a healer when wounded.
+
+**Keys.** The AI opens chests only with flag 0x20 of the placement record, and doors with 0x10 (`fn_801288D4`, `fn_80165240`, `fn_80165528`). In the disc's files the 21 enemies with a key have neither: they
+carry it for whoever defeats them. Four thieves of bmap0111 have 0x20, no key and `SEQ_LOOTERMOVE_ESCAPE_NODOOR`. The AI's list of these items (`lbl_80387380`: the two keys, Holy Water, the antidote, `IID_JACKLIGHT`) and `fn_801718FC`
+now know copies. With both flags set by a changed builder (not kept), an enemy with `SEQ_ALLUNITATTACK100` and a copied key opened a chest two tiles further and took the item, and another opened a door, as with the
+disc's keys (2026-12-27) **[V]**. The builder does not set these flags.
 
 **Units that arrive.** The disc puts them in a group of their own (`_zNN_`) and brings it with a turn event: `event[turn 8, 8, 0]` calls `DisposRank("bmap0103_z02")`, in
 the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010BED8`, `fn_8010C408`, `fn_8010B964`) **[C]** and played for enemy, ally and other

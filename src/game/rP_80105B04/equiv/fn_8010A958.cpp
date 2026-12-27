@@ -75,6 +75,8 @@ void fn_8010FFFC(void*, u32);
 void fn_8010FE38(void*);
 #if TARGET_PC
 u8 fn_8010F988(p32arg);
+/* fn_8010F4F0.c: a campaign's item is a copy. The disc's items come first in the table. */
+FE10_PROTO extern void *(*fe10_item_original)(void *);
 #else
 u8 fn_8010F988(u32);
 #endif
@@ -177,7 +179,11 @@ void fn_8010A958() {
             B(j, 0x34) = 0;
         }
         fn_8010FE38(j);
+#if TARGET_PC
+        B(j, 0x14) = fn_8010F988(W(fe10_item_original ? fe10_item_original(j) : j, 0));
+#else
         B(j, 0x14) = fn_8010F988(W(j, 0));
+#endif
         fn_80076D48(W(j, 0), j);
         j += 0x50;
 #if TARGET_PC

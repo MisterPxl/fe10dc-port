@@ -183,9 +183,16 @@ u8 fn_80165528(Unit* u, s8 a) {
     return lbl_804183F0.done;
 }
 
+#if TARGET_PC
+/* fn_8010F4F0.c: a campaign's key is a copy */
+extern "C" FE10_PROTO void *(*fe10_item_original)(void *);
+#endif
 static inline SkA* FindSk(Unit* u, u8* it) {
     if (fn_8012BC2C(u, it)) {
         SkA* e;
+#if TARGET_PC
+        if (fe10_item_original) it = (u8*)fe10_item_original(it);
+#endif
         for (e = lbl_80387380; e->item; e++) {
             if (it == e->item && e->func) {
                 return e;

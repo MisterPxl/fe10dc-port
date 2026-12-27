@@ -35,3 +35,5 @@ check "hold, next to it: heals" 6 10+
 check "hold, 4 tiles away: does not" 7 0
 check "idle, next to it: does not" 8 0
 check "an ally, 4 tiles away: goes and heals" 9 10+
+check "the wounded one on hold does not come to the healer" 10 0
+check "the wounded one on wait comes to the healer" 11 10+

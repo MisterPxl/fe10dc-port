@@ -75,9 +75,16 @@ int fn_800A05B0(int, int, int);
 u8* fn_80158C98(void);
 }
 
+#if TARGET_PC
+/* fn_8010F4F0.c: a campaign's healing item is a copy */
+extern "C" FE10_PROTO void *(*fe10_item_original)(void *);
+#endif
 static inline s8 ItemVal(Unit* u, Inv* inv) {
     void* item = inv->item;
     int r = 0;
+#if TARGET_PC
+    if (fe10_item_original) item = fe10_item_original(item);
+#endif
     if (item == fn_8010B228(lbl_80387374)) {
         r = fn_801C8858(item);
     } else if (item == fn_8010B228(lbl_80387364)) {
