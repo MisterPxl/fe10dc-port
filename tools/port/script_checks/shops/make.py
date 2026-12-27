@@ -1,11 +1,12 @@
 """Writes a campaign of one chapter with a lane for each case of a shop. Deep water parts the lanes.
-usage: make.py SAMPLE NEW_CAMPAIGN"""
+usage: make.py SAMPLE NEW_CAMPAIGN [card]
+card: the second unit carries a copy of the Silver Card."""
 import json
 import os
 import shutil
 import sys
 
-sample, out = sys.argv[1:3]
+sample, out, *card = sys.argv[1:]
 shutil.copytree(sample, out)
 
 
@@ -35,7 +36,9 @@ db['items'] += [
     {'id': 'salve', 'name': 'Salve', 'uses': 3, 'base': 'IID_HERB', 'price': 300},
     {'id': 'ember', 'name': 'Ember', 'uses': 40, 'base': 'IID_FIRE', 'price': 520},
     {'id': 'mend', 'name': 'Mend', 'uses': 30, 'base': 'IID_LIVE', 'price': 600},
+    {'id': 'card', 'name': 'Card', 'uses': 1, 'base': 'IID_SILVERCARD', 'price': 900},
 ]
+LANES[1][1].extend(card)
 db['terrain'].append({'id': 'lake', 'name': 'Lake', 'radiant': 'deep'})
 units, places, rows = [], [], []
 for i, (who, items, kind, stock) in enumerate(LANES):

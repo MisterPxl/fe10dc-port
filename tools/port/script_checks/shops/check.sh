@@ -16,12 +16,18 @@ py "$CHECKS/campaign/verify.py" "$OUT/source" "$DISC" "$OUT/built/files" || true
 profile=$OUT/user/campaigns/river-post/saves/$(sed -nE 's/^content (.{16}).*/\1/p' "$OUT/pack.log")-1
 printf '[mods]\nwatch = on\n' > "$OUT/user/settings.ini"
 mkdir -p "$profile/mods"; cp -R "$HERE/watch" "$profile/mods/"
-play() {  # NAME INPUT
-  env FE10_USER_DIR="$OUT/user" FE10_NAND_DIR="$OUT/user/nand" FE10_FAST=1 FE10_OFFSCREEN=1 FE10_SHOT_DIR="$OUT" \
+play() {  # NAME INPUT PACKAGE USER
+  env FE10_USER_DIR="$OUT/${4:-user}" FE10_NAND_DIR="$OUT/${4:-user}/nand" FE10_FAST=1 FE10_OFFSCREEN=1 FE10_SHOT_DIR="$OUT" \
     FE10_BOT="$HERE/$1.txt" FE10_AUTOPRESS="$2" FE10_QUIT_FRAME=40000 \
-    "$HOST" --campaign "$OUT/package" "$DISC" > "$OUT/$1.log" 2>&1 || echo "FAIL $1: exit code $?"
+    "$HOST" --campaign "$OUT/${3:-package}" "$DISC" > "$OUT/$1.log" 2>&1 || echo "FAIL $1: exit code $?"
 }
+# A second campaign, where a unit carries a copy of the Silver Card.
+py "$HERE/make.py" "$ROOT/sdk/campaigns/river-post-2" "$OUT/card_source" card
+"$TOOLS/fe10_campaign_pack$EXE" "$OUT/card_source" "$DISC" "$OUT/card_package" > "$OUT/card_pack.log"
+mkdir -p "$OUT/card_user/nand"
+play card "$NEWGAME" card_package card_user &
 play bot "$NEWGAME"
+wait
 play resumed "830:0x10:5,1230:0x10:5,1600:0x100:5,2000:0x100:5"
 step() { tr -d '\r' < "$OUT/$1.log" | awk -v m="$2" '/fe10-bot: MARK / { on = $3 == m } on'; }
 menu() { step $1 $2 | sed -nE 's/.*bot: menu (.*Wait.*)/\1/p' | head -1; }
@@ -47,6 +53,7 @@ check "a unit with a full pack can buy for another one, once while the gold last
 check "the other one gets it" "$(bag bot full-buys)" "two 2 blade"
 check "a vendor sells items" "$(gold bot two-buys)" "open, 380 G,closed, 80 G"
 check "anybody in the army can get them" "$(bag bot two-buys)" "one 3 salve"
+check "a copy of the Silver Card halves the prices" "$(gold card one-buys)" "open, 1300 G,closed, 1070 G"
 echo "-- the battle save of turn 2, resumed"
 check "the shop is still open" "$(has resumed again)" 1
 check "the gold is what was left" "$(gold resumed again)" "open, 80 G,closed, 80 G"

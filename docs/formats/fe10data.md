@@ -426,8 +426,7 @@ and, four chapters later, from a save in the base, and was on the map of 1-4. Th
 - **Supports.** Without a `RelianceData` record a character has none, and the support menu shows it in
   grey. A support record that belongs to an unknown person would crash at boot (`fn_801198C8` does not check), from the code only.
 - A level-up works, with the growths and caps of the new records (2026-12-22, macOS ARM64, Rev 0, `script_checks/values`).
-- Not run: a class change, a new laguz class, the AI using a new item (it passes the item's number as a byte
-  in `fn_80155090`, not traced), the forge, the shops, the epilogue.
+- Not run: a class change, a new laguz class, the forge, the epilogue. All code that knows an item by its ID: [items_by_id.md](items_by_id.md).
 
 ## Open questions
 

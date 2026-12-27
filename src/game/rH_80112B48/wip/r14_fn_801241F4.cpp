@@ -29,6 +29,9 @@ extern Bonus fn_80107864(u8*, f32);
 extern int fn_80124A4C(Unit*, void*, void*);
 extern s8 fn_8010F030(void);
 extern void* fn_8010B228(const char*);
+#if TARGET_PC
+FE10_PROTO extern void *(*fe10_item_original)(void *);
+#endif
 extern char lbl_80369088[];
 extern void* lbl_804CA634;
 extern int fn_80117A0C(void*, int, int);
@@ -323,6 +326,9 @@ int fn_801241F4(Unit* u) {
 base = u->inv;
     if (E8(u, base, i8) && (*(u32*)(fn_801116B8(Equip4(u, base)) + 4) & 0x10)) {
         it2 = E5(u, base, i9)->item;
+#if TARGET_PC   /* fn_8010F4F0.c: a campaign's torch is a copy */
+        if (fe10_item_original) it2 = (u8*)fe10_item_original(it2);
+#endif
         if (it2 == fn_8010B228(lbl_80369088)) {
             r += 2;
         }

@@ -443,6 +443,9 @@ void fn_8017505C(FF* f, Unit* v) {
         fn_800CFC50(lbl_803E7320, v->x, (s8)*(u8*)&v->y, ((u8*)v)[0xFC], 0);
     }
 }
+#if TARGET_PC
+extern "C" FE10_PROTO void *(*fe10_item_original)(void *);
+#endif
 static inline int TblFind(Unit* u, Inv* p) {
     u8** t = fn_80077064(lbl_8036B268);
     int i;
@@ -450,10 +453,12 @@ static inline int TblFind(Unit* u, Inv* p) {
         return -1;
     }
 #if TARGET_PC
+    void* item = p->item;
+    if (item && fe10_item_original) item = fe10_item_original(item);   /* fn_8010F4F0.c: a campaign's item is a copy */
     /* TBL_STEALITEMS: list of 32-bit name words (file data: big-endian; a DOL table: native);
        item record +0 is a 32-bit name slot (FE10Data, native after loading) */
     for (i = 0; fe10_ld32_fd(t); t = (u8**)((u8*)t + 4), i++) {
-        char* s = p->item ? (char*)fe10_p32(*(const u32*)(const void*)(u8*)p->item) : 0;
+        char* s = item ? (char*)fe10_p32(*(const u32*)item) : 0;
         if (!fn_80291188(s, (u8*)fe10_p32(fe10_ld32_fd(t)))) {
             return i;
         }

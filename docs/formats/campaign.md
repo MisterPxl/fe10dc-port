@@ -477,6 +477,7 @@ A wall, cracked:
 ```
 
 - `items` is needed: what it sells, each item once and at least one. There is no `text` or `speaker`.
+- Prices are halved while someone in the army carries an item whose `base` is `IID_SILVERCARD`.
 - An armory sells weapons and tomes, crossbows too; a vendor staves, cards and other items. The game's screens have no list for anything else, so the builder refuses an item in the wrong shop, and claws in both.
   It also refuses an item without a price: some records of the disc have none, so give a copy of them a `price`.
 - The menu says **Visit**. The game's own shop opens over the map, with the shopkeepers of the disc: Muston in an armory, Aimee at a vendor. Leaving ends the action of the unit, whether it bought something or not.

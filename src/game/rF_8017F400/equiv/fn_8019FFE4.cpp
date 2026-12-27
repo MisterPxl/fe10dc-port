@@ -27,6 +27,9 @@ void StringPool(const char** p) {
     p[12] = "MP_CRIT";
     p[13] = "MD_IMPOSSIBLE";
 }
+#if TARGET_PC
+FE10_PROTO extern void *(*fe10_item_original)(void *);
+#endif
 typedef struct TexH { u16 x0, x2; } TexH;
 typedef struct TwoC { GXColor a, b; } TwoC;
 #if TARGET_PC
@@ -239,7 +242,12 @@ void fn_8019FFE4(HWin* e, void* proc) {
             xx += 0x46;
             {
             IData* d = e->item->d;
+#if TARGET_PC   /* fn_8010F4F0.c: a campaign's staff is a copy */
+            IData* o = d && fe10_item_original ? (IData*)fe10_item_original(d) : d;
+            if (fn_80291188(o ? o->x0 : 0, "IID_GODDESSROD") == 0) {
+#else
             if (fn_80291188(d ? d->x0 : 0, "IID_GODDESSROD") == 0) {
+#endif
                 strcpy(buf, fn_800D0864("MP_RNG_ALL"));
             } else {
                 mn = d ? fn_801107B8(d, 0) : 0;

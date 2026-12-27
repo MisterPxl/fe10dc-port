@@ -231,6 +231,7 @@ typedef struct BMWeapon {
     void* apack; void* aobj;     /* xwp/arrow, drawn in the right hand while drawing the bow */
     int nArFlag, nRHand, nGrip;  /* unit nodes: _cam_ (arrow flag, battle_retarget.py), _r_hand_, BW001 */
 } BMWeapon;
+extern void* (*fe10_item_look)(void* item);   /* fn_800A7528.cpp: a campaign's weapon has the model of the one it copies */
 extern void* fn_8012759C(MapUnit*);       /* the unit's equipped item slot: +0 item data (32-bit) */
 /* FE10BWeapon record of an item id, read by the port (battlemodels.cpp): the game's own table
    (rG fn_800A80F8, lbl_804CB674) is only loaded for full battle scenes */
@@ -239,7 +240,8 @@ extern int fe10_battle_weapon_of(const char* iid, char* model, int mn, int* type
    (FE10BWeaponType: 9 magic, 10 bow, 11 crossbow, ...), +0x22 big-endian attach scale (0x100) */
 static const void* BMW_Item(MapUnit* m) {
     u8* slot = (u8*)fn_8012759C(m);
-    return slot ? fe10_p32(*(u32*)slot) : NULL;
+    void* item = slot ? fe10_p32(*(u32*)slot) : NULL;
+    return item && fe10_item_look ? fe10_item_look(item) : item;
 }
 /* weapon of the equipped item, as the battle scene picks it (rG fn_800B4744: magic and bows
    in the left hand, everything else in the right) */

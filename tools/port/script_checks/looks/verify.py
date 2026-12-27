@@ -31,3 +31,7 @@ for run in ('scene', 'map'):
     check(all(read(sword, 'zu/' + p) == scene for p in ('knisL/pack.cmp', 'knisL/sw.pak')),
           run + ': the sword fight ' + ('has the sword rider, armed' if scene else 'stays on the map'))
     check('zu/knisl' not in lance.lower() and 'no.pak' not in log, run + ': nobody has the wrong model or empty hands')
+
+with open(os.path.join(sys.argv[1], 'models', 'game.log'), encoding='utf-8', errors='replace') as f:
+    held = set(re.findall(r'bmw unit \S+ xwp/(\w+) at', f.read()))
+check(held == {'IRONSWORD', 'IRONLANCE', 'BRONZEAXE'}, 'models: the units hold the weapons that theirs copy: %s' % sorted(held))

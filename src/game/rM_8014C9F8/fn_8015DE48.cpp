@@ -40,6 +40,15 @@ extern FE10_PROTO void fn_80129550(Unit*, ptr32<const void>);
 extern void fn_80129550(Unit*, void*);
 #endif
 
+#if TARGET_PC
+/* fn_8010F4F0.c: a campaign's staff is a copy. The one that the unit carries, or the disc's. */
+extern FE10_PROTO void *(*fe10_item_original)(void *);
+static inline void* Carried(Unit* u, void* it) {
+    for (int i = 0; fe10_item_original && i < 7 && u->inv[i].item; i++)
+        if (fe10_item_original(u->inv[i].item) == it) return u->inv[i].item;
+    return it;
+}
+#endif
 static inline BOOL InList(ListT* p, s16 y, s16 x) {
     BOOL r = 0;
     for (; p[0] >= 0; p += 2) {
@@ -74,6 +83,9 @@ void fn_8015DE48(Unit* u) {
     cfg->res[c->a] = 0;
     if (c->a > fn_80089C88(100)) {
         it = fn_8010B228(lbl_8036AB58);
+#if TARGET_PC
+        it = Carried(u, it);
+#endif
         sl = fn_8012C9BC(u, it);
         if (sl >= 0 && fn_8012BB48(u, it)) {
             rng = 0;
@@ -168,6 +180,9 @@ void fn_8015E238(Unit* u) {
     cfg->res[c->a] = 0;
     if (c->a > fn_80089C88(100)) {
         it = fn_8010B228(lbl_8036AB58);
+#if TARGET_PC
+        it = Carried(u, it);
+#endif
         sl = fn_8012C9BC(u, it);
         if (sl >= 0 && fn_8012BB48(u, it)) {
             rng = 0;
