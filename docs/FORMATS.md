@@ -16,6 +16,7 @@ code, or guessed.
 | [formats/containers.md](formats/containers.md) | Disc inventory, LZ10 (`.cms`/`.cmp`), IS binary container, `pack` archive, `s/` backgrounds + `s/rect.bin`, portrait table `Face/facedata.bin`, label lists of the remaining tables | `lz10.py`, `isbin.py`, `pack.py` |
 | [formats/fe10data.md](formats/fe10data.md) | `FE10Data.cms`: characters, classes, items, skills, chapters, terrain, supports, weapon triangle, groups; `FE10Growth.cms`; shop lists | `fe10data.py` |
 | [formats/items_by_id.md](formats/items_by_id.md) | Code that knows an item by its ID, and what a copy of the item does there | `tools/port/id_uses.py` |
+| [formats/people_by_id.md](formats/people_by_id.md) | The same for classes and characters | `tools/port/id_uses.py` |
 | [formats/maps_events.md](formats/maps_events.md) | Map grid `map.bin` incl. prop placement, lights and fog, unit placement `dispos_{n,h,c}.bin`, event script VM `.cmb` (all 72 opcodes, 656 native builtins), world-map curves/rects, base conversations | `mapdata.py`, `dispos.py`, `cmb.py` |
 | [formats/graphics.md](formats/graphics.md) | TPL textures (all GX formats), `.g` skeletons, `.gs` meshes, rigid and envelope (weighted, up to 4 bones) skinning, `.ga` animations; OBJ export | `tpl.py`, `gmodel.py` |
 | [formats/materials.md](formats/materials.md) | Material render state: TEV per blend mode, render lists, blend/z/cull/fog, lighting channels, terrain shader; shader pseudocode and the 193 state combinations that occur | `gmaterial.py` |

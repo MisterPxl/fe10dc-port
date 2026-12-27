@@ -1,5 +1,5 @@
 --!strict
--- In-game side of copies/check.sh: compares the record of each copy with that of the disc's item, then how far the healers see.
+-- In-game side of copies/check.sh: compares the record of each copy with that of the disc, then how far the healers see.
 local log = require("fe10.log")
 local game = require("fe10.game")
 local host = require("fe10.host")
@@ -8,29 +8,56 @@ local data = require("fe10.data")
 local map = require("fe10.map")
 
 -- What a copy has of its own.
-local own = { index = true, record_index = true, iid = true, name_msg = true, uses = true }
+local own = { index = true, record_index = true, iid = true, jid = true, pid = true, name_msg = true }
+local own_of = { item = { uses = true }, job = {}, person = { help_msg = true, job = true } } :: any
 
-local function compare()
+-- The number of the record that this one copies.
+local function base_of(kind: any, id: string): number?
+	local number = string.match(id, "^record%-(%d+)$")
+	if number then return tonumber(number) end
+	if kind ~= "item" or id == string.upper(id) then return nil end
+	return data.find("item", "IID_" .. string.upper((string.gsub(id, "-", "_"))))
+end
+
+-- What the builder changes: the right to seize goes to the unit that the chapter names, and nobody starts with more HP than the class allows.
+local function expected(record: any, copy: any): any
+	local out, n = {}, 0
+	for field, value in record do
+		if not string.match(field, "^skill_%d+$") then out[field] = value end
+	end
+	for i = 1, 128 do
+		local skill = record["skill_" .. i]
+		if skill and skill ~= "SID_HERO" then
+			n += 1
+			out["skill_" .. n] = skill
+		end
+	end
+	if copy.base_hp < record.base_hp then out.base_hp = copy.base_hp end
+	return out
+end
+
+local function compare(kind: any, name: string)
 	local count, wrong = 0, 0
-	for i = 1, data.count("item") do
-		local copy = data.get("item", i) :: any
-		local id = string.sub(copy.iid, 5)
-		if id == string.upper(id) then continue end
+	for i = 1, data.count(kind) do
+		local copy = data.get(kind, i) :: any
+		local at = base_of(kind, string.sub(copy[name], 5))
+		if not at then continue end
 		count += 1
-		local base = data.get("item", data.find("item", "IID_" .. string.upper((string.gsub(id, "-", "_")))) :: number) :: any
+		local base = data.get(kind, at) :: any
+		if kind == "person" then base = expected(base, copy) end
 		local bad = {}
 		for field, value in base do
-			if not own[field] and copy[field] ~= value then table.insert(bad, `{field} {copy[field]} not {value}`) end
+			if not own[field] and not own_of[kind][field] and copy[field] ~= value then table.insert(bad, `{field} {copy[field]} not {value}`) end
 		end
 		for field in copy do
-			if base[field] == nil then table.insert(bad, field .. " is new") end
+			if base[field] == nil and not own_of[kind][field] then table.insert(bad, field .. " is new") end
 		end
 		if #bad > 0 then
 			wrong += 1
-			log.info(`DIFFERS {copy.iid}: {table.concat(bad, ", ")}`)
+			log.info(`DIFFERS {copy[name]} from {base[name]}: {table.concat(bad, ", ")}`)
 		end
 	end
-	log.info(`COPIES {count} different={wrong}`)
+	log.info(`COPIES {kind} {count} different={wrong}`)
 end
 
 local function sees(y0: number, y1: number): number
@@ -49,7 +76,9 @@ host.on_update(function()
 	frames += 1
 	if frames < 90 * (step + 1) then return end
 	if step == 0 then
-		compare()
+		compare("item", "iid")
+		compare("job", "jid")
+		compare("person", "pid")
 		step = 1
 	elseif step == 1 then
 		-- Commands and inventories only work while the player holds the cursor.

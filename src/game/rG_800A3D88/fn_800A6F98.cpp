@@ -26,6 +26,7 @@ const char* fn_801283C0(UnitA*);
 const char* fn_801283DC(UnitA*);
 #if TARGET_PC
 extern const char* (*fe10_unit_look)(void* unit, int use);   /* rE fn_800F3360.c; 1: the battle scene */
+extern void* (*fe10_person_original)(void* person);
 #endif
 static inline int FindN(E154* e, const char* name) {
 int n;
@@ -45,7 +46,12 @@ int fn_800A6F98(E154* e, UnitA* u) {
     if (u != NULL) {
         k = FindN(e, fn_800F416C(u));
         if (k >= 0) return k;
+#if TARGET_PC
+        void* who = fe10_person_original ? fe10_person_original(fe10_p32(*(u32*)((u8*)u + 0xEC))) : NULL;
+        k = FindN(e, who ? (const char*)fe10_p32(*(u32*)who) : fn_801283C0(u));
+#else
         k = FindN(e, fn_801283C0(u));
+#endif
         if (k >= 0) return k;
 #if TARGET_PC
         const char* look = fe10_unit_look ? fe10_unit_look(u, 1) : NULL;

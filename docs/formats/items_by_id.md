@@ -53,4 +53,4 @@ No campaign gets there today:
 - **A Coin in a full pack or the convoy** (`fn_801116F4`): its rank among the items, 20000 more than others.
 - **Ragnell** (`fn_8002C86C`): a rule for one fight between two characters of the story.
 
-Classes, characters and skills have the same question. `id_uses.py` finds 6 functions for `JID_`, 20 for `PID_` and 538 for `SID_`; they were not read. A campaign takes the skills of the disc and does not copy them.
+Classes and characters have the same question: [people_by_id.md](people_by_id.md).

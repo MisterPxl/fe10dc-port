@@ -1360,6 +1360,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         result.files["Scripts/startup.cmb"] = file;
     }
     for (auto& i : p.items) result.effects.emplace_back(iid(i.id), i.base);
+    for (auto& c : p.characters) if (!c.base.empty()) result.people.emplace_back(pid(c.id), c.base);
     for (auto& c : p.classes) {
         result.looks.push_back({jid(c.id), c.base});
         for (auto& [type, base] : c.looks) result.looks.push_back({jid(c.id), base, int(weapon_type(type))});

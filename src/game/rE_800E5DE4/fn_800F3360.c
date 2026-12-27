@@ -580,6 +580,8 @@ static inline BOOL InMidRange(int v) {
 /* Campaigns (port/editor/campaign_host.cpp): what a unit looks like, 0 for the game's own choice. `use`: 0 the
    AID_* of its map model, 1 the JID_* of its battle model, 2 any text if its class has several looks. */
 FE10_PROTO const char *(*fe10_unit_look)(void *, int) = 0;
+/* The disc's record that a character of a campaign copies, or the character itself. */
+FE10_PROTO void *(*fe10_person_original)(void *) = 0;
 #endif
 
 char* fn_800F416C(MapUnit* m) {

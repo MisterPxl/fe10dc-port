@@ -23,8 +23,10 @@ void* fe10_alloc(size_t size, size_t align);          // memory the game can poi
 void* fn_80077064(const char* name);                  // the game's name registry
 void fn_80076D48(const char* name, void* data);       // adds a name; keeps the pointer to it
 void* fn_8010B228(char* id);                          // the record of an item
+void* fn_8010B1D8(char* id);                          // the record of a person
 extern void* (*fe10_item_original)(void* item);       // where the game knows an item by its ID: keys, healing staves
 extern void* (*fe10_item_look)(void* item);           // in fn_800A80F8, which finds the model of a weapon
+extern void* (*fe10_person_original)(void* person);   // where the game knows someone by the ID: battle colors
 extern const char* (*fe10_unit_look)(void* unit, int use); // in fn_800F416C, what a unit looks like
 void* fn_8012759C(void* unit);                        // the slot of the weapon in hand
 void* fn_800F0B04(const char* aid);                   // the map model of an AID_*
@@ -44,6 +46,7 @@ std::optional<Session> session;
 struct Effect { const char *name, *base; };
 std::vector<Effect> effects; // the item, and the item whose effect it has
 std::vector<Effect> copies;  // the same without the _UFX
+std::vector<Effect> people;  // characters, and those they copy
 
 bool playing = false; // a campaign, or one of its chapters from the editor
 
@@ -52,15 +55,17 @@ std::vector<rd::ClassLook> looks;
 // `at` holds a pointer of the game, or 0.
 template<class T = uint8_t> T* follow(const void* at) { return static_cast<T*>(fe10_p32(*static_cast<const uint32_t*>(at))); }
 
-// The disc's record that an item of the project copies, or the item itself.
-void* original(void* item) {
-    const char* id = item ? follow<const char>(item) : nullptr;
+// The disc's record that a record of the project copies, or the record itself.
+void* original(void* record, const std::vector<Effect>& copies, void* (*find)(char*)) {
+    const char* id = record ? follow<const char>(record) : nullptr;
     if (id)
         for (const auto& copy : copies)
             if (!std::strcmp(copy.name, id))
-                if (auto* base = fn_8010B228(const_cast<char*>(copy.base))) return base;
-    return item;
+                if (auto* base = find(const_cast<char*>(copy.base))) return base;
+    return record;
 }
+void* original_item(void* item) { return original(item, copies, fn_8010B228); }
+void* original_person(void* person) { return original(person, people, fn_8010B1D8); }
 
 // The map model of a class for this person. The disc has the same variants for most classes, such as _Cr for the
 // colors of Crimea: someone who has one for the usual class takes that of the other class.
@@ -274,6 +279,7 @@ void mount() {
     session->built.files.clear();
     share_effects(session->built.effects);
     share_looks(session->built.looks);
+    share_people(session->built.people);
     std::fprintf(stderr, "fe10: campaign: %zu built files and %zu overlays mounted\n", built,
                  session->package.project.overlays.size());
 }
@@ -286,7 +292,15 @@ void share_effects(const std::vector<std::pair<string, string>>& items) {
         if (copy.name && copy.base) copies.push_back(copy);
     }
     playing = true;
-    fe10_item_look = fe10_item_original = original;
+    fe10_item_look = fe10_item_original = original_item;
+}
+
+void share_people(const std::vector<std::pair<string, string>>& list) {
+    for (const auto& [person, base] : list) {
+        const Effect copy{keep(person), keep(base)};
+        if (copy.name && copy.base) people.push_back(copy);
+    }
+    fe10_person_original = people.empty() ? nullptr : original_person;
 }
 
 void share_looks(const std::vector<rd::ClassLook>& list) {

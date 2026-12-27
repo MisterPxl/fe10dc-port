@@ -20,6 +20,7 @@ struct Built {
     // effect by the name <IID>_UFX, which only the host can register.
     std::vector<std::pair<string, string>> effects;
     std::vector<ClassLook> looks;
+    std::vector<std::pair<string, string>> people; // new character ID, copied character ID
 };
 
 // Returns an error for the designer, or nothing. `out` is unchanged on failure. `alone` is for a project of one

@@ -24,6 +24,8 @@ void share_effects(const std::vector<std::pair<std::string, std::string>>& effec
 const char* keep(const std::string& text); // a copy where the game can point to it, for good. Null without memory
 void serve_shops(); // adds the commands that open one from a script. campaign_shop.cpp
 void share_looks(const std::vector<editor::rd::ClassLook>& looks);
+// Each character of a campaign, and the one of the disc that it copies.
+void share_people(const std::vector<std::pair<std::string, std::string>>& people);
 
 // The profile of this exact version of a campaign: its saves never meet those of another one.
 std::filesystem::path profile(const std::filesystem::path& user, const std::string& id, const std::string& content);

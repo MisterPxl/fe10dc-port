@@ -30,6 +30,9 @@ for run in ('scene', 'map'):
           run + ': the lance fight ' + ('has both fighters, armed' if scene else 'stays on the map'))
     check(all(read(sword, 'zu/' + p) == scene for p in ('knisL/pack.cmp', 'knisL/sw.pak')),
           run + ': the sword fight ' + ('has the sword rider, armed' if scene else 'stays on the map'))
+    # Those of the battle models go by the ID of the soldier, which is not that of the copy.
+    check(read(sword, 'zu/knisL/knisL_c.tpl') == scene and not read(sword, 'zu/knisL/knisL_b.tpl'),
+          run + ': the sword rider ' + ('fights in the colours of Crimea' if scene else 'needs no battle colours'))
     check('zu/knisl' not in lance.lower() and 'no.pak' not in log, run + ': nobody has the wrong model or empty hands')
 
 with open(os.path.join(sys.argv[1], 'models', 'game.log'), encoding='utf-8', errors='replace') as f:

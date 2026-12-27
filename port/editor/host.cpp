@@ -530,6 +530,7 @@ Files tell(const campaign::Project& source) {
     }
     campaign::host::share_effects(built.effects);
     campaign::host::share_looks(built.looks);
+    campaign::host::share_people(built.people);
     return std::move(built.files);
 }
 } // namespace
