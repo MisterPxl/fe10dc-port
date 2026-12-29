@@ -138,7 +138,8 @@ string chapter(const Chapter& c) {
                       ", \"side\": " + quote(u.side) + optional("deploy", u.deploy) + position(u.position) +
                       (items ? ", \"items\": " + ids(u.items) : "") + optional("drop", u.drop) + optional("ai", u.ai) +
                       (u.to ? ", \"to\": {\"x\": " + to_string(u.to->x) + ", \"y\": " + to_string(u.to->y) + "}" : "") +
-                      (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + (u.enemy_phase ? ", \"phase\": \"enemy\"" : "") + optional("if", u.flag) + optional("unless", u.unless) + "}";
+                      (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + (u.enemy_phase ? ", \"phase\": \"enemy\"" : "") + optional("if", u.flag) + optional("unless", u.unless) +
+                      (u.counted.of.empty() ? "" : ", \"flags\": {\"of\": " + ids(u.counted.of) + (u.counted.most >= 0 ? ", \"most\": " + to_string(u.counted.most) : ", \"least\": " + to_string(u.counted.least)) + "}") + "}";
            }) +
            ",\n  \"victory\": " + win +
            ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) +

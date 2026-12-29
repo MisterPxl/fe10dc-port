@@ -371,7 +371,7 @@ bool can_move(const Chapter& c, int index, Tile dest) {
 
 string arrival_name(const Unit& u) {
     return !u.turn ? "From the start" : "Turn " + std::to_string(u.turn) + (u.enemy_phase ? ", enemies' phase" : "") +
-           (u.flag.empty() ? "" : ", if " + u.flag) + (u.unless.empty() ? "" : ", unless " + u.unless);
+           (u.flag.empty() ? "" : ", if " + u.flag) + (u.unless.empty() ? "" : ", unless " + u.unless) + (u.counted.of.empty() ? "" : ", by flags counted");
 }
 
 bool move_unit(Chapter& c, int index, Tile dest) {
@@ -571,7 +571,10 @@ void rename_flag(Project& p, const string& from, const string& to) {
         for (auto& flag : c.sets) rename(flag);
         for (auto& m : c.moments) for (auto& flag : m.sets) rename(flag);
         for (auto& e : c.events) rename(e.flag), rename(e.unless);
-        for (auto& u : c.units) rename(u.flag), rename(u.unless);
+        for (auto& u : c.units) {
+            rename(u.flag), rename(u.unless);
+            for (auto& flag : u.counted.of) rename(flag);
+        }
         for (auto& w : c.next) {
             rename(w.flag), rename(w.unless);
             for (auto& flag : w.flags) rename(flag);
@@ -585,7 +588,7 @@ bool flag_used(const Project& p, const string& flag) {
     for (auto& c : p.chapters) {
         if (in(c.sets)) return true;
         for (auto& e : c.events) if (e.flag == flag || e.unless == flag) return true;
-        for (auto& u : c.units) if (u.flag == flag || u.unless == flag) return true;
+        for (auto& u : c.units) if (u.flag == flag || u.unless == flag || in(u.counted.of)) return true;
         for (auto& w : c.next) if (w.flag == flag || w.unless == flag || in(w.flags)) return true;
         for (auto& place : c.places) if (in(place.sets)) return true;
         for (auto& m : c.moments) if (in(m.sets)) return true;

@@ -543,18 +543,23 @@ With `"phase": "enemy"` beside its `turn`, a unit of another side comes as the e
 - With a turn limit in the `defeat`, the enemy of a `boss` must come before the enemies' phase of the last turn.
 - A player unit has no `phase`.
 
-A unit of another side that has a `turn` may come only under a condition: `"if"` or `"unless"` with a flag of the campaign, or both with two flags, as for a line of `events`.
+A unit of another side that has a `turn` may come only under a condition: `"if"` or `"unless"` with a flag of the campaign, or both with two flags, as for a line of `events`. With `"flags"` how many of some flags are set counts: `{"of": [...], "most": 1}` for no more than one, or `{"of": [...], "least": 2}` for two or more. All the conditions of a unit must hold.
 
 ```json
 {"id": "heir", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "turn": 3, "if": "chief_fell"}
+{"id": "rival", "character": "rival", "side": "ally", "x": 4, "y": 1, "items": [], "turn": 10, "flags": {"of": ["door_1", "door_2", "door_3"], "least": 2}}
 ```
 
 - The flags count as its turn, or the enemies' phase of it, starts, and only then. The lines of a `turn` moment of the same turn come later. If the condition does not hold, the unit never comes, and its `arrival` moment is not said.
-- A flag of an earlier chapter works, and so does one that a [moment](#moments) of this chapter sets, such as the `death` of a boss.
+- A flag of an earlier chapter works, and so does one that a [moment](#moments) of this chapter sets, such as the `death` of a boss, or a [door](#places) as a unit opens it.
+- A player unit with the `deploy` `join` can have such a condition too. When it holds as its turn starts, the unit comes and joins. When it holds at the victory, the unit joins then, as every `join` with a turn that has not come. Otherwise it never joins, and its `forced` places in later chapters are free. With the turn 99 only the victory counts.
+  No victory and no defeat can depend on such a unit, in this chapter or a later one.
 - It cannot be the enemy of a `boss` victory. It [walks](#units-that-walk) only in the lines of its own `arrival` or of a talk or a fight that names it: elsewhere nobody knows whether it is there.
 - A try with F5 takes the flags that the chapters before can have set as set.
 
-In Campaign Studio: **In the enemies' phase**, **Comes** and **Stays away** (once the campaign has flags), under the turn of arrival. To put several units on one tile, give them their turns, then drag one onto the other: the map shows how many there are, and **Units on
+`flags`, the `join` under a condition and the flag of a door were seen in the running game (2026-12-29, macOS ARM64, Rev 0): `tools/port/script_checks/tallies/check.sh NEW_FOLDER`. Not tried: a Battle Save between the flag and the turn.
+
+In Campaign Studio: **In the enemies' phase**, **Comes**, **Stays away** and **Flags counted** (once the campaign has flags), under the turn of arrival. To put several units on one tile, give them their turns, then drag one onto the other: the map shows how many there are, and **Units on
 this tile** chooses one. The scene has everybody at once, so it shows only the first to come; a try with F5 has them all.
 
 A player unit can arrive too, with any `deploy`:
@@ -629,6 +634,7 @@ A chest:
 - `turn` (0 to 3, 0 when absent) counts quarter turns. At 0 and 2 the gate stands in a wall that runs from west to east; at 1 and 3, from north to south. There is no `item` or `text`.
 - A unit opens it with an item whose `base` is `IID_DOORKEY`; one use of the key is spent. A copy of `PID_SOTHE` or `PID_HEATHER`, or whoever has `SID_KEYFREE` in its `skills`, needs no key. A key with the base `IID_TREASUREKEY` opens no door.
 - With `"sealed": true`, no unit has **Door** in its menu there, with a key or without: only the `opens` of a [moment](#moments) opens it. The checker does not look for one.
+- `set` (optional) lists flags of the campaign that are set as a unit opens the door. A sealed door has none: the moment that opens it can set them.
 - Closed, nobody enters or crosses the tile, fliers neither (from the rules of the terrain; only seen on foot). Opened, it has its painted terrain, and stays open, also in a Battle Save.
 - The builder puts the gate `gate_day01` of the disc there, which goes with the scenery `wall`. Only its own tile is closed: put walls or closed ground beside it.
 - As for a chest, the map must be a flat one, no unit or scenery can be on the tile, and the checker does not look for a key or a way.

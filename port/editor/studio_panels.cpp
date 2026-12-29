@@ -386,7 +386,9 @@ void Studio::arrival(Unit& unit, bool locked) {
             if (foes) unit.enemy_phase = true, unit.turn = turn;
             else if (unit.enemy_phase = false; unit.turn == 1) unit.turn = 0; // the first turn is the start
         }
-        if (!unit.turn) unit.flag.clear(), unit.unless.clear();
+    }
+    if (unit.side != "player" || unit.deploy == "join") {
+        if (!unit.turn) unit.flag.clear(), unit.unless.clear(), unit.counted = {};
         else if (!doc.project.flags.empty()) {
             std::vector<Record> flags = {{"","Always"}};
             for (auto& id : doc.project.flags) flags.push_back({id,"If "+id});
@@ -394,6 +396,22 @@ void Studio::arrival(Unit& unit, bool locked) {
             reference("Comes",unit.flag,flags);
             flags.front().name = "Never";
             reference("Stays away",unit.unless,flags);
+            auto& tally = unit.counted;
+            flag_boxes("Flags counted",tally.of,"arrival/flags");
+            if (tally.of.empty()) tally = {};
+            else {
+                bool most = tally.most >= 0;
+                if (!most && !tally.least) tally.least = 1;
+                const bool ticked = Checkbox("No more than so many",&most);
+                note("arrival/most");
+                if (ticked) {
+                    doc.before_change();
+                    tally.most = most ? 0 : -1, tally.least = most ? 0 : 1;
+                }
+                const int all = int(tally.of.size());
+                if (tally.most >= 0) number("So many of them set at most",tally.most,0,all-1);
+                else number("So many of them set at least",tally.least,1,all);
+            }
             EndDisabled();
             if (unit.sometimes()) wrap("The flags count as this turn starts, and only then. A line can set one after the fall of a boss, for example.",faint);
         }
@@ -508,6 +526,8 @@ bool Studio::place_properties(int index) {
                 place.sealed = sealed;
             }
         }
+        if (place.kind == "door" && !place.sealed) flag_boxes("Flags set as it opens",place.sets);
+        else place.sets.clear();
         if (place.sealed) wrap("Nobody passes until lines that play during the chapter open it: choose it there, under Doors opened after the lines.",faint);
         else if (place.kind == "door") wrap("Nobody passes until a player unit next to it opens it: with a key (an item that copies the disc's Door Key), or without "
              "one if its character copies Sothe or Heather, or has the skill Opens locks. Close the way around it with walls.",faint);

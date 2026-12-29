@@ -87,6 +87,9 @@ critical rate to 0; the bit 0x40 of byte 8 of an item makes the resistance count
 **Also closed on 2026-12-29:** secret shops, with the kind [`secret`](../formats/campaign.md#shops) of a place and its field `needs`. In the Japanese ROM they are the kind 0x15 beside 0x13 (armory) and 0x14 (vendor), and the code at 0x78df0 of the file asks whether the visitor carries item 0x71, the Member Card.
 `tools/port/script_checks/secret/check.sh NEW_FOLDER` plays them.
 
+**Also closed on 2026-12-29:** somebody who comes only when enough of something has happened, or not enough, with [`flags`](../formats/campaign.md#behaviour) of a unit and `set` of a door. In the Japanese ROM a scene asks a function (command 0x46): the one at 0x7e188 counts three fallen enemies, the one at 0x7e1e8 nine doors, and one of two swordsmen comes.
+A unit can also join the army at the victory under such a condition. `tools/port/script_checks/tallies/check.sh NEW_FOLDER` plays them.
+
 **Also closed on 2026-12-28:** ballistae, a kind of [place](../formats/campaign.md#ballistae). The three of the ROM have the ranges of the three of the disc. `tools/port/script_checks/ballistae/check.sh NEW_FOLDER` plays them with the rules and without: for that, a side of
 [`on_forecast`](SCRIPTING.md#fe10battle) now says what `weapon` it uses.
 

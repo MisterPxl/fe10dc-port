@@ -82,6 +82,7 @@ int main() {
         calm.chapters[0].units[3].enemy_phase = true;
         calm.chapters[0].units[3].flag = "dusk", calm.chapters[0].units[3].unless = "dawn";
         calm.chapters[0].units[3].to = fe10::campaign::Tile{2, 1};
+        calm.chapters[0].units[3].counted = {{"dusk", "dawn"}, 1, 0};
         calm.chapters[0].places = {{"visit", {1, 0}, "watch", "Go.", "lamp"}, {"chest", {2, 0}, {}, {}, "lamp"},
                                     {"door", {3, 0}, {}, {}, {}, 0, 0, {}, {}, true}, {"door", {0, 1}, {}, {}, {}, 1}, {"wall", {4, 0}, {}, {}, {}, 1, 20},
                                     {"visit", {0, 2}, {}, "Wait for me.", {}, 0, 0, "guide", {}, false, true, true},
@@ -116,7 +117,7 @@ int main() {
         CHECK(text.at("chapters/crossing.json").find("{\"id\": \"sway\", \"on\": \"talk\", \"unit\": \"courier\", \"with\": \"sentry\", \"joins\": true, \"also\": [\"guide\"], \"set\": [\"beacon_warned\"]}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"text\": \"Late.\", \"side\": \"left\"}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"items\": [\"hatchet\"], \"drop\": \"hatchet\", \"ai\": \"hold\", \"turn\": 3}") != std::string::npos);
-        CHECK(text.at("chapters/crossing.json").find("\"ai\": \"walk\", \"to\": {\"x\": 2, \"y\": 1}, \"turn\": 3, \"phase\": \"enemy\", \"if\": \"dusk\", \"unless\": \"dawn\"}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("\"ai\": \"walk\", \"to\": {\"x\": 2, \"y\": 1}, \"turn\": 3, \"phase\": \"enemy\", \"if\": \"dusk\", \"unless\": \"dawn\", \"flags\": {\"of\": [\"dusk\", \"dawn\"], \"most\": 1}}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"visit\", \"x\": 1, \"y\": 0, \"speaker\": \"watch\", \"text\": \"Go.\", \"item\": \"lamp\", \"gold\": 2000}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"text\": \"Wait for me.\", \"unit\": \"guide\", \"destroyable\": true, \"later\": true}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"chest\", \"x\": 2, \"y\": 0, \"item\": \"lamp\"}") != std::string::npos);

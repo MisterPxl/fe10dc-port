@@ -772,6 +772,13 @@ static int run() {
     arrive(true);
     pick("Comes",q.flags[0]); // under a condition, which goes with the turn
     CHECK(q.chapters[1].units[3].flag == q.flags[0] && tale.problem.empty() && tale.unplayable.empty());
+    hit("arrival/flags/"+q.flags[0]);
+    CHECK(q.chapters[1].units[3].counted.least == 1 && q.chapters[1].units[3].counted.most < 0 && tale.problem.empty() && tale.unplayable.empty());
+    hit("arrival/most");
+    CHECK(q.chapters[1].units[3].counted.most == 0 && !q.chapters[1].units[3].counted.least && tale.problem.empty());
+    hit("arrival/flags/"+q.flags[0]);
+    CHECK(q.chapters[1].units[3].counted.of.empty() && q.chapters[1].units[3].counted.most < 0 && tale.problem.empty());
+    hit("undo"); hit("undo"); hit("undo");
     arrive(false);
     CHECK(encode(q) == whole);
     hit("undo"); hit("undo"); hit("undo");

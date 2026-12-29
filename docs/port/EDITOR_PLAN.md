@@ -601,6 +601,8 @@ A chapter tried alone brings the next classes of its units. Campaign Studio has 
   `Dialog2Items`, then calls `BMSetChapter`. The checker follows every way with the army that can be there.
 - **In the game:** `tools/port/script_checks/ways/check.sh`, twelve chapters whose wrong ways lead to traps.
 - **In the files:** `verify.py` compares the conditions, the order, the questions and the chapter each way leads to.
+- **Arrivals too** (2026-12-29): a unit has `flags`, a count with `most` or `least`, beside `if` and `unless`, and a player unit that joins can have all three. `conditions()` in `build.cpp` gives each different condition of a chapter a group of its own; the script adds up the flags and compares, at the turn and again at the victory for who joins.
+  A door has `set`. The checker takes such a member for one who may never have joined. Campaign Studio has **Flags counted** under the turn of arrival and **Flags set as it opens** for a door. `tallies/check.sh` plays two games, `verify.py` reads the comparison back from the script.
 - **In Campaign Studio:** the section "What comes next" of a chapter, and "Flags set by the visit" of a visit. `fe10_editor_ui` clicks them; the panels were not looked at in the real application.
 - Not run: Windows, Rev 1, a try by hand, a promotion among the levels gained.
 

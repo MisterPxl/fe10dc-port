@@ -519,12 +519,34 @@ struct Catalog {
             const int first = unit.enemy_phase ? 1 : 2;
             if (unit.turn < first || unit.turn > 99) u["turn"].fail("expected an integer in " + std::to_string(first) + "..99");
         }
-        if (side != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn", "phase", "if", "unless", "drop"});
+        const bool coming = side != "player" || (u.value.find("deploy") && u.value.find("deploy")->is_string() && u.value.find("deploy")->string == "join");
+        if (coming) {
             if (u.value.find("if")) unit.flag = u["if"].ref(flags, "flag");
             if (u.value.find("unless")) unit.unless = u["unless"].ref(flags, "flag");
+            if (u.value.find("flags")) {
+                auto count = u["flags"];
+                const bool most = count.value.is_object() && count.value.find("most");
+                count.object({"of", most ? "most" : "least"});
+                Ids seen;
+                count["of"].each([&](Field f) {
+                    unit.counted.of.push_back(f.ref(flags, "flag"));
+                    if (!seen.insert(unit.counted.of.back()).second) f.fail("duplicate flag");
+                });
+                const int all = int(unit.counted.of.size());
+                if (!all) count["of"].fail("expected at least one flag");
+                if (most) {
+                    unit.counted.most = count["most"].number();
+                    if (unit.counted.most >= all) count["most"].fail("expected less than the number of flags: otherwise there is no condition");
+                } else {
+                    unit.counted.least = count["least"].number(1);
+                    if (unit.counted.least > all) count["least"].fail("expected no more than the number of flags: this unit would never come");
+                }
+            }
             if (unit.sometimes() && !unit.turn) u.fail("missing field turn");
             if (!unit.unless.empty() && unit.unless == unit.flag) u["unless"].fail("the same flag as if: this unit would never come");
+        }
+        if (side != "player") {
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn", "phase", "if", "unless", "flags", "drop"});
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
             if (unit.ai == "walk" && !u.value.find("to")) u.fail("missing field to");
             if (unit.ai != "walk" && u.value.find("to")) u["to"].fail("only the ai walk goes to a tile");
@@ -532,14 +554,14 @@ struct Catalog {
             return true;
         }
         if (u.value.find("ai")) u["ai"].fail("a player unit has none");
-        u.object({"id", "side", "deploy", "x", "y"}, {"character", "items", "turn"});
+        u.object({"id", "side", "deploy", "x", "y"}, {"character", "items", "turn", "if", "unless", "flags"});
         unit.deploy = u["deploy"].choice({"join", "forced", "free"});
         if (unit.deploy == "free") {
             u.object({"id", "side", "deploy", "x", "y"}, {"turn"});
             return false;
         }
         const bool joins = unit.deploy == "join";
-        if (joins) u.object({"id", "character", "side", "deploy", "x", "y", "items"}, {"turn"});
+        if (joins) u.object({"id", "character", "side", "deploy", "x", "y", "items"}, {"turn", "if", "unless", "flags"});
         else u.object({"id", "character", "side", "deploy", "x", "y"}, {"turn"}); // keeps the items it has
         const auto who = u["character"].ref(army, "army character");
         if (left.count(who) && !joined.count(who)) u["character"].fail(who + " left the army in an earlier chapter");
@@ -769,6 +791,7 @@ struct Catalog {
             if (named) who[unit.id] = unit.character = u["character"].ref(characters, "character");
             unit.side = u["side"].choice({"player", "enemy", "ally", "other"});
             if (unit.side == "player" && named) players.insert(unit.id);
+            if (unit.side == "player" && unit.sometimes()) missable.insert(unit.character);
             if (unit.side == "enemy") enemies.insert(unit.id);
             else if (unit.side != "player") friends.insert(unit.id);
             if (unit.turn) late[unit.id] = unit.seen();
@@ -788,7 +811,7 @@ struct Catalog {
                                                          : "expected at least one player unit");
         auto needed = [&](Field unit) {
             auto id = unit.ref(players, "player unit");
-            if (missable.count(who[id])) unit.fail(who[id] + " may never have joined: nobody has to make the visit or the talk that brings it");
+            if (missable.count(who[id])) unit.fail(who[id] + " may never have joined: nobody has to make the visit or the talk that brings it, or it comes under a condition");
             else if (mortal.count(who[id]))
                 unit.fail(who[id] + " may have died before, name it in the defeat of every earlier chapter it can fight in");
             return id;
@@ -1015,7 +1038,7 @@ struct Catalog {
             auto& place = out.places.emplace_back();
             place.kind = p["kind"].choice({"visit", "armory", "vendor", "secret", "chest", "door", "wall", "tree", "ballista"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
-            else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn", "sealed"});
+            else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn", "sealed", "set"});
             else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
             else if (place.fells()) p.object({"kind", "x", "y", "hp", "to", "terrain"});
             else if (place.shop()) p.object({"kind", "x", "y", "items"}, {"needs"});
@@ -1060,6 +1083,7 @@ struct Catalog {
             if (p.value.find("sealed")) {
                 place.sealed = p["sealed"].boolean();
                 if (!place.sealed) p["sealed"].fail("expected true, or no such field");
+                if (!place.sets.empty()) p["set"].fail("no unit opens this door: the moment that opens it can set flags");
             }
             if (p.value.find("destroyable")) {
                 place.destroyable = p["destroyable"].boolean();
