@@ -49,6 +49,9 @@ struct SkSlot {
 void unitSwapToAlternateClass(Unit* u) {
     SkSlot* p = (SkSlot*)u->skills;
     int i;
+#if TARGET_PC
+    if (!u->job || !(Job*)u->job->promoted) return;   /* no other form: the unit would lose its class and its skills */
+#endif
     for (i = 0; i < 18; i++) {
         if (p && p->item && p->b4 == 1) {
             skillTableRemoveKey(u->skills, p->item);

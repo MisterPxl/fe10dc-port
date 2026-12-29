@@ -64,6 +64,9 @@ static inline void SlotAdd(Slot* list, const Slot& s) {
     if (e == 0) {
         e = SlotEmpty(list);
     }
+#if TARGET_PC
+    if (e == 0) return;   /* all 18 places are taken: the Wii writes the skill to address 0 */
+#endif
     *e = s;
 }
 

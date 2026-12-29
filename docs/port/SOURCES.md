@@ -18,7 +18,7 @@ State on 2026-12-29. "Next" is a proposal, not a decision.
 | Function names | **PtD decomp**: 9,219 names, matched by address ([NAMES.md](NAMES.md)) | Correct those that turn out wrong |
 | Data names | `lbl_XXXXXXXX` | About 3,000 more from **PtD decomp** |
 | Structures, script commands | Our `docs/formats/` | Add field names and command descriptions from **PtD decomp** |
-| Bugs of the original game | Found one by one | List in **PtD decomp** (`port_hazards.md`). Two sites to fix here: a 19th skill, a class without another form |
+| Bugs of the original game | Found one by one. Two fixed from the list of **PtD decomp** (`script_checks/overflow`) | Go through the rest of that list (`port_hazards.md`) |
 | European disc | Not supported | **PtD decomp** has the differences between the two versions |
 | Fixes of the port | Cenzo port, up to 0.6.0 | Take the fixes we choose from **Cenzo port** |
 | Graphics, window, sound | Aurora, SDL3 | No change |

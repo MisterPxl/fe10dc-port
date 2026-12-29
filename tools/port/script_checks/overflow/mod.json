@@ -1,0 +1,13 @@
+{
+  "id": "local.test.overflow",
+  "name": "Full skill lists and classes without another form",
+  "version": "1.0.0",
+  "author": "test",
+  "description": "In-game check: a patched C0101.cmb gives a unit too many skills and transforms one that cannot.",
+  "min_port_version": "1.0.0",
+  "default": true,
+  "runtime": "fe10.luau@1",
+  "settings": [
+    { "name": "mode", "type": "int", "default": 0, "min": 0, "max": 1, "label": "Mode" }
+  ]
+}
