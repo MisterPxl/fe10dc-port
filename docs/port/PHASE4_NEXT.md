@@ -15,6 +15,8 @@ the Windows launcher checks ([MANUAL_TESTS.md](MANUAL_TESTS.md)) and the mod bro
 keeps them first unless the user decides otherwise. Most of what they still need is a person at the
 keyboard, so they can run next to steps 0 to 2. Do not close Phase 4 before them.
 
+The method for bringing a whole game over, with what the FE7 port taught, is in [PORTING_A_GAME.md](PORTING_A_GAME.md).
+
 ## 1. Where Phase 4 stands
 
 | Part | State | Evidence |
