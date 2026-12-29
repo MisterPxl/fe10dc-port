@@ -32,6 +32,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import dolmodel as M  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from names import read_source as by_address  # noqa: E402  (the sources call functions by name, this tool by address)
 
 SURVEY = os.path.join(ROOT, "build/tmp/buildtree/survey.json")
 FN_RE = re.compile(r"^fn_[0-9A-F]{8}$")
@@ -315,7 +317,7 @@ def strip_target_pc(text):
 
 def read_source(p):
     """A per-function source file as the generator reads it (TARGET_PC branches resolved)."""
-    return strip_target_pc(open(os.path.join(ROOT, p), encoding="utf-8", errors="replace").read())
+    return strip_target_pc(by_address(os.path.join(ROOT, p)))
 
 
 def _self_test_target_pc():
@@ -1239,7 +1241,7 @@ def header_closure(path):
     _HDR_CACHE[path] = (set(), {})      # (cycles)
     seen, macs = set(), {}
     try:
-        text = strip_target_pc(open(path, encoding="utf-8", errors="replace").read())
+        text = strip_target_pc(by_address(path))
     except OSError:
         return _HDR_CACHE[path]
     for line in re.finditer(r'(?m)^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]', text):
@@ -1266,7 +1268,7 @@ def header_global_functions(path):
     if path not in _HDR_FUNCS:
         names = set()
         try:
-            for ch in split_chunks(strip_target_pc(open(path, encoding="utf-8", errors="replace").read())):
+            for ch in split_chunks(strip_target_pc(by_address(path))):
                 if ch.kind == "func" and ch.name and not FN_RE.match(ch.name) and "::" not in ch.text.split("(")[0] \
                         and not re.match(r"^\s*(static|inline)\b", strip_comments(ch.text)):
                     names.add(ch.name)

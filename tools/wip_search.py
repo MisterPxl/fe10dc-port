@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from names import addresses  # noqa: E402  (the sources call functions by name, this tool by address)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, "tools/check_func.py")
@@ -79,7 +81,7 @@ def run_one(item):
     tmp = tempfile.mkdtemp(dir=TMP, prefix="wip_")
     src = os.path.join(tmp, name + ext)
     try:
-        base = strip_others(open(path).read(), name)
+        base = strip_others(addresses(open(path).read()), name)
         open(src, "w").write(base)
         _rc, out = run_check(src, region_dir)
         best = score(out, name)

@@ -9,10 +9,10 @@ before counting it as fully reference-verified. Results: build/round15_local_bat
 """
 from pathlib import Path
 import sys,re,concurrent.futures,json,os
-sys.path.insert(0,'tools');import wip_search as ws
+sys.path.insert(0,'tools');import wip_search as ws;from names import addresses
 known=set()
 for p in Path('src/game').rglob('*'):
- if p.suffix in ('.c','.cpp') and 'wip' not in p.parts:known.update(re.findall(r'\bfn_[0-9A-F]{8}\b',p.read_text()))
+ if p.suffix in ('.c','.cpp') and 'wip' not in p.parts:known.update(re.findall(r'\bfn_[0-9A-F]{8}\b',addresses(p.read_text())))
 items=[]
 for p in Path('src/game').glob('*/wip/*.cpp'):
  items.append((str(p.resolve()),str(p.parent.parent.resolve()),12,known))

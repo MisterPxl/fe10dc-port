@@ -27,6 +27,8 @@ import os
 import re
 import sys
 from collections import defaultdict
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from names import addresses  # noqa: E402  (the sources call functions by name, this tool by address)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ASM = os.path.join(ROOT, "build/RFEE01/asm")
@@ -299,7 +301,7 @@ def host_definition(path, name):
     """(param string, body) of the definition active with TARGET_PC=1"""
     full = os.path.join(ROOT, path)
     try:
-        lines = open(full, errors="replace").read().split("\n")
+        lines = addresses(open(full, errors="replace").read()).split("\n")
     except OSError:
         return None
     # mark lines inactive for TARGET_PC=1

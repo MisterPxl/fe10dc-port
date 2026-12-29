@@ -17,6 +17,9 @@ import collections
 import glob
 import os
 import re
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from names import addresses  # noqa: E402  (the sources call functions by name, this tool by address)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FLOAT = {"f32", "f64", "float", "double"}
@@ -142,7 +145,7 @@ def main():
     for path in files:
         rel = os.path.relpath(path, ROOT)
         try:
-            text = strip(open(path, errors="replace").read())
+            text = strip(addresses(open(path, errors="replace").read()))
         except OSError:
             continue
         for h in re.findall(r'#\s*include\s+"([^"]+)"', open(path, errors="replace").read()):

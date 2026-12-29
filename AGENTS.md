@@ -83,6 +83,8 @@ infrastructure ahead of time.
   touched, verification state, next faulting function or top of stack.
 - **Keep context lean.** Filter build and crash logs to the actual error and the top stack
   frames; read targeted line ranges instead of whole generated files.
+- Functions have names: `python3 tools/names.py find 8012A0F4` gives the name of an address and the
+  reverse. New code calls functions by name ([docs/port/NAMES.md](docs/port/NAMES.md)).
 - Start from the existing references: [docs/port/WINDOWS.md](docs/port/WINDOWS.md) (Win64 ABI
   fixes, `win64_abi.py`, diagnostic variables), [docs/port/PATTERNS.md](docs/port/PATTERNS.md)
   (Wii → host bug patterns), [docs/port/CRASH.md](docs/port/CRASH.md) (crash reports) and

@@ -15,11 +15,12 @@ State on 2026-12-29. "Next" is a proposal, not a decision.
 | Aspect | Today | Next |
 |---|---|---|
 | Game code (`src/game`) | Cenzo decomp, adapted to 64-bit by Cenzo port and us | Keep our files. Replace drafts (`wip/`, `equiv/`) by matched code one at a time |
-| Function and data names | `fn_XXXXXXXX` | **PtD decomp**: names for 9,223 functions and about 3,000 data symbols, matched by address |
+| Function names | **PtD decomp**: 9,219 names, matched by address ([NAMES.md](NAMES.md)) | Correct those that turn out wrong |
+| Data names | `lbl_XXXXXXXX` | About 3,000 more from **PtD decomp** |
 | Structures, script commands | Our `docs/formats/` | Add field names and command descriptions from **PtD decomp** |
 | Bugs of the original game | Found one by one | List in **PtD decomp** (`port_hazards.md`). Two sites to fix here: a 19th skill, a class without another form |
 | European disc | Not supported | **PtD decomp** has the differences between the two versions |
-| Fixes of the port | Cenzo port, up to 0.5.0. 0.6.0 is merged on the branch `merge/upstream-v0.6.0` | Bring that branch in, then take the fixes we choose from **Cenzo port** |
+| Fixes of the port | Cenzo port, up to 0.6.0 | Take the fixes we choose from **Cenzo port** |
 | Graphics, window, sound | Aurora, SDL3 | No change |
 
 ## What the player sees

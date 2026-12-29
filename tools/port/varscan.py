@@ -25,6 +25,8 @@ import subprocess
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from names import addresses  # noqa: E402  (the sources call functions by name, this tool by address)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +72,7 @@ FUNC = re.compile(r"^(?:static\s+|inline\s+|extern\s+\"C\"\s+)*[\w\s\*&:<>,]*?\b
 
 def enclosing(lines, ln):
     for i in range(ln - 1, -1, -1):
-        m = FUNC.match(lines[i])
+        m = FUNC.match(addresses(lines[i]))
         if m and not lines[i].rstrip().endswith(";"):
             return m.group(1)
     return None

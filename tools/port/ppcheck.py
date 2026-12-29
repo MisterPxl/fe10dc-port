@@ -25,6 +25,9 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from names import read_source as by_address  # noqa: E402  (tools/names.py)
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ORIG = os.path.join(ROOT, "build", "port", "orig_tree")
 
@@ -126,10 +129,10 @@ def chunk_check(rel):
     sys.path.insert(0, os.path.join(ROOT, "tools", "build"))
     import gen_tu as G
     try:
-        a = G.split_chunks(open(os.path.join(ORIG, rel), encoding="utf-8", errors="replace").read())
+        a = G.split_chunks(by_address(os.path.join(ORIG, rel)))
     except OSError:
         return ""
-    b = G.split_chunks(open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace").read())
+    b = G.split_chunks(by_address(os.path.join(ROOT, rel)))
     fa = [c.name for c in a if c.kind == "func"]
     fb = [c.name for c in b if c.kind == "func"]
     if fa != fb:

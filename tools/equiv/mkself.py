@@ -3,6 +3,8 @@
 Parent with exported fn_ bodies turned into prototypes + fragment (open fn_ only)."""
 import re,sys
 import os as _o; ROOT=_o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__))))
+sys.path.insert(0, ROOT+"/tools")
+from names import addresses  # noqa: E402  (the sources call functions by name, this tool by address)
 matched=set(open(ROOT+"/build/m2c/matched_names.txt").read().split())
 FN=re.compile(r'\b(fn_[0-9A-F]{8})\s*\(')
 
@@ -81,7 +83,7 @@ def main():
         k=a.index('--only'); only=set(a[k+1].split(',')); del a[k:k+2]
     parent,frag,out=a[:3]
     res=[]
-    psrc=open(parent).read()
+    psrc=addresses(open(parent).read())
     psrc=re.sub(r'(?m)^[A-Z_0-9]+\((?:[^\n]|\\\n)*fn_[0-9A-F]{8}(?:[^\n]|\\\n)*\)[ \t]*;?[ \t]*$','',psrc)
     for text,kind,hdr in items(psrc):
         if kind=='def':
@@ -98,7 +100,7 @@ def main():
     res.append('\n\n/* ---- from %s ---- */\n'%frag.split('src/game/')[-1])
     if cpp: res.append('extern "C" {\n')
     opens=0
-    fitems=items(open(frag).read()) if frag!='-' else []
+    fitems=items(addresses(open(frag).read())) if frag!='-' else []
     for text,kind,hdr in fitems:
         if kind=='def':
             nm=exported(hdr)

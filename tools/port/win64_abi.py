@@ -27,6 +27,10 @@ Without modifying upstream `src/game/` files on disk, this pass:
 import hashlib
 import os
 import re
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import names  # noqa: E402  (tools/names.py: the sources call functions by name, this tool by address)
+
 
 # Canonical I/F/D signatures of forwarded SDK functions with mixed float+int args
 # (verified against deps/aurora/include and port/rvl-extra).
@@ -522,7 +526,7 @@ def collect_canonical(root, rel_files):
     for rel in rel_files:
         p = os.path.join(root, rel)
         try:
-            text = open(p, encoding='utf-8', errors='ignore').read()
+            text = names.addresses(open(p, encoding='utf-8', errors='ignore').read())
         except OSError:
             continue
         if 'fn_80' not in text:
@@ -905,7 +909,7 @@ def apply_win64_abi(root, ok_files, out_dir, cxx_c_set):
                 continue
             full = os.path.join(dirpath, fn)
             rel = os.path.relpath(full, root).replace('\\', '/')
-            text = open(full, encoding='utf-8', errors='ignore').read()
+            text = names.addresses(open(full, encoding='utf-8', errors='ignore').read())
             new_text, cnt = rewrite_text(text, rel, canonical, canonical_w, canonical_r, set(), is_cpp=True)
             if cnt > 0:
                 dst = os.path.join(abi_root, rel)
@@ -931,7 +935,7 @@ def apply_win64_abi(root, ok_files, out_dir, cxx_c_set):
     n_srcs = 0
     for rel in ok_files:
         full = os.path.join(root, rel)
-        text = open(full, encoding='utf-8', errors='ignore').read()
+        text = names.addresses(open(full, encoding='utf-8', errors='ignore').read())
         is_cpp = rel.endswith('.cpp') or (rel in cxx_c_set)
         def_syms = {s for s, files in defined_in.items() if rel in files}
         new_text, cnt = rewrite_text(text, rel, canonical, canonical_w, canonical_r, def_syms, is_cpp=is_cpp)
@@ -972,7 +976,7 @@ if __name__ == '__main__':
     print(f'Canonical mixed F+I functions: {len(canon)}, total width-tracked: {len(canon_w)}')
     hits = {}
     for rel in files:
-        txt = open(os.path.join(root, rel), encoding='utf-8', errors='ignore').read()
+        txt = names.addresses(open(os.path.join(root, rel), encoding='utf-8', errors='ignore').read())
         ds = {s for s, fs in def_in.items() if rel in fs}
         _, cnt = rewrite_text(txt, rel, canon, canon_w, canon_r, ds, rel.endswith('.cpp'))
         if cnt:
