@@ -1,0 +1,92 @@
+# The flat map has a margin of 7 columns and 6 rows. Nell kills one and gains a level, Ivo dies in the enemy phase, and every chapter is
+# won by a shortcut. The first question gets the first answer. The second comes after a scene that the player skips, and gets the other.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+setexp 1 99
+cursor 8 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 1200
+shot
+pick 0x800 End
+nextturn
+wait 100
+dump
+shot
+log MARK won
+winafter 1
+pick 0x800 End
+wait 500
+press 0x100 4 40
+wait 500
+shot
+press 0x100 4 40
+wait 150
+shot
+press 0x100 4 40
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK yes
+winafter 1
+pick 0x800 End
+wait 500
+press 0x10 4 40
+wait 500
+shot
+press 0x100 4 40
+wait 150
+shot
+press 0x1 4 40
+shot
+press 0x100 4 40
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK no
+winafter 1
+pick 0x800 End
+wait 500
+press 0x100 4 40
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK flag
+winafter 1
+pick 0x800 End
+wait 500
+press 0x100 4 40
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK levels
+winafter 1
+pick 0x800 End
+wait 500
+press 0x100 4 40
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK last
+dump
+quit

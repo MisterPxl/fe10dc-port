@@ -30,8 +30,8 @@ def member(who, deploy, x, y, turn=None, items=None):
     return u
 
 
-def visit(who, x, y):
-    return {'kind': 'visit', 'x': x, 'y': y, 'speaker': who, 'text': 'Take me with you.', 'unit': who}
+def visit(who, x, y, **more):
+    return {'kind': 'visit', 'x': x, 'y': y, 'speaker': who, 'text': 'Take me with you.', 'unit': who, **more}
 
 
 def greeting(who):
@@ -47,7 +47,7 @@ def chapter(name, units, places=(), met=()):
         'events': [{'on': 'victory', 'speaker': 'nell', 'text': 'Done.'}] + [greeting(who) for who in met]})
 
 
-army = ['nell', 'rory', 'pia', 'ivo', 'wren', 'dana', 'mara', 'tess', 'olin']
+army = ['nell', 'rory', 'pia', 'ivo', 'wren', 'dana', 'mara', 'tess', 'olin', 'abel']
 db = load('database.json')
 db['characters'] = (
     [{'id': m, 'name': m.capitalize(), 'class': 'runner', 'hp': 18, 'base': 'PID_EDDIE', 'skills': []} for m in army] +
@@ -60,13 +60,13 @@ for name in os.listdir(os.path.join(out, 'chapters')):
     os.remove(os.path.join(out, 'chapters', name))
 
 # Nell visits Ivo, whose tile she stands on. Pia visits Dana, who would come by herself at turn 2. Nobody visits Wren, who comes at turn 2, nor
-# Mara, Tess and Olin: he has a turn, so he joins at the victory, and the two others never do.
+# Mara, Tess, Olin and Abel: Olin has a turn and Abel's visit says later, so they join at the victory, and the two others never do.
 chapter('first', [
     member('nell', 'join', 0, 0), member('rory', 'join', 0, 2), member('pia', 'join', 0, 6), member('ivo', 'join', 3, 0, None, ['lamp']),
     member('wren', 'join', 0, 4, 2), member('dana', 'join', 4, 6, 2), member('mara', 'join', 7, 0), member('tess', 'join', 7, 2),
-    member('olin', 'join', 7, 4, 9)],
-    [visit('ivo', 3, 0), visit('wren', 2, 2), visit('dana', 2, 6), visit('mara', 9, 0), visit('tess', 9, 1), visit('olin', 9, 2)],
-    ['ivo', 'dana', 'wren', 'olin'])
+    member('olin', 'join', 7, 4, 9), member('abel', 'join', 7, 6)],
+    [visit('ivo', 3, 0), visit('wren', 2, 2), visit('dana', 2, 6), visit('mara', 9, 0), visit('tess', 9, 1), visit('olin', 9, 2), visit('abel', 9, 3, later=True)],
+    ['ivo', 'dana', 'wren', 'olin', 'abel'])
 # Mara and Tess must stand here, but are not in the army.
 chapter('second', [member('nell', 'forced', 0, 4), member('mara', 'forced', 2, 4), member('olin', 'forced', 4, 4),
-                   member('tess', 'forced', 6, 4, 2), member(None, 'free', 0, 0)])
+                   member('tess', 'forced', 6, 4, 2), member('abel', 'forced', 6, 0), member(None, 'free', 0, 0)])

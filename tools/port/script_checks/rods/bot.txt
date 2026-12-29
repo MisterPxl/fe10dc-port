@@ -1,0 +1,216 @@
+# The flat map has a margin of 7 columns and 6 rows. The user of each row uses its staff or tome on the first unit it finds.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+log MARK silence
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK sleep
+cursor 7 7
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+dump
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+peek 4 0x110 2
+peek 5 0x110 2
+peek 6 0x110 2
+peek 7 0x110 2
+peek 8 0x110 2
+peek 9 0x110 2
+peek 10 0x110 2
+peek 11 0x110 2
+peek 12 0x110 2
+peek 13 0x110 2
+peek 14 0x110 2
+peek 15 0x110 2
+peek 16 0x110 2
+peek 17 0x110 2
+peek 18 0x110 2
+peek 19 0x110 2
+peek 20 0x110 2
+peek 21 0x110 2
+peek 22 0x110 2
+peek 23 0x110 2
+peek 24 0x110 2
+peek 25 0x110 2
+log MARK rescue
+cursor 7 8
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK hammerne
+cursor 7 9
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK barrier
+cursor 7 10
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK physic
+cursor 7 11
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK fortify
+cursor 7 12
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK unlock
+cursor 7 13
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK torch
+cursor 7 14
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+shot
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK bolting
+cursor 7 15
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Attack
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK purge
+cursor 7 16
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Attack
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+shot
+quit

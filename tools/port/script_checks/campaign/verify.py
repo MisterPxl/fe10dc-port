@@ -51,6 +51,59 @@ def texts(raw):
     return out
 
 
+def ways_on(text):
+    """What a part of the end of a chapter asks, and the chapter that it goes to."""
+    asks = [line for line in text.split('\n') if 'if (' in line]
+    counted = [line for line in asks if 'get("C_' in line and '<=' in line]
+    levels = [(people.split(), int(least, 0), others.split(), int(gained, 0)) for people, least, others, gained in
+              re.findall(r'!CampaignLevels\("([^"]*)", (\w+), "([^"]*)", (\w+)\)', text)]
+    return ([(f, not n) for n, f in re.findall(r'if \((!?)get\("C_(\w+)"\)\)', text)],
+            [(re.findall(r'get\("C_(\w+)"\)', line), int(re.search(r'<= (\w+)', line)[1], 0)) for line in counted],
+            [int(n, 0) for n in re.findall(r'if \(!\(BMGetTurn\(\) <= (\w+)\)\)', text)], levels,
+            re.findall(r'TalkEvent\("(\w+)"\);\s+Dialog2Items\("(\w+)", "(\w+)"\)', text), 'if (DialogGetRes())' in text,
+            int(re.findall(r'BMSetChapter\((\w+)\)', text)[0], 0))
+
+
+def story_end(text, way):
+    """Where the first way starts in the end of a chapter: after the last line of the story, or what follows its condition."""
+    at = max((m.end() for m in re.finditer(r'TalkEvent\("MS_\d+"\);|BGM1FadeOut_Wait\(\);', text)), default=0)
+    return at + max((m.end() for m in re.finditer(r'\n  loc_\w+:', text[at:text.find('if (', at)] if 'if (' in text[at:] else '')), default=0)
+
+
+def chapter_number(i):
+    """The number in the game of the chapter i of the project, from 0. The ending has 55; past it come chapters that the disc does not have."""
+    return i + 1 if i < 54 else i + 2
+
+
+def shown_numbers():
+    """The number of each chapter in its title: one more than the highest of those that lead to it."""
+    order, out = campaign['chapters'], [1] * len(chapters)
+    for i, ch in enumerate(chapters):
+        ways = ch.get('next', [])
+        to = [order.index(w['to']) for w in ways if 'to' in w]
+        to += [i + 1] if i + 1 < len(order) and not (ways and set(ways[-1]) in ({'to'}, {'end'})) else []
+        for k in to:
+            out[k] = max(out[k], out[i] + 1)
+    return out
+
+
+def led_to(way):
+    """What BMSetChapter gets for a way. The game adds one."""
+    return 54 if 'end' in way else chapter_number(campaign['chapters'].index(way['to'])) - 1
+
+
+def asked_way(way, i):
+    """The same for a way of the campaign. A flag that must be set skips the way with !get, one that must not with get."""
+    pids = lambda people: ['PID_' + who for who in people]
+    from_start = lambda people: [w for who in people for w in ('PID_' + who, str(tables['characters']['PID_' + who]['level']), 'JID_' + by_id['characters'][who]['class'])]
+    levels = [(pids(way['levels']['of']), way['levels']['least'], [], 0)] if 'levels' in way else []
+    levels += [(from_start(way['gained']['of']), 1, from_start(way['gained']['above']), 1)] if 'gained' in way else []
+    label = 'MS_WAY_%d' % i
+    return ([(way[k], k == 'unless') for k in ('if', 'unless') if k in way],
+            [(way['flags']['of'], way['flags']['most'])] if 'flags' in way else [], [way['turns']] if 'turns' in way else [], levels,
+            [(label, label + '_YES', label + '_NO')] if 'ask' in way else [], 'ask' in way, led_to(way))
+
+
 def orders(root):
     """The move orders of Cp/cp_data.cms, by name: number in the list, first command (words), and all other bytes."""
     b = ISBin(lz10.decompress(data(root, 'Cp/cp_data.cms')))
@@ -309,11 +362,11 @@ def spoken(raw):
     """What one message of a chapter shows: [(face, side, text)]. A window without a portrait has no face and no side."""
     flat = lambda b: ' '.join(b.replace(b'\x11', b' ').replace(b'\x10', b' ').decode().split())
     if GMAP in raw:  # the script shows who stands there
-        head, text = re.sub(rb'\x02(w\d|e[cho])|\x01[as]', b'', raw).split(GMAP)
+        head, text = re.sub(rb'\x02(mc|md|w\d|e[cho])|\x01[as]', b'', raw).split(GMAP)
         assert re.fullmatch(rb'(\x05FL\|L_\w+\|\|)?', head) and (not head or text.startswith(b'\x0c07\x0e7D\x0707'))
         return [(head[6:-2].decode() or '0', None, flat(text[9:] if head else text))]
     if raw.startswith(TEXT_ONLY):  # nobody says it
-        return [('0', None, flat(re.sub(rb'\x02(w\d|e[cho])|\x01[as]', b'', raw[len(TEXT_ONLY):])))]
+        return [('0', None, flat(re.sub(rb'\x02(mc|md|w\d|e[cho])|\x01[as]', b'', raw[len(TEXT_ONLY):])))]
     if not raw.startswith(b'\x05FL|'):
         return [(None, None, flat(raw.split(b'|\x02sd')[-1]))]
     raw = re.sub(rb'\x02(mc|md|w\d|e[cho])|\x01[as]', b'', raw)  # how the face looks and pauses
@@ -364,6 +417,7 @@ for kind, picture in [(k, e[k]) for ch in chapters for e in ch['events'] for k i
         scenery.setdefault((kind, picture), 'own_%d' % n)
 maps = own_maps(chapters)
 by_id = {t: {r['id']: r for r in db[t]} for t in db}
+shot = {by_id['items'][v['item']]['base']: v['item'] for ch in chapters for v in ch.get('places', []) if v['kind'] == 'ballista'}
 old, new = (fe10data.load(os.path.join(root, 'FE10Data.cms')) for root in (disc, built))
 
 # Records: the disc's own come first and stay as they were, offsets aside.
@@ -383,17 +437,24 @@ KINDS = {'armor': 'SFXC_ARMOR', 'horse': 'SFXC_KNIGHT', 'flier': 'SFXC_FLY', 'be
 for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters', 'pid', fe10data.parse_persons),
                           ('items', 'iid', fe10data.parse_items)):
     a, b = [[clean(r) for r in parse(d)] for d in (old, new)]
-    check('%s of the disc unchanged, %d added' % (table, len(db[table])), b[:len(a)] == a and len(b) == len(a) + len(db[table]))
-    tables[table] = {r[key]: r for r in b}
+    kept, known = [r for r in a if r[key] not in shot], {r[key]: r for r in b}
+    check('%s of the disc unchanged, %d added' % (table, len(db[table])), [r for r in b[:len(a)] if r[key] not in shot] == kept and len(b) == len(a) + len(db[table]))
+    if table == 'items' and shot:  # the game knows the weapon of a ballista by a number of 8 bits: the campaign's takes the place of the copied one
+        check('what the ballistae shoot with', all(known[base] == dict(known['IID_' + own], iid=base) for base, own in shot.items()))
+    tables[table] = {**known, **{r[key]: r for r in a}}
     for r in db[table]:
         base, made = dict(tables[table][r['base']]), tables[table][key.upper() + '_' + r['id']]
         want = {key: made[key], 'name_msg': 'M%s_%s' % (key.upper(), r['id'])}
         if table == 'classes':
-            want.update(move=r['move'], caps=dict(base['caps'], **r.get('caps', {})), skills=skills(base, r))
+            want['promo_gains'] = dict(base['promo_gains'], **r.get('gains', {}))
+            if any('promotes' in c for c in db['classes']):
+                want['next_job'] = 'JID_' + r['promotes'] if 'promotes' in r else None
+            want.update(move=r['move'], caps=dict(base['caps'], **r.get('caps', {})),
+                        skills=[s for s in skills(base, r) if s != 'SID_EVENT_CC' or 'promotes' not in r])
             if 'ranks' in r:
                 top = ranks(r)
-                # A type of `looks` starts at the rank of the class it looks like.
-                first = [tables['classes'][r['looks'][t]]['base_ranks_str'][i] if t in r.get('looks', {}) else c
+                # A type that only `looks` has starts at the rank of the class it looks like.
+                first = [tables['classes'][r['looks'][t]]['base_ranks_str'][i] if c == '-' and t in r.get('looks', {}) else c
                          for i, (t, c) in enumerate(zip(fe10data.RANK_TYPES, base['base_ranks_str']))]
                 low = ''.join(t if t == '-' or fe10data.RANK_WEXP[s] > fe10data.RANK_WEXP[t] else s for s, t in zip(first, top))
                 want.update(max_ranks_str=top, max_ranks=decoded(top), base_ranks_str=low, base_ranks=decoded(low))
@@ -403,6 +464,11 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                 want['rank'] = letter(r['rank'])
             if 'only' in r:
                 want['attributes'] = [a for a in base['attributes'] if not a.startswith('eq')] + ['eq' + owner[r['only']]]
+            if 'reaver' in r:
+                want['attributes'] = want.get('attributes', base['attributes']) + ['revatr']
+            if 'effect' in r:
+                want['attributes'] = [a for a in want.get('attributes', base['attributes']) if a != 'resire'] + ['resire'] * (r['effect'] == 'drains')
+            # `magic`, `pierces`, `halves` and `backfires` leave nothing in the files: the host does them.
             if 'price' in r:
                 want['price_per_use'] = r['price'] // r['uses']
             if 'effective' in r:
@@ -452,15 +518,21 @@ for t, at in zip(changed, SPARE):
                       flags=like['flags'] & (~1 if any(v and w != 'flier' for w, v in t.get('costs', {}).items()) else ~0),
                       move_cost=[t['costs'][w] or None if w in t.get('costs', {}) else c for w, c in zip(WALKERS, like['move_cost'])])
     terrain_name[t['id']] = ground_a[at]['name_jp']
+if shot:  # units can stand there
+    wanted[index_of['アーチ']] = dict(ground_a[index_of['平地']], **{k: ground_a[index_of['アーチ']][k] for k in ('index', 'id', 'unk_0d', 'name_jp', 'name_msg')})
 check('terrain: %d with bonuses, costs or fights of their own, the others unchanged' % len(changed), len(changed) <= len(SPARE) and wanted == ground_b)
 rest = [fe10data.parse_skills, fe10data.parse_game_data]
 check('other tables unchanged', all(json.dumps(p(old), default=str) == json.dumps(p(new), default=str) for p in rest))
 before, after = fe10data.parse_chapters(old), fe10data.parse_chapters(new)
 count = len(chapters)
 check('chapter records outside the campaign unchanged',
-      [clean(r) for r in before[:1] + before[count + 1:]] == [clean(r) for r in after[:1] + after[count + 1:]])
+      [clean(r) for r in before[:1] + before[count + 1:]] == [clean(r) for r in after[:1] + after[count + 1:len(before)]] and
+      len(after) == len(before) + max(0, count - 54))
+new_slots = ['05%d' % chapter_number(i) for i in range(54, count)]
+slots = [r['cid'] for r in before[1:min(count, 54) + 1]] + ['C' + s for s in new_slots]
+chapter_maps = [r['map'] for r in before[1:min(count, 54) + 1]] + ['bmap' + s for s in new_slots]
 fights, rows = fe10data.parse_battle_terrain(new), []
-for r, ch in zip(before[1:count + 1], chapters):
+for place, ch in zip(chapter_maps, chapters):
     flat = ch['radiant']['map'] == 'flat'
     row = dict.fromkeys(range(199))
     row[0] = SCENES['plain' if flat else 'town']
@@ -469,13 +541,16 @@ for r, ch in zip(before[1:count + 1], chapters):
     for t in db['terrain']:
         if 'radiant' in t and (flat or 'fight' in t):
             row[index_of[terrain_name[t['id']]]] = SCENES[t.get('fight', FIGHTS[t['radiant']])]
-    rows.append({'map': r['map'], 'bg_index': list(row.values())})
+    rows.append({'map': place, 'bg_index': list(row.values())})
 check('the scene of a fight on each terrain', rows == [dict(m, bg_index=[None if i is None else fights['names'][i] for i in m['bg_index']])
                                                       for m in fights['maps']])
 common, common_old = texts(data(built, 'Mess/e_common.m')), texts(data(disc, 'Mess/e_common.m'))
-slots = [r['cid'] for r in before[1:count + 1]]
 titles = {'MCT' + s[1:] + t for s in slots for t in ('', '_0', '_1', '_2')}
-check('messages of the disc unchanged, except the titles', all(common[k] == v for k, v in common_old.items() if k not in titles))
+ARCHES = {'IID_LONGARCH': 'MT_アーチろ', 'IID_IRONARCH': 'MT_アーチあ', 'IID_KILLERARCH': 'MT_アーチき'}
+rage = any(i.get('effect') == 'enrages' for i in db.get('items', []))  # an enraged unit has the disc's status Shock, by another name
+check('messages of the disc unchanged, except the titles',
+      all(common[k] == (b'Berserk' if rage and k == 'MP_SHOCK' else v) for k, v in common_old.items() if k not in titles | {ARCHES[b] for b in shot}))
+check('names of the ballistae', all(common[ARCHES[b]].decode() == by_id['items'][own]['name'] for b, own in shot.items()))
 check('names of the terrains with bonuses', all(common['MT_own_' + t['id']].decode() == t['name'] for t in changed))
 check('names', all(common['M%sID_%s' % (p, r['id'])].decode() == r['name']
                    for t, p in (('classes', 'J'), ('characters', 'P'), ('items', 'I')) for r in db[t]))
@@ -492,7 +567,7 @@ if campaign.get('flags'):
 
 person = lambda u: by_id['characters'][u['character']]
 for n, (cid, ch) in enumerate(zip(slots, chapters)):
-    r = after[n + 1]
+    r = after[n + 1 if n < 54 else len(before) + n - 54]
     unit = {u['id']: u for u in ch['units']}
     leader = 'PID_' + unit[ch['defeat']['unit']]['character']
     win, loss, name = ch['victory'], ch['defeat'], campaign['chapters'][n]
@@ -509,15 +584,15 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     texts_of = [said] + [called(u) + ' dies' for u in [loss['unit']] + loss.get('others', [])]
     texts_of += [lasting(loss['turns']) + ' complete'] if 'turns' in loss else []
     check(cid + ': goals on screen', [common[k].decode() for k in goal['win'] + goal['lose']] == texts_of)
-    same = ('unk_88', 'unk_89', 'unk_8a', 'unk_8c', 'weather', 'battle_bg', 'base_room')
-    check(cid + ': chapter record', r['cid'] == r['script'] == r['message_file'] == cid and r['chapter_no'] == n + 1 and
-          r['map'] == before[n + 1]['map'] and r['leader'] == leader and r['conditions'] == [goal] * 3 and
-          all(r[k] == before[1][k] for k in same))
-    check(cid + ': titles', common['MCT%s_2' % cid[1:]].decode() == ch['name'])
+    same = ('unk_88', 'unk_89', 'unk_8a', 'weather', 'battle_bg', 'base_room')
+    check(cid + ': chapter record', r['cid'] == r['script'] == r['message_file'] == cid and r['chapter_no'] == chapter_number(n) and
+          r['map'] == chapter_maps[n] and r['leader'] == leader and r['conditions'] == [goal] * 3 and
+          all(r[k] == before[1][k] for k in same) and r['unk_8c'] == '%02x' % bool(ch.get('preparations')) + before[1]['unk_8c'][2:])
+    check(cid + ': titles', common['MCT%s_2' % cid[1:]].decode() == ch['name'] and common['MCT%s_1' % cid[1:]].decode() == 'Ch.%d' % shown_numbers()[n])
     place, (ox, oy) = r['map'], (ch['radiant']['x'], ch['radiant']['y'])
 
     m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
-    # What the game sees at the start: a map of ours has a roof layer only for its closed doors and cracked walls.
+    # What the game sees at the start: a map of ours has a roof layer only for its closed doors, cracked walls and dead trees.
     grid, rows = m.terrain_grid('roof' if 'roof' in m.layers and ch['radiant']['map'] == 'flat' else 'main'), ch['map']
     w, h = len(rows[0]), len(rows)
     flat = ch['radiant']['map'] == 'flat'
@@ -530,11 +605,25 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     # Scenery changes the rules under its footprint: one placement for each piece, after the ground.
     under = [i['rect'] for i in m.mapinst()[1:]] if flat else []
     chests = [(v['x'] + ox, v['y'] + oy) for v in ch.get('places', []) if v['kind'] == 'chest']
-    ROOFS = {'door': '扉', 'wall': '壊れる射壁'}
+    ROOFS = {'door': '扉', 'wall': '壊れる射壁', 'tree': '枯れ木'}
     doors = [(v['x'] + ox, v['y'] + oy, v.get('turn', 0), ROOFS[v['kind']]) for v in ch.get('places', []) if v['kind'] in ROOFS]
-    check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests) + len(doors))
+    # A house that falls has its ruin on the same tiles: those of the disc's Crimea next to a visit that can be destroyed.
+    near = {(v['x'] + i, v['y'] + j) for v in ch.get('places', []) if 'destroyable' in v for i, j in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))}
+    wide = lambda p: (2, 3) if p.get('turn', 0) % 2 else (3, 2)
+    ruins = [p for p in ch.get('props', []) if p['model'].split('/')[-1] in ('house_crm01', 'house_crm02', 'bar_crm01') and
+             any(p['x'] <= x < p['x'] + wide(p)[0] and p['y'] <= y < p['y'] + wide(p)[1] for x, y in near)]
+    shooters = [(v['x'] + ox, v['y'] + oy, v.get('turn', 0), by_id['items'][v['item']]['base']) for v in ch.get('places', []) if v['kind'] == 'ballista']
+    trees = [v for v in ch.get('places', []) if v['kind'] == 'tree']
+    check(cid + ': scenery', len(under) == len(ch.get('props', [])) + len(chests) + len(doors) + len(ruins) + len(shooters) + len(trees))
+    if trees: # Each has a trunk, hidden on its tile and the next one, which BuildInstShow finds.
+        shown = [tuple(i['rect']) for i in m.mapinst() if i['model'] == 'fdtr01' and m.mapdesc()[i['desc']]['flags'] & 0x80010 == 0x80000]
+        check(cid + ': trunks', sorted(shown) == sorted((min(v['x'], v['to']['x']) + ox, min(v['y'], v['to']['y']) + oy, max(v['x'], v['to']['x']) + ox, max(v['y'], v['to']['y']) + oy) for v in trees))
+    if shooters:
+        shown = [(i['rect'], i['rot']) for i in m.mapinst() if i['model'] == 'shot01']
+        check(cid + ': ballistae', sorted((tuple(r), t) for r, t in shown) == sorted(((x, y, x, y), -64 * t % 256) for x, y, t, _ in shooters) and
+              all(grid[y][x] == 'アーチ' for x, y, *_ in shooters))
     if flat:
-        check(cid + ': a roof layer only with doors and cracked walls', ('roof' in m.layers) == bool(m.header['flags'] & 0x10000000) == bool(doors))
+        check(cid + ': a roof layer only with doors, cracked walls, dead trees and houses that fall', ('roof' in m.layers) == bool(m.header['flags'] & 0x10000000) == bool(doors or ruins))
     if doors:
         shown = [(i['x'], i['y'], i['rot']) for i in m.mapinst() if m.mapdesc()[i['desc']]['flags'] & 0x1000]
         opened = m.terrain_grid()
@@ -554,15 +643,23 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     # What a unit does in its turn: the attack and move sequences of the game.
     acts = {'advance': ('SEQ_ALLUNITATTACK100', 'SEQ_NEARESTUNITMOVE'), 'near': ('SEQ_ALLUNITATTACK100', 'SEQ_ATTACK2RANGEMOVE'),
             'wait': ('SEQ_ALLUNITATTACK100', 'SEQ_NOMOVE'), 'hold': ('SEQ_NOMOVEATTACK100', 'SEQ_NOMOVE'),
-            'idle': ('SEQ_NOATTACK', 'SEQ_NOMOVE')}
+            'idle': ('SEQ_NOATTACK', 'SEQ_NOMOVE'), 'raid': ('SEQ_ALLUNITATTACK100', 'SEQ_LOOTERMOVE')}
 
     # Whom a visit brings has a group of its own, which the visit calls. With a turn it also comes then, unless the visit was made.
     brought = {v['unit']: i for i, v in enumerate(ch.get('places', [])) if 'unit' in v}
 
     def act(u):
         if u.get('ai') == 'walk':
-            return 'SEQ_ALLUNITATTACK100', walk_order(built, (u['to']['x'] + ox, u['to']['y'] + oy))
-        return acts['idle' if u['side'] == 'player' else u.get('ai', 'advance')]
+            return 'SEQ_ALLUNITATTACK100_SHOOT100' if shooters else 'SEQ_ALLUNITATTACK100', walk_order(built, (u['to']['x'] + ox, u['to']['y'] + oy))
+        ai = 'idle' if u['side'] == 'player' else u.get('ai', 'advance')
+        if ai == 'hold' and (u['x'] + ox, u['y'] + oy) in {s[:2] for s in shooters}:
+            return 'SEQ_0313_ATK100_EXCEPTFOR_SIGRUN&TANIS', acts[ai][1]
+        return ('SEQ_ALLUNITATTACK100_SHOOT100' if shooters and acts[ai][0] == 'SEQ_ALLUNITATTACK100' else acts[ai][0]), acts[ai][1]
+    # Under a condition a group of its own, by the order of the conditions in the chapter.
+    under = lambda u: (u.get('if'), u.get('unless'))
+    conditions = [c for c in dict.fromkeys(under(u) for u in ch['units']) if c != (None, None)]
+    late = lambda u: '_c%d' % (conditions.index(under(u)) + 1) if under(u) in conditions else ''
+    when = lambda u: '_%s%d' % ('e' if 'phase' in u else 't', u['turn']) + late(u)  # in the enemies' phase, or the player's
     for rank in 'nh':
         groups = dispos.parse(os.path.join(built, 'zmap', place, 'dispos_%s.bin' % rank))['groups']
         want = {}
@@ -571,15 +668,15 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             if 'drop' in u:
                 held[len(held) - 1 - u['items'][::-1].index(u['drop'])] += '/D'
             g = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
-            g += '_v%d' % brought[u['id']] if u['id'] in brought else '_t%d' % u['turn'] if 'turn' in u else ''
+            g += '_v%d' % brought[u['id']] if u['id'] in brought else when(u) if 'turn' in u else ''
             kind = {'join': 0x1848, 'forced': 0x1C40, 'free': 0x440, None: 0x48}[u.get('deploy')]
             kind |= 4 if u['id'] == ch['defeat']['unit'] else 0
             kind |= 2 if u.get('ai') == 'hold' else 0
             who = 'PID_' + u['character'] if 'character' in u else None
             want.setdefault('%s_%s_%s' % (place, g, rank), []).append(
-                ((u['x'] + ox, u['y'] + oy), kind, who, held,
+                ((u['x'] + ox, u['y'] + oy), kind, who, held, ['SID_VILLAGEDESTROY'] if u.get('ai') == 'raid' else [],
                  act(u) + ('SEQ_NOHEAL' if u['side'] == 'player' else 'SEQ_NORMALHEAL_NOACT' if u.get('ai') == 'idle' else 'SEQ_NORMALHEAL',)))
-        got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'],
+        got = {g['name']: [(tuple(u['start']), u['flags'], u['pid'] if u['flags'] != 0x440 else None, u['items'], u['skills'],
                             (u['ai']['attack'], u['ai']['move'], u['ai']['heal']))
                            for u in g['units']] for g in groups}
         check('%s: units, rank %s' % (cid, rank), {k: sorted(map(str, v)) for k, v in want.items()} ==
@@ -599,16 +696,24 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     wanted_ends = {'event[unit_defeat "PID_%s"]' % w: 'gf_gameover' for w in [leader[4:]] + others}
     wanted_ends.update({next_turn(loss['turns']): 'gf_gameover'} if 'turns' in loss else {})
     number = int(code.rsplit('BMSetChapter(', 1)[1].split(')')[0], 0)
+    # The parts that end with BMSetChapter. The first one also has the end of the story, whose conditions are not those of a way.
+    forks = ch.get('next', [])
+    sure = bool(forks) and set(forks[-1]) in ({'to'}, {'end'})  # a way without a condition: the next chapter of the list has no part
+    parts = code.split('MapFree();', 1)[-1].split('return 0;')[:len(forks)]
+    parts[:1] = [text[story_end(text, forks[0]):] for text in parts[:1]]
+    ways = [ways_on(text) for text in parts]
+    check(cid + ': ways on', ways == [asked_way(w, i) for i, w in enumerate(forks)] and code.count('BMSetChapter(') == len(ways) + (not sure))
     check(cid + ': script', any(k.startswith(event) and v == 'gf_complete' for k, v in ends.items()) and
           len(ends) == len(wanted_ends) + 1 and wanted_ends.items() <= ends.items() and
-          number == (54 if n + 1 == count else n + 1) and all('set("C_%s")' % f in code for f in win.get('set', [])))
-    # One event for each turn with arrivals, in the player's phase. It brings the groups of that turn and no other.
+          number == (led_to(forks[-1]) if sure else 54 if n + 1 == count else chapter_number(n + 1) - 1) and all('set("C_%s")' % f in code for f in win.get('set', [])))
+    check(cid + ': who leaves the army', re.findall(r'UnitTransferToForceByPID\("PID_(\w+)", 7\)', code.split('MapFree();', 1)[-1]) == ch.get('depart', []))
+    # One event for each phase with arrivals. It brings the groups of that phase and no other.
     arrivals = {}
     for u in ch['units']:
         if 'turn' in u:
             side = {'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']]
-            arrivals.setdefault(u['turn'], set()).add('%s_v%d' % (side, brought[u['id']]) if u['id'] in brought else '%s_t%d' % (side, u['turn']))
-    want = {'event[turn %d, %d, 0]' % (t, t): sorted('DisposRank("%s_%s")' % (place, g) for g in gs) for t, gs in arrivals.items()}
+            arrivals.setdefault((u['turn'], int('phase' in u)), set()).add('%s_v%d' % (side, brought[u['id']]) if u['id'] in brought else side + when(u))
+    want = {'event[turn %d, %d, %d]' % (t, t, foes): sorted('DisposRank("%s_%s")' % (place, g) for g in gs) for (t, foes), gs in arrivals.items()}
     got = {}
     for block in code.split('event[turn ')[1:]:
         body = block.split('\n}', 1)[0]
@@ -616,6 +721,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     moments = ch.get('moments', [])
     check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss) +
           sum(m['on'] == 'turn' for m in moments))
+    for u in ch['units']:
+        if under(u) in conditions:
+            body = code.split('event[turn %d, %d, %d]' % (u['turn'], u['turn'], int('phase' in u)), 1)[1].split('\n}', 1)[0]
+            ahead = body.split('_%s%s"' % ({'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']], when(u)))[0]
+            asked = re.findall(r'(!*)get\("C_(\w+)"\)', ahead)[-sum(f is not None for f in under(u)):]
+            check('%s: %s comes under its condition' % (cid, u['id']),  # past the group: without the flag, or with it
+                  [(f, len(n)) for n, f in asked] == [(f, 1 - i) for i, f in enumerate(under(u)) if f])
     # Such a turn asks first whether the visit was made, and ends it.
     for who, i in brought.items():
         if 'turn' in unit[who]:
@@ -623,32 +735,58 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             check('%s: %s comes once' % (cid, who), 0 <= body.find('get("place_%d")' % i) < body.find('set("place_%d")' % i) < body.find('_mikata_v%d"' % i))
     # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
     joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join' and u['id'] not in brought})]
-    joins = ['InstantDisposRank("%s_mikata_v%d")' % (place, i) for i in sorted((i for who, i in brought.items() if 'turn' in unit[who]), reverse=True)] + joins
+    joins = ['InstantDisposRank("%s_mikata_v%d")' % (place, i) for i in sorted((i for who, i in brought.items() if 'turn' in unit[who] or 'later' in ch['places'][i]), reverse=True)] + joins
     won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]
     check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
+    said = {'MS_WAY_%d%s' % (i, k): w['ask'].get(v, v.capitalize()) for i, w in enumerate(ch.get('next', [])) if 'ask' in w
+            for k, v in (('', 'text'), ('_YES', 'yes'), ('_NO', 'no'))}
+    asked = {k: ' '.join(re.sub(rb'\x02w\d', b'', lines.pop(k).split(b'|')[-1].replace(b'\x11', b' ').replace(b'\x10', b' ')).decode().split()) for k in list(lines) if k.startswith('MS_WAY_')}
+    check(cid + ': the questions of the ways', {k: ' '.join(v.split()) for k, v in said.items()} == {k: v.translate({0x2019: "'", 0x2018: "'"}) for k, v in asked.items()})
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
                      for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END' and not v.startswith((b'\x05', TEXT_ONLY)) and GMAP not in v)
     plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
     # One event for each place: its texts, a flag of its own that is registered first, and the item.
     places, found = ch.get('places', []), code.split('event[location ')[1:]
     # A sealed door has no event: only moments open it. Its flag is there for them.
-    good = len(found) == sum('sealed' not in v for v in places) + ('x' in win)
+    good = len(found) == sum('sealed' not in v and v['kind'] != 'ballista' for v in places) + sum('destroyable' in v for v in places) + ('x' in win)
     for i, v in enumerate(places):
         flag = 'place_%d' % i
+        if v['kind'] == 'ballista':
+            continue
         if 'sealed' in v:
             good = good and code.count('regist("%s")' % flag) == 1 and 'event[location %d, %d, 11' % (v['x'] + ox, v['y'] + oy) not in code
             continue
-        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'armory': 9, 'vendor': 9, 'door': 11, 'chest': 12, 'wall': 58}[v['kind']], flag))]
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'armory': 9, 'vendor': 9, 'secret': 9, 'door': 11, 'chest': 12, 'wall': 58, 'tree': 58}[v['kind']], flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and ('set("%s")' % flag in mine[0]) == ('items' not in v) and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
+            [int(n, 0) for n in re.findall(r'MindGetMoney\((\w+)\)', mine[0])] == ([v['gold']] if 'gold' in v else []) and \
+            re.findall(r'set\("C_(\w+)"\)', mine[0]) == v.get('set', []) + [f for m in moments if m['on'] == 'arrival' and m['unit'] == v.get('unit', '') for f in m.get('set', [])] and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'DisposRank(' in l] == (['%s_mikata_v%d' % (place, i)] if 'unit' in v else []) and \
-            re.findall(r'CampaignShopOpen\((\d), "([^"]*)"\)', mine[0]) == ([(str(int(v['kind'] == 'vendor')), ' '.join('IID_' + n for n in v['items']))] if 'items' in v else []) and \
-            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] in ROOFS)
+            re.findall(r'CampaignShopOpen\((\d), "([^"]*)"\)', mine[0]) == ([(str(['armory', 'vendor', 'secret'].index(v['kind'])), ' '.join('IID_' + n for n in v['items']))] if 'items' in v else []) and \
+            ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] in ROOFS) and \
+            [(int(x, 0), int(y, 0), t) for x, y, t in re.findall(r'SetTerrData\((\w+), (\w+), "([^"]*)"\)', mine[0])] == ([(v['to']['x'] + ox, v['to']['y'] + oy, terrain_name[v['terrain']] or '平地')] if v['kind'] == 'tree' else []) and \
+            [(int(x, 0), int(y, 0)) for x, y in re.findall(r'BuildInstShow\((\w+), (\w+)\)', mine[0])] == ([(v['to']['x'] + ox, v['to']['y'] + oy)] if v['kind'] == 'tree' else [])
+        # Whoever destroys it: the house falls, and the flag of the visit ends it.
+        lost = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, 38, "%s"]' % (v['x'] + ox, v['y'] + oy, flag))]
+        good = good and len(lost) == ('destroyable' in v) and all(
+            [(int(x, 0), int(y, 0)) for x, y in re.findall(r'BuildDestruction\((\w+), (\w+)\)', b)] == [(v['x'] + ox, v['y'] + oy)] and 'set("%s")' % flag in b for b in lost)
     check(cid + ': places', good)
+    # The preparations: the tiles before the units stand, who stays on its tile, who cannot be chosen, and the function that opens them.
+    named = [('UnitDontMoveSallyByPID' if 'turn' not in u else 'UnitNeverSallyByPID', 'PID_' + u['character']) for u in ch['units']
+             if u['side'] == 'player' and 'character' in u and u['id'] not in {v.get('unit') for v in places} and ('turn' not in u or u['deploy'] == 'forced')]
+    sally = re.findall(r'(\w*Sally\w*|InstantDisposRank|Opening2)\("?([^")]*)', code.split('event[', 1)[0])
+    army = r['map'] + '_mikata'
+    check(cid + ': preparations', [s for s in sally if s[0] != 'InstantDisposRank'] ==
+          ([('SallySetByGroupRank', army)] + named + [('Opening2', '')]) and sally[:2] == [('SallySetByGroupRank', army), ('InstantDisposRank', army)]
+          if ch.get('preparations') else 'Sally' not in code and 'Opening2' not in code)
     tough = re.findall(r'SetFragile\((\w+), (\w+), (\w+)\)', code)
     check(cid + ': gold', [int(g, 0) for g in re.findall(r'BMSetMoney\((\w+)\)', code)] == ([campaign['gold']] if n == 0 and campaign.get('gold') else []))
-    check(cid + ': HP of the walls', [tuple(int(n, 0) for n in t) for t in tough] == [(v['x'] + ox, v['y'] + oy, v['hp']) for v in places if v['kind'] == 'wall'])
+    shots = re.findall(r'SetShooter\((\w+), (\w+), (\w+), "(\w+)"\)', code)
+    check(cid + ': weapons of the ballistae', [(int(x, 0), int(y, 0), int(d, 0), base) for x, y, d, base in shots] == [(x, y, 0, base) for x, y, _, base in shooters])
+    hidden = [(int(x, 0), int(y, 0)) for x, y in re.findall(r'BuildInstHide\((\w+), (\w+)\)', code)]
+    check(cid + ': the trunks wait hidden', hidden == [(v['to']['x'] + ox, v['to']['y'] + oy) for v in places if v['kind'] == 'tree'])
+    check(cid + ': HP of the walls', [tuple(int(n, 0) for n in t) for t in tough] == [(v['x'] + ox, v['y'] + oy, v['hp']) for v in places if v['kind'] in ('wall', 'tree')])
     check(cid + ': item won', re.findall(r'UnitGetItemShowing\(UnitGetByPID\("(\w+)"\), "(\w+)"\)', code) == ([(leader, 'IID_' + win['item'])] if 'item' in win else []))
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
                       for e in [e for e, behind, _ in in_scenes(ch.get('events', [])) if 'side' not in e and not behind] + [v for v in places if v['kind'] == 'visit'])
@@ -683,9 +821,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
                                                                      pid(m.get('with')), kind == 'battle' or side == 'player', flag)
             body = code.split(heads[m['id']], 1)[-1].split('\n}', 1)[0]
             good = good and all('set("C_%s")' % f in body for f in m.get('set', []))
-            won = ['moment_%d' % k for k, o in enumerate(moments) if o.get('joins') and o['with'] == m['with']] if 'joins' in m else []
+            won = ['moment_%d' % k for k, o in enumerate(moments) if o.get('joins') and o['with'] in [m['with']] + m.get('also', [])] if 'joins' in m else []
             good = good and all('set("%s")' % f in body for f in won) and \
-                re.findall(r'UnitTransferToForceByPID\("(\w+)", (\w+)\)', body) == ([(pid(m['with']), '0')] if won else [])
+                re.findall(r'UnitTransferToForceByPID\("(\w+)", (\w+)\)', body) == ([(pid(who), '0') for who in [m['with']] + m.get('also', [])] if won else [])
             apart = [pid(o['with']) for o in moments if kind == o['on'] == 'battle' and 'with' not in m and o['unit'] == m['unit'] and 'with' in o]
             good = good and code.count(heads[m['id']]) == 1 and code.count('regist("%s")' % flag) == 1 and 'set("%s")' % flag in body and \
                 [l.split('"')[1] for l in body.split('\n') if 'BossTalkExclusion(' in l] == apart
@@ -697,10 +835,11 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         # nobody made, or a visit. Then the other triggers.
         greets = lambda who: [m['id'] for m in moments if m['on'] == 'arrival' and m['unit'] in who]
         come = []
-        for t in sorted(arrivals):
-            by_visit = [v['unit'] for v in places if 'unit' in v and unit[v['unit']].get('turn') == t]
-            come.append(('turn %d' % t, 'event[turn %d, %d, 0]' % (t, t), 'DisposRank(',
-                         sum([greets({u['id']}) for u in ch['units'] if u.get('turn') == t and u['id'] not in brought] + [greets({w}) for w in by_visit], [])))
+        for t, foes in sorted(arrivals):
+            by_visit = [v['unit'] for v in places if 'unit' in v and unit[v['unit']].get('turn') == t and not foes]
+            come.append(('turn %d, %d' % (t, foes), 'event[turn %d, %d, %d]' % (t, t, foes), 'DisposRank(',
+                         sum([greets({u['id']}) for u in ch['units'] if u.get('turn') == t and int('phase' in u) == foes and u['id'] not in brought and under(u) not in conditions] + [greets({w}) for w in by_visit] +
+                             [greets({u['id']}) for c in conditions for u in ch['units'] if under(u) == c and u['turn'] == t and int('phase' in u) == foes], [])))
         for i, v in enumerate(places):
             if 'unit' in v: come.append(('visit %d' % i, 'event[location %d, %d, 9, "place_%d"]' % (v['x'] + ox, v['y'] + oy, i), 'DisposRank(', greets({v['unit']})))
         for trigger, head, first, triggers in [c for c in come if c[3]] + [(t, h, None, None) for t, h in heads.items()]:
@@ -715,7 +854,11 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
                 bodies = bodies[:1]
             elif any(m['on'] == 'death' and heads[m['id']] == head for m in moments):
                 bodies = bodies[1:]
+            if trigger == 'start' and ch.get('preparations'): # the intro before them, the start after them
+                bodies.append(code.split('Opening2() {', 1)[-1].split('\n}', 1)[0])
             body = '\n'.join(bodies)
+            if 'TalkEvent("MS_WAY_' in body:  # the questions of the ways come after the story, on a screen of their own
+                body = body.split('TalkEvent("MS_WAY_')[0].rsplit('Comeback();', 1)[0]
             said = framed(body, lines)
             want, mapped = [], False
             for e, behind, place in sum(([i for i in in_scenes(ch['events']) if i[0]['on'] == on]
@@ -848,7 +991,13 @@ if any(music):
     was, now = [{r['label']: r for r in t.dump('bgm')} for t in (quiet, loud)]
     themes, hosts = dict(zip(slots, music)), {}
     ok = True
-    for a, b in zip(quiet.dump('map_bgm'), loud.dump('map_bgm')):
+    quiet_rows, loud_rows = quiet.dump('map_bgm'), loud.dump('map_bgm')
+    if any(music[54:]):  # rows for the new chapters, before the one that serves all others
+        at = next(i for i, r in enumerate(quiet_rows) if not r['chapter'])
+        like = next(r for r in quiet_rows if r['chapter'] == slots[0])
+        quiet_rows[at:at] = [dict(json.loads(json.dumps(like)), chapter=s) for s in slots[54:]]
+        ok &= len(quiet_rows) == len(loud_rows)
+    for a, b in zip(quiet_rows, loud_rows):
         want = themes.get(a['chapter'])
         if want and want.endswith('.wav'):
             ok &= hosts.setdefault(want, b['map'][0]) == b['map'][0]

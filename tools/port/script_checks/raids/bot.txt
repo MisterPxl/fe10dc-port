@@ -1,0 +1,32 @@
+# The first pictures show the houses of the first two lanes before and after. The flat map has a margin of 7 columns and 6 rows. One unit makes its visit, then the others do what they want for three turns.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+cursor 18 8
+wait 60
+shot
+cursor 18 32
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Visit
+wait 200
+press 0x100 4 200
+press 0x100 4 200
+nextturn
+need 0 40 60000
+cursor 18 8
+wait 90
+shot
+nextturn
+need 0 40 60000
+cursor 18 14
+wait 90
+shot
+nextturn
+wait 60
+shot
+quit

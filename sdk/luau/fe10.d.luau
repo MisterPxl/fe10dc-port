@@ -615,6 +615,8 @@ export type LevelupRoll = {
 export type ForecastSide = {
 	--- Unit number (as in fe10.units); absent when it cannot be resolved.
 	unit: number?,
+	--- IID_* of what this side strikes with, a ballista for whoever shoots with one; absent when it cannot strike back.
+	weapon: string?,
 	attack: number,
 	defense: number,
 	--- From its formula only; not independently confirmed.

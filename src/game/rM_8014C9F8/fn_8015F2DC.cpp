@@ -119,7 +119,13 @@ struct DrvProc : Proc {
 void fn_8015F8C4(DrvProc* p) { fn_80083DC4(p, (u8)p->next); }
 
 #pragma use_lmw_stmw off
+#if TARGET_PC
+extern int fe10_everyone_hostile; /* fn_8010DB48.cpp */
+#endif
 void fn_8015F8D0(void* p) {
+#if TARGET_PC
+    fe10_everyone_hostile = 0; /* the choice is made: what the action brings about, such as a victory, knows the sides again */
+#endif
     if (lbl_804183F0.done != 0) {
         fn_80168BC0(p);
     }

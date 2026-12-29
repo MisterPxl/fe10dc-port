@@ -104,7 +104,13 @@ static inline LUnit* UnitGet(int id) {
     return 0;
 }
 void fn_8010E054(SideL* l, LUnit* u);
+#if TARGET_PC
+int fe10_everyone_hostile = 0; /* while the computer chooses what an enraged unit does (port/editor/campaign_host.cpp) */
+#endif
 static inline u8 Rel(u32 a, u32 b) {
+#if TARGET_PC
+    if (fe10_everyone_hostile) return 1;
+#endif
     if (a == b) return 0;
     if ((fn_80060728(lbl_803CAB38)->w & 3) == 2) return 1;
     if (a == 1 || b == 1) return 1;

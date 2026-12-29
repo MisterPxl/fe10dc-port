@@ -144,6 +144,8 @@ inline constexpr const char* own_terrains[]{
 };
 // Of the terrain at `index`, or nullptr when it changes nothing or there are too many.
 const char* own_terrain(const Project& p, size_t index);
+// The terrain of the game behind one of the project.
+const char* rules_of(const Project& p, const string& terrain);
 
 // The class of the game behind a project's preset, or nothing.
 string preset_job(const string& key);
@@ -195,8 +197,33 @@ inline constexpr Scenery chest{"bmap0000/trsr01", "Treasure chest", "bmap0000", 
 inline constexpr Scenery door{"door", "Door", "bmap0104", "gate_day01", 1, 1, "\x94\xe0", 100}; // 扉
 // A wall that falls to attacks: for the game, a door with HP. As in C0105.
 inline constexpr Scenery cracked{"cracked", "Cracked wall", "bmap0105", "wall_sand_br01", 1, 1, "\x89\xf3\x82\xea\x82\xe9\x8e\xcb\x95\xc7", 100}; // 壊れる射壁
-inline bool opens(const Scenery* kind) { return kind == &door || kind == &cracked; } // a roof that DoorOpen takes away
-inline const Scenery& piece(const campaign::Place& p) { return p.kind == "door" ? door : p.kind == "wall" ? cracked : chest; } // of a closed place
+// A dead tree that falls to attacks, as a wall does. It leaves a trunk, which waits hidden on its tile and the next one.
+inline constexpr Scenery snag{"snag", "Dead tree", "bmap0109", "fdtr03", 1, 1, "\x8c\xcd\x82\xea\x96\xd8", 120}; // 枯れ木
+inline constexpr Scenery trunk{"trunk", "Fallen tree", "bmap0307", "fdtr01", 2, 1, "", 0};
+constexpr int trunk_sinks = 40, trunk_top = 15; // in hundredths of a tile. A step of 20 between two tiles stops units
+// What stands before the archer of a ballista, half a tile ahead of the middle of their tile. The game turns it to where it shoots.
+inline constexpr Scenery ballista{"ballista", "Ballista", "bmap0107", "shot01", 1, 1, "", 0};
+constexpr char ballista_ground[] = "\x83\x41\x81\x5b\x83\x60"; // アーチ, whose window tells what is left to shoot. On the disc nobody can enter it
+// The items of the disc that a ballista can shoot with, each with the message that names it in that window. The game finds the
+// weapon of a ballista by a number of 8 bits, too few for the items of a campaign: one that copies these takes the place of the copied one.
+struct Arch { const char* item; const char* message; };
+inline constexpr Arch arches[]{
+    {"IID_LONGARCH", "MT_\x83\x41\x81\x5b\x83\x60\x82\xeb"},   // アーチろ
+    {"IID_IRONARCH", "MT_\x83\x41\x81\x5b\x83\x60\x82\xa0"},   // アーチあ
+    {"IID_KILLERARCH", "MT_\x83\x41\x81\x5b\x83\x60\x82\xab"}, // アーチき
+};
+inline const Arch* arch(const string& base) {
+    for (auto& a : arches) if (base == a.item) return &a;
+    return nullptr;
+}
+inline bool opens(const Scenery* kind) { return kind == &door || kind == &cracked || kind == &snag; } // a roof that DoorOpen takes away
+// The disc's houses that BuildDestruction brings down, and what it leaves: a model that waits hidden on the same tiles.
+inline constexpr Scenery ruin{"ruin", "Ruin", "bmap0202", "des_crm01", 3, 2, "", 0};
+inline bool can_fall(const Scenery& kind) {
+    const string model = kind.model;
+    return model == "house_crm01" || model == "house_crm02" || model == "bar_crm01";
+}
+inline const Scenery& piece(const campaign::Place& p) { return p.kind == "door" ? door : p.kind == "wall" ? cracked : p.fells() ? snag : p.shoots() ? ballista : chest; } // of a closed place or a ballista
 const Scenery* scenery(const string& key); // or nullptr
 
 // The terrain that a piece puts in place of the painted one, or "" when that stays.
@@ -215,6 +242,7 @@ struct Placed {
     }
     int width() const { return turn%2 ? kind->depth : kind->width; }
     int depth() const { return turn%2 ? kind->width : kind->depth; }
+    Tile root() const { return {tile.x + (turn == 2 ? width() - 1 : 0), tile.y + (turn == 1 ? depth() - 1 : 0)}; } // of a trunk
 };
 // Reads a file of the disc itself, never one of a mod. False when the disc has none.
 using Disc = std::function<bool(const string& path, Bytes& out)>;

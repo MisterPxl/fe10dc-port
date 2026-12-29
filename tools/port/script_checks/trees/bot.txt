@@ -1,0 +1,93 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit walks one tile, next to its tree.
+# After Break Terrain the game asks for the weapon and the tree: OK takes the first of each.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK blocked
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 11 6
+wait 20
+press 0x100 4 150
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+log MARK north
+cursor 13 14
+wait 30
+press 0x100 4 60
+cursor 14 14
+wait 20
+press 0x100 4 150
+pick Break Terrain
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+shot
+wait 30
+log MARK south
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 8 10
+wait 20
+press 0x100 4 150
+pick Break Terrain
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+shot
+wait 30
+log MARK west
+cursor 17 8
+wait 30
+press 0x100 4 60
+cursor 16 8
+wait 20
+press 0x100 4 150
+pick Break Terrain
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+log MARK east
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+pick Break Terrain
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+shot
+wait 30
+log MARK foes
+need 0 40 60000
+wait 1500
+shot
+wait 30
+log MARK save
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+quit

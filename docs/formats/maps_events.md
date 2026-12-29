@@ -417,6 +417,7 @@ the ally side (`script_checks/behaviour`, macOS ARM64, Rev 0, 2026-12-22) **[V]*
 | `SEQ_ALLUNITATTACK100` | `SEQ_NOMOVE` | attacks who it can reach, or else stays |
 | `SEQ_NOMOVEATTACK100` | `SEQ_NOMOVE` | attacks from its tile only |
 | `SEQ_NOATTACK` | `SEQ_NOMOVE` | does nothing |
+| `SEQ_ALLUNITATTACK100` | `SEQ_LOOTERMOVE` | attacks who it can reach, or else goes to destroy the nearest village (4.2, "A village that falls"), or else walks to the nearest opponent |
 | `SEQ_ALLUNITATTACK100` | one that starts with `CP_POINTMOVE` | attacks who it can reach, or else walks to a tile and stays |
 
 A sequence starts with two commands that are not run: `0xfffffffe` with a pointer to its name at 0x18, then `0xffffffff` with its place in `CP_MOVSEQ_LIST` (121
@@ -452,9 +453,12 @@ disc's keys (2026-12-27) **[V]**. The builder does not set these flags.
 the player's phase. `DisposRank` waits until they stand. From the code (`fn_8010BED8`, `fn_8010C408`, `fn_8010B964`) **[C]** and played for enemy, ally and other
 (`script_checks/arrivals`, macOS ARM64, Rev 0, 2026-12-22) **[V]**:
 
+- The third number of the event is the phase: 0 the player's, 1 the enemies'. C0307 has `event[turn 5, 5, 1]` with `DisposRank("bmap0307_z01")`. An enemy that comes so walks and attacks in that same
+  phase, and a talk there is shown (played 2026-12-27). The phases follow each other in the order 0, 3 (other), 1, 2 (ally).
 - In a group of gtype 1, as nearly all `_zNN_` groups are, a unit whose tile is taken goes to the free tile that costs it the least movement. In a group of another gtype
   the code leaves that unit out (not played).
 - A record of side 1 to 3 with flag 8 makes a new unit, also when its PID is on the map or has died there.
+- Around `DisposRank` the event may ask a flag with `get`: the group comes or not. An event of the enemies' phase knows a flag set in the player's phase of that turn (`script_checks/arrivals`, 2026-12-27) **[V]**.
 - `ForceGetCount(1)` counts who is on the map: a rout does not wait for a group that has not come.
 
 For the player the disc does the same: Sothe joins at turn 3 of C0103 with `bmap0103_z01`, flags 0x48. A group whose name contains `_mikata` follows the rules below at any turn
@@ -586,9 +590,16 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
 | 42 | Arrive (`fn_80051A14`) | **the function itself decides** | `到達隠す` | yes |
 
 - **Visit, as the disc writes it** (C0102, C0202): `VisitIn`, `TalkEvent_Visit(text)`, `VisitOut`, `set(flag)`, `MindGetItem(iid)`. The flag is the one in the event's
-  parameters, registered by `Startup` with `regist`. `VisitIn` does nothing (`fn_800DE5FC` returns 1). `MindGetItem` is a function of `startup.cmb`: it shows "You got ...",
+  parameters, registered by `Startup` with `regist`. `VisitIn` does nothing (`fn_800DE5FC` returns 1). One talk may bring several units: `UnitTransferToForceByPID` once for each (C0108: Sothe with Tormod, for Muarim and Vika too; C0308). It does nothing for who is not there or has fallen **[V]**.
+  `MindGetMoney(gold)` gives gold and says so (chests and base conversations: C0105, C0107; a visit of ours, `script_checks/places`, macOS ARM64, Rev 0, 2026-12-27) **[V]**.
+  `MindGetItem` is a function of `startup.cmb`: it shows "You got ...",
   and with 7 items carried it asks which one to drop. Each village of C0202 has a second event with id 38 and the same flag, which plays an axe attack and `BuildDestruction`.
   Seen in the game without the two `Visit` calls (`script_checks/places`, macOS ARM64, Rev 0, 2026-12-22).
+- **A village that falls, as the disc writes it** (C0202) **[V]:** the AI runs event 38. Command 0xCC of `SEQ_LOOTERMOVE` (`fn_8015B738`) wants the skill `SID_VILLAGEDESTROY`, which only `JID_BANDIT` has, and takes the nearest
+  tile it can reach with an event 38 whose flag is not set (`fn_80171A20`). Without one the sequence goes on as `SEQ_NEARESTUNITMOVE`. The attack sequence runs first.
+  `BuildDestruction(x, y)` looks on the tile, then on its four neighbours, for a model with flag 0x40000 (`fn_80135A54`), then for one with 0x800 there, a roof object (2.3), which it takes away (`fn_8013C80C`). It shows the model with
+  flag 0x20000 on the same tiles, which was hidden: `des_crm01` under `house_crm01`, `house_crm02` and `bar_crm01` on 0202. Without flag 0x800 nothing falls, and the event goes on. Played with a map of our own
+  (`script_checks/raids`, macOS ARM64, Rev 0, 2026-12-27), also by a class with a sword. `house_day01`, `house_day02`, `house_day04`, `house_beg07` and the tents of 0304 have the flags too, without a ruin on their maps; not tried.
 - **Door and chest, as the disc writes them** (C0103, C0104): `DoorOpen(x, y)` or `TBoxOpen(x, y)`, then `set(flag)`, and `MindGetItem` for a chest. Both were played (`script_checks/chests` and `doors`, macOS ARM64, Rev 0, 2026-12-22):
   the unit stands **next to** the tile, not on it. `fn_8003AA60` looks at the four neighbours with a mask (1 chests, 2 doors) and `fn_8003BE9C` keeps those with an event 12 or 11.
   `fn_80172B18` is the same test for the AI, which also wants a free inventory slot for a chest.
@@ -603,11 +614,18 @@ flag is not set. Choosing the entry runs the function; choosing Wait does not.
   as `扉`, 182, which nobody enters, fliers neither) and the main panel the open ground. `DoorOpen` finds the model with `fn_80135800(0x1000, 0x10)`, writes the object 0x21, plays the animation and marks the instance as gone, so `fn_801379F8` no longer
   applies its roof panels **[C]**. The maps of the disc have a different model each (`gate_day01` on 0104 with event 11 at (18, 12), `indr0405dr01`...). Breakable walls (`壊れる…`) and towers have the same flags.
   A roof layer that equals the main one except under the doors is enough. The menu asks which door to open, even when there is only one. A Battle Save keeps the open doors.
+- **A ballista is a map object of type 7 [V]:** `SetShooter(x, y, dir, "IID_...")` (`fn_80097EEC`, `fn_800663D8`), called as the chapter starts, on the tile of the archer. It keeps the number of the item in 8 bits, the shots left, and `dir`: 1 left, 2 right, 4 south, 8 north limit
+  the targets to that side (`fn_80117E30`); 0, which the disc never uses, leaves all sides. C0107 has `SetShooter(9, 5, 4, ...)` with the model `shot01` on (9, 6), the tile in front, whose terrain `アーチ` nobody on foot enters. The shot turns the model that it finds on the tile or beside it (`fn_80135A54`).
+  The window of the terrain `アーチ` or `投石器` adds the name, the might and the shots left of a ballista within one tile (`fn_80066DA8`, `fn_801AC084`). Who may shoot has the skill `SID_SHOOT`, of the classes ARCHER, SNIPER, SNIPER_SP and SAGITTARY (menu: `fn_8004FDF8`).
+  The AI shoots with the command 0x70 of an attack sequence (`SEQ_ALLUNITATTACK100_SHOOT100`): it walks to a ballista in reach, or uses that under it. The attribute `sh` of its item keeps the strength out of the attack.
 - **A breakable wall is a door with HP [V]:** `SetFragile(x, y, hp)` (`fn_80097E88`) writes a map object of type 4 with the HP left and the full HP, kept with the list of traps in a save. The disc calls it from
   `RegistLocationTT`, 5 to 70 HP: C0105 `SetFragile(11, 9, 40)`. The model is a roof as that of a door (`wall_sand_br01` on 0105, `indr0205br01` on 0205, doors too, as `gate_day01` on 0104), with the roof terrain
   `壊れる射壁`, `壊れる外射壁` or `壊れる土嚢`, closed to everybody. The menu shows `MMM_FRAGW` ("Break Wall") for a unit whose weapon reaches the tile. At 0 HP the event 58 of the tile runs, as the disc writes it:
   `DoorOpen(EventGetX(), EventGetY()); set(flag)`. Played with a map of our own (`script_checks/walls`, macOS ARM64, Rev 0, 2026-12-25): the damage is the attack power, and the HP left come back with a Battle Save.
   A wall of the disc was not attacked.
+- **Any roof can be broken so [V]:** a model without animation (`fdtr03`, given the flag 0x1000) under the terrain `枯れ木` falls too, and the menu then says `MMM_FRAGT` ("Break Terrain"). `SetTerrData(x, y, "terrain")` before `DoorOpen` changes a tile for good:
+  it writes an object 0x11, and units walk there at once. `BuildInstHide(x, y)` after `MapLoad` and `BuildInstShow(x, y)` need a model with the flag 0x80000 on the tile. A Battle Save keeps them all. Two tiles whose corners differ by 0.2 of a tile or more
+  are not connected (`fn_80113C74`). Played with a map of our own (`script_checks/trees`, macOS ARM64, Rev 0, 2026-12-28), an enemy walked over it too.
 - **Last words [V]:** a `unit_defeat` with `TalkEvent_Die("MS_...")` for an enemy, and `LocalDieTalkWithBgmChange` with `BGM_DEAD1` for a leader, with `gf_complete` after the words of a boss (C0202) and `gf_gameover` before those of a
   leader (C0104). Several `unit_defeat` for one person all run, in the order of the file. `TalkEvent_Die` is `BGMQuietOn(500)`, `TalkEvent`, `BGMQuietOff(1000)`. Played with an enemy, a boss and a leader of our own
   (`script_checks/moments`, macOS ARM64, Rev 0, 2026-12-25): the unit kneels while it speaks.
@@ -722,7 +740,13 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
    `Opening0`.
 2. If the script has a function `Opening1`, opens the **base**, then runs `Opening1`. Without it, no base. The record does not
    decide this. Played with a base before `C0105`.
-3. If it has `Opening2`, opens the **preparations**, then runs `Opening2`. Read in the code only.
+3. If byte 0x8C of the record is not zero, opens the **preparations** (`fn_800581F4`), then runs `Opening2`. With 0 there, as in the records of 1-1 to 1-3, `Opening2` runs at once. The disc has 1 in the usual
+   chapters and 2, 5 or 6 in some of the endgame, tutorials and C0000, not studied. Played with 1 (`script_checks/preparations`, macOS ARM64, Rev 0, 2026-12-27) **[V]**.
+   - The script prepares them in `Opening0` or `Opening1`, after `MapLoad`: `SallySetByGroupRank(group)` takes the tiles of a group of the army, before `InstantDisposRank` of the same group.
+   - `UnitDontMoveSallyByPID` (of `startup.cmb`): the unit must come and stays on its tile. `UnitForcedSallyByPID` alone: it must come (from its name and use, not played).
+   - `UnitNeverSallyByPID`: in red in Choose Units, nobody can choose it.
+   - `SallyAddByGroupRank` adds the tiles of another group (C0109, C0405; not played).
+   - The flags end with the preparations (`fn_80059704`). Whoever was not chosen is in the army and can come with a later group.
 4. The map. A script ends it with `set("gf_complete")`; the event of kind 1 on that flag then runs (those of the disc fade out, call
    `AllUnitEscape`, `UnitResetStatusWholeForce(5)`, `MapFree`). `set("gf_gameover")` gives Game Over, then the title
    (seen with the flag set by the bot, not after a real defeat).
@@ -731,6 +755,8 @@ Traced in the code and played with our own scripts (2026-12-19, Windows x64, Rev
 
 - **Choosing another chapter.** `BMSetChapter(n - 1)` at the end of the `gf_complete` event leads to chapter `n`.
   Played: 2 to 5, and 5 to 55. No hook in the host is needed. On the disc only the tutorials use this command.
+  A script can choose: conditions, or a question with `Dialog2Items`, then one `BMSetChapter` for each way. The field `next` of a campaign
+  does this ([Ways on](campaign.md#ways-on), played with `script_checks/ways`).
 - **The ending** starts when the next record is named `CFINAL` (number 55, `fn_8009C47C`). Its functions `BeforeEpilogue`,
   `AfterEpilogue` and `GrandFinale` may be empty. The epitaphs come from `FE10Epilogue.bin`;
   then the screen that saves the clear data.

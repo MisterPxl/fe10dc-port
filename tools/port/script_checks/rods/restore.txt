@@ -1,0 +1,240 @@
+# The healer cures the mage, silenced by hand (6: five turns, and one for the phase of the other side). Then the enemy
+# silences one of them in its phase. rnglow: its staff can miss.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+poke 1 0x110 0x60
+wait 60
+shot
+peek 1 0x110 2
+cursor 7 7
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+peek 1 0x110 2
+pick 0x800 End
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+peek 1 0x110 2
+peek 2 0x110 2
+wait 10
+need 0 40 60000
+shot
+quit

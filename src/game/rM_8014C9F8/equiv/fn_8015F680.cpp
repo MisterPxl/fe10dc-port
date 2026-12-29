@@ -183,6 +183,10 @@ extern void fn_80045548(AiAct*);
 #define CFGLIST (*(Unit***)&lbl_804183F0.res[0x85])
 #define CFGPASS (lbl_804183F0.res[0x86])
 
+#if TARGET_PC
+/* Before the computer moves a unit, and with 0 after the last one (port/editor/campaign_host.cpp). */
+void (*fe10_ai_unit)(void* unit) = 0;
+#endif
 static inline Unit* PickUnit(void) {
     Unit* u;
     AiAct* act = &lbl_803CA870;
@@ -195,6 +199,9 @@ static inline Unit* PickUnit(void) {
         if (u->team[8] != side) continue;
         if (u->flags10C & 0x9D) continue;
         if (lbl_804183F0.res[0x86] > 0 && !(u->w3B4 & 0x10000)) continue;
+#if TARGET_PC
+        if (fe10_ai_unit) fe10_ai_unit(u);
+#endif
         fn_80045120(act, u);
         fn_80163010(&lbl_804183F0, u);
         u->w3B4 &= ~0x18000;
@@ -229,6 +236,9 @@ extern "C" {
 /* from fn_8015F2DC.cpp */
 void fn_8015F680(void* p) {
     if (PickUnit() == NULL) {
+#if TARGET_PC
+        if (fe10_ai_unit) fe10_ai_unit(0);
+#endif
         switch (*(volatile int*)&lbl_804183F0.res[0x86]) {
         case 0:
 #if TARGET_PC

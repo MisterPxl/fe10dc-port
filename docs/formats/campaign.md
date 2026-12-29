@@ -85,7 +85,7 @@ res/<module>.luau           optional additional modules
 | `format` | 1, or 2 for [format 2](#format-2). An incompatible document needs a new format number and a migration. |
 | `id`, `name` | Stable project ID and display text. |
 | `revision` | Positive content revision chosen by the author. Increment for a release. This alone gives no save compatibility guarantee. |
-| `chapters` | Non-empty ordered list of unique chapter IDs. The first is the entry, victory advances to the next, the last ends the campaign. No branches in v1. |
+| `chapters` | Non-empty ordered list of unique chapter IDs. The first is the entry, victory advances to the next, the last ends the campaign. In format 2 a chapter can [go elsewhere](#ways-on). |
 | `overlays` (optional) | Array of paths relative to `files/`. Each path is also its VFS destination. Those under `sprites/` are [pictures of the units](../port/UNIT_SPRITES.md#in-a-campaign). |
 | `rules` (optional) | Object with `runtime` equal to `"fe10.luau@1"` and `modules`, a list of relative `.luau` paths under `res/` including exactly one `main.luau`. Only main is the entry point. |
 
@@ -178,6 +178,7 @@ Everything above stays true, except what follows.
 | `format` | 2 |
 | `army` | Non-empty list of character IDs: those who last. Their level, items and death follow them through the campaign. |
 | `gold` (optional) | What the army has at the start of the first chapter, 0 to 9999999. Absent: nothing. A chapter that is tried alone starts with it too. See [Shops](#shops). |
+| `promotion` (optional) | `"items"`: nobody is promoted by gaining a level. See [Promotion](#promotion). |
 | `flags` (optional) | List of story flag IDs. Saves know a flag by its **position**: add new ones at the end, never reorder or remove one in a published campaign. The checker cannot see the earlier version. |
 
 ### Database
@@ -197,20 +198,56 @@ stays as in the record of the disc.
 | character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | character | `ranks` | Weapon type to rank. |
 | character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
+| character | `model` | A recipe of the project, `nell.model` for `art/nell.model`: the battle model. See [Battle models](#battle-models) |
 | character | `mouth`, `eyes` | Pictures with the frames that move over the `portrait`, and where they stand. See [Pictures](#pictures). |
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
+| class | `promotes` | The ID of the class of this project that comes after it. See [Promotion](#promotion). |
+| class | `gains` | What a unit gains as it is promoted **to** this class: the same names as `caps`, up to 127. |
 | class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
 | class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
-| class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. `SID_KEYFREE` is one of those, which [opens locks](#doors), and the only one that can be named. |
+| class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. `SID_KEYFREE` is one of those, which [opens locks](#doors), and the only one that can be named. `SID_GALLDRER` lets others [act again](#songs). |
 | item | `might`, `hit`, `crit`, `weight` | Integers. Only when `base` is a weapon or a staff. |
 | item | `price` | What a shop asks for a new one, with all its uses: a multiple of `uses`, at most 65535 for each. Absent: each use costs what it does in the copied record. See [Shops](#shops). |
 | item | `icon` | A picture of the project, `knife.png` for `art/knife.png`: the icon everywhere in the game. See [Pictures](#pictures). |
 | item | `rank` | Rank needed to use it. Only when `base` is a weapon or a staff. |
 | item | `only` | The one character who can use this weapon. It replaces the owner of a personal weapon of the disc. See below. |
 | item | `effective` | Kinds of units it is effective against, in place of those of the copy: `armor`, `horse`, `flier`, `beast`, `dragon`. Only when `base` is a weapon or a staff. |
+| item | `classes` | The classes that this item can promote. Only when `base` is `IID_MASTERPROOF`, `IID_MASTERCROWN` or `IID_HOLYCROWN`. See [Promotion](#promotion). |
+| item | `reaver` | `true`: the weapon turns the [triangle](#reaver) around. Only when `base` is a sword, a lance, an axe or a tome. |
+| item | `effect` | What the weapon does beside its numbers: `drains`, `pierces`, `halves` or `backfires`. For a staff, `enrages` when `base` is `IID_SLEEP`, or `warps` when it is `IID_RESCUE`. See [Effects](#effects). |
+| item | `magic` | `true`: the weapon strikes as [magic](#magic). Only when `base` is a sword, a lance, an axe, a bow or a knife. |
 
 A staff heals like its `base`: `IID_LIVE` 10 HP, `IID_RELIVE` 20 and `IID_RECOVER` all, plus the magic of the user. Its `might` changes nothing.
 Seen in the game (2026-12-26, macOS ARM64, Rev 0): `tools/port/script_checks/staves/check.sh NEW_FOLDER`.
+
+The copies of the other staves do what those of the disc do. Seen in the game (2026-12-28, macOS ARM64, Rev 0) with
+`tools/port/script_checks/rods/check.sh NEW_FOLDER`: `IID_SILENCE`, `IID_SLEEP`, `IID_RESCUE`, `IID_HAMMERNE`, `IID_MSHIELD` (Ward),
+`IID_REBLOW` (Physic), `IID_RESERVE` (Fortify), `IID_UNLOCK` on a door and `IID_REST` (Restore), and the far tomes
+`IID_THUNDERSTORM` (Bolting) and `IID_PURGE`. An enemy uses a copy of `IID_SILENCE` or `IID_SLEEP` by itself.
+Two rules of the disc show there: Silence and Sleep last five turns, and whoever carries Restore is cured as their turn starts.
+`IID_TORCH` has no entry in the menu on a map without fog. Not tried: `IID_REWARP`, `IID_ELSILENCE`, `IID_ELSLEEP`, and the far tomes in the hands of an enemy.
+
+<a id="promotion"></a>**Promotion.** A copied class comes with the next class of the disc: its name, caps and looks are not those of the project. `promotes` gives the project its own lines:
+
+```json
+"classes": [{"id": "cadet", "name": "Cadet", "move": 5, "base": "JID_BLADE", "promotes": "duelist"},
+            {"id": "duelist", "name": "Duelist", "move": 6, "base": "JID_SWORDMASTER", "gains": {"hp": 5, "skl": 3, "def": 1}}],
+"items": [{"id": "crest", "name": "Crest", "uses": 1, "base": "IID_MASTERPROOF", "classes": ["cadet"]}]
+```
+
+- As soon as one class has `promotes`, a class without it is the last of its line. Without any, all classes keep the next class of the disc, as before.
+- `SID_EVENT_CC` keeps a class of the disc from being promoted other than by the story: `JID_BRAVE`, `JID_ROGUE`, `JID_LIGHTMAGE`, `JID_LIGHTSAGE`. A copy with `promotes` loses it.
+- `gains` are those of the class a unit becomes. What is absent stays as in the copied class. The game also adds the difference where the unit is below the bases of its new class, gives it at least the first weapon ranks of that class, and starts again at level 1.
+- An item that promotes works from level 10. Without `classes`, for every class that has a next one. The tiers of the disc no longer count: a Master Seal also promotes a copy of a class of its second tier.
+- A unit is also promoted by itself at the level after 20, as on the disc. `"promotion": "items"` in `campaign.json` ends that: level 20 is then the last one, until an item is used.
+- A member of the army that copies a person with battle models of their own needs one for each class of the line. The builder says which one is missing.
+- Seen in the game (2026-12-28, macOS ARM64, Rev 0): `tools/port/script_checks/promotions/check.sh NEW_FOLDER`. Used and refused, both ways at level 20, the new class in the next chapter and in an animated fight. A class with a new weapon type after its promotion fights with it, seen with the 26 lines of a private campaign. Not tried: the crowns, and a promotion at the base.
+
+<a id="songs"></a>Whoever has `SID_GALLDRER` in its `skills`, or in those of its class, lets others act again, as a bard or a dancer of the GBA games. The herons of the disc cannot be copied, but their song is only this skill:
+
+- Next to an ally of the player who has acted in this turn, its menu says **Galdr**, with **Vigor** in it. The ally that the player chooses walks and acts once more. Nobody to sing for: no entry.
+- The song is the singer's action, gives it 10 experience, and can be sung in each turn. It needs no weapon, no item and no transformation.
+- Seen in the game (2026-12-27, macOS ARM64, Rev 0): `tools/port/script_checks/songs/check.sh NEW_FOLDER`. Not tried: the skill on a unit that the computer plays, and with `SID_BLESSING`.
 
 Weapon types are `sword`, `lance`, `axe`, `bow`, `knife`, `strike`, `fire`, `thunder`, `wind`, `light`, `dark` and `staff`.
 Ranks are `E`, `D`, `C`, `B`, `A`, `S` and `SS`. The game gives the class's starting rank first. A rank of the character then
@@ -220,6 +257,32 @@ replaces it, never above the highest of the class. A unit placed with a weapon a
 such characters, fewer when it copies a person or an item of the disc that already has a letter: that one keeps it. Several weapons of one character share a letter. Anybody may carry the weapon; only its owner can
 attack with it. The rank is still needed. Seen in the running game (2026-12-25, macOS ARM64, Rev 0, `tools/port/script_checks/walls/check.sh`). An effective weapon counts its might and the bonus of the triangle three times, as on the disc; the
 [rules of the GBA games](../port/GBA_RULES.md) make it two.
+
+<a id="reaver"></a>With `reaver`, a weapon wins where it would lose and loses where it would win, by 1 damage and 10 hit as always. That is so whoever attacks, and for both sides. Two such weapons against each other: the usual triangle.
+Radiant Dawn has no such weapon, but its fights still know the attribute, `revatr`. The [rules of the GBA games](../port/GBA_RULES.md) double the turned triangle, to 2 damage and 30 hit. The arrows next to the weapons before and during a fight are turned too. The help of the item does not say it.
+Seen in the running game (2026-12-28, macOS ARM64, Rev 0, swords and axes): `tools/port/script_checks/triangle/check.sh NEW_FOLDER`. Not tried: tomes, and whether the computer chooses its targets with it.
+
+<a id="effects"></a>With `effect`, a weapon does something beside its numbers. Without the field, a copy of a tome that drains still drains; with another effect it no longer does. The poison of a `base` stays.
+
+- `drains`: who strikes gets the damage as HP. This is the Nosferatu of the disc (`IID_RESIRE`, a light tome); any weapon can have it.
+- `pierces`: neither the defense nor the resistance of the target counts. The `might` is in the attack as always, and the game counts a might of 0 as 1.
+- `halves`: takes half of the HP that the target had when the fight started, rounded up, whatever the might, and the statistics. The triangle still changes its hit rate. It is never a critical hit. A second strike in the same fight takes as much again.
+- `backfires`: a strike that hits can take the HP of its user in place of the target's, with the whole damage, that of a critical hit too. It happens 31 times in 100, less one for each point of luck of the user: never from 31 on. The user can die of it. The target takes nothing, and the game says "No damage". The weapon is used up as always.
+
+Two effects are for a staff, and replace what the copied one does:
+
+- `enrages` (`base` is `IID_SLEEP`): the target attacks anybody within reach, friend or foe, or goes to the nearest one, for five turns. The player cannot give orders to such a unit: it acts when the phase of its side ends, or in the turn of the computer. The staff hits as Sleep does, an enemy uses it by itself, and what cures Sleep cures it.
+  It uses the status Shock of the disc, with its icon and its place in the save, and a mark in two bits of the unit (+0x112) that the game does not use. In a project with such a staff the status is called Berserk everywhere, also when a mastery skill of the disc gives the real Shock.
+- `warps` (`base` is `IID_RESCUE`): sends an ally next to the user to a free tile that the ally could enter, as far as half of the magic of the user, from 5 to 20 tiles. The computer never uses it.
+
+Seen in the running game (2026-12-29, macOS ARM64, Rev 0): `tools/port/script_checks/fury/check.sh NEW_FOLDER`: an enemy that attacks another enemy, one of the player's units enraged by an enemy, five turns each, Restore against it, and an ally sent to a tile. Not tried: a Battle Save while it lasts, and an allied unit.
+
+<a id="magic"></a>With `magic`, a weapon counts half of the strength of its user, rounded down, strikes the resistance of the target and not its defense, and is never a critical hit. So it is at any distance. It can have an `effect` too: `drains` makes the Runesword of the GBA games. Its rank, its triangle and who can use it stay those of its type.
+
+The numbers of the window before the fight are those of the fight; it does not warn of a weapon that backfires. `drains` is an attribute of the disc (`resire`); the others and `magic` are done by the host, after the rules of the scripts, so a mod's `on_forecast` does not see them and cannot change them; `on_strike` and `on_damage` come later and can. A strike that backfires has the damage 0 in `on_strike`, and `on_counter` gets what its user takes.
+The help of the item does not say any of this.
+Seen in the running game (2026-12-28, macOS ARM64, Rev 0): `tools/port/script_checks/tomes/check.sh NEW_FOLDER`, with dark tomes and a sword, for who attacks and who answers, for the player and for an enemy, with and without the rules of the GBA games. Not tried: an ally of the computer, ballistae, and the animated battles.
+`magic` and `backfires`, seen in the running game (2026-12-29, macOS ARM64, Rev 0): `tools/port/script_checks/weapons/check.sh NEW_FOLDER`, with swords and axes, for the player and for an enemy, with and without the rules of the GBA games, and in animated battles. Every roll is low there, so how often a weapon backfires was not measured. Not tried: lances, bows and knives, and whether the computer chooses its targets with either.
 
 ```json
 {"id": "runner", "name": "Runner", "move": 6, "base": "JID_BLADE",
@@ -306,7 +369,7 @@ A player unit has one more field, `deploy`:
 |---|---|---|
 | `join` | `character`, `items` | Joins the army here, with these items. Once per character. |
 | `forced` | `character` | A member of the army who must stand here, with the items it has. If it is dead, the place is free. |
-| `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. |
+| `free` | none | The first living member who is not on the map takes the place, in the order they joined. It may stay empty. With [preparations](#preparations), the player chooses. |
 
 The character of a `join` or `forced` unit is in `army`. Each of the three can have a [`turn`](#arrivals). Enemy, ally and other units are as in format 1, with an optional [`ai`](#behaviour) and [`turn`](#arrivals), and with characters outside
 the army, except one that [joins in a talk](#talks-that-recruit). A chapter needs at least one `join` or `forced` unit.
@@ -345,6 +408,77 @@ when the flag is set. With `"unless": "flag"` it shows only when that flag is no
 chapter, the checker refuses to make the chapter depend on it: `#/defeat/unit: ivo may have died before`. A character is safe
 in a chapter when the `defeat` names it, or when it cannot be on the map (no unit for it and no free place).
 
+### Ways on
+
+`next` on a chapter lists where its victory can lead. The first way whose conditions all hold is taken. When none does, the next chapter of `chapters` follows, as without the field.
+
+```json
+"next": [
+  {"to": "badon", "flags": {"of": ["guard_1_fell", "guard_2_fell", "guard_3_fell"], "most": 2},
+   "ask": {"text": "Look for the pirates?", "yes": "Find them", "no": "Go on"}},
+  {"to": "coast"}
+]
+```
+
+| Field | The way is open when |
+|---|---|
+| `to` | A later chapter of `chapters`. A way never leads back. |
+| `end` | `true`, in place of `to`: the campaign ends here. Every way has one of the two. |
+| `if`, `unless` | This flag of the campaign is set, or is not. |
+| `flags` | At most `most` of the flags in `of` are set: "two of the three guards live". `most` is less than their number. |
+| `turns` | The chapter was won in this many turns at most. |
+| `levels` | The levels of those in `of` who are alive add up to `least` or more. |
+| `gained` | Those in `of` have gained more levels since they joined than those in `above`. A promotion counts 20. |
+| `ask` | The player says yes. `text` has 1 to 200 characters, `yes` and `no` (optional) are the two answers. Asked last, only when the rest holds. |
+
+- A way with only `to` or `end` is always open: nothing may come after it. Use it to skip a side chapter that is next in the list.
+- **Two routes** in one campaign: a question leads to the first chapter of the one or the other, and the last chapter of the first route has `"next": [{"end": true}]`. The last chapter of the list ends the campaign without it.
+- The number in the title, "Ch.5", counts along the ways: one more than the highest number of the chapters that lead there. So two routes count apart.
+- Every chapter must have a way that leads to it. The checker names one that has none.
+- Each chapter is checked against the ways that lead there: a character may join in either of two chapters that exclude each other, but only once on any one way. Who joined on only some of the ways is absent on the others, as if fallen: a `forced` place stays free.
+- A [visit](#places) can set flags as well: `"set": ["merchant_met"]`.
+- For two versions of a chapter (another boss, another story), write two chapters and two ways with `if` and `unless`.
+- The question comes after the `outro`, on a black screen, and cannot be skipped. **Limit:** after a story skipped with START whose last text is a plain window, without portraits, the screen stays black until one press. The same happens at the end of a chapter without a question.
+- Experience is not counted, only levels: "700 points in this chapter" cannot be written.
+- Seen in the game (2026-12-28, macOS ARM64, Rev 0): `tools/port/script_checks/ways/check.sh NEW_FOLDER`, twelve chapters with yes, no, a flag, counted flags, turns, levels and levels gained. Not run: Windows, Rev 1, a promotion among the levels gained.
+
+### Departures
+
+`"depart": ["ivo", "mara"]` on a chapter names members of the army who leave it for good after the victory and the `outro`, whatever way follows. They take
+their items along; the gold and the convoy stay.
+
+- They must have joined, in this chapter or before, on some way that leads here. Whoever did not come, or has fallen, is passed over.
+- From then on they cannot be placed, and they are not in the ending, which shows only those still in the army.
+- A person who comes back later with other values is a second character of the database: another ID, the same name.
+- The scripts of the disc do the same for those who leave for good (`UnitTransferToForceByPID` with force 7, for example in `C0205`).
+- Seen in the game (2026-12-28, macOS ARM64, Rev 0): `tools/port/script_checks/routes/check.sh NEW_FOLDER`, two routes after a common chapter. The leavers are gone in the
+  chapters after it, also after a quit and a save, and the first route ends the campaign with the chapters of the other after it in the list. Not run: Windows, Rev 1.
+
+### Preparations
+
+With `"preparations": true` in the chapter, the battle preparations of the game open before the battle:
+
+```json
+"radiant": {"map": "flat", "x": 8, "y": 5},
+"preparations": true,
+"units": [
+  {"id": "courier", "character": "nell", "side": "player", "deploy": "forced", "x": 1, "y": 3},
+  {"id": "second", "side": "player", "deploy": "free", "x": 0, "y": 3}
+]
+```
+
+- **`free`** places without a `turn` are the player's choice, under Choose Units. Until then the first living members stand there, as without preparations. The player may leave some empty, and trade the tiles of
+  those who come under Reposition.
+- **`forced` and `join`** units without a `turn` must come and stay on their tile, as the leaders of the disc's chapters do.
+- A `forced` unit with a `turn` is in the list in red: nobody can choose it, and it comes at its turn. A `free` place with a `turn` takes the first member whom the player left out.
+- The `intro` comes before the preparations, the lines and walks of `start` after them.
+- The menu has Items, Conditions, Options and Save too. A save made there opens them again with the same choice, and so does **Restart**.
+- `false` is refused: leave the field out. There is no base.
+
+In Campaign Studio: **Battle preparations**, in the goal of the chapter.
+
+Seen in the running game (2026-12-27, macOS ARM64, Rev 0): `tools/port/script_checks/preparations/check.sh NEW_FOLDER`. Items, Conditions and Options were not opened there.
+
 ### Behaviour
 
 `ai` says what an enemy, ally or other unit does in its turn. A player unit has none.
@@ -355,6 +489,7 @@ in a chapter when the `defeat` names it, or when it cannot be on the map (no uni
 | `near` | Stays until an opponent is within twice its movement plus the range of its weapon, then acts as `advance`. |
 | `wait` | Stays until it can reach an opponent in this turn, then attacks. |
 | `hold` | Never leaves its tile. Attacks from there. |
+| `raid` | Attacks an opponent it can reach, or else goes to the nearest [visit](#places) with `destroyable` and destroys it as it gets there. When none is left, or none can be reached, it walks to the nearest opponent. |
 | `idle` | Never acts. It strikes back. |
 | `walk` | Attacks an opponent it can reach, or else walks to the tile `to` and stays there. |
 
@@ -388,10 +523,39 @@ Seen in the game (2026-12-27, macOS ARM64, Rev 0): `tools/port/script_checks/hea
 ```
 
 - It comes at the beginning of the player's phase, so the player sees it before it acts in the same turn.
-- If somebody stands on its tile, it takes the nearest free one. Two units of a chapter still cannot have the same tile in the file.
+- If somebody stands on its tile, it takes the nearest free one.
+- Units of a chapter can have the same tile in the file when they arrive at different times: one from the start, one at turn 2, one in the enemies' phase of turn 2, and so on. Two that arrive at the same
+  time cannot. Those that a visit brings count as there from the start here, or as of their `turn`.
 - Its character may be on the map already, or may have died there: each unit is a new one.
 - A `rout` does not wait: when the last enemy on the map falls, the chapter is won, whoever was still to come. So it needs an enemy who is there from the start.
 - Units still to come count for the limit of 254.
+
+With `"phase": "enemy"` beside its `turn`, a unit of another side comes as the enemies' phase of that turn starts:
+
+```json
+{"id": "raider", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "turn": 1, "phase": "enemy"}
+```
+
+- The player has not seen it when it comes, and an enemy acts at once, in that phase. The allies' phase is after it, so an ally should act in the same turn; that of the `other` side is before it, so such a unit should wait for the
+  next turn. Neither of these two was played.
+- `turn` may be 1 here.
+- The lines of a `turn` moment come before it, in the player's phase. Those of an `arrival` moment are said as it stands there.
+- With a turn limit in the `defeat`, the enemy of a `boss` must come before the enemies' phase of the last turn.
+- A player unit has no `phase`.
+
+A unit of another side that has a `turn` may come only under a condition: `"if"` or `"unless"` with a flag of the campaign, or both with two flags, as for a line of `events`.
+
+```json
+{"id": "heir", "character": "watch", "side": "enemy", "x": 4, "y": 0, "items": ["hatchet"], "turn": 3, "if": "chief_fell"}
+```
+
+- The flags count as its turn, or the enemies' phase of it, starts, and only then. The lines of a `turn` moment of the same turn come later. If the condition does not hold, the unit never comes, and its `arrival` moment is not said.
+- A flag of an earlier chapter works, and so does one that a [moment](#moments) of this chapter sets, such as the `death` of a boss.
+- It cannot be the enemy of a `boss` victory. It [walks](#units-that-walk) only in the lines of its own `arrival` or of a talk or a fight that names it: elsewhere nobody knows whether it is there.
+- A try with F5 takes the flags that the chapters before can have set as set.
+
+In Campaign Studio: **In the enemies' phase**, **Comes** and **Stays away** (once the campaign has flags), under the turn of arrival. To put several units on one tile, give them their turns, then drag one onto the other: the map shows how many there are, and **Units on
+this tile** chooses one. The scene has everybody at once, so it shows only the first to come; a try with F5 has them all.
 
 A player unit can arrive too, with any `deploy`:
 
@@ -405,15 +569,15 @@ A player unit can arrive too, with any `deploy`:
 - The `unit` of the `defeat` cannot have a `turn`: the player always has somebody on the map. Its `others` and the unit of an objective can, except that of an `escape`. As for any other, it must not have been able to
   die in an earlier chapter.
 
-Each was seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER` for the other sides,
+Each was seen in the running game (2026-12-22, the enemies' phase and the conditions 2026-12-27 for an enemy and an ally, macOS ARM64, Rev 0): `tools/port/script_checks/arrivals/check.sh NEW_FOLDER` for the other sides,
 `tools/port/script_checks/members/check.sh NEW_FOLDER` for the player's.
 
 ### Places
 
 `places` (optional) lists tiles where a player unit can do something of its own, once in the chapter except in a shop. With the `kind` `visit`, a unit that ends its move
-there has **Visit** in its menu, reads the text and gets the item. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
+there has **Visit** in its menu, reads the text and gets the item, or gold for the army. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
 With `door`, the tile is closed until a unit next to it chooses **Door**. With `wall`, it is closed until attacks have taken its HP.
-With `armory` or `vendor`, a unit that ends its move there can [buy](#shops).
+With `armory`, `vendor` or `secret`, a unit that ends its move there can [buy](#shops).
 
 ```json
 "places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
@@ -424,10 +588,15 @@ With `armory` or `vendor`, a unit that ends its move there can [buy](#shops).
 A visit:
 
 - `text` is needed. `speaker` is a character, whose name comes before the text; without it the text stands alone. `item` may be absent.
+- `gold` (optional, 1 to 9999999) goes to the army, beside an `item` or alone. The game says how much. The army never has more than 9999999.
 - `unit` (optional) is a player unit of the chapter with `deploy` `join`, whom the visit [recruits](#recruits).
 - Choosing **Visit** ends the action of the unit. Choosing **Wait** leaves the visit for later.
 - With a full pack the game asks what to drop.
-- Any player unit can visit. The other sides never do, and nobody can destroy the place.
+- Any player unit can visit. The other sides never do.
+- With `"destroyable": true`, a unit with the [`ai`](#behaviour) `raid` that ends its move there ends the visit: its text, its item, its gold and its `unit` are lost. Any class can do it. No other unit does.
+  A `unit` with a `turn` of its own comes anyway, so the checker refuses the two together.
+- The scenery `house_crm01`, `house_crm02` or `bar_crm01` (Cottage, brown roof 1 and 2, Timber barn) on a tile next to such a visit falls down with it, and leaves the disc's ruin. Its tiles stay closed.
+  Any other scenery stays as it is.
 - A unit may start on one. Somebody on foot must be able to stand there: no deep water, cliff or closed scenery.
 - Nothing marks the tile in the game: put a piece of scenery beside it, a house for example.
 
@@ -440,8 +609,9 @@ A visit:
 ```
 
 - The unit is not on the map until then. It appears on its own tile, or on the nearest free one, after the text of the visit, and can act in the same turn.
-- With a `turn`, it comes by itself as that turn starts if nobody has made the visit, and the visit is over: its text and its item are lost. If the chapter is won before, it joins at the victory.
-- Without a `turn`, it never joins when nobody makes the visit. In later chapters its `forced` place is then free, as if it had died, and no `defeat` or objective can name it.
+- With a `turn`, it comes by itself as that turn starts if nobody has made the visit, and the visit is over: its text, its item and its gold are lost. If the chapter is won before, it joins at the victory.
+- With `"later": true` on the visit, and no `turn`, it joins at the victory when nobody has made the visit, also when a `raid` has destroyed the place. The next chapters can count on it. Its arrival moment stays silent then.
+- Without either, it never joins when nobody makes the visit. In later chapters its `forced` place is then free, as if it had died, and no `defeat` or objective can name it.
   It cannot get a second chance: a character has one `join` in the campaign.
 - One visit for each unit. The `unit` of the `defeat` cannot come this way, and that of an objective needs a `turn`.
 - What it says is a moment with [`arrival`](#moments), which plays whichever way it comes.
@@ -471,6 +641,33 @@ A wall, cracked:
 - The builder puts the cracked sandstone wall `wall_sand_br01` of the disc there. `bmap0105/wall_sand01` is the same wall without a crack. Only its own tile is closed.
 - As for a door, the map must be a flat one and no unit or scenery can be on the tile. Nobody of the other sides was seen attacking one.
 
+A dead tree, which falls over a river:
+
+```json
+"places": [{"kind": "tree", "x": 7, "y": 4, "hp": 20, "to": {"x": 6, "y": 4}, "terrain": "bridge"}]
+```
+
+- All the fields are needed. `hp` is that of a wall. `to` is the tile it falls on, right beside it, which no other place, goal or scenery can use. `terrain` is what that tile is from then on, one of the campaign's own that units can stand on.
+- It closes its own tile, except to fliers, until attacks take its HP: the command is **Break Terrain**. Its tile then has its painted terrain, and a trunk lies over both. Every side can walk on it.
+- A Battle Save keeps the HP, the trunk and the new terrain.
+- The builder puts the models `fdtr03` and `fdtr01` of the disc there. The map must be a flat one. The banks need the same height: a step of a fifth of a tile stops units.
+
+<a id="ballistae"></a>A ballista:
+
+```json
+"items": [{"id": "arbalest", "name": "Old Ballista", "uses": 5, "base": "IID_LONGARCH", "might": 8, "hit": 70}],
+"places": [{"kind": "ballista", "x": 9, "y": 8, "item": "arbalest", "turn": 1}]
+```
+
+- `item` is needed: what it shoots with, a copy of `IID_LONGARCH` (3 to 10 tiles), `IID_IRONARCH` (3 to 15) or `IID_KILLERARCH` (3 to 10). Its `uses` are the shots of each ballista, for all who stand on it, and nothing gives them back.
+  All three are effective against fliers unless the item has its own `effective`. `turn` is where the model looks at the start: it turns to whom it shoots at.
+- Units stand on the tile, also from the start. One whose class copies an Archer, a Sniper or a Marksman (`SID_SHOOT` of the disc, which `"skills": []` does not remove) has **Ballista** in its menu when an opponent is in range, grey once it is empty. Other archers, such as those on horses, have not.
+  It shoots on any side. The disc's only shoot to one side of the map.
+- The attack is the might alone, without the strength of the archer. The [rules of the GBA games](../port/GBA_RULES.md) add it.
+- Enemies and allies of these classes shoot too. `hold` shoots only from the ballista where it starts; the others, except `idle`, also walk to a ballista within their movement and shoot when an opponent is in its range.
+- The game knows the weapon of a ballista by a number that is too small for the items of a campaign, so the builder writes the item over the record of the disc that it copies. A campaign has one item for each of the three at most, for any number of ballistae.
+- The builder puts the ballista `shot01` of the disc half a tile in front of the archer. The tile costs and gives what a plain does, whatever is painted under it, and its window shows the name, the might and the shots left. The map must be a flat one, and no scenery can be on the tile.
+
 <a id="shops"></a>An armory or a vendor:
 
 ```json
@@ -479,9 +676,11 @@ A wall, cracked:
 
 - `items` is needed: what it sells, each item once and at least one. There is no `text` or `speaker`.
 - Prices are halved while someone in the army carries an item whose `base` is `IID_SILVERCARD`.
-- An armory sells weapons and tomes, crossbows too; a vendor staves, cards and other items. The game's screens have no list for anything else, so the builder refuses an item in the wrong shop, and claws in both.
+- An armory sells weapons and tomes, crossbows too; a vendor staves, tomes, cards and other items. The tomes of a vendor are on its page **Staff**: the game's screen has none for them. The screens have no page for anything else, so the builder refuses an item in the wrong shop, and claws in both.
   It also refuses an item without a price: some records of the disc have none, so give a copy of them a `price`.
-- The menu says **Visit**. The game's own shop opens over the map, with the shopkeepers of the disc: Muston in an armory, Aimee at a vendor. Leaving ends the action of the unit, whether it bought something or not.
+- A `secret` shop sells all that the two others sell, together on the page **Bargain** of the vendor's screen. The two other pages of that screen are empty.
+- `needs` (optional, for any shop): an item of the project. Only a unit that carries it has **Visit** in its menu there, and nothing tells the others that there is a shop. The item stays with the unit. It can come from a visit, a chest, a `drop`, or a thief who steals it (`SID_STEAL`). For a card that does nothing else, copy a gem such as `IID_WHITEGEM`; a copy of `IID_SILVERCARD` would halve the prices.
+- The menu says **Visit**. The game's own shop opens over the map, with the shopkeepers of the disc: Muston in an armory, Aimee at the others. Leaving ends the action of the unit, whether it bought something or not.
 - A shop stays open: any player unit can come, in any turn, and its stock has no end.
 - The game asks who gets what is bought and lists the whole army on the map, not only the visitor. Somebody with a full pack is grey. Nothing can be sold.
 - The gold is that of the army. It is kept from chapter to chapter, and in a Battle Save.
@@ -493,7 +692,7 @@ All:
 - Each place takes a flag position while its chapter lasts: the flags of the campaign and the places of a chapter are 96 at most together.
 
 The first three points of a visit, who opens a chest or a door and what happens then, were seen in the running game (2026-12-22, macOS ARM64, Rev 0):
-`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`; those of a recruit, except the acting in the same turn as it comes by itself, on 2026-12-26 with `recruits/check.sh`; those of a shop on 2026-12-26 with `shops/check.sh`, except the gold in the next chapter. The others come from the code and the checker.
+`tools/port/script_checks/places/check.sh NEW_FOLDER`, `chests/check.sh` and `doors/check.sh`; those of a wall on 2026-12-25 with `walls/check.sh`; those of a recruit, except the acting in the same turn as it comes by itself, on 2026-12-26 with `recruits/check.sh`; `destroyable` on 2026-12-27 with `raids/check.sh`, but not after a Battle Save; `later` on 2026-12-27 with `recruits/check.sh`; those of a shop on 2026-12-26 with `shops/check.sh`, except the gold in the next chapter; the tomes of a vendor on 2026-12-27 with the same check; those of a secret shop and `needs` on 2026-12-29 with `secret/check.sh`, except after a Battle Save; those of a ballista on 2026-12-28 with `ballistae/check.sh`, except an ally who shoots, a second archer on the same one, and a Battle Save. The others come from the code and the checker.
 
 ### Moments
 
@@ -534,10 +733,12 @@ The first three points of a visit, who opens a chest or a door and what happens 
 - `with` is an `enemy`, an `ally` or an `other` unit, whose character is in `army` and has not joined in an earlier chapter. This is the only case where a character of the army may stand on another side.
 - After the lines it is the player's, on its tile and with its items, and can act in the same turn. It has no `drop`.
 - Several talks may win over the same unit, each with its own lines. The first one done ends the others.
-- Nobody has to talk to it, and it may die before. In later chapters its `forced` place is then free, and no `defeat` or objective can name it, as after a [visit](#recruits) without a `turn`.
+- `"also": ["scout", ...]` beside `joins` names more units who join in the same talk, under the same rules as `with`. Who has fallen before is skipped. None may arrive after `with`.
+  The talk also ends those whose own `with` is one of them. So two talks with the same lines, each with the other's unit in `also`, are one scene that either unit starts.
+- Nobody has to talk to it, and it may die before. In later chapters its `forced` place is then free, and no `defeat` or objective can name it, as after a [visit](#recruits) without a `turn` or `later`.
 - It cannot be the `unit` of the victory `boss`, nor leave the map in a [walk](#units-that-walk). A `rout` is won when the last enemy joins.
 
-Seen in the running game (2026-12-26, macOS ARM64, Rev 0), except a unit of the side `other`: `tools/port/script_checks/turncoats/check.sh NEW_FOLDER`. It also has a talk that a recruit starts, and flags set by talks.
+Seen in the running game (2026-12-26, macOS ARM64, Rev 0), except a unit of the side `other`: `tools/port/script_checks/turncoats/check.sh NEW_FOLDER`. It also has a talk that a recruit starts, flags set by talks, and (2026-12-27) `also`.
 
 **Portraits.** A line of `events`, at any trigger, may have a `side`: `left` is the balloon at the top left, `right` the one at the bottom right.
 It then shows the speaker's own [picture](#pictures), or else the face of the person that the speaker's `base` names, with the name the campaign gives the speaker. Without `side` the line has the plain window, with the name before the text.
@@ -688,6 +889,29 @@ a line with a `side`, the panel of the map, the status screen; or this item's ic
 
 Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_checks/portraits/check.sh NEW_FOLDER` and `icons/check.sh`.
 
+### Battle models
+
+`model` (optional, on a character) names a recipe in the `art/` folder. The character then fights with a model of its own, whatever its class,
+its `base` and a promotion.
+
+```json
+{"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE", "model": "nell.model"}
+```
+
+- A recipe says how to make the model out of one of the player's disc: which parts to keep, by how much points move, new points, colours and
+  drawn pictures. It holds nothing of the disc, so a package can have it. The player's computer makes the model when the campaign starts.
+- `tools/mods/model_kit.py` writes recipes: [CHARACTER_MODELS.md](../port/CHARACTER_MODELS.md). `tools/mods/model_recipe.py` explains the bytes.
+- Several characters can start from the same model of the disc, and share a recipe. All others keep the disc's model.
+- The motions are those of the model it starts from. With a weapon that has none there, the character has the usual look of the class for that
+  fight. A transformed unit also has its usual look.
+- The colours are the same on every side of the war.
+- `fe10_campaign_pack` refuses a recipe that holds 64 bytes in a row of the models it names, and one made for another version of their files.
+  A player with such a disc gets the usual look, and a line on stderr.
+- The figures on the map do not change: those are sprites.
+
+Seen in the running game (2026-12-28, macOS ARM64, Rev 0): `tools/port/script_checks/models/check.sh NEW_FOLDER`. Not seen: fliers, whose
+second model for fights in the air gets the same shapes, and Rev 1.
+
 ### Music
 
 `music` (optional, on a chapter) is the theme of its map: a piece of the player's disc, or a file of the project.
@@ -702,8 +926,8 @@ Seen in the running game (2026-12-22, macOS ARM64, Rev 0): `tools/port/script_ch
 - **A file of the project** is a WAV in the `art/` folder, `art/songs/ford.wav` here: a portable relative path that ends in `.wav`. PCM of 16 or 24 bits, mono or stereo, 8000 to 48000 samples per second,
   at least one second, 64 MiB at most (about 6 minutes at 44100 Hz in stereo). 32000 Hz is the rate of the game: it converts another one in a simple way, so convert it yourself for the best sound.
 - It repeats without a break: from the loop marked in the file (its `smpl` chunk, which many sound editors write), else from the start. What stands after the end of that loop never plays.
-- Several chapters may share a file. There is room for a different one in each of the 54 chapters.
-- Without `music`, the map keeps the theme of the disc's chapter in the same slot: `BGM_MAP00` for the first chapter.
+- Several chapters may share a file. There is room for 63 different ones (counted on 2026-12-28, Rev 0, with no theme of the disc in use).
+- Without `music`, the map keeps the theme of the disc's chapter in the same slot: `BGM_MAP00` for the first chapter. Those after the 54th have the one that the disc gives to chapters without a record.
 - The jingles at the start of a phase, the themes of fights and the music of the base and the preparations stay those of the disc.
 - A package holds the WAV as the author made it, without compression: it can be large. Only use music that you may distribute.
 
@@ -711,7 +935,7 @@ Heard in the running game's own recording (2026-12-22, macOS ARM64, Rev 0): `too
 
 ### Target limits
 
-`--fe10-limits` adds: 54 chapters, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
+`--fe10-limits` adds: 78 chapters (54 on the slots of the disc, 24 new ones), of which one playthrough passes 59 at most because a save keeps a list of them, 96 flags, 254 units counting the whole army and the others of the chapter, a `base` for each record, and at most
 15 characters in the ID of a class, character or item, and two [world maps](#the-world-map) of its own. `stats` and `caps` stop at 127, `growths` and the numbers of an item at
 255, `level` at 20, and a `skills` list holds 6 skills at most. The game has 128 places for flags and needs some for itself: with
 all of them taken it cannot register `gf_complete`, and no chapter can be won.
@@ -731,6 +955,7 @@ A new usable item works like its `base`: the host gives it the same effect (`Bui
 | `illustration` | The same, 608x448. The script shows it over `RID_MASK` |
 | `map` | One of the pictures `gmap/tpl/gmap_dayne` and `gmap_crimea`, with its copy for 16:9, under the name of a map of the disc that shows it. `tellius` is `GID_0302` |
 | `route` | A file `gmap/curve/own_<chapter>_<n>.bin` |
+| `model` of `nell` | `zu/own0/pack.cmp` and `zu/own0/own0.tpl`, for a flier also `zu/own0_sky/`. The motions of the first model show in the same folder without a copy (`vfs::link_folder`). For her fights the host gives the game a copy of that model's record in `FE10BUnit` that names this folder (`Built::models`) |
 | `icon` of `knife` | A cell of `window/icon.cms` and `window/icon_wide.cms`, and its number in the record `IID_knife` |
 | Terrain `forest` with bonuses | A record of `TerrainData` that nothing on the disc uses, with its own numbers, and its name `MT_own_forest` ([fe10data.md](fe10data.md#terraindata-0x14f20-199-records--0x10)) |
 | `music` of a chapter | The record of its slot in `Sound/sound_data_en.cms`. A file of the project is a stream in `Sound/strm/`, under the name of one that only scenes of the disc play ([sound.md](sound.md#own-music-of-a-campaign)) |

@@ -1,0 +1,108 @@
+# As bot.txt, with the animated battles: the magic sword from afar, then the axe that strikes its user, and the one that kills it.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+log MARK row0
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Attack
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK row4
+cursor 7 14
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Attack
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK row6
+cursor 7 18
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Attack
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+wait 150
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+quit

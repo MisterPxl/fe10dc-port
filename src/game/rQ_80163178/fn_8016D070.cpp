@@ -165,8 +165,14 @@ u32 fn_8016D070(void) {
 u32 fn_8016D090(void) {
     return (u16)(lbl_804183F0.flags & 0x10) != 0;
 }
+#if TARGET_PC
+extern int fe10_enraged(void*); /* fn_8010889C.cpp */
+#endif
 u32 fn_8016D0B0(Unit* u) {
     int side;
+#if TARGET_PC
+    if (u && fe10_enraged((u8*)u + 0x110)) return 0; /* no order holds it */
+#endif
     if ((lbl_804183F0.flags & 8) == 0) {
         return 0;
     }

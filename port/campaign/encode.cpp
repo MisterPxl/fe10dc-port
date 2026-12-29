@@ -69,6 +69,7 @@ string values(const Values& v) {
     group("stats", stat_names, v.stats, number);
     group("growths", stat_names, v.growths, number);
     group("caps", stat_names, v.caps, number);
+    group("gains", stat_names, v.gains, number);
     group("ranks", weapon_types, v.ranks, quote);
     if (v.skills) out += ", \"skills\": " + ids(*v.skills);
     for (const char* name : weapon_numbers)
@@ -118,6 +119,7 @@ string chapter(const Chapter& c) {
         scene = ",\n  \"radiant\": {\"map\": " + quote(c.radiant->map) + position(c.radiant->origin) + "}";
     return "{\n  \"name\": " + quote(c.name) + scene +
            (c.music.empty() ? "" : ",\n  \"music\": " + quote(c.music)) +
+           (c.preparations ? ",\n  \"preparations\": true" : "") +
            ",\n  \"map\": " + list(c.map, ids) +
            (c.heights.empty() ? "" : ",\n  \"heights\": " + list(c.heights, [](const std::vector<int>& row) {
                string out = "[";
@@ -136,7 +138,7 @@ string chapter(const Chapter& c) {
                       ", \"side\": " + quote(u.side) + optional("deploy", u.deploy) + position(u.position) +
                       (items ? ", \"items\": " + ids(u.items) : "") + optional("drop", u.drop) + optional("ai", u.ai) +
                       (u.to ? ", \"to\": {\"x\": " + to_string(u.to->x) + ", \"y\": " + to_string(u.to->y) + "}" : "") +
-                      (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + "}";
+                      (u.turn ? ", \"turn\": " + to_string(u.turn) : "") + (u.enemy_phase ? ", \"phase\": \"enemy\"" : "") + optional("if", u.flag) + optional("unless", u.unless) + "}";
            }) +
            ",\n  \"victory\": " + win +
            ",\n  \"defeat\": {\"kind\": \"unit_lost\", \"unit\": " + quote(c.lose_if_lost) +
@@ -151,15 +153,29 @@ string chapter(const Chapter& c) {
                return "{\"id\": " + quote(m.id) + ", \"on\": " + quote(m.kind) + (m.turn ? ", \"turn\": " + to_string(m.turn) : "") +
                       (m.kind == "area" ? position(m.position) + ", \"width\": " + to_string(m.width) + ", \"height\": " + to_string(m.height) : "") +
                       optional("unit", m.unit) + optional("with", m.with) + (m.joins ? ", \"joins\": true" : "") +
+                      (m.also.empty() ? "" : ", \"also\": " + ids(m.also)) +
                       (m.sets.empty() ? "" : ", \"set\": " + ids(m.sets)) +
                       (m.opens.empty() ? "" : ", \"opens\": " + list(m.opens, [](Tile t) { return "{\"x\": " + to_string(t.x) + ", \"y\": " + to_string(t.y) + "}"; }, false)) + "}";
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
-                      optional("text", p.text) + optional("item", p.item) + optional("unit", p.unit) +
-                      (p.stock.empty() ? "" : ", \"items\": " + ids(p.stock)) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
-                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + (p.sealed ? ", \"sealed\": true" : "") + "}";
-           })) + "\n}\n";
+                      optional("text", p.text) + optional("item", p.item) + (p.gold ? ", \"gold\": " + to_string(p.gold) : "") + optional("unit", p.unit) +
+                      (p.stock.empty() ? "" : ", \"items\": " + ids(p.stock)) + optional("needs", p.needs) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
+                      (p.fells() ? ", \"to\": {\"x\": " + to_string(p.to.x) + ", \"y\": " + to_string(p.to.y) + "}" + optional("terrain", p.terrain) : "") +
+                      (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + (p.sealed ? ", \"sealed\": true" : "") +
+                      (p.destroyable ? ", \"destroyable\": true" : "") +
+                      (p.later && !p.unit.empty() ? ", \"later\": true" : "") +
+                      (p.sets.empty() ? "" : ", \"set\": " + ids(p.sets)) + "}";
+           })) +
+           (c.next.empty() ? "" : ",\n  \"next\": " + list(c.next, [](const Way& w) {
+               return (w.to.empty() ? "{\"end\": true" : "{\"to\": " + quote(w.to)) + optional("if", w.flag) + optional("unless", w.unless) +
+                      (w.flags.empty() ? "" : ", \"flags\": {\"of\": " + ids(w.flags) + ", \"most\": " + to_string(w.most) + "}") +
+                      (w.turns ? ", \"turns\": " + to_string(w.turns) : "") +
+                      (w.levels.empty() ? "" : ", \"levels\": {\"of\": " + ids(w.levels) + ", \"least\": " + to_string(w.least) + "}") +
+                      (w.gained.empty() ? "" : ", \"gained\": {\"of\": " + ids(w.gained) + ", \"above\": " + ids(w.above) + "}") +
+                      (w.ask.empty() ? "" : ", \"ask\": {\"text\": " + quote(w.ask) + optional("yes", w.yes == "Yes" ? "" : w.yes) + optional("no", w.no == "No" ? "" : w.no) + "}") + "}";
+           })) +
+           (c.departs.empty() ? "" : ",\n  \"depart\": " + ids(c.departs)) + "\n}\n";
 }
 } // namespace
 
@@ -176,6 +192,7 @@ Documents encode(const Project& p) {
                       ",\n  \"chapters\": " + list(p.chapters, [](const Chapter& c) { return quote(c.id); }, false);
     if (!p.army.empty()) manifest += ",\n  \"army\": " + ids(p.army);
     if (p.gold) manifest += ",\n  \"gold\": " + to_string(p.gold);
+    if (p.promotion_by_item) manifest += ",\n  \"promotion\": \"items\"";
     if (!p.flags.empty()) manifest += ",\n  \"flags\": " + ids(p.flags);
     if (!p.overlays.empty()) manifest += ",\n  \"overlays\": " + ids(p.overlays);
     if (!p.modules.empty())
@@ -183,16 +200,17 @@ Documents encode(const Project& p) {
     docs["campaign.json"] = manifest + "\n}\n";
     docs["database.json"] =
         "{\n  \"classes\": " + list(p.classes, [](const Class& c) {
-            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + values(c.own) + looks(c.looks) + "}";
+            return record(c) + ", \"move\": " + to_string(c.move) + preset(c.radiant) + optional("base", c.base) + values(c.own) + looks(c.looks) + optional("promotes", c.promotes) + "}";
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
             return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
-                   optional("base", c.base) + optional("portrait", c.portrait) + frames("mouth", c.mouth) + frames("eyes", c.eyes) + values(c.own) + "}";
+                   optional("base", c.base) + optional("portrait", c.portrait) + optional("model", c.model) + frames("mouth", c.mouth) + frames("eyes", c.eyes) + values(c.own) + "}";
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +
                    optional("base", i.base) + optional("icon", i.icon) + (i.price ? ", \"price\": " + to_string(*i.price) : "") + values(i.own) + optional("only", i.only) +
-                   (i.effective.empty() ? "" : ", \"effective\": " + ids(i.effective)) + "}";
+                   (i.effective.empty() ? "" : ", \"effective\": " + ids(i.effective)) + (i.reaver ? ", \"reaver\": true" : "") + (i.magic ? ", \"magic\": true" : "") + optional("effect", i.effect) +
+                   (i.classes.empty() ? "" : ", \"classes\": " + ids(i.classes)) + "}";
         }) +
         ",\n  \"terrain\": " + list(p.terrain, [](const Terrain& t) {
             string own;

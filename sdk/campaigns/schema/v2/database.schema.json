@@ -127,9 +127,11 @@
           "name": {"$ref": "../common.schema.json#/definitions/text"},
           "move": {"$ref": "../common.schema.json#/definitions/natural"},
           "caps": {"$ref": "#/definitions/caps"},
+          "gains": {"allOf": [{"$ref": "#/definitions/caps"}], "description": "Optional. What a unit gains as it is promoted to this class."},
           "ranks": {"$ref": "#/definitions/ranks"},
           "skills": {"$ref": "#/definitions/skills"},
           "looks": {"$ref": "#/definitions/looks"},
+          "promotes": {"allOf": [{"$ref": "../common.schema.json#/definitions/id"}], "description": "Optional. The class of this project that comes after it. Once one class has it, a class without it is the last of its line."},
           "base": {
             "description": "Record of the player's disc that this one copies.",
             "type": "string",
@@ -167,6 +169,12 @@
             "type": "string",
             "maxLength": 240,
             "pattern": "[^/]\\.png$"
+          },
+          "model": {
+            "description": "Recipe in the folder art/ that makes the battle model of this character out of models of the player's disc.",
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "[^/]\\.model$"
           },
           "mouth": {
             "description": "Frames of the mouth, one under the other: open, half open and closed, and the same three with a smile. x and y are their top left corner in the portrait.",
@@ -221,6 +229,16 @@
             "minItems": 1,
             "uniqueItems": true,
             "items": {"enum": ["armor", "horse", "flier", "beast", "dragon"]}
+          },
+          "reaver": {"const": true, "description": "Optional. This weapon turns the weapon triangle around."},
+          "magic": {"const": true, "description": "Optional. A sword, a lance, an axe, a bow or a knife that strikes the resistance, with half of the strength, and never critically."},
+          "effect": {"enum": ["drains", "pierces", "halves", "backfires", "enrages", "warps"], "description": "Optional. drains: who strikes gets the damage as HP. pierces: the defense and the resistance of the target do not count. halves: takes half of the HP the target has when the fight starts, rounded up, whatever the statistics, and never a critical hit. backfires: a strike that hits takes the HP of its user instead, 31 times in 100 less one for each point of luck. enrages (a copy of IID_SLEEP): for five turns the target attacks anybody within reach, friend or foe. warps (a copy of IID_RESCUE): sends an ally next to the user to a tile."},
+          "classes": {
+            "description": "Optional. The classes that this item can promote. Only for a copy of IID_MASTERPROOF, IID_MASTERCROWN or IID_HOLYCROWN. Absent: every class with promotes.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"$ref": "../common.schema.json#/definitions/id"}
           }
         }
       }

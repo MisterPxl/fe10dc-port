@@ -177,7 +177,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x35 | 1 | u8 | attribute count `a` | | verified |
 | 0x36 | 1 | u8 | effectiveness count `e` | | verified |
 | 0x37 | 1 | u8 | flags: bit0 stat bonus present, bit1 growth bonus present | | verified |
-| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...). `eqA` to `eqI` make a weapon personal: only a person with the skill `SID_EQ_A` to `SID_EQ_I` can use it (played with copies, `script_checks/walls`) | | verified |
+| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...). `eqA` to `eqI` make a weapon personal: only a person with the skill `SID_EQ_A` to `SID_EQ_I` can use it (played with copies, `script_checks/walls`). `revatr` (0x400 at +0x3c) turns the weapon triangle around in `fn_8002A8A4`; no item of the disc has it (played with copies, `script_checks/triangle`). `resire` (0x2000) gives the damage to who strikes, whatever the weapon type (played with copies, `script_checks/tomes`) | | verified |
 | +0 | 4·e | ptr[] | SFXC_* effective-against classes | flags at +0x0c | verified |
 | +0 | 10 | s8 | (if flag bit0) bonus to HP Str Mag Skl Spd Lck Def Res Mov Con | +0x22..0x2b | verified |
 | +0 | 8 | s8 | (if flag bit1) growth bonus (unused in this file) | +0x2d..0x34 | code |
@@ -279,7 +279,7 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 | 0x24 | 3 × 0x20 | per-difficulty conditions: ptr[3] MW_* win conditions, ptr[5] ML_* lose conditions. The order is probably Easy/Normal/Hard in JP terms (Normal/Hard/Maniac in the US release) | guessed |
 | 0x84 | u8 | chapter number (lookup key in `fn_8010B094`), 0x50+ for tutorials | verified (code) |
 | 0x85 | 3 | unknown | |
-| 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c..0x8f flags. 0x8d not zero: optional chapter, its low bits are the difficulties that play it (`fn_80092C28`) | 0x8d verified (code), the rest unknown |
+| 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c: the battle preparations, 0 none, 1 the usual ones (`fn_800581F4`, [maps_events.md](maps_events.md)); 0x8e and 0x8f flags. 0x8d not zero: optional chapter, its low bits are the difficulties that play it (`fn_80092C28`) | 0x8c verified (played with 0 and 1), 0x8d verified (code), the rest unknown |
 | 0x90 | ptr | affinity string (chapter biorhythm/affinity?) | guessed |
 | 0x94 | ptr | RID base room | guessed |
 | 0x98 | ptr | battle background name | guessed |
@@ -287,6 +287,19 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 | 0xa0 | ptr | RID second room | guessed |
 | 0xa4 | ptr | PID leader (Micaiah or Ike) | guessed |
 | 0xa8 | 12 | unknown (always 0) | |
+
+**More chapters than the disc.** The table can grow, and the numbers 56 to 79 are free: 55 is `CFINAL`, 80 to 83 are the tutorials. Seen on
+2026-12-28 with a trial build of the campaign builder (macOS ARM64, Rev 0): 24 records added at the end, `C0556` to `C0579`, with their own maps, scripts and
+messages. A campaign of 54 chapters that used 24 of these numbers ran to the ending in one session, with forced wins, and a save made before chapter 79 resumed
+there with the same army and items. With the 54 of the disc that makes 78.
+
+- Every number up to the highest one needs a record: at the end of a chapter the game holds the number before the next one for a moment (`BMSetChapter` takes
+  the number less one), and an unknown number crashes in `fn_80068398`.
+- `SND_MAP_BGM_DATA` has a row without a chapter that serves those it does not name.
+- The menu of a unit showed Order in chapter 79 and not in chapter 2. Probably `fn_80060780`, which is true from chapter 4 on.
+- The history of a save has 60 entries, in play order: one playthrough stays at 60 chapters at most, whatever the number of records.
+- Not tried: battle preparations in such a chapter, Windows, Rev 1. The campaign builder does it: it fills the slots of the disc first, then `C0556` and on.
+- 78 chapters in one campaign, 50 of them played in one session to the ending: `tools/port/script_checks/campaign/check.sh NEW_FOLDER all`.
 
 ## Small tables
 

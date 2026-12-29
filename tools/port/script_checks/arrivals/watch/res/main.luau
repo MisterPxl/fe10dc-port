@@ -34,6 +34,13 @@ host.on_update(function()
 	end
 end)
 
+events.on_talk(function(text)
+	local line = string.match(text, "Here I %a+%.")
+	if line then
+		log.info(string.format("SAID %s turn=%d phase=%d", line, game.state().turn, game.state().phase))
+	end
+end)
+
 events.on_chapter_end(function(c)
 	log.info(string.format("END %s cleared=%s turn=%d", c.script, tostring(c.cleared), game.state().turn))
 end)

@@ -1,0 +1,78 @@
+# The flat map has a margin of 7 columns and 6 rows. The enemy enrages user1 in its first phase; then the bot tries to move both
+# fighters one tile to the left.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+dump
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+cursor 9 7
+wait 30
+press 0x100 4 60
+cursor 8 7
+wait 30
+press 0x100 4 120
+pick Wait
+wait 150
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK user1
+cursor 9 9
+wait 30
+press 0x100 4 60
+cursor 8 9
+wait 30
+press 0x100 4 120
+pick Wait
+wait 150
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+cursor 9 9
+wait 30
+shot
+press 0x600 6 240
+press 0x4 4 120
+shot
+press 0x200 4 90
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+nextturn 30000
+wait 100
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+quit

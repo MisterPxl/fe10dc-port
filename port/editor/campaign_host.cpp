@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL_messagebox.h>
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -28,6 +29,23 @@ extern void* (*fe10_item_original)(void* item);       // where the game knows an
 extern void* (*fe10_item_look)(void* item);           // in fn_800A80F8, which finds the model of a weapon
 extern void* (*fe10_person_original)(void* person);   // where the game knows someone by the ID: battle colors
 extern const char* (*fe10_unit_look)(void* unit, int use); // in fn_800F416C, what a unit looks like
+extern void* (*fe10_unit_model)(void* unit, void* entry, int flag); // in fn_800A75E8, the battle model of a unit
+extern uint8_t *lbl_804CB650, *lbl_804CB654;           // FE10BUnit and FE10BAnimData, tables of FE10Battle.cms
+int fn_80109A2C(uint8_t** at);                         // reads a number of such a table and goes on to the next
+extern int (*fe10_promotes)(void* unit, void* item);  // in fn_801C6F48 and fn_801C6FB8, whether an item can promote a unit
+extern int fe10_promotion_by_item;                    // in fn_80120378, no experience for a promotion
+extern void (*fe10_ai_unit)(void* unit);               // in fn_8015F680, before the computer moves a unit; 0 after the last one
+extern int fe10_everyone_hostile;                     // in fn_8010DB48, for as long as it is set
+int fe10_enraged(void* status);                       // in fn_8010889C, whether the status word of a unit (+0x110) says so
+void* fn_80076F54(const char* name);                  // the game's records by name, 0 without one
+extern int (*fe10_weapon_strike)(void* a, void* d);   // in fn_800285CC, for each strike before it takes HP
+extern void (*fe10_weapon_effects)(void* a, void* d); // in fn_800282A0, when the numbers of both sides of a fight are ready
+void* fn_80030CBC(void* side);                        // the item that a side of a fight strikes with
+int fn_80089D68(int rate);                             // whether something happens that does so `rate` times in 100
+int16_t fn_8012386C(void* unit);                      // its strength
+int16_t fn_80123D1C(void* unit);                      // its luck
+int16_t fn_80123DC4(void* unit);                      // its defense
+int16_t fn_80123EF0(void* unit);                      // its resistance
 void* fn_8012759C(void* unit);                        // the slot of the weapon in hand
 void* fn_800F0B04(const char* aid);                   // the map model of an AID_*
 }
@@ -51,6 +69,10 @@ std::vector<Effect> people;  // characters, and those they copy
 bool playing = false; // a campaign, or one of its chapters from the editor
 
 std::vector<rd::ClassLook> looks;
+rd::Promotion promotion;
+std::vector<rd::Weapon> weapons;
+struct Model { rd::OwnModel its; uint8_t* records[2]; }; // on the ground, in the air
+std::vector<Model> models;
 
 // `at` holds a pointer of the game, or 0.
 template<class T = uint8_t> T* follow(const void* at) { return static_cast<T*>(fe10_p32(*static_cast<const uint32_t*>(at))); }
@@ -109,6 +131,168 @@ const char* look(void* unit, int use) {
     if (use == 0) return map;
     if (use == 1) return other || usual ? keep(other ? *other : *usual) : nullptr;
     return several ? id : nullptr;
+}
+
+// Whether the model in zu/FOLDER has motions for this weapon. The game names their files by the kind of weapon.
+bool has_motions(const string& folder, const uint8_t* item) {
+    static constexpr std::pair<const char*, std::array<const char*, 2>> files[]{
+        {"sword", {"sw"}}, {"lance", {"sp"}}, {"axe", {"ax"}}, {"bow", {"bw", "bg"}}, {"knife", {"kn"}}, {"strike", {"cr", "br"}},
+        {"fire", {"mg"}}, {"thunder", {"mg"}}, {"wind", {"mg"}}, {"light", {"mg"}}, {"dark", {"mg"}}, {"staff", {"rd"}}};
+    if (!item || item[0x12] >= std::size(weapon_types)) return true;
+    for (const auto& [type, names] : files)
+        if (type == string(weapon_types[item[0x12]]))
+            for (auto* name : names) if (name && vfs::exists("zu/" + folder + "/" + name + ".pak")) return true;
+    return false;
+}
+
+struct Table { uint8_t* first; int count; };
+Table battle_table(uint8_t* at) {
+    if (!at) return {};
+    const int count = uint16_t(fn_80109A2C(&at));
+    fn_80109A2C(&at);
+    return {at, count};
+}
+constexpr size_t fighter = 0x154, rule = 0x14; // sizes of the records
+const uint8_t* fighter_named(const char* name) {
+    const auto [first, count] = battle_table(lbl_804CB650);
+    for (int i = 0; name && i < count; ++i)
+        if (const char* own = follow<const char>(first + fighter*size_t(i)); own && !std::strcmp(own, name)) return first + fighter*size_t(i);
+    return nullptr;
+}
+// The disc's record of the model in zu/FOLDER, or of the one for fights in the air that goes with it.
+const uint8_t* fighter_in(const string& folder, bool air) {
+    const auto [first, count] = battle_table(lbl_804CB654);
+    for (int i = 0; i < count; ++i) {
+        const uint8_t* its = first + rule*size_t(i);
+        const auto* ground = fighter_named(follow<const char>(its + 0xc));
+        const char* files = ground ? follow<const char>(ground + 4) : nullptr;
+        if (files && files == folder) return air ? fighter_named(follow<const char>(its + 0x10)) : ground;
+    }
+    return nullptr;
+}
+
+// Someone with an own model gets a copy of the disc's record of the model it is made from, with other folders and
+// pictures. FE10Battle.cms: docs/formats/graphics.md. The record comes anew each time: the game may have loaded the table again.
+void* own_model(void* unit, void* usual, int air) {
+    constexpr size_t count = 0x14d, colors = 0x150;
+    static const char* armies[]{"\x8e\xa9\x8c\x52", "\x93\x47\x8c\x52", "\x92\x86\x97\xa7", "\x96\xa1\x95\xfb"}; // Shift-JIS
+    const auto* u = static_cast<uint8_t*>(unit);
+    const uint8_t* person = *reinterpret_cast<const uint16_t*>(u) & 4 ? nullptr : follow(u + 0xec); // 4: transformed
+    const char* id = person ? follow<const char>(person) : nullptr;
+    if (!id) return usual;
+    for (auto& m : models) {
+        if (m.its.person != id) continue;
+        const uint8_t* slot = static_cast<uint8_t*>(fn_8012759C(unit));
+        const auto* disc = fighter_in(m.its.from, air != 0);
+        auto*& record = m.records[air != 0];
+        if (!record) record = static_cast<uint8_t*>(fe10_alloc(fighter + 8*std::size(armies), 4));
+        const char* files = keep(m.its.folder);
+        const char* folder = disc && m.its.from != follow<const char>(disc + 4) ? keep(m.its.folder + "_sky") : files;
+        if (!disc || !record || !files || !folder || !has_motions(m.its.from, slot ? follow(slot) : nullptr)) return usual;
+        std::memcpy(record, disc, fighter);
+        const auto point = [](uint8_t* at, const void* to) { *reinterpret_cast<uint32_t*>(at) = fe10_c32(to); };
+        point(record + 4, folder);
+        record[count] = uint8_t(std::size(armies)); // the same colors in every army
+        point(record + colors, record + fighter);
+        for (size_t i = 0; i < std::size(armies); ++i) {
+            point(record + fighter + 8*i, keep(armies[i]));
+            point(record + fighter + 8*i + 4, files);
+        }
+        return record;
+    }
+    return usual;
+}
+
+// 0: this item does not promote this unit. 1: it does, when the class has a next one and the level is high enough.
+// -1: as the game says, which also asks for the tier of the class.
+int promotes(void* unit, void* item) {
+    const auto* job = follow(static_cast<uint8_t*>(unit) + 0xf0);
+    const char* role = job ? follow<const char>(job) : nullptr;
+    const char* id = item ? follow<const char>(item) : nullptr;
+    if (!role || !id) return -1;
+    for (const auto& [name, roles] : promotion.items)
+        if (name == id && std::find(roles.begin(), roles.end(), role) == roles.end()) return 0;
+    return promotion.lines ? 1 : -1;
+}
+
+const rd::Weapon* weapon_of(void* fighter) {
+    const auto* slot = fn_80030CBC(fighter);
+    const auto* item = slot ? follow(slot) : nullptr;
+    const char* id = item ? follow<const char>(item) : nullptr;
+    if (id) for (const auto& weapon : weapons) if (weapon.id == id) return &weapon;
+    return nullptr;
+}
+
+int16_t number(const uint8_t* side, int field) { int16_t value; std::memcpy(&value, side + field, 2); return value; }
+void put(uint8_t* side, int field, int value) { const auto word = int16_t(value); std::memcpy(side + field, &word, 2); }
+
+// These rules are those of the ROMs of the GBA games (docs/port/GBA_RULES.md). Magic: half of the strength, against the
+// resistance, never critically. The defense counts for nothing against a weapon that pierces or halves. One that halves strikes
+// with half of the HP that the target had when the fight began, rounded up, and never critically.
+void weapon_effect(uint8_t* own, uint8_t* other) {
+    const auto* weapon = weapon_of(own);
+    if (!weapon) return;
+    if (weapon->magic) {
+        put(own, 0x448, std::max(0, number(own, 0x448) - fn_8012386C(own)/2));
+        // What fn_8002F220 took for the defense, and what it takes against a tome. Whatever came after it stays.
+        const int armor = std::max(0, int8_t(other[0x464]) + fn_80123DC4(other) + (number(other, 0x110) & 1 ? 10 : 0));
+        put(other, 0x44a, std::max(0, number(other, 0x44a) - armor + std::max(0, int8_t(other[0x465]) + fn_80123EF0(other))));
+        put(own, 0x454, 0), put(own, 0x458, 0);
+    }
+    if (weapon->effect != "pierces" && weapon->effect != "halves") return;
+    put(other, 0x44a, 0);
+    if (weapon->effect == "pierces") return;
+    const auto* target = follow(other + 0x3f0);
+    put(own, 0x448, std::max(1, (int8_t((target ? target : other)[0x114]) + 1)/2));
+    put(own, 0x454, 0), put(own, 0x458, 0);
+}
+void weapon_effects(void* a, void* d) {
+    weapon_effect(static_cast<uint8_t*>(a), static_cast<uint8_t*>(d));
+    weapon_effect(static_cast<uint8_t*>(d), static_cast<uint8_t*>(a));
+}
+
+// One strike in 100 less for each point of luck, from 31 on, hits its user and not the target, a critical one too. The game answers a
+// strike after the round (fn_80027AE0, its Counter): here with the whole damage, and as a skill that has no name.
+int weapon_strike(void* a, void* d) {
+    auto* own = static_cast<uint8_t*>(a);
+    constexpr int damage = 0x45a, drained = 0x45c, answer = 0x486, returned = 0x488, nameless = 1;
+    const int dealt = number(own, damage);
+    if (dealt <= 0) return 0;
+    const auto* weapon = weapon_of(a);
+    if (!weapon || weapon->effect != "backfires" || !fn_80089D68(31 - fn_80123D1C(a))) {
+        if (number(own, answer) == nameless) put(own, returned, number(own, returned) - dealt); // the game adds up all strikes
+        return 0;
+    }
+    if (number(own, answer) != nameless) put(own, returned, dealt);
+    put(own, answer, nameless), put(own, damage, 0), put(own, drained, 0);
+    return 1;
+}
+
+// An enraged unit attacks anybody within reach, or goes to the nearest one, of any side. Its own orders come back once it has acted.
+// The game says who is hostile by the side alone, so everybody is until it has chosen (fn_8015F8D0).
+void enraged_acts(void* unit) {
+    constexpr int orders = 0x394, counts = 0x3b0, person = 0xec, status = 0x110; // attack, move, heal
+    static uint8_t* acting = nullptr;
+    static uint32_t who, kept[3];
+    static uint8_t steps[3];
+    if (acting && !std::memcmp(acting + person, &who, 4)) {
+        std::memcpy(acting + orders, kept, sizeof kept);
+        std::memcpy(acting + counts, steps, sizeof steps);
+    }
+    acting = nullptr, fe10_everyone_hostile = 0;
+    auto* own = static_cast<uint8_t*>(unit);
+    if (!own || !fe10_enraged(own + status)) return;
+    std::memcpy(&who, own + person, 4);
+    std::memcpy(kept, own + orders, sizeof kept);
+    std::memcpy(steps, own + counts, sizeof steps);
+    const char* const names[] = {"SEQ_ALLUNITATTACK100", "SEQ_NEARESTUNITMOVE", "SEQ_NOHEAL"};
+    for (int n = 0; n < 3; ++n)
+        if (const auto* order = static_cast<const uint8_t*>(fn_80076F54(names[n]))) { // as fn_80129214 does
+            const uint32_t first = uint32_t(order[0x18]) << 24 | order[0x19] << 16 | order[0x1a] << 8 | order[0x1b];
+            std::memcpy(own + orders + 4*n, &first, 4);
+            own[counts + n] = 0;
+        }
+    acting = own, fe10_everyone_hostile = 1;
 }
 
 string load(const fs::path& folder, const string& files, Session& out) {
@@ -279,15 +463,22 @@ void mount() {
     session->built.files.clear();
     share_effects(session->built.effects);
     share_looks(session->built.looks);
+    share_promotion(session->built.promotion);
+    share_weapons(session->built.weapons);
     share_people(session->built.people);
+    share_models(session->built.models);
+    share_members(session->built.members);
+    for (auto& note : session->built.notes) std::fprintf(stderr, "fe10: campaign: %s\n", note.c_str());
     std::fprintf(stderr, "fe10: campaign: %zu built files and %zu overlays mounted\n", built,
                  session->package.project.overlays.size());
 }
 
-void share_effects(const std::vector<std::pair<string, string>>& items) {
-    for (const auto& [item, base] : items) {
-        const Effect effect{keep(item + "_UFX"), keep(base + "_UFX")};
+void share_effects(const std::vector<rd::ItemUse>& items) {
+    for (const auto& [item, base, use] : items) {
+        const Effect effect{keep(item + "_UFX"), keep(use + "_UFX")};
         if (effect.name && effect.base) effects.push_back(effect);
+        if (use == "IID_BERSERK") fe10_ai_unit = enraged_acts;
+        if (use == "IID_WARP") continue; // the computer has no use for it, and would take it for the copied one
         const Effect copy{keep(item), keep(base)};
         if (copy.name && copy.base) copies.push_back(copy);
     }
@@ -303,9 +494,29 @@ void share_people(const std::vector<std::pair<string, string>>& list) {
     fe10_person_original = people.empty() ? nullptr : original_person;
 }
 
+void share_models(const std::vector<rd::OwnModel>& list) {
+    for (const auto& model : list) {
+        models.push_back({model, {}});
+        for (const char* air : {"", "_sky"}) vfs::link_folder("zu/" + model.from + air, "zu/" + model.folder + air);
+    }
+    fe10_unit_model = models.empty() ? nullptr : own_model;
+}
+
 void share_looks(const std::vector<rd::ClassLook>& list) {
     looks = list;
     fe10_unit_look = looks.empty() ? nullptr : look;
+}
+
+void share_promotion(const rd::Promotion& own) {
+    promotion = own;
+    fe10_promotes = promotes;
+    fe10_promotion_by_item = own.by_item;
+}
+
+void share_weapons(const std::vector<rd::Weapon>& own) {
+    weapons = own;
+    fe10_weapon_effects = own.empty() ? nullptr : weapon_effects;
+    fe10_weapon_strike = own.empty() ? nullptr : weapon_strike;
 }
 
 // The game registers the effects of its own items after the title, and again later. Follow it.

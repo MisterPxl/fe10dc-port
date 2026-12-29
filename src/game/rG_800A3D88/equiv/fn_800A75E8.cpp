@@ -582,6 +582,9 @@ static inline Entry154* Find154(const char* name) {
 #if TARGET_PC
 extern const char* (*fe10_unit_look)(void* unit, int use);   /* rE fn_800F3360.c; 1: the battle scene */
 extern void* (*fe10_person_original)(void* person);
+/* The battle model of a character that has its own: the entry to use instead of `entry`, which may be NULL. */
+extern "C" void* (*fe10_unit_model)(void* unit, void* entry, int flag);
+void* (*fe10_unit_model)(void* unit, void* entry, int flag) = NULL;
 #endif
 static inline Rule* GetRule(UnitChr* u) {
     void* x = *u->ec;
@@ -593,14 +596,19 @@ static inline Rule* GetRule(UnitChr* u) {
 #endif
     return fn_800A7770(y, x, fn_800F416C(u));
 }
+#if TARGET_PC
+#define FE10_MODEL(e) (fe10_unit_model ? (Entry154*)fe10_unit_model(u, (e), flag) : (e))
+#else
+#define FE10_MODEL(e) e
+#endif
 Entry154* fn_800A75E8(UnitChr* u, int flag) {
     Rule* r = GetRule(u);
     if (r != NULL) {
         if (flag) {
-            return Find154(r->b);
+            return FE10_MODEL(Find154(r->b));
         }
-        return Find154(r->a);
+        return FE10_MODEL(Find154(r->a));
     }
-    return NULL;
+    return FE10_MODEL(NULL);
 }
 }

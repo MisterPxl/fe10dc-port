@@ -1,4 +1,5 @@
 #include "pack.hpp"
+#include "recipe.hpp"
 
 #include "fe10/vfs.hpp"
 
@@ -103,14 +104,33 @@ string copied_from_disc(const fe10::campaign::Package& package, const fs::path& 
     return {};
 }
 
+// The recipes of battle models are made from the disc's: they may name its parts, not hold them.
+string copied_models(const fe10::campaign::Package& package, const fs::path& disc_files) {
+    const auto disc = disc_folder(disc_files), art = art_of(package);
+    std::set<string> seen;
+    for (auto& c : package.project.characters) {
+        Bytes file;
+        Recipe recipe;
+        RecipeParts parts;
+        if (c.model.empty() || !seen.insert(c.model).second) continue;
+        if (!art(c.model, file) || !recipe_read(file, recipe) || !recipe_parts(recipe, disc, parts)) return "art/" + c.model + ": cannot be read.";
+        parts.drawn.push_back(std::move(parts.own));
+        for (auto& ours : parts.drawn) for (auto& theirs : parts.disc)
+            if (shared_run(ours, theirs)) return "art/" + c.model + ": holds parts of a model of the disc as they are. A package cannot hold it.";
+    }
+    return {};
+}
+
 string check_package(const fe10::campaign::Package& package, const fs::path& disc_files) {
     Built built;
     if (auto why = build(package.project, disc_folder(disc_files), art_of(package), built); !why.empty()) return why;
+    if (!built.notes.empty()) return built.notes[0];
     std::set<string> made;
     for (auto& [name, bytes] : built.files) made.insert(vfs::key(name));
     for (auto& overlay : package.project.overlays)
         if (made.count(vfs::key(overlay)))
             return "files/" + overlay + ": the game builds this file from the campaign. Remove it from the overlays.";
+    if (auto why = copied_models(package, disc_files); !why.empty()) return why;
     return copied_from_disc(package, disc_files);
 }
 

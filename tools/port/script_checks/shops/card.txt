@@ -1,4 +1,4 @@
-# The first purchase of bot.txt, when somebody in the army carries a card.
+# The first purchase of bot.txt, when somebody in the army carries a card, then a tome at the vendor.
 wait 5830
 need 0 40 60000
 press 0x200 4 40
@@ -17,6 +17,27 @@ pick Visit
 wait 260
 shot
 press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+press 0x100 4 250
+shot
+press 0x200 4 250
+press 0x200 4 250
+wait 200
+# The tomes are on the page of the staves.
+log MARK two-buys
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 9 8
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+shot
+press 0x100 4 250
+shot
 press 0x100 4 250
 press 0x100 4 250
 press 0x100 4 250

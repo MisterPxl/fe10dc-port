@@ -4,6 +4,7 @@
 #include "../mods/service_util.hpp"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <map>
 #include <set>
@@ -127,6 +128,37 @@ struct Field {
 
 } // namespace
 
+std::vector<size_t> earlier(const Project& p, size_t chapter) {
+    std::vector<bool> leads(p.chapters.size());
+    std::vector<size_t> out;
+    for (size_t i = chapter; i--;) {
+        auto there = [&](size_t to) { return to == chapter || (to > i && to < chapter && leads[to]); };
+        bool any = p.chapters[i].goes_on() && there(i + 1);
+        for (auto& way : p.chapters[i].next)
+            for (size_t to = i + 1; to <= chapter; ++to) any |= p.chapters[to].id == way.to && there(to);
+        if ((leads[i] = any)) out.insert(out.begin(), i);
+    }
+    return out;
+}
+
+std::vector<int> shown_numbers(const Project& p) {
+    std::vector<int> out(p.chapters.size(), 1);
+    for (size_t i = 0; i < p.chapters.size(); ++i) {
+        auto next = [&](size_t to) { out[to] = std::max(out[to], out[i] + 1); };
+        if (p.chapters[i].goes_on() && i + 1 < p.chapters.size()) next(i + 1);
+        for (auto& way : p.chapters[i].next)
+            for (size_t to = i + 1; to < p.chapters.size(); ++to) if (p.chapters[to].id == way.to) next(to);
+    }
+    return out;
+}
+
+bool own_promotions(const Project& project) {
+    return std::any_of(project.classes.begin(), project.classes.end(), [](auto& c) { return !c.promotes.empty(); });
+}
+bool promotes_units(const Item& item) {
+    return std::find(std::begin(promotion_items), std::end(promotion_items), item.base) != std::end(promotion_items);
+}
+
 bool portable_path(const std::string& path) {
     if (path.empty() || path.size() > 240 || path.back() == '/') return false;
     size_t start = 0;
@@ -231,7 +263,81 @@ struct Catalog {
     Ids classes, characters, items, terrain;
     // Format 2. The army is followed in play order: who joined so far, who may have died since, and who may have been left behind.
     int format = 1;
-    Ids army, flags, joined, mortal, missable;
+    struct Story { Ids joined, mortal, missable, left; };
+    Ids army, flags, later; // `later`: the chapters after this one
+    Ids joined, mortal, missable, left; // `left`: the army, for good
+
+    Story story() const { return {joined, mortal, missable, left}; }
+    void follow(const Story& from) { joined = from.joined, mortal = from.mortal, missable = from.missable, left = from.left; }
+    // Another way leads to the same chapter. Whoever joins on one of them only may be missing.
+    static void meet(std::optional<Story>& at, const Story& other) {
+        if (!at) { at = other; return; }
+        auto one_way = [&](const Ids& a, const Ids& b) {
+            for (auto& who : a) if (!b.count(who)) at->missable.insert(who), at->mortal.insert(who);
+        };
+        const auto here = at->joined;
+        one_way(here, other.joined);
+        one_way(other.joined, here);
+        at->joined.insert(other.joined.begin(), other.joined.end());
+        at->mortal.insert(other.mortal.begin(), other.mortal.end());
+        at->missable.insert(other.missable.begin(), other.missable.end());
+        at->left.insert(other.left.begin(), other.left.end());
+    }
+
+    void ways(Field list, std::vector<Way>& out) {
+        list.each([&](Field w) {
+            const bool ends = w.value.find("end");
+            w.object({ends ? "end" : "to"}, {"if", "unless", "flags", "turns", "levels", "gained", "ask"});
+            if (!out.empty() && out.back().sure()) return w.fail("the way before it has no condition, so nobody would take this one");
+            auto& way = out.emplace_back();
+            if (!ends) way.to = w["to"].ref(later, "later chapter");
+            else if (!w["end"].boolean()) w["end"].fail("expected true, or the field to");
+            if (w.value.find("if")) way.flag = w["if"].ref(flags, "flag");
+            if (w.value.find("unless")) way.unless = w["unless"].ref(flags, "flag");
+            if (!way.unless.empty() && way.unless == way.flag) w["unless"].fail("the same flag as if: nobody would take this way");
+            Ids seen;
+            if (w.value.find("flags")) {
+                auto count = w["flags"];
+                count.object({"of", "most"});
+                count["of"].each([&](Field f) {
+                    way.flags.push_back(f.ref(flags, "flag"));
+                    if (!seen.insert(way.flags.back()).second) f.fail("duplicate flag");
+                });
+                way.most = count["most"].number();
+                if (size_t(way.most) >= way.flags.size()) count["most"].fail("expected less than the number of flags: otherwise the way has no condition here");
+                seen.clear();
+            }
+            if (w.value.find("turns")) way.turns = w["turns"].number(1);
+            auto people = [&](Field from, std::vector<std::string>& to) {
+                from.each([&](Field who) {
+                    to.push_back(who.ref(army, "character of the army"));
+                    if (!seen.insert(to.back()).second) who.fail("duplicate character");
+                });
+                if (to.empty()) from.fail("expected at least one character");
+            };
+            if (w.value.find("levels")) {
+                auto sum = w["levels"];
+                sum.object({"of", "least"});
+                people(sum["of"], way.levels);
+                way.least = sum["least"].number(1);
+            }
+            seen.clear();
+            if (w.value.find("gained")) {
+                auto more = w["gained"];
+                more.object({"of", "above"});
+                people(more["of"], way.gained);
+                people(more["above"], way.above);
+            }
+            if (w.value.find("ask")) {
+                auto ask = w["ask"];
+                ask.object({"text"}, {"yes", "no"});
+                way.ask = ask["text"].text();
+                way.yes = ask.value.find("yes") ? ask["yes"].text() : "Yes";
+                way.no = ask.value.find("no") ? ask["no"].text() : "No";
+            }
+        });
+        if (out.empty()) list.fail("expected at least one way");
+    }
 
     // The fields that change something in the copied record. Which ones exist is up to the caller.
     static void values(Field record, Values& out) {
@@ -247,6 +353,7 @@ struct Catalog {
         numbers("stats", Keys(stat_names + 1, std::end(stat_names)), out.stats);
         numbers("growths", grown, out.growths);
         numbers("caps", grown, out.caps);
+        numbers("gains", grown, out.gains);
         if (record.value.find("ranks")) {
             auto group = record["ranks"];
             const Keys types(std::begin(weapon_types), std::end(weapon_types));
@@ -278,18 +385,20 @@ struct Catalog {
         auto base = [&](Field record, const char* prefix, std::string& out) {
             if (record.value.find("base")) out = record["base"].disc(prefix);
         };
-        auto picture = [&](Field record, const char* name, std::string& out) {
+        auto stored = [&](Field record, const char* name, std::string& out, const std::string& ending, const char* what) {
             if (!record.value.find(name)) return;
             out = record[name].text();
-            if (!portable_path(out) || out.size() <= 4 || out.compare(out.size() - 4, 4, ".png") != 0)
-                record[name].fail("expected a portable relative path to a .png picture");
+            if (!portable_path(out) || out.size() <= ending.size() || out.compare(out.size() - ending.size(), ending.size(), ending) != 0)
+                record[name].fail("expected a portable relative path to a " + ending + " " + what);
         };
+        auto picture = [&](Field record, const char* name, std::string& out) { stored(record, name, out, ".png", "picture"); };
         db["classes"].each([&](Field c) {
-            c.object({"id", "name", "move"}, fields({"caps", "ranks", "skills", "looks"}, {"radiant", "base"}));
+            c.object({"id", "name", "move"}, fields({"caps", "gains", "ranks", "skills", "looks", "promotes"}, {"radiant", "base"}));
             project.classes.push_back({{c["id"].define(classes), c["name"].text()}, c["move"].number()});
             if (c.value.find("radiant")) project.classes.back().radiant = c["radiant"].id();
             base(c, "JID_", project.classes.back().base);
             values(c, project.classes.back().own);
+            if (c.value.find("promotes")) project.classes.back().promotes = c["promotes"].id();
             if (!c.value.find("looks")) return;
             auto looks = c["looks"];
             looks.object({}, Keys(std::begin(weapon_types), std::end(weapon_types)));
@@ -300,14 +409,20 @@ struct Catalog {
                 if (!project.classes.back().own.ranks.count(type)) looks[type.c_str()].fail("needs a highest rank in ranks");
             }
         });
+        size_t position = 0;
+        db["classes"].each([&](Field c) { // any class can come after any other
+            if (position >= project.classes.size() || project.classes[position++].promotes.empty()) return;
+            if (c["promotes"].ref(classes, "class") == project.classes[position - 1].id) c["promotes"].fail("expected another class");
+        });
         db["characters"].each([&](Field c) {
-            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait", "mouth", "eyes"}, {"base"}));
+            c.object({"id", "name", "class", "hp"}, fields({"level", "stats", "growths", "ranks", "skills", "portrait", "mouth", "eyes", "model"}, {"base"}));
             project.characters.push_back({{c["id"].define(characters), c["name"].text()},
                                           c["class"].ref(classes, "class"), c["hp"].number(1)});
             base(c, "PID_", project.characters.back().base);
             values(c, project.characters.back().own);
             auto& last = project.characters.back();
             picture(c, "portrait", last.portrait);
+            stored(c, "model", last.model, ".model", "recipe");
             for (auto [name, frames] : {std::pair{"mouth", &last.mouth}, {"eyes", &last.eyes}}) {
                 if (!c.value.find(name)) continue;
                 auto part = c[name];
@@ -318,7 +433,7 @@ struct Catalog {
             }
         });
         db["items"].each([&](Field i) {
-            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon", "price", "only", "effective"}, {"radiant", "base"}));
+            i.object({"id", "name", "uses"}, fields({"might", "hit", "crit", "weight", "rank", "icon", "price", "only", "effective", "reaver", "magic", "effect", "classes"}, {"radiant", "base"}));
             project.items.push_back({{i["id"].define(items), i["name"].text()}, i["uses"].number(1)});
             if (i.value.find("radiant")) project.items.back().radiant = i["radiant"].id();
             base(i, "IID_", project.items.back().base);
@@ -339,6 +454,26 @@ struct Catalog {
                     if (!seen.insert(last.effective.back()).second) kind.fail("duplicate kind");
                 });
                 if (seen.empty()) i["effective"].fail("expected at least one kind");
+            }
+            if (i.value.find("reaver")) {
+                last.reaver = i["reaver"].boolean();
+                if (!last.reaver) i["reaver"].fail("expected true, or no such field");
+            }
+            if (i.value.find("magic")) {
+                last.magic = i["magic"].boolean();
+                if (!last.magic) i["magic"].fail("expected true, or no such field");
+            }
+            if (i.value.find("effect")) last.effect = i["effect"].choice(Keys(std::begin(weapon_effects), std::end(weapon_effects)));
+            if (i.value.find("classes")) {
+                Ids seen;
+                i["classes"].each([&](Field role) {
+                    last.classes.push_back(role.ref(classes, "class"));
+                    if (!seen.insert(last.classes.back()).second) return role.fail("duplicate class");
+                    const auto found = std::find_if(project.classes.begin(), project.classes.end(), [&](auto& c) { return c.id == last.classes.back(); });
+                    if (found != project.classes.end() && found->promotes.empty()) role.fail(found->id + " needs the field promotes");
+                });
+                if (seen.empty()) i["classes"].fail("expected at least one class");
+                if (!promotes_units(last)) i["classes"].fail("only an item that promotes has classes: its base is IID_MASTERPROOF, IID_MASTERCROWN or IID_HOLYCROWN");
             }
         });
         db["terrain"].each([&](Field t) {
@@ -372,12 +507,24 @@ struct Catalog {
     // One unit of format 2. Returns false for a free place, which names nobody.
     bool deployment(Field u, Unit& unit, Ids& placed) const {
         if (!u.value.is_object()) return u.fail("expected an object"), false;
+        const auto side = u["side"].choice({"player", "enemy", "ally", "other"});
+        if (u.value.find("phase")) {
+            if (side == "player") u["phase"].fail("a player unit arrives in the player's phase");
+            u["phase"].choice({"enemy"});
+            if (!u.value.find("turn")) u.fail("missing field turn");
+            unit.enemy_phase = true;
+        }
         if (u.value.find("turn")) {
             unit.turn = u["turn"].number();
-            if (unit.turn < 2 || unit.turn > 99) u["turn"].fail("expected an integer in 2..99");
+            const int first = unit.enemy_phase ? 1 : 2;
+            if (unit.turn < first || unit.turn > 99) u["turn"].fail("expected an integer in " + std::to_string(first) + "..99");
         }
-        if (u["side"].choice({"player", "enemy", "ally", "other"}) != "player") {
-            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn", "drop"});
+        if (side != "player") {
+            u.object({"id", "character", "side", "x", "y", "items"}, {"ai", "to", "turn", "phase", "if", "unless", "drop"});
+            if (u.value.find("if")) unit.flag = u["if"].ref(flags, "flag");
+            if (u.value.find("unless")) unit.unless = u["unless"].ref(flags, "flag");
+            if (unit.sometimes() && !unit.turn) u.fail("missing field turn");
+            if (!unit.unless.empty() && unit.unless == unit.flag) u["unless"].fail("the same flag as if: this unit would never come");
             if (u.value.find("ai")) unit.ai = u["ai"].choice(Keys(std::begin(unit_ai), std::end(unit_ai)));
             if (unit.ai == "walk" && !u.value.find("to")) u.fail("missing field to");
             if (unit.ai != "walk" && u.value.find("to")) u["to"].fail("only the ai walk goes to a tile");
@@ -395,6 +542,7 @@ struct Catalog {
         if (joins) u.object({"id", "character", "side", "deploy", "x", "y", "items"}, {"turn"});
         else u.object({"id", "character", "side", "deploy", "x", "y"}, {"turn"}); // keeps the items it has
         const auto who = u["character"].ref(army, "army character");
+        if (left.count(who) && !joined.count(who)) u["character"].fail(who + " left the army in an earlier chapter");
         if (joins && joined.count(who)) u["deploy"].fail(who + " joined in an earlier chapter, use forced");
         if (!joins && !joined.count(who)) u["deploy"].fail(who + " has not joined in an earlier chapter, use join");
         if (!placed.insert(who).second) u["character"].fail("placed twice in this chapter");
@@ -487,13 +635,22 @@ struct Catalog {
         for (auto& u : c.units) if (!c.late(u)) start.stands[u.id] = u.position;
         for (auto& u : c.units) if (c.late(u)) {
             const bool visit = c.bringer(u.id) >= 0; // which can be made in turn 1
-            const std::string why = visit ? "comes with a visit, which nobody has made before this line" : "arrives at turn " + std::to_string(u.turn) + ", after this line";
+            const std::string why = visit ? "comes with a visit, which nobody has made before this line" : "arrives " + std::string(u.enemy_phase ? "in the enemy phase of" : "at") + " turn " + std::to_string(u.turn) + ", after this line";
             start.gone[u.id] = why;
             for (auto& m : c.moments) {
                 int turn = m.kind == "turn" ? m.turn : 99; // of the moment, where a project tells
-                if (m.kind == "arrival" && c.bringer(m.unit) < 0) turn = unit_of(m.unit).turn;
-                if (turn < (visit ? 2 : u.turn)) known[m.id].gone[u.id] = why;
+                if (m.kind == "arrival" && c.bringer(m.unit) < 0) {
+                    const auto& other = unit_of(m.unit);
+                    turn = other.turn;
+                    if (u.enemy_phase && !other.enemy_phase && turn == u.turn) turn = 0; // earlier in that turn
+                }
+                if (turn < (visit ? 2 : u.turn) || (u.enemy_phase && m.kind == "turn" && turn < u.seen())) known[m.id].gone[u.id] = why;
             }
+        }
+        for (auto& u : c.units) if (u.sometimes()) {
+            const std::string why = "comes under a condition: nobody knows whether it is there";
+            for (auto trigger : {"start", "victory", "defeat"}) known[trigger].gone[u.id] = why;
+            for (auto& m : c.moments) if (m.unit != u.id && m.with != u.id) known[m.id].gone[u.id] = why;
         }
         if (!c.boss.empty()) known["victory"].gone[c.boss] = "is defeated in the victory";
         if (c.reach && c.reach->kind == "escape") known["victory"].gone[c.reach->unit] = "has left in the victory";
@@ -537,7 +694,7 @@ struct Catalog {
     void chapter(Field doc, Chapter& out) {
         std::map<std::string, Stage> stages; // by trigger
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music"} : Keys{"radiant", "heights", "props"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music", "preparations", "next", "depart"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
@@ -548,6 +705,10 @@ struct Catalog {
             out.music = doc["music"].text();
             if (own_music(out.music) ? !portable_path(out.music) : (doc["music"].disc("BGM_"), false))
                 doc["music"].fail("expected a portable relative path to a .wav file");
+        }
+        if (doc.value.find("preparations")) {
+            out.preparations = doc["preparations"].boolean();
+            if (!out.preparations) doc["preparations"].fail("expected true, or no such field");
         }
         doc["map"].each([&](Field row) {
             if (row.value.array.empty() || (!out.map.empty() && row.value.array.size() != out.map.front().size()))
@@ -588,12 +749,13 @@ struct Catalog {
             if (p.value.find("closed")) prop.closed = p["closed"].boolean();
         });
         Ids units, players, enemies, friends, placed;
-        std::map<std::string, int> late; // the units that arrive at a turn
+        std::map<std::string, int> late; // the units that arrive, and the first turn of the player with them
         std::map<std::string, int> uses; // of a character, in this chapter
         bool free_later = false; // a free place that opens at a turn
         std::map<std::string, std::string> who; // unit to character
         bool open = false; // a place that any living member of the army may take
         std::set<std::pair<int, int>> occupied;
+        std::set<std::array<int, 3>> arrivals; // the same tile may take one unit after the other
         bool enemy = false;
         doc["units"].each([&](Field u) {
             auto& unit = out.units.emplace_back();
@@ -609,14 +771,16 @@ struct Catalog {
             if (unit.side == "player" && named) players.insert(unit.id);
             if (unit.side == "enemy") enemies.insert(unit.id);
             else if (unit.side != "player") friends.insert(unit.id);
-            if (unit.turn) late[unit.id] = unit.turn;
+            if (unit.turn) late[unit.id] = unit.seen();
             if (named) ++uses[unit.character];
             free_later = free_later || (!named && unit.turn);
             // A forced unit that died leaves its place free.
             open = open || !named || (unit.deploy == "forced" && mortal.count(unit.character));
             if (unit.side == "enemy" && !unit.turn) enemy = true;
             unit.position = position(u);
-            if (!occupied.emplace(unit.position.x, unit.position.y).second) u.fail("tile already occupied");
+            occupied.emplace(unit.position.x, unit.position.y);
+            if (!arrivals.insert({unit.position.x, unit.position.y, unit.arrival()}).second)
+                u.fail(unit.turn ? "tile already occupied by a unit that arrives at the same time" : "tile already occupied");
             if (u.value.find("items")) u["items"].each([&](Field item) { unit.items.push_back(item.ref(items, "item")); });
             if (u.value.find("drop")) unit.drop = u["drop"].ref(Ids(unit.items.begin(), unit.items.end()), "item of this unit");
         });
@@ -646,6 +810,8 @@ struct Catalog {
             out.boss = win["unit"].ref(enemies, "enemy unit");
             // The game says who fell by the name of the character.
             if (uses[who[out.boss]] > 1) win["unit"].fail(who[out.boss] + " is placed twice in this chapter, a boss needs a character of its own");
+            if (std::any_of(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == out.boss && u.sometimes(); }))
+                win["unit"].fail(out.boss + " comes under a condition, and nobody could win without it");
         } else if (kind == "survive") {
             win.object({"kind", "turns"}, sets);
             out.survive = turns(win["turns"]);
@@ -696,8 +862,10 @@ struct Catalog {
         Ids known{"start", "victory", "defeat", "intro", "outro"};
         Ids talkers = players; // and those who join in a talk of the chapter
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
-            const auto* with = m.value.is_object() && m.value.find("joins") ? m.value.find("with") : nullptr;
+            if (!m.value.is_object() || !m.value.find("joins")) return;
+            const auto *with = m.value.find("with"), *also = m.value.find("also");
             if (with && with->is_string()) talkers.insert(with->string);
+            if (also && also->is_array()) for (auto& id : also->array) if (id.is_string()) talkers.insert(id.string);
         });
         if (v2 && doc.value.find("moments")) doc["moments"].each([&](Field m) {
             auto& moment = out.moments.emplace_back();
@@ -722,17 +890,34 @@ struct Catalog {
                 if (size_t(moment.width) > out.map.front().size() - size_t(moment.position.x)) m["width"].fail("outside map width");
                 if (size_t(moment.height) > out.map.size() - size_t(moment.position.y)) m["height"].fail("outside map height");
             } else if (moment.kind == "talk") {
-                m.object({"id", "on", "unit", "with"}, {"joins", "set", "opens"});
+                m.object({"id", "on", "unit", "with"}, {"joins", "also", "set", "opens"});
                 moment.unit = party("unit", talkers, "player unit");
                 moment.with = party("with", named, "unit with a character");
                 if (moment.with == moment.unit) m["with"].fail("a unit cannot talk to itself");
+                auto enlist = [&](Field f, const std::string& id) {
+                    if (players.count(id)) f.fail(id + " is a player unit already");
+                    else if (!army.count(who[id])) f.fail(who[id] + " needs to be in the army of the campaign");
+                    else if (joined.count(who[id])) f.fail(who[id] + " joined in an earlier chapter");
+                    else if (left.count(who[id])) f.fail(who[id] + " left the army in an earlier chapter");
+                    else if (id == out.boss) f.fail(id + " is the boss of the victory: nobody could defeat it any more");
+                };
                 if (m.value.find("joins")) {
                     moment.joins = m["joins"].boolean();
                     if (!moment.joins) m["joins"].fail("expected true, or no such field");
-                    else if (players.count(moment.with)) m["joins"].fail(moment.with + " is a player unit already");
-                    else if (!army.count(who[moment.with])) m["joins"].fail(who[moment.with] + " needs to be in the army of the campaign");
-                    else if (joined.count(who[moment.with])) m["joins"].fail(who[moment.with] + " joined in an earlier chapter");
-                    else if (moment.with == out.boss) m["joins"].fail(moment.with + " is the boss of the victory: nobody could defeat it any more");
+                    else enlist(m["joins"], moment.with);
+                }
+                if (m.value.find("also")) {
+                    if (!moment.joins) m["also"].fail("only a talk with joins brings others");
+                    auto arrival = [&](const std::string& id) { return std::find_if(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == id; })->arrival(); };
+                    m["also"].each([&](Field f) {
+                        const auto id = f.ref(named, "unit with a character");
+                        if (uses[who[id]] > 1) f.fail(who[id] + " is placed twice in this chapter, a talk needs a character of its own");
+                        if (moment.recruits(id)) f.fail(id + " joins in this talk already");
+                        enlist(f, id);
+                        if (arrival(id) > arrival(moment.with)) f.fail(id + " arrives after " + moment.with + ", the talk may be over by then");
+                        moment.also.push_back(id);
+                    });
+                    if (moment.also.empty()) m["also"].fail("expected at least one unit");
                 }
             } else if (moment.kind == "arrival") {
                 m.object({"id", "on", "unit"}, {"set", "opens"});
@@ -828,16 +1013,19 @@ struct Catalog {
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
             auto& place = out.places.emplace_back();
-            place.kind = p["kind"].choice({"visit", "armory", "vendor", "chest", "door", "wall"});
+            place.kind = p["kind"].choice({"visit", "armory", "vendor", "secret", "chest", "door", "wall", "tree", "ballista"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
             else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn", "sealed"});
             else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
-            else if (place.shop()) p.object({"kind", "x", "y", "items"});
-            else p.object({"kind", "x", "y", "text"}, {"speaker", "item", "unit"});
+            else if (place.fells()) p.object({"kind", "x", "y", "hp", "to", "terrain"});
+            else if (place.shop()) p.object({"kind", "x", "y", "items"}, {"needs"});
+            else if (place.shoots()) p.object({"kind", "x", "y", "item"}, {"turn"});
+            else p.object({"kind", "x", "y", "text"}, {"speaker", "item", "gold", "unit", "destroyable", "later", "set"});
             place.position = position(p);
             if (!taken.emplace(place.position.x, place.position.y).second) p.fail("tile already used by the objective or another place");
             if (place.closed() && occupied.count({place.position.x, place.position.y})) p.fail("a unit stands on the tile of the " + place.kind);
             if (place.kind == "visit") place.text = p["text"].text();
+            if (p.value.find("set")) sets_flags(p, place.sets);
             if (place.shop()) {
                 Ids sold;
                 p["items"].each([&](Field item) {
@@ -846,8 +1034,18 @@ struct Catalog {
                 });
                 if (sold.empty()) p["items"].fail("expected at least one item");
             }
+            if (p.value.find("needs")) place.needs = p["needs"].ref(items, "item");
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");
             if (p.value.find("item")) place.item = p["item"].ref(items, "item");
+            if (p.value.find("gold")) {
+                place.gold = p["gold"].number(1);
+                if (place.gold > most_gold) p["gold"].fail("expected an integer in 1.." + std::to_string(most_gold));
+            }
+            if (p.value.find("later")) {
+                place.later = p["later"].boolean();
+                if (!place.later) p["later"].fail("expected true, or no such field");
+                if (!p.value.find("unit")) p["later"].fail("the visit brings no unit that could join later");
+            }
             if (p.value.find("unit")) {
                 const auto id = p["unit"].ref(players, "player unit");
                 const auto& unit = *std::find_if(out.units.begin(), out.units.end(), [&](auto& u) { return u.id == id; });
@@ -855,7 +1053,7 @@ struct Catalog {
                 if (out.bringer(id) >= 0) p["unit"].fail(id + " comes with another visit");
                 if (id == out.lose_if_lost) p["unit"].fail(id + " arrives later, the defeat needs a unit who is there from the start");
                 if (out.reach && out.reach->unit == id && !unit.turn) p["unit"].fail("nobody has to make this visit, the victory needs " + id + ": give it a turn too");
-                if (!unit.turn) missable.insert(unit.character);
+                if (!unit.turn && !place.later) missable.insert(unit.character);
                 place.unit = id;
             }
             if (p.value.find("turn")) place.turn = p["turn"].number();
@@ -863,9 +1061,23 @@ struct Catalog {
                 place.sealed = p["sealed"].boolean();
                 if (!place.sealed) p["sealed"].fail("expected true, or no such field");
             }
-            if (place.kind == "wall") place.hp = p["hp"].number(1);
+            if (p.value.find("destroyable")) {
+                place.destroyable = p["destroyable"].boolean();
+                if (!place.destroyable) p["destroyable"].fail("expected true, or no such field");
+                // Others may count on a unit that comes by itself.
+                if (std::any_of(out.units.begin(), out.units.end(), [&](auto& u) { return !place.unit.empty() && u.id == place.unit && u.turn; }))
+                    p["destroyable"].fail(place.unit + " comes at its turn even without the visit: nothing would be lost");
+            }
+            if (place.breaks()) place.hp = p["hp"].number(1);
             if (place.hp > strongest_wall) p["hp"].fail("expected an integer in 1.." + std::to_string(strongest_wall));
             if (place.turn > 3) p["turn"].fail("expected an integer in 0..3");
+            if (place.fells()) {
+                p["to"].object({"x", "y"});
+                place.to = position(p["to"]);
+                place.terrain = p["terrain"].ref(terrain, "terrain");
+                if (std::abs(place.to.x - place.position.x) + std::abs(place.to.y - place.position.y) != 1) p["to"].fail("expected a tile beside the tree");
+                if (!taken.emplace(place.to.x, place.to.y).second) p["to"].fail("tile already used by the objective or another place");
+            }
         });
         if (v2 && doc.error.empty() && doc.value.find("moments")) {
             size_t i = 0;
@@ -877,6 +1089,7 @@ struct Catalog {
                         m["opens"].fail("no door stands on " + std::to_string(at.x) + ", " + std::to_string(at.y));
             });
         }
+        if (v2 && doc.value.find("next")) ways(doc["next"], out.next);
         if (v2 && doc.error.empty()) turncoats(doc["units"], out, placed);
         if (v2 && doc.error.empty()) walking(doc["events"], out, who, uses);
         // Everyone who can stand on this map can die in it, except the units of the defeat.
@@ -886,6 +1099,15 @@ struct Catalog {
         for (const auto& c : open ? joined : placed)
             if (!safe.count(c)) mortal.insert(c);
         mortal.insert(missable.begin(), missable.end());
+        if (!v2 || !doc.value.find("depart")) return;
+        doc["depart"].each([&](Field f) {
+            const auto id = f.ref(army, "character of the army");
+            if (std::find(out.departs.begin(), out.departs.end(), id) != out.departs.end()) return f.fail("duplicate character");
+            if (!joined.count(id)) return f.fail(id + " has not joined yet");
+            out.departs.push_back(id);
+        });
+        if (out.departs.empty()) doc["depart"].fail("expected at least one character");
+        for (auto& id : out.departs) joined.erase(id), mortal.erase(id), missable.erase(id), left.insert(id);
     }
 };
 
@@ -903,7 +1125,7 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
         if (project.format == 1)
             manifest.object({"format", "id", "name", "revision", "chapters"}, {"overlays", "rules"});
         else if (project.format == 2)
-            manifest.object({"format", "id", "name", "revision", "chapters", "army"}, {"gold", "flags", "overlays", "rules"});
+            manifest.object({"format", "id", "name", "revision", "chapters", "army"}, {"gold", "flags", "promotion", "overlays", "rules"});
         else return manifest["format"].fail("unsupported campaign format");
         project.id = manifest["id"].id();
         project.name = manifest["name"].text();
@@ -916,6 +1138,7 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
             if (project.army.empty()) return manifest["army"].fail("expected at least one character");
             if (manifest.value.find("gold")) project.gold = manifest["gold"].number();
             if (project.gold > most_gold) manifest["gold"].fail("expected an integer in 0.." + std::to_string(most_gold));
+            if (manifest.value.find("promotion")) project.promotion_by_item = manifest["promotion"].choice({"items"}) == "items";
             if (manifest.value.find("flags"))
                 manifest["flags"].each([&](Field id) { project.flags.push_back(id.define(catalog.flags)); });
         }
@@ -944,7 +1167,7 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
     };
     for (size_t i = 0; i < project.characters.size(); ++i)
         for (auto [name, path] : {std::pair{"/portrait", &project.characters[i].portrait}, {"/mouth/picture", &project.characters[i].mouth.picture},
-                                  {"/eyes/picture", &project.characters[i].eyes.picture}})
+                                  {"/eyes/picture", &project.characters[i].eyes.picture}, {"/model", &project.characters[i].model}})
             if (!stored(*path, "database.json#/characters/" + std::to_string(i) + name, 4)) return std::nullopt;
     for (size_t i = 0; i < project.items.size(); ++i)
         if (!stored(project.items[i].icon, "database.json#/items/" + std::to_string(i) + "/icon", 4)) return std::nullopt;
@@ -953,10 +1176,24 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
             error = "campaign.json#/army/" + std::to_string(i) + ": unknown character " + project.army[i];
             return std::nullopt;
         }
+    std::vector<std::optional<Catalog::Story>> stories(project.chapters.size() + 1); // as each chapter starts
+    stories[0].emplace();
+    for (auto& chapter : project.chapters) catalog.later.insert(chapter.id);
     for (auto& chapter : project.chapters) {
+        const size_t number = size_t(&chapter - project.chapters.data());
+        if (!stories[number]) {
+            error = "campaign.json#/chapters/" + std::to_string(number) + ": no way leads to " + chapter.id;
+            return std::nullopt;
+        }
+        catalog.follow(*stories[number]);
+        catalog.later.erase(chapter.id);
         if (!source.document("chapters/" + chapter.id + ".json", [&](Field doc) {
             catalog.chapter(doc, chapter);
         })) return std::nullopt;
+        for (auto& way : chapter.next)
+            for (size_t to = number + 1; to < project.chapters.size(); ++to)
+                if (project.chapters[to].id == way.to) Catalog::meet(stories[to], catalog.story());
+        if (chapter.goes_on()) Catalog::meet(stories[number + 1], catalog.story());
         for (size_t i = 0; i < chapter.events.size(); ++i)
             if (own_background(chapter.events[i].background) &&
                 !stored(chapter.events[i].background, "chapters/" + chapter.id + ".json#/events/" + std::to_string(i) + "/background", 4)) return std::nullopt;
@@ -994,7 +1231,7 @@ std::optional<Project> load(const fs::path& root, std::string& error, Documents&
 std::vector<std::string> art_files(const Project& project) {
     std::set<std::string> names;
     for (const auto& c : project.characters)
-        for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture}) if (!path.empty()) names.insert(path);
+        for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture, c.model}) if (!path.empty()) names.insert(path);
     for (const auto& c : project.chapters)
         for (const auto& e : c.events) {
             for (auto* picture : {&e.background, &e.illustration}) if (own_background(*picture)) names.insert(*picture);

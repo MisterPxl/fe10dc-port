@@ -31,13 +31,17 @@ int l_on_levelup_gain(lua_State* L) {
     return 0;
 }
 
-// Pushes {unit = n|nil, <stat> = number ...} for one combatant.
+// Pushes {unit = n|nil, weapon = IID|nil, <stat> = number ...} for one combatant.
 void push_combatant(lua_State* L, void* bu) {
-    lua_createtable(L, 0, FE10_FORECAST_FIELDS + 1);
+    lua_createtable(L, 0, FE10_FORECAST_FIELDS + 2);
     const int unit = fe10_fe_forecast_unit(bu);
     if (unit > 0) {
         lua_pushnumber(L, unit);
         lua_setfield(L, -2, "unit");
+    }
+    if (const char* weapon = fe10_fe_bu_weapon(bu)) {
+        lua_pushstring(L, weapon);
+        lua_setfield(L, -2, "weapon");
     }
     for (int f = 0; f < FE10_FORECAST_FIELDS; ++f) {
         int value = 0;

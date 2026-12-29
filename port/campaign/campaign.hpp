@@ -24,6 +24,11 @@ inline constexpr const char* weapon_numbers[]{"might", "hit", "crit", "weight"};
 inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
 // Kinds of units that a weapon can be effective against.
 inline constexpr const char* effective_kinds[]{"armor", "horse", "flier", "beast", "dragon"};
+// What a weapon does beside its numbers. drains: who strikes gets the damage as HP. pierces: as if the target had no defense, or no resistance.
+// halves: half of the HP the target has, whatever the statistics, and never a critical hit. backfires: may strike its user instead.
+// The last two are for a staff. enrages: its target attacks whoever is near, for five turns. warps: sends an ally to a tile.
+inline constexpr const char* weapon_effects[] = {"drains", "pierces", "halves", "backfires", "enrages", "warps"};
+inline bool for_staff(const std::string& effect) { return effect == "enrages" || effect == "warps"; }
 // Who pays a cost to enter a terrain.
 inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
 // The ground texture of a terrain on a flat map.
@@ -36,7 +41,7 @@ inline constexpr const char* terrain_looks[]{
 inline constexpr const char* terrain_fights[]{"plain", "forest", "mountain", "cliff", "river", "bridge", "marsh", "desert",
                                               "snow", "village", "town", "rampart", "hall", "cave"};
 // What a unit that is not the player's does in its turn. The first one is that of a unit without `ai`.
-inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle", "walk"};
+inline constexpr const char* unit_ai[]{"advance", "near", "wait", "hold", "idle", "walk", "raid"};
 
 // Format 2: what a new record changes in the record of the disc it copies. What is absent stays as it is there.
 struct Values {
@@ -44,6 +49,7 @@ struct Values {
     std::map<std::string, int> stats{};             // character, when the campaign starts. HP has its own field
     std::map<std::string, int> growths{};           // character, in percent
     std::map<std::string, int> caps{};              // class
+    std::map<std::string, int> gains{};             // class: what a unit gains as it is promoted to it
     std::map<std::string, std::string> ranks{};     // by weapon type: a character's own, or the highest of a class
     std::optional<std::vector<std::string>> skills{}; // SID_*, those a player sees. Character and class
     std::map<std::string, int> weapon{};            // item
@@ -55,6 +61,7 @@ struct Class : Record {
     std::string base{};    // Disc record to copy, JID_*. Format 2
     Values own{};
     std::map<std::string, std::string> looks{}; // Format 2, by weapon type: JID_* it looks like with one in hand
+    std::string promotes{}; // Format 2: the class of the project that comes after it. Empty: see own_promotions
 };
 // Format 2: the parts of a portrait that move. A PNG in art/ with the frames one under the other, each drawn over the
 // portrait at the same place, in its own pixels.
@@ -70,6 +77,7 @@ struct Character : Record {
     std::string portrait{}; // Format 2: a PNG in art/. Empty: the face of `base`
     Frames mouth{};         // open, half open, closed, then the same three with a smile
     Frames eyes{};          // open, half open, closed
+    std::string model{};    // Format 2: a recipe in art/ for the battle model. Empty: that of the class, or of `base`
 };
 struct Item : Record {
     int uses;
@@ -80,6 +88,10 @@ struct Item : Record {
     std::optional<int> price{}; // Format 2: of a new one, with all its uses. Without it, each use costs what it does in `base`
     std::string only{}; // Format 2: the one character who can use this weapon. Empty: as `base`
     std::vector<std::string> effective{}; // Format 2: of effective_kinds, in place of those of `base`
+    bool reaver = false; // Format 2: turns the weapon triangle around
+    bool magic = false; // Format 2: strikes the resistance, with half of the strength, never critically
+    std::string effect{}; // Format 2: one of weapon_effects
+    std::vector<std::string> classes{}; // Format 2: those it can promote. Empty: all that can be. Only of promotion_items
 };
 struct Terrain : Record {
     std::string radiant{};
@@ -102,6 +114,17 @@ struct Unit {
     int turn = 0;     // Format 2: arrives as this turn starts. 0: there from the start
     std::optional<Tile> to{}; // Format 2: where the ai "walk" goes, and nobody else
     std::string drop{}; // Format 2, the other sides: the one of its items that it leaves to whoever defeats it
+    bool enemy_phase = false; // Format 2, the other sides: arrives as the enemies' phase of its turn starts, after the player's
+    std::string flag{}, unless{}; // Format 2, the other sides, with a turn: comes only if this flag is set then, or not set
+
+    bool sometimes() const { return !flag.empty() || !unless.empty(); } // whether it comes is only known in the game
+    int arrival() const { return 2*turn + enemy_phase; } // in order. Units of one tile have one each
+    int seen() const { return turn + enemy_phase; } // the first turn of the player with this unit
+    void players() { // of the player now, who has no such arrival
+        if (enemy_phase && turn == 1) turn = 0;
+        enemy_phase = false;
+        flag.clear(), unless.clear();
+    }
 };
 struct Reach {
     std::string unit;
@@ -164,22 +187,34 @@ struct Moment {
     bool joins = false;   // talk: `with`, who is not the player's, joins the army after the lines
     std::vector<std::string> sets{}; // flags of the campaign, after the lines
     std::vector<Tile> opens{};       // doors of the chapter, after the lines
+    std::vector<std::string> also{}; // talk that joins: the other units who join with `with`, if they still live
+    bool recruits(const std::string& id) const { return joins && (with == id || std::find(also.begin(), also.end(), id) != also.end()); }
 };
 // Format 2: a tile where a player unit can do something of its own. Once in the chapter, except in a shop.
 struct Place {
-    std::string kind; // visit, armory, vendor, chest, door or wall
+    std::string kind; // visit, armory, vendor, secret, chest, door, wall, tree or ballista
     Tile position;
     std::string speaker{}; // a character, or empty: the text shows no name
     std::string text{};    // of a visit only
-    std::string item{};    // for the unit, or empty. A chest always has one, a door and a wall never
-    int turn = 0;          // quarter turns of a door or a wall
-    int hp = 0;            // of a wall: attacks take them, and it falls at 0
+    std::string item{};    // for the unit, or empty. A chest always has one, a door, a wall and a tree never. What a ballista shoots with
+    int turn = 0;          // quarter turns of a door, a wall or a ballista
+    int hp = 0;            // of a wall or a tree: attacks take them, and it falls at 0
     std::string unit{};    // of a visit: this player unit joins with it. With a turn of its own it comes then at the latest
-    std::vector<std::string> stock{}; // of an armory or a vendor: the items it sells
+    std::vector<std::string> stock{}; // of a shop: the items it sells
     bool sealed = false;             // a door that no unit opens, only a moment
-    bool shop() const { return kind == "armory" || kind == "vendor"; }
-    bool closed() const { return kind == "chest" || turns(); } // keeps units out: they use it from the next tile
+    bool destroyable = false;        // a visit that a unit with the ai raid ends
+    bool later = false;              // of a visit: its unit joins at the victory when it has not come
+    int gold = 0;                    // of a visit: for the army
+    std::vector<std::string> sets{}; // of a visit: flags of the campaign
+    Tile to{};                       // of a tree: the tile beside it, which it falls on
+    std::string terrain{};           // of a tree: what that tile is from then on
+    std::string needs{};              // of a shop: the item that a visitor has to carry, or empty
+    bool shop() const { return kind == "armory" || kind == "vendor" || kind == "secret"; } // secret: sells everything together
+    bool closed() const { return kind == "chest" || turns() || fells(); } // keeps units out: they use it from the next tile
     bool turns() const { return kind == "door" || kind == "wall"; }
+    bool fells() const { return kind == "tree"; }
+    bool breaks() const { return kind == "wall" || fells(); }
+    bool shoots() const { return kind == "ballista"; }
 };
 struct Scene {
     std::string map;
@@ -193,6 +228,19 @@ struct Prop {
 };
 // Whether a text can name a model of the disc: bmap0104/tree_day01.
 bool scenery_id(const std::string& model);
+// A way from a won chapter to a later one, taken when every condition that it has holds.
+struct Way {
+    std::string to{};                 // empty: to the ending of the campaign
+    std::string flag{}, unless{};
+    std::vector<std::string> flags{}; // of these flags,
+    int most = 0;                     // so many may be set and no more
+    int turns = 0;                    // the chapter was won in so many turns at most, or 0
+    std::vector<std::string> levels{}; // characters whose levels, added up,
+    int least = 0;                     // must reach this
+    std::vector<std::string> gained{}, above{}; // the first ones must have gained more levels since they joined than the others
+    std::string ask{}, yes{}, no{};    // a question to the player, the last condition
+    bool sure() const { return flag.empty() && unless.empty() && flags.empty() && !turns && levels.empty() && gained.empty() && ask.empty(); }
+};
 struct Chapter : Record {
     std::vector<std::vector<std::string>> map;
     std::vector<Unit> units;
@@ -214,7 +262,11 @@ struct Chapter : Record {
         return unit.empty() || at == places.end() ? -1 : int(at - places.begin());
     }
     bool recruits(const std::string& unit) const { // in a talk, from another side
-        return std::any_of(moments.begin(), moments.end(), [&](auto& m) { return m.joins && m.with == unit; });
+        return std::any_of(moments.begin(), moments.end(), [&](auto& m) { return m.recruits(unit); });
+    }
+    bool joins_later(const Unit& u) const { // at the victory, if it has not come before
+        const int visit = bringer(u.id);
+        return u.deploy == "join" && (u.turn || (visit >= 0 && places[size_t(visit)].later));
     }
     bool late(const Unit& u) const { return u.turn || bringer(u.id) >= 0; } // not there from the start
     bool rout() const { return !reach && boss.empty() && !survive; }
@@ -222,6 +274,10 @@ struct Chapter : Record {
     std::vector<std::string> also_lost{};
     int limit = 0;
     std::string music{}; // Format 2: of the map. BGM_* of the disc, or a WAV in art/. Empty: that of the disc's chapter at this place
+    std::vector<Way> next{}; // Format 2: the first that can be taken. None: the next chapter of the project
+    std::vector<std::string> departs{}; // Format 2: characters who leave the army for good after the victory
+    bool goes_on() const { return next.empty() || !next.back().sure(); } // to the next chapter of the project, perhaps
+    bool preparations = false; // Format 2: before the battle, the player chooses who takes the free places
     bool keeps(const std::string& unit) const { // a defeat if it dies
         return unit == lose_if_lost || std::find(also_lost.begin(), also_lost.end(), unit) != also_lost.end();
     }
@@ -230,8 +286,12 @@ struct Chapter : Record {
 inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
 inline bool own_map(const std::string& picture) { return !picture.empty() && picture != disc_map; }
 inline bool own_background(const std::string& picture) { return picture != dark && (picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0)); }
+inline constexpr const char* promotion_items[]{"IID_MASTERPROOF", "IID_MASTERCROWN", "IID_HOLYCROWN"}; // of the disc
 inline constexpr int strongest_wall = 100; // HP
 inline constexpr size_t most_also_lost = 3; // with the first one and the turn limit, the five that a chapter record holds
+inline constexpr size_t disc_chapters = 54; // before the ending, which has the number after them
+inline constexpr size_t most_chapters = 78; // the numbers up to the first tutorial, less that of the ending
+inline constexpr size_t most_played = 59;   // in one playthrough: a save has room for 60, and the ending may take one
 inline constexpr int most_gold = 9999999;   // the game counts no further
 inline constexpr int highest_price = 65535; // of one use
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
@@ -249,7 +309,15 @@ struct Project : Record {
     std::vector<std::string> army{};  // Format 2: characters that last, see docs/formats/campaign.md
     std::vector<std::string> flags{}; // Format 2: saved by position, append only
     int gold = 0;                     // Format 2: of the army, at the start of the first chapter
+    bool promotion_by_item = false;   // Format 2: nobody is promoted by gaining a level
 };
+
+// Whether the project has its own line of classes: one without `promotes` is then the last of its line.
+// The number of each chapter in its title: one more than the highest of those that lead to it. In a row, 1, 2, 3...; two routes count apart.
+std::vector<int> shown_numbers(const Project&);
+std::vector<size_t> earlier(const Project&, size_t chapter); // those that can come before this chapter, in play order
+bool own_promotions(const Project& project);
+bool promotes_units(const Item& item); // Whether it is a copy of one of promotion_items
 
 // Whether every system can have a file of a project at this relative path.
 bool portable_path(const std::string& path);

@@ -46,7 +46,13 @@ extern void fn_8008A48C(Rd*, void*);
 extern u32 fn_8008A1DC(Rd*);
 extern void fn_8008A43C(Rd*, u32, Rec*);
 
+#if TARGET_PC
+extern "C" int fe10_everyone_hostile; /* fn_8010DB48.cpp */
+#endif
 BOOL fn_8011F1A8(Unit* a, Unit* b) {
+#if TARGET_PC
+    if (fe10_everyone_hostile && a == b) return 0;
+#endif
     char name[0x40];
     void* p;
     if (fn_8011B77C(b->skills, lbl_804CA588)) {

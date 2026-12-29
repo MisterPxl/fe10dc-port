@@ -530,7 +530,12 @@ Files tell(const campaign::Project& source) {
     }
     campaign::host::share_effects(built.effects);
     campaign::host::share_looks(built.looks);
+    campaign::host::share_promotion(built.promotion);
+    campaign::host::share_weapons(built.weapons);
     campaign::host::share_people(built.people);
+    campaign::host::share_models(built.models);
+    campaign::host::share_members(built.members);
+    for (auto& note : built.notes) std::fprintf(stderr, "fe10: campaign: %s\n", note.c_str());
     return std::move(built.files);
 }
 } // namespace

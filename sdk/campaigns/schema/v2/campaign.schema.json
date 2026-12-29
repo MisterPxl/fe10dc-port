@@ -29,6 +29,7 @@
       "minimum": 0,
       "maximum": 9999999
     },
+    "promotion": {"const": "items", "description": "Optional. Nobody is promoted by gaining a level, only by an item. Absent: at the level after 20 too."},
     "flags": {
       "description": "Story flags. Saves know them by position: add at the end, never reorder or remove.",
       "type": "array",

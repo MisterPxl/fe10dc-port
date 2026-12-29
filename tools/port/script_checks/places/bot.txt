@@ -71,6 +71,50 @@ press 0x100 4 200
 shot
 press 0x100 4 200
 press 0x100 4 200
+log MARK rich-visits
+cursor 7 12
+wait 30
+press 0x100 4 60
+cursor 9 12
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+wait 200
+log MARK both-visits
+cursor 7 14
+wait 30
+press 0x100 4 60
+cursor 9 14
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+wait 200
+log MARK buyer-opens
+cursor 7 16
+wait 30
+press 0x100 4 60
+cursor 9 16
+wait 20
+press 0x100 4 150
+pick Visit
+wait 260
+press 0x200 4 250
+press 0x200 4 250
+wait 200
 log MARK end
 shot
 quit

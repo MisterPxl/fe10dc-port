@@ -18,26 +18,38 @@ inline bool same(Tile a, Tile b) { return a.x == b.x && a.y == b.y; }
 inline bool inside(const Chapter& c, Tile t) {
     return t.y >= 0 && t.x >= 0 && size_t(t.y) < c.map.size() && size_t(t.x) < c.map[t.y].size();
 }
-inline int occupant(const Chapter& c, Tile t) {
-    for (size_t i = 0; i < c.units.size(); ++i)
-        if (same(c.units[i].position, t)) return int(i);
-    return -1;
+// The unit of a tile, or -1. Where several arrive one after the other: the one with this ID, or else the first to come.
+inline int occupant(const Chapter& c, Tile t, const string& id = {}) {
+    int first = -1;
+    for (size_t i = 0; i < c.units.size(); ++i) {
+        const auto& u = c.units[i];
+        if (!same(u.position, t)) continue;
+        if (!id.empty() && u.id == id) return int(i);
+        if (first < 0 || u.arrival() < c.units[size_t(first)].arrival()) first = int(i);
+    }
+    return first;
 }
+bool can_move(const Chapter&, int unit, Tile); // to another tile, where nobody arrives at the same time
+string arrival_name(const Unit&); // "From the start", "Turn 3"
 
 inline int place_at(const Chapter& c, Tile t) { // or -1
     for (size_t i = 0; i < c.places.size(); ++i)
         if (same(c.places[i].position, t)) return int(i);
     return -1;
 }
-// A chest, a door or a cracked wall closes its tile: units open or attack it from the next one.
+// A chest, a door, a cracked wall or a dead tree closes its tile: units open or attack it from the next one.
 inline bool shut_at(const Chapter& c, Tile t) {
     const int i = place_at(c, t);
     return i >= 0 && c.places[size_t(i)].closed();
 }
+// A dead tree falls on this tile.
+inline bool falls_on(const Chapter& c, Tile t) {
+    return std::any_of(c.places.begin(), c.places.end(), [&](auto& p) { return p.fells() && same(p.to, t); });
+}
 // What a shop asks for an item. More uses than the game can have do not overflow it.
 inline int price_of(int each, int uses) { return int(std::min<int64_t>(int64_t(each)*uses, INT32_MAX)); }
-inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : p.kind == "wall" ? "Cracked wall" :
-                                                          p.kind == "armory" ? "Armory" : p.kind == "vendor" ? "Vendor" : "Visit"; }
+inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : p.kind == "wall" ? "Cracked wall" : p.fells() ? "Dead tree" : p.kind == "ballista" ? "Ballista" :
+                                                          p.kind == "armory" ? "Armory" : p.kind == "vendor" ? "Vendor" : p.kind == "secret" ? "Secret shop" : "Visit"; }
 // Whether somebody must be able to stand here: a unit, the goal, a visit or a shop.
 inline bool needed(const Chapter& c, Tile t) {
     return occupant(c, t) >= 0 || (c.reach && same(c.reach->target, t)) || (place_at(c, t) >= 0 && !shut_at(c, t));
@@ -73,6 +85,8 @@ string moment_name(const Moment&); // short: Turn 3, Area, Talk, Battle, Last wo
 string set_moment(Chapter&, int moment, const string& kind, Tile tile);
 // Whether the unit of another side that a talk names joins the army after it. Keeps the army in step. Returns why not, or nothing.
 string set_joins(Project&, int chapter, int moment, bool joins);
+// The same for another unit, who joins in this talk with the one it names.
+string set_also(Project&, int chapter, int moment, const string& unit, bool joins);
 // Whether a talk or a battle can name this unit: nobody else in the chapter has its character.
 bool singular(const Chapter&, const Unit&);
 // The line after `line` in a conversation, without a text yet: at the same moment and under the same condition. Of the
@@ -98,7 +112,10 @@ constexpr int ground_level = 10, highest = 100;
 bool set_height(Chapter& c, Tile tile, int height);
 int height_at(const Chapter& c, int x, int y); // of a corner
 int prop_at(const Chapter& c, Tile tile); // or -1. An unknown model counts as one tile
-bool barred(const Chapter& c, Tile tile); // a chest, a door, a cracked wall or a piece of scenery stands here that keeps units on foot out
+bool barred(const Chapter& c, Tile tile); // a chest, a door, a cracked wall, a dead tree or a piece of scenery stands here that keeps units on foot out
+// Turns a dead tree, clockwise, to the next tile that it can fall on. False when there is none other.
+bool turn_tree(const Chapter&, Place& tree);
+string crossing(const Project&); // the terrain that a new tree leaves: a bridge, or else a road or a plain
 // Whether a prop fits: on the map, clear of units, of the goal, of places and of the others, except `except`.
 bool fits(const Chapter& c, const Prop& prop, int except = -1);
 bool move_unit(Chapter&, int index, Tile);
@@ -112,6 +129,7 @@ string deploy_unit(Project&, int chapter, int unit, const string& side, const st
 // Format 2: whether a character already stands on a side, in any chapter. Whoever joins in a talk counts as a player unit.
 bool deployed(const Project&, const string& character, bool player);
 bool joined_before(const Project&, int chapter, const string& character); // the army, in an earlier chapter
+void remove_chapter(Project&, int chapter); // and the ways that lead there
 void rename_flag(Project&, const string& from, const string& to);
 bool flag_used(const Project&, const string& flag);
 struct Link { string label, path; };
@@ -131,7 +149,7 @@ void duplicate(Project&, Table, int record);
 // On a unit, takes its place: the ID, side and tile stay. In format 2 also `free_place`, and the army follows.
 // Returns the unit, or -1.
 constexpr char free_place[] = "*free";
-int place_unit(Project&, int chapter, const rd::Catalog&, const string& record, Tile, const string& side);
+int place_unit(Project&, int chapter, const rd::Catalog&, const string& record, Tile, const string& side, const string& picked = {}); // of several units on the tile
 // The character of one unit, as a record of its own: a change to it must not reach the unit's neighbours.
 Character& own_character(Project&, int chapter, int unit);
 // Another class of the disc for one unit, with the HP that comes with it and its `weapon_for`.

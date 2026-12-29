@@ -73,6 +73,9 @@ extern "C" int fn_80051588(void) {
     return 0x5;
 }
 
+#if TARGET_PC
+extern "C" int (*fe10_may_visit)(void* unit) = 0; /* a shop of a campaign that not everybody can enter (port/editor/campaign_shop.cpp) */
+#endif
 extern "C" int fn_800515B8(void) {
     if (lbl_803CA870.b16) {
         return 3;
@@ -80,6 +83,9 @@ extern "C" int fn_800515B8(void) {
     if (flagExists(&lbl_803CAB38, lbl_8037D7F0)) {
         return 3;
     }
+#if TARGET_PC
+    if (fe10_may_visit && !fe10_may_visit(lbl_803CA870.unit)) return 3;
+#endif
     return fn_800A05B0(9, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
 }
 

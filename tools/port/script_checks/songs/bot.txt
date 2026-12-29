@@ -1,0 +1,124 @@
+# The flat map has a margin of 7 columns and 6 rows.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+# Nobody next to the bard has acted.
+log MARK early
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK waits
+cursor 8 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK done
+cursor 8 6
+wait 30
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+log MARK sings
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Galdr
+wait 60
+pick Vigor
+wait 60
+press 0x100 4 100
+shot
+wait 700
+# The unit walks a second time in the turn, next to an enemy.
+log MARK again
+cursor 8 6
+wait 30
+press 0x100 4 60
+cursor 9 6
+wait 20
+press 0x100 4 150
+shot
+pick Wait
+wait 100
+log MARK spent
+cursor 7 6
+wait 30
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+# No skill, next to the bard, who has acted.
+log MARK plain
+cursor 7 7
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Wait
+wait 100
+phase 9 2200
+# Turn 2: the skill of a class, and the bard once more.
+log MARK class-waits
+cursor 12 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK class-sings
+cursor 11 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Galdr
+wait 60
+pick Vigor
+wait 60
+press 0x100 4 100
+shot
+wait 700
+log MARK class-again
+cursor 12 10
+wait 30
+press 0x100 4 60
+cursor 13 10
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK second-waits
+cursor 7 7
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK second-sings
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Galdr
+wait 60
+pick Vigor
+wait 60
+press 0x100 4 100
+wait 700
+log MARK second-again
+cursor 7 7
+wait 30
+press 0x100 4 60
+cursor 7 8
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+quit

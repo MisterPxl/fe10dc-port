@@ -239,7 +239,13 @@ void fn_80042AE8(void) {
 }
 
 
+#if TARGET_PC
+extern int fe10_everyone_hostile; /* fn_8010DB48.cpp */
+#endif
 void fn_80043048(void* a) {
+#if TARGET_PC
+    fe10_everyone_hostile = 0; /* after a reset of the game in the middle of the computer's turn */
+#endif
     if (lbl_803CAB38.sideOn[lbl_803CAB38.side] == 1) {
         fn_80081194(lbl_8037DB60, a);
     }

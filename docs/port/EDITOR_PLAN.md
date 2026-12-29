@@ -496,6 +496,8 @@ A place can be an `armory` or a `vendor`, an item has a `price`, and the campaig
   `fe10_campaign_command` in `fn_801D20D4`, for function words `0xFE11xxxx` only, and the hook is set only while a campaign plays. The stock and the shopkeepers are labels that exist during the visit.
   `BMSetMoney` sets the gold in the first chapter. A shop registers the flag of its place but never sets it, so it stays open.
 - **The lists.** Armory: sword, lance, axe, bow with crossbows, knife, tome. Vendor: staff, item with cards, and Bargain, which stays empty. Anything else is not shown, without an error, so the builder refuses it.
+  Since 2026-12-27 a vendor sells tomes too: `fn_801ECEC0` picks the page of an item there, and puts them on the page of the staves while `fe10_campaign_shop` is set, which is only while a campaign's vendor is open.
+  Since 2026-12-29 there is a third kind, `secret`: with the value 2, `fn_801ECEC0` puts everything on the third page, that of the bargains, and `fn_80206310` opens the screen on it. `needs` of a shop goes to the host by chapter and tile; `fe10_may_visit`, in the test of the menu entry (`fn_800515B8`), looks for the item in the seven slots of the unit. `secret/check.sh` plays both, and a thief who steals the item.
 - **In the game:** `tools/port/script_checks/shops/check.sh`, 10 checks: the gold at the start, prices, the visitor and somebody else who get an item, a visitor with a full pack, too little gold, a vendor, the refusals, and a Battle Save
   of turn 2 resumed with the shop open and the gold that was left. The pictures were looked at: both screens, the map after them.
 - **In the files:** `verify.py` compares the gold, the price of each item and what each shop sells.
@@ -573,7 +575,17 @@ In that game the visit and a turn event share one flag: the archer comes with th
 ### Cracked walls, items to win and personal weapons, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 What Chapter 2 of The Blazing Blade needed ([record](GBA_RULES.md#chapter-2)): [`places`](../formats/campaign.md#places) with the kind `wall`, `drop` of a unit, `item` of a victory, `only` and `effective` of an item.
-All are optional.
+All are optional. Since 2026-12-28 an item also has `reaver`, which turns the [weapon triangle](../formats/campaign.md#reaver) around: the builder gives the copy the attribute `revatr`, and Campaign Studio has a box for it, only for a weapon that the triangle counts.
+And `effect`: a weapon that [drains, pierces or halves](../formats/campaign.md#effects). The builder gives a copy that drains the attribute `resire`; the host does the two others through `fe10_weapon_effects`, called at the end of `fn_800282A0`, after the scripts. Campaign Studio has the list **Beside the damage**.
+Since 2026-12-29 the list has `backfires` too, and an item has [`magic`](../formats/campaign.md#magic), with the box **Strikes as magic**. The host does both. For a strike that backfires, `fe10_weapon_strike` in `fn_800285CC` moves the damage to +0x488 of the user and sets +0x486 to 1:
+the game's own answer to a strike (`fn_80027AE0`, the skill Counter) then takes the HP and shows it, on the map and in animated battles. `weapons/check.sh` plays them.
+Since the same day two staves of the GBA games: `enrages` and `warps`, in the list **What it does** of a copy of Sleep or Rescue. The disc still has the handlers `IID_BERSERK_UFX` and `IID_WARP_UFX` without an item. That of Warp is whole (`fn_801C94C8`), and the host only gives it a least distance of 5 (`fn_8003D5D8`).
+That of Berserk only ended the other statuses (`fn_801C91D8`): it now sets the turns of Shock and a mark (`fe10_enrage` in `fn_8010889C.cpp`). The game already has a pass of the computer over the player's units after End; `fn_8016D0B0` lets an enraged unit in. `fe10_ai_unit`, called by `fn_8015F680` for each unit, gives it the orders of an attacker and sets `fe10_everyone_hostile` until it has chosen (`fn_8015F8D0`).
+The host compiles `equiv/fn_8015F680.cpp`, not the file of the same name beside it: `selection.tsv` in the build folder says which. `fury/check.sh` plays both staves.
+Since the same day `places` have the kind [`ballista`](../formats/campaign.md#ballistae). Campaign Studio has **Add a ballista** for a tile of a flat map, and brings the disc's Ballista when the project has none. `ballistae/check.sh` plays them, and `verify.py` compares the weapon, the model, the terrain and the orders.
+Since the same day a project can have its own lines of [promotion](../formats/campaign.md#promotion): `promotes` and `gains` of a class, `classes` of an item, `"promotion": "items"` in `campaign.json`.
+The builder writes the next class (+0x14) and the gains (last 8 bytes) of the class records. The host answers for the two tests of the game's items, `fn_801C6F48` and `fn_801C6FB8`, through `fe10_promotes`, and `fe10_promotion_by_item` ends the EXP past level 20 in `fn_80120378`.
+A chapter tried alone brings the next classes of its units. Campaign Studio has **Promotes to** and **Gained on promotion to it** for a class, a box for each class that an item promotes, and **Promotion only by an item** in the campaign settings.
 
 - **In the game:** `tools/port/script_checks/walls/check.sh`, 11 checks in the game and 52 lines in all. Three walls close three lanes: nobody crosses, a wall of 1 HP falls at the first blow, one of 100 stays. After a Battle Save
   and a resume the walls are as they were, and the second blow takes the other one down, so its HP were kept. A weapon of another character gives no **Break Wall**, one's own does. The defeated enemy leaves its item, and the victory gives its own.
@@ -581,6 +593,33 @@ All are optional.
 - **In Campaign Studio:** `fe10_editor_ui` adds and removes a wall. It also clicks the item dropped, the item of the victory, the owner and the kinds. They were looked at in the real application, with a campaign that uses them.
 - **The rest:** the 21 campaign checks of `script_checks` pass, and the 11 projects without the new fields that were compared build the same files as before. Editor tests 7 of 7, format tests 5 of 5.
 - Not run: Windows, Rev 1, a try by hand, an enemy next to a wall, a bow over one, a full pack at the victory.
+
+### Ways on (2026-12-28)
+
+- A chapter can lead elsewhere than to the next one of the list: `next`, a list of ways with conditions and a question ([format](../formats/campaign.md#ways-on)).
+- **How:** no hook. The script of the victory tests flags, `BMGetTurn` and `CampaignLevels` (a command of `campaign_shop.cpp`, for sums of levels), asks with
+  `Dialog2Items`, then calls `BMSetChapter`. The checker follows every way with the army that can be there.
+- **In the game:** `tools/port/script_checks/ways/check.sh`, twelve chapters whose wrong ways lead to traps.
+- **In the files:** `verify.py` compares the conditions, the order, the questions and the chapter each way leads to.
+- **In Campaign Studio:** the section "What comes next" of a chapter, and "Flags set by the visit" of a visit. `fe10_editor_ui` clicks them; the panels were not looked at in the real application.
+- Not run: Windows, Rev 1, a try by hand, a promotion among the levels gained.
+
+### Several routes in one campaign (2026-12-28)
+
+- 78 chapters in place of 54, a way to the ending from any chapter, and members who leave the army for good ([ways](../formats/campaign.md#ways-on), [departures](../formats/campaign.md#departures)).
+- **How:** 24 records at the end of ChapterData with the numbers 56 to 79 ([why these](../formats/fe10data.md#chapterdata-0x24278-60-records--0xb4-fixed)), rows for them in the music table, and
+  `UnitTransferToForceByPID` with force 7 in the script of the victory. No hook.
+- **In the game:** `script_checks/routes/check.sh` for the routes and departures, `script_checks/campaign/check.sh NEW_FOLDER all` for 50 of 78 chapters in one session. macOS ARM64, Rev 0.
+- **In the files:** a campaign without the new fields and with 54 chapters at most gives the same bytes as before, except the numbers in the titles after a way that skips chapters.
+- **In Campaign Studio:** "The ending" among the places a way leads to, and "Who leaves the army". The panels were not looked at in the real application.
+- Not run: Windows, Rev 1.
+
+### Dead trees that fall (2026-12-28)
+
+- A place `tree` closes its tile as a wall does, falls to attacks and leaves another terrain on the tile beside it, such as a bridge over a river ([format](../formats/campaign.md), [how the game does it](../formats/maps_events.md)).
+- **In the game:** `tools/port/script_checks/trees/check.sh`, 62 lines: a tree in each of the four directions, an enemy and two units on the trunks, the HP, trunks and terrains after a Battle Save. macOS ARM64, Rev 0.
+- **In Campaign Studio:** Add a dead tree, Turn, HP and Leaves. `fe10_editor_ui` clicks the first two; the panel was not looked at in the real application.
+- Not run: Windows, Rev 1, a flier over a standing tree, a map with heights.
 
 ### Black screens and illustrations, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 

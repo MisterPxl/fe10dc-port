@@ -1,5 +1,5 @@
 #!/bin/bash
-# Do the `places` of a chapter work as docs/formats/campaign.md says ("Places")? Three units, each with a visit two tiles away.
+# Do the `places` of a chapter work as docs/formats/campaign.md says ("Places")? Units with a visit or a shop two tiles away.
 # usage: tools/port/script_checks/places/check.sh OUT_DIR
 # make.py builds a map of lanes, one for each case. Prints PASS/FAIL lines. Pictures in OUT_DIR/shot_*.ppm.
 set -e
@@ -7,6 +7,7 @@ set -e
 OUT=$(abspath "${1:?OUT_DIR}"); HERE=$CHECKS/places
 [[ -e $OUT ]] && { echo "$OUT exists: choose a new folder"; exit 1; }
 TOOLS=$(dirname "$HOST"); EXE=; [[ -f $TOOLS/fe10_campaign_build.exe ]] && EXE=.exe
+[[ -x $TOOLS/fe10_campaign_pack$EXE ]] || TOOLS=$TOOLS/editor
 cd "$ROOT"
 mkdir -p "$OUT/user/nand"
 py "$HERE/make.py" "$ROOT/sdk/campaigns/river-post-2" "$OUT/source"
@@ -31,3 +32,4 @@ check "the unit gets the item" "$(bag one-visits one)" "2 salve turn=1"
 check "a visit happens once" "$(has one-again)" 0
 check "Wait on the tile leaves the visit for later" "$(has later-visits)" 1
 check "a visit without an item gives nothing" "$(bag later-visits later)" ""
+check "a visit gives gold, or an item and gold" "$(bag both-visits both) $(step buyer-opens | sed -nE 's/.*campaign: shop open, (.*)/\1/p')" "1 salve turn=2 47000 G"

@@ -1,0 +1,48 @@
+# The first answer: the route of Tove, one chapter.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 300
+winafter 1
+pick 0x800 End
+wait 500
+press 0x100 4 40
+wait 500
+shot
+press 0x100 4 40
+wait 150
+shot
+press 0x100 4 40
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 300
+dump
+winafter 1
+pick 0x800 End
+wait 500
+press 0x100 4 40
+wait 600
+# The save screen: cancel, Yes. Then the ending.
+press 0x200 4 90
+press 0x8 4 60
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+press 0x100 4 300
+shot
+quit

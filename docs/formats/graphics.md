@@ -307,8 +307,9 @@ Block header:
 | 0x00 | u32 | batch table offset (relative to the block) |
 | 0x04 | u32 | record data offset (relative to the block) |
 | 0x08 | s16 | batch count |
-| 0x0A | u16 | unknown, not read by the skinning code [G: total size or count] |
+| 0x0A | u16 | slots of the output buffer: 0 to 3 more than the last one used in the 257 `zu/` models (sizes the buffer, fn_8001CD54) |
 | 0x0C | u8 | `frac`: input scale 2^-frac (7..14; 11 in 212 models) |
+| 0x0E | u16 | number of batches with more than one vertex, in all 257 `zu/` models [V]; use unknown |
 
 Batch (0x18 bytes). Every vertex in a batch shares the same bone set and weights:
 
@@ -473,6 +474,31 @@ or `<folder>_man.tpl` instead.
 A person has four IDs, after its skills (`fe10data.py`: `anims`). `fn_800F416C` and `fn_800F43F0` choose one: the first by default, the second for a class with
 `SID_HIGHER`, the third with `SID_HIGHEST`; laguz use the first in human form and the others by gauge. An empty one falls back to the ID of the class. **[C]**, the skill
 names being inferred from the classes that have them.
+
+## 5.10 Writing a `.gs`
+
+`tools/formats/gmodel_write.py` reads a model into plain triangles (`Geo.from_model`) and writes a new file from them (`Geo.to_bytes`):
+strips, arrays and envelope batches are made anew. `gmodel_write.py check orig/RFEE01/files/zu orig/RFEE01/files/ymu` rebuilds every unit
+model and compares triangles, weights, materials and groups with the disc's: 501 of 503 the same (2026-12-28, Rev 0). It refuses the other two,
+`zu/ddraRg` and `zu/ddr2Rg`, which have imports. The rebuilt `zu/swoUw` fights in the game as the original does (macOS ARM64).
+Rules for the envelope block: a batch and its size are multiples of 32 bytes, at most 4096; `skip` brings the first record to a multiple of 12.
+`tools/formats/gmodel_render.py` draws a model without the game. To make a character with both: [CHARACTER_MODELS.md](../port/CHARACTER_MODELS.md).
+`to_bytes(keep=True)` leaves what did not change as in the file and puts new vertices, batches and strips after or in place of the old ones.
+
+## 5.11 Which model a fighter has: `FE10Battle.cms`
+
+Offsets in the data section of the unpacked file, Rev 0 **[V]**:
+
+| Label | At | Layout |
+|---|---|---|
+| `FE10BAnimData` | 0x0 | u16 count (224), then from +4 records of 0x14: pointers to `AID_*`, `PID_*`, `JID_*` (0: any), and to the names of two records of `FE10BUnit`, on the ground and in the air |
+| `FE10BUnit` | 0xBB2C | u16 count (240), then from +4 records of 0x154: +0x0 name (Shift-JIS), +0x4 folder in `zu/`, +0x14D u8 number of colours, +0x150 pointer to them, set at load (`fn_800A8660`) |
+| `FE10BTex` | | rows of 8 bytes: pointer to a name (`AID_*`, `PID_*`, `JID_*`, or an army), pointer to the name of the `.tpl` in the folder |
+
+`fn_800A75E8` finds the record of a unit, `fn_800A6F98` its colours. The game then opens `zu/<folder>/pack.cmp`, `zu/<folder>/<tpl>.tpl` and
+the motions `zu/<folder>/<weapon>.pak`: `sw` `sp` `ax` `bw` `kn`, `ms` `ja` `ha` `bg` `kt` for magic and thrown weapons and crossbows, `mg` `rd`,
+`cr` `br`, and `no` for empty hands. No two records share a folder. The folder for the air, `<folder>_sky`, has the same skeleton and pictures as the
+one for the ground in all 38 cases; the shapes differ in 17. The paths have 64 bytes on the stack.
 
 ## 6. Tools
 

@@ -10,7 +10,13 @@ extern u8* fn_80060728(void*);
 extern u8 lbl_803CAB38[];
 extern u8 fn_80126B0C(Unit*);
 extern void* lbl_804CA4E8; extern void* lbl_804CA594;
+#if TARGET_PC   /* set for a campaign that promotes by items alone (port/editor/campaign_host.cpp): the last level is the last */
+int fe10_promotion_by_item = 0;
+#endif
 static inline BOOL CanPromote(Unit* u) {
+#if TARGET_PC
+    if (fe10_promotion_by_item) return 0;
+#endif
     if (fn_8011B77C(u->skills, lbl_804CA4E8)) return 0;
     if (fn_8011B77C(u->skills, lbl_804CA594)) return 0;
     return u->job->p14 != 0;

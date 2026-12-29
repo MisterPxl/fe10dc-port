@@ -7,7 +7,9 @@ import shutil
 import sys
 
 sample, out, bot = sys.argv[1:4]
-count = int(sys.argv[4]) if sys.argv[4:] else 54
+count = int(sys.argv[4]) if sys.argv[4:] else 78
+# A save remembers 59 chapters. With more than those of the disc, the way leads from the 20th past some that nobody plays.
+fork, other = (20, count - 30) if count > 54 else (0, 0)
 shutil.copytree(sample, out)
 
 
@@ -47,7 +49,11 @@ for n in range(count):
         'map': [['bank', 'path', 'ford', 'bank', 'path', 'bank']] * 6,
         'units': units, 'victory': goal, 'defeat': {'kind': 'unit_lost', 'unit': 'lead'},
         'events': [{'on': 'start', 'speaker': 'watch', 'text': 'The last flag is set.', 'if': flags[-1]},
-                   {'on': 'start', 'speaker': 'watch', 'text': 'Never shown.', 'if': flags[1]}]})
+                   {'on': 'start', 'speaker': 'watch', 'text': 'Never shown.', 'if': flags[1]}],
+        **({'next': [{'to': 'c%d' % (n + 2), 'if': flags[1]}, {'to': 'c%d' % (other + 1)}]} if n + 1 == fork else {'next': [{'end': True}]} if n + 1 == other else {}),
+        **({'music': 'BGM_PRO01'} if n == 60 else {})})
+    if fork <= n < other:
+        continue
     steps += ['need 1 40 9000', 'shot'] if n == 1 else []  # the line of the last flag
     steps += ['need 0 40 9000', 'press 0x200 4 40', 'press 0x200 4 40', 'wait 60', 'shot', 'winafter 1', 'pick 0x800 End', 'wait 500',
               'press 0x200 4 90', 'press 0x8 4 60', 'press 0x100 4 60']  # the save screen: cancel, Yes

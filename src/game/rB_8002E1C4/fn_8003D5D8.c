@@ -19,8 +19,9 @@ void fn_8003B0A0(MapUnit* u);
 
 void fn_8003D5D8(void* a)
 {
-#if TARGET_PC
-    fn_801213D0(fe10_p32(lbl_803CA870.x4), fn_801108F8(lbl_803CA870.unit));
+#if TARGET_PC   /* only a campaign has a staff that warps: at least 5 tiles, as in the GBA games. The game's least is 3 */
+    int far = (u8)fn_801108F8(lbl_803CA870.unit);
+    fn_801213D0(fe10_p32(lbl_803CA870.x4), far < 5 ? 5 : far);
 #else
     fn_801213D0((void*)lbl_803CA870.x4, fn_801108F8(lbl_803CA870.unit));
 #endif

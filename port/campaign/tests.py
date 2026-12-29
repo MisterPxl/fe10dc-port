@@ -358,7 +358,7 @@ class Format2Tests(Project):
 
     NEW_FIELDS = {
         "classes": {"caps": {"hp": 60, "res": 20}, "ranks": {"sword": "SS", "staff": "E"}, "skills": [],
-                    "looks": {"staff": "JID_PRIEST"}},
+                    "looks": {"staff": "JID_PRIEST"}, "gains": {"hp": 5, "def": 0}, "promotes": "warden"},
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
@@ -427,6 +427,18 @@ class Format2Tests(Project):
             stream.truncate((4 << 20) + 1)
         self.check("#/characters/0/portrait: unreadable or larger than 4 MiB: art/army/nell.png")
 
+    def test_model(self):
+        art = self.root / "art"
+        art.mkdir()
+        (art / "nell.model").write_bytes(b"not read here")
+        db = self.read(DB)
+        db["characters"][0]["model"] = "nell.model"
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [("characters/0/model", path, "#/characters/0/model: " + problem) for path, problem in (
+            (3, "expected"), ("nell.png", "expected a portable relative path to a .model recipe"), (".model", "expected a portable"),
+            ("../nell.model", "expected a portable"), ("Nell.model", "missing, mis-cased or linked file art/Nell.model"))])
+
     def test_icon(self):
         art = self.root / "art"
         (art / "items").mkdir(parents=True)
@@ -456,6 +468,13 @@ class Format2Tests(Project):
         with (art / "songs/ford.wav").open("wb") as f:
             f.truncate((64 << 20) + 1)
         self.check(MAP + "#/music: unreadable or larger than 64 MiB: art/songs/ford.wav")
+
+    def test_preparations(self):
+        chapter = self.read(self.LAST)
+        self.write(self.LAST, dict(chapter, preparations=True))
+        self.check(target=True)
+        self.invalid(self.LAST, [("preparations", value, "#/preparations: " + problem) for value, problem in (
+            (False, "expected true, or no such field"), (1, "expected"), ("yes", "expected"))])
 
     def test_terrain_bonuses(self):
         db = self.read(DB)
@@ -538,7 +557,7 @@ class Format2Tests(Project):
             ("units/0/side", "enemy", "unknown field deploy"),
             ("units/2/side", "player", "missing field deploy"),
             ("units/0/ai", "wait", "#/units/0/ai: a player unit has none"),
-            ("units/2/ai", "flee", "expected one of advance near wait hold idle walk"),
+            ("units/2/ai", "flee", "expected one of advance near wait hold idle walk raid"),
             ("units/2/ai", "walk", "#/units/2: missing field to"),
             ("units/2/to", {"x": 0, "y": 0}, "#/units/2/to: only the ai walk goes to a tile"),
             ("units/0/to", {"x": 0, "y": 0}, "unknown field to"),
@@ -548,6 +567,8 @@ class Format2Tests(Project):
             ("units/2/turn", 1, "#/units/2/turn: expected an integer in 2..99"),
             ("units/2/turn", 100, "#/units/2/turn: expected an integer in 2..99"),
             ("units/2/turn", "3", "#/units/2/turn"),
+            ("units/2/phase", "enemy", "#/units/2: missing field turn"),
+            ("units/0/phase", "enemy", "#/units/0/phase: a player unit arrives in the player's phase"),
             ("units/2/deploy", "join", "unknown field deploy"),
             ("units/0/character", "watch", "unknown army character watch"),
             ("units/2/character", "ivo", "#/units/2/character: a character of the army is a player unit, or joins in a talk of this chapter"),
@@ -595,6 +616,69 @@ class Format2Tests(Project):
         self.write(MAP, ch)
         self.check("#/victory: rout requires an enemy who is there from the start")
 
+    def test_enemy_phase(self):
+        original, db = self.read(MAP), self.read(DB)
+        db["characters"].append(dict(next(c for c in db["characters"] if c["id"] == "watch"), id="late"))
+        self.write(DB, db)
+        def case(problem=None, events=(), moments=(), **more):
+            with self.subTest(more=more, moments=moments):
+                late = dict(original["units"][2], id="patrol", character="late", x=0, y=0, **more)
+                self.write(MAP, dict(original, units=original["units"] + [late], events=original["events"] + list(events), moments=list(moments)))
+                self.check(problem, target=True)
+        self.assertNotIn((0, 0), [(u["x"], u["y"]) for u in original["units"]])
+        case(turn=1, phase="enemy")
+        case(turn=99, phase="enemy")
+        case("#/units/3/turn: expected an integer in 1..99", turn=0, phase="enemy")
+        case("#/units/3/turn: expected an integer in 1..99", turn=100, phase="enemy")
+        case("#/units/3/turn: expected an integer in 2..99", turn=1)
+        case("#/units/3/phase: expected one of enemy", turn=2, phase="player")
+        walk = lambda on: [{"on": on, "walk": [{"unit": "patrol", "x": 0, "y": 1}]}]
+        turn = lambda n: [{"id": "dusk", "on": "turn", "turn": n}]
+        # The lines of a turn are said in the player's phase, before.
+        case("patrol arrives in the enemy phase of turn 2, after this line", walk("dusk"), turn(2), turn=2, phase="enemy")
+        case(None, walk("dusk"), turn(3), turn=2, phase="enemy")
+        case(None, walk("dusk"), turn(2), turn=2)
+        case(None, walk("met"), [{"id": "met", "on": "arrival", "unit": "patrol"}], turn=1, phase="enemy")
+
+    def test_condition(self):
+        original, db, manifest = self.read(MAP), self.read(DB), self.read(MANIFEST)
+        db["characters"].append(dict(next(c for c in db["characters"] if c["id"] == "watch"), id="late"))
+        self.write(DB, db)
+        self.write(MANIFEST, dict(manifest, flags=manifest["flags"] + ["alarm"]))
+        def case(problem=None, events=(), moments=(), fields={}, **more):
+            with self.subTest(more=more, moments=moments):
+                late = dict(original["units"][2], id="patrol", character="late", x=0, y=0, **more)
+                self.write(MAP, dict(original, units=original["units"] + [late], events=original["events"] + list(events), moments=list(moments), **fields))
+                self.check(problem, target=True)
+        yes, no, both = {"if": "alarm"}, {"unless": "alarm"}, {"if": "alarm", "unless": manifest["flags"][0]}
+        for flags in (yes, no, both):
+            case(turn=2, **flags)
+            case(turn=1, phase="enemy", **flags)
+            case("#/units/3: missing field turn", **flags)
+        case("#/units/3/unless: the same flag as if: this unit would never come", turn=2, **yes, **no)
+        case("#/units/3/if", turn=2, **{"if": "nobody"})
+        case("#/victory/unit: patrol comes under a condition, and nobody could win without it", turn=2, **yes, fields={"victory": {"kind": "boss", "unit": "patrol"}})
+        self.write(MAP, dict(original, units=[dict(original["units"][0], turn=2, **yes)] + original["units"][1:]))
+        self.check("#/units/0: unknown field if", target=True)
+        walk = lambda on: [{"on": on, "walk": [{"unit": "patrol", "x": 0, "y": 1}]}]
+        case("patrol comes under a condition: nobody knows whether it is there", walk("dusk"), [{"id": "dusk", "on": "turn", "turn": 9}], turn=2, **yes)
+        case(None, walk("met"), [{"id": "met", "on": "arrival", "unit": "patrol"}], turn=2, **yes)
+
+    def test_one_tile(self):
+        original = self.read(MAP)
+        foe = original["units"][2]
+        def case(problem, *arrivals):
+            with self.subTest(arrivals=arrivals):
+                self.write(MAP, dict(original, units=original["units"] + [dict(foe, id="more_%d" % i, **a) for i, a in enumerate(arrivals)]))
+                self.check(problem, target=True)
+        late, night = lambda n: {"turn": n}, lambda n: {"turn": n, "phase": "enemy"}
+        case(None, night(1), late(2), night(2), late(3))
+        case("#/units/3: tile already occupied", {})
+        case("#/units/4: tile already occupied by a unit that arrives at the same time", late(2), late(2))
+        case("#/units/5: tile already occupied by a unit that arrives at the same time", night(2), late(2), night(2))
+        self.write(MAP, dict(original, units=original["units"] + [dict(foe, id="more", x=original["units"][0]["x"], y=original["units"][0]["y"], turn=2)]))
+        self.check(target=True)  # the tile of a unit of the player
+
     def test_other_objectives(self):
         original = self.read(MAP)
         self.assertEqual([u["id"] for u in original["units"]], ["courier", "guide", "sentry"])
@@ -602,12 +686,13 @@ class Format2Tests(Project):
         leave = {"kind": "escape", "unit": "courier", "x": 4, "y": 1}
         both = dict(lost, others=["guide"])
 
-        def case(victory, defeat, problem=None, turns={}, twice=False):
+        def case(victory, defeat, problem=None, turns={}, twice=False, phase=False):
             with self.subTest(victory=victory, defeat=defeat, turns=turns):
                 ch = json.loads(json.dumps(original))
                 ch.update(victory=victory, defeat=defeat)
                 for unit, turn in turns.items():
                     ch["units"][unit]["turn"] = turn
+                    if phase: ch["units"][unit]["phase"] = "enemy"
                 if twice:
                     ch["units"].append(dict(ch["units"][2], id="again", x=0, y=0))
                 self.write(MAP, ch)
@@ -631,6 +716,8 @@ class Format2Tests(Project):
         for turns in (0, 99):
             case(leave, dict(lost, turns=turns), "#/defeat/turns: expected an integer in 1..")
         case(boss, dict(both, turns=3), "#/defeat/turns: sentry arrives after the turn limit", turns={2: 4})
+        case(boss, dict(both, turns=4), "#/defeat/turns: sentry arrives after the turn limit", turns={2: 4}, phase=True)
+        case(boss, dict(both, turns=5), turns={2: 4}, phase=True)
         case(boss, dict(both, turns=4), turns={1: 3, 2: 4})  # a unit of the defeat may come later, not the first one
         case({"kind": "survive", "turns": 5}, dict(lost, turns=5), "#/defeat/turns: the turn limit must be longer than the 5")
         case({"kind": "survive", "turns": 5}, dict(lost, turns=6))
@@ -668,10 +755,11 @@ class Format2Tests(Project):
         door = {"kind": "door", "x": 0, "y": 0}
         wall = {"kind": "wall", "x": 0, "y": 0, "hp": 20}
         shop = {"kind": "vendor", "x": 1, "y": 0, "items": ["hatchet", "lamp"]}
+        tree = {"kind": "tree", "x": 0, "y": 0, "hp": 20, "to": {"x": 1, "y": 0}, "terrain": "path"}
         original = self.read(MAP)
         for places, problem in (
                 ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
-                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit armory vendor chest door wall"),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit armory vendor secret chest door wall tree ballista"),
                 ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
                 ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
                 ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
@@ -679,10 +767,17 @@ class Format2Tests(Project):
                 ([dict(door, item="lamp")], "unknown field item"), ([dict(chest, turn=1)], "unknown field turn"),
                 ([dict(door, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the door"),
                 ([wall, visit], None), ([dict(wall, turn=2, hp=100)], None), ([dict(wall, hp=0)], "#/places/0/hp"), ([dict(wall, hp=101)], "#/places/0/hp: expected an integer in 1..100"),
+                ([tree], None), ([tree, visit], "#/places/1: tile already used"), ([visit, tree], "#/places/1/to: tile already used"),
+                ([dict(tree, to={"x": 2, "y": 0})], "#/places/0/to: expected a tile beside the tree"), ([dict(tree, to={"x": 0, "y": 0})], "#/places/0/to: expected a tile beside the tree"),
+                ([dict(tree, terrain="moon")], "unknown terrain moon"), ([dict(tree, turn=1)], "unknown field turn"), ([dict(wall, terrain="path")], "unknown field terrain"),
                 ([dict(door, kind="wall")], "missing field hp"), ([dict(door, hp=9)], "unknown field hp"),
+                ([dict(chest, kind="ballista"), visit], None), ([dict(chest, kind="ballista", turn=3, x=original["units"][2]["x"], y=original["units"][2]["y"])], None),
+                ([dict(chest, kind="ballista", turn=4)], "#/places/0/turn: expected an integer in 0..3"), ([dict(door, kind="ballista")], "missing field item"),
+                ([dict(chest, kind="ballista", hp=9)], "unknown field hp"), ([dict(chest, kind="ballista", item="gold")], "unknown item gold"),
                 ([dict(visit, x=5)], "#/places/0/x: outside map width"),
                 ([visit, visit], "#/places/1: tile already used"),
-                ([dict(shop, kind="armory"), dict(shop, x=0)], None), ([dict(shop, items=[])], "#/places/0/items"),
+                ([dict(shop, kind="armory"), dict(shop, x=0)], None), ([dict(shop, kind="secret", needs="lamp"), dict(shop, x=0, needs="lamp")], None),
+                ([dict(shop, needs="gold")], "unknown item gold"), ([dict(visit, needs="lamp")], "unknown field needs"), ([dict(shop, items=[])], "#/places/0/items"),
                 ([dict(shop, items=["lamp", "lamp"])], "#/places/0/items/1: sold twice here"), ([dict(shop, items=["gold"])], "unknown item gold"),
                 ([dict(shop, text="Hello.")], "unknown field text"), ([dict(visit, items=["lamp"])], "unknown field items"),
                 ([{"kind": "vendor", "x": 1, "y": 0}], "missing field items"), ([dict(shop, x=4, y=1)], "#/places/0: tile already used by the objective"),
@@ -691,6 +786,9 @@ class Format2Tests(Project):
                 ([dict(visit, speaker="nobody")], "unknown character nobody"),
                 ([dict(visit, item="gold")], "unknown item gold"),
                 ([dict(visit, once=True)], "unknown field once"),
+                ([dict(visit, set=["beacon_warned"])], None), ([dict(visit, set=["rain"])], "#/places/0/set/0: unknown flag rain"), ([dict(chest, set=["beacon_warned"])], "unknown field set"),
+                ([dict(visit, destroyable=True)], None), ([dict(visit, destroyable=False)], "#/places/0/destroyable: expected true, or no such field"),
+                ([dict(chest, destroyable=True)], "unknown field destroyable"),
                 ([{"kind": "visit", "x": 1, "y": 0}], "missing field text")):
             with self.subTest(places=places):
                 self.write(MAP, dict(original, places=places))
@@ -745,7 +843,17 @@ class Format2Tests(Project):
                 (chapter(dict(visit, unit="sentry")), "#/places/0/unit: unknown player unit sentry"),
                 (chapter(dict(visit, unit="courier")), "#/places/0/unit: courier arrives later, the defeat needs a unit who is there from the start"),
                 (chapter(visit, dict(visit, x=0)), "#/places/1/unit: guide comes with another visit"),
+                (chapter(dict(visit, destroyable=True)), None),
+                (chapter(dict(visit, destroyable=True, later=True)), None), (chapter(dict(visit, later=True), turn=3), None),
+                (chapter(dict(visit, later=False)), "#/places/0/later: expected true, or no such field"),
+                (chapter({"kind": "visit", "x": 1, "y": 0, "text": "Go.", "later": True}), "#/places/0/later: the visit brings no unit that could join later"),
+                (chapter(dict(visit, later=True), victory=arrive), "#/places/0/unit: nobody has to make this visit, the victory needs guide"),
+                (chapter(dict(visit, destroyable=True), turn=3), "#/places/0/destroyable: guide comes at its turn even without the visit"),
                 (chapter({"kind": "chest", "x": 0, "y": 0, "item": "lamp", "unit": "guide"}), "unknown field unit"),
+                (chapter(dict(visit, gold=1)), None), (chapter(dict(visit, gold=9999999, item="lamp")), None),
+                (chapter(dict(visit, gold=0)), "#/places/0/gold"), (chapter(dict(visit, gold=10000000)), "#/places/0/gold: expected an integer in 1..9999999"),
+                (chapter(dict(visit, gold="5")), "#/places/0/gold"),
+                (chapter({"kind": "chest", "x": 0, "y": 0, "item": "lamp", "gold": 5}), "unknown field gold"),
                 (chapter(visit, victory=arrive), "#/places/0/unit: nobody has to make this visit, the victory needs guide"),
                 (chapter(visit, turn=3, victory=arrive), None),
                 (chapter(visit, events=original["events"] + walk("start")), "guide comes with a visit, which nobody has made before this line"),
@@ -762,9 +870,10 @@ class Format2Tests(Project):
         others = dict(original["defeat"], others=["guide"])
         later = dict(last, units=[u for u in last["units"] if u.get("deploy") != "free"])
         later["units"] = [u for u in later["units"] if u.get("character") != "ivo"] + [{"id": "friend", "character": "ivo", "side": "player", "deploy": "forced", "x": 0, "y": 0}]
-        for named, turn, problem in ((False, None, None), (True, None, "ivo may never have joined"), (True, 3, None)):
-            with self.subTest(named=named, turn=turn):
-                self.write(MAP, chapter(visit, turn=turn, defeat=others))
+        for named, turn, more, problem in ((False, None, {}, None), (True, None, {}, "ivo may never have joined"), (True, 3, {}, None),
+                                           (True, None, {"later": True}, None), (True, None, {"later": True, "destroyable": True}, None)):
+            with self.subTest(named=named, turn=turn, more=more):
+                self.write(MAP, chapter(dict(visit, **more), turn=turn, defeat=others))
                 self.write(self.LAST, dict(later, defeat=dict(later["defeat"], **({"others": ["friend"]} if named else {}))))
                 self.check(problem, target=True)
 
@@ -786,6 +895,11 @@ class Format2Tests(Project):
                 (chapter(talk), None), (chapter(talk, again), None), (chapter(talk, more={"turn": 3}), None),
                 (chapter(talk, more={"side": "ally"}), None), (chapter(talk, more={"side": "other"}), None),
                 (chapter(talk, {"id": "last", "on": "death", "unit": "sentry"}), None),
+                (chapter(dict(talk, also=[])), "#/moments/0/also: expected at least one unit"),
+                (chapter(dict(talk, also=["sentry"])), "#/moments/0/also/0: sentry joins in this talk already"),
+                (chapter(dict(talk, also=["guide"])), "#/moments/0/also/0: guide is a player unit already"),
+                (chapter(dict(talk, also=["nobody"])), "#/moments/0/also/0"),
+                (chapter({k: v for k, v in dict(talk, also=["sentry"]).items() if k != "joins"}), "#/moments/0/also: only a talk with joins brings others"),
                 # Once it has joined it starts a talk itself, wherever that stands in the list.
                 (chapter(talk, {"id": "after", "on": "talk", "unit": "sentry", "with": "guide"}), None),
                 (chapter({"id": "after", "on": "talk", "unit": "sentry", "with": "guide"}, talk), None),
@@ -802,6 +916,26 @@ class Format2Tests(Project):
             with self.subTest(problem=problem):
                 self.write(MAP, value)
                 self.check(problem, target=True)
+        # One more unit of another side joins in the same talk. It must not come after the one of the talk.
+        database = json.loads((self.root / "database.json").read_text(encoding="utf-8"))
+        army = json.loads((self.root / MANIFEST).read_text(encoding="utf-8"))
+        scout = dict(next(c for c in database["characters"] if c["id"] == "watch"), id="scout")
+        self.write("database.json", dict(database, characters=database["characters"] + [scout]))
+        free = next({"x": x, "y": y} for y in range(len(original["map"])) for x in range(len(original["map"][0]))
+                    if all((u["x"], u["y"]) != (x, y) for u in original["units"]) and original["map"][y][x] == original["map"][original["units"][0]["y"]][original["units"][0]["x"]])
+        def two(turn=None, first=None, enlisted=True, **fields):
+            self.write(MANIFEST, dict(army, army=army["army"] + ["scout"] * enlisted))
+            value = chapter(dict(talk, also=["scout"]), more={"turn": first} if first else {}, **fields)
+            value["units"].append(dict({k: v for k, v in original["units"][2].items() if k not in ("drop", "turn")}, id="scout", character="scout", **free, **({"turn": turn} if turn else {})))
+            return value
+        for make, problem in ((dict(), None), (dict(turn=3, first=3), None), (dict(first=3), None),
+                              (dict(turn=3, first=2), "#/moments/0/also/0: scout arrives after sentry, the talk may be over by then"),
+                              (dict(enlisted=False), "#/moments/0/also/0: scout needs to be in the army of the campaign"),
+                              (dict(victory={"kind": "boss", "unit": "scout"}), "#/moments/0/also/0: scout is the boss of the victory")):
+            with self.subTest(also=make):
+                self.write(MAP, two(**make))
+                self.check(problem, target=True)
+        self.write("database.json", database)
         self.write(MANIFEST, manifest)
         self.write(MAP, chapter(talk))
         self.check("#/moments/0/joins: watch needs to be in the army of the campaign", target=True)
@@ -832,10 +966,108 @@ class Format2Tests(Project):
         self.write(MAP, original)
         for more, problem in (({"only": "nell"}, None), ({"only": "nobody"}, "#/items/0/only: unknown character nobody"),
                               ({"effective": ["horse", "armor"]}, None), ({"effective": []}, "#/items/0/effective: expected at least one kind"),
-                              ({"effective": ["horse", "horse"]}, "#/items/0/effective/1: duplicate kind"), ({"effective": ["ship"]}, "#/items/0/effective/0: expected one of")):
+                              ({"effective": ["horse", "horse"]}, "#/items/0/effective/1: duplicate kind"), ({"effective": ["ship"]}, "#/items/0/effective/0: expected one of"),
+                              ({"reaver": True}, None), ({"reaver": False}, "#/items/0/reaver: expected true, or no such field"), ({"reaver": 1}, "#/items/0/reaver"),
+                              ({"magic": True}, None), ({"magic": False}, "#/items/0/magic: expected true, or no such field"), ({"effect": "backfires", "magic": True}, None),
+                              ({"effect": "drains"}, None), ({"effect": "enrages"}, None), ({"effect": "warps"}, None), ({"effect": "halves", "reaver": True}, None), ({"effect": "burns"}, "#/items/0/effect: expected one of")):
             with self.subTest(more=more):
                 self.write("database.json", dict(database, items=[dict(database["items"][0], **more)] + database["items"][1:]))
                 self.check(problem, target=True)
+
+    def test_ways(self):
+        chapter = self.read(MAP)
+        manifest = self.read("campaign.json")
+        flag, who, other = manifest["flags"][0], *manifest["army"][:2]
+        to = manifest["chapters"][1]
+        for ways, problem in (
+                ([{"to": to}], None), ([{"to": to, "if": flag}], None), ([], "#/next: expected at least one way"),
+                ([{"to": manifest["chapters"][0]}], "#/next/0/to: unknown later chapter"), ([{"to": "nowhere"}], "#/next/0/to: unknown later chapter nowhere"),
+                ([{"to": to}, {"to": to}], "#/next/1: the way before it has no condition"),
+                ([{"to": to, "if": flag, "unless": flag}], "#/next/0/unless: the same flag as if"), ([{"to": to, "if": "rain"}], "#/next/0/if: unknown flag rain"),
+                ([{"to": to, "levels": {"of": [who, other], "least": 9}}], None), ([{"to": to, "levels": {"of": [who, who], "least": 9}}], "#/next/0/levels/of/1: duplicate character"),
+                ([{"to": to, "levels": {"of": [], "least": 9}}], "#/next/0/levels/of: expected at least one character"), ([{"to": to, "levels": {"of": [who], "least": 0}}], "#/next/0/levels/least"),
+                ([{"to": to, "gained": {"of": [who], "above": [other]}}], None), ([{"to": to, "gained": {"of": [who], "above": [who]}}], "#/next/0/gained/above/0: duplicate character"),
+                ([{"to": to, "gained": {"of": ["watch"], "above": [who]}}], "#/next/0/gained/of/0: unknown character of the army watch"),
+                ([{"to": to, "turns": 9}], None), ([{"to": to, "turns": 0}], "#/next/0/turns"),
+                ([{"to": to, "flags": {"of": [flag], "most": 0}}], None), ([{"to": to, "flags": {"of": [flag], "most": 1}}], "#/next/0/flags/most: expected less than"),
+                ([{"to": to, "flags": {"of": [], "most": 0}}], "#/next/0/flags/most"), ([{"to": to, "flags": {"of": [flag, flag], "most": 1}}], "#/next/0/flags/of/1: duplicate flag"),
+                ([{"to": to, "ask": {"text": "Go on?"}}], None), ([{"to": to, "ask": {"text": "Go on?", "yes": "On", "no": "Off"}}], None), ([{"to": to, "ask": "Go on?"}], "#/next/0/ask")):
+            with self.subTest(ways=ways):
+                self.write(MAP, dict(chapter, next=ways))
+                self.check(problem, target=True)
+        # The ending in place of a chapter.
+        for ways, problem in (([{"end": True, "if": flag}], None), ([{"end": True}], f"campaign.json#/chapters/1: no way leads to {to}"),
+                              ([{"end": False}], "#/next/0/end: expected true, or the field to"), ([{"end": True, "to": to}], "#/next/0: unknown field to"), ([{}], "#/next/0: missing field to")):
+            with self.subTest(ways=ways):
+                self.write(MAP, dict(chapter, next=ways))
+                self.check(problem, target=True)
+        # A third chapter, and a way past the second one.
+        last = json.loads(json.dumps(self.read(f"chapters/{to}.json")))
+        self.write("chapters/last.json", last)
+        self.write("campaign.json", dict(manifest, chapters=manifest["chapters"] + ["last"]))
+        self.write(MAP, dict(chapter, next=[{"to": "last"}]))
+        self.check(f"campaign.json#/chapters/1: no way leads to {to}", target=True)
+        self.write(MAP, dict(chapter, next=[{"to": "last", "if": flag}]))
+        self.check(None, target=True)
+        # Whoever joins in the second one only may be missing in the last: no goal can need them.
+        away = dict(chapter, units=[u for u in chapter["units"] if u.get("character") != other], next=[{"to": "last", "if": flag}])
+        middle = json.loads(json.dumps(self.read(f"chapters/{to}.json")))
+        self.write(MAP, away)
+        for u in middle["units"]:
+            if u.get("deploy") == "free":
+                u.update(deploy="join", character=other, items=[])
+        self.write(f"chapters/{to}.json", middle)
+        self.write("chapters/last.json", dict(last, units=[dict(u, deploy="forced", character=other) if u.get("deploy") == "free" else u for u in last["units"]]))
+        self.check(None, target=True)
+        guest = next(u["id"] for u in last["units"] if u.get("deploy") == "free")
+        self.write("chapters/last.json", dict(last, units=[dict(u, deploy="forced", character=other) if u.get("deploy") == "free" else u for u in last["units"]],
+                                              defeat=dict(last["defeat"], others=[guest])))
+        self.check("may never have joined", target=True)
+
+    def test_departures(self):
+        chapter, manifest = self.read(MAP), self.read(MANIFEST)
+        lead, other = manifest["army"][:2]
+        last = f"chapters/{manifest['chapters'][1]}.json"
+        ending = self.read(last)
+        for who, problem in (([other], None), ([], "#/depart: expected at least one character"), ([other, other], "#/depart/1: duplicate character"),
+                             (["watch"], "#/depart/0: unknown character of the army watch"), ([lead], f"{lead} left the army in an earlier chapter")):
+            with self.subTest(who=who):
+                self.write(MAP, dict(chapter, depart=who))
+                self.check(problem, target=True)
+        # Nobody comes back, and nobody goes before coming.
+        self.write(MAP, dict(chapter, depart=[other]))
+        for deploy in ("join", "forced"):
+            self.write(last, dict(ending, units=[dict(u, deploy=deploy, character=other, **({"items": []} if deploy == "join" else {})) if u.get("deploy") == "free" else u for u in ending["units"]]))
+            self.check(f"{other} left the army in an earlier chapter")
+        self.write(last, ending)
+        away = dict(chapter, units=[u for u in chapter["units"] if u.get("character") != other], depart=[other])
+        self.write(MAP, away)
+        self.check(f"#/depart/0: {other} has not joined yet")
+
+    def test_promotions(self):
+        database = self.read(DB)
+        first, second = (c["id"] for c in database["classes"][:2])
+        seal = {"base": "IID_MASTERPROOF", "classes": [first]}
+        for role, item, problem in (
+                ({"promotes": second}, {}, None), ({"promotes": first}, {}, "#/classes/0/promotes: expected another class"),
+                ({"promotes": "nobody"}, {}, "#/classes/0/promotes: unknown class nobody"), ({"gains": {"hp": 5}}, {}, None),
+                ({"gains": {"con": 1}}, {}, "#/classes/0/gains"), ({"promotes": second}, seal, None),
+                ({}, seal, f"#/items/1/classes/0: {first} needs the field promotes"),
+                ({"promotes": second}, dict(seal, classes=[first, first]), "#/items/1/classes/1: duplicate class"),
+                ({"promotes": second}, dict(seal, classes=[]), "#/items/1/classes: expected at least one class"),
+                ({"promotes": second}, dict(seal, base="IID_HERB"), "#/items/1/classes: only an item that promotes has classes")):
+            with self.subTest(role=role, item=item):
+                extra = dict({"id": "seal", "name": "Seal", "uses": 1, "base": "IID_MASTERPROOF"}, **item)
+                self.write(DB, dict(database, classes=[dict(database["classes"][0], **role)] + database["classes"][1:],
+                                    items=database["items"][:1] + [extra] + database["items"][1:]))
+                self.check(problem, target=True)
+        self.write(DB, database)
+        manifest = self.read("campaign.json")
+        for value, problem in (("items", None), ("levels", "#/promotion: expected one of"), (True, "#/promotion")):
+            with self.subTest(value=value):
+                self.write("campaign.json", dict(manifest, promotion=value))
+                self.check(problem, target=True)
+        self.write("campaign.json", manifest)
 
     def test_moments(self):
         original = self.read(MAP)
@@ -1033,15 +1265,18 @@ class Format2Tests(Project):
             m["army"] = ["nell", "ivo"] + [f"p{i}" for i in range(251 + extra)]
             db["characters"] = db["characters"][:3] + [
                 dict(db["characters"][1], id=name) for name in m["army"][2:]]
-            m["chapters"] = ["crossing"] + [f"c{i}" for i in range(53 + extra)]
+            m["chapters"] = ["crossing"] + [f"c{i}" for i in range(77 + extra)]
             last["units"] = last["units"][:3]  # one enemy besides the army of 253
             for name in m["chapters"][1:]:
                 self.write(f"chapters/{name}.json", last)
+            if not extra:  # 19 chapters, then 40 or 19 more: as many as a save remembers
+                self.write("chapters/c17.json", dict(last, next=[{"to": "c58", "if": "f1"}]))
+                self.write("chapters/c57.json", dict(last, next=[{"end": True}]))
             self.write(DB, db)
             self.write(MANIFEST, m)
             self.check()
             if extra:
-                for problem in ("54 chapter slots", "96 free flag", "254 live"):
+                for problem in ("78 chapter slots", "59 chapters in one playthrough", "96 free flag", "254 live"):
                     self.check(problem, target=True)
             else:
                 self.check(target=True)
@@ -1160,10 +1395,15 @@ class Format2Tests(Project):
                            ([{"unit": "guide", "x": 1}], False), ([{"unit": "guide", "x": 1, "y": 1, "leave": False}], False)):
             self.write(MAP, dict(told, events=[{"on": "start", "walk": walk}]))
             self.assertEqual(match(self.root, folder / "v2", MAP), fine)
+        for more, fine in (({"turn": 2}, True), ({"turn": 1}, False), ({"turn": 1, "phase": "enemy"}, True), ({"phase": "enemy"}, False),
+                           ({"turn": 2, "if": "dusk", "unless": "dawn"}, True), ({"if": "dusk"}, False), ({"unless": "dusk"}, False), ({"turn": 2, "if": 1}, False),
+                           ({"turn": 2, "phase": "player"}, False), ({"turn": 100, "phase": "enemy"}, False)):
+            self.write(MAP, dict(told, units=told["units"][:2] + [dict(told["units"][2], **more)]))
+            self.assertEqual(match(self.root, folder / "v2", MAP), fine, more)
         self.write(MAP, told)
         self.write(DB, self.with_new_fields())
         self.assertTrue(match(self.root, folder / "v2", DB))
-        for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "ranks", {"sword": "F"}),
+        for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "gains", {"hp": 128}), ("classes", "promotes", 1), ("items", "classes", []), ("items", "classes", ["runner"] * 2), ("classes", "ranks", {"sword": "F"}),
                                     ("classes", "ranks", {}), ("classes", "looks", {}),
                                     ("classes", "looks", {"sword": "blade"}), ("characters", "looks", {"sword": "JID_BLADE"}),
                                     ("characters", "stats", {"hp": 1}), ("characters", "stats", {"str": 128}),
@@ -1183,7 +1423,7 @@ class Format2Tests(Project):
         self.write(DB, db)
         self.assertFalse(match(self.root, folder / "v2", DB))
         shutil.copyfile(EXAMPLE2 / DB, self.root / DB)
-        for ai in ("advance", "near", "wait", "hold", "idle"):
+        for ai in ("advance", "near", "wait", "hold", "idle", "raid"):
             obj = self.read(MAP)
             obj["units"][2]["ai"] = ai
             self.write(MAP, obj)
@@ -1207,8 +1447,9 @@ class Format2Tests(Project):
             self.check(target=True)
             self.assertTrue(match(self.root, folder / "v2", MAP))
         obj["places"] = [{"kind": "visit", "x": 1, "y": 0, "text": "Nobody."},
-                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp", "unit": "guide"},
+                         {"kind": "visit", "x": 0, "y": 0, "speaker": "watch", "text": "Go.", "item": "lamp", "gold": 2000, "unit": "guide"},
                          {"kind": "chest", "x": 2, "y": 0, "item": "lamp"}, {"kind": "door", "x": 1, "y": 1, "turn": 1}, {"kind": "wall", "x": 2, "y": 1, "hp": 20},
+                         {"kind": "tree", "x": 1, "y": 2, "hp": 20, "to": {"x": 0, "y": 2}, "terrain": "path"},
                          {"kind": "armory", "x": 3, "y": 0, "items": ["hatchet"]}]
         obj["units"][2]["drop"] = obj["units"][2]["items"][0]
         obj["victory"]["item"] = "lamp"
@@ -1227,6 +1468,9 @@ class Format2Tests(Project):
             wrong[at][field] = value
             self.write(MAP, dict(obj, moments=wrong, events=lines))
             self.assertFalse(match(self.root, folder / "v2", MAP))
+        for more, fine in (({"joins": True, "also": ["sentry"]}, True), ({"also": ["sentry"]}, False), ({"joins": True, "also": []}, False)):
+            self.write(MAP, dict(obj, moments=[dict(m, **more) if m["on"] == "talk" else m for m in moments], events=lines))
+            self.assertEqual(match(self.root, folder / "v2", MAP), fine)
         self.write(MAP, dict(obj, moments=moments, events=[dict(lines[0], side="top")]))
         self.assertFalse(match(self.root, folder / "v2", MAP))
         obj["units"][2]["turn"] = 9
@@ -1240,7 +1484,7 @@ class Format2Tests(Project):
                           dict(fine, defeat=dict(fine["defeat"], turns=0)), dict(fine, defeat=dict(fine["defeat"], others=["a", "b", "c", "d"]))):
                 self.write(MAP, wrong)
                 self.assertFalse(match(self.root, folder / "v2", MAP))
-        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest"), (3, "wall"), (4, "door"), (5, "visit")):
+        for i, kind in ((0, "chest"), (2, "visit"), (2, "door"), (3, "chest"), (3, "wall"), (4, "door"), (5, "wall"), (6, "visit")):
             wrong = json.loads(json.dumps(obj))
             wrong["places"][i]["kind"] = kind
             self.write(MAP, wrong)

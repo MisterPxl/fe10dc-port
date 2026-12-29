@@ -236,6 +236,11 @@ void Studio::class_values(Class& role) {
         role.looks[added] = (same == like.end() ? like.front() : *same).id;
     }
     skill_list(role.own,copied);
+    std::vector<Record> next{{"",campaign::own_promotions(doc.project) ? "Nothing: the last of its line" : "As the copy"}};
+    for (auto& c : doc.project.classes) if (&c != &role) next.push_back({c.id,c.name});
+    reference("Promotes to",role.promotes,next);
+    wrap("Once one class has a next one, the promotions of the disc no longer count: each class needs its own, or is the last.",faint);
+    value_grid("GAINED ON PROMOTION TO IT",role.own.gains,grown,{},127);
 }
 
 void Studio::terrain_values(Terrain& t) {
@@ -276,8 +281,29 @@ void Studio::price_field(Item& item) {
 void Studio::item_values(Item& item) {
     const auto& disc = catalog;
     const auto* copied = find(disc,item.base);
+    if (campaign::promotes_units(item) || !item.classes.empty()) {
+        caption(item.classes.empty() ? "Promotes: every class that has a next one" : "Promotes only");
+        for (auto& c : doc.project.classes) {
+            const auto at = std::find(item.classes.begin(),item.classes.end(),c.id);
+            bool on = at != item.classes.end();
+            if (c.promotes.empty() && !on) continue;
+            PushID(c.id.c_str());
+            const bool ticked = Checkbox("##promotes",&on);
+            note("promotes/"+c.id);
+            if (ticked) {
+                const auto position = at-item.classes.begin();
+                doc.before_change();
+                if (on) item.classes.push_back(c.id);
+                else item.classes.erase(item.classes.begin()+position);
+            }
+            SameLine();
+            SetCursorPosY(GetCursorPosY()+5);
+            caption(c.name.c_str(),text);
+            PopID();
+        }
+    }
     if (disc.item(item.base) && !copied) { // of the disc, and not a weapon
-        if (item.own.weapon.empty() && item.own.rank.empty() && item.only.empty() && item.effective.empty()) return;
+        if (item.own.weapon.empty() && item.own.rank.empty() && item.only.empty() && item.effective.empty() && !item.reaver && !item.magic && item.effect.empty()) return;
         wrap("The copied item is not a weapon: it cannot have these numbers.",gold);
     }
     value_grid("WEAPON",item.own.weapon,{std::begin(weapon_numbers),std::end(weapon_numbers)},
@@ -306,5 +332,35 @@ void Studio::item_values(Item& item) {
         caption(kind,text);
         PopID();
     }
+    const auto* listed = disc.item(item.base);
+    if (item.base == "IID_SLEEP")
+        reference("What it does",item.effect,{{"","As the copy"},{"enrages","The target attacks anybody"}});
+    else if (item.base == "IID_RESCUE")
+        reference("What it does",item.effect,{{"","As the copy"},{"warps","Sends an ally to a tile"}});
+    else if (!item.effect.empty() || (listed && rd::weapon_kind(listed->type) != "staff"))
+        reference("Beside the damage",item.effect,{{"","As the copy"},{"drains","Gives the damage as HP"},{"pierces","Ignores the defense"},{"halves","Takes half of the HP"},{"backfires","May strike its user"}});
+    if (item.effect == "enrages") wrap("For five turns the target obeys nobody: when its side has moved, it attacks somebody within reach, friend or foe.",faint);
+    if (item.effect == "warps") wrap("An ally next to the user goes to a tile as far as half of the user's magic, and at least 5. The computer never uses it.",faint);
+    if (item.effect == "backfires") wrap("Once in about three hits, its user takes the damage and not the target. Less often with luck, and never from 31 on.",faint);
+    const auto own_kind = listed ? rd::weapon_kind(listed->type) : string{};
+    bool magic = item.magic;
+    if (magic || own_kind == "sword" || own_kind == "lance" || own_kind == "axe" || own_kind == "bow" || own_kind == "knife") {
+        const bool charmed = Checkbox("Strikes as magic",&magic);
+        note("magic");
+        if (charmed) {
+            doc.before_change();
+            item.magic = magic;
+        }
+        if (item.magic) wrap("Against the resistance, with half of the strength, and never a critical hit.",faint);
+    }
+    if (!item.reaver && listed && !rd::in_triangle(rd::weapon_kind(listed->type))) return;
+    bool reaver = item.reaver;
+    const bool turned = Checkbox("Turns the weapon triangle around",&reaver);
+    note("reaver");
+    if (turned) {
+        doc.before_change();
+        item.reaver = reaver;
+    }
+    if (item.reaver) wrap("It wins where it would lose, and loses where it would win. Against another such weapon nothing changes.",faint);
 }
 } // namespace fe10::editor

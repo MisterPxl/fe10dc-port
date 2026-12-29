@@ -1,0 +1,76 @@
+# The flat map has a margin of 7 columns and 6 rows.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+dump
+log MARK fury
+# Foe0 cannot reach the user, only the other enemy.
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 500
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+peek 1 0x110 2
+peek 2 0x110 2
+peek 3 0x110 2
+peek 4 0x110 2
+peek 5 0x110 2
+log MARK leap
+cursor 7 15
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Staff
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+shot
+cursor 11 13
+shot
+press 0x100 4 60
+wait 500
+shot
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+log MARK turns
+nextturn 30000
+wait 100
+peek 4 0x110 2
+nextturn 30000
+wait 100
+peek 4 0x110 2
+nextturn 30000
+wait 100
+peek 4 0x110 2
+nextturn 30000
+wait 100
+peek 4 0x110 2
+nextturn 30000
+wait 100
+peek 4 0x110 2
+nextturn 30000
+wait 100
+peek 4 0x110 2
+nextturn 30000
+wait 100
+peek 4 0x110 2
+shot
+quit
