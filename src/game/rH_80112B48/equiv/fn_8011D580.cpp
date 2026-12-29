@@ -1,4 +1,8 @@
 #include "game/names.h"
+#include "game/rules.h"
+#if TARGET_PC
+extern "C" int unitIsBoss(struct Unit*);
+#endif
 /* r20: `regs` (check_regs.py; 5 words, volatile registers of one load). unitInitFromSpawnRecord: unit constructor.
    The `addi r3,r3,0x32; lhax` puzzle of rounds 14 to 19 is a pointer to data member: the person's weapon-rank row is
    read as `(p->*m)[i]` with `s16 (PF::*m)[12] = &PF::w` (inline Q10 below). Every plain spelling folds +0x32 into the
@@ -288,6 +292,9 @@ void unitInitFromSpawnRecord(Unit* u, UDef* d) {
         s.v[6] = d->st[6];
         s.v[7] = d->st[7];
         unitAddStatBonuses(u, &s);
+#if TARGET_PC
+        if (u->team && u->team[8] == 1 && unitIsBoss(u) && fe10_rule_boss_stats((signed char*)s.v)) unitAddStatBonuses(u, &s);
+#endif
     }
     if (gg.p && fe8DataFindUnitByPid(gg.p, u->person->name)) {
         St8 s;

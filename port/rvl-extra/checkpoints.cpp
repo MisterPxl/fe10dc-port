@@ -371,7 +371,8 @@ std::string fe10_checkpoint_import(const std::string& path, bool* known) {
 }
 
 extern "C" {
-int fe10_checkpoints_enabled(void) { return fe10_setting_bool("checkpoints.enabled", 0); }
+int fe10_ironman_active(void);   /* ironman.cpp */
+int fe10_checkpoints_enabled(void) { return fe10_setting_bool("checkpoints.enabled", 0) && !fe10_ironman_active(); }
 int fe10_checkpoint_ready(void) {
     return gState == IDLE && fe10_restart_ready() && (lbl_80429400[0x44] & 3) == 0 && !gameFlagNameIsSet(lbl_8037930C);
 }

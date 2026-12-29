@@ -325,6 +325,23 @@ are ideas from Path to Dawn ([SOURCES.md](SOURCES.md)), written here from the ga
 | `hard_affinity` | off, on | The bonus of the chapter's affinity on Hard | `unitAffinityBonusFill`, `unitAffinityIconDraw` |
 | `hard_ranges` | off, on | Ranges of enemies on Hard, under the cursor and marked, also in the preparations | `mapCursorFrameUpdate` and four more |
 
+| `enemy_level` | 0 to 20 | Levels on top for enemies who level up by themselves, which are most of those without a name. The level cap of the class stays | `unitAutoLevelRandomStats` |
+| `enemy_hp`, `enemy_power`, `enemy_speed`, `enemy_defence` | -100 to 100 | Added to the growth rates of those enemies: HP; strength and magic; skill, speed and luck; defence and resistance. A growth of 0 stays 0 | the same |
+| `boss_hp`, `boss_stats` | 0 to 40, 0 to 20 | Added to HP, and to every other stat, of bosses (`unitIsBoss`), who do not level up. The caps of the class stay | `unitInitFromSpawnRecord` |
+| `ironman` | off, on | See below | `ironman.cpp` |
+
+The settings for enemies are on the page **Enemies**. They count when a unit is made: enemies already on a map stay as they are.
+A campaign gives its enemies exact stats and none of them levels up by itself, so only the settings for bosses count there.
+Check: `script_checks/enemies/check.sh`, on the prologue's map.
+
+**Ironman** belongs to a game, not to the setting: it counts for games started while it is on, and stays when it is switched off.
+Rewind, checkpoints, Restart Chapter and Casual are off in such a game. A unit that falls for good is written at once to
+`ironman/<number of the game>.txt` in the user folder, and any save of that game that is read later has it among the fallen. The number
+is the playthrough ID of the save ([save.md](../formats/save.md)). The save itself has nothing of it: moved to a Wii or another
+computer without that folder, it is an ordinary game. Who only retreats, and who ends the game, is not written down.
+Check: `script_checks/ironman/check.sh`, with a battle save from before the death. Not tried: a save in the base, a unit that carries another,
+and parties that somebody else leads.
+
 Check: `tools/port/script_checks/rules/check.sh NEW_FOLDER` (macOS ARM64, Rev 0). It plays a small campaign. Not seen in the game:
 `hard_affinity`, the ranges in the preparations, and Casual in the chapters of the disc, where a script may count the dead.
 

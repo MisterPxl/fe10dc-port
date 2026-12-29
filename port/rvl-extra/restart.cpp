@@ -377,7 +377,9 @@ void fe10_restart_frame(void) {
     gPrep.step(idleAt(kPrepScript, kPrepIdle) || idleAt(kPrepScript, kPrepMapIdle));
 }
 
+int fe10_ironman_active(void);   /* ironman.cpp */
 int fe10_restart_have(int point) {
+    if (fe10_ironman_active()) return 0;
     std::lock_guard lk{gMu};
     return point >= 0 && point < FE10_RESTART_COUNT && !trial() && current() && !gRec.image[point].empty();
 }

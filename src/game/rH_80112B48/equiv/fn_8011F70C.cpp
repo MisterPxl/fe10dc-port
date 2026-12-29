@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* EQUIVALENT (sched, round 19b): unitAutoLevelRandomStats. Moved instructions (checked with dd.py): an independent lbz 0xfb load and a subf swap places. From wip/r7_fn_8011F70C.cpp. */
 /* NOT MATCHING, not compiled. unitAutoLevelRandomStats (10 words: gauge/base load registers), unitAutoLevelFromTable (about 125 words: needs fewer saved registers), unitApplyClassChange (not refined). */
 /* Level-up by table or by growths, class change, 8011F70C, 8011F9C4, 8011FFD0. */
@@ -42,6 +43,9 @@ BOOL unitAutoLevelRandomStats(Unit* u) {
     if (u->team[8] != 1) {
         n = 0;
     }
+#if TARGET_PC
+    else n += fe10_rule_enemy_level();
+#endif
     {
 s8 base = *(s8*)((u8*)u->person + 0x1e); int d = u->gauge - base; n += d; { int cap = u->job->fb - base; if (n > cap) n = cap; }
         u->gauge = n + base;
@@ -54,6 +58,13 @@ s8 base = *(s8*)((u8*)u->person + 0x1e); int d = u->gauge - base; n += d; { int 
         } else {
             g = (u8*)u->person + 0x2a;
         }
+#if TARGET_PC   /* mod menu "Enemies" */
+        u8 changed[8];
+        if (u->team[8] == 1) {
+            for (int i = 0; i < 8; i++) changed[i] = (u8)fe10_rule_enemy_growth(i, g[i]);
+            g = changed;
+        }
+#endif
         a0 = n * g[0];
         a1 = n * g[1];
         a2 = n * g[2];

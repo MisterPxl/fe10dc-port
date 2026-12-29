@@ -26,6 +26,12 @@
    exp, weapon_exp = 1 | 2 | 3 | 5 | 10   factor for the EXP of fights and staves, and for weapon ranks
    weapon_uses = original | unlimited     weapons do not wear out; staves and items do
    bow_range = original | half | none     hit that bows lose for each tile away from range 2 (30), both sides
+   enemy_level = 0..20                levels on top for enemies who level up by themselves (most of those without a name)
+   enemy_hp, enemy_power, enemy_speed, enemy_defence = -100..100   added to their growth rates, in percent:
+                                      HP; strength and magic; skill, speed and luck; defence and resistance
+   boss_hp = 0..40, boss_stats = 0..20    added to the stats of bosses, who do not level up
+                                      Enemies already on a map stay as they are.
+   ironman = off | on                 for games started while it is on: ironman.cpp
    hard_triangle, hard_affinity, hard_ranges = off | on
                                       what Hard takes away: the weapon triangle, the bonus of the chapter's
                                       affinity, and the ranges of enemies on the map */
@@ -122,6 +128,7 @@ struct Cfg {
     unsigned dangerRgb = 0;   /* 0 = the game's orange; else 0xRRGGBB for the global danger zone */
     float enemy = 1.f, battle = 1.f, windows = 1.f;
     int casual = 0, exp = 1, weaponExp = 1, unbreakable = 0, bowPercent = 100;
+    int enemyLevel = 0, enemyGrowth[4] = {}, bossHp = 0, bossStats = 0;
     int hard[3] = {};   /* FE10_HELP_* of src/game/rules.h */
 };
 Cfg gCfg;
@@ -160,6 +167,17 @@ void refresh() {
     c.unbreakable = strcmp(fe10_setting("rules.weapon_uses", "original"), "unlimited") == 0;
     const char* bow = fe10_setting("rules.bow_range", "original");
     c.bowPercent = strcmp(bow, "half") == 0 ? 50 : strcmp(bow, "none") == 0 ? 0 : 100;
+    const auto whole = [](const char* key, int low, int high) {
+        const int v = fe10_setting_int(key, 0);
+        return v < low ? low : v > high ? high : v;
+    };
+    c.enemyLevel = whole("rules.enemy_level", 0, 20);
+    c.enemyGrowth[0] = whole("rules.enemy_hp", -100, 100);
+    c.enemyGrowth[1] = whole("rules.enemy_power", -100, 100);
+    c.enemyGrowth[2] = whole("rules.enemy_speed", -100, 100);
+    c.enemyGrowth[3] = whole("rules.enemy_defence", -100, 100);
+    c.bossHp = whole("rules.boss_hp", 0, 40);
+    c.bossStats = whole("rules.boss_stats", 0, 20);
     c.hard[0] = fe10_setting_bool("rules.hard_triangle", 0);
     c.hard[1] = fe10_setting_bool("rules.hard_affinity", 0);
     c.hard[2] = fe10_setting_bool("rules.hard_ranges", 0);
@@ -402,7 +420,8 @@ static bool playersUnit(const void* unit) {
     const uint32_t army = unit ? *(const uint32_t*)((const char*)unit + 0xF4) : 0;
     return army && *((const uint8_t*)fe10_p32(army) + 8) == 0;
 }
-int fe10_rule_casual(void) { return cfg().casual; }
+int fe10_ironman_active(void);   /* ironman.cpp */
+int fe10_rule_casual(void) { return cfg().casual && !fe10_ironman_active(); }
 int fe10_rule_exp(const void* unit, int exp) {
     const int e = playersUnit(unit) ? exp * cfg().exp : exp;
     return e > 100 ? 100 : e;
@@ -410,6 +429,17 @@ int fe10_rule_exp(const void* unit, int exp) {
 int fe10_rule_weapon_exp(const void* unit, int gain) { return playersUnit(unit) ? gain * cfg().weaponExp : gain; }
 int fe10_rule_unbreakable(const void* unit) { return cfg().unbreakable && playersUnit(unit); }
 int fe10_rule_bow_penalty(int penalty) { return penalty * cfg().bowPercent / 100; }
+int fe10_rule_enemy_level(void) { return cfg().enemyLevel; }
+int fe10_rule_enemy_growth(int stat, int growth) {
+    static const int kind[8] = {0, 1, 1, 2, 2, 2, 3, 3};   /* HP | Str Mag | Skl Spd Lck | Def Res */
+    if (stat < 0 || stat > 7 || growth <= 0) return growth;   /* what a class never learns stays so */
+    const int g = growth + cfg().enemyGrowth[kind[stat]];
+    return g < 0 ? 0 : g > 255 ? 255 : g;
+}
+int fe10_rule_boss_stats(signed char stats[8]) {
+    for (int i = 0; i < 8; i++) stats[i] = (signed char)(i ? cfg().bossStats : cfg().bossHp);
+    return cfg().bossHp || cfg().bossStats;
+}
 int fe10_hard_help(int which) { return which >= 0 && which < 3 && cfg().hard[which]; }
 int fe10_gamespeed(int mode) { return cfg().mapFast ? 2 : mode; }
 int fe10_animopt(int mode) {

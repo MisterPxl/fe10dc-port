@@ -1,0 +1,26 @@
+# Battle Save, then Rory (4) falls in the enemy phase. The game ends without another save.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+sethp 4 1
+settle 60
+pick 0x800 Battle Save
+wait 200
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+press 0x8 4 60
+press 0x100 4 300
+log MARK saved
+wait 300
+rnglow 1
+phase 1 9000
+nextturn 30000
+wait 200
+log MARK after
+dump
+quit

@@ -268,6 +268,9 @@ s8 k;
                 }
                 u->flags10C |= 0x20;
             }
+#if TARGET_PC
+            if (!t && !flagGet(&lbl_803CAB38, "gf_gameover")) fe10_ironman_fell(u);
+#endif
             SIDE(6)
             armyListRemove(u->team, u);
             armyListAddFront(lbl_804CB814 + 0x48, u);
@@ -302,6 +305,33 @@ unitCompactItems(u);
     armyListAddBack(lbl_804CB814 + 0x30, u);
     return 1;
 }
+#if TARGET_PC
+const char* fe10_unit_pid(const void* unit) {
+    const Unit* u = (const Unit*)unit;
+    return u && u->person ? (const char*)u->person->name : 0;
+}
+/* Ironman, right after a save was read: as above for a death that is final, without a map or a model */
+void fe10_unit_mark_fallen(void* unit) {
+    Unit* u = (Unit*)unit;
+    if (Unit* other = (Unit*)(u8*)u->actor) {   /* one carries the other */
+        u->actor = 0;
+        other->actor = 0;
+        u->flags &= ~(u64)6;
+        other->flags &= ~(u64)6;
+    }
+    u->hp = 0;
+    u->flags10C |= 8;
+    armyListRemove(u->team, u);
+    armyListAddFront(lbl_804CB814 + 0x48, u);
+    u->flags |= 0x8000ULL;
+    *((u8*)u + 0x38e) = lbl_803CAB38.b10;
+    unitClearAllSupports(u);
+    if (gameDataHasConvoy(&lbl_803CAB38)) {
+        Purge3(u);
+        unitCompactItems(u);
+    }
+}
+#endif
 #pragma pop
 
 }

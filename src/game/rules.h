@@ -13,6 +13,16 @@ int fe10_rule_weapon_exp(const void* unit, int gain);
 int fe10_rule_unbreakable(const void* unit);
 int fe10_rule_bow_penalty(int penalty);
 int fe10_levelup_none(void);
+int fe10_rule_enemy_level(void);                    /* levels on top, for enemies who level up by themselves */
+int fe10_rule_enemy_growth(int stat, int growth);   /* 0..255 */
+int fe10_rule_boss_stats(signed char stats[8]);     /* 0 = none to add */
+/* Ironman (port/rvl-extra/ironman.cpp) */
+int fe10_ironman_active(void);
+void fe10_ironman_new_game(void);                   /* the new game has its number */
+void fe10_ironman_loaded(void);                     /* a save was read: who fell since is taken out */
+void fe10_ironman_fell(const void* unit);
+void fe10_unit_mark_fallen(void* unit);
+const char* fe10_unit_pid(const void* unit);         /* "PID_..." or NULL */
 #ifdef __cplusplus
 }
 #endif

@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rS_8023FD30/types.h"
 /* Top of the save stream: system block, then one tagged section per game subsystem. */
 struct SaveSysB {
@@ -231,6 +232,9 @@ int saveLoadGameState(void* st) {
         fn_80079210(d);
     }
     lbl_804CBFC8 = 0;
+#if TARGET_PC
+    fe10_ironman_loaded();
+#endif
     return 1;
 }
 int saveGameStateToStream(void* st) {

@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rS_8023FD30/types.h"
 extern "C" {
 extern u8* lbl_804CBFD0;
@@ -308,6 +309,9 @@ int saveJobWriteSlot(SaveArg* arg) {
         wordFill(sys->v70, 0, 0x1000);
     }
     data[0x1BC9] = sys->v30;
+#if TARGET_PC
+    fe10_ironman_new_game();
+#endif
     buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
     buf2 = (SaveHeader*)lbl_804CBFD0;
     work = heapAllocAlignedTail(0x2000, 0x40);

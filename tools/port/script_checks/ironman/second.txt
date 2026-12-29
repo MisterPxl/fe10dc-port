@@ -1,0 +1,14 @@
+# The battle save again, from before Rory fell.
+wait 2600
+need 0 40 9000
+settle 60
+log MARK resumed
+dump
+rewindinfo
+restartinfo
+shot
+wait 60
+nextturn 30000
+wait 100
+log MARK next turn
+quit

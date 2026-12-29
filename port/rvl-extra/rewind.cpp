@@ -676,7 +676,8 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
 } // namespace
 
 extern "C" {
-int fe10_rewind_enabled(void) { return fe10_setting_bool("rewind.enabled", 0); }
+int fe10_ironman_active(void);   /* ironman.cpp */
+int fe10_rewind_enabled(void) { return fe10_setting_bool("rewind.enabled", 0) && !fe10_ironman_active(); }
 int fe10_rewind_limit(void) {
     int n = fe10_setting_int("rewind.per_chapter", 3);
     return n < 0 ? 0 : n;

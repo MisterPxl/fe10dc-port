@@ -1310,6 +1310,7 @@ void fe10_rows_tempo(GRows& r) {
                             "animations; Off shows only the result."));
 }
 
+extern "C" int fe10_ironman_active(void);   /* ironman.cpp */
 void fe10_rows_rules(GRows& r) {
     r.push_back(grow_choice("Level-up growth", "rules.levelups", {"original", "fixed", "max", "half", "none"}, {"Random", "Average", "Maximum", "Halved", "None"},
                             "Random: as in the game. Average: no luck, stats rise as often as their growth rates say. "
@@ -1320,6 +1321,10 @@ void fe10_rows_rules(GRows& r) {
                             "the game was cleared on Normal. Your save files are not changed.", 1));
     r.push_back(grow_toggle("Casual", "rules.casual",
                             "A unit that falls is back for the next chapter. A lord who falls still ends the game.", 0));
+    if (fe10_ironman_active()) r.push_back(grow_info("This is an Ironman game: no rewind, checkpoints or restart, and no Casual.", true));
+    r.push_back(grow_toggle("Ironman", "rules.ironman",
+                            "For games started while this is on: no rewind, no checkpoints, no Restart Chapter. A unit that falls has "
+                            "fallen in every save of that game.", 0));
     r.push_back(grow_choice("EXP", "rules.exp", {"1", "2", "3", "5", "10"}, {"1x", "2x", "3x", "5x", "10x"},
                             "Multiplies the EXP of your units from fights and staves."));
     r.push_back(grow_choice("Weapon EXP", "rules.weapon_exp", {"1", "2", "3", "5", "10"}, {"1x", "2x", "3x", "5x", "10x"},
@@ -1328,6 +1333,19 @@ void fe10_rows_rules(GRows& r) {
                             "Unlimited: the weapons of your units do not wear out. Staves and items still do."));
     r.push_back(grow_choice("Bow range penalty", "rules.bow_range", {"original", "half", "none"}, {"Original", "Halved", "None"},
                             "Bows lose 30 hit for each tile away from range 2. Applies to every army."));
+    r.push_back(grow_choice("Enemy levels", "rules.enemy_level", {"0", "1", "2", "3", "5", "10"}, {"Original", "+1", "+2", "+3", "+5", "+10"},
+                            "Extra levels for ordinary enemies, on maps entered from now on."));
+    r.push_back(grow_choice("Enemy HP growth", "rules.enemy_hp", {"-30", "-20", "-10", "0", "10", "20", "30", "50"}, {"-30%", "-20%", "-10%", "Original", "+10%", "+20%", "+30%", "+50%"},
+                            "Added to the growth rate of ordinary enemies, on maps entered from now on.", "0"));
+    r.push_back(grow_choice("Enemy power growth", "rules.enemy_power", {"-30", "-20", "-10", "0", "10", "20", "30", "50"}, {"-30%", "-20%", "-10%", "Original", "+10%", "+20%", "+30%", "+50%"},
+                            "The same for strength and magic.", "0"));
+    r.push_back(grow_choice("Enemy speed growth", "rules.enemy_speed", {"-30", "-20", "-10", "0", "10", "20", "30", "50"}, {"-30%", "-20%", "-10%", "Original", "+10%", "+20%", "+30%", "+50%"},
+                            "The same for skill, speed and luck.", "0"));
+    r.push_back(grow_choice("Enemy defence growth", "rules.enemy_defence", {"-30", "-20", "-10", "0", "10", "20", "30", "50"}, {"-30%", "-20%", "-10%", "Original", "+10%", "+20%", "+30%", "+50%"},
+                            "The same for defence and resistance.", "0"));
+    r.push_back(grow_choice("Boss HP", "rules.boss_hp", {"0", "5", "10", "20"}, {"Original", "+5", "+10", "+20"}, "More HP for bosses."));
+    r.push_back(grow_choice("Boss stats", "rules.boss_stats", {"0", "1", "2", "3", "5"}, {"Original", "+1", "+2", "+3", "+5"},
+                            "Raises every other stat of bosses."));
     r.push_back(grow_toggle("Weapon triangle on Hard", "rules.hard_triangle", "Keeps the weapon triangle, which Hard removes.", 0));
     r.push_back(grow_toggle("Chapter affinity on Hard", "rules.hard_affinity",
                             "Keeps the bonus of the chapter's affinity, which Hard removes.", 0));
