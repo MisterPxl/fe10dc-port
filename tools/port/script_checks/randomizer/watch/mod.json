@@ -1,0 +1,1 @@
+{"id": "local.test.randomizer-watch", "name": "watch", "version": "1.0.0", "default": true, "runtime": "fe10.luau@1", "load_order": { "after": ["org.fe10port.randomizer"] }}

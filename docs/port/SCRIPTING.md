@@ -8,7 +8,7 @@ setup and type definitions: [../../sdk/luau/README.md](../../sdk/luau/README.md)
 Status: the script runtime, the eight generic services (`fe10.log`, `fe10.host`,
 `fe10.config`, `fe10.vfs`, `fe10.storage`, `fe10.save`, `fe10.texture`, `fe10.ui`) and the Fire Emblem services (`fe10.data`,
 `fe10.game`, `fe10.units`, `fe10.map`, `fe10.rng`, `fe10.events`, `fe10.battle` (with `on_forecast`, `on_damage`, `on_exp`, `on_strikes`, `on_follow_up`, `on_triangle`, `on_affinity`, `on_biorhythm`, `on_strike`, `on_skill`, `on_counter`, `on_staff_exp`, `on_action_exp`, `on_proc`); all 1.0 except `fe10.data`
-1.3, `fe10.units` 1.5, `fe10.map` 1.1 and `fe10.rng` 1.1) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
+1.4, `fe10.units` 1.5, `fe10.map` 1.1 and `fe10.rng` 1.1) are implemented in `port/mods/luau_runtime.cpp`, `port/mods/luau_fe_*.cpp`,
 `port/mods/services.cpp` and `port/mods/fe_*.cpp` and are linked into `fe10_host` on
 macOS ARM64 and Windows x64. Luau is version 0.750. This text describes what that code does.
 Scripts read the game's data, units, map, battles and events and change the
@@ -458,7 +458,7 @@ before the game loads it (example (b)).
   `flags_hi` and `flags_lo`.
 
 **`data.set`.** It writes into the game's runtime table, not into the file. The writable
-fields are: person `base_<stat>`, `growth_<stat>`, `level`, `con`, `authority`; job
+fields are: person `base_<stat>`, `growth_<stat>`, `level`, `con`, `authority`, since 1.4 `affinity_rt` (1 to 8); job
 `base_<stat>`, `cap_<stat>`, `growth_<stat>`, `promo_gain_<stat>`, `move`, `con`,
 `skill_capacity`; item `might`, `hit`, `crit`, `weight`, `uses`, `wexp`, `range_min`,
 `range_max`, `price_per_use`, `stat_bonus_<stat>`, `growth_bonus_<stat>`. The value must be
@@ -1759,7 +1759,7 @@ signed byte) raises an error and stops the mod.
 |---|---|
 | `template_mod` | The minimal starting point. |
 | `growth_randomizer` | Manifest settings, `data.get` / `data.set`, `storage`, a module of its own. |
-| `randomizer` | `map.on_deploy` (enemies), `battle.on_triangle`, `units.on_side` with `fe10.save` (characters who join). |
+| `randomizer` | `map.on_deploy` (enemies), `battle.on_triangle`, `units.on_side`, `data.set` and `set_ref` with a way back, `events.set_shop_stock`, `vfs.add_buffer` on chapter scripts, and choices that stay with each game (`fe10.save`). |
 | `custom_skill_demo` | A new skill: a free skill record, `events.set_message`, `units.add_skill`, `battle.on_strike`. |
 
 The last two were run on 2026-12-19 (Windows x64, Rev 1) with

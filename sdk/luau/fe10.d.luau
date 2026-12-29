@@ -158,7 +158,7 @@ export type DataModule = {
 	find: (table: DataTable, id: string) -> number?,
 	--- The record with this number (from 1) as a new table, or nil when out of range or not loaded.
 	get: (table: DataTable, index: number) -> DataRecord?,
-	--- Writes one plain numeric field of the live table (whole number within the field's width and sign). No undo. Only in service 1.1 or later. Only person, job and item: the other tables are read-only and raise.
+	--- Writes one plain numeric field of the live table (whole number within the field's width and sign). No undo. Only in service 1.1 or later (person affinity_rt, 1 to 8: 1.4). Only person, job and item: the other tables are read-only and raise.
 	set: (table: DataTable, index: number, field: string, value: number) -> (),
 	--- The bits of a flag field a script may change: item "flags_hi", "flags_lo", "effective_vs_rt"; job "class_types_rt". nil for any other field. Only in service 1.3 or later.
 	flag_mask: (table: DataTable, field: string) -> number?,
@@ -397,7 +397,7 @@ export type UnitsModule = {
 	get: (unit: number) -> Unit?,
 	--- The number of the unit on a tile, or nil.
 	at: (x: number, y: number) -> number?,
-	--- Writes one byte of an occupied slot: "hp" 0..127, "exp" 0..99, "gain_*" -128..127 (gain_* from 1.2). Calls no game function. No undo. Only in service 1.1 or later.
+	--- Writes one byte of an occupied slot: "hp" 0..127, "exp" 0..99, "gain_*" -128..127 (gain_* from 1.2). Calls no game function. No undo. Only in service 1.1 or later (person affinity_rt, 1 to 8: 1.4).
 	set: (unit: number, field: UnitWritable, value: number) -> (),
 	--- Sets the uses (0..255) of the stored inventory slot 1..7 if it holds an item. Calls no game function. Only in service 1.2 or later.
 	set_item_uses: (unit: number, slot: number, uses: number) -> (),

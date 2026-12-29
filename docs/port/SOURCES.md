@@ -36,7 +36,7 @@ State on 2026-12-29. "Next" is a proposal, not a decision.
 | Casual, level-up kinds, EXP factors, unbreakable weapons, bow penalty, helps on Hard | Ours since 2026-12-29, ideas from PtD port ([MODS.md](MODS.md)) | Try them in long play |
 | Ironman, growths and levels of enemies, stats of bosses | Ours since 2026-12-29, ideas from PtD port | Try them in long play |
 | Reclassing, weapon choice in the forecast, direct movement | None | Idea from PtD port, to write in the engine. The last two come from ATMachine/Forerunner: ask first |
-| Randomizer | Two small example mods, ours | Extend them as Luau mods, ideas from PtD port |
+| Randomizer | Ours, a Luau mod (`sdk/examples/randomizer`, version 2 of 2026-12-29), some ideas from PtD port | Play it beyond Part 1. Classes of recruits need battle models |
 | Rom hacks as xdelta patches | None | Idea from PtD port, in the launcher, installed as a mod |
 | Android | None | Later. Ask how PtD port does it |
 

@@ -254,6 +254,8 @@ bool one_of(const char* name, std::initializer_list<const char*> names) {
 }
 // Plain numeric fields a script may write (verified against the file reader, no flags/pointers/_rt/unk).
 bool writable(int which, const char* f) {
+    // 1.4: the affinity, an index that data_set keeps within the eight the game knows.
+    if (which == FE10_DATA_PERSON && !strcmp(f, "affinity_rt")) return true;
     // Raw and unknown fields are never writable, whatever prefix they share with a listed one
     // (job "base_ranks_rt_1" starts with "base_").
     if (strstr(f, "_rt") || starts(f, "unk_")) return false;
@@ -278,6 +280,7 @@ Fe10Result data_set(int which, int index, const char* field, double value) {
     const Num& f = t->nums[it->second];
     const double lo = f.kind == S8 ? -128 : 0, hi = f.kind == S8 ? 127 : f.kind == U8 ? 255 : f.kind == U16 ? 65535 : -1;
     if (hi < 0 || !(value >= lo && value <= hi) || value != static_cast<int>(value)) return FE10_INVALID_ARGUMENT;
+    if (!strcmp(field, "affinity_rt") && (value < 1 || value > 8)) return FE10_INVALID_ARGUMENT;
     const uint8_t* rec = record(live(which), *t, index);
     if (!rec) return FE10_NOT_FOUND;
     uint8_t* p = const_cast<uint8_t*>(rec) + f.off;
@@ -393,7 +396,7 @@ Fe10Result data_set_text(int which, int index, const char* field, const char* te
 }
 } // namespace
 
-Fe10DataService gData = {FE10_SERVICE_HEADER(Fe10DataService, 1, 3), data_count, data_find,
+Fe10DataService gData = {FE10_SERVICE_HEADER(Fe10DataService, 1, 4), data_count, data_find,
                          data_fields, data_string_fields, data_number, data_string, data_set,
                          data_flag_mask, data_set_flags, data_set_ref, data_set_text};
 } // namespace fe10::fe

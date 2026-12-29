@@ -54,7 +54,7 @@ session() {   # session NAME SEED: with the two mods unless SEED is empty
   printf '[mods]\nwatch = on\n' > "$o/user/settings.ini"
   if [[ -n $2 ]]; then
     cp -R "$ROOT/sdk/examples/randomizer" "$ROOT/sdk/examples/custom_skill_demo" "$o/mods/"
-    printf 'randomizer = on\ncustom_skill_demo = on\n[mod-config]\nrandomizer.seed = %s\nrandomizer.enemy_skills = 60\nrandomizer.log_changes = on\ncustom_skill_demo.chance = 100\n' "$2" >> "$o/user/settings.ini"
+    printf 'randomizer = on\ncustom_skill_demo = on\n[mod-config]\nrandomizer.seed = %s\nrandomizer.enemy_skills = 60\nrandomizer.log_changes = on\nrandomizer.any_save = on\ncustom_skill_demo.chance = 100\n' "$2" >> "$o/user/settings.ini"
   fi
 }
 play() {   # play NAME [VAR=VALUE...]
@@ -79,7 +79,7 @@ if [[ -n $SAVE ]]; then
 fi
 mkdir "$OUT/save"
 find "$OUT/a/nand" \( -name FE10_US.dat -o -name banner.bin \) -exec cp {} "$OUT/save/" \;
-[[ -d $OUT/a/user/mod-data ]] && cp -R "$OUT/a/user/mod-data" "$OUT/r/user/"
+for d in mod-data mod-saves; do [[ -d $OUT/a/user/$d ]] && cp -R "$OUT/a/user/$d" "$OUT/r/user/"; done
 play r FE10_NAND_TEMPLATE="$OUT/save" "$RESUME" FE10_QUIT_FRAME=4200 &
 wait
 py "$HERE/check.py" "$OUT"
