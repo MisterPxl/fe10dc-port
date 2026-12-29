@@ -1,6 +1,7 @@
-/* fn_80236384: class `sched` (round 19): same instructions per basic block as the original, a few of them
+#include "game/names.h"
+/* moviePlayerOpenFile: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
-/* fn_80236384: THPPlayerOpen (DolphinSDK THPPlayer sample, with one extra flag argument):
+/* moviePlayerOpenFile: THPPlayerOpen (DolphinSDK THPPlayer sample, with one extra flag argument):
    opens the movie, reads and checks the header and the component infos. */
 #include "game/rI_801DD7D4/fn_thp.h"
 #if TARGET_PC
@@ -19,7 +20,7 @@ int fn_80291188(const char*, const char*);           /* strcmp */
 #define thpBE(p, n) do { u32* w_ = (u32*)(p); for (int i_ = 0; i_ < (n); i_++) w_[i_] = __builtin_bswap32(w_[i_]); } while (0)
 #endif
 static inline BOOL isZero(int x) { if (x != 0) return FALSE; return TRUE; }
-BOOL fn_80236384(const char* fileName, BOOL onMemory, int extra) {
+BOOL moviePlayerOpenFile(const char* fileName, BOOL onMemory, int extra) {
     s32 offset;
     u32 i;
     if (!lbl_804CBF50) return FALSE;

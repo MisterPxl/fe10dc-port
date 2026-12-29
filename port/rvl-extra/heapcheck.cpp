@@ -30,7 +30,7 @@ static void* fe10_dlsym_self(const char* name) {
 #endif
 
 extern "C" uintptr_t fe10_win;
-/* FE10_HEAPCHECK=2 (fn_800879C0): the process script and function that ran last */
+/* FE10_HEAPCHECK=2 (nodeOpCallOnce): the process script and function that ran last */
 extern "C" { const void* fe10_hc_script; const void* fe10_hc_fn; int fe10_hc_level; }
 
 static const uint8_t* W(uint32_t v) { return v ? (const uint8_t*)(fe10_win + v) : nullptr; }
@@ -125,7 +125,7 @@ static bool checkList(const uint8_t* h, uint32_t lo, uint32_t hi, int off, const
     return true;
 }
 
-/* FE10_HEAPCHECK=2: also after every process script call (fn_800879C0); the report then names
+/* FE10_HEAPCHECK=2: also after every process script call (nodeOpCallOnce); the report then names
    the process (script, function) that ran last */
 extern "C" void fe10_heapcheck(int frame) {
     static int on = getenv("FE10_HEAPCHECK") ? (fe10_hc_level = atoi(getenv("FE10_HEAPCHECK")), 1) : 0;

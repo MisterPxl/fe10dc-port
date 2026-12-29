@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 
 struct C4 {
@@ -28,7 +29,7 @@ struct P { u8 pad[0x30]; FE10_P32(M) m; int timer; int p38; C4 color; };
 struct P { u8 pad[0x30]; M* m; int timer; int p38; C4 color; };
 #endif
 
-extern "C" void fn_801CADE0(P* p) {
+extern "C" void procBuildColorStep(P* p) {
     C4 color(p->m->color);
     p->color = color;
     p->timer = 0;

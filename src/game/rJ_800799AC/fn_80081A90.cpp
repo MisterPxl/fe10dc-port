@@ -1,15 +1,16 @@
+#include "game/names.h"
 /* Everything that inlines Proc_End. */
 #include "game/rJ_800799AC/proc_inl.h"
 
 extern "C" {
 
 extern Proc lbl_803D9A58[0x100];
-Proc* fn_800831C4(void);
+Proc* nodeAllocSlot(void);
 
 #pragma use_lmw_stmw on
 
 /* Proc_End */
-void fn_80081A90(Proc* p) {
+void nodeDestroy(Proc* p) {
     if (p == 0 || p->script == 0 || (p->flags & PROC_ENDED)) {
         return;
     }
@@ -17,7 +18,7 @@ void fn_80081A90(Proc* p) {
 }
 
 /* Proc_Alloc: pop the free stack, or kill a killable process when it is empty */
-Proc* fn_800831C4(void) {
+Proc* nodeAllocSlot(void) {
     Proc* p;
     ProcLock* lock = (ProcLock*)lbl_803E4E88;
     lock->lock();
@@ -32,7 +33,7 @@ Proc* fn_800831C4(void) {
                 if (p != 0 && p->script != 0 && !(p->flags & PROC_ENDED)) {
                     PROC_END_BODY(p)
                 }
-                p = fn_800831C4();
+                p = nodeAllocSlot();
                 break;
             }
         }
@@ -42,7 +43,7 @@ Proc* fn_800831C4(void) {
 }
 
 /* Proc_EndLayer */
-void fn_80083F0C(int layer) {
+void nodeTableDestroyByGroup(int layer) {
     Proc* q = lbl_803D9A58;
     int i;
     for (i = 0; i < 0x100; i++, q++) {
@@ -55,7 +56,7 @@ void fn_80083F0C(int layer) {
 }
 
 /* Proc_EndAllOfClass */
-void fn_800846BC(void* script) {
+void nodeTableDestroyByScript(void* script) {
     Proc* q = lbl_803D9A58;
     int i;
     for (i = 0; i < 0x100; i++, q++) {
@@ -83,7 +84,7 @@ static inline int nameCmp(const char* s1, const char* s2) {
 }
 
 /* Proc_EndByName */
-void fn_80084F0C(const char* name) {
+void nodeTableDestroyByName(const char* name) {
     Proc* q = lbl_803D9A58;
     int i;
     for (i = 0; i < 0x100; i++, q++) {
@@ -110,7 +111,7 @@ static inline int cnt(void* script) {
 }
 
 /* Script command: end this process if another instance exists */
-int fn_80086818(Proc* p) {
+int nodeOpKillSelfIfDuplicate(Proc* p) {
     if (cnt(p->script) > 1) {
         procEndV(p);
         return 0;
@@ -120,7 +121,7 @@ int fn_80086818(Proc* p) {
 }
 
 /* Script command: end one other instance of this class */
-int fn_8008707C(Proc* p) {
+int nodeOpKillOtherDuplicate(Proc* p) {
     Proc* q = lbl_803D9A58;
     int i;
     for (i = 0; i < 0x100; i++, q++) {

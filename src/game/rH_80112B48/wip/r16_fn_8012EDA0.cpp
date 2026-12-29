@@ -1,7 +1,8 @@
-/* NOT MATCHING, not compiled. fn_8012EDA0: 15 of 87 words, volatile registers only (result flag and offset swapped in the first SupIdx, counter and result in the second). Structure, the volatile list reload and the SupIdx shape all match. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitBreakSupportPair: 15 of 87 words, volatile registers only (result flag and offset swapped in the first SupIdx, counter and result in the second). Structure, the volatile list reload and the SupIdx shape all match. */
 #include "game/rH_80112B48/types.h"
 extern "C" {
-#if TARGET_PC   /* RelianceData: big-endian FE10Data records (person +0xdc, set by fn_801198C8; as fn_8012E944.cpp) */
+#if TARGET_PC   /* RelianceData: big-endian FE10Data records (person +0xdc, set by supportResolvePartners; as fn_8012E944.cpp) */
 struct SupEnt {
     FE10_BP32(void) person;
     u8 pad4[4];
@@ -50,7 +51,7 @@ struct SUnit {
     u8 sup[0x48];
 };
 #endif
-extern SUnit* fn_8012CECC(void*);
+extern SUnit* unitFindByPersonId(void*);
 static inline u8 SupN(volatile SPer* p) { SupData* d = p->sup; if (d == 0) { return 0; } return d->n; }
 static inline void* SupAt(const SPer* p, int i) { if (i < 0) return 0; return p->sup->e[i].person; }
 static inline s8 SupIdx(SPer* const& p, void* who) {
@@ -65,14 +66,14 @@ static inline s8 SupIdx(SPer* const& p, void* who) {
     return r;
 }
 static inline void Clr(SUnit* u, int a, SUnit* o, int b) { if (a >= 0) u->sup[a] = 0; if (b >= 0) o->sup[b] = 0; }
-void fn_8012EDA0(SUnit* u, void* pid) {
+void unitBreakSupportPair(SUnit* u, void* pid) {
     /*P*/
     s8 a;
     s8 b;
     SPer* up;
     SPer* op;
 /*E*/
-    SUnit* o = fn_8012CECC(pid);
+    SUnit* o = unitFindByPersonId(pid);
     if (u->person->sup) {
         if (u->pair == o->person) {
             u->pair = 0;

@@ -1,4 +1,5 @@
-/* fn_801586C8: battle forecast for the AI (damage each way, with follow-up
+#include "game/names.h"
+/* aiSimulateDuelOutcome: battle forecast for the AI (damage each way, with follow-up
    attacks; result bits 1/2 = attacker/defender dies, 4/8 = no damage).
    Level: renamed. Body from wip/fn_801586C8_r20.cpp with the two final tests
    written `<= 0` (the draft had `< 1`, which compiles to cmpwi 1; bge). */
@@ -7,24 +8,24 @@
 
 extern "C" {
 
-extern int fn_8010E398(void*, void*);
-extern int fn_80155D2C(Unit*, AiBest*, void*);
+extern int armyRelation(void*, void*);
+extern int aiPickActionTile(Unit*, AiBest*, void*);
 
 #pragma use_lmw_stmw on
 
-u8 fn_80152C20(Filter* f, void* arg, int act);
+u8 aiSearchAttack(Filter* f, void* arg, int act);
 
-extern int fn_8015639C(Unit*, AiBest*, void*);
-
-#pragma use_lmw_stmw on
-
-u8 fn_80153070(Filter* f, void* arg, int act);
-
-extern int fn_80156A18(Unit*, AiBest*, void*);
+extern int aiPickActionTileNear(Unit*, AiBest*, void*);
 
 #pragma use_lmw_stmw on
 
-u8 fn_801534C0(Filter* f, void* arg, int act);
+u8 aiSearchAttackNear(Filter* f, void* arg, int act);
+
+extern int aiPickActionTileFar(Unit*, AiBest*, void*);
+
+#pragma use_lmw_stmw on
+
+u8 aiSearchAttackFar(Filter* f, void* arg, int act);
 
 
 static inline void Fn2Init(Fn2* f, Unit* u) {
@@ -33,7 +34,7 @@ static inline void Fn2Init(Fn2* f, Unit* u) {
 }
 
 static inline BOOL SameSide(Unit* a, Unit* b) {
-    return (u8)fn_8010E398(a->team, b->team) == 1;
+    return (u8)armyRelation(a->team, b->team) == 1;
 }
 
 #if TARGET_PC
@@ -52,27 +53,27 @@ struct Reach {
 
 #pragma use_lmw_stmw off
 
-BOOL fn_80153910(Unit* u, Unit* v, u8** item);
+BOOL aiTargetInReach(Unit* u, Unit* v, u8** item);
 
 
 #pragma use_lmw_stmw off
 
-void fn_801539CC(Unit* u, Unit* v, u8** item);
+void aiMarkAttackRange(Unit* u, Unit* v, u8** item);
 
 
-extern int fn_80157548(Unit*, AiBest*, void*);
+extern int aiScoreTile(Unit*, AiBest*, void*);
 extern u8 lbl_803E7320[];
 #if TARGET_PC
-extern FE10_PROTO void fn_800CFC50(void*, int, int, u8, p32arg);
+extern FE10_PROTO void recordListAppendInit(void*, int, int, u8, p32arg);
 #else
-extern void fn_800CFC50(void*, int, int, u8, int);
+extern void recordListAppendInit(void*, int, int, u8, int);
 #endif
-extern u8* fn_800CFCB4(void*, int, int);
-extern void fn_800392FC(void*, int, int);
+extern u8* recordListFindByPair(void*, int, int);
+extern void neighbourUnitsOpenVisit(void*, int, int);
 
 #pragma use_lmw_stmw off
 
-void fn_80153FBC(Reach* r, Unit* v);
+void aiTileScoreAccumulate(Reach* r, Unit* v);
 
 
 #if TARGET_PC
@@ -95,30 +96,30 @@ struct Vis {
 
 #pragma use_lmw_stmw off
 
-void fn_80155A80(Vis* p, Unit* v);
+void aiTackleTileVisit(Vis* p, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-void fn_80155BCC(Vis* p, Unit* v);
+void aiTargetCallbackConsiderUnit(Vis* p, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-void fn_80155CA0(Vis* p, Unit* v);
+void aiTargetCallbackConsiderUnitAlt(Vis* p, Unit* v);
 
 
-extern u8* fn_801181E8(Map*, int, int);
-extern int fn_8011B77C(void*, void*);
+extern u8* mapCellTerrainRecord(Map*, int, int);
+extern int skillTableHasName(void*, void*);
 extern char* lbl_804CA500;
-extern int fn_801676D8(int, int);
-extern int fn_80158208(Unit*, int, int, int);
+extern int aiThreatValueAtTile(int, int);
+extern int surroundingsScore(Unit*, int, int, int);
 extern s8 lbl_8036A090[];
-static inline u32 IsFoeT(Unit* a, Unit* b) { return (u8)fn_8010E398(a->team, b->team) == 1; }
+static inline u32 IsFoeT(Unit* a, Unit* b) { return (u8)armyRelation(a->team, b->team) == 1; }
 
 static inline int Terrain(Unit* u, u8* t) {
     int a;
-    if (fn_8011B77C((u8*)u + 0x12C, lbl_804CA500)) {
+    if (skillTableHasName((u8*)u + 0x12C, lbl_804CA500)) {
 #if TARGET_PC
         s8* s = ((s8*)fe10_p32(fe10_ld32(t + 8)));   /* TerrainData: big-endian */
 #else
@@ -142,40 +143,40 @@ static inline int Terrain(Unit* u, u8* t) {
 
 #pragma use_lmw_stmw off
 
-int fn_8015814C(Unit* u, s8 x, s8 y);
+int aiTileBonusHalfThunk(Unit* u, s8 x, s8 y);
 
 
 /* from fn_80152C20.cpp */
 extern s8 lbl_8036A090[];
 extern s8 lbl_8036A0DC[];
-extern void fn_800392FC(void*, int, int);
+extern void neighbourUnitsOpenVisit(void*, int, int);
 #if TARGET_PC
-extern FE10_PROTO int fn_80158354(Unit*, Unit*, ptr32<const void>, int);
+extern FE10_PROTO int aiExpectedDamage(Unit*, Unit*, ptr32<const void>, int);
 #else
-extern int fn_80158354(Unit*, Unit*, void*, int);
+extern int aiExpectedDamage(Unit*, Unit*, void*, int);
 #endif
 static inline int TerrainH(Unit* u, u8* t) { return Terrain(u, t) >> 1; }
 #pragma use_lmw_stmw on
 
-int fn_80158208(Unit* u, int x, int y, int k);
+int surroundingsScore(Unit* u, int x, int y, int k);
 
 extern u8 lbl_803C8E80[];
 extern s8 lbl_8036A0DC[];
 extern char* lbl_804CA4D8;
-extern void fn_800392FC(void*, int, int);
+extern void neighbourUnitsOpenVisit(void*, int, int);
 #if TARGET_PC
-extern FE10_PROTO int fn_80158354(Unit*, Unit*, ptr32<const void>, int);
+extern FE10_PROTO int aiExpectedDamage(Unit*, Unit*, ptr32<const void>, int);
 #else
-extern int fn_80158354(Unit*, Unit*, void*, int);
+extern int aiExpectedDamage(Unit*, Unit*, void*, int);
 #endif
 #pragma use_lmw_stmw off
 
-void fn_80155B20(Vis* p, s8 x, s8 y);
+void aiTargetCallbackSetTile(Vis* p, s8 x, s8 y);
 
 
 #pragma use_lmw_stmw off
 
-int fn_80158B1C(u8* w);
+int aiTargetTypeScore(u8* w);
 
 
 #pragma use_lmw_stmw on
@@ -186,7 +187,7 @@ int fn_80158B1C(u8* w);
 /* ---- from build/tmp/r20small/rM/frag_fn_801586C8.cpp ---- */
 extern "C" {
 /* from fn_80152C20.cpp */
-int fn_801586C8(Unit* a, Unit* d, int* pa, int* pd, void* w) {
+int aiSimulateDuelOutcome(Unit* a, Unit* d, int* pa, int* pd, void* w) {
     /*P*/
     int da;
     int dd;
@@ -202,23 +203,23 @@ int fn_801586C8(Unit* a, Unit* d, int* pa, int* pd, void* w) {
     sd = *(s16*)((u8*)d + 0x44C);
     ka = sa >= sd + 4;
     kd = sd >= sa + 4;
-    da = fn_80158354(a, d, w, 1);
+    da = aiExpectedDamage(a, d, w, 1);
     if (d->hp <= da) {
         r |= 2;
     } else {
-        dd = fn_80158354(d, a, w, 0);
+        dd = aiExpectedDamage(d, a, w, 0);
         if (a->hp <= dd) {
             r |= 1;
         } else {
             if (ka) {
-                da += fn_80158354(a, d, w, 1);
+                da += aiExpectedDamage(a, d, w, 1);
                 if (d->hp <= da) {
                     r |= 2;
                     goto end;
                 }
             }
             if (kd) {
-                dd += fn_80158354(d, a, w, 0);
+                dd += aiExpectedDamage(d, a, w, 0);
                 if (a->hp <= dd) {
                     r |= 1;
                 }

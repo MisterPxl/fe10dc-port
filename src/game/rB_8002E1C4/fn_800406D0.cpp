@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Range-action windows (item use / stand-on-tile actions). The window
@@ -102,52 +103,52 @@ extern u8 lbl_803CB770[];
 extern Item lbl_803CA800;
 extern MapState lbl_803EC898;
 extern int lbl_803E7320[];
-MapThing* fn_80066130(void* p, s8 x, s8 y, int n);
-ItemData* fn_8010B204(u8 id);
-void fn_80110BB4(Item* it, ItemData* d);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32 x, f32 y, f32 a, f32 b);
-void fn_8007E7DC(u8 c);
-MapUnit* fn_800CFB0C(void* p);
-void fn_800E48AC(Effect* e, f32 x, f32 y, f32 z);
-Pos* fn_800CFD18(void* layer, int i);
+MapThing* mapObjFindAt(void* p, s8 x, s8 y, int n);
+ItemData* itemRecordById(u8 id);
+void itemSlotInit(Item* it, ItemData* d);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32 x, f32 y, f32 a, f32 b);
+void gfxSetAlphaScale(u8 c);
+MapUnit* armyUnitRecordFromIndex(void* p);
+void effectSetPosition(Effect* e, f32 x, f32 y, f32 z);
+Pos* recordListAt(void* layer, int i);
 #if TARGET_PC
-FE10_PROTO struct TileEntry * fn_800CFCB4(void* layer, s8 x, s8 y);
+FE10_PROTO struct TileEntry * recordListFindByPair(void* layer, s8 x, s8 y);
 #else
-int fn_800CFCB4(void* layer, s8 x, s8 y);
+int recordListFindByPair(void* layer, s8 x, s8 y);
 #endif
-void fn_80114B44(MapState* m, int a, int b);
-void fn_8013F1C4(void);
+void mapPlaneFill(MapState* m, int a, int b);
+void moveLimitViewStart(void);
 
-Item* fn_800406D0(void)
+Item* cellItemSlotInit(void)
 {
-    fn_80110BB4(&lbl_803CA800, fn_8010B204(fn_80066130(lbl_803CB770, lbl_803CA870.x11, lbl_803CA870.x12, 7)->x4));
+    itemSlotInit(&lbl_803CA800, itemRecordById(mapObjFindAt(lbl_803CB770, lbl_803CA870.x11, lbl_803CA870.x12, 7)->x4));
     return &lbl_803CA800;
 }
 
 #if TARGET_PC
-FE10_PROTO void fn_80034F08(MapUnit* u, ptr32<const void>);
+FE10_PROTO void unitInfoCardHpPreviewRowDraw(MapUnit* u, ptr32<const void>);
 #else
-void fn_80034F08(MapUnit* u, void* v);
+void unitInfoCardHpPreviewRowDraw(MapUnit* u, void* v);
 #endif
 
-void fn_80040738(Win* self, Ctx* c)
+void previewHurtOrStatusSlot2CFrameDraw(Win* self, Ctx* c)
 {
     int x, y, col;
     self->xc->x30->flags |= 0x10;
     if (c->x40 == 0) return;
     self->getPos(&x, &y, &col);
-    fn_8007E154();
-    fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f);
-    fn_8007E7DC(col);
-    fn_8007E164();
-    fn_80034F08(fn_800CFB0C(c->x40), self->x8);
+    gfxStateBegin();
+    transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f);
+    gfxSetAlphaScale(col);
+    gfxStateEnd();
+    unitInfoCardHpPreviewRowDraw(armyUnitRecordFromIndex(c->x40), self->x8);
     self->xc->x30->flags &= ~0x10;
-    fn_800E48AC(self->xc, x + 0xa4, y + 0x8a, 0.0f);
-    fn_8007E154();
-    fn_8007E7DC(0xff);
-    fn_8007E164();
+    effectSetPosition(self->xc, x + 0xa4, y + 0x8a, 0.0f);
+    gfxStateBegin();
+    gfxSetAlphaScale(0xff);
+    gfxStateEnd();
 }
 
 }

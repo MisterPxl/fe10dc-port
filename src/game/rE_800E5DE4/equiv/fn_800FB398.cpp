@@ -1,9 +1,10 @@
+#include "game/names.h"
 /*
- * fn_800FB398 (round 22, `sched`: two hoisted constant loads before the loop in the other order,
+ * unitShadowBlobDraw (round 22, `sched`: two hoisted constant loads before the loop in the other order,
  * lfd of the int-to-float magic before lfs of `s` = 0.5f; symcheck --anon --xargs: 53 blocks, 0 differ).
  * Draws the map marks in the list lbl_804CB748 (a 16-byte node pool; head at +0xC, count at +0x14):
  * each mark is a textured quad at tile (x, y), rotated by `angle` degrees about Z, fading out over
- * 60 frames once its age passes 120 (alpha 0xC0 down to 0), drawn through fn_800F280C.
+ * 60 frames once its age passes 120 (alpha 0xC0 down to 0), drawn through mapSplatColourAt.
  *
  * Constants: the camera vectors are aggregate initialisers; the compiler emits them as anonymous
  * .rodata objects that are lbl_80367AA0 ({0,0,-1}) and lbl_80367B8C ({0,1,0}) in the original (part of
@@ -48,34 +49,34 @@ extern "C" {
 extern void* lbl_804CB730;
 extern MarkList* lbl_804CB748;
 extern u8 lbl_804CA4B0, lbl_804CA4B1, lbl_804CA4B2;
-extern void fn_80006A64(void*, void*, int);
-extern void fn_80022254(void*, int);
-extern void fn_80021B68(int);
+extern void tplGetTextureObject(void*, void*, int);
+extern void gfxLoadTextureObjectCached(void*, int);
+extern void gfxSetCullModeCached(int);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
-extern void fn_80021B2C(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
-extern void fn_80021BF4(int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021C34(int);
+extern void gfxSetNumChansCached(int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+extern void gfxSetCombinerStageCountCached(int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetTextureGeneratorCountCached(int);
 extern void fn_803128AC(f32*, f32, f32, f32);
-extern f32* fn_8000FB88(void);
+extern f32* sharedCameraViewMtx(void);
 extern void fn_80312378(f32*, f32*, f32*);
 extern void fn_80307E48(f32*, int);
-extern void fn_80021784(int);
-extern void fn_80021860(int, int, int);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80021808(int, int, int, int, int);
-extern void fn_80021EF8(int, int);
-extern f32 fn_8001E064(s32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern void gfxSetCurrentMatrixCached(int);
+extern void gfxSetDepthModeCached(int, int, int);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void gfxSetAlphaCompareCached(int, int, int, int, int);
+extern void gfxSetCombinerOpCached(int, int);
+extern f32 fixedS16ToFloat(s32);
+extern f32 lerpFloat(f32, f32, f32, f32);
 extern void fn_80312654(f32*, int, f32);
 extern void fn_80312AC0(f32*, const Vec*, const Vec*, const Vec*);
 extern void fn_80312D2C(f32*, f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_80307F10(f32*, int, int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_800F280C(GXColor col, void* p, f32 x, f32 y);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void mapSplatColourAt(GXColor col, void* p, f32 x, f32 y);
 
 static inline Mark* NextMark(MarkList* l, Mark* m)
 {
@@ -90,7 +91,7 @@ static inline int Fade(u8 age)
     int from = 0xc0;
     int a = 0xc0;
     if (age > 0x78) {
-        a = fn_8001EF30(from, 0.0f, 60.0f, age - 0x78);
+        a = lerpFloat(from, 0.0f, 60.0f, age - 0x78);
     }
     return a;
 }
@@ -117,7 +118,7 @@ static inline GXColor Col(int a)
     return c;
 }
 
-void fn_800FB398(void)
+void unitShadowBlobDraw(void)
 {
     Mtx34 view;
     Mtx34 trans;
@@ -131,34 +132,34 @@ void fn_800FB398(void)
     if (lbl_804CB748->count == 0) {
         return;
     }
-    fn_80021B68(2);
+    gfxSetCullModeCached(2);
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
-    fn_80021BF4(1);
-    fn_80021CB4(0, 0, 0, 4);
-    fn_80021C34(1);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetCombinerOrderCached(0, 0, 0, 4);
+    gfxSetTextureGeneratorCountCached(1);
     fn_803128AC(&trans[0][0], 0.0f, 0.0f, -0.015f);
-    fn_80312378(fn_8000FB88(), &trans[0][0], &view[0][0]);
+    fn_80312378(sharedCameraViewMtx(), &trans[0][0], &view[0][0]);
     fn_80307E48(&view[0][0], 0);
-    fn_80021784(0);
-    fn_80021860(1, 3, 0);
-    fn_80021BA4(1, 4, 5, 7);
-    fn_80021808(7, 0, 1, 7, 0);
-    fn_80021EF8(0, 0);
+    gfxSetCurrentMatrixCached(0);
+    gfxSetDepthModeCached(1, 3, 0);
+    gfxSetBlendModeCached(1, 4, 5, 7);
+    gfxSetAlphaCompareCached(7, 0, 1, 7, 0);
+    gfxSetCombinerOpCached(0, 0);
     for (m = 0; (m = NextMark(lbl_804CB748, m)) != 0;) {
         f32 fy;
         f32 fx;
-        fx = fn_8001E064(m->x);
-        fy = fn_8001E064(m->y);
+        fx = fixedS16ToFloat(m->x);
+        fy = fixedS16ToFloat(m->y);
         int alpha = Fade(m->age);
         f32 s = 0.5f;
-        fn_80006A64(lbl_804CB730, tex, 3);
-        fn_80022254(tex, 0);
+        tplGetTextureObject(lbl_804CB730, tex, 3);
+        gfxLoadTextureObjectCached(tex, 0);
         f32 ang = m->angle;
         GXColor c = Col(alpha);
         Vec tgt = Target(fx, fy);
@@ -180,8 +181,8 @@ void fn_800FB398(void)
             fn_80312378(&proj[0][0], &look[0][0], &mv[0][0]);
         }
         fn_80307F10(&mv[0][0], 0x1E, 0);
-        fn_80021F7C(0, 0, 0, 0x1E);
-        fn_800F280C(c, 0, fx, fy);
+        gfxSetTextureCoordGenCached(0, 0, 0, 0x1E);
+        mapSplatColourAt(c, 0, fx, fy);
     }
 }
 }

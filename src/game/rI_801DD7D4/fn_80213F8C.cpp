@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #ifndef FE10_SLOT   /* MWCC: the plain slot read (fe10/endian.h has the host one) */
@@ -6,12 +7,12 @@
 #pragma auto_inline off
 extern "C" {
 void* fn_80079150(u32);
-void fn_801E5448(void*, void*);
-void* fn_801E7A28(void*);
-void* fn_800CD204(int);
+void uiSlideTaskInsertEntry(void*, void*);
+void* unitListWindowEntryAtCursor(void*);
+void* textColourGet(int);
 extern u8 lbl_8038CB1C[], lbl_8038CAF0[], lbl_8038CD00[], lbl_8038F588[], lbl_8038C294[], lbl_8038C260[];
 extern u8 lbl_8038C9C8[], lbl_8038F4F8[], lbl_8038F740[], lbl_8038F4C0[];
-void fn_80214618(void* p);
+void unitHasSupportAvailable(void* p);
 #if TARGET_PC   /* team array (rH Team: head/tail/n, 12 bytes): 32-bit slots */
 extern ptr32<void>* lbl_804CB814;
 #else
@@ -133,7 +134,7 @@ static inline L44* new4() {
         }
  return o;
 }
-void fn_80213F8C(Sc* s) {
+void supportWindowsBuild(Sc* s) {
 /*P*/
     L84* o1;
     L6C* o2;
@@ -174,10 +175,10 @@ void fn_80213F8C(Sc* s) {
     }
     {
         L84* l = s->a44;
-        l->a7c = fn_80214618;
+        l->a7c = unitHasSupportAvailable;
         l->a80 = 0;
     }
-    fn_801E5448(s, s->a44);
+    uiSlideTaskInsertEntry(s, s->a44);
     {
         o2 = (L6C*)fn_80079150(0x6c);
         if (o2 != NULL) {
@@ -188,27 +189,27 @@ init2(o2);
     }
     s->a4c->w.id = 0x83;
     s->a4c->w.a28 = 8;
-    s->a4c->a40 = fn_801E7A28(s->a44);
-    fn_801E5448(s, s->a4c);
+    s->a4c->a40 = unitListWindowEntryAtCursor(s->a44);
+    uiSlideTaskInsertEntry(s, s->a4c);
     {
         L54* r = new3(); s->a50 = r; if (r != NULL) r->w.rc++;
     }
     s->a50->w.id = 0x87;
     {
         C4 c;
-        C4* p = (C4*)fn_800CD204(0x1d);
+        C4* p = (C4*)textColourGet(0x1d);
         c.r = p->r; c.g = p->g; c.b = p->b; c.a = p->a;
         ((Lst*)s->a50)->v30(&c);
     }
     s->a50->w.a28 = 8;
-    FE10_SLOT(void, s->a50->a50) = fn_801E7A28(s->a44);
-    fn_801E5448(s, s->a50);
+    FE10_SLOT(void, s->a50->a50) = unitListWindowEntryAtCursor(s->a44);
+    uiSlideTaskInsertEntry(s, s->a50);
     {
         L44* r = new4(); s->a54 = r; if (r != NULL) r->w.rc++;
     }
     s->a54->w.id = 0x86;
     s->a54->w.a28 = 8;
-    s->a54->a40 = fn_801E7A28(s->a44);
-    fn_801E5448(s, s->a54);
+    s->a54->a40 = unitListWindowEntryAtCursor(s->a44);
+    uiSlideTaskInsertEntry(s, s->a54);
 }
 }

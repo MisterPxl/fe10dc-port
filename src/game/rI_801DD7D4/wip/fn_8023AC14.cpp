@@ -1,30 +1,31 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_fe.h"
 extern "C" {
 extern s8 lbl_804CAA9C;
 extern void* lbl_804CBF90;
 extern void* lbl_804CBF94;
 extern char lbl_80372758[];
-void fn_8023B5B0(FE*, const char*);
+void fileNodeSetName(FE*, const char*);
 char* fn_80291314(const char*, int);
 int fn_80291188(const char*, const char*);
 u64 OSGetTime(void);
 u64 fn_8028C418(u64, u64);
 u32 strlen(const char*);
-u32 fn_80079088(int);
-void fn_8023E264(int, int);
-void fn_8023E8EC(int, int);
-void* fn_80078D28(int, u32, const char*, u32);
-void fn_8007914C(void);
-void fn_8023DE84(void);
+u32 heapLargestFreeSize(int);
+void fileListPurge(int, int);
+void fileListPurgeMem2(int, int);
+void* heapAllocFromHeap(int, u32, const char*, u32);
+void scriptArenaDump(void);
+void fileTableDebugDump(void);
 u32 fn_8030E4C0(void*, int);
 void* fn_8030E344(void*, u32, int);
 void fn_80320978(s64);
-void fn_802BC1C8(void*, FE*);
-int fn_8023835C(u32, u32, u32, int, void*, FE*);
-int fn_8023AB4C(FE* e);
+void sound_ut_list_append(void*, FE*);
+int fileWorkerRequestSend(u32, u32, u32, int, void*, FE*);
+int fileNodeRefChain(FE* e);
 static inline int flg(FE* e, int m) { return e->flags & m; }
 static inline FE* par(FE* e) { return e->parent; }
-static inline void inc4(FE* e) { if (flg(e, 0x10000000) != 0) fn_8023AB4C(par(e)); ++e->rc; }
+static inline void inc4(FE* e) { if (flg(e, 0x10000000) != 0) fileNodeRefChain(par(e)); ++e->rc; }
 static inline void inc3(FE* e) { if (flg(e, 0x10000000) != 0) inc4(par(e)); ++e->rc; }
 static inline void inc2(FE* e) { if (flg(e, 0x10000000) != 0) inc3(par(e)); ++e->rc; }
 static inline void inc1(FE* e) { if (flg(e, 0x10000000) != 0) inc2(par(e)); ++e->rc; }
@@ -40,10 +41,10 @@ static inline int nextMode(int m) {
     return r;
 }
 static inline void evict1(int h, u32 size) {
-    if (fn_80079088(h) < size) {
+    if (heapLargestFreeSize(h) < size) {
         int m = 0x2000;
-        while (m != -1 && fn_80079088(h) < size) {
-            fn_8023E264(h, m);
+        while (m != -1 && heapLargestFreeSize(h) < size) {
+            fileListPurge(h, m);
             m = nextMode(m);
         }
     }
@@ -52,9 +53,9 @@ static inline void evict2(int h, u32 size) {
     if (fn_8030E4C0(lbl_804CBF90, 0x20) < size) {
         int m = 0x2000;
         while (m != -1 && fn_8030E4C0(lbl_804CBF90, 0x20) < size) {
-            fn_8023E8EC(h, m);
+            fileListPurgeMem2(h, m);
             if (fn_8030E4C0(lbl_804CBF90, 0x20) < size) {
-                fn_8023E8EC(-1, m);
+                fileListPurgeMem2(-1, m);
             }
             m = nextMode(m);
         }
@@ -64,8 +65,8 @@ static inline void* tail1(u32 size, const char* hint) {
     int h = lbl_804CAA9C;
     int p = h;
     evict1(h, size);
-    p = (int)fn_80078D28(h, -size, hint, size);
-    if (p == 0) fn_8007914C();
+    p = (int)heapAllocFromHeap(h, -size, hint, size);
+    if (p == 0) scriptArenaDump();
     return (void*)p;
 }
 static inline void* tail2(u32 size) {
@@ -73,15 +74,15 @@ static inline void* tail2(u32 size) {
     int p = h;
     evict2(h, size);
     p = (int)fn_8030E344(lbl_804CBF90, size, -0x20);
-    if (p == 0) fn_8007914C();
+    if (p == 0) scriptArenaDump();
     return (void*)p;
 }
 static inline void* head1(u32 size, const char* hint) {
     int h = lbl_804CAA9C;
     int p = h;
     evict1(h, size);
-    p = (int)fn_80078D28(h, size, hint, size);
-    if (p == 0) { fn_8007914C(); fn_8023DE84(); }
+    p = (int)heapAllocFromHeap(h, size, hint, size);
+    if (p == 0) { scriptArenaDump(); fileTableDebugDump(); }
     return (void*)p;
 }
 static inline void* head2(u32 size) {
@@ -89,7 +90,7 @@ static inline void* head2(u32 size) {
     int p = h;
     evict2(h, size);
     p = (int)fn_8030E344(lbl_804CBF90, size, 0x20);
-    if (p == 0) { fn_8007914C(); fn_8023DE84(); }
+    if (p == 0) { scriptArenaDump(); fileTableDebugDump(); }
     return (void*)p;
 }
 static inline BOOL hasExt(const char* name, const char* const& ext) {
@@ -110,16 +111,16 @@ extern "C" {
 struct DI { u8 p[0x34]; u32 a34; };
 int fn_802F6718(const char*, void*);
 int fn_802F6BA8(void*, u32, u32, int, void*, s8);
-void fn_8023BD70(void* p, void* arg);
-u32 fn_8025F520(void*, const char*);
-void fn_8025F598(void*, const char*, u32, void*, void*);
+void fileReadDoneCallback(void* p, void* arg);
+u32 archiveGetFileSize(void*, const char*);
+void archiveReadAsync(void*, const char*, u32, void*, void*);
 extern u32 lbl_804CAA98;
 static inline u32 const& mn(u32 const& a, u32 const& b) { return b < a ? b : a; }
-void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
+void fileNodeInitFromMemory(FE* e, const char* name, void* ctx, u32 fl) {
     u32 x;
     u32 size;
     void* task;
-    fn_8023B5B0(e, name);
+    fileNodeSetName(e, name);
     e->a4b = lbl_804CAA9C;
     x = getFl(name);
     e->flags |= fl | x;
@@ -130,7 +131,7 @@ void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
 #endif
     task = e->task;
     e->a98 = e;
-    size = (fn_8025F520(ctx, name) + 0x1f) & ~0x1f;
+    size = (archiveGetFileSize(ctx, name) + 0x1f) & ~0x1f;
     if (e->flags & 0x04000100) {
         if (!(e->flags & 0x80)) {
             int n = strlen(e->name) - 0xf;
@@ -146,7 +147,7 @@ void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
                 e->size = size;
             }
             ((VO0N*)sLock)->v08();
-            fn_802BC1C8(sA, e);
+            sound_ut_list_append(sA, e);
             ((VO0N*)sLock)->v10();
         } else {
             strlen(e->name);
@@ -161,7 +162,7 @@ void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
                 e->size = size;
             }
             ((VO0N*)sLock)->v08();
-            fn_802BC1C8(sB, e);
+            sound_ut_list_append(sB, e);
             ((VO0N*)sLock)->v10();
         }
     } else {
@@ -179,7 +180,7 @@ void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
                 e->size = size;
             }
             ((VO0N*)sLock)->v08();
-            fn_802BC1C8(sA, e);
+            sound_ut_list_append(sA, e);
             ((VO0N*)sLock)->v10();
         } else {
             strlen(e->name);
@@ -194,7 +195,7 @@ void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
                 e->size = size;
             }
             ((VO0N*)sLock)->v08();
-            fn_802BC1C8(sB, e);
+            sound_ut_list_append(sB, e);
             ((VO0N*)sLock)->v10();
         }
     }
@@ -202,7 +203,7 @@ void fn_8023AC14(FE* e, const char* name, void* ctx, u32 fl) {
     else if (e->flags & 0x400) e->a56 = 3;
     else e->a56 = 2;
     e->pos = 0;
-    fn_8025F598(ctx, e->name, e->data, fn_8023BD70, task);
+    archiveReadAsync(ctx, e->name, e->data, fileReadDoneCallback, task);
 }
 #pragma pop
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Config menu: write options back. StringPool is scaffolding, and IGuard stands in for the interrupt guard class with vtable lbl_80380F00. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -75,41 +76,41 @@ typedef struct CfgEnt { u8 k; u8 a; u8 b; u8 pad[5]; const char* name; } CfgEnt;
 extern u8 lbl_803881E8[];
 extern u8 lbl_803CAB38[];
 extern char lbl_804CA798[8];
-extern COpt* fn_80060728(void*);
-extern int fn_801D09F0(void);
-extern void fn_801097FC(COpt*);
-extern u8* fn_8024BC94(void);
-extern void fn_8018708C(void*);
+extern COpt* gameDataSettingsPtr(void*);
+extern int widescreenFlagGet(void);
+extern void optionsApplyAll(COpt*);
+extern u8* saveSystemBlockAddress(void);
+extern void optionMenuHeaderDraw(void*);
 #if TARGET_PC
-extern FE10_PROTO void* fn_80177284(ptr32<const void>, void*);
+extern FE10_PROTO void* procAutoSpawn(ptr32<const void>, void*);
 #else
-extern void* fn_80177284(void*, void*);
+extern void* procAutoSpawn(void*, void*);
 #endif
-extern void fn_801C6EAC(const char*, const char*, char*);
-extern void fn_800068A0(void*, char*);
-extern void* fn_80078CCC(int, char*, int);
-extern void* fn_80179660(void*);
-extern void fn_80179854(void*, f32);
-extern void fn_8017980C(void*, int, int, int);
-extern void fn_801798A8(void*, int);
-extern void fn_8017985C(void*, int);
-extern void fn_80179864(void*, int);
-extern void fn_80179888(void*, int);
+extern void pathBuildLanguage(const char*, const char*, char*);
+extern void tplLoadAndBind(void*, char*);
+extern void* heapAllocActive(int, char*, int);
+extern void* scrollbarCtor(void*);
+extern void scrollbarSetDepth(void*, f32);
+extern void scrollbarSetRect(void*, int, int, int);
+extern void scrollbarArrowsReplace(void*, int);
+extern void scrollbarSetTotalRows(void*, int);
+extern void scrollbarSetPageRows(void*, int);
+extern void scrollbarSetScrollRow(void*, int);
 
-extern int fn_801D09E8(int);
-extern int fn_8023F87C(void);
+extern int widescreenFlagSet(int);
+extern int fileTableIsReadyThunk(void);
 extern void fn_80320978(s64);
 extern int OSDisableInterrupts(void);
 extern void OSRestoreInterrupts(int);
-extern int fn_8023FBF4(void);
-extern void fn_8023FBEC(int);
-extern void fn_800CA0A4(void);
+extern int fileGroupGet(void);
+extern void fileGroupSet(int);
+extern void fontTplsReload(void);
 extern char lbl_804CB6C0[8];
-extern void fn_800C3DF0(void*);
-extern void fn_800CDB4C(void);
-extern void fn_800CDADC(void);
-extern void fn_8006DFC4(void);
-extern void fn_8006DF48(void);
+extern void faceResidentFilesReload(void*);
+extern void languageResourceRelease(void);
+extern void languageResourceLoad(void);
+extern void languageTplRelease(void);
+extern void languageTplLoad(void);
 extern char lbl_80380F00[];
 extern u8 lbl_803E7290[];
 extern u8 lbl_803E72D8[];
@@ -127,8 +128,8 @@ class VV : public VB { public: virtual void v08(); virtual void v0C(); virtual v
 #endif
 struct IGuard { void* vt; int lv; IGuard() { vt = lbl_80380F00; lv = OSDisableInterrupts(); } ~IGuard() { vt = lbl_80380F00; OSRestoreInterrupts(lv); } };
 #define OPT(BIT, F) if (c->fl & BIT) o->F = 0; else o->F = 1
-void fn_8018ED90(Cfg* c) {
-    COpt* o = fn_80060728(lbl_803CAB38);
+void optionsApplyFromConfig(Cfg* c) {
+    COpt* o = gameDataSettingsPtr(lbl_803CAB38);
     o->a = c->x66;
     OPT(0x200, b27);
     o->x67 = c->x67;
@@ -147,24 +148,24 @@ void fn_8018ED90(Cfg* c) {
     OPT(8, b16);
     OPT(0x10, b17);
     {
-    u8 old = fn_801D09F0();
-    fn_801D09E8((c->fl >> 10) & 1);
-    if (old != (u8)fn_801D09F0()) {
-        while (!fn_8023F87C()) fn_80320978((s64)5 * (OS_BUS_CLOCK / 4 / 1000));
+    u8 old = widescreenFlagGet();
+    widescreenFlagSet((c->fl >> 10) & 1);
+    if (old != (u8)widescreenFlagGet()) {
+        while (!fileTableIsReadyThunk()) fn_80320978((s64)5 * (OS_BUS_CLOCK / 4 / 1000));
         {
         IGuard g;
         int st;
-        st = fn_8023FBF4();
-        fn_8023FBEC(0);
-        fn_800CA0A4();
+        st = fileGroupGet();
+        fileGroupSet(0);
+        fontTplsReload();
         ((VV*)lbl_803E7290)->v10();
         ((VV*)lbl_803E72D8)->v10();
-        fn_800C3DF0(lbl_804CB6C0);
-        fn_800CDB4C();
-        fn_800CDADC();
-        fn_8006DFC4();
-        fn_8006DF48();
-        fn_8023FBEC(st);
+        faceResidentFilesReload(lbl_804CB6C0);
+        languageResourceRelease();
+        languageResourceLoad();
+        languageTplRelease();
+        languageTplLoad();
+        fileGroupSet(st);
         }
     }
     }
@@ -179,6 +180,6 @@ void fn_8018ED90(Cfg* c) {
     o->x10 = c->x74;
     o->x75 = c->x75;
     OPT(0x80, b23);
-    fn_801097FC(o);
+    optionsApplyAll(o);
 }
 }

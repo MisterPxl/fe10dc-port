@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Commands split from fn_800D7D74.cpp: number parser, camera move, map tint. */
 #include "game/rK_800CF8BC/types.h"
 #include "game/rH_80112B48/map.h"
@@ -279,48 +280,48 @@ extern UColor lbl_80413BF8[];
 extern UColor lbl_80413BE8[];
 
 extern "C" {
-OptProc* fn_80083B84(u8*);
-void* fn_8009E898();
-void* fn_800A237C();
-OptProc* fn_80081050(u8*, void*);
-void fn_801476E8();
-int fn_8011F5B4(Unit*);
-int fn_800FC09C(Unit*, f32);
-int fn_800DADA0(int, int, int, int, int);
-u8* fn_800C3558();
-void fn_8012FF30();
-void* fn_8013B9A8();
-void fn_80134E98(int, int, int, UColor);
-void fn_801368DC(void*);
-FCam* fn_8012FCD0();
-void fn_8012F58C(FCam*);
-void fn_8012F580(FCam*, f32);
+OptProc* procFindByScript(u8*);
+void* eventParentGet();
+void* procTutEventFind();
+OptProc* procCreate(u8*, void*);
+void fogBufferRebuild();
+int unitIsScriptMovable(Unit*);
+int unitTurnStepCompute(Unit*, f32);
+int scriptUnitAnimEx(int, int, int, int, int);
+u8* scriptVmGetCurrent();
+void cameraSnapFocusAndEye();
+void* sceneryRootGet();
+void mapHazeSet(int, int, int, UColor);
+void sceneryFogApply(void*);
+FCam* cameraGetActive();
+void cameraClassifyZoomTier(FCam*);
+void cameraSnapDistance(FCam*, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80131294(int, int, ptr32<const void>, f32, f32, f32);
+FE10_PROTO void eventCameraAddKey(int, int, ptr32<const void>, f32, f32, f32);
 #else
-void fn_80131294(int, int, void*, f32, f32, f32);
+void eventCameraAddKey(int, int, void*, f32, f32, f32);
 #endif
 char* strcpy(char*, const char*);
-int fn_801CA248(void*);
-int fn_801CA260(void*);
+int sceneryEntryIsOpen(void*);
+int sceneryEntryIsClosed(void*);
 #if TARGET_PC
-int fn_80135F88(void*, void*, ptr32<void>*);
+int sceneryCollectAdjacentFresh(void*, void*, ptr32<void>*);
 #else
-int fn_80135F88(void*, void*, void**);
+int sceneryCollectAdjacentFresh(void*, void*, void**);
 #endif
-void fn_801CA444(void*, int);
-void fn_801CA49C(void*, int);
-void fn_801476E8();
-int fn_800DD7C4(int, int);
-int fn_800DD940(int, int);
-void* fn_800E45B0(int);
+void sceneryEntryOpenInstant(void*, int);
+void sceneryEntryCloseInstant(void*, int);
+void fogBufferRebuild();
+int scriptInstantDoorOpen(int, int);
+int scriptInstantDoorClose(int, int);
+void* effectTaskFindById(int);
 
 static inline OptProc* OptGet() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p;
     }
-    p = fn_80081050(lbl_80384018, fn_8009E898());
+    p = procCreate(lbl_80384018, eventParentGet());
     p->fl = 0x2C0;
     p->x32 = -1;
     p->x34 = -1;
@@ -346,19 +347,19 @@ static inline OptProc* OptGet() {
 }
 
 static inline void* Parent30() {
-    void* q = fn_800A237C();
+    void* q = procTutEventFind();
     if (q == 0) {
-        q = fn_8009E898();
+        q = eventParentGet();
     }
     return q;
 }
 
 static inline OptProc* Get30() {
-    OptProc* p = fn_80083B84(lbl_80384030);
+    OptProc* p = procFindByScript(lbl_80384030);
     if (p) {
         return p;
     }
-    return fn_80081050(lbl_80384030, Parent30());
+    return procCreate(lbl_80384030, Parent30());
 }
 
 static inline Unit* UnitId(int id) {
@@ -370,7 +371,7 @@ static inline Unit* UnitId(int id) {
 }
 
 static inline BOOL Has30() {
-    return fn_80083B84(lbl_80384030) != 0;
+    return procFindByScript(lbl_80384030) != 0;
 }
 
 #define BITSET(name, m) \
@@ -395,7 +396,7 @@ static inline BOOL Has30() {
 
 
 static inline u16 OptFlags() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->fl;
     }
@@ -403,7 +404,7 @@ static inline u16 OptFlags() {
 }
 
 static inline int OptX38() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->x38;
     }
@@ -414,12 +415,12 @@ static inline int OptX38() {
     if (u == 0 || u->person == 0) { \
         return 0; \
     } \
-    if (fn_8011F5B4(u) == 0) { \
+    if (unitIsScriptMovable(u) == 0) { \
         return 0; \
     }
 
 static inline BOOL TurnSnap(Unit* u) {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p && p->b45 == 0) {
         return 0;
     }
@@ -428,23 +429,23 @@ static inline BOOL TurnSnap(Unit* u) {
 
 static inline int TurnFrames(Unit* u, int angle, int dur) {
     if (dur < 0) {
-        return fn_800FC09C(u, angle);
+        return unitTurnStepCompute(u, angle);
     }
     return dur / 16.666666f;
 }
 
 #pragma use_lmw_stmw off
 
-int fn_800DADA0(int id, int s, int scale, int dur, int x);
+int scriptUnitAnimEx(int id, int s, int scale, int dur, int x);
 #pragma use_lmw_stmw on
 
 static inline void SceneDirty() {
-    u8* s = fn_800C3558();
+    u8* s = scriptVmGetCurrent();
     s[0x1C] = 1;
 }
 
 static inline void MapTint(int a, int b, int c, UColor col) {
-    fn_80134E98(a, b, c, col);
+    mapHazeSet(a, b, c, col);
 }
 
 static inline void ColSet(UColor* d, UColor c) {
@@ -455,7 +456,7 @@ static inline void ColSet(UColor* d, UColor c) {
 }
 
 static inline int OptO48() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->o48;
     }
@@ -465,7 +466,7 @@ static inline int OptO48() {
 #define TINT(name, k) \
     int name(int a, int b, int c, int d) { \
         f32 w = OptO48(); \
-        fn_80131294(k, a, 0, b / w, c / w, d / w); \
+        eventCameraAddKey(k, a, 0, b / w, c / w, d / w); \
         return 1; \
     }
 
@@ -475,7 +476,7 @@ static inline int OptO48() {
 #pragma use_lmw_stmw on
 
 static inline BOOL EffBusy() {
-    return fn_80083B84(lbl_80384110) != 0;
+    return procFindByScript(lbl_80384110) != 0;
 }
 
 static inline void NotifyOpen(void* e2) {
@@ -484,9 +485,9 @@ static inline void NotifyOpen(void* e2) {
 #else
     void* list[16];
 #endif
-    void* mm = fn_8013B9A8();
+    void* mm = sceneryRootGet();
     if (mm) {
-        int n = fn_80135F88(mm, e2, list);
+        int n = sceneryCollectAdjacentFresh(mm, e2, list);
 #if TARGET_PC
         ptr32<void>* q = list;
 #else
@@ -495,8 +496,8 @@ static inline void NotifyOpen(void* e2) {
         int i = 0;
         for (; i < n; q++, i++) {
             void* t = *q;
-            if (fn_801CA248(t) == 0) {
-                fn_801CA444(t, 0);
+            if (sceneryEntryIsOpen(t) == 0) {
+                sceneryEntryOpenInstant(t, 0);
             }
         }
     }
@@ -508,9 +509,9 @@ static inline void NotifyClose(void* e2) {
 #else
     void* list[16];
 #endif
-    void* mm = fn_8013B9A8();
+    void* mm = sceneryRootGet();
     if (mm) {
-        int n = fn_80135F88(mm, e2, list);
+        int n = sceneryCollectAdjacentFresh(mm, e2, list);
 #if TARGET_PC
         ptr32<void>* q = list;
 #else
@@ -519,16 +520,16 @@ static inline void NotifyClose(void* e2) {
         int i = 0;
         for (; i < n; q++, i++) {
             void* t = *q;
-            if (fn_801CA260(t) == 0) {
-                fn_801CA49C(t, 0);
+            if (sceneryEntryIsClosed(t) == 0) {
+                sceneryEntryCloseInstant(t, 0);
             }
         }
     }
 }
 
-int fn_800DD7C4(int x, int y);
+int scriptInstantDoorOpen(int x, int y);
 
-int fn_800DD940(int x, int y);
+int scriptInstantDoorClose(int x, int y);
 
 #pragma use_lmw_stmw off
 
@@ -541,7 +542,7 @@ static inline void* ObjGet(u32 id) {
     if (id >= 0x10000) {
         return 0;
     }
-    return fn_800E45B0((u16)id);
+    return effectTaskFindById((u16)id);
 }
 
 #pragma use_lmw_stmw off
@@ -551,7 +552,7 @@ static inline void* ObjGet(u32 id) {
 
 #pragma use_lmw_stmw on
 
-int fn_800D9C80(const char** ps, int def) {
+int scriptUnitMoveParseInt(const char** ps, int def) {
     const char* s = *ps;
     int v = 0;
     while (*s) {
@@ -573,22 +574,22 @@ int fn_800D9C80(const char** ps, int def) {
     return v;
 }
 
-static inline void MapT2(int a, int b, int c, u8 r, u8 g, u8 bl) { UColor col = {r, g, bl, 0xFF}; fn_80134E98(a, b, c, col); }
-int fn_800DC114(int a, int b, int c, u8 r, u8 g, u8 bl) {
-    void* m = fn_8013B9A8();
+static inline void MapT2(int a, int b, int c, u8 r, u8 g, u8 bl) { UColor col = {r, g, bl, 0xFF}; mapHazeSet(a, b, c, col); }
+int scriptSetFog(int a, int b, int c, u8 r, u8 g, u8 bl) {
+    void* m = sceneryRootGet();
     if (m == 0) {
         return 0;
     }
     {
         MapT2(a, b, c, r, g, bl);
     }
-    fn_801368DC(m);
+    sceneryFogApply(m);
     SceneDirty();
     return 1;
 }
 
-int fn_800DC680(int a, int b, int c) {
-    FCam* m = fn_8012FCD0();
+int scriptInstantSetMapCamera(int a, int b, int c) {
+    FCam* m = cameraGetActive();
     if (m == 0) {
         return 0;
     }
@@ -605,9 +606,9 @@ int fn_800DC680(int a, int b, int c) {
         m->f10 = m->f4 = a;
         m->f14 = m->f8 = b;
     }
-    fn_8012F580(m, c);
-    fn_8012F58C(m);
-    fn_8012FF30();
+    cameraSnapDistance(m, c);
+    cameraClassifyZoomTier(m);
+    cameraSnapFocusAndEye();
     return 1;
 }
 }

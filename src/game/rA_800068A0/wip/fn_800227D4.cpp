@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* main: 29 of 224 words differ, registers only: a pure rotation of the four saved registers (statics r28, string base r29, language table r30, zero and 0x1000000 r31; this draft gives r30, r31, r28, r29). Declaration order, explicit pointer locals, real pooled string literals, a mainInit inline and sharing the zero/k variable all had no effect. */
 #include "game/rA_800068A0/types.h"
 /* Program entry. */
@@ -35,87 +36,87 @@ public:
 extern void* fn_8031F69C(void);
 extern u32 SCCheckStatus(void);
 extern void fn_80318A80(void);
-extern void fn_8008BDDC(void);
-extern void fn_800CDF54(const char*);
+extern void displayInit(void);
+extern void gameControllerTimeStampStore(const char*);
 extern u8 fn_803257F0(void);
-extern void fn_801D09E8(int);
+extern void widescreenFlagSet(int);
 extern void fn_8033161C(int);
 extern void fn_80331670(int);
-extern void fn_8007A528(void);
-extern void fn_8008A120(void);
+extern void inputSystemInit(void);
+extern void systemButtonCallbacksInstall(void);
 extern void fn_8031FC48(OSThr*, void*, int, void*, int, int, int);
 extern void fn_803202B0(OSThr*);
-extern void fn_800226A8(void);
-extern void fn_80022700(void);
-extern void fn_80022CCC(void);
-extern void fn_800227BC(void);
-extern void fn_8008AEA8(void);
+extern void inputIdleThreadEntry(void);
+extern void soundUpdateThreadMain(void);
+extern void discErrorMonitorThread(void);
+extern void taskRootIdleFunction(void);
+extern void bootGlyphTableBuildOnce(void);
 extern void DVDSetAutoFatalMessaging(int);
-extern void fn_8001E44C(void);
-extern void fn_80011E0C(void);
-extern void fn_80076C28(void);
-extern void fn_8023F0C8(u32);
-extern void fn_8017FCE0(void);
-extern void fn_800C9EB8(void);
-extern Lang* fn_8024BC94(void);
-extern void fn_8024CF4C(const char*);
-extern void fn_8028B720(void);
-extern void fn_800CDB98(void);
+extern void sineTableBuild(void);
+extern void gSceneDeferredCallsClear(void);
+extern void residentSymbolTableInit(void);
+extern void fileTableInit(u32);
+extern void decompressThreadInit(void);
+extern void systemFontPreloadBootCall(void);
+extern Lang* saveSystemBlockAddress(void);
+extern void soundFilePreloadThunk(const char*);
+extern void homeButtonFilesPreload(void);
+extern void startupFilesPreload(void);
 extern char* strcpy(char*, const char*);
 extern u32 OSGetTick(void);
-extern void fn_80089AA8(u32);
-extern void fn_80089EC8(u32);
-extern void fn_80246100(void);
-extern void fn_80080F18(void);
-extern void fn_80089A98(void);
-extern void fn_80053DAC(void);
+extern void randomSeedFromTick(u32);
+extern void randSeedSet(u32);
+extern void saveGlobalsInit(void);
+extern void procPoolInit(void);
+extern void bootScriptOpcodesInstall(void);
+extern void mapScriptOpTableInstall(void);
 extern void fn_803208BC(void*, int, void*, int);
-extern void fn_800C9084(void);
-extern void fn_800C9EC0(void);
-extern void fn_8007DF58(int);
-extern void fn_8007E00C(f32, f32, f32, f32);
-extern void fn_801D0868(void);
-extern void fn_8024CF54(const char*, const char*);
-extern void fn_80257340(const char*, int);
-extern void fn_8028B84C(void);
-extern void fn_800CDF7C(const char*);
-extern void fn_800CDF44(void);
-extern void fn_8007F7E0(void);
+extern void screenFadeNodesCreate(void);
+extern void fontDefaultLoadOnce(void);
+extern void renderSystemAlloc(int);
+extern void gfxSetDepthRanges(f32, f32, f32, f32);
+extern void matrixStackInit(void);
+extern void soundSystemInit(const char*, const char*);
+extern void soundRequestAddByName(const char*, int);
+extern void homeButtonMenuSetup(void);
+extern void gameControllerTimeStampStoreAlt(const char*);
+extern void procGameControllerSpawn(void);
+extern void renderSystemReset(void);
 extern void fn_80320548(void*);
-extern Vm* fn_8028BACC(void);
+extern Vm* homeButtonFindPressedController(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8028BBD0(int, p32arg);
-extern FE10_PROTO void fn_80011B58(p32arg);
+extern FE10_PROTO void homeButtonMenuOpen(int, p32arg);
+extern FE10_PROTO void gCameraRenderCommandsClear(p32arg);
 #else
-extern void fn_8028BBD0(int, int);
-extern void fn_80011B58(int);
+extern void homeButtonMenuOpen(int, int);
+extern void gCameraRenderCommandsClear(int);
 #endif
-extern void fn_80083B58(int);
-extern void fn_8023550C(void);
-extern void fn_8002230C(void);
-extern C4 fn_8002177C(void);
+extern void taskRootUpdate(int);
+extern void displayFrameBegin(void);
+extern void gfxStateCachesReset(void);
+extern C4 gfxClearColourGet(void);
 extern void fn_80304C74(C4, u32);
-extern void fn_80021FE8(int);
+extern void gfxSetAlphaUpdateThunk(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8001084C(p32arg);
-extern FE10_PROTO void fn_8000FF74(p32arg);
+extern FE10_PROTO void gCameraActivate(p32arg);
+extern FE10_PROTO void gCameraSetScreenSpace(p32arg);
 #else
-extern void fn_8001084C(int);
-extern void fn_8000FF74(int);
+extern void gCameraActivate(int);
+extern void gCameraSetScreenSpace(int);
 #endif
-extern void fn_8007F874(void);
+extern void renderDrawListFlush(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8001093C(p32arg);
-extern FE10_PROTO void fn_800100C8(p32arg);
+extern FE10_PROTO void gCameraFrameCountIncrement(p32arg);
+extern FE10_PROTO void gCameraSetPerspective(p32arg);
 #else
-extern void fn_8001093C(int);
-extern void fn_800100C8(int);
+extern void gCameraFrameCountIncrement(int);
+extern void gCameraSetPerspective(int);
 #endif
-extern void fn_8007B2F4(void);
-extern void fn_802355D4(void);
-extern void fn_80011D50(void);
-extern void fn_8017FA40(void);
-extern void fn_8008A15C(void);
+extern void inputSlotsUpdate(void);
+extern void displayFrameEnd(void);
+extern void gSceneDeferredCallsRun(void);
+extern void frameTimeStamp(void);
+extern void resetSequencePollAndRun(void);
 #if TARGET_PC
 extern void fe10_leave_tick(void);   /* port/rvl-extra/leave.cpp */
 #endif
@@ -124,51 +125,51 @@ int main(void) {
     while (SCCheckStatus() == 1) {
     }
     fn_80318A80();
-    fn_8008BDDC();
-    fn_800CDF54(lbl_80361098 + 0x11);
-    fn_801D09E8(fn_803257F0() == 1);
+    displayInit();
+    gameControllerTimeStampStore(lbl_80361098 + 0x11);
+    widescreenFlagSet(fn_803257F0() == 1);
     fn_8033161C(1);
     fn_80331670(2);
-    fn_8007A528();
-    fn_8008A120();
-    fn_8031FC48(&sThread0, (void*)fn_800226A8, 0, sStack0 + sizeof(sStack0), 0x1800, 3, 1);
+    inputSystemInit();
+    systemButtonCallbacksInstall();
+    fn_8031FC48(&sThread0, (void*)inputIdleThreadEntry, 0, sStack0 + sizeof(sStack0), 0x1800, 3, 1);
     fn_803202B0(&sThread0);
-    fn_8008AEA8();
+    bootGlyphTableBuildOnce();
     DVDSetAutoFatalMessaging(0);
-    fn_8031FC48(&sThread2, (void*)fn_80022CCC, 0, lbl_803C7DA0 + 0x1000, 0x1000, 0x10, 1);
+    fn_8031FC48(&sThread2, (void*)discErrorMonitorThread, 0, lbl_803C7DA0 + 0x1000, 0x1000, 0x10, 1);
     fn_803202B0(&sThread2);
-    fn_8001E44C();
-    fn_80011E0C();
-    fn_80076C28();
-    fn_8023F0C8(lbl_804CCC90);
-    fn_8017FCE0();
-    fn_800C9EB8();
-    fn_8024CF4C(lbl_80378918[fn_8024BC94()->lang]);
-    fn_8028B720();
-    fn_800CDB98();
+    sineTableBuild();
+    gSceneDeferredCallsClear();
+    residentSymbolTableInit();
+    fileTableInit(lbl_804CCC90);
+    decompressThreadInit();
+    systemFontPreloadBootCall();
+    soundFilePreloadThunk(lbl_80378918[saveSystemBlockAddress()->lang]);
+    homeButtonFilesPreload();
+    startupFilesPreload();
     lbl_803C7D40[0] = 0;
     strcpy(lbl_803C7D80, lbl_80361098 + 0x22);
-    fn_80089AA8(OSGetTick());
-    fn_80089EC8(OSGetTick());
-    fn_80246100();
-    fn_80080F18();
-    fn_80089A98();
-    fn_80053DAC();
-    fn_803208BC((void*)fn_800227BC, 0, sStack2 + sizeof(sStack2), 0x2000);
-    fn_800C9084();
-    fn_800C9EC0();
-    fn_8007DF58(0);
-    fn_8007E00C(1.0f, 0.99f, 0.01f, 0.0f);
-    fn_801D0868();
+    randomSeedFromTick(OSGetTick());
+    randSeedSet(OSGetTick());
+    saveGlobalsInit();
+    procPoolInit();
+    bootScriptOpcodesInstall();
+    mapScriptOpTableInstall();
+    fn_803208BC((void*)taskRootIdleFunction, 0, sStack2 + sizeof(sStack2), 0x2000);
+    screenFadeNodesCreate();
+    fontDefaultLoadOnce();
+    renderSystemAlloc(0);
+    gfxSetDepthRanges(1.0f, 0.99f, 0.01f, 0.0f);
+    matrixStackInit();
     lbl_804CB0F8 = 0;
-    fn_8024CF54(lbl_80378918[fn_8024BC94()->lang], lbl_80361098 + 0x29);
-    fn_80257340(lbl_80361098, 0x10000);
-    fn_8031FC48(&sThread1, (void*)fn_80022700, 0, sStack1 + sizeof(sStack1), 0x4000, 0x10, 1);
+    soundSystemInit(lbl_80378918[saveSystemBlockAddress()->lang], lbl_80361098 + 0x29);
+    soundRequestAddByName(lbl_80361098, 0x10000);
+    fn_8031FC48(&sThread1, (void*)soundUpdateThreadMain, 0, sStack1 + sizeof(sStack1), 0x4000, 0x10, 1);
     fn_803202B0(&sThread1);
-    fn_8028B84C();
-    fn_800CDF7C(lbl_80361098 + 0x3E);
-    fn_800CDF44();
-    fn_8007F7E0();
+    homeButtonMenuSetup();
+    gameControllerTimeStampStoreAlt(lbl_80361098 + 0x3E);
+    procGameControllerSpawn();
+    renderSystemReset();
     while (1) {
 #if TARGET_PC
         fe10_leave_tick();
@@ -177,47 +178,47 @@ int main(void) {
             fn_80320548(fn_8031F69C());
         }
         {
-            Vm* v = fn_8028BACC();
+            Vm* v = homeButtonFindPressedController();
             if (v != 0) {
-                fn_8028BBD0((v->v48() >> 17) & 1, 1);
+                homeButtonMenuOpen((v->v48() >> 17) & 1, 1);
             }
         }
         if (lbl_804CB5F4 & 2) {
             lbl_804CB5F4 &= ~2;
-            fn_80011B58(0);
+            gCameraRenderCommandsClear(0);
         } else {
             int k = 0x1000000;
-            fn_80083B58(1);
-            fn_8023550C();
-            fn_80083B58(5);
-            fn_8002230C();
-            fn_80304C74(fn_8002177C(), k - 1);
-            fn_80021FE8(0);
-            fn_8001084C(0);
-            fn_8000FF74(0);
-            fn_8007F874();
-            fn_8001093C(0);
-            fn_800100C8(0);
-            fn_80083B58(6);
-            fn_80083B58(8);
-            fn_80083B58(7);
+            taskRootUpdate(1);
+            displayFrameBegin();
+            taskRootUpdate(5);
+            gfxStateCachesReset();
+            fn_80304C74(gfxClearColourGet(), k - 1);
+            gfxSetAlphaUpdateThunk(0);
+            gCameraActivate(0);
+            gCameraSetScreenSpace(0);
+            renderDrawListFlush();
+            gCameraFrameCountIncrement(0);
+            gCameraSetPerspective(0);
+            taskRootUpdate(6);
+            taskRootUpdate(8);
+            taskRootUpdate(7);
             if (lbl_804CB5F4 & 4) {
                 lbl_804CB5F4 &= ~4;
                 lbl_804CB5F4 |= 2;
             }
         }
-        fn_8007B2F4();
-        fn_8007F7E0();
-        fn_80083B58(2);
-        fn_80083B58(3);
-        fn_80083B58(4);
-        fn_80021FE8(1);
+        inputSlotsUpdate();
+        renderSystemReset();
+        taskRootUpdate(2);
+        taskRootUpdate(3);
+        taskRootUpdate(4);
+        gfxSetAlphaUpdateThunk(1);
         if (!(lbl_804CB5F4 & 2)) {
-            fn_802355D4();
-            fn_80011D50();
+            displayFrameEnd();
+            gSceneDeferredCallsRun();
         }
-        fn_8017FA40();
-        fn_8008A15C();
+        frameTimeStamp();
+        resetSequencePollAndRun();
     }
 }
 }

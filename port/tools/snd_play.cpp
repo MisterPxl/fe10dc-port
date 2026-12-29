@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
     }
     std::string arc = std::string(argv[1]) + "/Sound/sound_us.brsar";
     if (!snd::init(arc.c_str())) return 1;
-    /* the game's effect setup (fn_8024CF54): reverb on AUX A, chorus on AUX B */
+    /* the game's effect setup (soundSystemInit): reverb on AUX A, chorus on AUX B */
     {
         snd::ReverbParam r;   /* defaults = the game's values */
         snd::ChorusParam c;

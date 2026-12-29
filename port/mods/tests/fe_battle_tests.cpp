@@ -50,7 +50,7 @@ int d2_resolve_tests() {
             ++failed;
         }
     };
-    // fn_801CFF0C cases (rF fn_801CFA90.cpp)
+    // battleEventSkillRecordForCode cases (rF fn_801CFA90.cpp)
     check(br::skill_slot(0x49) == 0x688, "0x49 -> Wrath slot");
     check(br::skill_slot(0x46) == 0x684 && br::skill_slot(0x47) == 0x684, "0x46/0x47 -> Resolve slot");
     check(br::skill_slot(0x64) == 0x694, "0x64 -> Counter slot");

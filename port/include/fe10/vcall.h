@@ -43,7 +43,7 @@ template <class R, class T, class... A>
 static inline R fe10_vcall_vt(T* obj, uint32_t vt, unsigned slot, A... a) {
     if constexpr (__is_pointer(R)) {
         /* the implementation may be declared with a 32-bit result (u32 / int holding a Wii-layout
-           pointer, e.g. fn_80024E80): a value without the upper half is a window offset */
+           pointer, e.g. menuNodeSlot44EntryAt): a value without the upper half is a window offset */
         uintptr_t r = ((uintptr_t(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, FE10_VARG_(A)::c(a)...);
         if (r >> 32 == 0 && r >= 0x10000) return (R)fe10_p32((uint32_t)r);
         return (R)r;

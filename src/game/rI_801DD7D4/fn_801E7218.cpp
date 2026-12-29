@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma use_lmw_stmw on
 extern "C" {
-void fn_8010E41C(void*, int);
+void armyRelationTableBuild(void*, int);
 extern u8 lbl_803CAB38[];
-int fn_80060754(void*);
+int gameDataHasConvoy(void*);
 struct It;
 struct Un;
 #if TARGET_PC
@@ -11,12 +12,12 @@ struct Tb { int n; FE10_P32(struct It) a; };
 #else
 struct Tb { int n; struct It* a; };
 #endif
-Tb* fn_801059B0(void);
-s8 fn_8012C9BC(Un*, u32);
+Tb* convoyListForCurrentArmy(void);
+s8 unitIndexOfItem(Un*, u32);
 #if TARGET_PC
-FE10_PROTO int fn_80105328(Tb*, p32arg);
+FE10_PROTO int itemListFindItem(Tb*, p32arg);
 #else
-int fn_80105328(Tb*, u32);
+int itemListFindItem(Tb*, u32);
 #endif
 }
 struct It { u32 x0; u8 x4, x5; u8 p6[0x22]; };
@@ -35,7 +36,7 @@ static inline bool Same(u32 item, u32 id) {
     return item == id || (item && fe10_item_original && fe10_c32(fe10_item_original(fe10_p32(item))) == id);
 }
 #endif
-extern "C" BOOL fn_801E7218(u32 id) {
+extern "C" BOOL shopItemOwnedCheck(u32 id) {
 /*P*/
     BOOL f;
     Un* u;
@@ -45,12 +46,12 @@ extern "C" BOOL fn_801E7218(u32 id) {
     if (id == 0) return 0;
     f = 0;
     {
-#if TARGET_PC   /* fn_8010E41C fills 0xB bytes */
+#if TARGET_PC   /* armyRelationTableBuild fills 0xB bytes */
     u8 m[0xB];
 #else
     u8 m[4];
 #endif
-    fn_8010E41C(m, 4);
+    armyRelationTableBuild(m, 4);
     for (i = 1; i <= 0xfe; i++) {
         u = unitAt(i);
         if (u->xec && m[u->xf4->x8]) {
@@ -58,20 +59,20 @@ extern "C" BOOL fn_801E7218(u32 id) {
             for (k = 0; k < 7 && u->it[k].x0 && !Same(u->it[k].x0, id); k++) {}
             if (k == 7 || !u->it[k].x0) k = -1;
 #else
-            k = fn_8012C9BC(u, id);
+            k = unitIndexOfItem(u, id);
 #endif
             if (k >= 0 && !((u->it[k].x5 >> 5) & 1)) { f = 1; break; }
         }
     }
     }
-    if (!f && fn_80060754(lbl_803CAB38)) {
+    if (!f && gameDataHasConvoy(lbl_803CAB38)) {
 #if TARGET_PC
-        for (k = 0; k < fn_801059B0()->n && !Same(fn_801059B0()->a[k].x0, id); k++) {}
-        id = k < fn_801059B0()->n ? k : -1;
+        for (k = 0; k < convoyListForCurrentArmy()->n && !Same(convoyListForCurrentArmy()->a[k].x0, id); k++) {}
+        id = k < convoyListForCurrentArmy()->n ? k : -1;
 #else
-        id = fn_80105328(fn_801059B0(), id);
+        id = itemListFindItem(convoyListForCurrentArmy(), id);
 #endif
-        if ((int)id >= 0 && !((fn_801059B0()->a[(int)id].x5 >> 5) & 1)) f = 1;
+        if ((int)id >= 0 && !((convoyListForCurrentArmy()->a[(int)id].x5 >> 5) & 1)) f = 1;
     }
     return f;
 }

@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_80116294: first draft, right size within 4 words, heavy colouring left (15 saved registers). */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. mapPathDownhillWalk: first draft, right size within 4 words, heavy colouring left (15 saved registers). */
 /* Trace a move path back through the cost grid, 80116294. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -34,7 +35,7 @@ static inline u16 CU(Map* m, int x, int y, int mask, int want) {
 }
 #pragma push
 #pragma use_lmw_stmw on
-u8* fn_80116294(Map* m, u8* p, int x, int y) {
+u8* mapPathDownhillWalk(Map* m, u8* p, int x, int y) {
     /*P*/
     int d;
     int z1;

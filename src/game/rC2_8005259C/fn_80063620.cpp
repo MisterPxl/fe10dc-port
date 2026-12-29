@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Chapter grades: letters A..E as 0x41..0x45. */
 #include "game/rC2_8005259C/base.h"
 #pragma auto_inline off
@@ -16,12 +17,12 @@ struct GS { u8 pad[0x10]; u8 b10; u8 p11; s16 h12; };
 extern "C" {
 extern UX* lbl_804CB810;
 extern GS lbl_803CAB38;
-ChapD* fn_8010B094(u8);
-void fn_8010E41C(void*, int);
-u8 fn_80063568(GS*);
-void* fn_8010B180(u8);
-void fn_8011FF10(UX*, u8);
-UX* fn_8012CE54(void*);
+ChapD* chapterDataFind(u8);
+void armyRelationTableBuild(void*, int);
+u8 chapterGradeByLosses(GS*);
+void* groupRecordAt(u8);
+void unitSetBelong(UX*, u8);
+UX* unitFindByPersonName(void*);
 }
 static inline UX* unitAt(u8 id) {
     if (id) {
@@ -65,10 +66,10 @@ static inline u8 gradeTurns(GS* g) {
     if (g->b10 < 0x5a) {
         return 0x2d;
     }
-    return rkHigh(g->h12, fn_8010B094(g->b10));
+    return rkHigh(g->h12, chapterDataFind(g->b10));
 }
 
-extern "C" u8 fn_80063620(GS* g) {
+extern "C" u8 chapterGradeFromKills(GS* g) {
     int sum;
     u8 buf[0x10];
     int i;
@@ -76,24 +77,24 @@ extern "C" u8 fn_80063620(GS* g) {
         return 0x2d;
     }
     sum = 0;
-    fn_8010E41C(buf, 4);
+    armyRelationTableBuild(buf, 4);
     for (i = 1; i < 0xff; i++) {
         UX* u = unitAt(i);
         if (u->ec && buf[u->f4->b8]) {
             sum += u->h386;
         }
     }
-    return rkLow(sum, fn_8010B094(g->b10));
+    return rkLow(sum, chapterDataFind(g->b10));
 }
 
-extern "C" u8 fn_8006376C(GS* g) {
+extern "C" u8 chapterGradeOverall(GS* g) {
     int sum;
     if (g->b10 < 0x5a) {
         return 0x2d;
     }
     sum = 0x45 - gradeTurns(g);
-    sum += 0x45 - fn_80063568(g);
-    sum += 0x45 - fn_80063620(g);
+    sum += 0x45 - chapterGradeByLosses(g);
+    sum += 0x45 - chapterGradeFromKills(g);
     return 0x45 - sum / 3;
 }
 

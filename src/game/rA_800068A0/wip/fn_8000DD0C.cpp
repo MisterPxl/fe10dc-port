@@ -1,4 +1,5 @@
-/* fn_8000DD0C: 81 of 513 words differ, registers only, in the inlined copy of 8000D228. Prelude and structure are right. */
+#include "game/names.h"
+/* gAnimNodePoseSample: 81 of 513 words differ, registers only, in the inlined copy of 8000D228. Prelude and structure are right. */
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
 #define FE10_V(x) ((void*)(x))
@@ -235,11 +236,11 @@ db:
 
 typedef struct NXf { f32 scale[3]; f32 rot[3]; f32 trans[3]; f32 rotOfs[3]; f32 rotPivot[3]; f32 sclPivot[3]; f32 rotPivot2[3]; f32 sclPivot2[3]; f32 rotPost[3]; f32 quat[4]; u8 x7C[0x30]; } NXf;
 typedef struct NNode { u8 x0[0xC]; u32 flags; u8 x10[0x40 - 0x10]; NXf x; u32 id : 12; u32 rest : 20; } NNode;
-extern NAnm* fn_80007F10(void* a);
-extern f32 fn_800081B4(void* a);
-extern void fn_8017F44C(void* d, int v, u32 n);
-extern void fn_8017F480(void* d, const void* s, u32 n);
-extern void fn_8017F4A0(void* d, const void* s, u32 n);
+extern NAnm* gActorOwnerClip(void* a);
+extern f32 gAnimGetTime(void* a);
+extern void wordFill(void* d, int v, u32 n);
+extern void copyWords(void* d, const void* s, u32 n);
+extern void copyDoubleWords(void* d, const void* s, u32 n);
 #if TARGET_PC
 static inline void FastCast(void) { fe10_fastcast_init(); }
 static inline s16 f2s(f32 v) { union { u32 w; s16 h; } t; fe10_psq_st(&t, v, 5); return t.h; }
@@ -262,16 +263,16 @@ static inline void FastCast(void) {
 }
 static inline s16 f2s(register f32 v) { u32 tmp; register u32* p = &tmp; register s16 out; asm { psq_st v, 0(p), 1, 5; lha out, 0(p) } return out; }
 #endif
-NTrack* fn_8000DD0C(f32 t, void* a, NNode* n, NXf* x) {
+NTrack* gAnimNodePoseSample(f32 t, void* a, NNode* n, NXf* x) {
     NAnm* o;
     int k;
     NTrack* tr;
     u32 f;
     int c;
-    o = fn_80007F10(a);
+    o = gActorOwnerClip(a);
     if (o == 0) return 0;
-    if (t < 0.0f) t = fn_800081B4(a);
-    fn_8017F44C(x, 0, sizeof(NXf));
+    if (t < 0.0f) t = gAnimGetTime(a);
+    wordFill(x, 0, sizeof(NXf));
     x->scale[0] = 1.0f;
     x->scale[1] = 1.0f;
     x->scale[2] = 1.0f;
@@ -279,20 +280,20 @@ NTrack* fn_8000DD0C(f32 t, void* a, NNode* n, NXf* x) {
     k = f2s(t);
     f = n->flags;
     if (f & 8) {
-        fn_8017F480(x->scale, n->x.scale, 12);
+        copyWords(x->scale, n->x.scale, 12);
         if (f & 0x100) {
-            fn_8017F480(x->sclPivot, n->x.sclPivot, 12);
-            if (f & 0x400) fn_8017F480(x->sclPivot2, n->x.sclPivot2, 12);
+            copyWords(x->sclPivot, n->x.sclPivot, 12);
+            if (f & 0x400) copyWords(x->sclPivot2, n->x.sclPivot2, 12);
         }
     }
-    if (f & 0x20) fn_8017F480(x->trans, n->x.trans, 12);
+    if (f & 0x20) copyWords(x->trans, n->x.trans, 12);
     if (f & 0x10) {
-        fn_8017F480(x->rot, n->x.rot, 12);
-        if (f & 0x40) fn_8017F480(x->rotOfs, n->x.rotOfs, 12);
-        if (f & 0x800) fn_8017F480(x->rotPost, n->x.rotPost, 12);
+        copyWords(x->rot, n->x.rot, 12);
+        if (f & 0x40) copyWords(x->rotOfs, n->x.rotOfs, 12);
+        if (f & 0x800) copyWords(x->rotPost, n->x.rotPost, 12);
         if (f & 0x80) {
-            fn_8017F480(x->rotPivot, n->x.rotPivot, 12);
-            if (f & 0x200) fn_8017F480(x->rotPivot2, n->x.rotPivot2, 12);
+            copyWords(x->rotPivot, n->x.rotPivot, 12);
+            if (f & 0x200) copyWords(x->rotPivot2, n->x.rotPivot2, 12);
         }
     }
     c = o->ntr;
@@ -301,22 +302,22 @@ NTrack* fn_8000DD0C(f32 t, void* a, NNode* n, NXf* x) {
         if (tr->node == n->id) {
             u32 g = tr->flags | n->flags;
             if (g & 8) {
-                fn_8017F480(x->scale, n->x.scale, 12);
+                copyWords(x->scale, n->x.scale, 12);
                 if (g & 0x100) {
-                    fn_8017F480(x->sclPivot, n->x.sclPivot, 12);
-                    if (g & 0x400) fn_8017F480(x->sclPivot2, n->x.sclPivot2, 12);
+                    copyWords(x->sclPivot, n->x.sclPivot, 12);
+                    if (g & 0x400) copyWords(x->sclPivot2, n->x.sclPivot2, 12);
                 }
             }
-            if (g & 0x20) fn_8017F480(x->trans, n->x.trans, 12);
+            if (g & 0x20) copyWords(x->trans, n->x.trans, 12);
             if (g & 0x10) {
-                fn_8017F480(x->rot, n->x.rot, 12);
-                if (g & 0x40) fn_8017F480(x->rotOfs, n->x.rotOfs, 12);
-                if (g & 0x800) fn_8017F480(x->rotPost, n->x.rotPost, 12);
+                copyWords(x->rot, n->x.rot, 12);
+                if (g & 0x40) copyWords(x->rotOfs, n->x.rotOfs, 12);
+                if (g & 0x800) copyWords(x->rotPost, n->x.rotPost, 12);
                 if (g & 0x80) {
-                    fn_8017F480(x->rotPivot, n->x.rotPivot, 12);
-                    if (g & 0x200) fn_8017F480(x->rotPivot2, n->x.rotPivot2, 12);
+                    copyWords(x->rotPivot, n->x.rotPivot, 12);
+                    if (g & 0x200) copyWords(x->rotPivot2, n->x.rotPivot2, 12);
                 }
-                if (o != 0 && (o->flags & 2)) fn_8017F4A0(x->quat, n->x.quat, 16);
+                if (o != 0 && (o->flags & 2)) copyDoubleWords(x->quat, n->x.quat, 16);
             }
             sample(t, o, tr, k, (f32*)x);
             return tr;

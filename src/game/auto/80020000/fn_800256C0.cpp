@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -45,23 +46,23 @@ public:
 };
 #endif
 extern "C" {
-void fn_80083DC4(s8*,s32);
+void procScriptGotoState(s8*,s32);
 #if TARGET_PC
-FE10_PROTO p32ret fn_800D0864(u8*, ...);
+FE10_PROTO p32ret messageTextResolve(u8*, ...);
 #else
-s32 fn_800D0864(u8*,u8*);
+s32 messageTextResolve(u8*,u8*);
 #endif
-void fn_80283A58();
+void sysMessWinRequestClose();
 extern u8 lbl_80361260[0xa8];
 extern VObj *lbl_804CB5B8;
 extern s32 lbl_804CB700;
 
-void fn_800256C0(s8 *arg0) {
-    M2C_FIELD(arg0, s32 *, 0x34) = fn_800D0864(lbl_80361260 + 0x2C, lbl_80361260);
+void cardStatusCorruptWaitClose(s8 *arg0) {
+    M2C_FIELD(arg0, s32 *, 0x34) = messageTextResolve(lbl_80361260 + 0x2C, lbl_80361260);
     if (lbl_804CB5B8->vcall() & 0xC00) {
-        fn_80283A58();
+        sysMessWinRequestClose();
         lbl_804CB700 &= 0xFFDFFEFF;
-        fn_80083DC4(arg0, 6);
+        procScriptGotoState(arg0, 6);
     }
 }
 

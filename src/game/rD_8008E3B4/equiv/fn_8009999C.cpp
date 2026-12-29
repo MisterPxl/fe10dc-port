@@ -1,4 +1,5 @@
-/* EQUIVALENT (register-only, round 19): fn_8009999C at regs level (5 words, r4/r5 swap); wip fragment made self-contained. */
+#include "game/names.h"
+/* EQUIVALENT (register-only, round 19): scriptAllPush at regs level (5 words, r4/r5 swap); wip fragment made self-contained. */
 #include "game/rD_8008E3B4/script.h"
 
 #define VSLOT(n) virtual void v##n();
@@ -63,31 +64,31 @@ public:
 
 extern "C" {
 
-void fn_80253EE4(char* name, f32 v);
-void fn_802549C4(char* name, Vec* pos, f32 v);
-void fn_80255060(char* name, f32 v);
-f32 fn_801142F0(void* map, f32 x, f32 y);
-int fn_80098AB8(char* name);
+void soundSfxStart(char* name, f32 v);
+void soundSfxStartAt(char* name, Vec* pos, f32 v);
+void soundSfxStopByName(char* name, f32 v);
+f32 mapSurfaceHeightAt(void* map, f32 x, f32 y);
+int scriptSFXPlay(char* name);
 
-int fn_80098B2C(char* name, int x, int y, int z);
+int scriptSFXPlay3D(char* name, int x, int y, int z);
 
-int fn_80098C54(char* name);
+int scriptSFXStop(char* name);
 
 
 
-int fn_802501A4(char* name);
-void fn_80250E38(int ch, f32 vol, f32 time);
-int fn_80098CB4(char* name);
+int soundSfxCountPlaying(char* name);
+void soundEnvVolumeRamp(int ch, f32 vol, f32 time);
+int scriptIsSFXPlay(char* name);
 
 
 #define SE_VOL(name, vol)               \
 int name(int t)                         \
 {                                       \
-    fn_80250E38(6, vol, t);             \
+    soundEnvVolumeRamp(6, vol, t);             \
     return 1;                           \
 }
 
-int fn_80098D98(int t);
+int scriptENVSilentOn(int t);
 
 
 
@@ -95,46 +96,46 @@ int fn_80098D98(int t);
 
 
 
-s8 fn_80252C38(char* name, f32 v);
-s8 fn_80253848(char* name, Vec* pos, f32 v);
-int fn_80098ED4(char* name, int v);
+s8 soundEnvStart(char* name, f32 v);
+s8 soundEnvStartAt(char* name, Vec* pos, f32 v);
+int scriptENVPlay(char* name, int v);
 
-int fn_80098F60(char* name, int x, int y, int z, int v);
-
-
-
-SndObj* fn_8024F484(s8 ch);
-int fn_800990A4(int ch, int vol, int time);
-
-int fn_8009916C(int ch, int t);
+int scriptENVPlay3D(char* name, int x, int y, int z, int v);
 
 
 
-s8 fn_80255368(char* name, f32 v);
-void fn_802568F0(char* name, f32 v);
-void fn_80256A78(f32 v);
-int fn_802502E0(char* name);
-int fn_800991FC(char* name);
+SndObj* soundEnvSlotGet(s8 ch);
+int scriptENVSetVol(int ch, int vol, int time);
 
-int fn_8009925C(char* name);
-
-int fn_800992BC(int t);
-
-int fn_800992FC(char* name);
+int scriptENVStop(int ch, int t);
 
 
 
-void* fn_8013B9A8(void);
+s8 soundVoiceStart(char* name, f32 v);
+void soundVoiceStopByName(char* name, f32 v);
+void soundVoiceStopAll(f32 v);
+int soundVoiceCountPlaying(char* name);
+int scriptVOICEPlay(char* name);
+
+int scriptVOICEStop(char* name);
+
+int scriptVOICEAllStop(int t);
+
+int scriptIsVOICEPlay(char* name);
+
+
+
+void* sceneryRootGet(void);
 #if TARGET_PC
-FE10_PROTO void fn_8013AB10(void* p, p32arg);
-FE10_PROTO void fn_8013ABAC(void* p, p32arg);
+FE10_PROTO void scenerySoundsPause(void* p, p32arg);
+FE10_PROTO void scenerySoundsResume(void* p, p32arg);
 #else
-void fn_8013AB10(void* p, int v);
-void fn_8013ABAC(void* p, int v);
+void scenerySoundsPause(void* p, int v);
+void scenerySoundsResume(void* p, int v);
 #endif
-int fn_80099350(int v);
+int scriptMapEnvPause(int v);
 
-int fn_80099398(int v);
+int scriptMapEnvResume(int v);
 
 
 typedef struct GameState {
@@ -145,47 +146,47 @@ typedef struct GameState {
 } GameState;
 
 extern u8 lbl_803CAB38[];
-GameState* fn_80060728(void* t);
-u8 fn_800993E0(void);
+GameState* gameDataSettingsPtr(void* t);
+u8 scriptGetRank(void);
 
-BOOL fn_8009940C(void);
+BOOL scriptEasy(void);
 
-BOOL fn_80099444(void);
+BOOL scriptNormal(void);
 
-BOOL fn_80099478(void);
+BOOL scriptHard(void);
 
-BOOL fn_800994B0(void);
+BOOL scriptManiac(void);
 
-int fn_800994E8(int ms);
-
-
-void fn_800D1D14(void* p, int a, int b);
-void fn_80099524(u8* p);
+int scriptMStoF(int ms);
 
 
+void moviePlayWithCaptions(void* p, int a, int b);
+void procMoviePlayWithCaptions(u8* p);
 
-int fn_800D2150(void);
+
+
+int movieProcIsActive(void);
 extern u8 lbl_803818A8[0x14];
 char* strcpy(char* dst, const char* src);
-void fn_80099534(void* proc);
+void movieWaitUpdate(void* proc);
 
-int fn_8009957C(char* name);
-
-
-void* fn_800D25D4(void* buf, const char* path);
-void fn_800D1EDC(void* p, u8 mode, int a, int b);
-void fn_800D2578(void* p);
-void fn_80099620(u8* proc);
+int scriptMoviePlay(char* name);
 
 
+void* movieFileNameForAspect(void* buf, const char* path);
+void moviePlayWithCaptionsVolume(void* p, u8 mode, int a, int b);
+void chapterNamePlayStart(void* p);
+void chapterMovieStartStep(u8* proc);
 
-int fn_800D20EC(void);
+
+
+int movieIsPlaying(void);
 extern u8 lbl_803818E0[0x14];
-void fn_8009968C(void* proc);
+void nodeWaitMovieDone(void* proc);
 
-void fn_800996D4(void);
+void procEndNop(void);
 
-int fn_800996D8(void* p);
+int scriptChapterMoviePlay(void* p);
 
 
 
@@ -214,17 +215,17 @@ extern u8 lbl_80380928[];  /* MemWriter vtable */
 extern u8 lbl_80380940[];  /* MemStream vtable */
 extern u8* lbl_804CB618;   /* save buffer */
 
-void* fn_80079958(u32 size, int align);
-void fn_80079978(void* p);
-void fn_80078E24(void* p);
-void fn_8012D38C(MemStream* s);
-void fn_8012CBF0(void);
-void fn_8012D78C(void);
-void fn_8008A48C(MemStream* s, void* buf);
-void fn_8012D3EC(MemStream* s);
-void fn_80113370(void);
-void fn_8012D620(void);
-void fn_8012D908(void);
+void* heapAllocAlignedTail(u32 size, int align);
+void heapFreeAligned(void* p);
+void gameHeapFree(void* p);
+void unitsSaveAll(MemStream* s);
+void armiesInit(void);
+void unitsStopModelsAllArmies(void);
+void streamInitRead(MemStream* s, void* buf);
+void unitsLoadAll(MemStream* s);
+void scriptMapStep(void);
+void unitsStartModelsActiveArmies(void);
+void unitsRefreshMapPositionsActiveArmies(void);
 
 static inline void MemWriterInit(MemStream* s, u8* buf, u32 size)
 {
@@ -239,55 +240,55 @@ static inline void MemStreamDtor(MemStream* s)
 {
     s->vtbl = lbl_80380940;
     if (s->owned) {
-        fn_80078E24(s->base);
+        gameHeapFree(s->base);
         s->base = NULL;
         s->owned = 0;
     }
 }
-int fn_80099774(void);
+int scriptUnitsPush(void);
 
-int fn_80099808(void);
+int scriptUnitsPushUninitialize(void);
 
-int fn_80099898(void);
+int scriptUnitsPop(void);
 
-int fn_8009991C(void);
+int scriptUnitsPopWithoutMap(void);
 
 
 
 extern u8 lbl_803C8E80[0x1648];
 extern u8 lbl_803CB770[];
-void fn_8024C2B4(MemStream* s);
-void fn_8024C434(MemStream* s);
-void fn_8002697C(void* battle);
-void fn_80114D00(void* map);
-void fn_80063C30(void* p);
-void fn_800660C4(void* p);
-int fn_80060754(void* p);
-void* fn_801059B0(void);
-void fn_80105704(void* p);
-void fn_801097FC(void* p);
-int fn_80099A90(void);
+void gameSnapshotWrite(MemStream* s);
+void gameSnapshotRead(MemStream* s);
+void battleFieldsResetAll(void* battle);
+void mapUnitsAndFogRefresh(void* map);
+void gameDataFlagArraysClear(void* p);
+void mapObjTableClear(void* p);
+int gameDataHasConvoy(void* p);
+void* convoyListForCurrentArmy(void);
+void itemListClear(void* p);
+void optionsApplyAll(void* p);
+int scriptAllPop(void);
 
-int fn_80099B24(void);
+int scriptUnitDispReload(void);
 
-int fn_80099B50(void);
+int scriptUnitsInitialize(void);
 
 
 extern u8 lbl_803E50B0[];
-u8 fn_80099B90(void);
+u8 scriptCheck(void);
 
 
 
-int fn_801554B4(void* unit);
-void fn_8010C8EC(void* p, s8 v);
-void fn_8010CA94(void* p);
-void fn_800F68DC(void* unit, int v);
-void fn_800F6AEC(void* unit, int v);
-void fn_800F7410(void* unit, int v);
-void fn_800581F4(void* parent);
-int fn_80099BA0(int id);
+int aiHasAttackableTarget(void* unit);
+void disposJoinSpawn(void* p, s8 v);
+void disposModelsPreload(void* p);
+void unitModelFilesPreload(void* unit, int v);
+void unitModelStart(void* unit, int v);
+void unitModelStop(void* unit, int v);
+void sallyProcStart(void* parent);
+int scriptCheckAttackable(int id);
 
-int fn_80099BE4(void* p, int v);
+int scriptJoin(void* p, int v);
 
 
 #define ARMY_EACH(name, func)                         \
@@ -303,32 +304,32 @@ int name(int army)                                    \
     return 1;                                         \
 }
 
-int fn_80099D4C(void);
+int scriptSelectSally(void);
 
 
 
-void fn_8005840C(int v, void* parent);
-void fn_800244C4(char* s, void* parent);
-char* fn_8010DE10(void* x, u8 mode);
-int fn_80099D80(int v);
+void sallyProcCreateIfAllowed(int v, void* parent);
+void reinforceSelectCreate(char* s, void* parent);
+char* disposRankNameForKind(void* x, u8 mode);
+int scriptSelectSallyEx(int v);
 
-int fn_80099DC8(char* s);
+int scriptSelectAuxiliary(char* s);
 
-int fn_80099E48(void* x);
+int scriptSelectAuxiliaryRank(void* x);
 
 
 
-void fn_8019F85C(void* parent);
-void fn_8026A1CC(void* parent);
-u8* fn_8024BC94(void);
-int fn_802450BC(void* sys);
-void fn_8024BA84(s8 v, void* parent);
-f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d);
-int fn_80099EEC(void);
+void fileMenuSpawnSave(void* parent);
+void procDivForceSpawn(void* parent);
+u8* saveSystemBlockAddress(void);
+int saveSystemHeaderIsValid(void* sys);
+void saveStartWriteSuspend(s8 v, void* parent);
+f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d);
+int scriptSaveMenu(void);
 
-int fn_80099F20(void);
+int scriptDivideForce(void);
 
-int fn_80099FB4(int mode, int from, int to, int t, int d);
+int scriptIntplGetValue(int mode, int from, int to, int t, int d);
 
 
 
@@ -352,50 +353,50 @@ typedef struct SysFlags {
 } SysFlags;
 #endif
 
-SysFlags* fn_8024BCA0(void);
-void fn_800444F4(int v);
-void fn_80084F0C(char* s);
-void fn_800846BC(void* p);
+SysFlags* saveGameBlockAddress(void);
+void mapMainGoto(int v);
+void nodeTableDestroyByName(char* s);
+void nodeTableDestroyByScript(void* p);
 extern u8 lbl_803873C8[];
-int fn_8009A030(int mode);
+int scriptCompleteSubChapter(int mode);
 
-u8 fn_8009A110(void);
-
-
-void fn_80061A8C(void* p, s8 a, s8 b);
-void fn_80061AB8(void* p, char* v);
-int fn_8009A120(int a, int b);
-
-int fn_8009A15C(char* v);
+u8 scriptSallyGetSurplus(void);
 
 
+void deploySquaresSetByPos(void* p, s8 a, s8 b);
+void deploySquaresSetFromTable(void* p, char* v);
+int scriptSallySetByPos(int a, int b);
 
-void fn_80061D98(void* p, s8 a, s8 b);
-void fn_80061DD0(void* p, char* v);
+int scriptSallySetByGroup(char* v);
+
+
+
+void deploySquaresAddByPos(void* p, s8 a, s8 b);
+void deploySquaresAddFromTable(void* p, char* v);
 void OSReport(const char* fmt, ...);
-int fn_8009A18C(void* x);
+int scriptSallySetByGroupRank(void* x);
 
-int fn_8009A1E8(int a, int b);
+int scriptSallyAddByPos(int a, int b);
 
-int fn_8009A224(char* v);
+int scriptSallyAddByGroup(char* v);
 
-int fn_8009A254(void* x);
+int scriptSallyAddByGroupRank(void* x);
 
-int fn_8009A2B0(char* s);
+int scriptReport(char* s);
 
 
 
 extern PadObj* lbl_804CB5B8;
 extern u8 lbl_8038192C[0x14];
-void fn_8009A310(void* proc);
+void nodeWaitButtonPress(void* proc);
 
-int fn_8009A35C(void);
+int scriptWaitPressAnyKey(void);
 
-int fn_8009A39C(int ms);
+int scriptMSEC2FRAME(int ms);
 
-int fn_8009A414(void);
+int scriptBeginFinale(void);
 
-int fn_8009A45C(void);
+int scriptEndFinale(void);
 
 
 
@@ -413,22 +414,22 @@ int name(void)             \
 
 
 
-int fn_80245DFC(void* sys);
-u32 fn_8009A4DC(void);
+int saveHeaderIsValid(void* sys);
+u32 scriptIsInheritFE8Data(void);
 
-int fn_8009A524(void);
-
-
+int scriptSetAvailableGrandOpening(void);
 
 
-void fn_801D0E18(void* p);
+
+
+void scriptVmRunAndPop(void* p);
 #if TARGET_PC
-FE10_PROTO void * fn_800C357C(void);
+FE10_PROTO void * scriptVmStatus(void);
 #else
-int fn_800C357C(void);
+int scriptVmStatus(void);
 #endif
-void fn_80081A90(void* proc);
-void fn_8009A55C(u8* proc);
+void nodeDestroy(void* proc);
+void vmcThreadUpdate(u8* proc);
 
 
 
@@ -441,21 +442,21 @@ typedef struct ScriptProc {
     void* stack;   /* 0x54 */
 } ScriptProc;
 
-void fn_80079474(void* p);
-void* fn_800791B0(u32 size);
+void heapFreeMainTwin(void* p);
+void* heapAllocMain(u32 size);
 #if TARGET_PC
-FE10_PROTO void fn_801D0BAC(void* ctx, ptr32<const void>, p32arg);
+FE10_PROTO void scriptVmContextInit(void* ctx, ptr32<const void>, p32arg);
 #else
-void fn_801D0BAC(void* ctx, void* stack, int n);
+void scriptVmContextInit(void* ctx, void* stack, int n);
 #endif
-void fn_801D0C48(void* ctx, void* v);
-void fn_801D0C88(void* ctx, void* v);
+void scriptVmPushWord(void* ctx, void* v);
+void scriptVmLoadByName(void* ctx, void* v);
 extern u8 lbl_80381940[0x14];
-void fn_8009A5AC(ScriptProc* proc);
+void vmcThreadDestroy(ScriptProc* proc);
 
-ScriptProc* fn_8009A5F0(void* entry);
+ScriptProc* scriptCreateVMCThread(void* entry);
 
-ScriptProc* fn_8009A67C(void* entry, void* arg);
+ScriptProc* scriptCreateVMCThread1(void* entry, void* arg);
 
 
 }
@@ -463,28 +464,28 @@ ScriptProc* fn_8009A67C(void* entry, void* arg);
 /* ---- from rD_8008E3B4/wip/fn_8009999C.cpp ---- */
 extern "C" {
 /*
- * fn_8009999C: 5 of 61 words differ, all a swap of r4/r5 (want vtable r4, zero r5). All 120
+ * scriptAllPush: 5 of 61 words differ, all a swap of r4/r5 (want vtable r4, zero r5). All 120
  * store orders in MemWriterInit were tried, and no order fixes this function while keeping the
  * others. Real C++ classes were much further off. Needs MemStream helpers from
  * ../fn_80098AB8.cpp.
  */
-int fn_8009999C(void)
+int scriptAllPush(void)
 {
     MemStream s;
-    u8* buf = (u8*)fn_80079958(0x18000, 0x40);
+    u8* buf = (u8*)heapAllocAlignedTail(0x18000, 0x40);
     lbl_804CB618 = buf;
     MemWriterInit(&s, buf, 0x18000);
-    fn_8024C2B4(&s);
-    fn_8012D78C();
-    fn_8002697C(lbl_803C8E80);
-    fn_8012CBF0();
-    fn_80114D00(lbl_803EC898);
-    fn_80063C30(lbl_803CAB38 + 0x144);
-    fn_800660C4(lbl_803CB770);
-    if (fn_80060754(lbl_803CAB38) != 0) {
-        fn_80105704(fn_801059B0());
+    gameSnapshotWrite(&s);
+    unitsStopModelsAllArmies();
+    battleFieldsResetAll(lbl_803C8E80);
+    armiesInit();
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    gameDataFlagArraysClear(lbl_803CAB38 + 0x144);
+    mapObjTableClear(lbl_803CB770);
+    if (gameDataHasConvoy(lbl_803CAB38) != 0) {
+        itemListClear(convoyListForCurrentArmy());
     }
-    fn_80114D00(lbl_803EC898);
+    mapUnitsAndFogRefresh(lbl_803EC898);
     MemStreamDtor(&s);
     return 1;
 }

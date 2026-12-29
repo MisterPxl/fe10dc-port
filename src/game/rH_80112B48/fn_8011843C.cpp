@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Two edge vectors of the map triangle under a point, 8011843C. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -28,7 +29,7 @@ static inline f32 A2(Map* m, s8 x, s8 y) {
     return m->scale * (f32)((m->hgt2[i] + m->hgt2[i + 1] + m->hgt2[i + 2] + m->hgt2[i + 3]) >> 2);
 }
 #define TOP(m) (*(f32*)(m)->pad1D428)
-void fn_8011843C(Map* m, Vec* p, Vec* n, int layer, int clamp, f32 fx, f32 fy) {
+void mapTriangleAtPoint(Map* m, Vec* p, Vec* n, int layer, int clamp, f32 fx, f32 fy) {
     /*P*/
     int ix;
     f32 dy;

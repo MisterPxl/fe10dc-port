@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Battle camera: start a camera effect if it differs from the running one.
@@ -49,20 +50,20 @@ struct Body {
     void* m9c;
 };
 #endif
-Cam* fn_800A6C38(void*);
-Cam* fn_800A5DE8(Body*);
+Cam* fxEntryWeightedPick(void*);
+Cam* bcamFocusMoveEntry(Body*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800B175C(void*, int);
+FE10_PROTO ptr32<void> fxEntityVariantFind(void*, int);
 #else
-void* fn_800B175C(void*, int);
+void* fxEntityVariantFind(void*, int);
 #endif
-int fn_800A4420(Body*, Cam*, int);
+int bcamSetMove(Body*, Cam*, int);
 #if TARGET_PC
-FE10_PROTO void* fn_800A83E4(p32arg);
+FE10_PROTO void* battleCamEffectByName(p32arg);
 #else
-void* fn_800A83E4(int);
+void* battleCamEffectByName(int);
 #endif
-void* fn_800A6D08(void*, int);
+void* battleCamGroupForEffect(void*, int);
 static inline void* Target(Body* b) {
     Tgt* t = b->m98;
     if (t == NULL) return NULL;
@@ -90,36 +91,36 @@ static inline BOOL Differs(Body* b, Cam* c) {
 }
 static inline int Start(Body* b, Cam* c, BOOL adj) {
     if (!Differs(b, c)) return 0;
-    int r = fn_800A4420(b, c, -1);
+    int r = bcamSetMove(b, c, -1);
     if (adj && b->m78 != NULL && b->m78->m44 != NULL) {
         b->m78->m58 = b->m78->m44->m18;
     }
     return r;
 }
-int fn_800A5F08(Body* b, void* e, int k) {
+int fxSeqReplaceEntry(Body* b, void* e, int k) {
     BOOL adj = 0;
     if (e == NULL) return 0;
     if (k < 0) return 0;
-    void* q = fn_800B175C(e, k);
+    void* q = fxEntityVariantFind(e, k);
     if (q == NULL) return 0;
-    Cam* c = fn_800A6C38(q);
+    Cam* c = fxEntryWeightedPick(q);
     if (c == NULL) return 0;
     if (b->m75 == 1 && !(c->m8 & 0x40)) {
-        c = fn_800A5DE8(b);
+        c = bcamFocusMoveEntry(b);
         adj = 1;
     }
     return Start(b, c, adj);
 }
-int fn_800A614C(Body* b, int k) {
+int fxSeqReplaceEntryByKey(Body* b, int k) {
     BOOL adj = 0;
-    void* q = fn_800A83E4(k);
+    void* q = battleCamEffectByName(k);
     if (q == NULL) return 0;
-    q = fn_800A6D08(q, b->m76);
+    q = battleCamGroupForEffect(q, b->m76);
     if (q == NULL) return 0;
-    Cam* c = fn_800A6C38(q);
+    Cam* c = fxEntryWeightedPick(q);
     if (c == NULL) return 0;
     if (b->m75 == 1 && !(c->m8 & 0x40)) {
-        c = fn_800A5DE8(b);
+        c = bcamFocusMoveEntry(b);
         adj = 1;
     }
     return Start(b, c, adj);

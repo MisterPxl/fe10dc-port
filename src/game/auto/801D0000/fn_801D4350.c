@@ -1,19 +1,20 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void * fn_80083B84(void *);
-FE10_PROTO void fn_80083DC4(void *, int);
+FE10_PROTO void * procFindByScript(void *);
+FE10_PROTO void procScriptGotoState(void *, int);
 #else
-s8 * fn_80083B84();
-M2C_UNK fn_80083DC4();
+s8 * procFindByScript();
+M2C_UNK procScriptGotoState();
 #endif
 extern u8 lbl_8038B160[0x508];
 
-s32 fn_801D4350(s32 arg0, s32 arg1) {
+s32 baseMenuSelectAssignExp(s32 arg0, s32 arg1) {
     s8 *t;
-    t = fn_80083B84(lbl_8038B160);
+    t = procFindByScript(lbl_8038B160);
     M2C_FIELD(t, s32 *, 0x50) = arg1;
-    fn_80083DC4(t, 0xC);
+    procScriptGotoState(t, 0xC);
     return 4;
 }
 

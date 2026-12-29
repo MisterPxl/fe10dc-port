@@ -1,5 +1,6 @@
-/* fn_80177A5C: functionally equal (renamed, 10 of 348 words differ in registers only). Written in round 18. Caveat: the nine preset colours are non-const file statics kCol1..kCol9 (values checked against the DOL); the original reads lbl_804CE470+4..+0x27 in .sdata2, which is one const table shared with fn_8017794C (entry 0). A port should use one const C4 table of ten entries. */
-/* Trail events: scans the animation events between the current frame and the frame fn_80008E88 returns,
+#include "game/names.h"
+/* trailTintEventsApply: functionally equal (renamed, 10 of 348 words differ in registers only). Written in round 18. Caveat: the nine preset colours are non-const file statics kCol1..kCol9 (values checked against the DOL); the original reads lbl_804CE470+4..+0x27 in .sdata2, which is one const table shared with trailRecordInit (entry 0). A port should use one const C4 table of ten entries. */
+/* Trail events: scans the animation events between the current frame and the frame gAnimChainNextEventTime returns,
    and applies the trail commands 0xC8..0xD3 (alpha 0 / 0x80 / 0xFF, then nine preset colours from lbl_804CE470). */
 #include "game/rR_80175E5C/types.h"
 struct C4 { u8 r, g, b, a; };
@@ -61,11 +62,11 @@ struct EvList {
     EvEnt e[1];
 };
 extern "C" {
-int fn_80008E88(TrHost*, int, int);
-void* fn_80007F10(TrHost*);
-EvList* fn_80009CD0(void*, int);
+int gAnimChainNextEventTime(TrHost*, int, int);
+void* gActorOwnerClip(TrHost*);
+EvList* gAnimEventEntryAtTime(void*, int);
 }
-/* Preset trail colours: lbl_804CE470+4 .. +0x24 in .sdata2 (entry 0, the default, is read by fn_8017794C). */
+/* Preset trail colours: lbl_804CE470+4 .. +0x24 in .sdata2 (entry 0, the default, is read by trailRecordInit). */
 static C4 kCol1 = {0xFF, 0xFF, 0xFF, 0xFF};
 static C4 kCol2 = {0x00, 0x00, 0x00, 0xFF};
 static C4 kCol3 = {0x80, 0x80, 0x80, 0xFF};
@@ -86,12 +87,12 @@ static inline void SetCol(Trail* t, C4 c) {
         t->flags |= 1;
     }
 }
-extern "C" void fn_80177A5C(Trail* t, TrHost* h) {
+extern "C" void trailTintEventsApply(Trail* t, TrHost* h) {
     int f = (int)h->frame;
-    int end = fn_80008E88(h, f, 0x51);
-    void* anim = fn_80007F10(h);
+    int end = gAnimChainNextEventTime(h, f, 0x51);
+    void* anim = gActorOwnerClip(h);
     for (; f < end; f++) {
-        EvList* l = fn_80009CD0(anim, f);
+        EvList* l = gAnimEventEntryAtTime(anim, f);
         if (l) {
             int i;
             for (i = 0; i < l->n; i++) {

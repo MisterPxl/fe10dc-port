@@ -548,8 +548,8 @@ with `tools/formats/fe10data.py` (counts below; evidence in
   Rev 0 has one such pair, kizna record 46 (the Japanese test units `ヘル` and `デス`
   of map M1-5B); the game's own scan stops before it, this table keeps it with `person_a = person_b = 0`.
 - Meanings are the file's: `unk_*`, `flags` of terrain, `raw_*` and the biorhythm names
-  (`amp scale freq base`, from the biorhythm formula of `fn_80106F98`) are not established beyond that.
-- `bio` and `bio_param` are found by the game's block directory (`fn_80077064`), a read-only
+  (`amp scale freq base`, from the biorhythm formula of `biorhythmThresholdsScaled`) are not established beyond that.
+- `bio` and `bio_param` are found by the game's block directory (`residentDataFindByName`), a read-only
   lookup. Nothing here is written: a change to these tables is a patch of `FE10Data.cms` with
   `fe10.vfs` before the game loads it.
 
@@ -678,7 +678,7 @@ Numbers are those of the game's unit array; an empty slot has no unit.
 - `units.stats(unit)` returns a new table `{ hp_max, str, mag, skl, spd, lck, def, res, mov, con }`,
   or `nil` for an empty slot or a unit whose person or job is not a record of the tables. The
   values come from the game's own getters (the status-screen and battle functions, rH
-  `fn_801237EC` to `fn_8012408C`): person and job bases, gains, job caps, laguz doubling,
+  `unitEffectiveMaxHp` to `unitEffectiveMovement`): person and job bases, gains, job caps, laguz doubling,
   equipped and carried item bonuses, auras, biorhythm and the difficulty bonus. It is a pure read.
   Current HP stays `units.get(u).hp`. A unit number that is not a whole number at least 1 is an
   argument error. Evidence: 11 units in the prologue and tutorial maps, 110 of 110 values equal
@@ -698,7 +698,7 @@ Numbers are those of the game's unit array; an empty slot has no unit.
     free slot, and is equipped when it is a weapon the unit can use and nothing is equipped.
     It returns that slot, or `nil` when all 7 slots are full. An unknown IID, a unit whose
     person or job is not a record, or bad uses raise.
-  - `take_item(unit, slot)` removes the item and moves the later ones up (`fn_8012A80C`). An
+  - `take_item(unit, slot)` removes the item and moves the later ones up (`unitRemoveItemSlot`). An
     empty slot raises. When the removed item was the equipped weapon, nothing is equipped
     until the game or `equip` picks one.
   - `equip(unit, slot)` first asks the game whether the unit can use the item (rank, class and
@@ -717,7 +717,7 @@ Numbers are those of the game's unit array; an empty slot has no unit.
     class and person ones included. An unknown SID raises.
   - `supports(unit)`: one entry per partner of the person's RelianceData, in its order (every
     playable character of the prologue has the same 71 partners). `level` is the game's
-    `fn_8012E8BC`: 0 up to 50 points, 1 (C) up to 100, 2 (B) up to 150, 3 (A) above.
+    `unitSupportRankAt`: 0 up to 50 points, 1 (C) up to 100, 2 (B) up to 150, 3 (A) above.
     `set_support_points` writes one point byte and **calls no game function**: the support
     conversations the game has recorded (other unit fields) are not changed, so the status
     screen still lists no partner after Edward's points with Micaiah went to 120 (level B).
@@ -843,16 +843,16 @@ bytes), all after the map was up.
 trigger kind (docs/formats/maps_events.md 4.2), `index` the function index in its script,
 `script` the owning `.cmb` file name (`""` if unreadable), `ended` false at the start and true at
 the end, and `result` (only when `ended`) the return value. It fires when a `.cmb` function with a
-trigger kind other than 0 starts at the top level of a VM (`fn_801D0D58`) and when a top-level
-function returns (`fn_801D0EC0`). Events that wait (dialogue) end later. Plain functions (kind
+trigger kind other than 0 starts at the top level of a VM (`scriptVmPushFrame`) and when a top-level
+function returns (`scriptVmRun`). Events that wait (dialogue) end later. Plain functions (kind
 0) are not reported. Events run by other entry points (kind 0x0E and others, run directly by
-`fn_800A08F0` and `fn_800A0D20`) may not be reported; none were seen in the tutorial maps.
+`conversationNodeRun` and `kind5NodeCriteriaRun`) may not be reported; none were seen in the tutorial maps.
 A callback cannot change an event (skipping is `on_trigger`). The budget, error rule and limit of 64
 are those of `on_talk`. Evidence: in the prologue map, `C0101.cmb` gave turn events (kind 3) at
 turn start and enemy phase, after_action (7) after Wait, unit_action (15) and battle_talk (9) that
 ended 630 frames later after its dialogue; 8 begins and 8 ends, all paired.
 
-**`on_trigger`, skipping an event.** The game's event runner (`fn_8009E900`) walks every
+**`on_trigger`, skipping an event.** The game's event runner (`eventCallerStep`) walks every
 loaded function of one trigger kind and runs those whose condition holds; the callback is
 called for each of them, just before it would run, with `{ kind, index, script, mandatory,
 params }`. Returning `true` skips the function: the game treats it as a trigger that did not
@@ -904,10 +904,10 @@ Battle Save and a reload of the script read the disc value again, so set it agai
 `on_chapter_start`. Rewind snapshots were not tested with a changed parameter.
 
 **`on_chapter_start` / `on_chapter_end`.** `on_chapter_start` runs when the game's chapter
-loader (`fn_80092A00`) has loaded the chapter's event script and before it loads the messages or
+loader (`chapterScriptAndMessageLoad`) has loaded the chapter's event script and before it loads the messages or
 runs any event; the table is `{ chapter, script }` (`script` like `"C0101"`, so `events.get` and
 `set_param` work on it at once). `on_chapter_end` runs when the chapter's script and messages are
-about to be unloaded (`fn_80092BF8`), with `{ chapter, script, cleared }`: the values of the last
+about to be unloaded (`displayCloseReleaseResources`), with `{ chapter, script, cleared }`: the values of the last
 start, and `cleared` when the `gf_complete` flag was set. At that point `game.state().chapter`
 is already the next chapter. The tutorial maps of the prologue load their scripts another way and
 are not chapter transitions. Not seen yet: a return to the title screen or a game over, which may
@@ -1090,7 +1090,7 @@ on the tile) or "I/O error" (the object list is full, the game's command failed)
 
 - **`set_terrain`** adds or changes an entry of type 0x11 in the game's map object list and
   rebuilds the tactical grid, exactly as the event command `SetTerrData` does (rK
-  `fn_800DE8EC`, with the ID instead of a terrain name): the rebuild (`fn_801379F8`) lays the
+  `scriptSetTerrData`, with the ID instead of a terrain name): the rebuild (`sceneryRefreshTerrainAfterChange`) lays the
   map's panels, the closed roofs and then every type 0x11 entry on the terrain layer, and
   recomputes the layers derived from it (stop and wall flags). Scope: the tactical layer only;
   the 3D map and its textures do not change. Whether the terrain window then shows the new
@@ -1100,9 +1100,9 @@ on the tile) or "I/O error" (the object list is full, the game's command failed)
   to a Battle Save and the chapter's save, and the rewind restores the list. It is refused when
   the list already holds 112 entries (the game's list has 128 and no bound check). IDs above
   198 are refused: the map's cost table has 199 entries.
-- **`range`** calls the game's own range display for the unit (`fn_80067168`: move costs by
-  the flood fill `fn_80115764` with the unit's terrain costs and team blocks, then the attack
-  tiles of each usable weapon `fn_800673A0`), reads layer 6 (move) and layer 9 (attack), and
+- **`range`** calls the game's own range display for the unit (`unitMoveRangeComputeWithExtras`: move costs by
+  the flood fill `mapMoveRangeFloodFill` with the unit's terrain costs and team blocks, then the attack
+  tiles of each usable weapon `mapRangeMarkFromStoppableSquares`), reads layer 6 (move) and layer 9 (attack), and
   puts back every map byte those functions write (layers 6 to 9, the current-layer pointer,
   the cost table and the flood-fill queues), so a range shown on screen is not disturbed. Bit
   0 (1) of a byte is a tile the unit can move to, bit 1 (2) a tile it can attack. Read a tile
@@ -1111,22 +1111,22 @@ on the tile) or "I/O error" (the object list is full, the game's command failed)
 - **`danger(side)`** ORs the ranges of every unit of that army (0 to 3) standing on the map, so
   with fog of war it covers only the enemies the player can see.
 - **Fog.** `fog()` is the byte the game sets from the map header (flags `& 0xC0000`,
-  `fn_8013A35C`): 0 none, 1 and 2 fog of war, 3 no fog but the outside of the play area
-  darkened (the prologue). `visible` reads layer 2 (`Map + 0x200D`), which `fn_80114D00` fills
+  `sceneryPickSightAndWeather`): 0 none, 1 and 2 fog of war, 3 no fog but the outside of the play area
+  darkened (the prologue). `visible` reads layer 2 (`Map + 0x200D`), which `mapUnitsAndFogRefresh` fills
   with 1 within each player-side unit's sight in modes 1 and 2 and with 0xFF everywhere
   otherwise; an enemy on a hidden tile gets unit flag 0x40 (`flags_lo`). `set_fog` calls
-  `SetSight` (`fn_800DC0A8`): it sets the mode, rebuilds the unit and visibility layers and
+  `SetSight` (`scriptSetSight`): it sets the mode, rebuilds the unit and visibility layers and
   redraws the fog texture.
 - **Doors and chests.** A door is a model object that the game's door commands find on the tile
-  (`fn_80135800`, group flags 0x1000 without 0x10); it is open when the object list holds type
-  0x21 on that tile. `set_door` calls `InstantDoorOpen` / `InstantDoorClose` (`fn_800DD7C4` /
-  `fn_800DD940`), which move the leaf without animation and rebuild the terrain. A chest is an
+  (`sceneryFindEntryByFlags`, group flags 0x1000 without 0x10); it is open when the object list holds type
+  0x21 on that tile. `set_door` calls `InstantDoorOpen` / `InstantDoorClose` (`scriptInstantDoorOpen` /
+  `scriptInstantDoorClose`), which move the leaf without animation and rebuild the terrain. A chest is an
   object that `TBoxOpen` accepts (flags 0x200 without 0x410: animated props such as some
   houses match too, so `chest` is not a list of real chests); it is opened when type 0x23 is
-  on the tile. `set_chest(x, y, true)` calls `TBoxOpen` (`fn_800DDDAC`: lid animation and the
+  on the tile. `set_chest(x, y, true)` calls `TBoxOpen` (`scriptTBoxOpen`: lid animation and the
   mark, **no item is given**); `false` removes the mark and puts the lid back as the rewind
   does, since the game has no command for it. Use the tile the chapter's own events use.
-- **`dispos(group)`** looks the group label up in the game's name registry (`fn_80077064`, the
+- **`dispos(group)`** looks the group label up in the game's name registry (`residentDataFindByName`, the
   lookup `DisposRank` and the loader use) and reads its records at the offsets of
   `tools/formats/dispos.py`: `{ serial, flags, pid, jid, x, y, x_end, y_end, level, army,
   items }`. A chapter's `dispos_n/h/c.bin` stay loaded, with every label, while its map runs
@@ -1185,7 +1185,7 @@ map.set_terrain(11, 11, 131)
 **Evidence (2026-12-17, macOS ARM64, Rev 0, prologue map `bmap0101` reached by scripted input,
 `tools/port/script_checks/c/check.sh`, 14 checks in mode 0 and 26 in mode 1, none failed).**
 - Terrain: the 960 tiles equalled `tools/formats/mapdata.py` (the roof layer, terrain names
-  resolved as `fn_8011D1E4` does); the main layer alone differs on 28 house tiles that closed
+  resolved as `databaseTerrainIdFind` does); the main layer alone differs on 28 house tiles that closed
   roofs overlay. Mode 1: `set_terrain(11, 11, 131)` turned the tile from 21 to 131 with a type
   0x11 entry, every other tile unchanged; Edward's range went from 10 to 9 move tiles, the
   game's blue range on screen had a hole on that tile, and the cursor put there with OK did not
@@ -1222,19 +1222,19 @@ level 5, +6 HP, two skills and an item were made that way, at full HP.
 | `rng.state(): { a: number, b: number, c: number }` | The three 16-bit words of the game's random number generator. Reading does not change them. |
 | `rng.seed(seed: number \| string)` | Sets this mod's stream. A whole number from 0 to 2^53 - 1 is the state itself; a string is hashed (FNV-1a 64) into it. Anything else raises. |
 | `rng.random(m?: number, n?: number): number` | A draw on this mod's stream, like `math.random`: no argument gives [0, 1) with 53 random bits, `random(n)` a whole number 1..n, `random(m, n)` m..n (whole numbers, m <= n, n - m < 2^53; no bias). Never touches the game's words. |
-| `rng.advance(n?: number): number` | One draw on the **game's** stream, by the game's own `fn_80089C88(n)`: n whole, 1 to 32767, default 100; returns 0..n-1. See the warning below. |
+| `rng.advance(n?: number): number` | One draw on the **game's** stream, by the game's own `scriptGetRnd(n)`: n whole, 1 to 32767, default 100; returns 0..n-1. See the warning below. |
 | `rng.on_draw(callback: (draw: RngDraw) -> ())` | Observes the game's draws. Observe only. |
 
 `seed`, `random`, `advance` and `on_draw` exist since `fe10.rng` 1.1.
 
 **The game's stream** (evidence: rD `fn_80089AA8.cpp`). `lbl_804CB5D0` holds the three words
 `a b c`. One step computes `t = (b << 11) + (a >> 5)`, `c = (c << 1) | (b >> 15)`, `t ^= c`,
-then shifts `c = b, b = a, a = t` and returns `t`. Five functions draw: `fn_80089C1C()` 0..99,
-`fn_80089C88(n)` 0..n-1, `fn_80089CF4(lo, hi)` lo..hi-1, `fn_80089D68(rate)` one roll `< rate`,
-`fn_80089DE8(rate)` two rolls averaged `< rate`. The battle's hit roll is
-`fn_80089DE8(hit_rate)` and its crit roll `fn_80089D68(crit_rate)` (rB `fn_8002FA8C`); the enemy
-AI draws with `fn_80089C88(100)` (rM `fn_801599E0` and neighbours). The game seeds it at boot
-from the clock (`fn_80089AA8(OSGetTick())`, rA `fn_800227D4`).
+then shifts `c = b, b = a, a = t` and returns `t`. Five functions draw: `randomPercentRoll()` 0..99,
+`scriptGetRnd(n)` 0..n-1, `randomRangeBelow(lo, hi)` lo..hi-1, `randPercentCheck(rate)` one roll `< rate`,
+`randTwoRollCheck(rate)` two rolls averaged `< rate`. The battle's hit roll is
+`randTwoRollCheck(hit_rate)` and its crit roll `randPercentCheck(crit_rate)` (rB `battleFinalHitCritCompute`); the enemy
+AI draws with `scriptGetRnd(100)` (rM `aiCmdAllUnitAtk` and neighbours). The game seeds it at boot
+from the clock (`randomSeedFromTick(OSGetTick())`, rA `fn_800227D4`).
 
 **The mod stream.** Each mod has its own stream (SplitMix64, 64-bit state); the game's words
 never move when a mod draws on it.
@@ -1353,7 +1353,7 @@ or without handlers.
 **`on_damage`.** `info` is `{ attacker, defender, damage, crit, defender_hp }`: `attacker` and
 `defender` are unit numbers (or `nil`), `damage` the strike's damage, `crit` a boolean and
 `defender_hp` the defender's HP before this strike. It is called per strike that hit or crit,
-after the crit multiplier and the skill procs (rB `fn_80028A68`), before the 0-damage log, drain,
+after the crit multiplier and the skill procs (rB `skillsResolveAndAmendDamage`), before the 0-damage log, drain,
 Miracle-type caps and the HP subtraction. It is not called for misses, nullified strikes, the
 1-HP Miracle returns, or counter or Pavise-type damage. A number result replaces the damage
 (rounded, clamped 0 to 127); `nil` keeps it. Handlers chain like `on_levelup_gain`. The whole
@@ -1364,7 +1364,7 @@ at 22 of 25 HP.
 
 **`on_exp`.** `info` is `{ unit, opponent, exp, killed }`: unit numbers (or `nil`), the EXP the
 game computed and `killed` (the opponent's HP is 0). It is called after a battle with the result
-of CalcExp (rO `fn_8006C2D0`: formula, Paragon/Blossom multiplier, cap). A number result
+of CalcExp (rO `menuDescInitPlateTable`: formula, Paragon/Blossom multiplier, cap). A number result
 replaces it (rounded, clamped 0 to 100) and the game's cap applies again, so a unit at max level
 still gets 0. It is not called for staff or other EXP sources, nor when the opponent has the
 skill that gives 0 EXP. Handlers chain. Evidence: 4 battles, the unit's EXP gain (counting a
@@ -1416,31 +1416,31 @@ attack search, each exchange): **derive the result from the arguments, do not co
 - `on_strikes`: `info` is `{ attacker, defender, strikes, forecast }`. `strikes` is the game's
   count for one round before the skills that add strikes: 1, or 2 with a brave weapon. A number
   replaces it (rounded, clamped 1 to 4). Astra, Adept and the doubling skill then work from the
-  new count. `forecast = true` is the preview count (rB `fn_8002C774`), `false` a round the game
-  resolves (`fn_80027D9C`, once per round, the follow-up round included). For a resolved round,
+  new count. `forecast = true` is the preview count (rB `battleBlowCountForSide`), `false` a round the game
+  resolves (`blowCountDecide`, once per round, the follow-up round included). For a resolved round,
   an increase is lowered when the battle's 32 roll slots could run out (5 slots per base strike,
   for Astra), never below the game's own count; a decrease is always kept.
 - `on_follow_up`: `info` is `{ attacker, defender, attacker_speed, defender_speed, follow_up,
   forecast }`. `follow_up` is the game's speed rule (attack speed at least 4 above the other's,
   and not a battle type without follow-ups). A boolean replaces it. In a resolved battle
-  (`fn_8002B828`), the game's own stops still apply after it (the defender died, a skill that
+  (`battleExchangeRun`), the game's own stops still apply after it (the defender died, a skill that
   stops the opponent, a scripted battle).
 - The preview window shows `x2` for 2 strikes and `x4` for 4 (preview count = strikes x 2 with a
   follow-up). Other counts show no mark, but the battle uses them. The enemy AI's attack choice
-  uses its own copy of the speed rule (rM `fn_801586C8`) and does not see these hooks.
+  uses its own copy of the speed rule (rM `aiSimulateDuelOutcome`) and does not see these hooks.
 - `on_triangle`: `info` is `{ attacker, defender, attacker_type, defender_type, attacker_damage,
   attacker_hit, defender_damage, defender_hit }`, called after the game set both sides' bonuses
-  from `3SukumiData` (rB `fn_8002A8A4`, reaver weapons already reversed). The types are the
+  from `3SukumiData` (rB `weaponTriangleBonus`, reaver weapons already reversed). The types are the
   game's weapon type numbers (item byte +0x13: 0 sword, 2 axe in the checks). A table may
   replace any of the four numbers (rounded, clamped -127 to 127). Not called when a side has no
   weapon or a weapon outside the triangle, or in the game modes the function skips.
 - `on_affinity`: `info` is `{ unit, kind, attack, defense, hit, avoid, crit, crit_avoid }` with
-  `kind` `"support"` (the support partner's bonus, rB `fn_8002FAB0`) or `"chapter"` (the unit's
-  affinity against the chapter's, `DivineParam`, `fn_8002FB78`: hit and avoid only). A table
+  `kind` `"support"` (the support partner's bonus, rB `unitSupportBonusApply`) or `"chapter"` (the unit's
+  affinity against the chapter's, `DivineParam`, `battleStatsAffinityBonusFill`: hit and avoid only). A table
   may replace any of the six numbers (-127 to 127); they are added to the strike's stats.
 - `on_biorhythm`: `info` is `{ unit, value, hit, avoid, crit, skill }`: `value` the unit's
   biorhythm (a number), the four bonuses the game derived from it (`BioParam`, rH
-  `fn_801278B8`); `skill` is added to skill activation rates. A table may replace any of them
+  `unitBiorhythmBonus`); `skill` is added to skill activation rates. A table may replace any of them
   (-127 to 127). Every reader of the bonus sees the change: battle stats, skill rolls and the
   status screen. `unit` is absent for a unit outside the unit table and the Battle.
 
@@ -1487,7 +1487,7 @@ end)
 | `battle.on_action_exp(callback: (info: ActionExpInfo) -> number?)` | The EXP of an action that is neither a battle nor a staff; a number replaces it. |
 | `battle.on_proc(callback: (info: ProcInfo) -> boolean?)` | Every activation roll of a skill; a boolean replaces the result. |
 
-**`on_strike`.** Called once per strike (rB `fn_800285CC`), after the skill procs, `on_damage`
+**`on_strike`.** Called once per strike (rB `battleBlowResolve`), after the skill procs, `on_damage`
 and the game's Miracle-type caps, before the HP subtraction. `info` is `{ attacker, defender,
 result, damage, defender_hp, nullified, skills }`: unit numbers (or `nil`), `result` `"hit"`,
 `"crit"` or `"miss"` (a nullified strike is a `"hit"` with `nullified = true`, set when the log
@@ -1502,27 +1502,27 @@ so a miss that kills does not count as a hit for EXP.
 **`on_skill`.** Observation only, the result is ignored. One call per skill code in the log of a
 strike (`during = "strike"`) or of a counter (`during = "counter"`), in log order: `{ skill, code,
 unit, attacker, defender, during }`, where `unit` is the unit whose skill it is. The code to
-skill table is the game's own (`fn_801CFF0C`, the battle animation's skill banner), so a skill
+skill table is the game's own (`battleEventSkillRecordForCode`, the battle animation's skill banner), so a skill
 the game does not log (passive bonuses) is not reported.
 
-**`on_proc`.** Called at each activation roll of a battle (rB `fn_80028A68` and `fn_80027D9C`: Astra,
+**`on_proc`.** Called at each activation roll of a battle (rB `skillsResolveAndAmendDamage` and `blowCountDecide`: Astra,
 Aether, Adept, the mastery skills, Pavise, Counter...): `{ unit, opponent, skill, rate,
 proc }`, where `unit` has the skill, `rate` is the chance in percent (below 0 or above 100 is
 possible) and `proc` the game's result. The game has drawn its random number already, so its stream
 is the same whatever the handler returns: `true` or `false` replaces the result, `nil` keeps it.
 Skills that work without a roll (Wrath, Vantage...) do not come here.
 
-**`on_counter`.** Called when a counter-type skill answers a strike (rB `fn_80027AE0`: Counter,
+**`on_counter`.** Called when a counter-type skill answers a strike (rB `battleCounterBlowResolve`: Counter,
 Aura, Howl, Sonic, Call, Vortex): `{ attacker, defender, damage, defender_hp, code, skill }`,
 where `attacker` is the unit that counters and `damage` what it sends back (after the game's
 0 to 127 clamp, before Mercy's cap, which still applies). A number replaces it (0 to 127).
 
-**`on_staff_exp`.** Called when a staff use gives EXP (rO `fn_8006C794`: the staff's EXP field / 20
+**`on_staff_exp`.** Called when a staff use gives EXP (rO `battleStaffExpAward`: the staff's EXP field / 20
 + 10, the Paragon/Blossom multiplier, the cap): `{ unit, target, item, exp }` (`item` the staff's
 item ID when readable). A number replaces it (0 to 100); the game's cap applies again.
 
 **`on_action_exp`.** The same for an action that is neither a battle nor a staff, such as Sacrifice
-(rO `fn_8006C8E0`, `fn_8006CCAC`): `{ unit, base, exp }`, `base` being the action's own value before
+(rO `battleExpPushEventForDuel`, `unitExperienceAwardWithGrowth`): `{ unit, base, exp }`, `base` being the action's own value before
 the multiplier and the cap. The bonus EXP given at the base does not come here.
 
 ```lua
@@ -1828,7 +1828,7 @@ from a base save without them and with two seeds).
   bot does not play the prologue's town map); the end event and the transition were the game's own.
   Not run: a talk (kind 8) or area event (4) skip, `set_param` on kinds 4, 5, 6, 8 and 9, a
   changed parameter across rewind, `on_chapter_end` at a game over or a return to the title, a
-  resumed save (`on_chapter_start` should fire from the other loader, `fn_80044758`), Rev 1.
+  resumed save (`on_chapter_start` should fire from the other loader, `mapHeapSetupForConversation`), Rev 1.
   `mandatory` does not follow calls by name, and a skippable event can still change the rules of
   the map (lose conditions, reinforcements).
 - `fe10.units` 1.5 (move, spawn, remove) was checked in the prologue only (Rev 0, macOS), on

@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_80052534 (round 22, exact): static initialiser of this file's globals.
+ * orderMenuDefinitionStaticInit (round 22, exact): static initialiser of this file's globals.
  * Five small-data pointers to proc/script tables (lbl_804CB3FC..lbl_804CB40C) and an 8-byte object at
  * lbl_804CB410 (word 0: the table lbl_8037D938, which lists the five pointers' addresses; word 1: vptr).
  * The object's class derives from a base whose vtable is lbl_80383F28 (0x90 bytes); its own vtable is
@@ -30,7 +31,7 @@ static inline ProcDef* Ctor(ProcDef* o, void* s)
     o->vt = lbl_803802CC;
     return o;
 }
-void fn_80052534(void)
+void orderMenuDefinitionStaticInit(void)
 {
     lbl_804CB3FC = lbl_8037DB00;
     lbl_804CB400 = lbl_8037DAA4;

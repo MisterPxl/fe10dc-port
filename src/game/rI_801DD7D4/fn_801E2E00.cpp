@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 
@@ -10,7 +11,7 @@ extern char lbl_80389464[];
 extern char __files[];
 int fn_80290B48(void*, const char*, ...);
 void fn_80291BD0(void);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
+f32 easeValue(int, f32, f32, f32, f32);
 
 /* Reference counted UI node with a virtual destructor at +8 */
 #if TARGET_PC
@@ -122,7 +123,7 @@ typedef struct Group {
 } Group;
 #endif
 
-void* fn_801E2E00(Group* o, int del) {
+void* uiListWindowDtor(Group* o, int del) {
     if (o != NULL) {
         o->vt = lbl_8038CAF0;
         listClear(&o->list);
@@ -135,7 +136,7 @@ void* fn_801E2E00(Group* o, int del) {
 }
 
 #pragma use_lmw_stmw on
-int fn_801E30C8(Group* o, RObj* child, int rec) {
+int uiWindowRemoveChild(Group* o, RObj* child, int rec) {
     LNode* n;
     LNode* e;
     int found;
@@ -178,24 +179,24 @@ typedef struct Node { u8 pad[0x2c]; f32 x2c, x30, x34; u8 pad38[4]; struct Node*
 #pragma push
 #pragma inline_depth(3)
 #pragma auto_inline on
-f32 fn_801E3300(Node* o) {
+f32 uiWindowChainScaleX(Node* o) {
     f32 v = o->x2c;
     if (o->parent != NULL) {
-        v *= fn_801E3300(o->parent);
+        v *= uiWindowChainScaleX(o->parent);
     }
     return v;
 }
-f32 fn_801E33B4(Node* o) {
+f32 uiWindowChainAlpha(Node* o) {
     f32 v = o->x30;
     if (o->parent != NULL) {
-        v *= fn_801E33B4(o->parent);
+        v *= uiWindowChainAlpha(o->parent);
     }
     return v;
 }
-f32 fn_801E3468(Node* o) {
+f32 uiWindowChainBrightness(Node* o) {
     f32 v = o->x34;
     if (o->parent != NULL) {
-        v *= fn_801E3468(o->parent);
+        v *= uiWindowChainBrightness(o->parent);
     }
     return v;
 }
@@ -222,7 +223,7 @@ static inline Target* animBack(Anim* o) {
     return o->list.size != 0 ? (Target*)o->list.prev->val : NULL;
 }
 
-void fn_801E3B58(Anim* o) {
+void procBaseWindowFadeUpdate(Anim* o) {
     f32 t, m, n;
     n = animBack(o)->x28 + 1;
     m = o->x28 + 1;
@@ -241,7 +242,7 @@ static inline f32 animT(Anim* o) {
     f32 n, m;
     n = animBack(o)->x28 + 1;
     m = o->x28 + 1;
-    return fn_8017F68C(0, o->from, o->to, (1.0f / n) * (n - m), 1.0f);
+    return easeValue(0, o->from, o->to, (1.0f / n) * (n - m), 1.0f);
 }
 
 static inline void animClear(Anim* o) {
@@ -249,7 +250,7 @@ static inline void animClear(Anim* o) {
     listFreeAll(&o->list);
 }
 
-void fn_801E4094(Anim* o) {
+void uiWindowTaskInit(Anim* o) {
     LNode* e = (LNode*)&o->list.prev;
     o->x30 = 0;
     o->list.size = 0;
@@ -257,7 +258,7 @@ void fn_801E4094(Anim* o) {
     o->list.prev = e;
 }
 
-void* fn_801E40B0(Anim* o, int del) {
+void* uiWindowTaskDestroy(Anim* o, int del) {
     if (o != NULL) {
         animClear(o);
         if (del > 0) {

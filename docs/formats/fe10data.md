@@ -16,22 +16,22 @@ Confidence labels:
 
 ## Loader overview (main.dol)
 
-`fn_80109B18` (0x80109B18) looks up each table label with `fn_80077064(name)` and
+`gameDatabaseLoad` (0x80109B18) looks up each table label with `residentDataFindByName(name)` and
 either keeps a pointer into the file or expands the records into heap structs:
 
 | Table | Loader | Runtime struct | Lookup |
 |---|---|---|---|
-| PersonData | `fn_80109DF8` | 0xfc bytes, array `lbl_804CB794` | `fn_8010B1B4(id)` (1-based), by PID string `fn_8010B1D8` |
-| JobData | `fn_8010A2FC` (+ `fn_801192F0` fixup) | 0x11c, `lbl_804CB79C` | `fn_8010B1DC(id)`, `fn_8010B200(JID)` |
-| ItemData | `fn_8010A958` | 0x50, `lbl_804CB7A4` | `fn_8010B204(id)`, `fn_8010B228(IID)` |
-| SkillData | kept in file, `lbl_804CB7AC` | 0x2c raw | `fn_8010B22C(idx)`, `fn_8010B23C(SID)` |
-| TerrainData | kept in file, `lbl_804CB7B0` | 0x10 raw | `fn_8010B240(idx & 0xff)` |
-| DivineData | kept in file, `lbl_804CB7D8` | 0xc raw | `fn_8010B250(idx)` |
-| ChapterData | stream copy, `lbl_804CB7D4` | 0xb4 (same as file) | `fn_8010B0CC(idx)`, `fn_8010B094(chapter_no)`, `fn_8010B100(CID)` |
-| GroupData | kept in file, `lbl_804CB7E0` | 0xc raw | `fn_8010B180(idx)` |
+| PersonData | `gameDatabasePersonsLoad` | 0xfc bytes, array `lbl_804CB794` | `personRecordById(id)` (1-based), by PID string `personRecordByName` |
+| JobData | `gameDatabaseJobsLoad` (+ `jobRecordResolvePointers` fixup) | 0x11c, `lbl_804CB79C` | `jobRecordById(id)`, `jobRecordByName(JID)` |
+| ItemData | `gameDatabaseItemsLoad` | 0x50, `lbl_804CB7A4` | `itemRecordById(id)`, `itemRecordByName(IID)` |
+| SkillData | kept in file, `lbl_804CB7AC` | 0x2c raw | `skillRecordAt(idx)`, `skillRecordByName(SID)` |
+| TerrainData | kept in file, `lbl_804CB7B0` | 0x10 raw | `terrainRecordById(idx & 0xff)` |
+| DivineData | kept in file, `lbl_804CB7D8` | 0xc raw | `divineRecordAt(idx)` |
+| ChapterData | stream copy, `lbl_804CB7D4` | 0xb4 (same as file) | `chapterRecordAt(idx)`, `chapterDataFind(chapter_no)`, `chapterRecordByName(CID)` |
+| GroupData | kept in file, `lbl_804CB7E0` | 0xc raw | `groupRecordAt(idx)` |
 | KiznaData | kept in file, `lbl_804CB7E4` | 0xc raw, scanned until null PID | functions around 0x80111A00 |
-| RelianceData | `fn_801198C8` | in place, PIDs resolved to person structs | person+0xdc → record |
-| RelianceParam | `fn_801198C8` → `lbl_804CB808` | 16 bytes | |
+| RelianceData | `supportResolvePartners` | in place, PIDs resolved to person structs | person+0xdc → record |
+| RelianceParam | `supportResolvePartners` → `lbl_804CB808` | 16 bytes | |
 | 3SukumiData | `fn_80110000` area (line ~1704 of 80110000.c) | | |
 | BioData | `80104000.c`, `80124000.c` | | |
 | NOBTL_* | `fn_8011C000` area, label built with `strcpy("NOBTL_")` + name | | |
@@ -43,13 +43,13 @@ the exception: it uses a u16 count.
 
 Common string enums (taken from DOL string compares):
 - Weapon-rank strings: 12 chars, one per weapon type in the order sword, lance, axe,
-  bow, knife, strike, fire, thunder, wind, light, dark, staff (`fn_801115A8`).
+  bow, knife, strike, fire, thunder, wind, light, dark, staff (`itemWeaponRankArrayFromName`).
   The letters map to weapon EXP thresholds: `-`=0, E=1, D=31, C=71, B=121, A=181,
-  S=251, `*`/SS=331. In an item's rank string, `N` means no rank (`fn_801112A8`).
-- Item type (`fn_8010F73C`): sword 0, lance 1, axe 2, bow 3, knife 4, blow 5,
+  S=251, `*`/SS=331. In an item's rank string, `N` means no rank (`weaponRankFromName`).
+- Item type (`weaponTypeFromName`): sword 0, lance 1, axe 2, bow 3, knife 4, blow 5,
   fang 5, flame 6, thunder 7, wind 8, light 9, dark 10, rod 11, ballista 13,
   item 14, acc 15, card 16, elemental 17, neutral 18.
-- Affinity (`fn_801194FC`): invalid -1, fire 1, thunder 2, wind 3, water 4,
+- Affinity (`affinityIndexFromName`): invalid -1, fire 1, thunder 2, wind 3, water 4,
   dark 5, light 6, heaven 7, telius 8 (= Earth).
 
 ## DatabaseHead (0x0)
@@ -59,7 +59,7 @@ u32 0, ptr build date string ("2007/08/22 15:25:05"), ptr author string.
 ## PersonData (0xc): characters, 461 records (verified)
 
 The table is a u32 count followed by variable-length records, laid out exactly as
-the loader `fn_80109DF8` walks them:
+the loader `gameDatabasePersonsLoad` walks them:
 
 | Off | Size | Type | Field | Runtime | Conf. |
 |---|---|---|---|---|---|
@@ -90,7 +90,7 @@ Stat block (offsets inside the 27-byte block):
 | 2 | u8 | unknown, 0xff for generics, mostly 8 | +0xe3 | guessed |
 | 3 | u8 | unknown bitmask (0/3/7/15/31) | +0xe0 | unknown |
 | 4 | u8 | authority stars (Ike 3, Sanaki 4, Caineghis 5, Dheginsea 5) | +0x21 | guessed (strong) |
-| 5..8 | s8×4 | laguz gauge: gain per turn, gain per battle, loss per turn, loss per battle (Tibarn 8,15,-4,-3) | +0xe8..0xeb (`fn_80119258`) | guessed (strong) |
+| 5..8 | s8×4 | laguz gauge: gain per turn, gain per battle, loss per turn, loss per battle (Tibarn 8,15,-4,-3) | +0xe8..0xeb (`personRecordSetBytesE8`) | guessed (strong) |
 | 9..16 | s8×8 | personal base modifiers HP Str Mag Skl Spd Lck Def Res, added to the class bases | +0x22..0x29 | verified |
 | 17 | s8 | con modifier, added to class con | +0x1f | verified (Edward -3 → 7, Sothe -2 → 8) |
 | 18 | s8 | unknown (always 0) | +0x20 | unknown |
@@ -105,7 +105,7 @@ How this was verified:
 
 ## JobData (0x924c): classes, 171 records (verified)
 
-The table is a u32 count followed by variable-length records, walked by `fn_8010A2FC`:
+The table is a u32 count followed by variable-length records, walked by `gameDatabaseJobsLoad`:
 
 | Off | Size | Type | Field | Runtime | Conf. |
 |---|---|---|---|---|---|
@@ -113,7 +113,7 @@ The table is a u32 count followed by variable-length records, walked by `fn_8010
 | 0x04 | 4 | ptr | MJID (name message) | +0x04 | verified |
 | 0x08 | 4 | ptr | Japanese internal name (half-width kana) | +0x08 | verified |
 | 0x0c | 4 | ptr | MH_J (help message) | +0x0c | verified |
-| 0x10 | 4 | ptr | previous class JID (promotes from); resolved to a pointer by `fn_801192F0` | +0x10 | verified |
+| 0x10 | 4 | ptr | previous class JID (promotes from); resolved to a pointer by `jobRecordResolvePointers` | +0x10 | verified |
 | 0x14 | 4 | ptr | next class JID (promotion) | +0x14 | verified |
 | 0x18 | 4 | ptr | alternate class JID (laguz transformed/untransformed) | +0x18 | guessed (strong) |
 | 0x1c | 4 | ptr | natural weapon IID (IID_NAIL1, IID_BEAK1, ...) | +0x1c | guessed (strong) |
@@ -121,12 +121,12 @@ The table is a u32 count followed by variable-length records, walked by `fn_8010
 | 0x24 | 4 | ptr | base weapon ranks (12-char) | u16[12] +0xb8, raw ptr +0xe8 | verified |
 | 0x28 | 4 | ptr | max weapon ranks | u16[12] +0xd0 | verified |
 | 0x2c | 1 | u8 | con | +0xf0 | verified (Brave 12, Myrmidon 10, Light Mage 5) |
-| 0x2d | 2 | u8,s8 | unknown pair #0 | +0xf1/0xf2 (`fn_80119358`) | code |
+| 0x2d | 2 | u8,s8 | unknown pair #0 | +0xf1/0xf2 (`jobRecordSetPair`) | code |
 | 0x2f | 2 | u8,s8 | unknown pair #1 | +0xf3/0xf4 | code |
 | 0x31 | 1 | u8 | skill count `n` | | verified |
 | 0x32 | 1 | u8 | class-type (SFXC) count `m` | | verified |
 | 0x33 | 1 | u8 | unknown (0 or 21) | +0xfa | unknown |
-| 0x34 | 1 | u8 | movement type: the column of a terrain's move costs (`fn_801151BC`). Thief 11, Rogue 12, armours 4, ... | +0xf9 | code |
+| 0x34 | 1 | u8 | movement type: the column of a terrain's move costs (`mapMoveCostGridBuildForUnit`). Thief 11, Rogue 12, armours 4, ... | +0xf9 | code |
 | 0x35 | 1 | u8 | movement | +0xf5 | verified (Hero 7, Myrmidon 6, Light Mage 5) |
 | 0x36 | 1 | u8 | skill capacity (15/20/30/50/60) | +0xf7 | guessed |
 | 0x37 | 1 | u8 | unknown (0..5, 20) | +0xf8 | unknown |
@@ -150,7 +150,7 @@ generic units (guessed).
 
 ## ItemData (0xdf24): items and weapons, 296 records
 
-The table is a u32 count followed by variable-length records (`fn_8010A958`):
+The table is a u32 count followed by variable-length records (`gameDatabaseItemsLoad`):
 
 | Off | Size | Type | Field | Runtime | Conf. |
 |---|---|---|---|---|---|
@@ -177,7 +177,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x35 | 1 | u8 | attribute count `a` | | verified |
 | 0x36 | 1 | u8 | effectiveness count `e` | | verified |
 | 0x37 | 1 | u8 | flags: bit0 stat bonus present, bit1 growth bonus present | | verified |
-| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...). `eqA` to `eqI` make a weapon personal: only a person with the skill `SID_EQ_A` to `SID_EQ_I` can use it (played with copies, `script_checks/walls`). `revatr` (0x400 at +0x3c) turns the weapon triangle around in `fn_8002A8A4`; no item of the disc has it (played with copies, `script_checks/triangle`). `resire` (0x2000) gives the damage to who strikes, whatever the weapon type (played with copies, `script_checks/tomes`) | | verified |
+| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `itemFlagKeywordParse` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...). `eqA` to `eqI` make a weapon personal: only a person with the skill `SID_EQ_A` to `SID_EQ_I` can use it (played with copies, `script_checks/walls`). `revatr` (0x400 at +0x3c) turns the weapon triangle around in `weaponTriangleBonus`; no item of the disc has it (played with copies, `script_checks/triangle`). `resire` (0x2000) gives the damage to who strikes, whatever the weapon type (played with copies, `script_checks/tomes`) | | verified |
 | +0 | 4·e | ptr[] | SFXC_* effective-against classes | flags at +0x0c | verified |
 | +0 | 10 | s8 | (if flag bit0) bonus to HP Str Mag Skl Spd Lck Def Res Mov Con | +0x22..0x2b | verified |
 | +0 | 8 | s8 | (if flag bit1) growth bonus (unused in this file) | +0x2d..0x34 | code |
@@ -217,26 +217,26 @@ its own label `SID_*` in the container.
 ## TerrainData (0x14f20): 199 records × 0x10
 
 The table starts with u32 0 instead of a count. The game hard-codes 199 entries
-(`fn_8011D17C`).
+(`databaseTerrainHashAll`).
 
 | Off | Type | Field | Conf. |
 |---|---|---|---|
-| 0x00 | ptr | Japanese name (hashed by `fn_8011D17C`) | verified |
+| 0x00 | ptr | Japanese name (hashed by `databaseTerrainHashAll`) | verified |
 | 0x04 | ptr | MT_ message | verified |
 | 0x08 | ptr | parameter block (0x2c bytes, shared between variants) | verified |
-| 0x0c | u8 | not the id used on maps: that is the record index (`fn_8011D1E4`; 進入禁止 has index 167 and 254 here) | code |
+| 0x0c | u8 | not the id used on maps: that is the record index (`databaseTerrainIdFind`; 進入禁止 has index 167 and 254 here) | code |
 | 0x0d | 3 | padding / unknown | |
 
 Parameter block: [0..2] avoid, def and res bonus for set A; [3..5] the same for
 set B, for units that fly; [6] heal %; [7] flags; [8,12,16] ptr EID and two SFX IDs;
 [20..42] 23 move costs per movement type (0xff = impassable). Verified in the game on
 2026-12-22 (macOS ARM64, Rev 0, `script_checks/terrain`): set A in the forecast, set B for a
-Dragon Knight, and the healing at the start of a turn. `fn_8002F14C` chooses the set and
-reads the bonuses as signed bytes; the AI looks for tiles that heal (`fn_80164064`, code only).
+Dragon Knight, and the healing at the start of a turn. `battleTerrainBonusSet` chooses the set and
+reads the bonuses as signed bytes; the AI looks for tiles that heal (`aiMoveToHealingTileAnywhere`, code only).
 The costs were verified on 2026-12-23 (same platform, `script_checks/costs`) for types 0, 1, 4, 6, 8, 10, 11 and 13: the byte at 20 + type is what a unit pays
-(`fn_801151BC`), and a negative one closes the tile. Types by the classes that have them: 0 to 3 on foot, 4 and 5 armor, 6 and 7 mages, 8 and 9 riders, 10 fliers,
+(`mapMoveCostGridBuildForUnit`), and a negative one closes the tile. Types by the classes that have them: 0 to 3 on foot, 4 and 5 armor, 6 and 7 mages, 8 and 9 riders, 10 fliers,
 11 and 12 thieves, 13 the Bandit, 14 to 17 laguz and dragons, 18 villagers. **Flag 1** says that nobody stops there (崖, 溶岩, 森), fliers included: when a map starts, the
-game puts a unit of such a tile on the nearest one that is free (`fn_8010B7F8`, seen in play). The other flags are guessed.
+game puts a unit of such a tile on the nearest one that is free (`spawnTileCheck`, seen in play). The other flags are guessed.
 
 **Free records.** No record can be added: 199 is in the code. No map, script or placement of the disc names these
 ones, all variants whose first record is used in their place (a search of the 386 files of `zmap`, `Scripts` and the root, Rev 0, 2026-12-22):
@@ -253,8 +253,8 @@ array of ptrs to background names (`bg0101街`, ...). The records end exactly at
 
 Read in the code (2026-12-25) and seen in the running game with tables of our own (macOS ARM64, Rev 0, `tools/port/script_checks/fights`):
 
-- `fn_8002CEB0` prepares a fight. It takes the terrain of the attacked unit (of the attacker when there is only one unit) and the name of the map, and
-  `fn_8011D3A4` looks both up here. When a shot passes over a terrain with flag 0x20, that terrain counts instead.
+- `battleSceneRecordFill` prepares a fight. It takes the terrain of the attacked unit (of the attacker when there is only one unit) and the name of the map, and
+  `battleTerrainFindByName` looks both up here. When a shot passes over a terrain with flag 0x20, that terrain counts instead.
 - No index (0xffff): the game takes the first one of the row, of terrain 0. All maps of the disc give one there. A map without a row gets a fixed default name.
 - A name is a record of `FE10BMapData` in `FE10Battle.cms` (119 records of 16 bytes after a u16 count: ptr name, then up to five u16 indices into
   `FE10BMapModel`, 0xffff for none). `FE10BMapModel` has 146 records of 24 bytes: ptr folder of `zbg/`, then more. The second and third model are the
@@ -277,9 +277,9 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 | 0x10 | ptr | message file name (`C0406` for 0406a/b) | guessed |
 | 0x14 | ptr×4 | always null | |
 | 0x24 | 3 × 0x20 | per-difficulty conditions: ptr[3] MW_* win conditions, ptr[5] ML_* lose conditions. The order is probably Easy/Normal/Hard in JP terms (Normal/Hard/Maniac in the US release) | guessed |
-| 0x84 | u8 | chapter number (lookup key in `fn_8010B094`), 0x50+ for tutorials | verified (code) |
+| 0x84 | u8 | chapter number (lookup key in `chapterDataFind`), 0x50+ for tutorials | verified (code) |
 | 0x85 | 3 | unknown | |
-| 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c: the battle preparations, 0 none, 1 the usual ones (`fn_800581F4`, [maps_events.md](maps_events.md)); 0x8e and 0x8f flags. 0x8d not zero: optional chapter, its low bits are the difficulties that play it (`fn_80092C28`) | 0x8c verified (played with 0 and 1), 0x8d verified (code), the rest unknown |
+| 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c: the battle preparations, 0 none, 1 the usual ones (`sallyProcStart`, [maps_events.md](maps_events.md)); 0x8e and 0x8f flags. 0x8d not zero: optional chapter, its low bits are the difficulties that play it (`chapterFlagBitByKind`) | 0x8c verified (played with 0 and 1), 0x8d verified (code), the rest unknown |
 | 0x90 | ptr | affinity string (chapter biorhythm/affinity?) | guessed |
 | 0x94 | ptr | RID base room | guessed |
 | 0x98 | ptr | battle background name | guessed |
@@ -294,9 +294,9 @@ messages. A campaign of 54 chapters that used 24 of these numbers ran to the end
 there with the same army and items. With the 54 of the disc that makes 78.
 
 - Every number up to the highest one needs a record: at the end of a chapter the game holds the number before the next one for a moment (`BMSetChapter` takes
-  the number less one), and an unknown number crashes in `fn_80068398`.
+  the number less one), and an unknown number crashes in `soundMapBgmLookup`.
 - `SND_MAP_BGM_DATA` has a row without a chapter that serves those it does not name.
-- The menu of a unit showed Order in chapter 79 and not in chapter 2. Probably `fn_80060780`, which is true from chapter 4 on.
+- The menu of a unit showed Order in chapter 79 and not in chapter 2. Probably `gameDataChapterNotMainStory`, which is true from chapter 4 on.
 - The history of a save has 60 entries, in play order: one playthrough stays at 60 chapters at most, whatever the number of records.
 - Not tried: battle preparations in such a chapter, Windows, Rev 1. The campaign builder does it: it fills the slots of the disc first, then `C0556` and on.
 - 78 chapters in one campaign, 50 of them played in one session to the ending: `tools/port/script_checks/campaign/check.sh NEW_FOLDER all`.
@@ -307,7 +307,7 @@ there with the same army and items. With the 54 of the disc that makes 78.
 |---|---|---|
 | DivineData (0x146c4) | u32 count 9, then {ptr affinity, u8 atk, u8 def, u8 hit, u8 avoid, u8[4]}. Fire = Atk+1 Hit+5, Earth = Avoid+15, ... | guessed (strong) |
 | DivineParam (0x270fc) | u32 count 64 (8×8 affinity pairs), then {ptr aff_a, ptr aff_b, u8, u8, u16} | layout verified, meaning unknown |
-| RelianceData (0x1a2b4) | supports: u32 count 71, then {ptr PID, u32 n, n×{ptr partner PID, s8 unk (0/-1), u8 unk (0..4), u16 0}}. Each person lists itself first. `fn_801198C8` stores the record pointer in person+0xdc | layout verified (ends exactly at ChapterData); field meanings guessed |
+| RelianceData (0x1a2b4) | supports: u32 count 71, then {ptr PID, u32 n, n×{ptr partner PID, s8 unk (0/-1), u8 unk (0..4), u16 0}}. Each person lists itself first. `supportResolvePartners` stores the record pointer in person+0xdc | layout verified (ends exactly at ChapterData); field meanings guessed |
 | RelianceParam (0x146b4) | 16 bytes, `32 64 96 97 0f 1e 03 05 04 01 02 02 01 00 ff fe` (C/B/A thresholds 50/100/150?) | guessed |
 | GroupData (0x26cac) | u32 count 45, then {u32 id, ptr JP name, ptr MG_ message} (armies such as 暁の団) | verified |
 | KiznaData (0x26ecc) | bonds: u32 count 46, then {ptr PID a, ptr PID b, u8 unk (1), u8 value (10, 5), u16 0}. The runtime iterates until a null PID | layout verified; in Rev 0 the 46th record names two Japanese test units (`ヘル`/`デス（Ｍ１−５Ｂ）`) with no person record, so the game's null-terminated scan sees 45 (the script table `kizna` keeps 46) |
@@ -389,13 +389,13 @@ character numbers. Patched growth and shop files were not run.
 
 ## From records to a unit
 
-Read in the code of `fn_8011D580` (makes a unit) and checked in the running game with changed copies (2026-12-22, macOS ARM64, Rev 0,
+Read in the code of `unitInitFromSpawnRecord` (makes a unit) and checked in the running game with changed copies (2026-12-22, macOS ARM64, Rev 0,
 `tools/port/script_checks/values/check.sh`), except where noted:
 
 - **Level**: the higher of the person's level and the one in the `dispos` record.
 - **Statistics**: class base plus person modifier plus level-ups, kept between 0 and the class cap each time they are read (`fn_80122460.cpp`). Luck of the class counts as 0. Con has no cap.
 - **Weapon ranks**: the base ranks of the class; a rank of the person replaces that of its type; then the class's highest rank limits both
-  (`fn_8012C0A8`). A unit placed with a weapon above its rank gets the rank of that weapon (`fn_8011FC88`).
+  (`unitWeaponRankAdjust`). A unit placed with a weapon above its rank gets the rank of that weapon (`unitRaiseWeaponRanksFromItems`).
 - **Rank strings** have 12 characters: sword, lance, axe, bow, knife, strike (`blow`), fire (`flame`), thunder, wind, light, dark, staff
   (`rod`). `-` is none, `*` is SS.
 - **Skills**: those of the person and the class in one list of 18 places. `SlotAdd` writes through a null pointer when it is full (from the code only).
@@ -414,30 +414,30 @@ and, four chapters later, from a save in the base, and was on the map of 1-4. Th
 
 - **Order.** Saves store numbers with a table of names and look each name up again, so a save
   made with the small tables loads with the large ones, where the numbers differ. Event scripts can also ask for a
-  person by number (`fn_800934E8`): never insert before the disc's records.
+  person by number (`scriptMessSetPersonNameArg`): never insert before the disc's records.
 - **A missing ID** is safe in a save: without the new tables the unit is gone and the rest loads.
 - **Limits.** The loaders allocate by the count in the file. Persons stop at 32767 (a s16 in the talk context),
   classes and items at 65535 (u16). Far below that, the save slot counts: 98,304 bytes, no bounds check in the writer
-  (`fn_8008A71C`). Each record costs its ID without the prefix, plus one byte, in every slot. The save after four chapters uses 27,600 bytes; the one with
+  (`streamWriteString`). Each record costs its ID without the prefix, plus one byte, in every slot. The save after four chapters uses 27,600 bytes; the one with
   900 more records 41,258. A full late-game army was not measured.
 - **A battle scene finds its models by the disc's IDs.** `FE10Battle.cms` has a table by `AID_*`, `PID_*` and `JID_*` for the fighters
-  (`fn_800A75E8`) and one by item ID for the weapon in hand (`fn_800A80F8`). A new class on a person without an `AID_*` in the first table finds nothing: the scene
+  (`battleUnitRecordForUnit`) and one by item ID for the weapon in hand (`battleWeaponByItemId`). A new class on a person without an `AID_*` in the first table finds nothing: the scene
   opens **without fighters** and closes at once, while the fight itself counts. A new weapon finds nothing either: empty hands. The run above
   did not show it, as its person kept the `AID_*` of a character of the story. Campaigns answer with the copied IDs (`fe10_unit_look`, `fe10_item_look`, set in
   `port/editor/campaign_host.cpp`; 2026-12-22, macOS ARM64, Rev 0, `script_checks/looks`). A mod that adds records itself does not have this.
 - **An item used from the menu does nothing under a new ID.** The game finds its effect by the name `<IID>_UFX`
-  (`fn_80111850`) and finds none: a copy of the Vulnerary shows 8/8 uses, but "Use" is grey. Weapons do not need
-  it. Registering the data of the copied item's name under the new one (`fn_80076D48`) is enough: a copy of the Herb then
+  (`itemUseEffectHandlerFind`) and finds none: a copy of the Vulnerary shows 8/8 uses, but "Use" is grey. Weapons do not need
+  it. Registering the data of the copied item's name under the new one (`residentSymbolAdd`) is enough: a copy of the Herb then
   heals 10 HP (2026-12-20, `port/editor/campaign_host.cpp`).
-- **The game knows a staff by its record.** How much it heals (`fn_801C8858`: `IID_LIVE` 10, `IID_RELIVE` 20, `IID_RECOVER` 120, each plus the
-  magic of the user), its animation (`fn_801C89B4`) and what it heals at the start of a turn (`fn_801C875C`) compare the item with the records of
+- **The game knows a staff by its record.** How much it heals (`itemHealAmount`: `IID_LIVE` 10, `IID_RELIVE` 20, `IID_RECOVER` 120, each plus the
+  magic of the user), its animation (`itemApplyUseEffect`) and what it heals at the start of a turn (`itemTurnRecoveryBonus`) compare the item with the records of
   the disc. A copy healed the magic only, with no animation; its `might` counts for nothing. For a campaign the host puts the disc's record in place
   of the copy (`fe10_item_original`, `port/editor/campaign_host.cpp`; 2026-12-26, macOS ARM64, Rev 0, `script_checks/staves`; the start of a turn
   from the code only). The AI does the same with the staff of a healer ([Staves](maps_events.md)). A mod that adds items itself does not have this.
-- **An item lying on a map tile** keeps only the low byte of its number (`fn_800663D8`): 297 would become 41. This already
+- **An item lying on a map tile** keeps only the low byte of its number (`mapObjFindOrInsertKind7`): 297 would become 41. This already
   holds for the disc's items 256 to 296 (the skill scrolls and a few more). A chest names its item by its ID string and is not affected, from the code only.
 - **Supports.** Without a `RelianceData` record a character has none, and the support menu shows it in
-  grey. A support record that belongs to an unknown person would crash at boot (`fn_801198C8` does not check), from the code only.
+  grey. A support record that belongs to an unknown person would crash at boot (`supportResolvePartners` does not check), from the code only.
 - A level-up works, with the growths and caps of the new records (2026-12-22, macOS ARM64, Rev 0, `script_checks/values`).
 - Not run: a class change, a new laguz class, the forge, the epilogue. All code that knows an item by its ID: [items_by_id.md](items_by_id.md), a class or a character: [people_by_id.md](people_by_id.md).
 

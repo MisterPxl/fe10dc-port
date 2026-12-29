@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 extern "C" {
 struct Snd { u8 p[8]; u8 m8; u8 m9; u8 mA; u8 mB; u8 pc[2]; s16 mE, m10, m12, m14, m16; };
@@ -59,55 +60,55 @@ struct SnE { FE10_P32(void) m0; u8 p4[4]; u8 m8; u8 m9; u8 mA; u8 mB; u8 pc[2]; 
 #else
 struct SnE { void* m0; u8 p4[4]; u8 m8; u8 m9; u8 mA; u8 mB; u8 pc[2]; s16 mE, m10, m12, m14, m16; };
 #endif
-void fn_80011CBC(void (*)(), void*);
-void fn_8013B974();
-void fn_800A66B0(SnE*);
-void* fn_800A7B38(void*);
-SnE* fn_800A66C4(void*, int);
-void fn_800A6618(SnE*);
-Str* fn_8013B920(u8);
-int fn_80139A7C(Str*, void*, int);
-f32 fn_800A84A4(const char*);
+void gSceneDeferredCallAdd(void (*)(), void*);
+void sceneryRootFree();
+void fxSoundCancelLoad(SnE*);
+void* battleMapDataByName(void*);
+SnE* battleMapDataModelForKind(void*, int);
+void fxSoundWaitLoaded(SnE*);
+Str* sceneryCreate(u8);
+int zmapLoadResources(Str*, void*, int);
+f32 battleSetupValue(const char*);
 #if TARGET_PC
-FE10_PROTO void fn_80021754(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80021754(a0) fn_80021754(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxClearColourSet(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80021754(a0) gfxClearColourSet(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80021754(int*);
+void gfxClearColourSet(int*);
 #endif
-void fn_800A6588(SnE*);
-void fn_8013AF10(Str*);
-void fn_801364AC(Str*);
+void battleFootEffectPreload(SnE*);
+void sceneryModelMatrixUpdate(Str*);
+void sceneryLightsInit(Str*);
 extern char lbl_8036544C[];
 extern const f32 lbl_804CD330, lbl_804CD334, lbl_804CD338;
-int fn_800AA548(Bg2* b, void* name, int k) {
+int battleMapActorLoadModel(Bg2* b, void* name, int k) {
     if (b->m50 != NULL) {
-        fn_80011CBC(fn_8013B974, NULL);
+        gSceneDeferredCallAdd(sceneryRootFree, NULL);
         b->m50 = NULL;
     }
     SnE* o = b->m54;
     if (o != NULL) {
-        if (b->m4d != 0) fn_800A66B0(o);
+        if (b->m4d != 0) fxSoundCancelLoad(o);
         b->m54 = NULL;
     }
     b->m58 = NULL;
-    b->m58 = fn_800A7B38(name);
+    b->m58 = battleMapDataByName(name);
     b->m32 = k;
     if (b->m58 == NULL) return 0;
-    b->m54 = fn_800A66C4(b->m58, k);
+    b->m54 = battleMapDataModelForKind(b->m58, k);
     if (b->m54 == NULL) return 0;
-    if (b->m4d != 0) fn_800A6618(b->m54);
-    Str* st = fn_8013B920(b->m31);
+    if (b->m4d != 0) fxSoundWaitLoaded(b->m54);
+    Str* st = sceneryCreate(b->m31);
     b->m50 = st;
-    if (fn_80139A7C(st, b->m54->m0, b->m4e != 0 ? 0x20 : 0x2240) == 0) return 0;
+    if (zmapLoadResources(st, b->m54->m0, b->m4e != 0 ? 0x20 : 0x2240) == 0) return 0;
     b->m33 = b->m54->mA;
-    if (b->m33 == 0) b->m33 = fn_800A84A4(lbl_8036544C);
+    if (b->m33 == 0) b->m33 = battleSetupValue(lbl_8036544C);
     b->m34 = b->m54->mB;
-    if (b->m34 == 0) b->m34 = fn_800A84A4(lbl_8036544C + 9);
+    if (b->m34 == 0) b->m34 = battleSetupValue(lbl_8036544C + 9);
     if (b->m54->m8 & 2) {
         int z = 0;
-        fn_80021754(&z);
+        gfxClearColourSet(&z);
     }
-    fn_800A6588(b->m54);
+    battleFootEffectPreload(b->m54);
     SnE* e = b->m54;
     if (e != NULL) {
         if (e->m8 & 8) b->m4c = 1;
@@ -126,8 +127,8 @@ int fn_800AA548(Bg2* b, void* name, int k) {
         Vf v = *(Vf*)&b->m38;
         *(Vg*)&b->m50->mD4 = *(Vg*)&v;
         b->m50->mD0 = b->m48;
-        fn_8013AF10(b->m50);
-        fn_801364AC(b->m50);
+        sceneryModelMatrixUpdate(b->m50);
+        sceneryLightsInit(b->m50);
     }
     return 1;
 }

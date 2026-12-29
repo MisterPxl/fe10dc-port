@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit slot menu: draw the three groups and the cursors */
 #pragma inline_max_size(4000)
 #include "game/rN_8025EEF0/prim2d.h"
@@ -50,39 +51,39 @@ struct SlotDraw {
     s16 cy;
 };
 #endif
-void fn_8007E7E8(int a);
-void fn_8007E720(f32 v);
-u16** fn_80006A0C(void* tex, int i);
-u8* fn_800CD204(int i);
+void gfxSetRgbScale(int a);
+void gfxDepthAdd(f32 v);
+u16** tplGetEntry(void* tex, int i);
+u8* textColourGet(int i);
 #if TARGET_PC   /* the definition (rF fn_801BC88C.cpp) takes the colour by value; EABI passed it by address */
 #ifndef FE10_BC88C_BYVAL
 #define FE10_BC88C_BYVAL
-FE10_PROTO void fn_801BC88C(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC c, int d, int e);
-#define fn_801BC88C(x, y, x2, y2, a, b, w, h, tex, i, c, d, e) fn_801BC88C(x, y, x2, y2, a, b, w, h, tex, i, *(const GXC*)(c), d, e)  /* FE10_PROTO */
+FE10_PROTO void tplEntryQuadDraw(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC c, int d, int e);
+#define fn_801BC88C(x, y, x2, y2, a, b, w, h, tex, i, c, d, e) tplEntryQuadDraw(x, y, x2, y2, a, b, w, h, tex, i, *(const GXC*)(c), d, e)  /* FE10_PROTO */
 #endif
 #else
-void fn_801BC88C(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC* c, int d, int e);
+void tplEntryQuadDraw(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC* c, int d, int e);
 #endif
-void fn_800C4C3C(void* a, void* b, int x, int y, int w, int h, int al, int f);
-void* fn_801246A4(void* u);
-void fn_8017A188(void* p);
-void fn_800712E8(int x, int y, int a);
+void faceMiniIconDrawByNameSized(void* a, void* b, int x, int y, int w, int h, int al, int f);
+void* unitGetFaceId(void* u);
+void captionPanelDraw(void* p);
+void cursorArrowBounceDraw(int x, int y, int a);
 int fn_8028DB44(int v);
 
 
 static inline void mkc(GXC& t, const u8* p) { t.r = p[0]; t.g = p[1]; t.b = p[2]; t.a = 0xFF; }
 static inline void spr(void* tex, int i, f32 x, f32 y, GXC& t, GXC& a, f32 s) {
-    u16* d = *fn_80006A0C(tex, i);
+    u16* d = *tplGetEntry(tex, i);
     f32 w = d[1];
     f32 h = d[0];
     *(u32*)&a = *(u32*)&t;
-    fn_801BC88C(x, y, w * s + x, h * s + y, 0.0f, 0.0f, w, h, tex, i, &a, 0x11, 0);
+    tplEntryQuadDraw(x, y, w * s + x, h * s + y, 0.0f, 0.0f, w, h, tex, i, &a, 0x11, 0);
 }
 
 static inline void dep(f32 v) {
-    fn_8007E154();
-    fn_8007E720(v);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(v);
+    gfxStateEnd();
 }
 
 static inline void group1(SlotDraw* o, Slot* s, f32 y0, f32 x0, GXC& t2, GXC& a2, GXC& t1, GXC& a1) {
@@ -107,15 +108,15 @@ static inline void group1(SlotDraw* o, Slot* s, f32 y0, f32 x0, GXC& t2, GXC& a2
                 dep(-0.1f);
                 if (*(u32*)((u8*)u + 0x10C) & 0x10000) {
                     void* tex = o->tex;
-                    mkc(t1, fn_800CD204(1));
+                    mkc(t1, textColourGet(1));
                     spr(tex, 1, x, y, t1, a1, 1.0f);
                 } else {
                     void* tex = o->tex;
-                    mkc(t2, fn_800CD204(1));
+                    mkc(t2, textColourGet(1));
                     spr(tex, 2, x, y, t2, a2, 1.0f);
                 }
                 dep(-0.1f);
-                fn_800C4C3C(o->m38, fn_801246A4(u), (int)(1.0f + x), (int)(1.0f + y), 0x20, 0x20, 0xFF, 0);
+                faceMiniIconDrawByNameSized(o->m38, unitGetFaceId(u), (int)(1.0f + x), (int)(1.0f + y), 0x20, 0x20, 0xFF, 0);
                 dep(0.1f);
                 dep(0.1f);
             }
@@ -145,15 +146,15 @@ static inline void group2(SlotDraw* o, Slot* s, f32 y0, f32 x0, GXC& t2, GXC& a2
                 dep(-0.1f);
                 if (*(u32*)((u8*)u + 0x10C) & 0x10000) {
                     void* tex = o->tex;
-                    mkc(t1, fn_800CD204(1));
+                    mkc(t1, textColourGet(1));
                     spr(tex, 1, x, y, t1, a1, 1.0f);
                 } else {
                     void* tex = o->tex;
-                    mkc(t2, fn_800CD204(1));
+                    mkc(t2, textColourGet(1));
                     spr(tex, 2, x, y, t2, a2, 1.0f);
                 }
                 dep(-0.1f);
-                fn_800C4C3C(o->m38, fn_801246A4(u), (int)(1.0f + x), (int)(1.0f + y), 0x20, 0x20, 0xFF, 0);
+                faceMiniIconDrawByNameSized(o->m38, unitGetFaceId(u), (int)(1.0f + x), (int)(1.0f + y), 0x20, 0x20, 0xFF, 0);
                 dep(0.1f);
                 dep(0.1f);
             }
@@ -183,15 +184,15 @@ static inline void group3(SlotDraw* o, Slot* s, f32 y0, f32 x0, GXC& t2, GXC& a2
                 dep(-0.1f);
                 if (*(u32*)((u8*)u + 0x10C) & 0x10000) {
                     void* tex = o->tex;
-                    mkc(t1, fn_800CD204(1));
+                    mkc(t1, textColourGet(1));
                     spr(tex, 1, x, y, t1, a1, 1.0f);
                 } else {
                     void* tex = o->tex;
-                    mkc(t2, fn_800CD204(1));
+                    mkc(t2, textColourGet(1));
                     spr(tex, 2, x, y, t2, a2, 1.0f);
                 }
                 dep(-0.1f);
-                fn_800C4C3C(o->m38, fn_801246A4(u), (int)(1.0f + x), (int)(1.0f + y), 0x20, 0x20, 0xFF, 0);
+                faceMiniIconDrawByNameSized(o->m38, unitGetFaceId(u), (int)(1.0f + x), (int)(1.0f + y), 0x20, 0x20, 0xFF, 0);
                 dep(0.1f);
                 dep(0.1f);
             }
@@ -202,18 +203,18 @@ static inline void group3(SlotDraw* o, Slot* s, f32 y0, f32 x0, GXC& t2, GXC& a2
 static inline void first2(SlotDraw* o) {
     GXC a; GXC t;
     void* tex = o->tex;
-    mkc(t, fn_800CD204(1));
+    mkc(t, textColourGet(1));
     spr(tex, 0, 0.0f, 0.0f, t, a, 1.0f);
 }
 static inline void first(SlotDraw* o) { first2(o); }
 
 static inline void hdr(u8 m) {
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 800.0f, 1.0f);
-    fn_8007E174(0, 0x12);
-    fn_8007E7DC(0xFF);
-    fn_8007E7E8(m);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 800.0f, 1.0f);
+    gfxStateLoadTexture(0, 0x12);
+    gfxSetAlphaScale(0xFF);
+    gfxSetRgbScale(m);
+    gfxStateEnd();
 }
 
 static inline void cursor(SlotDraw* o) {
@@ -244,7 +245,7 @@ static inline void cursor(SlotDraw* o) {
     }
     if (o->m48) {
         dep(-2.0f);
-        fn_800712E8(o->cx, o->cy + 0x10, o->m4A);
+        cursorArrowBounceDraw(o->cx, o->cy + 0x10, o->m4A);
     }
     if (o->m49) {
         switch (o->grp2) {
@@ -254,16 +255,16 @@ static inline void cursor(SlotDraw* o) {
         }
         {
             k = o->idx2;
-            fn_8007E154();
-            fn_8007E720(1.5f);
-            fn_8007E7E8(0x40);
-            fn_8007E164();
-            fn_800712E8((s16)(cx + (k % 4) * 0x28), (s16)(cy + (k / 4) * 0x30) + 0x10, 0);
+            gfxStateBegin();
+            gfxDepthAdd(1.5f);
+            gfxSetRgbScale(0x40);
+            gfxStateEnd();
+            cursorArrowBounceDraw((s16)(cx + (k % 4) * 0x28), (s16)(cy + (k / 4) * 0x30) + 0x10, 0);
         }
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
 static inline void body(SlotDraw* o) {
@@ -276,17 +277,17 @@ static inline void body(SlotDraw* o) {
     group1(o, lbl_80430740[0], 76.0f, 35.0f, tA2, aA2, tA1, aA1);
     group2(o, lbl_80430740[1], 76.0f, 227.0f, tB2, aB2, tB1, aB1);
     group3(o, lbl_80430740[2], 76.0f, 419.0f, tC2, aC2, tC1, aC1);
-    fn_8017A188(o->m3C);
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 800.0f, 1.0f);
-    fn_8007E174(0, 0x12);
-    fn_8007E7DC(0xFF);
-    fn_8007E7E8(o->m4A ? 0x80 : 0x40);
-    fn_8007E164();
+    captionPanelDraw(o->m3C);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 800.0f, 1.0f);
+    gfxStateLoadTexture(0, 0x12);
+    gfxSetAlphaScale(0xFF);
+    gfxSetRgbScale(o->m4A ? 0x80 : 0x40);
+    gfxStateEnd();
     cursor(o);
 }
 
 #pragma inline_max_size(4000)
-void fn_802687FC(SlotDraw* o) { body(o); }
+void procDivForceDraw(SlotDraw* o) { body(o); }
 
 }

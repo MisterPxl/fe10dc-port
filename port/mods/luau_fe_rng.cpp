@@ -156,7 +156,7 @@ extern "C" void fe10_scripts_rng_draw(int kind, int x, int y) {
     if (gInDraw) return;
     for (auto& vm : gVms)
         if (vm->timed) return; // a script is running: its own code caused this draw
-    // After the draw, `a` is the last word drawn and `b` the one before (fn_80089DE8 draws two).
+    // After the draw, `a` is the last word drawn and `b` the one before (randTwoRollCheck draws two).
     const bool two = kind == fe10::fe::rng::Chance2;
     const uint16_t raw = fe10_rng_force ? 0 : (two ? lbl_804CB5D0[1] : lbl_804CB5D0[0]);
     const uint16_t raw2 = fe10_rng_force ? 0 : (two ? lbl_804CB5D0[0] : 0);

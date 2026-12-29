@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 #if TARGET_PC
 struct SaveHeader {   /* save file data: big-endian (written by the MemStream serializers) */
@@ -41,14 +42,14 @@ int fn_80290D04(char*, u32, const char*, ...);
 s32 fn_80314598(char*, void*, s32);
 s32 fn_80313C94(void*, void*, s32);
 s32 fn_80314818(void*);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
 extern u8 lbl_8042A470[];
 BOOL fn_8031F6BC(void*);
 void fn_80320978(s64);
 static inline bool done() { return fn_8031F6BC(lbl_8042A470) != 0; }
 #pragma use_lmw_stmw on
-void fn_80246494(void) {
+void saveWaitUntilReady(void) {
     while (!done()) {
 #if TARGET_PC
         s64 t = (s64)5 * ((*(u32*)FE10_ABS(0x800000F8) / 4) / 1000);
@@ -59,10 +60,10 @@ void fn_80246494(void) {
     }
 }
 
-int fn_80246ADC(void* unused) {
+int saveJobVerifyBanner(void* unused) {
     const char* s;
-    u8* buf = (u8*)fn_80079958(0xF0A0, 0x40);
-    u32* t = (u32*)fn_80079958(0x400, 0x40);
+    u8* buf = (u8*)heapAllocAlignedTail(0xF0A0, 0x40);
+    u32* t = (u32*)heapAllocAlignedTail(0x400, 0x40);
     s32 err;
     s = lbl_80372B4C;
     do {
@@ -114,10 +115,10 @@ int fn_80246ADC(void* unused) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(buf);
-    fn_80079978(t);
+    heapFreeAligned(buf);
+    heapFreeAligned(t);
     return 0;
 }
 }
-/* WIP: fn_80246ADC, 7 words off: the size base and string base swap (want r26 and r27, mine r27 and
-   r26). fn_80246494 in the same draft is matched and lives in fn_80246494.cpp. */
+/* WIP: saveJobVerifyBanner, 7 words off: the size base and string base swap (want r26 and r27, mine r27 and
+   r26). saveWaitUntilReady in the same draft is matched and lives in fn_80246494.cpp. */

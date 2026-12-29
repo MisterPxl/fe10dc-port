@@ -1,27 +1,28 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_800A0F68(unsigned char *);
-FE10_PROTO void * fn_800C3BC8(void *);
+FE10_PROTO int kind17NodeMatchTest(unsigned char *);
+FE10_PROTO void * scriptNodeNext(void *);
 #else
-s32 fn_800A0F68();
-s8 * fn_800C3BC8();
+s32 kind17NodeMatchTest();
+s8 * scriptNodeNext();
 #endif
 
-s32 fn_800A1204(void) {
+s32 kind17NodeExists(void) {
     s8 *var_r31;
 
-    var_r31 = fn_800C3BC8(NULL);
+    var_r31 = scriptNodeNext(NULL);
     goto loop_5;
 block_1:
     if ((s32) M2C_FIELD(var_r31, u8 *, 0xC) != 0x11) {
         goto block_4;
     }
-    if (fn_800A0F68(var_r31) == 0) {
+    if (kind17NodeMatchTest(var_r31) == 0) {
         goto block_4;
     }
     return 1;
 block_4:
-    var_r31 = fn_800C3BC8(var_r31);
+    var_r31 = scriptNodeNext(var_r31);
 loop_5:
     if (var_r31 != NULL) {
         goto block_1;

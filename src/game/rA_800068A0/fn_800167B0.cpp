@@ -1,4 +1,5 @@
-/* fn_800167B0: MATCH. `volatile C4 col` with non-volatile reads through RC keeps the colour in memory; the volatile is a device, probably not in the original. */
+#include "game/names.h"
+/* gParticleBillboardDraw: MATCH. `volatile C4 col` with non-volatile reads through RC keeps the colour in memory; the volatile is a device, probably not in the original. */
 #include "game/rA_800068A0/types.h"
 /* Particle quads with an optional directional light tint. */
 extern "C" {
@@ -19,30 +20,30 @@ typedef struct GMatL { u8 x0[4]; u16 x4; u8 x6[0x14 - 6]; FE10_P32(GLay) layers;
 typedef struct GMatL { u8 x0[4]; u16 x4; u8 x6[0x14 - 6]; GLay* layers; } GMatL;
 #endif
 typedef struct GAnm { u32 x0; u8 x4[0x10]; int t0; int t1; } GAnm;
-extern GAnm* fn_80007F10(u8* a);
-extern void* fn_80007EE4(u8* a);
-extern void* fn_8000F3D4(void* m, u16 i);
-extern int fn_80016568(GSeg* s, GMatL* m, void* e, GAnm* an);
-extern void fn_80021B68(int);
+extern GAnm* gActorOwnerClip(u8* a);
+extern void* gActorOwnerSkeleton(u8* a);
+extern void* gAnimSkeletonNodeAt(void* m, u16 i);
+extern int gParticleTextureStageSetup(GSeg* s, GMatL* m, void* e, GAnm* an);
+extern void gfxSetCullModeCached(int);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
 extern void fn_80304314(int, int, int);
-extern void* fn_8000FB88(void);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80307E48(const void* m, int id);
-extern void fn_80021784(int);
-extern void fn_8001D44C(const void* a, void* b);
+extern void gfxSetCurrentMatrixCached(int);
+extern void objectLocalMatrixBuild(const void* a, void* b);
 extern void fn_80312444(const void* a, void* b);
-extern void fn_8001E638(const void* a, void* b);
-extern void fn_80016368(GSeg* s, void* n, void* a, void* b);
-extern void* fn_80010BB0(int);
-extern u8* fn_80010DA4(void*, int);
+extern void matrixStripRotation(const void* a, void* b);
+extern void gParticleDrawMatrixBuild(GSeg* s, void* n, void* a, void* b);
+extern void* gLightAt(int);
+extern u8* gLightFindByKind(void*, int);
 extern void fn_80312DB4(const void* m, const Vec* a, Vec* b);
-extern int fn_8000AE38(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B100(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B3C8(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B690(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B958(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexTransU(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexTransV(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexRotate(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexScaleU(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexScaleV(GAnm* b, int id, f32* out, f32 frame);
 extern void fn_80312318(void* m);
 extern void fn_803128AC(void* m, f32 x, f32 y, f32 z);
 extern void fn_8031292C(void* m, f32 x, f32 y, f32 z);
@@ -84,7 +85,7 @@ static inline void tex2( f32 s, f32 t) {
     WGF = t;
 }
 static inline void setc(C4* c, u8 a, u8 b, u8 g, u8 r) { c->r = r; c->g = g; c->b = b; c->a = a; }
-void fn_800167B0(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
+void gParticleBillboardDraw(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
 /*P*/
     GPart* p;
     u32 cr;
@@ -123,10 +124,10 @@ void fn_800167B0(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
     f32 kr;
     if (m->layers == 0) return;
     p = st->parts;
-    an = fn_80007F10(a);
-    nd = fn_80007EE4(a);
-    tm = fn_80016568(s, m, e, an);
-    fn_80021B68(0);
+    an = gActorOwnerClip(a);
+    nd = gActorOwnerSkeleton(a);
+    tm = gParticleTextureStageSetup(s, m, e, an);
+    gfxSetCullModeCached(0);
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
@@ -134,16 +135,16 @@ void fn_800167B0(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
     fn_80303200(0, 0xD, 1, 4, 0);
-    fn_80307E48(fn_8000FB88(), 0);
-    fn_80021784(0);
-    fn_8001D44C(a + 0xC, view);
-    fn_80312444(fn_8000FB88(), inv);
-    fn_8001E638(view, rot33);
+    fn_80307E48(sharedCameraViewMtx(), 0);
+    gfxSetCurrentMatrixCached(0);
+    objectLocalMatrixBuild(a + 0xC, view);
+    fn_80312444(sharedCameraViewMtx(), inv);
+    matrixStripRotation(view, rot33);
     fn_80312378(inv, rot33, inv);
-    fn_80016368(s, fn_8000F3D4(nd, s->node), view, view);
+    gParticleDrawMatrixBuild(s, gAnimSkeletonNodeAt(nd, s->node), view, view);
     lit = 0;
     if (m->x4 & 0x800) {
-        u8* li = fn_80010DA4(fn_80010BB0(((s8*)a)[0x81]), 1);
+        u8* li = gLightFindByKind(gLightAt(((s8*)a)[0x81]), 1);
         if (li != 0) {
             lit = li + 8;
         }
@@ -159,11 +160,11 @@ void fn_800167B0(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
                 ksy = l->x14;
                 if (an->x0 != 0) {
                     t = p->x1C * (f32)(an->t1 - an->t0) + (f32)an->t0;
-                    fn_8000B3C8(an, s->id, &kr, t);
-                    fn_8000AE38(an, s->id, &ktx, t);
-                    fn_8000B100(an, s->id, &kty, t);
-                    fn_8000B690(an, s->id, &ksx, t);
-                    fn_8000B958(an, s->id, &ksy, t);
+                    gAnimSampleTexRotate(an, s->id, &kr, t);
+                    gAnimSampleTexTransU(an, s->id, &ktx, t);
+                    gAnimSampleTexTransV(an, s->id, &kty, t);
+                    gAnimSampleTexScaleU(an, s->id, &ksx, t);
+                    gAnimSampleTexScaleV(an, s->id, &ksy, t);
                 }
                 fn_80312318(tex);
                 if (0.0f != kr) {

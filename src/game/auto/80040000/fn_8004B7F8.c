@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_80069CE4(void *, void *, int);
+FE10_PROTO void dialogFrameDraw(void *, void *, int);
 #else
-void fn_80069CE4(int, int, int);
+void dialogFrameDraw(int, int, int);
 #endif
 
-void fn_8004B7F8(int a, int b) {
+void dialogD728Slot10Draw(int a, int b) {
 #if TARGET_PC
-    fn_80069CE4(fe10_i2p(a), fe10_i2p(b), 1);
+    dialogFrameDraw(fe10_i2p(a), fe10_i2p(b), 1);
 #else
-    fn_80069CE4(a, b, 1);
+    dialogFrameDraw(a, b, 1);
 #endif
 }

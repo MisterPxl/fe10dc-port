@@ -1,5 +1,6 @@
-/* fn_800250B0: near miss, 108 of 178 words differ. Depends on types and helpers from ../fn_800235B8.cpp; goes there in address order. */
-Str* fn_800250B0(Str* s, u32 pos, u32 n1, const char* f, const char* last, E a) {
+#include "game/names.h"
+/* stringReplaceRange: near miss, 108 of 178 words differ. Depends on types and helpers from ../fn_800235B8.cpp; goes there in address order. */
+Str* stringReplaceRange(Str* s, u32 pos, u32 n1, const char* f, const char* last, E a) {
     u32 lng, cap, size, m, n2, rest, newlen, tail;
     char* data;
     lng = s->l.lng;
@@ -62,7 +63,7 @@ Str* fn_800250B0(Str* s, u32 pos, u32 n1, const char* f, const char* last, E a) 
         t.l.len = 0;
         t.l.ptr = 0;
         if (tail != 0 && data + pos + n2 < last && last <= data + size) {
-            fn_800250B0(&t, 0, !t.l.lng ? t.s.len : t.l.len, f, last, E());
+            stringReplaceRange(&t, 0, !t.l.lng ? t.s.len : t.l.len, f, last, E());
             f = t.l.lng ? t.l.ptr : (char*)&t + 1;
         }
         if (tail != 0) {

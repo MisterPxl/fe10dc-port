@@ -1,33 +1,34 @@
-/* fn_8023BF78: open (or re-reference) an archive/file entry by name and wait until it is loaded.
-   Sibling of fn_8023C9C8; takes one more reference and returns the entry's data pointer. */
+#include "game/names.h"
+/* fileTableLoad: open (or re-reference) an archive/file entry by name and wait until it is loaded.
+   Sibling of fileTablePreload; takes one more reference and returns the entry's data pointer. */
 #include "game/rI_801DD7D4/fn_fe.h"
 extern "C" {
 extern s8 lbl_804CAA9C;
 extern void* lbl_804CBF94;
 extern u8 lbl_80390C58[];
 void* fn_8030EB98(void*);
-void fn_8023E264(int, int);
-void fn_8023E8EC(int, int);
-void fn_8023DE84(void);
-FE* fn_8023DCC0(const char*);
-FE* fn_802BC2A4(void*, FE*);
-void fn_8023B5B0(FE*, const char*);
+void fileListPurge(int, int);
+void fileListPurgeMem2(int, int);
+void fileTableDebugDump(void);
+FE* fileTableFindByName(const char*);
+FE* sound_ut_list_get_next(void*, FE*);
+void fileNodeSetName(FE*, const char*);
 int fn_80291188(const char*, const char*);
-int fn_8025F4E0(FE*, const char*);
-int fn_802396CC(FE*, const char*, u32);
-void fn_8023AC14(FE*, const char*, FE*, u32);
-int fn_8023A0BC(FE*, const char*, FE*, u32, void*);
+int archiveHasFile(FE*, const char*);
+int fileNodeInitByName(FE*, const char*, u32);
+void fileNodeInitFromMemory(FE*, const char*, FE*, u32);
+int fileNodeCreateCopy(FE*, const char*, FE*, u32, void*);
 #if TARGET_PC
-FE10_PROTO void fn_8023BE08(ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void fileDecompressStartCallback(ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
 #else
-void fn_8023BE08(void* p, void* a, void* b, void* c);
+void fileDecompressStartCallback(void* p, void* a, void* b, void* c);
 #endif
-FE* fn_8023D9B8(void);
+FE* fileNodeAlloc(void);
 u64 OSGetTime(void);
 u64 fn_8028C418(u64, u64);
 void fn_80320978(s64);
-int fn_8023AB4C(FE*);
-int fn_80238EE8(FE*);
+int fileNodeRefChain(FE*);
+int fileNodeUnrefChain(FE*);
 int fn_8031D34C(void*, void*, int);
 int fn_8031D284(void*, void*, int);
 }
@@ -42,12 +43,12 @@ static inline int nextMode(int m) {
 }
 static inline int flg(FE* e, int m) { return e->flags & m; }
 static inline FE* par(FE* e) { return e->parent; }
-static inline void inc4(FE* e) { if (flg(e, 0x10000000) != 0) fn_8023AB4C(par(e)); ++e->rc; }
+static inline void inc4(FE* e) { if (flg(e, 0x10000000) != 0) fileNodeRefChain(par(e)); ++e->rc; }
 static inline void inc3(FE* e) { if (flg(e, 0x10000000) != 0) inc4(par(e)); ++e->rc; }
 static inline void inc2(FE* e) { if (flg(e, 0x10000000) != 0) inc3(par(e)); ++e->rc; }
 static inline void inc1(FE* e) { if (flg(e, 0x10000000) != 0) inc2(par(e)); ++e->rc; }
 static inline void inc0(FE* e) { if (flg(e, 0x10000000) != 0) inc1(par(e)); ++e->rc; }
-static inline void dec4(FE* e) { if (flg(e, 0x10000000) != 0) fn_80238EE8(par(e)); --e->rc; }
+static inline void dec4(FE* e) { if (flg(e, 0x10000000) != 0) fileNodeUnrefChain(par(e)); --e->rc; }
 static inline void dec3(FE* e) { if (flg(e, 0x10000000) != 0) dec4(par(e)); --e->rc; }
 static inline void dec2(FE* e) { if (flg(e, 0x10000000) != 0) dec3(par(e)); --e->rc; }
 static inline void dec1(FE* e) { if (flg(e, 0x10000000) != 0) dec2(par(e)); --e->rc; }
@@ -80,8 +81,8 @@ static inline FE* findArc(const char* const& nm) {
     VO0N* k = (VO0N*)sLock;
     FE* a;
     k->v08();
-    for (a = fn_802BC2A4(sPad, NULL); a != NULL; a = fn_802BC2A4(sPad, a)) {
-        if (fn_8025F4E0(a, nm)) { f = a; break; }
+    for (a = sound_ut_list_get_next(sPad, NULL); a != NULL; a = sound_ut_list_get_next(sPad, a)) {
+        if (archiveHasFile(a, nm)) { f = a; break; }
     }
     k->v10();
     return f;
@@ -92,7 +93,7 @@ struct FB { u32 d : 19; u32 b12 : 1; u32 c : 3; u32 b8 : 1; u32 a : 8; };  /* ho
 struct FB { u32 a : 8; u32 b8 : 1; u32 c : 3; u32 b12 : 1; u32 d : 19; };
 #endif
 #if TARGET_PC
-struct Msg { s8 type; u8 p1[3]; FE10_P32(FE) e; u32 a8; };   /* Wii layout: also sent by m2c fn_8023BEF8 and Lmsg */
+struct Msg { s8 type; u8 p1[3]; FE10_P32(FE) e; u32 a8; };   /* Wii layout: also sent by m2c fileDecompressDoneCallback and Lmsg */
 #else
 struct Msg { s8 type; u8 p1[3]; FE* e; u32 a8; };
 #endif
@@ -127,10 +128,10 @@ static inline void post(FE* e, u32 fl) {
     m->a8 = 0;
     fn_8031D284(sQ1, m, 1);
 }
-u32 fn_8023BF78(const char* name, u32 fl) {
+u32 fileTableLoad(const char* name, u32 fl) {
     FE* e;
     if ((fl & 0x80) && (fl & 0x40)) fl &= ~0x40;
-    e = fn_8023DCC0(name);
+    e = fileTableFindByName(name);
     if (e != NULL) {
         FE_EV("found", e, fl)
 #if TARGET_PC
@@ -143,8 +144,8 @@ u32 fn_8023BF78(const char* name, u32 fl) {
                 if (flg(e, 0x800004)) {
                     FE* n;
                     waitLoaded(e);
-                    n = fn_8023D9B8();
-                    fn_8023A0BC(n, name, e, fl, fn_8023BE08);
+                    n = fileNodeAlloc();
+                    fileNodeCreateCopy(n, name, e, fl, fileDecompressStartCallback);
                     e = n;
                 }
             } else {
@@ -165,12 +166,12 @@ u32 fn_8023BF78(const char* name, u32 fl) {
         }
     } else {
         FE* a;
-        e = fn_8023D9B8();
-        fn_8023B5B0(e, name);
+        e = fileNodeAlloc();
+        fileNodeSetName(e, name);
         a = findArc(e->name);
         FE_EV("open", e, fl)
-        if (a == NULL) fn_802396CC(e, name, fl);
-        else fn_8023AC14(e, name, a, fl);
+        if (a == NULL) fileNodeInitByName(e, name, fl);
+        else fileNodeInitFromMemory(e, name, a, fl);
     }
     waitLoaded(e);
     inc0(e);

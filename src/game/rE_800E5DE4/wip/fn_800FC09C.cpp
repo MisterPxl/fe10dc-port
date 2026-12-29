@@ -1,5 +1,6 @@
-/* 800FC09C: about 25 of 117 words, ordering of the conversions and a missing frsp after fabs. Needs head of fn_800F491C for strings. */
-/* fn_800F491C (17 of 158 words), fn_800F4B94 (7 of 157), fn_800F4E08 (15 of 160): registers only. These three are the same inline, which fn_800F6AEC also expands.
+#include "game/names.h"
+/* 800FC09C: about 25 of 117 words, ordering of the conversions and a missing frsp after fabs. Needs head of unitAnimModeRefresh for strings. */
+/* unitAnimModeRefresh (17 of 158 words), unitAnimModeApply (7 of 157), unitAnimModeApplyByName (15 of 160): registers only. These three are the same inline, which unitModelStart also expands.
  * The original gives the Pick locals r30/r29 (Data1 r30); this version gives them the same register as k. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
@@ -17,37 +18,37 @@ typedef struct CData { u8 pad[0x10]; CF2* v10; } CData;
 #endif
 
 extern "C" {
-extern CData* fn_800F0AF4(int);
-extern CData* fn_800F0B04(const char*);
-extern char* fn_800F416C(MapUnit*);
-extern void* fn_8012759C(MapUnit*);
-extern int fn_800F002C(void*, int);
-extern void fn_80006E94(void*);
-extern char* fn_800F0B08(void*, int);
-extern char* fn_800F0C18(void*);
-extern char* fn_800F0BC8(void*);
-extern void* fn_8023F1A4(char*, int);
-extern void fn_80009090(void*, char*);
-extern void fn_80009030(void*, char*);
-extern char* fn_800F47FC(MapUnit*, u8);
-extern void fn_800092D4(void*, char*, int);
-extern void fn_80006F20(void*);
-extern s16 fn_801237EC(MapUnit*);
-extern int fn_801092C4(void*);
-extern int fn_800F130C(void*, int, int);
-extern void* fn_800F0CBC(void*, int, int);
-extern void fn_80008B50(void*);
-extern void fn_80008F6C(void*, void*);
-extern void fn_800F5090(MapUnit*);
-extern int fn_800F0994(const char*);
-extern AnimInfo* fn_80007F10(void*);
-extern void fn_8000866C(void*, f32);
-extern int fn_80007630(void*, const char*);
-extern void fn_80007ABC(void*, int);
-extern void fn_800F634C(MapUnit*);
-extern void fn_80008F20(void*, u8);
-extern void fn_80008F54(void*, int);
-extern void fn_80008F5C(void*, u8);
+extern CData* animRecordAt(int);
+extern CData* residentRecordFindByName(const char*);
+extern char* unitAnimSetName(MapUnit*);
+extern void* unitEquippedWeaponSlot(MapUnit*);
+extern int unitWeaponAnimKindId(void*, int);
+extern void gActorReset(void*);
+extern char* unitModelFilePathBuild(void*, int);
+extern char* unitModelSkeletonPathBuild(void*);
+extern char* unitModelBodyPathBuild(void*);
+extern void* fileLoadByName(char*, int);
+extern void gActorSkeletonReplace(void*, char*);
+extern void gActorMaterialsReplace(void*, char*);
+extern char* unitVoiceSheetPath(MapUnit*, u8);
+extern void gActorSheetReplaceWithPaletteIndex(void*, char*, int);
+extern void gActorBuffersAllocate(void*);
+extern s16 unitEffectiveMaxHp(MapUnit*);
+extern int unitStatusAnyActiveAlt(void*);
+extern int unitAnimSlotHasEntry(void*, int, int);
+extern void* unitAnimFilePathResolve(void*, int, int);
+extern void gActorBlendDelete(void*);
+extern void gActorClipSwap(void*, void*);
+extern void unitAnimStateRebuild(MapUnit*);
+extern int animModeIndexByName(const char*);
+extern AnimInfo* gActorOwnerClip(void*);
+extern void gAnimSetTime(void*, f32);
+extern int gActorFindBoneByName(void*, const char*);
+extern void gActorBonesShiftStateSet(void*, int);
+extern void unitModelMaterialsSetup(MapUnit*);
+extern void gActorSetAlpha(void*, u8);
+extern void gActorSetDrawPriority(void*, int);
+extern void gActorLightGroupSet(void*, u8);
 
 #pragma pool_strings on
 void pool_7ba4() {
@@ -81,20 +82,20 @@ static inline CData* Data(MapUnit* m) {
     char* s;
     CData* r;
     if (m->unkDA >= 0) {
-        return fn_800F0AF4(m->unkDA);
+        return animRecordAt(m->unkDA);
     }
-    s = fn_800F416C(m);
+    s = unitAnimSetName(m);
     if (s == 0 || *s == 0) {
-        return fn_800F0B04("AID_DUMMY");
+        return residentRecordFindByName("AID_DUMMY");
     }
-    r = fn_800F0B04(s);
+    r = residentRecordFindByName(s);
     if (r == 0) {
-        r = fn_800F0B04("AID_DUMMY");
+        r = residentRecordFindByName("AID_DUMMY");
     }
     return r;
 }
 static inline int Weapon(MapUnit* m) {
-    return m->unkD8 >= 0 ? m->unkD8 : fn_800F002C(fn_8012759C(m), 0);
+    return m->unkD8 >= 0 ? m->unkD8 : unitWeaponAnimKindId(unitEquippedWeaponSlot(m), 0);
 }
 typedef struct S10 { u8 pad[0x15]; u8 b15; } S10;
 #if TARGET_PC
@@ -102,15 +103,15 @@ typedef struct D10 { u8 pad[0x10]; FE10_BP32(S10) v10; } D10;
 #else
 typedef struct D10 { u8 pad[0x10]; S10* v10; } D10;
 #endif
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
-int fn_800FC09C(MapUnit* m, f32 s) {
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
+int unitTurnStepCompute(MapUnit* m, f32 s) {
     D10* d = (D10*)Data(m);
     u16 sp = d->v10->b15 * 10;
     f32 a = 0.015625f * m->angle;
     int x = __fabs((s - (int)(s / 360.0f) * 360) - (a - (int)(a / 360.0f) * 360));
     if (x > 0xB4) x = 0x168 - x;
     {
-        int v = fn_8001EBC8(2, 0.0f, sp, 180.0f, x);
+        int v = easeOutCurve(2, 0.0f, sp, 180.0f, x);
         int r = v / 16.666666f;
         if (r < 4) r = 4;
         return r;

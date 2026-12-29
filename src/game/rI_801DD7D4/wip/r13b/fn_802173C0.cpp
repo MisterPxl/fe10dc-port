@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E174(int, u32);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-void fn_800CB3A8(f32, f32, int, int, int, int, int, const char*, ...);
-void fn_801D8ADC(int, int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxStateLoadTexture(int, u32);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+void textDrawFormattedSized(f32, f32, int, int, int, int, int, const char*, ...);
+void scrollListRowFrameDraw(int, int, int, int);
 extern u8 lbl_803E7290[];
 extern char lbl_80371974[];
 typedef void (RObj::*MF)(void*);
@@ -60,8 +61,8 @@ class KV { public: virtual void v08(); virtual void v0c(); virtual void v10(); v
 static inline int cen(int h, int v) { return (h - v) >> 1; }
 static inline int cen2(K* o, int v) { return (o->a54 - v) >> 1; }
 static inline int cen3(K* o) { int h = o->a54; return (h - FONT->v50()) >> 1; }
-static inline int cen4(K* o) { int h = o->a54; return (h - fn_800CB0FC(1.0f, -1)) >> 1; }
-void fn_802173C0(K* o, void* a) {
+static inline int cen4(K* o) { int h = o->a54; return (h - textLineHeightScaled(1.0f, -1)) >> 1; }
+void shopRowsDraw(K* o, void* a) {
     /*P*/
     int ty2;
     int en;
@@ -86,32 +87,32 @@ void fn_802173C0(K* o, void* a) {
     h1 = o->a54;
     ty2 = (h1 - FONT->v50()) >> 1;
     h2 = o->a54;
-    ty = (h2 - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_800CA3DC(1.0f, fn_800D0864(lbl_80371974 + 0x81), -1);
+    ty = (h2 - textLineHeightScaled(1.0f, -1)) >> 1;
+    textWidthEscaped(1.0f, messageTextResolve(lbl_80371974 + 0x81), -1);
     i = 0;
     sp = lbl_803718F0;
     ofs = 0;
     for (; i < 6; i++) {
         tbl = o->a6c;
-        fn_8007E154();
-        fn_8007E174(0, (u16)(o->a38 | 3));
-        fn_8007E164();
+        gfxStateBegin();
+        gfxStateLoadTexture(0, (u16)(o->a38 | 3));
+        gfxStateEnd();
         en = 0;
         if (o->a70 == 1 || ((KV*)o)->v60(i) != 0) en = 1;
         en2 = en ? 1 : 0;
 #if TARGET_PC
-        s = fn_800D0864(((const char*)fe10_p32(*(u32*)(tbl + ofs))));
+        s = messageTextResolve(((const char*)fe10_p32(*(u32*)(tbl + ofs))));
 #else
-        s = fn_800D0864(*(const char**)(tbl + ofs));
+        s = messageTextResolve(*(const char**)(tbl + ofs));
 #endif
-        fn_800CB3A8(1.0f, 0.0f, (s16)(x + FONT->v4c() + 4), (s16)(y + ty), en2, 1, 0, s);
-        fn_8007E154();
-        fn_8007E720(0.2f);
-        fn_8007E164();
-        fn_801D8ADC(x, (s16)(y + o->a54 - 0xc), w, 0x10);
-        fn_8007E154();
-        fn_8007E720(-0.1f);
-        fn_8007E164();
+        textDrawFormattedSized(1.0f, 0.0f, (s16)(x + FONT->v4c() + 4), (s16)(y + ty), en2, 1, 0, s);
+        gfxStateBegin();
+        gfxDepthAdd(0.2f);
+        gfxStateEnd();
+        scrollListRowFrameDraw(x, (s16)(y + o->a54 - 0xc), w, 0x10);
+        gfxStateBegin();
+        gfxDepthAdd(-0.1f);
+        gfxStateEnd();
         FONT->v18(x, (s16)y + ty2, *sp);
         sp++;
         y += o->a54;

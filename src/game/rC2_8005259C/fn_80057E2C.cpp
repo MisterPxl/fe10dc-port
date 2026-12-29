@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 /* Camera arc setup: control point above the midpoint, step count from distance. */
 struct Nd { u8 p[4]; f32 x, y, z; };
@@ -26,9 +27,9 @@ struct Arc {
 #endif
 extern "C" {
 extern u8 lbl_803EC898[];
-f32 fn_80113F00(void*, f32, f32);
+f32 mapHeightAt(void*, f32, f32);
 f64 fn_80295CF0(f64);
-void fn_80057E2C(Arc* a) {
+void moveBezierSetupToTile(Arc* a) {
     /*P*/
     f32 cx; f32 cy; f32 dy; f32 dx; f32 d; f32 h; f32 r; f32 l1; f32 k; f32 byy; f32 bxx; f32 cy2; f32 ay2; f32 cz; f32 sx; f32 sz; f32 ez; f32 h2; f32 az2; f32 sy; f32 half; f32 cx2; f32 ax2; f32 ex; f32 ey; 
     /*E*/
@@ -37,10 +38,10 @@ void fn_80057E2C(Arc* a) {
     a->ax = x;
     f32 y = n->y;
     a->ay = y;
-    a->az = fn_80113F00(lbl_803EC898, x, y);
+    a->az = mapHeightAt(lbl_803EC898, x, y);
     a->cx = a->tx + 0.5f;
     a->cy = a->ty + 0.5f;
-    a->cz = fn_80113F00(lbl_803EC898, a->tx, a->ty);
+    a->cz = mapHeightAt(lbl_803EC898, a->tx, a->ty);
     ay2 = a->ay;
     h2 = a->cz;
     cy2 = a->cy;

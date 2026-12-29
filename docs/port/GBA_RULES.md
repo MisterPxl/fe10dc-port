@@ -45,7 +45,7 @@ Sources of the formulas, read on 2026-12-22: [Serenes Forest](https://serenesfor
 `expected.py` computes every number again from the project, not from the module. With the rules the player strikes twice (speed 5 against 1), without them the enemy does (0 against 6).
 The player's weapon weighs more than strength and speed together: the game stops the speed at 0 before the hook. The first version of the module did not count with that and gave
 slow units with a heavy weapon too much speed. The Prologue below showed it; the check now has such a unit, and the old module fails it.
-The player's weapon is effective against the class of the enemy: might 4, triangle 1 and strength 2 give 17 without the rules and 12 with them. The game's own code says the same (`fn_8002F220`).
+The player's weapon is effective against the class of the enemy: might 4, triangle 1 and strength 2 give 17 without the rules and 12 with them. The game's own code says the same (`battleForecastCompute`).
 That the triangle is doubled as well is our reading of the formula: the pages below give the factor, not this detail.
 Rolls are forced to hit: a fight without damage and a level-up without a gain were only checked as formulas.
 

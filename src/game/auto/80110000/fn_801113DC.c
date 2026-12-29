@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern u8 lbl_803680E8[0x678];
 
-s8 *fn_801113DC(s32 arg0) {
+s8 *weaponRankTextFromExp(s32 arg0) {
     if (arg0 >= 0x14B) {
         return lbl_803680E8 + 0x639;
     }

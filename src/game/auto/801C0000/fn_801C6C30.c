@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_80083B78(void *);
-FE10_PROTO float fn_8017F68C(int, float, float, float, float);
+FE10_PROTO void nodeUnblock(void *);
+FE10_PROTO float easeValue(int, float, float, float, float);
 #else
-M2C_UNK fn_80083B78();
-f32 fn_8017F68C();
+M2C_UNK nodeUnblock();
+f32 easeValue();
 #endif
 extern f32 lbl_804CF390;
 extern f32 lbl_804CF470;
@@ -14,7 +15,7 @@ extern f32 lbl_804CF520;
 extern f32 lbl_804CF6C0;
 extern f32 lbl_804CF6CC;
 
-void fn_801C6C30(s8 *arg0) {
+void xinfoUnitSlideInStep(s8 *arg0) {
     f32 f0, f1;
     s16 temp_r4;
     s16 temp_r4_2;
@@ -28,18 +29,18 @@ void fn_801C6C30(s8 *arg0) {
     M2C_FIELD(temp_r31, s16 *, 8) = (s16) (M2C_FIELD(temp_r31, s16 *, 8) - 1);
     if ((s32) M2C_FIELD(temp_r31, s32 *, 0x10) == 1) {
         temp_r4 = M2C_FIELD(temp_r31, s16 *, 8);
-#if TARGET_PC   /* fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d): temp_r4 was a stale r4 */
-        M2C_FIELD(temp_r31, f32 *, 0x1C) = fn_8017F68C(4, lbl_804CF520, lbl_804CF390, (f32) (7 - temp_r4), lbl_804CF6C0);
+#if TARGET_PC   /* easeValue(int mode, f32 from, f32 to, f32 t, f32 d): temp_r4 was a stale r4 */
+        M2C_FIELD(temp_r31, f32 *, 0x1C) = easeValue(4, lbl_804CF520, lbl_804CF390, (f32) (7 - temp_r4), lbl_804CF6C0);
 #else
-        M2C_FIELD(temp_r31, f32 *, 0x1C) = fn_8017F68C(4, temp_r4, lbl_804CF520, lbl_804CF390, (f32) (7 - temp_r4), lbl_804CF6C0);
+        M2C_FIELD(temp_r31, f32 *, 0x1C) = easeValue(4, temp_r4, lbl_804CF520, lbl_804CF390, (f32) (7 - temp_r4), lbl_804CF6C0);
 #endif
         M2C_FIELD(temp_r31, f32 *, 0x28) = (f32) lbl_804CF474;
     } else {
         temp_r4_2 = M2C_FIELD(temp_r31, s16 *, 8);
-#if TARGET_PC   /* fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d): temp_r4_2 was a stale r4 */
-        M2C_FIELD(temp_r31, f32 *, 0x1C) = fn_8017F68C(4, lbl_804CF6CC, lbl_804CF390, (f32) (7 - temp_r4_2), lbl_804CF6C0);
+#if TARGET_PC   /* easeValue(int mode, f32 from, f32 to, f32 t, f32 d): temp_r4_2 was a stale r4 */
+        M2C_FIELD(temp_r31, f32 *, 0x1C) = easeValue(4, lbl_804CF6CC, lbl_804CF390, (f32) (7 - temp_r4_2), lbl_804CF6C0);
 #else
-        M2C_FIELD(temp_r31, f32 *, 0x1C) = fn_8017F68C(4, temp_r4_2, lbl_804CF6CC, lbl_804CF390, (f32) (7 - temp_r4_2), lbl_804CF6C0);
+        M2C_FIELD(temp_r31, f32 *, 0x1C) = easeValue(4, temp_r4_2, lbl_804CF6CC, lbl_804CF390, (f32) (7 - temp_r4_2), lbl_804CF6C0);
 #endif
         M2C_FIELD(temp_r31, f32 *, 0x28) = (f32) lbl_804CF474;
     }
@@ -48,7 +49,7 @@ void fn_801C6C30(s8 *arg0) {
     M2C_FIELD(temp_r31, f32 *, 0x18) = f1;
     M2C_FIELD(temp_r31, f32 *, 0x24) = f0;
     if ((s16) M2C_FIELD(temp_r31, s16 *, 8) <= 0) {
-        fn_80083B78(arg0);
+        nodeUnblock(arg0);
     }
 }
 

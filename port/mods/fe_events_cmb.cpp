@@ -3,18 +3,19 @@
 // Shared helpers: fe_common.hpp.
 #include "fe_common.hpp"
 #include "fe_events_cmb_logic.hpp"
+#include "fe10/names.h"
 
 using namespace fe10::fe;
 
 extern "C" {
-// The game's builtin table (rG fn_800C358C.cpp): fn_800C3784 allocates lbl_804CB6AC entries of
+// The game's builtin table (rG fn_800C358C.cpp): scriptPoolsCreate allocates lbl_804CB6AC entries of
 // 16 bytes {name, function, file, s8 kind 0, u8 argc} at lbl_804CB6B0; lbl_804CB6AE counts the
-// registrations. Zero until fn_8009CF6C runs at boot.
+// registrations. Zero until scriptSystemInit runs at boot.
 extern int16_t lbl_804CB6AC;
 extern int16_t lbl_804CB6AE;
 extern void* lbl_804CB6B0;
-int fn_800C3C3C(const char* name, void* func, uint8_t nargs); // the game's registrar, BOOL
-void* fn_80076F54(const char* name);                          // the global name hash: lookup
+int scriptRegisterCommand(const char* name, void* func, uint8_t nargs); // the game's registrar, BOOL
+void* residentSymbolFind(const char* name);                          // the global name hash: lookup
 }
 
 extern "C" {
@@ -24,11 +25,11 @@ Fe10Result fe10_fe_cmb_insert(const char* name, int argc, uint32_t handle) {
     if (!cmb::valid_name(name) || argc < 0 || argc > cmb::maxArgs || cmb::handle_id(handle) < 0)
         return FE10_INVALID_ARGUMENT;
     if (!fe10_fe_cmb_table_ready()) return FE10_UNAVAILABLE;
-    // A free slot: fn_800C3C3C itself refuses a full table, but then sets the script error word.
+    // A free slot: scriptRegisterCommand itself refuses a full table, but then sets the script error word.
     if (lbl_804CB6AE < 0 || lbl_804CB6AE >= lbl_804CB6AC) return FE10_ERROR;
     // A registered name (any loaded script function or native with the same key) would hide the
     // builtin or be hidden by it: refuse.
-    if (fn_80076F54(name) != nullptr) return FE10_ERROR;
+    if (residentSymbolFind(name) != nullptr) return FE10_ERROR;
     // The table and the name hash keep 32-bit name addresses: copy the name into the window
     // (fe10_alloc, game thread only, never freed; at most maxBuiltins names of 48 bytes).
     const size_t n = strlen(name);
@@ -37,11 +38,11 @@ Fe10Result fe10_fe_cmb_insert(const char* name, int argc, uint32_t handle) {
     memcpy(copy, name, n + 1);
     // The function word becomes the handle: fe10_c32 of fe10_win + handle is the handle itself.
     void* word = reinterpret_cast<void*>(fe10_win + handle);
-    return fn_800C3C3C(copy, word, static_cast<uint8_t>(argc)) ? FE10_OK : FE10_ERROR;
+    return scriptRegisterCommand(copy, word, static_cast<uint8_t>(argc)) ? FE10_OK : FE10_ERROR;
 }
 
 int fe10_fe_cmb_args(const void* vm, const int* args, int argc) {
-    // `vm` is the game's VM struct as fn_801D20D4 holds it (a game global, possibly outside the
+    // `vm` is the game's VM struct as scriptVmCallNative holds it (a game global, possibly outside the
     // window); `args` is its stack pointer, a window address.
     if (!vm || !args) return 0;
     const uintptr_t a = reinterpret_cast<uintptr_t>(args);

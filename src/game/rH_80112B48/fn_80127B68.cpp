@@ -1,19 +1,20 @@
+#include "game/names.h"
 /* Find the partner unit of a side, 80127B68 and 80127CA0. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern void fn_8010E41C(u8*, int);
-Unit* fn_80127B68(Unit* u) {
+extern void armyRelationTableBuild(u8*, int);
+Unit* unitFindGroupLeader(Unit* u) {
     u8* t;
     u32 f;
     int i;
     Unit* v;
-#if TARGET_PC   /* fn_8010E41C fills 0xB bytes */
+#if TARGET_PC   /* armyRelationTableBuild fills 0xB bytes */
     u8 tbl[0xB];
 #else
     u8 tbl[5];
 #endif
-    fn_8010E41C(tbl, 5);
+    armyRelationTableBuild(tbl, 5);
     for (i = 1; i <= 0xfe; i++) {
         v = UnitGet(i);
         if (v->person) {
@@ -28,12 +29,12 @@ Unit* fn_80127B68(Unit* u) {
     }
     return 0;
 }
-Unit* fn_80127CA0(Unit* u) {
+Unit* unitFindTeamCommander(Unit* u) {
     u8* t;
     u32 f;
     int i;
     Unit* v;
-#if TARGET_PC   /* fn_8010E41C fills 0xB bytes */
+#if TARGET_PC   /* armyRelationTableBuild fills 0xB bytes */
     u8 tbl[0xB];
 #else
     u8 tbl[5];
@@ -41,7 +42,7 @@ Unit* fn_80127CA0(Unit* u) {
     if (u->u117 == 0) {
         return 0;
     }
-    fn_8010E41C(tbl, 0);
+    armyRelationTableBuild(tbl, 0);
     for (i = 1; i <= 0xfe; i++) {
         v = UnitGet(i);
         if (v->person) {

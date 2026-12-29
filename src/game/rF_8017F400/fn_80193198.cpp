@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 extern "C" {
@@ -153,32 +154,32 @@ typedef struct SysInfo {
 extern char* lbl_80388610[7];
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4EC;
-extern int fn_8011B77C(void* skills, void* sid);
+extern int skillTableHasName(void* skills, void* sid);
 extern int fn_8028DB44(int x); /* abs */
-extern void fn_80083DC4(void* proc, int result);
-extern int fn_800AE654(void);
-extern SysInfo* fn_8024BC94(void);
-extern void fn_8023F1A0(char* path, int x);
-extern void* fn_8001D3B4(char* path);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
+extern void procScriptGotoState(void* proc, int result);
+extern int battleSeqProcExists(void);
+extern SysInfo* saveSystemBlockAddress(void);
+extern void filePreloadByName(char* path, int x);
+extern void* sheetLoad(char* path);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void* tex, p32arg, int b);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void* tex, p32arg, int b);
 #else
-extern void fn_8007E374(void* tex, int a, int b);
+extern void gfxStateLoadSheetTexture(void* tex, int a, int b);
 #endif
-extern void* fn_800CD204(int x);
-extern void fn_80176B54(int a, int b, int c, void* d, int e, int f, int g, int h, int i, int j);
-extern void fn_800800D4(int x);
-extern void fn_80080430(f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
-extern void fn_80080578(int x);
-extern void fn_80080308(void);
-extern void fn_8007E7DC(int a);
-extern void fn_8007E7F4(void);
-extern void fn_80193774(void* tex, f32 a, f32 b, int x, int y, int c);
-extern f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 t);
-extern void fn_80083B78(void* proc);
+extern void* textColourGet(int x);
+extern void numberDrawDigits(int a, int b, int c, void* d, int e, int f, int g, int h, int i, int j);
+extern void gfxDrawBegin(int x);
+extern void gfxSetQuadRectOffset(f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
+extern void drawStateQuadFinish(int x);
+extern void gfxDrawEnd(void);
+extern void gfxSetAlphaScale(int a);
+extern void gfxResetState(void);
+extern void laguzGaugeDraw(void* tex, f32 a, f32 b, int x, int y, int c);
+extern f32 lerpFloat(f32 a, f32 b, f32 c, f32 t);
+extern void nodeUnblock(void* proc);
 #if TARGET_PC
 class Pad {
 public:
@@ -262,16 +263,16 @@ public:
 extern Pad* lbl_804CB5B8;
 extern u8 lbl_8038862C[0x74];
 extern u8 lbl_803886A0[0x38];
-extern SoundChan* fn_8024F3FC(s8 ch);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern void fn_8001D424(void* p);
-extern void fn_800811E4(void* cls, void* parent);
-extern void fn_801AA070(BRealUnit* u, void* parent);
-extern int fn_80068D74(void);
-extern void fn_800FAFF0(BRealUnit* u, int x);
-extern void fn_80026000(BEventQueue* q);
-extern int fn_800262A8(BEventQueue* q, int type);
-extern int fn_800262F4(BEventQueue* q, int type);
+extern SoundChan* soundBgmSlotGet(s8 ch);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern void sheetHandleRelease(void* p);
+extern void procChildSpawnByPriority(void* cls, void* parent);
+extern void levelUpNodeCreate(BRealUnit* u, void* parent);
+extern int mapVisualizeIsUnheld(void);
+extern void cursorMoveToUnit(BRealUnit* u, int x);
+extern void eventListRewind(BEventQueue* q);
+extern int eventHasType(BEventQueue* q, int type);
+extern int eventValueOfType(BEventQueue* q, int type);
 
 extern BattleState lbl_803C8E80;
 
@@ -327,7 +328,7 @@ static inline BOOL BS_ShowExp(void)
     return (lbl_803C8E80.flags & 0x10) ? FALSE : ((lbl_803C8E80.flags & 0x800) != 0);
 }
 
-BRealUnit* fn_80193198(void)
+BRealUnit* battleFindPlayerSideUnit(void)
 {
     int i;
     for (i = 0; i < 2; i++) {
@@ -347,13 +348,13 @@ BRealUnit* fn_80193198(void)
     return NULL;
 }
 
-void fn_80193294(BResultStats* out)
+void levelUpGainsCollect(BResultStats* out)
 {
     s16 saved;
     BEventQueue* q;
     q = &lbl_803C8E80.q;
     saved = lbl_803C8E80.q.pos;
-    fn_80026000(q);
+    eventListRewind(q);
     out->v[0] = 0;
     out->v[1] = 0;
     out->v[2] = 0;
@@ -406,54 +407,54 @@ end:
     q->pos = saved;
 }
 
-void fn_80193404(BResult* r)
+void levelUpInfoFill(BResult* r)
 {
     r->unit = BS_GetPlayerUnit();
-    r->xa = fn_800262A8(&lbl_803C8E80.q, 0x31);
-    r->x4 = fn_800262F4(&lbl_803C8E80.q, 0x2D);
-    r->x6 = fn_800262F4(&lbl_803C8E80.q, 0x2E);
-    r->x8 = fn_800262F4(&lbl_803C8E80.q, 0x2F);
-    r->x9 = fn_800262F4(&lbl_803C8E80.q, 0x30);
-    fn_80193294(&r->stats);
+    r->xa = eventHasType(&lbl_803C8E80.q, 0x31);
+    r->x4 = eventValueOfType(&lbl_803C8E80.q, 0x2D);
+    r->x6 = eventValueOfType(&lbl_803C8E80.q, 0x2E);
+    r->x8 = eventValueOfType(&lbl_803C8E80.q, 0x2F);
+    r->x9 = eventValueOfType(&lbl_803C8E80.q, 0x30);
+    levelUpGainsCollect(&r->stats);
 }
 
-void fn_80193590(void* tex, int x, int y, int max, int cur)
+void expGaugeDraw(void* tex, int x, int y, int max, int cur)
 {
     int w;
-    fn_8007E154();
-    fn_8007E4E4(x, y, 100.0f, 1.0f);
-    fn_8007E374(tex, 2, 0x11);
-    fn_8007E164();
-    fn_80176B54(0xF9, 0x1C, 2, fn_800CD204(1), 0, 0, 0x11, 0x18, 0x10, cur);
+    gfxStateBegin();
+    transformSetTranslateScale(x, y, 100.0f, 1.0f);
+    gfxStateLoadSheetTexture(tex, 2, 0x11);
+    gfxStateEnd();
+    numberDrawDigits(0xF9, 0x1C, 2, textColourGet(1), 0, 0, 0x11, 0x18, 0x10, cur);
     w = (cur << 7) / max;
     if (w > 0) {
         if (w < 2) {
             w = 2;
         }
-        fn_8007E154();
-        fn_8007E4E4(x, y, 100.0f, 1.0f);
-        fn_8007E374(tex, 1, 0x11);
-        fn_8007E164();
-        fn_800800D4(2);
-        fn_80080430(81.0f, 35.0f, 0.0f, 0.0f, w, 16.0f);
-        fn_80080578(0);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(x, y, 100.0f, 1.0f);
+        gfxStateLoadSheetTexture(tex, 1, 0x11);
+        gfxStateEnd();
+        gfxDrawBegin(2);
+        gfxSetQuadRectOffset(81.0f, 35.0f, 0.0f, 0.0f, w, 16.0f);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
     }
-    fn_8007E154();
-    fn_8007E4E4(x, y, 100.0f, 1.0f);
-    fn_8007E374(tex, 0, 0x11);
-    fn_8007E164();
-    fn_800800D4(2);
-    fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, 288.0f, 80.0f);
-    fn_80080578(0);
-    fn_80080308();
+    gfxStateBegin();
+    transformSetTranslateScale(x, y, 100.0f, 1.0f);
+    gfxStateLoadSheetTexture(tex, 0, 0x11);
+    gfxStateEnd();
+    gfxDrawBegin(2);
+    gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, 288.0f, 80.0f);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
 }
 
-void fn_80193A2C(ExpProc* p)
+void expWindowLevelUpSetup(ExpProc* p)
 {
     BResult r;
     BPerson* pd;
-    fn_80193404(&r);
+    levelUpInfoFill(&r);
     p->unit = r.unit;
     p->x38 = r.x4;
     p->x3c = r.x4;
@@ -482,7 +483,7 @@ void fn_80193A2C(ExpProc* p)
         p->count++;
     }
     if (p->count == 0) {
-        fn_80083DC4(p, 99);
+        procScriptGotoState(p, 99);
         return;
     }
     if (p->max < p->x3a) {
@@ -493,7 +494,7 @@ void fn_80193A2C(ExpProc* p)
     }
     if (p->x44 != 0) {
         pd = p->unit->person;
-        if (fn_8011B77C(pd->skills, lbl_804CA4E8) && !fn_8011B77C(pd->skills, lbl_804CA4EC)) {
+        if (skillTableHasName(pd->skills, lbl_804CA4E8) && !skillTableHasName(pd->skills, lbl_804CA4EC)) {
             pd = pd->base;
         }
         if (pd != NULL) {
@@ -508,55 +509,55 @@ void fn_80193A2C(ExpProc* p)
             }
         }
     }
-    if (fn_800AE654()) {
+    if (battleSeqProcExists()) {
         p->x31 = 3;
     } else {
         p->x31 = 0;
     }
-    fn_8023F1A0(lbl_80388610[fn_8024BC94()->lang], 0);
+    filePreloadByName(lbl_80388610[saveSystemBlockAddress()->lang], 0);
 }
 
-void fn_80193DD8(ExpProc* p)
+void expWindowSheetLoad(ExpProc* p)
 {
-    p->tex = fn_8001D3B4(lbl_80388610[fn_8024BC94()->lang]);
+    p->tex = sheetLoad(lbl_80388610[saveSystemBlockAddress()->lang]);
 }
 
-void fn_80193E24(ExpProc* p)
+void procExpWindowDraw(ExpProc* p)
 {
-    fn_8007E154();
-    fn_8007E7DC(p->alpha);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetAlphaScale(p->alpha);
+    gfxStateEnd();
     if (p->x3a != 0) {
-        fn_80193590(p->tex, 0xA0, 0xE0, 100, p->x38 % 100);
+        expGaugeDraw(p->tex, 0xA0, 0xE0, 100, p->x38 % 100);
     }
     if (p->x44 != 0) {
-        fn_80193774(p->tex, 30.0f, p->x40, 0xAC, 0x130, p->x32);
+        laguzGaugeDraw(p->tex, 30.0f, p->x40, 0xAC, 0x130, p->x32);
     }
-    fn_8007E7F4();
+    gfxResetState();
 }
 
-void fn_80193ED0(ExpProc* p)
+void expWindowFadeInUpdate(ExpProc* p)
 {
     p->timer++;
-    p->alpha = fn_8001EF30(0.0f, 255.0f, 8.0f, p->timer);
+    p->alpha = lerpFloat(0.0f, 255.0f, 8.0f, p->timer);
     if (p->timer == 8) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_80193F54(ExpProc* p)
+void expWindowTimerClearA(ExpProc* p)
 {
     p->timer = 0;
 }
 
-void fn_80193F60(ExpProc* p)
+void procExpWindowUpdate(ExpProc* p)
 {
     p->timer++;
     if (p->timer <= p->x3a) {
-        p->x38 = fn_8001EF30(p->x3c, p->x3e, p->x3a, p->timer);
+        p->x38 = lerpFloat(p->x3c, p->x3e, p->x3a, p->timer);
     }
     if (p->timer <= p->x44) {
-        p->x40 = fn_8001EF30(p->x46, p->x48, p->x44, p->timer);
+        p->x40 = lerpFloat(p->x46, p->x48, p->x44, p->timer);
     }
     if (lbl_804CB5B8->getHeld() & 0xFFF0) {
         if (p->x3e != 100) {
@@ -564,71 +565,71 @@ void fn_80193F60(ExpProc* p)
             p->x40 = p->x48;
             p->timer = p->max;
         }
-        fn_80083DC4(p, 10);
+        procScriptGotoState(p, 10);
         return;
     }
     if (p->timer & 1) {
-        fn_80253EE4(0.0f, "SFX_SYS_EX_POINT1");
+        soundSfxStart(0.0f, "SFX_SYS_EX_POINT1");
     }
     if (p->timer >= p->max) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_80194108(ExpProc* p)
+void expWindowTimerClearB(ExpProc* p)
 {
     p->timer = 0;
 }
 
-void fn_80194114(ExpProc* p)
+void expWindowFadeOutUpdate(ExpProc* p)
 {
     p->timer++;
-    p->alpha = fn_8001EF30(192.0f, 0.0f, 8.0f, p->timer);
+    p->alpha = lerpFloat(192.0f, 0.0f, 8.0f, p->timer);
     if (p->timer == 8) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_80194198(ExpProc* p)
+void procExpWindowDtor(ExpProc* p)
 {
     if (p->tex != NULL) {
-        fn_8001D424(p->tex);
+        sheetHandleRelease(p->tex);
     }
     if (lbl_803C8E80.flags & 0x10) {
-        SoundChan* c = fn_8024F3FC((s8)p->x31);
+        SoundChan* c = soundBgmSlotGet((s8)p->x31);
         if (c != NULL && c->isPlaying()) {
             c->setVolume(1.0f, 1000.0f);
         }
     }
 }
 
-int fn_80194234(void* parent)
+int procExpWindowSpawn(void* parent)
 {
     if (!(lbl_803C8E80.flags & 0x400) && !(lbl_803C8E80.flags & 0x10000)) {
         return 0;
     }
-    fn_800811E4(lbl_8038862C, parent);
+    procChildSpawnByPriority(lbl_8038862C, parent);
     return 1;
 }
 
-int fn_80194288(void* parent)
+int levelUpNodeCreateIfActive(void* parent)
 {
     if (!BS_ShowExp()) {
         return 0;
     }
-    fn_801AA070(BS_GetPlayerUnit(), parent);
+    levelUpNodeCreate(BS_GetPlayerUnit(), parent);
     return 1;
 }
 
-void fn_801943D8(ExpProc* p)
+void levelUpFocusActiveUnit(ExpProc* p)
 {
-    if (fn_80068D74()) {
+    if (mapVisualizeIsUnheld()) {
         BRealUnit* u = BS_GetPlayerUnit();
         if (u != NULL) {
-            fn_800FAFF0(u, 0);
+            cursorMoveToUnit(u, 0);
         }
     } else {
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
     }
 }
 
@@ -646,12 +647,12 @@ static inline BOOL BS_NeedResult(void)
     return (lbl_803C8E80.flags & 0x10) != 0;
 }
 
-int fn_80194524(void* parent)
+int procGrowSeqSpawn(void* parent)
 {
     if (!BS_NeedResult()) {
         return 0;
     }
-    fn_800811E4(lbl_803886A0, parent);
+    procChildSpawnByPriority(lbl_803886A0, parent);
     return 1;
 }
 

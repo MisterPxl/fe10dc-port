@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_801335C4 (cursor model update; fn_80133034 and fn_80133B10 share the Root/Heights/Children parts): about 40 of 339 words.
+#include "game/names.h"
+/* NOT MATCHING, not compiled. mapCursorPlaceOnTerrain (cursor model update; mapCursorAnimateAndPlace and mapCursorStartAt share the Root/Heights/Children parts): about 40 of 339 words.
    Stack layout and integer registers of Children are right. Left: in Heights the W base wants r31 and "same" r30 (ours swapped), loop-1 px/py want f28/f27 (ours f30/f31);
    in Children px/py/pz want f31/f30/f29 above the hoisted 90.0f/deg constants (ours constants on top). Declaration order, by-reference locals and named constants did not move them.
    Self-contained: the struct header is copied in. */
@@ -61,8 +62,8 @@ extern GmC lbl_803CAB38;
 extern MapH lbl_803EC898;
 extern f32 lbl_80385F58[4];
 extern f32 lbl_80385F68[4];
-extern f32 fn_801142F0(MapH*, f32, f32);
-extern void fn_80118B20(MapH*, Mtx, int, int, f32, f32);
+extern f32 mapSurfaceHeightAt(MapH*, f32, f32);
+extern void mapNormalAtPoint(MapH*, Mtx, int, int, f32, f32);
 extern void fn_8031292C(Mtx, f32, f32, f32);
 extern void fn_80312654(Mtx, int, f32);
 extern void fn_80312378(const Mtx, const Mtx, Mtx);
@@ -71,10 +72,10 @@ extern void fn_80312344(const Mtx, Mtx);
 extern void fn_803135A8(Quat*, const Mtx);
 extern void fn_80313774(const Quat*, const Quat*, Quat*, f32);
 extern void fn_803129AC(Mtx, const Quat*);
-extern void fn_800180F0(Obj*);
-extern void fn_800081D4(Obj*);
-extern void fn_80007C58(Obj*);
-extern int fn_8017FA1C(void);
+extern void gModelQueueLayers(Obj*);
+extern void gAnimClockAdvance(Obj*);
+extern void gActorPoseUpdate(Obj*);
+extern int gameTimeCounterGet(void);
 }
 extern "C" {
 #define W lbl_80413510
@@ -84,21 +85,21 @@ static inline void Root(f32, f32) {
     f32 x, y; y = G.y; x = G.x;
     if (W.b6D5) {
         Mtx t, r, s, c;
-        f32 h = fn_801142F0(&M, x, y);
+        f32 h = mapSurfaceHeightAt(&M, x, y);
         if (h > M.top) h = M.top;
         fn_8031292C(s, 0.2f, 0.2f, 0.2f);
         fn_80312654(r, 'X', 4.712389f);
         fn_80312378(r, s, c);
         fn_803128AC(t, x, y, h - 1.5f);
         fn_80312378(t, c, W.b.mtx);
-        fn_800180F0(&W.b);
+        gModelQueueLayers(&W.b);
     }
 }
 static inline void Heights(BOOL& same) {
     if (W.b6D5) {
-        same = fn_8017FA1C() - 1 == W.i6B0;
+        same = gameTimeCounterGet() - 1 == W.i6B0;
         int i;
-        W.i6B0 = fn_8017FA1C();
+        W.i6B0 = gameTimeCounterGet();
         if (W.b6B4) {
             W.f658 = G.x - 0.5f;
             W.f65C = G.y - 0.5f;
@@ -115,7 +116,7 @@ static inline void Heights(BOOL& same) {
                 px = W.f658 + lbl_80385F58[i];
                 py = W.f65C + lbl_80385F68[i];
             }
-            g = fn_801142F0(&M, px, py);
+            g = mapSurfaceHeightAt(&M, px, py);
             if (g > M.top) g = M.top;
             d = g - 0.1f;
             if (same) {
@@ -152,7 +153,7 @@ static inline void Children(void) {
                 py = W.f65C + *ty;
                 pz = W.f660[j];
             }
-            fn_80118B20(&M, m, 1, 1, px, py);
+            mapNormalAtPoint(&M, m, 1, 1, px, py);
             QRot(j, qm, m);
             fn_80312654(z, 'Z', 0.017453292f * (90.0f * j));
             fn_803128AC(t, px, py, pz);
@@ -161,13 +162,13 @@ static inline void Children(void) {
             fn_80312378(qm, m, m);
             fn_80312378(t, m, W.c[j].mtx);
             fn_80312344(W.c[j].mtx, W.d[j].mtx);
-            fn_800180F0(&W.c[j]);
-            fn_800180F0(&W.d[j]);
+            gModelQueueLayers(&W.c[j]);
+            gModelQueueLayers(&W.d[j]);
         }
     }
 }
 static inline void Root2(void) { Root(G.x, G.y); }
-void fn_801335C4(void) {
+void mapCursorPlaceOnTerrain(void) {
     BOOL same;
     if (W.b6D5) {
         Root2();

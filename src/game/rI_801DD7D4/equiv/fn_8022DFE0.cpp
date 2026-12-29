@@ -1,4 +1,5 @@
-/* fn_8022DFE0 (round 19): builds the help bar (0x68 widget, id -0x1000) and the 0x48 funds box of a shop
+#include "game/names.h"
+/* forgeShopHelpBarBuild (round 19): builds the help bar (0x68 widget, id -0x1000) and the 0x48 funds box of a shop
    screen, sets the help text from the screen data and the text scale (halved in one display mode). */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
@@ -6,11 +7,11 @@ extern "C" {
 extern u8 lbl_8038C1C0[], lbl_8038E070[];
 extern char lbl_80372600[];
 extern char lbl_80390B3C[];
-void* fn_801E5640(void*, int, int);
-const char* fn_800D0864(const char*);
-int fn_801E7204(int);
-int fn_801E7218(int);
-int fn_8010B228(const char*);
+void* uiTaskWindowFindById(void*, int, int);
+const char* messageTextResolve(const char*);
+int shopMessageByKind(int);
+int shopItemOwnedCheck(int);
+int itemRecordByName(const char*);
 }
 #if TARGET_PC
 struct WB { WF w; int a40, a44, a48, a4c; u8 a50; f32 a54; s16 a58, a5a, a5c, a5e; int a60; FE10_P32(const char) a64; };
@@ -58,10 +59,10 @@ static inline G3* newG(void) {
     return g;
 }
 static inline void setHelp(void* s, const char* t) {
-    WB* h = (WB*)fn_801E5640(s, -0x1000, 0);
+    WB* h = (WB*)uiTaskWindowFindById(s, -0x1000, 0);
     if (h != NULL) h->a64 = t;
 }
-extern "C" void fn_8022DFE0(Sc* s) {
+extern "C" void forgeShopHelpBarBuild(Sc* s) {
     {
         WB* b = newB();
         b->w.id = -0x1000;
@@ -70,7 +71,7 @@ extern "C" void fn_8022DFE0(Sc* s) {
         b->w.flags |= 0x10;
         b->a60 = 0;
         b->w.a28 = 8;
-        fn_801E5448(s, b);
+        uiSlideTaskInsertEntry(s, b);
     }
     {
         G3* g = newG();
@@ -79,10 +80,10 @@ extern "C" void fn_8022DFE0(Sc* s) {
     }
     s->a74->w.id = 5;
     s->a74->w.a28 = 8;
-    s->a74->a40 = fn_800D0864(lbl_80372600 + 1);
-    s->a74->a44 = fn_801E7204(s->a80);
-    fn_801E5448(s, s->a74);
+    s->a74->a40 = messageTextResolve(lbl_80372600 + 1);
+    s->a74->a44 = shopMessageByKind(s->a80);
+    uiSlideTaskInsertEntry(s, s->a74);
     setHelp(s, s->a88->xa0);
     s->a84 = 1.0f;
-    if (fn_801E7218(fn_8010B228(lbl_80390B3C))) s->a84 *= 0.5f;
+    if (shopItemOwnedCheck(itemRecordByName(lbl_80390B3C))) s->a84 *= 0.5f;
 }

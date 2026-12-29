@@ -1,4 +1,5 @@
-/* fn_8017E470 (round 17): 8 of 347 words differ. Material colour fade step, two channels lerped like fn_8017EE1C.
+#include "game/names.h"
+/* fadeColourPairStep (round 17): 8 of 347 words differ. Material colour fade step, two channels lerped like procFogChangeStep.
    Only the stack slots of the first Eq() call's two by-value colours are swapped (to wants 0x1C, max 0x18); the second call is right.
    Done1..Done5/EqR/EqW are unused experiments. Not compiled. */
 #include "game/rR_80175E5C/types.h"
@@ -19,12 +20,12 @@ struct MFade {
     C4 max2;
 };
 extern "C" {
-f32 fn_8001EBC8(int, f32, f32, f32, f32);
-f32 fn_8001EF30(f32, f32, f32, f32);
-u8* fn_80010BB0(int);
-u8* fn_80010DA4(u8*, int);
-void fn_80083B78(void*);
-void fn_80081A90(void*);
+f32 easeOutCurve(int, f32, f32, f32, f32);
+f32 lerpFloat(f32, f32, f32, f32);
+u8* gLightAt(int);
+u8* gLightFindByKind(u8*, int);
+void nodeUnblock(void*);
+void nodeDestroy(void*);
 }
 static inline C4 Lerp(C4 from, C4 to, f32 k) {
     C4 c;
@@ -34,14 +35,14 @@ static inline C4 Lerp(C4 from, C4 to, f32 k) {
     if (k > 1.0f) {
         k = 1.0f;
     }
-    c.r = (int)fn_8001EF30(from.r, to.r, 1.0f, k);
-    c.g = (int)fn_8001EF30(from.g, to.g, 1.0f, k);
-    c.b = (int)fn_8001EF30(from.b, to.b, 1.0f, k);
-    c.a = (int)fn_8001EF30(from.a, to.a, 1.0f, k);
+    c.r = (int)lerpFloat(from.r, to.r, 1.0f, k);
+    c.g = (int)lerpFloat(from.g, to.g, 1.0f, k);
+    c.b = (int)lerpFloat(from.b, to.b, 1.0f, k);
+    c.a = (int)lerpFloat(from.a, to.a, 1.0f, k);
     return c;
 }
 static inline f32 Ease(f32 t, f32 n) {
-    return fn_8001EBC8(2, 0.0f, 1.0f, n, t);
+    return easeOutCurve(2, 0.0f, 1.0f, n, t);
 }
 static inline BOOL Eq(C4 a, C4 b) {
     if (b.r != a.r) return 0;
@@ -78,7 +79,7 @@ static inline BOOL Done4(MFade* o) {
     if (Eq(o->to, o->max) && Eq(o->to2, o->max2)) return 1;
     return 0;
 }
-extern "C" void fn_8017E470(MFade* o) {
+extern "C" void fadeColourPairStep(MFade* o) {
     f32 k;
     u8* a;
     if (o->delay > 0) {
@@ -92,12 +93,12 @@ extern "C" void fn_8017E470(MFade* o) {
     k = Ease(o->t, o->dur);
     o->cur = Lerp(o->from, o->to, k);
     o->cur2 = Lerp(o->from2, o->to2, k);
-    a = fn_80010BB0(o->id);
+    a = gLightAt(o->id);
     a[2] = o->cur.r;
     a[3] = o->cur.g;
     a[4] = o->cur.b;
     a[5] = o->cur.a;
-    a = fn_80010DA4(a, 1);
+    a = gLightFindByKind(a, 1);
     if (a) {
         a[4] = o->cur2.r;
         a[5] = o->cur2.g;
@@ -109,9 +110,9 @@ extern "C" void fn_8017E470(MFade* o) {
         d = Eq(o->max, o->to);
         if (d) d = Eq(o->max2, o->to2);
         if (d) {
-            fn_80081A90(o);
+            nodeDestroy(o);
         } else {
-            fn_80083B78(o);
+            nodeUnblock(o);
         }
     }
 }

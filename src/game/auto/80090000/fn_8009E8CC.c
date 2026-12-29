@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_800C3BC8(void *);
+FE10_PROTO void * scriptNodeNext(void *);
 #else
-s32 fn_800C3BC8();
+s32 scriptNodeNext();
 #endif
 
-void fn_8009E8CC(s8 *arg0) {
-    M2C_FIELD(arg0, s32 *, 0x30) = fn_800C3BC8(0);
+void eventCallerInit(s8 *arg0) {
+    M2C_FIELD(arg0, s32 *, 0x30) = scriptNodeNext(0);
 }

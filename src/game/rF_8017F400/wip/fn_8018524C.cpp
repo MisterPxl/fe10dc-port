@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* near miss: 2 of 154 words. Case 0 wants li r0,0 before li r3,1. */
 #include "game/rF_8017F400/types.h"
 #pragma pool_strings on
@@ -12,14 +13,14 @@ class Pad { public: virtual void v08(); virtual void v0C(); virtual void v10(); 
 #endif
 extern Pad* lbl_804CB5B8;
 extern int lbl_804CB910;
-extern BD* fn_8008D750(void);
-extern int fn_8008DB58(BD*);
-extern int fn_8008DC34(BD*);
-extern void fn_80083B78(void*);
-extern void fn_80253EE4(const char*, f32);
+extern BD* achieveStateAddr(void);
+extern int achievementWorthTotal(BD*);
+extern int achievementWorthTotalWithExtra(BD*);
+extern void nodeUnblock(void*);
+extern void soundSfxStart(const char*, f32);
 extern const char lbl_8036BC00[];
-void fn_8018524C(BP* p) {
-    BD* d = fn_8008D750();
+void achieveScreenUpdate(BP* p) {
+    BD* d = achieveStateAddr();
     u32 held = lbl_804CB5B8->v48();
     switch (p->st) {
     case 0:
@@ -32,8 +33,8 @@ void fn_8018524C(BP* p) {
         if ((held & 0x400) || (held & 0x800)) {
             int i;
             for (i = 0; i < d->n; i++) p->cur[i] = d->x100[i];
-            p->x4c = fn_8008DB58(d);
-            p->x50 = fn_8008DC34(d);
+            p->x4c = achievementWorthTotal(d);
+            p->x50 = achievementWorthTotalWithExtra(d);
             p->st = 6;
             break;
         }
@@ -51,15 +52,15 @@ void fn_8018524C(BP* p) {
         p->cur[k] += p->inc[k];
         if (p->cur[k] > d->x100[k]) p->cur[k] = d->x100[k];
         p->x4c += p->inc[k];
-        if (p->x4c > fn_8008DB58(d)) p->x4c = fn_8008DB58(d);
+        if (p->x4c > achievementWorthTotal(d)) p->x4c = achievementWorthTotal(d);
         p->x50 += p->inc[k];
-        if (p->x50 > fn_8008DC34(d)) p->x50 = fn_8008DC34(d);
-        if (lbl_804CB910 == 0) fn_80253EE4(lbl_8036BC00 + 0x30, 0.0f);
+        if (p->x50 > achievementWorthTotalWithExtra(d)) p->x50 = achievementWorthTotalWithExtra(d);
+        if (lbl_804CB910 == 0) soundSfxStart(lbl_8036BC00 + 0x30, 0.0f);
         lbl_804CB910 = (lbl_804CB910 + 1) % 4;
         }
         break;
     case 6:
-        if ((held & 0x400) || (held & 0x800)) fn_80083B78(p);
+        if ((held & 0x400) || (held & 0x800)) nodeUnblock(p);
         break;
     }
 }

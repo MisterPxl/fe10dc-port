@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RD_8008E3B4_EVFLAGS_H
 #define RD_8008E3B4_EVFLAGS_H
 
@@ -32,13 +33,13 @@ typedef struct FlagTable {
 #endif
 
 extern FlagTable lbl_803CAB38;
-u32 fn_80076D18(const char* s);        /* string hash */
+u32 stringHash(const char* s);        /* string hash */
 int fn_80291188(const char* a, const char* b); /* strcmp */
 
 /* Takes the name by const reference: keeps the string above the index. */
 static inline int flagFind(FlagTable* t, const char* const& name)
 {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -52,7 +53,7 @@ static inline int flagFind(FlagTable* t, const char* const& name)
 static inline int flagFindR(FlagTable*& q, const char* name, u32& h)
 {
     int k;
-    h = fn_80076D18(name);
+    h = stringHash(name);
     q = &lbl_803CAB38;
     for (k = 0; k < 0x80; k++, q = (FlagTable*)((u32*)q + 1)) {
         if (h == q->hashes[0] && fn_80291188(q->names[0], name) == 0) {

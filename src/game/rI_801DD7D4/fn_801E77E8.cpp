@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #if TARGET_PC
 class Wv { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -7,7 +8,7 @@ class Wv { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 class Wv { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C(); virtual void v40(); virtual void v44(); virtual void v48(); virtual int v4C();
   u8 p4[0x4e]; s16 x52; u8 p54[2]; s16 x56, x58, x5a, x5c; u8 p5e[0x12]; int x70; };
 #endif
-extern "C" void fn_801E77E8(Wv* o, int t) {
+extern "C" void gridCursorToCellScrolling(Wv* o, int t) {
     int vis;
     s16 cols;
     int m1;

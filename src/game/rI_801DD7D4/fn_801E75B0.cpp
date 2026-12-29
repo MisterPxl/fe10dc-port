@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma use_lmw_stmw on
@@ -8,15 +9,15 @@ inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
 inline void* operator new(unsigned long, void* p) { return p; }
 #endif
 extern "C" {
-void fn_80011CBC(void*, void*);
-extern char fn_80006EE0[];
+void gSceneDeferredCallAdd(void*, void*);
+extern char gActorDestroy[];
 extern char lbl_8038CDCC[];
 class HV {
 public:
     void* val; void* h;
     HV(void* v) { val = v; h = 0; }
     HV(const HV& o) { val = o.val; h = 0; }
-    ~HV() { if (h != NULL) fn_80011CBC(fn_80006EE0, h); }
+    ~HV() { if (h != NULL) gSceneDeferredCallAdd(gActorDestroy, h); }
 };
 #if TARGET_PC
 typedef struct HNode { FE10_P32(struct HNode) prev; FE10_P32(struct HNode) next; HV val; } HNode;
@@ -78,7 +79,7 @@ static inline void hPush(HList* l, HNode* const& e, const HV& v) {
     n->next = e;
     l->size++;
 }
-void fn_801E75B0(Menu* o, void* v) {
+void unitListWindowAddEntry(Menu* o, void* v) {
     HV x(v);
     HNode* e = (HNode*)&o->list.prev;
     hPush(&o->list, e, x);
@@ -88,14 +89,14 @@ struct Eq { int pad; FE10_P32(const HV) v; Eq(const HV& h) { v = &h; } };
 #else
 struct Eq { int pad; const HV* v; Eq(const HV& h) { v = &h; } };
 #endif
-void fn_801E8D60(HList*, Eq);
-static inline void hRem(HList* l, const HV& x) { fn_801E8D60(l, Eq(x)); }
-static inline void hRem2(HList* l, const HV& x) { Eq e(x); fn_801E8D60(l, e); }
-static inline void hRem3(HList* l, Eq e) { fn_801E8D60(l, e); }
-void fn_801E769C(Menu* o, void* v) {
+void unitListEraseEntryNode(HList*, Eq);
+static inline void hRem(HList* l, const HV& x) { unitListEraseEntryNode(l, Eq(x)); }
+static inline void hRem2(HList* l, const HV& x) { Eq e(x); unitListEraseEntryNode(l, e); }
+static inline void hRem3(HList* l, Eq e) { unitListEraseEntryNode(l, e); }
+void unitListWindowRemoveEntry(Menu* o, void* v) {
     {
         HV x(v);
-        {Eq e(x); fn_801E8D60(&o->list, e);}
+        {Eq e(x); unitListEraseEntryNode(&o->list, e);}
     }
     if ((u32)o->x52 >= o->list.size) {
         o->x52 = o->list.size != 0 ? o->list.size - 1 : 0;
@@ -117,7 +118,7 @@ static inline HNode* hErase(HList* l, HNode* it, HNode* j) {
     }
     return j;
 }
-void fn_801E8D60(HList* l, Eq e) {
+void unitListEraseEntryNode(HList* l, Eq e) {
     HNode* end = (HNode*)&l->prev;
     HNode* it = l->next;
     while (it != end) {
@@ -134,14 +135,14 @@ void fn_801E8D60(HList* l, Eq e) {
     }
 }
 extern char lbl_8036EE94[];
-void* fn_8024BC94(void);
+void* saveSystemBlockAddress(void);
 #if TARGET_PC
-FE10_PROTO void fn_8024519C(void*, p32arg);
+FE10_PROTO void conversationFlagRegister(void*, p32arg);
 #else
-void fn_8024519C(void*, int);
+void conversationFlagRegister(void*, int);
 #endif
-void* fn_80076F54(const char*);
-void fn_801E74CC(void) {
+void* residentSymbolFind(const char*);
+void conversationFlagsRegisterAll(void) {
     
     u8* e;
     void* s;
@@ -151,8 +152,8 @@ void fn_801E74CC(void) {
     u32 n2;
     u32 i2;
 
-    s = fn_8024BC94();
-    p = (int*)fn_80076F54(lbl_8036EE94 + 0xf);
+    s = saveSystemBlockAddress();
+    p = (int*)residentSymbolFind(lbl_8036EE94 + 0xf);
     if (p != NULL) {
 #if TARGET_PC
         n = fe10_ld32(p); /* IS container data: big-endian */
@@ -162,13 +163,13 @@ void fn_801E74CC(void) {
         e = (u8*)(p + 1);
         for (i = 0; i < n; i++, e += 0x30) {
 #if TARGET_PC
-            fn_8024519C(s, fe10_ld32(e + 0xc));
+            conversationFlagRegister(s, fe10_ld32(e + 0xc));
 #else
-            fn_8024519C(s, *(int*)(e + 0xc));
+            conversationFlagRegister(s, *(int*)(e + 0xc));
 #endif
         }
     }
-    p = (int*)fn_80076F54(lbl_8036EE94 + 0x1e);
+    p = (int*)residentSymbolFind(lbl_8036EE94 + 0x1e);
     if (p != NULL) {
 #if TARGET_PC
         n2 = fe10_ld32(p);
@@ -178,19 +179,19 @@ void fn_801E74CC(void) {
         e = (u8*)(p + 1);
         for (i2 = 0; i2 < n2; i2++, e += 0x2c) {
 #if TARGET_PC
-            fn_8024519C(s, fe10_ld32(e + 0x20));
+            conversationFlagRegister(s, fe10_ld32(e + 0x20));
 #else
-            fn_8024519C(s, *(int*)(e + 0x20));
+            conversationFlagRegister(s, *(int*)(e + 0x20));
 #endif
 #if TARGET_PC
-            fn_8024519C(s, fe10_ld32(e + 0x24));
+            conversationFlagRegister(s, fe10_ld32(e + 0x24));
 #else
-            fn_8024519C(s, *(int*)(e + 0x24));
+            conversationFlagRegister(s, *(int*)(e + 0x24));
 #endif
 #if TARGET_PC
-            fn_8024519C(s, fe10_ld32(e + 0x28));
+            conversationFlagRegister(s, fe10_ld32(e + 0x28));
 #else
-            fn_8024519C(s, *(int*)(e + 0x28));
+            conversationFlagRegister(s, *(int*)(e + 0x28));
 #endif
         }
     }

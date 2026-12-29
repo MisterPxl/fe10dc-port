@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Clear the side of the move grids past a tile, 80117E30. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
 extern Map lbl_803EC898;
 #pragma use_lmw_stmw on
-void fn_80117E30(Map* m, s8 x, s8 y, int d) {
+void mapRangeClipToSide(Map* m, s8 x, s8 y, int d) {
     Map* g;
     u8* row;
     int j;

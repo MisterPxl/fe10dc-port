@@ -16,6 +16,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "fe10/names.h"
 
 extern "C" {
 extern int lbl_804CB790;      // person count
@@ -28,19 +29,19 @@ extern uint16_t lbl_804CB5D0[3]; // game RNG state
 extern uint8_t lbl_803C8E80[]; // Battle: three BU of 0x4A0
 extern uint8_t* lbl_804CB810; // units, 254 x 0x3F0
 // current stats of a unit (rH fn_80122460.cpp): reads only
-int16_t fn_801237EC(void*); // max HP
-int16_t fn_8012386C(void*); // str
-int16_t fn_80123998(void*); // mag
-int16_t fn_80123AC4(void*); // skl
-int16_t fn_80123BF0(void*); // spd
-int16_t fn_80123D1C(void*); // lck
-int16_t fn_80123DC4(void*); // def
-int16_t fn_80123EF0(void*); // res
-int8_t fn_8012408C(void*);  // mov
-int8_t fn_8012401C(void*);  // con
+int16_t unitEffectiveMaxHp(void*); // max HP
+int16_t unitEffectiveStrength(void*); // str
+int16_t unitEffectiveMagic(void*); // mag
+int16_t unitEffectiveSkill(void*); // skl
+int16_t unitEffectiveSpeed(void*); // spd
+int16_t unitEffectiveLuck(void*); // lck
+int16_t unitEffectiveDefense(void*); // def
+int16_t unitEffectiveResistance(void*); // res
+int8_t unitEffectiveMovement(void*);  // mov
+int8_t unitWeightBase(void*);  // con
 extern uint8_t lbl_803EC898[]; // battle map: w, h (s32), layers of 0x1000 from +0x0D
 extern uint8_t lbl_803CAB38[]; // GameData: +0x10 chapter, +0x11 phase side, +0x12 turn (s16)
-extern uint8_t* lbl_804CBFD0; // the save buffer that a real load reads a slot into (fn_802488B8)
+extern uint8_t* lbl_804CBFD0; // the save buffer that a real load reads a slot into (saveJobLoadSlotA)
 }
 
 namespace fe10::fe {

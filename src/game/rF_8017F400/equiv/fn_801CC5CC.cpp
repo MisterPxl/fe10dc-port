@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* functionally equal (regs, float registers). Helpers from ../fn_801CC06C.cpp, body from wip/fn_801CC5CC.cpp */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -29,71 +30,71 @@ typedef struct MMap { u8 pad[8]; FE10_P32(u8) defs; u8 padC[0xB1 - 0xC]; u8 xB1;
 #else
 typedef struct MMap { u8 pad[8]; u8* defs; u8 padC[0xB1 - 0xC]; u8 xB1; } MMap;
 #endif
-extern MMap* fn_8013B9A8(void);
-extern void fn_80006E94(void*);
-extern u8 fn_80109A18(void*);
-extern u16 fn_80109A2C(void*);
-extern f32 fn_80109AD0(void*);
-extern void fn_80006F20(void*);
-extern void* fn_80007F3C(void*);
-extern void fn_80008F54(void*, int);
+extern MMap* sceneryRootGet(void);
+extern void gActorReset(void*);
+extern u8 bufReadU8(void*);
+extern u16 bufReadBE16(void*);
+extern f32 bufReadF32(void*);
+extern void gActorBuffersAllocate(void*);
+extern void* gActorOwnerMeshData(void*);
+extern void gActorSetDrawPriority(void*, int);
 #if TARGET_PC
-extern FE10_PROTO struct GEntry20 * fn_80008110(void*, const char*);
+extern FE10_PROTO struct GEntry20 * gAnimAncestorFindEntry(void*, const char*);
 #else
-extern int fn_80008110(void*, const char*);
+extern int gAnimAncestorFindEntry(void*, const char*);
 #endif
-extern int fn_80014D40(void*, const char*, int);
-extern int fn_80014DE4(void*, int);
-extern u8* fn_80007F10(void*);
-extern int fn_80009D60(void*, int, void*);
-extern u32 fn_80089ED0(void);
-extern void fn_8000866C(void*, f32);
-extern void fn_80007C58(void*);
-extern int fn_800A05B0(int, int, int);
-extern void fn_80008F5C(void*, int);
-extern int fn_8000A168(void*, int, u16*);
+extern int gModelMaterialIndexByName(void*, const char*, int);
+extern int gModelMaterialCountWithFlags(void*, int);
+extern u8* gActorOwnerClip(void*);
+extern int gAnimEventEntriesWithId(void*, int, void*);
+extern u32 randStir(void);
+extern void gAnimSetTime(void*, f32);
+extern void gActorPoseUpdate(void*);
+extern int kind5NodeExists(int, int, int);
+extern void gActorLightGroupSet(void*, int);
+extern int gAnimEventCount(void*, int, u16*);
 extern char lbl_8036E9AC[];
 
 
 typedef struct Vc { f32 x, y, z; } Vc;
 typedef struct C4 { u8 r, g, b, a; } C4;
-extern void fn_80006A64(void*, void*, int);
-extern void fn_80022254(void*, int);
-extern void fn_80021B68(int);
+extern void tplGetTextureObject(void*, void*, int);
+extern void gfxLoadTextureObjectCached(void*, int);
+extern void gfxSetCullModeCached(int);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
-extern void fn_80021B2C(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
-extern void fn_80021BF4(int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021C34(int);
+extern void gfxSetNumChansCached(int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+extern void gfxSetCombinerStageCountCached(int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetTextureGeneratorCountCached(int);
 extern void fn_803128AC(f32, f32, f32, void*);
-extern void* fn_8000FB88(void);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80307E48(void*, int);
-extern void fn_80021784(int);
-extern void fn_80021860(int, int, int);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80021808(int, int, int, int, int);
-extern void fn_80021EF8(int, int);
-extern void fn_8001D44C(void*, void*);
+extern void gfxSetCurrentMatrixCached(int);
+extern void gfxSetDepthModeCached(int, int, int);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void gfxSetAlphaCompareCached(int, int, int, int, int);
+extern void gfxSetCombinerOpCached(int, int);
+extern void objectLocalMatrixBuild(void*, void*);
 extern void fn_80312DB4(void*, Vc*, Vc*);
-extern void fn_800F33A4(f32, f32, f32, f32, f32, int, void*);
+extern void unitBuildAnimMatrix(f32, f32, f32, f32, f32, int, void*);
 extern void fn_80307F10(void*, int, int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_800F3360(f32, f32, C4, int);
-extern void fn_80011838(int);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void mapSplatColourAtByRecord(f32, f32, C4, int);
+extern void gSceneDrawPassSet(int);
 extern const Vc lbl_8036E988;
-extern void fn_800081D4(void*);
-extern int fn_80008C98(void*, int);
-extern void fn_80008F20(void*, u8);
-extern void fn_801CC5CC(MObj*, f32, f32, f32, f32);
-extern void fn_80010788(int, int, void*, void*);
-extern void fn_800180F0(void*);
-extern void fn_8001AFE0(void*);
-extern void fn_801CD478(MObj*);
-void fn_801CC06C(u8* o);
+extern void gAnimClockAdvance(void*);
+extern int gActorHasEventId(void*, int);
+extern void gActorSetAlpha(void*, u8);
+extern void sceneryEntryMatrixUpdate(MObj*, f32, f32, f32, f32);
+extern void sceneCallbackRegister(int, int, void*, void*);
+extern void gModelQueueLayers(void*);
+extern void gModelCaptureMaterialsQueue(void*);
+extern void sceneryEntryNodeHeightUpdate(MObj*);
+void overlay2dDraw(u8* o);
 
 
 
@@ -105,14 +106,14 @@ typedef struct Mt { f32 m[3][4]; } Mt;
 extern void fn_8031292C(f32, f32, f32, Mt*);
 extern void fn_80312654(f32, Mt*, int);
 extern void fn_80312344(Mt*, void*);
-extern u8* fn_8012FCD0(void);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
-extern void fn_801CCA38(MObj*, f32);
+extern u8* cameraGetActive(void);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
+extern void sceneryEntryBoundsUpdate(MObj*, f32);
 static inline f32 Fx(int v) { return 0.015625f * (f32)v; }
 static inline f32 Fy(f32 k, int v) { return k * (f32)v; }
 static inline f32 Px(int i, int f) { f32 fr = Fx(f); return (f32)i + fr; }
 static inline void PosOf(MObj* o, Vc& v) { f32 a = Fx(o->xCE); f32 x1=(f32)o->x1; f32 b = Fx(o->xCF); f32 y1=(f32)o->x2; v.z = Fx(o->xA); v.x = x1 + a; v.y = y1+b; }
-void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
+void sceneryEntryMatrixUpdate(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     MDef* d;
     u8* m;
     Mt r0, r2, r1, r3;
@@ -133,10 +134,10 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     f32 h0;
     f32 o3;
 /*E*/
-    m = (u8*)fn_8013B9A8();
+    m = (u8*)sceneryRootGet();
     d = o->def;
     if (m == 0) {
-        m = (u8*)fn_8013B9A8();
+        m = (u8*)sceneryRootGet();
         if (m == 0) return;
     }
     {
@@ -159,7 +160,7 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     switch (m[0xB1]) {
     case 0:
         if (d->fl & 0x40) {
-            u8* q = fn_8012FCD0();
+            u8* q = cameraGetActive();
             if (q != 0) {
                 Vc t = *(Vc*)(q + 0x38);
                 x = t.x;
@@ -175,7 +176,7 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
         f32 t0 = 0.015625f * (f32)o->x3;
         f32 t1 = t0;
         f32 px, pz;
-        if (d->fl & 0x10000000) t1 = fn_8001ECE4(2, 0.0f, 1.0f, 1.0f, t0);
+        if (d->fl & 0x10000000) t1 = easeInCurve(2, 0.0f, 1.0f, 1.0f, t0);
         px = (f32)((u8*)d)[0xBC] * hs;
         pz = (f32)((u8*)d)[0xBD] * hs;
         fn_803128AC(-px, 0.0f, -pz, &r3);
@@ -202,8 +203,8 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     fn_80312378(&r3, &r0, &r0);
     fn_80312378(m + 0xE4, &r0, &r0);
     fn_80312344(&r0, (u8*)o + 0x24);
-    if (m[0x56] != 0) fn_801CCA38(o, *(f32*)(m + 0x58));
-    else fn_801CCA38(o, 0.0f);
+    if (m[0x56] != 0) sceneryEntryBoundsUpdate(o, *(f32*)(m + 0x58));
+    else sceneryEntryBoundsUpdate(o, 0.0f);
 }
 
 }

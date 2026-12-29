@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 #pragma pool_strings on
@@ -21,35 +22,35 @@ typedef struct IData {
 #endif
 extern IData* lbl_804CB94C;
 extern Pic lbl_80388AA0[];
-extern const char* fn_800D0864(const char*);
+extern const char* messageTextResolve(const char*);
 #if TARGET_PC
-extern FE10_PROTO char * fn_800CEB4C(void);
-extern FE10_PROTO char * fn_800CEC24(void);
-extern FE10_PROTO char * fn_800CF53C(void);
-extern FE10_PROTO char * fn_800CF3A4(void);
+extern FE10_PROTO char * controlGlyphA(void);
+extern FE10_PROTO char * controlGlyphB(void);
+extern FE10_PROTO char * controlGlyphPlus(void);
+extern FE10_PROTO char * controlGlyphBar(void);
 #else
-extern int fn_800CEB4C(void);
-extern int fn_800CEC24(void);
-extern int fn_800CF53C(void);
-extern int fn_800CF3A4(void);
+extern int controlGlyphA(void);
+extern int controlGlyphB(void);
+extern int controlGlyphPlus(void);
+extern int controlGlyphBar(void);
 #endif
 extern int fn_80290DDC(char*, const char*, ...);
 #if TARGET_PC
-extern void fn_80006A2C(void*);
+extern void tplRelease(void*);
 #else
-extern void fn_80006A2C(void**);
+extern void tplRelease(void**);
 #endif
 extern char* strcpy(char*, const char*);
 extern char* fn_80291110(char*, const char*);
-extern void fn_801C6EAC(const char*, const char*, char*);
+extern void pathBuildLanguage(const char*, const char*, char*);
 #if TARGET_PC
-extern void fn_800068A0(void*, char*);
+extern void tplLoadAndBind(void*, char*);
 #else
-extern void fn_800068A0(void**, char*);
+extern void tplLoadAndBind(void**, char*);
 #endif
 
 #pragma use_lmw_stmw on
-void fn_801A3104(void) {
+void illustRoomEnterListMode(void) {
     IData* d = lbl_804CB94C;
     int z = 0;
     Pic* q = lbl_80388AA0;
@@ -71,34 +72,34 @@ void fn_801A3104(void) {
     lbl_804CB94C->x16 = z2;
     lbl_804CB94C->x12 = (i % 3) * 0x92 + 0x4D;
     lbl_804CB94C->x14 = (i / 3) * 0x1C + 0x98;
-    fn_80290DDC(lbl_804CB94C->x34, "%s%s %s%s %s%s", fn_800CF53C(), fn_800D0864("MIR_SELECT"), fn_800CEC24(), fn_800D0864("MIR_END"), fn_800CEB4C(), fn_800D0864("MIR_DECIDE"));
+    fn_80290DDC(lbl_804CB94C->x34, "%s%s %s%s %s%s", controlGlyphPlus(), messageTextResolve("MIR_SELECT"), controlGlyphB(), messageTextResolve("MIR_END"), controlGlyphA(), messageTextResolve("MIR_DECIDE"));
     if (lbl_804CB94C->x4) {
-        fn_80006A2C(&lbl_804CB94C->x4);
+        tplRelease(&lbl_804CB94C->x4);
         lbl_804CB94C->x4 = (void*)z2;
     }
     if (lbl_804CB94C->x8) {
-        fn_80006A2C(&lbl_804CB94C->x8);
+        tplRelease(&lbl_804CB94C->x8);
         lbl_804CB94C->x8 = 0;
     }
     }
 }
 #pragma use_lmw_stmw on
-void fn_801A3898(void) {
+void illustRoomLoadPicture(void) {
     char buf[0x48];
     IData* d = lbl_804CB94C;
     int z = 0;
     d->xC = 4;
     lbl_804CB94C->x34[0] = z;
-    fn_80290DDC(lbl_804CB94C->x34, "%s%s %s\x81^%s%s", fn_800CF3A4(), fn_800D0864("MIR_SELECT"), fn_800CEB4C(), fn_800CEC24(), fn_800D0864("MIR_RETURN"));
+    fn_80290DDC(lbl_804CB94C->x34, "%s%s %s\x81^%s%s", controlGlyphBar(), messageTextResolve("MIR_SELECT"), controlGlyphA(), controlGlyphB(), messageTextResolve("MIR_RETURN"));
     if (lbl_804CB94C->x8) {
-        fn_80006A2C(&lbl_804CB94C->x8);
+        tplRelease(&lbl_804CB94C->x8);
         lbl_804CB94C->x8 = (void*)z;
     }
     lbl_804CB94C->x8 = lbl_804CB94C->x4;
     strcpy(buf, "illust/akatuki/");
     fn_80291110(buf, d->x30[lbl_804CB94C->x10].x4);
-    fn_801C6EAC(buf, ".cms", buf);
-    fn_800068A0(&lbl_804CB94C->x4, buf);
+    pathBuildLanguage(buf, ".cms", buf);
+    tplLoadAndBind(&lbl_804CB94C->x4, buf);
 }
 #pragma use_lmw_stmw off
 }

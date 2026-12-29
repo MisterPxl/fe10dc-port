@@ -1,5 +1,6 @@
-/* fn_8010403C: functionally equal (regs, 12 of 104 words differ in registers only). Written in round 18. DirX/DirY are inlines inferred from the two switches; PA is the inline of fn_800FD7F0.cpp with animation mode 8. */
-/* fn_8010403C: start of a one-direction unit push (when not already set up): goal = position + dist along the
+#include "game/names.h"
+/* procMuBumpInit: functionally equal (regs, 12 of 104 words differ in registers only). Written in round 18. DirX/DirY are inlines inferred from the two switches; PA is the inline of fn_800FD7F0.cpp with animation mode 8. */
+/* procMuBumpInit: start of a one-direction unit push (when not already set up): goal = position + dist along the
    direction bits (1 left, 2 right, 4 down, 8 up), step count from the speed and dist, walk animation. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
@@ -36,14 +37,14 @@ typedef struct Mv3 {
 #endif
 extern "C" {
 extern u8 lbl_80367D50[];
-extern int fn_800F0994(char*);
+extern int animModeIndexByName(char*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, p32arg);
 #else
-extern void fn_80102928(MapUnit*, int, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, int, int, int, int);
 #endif
 static inline void PA(MapUnit* u, char* name) {
-    fn_80102928(u, fn_800F0994(name), 8, 0x20, 0);
+    unitAnimRecordStart(u, animModeIndexByName(name), 8, 0x20, 0);
 }
 static inline int DirX(int d) {
     switch (d) {
@@ -59,7 +60,7 @@ static inline int DirY(int d) {
     }
     return 0;
 }
-void fn_8010403C(Mv3* p) {
+void procMuBumpInit(Mv3* p) {
     if (p->ready == 0) {
         int n;
         MapUnit* u = p->unit;

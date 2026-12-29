@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Event triggers: 0x8009E900..0x8009F630. */
 #include "game/rD_8008E3B4/types.h"
 
@@ -28,7 +29,7 @@ typedef struct FlagTable {
 #endif
 
 extern FlagTable lbl_803CAB38;
-u32 fn_80076D18(const char* s);        /* string hash */
+u32 stringHash(const char* s);        /* string hash */
 int fn_80291188(const char* a, const char* b); /* strcmp */
 
 extern u32 lbl_804CB700;
@@ -41,35 +42,35 @@ extern u8 lbl_803C8E80[];
 extern u8 lbl_803E50B0[];
 extern u8 lbl_803EC898[];
 
-u8* fn_800C3558(void);
+u8* scriptVmGetCurrent(void);
 #if TARGET_PC
-FE10_PROTO void * fn_800C357C(void);
+FE10_PROTO void * scriptVmStatus(void);
 #else
-int fn_800C357C(void);
+int scriptVmStatus(void);
 #endif
-u8* fn_800C3BC8(void* p);
-void* fn_80081194(void* cls, void* parent);
-void fn_801D0D58(void* ctx, void* p);
-void fn_801D0E18(void* ctx);
-void fn_80081A90(void* p);
-void fn_80083B78(void* p);
-char* fn_8009D948(void* p, int ofs);
-int fn_8009EB54(u8* p);
-void* fn_8010B1D8(void* x);
-void* fn_8002C590(void* x);
-void fn_8013F204(void);
-void fn_801856F4(void);
-void fn_8010E41C(u8* mask, int k);
-void fn_80114D00(void* map);
-void fn_8010E7F4(void* p, int k);
-void fn_8008D75C(void);
-int fn_8009394C(void);
-u8* fn_80060728(void* p);
-char* fn_80118DE8(void* pid);
-void* fn_8011906C(void* pid);
-void* fn_80076F54(void* p);
+u8* scriptNodeNext(void* p);
+void* spriteCreateActive(void* cls, void* parent);
+void scriptVmPushFrame(void* ctx, void* p);
+void scriptVmRunAndPop(void* ctx);
+void nodeDestroy(void* p);
+void nodeUnblock(void* p);
+char* scriptNodeStringAt(void* p, int ofs);
+int turnWindowActive(u8* p);
+void* personRecordByName(void* x);
+void* battleDownedCombatant(void* x);
+void moveLimitViewStop(void);
+void infoPanelsFadeOut(void);
+void armyRelationTableBuild(u8* mask, int k);
+void mapUnitsAndFogRefresh(void* map);
+void armyTeamBytesSet(void* p, int k);
+void achievementListBuild(void);
+int scriptDefaultDieTalk(void);
+u8* gameDataSettingsPtr(void* p);
+char* personRecordNameStringPtr(void* pid);
+void* talkKeyBuildSingleAlt(void* pid);
+void* residentSymbolFind(void* p);
 int fn_80290D04(char* buf, int n, const char* fmt, ...);
-void fn_8014BED4(void* ctx, void* p);
+void talkOpenById(void* ctx, void* p);
 #if TARGET_PC
 int fe10_scripts_event_skip(const void* header); /* port/mods: 1 = a script mod skips this event */
 #endif
@@ -93,7 +94,7 @@ typedef struct EvProc {
 
 static inline int flagFind(FlagTable* t, const char* const& name)
 {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -122,7 +123,7 @@ static inline void flagRegist(char* name)
         for (i = 0; i < 0x80; i++) {
             if (!flagSlotUsed(&lbl_803CAB38, i)) {
                 lbl_803CAB38.names[i] = name;
-                lbl_803CAB38.hashes[i] = fn_80076D18(name);
+                lbl_803CAB38.hashes[i] = stringHash(name);
                 flagClearBit(&lbl_803CAB38, i);
                 break;
             }
@@ -204,7 +205,7 @@ static inline void flagClrBit(FlagTable* t, int i)
 
 static inline int flagFindV(FlagTable* t, const char* name)
 {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -217,7 +218,7 @@ static inline int flagFindV(FlagTable* t, const char* name)
 static inline int flagFindR(FlagTable*& q, const char* name, u32& h)
 {
     int k;
-    h = fn_80076D18(name);
+    h = stringHash(name);
     q = &lbl_803CAB38;
     for (k = 0; k < 0x80; k++, q = (FlagTable*)((u32*)q + 1)) {
         if (h == q->hashes[0] && fn_80291188(q->names[0], name) == 0) {
@@ -235,7 +236,7 @@ struct RunBits { u32 pad : 29; u32 b4 : 1; u32 b2 : 1; u32 b1 : 1; };
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_8009E900(EvProc* e)
+void eventCallerStep(EvProc* e)
 {
     /*P*/
     const char* name;
@@ -262,29 +263,29 @@ void fn_8009E900(EvProc* e)
 #endif
             {
                 int r;
-                p = fn_80081194(lbl_80381B80, e);
+                p = spriteCreateActive(lbl_80381B80, e);
                 name = lbl_80364B30;
                 i = flagFindR(q, name, h);
                 flagClrBit(&lbl_803CAB38, i);
                 lbl_804CB700 &= ~1;
                 ((RunBits*)&lbl_804CB700)->b4 = 0;
 #if TARGET_PC
-                *(u32*)(fn_800C3558() + 0x20) = fe10_c32((const void*)(p));
+                *(u32*)(scriptVmGetCurrent() + 0x20) = fe10_c32((const void*)(p));
 #else
-                *(void**)(fn_800C3558() + 0x20) = p;
+                *(void**)(scriptVmGetCurrent() + 0x20) = p;
 #endif
-                fn_801D0D58(fn_800C3558(), s);
-                fn_801D0E18(fn_800C3558());
-                if (fn_800C357C() == 0) {
-                    *(u32*)(fn_800C3558() + 0x20) = z;
+                scriptVmPushFrame(scriptVmGetCurrent(), s);
+                scriptVmRunAndPop(scriptVmGetCurrent());
+                if (scriptVmStatus() == 0) {
+                    *(u32*)(scriptVmGetCurrent() + 0x20) = z;
                     lbl_803C8DA0[0xa1] = z;
-                    fn_80081A90(p);
+                    nodeDestroy(p);
                     r = 1;
                 } else {
                     r = 0;
                 }
                 if (r == 0) {
-                    e->cur = fn_800C3BC8(e->cur);
+                    e->cur = scriptNodeNext(e->cur);
                     if (e->cur == NULL) {
                         break;
                     }
@@ -292,9 +293,9 @@ void fn_8009E900(EvProc* e)
                 }
             }
         }
-        e->cur = fn_800C3BC8(e->cur);
+        e->cur = scriptNodeNext(e->cur);
     }
-    fn_80083B78(e);
+    nodeUnblock(e);
 }
 #pragma pop
 
@@ -317,53 +318,53 @@ static inline int evRun(void* parent, int kind, EvCond c)
 {
     EvProc* q;
     lbl_803E50B0[0xa] = 0;
-    q = (EvProc*)fn_80081194(lbl_80381BD4, parent);
+    q = (EvProc*)spriteCreateActive(lbl_80381BD4, parent);
     q->kind = kind;
     q->cond = c;
     return 1;
 }
 
-int fn_8009EBC4(void* parent)
+int kind3NodeMatchSpawn(void* parent)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     BOOL found;
     while (p != NULL) {
         if ((int)p[0xc] == 3 && evCheck(p)) {
             found = 1;
             goto done;
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     found = 0;
 done:
     if (!found) {
         return 0;
     }
-    return evRun(parent, 3, fn_8009EB54);
+    return evRun(parent, 3, turnWindowActive);
 }
 
-int fn_8009ECD8(void* parent)
+int kind6NodeMatchSpawn(void* parent)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     BOOL found;
     while (p != NULL) {
         if ((int)p[0xc] == 6 && evCheck(p)) {
             found = 1;
             goto done;
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     found = 0;
 done:
     if (!found) {
         return 0;
     }
-    return evRun(parent, 6, fn_8009EB54);
+    return evRun(parent, 6, turnWindowActive);
 }
 
 #pragma push
 #pragma auto_inline off
-int fn_8009EDEC(u8* p)
+int eventFlagBitFromNodeName(u8* p)
 {
     /*P*/
     u32 h;
@@ -371,7 +372,7 @@ int fn_8009EDEC(u8* p)
     FlagTable* q;
     const char* name;
 /*E*/
-    name = fn_8009D948(p, *(u16*)(p + 0x14));
+    name = scriptNodeStringAt(p, *(u16*)(p + 0x14));
     if (*name == 0) {
         return 0;
     }
@@ -385,10 +386,10 @@ int fn_8009EDEC(u8* p)
 #pragma pop
 
 
-int fn_8009F390(u8* p)
+int kindEntryIsDownedCombatant(u8* p)
 {
-    void* pid = fn_8010B1D8(fn_8009D948(p, *(u16*)(p + 0x14)));
-    u8* u = (u8*)fn_8002C590(lbl_803C8E80);
+    void* pid = personRecordByName(scriptNodeStringAt(p, *(u16*)(p + 0x14)));
+    u8* u = (u8*)battleDownedCombatant(lbl_803C8E80);
     if (u == NULL) {
         return 0;
     }
@@ -401,36 +402,36 @@ int fn_8009F390(u8* p)
 
 static inline BOOL evAny2(int kind)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     while (p != NULL) {
-        if ((int)p[0xc] == kind && fn_8009F390(p)) {
+        if ((int)p[0xc] == kind && kindEntryIsDownedCombatant(p)) {
             return 1;
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     return 0;
 }
 
-int fn_8009F3F0(void* parent)
+int battleTalkSpawn(void* parent)
 {
     int r;
-    if (fn_8002C590(lbl_803C8E80) == NULL) {
+    if (battleDownedCombatant(lbl_803C8E80) == NULL) {
         return 0;
     }
     if (evAny2(0xb)) {
-        r = evRun(parent, 0xb, fn_8009F390);
+        r = evRun(parent, 0xb, kindEntryIsDownedCombatant);
         lbl_804CB700 |= 4;
         return r;
     }
-    if (*(u32*)fn_80060728(&lbl_803CAB38) & 3) {
+    if (*(u32*)gameDataSettingsPtr(&lbl_803CAB38) & 3) {
         return 0;
     }
     if (evAny2(0xa)) {
-        r = evRun(parent, 0xa, fn_8009F390);
+        r = evRun(parent, 0xa, kindEntryIsDownedCombatant);
         lbl_804CB700 |= 4;
         return r;
     }
-    r = fn_8009394C() != 0;
+    r = scriptDefaultDieTalk() != 0;
     if (r) {
         lbl_804CB700 |= 4;
     }
@@ -439,7 +440,7 @@ int fn_8009F3F0(void* parent)
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_8009F630(void* ctx)
+int triangleAttackTalkOpen(void* ctx)
 {
     char buf[0x40];
     /*P*/
@@ -458,21 +459,21 @@ int fn_8009F630(void* ctx)
     u = *(u8**)(lbl_803C8E80 + 0x3f0);
 #endif
 #if TARGET_PC
-    fn_80290D04(buf, 0x3f, lbl_80364B30 + 0x2f, fn_80118DE8(((void*)fe10_p32(*(u32*)(u + 0xec)))));
+    fn_80290D04(buf, 0x3f, lbl_80364B30 + 0x2f, personRecordNameStringPtr(((void*)fe10_p32(*(u32*)(u + 0xec)))));
 #else
-    fn_80290D04(buf, 0x3f, lbl_80364B30 + 0x2f, fn_80118DE8(*(void**)(u + 0xec)));
+    fn_80290D04(buf, 0x3f, lbl_80364B30 + 0x2f, personRecordNameStringPtr(*(void**)(u + 0xec)));
 #endif
     i = flagFindR(w, buf, h);
     flagSetBit(&lbl_803CAB38, i);
 #if TARGET_PC
-    q = fn_8011906C(((void*)fe10_p32(*(u32*)(u + 0xec))));
+    q = talkKeyBuildSingleAlt(((void*)fe10_p32(*(u32*)(u + 0xec))));
 #else
-    q = fn_8011906C(*(void**)(u + 0xec));
+    q = talkKeyBuildSingleAlt(*(void**)(u + 0xec));
 #endif
-    if (fn_80076F54(q) == NULL) {
+    if (residentSymbolFind(q) == NULL) {
         return 0;
     }
-    fn_8014BED4(q, ctx);
+    talkOpenById(q, ctx);
     return 1;
 }
 #pragma pop

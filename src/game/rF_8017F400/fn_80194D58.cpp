@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* File menu: choice cursor input (three choices). */
 #include "game/rF_8017F400/types.h"
 
@@ -138,43 +139,43 @@ extern u8 lbl_8041DA88[0x1098];
 extern DtorChain lbl_8041C9F8;
 extern DtorChain lbl_8041DA78;
 extern int lbl_804CBFCC;
-extern void fn_8019FAC8(void* p, int del);
-extern void fn_80245C88(void* p);
+extern void saveBufferFreeIfPositive(void* p, int del);
+extern void saveSlotHeaderInit(void* p);
 extern void* __register_global_object(void* obj, void* dtor, void* chain);
 #if TARGET_PC
-extern FE10_PROTO void fn_8024B978(int slot, ptr32<const void>, p32arg);
-extern FE10_PROTO void fn_8024BB8C(int slot, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSlotHeaderA(int slot, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSuspendHeader(int slot, ptr32<const void>, p32arg);
 #else
-extern void fn_8024B978(int slot, void* buf, int x);
-extern void fn_8024BB8C(int slot, void* buf, int x);
+extern void saveStartReadSlotHeaderA(int slot, void* buf, int x);
+extern void saveStartReadSuspendHeader(int slot, void* buf, int x);
 #endif
-extern void fn_80246494(void);
-extern void* fn_80081194(void* cls, void* parent);
-extern void fn_80083B78(void* proc);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
-extern char* fn_800CEB4C(void);
-extern char* fn_800CEC24(void);
-extern char* fn_800CF3A4(void);
-extern char* fn_800CF470(void);
-extern char* fn_800D0864(const char* id);
+extern void saveWaitUntilReady(void);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void nodeUnblock(void* proc);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
+extern char* controlGlyphA(void);
+extern char* controlGlyphB(void);
+extern char* controlGlyphBar(void);
+extern char* controlGlyphMinus(void);
+extern char* messageTextResolve(const char* id);
 extern int fn_80290DDC(char* buf, const char* fmt, ...);
-extern SysInfo* fn_8024BC94(void);
+extern SysInfo* saveSystemBlockAddress(void);
 extern Pad* lbl_804CB5B8;
 extern s16 lbl_804CB93A;
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern void fn_801795E8(void* w, int x);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern void scrollArrowsDtor(void* w, int x);
 extern void* memset(void* p, int c, u32 n);
 extern char lbl_804CA440[8];
-extern void* fn_80078CCC(u32 size, const char* tag, int arg); /* alloc */
-extern void* fn_8017948C(void* w, int type);
-extern void fn_8017918C(void* w, int x, int y);
-extern void fn_801791D0(void* w, f32 v);
-extern void fn_8017920C(void* w, int a);
-extern void fn_801791D8(void* w, int n);
-extern f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
-extern int fn_802450BC(SysInfo* s);
+extern void* heapAllocActive(u32 size, const char* tag, int arg); /* alloc */
+extern void* scrollArrowsCreate(void* w, int type);
+extern void scrollArrowPositionSet(void* w, int x, int y);
+extern void scrollArrowSetDepth(void* w, f32 v);
+extern void scrollArrowSetAlpha(void* w, int a);
+extern void scrollArrowSetDirection(void* w, int n);
+extern f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
+extern int saveSystemHeaderIsValid(SysInfo* s);
 
 
 static inline void FM_MoveRect(HelpBar::FMCursor* c, s16 x, s16 y, s16 w, s16 h)
@@ -235,18 +236,18 @@ static void FM_Mouse(void) {
     if (hit != c->sel) {
         c->sel = hit;
         FM_MoveRect(c, c->x6 + 0x55 + hit * 0x73, c->x8 + 0x5C, 4, 4);
-        fn_80253EE4(0.0f, lbl_8036C5E8 + 0x91);
+        soundSfxStart(0.0f, lbl_8036C5E8 + 0x91);
     }
     if (mr == 2) fe10_mouse_confirm();
 }
 #endif
-void fn_80194D58(void* proc) {
+void procRankSeleWinUpdate(void* proc) {
 #if TARGET_PC
     FM_Mouse();
 #endif
     u32 trig = lbl_804CB5B8->getHeld();
     u32 rep = lbl_804CB5B8->getRepeat();
-    SysInfo* sys = fn_8024BC94();
+    SysInfo* sys = saveSystemBlockAddress();
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): three boxes 110 x 28, 0x73 apart */
     {
         extern int fe10_mouse_point(float* x, float* y, const float* m60);
@@ -261,7 +262,7 @@ void fn_80194D58(void* proc) {
                 if (n != mc->sel) {
                     mc->sel = n;
                     FM_MoveRect(mc, mc->x6 + 0x55 + n * 0x73, mc->x8 + 0x5C, 4, 4);
-                    fn_80253EE4(0.0f, lbl_8036C5E8 + 0x91);
+                    soundSfxStart(0.0f, lbl_8036C5E8 + 0x91);
                 }
                 if (mr == 2) fe10_mouse_confirm();
             }
@@ -270,20 +271,20 @@ void fn_80194D58(void* proc) {
 #endif
     if (trig & 0x400) {
         if (lbl_804CB934->cur.sel == 2 && HARD_LOCKED(sys)) {
-            fn_80253EE4(0.0f, lbl_8036C5E8 + 0x63);
+            soundSfxStart(0.0f, lbl_8036C5E8 + 0x63);
         } else {
-            fn_80253EE4(0.0f, lbl_8036C5E8 + 0x71);
+            soundSfxStart(0.0f, lbl_8036C5E8 + 0x71);
             FM_SetBarColor(0, 15);
             FM_Hide();
             lbl_804CB93A = lbl_804CB934->cur.sel;
-            fn_80083B78(proc);
+            nodeUnblock(proc);
         }
     } else if (trig & 0x800) {
-        fn_80253EE4(0.0f, lbl_8036C5E8 + 0x81);
+        soundSfxStart(0.0f, lbl_8036C5E8 + 0x81);
         FM_SetBarColor(0, 15);
         FM_Hide();
         lbl_804CB93A = 3;
-        fn_80083B78(proc);
+        nodeUnblock(proc);
     } else {
         HelpBar* g = lbl_804CB934;
         s16 old = g->cur.sel;
@@ -310,7 +311,7 @@ void fn_80194D58(void* proc) {
                 }
             }
         }
-        if (old != lbl_804CB934->cur.sel) fn_80253EE4(0.0f, lbl_8036C5E8 + 0x91);
+        if (old != lbl_804CB934->cur.sel) soundSfxStart(0.0f, lbl_8036C5E8 + 0x91);
     }
 }
 }

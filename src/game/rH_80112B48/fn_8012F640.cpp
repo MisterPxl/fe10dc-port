@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map camera smoothing toward its target, 8012F640. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -56,11 +57,11 @@ public:
 #endif
 
 extern Cam* lbl_804CB81C;
-extern void fn_8012F800(Cam*);
+extern void cameraBuildViewMatrices(Cam*);
 
 extern u8 lbl_804CB819;
 struct Fl { u8 pad[0x93c]; f32 x; f32 y; u8 pad2[8]; f32 z; };
-void fn_8012F640(Cam* c) {
+void cameraSmoothTowardTarget(Cam* c) {
     f32 kxy, kz;
     c->v68 = (7.0f * c->v68 + 1.0f) / 8.0f;
     if ((lbl_804CB838 & 8) == 0) {

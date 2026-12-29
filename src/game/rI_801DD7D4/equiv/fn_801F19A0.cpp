@@ -1,11 +1,12 @@
-/* fn_801F19A0: builds the four widgets of a unit-list screen (0x84 unit list, 0x7c selector,
+#include "game/names.h"
+/* outfitSelectUnitStep: builds the four widgets of a unit-list screen (0x84 unit list, 0x7c selector,
    0x50 caption, 0x50 detail box) and fills the list from both unit chains. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-int fn_8002460C(void);
-void fn_801EA538(void*, void*);
-void fn_801E5734(void*, void*);
+int reinforceProcIsRunning(void);
+void unitPanelModelAttach(void*, void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
 extern u8 lbl_8038CDE8[], lbl_8038CA50[], lbl_8038CA18[], lbl_8038CEA8[];
 extern char lbl_8036F03C[];
 }
@@ -80,7 +81,7 @@ static inline void addAll(VA* l, u8* n) { while (n != NULL) { l->v30(n); n = ((u
 #else
 static inline void addAll(VA* l, u8* n) { while (n != NULL) { l->v30(n); n = *(u8**)(n + 0xe8); } }
 #endif
-extern "C" void fn_801F19A0(Sc* o) {
+extern "C" void outfitSelectUnitStep(Sc* o) {
     {
         L84* p = newL();
         o->x40 = p;
@@ -88,9 +89,9 @@ extern "C" void fn_801F19A0(Sc* o) {
     }
     o->x40->w.a28 = 8;
     o->x40->w.id = 0x100;
-    if (fn_8002460C() == 0) addAll((VA*)o->x40, ((Units*)lbl_804CB814)->h0);
+    if (reinforceProcIsRunning() == 0) addAll((VA*)o->x40, ((Units*)lbl_804CB814)->h0);
     addAll((VA*)o->x40, ((Units*)lbl_804CB814)->h3c);
-    fn_801E5448(o, o->x40);
+    uiSlideTaskInsertEntry(o, o->x40);
     {
         L7C* p = newN();
         o->x4c = p;
@@ -98,9 +99,9 @@ extern "C" void fn_801F19A0(Sc* o) {
     }
     o->x4c->w.a28 = 8;
     o->x4c->w.id = 0x103;
-    ((VA*)o->x4c)->v34(fn_801E7A28(o->x40));
+    ((VA*)o->x4c)->v34(unitListWindowEntryAtCursor(o->x40));
     o->x4c->a4c = 0;
-    fn_801E5448(o, o->x4c);
+    uiSlideTaskInsertEntry(o, o->x4c);
     {
         L50a* p = newC();
         o->x48 = p;
@@ -109,7 +110,7 @@ extern "C" void fn_801F19A0(Sc* o) {
     o->x48->w.a28 = 8;
     o->x48->w.id = 0x102;
     o->x48->a40 = lbl_8036F03C + 1;
-    fn_801E5448(o, o->x48);
+    uiSlideTaskInsertEntry(o, o->x48);
     {
         L50b* p = newD();
         o->x44 = p;
@@ -117,7 +118,7 @@ extern "C" void fn_801F19A0(Sc* o) {
     }
     o->x44->w.id = 0x101;
     o->x44->w.a28 = 8;
-    fn_801EA538(o->x44, fn_801E7A28(o->x40));
-    fn_801E5448(o, o->x44);
-    fn_801E5734(o, o->x40);
+    unitPanelModelAttach(o->x44, unitListWindowEntryAtCursor(o->x40));
+    uiSlideTaskInsertEntry(o, o->x44);
+    uiSlideTaskMoveEntryToEnd(o, o->x40);
 }

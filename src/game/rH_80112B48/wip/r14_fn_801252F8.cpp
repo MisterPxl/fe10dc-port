@@ -1,14 +1,15 @@
-/* NOT MATCHING, not compiled. fn_801252F8: 14-18 words. EQUIP_SUM moves the stat temps to r27 at all three sites but breaks the first walker; EQUIP_SUM2 keeps the walker with temps r28. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitItemModifierSkill: 14-18 words. EQUIP_SUM moves the stat temps to r27 at all three sites but breaks the first walker; EQUIP_SUM2 keeps the walker with temps r28. */
 /* Equipment-and-aura stat bonuses, 80124CF0..801264E8. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern f32 fn_801070A4(Unit*);
-extern u32 fn_80076D18(const char*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern f32 unitBiorhythmWaveNow(Unit*);
+extern u32 stringHash(const char*);
 extern int fn_80291188(const char*, const char*);
 extern char lbl_80385DD0[];
 extern char lbl_80385DBC[];
@@ -24,15 +25,15 @@ struct Bonus {
     Bonus() {}
     Bonus(const Bonus& o);
 };
-extern Bonus fn_80107864(u8*, f32);
-extern int fn_80124A4C(Unit*, void*, void*);
-extern s8 fn_8010F0C8(void);
-extern s8 fn_8010F160(void);
-extern s8 fn_8010F1F8(void);
-extern s8 fn_8010F290(void);
-extern s8 fn_8010F3C0(void);
-extern s8 fn_8010F328(void);
-extern s8 fn_8010F458(void);
+extern Bonus bioParamRowPick(u8*, f32);
+extern int unitAdjacentAlliesWithSkill(Unit*, void*, void*);
+extern s8 difficultyYuneBlessingStrength(void);
+extern s8 difficultyYuneBlessingMagic(void);
+extern s8 difficultyYuneBlessingSkill(void);
+extern s8 difficultyYuneBlessingSpeed(void);
+extern s8 difficultyYuneBlessingDefense(void);
+extern s8 difficultyYuneBlessingLuck(void);
+extern s8 difficultyYuneBlessingResistance(void);
 
 #if TARGET_PC
 struct FlagTable {
@@ -52,7 +53,7 @@ struct FlagTable {
 extern FlagTable lbl_803CAB38;
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     FlagTable* p;
     for (i = 0, p = t; i < 0x80; i++, p = (FlagTable*)((u8*)p + 4)) {
@@ -82,7 +83,7 @@ static inline bool flagHasA(FlagTable* t, const char* name) {
     return flagFind(t, name) >= 0;
 }
 static inline int flagFind2(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     FlagTable* p = t;
     int i;
     for (i = 0; i < 0x80; i++) {
@@ -140,7 +141,7 @@ static inline int EquipIdx(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
         it++;
@@ -155,7 +156,7 @@ static inline int EquipIdx2(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
     }
@@ -181,7 +182,7 @@ static inline int EquipIdx2(Unit* u) {
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[off];                               \
             }                                                           \
         }                                                               \
@@ -207,7 +208,7 @@ static inline int EquipIdx2(Unit* u) {
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[off];                               \
             }                                                           \
         }                                                               \
@@ -253,8 +254,8 @@ static inline s16 StatBaseF(Unit* u, int i) {
 
 static inline s16 StatDbl(Unit* u, int i) {
     int v = StatBaseF(u, i);
-    if (fn_8011B77C(u->skills, lbl_804CA4EC)) {
-        if (fn_8011B77C(u->skills, lbl_804CA4F4) || (u->flags10C & 0x8000000)) {
+    if (skillTableHasName(u->skills, lbl_804CA4EC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4F4) || (u->flags10C & 0x8000000)) {
             v *= 1.5f;
         } else {
             v *= 2;
@@ -272,8 +273,8 @@ static inline s16 StatDbl(Unit* u, int i) {
 
 #define BODY(v) \
     v = StatBaseF(u, 3); \
-    if (fn_8011B77C(u->skills, lbl_804CA4EC)) { \
-        if (fn_8011B77C(u->skills, lbl_804CA4F4) || (u->flags10C & 0x8000000)) { \
+    if (skillTableHasName(u->skills, lbl_804CA4EC)) { \
+        if (skillTableHasName(u->skills, lbl_804CA4F4) || (u->flags10C & 0x8000000)) { \
             v *= 1.5f; \
         } else { \
             v *= 2; \
@@ -295,7 +296,7 @@ static inline int W4(Unit* u) { return StatDbl(u, 3); }
 static inline int W5(Unit* u) { int x = StatDbl(u, 3); return x; }
 static inline s16 W6(Unit* u, int i) { return StatDbl(u, i); }
 static inline s16 W7(Unit* u) { return SD2(u); }
-s8 fn_801252F8(Unit* u) {
+s8 unitItemModifierSkill(Unit* u) {
     /*P*/
     Inv* base;
     int r;
@@ -309,14 +310,14 @@ s8 fn_801252F8(Unit* u) {
     if (u->flags108 & 0x80) {
         r += StatDbl(u, 3) / 2;
     }
-    r += fn_80124A4C(u, lbl_804CA65C, 0) * 5;
+    r += unitAdjacentAlliesWithSkill(u, lbl_804CA65C, 0) * 5;
     if (AuraOn2(u)) {
-        r += fn_8010F1F8();
+        r += difficultyYuneBlessingSkill();
     }
     if (UB(u)->a) {
         r -= StatDbl(u, 3) / 2;
     }
-    if ((u->flags10C & 2) && !fn_8011B77C(u->skills, lbl_804CA6D8)) {
+    if ((u->flags10C & 2) && !skillTableHasName(u->skills, lbl_804CA6D8)) {
         r -= (r + StatDbl(u, 3)) / 2;
     }
     if (r > 0x7f) {

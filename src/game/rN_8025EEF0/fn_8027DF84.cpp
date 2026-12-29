@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Model viewport: debug camera from the controller, camera read-back */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -64,15 +65,15 @@ void fn_803134C4(Vec3* a, Vec3* b);
 f32 fn_8031354C(Vec3* a, Vec3* b);
 void fn_8031356C(Vec3* a, Vec3* b, Vec3* c);
 f32 fn_80295A90(f32 a);
-Cam* fn_8000F470(void);
+Cam* gCameraGetActive(void);
 #if TARGET_PC
-FE10_PROTO void fn_8000F954(Cam* c, p32arg, int b);
+FE10_PROTO void gCameraSetPerspectiveFlag(Cam* c, p32arg, int b);
 #else
-void fn_8000F954(Cam* c, int a, int b);
+void gCameraSetPerspectiveFlag(Cam* c, int a, int b);
 #endif
-void fn_8000FA98(Cam* c);
+void gCameraViewMatrixRebuild(Cam* c);
 
-void fn_8027DF84(View* o) {
+void freeCameraControllerStep(View* o) {
     Mtx34 m0, m1, m2, m3;
     Vec3 d;
 /*P*/
@@ -117,7 +118,7 @@ void fn_8027DF84(View* o) {
     o->x += d.x;
     o->y += d.y;
     o->z += d.z;
-    c = fn_8000F470();
+    c = gCameraGetActive();
     c->m104 = 1.0f;
     c->m108 = 0.0f;
     c->m10C = 0.0f;
@@ -141,8 +142,8 @@ void fn_8027DF84(View* o) {
     c->at.y += c->eye.y;
     c->at.z += c->eye.z;
     c->m14C = o->fov;
-    fn_8000F954(c, 0, 1);
-    fn_8000FA98(c);
+    gCameraSetPerspectiveFlag(c, 0, 1);
+    gCameraViewMatrixRebuild(c);
 }
 
 }

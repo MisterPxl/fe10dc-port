@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
 extern "C" {
 extern void* lbl_804CA5A8;
-extern void* fn_8012759C(void* u);
-extern int fn_800F002C(void*, int);
-extern int fn_80007630(void*, const char*);
-extern int fn_8011B77C(void*, void*);
+extern void* unitEquippedWeaponSlot(void* u);
+extern int unitWeaponAnimKindId(void*, int);
+extern int gActorFindBoneByName(void*, const char*);
+extern int skillTableHasName(void*, void*);
 
 #pragma pool_strings on
 void pool_7ba4() {
@@ -37,7 +38,7 @@ void pool_7ba4() {
 }
 
 static inline void AddJ(MapUnit* m, void* mdl, const char* s) {
-    int k = fn_80007630(mdl, s);
+    int k = gActorFindBoneByName(mdl, s);
     if (k >= 0) {
         int i;
         for (i = 0; i < 10; i++) {
@@ -51,11 +52,11 @@ static inline void ClrF(void* mdl, u32 f) {
     u32* q = (u32*)mdl;
     if (q) *q &= ~f;
 }
-void fn_800F5090(MapUnit* m) {
+void unitAnimStateRebuild(MapUnit* m) {
     if (m->flags & 2) {
         int w;
         void* mdl = m->model;
-        w = m->unkD8 >= 0 ? m->unkD8 : fn_800F002C(fn_8012759C(m), 0);
+        w = m->unkD8 >= 0 ? m->unkD8 : unitWeaponAnimKindId(unitEquippedWeaponSlot(m), 0);
         {
             int i;
             m->nJoints = 0;
@@ -84,7 +85,7 @@ void fn_800F5090(MapUnit* m) {
             AddJ(m, mdl, "bg");
             AddJ(m, mdl, "ex");
         }
-        if (fn_8011B77C((u8*)m + 0x12c, lbl_804CA5A8)) {
+        if (skillTableHasName((u8*)m + 0x12c, lbl_804CA5A8)) {
             AddJ(m, mdl, "long");
         } else {
             AddJ(m, mdl, "short");

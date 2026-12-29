@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_80063C30 (round 22, exact): trim a named-flag set. Clears name and hash of the used slots at the
+ * gameDataFlagArraysClear (round 22, exact): trim a named-flag set. Clears name and hash of the used slots at the
  * top of the table (from slot 0x7F down to the first free one), then clears the value bit of every
  * free slot. The set is the 0x410-byte block at +0x144 of the global game data (names, hashes, bits).
  * The original unrolls the first loop four times and the second twice.
@@ -29,7 +30,7 @@ static inline void clrBit(FlagSet* t, int i)
         t->bits[i >> 3] &= ~(1 << (i & 7));
     }
 }
-extern "C" void fn_80063C30(FlagSet* t)
+extern "C" void gameDataFlagArraysClear(FlagSet* t)
 {
     int i;
     for (i = 0x7f; i >= 0; i--) {

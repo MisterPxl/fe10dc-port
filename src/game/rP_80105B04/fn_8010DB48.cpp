@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 #if TARGET_PC
 #include <stdio.h>
@@ -42,48 +43,48 @@ extern LUnit* lbl_804CB810;
 extern u8 lbl_803CAB38[];
 extern int lbl_804CA4C0;
 extern int lbl_804CA4C4;
-void* fn_8017F37C(const char* a, void* b, const char* c);
-u32 fn_8023F9F4(const void* path);
-void fn_80075FB4(void* p, int k);
-void fn_800763E0(void* p);
+void* stringConcatShared(const char* a, void* b, const char* c);
+u32 fileTableFlagsOfName(const void* path);
+void residentFileLoadLinkedFlags(void* p, int k);
+void fileEntryReleaseInternal(void* p);
 char* strcpy(char* a, const char* b);
 char* fn_80291110(char* a, const char* b);
-void* fn_80076F54(const char* s);
-void fn_801223E0(LUnit* u, SideL* l);
-Mode* fn_80060728(void* g);
+void* residentSymbolFind(const char* s);
+void unitSetArmyRecord(LUnit* u, SideL* l);
+Mode* gameDataSettingsPtr(void* g);
 void* memset(void* p, int v, u32 n);
 
 static inline void Load1(void* a, const char* c) {
-    void* p = fn_8017F37C(lbl_80368054 + 0x3F, a, c);
-    if (fn_8023F9F4(p) != 0x40000) fn_80075FB4(p, 0x40);
+    void* p = stringConcatShared(lbl_80368054 + 0x3F, a, c);
+    if (fileTableFlagsOfName(p) != 0x40000) residentFileLoadLinkedFlags(p, 0x40);
 }
 static inline void Free1(void* a, const char* c) {
-    void* p = fn_8017F37C(lbl_80368054 + 0x3F, a, c);
-    if (fn_8023F9F4(p) != 0x40000) fn_800763E0(p);
+    void* p = stringConcatShared(lbl_80368054 + 0x3F, a, c);
+    if (fileTableFlagsOfName(p) != 0x40000) fileEntryReleaseInternal(p);
 }
-void fn_8010DB48(void* a) {
+void disposFilesLoad(void* a) {
     Load1(a, lbl_80368054 + 0x45);
     Load1(a, lbl_80368054 + 0x51);
     Load1(a, lbl_80368054 + 0x5F);
     Load1(a, lbl_80368054 + 0x6D);
 }
-void fn_8010DC58(void* a) {
+void disposFilesFree(void* a) {
     Free1(a, lbl_80368054 + 0x6D);
     Free1(a, lbl_80368054 + 0x5F);
     Free1(a, lbl_80368054 + 0x51);
     Free1(a, lbl_80368054 + 0x45);
 }
-void* fn_8010DD58(void* a, int k) {
+void* disposFilePathForKind(void* a, int k) {
     switch (k) {
-    case 3: return fn_8017F37C(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x5F);
-    case 0: return fn_8017F37C(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x5F);
-    case 1: return fn_8017F37C(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x6D);
-    case 2: return fn_8017F37C(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x6D);
-    case 4: return fn_8017F37C(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x51);
-    default: return fn_8017F37C(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x45);
+    case 3: return stringConcatShared(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x5F);
+    case 0: return stringConcatShared(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x5F);
+    case 1: return stringConcatShared(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x6D);
+    case 2: return stringConcatShared(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x6D);
+    case 4: return stringConcatShared(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x51);
+    default: return stringConcatShared(lbl_80368054 + 0x3F, a, lbl_80368054 + 0x45);
     }
 }
-char* fn_8010DE10(const char* a, int k) {
+char* disposRankNameForKind(const char* a, int k) {
     strcpy(lbl_803EC318, a);
     switch (k) {
     case 3: fn_80291110(lbl_803EC318, lbl_80368054 + 0x7B); break;
@@ -92,7 +93,7 @@ char* fn_8010DE10(const char* a, int k) {
     case 2: fn_80291110(lbl_803EC318, lbl_80368054 + 0x7E); break;
     case 4: fn_80291110(lbl_803EC318, lbl_80368054 + 0x81); break;
     }
-    if (fn_80076F54(lbl_803EC318) == 0) lbl_803EC318[0] = 0;
+    if (residentSymbolFind(lbl_803EC318) == 0) lbl_803EC318[0] = 0;
 #if TARGET_PC
     if (getenv("FE10_TRACE_DISPOS")) fprintf(stderr, "fe10: rank group %s (mode %d) -> '%s'\n", a, k, lbl_803EC318);
 #endif
@@ -103,7 +104,7 @@ static inline LUnit* UnitGet(int id) {
     if (k) return lbl_804CB810 + (k - 1);
     return 0;
 }
-void fn_8010E054(SideL* l, LUnit* u);
+void armyListAddFront(SideL* l, LUnit* u);
 #if TARGET_PC
 int fe10_everyone_hostile = 0; /* while the computer chooses what an enraged unit does (port/editor/campaign_host.cpp) */
 #endif
@@ -112,12 +113,12 @@ static inline u8 Rel(u32 a, u32 b) {
     if (fe10_everyone_hostile) return 1;
 #endif
     if (a == b) return 0;
-    if ((fn_80060728(lbl_803CAB38)->w & 3) == 2) return 1;
+    if ((gameDataSettingsPtr(lbl_803CAB38)->w & 3) == 2) return 1;
     if (a == 1 || b == 1) return 1;
     return 2;
 }
-u8 fn_8010E314(u32 a, u32 b);
-void fn_8010E41C(u8* t, int mode) {
+u8 armyRelationById(u32 a, u32 b);
+void armyRelationTableBuild(u8* t, int mode) {
     u8 side;
     memset(t, (u8)lbl_804CA4C0, 0xB);
     side = lbl_803CAB38[0x11];
@@ -154,7 +155,7 @@ void fn_8010E41C(u8* t, int mode) {
 }
 
 static inline void SideEnter(SideL* l, LUnit* u) {
-    fn_801223E0(u, l);
+    unitSetArmyRecord(u, l);
     switch (l->idx) {
     case 0:
     case 1:
@@ -179,7 +180,7 @@ static inline void SideEnter(SideL* l, LUnit* u) {
         break;
     }
 }
-void fn_8010E054(SideL* l, LUnit* u) {
+void armyListAddFront(SideL* l, LUnit* u) {
     SideEnter(l, u);
     LUnit* h = l->head;
     if (h == 0) {
@@ -191,7 +192,7 @@ void fn_8010E054(SideL* l, LUnit* u) {
         l->head = u;
     }
 }
-void fn_8010E168(SideL* l, LUnit* u) {
+void armyListAddBack(SideL* l, LUnit* u) {
     SideEnter(l, u);
     LUnit* h = l->tail;
     if (h == 0) {
@@ -203,7 +204,7 @@ void fn_8010E168(SideL* l, LUnit* u) {
         l->tail = u;
     }
 }
-void fn_8010DF24(SideL* l) {
+void armyListBuildFromUnits(SideL* l) {
     int i;
     l->head = 0;
     l->tail = 0;
@@ -216,21 +217,21 @@ void fn_8010DF24(SideL* l) {
         }
     }
 }
-extern "C" int fn_8011996C(void* a, void* b, int k);
-void fn_8010E770(SideL* l) {
+extern "C" int supportPointsAwardPair(void* a, void* b, int k);
+void armyAwardSupportPointsAllPairs(SideL* l) {
     LUnit* u;
     LUnit* v;
     for (u = l->head; u; u = u->next) {
         if (u->person) {
             for (v = l->head; v; v = v->next) {
-                if (u != v) fn_8011996C(u, v, 0);
+                if (u != v) supportPointsAwardPair(u, v, 0);
             }
         }
     }
 }
 struct RelS { u8 pad[4]; u8 a; u8 b; s8 c; s8 d; };
-void fn_8010E7F4(RelS* r, int k) {
-    switch (fn_80060728(lbl_803CAB38)->w & 3) {
+void armyTeamBytesSet(RelS* r, int k) {
+    switch (gameDataSettingsPtr(lbl_803CAB38)->w & 3) {
     case 0:
     case 1:
         r->b = k;

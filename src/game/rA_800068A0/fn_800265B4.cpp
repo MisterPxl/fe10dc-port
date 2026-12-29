@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Text/pad command list (names guessed): a list of up to 511 4-byte entries
    {code, pad, value} with a count, a mark, a "current group" pointer and a
    layout mode that swaps two blocks of the code translation. */
@@ -23,7 +24,7 @@ struct Seq {
 
 extern "C" {
 /* Assignment (operator=: returns the destination). */
-Seq* fn_800265B4(Seq* d, const Seq* s) {
+Seq* eventListAssign(Seq* d, const Seq* s) {
     int i;
     if (s == d) {
         return d;

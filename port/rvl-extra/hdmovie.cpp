@@ -2,7 +2,7 @@
 
    The game's THP player keeps running unchanged: it reads the .thp, plays the sound and decides
    which frame is due. When an enabled mod has videos/<name>.webm, a worker thread decodes that
-   file ahead, and the draw function (rI fn_80235FF4) binds the decoded planes instead of the THP
+   file ahead, and the draw function (rI movieFrameQuadDraw) binds the decoded planes instead of the THP
    planes. The picture is chosen by the time of the THP frame on screen, so it cannot drift from
    the sound, pausing and skipping work as before, and the file may have another frame rate.
 
@@ -10,7 +10,7 @@
    BT.601, which the game's own TEV setup turns into RGB.
 
    The file's sound (Opus) takes the place of the samples the THP audio decoder has just written
-   for a frame (rI fn_802358B8), at the rate of the .thp. Everything behind that point (volume, fades,
+   for a frame (rI movieDecodeFrameAudio), at the rate of the .thp. Everything behind that point (volume, fades,
    the clock that paces the pictures) stays the game's. */
 #include "fe10/hdmovie.h"
 

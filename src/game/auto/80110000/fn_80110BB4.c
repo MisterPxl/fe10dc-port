@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_80110D38(void *);
+M2C_UNK itemSlotClear(void *);
 
-s32 fn_80110BB4(s8 *arg0, s8 *arg1) {
-    fn_80110D38(arg0);
+s32 itemSlotInit(s8 *arg0, s8 *arg1) {
+    itemSlotClear(arg0);
 #if TARGET_PC
     M2C_FIELD(arg0, u32 *, 0) = fe10_c32((const void*)(arg1));
 #else

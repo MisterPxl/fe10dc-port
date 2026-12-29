@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Static initialiser of the pad unit (names guessed). Written as plain
    stores; the original is the compiler-generated __sinit of roughly
 
@@ -41,7 +42,7 @@ extern Obj lbl_804CB160;
 extern void* lbl_804CB168;
 extern Obj lbl_804CB170;
 
-void fn_80025A74(void) {
+void mapMenuDefinitionsStaticInit(void) {
     lbl_804CB160.vt = lbl_80383F28;
     lbl_804CB170.vt = lbl_80383F28;
     lbl_804CB148 = lbl_80379230;

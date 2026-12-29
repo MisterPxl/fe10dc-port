@@ -1,4 +1,5 @@
-/* Draw a string with the cached 24x24 glyphs (see fn_8008A868) as GX quads. Names guessed. */
+#include "game/names.h"
+/* Draw a string with the cached 24x24 glyphs (see glyphWidthTableBuild) as GX quads. Names guessed. */
 #include "game/rJ_800799AC/types.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -31,21 +32,21 @@ u16 fn_8031C044(void);
 void fn_803031CC(void);
 void fn_80302B80(int, int);
 void fn_80303200(int, int, int, int, int);
-void fn_80021B2C(int);
-void fn_80021A08(int, int, int, int, int, int, int);
-void fn_80021958(int, C4);
-void fn_80021BF4(int);
-void fn_80021CB4(int, int, int, int);
-void fn_80021E20(int, int, int, int, int);
-void fn_80021D18(int, int, int, int, int, int);
-void fn_80021E8C(int, int, int, int, int);
-void fn_80021D9C(int, int, int, int, int, int);
-void fn_80021C34(int);
-void fn_80021F7C(int, int, int, int);
-void fn_80021C74(int);
+void gfxSetNumChansCached(int);
+void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+void gfxSetChannelMaterialColorCached(int, C4);
+void gfxSetCombinerStageCountCached(int);
+void gfxSetCombinerOrderCached(int, int, int, int);
+void gfxSetCombinerColorInputCached(int, int, int, int, int);
+void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
+void gfxSetTextureGeneratorCountCached(int);
+void gfxSetTextureCoordGenCached(int, int, int, int);
+void gfxSetIndirectStageCountCached(int);
 void fn_80306B24(int);
 void fn_80305A40(Tex*, void*, int, int, int, int, int, int);
-void fn_80022254(Tex*, int);
+void gfxLoadTextureObjectCached(Tex*, int);
 void fn_80304314(int prim, int fmt, int n);
 }
 
@@ -83,7 +84,7 @@ static inline Glyph* find(GlyphCache* gc, u16 code) {
     return first;
 }
 
-extern "C" void fn_8008B19C(f32 fx, f32 fy, f32 fz, f32 scale, C4 color, const u8* s) {
+extern "C" void dvdErrorTextBlit(f32 fx, f32 fy, f32 fz, f32 scale, C4 color, const u8* s) {
 #if TARGET_PC
     auto* gx = &fe10_wgpipe;
 #else
@@ -100,18 +101,18 @@ extern "C" void fn_8008B19C(f32 fx, f32 fy, f32 fz, f32 scale, C4 color, const u
     fn_80302B80(0xd, 1);
     fn_80303200(0, 9, 1, 3, 0);
     fn_80303200(0, 0xd, 1, 0, 0);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 0, 0, 0, 0, 2);
-    fn_80021958(4, color);
-    fn_80021BF4(1);
-    fn_80021CB4(0, 0, 0, 4);
-    fn_80021E20(0, 0xf, 0xf, 0xf, 10);
-    fn_80021D18(0, 0, 0, 0, 1, 0);
-    fn_80021E8C(0, 7, 4, 5, 7);
-    fn_80021D9C(0, 0, 0, 0, 1, 0);
-    fn_80021C34(1);
-    fn_80021F7C(0, 1, 4, 0x3c);
-    fn_80021C74(0);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 0, 0, 0, 0, 2);
+    gfxSetChannelMaterialColorCached(4, color);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetCombinerOrderCached(0, 0, 0, 4);
+    gfxSetCombinerColorInputCached(0, 0xf, 0xf, 0xf, 10);
+    gfxSetCombinerColorOpCached(0, 0, 0, 0, 1, 0);
+    gfxSetCombinerAlphaInputCached(0, 7, 4, 5, 7);
+    gfxSetCombinerAlphaOpCached(0, 0, 0, 0, 1, 0);
+    gfxSetTextureGeneratorCountCached(1);
+    gfxSetTextureCoordGenCached(0, 1, 4, 0x3c);
+    gfxSetIndirectStageCountCached(0);
     fn_80306B24(0);
     x = fx;
     y = fy;
@@ -141,7 +142,7 @@ extern "C" void fn_8008B19C(f32 fx, f32 fy, f32 fz, f32 scale, C4 color, const u
         }
         g = find(&lbl_804CB5E8, c);
         fn_80305A40(&tex, g, 0x18, 0x18, 0, 0, 0, 0);
-        fn_80022254(&tex, 0);
+        gfxLoadTextureObjectCached(&tex, 0);
         fn_80304314(0x80, 0, 4);
         gx->s16 = x;
         gx->s16 = y;

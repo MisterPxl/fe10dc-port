@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int * fn_800E45B0(int);
+FE10_PROTO int * effectTaskFindById(int);
 #else
-s8 * fn_800E45B0();
+s8 * effectTaskFindById();
 #endif
 
-s32 fn_800DF368(s32 arg0, s32 arg1) {
+s32 scriptEffectLoop(s32 arg0, s32 arg1) {
     s32 *temp_r3;
     s8 *temp_r4;
     s8 *temp_r4_2;
@@ -16,7 +17,7 @@ s32 fn_800DF368(s32 arg0, s32 arg1) {
     } else if ((u32) arg0 >= 0x10000U) {
         var_r3 = NULL;
     } else {
-        var_r3 = fn_800E45B0((u16) arg0);
+        var_r3 = effectTaskFindById((u16) arg0);
     }
     if (var_r3 == NULL) {
         return 0;

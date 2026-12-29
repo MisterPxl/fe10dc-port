@@ -42,7 +42,7 @@ port/rvl-extra/snd_output.cpp   mixer thread (3 ms frames), CoreAudio / WAV / nu
   frame.
 * **Effects**: AUX A/B/C sends per voice (MML fx sends, wave-sound info, `SetFxSend`, the
   ambient fx send at proxy +0x40). The game appends FxReverbHi to AUX A and FxChorus to AUX B
-  (fn_8024CF54); snd_fx.cpp runs them in float: the reverb is AXFXReverbHiExp (pre-delay,
+  (soundSystemInit); snd_fx.cpp runs them in float: the reverb is AXFXReverbHiExp (pre-delay,
   three combs, two allpasses, damping, last allpass, crosstalk; early reflections are off in
   FE10), the chorus is AXFXChorusExp's modulated delay with linear instead of 4-tap
   interpolation. Their output returns into the main mix. `ClearEffect` silences a bus.
@@ -55,7 +55,7 @@ Verified: streams equal `tools/formats/brstm.py wav` (max error 1 LSB, also acro
 point after a 200-sample settle: the ADPC table holds encoder history); wave sounds equal
 `brsar.py wav` resampled (max error 1.8 LSB); sequence sound effects render with plausible
 lengths and levels (no reference renderer). In the game: BGM_TITLE1 and SFX labels play
-through the game's own manager (`fn_80251838`, `fn_80252C38`), slots, ends and handle clearing
+through the game's own manager (`soundBgmStartInSlot`, `soundEnvStart`), slots, ends and handle clearing
 work.
 
 ## Game-side changes (src/game/rS_8023FD30, host branch only; ppcheck: MWCC input identical)
@@ -65,9 +65,9 @@ work.
   ptr32; hand-written vtable stores go through `SND_SETVT` (FE10_SETVT on the host).
 * Sound table records from `sound_data_*.cms` are big-endian file data: `SndCfg`/`UCfg` use
   `FE10_BP32`/`fe10_sbe16`/`FE10_BE16`; label words read with `SND_REC_U32`/`SND_CFG_LABEL`.
-* `fn_8025EBF0`: `sEffect` (the archive player, with the game's vtables at +8 and the mix
+* `soundManagerObjectsStaticInit`: `sEffect` (the archive player, with the game's vtables at +8 and the mix
   floats at +0xE0) is a view of `lbl_8042E798 + 0x294` like in every other file.
-* `fn_8024F3FC`, `fn_80252B04`: the four player pools are the host globals
+* `soundBgmSlotGet`, `soundBgmPauseAll`: the four player pools are the host globals
   `fe10_snd_sPoolA..D`, like sndmgr.h (they hold host pointers).
 
 ## Running

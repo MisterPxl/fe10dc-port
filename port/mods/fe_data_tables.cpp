@@ -1,3 +1,4 @@
+#include "fe10/names.h"
 // fe10.data tables beyond person, job and item (fe_common.hpp, extra_*): skills, terrain,
 // supports ("reliance"), bonds ("kizna"), the weapon triangle and the biorhythm tables.
 // Lot A1 of docs/port/DOMAIN_SERVICES_PLAN.md. Read only; layouts and evidence in
@@ -6,7 +7,7 @@
 // SkillData, TerrainData, RelianceData, KiznaData, BioData and BioParam are used by the game in
 // their file form: big-endian numbers and big-endian 32-bit Wii addresses, read here with
 // explicit byte swaps (fe_data_tables.hpp). The weapon triangle is copied by the game into a
-// native array (fn_80112980). Every pointer from game memory is checked against MEM1/MEM2.
+// native array (weaponTriangleTableLoad). Every pointer from game memory is checked against MEM1/MEM2.
 #include "fe_common.hpp"
 #include "fe_data_tables.hpp"
 
@@ -21,7 +22,7 @@ extern uint8_t* lbl_804CB7B4; // supports (count is the BE u32 before it)
 extern uint8_t* lbl_804CB7E4; // bonds (count is the BE u32 before it)
 extern void* lbl_804CB808;    // RelianceParam, 16 bytes
 extern uint8_t lbl_803EC3AC[]; // weapon triangle, 9 x 3 of {attacker, defender, s8 damage, s8 hit}
-void* fn_80077064(const char* name); // block directory lookup (pure read, takes the table lock)
+void* residentDataFindByName(const char* name); // block directory lookup (pure read, takes the table lock)
 }
 
 namespace fe10::fe {
@@ -175,7 +176,7 @@ const uint8_t* triangle_rec(int index) {
 // itself is below 4 GB) both are the same address.
 const uint8_t* block(const char* name, size_t len) {
     if (!skills() || (fe10_win && reinterpret_cast<uintptr_t>(name) - 0x80000000ull < 0x80000000ull)) return nullptr;
-    return space().host(fn_80077064(name), len);
+    return space().host(residentDataFindByName(name), len);
 }
 const uint8_t* bio_rec(int index) {
     if (index < 1 || index > bioCount) return nullptr;
@@ -336,13 +337,13 @@ Fe10Result string_of_field(int which, int index, int f, const char** out) {
         uint32_t owner, j;
         Sup s;
         if (!n || index < 1 || !sup_partner(sp, lbl_804CB7B4, n, index, &owner, &j, &s)) return FE10_NOT_FOUND;
-        // the game replaced the partner's ID text by the person record at load (fn_801198C8)
+        // the game replaced the partner's ID text by the person record at load (supportResolvePartners)
         text = f == 0 ? person_id(be32(s.rec + 8 + 8 * j)) : sp.text(s.pid);
         break;
     }
     case FE10_DATA_KIZNA: {
         const uint8_t* r = kizna_rec(index);
-        if (!r) return FE10_NOT_FOUND; // fn_80112C84 replaced both IDs by person records
+        if (!r) return FE10_NOT_FOUND; // entryListResolveRecords replaced both IDs by person records
         text = person_id(be32(r + 4 * f));
         break;
     }

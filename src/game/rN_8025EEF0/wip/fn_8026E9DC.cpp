@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS (round 17): 95 positional lines. Constant 4 for the tween calls is kept in a saved register (orig rematerializes li r3,4 and converts it), which shifts volatile and saved registers. */
 /* Random-order list (soundroom): per-frame input, scrolling and playback */
 #include "game/rN_8025EEF0/calls.h"
@@ -77,20 +78,20 @@ extern "C" {
 extern ListSt* lbl_804CC044;
 extern void* lbl_804CC040;
 extern char lbl_8037340C[];
-s16 fn_8024F3C8(const char* s);
-int fn_802454C8(void* s, int a);
-int fn_8024F61C(const char* s);
-Bgm* fn_8024F3FC(int a);
-void fn_8026D470(void);
-void fn_8026D63C(void);
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
+s16 soundCueIdFromName(const char* s);
+int saveSystemTestUnlockBit(void* s, int a);
+int soundBgmObjectByName(const char* s);
+Bgm* soundBgmSlotGet(int a);
+void soundRoomPictureSwitch(void);
+void soundRoomShuffleListBuild(void);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
 f64 fn_80295CF0(f64 x);
-void fn_80251838(int a, const char* s, f32 v);
-void fn_80253EE4(const char* s, f32 v);
+void soundBgmStartInSlot(int a, const char* s, f32 v);
+void soundSfxStart(const char* s, f32 v);
 
-static inline f32 ease(f32 a, f32 b, int t) { int k = 4; return fn_8017F68C(a, b, t, k, k); }
-static inline f32 ease2(f32 a, f32 b, int t, int k) { return fn_8017F68C(a, b, t, k, k); }
-static inline f32 ease3(f32 a, f32 b, int t) { s16 k = 4; return fn_8017F68C(a, b, t, k, k); }
+static inline f32 ease(f32 a, f32 b, int t) { int k = 4; return easeValue(a, b, t, k, k); }
+static inline f32 ease2(f32 a, f32 b, int t, int k) { return easeValue(a, b, t, k, k); }
+static inline f32 ease3(f32 a, f32 b, int t) { s16 k = 4; return easeValue(a, b, t, k, k); }
 static inline void scrollTo(f32 to, s16 n) {
     lbl_804CC044->m14C = lbl_804CC044->m148;
     lbl_804CC044->m14E = to;
@@ -109,15 +110,15 @@ static inline void moved(void) {
 static inline void nextModel(void) {
     lbl_804CC044->m1C++;
     if (lbl_804CC044->m1C > lbl_804CC044->n - 1) lbl_804CC044->m1C = 0;
-    fn_8026D470();
+    soundRoomPictureSwitch();
 }
 
 static inline void fadeBgm(int t) {
-    Bgm* b = fn_8024F3FC(0);
+    Bgm* b = soundBgmSlotGet(0);
     if (b != 0 && b->v10() != 0) b->v24(t);
 }
 
-void fn_8026E9DC(void) {
+void soundTestInput(void) {
 /*P*/
     u32 pr;
     u32 held;
@@ -133,17 +134,17 @@ void fn_8026E9DC(void) {
     pr = lbl_804CB5B8->v48();
     held = lbl_804CB5B8->v3C();
     old = lbl_804CC044->m24;
-    save = fn_8024BC94();
+    save = saveSystemBlockAddress();
     if (lbl_804CC044->m150 > 0) {
         lbl_804CC044->m150 = lbl_804CC044->m150 - 1;
-        lbl_804CC044->m148 = fn_8017F68C(lbl_804CC044->m14C, lbl_804CC044->m14E,
+        lbl_804CC044->m148 = easeValue(lbl_804CC044->m14C, lbl_804CC044->m14E,
                                          lbl_804CC044->m152 - lbl_804CC044->m150, lbl_804CC044->m152, 0);
     }
     if (lbl_804CC044->m158 > 0) {
         lbl_804CC044->m158 = lbl_804CC044->m158 - 1;
         t = 4 - lbl_804CC044->m158;
-        lbl_804CC044->m154 = fn_8017F68C(lbl_804CC044->m15A, lbl_804CC044->m15E, t, k = 4, k);
-        lbl_804CC044->m156 = fn_8017F68C(lbl_804CC044->m15C, lbl_804CC044->m160, t, k = 4, k);
+        lbl_804CC044->m154 = easeValue(lbl_804CC044->m15A, lbl_804CC044->m15E, t, k = 4, k);
+        lbl_804CC044->m156 = easeValue(lbl_804CC044->m15C, lbl_804CC044->m160, t, k = 4, k);
     }
     lbl_804CC044->m16A = 0x80;
     if (lbl_804CC044->m28 != -1) {
@@ -166,17 +167,17 @@ void fn_8026E9DC(void) {
         if (lbl_804CC044->m40 > lbl_804CC044->m42) lbl_804CC044->m40 = lbl_804CC044->m42;
     }
     if (lbl_804CC044->m20 >= 0) {
-        if (lbl_804CC044->m20 == 0) fn_80251838(0, lbl_804CC044->e2[lbl_804CC044->m28].name, 100.0f);
+        if (lbl_804CC044->m20 == 0) soundBgmStartInSlot(0, lbl_804CC044->e2[lbl_804CC044->m28].name, 100.0f);
         lbl_804CC044->m20 = lbl_804CC044->m20 - 1;
     }
     if (lbl_804CC044->m150 > 0) return;
     if (lbl_804CC044->m42 != 0) {
         if (pr & 0x400) {
             if (lbl_804CC044->m20 >= 0) return;
-            if (fn_802454C8(save, fn_8024F3C8(lbl_804CC044->e2[lbl_804CC044->m24].name)) == 0) return;
+            if (saveSystemTestUnlockBit(save, soundCueIdFromName(lbl_804CC044->e2[lbl_804CC044->m24].name)) == 0) return;
             nextModel();
-            if (fn_8024F61C(lbl_804CC044->e2[lbl_804CC044->m24].name) == 0) {
-                fn_8026D63C();
+            if (soundBgmObjectByName(lbl_804CC044->e2[lbl_804CC044->m24].name) == 0) {
+                soundRoomShuffleListBuild();
                 sel = lbl_804CC044->m24;
                 fadeBgm(100);
                 lbl_804CC044->m20 = 10;
@@ -188,14 +189,14 @@ void fn_8026E9DC(void) {
             if (lbl_804CC044->m20 >= 0) return;
             if (lbl_804CC044->m30 == 0) return;
             nextModel();
-            if (fn_8024F61C(lbl_804CC044->e2[lbl_804CC044->m34[lbl_804CC044->m2C]].name) == 0) {
+            if (soundBgmObjectByName(lbl_804CC044->e2[lbl_804CC044->m34[lbl_804CC044->m2C]].name) == 0) {
                 sel = lbl_804CC044->m34[lbl_804CC044->m2C];
                 fadeBgm(100);
                 lbl_804CC044->m20 = 10;
                 lbl_804CC044->m28 = sel;
             }
             if (lbl_804CC044->m2C >= lbl_804CC044->m30 - 1) {
-                fn_8026D63C();
+                soundRoomShuffleListBuild();
             } else {
                 lbl_804CC044->m2C = lbl_804CC044->m2C + 1;
             }
@@ -204,10 +205,10 @@ void fn_8026E9DC(void) {
                 fadeBgm(0xFA);
                 lbl_804CC044->m20 = -1;
                 lbl_804CC044->m28 = -1;
-                fn_8026D63C();
+                soundRoomShuffleListBuild();
             } else {
-                fn_80253EE4(lbl_8037340C + 0x71, 0.0f);
-                fn_80083B78(lbl_804CC040);
+                soundSfxStart(lbl_8037340C + 0x71, 0.0f);
+                nodeUnblock(lbl_804CC040);
             }
         } else if (pr & 0x1000) {
             lbl_804CC044->m42 = 0;
@@ -265,7 +266,7 @@ void fn_8026E9DC(void) {
         } else if (pr & 0x100001) {
             lbl_804CC044->m1C = lbl_804CC044->m1C - 1;
             if (lbl_804CC044->m1C < 0) lbl_804CC044->m1C = lbl_804CC044->n - 1;
-            fn_8026D470();
+            soundRoomPictureSwitch();
         } else if ((pr & 0x800) || (pr & 0x1000) || (pr & 0x4000)) {
             lbl_804CC044->m42 = 0xFF;
         }

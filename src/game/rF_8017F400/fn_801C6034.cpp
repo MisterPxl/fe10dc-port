@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -87,51 +88,51 @@ typedef struct BProc {
 extern BPage lbl_8038A038[];
 extern u8 lbl_803CAB38[];
 extern char lbl_8036E118[];
-extern void fn_800FAFF0(u8* u, int a);
-extern u8* fn_80060728(void* p);
-extern void fn_800C429C(void* p);
-extern void fn_80081A90(void* p);
-extern void fn_80078E24(void* p);
-extern void fn_80253EE4(const char* s, f32 v);
-extern f32 fn_8017F68C(int a, f32 x, f32 y, f32 t, f32 d);
-extern void fn_80083B78(void* p);
+extern void cursorMoveToUnit(u8* u, int a);
+extern u8* gameDataSettingsPtr(void* p);
+extern void faceReleaseAlt(void* p);
+extern void nodeDestroy(void* p);
+extern void gameHeapFree(void* p);
+extern void soundSfxStart(const char* s, f32 v);
+extern f32 easeValue(int a, f32 x, f32 y, f32 t, f32 d);
+extern void nodeUnblock(void* p);
 
-void fn_801C6034(BProc* p) {
+void procXinfoDtor(BProc* p) {
     u8 pg;
     u8* u;
     BData* d = p->d;
-    fn_800FAFF0(d->unit, 1);
+    cursorMoveToUnit(d->unit, 1);
     pg = d->page;
-    fn_80060728(lbl_803CAB38)[0x20] = pg;
+    gameDataSettingsPtr(lbl_803CAB38)[0x20] = pg;
     u = d->unit;
 #if TARGET_PC
-    *(u32*)(fn_80060728(lbl_803CAB38) + 0x24) = fe10_c32((const void*)(u));
+    *(u32*)(gameDataSettingsPtr(lbl_803CAB38) + 0x24) = fe10_c32((const void*)(u));
 #else
-    *(u8**)(fn_80060728(lbl_803CAB38) + 0x24) = u;
+    *(u8**)(gameDataSettingsPtr(lbl_803CAB38) + 0x24) = u;
 #endif
     if (d->x48 != NULL) {
-        fn_800C429C(d->x48);
+        faceReleaseAlt(d->x48);
     }
     if (d->x4C != NULL) {
-        fn_80081A90(d->x4C);
+        nodeDestroy(d->x4C);
         d->x4C = NULL;
     }
     if (d->x50 != NULL) {
-        fn_80081A90(d->x50);
+        nodeDestroy(d->x50);
         d->x50 = NULL;
     }
     if (d->x54 != NULL) {
-        fn_80081A90(d->x54);
+        nodeDestroy(d->x54);
         d->x54 = NULL;
     }
     if (d->x68 != NULL) {
-        fn_80081A90(d->x68);
+        nodeDestroy(d->x68);
         d->x68 = NULL;
     }
-    fn_80078E24(d);
+    gameHeapFree(d);
 }
 
-BOOL fn_801C61F4(BData* d, int i) {
+BOOL unitInfoMenuEntryEnabled(BData* d, int i) {
     BLink* e = &lbl_8038A038[d->page].e[i];
     u8 t = e->type;
     if (t >= 2 && t <= 8) {
@@ -161,26 +162,26 @@ BOOL fn_801C61F4(BData* d, int i) {
     return TRUE;
 }
 
-void fn_801C6554(BProc* p) {
+void xinfoStep(BProc* p) {
     p->d->t = 7;
 }
 
-void fn_801C6564(BProc* p) {
+void xinfoPageSlideOutStep(BProc* p) {
     BData* d = p->d;
     d->t--;
     if (d->dir == 1) {
-        d->x = fn_8017F68C(4, 16.0f, -184.0f, 7 - d->t, 7.0f);
+        d->x = easeValue(4, 16.0f, -184.0f, 7 - d->t, 7.0f);
     } else {
-        d->x = fn_8017F68C(4, 16.0f, 216.0f, 7 - d->t, 7.0f);
+        d->x = easeValue(4, 16.0f, 216.0f, 7 - d->t, 7.0f);
     }
     d->y = 170.0f;
-    d->alpha = fn_8017F68C(4, 255.0f, 0.0f, 7 - d->t, 7.0f);
+    d->alpha = easeValue(4, 255.0f, 0.0f, 7 - d->t, 7.0f);
     if (d->t <= 0) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801C6690(BProc* p) {
+void xinfoPageStep(BProc* p) {
     BData* d = p->d;
     if (d->dir == 1) {
         d->page++;
@@ -196,22 +197,22 @@ void fn_801C6690(BProc* p) {
     d->t = 7;
 }
 
-void fn_801C66F4(BProc* p) {
+void xinfoPageSlideInStep(BProc* p) {
     BData* d = p->d;
     d->t--;
     if (d->dir == 1) {
-        d->x = fn_8017F68C(4, 216.0f, 16.0f, 7 - d->t, 7.0f);
+        d->x = easeValue(4, 216.0f, 16.0f, 7 - d->t, 7.0f);
     } else {
-        d->x = fn_8017F68C(4, -184.0f, 16.0f, 7 - d->t, 7.0f);
+        d->x = easeValue(4, -184.0f, 16.0f, 7 - d->t, 7.0f);
     }
     d->y = 170.0f;
-    d->alpha = fn_8017F68C(4, 0.0f, 255.0f, 7 - d->t, 7.0f);
+    d->alpha = easeValue(4, 0.0f, 255.0f, 7 - d->t, 7.0f);
     if (d->t <= 0) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801C6820(BProc* p) {
+void xinfoStepAlt(BProc* p) {
     p->d->t = 7;
 }
 

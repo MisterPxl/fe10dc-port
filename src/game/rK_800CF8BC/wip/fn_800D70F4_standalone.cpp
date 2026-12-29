@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Standalone reproduction of the saved round-15 near match.
  * Check: python3 -I tools/check_func.py src/game/rK_800CF8BC/wip/fn_800D70F4_standalone.cpp -v
  * Still differs by two instruction words; not a matching source.
@@ -42,32 +43,32 @@ extern const char* lbl_804CA65C;
 extern const char* lbl_804CA660;
 extern const char* lbl_804CA664;
 extern const char* lbl_804CA6B8;
-Item* fn_8010B23C(const char*);
-int fn_80124A4C(void*, u32, u32*);
-int fn_80124BC0(void*, u32*);
-void* fn_800E3A10(const char*, void*);
-void fn_800E5878(void*, u32);
-void fn_800E5884(void*, u32, u32);
-Pop* fn_80081194(void*, void*);
-const char* fn_8011A054(Item*);
-int fn_8013B9B0();
-void fn_801CE2F4(const char*, int, int);
-const char* fn_800D0864(const char*);
-void fn_8010301C(u32, u32, int, int, void*);
-void fn_8009F630(void*);
+Item* skillRecordByName(const char*);
+int unitAdjacentAlliesWithSkill(void*, u32, u32*);
+int unitFindNearbyDaunters(void*, u32*);
+void* effectSpawnByName(const char*, void*);
+void effectAimAtUnit(void*, u32);
+void effectAimAtPair(void*, u32, u32);
+Pop* spriteCreateActive(void*, void*);
+const char* skillGetName(Item*);
+int sceneryMapProcGet();
+void effectNameBannerSpawn(const char*, int, int);
+const char* messageTextResolve(const char*);
+void unitTurnTowardUnit(u32, u32, int, int, void*);
+void triangleAttackTalkOpen(void*);
 
 static inline void ChatMsg(Glob* g, const char* s) {
     if (g) {
-        int t = fn_8013B9B0();
+        int t = sceneryMapProcGet();
         if (g->b48B) {
-            fn_801CE2F4(s, 9, t);
+            effectNameBannerSpawn(s, 9, t);
         } else {
-            fn_801CE2F4(s, 10, t);
+            effectNameBannerSpawn(s, 10, t);
         }
     }
 }
 
-/* fn_800D70F4: 2 words: li of the counter schedules after addi r31; see fn_800D6EE4.cpp for declarations. */
+/* triangleAttackEffectStart: 2 words: li of the counter schedules after addi r31; see fn_800D6EE4.cpp for declarations. */
 static inline int fn_800D70F4_i(void* p) {
     Glob* g = (Glob*)lbl_803C8E80;
     u32 u[4];
@@ -99,17 +100,17 @@ static inline int fn_800D70F4_i(void* p) {
     }
     for (i = 0, q = u; i < 3; i++, q++) {
         void* m;
-        fn_8010301C(*q, u3, 0x18, 0, p);
-        m = fn_800E3A10(lbl_8036651C + 0x3A, p);
+        unitTurnTowardUnit(*q, u3, 0x18, 0, p);
+        m = effectSpawnByName(lbl_8036651C + 0x3A, p);
         if (m) {
-            fn_800E5884(m, *q, u3);
+            effectAimAtPair(m, *q, u3);
         }
     }
-    s = fn_800D0864(lbl_8036651C + 0x47);
+    s = messageTextResolve(lbl_8036651C + 0x47);
     ChatMsg((Glob*)lbl_803C8E80, s);
-    fn_8009F630(p);
+    triangleAttackTalkOpen(p);
     return 1;
 }
-int fn_800D70F4(void* p) { return fn_800D70F4_i(p); }
+int triangleAttackEffectStart(void* p) { return fn_800D70F4_i(p); }
 
 }

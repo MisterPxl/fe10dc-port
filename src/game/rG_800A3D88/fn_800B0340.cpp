@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Model draw callback: picks a bob offset from a timer table and sets the fog/blend state.
@@ -9,17 +10,17 @@ struct Mo { u8 p[0x88]; FE10_P32(Cam) m88; };
 #else
 struct Mo { u8 p[0x88]; Cam* m88; };
 #endif
-int fn_80011F90();
-int fn_8001201C();
-int fn_80011F38();
-int fn_80011FC4();
-u32 fn_8017FA1C();
-f32 fn_8001E010(int);
-f32 fn_8001EF30(f32, f32, f32, f32);
+int gMaterialTexCoordLastTaken();
+int gMaterialTexMatrixLastTaken();
+int gMaterialTexCoordAlloc();
+int gMaterialTexMatrixAlloc();
+u32 gameTimeCounterGet();
+f32 fixedS8ToFloat(int);
+f32 lerpFloat(f32, f32, f32, f32);
 u32 fn_8028C1A0(f32);
 void fn_803128AC(Mt, f32, f32, f32);
 void fn_80307F10(Mt, int, int);
-void fn_80021F7C(int, int, int, int);
+void gfxSetTextureCoordGenCached(int, int, int, int);
 static inline f32 Bob(int k, u32 t, f32 sc) {
     u32 tb[5] = {0, 3, 7, 10, 0x5A};
     f32 ft[4] = {0.25f, 0.5f, 0.25f, 0.0f};
@@ -38,7 +39,7 @@ static inline f32 Bob(int k, u32 t, f32 sc) {
     case 4:
         return 0.5f;
     }
-    tb[4] = fn_8028C1A0(fn_8001EF30(tb[3], tb[4], 1.0f, sc));
+    tb[4] = fn_8028C1A0(lerpFloat(tb[3], tb[4], 1.0f, sc));
     u32 r = t % tb[4];
     int i;
     u32* q;
@@ -47,19 +48,19 @@ static inline f32 Bob(int k, u32 t, f32 sc) {
     }
     return y;
 }
-void fn_800B0340(Mo* m) {
+void fxMaterialTexAnimApply(Mo* m) {
     Mt mt;
     Cam* d = m->m88;
-    int a = fn_80011F90();
-    int b = fn_8001201C();
-    if (a == 0xFF) a = fn_80011F38();
-    if (b == 0x3C) b = fn_80011FC4();
-    u32 t = fn_8017FA1C();
+    int a = gMaterialTexCoordLastTaken();
+    int b = gMaterialTexMatrixLastTaken();
+    if (a == 0xFF) a = gMaterialTexCoordAlloc();
+    if (b == 0x3C) b = gMaterialTexMatrixAlloc();
+    u32 t = gameTimeCounterGet();
     int k = d->m5f;
-    f32 sc = fn_8001E010((s8)d->m60);
+    f32 sc = fixedS8ToFloat((s8)d->m60);
     f32 y = Bob(k, t, sc);
     fn_803128AC(mt, 0.0f, y, 0.0f);
     fn_80307F10(mt, b, 1);
-    fn_80021F7C(a, 1, 4, b);
+    gfxSetTextureCoordGenCached(a, 1, 4, b);
 }
 }

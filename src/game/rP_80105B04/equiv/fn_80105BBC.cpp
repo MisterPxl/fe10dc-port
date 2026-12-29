@@ -1,4 +1,5 @@
-/* fn_80105BBC: true when a valid suspend save exists whose owner is the save
+#include "game/names.h"
+/* saveHeaderIsLoadable: true when a valid suspend save exists whose owner is the save
    file h. Level: regs (loop counter and offsets in other volatile registers).
    Rewritten: the old near.cpp attempt had the lookup nested the wrong way; it
    is two nested search inlines that return the entry or NULL. */
@@ -25,9 +26,9 @@ FE10_PROTO void fn_8028C0D0(void* a, void* d, int sz, int n);
 #else
 void* fn_8028C0D0(void* a, void* d, int sz, int n);
 #endif
-void fn_80111C24(void* p, int d);
+void itemSlotDtor(void* p, int d);
 void fn_80079210(void* p);
-SlotArr* fn_80105B04(SlotArr* p, int d);
+SlotArr* convoyListDtor(SlotArr* p, int d);
 s64 fn_8028C418(s64 a, s64 b);
 #if TARGET_PC   /* big-endian card data */
 struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
@@ -36,7 +37,7 @@ struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
 struct TimeS { u8 pad[0x58]; s64 ticks; };
 #define TICKS(t) t->ticks   /* no extra tokens for MWCC (tools/port/ppcheck.py) */
 #endif
-void fn_80105EB0(SaveA* d, const SaveA* s);
+void saveHeaderCopy(SaveA* d, const SaveA* s);
 #if TARGET_PC
 struct Bank { FE10_P32(u8) base; };
 #else
@@ -62,19 +63,19 @@ static inline BOOL Valid(FHdr* h) {
     if (h->magic != 0x4645384A) return 0;
     return h->ver == 0x20050201;
 }
-int fn_80105BBC(FHdr* h);
+int saveHeaderIsLoadable(FHdr* h);
 }
 extern "C" {
-void* fn_80078D28(int a, int n, const char* s, int b);
+void* heapAllocFromHeap(int a, int n, const char* s, int b);
 #if TARGET_PC
 struct NProc { u8 pad[0x54]; FE10_P32(void) buf; u8 pad58[8]; FE10_P32(void) cb; };
 #else
 struct NProc { u8 pad[0x54]; void* buf; u8 pad58[8]; void* cb; };
 #endif
-NProc* fn_80081194(void* s, void* p);
-void fn_80106190(void** p);
+NProc* spriteCreateActive(void* s, void* p);
+void cardImageLayOut(void** p);
 void* memset(void* p, int v, u32 n);
-void fn_80079E70(int r);
+void cardWorkSetResult(int r);
 #if TARGET_PC   /* big-endian card data */
 struct SFile {
     u8 pad[0x40];
@@ -97,8 +98,8 @@ struct SFile {
 };
 #endif
 #define SF(p, o) ((SFile*)((u8*)(p) + (o)))
-void fn_80106190(void** p);
-void fn_80105EB0(SaveA* d, const SaveA* s);
+void cardImageLayOut(void** p);
+void saveHeaderCopy(SaveA* d, const SaveA* s);
 
 
 
@@ -130,7 +131,7 @@ static inline FHdr* FindSuspend(u8* base) {
     return 0;
 }
 /* True when the valid suspend save belongs to the file h. */
-int fn_80105BBC(FHdr* h) {
+int saveHeaderIsLoadable(FHdr* h) {
     FHdr* g;
     if (!Valid(h)) return 0;
     if (h->x60 != 2) return 0;

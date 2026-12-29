@@ -1,4 +1,5 @@
-/* fn_8002B828: one battle exchange (attacker and defender strikes, then death bookkeeping). Exact (round m2, m2-b):
+#include "game/names.h"
+/* battleExchangeRun: one battle exchange (attacker and defender strikes, then death bookkeeping). Exact (round m2, m2-b):
    over() spelled with two early returns, and `if (!over(b)) goto mid; goto end;` after the first branch's second strike. */
 #include "game/rB_8002E1C4/battle.h"
 
@@ -8,9 +9,9 @@ struct GS2 { u8 pad[0x10]; u8 x10; u8 pad11[0xc0 - 0x11]; s16 xc0[4]; int xc8[4]
 extern GS2 lbl_803CAB38;
 extern void* lbl_804CA698;
 extern "C" {
-int fn_8011B77C(void* list, void* key);
-void fn_8002600C(void* log, int code, int v);
-void fn_80027D9C(Battle* b, BU* a, BU* d, int k, int n);
+int skillTableHasName(void* list, void* key);
+void eventPushValue(void* log, int code, int v);
+void blowCountDecide(Battle* b, BU* a, BU* d, int k, int n);
 #if TARGET_PC
 int fe10_scripts_follow_up(void* b, void* a, void* d, int follow, int forecast);   /* script mods (port/mods) */
 #endif
@@ -22,11 +23,11 @@ static inline int over(Battle* b) {
 }
 static inline void strikeA(Battle* b, int n) {
     b->f15e4 = 0;
-    fn_80027D9C(b, &b->a, &b->b, 0x25, n);
+    blowCountDecide(b, &b->a, &b->b, 0x25, n);
 }
 static inline void strikeB(Battle* b, int n) {
     b->f15e4 = 1;
-    fn_80027D9C(b, &b->b, &b->a, 0x26, n);
+    blowCountDecide(b, &b->b, &b->a, 0x26, n);
 }
 #define KILL(u, army) { \
     (*(u16*)((u8*)(u) + 0x386))++; \
@@ -40,15 +41,15 @@ static inline void strikeB(Battle* b, int n) {
     } \
 }
 
-void fn_8002B828(Battle* b) {
+void battleExchangeRun(Battle* b) {
     if (b->b.u.s114 == 0) {
-        fn_8002600C(b->log, 0x24, 0);
-        fn_8002600C(b->log, 0x71, 0);
-        fn_8002600C(b->log, 0x2a, 0);
-        fn_8002600C(b->log, 0x16, 0);
+        eventPushValue(b->log, 0x24, 0);
+        eventPushValue(b->log, 0x71, 0);
+        eventPushValue(b->log, 0x2a, 0);
+        eventPushValue(b->log, 0x16, 0);
         return;
     }
-    if (fn_8011B77C(b->b.u.x12c, lbl_804CA698)) {
+    if (skillTableHasName(b->b.u.x12c, lbl_804CA698)) {
         strikeB(b, 0);
         if (over(b)) goto end;
         if (b->b.x482 == 0) {
@@ -87,10 +88,10 @@ mid:
     }
 end:
     if (b->a.u.s114 == 0) {
-        fn_8002600C(b->log, 0xb, 0);
+        eventPushValue(b->log, 0xb, 0);
         KILL(b->b.u.u3f0, b->a.u.f4)
     } else if (b->b.u.s114 == 0) {
-        fn_8002600C(b->log, 0x16, 0);
+        eventPushValue(b->log, 0x16, 0);
         KILL(b->a.u.u3f0, b->b.u.f4)
     }
 }

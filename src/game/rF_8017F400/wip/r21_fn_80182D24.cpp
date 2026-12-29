@@ -1,4 +1,5 @@
-/* fn_80182D24 (0xC20): complete draft, class `other` (round 21). 776 of 776 instructions, same frame size
+#include "game/names.h"
+/* worldMapCurvesDraw (0xC20): complete draft, class `other` (round 21). 776 of 776 instructions, same frame size
  * (0x320), same calls, constants and branches. What differs from the original:
  *   1. The arrow-head size 32.0f. The original keeps it as an unnamed loop-hoisted constant spilled as a double
  *      (`stfd f0,0x1B8(r1)` before the loop, `lfd` at both uses) and does NOT fold `0.5f * 32.0f`. Here it is the
@@ -8,7 +9,7 @@
  *      inline returning 32.0f, `const f32`, file-level `static const f32`, `extern const f32 lbl_804CE684`, int and
  *      u8 size, f64 size, function-level `sz` assigned at three places, `hh = 32.0f; hh *= 0.5f` (right spill,
  *      but a second `lfs` and swapped `fmuls` operands).
- *   2. Two argument set-ups are scheduled differently: before the first fn_80182B48 call the original loads
+ *   2. Two argument set-ups are scheduled differently: before the first worldMapCurveSamplePoint call the original loads
  *      `ln->d` before `mr r3,r20` and the 0.0f; after the atan call the original does `frsp f14,f1` before the
  *      `fcmpo` and keeps the angle in f14 (ours: f2, then f14 at the fmadds).
  *   3. Saved registers are numbered differently throughout (regs-level differences only).
@@ -17,7 +18,7 @@
  * Notes for a port:
  *   - The per-case `C4 a, b` locals and the six u8 copies only reproduce the original's dead stack stores; a 4x2
  *     colour table indexed by `kind` (default: black/white) is what it means.
- *   - Colour blend: timer < 1500 eases a->b (fn_8017F68C mode 4), else b->a with timer - 1500 (mode 1); each
+ *   - Colour blend: timer < 1500 eases a->b (easeValue mode 4), else b->a with timer - 1500 (mode 1); each
  *     channel is scaled by ln->bright / 100.
  *   - `pl`/`pr` (left/right strip edge of the previous point) are 12-byte vectors whose z is never written.
  *   - `s = 1.0f - c` is computed before the branches as in the original; nx/ny is the unit normal of the segment
@@ -28,8 +29,8 @@
  *   - WGPIPE is the GX FIFO at 0xCC008000; Pos3/Col4/Tex2 are GXPosition3f32/GXColor4u8/GXTexCoord2f32.
  *   - GMap/Line/CData are local views of the structs in fn_801820CC.cpp and equiv/fn_80182B48.cpp.
  */
-/* fn_80182D24: world map: draws the up to eight animated route lines of the map object. Each active line is a
- * textured triangle strip along its curve (fn_80182B48 evaluates the curve at distance k), coloured by a blend of
+/* worldMapCurvesDraw: world map: draws the up to eight animated route lines of the map object. Each active line is a
+ * textured triangle strip along its curve (worldMapCurveSamplePoint evaluates the curve at distance k), coloured by a blend of
  * two colours over a 3000-tick cycle, with an arrow head quad at the end when the line has more than 3 points.
  * Names guessed. */
 #pragma auto_inline off
@@ -63,14 +64,14 @@ typedef union Fifo { u8 u8; f32 f32; } Fifo;
 volatile Fifo WGPIPE : 0xCC008000;
 #endif
 extern f64* lbl_8041C9D8[8];              /* gmap/curve/linedefine%d.bin: {width, length} as doubles */
-extern void fn_80021860(int, int, int);
-extern void fn_80021808(int, int, int, int, int);
-extern void fn_800217CC(int);
-extern void fn_80021784(int);
-extern void fn_80021B68(int);
-extern void fn_80006A64(void*, void*, int);
+extern void gfxSetDepthModeCached(int, int, int);
+extern void gfxSetAlphaCompareCached(int, int, int, int, int);
+extern void gfxSetZCompLocCached(int);
+extern void gfxSetCurrentMatrixCached(int);
+extern void gfxSetCullModeCached(int);
+extern void tplGetTextureObject(void*, void*, int);
 extern void fn_80305D98(void*, int, int);
-extern void fn_80022254(void*, int);
+extern void gfxLoadTextureObjectCached(void*, int);
 extern void fn_803128AC(void*, f32, f32, f32);      /* translation matrix */
 extern void fn_8031292C(void*, f32, f32, f32);      /* scale matrix */
 extern void fn_80312654(void*, int, f32);           /* rotation matrix about an axis */
@@ -79,15 +80,15 @@ extern void fn_80307E48(void*, int);
 extern void fn_80304314(int, int, int);             /* GXBegin */
 extern double fn_80295CF0(double);                  /* sqrt */
 extern double fn_802952C8(double);                  /* atan */
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
-extern int fn_80182B48(f32 t, void* self, CData* d, f32* out);
-void fn_80182D24(GMap* m);
+extern f32 easeValue(int, f32, f32, f32, f32);
+extern int worldMapCurveSamplePoint(f32 t, void* self, CData* d, f32* out);
+void worldMapCurvesDraw(GMap* m);
 }
 static inline void Pos3(f32 x, f32 y, f32 z) { WGPIPE.f32 = x; WGPIPE.f32 = y; WGPIPE.f32 = z; }
 static inline void Col4(u8 r, u8 g, u8 b, u8 a) { WGPIPE.u8 = r; WGPIPE.u8 = g; WGPIPE.u8 = b; WGPIPE.u8 = a; }
 static inline void Tex2(f32 s, f32 t) { WGPIPE.f32 = s; WGPIPE.f32 = t; }
 
-void fn_80182D24(GMap* m) {
+void worldMapCurvesDraw(GMap* m) {
     u8 tex[0x20];
     Mtx34 mA, mC, mE, mB, mD;
     V3 cur, prev;
@@ -111,9 +112,9 @@ void fn_80182D24(GMap* m) {
 
     z = m->x244 - 8.0f;
     pi = 3.141592f;
-    fn_80021860(1, 1, 1);
-    fn_80021808(4, 0x20, 0, 7, 0);
-    fn_800217CC(0);
+    gfxSetDepthModeCached(1, 1, 1);
+    gfxSetAlphaCompareCached(4, 0x20, 0, 7, 0);
+    gfxSetZCompLocCached(0);
     for (i = 0, ln = m->line; i < 8; i++, ln++) {
         d = ln->d;
         if (!(ln->flags & 1)) continue;
@@ -145,29 +146,29 @@ void fn_80182D24(GMap* m) {
         }
         bri = ln->bright / 100.0f;
         if (m->timer < 1500) {
-            cr = bri * fn_8017F68C(4, ar, br, m->timer, 1500.0f);
-            cg = bri * fn_8017F68C(4, ag, bg, m->timer, 1500.0f);
-            cb = bri * fn_8017F68C(4, ab, bb, m->timer, 1500.0f);
+            cr = bri * easeValue(4, ar, br, m->timer, 1500.0f);
+            cg = bri * easeValue(4, ag, bg, m->timer, 1500.0f);
+            cb = bri * easeValue(4, ab, bb, m->timer, 1500.0f);
         } else {
-            cr = bri * fn_8017F68C(1, br, ar, m->timer - 1500, 1500.0f);
-            cg = bri * fn_8017F68C(1, bg, ag, m->timer - 1500, 1500.0f);
-            cb = bri * fn_8017F68C(1, bb, ab, m->timer - 1500, 1500.0f);
+            cr = bri * easeValue(1, br, ar, m->timer - 1500, 1500.0f);
+            cg = bri * easeValue(1, bg, ag, m->timer - 1500, 1500.0f);
+            cb = bri * easeValue(1, bb, ab, m->timer - 1500, 1500.0f);
         }
         al = ln->alpha * (m->x28 * 255) / (255 * 255);
-        fn_80006A64(m->x0, tex, d->wid);
+        tplGetTextureObject(m->x0, tex, d->wid);
         fn_80305D98(tex, 1, 0);
-        fn_80022254(tex, 0);
+        gfxLoadTextureObjectCached(tex, 0);
         fn_803128AC(&mA, m->x10, m->x14, 0.0f);
         fn_8031292C(&mB, sx, sy, 1.0f);
         fn_80312378(&mA, &mB, &mA);
-        fn_80021784(0);
+        gfxSetCurrentMatrixCached(0);
         fn_80307E48(&mA, 0);
-        fn_80182B48(0.0f, m, ln->d, &cur.x);
+        worldMapCurveSamplePoint(0.0f, m, ln->d, &cur.x);
         pdy = pdx = v = 0.0f;
-        fn_80021B68(0);
+        gfxSetCullModeCached(0);
         for (k = 0; k < ln->n - 1; k++) {
             prev = cur;
-            fn_80182B48(k, m, ln->d, &cur.x);
+            worldMapCurveSamplePoint(k, m, ln->d, &cur.x);
             dy = cur.y - prev.y;
             dx = cur.x - prev.x;
             c = dx * dx / (0.000001f + (dx * dx + dy * dy));
@@ -220,10 +221,10 @@ void fn_80182D24(GMap* m) {
             pl.x = cur.x + nx; pl.y = cur.y + ny;
             pr.x = cur.x - nx; pr.y = cur.y - ny;
         }
-        fn_80021B68(2);
+        gfxSetCullModeCached(2);
         if (ln->n > 3) {
-            fn_80006A64(m->x0, tex, 8);
-            fn_80022254(tex, 0);
+            tplGetTextureObject(m->x0, tex, 8);
+            gfxLoadTextureObjectCached(tex, 0);
             if (0.0f == dx) dx = 0.000000001f;
             ang = fn_802952C8(dy / dx);
             if (dx < 0.0f) ang += pi;
@@ -237,7 +238,7 @@ void fn_80182D24(GMap* m) {
             fn_8031292C(&mB, sx, sy, 1.0f);
             fn_80312378(&mB, &mA, &mA);
             fn_80312378(&mC, &mA, &mA);
-            fn_80021784(0);
+            gfxSetCurrentMatrixCached(0);
             fn_80307E48(&mA, 0);
             fn_80304314(0x98, 0, 4);
             {
@@ -251,7 +252,7 @@ void fn_80182D24(GMap* m) {
             Pos3(cur.x + hw, cur.y + hh, z); Col4(cr, cg, cb, al); Tex2(1.0f, 1.0f);
         }
     }
-    fn_80021860(1, 3, 0);
-    fn_800217CC(1);
-    fn_80021808(7, 0, 1, 7, 0);
+    gfxSetDepthModeCached(1, 3, 0);
+    gfxSetZCompLocCached(1);
+    gfxSetAlphaCompareCached(7, 0, 1, 7, 0);
 }

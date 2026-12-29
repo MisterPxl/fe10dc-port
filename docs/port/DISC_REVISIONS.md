@@ -39,7 +39,7 @@ splits with the same names at their physical locations. It uses `dtk dol split
 to regenerate host tables when reconfiguring with a different extract.
 
 The Rev 0 split was checked against its DOL section headers and the Rev 1 symbol
-list. Four early routines are 16 bytes shorter each and `fn_80198CC0` is 104 bytes
+list. Four early routines are 16 bytes shorter each and `fileMenuDrawSlots` is 104 bytes
 shorter. Alignment changes again at `TRKAccessFile`, the constructors and BSS.
 The resulting offsets from Rev 1 are -0xA0 for constructors through data and -0x80
 for BSS and small data. All 24,078 symbol addresses round-trip through the mapping.

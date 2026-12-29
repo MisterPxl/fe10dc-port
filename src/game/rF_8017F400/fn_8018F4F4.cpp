@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Config menu input handler. StringPool is scaffolding: it sets the pool offsets and is not game code. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -75,26 +76,26 @@ class Pad { public: virtual void v08(); virtual void v0C(); virtual int v10(); v
 #endif
 extern Pad* lbl_804CB5B8;
 extern u8 lbl_803881E8[];
-extern u8* fn_8024BC94(void);
-extern void fn_80253EE4(const char*, f32);
-extern void fn_80083DC4(void*, int);
+extern u8* saveSystemBlockAddress(void);
+extern void soundSfxStart(const char*, f32);
+extern void procScriptGotoState(void*, int);
 extern double fn_80295CF0(double);
-extern u8 fn_8018F3AC(int v, const u8* tbl, int n);
-extern void fn_8024DDF8(int);
-extern void fn_80250AB4(f32, f32);
-extern void fn_80250C0C(f32, f32);
-extern void fn_80250B60(f32, f32);
-extern void fn_80250CB8(f32, f32);
-extern void fn_8007A83C(int);
-extern void fn_8007A84C(int);
-extern u8 fn_80109A10(void);
-extern u8 fn_801099A0(void);
-extern int fn_801D09F0(void);
+extern u8 configMenuCycleValue(int v, const u8* tbl, int n);
+extern void soundSetOutputMode(int);
+extern void soundGroupLevelRampSet0(f32, f32);
+extern void soundGroupLevelRampSet2(f32, f32);
+extern void soundGroupLevelRampSet1(f32, f32);
+extern void soundGroupLevelRampSet3(f32, f32);
+extern void inputGlobalFlagsSet(int);
+extern void inputGlobalFlagsClear(int);
+extern u8 optionsReturnOne(void);
+extern u8 optionsSoundModeIndex(void);
+extern int widescreenFlagGet(void);
 static inline CfgEnt* EntAt(int k) { CfgEnt* p; if (k < 0) return 0; p = (CfgEnt*)(lbl_803881E8 + (k << 4)); if (k >= 0x1D) p = 0; return p; }
 static inline int Flg(void) {
     u32 f;
     int t;
-    f = *(u32*)(fn_8024BC94() + 0x20);
+    f = *(u32*)(saveSystemBlockAddress() + 0x20);
     t = f & 1;
     if (t == 0) t = (f >> 1) & 1;
     if (t == 0) t = (f >> 2) & 1;
@@ -106,7 +107,7 @@ static inline int Vis(CfgEnt* e) {
     if (Flg()) return e->b;
     return e->a;
 }
-#define MOVE2 fn_80253EE4("SFX_SYS_CURSOR_WINDOW_MOVE2", 0.0f)
+#define MOVE2 soundSfxStart("SFX_SYS_CURSOR_WINDOW_MOVE2", 0.0f)
 #define MOVED { c->x49 = 4; c->x4e = c->x4a; c->x50 = c->x4c; c->x52 = 0x10; c->x54 = (c->x48 - c->x42) * 0x20 + 0x5c; }
 #define L 0x100001
 #define R 0x200002
@@ -121,7 +122,7 @@ static inline int Vis(CfgEnt* e) {
     if (c->f != o) MOVE2; }
 #define VOL(f, fn0) { int o = c->f; if (press & L) c->f -= step; if (press & R) c->f += step; if (c->f < 0) c->f = 0; if (c->f > 100) c->f = 100; \
     { v = (s8)*(u8*)&c->f; if (v != o) { if (press & 0x1000) { c->x71 = *(s8*)&c->f; c->x72 = v; c->x73 = v; c->x74 = v; \
-      fn_80250AB4(0.01f * v, 0.0f); fn_80250C0C(0.01f * v, 0.0f); fn_80250B60(0.01f * v, 0.0f); fn_80250CB8(0.01f * v, 0.0f); } \
+      soundGroupLevelRampSet0(0.01f * v, 0.0f); soundGroupLevelRampSet2(0.01f * v, 0.0f); soundGroupLevelRampSet1(0.01f * v, 0.0f); soundGroupLevelRampSet3(0.01f * v, 0.0f); } \
       else { fn0(0.01f * v, 0.0f); } } } break; }
 #define STEP(f) { if (press & L) c->f -= step; if (press & R) c->f += step; if (c->f < 0) c->f = 0; if (c->f > 100) c->f = 100; break; }
 
@@ -131,7 +132,7 @@ static inline BOOL IsW2(void) { return lbl_804CB5B8->v14() == 0 || lbl_804CB5B8-
 static inline BOOL IsW3(void) { int r; if (lbl_804CB5B8->v14() == 0 || lbl_804CB5B8->v14() == 1) r = 1; else r = 0; return r; }
 static inline void Set71(Cfg* c, u8 x) { c->x71 = x; }
 static inline void Set71b(Cfg* c, const u8& x) { c->x71 = x; }
-void fn_8018F4F4(Cfg* c) {
+void configMenuUpdate(Cfg* c) {
     /*P*/
     u32 press;
     u32 rep;
@@ -156,7 +157,7 @@ void fn_8018F4F4(Cfg* c) {
                 c->x48 = top + r;
                 c->x42 = top;
                 MOVED;
-                fn_80253EE4("SFX_SYS_CURSOR_WINDOW_MOVE1", 0.0f);
+                soundSfxStart("SFX_SYS_CURSOR_WINDOW_MOVE1", 0.0f);
             }
             if (lx > 250 - 22) fe10_mouse_step_right();
         }
@@ -170,8 +171,8 @@ void fn_8018F4F4(Cfg* c) {
     if (press & 0x400) step = 4;
     if (c->x44 > 0 || c->x49 != 0) return;
     if (trig & 0x800) {
-        fn_80253EE4("SFX_SYS_CANCEL1", 0.0f);
-        fn_80083DC4(c, 3);
+        soundSfxStart("SFX_SYS_CANCEL1", 0.0f);
+        procScriptGotoState(c, 3);
         return;
     }
     if ((trig & 0x800008) || (rep & 0x800008)) {
@@ -224,19 +225,19 @@ void fn_8018F4F4(Cfg* c) {
         }
         MOVED;
     }
-    if (old != c->x48) fn_80253EE4("SFX_SYS_CURSOR_WINDOW_MOVE1", 0.0f);
+    if (old != c->x48) soundSfxStart("SFX_SYS_CURSOR_WINDOW_MOVE1", 0.0f);
     if (EntAt(c->x48) == 0) return;
     switch (EntAt(c->x7D[c->x48])->k) {
     case 0:
         if ((trig & 0x400) && c->x66 == 3) {
-            fn_80083DC4(c, 1);
-            fn_80253EE4("SFX_SYS_SELECT1", 0.0f);
+            procScriptGotoState(c, 1);
+            soundSfxStart("SFX_SYS_SELECT1", 0.0f);
         } else if (!Flg()) {
             u8 t[3] = {0, 1, 3};
-            c->x66 = fn_8018F3AC(c->x66, t, 3);
+            c->x66 = configMenuCycleValue(c->x66, t, 3);
         } else {
             u8 t[4] = {0, 1, 2, 3};
-            c->x66 = fn_8018F3AC(c->x66, t, 4);
+            c->x66 = configMenuCycleValue(c->x66, t, 4);
         }
         break;
     case 1: TGOFF(0x200)
@@ -284,7 +285,7 @@ void fn_8018F4F4(Cfg* c) {
     case 15: TGON(8)
     case 16: TGOFF(0x400)
     case 17:
-        if (trig & 0x400) { fn_80083DC4(c, 2); fn_80253EE4("SFX_SYS_SELECT1", 0.0f); }
+        if (trig & 0x400) { procScriptGotoState(c, 2); soundSfxStart("SFX_SYS_SELECT1", 0.0f); }
         break;
     case 18: TGON(0x10)
     case 19: TGON(0x20)
@@ -296,14 +297,14 @@ void fn_8018F4F4(Cfg* c) {
         if (trig & R) { int t = c->x70 + 1; c->x70 = t > 2 ? 0 : t; } else if (rep & R) { int t = c->x70 + 1; c->x70 = t > 2 ? 2 : t; }
         if (c->x70 != o70) MOVE2; }
         if (c->x70 != o70) {
-            switch (c->x70) { case 0: fn_8024DDF8(3); break; case 1: fn_8024DDF8(0); break; case 2: fn_8024DDF8(2); break; }
+            switch (c->x70) { case 0: soundSetOutputMode(3); break; case 1: soundSetOutputMode(0); break; case 2: soundSetOutputMode(2); break; }
         }
         break;
     }
-    case 22: VOL(x71, fn_80250AB4)
-    case 23: VOL(x72, fn_80250C0C)
-    case 24: VOL(x73, fn_80250B60)
-    case 25: VOL(x74, fn_80250CB8)
+    case 22: VOL(x71, soundGroupLevelRampSet0)
+    case 23: VOL(x72, soundGroupLevelRampSet2)
+    case 24: VOL(x73, soundGroupLevelRampSet1)
+    case 25: VOL(x74, soundGroupLevelRampSet3)
     case 26: {
         int nz; nz = lbl_804CB5B8->vA4() != 0; if (nz) {
             o1a = (s8)(u8)c->x75;
@@ -311,7 +312,7 @@ void fn_8018F4F4(Cfg* c) {
             if (trig & R) { int t = c->x75 + 1; c->x75 = t > 2 ? 0 : t; } else if (rep & R) { int t = c->x75 + 1; c->x75 = t > 2 ? 2 : t; }
             if (c->x75 != o1a) MOVE2;
             if (c->x75 != o1a) {
-                switch (c->x75) { case 2: fn_8007A84C(6); break; case 0: fn_8007A84C(6); fn_8007A83C(2); break; case 1: fn_8007A83C(6); break; }
+                switch (c->x75) { case 2: inputGlobalFlagsClear(6); break; case 0: inputGlobalFlagsClear(6); inputGlobalFlagsSet(2); break; case 1: inputGlobalFlagsSet(6); break; }
                 int kk = *(u8*)&c->x75; if (kk != 2) lbl_804CB5B8->vA8(8);
             }
         }
@@ -320,15 +321,15 @@ void fn_8018F4F4(Cfg* c) {
         if (trig & 0x400) {
             int z = 0;
             c->x66 = z; c->x67 = z; c->x68 = 1; c->x69 = 0x14; c->x6a = 1; c->x6b = z; c->x6c = 2; c->x6d = 1;
-            c->x75 = fn_80109A10();
-            c->x70 = fn_801099A0();
+            c->x75 = optionsReturnOne();
+            c->x70 = optionsSoundModeIndex();
             c->x6e = z; c->x6f = z;
-            if (fn_801D09F0()) c->x64 = 0x3d3f; else c->x64 = 0x393f;
+            if (widescreenFlagGet()) c->x64 = 0x3d3f; else c->x64 = 0x393f;
             c->x71 = 100; c->x72 = 100; c->x73 = 100; c->x74 = 100;
-            fn_80250AB4(1.0f, 0.0f); fn_80250C0C(1.0f, 0.0f); fn_80250B60(1.0f, 0.0f); fn_80250CB8(1.0f, 0.0f);
-            switch (c->x70) { case 0: fn_8024DDF8(3); break; case 1: fn_8024DDF8(0); break; case 2: fn_8024DDF8(2); break; }
-            switch (c->x75) { case 2: fn_8007A84C(6); break; case 0: fn_8007A84C(6); fn_8007A83C(2); break; case 1: fn_8007A83C(6); break; }
-            fn_80253EE4("SFX_SYS_SELECT1", 0.0f);
+            soundGroupLevelRampSet0(1.0f, 0.0f); soundGroupLevelRampSet2(1.0f, 0.0f); soundGroupLevelRampSet1(1.0f, 0.0f); soundGroupLevelRampSet3(1.0f, 0.0f);
+            switch (c->x70) { case 0: soundSetOutputMode(3); break; case 1: soundSetOutputMode(0); break; case 2: soundSetOutputMode(2); break; }
+            switch (c->x75) { case 2: inputGlobalFlagsClear(6); break; case 0: inputGlobalFlagsClear(6); inputGlobalFlagsSet(2); break; case 1: inputGlobalFlagsSet(6); break; }
+            soundSfxStart("SFX_SYS_SELECT1", 0.0f);
         }
         break;
     case 27: TGON(0x80)

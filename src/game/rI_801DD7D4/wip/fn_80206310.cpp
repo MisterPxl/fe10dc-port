@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Round 8 near miss: 54 of 579 words. See NOTES_round8_a.md.
 #pragma auto_inline off
 #pragma inline_max_size(20000)
@@ -7,18 +8,18 @@ extern "C" {
 #define FE10_SLOT(T, lv) *(T**)&lv
 #endif
 extern u8 lbl_8038E808[], lbl_8038CF3C[], lbl_8038E7D8[], lbl_8038E7A8[], lbl_8038E198[];
-void fn_802109C0(void*);
-void* fn_801EDEE4(void*, int);
+void shopStockListInit(void*);
+void* tabScrollListNodesFreeDtor(void*, int);
 void fn_8028BFD8(void*, void*, void*, int, int);
 void* memset(void*, int, u32);
-void fn_801E2F40(void*, void*);
-void fn_80210B00(void*, void*);
+void uiWindowAddChild(void*, void*);
+void shopRowListMergeSort(void*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_8014BED4(p32arg, void*);
+FE10_PROTO void talkOpenById(p32arg, void*);
 #else
-void fn_8014BED4(int, void*);
+void talkOpenById(int, void*);
 #endif
-void* fn_800D4188(const char*, void*);
+void* menuObjectSpawn(const char*, void*);
 #if TARGET_PC
 class RL0 { public: int size; FE10_P32(void) p; FE10_P32(void) n; };
 #else
@@ -95,7 +96,7 @@ static inline LSH* newS(LN*& s44, RL0*& rb, RL0*& re) {
         o->a6c = 0.0f;
         o->a70 = 0;
         o->a72 = 0;
-        fn_8028BFD8(o->ls, fn_802109C0, fn_801EDEE4, 0xc, 3);
+        fn_8028BFD8(o->ls, shopStockListInit, tabScrollListNodesFreeDtor, 0xc, 3);
         o->aa0 = 0;
         memset(o->a58, 0, 6);
         memset(o->a5e, 0, 6);
@@ -112,7 +113,7 @@ static inline LSH* newS(LN*& s44, RL0*& rb, RL0*& re) {
             o->aac->w.x1 = o->aac->w.x0 + (s16)(o->w.x1 - o->w.x0);
             o->aac->w.flags |= 0x10;
             ((VC2*)o->aac)->v2C(lbl_8038F434);
-            fn_801E2F40(o, o->aac);
+            uiWindowAddChild(o, o->aac);
             o->w.tx = 0x12;
             o->w.ty = 8;
             o->a6a = 7;
@@ -136,7 +137,7 @@ struct EC { u8 c; EC(u8 x=0) { c = x; } };
 #if TARGET_PC
 extern "C" int fe10_campaign_shop; /* fn_801EC2BC.cpp */
 #endif
-void fn_80206310(Sc* o) {
+void shopStockListBuild(Sc* o) {
     /*P*/
     LS* n;
     LS* e;
@@ -168,13 +169,13 @@ void fn_80206310(Sc* o) {
         }
     }
     {
-        s = (u8*)o->x4c; i = 0; while (1) { EC e; fn_80210B00(s + i * 0xc + 0x74, &e); if (++i == 3) break; }
+        s = (u8*)o->x4c; i = 0; while (1) { EC e; shopRowListMergeSort(s + i * 0xc + 0x74, &e); if (++i == 3) break; }
     }
     X4C->a51 = 0;
 #if TARGET_PC
-    if (fe10_campaign_shop == 2) X4C->aac->a40 = 2; /* a secret shop opens on its only page (fn_801ECEC0) */
+    if (fe10_campaign_shop == 2) X4C->aac->a40 = 2; /* a secret shop opens on its only page (tabScrollListEntryListIndex) */
 #endif
-    fn_801E5448(o, o->x4c);
+    uiSlideTaskInsertEntry(o, o->x4c);
     {
         L44* u = newU();
         o->x54 = (W*)u;
@@ -191,8 +192,8 @@ void fn_80206310(Sc* o) {
             X54->a40 = v;
         }
     }
-    fn_8014BED4(*(int*)o->x64, o);
-    o->x68 = fn_800D4188(lbl_803711E8 + 0x5c, o);
-    fn_800D3BCC(o->x68, 0xc);
+    talkOpenById(*(int*)o->x64, o);
+    o->x68 = menuObjectSpawn(lbl_803711E8 + 0x5c, o);
+    rectFadeProcSpawnIn(o->x68, 0xc);
 }
 }

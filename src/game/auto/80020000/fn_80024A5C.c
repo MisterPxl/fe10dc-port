@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80024A5C(void) {
+s32 menuIsActiveReinforceReposition(void) {
     return 2;
 }

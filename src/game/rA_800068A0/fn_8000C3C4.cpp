@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* Applies a light animation (chunk type 2) from an actor to a light set. */
 extern "C" {
@@ -23,13 +24,13 @@ typedef struct KK { s16 f; s16 v; } KK;
 typedef struct GAct { u8 x0[0xC]; u8 xf[0x58 - 0xC]; f32 frame; } GAct;
 typedef struct GLSet { u8 x0[2]; u8 r, g, b; } GLSet;
 typedef struct GLt { u8 x0[4]; u8 r, g, b; u8 x7[0x14 - 7]; Vec pos; } GLt;
-extern AList* fn_80007F10(GAct* a);
-extern GLSet* fn_80010C18(void);
-extern GLt* fn_80010DA4(GLSet* s, int type);
-extern GLt* fn_80010E38(GLSet* s, int type);
-extern void fn_8001D44C(const void* a, void* b);
-extern void fn_8001E6D0(const void* a, void* b);
-extern void fn_800110F4(GLSet* s, Mtx m);
+extern AList* gActorOwnerClip(GAct* a);
+extern GLSet* gLightGetArray(void);
+extern GLt* gLightFindByKind(GLSet* s, int type);
+extern GLt* gLightAllocate(GLSet* s, int type);
+extern void objectLocalMatrixBuild(const void* a, void* b);
+extern void matrixCopyWithoutTranslation(const void* a, void* b);
+extern void gLightDirectionsBuild(GLSet* s, Mtx m);
 static inline ASet* findSet(AList* an) {
     AChunk* c;
     if (an != 0) {
@@ -45,7 +46,7 @@ static inline f32 clamp255(f32 x) {
     if (x > 255.0f) return 255.0f;
     return x;
 }
-int fn_8000C3C4(GAct* a, GLSet* set2) {
+int gLightAnimEvaluate(GAct* a, GLSet* set2) {
 /*P*/
     GLt* l;
     KK* keys;
@@ -82,7 +83,7 @@ int fn_8000C3C4(GAct* a, GLSet* set2) {
     f32 w;
     Mtx m;
     if (a == 0) return 0;
-    an = fn_80007F10(a);
+    an = gActorOwnerClip(a);
     frame = a->frame;
     if (an == 0) return 0;
     set = findSet(an);
@@ -189,7 +190,7 @@ int fn_8000C3C4(GAct* a, GLSet* set2) {
         case 17: k2 = v; break;
         }
     }
-    if (set2 == 0) set2 = fn_80010C18();
+    if (set2 == 0) set2 = gLightGetArray();
     k1 *= 51.0f;
     r1 *= k1;
     g1 *= k1;
@@ -197,8 +198,8 @@ int fn_8000C3C4(GAct* a, GLSet* set2) {
     set2->r = clamp255(r1);
     set2->g = clamp255(g1);
     set2->b = clamp255(b1);
-    l = fn_80010DA4(set2, 1);
-    if (l == 0) l = fn_80010E38(set2, 1);
+    l = gLightFindByKind(set2, 1);
+    if (l == 0) l = gLightAllocate(set2, 1);
     k2 *= 51.0f;
     r2 *= k2;
     g2 *= k2;
@@ -209,9 +210,9 @@ int fn_8000C3C4(GAct* a, GLSet* set2) {
     l->pos.x = pos.x;
     l->pos.y = pos.y;
     l->pos.z = pos.z;
-    fn_8001D44C(a->xf, m);
-    fn_8001E6D0(m, m);
-    fn_800110F4(set2, m);
+    objectLocalMatrixBuild(a->xf, m);
+    matrixCopyWithoutTranslation(m, m);
+    gLightDirectionsBuild(set2, m);
     return 1;
 }
 }

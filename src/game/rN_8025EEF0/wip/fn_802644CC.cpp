@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Dictionary list page frame and text lines */
 /* NEAR MISS: 9 words. Loop: lbl_804CC004 base wants r4 and k r5; ours is swapped. Everything else matches. */
 #pragma inline_max_size(4000)
@@ -10,19 +11,19 @@ struct DRect { s16 x, y, w, h; };
 
 extern "C" {
 
-void fn_801BCA5C(f32 v);
-void fn_801BCA94(void);
-void* fn_80076F54(const char* s);
-u16** fn_80006A0C(void* tex, int i);
-u8* fn_800CD204(int i);
-void fn_801BC88C(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC c, int d, int e);
-const char* fn_80118C44(void* u);
-void fn_800CB278(s16 x, s16 y, int a, const char* f, ...);
-void fn_8007E74C(void* f, void* a);
-void fn_8007E7B4(void);
-void fn_80072ACC(int x, int y, int w, int h, int a, int b, int c);
-void fn_800712E8(int x, int y, int a);
-void fn_80263B4C(void* p, void* arg);
+void gfxDepthAddInState(f32 v);
+void gfxSelectScreenMatrix(void);
+void* residentSymbolFind(const char* s);
+u16** tplGetEntry(void* tex, int i);
+u8* textColourGet(int i);
+void tplEntryQuadDraw(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC c, int d, int e);
+const char* personDisplayName(void* u);
+void textDrawFormattedSimple(s16 x, s16 y, int a, const char* f, ...);
+void gfxSetStateCallback(void* f, void* a);
+void gfxClearStateCallback(void);
+void captionLabelDraw(int x, int y, int w, int h, int a, int b, int c);
+void cursorArrowBounceDraw(int x, int y, int a);
+void glossaryScissorSetRect(void* p, void* arg);
 
 extern char lbl_804CC014;
 extern DRect lbl_804CC018;
@@ -43,12 +44,12 @@ static inline void draw(int i, int x0, int y0, int x1, int y1, int r) {
 #else
     tex = *(void**)lbl_804CC004;
 #endif
-    d = *fn_80006A0C(tex, i);
+    d = *tplGetEntry(tex, i);
     w = d[1];
     h = d[0];
-    p = fn_800CD204(1);
+    p = textColourGet(1);
     c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF;
-    fn_801BC88C(x0, y0, x1, y1, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
+    tplEntryQuadDraw(x0, y0, x1, y1, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
 }
 static inline void draw2(int i, int x0, int y0, int r) {
 /*P*/
@@ -64,12 +65,12 @@ static inline void draw2(int i, int x0, int y0, int r) {
 #else
     tex = *(void**)lbl_804CC004;
 #endif
-    d = *fn_80006A0C(tex, i);
+    d = *tplGetEntry(tex, i);
     w = d[1];
     h = d[0];
-    p = fn_800CD204(1);
+    p = textColourGet(1);
     c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF;
-    fn_801BC88C(x0, y0, x0 + w, y0 + h, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
+    tplEntryQuadDraw(x0, y0, x0 + w, y0 + h, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
 }
 
 static inline void drawB(int i, int x0, int y0, int x1, int y1, int r, void*& tex, u16& w, u16& h) {
@@ -83,12 +84,12 @@ static inline void drawB(int i, int x0, int y0, int x1, int y1, int r, void*& te
 #else
     tex = *(void**)lbl_804CC004;
 #endif
-    d = *fn_80006A0C(tex, i);
+    d = *tplGetEntry(tex, i);
     w = d[1];
     h = d[0];
-    p = fn_800CD204(1);
+    p = textColourGet(1);
     c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF;
-    fn_801BC88C(x0, y0, x1, y1, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
+    tplEntryQuadDraw(x0, y0, x1, y1, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
 }
 static inline void draw2B(int i, int x0, int y0, int r, void*& tex, u16& w, u16& h) {
 /*P*/
@@ -101,12 +102,12 @@ static inline void draw2B(int i, int x0, int y0, int r, void*& tex, u16& w, u16&
 #else
     tex = *(void**)lbl_804CC004;
 #endif
-    d = *fn_80006A0C(tex, i);
+    d = *tplGetEntry(tex, i);
     w = d[1];
     h = d[0];
-    p = fn_800CD204(1);
+    p = textColourGet(1);
     c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF;
-    fn_801BC88C(x0, y0, x0 + w, y0 + h, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
+    tplEntryQuadDraw(x0, y0, x0 + w, y0 + h, 0.0f, 0.0f, w, h, tex, i, c, 0x11, r);
 }
 
 static inline void sides(int x, int y) {
@@ -155,11 +156,11 @@ static inline void lines(int x, int y, DictState* pg, f32 frac, const char*& s) 
             if (k >= st->listCount) break;
             switch (st->page) {
             case 0: {
-                u = fn_80076F54(*(const char**)st->list[k]);
+                u = residentSymbolFind(*(const char**)st->list[k]);
                 if (u == 0) {
                     s = lbl_80372C90 + 0x213;
                 } else {
-                    s = fn_80118C44(u);
+                    s = personDisplayName(u);
                 }
                 break;
             }
@@ -167,7 +168,7 @@ static inline void lines(int x, int y, DictState* pg, f32 frac, const char*& s) 
                 s = *(const char**)st->list[k];
                 break;
             }
-            fn_800CB278(x + 0xC, 28.0f * ((f32)i - frac) + (f32)(y + 0x10), 1, fn_800D0864(s));
+            textDrawFormattedSimple(x + 0xC, 28.0f * ((f32)i - frac) + (f32)(y + 0x10), 1, messageTextResolve(s));
         }
     }
 }
@@ -182,33 +183,33 @@ static inline void inner(int x,int y,const char*& s){
     lbl_804CC018.w = 0x96;
     lbl_804CC018.h = 0x105;
     frac = pg->f38 - (f32)(int)pg->f38;
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     draw(8, x, y, x + 0xC7, y + 0x118, 0);
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     draw2(7, x, y, 0);
     draw(6, x + 0x20, y, x + 0xA0, y + 8, 0);
     draw2(7, x + 0xA0, y, 1);
     sides(x, y);
     bottom(x, y);
-    fn_801BCA5C(-1.0f);
-    fn_8007E154();
-    fn_8007E74C(fn_80263B4C, &lbl_804CC018);
-    fn_8007E164();
-    fn_801BCA94();
+    gfxDepthAddInState(-1.0f);
+    gfxStateBegin();
+    gfxSetStateCallback(glossaryScissorSetRect, &lbl_804CC018);
+    gfxStateEnd();
+    gfxSelectScreenMatrix();
     lines(x, y, pg, frac, s);
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     if (lbl_804CC004->mode == 1) {
-        fn_801BCA5C(-1.0f);
-        fn_80072ACC(pg->m2A + 0x50, pg->m2C + 0x10, 0xA0, 0x17, 0x19, 0x4B, 1);
-        fn_801BCA5C(-1.0f);
-        fn_800712E8(pg->m2A, pg->m2C, 1);
-        fn_801BCA5C(2.0f);
+        gfxDepthAddInState(-1.0f);
+        captionLabelDraw(pg->m2A + 0x50, pg->m2C + 0x10, 0xA0, 0x17, 0x19, 0x4B, 1);
+        gfxDepthAddInState(-1.0f);
+        cursorArrowBounceDraw(pg->m2A, pg->m2C, 1);
+        gfxDepthAddInState(2.0f);
     }
-    fn_801BCA5C(3.0f);
+    gfxDepthAddInState(3.0f);
 }
-void fn_802644CC(int x, int y) {
+void glossaryListBoxDraw(int x, int y) {
     const char* s;
     if (!lbl_804CC014) {
         lbl_804CC014 = 1;

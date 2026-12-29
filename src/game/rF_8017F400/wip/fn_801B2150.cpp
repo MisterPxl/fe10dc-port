@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -32,55 +33,55 @@ extern u8 lbl_803CAB38[];
 extern const N3 lbl_8036DCC0;
 extern s8 lbl_804CB9CC;
 extern u16 lbl_804CB9D0[4];
-extern void fn_801B00A8(void* p, void* arg);
-extern void fn_801BCA5C(f32);
-extern void fn_801BCA94(void);
-extern void* fn_80006A0C(void*, int);
-extern const u8* fn_800CD204(int);
+extern void tutorialMenuScissorSetRect(void* p, void* arg);
+extern void gfxDepthAddInState(f32);
+extern void gfxSelectScreenMatrix(void);
+extern void* tplGetEntry(void*, int);
+extern const u8* textColourGet(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_801BC88C(void* a, int b, fe10_rgba, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_801BC88C(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12) fn_801BC88C(a0, a1, *(const fe10_rgba*)(a2), a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)  /* FE10_PROTO */
+extern FE10_PROTO void tplEntryQuadDraw(void* a, int b, fe10_rgba, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_801BC88C(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12) tplEntryQuadDraw(a0, a1, *(const fe10_rgba*)(a2), a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)  /* FE10_PROTO */
 #else
-extern void fn_801BC88C(void* a, int b, C4* c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
+extern void tplEntryQuadDraw(void* a, int b, C4* c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
 #endif
-extern const char* fn_800D0864(const char*);
-extern int fn_800CA3DC(const char*, int, f32);
-extern void fn_800CB3A8(f32 a, f32 b, s16 x, s16 y, u8 c, int d, int e, const char* fmt, ...);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E174(int, int);
-extern void fn_8007E7B4(void);
-extern void fn_8007E74C(void (*)(void*, void*), u16*);
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_800804D4(int, int, int, int);
-extern void fn_80080308(void);
-extern void fn_80075124(int, int, int, int);
-extern void fn_80074EB4(int, int, int, int);
+extern const char* messageTextResolve(const char*);
+extern int textWidthEscaped(const char*, int, f32);
+extern void textDrawFormattedSized(f32 a, f32 b, s16 x, s16 y, u8 c, int d, int e, const char* fmt, ...);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxStateLoadTexture(int, int);
+extern void gfxClearStateCallback(void);
+extern void gfxSetStateCallback(void (*)(void*, void*), u16*);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxSetColour(int, int, int, int);
+extern void gfxDrawEnd(void);
+extern void rankPromptFrameDraw(int, int, int, int);
+extern void infoCardFrameDraw(int, int, int, int);
 
-static inline TexH* TexOf(int tile) { return *(TexH**)fn_80006A0C(lbl_804CB9BC->arch, tile); }
+static inline TexH* TexOf(int tile) { return *(TexH**)tplGetEntry(lbl_804CB9BC->arch, tile); }
 #define Fix(tile, fl, xi, yi, W, H) do { \
     f32 fx_; f32 fy_; fy_ = yi; \
     fx_ = xi; \
     C4 t_; \
     C4 c_; \
-    const u8* p_ = fn_800CD204(1); \
+    const u8* p_ = textColourGet(1); \
     c_.r = p_[0]; c_.g = p_[1]; c_.b = p_[2]; c_.a = 0xFF; \
-    TexH** q_ = (TexH**)fn_80006A0C(lbl_804CB9BC->arch, tile); \
-    { u16 tw = (*q_)->x2, th = (*q_)->x0; *(u32*)&t_ = *(u32*)&c_; fn_801BC88C(lbl_804CB9BC->arch, tile, &t_, 0x11, fl, fx_, fy_, fx_ + W, fy_ + H, 0.0f, 0.0f, tw, th); } \
+    TexH** q_ = (TexH**)tplGetEntry(lbl_804CB9BC->arch, tile); \
+    { u16 tw = (*q_)->x2, th = (*q_)->x0; *(u32*)&t_ = *(u32*)&c_; tplEntryQuadDraw(lbl_804CB9BC->arch, tile, &t_, 0x11, fl, fx_, fy_, fx_ + W, fy_ + H, 0.0f, 0.0f, tw, th); } \
 } while (0)
 #define Auto(tile, fl, xi, yi, W, H) do { \
     f32 fx_; f32 fy_; fy_ = yi; \
     fx_ = xi; \
     C4 c_; \
     C4 t_; \
-    TexH** q_ = (TexH**)fn_80006A0C(lbl_804CB9BC->arch, tile); \
+    TexH** q_ = (TexH**)tplGetEntry(lbl_804CB9BC->arch, tile); \
     W = (*q_)->x2; \
     H = (*q_)->x0; \
-    const u8* p_ = fn_800CD204(1); \
+    const u8* p_ = textColourGet(1); \
     c_.r = p_[0]; c_.g = p_[1]; c_.b = p_[2]; c_.a = 0xFF; \
-    q_ = (TexH**)fn_80006A0C(lbl_804CB9BC->arch, tile); \
-    { u16 tw = (*q_)->x2, th = (*q_)->x0; *(u32*)&t_ = *(u32*)&c_; fn_801BC88C(lbl_804CB9BC->arch, tile, &t_, 0x11, fl, fx_, fy_, fx_ + W, fy_ + H, 0.0f, 0.0f, tw, th); } \
+    q_ = (TexH**)tplGetEntry(lbl_804CB9BC->arch, tile); \
+    { u16 tw = (*q_)->x2, th = (*q_)->x0; *(u32*)&t_ = *(u32*)&c_; tplEntryQuadDraw(lbl_804CB9BC->arch, tile, &t_, 0x11, fl, fx_, fy_, fx_ + W, fy_ + H, 0.0f, 0.0f, tw, th); } \
 } while (0)
 static inline u32 Lk(u32* w, u32 k) {
     while (k >= 32) { k -= 32; w++; }
@@ -132,30 +133,30 @@ static inline void Rows(int bx) {
         }
         if (n == Dist(beg, found.i.n)) {
             switch (mode) {
-            case 0: s = fn_800D0864(d->x8[it->val->x2]); break;
-            case 1: s = fn_800D0864(d->xC[it->val->x1]); break;
-            case 2: s = fn_800D0864(d->x10[it->val->x4]); break;
+            case 0: s = messageTextResolve(d->x8[it->val->x2]); break;
+            case 1: s = messageTextResolve(d->xC[it->val->x1]); break;
+            case 2: s = messageTextResolve(d->x10[it->val->x4]); break;
             }
-            fn_80075124(bx + 0x18, y - 2, 0x70, 0x1C);
-            fn_801BCA94();
-            fn_800CB3A8(1.0f, 0.0f, bx + 0x50 - fn_800CA3DC(s, -1, 1.0f) / 2, y, 0x34, 1, 0, s);
+            rankPromptFrameDraw(bx + 0x18, y - 2, 0x70, 0x1C);
+            gfxSelectScreenMatrix();
+            textDrawFormattedSized(1.0f, 0.0f, bx + 0x50 - textWidthEscaped(s, -1, 1.0f) / 2, y, 0x34, 1, 0, s);
         }
-        fn_80074EB4(x, y + 0x12, 0x123, 0x80);
-        fn_801BCA5C(-1.0f);
-        s = fn_800D0864(it->val->xC);
+        infoCardFrameDraw(x, y + 0x12, 0x123, 0x80);
+        gfxDepthAddInState(-1.0f);
+        s = messageTextResolve(it->val->xC);
         {
         u8 c;
         if (Lk((u32*)(lbl_803CAB38 + 0xDC), it->val->id) == 0) c = 0;
         else c = Lk((u32*)(lbl_803CAB38 + 0xF0), it->val->id) ? 1 : 0x14;
-        fn_800CB3A8(1.0f, 0.0f, x + 8, y, c, 1, 0, s);
+        textDrawFormattedSized(1.0f, 0.0f, x + 8, y, c, 1, 0, s);
         }
-        fn_801BCA5C(1.0f);
+        gfxDepthAddInState(1.0f);
         }
         it = it->next; n++;
     }
 }
 #pragma use_lmw_stmw off
-void fn_801B2150(void) {
+void tutorialMenuDrawTabs(void) {
 /*P*/
     int by;
     int xx;
@@ -171,7 +172,7 @@ void fn_801B2150(void) {
     u16 h;
     const char* s;
 /*E*/
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     {
     N3 names = lbl_8036DCC0;
     for (i = 0; i < 3; i++) {
@@ -180,15 +181,15 @@ void fn_801B2150(void) {
         x = d->x1C;
         y = i * 0x1C + d->x20 + 10;
         if (d->x24 == i) { f = 2.0f; col = 0x35; } else { f = 0.0f; col = 0; }
-        fn_801BCA5C(-(1.4f - 0.2f * i) - f);
+        gfxDepthAddInState(-(1.4f - 0.2f * i) - f);
         Auto(1, 0, x, y, w, h);
-        fn_801BCA5C(-0.1f);
-        fn_801BCA94();
+        gfxDepthAddInState(-0.1f);
+        gfxSelectScreenMatrix();
         {
-        s = fn_800D0864(names.a[i]);
-        fn_800CB3A8(1.0f, 0.0f, x + 0x34 - fn_800CA3DC(s, -1, 1.0f) / 2, y + 4, col, 1, 0, s);
+        s = messageTextResolve(names.a[i]);
+        textDrawFormattedSized(1.0f, 0.0f, x + 0x34 - textWidthEscaped(s, -1, 1.0f) / 2, y + 4, col, 1, 0, s);
         }
-        fn_801BCA5C(0.1f + ((1.4f - 0.2f * i) + f));
+        gfxDepthAddInState(0.1f + ((1.4f - 0.2f * i) + f));
     }
     }
     {
@@ -197,15 +198,15 @@ void fn_801B2150(void) {
     {
     w2 = 0x72;
     h2 = 0x104;
-    fn_801BCA5C(-1.0f);
-    fn_8007E154();
-    fn_8007E174(0, 0x12);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080388(bx, by + 0xC, 458.0f, 291.0f);
-    fn_800804D4(0x35, 0x2D, 0x23, 0xFF);
-    fn_80080308();
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
+    gfxStateBegin();
+    gfxStateLoadTexture(0, 0x12);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRect(bx, by + 0xC, 458.0f, 291.0f);
+    gfxSetColour(0x35, 0x2D, 0x23, 0xFF);
+    gfxDrawEnd();
+    gfxDepthAddInState(-1.0f);
     Auto(6, 0, bx, by, w, h);
     Auto(7, 0, bx, by + 0x12F, w, h);
     Fix(8, 0, bx, by + 0xC, lbl_804CF21C, lbl_804CF218);
@@ -223,19 +224,19 @@ void fn_801B2150(void) {
     Fix(3, 2, xx + 8, yy + 0x10C, w2, lbl_804CF21C);
     Auto(2, 3, xx + 0x7A, yy + 0x10C, w, h);
     }
-    fn_801BCA5C(-1.0f);
-    fn_801BCA5C(-2.0f);
+    gfxDepthAddInState(-1.0f);
+    gfxDepthAddInState(-2.0f);
     if (!lbl_804CB9CC) lbl_804CB9CC = 1;
     lbl_804CB9D0[0] = bx; lbl_804CB9D0[1] = by + 0x20; lbl_804CB9D0[2] = 0x1C0; lbl_804CB9D0[3] = 0x100;
-    fn_8007E154();
-    fn_8007E74C(fn_801B00A8, lbl_804CB9D0);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetStateCallback(tutorialMenuScissorSetRect, lbl_804CB9D0);
+    gfxStateEnd();
     Rows(bx);
     }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
-    fn_801BCA5C(6.0f);
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
+    gfxDepthAddInState(6.0f);
 }
 }

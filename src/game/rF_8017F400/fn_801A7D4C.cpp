@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -142,44 +143,44 @@ extern Pad* lbl_804CB5B8;
 extern u8 lbl_80388F9C[];
 extern u8 lbl_80388FD8[];
 extern void memset(void* p, int v, u32 n);
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void fn_8023F1A0(const char* path, int a);
-extern u8 fn_8012246C(void* u);
-extern u8 fn_801224BC(void* u);
-extern u8 fn_8012250C(void* u);
-extern u8 fn_8012255C(void* u);
-extern u8 fn_801225AC(void* u);
-extern u8 fn_801225FC(void* u);
-extern u8 fn_8012264C(void* u);
-extern u8 fn_8012269C(void* u);
-extern u8 fn_8012401C(void* u);
-extern u8 fn_801226EC(void* u);
-extern void fn_80193404(BsDiff* out);
-extern void* fn_80193198(void);
-extern void* fn_8012486C(void* u);
-extern void* fn_800C3FD0(void* a);
-extern void fn_800C3EE0(void* a, int b);
-extern int fn_800AE654(void);
-extern int fn_8023F880(const char* path);
-extern int fn_800C3F64(void* a);
-extern void fn_800068A0(void* res, const char* path);
-extern void* fn_800C6210(void* a, int b);
-extern void fn_80083B78(void* p);
-extern void fn_800E24F8(const char* s);
-extern void fn_800E4B20(void* p, int a);
-extern UModel* fn_800E3E38(const char* s, void* parent);
-extern void fn_800E48AC(UModel* m, f32 x, f32 y, f32 z);
-extern void fn_80253EE4(const char* s, f32 v);
-extern Snd* fn_8024F3FC(int id);
-extern void fn_801A7FDC(UProc* p);
-extern void fn_800C429C(void* p);
-extern void fn_80006A2C(void* p);
-extern void fn_80078E24(void* p);
-extern void* fn_80078CCC(u32 size, const char* tag, int arg);
-extern UProc* fn_80081194(void* cls, void* parent);
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void filePreloadByName(const char* path, int a);
+extern u8 unitBaseMaxHp(void* u);
+extern u8 unitBaseStrength(void* u);
+extern u8 unitBaseMagic(void* u);
+extern u8 unitBaseSkill(void* u);
+extern u8 unitBaseSpeed(void* u);
+extern u8 unitBaseLuck(void* u);
+extern u8 unitBaseDefense(void* u);
+extern u8 unitBaseResistance(void* u);
+extern u8 unitWeightBase(void* u);
+extern u8 unitBaseMovementClamped(void* u);
+extern void levelUpInfoFill(BsDiff* out);
+extern void* battleFindPlayerSideUnit(void);
+extern void* unitPortraitNameByPerson(void* u);
+extern void* faceIdDummy(void* a);
+extern void faceFilePreloadForKey(void* a, int b);
+extern int battleSeqProcExists(void);
+extern int fileTableIsReady(const char* path);
+extern int faceImageNameBuild(void* a);
+extern void tplLoadAndBind(void* res, const char* path);
+extern void* portraitCardCreate(void* a, int b);
+extern void nodeUnblock(void* p);
+extern void effectRecordPreload(const char* s);
+extern void effectFadeOutStart(void* p, int a);
+extern UModel* effectSpawnByNameOnScreen(const char* s, void* parent);
+extern void effectSetPosition(UModel* m, f32 x, f32 y, f32 z);
+extern void soundSfxStart(const char* s, f32 v);
+extern Snd* soundBgmSlotGet(int id);
+extern void levelUpWindowUpdate(UProc* p);
+extern void faceReleaseAlt(void* p);
+extern void tplRelease(void* p);
+extern void gameHeapFree(void* p);
+extern void* heapAllocActive(u32 size, const char* tag, int arg);
+extern UProc* spriteCreateActive(void* cls, void* parent);
 extern void fn_803080DC(int a, int b, int c, int d);
 
-void fn_801A7D4C(UData* d) {
+void levelUpWindowCreate(UData* d) {
     char path[0x60];
     BsDiff diff;
     u8* unit = d->unit;
@@ -192,20 +193,20 @@ void fn_801A7D4C(UData* d) {
     d->x138 = 1.0f;
     d->x6C = 0;
     memset(d->buf, 0, 0xC8);
-    fn_801C6EAC(lbl_8036D360, lbl_8036D360 + 0x13, path);
-    fn_8023F1A0(path, 0);
+    pathBuildLanguage(lbl_8036D360, lbl_8036D360 + 0x13, path);
+    filePreloadByName(path, 0);
     d->stat[0] = unit[0xFE];
-    d->stat[1] = fn_8012246C(unit);
-    d->stat[2] = fn_801224BC(unit);
-    d->stat[3] = fn_8012250C(unit);
-    d->stat[4] = fn_8012255C(unit);
-    d->stat[5] = fn_801225AC(unit);
-    d->stat[6] = fn_801225FC(unit);
-    d->stat[7] = fn_8012264C(unit);
-    d->stat[8] = fn_8012269C(unit);
-    d->stat[9] = fn_8012401C(unit);
-    d->stat[10] = fn_801226EC(unit);
-    fn_80193404(&diff);
+    d->stat[1] = unitBaseMaxHp(unit);
+    d->stat[2] = unitBaseStrength(unit);
+    d->stat[3] = unitBaseMagic(unit);
+    d->stat[4] = unitBaseSkill(unit);
+    d->stat[5] = unitBaseSpeed(unit);
+    d->stat[6] = unitBaseLuck(unit);
+    d->stat[7] = unitBaseDefense(unit);
+    d->stat[8] = unitBaseResistance(unit);
+    d->stat[9] = unitWeightBase(unit);
+    d->stat[10] = unitBaseMovementClamped(unit);
+    levelUpInfoFill(&diff);
     d->diff[0] = diff.v[0];
     d->diff[1] = diff.v[1];
     d->diff[2] = diff.v[2];
@@ -229,57 +230,57 @@ void fn_801A7D4C(UData* d) {
     d->x5C = 0;
     d->x60 = 0;
     d->x64 = 0;
-    if (fn_80193198() != NULL) {
-        d->x144 = fn_8012486C(fn_80193198());
+    if (battleFindPlayerSideUnit() != NULL) {
+        d->x144 = unitPortraitNameByPerson(battleFindPlayerSideUnit());
     } else {
-        d->x144 = fn_8012486C(d->unit);
+        d->x144 = unitPortraitNameByPerson(d->unit);
     }
-    fn_800C3EE0(fn_800C3FD0(d->x144), 0);
-    if (fn_800AE654() != 0) {
+    faceFilePreloadForKey(faceIdDummy(d->x144), 0);
+    if (battleSeqProcExists() != 0) {
         d->x140 = 3;
     } else {
         d->x140 = 0;
     }
 }
 
-void fn_801A7F4C(UProc* p) {
+void levelUpWindowLoadSheet(UProc* p) {
     UData* d = p->d;
     char path[0x60];
-    fn_801C6EAC(lbl_8036D360, lbl_8036D360 + 0x13, path);
-    if (fn_8023F880(path) != 0) {
-        if (fn_800C3F64(fn_800C3FD0(d->x144)) != 0) {
-            fn_800068A0(&d->res, path);
-            d->x148 = fn_800C6210(d->x144, 0);
-            fn_80083B78(p);
+    pathBuildLanguage(lbl_8036D360, lbl_8036D360 + 0x13, path);
+    if (fileTableIsReady(path) != 0) {
+        if (faceImageNameBuild(faceIdDummy(d->x144)) != 0) {
+            tplLoadAndBind(&d->res, path);
+            d->x148 = portraitCardCreate(d->x144, 0);
+            nodeUnblock(p);
         }
     }
 }
 
-void fn_801A9DAC(void) {
+void levelUpEffectsPreload(void) {
     char* s = lbl_8036D360;
-    fn_800E24F8(s + 0x6C);
-    fn_800E24F8(s + 0x3D);
-    fn_800E24F8(s + 0x5E);
+    effectRecordPreload(s + 0x6C);
+    effectRecordPreload(s + 0x3D);
+    effectRecordPreload(s + 0x5E);
 }
 
-void fn_801A9DF0(UProc* m) {
+void levelUpEffectsFadeOutOnInput(UProc* m) {
     if (lbl_804CB5B8->held() & 0xFFF0) {
-        fn_800E4B20(m, -1);
+        effectFadeOutStart(m, -1);
         ((UNode*)m->d)->cb = NULL;
     }
 }
 
-void fn_801A9E4C(UProc* p) {
+void procLevelUpStart(UProc* p) {
     UData* d = p->d;
     UModel* m;
-    fn_801A7D4C(d);
-    m = fn_800E3E38(lbl_8036D360 + 0x6C, p);
-    fn_800E48AC(m, 304.0f, 224.0f, 0.0f);
+    levelUpWindowCreate(d);
+    m = effectSpawnByNameOnScreen(lbl_8036D360 + 0x6C, p);
+    effectSetPosition(m, 304.0f, 224.0f, 0.0f);
     m->node->x8 = 10;
-    m->node->cb = (void*)fn_801A9DF0;
-    fn_80253EE4(lbl_8036D360 + 0x78, 0.0f);
+    m->node->cb = (void*)levelUpEffectsFadeOutOnInput;
+    soundSfxStart(lbl_8036D360 + 0x78, 0.0f);
     {
-        Snd* snd = fn_8024F3FC((s8)d->x140);
+        Snd* snd = soundBgmSlotGet((s8)d->x140);
         if (snd != NULL && snd->isOk() != 0) {
             snd->fade(0.5f, 50.0f);
         }
@@ -287,68 +288,68 @@ void fn_801A9E4C(UProc* p) {
     d->res = NULL;
 }
 
-void fn_801A9F34(UProc* p) {
-    fn_801A7FDC(p);
+void procLevelUpUpdate(UProc* p) {
+    levelUpWindowUpdate(p);
 }
 
-void fn_801A9F38(UProc* p) {
+void procLevelUpDtor(UProc* p) {
     UData* d = p->d;
-    Snd* snd = fn_8024F3FC((s8)d->x140);
+    Snd* snd = soundBgmSlotGet((s8)d->x140);
     if (snd != NULL && snd->isOk() != 0) {
         snd->fade(1.0f, 1000.0f);
     }
     if (d->x148 != NULL) {
-        fn_800C429C(d->x148);
+        faceReleaseAlt(d->x148);
     }
     if (d->res != NULL) {
-        fn_80006A2C(&d->res);
+        tplRelease(&d->res);
     }
-    fn_80078E24(d);
+    gameHeapFree(d);
 }
 
-void fn_801A9FE0(UProc* p) {
+void procClsChgStep(UProc* p) {
     UData* d = p->d;
-    fn_801A7D4C(d);
+    levelUpWindowCreate(d);
     d->res = NULL;
 }
 
-void fn_801AA018(UProc* p) {
-    fn_801A7FDC(p);
+void procClsChgUpdate(UProc* p) {
+    levelUpWindowUpdate(p);
 }
 
-void fn_801AA01C(UProc* p) {
+void procClsChgDtor(UProc* p) {
     UData* d = p->d;
     if (d->x148 != NULL) {
-        fn_800C429C(d->x148);
+        faceReleaseAlt(d->x148);
     }
     if (d->res != NULL) {
-        fn_80006A2C(&d->res);
+        tplRelease(&d->res);
     }
-    fn_80078E24(d);
+    gameHeapFree(d);
 }
 
-void fn_801AA070(void* unit, void* parent) {
-    UProc* p = fn_80081194(lbl_80388F9C, parent);
-    p->d = (UData*)fn_80078CCC(0x14C, lbl_8036D360 + 0x89, 0);
+void levelUpNodeCreate(void* unit, void* parent) {
+    UProc* p = spriteCreateActive(lbl_80388F9C, parent);
+    p->d = (UData*)heapAllocActive(0x14C, lbl_8036D360 + 0x89, 0);
     p->d->unit = (u8*)unit;
     p->d->mode = 0;
 }
 
-void fn_801AA0DC(void* unit, void* parent) {
-    UProc* p = fn_80081194(lbl_80388FD8, parent);
-    p->d = (UData*)fn_80078CCC(0x14C, lbl_8036D360 + 0x89, 0);
+void classChangeNodeCreateKind1(void* unit, void* parent) {
+    UProc* p = spriteCreateActive(lbl_80388FD8, parent);
+    p->d = (UData*)heapAllocActive(0x14C, lbl_8036D360 + 0x89, 0);
     p->d->unit = (u8*)unit;
     p->d->mode = 1;
 }
 
-void fn_801AA148(void* unit, void* parent) {
-    UProc* p = fn_80081194(lbl_80388FD8, parent);
-    p->d = (UData*)fn_80078CCC(0x14C, lbl_8036D360 + 0x89, 0);
+void classChangeNodeCreateKind2(void* unit, void* parent) {
+    UProc* p = spriteCreateActive(lbl_80388FD8, parent);
+    p->d = (UData*)heapAllocActive(0x14C, lbl_8036D360 + 0x89, 0);
     p->d->unit = (u8*)unit;
     p->d->mode = 2;
 }
 
-void fn_801AA1B4(void* unused, s16* r) {
+void movieRoomScissorSetRect(void* unused, s16* r) {
     fn_803080DC(r[0], r[1], r[2], r[3]);
 }
 

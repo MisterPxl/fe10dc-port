@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO void fn_80079210(void *);
@@ -9,7 +10,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_8024CCB8(
+saveRecordFreeDtor(
 #if TARGET_PC
 void *arg0, s32 arg1
 #else

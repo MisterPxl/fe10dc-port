@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8012C9BC(s8 *arg0, u32 arg1) {
+s32 unitIndexOfItem(s8 *arg0, u32 arg1) {
     s32 temp_r0;
     s32 temp_r0_2;
     s32 temp_r0_3;

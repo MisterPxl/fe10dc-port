@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/efflookup.h"
 
 // Fade process on a battle character's tint (colour blend, step counter).
@@ -6,13 +7,13 @@
 // Local order from a hill climb; the effect lookup is the hand-unfolded E4 (see NOTES.md).
 extern "C" {
 struct Rgba { u8 r, g, b, a; };
-f32 fn_8001EF44(f32, f32, int, int);
-f32 fn_8001EBC8(f32, f32, f32, f32, int);
-Rgba fn_80175E7C(Rgba*, Rgba*, f32);
-void fn_80008F10(Mdl*, u8, u8, u8);
-void fn_80008F20(Mdl*, u8);
-void fn_800C11B8(Eff*, Col*);
-void fn_80083B78(void*);
+f32 lerpPingPongFloat(f32, f32, int, int);
+f32 easeOutCurve(f32, f32, f32, f32, int);
+Rgba colourRgbaLerp(Rgba*, Rgba*, f32);
+void gActorSetRgb(Mdl*, u8, u8, u8);
+void gActorSetAlpha(Mdl*, u8);
+void fxWeaponSetRgb(Eff*, Col*);
+void nodeUnblock(void*);
 struct TintP {
     u8 pad[0x30];
     ChrE* chr;
@@ -23,10 +24,10 @@ struct TintP {
     int t;
 };
 static inline void MdlTint(ChrE* c, Col* v) {
-    fn_80008F10(c->mdl, v->r, v->g, v->b);
-    fn_80008F20(c->mdl, v->a);
+    gActorSetRgb(c->mdl, v->r, v->g, v->b);
+    gActorSetAlpha(c->mdl, v->a);
 }
-void fn_800AF12C(TintP* p) {
+void procBFadeActorUpdate(TintP* p) {
     Col t1; Col t2; Rgba tb; Rgba ta;
     int i;
     int j0;
@@ -51,15 +52,15 @@ void fn_800AF12C(TintP* p) {
     p->t++;
     switch (p->mode) {
     case 1:
-        f = fn_8001EF44(0.0f, 1.0f, p->total, p->t);
+        f = lerpPingPongFloat(0.0f, 1.0f, p->total, p->t);
         break;
     default:
-        f = fn_8001EBC8(0.0f, 1.0f, p->total, p->t, 2);
+        f = easeOutCurve(0.0f, 1.0f, p->total, p->t, 2);
         break;
     }
     tb = p->b;
     ta = p->a;
-    Rgba col = fn_80175E7C(&ta, &tb, f);
+    Rgba col = colourRgbaLerp(&ta, &tb, f);
     c = p->chr;
     *(u32*)&t2 = *(u32*)&col;
     if (c->mdl != NULL) {
@@ -69,10 +70,10 @@ void fn_800AF12C(TintP* p) {
             if (x != NULL) {
                 y = E4(c, i, q, k3, r3, k2, r2, k1, r1, k0, y);
                 *(u32*)&t1 = *(u32*)&col;
-                fn_800C11B8(y, &t1);
+                fxWeaponSetRgb(y, &t1);
             }
         }
     }
-    if (p->t >= p->total) fn_80083B78(p);
+    if (p->t >= p->total) nodeUnblock(p);
 }
 }

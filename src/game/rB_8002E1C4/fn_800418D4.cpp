@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/actwin.h"
 
 /* window with a value at +8 and an arrow effect at +0xC */
@@ -48,28 +49,28 @@ struct UnitF8 {
 #endif
 
 extern "C" {
-void fn_80034294(MapUnit* u, MapUnit* v);
-static inline void fn_80034294_u(MapUnit* u) { fn_80034294(u, lbl_803CA870.unit); }
-int fn_80120928(MapUnit* a, MapUnit* b);
-void fn_800346D0(MapUnit* u, u8 v);
-void fn_80033684(MapUnit* u, int a, int b);
-void fn_80033454(MapUnit* u);
-void fn_800350A4(MapUnit* u, int v);
-void fn_8003311C(MapUnit* u, int v);
-void fn_800341A0(MapUnit* u);
-int fn_8012084C(MapUnit* a, MapUnit* b);
-void fn_80034484(MapUnit* u, u8 v);
-void fn_80032FA8(MapUnit* u);
-void fn_800717E4(int a, int b, int c);
-void fn_80033E9C(MapUnit* u);
-void fn_80033D00(MapUnit* u, const char* s);
-void fn_80033930(MapUnit* u);
-void fn_80033B18(MapUnit* u);
+void unitInfoCardItemListForUnitPanelDraw(MapUnit* u, MapUnit* v);
+static inline void fn_80034294_u(MapUnit* u) { unitInfoCardItemListForUnitPanelDraw(u, lbl_803CA870.unit); }
+int unitStaffHitRate(MapUnit* a, MapUnit* b);
+void unitInfoCardResistanceHitPanelDraw(MapUnit* u, u8 v);
+void unitInfoCardResistancePanelDraw(MapUnit* u, int a, int b);
+void unitInfoCardHpPanelTwoRowsDraw(MapUnit* u);
+void unitInfoCardHpBiorhythmPanelDraw(MapUnit* u, int v);
+void unitInfoCardHpPreviewPanelDraw(MapUnit* u, int v);
+void unitInfoCardItemListPanelDraw(MapUnit* u);
+int unitWeightSpeedRate(MapUnit* a, MapUnit* b);
+void unitInfoCardWeightHitSpeedPanelDraw(MapUnit* u, u8 v);
+void unitInfoCardHpPanelDraw(MapUnit* u);
+void frameCornerDrawB(int a, int b, int c);
+void unitInfoCardPairPanelDraw(MapUnit* u);
+void unitInfoCardSkillSpeedPanelDraw(MapUnit* u, const char* s);
+void unitInfoCardBuildPanelDraw(MapUnit* u);
+void unitInfoCardWeightPanelDraw(MapUnit* u);
 extern char lbl_80379F08[0xe];
 extern char lbl_80379F18[0xe];
 extern char lbl_80379F28[0x10];
 
-DRAW_FN(fn_800418D4, fn_80034294_u)
+DRAW_FN(previewDispatchItemForUnit, fn_80034294_u)
 
 #define CMP_FN(name, calcA, calcB) \
     void name(Win8* self, Ctx* c) \
@@ -79,42 +80,42 @@ DRAW_FN(fn_800418D4, fn_80034294_u)
         u8 r; \
         if (c->x40 == 0) return; \
         self->getPos(&x, &y, &col); \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f); \
-        fn_8007E7DC(col); \
-        fn_8007E164(); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f); \
+        gfxSetAlphaScale(col); \
+        gfxStateEnd(); \
         u = lbl_803CA870.unit; \
-        r = calcA(u, fn_800CFB0C(c->x40)); \
-        calcB(fn_800CFB0C(c->x40), r); \
-        fn_8007E154(); \
-        fn_8007E7DC(0xff); \
-        fn_8007E164(); \
+        r = calcA(u, armyUnitRecordFromIndex(c->x40)); \
+        calcB(armyUnitRecordFromIndex(c->x40), r); \
+        gfxStateBegin(); \
+        gfxSetAlphaScale(0xff); \
+        gfxStateEnd(); \
     }
 
-CMP_FN(fn_800419A8, fn_80120928, fn_800346D0)
+CMP_FN(previewDispatchStaffHitRate, unitStaffHitRate, unitInfoCardResistanceHitPanelDraw)
 
-void fn_80041AA0(Win8* self, Ctx* c)
+void previewDispatchResistance(Win8* self, Ctx* c)
 {
     int x, y, col;
     self->x8->x30->flags |= 0x10;
     if (c->x40 == 0) return;
     self->getPos(&x, &y, &col);
-    fn_8007E154();
-    fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f);
-    fn_8007E7DC(col);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f);
+    gfxSetAlphaScale(col);
+    gfxStateEnd();
     {
-        MapUnit* u = fn_800CFB0C(c->x40);
-        fn_80033684(fn_800CFB0C(c->x40), 7, 7 - ((BitUnit*)u)->x112_8);
+        MapUnit* u = armyUnitRecordFromIndex(c->x40);
+        unitInfoCardResistancePanelDraw(armyUnitRecordFromIndex(c->x40), 7, 7 - ((BitUnit*)u)->x112_8);
     }
     self->x8->x30->flags &= ~0x10;
-    fn_800E48AC(self->x8, x + 0xa4, y + 0xa6, 0.0f);
-    fn_8007E154();
-    fn_8007E7DC(0xff);
-    fn_8007E164();
+    effectSetPosition(self->x8, x + 0xa4, y + 0xa6, 0.0f);
+    gfxStateBegin();
+    gfxSetAlphaScale(0xff);
+    gfxStateEnd();
 }
 
-DRAW8_FN(fn_80041C04, fn_80033454)
+DRAW8_FN(previewDispatchHpBackdrop, unitInfoCardHpPanelTwoRowsDraw)
 
 #define DRAWV_FN(name, body) \
     void name(WinV* self, Ctx* c) \
@@ -123,75 +124,75 @@ DRAW8_FN(fn_80041C04, fn_80033454)
         self->xc->x30->flags |= 0x10; \
         if (c->x40 == 0) return; \
         self->getPos(&x, &y, &col); \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f); \
-        fn_8007E7DC(col); \
-        fn_8007E164(); \
-        body(fn_800CFB0C(c->x40), self->x8); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f); \
+        gfxSetAlphaScale(col); \
+        gfxStateEnd(); \
+        body(armyUnitRecordFromIndex(c->x40), self->x8); \
         self->xc->x30->flags &= ~0x10; \
-        fn_800E48AC(self->xc, x + 0xa4, y + 0x8a, 0.0f); \
-        fn_8007E154(); \
-        fn_8007E7DC(0xff); \
-        fn_8007E164(); \
+        effectSetPosition(self->xc, x + 0xa4, y + 0x8a, 0.0f); \
+        gfxStateBegin(); \
+        gfxSetAlphaScale(0xff); \
+        gfxStateEnd(); \
     }
 
-DRAWV_FN(fn_80041D44, fn_800350A4)
-DRAWV_FN(fn_80041E88, fn_8003311C)
-DRAW_FN(fn_80041FCC, fn_800341A0)
-CMP_FN(fn_80042098, fn_8012084C, fn_80034484)
+DRAWV_FN(previewDispatchHpCategory, unitInfoCardHpBiorhythmPanelDraw)
+DRAWV_FN(previewDispatchHpPreview, unitInfoCardHpPreviewPanelDraw)
+DRAW_FN(previewDispatchItemList, unitInfoCardItemListPanelDraw)
+CMP_FN(previewDispatchWeightHitSpeed, unitWeightSpeedRate, unitInfoCardWeightHitSpeedPanelDraw)
 
-void fn_80042190(Win8* self, Ctx* c)
+void previewDispatchH(Win8* self, Ctx* c)
 {
     int x, y, col;
     if (c->x40 == 0) return;
     self->getPos(&x, &y, &col);
-    fn_8007E154();
-    fn_8007E7DC(col);
-    fn_8007E164();
-    fn_8007E154();
-    fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f);
-    fn_8007E164();
-    fn_80032FA8(((UnitF8*)lbl_803CA870.unit)->xf8);
-    fn_8007E154();
-    fn_8007E7DC(0xff);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetAlphaScale(col);
+    gfxStateEnd();
+    gfxStateBegin();
+    transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f);
+    gfxStateEnd();
+    unitInfoCardHpPanelDraw(((UnitF8*)lbl_803CA870.unit)->xf8);
+    gfxStateBegin();
+    gfxSetAlphaScale(0xff);
+    gfxStateEnd();
 }
 
 #define NOCOL
-#define COL fn_8007E7DC(col);
+#define COL gfxSetAlphaScale(col);
 #define PAIR_FN(name, calcA, y2, flag, y3, col3, calcB) \
     void name(Win8* self, Ctx* c) \
     { \
         int x, y, col; \
         if (c->x40 == 0) return; \
         self->getPos(&x, &y, &col); \
-        fn_8007E154(); \
-        fn_8007E7DC(col); \
-        fn_8007E164(); \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f); \
-        fn_8007E164(); \
+        gfxStateBegin(); \
+        gfxSetAlphaScale(col); \
+        gfxStateEnd(); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f); \
+        gfxStateEnd(); \
         calcA; \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + y2, 119.0f, 1.0f); \
-        fn_8007E164(); \
-        fn_800717E4(0x76, 0, flag); \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + y3, 120.0f, 1.0f); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + y2, 119.0f, 1.0f); \
+        gfxStateEnd(); \
+        frameCornerDrawB(0x76, 0, flag); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + y3, 120.0f, 1.0f); \
         col3 \
-        fn_8007E164(); \
+        gfxStateEnd(); \
         calcB; \
-        fn_8007E154(); \
-        fn_8007E7DC(0xff); \
-        fn_8007E164(); \
+        gfxStateBegin(); \
+        gfxSetAlphaScale(0xff); \
+        gfxStateEnd(); \
     }
 
-PAIR_FN(fn_8004225C, fn_80033E9C(lbl_803CA870.unit), 0xd2, 0, 0xea, COL,
-        fn_80033D00(fn_800CFB0C(c->x40), lbl_80379F08))
-PAIR_FN(fn_800423F0, fn_80033D00(lbl_803CA870.unit, lbl_80379F18), 0xe8, 1, 0xfe, COL,
-        fn_80033E9C(fn_800CFB0C(c->x40)))
-PAIR_FN(fn_80042584, fn_80033D00(lbl_803CA870.unit, lbl_80379F28), 0xe8, 1, 0xfe, NOCOL,
-        fn_80032FA8(fn_800CFB0C(c->x40)))
-PAIR_FN(fn_8004270C, fn_80033930(lbl_803CA870.unit), 0xaa, 0, 0xc2, NOCOL,
-        fn_80033B18(fn_800CFB0C(c->x40)))
+PAIR_FN(previewGiveTargetsSlot2CFrameDraw, unitInfoCardPairPanelDraw(lbl_803CA870.unit), 0xd2, 0, 0xea, COL,
+        unitInfoCardSkillSpeedPanelDraw(armyUnitRecordFromIndex(c->x40), lbl_80379F08))
+PAIR_FN(previewTakeTargetsSlot2CFrameDraw, unitInfoCardSkillSpeedPanelDraw(lbl_803CA870.unit, lbl_80379F18), 0xe8, 1, 0xfe, COL,
+        unitInfoCardPairPanelDraw(armyUnitRecordFromIndex(c->x40)))
+PAIR_FN(previewRescueTargetsSlot2CFrameDraw, unitInfoCardSkillSpeedPanelDraw(lbl_803CA870.unit, lbl_80379F28), 0xe8, 1, 0xfe, NOCOL,
+        unitInfoCardHpPanelDraw(armyUnitRecordFromIndex(c->x40)))
+PAIR_FN(previewDispatchBuildWeight, unitInfoCardBuildPanelDraw(lbl_803CA870.unit), 0xaa, 0, 0xc2, NOCOL,
+        unitInfoCardWeightPanelDraw(armyUnitRecordFromIndex(c->x40)))
 }

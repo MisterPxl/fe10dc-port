@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -59,15 +60,15 @@ static u8 c628[0x50];
 #endif
 
 extern "C" {
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void fn_80104AA4(void* a, void* b);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void unitProcNodeSameUnitFind(void* a, void* b);
 
 static inline void* Has(u8* cls, void* u) {
     Probe s;
     s.a = u;
-    return fn_800893E4(cls, fn_80104AA4, &s);
+    return nodeTableFirstResultForScript(cls, unitProcNodeSameUnitFind, &s);
 }
-u32 fn_80104C2C(void* u) {
+u32 unitHasActiveProc(void* u) {
     if (Has(c000, u)) return 1;
     if (Has(c020, u)) return 1;
     if (Has(c078, u)) return 1;

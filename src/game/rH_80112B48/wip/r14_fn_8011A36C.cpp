@@ -1,11 +1,12 @@
-/* NOT MATCHING, not compiled. fn_8011A36C: 27 words; the walker wants r6 and the find loop's item temp r8. Flattening loses the bne;b shape. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. skillTableCompact: 27 words; the walker wants r6 and the find loop's item temp r8. Flattening loses the bne;b shape. */
 /* Item slot lists with the real slot class, 8011A36C..8011B958. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern u8* fn_8010B23C(void*);
+extern u8* skillRecordByName(void*);
 
 struct Slot {
     u8* item;
@@ -42,7 +43,7 @@ struct SlotLess {
     SlotLess() {}
 };
 
-extern void fn_8011BD2C(Slot*, Slot*, const SlotLess&);
+extern void skillEntrySort(Slot*, Slot*, const SlotLess&);
 
 static inline Slot* SlotFind(Slot* list, u8* item) { Slot* e; int i; if (item == 0) { return 0; } e = list; for (i = 0; i < 18; i++) { if (e && e->item && e->item == item) { return e; } e++; } return 0; }
 static inline Slot* SlotFindR(Slot* list, const Slot& s) { Slot* e;u8* it;int i; it = s.item; if (it == 0) { return 0; } e = list; for (i = 0; i < 18; i++) { if (e && e->item && e->item == it) { return e; } e++; } return 0; }
@@ -65,7 +66,7 @@ static inline void SlotAdd(Slot* list, const Slot& s) {
 }
 
 static inline u8 SlotCount(Slot* p) { Slot* q = p;u8 n = 0;int i; for (i = 0; i < 18; i++) { if (q && q->item) { n++; } q++; } return n; }
-static inline void Srt(Slot* a, Slot* b, SlotLess c) { fn_8011BD2C(a, b, c); }
+static inline void Srt(Slot* a, Slot* b, SlotLess c) { skillEntrySort(a, b, c); }
 static inline void AddF(Slot* list, const Slot& v) {
     Slot* e = SlotFindR(list, v); Slot* f = e; if (f == 0) { f = SlotEmpty(list); } *f = v;
 }
@@ -81,7 +82,7 @@ static inline void F3(Slot* list, const Slot& s, Slot*& e) { u8* it; int j; it =
 static inline void F4(Slot* list, Slot* const& s, Slot*& e) { u8* it; int j; it = s->item; if (it == 0) { e = 0; return; } e = list; for (j = 0; j < 18; j++) { u8* x; if (e && (x = e->item) && x == it) { return; } e++; } e = 0; }
 static inline Slot* F5(Slot* list, Slot* const& s) { Slot* e; u8* it; int j; it = s->item; if (it == 0) { return 0; } e = list; for (j = 0; j < 18; j++) { u8* x; if (e && (x = e->item) && x == it) { return e; } e++; } return 0; }
 static inline Slot* F6(Slot* list, Slot* const& s) { Slot* e; u8* x; u8* it; int j; it = s->item; if (it == 0) { return 0; } e = list; for (j = 0; j < 18; j++) { if (e && (x = e->item) && x == it) { return e; } e++; } return 0; }
-void fn_8011A36C(Slot* list) {
+void skillTableCompact(Slot* list) {
     /*P*/
     Slot* e;
     u8* it;

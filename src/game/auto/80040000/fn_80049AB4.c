@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void *, void *, ...);
-FE10_PROTO int fn_8011E414(void *);
+FE10_PROTO int skillTableHasName(void *, void *, ...);
+FE10_PROTO int unitHandleZeroHp(void *);
 #else
-s32 fn_8011B77C();
-M2C_UNK fn_8011E414();
+s32 skillTableHasName();
+M2C_UNK unitHandleZeroHp();
 #endif
 extern u8 lbl_803CAB38[0x988];
 #if TARGET_PC
@@ -13,7 +14,7 @@ FE10_PROTO extern void *lbl_804CA58C;
 extern s32 lbl_804CA58C;
 #endif
 
-void fn_80049AB4(s8 *arg0) {
+void unitDefeatTotalsRecord(s8 *arg0) {
     s32 var_r31;
     u8 temp_r30;
     s8 *temp_r4;
@@ -34,17 +35,17 @@ void fn_80049AB4(s8 *arg0) {
 #endif
     temp_r30 = M2C_FIELD(temp_r5, u8 *, 8);
 #if TARGET_PC
-    if ((fn_8011B77C(temp_r6 + 0x12C, lbl_804CA58C, temp_r5, temp_r6) == 0) && ((s8) M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x34))), u8 *, 0x114) == 0))
+    if ((skillTableHasName(temp_r6 + 0x12C, lbl_804CA58C, temp_r5, temp_r6) == 0) && ((s8) M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x34))), u8 *, 0x114) == 0))
 #else
-    if ((fn_8011B77C(temp_r6 + 0x12C, lbl_804CA58C, temp_r5, temp_r6) == 0) && ((s8) M2C_FIELD(M2C_FIELD(arg0, s8 **, 0x34), u8 *, 0x114) == 0))
+    if ((skillTableHasName(temp_r6 + 0x12C, lbl_804CA58C, temp_r5, temp_r6) == 0) && ((s8) M2C_FIELD(M2C_FIELD(arg0, s8 **, 0x34), u8 *, 0x114) == 0))
 #endif
     {
         var_r31 = 1;
     }
 #if TARGET_PC
-    fn_8011E414(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x34))));
+    unitHandleZeroHp(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x34))));
 #else
-    fn_8011E414(M2C_FIELD(arg0, s8 **, 0x34));
+    unitHandleZeroHp(M2C_FIELD(arg0, s8 **, 0x34));
 #endif
     if (var_r31 != 0) {
         switch ((s32) temp_r30) {                   /* irregular */

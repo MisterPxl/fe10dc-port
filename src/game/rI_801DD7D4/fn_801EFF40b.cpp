@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Slide tweens: mode bits pick a direction, the target's offset eases over o->x42 frames.
    The same step exists for four offset fields in both directions. Round 7. */
 #include "game/rI_801DD7D4/types.h"
@@ -6,8 +7,8 @@
 
 extern "C" {
 
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
 
 typedef struct Tgt {
     u8 pad0[0x12];
@@ -60,13 +61,13 @@ void fn(Tw* o) { \
         break; \
     } \
     if (o->x40 >= (s16)dur) { \
-        fn_80083B78(o); \
+        nodeUnblock(o); \
     } else { \
         int z = 0; \
         int x, y; \
         o->x40++; \
-        x = (int)fn_8017F68C(2, z, (s16)dx, o->x40, (s16)dur); \
-        y = (int)fn_8017F68C(2, z, (s16)dy, o->x40, (s16)dur); \
+        x = (int)easeValue(2, z, (s16)dx, o->x40, (s16)dur); \
+        y = (int)easeValue(2, z, (s16)dy, o->x40, (s16)dur); \
         b->fx = x; \
         b->fy = y; \
     } \
@@ -93,23 +94,23 @@ void fn(Tw* o) { \
         break; \
     } \
     if (o->x40 >= (s16)dur) { \
-        fn_80083B78(o); \
+        nodeUnblock(o); \
     } else { \
         int z = 0; \
         int x, y; \
         o->x40++; \
-        x = (int)fn_8017F68C(5, (s16)dx, z, o->x40, (s16)dur); \
-        y = (int)fn_8017F68C(5, (s16)dy, z, o->x40, (s16)dur); \
+        x = (int)easeValue(5, (s16)dx, z, o->x40, (s16)dur); \
+        y = (int)easeValue(5, (s16)dy, z, o->x40, (s16)dur); \
         b->fx = x; \
         b->fy = y; \
     } \
 }
-SLIDE_IN(fn_801EFF40, x84, x86)
-SLIDE_OUT(fn_801F044C, x84, x86)
-SLIDE_IN(fn_801F06D0, x70, x72)
-SLIDE_OUT(fn_801F0BDC, x70, x72)
-SLIDE_IN(fn_801F0E60, x7c, x7e)
-SLIDE_OUT(fn_801F136C, x7c, x7e)
-SLIDE_IN(fn_80200064, x94, x96)
-SLIDE_OUT(fn_80200570, x94, x96)
+SLIDE_IN(procBaseItemListPageFlipSlideOldOut, x84, x86)
+SLIDE_OUT(procBaseItemListPageFlipSlideNewIn, x84, x86)
+SLIDE_IN(procBaseTabListPageFlipSlideOldOut, x70, x72)
+SLIDE_OUT(procBaseTabListPageFlipSlideNewIn, x70, x72)
+SLIDE_IN(procBasePageListPageFlipPageOut, x7c, x7e)
+SLIDE_OUT(procBasePageListPageFlipPageIn, x7c, x7e)
+SLIDE_IN(procBaseOutfitListPageFlipPageOut, x94, x96)
+SLIDE_OUT(procBaseOutfitListPageFlipPageIn, x94, x96)
 }

@@ -1,4 +1,5 @@
-/* fn_800787E4: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Heap table dump/sort. From wip/fn_800785FC.cpp. */
+#include "game/names.h"
+/* heapDestroyCurrent: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Heap table dump/sort. From wip/fn_800785FC.cpp. */
 /* Game heaps: a table of 16 named heaps, each a sorted free list of 32-byte-aligned blocks. */
 #include "game/rJ_800799AC/types.h"
 
@@ -59,18 +60,18 @@ void fn_8031DD44(void* m);
 void fn_8031DE20(void* m);
 void* OSGetArenaLo(void);
 void* OSGetArenaHi(void);
-void fn_8023FC18(int i);
-void fn_8023F19C(void);
-void fn_8023FBEC(int i);
-void fn_8023F7B0(int i);
-int fn_8023FBF4(void);
-void fn_800C7B14(void* p, u32 n);
-void fn_80078484(Heap* h);
+void fileCachePurgeGroup(int i);
+void fileTableDebugDumpThunk(void);
+void fileGroupSet(int i);
+void fileTableReleaseGroupThunk(int i);
+int fileGroupGet(void);
+void heapReleaseHookNop(void* p, u32 n);
+void heapBlockListsWalk(Heap* h);
 char* fn_802910CC(char* d, const char* s, int n);
 int fn_80291188(const char* a, const char* b);
 void fn_8030E344(u32 h, u32 size, int align);
 void fn_8030E3F4(u32 h, void* p);
-Block* fn_80078218(Heap* h, int size);
+Block* heapAllocFromTail(Heap* h, int size);
 
 static inline int heapIndex(Heap* h) {
     Heap** p = lbl_803CD868;
@@ -111,43 +112,43 @@ static inline Block* unlink(Block* head, Block* b) {
 #define UNLINK(list, b) list = unlink(list, b);
 
 /* Allocate from the bottom */
-Block* fn_80077F98(Heap* h, int n);
+Block* heapAllocBestFit(Heap* h, int n);
 
 /* Allocate from the top */
-Block* fn_80078218(Heap* h, int n);
+Block* heapAllocFromTail(Heap* h, int n);
 
-void fn_800784E0(void);
+void heapSystemInit(void);
 
-u32 fn_8007857C(void);
+u32 heapArenaFreeSize(void);
 
-void fn_80078C2C(const char* name);
+void heapSelectByName(const char* name);
 
 #define h ((Heap*)p)
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 #undef h
 
 void* fn_80079150(u32 n);
 
-void* fn_800791B0(u32 n);
+void* heapAllocMain(u32 n);
 
 void fn_80079210(void* p);
 
-void fn_80079474(void* p);
+void heapFreeMainTwin(void* p);
 
 #define h ((Heap*)p)
 void fn_800796D8(void* p);
 #undef h
 
-void fn_80079958(u32 size, u32 align);
+void heapAllocAlignedTail(u32 size, u32 align);
 
-void fn_80079978(void* p);
+void heapFreeAligned(void* p);
 
 }
 
 
-/* ---- fn_800787E4 ---- */
+/* ---- heapDestroyCurrent ---- */
 extern "C" {
-void fn_800787E4(void) {
+void heapDestroyCurrent(void) {
     int i;
     int j;
     BOOL cur;
@@ -159,15 +160,15 @@ void fn_800787E4(void) {
     lbl_804CB5A8 = lbl_804CB5A8->below;
     h = lbl_803CD868[i];
     cur = i == j;
-    fn_800C7B14(h, h->size);
-    fn_8023F7B0(heapIndex(h));
+    heapReleaseHookNop(h, h->size);
+    fileTableReleaseGroupThunk(heapIndex(h));
     n = lbl_804CB5A8;
     lbl_803CD868[i] = 0;
     if (n != 0) {
         j = heapIndex(n);
         if (cur) {
             lbl_804CB5B0 = lbl_803CD868[j];
-            fn_8023FBEC(j);
+            fileGroupSet(j);
         }
     }
     fn_8031DE20(lbl_803CD8A8 + 4);

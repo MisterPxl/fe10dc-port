@@ -1,6 +1,6 @@
-/* NOT CHECKABLE AS-IS. fn_8013157C (0x3C) is a compiler-generated static initialiser (__sinit) for three
+/* NOT CHECKABLE AS-IS. cameraVtablesStaticInit (0x3C) is a compiler-generated static initialiser (__sinit) for three
    file statics at lbl_804133B8 (+0x0, +0x70) and lbl_8041349C (+0xE4). Compiling this file gives an
-   "__sinit_\t_cpp" whose code is byte-identical to fn_8013157C (registers r4/r7/r8/r6/r5/r3 included),
+   "__sinit_\t_cpp" whose code is byte-identical to cameraVtablesStaticInit (registers r4/r7/r8/r6/r5/r3 included),
    but check_func.py matches by name, so it reports SKIP. Writing the stores in a named function instead
    gives the reversed register order (14 words), and placement new adds null checks.
    Key: the vptr (+0x6C) belongs to a base class with its own virtual; without that the registers reverse.

@@ -1,15 +1,16 @@
+#include "game/names.h"
 /* Skill slot lists and terrain name hashes, 8011B32C..8011D39C. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern u8* fn_8010B23C(void*);
-extern u8* fn_8010B240(int);
+extern u8* skillRecordByName(void*);
+extern u8* terrainRecordById(int);
 extern u32 lbl_80413098[];
-extern char* fn_800D0864(void*);
-extern void fn_8008A5AC(void*, int);
-extern void fn_8008A5C0(void*, int);
+extern char* messageTextResolve(void*);
+extern void streamWriteU8(void*, int);
+extern void streamWriteU16(void*, int);
 
 #if TARGET_PC
 struct Slot {
@@ -39,7 +40,7 @@ static inline Slot* SlotFind(Slot* e, u8* item) {
     return 0;
 }
 
-void fn_8011B32C(Slot* list, u8* item) {
+void skillTableRemoveKey(Slot* list, u8* item) {
     if (item) {
         Slot* e = SlotFind(list, item);
         if (e) {
@@ -48,8 +49,8 @@ void fn_8011B32C(Slot* list, u8* item) {
     }
 }
 
-void fn_8011B430(Slot* list, void* id) {
-    u8* item = fn_8010B23C(id);
+void skillTableRemoveByName(Slot* list, void* id) {
+    u8* item = skillRecordByName(id);
     if (item) {
         Slot* e = SlotFind(list, item);
         if (e) {
@@ -58,19 +59,19 @@ void fn_8011B430(Slot* list, void* id) {
     }
 }
 
-Slot* fn_8011B560(Slot* list, void* id) {
-    return SlotFind(list, fn_8010B23C(id));
+Slot* skillTableFindByName(Slot* list, void* id) {
+    return SlotFind(list, skillRecordByName(id));
 }
 
-BOOL fn_8011B680(Slot* list, u8* item) {
+BOOL skillTableHasKey(Slot* list, u8* item) {
     return SlotFind(list, item) != 0;
 }
 
-BOOL fn_8011B77C(Slot* list, void* id) {
-    return SlotFind(list, fn_8010B23C(id)) != 0;
+BOOL skillTableHasName(Slot* list, void* id) {
+    return SlotFind(list, skillRecordByName(id)) != 0;
 }
 
-int fn_8011B8A4(Slot* s) {
+int skillTableCapacityUsed(Slot* s) {
     int r = 0;
     int i;
     for (i = 0; i < 18; i++) {
@@ -82,11 +83,11 @@ int fn_8011B8A4(Slot* s) {
     return r;
 }
 
-void fn_8011BD20(void** p) {
+void skillSlotClear(void** p) {
     *p = 0;
 }
 
-void fn_8011C2FC(Slot* a, Slot* b) {
+void skillEntrySwap(Slot* a, Slot* b) {
     u8* item = a->item;
     u8 uses = a->uses;
     u8 flags = a->flags;
@@ -126,11 +127,11 @@ static inline u8 TerrainId(u32 h) {
     return 0;
 }
 
-char* fn_8011D39C(void* p) {
+char* terrainRecordNameText(void* p) {
 #if TARGET_PC
-    return fn_800D0864(((void*)fe10_p32(fe10_ld32((u8*)p + 4))));   /* terrain record (lbl_804CB7B0): big-endian name */
+    return messageTextResolve(((void*)fe10_p32(fe10_ld32((u8*)p + 4))));   /* terrain record (lbl_804CB7B0): big-endian name */
 #else
-    return fn_800D0864(*(void**)((u8*)p + 4));
+    return messageTextResolve(*(void**)((u8*)p + 4));
 #endif
 }
 

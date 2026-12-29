@@ -1,14 +1,15 @@
-/* NOT MATCHING, not compiled. fn_801241F4: 15 words, the first equip scan has i and walker swapped. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitEffectiveVision: 15 words, the first equip scan has i and walker swapped. */
 /* Movement and HP bonus, adjacent-ally count, 801241F4..80124A4C. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern f32 fn_801070A4(Unit*);
-extern u32 fn_80076D18(const char*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern f32 unitBiorhythmWaveNow(Unit*);
+extern u32 stringHash(const char*);
 extern int fn_80291188(const char*, const char*);
 extern char lbl_80385DD0[];
 extern char lbl_80385DBC[];
@@ -21,19 +22,19 @@ struct Bonus {
     Bonus() {}
     Bonus(const Bonus& o);
 };
-extern Bonus fn_80107864(u8*, f32);
-extern int fn_80124A4C(Unit*, void*, void*);
-extern s8 fn_8010F030(void);
-extern void* fn_8010B228(const char*);
+extern Bonus bioParamRowPick(u8*, f32);
+extern int unitAdjacentAlliesWithSkill(Unit*, void*, void*);
+extern s8 difficultyYuneBlessingMaxHp(void);
+extern void* itemRecordByName(const char*);
 extern char lbl_80369088[];
 extern void* lbl_804CA634;
-extern int fn_80117A0C(void*, int, int);
+extern int mapCellIsOutside(void*, int, int);
 extern void* lbl_803EC898;
-extern s8 fn_8010F0C8(void);
-extern s8 fn_8010F160(void);
-extern s8 fn_8010F3C0(void);
-extern s8 fn_8010F328(void);
-extern s8 fn_8010F458(void);
+extern s8 difficultyYuneBlessingStrength(void);
+extern s8 difficultyYuneBlessingMagic(void);
+extern s8 difficultyYuneBlessingDefense(void);
+extern s8 difficultyYuneBlessingLuck(void);
+extern s8 difficultyYuneBlessingResistance(void);
 
 #if TARGET_PC
 struct FlagTable {
@@ -53,7 +54,7 @@ struct FlagTable {
 extern FlagTable lbl_803CAB38;
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     FlagTable* p;
     for (i = 0, p = t; i < 0x80; i++, p = (FlagTable*)((u8*)p + 4)) {
@@ -82,7 +83,7 @@ static inline bool flagHasA(FlagTable* t, const char* name) {
     return flagFind(t, name) >= 0;
 }
 static inline int flagFind2(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     FlagTable* p = t;
     int i;
     for (i = 0; i < 0x80; i++) {
@@ -140,7 +141,7 @@ static inline int EquipIdx(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
         it++;
@@ -155,7 +156,7 @@ static inline int EquipIdx2(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
     }
@@ -188,7 +189,7 @@ struct UB2 { u16 pad : 11; u16 f : 3; u16 pad2 : 2; };
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[off];                               \
             }                                                           \
         }                                                               \
@@ -214,7 +215,7 @@ struct UB2 { u16 pad : 11; u16 f : 3; u16 pad2 : 2; };
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[off];                               \
             }                                                           \
         }                                                               \
@@ -240,7 +241,7 @@ struct UB2 { u16 pad : 11; u16 f : 3; u16 pad2 : 2; };
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[0x22];                              \
             }                                                           \
         }                                                               \
@@ -254,11 +255,11 @@ s8 name(Unit* u) {                                                      \
     Inv* e;                                                             \
     int i;                                                              \
     EQUIP_SUM(off)                                                      \
-    r += fn_80124A4C(u, sk, 0) * 5;                                     \
-    f32 bio = fn_801070A4(u);                                           \
+    r += unitAdjacentAlliesWithSkill(u, sk, 0) * 5;                                     \
+    f32 bio = unitBiorhythmWaveNow(u);                                           \
     {                                                                   \
         Bonus b;                                                        \
-        b = fn_80107864(u->skills, bio);                                \
+        b = bioParamRowPick(u->skills, bio);                                \
         r += b.v[idx];                                                  \
     }                                                                   \
     if (AuraOn(u)) {                                                    \
@@ -280,7 +281,7 @@ static inline int EqI(Inv* it) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
         it++;
@@ -289,7 +290,7 @@ static inline int EqI(Inv* it) {
 }
 
 static inline int IsE(Inv* e) { return e != 0; }
-static inline int EqI2(Inv* i0) { int i; Inv* it = i0; for (i = 0; i < 7; i++) { if (it->item == 0) { break; } if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) { return (s8)i; } it++; } return -1; }
+static inline int EqI2(Inv* i0) { int i; Inv* it = i0; for (i = 0; i < 7; i++) { if (it->item == 0) { break; } if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) { return (s8)i; } it++; } return -1; }
 static inline Inv* Equip2(Unit* u, Inv* base) { int idx = EqI2(base); if (idx < 0) { return 0; } return &u->inv[idx]; }
 static inline Inv* Equip(Unit* u, Inv* base) {
     int idx = EqI(base);
@@ -301,14 +302,14 @@ static inline Inv* Equip(Unit* u, Inv* base) {
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_801241F4(Unit* u) {
+int unitEffectiveVision(Unit* u) {
     Inv* base; s8 r = (s8)u->job->padF8[0];
     r += UBF(u);
-    r += fn_8011B77C(u->skills, lbl_804CA634) ? 5 : 0;
+    r += skillTableHasName(u->skills, lbl_804CA634) ? 5 : 0;
 base = u->inv;
-    if (Equip(u, base) && (*(u32*)(fn_801116B8(Equip(u, base)) + 4) & 0x10)) {
+    if (Equip(u, base) && (*(u32*)(itemSlotAttrsPtr(Equip(u, base)) + 4) & 0x10)) {
         u8* it2 = Equip(u, base)->item;
-        if (it2 == fn_8010B228(lbl_80369088)) {
+        if (it2 == itemRecordByName(lbl_80369088)) {
             r += 2;
         }
     }
@@ -321,14 +322,14 @@ base = u->inv;
     return r;
 }
 
-s8 fn_801243F4(Unit* u) {
+s8 unitItemModifierMaxHp(Unit* u) {
     Inv* base = u->inv;
     int r = 0;
     Inv* e;
     int i;
     EQUIP_SUM22
     if (AuraOn(u)) {
-        r += fn_8010F030();
+        r += difficultyYuneBlessingMaxHp();
     }
     if (r > 0x7f) {
         r = 0x7f;

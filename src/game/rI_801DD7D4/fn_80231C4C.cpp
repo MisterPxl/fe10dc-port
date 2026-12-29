@@ -1,18 +1,19 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 extern "C" {
 void fn_80079210(void*);
-void* fn_801E5640(void*, int, int);
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_801E5734(void*, void*);
-void fn_8014C2AC(void*);
-void fn_80253EE4(const char*, f32);
-void fn_801E495C(void*, void*, void*, int);
-void fn_801E518C(void*, void*, int, f32);
-void fn_801E4F50(void*, void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void talkWindowResetForMessage(void*);
+void soundSfxStart(const char*, f32);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void uiBrightnessTaskCreate(void*, void*, int, f32);
+void uiFadeTaskCreateOut(void*, void*, int);
 #if TARGET_PC
 extern VO0NW* lbl_804CB5B8;
 #else
@@ -33,13 +34,13 @@ struct Sm { u8 p[0x88]; FE10_P32(u8) a88; };
 #else
 struct Sm { u8 p[0x88]; u8* a88; };
 #endif
-static inline void mvx(void* s, WY* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; fn_801E495C(s, w, &p, f); }
-static inline void setHelpV(void* s, const char* str) { Wi* h = (Wi*)fn_801E5640(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
+static inline void mvx(void* s, WY* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; uiSlideTaskCreateModeC(s, w, &p, f); }
+static inline void setHelpV(void* s, const char* str) { Wi* h = (Wi*)uiTaskWindowFindById(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
 #define SL12 virtual int s08(); virtual int s0C(); virtual int s10(); virtual int s14(); virtual int s18(); virtual int s1C(); virtual int s20(); virtual int s24(); virtual int s28(); virtual int s2C(); virtual int s30(); virtual int s34();
 class V38 { public: SL12 virtual void v38(int); };
 class V382 { public: SL12 virtual void v38(int, int); };
-void fn_801E5448(void*, void*);
-void fn_801E459C(void*, void*, void*, int);
+void uiSlideTaskInsertEntry(void*, void*);
+void uiSlideTaskCreateModeB(void*, void*, void*, int);
 void* fn_80079150(int);
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct WF { FE10_P32(void) vt; int rc; s16 id; s16 x0, y0, x1, y1; s16 ix0, iy0, ix1, iy1; s16 a1a, a1c, tx, ty; u8 c[4]; s16 a26; s16 a28; u8 p2a[2]; f32 sx, sy, sz; int flags; int a3c; };
@@ -60,8 +61,8 @@ static inline void wfInit(WF* w, s16 x0, s16 y0, s16 x1, s16 y1, s16 ix1, s16 iy
     w->flags = fl; w->a3c = 0;
 }
 
-static inline void mv(void* s, WY* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; fn_801E459C(s, w, &p, f); }
-void* fn_802167C8(void*, int, int, int, int, int, int);
+static inline void mv(void* s, WY* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; uiSlideTaskCreateModeB(s, w, &p, f); }
+void* shopListWindowCtor(void*, int, int, int, int, int, int);
 #if TARGET_PC
 struct S2 { u8 p[0x68]; FE10_P32(void) a68; FE10_P32(void) a6c; FE10_P32(void) a70; FE10_P32(WF) a74; FE10_P32(WF) a78; u8 p7c[4]; u8 a80; u8 p81[3]; f32 a84; FE10_P32(u8) a88; FE10_P32(void) a8c; };
 #else
@@ -70,20 +71,20 @@ struct S2 { u8 p[0x68]; void* a68; void* a6c; void* a70; WF* a74; WF* a78; u8 p7
 extern u8 lbl_8038FA38[];
 extern u8 lbl_8038E160[];
 extern char lbl_80372600_[];
-void fn_8014BED4(void*, void*);
-void* fn_800D4188(const char*, void*);
-void fn_800D3BCC(void*, int);
+void talkOpenById(void*, void*);
+void* menuObjectSpawn(const char*, void*);
+void rectFadeProcSpawnIn(void*, int);
 struct G3 { WF w; int a40; int a44; };
 extern u8 lbl_8038C1C0[];
 extern u8 lbl_8038E070[];
 extern char lbl_80390B3C[];
-void* fn_800D0864(const char*);
-int fn_801E7204(int);
-int fn_801E7218(int);
+void* messageTextResolve(const char*);
+int shopMessageByKind(int);
+int shopItemOwnedCheck(int);
 #if TARGET_PC
-FE10_PROTO void * fn_8010B228(const char*);
+FE10_PROTO void * itemRecordByName(const char*);
 #else
-int fn_8010B228(const char*);
+int itemRecordByName(const char*);
 #endif
 #if TARGET_PC
 struct WB { WF w; int a40, a44, a48, a4c; u8 a50; f32 a54; s16 a58, a5a, a5c, a5e; int a60; FE10_P32(void) a64; };
@@ -101,10 +102,10 @@ class RO { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class RO { public: virtual void destroy(int); int rc; };
 #endif
-void fn_8021C638(void*, int);
-void* fn_80081050(void*, void*);
+void forgeCardListRemoveCard(void*, int);
+void* procCreate(void*, void*);
 extern u8 lbl_80390A38[];
-void* fn_801E2204(void*, void*, void*);
+void* uiNodeMapPoint(void*, void*, void*);
 #if TARGET_PC
 struct LC { u8 p[0x4c]; FE10_P32(WF) s[7]; s16 a6a_; };
 #else
@@ -115,16 +116,16 @@ struct RL { u8 p[0x30]; u8 a30; u8 a31; s8 a32; u8 p33; FE10_P32(void) a34; FE10
 #else
 struct RL { u8 p[0x30]; u8 a30; u8 a31; s8 a32; u8 p33; void* a34; void* a38; };
 #endif
-void fn_80231C4C(void* s) {
+void forgeShopCardConfirmRemove(void* s) {
     WF* w;
-    u8* l = (u8*)fn_801E5640(s, 0xc, 0);
+    u8* l = (u8*)uiTaskWindowFindById(s, 0xc, 0);
     XY p;
 #if TARGET_PC
     w = ((WF*)fe10_p32(*(u32*)(l + *(s16*)(l + 0x6a) * 4 + 0x4c)));
 #else
     w = *(WF**)(l + *(s16*)(l + 0x6a) * 4 + 0x4c);
 #endif
-    fn_801E2204(l, &p, &w->x0);
+    uiNodeMapPoint(l, &p, &w->x0);
     w->id = 0xd;
     w->a28 = 0x10;
     w->a26 = 0x1c2;
@@ -142,14 +143,14 @@ void fn_80231C4C(void* s) {
         w->y0 = y;
     }
     if (w != NULL) w->rc++;
-    fn_8021C638(l, *(s16*)(l + 0x6a));
-    fn_801E5448(s, w);
+    forgeCardListRemoveCard(l, *(s16*)(l + 0x6a));
+    uiSlideTaskInsertEntry(s, w);
     if (w != NULL) {
         if (--w->rc == 0 && w != NULL) ((RO*)w)->destroy(1);
     }
     {
         s8 k = *(s16*)(l + 0x6a);
-        RL* r = (RL*)fn_80081050(lbl_80390A38, s);
+        RL* r = (RL*)procCreate(lbl_80390A38, s);
         r->a30 = 1;
         r->a31 = 0;
         r->a32 = k;

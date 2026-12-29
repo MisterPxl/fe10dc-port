@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern s8 *lbl_804CB628;
 
-void fn_800A28D8(s8 *arg0) {
+void tutorialFocusNodeSet(s8 *arg0) {
     s8 *temp_r4;
     s8 *var_r5;
 

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* GMap init. StringPool is scaffolding: it sets the pool offsets and is not game code. The zero stores are written out one by one; the source was probably array member constructors or loops. */
 #include "game/rF_8017F400/types.h"
 #pragma pool_strings on
@@ -27,11 +28,11 @@ typedef struct GMap {
     u8 x34[0xd5-0x34]; u8 xd5[0x198-0xd5]; u8 x198[0x214-0x198]; s16 x214, x216, x218, x21a; GM* x21c; char x220[0x24]; f32 x244;
 } GMap;
 #endif
-extern int fn_801D09F0(void);
+extern int widescreenFlagGet(void);
 extern char* strcpy(char*, const char*);
-extern GM* fn_800E3C04(const char*, void*);
-extern void fn_800E48AC(GM*, f32, f32, f32);
-void fn_80183FE8(GMap* g, int idx, GR* r, void* arch) {
+extern GM* effectNodeCreateByNameOnScreen(const char*, void*);
+extern void effectSetPosition(GM*, f32, f32, f32);
+void worldMapInit(GMap* g, int idx, GR* r, void* arch) {
     char b[0x28];
     g->xc = idx;
     g->x30 = r;
@@ -43,24 +44,24 @@ void fn_80183FE8(GMap* g, int idx, GR* r, void* arch) {
 *(s16*)((u8*)g + 0x198) = 0; *(s16*)((u8*)g + 0x1a8) = 0; *(s16*)((u8*)g + 0x1b8) = 0; *(s16*)((u8*)g + 0x1c8) = 0; *(s16*)((u8*)g + 0x1d8) = 0; *(s16*)((u8*)g + 0x1e8) = 0; *(s16*)((u8*)g + 0x1f8) = 0; *(s16*)((u8*)g + 0x208) = 0;
     switch (r->x4) {
     case 0:
-        if (fn_801D09F0() == 0) strcpy(g->x220, "gmap/tpl/gmap_zentai.cms"); else strcpy(g->x220, "gmap/tpl/gmap_zentai_w.cms");
+        if (widescreenFlagGet() == 0) strcpy(g->x220, "gmap/tpl/gmap_zentai.cms"); else strcpy(g->x220, "gmap/tpl/gmap_zentai_w.cms");
         strcpy(b, "EID_GMAP_HAZE");
         break;
     case 1:
-        if (fn_801D09F0() == 0) strcpy(g->x220, "gmap/tpl/gmap_dayne.cms"); else strcpy(g->x220, "gmap/tpl/gmap_dayne_w.cms");
+        if (widescreenFlagGet() == 0) strcpy(g->x220, "gmap/tpl/gmap_dayne.cms"); else strcpy(g->x220, "gmap/tpl/gmap_dayne_w.cms");
         strcpy(b, "EID_GMAP_HAZE_RU");
         break;
     case 2:
-        if (fn_801D09F0() == 0) strcpy(g->x220, "gmap/tpl/gmap_crimea.cms"); else strcpy(g->x220, "gmap/tpl/gmap_crimea_w.cms");
+        if (widescreenFlagGet() == 0) strcpy(g->x220, "gmap/tpl/gmap_crimea.cms"); else strcpy(g->x220, "gmap/tpl/gmap_crimea_w.cms");
         strcpy(b, "EID_GMAP_HAZE_LU");
         break;
     case 3:
-        if (fn_801D09F0() == 0) strcpy(g->x220, "gmap/tpl/gmap_tokasakusen.cms"); else strcpy(g->x220, "gmap/tpl/gmap_tokasakusen_w.cms");
+        if (widescreenFlagGet() == 0) strcpy(g->x220, "gmap/tpl/gmap_tokasakusen.cms"); else strcpy(g->x220, "gmap/tpl/gmap_tokasakusen_w.cms");
         strcpy(b, "EID_GMAP_HAZE");
         break;
     }
-    g->x21c = fn_800E3C04(b, arch);
-    fn_800E48AC(g->x21c, 304.0f, 224.0f, 0.0f);
+    g->x21c = effectNodeCreateByNameOnScreen(b, arch);
+    effectSetPosition(g->x21c, 304.0f, 224.0f, 0.0f);
     g->x21c->node->x8 = (int)(g->x244 - 8.0f);
     g->x21c->node->x18 |= 0x8000004;
     g->x21c->node->x18 &= ~0x8000;

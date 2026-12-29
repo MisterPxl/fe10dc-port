@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Text-run list setup: merges runs of equal attribute into a vector of 8-byte items */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -11,10 +12,10 @@ int fn_80290B48(void*, const char*, ...);
 void fn_80291BD0(void);
 void* fn_80079150(u32);
 void fn_80079210(void*);
-void* fn_8001D3B4(void* p);
-int fn_8006041C(void* p);
-void fn_80060528(void* p, int i, u8* a, u16* b, u32* c);
-u8* fn_8024BCA0(void);
+void* sheetLoad(void* p);
+int warRecordFirstFreeSlot(void* p);
+void warRecordEntryGet(void* p, int i, u8* a, u16* b, u32* c);
+u8* saveGameBlockAddress(void);
 }
 #if TARGET_PC
 inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
@@ -176,7 +177,7 @@ struct RunObj {
 
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_8027F368(RunObj* o) {
+void warRecordRunListBuild(RunObj* o) {
 /*P*/
     u8 cur;
     u32 sc;
@@ -198,8 +199,8 @@ void fn_8027F368(RunObj* o) {
     o->x43 = 1;
     o->x44 = 0x1E;
     o->x47 = z;
-    lang = fn_8024BC94()[0x1BC8];
-    o->x34 = fn_8001D3B4(lbl_803929B0[lang][fn_801D09F0()]);
+    lang = saveSystemBlockAddress()[0x1BC8];
+    o->x34 = sheetLoad(lbl_803929B0[lang][widescreenFlagGet()]);
     o->x48 = z;
     src = lbl_803CAB38 + 0x554;
     cur = 0xFF;
@@ -208,9 +209,9 @@ void fn_8027F368(RunObj* o) {
     e.a = cur;
     e.c = z;
     e.b = z;
-    n = (u16)fn_8006041C(src);
+    n = (u16)warRecordFirstFreeSlot(src);
     for (k = 0; k <= n; k++) {
-        fn_80060528(src, k, &e.a, &e.b, &e.c);
+        warRecordEntryGet(src, k, &e.a, &e.b, &e.c);
         if (cur == e.a) {
             sb += e.b;
             sc += e.c;
@@ -222,7 +223,7 @@ void fn_8027F368(RunObj* o) {
         sc = e.c;
     }
     o->x48 = o->v.size;
-    if (fn_8024BCA0()[0x34] >= 2) o->x31 = 1; else o->x31 = 0;
+    if (saveGameBlockAddress()[0x34] >= 2) o->x31 = 1; else o->x31 = 0;
 }
 #pragma use_lmw_stmw off
 }

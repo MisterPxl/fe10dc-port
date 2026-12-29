@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
@@ -7,19 +8,19 @@ extern char lbl_8038F110[], lbl_8038F194[], lbl_8038F218[], lbl_8038F29C[], lbl_
 extern char lbl_8038F478[];
 extern char lbl_803711D0[], lbl_80371188[], lbl_8036FD70[], lbl_8036FD08[];
 extern char lbl_8038E938[], lbl_8038EB98[], lbl_8038EC1C[], lbl_8038ECA0[], lbl_8038ED24[], lbl_8038EDA8[], lbl_8038EE2C[];
-int fn_801E70C4(void);
-int fn_801E7114(void);
+int shopPersonLookupWeapon(void);
+int shopPersonLookupItem(void);
 extern char lbl_803CAB38[];
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-void fn_801E4094(void*);
-int fn_801E70C4(void);
-void* fn_80076F54(void*);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+void uiWindowTaskInit(void*);
+int shopPersonLookupWeapon(void);
+void* residentSymbolFind(void*);
 typedef struct It { u8 pad[0x26]; u8 x26; u8 p27[0x28 - 0x27]; } It;
-void fn_80111B34(It*);
-void fn_80110BFC(It*, const char*);
-void fn_80111B64(void*, const It*);
-void fn_80111C24(void*, int);
+void itemSlotClearReturnSelf(It*);
+void itemSlotInitByName(It*, const char*);
+void itemSlotCopyFull(void*, const It*);
+void itemSlotDtor(void*, int);
 #if TARGET_PC
 typedef struct ILN { FE10_P32(struct ILN) prev; FE10_P32(struct ILN) next; It v; } ILN;
 #else
@@ -94,7 +95,7 @@ static inline void listAdd(IL* l, const It& v, ILN*& e, ILN*& n) {
         g.node = n;
         {
             It* p = &g.node->v;
-            if (p != NULL) fn_80111B64(p, &v);
+            if (p != NULL) itemSlotCopyFull(p, &v);
         }
         n = g.node;
         g.node = NULL;
@@ -118,7 +119,7 @@ static inline void ilClear(IL* l, ILN*& z) { ILN* n;
         b->next->prev = n->prev;
         while (n != z) {
             ILN* d;
-            fn_80111C24(&n->v, -1);
+            itemSlotDtor(&n->v, -1);
             d = n;
             n = n->next;
             fn_80079210(d);
@@ -140,12 +141,12 @@ Pr* FN(void* parent, void* data) { \
     Pr* p; \
     Ent* e; \
     if (parent != NULL) { \
-        p = (Pr*)fn_80081194(CLS, parent); \
+        p = (Pr*)spriteCreateActive(CLS, parent); \
     } else { \
-        p = (Pr*)fn_80081050(CLS, parent); \
+        p = (Pr*)procCreate(CLS, parent); \
     } \
     if (p != NULL) { \
-        fn_801E4094(p); \
+        uiWindowTaskInit(p); \
         ilInit(&p->l); \
         p->x4c = 0; \
         p->x50 = 0; \
@@ -168,7 +169,7 @@ Pr* FN(void* parent, void* data) { \
     case 5: p->x64 = A5; break; \
     case 6: p->x64 = A6; break; \
     } \
-    e = (Ent*)fn_80076F54(data); \
+    e = (Ent*)residentSymbolFind(data); \
     if (data == NULL || e == NULL || e->name == NULL) { \
         e = (Ent*)D1; \
         if (p->x5c == 0) e = (Ent*)D0; \
@@ -176,19 +177,19 @@ Pr* FN(void* parent, void* data) { \
     ilClear(&p->l, z); \
     { \
         It t; \
-        fn_80111B34(&t); \
+        itemSlotClearReturnSelf(&t); \
         for (; e->name != NULL; e++) { \
-            fn_80110BFC(&t, e->name); \
+            itemSlotInitByName(&t, e->name); \
             if (e->x4 != 0) { \
                 if (bitTest((u32*)(lbl_803CAB38 + 0x104), e->x5)) continue; \
                 t.x26 = e->x5; \
             } \
             listAdd(&p->l, t, le, ln); \
         } \
-        fn_80111C24(&t, -1); \
+        itemSlotDtor(&t, -1); \
     } \
     return p; \
 }
-MK(fn_80205778, lbl_8038EEB0, 0, fn_801E70C4, lbl_8038F110, lbl_8038F194, lbl_8038F218, lbl_8038F29C, lbl_8038F320, lbl_8038F3A4, lbl_803711D0, lbl_80371188)
-MK(fn_80205AE4, lbl_8038E938, 1, fn_801E7114, lbl_8038EB98, lbl_8038EC1C, lbl_8038ECA0, lbl_8038ED24, lbl_8038EDA8, lbl_8038EE2C, lbl_8036FD70, lbl_8036FD08)
+MK(procBaseWeaponShopSpawn, lbl_8038EEB0, 0, shopPersonLookupWeapon, lbl_8038F110, lbl_8038F194, lbl_8038F218, lbl_8038F29C, lbl_8038F320, lbl_8038F3A4, lbl_803711D0, lbl_80371188)
+MK(procBaseItemShopSpawn, lbl_8038E938, 1, shopPersonLookupItem, lbl_8038EB98, lbl_8038EC1C, lbl_8038ECA0, lbl_8038ED24, lbl_8038EDA8, lbl_8038EE2C, lbl_8036FD70, lbl_8036FD08)
 }

@@ -1,9 +1,10 @@
-/* symcheck: r21 review, real but harmless. fn_8021BB04: (b) 4 blocks: the four colour bytes are read before
+#include "game/names.h"
+/* symcheck: r21 review, real but harmless. forgeCardPanelDrawScaled: (b) 4 blocks: the four colour bytes are read before
    instead of between the GX FIFO writes; the FIFO (0xCC008000) write sequence and values are identical and the
    colour can't live in the FIFO register. See docs/SCHED_REVIEW.md. */
-/* fn_8021BB04: class `sched` (round 19): same instructions per basic block as the original, a few of them
+/* forgeCardPanelDrawScaled: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
-/* fn_8021BB04: draw callback of the flipping card widget (registered by fn_8021BFC0): sets a 30 degree
+/* forgeCardPanelDrawScaled: draw callback of the flipping card widget (registered by forgeCardPanelDrawSetup): sets a 30 degree
    perspective over the widget's rectangle, rotates the quad about Y by the layer angle, scales by the
    inherited scale chain, darkens the colour, draws one textured quad (mirrored while the back faces
    the camera, 90..270 degrees) and restores the viewport. */
@@ -18,19 +19,19 @@ void fn_80312654(f32* m, int axis, f32 rad);
 void fn_80312954(f32* a, f32* b, f32 x, f32 y, f32 z);
 void fn_803128E0(f32* a, f32* b, f32 x, f32 y, f32 z);
 void fn_80307E48(f32* m, int id);
-void fn_80021784(int);
-void fn_80021B68(int);
+void gfxSetCurrentMatrixCached(int);
+void gfxSetCullModeCached(int);
 void fn_80304314(int, int, int);
-int fn_801D09F0(void);
+int widescreenFlagGet(void);
 f64 fn_80295A18(f64);
-u32* fn_801E2204(void*, s16*, s16*);
+u32* uiNodeMapPoint(void*, s16*, s16*);
 }
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots (fn_8021B14C.cpp FX / LY) */
 struct W { u8 p[0xa]; s16 x0, y0, x1, y1; u8 p12[0x1a]; f32 sx, sy, sz; u32 flags; FE10_P32(W) parent; };
 #else
 struct W { u8 p[0xa]; s16 x0, y0, x1, y1; u8 p12[0x1a]; f32 sx, sy, sz; u32 flags; W* parent; };
 #endif
-extern "C" f32 fn_801E3300(W*);
+extern "C" f32 uiWindowChainScaleX(W*);
 #if TARGET_PC
 struct LY { FE10_P32(W) o; f32 ang; };
 #else
@@ -59,12 +60,12 @@ static inline void tex2(f32 s, f32 t) { WF = s; WF = t; }
 static inline void xform(LY* l, f32 s, f32 hh, f32 fov) {
     f32 mt[12];
         fn_80312654(mt, 'Y', 0.017453292f * l->ang);
-        fn_80312954(mt, mt, fn_801D09F0() ? 0.7638191f * s * s : s, s, s);
+        fn_80312954(mt, mt, widescreenFlagGet() ? 0.7638191f * s * s : s, s, s);
         fn_803128E0(mt, mt, 0.0f, 0.0f, -(hh / (f32)fn_80295A18(0.017453292f * (fov * 0.5f))));
         fn_80307E48(mt, 0);
 }
 #pragma opt_propagation off
-extern "C" void fn_8021BB04(LY* l, u8* c, int a, int k, f32 z) {
+extern "C" void forgeCardPanelDrawScaled(LY* l, u8* c, int a, int k, f32 z) {
     f32 fov;
     W* o = l->o;
     if (o != NULL) {
@@ -75,7 +76,7 @@ extern "C" void fn_8021BB04(LY* l, u8* c, int a, int k, f32 z) {
         f32 x, y, w, h, hw, hh;
         f32 s, s1, s2, s3;
         if (o->parent != NULL) {
-            fn_801E2204(o->parent, pos, &o->x0);
+            uiNodeMapPoint(o->parent, pos, &o->x0);
         } else {
             pos[0] = o->x0;
             pos[1] = o->y0;
@@ -93,10 +94,10 @@ extern "C" void fn_8021BB04(LY* l, u8* c, int a, int k, f32 z) {
         fn_80307D98(m, 0);
         fn_803080BC(vp);
         fn_80308090(x, y, w, h, vp[4], vp[5]);
-        CHAIN(o, sx, fn_801E3300, s, s1, s2, s3)
+        CHAIN(o, sx, uiWindowChainScaleX, s, s1, s2, s3)
         xform(l, s, hh, fov);
-        fn_80021784(0);
-        fn_80021B68(0);
+        gfxSetCurrentMatrixCached(0);
+        gfxSetCullModeCached(0);
         c[0] = c[0] * k >> 7;
         c[1] = c[1] * k >> 7;
         c[2] = c[2] * k >> 7;
@@ -106,7 +107,7 @@ extern "C" void fn_8021BB04(LY* l, u8* c, int a, int k, f32 z) {
         VTX(hw, hh, z, c, back ? 0.0f : w, 0.0f)
         VTX(-hw, -hh, z, c, back ? w : 0.0f, h)
         VTX(hw, -hh, z, c, back ? 0.0f : w, h)
-        fn_80021B68(2);
+        gfxSetCullModeCached(2);
         fn_80308090(vp[0], vp[1], vp[2], vp[3], vp[4], vp[5]);
     }
 }

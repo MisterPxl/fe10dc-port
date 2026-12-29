@@ -1,4 +1,5 @@
-/* Round 20 draft, NOT at a counted level (check_regs.py: other): fn_800C358C. Self-contained, complete source. Instruction count ours 125 orig 126. What differs: one unreachable b missing (see NOTES round 18). */
+#include "game/names.h"
+/* Round 20 draft, NOT at a counted level (check_regs.py: other): scriptTableRegister. Self-contained, complete source. Instruction count ours 125 orig 126. What differs: one unreachable b missing (see NOTES round 18). */
 #include "game/rG_800A3D88/types.h"
 
 // Script bytecode (.cmb) container and script command table. A .cmb file holds a
@@ -69,27 +70,27 @@ extern CmbCmd* lbl_804CB6B0;
 extern u32 lbl_804CB6B8;
 extern char lbl_80365E0C[];
 
-void fn_80076D48(const char*, CmbCmd*);
-void fn_80077174(const char*);
-void* fn_80079940(u32, int);
-void fn_8017F44C(void*, int, u32);
-u32 fn_8023F7B8(const char*);
-CmbFile* fn_8023F1A4(const char*, int);
+void residentSymbolAdd(const char*, CmbCmd*);
+void residentSymbolRemove(const char*);
+void* heapAllocAligned(u32, int);
+void wordFill(void*, int, u32);
+u32 fileTableGetFlags(const char*);
+CmbFile* fileLoadByName(const char*, int);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-void fn_8023F1A8(void*);
+void fileTableReleaseByHandle(void*);
 #endif
-void fn_8023F7EC(const char*, u32);
+void fileTableSetFlags(const char*, u32);
 int fn_80291188(const char*, const char*);
-int fn_801D09F0();
-void fn_8023F1A0(const char*, int);
-int* fn_80075FB4(const char*, int);
-void fn_800763E0(const char*);
+int widescreenFlagGet();
+void filePreloadByName(const char*, int);
+int* residentFileLoadLinkedFlags(const char*, int);
+void fileEntryReleaseInternal(const char*);
 char* strcpy(char*, const char*);
 void fn_80291110(char*, const char*);
-void fn_8023F880(const char*);
-void* fn_80076F54(const char*);
+void fileTableIsReady(const char*);
+void* residentSymbolFind(const char*);
 #if TARGET_PC
 FE10_PROTO char * fn_80291480(const char*, const char*);
 #else
@@ -115,10 +116,10 @@ static inline void Swap16(void* v) {
     p[1] = a;
 }
 
-void fn_800C358C(CmbFile*, int);
-BOOL fn_800C3784(u32 a, int b);
+void scriptTableRegister(CmbFile*, int);
+BOOL scriptPoolsCreate(u32 a, int b);
 
-BOOL fn_800C3840(const char* name, int mode);
+BOOL scriptCmLoadScript(const char* name, int mode);
 
 
 static inline void UnregCmds(CmbFile* f) {
@@ -128,19 +129,19 @@ static inline void UnregCmds(CmbFile* f) {
             break;
         }
         if (c->name != NULL) {
-            fn_80077174(c->name);
+            residentSymbolRemove(c->name);
         }
     }
 }
-void fn_800C3B1C();
+void scriptCmWakeupScripts();
 
-BOOL fn_800C3A48(const char* name);
+BOOL scriptCmSleepScript(const char* name);
 
-CmbCmd* fn_800C3BC8(CmbCmd* c);
+CmbCmd* scriptNodeNext(CmbCmd* c);
 
 
 static inline const char* CharFile() {
-    int w = fn_801D09F0();
+    int w = widescreenFlagGet();
     const char* b = lbl_80365E0C;
     const char* s = b + 0x17;
     if (w != 0) {
@@ -148,7 +149,7 @@ static inline const char* CharFile() {
     }
     return s;
 }
-void fn_800C3CF0();
+void faceFilePreloadResident();
 
 
 #if TARGET_PC
@@ -171,9 +172,9 @@ struct CharTbl {
     int n;
     u32 base;
 };
-void fn_800C3D30(CharTbl* t);
+void faceResidentFilesLoad(CharTbl* t);
 
-void fn_800C3DF0(CharTbl* t);
+void faceResidentFilesReload(CharTbl* t);
 
 
 #if TARGET_PC
@@ -189,7 +190,7 @@ struct PidRec {
 #endif
 
 static inline const char* PathFmt() {
-    int w = fn_801D09F0();
+    int w = widescreenFlagGet();
     const char* b = lbl_80365E0C;
     const char* s = b + 0x34;
     if (w != 0) {
@@ -204,31 +205,31 @@ static inline void MakePath2(PidRec* r, char* out) {
     fn_80291110(tmp, r->pid);
     strcpy(out, tmp);
 }
-void fn_800C3E70(PidRec* r, char* out);
+void facePathForSheet(PidRec* r, char* out);
 
-void fn_800C3EE0(PidRec* r, u32 flags);
+void faceFilePreloadForKey(PidRec* r, u32 flags);
 
-void fn_800C3F64(PidRec* r);
+void faceImageNameBuild(PidRec* r);
 
 
 static inline void* FindFile(const char* name) {
-    void* r = fn_80076F54(name);
+    void* r = residentSymbolFind(name);
     if (r != NULL) {
         return r;
     }
-    return fn_80076F54(lbl_80365E0C + 0x3A);
+    return residentSymbolFind(lbl_80365E0C + 0x3A);
 }
-void* fn_800C3FD0(const char* name);
+void* faceIdDummy(const char* name);
 
 
 extern void* lbl_803E50D0[];
-void* fn_800C400C(int i);
+void* faceSlotAt(int i);
 
-BOOL fn_800C4020(const char* s);
+BOOL portraitNameIsSpecial(const char* s);
 
 
-void* fn_800D0864(void*);
-void* fn_800C4058(const char* name);
+void* messageTextResolve(void*);
+void* portraitNameForKey(const char* name);
 
 
 struct Slot {
@@ -237,23 +238,23 @@ struct Slot {
     u8 pad41[2];
     s8 m43;
 };
-void* fn_800C409C(s8 v);
+void* faceSlotFindById(s8 v);
 
-void fn_800C4210();
+void facesClearSlots();
 
 
-void fn_80081A90(void*);
-void fn_800C4240(Slot* s);
+void nodeDestroy(void*);
+void faceRelease(Slot* s);
 
-void fn_800C429C(Slot* s);
+void faceReleaseAlt(Slot* s);
 
-void fn_800C42F8(int i);
+void faceSlotRelease(int i);
 
-void fn_800C4348();
+void facesReleaseAll();
 
 
 void fn_803080DC(u32, u32, u32, u32);
-void fn_800C43B0(void* a, u32 v);
+void scissorFromPackedRange(void* a, u32 v);
 
 
 } // extern "C"
@@ -264,7 +265,7 @@ void fn_800C43B0(void* a, u32 v);
 extern "C" {
 // 1 word short: original has an unreachable `b end` after the first infinite loop. Everything else matches. Needs Swap32/Swap16 from fn_800C358C.cpp.
 #if TARGET_PC
-void fn_800C358C(CmbFile* f, int swapped) {
+void scriptTableRegister(CmbFile* f, int swapped) {
     /* Host: no byte swapping (the .cmb data is little-endian = native); offsets become 32-bit
        window addresses (fe10_c32 of the file base), the command table holds 32-bit slots */
     u32 base = fe10_c32(f);
@@ -275,7 +276,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
                 return;
             }
             if (c->name != NULL) {
-                fn_80076D48(c->name, c);
+                residentSymbolAdd(c->name, c);
             }
         }
     }
@@ -300,7 +301,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
         c->file = f;
         if (c->name.v != 0) {
             c->name.v += base;
-            fn_80076D48(c->name, c);
+            residentSymbolAdd(c->name, c);
         }
         if (c->name2.v != 0) {
             c->name2.v += base;
@@ -308,7 +309,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
     }
 }
 #else
-void fn_800C358C(CmbFile* f, int swapped) {
+void scriptTableRegister(CmbFile* f, int swapped) {
     if (swapped) {
         for (int i = 0;; i++) {
             CmbCmd* c = f->cmds[i];
@@ -316,7 +317,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
                 return;
             }
             if (c->name != NULL) {
-                fn_80076D48(c->name, c);
+                residentSymbolAdd(c->name, c);
             }
             continue;
             return;
@@ -354,7 +355,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
             c->file = f;
             if (c->name != NULL) {
                 c->name += (u32)f;
-                fn_80076D48(c->name, c);
+                residentSymbolAdd(c->name, c);
             }
             if (c->name2 != NULL) {
                 c->name2 += (u32)f;

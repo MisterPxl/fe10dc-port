@@ -119,8 +119,8 @@ int fe10_fe_event_mandatory(const void* header) {
 }
 
 int fe10_fe_event_suspended(const void* header) {
-    // fn_8009E900 does not run an event of a script whose magic ends in 'S' (cmbS: suspended by
-    // fn_800C3A48 while a tutorial map's script runs on top of the chapter's).
+    // eventCallerStep does not run an event of a script whose magic ends in 'S' (cmbS: suspended by
+    // scriptCmSleepScript while a tutorial map's script runs on top of the chapter's).
     if (!wii_of(header, headerSize)) return 1;
     const uint8_t* script = script_of(static_cast<const uint8_t*>(header));
     return !script || script[3] == 'S';

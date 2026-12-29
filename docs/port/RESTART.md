@@ -12,25 +12,25 @@ Rewind page). The window offers the places this chapter had:
 Then No / Yes (starts on No). The battle's progress is lost, the save files stay as they are.
 
 Code: `port/rvl-extra/restart.cpp` (core), `restart_ui.cpp` (window), `rewind_ui.cpp` (map menu entry),
-header `port/include/fe10/restart.h`, hooks under `#if TARGET_PC` in `fn_800CD878` (chapter start),
-`fn_800CD5F4` (dispatch after a load), `fn_80248CCC` (save written) and `fn_8024953C` (slot copied).
+header `port/include/fe10/restart.h`, hooks under `#if TARGET_PC` in `gameDataChapterHasBonusFlag` (chapter start),
+`gameControllerModeSwitch` (dispatch after a load), `saveJobWriteSlotA` (save written) and `saveJobCopySlotA` (slot copied).
 
 ## How it works
 
 A restart is the load of a save that was made at that place.
 
-- **Checkpoints.** While a chapter runs, the game's own serializer `fn_8024BD18` writes a slot image into
+- **Checkpoints.** While a chapter runs, the game's own serializer `saveGameStateToStream` writes a slot image into
   memory: at the chapter start, whenever the base menu or the preparations menu waits (base script
   `0x8038B160` at +0x94, preparations script `0x8037E248` at +0x8C, and +0x150 for the free cursor on the
   map, where the fight can be started too) and again after a change there. The save header's stage byte
   (+0x37) says where the image goes back to: 1 base, 2 preparations, 3 / 4 / 9 chapter start.
-- **Restart.** The map is left like the game's way to the title (`fn_80025B0C`), with main script label
-  0x1F (dispatch after a load) as target. The hook in `fn_800CD5F4` puts the image into the load buffer
-  `lbl_804CBFD0`, reads it with `fn_8024BCAC`, and the game enters the chapter as after a load. Options,
+- **Restart.** The map is left like the game's way to the title (`menuSelectMapReset`), with main script label
+  0x1F (dispatch after a load) as target. The hook in `gameControllerModeSwitch` puts the image into the load buffer
+  `lbl_804CBFD0`, reads it with `saveLoadGameStateFromGlobalStream`, and the game enters the chapter as after a load. Options,
   slot number and save counter are kept from the running game.
 - **Picture.** From the restart to the dispatch the last map picture stays (`fe10_restart_leaving`,
   `gx_aurora.cpp`). The map's processes are gone by then, but the pass of the water height map
-  (`fn_80140E68`) still runs and cleared half the picture to the map's background colour: an orange block
+  (`mapWaterReflectionRender`) still runs and cleared half the picture to the map's background colour: an orange block
   for two frames in 1-9 (2026-12-22).
   The frame that stays open meanwhile starts black: it began with the map's background colour and showed it
   for one frame (1-3 grey, 1-6 blue).

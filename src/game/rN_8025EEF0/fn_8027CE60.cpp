@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Conversation room setup (normal and FE8 data) */
 #include "game/rN_8025EEF0/prim2d.h"
 #if TARGET_PC
@@ -24,30 +25,30 @@ extern u8* lbl_804CC06C;
 extern u8* lbl_804CC074;
 extern char lbl_8037359C[];
 void* memset(void* p, int v, u32 n);
-RoomA* fn_80272A14(void);
-u8* fn_80272A8C(void);
-f32* fn_80272B08(void);
-void fn_80272FAC(int a, int b, int c);
-void* fn_8027D784(int n);
-void* fn_8027D790(void* p);
-void fn_801798A8(void* p, int a);
-C4* fn_800CD204(int i);
-void fn_80179A58(void* p, C4* c);
-void fn_801C6EAC(const char* a, const char* b, char* c);
-void fn_800068A0(void* a, char* b);
-void* fn_80076F54(const char* s);
-void fn_80274A14(void);
-void fn_802732FC(int a, int b, int c);
-int fn_8027D6F8(void* p);
-void fn_8027D700(void* p);
-void fn_8027D728(void* p);
-void fn_8027D708(void* p);
-int fn_80272E3C(int id);
-int fn_802401F4(void* p);
-f32 fn_80272D58(void);
-int fn_80272B84(void);
+RoomA* conversationRoomDataGet(void);
+u8* conversationRoomCursorRecord(void);
+f32* conversationRoomScrollRecord(void);
+void conversationRoomCursorSlideStart(int a, int b, int c);
+void* conversationRoomAlloc(int n);
+void* conversationRoomScrollbarCtor(void* p);
+void scrollbarArrowsReplace(void* p, int a);
+C4* textColourGet(int i);
+void scrollbarSetColour(void* p, C4* c);
+void pathBuildLanguage(const char* a, const char* b, char* c);
+void tplLoadAndBind(void* a, char* b);
+void* residentSymbolFind(const char* s);
+void conversationRoomWindowSetup(void);
+void conversationRoomCursorSet(int a, int b, int c);
+int entryPickerGetWord0C(void* p);
+void entryPickerGetWord20(void* p);
+void entryPickerGetWord24(void* p);
+void entryPickerGetWord28(void* p);
+int conversationRoomFlagTest(int id);
+int conversationSpeakerCount(void* p);
+f32 conversationRoomScrollGet(void);
+int conversationRoomCursorGet(void);
 
-void fn_8027CE60(void) {
+void conversationRoomLoadData(void) {
     char buf[0x60];
 /*P*/
     int off;
@@ -59,20 +60,20 @@ void fn_8027CE60(void) {
 /*E*/
     memset(lbl_804CC06C, 0, 0x1F0);
     *(s16*)(lbl_804CC06C + 0x1E8) = 0xFF;
-    fn_80272A14()->m48 = 304.0f;
-    fn_80272A14()->m4C = 244.0f;
-    fn_80272A14()->m50 = 1.0f;
-    fn_80272A14()->m54 = 5;
-    fn_80272FAC(-100, -100, 0);
+    conversationRoomDataGet()->m48 = 304.0f;
+    conversationRoomDataGet()->m4C = 244.0f;
+    conversationRoomDataGet()->m50 = 1.0f;
+    conversationRoomDataGet()->m54 = 5;
+    conversationRoomCursorSlideStart(-100, -100, 0);
 #if TARGET_PC
-    *(u32*)(lbl_804CC06C + 8) = fe10_c32((const void*)(fn_8024BC94()));
+    *(u32*)(lbl_804CC06C + 8) = fe10_c32((const void*)(saveSystemBlockAddress()));
 #else
-    *(u8**)(lbl_804CC06C + 8) = fn_8024BC94();
+    *(u8**)(lbl_804CC06C + 8) = saveSystemBlockAddress();
 #endif
 #if TARGET_PC
-    *(u32*)(lbl_804CC06C + 4) = fe10_c32((const void*)(fn_80075D78(lbl_8037359C + 0xEC)));
+    *(u32*)(lbl_804CC06C + 4) = fe10_c32((const void*)(residentFileLoadLinked(lbl_8037359C + 0xEC)));
 #else
-    *(void**)(lbl_804CC06C + 4) = fn_80075D78(lbl_8037359C + 0xEC);
+    *(void**)(lbl_804CC06C + 4) = residentFileLoadLinked(lbl_8037359C + 0xEC);
 #endif
     {
 #if TARGET_PC
@@ -105,18 +106,18 @@ void fn_8027CE60(void) {
 #endif
     }
     {
-        rr = fn_8027D784(0x2C);
-        if (rr != 0) rr = fn_8027D790(rr);
-        fn_80272A14()->m58 = rr;
+        rr = conversationRoomAlloc(0x2C);
+        if (rr != 0) rr = conversationRoomScrollbarCtor(rr);
+        conversationRoomDataGet()->m58 = rr;
     }
-    fn_801798A8(fn_80272A14()->m58, 1);
+    scrollbarArrowsReplace(conversationRoomDataGet()->m58, 1);
     {
-        C4 cc = *fn_800CD204(4);
-        fn_80179A58(fn_80272A14()->m58, &cc);
+        C4 cc = *textColourGet(4);
+        scrollbarSetColour(conversationRoomDataGet()->m58, &cc);
     }
-    fn_801C6EAC(lbl_8037359C + 0x101, lbl_8037359C + 0x12A, buf);
-    fn_800068A0(lbl_804CC06C + 0x164, buf);
-    f = (int*)fn_80076F54(lbl_8037359C + 0x12F);
+    pathBuildLanguage(lbl_8037359C + 0x101, lbl_8037359C + 0x12A, buf);
+    tplLoadAndBind(lbl_804CC06C + 0x164, buf);
+    f = (int*)residentSymbolFind(lbl_8037359C + 0x12F);
 #if TARGET_PC
     /* the base conversations read the same table big-endian: the room gets a copy */
     static Fe10TableCopy conv;
@@ -126,18 +127,18 @@ void fn_8027CE60(void) {
     *(int*)(lbl_804CC06C + 0xC) = *f;
     *(int**)(lbl_804CC06C + 0x10) = f + 1;
 #endif
-    fn_80274A14();
-    *(s16*)(fn_80272A8C() + 0xC) = 1;
-    fn_802732FC(0, 0, 0);
+    conversationRoomWindowSetup();
+    *(s16*)(conversationRoomCursorRecord() + 0xC) = 1;
+    conversationRoomCursorSet(0, 0, 0);
     i = 0;
     off = 0;
     c = 0.0f;
     n = *(int*)(lbl_804CC06C + 0xC);
     for (; i < *(int*)(lbl_804CC06C + 0xC); off += 0x30, i++) {
 #if TARGET_PC
-        if (fn_80272E3C(fn_8027D6F8(((u8*)fe10_p32(*(u32*)(lbl_804CC06C + 0x10))) + off)) != 0) c += 1.0f;
+        if (conversationRoomFlagTest(entryPickerGetWord0C(((u8*)fe10_p32(*(u32*)(lbl_804CC06C + 0x10))) + off)) != 0) c += 1.0f;
 #else
-        if (fn_80272E3C(fn_8027D6F8(*(u8**)(lbl_804CC06C + 0x10) + off)) != 0) c += 1.0f;
+        if (conversationRoomFlagTest(entryPickerGetWord0C(*(u8**)(lbl_804CC06C + 0x10) + off)) != 0) c += 1.0f;
 #endif
     }
     *(int*)(lbl_804CC06C + 0x1EC) = (int)(100.0f * (c / n));

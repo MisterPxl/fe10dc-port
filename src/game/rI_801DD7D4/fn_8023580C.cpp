@@ -1,4 +1,5 @@
-/* fn_8023580C (0xAC): THPPlayer's VideoDecoderForOnMemory thread (DolphinSDK THPVideoDecode.c).
+#include "game/names.h"
+/* movieDispatchLoop (0xAC): THPPlayer's VideoDecoderForOnMemory thread (DolphinSDK THPVideoDecode.c).
  * Decodes frame after frame straight from the in-memory movie; at the last frame it either wraps to the
  * start (loop flag) or suspends itself. Never returns. */
 #include "game/rI_801DD7D4/fn_thp.h"
@@ -9,8 +10,8 @@ struct THPReadBuffer { FE10_P32(u8) ptr; s32 frameNumber; int isValid; };
 struct THPReadBuffer { u8* ptr; s32 frameNumber; int isValid; };
 #endif
 extern u8 lbl_8041F090[];            /* VideoDecodeThread */
-void fn_802358B8(THPReadBuffer*);    /* VideoDecode */
-void fn_8023580C(void* ptr) {
+void movieDecodeFrameAudio(THPReadBuffer*);    /* VideoDecode */
+void movieDispatchLoop(void* ptr) {
     THPReadBuffer readBuffer;
     s32 tmp;
     s32 size;
@@ -21,7 +22,7 @@ void fn_8023580C(void* ptr) {
     readFrame = 0;
     while (1) {
         readBuffer.frameNumber = readFrame;
-        fn_802358B8(&readBuffer);
+        movieDecodeFrameAudio(&readBuffer);
         frame = (readFrame + lbl_80420420.c0) % lbl_80420420.a50;
         if (frame == lbl_80420420.a50 - 1) {
             if (lbl_80420420.a6 & 1) {

@@ -1,12 +1,13 @@
-/* fn_80069220 (0x208): exact (round m8). Lays the menu items out in one row or two.
+#include "game/names.h"
+/* actionMenuSlot1CLayout (0x208): exact (round m8). Lays the menu items out in one row or two.
  * The item position is written as `x0 + r * dx` / `y0 + c * dy` with the (s16) casts inside the loops: the compiler
  * strength-reduces both products and hoists the three sign extensions in the original's order (dy, x0, dx). */
 #include "game/rO_80065D64/menu.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 extern "C" {
-extern u8* fn_80085EF8(int);
-void fn_80069220(MenuBase* m, Widget* w);
+extern u8* nodeTableAt(int);
+void actionMenuSlot1CLayout(MenuBase* m, Widget* w);
 
 static inline void ClampY(Widget* w) {
     s16 h = w->h;
@@ -15,7 +16,7 @@ static inline void ClampY(Widget* w) {
     }
 }
 
-void fn_80069220(MenuBase* m, Widget* w) {
+void actionMenuSlot1CLayout(MenuBase* m, Widget* w) {
     int n = w->n;
     if (n <= 10) {
         w->x = 400;
@@ -42,7 +43,7 @@ void fn_80069220(MenuBase* m, Widget* w) {
         for (; r < m->rows && k < n; r++) {
             c = 0;
             for (; c < m->cols && k < n; c++) {
-                Widget* it = (Widget*)fn_80085EF8(w->ids[k]);
+                Widget* it = (Widget*)nodeTableAt(w->ids[k]);
                 it->x = (s16)x0 + r * (s16)dx;
                 it->y = y0 + c * (s16)dy;
                 k++;

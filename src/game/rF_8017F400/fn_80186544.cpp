@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -114,54 +115,54 @@ extern Pad* lbl_804CB5B8;
 extern void* lbl_804CA4E4;
 extern u8 lbl_803C8E80[];
 extern u8 lbl_80388140[];
-extern Model* fn_800E45B0(int id);
-extern void fn_80083DC4(void* proc, int result); /* script proc: finish with result */
-extern void fn_80083B78(void* proc);
-extern BOOL fn_80008C98(Anim* a, int ev);
-extern AnimRes* fn_80007F10(Anim* a);
-extern void fn_800A4B00(void* a, void* b);
-extern void fn_800A4A98(void* a);
-extern void fn_800E4B20(Model* m, int frame);
-extern void fn_800C835C(int a, int b);
-extern void fn_800E4548(void);
-extern void fn_802551E8(f32 v);
-extern void fn_800A9E64(void* p, int a, int b);
-extern BOOL fn_8011B77C(void* name, void* key);
-extern void fn_801AA148(void* sys, void* p);
-extern void fn_801AA0DC(void* sys, void* p);
-extern void* fn_80083B84(void* cls);
-extern void fn_801D5EC8(void);
+extern Model* effectTaskFindById(int id);
+extern void procScriptGotoState(void* proc, int result); /* script proc: finish with result */
+extern void nodeUnblock(void* proc);
+extern BOOL gActorHasEventId(Anim* a, int ev);
+extern AnimRes* gActorOwnerClip(Anim* a);
+extern void fxSeqSetOwner(void* a, void* b);
+extern void fxSeqSeekToClipEnd(void* a);
+extern void effectFadeOutStart(Model* m, int frame);
+extern void fadeOverlayStartMapped(int a, int b);
+extern void effectsClearUnkept(void);
+extern void soundSfxStopAll(f32 v);
+extern void battleSceneLightFogChange(void* p, int a, int b);
+extern BOOL skillTableHasName(void* name, void* key);
+extern void classChangeNodeCreateKind2(void* sys, void* p);
+extern void classChangeNodeCreateKind1(void* sys, void* p);
+extern void* procFindByScript(void* cls);
+extern void baseCardSheetsPreload(void);
 
-void fn_80186544(EvProc* p)
+void procCcActorUpdate(EvProc* p)
 {
-    Model* m = fn_800E45B0(6);
+    Model* m = effectTaskFindById(6);
     if (m == NULL) {
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
         return;
     }
     Anim* a = m->node->anim;
     if (a != NULL) {
-        if (fn_80008C98(a, 0)) {
-            fn_800A4B00(p->unk44, p->unk40);
+        if (gActorHasEventId(a, 0)) {
+            fxSeqSetOwner(p->unk44, p->unk40);
         }
-        if (fn_80008C98(a, 5)) {
-            fn_800E4B20(m, (f32)fn_80007F10(a)->frames - a->frame);
-            fn_80083B78(p);
+        if (gActorHasEventId(a, 5)) {
+            effectFadeOutStart(m, (f32)gActorOwnerClip(a)->frames - a->frame);
+            nodeUnblock(p);
             return;
         }
     }
     if (lbl_804CB5B8->getTrigger() & 0xFFF0) {
-        fn_800C835C(3, 0x10A);
-        fn_80083DC4(p, 1);
+        fadeOverlayStartMapped(3, 0x10A);
+        procScriptGotoState(p, 1);
     }
 }
 
-void fn_80186668(EvProc* p)
+void classChangeSkipToEnd(EvProc* p)
 {
-    fn_800E4548();
-    fn_802551E8(133.0f);
-    fn_800A4B00(p->unk44, p->unk40);
-    fn_800A4A98(p->unk44);
+    effectsClearUnkept();
+    soundSfxStopAll(133.0f);
+    fxSeqSetOwner(p->unk44, p->unk40);
+    fxSeqSeekToClipEnd(p->unk44);
 }
 
 static inline BOOL StateProc_IsActive(StateProc* s)
@@ -178,16 +179,16 @@ static inline BOOL StateProc_IsActive(StateProc* s)
     return FALSE;
 }
 
-void fn_801866B0(EvProc* p)
+void classChangeLevelUpPanelStart(EvProc* p)
 {
-    fn_800A9E64(p, 100, 0xB4);
-    if (fn_8011B77C(p->unit->data->name, lbl_804CA4E4)) {
-        fn_801AA148(lbl_803C8E80, p);
+    battleSceneLightFogChange(p, 100, 0xB4);
+    if (skillTableHasName(p->unit->data->name, lbl_804CA4E4)) {
+        classChangeNodeCreateKind2(lbl_803C8E80, p);
     } else {
-        fn_801AA0DC(lbl_803C8E80, p);
+        classChangeNodeCreateKind1(lbl_803C8E80, p);
     }
-    if (StateProc_IsActive((StateProc*)fn_80083B84(lbl_80388140))) {
-        fn_801D5EC8();
+    if (StateProc_IsActive((StateProc*)procFindByScript(lbl_80388140))) {
+        baseCardSheetsPreload();
     }
 }
 

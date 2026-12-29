@@ -103,7 +103,7 @@ typedef struct Fe10UnitSkill {
 typedef struct Fe10UnitSupport {
     const char* pid; /* the partner's person ID */
     int points;      /* Unit +0x300 + index - 1 */
-    int level;       /* fn_8012E8BC: 0 none, 1 C, 2 B, 3 A */
+    int level;       /* unitSupportRankAt: 0 none, 1 C, 2 B, 3 A */
 } Fe10UnitSupport;
 typedef struct Fe10UnitItem {
     const char* iid; /* valid while the tables are loaded */
@@ -127,7 +127,7 @@ typedef struct Fe10UnitsService {
        set_item_uses: inventory slot 1..7 as stored (not compacted) that holds an item, uses 0..255 */
     Fe10Result (*set_item_uses)(int unit, int slot, double uses);
     /* since 1.3: the unit's current stats as the game computes them for its status screen and
-       battles (rH fn_801237EC .. fn_8012408C: person and job bases, gains, job caps, the
+       battles (rH unitEffectiveMaxHp .. unitEffectiveMovement: person and job bases, gains, job caps, the
        laguz doubling, equipped and carried item bonuses, auras, biorhythm, difficulty bonus).
        Pure reads, game thread only. Order: FE10_UNIT_STAT_* below. FE10_NOT_FOUND for an empty
        slot or a unit whose person or job is not a record of the tables. */
@@ -135,24 +135,24 @@ typedef struct Fe10UnitsService {
     /* since 1.4 (items, skills, supports; docs/port/SCRIPTING.md "fe10.units"). The writes that
        call game code need the free player-phase map cursor (no battle, menu, move range or
        conversation): FE10_UNAVAILABLE otherwise. Game thread only.
-       give_item: the game's add path (fn_80110BFC + fn_8012A0F4, auto-equip when nothing is
+       give_item: the game's add path (itemSlotInitByName + unitAddItemAndEquip, auto-equip when nothing is
        equipped); uses -1 = the item's maximum, else 0..255. *slot = the stored slot 1..7.
        FE10_ERROR when the inventory is full, FE10_INVALID_ARGUMENT for an unknown IID. */
     Fe10Result (*give_item)(int unit, const char* iid, int uses, int* slot);
-    /* take_item: fn_8012A80C (clears the slot, compacts the inventory). */
+    /* take_item: unitRemoveItemSlot (clears the slot, compacts the inventory). */
     Fe10Result (*take_item)(int unit, int slot);
-    /* equip: fn_8012A088 (weapon or staff: fn_80129CB8, accessory: fn_80129F40) after the game's
-       own usability check fn_8012ADC8. FE10_ERROR when the unit cannot equip it (nothing changed).
-       *now = the item's slot afterwards: the game moves an equipped weapon to slot 1 (fn_80129B20). */
+    /* equip: unitEquipItem (weapon or staff: unitEquipWeapon, accessory: unitEquipStaff) after the game's
+       own usability check unitCanUseItem. FE10_ERROR when the unit cannot equip it (nothing changed).
+       *now = the item's slot afterwards: the game moves an equipped weapon to slot 1 (unitMoveItemToFront). */
     Fe10Result (*equip)(int unit, int slot, int* now);
     /* skill: list slot 1..18 as stored (Unit +0x12C). FE10_NOT_FOUND: empty slot. */
     Fe10Result (*skill)(int unit, int slot, Fe10UnitSkill* out);
-    /* capacity fn_80127A90 (job +0xF7, laguz gauge bonus), used fn_8011B8A4 */
+    /* capacity unitSkillCapacityMax (job +0xF7, laguz gauge bonus), used skillTableCapacityUsed */
     Fe10Result (*skill_capacity)(int unit, int* capacity, int* used);
-    /* add_skill: fn_8011AD1C(list, skill, 2, 0) then fn_8011A36C, as the skill scroll does, after
+    /* add_skill: skillTableAddRecord(list, skill, 2, 0) then skillTableCompact, as the skill scroll does, after
        the checks of FE10_ADD_SKILL_*; FE10_ERROR with *reason set when one refuses. */
     Fe10Result (*add_skill)(int unit, const char* sid, int* reason);
-    /* remove_skill: fn_8011B32C then fn_8011A36C, as the base skill menu does. FE10_NOT_FOUND
+    /* remove_skill: skillTableRemoveKey then skillTableCompact, as the base skill menu does. FE10_NOT_FOUND
        when the unit does not have it. */
     Fe10Result (*remove_skill)(int unit, const char* sid);
     /* support partners of the unit's person (RelianceData), -1 for an empty unit slot */
@@ -164,25 +164,25 @@ typedef struct Fe10UnitsService {
     /* since 1.5 (move, spawn, remove; docs/port/SCRIPTING.md "fe10.units", evidence in
        docs/port/SERVICES.md). Same state rule as 1.4: the free player-phase map cursor, else
        FE10_UNAVAILABLE; a battle map must be loaded. Game thread only. Each call ends with the
-       game's own refresh: fn_80114D00 (unit, fog and danger layers), fn_8012D908 (map objects
-       placed), fn_801476E8 (fog texture).
+       game's own refresh: mapUnitsAndFogRefresh (unit, fog and danger layers), unitsRefreshMapPositionsActiveArmies (map objects
+       placed), fogBufferRebuild (fog texture).
        move: a unit of sides 0..3 to a tile of the map, as the event builtin UnitSetPos
-       (fn_800D9EB8: fn_80126EB0 + the refresh). FE10_ERROR with *reason (FE10_MOVE_*) for a tile
-       outside the playable rectangle (Map +8..+0xB, fn_80113428), the unit's own tile, a tile another unit stands on (fn_8012CF28, hidden units included) or a
-       tile the unit's job cannot enter (fn_801151BC cost table). */
+       (scriptUnitSetPos: unitSetTilePosition + the refresh). FE10_ERROR with *reason (FE10_MOVE_*) for a tile
+       outside the playable rectangle (Map +8..+0xB, mapGridBuildFromScenery), the unit's own tile, a tile another unit stands on (unitFindAtTile, hidden units included) or a
+       tile the unit's job cannot enter (mapMoveCostGridBuildForUnit cost table). */
     Fe10Result (*move)(int unit, int x, int y, int* reason);
     /* spawn: a new unit of person PID (job JID, NULL or "" = the person's own) on side 0..3 at a
-       free tile, through the reinforcement path of the dispos loader (fn_8010C408 / Spawn:
-       free-pool unit lbl_804CB814[4], fn_8011FE74, fn_8011D580 from a dispos record built in
-       host memory, fn_80129214, the model fn_800F6AEC). level 0 = the person's own. No items;
+       free tile, through the reinforcement path of the dispos loader (disposSpawnFromObject / Spawn:
+       free-pool unit lbl_804CB814[4], unitMoveToStateList, unitInitFromSpawnRecord from a dispos record built in
+       host memory, unitSetAiFromSpawnRecord, the model unitModelStart). level 0 = the person's own. No items;
        default AI per side (SCRIPTING.md). Side 0: FE10_ERROR when the person already has a unit
        (the loader moves it instead). *unit = the new unit number. FE10_ERROR with *reason as
        move for the tile, reason 0 when no free unit is left. */
     Fe10Result (*spawn)(const char* pid, const char* jid, int side, int x, int y, int level, int* unit,
                         int* reason);
-    /* remove: the event builtin UnitEscape (fn_80093AB0: fn_8011E864 + refresh). A player unit
+    /* remove: the event builtin UnitEscape (scriptUnitEscape: unitLeaveField + refresh). A player unit
        leaves the map for side 5 (escaped, still in the army); any other unit goes back to the free
-       pool. A rescued partner is dropped on the tile first (fn_8011E864). */
+       pool. A rescued partner is dropped on the tile first (unitLeaveField). */
     Fe10Result (*remove)(int unit);
 } Fe10UnitsService;
 enum { /* move / spawn reasons */
@@ -219,17 +219,17 @@ typedef struct Fe10MapService {
        Game thread only, on a loaded battle map; FE10_UNAVAILABLE without one. Grids are 64 x 64
        bytes, x + y * 64, as the game's own layers. */
     /* Terrain override of a tile through the game's own list (SetTerrData, trap type 0x11), then
-       the game rebuilds the tactical grid (fn_801379F8). id 0..198, or -1 to remove the override.
+       the game rebuilds the tactical grid (sceneryRefreshTerrainAfterChange). id 0..198, or -1 to remove the override.
        No visual change. */
     Fe10Result (*set_terrain)(int x, int y, int id);
-    /* The game's move and attack range of a unit (fn_80067168, the range display), the map's
+    /* The game's move and attack range of a unit (unitMoveRangeComputeWithExtras, the range display), the map's
        state restored after: bit 0 = the unit can move there, bit 1 = it can attack there. */
     Fe10Result (*range)(int unit, uint8_t out[4096]);
     /* range of every unit of army `side` (0..3) that stands on the map, ORed. */
     Fe10Result (*danger)(int side, uint8_t out[4096]);
     int (*fog)(void);             /* fog-of-war mode 0..3 (lbl_804CB830), -1 without a map */
     int (*visible)(int x, int y); /* 1 visible, 0 hidden by fog, -1 outside the map */
-    Fe10Result (*set_fog)(int mode); /* the game's SetSight (fn_800DC0A8), mode 0..3 */
+    Fe10Result (*set_fog)(int mode); /* the game's SetSight (scriptSetSight), mode 0..3 */
     int (*object_count)(void);    /* entries of the map object list (lbl_803CB770) */
     Fe10Result (*object)(int index, Fe10MapObject* out); /* entry 0..count-1 */
     int (*door)(int x, int y);    /* -1 no door object on the tile, 0 closed, 1 open (type 0x21) */
@@ -245,7 +245,7 @@ typedef struct Fe10MapService {
 
 /* ---- fe10.map on_deploy (port/mods/fe_deploy.cpp) ----
    A unit's deployment record in memory form, as the game reads it from a dispos group (end of
-   rP fn_8010BCBC). Items and skills are ID strings, with the disc's options ("IID_HERB/D": the
+   rP spawnRecordRead). Items and skills are ID strings, with the disc's options ("IID_HERB/D": the
    unit drops it). */
 typedef struct Fe10DeployUnit {
     int serial, flags;               /* read only */
@@ -282,7 +282,7 @@ typedef struct Fe10RngService {
        seed: sets the stream. next: its next 64-bit output (seeds from host entropy first when
        the mod has no stream). FE10_UNAVAILABLE for a stopped mod or one without save data,
        FE10_ERROR when the save data is full.
-       advance: one draw on the game's own stream, the game's fn_80089C88(n) (n 1..32767),
+       advance: one draw on the game's own stream, the game's scriptGetRnd(n) (n 1..32767),
        result 0..n-1 in *out. Changes what the game draws next: a session that calls it no
        longer matches Dolphin (oracle.py). The first call of each mod logs that warning. */
     void (*attach)(Fe10Mod* mod);
@@ -292,7 +292,7 @@ typedef struct Fe10RngService {
 } Fe10RngService;
 #define FE10_RNG_SERVICE "fe10.rng"
 
-/* ---- battle stats of a combatant (fn_800282A0's BU), for the fe10.battle forecast hook ----
+/* ---- battle stats of a combatant (battleStatsPrepare's BU), for the fe10.battle forecast hook ----
    Not a service: accessors the script runtime calls with the BU pointers the game hands to
    fe10_scripts_forecast. Nine s16 fields of the BU at +0x448..+0x458, named as the game's code
    uses them (see docs/port/SCRIPTING.md): attack, defense, speed, hit, avoid, hit_rate,
@@ -325,19 +325,19 @@ enum { FE10_STRIKE_LOG_MAX = 32 };
    its count), at most `max`; returns how many, -1 when `battle` is not the game's Battle or the
    counts are not those of an open group. */
 int fe10_fe_battle_log_group(const void* battle, int* codes, int max);
-/* The skill ID ("SID_...") that a battle log code stands for (rF fn_801CFF0C), or NULL. */
+/* The skill ID ("SID_...") that a battle log code stands for (rF battleEventSkillRecordForCode), or NULL. */
 const char* fe10_fe_battle_skill(int code);
 /* The other side of a two-sided Battle (BU a or b), or NULL. */
 const void* fe10_fe_battle_other(const void* battle, const void* bu);
-/* The item ID of a Battle BU's second item slot (+0x41C, the staff fn_8006C794 reads), or NULL. */
+/* The item ID of a Battle BU's second item slot (+0x41C, the staff battleStaffExpAward reads), or NULL. */
 const char* fe10_fe_bu_item2(const void* bu);
-/* The item ID of what a Battle BU strikes with (fn_80030CBC: a ballista, not the bow of its archer), or NULL. */
+/* The item ID of what a Battle BU strikes with (battleUnitUsableWeaponSlotOrDefault: a ballista, not the bow of its archer), or NULL. */
 const char* fe10_fe_bu_weapon(const void* bu);
 /* ---- lot E1: fe10.events skip, trigger parameters, chapter transitions (docs/port/SERVICES.md) ---- */
 /* 1 when a script mod may not skip the event: its kind is not skippable (fe_events_logic.hpp) or
    its code, local calls included, pushes a "gf_" flag name; also 1 for an unreadable header. */
 int fe10_fe_event_mandatory(const void* header);
-/* 1 when the event's script is suspended (magic "cmbS", fn_800C3A48): fn_8009E900 does not run
+/* 1 when the event's script is suspended (magic "cmbS", scriptCmSleepScript): eventCallerStep does not run
    its events, so the skip hook ignores them. Also 1 for an unreadable header. */
 int fe10_fe_event_suspended(const void* header);
 /* The header of function `index` of the loaded script whose file name is `script` ("C0101.cmb"
@@ -354,9 +354,9 @@ Fe10Result fe10_fe_event_set_param(const void* header, const char* name, double 
 int fe10_fe_flag(const char* name);
 /* ---- lot E2: .cmb host builtins (port/mods/fe_events_cmb.cpp, docs/port/SERVICES.md) ----
    Game thread only. The pure rules (names, signatures, handles) are in fe_events_cmb_logic.hpp. */
-/* 1 when the game's builtin table exists (fn_800C3784 ran, in fn_8009CF6C at boot). */
+/* 1 when the game's builtin table exists (scriptPoolsCreate ran, in scriptSystemInit at boot). */
 int fe10_fe_cmb_table_ready(void);
-/* Registers a mod builtin in the game's table with the game's registrar (fn_800C3C3C): `name` (a
+/* Registers a mod builtin in the game's table with the game's registrar (scriptRegisterCommand): `name` (a
    valid "Mod_" name, copied into window memory), `argc` (0..8) and the sentinel `handle` as its
    function word. FE10_UNAVAILABLE before the table exists, FE10_INVALID_ARGUMENT for a bad name,
    count or handle, FE10_ERROR for a full table or a name the game's name hash already resolves. */
@@ -367,9 +367,9 @@ int fe10_fe_cmb_args(const void* vm, const int* args, int argc);
 const char* fe10_fe_cmb_string(int32_t address);
 
 /* ---- lot E3: messages and base shop stock (port/mods/fe_events_base.cpp, docs/port/SERVICES.md) ----
-   Game thread only. The game finds both by name in its registry (rO fn_80076F54): the last node of
+   Game thread only. The game finds both by name in its registry (rO residentSymbolFind): the last node of
    the name's bucket whose hash matches; these helpers use that node and nothing else. */
-/* The current text of message `id` (as fn_800D0864 looks it up, without following a leading '@'):
+/* The current text of message `id` (as messageTextResolve looks it up, without following a leading '@'):
    only for a label of a loaded message file (a Mess/<name>.m file) or a text set by fe10_fe_set_message; NULL
    otherwise. Valid until the next change of that message or file. */
 const char* fe10_fe_message(const char* id);

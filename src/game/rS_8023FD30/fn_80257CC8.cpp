@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/sndmgr.h"
 /* The sound manager's per-frame update: advances every volume fader, pushes the products
    to the effect channels, ticks the players of all four pools and the effect mix faders. */
@@ -111,7 +112,7 @@ static inline f32 upd(SndFader& f) {
         } \
     }
 
-void fn_80257CC8(void) {
+void soundParamsRampUpdate(void) {
     SndGuard g(sMutex);
     if (flagGet(2)) {
         return;

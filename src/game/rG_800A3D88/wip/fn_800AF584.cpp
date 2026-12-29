@@ -1,16 +1,17 @@
+#include "game/names.h"
 // WIP, does not match: 36 lines in the first attempt with the F584 layout; i/j3 ranks swapped and one cmpwi scheduled early. Uses efflookup.h.
 #include "game/rG_800A3D88/efflookup.h"
 
 // Fade process on a battle character's tint.
 extern "C" {
-void fn_80008F10(Mdl*, u8, u8, u8);
-void fn_80008F20(Mdl*, u8);
+void gActorSetRgb(Mdl*, u8, u8, u8);
+void gActorSetAlpha(Mdl*, u8);
 #if TARGET_PC   /* Col has a constructor: the union needs its own */
 union ColW { Col c; u32 w; ColW() : w(0) {} };
 #else
 union ColW { Col c; u32 w; };
 #endif
-void fn_800C11B8(Eff*, ColW*);
+void fxWeaponSetRgb(Eff*, ColW*);
 struct TintP {
     u8 pad[0x30];
 #if TARGET_PC
@@ -26,20 +27,20 @@ struct TintP {
 };
 #define SET_TINT(c, v, t, q, i, x, y, j3, q3, j2, q2, j1, q1, j0, k3, r3, k2, r2, k1, r1, k0) \
     if (m != NULL) { \
-        fn_80008F10(m, v.c.r, v.c.g, v.c.b); \
-        fn_80008F20(c->mdl, v.c.a); \
+        gActorSetRgb(m, v.c.r, v.c.g, v.c.b); \
+        gActorSetAlpha(c->mdl, v.c.a); \
         for (q = c, i = 0; i < 2; i++, ADV(q)) { \
             x = E4(c, i, q, j3, q3, j2, q2, j1, q1, j0, x); \
             if (x != NULL) { \
                 y = E4(c, i, q, k3, r3, k2, r2, k1, r1, k0, y); \
                 t.w = v.w; \
-                fn_800C11B8(y, &t); \
+                fxWeaponSetRgb(y, &t); \
             } \
         } \
     }
 struct F584 { ColW v1, v2, t1, t2; };
 #pragma use_lmw_stmw on
-void fn_800AF584(TintP* p) {
+void procBFadeActorEnd(TintP* p) {
 /*P*/
 int b_i;
 ChrE* a_q3;

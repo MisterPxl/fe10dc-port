@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* Map surface height at a point, second height layer with bounds checks, 801142F0. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
-extern void fn_8011843C(Map*, Vec*, Vec*, int, int, f32, f32);
+extern void mapTriangleAtPoint(Map*, Vec*, Vec*, int, int, f32, f32);
 extern void fn_8031356C(Vec*, Vec*, Vec*);
 static inline f32 H(Map* m, s8 x, s8 y, int k) {
     if (x < 0 || x >= m->w || y < 0 || y >= m->h) {
@@ -18,7 +19,7 @@ static inline f32 HA(Map* m, s8 x, s8 y) {
     i = (x + (y << 6)) * 4;
     return m->scale * (f32)((m->hgt2[i] + m->hgt2[i + 1] + m->hgt2[i + 2] + m->hgt2[i + 3]) >> 2);
 }
-f32 fn_801142F0(Map* m, f32 fx, f32 fy) {
+f32 mapSurfaceHeightAt(Map* m, f32 fx, f32 fy) {
     /*P*/
     f32 dx;
     f32 dy;
@@ -44,7 +45,7 @@ f32 fn_801142F0(Map* m, f32 fx, f32 fy) {
         { f32 x0 = a * (1.0f - dx) + b * dx; f32 x1 = c * (1.0f - dx) + d * dx; return x0 * (1.0f - dy) + x1 * dy; }
     }
     h = HA(m, ix, iy);
-    fn_8011843C(m, &p, &n, 1, 0, fx, fy);
+    mapTriangleAtPoint(m, &p, &n, 1, 0, fx, fy);
     fn_8031356C(&p, &n, &p);
     { f32 e = -(p.z * h + (p.x * (0.5f + (f32)(s8)ix) + p.y * (0.5f + (f32)(s8)iy))); return -(e + (p.x * fx + p.y * fy)) / p.z; }
 }

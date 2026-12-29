@@ -1,5 +1,6 @@
-/* Round 18, functionally equal (check_regs.py: regs): fn_8000A838, the colour track evaluator.
- * Same chunk lookup and key search as the fn_8000AB6C family (equiv/fn_8000AB6C.cpp), but the chunk type is a
+#include "game/names.h"
+/* Round 18, functionally equal (check_regs.py: regs): gAnimColourCurveSample, the colour track evaluator.
+ * Same chunk lookup and key search as the gAnimByteTrackSample family (equiv/fn_8000AB6C.cpp), but the chunk type is a
  * parameter and each key value is a packed RGB565 colour, interpolated per channel into out[0..2]. Self-contained. */
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
@@ -19,7 +20,7 @@ typedef struct ASet { u16 count; u16* offs; } ASet;
 #endif
 typedef struct ATrack { u16 n; u16 kind; u16 keys[1]; } ATrack;
 typedef struct K { s16 f; s16 v; } K;
-extern "C" int fn_8000A838(AList* an, int id, u32 type, u8* out, f32 frame) {
+extern "C" int gAnimColourCurveSample(AList* an, int id, u32 type, u8* out, f32 frame) {
     AChunk* c;
     s16 f0;
     int kv;

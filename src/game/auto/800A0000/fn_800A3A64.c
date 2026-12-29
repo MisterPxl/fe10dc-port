@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_80076F54(char *);
-FE10_PROTO void * fn_80081050(void *, void *);
-FE10_PROTO void fn_80084F0C(char *);
-FE10_PROTO void fn_801D0C20(void *);
+FE10_PROTO void * residentSymbolFind(char *);
+FE10_PROTO void * procCreate(void *, void *);
+FE10_PROTO void nodeTableDestroyByName(char *);
+FE10_PROTO void scriptVmFrameInit(void *);
 #else
-s32 fn_80076F54();
-s8 * fn_80081050();
-M2C_UNK fn_80084F0C();
-M2C_UNK fn_801D0C20();
+s32 residentSymbolFind();
+s8 * procCreate();
+M2C_UNK nodeTableDestroyByName();
+M2C_UNK scriptVmFrameInit();
 #endif
 #if TARGET_PC
 FE10_PROTO char * fn_802910CC(char *, char *, unsigned int);
@@ -20,19 +21,19 @@ extern u8 lbl_80381BF0[0x2c];
 extern u8 lbl_803E5064[0x24];
 extern u8 lbl_803E5088[0x28];
 
-void fn_800A3A64(void) {
+void tutorialOutEvent(void) {
     s8 *temp_r29;
     s8 *temp_r3;
 
-    fn_801D0C20(lbl_803E5064);
-    fn_801D0C20(lbl_803E5088);
+    scriptVmFrameInit(lbl_803E5064);
+    scriptVmFrameInit(lbl_803E5088);
     temp_r29 = lbl_80364C1C + 0x418;
-    fn_80084F0C(lbl_80364C1C + 5);
-    if (fn_80076F54(temp_r29) != 0) {
-        temp_r3 = fn_80081050(lbl_80381BF0, 2);
+    nodeTableDestroyByName(lbl_80364C1C + 5);
+    if (residentSymbolFind(temp_r29) != 0) {
+        temp_r3 = procCreate(lbl_80381BF0, 2);
         fn_802910CC(temp_r3 + 0x30, temp_r29, 0x1F);
         M2C_FIELD(temp_r3, s8 *, 0x4F) = 0;
-        M2C_FIELD(temp_r3, s32 *, 0x50) = fn_80076F54(temp_r3 + 0x30);
+        M2C_FIELD(temp_r3, s32 *, 0x50) = residentSymbolFind(temp_r3 + 0x30);
         M2C_FIELD(temp_r3, s8 *, 0x58) = 1;
 #if TARGET_PC
         M2C_FIELD(temp_r3, u32 *, 0x54) = fe10_c32((const void*)(lbl_803E5064));

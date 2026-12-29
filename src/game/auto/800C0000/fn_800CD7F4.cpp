@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -30,18 +31,18 @@ public:
 #endif
 extern "C" {
 #if TARGET_PC
-FE10_PROTO p32ret fn_8024BC94(void);
+FE10_PROTO p32ret saveSystemBlockAddress(void);
 #else
-s32 fn_8024BC94();
+s32 saveSystemBlockAddress();
 #endif
 #if TARGET_PC
-FE10_PROTO s32 fn_802454C8(p32arg, s32);
-FE10_PROTO void fn_8024542C(p32arg, s32);
+FE10_PROTO s32 saveSystemTestUnlockBit(p32arg, s32);
+FE10_PROTO void saveSystemSetUnlockBit(p32arg, s32);
 #else
-s32 fn_802454C8(s32, s32);
-void fn_8024542C(s32, s32);
+s32 saveSystemTestUnlockBit(s32, s32);
+void saveSystemSetUnlockBit(s32, s32);
 #endif
-s32 fn_800CD7F4(VObj *arg0) {
+s32 soundMarkHeard(VObj *arg0) {
     s8 *temp_r31;
     s32 x;
 
@@ -53,10 +54,10 @@ s32 fn_800CD7F4(VObj *arg0) {
     {
         return 1;
     }
-    x = fn_8024BC94();
-    if (fn_802454C8(x, ROOM_INDEX(temp_r31)) == 0) {
-        x = fn_8024BC94();
-        fn_8024542C(x, ROOM_INDEX(temp_r31));
+    x = saveSystemBlockAddress();
+    if (saveSystemTestUnlockBit(x, ROOM_INDEX(temp_r31)) == 0) {
+        x = saveSystemBlockAddress();
+        saveSystemSetUnlockBit(x, ROOM_INDEX(temp_r31));
     }
     return 1;
 }

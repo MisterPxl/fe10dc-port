@@ -1,4 +1,4 @@
-/* heapover.cpp: overflow memory for the game's own heaps (rJ fn_80077F98 / fn_80078218).
+/* heapover.cpp: overflow memory for the game's own heaps (rJ heapAllocBestFit / heapAllocFromTail).
  *
  * The game stacks 16 named heaps over the MEM1 arena with fixed sizes made for the Wii's 24 MB.
  * Mods that load bigger data (battle models on the map: ~300 KB of skinning buffers per unit,
@@ -7,8 +7,8 @@
  * of the game window instead (0x40000000.., 256 MB, committed on first use; 0x50000000.. on
  * Windows, where fe10_host.exe itself is linked at 0x40000000), with the same
  * 32-byte block header so callers see a normal block. The header marks it: heap = the region
- * base (no game heap lives there), +0x04 = the game heap it was meant for. fn_80078E24 (free)
- * returns such blocks here; when a game heap is created again at an address (fn_800785FC,
+ * base (no game heap lives there), +0x04 = the game heap it was meant for. gameHeapFree (free)
+ * returns such blocks here; when a game heap is created again at an address (heapCreate,
  * chapter changes rebuild the heap stack), the overflow blocks of the old heap there are freed.
  */
 #include <stdint.h>
@@ -86,7 +86,7 @@ bool init() {
 uint32_t wii(const void* p) { return (uint32_t)((uintptr_t)p - fe10_win); }
 }  // namespace
 
-/* rJ fn_80077F98 / fn_80078218 when the heap has no block of `size` bytes (header included):
+/* rJ heapAllocBestFit / heapAllocFromTail when the heap has no block of `size` bytes (header included):
    a block header from the overflow region, or NULL */
 extern "C" void* fe10_heap_overflow_alloc(void* heap, uint32_t size) {
     std::lock_guard<std::mutex> g(gMu);
@@ -110,7 +110,7 @@ extern "C" void* fe10_heap_overflow_alloc(void* heap, uint32_t size) {
     return p;
 }
 
-/* rJ fn_80078E24 (free): 1 if the block (its header) came from the overflow region. Called first
+/* rJ gameHeapFree (free): 1 if the block (its header) came from the overflow region. Called first
    for every block the game frees, so the hook of the renderer covers the game heaps too. */
 extern "C" int fe10_heap_overflow_free(void* header) {
     if (fe10_on_mem_free && header) {
@@ -128,7 +128,7 @@ extern "C" int fe10_heap_overflow_free(void* header) {
     return 1;
 }
 
-/* rJ fn_800785FC (heap create at `heap`): blocks lent to an old heap at that address die
+/* rJ heapCreate (heap create at `heap`): blocks lent to an old heap at that address die
    with it */
 extern "C" void fe10_heap_overflow_drop(void* heap) {
     if (fe10_on_mem_free) fe10_on_mem_free(nullptr, 0);
@@ -165,10 +165,10 @@ extern "C" void fe10_heap_overflow_stats(uint64_t* used, uint64_t* peak) {
     if (peak) *peak = gPeak;
 }
 
-/* rI fn_8023F0C8 (the game's MEM2 file cache heap, lbl_804CBF90, is created): with battle
+/* rI fileTableInit (the game's MEM2 file cache heap, lbl_804CBF90, is created): with battle
    models on the map the cache gets 64 MB more behind the Wii's MEM2 (0x94000000..). The
    battle model packs are bigger than the map ones; when the Wii-sized cache had no block left,
-   the loader decompressed into a NULL buffer (crash in rF fn_8017F4C8 on the decompression
+   the loader decompressed into a NULL buffer (crash in rF decompressLz77Stream on the decompression
    thread). The region keeps the MEM2 tag 0x9xxxxxxx, so frees go to the same heap. */
 extern "C" void fe10_expheap_add(MEMiHeapHead* heap, void* start, uint32_t size);
 extern "C" int fe10_setting_bool(const char* key, int def);

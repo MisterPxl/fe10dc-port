@@ -1,4 +1,5 @@
-/* fn_80169558: near miss, registers only: u/a/b should be r25..r27 and the Inv walker r23; here the walker outranks the parameters. Sibling of fn_80169718 in fn_80165B48.cpp. */
+#include "game/names.h"
+/* aiRunStaffHandlers: near miss, registers only: u/a/b should be r25..r27 and the Inv walker r23; here the walker outranks the parameters. Sibling of aiRunStaffHandlerKind81 in fn_80165B48.cpp. */
 /* AI: try staff skill actions, healing staves first by power (names guessed). */
 #include "game/rQ_80163178/types.h"
 #pragma use_lmw_stmw on
@@ -10,10 +11,10 @@ struct SkillAct { char* name; u8* item; int (*func)(Unit*, int, int, int); };
 #endif
 extern "C" {
 extern SkillAct lbl_80387690[];
-int fn_8012BB48(Unit*, void*);
+int unitCanUseStaffItem(Unit*, void*);
 }
 static inline SkillAct* FindAct(Unit* u, u8* it) {
-    if (fn_8012BB48(u, it)) {
+    if (unitCanUseStaffItem(u, it)) {
         SkillAct* e;
         for (e = lbl_80387690; e->name; e++) {
             if (it == e->item && e->func) {
@@ -24,7 +25,7 @@ static inline SkillAct* FindAct(Unit* u, u8* it) {
     return 0;
 }
 extern "C" {
-u8 fn_80169558(Unit* u, int a, int b) {
+u8 aiRunStaffHandlers(Unit* u, int a, int b) {
     if (((Bf110*)u)->s == 0) {
         /*P*/
         BOOL heal = 0;
@@ -36,7 +37,7 @@ u8 fn_80169558(Unit* u, int a, int b) {
 /*E*/
         for (i = 0; i < 7; i++, p++) {
             if (!p || !p->item) break;
-            if (fn_8012BB48(u, p->item)) {
+            if (unitCanUseStaffItem(u, p->item)) {
                 it = p->item;
                 if ((u8)(it ? it[0x14] : 0x13) == 0x81) {
                     if ((it ? *(s16*)(it + 0x18) : 0) >= mh) goto F;

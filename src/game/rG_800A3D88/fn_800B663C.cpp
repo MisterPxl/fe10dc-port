@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
 // Distance between a character and its opponent, optionally minus their radii.
@@ -12,34 +13,34 @@ struct W3 { u32 a, b, c; };
 union VU { Vec v; W3 w; };
 extern char lbl_803657E8[];
 #define STR(n) (lbl_803657E8 + (n))
-int fn_80007630(Mdl*, const char*);
-int fn_800B4000(ChK*, int, Vec*, int, int);
+int gActorFindBoneByName(Mdl*, const char*);
+int fxEntityJointPosition(ChK*, int, Vec*, int, int);
 void fn_80313484(Vec*, Vec*, Vec*);
 f32 fn_80313508(Vec*);
-f32 fn_800A7370(void*, const char*);
-f32 fn_800A84A4(const char*);
+f32 battleParamValue(void*, const char*);
+f32 battleSetupValue(const char*);
 static inline int Node(ChK* c, const char* const& n) {
     int k;
     if (c->mdl == NULL) k = -1;
-    else { int t = fn_80007630(c->mdl, n); k = t; }
+    else { int t = gActorFindBoneByName(c->mdl, n); k = t; }
     return k;
 }
 static inline int NodeB(ChK* c, const char* n) {
     int k;
     if (c->mdl == NULL) k = -1;
-    else { int t = fn_80007630(c->mdl, n); k = t; }
+    else { int t = gActorFindBoneByName(c->mdl, n); k = t; }
     return k;
 }
 static inline f32 Radius(ChK* c, Vec* a, Vec* b, f32& v) {
     if (c->mdl == NULL) { v = 4.0f; return v; }
     v = 0.0f;
-    if (fn_800B4000(c, Node(c, STR(0xC2)), a, -1, 1)) {
-        if (fn_800B4000(c, Node(c, STR(0x26)), b, -1, 1)) {
+    if (fxEntityJointPosition(c, Node(c, STR(0xC2)), a, -1, 1)) {
+        if (fxEntityJointPosition(c, Node(c, STR(0x26)), b, -1, 1)) {
             fn_80313484(a, b, a);
             v = fn_80313508(a);
         }
     }
-    if (v < 0.001f) v = fn_800A7370(c->data, STR(0x18E));
+    if (v < 0.001f) v = battleParamValue(c->data, STR(0x18E));
     return v;
 }
 #if TARGET_PC   /* FE10Battle.cms motion record: the flags halfword is big-endian */
@@ -60,7 +61,7 @@ static inline int Armed(ChK* c) {
     return v->b;
 }
 #endif
-int fn_800B663C(ChK* c) {
+int fxEntityIsInRange(ChK* c) {
     Vec a2, b2, a1, b1;
     VU r1, r0;
     Vec q, p;
@@ -73,20 +74,20 @@ int fn_800B663C(ChK* c) {
         r0.w.a = 0;
         r0.w.b = 0;
         r0.w.c = 0;
-        fn_800B4000(c, Node(c, STR(0x26)), &r0.v, -1, 0);
+        fxEntityJointPosition(c, Node(c, STR(0x26)), &r0.v, -1, 0);
         *(W3*)&p = r0.w;
         ChK* o = c->m80;
         r1.w.a = 0;
         r1.w.b = 0;
         r1.w.c = 0;
-        fn_800B4000(o, Node(o, STR(0x26)), &r1.v, -1, 0);
+        fxEntityJointPosition(o, Node(o, STR(0x26)), &r1.v, -1, 0);
         *(W3*)&q = r1.w;
         fn_80313484(&p, &q, &p);
         e = fn_80313508(&p); Radius(c, &a1, &b1, v1); v1 = e - v1; o = c->m80; Radius(o, &a2, &b2, e); d = v1 - e;
 
 
     }
-    if (d <= fn_800A84A4(STR(0x1E0))) return 1;
+    if (d <= battleSetupValue(STR(0x1E0))) return 1;
     }
     return 0;
 }

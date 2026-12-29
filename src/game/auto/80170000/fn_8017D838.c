@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 *fn_8017D838(
+s8 *waveWaterFindByKey(
 #if TARGET_PC
 s8 *arg0, void *arg1
 #else

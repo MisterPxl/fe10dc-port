@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -150,17 +151,17 @@ extern u8 lbl_80388140[];
 extern u8 lbl_803880A0[]; /* process class */
 extern u8 lbl_803C8DA0[0xD0];
 extern const char lbl_8036BCAC[];
-extern ChildProc* fn_80081194(void* cls, void* parent);
-extern void* fn_80083B84(void* cls);
-extern u8 fn_8013B9CC(void);
-extern void fn_80134E30(void);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern void fn_80250D64(f32 a, f32 b, int ch);
-extern void fn_800E4B20(Model* m, int frame);
+extern ChildProc* spriteCreateActive(void* cls, void* parent);
+extern void* procFindByScript(void* cls);
+extern u8 sceneryIsLoaded(void);
+extern void mapViewSettingsLoadFromBuffer(void);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern void soundBgmVolumeRamp(f32 a, f32 b, int ch);
+extern void effectFadeOutStart(Model* m, int frame);
 
-void fn_801868E8(void* unit, void* parent)
+void procCcActorSpawn(void* unit, void* parent)
 {
-    fn_80081194(lbl_803880A0, parent)->unit = unit;
+    spriteCreateActive(lbl_803880A0, parent)->unit = unit;
 }
 
 static inline BOOL StateProc_IsActive(StateProc* s)
@@ -177,10 +178,10 @@ static inline BOOL StateProc_IsActive(StateProc* s)
     return FALSE;
 }
 
-void fn_80186920(EvProc2* p)
+void procCcInit(EvProc2* p)
 {
-    p->unk3E = fn_8013B9CC();
-    p->active = StateProc_IsActive((StateProc*)fn_80083B84(lbl_80388140));
+    p->unk3E = sceneryIsLoaded();
+    p->active = StateProc_IsActive((StateProc*)procFindByScript(lbl_80388140));
     p->unk3C = 0;
     p->unk40 = 0;
     if (p->mode == 5) {
@@ -188,168 +189,168 @@ void fn_80186920(EvProc2* p)
     }
 }
 
-void fn_801869B4(EvProc2* p)
+void procCcInitFlagsSave(EvProc2* p)
 {
     p->savedFlag = lbl_804CB700 & 4;
     lbl_804CB700 |= 4;
 }
 
-void fn_801869D0(EvProc2* p)
+void procCcDtor(EvProc2* p)
 {
     if (p->savedFlag == 0) {
         lbl_804CB700 &= ~4;
     }
 }
 
-void fn_801869EC(EvProc2* p)
+void procCcStartSprite(EvProc2* p)
 {
     if (p->unk3E) {
-        fn_80134E30();
+        mapViewSettingsLoadFromBuffer();
     }
-    fn_80081194(lbl_803880A0, p)->unit = p->unit;
+    spriteCreateActive(lbl_803880A0, p)->unit = p->unit;
 }
 
-void fn_80186A44(void)
+void levelUpSoundPlay(void)
 {
-    fn_80253EE4(0.0f, lbl_8036BCAC + 0x4D /* "SFX_FF_LEVEL_UP1" */);
-    fn_80250D64(0.5f, 500.0f, 6);
+    soundSfxStart(0.0f, lbl_8036BCAC + 0x4D /* "SFX_FF_LEVEL_UP1" */);
+    soundBgmVolumeRamp(0.5f, 500.0f, 6);
 }
 
-void fn_80186A84(void)
+void levelUpBgmVolumeRamp(void)
 {
-    fn_80250D64(1.0f, 1000.0f, 6);
+    soundBgmVolumeRamp(1.0f, 1000.0f, 6);
 }
 
-void fn_80186A94(Model* m)
+void classChangeEffectsFadeOutOnInput(Model* m)
 {
     if (lbl_804CB5B8->getHeld() & 0xFFF0) {
-        fn_800E4B20(m, -1);
+        effectFadeOutStart(m, -1);
         m->node->onUpdate = NULL;
     }
 }
 
 extern void* lbl_804CA4E0;
-extern BOOL fn_8011B77C(void* name, void* key);
-extern Model* fn_800E3A10(const char* name, void* parent); /* spawn effect */
-extern void fn_80068AFC(int ms);
-extern void fn_80068A6C(int ms);
-extern void fn_80068AB4(int ms);
-extern s16 fn_80068CF8(void);
-extern void fn_80134DB0(void);
-extern void fn_80062598(void* sys, void* p);
-extern void fn_8012D78C(void);
+extern BOOL skillTableHasName(void* name, void* key);
+extern Model* effectSpawnByName(const char* name, void* parent); /* spawn effect */
+extern void scenerySoundsStopAllIfLoaded(int ms);
+extern void bgmSlot0MuteFrames(int ms);
+extern void bgmSlot0UnmuteFrames(int ms);
+extern s16 mapVisualizeHoldCountGet(void);
+extern void mapViewSettingsSaveToBuffer(void);
+extern void sceneryRootReleaseOrSpawn(void* sys, void* p);
+extern void unitsStopModelsAllArmies(void);
 extern u8 lbl_803CAB38[];
 
 static inline void SpawnClassChangeFx(EvUnit* unit, void* parent)
 {
     if (unit != NULL) {
-        fn_8011B77C(unit->data->name, lbl_804CA4E0);
-        Model* m = fn_800E3A10(lbl_8036BCAC + 0x5E /* "EID_CLASSCHANGE1_F" */, parent);
+        skillTableHasName(unit->data->name, lbl_804CA4E0);
+        Model* m = effectSpawnByName(lbl_8036BCAC + 0x5E /* "EID_CLASSCHANGE1_F" */, parent);
         if (m != NULL) {
-            m->node->onStart = fn_80186A44;
-            m->node->onEnd = fn_80186A84;
-            m->node->onUpdate = fn_80186A94;
+            m->node->onStart = levelUpSoundPlay;
+            m->node->onEnd = levelUpBgmVolumeRamp;
+            m->node->onUpdate = classChangeEffectsFadeOutOnInput;
             m->node->unk8 = 200;
         }
     }
 }
 
-void fn_80186AF0(EvUnit* unit, void* parent)
+void classChangeFinishEffectStart(EvUnit* unit, void* parent)
 {
     SpawnClassChangeFx(unit, parent);
 }
 
-void fn_80186B88(EvProc2* p)
+void classChangeFinishEffectStartAlt(EvProc2* p)
 {
     if (p->mode != 5) {
         SpawnClassChangeFx(p->unit, p);
     }
 }
 
-void fn_80186C30(void)
+void procCcMapSoundsMute(void)
 {
-    fn_80068AFC(1000);
-    fn_80068A6C(1000);
+    scenerySoundsStopAllIfLoaded(1000);
+    bgmSlot0MuteFrames(1000);
 }
 
-void fn_80186C5C(void)
+void procCcMapMusicResume(void)
 {
-    fn_80068AB4(1000);
+    bgmSlot0UnmuteFrames(1000);
 }
 
-void fn_80186C64(EvProc2* p)
+void procCcBegin(EvProc2* p)
 {
     if (p->unk3E) {
-        p->unk40 = fn_80068CF8();
-        fn_80134DB0();
-        fn_80062598(lbl_803CAB38, p);
+        p->unk40 = mapVisualizeHoldCountGet();
+        mapViewSettingsSaveToBuffer();
+        sceneryRootReleaseOrSpawn(lbl_803CAB38, p);
     }
-    fn_8012D78C();
+    unitsStopModelsAllArmies();
 }
 
-extern void fn_80062380(void* sys, void* p);
-extern void fn_80062454(void* sys);
-extern void fn_80068D34(int v);
-extern void fn_801314E0(void);
-extern void fn_8012D620(void);
-extern void fn_8012D6B4(void);
-extern void fn_8012DDBC(void);
-extern void fn_8012D908(void);
-extern void fn_801D3E68(void);
-extern void fn_80058638(void);
-extern void fn_801D3ED0(void);
-extern void fn_8005868C(void);
+extern void mapLoadChapterData(void* sys, void* p);
+extern void hudPresetPlain(void* sys);
+extern void mapVisualizeHoldCountSet(int v);
+extern void eventCameraSeekToEnd(void);
+extern void unitsStartModelsActiveArmies(void);
+extern void unitsStartModelsArmy5(void);
+extern void unitsPreloadFaces(void);
+extern void unitsRefreshMapPositionsActiveArmies(void);
+extern void basesMenuHideStashModel(void);
+extern void sallyBackdropShow(void);
+extern void basesMenuRestoreModel(void);
+extern void sallyBackdropHide(void);
 extern void fn_803080DC(int x0, int y0, int x1, int y1);
 
-void fn_80186CB8(EvProc2* p)
+void procCcEnd(EvProc2* p)
 {
     if (p->unk3E) {
-        fn_80062380(lbl_803CAB38, lbl_803CAB38 + 0x914);
-        fn_80134E30();
-        fn_80062454(lbl_803CAB38);
-        fn_80068D34(p->unk40);
-        fn_801314E0();
+        mapLoadChapterData(lbl_803CAB38, lbl_803CAB38 + 0x914);
+        mapViewSettingsLoadFromBuffer();
+        hudPresetPlain(lbl_803CAB38);
+        mapVisualizeHoldCountSet(p->unk40);
+        eventCameraSeekToEnd();
     }
     switch (p->mode) {
     case 1:
     case 2:
     case 3:
     case 4:
-        fn_8012D620();
-        fn_8012D6B4();
-        fn_8012DDBC();
+        unitsStartModelsActiveArmies();
+        unitsStartModelsArmy5();
+        unitsPreloadFaces();
         break;
     default:
-        fn_8012D620();
+        unitsStartModelsActiveArmies();
         break;
     }
-    fn_8012D908();
+    unitsRefreshMapPositionsActiveArmies();
 }
 
-void fn_80186D4C(EvProc2* p)
+void procCcStepByStage(EvProc2* p)
 {
     switch (p->mode) {
     case 1:
     case 2:
-        fn_801D3E68();
+        basesMenuHideStashModel();
         break;
     case 3:
     case 4:
-        fn_80058638();
+        sallyBackdropShow();
         break;
     }
 }
 
-void fn_80186D7C(EvProc2* p)
+void procCcEndByStage(EvProc2* p)
 {
     switch (p->mode) {
     case 1:
     case 2:
-        fn_801D3ED0();
+        basesMenuRestoreModel();
         break;
     case 3:
     case 4:
-        fn_8005868C();
+        sallyBackdropHide();
         break;
     }
 }
@@ -381,38 +382,38 @@ typedef struct CCUnit {
 static inline void StartClassChange(CCUnit* unit, void* parent, u8 mode)
 {
     if (unit->info->unk14 != NULL) {
-        ClassChangeProc* p = (ClassChangeProc*)fn_80081194(lbl_80388140, parent);
+        ClassChangeProc* p = (ClassChangeProc*)spriteCreateActive(lbl_80388140, parent);
         p->unit = (EvUnit*)unit;
         p->mode = mode;
     }
 }
 
-void fn_80186DAC(CCUnit* unit, void* parent)
+void classChangeSpawnKind0(CCUnit* unit, void* parent)
 {
     StartClassChange(unit, parent, 0);
 }
 
-void fn_80186DFC(CCUnit* unit, void* parent)
+void classChangeSpawnKind2(CCUnit* unit, void* parent)
 {
     StartClassChange(unit, parent, 2);
 }
 
-void fn_80186E4C(CCUnit* unit, void* parent)
+void classChangeSpawnKind1(CCUnit* unit, void* parent)
 {
     StartClassChange(unit, parent, 1);
 }
 
-void fn_80186E9C(CCUnit* unit, void* parent)
+void classChangeSpawnKind4(CCUnit* unit, void* parent)
 {
     StartClassChange(unit, parent, 4);
 }
 
-void fn_80186EEC(CCUnit* unit, void* parent)
+void classChangeSpawnKind3(CCUnit* unit, void* parent)
 {
     StartClassChange(unit, parent, 3);
 }
 
-void fn_80186F3C(CCUnit* unit, void* parent)
+void classChangeSpawnKind5(CCUnit* unit, void* parent)
 {
     StartClassChange(unit, parent, 5);
 }
@@ -421,7 +422,7 @@ typedef struct Rect16 {
     s16 x0, y0, x1, y1;
 } Rect16;
 
-void fn_80186F8C(void* p, Rect16* r)
+void optionMenuScissorSetRect(void* p, Rect16* r)
 {
     fn_803080DC(r->x0, r->y0, r->x1, r->y1);
 }

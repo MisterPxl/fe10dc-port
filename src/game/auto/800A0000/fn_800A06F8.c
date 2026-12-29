@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 * fn_800C3BC8(s8 *);
+s8 * scriptNodeNext(s8 *);
 
-s32 fn_800A06F8(void) {
+s32 conversationNodeCount(void) {
     s32 var_r31;
     s8 *var_r3;
 
     var_r31 = 0;
-    var_r3 = fn_800C3BC8(0);
+    var_r3 = scriptNodeNext(0);
     goto loop_4;
 block_1:
     if ((s32) M2C_FIELD(var_r3, u8 *, 0xC) != 0xE) {
@@ -14,7 +15,7 @@ block_1:
     }
     var_r31 += 1;
 block_3:
-    var_r3 = fn_800C3BC8(var_r3);
+    var_r3 = scriptNodeNext(var_r3);
 loop_4:
     if (var_r3 != NULL) {
         goto block_1;

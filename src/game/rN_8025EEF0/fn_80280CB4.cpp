@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Countdown bars: create the state block and load window/deadcount.cms */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -22,12 +23,12 @@ void StringPool(const char** p) {
     p[6] = "C0315";
 }
 
-void fn_80280CB4(u8* p) {
+void deadCountLoadSheet(u8* p) {
     lbl_804CC0AC = p;
 #if TARGET_PC
-    *(u32*)(lbl_804CC0AC + 0x30) = fe10_c32((const void*)(fn_80078CCC(0x24, "", 0)));
+    *(u32*)(lbl_804CC0AC + 0x30) = fe10_c32((const void*)(heapAllocActive(0x24, "", 0)));
 #else
-    *(void**)(lbl_804CC0AC + 0x30) = fn_80078CCC(0x24, "", 0);
+    *(void**)(lbl_804CC0AC + 0x30) = heapAllocActive(0x24, "", 0);
 #endif
 #if TARGET_PC
     lbl_804CC0A8 = ((Bars*)fe10_p32(*(u32*)(lbl_804CC0AC + 0x30)));
@@ -50,6 +51,6 @@ void fn_80280CB4(u8* p) {
     lbl_804CC0A8->m18 = 0;
     lbl_804CC0A8->m1A = 0;
     lbl_804CC0A8->m1C = 0;
-    fn_8023F1A0("window/deadcount.cms", 0);
+    filePreloadByName("window/deadcount.cms", 0);
 }
 }

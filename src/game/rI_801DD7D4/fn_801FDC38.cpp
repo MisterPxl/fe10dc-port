@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* std::list<T*>::sort with a three-level comparator (u16 key, then a byte, then the pointer).
    Four identical instantiations. The merge step is a separate function in each (see the
    near-miss note in NOTES_round7_a.md). Round 7. */
@@ -107,8 +108,8 @@ void fn(SL* l, SCmp c) { \
     } \
     } \
 }
-LSORT(fn_801FDC38, fn_801FDE7C)
-LSORT(fn_802044F4, fn_80204738)
-LSORT(fn_80210B00, fn_80210D44)
-LSORT(fn_80210F10, fn_80211154)
+LSORT(rowListMergeSort, rowListMerge)
+LSORT(sellShopRowListMergeSort, sellShopRowListMergeRuns)
+LSORT(shopRowListMergeSort, shopRowListMergeRuns)
+LSORT(shopRowListMergeSortSecond, shopRowListMergeRunsSecond)
 }

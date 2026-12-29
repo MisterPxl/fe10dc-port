@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 extern "C" {
@@ -117,5 +118,5 @@ static inline void reserve(PVec* v, u32 n) {
 }
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_8024CB10(PVec* v, u32 n) { reserve(v, n); }
+void u32VectorReserve(PVec* v, u32 n) { reserve(v, n); }
 }

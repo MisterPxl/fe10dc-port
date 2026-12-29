@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -14,11 +15,11 @@ typedef struct GP { u8 pad[0x30]; u8 b30; u8 b31; u8 pad32[2]; int x[2]; int y; 
 extern "C" {
 extern u8 lbl_80367458[];
 extern u8 lbl_80384ED0[];
-extern void* fn_8001D3B4(const char*);
-extern Vec fn_800D5DC4(Handle*);
-extern G* fn_80081050(void*, GP*);
+extern void* sheetLoad(const char*);
+extern Vec unitScreenCentre(Handle*);
+extern G* procCreate(void*, GP*);
 static inline void SetP(G* g, f32 x, f32 y) { g->x = x; g->y = y; }
-void fn_800EF6F4(GP* p, Handle* a, Handle* b, int mode) {
+void namePlatesInit(GP* p, Handle* a, Handle* b, int mode) {
 /*P*/
     int i;
     int cnt;
@@ -29,7 +30,7 @@ void fn_800EF6F4(GP* p, Handle* a, Handle* b, int mode) {
     m2 = mode;
     p->b30 = mode;
     p->b31 = 0;
-    p->font = fn_8001D3B4((char*)lbl_80367458);
+    p->font = sheetLoad((char*)lbl_80367458);
     p->g[0] = 0;
     p->g[1] = 0;
     p->h[0] = a;
@@ -41,7 +42,7 @@ void fn_800EF6F4(GP* p, Handle* a, Handle* b, int mode) {
     case 0:
         for (i = 0; i < 2; i++) {
             if (p->h[i]) {
-                Vec v = fn_800D5DC4(p->h[i]);
+                Vec v = unitScreenCentre(p->h[i]);
                 if (mn > v.y) mn = v.y;
                 if (mx < v.y) mx = v.y;
                 cnt++;
@@ -74,7 +75,7 @@ void fn_800EF6F4(GP* p, Handle* a, Handle* b, int mode) {
     }
     for (i = 0; i < 2; i++) {
         if (p->h[i]) {
-            G* g = fn_80081050(lbl_80384ED0, p);
+            G* g = procCreate(lbl_80384ED0, p);
             g->y = 0.0f;
             g->x = 0.0f;
             g->h = 0;

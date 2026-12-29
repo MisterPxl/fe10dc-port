@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
 
 extern "C" {
 
-extern void fn_80185A10(void* p, int mode);
-extern void fn_80251838(f32 vol, int ch, const char* name); /* play BGM */
+extern void backLettersStart(void* p, int mode);
+extern void soundBgmStartInSlot(f32 vol, int ch, const char* name); /* play BGM */
 extern const char lbl_8036BCAC[]; /* "BGM_EVT_CLASS_CH..." */
 extern const f32 lbl_804CE768;    /* 0.0f */
-extern void fn_8023FC00(void);
+extern void fileCachePurgeMem1(void);
 
 /* sound-channel object (C++ class, vtable at +0) */
 #if TARGET_PC
@@ -36,35 +37,35 @@ public:
     virtual void fadeOut(int ms);    /* vtable +0x24 */
 };
 #endif
-extern SoundChan* fn_8024F3FC(int ch);
+extern SoundChan* soundBgmSlotGet(int ch);
 
-void fn_80185C7C(void* p)
+void backLettersStartSet0(void* p)
 {
-    fn_80185A10(p, 0);
+    backLettersStart(p, 0);
 }
 
-void fn_80185C84(void* p)
+void backLettersStartSet1(void* p)
 {
-    fn_80185A10(p, 1);
+    backLettersStart(p, 1);
 }
 
-void fn_80185C8C(void)
+void bgmClassChangeStart(void)
 {
-    fn_80251838(lbl_804CE768, 3, lbl_8036BCAC);
+    soundBgmStartInSlot(lbl_804CE768, 3, lbl_8036BCAC);
 }
 
 /* fade out BGM channel 3 over 1s */
-void fn_80185CA0(void)
+void bgmFadeOutSlot3(void)
 {
-    SoundChan* c = fn_8024F3FC(3);
+    SoundChan* c = soundBgmSlotGet(3);
     if (c != NULL && c->isPlaying()) {
         c->fadeOut(1000);
     }
 }
 
-void fn_80185D08(void)
+void fileCachePurgeMem1Thunk(void)
 {
-    fn_8023FC00();
+    fileCachePurgeMem1();
 }
 
 }

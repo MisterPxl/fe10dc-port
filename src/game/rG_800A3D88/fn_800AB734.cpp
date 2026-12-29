@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 extern "C" {
 struct Sc { u8 p[1]; };
@@ -59,23 +60,23 @@ struct Bat {
 #define SceneGlobal SceneGlobalX
 struct SceneGlobal { u8 p[0x15EC]; u32 flags; };
 extern SceneGlobal lbl_803C8E80;
-int fn_801D0674(Sc*, int);
-UP* fn_801D0784(Sc*, int);
-Gg* fn_800C2DFC(void*);
-G5x* fn_800C22B0(u8, Bat*);
-G3* fn_800C3300(u8, Bat*);
-u8 fn_8002C84C(SceneGlobal*, int);
+int battleSlotIndexForSide(Sc*, int);
+UP* battleFighterSlotAddress(Sc*, int);
+Gg* statCardPanelsSpawn(void*);
+G5x* gaugePanelSpawn(u8, Bat*);
+G3* nameWindowProcStart(u8, Bat*);
+u8 battleBlowCountOfSide(SceneGlobal*, int);
 #if TARGET_PC
-FE10_PROTO p32ret fn_80030CF4(Un*);
+FE10_PROTO p32ret battleUnitSecondSlotPtr(Un*);
 #else
-int fn_80030CF4(Un*);
+int battleUnitSecondSlotPtr(Un*);
 #endif
 #if TARGET_PC
-FE10_PROTO p32ret fn_80118C44(p32arg);
+FE10_PROTO p32ret personDisplayName(p32arg);
 #else
-int fn_80118C44(int);
+int personDisplayName(int);
 #endif
-int* fn_80030CB4(Un*);
+int* battleUnitWeaponSlotPtr(Un*);
 #pragma use_lmw_stmw on
 static inline void Setup(Bat* b, int i, int k, Un* u) {
         if (u == NULL) {
@@ -83,51 +84,51 @@ static inline void Setup(Bat* b, int i, int k, Un* u) {
             b->m5c[i] = NULL;
             return;
         }
-        G5x* g = fn_800C22B0(i, b);
+        G5x* g = gaugePanelSpawn(i, b);
         b->m5c[i] = g;
         g->m48 = u;
-        b->m5c[i]->m4c = fn_8002C84C(&lbl_803C8E80, k);
+        b->m5c[i]->m4c = battleBlowCountOfSide(&lbl_803C8E80, k);
         b->m5c[i]->m38 = u->f4->m8;
-        UP* q = fn_801D0784(b->m88, k);
+        UP* q = battleFighterSlotAddress(b->m88, k);
         g = b->m5c[i];
         s16 hp = q->m6;
         g->m52 = hp;
         g->m50 = hp;
         g->m58 = 0;
         g->m54 = 0;
-        b->m5c[i]->m5c = fn_801D0784(b->m88, k)->mC;
-        b->m5c[i]->m60 = fn_80030CF4(u);
+        b->m5c[i]->m5c = battleFighterSlotAddress(b->m88, k)->mC;
+        b->m5c[i]->m60 = battleUnitSecondSlotPtr(u);
         if (lbl_803C8E80.flags & 0xC00000) {
             if (i == 1) b->m5c[i]->m39 = 1;
         } else {
-            G3* h = fn_800C3300(i, b);
+            G3* h = nameWindowProcStart(i, b);
             b->m54[i] = h;
             h->m38 = u->f4->m8;
-            b->m54[i]->m3c = fn_80118C44(u->ec);
+            b->m54[i]->m3c = personDisplayName(u->ec);
         }
         b->m64->m34[i] = u;
-        b->m64->m3c[i] = fn_8002C84C(&lbl_803C8E80, k);
-        if (*fn_80030CB4(u) != 0) {
-            b->m64->m3e[i] = fn_801D0784(b->m88, k)->m10;
-            b->m64->m46[i] = fn_801D0784(b->m88, k)->m14;
-            b->m64->m4a[i] = fn_801D0784(b->m88, k)->m16;
+        b->m64->m3c[i] = battleBlowCountOfSide(&lbl_803C8E80, k);
+        if (*battleUnitWeaponSlotPtr(u) != 0) {
+            b->m64->m3e[i] = battleFighterSlotAddress(b->m88, k)->m10;
+            b->m64->m46[i] = battleFighterSlotAddress(b->m88, k)->m14;
+            b->m64->m4a[i] = battleFighterSlotAddress(b->m88, k)->m16;
         }
-        b->m64->m42[i] = fn_801D0784(b->m88, k)->m12;
+        b->m64->m42[i] = battleFighterSlotAddress(b->m88, k)->m12;
 }
-void fn_800AB734(Bat* b) {
+void battleSceneNameWindowsStart(Bat* b) {
     b->m64 = NULL;
     b->m54[0] = NULL;
     b->m5c[0] = NULL;
     b->m54[1] = NULL;
     b->m5c[1] = NULL;
     if (b->m83 == 0) return;
-    b->m64 = fn_800C2DFC(b);
+    b->m64 = statCardPanelsSpawn(b);
     if (lbl_803C8E80.flags & 0xC00000) b->m64->m33 = 1;
     int i;
     int k;
     for (i = 0; i < 2; i++) {
-        k = fn_801D0674(b->m88, i);
-        Setup(b, i, k, (Un*)fn_801D0784(b->m88, k)->u);
+        k = battleSlotIndexForSide(b->m88, i);
+        Setup(b, i, k, (Un*)battleFighterSlotAddress(b->m88, k)->u);
     }
 }
 }

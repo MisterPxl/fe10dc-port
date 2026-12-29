@@ -11,7 +11,7 @@ NUL-terminated string in the data region.
 **Writer alignment (RFEE01 rev 0, macOS ARM64, 2026-12-16).** Align the start
 of each text in the data region to four bytes, including newly appended messages.
 A local rebuild of `e_common.m` and `e_c0101.m` with tightly packed text produced
-truncated names in the HUD and a null page fault in `fn_801513E4` during
+truncated names in the HUD and a null page fault in `talkLinesFull` during
 `TalkEvent`. With padding after each NUL, the same placements and script showed
 the correct names, objective and native dialogue. The [editor writer](../../port/editor/compile.cpp)
 retains the original table and appends aligned replacements. See the [synthetic
@@ -53,7 +53,7 @@ be serious, Your Majesty![eo][A][F:*][F:H]
 
 Argument layout comes from the generic skipper in the text-box code
 (8026C000.c, function around 0x8026FF44) and the conversation interpreter
-**fn_80149434** (`80148000.c`). The meanings are from that interpreter; where
+**messageRunControlCode** (`80148000.c`). The meanings are from that interpreter; where
 the effect is only a flag write, the meaning is a guess and marked so.
 
 | Byte | Args | `mess.py` tag | Meaning |
@@ -64,12 +64,12 @@ the effect is only a flag write, the meaning is a guess and marked so.
 | `04` | `field\|` | `[...]` | one `\|`-terminated field; first letter(s) = subcommand |
 | `05` | `fields\|...\|\|` | `[FL:a,b]` | list of fields ending in an empty field |
 | `07` | 2 hex digits | `[Speaker:XY]` | make face slot X the current speaker, balloon/window Y; animates the switch |
-| `08` | digit + `D`/`L`/`R` | `[Say:SD]` | open a speech balloon for slot S with tail direction Down/Left/Right, then render the following text (fn_8014A6CC) until the next stop code |
-| `09` | – | `[CloseSpeaker]` | remove current speaker's face and balloon, wait (fn_8014B0C8) |
+| `08` | digit + `D`/`L`/`R` | `[Say:SD]` | open a speech balloon for slot S with tail direction Down/Left/Right, then render the following text (messageCmdSelectWindow) until the next stop code |
+| `09` | – | `[CloseSpeaker]` | remove current speaker's face and balloon, wait (messageCmdRemoveSlot) |
 | `0A` | – | newline | inside a balloon: line break; between commands: close/reset balloon |
 | `0B` | 2 chars | `[B:..]` | skipped by the interpreter (no effect) |
 | `0C` | 2 hex digits | `[Select:XY]` | select slot X / window Y without the speaker-change animation (used before `0F`/`09`) |
-| `0D` | 2 chars | `[Assign:..]` | attach a face object to the current slot (fn_8014AD1C, fn_800C409C) |
+| `0D` | 2 chars | `[Assign:..]` | attach a face object to the current slot (messageParseWindowSpec, faceSlotFindById) |
 | `0E` | digit + D/L/R | `[SayNoWait:SD]` | like `08` but does not stop |
 | `0F` | – | `[CloseSpeakerNoWait]` | like `09` without waiting |
 | `10` | – | `[NewPage]` | clear balloon, continue with next page |
@@ -83,9 +83,9 @@ the effect is only a flag write, the meaning is a guess and marked so.
 |---|---|
 | `a` / `s` | set / clear face flag 0x800: with it the usual mouths (images 5 to 7), without it the others (2 to 4), a smile |
 | `*` | close balloon (sets 0x100) then behaves like `@` |
-| `@` | finish the balloon (fn_8014CAC0) |
+| `@` | finish the balloon (rectNodeReleaseParentThunk) |
 | `H` | wait until the balloon is hidden (re-executes itself until done) |
-| `G`, `P` | start a special window effect (fn_801520C0 / fn_80151548), used in world-map texts |
+| `G`, `P` | start a special window effect (talkTextDissolveStart / messageCmdClearLines), used in world-map texts |
 | `I`, `J`, `S`, `c` | set global message flags (0x30000, 0x1, 0x10000, 0xD0000) |
 | `g` | set flag 0x30000 and reset a face property |
 
@@ -98,7 +98,7 @@ the effect is only a flag write, the meaning is a guess and marked so.
 | `ec` / `eh` / `eo` / `eO` | eyes closed / half / open / alternate |
 | `bn` / `bf` / `bs` | blink mode normal / fast(?) / stop(?) |
 | `f+` / `f-` / `f,` | fade face in / out |
-| `F0`..`F3` | screen fade variants (fn_800C835C types 2, 3, 5, 6) |
+| `F0`..`F3` | screen fade variants (fadeOverlayStartMapped types 2, 3, 5, 6) |
 | `BO` | balloon option flag 0x8000 (unless disabled by settings) |
 | `KH` | stop the "talking" state of all 9 face slots |
 | `O<hex>` | set window option byte |
@@ -113,10 +113,10 @@ the effect is only a flag write, the meaning is a guess and marked so.
 
 | Field | Effect |
 |---|---|
-| `R<name>` | conversation background: look up `RID_<name>` in `s/rect.bin` (fn_8014A5A8) |
-| `B<name>` | background change with fade (fn_8014A63C + screen fade) |
+| `R<name>` | conversation background: look up `RID_<name>` in `s/rect.bin` (messageCmdShowPicture) |
+| `B<name>` | background change with fade (messageCmdSetBackgroundByName + screen fade) |
 | `b<name>` | background change without fade |
-| `S<name>` | play sound / BGM by label (fn_80253EE4) |
+| `S<name>` | play sound / BGM by label (soundSfxStart) |
 | `V<ch><name>` | play voice `<name>` on channel `<ch>` |
 | `W<n>` | wait n frames (scaled by text speed) |
 | `s<n>` | set text speed |
@@ -128,8 +128,8 @@ the effect is only a flag write, the meaning is a guess and marked so.
 
 | First field | Effect |
 |---|---|
-| `FL` | face list: up to 16 names, each becomes `FID_<name>` and is looked up in `Face/facedata.bin`; certain names (IKE, MICAIAH, ...) are swapped for costume variants depending on story progress (fn_8014AE04) |
-| `rc` | `rc|name|a|b|c|d|e|` rectangle/illustration placement (fn_80094648) |
+| `FL` | face list: up to 16 names, each becomes `FID_<name>` and is looked up in `Face/facedata.bin`; certain names (IKE, MICAIAH, ...) are swapped for costume variants depending on story progress (talkFaceIdFromPerson) |
+| `rc` | `rc|name|a|b|c|d|e|` rectangle/illustration placement (scriptRectSetCurve) |
 | `FX` | `FX|name|n|` start a screen effect |
 
 **A conversation on the map**, as 493 of the 519 disc messages named `_BT`, `_TK`, `_VT` or `_EV` have it and as `port/editor/build.cpp` writes it (played with new faces, 2026-12-22, macOS ARM64, Rev 0):
@@ -155,7 +155,7 @@ the effect is only a flag write, the meaning is a guess and marked so.
 ### Inline `#` codes (UI text renderer, `800C8000.c`)
 
 Parsed by the string renderer near 0x800CB928; numbers are fixed-width
-decimal digits (fn_800CA1B4).
+decimal digits (hexDigitsParse).
 
 | Code | Meaning |
 |---|---|

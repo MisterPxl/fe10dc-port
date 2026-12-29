@@ -1,4 +1,5 @@
-/* fn_801E2F40 (round 22, agent r22b): class `slots`, 9 words differ.
+#include "game/names.h"
+/* uiWindowAddChild (round 22, agent r22b): class `slots`, 9 words differ.
  * Proposed name: Group::AddChild(child). If the child is not yet in the group's list
  * (+0x40, size + sentinel), sets child->parent, appends it (12-byte node from
  * fn_80079150, guarded), takes a reference (rc++), and converts the child's offset (+0x1A)
@@ -10,7 +11,7 @@
  * 0x8..0xB / 0x10..0x13 differ), which is exactly that swap: both are dead temporaries
  * read back right after being written, and the stores to the child are identical.
  *
- * Port caveat: ptAdd is an inline copy of the real function fn_801E32C8 (Pu + Pt); the
+ * Port caveat: ptAdd is an inline copy of the real function uiPointAdd (Pu + Pt); the
  * original inlines it. ptSub is its subtracting twin (no out-of-line copy found).
  */
 #include "game/rI_801DD7D4/types.h"
@@ -41,7 +42,7 @@ static inline void rPush(RList* l, LNode* const& e, RObj* c) {
 }
 struct Pt { s16 x, y; };
 struct Pu { u16 x, y; };
-/* inline copy of fn_801E32C8 (Pu + Pt) */
+/* inline copy of uiPointAdd (Pu + Pt) */
 static inline Pu ptAdd(const Pu& a, const Pt& b) { Pu r = a; r.x = (s16)r.x + b.x; r.y = (s16)r.y + b.y; return r; }
 static inline Pu ptSub(const Pu& a, const Pt& b) { Pu r = a; r.x = (s16)r.x - b.x; r.y = (s16)r.y - b.y; return r; }
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
@@ -51,7 +52,7 @@ typedef struct WC { void* vt; int rc; u8 p8[2]; Pu pos; u8 pe[0x1a - 0xe]; Pt of
 #endif
 extern "C" {
 
-void fn_801E2F40(WC* o, WC* c) {
+void uiWindowAddChild(WC* o, WC* c) {
     if (c != NULL) {
         if (listFind(&o->l40, (RObj*)c) == (LNode*)&o->l40.prev) {
             c->parent = o;

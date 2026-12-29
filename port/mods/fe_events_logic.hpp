@@ -19,9 +19,9 @@ struct ParamSpec {
 };
 
 // The plain-value parameters of a trigger kind (the others are string-table offsets). Ranges:
-// turn 0..9999 (fn_800614A8 caps the turn counter at 9999; 0 = any), phase -1..3 (-1 = any;
+// turn 0..9999 (phaseAdvance caps the turn counter at 9999; 0 = any), phase -1..3 (-1 = any;
 // GameData +0x11 cycles 0, 3, 1, 2), map tiles 0..63 (a map is at most 64 tiles; x1/y1 <= 0
-// count from the far edge, fn_8009F768), army -1..3 (-1 = any), command 0..255, both_ways 0..1.
+// count from the far edge, eventNodeMatchActionArea), army -1..3 (-1 = any), command 0..255, both_ways 0..1.
 inline const ParamSpec* param_specs(int kind, int* count) {
     static const ParamSpec turn[] = {{"turn_min", 0, 0, 9999}, {"turn_max", 1, 0, 9999}, {"phase", 2, -1, 3}};
     static const ParamSpec area[] = {{"x0", 0, 0, 63}, {"y0", 1, 0, 63}, {"x1", 2, -63, 63}, {"y1", 3, -63, 63},
@@ -48,7 +48,7 @@ inline const ParamSpec* find_param(int kind, const char* name) {
     return nullptr;
 }
 
-// Kinds run by fn_8009E900 that a mod may skip: turn (3), area (4), turn_end (6), talk (8),
+// Kinds run by eventCallerStep that a mod may skip: turn (3), area (4), turn_end (6), talk (8),
 // battle_talk (9), unit_action (15). Refused: flag_set (1, 2: gf_complete ends the chapter),
 // after_action (7: win and loss checks), unit_retreat / unit_defeat (10, 11: game over and
 // death quotes), and kinds 17 and 18 (meaning unknown). The other kinds never reach the hook.

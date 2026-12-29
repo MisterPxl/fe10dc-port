@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 #if TARGET_PC   /* Wii layout (CmdState lbl_803CA870) */
@@ -8,7 +9,7 @@ typedef struct RangeState { void* unit; u32 x4; u8 pad8[0x13 - 8]; u8 x13; u8 x1
 extern RangeState lbl_803CA870;
 extern char lbl_80379EF8[0x10];
 
-char* fn_800418C8(void)
+char* previewStealTargetsSlot30ConfirmSoundName(void)
 {
     return lbl_80379EF8;
 }

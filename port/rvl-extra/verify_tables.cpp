@@ -1,6 +1,6 @@
 /* tabledump PATH (bot command, verify.cpp): the FE10Data runtime tables as the game built them,
-   through its own lookups fn_8010B1B4 (person), fn_8010B1DC (class), fn_8010B204 (item),
-   fn_8010B22C (skill). tools/port/verify/tables.py parses FE10Data.cms from the disc on its
+   through its own lookups personRecordById (person), jobRecordById (class), itemRecordById (item),
+   skillRecordAt (skill). tools/port/verify/tables.py parses FE10Data.cms from the disc on its
    own and compares every field.
 
    Output, one record per line:
@@ -17,6 +17,7 @@
 
 #include "fe10/endian.h"
 #include "fe10/host.h"
+#include "fe10/names.h"
 
 extern "C" {
 extern int lbl_804CB790, lbl_804CB798, lbl_804CB7A0;
@@ -25,10 +26,10 @@ extern uint8_t* lbl_804CB794;
 extern uint8_t* lbl_804CB79C;
 extern uint8_t* lbl_804CB7A4;
 extern uint8_t* lbl_804CB7AC;
-void* fn_8010B1B4(int id);
-void* fn_8010B1DC(int id);
-void* fn_8010B204(int id);
-void* fn_8010B22C(int idx);
+void* personRecordById(int id);
+void* jobRecordById(int id);
+void* itemRecordById(int id);
+void* skillRecordAt(int idx);
 }
 
 namespace {
@@ -112,10 +113,10 @@ extern "C" int fe10_verify_tabledump(const char* path) {
     gTabs[2] = {'I', fe10_c32(lbl_804CB7A4), (uint32_t)lbl_804CB7A0, 0x50};
     gTabs[3] = {'S', fe10_c32(lbl_804CB7AC), lbl_804CB7A8, 0x2C};
     fprintf(f, "# counts P %d C %d I %d S %u\n", lbl_804CB790, lbl_804CB798, lbl_804CB7A0, lbl_804CB7A8);
-    for (int i = 1; i <= lbl_804CB790; i++) row(f, 'P', i, (const uint8_t*)fn_8010B1B4(i), 0xFC);
-    for (int i = 1; i <= lbl_804CB798; i++) row(f, 'C', i, (const uint8_t*)fn_8010B1DC(i), 0x11C);
-    for (int i = 1; i <= lbl_804CB7A0; i++) row(f, 'I', i, (const uint8_t*)fn_8010B204(i), 0x50);
-    for (uint32_t i = 0; i < lbl_804CB7A8; i++) row(f, 'S', (int)i, (const uint8_t*)fn_8010B22C((int)i), 0x2C);
+    for (int i = 1; i <= lbl_804CB790; i++) row(f, 'P', i, (const uint8_t*)personRecordById(i), 0xFC);
+    for (int i = 1; i <= lbl_804CB798; i++) row(f, 'C', i, (const uint8_t*)jobRecordById(i), 0x11C);
+    for (int i = 1; i <= lbl_804CB7A0; i++) row(f, 'I', i, (const uint8_t*)itemRecordById(i), 0x50);
+    for (uint32_t i = 0; i < lbl_804CB7A8; i++) row(f, 'S', (int)i, (const uint8_t*)skillRecordAt((int)i), 0x2C);
     fclose(f);
     fprintf(stderr, "fe10-verify: tabledump %s\n", path);
     return 0;

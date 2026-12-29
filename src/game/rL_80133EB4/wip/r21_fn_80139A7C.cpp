@@ -1,4 +1,5 @@
-/* fn_80139A7C (0x5D8): complete self-contained draft (round 21), the round 14 section of wip/near3.cpp unchanged.
+#include "game/names.h"
+/* zmapLoadResources (0x5D8): complete self-contained draft (round 21), the round 14 section of wip/near3.cpp unchanged.
  * Level `other`: 370 of 374 instructions, 14 masked lines, all in the quadtree set-up at the end:
  *   - the node count: the original keeps the outermost loop (`li r0,4; li r3,1; mtctr; addi r3,r3,0x15; bdnz;
  *     mulli r3,r3,0x34`) with the inner levels folded to 21; ours folds everything to `li r3,0x1144`
@@ -90,54 +91,54 @@ extern char* strcpy(char*, const char*);
 extern u8 lbl_80386148[];
 extern const char lbl_803694D4[];
 extern u8 lbl_803EC898[];
-extern void fn_8013A054(MM*);
+extern void zmapReleaseResources(MM*);
 #if TARGET_PC
-extern FE10_PROTO void* fn_80081050(void*, p32arg);
+extern FE10_PROTO void* procCreate(void*, p32arg);
 #else
-extern void* fn_80081050(void*, int);
+extern void* procCreate(void*, int);
 #endif
 extern void fn_80290DDC(char*, const char*, ...);
-extern void* fn_8017F37C(char*, const char*, const char*);
-extern u32 fn_8023F9F4(void*);
+extern void* stringConcatShared(char*, const char*, const char*);
+extern u32 fileTableFlagsOfName(void*);
 #if TARGET_PC
-extern FE10_PROTO void* fn_8023F1A4(void*, ptr32<const void>);
+extern FE10_PROTO void* fileLoadByName(void*, ptr32<const void>);
 #else
-extern void* fn_8023F1A4(void*, void*);
+extern void* fileLoadByName(void*, void*);
 #endif
-extern void* fn_80075D78(void*);
-extern void fn_8010DB48(char*);
-extern void fn_80136164(MM*);
-extern void fn_80136348(MM*);
-extern void fn_8013677C(MM*);
-extern void fn_801369BC(MM*);
+extern void* residentFileLoadLinked(void*);
+extern void disposFilesLoad(char*);
+extern void sceneryLoadMapData(MM*);
+extern void sceneryLoadLight(MM*);
+extern void sceneryLoadFog(MM*);
+extern void sceneryLoadShader(MM*);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(char*);
+extern FE10_PROTO void * residentSymbolFind(char*);
 #else
-extern int fn_80076F54(char*);
+extern int residentSymbolFind(char*);
 #endif
-extern void* fn_80077064(char*);
-extern void* fn_800791B0(int);
-extern void* fn_801C9FC4(Grp*, void*, char*);
-extern void fn_8013608C(MM*);
-extern void fn_801379F8(MM*, int);
-extern void fn_801475F4(void);
-extern void fn_8013AC48(MM*);
+extern void* residentDataFindByName(char*);
+extern void* heapAllocMain(int);
+extern void* sceneryEntryLoadFromBuffer(Grp*, void*, char*);
+extern void sceneryLoadMapInst(MM*);
+extern void sceneryRefreshTerrainAfterChange(MM*, int);
+extern void renderRingInit(void);
+extern void mapLoadSoundData(MM*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8013A8D8(MM*, p32arg);
+extern FE10_PROTO void mapLoadEnvSoundData(MM*, p32arg);
 #else
-extern void fn_8013A8D8(MM*, int);
+extern void mapLoadEnvSoundData(MM*, int);
 #endif
-extern void fn_8013AF10(MM*);
-extern Cam* fn_8000F470(void);
+extern void sceneryModelMatrixUpdate(MM*);
+extern Cam* gCameraGetActive(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8000FA18(p32arg, f32, f32);
+extern FE10_PROTO void gCameraSetDepthRange(p32arg, f32, f32);
 #else
-extern void fn_8000FA18(int, f32, f32);
+extern void gCameraSetDepthRange(int, f32, f32);
 #endif
-extern void* fn_8001D3B4(const char*);
-extern void* fn_801436DC(void*);
-extern void* fn_80146A4C(void*);
-extern void fn_8013A638(MM*);
+extern void* sheetLoad(const char*);
+extern void* procMapShaderSpawn(void*);
+extern void* procMapWeatherSpawn(void*);
+extern void sceneryApplySightMode(MM*);
 
 static inline QT* Alloc(MM* mm, u8 kind) {
     QT* q = &mm->x84[mm->x88++];
@@ -161,7 +162,7 @@ static inline int C0(int k) { return 1; }
 static inline int C1(int k) { int n = 1; if (k > 0) { for (int i = 0; i < 4; i++) n += C0(k - 1); } return n; }
 static inline int C2(int k) { int n = 1; if (k > 0) { for (int i = 0; i < 4; i++) n += C1(k - 1); } return n; }
 static inline int C3(int k) { int n = 1; if (k > 0) { for (int i = 0; i < 4; i++) n += C2(k - 1); } return n; }
-int fn_80139A7C(MM* mm, const char* name, void* heap) {
+int zmapLoadResources(MM* mm, const char* name, void* heap) {
     char path[0x40];
     char p2[0x40];
     char p3[0x40];
@@ -173,40 +174,40 @@ int fn_80139A7C(MM* mm, const char* name, void* heap) {
     void* d;
     /*E*/
     OSGetTime();
-    fn_8013A054(mm);
-    mm->x10 = fn_80081050(lbl_80386148, 4);
+    zmapReleaseResources(mm);
+    mm->x10 = procCreate(lbl_80386148, 4);
     strcpy(mm->name, name);
     switch (mm->xb1) {
     case 0: {
         s = lbl_803694D4;
         fn_80290DDC(path, s + 0x167, s + 0x155, name);
-        a = fn_8017F37C(path, s + 0x15B, s + 0x16D);
-        if (fn_8023F9F4(a) == 0x40000) a = fn_8017F37C(path, s + 0x15B, s + 0x172);
-        if (fn_8023F9F4(a) == 0x40000) return 0;
-        mm->x0 = fn_8023F1A4(a, heap);
+        a = stringConcatShared(path, s + 0x15B, s + 0x16D);
+        if (fileTableFlagsOfName(a) == 0x40000) a = stringConcatShared(path, s + 0x15B, s + 0x172);
+        if (fileTableFlagsOfName(a) == 0x40000) return 0;
+        mm->x0 = fileLoadByName(a, heap);
         {
             s = lbl_803694D4;
-            mm->x4 = fn_80075D78(fn_8017F37C(path, s + 0x177, 0));
+            mm->x4 = residentFileLoadLinked(stringConcatShared(path, s + 0x177, 0));
             mm->xd0 = 0.2f;
-            fn_8010DB48(mm->name);
-            fn_80136164(mm);
+            disposFilesLoad(mm->name);
+            sceneryLoadMapData(mm);
             *(f32*)(lbl_803EC898 + 0x1D424) = mm->xc4;
             *(f32*)(lbl_803EC898 + 0x1D428) = mm->xc8;
-            fn_80136348(mm);
-            fn_8013677C(mm);
-            fn_801369BC(mm);
+            sceneryLoadLight(mm);
+            sceneryLoadFog(mm);
+            sceneryLoadShader(mm);
             fn_80290DDC(p2, s + 0x99, mm->name);
         }
-        if (fn_80076F54(p2)) {
-            d = fn_80077064(p2);
-            if (mm->x50 > 0) mm->x8 = (Grp*)fn_800791B0(mm->x50 * 0xC0);
+        if (residentSymbolFind(p2)) {
+            d = residentDataFindByName(p2);
+            if (mm->x50 > 0) mm->x8 = (Grp*)heapAllocMain(mm->x50 * 0xC0);
             else mm->x8 = 0;
             g = mm->x8;
-            for (i = 0; i < mm->x50; i++, g++) d = fn_801C9FC4(g, d, path);
+            for (i = 0; i < mm->x50; i++, g++) d = sceneryEntryLoadFromBuffer(g, d, path);
         }
-        fn_8013608C(mm);
-        fn_801379F8(mm, 1);
-        fn_801475F4();
+        sceneryLoadMapInst(mm);
+        sceneryRefreshTerrainAfterChange(mm, 1);
+        renderRingInit();
         break;
     }
     case 1:
@@ -214,28 +215,28 @@ int fn_80139A7C(MM* mm, const char* name, void* heap) {
     case 3: {
         s = lbl_803694D4;
         fn_80290DDC(path, s + 0x167, s + 0x15F, name);
-        a = fn_8017F37C(path, s + 0x164, s + 0x16D);
-        if (fn_8023F9F4(a) == 0x40000) a = fn_8017F37C(path, s + 0x164, s + 0x172);
-        if (fn_8023F9F4(a) == 0x40000) return 0;
-        mm->x0 = fn_8023F1A4(a, heap);
+        a = stringConcatShared(path, s + 0x164, s + 0x16D);
+        if (fileTableFlagsOfName(a) == 0x40000) a = stringConcatShared(path, s + 0x164, s + 0x172);
+        if (fileTableFlagsOfName(a) == 0x40000) return 0;
+        mm->x0 = fileLoadByName(a, heap);
         {
             s = lbl_803694D4;
-            mm->x4 = fn_80075D78(fn_8017F37C(path, s + 0x177, 0));
+            mm->x4 = residentFileLoadLinked(stringConcatShared(path, s + 0x177, 0));
             mm->xd0 = 3.0f;
-            fn_80136164(mm);
-            fn_80136348(mm);
-            fn_8013677C(mm);
-            fn_801369BC(mm);
+            sceneryLoadMapData(mm);
+            sceneryLoadLight(mm);
+            sceneryLoadFog(mm);
+            sceneryLoadShader(mm);
             fn_80290DDC(p3, s + 0x99, mm->name);
         }
-        if (fn_80076F54(p3)) {
-            d = fn_80077064(p3);
-            if (mm->x50 > 0) mm->x8 = (Grp*)fn_800791B0(mm->x50 * 0xC0);
+        if (residentSymbolFind(p3)) {
+            d = residentDataFindByName(p3);
+            if (mm->x50 > 0) mm->x8 = (Grp*)heapAllocMain(mm->x50 * 0xC0);
             else mm->x8 = 0;
             g = mm->x8;
-            for (i = 0; i < mm->x50; i++, g++) d = fn_801C9FC4(g, d, path);
+            for (i = 0; i < mm->x50; i++, g++) d = sceneryEntryLoadFromBuffer(g, d, path);
         }
-        fn_8013608C(mm);
+        sceneryLoadMapInst(mm);
         break;
     }
     case 4:
@@ -248,26 +249,26 @@ int fn_80139A7C(MM* mm, const char* name, void* heap) {
         mm->xd0 = 3.0f;
         break;
     }
-    fn_8013AC48(mm);
-    fn_8013A8D8(mm, 0);
-    mm->x84 = (QT*)fn_800791B0(C3(3) * 0x34);
+    mapLoadSoundData(mm);
+    mapLoadEnvSoundData(mm, 0);
+    mm->x84 = (QT*)heapAllocMain(C3(3) * 0x34);
     mm->x88 = 0;
     mm->x80 = B3(mm, 3);
-    fn_8013AF10(mm);
+    sceneryModelMatrixUpdate(mm);
     {
-        Cam* c = fn_8000F470();
+        Cam* c = gCameraGetActive();
         c->x14c = 30.0f;
         c->x148 = c->xc / c->x10;
-        fn_8000FA18(0, 2.0f, 2000.0f);
+        gCameraSetDepthRange(0, 2.0f, 2000.0f);
     }
     {
         s = lbl_803694D4;
-        fn_8023F1A4((void*)(s + 0x17F), 0);
-        mm->x7c = fn_8001D3B4(s + 0x18F);
+        fileLoadByName((void*)(s + 0x17F), 0);
+        mm->x7c = sheetLoad(s + 0x18F);
     }
-    mm->x14 = fn_801436DC(mm->x10);
-    mm->x18 = fn_80146A4C(mm->x10);
-    fn_8013A638(mm);
+    mm->x14 = procMapShaderSpawn(mm->x10);
+    mm->x18 = procMapWeatherSpawn(mm->x10);
+    sceneryApplySightMode(mm);
     mm->xb4 |= 0x40000000;
     OSGetTime();
     return 1;

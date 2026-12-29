@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO M2C_UNK fn_80169E30(void *, s32, void *, void *);
+FE10_PROTO M2C_UNK aiUseItemLive(void *, s32, void *, void *);
 #else
-M2C_UNK fn_80169E30(s32, s32, s32, s32);
+M2C_UNK aiUseItemLive(s32, s32, s32, s32);
 #endif
 
-void fn_8016A27C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
+void aiUseItemRecover(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
 #if TARGET_PC
-    fn_80169E30(fe10_i2p(arg0), arg1, fe10_i2p(arg2), fe10_i2p(arg3));
+    aiUseItemLive(fe10_i2p(arg0), arg1, fe10_i2p(arg2), fe10_i2p(arg3));
 #else
-    fn_80169E30(arg0, arg1, arg2, arg3);
+    aiUseItemLive(arg0, arg1, arg2, arg3);
 #endif
 }

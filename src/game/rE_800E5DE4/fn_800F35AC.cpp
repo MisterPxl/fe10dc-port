@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 struct Nd { u32 a, b, c, d; };
 #if TARGET_PC
@@ -62,21 +63,21 @@ extern u8 lbl_804CB73C, lbl_804CB73D, lbl_804CB73E, lbl_804CB73F, lbl_804CB740, 
 extern Un* lbl_804CB810;
 extern "C" {
 #if TARGET_PC
-FE10_PROTO p32ret fn_8001D3B4(const char*);
+FE10_PROTO p32ret sheetLoad(const char*);
 #else
-u32 fn_8001D3B4(const char*);
+u32 sheetLoad(const char*);
 #endif
-void* fn_80078CCC(int, const char*, int);
+void* heapAllocActive(int, const char*, int);
 void DCFlushRange(void*, u32);
 int fn_8030585C(int, int, int, int, int);
 #if TARGET_PC
-FE10_PROTO p32ret fn_80079940(int, int);
+FE10_PROTO p32ret heapAllocAligned(int, int);
 #else
-u32 fn_80079940(int, int);
+u32 heapAllocAligned(int, int);
 #endif
-void fn_8010E41C(u8*, int);
+void armyRelationTableBuild(u8*, int);
 static inline Un* UAt(u8 id) { return id ? &lbl_804CB810[id - 1] : 0; }
-void fn_800F35AC(void) {
+void unitAnimSystemInit(void) {
     /*P*/
     int i;
     int z;
@@ -88,8 +89,8 @@ void fn_800F35AC(void) {
     Un* u;
 /*E*/
     u8 mask[0x10];
-    lbl_804CB730 = fn_8001D3B4(lbl_80367BA4);
-    p = (Pl*)fn_80078CCC(0x1c, lbl_804CA4BC, 0);
+    lbl_804CB730 = sheetLoad(lbl_80367BA4);
+    p = (Pl*)heapAllocActive(0x1c, lbl_804CA4BC, 0);
     if (p) {
         p->pool = 0;
         p->st = 0;
@@ -100,11 +101,11 @@ void fn_800F35AC(void) {
     }
     lbl_804CB748 = p;
     p->n = 0x40;
-    p->pool = (Nd*)fn_80078CCC(0x400, lbl_804CA4B8, 0);
+    p->pool = (Nd*)heapAllocActive(0x400, lbl_804CA4B8, 0);
 #if TARGET_PC
-    p->st = (ptr32<Nd>*)fn_80078CCC(0x104, lbl_804CA4B4, 0);
+    p->st = (ptr32<Nd>*)heapAllocActive(0x104, lbl_804CA4B4, 0);
 #else
-    p->st = (Nd**)fn_80078CCC(0x104, lbl_804CA4B4, 0);
+    p->st = (Nd**)heapAllocActive(0x104, lbl_804CA4B4, 0);
 #endif
     DCFlushRange(p->pool, 0x400);
     DCFlushRange(p->st, 0x104);
@@ -129,9 +130,9 @@ void fn_800F35AC(void) {
     p->st[p->n] = 0;
     p->xc = 0;
     p->x10 = 0;
-    lbl_804CB734 = fn_80079940(fn_8030585C(0x260, 0x1c0, 0x27, 0, 0), 0x40);
-    lbl_804CB738 = fn_80079940(fn_8030585C(0x98, 0x70, 0, 0, 0), 0x40);
-    fn_8010E41C(mask, 5);
+    lbl_804CB734 = heapAllocAligned(fn_8030585C(0x260, 0x1c0, 0x27, 0, 0), 0x40);
+    lbl_804CB738 = heapAllocAligned(fn_8030585C(0x98, 0x70, 0, 0, 0), 0x40);
+    armyRelationTableBuild(mask, 5);
     for (j = 1; j < 0xff; j++) {
         u = UAt(j);
         if (u->xec && mask[u->xf4->x8]) {

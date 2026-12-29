@@ -115,8 +115,8 @@ inline string iid(const string& id) { return "IID_" + id; }
 inline string fid(const string& id) { return "FID_" + id; }
 inline string large_fid(const string& id) { return "FID_L_" + id; } // the game looks for "FID_L_"
 inline string flag_name(const string& id) { return "C_" + id; }
-// Of the texts of the goals of chapter n. The game keeps each label in 12 bytes with its end (fn_80062318,
-// fn_8006234C), too short for the ID of a chapter.
+// Of the texts of the goals of chapter n. The game keeps each label in 12 bytes with its end (chapterWinTermSet,
+// chapterLoseTermSet), too short for the ID of a chapter.
 inline string goal_label(const string& kind, size_t n) { return kind + "_c" + std::to_string(n + 1); }
 inline string win_label(size_t n) { return goal_label("MW", n); }
 // The defeats, in the order of the screen: the units, then the turn limit.

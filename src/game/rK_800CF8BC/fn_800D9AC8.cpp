@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit commands split from fn_800D7D74.cpp. The unit lookup is written in place because a variable assigned from the UnitId inline ignores declaration order. */
 #include "game/rK_800CF8BC/types.h"
 #include "game/rH_80112B48/map.h"
@@ -279,58 +280,58 @@ extern UColor lbl_80413BF8[];
 extern UColor lbl_80413BE8[];
 
 extern "C" {
-OptProc* fn_80083B84(u8*);
-void* fn_8009E898();
-void* fn_800A237C();
-OptProc* fn_80081050(u8*, void*);
-void fn_801476E8();
-int fn_8011F5B4(Unit*);
-void fn_800F39DC(Unit*);
-void fn_80126EB0(Unit*, int, int);
-void fn_800F4B94(Unit*, int);
+OptProc* procFindByScript(u8*);
+void* eventParentGet();
+void* procTutEventFind();
+OptProc* procCreate(u8*, void*);
+void fogBufferRebuild();
+int unitIsScriptMovable(Unit*);
+void unitMapPositionRefresh(Unit*);
+void unitSetTilePosition(Unit*, int, int);
+void unitAnimModeApply(Unit*, int);
 #if TARGET_PC
-FE10_PROTO void fn_8010316C(Unit*, int, p32arg, p32arg, p32arg);
+FE10_PROTO void unitTurnByDirection(Unit*, int, p32arg, p32arg, p32arg);
 #else
-void fn_8010316C(Unit*, int, int, int, int);
+void unitTurnByDirection(Unit*, int, int, int, int);
 #endif
-void fn_80103410(Unit*, void*, int, void*);
-void fn_80114D00(Map*);
+void muWalkSpawnForPath(Unit*, void*, int, void*);
+void mapUnitsAndFogRefresh(Map*);
 #if TARGET_PC
-FE10_PROTO void* fn_8010B964(Unit*, s8*, s8*, p32arg, p32arg);
+FE10_PROTO void* unitRouteToFreeTile(Unit*, s8*, s8*, p32arg, p32arg);
 #else
-void* fn_8010B964(Unit*, s8*, s8*, int, int);
+void* unitRouteToFreeTile(Unit*, s8*, s8*, int, int);
 #endif
-int fn_800FC09C(Unit*, f32);
-int fn_800DADA0(int, int, int, int, int);
-u8* fn_800C3558();
-void* fn_8013B9A8();
-void fn_80134E98(int, int, int, UColor);
+int unitTurnStepCompute(Unit*, f32);
+int scriptUnitAnimEx(int, int, int, int, int);
+u8* scriptVmGetCurrent();
+void* sceneryRootGet();
+void mapHazeSet(int, int, int, UColor);
 #if TARGET_PC
-FE10_PROTO void fn_80131294(int, int, ptr32<const void>, f32, f32, f32);
+FE10_PROTO void eventCameraAddKey(int, int, ptr32<const void>, f32, f32, f32);
 #else
-void fn_80131294(int, int, void*, f32, f32, f32);
+void eventCameraAddKey(int, int, void*, f32, f32, f32);
 #endif
 char* strcpy(char*, const char*);
-int fn_801CA248(void*);
-int fn_801CA260(void*);
+int sceneryEntryIsOpen(void*);
+int sceneryEntryIsClosed(void*);
 #if TARGET_PC
-int fn_80135F88(void*, void*, ptr32<void>*);
+int sceneryCollectAdjacentFresh(void*, void*, ptr32<void>*);
 #else
-int fn_80135F88(void*, void*, void**);
+int sceneryCollectAdjacentFresh(void*, void*, void**);
 #endif
-void fn_801CA444(void*, int);
-void fn_801CA49C(void*, int);
-void fn_801476E8();
-int fn_800DD7C4(int, int);
-int fn_800DD940(int, int);
-void* fn_800E45B0(int);
+void sceneryEntryOpenInstant(void*, int);
+void sceneryEntryCloseInstant(void*, int);
+void fogBufferRebuild();
+int scriptInstantDoorOpen(int, int);
+int scriptInstantDoorClose(int, int);
+void* effectTaskFindById(int);
 
 static inline OptProc* OptGet() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p;
     }
-    p = fn_80081050(lbl_80384018, fn_8009E898());
+    p = procCreate(lbl_80384018, eventParentGet());
     p->fl = 0x2C0;
     p->x32 = -1;
     p->x34 = -1;
@@ -356,19 +357,19 @@ static inline OptProc* OptGet() {
 }
 
 static inline void* Parent30() {
-    void* q = fn_800A237C();
+    void* q = procTutEventFind();
     if (q == 0) {
-        q = fn_8009E898();
+        q = eventParentGet();
     }
     return q;
 }
 
 static inline OptProc* Get30() {
-    OptProc* p = fn_80083B84(lbl_80384030);
+    OptProc* p = procFindByScript(lbl_80384030);
     if (p) {
         return p;
     }
-    return fn_80081050(lbl_80384030, Parent30());
+    return procCreate(lbl_80384030, Parent30());
 }
 
 static inline Unit* UnitId(int id) {
@@ -380,7 +381,7 @@ static inline Unit* UnitId(int id) {
 }
 
 static inline BOOL Has30() {
-    return fn_80083B84(lbl_80384030) != 0;
+    return procFindByScript(lbl_80384030) != 0;
 }
 
 #define BITSET(name, m) \
@@ -405,7 +406,7 @@ static inline BOOL Has30() {
 
 
 static inline u16 OptFlags() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->fl;
     }
@@ -413,25 +414,25 @@ static inline u16 OptFlags() {
 }
 
 static inline int OptX38() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->x38;
     }
     return -1;
 }
 
-int fn_800D9C80(const char** ps, int def);
+int scriptUnitMoveParseInt(const char** ps, int def);
 
 #define UNIT_CHECK(u) \
     if (u == 0 || u->person == 0) { \
         return 0; \
     } \
-    if (fn_8011F5B4(u) == 0) { \
+    if (unitIsScriptMovable(u) == 0) { \
         return 0; \
     }
 
 static inline BOOL TurnSnap(Unit* u) {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p && p->b45 == 0) {
         return 0;
     }
@@ -440,23 +441,23 @@ static inline BOOL TurnSnap(Unit* u) {
 
 static inline int TurnFrames(Unit* u, int angle, int dur) {
     if (dur < 0) {
-        return fn_800FC09C(u, angle);
+        return unitTurnStepCompute(u, angle);
     }
     return dur / 16.666666f;
 }
 
 #pragma use_lmw_stmw off
 
-int fn_800DADA0(int id, int s, int scale, int dur, int x);
+int scriptUnitAnimEx(int id, int s, int scale, int dur, int x);
 #pragma use_lmw_stmw on
 
 static inline void SceneDirty() {
-    u8* s = fn_800C3558();
+    u8* s = scriptVmGetCurrent();
     s[0x1C] = 1;
 }
 
 static inline void MapTint(int a, int b, int c, UColor col) {
-    fn_80134E98(a, b, c, col);
+    mapHazeSet(a, b, c, col);
 }
 
 static inline void ColSet(UColor* d, UColor c) {
@@ -467,7 +468,7 @@ static inline void ColSet(UColor* d, UColor c) {
 }
 
 static inline int OptO48() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->o48;
     }
@@ -477,7 +478,7 @@ static inline int OptO48() {
 #define TINT(name, k) \
     int name(int a, int b, int c, int d) { \
         f32 w = OptO48(); \
-        fn_80131294(k, a, 0, b / w, c / w, d / w); \
+        eventCameraAddKey(k, a, 0, b / w, c / w, d / w); \
         return 1; \
     }
 
@@ -487,7 +488,7 @@ static inline int OptO48() {
 #pragma use_lmw_stmw on
 
 static inline BOOL EffBusy() {
-    return fn_80083B84(lbl_80384110) != 0;
+    return procFindByScript(lbl_80384110) != 0;
 }
 
 static inline void NotifyOpen(void* e2) {
@@ -496,9 +497,9 @@ static inline void NotifyOpen(void* e2) {
 #else
     void* list[16];
 #endif
-    void* mm = fn_8013B9A8();
+    void* mm = sceneryRootGet();
     if (mm) {
-        int n = fn_80135F88(mm, e2, list);
+        int n = sceneryCollectAdjacentFresh(mm, e2, list);
 #if TARGET_PC
         ptr32<void>* q = list;
 #else
@@ -507,8 +508,8 @@ static inline void NotifyOpen(void* e2) {
         int i = 0;
         for (; i < n; q++, i++) {
             void* t = *q;
-            if (fn_801CA248(t) == 0) {
-                fn_801CA444(t, 0);
+            if (sceneryEntryIsOpen(t) == 0) {
+                sceneryEntryOpenInstant(t, 0);
             }
         }
     }
@@ -520,9 +521,9 @@ static inline void NotifyClose(void* e2) {
 #else
     void* list[16];
 #endif
-    void* mm = fn_8013B9A8();
+    void* mm = sceneryRootGet();
     if (mm) {
-        int n = fn_80135F88(mm, e2, list);
+        int n = sceneryCollectAdjacentFresh(mm, e2, list);
 #if TARGET_PC
         ptr32<void>* q = list;
 #else
@@ -531,16 +532,16 @@ static inline void NotifyClose(void* e2) {
         int i = 0;
         for (; i < n; q++, i++) {
             void* t = *q;
-            if (fn_801CA260(t) == 0) {
-                fn_801CA49C(t, 0);
+            if (sceneryEntryIsClosed(t) == 0) {
+                sceneryEntryCloseInstant(t, 0);
             }
         }
     }
 }
 
-int fn_800DD7C4(int x, int y);
+int scriptInstantDoorOpen(int x, int y);
 
-int fn_800DD940(int x, int y);
+int scriptInstantDoorClose(int x, int y);
 
 #pragma use_lmw_stmw off
 
@@ -553,7 +554,7 @@ static inline void* ObjGet(u32 id) {
     if (id >= 0x10000) {
         return 0;
     }
-    return fn_800E45B0((u16)id);
+    return effectTaskFindById((u16)id);
 }
 
 #pragma use_lmw_stmw off
@@ -563,7 +564,7 @@ static inline void* ObjGet(u32 id) {
 
 #pragma use_lmw_stmw on
 
-int fn_800D9AC8(int id, int ax, int ay) {
+int scriptUnitMovePos(int id, int ax, int ay) {
     u16 fl;
     Unit* u;
     void* path;
@@ -578,13 +579,13 @@ int fn_800D9AC8(int id, int ax, int ay) {
     if (u == 0 || u->person == 0) {
         return 0;
     }
-    if (fn_8011F5B4(u) == 0) {
+    if (unitIsScriptMovable(u) == 0) {
         return 0;
     }
     fl = OptFlags();
     x = ax;
     y = ay;
-    path = fn_8010B964(u, &x, &y, 0, 0);
+    path = unitRouteToFreeTile(u, &x, &y, 0, 0);
 #if TARGET_PC
     /* With no way to the tile the path can lead anywhere and has no end: the unit would walk off the map for good. A script of
        a campaign can ask for that (docs/formats/maps_events.md 4.5). A real path always ends on its tile. */
@@ -599,20 +600,20 @@ int fn_800D9AC8(int id, int ax, int ay) {
     }
 #endif
     if (path) {
-        fn_80126EB0(u, (s8)*(u8*)&x, (s8)*(u8*)&y);
+        unitSetTilePosition(u, (s8)*(u8*)&x, (s8)*(u8*)&y);
         if (lbl_804CB700 & 0x8001) {
-            fn_800F4B94(u, OptX38());
-            fn_8010316C(u, fl & 0xF, 0, 0, 0);
-            fn_800F39DC(u);
+            unitAnimModeApply(u, OptX38());
+            unitTurnByDirection(u, fl & 0xF, 0, 0, 0);
+            unitMapPositionRefresh(u);
         } else {
-            fn_80103410(u, path, fl, Get30());
+            muWalkSpawnForPath(u, path, fl, Get30());
         }
     }
-    fn_80114D00(&lbl_803EC898);
+    mapUnitsAndFogRefresh(&lbl_803EC898);
     return 1;
 }
 
-int fn_800D9CE8(int id, const char* s) {
+int scriptUnitMoveRoute(int id, const char* s) {
     int fl;
     Unit* u;
     id = (u8)id;
@@ -628,7 +629,7 @@ int fn_800D9CE8(int id, const char* s) {
     if (u == 0 || u->person == 0) {
         return 0;
     }
-    if (fn_8011F5B4(u) == 0) {
+    if (unitIsScriptMovable(u) == 0) {
         return 0;
     }
     fl = OptFlags() | 0x400;
@@ -639,23 +640,23 @@ int fn_800D9CE8(int id, const char* s) {
         buf[0] = x;
         buf[1] = y;
         while (*s) {
-            x = fn_800D9C80(&s, x);
-            y = fn_800D9C80(&s, y);
+            x = scriptUnitMoveParseInt(&s, x);
+            y = scriptUnitMoveParseInt(&s, y);
             o[0] = x;
             o[1] = y;
             o += 2;
         }
         *o = 0x40;
-        fn_80126EB0(u, (s8)x, (s8)y);
+        unitSetTilePosition(u, (s8)x, (s8)y);
     }
     if (lbl_804CB700 & 0x8001) {
-        fn_800F4B94(u, OptX38());
-        fn_8010316C(u, fl & 0xF, 0, 0, 0);
-        fn_800F39DC(u);
+        unitAnimModeApply(u, OptX38());
+        unitTurnByDirection(u, fl & 0xF, 0, 0, 0);
+        unitMapPositionRefresh(u);
     } else {
-        fn_80103410(u, buf, fl, Get30());
+        muWalkSpawnForPath(u, buf, fl, Get30());
     }
-    fn_80114D00(&lbl_803EC898);
+    mapUnitsAndFogRefresh(&lbl_803EC898);
     return 1;
 }
 }

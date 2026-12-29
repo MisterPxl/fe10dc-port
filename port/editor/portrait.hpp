@@ -33,7 +33,7 @@ Tile place_of(const std::vector<Picture>& frames, const Picture& still, bool mou
 struct Pose { int mouth = 2, eyes = 0; };
 inline bool operator==(Pose a, Pose b) { return a.mouth == b.mouth && a.eyes == b.eyes; }
 Picture posed(const Picture& still, const Moving& mouth, const Moving& eyes, Pose pose);
-// How the game moves them, a step each sixtieth of a second: fn_800C6468 for the mouth, fn_800C6ADC and fn_800C6634 for the
+// How the game moves them, a step each sixtieth of a second: portraitMouthUpdate for the mouth, faceEyeCtrlRestWait and portraitEyeStep for the
 // eyes. The pauses between sentences are our own, since the text makes them.
 class Acting {
     unsigned chance = 1;

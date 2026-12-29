@@ -1,4 +1,5 @@
-/* fn_800D194C: exact (round 18). Helpers from fn_800D1818.cpp (exported bodies removed). BarTopW is a wrapper that only sets the stack slot order of the two bar colours. */
+#include "game/names.h"
+/* moviePlayerUpdate: exact (round 18). Helpers from fn_800D1818.cpp (exported bodies removed). BarTopW is a wrapper that only sets the stack slot order of the two bar colours. */
 #include "game/rK_800CF8BC/types.h"
 
 #pragma use_lmw_stmw on
@@ -123,104 +124,104 @@ struct ChapProc {
 static const Color k1 = {0, 0, 0, 0xFF};
 static const Color k2 = {0, 0, 0, 0xFF};
 extern "C" {
-int fn_801D09F0();
-void* fn_802356AC();
-void fn_80236218(int);
-int fn_8024DE78();
-int fn_80236384(void*, int, int);
-void fn_8023731C(void*);
-void fn_80237364(void*);
-int fn_80236680();
-void* fn_80078D9C(int, char*, int);
-void fn_80236738(void* buf);
-int fn_80236A5C(int, int, int);
-void fn_80237958(int, int);
-void fn_80236CDC();
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E7DC(int);
-void fn_8007E7E8(int);
-void fn_8007E84C(int);
-void fn_8007E174(void*, int);
-void fn_8007E7B4();
+int widescreenFlagGet();
+void* displayRenderModeGet();
+void moviePlayerInit(int);
+int soundOutputModeGetLocked();
+int moviePlayerOpenFile(void*, int, int);
+void moviePlayerGetVideoInfo(void*);
+void moviePlayerGetAudioInfo(void*);
+int moviePlayerGetBufferSize();
+void* heapAllocFileCacheMode(int, char*, int);
+void moviePlayerSetBuffer(void* buf);
+int moviePlayerStartTransfer(int, int, int);
+void moviePlayerSetVolume(int, int);
+void moviePlayerPlay();
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void gfxStateBegin();
+void gfxStateEnd();
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetAlphaScale(int);
+void gfxSetRgbScale(int);
+void drawStateWidescreenSqueeze(int);
+void gfxStateLoadTexture(void*, int);
+void gfxClearStateCallback();
 #if TARGET_PC
-FE10_PROTO void fn_8007E374(void*, p32arg, int);
+FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-void fn_8007E374(void*, int, int);
+void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_80080348(f32, f32, f32, f32);
-void fn_80080368(f32, f32, f32, f32);
-void fn_80080508(Color);
-void fn_800804D4(int, int, int, int);
-void fn_80080308();
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadCorner0(f32, f32, f32, f32);
+void gfxSetQuadCorner1(f32, f32, f32, f32);
+void gfxSetColourPacked(Color);
+void gfxSetColour(int, int, int, int);
+void gfxDrawEnd();
 #if TARGET_PC
-void fn_80080928(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+void drawStateCallbackSetAlt(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-void fn_80080928(void*, void*);
+void drawStateCallbackSetAlt(void*, void*);
 #endif
-int fn_802373AC();
-void fn_802373BC();
-void fn_8023721C(void*, int, int, int, Color, int, int);
-void fn_80236D3C();
-void fn_8023662C();
-void fn_80236334();
-void fn_80079474(void*);
-void fn_80078E24(void*);
-int fn_8023F9F4(const char*);
-void* fn_80081050(u8*, void*);
-void* fn_800791B0(int);
+int moviePlayerGetState();
+void moviePlayerDrawDoneCallback();
+void moviePlayerDrawFrame(void*, int, int, int, Color, int, int);
+void moviePlayerStop();
+void moviePlayerCloseFile();
+void moviePlayerShutdown();
+void heapFreeMainTwin(void*);
+void gameHeapFree(void*);
+int fileTableFlagsOfName(const char*);
+void* procCreate(u8*, void*);
+void* heapAllocMain(int);
 void fn_802910CC(char*, const char*, int);
-void* fn_80075FB4(u8*, int);
-void* fn_80076F54(const char*);
+void* residentFileLoadLinkedFlags(u8*, int);
+void* residentSymbolFind(const char*);
 char* fn_80291314(const char*, int);
 int fn_80291C44(const char*, const char*);
-u8* fn_8024BC94();
+u8* saveSystemBlockAddress();
 int fn_80290D04(char*, int, const char*, ...);
-void fn_8023F1A0(char*, int);
-void* fn_80085708(const char*);
+void filePreloadByName(char*, int);
+void* nodeTableFindByName(const char*);
 #if TARGET_PC
-FE10_PROTO struct ItemRec * fn_8010B100(p32arg);
+FE10_PROTO struct ItemRec * chapterRecordByName(p32arg);
 #else
-int fn_8010B100(int);
+int chapterRecordByName(int);
 #endif
-void fn_80081A90(void*);
-void fn_800068A0(void*, char*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_800D1B4C(MovProc* p, Color c, int a, int b, f32 f);
-void fn_800D1818(MovProc* p);
+void nodeDestroy(void*);
+void tplLoadAndBind(void*, char*);
+f32 easeValue(int, f32, f32, f32, f32);
+void moviePlayerDrawScaled(MovProc* p, Color c, int a, int b, f32 f);
+void moviePlayerStart(MovProc* p);
 
 
 static inline BOOL IsEnd(MovProc* p) {
     BOOL r = 0;
     if (p->b58 == 0) {
-        r = fn_802373AC() == 3;
+        r = moviePlayerGetState() == 3;
     }
     return r;
 }
 
 static inline void BarTop() {
-    fn_800800D4(1);
+    gfxDrawBegin(1);
     {
         int h = 0x34;
-        fn_80080388(0.0f, 0.0f, 608.0f, h);
+        gfxSetQuadRect(0.0f, 0.0f, 608.0f, h);
     }
-    fn_80080508(k1);
-    fn_80080308();
+    gfxSetColourPacked(k1);
+    gfxDrawEnd();
 }
 
 static inline void BarBottom() {
-    fn_800800D4(1);
+    gfxDrawBegin(1);
     {
         int y = 0x18C;
-        fn_80080388(0.0f, y, 608.0f, 448.0f);
+        gfxSetQuadRect(0.0f, y, 608.0f, 448.0f);
     }
-    fn_80080508(k2);
-    fn_80080308();
+    gfxSetColourPacked(k2);
+    gfxDrawEnd();
 }
 
 static inline void BarTopW() { BarTop(); }
@@ -229,14 +230,14 @@ static inline void Bars() {
     BarBottom();
 }
 
-void fn_800D194C(MovProc* p);
-void fn_800D1B4C(MovProc* p, Color c, int a, int b, f32 f);
+void moviePlayerUpdate(MovProc* p);
+void moviePlayerDrawScaled(MovProc* p, Color c, int a, int b, f32 f);
 
-void fn_800D1CA4(MovProc* p);
+void moviePlayerDestroy(MovProc* p);
 
 
 static inline s8 Lang() {
-    return fn_8024BC94()[0x1BC8];
+    return saveSystemBlockAddress()[0x1BC8];
 }
 
 static inline const char* LangStr() {
@@ -249,14 +250,14 @@ static inline void CapCreate(MovProc* p, const char* s) {
     u32 cnt;
     CapName* n;
     CapMain* c;
-    c = (CapMain*)fn_80081050(lbl_80383C70, p);
+    c = (CapMain*)procCreate(lbl_80383C70, p);
     c->o30 = 0;
-    c->o34 = fn_80075FB4(lbl_80383D28, 0x80);
+    c->o34 = residentFileLoadLinkedFlags(lbl_80383D28, 0x80);
     c->o38 = 0;
     c->o3C = 0;
     c->t = 0;
     {
-        u32* t = (u32*)fn_80076F54(lbl_80383D18);
+        u32* t = (u32*)residentSymbolFind(lbl_80383D18);
 #if TARGET_PC
         cnt = fe10_ld32(t); /* caption list: big-endian */
 #else
@@ -266,7 +267,7 @@ static inline void CapCreate(MovProc* p, const char* s) {
     }
     for (i = 0; i < cnt; i++, n++) {
         if (fn_80291C44(n->name, fn_80291314(s, '/') + 1) == 0) {
-            c->o30 = (char*)fn_800791B0(0x100);
+            c->o30 = (char*)heapAllocMain(0x100);
             {
                 const char* l = LangStr();
 #if TARGET_PC
@@ -276,62 +277,62 @@ static inline void CapCreate(MovProc* p, const char* s) {
 #endif
             }
             c->o30[0xFF] = 0;
-            if (fn_8023F9F4(c->o30) != 0x40000) {
-                fn_8023F1A0(c->o30, 0x2080);
+            if (fileTableFlagsOfName(c->o30) != 0x40000) {
+                filePreloadByName(c->o30, 0x2080);
                 c->o3C = n->e + 2;
                 break;
             }
         }
     }
     if (c->o3C == 0) {
-        fn_80083DC4(c, 2);
+        procScriptGotoState(c, 2);
     }
 }
 
-void fn_800D1D14(const char* name, u8 a, u8 b);
+void moviePlayWithCaptions(const char* name, u8 a, u8 b);
 
-void fn_800D1EDC(const char* name, int vol, u8 a, u8 b);
-void fn_800D20A4();
+void moviePlayWithCaptionsVolume(const char* name, int vol, u8 a, u8 b);
+void movieVolumeMute();
 
-void fn_800D20B0();
+void movieStopRequest();
 
-int fn_800D20EC();
+int movieIsPlaying();
 
-int fn_800D2150();
+int movieProcIsActive();
 
-void fn_800D2188(ChapProc* p);
+void chapterNamePlayLoad(ChapProc* p);
 
-void fn_800D2294(ChapProc* p);
+void chapterNamePlayUpdate(ChapProc* p);
 
 }
 
 /* ---- from rK_800CF8BC/wip/fn_800D1818.cpp ---- */
 extern "C" {
-/* fn_800D194C: ['DIFF fn_800D194C: 10 of 128 words differ'] */
-void fn_800D194C(MovProc* p) {
-    fn_8007E154();
-    fn_8007E4E4((0x260 - p->w) / 2, (0x1C0 - p->h) / 2, 10.0f, 1.0f);
-    fn_8007E7DC(0xFF);
-    fn_8007E7E8(0x80);
-    fn_8007E174(0, 0x12);
-    fn_8007E164();
-    if (fn_801D09F0() == 0 && p->b59) {
+/* moviePlayerUpdate: ['DIFF moviePlayerUpdate: 10 of 128 words differ'] */
+void moviePlayerUpdate(MovProc* p) {
+    gfxStateBegin();
+    transformSetTranslateScale((0x260 - p->w) / 2, (0x1C0 - p->h) / 2, 10.0f, 1.0f);
+    gfxSetAlphaScale(0xFF);
+    gfxSetRgbScale(0x80);
+    gfxStateLoadTexture(0, 0x12);
+    gfxStateEnd();
+    if (widescreenFlagGet() == 0 && p->b59) {
         Bars();
     }
-    fn_8007E154();
-    fn_8007E174(0, 0x410);
-    fn_8007E164();
-    fn_800800D4(0xC);
-    fn_80080928(fn_800D1B4C, p);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, 0x410);
+    gfxStateEnd();
+    gfxDrawBegin(0xC);
+    drawStateCallbackSetAlt(moviePlayerDrawScaled, p);
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     if (IsEnd(p)) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
-    if (fn_802373AC() == 5) {
-        fn_80083B78(p);
+    if (moviePlayerGetState() == 5) {
+        nodeUnblock(p);
     }
 }
 }

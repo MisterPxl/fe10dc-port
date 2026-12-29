@@ -601,7 +601,7 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
     };
     // As the disc's: the map is built behind a black screen. The lights stand on the screen, not on the map: they go before
     // the camera does and come back after it. 0x100 and 0x1000 say that the places are pixels of the map, and
-    // 0x100000 that a portrait has its place on the screen: fn_80095294, fn_80095514, fn_80096C28.
+    // 0x100000 that a portrait has its place on the screen: scriptGMapMove, scriptGMapPointOn, scriptFaceCreate.
     auto world = [&](const Line& line) {
         constexpr int slow = 90, on_the_map = 0x100, light = 100 | 0x1000, on_the_screen = 0x100000;
         constexpr int colors[]{0x8c3120, 0x208c31, 0x20318c, 0x8c7a20}; // of map_colors, the first and the third are the disc's
@@ -1085,7 +1085,7 @@ Bytes ending_script() {
 
 // FE10Epilogue.bin: who the ending shows, in order, and with which texts. A count, then 11 words each:
 // person, text if alive, if missing, if dead, two special pairs, a byte. The game reads on without a limit
-// when nobody in the table exists (fn_8027163C), so a campaign needs its own.
+// when nobody in the table exists (epilogueStep), so a campaign needs its own.
 Bytes epilogue(const std::vector<string>& army) {
     Bytes data(8), pointers, labels, names; // the disc has a date and an author first
     word(data, uint32_t(army.size()));

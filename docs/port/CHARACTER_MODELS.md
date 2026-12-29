@@ -12,7 +12,7 @@ disc's model plays without any work. No modelling program and no 3D generator is
 | Changes meshes and pictures, locks of hair, cloth; writes `recipe.model` | `tools/mods/model_kit.py` |
 | The bytes of a recipe | `tools/mods/model_recipe.py` |
 | Makes the model on the player's computer | `port/editor/recipe.cpp` |
-| Gives it to one character | `own_model` in `port/editor/campaign_host.cpp`, called from `fn_800A75E8` |
+| Gives it to one character | `own_model` in `port/editor/campaign_host.cpp`, called from `battleUnitRecordForUnit` |
 | One Python file for each character | with the campaign, not in this repository |
 
 `save()` writes three files. `recipe.model` goes with the campaign: 63 KB for Hector, 75 KB for Lyn, most of it masks of the pictures.

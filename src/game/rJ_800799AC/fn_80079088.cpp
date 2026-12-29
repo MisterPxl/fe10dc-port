@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Game heaps: size of the largest free block of heap h (the current heap when h < 0),
  * minus the block header. Types as in fn_80077F98.cpp. */
 #include "game/rJ_800799AC/types.h"
@@ -58,7 +59,7 @@ static inline u32 largest(Heap* h) {
     return best - 0x20;
 }
 
-u32 fn_80079088(int h) {
+u32 heapLargestFreeSize(int h) {
     u32 r;
     fn_8031DD44(lbl_803CD8A8 + 4);
     if (h < 0) {

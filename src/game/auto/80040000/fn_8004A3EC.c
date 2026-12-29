@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8004A3EC(s8 *arg0) {
+s32 actionKindIsWholeAttack(s8 *arg0) {
     u8 temp_r0;
 
     temp_r0 = M2C_FIELD(arg0, u8 *, 0xC);

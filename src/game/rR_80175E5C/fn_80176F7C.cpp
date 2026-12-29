@@ -1,12 +1,13 @@
+#include "game/names.h"
 /* Signed number printing. */
 #include "game/rR_80175E5C/types.h"
 extern "C" {
-f32 fn_8007E048();
-int fn_800CA3DC(const char*, int, f32);
-void fn_80080330(f32, f32);
-void fn_80080C24(const char*);
+f32 gfxGetQuadCorner1Y();
+int textWidthEscaped(const char*, int, f32);
+void gfxSetQuadPos(f32, f32);
+void gfxAppendText(const char*);
 
-void fn_80176F7C(int x, int y, int align, int sign, int v) {
+void textDrawNumberAligned(int x, int y, int align, int sign, int v) {
     char b[0x20];
     int p = 0;
     int n = 0;
@@ -39,7 +40,7 @@ void fn_80176F7C(int x, int y, int align, int sign, int v) {
     }
     b[p + n] = 0;
 draw:
-    int w = fn_800CA3DC(b, -1, fn_8007E048());
+    int w = textWidthEscaped(b, -1, gfxGetQuadCorner1Y());
     switch (align) {
     case 0:
         x -= w;
@@ -50,18 +51,18 @@ draw:
     case 1:
         break;
     }
-    fn_80080330(x, y);
-    fn_80080C24(b);
+    gfxSetQuadPos(x, y);
+    gfxAppendText(b);
 }
 
-int fn_801D09F0();
+int widescreenFlagGet();
 
-void fn_80176B54(int x, int y, int align, const Color* col, int u, int v, int w, int h, int adv, int n) {
+void numberDrawDigits(int x, int y, int align, const Color* col, int u, int v, int w, int h, int adv, int n) {
     f32 fx = x;
     f32 fy = y;
     f32 fw = w;
     f32 fa = adv;
-    if (fn_801D09F0() != 0) {
+    if (widescreenFlagGet() != 0) {
         fw *= 0.7638191f;
         fa *= 0.7638191f;
     }
@@ -80,20 +81,20 @@ void fn_80176B54(int x, int y, int align, const Color* col, int u, int v, int w,
         break;
     }
     if (n == 0) {
-        fn_800800D4(1);
-        fn_80080388(fx + off, fy, fw, h);
-        fn_800803C8(u, v, w, h);
-        fn_80080578(0);
-        fn_80080508(*col);
-        fn_80080308();
+        gfxDrawBegin(1);
+        gfxSetQuadRect(fx + off, fy, fw, h);
+        gfxSetQuadUvRect(u, v, w, h);
+        drawStateQuadFinish(0);
+        gfxSetColourPacked(*col);
+        gfxDrawEnd();
     } else {
         while (n != 0) {
-            fn_800800D4(1);
-            fn_80080388(fx + off, fy, fw, h);
-            fn_800803C8(u + w * (n % 10), v, w, h);
-            fn_80080578(0);
-            fn_80080508(*col);
-            fn_80080308();
+            gfxDrawBegin(1);
+            gfxSetQuadRect(fx + off, fy, fw, h);
+            gfxSetQuadUvRect(u + w * (n % 10), v, w, h);
+            drawStateQuadFinish(0);
+            gfxSetColourPacked(*col);
+            gfxDrawEnd();
             off -= fa;
             n /= 10;
         }

@@ -1,4 +1,5 @@
-/* fn_8014CFEC: stop the banner process, keeping the talk-state word and flags (names guessed). */
+#include "game/names.h"
+/* faceNameRemoveNow: stop the banner process, keeping the talk-state word and flags (names guessed). */
 /* Title-card banner process, event message display flags, 8014C9F8..8014D370. */
 #include "game/rM_8014C9F8/types.h"
 #pragma auto_inline off
@@ -65,16 +66,16 @@ public:
 extern Pad5B8* lbl_804CB5B8;
 
 extern void fn_80079210(void*);
-extern void fn_80079474(void*);
-extern void fn_800068A0(void*, char*);
-extern void fn_80006A2C(void*);
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
+extern void heapFreeMainTwin(void*);
+extern void tplLoadAndBind(void*, char*);
+extern void tplRelease(void*);
+extern f32 easeValue(int, f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO char* fn_800C4058(p32arg);
+extern FE10_PROTO char* portraitNameForKey(p32arg);
 #else
-extern char* fn_800C4058(u32);
+extern char* portraitNameForKey(u32);
 #endif
-extern int fn_800CA3DC(char*, int, f32);
+extern int textWidthEscaped(char*, int, f32);
 extern char* strcpy(char*, const char*);
 #if TARGET_PC
 extern FE10_PROTO int fn_80291188(p32arg, p32arg);
@@ -118,18 +119,18 @@ struct Blk {
 
 #pragma use_lmw_stmw off
 static inline u16 gh() { return lbl_804CB878.h; }
-void fn_8014CFEC(void) {
+void faceNameRemoveNow(void) {
     u32 w = lbl_804CB878.w;
     u16 h = gh();
     Proc* p;
     lbl_804CB700 |= 2;
     if (!(lbl_804CB878.w & 0x40)) {
-        p = fn_80083B84(lbl_80386C80);
+        p = procFindByScript(lbl_80386C80);
         if (p != NULL) {
             if (lbl_804CB700 & 3) {
-                fn_80081A90(p);
+                nodeDestroy(p);
             } else {
-                fn_80083B78(p);
+                nodeUnblock(p);
             }
         }
     }

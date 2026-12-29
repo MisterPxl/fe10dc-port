@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_80246ADC();
+M2C_UNK saveJobVerifyBanner();
 extern s32 lbl_804CBFCC;
 
-s32 fn_80246E0C(void) {
-    fn_80246ADC();
+s32 saveJobVerifyBannerEntry(void) {
+    saveJobVerifyBanner();
     switch ((s32) lbl_804CBFCC) {                   /* irregular */
     case 0:
         return 0;

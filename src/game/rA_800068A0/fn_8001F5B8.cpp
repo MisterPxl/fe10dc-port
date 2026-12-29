@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -21,15 +22,15 @@ extern u32 lbl_803BF9B8[16];
 extern u32 lbl_803BF9F8[16];
 extern u32 lbl_803BFA98[16];
 extern GXBlock lbl_803BFAD8[];
-extern void fn_80012268(void);
+extern void gMaterialResourcesReset(void);
 extern void fn_80305794(int);
-extern void fn_80021A08(int ch, int a1, int a2, int a3, int a4, int a5, int a6);
-extern u32 fn_80011E28(void);
-extern u32 fn_80011F38(void);
-extern u32 fn_80011EB4(void);
-extern u32 fn_80011EAC(void);
-extern u32 fn_80011FBC(void);
-extern u32 fn_800120CC(void);
+extern void gfxSetChannelControlCached(int ch, int a1, int a2, int a3, int a4, int a5, int a6);
+extern u32 gMaterialTevStageAlloc(void);
+extern u32 gMaterialTexCoordAlloc(void);
+extern u32 gMaterialTexMapAlloc(void);
+extern u32 gMaterialTevStageCount(void);
+extern u32 gMaterialTexCoordCount(void);
+extern u32 gMaterialIndStageCount(void);
 extern void fn_80307118(int, int, int, int);
 extern void fn_80306C18(int, int);
 extern void fn_80305A40(void* obj, void* image, u16 w, u16 h, u32 fmt, u32 wrapS, u32 wrapT, u8 mip);
@@ -179,7 +180,7 @@ static inline void sN2(int n) {
         lbl_804CB0E6 = n;
     }
 }
-void fn_8001F5B8(int x, int y, int w, int h, int dw, int dh, void* img, int fmt, const GXC* cols, GXBlock* tex2, u16 fl) {
+void screenRectDrawGradient(int x, int y, int w, int h, int dw, int dh, void* img, int fmt, const GXC* cols, GXBlock* tex2, u16 fl) {
     GXC def[4] = {{0xFF, 0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF, 0xFF}};
     GXBlock obj;
     if (cols == NULL) {
@@ -193,20 +194,20 @@ void fn_8001F5B8(int x, int y, int w, int h, int dw, int dh, void* img, int fmt,
     if (dh < 0) {
         dh = h;
     }
-    fn_80012268();
+    gMaterialResourcesReset();
     if (lbl_804CB0D8 != 1) {
         fn_80305794(1);
         lbl_804CB0D8 = 1;
     }
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
     if (img == NULL) {
-        int st = fn_80011E28();
+        int st = gMaterialTevStageAlloc();
         sOrder(st, 0xFF, 0xFF, 4);
         sMode(st, 4);
     } else {
-        int st = fn_80011E28();
-        int tc = fn_80011F38();
-        int tm = fn_80011EB4();
+        int st = gMaterialTevStageAlloc();
+        int tc = gMaterialTexCoordAlloc();
+        int tm = gMaterialTexMapAlloc();
         int lin = 1;
         if (w == dw && h == dh) {
             lin = 0;
@@ -242,9 +243,9 @@ void fn_8001F5B8(int x, int y, int w, int h, int dw, int dh, void* img, int fmt,
         sAlphaOp(st, 0, 0, 0, 1, 0);
     }
     if (tex2 != NULL) {
-        int st = fn_80011E28();
-        int tc = fn_80011F38();
-        int tm = fn_80011EB4();
+        int st = gMaterialTevStageAlloc();
+        int tc = gMaterialTexCoordAlloc();
+        int tm = gMaterialTexMapAlloc();
         {
             u32 key = 3 << 16;
             if (key != lbl_803BFA98[st]) {
@@ -287,9 +288,9 @@ void fn_8001F5B8(int x, int y, int w, int h, int dw, int dh, void* img, int fmt,
         sBlend(1, 4, 5, 7);
         break;
     }
-    sN0((u8)fn_80011EAC());
-    sN1((u8)fn_80011FBC());
-    sN2((u8)fn_800120CC());
+    sN0((u8)gMaterialTevStageCount());
+    sN1((u8)gMaterialTexCoordCount());
+    sN2((u8)gMaterialIndStageCount());
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);

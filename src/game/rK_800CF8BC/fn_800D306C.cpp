@@ -1,4 +1,5 @@
-/* fn_800D306C: exact (round m1). fn_80080940 takes four Color pointers; the packed colours are a local Color[4]
+#include "game/names.h"
+/* rectDrawSolid: exact (round m1). gfxSetVertexColours takes four Color pointers; the packed colours are a local Color[4]
    (kept in memory) passed by value to the grad inline, whose parameter copies are the argument slots. */
 #include "game/rK_800CF8BC/types.h"
 
@@ -366,128 +367,128 @@ extern char* lbl_804CB718;
 extern WinProc* lbl_804CB71C;
 extern u8 lbl_804CB720;
 extern "C" {
-int fn_801D09F0();
+int widescreenFlagGet();
 int fn_80291188(const char*, const char*);
 #if TARGET_PC
-FE10_PROTO ptr32<WinProc> fn_8014C828(void);
+FE10_PROTO ptr32<WinProc> talkBackgroundGet(void);
 #else
-WinProc* fn_8014C828();
+WinProc* talkBackgroundGet();
 #endif
-void fn_80083E90(u8*, void*);
-void fn_800846BC(u8*);
-void fn_80081A90(void*);
-void fn_8023F1A0(char*, int);
-void fn_80006A2C(void*);
-void* fn_80085708(const char*);
-void* fn_80081050(u8*, void*);
+void nodeTableForEachWithDescriptor(u8*, void*);
+void nodeTableDestroyByScript(u8*);
+void nodeDestroy(void*);
+void filePreloadByName(char*, int);
+void tplRelease(void*);
+void* nodeTableFindByName(const char*);
+void* procCreate(u8*, void*);
 char* strcpy(char*, const char*);
 char* fn_80291314(const char*, int);
 int fn_80290DDC(char*, const char*, ...);
-void* fn_802356AC();
-void fn_8023721C(void*, int, int, int, Color, int, int);
-void fn_802373BC();
-int fn_8024DE78();
-int fn_80236384(char*, int, int);
-void fn_8023731C(void*);
-int fn_80236680();
-void* fn_80079958(int, int);
-void fn_80236738(void* buf);
-int fn_80236A5C(int, int, int);
-int fn_802373AC();
-void fn_80236CDC();
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void*, int);
-void fn_800800D4(int);
-void fn_8008031C(f32);
-void fn_800804F4(u8);
+void* displayRenderModeGet();
+void moviePlayerDrawFrame(void*, int, int, int, Color, int, int);
+void moviePlayerDrawDoneCallback();
+int soundOutputModeGetLocked();
+int moviePlayerOpenFile(char*, int, int);
+void moviePlayerGetVideoInfo(void*);
+int moviePlayerGetBufferSize();
+void* heapAllocAlignedTail(int, int);
+void moviePlayerSetBuffer(void* buf);
+int moviePlayerStartTransfer(int, int, int);
+int moviePlayerGetState();
+void moviePlayerPlay();
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void*, int);
+void gfxDrawBegin(int);
+void gfxSetQuadDepth(f32);
+void gfxSetAlpha(u8);
 #if TARGET_PC
-void fn_80080928(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+void drawStateCallbackSetAlt(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-void fn_80080928(void*, void*);
+void drawStateCallbackSetAlt(void*, void*);
 #endif
-void fn_80080308();
-void fn_80236D3C();
-void fn_8023662C();
-void fn_80079978(void*);
-void fn_800068EC(void*, void*, int);
-int fn_80006CC8(void*, int);
+void gfxDrawEnd();
+void moviePlayerStop();
+void moviePlayerCloseFile();
+void heapFreeAligned(void*);
+void tplLoadAndBindFlags(void*, void*, int);
+int tplEntryHasPalette(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_8007E41C(void*, p32arg, int, int);
+FE10_PROTO void renderTextureLoadFromTable(void*, p32arg, int, int);
 #else
-void fn_8007E41C(void*, int, int, int);
+void renderTextureLoadFromTable(void*, int, int, int);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_8007E374(void*, p32arg, int);
+FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-void fn_8007E374(void*, int, int);
+void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-void fn_800803F0(f32, f32, f32, f32);
-void fn_80080410(f32, f32, f32, f32);
-void fn_80080578(int);
+void gfxSetQuadCorners(f32, f32, f32, f32);
+void gfxSetQuadUv(f32, f32, f32, f32);
+void drawStateQuadFinish(int);
 #if TARGET_PC
-FE10_PROTO void fn_80080940(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080940(a0, a1, a2, a3) fn_80080940(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
+FE10_PROTO void gfxSetVertexColours(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080940(a0, a1, a2, a3) gfxSetVertexColours(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
 #else
-void fn_80080940(Color*, Color*, Color*, Color*);
+void gfxSetVertexColours(Color*, Color*, Color*, Color*);
 #endif
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(const char*, int, f32);
-void fn_80080330(f32, f32);
-Color* fn_800CD204(int);
-void fn_80080508(Color);
-void fn_80080ABC(int, f32);
-void fn_80080B70(int, f32);
-void fn_80080C24(const char*);
-void* fn_80077064(const char*);
-void fn_8014D9FC(WinProc*, u8*);
-void fn_8014E314(WinProc*);
-void fn_8014ECD4(WinProc*, f32);
-void fn_8014ED80(WinProc*, f32);
-void fn_8007E5C0(f32, f32, f32, f32, f32, f32, f32, f32);
-void fn_8007E84C(int);
-void fn_8007E7DC(int);
-void fn_8007E7E8(int);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800803C8(f32, f32, f32, f32);
-void fn_80080494();
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
-void fn_80083DC4(void*, int);
-void fn_800D2690(Mov2*, Color, int, int, f32);
-void fn_800D43B8(PartH*, int);
-void fn_800D3218(Layout*, f32);
-void fn_800D2560(S2* p);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(const char*, int, f32);
+void gfxSetQuadPos(f32, f32);
+Color* textColourGet(int);
+void gfxSetColourPacked(Color);
+void gfxTextSetOffsetX(int, f32);
+void gfxTextSetOffsetY(int, f32);
+void gfxAppendText(const char*);
+void* residentDataFindByName(const char*);
+void procS2DSpawn(WinProc*, u8*);
+void orbitEmitterCreate(WinProc*);
+void fxSandStrongCreate(WinProc*, f32);
+void procSandSpawn(WinProc*, f32);
+void transformApply2D(f32, f32, f32, f32, f32, f32, f32, f32);
+void drawStateWidescreenSqueeze(int);
+void gfxSetAlphaScale(int);
+void gfxSetRgbScale(int);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadUvRect(f32, f32, f32, f32);
+void gfxQuadFlipU();
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
+void procScriptGotoState(void*, int);
+void moviePrimitiveCallback(Mov2*, Color, int, int, f32);
+void menuObjectKindInit(PartH*, int);
+void objectFrameChildrenDraw(Layout*, f32);
+void chapterNamePlayEnd(S2* p);
 
-void fn_800D2578(void* a);
+void chapterNamePlayStart(void* a);
 
-char* fn_800D25D4(char* out, const char* in);
+char* movieFileNameForAspect(char* out, const char* in);
 
-void fn_800D2690(Mov2* p, Color c, int a, int b, f32 f);
+void moviePrimitiveCallback(Mov2* p, Color c, int a, int b, f32 f);
 
-void fn_800D2768(Mov2* p);
+void rectMovieStart(Mov2* p);
 
-void fn_800D27E0(Mov2* p, int a);
+void rectMovieDraw(Mov2* p, int a);
 
-void fn_800D2890(Mov2* p);
+void rectMovieStop(Mov2* p);
 
-void fn_800D28D8(PicPart* p);
+void rectTextureLoad(PicPart* p);
 
-void fn_800D2980(PicPart* p);
+void sheetSlotUnload(PicPart* p);
 
-void fn_800D29C8(PicPart* p, int a);
+void rectPictureDraw(PicPart* p, int a);
 
 
 #pragma use_lmw_stmw off
 
-void fn_800D2BD0(PicPart* p, int a);
+void rectPictureDrawGradient(PicPart* p, int a);
 
 
-void fn_800D306C(RectPart* p);
+void rectDrawSolid(RectPart* p);
 #pragma use_lmw_stmw on
 
-void fn_800D2E48(TextPart* p, int a);
+void rectTextDraw(TextPart* p, int a);
 
 
 static inline void OutSet(Out6* o, s16 a, s16 b, u8 d) {
@@ -495,75 +496,75 @@ static inline void OutSet(Out6* o, s16 a, s16 b, u8 d) {
     o->b = b;
     o->c = d;
 }
-void fn_800D3008(ListPart* p);
+void recordTableCollectKind0(ListPart* p);
 
 
-void fn_800D3218(Layout* l, f32 f);
-void fn_800D339C(WinProc* p, const char* name);
+void objectFrameChildrenDraw(Layout* l, f32 f);
+void menuObjectSetup(WinProc* p, const char* name);
 
 
-static inline void grad(Color a, Color b, Color c, Color d) { fn_80080940(&a, &b, &c, &d); }
+static inline void grad(Color a, Color b, Color c, Color d) { gfxSetVertexColours(&a, &b, &c, &d); }
 static inline void FenceDraw() {
     Color c0 = {0xFF, 0xFF, 0xFF, 0xFF};
     Color c1 = {0xFF, 0xFF, 0xFF, 0x00};
-            fn_800800D4(1);
-            fn_80080388(0.0f, 0.0f, 72.0f, 448.0f);
-            fn_800803C8(0.0f, 0.0f, 72.0f, 448.0f);
-            fn_80080308();
-            fn_800800D4(3);
-            fn_80080388(72.0f, 0.0f, 20.0f, 448.0f);
-            fn_800803C8(72.0f, 0.0f, 20.0f, 448.0f);
-            fn_80080578(0);
+            gfxDrawBegin(1);
+            gfxSetQuadRect(0.0f, 0.0f, 72.0f, 448.0f);
+            gfxSetQuadUvRect(0.0f, 0.0f, 72.0f, 448.0f);
+            gfxDrawEnd();
+            gfxDrawBegin(3);
+            gfxSetQuadRect(72.0f, 0.0f, 20.0f, 448.0f);
+            gfxSetQuadUvRect(72.0f, 0.0f, 20.0f, 448.0f);
+            drawStateQuadFinish(0);
             grad(c0, c1, c0, c1);
-            fn_80080308();
-            fn_800800D4(3);
-            fn_80080388(516.0f, 0.0f, 20.0f, 448.0f);
-            fn_800803C8(72.0f, 0.0f, 20.0f, 448.0f);
-            fn_80080494();
-            fn_80080578(0);
+            gfxDrawEnd();
+            gfxDrawBegin(3);
+            gfxSetQuadRect(516.0f, 0.0f, 20.0f, 448.0f);
+            gfxSetQuadUvRect(72.0f, 0.0f, 20.0f, 448.0f);
+            gfxQuadFlipU();
+            drawStateQuadFinish(0);
             grad(c1, c0, c1, c0);
-            fn_80080308();
-            fn_800800D4(1);
-            fn_80080388(536.0f, 0.0f, 72.0f, 448.0f);
-            fn_800803C8(0.0f, 0.0f, 72.0f, 448.0f);
-            fn_80080494();
-            fn_80080308();
+            gfxDrawEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadRect(536.0f, 0.0f, 72.0f, 448.0f);
+            gfxSetQuadUvRect(0.0f, 0.0f, 72.0f, 448.0f);
+            gfxQuadFlipU();
+            gfxDrawEnd();
 }
 
-void fn_800D363C(WinProc* p);
-void fn_800D3928(WinProc* p, f32 f);
+void objectFrameDraw(WinProc* p);
+void scriptRectSetDepthFromEntry(WinProc* p, f32 f);
 
-f32 fn_800D395C(WinProc* p);
+f32 scriptRectGetDepthFromEntry(WinProc* p);
 
-void fn_800D3990(WinProc* p);
+void menuObjectFenceRelease(WinProc* p);
 
-void fn_800D39D4(WinProc* p, int a);
+void rectAnchorFromAlign(WinProc* p, int a);
 
-void fn_800D3B00(FadeProc* p);
+void rectInstFaderUpdate(FadeProc* p);
 
-void fn_800D3BCC(WinProc* w, int d);
+void rectFadeProcSpawnIn(WinProc* w, int d);
 
-void fn_800D3C30(WinProc* w, int d);
+void rectFadeProcSpawnOut(WinProc* w, int d);
 
-void fn_800D3C90(WinProc* w, int d);
+void rectFadeOut(WinProc* w, int d);
 
-u8 fn_800D3CF4(WinProc* p);
+u8 rectPortraitBrightness(WinProc* p);
 
-void fn_800D3D00(WinProc* p, u8 k, f32 f);
+void rectFloatSet(WinProc* p, u8 k, f32 f);
 
-f32 fn_800D3DA8(WinProc* p, u8 k);
+f32 rectFloatGet(WinProc* p, u8 k);
 
-void fn_800D3E58(TweenProc* p);
+void rectFloatEaseUpdate(TweenProc* p);
 
-void fn_800D3ECC(TweenProc* p);
+void rectFloatEaseEnd(TweenProc* p);
 
-void fn_800D3EE0(WinProc* w, int k, int type, f32 from, f32 to, f32 dur);
+void rectFloatEaseStart(WinProc* w, int k, int type, f32 from, f32 to, f32 dur);
 
-void fn_800D40C8(WinProc* p);
+void objectPhaseStepAndDraw(WinProc* p);
 
-void fn_800D40F4(WinProc* p);
+void menuObjectEnd(WinProc* p);
 
-WinProc* fn_800D4188(const char* name, void* parent);
+WinProc* menuObjectSpawn(const char* name, void* parent);
 
 
 #if TARGET_PC
@@ -575,44 +576,44 @@ struct LayoutH {
     char* name;
 };
 #endif
-void fn_800D41E4(WinProc* p);
+void rectNodeNameMatch(WinProc* p);
 
 
 static inline WinProc* WinFind(char* s) {
     if (s[0] == 'T' && s[1] == 'B' && s[2] == 'G' && s[3] == 0) {
-        return fn_8014C828();
+        return talkBackgroundGet();
     }
     lbl_804CB71C = 0;
     lbl_804CB718 = s;
-    fn_80083E90(lbl_80383E1C, fn_800D41E4);
+    nodeTableForEachWithDescriptor(lbl_80383E1C, rectNodeNameMatch);
     return lbl_804CB71C;
 }
-WinProc* fn_800D4228(char* s);
+WinProc* rectNodeFindByName(char* s);
 
-void fn_800D42A0(char* s);
+void rectNodeUnlinkNamed(char* s);
 
-void fn_800D433C(const char* name);
+void scriptRectPreLoad(const char* name);
 
-void fn_800D43B8(PartH* p, int t);
+void menuObjectKindInit(PartH* p, int t);
 
-void fn_800D44D4(WinProc* p);
+void menuObjectCheckBusy(WinProc* p);
 
-u8 fn_800D44EC();
+u8 menuObjectsAnyBusy();
 
 }
 
 #pragma use_lmw_stmw off
 /* ---- from rK_800CF8BC/wip/fn_800D2560.cpp ---- */
 extern "C" {
-/* fn_800D306C: ['DIFF fn_800D306C: 35 of 103 words differ'] */
-void fn_800D306C(RectPart* p) {
-    fn_8007E154();
-    fn_8007E174(0, 0x10);
-    fn_8007E164();
-    fn_800800D4(3);
-    fn_8008031C(p->z);
-    fn_800803F0(p->x0, p->y0, p->x1, p->y1);
-    fn_80080578(0);
+/* rectDrawSolid: ['DIFF rectDrawSolid: 35 of 103 words differ'] */
+void rectDrawSolid(RectPart* p) {
+    gfxStateBegin();
+    gfxStateLoadTexture(0, 0x10);
+    gfxStateEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadDepth(p->z);
+    gfxSetQuadCorners(p->x0, p->y0, p->x1, p->y1);
+    drawStateQuadFinish(0);
     {
         Color c[4];
 #if TARGET_PC
@@ -629,6 +630,6 @@ void fn_800D306C(RectPart* p) {
 #endif
         grad(c[0], c[1], c[2], c[3]);
     }
-    fn_80080308();
+    gfxDrawEnd();
 }
 }

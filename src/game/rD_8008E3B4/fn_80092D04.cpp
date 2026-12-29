@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rD_8008E3B4/types.h"
 
 extern "C" {
@@ -27,8 +28,8 @@ typedef struct FlagTable {
 #endif
 
 extern FlagTable lbl_803CAB38;
-FlagTable* fn_80060728(FlagTable* t);
-u32 fn_80076D18(const char* s);        /* string hash */
+FlagTable* gameDataSettingsPtr(FlagTable* t);
+u32 stringHash(const char* s);        /* string hash */
 int fn_80291188(const char* a, const char* b); /* strcmp */
 
 typedef struct ModeArrays {
@@ -39,13 +40,13 @@ typedef struct ModeArrays {
 } ModeArrays;
 
 #if TARGET_PC
-const char* fn_80092D04(ModeArrays* m, int idx)   /* host: the string pointer (chapter record words are big-endian) */
+const char* chapterVictoryConditionGet(ModeArrays* m, int idx)   /* host: the string pointer (chapter record words are big-endian) */
 #else
-u32 fn_80092D04(ModeArrays* m, int idx)
+u32 chapterVictoryConditionGet(ModeArrays* m, int idx)
 #endif
 {
     u32* arr;
-    switch (fn_80060728(&lbl_803CAB38)->b11) {
+    switch (gameDataSettingsPtr(&lbl_803CAB38)->b11) {
     case 3:
     case 0:
         arr = m->a;
@@ -64,10 +65,10 @@ u32 fn_80092D04(ModeArrays* m, int idx)
 #endif
 }
 
-u32 fn_80092D88(ModeArrays* m, int idx)
+u32 chapterDefeatConditionGet(ModeArrays* m, int idx)
 {
     u32* arr;
-    switch (fn_80060728(&lbl_803CAB38)->b11) {
+    switch (gameDataSettingsPtr(&lbl_803CAB38)->b11) {
     case 3:
     case 0:
         arr = m->a;
@@ -86,7 +87,7 @@ u32 fn_80092D88(ModeArrays* m, int idx)
 #endif
 }
 
-int fn_801194FC(void* p);
+int affinityIndexFromName(void* p);
 
 #if TARGET_PC
 typedef struct Obj90 { u8 pad[0x90]; FE10_P32(void) p90; } Obj90;
@@ -96,7 +97,7 @@ typedef struct Obj90 { u8 pad[0x90]; void* p90; } Obj90;
 
 static inline int flagFind(FlagTable* t, const char* name)
 {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -118,14 +119,14 @@ static inline void flagClearBit(FlagTable* t, int i)
     }
 }
 
-int fn_80092E38(char* name)
+int scriptGlobal(char* name)
 {
     int i;
     if (flagFind(&lbl_803CAB38, name) < 0) {
         for (i = 0; i < 0x80; i++) {
             if (!flagSlotUsed(&lbl_803CAB38, i)) {
                 lbl_803CAB38.names[i] = name;
-                lbl_803CAB38.hashes[i] = fn_80076D18(name);
+                lbl_803CAB38.hashes[i] = stringHash(name);
                 flagClearBit(&lbl_803CAB38, i);
                 break;
             }
@@ -184,7 +185,7 @@ static inline void flagSetBit(FlagTable* t, int i)
     flagSetBit2(t, i);
 }
 
-int fn_8009317C(const char* name)
+int scriptSet(const char* name)
 {
     flagSetBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, name));
     return 0;
@@ -214,7 +215,7 @@ static inline void flagClrBit(FlagTable* t, int i)
     flagClrBit2(t, i);
 }
 
-int fn_80093254(const char* name)
+int scriptClr(const char* name)
 {
     flagClrBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, name));
     return 0;
@@ -232,36 +233,36 @@ extern u8 lbl_803816A0[0x14];
 extern u8 lbl_803E5064[0x24];
 
 #if TARGET_PC
-FE10_PROTO p32ret fn_80085708(const char* name);
+FE10_PROTO p32ret nodeTableFindByName(const char* name);
 #else
-int fn_80085708(const char* name);
+int nodeTableFindByName(const char* name);
 #endif
-void fn_8014C598(void* ctx);
-void fn_8014BC80(void* ctx, void* p);
-void fn_8014C2AC(void* ctx);
-void fn_8014BED4(void* ctx, void* p);
-void fn_8014C59C(void* ctx);
-void* fn_8009E898(void);
-void* fn_80081050(void* cls, void* parent);
-void* fn_80081194(void* cls, void* parent);
-void fn_80083B78(void* proc);
+void talkHookNop(void* ctx);
+void talkOpenByName(void* ctx, void* p);
+void talkWindowResetForMessage(void* ctx);
+void talkOpenById(void* ctx, void* p);
+void talkResume(void* ctx);
+void* eventParentGet(void);
+void* procCreate(void* cls, void* parent);
+void* spriteCreateActive(void* cls, void* parent);
+void nodeUnblock(void* proc);
 #if TARGET_PC
-FE10_PROTO void fn_800D0AE4(ptr32<const void>, ptr32<const void>);
-FE10_PROTO void fn_800D0B38(ptr32<const void>, void* p);
+FE10_PROTO void messageArgSetInt(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void messageArgSetString(ptr32<const void>, void* p);
 #else
-void fn_800D0AE4(void* ctx, const char* str);
-void fn_800D0B38(void* ctx, void* p);
+void messageArgSetInt(void* ctx, const char* str);
+void messageArgSetString(void* ctx, void* p);
 #endif
 #if TARGET_PC
-FE10_PROTO void* fn_8010B1B4(ptr32<const void>);
+FE10_PROTO void* personRecordById(ptr32<const void>);
 #else
-void* fn_8010B1B4(void* p);
+void* personRecordById(void* p);
 #endif
-void* fn_80118C44(void* p);
-void fn_800620A8(FlagTable* t, f32 x, f32 y);
-void fn_8012FF30(void);
-int fn_8012FD80(int v);
-u8* fn_800C3558(void);
+void* personDisplayName(void* p);
+void mapCursorSetTilePos(FlagTable* t, f32 x, f32 y);
+void cameraSnapFocusAndEye(void);
+int cameraIsStillMoving(int v);
+u8* scriptVmGetCurrent(void);
 
 static inline u8* GetUnit(u8 id)
 {
@@ -271,89 +272,89 @@ static inline u8* GetUnit(u8 id)
     return NULL;
 }
 
-int fn_80093328(void* ctx)
+int scriptTalkEventDirect(void* ctx)
 {
-    if (fn_80085708(lbl_80363B74) != 0) { /* "E_Talk" */
-        fn_8014C598(ctx);
+    if (nodeTableFindByName(lbl_80363B74) != 0) { /* "E_Talk" */
+        talkHookNop(ctx);
         return 1;
     }
-    fn_8014BC80(ctx, fn_8009E898());
+    talkOpenByName(ctx, eventParentGet());
     return 1;
 }
 
-int fn_80093388(void* ctx)
+int scriptTalkEvent(void* ctx)
 {
-    if (fn_80085708(lbl_80363B74) != 0) {
-        fn_8014C2AC(ctx);
+    if (nodeTableFindByName(lbl_80363B74) != 0) {
+        talkWindowResetForMessage(ctx);
         return 1;
     }
-    fn_8014BED4(ctx, fn_8009E898());
+    talkOpenById(ctx, eventParentGet());
     return 1;
 }
 
-int fn_800933E8(void* ctx)
+int scriptTalkResume(void* ctx)
 {
-    fn_8014C59C(ctx);
+    talkResume(ctx);
     return 1;
 }
 
-int fn_8009340C(void* ctx)
+int scriptTalkLeave(void* ctx)
 {
-    fn_8014BED4(ctx, fn_80081050(lbl_80381678, fn_8009E898()));
+    talkOpenById(ctx, procCreate(lbl_80381678, eventParentGet()));
     return 1;
 }
 
-BOOL fn_80093458(void)
+BOOL scriptTalkExist(void)
 {
-    if (fn_80085708(lbl_80363B74) == 0) {
+    if (nodeTableFindByName(lbl_80363B74) == 0) {
         return 0;
     }
     return !(lbl_804CB878[0] & 0x10);
 }
 
-int fn_800934A0(void* ctx, const char* str)
+int scriptMessSetIntArg(void* ctx, const char* str)
 {
-    fn_800D0AE4(ctx, str);
+    messageArgSetInt(ctx, str);
     return 1;
 }
 
-int fn_800934C4(void* ctx, void* p)
+int scriptMessSetStringArg(void* ctx, void* p)
 {
-    fn_800D0B38(ctx, p);
+    messageArgSetString(ctx, p);
     return 1;
 }
 
-int fn_800934E8(void* ctx, void* p)
+int scriptMessSetPersonNameArg(void* ctx, void* p)
 {
-    fn_800D0B38(ctx, fn_80118C44(fn_8010B1B4(p)));
+    messageArgSetString(ctx, personDisplayName(personRecordById(p)));
     return 1;
 }
 
-int fn_8009352C(int x, int y)
+int scriptInstantFocus(int x, int y)
 {
-    fn_800620A8(&lbl_803CAB38, x, y);
-    fn_8012FF30();
+    mapCursorSetTilePos(&lbl_803CAB38, x, y);
+    cameraSnapFocusAndEye();
     return 1;
 }
 
-int fn_8009358C(int x, int y)
+int scriptFocus(int x, int y)
 {
     if (lbl_804CB700 & 0x8001) {
-        fn_800620A8(&lbl_803CAB38, x, y);
-        fn_8012FF30();
+        mapCursorSetTilePos(&lbl_803CAB38, x, y);
+        cameraSnapFocusAndEye();
         return 1;
     }
-    fn_800620A8(&lbl_803CAB38, x, y);
+    mapCursorSetTilePos(&lbl_803CAB38, x, y);
     return 1;
 }
 
-void fn_80093630(void* proc)
+void focusWaitUpdate(void* proc)
 {
-    if (fn_8012FD80(0) == 0) {
-        fn_80083B78(proc);
+    if (cameraIsStillMoving(0) == 0) {
+        nodeUnblock(proc);
     } else if (lbl_804CB700 & 0x8001) {
-        fn_8012FF30();
-        fn_80083B78(proc);
+        cameraSnapFocusAndEye();
+        nodeUnblock(proc);
     }
 }
 
@@ -363,53 +364,53 @@ static inline void setFlag1C(u8* p)
     p[0x1c] = 1;
 }
 
-int fn_8009368C(void)
+int scriptFocusWait(void)
 {
     if (lbl_804CB700 & 0x8001) {
-        fn_8012FF30();
+        cameraSnapFocusAndEye();
         return 0;
     }
-    if (fn_8012FD80(0) == 0) {
+    if (cameraIsStillMoving(0) == 0) {
         return 0;
     }
-    fn_80081194(lbl_8038168C, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    spriteCreateActive(lbl_8038168C, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     setFlag1C(lbl_803E5064);
     return 1;
 }
 
-void fn_80093708(void* proc)
+void focusHardWaitUpdate(void* proc)
 {
-    if (fn_8012FD80(1) == 0) {
-        fn_80083B78(proc);
+    if (cameraIsStillMoving(1) == 0) {
+        nodeUnblock(proc);
     } else if (lbl_804CB700 & 0x8001) {
-        fn_8012FF30();
-        fn_80083B78(proc);
+        cameraSnapFocusAndEye();
+        nodeUnblock(proc);
     }
 }
 
-int fn_80093764(void)
+int scriptFocusHardWait(void)
 {
     if (lbl_804CB700 & 0x8001) {
-        fn_8012FF30();
+        cameraSnapFocusAndEye();
         return 0;
     }
-    if (fn_8012FD80(1) == 0) {
+    if (cameraIsStillMoving(1) == 0) {
         return 0;
     }
-    fn_80081194(lbl_803816A0, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    spriteCreateActive(lbl_803816A0, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     setFlag1C(lbl_803E5064);
     return 1;
 }
 
-int fn_800937E0(int id)
+int scriptUnitFocus(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL) {
         return 0;
     }
-    return fn_8009358C(*(s8*)(unit + 0x102), *(s8*)(unit + 0x103));
+    return scriptFocus(*(s8*)(unit + 0x102), *(s8*)(unit + 0x103));
 }
 
 
@@ -481,56 +482,56 @@ extern void* lbl_804CA4D8;
 extern u8 lbl_803EC898[];
 extern u8* lbl_804CB814;
 
-void* fn_80119010(void* pid);
-void* fn_80118FB4(void* pid);
+void* personEscapeMessageKey(void* pid);
+void* personDeathMessageKey(void* pid);
 #if TARGET_PC
-FE10_PROTO void * fn_80076F54(void* ctx);
+FE10_PROTO void * residentSymbolFind(void* ctx);
 #else
-int fn_80076F54(void* ctx);
+int residentSymbolFind(void* ctx);
 #endif
-u8* fn_8002C590(BattleState* p);
-void fn_80252B04(f32 v);
-SndObj* fn_8024F3FC(s8 ch);
-int fn_8011B77C(void* list, void* skill);
-void fn_80251838(s8 ch, const char* name, f32 v);
-void fn_80068A4C(void);
-void fn_8011E864(void* unit);
-void fn_80114D00(void* map);
-void fn_800D7EBC(void);
-void fn_8010E41C(u8* mask, int v);
-void fn_8011E300(void* unit, s8 x, s8 y, int v);
-void fn_8012D588(void);
-void fn_801476E8(void);
-void fn_80109078(void* p);
-int fn_801237EC(void* unit);
-void fn_80126D9C(void* unit, s16 v);
-void fn_80128E14(void* unit, int v);
-void fn_801283F8(void* unit);
+u8* battleDownedCombatant(BattleState* p);
+void soundBgmPauseAll(f32 v);
+SndObj* soundBgmSlotGet(s8 ch);
+int skillTableHasName(void* list, void* skill);
+void soundBgmStartInSlot(s8 ch, const char* name, f32 v);
+void bgmMuteFlagSet(void);
+void unitLeaveField(void* unit);
+void mapUnitsAndFogRefresh(void* map);
+void unitMoveProcEnsure(void);
+void armyRelationTableBuild(u8* mask, int v);
+void unitDropCarriedPartner(void* unit, s8 x, s8 y, int v);
+void unitsLoadPostNop(void);
+void fogBufferRebuild(void);
+void unitStatusTimersClearAll(void* p);
+int unitEffectiveMaxHp(void* unit);
+void unitSetHp(void* unit, s16 v);
+void unitTransformUpdate(void* unit, int v);
+void unitInitTransformGauge(void* unit);
 
-int fn_800938C4(void)
+int scriptDefaultEscapeTalk(void)
 {
     void* ctx;
     if (CA870_0 == NULL) {
         return 0;
     }
 #if TARGET_PC
-    ctx = fn_80119010(((void*)fe10_p32(*(u32*)(CA870_0 + 0xec))));
+    ctx = personEscapeMessageKey(((void*)fe10_p32(*(u32*)(CA870_0 + 0xec))));
 #else
-    ctx = fn_80119010(*(void**)(CA870_0 + 0xec));
+    ctx = personEscapeMessageKey(*(void**)(CA870_0 + 0xec));
 #endif
-    if (fn_80076F54(ctx) != 0) {
-        if (fn_80085708(lbl_80363B74) != 0) {
-            fn_8014C2AC(ctx);
+    if (residentSymbolFind(ctx) != 0) {
+        if (nodeTableFindByName(lbl_80363B74) != 0) {
+            talkWindowResetForMessage(ctx);
         } else {
-            fn_8014BED4(ctx, fn_8009E898());
+            talkOpenById(ctx, eventParentGet());
         }
     }
     return 0;
 }
 
-int fn_8009394C(void)
+int scriptDefaultDieTalk(void)
 {
-    u8* unit = fn_8002C590(&lbl_803C8E80);
+    u8* unit = battleDownedCombatant(&lbl_803C8E80);
     void* ctx;
     SndObj* snd;
     u8 army;
@@ -538,17 +539,17 @@ int fn_8009394C(void)
         return 0;
     }
 #if TARGET_PC
-    ctx = fn_80118FB4(((void*)fe10_p32(*(u32*)(unit + 0xec))));
+    ctx = personDeathMessageKey(((void*)fe10_p32(*(u32*)(unit + 0xec))));
 #else
-    ctx = fn_80118FB4(*(void**)(unit + 0xec));
+    ctx = personDeathMessageKey(*(void**)(unit + 0xec));
 #endif
-    if (fn_80076F54(ctx) == 0) {
+    if (residentSymbolFind(ctx) == 0) {
         return 0;
     }
-    if (fn_80085708(lbl_80363B74) != 0) {
-        fn_8014C2AC(ctx);
+    if (nodeTableFindByName(lbl_80363B74) != 0) {
+        talkWindowResetForMessage(ctx);
     } else {
-        fn_8014BED4(ctx, fn_8009E898());
+        talkOpenById(ctx, eventParentGet());
     }
 #if TARGET_PC
     army = (((u8*)fe10_p32(*(u32*)(unit + 0xf4))))[8];
@@ -556,23 +557,23 @@ int fn_8009394C(void)
     army = (*(u8**)(unit + 0xf4))[8];
 #endif
     if (army == 0 || army == 6) {
-        fn_80252B04(0.0f);
-        snd = fn_8024F3FC(1);
+        soundBgmPauseAll(0.0f);
+        snd = soundBgmSlotGet(1);
         if (snd != NULL && snd->v10() != 0) {
             snd->v24(0xfa);
             snd->v0C();
         }
-        if (fn_8011B77C(unit + 0x12c, lbl_804CA4D8) != 0) {
-            fn_80251838(1, lbl_80363B74 + 0x7, 0.0f); /* "BGM_DEAD1" */
+        if (skillTableHasName(unit + 0x12c, lbl_804CA4D8) != 0) {
+            soundBgmStartInSlot(1, lbl_80363B74 + 0x7, 0.0f); /* "BGM_DEAD1" */
         } else {
-            fn_80251838(1, lbl_80363B74 + 0x11, 0.0f); /* "BGM_DEAD2" */
+            soundBgmStartInSlot(1, lbl_80363B74 + 0x11, 0.0f); /* "BGM_DEAD2" */
         }
-        fn_80068A4C();
+        bgmMuteFlagSet();
     }
     return 1;
 }
 
-int fn_80093AB0(int id)
+int scriptUnitEscape(int id)
 {
     u8* unit = GetUnit(id);
 #if TARGET_PC
@@ -583,14 +584,14 @@ int fn_80093AB0(int id)
     {
         return 0;
     }
-    fn_8011E864(unit);
-    fn_80114D00(lbl_803EC898);
-    fn_800D7EBC();
+    unitLeaveField(unit);
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    unitMoveProcEnsure();
     return 1;
 }
 
 #pragma use_lmw_stmw on
-int fn_80093B20(void)
+int scriptAllUnitEscape(void)
 {
     u8 mask[12];
     u8 mask2[12];
@@ -598,7 +599,7 @@ int fn_80093B20(void)
     u8* unit;
     u8* r;
     int j;
-    fn_8010E41C(mask, 3);
+    armyRelationTableBuild(mask, 3);
     for (i = 1; i <= 0xfe; i++) {
         unit = GetUnit(i);
 #if TARGET_PC
@@ -613,7 +614,7 @@ int fn_80093B20(void)
             r = *(u8**)(unit + 0xf8);
 #endif
             if (r != NULL && (*(u32*)(unit + 0x10c) & 2)) {
-                fn_8011E300(unit, *(s8*)(unit + 0x102), *(s8*)(unit + 0x103), 1);
+                unitDropCarriedPartner(unit, *(s8*)(unit + 0x102), *(s8*)(unit + 0x103), 1);
                 if (r != NULL) {
 #if TARGET_PC
                     *(fe10_wii_u64*)(r + 0x108) &= ~(u64)1;
@@ -635,10 +636,10 @@ int fn_80093B20(void)
 #else
         r = *(u8**)(unit + 0xe4);
 #endif
-        fn_8011E864(unit);
+        unitLeaveField(unit);
         unit = r;
     }
-    fn_8010E41C(mask2, 3);
+    armyRelationTableBuild(mask2, 3);
     for (j = 1; j <= 0xfe; j++) {
         unit = GetUnit(j);
 #if TARGET_PC
@@ -647,17 +648,17 @@ int fn_80093B20(void)
         if (*(void**)(unit + 0xec) != NULL && mask2[(*(u8**)(unit + 0xf4))[8]])
 #endif
         {
-            fn_8011E864(unit);
+            unitLeaveField(unit);
         }
     }
-    fn_8012D588();
-    fn_80114D00(lbl_803EC898);
-    fn_801476E8();
+    unitsLoadPostNop();
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    fogBufferRebuild();
     return 1;
 }
 #pragma use_lmw_stmw off
 
-int fn_80093C98(int id)
+int scriptUnitResetStatus(int id)
 {
     u8* unit = GetUnit(id);
 #if TARGET_PC
@@ -673,16 +674,16 @@ int fn_80093C98(int id)
 #else
     *(u64*)(unit + 0x108) &= ~0x6D19773AC1ULL;
 #endif
-    fn_80109078(unit + 0x110);
-    fn_80126D9C(unit, fn_801237EC(unit));
-    fn_80128E14(unit, 0);
-    fn_801283F8(unit);
+    unitStatusTimersClearAll(unit + 0x110);
+    unitSetHp(unit, unitEffectiveMaxHp(unit));
+    unitTransformUpdate(unit, 0);
+    unitInitTransformGauge(unit);
     return 1;
 }
 
 
 #pragma use_lmw_stmw on
-int fn_80093D50(int army)
+int scriptUnitResetStatusWholeForce(int army)
 {
 #if TARGET_PC
     u8* u = ((u8*)fe10_p32(*(u32*)(lbl_804CB814 + army * 0xc)));
@@ -696,7 +697,7 @@ int fn_80093D50(int army)
 #else
         u = *(u8**)(u + 0xe8);
 #endif
-        fn_80093C98(id);
+        scriptUnitResetStatus(id);
     }
     return 1;
 }
@@ -720,52 +721,52 @@ typedef struct ProcFlags {
 } ProcFlags;
 #endif
 
-int fn_800C7FA0(void);
-int fn_800C9030(void);
-int fn_800C7FC4(void);
-int fn_800C9054(void);
-void fn_800C900C(int a, int b);
-void fn_800C835C(u8 a, int b);
-void fn_80250E38(int a, f32 x, f32 y);
-void fn_80250F0C(int a, f32 x, f32 y);
+int scriptFadeIsBlackHolding(void);
+int fadeStateIsBlackHolding(void);
+int scriptFadeIsWhiteHolding(void);
+int fadeStateIsWhiteHolding(void);
+void forceFadeStart(int a, int b);
+void fadeOverlayStartMapped(u8 a, int b);
+void soundEnvVolumeRamp(int a, f32 x, f32 y);
+void soundSfxVolumeRamp(int a, f32 x, f32 y);
 
-void fn_80093E38(ProcFlags* p)
+void scriptFadeStateSave(ProcFlags* p)
 {
     p->flags = 0;
-    p->flags |= fn_800C7FA0();
-    p->flags |= fn_800C9030() ? 2 : 0;
-    p->flags |= fn_800C7FC4() ? 4 : 0;
-    p->flags |= fn_800C9054() ? 8 : 0;
-    if (fn_800C7FA0() != 0 || fn_800C9030() != 0) {
-        fn_800C900C(2, 0x10a);
-        fn_800C835C(2, 0x10a);
-    } else if (fn_800C7FC4() != 0 || fn_800C9054() != 0) {
-        fn_800C900C(5, 0x10a);
-        fn_800C835C(5, 0x10a);
+    p->flags |= scriptFadeIsBlackHolding();
+    p->flags |= fadeStateIsBlackHolding() ? 2 : 0;
+    p->flags |= scriptFadeIsWhiteHolding() ? 4 : 0;
+    p->flags |= fadeStateIsWhiteHolding() ? 8 : 0;
+    if (scriptFadeIsBlackHolding() != 0 || fadeStateIsBlackHolding() != 0) {
+        forceFadeStart(2, 0x10a);
+        fadeOverlayStartMapped(2, 0x10a);
+    } else if (scriptFadeIsWhiteHolding() != 0 || fadeStateIsWhiteHolding() != 0) {
+        forceFadeStart(5, 0x10a);
+        fadeOverlayStartMapped(5, 0x10a);
     }
     if (lbl_804CB700 & 1) {
-        fn_80250E38(1, 1.0f, 266.0f);
-        fn_80250F0C(1, 1.0f, 266.0f);
+        soundEnvVolumeRamp(1, 1.0f, 266.0f);
+        soundSfxVolumeRamp(1, 1.0f, 266.0f);
     }
 }
 
-void fn_80093F68(ProcFlags* p)
+void scriptFadeStateRestore(ProcFlags* p)
 {
     if (p->flags & 1) {
-        fn_800C835C(3, 0x10a);
+        fadeOverlayStartMapped(3, 0x10a);
     }
     if (p->flags & 2) {
-        fn_800C900C(3, 0x10a);
+        forceFadeStart(3, 0x10a);
     }
     if (p->flags & 4) {
-        fn_800C835C(6, 0x10a);
+        fadeOverlayStartMapped(6, 0x10a);
     }
     if (p->flags & 8) {
-        fn_800C900C(6, 0x10a);
+        forceFadeStart(6, 0x10a);
     }
     if (lbl_804CB700 & 1) {
-        fn_80250E38(1, 0.0f, 266.0f);
-        fn_80250F0C(1, 0.0f, 266.0f);
+        soundEnvVolumeRamp(1, 0.0f, 266.0f);
+        soundSfxVolumeRamp(1, 0.0f, 266.0f);
     }
 }
 
@@ -773,30 +774,30 @@ typedef struct UnitItem {
     u8 data[0x28];
 } UnitItem;
 
-void fn_80111B34(UnitItem* item);
-void fn_80111B64(UnitItem* item, UnitItem* src);
-void fn_80111C24(UnitItem* item, int flag);
-void fn_80110BB4(UnitItem* item, void* data);
-void fn_8004AD18(void* a, UnitItem* item, void* proc);
+void itemSlotClearReturnSelf(UnitItem* item);
+void itemSlotCopyFull(UnitItem* item, UnitItem* src);
+void itemSlotDtor(UnitItem* item, int flag);
+void itemSlotInit(UnitItem* item, void* data);
+void unitItemAddWithFlags(void* a, UnitItem* item, void* proc);
 
-void fn_8009401C(ProcFlags* p)
+void getItemShowingGiveItem(ProcFlags* p)
 {
     UnitItem a;
     UnitItem b;
-    fn_80111B34(&a);
-    fn_80110BB4(&a, p->p58);
-    fn_80111B64(&b, &a);
-    fn_8004AD18(p->p54, &b, p);
-    fn_80111C24(&b, -1);
-    fn_80111C24(&a, -1);
+    itemSlotClearReturnSelf(&a);
+    itemSlotInit(&a, p->p58);
+    itemSlotCopyFull(&b, &a);
+    unitItemAddWithFlags(p->p54, &b, p);
+    itemSlotDtor(&b, -1);
+    itemSlotDtor(&a, -1);
 }
 
 
 extern u8 lbl_803816B4[0x14];
 extern u8 lbl_803816F0[0x14];
 extern u8 lbl_8038172C[0x14];
-void* fn_8010B228(void* x);
-void* fn_8010B23C(void* x);
+void* itemRecordByName(void* x);
+void* skillRecordByName(void* x);
 
 #if TARGET_PC
 typedef struct UnitProc {
@@ -815,7 +816,7 @@ typedef struct UnitProc {
 } UnitProc;
 #endif
 
-int fn_8009408C(int id, void* x)
+int scriptGi(int id, void* x)
 {
     u8* unit = GetUnit(id);
     void* d;
@@ -828,17 +829,17 @@ int fn_8009408C(int id, void* x)
     {
         return 0;
     }
-    d = fn_8010B228(x);
+    d = itemRecordByName(x);
     if (d == NULL) {
         return 0;
     }
-    proc = (UnitProc*)fn_80081194(lbl_803816B4, fn_8009E898());
+    proc = (UnitProc*)spriteCreateActive(lbl_803816B4, eventParentGet());
     proc->unit = unit;
     proc->data = d;
     return 1;
 }
 
-int fn_8009419C(int id, void* x)
+int scriptGs(int id, void* x)
 {
     u8* unit = GetUnit(id);
     void* d;
@@ -851,59 +852,59 @@ int fn_8009419C(int id, void* x)
     {
         return 0;
     }
-    d = fn_8010B23C(x);
+    d = skillRecordByName(x);
     if (d == NULL) {
         return 0;
     }
-    proc = (UnitProc*)fn_80081194(lbl_803816F0, fn_8009E898());
+    proc = (UnitProc*)spriteCreateActive(lbl_803816F0, eventParentGet());
     proc->unit = unit;
     proc->data = d;
     return 1;
 }
 
-int fn_800626E0(FlagTable* t);
-void fn_800615DC(FlagTable* t, int v);
-void fn_80031984(int v, void* proc, void* unit);
+int gameDataMoneyGet(FlagTable* t);
+void gameDataMoneySet(FlagTable* t, int v);
+void getGoldNotice(int v, void* proc, void* unit);
 
-void fn_80094240(UnitProc* proc)
+void scriptGoldGain(UnitProc* proc)
 {
-    fn_800615DC(&lbl_803CAB38, proc->v60 + fn_800626E0(&lbl_803CAB38));
-    fn_80031984(proc->v60, proc, proc->unit);
+    gameDataMoneySet(&lbl_803CAB38, proc->v60 + gameDataMoneyGet(&lbl_803CAB38));
+    getGoldNotice(proc->v60, proc, proc->unit);
 }
 
-int fn_800942A0(int v)
+int scriptMindGetMoney(int v)
 {
-    UnitProc* proc = (UnitProc*)fn_80081194(lbl_8038172C, fn_8009E898());
+    UnitProc* proc = (UnitProc*)spriteCreateActive(lbl_8038172C, eventParentGet());
     proc->v60 = v;
     proc->unit = CA870_0;
     return 1;
 }
 
-void fn_8025F6A0(const char* name);
-void fn_8025F6A8(const char* name);
-void fn_8025F6B0(const char* name);
-void fn_8025FFF0(int v);
+void dictionaryFlagTest(const char* name);
+void dictionaryFlagSet(const char* name);
+void dictionaryFlagClear(const char* name);
+void saveSystemFlagSet(int v);
 
-void fn_800942F0(const char* name)
+void scriptDDFlagCheck(const char* name)
 {
-    fn_8025F6A0(name);
+    dictionaryFlagTest(name);
 }
 
-int fn_800942F4(const char* name)
+int scriptDDFlagOn(const char* name)
 {
-    fn_8025F6A8(name);
+    dictionaryFlagSet(name);
     return 1;
 }
 
-int fn_80094318(const char* name)
+int scriptDDFlagOff(const char* name)
 {
-    fn_8025F6B0(name);
+    dictionaryFlagClear(name);
     return 1;
 }
 
-int fn_8009433C(void)
+int scriptDDExtraFlagAmlitaOn(void)
 {
-    fn_8025FFF0(0x7f);
+    saveSystemFlagSet(0x7f);
     return 1;
 }
 
@@ -917,76 +918,76 @@ int fn_8009433C(void)
     (((u32)(p) >= 0x80000000 && (u32)(p) < 0x81800000) || ((u32)(p) >= 0x90000000 && (u32)(p) < 0x98000000))
 #endif
 
-void* fn_800D4228(void* p);
-void fn_800D4188(void* p, void* parent);
-void fn_800D42A0(void* p);
-f32 fn_800D3DA8(void* p, u8 v);
+void* rectNodeFindByName(void* p);
+void menuObjectSpawn(void* p, void* parent);
+void rectNodeUnlinkNamed(void* p);
+f32 rectFloatGet(void* p, u8 v);
 
-int fn_80094364(void* p)
+int scriptRectBuild(void* p)
 {
     if (!IsValidPtr(p)) {
         return 0;
     }
-    if (fn_800D4228(p) != NULL) {
+    if (rectNodeFindByName(p) != NULL) {
         return 0;
     }
-    fn_800D4188(p, fn_8009E898());
+    menuObjectSpawn(p, eventParentGet());
     return 1;
 }
 
-int fn_800943F0(void* p)
+int scriptRectLeave(void* p)
 {
     if (!IsValidPtr(p)) {
         return 0;
     }
-    if (fn_800D4228(p) != NULL) {
+    if (rectNodeFindByName(p) != NULL) {
         return 0;
     }
-    fn_800D4188(p, NULL);
+    menuObjectSpawn(p, NULL);
     return 1;
 }
 
-int fn_80094478(void* p)
+int scriptRectKill(void* p)
 {
     if (!IsValidPtr(p)) {
         return 0;
     }
-    fn_800D42A0(p);
+    rectNodeUnlinkNamed(p);
     return 1;
 }
 
-int fn_800944D4(void)
+int scriptRectKillAll(void)
 {
-    fn_800D42A0(NULL);
+    rectNodeUnlinkNamed(NULL);
     return 1;
 }
 
-int fn_800944FC(void* p, int v)
+int scriptRectGet(void* p, int v)
 {
     void* q;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
-    return fn_800D3DA8(q, v);
+    return rectFloatGet(q, v);
 }
 
 
-void fn_800D3D00(void* q, u8 kind, f32 v);
-void fn_800D3EE0(void* q, int kind, int b, f32 x, f32 y, f32 z);
-void fn_800D39D4(void* q, int v);
+void rectFloatSet(void* q, u8 kind, f32 v);
+void rectFloatEaseStart(void* q, int kind, int b, f32 x, f32 y, f32 z);
+void rectAnchorFromAlign(void* q, int v);
 
-int fn_80094584(void* p, int kind, int val)
+int scriptRectSet(void* p, int kind, int val)
 {
     void* q;
     f32 f;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
@@ -998,11 +999,11 @@ int fn_80094584(void* p, int kind, int val)
         f *= 0.01f;
         break;
     }
-    fn_800D3D00(q, kind, f);
+    rectFloatSet(q, kind, f);
     return 1;
 }
 
-int fn_80094648(void* p, int kind, int b, int x, int y, int z)
+int scriptRectSetCurve(void* p, int kind, int b, int x, int y, int z)
 {
     void* q;
     f32 fx;
@@ -1010,7 +1011,7 @@ int fn_80094648(void* p, int kind, int b, int x, int y, int z)
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
@@ -1026,21 +1027,21 @@ int fn_80094648(void* p, int kind, int b, int x, int y, int z)
         }
         break;
     }
-    fn_800D3EE0(q, kind, b, fx, fy, z);
+    rectFloatEaseStart(q, kind, b, fx, fy, z);
     return 1;
 }
 
-int fn_8009475C(void* p, int v)
+int scriptRectAdjustBoundary(void* p, int v)
 {
     void* q;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
-    fn_800D39D4(q, v);
+    rectAnchorFromAlign(q, v);
     return 1;
 }
 
@@ -1054,13 +1055,13 @@ typedef struct Sprite {
     f32 v58;  /* 0x58 */
 } Sprite;
 
-int fn_800947DC(void* p, int x, int y)
+int scriptRectSetPos(void* p, int x, int y)
 {
     Sprite* q;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = (Sprite*)fn_800D4228(p);
+    q = (Sprite*)rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
@@ -1106,40 +1107,40 @@ typedef struct MoveProc {
 } MoveProc;
 #endif
 
-f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d);
+f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d);
 
-void fn_80094898(MoveProc* proc)
+void rectTweenUpdate(MoveProc* proc)
 {
-    Sprite* q = (Sprite*)fn_800D4228(proc->obj);
+    Sprite* q = (Sprite*)rectNodeFindByName(proc->obj);
     f32 x;
     f32 y;
     f32 v54;
     f32 v58;
     if (q == NULL) {
-        fn_80083B78(proc);
+        nodeUnblock(proc);
         return;
     }
     proc->time++;
     if (lbl_804CB700 & 0x8001) {
         proc->time = proc->duration;
     }
-    x = fn_8017F68C(0, proc->fromX, proc->toX, proc->time, proc->duration);
-    y = fn_8017F68C(0, proc->fromY, proc->toY, proc->time, proc->duration);
-    v54 = fn_8017F68C(0, proc->from54, proc->to54, proc->time, proc->duration);
-    v58 = fn_8017F68C(0, proc->from58, proc->to58, proc->time, proc->duration);
+    x = easeValue(0, proc->fromX, proc->toX, proc->time, proc->duration);
+    y = easeValue(0, proc->fromY, proc->toY, proc->time, proc->duration);
+    v54 = easeValue(0, proc->from54, proc->to54, proc->time, proc->duration);
+    v58 = easeValue(0, proc->from58, proc->to58, proc->time, proc->duration);
     q->x = x;
     q->y = y;
     q->v54 = v54;
     q->v58 = v58;
     if (proc->time >= proc->duration) {
-        fn_80083B78(proc);
+        nodeUnblock(proc);
     }
 }
 
 
 extern u8 lbl_80381768[0x14];
 
-int fn_80094A68(void* p, int x, int y, int dur, int v68, f32 scale)
+int rectTweenStart(void* p, int x, int y, int dur, int v68, f32 scale)
 {
     Sprite* q;
     MoveProc* proc;
@@ -1150,7 +1151,7 @@ int fn_80094A68(void* p, int x, int y, int dur, int v68, f32 scale)
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = (Sprite*)fn_800D4228(p);
+    q = (Sprite*)rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
@@ -1161,7 +1162,7 @@ int fn_80094A68(void* p, int x, int y, int dur, int v68, f32 scale)
     if (dur <= 0) {
         dur = 1;
     }
-    proc = (MoveProc*)fn_80081050(lbl_80381768, fn_8009E898());
+    proc = (MoveProc*)procCreate(lbl_80381768, eventParentGet());
     proc->fromX = fromX;
     proc->toX = x;
     proc->fromY = fromY;
@@ -1177,30 +1178,30 @@ int fn_80094A68(void* p, int x, int y, int dur, int v68, f32 scale)
     return 1;
 }
 
-int fn_80094BE4(void* p, int x, int y, int pct, int dur, int v68)
+int scriptRectMove(void* p, int x, int y, int pct, int dur, int v68)
 {
     f32 scale = pct / 100.0f;
-    return fn_80094A68(p, 304.0f - x * scale, 240.0f - y * scale, dur, v68, scale);
+    return rectTweenStart(p, 304.0f - x * scale, 240.0f - y * scale, dur, v68, scale);
 }
 
-int fn_80094C80(void* p, int x, int y, int dur, int v68)
+int scriptRectMoveOffset(void* p, int x, int y, int dur, int v68)
 {
-    return fn_80094A68(p, x, y, dur, v68, 1.0f);
+    return rectTweenStart(p, x, y, dur, v68, 1.0f);
 }
 
-void fn_800D3BCC(void* q, u8 v);
+void rectFadeProcSpawnIn(void* q, u8 v);
 
-int fn_80094C88(void* p, int v)
+int scriptRectFadeIn(void* p, int v)
 {
     void* q;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
-    fn_800D3BCC(q, v);
+    rectFadeProcSpawnIn(q, v);
     return 1;
 }
 
@@ -1213,7 +1214,7 @@ int name(void* p, int v)            \
     if (!IsValidPtr(p)) {           \
         return 0;                   \
     }                               \
-    q = fn_800D4228(p);             \
+    q = rectNodeFindByName(p);             \
     if (q == NULL) {                \
         return 0;                   \
     }                               \
@@ -1221,46 +1222,46 @@ int name(void* p, int v)            \
     return 1;                       \
 }
 
-SPRITE_CALL_U8(fn_80094D08, fn_800D3C30)
-SPRITE_CALL_U8(fn_80094D88, fn_800D3C90)
+SPRITE_CALL_U8(scriptRectFadeOut, rectFadeProcSpawnOut)
+SPRITE_CALL_U8(scriptRectFadeOutDelete, rectFadeOut)
 
-void fn_800D3928(void* q, f32 v);
-f32 fn_800D395C(void* q);
+void scriptRectSetDepthFromEntry(void* q, f32 v);
+f32 scriptRectGetDepthFromEntry(void* q);
 
-int fn_80094E08(void* p, int v)
+int scriptRectSetDepth(void* p, int v)
 {
     void* q;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return 0;
     }
-    fn_800D3928(q, v);
+    scriptRectSetDepthFromEntry(q, v);
     return 1;
 }
 
-int fn_80094EA0(void* p)
+int scriptRectGetDepth(void* p)
 {
     void* q;
     if (!IsValidPtr(p)) {
         return -1;
     }
-    q = fn_800D4228(p);
+    q = rectNodeFindByName(p);
     if (q == NULL) {
         return -1;
     }
-    return fn_800D395C(q);
+    return scriptRectGetDepthFromEntry(q);
 }
 
 extern char lbl_803E5028[0x18];
 char* strcpy(char* dst, const char* src);
-void fn_8018454C(void* p, void* parent);
-void* fn_80184648(void* p);
-void fn_80184324(void* q);
+void procGMapDispSpawn(void* p, void* parent);
+void* worldMapFindByName(void* p);
+void worldMapDestroy(void* q);
 
-int fn_80094F18(char* s)
+int scriptGMapSetCurrentGID(char* s)
 {
     if (!IsValidPtr(s)) {
         return 0;
@@ -1269,36 +1270,36 @@ int fn_80094F18(char* s)
     return 1;
 }
 
-int fn_80094F80(void* p)
+int scriptGMapBuild(void* p)
 {
     if (!IsValidPtr(p)) {
         return 0;
     }
-    fn_8018454C(p, fn_8009E898());
+    procGMapDispSpawn(p, eventParentGet());
     return 0;
 }
 
-int fn_80094FF4(void* p)
+int scriptGMapKill(void* p)
 {
     void* q;
     if (!IsValidPtr(p)) {
         return 0;
     }
-    q = fn_80184648(p);
+    q = worldMapFindByName(p);
     if (q == NULL) {
         return 0;
     }
-    fn_80184324(q);
+    worldMapDestroy(q);
     return 0;
 }
 
-int fn_80095064(int x, int y)
+int scriptGMapPos(int x, int y)
 {
     u8* q;
     if (!IsValidPtr(lbl_803E5028)) {
         return 0;
     }
-    q = (u8*)fn_80184648(lbl_803E5028);
+    q = (u8*)worldMapFindByName(lbl_803E5028);
     if (q == NULL) {
         return 0;
     }
@@ -1308,9 +1309,9 @@ int fn_80095064(int x, int y)
 }
 
 
-void fn_80183F0C(void* q, f32 x, f32 y, f32 sx, f32 sy, int dur, int mode);
+void worldMapCameraMoveTo(void* q, f32 x, f32 y, f32 sx, f32 sy, int dur, int mode);
 
-int fn_80095138(int x, int y, int dur, int mode, f32 sx, f32 sy)
+int scriptMapMoveStep(int x, int y, int dur, int mode, f32 sx, f32 sy)
 {
     void* q;
     int m;
@@ -1320,7 +1321,7 @@ int fn_80095138(int x, int y, int dur, int mode, f32 sx, f32 sy)
     if (!IsValidPtr(lbl_803E5028)) {
         return 0;
     }
-    q = fn_80184648(lbl_803E5028);
+    q = worldMapFindByName(lbl_803E5028);
     switch (mode) {
     case 0:
         m = 0;
@@ -1335,14 +1336,14 @@ int fn_80095138(int x, int y, int dur, int mode, f32 sx, f32 sy)
         m = 0;
         break;
     }
-    fn_80183F0C(q, x, y, sx, sy, dur, m);
+    worldMapCameraMoveTo(q, x, y, sx, sy, dur, m);
     return 1;
 }
 
 #if TARGET_PC
-extern int fn_801D09F0(void);   /* 16:9? */
+extern int widescreenFlagGet(void);   /* 16:9? */
 #endif
-int fn_80095294(int x, int y, int sx, int sy, int dur, int mode)
+int scriptGMapMove(int x, int y, int sx, int sy, int dur, int mode)
 {
     f32 fsx;
     f32 fsy;
@@ -1354,21 +1355,21 @@ int fn_80095294(int x, int y, int sx, int sy, int dur, int mode)
 #if TARGET_PC
     if (mode & 0x100) {   /* campaigns (port/editor/build.cpp): on a 16:9 screen the picture is squeezed towards its middle, and the
                              disc's scripts do not mind that the camera then looks beside its place. No script of the disc has 0x100. */
-        u8* q = IsValidPtr(lbl_803E5028) ? (u8*)fn_80184648(lbl_803E5028) : NULL;
+        u8* q = IsValidPtr(lbl_803E5028) ? (u8*)worldMapFindByName(lbl_803E5028) : NULL;
         f32 middle = q != NULL ? 0.5f * *(f32*)(q + 0x20) : x;
-        f32 at = fn_801D09F0() ? 0.7638191f * (x - middle) + middle : x;
-        return fn_80095138(304.0f - at * fsx, 224.0f - y * fsy, dur, mode & 0xff, fsx, fsy);
+        f32 at = widescreenFlagGet() ? 0.7638191f * (x - middle) + middle : x;
+        return scriptMapMoveStep(304.0f - at * fsx, 224.0f - y * fsy, dur, mode & 0xff, fsx, fsy);
     }
 #endif
-    return fn_80095138(304.0f - x * fsx, 224.0f - y * fsy, dur, mode, fsx, fsy);
+    return scriptMapMoveStep(304.0f - x * fsx, 224.0f - y * fsy, dur, mode, fsx, fsy);
 }
 
-int fn_80095350(int x, int y, int sx, int sy, int dur, int mode)
+int scriptGMapMoveOffset(int x, int y, int sx, int sy, int dur, int mode)
 {
     if (lbl_804CB700 & 0x8001) {
         dur = 0;
     }
-    return fn_80095138(x, y, dur, mode, sx / 10000.0f, sy / 10000.0f);
+    return scriptMapMoveStep(x, y, dur, mode, sx / 10000.0f, sy / 10000.0f);
 }
 
 
@@ -1383,7 +1384,7 @@ int name(int v)                               \
     if (!IsValidPtr(lbl_803E5028)) {          \
         return 0;                             \
     }                                         \
-    q = fn_80184648(lbl_803E5028);            \
+    q = worldMapFindByName(lbl_803E5028);            \
     if (q == NULL) {                          \
         return 0;                             \
     }                                         \
@@ -1391,8 +1392,8 @@ int name(int v)                               \
     return 1;                                 \
 }
 
-WIN_CALL_INT(fn_800953C4, fn_80183F74)
-WIN_CALL_INT(fn_8009546C, fn_80183FB0)
+WIN_CALL_INT(scriptGMapFin, gmapFadeInStart)
+WIN_CALL_INT(scriptGMapFout, gmapFadeOutStart)
 
 typedef struct GXColor {
     u8 r;
@@ -1401,7 +1402,7 @@ typedef struct GXColor {
     u8 a;
 } GXColor;
 
-void fn_80183944(void* q, int a, int b, int c, GXColor col, f32 v);
+void worldMapPointEffectCreate(void* q, int a, int b, int c, GXColor col, f32 v);
 
 struct Color2 {
     GXColor c;
@@ -1414,7 +1415,7 @@ struct Color2 {
 
 static inline void callColor(void* q, int a, int b, int c, GXColor col, f32 v)
 {
-    fn_80183944(q, a, b, c, col, v);
+    worldMapPointEffectCreate(q, a, b, c, col, v);
 }
 
 
@@ -1440,7 +1441,7 @@ int name(int v)                               \
     if (lbl_804CB700 & 0x8001) {              \
         return 0;                             \
     }                                         \
-    q = fn_80184648(lbl_803E5028);            \
+    q = worldMapFindByName(lbl_803E5028);            \
     if (q == NULL) {                          \
         return 0;                             \
     }                                         \
@@ -1459,7 +1460,7 @@ int name(void)                                \
     if (lbl_804CB700 & 0x8001) {              \
         return 0;                             \
     }                                         \
-    q = fn_80184648(lbl_803E5028);            \
+    q = worldMapFindByName(lbl_803E5028);            \
     if (q == NULL) {                          \
         return 0;                             \
     }                                         \
@@ -1474,7 +1475,7 @@ int name(int v)                               \
     if (!IsValidPtr(lbl_803E5028)) {          \
         return 0;                             \
     }                                         \
-    if (func(fn_80184648(lbl_803E5028), v)) { \
+    if (func(worldMapFindByName(lbl_803E5028), v)) { \
         return 1;                             \
     }                                         \
     return 0;                                 \
@@ -1488,7 +1489,7 @@ int name(int v)                               \
     if (!IsValidPtr(lbl_803E5028)) {          \
         return 0;                             \
     }                                         \
-    q = fn_80184648(lbl_803E5028);            \
+    q = worldMapFindByName(lbl_803E5028);            \
     if (q == NULL) {                          \
         return 0;                             \
     }                                         \
@@ -1496,17 +1497,17 @@ int name(int v)                               \
     return 1;                                 \
 }
 
-WIN_F_CALL1(fn_8009563C, fn_80183B10, int)
-WIN_F_CALL0(fn_800956E8, fn_80183B30)
-WIN_TEST1(fn_80095784, fn_80183BA8)
+WIN_F_CALL1(scriptGMapPointOff, gmapPointDisable, int)
+WIN_F_CALL0(scriptGMapPointOffAll, worldMapPointsOffAll)
+WIN_TEST1(scriptIsGMapPointEnable, gmapPointIsEnabled)
 
 #if TARGET_PC
-FE10_PROTO void fn_80183BC8(void* q, int a, p32arg b);
+FE10_PROTO void worldMapRegionOn(void* q, int a, p32arg b);
 #else
-void fn_80183BC8(void* q, int a, int b);
+void worldMapRegionOn(void* q, int a, int b);
 #endif
 
-int fn_8009581C(int a, int b)
+int scriptGMapRegionOn(int a, int b)
 {
     void* q;
     if (!IsValidPtr(lbl_803E5028)) {
@@ -1515,22 +1516,22 @@ int fn_8009581C(int a, int b)
     if (lbl_804CB700 & 0x8001) {
         return 0;
     }
-    q = fn_80184648(lbl_803E5028);
+    q = worldMapFindByName(lbl_803E5028);
     if (q == NULL) {
         return 0;
     }
-    fn_80183BC8(q, a, b);
+    worldMapRegionOn(q, a, b);
     return 1;
 }
 
-WIN_F_CALL1(fn_800958D8, fn_80183C60, int)
-WIN_F_CALL0(fn_80095984, fn_80183C80)
-WIN_TEST1(fn_80095A20, fn_80183CF4)
+WIN_F_CALL1(scriptGMapRegionOff, worldMapRegionOff, int)
+WIN_F_CALL0(scriptGMapRegionOffAll, worldMapRegionsOffAll)
+WIN_TEST1(scriptIsGMapRegionEnable, gmapRegionIsEnabled)
 
-void fn_80183D14(void* q, int a, int b, int c, int d, BOOL e);
+void worldMapFlagMarkOn(void* q, int a, int b, int c, int d, BOOL e);
 
 #pragma use_lmw_stmw on
-int fn_80095AB8(int a, int b, int c, int d, int e)
+int scriptGMapFlagMarkOn(int a, int b, int c, int d, int e)
 {
     void* q;
     if (!IsValidPtr(lbl_803E5028)) {
@@ -1539,22 +1540,22 @@ int fn_80095AB8(int a, int b, int c, int d, int e)
     if (lbl_804CB700 & 0x8001) {
         return 0;
     }
-    q = fn_80184648(lbl_803E5028);
+    q = worldMapFindByName(lbl_803E5028);
     if (q == NULL) {
         return 0;
     }
-    fn_80183D14(q, a, b, c, d, e != 0);
+    worldMapFlagMarkOn(q, a, b, c, d, e != 0);
     return 1;
 }
 #pragma use_lmw_stmw off
 
-WIN_F_CALL1(fn_80095B8C, fn_80183E34, int)
-WIN_F_CALL0(fn_80095C38, fn_80183E54)
-WIN_TEST1(fn_80095CD4, fn_80183EA8)
-WIN_CALL1(fn_80095D6C, fn_8018277C, WIN_NAME)
-WIN_F_CALL1(fn_80095E04, fn_80182820, WIN_NAME)
-WIN_F_CALL1(fn_80095EB0, fn_801828B8, WIN_NAME)
-WIN_F_CALL1(fn_80095F5C, fn_8018295C, WIN_NAME)
+WIN_F_CALL1(scriptGMapFlagMarkOff, gmapFlagMarkDisable, int)
+WIN_F_CALL0(scriptGMapFlagMarkOffAll, worldMapFlagMarksOffAll)
+WIN_TEST1(scriptIsGMapFlagMarkEnable, gmapFlagMarkIsEnabled)
+WIN_CALL1(scriptGMapCurveEntry, worldMapLoadCurve, WIN_NAME)
+WIN_F_CALL1(scriptGMapCurveDraw, worldMapCurveStartDraw, WIN_NAME)
+WIN_F_CALL1(scriptGMapCurveDrawInstant, worldMapCurveShowInstant, WIN_NAME)
+WIN_F_CALL1(scriptGMapCurveReset, worldMapCurveReset, WIN_NAME)
 
 
 #define WIN_F_CALL_BOOL(name, func)           \
@@ -1568,7 +1569,7 @@ int name(int a, int b)                        \
     if (lbl_804CB700 & 0x8001) {              \
         return 0;                             \
     }                                         \
-    q = fn_80184648(lbl_803E5028);            \
+    q = worldMapFindByName(lbl_803E5028);            \
     if (q == NULL) {                          \
         return 0;                             \
     }                                         \
@@ -1576,8 +1577,8 @@ int name(int a, int b)                        \
     return 1;                                 \
 }
 
-WIN_F_CALL_BOOL(fn_80096008, fn_801829F0)
-WIN_F_CALL_BOOL(fn_800960CC, fn_80182A9C)
+WIN_F_CALL_BOOL(scriptGMapCurveDispOnOff, worldMapCurveSetVisible)
+WIN_F_CALL_BOOL(scriptGMapCurveDarkOnOff, worldMapCurveSetDark)
 
 typedef struct WinEntry {
     s16 v0;
@@ -1586,7 +1587,7 @@ typedef struct WinEntry {
     u8 pad6[0xa];
 } WinEntry;
 
-void fn_80096190(UnitProc* proc)
+void gmapCurveDrawWaitUpdate(UnitProc* proc)
 {
     WinEntry* e = (WinEntry*)((u8*)proc->unit + 0x194);
     int i;
@@ -1595,12 +1596,12 @@ void fn_80096190(UnitProc* proc)
             return;
         }
     }
-    fn_80083B78(proc);
+    nodeUnblock(proc);
 }
 
 extern u8 lbl_8038177C[0x14];
 
-int fn_80096218(void)
+int scriptGMapCurveDrawWait(void)
 {
     void* q;
     UnitProc* proc;
@@ -1610,32 +1611,32 @@ int fn_80096218(void)
     if (lbl_804CB700 & 0x8001) {
         return 0;
     }
-    q = fn_80184648(lbl_803E5028);
+    q = worldMapFindByName(lbl_803E5028);
     if (q == NULL) {
         return 0;
     }
-    proc = (UnitProc*)fn_80081194(lbl_8038177C, fn_8009E898());
+    proc = (UnitProc*)spriteCreateActive(lbl_8038177C, eventParentGet());
     if (proc == NULL) {
         return 0;
     }
-    setFlag1C(fn_800C3558());
+    setFlag1C(scriptVmGetCurrent());
     setFlag1C(lbl_803E5064);
     proc->unit = q;
     return 1;
 }
 
 
-WIN_F_CALL1(fn_80096308, fn_80183EC8, int)
-WIN_F_CALL1(fn_800963B4, fn_80183EEC, int)
+WIN_F_CALL1(scriptGMapHazeOn, gmapHazeFadeOn, int)
+WIN_F_CALL1(scriptGMapHazeOff, gmapHazeFadeOff, int)
 
-void* fn_8010B094(u8 v);
+void* chapterDataFind(u8 v);
 #if TARGET_PC
-FE10_PROTO ptr32<char> fn_800684A0(void* p);
+FE10_PROTO ptr32<char> soundMapBgmWorldMapFind(void* p);
 #else
-char* fn_800684A0(void* p);
+char* soundMapBgmWorldMapFind(void* p);
 #endif
-void fn_802522E0(s8 ch, char* name, f32 vol, f32 b);
-void fn_80068A58(void);
+void soundBgmStartInSlotWithLevels(s8 ch, char* name, f32 vol, f32 b);
+void bgmMuteFlagClear(void);
 
 static inline int BgmPlay(char* name)
 {
@@ -1643,36 +1644,36 @@ static inline int BgmPlay(char* name)
         return 0;
     }
     if (!(lbl_804CB700 & 1)) {
-        fn_802522E0(0, name, 1.0f, 0.0f);
+        soundBgmStartInSlotWithLevels(0, name, 1.0f, 0.0f);
     }
-    fn_80068A58();
+    bgmMuteFlagClear();
     return 1;
 }
 
-int fn_80096460(void)
+int scriptGMapBGMPlay(void)
 {
-    char* name = fn_800684A0(fn_8010B094(lbl_803CAB38.b10));
+    char* name = soundMapBgmWorldMapFind(chapterDataFind(lbl_803CAB38.b10));
     if (!IsValidPtr(name)) {
         return 0;
     }
     return BgmPlay(name);
 }
 
-int fn_80096528(void)
+int scriptGMapBGMStop(void)
 {
-    SndObj* snd = fn_8024F3FC(0);
+    SndObj* snd = soundBgmSlotGet(0);
     if (snd != NULL && snd->v10() != 0) {
         snd->v24(0x5dc);
     }
-    fn_80068A4C();
+    bgmMuteFlagSet();
     return 1;
 }
 
-void fn_8006B080(void* parent, char* s, int a, int b);
-void fn_8006B81C(void* parent, char* s, int a, int b);
-void fn_8006B3C4(void* parent, char* s, int a, int b);
-void* fn_800A237C(void);
-char* fn_800D0864(const char* s);
+void scriptDialogOpen(void* parent, char* s, int a, int b);
+void scriptDialogOpenTutorial(void* parent, char* s, int a, int b);
+void scriptDialogOpenTd(void* parent, char* s, int a, int b);
+void* procTutEventFind(void);
+char* messageTextResolve(const char* s);
 char* strchr(const char* s, int c);
 
 #define MESS_CALL(name, func)                \
@@ -1681,43 +1682,43 @@ int name(char* s)                            \
     if (!IsValidPtr(s)) {                    \
         return 0;                            \
     }                                        \
-    func(fn_8009E898(), s, 0, 0);            \
-    setFlag1C(fn_800C3558());                \
+    func(eventParentGet(), s, 0, 0);            \
+    setFlag1C(scriptVmGetCurrent());                \
     return 0;                                \
 }
 
-MESS_CALL(fn_80096598, fn_8006B080)
-MESS_CALL(fn_8009661C, fn_8006B080)
-MESS_CALL(fn_800966A0, fn_8006B81C)
+MESS_CALL(scriptDialogDirect, scriptDialogOpen)
+MESS_CALL(scriptDialog, scriptDialogOpen)
+MESS_CALL(scriptDialogTutorial, scriptDialogOpenTutorial)
 
-int fn_80096724(char* s)
+int scriptTd(char* s)
 {
     if (!IsValidPtr(s)) {
         return 0;
     }
-    if (strchr(fn_800D0864(s), '\n') == NULL) {
-        fn_8006B080(fn_800A237C(), s, 0, 0);
+    if (strchr(messageTextResolve(s), '\n') == NULL) {
+        scriptDialogOpen(procTutEventFind(), s, 0, 0);
     } else {
-        fn_8006B3C4(fn_800A237C(), s, 0, 0);
+        scriptDialogOpenTd(procTutEventFind(), s, 0, 0);
     }
-    setFlag1C(fn_800C3558());
+    setFlag1C(scriptVmGetCurrent());
     setFlag1C(lbl_803E5064);
     lbl_804CB700 = (lbl_804CB700 & ~0x80) | 0x400000;
     return 0;
 }
 
 
-int fn_800967F4(void)
+int scriptTde(void)
 {
     lbl_804CB700 &= ~0x400000;
     return 1;
 }
 
-void fn_8006BDCC(char* a, char* b);
-void fn_8006BE30(char* a, char* b, char* c);
-void fn_8006BEA0(char* a, char* b, char* c, int d, int e, int f);
+void scriptDialog2ItemsSetup(char* a, char* b);
+void dialogChoiceBox3Open(char* a, char* b, char* c);
+void scriptDialog3ItemsSetup(char* a, char* b, char* c, int d, int e, int f);
 
-int fn_80096808(char* a, char* b)
+int scriptDialog2Items(char* a, char* b)
 {
     if (!IsValidPtr(a)) {
         return 0;
@@ -1725,12 +1726,12 @@ int fn_80096808(char* a, char* b)
     if (!IsValidPtr(b)) {
         return 0;
     }
-    fn_8006BDCC(a, b);
-    setFlag1C(fn_800C3558());
+    scriptDialog2ItemsSetup(a, b);
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_800968A8(char* a, char* b, char* c)
+int scriptDialog3Items(char* a, char* b, char* c)
 {
     if (!IsValidPtr(a)) {
         return 0;
@@ -1741,12 +1742,12 @@ int fn_800968A8(char* a, char* b, char* c)
     if (!IsValidPtr(c)) {
         return 0;
     }
-    fn_8006BE30(a, b, c);
-    setFlag1C(fn_800C3558());
+    dialogChoiceBox3Open(a, b, c);
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_80096980(char* a, char* b, char* c, int d, int e, int f)
+int scriptDialog3ItemsWithSt(char* a, char* b, char* c, int d, int e, int f)
 {
     if (!IsValidPtr(a)) {
         return 0;
@@ -1766,17 +1767,17 @@ int fn_80096980(char* a, char* b, char* c, int d, int e, int f)
     if (f < 0 || f > 3) {
         return 0;
     }
-    fn_8006BEA0(a, b, c, d, e, f);
-    setFlag1C(fn_800C3558());
+    scriptDialog3ItemsSetup(a, b, c, d, e, f);
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
 
-void fn_8006BF64(char* a, char* b, char* c, char* d);
-void fn_8006BFE0(void);
-void fn_800C7B18(char* s, int v);
+void dialogChoiceBox4Open(char* a, char* b, char* c, char* d);
+void scriptDialogResult(void);
+void facePreloadForId(char* s, int v);
 
-int fn_80096AA0(char* a, char* b, char* c, char* d)
+int scriptDialog4Items(char* a, char* b, char* c, char* d)
 {
     if (!IsValidPtr(a)) {
         return 0;
@@ -1790,17 +1791,17 @@ int fn_80096AA0(char* a, char* b, char* c, char* d)
     if (!IsValidPtr(d)) {
         return 0;
     }
-    fn_8006BF64(a, b, c, d);
-    setFlag1C(fn_800C3558());
+    dialogChoiceBox4Open(a, b, c, d);
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-void fn_80096BB0(void)
+void scriptDialogResultThunk(void)
 {
-    fn_8006BFE0();
+    scriptDialogResult();
 }
 
-int fn_80096BB4(char* s)
+int scriptFacePreLoad(char* s)
 {
     if (lbl_804CB700 & 0x8001) {
         return 0;
@@ -1808,42 +1809,42 @@ int fn_80096BB4(char* s)
     if (!IsValidPtr(s)) {
         return 0;
     }
-    fn_800C7B18(s, 0);
+    facePreloadForId(s, 0);
     return 1;
 }
 
 
-u8* fn_800C400C(int id);
-int fn_801D09F0(void);
-f32 fn_801813D0(void* q, f32 x);
-void fn_800C5EA4(int id, char* name, int x, int y, int flags, int a, int b);
+u8* faceSlotAt(int id);
+int widescreenFlagGet(void);
+f32 faceCoordAspectAdjust(void* q, f32 x);
+void faceCreateInSlot(int id, char* name, int x, int y, int flags, int a, int b);
 #if TARGET_PC
-FE10_PROTO void fn_800C7324(int id, int frames, p32arg);
-FE10_PROTO void fn_800C755C(int id, int frames, p32arg);
+FE10_PROTO void faceFadeInStart(int id, int frames, p32arg);
+FE10_PROTO void faceFadeOutStart(int id, int frames, p32arg);
 #else
-void fn_800C7324(int id, int frames, int v);
-void fn_800C755C(int id, int frames, int v);
+void faceFadeInStart(int id, int frames, int v);
+void faceFadeOutStart(int id, int frames, int v);
 #endif
-void fn_800C42F8(int id);
-void fn_800C4348(int id);
+void faceSlotRelease(int id);
+void facesReleaseAll(int id);
 #if TARGET_PC
-FE10_PROTO void fn_800C777C(int id, int v, int frames, p32arg);
+FE10_PROTO void faceBrightSpawn(int id, int v, int frames, p32arg);
 #else
-void fn_800C777C(int id, int v, int frames, int w);
+void faceBrightSpawn(int id, int v, int frames, int w);
 #endif
 
-int fn_80096C28(int id, char* name, int x, int y, int ms, int flags)
+int scriptFaceCreate(int id, char* name, int x, int y, int ms, int flags)
 {
     f32 fx;
     void* q;
-    fn_800C400C(id);
+    faceSlotAt(id);
     if (!IsValidPtr(name)) {
         return 0;
     }
-    if (fn_801D09F0() == 0) {
+    if (widescreenFlagGet() == 0) {
         fx = x;
     } else {
-        q = fn_80184648(lbl_803E5028);
+        q = worldMapFindByName(lbl_803E5028);
 #if TARGET_PC
         if (flags & 0x100000) {   /* campaigns (port/editor/build.cpp): x is a place on the screen, wherever the map is.
                                      No script of the disc has 0x100000. */
@@ -1853,38 +1854,38 @@ int fn_80096C28(int id, char* name, int x, int y, int ms, int flags)
         if (q == NULL) {
             fx = 0.7638191f * (x - 304.0f) + 304.0f;
         } else {
-            fx = fn_801813D0(q, x);
+            fx = faceCoordAspectAdjust(q, x);
         }
     }
 #if TARGET_PC
     flags &= ~0x100000;
 #endif
-    fn_800C5EA4(id, name, fx, y, flags | 0x80, 0, 0);
-    fn_800C7324(id, ms * 60 / 1000, 0);
+    faceCreateInSlot(id, name, fx, y, flags | 0x80, 0, 0);
+    faceFadeInStart(id, ms * 60 / 1000, 0);
     return 1;
 }
 
-int fn_80096D8C(int id, int ms)
+int scriptFaceDelete(int id, int ms)
 {
-    fn_800C755C(id, ms * 60 / 1000, 0);
+    faceFadeOutStart(id, ms * 60 / 1000, 0);
     return 1;
 }
 
-int fn_80096DD0(int id)
+int scriptFaceDeleteImm(int id)
 {
-    fn_800C42F8(id);
+    faceSlotRelease(id);
     return 1;
 }
 
-int fn_80096DF4(int id)
+int scriptFaceDeleteImmAll(int id)
 {
-    fn_800C4348(id);
+    facesReleaseAll(id);
     return 1;
 }
 
-int fn_80096E18(int id, int v, int ms)
+int scriptFaceSetBright(int id, int v, int ms)
 {
-    fn_800C777C(id, v, ms * 60 / 1000, 0);
+    faceBrightSpawn(id, v, ms * 60 / 1000, 0);
     return 1;
 }
 
@@ -1903,48 +1904,48 @@ typedef struct FaceProc {
     int duration; /* 0x6C */
 } FaceProc;
 
-void fn_80096E5C(FaceProc* proc)
+void faceMoveUpdate(FaceProc* proc)
 {
-    u8* face = fn_800C400C(proc->id);
+    u8* face = faceSlotAt(proc->id);
     if (face == NULL) {
-        fn_80083B78(proc);
+        nodeUnblock(proc);
         return;
     }
     proc->time++;
     if (lbl_804CB700 & 0x8001) {
         proc->time = proc->duration;
     }
-    *(f32*)(face + 0x38) = fn_8017F68C(proc->mode, proc->fromX, proc->toX, proc->time, proc->duration);
-    *(f32*)(face + 0x3c) = fn_8017F68C(proc->mode, proc->fromY, proc->toY, proc->time, proc->duration);
+    *(f32*)(face + 0x38) = easeValue(proc->mode, proc->fromX, proc->toX, proc->time, proc->duration);
+    *(f32*)(face + 0x3c) = easeValue(proc->mode, proc->fromY, proc->toY, proc->time, proc->duration);
     if (proc->time >= proc->duration) {
-        fn_80083B78(proc);
+        nodeUnblock(proc);
     }
 }
 
 extern u8 lbl_80381790[0x14];
 
-int fn_80096F70(int id, int x, int y, int ms, int mode)
+int scriptFaceMove(int id, int x, int y, int ms, int mode)
 {
-    u8* face = fn_800C400C(id);
+    u8* face = faceSlotAt(id);
     FaceProc* proc;
     f32 fx;
     void* q;
     if (face == NULL) {
         return 0;
     }
-    proc = (FaceProc*)fn_80081050(lbl_80381790, fn_8009E898());
+    proc = (FaceProc*)procCreate(lbl_80381790, eventParentGet());
     if (proc == NULL) {
         return 0;
     }
     proc->fromX = *(f32*)(face + 0x38);
-    if (fn_801D09F0() == 0) {
+    if (widescreenFlagGet() == 0) {
         fx = x;
     } else {
-        q = fn_80184648(lbl_803E5028);
+        q = worldMapFindByName(lbl_803E5028);
         if (q == NULL) {
             fx = 0.7638191f * (x - 304.0f) + 304.0f;
         } else {
-            fx = fn_801813D0(q, x);
+            fx = faceCoordAspectAdjust(q, x);
         }
     }
     proc->toX = fx;
@@ -1968,95 +1969,95 @@ int fn_80096F70(int id, int x, int y, int ms, int mode)
 }
 
 
-BOOL fn_80097114(int id)
+BOOL scriptIsFaceEnable(int id)
 {
-    return fn_800C400C(id) != NULL;
+    return faceSlotAt(id) != NULL;
 }
 
 #if TARGET_PC
-FE10_PROTO void fn_801ADB38(s16 a, s16 b, int c, ptr32<const void>, int e, int f, int g, void* parent);
-FE10_PROTO void fn_801ADC34(s8 a, s16 b, s16 c, ptr32<const void>, int e, void* parent);
+FE10_PROTO void timeiTextCreate(s16 a, s16 b, int c, ptr32<const void>, int e, int f, int g, void* parent);
+FE10_PROTO void procTimeiSpawn(s8 a, s16 b, s16 c, ptr32<const void>, int e, void* parent);
 #else
-void fn_801ADB38(s16 a, s16 b, int c, char* d, int e, int f, int g, void* parent);
-void fn_801ADC34(s8 a, s16 b, s16 c, char* d, int e, void* parent);
+void timeiTextCreate(s16 a, s16 b, int c, char* d, int e, int f, int g, void* parent);
+void procTimeiSpawn(s8 a, s16 b, s16 c, char* d, int e, void* parent);
 #endif
-void fn_801ADD1C(s8 a, int b);
-void fn_801ADD8C(int a);
+void timeiHoldOff(s8 a, int b);
+void timeiHoldOffAll(int a);
 
 #pragma use_lmw_stmw on
-int fn_80097140(int a, int b, int c, char* d, int e, int f, int g)
+int scriptTimeiShow(int a, int b, int c, char* d, int e, int f, int g)
 {
     if (!IsValidPtr(d)) {
         return 0;
     }
-    fn_801ADB38(a, b, c, d, e, f, g, fn_8009E898());
+    timeiTextCreate(a, b, c, d, e, f, g, eventParentGet());
     return 1;
 }
 
-int fn_800971E4(int a, int b, int c, char* d, int e)
+int scriptTimeiShowHold(int a, int b, int c, char* d, int e)
 {
     if (!IsValidPtr(d)) {
         return 0;
     }
-    fn_801ADC34(a, b, c, d, e, fn_8009E898());
+    procTimeiSpawn(a, b, c, d, e, eventParentGet());
     return 1;
 }
 #pragma use_lmw_stmw off
 
-int fn_80097278(int a, int b)
+int scriptTimeiShowHoldOff(int a, int b)
 {
-    fn_801ADD1C(a, b);
+    timeiHoldOff(a, b);
     return 1;
 }
 
-int fn_800972A0(int a)
+int scriptTimeiShowHoldOffAll(int a)
 {
-    fn_801ADD8C(a);
+    timeiHoldOffAll(a);
     return 1;
 }
 
 
 #if TARGET_PC
-FE10_PROTO void fn_801ADA54(s16 a, s16 b, i32arg name, int d, int e, ...);
+FE10_PROTO void tutorialPopupCreate(s16 a, s16 b, i32arg name, int d, int e, ...);
 #else
-void fn_801ADA54(s16 a, s16 b, char* name, int d, int e, void* parent);
+void tutorialPopupCreate(s16 a, s16 b, char* name, int d, int e, void* parent);
 #endif
 
 #pragma use_lmw_stmw on
-int fn_800972C4(int a, int b, char* name, int d, int e)
+int scriptTutShowKari(int a, int b, char* name, int d, int e)
 {
     if (!IsValidPtr(name)) {
         return 0;
     }
-    fn_801ADA54(a, b, name, d, e, fn_8009E898());
+    tutorialPopupCreate(a, b, name, d, e, eventParentGet());
     return 1;
 }
 #pragma use_lmw_stmw off
 
-int fn_80097358(int a, int ms)
+int scriptFade(int a, int ms)
 {
     if (ms < 0) {
         ms = 500;
     }
-    fn_800C835C(a, ms);
+    fadeOverlayStartMapped(a, ms);
     return 1;
 }
 
-void fn_800C7F90(void);
-int fn_800C7FF4(void);
-void fn_800C86D4(u8 r, u8 g, u8 b, int a, int c);
+void fadeOverlayIsRunning(void);
+int fadeOverlayGetKind(void);
+void colourFlashStart(u8 r, u8 g, u8 b, int a, int c);
 
-void fn_8009738C(void)
+void scriptIsFading(void)
 {
-    fn_800C7F90();
+    fadeOverlayIsRunning();
 }
 
-u8 fn_80097390(void)
+u8 scriptGetFadeType(void)
 {
-    return fn_800C7FF4();
+    return fadeOverlayGetKind();
 }
 
-int fn_800973B4(int r, int g, int b, int a, int c)
+int scriptFlash(int r, int g, int b, int a, int c)
 {
     if (r < 0) {
         r = 0;
@@ -2082,110 +2083,110 @@ int fn_800973B4(int r, int g, int b, int a, int c)
     if (c < 0) {
         c = 500;
     }
-    fn_800C86D4(r, g, b, a, c);
+    colourFlashStart(r, g, b, a, c);
     return 1;
 }
 
 
-int fn_800C8778(void);
-void fn_800C8C3C(int ms);
-void fn_800C8C90(int ms);
-void fn_800C8CE4(void);
-int fn_800C8CF4(void);
+int flashIsRunning(void);
+void wipeStartClose(int ms);
+void wipeStartOpen(int ms);
+void wipeClearState(void);
+int wipeIsRunning(void);
 extern u8 lbl_803817A4[0x14];
 
-void fn_80097444(void* proc)
+void flashWaitUpdate(void* proc)
 {
-    if (fn_800C8778() == 0) {
-        fn_80083B78(proc);
+    if (flashIsRunning() == 0) {
+        nodeUnblock(proc);
     }
 }
 
-int fn_80097480(void)
+int scriptFlashWait(void)
 {
-    if (fn_800C8778() != 0) {
-        fn_80081194(lbl_803817A4, fn_8009E898());
-        setFlag1C(fn_800C3558());
+    if (flashIsRunning() != 0) {
+        spriteCreateActive(lbl_803817A4, eventParentGet());
+        setFlag1C(scriptVmGetCurrent());
         setFlag1C(lbl_803E5064);
     }
     return 1;
 }
 
-int fn_800974D8(void)
+int scriptFlashIsRunningThunk(void)
 {
-    return fn_800C8778();
+    return flashIsRunning();
 }
 
-int fn_800974DC(int ms)
+int scriptWipeOut(int ms)
 {
     if (ms < 0) {
         ms = 2000;
     }
-    fn_800C8C3C(ms);
+    wipeStartClose(ms);
     return 1;
 }
 
-int fn_8009750C(int ms)
+int scriptWipeIn(int ms)
 {
     if (ms < 0) {
         ms = 2000;
     }
-    fn_800C8C90(ms);
+    wipeStartOpen(ms);
     return 1;
 }
 
-int fn_8009753C(void)
+int scriptWipeEnd(void)
 {
-    fn_800C8CE4();
+    wipeClearState();
     return 1;
 }
 
-void fn_80097560(void* proc)
+void wipeWaitUpdate(void* proc)
 {
-    if (fn_800C8CF4() == 0) {
-        fn_80083B78(proc);
+    if (wipeIsRunning() == 0) {
+        nodeUnblock(proc);
     }
 }
 
 
 extern u8 lbl_803817B8[0x14];
 
-int fn_8009759C(void)
+int scriptWipeWait(void)
 {
-    if (fn_800C8CF4() != 0) {
-        fn_80081194(lbl_803817B8, fn_8009E898());
-        setFlag1C(fn_800C3558());
+    if (wipeIsRunning() != 0) {
+        spriteCreateActive(lbl_803817B8, eventParentGet());
+        setFlag1C(scriptVmGetCurrent());
         setFlag1C(lbl_803E5064);
     }
     return 1;
 }
 
-int fn_800975F4(void)
+int scriptWipeIsRunningThunk(void)
 {
-    return fn_800C8CF4();
+    return wipeIsRunning();
 }
 
-void fn_80084F0C(char* s);
+void nodeTableDestroyByName(char* s);
 
-int fn_800975F8(char* s)
+int scriptProcKill(char* s)
 {
     if (!IsValidPtr(s)) {
         return 0;
     }
-    fn_80084F0C(s);
+    nodeTableDestroyByName(s);
     return 0;
 }
 
-int fn_80097654(char* s)
+int scriptProcExists(char* s)
 {
     if (!IsValidPtr(s)) {
         return 0;
     }
-    return fn_80085708(s);
+    return nodeTableFindByName(s);
 }
 
 /* Parses a pad button string such as "AB2" into a button mask. */
-u32 fn_80097694(const char* s)
+u32 scriptPadMaskFromString(const char* s)
 {
     u32 mask = 0;
     for (; *s != '\0'; s++) {
@@ -2263,15 +2264,15 @@ public:
 
 extern PadObj* lbl_804CB5B8;
 
-int fn_80097754(const char* s)
+int scriptPadSetMask(const char* s)
 {
-    lbl_804CB5B8->setMask(fn_80097694(s));
+    lbl_804CB5B8->setMask(scriptPadMaskFromString(s));
     return 0;
 }
 
-int fn_80097790(const char* s)
+int scriptPadResetMask(const char* s)
 {
-    lbl_804CB5B8->resetMask(fn_80097694(s));
+    lbl_804CB5B8->resetMask(scriptPadMaskFromString(s));
     return 0;
 }
 
@@ -2329,13 +2330,13 @@ static inline void NetuzoInit(void)
     lbl_803C8DA0.items[1] = NULL;
 }
 
-int fn_800977CC(void)
+int scriptNetuzoInit(void)
 {
     NetuzoInit();
     return 1;
 }
 
-int fn_800978F0(int i, int b, int h)
+int scriptNetuzoSet(int i, int b, int h)
 {
     lbl_803C8DA0.a1 = 1;
     lbl_803C8DA0.b[i] = b;
@@ -2345,7 +2346,7 @@ int fn_800978F0(int i, int b, int h)
     return 1;
 }
 
-int fn_8009792C(int i, int b, int h, int h2)
+int scriptNetuzoSetD(int i, int b, int h, int h2)
 {
     lbl_803C8DA0.a1 = 1;
     lbl_803C8DA0.b[i] = b;
@@ -2355,7 +2356,7 @@ int fn_8009792C(int i, int b, int h, int h2)
     return 1;
 }
 
-int fn_80097964(int v)
+int scriptNetuzoSkill(int v)
 {
     if (v != 0) {
         lbl_803C8DA0.a3 = 1;
@@ -2365,41 +2366,41 @@ int fn_80097964(int v)
     return 1;
 }
 
-int fn_80097998(void)
+int scriptNetuzoDisableFlatter(void)
 {
     lbl_803C8DA0.a2 = 1;
     return 1;
 }
 
 #if TARGET_PC
-FE10_PROTO void fn_80025F88(NetuzoState* st, p32arg);
+FE10_PROTO void battleSceneSetBackground(NetuzoState* st, p32arg);
 #else
-void fn_80025F88(NetuzoState* st, int v);
+void battleSceneSetBackground(NetuzoState* st, int v);
 #endif
-void fn_80025FC0(NetuzoState* st, s8 v);
+void battleSceneSetWeather(NetuzoState* st, s8 v);
 
-int fn_800979B0(int v)
+int scriptNetuzoBG(int v)
 {
-    fn_80025F88(&lbl_803C8DA0, v);
+    battleSceneSetBackground(&lbl_803C8DA0, v);
     return 1;
 }
 
-int fn_800979E0(void)
+int scriptNetuzoDisableBGM(void)
 {
     lbl_803C8DA0.a4 = 1;
     return 1;
 }
 
-int fn_800979F8(int v)
+int scriptNetuzoWeather(int v)
 {
-    fn_80025FC0(&lbl_803C8DA0, v);
+    battleSceneSetWeather(&lbl_803C8DA0, v);
     return 1;
 }
 
 
-int fn_80097A2C(int i, void* x)
+int scriptNetuzoWeapon(int i, void* x)
 {
-    void* d = fn_8010B228(x);
+    void* d = itemRecordByName(x);
     if (d == NULL) {
         return 0;
     }
@@ -2407,14 +2408,14 @@ int fn_80097A2C(int i, void* x)
     return 1;
 }
 
-void fn_80026C44(BattleState* b, void* attacker, void* defender);
-void fn_8002B2AC(BattleState* b, int a, int c);
-void fn_800262D8(void* p);
-void fn_8002BCC4(BattleState* b);
-void fn_800FBDF0(void* p);
-void fn_8004984C(void* parent);
+void battleInitDuelFromTemplates(BattleState* b, void* attacker, void* defender);
+void battleSequenceRunCommand(BattleState* b, int a, int c);
+void eventListEnd(void* p);
+void battleResultsWriteBack(BattleState* b);
+void unitDeathPoseOrHide(void* p);
+void procBattleSeqSpawn(void* parent);
 
-int fn_80097A88(int a, int b, int flag)
+int scriptNetuzoBattle(int a, int b, int flag)
 {
     u8* p;
     u8* u1 = GetUnit(a);
@@ -2423,9 +2424,9 @@ int fn_80097A88(int a, int b, int flag)
         NetuzoInit();
         return 0;
     }
-    fn_80026C44(&lbl_803C8E80, u1, u2);
-    fn_8002B2AC(&lbl_803C8E80, 0xf, 1);
-    fn_800262D8(lbl_803C8E80.sub);
+    battleInitDuelFromTemplates(&lbl_803C8E80, u1, u2);
+    battleSequenceRunCommand(&lbl_803C8E80, 0xf, 1);
+    eventListEnd(lbl_803C8E80.sub);
     if (flag != 0) {
         lbl_803C8E80.flag31 = 1;
         lbl_803C8E80.flag30 = 0;
@@ -2433,8 +2434,8 @@ int fn_80097A88(int a, int b, int flag)
         lbl_803C8E80.flag31 = 0;
     }
     if (lbl_804CB700 & 0x8001) {
-        fn_8002BCC4(&lbl_803C8E80);
-        p = fn_8002C590(&lbl_803C8E80);
+        battleResultsWriteBack(&lbl_803C8E80);
+        p = battleDownedCombatant(&lbl_803C8E80);
 #if TARGET_PC
         if (p != NULL && ((void*)fe10_p32(*(uint32_t*)(p + 0x3f0))) != NULL)
 #else
@@ -2442,15 +2443,15 @@ int fn_80097A88(int a, int b, int flag)
 #endif
         {
 #if TARGET_PC
-            fn_800FBDF0(((void*)fe10_p32(*(u32*)(p + 0x3f0))));
+            unitDeathPoseOrHide(((void*)fe10_p32(*(u32*)(p + 0x3f0))));
 #else
-            fn_800FBDF0(*(void**)(p + 0x3f0));
+            unitDeathPoseOrHide(*(void**)(p + 0x3f0));
 #endif
         }
         return 0;
     }
-    fn_8004984C(fn_8009E898());
-    setFlag1C(fn_800C3558());
+    procBattleSeqSpawn(eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
@@ -2468,34 +2469,34 @@ typedef struct MapThing {
 } MapThing;
 
 extern u8 lbl_803CB770[];
-MapThing* fn_800661A0(void* p, s8 x, s8 y, u8 a, u8 b);
-MapThing* fn_80066130(void* p, s8 x, s8 y, u8 n);
-void fn_80065E4C(MapThing* m, int v);
-void fn_80065FB0(MapThing* m, int v);
-void fn_8006625C(void* p, s8 x, s8 y, u8 n);
-int fn_800660F0(void* p, u8 n);
-void fn_800660C4(void* p);
+MapThing* mapObjFindOrInsert(void* p, s8 x, s8 y, u8 a, u8 b);
+MapThing* mapObjFindAt(void* p, s8 x, s8 y, u8 n);
+void mapObjEffectSpawn(MapThing* m, int v);
+void mapObjEffectDismiss(MapThing* m, int v);
+void mapObjRemoveAt(void* p, s8 x, s8 y, u8 n);
+int mapObjCountOfType(void* p, u8 n);
+void mapObjTableClear(void* p);
 
-int fn_80097CD8(int x, int y, int a, int b, int c, int d)
+int scriptAddTT(int x, int y, int a, int b, int c, int d)
 {
-    MapThing* m = fn_800661A0(lbl_803CB770, x, y, a, b);
+    MapThing* m = mapObjFindOrInsert(lbl_803CB770, x, y, a, b);
     if (m != NULL) {
         m->b4 = c;
         m->b5 = d;
         m->b6 = 0;
         m->b7 = 0;
-        fn_80065E4C(m, 0x1e);
+        mapObjEffectSpawn(m, 0x1e);
         return 1;
     }
     return 0;
 }
 
-int fn_80097D68(int x, int y, int n)
+int scriptClrTT(int x, int y, int n)
 {
-    MapThing* m = fn_80066130(lbl_803CB770, x, y, n);
+    MapThing* m = mapObjFindAt(lbl_803CB770, x, y, n);
     if (m != NULL) {
-        fn_80065FB0(m, 0x3c);
-        fn_8006625C(lbl_803CB770, x, y, n);
+        mapObjEffectDismiss(m, 0x3c);
+        mapObjRemoveAt(lbl_803CB770, x, y, n);
         return 1;
     }
     return 0;
@@ -2504,34 +2505,34 @@ int fn_80097D68(int x, int y, int n)
 #if TARGET_PC
 extern "C" int fe10_treasure_sure(void);
 #endif
-u8 fn_80097DF8(int x, int y, int n)
+u8 scriptGetTT(int x, int y, int n)
 {
 #if TARGET_PC
     /* GetTT(x, y, 0x15) is only asked by GetRndTreasure (startup.cmb): a set mark makes the dig
        succeed without its luck roll (mod map.treasure_sure, docs/port/MODS.md "Hidden items") */
     if (n == 0x15 && fe10_treasure_sure()) return 1;
 #endif
-    MapThing* m = fn_80066130(lbl_803CB770, x, y, n);
+    MapThing* m = mapObjFindAt(lbl_803CB770, x, y, n);
     if (m != NULL) {
         return m->b2;
     }
     return 0;
 }
 
-int fn_80097E48(int n)
+int scriptGetTTCount(int n)
 {
-    return fn_800660F0(lbl_803CB770, n);
+    return mapObjCountOfType(lbl_803CB770, n);
 }
 
-int fn_80097E5C(void)
+int scriptInitializeTT(void)
 {
-    fn_800660C4(lbl_803CB770);
+    mapObjTableClear(lbl_803CB770);
     return 1;
 }
 
-int fn_80097E88(int x, int y, int c)
+int scriptSetFragile(int x, int y, int c)
 {
-    MapThing* m = fn_800661A0(lbl_803CB770, x, y, 4, 0);
+    MapThing* m = mapObjFindOrInsert(lbl_803CB770, x, y, 4, 0);
     m->b4 = c;
     m->b5 = c;
     m->b6 = 0;
@@ -2540,40 +2541,40 @@ int fn_80097E88(int x, int y, int c)
 }
 
 
-void fn_800663D8(void* p, s8 x, s8 y, u8 n, void* data);
+void mapObjFindOrInsertKind7(void* p, s8 x, s8 y, u8 n, void* data);
 #if TARGET_PC
-FE10_PROTO void fn_800664A4(void* p, s8 x, s8 y, u8 n, p32arg);
+FE10_PROTO void mapObjAddStringEntry(void* p, s8 x, s8 y, u8 n, p32arg);
 #else
-void fn_800664A4(void* p, s8 x, s8 y, u8 n, int v);
+void mapObjAddStringEntry(void* p, s8 x, s8 y, u8 n, int v);
 #endif
 
-int fn_80097EEC(int x, int y, int n, void* item)
+int scriptSetShooter(int x, int y, int n, void* item)
 {
-    fn_800663D8(lbl_803CB770, x, y, n, fn_8010B228(item));
+    mapObjFindOrInsertKind7(lbl_803CB770, x, y, n, itemRecordByName(item));
     return 1;
 }
 
-int fn_80097F54(int x, int y)
+int scriptSetPit(int x, int y)
 {
-    fn_800661A0(lbl_803CB770, x, y, 9, 0);
+    mapObjFindOrInsert(lbl_803CB770, x, y, 9, 0);
     return 1;
 }
 
-int fn_80097F98(int x, int y, int n, int v)
+int scriptSetRock(int x, int y, int n, int v)
 {
-    fn_800664A4(lbl_803CB770, x, y, n, v);
+    mapObjAddStringEntry(lbl_803CB770, x, y, n, v);
     return 1;
 }
 
-int fn_80097FE0(int x, int y)
+int scriptSetClimb(int x, int y)
 {
-    fn_800661A0(lbl_803CB770, x, y, 0xb, 0);
+    mapObjFindOrInsert(lbl_803CB770, x, y, 0xb, 0);
     return 1;
 }
 
-int fn_80098024(int x, int y, int a, int b, int c)
+int scriptSetLava(int x, int y, int a, int b, int c)
 {
-    MapThing* m = fn_800661A0(lbl_803CB770, x, y, 0xe, 0);
+    MapThing* m = mapObjFindOrInsert(lbl_803CB770, x, y, 0xe, 0);
     m->b4 = a;
     m->b5 = b;
     m->b6 = c;
@@ -2582,39 +2583,39 @@ int fn_80098024(int x, int y, int a, int b, int c)
 }
 
 
-int fn_800980A0(int x, int y, int n)
+int scriptSetBomber(int x, int y, int n)
 {
-    fn_800661A0(lbl_803CB770, x, y, 0xf, n);
+    mapObjFindOrInsert(lbl_803CB770, x, y, 0xf, n);
     return 1;
 }
 
-void fn_800980E4(void* proc)
+void jyokyoMapCaptureWaitUpdate(void* proc)
 {
-    if (fn_80085708(lbl_80363B74 + 0x1b) == 0) { /* "E_JyokyoMapCapture" */
-        fn_80083B78(proc);
+    if (nodeTableFindByName(lbl_80363B74 + 0x1b) == 0) { /* "E_JyokyoMapCapture" */
+        nodeUnblock(proc);
     }
 }
 
 extern u8 lbl_80381890[0x14];
-void fn_801A7BB0(void);
-void fn_801A7BE0(void* parent);
-void fn_801A7C88(void);
-void fn_801A7CCC(void);
-void fn_801A7C48(void);
-void fn_801A7D10(void);
+void conditionsMapCaptureSpawn(void);
+void procJyokyoMapSpawn(void* parent);
+void jyokyoMapPlayerOn(void);
+void jyokyoMapEnemyOn(void);
+void jyokyoMapFadeOut(void);
+void mapVisualizeClose(void);
 
-int fn_8009812C(void)
+int scriptJyokyoMapCapture(void)
 {
-    fn_801A7BB0();
-    fn_80081194(lbl_80381890, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    conditionsMapCaptureSpawn();
+    spriteCreateActive(lbl_80381890, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     setFlag1C(lbl_803E5064);
     return 1;
 }
 
-int fn_8009817C(void)
+int scriptJyokyoMapShow(void)
 {
-    fn_801A7BE0(fn_8009E898());
+    procJyokyoMapSpawn(eventParentGet());
     return 1;
 }
 
@@ -2625,121 +2626,121 @@ int name(void)                \
     return 1;                 \
 }
 
-CALL_RET1(fn_800981A4, fn_801A7C88)
-CALL_RET1(fn_800981C8, fn_801A7CCC)
-CALL_RET1(fn_800981EC, fn_801A7C48)
-CALL_RET1(fn_80098210, fn_801A7D10)
+CALL_RET1(scriptJyokyoMapPlayerOn, jyokyoMapPlayerOn)
+CALL_RET1(scriptJyokyoMapEnemyOn, jyokyoMapEnemyOn)
+CALL_RET1(scriptJyokyoMapHide, jyokyoMapFadeOut)
+CALL_RET1(scriptJyokyoMapDelete, mapVisualizeClose)
 
 
-int fn_80098234(int ch, char* name)
+int scriptBGMPlay(int ch, char* name)
 {
     if (!IsValidPtr(name)) {
         return 0;
     }
     if (!(lbl_804CB700 & 1)) {
-        fn_802522E0(ch, name, 1.0f, 0.0f);
+        soundBgmStartInSlotWithLevels(ch, name, 1.0f, 0.0f);
     }
     if (ch == 0) {
-        fn_80068A58();
+        bgmMuteFlagClear();
     }
     return 1;
 }
 
-int fn_800982C0(int ch, char* name)
+int scriptBGMPlayAlways(int ch, char* name)
 {
     if (!IsValidPtr(name)) {
         return 0;
     }
-    fn_802522E0(ch, name, 1.0f, 0.0f);
+    soundBgmStartInSlotWithLevels(ch, name, 1.0f, 0.0f);
     if (ch == 0) {
-        fn_80068A58();
+        bgmMuteFlagClear();
     }
     return 1;
 }
 
-int fn_80098340(int ch, char* name, int vol)
+int scriptBGMPlayVol(int ch, char* name, int vol)
 {
     if (!IsValidPtr(name)) {
         return 0;
     }
     if (!(lbl_804CB700 & 1)) {
-        fn_802522E0(ch, name, vol / 100.0f, 0.0f);
+        soundBgmStartInSlotWithLevels(ch, name, vol / 100.0f, 0.0f);
     }
     if (ch == 0) {
-        fn_80068A58();
+        bgmMuteFlagClear();
     }
     return 1;
 }
 
 
-int fn_800983EC(int ch, int vol, int time)
+int scriptBGMSetVol(int ch, int vol, int time)
 {
-    SndObj* snd = fn_8024F3FC(ch);
+    SndObj* snd = soundBgmSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v38(vol / 100.0f, time);
     }
     return 1;
 }
 
-int fn_800984A4(int ch)
+int scriptBGMStop(int ch)
 {
-    SndObj* snd = fn_8024F3FC(ch);
+    SndObj* snd = soundBgmSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v24(0);
     }
     if (ch == 0) {
-        fn_80068A4C();
+        bgmMuteFlagSet();
     }
     return 1;
 }
 
-int fn_80098528(int ch, char* name, int time)
+int scriptBGMFadeIn(int ch, char* name, int time)
 {
     if (!IsValidPtr(name)) {
         return 0;
     }
     if (!(lbl_804CB700 & 1)) {
-        fn_80251838(ch, name, time);
+        soundBgmStartInSlot(ch, name, time);
     }
     if (ch == 0) {
-        fn_80068A58();
+        bgmMuteFlagClear();
     }
     return 1;
 }
 
 
-int fn_800985C8(int ch, int t)
+int scriptBGMFadeOut(int ch, int t)
 {
-    SndObj* snd = fn_8024F3FC(ch);
+    SndObj* snd = soundBgmSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v24(t);
     }
     if (ch == 0) {
-        fn_80068A4C();
+        bgmMuteFlagSet();
     }
     return 1;
 }
 
-int fn_80098658(int ch, int t)
+int scriptBGMMute(int ch, int t)
 {
-    SndObj* snd = fn_8024F3FC(ch);
+    SndObj* snd = soundBgmSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v28(t);
     }
     if (ch == 0) {
-        fn_80068A4C();
+        bgmMuteFlagSet();
     }
     return 1;
 }
 
-int fn_800986E8(int ch, int t)
+int scriptBGMCont(int ch, int t)
 {
-    SndObj* snd = fn_8024F3FC(ch);
+    SndObj* snd = soundBgmSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v2C(t);
     }
     if (ch == 0) {
-        fn_80068A58();
+        bgmMuteFlagClear();
         if (snd != NULL && snd->v10() != 0) {
             snd->v38(1.0f, t);
         }
@@ -2748,40 +2749,40 @@ int fn_800986E8(int ch, int t)
 }
 
 
-void fn_80250D64(int ch, f32 vol, f32 time);
+void soundBgmVolumeRamp(int ch, f32 vol, f32 time);
 
-int fn_800987D0(int t)
+int scriptBGMQuietOn(int t)
 {
-    fn_80250D64(6, 0.5f, t);
+    soundBgmVolumeRamp(6, 0.5f, t);
     return 1;
 }
 
-int fn_80098818(int t)
+int scriptBGMQuietOff(int t)
 {
-    fn_80250D64(6, 1.0f, t);
+    soundBgmVolumeRamp(6, 1.0f, t);
     return 1;
 }
 
-int fn_80098860(int t)
+int scriptBGMSilentOn(int t)
 {
-    fn_80250D64(6, 0.0f, t);
+    soundBgmVolumeRamp(6, 0.0f, t);
     return 1;
 }
 
-int fn_800988A8(int t)
+int scriptBGMSilentOff(int t)
 {
-    fn_80250D64(6, 1.0f, t);
+    soundBgmVolumeRamp(6, 1.0f, t);
     return 1;
 }
 
 
-int fn_800988F0(int t)
+int scriptBGMResume(int t)
 {
-    fn_800988A8(t);
-    fn_800986E8(0, t);
-    fn_800985C8(1, t);
-    fn_800985C8(2, t);
-    fn_800985C8(3, t);
+    scriptBGMSilentOff(t);
+    scriptBGMCont(0, t);
+    scriptBGMFadeOut(1, t);
+    scriptBGMFadeOut(2, t);
+    scriptBGMFadeOut(3, t);
     return 1;
 }
 

@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* near misses; take the declarations from ../fn_801CA4FC.cpp */
-void fn_801CABAC(PY* p) {
+void procBuildRotateStep(PY* p) {
     p->x40 = 0;
     p->x44 = 0.015625f * p->m->xA;
     p->x48 = p->x38;
@@ -12,7 +13,7 @@ void fn_801CABAC(PY* p) {
     }
 }
 
-void fn_801CADE0(PZ* p) {
+void procBuildColorStep(PZ* p) {
     MCol* m = p->m;
     C4 c(*(C4*)&m->r);
     p->x3C = c;

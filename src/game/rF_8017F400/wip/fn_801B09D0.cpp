@@ -1,4 +1,5 @@
-/* near miss: fn_801B09D0, shape and stack right; 57 words differ in volatile registers only (iterator wants r3, key r6, flag r7). The W r2 = r copy is what keeps the result in its stack slot. fn_801B0B58 is the same with reverse iterators. */
+#include "game/names.h"
+/* near miss: tutorialMenuGroupFirstIndex, shape and stack right; 57 words differ in volatile registers only (iterator wants r3, key r6, flag r7). The W r2 = r copy is what keeps the result in its stack slot. tutorialMenuGroupLastIndex is the same with reverse iterators. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -23,7 +24,7 @@ struct W { Node* n; };
 static inline BOOL Eq0(PE* e, s8 k) { BOOL r = 0; if (e->a0 >= 0 && k == e->a2) r = 1; return r; }
 static inline BOOL Eq1(PE* e, s8 k) { BOOL r = 0; if (e->a0 >= 0 && k == e->a1) r = 1; return r; }
 static inline BOOL Eq2(PE* e, s8 k) { BOOL r = 0; if (e->a0 >= 0 && k == e->a4) r = 1; return r; }
-int fn_801B09D0(Node** cur, u8 d) {
+int tutorialMenuGroupFirstIndex(Node** cur, u8 d) {
     LData* l = lbl_804CB9BC;
     int k = l->x24;
     PList* li = l->list;

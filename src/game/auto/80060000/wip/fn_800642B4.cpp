@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* Six words differ: yes and inner-loop counter registers are exchanged. */
 #pragma use_lmw_stmw on
 extern "C" {
 struct Flags { int pad; unsigned int flags; };
-Flags* fn_801116B8(void*);
+Flags* itemSlotAttrsPtr(void*);
 #if TARGET_PC
 struct Slot { int pad; FE10_P32(void) item; unsigned char p8[0x24]; unsigned char enabled; unsigned char p2d[3]; };
 #else
@@ -25,11 +26,11 @@ static inline void update(O* o) {
   for(j=0;j<7;j++,p++) {
    if(o->mode) {
     yes=0;
-    if(p->item) { if(fn_801116B8(&p->item)->flags&0x60) yes=1; }
+    if(p->item) { if(itemSlotAttrsPtr(&p->item)->flags&0x60) yes=1; }
     p->enabled=yes;
    } else p->enabled=p->item!=0;
   }
  }
 }
-void fn_800642B4(O* o) { update(o); }
+void tradeSelectBegin(O* o) { update(o); }
 }

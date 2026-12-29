@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Inventory add with auto-equip, 8012A0F4 and 8012A440. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
@@ -13,27 +14,27 @@ struct Item {
 #endif
 };
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern void fn_80111C78(Inv*, Inv*);
-extern void fn_80111B34(Inv*);
-extern void fn_80111C24(Inv*, int);
-extern void fn_80110D38(Inv*);
-extern s8 fn_80127520(Unit*);
-extern void fn_80110BFC(Inv*, void*);
-extern int fn_8012ADC8(Unit*, Item*);
-extern int fn_800CD4DC(void);
-extern u8* fn_80111850(Item*);
-extern int fn_801118C0(Unit*, Item*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern void itemSlotAssign(Inv*, Inv*);
+extern void itemSlotClearReturnSelf(Inv*);
+extern void itemSlotDtor(Inv*, int);
+extern void itemSlotClear(Inv*);
+extern s8 unitEquippedWeaponIndex(Unit*);
+extern void itemSlotInitByName(Inv*, void*);
+extern int unitCanUseItem(Unit*, Item*);
+extern int gameControllerWord60(void);
+extern u8* itemUseEffectHandlerFind(Item*);
+extern int itemUseEffectCanUse(Unit*, Item*);
 extern void* lbl_804CA4EC;
 extern void* lbl_804CA4FC;
 
 static inline BOOL ItemT(Unit* u, Item* it, u64 f) {
     if (f & 4) {
-        if (fn_8011B77C(u->skills, lbl_804CA4FC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4FC)) {
             return 1;
         }
-        if (fn_8011B77C(u->skills, lbl_804CA4EC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4EC)) {
             return 1;
         }
         return 0;
@@ -57,7 +58,7 @@ static inline BOOL ItemW1(Unit* u, Item* it, u64 f) {
     if (ItemT(u, it, f) == 0) {
         return 0;
     }
-    return fn_8012ADC8(u, it) != 0;
+    return unitCanUseItem(u, it) != 0;
 }
 
 static inline BOOL ItemW2(Unit* u, Item* it, u64 f) {
@@ -67,14 +68,14 @@ static inline BOOL ItemW2(Unit* u, Item* it, u64 f) {
     if (ItemT(u, it, f) == 0) {
         return 0;
     }
-    return fn_8012ADC8(u, it) != 0;
+    return unitCanUseItem(u, it) != 0;
 }
 
 static inline BOOL ItemA40(Unit* u, Item* it, u64 f) {
     if (!(f & 0x40)) {
         return 0;
     }
-    return fn_8012ADC8(u, it);
+    return unitCanUseItem(u, it);
 }
 
 static inline BOOL ItemA20(Item* it, u64 f) {
@@ -132,7 +133,7 @@ static inline int FreeSlot(Unit* u) {
 }
 
 
-BOOL fn_8012A0F4(Unit* u, Inv* src) {
+BOOL unitAddItemAndEquip(Unit* u, Inv* src) {
     Inv* e;
     Item* it;
     int k = FreeSlot(u);
@@ -140,9 +141,9 @@ BOOL fn_8012A0F4(Unit* u, Inv* src) {
         return 0;
     }
     e = &u->inv[k];
-    fn_80111C78(e, src);
+    itemSlotAssign(e, src);
     e->equipped = 0;
-    if (e && e->item && (*(u32*)(fn_801116B8(e) + 4) & 0x11) && fn_80127520(u) < 0) {
+    if (e && e->item && (*(u32*)(itemSlotAttrsPtr(e) + 4) & 0x11) && unitEquippedWeaponIndex(u) < 0) {
         it = (Item*)e->item;
         if (ItemCanF(u, it, it->flags)) {
             e->equipped = 1;
@@ -151,22 +152,22 @@ BOOL fn_8012A0F4(Unit* u, Inv* src) {
     return 1;
 }
 
-BOOL fn_8012A440(Unit* u, void* item) {
+BOOL unitAddItemByName(Unit* u, void* item) {
         BOOL r;
     Inv* e;
     Item* it;
     Inv t;
     int k;
-        fn_80111B34(&t);
-    fn_80110BFC(&t, item);
+        itemSlotClearReturnSelf(&t);
+    itemSlotInitByName(&t, item);
     k = FreeSlot(u);
     if (k < 0) {
         r = 0;
     } else {
     e = &u->inv[k];
-    fn_80111C78(e, &t);
+    itemSlotAssign(e, &t);
     e->equipped = 0;
-    if (e && e->item && (*(u32*)(fn_801116B8(e) + 4) & 0x11) && fn_80127520(u) < 0) {
+    if (e && e->item && (*(u32*)(itemSlotAttrsPtr(e) + 4) & 0x11) && unitEquippedWeaponIndex(u) < 0) {
         it = (Item*)e->item;
         if (ItemCanF(u, it, it->flags)) {
             e->equipped = 1;
@@ -174,7 +175,7 @@ BOOL fn_8012A440(Unit* u, void* item) {
     }
     r = 1;
     }
-    fn_80111C24(&t, -1);
+    itemSlotDtor(&t, -1);
     return r;
 }
 #pragma pop

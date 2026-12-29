@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RM_WIN_H
 #define RM_WIN_H
 #include "game/rM_8014C9F8/types.h"
@@ -125,9 +126,9 @@ struct Flags {
 extern "C" {
 extern Flags lbl_804CB700;
 extern Saved lbl_804CB878;
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
-extern void fn_8014D220(Saved*);
-extern int fn_80148634(void);
+extern f32 easeValue(int, f32, f32, f32, f32);
+extern void messageSkipReadyUpdate(Saved*);
+extern int talkAdvanceRequested(void);
 }
 
 #endif

@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_800262A8(
+s32 eventHasType(
 #if TARGET_PC
 u8 *arg0, u32 arg1
 #else

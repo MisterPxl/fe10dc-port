@@ -1,4 +1,5 @@
-/* fn_8008A070: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From rD_8008E3B4/wip/fn_rD12_near.cpp (parent fn_80089AA8.cpp). */
+#include "game/names.h"
+/* inputIdleTimerUpdate: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From rD_8008E3B4/wip/fn_rD12_near.cpp (parent fn_80089AA8.cpp). */
 /* symcheck: (a) block 2: temporaries in other volatile registers, the stored counter is equal; leftover r3 at blr of a void function (clean with --ret=none). */
 /* Game RNG, fatal handler, MemStream methods, system font metrics: 0x80089AA8..0x8008B19C. */
 #include "game/rD_8008E3B4/types.h"
@@ -54,38 +55,38 @@ static inline u16 rnd(void)
     return t;
 }
 
-void fn_80089AA8(u32 x);
+void randomSeedFromTick(u32 x);
 
-int fn_80089C1C(void);
+int randomPercentRoll(void);
 
-int fn_80089C88(int n);
+int scriptGetRnd(int n);
 
-int fn_80089CF4(int a, int b);
+int randomRangeBelow(int a, int b);
 
-BOOL fn_80089D68(int v);
+BOOL randPercentCheck(int v);
 
-BOOL fn_80089DE8(int v);
+BOOL randTwoRollCheck(int v);
 
-u32 fn_80089ED0(void);
+u32 randStir(void);
 
 void fn_8033111C(int a);
 void fn_80330F9C(void);
 void fn_80330018(void);
 void fn_80303CB4(void);
-void fn_80236D3C(void);
-void fn_8023662C(void);
-void fn_80236334(void);
-void fn_800226C0(void);
+void moviePlayerStop(void);
+void moviePlayerCloseFile(void);
+void moviePlayerShutdown(void);
+void inputIdleThreadCancel(void);
 void fn_803208BC(int a, int b, int c, int d);
-u8* fn_8024BC94(void);
-void fn_8024F2F4(void);
-void fn_8024F364(void);
-void fn_8002277C(void);
-void fn_8024D810(void);
+u8* saveSystemBlockAddress(void);
+void soundPrepareResetLocked(void);
+void soundWaitResetReadyLocked(void);
+void soundUpdateThreadCancel(void);
+void soundWorkerThreadShutdown(void);
 void fn_802FAFA8(void);
-void fn_80023170(void);
-void fn_8007A734(void);
-u32 fn_800226A0(void);
+void discErrorThreadCancel(void);
+void inputSlotsCreate(void);
+u32 mainThreadGet(void);
 u32 fn_8031F69C(void);
 void fn_80320548(u32 x);
 void fn_8031E34C(void);
@@ -94,7 +95,7 @@ void fn_8031E5B8(u32 x);
 void fn_8031E644(void);
 void fn_8031E3F4(void);
 
-void fn_80089EF0(void);
+void resetSequenceBegin(void);
 
 
 #if TARGET_PC
@@ -121,20 +122,20 @@ static inline u8 sGet(MemStream* s)
     return *s->cur++;
 }
 
-int fn_8008A1B4(MemStream* s);
+int streamReadU16Be(MemStream* s);
 
-int fn_8008A1DC(MemStream* s);
+int streamReadU32Be(MemStream* s);
 
 
-f32 fn_8008A31C(MemStream* s);
+f32 streamReadF32Be(MemStream* s);
 
 u32 strlen(const char* s);
 
 
 extern u8 lbl_803810B0[];
-void* fn_80077064(u32 size);
+void* residentDataFindByName(u32 size);
 
-MemStream* fn_8008A4B0(MemStream* s, u32 size);
+MemStream* streamInitFile(MemStream* s, u32 size);
 
 static inline BOOL sEq(MemStream* s, char* m)
 {
@@ -142,21 +143,21 @@ static inline BOOL sEq(MemStream* s, char* m)
     return c == *m;
 }
 
-BOOL fn_8008A518(MemStream* s, char* m);
+BOOL streamMatchTag(MemStream* s, char* m);
 
 static inline void sPut(MemStream* s, u8 v)
 {
     *s->cur++ = v;
 }
 
-void fn_8008A5E4(MemStream* s, u32 v);
+void streamWriteU32Be(MemStream* s, u32 v);
 
-void fn_8008A628(MemStream* s, int pad, u64 v);
+void streamWriteU64Be(MemStream* s, int pad, u64 v);
 
-void fn_8008A820(MemStream* s, u8* m);
+void streamWriteFourBytes(MemStream* s, u8* m);
 
 
-void fn_8008A868(void);
+void glyphWidthTableBuild(void);
 typedef struct Glyph {
     u8 pad0[0x120];
     u16 code;   /* 0x120 */
@@ -178,9 +179,9 @@ extern SysFont lbl_804CB5E8;
 extern u8* lbl_80381190[0x10];
 u32 fn_8031C044(void);
 
-void fn_8008AEA8(void);
+void bootGlyphTableBuildOnce(void);
 
-void* fn_8008AECC(int i);
+void* languageStringPtrGet(int i);
 
 static inline BOOL isDbcs(const u8* p)
 {
@@ -198,15 +199,15 @@ static inline BOOL isDbcs(const u8* p)
 #pragma use_lmw_stmw on
 #pragma pop
 
-int fn_8008B08C(const char* s);
+int textBlockHeight(const char* s);
 
 }
 
 
-/* ---- fn_8008A070 ---- */
+/* ---- inputIdleTimerUpdate ---- */
 extern "C" {
-/* fn_8008A070 (from ../fn_80089AA8.cpp): 6 of 32 words: volatile registers around the -(b == a) mask. */
-void fn_8008A070(void)
+/* inputIdleTimerUpdate (from ../fn_80089AA8.cpp): 6 of 32 words: volatile registers around the -(b == a) mask. */
+void inputIdleTimerUpdate(void)
 {
     int a = lbl_804CB5B8->v1C();
     int b = lbl_804CB5B8->v24();

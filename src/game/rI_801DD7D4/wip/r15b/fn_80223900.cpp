@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
 struct XY { s16 x, y; };
-XY* fn_801E2204(void*, XY*, XY*);
+XY* uiNodeMapPoint(void*, XY*, XY*);
 #if TARGET_PC
 class GW { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
  int v08() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x08); } int v0C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x0C); } int v10() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x10); } int v14() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x14); } int v18() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x18); } int v1C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x1C); }
@@ -19,13 +20,13 @@ struct GD { void* vt; u8 p4[0x1a]; s16 a1e, a20; u8 p22[0x34]; s16 a56; u8 p58[6
 static inline XY mk(s16 x, s16 y) { XY p; p.x = x; p.y = y; return p; }
 static inline void st(XY& p, s16 x, s16 y) { p.x = x; p.y = y; }
 static inline XY cell(GW* g, s16 col, s16 row) { GD* o = (GD*)g; int w = g->v44(); XY p; p.x = w * col + o->a1e; p.y = o->a62 * row + o->a20; return p; }
-XY fn_80223900(GW* g) {
+XY eduSkillListCursorPoint(GW* g) {
     GD* o = (GD*)g;
     int w = g->v44();
     XY out; XY p;
 s16 h = o->a62; s16 c = o->a60; s16 y0 = o->a20; s16 b = o->a5e; s16 n = o->a56; s16 x0 = o->a1e; int q = n / c;
     st(p, w * (s16)(n - q * c) + x0, h * (s16)((s16)q - b) + y0);
-    return *fn_801E2204(g, &out, &p);
+    return *uiNodeMapPoint(g, &out, &p);
 }
 
 }

@@ -1,9 +1,10 @@
-/* fn_800F201C: exact (round 18). The table is the 56 bytes at lbl_80367A68 in .rodata (values checked against the DOL). */
-/* fn_800F201C: colour by index from a 14-entry table (copied to the stack, as the original does). */
+#include "game/names.h"
+/* unitTintColourAt: exact (round 18). The table is the 56 bytes at lbl_80367A68 in .rodata (values checked against the DOL). */
+/* unitTintColourAt: colour by index from a 14-entry table (copied to the stack, as the original does). */
 #include "game/rE_800E5DE4/types.h"
 typedef struct C4 { u8 r, g, b, a; } C4;
 #pragma use_lmw_stmw on
-u32 fn_800F201C(int i) {
+u32 unitTintColourAt(int i) {
     C4 t[14] = {
         {0x80, 0x80, 0x80, 0xFF},
         {0xFF, 0xFF, 0xE0, 0xFF},

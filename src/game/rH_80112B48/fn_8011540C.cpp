@@ -1,4 +1,5 @@
-/* Terrain costs for a job, 8011540C. fn_801151BC (the Unit version) is 5 words off, see wip/. */
+#include "game/names.h"
+/* Terrain costs for a job, 8011540C. mapMoveCostGridBuildForUnit (the Unit version) is 5 words off, see wip/. */
 /* Map cost tables and flood fill, 80113428, 8011398C, 801151BC, 8011540C, 80115AC8, 80115DEC. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -8,7 +9,7 @@ extern "C" {
 extern void* lbl_804CA50C;
 extern void* lbl_804CA500;
 extern void* lbl_804CA6A4;
-extern int fn_8011B77C(void*, void*);
+extern int skillTableHasName(void*, void*);
 #if TARGET_PC
 struct TileT {   /* TerrainData record: big-endian file data */
     u8 pad0[8];
@@ -22,11 +23,11 @@ struct TileT {
     u8 padC[4];
 };
 #endif
-extern TileT* fn_8010B240(int);
+extern TileT* terrainRecordById(int);
 
 
 struct JobM { u8 pad[0x24]; u8 sk[0xf9-0x24]; u8 tf9; };
-void fn_8011540C(Map* m, JobM* u) {
+void mapMoveCostGridBuildForClass(Map* m, JobM* u) {
         u8* q;
     TileT* t;
     int i;
@@ -43,17 +44,17 @@ void fn_8011540C(Map* m, JobM* u) {
         m->unk2623D = 1;
         m->unk2623E = 0;
     } else {
-        t = fn_8010B240(0);
+        t = terrainRecordById(0);
         w = m;
         for (i = 0; i < 0xc7; i++) { 
             q = t->p8; v = 0x7fff; c = (s8)q[u->tf9 + 0x14]; if (c >= 0) { v = c; }
             t++; w->costTbl[0] = v; w = (Map*)((u8*)w + 2); }
-        if (fn_8011B77C(u->sk, lbl_804CA50C)) {
-            t = fn_8010B240(0);
+        if (skillTableHasName(u->sk, lbl_804CA50C)) {
+            t = terrainRecordById(0);
             for (i2 = 0; i2 < 0xc7; i2++, t++) { if (t->p8[7] & 8) { m->costTbl[i2] = 1; } }
         }
-        m->unk2623D = fn_8011B77C(u->sk, lbl_804CA500);
-        m->unk2623E = fn_8011B77C(u->sk, lbl_804CA6A4);
+        m->unk2623D = skillTableHasName(u->sk, lbl_804CA500);
+        m->unk2623E = skillTableHasName(u->sk, lbl_804CA6A4);
     }
 }
 }

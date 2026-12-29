@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* End a camera script and snap the main camera, 80130468. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -82,8 +83,8 @@ struct Evs {
 };
 #endif
 extern u8 lbl_804133B8[];
-extern void fn_800620A8(void*, f32, f32);
-extern void fn_80078E24(void*);
+extern void mapCursorSetTilePos(void*, f32, f32);
+extern void gameHeapFree(void*);
 extern f32 lbl_804CDDBC;
 static inline void Rst(Cam* c) {
     c->mn.x = -1000.0f;
@@ -99,16 +100,16 @@ static inline void Set0(Cam* k, Cam* o) {
     k->cur = t;
 }
 extern u32 lbl_804CB700;
-extern u8 fn_800C7FF4(void);
+extern u8 fadeOverlayGetKind(void);
 #define k ((Cam*)lbl_804133B8)
-void fn_80130468(Evs* s) {
+void eventCameraRestoreGameCamera(Evs* s) {
     Cam* c = lbl_804CB81C;
     lbl_804CB820 = 0;
     lbl_804CB81C = k;
     Rst(k);
     {
     Vec v = c->cur;
-    fn_800620A8(lbl_803CAB38, (f32)(int)v.x, (f32)(int)v.y);
+    mapCursorSetTilePos(lbl_803CAB38, (f32)(int)v.x, (f32)(int)v.y);
     }
     {
     Vec v = c->cur;
@@ -122,7 +123,7 @@ void fn_80130468(Evs* s) {
     q = c->b.y; k->a.y = q; k->b.y = q;
     }
     Rst(c);
-    if ((lbl_804CB700 & 0x8001) || fn_800C7FF4()) {
+    if ((lbl_804CB700 & 0x8001) || fadeOverlayGetKind()) {
         if (!(lbl_804CB838 & 8)) {
             Cam* w = (Cam*)lbl_804133B8;
             Fl* f = (Fl*)lbl_803CAB38;
@@ -141,7 +142,7 @@ void fn_80130468(Evs* s) {
         k->v68 = 3.0f;
     }
     s->done = 1;
-    fn_80078E24(s->ev);
+    gameHeapFree(s->ev);
     s->ev = 0;
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Event trigger conditions: 0x8009F768..0x800A0330. */
 #include "game/rD_8008E3B4/evflags.h"
 
@@ -40,14 +41,14 @@ extern EvFilter lbl_803E50B0;
 extern char lbl_80364B30[];
 extern u8 lbl_80381BD4[];
 
-u8* fn_800C3558(void);
-u8* fn_800C3BC8(void* p);
-int fn_801D0C88(void* ctx, void* v);
-void* fn_80081194(void* cls, void* parent);
-char* fn_8009D948(void* p, int ofs);
-void* fn_8010B1D8(void* x);
-int fn_8009FBEC(u8* p);
-int fn_8004A3EC(void* p);
+u8* scriptVmGetCurrent(void);
+u8* scriptNodeNext(void* p);
+int scriptVmLoadByName(void* ctx, void* v);
+void* spriteCreateActive(void* cls, void* parent);
+char* scriptNodeStringAt(void* p, int ofs);
+void* personRecordByName(void* x);
+int kind15NodeCondAlwaysTrue(u8* p);
+int actionKindIsWholeAttack(void* p);
 
 typedef int (*EvCond)(u8*);
 #if TARGET_PC
@@ -68,7 +69,7 @@ typedef struct EvProc {
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_8009F768(u8* p)
+int eventNodeMatchActionArea(u8* p)
 {
     /*P*/
     BOOL r;
@@ -91,7 +92,7 @@ int fn_8009F768(u8* p)
     {
         return 0;
     }
-    name = fn_8009D948(p, *(u16*)(p + 0x1e));
+    name = scriptNodeStringAt(p, *(u16*)(p + 0x1e));
     FLAG_GET_R(r, q, name, h, i);
     if (r) {
         return 0;
@@ -119,14 +120,14 @@ int fn_8009F768(u8* p)
 }
 #pragma pop
 
-int fn_8009FA1C(void)
+int isGameOverFlagClear(void)
 {
     return !flagGet(&lbl_803CAB38, lbl_80364B30 + 0x23);
 }
 
-int fn_8009FBF4(void* parent)
+int kind15NodeSpawn(void* parent)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     BOOL found;
     EvProc* q;
     while (p != NULL) {
@@ -134,7 +135,7 @@ int fn_8009FBF4(void* parent)
             found = 1;
             goto done;
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     found = 0;
 done:
@@ -142,17 +143,17 @@ done:
         return 0;
     }
     lbl_803E50B0.e = 0;
-    q = (EvProc*)fn_80081194(lbl_80381BD4, parent);
+    q = (EvProc*)spriteCreateActive(lbl_80381BD4, parent);
     q->kind = 0xf;
-    q->cond = fn_8009FBEC;
+    q->cond = kind15NodeCondAlwaysTrue;
     return 1;
 }
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_8009FC94(u8* p)
+int nodePairFlagsMatch(u8* p)
 {
-    char* name = fn_8009D948(p, *(u16*)(p + 0x1a));
+    char* name = scriptNodeStringAt(p, *(u16*)(p + 0x1a));
     void* a;
     void* b;
     void* ua;
@@ -162,12 +163,12 @@ int fn_8009FC94(u8* p)
             if (flagGet(&lbl_803CAB38, (const char*)name)) {
                 return 0;
             }
-        } else if (!fn_801D0C88(fn_800C3558(), (void*)name)) {
+        } else if (!scriptVmLoadByName(scriptVmGetCurrent(), (void*)name)) {
             return 0;
         }
     }
-    a = fn_8010B1D8(fn_8009D948(p, *(u16*)(p + 0x14)));
-    b = fn_8010B1D8(fn_8009D948(p, *(u16*)(p + 0x16)));
+    a = personRecordByName(scriptNodeStringAt(p, *(u16*)(p + 0x14)));
+    b = personRecordByName(scriptNodeStringAt(p, *(u16*)(p + 0x16)));
 #if TARGET_PC
     ua = ((void*)fe10_p32(*(u32*)(lbl_803CA870.a + 0xec)));
 #else
@@ -187,7 +188,7 @@ int fn_8009FC94(u8* p)
     return 0;
 }
 
-int fn_8009FFE4(u8* p)
+int kind9NodeMatchTest(u8* p)
 {
     /*P*/
     void* ua;
@@ -196,7 +197,7 @@ int fn_8009FFE4(u8* p)
     void* a;
     void* b;
     /*E*/
-    if (fn_8004A3EC(&lbl_803CA870)) {
+    if (actionKindIsWholeAttack(&lbl_803CA870)) {
         ub = NULL;
 #if TARGET_PC
         ua = ((void*)fe10_p32(*(u32*)(lbl_803CA870.a + 0xec)));
@@ -219,18 +220,18 @@ int fn_8009FFE4(u8* p)
         ua = *(void**)(lbl_803CA870.a + 0xec);
 #endif
     }
-    name = fn_8009D948(p, *(u16*)(p + 0x1a));
+    name = scriptNodeStringAt(p, *(u16*)(p + 0x1a));
     if (name != NULL && *name != 0) {
         if (flagHas(&lbl_803CAB38, (const char*)name)) {
             if (flagGet(&lbl_803CAB38, (const char*)name)) {
                 return 0;
             }
-        } else if (!fn_801D0C88(fn_800C3558(), (void*)name)) {
+        } else if (!scriptVmLoadByName(scriptVmGetCurrent(), (void*)name)) {
             return 0;
         }
     }
-    a = fn_8010B1D8(fn_8009D948(p, *(u16*)(p + 0x14)));
-    b = fn_8010B1D8(fn_8009D948(p, *(u16*)(p + 0x16)));
+    a = personRecordByName(scriptNodeStringAt(p, *(u16*)(p + 0x14)));
+    b = personRecordByName(scriptNodeStringAt(p, *(u16*)(p + 0x16)));
     if (*(s16*)(p + 0x18) == 0) {
         if (a != ua) {
             return 0;
@@ -249,7 +250,7 @@ int fn_8009FFE4(u8* p)
     return 1;
 }
 
-int fn_800A0330(u8* p)
+int eventNodeCriteriaMatch(u8* p)
 {
     /*P*/
     BOOL r;
@@ -267,7 +268,7 @@ int fn_800A0330(u8* p)
     if (lbl_803E50B0.c != 0 && lbl_803E50B0.c != *(s16*)(p + 0x18)) {
         return 0;
     }
-    name = fn_8009D948(p, *(u16*)(p + 0x1a));
+    name = scriptNodeStringAt(p, *(u16*)(p + 0x1a));
     FLAG_GET_R(r, q, name, h, i);
     if (r) {
         return 0;

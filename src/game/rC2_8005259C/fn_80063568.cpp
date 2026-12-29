@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
@@ -17,7 +18,7 @@ static inline int rk(int v, u8* t) {
     }
     return r;
 }
-extern "C" int fn_80063568(RankData* g) {
+extern "C" int chapterGradeByLosses(RankData* g) {
     int n;
     Unit2* u;
     if (g->b10 < 0x5a) {
@@ -37,7 +38,7 @@ extern "C" int fn_80063568(RankData* g) {
         }
     }
     {
-        u8* t = fn_8010B094(g->b10)->aAC;
+        u8* t = chapterDataFind(g->b10)->aAC;
         return rk(n, t);
     }
 }

@@ -1,4 +1,5 @@
-/* fn_801DFF2C (round 20, exact): yes/no prompt window (0x28) with the labels M_ASK_Y / M_ASK_N reset; owner stored at +0x20.
+#include "game/names.h"
+/* askWindowBuild (round 20, exact): yes/no prompt window (0x28) with the labels M_ASK_Y / M_ASK_N reset; owner stored at +0x20.
  * The two key-label objects are real function-local statics (guard byte + inline constructor); check with
  *   python3 -I tools/check_func.py <this file> --strict-references -v --symbol-map <this file>.symbols.json
  * KB/KA/KC stand in for a small class hierarchy with virtual functions (vtables by label). */
@@ -108,7 +109,7 @@ extern "C++" { template <class... A> static inline int kbCall(KBw* o, unsigned s
 #if TARGET_PC
 extern "C" KBw kbw_a FE10_ASM_SYM("lbl_8041EFB0"); extern "C" KBw kbw_b FE10_ASM_SYM("lbl_8041EFC0");
 #endif
-Win* fn_801DFF2C(void* a) {
+Win* askWindowBuild(void* a) {
     Win* w;
 #if TARGET_PC
     KBw* pa = kbInit(&kbw_a, lbl_8038C7B8, "M_ASK_Y");

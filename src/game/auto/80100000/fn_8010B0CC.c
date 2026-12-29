@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern s32 lbl_804CB7D0;
 #if TARGET_PC
@@ -10,7 +11,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_8010B0CC(s32 arg0) {
+chapterRecordAt(s32 arg0) {
     if (arg0 < 0) {
         return 0;
     }

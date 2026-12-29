@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* Enemy-range / unit-mark selection proc: updates the help text, the info window and handles the pad. */
 typedef unsigned long long u64;
@@ -35,24 +36,24 @@ struct UList { u8 pad[0xC]; Unit* c; };
 extern UList* lbl_804CB814;
 extern Unit* lbl_804CB100;
 struct Cfg { u8 x0[0x11]; u8 b11; };
-extern Cfg* fn_80060728(void*);
+extern Cfg* gameDataSettingsPtr(void*);
 #if TARGET_PC
 struct Z64 { u8 x0[0x64]; FE10_P32(const char) s64; };
 #else
 struct Z64 { u8 x0[0x64]; const char* s64; };
 #endif
 struct Proc { u8 x0[0x54]; u8 b54; };
-extern Unit* fn_800677E4(void);
-extern u8 fn_8010E314(int, u8);
-extern Z64* fn_801E5640(void*, int, int);
-extern void fn_8013F204(void);
-extern void fn_8013F1C4(void);
-extern void fn_80067168(Unit*);
-extern void fn_80185720(void);
-extern void fn_800451D4(void*, Unit*);
-extern void fn_80083DC4(void*, int);
-extern void fn_80114D00(void*);
-extern void fn_80253EE4(const char*, f32);
+extern Unit* unitAtCursor(void);
+extern u8 armyRelationById(int, u8);
+extern Z64* uiTaskWindowFindById(void*, int, int);
+extern void moveLimitViewStop(void);
+extern void moveLimitViewStart(void);
+extern void unitMoveRangeComputeWithExtras(Unit*);
+extern void infoPanelsHide(void);
+extern void moveSessionStartForUnitView(void*, Unit*);
+extern void procScriptGotoState(void*, int);
+extern void mapUnitsAndFogRefresh(void*);
+extern void soundSfxStart(const char*, f32);
 #if TARGET_PC
 class Pad {
 public:
@@ -106,7 +107,7 @@ public:
 extern Pad* lbl_804CB5B8;
 #define MARK 0x800
 static inline void setHelp(void* p, const char* const& s) {
-    Z64* z = fn_801E5640(p, -0x1000, 0);
+    Z64* z = uiTaskWindowFindById(p, -0x1000, 0);
     if (z != 0) {
         z->s64 = s;
     }
@@ -120,12 +121,12 @@ static inline int blocked(void) {
     }
     return r;
 }
-void fn_800238C8(Proc* p) {
+void reinforceViewMapInput(Proc* p) {
     Unit* sel;
     Unit* cur;
-    sel = fn_800677E4();
+    sel = unitAtCursor();
     if (sel != 0) {
-        if (fn_8010E314(0, sel->def->x8) == 1) {
+        if (armyRelationById(0, sel->def->x8) == 1) {
             if (!(sel->flags & MARK)) {
                 { const char* s = lbl_80361118 + 0x28; setHelp(p, s); }
             } else {
@@ -151,21 +152,21 @@ void fn_800238C8(Proc* p) {
             { const char* s = lbl_80361118 + 0x80; setHelp(p, s); }
         }
     }
-    if (fn_80060728(lbl_803CAB38)->b11 != 2) {
-        cur = fn_800677E4();
+    if (gameDataSettingsPtr(lbl_803CAB38)->b11 != 2) {
+        cur = unitAtCursor();
         if (cur == 0 && (lbl_804CB700 & 0x400)) {
-            fn_8013F204();
+            moveLimitViewStop();
         }
         if (blocked() || (!(lbl_804CB5B8->v34() & 0xF) && lbl_804CB5B8->v50() == 0 && lbl_804CB5B8->v54() == 0)) {
             if (lbl_804CB100 != cur || !(lbl_804CB700 & 0x400)) {
                 lbl_804CB100 = cur;
                 if (cur == 0 || cur->def->x8 == 0) {
                     if (lbl_804CB700 & 0x400) {
-                        fn_8013F204();
+                        moveLimitViewStop();
                     }
                 } else {
-                    fn_80067168(cur);
-                    fn_8013F1C4();
+                    unitMoveRangeComputeWithExtras(cur);
+                    moveLimitViewStart();
                 }
             }
         }
@@ -173,32 +174,32 @@ void fn_800238C8(Proc* p) {
     if (blocked()) return;
     u32 in = lbl_804CB5B8->v48();
     if (sel != 0 && (in & 0x2000)) {
-        fn_80185720();
+        infoPanelsHide();
         if (lbl_804CB700 & 0x400) {
-            fn_8013F204();
+            moveLimitViewStop();
         }
-        fn_800451D4(lbl_803CA870, sel);
+        moveSessionStartForUnitView(lbl_803CA870, sel);
         p->b54 = 2;
-        fn_80083DC4(p, 10);
+        procScriptGotoState(p, 10);
     } else if (in & 0x400) {
-        if (sel != 0 && fn_8010E314(0, sel->def->x8) == 1) {
-            if (fn_80060728(lbl_803CAB38)->b11 == 2) return;
+        if (sel != 0 && armyRelationById(0, sel->def->x8) == 1) {
+            if (gameDataSettingsPtr(lbl_803CAB38)->b11 == 2) return;
             if (!(sel->flags & MARK)) {
                 sel->flags |= MARK;
-                fn_80114D00(lbl_803EC898);
-                fn_80067168(sel);
-                fn_80253EE4(lbl_80361118 + 0x96, 0.0f);
+                mapUnitsAndFogRefresh(lbl_803EC898);
+                unitMoveRangeComputeWithExtras(sel);
+                soundSfxStart(lbl_80361118 + 0x96, 0.0f);
             }
             return;
         }
         goto cancel;
     } else if (in & 0x800) {
-        if (sel != 0 && fn_8010E314(0, sel->def->x8) == 1) {
+        if (sel != 0 && armyRelationById(0, sel->def->x8) == 1) {
             if (sel->flags & MARK) {
                 sel->flags &= ~(u64)MARK;
-                fn_80114D00(lbl_803EC898);
-                fn_80067168(sel);
-                fn_80253EE4(lbl_80361118 + 0xB1, 0.0f);
+                mapUnitsAndFogRefresh(lbl_803EC898);
+                unitMoveRangeComputeWithExtras(sel);
+                soundSfxStart(lbl_80361118 + 0xB1, 0.0f);
             }
         } else if (sel == 0) {
             Unit* n;
@@ -213,23 +214,23 @@ void fn_800238C8(Proc* p) {
                 }
             }
             if (any) {
-                fn_80253EE4(lbl_80361118 + 0xB1, 0.0f);
-                fn_80114D00(lbl_803EC898);
+                soundSfxStart(lbl_80361118 + 0xB1, 0.0f);
+                mapUnitsAndFogRefresh(lbl_803EC898);
             }
         }
     } else if (in & 0x10) {
     cancel:
         if (lbl_804CB700 & 0x400) {
-            fn_8013F204();
+            moveLimitViewStop();
         }
-        fn_80253EE4(lbl_80361118 + 0xCC, 0.0f);
-        fn_80083DC4(p, 1);
+        soundSfxStart(lbl_80361118 + 0xCC, 0.0f);
+        procScriptGotoState(p, 1);
     } else if (in & 0x4000) {
         if (lbl_804CB700 & 0x400) {
-            fn_8013F204();
+            moveLimitViewStop();
         }
         p->b54 = 2;
-        fn_80083DC4(p, 5);
+        procScriptGotoState(p, 5);
     }
 }
 }

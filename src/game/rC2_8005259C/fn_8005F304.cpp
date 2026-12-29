@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" u8 fn_8005F304(void) {
-    switch (fn_80083B84(lbl_8037E248)->state40) {
+extern "C" u8 menuIsActiveOutfit(void) {
+    switch (procFindByScript(lbl_8037E248)->state40) {
     default:
         return 3;
     case 2:
@@ -13,10 +14,10 @@ extern "C" u8 fn_8005F304(void) {
     }
 }
 
-extern "C" char* fn_8005F36C(void) {
+extern "C" char* menuHelpOutfit(void) {
     return lbl_8037F46C;
 }
 
-extern "C" const char* fn_8005F378(void) {
-    return fn_800D0864(lbl_8037F460);
+extern "C" const char* menuCaptionOutfit(void) {
+    return messageTextResolve(lbl_8037F460);
 }

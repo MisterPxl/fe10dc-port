@@ -1,7 +1,8 @@
-/* fn_801D5914 (round 22, agent r22b): class `sched`, 6 words differ (2 masked lines).
+#include "game/names.h"
+/* windowCaptionTextDraw (round 22, agent r22b): class `sched`, 6 words differ (2 masked lines).
  * Help/text window draw: alignment of the label (+0x4C: 0 left, 1 centred, 2 right, using
- * the text width fn_800CA3DC(str, -1, scale)), vertical centring with the font height
- * fn_800CB0FC(scale, -1), then draws the small-string text at +0x40 (inline at +0x41 or
+ * the text width textWidthEscaped(str, -1, scale)), vertical centring with the font height
+ * textLineHeightScaled(scale, -1), then draws the small-string text at +0x40 (inline at +0x41 or
  * heap pointer at +0x48) in colour +0x50 at scale +0x54.
  * Built with tools/equiv/mkself.py from rR_80175E5C/fn_801D41FC.cpp and the old fragment in
  * rR_80175E5C/wip/fn_801D41FC.cpp, with three fixes:
@@ -9,7 +10,7 @@
  *    `cmpwi 0; bge` and lone `b`); the statement does nothing (x already holds an s16);
  *  - the text width goes through textW(), an inline with the callee's own parameter order,
  *    so the scale is loaded before the string-select branch;
- *  - fn_800CB0FC is declared with its catalogued order (f32 scale, int idx), which also
+ *  - textLineHeightScaled is declared with its catalogued order (f32 scale, int idx), which also
  *    fixes its argument load order. The parent file declares it (int, f32): same registers.
  * Remaining: the font-height lfs and one subtraction are scheduled one slot apart, and the
  * registers of x/vp/y differ. symcheck --anon --xargs: 41 blocks, 0 differ.
@@ -30,14 +31,14 @@ extern u8 lbl_8041EB20[];
 extern u8 lbl_8038B160[];
 extern u8 lbl_8038C028[], lbl_8038BFE8[], lbl_8038BFBC[], lbl_8038BF90[], lbl_8038BF64[], lbl_8038BF2C[];
 extern u8 lbl_8038BEF0[], lbl_8038BEC0[], lbl_8038BE88[];
-void fn_801E6B64(void*, void*, f32, f32);
-void* fn_80083B84(void*);
-void fn_80083DC4(void*, int);
-void* fn_800CD204(int);
-void fn_80080508(Color);
-void fn_80080ABC(int, f32);
-ItemProc* fn_80085EF8(u8);
-int fn_801A2224(void*);
+void procBasePopupHelpSpawn(void*, void*, f32, f32);
+void* procFindByScript(void*);
+void procScriptGotoState(void*, int);
+void* textColourGet(int);
+void gfxSetColourPacked(Color);
+void gfxTextSetOffsetX(int, f32);
+ItemProc* nodeTableAt(u8);
+int helpWindowIsOpen(void*);
 
 static inline BOOL inputBlocked(void) {
     u32 f1 = lbl_804CB700;
@@ -57,24 +58,24 @@ int name(void*, MenuProc* m, ItemProc* it) { \
         f32 fx = a + ix; \
         s16 iy = it->y; \
         int b = (s16)m->def->v64(); \
-        fn_801E6B64(tbl, m, fx, b + iy); \
+        procBasePopupHelpSpawn(tbl, m, fx, b + iy); \
         return 0; \
     } \
-    void* p = fn_80083B84(lbl_8038B160); \
+    void* p = procFindByScript(lbl_8038B160); \
     F(p, MenuProc*, 0x50) = m; \
-    fn_80083DC4(p, sc); \
+    procScriptGotoState(p, sc); \
     return 4; \
 }
 
-int fn_801D4C18(void*, MenuProc* m, ItemProc* it);
+int baseMenuSelectConversation(void*, MenuProc* m, ItemProc* it);
 
-int fn_801D4E1C(void*, MenuProc* m, ItemProc* it);
+int baseMenuSelectSupport(void*, MenuProc* m, ItemProc* it);
 
-void fn_801D4CC4(u8* obj, void*, ItemProc* it);
+void baseMenuRowDrawConversation(u8* obj, void*, ItemProc* it);
 
-void fn_801D4EC8(void*, void*, ItemProc* it);
+void baseMenuRowDrawSupport(void*, void*, ItemProc* it);
 
-void fn_801D550C(void* a, MenuProc* m);
+void basesMenuInputSelect(void* a, MenuProc* m);
 
 
 struct WStr {
@@ -118,17 +119,17 @@ public:
 };
 #endif
 
-int fn_802450BC(void*);
-void* fn_8024BC94();
-int fn_801D4A44();
+int saveSystemHeaderIsValid(void*);
+void* saveSystemBlockAddress();
+int baseMenuRowStateSave();
 
 
 void fn_80079210(void*);
-u8* fn_801D5D54(u8* w, int del);
+u8* windowTextBufferDtor(u8* w, int del);
 
 
-void fn_801D7574(int, int, int, int, int);
-void fn_801D5B34(Widget* w);
+void bandsThreeDraw(int, int, int, int, int);
+void windowBandsDraw(Widget* w);
 
 
 #define LAZY(g, v, val) if ((s8)g == 0) { g = 1; v = val; }
@@ -142,11 +143,11 @@ extern u8 lbl_8038B718[], lbl_8038B6C0[], lbl_8038B668[], lbl_8038B7C8[], lbl_80
 extern u8 lbl_8038B138[], lbl_8038C8A8[], lbl_8038BCE8[], lbl_8038B108[], lbl_8038BC40[], lbl_8038B118[], lbl_8038B124[];
 extern char lbl_8038BE7C[], lbl_8038BE70[], lbl_8038BE60[], lbl_8038BE54[], lbl_8038BE44[], lbl_8038BE38[], lbl_8038BE28[], lbl_8038BE1C[];
 void* fn_80079150(int);
-void* fn_800D5448(void*, void*, int);
-void fn_8008319C(void*);
-void fn_800E24F8(const char*);
-void fn_800C7B18(const char*, int);
-u8 fn_801E7024();
+void* menuNodeCreate(void*, void*, int);
+void nodeReleaseParent(void*);
+void effectRecordPreload(const char*);
+void facePreloadForId(const char*, int);
+u8 shopPersonLookup();
 
 #define MENUDEF2(p, vt, vt2, a, b, c, d, e, f0, g, h) \
     if (p != NULL) { \
@@ -184,13 +185,13 @@ u8 fn_801E7024();
         F(p, void*, 4) = vt2; \
     }
 
-int fn_801D4A90(void*, MenuProc* m, ItemProc* it);
+int baseMenuSelectLibrary(void*, MenuProc* m, ItemProc* it);
 
-int fn_801D4F74(void*, MenuProc* m, ItemProc* it);
+int baseMenuSelectEducate(void*, MenuProc* m, ItemProc* it);
 
 
 extern u8 lbl_8038BE88[];
-int fn_801D50DC(void*, MenuProc* m, ItemProc* it);
+int baseMenuSelectShop(void*, MenuProc* m, ItemProc* it);
 
 
 #define MENU0(d) \
@@ -207,23 +208,23 @@ int fn_801D50DC(void*, MenuProc* m, ItemProc* it);
     F(d, f32, 0x18) = 890.0f; \
     F(d, s16, 0x1E) = 0;
 
-void fn_8008319C(void*);
-void fn_801D39C0(u8* p);
+void nodeReleaseParent(void*);
+void basesMenuNodeCreate(u8* p);
 
-void fn_801D2458(u8* p);
+void basesMenuCreateAtEducate(u8* p);
 
 
-int fn_800CA3DC(const char*, int, f32);
-int fn_800CB0FC(f32, int);
-void fn_800800D4(int);
-void fn_80080330(f32, f32);
-void fn_80080A94(f32);
-void fn_80080C24(const char*);
-void fn_80080308();
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void*, u16);
-void fn_8007E720(f32);
+int textWidthEscaped(const char*, int, f32);
+int textLineHeightScaled(f32, int);
+void gfxDrawBegin(int);
+void gfxSetQuadPos(f32, f32);
+void gfxSetQuadCorner1Y(f32);
+void gfxAppendText(const char*);
+void gfxDrawEnd();
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void*, u16);
+void gfxDepthAdd(f32);
 #if TARGET_PC
 #define WIDSEL(w, sh) ((sh) ? (char*)(w) + 0x41 : (char*)F(w, char*, 0x48))
 #else
@@ -232,27 +233,27 @@ void fn_8007E720(f32);
 
 
 
-u8 fn_801E7114();
-u8 fn_801E70C4();
-int fn_801D474C();
+u8 shopPersonLookupItem();
+u8 shopPersonLookupWeapon();
+int baseMenuRowStateItemShop();
 
-int fn_801D489C();
+int baseMenuRowStateWeaponShop();
 
 }
 
 /* ---- from build/tmp/r22b/fr_y5.cpp ---- */
 extern "C" {
 extern "C" {
-static inline int textW(const char* s, int i, f32 f) { return fn_800CA3DC(s, i, f); }
-void fn_801D5914(Widget* w, void* a) {
+static inline int textW(const char* s, int i, f32 f) { return textWidthEscaped(s, i, f); }
+void windowCaptionTextDraw(Widget* w, void* a) {
     int ww;
     s16 pad;
     w->v2C();
     w->v18(a);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, F(w, int, 0x38) | 0x13);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, F(w, int, 0x38) | 0x13);
+    gfxStateEnd();
     pad = F(w, s16, 0x5C);
     ww = F(w, s16, 0xE) - F(w, s16, 0xA);
     int x = F(w, s16, 0x58);
@@ -274,17 +275,17 @@ void fn_801D5914(Widget* w, void* a) {
         }
         int h = (s16)(F(w, s16, 0x10) - F(w, s16, 0xC));
         s16 vp = F(w, s16, 0x5A);
-        int y = (vp + (h - fn_800CB0FC(F(w, f32, 0x54), -1))) >> 1;
-        fn_800800D4(5);
-        fn_80080330((s16)x, y);
-        fn_80080A94(F(w, f32, 0x54));
-        fn_80080508(*(Color*)fn_800CD204(F(w, u8, 0x50)));
+        int y = (vp + (h - textLineHeightScaled(F(w, f32, 0x54), -1))) >> 1;
+        gfxDrawBegin(5);
+        gfxSetQuadPos((s16)x, y);
+        gfxSetQuadCorner1Y(F(w, f32, 0x54));
+        gfxSetColourPacked(*(Color*)textColourGet(F(w, u8, 0x50)));
 #if TARGET_PC
-        fn_80080C24((F(w, be32, 0x40) >> 31) == 0 ? (char*)w + 0x41 : (char*)F(w, char*, 0x48));
+        gfxAppendText((F(w, be32, 0x40) >> 31) == 0 ? (char*)w + 0x41 : (char*)F(w, char*, 0x48));
 #else
-        fn_80080C24((F(w, u32, 0x40) >> 31) == 0 ? (char*)w + 0x41 : F(w, char*, 0x48));
+        gfxAppendText((F(w, u32, 0x40) >> 31) == 0 ? (char*)w + 0x41 : F(w, char*, 0x48));
 #endif
-    fn_80080308();
+    gfxDrawEnd();
     }
 }
 

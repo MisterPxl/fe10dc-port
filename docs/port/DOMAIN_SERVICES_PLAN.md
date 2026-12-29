@@ -22,11 +22,11 @@ rules, security rules, "Adding a service", minor-version bumps, hook rules),
 | `fe10.events` (hooks) | `on_talk`, `on_event` (observe only) | Skip or change events, host builtins callable from `.cmb`, change or show messages, chapter transitions, base/prep/shop hooks |
 | `fe10.rng` 1.0 | Read the state | Draws and hooks that respect rewind snapshots and the Dolphin comparison |
 
-Known leads, unverified: `fn_80126EB0` moves a unit but not the map's unit layer;
-`fn_8011AEA0` / `fn_8011B430` add and remove a skill without a free-slot check;
-`fn_8012A80C` removes an inventory slot; `fn_80027D9C` is an inexact unit for the strike
-count, follow-ups are in `fn_8002B828`; event skip is in `fn_8009E900`; `.cmb` builtins are
-dispatched by `fn_801D20D4` from a table of 32-bit slots.
+Known leads, unverified: `unitSetTilePosition` moves a unit but not the map's unit layer;
+`skillTableAddByName` / `skillTableRemoveByName` add and remove a skill without a free-slot check;
+`unitRemoveItemSlot` removes an inventory slot; `blowCountDecide` is an inexact unit for the strike
+count, follow-ups are in `battleExchangeRun`; event skip is in `eventCallerStep`; `.cmb` builtins are
+dispatched by `scriptVmCallNative` from a table of 32-bit slots.
 
 Independent readers for cross-checks: `tools/formats/fe10data.py` (already parses skills,
 terrain, reliance, kizna, bio, sukumi, chapters, shop), `mapdata.py`, `dispos.py`,
@@ -157,7 +157,7 @@ Read `SkillData`, `TerrainData`, `RelianceData` (+ `RelianceParam`), `KiznaData`
 (+ `BioParam`) and `sukumi` through `number`/`string`/`count`/`find` with new table IDs.
 
 These tables stay big-endian in file form, so read them with explicit byte swaps.
-Locate them from the game's loaders: `fn_8010B22C`, `fn_8010B240`, `fn_801198C8`, and
+Locate them from the game's loaders: `skillRecordAt`, `terrainRecordById`, `supportResolvePartners`, and
 the kizna and bio loaders.
 
 **Pass when** every record and field equals `fe10data.py` (report counts and mismatches).
@@ -186,12 +186,12 @@ exactly the changed fields.
 
 - **Items.**
   - `give_item(unit, iid, uses)`, `take_item(unit, slot)`, `equip(unit, slot)`.
-  - Use the game's own functions where they exist (`fn_8012A80C`, and the add and equip
+  - Use the game's own functions where they exist (`unitRemoveItemSlot`, and the add and equip
     paths found from the trade and convoy code), so compaction and equipped flags stay
     correct.
 - **Skills.**
   - Read the unit's skill list.
-  - `add_skill`/`remove_skill` through `fn_8011AEA0`/`fn_8011B430`, with our own free-slot
+  - `add_skill`/`remove_skill` through `skillTableAddByName`/`skillTableRemoveByName`, with our own free-slot
     and capacity check (`skill_capacity` of the job).
 - **Supports.** Read support levels and points, and write the points (RelianceData layout
   from A1; read A1's notes, do not wait for A1 to merge).
@@ -205,7 +205,7 @@ exactly the changed fields.
 ### B2 · `fe10.units` move, spawn, remove (high risk)
 
 - **`move(unit, x, y)`.** Must update both the unit record and the map's unit layer
-  (`fn_80126EB0` does not update the layer). Find the game's own path from the
+  (`unitSetTilePosition` does not update the layer). Find the game's own path from the
   reinforcement and warp code, or update the layer in the same call. Refuse an occupied or
   impassable tile.
 - **`spawn` / `remove`.** Find how `dispos` units and reinforcements are created and
@@ -238,7 +238,7 @@ exactly the changed fields.
 blue range, or a later `units` position), and each read matches its independent reader or
 the screen.
 
-### D1 · `fe10.battle` forecast side (medium; owns `fn_80027D9C`, `fn_8002B828` and the triangle/affinity sites)
+### D1 · `fe10.battle` forecast side (medium; owns `blowCountDecide`, `battleExchangeRun` and the triangle/affinity sites)
 
 - Number of strikes: brave double and follow-up. The rule must hold for the forecast and
   for the battle the game actually resolves.
@@ -248,7 +248,7 @@ the screen.
 **Pass when** a handler changing the strike count makes the battle log in the state dump
 show that number of strikes. Then `ppcheck` reports identical.
 
-### D2 · `fe10.battle` resolution side (medium; owns the damage, miss and staff EXP sites other than `fn_80028A68` and `fn_8006C2D0`)
+### D2 · `fe10.battle` resolution side (medium; owns the damage, miss and staff EXP sites other than `skillsResolveAndAmendDamage` and `menuDescInitPlateTable`)
 
 - Damage on miss, nullify and counter.
 - Staff EXP.
@@ -258,7 +258,7 @@ show that number of strikes. Then `ppcheck` reports identical.
 **Pass when** each hook fires in a scripted battle with the values the state dump shows,
 and one changed value changes the outcome.
 
-### E1 · `fe10.events` skip and change, chapter transitions (high risk; owns `fn_8009E900`)
+### E1 · `fe10.events` skip and change, chapter transitions (high risk; owns `eventCallerStep`)
 
 - Skip an event function. Refuse events marked mandatory, and document the ones that
   re-fire.
@@ -268,7 +268,7 @@ and one changed value changes the outcome.
 **Pass when** a skipped talk in C0101 does not play and the chapter still completes.
 The transition hooks fire once each, in order.
 
-### E2 · `.cmb` host builtins (high risk; owns `fn_801D20D4` and the builtin table)
+### E2 · `.cmb` host builtins (high risk; owns `scriptVmCallNative` and the builtin table)
 
 Host function pointers do not fit the table's 32-bit slots, so use a sentinel handle there
 and a `TARGET_PC` branch in the dispatcher. A mod registers a named builtin. The event

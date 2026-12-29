@@ -1,13 +1,14 @@
-/* EQUIVALENT (sched, round 19b): fn_80117A84. Only difference (checked with dd.py): in the second grid loop the x counter is decremented after the three row pointers instead of before them.
+#include "game/names.h"
+/* EQUIVALENT (sched, round 19b): mapDangerAreaRebuild. Only difference (checked with dd.py): in the second grid loop the x counter is decremented after the three row pointers instead of before them.
  * Caveat: the byte grid at Map+0xF18E is read as `((s8*)m + 0xF18E)[y*0x40 + x]`; map.h declares that area as `u16 g5[0x1000]`, so the first 0x1000 bytes are really an s8 grid (a port should fix the Map layout). */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
 extern u32 OSGetTick(void);
-extern void fn_80114B44(Map*, int, int);
-extern void fn_8010E41C(u8*, int);
-extern void fn_80067168(Unit*);
+extern void mapPlaneFill(Map*, int, int);
+extern void armyRelationTableBuild(u8*, int);
+extern void unitMoveRangeComputeWithExtras(Unit*);
 extern u8 lbl_804CB830;
 static inline u8 IC(u16 v) { return (v & 0x2000) ? 0 : 1; }
 /* unit whose danger area is marked (the player marks enemies one by one; flag 0x800). The mod
@@ -21,19 +22,19 @@ extern u8 lbl_803CAB38[];   /* +0x11: side whose phase it is */
 #else
 #define MARKED(v) (v->flags10C & 0x800)
 #endif
-void fn_80117A84(Map* m) {
+void mapDangerAreaRebuild(Map* m) {
     u8 tbl[0x18];
     int i;
     OSGetTick();
-    fn_80114B44(m, 10, 0);
-    fn_8010E41C(tbl, 1);
+    mapPlaneFill(m, 10, 0);
+    armyRelationTableBuild(tbl, 1);
 #if TARGET_PC
     u8 foe[0x18];   /* hostile to the player (side 0) */
     int zone = fe10_danger_zone();
     if (zone) {
         u8 side = lbl_803CAB38[0x11];
         lbl_803CAB38[0x11] = 0;
-        fn_8010E41C(foe, 1);
+        armyRelationTableBuild(foe, 1);
         lbl_803CAB38[0x11] = side;
     }
 #endif
@@ -41,7 +42,7 @@ void fn_80117A84(Map* m) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]] && MARKED(v) && !(v->flags10C & 0x10000dc)) {
             int y;
-            fn_80067168(v);
+            unitMoveRangeComputeWithExtras(v);
             for (y = (s8)(m->h - 1); (s8)y >= 0; y--) {
                 int x;
                 for (x = (s8)(m->w - 1); x >= 0; x--) {

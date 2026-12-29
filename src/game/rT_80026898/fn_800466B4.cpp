@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Command action finish: post-action effects per command kind (names guessed). */
 #include "game/rT_80026898/types.h"
 #if TARGET_PC   /* a 32-bit pointer slot read through a host pointer type (side lists lbl_804CB814) */
@@ -33,19 +34,19 @@ extern "C" {
 extern u8 lbl_8037AF38[], lbl_8037B098[], lbl_8037B1A8[], lbl_8037B210[];
 extern u8 lbl_803E7320[];
 extern u8* lbl_804CB814;
-void fn_80047164(Act2*, void*);
-void fn_8011E864(void*);
-void fn_8011E294(void*, void*);
-void fn_8011E414(void*);
-s8 fn_80127520(void*);
-void fn_80129B20(void*, int);
-void fn_8002BCC4(void*);
-int fn_80030D84(void*);
-void fn_80103D50(void*, int);
-void fn_80119A88(void*, void*, int);
-void* fn_800CFD18(void*, int);
-void* fn_800CFB0C(void*);
-void* fn_80081194(void*, void*);
+void actionShoveLandingApply(Act2*, void*);
+void unitLeaveField(void*);
+void unitLinkCarryPair(void*, void*);
+void unitHandleZeroHp(void*);
+s8 unitEquippedWeaponIndex(void*);
+void unitMoveItemToFront(void*, int);
+void battleResultsWriteBack(void*);
+int unitHpIsZero(void*);
+void unitAnimRecordStartOrReset(void*, int);
+void supportPointsAwardPairAlt(void*, void*, int);
+void* recordListAt(void*, int);
+void* armyUnitRecordFromIndex(void*);
+void* spriteCreateActive(void*, void*);
 
 static inline u8* section(int i) {
     switch (i) {
@@ -64,24 +65,24 @@ static inline u8 lbl_803CAB38_11() { return lbl_803CAB38[0x11]; }
 #endif
 #define RESET_ALL() do { \
         int i; \
-        fn_8002BCC4(lbl_803C8E80); \
+        battleResultsWriteBack(lbl_803C8E80); \
         for (i = 0; i < 2; i++) { \
             u8* s = section(i); \
-            if (fn_80030D84(s) == 0 && F(s, void*, 0x3F0)) fn_80103D50(F(s, void*, 0x3F0), 0x10); \
+            if (unitHpIsZero(s) == 0 && F(s, void*, 0x3F0)) unitAnimRecordStartOrReset(F(s, void*, 0x3F0), 0x10); \
         } \
     } while (0)
 #define RESET_ALL2(i, s) do { \
-        fn_8002BCC4(lbl_803C8E80); \
+        battleResultsWriteBack(lbl_803C8E80); \
         for (i = 0; i < 2; i++) { \
             s = section(i); \
-            if (fn_80030D84(s) == 0 && F(s, void*, 0x3F0)) fn_80103D50(F(s, void*, 0x3F0), 0x10); \
+            if (unitHpIsZero(s) == 0 && F(s, void*, 0x3F0)) unitAnimRecordStartOrReset(F(s, void*, 0x3F0), 0x10); \
         } \
     } while (0)
 #define TOUCH_ALL() do { \
         int i; \
         for (i = 0; i < 2; i++) { \
             void* v = F(section(i), void*, 0x3F0); \
-            if (v) fn_8011E414(v); \
+            if (v) unitHandleZeroHp(v); \
         } \
     } while (0)
 #define MARK_SIDE() do { \
@@ -97,33 +98,33 @@ static inline u8 lbl_803CAB38_11() { return lbl_803CAB38[0x11]; }
 
 static inline void Rst1(int i) {
     u8* s = section(i);
-    if (fn_80030D84(s) == 0 && F(s, void*, 0x3F0)) fn_80103D50(F(s, void*, 0x3F0), 0x10);
+    if (unitHpIsZero(s) == 0 && F(s, void*, 0x3F0)) unitAnimRecordStartOrReset(F(s, void*, 0x3F0), 0x10);
 }
 static inline void RstAll() {
     int i;
-    fn_8002BCC4(lbl_803C8E80);
+    battleResultsWriteBack(lbl_803C8E80);
     for (i = 0; i < 2; i++) Rst1(i);
 }
 static inline void RstAll2() {
-    fn_8002BCC4(lbl_803C8E80);
-    for (int i = 0; i < 2; i++) { u8* s = section(i); if (fn_80030D84(s) == 0 && F(s, void*, 0x3F0)) fn_80103D50(F(s, void*, 0x3F0), 0x10); }
+    battleResultsWriteBack(lbl_803C8E80);
+    for (int i = 0; i < 2; i++) { u8* s = section(i); if (unitHpIsZero(s) == 0 && F(s, void*, 0x3F0)) unitAnimRecordStartOrReset(F(s, void*, 0x3F0), 0x10); }
 }
-static inline void Tch1(int i) { void* v = F(section(i), void*, 0x3F0); if (v) fn_8011E414(v); }
+static inline void Tch1(int i) { void* v = F(section(i), void*, 0x3F0); if (v) unitHandleZeroHp(v); }
 static inline void TchA() { int i; for (i = 0; i < 2; i++) Tch1(i); }
-static inline void TchB() { for (int i = 0; i < 2; i++) { void* v = F(section(i), void*, 0x3F0); if (v) fn_8011E414(v); } }
-static inline void TchC() { for (int i = 0; i < 2; i++) { u8* s = section(i); if (F(s, void*, 0x3F0)) fn_8011E414(F(s, void*, 0x3F0)); } }
-static inline void TchD() { int i = 0; do { void* v = F(section(i), void*, 0x3F0); if (v) fn_8011E414(v); i++; } while (i < 2); }
-void fn_800466B4(Act2* o, void* p) {
+static inline void TchB() { for (int i = 0; i < 2; i++) { void* v = F(section(i), void*, 0x3F0); if (v) unitHandleZeroHp(v); } }
+static inline void TchC() { for (int i = 0; i < 2; i++) { u8* s = section(i); if (F(s, void*, 0x3F0)) unitHandleZeroHp(F(s, void*, 0x3F0)); } }
+static inline void TchD() { int i = 0; do { void* v = F(section(i), void*, 0x3F0); if (v) unitHandleZeroHp(v); i++; } while (i < 2); }
+void actionResultApplyByKind(Act2* o, void* p) {
     switch (o->kind) {
     case 19:
     case 20:
-        fn_80047164(o, p);
+        actionShoveLandingApply(o, p);
         break;
     case 25:
-        if (o->x1C) fn_8011E864(o->b);
+        if (o->x1C) unitLeaveField(o->b);
         break;
     case 26:
-        fn_8011E294(o->a, o->b);
+        unitLinkCarryPair(o->a, o->b);
         break;
     case 15:
     case 21:
@@ -134,8 +135,8 @@ void fn_800466B4(Act2* o, void* p) {
         TchA();
         break;
     case 16:
-        if (fn_80127520(o->a) < 0 && lbl_803C8E80[0x47B] == 0) {
-            fn_80129B20(o->a, (s8)o->bE);
+        if (unitEquippedWeaponIndex(o->a) < 0 && lbl_803C8E80[0x47B] == 0) {
+            unitMoveItemToFront(o->a, (s8)o->bE);
         }
         break;
     case 4:
@@ -143,22 +144,22 @@ void fn_800466B4(Act2* o, void* p) {
         if (!(F(lbl_803C8E80, u32, 0x15EC) & 0x2000)) RstAll();
         break;
     case 28:
-        fn_8011E294(o->b, o->c);
+        unitLinkCarryPair(o->b, o->c);
         o->c = 0;
         break;
     case 29:
-        fn_8011E294(o->a, o->c);
+        unitLinkCarryPair(o->a, o->c);
         o->c = 0;
         break;
     case 60:
-        fn_80119A88(lbl_803CA870.unit, lbl_803CA870.unit2, 3);
+        supportPointsAwardPairAlt(lbl_803CA870.unit, lbl_803CA870.unit2, 3);
         break;
     case 18:
     case 44:
     case 64: {
         int k;
         for (k = 0; k < *(int*)lbl_803E7320; k++) {
-            Unit* u = (Unit*)fn_800CFB0C(fn_800CFD18(lbl_803E7320, k));
+            Unit* u = (Unit*)armyUnitRecordFromIndex(recordListAt(lbl_803E7320, k));
 #if TARGET_PC
             *(fe10_wii_u64*)&F(u, u32, 0x108) &= ~1ULL;
 #else
@@ -166,26 +167,26 @@ void fn_800466B4(Act2* o, void* p) {
 #endif
         }
         RstAll();
-        fn_80081194(lbl_8037AF38, p);
+        spriteCreateActive(lbl_8037AF38, p);
         break;
     }
     case 66:
     case 67:
     case 68:
         RESET_ALL();
-        fn_80081194(lbl_8037AF38, p);
+        spriteCreateActive(lbl_8037AF38, p);
         break;
     case 69:
     case 70:
     case 71:
         RESET_ALL();
-        fn_80081194(lbl_8037AF38, p);
+        spriteCreateActive(lbl_8037AF38, p);
         break;
     case 72:
     case 73:
     case 74:
         RESET_ALL();
-        fn_80081194(lbl_8037AF38, p);
+        spriteCreateActive(lbl_8037AF38, p);
         break;
     case 75:
     case 76:
@@ -193,34 +194,34 @@ void fn_800466B4(Act2* o, void* p) {
         int k;
         RESET_ALL();
         for (k = 0; k < *(int*)lbl_803E7320; k++) {
-            fn_80119A88(lbl_803CA870.unit, fn_800CFB0C(fn_800CFD18(lbl_803E7320, k)), 3);
+            supportPointsAwardPairAlt(lbl_803CA870.unit, armyUnitRecordFromIndex(recordListAt(lbl_803E7320, k)), 3);
         }
-        fn_80081194(lbl_8037AF38, p);
+        spriteCreateActive(lbl_8037AF38, p);
         break;
     }
     case 79:
         TOUCH_ALL();
         break;
     case 47:
-        if (*(int*)lbl_803E7320 > 0) fn_80081194(lbl_8037B098, p);
+        if (*(int*)lbl_803E7320 > 0) spriteCreateActive(lbl_8037B098, p);
         break;
     case 83:
     case 84:
     case 85:
     case 96:
-        fn_8011E414(o->a);
-        fn_8011E414(o->b);
+        unitHandleZeroHp(o->a);
+        unitHandleZeroHp(o->b);
         break;
     case 86:
         MARK_SIDE();
         break;
     case 87:
         RESET_ALL();
-        fn_80081194(lbl_8037B1A8, p);
+        spriteCreateActive(lbl_8037B1A8, p);
         break;
     case 88:
         RESET_ALL();
-        fn_80081194(lbl_8037B210, p);
+        spriteCreateActive(lbl_8037B210, p);
         break;
     case 90:
         MARK_SIDE();

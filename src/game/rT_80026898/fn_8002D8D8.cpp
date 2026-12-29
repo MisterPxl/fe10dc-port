@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Finds a unit next to the defender that steps in to protect it (names guessed). */
 #define lbl_803C8E80 lbl_unused
 #include "game/rB_8002E1C4/battle.h"
@@ -18,15 +19,15 @@ extern u8* lbl_804CB810;
 extern void* lbl_804CA590;
 extern void* lbl_804CA6DC;
 extern "C" {
-int fn_8011799C(MapS* m, s8 x, s8 y);
-int fn_8011B77C(void* list, void* key);
-Unit* fn_80127B68(Unit* u);
-Unit* fn_8012E3A4(Unit* u);
-f32 fn_80127868(Unit* u);
-Rec7 fn_801278B8(Unit* u, f32 bio);
-int fn_8012E9B4(Unit* a, Unit* b);
-u8 fn_8012E8BC(Unit* a, s8 k);
-int fn_80089D68(int n);
+int mapSquareInBounds(MapS* m, s8 x, s8 y);
+int skillTableHasName(void* list, void* key);
+Unit* unitFindGroupLeader(Unit* u);
+Unit* unitFindSupportTargetUnit(Unit* u);
+f32 unitBiorhythmValue(Unit* u);
+Rec7 unitBiorhythmBonus(Unit* u, f32 bio);
+int unitSupportIndexOfUnit(Unit* a, Unit* b);
+u8 unitSupportRankAt(Unit* a, s8 k);
+int randPercentCheck(int n);
 extern Battle lbl_803C8E80;
 
 static inline Unit* orig(BU* c) { return c->u.u3f0; }
@@ -64,11 +65,11 @@ static inline int rollP(int n) {
         if (lbl_803C8DA0.xa3) return 1;
         return 0;
     }
-    return fn_80089D68(n);
+    return randPercentCheck(n);
 }
 
 #pragma use_lmw_stmw on
-Unit* fn_8002D8D8(Battle* b) {
+Unit* battleGuardAllyFind(Battle* b) {
     Unit* p;
     int x;
     int y;
@@ -85,17 +86,17 @@ Unit* fn_8002D8D8(Battle* b) {
         int d = dirBit(i);
         nx = x + dirX(d);
         ny = y + dirY(d);
-        if (fn_8011799C(M, nx, ny)) {
+        if (mapSquareInBounds(M, nx, ny)) {
             u8 id = cell(nx, ny);
             if (id) {
                 u = unitAt(id);
                 if (u->f4[8] == p->f4[8]) {
-                    if (fn_8011B77C(u->x12c, lbl_804CA590) && p == fn_80127B68(u)) return u;
-                    if (fn_8012E3A4(p) == u && fn_8011B77C(u->x12c, lbl_804CA6DC)) {
-                        f32 bioA = fn_80127868(u);
-                        Rec7 r = fn_801278B8(u, bioA);
+                    if (skillTableHasName(u->x12c, lbl_804CA590) && p == unitFindGroupLeader(u)) return u;
+                    if (unitFindSupportTargetUnit(p) == u && skillTableHasName(u->x12c, lbl_804CA6DC)) {
+                        f32 bioA = unitBiorhythmValue(u);
+                        Rec7 r = unitBiorhythmBonus(u, bioA);
                         v = r.f;
-                        switch (fn_8012E8BC(p, fn_8012E9B4(p, u))) {
+                        switch (unitSupportRankAt(p, unitSupportIndexOfUnit(p, u))) {
                         case 1: v += 15; break;
                         case 2: v += 20; break;
                         case 3: v += 25; break;

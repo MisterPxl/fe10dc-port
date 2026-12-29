@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 #pragma auto_inline off
@@ -14,21 +15,21 @@ extern void* lbl_804CB6B4;
 extern void* lbl_804CB6B8;
 
 struct Save1 { u8 pad[0x1BC8]; u8 lang; };
-Save1* fn_8024BC94();
-int fn_801D09F0();
-void fn_8023F1A0(const char*, int);
-void* fn_8001D3EC(const char*, int);
-void fn_8001D424(void*);
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-void fn_800C242C(void*);
-void fn_800C283C(void*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
+Save1* saveSystemBlockAddress();
+int widescreenFlagGet();
+void filePreloadByName(const char*, int);
+void* sheetLoadWithPalette(const char*, int);
+void sheetHandleRelease(void*);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+void statCardPanelsDraw(void*);
+void compactStatCardPanelsDraw(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
 
 static inline const char* TitleFile() {
-    int lang = (s8)fn_8024BC94()->lang;
-    return lbl_80382650[lang][fn_801D09F0()];
+    int lang = (s8)saveSystemBlockAddress()->lang;
+    return lbl_80382650[lang][widescreenFlagGet()];
 }
 
 #if TARGET_PC
@@ -115,7 +116,7 @@ struct TweenS {
 };
 #endif
 
-void fn_800C1220(Title* t) {
+void gaugePanelFieldsInit(Title* t) {
     t->x = 0;
     t->y = 0;
     t->m34 = 0xC8;
@@ -138,8 +139,8 @@ void fn_800C1220(Title* t) {
     t->m39 = 0;
 }
 
-void fn_800C1280(Title* t) {
-    fn_8023F1A0(TitleFile(), 0x40);
+void gaugePanelFilesPreload(Title* t) {
+    filePreloadByName(TitleFile(), 0x40);
     switch (t->m37) {
     case 0:
         t->x = -0x5E;
@@ -157,29 +158,29 @@ void fn_800C1280(Title* t) {
     }
 }
 
-void fn_800C1340(Title* t) {
-    t->m64 = fn_8001D3EC(TitleFile(), 0x40);
+void gaugePanelSheetLoad(Title* t) {
+    t->m64 = sheetLoadWithPalette(TitleFile(), 0x40);
 }
 
-void fn_800C229C(Title* t) {
+void gaugePanelSheetRelease(Title* t) {
     if (t->m64 != NULL) {
-        fn_8001D424(t->m64);
+        sheetHandleRelease(t->m64);
     }
 }
 
-void fn_800C1220(Title*);
+void gaugePanelFieldsInit(Title*);
 
-Title* fn_800C22B0(u8 a, void* parent) {
-    Title* t = (Title*)fn_80081050(lbl_80382688, parent == NULL ? (void*)3 : parent);
+Title* gaugePanelSpawn(u8 a, void* parent) {
+    Title* t = (Title*)procCreate(lbl_80382688, parent == NULL ? (void*)3 : parent);
     if (t != NULL) {
-        fn_800C1220(t);
+        gaugePanelFieldsInit(t);
     }
     t->m37 = a;
     return t;
 }
 
-void fn_800C2310() {
-    fn_8023F1A0(TitleFile(), 0);
+void statCardPanelsFilesPreload() {
+    filePreloadByName(TitleFile(), 0);
 }
 
 #if TARGET_PC
@@ -208,12 +209,12 @@ struct Title2 {
 };
 #endif
 
-void fn_800C2364(Title2* t) {
-    t->m50 = fn_8001D3EC(TitleFile(), 0x40);
+void statCardPanelsSheetLoad(Title2* t) {
+    t->m50 = sheetLoadWithPalette(TitleFile(), 0x40);
 }
 
-void fn_800C23C8(Title2* t) {
-    TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);
+void statCardPanelsFadeInStart(Title2* t) {
+    TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);
     p->mode = 0;
     p->p = &t->m32;
     p->from = t->m32;
@@ -222,19 +223,19 @@ void fn_800C23C8(Title2* t) {
     p->n = 0xC;
 }
 
-void fn_800C2D60(Title2* t) {
+void statCardPanelsDrawSelect(Title2* t) {
     switch (t->m33) {
     case 0:
-        fn_800C242C(t);
+        statCardPanelsDraw(t);
         break;
     case 1:
-        fn_800C283C(t);
+        compactStatCardPanelsDraw(t);
         break;
     }
 }
 
-void fn_800C2D88(Title2* t) {
-    TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);
+void statCardPanelsFadeOutStart(Title2* t) {
+    TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);
     p->mode = 0;
     p->p = &t->m32;
     p->from = t->m32;
@@ -243,20 +244,20 @@ void fn_800C2D88(Title2* t) {
     p->n = 0xE;
 }
 
-void fn_800C2DE8(Title2* t) {
+void statCardPanelsSheetRelease(Title2* t) {
     if (t->m50 != NULL) {
-        fn_8001D424(t->m50);
+        sheetHandleRelease(t->m50);
     }
 }
 
 #if TARGET_PC
-/* fn_800AB734 uses the result (Gg* fn_800C2DFC(void*)): on the Wii r3 still holds the new process
+/* battleSceneNameWindowsStart uses the result (Gg* statCardPanelsSpawn(void*)): on the Wii r3 still holds the new process
    when this returns, arm64 happened to keep it in x0, x86-64 does not (rax: garbage, Linux, 1-1 battle) */
-void* fn_800C2DFC(void* parent) {
+void* statCardPanelsSpawn(void* parent) {
 #else
-void fn_800C2DFC(void* parent) {
+void statCardPanelsSpawn(void* parent) {
 #endif
-    Title2* t = (Title2*)fn_80081050(lbl_803826D8, parent == NULL ? (void*)3 : parent);
+    Title2* t = (Title2*)procCreate(lbl_803826D8, parent == NULL ? (void*)3 : parent);
     if (t != NULL) {
         t->m30 = 0xC8;
         t->m32 = 0;
@@ -300,8 +301,8 @@ struct Title3 {
 };
 #endif
 
-void fn_800C2E84(Title3* t) {
-    fn_8023F1A0(TitleFile(), 0x40);
+void nameWindowFilesPreload(Title3* t) {
+    filePreloadByName(TitleFile(), 0x40);
     switch (t->m37) {
     case 0:
         t->x = -0x54;
@@ -314,18 +315,18 @@ void fn_800C2E84(Title3* t) {
     }
 }
 
-void fn_800C2F24(Title3* t) {
-    t->m40 = fn_8001D3EC(TitleFile(), 0x40);
+void nameWindowSheetLoad(Title3* t) {
+    t->m40 = sheetLoadWithPalette(TitleFile(), 0x40);
 }
 
-void fn_800C32EC(Title3* t) {
+void nameWindowSheetRelease(Title3* t) {
     if (t->m40 != NULL) {
-        fn_8001D424(t->m40);
+        sheetHandleRelease(t->m40);
     }
 }
 
-Title3* fn_800C3300(u8 a, void* parent) {
-    Title3* t = (Title3*)fn_80081050(lbl_80382728, parent == NULL ? (void*)3 : parent);
+Title3* nameWindowProcStart(u8 a, void* parent) {
+    Title3* t = (Title3*)procCreate(lbl_80382728, parent == NULL ? (void*)3 : parent);
     if (t != NULL) {
         t->x = 0;
         t->y = 0;
@@ -340,7 +341,7 @@ Title3* fn_800C3300(u8 a, void* parent) {
     return t;
 }
 
-void fn_800C3374(TweenB* w) {
+void valueEaseProcUpdateU8(TweenB* w) {
     int v;
     int m = w->mode;
     if (++w->t > w->n) {
@@ -353,16 +354,16 @@ void fn_800C3374(TweenB* w) {
         if (w->t == n) {
             v = w->to;
         } else {
-            v = fn_8017F68C(m, (f32)w->from, (f32)w->to, (f32)w->t, (f32)n);
+            v = easeValue(m, (f32)w->from, (f32)w->to, (f32)w->t, (f32)n);
         }
     }
     *w->p = v;
     if (w->t == w->n) {
-        fn_80083B78(w);
+        nodeUnblock(w);
     }
 }
 
-void fn_800C3460(TweenS* w) {
+void valueEaseProcUpdateS16(TweenS* w) {
     int v;
     int m = w->mode;
     if (++w->t > w->n) {
@@ -375,51 +376,51 @@ void fn_800C3460(TweenS* w) {
         if (w->t == n) {
             v = w->to;
         } else {
-            v = fn_8017F68C(m, (f32)w->from, (f32)w->to, (f32)w->t, (f32)n);
+            v = easeValue(m, (f32)w->from, (f32)w->to, (f32)w->t, (f32)n);
         }
     }
     *w->p = v;
     if (w->t == w->n) {
-        fn_80083B78(w);
+        nodeUnblock(w);
     }
 }
 
-void* fn_800C3558() {
+void* scriptVmGetCurrent() {
     return lbl_804CB6B4;
 }
 
-void fn_800C3560(void* v) {
+void scriptVmSetCurrent(void* v) {
     lbl_804CB6B4 = v;
 }
 
 struct Fl { u8 pad[0x1F]; u8 m1f; };
 
-void fn_800C3568(void* v) {
+void scriptVmSetCurrentMarkPrev(void* v) {
     ((Fl*)lbl_804CB6B4)->m1f = 1;
     lbl_804CB6B4 = v;
 }
 
-void* fn_800C357C() {
+void* scriptVmStatus() {
     return lbl_804CB6B8;
 }
 
 #if TARGET_PC
 /* host: the VM state code (0, 5, 6) arrives as a p32arg window pointer from the C++ VM and as a
-   plain small int from the m2c callers; keep the plain code so `fn_800C357C() != 6` works */
-void fn_800C3584(void* v) {
+   plain small int from the m2c callers; keep the plain code so `scriptVmStatus() != 6` works */
+void scriptVmSetStatus(void* v) {
     uintptr_t x = (uintptr_t)v;
     if (x >= fe10_win && x - fe10_win < 0x100) x -= fe10_win;
     lbl_804CB6B8 = (void*)x;
 }
 #else
-void fn_800C3584(void* v) {
+void scriptVmSetStatus(void* v) {
     lbl_804CB6B8 = v;
 }
 #endif
 
 #define TWEEN_B(t, field, target, zero, cnt)                  \
     {                                                         \
-        TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);    \
+        TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);    \
         p->mode = zero;                                       \
         p->p = &(t)->field;                                   \
         p->from = (t)->field;                                 \
@@ -430,7 +431,7 @@ void fn_800C3584(void* v) {
 
 #define TWEEN_X(t, target, zero, cnt)                         \
     {                                                         \
-        TweenS* q = (TweenS*)fn_80081194(lbl_80382790, t);    \
+        TweenS* q = (TweenS*)spriteCreateActive(lbl_80382790, t);    \
         q->mode = 4;                                          \
         q->p = &(t)->x;                                       \
         q->from = (t)->x;                                     \
@@ -439,7 +440,7 @@ void fn_800C3584(void* v) {
         q->n = cnt;                                           \
     }
 
-void fn_800C13A4(Title* t) {
+void gaugePanelFadeInStart(Title* t) {
     int z = 0;
     int n = 0xC;
     TWEEN_B(t, m36, 0xFF, z, n);
@@ -458,7 +459,7 @@ void fn_800C13A4(Title* t) {
 }
 
 
-void fn_800C2F88(Title3* t) {
+void nameWindowFadeInStart(Title3* t) {
     int z = 0;
     int n = 0xC;
     TWEEN_B(t, m36, 0xFF, z, n);

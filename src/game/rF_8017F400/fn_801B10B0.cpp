@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -81,72 +82,72 @@ extern Pad* lbl_804CB5B8;
 extern u8 lbl_8041EB20[];
 extern char lbl_8036DCE0[];
 #if TARGET_PC
-extern FE10_PROTO p32ret fn_801B45AC(void*);
+extern FE10_PROTO p32ret gameListSize(void*);
 #else
-extern int fn_801B45AC(void*);
+extern int gameListSize(void*);
 #endif
-extern f32 fn_8017F68C(f32, f32, f32, f32, int);
-extern void fn_80179888(void*, int);
-extern int fn_801B45CC(void);
-extern int fn_801A2224(void*);
-extern void* fn_801B092C(void);
-extern void fn_801A1AC4(void*, void*, void*, f32, f32);
-extern void fn_801B45F0(void*);
-extern void fn_801A1CFC(void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_80253EE4(const char*, f32);
-extern void fn_801B0E88(int);
-extern void fn_801B0418(void);
-extern void fn_801B0DD8(void);
-extern void fn_801B0E28(void);
-extern void fn_801B45B4(void**, void*);
-extern void fn_801B46B4(void**, int);
-extern void fn_801B4638(void**, int);
-extern void** fn_801B45C0(void**, void**);
-extern int fn_801B09D0(void**, int);
-extern s8 fn_801B0B58(void**, int);
+extern f32 easeValue(f32, f32, f32, f32, int);
+extern void scrollbarSetScrollRow(void*, int);
+extern int inputSuspendedOnly(void);
+extern int helpWindowIsOpen(void*);
+extern void* tutorialMenuTabCaption(void);
+extern void helpWindowOpenFromList(void*, void*, void*, f32, f32);
+extern void helpWindowHideArrow(void*);
+extern void helpWindowClose(void*);
+extern void procScriptGotoState(void*, int);
+extern void soundSfxStart(const char*, f32);
+extern void tutorialMenuHighlightMove(int);
+extern void tutorialMenuSortEntries(void);
+extern void tutorialMenuCursorUp(void);
+extern void tutorialMenuCursorDown(void);
+extern void listIterBegin(void**, void*);
+extern void listAdvanceSigned(void**, int);
+extern void listAdvanceNodes(void**, int);
+extern void** listIterCopy(void**, void**);
+extern int tutorialMenuGroupFirstIndex(void**, int);
+extern s8 tutorialMenuGroupLastIndex(void**, int);
 extern int fn_8028DB44(int);
 #if TARGET_PC   /* float width of the definition: PowerPC registers hold both, host registers do not */
-extern double fn_801B4600(int);
+extern double mathSqrtOfUnsigned(int);
 #else
-extern f32 fn_801B4600(int);
+extern f32 mathSqrtOfUnsigned(int);
 #endif
 
-void fn_801B10B0(void) {
-    int last = fn_801B45AC(lbl_804CB9BC->x18) - 1;
+void tutorialMenuUpdate(void) {
+    int last = gameListSize(lbl_804CB9BC->x18) - 1;
     u32 held;
     u32 trig;
     void* a1; void* a2; void* a3; void* a4; void* a5; void* a6;
     void* b1; void* b2; void* b3; void* b4; void* b5; void* b6;
-    fn_801B45AC(lbl_804CB9BC->x18);
+    gameListSize(lbl_804CB9BC->x18);
     if (lbl_804CB9BC->x48 > 0) lbl_804CB9BC->x48--;
-    lbl_804CB9BC->x4C = (int)fn_8017F68C(lbl_804CB9BC->x54, lbl_804CB9BC->x5C, 4 - lbl_804CB9BC->x48, 4.0f, 0);
-    lbl_804CB9BC->x50 = (int)fn_8017F68C(lbl_804CB9BC->x58, lbl_804CB9BC->x60, 4 - lbl_804CB9BC->x48, 4.0f, 0);
+    lbl_804CB9BC->x4C = (int)easeValue(lbl_804CB9BC->x54, lbl_804CB9BC->x5C, 4 - lbl_804CB9BC->x48, 4.0f, 0);
+    lbl_804CB9BC->x50 = (int)easeValue(lbl_804CB9BC->x58, lbl_804CB9BC->x60, 4 - lbl_804CB9BC->x48, 4.0f, 0);
     if (lbl_804CB9BC->x30 > 0) lbl_804CB9BC->x30--;
-    lbl_804CB9BC->x3C = (int)fn_8017F68C(lbl_804CB9BC->x40, lbl_804CB9BC->x44, lbl_804CB9BC->x34 - lbl_804CB9BC->x30, lbl_804CB9BC->x34, 0);
-    fn_80179888(lbl_804CB9BC->x14, lbl_804CB9BC->x3C);
-    if (fn_801B45CC() != 0) return;
+    lbl_804CB9BC->x3C = (int)easeValue(lbl_804CB9BC->x40, lbl_804CB9BC->x44, lbl_804CB9BC->x34 - lbl_804CB9BC->x30, lbl_804CB9BC->x34, 0);
+    scrollbarSetScrollRow(lbl_804CB9BC->x14, lbl_804CB9BC->x3C);
+    if (inputSuspendedOnly() != 0) return;
     if (lbl_804CB9BC->x30 > 0) return;
     held = lbl_804CB5B8->held();
     trig = lbl_804CB5B8->trig();
-    if ((held & 0x2000) && fn_801A2224(lbl_8041EB20) == 0) {
+    if ((held & 0x2000) && helpWindowIsOpen(lbl_8041EB20) == 0) {
         LData* d = lbl_804CB9BC;
-        void* s = fn_801B092C();
-        fn_801A1AC4(lbl_8041EB20, lbl_804CB9B8, s, d->x4C, d->x50);
-        fn_801B45F0(lbl_8041EB20);
+        void* s = tutorialMenuTabCaption();
+        helpWindowOpenFromList(lbl_8041EB20, lbl_804CB9B8, s, d->x4C, d->x50);
+        helpWindowHideArrow(lbl_8041EB20);
         return;
     }
-    if ((held & 0x2800) && fn_801A2224(lbl_8041EB20) != 0) {
-        fn_801A1CFC(lbl_8041EB20);
+    if ((held & 0x2800) && helpWindowIsOpen(lbl_8041EB20) != 0) {
+        helpWindowClose(lbl_8041EB20);
         return;
     }
-    if ((held & 0x800) && fn_801A2224(lbl_8041EB20) == 0) {
-        fn_80083DC4(lbl_804CB9B8, 5);
-        fn_80253EE4(lbl_8036DCE0 + 0x7F, 0.0f);
+    if ((held & 0x800) && helpWindowIsOpen(lbl_8041EB20) == 0) {
+        procScriptGotoState(lbl_804CB9B8, 5);
+        soundSfxStart(lbl_8036DCE0 + 0x7F, 0.0f);
         return;
     }
-    if ((held & 0x400) && lbl_804CB9BC->x28 == 2 && fn_801A2224(lbl_8041EB20) == 0) {
-        fn_80083DC4(lbl_804CB9B8, 2);
+    if ((held & 0x400) && lbl_804CB9BC->x28 == 2 && helpWindowIsOpen(lbl_8041EB20) == 0) {
+        procScriptGotoState(lbl_804CB9B8, 2);
         return;
     }
     u32 m = held & 0x800008;
@@ -157,7 +158,7 @@ void fn_801B10B0(void) {
             lbl_804CB9BC->x24 = o - 1;
             if (lbl_804CB9BC->x24 < 0) lbl_804CB9BC->x24 = 0;
             if (o != lbl_804CB9BC->x24) {
-                fn_801B0418();
+                tutorialMenuSortEntries();
                 lbl_804CB9BC->x3C = 0;
                 lbl_804CB9BC->x44 = 0;
                 lbl_804CB9BC->x40 = 0;
@@ -165,35 +166,35 @@ void fn_801B10B0(void) {
                 lbl_804CB9BC->x34 = 0;
                 lbl_804CB9BC->x30 = 0;
                 lbl_804CB9BC->x2C = 0;
-                fn_801B0E88(0);
-                fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                tutorialMenuHighlightMove(0);
+                soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             }
             break;
         }
         case 1: {
-            fn_801B45B4(&a1, lbl_804CB9BC->x18);
-            fn_801B46B4(&a1, lbl_804CB9BC->x2C);
-            if (fn_801B09D0(fn_801B45C0(&b1, &a1), 0) == 0) {
+            listIterBegin(&a1, lbl_804CB9BC->x18);
+            listAdvanceSigned(&a1, lbl_804CB9BC->x2C);
+            if (tutorialMenuGroupFirstIndex(listIterCopy(&b1, &a1), 0) == 0) {
                 if (m) {
                     int k;
-                    fn_801B45B4(&a2, lbl_804CB9BC->x18);
-                    fn_801B4638(&a2, fn_801B45AC(lbl_804CB9BC->x18) - 1);
-                    k = fn_801B09D0(fn_801B45C0(&b2, &a2), 0);
+                    listIterBegin(&a2, lbl_804CB9BC->x18);
+                    listAdvanceNodes(&a2, gameListSize(lbl_804CB9BC->x18) - 1);
+                    k = tutorialMenuGroupFirstIndex(listIterCopy(&b2, &a2), 0);
                     lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                    while (lbl_804CB9BC->x2C != k) fn_801B0E28();
-                    fn_801B0E88((int)fn_801B4600(fn_801B45AC(lbl_804CB9BC->x18) << 2));
-                    fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                    while (lbl_804CB9BC->x2C != k) tutorialMenuCursorDown();
+                    tutorialMenuHighlightMove((int)mathSqrtOfUnsigned(gameListSize(lbl_804CB9BC->x18) << 2));
+                    soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
                 }
             } else {
                 int k;
                 lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                fn_801B0DD8();
-                fn_801B45B4(&a3, lbl_804CB9BC->x18);
-                fn_801B46B4(&a3, lbl_804CB9BC->x2C);
-                k = fn_801B09D0(fn_801B45C0(&b3, &a3), 0);
-                while (lbl_804CB9BC->x2C != k) fn_801B0DD8();
-                fn_801B0E88((fn_8028DB44(lbl_804CB9BC->x3C - lbl_804CB9BC->x38) * 4 / 32) / 2);
-                fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                tutorialMenuCursorUp();
+                listIterBegin(&a3, lbl_804CB9BC->x18);
+                listAdvanceSigned(&a3, lbl_804CB9BC->x2C);
+                k = tutorialMenuGroupFirstIndex(listIterCopy(&b3, &a3), 0);
+                while (lbl_804CB9BC->x2C != k) tutorialMenuCursorUp();
+                tutorialMenuHighlightMove((fn_8028DB44(lbl_804CB9BC->x3C - lbl_804CB9BC->x38) * 4 / 32) / 2);
+                soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             }
             break;
         }
@@ -201,15 +202,15 @@ void fn_801B10B0(void) {
             if (lbl_804CB9BC->x2C == 0) {
                 if (m) {
                     lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                    while (lbl_804CB9BC->x2C != last) fn_801B0E28();
-                    fn_801B0E88((int)fn_801B4600(fn_801B45AC(lbl_804CB9BC->x18) << 2));
-                    fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                    while (lbl_804CB9BC->x2C != last) tutorialMenuCursorDown();
+                    tutorialMenuHighlightMove((int)mathSqrtOfUnsigned(gameListSize(lbl_804CB9BC->x18) << 2));
+                    soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
                 }
             } else {
                 lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                fn_801B0DD8();
-                fn_801B0E88(4);
-                fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                tutorialMenuCursorUp();
+                tutorialMenuHighlightMove(4);
+                soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             }
             break;
         }
@@ -223,7 +224,7 @@ void fn_801B10B0(void) {
             lbl_804CB9BC->x24 = o + 1;
             if (lbl_804CB9BC->x24 >= 3) lbl_804CB9BC->x24 = 2;
             if (o != lbl_804CB9BC->x24) {
-                fn_801B0418();
+                tutorialMenuSortEntries();
                 lbl_804CB9BC->x3C = 0;
                 lbl_804CB9BC->x44 = 0;
                 lbl_804CB9BC->x40 = 0;
@@ -231,31 +232,31 @@ void fn_801B10B0(void) {
                 lbl_804CB9BC->x34 = 0;
                 lbl_804CB9BC->x30 = 0;
                 lbl_804CB9BC->x2C = 0;
-                fn_801B0E88(0);
-                fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                tutorialMenuHighlightMove(0);
+                soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             }
             break;
         }
         case 1: {
-            fn_801B45B4(&a4, lbl_804CB9BC->x18);
-            fn_801B46B4(&a4, lbl_804CB9BC->x2C);
-            s8 v = fn_801B0B58(fn_801B45C0(&b4, &a4), 0);
+            listIterBegin(&a4, lbl_804CB9BC->x18);
+            listAdvanceSigned(&a4, lbl_804CB9BC->x2C);
+            s8 v = tutorialMenuGroupLastIndex(listIterCopy(&b4, &a4), 0);
             if (v == last) {
                 if (m) {
                     lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                    while (lbl_804CB9BC->x2C != 0) fn_801B0DD8();
-                    fn_801B0E88((int)fn_801B4600(fn_801B45AC(lbl_804CB9BC->x18) << 2));
-                    fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                    while (lbl_804CB9BC->x2C != 0) tutorialMenuCursorUp();
+                    tutorialMenuHighlightMove((int)mathSqrtOfUnsigned(gameListSize(lbl_804CB9BC->x18) << 2));
+                    soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
                 }
             } else {
                 int k;
                 lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                fn_801B45B4(&a5, lbl_804CB9BC->x18);
-                fn_801B46B4(&a5, lbl_804CB9BC->x2C);
-                k = fn_801B09D0(fn_801B45C0(&b5, &a5), 1);
-                while (k != lbl_804CB9BC->x2C) fn_801B0E28();
-                fn_801B0E88((fn_8028DB44(lbl_804CB9BC->x3C - lbl_804CB9BC->x38) * 4 / 32) / 2);
-                fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                listIterBegin(&a5, lbl_804CB9BC->x18);
+                listAdvanceSigned(&a5, lbl_804CB9BC->x2C);
+                k = tutorialMenuGroupFirstIndex(listIterCopy(&b5, &a5), 1);
+                while (k != lbl_804CB9BC->x2C) tutorialMenuCursorDown();
+                tutorialMenuHighlightMove((fn_8028DB44(lbl_804CB9BC->x3C - lbl_804CB9BC->x38) * 4 / 32) / 2);
+                soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             }
             break;
         }
@@ -263,15 +264,15 @@ void fn_801B10B0(void) {
             if (lbl_804CB9BC->x2C == last) {
                 if (m) {
                     lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                    while (lbl_804CB9BC->x2C != 0) fn_801B0DD8();
-                    fn_801B0E88((int)fn_801B4600(fn_801B45AC(lbl_804CB9BC->x18) << 2));
-                    fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                    while (lbl_804CB9BC->x2C != 0) tutorialMenuCursorUp();
+                    tutorialMenuHighlightMove((int)mathSqrtOfUnsigned(gameListSize(lbl_804CB9BC->x18) << 2));
+                    soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
                 }
             } else {
                 lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-                fn_801B0E28();
-                fn_801B0E88(4);
-                fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+                tutorialMenuCursorDown();
+                tutorialMenuHighlightMove(4);
+                soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             }
             break;
         }
@@ -281,19 +282,19 @@ void fn_801B10B0(void) {
         switch (lbl_804CB9BC->x28) {
         case 1:
             lbl_804CB9BC->x28 = 0;
-            fn_801B0E88(0);
-            fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+            tutorialMenuHighlightMove(0);
+            soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             break;
         case 2: {
             int k;
-            fn_801B45B4(&a6, lbl_804CB9BC->x18);
-            fn_801B46B4(&a6, lbl_804CB9BC->x2C);
-            k = fn_801B09D0(fn_801B45C0(&b6, &a6), 0);
+            listIterBegin(&a6, lbl_804CB9BC->x18);
+            listAdvanceSigned(&a6, lbl_804CB9BC->x2C);
+            k = tutorialMenuGroupFirstIndex(listIterCopy(&b6, &a6), 0);
             lbl_804CB9BC->x40 = lbl_804CB9BC->x38;
-            while (lbl_804CB9BC->x2C != k) fn_801B0DD8();
+            while (lbl_804CB9BC->x2C != k) tutorialMenuCursorUp();
             lbl_804CB9BC->x28 = 1;
-            fn_801B0E88((fn_8028DB44(lbl_804CB9BC->x3C - lbl_804CB9BC->x38) * 4 / 32) / 2);
-            fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+            tutorialMenuHighlightMove((fn_8028DB44(lbl_804CB9BC->x3C - lbl_804CB9BC->x38) * 4 / 32) / 2);
+            soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             break;
         }
         }
@@ -303,13 +304,13 @@ void fn_801B10B0(void) {
         switch (lbl_804CB9BC->x28) {
         case 0:
             lbl_804CB9BC->x28 = 1;
-            fn_801B0E88(0);
-            fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+            tutorialMenuHighlightMove(0);
+            soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             break;
         case 1:
             lbl_804CB9BC->x28 = 2;
-            fn_801B0E88(0);
-            fn_80253EE4(lbl_8036DCE0 + 0x8F, 0.0f);
+            tutorialMenuHighlightMove(0);
+            soundSfxStart(lbl_8036DCE0 + 0x8F, 0.0f);
             break;
         }
     }

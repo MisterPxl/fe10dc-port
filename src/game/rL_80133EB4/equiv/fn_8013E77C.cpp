@@ -1,6 +1,7 @@
-/* symcheck: r21 review, flag was an artefact. fn_8013E77C: (a) tool bug: `@sda21(r0)` base (fixed in symcheck.py).
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. mapGroundScrollAdvance: (a) tool bug: `@sda21(r0)` base (fixed in symcheck.py).
    See docs/SCHED_REVIEW.md. */
-/* fn_8013E77C (0x80): functionally equal at `sched` level (tools/check_regs.py, round 20). Scrolls the wrapped
+/* mapGroundScrollAdvance (0x80): functionally equal at `sched` level (tools/check_regs.py, round 20). Scrolls the wrapped
  * map origin by one step (names guessed). From wip/near3.cpp, the already matched neighbours removed.
  * Moved instructions (tools/equiv/dd.py): the three sda byte loads (lbl_804CB84D/E/F) and their `extsb` come in
  * another order; all loads are before the first store, so the order is free.
@@ -34,8 +35,8 @@ struct C5 { u8 pad[0x14]; P14* x14; };
 struct Cm { f32 x0, x4, x8, xc, x10; };
 extern "C" {
 extern u8 lbl_804CB834;
-extern void fn_80146BAC(Wx*, int);
-extern void fn_80146B40(Wx*);
+extern void weatherNodeSetKind(Wx*, int);
+extern void weatherSparksFromLamps(Wx*);
 extern u8 lbl_804CB84C;
 extern s8 lbl_804CB84D, lbl_804CB84E, lbl_804CB84F, lbl_804CB850;
 extern u8 lbl_804CB852;
@@ -49,7 +50,7 @@ static inline void Mv(u8 h, u8 w, s8 dx, s8 y) {
     lbl_804CB84D = a % w;
     lbl_804CB84E = b % h;
 }
-void fn_8013E77C(void) {
+void mapGroundScrollAdvance(void) {
     if (lbl_804CB84C) {
         Mv(lbl_803EC898.h, lbl_803EC898.w, lbl_804CB84F, lbl_804CB84E);
     }

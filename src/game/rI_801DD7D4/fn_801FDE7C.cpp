@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -165,8 +166,8 @@ void FN(SL* l, SL* x, SCmp c) { \
         } \
     } \
 }
-MERGE(fn_801FDE7C)
-MERGE(fn_80204738)
-MERGE(fn_80210D44)
-MERGE(fn_80211154)
+MERGE(rowListMerge)
+MERGE(sellShopRowListMergeRuns)
+MERGE(shopRowListMergeRuns)
+MERGE(shopRowListMergeRunsSecond)
 }

@@ -1,7 +1,7 @@
 // fe10.events: host builtins callable from .cmb event scripts (lot E2, docs/port/SCRIPTING.md,
 // docs/port/SERVICES.md). `events.register_builtin(name, signature, handler)` puts a "Mod_" name
 // into the game's builtin table with a sentinel handle as its function word; the dispatcher
-// fn_801D20D4 hands a call of it to fe10_scripts_cmb_call, which runs the handler here.
+// scriptVmCallNative hands a call of it to fe10_scripts_cmb_call, which runs the handler here.
 #include "luau_internal.hpp"
 #include "fe_events_cmb_logic.hpp"
 

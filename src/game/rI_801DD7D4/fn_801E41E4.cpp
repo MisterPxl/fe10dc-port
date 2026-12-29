@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -6,9 +7,9 @@ extern "C" {
 extern char lbl_8038CB48[];
 extern char lbl_8038CBA8[];
 extern char lbl_8038CB88[];
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+f32 easeValue(int, f32, f32, f32, f32);
 #if TARGET_PC
 /* Host: clang requires C++ linkage for templates (the file is inside extern "C") */
 extern "C++" {
@@ -150,12 +151,12 @@ static inline void twApply(Tw* p, const Pt& v, f32 e) {
     Pt n = v;
     twScale(p, n, e);
 }
-Tw* fn_801E41E4(void* parent, RObj* w, const Ps* to, int block) {
+Tw* uiSlideTaskCreate(void* parent, RObj* w, const Ps* to, int block) {
     Tw* p;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CB48, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CB48, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CB48, parent);
+        p = (Tw*)procCreate(lbl_8038CB48, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -168,7 +169,7 @@ Tw* fn_801E41E4(void* parent, RObj* w, const Ps* to, int block) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         Pt n = ptSub(p->to, p->from);
         const Ps& cf = p->from;
         n.x = (s16)n.x * e;
@@ -180,12 +181,12 @@ Tw* fn_801E41E4(void* parent, RObj* w, const Ps* to, int block) {
     twBack(p)->x30 = r;
     return p;
 }
-Tw* fn_801E459C(void* parent, RObj* w, const Ps* to, int block) {
+Tw* uiSlideTaskCreateModeB(void* parent, RObj* w, const Ps* to, int block) {
     Tw* p;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CB48, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CB48, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CB48, parent);
+        p = (Tw*)procCreate(lbl_8038CB48, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -198,7 +199,7 @@ Tw* fn_801E459C(void* parent, RObj* w, const Ps* to, int block) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         Pt n = ptSub(p->to, p->from);
         const Ps& cf = p->from;
         n.x = (s16)n.x * e;
@@ -210,12 +211,12 @@ Tw* fn_801E459C(void* parent, RObj* w, const Ps* to, int block) {
     twBack(p)->x30 = r;
     return p;
 }
-Tw* fn_801E495C(void* parent, RObj* w, const Ps* to, int block) {
+Tw* uiSlideTaskCreateModeC(void* parent, RObj* w, const Ps* to, int block) {
     Tw* p;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CB48, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CB48, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CB48, parent);
+        p = (Tw*)procCreate(lbl_8038CB48, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -228,7 +229,7 @@ Tw* fn_801E495C(void* parent, RObj* w, const Ps* to, int block) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         Pt n = ptSub(p->to, p->from);
         const Ps& cf = p->from;
         n.x = (s16)n.x * e;
@@ -240,12 +241,12 @@ Tw* fn_801E495C(void* parent, RObj* w, const Ps* to, int block) {
     twBack(p)->x30 = r;
     return p;
 }
-Tw* fn_801E59A8(void* parent, RObj* w, const Ps* to, int block) {
+Tw* uiSliderTaskCreate(void* parent, RObj* w, const Ps* to, int block) {
     Tw* p;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CBA8, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CBA8, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CBA8, parent);
+        p = (Tw*)procCreate(lbl_8038CBA8, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -258,18 +259,18 @@ Tw* fn_801E59A8(void* parent, RObj* w, const Ps* to, int block) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         twApply(p, ptSub(p->to, p->from), e);
     }
     twBack(p)->x30 = r;
     return p;
 }
-Tw* fn_801E5D60(void* parent, RObj* w, const Ps* to, int block) {
+Tw* uiSliderTaskCreateModeB(void* parent, RObj* w, const Ps* to, int block) {
     Tw* p;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CBA8, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CBA8, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CBA8, parent);
+        p = (Tw*)procCreate(lbl_8038CBA8, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -282,18 +283,18 @@ Tw* fn_801E5D60(void* parent, RObj* w, const Ps* to, int block) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         twApply(p, ptSub(p->to, p->from), e);
     }
     twBack(p)->x30 = r;
     return p;
 }
-Tw* fn_801E6120(void* parent, RObj* w, const Ps* to, int block) {
+Tw* uiSliderTaskCreateModeC(void* parent, RObj* w, const Ps* to, int block) {
     Tw* p;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CBA8, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CBA8, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CBA8, parent);
+        p = (Tw*)procCreate(lbl_8038CBA8, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -306,17 +307,17 @@ Tw* fn_801E6120(void* parent, RObj* w, const Ps* to, int block) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         twApply(p, ptSub(p->to, p->from), e);
     }
     twBack(p)->x30 = r;
     return p;
 }
-void fn_801E351C(Tw* p) {
+void procBaseWindowSlideDraw(Tw* p) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         Pt n = ptSub(p->to, p->from);
         const Ps& cf = p->from;
         n.x = (s16)n.x * e;
@@ -327,11 +328,11 @@ void fn_801E351C(Tw* p) {
     }
     twBack(p)->x30 = r;
 }
-void fn_801E64E0(Tw* p) {
+void uiSlideStep(Tw* p) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         Pt n = ptSub(p->to, p->from);
         const Ps& cf = p->from;
         n.x = (s16)n.x * e;
@@ -348,8 +349,8 @@ struct TfT { u8 pad[0x28]; s16 x28; u8 p2a[10]; f32 x34; u8 p38[4]; FE10_P32(TfT
 #else
 struct TfT { u8 pad[0x28]; s16 x28; u8 p2a[10]; f32 x34; u8 p38[4]; TfT* a3c; };
 #endif
-f32 fn_801E3468(TfT*);
-void fn_801E5558(void*, void*, int);
+f32 uiWindowChainBrightness(TfT*);
+void uiTaskWindowRemove(void*, void*, int);
 static inline TfT* tfBack(Tf* p) {
     return p->list.size != 0 ? (TfT*)p->list.prev->val : NULL;
 }
@@ -358,18 +359,18 @@ static inline f32 tfT(Tf* p) {
     f32 b = p->x28 + 1;
     return 1.0f / a * (a - b);
 }
-static inline f32 ease(f32 t, f32 a, f32 b) { return fn_8017F68C(0, a, b, t, 1.0f); }
-static inline f32 ease2(f32 a, f32 b, f32 t) { return fn_8017F68C(0, a, b, t, 1.0f); }
-static inline f32 ease3(Tf* p, f32 t) { return fn_8017F68C(0, p->a40, p->a44, t, 1.0f); }
-static inline f32 ease4(Tf* p) { return fn_8017F68C(0, p->a40, p->a44, tfT(p), 1.0f); }
+static inline f32 ease(f32 t, f32 a, f32 b) { return easeValue(0, a, b, t, 1.0f); }
+static inline f32 ease2(f32 a, f32 b, f32 t) { return easeValue(0, a, b, t, 1.0f); }
+static inline f32 ease3(Tf* p, f32 t) { return easeValue(0, p->a40, p->a44, t, 1.0f); }
+static inline f32 ease4(Tf* p) { return easeValue(0, p->a40, p->a44, tfT(p), 1.0f); }
 static inline void tfStep(Tf* p) {
     f32 v = ease2(p->a40, p->a44, tfT(p));
     tfBack(p)->x34 = v;
 }
-void fn_801E3E1C(Tf* p) {
+void procBaseWindowFadeBrightnessDraw(Tf* p) {
     tfStep(p);
 }
-void fn_801E3EE0(Tf* p) {
+void procBaseWindowFadeBrightnessDtor(Tf* p) {
     tfStep(p);
     if (p != NULL) {
         if (p != NULL) {
@@ -378,12 +379,12 @@ void fn_801E3EE0(Tf* p) {
         }
     }
 }
-Tf* fn_801E518C(void* parent, RObj* w, int block, f32 to) {
+Tf* uiBrightnessTaskCreate(void* parent, RObj* w, int block, f32 to) {
     Tf* p;
     if (block) {
-        p = (Tf*)fn_80081194(lbl_8038CB88, parent);
+        p = (Tf*)spriteCreateActive(lbl_8038CB88, parent);
     } else {
-        p = (Tf*)fn_80081050(lbl_8038CB88, parent);
+        p = (Tf*)procCreate(lbl_8038CB88, parent);
     }
     twInit((Tw*)p);
     rAdd(&p->list, w);
@@ -401,7 +402,7 @@ Tf* fn_801E518C(void* parent, RObj* w, int block, f32 to) {
                     TfT* w4 = w3->a3c;
                     f32 v4 = w4->x34;
                     if (w4->a3c != NULL) {
-                        v4 *= fn_801E3468(w4->a3c);
+                        v4 *= uiWindowChainBrightness(w4->a3c);
                     }
                     v3 *= v4;
                 }
@@ -423,7 +424,7 @@ static inline void setQ(WT* b, const Ps& n) {
     b->x10 = n.y + (s16)(b->x10 - b->xc);
     b->xc = n.y;
 }
-void fn_801E3778(Tw* p) {
+void procBaseWindowSlideDtor(Tw* p) {
 #if TARGET_PC
     void* owner = ((void*)fe10_p32(*(u32*)((u8*)p + 0x18)));
 #else
@@ -445,12 +446,12 @@ void fn_801E3778(Tw* p) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         twApply(p, ptSub(p->to, p->from), e);
     }
     twBack(p)->x30 = r;
     if (p->x48 == 2) {
-        fn_801E5558(owner, twBack(p), 1);
+        uiTaskWindowRemove(owner, twBack(p), 1);
     }
     if (p != NULL) {
         if (p != NULL) {
@@ -459,11 +460,11 @@ void fn_801E3778(Tw* p) {
         }
     }
 }
-void fn_801E673C(Tw* p) {
+void procBaseWindowSliderDtor(Tw* p) {
     f32 t = rate0(p);
     f32 r = rate(p);
     {
-        f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+        f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
         twApply(p, ptSub(p->to, p->from), e);
     }
     twBack(p)->x30 = r;
@@ -498,11 +499,11 @@ static inline f32 tbRate(Tb* p) {
     }
     return r;
 }
-void fn_801E3C18(Tb* p) {
+void procBaseWindowFadeDtor(Tb* p) {
     void* owner = p->owner;
     tbBack(p)->x30 = tbRate(p);
     if (p->mode == 1) {
-        fn_801E5558(owner, tbBack(p), 1);
+        uiTaskWindowRemove(owner, tbBack(p), 1);
     }
     if (p != NULL) {
         if (p != NULL) {

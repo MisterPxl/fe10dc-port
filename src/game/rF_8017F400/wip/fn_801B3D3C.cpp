@@ -1,5 +1,6 @@
-/* near misses: std::list merge (fn_801B3D3C, fn_801B4480: 9 words with named end pointers e1, e2: e2 wants r11 and j r8; written here with End() it is worse; fn_801B40B0 needs the same). Declarations in ../fn_801B3B3C.cpp */
-void fn_801B3D3C(LList* a, LList* b, Cmp c) {
+#include "game/names.h"
+/* near misses: std::list merge (listMergeBySignedId, listMergeByByteAt3: 9 words with named end pointers e1, e2: e2 wants r11 and j r8; written here with End() it is worse; listMergeBySlotThenByte3 needs the same). Declarations in ../fn_801B3B3C.cpp */
+void listMergeBySignedId(LList* a, LList* b, Cmp c) {
 /*P*/
     LNode* t;
     LNode* f2;
@@ -47,7 +48,7 @@ void fn_801B3D3C(LList* a, LList* b, Cmp c) {
         b->n = 0;
     }
 }
-void fn_801B4480(LList* a, LList* b, Cmp c) {
+void listMergeByByteAt3(LList* a, LList* b, Cmp c) {
 /*P*/
     LNode* t;
     LNode* f2;
@@ -95,7 +96,7 @@ void fn_801B4480(LList* a, LList* b, Cmp c) {
         b->n = 0;
     }
 }
-void fn_801B40B0(LList* a, LList* b, Cmp c) {
+void listMergeBySlotThenByte3(LList* a, LList* b, Cmp c) {
 /*P*/
     LNode* t;
     LNode* f2;

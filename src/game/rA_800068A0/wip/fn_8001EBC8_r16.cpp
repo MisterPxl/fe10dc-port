@@ -1,4 +1,5 @@
-/* r16: fn_8001EBC8 and fn_8001ECE4 at 2 words each when compiled together in this order (the earlier wip single-function files are stale): the only difference is li r8,1 scheduled one slot early. 600 declaration/statement orders and loop/inline forms did not move it. fn_8001EDF8 matches (see ../fn_8001EDF8.cpp). */
+#include "game/names.h"
+/* r16: easeOutCurve and easeInCurve at 2 words each when compiled together in this order (the earlier wip single-function files are stale): the only difference is li r8,1 scheduled one slot early. 600 declaration/statement orders and loop/inline forms did not move it. easeInOutCurve matches (see ../fn_8001EDF8.cpp). */
 /* Easing curves with an integer power (names guessed). */
 extern "C" {
 typedef float f32;
@@ -19,7 +20,7 @@ static inline void pw(f32& pe, f32& pc, f32 e, f32 c, int n)
     }
 }
 
-f32 fn_8001EBC8(f32 a, f32 b, f32 x, f32 y, int n) {
+f32 easeOutCurve(f32 a, f32 b, f32 x, f32 y, int n) {
     /*P*/
     f32 d;
     f32 q;
@@ -37,7 +38,7 @@ f32 fn_8001EBC8(f32 a, f32 b, f32 x, f32 y, int n) {
     return a + (b - b * q / p);
 }
 
-f32 fn_8001ECE4(f32 a, f32 b, f32 x, f32 y, int n) {
+f32 easeInCurve(f32 a, f32 b, f32 x, f32 y, int n) {
     /*P*/
     f32 d;
     f32 q;
@@ -54,7 +55,7 @@ f32 fn_8001ECE4(f32 a, f32 b, f32 x, f32 y, int n) {
     return a + d * q / p;
 }
 
-f32 fn_8001EDF8(f32 a, f32 b, f32 c, f32 d, int n) {
+f32 easeInOutCurve(f32 a, f32 b, f32 c, f32 d, int n) {
     /*P*/
     f32 r;
     f32 pc;

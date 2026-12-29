@@ -1,4 +1,5 @@
-/* fn_8019F3A8 (file menu entry init): exact (round m6).
+#include "game/names.h"
+/* fileMenuBuildPresetLabel (file menu entry init): exact (round m6).
    Lever: a dead first `e->x2 = 0;` right after the memset creates the zero constant before the one,
    which puts 0 in r31 and the entry pointer in r30 like the original (the dead store itself is removed). */
 #include "game/rF_8017F400/types.h"
@@ -135,19 +136,19 @@ extern char lbl_803889E8[9]; /* "FM_CLEAR" */
 extern char lbl_803889F4[9]; /* "FM_BASES" */
 extern char lbl_80388A00[9]; /* "FM_CLEAR" */
 extern char* strcpy(char* d, const char* s);
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void fn_800068EC(void* handle, const char* path, int flags);
-extern void fn_80250D64(f32 a, f32 b, int ch);
-extern void* fn_80177284(void (*func)(void), void* arg); /* register draw callback */
-extern void fn_80197BF0(void);
-extern void fn_80197928(void);
-extern void* fn_80078CCC(u32 size, const char* tag, int arg); /* alloc */
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void tplLoadAndBindFlags(void* handle, const char* path, int flags);
+extern void soundBgmVolumeRamp(f32 a, f32 b, int ch);
+extern void* procAutoSpawn(void (*func)(void), void* arg); /* register draw callback */
+extern void fileMenuUpdateAndDraw(void);
+extern void fileMenuWorkReset(void);
+extern void* heapAllocActive(u32 size, const char* tag, int arg); /* alloc */
 extern s16 lbl_804CB93A;
 extern s16 lbl_804CB93E;
 extern const MsgTable lbl_8036C52C;
 extern void* memset(void* p, int c, u32 n);
-extern char* fn_800D0864(const char* id);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
+extern char* messageTextResolve(const char* id);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
 
 static inline void FMEntry_SetLabel(FMEntry* e, s16 kind, const char* name, int a, int b, int c)
 {
@@ -161,7 +162,7 @@ static inline void FMEntry_SetLabel(FMEntry* e, s16 kind, const char* name, int 
     e->x36 = 0;
 }
 
-void fn_8019F3A8(FMEntry* e, int type)
+void fileMenuBuildPresetLabel(FMEntry* e, int type)
 {
     memset(e, 0, 0x7C);
     e->x2 = 0;

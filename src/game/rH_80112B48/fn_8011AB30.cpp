@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Item slot lists (8-byte slots: item, uses, flags), 8011AB30..8011AEA0. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern u8* fn_8010B23C(void*);
+extern u8* skillRecordByName(void*);
 
 #if TARGET_PC
 struct Slot {
@@ -20,7 +21,7 @@ struct Slot {
 };
 #endif
 
-u8 fn_8011AB30(Slot* p) {
+u8 skillTableCountRestricted(Slot* p) {
     u8 n = 0;
     int i;
     for (i = 0; i < 18; i++) {

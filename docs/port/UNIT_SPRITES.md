@@ -9,7 +9,7 @@ the models: move under the map cursor and while its unit is chosen (below).
 |---|---|
 | Which picture | `port/rvl-extra/unitsprites.cpp`, `port/include/fe10/unitsprites.h` |
 | Drawing | `SPR_*`, `fe10_sprite_unit`, `fe10_sprite_actor` in `src/game/rE_800E5DE4/fn_800F7890.cpp` |
-| Calls | `fn_800F91B8` (units), `fn_800F93E4` (units in the fog), `fn_800183F0` (queued models) |
+| Calls | `unitFigureDraw` (units), `unitFigureTintedDraw` (units in the fog), `gModelOpaqueLayerCallback` (queued models) |
 | Tool | `tools/mods/sprite_bake.py` |
 | Test | `fe10_unit_sprites_tests` (ctest `fe10_unit_sprites`) |
 

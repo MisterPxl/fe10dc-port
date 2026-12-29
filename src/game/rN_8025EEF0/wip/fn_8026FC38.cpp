@@ -1,7 +1,8 @@
-/* fn_8026FC38: 25 words. Clamp of a copied rect; x clamp should run through r0 and the final subtractions come in another order. */
+#include "game/names.h"
+/* screenScissorSetClamped: 25 words. Clamp of a copied rect; x clamp should run through r0 and the final subtractions come in another order. */
 struct Rect16 { s16 x, y, w, h; };
 
-void fn_8026FC38(void*, Rect16* r) {
+void screenScissorSetClamped(void*, Rect16* r) {
     Rect16 c = *r;
     int v = c.x;
     if (v < 0) {

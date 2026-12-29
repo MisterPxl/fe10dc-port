@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_801092C4(u16 *arg0) {
+s32 unitStatusAnyActiveAlt(u16 *arg0) {
     u16 temp_r3;
 
     temp_r3 = *arg0;

@@ -1,33 +1,34 @@
-/* fn_80222E34: draw of a unit's skill/item list panel (18 slots, 8 bytes each, at unit+0x12c) with a
+#include "game/names.h"
+/* baseUnitSkillListDraw: draw of a unit's skill/item list panel (18 slots, 8 bytes each, at unit+0x12c) with a
    6-row backdrop, an insert/remove animation (mode 1: rows below the cursor slide, mode 2: the cursor
-   row fades), and the unit's map sprite on top when enabled. Sibling of fn_801E9CA8. */
+   row fades), and the unit's map sprite on top when enabled. Sibling of unitItemListDraw. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_801D74B4(int, int, int, int, int, int);
-void fn_801D8ADC(int, int, int, int);
-void fn_800720F4(void*, int, int);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_801E2104(void* p, void* arg);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void panelBorderDrawDepthAdd(int, int, int, int, int, int);
+void scrollListRowFrameDraw(int, int, int, int);
+void listFrameDrawWithHp(void*, int, int);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void uiWindowApplyScissor(void* p, void* arg);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-void* fn_8012486C(void*);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+void* unitPortraitNameByPerson(void*);
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 struct Spr { u8 p[0x34]; struct Spr_x34_t { u8 p[0x26]; FE10_BES16 x26; };   /* face record: big-endian file data */ FE10_P32(Spr_x34_t) x34; u8 p38[0x10]; u32 x48; };
 #else
 struct Spr { u8 p[0x34]; struct { u8 p[0x26]; s16 x26; }* x34; u8 p38[0x10]; u32 x48; };
 #endif
-Spr* fn_800C6210(void*, int);
-void fn_800C4DDC(int, int, int, Spr*);
-void fn_800C429C(Spr*);
+Spr* portraitCardCreate(void*, int);
+void faceDrawWithMouthAndEyes(int, int, int, Spr*);
+void faceReleaseAlt(Spr*);
 }
 struct Job { u8 p[8]; u8 x8; };
 struct Skl { u8 p[0x1f]; u8 x1f; };
@@ -63,9 +64,9 @@ static inline void setR(Inv* o, s16 a, s16 b, s16 c, s16 d) { o->a70 = a; o->a72
 static inline int lti(s16 a, s16 b) { return a < b; }
 static inline void setFi(Spr* p, int v) { p->x48 = (p->x48 & ~1) | (s16)v; }
 static inline int fade(f32 t) { return 255.99f * t; }
-static inline void put(Spr* p, s16 w, s16 h) { fn_800C4DDC((s16)(w >> 1), (s16)(h + p->x34->x26), 0x4c, p); }
+static inline void put(Spr* p, s16 w, s16 h) { faceDrawWithMouthAndEyes((s16)(w >> 1), (s16)(h + p->x34->x26), 0x4c, p); }
 static inline BOOL used(Slot* it) { return it != NULL && it->s != NULL && it->s->x1f != 0; }
-extern "C" void fn_80222E34(Inv* o, void* c) {
+extern "C" void baseUnitSkillListDraw(Inv* o, void* c) {
     int dy;
     s16 rowH;
     Slot* it;
@@ -76,31 +77,31 @@ extern "C" void fn_80222E34(Inv* o, void* c) {
     s16 n;
     int i;
     o->v14();
-    fn_801D74B4(0, 0, (s16)(o->x1 - o->x0), (s16)(o->y1 - o->y0), o->a5c->xf4->x8, 0x10);
+    panelBorderDrawDepthAdd(0, 0, (s16)(o->x1 - o->x0), (s16)(o->y1 - o->y0), o->a5c->xf4->x8, 0x10);
     switch (o->a60) {
     case 1:
-        fn_800720F4(o->a5c, -0xc, -0x69);
+        listFrameDrawWithHp(o->a5c, -0xc, -0x69);
         break;
     }
     o->v18(c);
     setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-    fn_801E2204(o, &o->a70, &o->a70);
-    fn_801E2204(o, &o->a74, &o->a74);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->a70);
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->a70, &o->a70);
+    uiNodeMapPoint(o, &o->a74, &o->a74);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->a70);
+    gfxStateEnd();
     rowH = o->a58;
     x = o->tx;
-    dy = (rowH - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_8007E154();
-    fn_8007E720(0.5f);
-    fn_8007E164();
+    dy = (rowH - textLineHeightScaled(1.0f, -1)) >> 1;
+    gfxStateBegin();
+    gfxDepthAdd(0.5f);
+    gfxStateEnd();
     for (off = 0, yo = 0; off < 6; off++, yo += rowH) {
-        fn_801D8ADC(x, (s16)(rowH + (s16)(o->ty + (dy + yo)) - 0xc), (s16)((s16)(o->ix1 - o->ix0) - o->tx * 2), 0x10);
+        scrollListRowFrameDraw(x, (s16)(rowH + (s16)(o->ty + (dy + yo)) - 0xc), (s16)((s16)(o->ix1 - o->ix0) - o->tx * 2), 0x10);
     }
-    fn_8007E154();
-    fn_8007E720(-0.5f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-0.5f);
+    gfxStateEnd();
     alpha = 0xff;
     sh = 0;
     switch (o->mode) {
@@ -111,9 +112,9 @@ extern "C" void fn_80222E34(Inv* o, void* c) {
         alpha = fade(o->t);
         break;
     }
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateEnd();
     n = 0;
     for (i = 0, off = 0, yo = 0; i < 18; i++, off += 8) {
         it = (Slot*)((u8*)o->a5c + off + 0x12c);
@@ -144,15 +145,15 @@ extern "C" void fn_80222E34(Inv* o, void* c) {
     }
     if (o->a4e != 0) {
         Spr* p;
-        fn_8007E154();
-        fn_8007E720(0.5f);
-        fn_8007E164();
-        p = fn_800C6210(fn_8012486C(o->a5c), 0x200);
+        gfxStateBegin();
+        gfxDepthAdd(0.5f);
+        gfxStateEnd();
+        p = portraitCardCreate(unitPortraitNameByPerson(o->a5c), 0x200);
         setFi(p, lti(o->x0 + ((s16)(o->x1 - o->x0) >> 1), 0x130));
-        { s16 w, h; w = o->ix1 - o->ix0; h = o->iy1 - o->iy0; fn_800C4DDC((s16)(w >> 1), (s16)(h + p->x34->x26), 0x4c, p); }
-        fn_800C429C(p);
+        { s16 w, h; w = o->ix1 - o->ix0; h = o->iy1 - o->iy0; faceDrawWithMouthAndEyes((s16)(w >> 1), (s16)(h + p->x34->x26), 0x4c, p); }
+        faceReleaseAlt(p);
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }

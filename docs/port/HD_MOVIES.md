@@ -117,15 +117,15 @@ runs it can fall behind.
 ## How it works
 
 `port/rvl-extra/hdmovie.cpp`. The game's THP player runs unchanged. Opening and closing a movie
-(`fn_80236384`, `fn_8023662C`) start and stop a worker thread that decodes ahead (libvpx, WebM
-reader: nestegg, built by `port/libvpx/libvpx.cmake`). The draw function `fn_80235FF4` asks
+(`moviePlayerOpenFile`, `moviePlayerCloseFile`) start and stop a worker thread that decodes ahead (libvpx, WebM
+reader: nestegg, built by `port/libvpx/libvpx.cmake`). The draw function `movieFrameQuadDraw` asks
 for the picture that belongs to the time of the THP frame on screen and binds its planes instead
 of the THP's. They have the THP decoder's format (GX-tiled I8 Y/U/V, full-range BT.601), so the
 game's TEV setup is used as it is; BT.709 and limited-range files are converted. A file without
 colour information counts as BT.709 from 720 lines up, else BT.601.
 
 The sound is decoded with libopus and replaces the samples of each THP frame right after the
-game's audio decoder (`fn_802358B8`), at the movie's own sample rate. Volume, fades and the timing
+game's audio decoder (`movieDecodeFrameAudio`), at the movie's own sample rate. Volume, fades and the timing
 of the pictures work on it as before.
 
 The subtitles are pictures on the disc (`Movie/Caption/e_*.cms`) with a list of times

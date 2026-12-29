@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO char * fn_80291110(char *, char *);
@@ -7,7 +8,7 @@ M2C_UNK fn_80291110();
 M2C_UNK strcpy();
 extern u8 lbl_80418640[0x40];
 
-M2C_UNK *fn_8017F37C(
+M2C_UNK *stringConcatShared(
 #if TARGET_PC
 s8 *arg0, s8 *arg1, s8 *arg2
 #else

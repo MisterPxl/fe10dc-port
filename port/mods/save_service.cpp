@@ -13,10 +13,10 @@
 //     0x18000 slot block at its position, close. The data follows when the close commits.
 //   - erasing a slot: its block rewritten with 0xFF bytes.
 //   - copying slot a to b: one safe open, a read of block a into a buffer, a write of that same
-//     buffer to block b (fn_8024953C).
-//   - the file menu reads every block whole, into a fresh buffer (fn_80249BDC, fn_8024AC94).
-//     Only a real load reads into the game's save buffer lbl_804CBFD0 (fn_802488B8,
-//     fn_80249FF4), which the game-aware code tells this file through a probe.
+//     buffer to block b (saveJobCopySlotA).
+//   - the file menu reads every block whole, into a fresh buffer (saveJobReadSlotHeaderA, saveJobReadSuspendHeader).
+//     Only a real load reads into the game's save buffer lbl_804CBFD0 (saveJobLoadSlotA,
+//     saveJobLoadSuspend), which the game-aware code tells this file through a probe.
 //
 // Built without exceptions. The observer runs on the game's save thread; everything here is
 // behind one mutex.

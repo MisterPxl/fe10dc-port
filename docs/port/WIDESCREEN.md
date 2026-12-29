@@ -8,17 +8,17 @@ difficulty, prologue movie, talk scene, map with unit/item windows.
 ## How the Wii game does it
 
 The game reads the Wii system setting once: `main` (800227D4) calls `SCGetAspectRatio()` and
-stores `== 1` (16:9) with `fn_801D09E8` in `lbl_804CB9F0`; `fn_801D09F0` returns it. About 90
-functions read it (most in rF, rN, rK, rG). A debug/options apply path (`fn_8018ED90`, Cfg bit
+stores `== 1` (16:9) with `widescreenFlagSet` in `lbl_804CB9F0`; `widescreenFlagGet` returns it. About 90
+functions read it (most in rF, rN, rK, rG). A debug/options apply path (`optionsApplyFromConfig`, Cfg bit
 0x400) can switch it at run time and then reloads windows and fonts.
 
 Widescreen on the Wii is **anamorphic**: the frame buffer stays 608x456 and the TV stretches
 it. The game designs its widescreen screen as 796x456 virtual pixels and squeezes 2D by
-608/796 = 0.7638 (`fn_8007E84C` 2D projection: translate -304, scale x 0.7638; `fn_8007E9BC`
-x' = 304 + (x - 304) * 0.7638; map tiles 32 → 24.44 px in rK `fn_800CF9B4`..; window
-positions `608 * x / 796` in rG `fn_800C4EDC`). The 3D camera gets the wider view (more map
+608/796 = 0.7638 (`drawStateWidescreenSqueeze` 2D projection: translate -304, scale x 0.7638; `screenXWidescreenAdjust`
+x' = 304 + (x - 304) * 0.7638; map tiles 32 → 24.44 px in rK `iconSheet32CellWidth`..; window
+positions `608 * x / 796` in rG `faceImageDraw`). The 3D camera gets the wider view (more map
 visible left and right). Some files have widescreen variants, picked by `[lang][wide]` tables
-(e.g. `lbl_80381300` window/monitor/monitor*.cms) and font selection in rJ `fn_80077C08`.
+(e.g. `lbl_80381300` window/monitor/monitor*.cms) and font selection in rJ `systemFontPreload`.
 
 ## Port side
 
@@ -45,8 +45,8 @@ visible left and right). Some files have widescreen variants, picked by `[lang][
 `[graphics] black_borders = on` (F1 → Graphics → Black side borders, default off, applied at once)
 shows black (0,0,0) instead of the ornamental side panels, for OLED screens.
 
-The panels are one texture, `window/fence.tpl` (92x448). `fn_800D339C` loads it in 16:9 for every
-layout with flag 0x80 (byte +0xF), and `fn_800D363C` draws it over the layout: 72 units solid on each
+The panels are one texture, `window/fence.tpl` (92x448). `menuObjectSetup` loads it in 16:9 for every
+layout with flag 0x80 (byte +0xF), and `objectFrameDraw` draws it over the layout: 72 units solid on each
 side (exactly what is left beside a 4:3 picture: (608 - 464.4) / 2) and 20 units fading into the
 picture. No other code draws it. The flag is set in 436 layouts, all in `s/rect.bin`: the talk
 backgrounds, the single pictures of the story and the support background.

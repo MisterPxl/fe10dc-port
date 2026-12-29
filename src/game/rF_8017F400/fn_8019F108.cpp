@@ -1,7 +1,8 @@
-/* fn_8019F108 (file menu window init): exact (round m6).
+#include "game/names.h"
+/* fileMenuEntryInit (file menu window init): exact (round m6).
    Lever: a dead first `w->mode = 0;` before `w->flags = 1;` creates the zero constant before the one,
    which puts 0 in r5 and 1 in r4 like the original (the dead store itself is removed).
-   Check with: check_func.py --symbol-map fn_8019F108.symbols.json --strict-references (maps the 13
+   Check with: check_func.py --symbol-map fileMenuEntryInit.symbols.json --strict-references (maps the 13
    string literals of the table to their labels). */
 #include "game/rF_8017F400/types.h"
 
@@ -92,12 +93,12 @@ extern s16 lbl_804CB93A;
 extern s16 lbl_804CB93E;
 extern const MsgTable lbl_8036C52C;
 extern void* memset(void* p, int c, u32 n);
-extern char* fn_800D0864(const char* id);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
+extern char* messageTextResolve(const char* id);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
 
 static inline void setMode(FMWin* w, int m) { w->mode = m; }
 #pragma use_lmw_stmw on
-void fn_8019F108(FMWin* w, int x4, int id)
+void fileMenuEntryInit(FMWin* w, int x4, int id)
 {
     const char* tbl[] = {
         "FM_START", "FM_LOAD", "FM_CONTINUE", "FM_COPY", "FM_DELETE", "FM_EXTRA", "FM_ILLUST",
@@ -110,7 +111,7 @@ void fn_8019F108(FMWin* w, int x4, int id)
     w->x4 = x4;
     w->id = id;
     w->mode = 0;
-    w->msg = fn_800D0864(tbl[w->id]);
+    w->msg = messageTextResolve(tbl[w->id]);
     w->a0 = 0xFF;
 }
 #pragma use_lmw_stmw off

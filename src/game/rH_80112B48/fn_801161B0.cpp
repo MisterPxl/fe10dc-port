@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* Flood fill step in one direction, 801161B0. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
-void fn_801161B0(Map* m, u32 dir, int dx, int dy) {
+void mapRangeFillStep(Map* m, u32 dir, int dx, int dy) {
     int nx;
     MapNode* n;
     u8 y0;

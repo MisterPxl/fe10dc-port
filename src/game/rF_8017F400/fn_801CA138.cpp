@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -58,56 +59,56 @@ typedef struct MRect {
     u8 x4, x5, x6, x7;
 } MRect;
 
-extern void* fn_80007F3C(void* p);
+extern void* gActorOwnerMeshData(void* p);
 #if TARGET_PC
 #if TARGET_PC
-extern FE10_PROTO int fn_80014E24(void* a, const char*, void*, void*);
+extern FE10_PROTO int gModelMaterialHookAddByName(void* a, const char*, void*, void*);
 #else
-extern FE10_PROTO void fn_80014E24(void* a, p32arg, p32arg, p32arg);
+extern FE10_PROTO void gModelMaterialHookAddByName(void* a, p32arg, p32arg, p32arg);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80014F64(void* a, const char*, void*);
+extern FE10_PROTO void gModelMaterialHookRemoveByName(void* a, const char*, void*);
 #else
-extern FE10_PROTO void fn_80014F64(void* a, p32arg, p32arg);
+extern FE10_PROTO void gModelMaterialHookRemoveByName(void* a, p32arg, p32arg);
 #endif
 #else
-extern void fn_80014E24(void* a, int b, int c, int d);
-extern void fn_80014F64(void* a, int b, int c);
+extern void gModelMaterialHookAddByName(void* a, int b, int c, int d);
+extern void gModelMaterialHookRemoveByName(void* a, int b, int c);
 #endif
-extern void fn_8000866C(void* p, f32 v);
-extern void fn_80007C58(void* p);
-extern void* fn_8013B9A8(void);
-extern void fn_8013B2B8(void* p);
-extern void fn_8013B8D0(void* p);
-extern void fn_80008F10(void* p, u8 r, u8 g, u8 b);
-extern void fn_80008F20(void* p, u8 a);
+extern void gAnimSetTime(void* p, f32 v);
+extern void gActorPoseUpdate(void* p);
+extern void* sceneryRootGet(void);
+extern void sceneryLampLightingUpdate(void* p);
+extern void sceneryApplyWeather(void* p);
+extern void gActorSetRgb(void* p, u8 r, u8 g, u8 b);
+extern void gActorSetAlpha(void* p, u8 a);
 extern void fn_80312344(void* a, void* b);
 
 #if TARGET_PC
-int fn_801CA138(u8* p, const char* a, void* b, void* c) {
-    return fn_80014E24(fn_80007F3C(p + 4), a, b, c);
+int entryNodeOverrideSetByName(u8* p, const char* a, void* b, void* c) {
+    return gModelMaterialHookAddByName(gActorOwnerMeshData(p + 4), a, b, c);
 }
 #else
-void fn_801CA138(u8* p, int a, int b, int c) {
-    fn_80014E24(fn_80007F3C(p + 4), a, b, c);
+void entryNodeOverrideSetByName(u8* p, int a, int b, int c) {
+    gModelMaterialHookAddByName(gActorOwnerMeshData(p + 4), a, b, c);
 }
 #endif
 
-void fn_801CA190(
+void entryNodeOverrideRemoveByName(
 #if TARGET_PC
 u8* p, const char* a, void* b
 #else
 u8* p, int a, int b
 #endif
 ) {
-    fn_80014F64(fn_80007F3C(p + 4), a, b);
+    gModelMaterialHookRemoveByName(gActorOwnerMeshData(p + 4), a, b);
 }
 
-u32 fn_801CA1D8(MOuter* m) {
+u32 sceneryEntryIsFlag200Set(MOuter* m) {
     return m->in->f.b22;
 }
 
-u32 fn_801CA1E8(MOuter* m) {
+u32 sceneryEntryIsBlocking(MOuter* m) {
     MInner* in = m->in;
     if (in->w & 0x10) {
         return 0;
@@ -118,11 +119,11 @@ u32 fn_801CA1E8(MOuter* m) {
     return in->f.b19;
 }
 
-u32 fn_801CA218(MOuter* m) {
+u32 sceneryEntryIsFlag1000Set(MOuter* m) {
     return m->in->f.b19;
 }
 
-u32 fn_801CA228(MOuter* m) {
+u32 sceneryEntryIsDoorClass(MOuter* m) {
     MInner* in = m->in;
     if (in->w & 0x10) {
         return 0;
@@ -130,43 +131,43 @@ u32 fn_801CA228(MOuter* m) {
     return in->f.b11;
 }
 
-BOOL fn_801CA248(MRect* r) {
+BOOL sceneryEntryIsOpen(MRect* r) {
     return (r->x0 & 0xC) != 0;
 }
 
-BOOL fn_801CA260(MRect* r) {
+BOOL sceneryEntryIsClosed(MRect* r) {
     return (r->x0 & 0xC) == 0;
 }
 
-BOOL fn_801CA274(MRect* r, int x, int y) {
+BOOL sceneryEntryRectContains(MRect* r, int x, int y) {
     if (x >= (s8)r->x4 && x <= (s8)r->x6 && y >= (s8)r->x5 && y <= (s8)r->x7) {
         return TRUE;
     }
     return FALSE;
 }
 
-void fn_801CA2C4(u8* p) {
-    fn_8000866C(p + 0x14, 0.0f);
-    fn_80007C58(p + 0x14);
+void sceneryEntryAnimClampZero(u8* p) {
+    gAnimSetTime(p + 0x14, 0.0f);
+    gActorPoseUpdate(p + 0x14);
 }
 
-void fn_801CA300(u8* p) {
-    fn_8000866C(p + 0x14, -1.0f);
-    fn_80007C58(p + 0x14);
+void sceneryEntryAnimClampEnd(u8* p) {
+    gAnimSetTime(p + 0x14, -1.0f);
+    gActorPoseUpdate(p + 0x14);
 }
 
-void fn_801CA33C(u8* p, u8 a, int b) {
+void sceneryEntrySetLampLevel(u8* p, u8 a, int b) {
     p[0xCD] = a;
     if (b != 0) {
-        void* m = fn_8013B9A8();
+        void* m = sceneryRootGet();
         if (m != NULL) {
-            fn_8013B2B8(m);
-            fn_8013B8D0(m);
+            sceneryLampLightingUpdate(m);
+            sceneryApplyWeather(m);
         }
     }
 }
 
-void fn_801CA388(
+void scenerySetRGBA(
 #if TARGET_PC
 u8* p, fe10_rgba cv
 #else
@@ -177,15 +178,15 @@ u8* p, u8* c
     u8* c = (u8*)&cv;
 #endif
     u8* t = p + 0x14;
-    fn_80008F10(t, c[0], c[1], c[2]);
-    fn_80008F20(t, c[3]);
+    gActorSetRgb(t, c[0], c[1], c[2]);
+    gActorSetAlpha(t, c[3]);
 }
 
-void fn_801CA3DC(u8* p, u8 a) {
-    fn_80008F20(p + 0x14, a);
+void sceneryEntrySetAlpha(u8* p, u8 a) {
+    gActorSetAlpha(p + 0x14, a);
 }
 
-void fn_801CA3E4(MRect* r, int a) {
+void sceneryEntrySetVisible(MRect* r, int a) {
     if (a != 0) {
         r->x0 &= ~4;
     } else {
@@ -193,7 +194,7 @@ void fn_801CA3E4(MRect* r, int a) {
     }
 }
 
-void fn_801CA40C(MRect* r, int a) {
+void sceneryEntrySetRejected(MRect* r, int a) {
     if (a != 0) {
         r->x0 |= 0x40;
     } else {
@@ -201,7 +202,7 @@ void fn_801CA40C(MRect* r, int a) {
     }
 }
 
-void fn_801CA434(u8* p, void* a) {
+void sceneryEntryMatrixGet(u8* p, void* a) {
     fn_80312344(a, p + 0x24);
 }
 

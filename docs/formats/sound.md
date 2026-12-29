@@ -35,12 +35,12 @@ cross check or exhaustive consistency over all files), **[c]** read from code
 
 | File | Size | Used by the US game | Content |
 |---|---|---|---|
-| `Sound/sound_us.brsar` | 46.4 MB | yes, opened by `fn_8024CF54` (string at 0x803610C1) **[c]** | RSAR 1.4: 2024 sounds, 82 banks, 4 players, 1009 files, 201 groups |
+| `Sound/sound_us.brsar` | 46.4 MB | yes, opened by `soundSystemInit` (string at 0x803610C1) **[c]** | RSAR 1.4: 2024 sounds, 82 banks, 4 players, 1009 files, 201 groups |
 | `Sound/sound.brsar` | 46.4 MB | no (no reference in main.dol) | older build of the same archive: 2021 sounds, 3 voice clips fewer; not the Japanese archive |
 | `Sound/strm/*.brstm` | 1186 files, 612 MB | 633 of them (636 referenced, 3 missing, see below) | RSTM 1.0 streams: all music and all voice clips |
 | `Sound/sound_data_en.cms` | 142 KB | yes (language table `lbl_80378918`, index `*(sys+0x1BC8)`) **[c]** | game label → archive label tables |
 | `Sound/sound_data.cms` | 142 KB | Japanese language slot; on this disc only a leftover | same tables, its voice labels point to `STRM_VOICE_GMAP*_05_*` sounds that are not in `sound_us.brsar` |
-| `soundroom.bin` | 4.5 KB | yes, Sound Room screen init `fn_8026F630` (`fn_80075D78("soundroom.bin")`) **[c]** | Sound Room track list and background images |
+| `soundroom.bin` | 4.5 KB | yes, Sound Room screen init `soundRoomLoadResources` (`residentFileLoadLinked("soundroom.bin")`) **[c]** | Sound Room track list and background images |
 
 main.dol also names `sound_data_{de,fr,sp,it}.cms` (European builds), which are
 not on this disc.
@@ -245,27 +245,27 @@ start on a block.
 
 ## 5. Game-side sound manager **[c]**
 
-* Init `fn_8024CF54` (called from the main init at 0x80020000): opens
+* Init `soundSystemInit` (called from the main init at 0x80020000): opens
   `Sound/sound_us.brsar` as a DVD archive, allocates a 0x180000-byte sound heap
   (`fn_8030ECD8(lbl_8041F080, 0x180000)`) for archive tables, players and
   sound objects, sets up AXFX reverb/chorus (`fn_802A6534`, `fn_802A610C`),
   allocates a 0x1800000-byte (24 MB) heap for group data (`fn_802B16E0`), and
-  starts a sound thread (`fn_8024CCF8`, priority 0x12).
-* `fn_8024CF4C` loads `sound_data*.cms` (the file name comes from the language
+  starts a sound thread (`soundWorkerThreadMain`, priority 0x12).
+* `soundFilePreloadThunk` loads `sound_data*.cms` (the file name comes from the language
   table) through the generic file loader with flags 0x880.
 * Game sounds live in four slot arrays matching the archive players: BGM
   4 slots (`lbl_8042ED88`), ENV 16 (`lbl_8042ED98`), SE 16 (`lbl_8042EDD8`),
-  VOICE 4 (`lbl_8042EE18`). `fn_8024DEF0` / `fn_8024E3AC` pause / resume all.
-* Play SE: `fn_80253848(label, ...)`: `fn_80076F54(label)` → 0x24 record;
+  VOICE 4 (`lbl_8042EE18`). `soundFadeTablesBegin` / `soundFadeTablesEnd` pause / resume all.
+* Play SE: `soundEnvStartAt(label, ...)`: `residentSymbolFind(label)` → 0x24 record;
   enforces `max_instances` (stops the oldest when exceeded), computes random
   pitch/volume from the record, resolves `record.sound` with
-  `ConvertLabelStringToSoundId` and starts it. `fn_802549C4` is the same for
+  `ConvertLabelStringToSoundId` and starts it. `soundSfxStartAt` is the same for
   another category.
-* Group loading: `fn_80257340(group_label, ...)` resolves a `SND_GROUP_*`
+* Group loading: `soundRequestAddByName(group_label, ...)` resolves a `SND_GROUP_*`
   record's archive group and queues the load (16-byte request ring at
   `lbl_80430568`, worker thread).
-* Sound Room unlock: `fn_8024F3C8(label)` returns the record's `room_index`
-  (+0x22); `fn_802454C8(sys, idx)` tests bit `idx` (0..127) of a 128-bit
+* Sound Room unlock: `soundCueIdFromName(label)` returns the record's `room_index`
+  (+0x22); `saveSystemTestUnlockBit(sys, idx)` tests bit `idx` (0..127) of a 128-bit
   "BGM heard" set at system-data + 0x18A0. That bit set is part of the save
   data (see [save.md](save.md)).
 
@@ -273,7 +273,7 @@ start on a block.
 
 LZ10 + IS binary container ([containers.md](containers.md)), 3548 labels.
 Every BGM/SFX/VOICE record is itself labelled with its game name, so the
-runtime lookup is a plain label search (`fn_80076F54`, hash `c + h*0x25` /
+runtime lookup is a plain label search (`residentSymbolFind`, hash `c + h*0x25` /
 `c + h*0x1F`). The `SND_*_DATA` labels mark tables of the form
 `u32 count; record[count]`.
 
@@ -322,13 +322,13 @@ entries **[v]**.
 `char* chapter ("C0101"), u8 condition (+3 pad), char* map[4], char* phase[4],
 char* prologue, char* base, char* preparation`.
 
-* Matching (`fn_800682C4`): chapter equal, then `condition` 0 = always,
-  1..4 = game-state tests `fn_80060914/60960/60988/609B0` (routes/difficulty;
+* Matching (`soundBgmNameMatch`): chapter equal, then `condition` 0 = always,
+  1..4 = game-state tests `gameDataAnyFlagBit3To5/60960/60988/609B0` (routes/difficulty;
   not identified yet). First match wins.
-* `fn_80068398(chapter, i)`: map BGM variant i, falls back to `map[0]`.
-* `fn_80068424(chapter, i)`: phase BGM; i = 0 player, 1 enemy, 2 third army,
+* `soundMapBgmLookup(chapter, i)`: map BGM variant i, falls back to `map[0]`.
+* `soundMapBgmSlotFind(chapter, i)`: phase BGM; i = 0 player, 1 enemy, 2 third army,
   3 fourth army (e.g. `BGM_PHASE_AKATUKI1`, `BGM_PHASE_EMPIRE1`).
-* `fn_800684A0`, `fn_80068528`, `fn_800685B0`: prologue, base, preparation.
+* `soundMapBgmWorldMapFind`, `soundMapBgmBaseFind`, `soundMapBgmPrepFind`: prologue, base, preparation.
 
 ### Own music of a campaign
 
@@ -349,7 +349,7 @@ char* prologue, char* base, char* preparation`.
 
 `char* bgm, char* chapter, char* unit_a (PID), char* unit_b (PID), char* flag,
 s8 a_14, s8 b_15, s8 a_16, s8 b_17, u8 flag_value, u8 symmetric, u16 pad`.
-`fn_800689D4(a, b)` returns `bgm` of the first entry where every non-null /
+`soundBattleBgmLookup(a, b)` returns `bgm` of the first entry where every non-null /
 non-negative field matches: chapter = current chapter, unit_a/unit_b = person
 label of the two combatants (`unit+0xEC → +0`), `a_14/b_15` compare a byte at
 `unit+0xF4 → +8`, `a_16/b_17` compare `unit+0xFD` (army/affiliation bytes, not yet
@@ -358,10 +358,10 @@ swapped roles. A null `bgm` means "no special theme".
 
 ### Other tables
 
-* `SND_CHAPTER_GROUP_DATA` (`fn_800680D0`): `{char* chapter, char* flag,
+* `SND_CHAPTER_GROUP_DATA` (`soundChapterGroupDataFind`): `{char* chapter, char* flag,
   u8 flag_value, char* group}`; first entry whose chapter and optional flag match
   gives the `SND_GROUP_*` to load.
-* `SND_ENV_DATA` (`fn_8013A8D8`): `{char* map, char* sfx, u8 type,
+* `SND_ENV_DATA` (`mapLoadEnvSoundData`): `{char* map, char* sfx, u8 type,
   u8 b9, u16 pad, f32 pos[3]}`; every entry whose map equals the current map is
   started as an ambient source; `SFX_ENV_FIRE_*` sounds are attached to fire
   objects instead of `pos`.
@@ -370,7 +370,7 @@ swapped roles. A null `bgm` means "no special theme".
   Japanese defaults "マップ" (map) and "バトル" (battle). Probably 3D attenuation
   parameters **[g]**.
 * `SND_SFX_MAYA_DATA`: `{u32 id, char* sfx}`, sorted by id, ids from 1000.
-  `fn_800F14B4(id)` maps a numeric sound id (ids < 1000 and 0xFFFF mean none) to
+  `animEventTagResolve(id)` maps a numeric sound id (ids < 1000 and 0xFFFF mean none) to
   its SFX label by binary search; the numeric ids come from battle/effect
   animation data. Needed to play sounds from `FE10Anim`/`FE10Effect` data.
 

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Picks the attack animation for a character from the scene state.
@@ -10,26 +11,26 @@ struct Ch { u8 p[0x56]; s8 m56; u8 p57[0x78 - 0x57]; void* data; };
 struct Sc;
 extern char lbl_803657E8[];
 #define STR(n) (lbl_803657E8 + (n))
-int fn_800BEEC8(Sc*);
-int fn_800BEED0(Sc*);
+int battleEventRecordCode(Sc*);
+int battleEventRecordIsFinishing(Sc*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A7460(void*, const char*);
+FE10_PROTO ptr32<void> fxEntryHasNamedFlag(void*, const char*);
 #else
-void* fn_800A7460(void*, const char*);
+void* fxEntryHasNamedFlag(void*, const char*);
 #endif
-int fn_800BEEB0(Ch*, int);
-int fn_800B727C(Ch*, const char*);
-int fn_800B591C(Ch*);
-int fn_800BEED8(void*, int);
-u32 fn_80089ED0();
-void fn_800BEEBC(Ch*);
+int fxEntityGetFlagsMasked(Ch*, int);
+int fxEntityKeyHasChildAnim(Ch*, const char*);
+int fxEntityChildKind(Ch*);
+int fxEntityGetFlagBit14(void*, int);
+u32 randStir();
+void fxEntityAttackAnimUsedClear(Ch*);
 static inline int Random(Ch* c, int n) {
     int k;
-    if (fn_800BEED8(c->data, fn_800B591C(c))) {
-        k = fn_80089ED0() % n;
+    if (fxEntityGetFlagBit14(c->data, fxEntityChildKind(c))) {
+        k = randStir() % n;
         for (int j = 0; j < 3; j++) {
             if (j == 2) {
-                fn_800BEEBC(c);
+                fxEntityAttackAnimUsedClear(c);
                 break;
             }
             if (!(c->m56 & (1 << k))) break;
@@ -42,7 +43,7 @@ static inline int Random(Ch* c, int n) {
     }
     return k;
 }
-int fn_800B75FC(Ch* c, Sc* s) {
+int fxEntityAttackAnimPick(Ch* c, Sc* s) {
     int t[4];
     int r;
     int k;
@@ -50,39 +51,39 @@ int fn_800B75FC(Ch* c, Sc* s) {
     if (s == NULL) return -1;
     if (c->data == NULL) return -1;
     r = -1;
-    if (fn_800BEEC8(s) == 0x6F) {
-        if (fn_800A7460(c->data, STR(0x1ED)) && fn_800BEEB0(c, 0x10000)) {
-            if (fn_800BEED0(s)) r = fn_800B727C(c, STR(0x1F2));
-            if (r < 0) r = fn_800B727C(c, STR(0x1FF));
+    if (battleEventRecordCode(s) == 0x6F) {
+        if (fxEntryHasNamedFlag(c->data, STR(0x1ED)) && fxEntityGetFlagsMasked(c, 0x10000)) {
+            if (battleEventRecordIsFinishing(s)) r = fxEntityKeyHasChildAnim(c, STR(0x1F2));
+            if (r < 0) r = fxEntityKeyHasChildAnim(c, STR(0x1FF));
         }
         if (r < 0) {
-            if (fn_800BEED0(s)) r = fn_800B727C(c, STR(0x208));
-            if (r < 0) r = fn_800B727C(c, STR(0xEE));
+            if (battleEventRecordIsFinishing(s)) r = fxEntityKeyHasChildAnim(c, STR(0x208));
+            if (r < 0) r = fxEntityKeyHasChildAnim(c, STR(0xEE));
         }
     }
-    if (fn_800BEEC8(s) == 0x70 && fn_800A7460(c->data, STR(0x218))) {
-        r = fn_800B727C(c, STR(0x211));
+    if (battleEventRecordCode(s) == 0x70 && fxEntryHasNamedFlag(c->data, STR(0x218))) {
+        r = fxEntityKeyHasChildAnim(c, STR(0x211));
     }
     if (r < 0) {
         n = 0;
-        if (fn_800A7460(c->data, STR(0x1ED))) {
-            if (fn_800BEEB0(c, 0x10000)) {
-                k = fn_800B727C(c, STR(0x221));
+        if (fxEntryHasNamedFlag(c->data, STR(0x1ED))) {
+            if (fxEntityGetFlagsMasked(c, 0x10000)) {
+                k = fxEntityKeyHasChildAnim(c, STR(0x221));
                 if (k >= 0) { t[0] = k; n = 1; }
-                k = fn_800B727C(c, STR(0x228));
+                k = fxEntityKeyHasChildAnim(c, STR(0x228));
                 if (k >= 0) { t[n] = k; n++; }
             } else {
-                k = fn_800B727C(c, STR(0x211));
+                k = fxEntityKeyHasChildAnim(c, STR(0x211));
                 if (k >= 0) { t[0] = k; n = 1; }
-                k = fn_800B727C(c, STR(0x22F));
+                k = fxEntityKeyHasChildAnim(c, STR(0x22F));
                 if (k >= 0) { t[n] = k; n++; }
             }
         } else {
-            k = fn_800B727C(c, STR(0x211));
+            k = fxEntityKeyHasChildAnim(c, STR(0x211));
             if (k >= 0) { t[0] = k; n = 1; }
-            k = fn_800B727C(c, STR(0x22F));
+            k = fxEntityKeyHasChildAnim(c, STR(0x22F));
             if (k >= 0) { t[n] = k; n++; }
-            k = fn_800B727C(c, STR(0x221));
+            k = fxEntityKeyHasChildAnim(c, STR(0x221));
             if (k >= 0) { t[n] = k; n++; }
         }
         if (n == 0) return -1;

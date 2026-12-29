@@ -1,5 +1,6 @@
-/* fn_8002230C: near miss, 215 of 217 words differ. Depends on types and helpers from ../fn_80021754.c; goes there in address order. */
-void fn_8002230C(void) {
+#include "game/names.h"
+/* gfxStateCachesReset: near miss, 215 of 217 words differ. Depends on types and helpers from ../fn_80021754.c; goes there in address order. */
+void gfxStateCachesReset(void) {
     static const GXColor8 colors[2] = {{0xFF, 0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF, 0xFF}};
     GXCache* g = &lbl_803B7878;
     int i;
@@ -49,6 +50,6 @@ void fn_8002230C(void) {
     fn_80307798(1);
     lbl_804CB0EA = 1;
     lbl_804CB0E9 = 1;
-    fn_800221BC();
-    fn_800220B0();
+    gfxResetCombinerSwapModesCached();
+    gfxResetCombinerConstantSelCached();
 }

@@ -1,38 +1,39 @@
+#include "game/names.h"
 /* WIP (round 18): class `other`, 111 of 112 instructions: the known colour-copy puzzle (the original
    takes the temporary's address into r4 before the byte copy and passes it with `mr r3,r4`; ours
    computes it once, after the copy). Same shape as wip/r13b/fn_8021F0E0.cpp. */
-/* fn_801E163C: draw of a one-line text label, vertically centred, clipped to the widget. */
+/* uiLabelWindowDrawText: draw of a one-line text label, vertically centred, clipped to the widget. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void (*)(void*, void*), void*);
+void gfxSetStateCallback(void (*)(void*, void*), void*);
 #endif
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(C4*);
+void gfxSetColourPacked(C4*);
 #endif
-void fn_80080C24(const char*);
-void fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxAppendText(const char*);
+void uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct XY { s16 x, y; };
 #if TARGET_PC
@@ -53,7 +54,7 @@ class MV { public:
 #endif
 static inline void setR(MV* o, s16 a, s16 b, s16 c, s16 d) { o->a48.x = a; o->a48.y = b; o->a4c.x = c; o->a4c.y = d; }
 static inline C4* cp(C4* d, const C4* s) { d->r = s->r; d->g = s->g; d->b = s->b; d->a = s->a; return d; }
-extern "C" void fn_801E163C(MV* o, void* a) {
+extern "C" void uiLabelWindowDrawText(MV* o, void* a) {
     s16 x, y;
     s16 h;
     const char* s;
@@ -61,25 +62,25 @@ extern "C" void fn_801E163C(MV* o, void* a) {
     x = o->tx;
     y = o->ty;
     h = o->v44();
-    y = y + ((h - fn_800CB0FC(1.0f, -1)) >> 1);
+    y = y + ((h - textLineHeightScaled(1.0f, -1)) >> 1);
     s = o->v40();
     if (s != NULL) {
         C4 k;
         setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-        fn_801E2204(o, &o->a48, &o->a48);
-        fn_801E2204(o, &o->a4c, &o->a4c);
-        fn_8007E154();
-        fn_8007E74C(fn_801E2104, &o->a48);
-        fn_8007E720(-1.0f);
-        fn_8007E174(0, (u16)(o->flags | 3));
-        fn_8007E164();
-        fn_800800D4(5);
-        fn_80080330(x, y);
-        fn_80080508(cp(&k, o->v34()));
-        fn_80080C24(s);
-        fn_80080308();
-        fn_8007E154();
-        fn_8007E7B4();
-        fn_8007E164();
+        uiNodeMapPoint(o, &o->a48, &o->a48);
+        uiNodeMapPoint(o, &o->a4c, &o->a4c);
+        gfxStateBegin();
+        gfxSetStateCallback(uiWindowApplyScissor, &o->a48);
+        gfxDepthAdd(-1.0f);
+        gfxStateLoadTexture(0, (u16)(o->flags | 3));
+        gfxStateEnd();
+        gfxDrawBegin(5);
+        gfxSetQuadPos(x, y);
+        gfxSetColourPacked(cp(&k, o->v34()));
+        gfxAppendText(s);
+        gfxDrawEnd();
+        gfxStateBegin();
+        gfxClearStateCallback();
+        gfxStateEnd();
     }
 }

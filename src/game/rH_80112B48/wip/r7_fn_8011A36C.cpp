@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_8011A36C: 31 words, only the final add loop has walker and slot pointer swapped (want walker r6, slot r7). */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. skillTableCompact: 31 words, only the final add loop has walker and slot pointer swapped (want walker r6, slot r7). */
 /* Item slot lists with the real slot class, 8011A36C..8011B958. */
 #include "game/rH_80112B48/types.h"
 #if TARGET_PC   /* the item field is a 32-bit slot */
@@ -10,7 +11,7 @@
 
 extern "C" {
 
-extern u8* fn_8010B23C(void*);
+extern u8* skillRecordByName(void*);
 
 struct Slot {
     u8* item;
@@ -52,7 +53,7 @@ struct SlotLess {
     SlotLess() {}
 };
 
-extern void fn_8011BD2C(Slot*, Slot*, const SlotLess&);
+extern void skillEntrySort(Slot*, Slot*, const SlotLess&);
 
 static inline Slot* SlotFind(Slot* list, u8* item) { Slot* e; int i; if (item == 0) { return 0; } e = list; for (i = 0; i < 18; i++) { if (e && e->item && e->item == item) { return e; } e++; } return 0; }
 static inline Slot* SlotFindR(Slot* list, const Slot& s) { Slot* e;u8* it;int i; it = s.item; if (it == 0) { return 0; } e = list; for (i = 0; i < 18; i++) { if (e && e->item && e->item == it) { return e; } e++; } return 0; }
@@ -75,11 +76,11 @@ static inline void SlotAdd(Slot* list, const Slot& s) {
 }
 
 static inline u8 SlotCount(Slot* p) { Slot* q = p;u8 n = 0;int i; for (i = 0; i < 18; i++) { if (q && q->item) { n++; } q++; } return n; }
-static inline void Srt(Slot* a, Slot* b, SlotLess c) { fn_8011BD2C(a, b, c); }
+static inline void Srt(Slot* a, Slot* b, SlotLess c) { skillEntrySort(a, b, c); }
 static inline void AddF(Slot* list, const Slot& v) {
     Slot* e = SlotFindR(list, v); Slot* f = e; if (f == 0) { f = SlotEmpty(list); } *f = v;
 }
-void fn_8011A36C(Slot* list) {
+void skillTableCompact(Slot* list) {
     SlotT t[18];
     int k = 0;
     if (SlotCount(list) > 1) {
@@ -98,33 +99,33 @@ for (i = 0; i < k; i++) { AddF(list, *(Slot*)&t[i]); }
     }
 }
 
-void fn_8011ABCC(Slot* list, const Slot& s) {
+void skillTableStoreEntry(Slot* list, const Slot& s) {
     SlotAdd(list, s);
 }
 
-void fn_8011AD1C(Slot* list, u8* item, u8 uses, u8 flags) {
+void skillTableAddRecord(Slot* list, u8* item, u8 uses, u8 flags) {
     if (item) {
 SlotAdd(list, Slot(item, uses, flags));
     }
 }
 
-void fn_8011AEA0(Slot* list, void* id, u8 uses, u8 flags) {
-    u8* item = fn_8010B23C(id);
+void skillTableAddByName(Slot* list, void* id, u8 uses, u8 flags) {
+    u8* item = skillRecordByName(id);
     if (item) {
 SlotAdd(list, Slot(item, uses, flags));
     }
 }
 
-void fn_8011B060(Slot* list, void* id, u8 uses, u8 flags) {
-    if (SlotFind(list, fn_8010B23C(id)) == 0) {
-        u8* item = fn_8010B23C(id);
+void skillTableAddByNameIfAbsent(Slot* list, void* id, u8 uses, u8 flags) {
+    if (SlotFind(list, skillRecordByName(id)) == 0) {
+        u8* item = skillRecordByName(id);
         if (item) {
 SlotAdd(list, Slot(item, uses, flags));
         }
     }
 }
 
-void fn_8011B958(Slot* list, Slot* src) {
+void skillTableMerge(Slot* list, Slot* src) {
     int i;
     for (i = 0; i < 18; i++) {
         if (src && src->item) {

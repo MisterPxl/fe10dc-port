@@ -1,4 +1,5 @@
-/* fn_8000BF68: first draft, 6 words short with registers off. Structure of the camera setup is right; the count loop uses bdnz with a guard, the search must keep the n == 0 test, and the key reads look like lhaux through a key-pair pointer. */
+#include "game/names.h"
+/* gCameraAnimEvaluate: first draft, 6 words short with registers off. Structure of the camera setup is right; the count loop uses bdnz with a guard, the search must keep the n == 0 test, and the key reads look like lhaux through a key-pair pointer. */
 #include "game/rA_800068A0/types.h"
 /* Applies a camera animation (chunk type 1) from an actor to a camera. */
 extern "C" {
@@ -22,17 +23,17 @@ typedef struct ASet { u16 count; u16 node; u16* offs; } ASet;
 typedef struct ATrack { u16 n; u8 kind; u8 shift; u16 keys[1]; } ATrack;
 typedef struct GCam { u8 x0[0xD4]; Vec pos; Vec at; Vec up; u8 xF8[0x104 - 0xF8]; Vec off; u8 x110[0x140 - 0x110]; f32 nearZ, farZ, aspect, fovy; } GCam;
 typedef struct GAct { u8 x0[0x10]; Mtx m; u8 x40[0x58 - 0x40]; f32 frame; } GAct;
-extern AList* fn_80007F10(GAct* a);
-extern GCam* fn_8000F470(void);
-extern Mtx* fn_800080B8(GAct* a);
+extern AList* gActorOwnerClip(GAct* a);
+extern GCam* gCameraGetActive(void);
+extern Mtx* gActorInheritedPoseMatrices(GAct* a);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_80312DB4(const void* m, const Vec* a, Vec* b);
-extern void fn_8001E6D0(const void* a, void* b);
+extern void matrixCopyWithoutTranslation(const void* a, void* b);
 extern void fn_80313460(const Vec* a, const Vec* b, Vec* c);
 extern void fn_803134C4(const Vec* a, Vec* b);
-extern void fn_8000F954(GCam* c, int a, int b);
-extern void fn_8000FA98(GCam* c);
-int fn_8000BF68(GAct* a, GCam* cam) {
+extern void gCameraSetPerspectiveFlag(GCam* c, int a, int b);
+extern void gCameraViewMatrixRebuild(GCam* c);
+int gCameraAnimEvaluate(GAct* a, GCam* cam) {
     AList* an;
     f32 frame;
     AChunk* c;
@@ -63,7 +64,7 @@ int fn_8000BF68(GAct* a, GCam* cam) {
     Mtx* bones;
     Mtx m;
     if (a == 0) return 0;
-    an = fn_80007F10(a);
+    an = gActorOwnerClip(a);
     frame = a->frame;
     if (an == 0) return 0;
     for (c = an->head; c != 0; c = c->next) {
@@ -75,7 +76,7 @@ int fn_8000BF68(GAct* a, GCam* cam) {
     set = 0;
 found:
     if (set == 0) return 0;
-    if (cam == 0) cam = fn_8000F470();
+    if (cam == 0) cam = gCameraGetActive();
     ofs = 0;
     fFov = cam->fovy;
     fAsp = cam->aspect;
@@ -166,7 +167,7 @@ found:
     if (fNear < 0.1f) {
         fNear = 0.1f;
     }
-    bones = fn_800080B8(a);
+    bones = gActorInheritedPoseMatrices(a);
     cam->off.x = 1.0f;
     cam->off.y = 0.0f;
     cam->off.z = 0.0f;
@@ -185,13 +186,13 @@ found:
     cam->farZ = fFar;
     fn_80312378(a->m, bones[node], m);
     fn_80312DB4(m, &cam->pos, &cam->pos);
-    fn_8001E6D0(m, m);
+    matrixCopyWithoutTranslation(m, m);
     fn_80312DB4(m, &cam->at, &cam->at);
     fn_80313460(&cam->pos, &cam->at, &cam->at);
     fn_80312DB4(m, &cam->up, &cam->up);
     fn_803134C4(&cam->up, &cam->up);
-    fn_8000F954(cam, 0, 1);
-    fn_8000FA98(cam);
+    gCameraSetPerspectiveFlag(cam, 0, 1);
+    gCameraViewMatrixRebuild(cam);
     return 1;
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* video.cpp: DisplayInit. Picks the render mode from the TV format, the reset code and the
  * console settings, and arms a one-shot alarm. Names guessed (the SDK ones from behaviour).
  * The five render modes are the original table at lbl_803811D0 (values read from main.dol);
@@ -44,16 +45,16 @@ int fn_80331388(void);
 int fn_80331328(void);
 u8 fn_80325984(void);                        /* SCGetProgressiveMode */
 u8 fn_803258B8(void);                        /* SCGetEuRgb60Mode */
-void fn_80234F1C(GXRenderModeObj*);
+void displayInitHardware(GXRenderModeObj*);
 void fn_80317974(OSAlarm*);                  /* OSCreateAlarm */
 void fn_80317BD4(OSAlarm*, s64, void (*)(void)); /* OSSetAlarm */
-void fn_8008BDCC(void);
+void videoBusyFlagClear(void);
 #if TARGET_PC
 FE10_PROTO void fn_80304C74(fe10_rgba color, u32 z);   /* Aurora GXSetCopyClear takes the colour by value */
 #else
 void fn_80304C74(u32* color, u32 z);         /* GXSetCopyClear */
 #endif
-void* fn_802356B4(void);
+void* displayFrameBufferGet(void);
 void fn_80304EE4(void*, int);
 
 /* Scaffolding: sets the offsets of the file's string pool at lbl_803631B0. */
@@ -67,7 +68,7 @@ void StringPool(const char** p) {
 
 static inline void setMode(GXRenderModeObj* m) {
     lbl_804CBF3C = 0;
-    fn_80234F1C(m);
+    displayInitHardware(m);
 }
 #if TARGET_PC
 #define BUS_CLOCK (*(u32*)FE10_ABS(0x800000F8))
@@ -75,7 +76,7 @@ static inline void setMode(GXRenderModeObj* m) {
 #define BUS_CLOCK (*(u32*)0x800000F8)
 #endif
 
-extern "C" void fn_8008BDDC(void) {
+extern "C" void displayInit(void) {
     BOOL alarm;
     fn_8032FAD0();
     switch (VIGetTvFormat()) {
@@ -154,7 +155,7 @@ extern "C" void fn_8008BDDC(void) {
                 lbl_804CB5F4 &= ~0x100;
             } else if (fn_803258B8() == 1) {
                 lbl_804CBF3C = 0;
-                fn_80234F1C(lbl_804CB5FC = &sEu60Int);
+                displayInitHardware(lbl_804CB5FC = &sEu60Int);
                 lbl_804CB5F4 &= ~0x40;
                 lbl_804CB5F4 |= 0x100;
             } else {
@@ -170,7 +171,7 @@ extern "C" void fn_8008BDDC(void) {
                 lbl_804CB5F4 &= ~0x100;
             } else if (!(OSGetResetCode() & 0x10)) {
                 lbl_804CBF3C = 0;
-                fn_80234F1C(lbl_804CB5FC = &sEu60Int);
+                displayInitHardware(lbl_804CB5FC = &sEu60Int);
                 lbl_804CB5F4 &= ~0x40;
                 lbl_804CB5F4 |= 0x100;
             } else {
@@ -190,7 +191,7 @@ extern "C" void fn_8008BDDC(void) {
         {
             f32 t = BUS_CLOCK / 4 / 1000;
             t *= 1666.6666f;
-            fn_80317BD4(&lbl_803E4EC8, t, fn_8008BDCC);
+            fn_80317BD4(&lbl_803E4EC8, t, videoBusyFlagClear);
         }
     }
     {
@@ -201,5 +202,5 @@ extern "C" void fn_8008BDDC(void) {
         fn_80304C74(&c, 0xFFFFFF);
 #endif
     }
-    fn_80304EE4(fn_802356B4(), 1);
+    fn_80304EE4(displayFrameBufferGet(), 1);
 }

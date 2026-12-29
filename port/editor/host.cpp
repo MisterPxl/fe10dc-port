@@ -24,31 +24,32 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
+#include "fe10/names.h"
 
 extern "C" uint8_t lbl_803CAB38[]; // GameData. See bot.cpp::cursorPos.
 extern "C" uint8_t lbl_803EC898[]; // Map
-extern "C" float fn_801146A8(void* map, int8_t x, int8_t y, int corner); // base layer, in tiles, down is positive
-// The battle scene frees the map before a battle and loads it again after (fn_800AE688, fn_800AE6C8).
-extern "C" void fn_80134DB0(void);                   // keeps the state of the map's objects
-extern "C" void fn_80134E30(void);                   // gives it back to the new scene
-extern "C" void* fn_80062598(void* game, void* parent); // MapFree; without a parent, at once
-extern "C" void fn_80062380(void* game, const char* name); // MapLoad: scene, then the tactical map
-extern "C" void fn_80062454(void* game);
-extern "C" void fn_8012FF30(void);
-// What the event command UnitSetPos does (fn_800D9EB8), as fe10.units.move but without its player-phase rule.
-extern "C" void* fn_8013B9A8(void);                       // the map model, null without a map
-extern "C" void* fn_8012CF28(int x, int y);               // unit on a tile, sides 0..3, hidden units included
-extern "C" void fn_80126EB0(void* unit, int8_t x, int8_t y); // set x, y; no map layer
-extern "C" void fn_80114D00(void* map);                   // unit, fog and danger layers from all units
-extern "C" void fn_8012D908(void);                        // map objects of sides 0..3 to their tiles
-extern "C" int fn_801476E8(void);                         // fog texture
-extern "C" void* fn_8012FCD0(void);                       // the map camera (fn_8012F800.cpp), null without one
+extern "C" float mapGridCornerHeightChecked(void* map, int8_t x, int8_t y, int corner); // base layer, in tiles, down is positive
+// The battle scene frees the map before a battle and loads it again after (mapBattleExitStep, mapBattleExitRestore).
+extern "C" void mapViewSettingsSaveToBuffer(void);                   // keeps the state of the map's objects
+extern "C" void mapViewSettingsLoadFromBuffer(void);                   // gives it back to the new scene
+extern "C" void* sceneryRootReleaseOrSpawn(void* game, void* parent); // MapFree; without a parent, at once
+extern "C" void mapLoadChapterData(void* game, const char* name); // MapLoad: scene, then the tactical map
+extern "C" void hudPresetPlain(void* game);
+extern "C" void cameraSnapFocusAndEye(void);
+// What the event command UnitSetPos does (scriptUnitSetPos), as fe10.units.move but without its player-phase rule.
+extern "C" void* sceneryRootGet(void);                       // the map model, null without a map
+extern "C" void* unitFindAtTile(int x, int y);               // unit on a tile, sides 0..3, hidden units included
+extern "C" void unitSetTilePosition(void* unit, int8_t x, int8_t y); // set x, y; no map layer
+extern "C" void mapUnitsAndFogRefresh(void* map);                   // unit, fog and danger layers from all units
+extern "C" void unitsRefreshMapPositionsActiveArmies(void);                        // map objects of sides 0..3 to their tiles
+extern "C" int fogBufferRebuild(void);                         // fog texture
+extern "C" void* cameraGetActive(void);                       // the map camera (fn_8012F800.cpp), null without one
 extern "C" uint8_t lbl_804CB838;                          // its flags: 8 = the target does not follow the cursor
-extern "C" void fn_80011B58(void* camera);                // empties its draw list, null: the current one
-extern "C" void fn_8011FE74(void* unit, uint32_t side);   // moves a unit to the list of a side
-extern "C" void fn_800F7410(void* unit, int reinit);      // drops its map model
-extern "C" void fn_800F6AEC(void* unit, int flags);       // makes it, with the weapon in hand
-extern "C" int fn_8010316C(void* unit, int dir, void* a, void* b, void* c); // its facing and idle animation
+extern "C" void gCameraRenderCommandsClear(void* camera);                // empties its draw list, null: the current one
+extern "C" void unitMoveToStateList(void* unit, uint32_t side);   // moves a unit to the list of a side
+extern "C" void unitModelStop(void* unit, int reinit);      // drops its map model
+extern "C" void unitModelStart(void* unit, int flags);       // makes it, with the weapon in hand
+extern "C" int unitTurnByDirection(void* unit, int dir, void* a, void* b, void* c); // its facing and idle animation
 namespace fe10::fe { void set_still_map(bool on); }       // fe_units.cpp
 
 namespace fe10::editor::host {
@@ -75,7 +76,7 @@ int complete = 0; // the first frame whose picture shows everything again
 // The frame ends between the update, which lists what to draw, and the drawing. A map or a model freed
 // here is still in that list. The next picture is drawn without it, and the editor does not get to see it.
 void forget_drawing(int number) {
-    fn_80011B58(nullptr);
+    gCameraRenderCommandsClear(nullptr);
     complete = number + 2;
 }
 
@@ -115,7 +116,7 @@ void check_terrain() {
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x)
                 for (int i = 0; i < 4; ++i) {
-                    const float live = fn_801146A8(lbl_803EC898, int8_t(x), int8_t(y), i);
+                    const float live = mapGridCornerHeightChecked(lbl_803EC898, int8_t(x), int8_t(y), i);
                     if (std::fabs(live*100 + float(script.stand_at(x, y, i%2, i/2))) > .1f)
                         fail("The ground at " + std::to_string(x) + "," + std::to_string(y) + " has another height in the game.");
                 }
@@ -132,13 +133,13 @@ void refuse(const Deployment& d, const char* what) {
 void join_side(const Deployment& d, int n) {
     double now = -1;
     if (units->number(n, "side", &now) == FE10_OK && int(now) == d.side) return;
-    void* unit = fn_8012CF28(d.tile.x, d.tile.y);
+    void* unit = unitFindAtTile(d.tile.x, d.tile.y);
     if (!unit) fail("Cannot find " + d.id + " on the map.");
-    fn_8011FE74(unit, uint32_t(d.side));
-    fn_800F7410(unit, 0);
-    fn_800F6AEC(unit, 0);
-    fn_8010316C(unit, 0x40, nullptr, nullptr, nullptr);
-    fn_8012D908();
+    unitMoveToStateList(unit, uint32_t(d.side));
+    unitModelStop(unit, 0);
+    unitModelStart(unit, 0);
+    unitTurnByDirection(unit, 0x40, nullptr, nullptr, nullptr);
+    unitsRefreshMapPositionsActiveArmies();
     if (units->number(n, "side", &now) != FE10_OK || int(now) != d.side) fail(d.id + " did not change side.");
 }
 
@@ -273,24 +274,24 @@ void recast(const std::vector<Deployment>& before) {
             now[i] = slots[j];
             stays[j] = true;
             // Every unit is taken before any moves: two of them may swap tiles.
-            if ((d.tile.x != was.tile.x || d.tile.y != was.tile.y) && !(moving[i] = fn_8012CF28(was.tile.x, was.tile.y)))
+            if ((d.tile.x != was.tile.x || d.tile.y != was.tile.y) && !(moving[i] = unitFindAtTile(was.tile.x, was.tile.y)))
                 fail("Cannot find " + d.id + " on the map.");
         }
     fe10::fe::set_still_map(true);
     for (size_t j = 0; j < before.size(); ++j) {
         if (stays[j] || !slots[j]) continue;
-        void* unit = fn_8012CF28(before[j].tile.x, before[j].tile.y);
+        void* unit = unitFindAtTile(before[j].tile.x, before[j].tile.y);
         if (!unit) fail("Cannot find " + before[j].id + " on the map.");
         // A player unit that leaves escapes: it stays in the army, and its person could not come in
         // again. As an enemy it goes back to the free units.
-        if (before[j].player) fn_8011FE74(unit, 1);
+        if (before[j].player) unitMoveToStateList(unit, 1);
         if (units->remove(slots[j]) != FE10_OK) fail("Cannot remove " + before[j].id);
     }
     for (size_t i = 0; i < script.units.size(); ++i)
-        if (moving[i]) fn_80126EB0(moving[i], int8_t(script.units[i].tile.x), int8_t(script.units[i].tile.y));
-    fn_80114D00(lbl_803EC898);
-    fn_8012D908();
-    fn_801476E8();
+        if (moving[i]) unitSetTilePosition(moving[i], int8_t(script.units[i].tile.x), int8_t(script.units[i].tile.y));
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    unitsRefreshMapPositionsActiveArmies();
+    fogBufferRebuild();
     for (size_t i = 0; i < script.units.size(); ++i) {
         if (now[i]) continue;
         const auto& d = script.units[i];
@@ -304,12 +305,12 @@ void recast(const std::vector<Deployment>& before) {
             if (units->give_item(now[i], item.c_str(), -1, nullptr) != FE10_OK) refuse(d, "could not give an item.");
         equip(d, now[i]);
         // The model was made before the items: it has nothing in hand.
-        void* unit = fn_8012CF28(d.tile.x, d.tile.y);
+        void* unit = unitFindAtTile(d.tile.x, d.tile.y);
         if (!unit) fail("Cannot find " + d.id + " on the map.");
-        fn_800F7410(unit, 0);
-        fn_800F6AEC(unit, 0);
-        fn_8010316C(unit, 0x40, nullptr, nullptr, nullptr);
-        fn_8012D908();
+        unitModelStop(unit, 0);
+        unitModelStart(unit, 0);
+        unitTurnByDirection(unit, 0x40, nullptr, nullptr, nullptr);
+        unitsRefreshMapPositionsActiveArmies();
         if (d.guest) join_side(d, now[i]);
         std::fprintf(stderr, "fe10-editor: %s added, slot=%d tile=%d,%d\n", d.id.c_str(), now[i], d.tile.x, d.tile.y);
     }
@@ -340,12 +341,12 @@ void reload(uint32_t request, int number) {
     char name[0x20];
     std::memcpy(name, lbl_803CAB38 + 0x914, sizeof name);
     name[sizeof name - 1] = 0;
-    fn_80134DB0();
-    fn_80062598(lbl_803CAB38, nullptr);
-    fn_80062380(lbl_803CAB38, name);
-    fn_80134E30();
-    fn_80062454(lbl_803CAB38);
-    fn_8012FF30();
+    mapViewSettingsSaveToBuffer();
+    sceneryRootReleaseOrSpawn(lbl_803CAB38, nullptr);
+    mapLoadChapterData(lbl_803CAB38, name);
+    mapViewSettingsLoadFromBuffer();
+    hudPresetPlain(lbl_803CAB38);
+    cameraSnapFocusAndEye();
     const auto loaded = Clock::now();
     const auto before = std::exchange(script, std::move(next)).units;
     check_terrain();
@@ -375,7 +376,7 @@ namespace cam { constexpr size_t gcamera = 0x00, aim = 0x04, angles = 0x10, show
 namespace gcam { constexpr size_t viewport = 0x04, projection = 0x24, view = 0xA4; }
 
 void read_camera(Frame& f) {
-    auto* c = static_cast<const uint8_t*>(fn_8012FCD0());
+    auto* c = static_cast<const uint8_t*>(cameraGetActive());
     if (!c) return;
     float angles[3];
     std::memcpy(angles, c + cam::angles, sizeof angles);
@@ -406,7 +407,7 @@ void aim() {
             asked = true;
         }
     }
-    auto* c = static_cast<uint8_t*>(fn_8012FCD0());
+    auto* c = static_cast<uint8_t*>(cameraGetActive());
     if (!asked || !c) return;
     lbl_804CB838 |= 8;
     const float angles[3] = {wanted.yaw, wanted.pitch, wanted.distance};
@@ -474,7 +475,7 @@ void capture(int number, const Fe10GameState& state) {
         for (int y = 0; y < frame.map_height; ++y)
             for (int x = 0; x < frame.map_width; ++x) {
                 frame.terrain[x + 64*y] = uint8_t(map->terrain(x, y));
-                for (int i = 0; i < 4; ++i) frame.ground[x + 64*y][i] = fn_801146A8(lbl_803EC898, int8_t(x), int8_t(y), i);
+                for (int i = 0; i < 4; ++i) frame.ground[x + 64*y][i] = mapGridCornerHeightChecked(lbl_803EC898, int8_t(x), int8_t(y), i);
             }
         for (size_t i = 0; i < script.units.size(); ++i) {
             int n = slots[i];
@@ -614,7 +615,7 @@ void frame(int number, bool drawn) {
     if (started < 0) {
         if (number > 8000) fail("RD did not enter the chapter. Check the game extract and host build.");
         // In edit mode the opening never ends: the chapter starts with its map, before any turn.
-        if (state.chapter != 1 || (editing ? !fn_8013B9A8() : state.turn < 1)) return;
+        if (state.chapter != 1 || (editing ? !sceneryRootGet() : state.turn < 1)) return;
         std::fprintf(stderr, "fe10-editor: chapter started at frame %d, turn %d, phase %d\n", number, state.turn, state.phase);
         started = number;
         fe10_os_set_fast(0);
@@ -622,14 +623,14 @@ void frame(int number, bool drawn) {
     if (!deployed) {
         deployed = deploy(editing && number - started > 300);
         if (deployed && editing) forget_drawing(number); // units that change side get another model
-        if (!fn_8013B9A8()) opened = number; // a scene before the map: its lines wait for the player
+        if (!sceneryRootGet()) opened = number; // a scene before the map: its lines wait for the player
         if (number - std::max(started, opened) > 600 && !deployed) fail("RD could not place the units. Check their scene tiles.");
     }
     if (const uint32_t request = mailbox->reload.load(); deployed && (editing || state.phase == 0) &&
         request != mailbox->reloaded.load(std::memory_order_relaxed)) reload(request, number);
     if (editing && deployed) aim();
     if (story && !editing && deployed) follow(state.turn);
-    const bool scene = story && !editing && !deployed && !fn_8013B9A8();
+    const bool scene = story && !editing && !deployed && !sceneryRootGet();
     if (drawn && (deployed || scene) && number - started >= 24 && number >= complete) capture(number, state);
 }
 

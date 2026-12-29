@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* r19: self-contained (helpers of fn_8025EEF0.cpp + wip fragment); `sched` level. */
 /* Sound-player glue, sitting right after the game's
  * sound code. The classes use NW4R's snd headers (LinkList.h, SoundArchivePlayer.h
@@ -26,92 +27,92 @@ extern const f64 lbl_804D0050;
 struct Vt { virtual void v8(); virtual void vC(); virtual void v10(); };
 void* fn_8025EEF0(u8* self, int del);
 
-void* fn_8025EF50(void* self, int del);
+void* soundNodeFreeDtor(void* self, int del);
 
 
 struct Cls1 { void* vt; Vt* obj; };
-void* fn_8025EF90(Cls1* self, int del);
+void* lockGuardDtor(Cls1* self, int del);
 
-void fn_8025F000(u8* p);
+void soundObjClearCueRecord(u8* p);
 
-u64 fn_8025F00C(u8* p);
+u64 soundObjGetStartTime(u8* p);
 
-void fn_8025F01C(u8* p, f32 v);
+void soundArchivePlayerSetLevel0(u8* p, f32 v);
 
-void fn_8025F024(u8* p, f32 v);
+void soundArchivePlayerSetLevel1(u8* p, f32 v);
 
-void fn_8025F02C(u8* p, f32 v);
+void soundArchivePlayerSetLevel2(u8* p, f32 v);
 
-int fn_8025F034(void);
+int soundObjSlotReturnZeroA(void);
 
-int fn_8025F03C(void);
+int soundObjSlotReturnZeroB(void);
 
-int fn_8025F044(void);
+int soundObjSlotReturnZeroC(void);
 
-int fn_8025F04C(void);
+int soundObjSlotReturnZeroD(void);
 
-int fn_8025F054(u8* p);
+int soundObjGetPauseCount(u8* p);
 
-int fn_8025F060(u8* p);
+int soundObjGetStartDelay(u8* p);
 
-f32 fn_8025F098(u8* p);
+f32 soundObjGetVolumeAdjust(u8* p);
 
-f32 fn_8025F0A0(u8* p);
+f32 soundObjGetPitchScaleAdjust(u8* p);
 
-f32 fn_8025F0A8(u8* p);
+f32 soundObjGetSendAuxAdjust(u8* p);
 
-f32 fn_8025F0B0(u8* p);
+f32 soundObjGetSendMainAdjust(u8* p);
 
-f32 fn_8025F0B8(u8* p);
+f32 soundObjGetFloat34(u8* p);
 
-f32 fn_8025F0C0(u8* p);
+f32 soundObjGetFilterAdjust(u8* p);
 
-f32 fn_8025F0C8(u8* p);
+f32 soundObjGetSurroundPanAdjust(u8* p);
 
-f32 fn_8025F0D0(u8* p);
+f32 soundObjGetPanAdjust(u8* p);
 
-f32 fn_8025F0D8(u8* p);
+f32 soundObjGetPitchAdjust(u8* p);
 
-f32 fn_8025F0E0(u8* p);
+f32 soundObjGetFadeLevel(u8* p);
 
-void fn_8025F164(u8* p, f32 v);
+void soundObjSetVolumeAdjust(u8* p, f32 v);
 
-void fn_8025F16C(u8* p, f32 v);
+void soundObjSetPitchScaleAdjust(u8* p, f32 v);
 
-void fn_8025F174(u8* p, f32 v);
+void soundObjSetSendAuxAdjust(u8* p, f32 v);
 
-void fn_8025F17C(u8* p, f32 v);
+void soundObjSetSendMainAdjust(u8* p, f32 v);
 
-void fn_8025F184(u8* p, f32 v);
+void soundObjSetFloat34(u8* p, f32 v);
 
-void fn_8025F18C(u8* p, f32 v);
+void soundObjSetFilterAdjust(u8* p, f32 v);
 
-void fn_8025F194(u8* p, f32 v);
+void soundObjSetSurroundPanAdjust(u8* p, f32 v);
 
-void fn_8025F19C(u8* p, f32 v);
+void soundObjSetPanAdjust(u8* p, f32 v);
 
-void fn_8025F1A4(u8* p, f32 v);
+void soundObjSetPitchAdjust(u8* p, f32 v);
 
-f32 fn_8025F1AC(u8* p);
+f32 soundArchivePlayerGetLevel0(u8* p);
 
-f32 fn_8025F1B4(u8* p);
+f32 soundArchivePlayerGetLevel1(u8* p);
 
-f32 fn_8025F1BC(u8* p);
+f32 soundArchivePlayerGetLevel2(u8* p);
 
-void* fn_8025F1C4(void);
+void* soundObjActorAddressNone(void);
 
 
 #pragma push
 #pragma auto_inline off
 
-void* fn_8025F1D4(void* self, int del);
+void* soundArchivePlayerDeletingDtor(void* self, int del);
 
 
 #pragma pop
 
-int fn_8025F22C(void* p, s16 v);
+int soundSeqWriteGlobalVarThunk(void* p, s16 v);
 
-int fn_8025F234(void* p, s16* out);
+int soundSeqReadGlobalVarThunk(void* p, s16* out);
 
 
 
@@ -127,7 +128,7 @@ struct SndHolder { u8 pad[0x10]; void* archive; };
 #pragma push
 #pragma auto_inline off
 
-int fn_8025F238(SndHolder* self, int a);
+int soundArchivePlayerNotifyData(SndHolder* self, int a);
 
 
 #pragma pop
@@ -150,22 +151,22 @@ void* fn_8025F31C(VDtor* self, int del);
 
 
 struct Fx5 { int a; int b; f32 x; f32 y; f32 z; };
-void fn_8025F398(Fx5* p);
+void soundFxParamsInit(Fx5* p);
 
-int fn_8025F3B8(u8* p, int a);
+int soundArchivePlayerNotifyDataThunk(u8* p, int a);
 
-int fn_8025F3C0(u8* p, int a, int b, int c, int d);
+int soundArchivePlayerInitThunk(u8* p, int a, int b, int c, int d);
 
-void* fn_8025F3C8(u8* p, int del);
+void* soundArchivePlayerDtorThunk(u8* p, int del);
 
 
 }
 
 /* ---- from rN_8025EEF0/wip/fn_8025F068.cpp ---- */
 extern "C" {
-/* fn_8025F068: 4 words, lfd scheduled too early. fn_8025F0E8: 11 words, dur should be r4 and 0x4330 r5. */
+/* soundObjGetPriorityOverride: 4 words, lfd scheduled too early. soundObjStepFade: 11 words, dur should be r4 and 0x4330 r5. */
 static inline int get48(u8* p) { return *(s8*)(p + 0x48); }
-f32 fn_8025F068(u8* p) { return get48(p); }
+f32 soundObjGetPriorityOverride(u8* p) { return get48(p); }
 struct Fader {
     u8 pad[0x10];
     int t;     /* 0x10 */
@@ -175,7 +176,7 @@ struct Fader {
     f32 to;    /* 0x20 */
 };
 
-f32 fn_8025F0E8(Fader* f) {
+f32 soundObjStepFade(Fader* f) {
     int dur = f->dur;
     int t = f->t;
     if (t < dur) {

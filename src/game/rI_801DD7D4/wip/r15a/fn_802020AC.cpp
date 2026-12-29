@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 extern "C" {
-void* fn_801E5640(void*, int, int);
+void* uiTaskWindowFindById(void*, int, int);
 extern u8 lbl_8038C1C0[];
 extern u8 lbl_8038E070[];
 extern char lbl_8036FBC0[];
-void* fn_800D0864(const char*);
-void* fn_801E7204(u8);
+void* messageTextResolve(const char*);
+void* shopMessageByKind(u8);
 }
 struct G3 { WF w; int a40; int a44; };
 #if TARGET_PC
@@ -20,7 +21,7 @@ struct Sc { u8 p[0x44]; u8 x44; u8 p45[3]; FE10_P32(Ctx) x48; };
 struct Sc { u8 p[0x44]; u8 x44; u8 p45[3]; Ctx* x48; };
 #endif
 static inline void help(void* o, int const& s) {
-    void* w = fn_801E5640(o, -0x1000, 0);
+    void* w = uiTaskWindowFindById(o, -0x1000, 0);
     if (w) *(int*)((u8*)w + 0x64) = s;
 }
 static inline void spInit(Sp* s) {
@@ -37,7 +38,7 @@ static inline void spInit(Sp* s) {
     s->a5c = 0x30;
     s->a54 = 0.75f;
 }
-extern "C" void fn_802020AC(Sc* o) {
+extern "C" void sellShopHelpLineBuild(Sc* o) {
     Sp* s;
     G3* g;
     s = (Sp*)fn_80079150(0x68);
@@ -48,7 +49,7 @@ extern "C" void fn_802020AC(Sc* o) {
     s->w.flags |= 0x10;
     s->a60 = 0;
     s->w.a28 = 8;
-    fn_801E5448(o, s);
+    uiSlideTaskInsertEntry(o, s);
     g = (G3*)fn_80079150(0x48);
     if (g) {
         wfInit(&g->w, 0x14, 0x13c, 0xe4, 0x18c, 0xd0, 0x50, 0x46, 0x10);
@@ -59,8 +60,8 @@ extern "C" void fn_802020AC(Sc* o) {
     }
     g->w.id = 3;
     g->w.a28 = 0;
-    g->a40 = (int)fn_800D0864(lbl_8036FBC0 + 1);
-    g->a44 = (int)fn_801E7204(o->x44);
-    fn_801E5448(o, g);
+    g->a40 = (int)messageTextResolve(lbl_8036FBC0 + 1);
+    g->a44 = (int)shopMessageByKind(o->x44);
+    uiSlideTaskInsertEntry(o, g);
     help(o, o->x48->x30);
 }

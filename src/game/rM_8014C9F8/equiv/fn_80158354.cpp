@@ -1,4 +1,5 @@
-/* Round 18, functionally equal (check_regs.py: regs): fn_80158354. The order of the temporaries in the two-strike branch came from a search. Expected damage of one attack between two battle units:
+#include "game/names.h"
+/* Round 18, functionally equal (check_regs.py: regs): aiExpectedDamage. The order of the temporaries in the two-strike branch came from a search. Expected damage of one attack between two battle units:
  * dmg = atk(+0x448) - def(+0x44A); hit% at +0x458 and crit% at +0x452 as 0..1 values, optionally reshaped
  * with pow() when adj is set. With map flag 0x100 the attack is treated as two strikes (all hit/crit
  * combinations weighted), otherwise as one. Returns 0 when dmg <= 0. Names are guesses. Self-contained. */
@@ -7,8 +8,8 @@
 #define FE10_FM(a, b, c) ((f32)((f64)(f32)(a) * (f64)(f32)(b) + (f64)(f32)(c)))
 #endif
 extern "C" {
-extern void* fn_80030CBC(void*);
-extern u32* fn_801116B8(void*);
+extern void* battleUnitUsableWeaponSlotOrDefault(void*);
+extern u32* itemSlotAttrsPtr(void*);
 extern double fn_80295AA4(double, double); /* pow */
 
 static inline f32 Clamp01(f32 x) {
@@ -38,8 +39,8 @@ static inline f32 Powf(f32 x, f32 y) {
 #define FE10_WU64 u64
 #endif
 
-int fn_80158354(u8* at, u8* d, int adj, int alt) {
-    BOOL two = (*(FE10_WU64*)fn_801116B8(fn_80030CBC(at)) & 0x100) != 0;
+int aiExpectedDamage(u8* at, u8* d, int adj, int alt) {
+    BOOL two = (*(FE10_WU64*)itemSlotAttrsPtr(battleUnitUsableWeaponSlotOrDefault(at)) & 0x100) != 0;
     f32 dmg = *(s16*)(at + 0x448) - *(s16*)(d + 0x44A);
     f32 hit;
     f32 crit;

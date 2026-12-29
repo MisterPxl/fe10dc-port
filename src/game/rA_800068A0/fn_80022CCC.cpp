@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* DVD error loop: polls the drive status, shows the error text and halts on a fatal error. */
 extern "C" {
@@ -15,60 +16,60 @@ extern void* lbl_804CB0F4;
 extern u32 lbl_804CB700;
 extern int fn_802FAA84(void);
 extern void fn_802FB1C4(DBlock*, void (*)(int, DBlock*));
-extern void fn_80022CB8(int, DBlock*);
+extern void discErrorRequestComplete(int, DBlock*);
 extern void fn_80320978(s64);
-extern int fn_802577F8(int);
-extern void fn_8024E8D8(f32);
-extern void fn_8024ED94(f32);
+extern int soundFlagBitTestLocked(int);
+extern void soundFadeTablesBeginMode2(f32);
+extern void soundFadeTablesEndMode2(f32);
 extern int fn_8031F6A8(void*);
 extern void fn_803202B0(void*);
-extern int fn_801D09F0(void);
+extern int widescreenFlagGet(void);
 extern void fn_80320548(void*);
 extern void fn_8033111C(int);
 #if TARGET_PC
-extern FE10_PROTO struct PadV * fn_8028BACC(void);
+extern FE10_PROTO struct PadV * homeButtonFindPressedController(void);
 #else
-extern int fn_8028BACC(void);
+extern int homeButtonFindPressedController(void);
 #endif
-extern void fn_8028BC24(void);
+extern void homeButtonMenuBanOpen(void);
 #if TARGET_PC
-extern FE10_PROTO p32ret fn_8008AECC(int);
+extern FE10_PROTO p32ret languageStringPtrGet(int);
 #else
-extern int fn_8008AECC(int);
+extern int languageStringPtrGet(int);
 #endif
 #if TARGET_PC
-extern FE10_PROTO int fn_8008AEE4(p32arg);
-extern FE10_PROTO int fn_8008B08C(p32arg);
+extern FE10_PROTO int textWidestLine(p32arg);
+extern FE10_PROTO int textBlockHeight(p32arg);
 #else
-extern int fn_8008AEE4(int);
-extern int fn_8008B08C(int);
+extern int textWidestLine(int);
+extern int textBlockHeight(int);
 #endif
-extern void fn_8023550C(void);
-extern void fn_8002230C(void);
+extern void displayFrameBegin(void);
+extern void gfxStateCachesReset(void);
 extern void fn_80307298(int, f32, f32, f32, f32, C4);
-extern void fn_80021FEC(int);
-extern void fn_80021FE8(int);
-extern void fn_80021860(int, int, u8);
-extern void fn_800217CC(int);
-extern void fn_80021808(int, u8, int, int, u8);
+extern void gfxSetColourUpdateThunk(int);
+extern void gfxSetAlphaUpdateThunk(int);
+extern void gfxSetDepthModeCached(int, int, u8);
+extern void gfxSetZCompLocCached(int);
+extern void gfxSetAlphaCompareCached(int, u8, int, int, u8);
 extern void fn_80312F48(Mtx44, f32, f32, f32, f32, f32, f32);
 extern void fn_80307D98(Mtx44, int);
-extern void fn_80021B68(int);
+extern void gfxSetCullModeCached(int);
 extern void fn_80312318(Mtx);
 extern void fn_80307E48(Mtx, int);
 extern void fn_80307E98(Mtx, int);
-extern void fn_80021784(int);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80022B54(s16, s16, s16);
-extern const C4* fn_800CD204(int);
-extern void fn_8008B19C(C4, int, f32, f32, f32, f32);
-extern void fn_80083B58(int);
-extern void fn_802355D4(void);
-extern void fn_8007B458(void);
+extern void gfxSetCurrentMatrixCached(int);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void discErrorBackdropDraw(s16, s16, s16);
+extern const C4* textColourGet(int);
+extern void dvdErrorTextBlit(C4, int, f32, f32, f32, f32);
+extern void taskRootUpdate(int);
+extern void displayFrameEnd(void);
+extern void discErrorInputSlotsUpdate(void);
 extern void fn_8032F774(int);
 extern void fn_80330018(void);
-extern void fn_8017FA40(void);
-extern void fn_8008A15C(void);
+extern void frameTimeStamp(void);
+extern void resetSequencePollAndRun(void);
 #if TARGET_PC
 class Snd { public:
     uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -92,7 +93,7 @@ class Snd { public:
 };
 #endif
 extern Snd* lbl_804CB5B8;
-void fn_80022CCC(void) {
+void discErrorMonitorThread(void) {
     Mtx44 pr;
     Mtx m;
     DBlock b0;
@@ -124,7 +125,7 @@ void fn_80022CCC(void) {
         if (code >= 0) {
             d0 = 0;
             b0.user = (void*)&d0;
-            fn_802FB1C4(&b0, fn_80022CB8);
+            fn_802FB1C4(&b0, discErrorRequestComplete);
             while (d0 == 0) {
 #if TARGET_PC
                 fn_80320978(5LL * (*(u32*)FE10_ABS(0x800000F8) / 4 / 1000));
@@ -140,7 +141,7 @@ void fn_80022CCC(void) {
         if (code < 0) {
             d1 = 0;
             b1.user = (void*)&d1;
-            fn_802FB1C4(&b1, fn_80022CB8);
+            fn_802FB1C4(&b1, discErrorRequestComplete);
             while (d1 == 0) {
 #if TARGET_PC
                 fn_80320978(5LL * (*(u32*)FE10_ABS(0x800000F8) / 4 / 1000));
@@ -156,55 +157,55 @@ void fn_80022CCC(void) {
         if (lbl_804CB700 & 0x100) {
             lbl_804CB0F0 = 0;
         }
-        if (lbl_804CB0F0 != 0 && fn_802577F8(1) == 0) {
+        if (lbl_804CB0F0 != 0 && soundFlagBitTestLocked(1) == 0) {
             lbl_804CB5B8->vAC();
-            fn_8024E8D8(0.0f);
-        } else if (lbl_804CB0F0 == 0 && fn_802577F8(1) != 0) {
+            soundFadeTablesBeginMode2(0.0f);
+        } else if (lbl_804CB0F0 == 0 && soundFlagBitTestLocked(1) != 0) {
             if (fn_8031F6A8(lbl_804CB0F4) != 0) {
                 fn_803202B0(lbl_804CB0F4);
             }
-            fn_8024ED94(0.0f);
+            soundFadeTablesEndMode2(0.0f);
         }
-        f32 w = fn_801D09F0() ? 0x31C : 0x260;
-        f32 h = fn_801D09F0() ? 0x1C0 : 0x1C0;
+        f32 w = widescreenFlagGet() ? 0x31C : 0x260;
+        f32 h = widescreenFlagGet() ? 0x1C0 : 0x1C0;
         if (lbl_804CB0F0 != 0 && code >= 0 && cnt > 2) {
             if (st == -1) {
                 fn_80320548(lbl_804CB0F4);
             }
             fn_8033111C(0);
-            if (st != -1 && fn_8028BACC() != 0) {
-                fn_8028BC24();
+            if (st != -1 && homeButtonFindPressedController() != 0) {
+                homeButtonMenuBanOpen();
             }
-            txt = fn_8008AECC(code);
-            tw = fn_8008AEE4(txt);
-            th = fn_8008B08C(txt);
-            fn_8023550C();
-            fn_8002230C();
+            txt = languageStringPtrGet(code);
+            tw = textWidestLine(txt);
+            th = textBlockHeight(txt);
+            displayFrameBegin();
+            gfxStateCachesReset();
             C4 fog;
             *(u32*)&fog = 0;
             fn_80307298(0, 0.0f, 0.0f, 0.0f, 0.0f, fog);
-            fn_80021FEC(1);
-            fn_80021FE8(1);
-            fn_80021860(0, 3, 0);
-            fn_800217CC(1);
-            fn_80021808(7, 0, 1, 7, 0);
+            gfxSetColourUpdateThunk(1);
+            gfxSetAlphaUpdateThunk(1);
+            gfxSetDepthModeCached(0, 3, 0);
+            gfxSetZCompLocCached(1);
+            gfxSetAlphaCompareCached(7, 0, 1, 7, 0);
             fn_80312F48(pr, -(h / 2.0f), h / 2.0f, -(w / 2.0f), w / 2.0f, 0.0f, -100.0f);
             fn_80307D98(pr, 1);
-            fn_80021B68(0);
+            gfxSetCullModeCached(0);
             fn_80312318(m);
             fn_80307E48(m, 0);
             fn_80307E98(m, 0);
-            fn_80021784(0);
-            fn_80021BA4(1, 4, 5, 0);
-            fn_80022B54(0, w, h);
-            const C4* c = fn_800CD204(1);
-            fn_8008B19C(*c, txt, -((f32)tw / 2.0f), -((f32)th / 2.0f), 10.0f, 1.0f);
+            gfxSetCurrentMatrixCached(0);
+            gfxSetBlendModeCached(1, 4, 5, 0);
+            discErrorBackdropDraw(0, w, h);
+            const C4* c = textColourGet(1);
+            dvdErrorTextBlit(*c, txt, -((f32)tw / 2.0f), -((f32)th / 2.0f), 10.0f, 1.0f);
             if (st != -1) {
-                fn_80083B58(7);
+                taskRootUpdate(7);
             }
-            fn_802355D4();
+            displayFrameEnd();
             if (st != -1) {
-                fn_8007B458();
+                discErrorInputSlotsUpdate();
             }
             if (st == -1) {
                 fn_8032F774(0);
@@ -212,8 +213,8 @@ void fn_80022CCC(void) {
                     fn_80330018();
                 }
             }
-            fn_8017FA40();
-            fn_8008A15C();
+            frameTimeStamp();
+            resetSequencePollAndRun();
         } else {
             fn_80330018();
         }

@@ -14,8 +14,9 @@
 #include <cstdio>
 #include <random>
 #include <set>
+#include "fe10/names.h"
 
-extern "C" int fn_80089C88(int n); // rD fn_80089AA8.cpp: the game's draw, 0..n-1
+extern "C" int scriptGetRnd(int n); // rD fn_80089AA8.cpp: the game's draw, 0..n-1
 
 namespace fe10::fe {
 namespace {
@@ -101,7 +102,7 @@ Fe10Result rng_advance(Fe10Mod* mod, int n, int* out) {
         if (log) log->write(mod, FE10_LOG_WARN, text);
         else fprintf(stderr, "fe10: %s\n", text);
     }
-    *out = fn_80089C88(n);
+    *out = scriptGetRnd(n);
     return FE10_OK;
 }
 

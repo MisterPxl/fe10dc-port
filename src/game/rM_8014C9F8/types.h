@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RM_8014C9F8_TYPES_H
 #define RM_8014C9F8_TYPES_H
 
@@ -61,14 +62,14 @@ struct Proc {
 #endif
 
 extern "C" {
-Proc* fn_80081050(void* script, void* parent); /* Proc_Create */
-Proc* fn_80081194(void* script, void* parent); /* Proc_CreateBlocking */
-void fn_80081A90(void* p);      /* Proc_End */
-void fn_80083B78(void* p);      /* Proc_Break */
-Proc* fn_80083B84(void* script); /* Proc_Find by class */
-void fn_8008319C(void* p);      /* clear blocking */
-int fn_800839DC(void);          /* free slot count */
-Proc* fn_80085708(const char* name); /* find by name */
+Proc* procCreate(void* script, void* parent); /* Proc_Create */
+Proc* spriteCreateActive(void* script, void* parent); /* Proc_CreateBlocking */
+void nodeDestroy(void* p);      /* Proc_End */
+void nodeUnblock(void* p);      /* Proc_Break */
+Proc* procFindByScript(void* script); /* Proc_Find by class */
+void nodeReleaseParent(void* p);      /* clear blocking */
+int nodeUsedCount(void);          /* free slot count */
+Proc* nodeTableFindByName(const char* name); /* find by name */
 }
 
 #endif

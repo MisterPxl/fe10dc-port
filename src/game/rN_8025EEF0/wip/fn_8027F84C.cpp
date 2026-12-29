@@ -1,4 +1,5 @@
-/* fn_8027F84C, fn_80287188: 42 positional words. vector::reserve(0x50) is inlined; element copy must load +0 into r3 and +4 into r0, and src/end/dst must be r7/r5/r6. */
+#include "game/names.h"
+/* warRecordCreate, unitRankingCreate: 42 positional words. vector::reserve(0x50) is inlined; element copy must load +0 into r3 and +4 into r0, and src/end/dst must be r7/r5/r6. */
 /* Procs owning a vector of 8-byte items, with reserve(0x50) inlined */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -73,8 +74,8 @@ static inline void reserve(VecI* v, const char* msg) {
 
 struct Obj7F { u8 pad[0x38]; int m38; u8 pad3C[0x10]; VecI v; };
 
-void fn_8027F84C(void* parent) {
-    Obj7F* p = (Obj7F*)fn_80081194(lbl_803929E8, parent);
+void warRecordCreate(void* parent) {
+    Obj7F* p = (Obj7F*)spriteCreateActive(lbl_803929E8, parent);
     if (p != 0) {
         p->v.data = 0;
         p->v.size = 0;
@@ -106,8 +107,8 @@ struct Obj87 {
     u8 m79;
 };
 
-void fn_80287188(void* parent) {
-    Obj87* p = (Obj87*)fn_80081194(lbl_80392C90, parent);
+void unitRankingCreate(void* parent) {
+    Obj87* p = (Obj87*)spriteCreateActive(lbl_80392C90, parent);
     if (p != 0) {
         p->m30 = 0;
         p->m32 = 0;

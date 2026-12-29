@@ -1,4 +1,5 @@
-/* AI: follow-the-leader action command, fn_8015A6B0. */
+#include "game/names.h"
+/* AI: follow-the-leader action command, aiCmdAllUnitCrossfire. */
 #include "game/rM_8014C9F8/ai.h"
 #if TARGET_PC   /* AI script commands: big-endian data (file scripts and the DOL defaults) */
 struct AiCmd {
@@ -42,11 +43,11 @@ FE10_PROTO extern p32ret lbl_804CB8B4;
 #else
 extern int lbl_804CB8B4;
 #endif
-extern int fn_80089C88(int);
-extern void fn_80129550(Unit*, int);
-extern int fn_80152C20(void*, void*, u8);
-extern void fn_80129170(void*, void*);
-extern void fn_80129160(void*);
+extern int scriptGetRnd(int);
+extern void unitAiSeqAdvance(Unit*, int);
+extern int aiSearchAttack(void*, void*, u8);
+extern void aiTargetPairFromScript(void*, void*);
+extern void aiTargetPairClear(void*);
 #if TARGET_PC   /* 32-bit unit slots (lvalue: ptr32 reference) */
 #define W3C0(u) (*(ptr32<Unit>*)((u8*)(u) + 0x3C0))
 #define W3C4(u) (*(ptr32<Unit>*)((u8*)(u) + 0x3C4))
@@ -57,7 +58,7 @@ extern void fn_80129160(void*);
 #define B3CE(u) (*((u8*)(u) + 0x3CE))
 #define B3CF(u) (*((u8*)(u) + 0x3CF))
 
-void fn_8015A6B0(Unit* u) {
+void aiCmdAllUnitCrossfire(Unit* u) {
     
     Unit* l;
     AiCmd* c;
@@ -72,7 +73,7 @@ void fn_8015A6B0(Unit* u) {
     c = lbl_804CB8B8;
     lbl_804183F0.res[0] = 0;
     if (lbl_804183F0.res[0x86] == 0 && u == W3C0(u)) {
-        if (fn_80089C88(100) < c->a) {
+        if (scriptGetRnd(100) < c->a) {
             F2Set(&b1, lbl_80387308, u);
             F4Set(&b3, lbl_803872C8, u, c->x, 3);
             F4Set(&b2, lbl_803872B8, u, c->x, 1);
@@ -85,14 +86,14 @@ void fn_8015A6B0(Unit* u) {
                 }
             }
             F2Set(&g1, lbl_80387338, u);
-            fn_80152C20(s, &g1, 0xF);
+            aiSearchAttack(s, &g1, 0xF);
         }
-        fn_80129550(u, lbl_804CB8B4);
+        unitAiSeqAdvance(u, lbl_804CB8B4);
         if (lbl_804183F0.done) {
-            fn_80129170((u8*)u + 0x3C4, &lbl_803CA870);
+            aiTargetPairFromScript((u8*)u + 0x3C4, &lbl_803CA870);
             u->w3B4 |= 0x400000;
         } else {
-            fn_80129160((u8*)u + 0x3C4);
+            aiTargetPairClear((u8*)u + 0x3C4);
         }
         return;
     }
@@ -102,7 +103,7 @@ void fn_8015A6B0(Unit* u) {
     } else if (W3C4(l) == 0) {
         lbl_804183F0.res[0] = 9;
     } else if (W3C4(l)->flags10C & 8) {
-        if (c->c > 0 && fn_80089C88(100) < c->a) {
+        if (c->c > 0 && scriptGetRnd(100) < c->a) {
             W3C4(u) = W3C4(l);
             B3CE(u) = B3CE(l);
             B3CF(u) = B3CF(l);
@@ -118,13 +119,13 @@ void fn_8015A6B0(Unit* u) {
                 }
             }
             F2Set(&g2, lbl_80387338, u);
-            if (fn_80152C20(s, &g2, 0xF) == 0) {
+            if (aiSearchAttack(s, &g2, 0xF) == 0) {
                 lbl_804183F0.res[0] = 9;
             }
         } else {
             lbl_804183F0.res[0] = 9;
         }
-    } else if (fn_80089C88(100) < c->a) {
+    } else if (scriptGetRnd(100) < c->a) {
         W3C4(u) = W3C4(l);
         B3CE(u) = B3CE(l);
         B3CF(u) = B3CF(l);
@@ -133,7 +134,7 @@ void fn_8015A6B0(Unit* u) {
         f.b = 1;
         g3.vt = lbl_80387338;
         g3.u = u;
-        if (fn_80152C20(&f, &g3, 0xF) == 0) {
+        if (aiSearchAttack(&f, &g3, 0xF) == 0) {
             if (c->c > 0) {
                 F4Set(&h1, lbl_80387278, u, c->c, 1);
                 F5Set(&h2, lbl_80387268, u, c->x, c->c, 3);
@@ -147,7 +148,7 @@ void fn_8015A6B0(Unit* u) {
                     }
                 }
                 F2Set(&g4, lbl_80387338, u);
-                if (fn_80152C20(s, &g4, 0xF) == 0) {
+                if (aiSearchAttack(s, &g4, 0xF) == 0) {
                     lbl_804183F0.res[0] = 9;
                 }
             } else {
@@ -155,6 +156,6 @@ void fn_8015A6B0(Unit* u) {
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 }

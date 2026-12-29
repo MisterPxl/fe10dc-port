@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Footstep effect: spawns pooled models when the tracked bone touches the ground.
@@ -58,27 +59,27 @@ struct Fx {
 #endif
 extern char lbl_803657E8[];
 #define STR(n) (lbl_803657E8 + (n))
-int fn_800B4000(ChrU*, int, Vec*, int, int);
-void* fn_800AABB4(void*);
-void* fn_800A6578(void*, int);
-Eo* fn_800E3810(void*, Fx*);
-void fn_800E48C8(Eo*, Vec*);
-f32 fn_8001E064(int);
-void fn_800E49AC(Eo*, f32);
-int fn_800AAC3C(void*);
-int fn_80007630(void*, const char*);
+int fxEntityJointPosition(ChrU*, int, Vec*, int, int);
+void* battleMapActorGetTableEntry(void*);
+void* fxEntryPtrAt(void*, int);
+Eo* effectNodeCreateByName(void*, Fx*);
+void effectSetPositionFromVec(Eo*, Vec*);
+f32 fixedS16ToFloat(int);
+void effectSetAngleYOrRandom(Eo*, f32);
+int battleMapActorHasFootprints(void*);
+int gActorFindBoneByName(void*, const char*);
 void fn_803128AC(Mt, f32, f32, f32);
-u32 fn_80089ED0();
+u32 randStir();
 void fn_80312654(Mt, int, f32);
 void fn_80312378(const void*, const void*, void*);
-void fn_8000866C(MdlF*, f32);
-void fn_800081C4(MdlF*, Mt);
-void fn_800081D4(MdlF*);
-void fn_80007E90(MdlF*);
+void gAnimSetTime(MdlF*, f32);
+void gActorSetMatrix(MdlF*, Mt);
+void gAnimClockAdvance(MdlF*);
+void gActorUpdateAndQueueDraw(MdlF*);
 static inline int Node(ChrU* c, const char* const& n) {
     int k;
     if (c->mdl == NULL) k = -1;
-    else { int t = fn_80007630(c->mdl, n); k = t; }
+    else { int t = gActorFindBoneByName(c->mdl, n); k = t; }
     return k;
 }
 static inline PNode* Alloc(Pool* l) {
@@ -102,7 +103,7 @@ static inline void Free(Pool* l, PNode* n) {
     *--l->sp = n;
     l->count--;
 }
-void fn_800AFDFC(Fx* f) {
+void procBParticleGroundFxStep(Fx* f) {
     Mt mb0, m80, m50;
     Vec p, v38, v2c, a20, v14, v8;
 MdlF* m;
@@ -113,24 +114,24 @@ MdlF* m2;
     if (f->m30 == NULL) return;
     ChrU* c = f->m34;
     if (c == NULL) return;
-    if (!(c->m50 & 0x8000) && fn_800B4000(c, f->m56, &p, -1, 0)) {
+    if (!(c->m50 & 0x8000) && fxEntityJointPosition(c, f->m56, &p, -1, 0)) {
         if (p.y >= f->m48 + f->m4c && p.y > f->m40) f->m40 = p.y;
         if (p.y <= f->m44 + f->m4c && f->m44 < f->m40) {
             *(W3*)&v38 = *(W3*)&p;
-            void* q = fn_800A6578(fn_800AABB4(f->m30), 0);
+            void* q = fxEntryPtrAt(battleMapActorGetTableEntry(f->m30), 0);
             if (q != NULL) {
-                o = fn_800E3810(q, f);
+                o = effectNodeCreateByName(q, f);
                 if (o != NULL) {
                     v38.y = f->m4c;
                     *(W3*)&a20 = *(W3*)&v38;
-                    fn_800E48C8(o, &a20);
-                    fn_800E49AC(o, fn_8001E064(f->m34->m58));
+                    effectSetPositionFromVec(o, &a20);
+                    effectSetAngleYOrRandom(o, fixedS16ToFloat(f->m34->m58));
                     o->m30->me = 3;
                 }
             }
             f->m40 = 0.0f;
         }
-        if (fn_800AAC3C(f->m30)) {
+        if (battleMapActorHasFootprints(f->m30)) {
             if (p.y < f->m4c) {
                 if (f->m50 % f->m52 == 0) {
                     Pool* l = f->m58;
@@ -145,16 +146,16 @@ MdlF* m2;
                                 *(u32*)&v14.x = 0;
                                 *(u32*)&v14.y = 0;
                                 *(u32*)&v14.z = 0;
-                                fn_800B4000(c2, Node(c2, STR(0x26)), &v14, -1, 0);
+                                fxEntityJointPosition(c2, Node(c2, STR(0x26)), &v14, -1, 0);
                                 *(W3*)&v8 = *(W3*)&v14;
                                 v2c.x = 0.5f * (v2c.x + v8.x);
                                 v2c.z = 0.5f * (v2c.z + v8.z);
                             }
                             fn_803128AC(m50, v2c.x, v2c.y, v2c.z);
-                            fn_80312654(m80, 0x79, 0.017453292f * (f32)(fn_80089ED0() % 360));
+                            fn_80312654(m80, 0x79, 0.017453292f * (f32)(randStir() % 360));
                             fn_80312378(m50, m80, mb0);
-                            fn_8000866C(m, 0.0f);
-                            fn_800081C4(m, mb0);
+                            gAnimSetTime(m, 0.0f);
+                            gActorSetMatrix(m, mb0);
                         }
                     }
                 }
@@ -169,8 +170,8 @@ MdlF* m2;
         goto L;
         do {
             m2 = &n->m;
-            fn_800081D4(m2);
-            fn_80007E90(m2);
+            gAnimClockAdvance(m2);
+            gActorUpdateAndQueueDraw(m2);
             if (m2->flags & 2) Free(f->m58, n);
 L:          Pool* pp = f->m58;
             if (n == NULL) n = pp->head; else n = n->next;

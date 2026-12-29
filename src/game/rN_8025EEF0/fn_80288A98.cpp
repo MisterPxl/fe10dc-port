@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Staff roll: setup */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -8,15 +9,15 @@ extern char lbl_80392E98[];
 extern char lbl_80392EBC[];
 extern char lbl_80392EA4[];
 extern char lbl_80373ECC[];
-void* fn_8001D3B4(const char* s);
-u8* fn_8024BCA0(void);
-u8* fn_8012CE54(const char* s);
-const char* fn_800D0DBC(const char* s);
+void* sheetLoad(const char* s);
+u8* saveGameBlockAddress(void);
+u8* unitFindByPersonName(const char* s);
+const char* messageFilePathBuild(const char* s);
 int fn_8029191C(const char* s);
-int* fn_80077064(const char* s);
+int* residentDataFindByName(const char* s);
 #if TARGET_PC
-static inline int LDSYM(const char* s) { return (int)fe10_ld32_fd(fn_80077064(s)); }
-static inline f32 LDSYMF(const char* s) { u32 v = fe10_ld32_fd(fn_80077064(s)); f32 f; __builtin_memcpy(&f, &v, 4); return f; }
+static inline int LDSYM(const char* s) { return (int)fe10_ld32_fd(residentDataFindByName(s)); }
+static inline f32 LDSYMF(const char* s) { u32 v = fe10_ld32_fd(residentDataFindByName(s)); f32 f; __builtin_memcpy(&f, &v, 4); return f; }
 #endif
 
 #if TARGET_PC
@@ -83,23 +84,23 @@ static inline BOOL hasNl(const char* s) {
     return 0;
 }
 
-void fn_80288A98(Roll* r) {
+void staffRollLoad(Roll* r) {
 /*P*/
     int i;
     s64 total;
     s8 lang;
 /*E*/
-    lang = fn_8024BC94()[0x1BC8];
-    r->m54 = fn_8001D3B4(lbl_80392DC8[lang][fn_801D09F0()]);
+    lang = saveSystemBlockAddress()[0x1BC8];
+    r->m54 = sheetLoad(lbl_80392DC8[lang][widescreenFlagGet()]);
     {
-        u8* sv = fn_8024BCA0();
+        u8* sv = saveGameBlockAddress();
         if (sv[0x34] >= 2) {
             r->m38 = 1;
         } else {
             r->m38 = 0;
         }
         if (sv[0x34] >= 2) {
-            u8* u = fn_8012CE54(lbl_80392E98);
+            u8* u = unitFindByPersonName(lbl_80392E98);
             BOOL b = 0;
 #if TARGET_PC
             if (u != 0 && (((u8*)fe10_p32(*(u32*)(u + 0xF4))))[8] != 6)
@@ -111,7 +112,7 @@ void fn_80288A98(Roll* r) {
             }
             if (b) {
                 r->m30 = 1;
-                if ((s8)fn_8024BC94()[0x1BC8] == 0) {
+                if ((s8)saveSystemBlockAddress()[0x1BC8] == 0) {
                     r->m58 = -20;
                 } else {
                     r->m58 = 0;
@@ -124,10 +125,10 @@ void fn_80288A98(Roll* r) {
 done:
 #if TARGET_PC   /* StaffRollData.bin symbols: game file data, big-endian words */
     {
-        r->m84 = fn_80075D78(fn_800D0DBC(lbl_80373ECC));
-        r->m88 = fn_80075D78(lbl_80373ECC + 0x9);
+        r->m84 = residentFileLoadLinked(messageFilePathBuild(lbl_80373ECC));
+        r->m88 = residentFileLoadLinked(lbl_80373ECC + 0x9);
         if (r->m30 == 0) {
-            r->m98 = fn_8029191C(fn_800D0864(lbl_80373ECC + 0x1B));
+            r->m98 = fn_8029191C(messageTextResolve(lbl_80373ECC + 0x1B));
             r->m3C = LDSYM(lbl_80373ECC + 0x2F);
             r->m40 = LDSYM(lbl_80373ECC + 0x45);
             r->m44 = LDSYM(lbl_80373ECC + 0x5B);
@@ -135,7 +136,7 @@ done:
             r->m4C = LDSYM(lbl_80373ECC + 0x90);
             r->m50 = LDSYM(lbl_80373ECC + 0xAB);
         } else {
-            r->m98 = fn_8029191C(fn_800D0864(lbl_80373ECC + 0x1B));
+            r->m98 = fn_8029191C(messageTextResolve(lbl_80373ECC + 0x1B));
             r->m3C = LDSYM(lbl_80373ECC + 0xC2);
             r->m40 = LDSYM(lbl_80373ECC + 0xD8);
             r->m44 = LDSYM(lbl_80373ECC + 0xEE);
@@ -147,41 +148,41 @@ done:
         r->m64 = LDSYMF(lbl_80373ECC + 0x155);
         r->m60 = LDSYM(lbl_80373ECC + 0x16F);
         r->m68 = LDSYM(lbl_80373ECC + 0x18E);
-        r->m9C = fn_80077064(lbl_80373ECC + 0x1AB);
+        r->m9C = residentDataFindByName(lbl_80373ECC + 0x1AB);
     }
 #else
     {
-        r->m84 = fn_80075D78(fn_800D0DBC(lbl_80373ECC));
-        r->m88 = fn_80075D78(lbl_80373ECC + 0x9);
+        r->m84 = residentFileLoadLinked(messageFilePathBuild(lbl_80373ECC));
+        r->m88 = residentFileLoadLinked(lbl_80373ECC + 0x9);
         if (r->m30 == 0) {
-            r->m98 = fn_8029191C(fn_800D0864(lbl_80373ECC + 0x1B));
-            r->m3C = *fn_80077064(lbl_80373ECC + 0x2F);
-            r->m40 = *fn_80077064(lbl_80373ECC + 0x45);
-            r->m44 = *fn_80077064(lbl_80373ECC + 0x5B);
-            r->m48 = *fn_80077064(lbl_80373ECC + 0x74);
-            r->m4C = *fn_80077064(lbl_80373ECC + 0x90);
-            r->m50 = *fn_80077064(lbl_80373ECC + 0xAB);
+            r->m98 = fn_8029191C(messageTextResolve(lbl_80373ECC + 0x1B));
+            r->m3C = *residentDataFindByName(lbl_80373ECC + 0x2F);
+            r->m40 = *residentDataFindByName(lbl_80373ECC + 0x45);
+            r->m44 = *residentDataFindByName(lbl_80373ECC + 0x5B);
+            r->m48 = *residentDataFindByName(lbl_80373ECC + 0x74);
+            r->m4C = *residentDataFindByName(lbl_80373ECC + 0x90);
+            r->m50 = *residentDataFindByName(lbl_80373ECC + 0xAB);
         } else {
-            r->m98 = fn_8029191C(fn_800D0864(lbl_80373ECC + 0x1B));
-            r->m3C = *fn_80077064(lbl_80373ECC + 0xC2);
-            r->m40 = *fn_80077064(lbl_80373ECC + 0xD8);
-            r->m44 = *fn_80077064(lbl_80373ECC + 0xEE);
-            r->m48 = *fn_80077064(lbl_80373ECC + 0x107);
-            r->m4C = *fn_80077064(lbl_80373ECC + 0x123);
-            r->m50 = *fn_80077064(lbl_80373ECC + 0x13E);
+            r->m98 = fn_8029191C(messageTextResolve(lbl_80373ECC + 0x1B));
+            r->m3C = *residentDataFindByName(lbl_80373ECC + 0xC2);
+            r->m40 = *residentDataFindByName(lbl_80373ECC + 0xD8);
+            r->m44 = *residentDataFindByName(lbl_80373ECC + 0xEE);
+            r->m48 = *residentDataFindByName(lbl_80373ECC + 0x107);
+            r->m4C = *residentDataFindByName(lbl_80373ECC + 0x123);
+            r->m50 = *residentDataFindByName(lbl_80373ECC + 0x13E);
         }
         r->m3A = 0;
-        r->m64 = *(f32*)fn_80077064(lbl_80373ECC + 0x155);
-        r->m60 = *fn_80077064(lbl_80373ECC + 0x16F);
-        r->m68 = *fn_80077064(lbl_80373ECC + 0x18E);
-        r->m9C = fn_80077064(lbl_80373ECC + 0x1AB);
+        r->m64 = *(f32*)residentDataFindByName(lbl_80373ECC + 0x155);
+        r->m60 = *residentDataFindByName(lbl_80373ECC + 0x16F);
+        r->m68 = *residentDataFindByName(lbl_80373ECC + 0x18E);
+        r->m9C = residentDataFindByName(lbl_80373ECC + 0x1AB);
     }
 #endif
     {
         total = (s64)((f32)(r->m98 * 0x20 + 0x1C0) / r->m64);
         for (i = 0; i < r->m98; i++) {
             fn_80290DDC(lbl_80392EBC, lbl_80392EA4, i);
-            if (hasNl(fn_800D0864(lbl_80392EBC))) {
+            if (hasNl(messageTextResolve(lbl_80392EBC))) {
                 total = (s64)((f32)total + 10.0f / r->m64);
             }
         }

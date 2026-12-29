@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
 // Battle character reset.
@@ -51,7 +52,7 @@ struct ChrB {
 };
 #endif
 void* fn_80079150(u32);
-void fn_800B29D0(Chr*);
+void effectStateReset(Chr*);
 static inline Blend* NewBlend(u32 mode) {
     Blend* b = (Blend*)fn_80079150(0x18);
     if (b != NULL) {
@@ -64,7 +65,7 @@ static inline Blend* NewBlend(u32 mode) {
     }
     return b;
 }
-void fn_800BEC84(ChrB* c) {
+void fxEntityInit(ChrB* c) {
     c->m54 = -1;
     c->m57 = -1;
     c->m55 = -1;
@@ -82,6 +83,6 @@ void fn_800BEC84(ChrB* c) {
     c->m98 = NULL;
     c->flags = 0;
     c->flags |= 0x204C;
-    fn_800B29D0((Chr*)c);
+    effectStateReset((Chr*)c);
 }
 }

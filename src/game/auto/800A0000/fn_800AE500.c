@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_800BD280(void *);
+FE10_PROTO int fxEntityHasModel(void *);
 #else
-s32 fn_800BD280();
+s32 fxEntityHasModel();
 #endif
 
-s32 fn_800AE500(s8 *arg0) {
+s32 battleSeqGaugesMoving(s8 *arg0) {
     s32 var_r31;
     s32 var_r3;
     s8 *temp_r4;
@@ -20,9 +21,9 @@ loop_1:
         var_r3 = M2C_FIELD(var_r30, s32 *, 0x3C);
     }
 #if TARGET_PC   /* a 32-bit slot value, not a host pointer */
-    if (fn_800BD280(fe10_p32((u32)var_r3)) != 0) {
+    if (fxEntityHasModel(fe10_p32((u32)var_r3)) != 0) {
 #else
-    if (fn_800BD280(var_r3) != 0) {
+    if (fxEntityHasModel(var_r3) != 0) {
 #endif
 #if TARGET_PC
         temp_r4 = ((s8 *)fe10_p32(M2C_FIELD(var_r30, u32 *, 0x5C)));

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Walks two bone trees in step and combines their matrices.
@@ -14,16 +15,16 @@ void fn_80312378(Mtx34*, Mtx34*, Mtx34*);
 #pragma push
 #pragma inline_depth(1)
 #pragma use_lmw_stmw on
-void fn_800BF798(BoneT* a, BoneT* b, Mtx34* mA, Mtx34* mB, Mtx34* out, int d) {
+void fxWeaponJointMatrixChain(BoneT* a, BoneT* b, Mtx34* mA, Mtx34* mB, Mtx34* out, int d) {
     Mtx34 t;
     fn_80312344(&mA[IDX(a)], &mB[IDX(b)]);
     fn_80312378(&mB[IDX(b)], &b->m10, &out[IDX(b)]);
     if (d > 0 && b->m4 != NULL && a->m4 != NULL) {
-        fn_800BF798(a->m4, b->m4, mA, mB, out, d + 1);
+        fxWeaponJointMatrixChain(a->m4, b->m4, mA, mB, out, d + 1);
     }
     if (b->m8 != NULL) {
         if (a->m8 != NULL) {
-            fn_800BF798(a->m8, b->m8, mA, mB, out, d + 1);
+            fxWeaponJointMatrixChain(a->m8, b->m8, mA, mB, out, d + 1);
         } else {
             fn_80312378(&mA[IDX(a)], &b->m10, &t);
             fn_80312378(&t, &mB[IDX(b->m8)], &mB[IDX(b->m8)]);

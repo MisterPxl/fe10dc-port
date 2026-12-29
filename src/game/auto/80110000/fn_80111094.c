@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-u32 fn_80111094(s8 *arg0) {
+u32 itemSlotSellPrice(s8 *arg0) {
     u16 var_r4;
     u32 temp_r3;
     s8 *temp_r5;

@@ -7,7 +7,7 @@
 using namespace fe10::fe;
 namespace br = fe10::battle_resolve;
 
-// The .sdata slots that fn_801CFF0C (rF) reads: each holds the host address of a skill's ID
+// The .sdata slots that battleEventSkillRecordForCode (rF) reads: each holds the host address of a skill's ID
 // string (generated host data widens the Wii pointer). Declared as the game's C++ code does.
 extern "C" {
 extern void *lbl_804CA5DC, *lbl_804CA5E4, *lbl_804CA5E8, *lbl_804CA5EC, *lbl_804CA5F0, *lbl_804CA5F4,

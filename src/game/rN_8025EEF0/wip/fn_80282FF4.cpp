@@ -1,4 +1,5 @@
-/* NEAR MISS: same size; off is coloured first (r31, should be r29) so x and yy shift; fn_80282D00 in this file is a copy of the matched one. */
+#include "game/names.h"
+/* NEAR MISS: same size; off is coloured first (r31, should be r29) so x and yy shift; sysMessWinPanelStep in this file is a copy of the matched one. */
 /* Confirm dialog: per-frame update and draw */
 #pragma inline_max_size(4000)
 #include "game/rN_8025EEF0/prim2d.h"
@@ -7,16 +8,16 @@ extern "C" {
 
 extern char lbl_80373AA0[];
 extern void* lbl_804CB58C;
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
-int fn_800CA3DC(const char* s, int a, f32 v);
-void fn_801BCA5C(f32 v);
-void fn_801BCA94(void);
-void fn_8006FE30(f32 a, f32 b, f32 c, f32 d, int e);
-u16** fn_80006A0C(void* tex, int i);
-void fn_80080348(f32 a, f32 b, f32 c, f32 d);
-void fn_80080368(f32 a, f32 b, f32 c, f32 d);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800712E8(int x, int y, int a);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
+int textWidthEscaped(const char* s, int a, f32 v);
+void gfxDepthAddInState(f32 v);
+void gfxSelectScreenMatrix(void);
+void sysMessWinPanelFrameDraw(f32 a, f32 b, f32 c, f32 d, int e);
+u16** tplGetEntry(void* tex, int i);
+void gfxSetQuadCorner0(f32 a, f32 b, f32 c, f32 d);
+void gfxSetQuadCorner1(f32 a, f32 b, f32 c, f32 d);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void cursorArrowBounceDraw(int x, int y, int a);
 
 struct Dlg {
     s16 fl;
@@ -34,7 +35,7 @@ enum WinKind { WK_3B = 0x3B, WK_3C = 0x3C };
 
 #define YF(v) (s16)((off + y) + (v - p->dy) + 4)
 #define XF(v) (s16)(x + v - p->dx)
-void fn_80282D00(Dlg* p) {
+void sysMessWinPanelStep(Dlg* p) {
 /*P*/
     s16 a;
     s16 b;
@@ -73,8 +74,8 @@ void fn_80282D00(Dlg* p) {
         }
         break;
     }
-    a = fn_800CA3DC(fn_800D0864(lbl_80373AA0), -1, 1.0f);
-    b = fn_800CA3DC(fn_800D0864(lbl_80373AA0 + 7), -1, 1.0f);
+    a = textWidthEscaped(messageTextResolve(lbl_80373AA0), -1, 1.0f);
+    b = textWidthEscaped(messageTextResolve(lbl_80373AA0 + 7), -1, 1.0f);
     k = (p->st & 4) ? 0x28 : 0;
     switch (p->sel) {
     case 0:
@@ -94,8 +95,8 @@ void fn_80282D00(Dlg* p) {
     }
     if ((p->fl & 1) && p->cnt > 0) {
         p->cnt--;
-        p->cx = fn_8017F68C(p->m6, p->mA, p->max - p->cnt, p->max, 4);
-        p->cy = fn_8017F68C(p->m8, p->mC, p->max - p->cnt, p->max, 4);
+        p->cx = easeValue(p->m6, p->mA, p->max - p->cnt, p->max, 4);
+        p->cy = easeValue(p->m8, p->mC, p->max - p->cnt, p->max, 4);
     }
 }
 
@@ -107,21 +108,21 @@ static inline void icon(Dlg* p, s16 x, s16 y, u32& w, u32& h, s16& ay) {
     int ax;
 /*E*/
         m = lbl_804CB58C;
-        u16* d = *fn_80006A0C(m, 0x25);
+        u16* d = *tplGetEntry(m, 0x25);
         w = d[1];
         h = d[0];
         ax = (s16)(x + p->w / 2 - 0x18);
         ay = y + 0x10;
-        fn_8007E154();
-        fn_8007E374(m, 0x25, 0x11);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080348(ax, ay, 0.0f, 0.0f);
-        fn_80080368((int)(ax + w), (int)(ay + h), w, h);
-        fn_80080308();
+        gfxStateBegin();
+        gfxStateLoadSheetTexture(m, 0x25, 0x11);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadCorner0(ax, ay, 0.0f, 0.0f);
+        gfxSetQuadCorner1((int)(ax + w), (int)(ay + h), w, h);
+        gfxDrawEnd();
     }
 
-void fn_80282FF4(Dlg* p) {
+void sysMessWinPanelDraw(Dlg* p) {
 /*P*/
     s16 x;
     u32 w;
@@ -138,53 +139,53 @@ void fn_80282FF4(Dlg* p) {
 /*E*/
     if (!(p->st & 1)) return;
     {
-        f32 sc = fn_8017F68C(0.0f, 1.0f, p->fr, 5.0f, 0);
-        fn_8007E154();
-        fn_8007E4E4(304.0f, 244.0f, 120.0f, sc);
-        fn_8007E164();
+        f32 sc = easeValue(0.0f, 1.0f, p->fr, 5.0f, 0);
+        gfxStateBegin();
+        transformSetTranslateScale(304.0f, 244.0f, 120.0f, sc);
+        gfxStateEnd();
     }
     {
         x = 0.5f * (f32)-p->w;
         y = 0.5f * (f32)-p->h;
-        fn_801BCA5C(-10.0f);
+        gfxDepthAddInState(-10.0f);
     }
     {
-        fn_8006FE30(x, y, p->w, p->h, (p->st & 4) ? WK_3C : WK_3B);
+        sysMessWinPanelFrameDraw(x, y, p->w, p->h, (p->st & 4) ? WK_3C : WK_3B);
     }
-    fn_801BCA5C(-3.0f);
+    gfxDepthAddInState(-3.0f);
     off = (p->st & 4) ? 0x28 : 0;
     if (big(p->st) == 1) icon(p, x, y, w, h, ay);
-    fn_801BCA94();
+    gfxSelectScreenMatrix();
     s = p->line[0];
     yy = 0xE + off + y;
     for (i = 0; i < p->nline; i++) {
-        int t = fn_800CA3DC(s, -1, 1.0f);
-        fn_800CB3A8((s16)(int)-(0.5f * (f32)t - (f32)(x + p->w / 2)), yy, 1, 1, 0, 1.0f, 0.0f, s);
+        int t = textWidthEscaped(s, -1, 1.0f);
+        textDrawFormattedSized((s16)(int)-(0.5f * (f32)t - (f32)(x + p->w / 2)), yy, 1, 1, 0, 1.0f, 0.0f, s);
         s += 0x41;
         yy += 0x14;
     }
     switch (p->sel) {
     case 1:
-        fn_800CB3A8(XF(p->m20), YF(p->m22), 1, 1, 0, 1.0f, 0.0f, fn_800D0864(lbl_80373AA0));
-        fn_800CB3A8(XF(p->m24), YF(p->m26), 1, 1, 0, 1.0f, 0.0f, fn_800D0864(lbl_80373AA0 + 7));
+        textDrawFormattedSized(XF(p->m20), YF(p->m22), 1, 1, 0, 1.0f, 0.0f, messageTextResolve(lbl_80373AA0));
+        textDrawFormattedSized(XF(p->m24), YF(p->m26), 1, 1, 0, 1.0f, 0.0f, messageTextResolve(lbl_80373AA0 + 7));
         break;
     }
     s2 = p->sub[0];
     yy2 = off * 2;
     for (i2 = 0; i2 < p->nsub; i2++) {
-        int t = fn_800CA3DC(s2, -1, 1.0f);
-        fn_800CB3A8((s16)(int)-(0.5f * (f32)t - (f32)(x + p->w / 2)), (s16)(p->m22 + (yy2 + 0x20 - p->dy) + y), 1, 1, 0, 1.0f, 0.0f, s2);
+        int t = textWidthEscaped(s2, -1, 1.0f);
+        textDrawFormattedSized((s16)(int)-(0.5f * (f32)t - (f32)(x + p->w / 2)), (s16)(p->m22 + (yy2 + 0x20 - p->dy) + y), 1, 1, 0, 1.0f, 0.0f, s2);
         s2 += 0x41;
         yy2 += 0x14;
     }
-    fn_801BCA5C(13.0f);
+    gfxDepthAddInState(13.0f);
     if (p->fl & 1) {
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 100.0f, 1.0f);
-        fn_8007E164();
-        fn_801BCA5C(-20.0f);
-        fn_800712E8(p->cx, p->cy, 1);
-        fn_801BCA5C(20.0f);
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 100.0f, 1.0f);
+        gfxStateEnd();
+        gfxDepthAddInState(-20.0f);
+        cursorArrowBounceDraw(p->cx, p->cy, 1);
+        gfxDepthAddInState(20.0f);
     }
 }
 

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RC_8004BE18_HELPBOX_H
 #define RC_8004BE18_HELPBOX_H
 #include "game/rC_8004BE18/decls.h"
@@ -7,7 +8,7 @@
  * result as the first operand. Two spellings reproduce it: an int temporary
  * ("int ox = o->v60(); ox + x"), or "o->v60() - -x". */
 
-/* Help box at the entry position (fn_8004DD78 and friends). */
+/* Help box at the entry position (menuSelectSnarl and friends). */
 static inline void helpBox(Menu* b, MenuEntry* c, const char* key) {
     MenuOwner* o;
     s16 x;
@@ -18,13 +19,13 @@ static inline void helpBox(Menu* b, MenuEntry* c, const char* key) {
     y = c->y;
     o = b->owner;
     x = c->x;
-    t = fn_800D0864(key);
+    t = messageTextResolve(key);
     oy = o->v64();
     ox = o->v60();
-    fn_801A23E0(ox + x, oy + y, t, b);
+    helpWindowOpenForMessage(ox + x, oy + y, t, b);
 }
 
-/* Help box 0x3C pixels above the entry (fn_8004C6D0). */
+/* Help box 0x3C pixels above the entry (menuSelectDrop). */
 static inline void helpBoxY(Menu* b, MenuEntry* c, const char* key) {
     MenuOwner* o;
     s16 x;
@@ -33,7 +34,7 @@ static inline void helpBoxY(Menu* b, MenuEntry* c, const char* key) {
     y = c->y;
     o = b->owner;
     x = c->x;
-    t = fn_800D0864(key);
-    fn_801A23E0(o->v60() - -x, o->v64() - -y - 0x3c, t, b);
+    t = messageTextResolve(key);
+    helpWindowOpenForMessage(o->v60() - -x, o->v64() - -y - 0x3c, t, b);
 }
 #endif

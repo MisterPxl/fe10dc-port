@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80165668(void) {
+s32 aiUseItemHolyWater(void) {
     return 0;
 }

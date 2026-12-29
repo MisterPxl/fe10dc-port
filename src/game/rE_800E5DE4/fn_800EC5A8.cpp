@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
@@ -25,15 +26,15 @@ typedef struct CD { u8 pad[0x10]; FE10_BP32(CF2) v10; } CD;
 typedef struct CD { u8 pad[0x10]; CF2* v10; } CD;
 #endif
 extern "C" {
-extern int fn_801CFA90(BSeq*);
-extern int fn_801CFCE0(BSeq*);
-extern int fn_800F4700(void*, const char*);
-extern int fn_800F0994(const char*);
-extern int fn_800F0A2C(int);
-extern int fn_800F4628(void*, int);
-extern void fn_800F651C(void*, int);
-extern void fn_80083DC4(BtlProc*, int);
-extern CD* fn_800F43F0(void*);
+extern int battleEventListFirstSkill(BSeq*);
+extern int battleEventHasCode6dWithoutExtra(BSeq*);
+extern int unitAnimRecordHasSlotByName(void*, const char*);
+extern int animModeIndexByName(const char*);
+extern int animModeAlternateOf(int);
+extern int unitAnimRecordHasSlot(void*, int);
+extern void unitAnimFilesPreload(void*, int);
+extern void procScriptGotoState(BtlProc*, int);
+extern CD* unitAnimRecordForUnit(void*);
 #pragma pool_strings on
 void pool_72a0() {
     const char* volatile s;
@@ -69,7 +70,7 @@ void pool_72a0() {
 }
 
 static inline int Find(void* a, const char* const& s) {
-    if (a && fn_800F4700(a, s)) return fn_800F0994(s);
+    if (a && unitAnimRecordHasSlotByName(a, s)) return animModeIndexByName(s);
     return -1;
 }
 static inline void* Act(UObj* o) { return o ? o->actor : 0; }
@@ -81,7 +82,7 @@ static inline int Mag(void* a, int k) {
     }
     return -1;
 }
-void fn_800EC5A8(BtlProc* p) {
+void battleSeqHitMotionsChoose(BtlProc* p) {
     UObj* o = p->h1->obj;
     void* a = Act(o);
     void* b = Act(p->h2->obj);
@@ -90,7 +91,7 @@ void fn_800EC5A8(BtlProc* p) {
     p->b48 = -1;
     p->b49 = -1;
     p->b43 = 0;
-    if (fn_801CFA90(p->seq)) {
+    if (battleEventListFirstSkill(p->seq)) {
         switch (p->seq->bB) {
         case 1: p->b47 = Find(a, "\x89""\x9c""\x8b""`\x82""P"); break;
         case 2: p->b47 = Find(a, "\x89""\x9c""\x8b""`\x82""Q"); break;
@@ -113,11 +114,11 @@ void fn_800EC5A8(BtlProc* p) {
         }
         if ((int)p->seq->b1 != 6) {
             if (p->b46 & 1) {
-                k = fn_800F0A2C(p->b47);
-                if (k >= 0 && fn_800F4628(a, k)) p->b47 = k;
+                k = animModeAlternateOf(p->b47);
+                if (k >= 0 && unitAnimRecordHasSlot(a, k)) p->b47 = k;
             }
             if (p->b47 < 0) {
-                fn_80083DC4(p, 8);
+                procScriptGotoState(p, 8);
                 return;
             }
         }
@@ -125,7 +126,7 @@ void fn_800EC5A8(BtlProc* p) {
     switch (p->seq->kind) {
     case 0x6E:
     case 0x6F:
-        if (fn_801CFCE0(p->seq)) {
+        if (battleEventHasCode6dWithoutExtra(p->seq)) {
             p->b48 = Find(b, "\x83""K\x81""[\x83""h");
             p->b49 = Mag(a, p->b47);
             p->b43 = 1;
@@ -135,18 +136,18 @@ void fn_800EC5A8(BtlProc* p) {
         break;
     case 0x70:
         p->b48 = Find(b, "\x89""\xf1""\x94""\xf0""");
-        if (b && (fn_800F43F0(b)->v10->b10 & 2)) {
+        if (b && (unitAnimRecordForUnit(b)->v10->b10 & 2)) {
             p->b49 = Mag(a, p->b47);
             p->b43 = 1;
         }
         break;
     }
-    if (p->b47 >= 0) fn_800F651C(a, p->b47);
-    if (p->b48 >= 0) fn_800F651C(b, p->b48);
-    if (p->b49 >= 0) fn_800F651C(a, p->b49);
+    if (p->b47 >= 0) unitAnimFilesPreload(a, p->b47);
+    if (p->b48 >= 0) unitAnimFilesPreload(b, p->b48);
+    if (p->b49 >= 0) unitAnimFilesPreload(a, p->b49);
     if (p->seq->b9) {
-        k = fn_800F0A2C(p->b47);
-        if (k >= 0 && fn_800F4628(a, k)) fn_800F651C(a, k);
+        k = animModeAlternateOf(p->b47);
+        if (k >= 0 && unitAnimRecordHasSlot(a, k)) unitAnimFilesPreload(a, k);
     }
 }
 }

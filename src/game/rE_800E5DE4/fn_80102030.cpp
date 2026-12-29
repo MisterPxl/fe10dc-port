@@ -1,4 +1,5 @@
-/* Round 20, exact (check_regs.py: exact): fn_80102030. Self-contained. check_func.py --strict-references: MATCH. fn_80100760.cpp with exported bodies removed plus the draft from wip/fn_80101EEC.cpp. Key: the halved fade time is an inline with a local constant (int x = 0x10; return x >> 1;) compiled under #pragma opt_propagation off, which keeps the original's li r0,0x10; srawi r28,r0,1. */
+#include "game/names.h"
+/* Round 20, exact (check_regs.py: exact): transformEffectModelSwap. Self-contained. check_func.py --strict-references: MATCH. fn_80100760.cpp with exported bodies removed plus the draft from wip/fn_80101EEC.cpp. Key: the halved fade time is an inline with a local constant (int x = 0x10; return x >> 1;) compiled under #pragma opt_propagation off, which keeps the original's li r0,0x10; srawi r28,r0,1. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -94,37 +95,37 @@ typedef struct Probe { u8 pad[0x30]; void* a; } Probe;
 extern "C" {
 extern u8 lbl_803CAB38[];
 extern Pad* lbl_804CB5B8;
-extern Opt* fn_80060728(void*);
-extern void fn_800088A0(void*, f32);
-extern void fn_800F74D0(MapUnit*, int);
-extern int fn_8011B77C(void*, void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_802549C4(const char*, const Vec&, f32);
+extern Opt* gameDataSettingsPtr(void*);
+extern void gAnimSetSpeed(void*, f32);
+extern void unitModelRestartIfChanged(MapUnit*, int);
+extern int skillTableHasName(void*, void*);
+extern void procScriptGotoState(void*, int);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
 extern void* lbl_804CA58C;
 
 extern u8 lbl_80385120[];
 extern u8 lbl_80385148[];
 extern u8 lbl_80367D50[];
-extern UProc* fn_800811E4(void*, void*);
-extern void* fn_800893E4(void*, void*, Probe*);
+extern UProc* procChildSpawnByPriority(void*, void*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
 #if TARGET_PC
-extern FE10_PROTO UProc* fn_80081050(void*, p32arg);
+extern FE10_PROTO UProc* procCreate(void*, p32arg);
 #else
-extern UProc* fn_80081050(void*, int);
+extern UProc* procCreate(void*, int);
 #endif
-extern void fn_80104A70(void* a, void* b);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_800F0994(char*);
+extern FE10_PROTO ptr32<void> animModeIndexByName(char*);
 #else
-extern void* fn_800F0994(char*);
+extern void* animModeIndexByName(char*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, i32arg, int, int, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, i32arg, int, int, p32arg);
 #else
-extern void fn_80102928(MapUnit*, void*, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, void*, int, int, int);
 #endif
-extern GXColor fn_800F201C(int);
-extern int fn_80008C98(void*, int);
+extern GXColor unitTintColourAt(int);
+extern int gActorHasEventId(void*, int);
 
 
 #pragma pool_strings on
@@ -158,17 +159,17 @@ void pool_7d50() {
 }
 
 static inline void Play(MapUnit* u, char* n) {
-    fn_80102928(u, fn_800F0994(n), 2, 0, 0);
+    unitAnimRecordStart(u, animModeIndexByName(n), 2, 0, 0);
 }
 static inline UProc* Fade(MapUnit* u, int i, int n, void* parent) {
     Probe s;
     UProc* q;
     s.a = u;
-    fn_800893E4(lbl_80385148, fn_80104A70, &s);
-    q = fn_800811E4(lbl_80385148, parent);
+    nodeTableFirstResultForScript(lbl_80385148, unitProcNodeSameUnitDestroy, &s);
+    q = procChildSpawnByPriority(lbl_80385148, parent);
     q->unit = u;
     q->s3C.i = n;
-    q->s38.c = fn_800F201C(i);
+    q->s38.c = unitTintColourAt(i);
     q->s34.c = u->color;
     return q;
 }
@@ -176,14 +177,14 @@ static inline UProc* Fade2(MapUnit* u, int i, int n, int pri) {
     Probe s;
     UProc* q;
     s.a = u;
-    fn_800893E4(lbl_80385120, fn_80104A70, &s);
-    q = fn_80081050(lbl_80385120, pri);
+    nodeTableFirstResultForScript(lbl_80385120, unitProcNodeSameUnitDestroy, &s);
+    q = procCreate(lbl_80385120, pri);
     q->unit = u;
     q->s40.i = n;
-    q->s38.c = fn_800F201C(i);
+    q->s38.c = unitTintColourAt(i);
     return q;
 }
-void fn_80100760(UProc* p);
+void procMuShoveStep(UProc* p);
 
 
 #if TARGET_PC
@@ -191,16 +192,16 @@ typedef struct Task { u8 pad[0x18]; FE10_P32(UProc) owner; u8 pad1c[0x14]; FE10_
 #else
 typedef struct Task { u8 pad[0x18]; UProc* owner; u8 pad1c[0x14]; MapUnit** ctl; } Task;
 #endif
-void fn_801018F8(Task* t);
+void warpSourceFlashStart(Task* t);
 
-void fn_80101B80(Task* t);
+void warpTargetFlashStart(Task* t);
 
-void fn_80102858(UProc* p);
+void procMuDeadFlash(UProc* p);
 
 #if TARGET_PC
-FE10_PROTO UProc* fn_80103234(MapUnit* u, int i, int n, p32arg);
+FE10_PROTO UProc* unitFlashReplaceSpawn(MapUnit* u, int i, int n, p32arg);
 #else
-UProc* fn_80103234(MapUnit* u, int i, int n, int pri);
+UProc* unitFlashReplaceSpawn(MapUnit* u, int i, int n, int pri);
 #endif
 
 
@@ -222,11 +223,11 @@ typedef struct Ctl { MapUnit* m; u8 pad[0xA0]; R2438* owner; } Ctl;
 static inline BOOL Boost(R2438* p) {
     if (p->b36) {
         if (lbl_804CB5B8->Held() & 0xFFF0) return 1;
-        if (FE10_GAMESPEED(fn_80060728(lbl_803CAB38)->mode) == 2) return 1;
+        if (FE10_GAMESPEED(gameDataSettingsPtr(lbl_803CAB38)->mode) == 2) return 1;
     }
     return 0;
 }
-void fn_80102714(R2438* p);
+void procMuDeadFadeStart(R2438* p);
 
 
 typedef struct Tile8 { u8 pad[7]; u8 b7; } Tile8;
@@ -242,16 +243,16 @@ typedef struct MapData { u8 pad[0xD]; u8 g0[0x3000]; u8 g1[0x12183]; s16* g2; } 
 #endif
 extern MapData lbl_803EC898;
 extern u8 lbl_80385290[];
-extern void fn_80104AA4(void* a, void* b);
-extern void fn_80067230(MapUnit*);
-extern u8 fn_800F40F4(MapUnit*);
-extern int fn_8011799C(void*, int, int);
-extern Tile* fn_801181E8(void*, int, int);
-extern void* fn_80116658(void*, int, int);
-extern void* fn_80081194(void*, void*);
-extern void fn_800FF998(void*, MapUnit*, int);
-extern void fn_800FFFDC(void*, void*);
-extern void fn_80100384(void*);
+extern void unitProcNodeSameUnitFind(void* a, void* b);
+extern void unitMoveRangeCompute(MapUnit*);
+extern u8 headingOppositeOctant(MapUnit*);
+extern int mapSquareInBounds(void*, int, int);
+extern Tile* mapCellTerrainRecord(void*, int, int);
+extern void* mapPathDownhillWalkFrom(void*, int, int);
+extern void* spriteCreateActive(void*, void*);
+extern void muWalkProcSetup(void*, MapUnit*, int);
+extern void muWalkRouteAppend(void*, void*);
+extern void directionListHeightsSample(void*);
 
 static inline u8 DirBit(int i) {
     switch (i) {
@@ -278,7 +279,7 @@ static inline int DirY(u8 d) {
 }
 #pragma use_lmw_stmw on
 
-void* fn_80103A20(MapUnit* u, void* parent);
+void* muRunAwaySpawn(MapUnit* u, void* parent);
 
 #pragma use_lmw_stmw off
 }
@@ -287,24 +288,24 @@ void* fn_80103A20(MapUnit* u, void* parent);
 #pragma opt_propagation off
 /* ---- from rE_800E5DE4/wip/fn_80101EEC.cpp ---- */
 extern "C" {
-/* fn_80101EEC, fn_80102030: 1 word differs in each. Structs and helpers are in ../fn_80100760.cpp.
- * The original has `li r0,0x10; srawi r28,r0,1` (same as fn_800FD65C with 0xC). Half(const int&) with a
+/* transformEffectFlashStart, transformEffectModelSwap: 1 word differs in each. Structs and helpers are in ../fn_80100760.cpp.
+ * The original has `li r0,0x10; srawi r28,r0,1` (same as procUnitAwayUpdate with 0xC). Half(const int&) with a
  * literal gets everything right except it loads the constant with `lwz r0,@sda21` instead of `li`.
  * Every other form tried folds to `li r28,8` or gives `srawi r28,r28,1`: see NOTES.md. */
 static inline int Half(void) { int x = 0x10; return x >> 1; }
-void fn_80102030(Task2* t) {
+void transformEffectModelSwap(Task2* t) {
     Ctl* c = (Ctl*)t->ctl;
     R2438* o = c->owner;
     MapUnit* m = c->m;
     int n = 0x10;
-    fn_800088A0(m, 2.0f);
+    gAnimSetSpeed(m, 2.0f);
     if (Boost(o)) {
-        fn_800088A0(m, 4.0f);
+        gAnimSetSpeed(m, 4.0f);
         n = Half();
     }
-    if (fn_80008C98(m, 0)) {
+    if (gActorHasEventId(m, 0)) {
         o->u->flags |= 4;
-        fn_800F74D0(o->u, 0);
+        unitModelRestartIfChanged(o->u, 0);
         o->u->flags &= ~4;
         Fade(o->u, 0, n, o);
         o->b35 = 1;

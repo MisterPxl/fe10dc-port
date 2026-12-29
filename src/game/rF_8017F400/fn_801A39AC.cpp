@@ -1,4 +1,5 @@
-/* near miss: fn_801A32BC, about 45 lines of volatile-register differences (ScrollTo o/t; c block; last block). Saved registers and shape right. */
+#include "game/names.h"
+/* near miss: illustRoomUpdate, about 45 lines of volatile-register differences (ScrollTo o/t; c block; last block). Saved registers and shape right. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -41,11 +42,11 @@ extern u32 lbl_80388AA0[][2];
 extern const char* lbl_80388AA0[][2];
 #define FE10_GLOSS(i) lbl_80388AA0[i][0]
 #endif
-extern int fn_800C7F90(void);
-extern int fn_8025F6A0(const char*);
-extern void fn_80253EE4(const char*, f32);
-extern void fn_80083DC4(void*, int);
-extern void fn_800C835C(int, int);
+extern int fadeOverlayIsRunning(void);
+extern int dictionaryFlagTest(const char*);
+extern void soundSfxStart(const char*, f32);
+extern void procScriptGotoState(void*, int);
+extern void fadeOverlayStartMapped(int, int);
 extern double fn_80295CF0(double);
 
 static inline int Rows(GD* d, int& q) {
@@ -86,34 +87,34 @@ static inline void Clamp(GD* d) {
     k = sl - x2*3;
     lbl_804CB94C->x12 = (k % 3) * 0x92 + 0x4D;
     lbl_804CB94C->x14 = (k / 3) * 0x1C + 0x98;
-    fn_80253EE4(lbl_8036D10C + 0xD1, 0.0f);
-    fn_80083DC4(lbl_804CB948, 2);
+    soundSfxStart(lbl_8036D10C + 0xD1, 0.0f);
+    procScriptGotoState(lbl_804CB948, 2);
     }
 }
-void fn_801A39AC(void) {
+void illustRoomPictureInput(void) {
     u32 held;
     GD* d;
     u32 trig;
     d = lbl_804CB94C;
     held = lbl_804CB5B8->held();
     trig = lbl_804CB5B8->trig();
-    if (((held & 0x400) && fn_800C7F90() == 0) || ((held & 0x800) && fn_800C7F90() == 0)) {
-        fn_80253EE4(lbl_8036D10C + 0x7C, 0.0f);
-        fn_80083DC4(lbl_804CB948, 0);
-        fn_800C835C(3, 0xB4);
+    if (((held & 0x400) && fadeOverlayIsRunning() == 0) || ((held & 0x800) && fadeOverlayIsRunning() == 0)) {
+        soundSfxStart(lbl_8036D10C + 0x7C, 0.0f);
+        procScriptGotoState(lbl_804CB948, 0);
+        fadeOverlayStartMapped(3, 0xB4);
         return;
     }
-    if ((trig & 0x800008) && fn_800C7F90() == 0) {
+    if ((trig & 0x800008) && fadeOverlayIsRunning() == 0) {
         do {
             lbl_804CB94C->sel--;
             if (lbl_804CB94C->sel < 0) lbl_804CB94C->sel = d->n - 1;
-        } while (fn_8025F6A0(FE10_GLOSS(lbl_804CB94C->sel)) == 0);
+        } while (dictionaryFlagTest(FE10_GLOSS(lbl_804CB94C->sel)) == 0);
         Clamp(d);
-    } else if ((trig & 0x400004) && fn_800C7F90() == 0) {
+    } else if ((trig & 0x400004) && fadeOverlayIsRunning() == 0) {
         do {
             lbl_804CB94C->sel++;
             if (lbl_804CB94C->sel >= d->n) lbl_804CB94C->sel = 0;
-        } while (fn_8025F6A0(FE10_GLOSS(lbl_804CB94C->sel)) == 0);
+        } while (dictionaryFlagTest(FE10_GLOSS(lbl_804CB94C->sel)) == 0);
         Clamp(d);
     }
 }

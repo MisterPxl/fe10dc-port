@@ -1,17 +1,18 @@
+#include "game/names.h"
 /*
- * fn_800F98E4 (round 22 draft, `other`: size 0x99C, want 0x980; 530 of 608 words differ, mostly
- * frame offsets and scheduling). Draws a unit's ground shadow (blob) with fn_800F280C.
+ * unitShadowDraw (round 22 draft, `other`: size 0x99C, want 0x980; 530 of 608 words differ, mostly
+ * frame offsets and scheduling). Draws a unit's ground shadow (blob) with mapSplatColourAt.
  *   m: the map unit; a, b: joint indices of its model (both >= 0: the shadow is stretched and rotated
  *   between the two joints, e.g. for long monsters); alphaMul: 0..255 fade.
- * Shadow size: height above the ground d = clamp(-(z - fn_801142F0(map, x, y)), .., 5);
- * scale = fn_8001EF30(1.0, 0.1, 5.0, d) (falls off with height); size = 1e-4 * 4 * scale * 0.06 *
+ * Shadow size: height above the ground d = clamp(-(z - mapSurfaceHeightAt(map, x, y)), .., 5);
+ * scale = lerpFloat(1.0, 0.1, 5.0, d) (falls off with height); size = 1e-4 * 4 * scale * 0.06 *
  * (m->unkC6 * lbl_804CA4AC). Nothing is drawn when size is 0.
  * Two-joint case: midpoint of the joints, half-extent vector (w, h) from the first joint; if it is not
  * zero, its angle against +X (acos of the dot product of the normalised, 1000x-quantised vector with
  * {1,0,0}, negated when h < 0) rotates the quad and (w, h) is rotated back and padded by 0.2. Extents
- * times scale, at least `size`. Debug flag 0x100 (fn_8017DA30) draws two 0.2 markers at the joints
+ * times scale, at least `size`. Debug flag 0x100 (savedTimestampGetStub) draws two 0.2 markers at the joints
  * instead of the shadow (and returns).
- * One-point case: model translation (fn_8001E9E4, z - 0.5) when flag 2 is set and unkC8 < 0, else
+ * One-point case: model translation (matrixGetTranslation, z - 0.5) when flag 2 is set and unkC8 < 0, else
  * joint unkC8, else position + offset (fn_80313460) with z - 0.5. The quad is +-size.
  *
  * What differs: the original's camera constants ({0,0,-1} eye direction, {1,0,0}, four {0,1,0} up
@@ -29,13 +30,13 @@ typedef f32 Mtx34[3][4];
 extern "C" {
 extern u8 lbl_803EC898[];
 extern u8 lbl_804CA4AC;
-extern Vec fn_800076E8(void* actor, s32 idx);
-extern void fn_8001E9E4(const f32 (*m)[4], Vec* v);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_800F280C(GXColor col, int p, f32 x, f32 y);
-extern f32 fn_801142F0(void* map, f32 x, f32 y);
-extern u64 fn_8017DA30(u64 mask);
+extern Vec gActorBoneWorldPosition(void* actor, s32 idx);
+extern void matrixGetTranslation(const f32 (*m)[4], Vec* v);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void mapSplatColourAt(GXColor col, int p, f32 x, f32 y);
+extern f32 mapSurfaceHeightAt(void* map, f32 x, f32 y);
+extern u64 savedTimestampGetStub(u64 mask);
 extern double fn_80295A90(double x);
 extern void fn_80307F10(f32*, int, int);
 extern void fn_80312378(f32*, f32*, f32*);
@@ -72,7 +73,7 @@ static inline Vec XY0(f32 x, f32 y)
     return v;
 }
 
-void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
+void unitShadowDraw(MapUnit* m, int a, int b, int alphaMul)
 {
     Mtx34 mv;
     Mtx34 tmp;
@@ -93,7 +94,7 @@ void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
     f32 z = m->z;
     void* actor = m->model;
     int alpha = (alphaMul * m->unk33) / 255;
-    f32 d = -(z - fn_801142F0(lbl_803EC898, x, y));
+    f32 d = -(z - mapSurfaceHeightAt(lbl_803EC898, x, y));
     f32 scale;
     f32 size;
     f32 w, h;
@@ -101,14 +102,14 @@ void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
     if (d > 5.0f) {
         d = 5.0f;
     }
-    scale = fn_8001EF30(1.0f, 0.1f, 5.0f, d);
+    scale = lerpFloat(1.0f, 0.1f, 5.0f, d);
     size = 0.0001f * (4.0f * (scale * (0.06f * (f32)(m->unkC6 * lbl_804CA4AC))));
     if (0.0f == size) {
         return;
     }
     if (a >= 0 && b >= 0) {
-        p0 = fn_800076E8(actor, a);
-        p1 = fn_800076E8(actor, b);
+        p0 = gActorBoneWorldPosition(actor, a);
+        p1 = gActorBoneWorldPosition(actor, b);
         x = (p0.x + p1.x) * 0.5f;
         y = (p0.y + p1.y) * 0.5f;
         ang = 0.0f;
@@ -167,7 +168,7 @@ void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
                 fn_80312378(&proj[0][0], &look[0][0], &mv[0][0]);
             }
         }
-        if (fn_8017DA30(0x100)) {
+        if (savedTimestampGetStub(0x100)) {
             /* debug: also mark both end points */
             GXColor c = {0xff, 0xff, 0xff, alpha};
             {
@@ -178,8 +179,8 @@ void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
                 fn_80312D2C(&proj1[0][0], -0.2f, 0.2f, -0.2f, 0.2f, 0.5f, 0.5f, 0.5f, 0.5f);
                 fn_80312378(&proj1[0][0], &look1[0][0], &mv[0][0]);
                 fn_80307F10(&mv[0][0], 0x1E, 0);
-                fn_80021F7C(0, 0, 0, 0x1E);
-                fn_800F280C(c, 1, x, y);
+                gfxSetTextureCoordGenCached(0, 0, 0, 0x1E);
+                mapSplatColourAt(c, 1, x, y);
             }
             {
                 Vec tgt = Target(p1.x, p1.y);
@@ -189,18 +190,18 @@ void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
                 fn_80312D2C(&proj2[0][0], -0.2f, 0.2f, -0.2f, 0.2f, 0.5f, 0.5f, 0.5f, 0.5f);
                 fn_80312378(&proj2[0][0], &look2[0][0], &mv[0][0]);
                 fn_80307F10(&mv[0][0], 0x1E, 0);
-                fn_80021F7C(0, 0, 0, 0x1E);
-                fn_800F280C(c, 1, x, y);
+                gfxSetTextureCoordGenCached(0, 0, 0, 0x1E);
+                mapSplatColourAt(c, 1, x, y);
             }
             return;
         }
     } else {
         if (m->flags & 2) {
             if (m->unkC8 < 0) {
-                fn_8001E9E4((const f32 (*)[4])(m->model + 0x10), &pos);
+                matrixGetTranslation((const f32 (*)[4])(m->model + 0x10), &pos);
                 pos.z -= 0.5f;
             } else {
-                pos = fn_800076E8(m->model, m->unkC8);
+                pos = gActorBoneWorldPosition(m->model, m->unkC8);
             }
         } else {
             Vec at = *(Vec*)&m->x;
@@ -221,10 +222,10 @@ void fn_800F98E4(MapUnit* m, int a, int b, int alphaMul)
         }
     }
     fn_80307F10(&mv[0][0], 0x1E, 0);
-    fn_80021F7C(0, 0, 0, 0x1E);
+    gfxSetTextureCoordGenCached(0, 0, 0, 0x1E);
     {
         GXColor c = {0xff, 0xff, 0xff, alpha};
-        fn_800F280C(c, 1, x, y);
+        mapSplatColourAt(c, 1, x, y);
     }
 }
 }

@@ -1,5 +1,6 @@
-/* Message log draw, fn_8014FF44. */
-/* Message log: load a script into the text ring, fn_8014F288. */
+#include "game/names.h"
+/* Message log draw, messageLogWindowDraw. */
+/* Message log: load a script into the text ring, messageLogBuildFromText. */
 #include "game/rM_8014C9F8/types.h"
 struct Color { u8 r,g,b,a; };
 #if TARGET_PC
@@ -56,41 +57,41 @@ extern "C" {
 extern char lbl_80369FE8[];
 extern CT lbl_80369E70;
 extern Color lbl_80386D90[];
-extern void fn_8014FC58(void);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_80080308(void);
-extern void fn_8007E7DC(u8);
-extern void fn_8007E174(void*, int);
-extern void fn_800803F0(f32, f32, f32, f32);
-extern void fn_800804D4(int, int, int, int);
+extern void messageLogSetScissor(void);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxDrawEnd(void);
+extern void gfxSetAlphaScale(u8);
+extern void gfxStateLoadTexture(void*, int);
+extern void gfxSetQuadCorners(f32, f32, f32, f32);
+extern void gfxSetColour(int, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void (*)(void), void*);
+extern void gfxSetStateCallback(void (*)(void), void*);
 #endif
-extern void fn_80080330(f32, f32);
-extern Color* fn_800CD204(int);
-extern void fn_80080508(Color);
+extern void gfxSetQuadPos(f32, f32);
+extern Color* textColourGet(int);
+extern void gfxSetColourPacked(Color);
 extern char* fn_80291314(const char*, int);
 extern int fn_80290DDC(char*, const char*, ...);
-extern void fn_80080C24(const char*);
-extern void fn_8007E7B4(void);
-extern void fn_80179A7C(void*, int);
-extern void fn_80179888(void*, int);
-extern void fn_80179A84(void*);
+extern void gfxAppendText(const char*);
+extern void gfxClearStateCallback(void);
+extern void scrollbarSetAlpha(void*, int);
+extern void scrollbarSetScrollRow(void*, int);
+extern void scrollGaugeDraw(void*);
 extern int fn_80291188(const char*, const char*);
-extern char* fn_800C4058(const char*);
+extern char* portraitNameForKey(const char*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E41C(p32arg, p32arg, int, int);
+extern FE10_PROTO void renderTextureLoadFromTable(p32arg, p32arg, int, int);
 #else
-extern void fn_8007E41C(int, int, int, int);
+extern void renderTextureLoadFromTable(int, int, int, int);
 #endif
-extern int fn_800CA3DC(const char*, int, f32);
-extern void fn_80080A94(f32);
+extern int textWidthEscaped(const char*, int, f32);
+extern void gfxSetQuadCorner1Y(f32);
 #define LINE(m, n) ((m)->lines[((n) + 0x100) & 0xFF])
 
 static inline int FindCol(CT& t, const char* s) {
@@ -106,7 +107,7 @@ static inline int FindCol(CT& t, const char* s) {
     return -1;
 }
 
-void fn_8014FF44(Msg* m) {
+void messageLogWindowDraw(Msg* m) {
     
     int i;
     char* s;
@@ -122,20 +123,20 @@ void fn_8014FF44(Msg* m) {
     if (m->alpha < 0) {
         m->alpha = 0;
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 17.0f, 1.0f);
-    fn_8007E174(NULL, 0x10);
-    fn_8007E7DC(m->alpha);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_800803F0(16.0f, 43.0f, 592.0f, 434.0f);
-    fn_800804D4(0, 0, 0, 0xE0);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 16.0f, 1.0f);
-    fn_8007E174(NULL, 0x13);
-    fn_8007E74C(fn_8014FC58, NULL);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 17.0f, 1.0f);
+    gfxStateLoadTexture(NULL, 0x10);
+    gfxSetAlphaScale(m->alpha);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadCorners(16.0f, 43.0f, 592.0f, 434.0f);
+    gfxSetColour(0, 0, 0, 0xE0);
+    gfxDrawEnd();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 16.0f, 1.0f);
+    gfxStateLoadTexture(NULL, 0x13);
+    gfxSetStateCallback(messageLogSetScissor, NULL);
+    gfxStateEnd();
     for (i = 0; i < 0x13; i++) {
         int n = m->line - i - m->scroll / 25;
         if (n < 0) {
@@ -149,24 +150,24 @@ void fn_8014FF44(Msg* m) {
                 char buf[0x1C];
                 k = FindCol(t, s + 3);
                 if (k >= 0) {
-                    fn_8007E154();
-                    fn_8007E41C(*(int*)(m->pad4220 + 8), k, 0, 0x10);
-                    fn_8007E164();
-                    fn_800800D4(1);
-                    fn_80080388(48.0f, y + 0x16, 64.0f, 64.0f);
-                    fn_80080308();
-                    fn_8007E154();
-                    fn_8007E174(NULL, 0x13);
-                    fn_8007E164();
+                    gfxStateBegin();
+                    renderTextureLoadFromTable(*(int*)(m->pad4220 + 8), k, 0, 0x10);
+                    gfxStateEnd();
+                    gfxDrawBegin(1);
+                    gfxSetQuadRect(48.0f, y + 0x16, 64.0f, 64.0f);
+                    gfxDrawEnd();
+                    gfxStateBegin();
+                    gfxStateLoadTexture(NULL, 0x13);
+                    gfxStateEnd();
                 }
                 fn_80290DDC(buf, lbl_80369FE8 + 0x11, fn_80291314(s, '*') + 1);
-                w = 0.4f * (f32)fn_800CA3DC(fn_800C4058(buf), -1, 1.0f);
-                fn_800800D4(5);
-                fn_80080330(80.0f - w, y + 0x56);
-                fn_80080508(*fn_800CD204(0xD));
-                fn_80080A94(0.8f);
-                fn_80080C24(fn_800C4058(buf));
-                fn_80080308();
+                w = 0.4f * (f32)textWidthEscaped(portraitNameForKey(buf), -1, 1.0f);
+                gfxDrawBegin(5);
+                gfxSetQuadPos(80.0f - w, y + 0x56);
+                gfxSetColourPacked(*textColourGet(0xD));
+                gfxSetQuadCorner1Y(0.8f);
+                gfxAppendText(portraitNameForKey(buf));
+                gfxDrawEnd();
             }
         } else {
             d = 0;
@@ -178,23 +179,23 @@ void fn_8014FF44(Msg* m) {
             {
                 d = -4;
             }
-            fn_800800D4(6);
-            fn_80080508(lbl_80386D90[(s8)s[0] - 0x30]);
-            fn_80080330(128.0f, y + d);
-            fn_80080C24(s + 1);
-            fn_80080308();
+            gfxDrawBegin(6);
+            gfxSetColourPacked(lbl_80386D90[(s8)s[0] - 0x30]);
+            gfxSetQuadPos(128.0f, y + d);
+            gfxAppendText(s + 1);
+            gfxDrawEnd();
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     if (m->obj != NULL) {
-        fn_80179A7C(m->obj, (u8)m->alpha);
-        fn_80179888(m->obj, m->h423A - m->scroll);
-        fn_80179A84(m->obj);
+        scrollbarSetAlpha(m->obj, (u8)m->alpha);
+        scrollbarSetScrollRow(m->obj, m->h423A - m->scroll);
+        scrollGaugeDraw(m->obj);
     }
-    fn_8007E154();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
 }
 }

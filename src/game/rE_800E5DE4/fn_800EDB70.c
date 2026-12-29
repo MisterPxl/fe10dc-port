@@ -1,87 +1,88 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/evproc.h"
 
-/* Separate file: fn_800EA810 must not be visible for auto-inlining. */
-void* fn_800EDB70(void* parent) {
+/* Separate file: ballistaSceneOpen must not be visible for auto-inlining. */
+void* procOnBtSeqSpawn(void* parent) {
     if (*(u32*)(lbl_803C8E80 + 0x15EC) & 0x200) {
-        return fn_800EA810(parent);
+        return ballistaSceneOpen(parent);
     }
-    return fn_80081194(lbl_80384B90, parent);
+    return spriteCreateActive(lbl_80384B90, parent);
 }
 
-int fn_800EDB98(MsgProc* m, s32* v) {
+int battlePopupDepthLimit(MsgProc* m, s32* v) {
     if (*v >= m->width) {
         *v = m->width - 1;
     }
     return 0;
 }
 
-void fn_800EDBB8(MsgProc* m) {
+void effectIconDraw(MsgProc* m) {
     Vec s;
-    fn_80011B90(0, &m->pos, &s);
-    fn_8007E154();
-    fn_8007E4E4(s.x, s.y + m->offY, m->width, lbl_804CD9B8);
+    gCameraProjectPoint(0, &m->pos, &s);
+    gfxStateBegin();
+    transformSetTranslateScale(s.x, s.y + m->offY, m->width, lbl_804CD9B8);
 #if TARGET_PC
-    fn_8007E374(m->font, (void*)0x1C, 0x11);
+    gfxStateLoadSheetTexture(m->font, (void*)0x1C, 0x11);
 #else
-    fn_8007E374(m->font, 0x1C, 0x11);
+    gfxStateLoadSheetTexture(m->font, 0x1C, 0x11);
 #endif
-    fn_8007E7DC(m->alpha);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(lbl_804CD9BC, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9C4, lbl_804CD9C8);
-    fn_80080578(0);
-    fn_80080308();
-    fn_8007E7F4();
+    gfxSetAlphaScale(m->alpha);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(lbl_804CD9BC, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9C4, lbl_804CD9C8);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxResetState();
 }
 
-void fn_800EDC80(MsgProc* m) {
+void effectIconInit(MsgProc* m) {
     m->timer = 0;
     m->alpha = 0xFF;
-    m->font = fn_8001D3B4(lbl_80367458);
+    m->font = sheetLoad(lbl_80367458);
 #if TARGET_PC
-    fn_80177284((uintptr_t)fn_800EDBB8, m);
+    procAutoSpawn((uintptr_t)effectIconDraw, m);
 #else
-    fn_80177284(fn_800EDBB8, m);
+    procAutoSpawn(effectIconDraw, m);
 #endif
 }
 
-void fn_800EDCD8(MsgProc* m) {
-    fn_8001D424(m->font);
+void effectIconSheetRelease(MsgProc* m) {
+    sheetHandleRelease(m->font);
 }
 
 /* Bounce-in: offY follows a parabola over 8 frames. */
-void fn_800EDCE0(MsgProc* m) {
+void effectIconBounceUpdate(MsgProc* m) {
     f32 k = 4.0f;
     f32 r;
     m->timer++;
-    r = fn_8001EBC8(2, 0.0f, 2.0f * k, 8.0f, m->timer);
+    r = easeOutCurve(2, 0.0f, 2.0f * k, 8.0f, m->timer);
     m->offY = (r - k) * (r - k) - k * k;
     if (m->timer >= 8) {
         m->timer = 0;
-        fn_80083B78(m);
+        nodeUnblock(m);
     }
 }
 
 /* Fade: alpha 255 -> 0 over 12 frames. */
-void fn_800EDD88(MsgProc* m) {
+void effectIconFadeUpdate(MsgProc* m) {
     m->timer++;
-    m->alpha = fn_8001EF30(255.0f, 0.0f, 12.0f, m->timer);
+    m->alpha = lerpFloat(255.0f, 0.0f, 12.0f, m->timer);
     if (m->timer >= 0xC) {
         m->timer = 0;
-        fn_80083B78(m);
+        nodeUnblock(m);
     }
 }
 
-void fn_800EDE14(Vec* pos, void* parent) {
+void noDamageIconSpawn(Vec* pos, void* parent) {
     s32 w = 500;
     s32 width;
     MsgProc* m;
-    fn_800893E4(lbl_80384E00, fn_800EDB98, &w);
+    nodeTableFirstResultForScript(lbl_80384E00, battlePopupDepthLimit, &w);
     width = w;
 #if TARGET_PC
-    m = (MsgProc *)fn_80081050(lbl_80384E00, parent);
+    m = (MsgProc *)procCreate(lbl_80384E00, parent);
 #else
-    m = fn_80081050(lbl_80384E00, parent);
+    m = procCreate(lbl_80384E00, parent);
 #endif
     MsgProc_SetPos(m, *pos);
     m->width = width;
@@ -89,7 +90,7 @@ void fn_800EDE14(Vec* pos, void* parent) {
     m->unk60 = 0;
 }
 
-void fn_800EDEC8(
+void effectIconSpawnActive(
 #if TARGET_PC
 fe10_vec3 posv, void* parent
 #else
@@ -102,69 +103,69 @@ Vec* pos, void* parent
     s32 w = 500;
     s32 width;
     MsgProc* m;
-    fn_800893E4(lbl_80384E00, fn_800EDB98, &w);
+    nodeTableFirstResultForScript(lbl_80384E00, battlePopupDepthLimit, &w);
     width = w;
-    m = (MsgProc*)fn_80081194(lbl_80384E00, parent);
+    m = (MsgProc*)spriteCreateActive(lbl_80384E00, parent);
     MsgProc_SetPos(m, *pos);
     m->width = width;
     m->unk58 = 0;
     m->unk60 = 0;
 }
 
-void fn_800EDF7C(MsgProc* m) {
+void missIconDraw(MsgProc* m) {
     Vec s;
-    fn_80011B90(0, &m->pos, &s);
-    fn_8007E154();
-    fn_8007E4E4(s.x + m->offY, s.y, m->width, lbl_804CD9B8);
+    gCameraProjectPoint(0, &m->pos, &s);
+    gfxStateBegin();
+    transformSetTranslateScale(s.x + m->offY, s.y, m->width, lbl_804CD9B8);
 #if TARGET_PC
-    fn_8007E374(m->font, (void*)0x1D, 0x11);
+    gfxStateLoadSheetTexture(m->font, (void*)0x1D, 0x11);
 #else
-    fn_8007E374(m->font, 0x1D, 0x11);
+    gfxStateLoadSheetTexture(m->font, 0x1D, 0x11);
 #endif
-    fn_8007E7DC(m->alpha);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(lbl_804CD9EC, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9F0, lbl_804CD9C8);
-    fn_80080578(0);
-    fn_80080308();
-    fn_8007E7F4();
+    gfxSetAlphaScale(m->alpha);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(lbl_804CD9EC, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9C0, lbl_804CD9F0, lbl_804CD9C8);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxResetState();
 }
 
-void fn_800EE044(MsgProc* m) {
+void missIconInit(MsgProc* m) {
     m->timer = 0;
     m->alpha = 0xFF;
-    m->font = fn_8001D3B4(lbl_80367458);
+    m->font = sheetLoad(lbl_80367458);
     m->offY = -32.0f; /* lbl_804CD9F4 */
 #if TARGET_PC
-    fn_80177284((uintptr_t)fn_800EDF7C, m);
+    procAutoSpawn((uintptr_t)missIconDraw, m);
 #else
-    fn_80177284(fn_800EDF7C, m);
+    procAutoSpawn(missIconDraw, m);
 #endif
 }
 
-void fn_800EE0A4(MsgProc* m) {
-    fn_8001D424(m->font);
+void missIconEnd(MsgProc* m) {
+    sheetHandleRelease(m->font);
 }
 
-void fn_800EE0AC(MsgProc* m) {
+void missIconSlideInUpdate(MsgProc* m) {
     m->timer++;
-    m->offY = fn_8001EBC8(2, -32.0f, 0.0f, 8.0f, m->timer);
+    m->offY = easeOutCurve(2, -32.0f, 0.0f, 8.0f, m->timer);
     if (m->timer >= 8) {
         m->timer = 0;
-        fn_80083B78(m);
+        nodeUnblock(m);
     }
 }
 
-void fn_800EE130(MsgProc* m) {
+void missIconFadeUpdate(MsgProc* m) {
     m->timer++;
-    m->alpha = fn_8001EF30(255.0f, 0.0f, 12.0f, m->timer);
+    m->alpha = lerpFloat(255.0f, 0.0f, 12.0f, m->timer);
     if (m->timer >= 0xC) {
         m->timer = 0;
-        fn_80083B78(m);
+        nodeUnblock(m);
     }
 }
 
-void fn_800EE1BC(
+void missIconSpawn(
 #if TARGET_PC
 fe10_vec3 posv, void* parent
 #else
@@ -177,12 +178,12 @@ Vec* pos, void* parent
     s32 w = 500;
     s32 width;
     MsgProc* m;
-    fn_800893E4(lbl_80384E44, fn_800EDB98, &w);
+    nodeTableFirstResultForScript(lbl_80384E44, battlePopupDepthLimit, &w);
     width = w;
 #if TARGET_PC
-    m = (MsgProc *)fn_80081050(lbl_80384E44, parent);
+    m = (MsgProc *)procCreate(lbl_80384E44, parent);
 #else
-    m = fn_80081050(lbl_80384E44, parent);
+    m = procCreate(lbl_80384E44, parent);
 #endif
     MsgProc_SetPos(m, *pos);
     m->width = width;
@@ -190,54 +191,54 @@ Vec* pos, void* parent
     m->unk60 = 0;
 }
 
-void fn_800EE270(Vec pos, void* parent) {
+void missIconSpawnActive(Vec pos, void* parent) {
     s32 w = 500;
     s32 width;
     MsgProc* m;
-    fn_800893E4(lbl_80384E44, fn_800EDB98, &w);
+    nodeTableFirstResultForScript(lbl_80384E44, battlePopupDepthLimit, &w);
     width = w;
-    m = (MsgProc*)fn_80081194(lbl_80384E44, parent);
+    m = (MsgProc*)spriteCreateActive(lbl_80384E44, parent);
     MsgProc_SetPos(m, pos);
     m->width = width;
     m->unk58 = 0;
     m->unk60 = 0;
 }
 
-void fn_800EE48C(MsgProc* m) {
+void numberPopupInit(MsgProc* m) {
     m->timer = 0;
     m->offY = 0.0f;
     m->alpha = 0;
-    m->font = fn_8001D3B4(lbl_80367458);
+    m->font = sheetLoad(lbl_80367458);
 #if TARGET_PC
-    fn_80177284((uintptr_t)fn_800EE324, m);
+    procAutoSpawn((uintptr_t)numberPopupDraw, m);
 #else
-    fn_80177284(fn_800EE324, m);
+    procAutoSpawn(numberPopupDraw, m);
 #endif
 }
 
-void fn_800EE4E8(MsgProc* m) {
-    fn_8001D424(m->font);
+void numberPopupEnd(MsgProc* m) {
+    sheetHandleRelease(m->font);
 }
 
-void fn_800EE4F0(MsgProc* m) {
+void numberPopupPulseUpdate(MsgProc* m) {
     m->timer++;
-    m->offY = -fn_8001EF44(0xC, m->timer, 0.0f, 20.0f);
-    m->alpha = fn_8001EF30(0.0f, 255.0f, 12.0f, m->timer);
+    m->offY = -lerpPingPongFloat(0xC, m->timer, 0.0f, 20.0f);
+    m->alpha = lerpFloat(0.0f, 255.0f, 12.0f, m->timer);
     if (m->timer >= 0xC) {
         m->timer = 0;
-        fn_80083B78(m);
+        nodeUnblock(m);
     }
 }
 
-void fn_800EE598(MsgProc* m) {
+void numberPopupFadeUpdate(MsgProc* m) {
     m->timer++;
-    m->alpha = fn_8001EF30(255.0f, 0.0f, 16.0f, m->timer);
+    m->alpha = lerpFloat(255.0f, 0.0f, 16.0f, m->timer);
     if (m->timer == 0x10) {
-        fn_80083B78(m);
+        nodeUnblock(m);
     }
 }
 
-void fn_800EE61C(
+void numberPopupSpawn(
 #if TARGET_PC
 const Vec* posp, int n, void* parent
 #else
@@ -252,12 +253,12 @@ Vec pos, int n, void* parent
     MsgProc* m;
     if (n) {
         w = 500;
-        fn_800893E4(lbl_80384E88, fn_800EDB98, &w);
+        nodeTableFirstResultForScript(lbl_80384E88, battlePopupDepthLimit, &w);
         width = w;
 #if TARGET_PC
-        m = (MsgProc *)fn_80081050(lbl_80384E88, parent);
+        m = (MsgProc *)procCreate(lbl_80384E88, parent);
 #else
-        m = fn_80081050(lbl_80384E88, parent);
+        m = procCreate(lbl_80384E88, parent);
 #endif
         MsgProc_SetPos(m, pos);
         m->width = width;
@@ -266,15 +267,15 @@ Vec pos, int n, void* parent
     }
 }
 
-void fn_800EE6CC(Vec pos, int n, void* parent) {
+void numberPopupSpawnActive(Vec pos, int n, void* parent) {
     s32 w;
     s32 width;
     MsgProc* m;
     if (n) {
         w = 500;
-        fn_800893E4(lbl_80384E88, fn_800EDB98, &w);
+        nodeTableFirstResultForScript(lbl_80384E88, battlePopupDepthLimit, &w);
         width = w;
-        m = (MsgProc*)fn_80081194(lbl_80384E88, parent);
+        m = (MsgProc*)spriteCreateActive(lbl_80384E88, parent);
         MsgProc_SetPos(m, pos);
         m->width = width;
         m->unk58 = n;
@@ -282,10 +283,10 @@ void fn_800EE6CC(Vec pos, int n, void* parent) {
     }
 }
 
-void fn_800EE77C(void) {
-    fn_8023F1A0(lbl_80367458, 0);
+void effectIconFilesPreload(void) {
+    filePreloadByName(lbl_80367458, 0);
 }
 
-void fn_800EE78C(void) {
-    fn_8023F880(lbl_80367458);
+void effectIconFilesReadyCond(void) {
+    fileTableIsReady(lbl_80367458);
 }

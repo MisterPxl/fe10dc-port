@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO void fn_80079210(void *);
@@ -5,7 +6,7 @@ FE10_PROTO void fn_80079210(void *);
 M2C_UNK fn_80079210(s32);
 #endif
 
-void fn_8021721C(
+void shopPreviewModelFree(
 #if TARGET_PC
 void *arg0
 #else

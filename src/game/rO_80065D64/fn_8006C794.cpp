@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Level-up experience award, split from fn_8006C2D0.cpp's context. */
 /* Battle: experience, 8006C2D0..8006DE18. */
 #include "game/rO_80065D64/trap.h"
@@ -99,38 +100,38 @@ extern u8 lbl_803CAB38[];
 extern f32 lbl_804CD008;
 extern u32 lbl_803CB860[];
 extern u8 lbl_8037FA70[];
-extern u8 fn_8010E398(u8*, u8*);
-extern Mode2* fn_80060728(void*);
-extern u8 fn_801204E8(BU*);
-extern int fn_8011B77C(void*, void*);
+extern u8 armyRelation(u8*, u8*);
+extern Mode2* gameDataSettingsPtr(void*);
+extern u8 unitExpUntilLevelCapClamped(BU*);
+extern int skillTableHasName(void*, void*);
 extern void* lbl_804CA4FC;
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4EC;
-extern int fn_80126B0C(BU*);
-extern void fn_8002600C(void*, int, int);
-extern void fn_8006D19C(BU*, int, u8*);
-extern void fn_80062A7C(void*, u8);
-extern void fn_80062A8C(void*, u8);
-extern u8 fn_801207B4(BU*, u8);
-extern u8 fn_8006CA04(BU*, BU*);
-extern u8 fn_8006CB24(BU*, BU*);
-extern u16** fn_80030CF4(BU*);
-extern s16 fn_8010EA40(void);
-extern s16 fn_8010ED38(void);
-extern s16 fn_8010EB70(void);
-extern s16 fn_8010E9AC(void);
-extern s16 fn_8010EAD8(void);
-extern u8 fn_80126BA4(BU*);
-extern u8 fn_80126C28(BU*);
-extern u8 fn_80126D28(BU*);
-extern void fn_80126B80(Unit*, u8);
-extern void fn_801282F0(Unit*, u8*);
-extern void fn_80026CD8(Battle*, BU*, int);
-extern void fn_80194524(void*);
+extern int unitGetExperience(BU*);
+extern void eventPushValue(void*, int, int);
+extern void unitExperienceAddWithLevelUp(BU*, int, u8*);
+extern void gameDataPlayerExpTotalAdd(void*, u8);
+extern void gameDataOtherArmyExpTotalAdd(void*, u8);
+extern u8 unitAdjustExpGain(BU*, u8);
+extern u8 battleExpForFight(BU*, BU*);
+extern u8 battleExpKillBonus(BU*, BU*);
+extern u16** battleUnitSecondSlotPtr(BU*);
+extern s16 difficultyFightExpBase(void);
+extern s16 difficultyFightExpAnimalizeBonus(void);
+extern s16 difficultyFightExpPercent(void);
+extern s16 difficultyKillExpBase(void);
+extern s16 difficultyKillExpPercent(void);
+extern u8 unitEffectiveLevel(BU*);
+extern u8 unitLevelForExpCalc(BU*);
+extern u8 unitExpKillBonus(BU*);
+extern void unitSetExperience(Unit*, u8);
+extern void unitAddStatBonuses(Unit*, u8*);
+extern void battleInitFromTableWithUnit(Battle*, BU*, int);
+extern void procGrowSeqSpawn(void*);
 
-void fn_8006C2D0(u8** p);
+void menuDescInitPlateTable(u8** p);
 
-int fn_8006C2E4(VThing* t);
+int menuNodeBSlot58CallSlot50Sub4(VThing* t);
 
 
 extern char lbl_804CA3A0[8];
@@ -145,19 +146,19 @@ struct G2 { u32 f0; FE10_P32(char) s4; u32 f8; s16 hC; s16 hE; s16 h10; s16 h12;
 #else
 struct G2 { u32 f0; char* s4; u32 f8; s16 hC; s16 hE; s16 h10; s16 h12; };
 #endif
-extern void* fn_800D0864(char*);
+extern void* messageTextResolve(char*);
 
 
-int fn_8006C35C(G2* g);
+int menuPaneMinOfShort10And12(G2* g);
 
-int fn_8006C380(VThing* t);
+int menuPaneCenterYAlt(VThing* t);
 
-int fn_8006C3B8(VThing* t);
+int menuPaneCenterXAlt(VThing* t);
 
 
 static inline u8 CapExp(BU* u, u8 exp) {
-    if (exp > (u8)fn_801204E8(u)) {
-        exp = fn_801204E8(u);
+    if (exp > (u8)unitExpUntilLevelCapClamped(u)) {
+        exp = unitExpUntilLevelCapClamped(u);
     }
     return exp;
 }
@@ -167,15 +168,15 @@ static inline BOOL ApplyExp(Battle* b, BU* u, u8 exp) {
         switch (u->u.team[8]) {
         case 0:
         case 5:
-            fn_8002600C(b->log, 0x2D, (u8)fn_80126B0C(u));
-            fn_8002600C(b->log, 0x2E, exp);
+            eventPushValue(b->log, 0x2D, (u8)unitGetExperience(u));
+            eventPushValue(b->log, 0x2E, exp);
             u->gain = exp;
-            fn_8006D19C(u, exp, b->log);
-            fn_80062A7C(lbl_803CAB38, exp);
+            unitExperienceAddWithLevelUp(u, exp, b->log);
+            gameDataPlayerExpTotalAdd(lbl_803CAB38, exp);
             return 1;
         default:
-            fn_8002600C(b->log, 0x2D, (u8)fn_80126B0C(u));
-            fn_80062A8C(lbl_803CAB38, exp);
+            eventPushValue(b->log, 0x2D, (u8)unitGetExperience(u));
+            gameDataOtherArmyExpTotalAdd(lbl_803CAB38, exp);
             return 0;
         }
     }
@@ -184,36 +185,36 @@ static inline BOOL ApplyExp(Battle* b, BU* u, u8 exp) {
 
 static inline u8 CalcExp(BU* w, BU* l) {
     u8 exp;
-    if (fn_8011B77C(l->u.skills, lbl_804CA4FC)) {
+    if (skillTableHasName(l->u.skills, lbl_804CA4FC)) {
         exp = 0;
     } else {
         u8 base;
         if (w->b492 == 0) {
             base = 1;
         } else {
-            u8 v = fn_8006CB24(w, l);
-            u8 r = fn_8006CA04(w, l);
+            u8 v = battleExpKillBonus(w, l);
+            u8 r = battleExpForFight(w, l);
             base = r + v;
         }
-        exp = CapExp(w, fn_801207B4(w, base));
+        exp = CapExp(w, unitAdjustExpGain(w, base));
         w->gain = exp;
     }
     return exp;
 }
 
-void fn_8006C440(Battle* b);
+void battleExpAwardForUnit(Battle* b);
 
-void fn_8006C794(Battle* b);
+void battleStaffExpAward(Battle* b);
 
-void fn_8006C8E0(Battle* b, u8 x);
+void battleExpPushEventForDuel(Battle* b, u8 x);
 
-u8 fn_8006CA04(BU* w, BU* l);
+u8 battleExpForFight(BU* w, BU* l);
 
-u8 fn_8006CB24(BU* w, BU* l);
+u8 battleExpKillBonus(BU* w, BU* l);
 
-void fn_8006CC40(BU* u);
+void battleFighterWriteBackExp(BU* u);
 
-void fn_8006CCAC(Battle* b, BU* u, u8 x, void* o, int f);
+void unitExperienceAwardWithGrowth(Battle* b, BU* u, u8 x, void* o, int f);
 
 struct BattleLog {
     u8 x[0x20];    /* 0 */
@@ -232,42 +233,42 @@ struct BattleLog {
 };
 extern BattleLog lbl_803C8DA0;
 extern Battle lbl_803C8E80;
-extern void fn_80026C44(Battle*, void*, void*);
-extern void fn_8011FFD0(BU*);
-extern void fn_8002ED4C(BU*, int, int);
-extern int fn_80122720(BU*);
-extern int fn_80122770(BU*);
-extern int fn_80122880(BU*);
-extern int fn_80122990(BU*);
-extern int fn_80122AA0(BU*);
-extern int fn_80122BB0(BU*);
-extern int fn_80122C20(BU*);
-extern int fn_80122D30(BU*);
-extern int fn_8012408C(BU*);
-extern int fn_8012401C(BU*);
-extern void fn_8002CEB0(Battle*);
-extern void fn_8006DCF0(BU*, u8*);
-extern int fn_80089D68(int);
-extern int fn_801D3DEC(void);
-extern int fn_80058718(void);
-extern void fn_8006D380(BU*, u8*);
-extern void fn_8006D790(BU*, u8*);
+extern void battleInitDuelFromTemplates(Battle*, void*, void*);
+extern void unitApplyClassChange(BU*);
+extern void weaponSlotSetByRange(BU*, int, int);
+extern int unitLaguzMaxHp(BU*);
+extern int unitLaguzStrength(BU*);
+extern int unitLaguzMagic(BU*);
+extern int unitLaguzSkill(BU*);
+extern int unitLaguzSpeed(BU*);
+extern int unitLaguzLuck(BU*);
+extern int unitLaguzDefense(BU*);
+extern int unitLaguzResistance(BU*);
+extern int unitEffectiveMovement(BU*);
+extern int unitWeightBase(BU*);
+extern void battleSceneRecordFill(Battle*);
+extern void unitStatGainsPushEvents(BU*, u8*);
+extern int randPercentCheck(int);
+extern int basesProcActiveCheck(void);
+extern int sallyProcIsRunning(void);
+extern void levelUpGainsRoll(BU*, u8*);
+extern void levelUpGainsApply(BU*, u8*);
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_8006CE30(Battle* b, void* x);
+void battleClassChangeRecordSetup(Battle* b, void* x);
 #pragma pop
 
-void fn_8006D19C(BU* u, int gain, u8* log);
+void unitExperienceAddWithLevelUp(BU* u, int gain, u8* log);
 
-int fn_8006D2C8(s16 v, int a);
+int statGrowthRollCount(s16 v, int a);
 
-void fn_8006DCF0(BU* u, u8* log);
+void unitStatGainsPushEvents(BU* u, u8* log);
 
 struct Grow { u8 v[8]; };
-extern s16 fn_80122F14(BU*, int);
-extern s16 fn_80122E8C(BU*, int);
-extern int fn_8006D2C8(s16, int);
+extern s16 unitStatRoomToCap(BU*, int);
+extern s16 unitStatBonusByIndex(BU*, int);
+extern int statGrowthRollCount(s16, int);
 extern void* lbl_804CA6C8;
 
 static inline u8 GetS(const u8* s, int i) {
@@ -414,59 +415,59 @@ static inline Grow GrowOf(BU* u) {
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_8006D380(BU* u, u8* d);
+void levelUpGainsRoll(BU* u, u8* d);
 #pragma pop
 
-extern void fn_80030D98(BU*);
-extern void fn_80128558(Unit*, s8);
-extern s8 fn_801284C4(BU*);
+extern void battleTransformGaugeAdvance(BU*);
+extern void unitSetTransformGauge(Unit*, s8);
+extern s8 unitGetTransformGauge(BU*);
 
-void fn_8006DE18(Battle* b);
+void battleTransformGaugeAdvanceBoth(Battle* b);
 
-void fn_8006DE7C(BU* u);
+void battleTransformGaugeWriteBack(BU* u);
 
 extern char lbl_803622BC[];
-extern void fn_8023F1A0(const char*, int);
-extern void fn_801C6EAC(const char*, const char*, char*);
-extern void fn_800068A0(void*, const char*);
-extern void fn_80006A2C(void*);
+extern void filePreloadByName(const char*, int);
+extern void pathBuildLanguage(const char*, const char*, char*);
+extern void tplLoadAndBind(void*, const char*);
+extern void tplRelease(void*);
 extern void* lbl_804CB580;
 extern void* lbl_804CB584;
 extern void* lbl_804CB588;
 extern void* lbl_804CB58C;
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E720(f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxDepthAdd(f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
 
-void fn_8006DECC(void);
+void windowRouteFilesPreload(void);
 
-void fn_8006DF48(void);
+void languageTplLoad(void);
 
-void fn_8006DFC4(void);
+void languageTplRelease(void);
 
-void fn_8006E030(f32 v);
+void gfxDepthAddScoped(f32 v);
 
-void fn_8006E068(void);
+void gfxStateClearTextureScoped(void);
 #if TARGET_PC
 int fe10_scripts_staff_exp(void* unit, void* target, int exp); /* port/mods */
 #endif
-void fn_8006C794(Battle* b) {
+void battleStaffExpAward(Battle* b) {
     u8 e;
-    if ((u8)fn_801204E8(&b->a)) {
-        fn_8002600C(b->log, 0x2B, 0);
-        void* p = fn_80030CF4(&b->a);
+    if ((u8)unitExpUntilLevelCapClamped(&b->a)) {
+        eventPushValue(b->log, 0x2B, 0);
+        void* p = battleUnitSecondSlotPtr(&b->a);
 #if TARGET_PC
         u16* q = ((u16*)fe10_p32(*(u32*)(p)));
 #else
         u16* q = *(u16**)p;
 #endif
         u16 v = q[8];
-        e = fn_801207B4(&b->a, v / 20 + 10);
+        e = unitAdjustExpGain(&b->a, v / 20 + 10);
         e = CapExp(&b->a, e);
 #if TARGET_PC
         e = CapExp(&b->a, (u8)fe10_scripts_staff_exp(&b->a, &b->b, e));

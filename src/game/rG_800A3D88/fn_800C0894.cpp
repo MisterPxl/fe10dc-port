@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Attached effect: detach (names guessed). */
 #include "game/rG_800A3D88/types.h"
 
@@ -31,12 +32,12 @@ struct Eff {
 };
 #endif
 extern u8 lbl_803825A8[];
-void fn_800829CC(void*, void*);
-void fn_800C1064(Eff*, int);
-void fn_801780B0(void*);
+void nodeDestroyChildrenWithScript(void*, void*);
+void fxWeaponFadeOut(Eff*, int);
+void trailProcStop(void*);
 
 static inline int EffHas(const Eff* e, int m) { return e->m46 & m; }
-void fn_800C0894(Eff* e) {
+void fxWeaponFlightEnd(Eff* e) {
     Mdl* m;
     if (e->m34 != NULL) {
         if (EffHas(e, 2) && e->m38 != NULL) {
@@ -48,11 +49,11 @@ void fn_800C0894(Eff* e) {
             e->m46 &= ~2;
             if (e->m38->m21 & 4) {
                 e->m46 &= ~0x10;
-                fn_800C1064(e, 0);
-                fn_800829CC(e, lbl_803825A8);
+                fxWeaponFadeOut(e, 0);
+                nodeDestroyChildrenWithScript(e, lbl_803825A8);
             }
             if (e->m40 != NULL) {
-                fn_801780B0(e->m40);
+                trailProcStop(e->m40);
                 e->m40 = NULL;
             }
             e->m46 &= ~0x40;

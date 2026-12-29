@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* Bits and growth, 8012E440, 8012E618, 8012EC2C. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
-extern u8* fn_8010B250(int);
+extern u8* divineRecordAt(int);
 static inline void BitSet(u32* p, u32 k) {
     while (k >= 32) {
         k -= 32;
@@ -33,7 +34,7 @@ static inline BOOL BitTestI(u32* p, int k) {
     return BitTest(p, k);
 }
 
-void fn_8012E440(Unit* u, int k, int i) {
+void unitSupportRankSeenSet(Unit* u, int k, int i) {
     if (k >= 0) {
         switch (i) {
         case 3:
@@ -49,7 +50,7 @@ void fn_8012E440(Unit* u, int k, int i) {
     }
 }
 
-BOOL fn_8012E618(Unit* u, int k, int i) {
+BOOL unitSupportRankSeenTest(Unit* u, int k, int i) {
     BOOL r;
     if (k < 0) {
         return 0;
@@ -71,9 +72,9 @@ BOOL fn_8012E618(Unit* u, int k, int i) {
 
 
 static inline s8 Kk(Unit* u) { if (*(s8*)&u->u118 == -1) { return *((s8*)u->person + 0xe1); } return *(s8*)&u->u118; }
-void fn_8012EC2C(Unit* u, int n, u8* o) {
+void unitAddAffinityBonus(Unit* u, int n, u8* o) {
     
-    u8* c = fn_8010B250((u8)Kk(u));
+    u8* c = divineRecordAt((u8)Kk(u));
     o[4] += n * c[4];
     o[5] += n * c[5];
     o[6] += n * c[6];

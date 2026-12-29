@@ -1,4 +1,5 @@
-/* Round 20, exact (check_func.py --strict-references --symbol-map fn_800C7850.symbols.json: MATCH): fn_800C7850, fn_800C78FC, fn_800C79A0.
+#include "game/names.h"
+/* Round 20, exact (check_func.py --strict-references --symbol-map faceSystemInit.symbols.json: MATCH): faceSystemInit, sheetCacheAge, sheetCacheAcquire.
    Self-contained: fn_800C725C.cpp with its exported bodies removed plus the three functions.
    Key fact: the face cache at lbl_803E7200 is four pooled file statics (res +0, key +0x20, del +0x40, ref +0x50), not one struct;
    the FaceCache struct used by the other files of this region describes the same memory. */
@@ -19,17 +20,17 @@ extern u32 lbl_804CB700;
 extern const f32 lbl_804CD560;
 extern const f32 lbl_804CD588;
 
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
-void* fn_80081050(void*, void*);
-void* fn_80081194(void*, void*);
-void fn_80081A90(void*);
-void fn_800C3E70(void*, char*);
-void fn_80006A2C(void*);
-void* fn_800C3FD0(void*);
-void fn_800068EC(void*, char*, int);
-void fn_800C3EE0(void*, u16);
-void fn_800C3F64(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
+void* procCreate(void*, void*);
+void* spriteCreateActive(void*, void*);
+void nodeDestroy(void*);
+void facePathForSheet(void*, char*);
+void tplRelease(void*);
+void* faceIdDummy(void*);
+void tplLoadAndBindFlags(void*, char*, int);
+void faceFilePreloadForKey(void*, u16);
+void faceImageNameBuild(void*);
 
 struct FaceX {
     u8 pad[0x40];
@@ -45,27 +46,27 @@ struct FadeP {
     int t;
     int from;
 };
-void fn_800C725C(FadeP* p);
+void faceFadeInUpdate(FadeP* p);
 
-FadeP* fn_800C7324(int idx, int n, void* parent);
+FadeP* faceFadeInStart(int idx, int n, void* parent);
 
-void fn_800C73D0(FadeP* p);
+void faceFadeOutInit(FadeP* p);
 
-void fn_800C7400(FadeP* p);
+void faceFadeOutUpdate(FadeP* p);
 
 
 static inline void FaceFree(FaceX* f) {
     if (f != NULL) {
         void** s = &lbl_803E50D0[f->id];
         if (*s != NULL) {
-            fn_80081A90(*s);
+            nodeDestroy(*s);
         }
         *s = NULL;
     }
 }
-void fn_800C74F0(FadeP* p);
+void faceFadeReleaseHook(FadeP* p);
 
-FadeP* fn_800C755C(int idx, int n, void* parent);
+FadeP* faceFadeOutStart(int idx, int n, void* parent);
 
 
 struct DimP {
@@ -77,9 +78,9 @@ struct DimP {
     int to;
     int mode;
 };
-void fn_800C7680(DimP* p);
+void faceBrightProcUpdate(DimP* p);
 
-DimP* fn_800C777C(int idx, int to, int n, void* parent);
+DimP* faceBrightSpawn(int idx, int to, int n, void* parent);
 
 
 /* Face resource cache: up to 8 loaded faces */
@@ -107,11 +108,11 @@ extern FaceCache lbl_803E7200;
 
 #pragma pop
 
-void fn_800C7B14();
+void heapReleaseHookNop();
 
-void fn_800C7B18(void* name, int f);
+void facePreloadForId(void* name, int f);
 
-void fn_800C7B50(void* name);
+void faceFileIsReadyForId(void* name);
 
 
 /* lbl_804CB6D4: pad/input state object */
@@ -123,15 +124,15 @@ struct PadS {
 };
 
 extern PadS* lbl_804CB6D4;
-u32 fn_800C7F90();
+u32 fadeOverlayIsRunning();
 
-BOOL fn_800C7FA0();
+BOOL scriptFadeIsBlackHolding();
 
-BOOL fn_800C7FC4();
+BOOL scriptFadeIsWhiteHolding();
 
-u16 fn_800C7FE8();
+u16 fadeOverlayGetStateBits();
 
-u8 fn_800C7FF4();
+u8 fadeOverlayGetKind();
 
 
 } // extern "C"
@@ -154,34 +155,34 @@ static s16 sDel[8];
 static s16 sRef[8];
 #endif
 extern "C" {
-void* fn_800C7850() {
+void* faceSystemInit() {
     for (int i = 0; i < 8; i++) {
         sRes[i] = NULL;
         sKey[i] = NULL;
         sDel[i] = 0;
         sRef[i] = 0;
     }
-    return fn_80081050(lbl_80382918, (void*)2);
+    return procCreate(lbl_80382918, (void*)2);
 }
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_800C78FC() {
+void sheetCacheAge() {
     char buf[0x40];
     for (int i = 0; i < 8; i++) {
         if (sRes[i] != NULL && sRef[i] == 0) {
             if (--sDel[i] == 0) {
-                fn_800C3E70(sKey[i], buf);
-                fn_80006A2C(&sRes[i]);
+                facePathForSheet(sKey[i], buf);
+                tplRelease(&sRes[i]);
                 sKey[i] = NULL;
             }
         }
     }
 }
 
-void* fn_800C79A0(void* name) {
+void* sheetCacheAcquire(void* name) {
     char buf[0x40];
-    void* k = fn_800C3FD0(name);
+    void* k = faceIdDummy(name);
     void* r = NULL;
     for (int i = 0; i < 8; i++) {
         if (k == sKey[i]) {
@@ -191,8 +192,8 @@ void* fn_800C79A0(void* name) {
     }
     for (int j = 0; j < 8; j++) {
         if (sRes[j] == NULL) {
-            fn_800C3E70(k, buf);
-            fn_800068EC(&sRes[j], buf, 0x2080);
+            facePathForSheet(k, buf);
+            tplLoadAndBindFlags(&sRes[j], buf, 0x2080);
             sRef[j] = 1;
             r = sRes[j];
             sKey[j] = k;

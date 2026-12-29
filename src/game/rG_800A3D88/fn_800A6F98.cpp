@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Anim-set lookup for a unit: by three derived names, then by weapon class.
@@ -21,9 +22,9 @@ struct UnitA { u8 p[0xF4]; struct { u8 p[8]; u8 m8; }* f4; };
 extern char lbl_803651B0[];
 #define S(a) (lbl_803651B0 + ((a) - 0x803651B0))
 int fn_80291188(const char*, const char*);
-const char* fn_800F416C(UnitA*);
-const char* fn_801283C0(UnitA*);
-const char* fn_801283DC(UnitA*);
+const char* unitAnimSetName(UnitA*);
+const char* unitGetPersonId(UnitA*);
+const char* unitGetClassId(UnitA*);
 #if TARGET_PC
 extern const char* (*fe10_unit_look)(void* unit, int use);   /* rE fn_800F3360.c; 1: the battle scene */
 extern void* (*fe10_person_original)(void* person);
@@ -41,23 +42,23 @@ const char* nm;
     return -1;
 }
 #pragma use_lmw_stmw on
-int fn_800A6F98(E154* e, UnitA* u) {
+int fxEntryIndexForUnit(E154* e, UnitA* u) {
     int k;
     if (u != NULL) {
-        k = FindN(e, fn_800F416C(u));
+        k = FindN(e, unitAnimSetName(u));
         if (k >= 0) return k;
 #if TARGET_PC
         void* who = fe10_person_original ? fe10_person_original(fe10_p32(*(u32*)((u8*)u + 0xEC))) : NULL;
-        k = FindN(e, who ? (const char*)fe10_p32(*(u32*)who) : fn_801283C0(u));
+        k = FindN(e, who ? (const char*)fe10_p32(*(u32*)who) : unitGetPersonId(u));
 #else
-        k = FindN(e, fn_801283C0(u));
+        k = FindN(e, unitGetPersonId(u));
 #endif
         if (k >= 0) return k;
 #if TARGET_PC
         const char* look = fe10_unit_look ? fe10_unit_look(u, 1) : NULL;
-        k = FindN(e, look ? look : fn_801283DC(u));
+        k = FindN(e, look ? look : unitGetClassId(u));
 #else
-        k = FindN(e, fn_801283DC(u));
+        k = FindN(e, unitGetClassId(u));
 #endif
         if (k >= 0) return k;
         switch (u->f4->m8) {

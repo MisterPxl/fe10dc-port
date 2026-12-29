@@ -1,4 +1,5 @@
-/* fn_8017EA78: near miss, one extra instruction: the original drops the dead initial store of the second colour's blue byte (0xE) and schedules the first colour's final blue store late. Slots and registers match. */
+#include "game/names.h"
+/* lightChangeStart: near miss, one extra instruction: the original drops the dead initial store of the second colour's blue byte (0xE) and schedules the first colour's final blue store late. Slots and registers match. */
 /* Material colour fade process: start or retarget a fade to scaled colours (names guessed). */
 typedef signed char s8;
 typedef unsigned char u8;
@@ -17,12 +18,12 @@ struct Fade {
 };
 extern "C" {
 extern u8 lbl_80387C10[];
-void fn_8017EA60(void* p, void* arg);
-void* fn_800893E4(void*, void*, void*);
-void* fn_80081050(void*, void*);
-void* fn_80010BB0(void*);
-void* fn_80010DA4(void*, int);
-void fn_80083DC4(void*, int);
+void lightChangeNodeMatchId(void* p, void* arg);
+void* nodeTableFirstResultForScript(void*, void*, void*);
+void* procCreate(void*, void*);
+void* gLightAt(void*);
+void* gLightFindByKind(void*, int);
+void procScriptGotoState(void*, int);
 
 static inline int Clamp(int v) { return v > 0xFF ? 0xFF : v; }
 static inline C4 Scale(C4 c, int pct) {
@@ -41,17 +42,17 @@ static inline void Apply(Fade* o, C4P v, int dur, int mode) {
     o->mode = mode;
 }
 
-Fade* fn_8017EA78(int id, int pa, int pb, int dur, int mode, void* parent) {
+Fade* lightChangeStart(int id, int pa, int pb, int dur, int mode, void* parent) {
     struct { int k; int z; } kk;
     C4P v;
     C4P t;
     kk.k = id;
-    Fade* o = (Fade*)fn_800893E4(lbl_80387C10, (void*)fn_8017EA60, &kk);
+    Fade* o = (Fade*)nodeTableFirstResultForScript(lbl_80387C10, (void*)lightChangeNodeMatchId, &kk);
     if (!o) {
         if (pa == 100 && pb == 100) return 0;
-        o = (Fade*)fn_80081050(lbl_80387C10, parent);
+        o = (Fade*)procCreate(lbl_80387C10, parent);
         o->id = id;
-        u8* a = (u8*)fn_80010BB0((void*)id);
+        u8* a = (u8*)gLightAt((void*)id);
         o->c38.r = a[2];
         o->c38.g = a[3];
         o->c38.b = a[4];
@@ -68,7 +69,7 @@ Fade* fn_8017EA78(int id, int pa, int pb, int dur, int mode, void* parent) {
         o->c44.g = a[3];
         o->c44.b = a[4];
         o->c44.a = a[5];
-        a = (u8*)fn_80010DA4(a, 1);
+        a = (u8*)gLightFindByKind(a, 1);
         if (a) {
             o->c48.r = a[4];
             o->c48.g = a[5];
@@ -115,7 +116,7 @@ Fade* fn_8017EA78(int id, int pa, int pb, int dur, int mode, void* parent) {
     o->t = 0;
     o->dur = dur;
     o->mode = mode;
-    fn_80083DC4(o, 0);
+    procScriptGotoState(o, 0);
     return o;
 }
 }

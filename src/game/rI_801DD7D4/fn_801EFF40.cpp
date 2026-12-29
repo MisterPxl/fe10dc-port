@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 
 extern "C" {
 
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
-void* fn_801E40B0(void*, int);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
+void* uiWindowTaskDestroy(void*, int);
 
 typedef struct Tgt {
     u8 pad0[0x12];
@@ -36,28 +37,28 @@ static inline Tgt* twBack(Tw* o) {
 static inline s16 tgtW(Tgt* t) { return t->x16 - t->x12; }
 static inline s16 tgtH(Tgt* t) { return t->x18 - t->x14; }
 
-void fn_801F0684(Tw* o) {
+void procBaseTabListPageFlipDtor(Tw* o) {
     Tgt* t = twBack(o);
     t->x50 = 0;
     t->x70 = 0;
     t->x72 = 0;
     if (o != NULL) {
-        fn_801E40B0(o, 0);
+        uiWindowTaskDestroy(o, 0);
     }
 }
 
-void fn_801F06C4(Tw* o) { o->x40 = 0; }
+void procBaseTabListPageFlipReset(Tw* o) { o->x40 = 0; }
 
-void fn_801F0E14(Tw* o) {
+void procBasePageListPageFlipDtor(Tw* o) {
     Tgt* t = twBack(o);
     t->x50 = 0;
     t->x7c = 0;
     t->x7e = 0;
     if (o != NULL) {
-        fn_801E40B0(o, 0);
+        uiWindowTaskDestroy(o, 0);
     }
 }
 
-void fn_801F0E54(Tw* o) { o->x40 = 0; }
+void procBasePageListPageFlipReset(Tw* o) { o->x40 = 0; }
 
 }

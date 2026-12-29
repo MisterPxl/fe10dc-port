@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 #if TARGET_PC
 #define SND_SETVT(p, v) FE10_SETVT(p, v)
@@ -119,11 +120,11 @@ void fn_802AA734(HandleLock*);
 int fn_802AA444(void*, s32, s32);
 int fn_802AA3C0(void*, s32, s32);
 #if TARGET_PC
-FE10_PROTO int fn_8025F22C(p32arg, s32);
-FE10_PROTO int fn_8025F234(p32arg, p32arg);
+FE10_PROTO int soundSeqWriteGlobalVarThunk(p32arg, s32);
+FE10_PROTO int soundSeqReadGlobalVarThunk(p32arg, p32arg);
 #else
-int fn_8025F22C(s32, s32);
-int fn_8025F234(s32, s32);
+int soundSeqWriteGlobalVarThunk(s32, s32);
+int soundSeqReadGlobalVarThunk(s32, s32);
 #endif
 void fn_802A22B4(void*, s32);
 void fn_802A1E30(void*);
@@ -145,16 +146,16 @@ void fn_8030E3F4(void*, void*);
 void fn_802B15D8(void*);
 void fn_802ABA74(void*, s32);
 
-int fn_8025D218(PlayerBase* self, s32 a, s32 b) {
+int soundSeqObjGlobalVarWrite(PlayerBase* self, s32 a, s32 b) {
     SndLock l(lbl_8042E798);
     HandleLock h;
     fn_802AA628(&h, &self->handle);
-    int r = fn_8025F22C(a, b);
+    int r = soundSeqWriteGlobalVarThunk(a, b);
     fn_802AA734(&h);
     return r;
 }
 
-BOOL fn_8025D2CC(PlayerBase* self, s32 a, s32 b) {
+BOOL soundSeqObjVarWrite(PlayerBase* self, s32 a, s32 b) {
     SndLock l(lbl_8042E798);
     HandleLock h;
     fn_802AA628(&h, &self->handle);
@@ -166,16 +167,16 @@ BOOL fn_8025D2CC(PlayerBase* self, s32 a, s32 b) {
     return r;
 }
 
-int fn_8025D398(PlayerBase* self, s32 a, s32 b) {
+int soundSeqObjGlobalVarRead(PlayerBase* self, s32 a, s32 b) {
     SndLock l(lbl_8042E798);
     HandleLock h;
     fn_802AA628(&h, &self->handle);
-    int r = fn_8025F234(a, b);
+    int r = soundSeqReadGlobalVarThunk(a, b);
     fn_802AA734(&h);
     return r;
 }
 
-BOOL fn_8025D44C(PlayerBase* self, s32 a, s32 b) {
+BOOL soundSeqObjVarRead(PlayerBase* self, s32 a, s32 b) {
     SndLock l(lbl_8042E798);
     HandleLock h;
     fn_802AA628(&h, &self->handle);
@@ -279,7 +280,7 @@ PLAYER_DTOR2(8025E858, lbl_803916C0)
 PLAYER_DTOR2(8025E938, lbl_80391540)
 PLAYER_DTOR2(8025EA18, lbl_803913C0)
 
-PlayerBase* fn_8025EAF8(PlayerBase* self, s32 del) {
+PlayerBase* soundHandleDeletingDtorKindD(PlayerBase* self, s32 del) {
     if (self != 0) {
         fn_802ABA74((u8*)self + 0x60, -1);
         if (self != 0) {

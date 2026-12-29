@@ -1,32 +1,33 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u16);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u16);
 #else
-void fn_8007E174(int, u16);
+void gfxStateLoadTexture(int, u16);
 #endif
-void fn_801D820C(s16, s16, int, int, int, int);
-int fn_800CB0FC(f32, int);
-int fn_800CA3DC(f32, const char*, int);
-const char* fn_80110F08(void*);
-void fn_801E6DA0(s16, s16, int, const char*, ...);
-const char* fn_800D0864(void*);
-void fn_800CB278(s16, s16, int, const char*, ...);
-void fn_800800D4(int);
+void iconCellDraw(s16, s16, int, int, int, int);
+int textLineHeightScaled(f32, int);
+int textWidthEscaped(f32, const char*, int);
+const char* itemSlotNameText(void*);
+void uiTextDrawColour(s16, s16, int, const char*, ...);
+const char* messageTextResolve(void*);
+void textDrawFormattedSimple(s16, s16, int, const char*, ...);
+void gfxDrawBegin(int);
 typedef struct C4 { u8 r, g, b, a; } C4;
-const C4* fn_800CD204(int);
+const C4* textColourGet(int);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(C4*);
+void gfxSetColourPacked(C4*);
 #endif
-void fn_80080B00(int, const C4*, f32);
-void fn_80176F7C(int, int, int, int, int);
-void fn_80080308(void);
+void gfxTextSetOffsetXColour(int, const C4*, f32);
+void textDrawNumberAligned(int, int, int, int, int);
+void gfxDrawEnd(void);
 extern u8 lbl_8036F328[];
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 struct Ctx { u8 p[0x2d]; u8 x2d, x2e; u8 p2[5]; int x34; struct Ctx_x38_t { u8 p[8]; FE10_P32(void) x8; }; FE10_P32(Ctx_x38_t) x38; };
@@ -44,7 +45,7 @@ struct T5 { u8 p[0x3c]; FE10_P32(void) x3c; u32 x40; };
 #else
 struct T5 { u8 p[0x3c]; void* x3c; u32 x40; };
 #endif
-void fn_80205258(T5* o, Ctx* a) {
+void uiIconButtonsDraw(T5* o, Ctx* a) {
     int i;
     f32 x, step, y;
     ((VD*)o)->v18(a);
@@ -53,9 +54,9 @@ void fn_80205258(T5* o, Ctx* a) {
     step = 20.0f;
     for (i = 0; i < 8; i++) {
         int k;
-        fn_8007E154();
-        fn_8007E720(0.01f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(0.01f);
+        gfxStateEnd();
         switch (i) {
         case 0: k = 0xb; break;
         case 1: k = 0xc; break;
@@ -76,7 +77,7 @@ void fn_80205258(T5* o, Ctx* a) {
             if (a->x34) t = a->x38->x8; else t = 0;
             if (t == c) hl = 1;
         }
-        fn_801D820C((s16)x, (s16)y, k, (u32)i == o->x40, hl, 0x10);
+        iconCellDraw((s16)x, (s16)y, k, (u32)i == o->x40, hl, 0x10);
         x += step;
     }
 }

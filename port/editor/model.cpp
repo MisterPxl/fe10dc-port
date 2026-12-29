@@ -82,7 +82,7 @@ struct Node {
     Matrix bind;
     std::array<float, 31> values{};
 
-    Matrix local() const { // as fn_8000E510
+    Matrix local() const { // as gAnimNodeMatrixBuild
         const float* v = values.data();
         Matrix r;
         if (flags & 0x10) {
@@ -213,7 +213,7 @@ Material read_material(In& in, size_t at) {
         const uint32_t how = in.u16(l);
         Model::Layer layer{int(in.u16(l + 4)), int(in.u8(l + 3)), (how & 0x20) != 0};
         Material::Coordinates c{how & 0x80 ? int(in.u8(l + 2)) - 4 : int(i), {{1, 0, 0}, {0, 1, 0}}};
-        if (!(how & 1)) { // fn_80012F00: turn about the middle, scale from the bottom, move
+        if (!(how & 1)) { // gMaterialTexEntryStageEmit: turn about the middle, scale from the bottom, move
             const float mu = in.f32(l + 8), mv = in.f32(l + 12), su = in.f32(l + 16), sv = in.f32(l + 20);
             const float r = -in.f32(l + 24)*0.017453292f, cr = std::cos(r), sr = std::sin(r);
             const float turned[2][3]{{cr, -sr, .5f - .5f*cr + .5f*sr}, {sr, cr, .5f - .5f*sr - .5f*cr}};

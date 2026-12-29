@@ -1,9 +1,10 @@
-/* fn_802352C8: __DEMOInitMem.
+#include "game/names.h"
+/* displayInitMemory: __DEMOInitMem.
  * Revolution DEMO library, __DEMOInitMem(): carve the GX FIFO (0x80000, lbl_804CBF20) and
  * two external frame buffers (lbl_804CBF30, lbl_804CBF34; size lbl_804CBF2C =
  * VIPadFrameBufferWidth(fbWidth) * xfbHeight * 2) from the MEM1 arena, then either make
  * expanded heaps over the rest of MEM1 and MEM2 with allocators lbl_8041F070/lbl_8041F080
- * (lbl_804CBF3C set), or set up the game's own memory (fn_800784E0, fn_800785FC) and a
+ * (lbl_804CBF3C set), or set up the game's own memory (heapSystemInit, heapCreate) and a
  * MEM2 heap with a 0x780000 sub-heap lbl_804CBF40.
  * fn_8030E294 = MEMCreateExpHeapEx, fn_8030ECF8 = MEMInitAllocatorForExpHeap,
  * fn_8030ECD8 = MEMAllocFromAllocator.
@@ -38,15 +39,15 @@ void OSSetMEM1ArenaLo(u32);
 void OSSetMEM2ArenaLo(u32);
 void* MEMCreateExpHeapEx(u32, u32, int);
 void MEMInitAllocatorForExpHeap(void*, void*, int);
-void fn_800784E0(void);
-void fn_800785FC(const char*, u32);
+void heapSystemInit(void);
+void heapCreate(const char*, u32);
 u32 MEMAllocFromAllocator(void*, u32);
 extern u32 lbl_804CBF20, lbl_804CBF30, lbl_804CBF2C, lbl_804CBF34, lbl_804CBF3C;
 extern void* lbl_804CBF40;
 extern u8 lbl_8041F070[0x10], lbl_8041F080[0x10];
 #define RUP32(x) (((u32)(x) + 0x1f) & ~0x1f)
 static inline void* MkHeap(u32 a, u32 sz) { return MEMCreateExpHeapEx(a, sz, 0); }
-void fn_802352C8(void) {
+void displayInitMemory(void) {
     u32 lo;
     u32 hi;
     void* h;
@@ -75,8 +76,8 @@ void fn_802352C8(void) {
         OSSetMEM2ArenaLo(hi);
         MEMInitAllocatorForExpHeap(lbl_8041F080, h, 0x20);
     } else {
-        fn_800784E0();
-        fn_800785FC(lbl_803726A8 + 0x62, 0x500000);
+        heapSystemInit();
+        heapCreate(lbl_803726A8 + 0x62, 0x500000);
         lo = OSGetMEM2ArenaLo();
         hi = OSGetMEM2ArenaHi();
         h = MEMCreateExpHeapEx(lo, hi - lo, 4);

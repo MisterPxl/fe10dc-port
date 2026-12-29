@@ -1,11 +1,12 @@
-/* fn_801059EC: static initialiser of the item/save unit that starts at
-   fn_80105B04 (rP_80105B04). Round 21, exact (needs fn_801059EC.symbols.json:
+#include "game/names.h"
+/* convoyListsStaticInit: static initialiser of the item/save unit that starts at
+   convoyListDtor (rP_80105B04). Round 21, exact (needs convoyListsStaticInit.symbols.json:
    "...bss.0" = lbl_803E8FF0). Hand-written; the original is the compiler's
    __sinit for roughly
 
-       static FixedArray<Item, 16> sObj;        // lbl_803E8FF0+0x10, destructor fn_80105B04
-       static Something sObj2;                  // +0x298 (12 bytes, zeroed), destructor fn_80105B6C
-       static Item sPool[300];                  // +0x2b0, Item ctor fn_80111B34, dtor fn_80111C24
+       static FixedArray<Item, 16> sObj;        // lbl_803E8FF0+0x10, destructor convoyListDtor
+       static Something sObj2;                  // +0x298 (12 bytes, zeroed), destructor itemSlotArrayDestruct
+       static Item sPool[300];                  // +0x2b0, Item ctor itemSlotClearReturnSelf, dtor itemSlotDtor
        Span all   = { 300, sPool };             // lbl_804CB750
        Span a     = { 100, sPool };             // lbl_804CB758
        Span b     = { 100, sPool + 100 };       // lbl_804CB760
@@ -34,10 +35,10 @@ extern "C" {
 void fn_8028BFD8(void*, void*, void*, u32, u32);   /* __construct_array */
 void __register_global_object(void* o, void* dtor, void* chain);
 void* memset(void*, int, u32);
-void fn_80111B34(void*);
-void fn_80111C24(void*, int);
-void fn_80105B04(void*, int);
-void fn_80105B6C(void*, int);
+void itemSlotClearReturnSelf(void*);
+void itemSlotDtor(void*, int);
+void convoyListDtor(void*, int);
+void itemSlotArrayDestruct(void*, int);
 extern Span lbl_804CB750;
 extern Span lbl_804CB758;
 extern Span lbl_804CB760;
@@ -62,15 +63,15 @@ static u32 sChainB[3];      /* +0x2a4 */
 static Item sPool[300];     /* +0x2b0 */
 #endif
 
-void fn_801059EC(void) {
+void convoyListsStaticInit(void) {
     void* ca = sChainA;
     sObj.n = 0x10;
     sObj.p = sObj.a;
-    fn_8028BFD8(sObj.a, fn_80111B34, fn_80111C24, 0x28, 0x10);
-    __register_global_object(&sObj, fn_80105B04, ca);
+    fn_8028BFD8(sObj.a, itemSlotClearReturnSelf, itemSlotDtor, 0x28, 0x10);
+    __register_global_object(&sObj, convoyListDtor, ca);
     memset(sObj2, 0, 0xc);
-    fn_8028BFD8(sPool, fn_80111B34, fn_80111C24, 0x28, 300);
-    __register_global_object(0, fn_80105B6C, sChainB);
+    fn_8028BFD8(sPool, itemSlotClearReturnSelf, itemSlotDtor, 0x28, 300);
+    __register_global_object(0, itemSlotArrayDestruct, sChainB);
     lbl_804CB750.n = 300;
     lbl_804CB750.p = sPool;
     lbl_804CB758.n = 100;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit record screen: per-frame logic */
 #pragma use_lmw_stmw on
 #include "game/rN_8025EEF0/calls.h"
@@ -5,13 +6,13 @@
 extern "C" {
 
 extern char lbl_80373C40[];
-u8* fn_80006E1C(void);
-void fn_80006EE0(void* m);
-void fn_80006F20(void* m);
-void fn_80011CBC(void* f, void* m);
-void* fn_800F4544(void* u, const char* s);
-void* fn_8000BD3C(void* res);
-void fn_8027DF68(void);
+u8* gActorCreate(void);
+void gActorDestroy(void* m);
+void gActorBuffersAllocate(void* m);
+void gSceneDeferredCallAdd(void* f, void* m);
+void* unitAnimFilePathLookupByName(void* u, const char* s);
+void* gAnimClipOpenDefault(void* res);
+void bUnitInfoDestroy(void);
 
 #if TARGET_PC
 struct Pair { FE10_P32(u8) unit; FE10_P32(u8) model; };
@@ -74,7 +75,7 @@ static inline void fade(s16& a, u32 t, u32 k) {
 }
 
 static inline void load(Pair* e) {
-    u8* m = fn_80006E1C();
+    u8* m = gActorCreate();
     e->model = m;
 #if TARGET_PC
     *(u32*)(m + 4) = fe10_c32((const void*)(e->unit + 0x28));
@@ -82,15 +83,15 @@ static inline void load(Pair* e) {
     *(u8**)(m + 4) = e->unit + 0x28;
 #endif
 #if TARGET_PC
-    *(u32*)(e->model + 0x44) = fe10_c32((const void*)(fn_8000BD3C(fn_800F4544(e->unit, lbl_80373C40 + 0x14))));
+    *(u32*)(e->model + 0x44) = fe10_c32((const void*)(gAnimClipOpenDefault(unitAnimFilePathLookupByName(e->unit, lbl_80373C40 + 0x14))));
 #else
-    *(void**)(e->model + 0x44) = fn_8000BD3C(fn_800F4544(e->unit, lbl_80373C40 + 0x14));
+    *(void**)(e->model + 0x44) = gAnimClipOpenDefault(unitAnimFilePathLookupByName(e->unit, lbl_80373C40 + 0x14));
 #endif
     *(u32*)e->model |= 0xE021A000;
-    fn_80006F20(e->model);
+    gActorBuffersAllocate(e->model);
 }
 
-void fn_80286B44(Rec* o) {
+void unitRankingUpdate(Rec* o) {
 /*P*/
     Pair* end;
     Pair* e;
@@ -101,7 +102,7 @@ void fn_80286B44(Rec* o) {
     if (o->t < 10000) o->t++;
     pr = lbl_804CB5B8->v48();
     if ((pr & 0x4000) && o->m34 != 0) {
-        fn_80083DC4(o, 0);
+        procScriptGotoState(o, 0);
     }
     switch (o->state) {
     case 0:
@@ -117,7 +118,7 @@ void fn_80286B44(Rec* o) {
                 load(e);
             }
             if ((u16)(off + o->m44 + 0x50) == 0) {
-                if (e->model != 0) fn_80011CBC(fn_80006EE0, e->model);
+                if (e->model != 0) gSceneDeferredCallAdd(gActorDestroy, e->model);
                 e->model = 0;
             }
         }
@@ -151,7 +152,7 @@ void fn_80286B44(Rec* o) {
                 }
             }
             if (o->a[1] == 0 && o->t > 0x2CB) {
-                fn_8027DF68();
+                bUnitInfoDestroy();
                 o->t = 0;
                 o->m79++;
             }
@@ -170,7 +171,7 @@ void fn_80286B44(Rec* o) {
         if (pr & 0xFFF0) o->state = 5;
         break;
     case 5:
-        if (o->m4C-- <= 0) fn_80083B78(o);
+        if (o->m4C-- <= 0) nodeUnblock(o);
         break;
     }
 }

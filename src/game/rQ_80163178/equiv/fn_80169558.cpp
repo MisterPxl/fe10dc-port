@@ -1,5 +1,6 @@
-/* fn_80169558: functionally equal (renamed level per tools/check_regs.py; registers differ from the original).  */
-/* fn_80169558: near miss, registers only: u/a/b should be r25..r27 and the Inv walker r23; here the walker outranks the parameters. Sibling of fn_80169718 in fn_80165B48.cpp. */
+#include "game/names.h"
+/* aiRunStaffHandlers: functionally equal (renamed level per tools/check_regs.py; registers differ from the original).  */
+/* aiRunStaffHandlers: near miss, registers only: u/a/b should be r25..r27 and the Inv walker r23; here the walker outranks the parameters. Sibling of aiRunStaffHandlerKind81 in fn_80165B48.cpp. */
 /* AI: try staff skill actions, healing staves first by power (names guessed). */
 #include "game/rQ_80163178/types.h"
 #if TARGET_PC   /* a, b: 32-bit addresses of filter objects; the actions take host pointers */
@@ -20,14 +21,14 @@ struct SkillAct { char* name; u8* item; int (*func)(Unit*, int, int, int); };
 #endif
 extern "C" {
 extern SkillAct lbl_80387690[];
-int fn_8012BB48(Unit*, void*);
+int unitCanUseStaffItem(Unit*, void*);
 }
 #if TARGET_PC
 /* fn_8010F4F0.c: a campaign's staff is a copy */
 extern "C" FE10_PROTO void *(*fe10_item_original)(void *);
 #endif
 static inline SkillAct* FindAct(Unit* u, u8* it) {
-    if (fn_8012BB48(u, it)) {
+    if (unitCanUseStaffItem(u, it)) {
         SkillAct* e;
 #if TARGET_PC
         if (fe10_item_original) it = (u8*)fe10_item_original(it);
@@ -41,7 +42,7 @@ static inline SkillAct* FindAct(Unit* u, u8* it) {
     return 0;
 }
 extern "C" {
-u8 fn_80169558(Unit* u, int a, int b) {
+u8 aiRunStaffHandlers(Unit* u, int a, int b) {
     if (((Bf110*)u)->s == 0) {
         /*P*/
         BOOL heal = 0;
@@ -53,7 +54,7 @@ u8 fn_80169558(Unit* u, int a, int b) {
 /*E*/
         for (i = 0; i < 7; i++, p++) {
             if (!p || !p->item) break;
-            if (fn_8012BB48(u, p->item)) {
+            if (unitCanUseStaffItem(u, p->item)) {
                 it = p->item;
                 if ((u8)(it ? it[0x14] : 0x13) == 0x81) {
                     if ((it ? *(s16*)(it + 0x18) : 0) >= mh) goto F;

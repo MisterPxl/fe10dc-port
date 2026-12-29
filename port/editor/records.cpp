@@ -362,7 +362,7 @@ string read_catalog(const Disc& disc, Catalog& out) {
         const auto job = data.text(at + 0x14);
         const auto* role = c.job(job);
         if (!role) continue;
-        const auto own = look(data.text(tail - 16 + 4*tiers[job])); // fn_800F416C: the class's model without one
+        const auto own = look(data.text(tail - 16 + 4*tiers[job])); // unitAnimSetName: the class's model without one
         c.people.push_back({id, shown(names, data.text(at + 8), id), job, s8(image.data[tail + 9]),
                             image.data[tail + 1] == 0xff,
                             image.data[tail + 1] != 0xff && data.text(at + 8) == "M" + id && faces[data.text(at + 0x10)] < 10,
@@ -522,7 +522,7 @@ string add_terrains(Image& image, const Project& p) {
             if (auto own = t.costs.find(terrain_walkers[n]); own != t.costs.end())
                 for (auto at = terrain_cost[n].first; at <= terrain_cost[n].last; ++at) rules.bytes[at] = own->second ? uint8_t(own->second) : 0xff;
         if (std::any_of(t.costs.begin(), t.costs.end(), [](auto& cost) { return cost.second > 0 && cost.first != "flier"; }))
-            rules.bytes[terrain_flags] &= uint8_t(~1u); // or the game puts nobody there when a map starts (fn_8010B7F8)
+            rules.bytes[terrain_flags] &= uint8_t(~1u); // or the game puts nobody there when a map starts (spawnTileCheck)
         data.point(record + 8, data.put(rules));
         data.write(record + 4, terrain_label(t));
     }
@@ -760,7 +760,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                 r.insert(0x38 + 4*r.bytes[0x35], string("eq") + owners.at(i.only));
                 ++r.bytes[0x35];
             }
-            if (i.reaver) { // no item of the disc has this attribute, but the game's fights know it (fn_8002A8A4)
+            if (i.reaver) { // no item of the disc has this attribute, but the game's fights know it (weaponTriangleBonus)
                 if (!in_triangle(weapon_kind(type))) return "Item " + i.id + ": " + i.base + " has no part in the weapon triangle, so nothing can be turned around.";
                 r.insert(0x38 + 4*r.bytes[0x35], "revatr");
                 ++r.bytes[0x35];
@@ -941,7 +941,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             }
         }
         image.data[at + 0x84] = uint8_t(slot_number(i));
-        image.data[at + 0x8c] = p.chapters[i].preparations; // 1: the usual ones. fn_800581F4 opens none for 0
+        image.data[at + 0x8c] = p.chapters[i].preparations; // 1: the usual ones. sallyProcStart opens none for 0
         data.write(at + 16, slots[i].script);
         for (uint32_t difficulty = 0; difficulty < 3; ++difficulty) {
             const uint32_t goals = at + 0x24 + difficulty*0x20;

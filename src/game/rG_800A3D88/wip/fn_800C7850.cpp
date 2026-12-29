@@ -1,6 +1,7 @@
-// fn_800C763C 7/17 (r4/r5/r6 colours). fn_800C7850 size 0x9C vs 0xAC: loop unrolled over per-array base registers r5..r9.
-// fn_800C78FC 36/40 and fn_800C79A0 50/59: need stmw and per-array induction pointers; structure right, registers not.
-void fn_800C763C(DimP* p) {
+#include "game/names.h"
+// faceBrightProcInit 7/17 (r4/r5/r6 colours). faceSystemInit size 0x9C vs 0xAC: loop unrolled over per-array base registers r5..r9.
+// sheetCacheAge 36/40 and sheetCacheAcquire 50/59: need stmw and per-array induction pointers; structure right, registers not.
+void faceBrightProcInit(DimP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
     p->t = 0;
     int v = f->m41;
@@ -12,7 +13,7 @@ void fn_800C763C(DimP* p) {
     p->mode = 4;
 }
 
-void* fn_800C7850() {
+void* faceSystemInit() {
     FaceCache* c = &lbl_803E7200;
     for (int i = 0; i < 8; i++) {
         c->res[i] = NULL;
@@ -20,10 +21,10 @@ void* fn_800C7850() {
         c->del[i] = 0;
         c->ref[i] = 0;
     }
-    return fn_80081050(lbl_80382918, (void*)2);
+    return procCreate(lbl_80382918, (void*)2);
 }
 
-void fn_800C78FC() {
+void sheetCacheAge() {
     char buf[0x40];
     FaceCache* c = &lbl_803E7200;
     int z = 0;
@@ -34,18 +35,18 @@ void fn_800C78FC() {
     for (int i = 0; i < 8; i++, n++, d++, k++, r++) {
         if (*r != NULL && *n == 0) {
             if ((*d = *d - 1) == 0) {
-                fn_800C3E70(*k, buf);
-                fn_80006A2C(r);
+                facePathForSheet(*k, buf);
+                tplRelease(r);
                 *k = (void*)z;
             }
         }
     }
 }
 
-void* fn_800C79A0(void* name) {
+void* sheetCacheAcquire(void* name) {
     char buf[0x40];
     FaceCache* c = &lbl_803E7200;
-    void* k = fn_800C3FD0(name);
+    void* k = faceIdDummy(name);
     void* r = NULL;
     for (int i = 0; i < 8; i++) {
         if (k == c->key[i]) {
@@ -55,9 +56,9 @@ void* fn_800C79A0(void* name) {
     }
     for (int j = 0; j < 8; j++) {
         if (c->res[j] == NULL) {
-            fn_800C3E70(k, buf);
+            facePathForSheet(k, buf);
             void** pr = &c->res[j];
-            fn_800068EC(pr, buf, 0x2080);
+            tplLoadAndBindFlags(pr, buf, 0x2080);
             c->ref[j] = 1;
             r = *pr;
             c->key[j] = k;

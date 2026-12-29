@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Second gradient palette process (lbl_803794A0). */
@@ -24,11 +25,11 @@ struct PalProc {
 #endif
 extern u8 lbl_803794A0[];
 extern "C" {
-PalProc* fn_80083B84(void* cls);
+PalProc* procFindByScript(void* cls);
 #if TARGET_PC
-FE10_PROTO PalProc* fn_80081050(void* cls, p32arg);
+FE10_PROTO PalProc* procCreate(void* cls, p32arg);
 #else
-PalProc* fn_80081050(void* cls, int k);
+PalProc* procCreate(void* cls, int k);
 #endif
 
 static inline void build(PalProc* p) {
@@ -65,13 +66,13 @@ static inline void setup(PalProc* p, int a, int b, int c, int d, int e, int f, v
     p->mode = m;
 }
 #pragma use_lmw_stmw on
-int fn_80038D38(int a, int b, int c, int d, int e, int f, void* g) {
-    if (fn_80083B84(lbl_803794A0)) {
-        PalProc* p = fn_80083B84(lbl_803794A0);
+int scriptCreateNoticeLFrame(int a, int b, int c, int d, int e, int f, void* g) {
+    if (procFindByScript(lbl_803794A0)) {
+        PalProc* p = procFindByScript(lbl_803794A0);
         setup(p, a, b, c, d, e, f, g, 0);
         if (p->tbl) build(p);
     } else {
-        PalProc* p = fn_80081050(lbl_803794A0, 3);
+        PalProc* p = procCreate(lbl_803794A0, 3);
         setup(p, a, b, c, d, e, f, g, 0);
         p->tbl = 0;
     }

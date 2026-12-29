@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Battle-speed/bgm-like process at the end of the region, 801313E4..80131534. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -6,13 +7,13 @@ extern "C" {
 
 extern u8 lbl_80385E68[];
 extern char lbl_803692C0[];
-extern void* fn_80081050(void*, void*);
-extern void* fn_80083B84(void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_800846BC(void*);
-extern void* fn_80078CCC(int, char*, int);
-extern void fn_8013067C(void*, int);
-extern void fn_80130BB4(void*, f32);
+extern void* procCreate(void*, void*);
+extern void* procFindByScript(void*);
+extern void procScriptGotoState(void*, int);
+extern void nodeTableDestroyByScript(void*);
+extern void* heapAllocActive(int, char*, int);
+extern void eventCameraBeginMode(void*, int);
+extern void eventCameraStep(void*, f32);
 
 #if TARGET_PC
 struct Fx {
@@ -38,44 +39,44 @@ struct Fx {
 };
 #endif
 
-void fn_801313E4(void* parent) {
-    Fx* p = (Fx*)fn_80081050(lbl_80385E68, parent);
-    p->v40 = fn_80078CCC(0xa00, lbl_803692C0 + 0x17, 0);
+void eventCameraCreate(void* parent) {
+    Fx* p = (Fx*)procCreate(lbl_80385E68, parent);
+    p->v40 = heapAllocActive(0xa00, lbl_803692C0 + 0x17, 0);
     p->v44 = 0;
     p->v45 = 0;
     p->v34 = 0;
     p->v3C = 0;
 }
 
-void fn_8013144C(u32 k) {
-    void* p = fn_80083B84(lbl_80385E68);
+void eventCameraStart(u32 k) {
+    void* p = procFindByScript(lbl_80385E68);
     if (p) {
-        fn_8013067C(p, (u8)k);
+        eventCameraBeginMode(p, (u8)k);
     }
 }
 
-void fn_80131490(void) {
-    Fx* p = (Fx*)fn_80083B84(lbl_80385E68);
+void eventCameraClearKeys(void) {
+    Fx* p = (Fx*)procFindByScript(lbl_80385E68);
     if (p) {
         p->v44 = 0;
         p->v3C = 0;
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
     }
 }
 
-void fn_801314D4(void) {
-    fn_800846BC(lbl_80385E68);
+void eventCameraDelete(void) {
+    nodeTableDestroyByScript(lbl_80385E68);
 }
 
-void fn_801314E0(void) {
-    Fx* p = (Fx*)fn_80083B84(lbl_80385E68);
+void eventCameraSeekToEnd(void) {
+    Fx* p = (Fx*)procFindByScript(lbl_80385E68);
     if (p) {
-        fn_80130BB4(p, p->v38);
+        eventCameraStep(p, p->v38);
     }
 }
 
-BOOL fn_80131534(void) {
-    Fx* p = (Fx*)fn_80083B84(lbl_80385E68);
+BOOL eventCameraIsActive(void) {
+    Fx* p = (Fx*)procFindByScript(lbl_80385E68);
     if (p && p->v3C == 0) {
         return 1;
     }

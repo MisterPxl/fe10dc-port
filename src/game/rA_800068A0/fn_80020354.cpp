@@ -1,11 +1,12 @@
-/* Round 23 (r23b): fn_80020354 and fn_80020764 both exact. From equiv/fn_80020354.cpp with fn_80020764's first
+#include "game/names.h"
+/* Round 23 (r23b): screenRectDrawColourAtDepth and screenRectDrawCornerAlpha both exact. From equiv/fn_80020354.cpp with screenRectDrawCornerAlpha's first
    parameter typed s16 (was int; found by a parameter type search). Read the original header below for the corner-order
    bug of the old wip file. */
-/* fn_80020354: exact. fn_80020764: functionally equal (check_regs: sched, 2 of 223 words differ; symcheck: the FIFO write
+/* screenRectDrawColourAtDepth: exact. screenRectDrawCornerAlpha: functionally equal (check_regs: sched, 2 of 223 words differ; symcheck: the FIFO write
    sequence is equal, the one flagged block is a float temporary left in f1 before fn_803077C4(int), which reads r3 only).
    Corrected copy of wip/fn_80020354.cpp (round 21 regs review). THE WIP VERSION IS WRONG: it sends the corners of the
    GXBegin(0x98 triangle strip, 0, 4) in perimeter order (x,y) (x2,y) (x2,y2) (x,y2); the original sends strip order
-   (x,y) (x2,y) (x,y2) (x2,y2). fn_80020354 passed as `regs` with that bug because the corner is chosen only by which
+   (x,y) (x2,y) (x,y2) (x2,y2). screenRectDrawColourAtDepth passed as `regs` with that bug because the corner is chosen only by which
    register is stored. Don't port from the wip file. */
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
@@ -34,7 +35,7 @@ extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
 extern void fn_80305794(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
 extern void fn_8030385C(int);
 extern void fn_80307274(int);
 extern void fn_80306C18(int, int);
@@ -44,7 +45,7 @@ extern void fn_803077F0(int, int, int);
 extern void fn_80307054(int, int, int, int, int);
 extern void fn_803045DC(int);
 extern void fn_80304314(int, int, int);
-extern void fn_80011838(int);
+extern void gSceneDrawPassSet(int);
 extern void fn_80307798(int);
 extern void fn_803077C4(int);
 extern u8 lbl_804CB0D8;
@@ -78,7 +79,7 @@ static inline void gxState1(void) {
         fn_80305794(1);
         lbl_804CB0D8 = 1;
     }
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
     if (lbl_804CB0E5 != 0) {
         fn_8030385C(0);
         lbl_804CB0E5 = 0;
@@ -125,7 +126,7 @@ static inline void gxCol4(u8 r, u8 g, u8 b, u8 a) {
     GXFIFO_U8 = a;
 }
 
-void fn_80020354(int x, int y, int w, int h, const GColor* col, f32 z) {
+void screenRectDrawColourAtDepth(int x, int y, int w, int h, const GColor* col, f32 z) {
     GColor def[4] = {{0, 0, 0, 0xFF}, {0, 0, 0, 0xFF}, {0, 0, 0, 0xFF}, {0, 0, 0, 0xFF}};
     if (col == 0) {
         col = def;
@@ -147,10 +148,10 @@ void fn_80020354(int x, int y, int w, int h, const GColor* col, f32 z) {
     gxCol4(col->r, col->g, col->b, col->a);
     gxPos3(x2, y2, z);
     gxCol4(col->r, col->g, col->b, col->a);
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 
-void fn_80020764(s16 x, int y, int w, int h, const GColor* col) {
+void screenRectDrawCornerAlpha(s16 x, int y, int w, int h, const GColor* col) {
     GColor def = {0, 0, 0, 0};
     if (col == 0) {
         col = &def;
@@ -176,7 +177,7 @@ void fn_80020764(s16 x, int y, int w, int h, const GColor* col) {
     gxCol4(0, 0, 0, ((u8*)col)[3]);
     fn_803077C4(0);
     fn_80307798(1);
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 
 } /* extern "C" */

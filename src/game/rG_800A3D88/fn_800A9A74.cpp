@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Battle scene frame: update both characters, keeping the slower one in step.
@@ -27,9 +28,9 @@ struct Bat {
     u8 m4c;
 };
 #endif
-void fn_800BE3B4(ChI*);
-void fn_800B93F8(ChI*, Vec*, Vec*);
-void fn_800BE940(ChI*);
+void fxEntityUpdate(ChI*);
+void fxEntityClampXToRange(ChI*, Vec*, Vec*);
+void fxEntityDrawLayers(ChI*);
 static inline ChI* At(Bat* b, int i) { if (i < 0) return NULL; return b->e[i]; }
 static inline ChI* At2(Bat* q, int i) { if (i < 0) return NULL; return q->e[0]; }
 #define ADV(q) (q = (Bat*)((u8*)q + 4))
@@ -48,22 +49,22 @@ static inline void Upd1(Bat* b) {
     int i;
     Bat* q;
     for (q = b, i = 0; i < 2; i++, ADV(q)) {
-        if (At2(q, i)->m50 & 0x800000) fn_800BE3B4(At2(q, i));
+        if (At2(q, i)->m50 & 0x800000) fxEntityUpdate(At2(q, i));
     }
 }
 static inline void Upd0(Bat* b) {
     int i;
     Bat* q;
     for (q = b, i = 0; i < 2; i++, ADV(q)) {
-        if (!(At2(q, i)->m50 & 0x800000)) fn_800BE3B4(At2(q, i));
+        if (!(At2(q, i)->m50 & 0x800000)) fxEntityUpdate(At2(q, i));
     }
 }
 static inline void Upd5(Bat* b) {
     int i;
     Bat* q;
-    for (q = b, i = 0; i < 2; i++, ADV(q)) fn_800BE940(At2(q, i));
+    for (q = b, i = 0; i < 2; i++, ADV(q)) fxEntityDrawLayers(At2(q, i));
 }
-void fn_800A9A74(Bat* b) {
+void battleSceneBoundsCompute(Bat* b) {
     Vec v0, v1, a1, b1, a2, b2;
 Vec* pb;
 Vec* pa;
@@ -87,7 +88,7 @@ int m;
         if (!(At2(q3, i3)->m50 & 0x800000)) {
             *(W3*)&b1 = *(W3*)&v1;
             *(W3*)&a1 = *(W3*)&v0;
-            fn_800B93F8(At2(q3, i3), pa, pb);
+            fxEntityClampXToRange(At2(q3, i3), pa, pb);
         }
     }
     pb2 = &b2;
@@ -96,7 +97,7 @@ int m;
         if (At2(q4, i4)->m50 & 0x800000) {
             *(W3*)&b2 = *(W3*)&v1;
             *(W3*)&a2 = *(W3*)&v0;
-            fn_800B93F8(At2(q4, i4), pa2, pb2);
+            fxEntityClampXToRange(At2(q4, i4), pa2, pb2);
         }
     }
     Upd5(b);

@@ -1,7 +1,8 @@
+#include "fe10/names.h"
 // The armories and vendors of a campaign (docs/formats/campaign.md, "Shops"): the shop screens of the base, opened
 // from an event on the map. No command of the game's scripts does that, so the host adds these. The builder calls
 // them in this order: CampaignShopLoad, CampaignShopReady until it says yes, CampaignShopOpen, CampaignShopClose.
-// The game does the same for the preparations: fn_80058798, fn_80058848 and fn_80059704.
+// The game does the same for the preparations: basesShopTablesLoad, shopItemListLoad and prepProcDtor.
 #include "build.hpp"
 #include "campaign_host.hpp"
 
@@ -17,31 +18,31 @@
 
 extern "C" {
 void* fe10_alloc(size_t size, size_t align);
-extern int (*fe10_campaign_command)(unsigned word, const int* args); // in fn_801D20D4, which runs the commands of a script
-extern int fe10_campaign_shop;                        // in fn_801ECEC0, which picks the page of an item at a vendor: 1 there, 2 at a secret shop
-extern int (*fe10_may_visit)(void* unit);             // in fn_800515B8, whether a unit has Visit in its menu
+extern int (*fe10_campaign_command)(unsigned word, const int* args); // in scriptVmCallNative, which runs the commands of a script
+extern int fe10_campaign_shop;                        // in tabScrollListEntryListIndex, which picks the page of an item at a vendor: 1 there, 2 at a secret shop
+extern int (*fe10_may_visit)(void* unit);             // in menuIsActiveVisit, whether a unit has Visit in its menu
 extern int16_t lbl_804CB6AC, lbl_804CB6AE;            // room in the game's table of commands, and how many there are
 extern void* lbl_804CB6B0;                            // the table, once it is there
-int fn_800C3C3C(const char* name, void* function, uint8_t arguments); // adds a command
-void fn_80076D48(const char* name, void* data);       // adds a name; keeps the pointer to it
-void fn_80077174(const char* name);                   // removes it
-void* fn_80076F54(const char* name);                  // null for an unknown one
+int scriptRegisterCommand(const char* name, void* function, uint8_t arguments); // adds a command
+void residentSymbolAdd(const char* name, void* data);       // adds a name; keeps the pointer to it
+void residentSymbolRemove(const char* name);                   // removes it
+void* residentSymbolFind(const char* name);                  // null for an unknown one
 extern char lbl_803CAB38[];                           // the state of the game
-void* fn_8006074C(void* state);                       // the record of the chapter: its name comes first, big endian
-void* fn_8009E898(void);                              // the process that runs events
-void fn_801D5EC8(void);                               // the pictures of the menus: start to load,
-int fn_801D5F7C(void);                                // loaded?,
-void fn_801D5DFC(void);                               // use,
-void fn_801D607C(void);                               // release
-void* fn_801D5DC4(void);                              // the path of the texts and frames that go with them
-void fn_8023F1A0(const char* path, int flags);        // starts to load a file
-int fn_800626E0(void* state);                         // the gold of the army
-int fn_8023F880(const char* path);                    // loaded?
-void* fn_80075FB4(const char* path, int flags);       // adds the names that a file holds
-void fn_800761F0(void* file);                         // removes them, and releases it
+void* gameDataCurrentChapterRecord(void* state);                       // the record of the chapter: its name comes first, big endian
+void* eventParentGet(void);                              // the process that runs events
+void baseCardSheetsPreload(void);                               // the pictures of the menus: start to load,
+int baseCardSheetsAreReady(void);                                // loaded?,
+void baseCardLoadSheets(void);                               // use,
+void baseCardSheetsRelease(void);                               // release
+void* basesRectFileNameByLanguage(void);                              // the path of the texts and frames that go with them
+void filePreloadByName(const char* path, int flags);        // starts to load a file
+int gameDataMoneyGet(void* state);                         // the gold of the army
+int fileTableIsReady(const char* path);                    // loaded?
+void* residentFileLoadLinkedFlags(const char* path, int flags);       // adds the names that a file holds
+void residentFileReleaseRef(void* file);                         // removes them, and releases it
 extern uint8_t* lbl_804CB810;                         // the units
-void* fn_80205778(void* parent, const char* stock);   // the armory
-void* fn_80205AE4(void* parent, const char* stock);   // the shop for everything else
+void* procBaseWeaponShopSpawn(void* parent, const char* stock);   // the armory
+void* procBaseItemShopSpawn(void* parent, const char* stock);   // the shop for everything else
 }
 
 namespace fe10::campaign::host {
@@ -53,18 +54,18 @@ constexpr int in_background = 0x80;
 void* frames = nullptr;     // while a shop is loaded
 const char* keeper = nullptr; // the name that we added for the shopkeepers
 
-const char* path() { return static_cast<const char*>(fn_801D5DC4()); }
+const char* path() { return static_cast<const char*>(basesRectFileNameByLanguage()); }
 
-void report(const char* what) { std::fprintf(stderr, "fe10: campaign: shop %s, %d G\n", what, fn_800626E0(lbl_803CAB38)); }
+void report(const char* what) { std::fprintf(stderr, "fe10: campaign: shop %s, %d G\n", what, gameDataMoneyGet(lbl_803CAB38)); }
 
 int load(const int*) {
     if (frames) return 0;
-    fn_801D5EC8();
-    fn_8023F1A0(path(), in_background);
+    baseCardSheetsPreload();
+    filePreloadByName(path(), in_background);
     return 1;
 }
 
-int ready(const int*) { return fn_8023F880(path()) && fn_801D5F7C(); }
+int ready(const int*) { return fileTableIsReady(path()) && baseCardSheetsAreReady(); }
 
 // Lists of a shop: the address of an item ID and four bytes that limit how many there are, here none. In memory
 // of the host the game reads them in our byte order (EntName in fn_80205778.cpp), not as in a file of the disc. Each
@@ -97,36 +98,36 @@ void hire() {
         if (!people || !name) return;
         for (uint8_t i = 0; i < 4; ++i) people[i] = uint8_t(i + 1);
     }
-    const auto* chapter = static_cast<const char*>(fe10_p32(fe10_ld32(fn_8006074C(lbl_803CAB38))));
+    const auto* chapter = static_cast<const char*>(fe10_p32(fe10_ld32(gameDataCurrentChapterRecord(lbl_803CAB38))));
     std::snprintf(name, 32, "SHOP_PERSON_%s", chapter);
-    if (fn_80076F54(name)) return; // the file of the disc is loaded
-    fn_80076D48(name, people);
+    if (residentSymbolFind(name)) return; // the file of the disc is loaded
+    residentSymbolAdd(name, people);
     keeper = name;
 }
 
 int open(const int* args) {
     auto* stock = stock_of(static_cast<const char*>(fe10_p32(uint32_t(args[1]))));
     if (!stock || frames) return 0;
-    fn_801D5DFC();
-    frames = fn_80075FB4(path(), in_background);
+    baseCardLoadSheets();
+    frames = residentFileLoadLinkedFlags(path(), in_background);
     hire();
-    fn_80076D48(stock_name, stock);
+    residentSymbolAdd(stock_name, stock);
     report("open");
     fe10_campaign_shop = args[0]; // the disc's vendors have neither tomes nor weapons, so their screen would not show them
     // As a child of the events, so that the script stands still until the player leaves.
-    (args[0] ? fn_80205AE4 : fn_80205778)(fn_8009E898(), stock_name);
+    (args[0] ? procBaseItemShopSpawn : procBaseWeaponShopSpawn)(eventParentGet(), stock_name);
     return 1;
 }
 
 int close(const int*) {
     if (!frames) return 0;
     fe10_campaign_shop = 0;
-    fn_80077174(stock_name);
-    if (keeper) fn_80077174(keeper);
+    residentSymbolRemove(stock_name);
+    if (keeper) residentSymbolRemove(keeper);
     keeper = nullptr;
-    fn_800761F0(frames);
+    residentFileReleaseRef(frames);
     frames = nullptr;
-    fn_801D607C();
+    baseCardSheetsRelease();
     report("closed");
     return 1;
 }
@@ -170,7 +171,7 @@ const uint8_t* follow(const void* at) { return static_cast<const uint8_t*>(fe10_
 // As in the ROM of The Blazing Blade: whoever stands on the tile has to carry the item. Nothing tells the others that there is a shop.
 int may_visit(void* visitor) {
     const auto* unit = static_cast<const uint8_t*>(visitor);
-    const auto* chapter = static_cast<const char*>(fe10_p32(fe10_ld32(fn_8006074C(lbl_803CAB38))));
+    const auto* chapter = static_cast<const char*>(fe10_p32(fe10_ld32(gameDataCurrentChapterRecord(lbl_803CAB38))));
     for (const auto& shop : members) {
         if (shop.x != int8_t(unit[0x102]) || shop.y != int8_t(unit[0x103]) || shop.script != chapter) continue;
         for (int slot = 0; slot < 7; ++slot) {
@@ -200,11 +201,11 @@ void share_members(const std::vector<editor::rd::Members>& shops) {
 
 // The game makes its table of commands as it starts. Chapters come long after.
 void serve_shops() {
-    if (!lbl_804CB6B0 || fn_80076F54(commands[0].name)) return;
+    if (!lbl_804CB6B0 || residentSymbolFind(commands[0].name)) return;
     fe10_campaign_command = run;
     for (unsigned i = 0; i < std::size(commands); ++i) {
         if (lbl_804CB6AE < lbl_804CB6AC &&
-            fn_800C3C3C(keep(commands[i].name), reinterpret_cast<void*>(fe10_win + first_word + i), commands[i].arguments)) continue;
+            scriptRegisterCommand(keep(commands[i].name), reinterpret_cast<void*>(fe10_win + first_word + i), commands[i].arguments)) continue;
         std::fprintf(stderr, "fe10: campaign: the game has no room for the commands of a campaign\n");
         std::exit(3);
     }

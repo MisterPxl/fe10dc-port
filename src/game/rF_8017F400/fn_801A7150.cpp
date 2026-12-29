@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -49,11 +50,11 @@ extern SD* lbl_804CB964;
 extern void* lbl_804CB960;
 extern Pad* lbl_804CB5B8;
 extern char lbl_8036D22C[];
-extern void fn_80253EE4(const char*, f32);
-extern void fn_80006EE0(void*);
-extern u32* fn_80006E1C(void);
-extern void fn_80006F20(void*);
-extern void fn_80083DC4(void*, int);
+extern void soundSfxStart(const char*, f32);
+extern void gActorDestroy(void*);
+extern u32* gActorCreate(void);
+extern void gActorBuffersAllocate(void*);
+extern void procScriptGotoState(void*, int);
 
 static inline void First(Page*& p) {
     SD* d = lbl_804CB964;
@@ -69,13 +70,13 @@ static inline void Move(int t) {
     lbl_804CB964->x32E = lbl_804CB964->x32A;
     lbl_804CB964->x330 = 10.0f + lbl_804CB964->pages[lbl_804CB964->cur->page].x;
     lbl_804CB964->x332 = 16.0f + lbl_804CB964->pages[lbl_804CB964->cur->page].y + lbl_804CB964->cur->idx * 0x18;
-    fn_80253EE4(lbl_8036D22C + 0xC1, 0.0f);
+    soundSfxStart(lbl_8036D22C + 0xC1, 0.0f);
     if (lbl_804CB964->cur->x14 != 0) {
-        if (lbl_804CB964->x334 != 0) fn_80006EE0(lbl_804CB964->x334);
-        lbl_804CB964->x334 = fn_80006E1C();
+        if (lbl_804CB964->x334 != 0) gActorDestroy(lbl_804CB964->x334);
+        lbl_804CB964->x334 = gActorCreate();
         lbl_804CB964->x334[1] = (u32)(lbl_804CB964->cur->x14 + 0x28);
         lbl_804CB964->x334[0] |= 0xE001A000;
-        fn_80006F20(lbl_804CB964->x334);
+        gActorBuffersAllocate(lbl_804CB964->x334);
     }
 }
 
@@ -97,7 +98,7 @@ static inline void Dn(u32 held) {
             }
             if (o != lbl_804CB964->cur) Move(6);
 }
-void fn_801A7150(void) {
+void conditionsWindowUpdate(void) {
     u32 held = lbl_804CB5B8->held();
     u32 trig = lbl_804CB5B8->trig();
     switch (lbl_804CB964->state) {
@@ -107,17 +108,17 @@ void fn_801A7150(void) {
             lbl_804CB964->timer = 0;
             {Page* p; First(p);}
             Move(1);
-            fn_80253EE4(lbl_8036D22C + 0xDC, 0.0f);
+            soundSfxStart(lbl_8036D22C + 0xDC, 0.0f);
         } else if (held & 0x800) {
-            fn_80083DC4(lbl_804CB960, 1);
-            fn_80253EE4(lbl_8036D22C + 0xF9, 0.0f);
+            procScriptGotoState(lbl_804CB960, 1);
+            soundSfxStart(lbl_8036D22C + 0xF9, 0.0f);
         }
         break;
     case 2:
         if (held & 0x800) {
             lbl_804CB964->state = 3;
             lbl_804CB964->timer = 6;
-            fn_80253EE4(lbl_8036D22C + 0xF9, 0.0f);
+            soundSfxStart(lbl_8036D22C + 0xF9, 0.0f);
         } else if ((trig & 0x800008) || (held & 0x800008)) {
             Up(held);
         } else if ((trig & 0x400004) || (held & 0x400004)) {

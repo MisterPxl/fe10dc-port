@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Interrupt guard object and the graphics state block at lbl_804CB5C0. */
 #include "game/rJ_800799AC/proc.h"
 
@@ -81,23 +82,23 @@ extern const char lbl_80362570[];
 extern GState* lbl_804CB5C0;
 extern void* (*lbl_804CA3C0)(u32);
 void fn_80079210(void* p);
-void* fn_80078CCC(int size, const char* name, int x);
-int fn_8017F418(const void* a, const void* b, int n);
-void fn_8017F44C(void* p, int v, int n);
+void* heapAllocActive(int size, const char* name, int x);
+int wordsDiffer(const void* a, const void* b, int n);
+void wordFill(void* p, int v, int n);
 #if TARGET_PC
-FE10_PROTO void fn_80006A64(void* a, void* out, ptr32<const void>);
+FE10_PROTO void tplGetTextureObject(void* a, void* out, ptr32<const void>);
 #else
-void fn_80006A64(void* a, void* out, void* b);
+void tplGetTextureObject(void* a, void* out, void* b);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_80006B84(void* a, void* out, void* b, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void tplGetCiTextureAndPalette(void* a, void* out, void* b, ptr32<const void>, ptr32<const void>);
 #else
-void fn_80006B84(void* a, void* out, void* b, void* c, void* d);
+void tplGetCiTextureAndPalette(void* a, void* out, void* b, void* c, void* d);
 #endif
-void fn_8007E244(Mat8* m, Col3* c, u8 a, u16 f);
+void gfxStateLoadTextureAndPalette(Mat8* m, Col3* c, u8 a, u16 f);
 void fn_80312344(void* a, void* b);
 
-IntGuard* fn_8007DEE4(IntGuard* g, int del) {
+IntGuard* irqScopeDtor(IntGuard* g, int del) {
     if (g != 0) {
         g->vt = lbl_80380F00;
         OSRestoreInterrupts(g->level);
@@ -108,15 +109,15 @@ IntGuard* fn_8007DEE4(IntGuard* g, int del) {
     return g;
 }
 
-void* fn_8007DF48(int size) {
-    return fn_80078CCC(size, lbl_80362570, 0);
+void* inputHeapAllocActive(int size) {
+    return heapAllocActive(size, lbl_80362570, 0);
 }
 
-GState* fn_8007DF58(u32 size) {
+GState* renderSystemAlloc(u32 size) {
     if (size == 0) {
 #if TARGET_PC
         /* The list has no limit check. Each command joins the state node with the same 0x70-byte key
-           (fn_8007E090), but the key holds the GXTexObj, and a host texture object carries a running number
+           (renderStateCacheFind), but the key holds the GXTexObj, and a host texture object carries a running number
            (gx_aurora.cpp, texm): no two inits compare equal, so every sprite gets a 0x80-byte node of its own.
            The four 0x50-byte sprites per unit of the Conditions minimap need 0x340 bytes instead of 0x140, and
            a map with over 100 units drew past the end, into the unit table behind it. Four times the room
@@ -141,22 +142,22 @@ GState* fn_8007DF58(u32 size) {
     return lbl_804CB5C0;
 }
 
-void fn_8007E00C(f32 a, f32 b, f32 c, f32 d) {
+void gfxSetDepthRanges(f32 a, f32 b, f32 c, f32 d) {
     lbl_804CB5C0->v98 = a;
     lbl_804CB5C0->v94 = b;
     lbl_804CB5C0->vA0 = c;
     lbl_804CB5C0->v9C = d;
 }
 
-void fn_8007E030(u8 v) {
+void gfxSetGlobalAlpha(u8 v) {
     lbl_804CB5C0->vA9 = v;
 }
 
-u8 fn_8007E03C(void) {
+u8 gfxGetGlobalAlpha(void) {
     return lbl_804CB5C0->vA9;
 }
 
-f32 fn_8007E048(void) {
+f32 gfxGetQuadCorner1Y(void) {
 #if TARGET_PC
     u8* n = ((u8*)fe10_p32(*(u32*)(lbl_804CB5C0->list + 4)));
 #else
@@ -170,14 +171,14 @@ f32 fn_8007E048(void) {
 
 /* Sum of 0x1C words */
 #if TARGET_PC
-int fn_8007E06C(int* w) {
+int wordsChecksum28(int* w) {
     int s = 0;
     int i;
     for (i = 0; i < 0x1C; i++) s += w[i];
     return s;
 }
 #else
-asm int fn_8007E06C(int* w) {
+asm int wordsChecksum28(int* w) {
     nofralloc
     subi r3, r3, 4
     li r4, 0x1C
@@ -193,10 +194,10 @@ loop:
 #endif
 
 static inline int keyCmp(u8* n, GState* s) {
-    return fn_8017F418(n + 0x10, &s->flags, 0x70);
+    return wordsDiffer(n + 0x10, &s->flags, 0x70);
 }
 
-u8* fn_8007E090(void) {
+u8* renderStateCacheFind(void) {
     GState* s = lbl_804CB5C0;
     u8* n = s->list;
     u8* prev = 0;
@@ -229,19 +230,19 @@ u8* fn_8007E090(void) {
     return 0;
 }
 
-void fn_8007E154(void) {
+void gfxStateBegin(void) {
     lbl_804CB5C0->mode = 1;
 }
 
-void fn_8007E164(void) {
+void gfxStateEnd(void) {
     lbl_804CB5C0->mode = 2;
 }
 
-void fn_8007E174(Mat8* m, u16 f) {
+void gfxStateLoadTexture(Mat8* m, u16 f) {
     if (m != 0) {
         lbl_804CB5C0->mat = *m;
     } else {
-        fn_8017F44C(&lbl_804CB5C0->mat, 0, 0x2C);
+        wordFill(&lbl_804CB5C0->mat, 0, 0x2C);
         if ((f & 3) == 0) {
             f &= ~3;
             f |= 2;
@@ -252,11 +253,11 @@ void fn_8007E174(Mat8* m, u16 f) {
     lbl_804CB5C0->flags |= f;
 }
 
-void fn_8007E244(Mat8* m, Col3* c, u8 a, u16 f) {
+void gfxStateLoadTextureAndPalette(Mat8* m, Col3* c, u8 a, u16 f) {
     if (m != 0) {
         lbl_804CB5C0->mat = *m;
     } else {
-        fn_8017F44C(&lbl_804CB5C0->mat, 0, 0x20);
+        wordFill(&lbl_804CB5C0->mat, 0, 0x20);
         if ((f & 3) == 0) {
             f &= ~3;
             f |= 2;
@@ -267,84 +268,84 @@ void fn_8007E244(Mat8* m, Col3* c, u8 a, u16 f) {
         lbl_804CB5C0->color = *c;
         lbl_804CB5C0->alpha = a;
     } else {
-        fn_8017F44C(&lbl_804CB5C0->color, 0, 0xC);
+        wordFill(&lbl_804CB5C0->color, 0, 0xC);
         lbl_804CB5C0->alpha = 0xFF;
     }
     lbl_804CB5C0->flags &= ~0x84F3;
     lbl_804CB5C0->flags |= f;
 }
 
-void fn_8007E374(void* a, void* b, u16 f) {
+void gfxStateLoadSheetTexture(void* a, void* b, u16 f) {
     Mat8 m;
-    fn_80006A64(a, &m, b);
+    tplGetTextureObject(a, &m, b);
     lbl_804CB5C0->mat = m;
     lbl_804CB5C0->alpha = 0xFF;
     lbl_804CB5C0->flags &= ~0x84F3;
     lbl_804CB5C0->flags |= f;
 }
 
-void fn_8007E41C(void* a, void* b, u8 c, u16 f) {
+void renderTextureLoadFromTable(void* a, void* b, u8 c, u16 f) {
     Col3 color;
     u8 pad[4];
     Mat8 mat;
-    fn_80006B84(a, &mat, &color, (void*)(u32)c, b);
-    fn_8007E244(&mat, &color, c, f);
+    tplGetCiTextureAndPalette(a, &mat, &color, (void*)(u32)c, b);
+    gfxStateLoadTextureAndPalette(&mat, &color, c, f);
 }
 
-void fn_8007E478(f32 t, void* a) {
+void drawStateMatrixSetDepth(f32 t, void* a) {
     fn_80312344(a, lbl_804CB5C0->m60);
     lbl_804CB5C0->time = t;
     lbl_804CB5C0->flags &= ~0x800;
 }
 
-f32* fn_8007E4C4(f32* out) {
+f32* drawStateMatrixGet(f32* out) {
     if (out != 0) {
         *out = lbl_804CB5C0->time;
     }
     return lbl_804CB5C0->m60;
 }
 
-void fn_8007E720(f32 d) {
+void gfxDepthAdd(f32 d) {
     lbl_804CB5C0->time += d;
 }
 
-f32 fn_8007E734(void) {
+f32 gfxGetDepth(void) {
     return lbl_804CB5C0->time;
 }
 
-void fn_8007E740(f32 t) {
+void gfxSetDepth(f32 t) {
     lbl_804CB5C0->time = t;
 }
 
-void fn_8007E74C(int a, int b) {
+void gfxSetStateCallback(int a, int b) {
     lbl_804CB5C0->v2C = a;
     lbl_804CB5C0->v30 = b;
     lbl_804CB5C0->flags &= ~0x7000;
     lbl_804CB5C0->flags |= 0x2000;
 }
 
-void fn_8007E780(int a, int b) {
+void gfxSetStateCallbackAround(int a, int b) {
     lbl_804CB5C0->v2C = a;
     lbl_804CB5C0->v30 = b;
     lbl_804CB5C0->flags &= ~0x7000;
     lbl_804CB5C0->flags |= 0x5000;
 }
 
-void fn_8007E7B4(void) {
+void gfxClearStateCallback(void) {
     lbl_804CB5C0->v2C = 0;
     lbl_804CB5C0->v30 = 0;
     lbl_804CB5C0->flags &= ~0x7000;
 }
 
-void fn_8007E7DC(u8 v) {
+void gfxSetAlphaScale(u8 v) {
     lbl_804CB5C0->v23 = v;
 }
 
-void fn_8007E7E8(u8 v) {
+void gfxSetRgbScale(u8 v) {
     lbl_804CB5C0->v24 = v;
 }
 
-void fn_8007E7F4(void) {
+void gfxResetState(void) {
     lbl_804CB5C0->mode = 1;
     lbl_804CB5C0->v23 = 0xFF;
     lbl_804CB5C0->v24 = 0x80;
@@ -363,18 +364,18 @@ void fn_8007E7F4(void) {
 #endif
 #define F(c, o) (*(f32*)((c) + (o)))
 
-int fn_801D09F0(void);
+int widescreenFlagGet(void);
 void fn_803128AC(f32 a, f32 b, f32 c, void* m);
 void fn_8031292C(f32 a, f32 b, f32 c, void* m);
 void fn_80312378(void* a, void* b, void* c);
 void fn_80312318(void* m);
 
 /* Adjust the 2D projection for widescreen */
-void fn_8007E84C(int mode) {
+void drawStateWidescreenSqueeze(int mode) {
     u8 c[0x30];
     u8 b[0x30];
     u8 a[0x30];
-    if (fn_801D09F0() == 0) {
+    if (widescreenFlagGet() == 0) {
         return;
     }
     lbl_804CB5C0->pad25[0] = mode;
@@ -403,9 +404,9 @@ void fn_8007E84C(int mode) {
 }
 
 /* Screen x under widescreen scaling */
-int fn_8007E9BC(int x) {
+int screenXWidescreenAdjust(int x) {
     f32 v;
-    if (fn_801D09F0() != 0) {
+    if (widescreenFlagGet() != 0) {
         v = 0.76381909847f * ((f32)x - 304.0f) + 304.0f;
     } else {
         v = (f32)x;
@@ -418,11 +419,11 @@ void fn_80307D98(void* m, int x);
 void fn_803031CC(void);
 void fn_80302B80(int a, int b);
 void fn_80303200(int a, int b, int c, int d, int e);
-void fn_80021B2C(int a);
-void fn_80021A08(int a, int b, int c, int d, int e, int f, int g);
-void fn_80021BF4(int a);
+void gfxSetNumChansCached(int a);
+void gfxSetChannelControlCached(int a, int b, int c, int d, int e, int f, int g);
+void gfxSetCombinerStageCountCached(int a);
 
-void fn_8007EA48(void) {
+void render2dProjectionSetup(void) {
     u8 m[0x48];
     fn_80312F48(0.0f, 448.0f, 0.0f, 608.0f, 0.0f, -1000.0f, m);
     fn_80307D98(m, 1);
@@ -433,13 +434,13 @@ void fn_8007EA48(void) {
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
     fn_80303200(0, 0xD, 1, 4, 0);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 0, 1, 0, 0, 2);
-    fn_80021BF4(1);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 0, 1, 0, 0, 2);
+    gfxSetCombinerStageCountCached(1);
 }
 
 /* Reset the 2D command list */
-void fn_8007F7E0(void) {
+void renderSystemReset(void) {
     u32* g = (u32*)lbl_804CB5C0;
     g[2] = g[0] + 0xAC;
     lbl_804CB5C0->list = 0;
@@ -454,21 +455,21 @@ void fn_8007F7E0(void) {
     lbl_804CB5C0->mode = 0;
 }
 
-void fn_80080308(void) {
+void gfxDrawEnd(void) {
     (*(s16*)((u8*)lbl_804CB5C0 + 0x92))++;
 }
 
-void fn_8008031C(f32 z) {
+void gfxSetQuadDepth(f32 z) {
     F(CUR(), 8) = z;
 }
 
-void fn_80080330(f32 a, f32 b) {
+void gfxSetQuadPos(f32 a, f32 b) {
     u8* c = CUR();
     F(c, 0x10) = a;
     F(c, 0x14) = b;
 }
 
-void fn_80080348(f32 a, f32 b, f32 d, f32 e) {
+void gfxSetQuadCorner0(f32 a, f32 b, f32 d, f32 e) {
     u8* c = CUR();
     F(c, 0x10) = a;
     F(c, 0x14) = b;
@@ -476,7 +477,7 @@ void fn_80080348(f32 a, f32 b, f32 d, f32 e) {
     F(c, 0x1C) = e;
 }
 
-void fn_80080368(f32 a, f32 b, f32 d, f32 e) {
+void gfxSetQuadCorner1(f32 a, f32 b, f32 d, f32 e) {
     u8* c = CUR();
     F(c, 0x20) = a;
     F(c, 0x24) = b;
@@ -484,7 +485,7 @@ void fn_80080368(f32 a, f32 b, f32 d, f32 e) {
     F(c, 0x2C) = e;
 }
 
-void fn_80080388(f32 x, f32 y, f32 w, f32 h) {
+void gfxSetQuadRect(f32 x, f32 y, f32 w, f32 h) {
     u8* c = CUR();
     F(c, 0x10) = x;
     F(c, 0x20) = x + w;
@@ -496,7 +497,7 @@ void fn_80080388(f32 x, f32 y, f32 w, f32 h) {
     F(c, 0x28) = 1.0f;
 }
 
-void fn_800803C8(f32 x, f32 y, f32 w, f32 h) {
+void gfxSetQuadUvRect(f32 x, f32 y, f32 w, f32 h) {
     u8* c = CUR();
     F(c, 0x18) = x;
     F(c, 0x1C) = y;
@@ -504,7 +505,7 @@ void fn_800803C8(f32 x, f32 y, f32 w, f32 h) {
     F(c, 0x2C) = y + h;
 }
 
-void fn_800803F0(f32 a, f32 b, f32 d, f32 e) {
+void gfxSetQuadCorners(f32 a, f32 b, f32 d, f32 e) {
     u8* c = CUR();
     F(c, 0x10) = a;
     F(c, 0x14) = b;
@@ -512,7 +513,7 @@ void fn_800803F0(f32 a, f32 b, f32 d, f32 e) {
     F(c, 0x24) = e;
 }
 
-void fn_80080410(f32 a, f32 b, f32 d, f32 e) {
+void gfxSetQuadUv(f32 a, f32 b, f32 d, f32 e) {
     u8* c = CUR();
     F(c, 0x18) = a;
     F(c, 0x1C) = b;
@@ -520,7 +521,7 @@ void fn_80080410(f32 a, f32 b, f32 d, f32 e) {
     F(c, 0x2C) = e;
 }
 
-void fn_80080430(f32 x, f32 y, f32 u, f32 v, f32 w, f32 h) {
+void gfxSetQuadRectOffset(f32 x, f32 y, f32 u, f32 v, f32 w, f32 h) {
     u8* c = CUR();
     F(c, 0x10) = x;
     F(c, 0x20) = x + w;
@@ -537,21 +538,21 @@ void fn_80080430(f32 x, f32 y, f32 u, f32 v, f32 w, f32 h) {
     F(c, 0x2C) = v + h;
 }
 
-void fn_80080494(void) {
+void gfxQuadFlipU(void) {
     u8* c = CUR();
     f32 t = F(c, 0x18);
     F(c, 0x18) = F(c, 0x28);
     F(c, 0x28) = t;
 }
 
-void fn_800804B4(void) {
+void gfxQuadFlipV(void) {
     u8* c = CUR();
     f32 t = F(c, 0x1C);
     F(c, 0x1C) = F(c, 0x2C);
     F(c, 0x2C) = t;
 }
 
-void fn_800804D4(u8 r, u8 g, u8 b, u8 a) {
+void gfxSetColour(u8 r, u8 g, u8 b, u8 a) {
     u8* c = CUR();
     c[0xC] = r;
     c[0xD] = g;
@@ -559,11 +560,11 @@ void fn_800804D4(u8 r, u8 g, u8 b, u8 a) {
     c[0xF] = a;
 }
 
-void fn_800804F4(u8 a) {
+void gfxSetAlpha(u8 a) {
     CUR()[0xF] = a;
 }
 
-void fn_80080508(
+void gfxSetColourPacked(
 #if TARGET_PC
 fe10_rgba colv
 #else
@@ -580,7 +581,7 @@ const u8* col
     c[0xF] = col[3];
 }
 
-void fn_80080538(f32 a, f32 b, f32 d, f32 e) {
+void gfxSetQuadCorner2(f32 a, f32 b, f32 d, f32 e) {
     u8* c = CUR();
     F(c, 0x30) = a;
     F(c, 0x34) = b;
@@ -588,7 +589,7 @@ void fn_80080538(f32 a, f32 b, f32 d, f32 e) {
     F(c, 0x3C) = e;
 }
 
-void fn_80080558(f32 a, f32 b, f32 d, f32 e) {
+void gfxSetQuadCorner3(f32 a, f32 b, f32 d, f32 e) {
     u8* c = CUR();
     F(c, 0x40) = a;
     F(c, 0x44) = b;
@@ -596,7 +597,7 @@ void fn_80080558(f32 a, f32 b, f32 d, f32 e) {
     F(c, 0x4C) = e;
 }
 
-void fn_80080690(void) {
+void gfxQuadRotateUvBackward(void) {
     u8* c = CUR();
     f32 x = F(c, 0x18);
     f32 y = F(c, 0x1C);
@@ -610,7 +611,7 @@ void fn_80080690(void) {
     F(c, 0x4C) = y;
 }
 
-void fn_800806E0(void) {
+void gfxQuadRotateUvForward(void) {
     u8* c = CUR();
     f32 x = F(c, 0x18);
     f32 y = F(c, 0x1C);
@@ -624,7 +625,7 @@ void fn_800806E0(void) {
     F(c, 0x3C) = y;
 }
 
-void fn_800808F8(f32 a, f32 b) {
+void gfxSetQuadCorner2Pos(f32 a, f32 b) {
     u8* c = CUR();
     F(c, 0x30) = a;
     F(c, 0x34) = b;
@@ -632,13 +633,13 @@ void fn_800808F8(f32 a, f32 b) {
 
 #if TARGET_PC
 /* host: callers pass a host function and an object pointer; the command keeps 32-bit slots */
-void fn_80080910(const void* a, const void* b) {
+void drawStateCallbackSet(const void* a, const void* b) {
     u8* c = CUR();
     *(u32*)(c + 0x10) = fe10_c32(a);
     *(u32*)(c + 0x14) = fe10_c32(b);
 }
 #else
-void fn_80080910(int a, int b) {
+void drawStateCallbackSet(int a, int b) {
     u8* c = CUR();
     *(int*)(c + 0x10) = a;
     *(int*)(c + 0x14) = b;
@@ -647,20 +648,20 @@ void fn_80080910(int a, int b) {
 
 #if TARGET_PC
 /* host: callers pass a host function and an object pointer; the command keeps 32-bit slots */
-void fn_80080928(const void* a, const void* b) {
+void drawStateCallbackSetAlt(const void* a, const void* b) {
     u8* c = CUR();
     *(u32*)(c + 0x10) = fe10_c32(a);
     *(u32*)(c + 0x14) = fe10_c32(b);
 }
 #else
-void fn_80080928(int a, int b) {
+void drawStateCallbackSetAlt(int a, int b) {
     u8* c = CUR();
     *(int*)(c + 0x10) = a;
     *(int*)(c + 0x14) = b;
 }
 #endif
 
-void fn_80080940(
+void gfxSetVertexColours(
 #if TARGET_PC
 fe10_rgba av, fe10_rgba bv, fe10_rgba dv, fe10_rgba ev
 #else
@@ -692,7 +693,7 @@ const u8* a, const u8* b, const u8* d, const u8* e
     c[0x5B] = e[3];
 }
 
-u8* fn_800CD204(int i);
+u8* textColourGet(int i);
 
 /* Text command defaults */
 static inline void textDefaults(void) {
@@ -702,32 +703,32 @@ static inline void textDefaults(void) {
     F(c, 0x28) = 0.0f;
     *(s16*)(c + 0x2C) = 0;
     *(s16*)(c + 0x2E) = 0;
-    t = fn_800CD204(1);
+    t = textColourGet(1);
     c[0x18] = t[0];
     c[0x19] = t[1];
     c[0x1A] = t[2];
     c[0x1B] = t[3];
-    t = fn_800CD204(2);
+    t = textColourGet(2);
     c[0x1C] = t[0];
     c[0x1D] = t[1];
     c[0x1E] = t[2];
     c[0x1F] = 0x80;
-    t = fn_800CD204(2);
+    t = textColourGet(2);
     c[0x20] = t[0];
     c[0x21] = t[1];
     c[0x22] = t[2];
     c[0x23] = t[3];
 }
 
-void fn_800809D0(void) {
+void drawStateTextRecordInit(void) {
     textDefaults();
 }
 
-void fn_80080A94(f32 v) {
+void gfxSetQuadCorner1Y(f32 v) {
     F(CUR(), 0x24) = v;
 }
 
-void fn_80080AA8(f32 v) {
+void gfxSetQuadCorner1U(f32 v) {
     F(CUR(), 0x28) = v;
 }
 
@@ -755,23 +756,23 @@ static inline void setCol20(const u8* col) {
     c[0x23] = a;
 }
 
-void fn_80080ABC(int on, f32 v) {
+void gfxTextSetOffsetX(int on, f32 v) {
     u8* c = CUR();
     *(s16*)(c + 0x2C) = on == 0 ? 0 : (s16)(256.0f * v);
 }
 
-void fn_80080B00(int on, const u8* col, f32 v) {
+void gfxTextSetOffsetXColour(int on, const u8* col, f32 v) {
     u8* c = CUR();
     *(s16*)(c + 0x2C) = on == 0 ? 0 : (s16)(256.0f * v);
     setCol1C(col);
 }
 
-void fn_80080B70(int on, f32 v) {
+void gfxTextSetOffsetY(int on, f32 v) {
     u8* c = CUR();
     *(s16*)(c + 0x2E) = on == 0 ? 0 : (s16)(256.0f * v);
 }
 
-void fn_80080BB4(int on, const u8* col, f32 v) {
+void gfxTextSetOffsetYColour(int on, const u8* col, f32 v) {
     u8* c = CUR();
     *(s16*)(c + 0x2E) = on == 0 ? 0 : (s16)(256.0f * v);
     setCol20(col);
@@ -780,9 +781,9 @@ void fn_80080BB4(int on, const u8* col, f32 v) {
 
 /* Sort the commands of the current state by depth, back to front */
 #if TARGET_PC
-ptr32<u8>* fn_8007FFDC(void)
+ptr32<u8>* renderDrawListSort(void)
 #else
-u8** fn_8007FFDC(void)
+u8** renderDrawListSort(void)
 #endif
 {
 #if TARGET_PC
@@ -865,7 +866,7 @@ u8** fn_8007FFDC(void)
 extern const char lbl_804CB5C4[4];
 
 /* Attach a string to the current text command */
-void fn_80080C24(const char* s) {
+void gfxAppendText(const char* s) {
     GState* g = lbl_804CB5C0;
     int n = 1;
     u32 sz;
@@ -907,9 +908,9 @@ void fn_80080C24(const char* s) {
     c[0x1B] = c[0xF];
 }
 
-void fn_80080578(int mode) {
+void drawStateQuadFinish(int mode) {
     u8* c = CUR();
-    if (mode != 0 && fn_801D09F0() != 0) {
+    if (mode != 0 && widescreenFlagGet() != 0) {
         switch (mode) {
         case 1: {
             f32 r = F(c, 0x20);
@@ -954,7 +955,7 @@ static inline void xform(const f32* m, u8* c, int o) {
 }
 
 /* Rotate the current quad about a point */
-void fn_80080730(f32 x, f32 y, f32 deg) {
+void gfxRotateQuadAbout(f32 x, f32 y, f32 deg) {
     u8* c = CUR();
     f32 t[12];
     f32 m[12];
@@ -970,7 +971,7 @@ void fn_80080730(f32 x, f32 y, f32 deg) {
 }
 
 
-void fn_8007E4E4(f32 x, f32 y, f32 z, f32 s) {
+void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 s) {
     f32 b[12];
     f32 a[12];
     if (1.0f == s) {
@@ -986,7 +987,7 @@ void fn_8007E4E4(f32 x, f32 y, f32 z, f32 s) {
     lbl_804CB5C0->pad25[0] = 0;
 }
 
-void fn_8007E5C0(f32 x, f32 y, f32 z, f32 cx, f32 cy, f32 sx, f32 sy, f32 deg) {
+void transformApply2D(f32 x, f32 y, f32 z, f32 cx, f32 cy, f32 sx, f32 sy, f32 deg) {
     f32 sm[12];
     f32 tm[12];
     f32 rm[12];
@@ -1008,18 +1009,18 @@ void fn_8007E5C0(f32 x, f32 y, f32 z, f32 cx, f32 cy, f32 sx, f32 sy, f32 deg) {
     lbl_804CB5C0->pad25[0] = 0;
 }
 
-int fn_8007E06C(int* w);
-u8* fn_8007E090(void);
-void fn_8017F480(void* a, void* b, int n);
+int wordsChecksum28(int* w);
+u8* renderStateCacheFind(void);
+void copyWords(void* a, void* b, int n);
 void OSPanic(const char* file, int line, const char* msg, ...);
 
 /* Append a command of the given type to the list */
-void fn_800800D4(u32 type) {
+void gfxDrawBegin(u32 type) {
     int size;
     u8* c;
     if (lbl_804CB5C0->mode == 2) {
-        lbl_804CB5C0->v18 = fn_8007E06C((int*)&lbl_804CB5C0->flags);
-        if (fn_8007E090() == 0) {
+        lbl_804CB5C0->v18 = wordsChecksum28((int*)&lbl_804CB5C0->flags);
+        if (renderStateCacheFind() == 0) {
 #if TARGET_PC
             u8* n = ((u8*)fe10_p32(*(u32*)((u8*)lbl_804CB5C0 + 8)));
 #else
@@ -1039,7 +1040,7 @@ void fn_800800D4(u32 type) {
             *(int*)(n + 4) = 0;
             *(s16*)(n + 0xC) = -1;
             *(u32*)(n + 8) = lbl_804CB5C0->v18;
-            fn_8017F480(n + 0x10, &lbl_804CB5C0->flags, 0x70);
+            copyWords(n + 0x10, &lbl_804CB5C0->flags, 0x70);
             (*(s16*)((u8*)lbl_804CB5C0 + 0x90))++;
         }
         lbl_804CB5C0->mode = 3;

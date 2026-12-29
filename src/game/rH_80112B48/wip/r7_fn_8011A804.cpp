@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_8011A804: 41 words of volatile colouring only (want hb r7, kb r5, a flags r8). fn_8011CDC0 is the same comparator inlined into a selection sort, not attempted. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. skillEntryLess: 41 words of volatile colouring only (want hb r7, kb r5, a flags r8). skillEntrySelectionSort is the same comparator inlined into a selection sort, not attempted. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -22,7 +23,7 @@ static inline BOOL SlotCmp(SF fa, SF fb, u8* ia, u8* ib) {
     BOOL hb;BOOL ha;u8 kb;u8 ka;hb = fb.hide; kb = KB(hb, ib); ha = fa.hide; ka = KB(ha, ia); if (ka != kb) {u8 k2 = KB(hb, ib); u8 k3 = KB(ha, ia); return k3 < k2;}
     return ia[0x1c] < ib[0x1c];
 }
-BOOL fn_8011A804(SlotLess* c, SkillSlot* a, SkillSlot* b) {
+BOOL skillEntryLess(SlotLess* c, SkillSlot* a, SkillSlot* b) {
     u8* ib = b->item; u8* ia;
     if (ib == 0) { return 1; }
     ia = a->item;

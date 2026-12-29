@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Equipment bonus at item +0x2A, 80126934. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern int fn_80060828(void*, Unit*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern int gameDataChapterMovementModifier(void*, Unit*);
 extern u8 lbl_803CAB38[];
 extern void* lbl_804CA6D4;
 static inline int EquipIdx(Unit* u) {
@@ -14,7 +15,7 @@ static inline int EquipIdx(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
         it++;
@@ -22,14 +23,14 @@ static inline int EquipIdx(Unit* u) {
     return -1;
 }
 #pragma use_lmw_stmw on
-s8 fn_80126934(Unit* u) {
+s8 unitItemModifierMovement(Unit* u) {
     Inv* base;
     int r;
     Inv* e;
     int i;
     r = 0;
-    if (fn_8011B77C(u->skills, lbl_804CA6D4)) { r = 2; }
-    r += (s8)fn_80060828(lbl_803CAB38, u);
+    if (skillTableHasName(u->skills, lbl_804CA6D4)) { r = 2; }
+    r += (s8)gameDataChapterMovementModifier(lbl_803CAB38, u);
     base = u->inv;
     {
         int idx = EquipIdx(u);
@@ -40,7 +41,7 @@ s8 fn_80126934(Unit* u) {
         if (base == 0 || base->item == 0) break;
         u32 t = base->item ? base->item[0x12] : 0x13;
         if (t == 0xe) {
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) {
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) {
                 r += (s8)base->item[0x2a];
             }
         }

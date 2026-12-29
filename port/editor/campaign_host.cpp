@@ -18,36 +18,37 @@
 #include <cstring>
 #include <map>
 #include <optional>
+#include "fe10/names.h"
 
 extern "C" {
 void* fe10_alloc(size_t size, size_t align);          // memory the game can point to, never freed
-void* fn_80077064(const char* name);                  // the game's name registry
-void fn_80076D48(const char* name, void* data);       // adds a name; keeps the pointer to it
-void* fn_8010B228(char* id);                          // the record of an item
-void* fn_8010B1D8(char* id);                          // the record of a person
+void* residentDataFindByName(const char* name);                  // the game's name registry
+void residentSymbolAdd(const char* name, void* data);       // adds a name; keeps the pointer to it
+void* itemRecordByName(char* id);                          // the record of an item
+void* personRecordByName(char* id);                          // the record of a person
 extern void* (*fe10_item_original)(void* item);       // where the game knows an item by its ID: keys, healing staves
-extern void* (*fe10_item_look)(void* item);           // in fn_800A80F8, which finds the model of a weapon
+extern void* (*fe10_item_look)(void* item);           // in battleWeaponByItemId, which finds the model of a weapon
 extern void* (*fe10_person_original)(void* person);   // where the game knows someone by the ID: battle colors
-extern const char* (*fe10_unit_look)(void* unit, int use); // in fn_800F416C, what a unit looks like
-extern void* (*fe10_unit_model)(void* unit, void* entry, int flag); // in fn_800A75E8, the battle model of a unit
+extern const char* (*fe10_unit_look)(void* unit, int use); // in unitAnimSetName, what a unit looks like
+extern void* (*fe10_unit_model)(void* unit, void* entry, int flag); // in battleUnitRecordForUnit, the battle model of a unit
 extern uint8_t *lbl_804CB650, *lbl_804CB654;           // FE10BUnit and FE10BAnimData, tables of FE10Battle.cms
-int fn_80109A2C(uint8_t** at);                         // reads a number of such a table and goes on to the next
-extern int (*fe10_promotes)(void* unit, void* item);  // in fn_801C6F48 and fn_801C6FB8, whether an item can promote a unit
-extern int fe10_promotion_by_item;                    // in fn_80120378, no experience for a promotion
-extern void (*fe10_ai_unit)(void* unit);               // in fn_8015F680, before the computer moves a unit; 0 after the last one
-extern int fe10_everyone_hostile;                     // in fn_8010DB48, for as long as it is set
-int fe10_enraged(void* status);                       // in fn_8010889C, whether the status word of a unit (+0x110) says so
-void* fn_80076F54(const char* name);                  // the game's records by name, 0 without one
-extern int (*fe10_weapon_strike)(void* a, void* d);   // in fn_800285CC, for each strike before it takes HP
-extern void (*fe10_weapon_effects)(void* a, void* d); // in fn_800282A0, when the numbers of both sides of a fight are ready
-void* fn_80030CBC(void* side);                        // the item that a side of a fight strikes with
-int fn_80089D68(int rate);                             // whether something happens that does so `rate` times in 100
-int16_t fn_8012386C(void* unit);                      // its strength
-int16_t fn_80123D1C(void* unit);                      // its luck
-int16_t fn_80123DC4(void* unit);                      // its defense
-int16_t fn_80123EF0(void* unit);                      // its resistance
-void* fn_8012759C(void* unit);                        // the slot of the weapon in hand
-void* fn_800F0B04(const char* aid);                   // the map model of an AID_*
+int bufReadBE16(uint8_t** at);                         // reads a number of such a table and goes on to the next
+extern int (*fe10_promotes)(void* unit, void* item);  // in unitCanUsePromoteItemBasic and unitCanUsePromoteItemForItem, whether an item can promote a unit
+extern int fe10_promotion_by_item;                    // in unitExpUntilLevelCap, no experience for a promotion
+extern void (*fe10_ai_unit)(void* unit);               // in procCpSetupOrderRun, before the computer moves a unit; 0 after the last one
+extern int fe10_everyone_hostile;                     // in disposFilesLoad, for as long as it is set
+int fe10_enraged(void* status);                       // in unitStatusClearAll, whether the status word of a unit (+0x110) says so
+void* residentSymbolFind(const char* name);                  // the game's records by name, 0 without one
+extern int (*fe10_weapon_strike)(void* a, void* d);   // in battleBlowResolve, for each strike before it takes HP
+extern void (*fe10_weapon_effects)(void* a, void* d); // in battleStatsPrepare, when the numbers of both sides of a fight are ready
+void* battleUnitUsableWeaponSlotOrDefault(void* side);                        // the item that a side of a fight strikes with
+int randPercentCheck(int rate);                             // whether something happens that does so `rate` times in 100
+int16_t unitEffectiveStrength(void* unit);                      // its strength
+int16_t unitEffectiveLuck(void* unit);                      // its luck
+int16_t unitEffectiveDefense(void* unit);                      // its defense
+int16_t unitEffectiveResistance(void* unit);                      // its resistance
+void* unitEquippedWeaponSlot(void* unit);                        // the slot of the weapon in hand
+void* residentRecordFindByName(const char* aid);                   // the map model of an AID_*
 }
 
 namespace fe10::campaign::host {
@@ -86,8 +87,8 @@ void* original(void* record, const std::vector<Effect>& copies, void* (*find)(ch
                 if (auto* base = find(const_cast<char*>(copy.base))) return base;
     return record;
 }
-void* original_item(void* item) { return original(item, copies, fn_8010B228); }
-void* original_person(void* person) { return original(person, people, fn_8010B1D8); }
+void* original_item(void* item) { return original(item, copies, itemRecordByName); }
+void* original_person(void* person) { return original(person, people, personRecordByName); }
 
 // The map model of a class for this person. The disc has the same variants for most classes, such as _Cr for the
 // colors of Crimea: someone who has one for the usual class takes that of the other class.
@@ -98,7 +99,7 @@ const char* variant(const uint8_t* person, const char* usual, const char* other)
         const char* own = follow<const char>(person + 0xec + 4*tier);
         if (!own || std::strncmp(own, usual, length) != 0 || !own[length]) continue;
         const char* name = keep(string(other) + (own + length));
-        if (name && fn_800F0B04(name)) return name;
+        if (name && residentRecordFindByName(name)) return name;
     }
     return other;
 }
@@ -110,7 +111,7 @@ const char* look(void* unit, int use) {
     const uint8_t* job = flags & 4 ? nullptr : follow(u + 0xf0); // 4: transformed
     const char* id = job ? follow<const char>(job) : nullptr;
     if (!id) return nullptr;
-    const uint8_t* slot = static_cast<uint8_t*>(fn_8012759C(unit));
+    const uint8_t* slot = static_cast<uint8_t*>(unitEquippedWeaponSlot(unit));
     const uint8_t* item = slot ? follow(slot) : nullptr;
     const void* model = flags & 2 ? follow(u + 0xdc) : nullptr; // on the map now
     const char* map = nullptr;
@@ -123,10 +124,10 @@ const char* look(void* unit, int use) {
         const bool held = item && item[0x12] == entry.weapon;
         if (held) other = &entry.base;
         if (use != 0 || map || (!model && !held)) continue;
-        const uint8_t* record = static_cast<uint8_t*>(fn_8010B228(const_cast<char*>(entry.base.c_str())));
+        const uint8_t* record = static_cast<uint8_t*>(itemRecordByName(const_cast<char*>(entry.base.c_str())));
         const char* name = record ? variant(follow(u + 0xec), follow<const char>(job + 0x20), follow<const char>(record + 0x20)) : nullptr;
         // A unit that has a model keeps its look until the game changes the model: its motions are made for that one.
-        if (name && (!model || fn_800F0B04(name) == model)) map = name;
+        if (name && (!model || residentRecordFindByName(name) == model)) map = name;
     }
     if (use == 0) return map;
     if (use == 1) return other || usual ? keep(other ? *other : *usual) : nullptr;
@@ -148,8 +149,8 @@ bool has_motions(const string& folder, const uint8_t* item) {
 struct Table { uint8_t* first; int count; };
 Table battle_table(uint8_t* at) {
     if (!at) return {};
-    const int count = uint16_t(fn_80109A2C(&at));
-    fn_80109A2C(&at);
+    const int count = uint16_t(bufReadBE16(&at));
+    bufReadBE16(&at);
     return {at, count};
 }
 constexpr size_t fighter = 0x154, rule = 0x14; // sizes of the records
@@ -182,7 +183,7 @@ void* own_model(void* unit, void* usual, int air) {
     if (!id) return usual;
     for (auto& m : models) {
         if (m.its.person != id) continue;
-        const uint8_t* slot = static_cast<uint8_t*>(fn_8012759C(unit));
+        const uint8_t* slot = static_cast<uint8_t*>(unitEquippedWeaponSlot(unit));
         const auto* disc = fighter_in(m.its.from, air != 0);
         auto*& record = m.records[air != 0];
         if (!record) record = static_cast<uint8_t*>(fe10_alloc(fighter + 8*std::size(armies), 4));
@@ -216,7 +217,7 @@ int promotes(void* unit, void* item) {
 }
 
 const rd::Weapon* weapon_of(void* fighter) {
-    const auto* slot = fn_80030CBC(fighter);
+    const auto* slot = battleUnitUsableWeaponSlotOrDefault(fighter);
     const auto* item = slot ? follow(slot) : nullptr;
     const char* id = item ? follow<const char>(item) : nullptr;
     if (id) for (const auto& weapon : weapons) if (weapon.id == id) return &weapon;
@@ -233,10 +234,10 @@ void weapon_effect(uint8_t* own, uint8_t* other) {
     const auto* weapon = weapon_of(own);
     if (!weapon) return;
     if (weapon->magic) {
-        put(own, 0x448, std::max(0, number(own, 0x448) - fn_8012386C(own)/2));
-        // What fn_8002F220 took for the defense, and what it takes against a tome. Whatever came after it stays.
-        const int armor = std::max(0, int8_t(other[0x464]) + fn_80123DC4(other) + (number(other, 0x110) & 1 ? 10 : 0));
-        put(other, 0x44a, std::max(0, number(other, 0x44a) - armor + std::max(0, int8_t(other[0x465]) + fn_80123EF0(other))));
+        put(own, 0x448, std::max(0, number(own, 0x448) - unitEffectiveStrength(own)/2));
+        // What battleForecastCompute took for the defense, and what it takes against a tome. Whatever came after it stays.
+        const int armor = std::max(0, int8_t(other[0x464]) + unitEffectiveDefense(other) + (number(other, 0x110) & 1 ? 10 : 0));
+        put(other, 0x44a, std::max(0, number(other, 0x44a) - armor + std::max(0, int8_t(other[0x465]) + unitEffectiveResistance(other))));
         put(own, 0x454, 0), put(own, 0x458, 0);
     }
     if (weapon->effect != "pierces" && weapon->effect != "halves") return;
@@ -252,14 +253,14 @@ void weapon_effects(void* a, void* d) {
 }
 
 // One strike in 100 less for each point of luck, from 31 on, hits its user and not the target, a critical one too. The game answers a
-// strike after the round (fn_80027AE0, its Counter): here with the whole damage, and as a skill that has no name.
+// strike after the round (battleCounterBlowResolve, its Counter): here with the whole damage, and as a skill that has no name.
 int weapon_strike(void* a, void* d) {
     auto* own = static_cast<uint8_t*>(a);
     constexpr int damage = 0x45a, drained = 0x45c, answer = 0x486, returned = 0x488, nameless = 1;
     const int dealt = number(own, damage);
     if (dealt <= 0) return 0;
     const auto* weapon = weapon_of(a);
-    if (!weapon || weapon->effect != "backfires" || !fn_80089D68(31 - fn_80123D1C(a))) {
+    if (!weapon || weapon->effect != "backfires" || !randPercentCheck(31 - unitEffectiveLuck(a))) {
         if (number(own, answer) == nameless) put(own, returned, number(own, returned) - dealt); // the game adds up all strikes
         return 0;
     }
@@ -269,7 +270,7 @@ int weapon_strike(void* a, void* d) {
 }
 
 // An enraged unit attacks anybody within reach, or goes to the nearest one, of any side. Its own orders come back once it has acted.
-// The game says who is hostile by the side alone, so everybody is until it has chosen (fn_8015F8D0).
+// The game says who is hostile by the side alone, so everybody is until it has chosen (aiPerformStartIfEnabled).
 void enraged_acts(void* unit) {
     constexpr int orders = 0x394, counts = 0x3b0, person = 0xec, status = 0x110; // attack, move, heal
     static uint8_t* acting = nullptr;
@@ -287,7 +288,7 @@ void enraged_acts(void* unit) {
     std::memcpy(steps, own + counts, sizeof steps);
     const char* const names[] = {"SEQ_ALLUNITATTACK100", "SEQ_NEARESTUNITMOVE", "SEQ_NOHEAL"};
     for (int n = 0; n < 3; ++n)
-        if (const auto* order = static_cast<const uint8_t*>(fn_80076F54(names[n]))) { // as fn_80129214 does
+        if (const auto* order = static_cast<const uint8_t*>(residentSymbolFind(names[n]))) { // as unitSetAiFromSpawnRecord does
             const uint32_t first = uint32_t(order[0x18]) << 24 | order[0x19] << 16 | order[0x1a] << 8 | order[0x1b];
             std::memcpy(own + orders + 4*n, &first, 4);
             own[counts + n] = 0;
@@ -523,9 +524,9 @@ void share_weapons(const std::vector<rd::Weapon>& own) {
 void frame() {
     if (playing) serve_shops();
     for (const auto& effect : effects)
-        if (!fn_80077064(effect.name))
-            if (auto* data = fn_80077064(effect.base)) {
-                fn_80076D48(effect.name, data);
+        if (!residentDataFindByName(effect.name))
+            if (auto* data = residentDataFindByName(effect.base)) {
+                residentSymbolAdd(effect.name, data);
                 std::fprintf(stderr, "fe10: campaign: %s works like %s\n", effect.name, effect.base);
             }
 }

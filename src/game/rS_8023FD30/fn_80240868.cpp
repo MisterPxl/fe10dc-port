@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* List window: cursor item, list walk, row draw. */
 struct Pt16 { s16 x, y; };
@@ -58,18 +59,18 @@ struct ListWin {
 };
 #endif
 extern "C" {
-u32* fn_801E2204(ListWin*, void*, Pt16*);
+u32* uiNodeMapPoint(ListWin*, void*, Pt16*);
 
 static inline LNode* adv(LNode* it, int n) { if (n >= 0) { for (s16 k = n; k > 0; k--) it = it->next; } else { for (s16 k = n; k < 0; k++) it = it->prev; } return it; }
 struct R4 { s16 a, b, c, d; };
 static inline void setR(ListWin* w, s16 a, s16 b, s16 c, s16 d) { w->v12 = a; w->v14 = b; w->v16 = c; w->v18 = d; }
-void* fn_80240868(ListWin* w) {
+void* conversationListSelectedEntry(ListWin* w) {
     if (w->count == 0) {
         return 0;
     }
     return adv(w->first, w->cursor)->val;
 }
-void fn_802419AC(ListWin* w) {
+void conversationFrameLayout(ListWin* w) {
     setR(w, 6, 3, (s16)(w->x1 - w->x0) - 6, (s16)(w->y1 - w->y0) - 3);
     w->v1E = 0x10;
     w->v20 = 0;

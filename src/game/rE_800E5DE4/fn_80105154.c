@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 
 /* Fixed table of 0x28-byte slots: +0 count, +4 entries; a slot is free when
@@ -14,7 +15,7 @@ typedef struct SlotEnt {
 } SlotEnt;
 #endif
 
-#if TARGET_PC   /* Wii layout (convoy tables, rI fn_801E7218 Tb view) */
+#if TARGET_PC   /* Wii layout (convoy tables, rI shopItemOwnedCheck Tb view) */
 typedef struct SlotTbl {
     s32 count;
     FE10_P32(SlotEnt) ents;
@@ -31,15 +32,15 @@ typedef struct GameCfg {
     u8 unk8A; /* 0x8A */
 } GameCfg;
 
-extern void fn_80110D38(SlotEnt*);
+extern void itemSlotClear(SlotEnt*);
 extern u8 lbl_803CAB38[];
 extern void* lbl_803856A0[];
-extern GameCfg* fn_8006074C(void*);
+extern GameCfg* gameDataCurrentChapterRecord(void*);
 
-void fn_80105154(void) {
+void itemListSlotNop(void) {
 }
 
-int fn_80105158(SlotTbl* t) {
+int itemListOccupiedCount(SlotTbl* t) {
     int n = 0;
     int i;
     for (i = 0; i < t->count; i++) {
@@ -50,7 +51,7 @@ int fn_80105158(SlotTbl* t) {
     return n;
 }
 
-int fn_80105194(SlotTbl* t) {
+int itemListFirstEmptySlot(SlotTbl* t) {
     int i;
     for (i = 0; i < t->count; i++) {
         if (t->ents[i].key == NULL) {
@@ -60,7 +61,7 @@ int fn_80105194(SlotTbl* t) {
     return -1;
 }
 
-int fn_80105328(SlotTbl* t, void* key) {
+int itemListFindItem(SlotTbl* t, void* key) {
     int i;
     for (i = 0; i < t->count; i++) {
         if (t->ents[i].key == key) {
@@ -70,14 +71,14 @@ int fn_80105328(SlotTbl* t, void* key) {
     return -1;
 }
 
-void fn_801053DC(SlotTbl* t, int i) {
-    fn_80110D38(&t->ents[i]);
+void itemListClearAt(SlotTbl* t, int i) {
+    itemSlotClear(&t->ents[i]);
 }
 
-void* fn_8010599C(u8 i) {
+void* convoyListForArmy(u8 i) {
     return lbl_803856A0[i];
 }
 
-void* fn_801059B0(void) {
-    return lbl_803856A0[fn_8006074C(lbl_803CAB38)->unk8A];
+void* convoyListForCurrentArmy(void) {
+    return lbl_803856A0[gameDataCurrentChapterRecord(lbl_803CAB38)->unk8A];
 }

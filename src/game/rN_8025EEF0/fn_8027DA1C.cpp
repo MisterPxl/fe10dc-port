@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Model viewport proc: place and draw the model */
 #include "game/rN_8025EEF0/prim2d.h"
 
@@ -6,32 +7,32 @@ struct C4 { u8 r, g, b, a; };
 extern "C" {
 
 extern char lbl_80373720[];
-f32 fn_800A7370(void* p, const char* s);
+f32 battleParamValue(void* p, const char* s);
 void fn_80312654(void* m, int axis, f32 a);
 void fn_8031292C(void* m, f32 a, f32 b, f32 c);
 void fn_803128AC(void* m, f32 a, f32 b, f32 c);
 void fn_80312378(void* a, void* b, void* c);
 void fn_80312344(void* a, void* b);
-void fn_80008F20(void* m, int a);
-void fn_800081D4(void* m);
-void fn_80007DE8(void* m);
-void fn_800B9884(void* p);
-void fn_8001CD78(void* m);
-void* fn_800B5784(void* p, int a);
-void fn_800BFA4C(void* o);
+void gActorSetAlpha(void* m, int a);
+void gAnimClockAdvance(void* m);
+void gActorPoseUpdateNoSkin(void* m);
+void fxEntityBoneVisibilityUpdate(void* p);
+void gActorSkinVerticesCompute(void* m);
+void* modelChildSlotGet(void* p, int a);
+void fxWeaponPoseUpdate(void* o);
 #if TARGET_PC
-void fn_80080910(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+void drawStateCallbackSet(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-void fn_80080910(void* f, void* p);
+void drawStateCallbackSet(void* f, void* p);
 #endif
-void fn_80080388(f32 x, f32 y, f32 w, f32 h);
+void gfxSetQuadRect(f32 x, f32 y, f32 w, f32 h);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(C4* c);
+void gfxSetColourPacked(C4* c);
 #endif
-void fn_8027D7CC(void* p);
+void unitModelPreviewDrawLit(void* p);
 
 static const C4 kc = {0, 0, 0, 0x40};
 
@@ -59,9 +60,9 @@ struct View {
 };
 #endif
 
-static inline void col(C4 c) { fn_80080508(&c); }
+static inline void col(C4 c) { gfxSetColourPacked(&c); }
 
-void fn_8027DA1C(View* v) {
+void unitModelPreviewDraw(View* v) {
     u8 m[0x30];
     u8 ms[0x30];
     u8 mt[0x30];
@@ -73,14 +74,14 @@ void fn_8027DA1C(View* v) {
     {
         const char* s = lbl_80373720;
         f32 px = (f32)(v->x + v->w / 2);
-        f32 k = fn_800A7370(v->m78, s + 5);
+        f32 k = battleParamValue(v->m78, s + 5);
         f32 d = (f32)v->h * k / 100.0f;
         f32 py = (f32)v->y + d;
         f32 pz = (f32)v->z;
         f32 rx = 10.0f;
-        f32 ry = 3.6f * fn_800A7370(v->m78, s + 0xE);
+        f32 ry = 3.6f * battleParamValue(v->m78, s + 0xE);
         f32 rz = 0.0f;
-        f32 sc = fn_800A7370(v->m78, s + 0x17);
+        f32 sc = battleParamValue(v->m78, s + 0x17);
         fn_80312654(mrx0, 0x78, 3.1415927f);
         fn_80312654(mrx, 0x78, 0.017453292f * rx);
         fn_80312654(mry, 0x79, 0.017453292f * ry);
@@ -94,34 +95,34 @@ void fn_8027DA1C(View* v) {
         fn_80312378(mt, m, m);
     }
     fn_80312344(m, v->mdl + 0x10);
-    fn_80008F20(v->mdl, v->aE);
-    fn_800081D4(v->mdl);
-    fn_80007DE8(v->mdl);
-    fn_800B9884(v);
-    fn_8001CD78(v->mdl);
+    gActorSetAlpha(v->mdl, v->aE);
+    gAnimClockAdvance(v->mdl);
+    gActorPoseUpdateNoSkin(v->mdl);
+    fxEntityBoneVisibilityUpdate(v);
+    gActorSkinVerticesCompute(v->mdl);
     {
-        void* o = fn_800B5784(v, -1);
+        void* o = modelChildSlotGet(v, -1);
         if (o != 0) {
-            fn_800BFA4C(o);
+            fxWeaponPoseUpdate(o);
         }
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, v->z, 1.0f);
-    fn_8007E174(0, 0x410);
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
-    fn_800800D4(0xB);
-    fn_80080910((void*)fn_8027D7CC, v);
-    fn_80080308();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, v->z, 1.0f);
+    gfxStateLoadTexture(0, 0x410);
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
+    gfxDrawBegin(0xB);
+    drawStateCallbackSet((void*)unitModelPreviewDrawLit, v);
+    gfxDrawEnd();
     if (v->fade != 0) {
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 900.0f, 1.0f);
-        fn_8007E174(0, 0x12);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080388(v->x, v->y, v->w, v->h);
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 900.0f, 1.0f);
+        gfxStateLoadTexture(0, 0x12);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadRect(v->x, v->y, v->w, v->h);
         col(kc);
-        fn_80080308();
+        gfxDrawEnd();
     }
     }
 }

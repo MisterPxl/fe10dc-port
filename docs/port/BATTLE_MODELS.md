@@ -2,7 +2,7 @@
 
 Mod switch `settings.ini` `[map] battle_models_on_map = on` (mod menu "Mods" ->
 "Battle models on map", takes effect at the next start). Code:
-`port/rvl-extra/battlemodels.cpp`, hooks in `dvd_rvl.cpp` (DVDInit) and rE `fn_800F7A98`.
+`port/rvl-extra/battlemodels.cpp`, hooks in `dvd_rvl.cpp` (DVDInit) and rE `unitFigureMatrixUpdate`.
 
 ## How the game picks the models
 
@@ -10,13 +10,13 @@ Mod switch `settings.ini` `[map] battle_models_on_map = on` (mod menu "Mods" ->
 |---|---|---|
 | folder | `ymu/<model>/` (e.g. `mikaya1`, `sworder1_e`, `archer1_le`) | `zu/<model>/` (e.g. `micL`, `swoLe`, `arcLl`) |
 | mesh + skeleton | `pack.cmp`: `body.gs`, `skeleton.g` (+ `<model>.tpl`, `wait_1`/`move_1`/`twait_1.ga`) | `pack.cmp`: `body.gs`, `skeleton.g` |
-| texture | `<model>.tpl` (`fn_800F0C68`, colour variant from the character data) | `<model>.tpl` (3 images: body, eyes, extra) |
-| motions | loose `<motion>_<n>.ga` (`fn_800F0CBC`, motion table per weapon type) | `<weapon>.pak` (`mg`, `sw`, `bw`, ...) with `<motion>_<weapon>.ga`, `no.pak` = unarmed |
-| path builders | rE `fn_800F0B08` (pack/pak), `fn_800F0BC8` (body.gs), `fn_800F0C18` (skeleton.g), `fn_800F0C68` (tpl), `fn_800F0CBC` (ga), all `sprintf` into `lbl_803E8F98` from the model name in the character data | rG `fn_800B1120` etc. (`zu/%s/pack.cmp`, `zu/%s/%s.pak`, `zu/%s/%s_%s.ga`) |
+| texture | `<model>.tpl` (`unitModelTexturePathBuild`, colour variant from the character data) | `<model>.tpl` (3 images: body, eyes, extra) |
+| motions | loose `<motion>_<n>.ga` (`unitAnimFilePathResolve`, motion table per weapon type) | `<weapon>.pak` (`mg`, `sw`, `bw`, ...) with `<motion>_<weapon>.ga`, `no.pak` = unarmed |
+| path builders | rE `unitModelFilePathBuild` (pack/pak), `unitModelBodyPathBuild` (body.gs), `unitModelSkeletonPathBuild` (skeleton.g), `unitModelTexturePathBuild` (tpl), `unitAnimFilePathResolve` (ga), all `sprintf` into `lbl_803E8F98` from the model name in the character data | rG `fxEntityLoad` etc. (`zu/%s/pack.cmp`, `zu/%s/%s.pak`, `zu/%s/%s_%s.ga`) |
 | size | big-headed, ~16 units tall | realistic proportions, ~8.5 units tall (hips at 4.6) |
 
 The map unit (`MapUnit`, rE 800F3360..) holds a generic model instance at +0x28; its world
-matrix is built in `fn_800F7A98` from the position, the facing angle (+0xC4, deg*64, the map
+matrix is built in `unitFigureMatrixUpdate` from the position, the facing angle (+0xC4, deg*64, the map
 code turns the unit toward its walking direction) and a scale `0.0001 * 0.06 * unkC6 *
 lbl_804CA4AC` (unkC6 = 100 %).
 
@@ -32,8 +32,8 @@ lbl_804CA4AC` (unkC6 = 100 %).
     wait/poise -> `pois`, twait -> `tpoi`, move/walk -> `move` (only swords have one, else
     `pois`), atk/tack/mag/rod/arc5 -> `att1`, atk2/mag2 -> `att2`, avoid -> `dog1`,
     damage/flip/flip2 -> `dam1` (`flip` is the recoil after a 0-damage hit; with `att1`, which has a
-    hit event, `fn_800ED24C` restarted it at every hit and the map battle never ended), dead -> `dead`; everything else -> `pois`.
-* `fn_800F7A98` multiplies the scale by `fe10_battle_model_scale(fn_800F43F0(m))` (1.8 for
+    hit event, `battleSeqKindEffectStepCond` restarted it at every hit and the map battle never ended), dead -> `dead`; everything else -> `pois`.
+* `unitFigureMatrixUpdate` multiplies the scale by `fe10_battle_model_scale(unitAnimRecordForUnit(m))` (1.8 for
   replaced models). A scale on the battle skeleton's root node "all" had no visible effect
   (no motion animates node 0, but the instance rebuilds it), hence the matrix hook.
 
@@ -86,7 +86,7 @@ Images: `../private/battle_models_on_map/` (not in git).
 * **Attacks without a hit event** (fixed 2026-12-12): without the retargeted motions, Leonardo's map attack
   plays `att1_bw`. Battle attacks with a projectile (`bw`, `bg`, `ha`, `ja`, `kt`) have the release event 0x12 but
   no hit event 0 and no dodge event 1 (in the battle scene the projectile reports the hit), and the map battle waits
-  for these two (`fn_800D5FC8`, `fn_800D6044`): no damage number, hp unchanged until the motion ended. `addHitEvent`
+  for these two (`effectActorUnitAtAnimEvent0`, `effectActorUnitHasNode1`): no damage number, hp unchanged until the motion ended. `addHitEvent`
   (battlemodels.cpp) adds event 1 at release + 1 and event 0 at release + 3, the distances in
   `ymu/archer1_le/atk_1.ga`. Checked in the Prologue with "Map Only" (two arrows, 25 -> 14 -> 3). The retargeted
   motions carry the map motion's own events and were never concerned. A miss (event 1) was not seen in a run.
@@ -146,24 +146,24 @@ units play the retargeted attack/dodge/damage motions and hold their weapons.
 * A folder shared by a named unit and generic ones (armor_2_ta: Tauroneo + generic generals,
   also Fiona/Geoffrey cavalry folders) takes the set named like the folder and is marked "!"
   in units.txt with only the named unit's textures. Per unit the port reads the FE10AnimData
-  record (fn_800F43F0: +0xC texture, +0x10 model record): units wearing a listed texture load
-  the virtual folder `ymu/<model>~/` (the path builders fn_800F0B08/0BC8/0C18/0C68/0CBC call
+  record (unitAnimRecordForUnit: +0xC texture, +0x10 model record): units wearing a listed texture load
+  the virtual folder `ymu/<model>~/` (the path builders unitModelFilePathBuild/0BC8/0C18/0C68/0CBC call
   `fe10_bm_path`; dvd_rvl.cpp `fe10_dvd_add_virtual`, extra entries after the FST found by
   path), everyone else keeps the original files and map model (play-test: generic generals keep
   their map model). Size, weapon and scale hooks use the same per-unit test. Beast forms (no
   hand nodes) keep their map model.
-* Heap: chapter 1-5 with ~20 battle models ran BMAP_MEM full (crash in fn_80077F98 through the
+* Heap: chapter 1-5 with ~20 battle models ran BMAP_MEM full (crash in heapAllocBestFit through the
   fatal out-of-memory). `port/rvl-extra/heapover.cpp`: failed game-heap allocations take a
   block from a 256 MB overflow region (0x40000000 in the window) with the normal 32-byte
-  header; fn_80078E24 returns them, fn_800785FC drops a heap's blocks when the heap is rebuilt.
+  header; gameHeapFree returns them, heapCreate drops a heap's blocks when the heap is rebuilt.
   1-5: 2.4 MB overflow, 1-2/1-3: 0.5-0.7 MB.
 * Spot checks with sound (intros need it): 1-2 and 1-3 from their chapter-start saves reach the
   player phase, 1-5 battle save (ch1_5_pp1) runs; 1-4/1-5 chapter-start saves crash in rI
-  fn_801F2954 with and without the mod (existing port bug, blind OK presses in the base).
+  itemTradeScreenBuild with and without the mod (existing port bug, blind OK presses in the base).
 * Cost: chapter 1-5 fast-forward, 6000 frames: ~23 s / 38 s CPU without, ~66 s / 88 s CPU with
   battle models (measured on a quiet machine; later runs were disturbed by other test runs):
   ~2.5x, mostly CPU envelope skinning (paired-single quantised load/store emulation,
-  fn_8001D024/fn_8001D2FC) and hashing of the larger vertex buffers. Still >60 fps on an M3
+  positionsTransformByBlend/fn_8001D2FC) and hashing of the larger vertex buffers. Still >60 fps on an M3
   Max; an iPhone will need the skinning moved to SIMD or the GPU. gekko.h: GQR scale without
   ldexpf. Memory: ~60 MB more RSS.
 * Deterministic comparison runs: bot `rnglow 1` (every roll succeeds) makes runs with and
@@ -192,30 +192,30 @@ units play the retargeted attack/dodge/damage motions and hold their weapons.
 ## Weapons (2026-11-21)
 
 Map models carry the weapon in their mesh, battle models don't: the battle scene loads an
-`xwp/<w>/<w>.cmp` model (rG fn_800BF148: file manager load, actor fn_80006E1C, .gs/.g/.tpl
-setters fn_80009214/fn_80009274/fn_800092D4, fn_80006F20) and follows a node every frame
-(fn_800BFA4C: fn_80007860 node matrix x fn_8000F328). The port does the same for map units
+`xwp/<w>/<w>.cmp` model (rG fxWeaponModelLoad: file manager load, actor gActorCreate, .gs/.g/.tpl
+setters gActorMaterialsReplaceMode/fn_80009274/fn_800092D4, gActorBuffersAllocate) and follows a node every frame
+(fxWeaponPoseUpdate: gActorBoneSocketWorldPlace node matrix x gAnimNodeAncestorRotationInverse). The port does the same for map units
 (src/game/rE_800E5DE4/fn_800F7890.cpp `fe10_bm_weapon_draw`, called from the unit draw
-fn_800F91B8 right after the unit; released in fn_800F7410 / MU_Release):
-* weapon from the unit's equipped item like the battle scene: fn_8012759C(unit) = equipped
+unitFigureDraw right after the unit; released in unitModelStop / MU_Release):
+* weapon from the unit's equipped item like the battle scene: unitEquippedWeaponSlot(unit) = equipped
   slot (+0 item data, whose +0 is the "IID_..." id), FE10BWeapon record of that id, read by the
-  port itself (`fe10_battle_weapon_of`; the game's table lbl_804CB674 / fn_800A80F8 is only
+  port itself (`fe10_battle_weapon_of`; the game's table lbl_804CB674 / battleWeaponByItemId is only
   loaded for full battle scenes, empty with map-only battles) (FE10Battle.cms, 0x24 bytes:
   +8 model name -> `xwp/<name>/<name>.cmp`, +0x20 weapon type of FE10BWeaponType, +0x22 BE16
-  attach scale); hand as rG fn_800B4744 picks it: type 9 (magic) and 10 (bow) `_l_hand_`,
+  attach scale); hand as rG handEffectsRebuild picks it: type 9 (magic) and 10 (bow) `_l_hand_`,
   else `_r_hand_` (bows also get an ARROW in the right hand in battle: not done). The model is
   reloaded when the equipped item changes. `map.battle_models_weapons` =
   `<ymu>=<xwp>@<node>[*scale],...` overrides per map model (empty model = none); node index
-  by name (fn_80009BC8);
-* weapon matrix = fn_80007860(unit, node) x fn_8000F328(node) (for `_r_hand_` the matrix buffer
+  by name (gActorBoneIndexByName);
+* weapon matrix = gActorBoneSocketWorldPlace(unit, node) x gAnimNodeAncestorRotationInverse(node) (for `_r_hand_` the matrix buffer
   entry already is the joint's world matrix: multiplying the bind back in moved it away);
-* fn_80007C58(weapon) every frame: an actor without a motion never gets its pose built
-  (fn_800081D4 returns early), and without it child nodes stay at their local matrix (the blade
+* gActorPoseUpdate(weapon) every frame: an actor without a motion never gets its pose built
+  (gAnimClockAdvance returns early), and without it child nodes stay at their local matrix (the blade
   node `cc` of ironsword floated away from the hilt);
-* drawn with the unit's main pass (x82 = 0x8E, fn_8001B254 + fn_800180F0), also from
-  fn_800F93E4 (the other unit draw), tinted with the unit colour (greyed after moving).
+* drawn with the unit's main pass (x82 = 0x8E, gModelFlatGreyOverlayQueue + gModelQueueLayers), also from
+  unitFigureTintedDraw (the other unit draw), tinted with the unit colour (greyed after moving).
 Prologue: Edward IRONSWORD, Leonardo IRONBOW (left hand; rigid: the battle bow's string bones
-`BW001`/`BG00` are linked to the archer by fn_800BFA4C's Link path, not done here), Micaiah
+`BW001`/`BG00` are linked to the archer by fxWeaponPoseUpdate's Link path, not done here), Micaiah
 the LIGHT tome (left hand). Equip/unequip in the item menu swaps it. Debug: `FE10_TRACE_BMW=1` prints node/weapon matrices.
 
 ## Image quality (2026-11-21)
@@ -231,7 +231,7 @@ skip pixels). Comparison images `private/battle_models_on_map/qualitaet/`.
 
 ## Next steps
 
-1. Bow string link (fn_800BFA4C Link, BW001/BG00) and the arrow; weapon offset/flip fields.
+1. Bow string link (fxWeaponPoseUpdate Link, BW001/BG00) and the arrow; weapon offset/flip fields.
 2. Pick the battle model from the battle data per class/character + colour variant instead
    of the table; then generic units/enemies too.
 3. Retarget in the port at start (C++ port of battle_retarget.py) instead of the offline
@@ -256,12 +256,12 @@ Haar's wyvern had no wings and Jill's showed a long stretched green "plank" in t
 port's CPU skinning was right (FE10_DUMP_SKIN=MINBYTES writes skinned buffers + bone matrices,
 rendered offline): two map-side mechanisms address nodes of the MAP skeleton and hit unrelated
 battle bones:
-1. Motion sub-blocks copied from the map motions: type 0 = node visibility (rA fn_8000DB10: key
+1. Motion sub-blocks copied from the map motions: type 0 = node visibility (rA gAnimVisibilityTracksApply: key
    value 0 scales node `id` to 0), types 6/9 = material alpha/UV by material index. On dknSh node
    ids 51/60 are LeftWing_2/RightWing_1. battle_retarget.py now keeps only type-5 event blocks
    (3402 type-0 blocks in the map motions: armours, fighters, lords, wyvern riders...).
-2. fn_800F629C hides the map model's other weapons by name pieces ("sw", "ax", "ha", ...,
-   fn_800F5090); on battle skeletons those match hands etc. Skipped for battle-model units
+2. unitModelHideListedParts hides the map model's other weapons by name pieces ("sw", "ax", "ha", ...,
+   unitAnimStateRebuild); on battle skeletons those match hands etc. Skipped for battle-model units
    (`fe10_battle_model_active`).
 
 ## Status / next steps (2026-11-21)
@@ -314,9 +314,9 @@ Side-by-side shots: `private/battle_models_on_map/aktuell2/`.
   (`canonical_names`). Tibarn's unnamed map wing chain is found by shape (`wing_chain_by_shape`)
   and spread over the longer battle wing.
 - Map battles show no swings when the game option "Battle animations" is "Off" (the nassaro
-  endgame save has it): fn_8002C86C sets Battle +0x15EC bit 0x40000000 when fn_801220A0 returns
-  2, and the BtlProc script (fn_800EC358) then jumps past the attack motion (fn_800EC5A8 /
-  fn_800ECCCC). Same on the Wii. With "Map" (option, or settings.ini `[battle] anims = map`) the
+  endgame save has it): battleScriptedPairFlagsSet sets Battle +0x15EC bit 0x40000000 when unitSideFromFlags returns
+  2, and the BtlProc script (battleSeqStateDispatchStep) then jumps past the attack motion (battleSeqHitMotionsChoose /
+  battleSeqAttackMotionStart). Same on the Wii. With "Map" (option, or settings.ini `[battle] anims = map`) the
   retargeted atk/tack/avoid motions play on the battle models.
 - Merged with port-plan ca37a789 (English UI); the menu entry is "Battle models on map" (Mods page since 2026-12-23).
   Shots `private/battle_models_on_map/aktuell3/`, `aktuell4/`, videos `video/endgame_*`.
@@ -394,7 +394,7 @@ align2). Check: build/bm/tools/shcheck.py MAP BATTLE PAK compares both shield no
 * Debug recipe that found the draw: Aurora copy with `fifo::ProcessingMode::Inline` and a
   draw batch of 1 (FIFO decoded on the game thread) plus a check in
   `populate_pipeline_config` for TEV stages whose texgen source has no vertex attribute: the
-  backtrace then ends in the game's draw (here fn_80018888 model mesh pass).
+  backtrace then ends in the game's draw (here gModelLayerDraw model mesh pass).
 
 ## Fiona and Jarod (2026-11-28)
 
@@ -443,7 +443,7 @@ either the map motion on the battle model or the battle motion. `tools/mods/batt
 
 - `build_battle_models.py` calls it after the map motions. It writes `bat_stand_<w>.ga` and `bat_move_<w>.ga` next to
   the map motions of the key; `<w>` = no, sw, sp, ax, bw, ja, ha, ms, kn, kt, mg, rd, bg, cr, br, or `any`.
-- Runtime: `fn_800F002C` tells battlemodels.cpp the equipped weapon type, `fn_800F0CBC` asks `fe10_bm_motion` for the
+- Runtime: `unitWeaponAnimKindId` tells battlemodels.cpp the equipped weapon type, `unitAnimFilePathResolve` asks `fe10_bm_motion` for the
   file. No file for the weapon: `any`, then the map motion. Setting `map.battle_models_stances` (default on).
 - Rider scale tracks come from `wait_1.ga`, otherwise riders are drawn too small.
 - Footsteps (type 5 events, 0x32) are placed where the feet touch the ground in the battle run.
@@ -459,14 +459,14 @@ either the map motion on the battle model or the battle motion. `tools/mods/batt
 Every form was filmed walking to an enemy and attacking it in the running game, original and mod (see
 `tools/port/bmreview/stance/README.md`). Faults found and fixed:
 
-- **Swing trail**: the map motions' events 0x50 / 0x51 start and stop the blue trail (`fn_800FD368` -> `fn_80179040` ->
+- **Swing trail**: the map motions' events 0x50 / 0x51 start and stop the blue trail (`procMuTraceUpdate` -> `trailCreateFromBonePair` ->
   the proc in `fn_80177270.cpp`), drawn between two nodes of the map model (`_sw1_`/`_sw2_`, `_bw1_`/`_bw2_`,
   `_ex1_`..). Battle models have none, so there was no trail at all. `fe10_bm_trail` (fn_800F7890.cpp) gives both ends:
   the weapon's own `_tr1_`/`_tr2_` or `_sw1_`/`_sw2_` (lances: only the tip), the arrow's tip, the hand, paw or claw.
 - **Arrow**: the map pose draws about twice as far as the battle pose, the arrow ended before the bow. `BMW_ArrowMtx`
   makes it longer so that it reaches past the grip.
 - **Track order**: a `.ga` must list its tracks by node number. While two motions are blended the game merges their
-  lists (`fn_8000BEA8`) and takes a joint that is out of order for missing: shields, capes, hair and fingers jumped to
+  lists (`gAnimBlendTrackCursorsNext`) and takes a joint that is out of order for missing: shields, capes, hair and fingers jumped to
   the bind pose at every change of motion. `write_ga` and `sort_tracks` sort them.
 - **Capes in the lunge**: Meg's and Brom's Marshall cape stayed under the armour. REVIEW `cape_attack` lets it follow the
   map cape in the clips of a fight (`ATTACK_CLIPS`), standing and running are not touched.
@@ -488,7 +488,7 @@ fly to the enemy and home again. The second attack starts from the frame of the 
 Events 3 / 4 bound the part the game repeats while a spell burns: the battle motion's own loop or a calm one; sounds and hit timing are the map motion's events moved to the battle motion's hit, trail and steps its own.
 Herons and healing have no battle motion.
 
-A map fight fixes the motion set of both units (`fn_800D619C`), after that nothing looks the weapon
+A map fight fixes the motion set of both units (`effectActorSaveAndSetUnitWeaponAnim`), after that nothing looks the weapon
 up: `fe10_bm_weapon_hold` keeps it per unit, else the fight falls back to the map motions without a
 word. Check the log (`FE10_TRACE_DVD=1`) for `bat_att*` before believing a film;
 `tools/port/bmreview/stance/combx.py` refuses pairs with equal motion files. The guard between the
@@ -496,7 +496,7 @@ blows is `bat_ready_<w>.ga`, the battle idle.
 
 - **Arrows fly**: the map motions show an arrow only in the hand and hit three frames after the shot. In the battle
   motions the scale of `_cam_` runs from 2 to 3 while the arrow is on its way (`FLIGHT`), `BMW_ArrowFly` draws it between
-  the hand and the enemy (`fe10_bm_aim`, set by `fn_800ED24C`) with the blue trail behind it. Map space: a tile is 1.0,
+  the hand and the enemy (`fe10_bm_aim`, set by `battleSeqKindEffectStepCond`) with the blue trail behind it. Map space: a tile is 1.0,
   up is -z. The arrow is drawn twice as thick as in battle, it was a hair line from the map's camera.
 - **Dragons** are drawn at the original's size (REVIEW `size` 0.87).
 - **Cloth**: `CLOTH_OFF` and `CLOTH_REST` (Micaiah, Light Sage: the collar covers her right shoulder and the side lock; the

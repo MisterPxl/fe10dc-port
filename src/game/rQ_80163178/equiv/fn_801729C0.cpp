@@ -1,4 +1,5 @@
-/* fn_801729C0: functionally equal (regs level per tools/check_regs.py; registers differ from the original). AI tile visitor: shove check for the unit next to (f->x, f->y). Declarations copied from fn_801658E4.cpp (bodies stripped). */
+#include "game/names.h"
+/* aiSmiteTargetCallback: functionally equal (regs level per tools/check_regs.py; registers differ from the original). AI tile visitor: shove check for the unit next to (f->x, f->y). Declarations copied from fn_801658E4.cpp (bodies stripped). */
 /* AI: skill item actions, retreat, phase helpers. */
 #include "game/rQ_80163178/common.h"
 struct WW { u32 v; };
@@ -59,18 +60,18 @@ struct Tm {
 extern "C" {
 extern Pad5B8* lbl_804CB5B8;
 extern u8 lbl_803CB770[];
-int fn_8011EE3C(Unit*, Unit*);
-void fn_801151BC(Map*, Unit*);
-s16 fn_80115CD8(Map*, int, int);
-int fn_80116DB8(Map*, int, int, int, int);
-void* fn_80066130(u8*, int, int, int);
+int unitCanSmiteEnemy(Unit*, Unit*);
+void mapMoveCostGridBuildForUnit(Map*, Unit*);
+s16 mapTileMoveCostForUnit(Map*, int, int);
+int mapTilesAdjacentOpen(Map*, int, int, int, int);
+void* mapObjFindAt(u8*, int, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(ListHdr*, int, int, u8, p32arg);
+FE10_PROTO void recordListAppendInit(ListHdr*, int, int, u8, p32arg);
 #else
-void fn_800CFC50(ListHdr*, int, int, u8, int);
+void recordListAppendInit(ListHdr*, int, int, u8, int);
 #endif
-void fn_80165F94(Unit*, int, int);
-void fn_8016FEE8(Unit*, int, int, int, int, int, int, int, u8, int);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
+void aiDoRouteMoveClearOfBlockers(Unit*, int, int, int, int, int, int, int, u8, int);
 extern ListHdr lbl_803E7320[];
 extern u8 lbl_803CAB38[];
 extern u8 lbl_80387308[];
@@ -88,43 +89,43 @@ struct SkA { char* name; u8* item; int (*func)(Unit*, int); };
 #endif
 extern SkA lbl_80387380[];
 extern SkillAct lbl_80387690[];
-int fn_8012BC2C(Unit*, u8*);
-int fn_8012BB48(Unit*, u8*);
-u8 fn_801718FC(u8*);
-int fn_8012C794(Unit*, int);
+int itemIsMenuUsable(Unit*, u8*);
+int unitCanUseStaffItem(Unit*, u8*);
+u8 itemIsKey(u8*);
+int unitFindItemWithFlagByte(Unit*, int);
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void*, p32arg);
+FE10_PROTO int skillTableHasName(void*, p32arg);
 #else
-int fn_8011B77C(void*, u32);
+int skillTableHasName(void*, u32);
 #endif
-int fn_80171988(Unit*, int, s16*, s16*);
-int fn_801719A4(Unit*, int, s16*, s16*);
-int fn_8016D11C(Unit*);
-void fn_8016F94C(Unit*, int, int, int, u16, int, int, int);
-s8* fn_800CFD18(ListHdr*, int);
-void fn_80160610(u8, int, int, Unit*, int, int, int, int, int);
-int fn_80165240(Unit*, s8);
-u8* fn_80158C98(void);
-int fn_800A05B0(int, int, int);
-int fn_80170C48(int, int, int, int);
+int aiFindDoorKeyTile(Unit*, int, s16*, s16*);
+int aiFindChestTileRoofsOpen(Unit*, int, s16*, s16*);
+int aiMoveLimitHpOrDefault(Unit*);
+void aiFillAndMoveToward(Unit*, int, int, int, u16, int, int, int);
+s8* recordListAt(ListHdr*, int);
+void aiStartMove(u8, int, int, Unit*, int, int, int, int, int);
+int aiUseItemTreasureKey(Unit*, s8);
+u8* aiActiveSeqRecordGet(void);
+int kind5NodeExists(int, int, int);
+int tileSideOpen(int, int, int, int);
 #if TARGET_PC
 FE10_PROTO void * fn_80079150(int);
 FE10_PROTO void fn_80079210(p32arg);
-FE10_PROTO void fn_8013BE90(p32arg, int);
+FE10_PROTO void mapRoofProcStart(p32arg, int);
 #else
 u32 fn_80079150(int);
 void fn_80079210(u32);
-void fn_8013BE90(int, int);
+void mapRoofProcStart(int, int);
 #endif
-void fn_8013BED8(void);
-u8* fn_80116294(Map*, u32, int, int, int);
-int fn_8016510C(Unit*, u8*, s16*, s16*);
-void fn_80045120(AiAct*, Unit*);
-void fn_80168BC0(void*);
+void procMapRoofKill(void);
+u8* mapPathDownhillWalk(Map*, u32, int, int, int);
+int aiPathFirstDoorTile(Unit*, u8*, s16*, s16*);
+void moveSessionStartForUnit(AiAct*, Unit*);
+void aiPerformStart(void*);
 extern void* lbl_803878F0[][2];
-int fn_801D09F0(void);
-s8 fn_80244CDC(void);
-void fn_800068EC(void*, void*, int);
+int widescreenFlagGet(void);
+s8 languageSlotIndex(void);
+void tplLoadAndBindFlags(void*, void*, int);
 void fn_8033111C(int);
 void fn_8030818C(int, int);
 #if TARGET_PC
@@ -132,18 +133,18 @@ FE10_PROTO void fn_80304C74(fe10_rgba, int); /* Aurora GXSetCopyClear takes the 
 #else
 void fn_80304C74(int*, int);
 #endif
-void* fn_802356B4(void);
+void* displayFrameBufferGet(void);
 void fn_80304EE4(void*, int);
 void fn_80303CB4(void);
 void fn_80330F9C(void);
 void fn_80330018(void);
 
-int fn_801658E4(Unit* u, s8 x, s8 y);
+int aiTileClosedToArmy2Unit(Unit* u, s8 x, s8 y);
 
-u8 fn_80165528(Unit* u, s8 a);
+u8 aiUseItemDoorKey(Unit* u, s8 a);
 
 static inline SkA* FindSk(Unit* u, u8* it) {
-    if (fn_8012BC2C(u, it)) {
+    if (itemIsMenuUsable(u, it)) {
         SkA* e;
         for (e = lbl_80387380; e->item; e++) {
             if (it == e->item && e->func) {
@@ -155,12 +156,12 @@ static inline SkA* FindSk(Unit* u, u8* it) {
 }
 
 static inline u8 Sk1(Unit* u) {
-    if (!fn_8011B77C(u->skills, lbl_804CA514)) {
+    if (!skillTableHasName(u->skills, lbl_804CA514)) {
         return 0;
     } else {
         u32 old = *(volatile u32*)&u->w3B4;
         u->w3B4 |= 0x30000000;
-        fn_80165240(u, -1);
+        aiUseItemTreasureKey(u, -1);
         u->w3B4 = old;
         return lbl_804183F0.done;
     }
@@ -171,7 +172,7 @@ static inline void Lp1(Unit* u) {
     u8* it;
     for (i = 0; i < 7; i++, p++) {
         if (!p || !p->item) break;
-        if (fn_8012BC2C(u, p->item) && fn_801718FC(p->item) == 1 && i == fn_8012C794(u, 1)) {
+        if (itemIsMenuUsable(u, p->item) && itemIsKey(p->item) == 1 && i == unitFindItemWithFlagByte(u, 1)) {
             SkA* e;
             it = p->item;
             e = FindSk(u, it);
@@ -179,20 +180,20 @@ static inline void Lp1(Unit* u) {
         }
     }
 }
-u8 fn_80164F90(Unit* u);
+u8 aiLooterSelectMove(Unit* u);
 static inline u8 Sk0(Unit* u) {
     s16 y, x;
-    if (!fn_8011B77C(u->skills, lbl_804CA514)) {
+    if (!skillTableHasName(u->skills, lbl_804CA514)) {
         return 0;
     } else {
         u32 old = *(volatile u32*)&u->w3B4;
         u->w3B4 |= 0x30000000;
-        if (!fn_80165240(u, -1) && (u->w3B4 & 0x10000000) && fn_80171988(u, 0, &x, &y)) {
-            fn_8016F94C(u, x, y, 1, fn_8016D11C(u), 0, 0, -1);
+        if (!aiUseItemTreasureKey(u, -1) && (u->w3B4 & 0x10000000) && aiFindDoorKeyTile(u, 0, &x, &y)) {
+            aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), 0, 0, -1);
             if (lbl_804183F0.done && x == lbl_803CA870.x && y == lbl_803CA870.y) {
-                s8 p0 = *fn_800CFD18(lbl_803E7320, 0);
-                u8* q = (u8*)fn_800CFD18(lbl_803E7320, 0);
-                fn_80160610(0xB, lbl_803CA870.x, lbl_803CA870.y, lbl_803CA870.unit2, p0, (s8)q[1], -1, 0, 0);
+                s8 p0 = *recordListAt(lbl_803E7320, 0);
+                u8* q = (u8*)recordListAt(lbl_803E7320, 0);
+                aiStartMove(0xB, lbl_803CA870.x, lbl_803CA870.y, lbl_803CA870.unit2, p0, (s8)q[1], -1, 0, 0);
                 lbl_804183F0.res[1] = 0xE;
             }
         }
@@ -200,28 +201,28 @@ static inline u8 Sk0(Unit* u) {
         return lbl_804183F0.done;
     }
 }
-u8 fn_80164D18(Unit* u);
-void fn_801729C0(FF* f, Unit* v);
-void fn_80175C3C(Tm* t);
-void fn_80175D38(Tm* t);
+u8 aiUseTreasureOrKeyMove(Unit* u);
+void aiSmiteTargetCallback(FF* f, Unit* v);
+void openingLogoFirstLogosStep(Tm* t);
+void openingLogoLastLogoStep(Tm* t);
 #if TARGET_PC
-FE10_PROTO void fn_801705A8(Unit* u, int a, int b, p32arg, int d, int e, int f, int g, u8 h, int r);
+FE10_PROTO void aiDoDetachUnitMove(Unit* u, int a, int b, p32arg, int d, int e, int f, int g, u8 h, int r);
 #else
-void fn_801705A8(Unit* u, int a, int b, int c, int d, int e, int f, int g, u8 h, int r);
+void aiDoDetachUnitMove(Unit* u, int a, int b, int c, int d, int e, int f, int g, u8 h, int r);
 #endif
 
-int fn_8017517C(void* a, Cl4* c);
-void fn_80174F90(void* p);
-void fn_801751C0(Cl4* c);
+int menuNodeRowCount(void* a, Cl4* c);
+void aiPerformStartIfEnabledAlt(void* p);
+void askWindowRowHeight(Cl4* c);
 
-void fn_8017534C(u8* p);
+void openingLogoLoadTexture(u8* p);
 }
 
 
-/* ---- fn_801729C0 ---- */
+/* ---- aiSmiteTargetCallback ---- */
 extern "C" {
-void fn_801729C0(FF* f, Unit* v) {
-    if (f->f->check(v) && fn_8011EE3C(f->u, v)) {
+void aiSmiteTargetCallback(FF* f, Unit* v) {
+    if (f->f->check(v) && unitCanSmiteEnemy(f->u, v)) {
 /*P*/
         u8 vx = v->x;
         u8 vy = v->y;
@@ -231,13 +232,13 @@ void fn_801729C0(FF* f, Unit* v) {
         int tx;
         int i;
 /*E*/
-        fn_801151BC(&lbl_803EC898, v);
+        mapMoveCostGridBuildForUnit(&lbl_803EC898, v);
         ty = (s8)vy + dy;
         tx = (s8)vx + dx;
         i = (s8)tx + (s8)ty * 0x40;
-        if (lbl_803EC898.ter[0][i] == 0 && !(lbl_803EC898.ter[3][i] & 1) && (s16)fn_80115CD8(&lbl_803EC898, (s8)tx, (s8)ty) <= 0x7530) {
-            if (fn_80116DB8(&lbl_803EC898, (s8)vx, (s8)vy, (s8)tx, (s8)ty) && lbl_803EC898.b5S[i] == 0 && !fn_80066130(lbl_803CB770, (s8)tx, (s8)ty, 0xC)) {
-                fn_800CFC50(lbl_803E7320, f->x, f->y, v->tid, 0);
+        if (lbl_803EC898.ter[0][i] == 0 && !(lbl_803EC898.ter[3][i] & 1) && (s16)mapTileMoveCostForUnit(&lbl_803EC898, (s8)tx, (s8)ty) <= 0x7530) {
+            if (mapTilesAdjacentOpen(&lbl_803EC898, (s8)vx, (s8)vy, (s8)tx, (s8)ty) && lbl_803EC898.b5S[i] == 0 && !mapObjFindAt(lbl_803CB770, (s8)tx, (s8)ty, 0xC)) {
+                recordListAppendInit(lbl_803E7320, f->x, f->y, v->tid, 0);
             }
         }
     }

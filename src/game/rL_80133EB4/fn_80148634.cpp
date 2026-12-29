@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Talk/event text system: script tokenizer and the state at lbl_804181AC. */
 #include "game/rL_80133EB4/map3d.h"
 #if TARGET_PC
@@ -82,41 +83,41 @@ extern u8 lbl_80386C30[];
 extern char lbl_804CA788[8];
 extern char lbl_804CA790[8];
 
-extern void* fn_80083B84(void*);
-extern void fn_80083B78(void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_80083174(void*);
-extern void fn_80081A90(void*);
-extern void* fn_8017F37C(const char*, const char*, const char*);
-extern void* fn_800D4188(void*, void*);
-extern void fn_800D3BCC(void*, int);
+extern void* procFindByScript(void*);
+extern void nodeUnblock(void*);
+extern void procScriptGotoState(void*, int);
+extern void nodeHoldParent(void*);
+extern void nodeDestroy(void*);
+extern void* stringConcatShared(const char*, const char*, const char*);
+extern void* menuObjectSpawn(void*, void*);
+extern void rectFadeProcSpawnIn(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(void*);
+extern FE10_PROTO void * residentSymbolFind(void*);
 #else
-extern int fn_80076F54(void*);
+extern int residentSymbolFind(void*);
 #endif
-extern void fn_8014D350(u32*);
-extern void fn_8014D220(u32*);
-extern u8* fn_800C3558(void);
-extern void fn_8014B650(void*);
-extern u8 fn_800D3CF4(void*);
-extern void fn_800C7114(void*, void*);
-extern void fn_80151D28(void*, void*);
-extern void fn_8014CF98(void);
-extern void* fn_800D4228(void*);
-extern void* fn_800811E4(void*, void*);
-extern void fn_800D3C90(void*, int);
-extern void fn_800C900C(int, int);
-extern u32 fn_800C7FE8(void);
-extern void fn_800C835C(int, int);
-extern int fn_80068D74(void);
-extern void fn_80068CBC(void);
-extern void fn_80150F0C(void*);
-extern void fn_800C71CC(void*, void*);
-extern void fn_800C4240(void*);
-extern int fn_8014D070(void*);
+extern void talkStateFlagsClearBits130(u32*);
+extern void messageSkipReadyUpdate(u32*);
+extern u8* scriptVmGetCurrent(void);
+extern void talkMessageScriptRun(void*);
+extern u8 rectPortraitBrightness(void*);
+extern void faceFadeOut(void*, void*);
+extern void talkWindowFadeOut(void*, void*);
+extern void faceNameClose(void);
+extern void* rectNodeFindByName(void*);
+extern void* procChildSpawnByPriority(void*, void*);
+extern void rectFadeOut(void*, int);
+extern void forceFadeStart(int, int);
+extern u32 fadeOverlayGetStateBits(void);
+extern void fadeOverlayStartMapped(int, int);
+extern int mapVisualizeIsUnheld(void);
+extern void mapVisualizeHoldCountInc(void);
+extern void talkWindowDraw(void*);
+extern void faceFadeOutAndRelease(void*, void*);
+extern void faceRelease(void*);
+extern int faceNameShowsPortrait(void*);
 
-u32 fn_80148634(void) {
+u32 talkAdvanceRequested(void) {
     u32 f = lbl_804CB878;
     lbl_804CB878 = f & ~0x400;
     if (f & 0x2000) return 0;
@@ -144,7 +145,7 @@ static inline BOOL IsSjisLead(const u8* p) {
     return 0;
 }
 
-u8* fn_80148728(u8** s) {
+u8* messageReadToken(u8** s) {
     u8* d;
     int n;
     {
@@ -174,7 +175,7 @@ u8* fn_80148728(u8** s) {
     return lbl_80418160;
 }
 
-int fn_80148858(char** s) {
+int messageParseNumber(char** s) {
     BOOL neg;
     int v;
     {
@@ -214,7 +215,7 @@ static inline int Hex(char c) {
     return 0;
 }
 
-int fn_8014893C(char c) {
+int messageHexDigitValue(char c) {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -229,7 +230,7 @@ static inline u8* CurActor(Talk* t) {
     return t->actor[i];
 }
 
-void* fn_8014A504(Talk* t) {
+void* talkSelectedSlotObject(Talk* t) {
     u8* a;
     if (t->x1e8) return t->x21c[0];
     a = CurActor(t);
@@ -237,28 +238,28 @@ void* fn_8014A504(Talk* t) {
     return t->x21c[(s8)a[0x43]];
 }
 
-int fn_8014A5A8(Talk* t, u8** s) {
-    fn_800D4188(fn_8017F37C(lbl_804CA790, (char*)fn_80148728(s), 0), t->proc);
+int messageCmdShowPicture(Talk* t, u8** s) {
+    menuObjectSpawn(stringConcatShared(lbl_804CA790, (char*)messageReadToken(s), 0), t->proc);
     if (t->x1e9 && !(lbl_804CB700 & 3)) {
-        fn_80083DC4(t->proc, 1);
+        procScriptGotoState(t->proc, 1);
         return 2;
     }
-    if (t->x18) fn_800D3BCC(fn_800D4188(t->x18, t->proc), 8);
+    if (t->x18) rectFadeProcSpawnIn(menuObjectSpawn(t->x18, t->proc), 8);
     return 1;
 }
 
-void fn_8014A63C(Talk* t, u8** s) {
+void messageCmdSetBackgroundByName(Talk* t, u8** s) {
     void* p;
     if (t->x14) {
-        fn_80081A90(t->x14);
+        nodeDestroy(t->x14);
         t->x14 = 0;
     }
-    p = fn_8017F37C(lbl_804CA788, (char*)fn_80148728(s), 0);
-    if (fn_80076F54(p) == 0) p = lbl_80386C30;
-    t->x14 = fn_800D4188(p, t->proc);
+    p = stringConcatShared(lbl_804CA788, (char*)messageReadToken(s), 0);
+    if (residentSymbolFind(p) == 0) p = lbl_80386C30;
+    t->x14 = menuObjectSpawn(p, t->proc);
 }
 
-void fn_8014AD1C(void* a, char* s, int* n, int* d) {
+void messageParseWindowSpec(void* a, char* s, int* n, int* d) {
     *n = Hex(s[0]);
     switch (s[1]) {
     case 'L':
@@ -273,38 +274,38 @@ void fn_8014AD1C(void* a, char* s, int* n, int* d) {
     }
 }
 
-void fn_8014B558(void) {
-    if (fn_800C7FE8() & 4) {
+void talkFadeModeStep(void) {
+    if (fadeOverlayGetStateBits() & 4) {
         lbl_804181AC.x1f2 = 2;
-    } else if (fn_800C7FE8() & 8) {
+    } else if (fadeOverlayGetStateBits() & 8) {
         lbl_804181AC.x1f2 = 5;
-    } else if (fn_80068D74() == 0) {
-        fn_800C835C(1, 0);
+    } else if (mapVisualizeIsUnheld() == 0) {
+        fadeOverlayStartMapped(1, 0);
         lbl_804181AC.x1f2 = 2;
     } else {
         lbl_804181AC.x1f2 = 2;
-        fn_800C835C(3, lbl_804181AC.x204);
+        fadeOverlayStartMapped(3, lbl_804181AC.x204);
     }
 }
 
-void fn_8014B5FC(void) {
-    if (fn_80068D74()) {
-        fn_80068CBC();
+void talkMessageHoldMapStart(void) {
+    if (mapVisualizeIsUnheld()) {
+        mapVisualizeHoldCountInc();
         lbl_804CB878 |= 0x80;
     }
-    if (lbl_804181AC.x18) fn_800D4188(lbl_804181AC.x18, lbl_804181AC.proc);
+    if (lbl_804181AC.x18) menuObjectSpawn(lbl_804181AC.x18, lbl_804181AC.proc);
 }
 
-void fn_8014C25C(void) {
-    fn_8014D350(&lbl_804CB878);
+void talkWindowAdvanceReset(void) {
+    talkStateFlagsClearBits130(&lbl_804CB878);
     lbl_804CB878 &= ~0x30;
     lbl_804181AC.cur += 2;
-    fn_80083DC4(lbl_804181AC.proc, 0);
+    procScriptGotoState(lbl_804181AC.proc, 0);
 }
 
-int fn_8014C83C(void) {
+int talkBackgroundDimAmount(void) {
     Talk* t = &lbl_804181AC;
-    if (t->x14 && fn_800D3CF4(t->x14) && fn_800D3CF4(t->x14) != 0xFF) return 0xFF - fn_800D3CF4(t->x14);
+    if (t->x14 && rectPortraitBrightness(t->x14) && rectPortraitBrightness(t->x14) != 0xFF) return 0xFF - rectPortraitBrightness(t->x14);
     return 0;
 }
 
@@ -315,34 +316,34 @@ struct PT { u8 pad0[0x30]; Talk* t; };
 #endif
 
 struct Empty { Empty() {} char c; };
-extern const char* fn_800D0864(const void*);
+extern const char* messageTextResolve(const void*);
 extern u32 strlen(const char*);
 #if TARGET_PC   /* str0 is be32 (fe10/msl_str.h) */
-extern void fn_800250B0(void*, int, u32, const char*, const char*, Empty);
+extern void stringReplaceRange(void*, int, u32, const char*, const char*, Empty);
 #else
-extern void fn_800250B0(u32*, int, u32, const char*, const char*, Empty);
+extern void stringReplaceRange(u32*, int, u32, const char*, const char*, Empty);
 #endif
-extern void fn_80150C68(void*);
-extern void fn_80006A2C(void*);
-extern void fn_800D42A0(void*);
-extern void fn_8014CFEC(void);
-extern void fn_80068C08(void);
-extern void fn_8014D364(u32*);
+extern void talkLinesFree(void*);
+extern void tplRelease(void*);
+extern void rectNodeUnlinkNamed(void*);
+extern void faceNameRemoveNow(void);
+extern void mapVisualizeHoldDrop(void);
+extern void talkStateWordClear(u32*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800DF6C8(ptr32<const void>);
+extern FE10_PROTO void scriptEffectDelete(ptr32<const void>);
 #else
-extern void fn_800DF6C8(void*);
+extern void scriptEffectDelete(void*);
 #endif
 extern void* lbl_804CB880;
 
-void fn_8014C148(const void* a) {
-    const char* s = fn_800D0864(a);
+void talkTextSetById(const void* a) {
+    const char* s = messageTextResolve(a);
     Talk* t = &lbl_804181AC;
     u32 n;
     int i;
     for (i = 0; i < 16; i++) t->x19c[i] = -1;
     n = (t->str0 >> 31) == 0 ? (*(u8*)&t->str0 & 0x7F) : t->str1;
-    fn_800250B0(&lbl_804181AC.str0, 0, n, s, s + strlen(s), Empty());
+    stringReplaceRange(&lbl_804181AC.str0, 0, n, s, s + strlen(s), Empty());
 #if TARGET_PC
     fe10_talk_begin(s);   /* read set, auto skip */
 #endif
@@ -352,18 +353,18 @@ void fn_8014C148(const void* a) {
     lbl_804181AC.cur = (lbl_804181AC.str0 >> 31) == 0 ? (char*)&lbl_804181AC.str0 + 1 : lbl_804181AC.strp;
 #endif
     lbl_804CB878 &= ~0x30;
-    fn_80083DC4(lbl_804181AC.proc, 0);
+    procScriptGotoState(lbl_804181AC.proc, 0);
 }
 
-extern void fn_8014D310(u32*);
-extern void fn_8014EEEC(void*);
+extern void talkStateFlagsReset(u32*);
+extern void messageLogResetAndCloseLine(void*);
 extern u8 lbl_80413F10[];
 
-void fn_8014BC80(const char* text, void* parent) {
+void talkOpenByName(const char* text, void* parent) {
     u32 n;
     int i;
-    fn_8014D310(&lbl_804CB878);
-    lbl_804181AC.proc = fn_800811E4(lbl_80386A98, parent);
+    talkStateFlagsReset(&lbl_804CB878);
+    lbl_804181AC.proc = procChildSpawnByPriority(lbl_80386A98, parent);
     {
         for (i = 0; i < 5; i++) lbl_804181AC.actor[i] = 0;
         for (i = 0; i < 9; i++) lbl_804181AC.x21c[i] = 0;
@@ -380,7 +381,7 @@ void fn_8014BC80(const char* text, void* parent) {
         lbl_804181AC.x1f4 = 1;
         n = (lbl_804181AC.str0 >> 31) == 0 ? (*(u8*)&lbl_804181AC.str0 & 0x7F) : lbl_804181AC.str1;
     }
-    fn_800250B0(&lbl_804181AC.str0, 0, n, text, text + strlen(text), Empty());
+    stringReplaceRange(&lbl_804181AC.str0, 0, n, text, text + strlen(text), Empty());
 #if TARGET_PC
     fe10_talk_begin(text);   /* read set, auto skip */
 #endif
@@ -406,12 +407,12 @@ void fn_8014BC80(const char* text, void* parent) {
         t->x1e9 = 0;
         ((u8*)t)[0x1AC] = 0;
     }
-    fn_8014EEEC(lbl_80413F10);
-    fn_8014D220(&lbl_804CB878);
+    messageLogResetAndCloseLine(lbl_80413F10);
+    messageSkipReadyUpdate(&lbl_804CB878);
     if (lbl_804CB700 & 1) {
-        fn_8014B650(lbl_804181AC.proc);
+        talkMessageScriptRun(lbl_804181AC.proc);
     } else {
-        fn_800C3558()[0x1C] = 1;
+        scriptVmGetCurrent()[0x1C] = 1;
     }
 }
 

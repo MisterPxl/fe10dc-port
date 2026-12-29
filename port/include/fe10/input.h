@@ -54,7 +54,7 @@ uint32_t fe10_input_port_buttons(void); /* Wii buttons held through port sources
                                            mod menu is open */
 int fe10_input_camera(short* x, short* y, int* mode); /* game thread, after fe10_input_port_buttons:
                                            second-stick value (-127..127, y up) and camera-mode
-                                           button for the pad readers (rJ fn_8007CC1C); 0 = idle */
+                                           button for the pad readers (rJ nunchukControllerRead); 0 = idle */
 const char* fe10_input_status_glyph(void); /* help bar cell for the Status action's controller
                                            button ("#P048" = trigger cell), 0 = keep the game's B+1 */
 int fe10_input_virtual_remote(void);    /* 1: report a connected Wii Remote on channel 0 even
@@ -77,7 +77,7 @@ void fe10_input_set_movie(int on);      /* game thread: a movie runs, turbo and 
 void fe10_input_menu(void);             /* mod menu pages (inside the ImGui window) */
 void fe10_input_speed_menu(void);
 int fe10_input_chord_active(void);
-/* game thread, map hook rC2 fn_80052B64 (free map cursor): 1 once for a Next unit press / a
+/* game thread, map hook rC2 inputDispatchForNode (free map cursor): 1 once for a Next unit press / a
    tap of Wii B alone (Y on a controller) made in this or the previous game frame */
 int fe10_input_take_next_unit(void);
 int fe10_input_take_b_tap(void);     /* the mod-menu button pair is held (input.cpp) */
@@ -93,15 +93,15 @@ void fe10_mouse_frame(void);            /* game thread, once per frame */
 int fe10_mouse_enabled(void);           /* settings.ini [input] mouse */
 int fe10_mouse_hover(void);             /* [input] mouse_hover */
 void fe10_mouse_set(int enabled, int hover);
-/* game hooks (TARGET_PC blocks): rL fn_8013F3D8, rH fn_80131DE4, rK fn_800D4FAC */
+/* game hooks (TARGET_PC blocks): rL mapTerrainOverlayDraw, rH mapCursorUpdate, rK menuNodeUpdate */
 void fe10_mouse_map_drawn(const float* view);
 int fe10_mouse_cursor(float cx, float cy, float* x, float* y);
 int fe10_mouse_menu_local(int x, int y, float* lx, float* ly);
 void fe10_mouse_menu_entry(int i, int x, int y, int rowH, int w, int hit); /* FE10_TRACE_MOUSE */
 void fe10_mouse_menu_miss(void);
 void fe10_mouse_hand(int x, int y, const float* m60); /* rO menu gauntlet draw */
-int fe10_mouse_grid(const void* o, int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m60); /* rI fn_801E82D4 */
-void fe10_mouse_option_row(void);       /* rF fn_8018732C: options list drawn */
+int fe10_mouse_grid(const void* o, int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m60); /* rI unitListWindowDrawCursor */
+void fe10_mouse_option_row(void);       /* rF optionMenuRowsDraw: options list drawn */
 int fe10_mouse_point(float* x, float* y, const float* m60); /* screens with their own cells */
 void fe10_mouse_index(int ca, int cb, int ta, int tb, int mr);
 void fe10_mouse_wheel(int d);           /* main thread: wheel notch, d > 0 up */

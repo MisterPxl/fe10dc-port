@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_8023EF74();
+M2C_UNK fileTableAllReady();
 
 #if TARGET_PC
-s32 fn_8023F87C(void) {
-    return fn_8023EF74();
+s32 fileTableIsReadyThunk(void) {
+    return fileTableAllReady();
 }
 #else
-void fn_8023F87C(void) {
-    fn_8023EF74();
+void fileTableIsReadyThunk(void) {
+    fileTableAllReady();
 }
 #endif

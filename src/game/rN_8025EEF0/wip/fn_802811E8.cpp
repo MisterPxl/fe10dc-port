@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS (round 17): 225 positional lines, registers only (shape matches). u64 members give the element copy order and keep e scalar; the parameter wants r18 below the hoisted constants, save r31. */
 /* Unit record list: build the slot vector from the save's records, padded to four */
 #include "game/rN_8025EEF0/calls.h"
@@ -11,19 +12,19 @@ int fn_80290B48(void*, const char*, ...);
 void fn_80291BD0(void);
 void* fn_80079150(u32);
 void fn_80079210(void*);
-void* fn_8001D3B4(void* p);
-void* fn_80177284(void (*f)(void*), void* p);
-void fn_802818FC(void* p);
-u8 fn_802457BC(void* s);
+void* sheetLoad(void* p);
+void* procAutoSpawn(void (*f)(void*), void* p);
+void clearRecordDraw(void* p);
+u8 saveGetRoundCount(void* s);
 struct E24;
-E24* fn_80245878(void* s, int i);
-void* fn_80078CCC(int size, const char* name, int a);
-void* fn_80179660(void* p);
-void fn_8017985C(void* p, int a);
-void fn_80179864(void* p, int a);
-void fn_801798A8(void* p, int a);
-void fn_80179A7C(void* p, int a);
-void fn_8017980C(void* p, int a, int b, int c);
+E24* saveRecordAddressAt(void* s, int i);
+void* heapAllocActive(int size, const char* name, int a);
+void* scrollbarCtor(void* p);
+void scrollbarSetTotalRows(void* p, int a);
+void scrollbarSetPageRows(void* p, int a);
+void scrollbarArrowsReplace(void* p, int a);
+void scrollbarSetAlpha(void* p, int a);
+void scrollbarSetRect(void* p, int a, int b, int c);
 }
 #if TARGET_PC
 inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
@@ -181,10 +182,10 @@ struct Rec {
 #endif
 
 static inline void addSaved(Rec* o) {
-    void* save = fn_8024BC94();
-    o->x4D = fn_802457BC(save);
+    void* save = saveSystemBlockAddress();
+    o->x4D = saveGetRoundCount(save);
     for (int i = o->x4D - 1; i >= 0; i--) {
-        push_back(&o->v, *fn_80245878(save, i));
+        push_back(&o->v, *saveRecordAddressAt(save, i));
     }
 }
 static inline void pad4(Rec* o) {
@@ -199,7 +200,7 @@ static inline void pad4(Rec* o) {
 }
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_802811E8(Rec* o) {
+void procClearRecordStep(Rec* o) {
 /*P*/
     s8 lang;
     void* save;
@@ -207,19 +208,19 @@ void fn_802811E8(Rec* o) {
     int j;
     void* p;
 /*E*/
-    lang = fn_8024BC94()[0x1BC8];
-    o->x30 = fn_8001D3B4(lbl_80392AE0[lang][fn_801D09F0()]);
-    o->x34 = fn_80177284(fn_802818FC, o);
+    lang = saveSystemBlockAddress()[0x1BC8];
+    o->x30 = sheetLoad(lbl_80392AE0[lang][widescreenFlagGet()]);
+    o->x34 = procAutoSpawn(clearRecordDraw, o);
     addSaved(o);
     pad4(o);
-    p = fn_80078CCC(0x2C, lbl_804CA798, 0);
-    if (p != 0) p = fn_80179660(p);
+    p = heapAllocActive(0x2C, lbl_804CA798, 0);
+    if (p != 0) p = scrollbarCtor(p);
     o->x50 = p;
-    fn_8017985C(o->x50, o->x4D);
-    fn_80179864(o->x50, 4);
-    fn_801798A8(o->x50, 1);
-    fn_80179A7C(o->x50, 0xFF);
-    fn_8017980C(o->x50, 0x235, 0x67, 0x124);
+    scrollbarSetTotalRows(o->x50, o->x4D);
+    scrollbarSetPageRows(o->x50, 4);
+    scrollbarArrowsReplace(o->x50, 1);
+    scrollbarSetAlpha(o->x50, 0xFF);
+    scrollbarSetRect(o->x50, 0x235, 0x67, 0x124);
 }
 #pragma use_lmw_stmw off
 }

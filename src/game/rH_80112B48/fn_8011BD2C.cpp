@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Skill list sort (library quicksort over 8-byte slots), 8011BD2C, 8011C014. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -26,13 +27,13 @@ struct SlotLess {
     char c;
 };
 
-BOOL fn_8011A804(SlotLess*, SkillSlot*, SkillSlot*);
+BOOL skillEntryLess(SlotLess*, SkillSlot*, SkillSlot*);
 extern int lbl_804CA6FC;
 extern int lbl_804CA700;
-extern void fn_8011CDC0(SkillSlot*, SkillSlot*, SlotLess*);
-extern void fn_8011C330(SkillSlot*, SkillSlot*, SkillSlot*, SlotLess*);
-extern void fn_8011C2FC(SkillSlot*, SkillSlot*);
-void fn_8011C014(SkillSlot*, SkillSlot*, SlotLess*);
+extern void skillEntrySelectionSort(SkillSlot*, SkillSlot*, SlotLess*);
+extern void skillEntryOrderThree(SkillSlot*, SkillSlot*, SkillSlot*, SlotLess*);
+extern void skillEntrySwap(SkillSlot*, SkillSlot*);
+void skillEntryQuickSortRange(SkillSlot*, SkillSlot*, SlotLess*);
 
 
 static inline void Step(SkillSlot*& first, SkillSlot*& last, SkillSlot* p, SlotLess* c) {
@@ -40,65 +41,65 @@ static inline void Step(SkillSlot*& first, SkillSlot*& last, SkillSlot* p, SlotL
     SkillSlot* i;
     i = first;
     j = p;
-    while (fn_8011A804(c, i, p)) {
+    while (skillEntryLess(c, i, p)) {
         i++;
     }
     for (;;) {
         j--;
-        if (i == j || fn_8011A804(c, j, p)) {
+        if (i == j || skillEntryLess(c, j, p)) {
             break;
         }
     }
     if (i < j) {
-        fn_8011C2FC(i, j);
+        skillEntrySwap(i, j);
         i++;
         for (;;) {
-            while (fn_8011A804(c, i, p)) {
+            while (skillEntryLess(c, i, p)) {
                 i++;
             }
             do {
                 j--;
-            } while (!fn_8011A804(c, j, p));
+            } while (!skillEntryLess(c, j, p));
             if (i >= j) {
                 break;
             }
-            fn_8011C2FC(i, j);
+            skillEntrySwap(i, j);
             i++;
         }
     }
     if (i == first) {
-        fn_8011C2FC(i, p);
+        skillEntrySwap(i, p);
         j = last - 1;
         i++;
-        if (!fn_8011A804(c, first, j)) {
-            while (i != last && !fn_8011A804(c, first, i)) {
+        if (!skillEntryLess(c, first, j)) {
+            while (i != last && !skillEntryLess(c, first, i)) {
                 i++;
             }
             if (i < j) {
-                fn_8011C2FC(i, j);
+                skillEntrySwap(i, j);
             }
         }
         if (i < j) {
             for (;;) {
-                while (!fn_8011A804(c, first, i)) {
+                while (!skillEntryLess(c, first, i)) {
                     i++;
                 }
                 do {
                     j--;
-                } while (fn_8011A804(c, first, j));
+                } while (skillEntryLess(c, first, j));
                 if (i >= j) {
                     break;
                 }
-                fn_8011C2FC(i, j);
+                skillEntrySwap(i, j);
                 i++;
             }
         }
         first = i;
     } else if (i - first < last - i) {
-        fn_8011C014(first, i, c);
+        skillEntryQuickSortRange(first, i, c);
         first = i;
     } else {
-        fn_8011C014(i, last, c);
+        skillEntryQuickSortRange(i, last, c);
         last = i;
     }
 }
@@ -114,7 +115,7 @@ void name(SkillSlot* first, SkillSlot* last, SlotLess* c) {             \
             return;                                                     \
         }                                                               \
         if (n <= 20) {                                                  \
-            fn_8011CDC0(first, last, c);                                \
+            skillEntrySelectionSort(first, last, c);                                \
             return;                                                     \
         }                                                               \
         a = first + (n / 4 + off % 5);                                  \
@@ -129,15 +130,15 @@ void name(SkillSlot* first, SkillSlot* last, SlotLess* c) {             \
             off = -4;                                                   \
         }                                                               \
         p = last - 1;                                                   \
-        fn_8011C330(a, b, p, c);                                        \
+        skillEntryOrderThree(a, b, p, c);                                        \
         Step(first, last, p, c);                                        \
     }                                                                   \
 }
 
 #pragma push
 #pragma use_lmw_stmw on
-QSORT(fn_8011BD2C, lbl_804CA6FC)
-QSORT(fn_8011C014, lbl_804CA700)
+QSORT(skillEntrySort, lbl_804CA6FC)
+QSORT(skillEntryQuickSortRange, lbl_804CA700)
 #pragma pop
 
 }

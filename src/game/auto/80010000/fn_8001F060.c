@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8001F060(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
+s32 lerpPingPongInt(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     s32 temp_r5;
     s32 temp_r7;
 

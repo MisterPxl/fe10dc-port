@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_thp.h"
 #if TARGET_PC
 #include "fe10/hdmovie.h"
@@ -9,23 +10,23 @@ struct C2 { s16 a, b, c, d; };
 struct C4 { u8 r,g,b,a; };
 void fn_80312318(void*);
 void fn_80307E48(void*, int);
-void fn_80021784(int);
-void fn_80021B2C(int);
-void fn_80021A08(int,int,int,int,int,int,int);
-void fn_80021C34(int);
-void fn_80021F7C(int,int,int,int);
+void gfxSetCurrentMatrixCached(int);
+void gfxSetNumChansCached(int);
+void gfxSetChannelControlCached(int,int,int,int,int,int,int);
+void gfxSetTextureGeneratorCountCached(int);
+void gfxSetTextureCoordGenCached(int,int,int,int);
 void fn_803031CC(void);
 void fn_80302B80(int,int);
 void fn_80303200(int,int,int,int,int);
-void fn_80021BF4(int);
-void fn_80021CB4(int,int,int,int);
-void fn_80021E20(int,int,int,int,int);
-void fn_80021D18(int,int,int,int,int,int);
-void fn_80021E8C(int,int,int,int,int);
-void fn_80021D9C(int,int,int,int,int,int);
-void fn_80021FF0(int,int);
-void fn_80022050(int,int);
-void fn_80022158(int,int,int);
+void gfxSetCombinerStageCountCached(int);
+void gfxSetCombinerOrderCached(int,int,int,int);
+void gfxSetCombinerColorInputCached(int,int,int,int,int);
+void gfxSetCombinerColorOpCached(int,int,int,int,int,int);
+void gfxSetCombinerAlphaInputCached(int,int,int,int,int);
+void gfxSetCombinerAlphaOpCached(int,int,int,int,int,int);
+void gfxSetCombinerKColorSelCached(int,int);
+void gfxSetCombinerKAlphaSelCached(int,int);
+void gfxSetCombinerSwapModeCached(int,int,int);
 void fn_80306E3C(int, C2);
 void fn_80306EA0(int, C4);
 void fn_80306FD8(int,int,int,int,int);
@@ -33,60 +34,60 @@ static const C2 kA = {-90, 0, -114, 135};
 static const C4 kB = {0, 0, 0xE2, 0x58};
 static const C4 kC = {0xB3, 0, 0, 0xB6};
 static const C4 kD = {0xFF, 0, 0xFF, 0x80};
-void fn_80235B18(void) {
+void movieScreenGxStateSet(void) {
     u8 m[0x30];
     fn_80312318(m);
     fn_80307E48(m, 0);
-    fn_80021784(0);
-    fn_80021B2C(0);
-    fn_80021A08(4,0,1,1,0,0,2);
-    fn_80021A08(5,0,1,1,0,0,2);
-    fn_80021C34(2);
-    fn_80021F7C(0,1,4,0x3c);
-    fn_80021F7C(1,1,4,0x3c);
+    gfxSetCurrentMatrixCached(0);
+    gfxSetNumChansCached(0);
+    gfxSetChannelControlCached(4,0,1,1,0,0,2);
+    gfxSetChannelControlCached(5,0,1,1,0,0,2);
+    gfxSetTextureGeneratorCountCached(2);
+    gfxSetTextureCoordGenCached(0,1,4,0x3c);
+    gfxSetTextureCoordGenCached(1,1,4,0x3c);
     fn_803031CC();
     fn_80302B80(9,1);
     fn_80302B80(0xd,1);
     fn_80303200(7,9,1,3,0);
     fn_80303200(7,0xd,1,2,0);
-    fn_80021BF4(5);
-    fn_80021CB4(0,1,1,0xff);
-    fn_80021E20(0,0xf,8,0xe,2);
-    fn_80021D18(0,0,0,0,0,0);
-    fn_80021E8C(0,7,4,6,1);
-    fn_80021D9C(0,1,0,0,0,0);
-    fn_80021FF0(0,0xc);
-    fn_80022050(0,0x1c);
-    fn_80022158(0,0,0);
-    fn_80021CB4(1,1,2,0xff);
-    fn_80021E20(1,0xf,8,0xe,0);
-    fn_80021D18(1,0,0,1,0,0);
-    fn_80021E8C(1,7,4,6,0);
-    fn_80021D9C(1,1,0,0,0,0);
-    fn_80021FF0(1,0xd);
-    fn_80022050(1,0x1d);
-    fn_80022158(1,0,0);
-    fn_80021CB4(2,0,0,0xff);
-    fn_80021E20(2,0xf,8,0xc,0);
-    fn_80021D18(2,0,0,0,1,0);
-    fn_80021E8C(2,4,7,7,0);
-    fn_80021D9C(2,0,0,0,1,0);
-    fn_80022158(2,0,0);
-    fn_80021CB4(3,0xff,0xff,0xff);
-    fn_80021E20(3,1,0,0xe,0xf);
-    fn_80021D18(3,0,0,0,1,0);
-    fn_80021E8C(3,7,7,7,7);
-    fn_80021D9C(3,0,0,0,1,0);
-    fn_80022158(3,0,0);
-    fn_80021FF0(3,0xe);
-    fn_80021CB4(4,0xff,0xff,0xff);
-    fn_80021E20(4,0xf,0,0xe,0xf);
-    fn_80021D18(4,0,0,0,1,0);
-    fn_80021E8C(4,6,7,7,7);
-    fn_80021D9C(4,0,0,0,1,0);
-    fn_80022158(4,0,0);
-    fn_80021FF0(4,0xf);
-    fn_80022050(4,0x1f);
+    gfxSetCombinerStageCountCached(5);
+    gfxSetCombinerOrderCached(0,1,1,0xff);
+    gfxSetCombinerColorInputCached(0,0xf,8,0xe,2);
+    gfxSetCombinerColorOpCached(0,0,0,0,0,0);
+    gfxSetCombinerAlphaInputCached(0,7,4,6,1);
+    gfxSetCombinerAlphaOpCached(0,1,0,0,0,0);
+    gfxSetCombinerKColorSelCached(0,0xc);
+    gfxSetCombinerKAlphaSelCached(0,0x1c);
+    gfxSetCombinerSwapModeCached(0,0,0);
+    gfxSetCombinerOrderCached(1,1,2,0xff);
+    gfxSetCombinerColorInputCached(1,0xf,8,0xe,0);
+    gfxSetCombinerColorOpCached(1,0,0,1,0,0);
+    gfxSetCombinerAlphaInputCached(1,7,4,6,0);
+    gfxSetCombinerAlphaOpCached(1,1,0,0,0,0);
+    gfxSetCombinerKColorSelCached(1,0xd);
+    gfxSetCombinerKAlphaSelCached(1,0x1d);
+    gfxSetCombinerSwapModeCached(1,0,0);
+    gfxSetCombinerOrderCached(2,0,0,0xff);
+    gfxSetCombinerColorInputCached(2,0xf,8,0xc,0);
+    gfxSetCombinerColorOpCached(2,0,0,0,1,0);
+    gfxSetCombinerAlphaInputCached(2,4,7,7,0);
+    gfxSetCombinerAlphaOpCached(2,0,0,0,1,0);
+    gfxSetCombinerSwapModeCached(2,0,0);
+    gfxSetCombinerOrderCached(3,0xff,0xff,0xff);
+    gfxSetCombinerColorInputCached(3,1,0,0xe,0xf);
+    gfxSetCombinerColorOpCached(3,0,0,0,1,0);
+    gfxSetCombinerAlphaInputCached(3,7,7,7,7);
+    gfxSetCombinerAlphaOpCached(3,0,0,0,1,0);
+    gfxSetCombinerSwapModeCached(3,0,0);
+    gfxSetCombinerKColorSelCached(3,0xe);
+    gfxSetCombinerOrderCached(4,0xff,0xff,0xff);
+    gfxSetCombinerColorInputCached(4,0xf,0,0xe,0xf);
+    gfxSetCombinerColorOpCached(4,0,0,0,1,0);
+    gfxSetCombinerAlphaInputCached(4,6,7,7,7);
+    gfxSetCombinerAlphaOpCached(4,0,0,0,1,0);
+    gfxSetCombinerSwapModeCached(4,0,0);
+    gfxSetCombinerKColorSelCached(4,0xf);
+    gfxSetCombinerKAlphaSelCached(4,0x1f);
     fn_80306E3C(1, kA);
     fn_80306EA0(0, kB);
     fn_80306EA0(1, kC);
@@ -96,14 +97,14 @@ void fn_80235B18(void) {
 void DCInvalidateRange(void*, u32);
 void fn_80305A40(void*, void*, u16, u16, int, int, int, int);
 void fn_80305C94(void*, int, int, int, int, int, f32, f32, f32);
-void fn_80022254(void*, int);
+void gfxLoadTextureObjectCached(void*, int);
 void fn_80304314(int, int, int);
 #if TARGET_PC
 #define FF fe10_wgpipe.s16
 #else
 #define FF (*(volatile s16*)0xCC008000)
 #endif
-void fn_80235FF4(
+void movieFrameQuadDraw(
 #if TARGET_PC
 void* y, void* u, void* v, s16 x0, s16 y0, s16 z0, fe10_rgba cv, s16 w, s16 h, s16 tw, s16 th
 #else
@@ -129,14 +130,14 @@ void* y, void* u, void* v, s16 x0, s16 y0, s16 z0, const C4* c, s16 w, s16 h, s1
 #endif
     fn_80305A40(ty, y, w, h, 1, 0, 0, 0);
     fn_80305C94(ty, wr, wr, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-    fn_80022254(ty, 0);
+    gfxLoadTextureObjectCached(ty, 0);
     h2 = h >> 1; w2 = w >> 1;
     fn_80305A40(tu, u, w2, h2, 1, 0, 0, 0);
     fn_80305C94(tu, wr, wr, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-    fn_80022254(tu, 1);
+    gfxLoadTextureObjectCached(tu, 1);
     fn_80305A40(tv, v, w2, h2, 1, 0, 0, 0);
     fn_80305C94(tv, wr, wr, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-    fn_80022254(tv, 2);
+    gfxLoadTextureObjectCached(tv, 2);
     fn_80306EA0(3, *c);
     fn_80304314(0x80, 7, 4);
     FF = x0; FF = y0; FF = z0; FF = 0; FF = 0;

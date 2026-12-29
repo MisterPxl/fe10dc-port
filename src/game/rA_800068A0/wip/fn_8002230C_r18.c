@@ -1,4 +1,5 @@
-/* Round 18 wip (other level, close): fn_8002230C. Same size and instructions except (1) the li -1 for the first loop is scheduled before the base address is finished (the original reuses r3 for both), and (2) the 8-entry a8180 fill: the original stores entry 0 through the base register and entries 1..7 through a pointer with a second li -1. hi/ARR (base + 0x10000 with negative offsets) reproduces the single base register; the original source probably just uses the struct members. Self-contained. */
+#include "game/names.h"
+/* Round 18 wip (other level, close): gfxStateCachesReset. Same size and instructions except (1) the li -1 for the first loop is scheduled before the base address is finished (the original reuses r3 for both), and (2) the 8-entry a8180 fill: the original stores entry 0 through the base register and entries 1..7 through a pointer with a second li -1. hi/ARR (base + 0x10000 with negative offsets) reproduces the single base register; the original source probably just uses the struct members. Self-contained. */
 #include "game/rA_800068A0/types.h"
 
 /* GX state cache: each wrapper builds a key from its arguments and calls the
@@ -8,26 +9,26 @@ typedef struct GXColor8 { u8 r, g, b, a; } GXColor8;
 
 extern GXColor8 lbl_804CB0B4;
 
-void fn_80021754(GXColor8 c);
+void gfxClearColourSet(GXColor8 c);
 
 extern void fn_80307054();
 extern u32 lbl_804CB0C0;
 
-void fn_80021808(int a0, u8 a1, int a2, int a3, u8 a4);
+void gfxSetAlphaCompareCached(int a0, u8 a1, int a2, int a3, u8 a4);
 
 extern void fn_803077F0();
 extern u32 lbl_804CB0C4;
 
-void fn_80021860(int a0, int a1, u8 a2);
+void gfxSetDepthModeCached(int a0, int a1, u8 a2);
 
 extern void fn_803055E4();
 extern void fn_803056BC();
 extern u32 lbl_804CB0C8;
 extern u32 lbl_804CB0CC;
 
-void fn_800218A8(int ch, GXColor8 c);
+void gfxSetChannelAmbientColorCached(int ch, GXColor8 c);
 
-void fn_80021958(int ch, GXColor8 c);
+void gfxSetChannelMaterialColorCached(int ch, GXColor8 c);
 
 extern void fn_803057B8();
 extern u32 lbl_804CB0D0;
@@ -35,17 +36,17 @@ extern u32 lbl_804CB0D4;
 
 #define CHANKEY (a1 + (a2 << 1) + (a3 << 2) + (a5 << 3) + (a6 << 5) + (a4 << 7))
 
-void fn_80021A08(int ch, int a1, int a2, int a3, int a4, int a5, int a6);
+void gfxSetChannelControlCached(int ch, int a1, int a2, int a3, int a4, int a5, int a6);
 
 extern void fn_80307748();
 extern u32 lbl_804CB0E0;
 
-void fn_80021BA4(int a0, int a1, int a2, int a3);
+void gfxSetBlendModeCached(int a0, int a1, int a2, int a3);
 
 extern void fn_80307118();
 extern u32 lbl_803BF878[16];
 
-void fn_80021CB4(int i, int a1, int a2, int a3);
+void gfxSetCombinerOrderCached(int i, int a1, int a2, int a3);
 
 extern void fn_80306D2C();
 extern void fn_80306D84();
@@ -60,13 +61,13 @@ extern u32 lbl_803BF978[16];
 extern u32 lbl_803BF9B8[16];
 extern u32 lbl_803BF9F8[16];
 
-void fn_80021D18(int i, int a1, int a2, int a3, u8 a4, int a5);
+void gfxSetCombinerColorOpCached(int i, int a1, int a2, int a3, u8 a4, int a5);
 
-void fn_80021D9C(int i, int a1, int a2, int a3, u8 a4, int a5);
+void gfxSetCombinerAlphaOpCached(int i, int a1, int a2, int a3, u8 a4, int a5);
 
-void fn_80021E20(int i, int a1, int a2, int a3, int a4);
+void gfxSetCombinerColorInputCached(int i, int a1, int a2, int a3, int a4);
 
-void fn_80021E8C(int i, int a1, int a2, int a3, int a4);
+void gfxSetCombinerAlphaInputCached(int i, int a1, int a2, int a3, int a4);
 
 /* The sine table (0x8000 bytes) and the state caches share one object. */
 typedef struct GXCache {
@@ -85,9 +86,9 @@ typedef struct GXCache {
 } GXCache;
 extern GXCache lbl_803B7878;
 
-void fn_80021EF8(int i, u32 key);
+void gfxSetCombinerOpCached(int i, u32 key);
 
-void fn_80021F7C(int i, int a1, int a2, int a3);
+void gfxSetTextureCoordGenCached(int i, int a1, int a2, int a3);
 
 extern void fn_80306EFC();
 extern void fn_80306F4C();
@@ -99,16 +100,16 @@ extern u32 lbl_803BFA58[16];
 extern u32 lbl_803BFA98[16];
 
 #pragma use_lmw_stmw on
-void fn_800220B0(void);
+void gfxResetCombinerConstantSelCached(void);
 #pragma use_lmw_stmw off
 
-void fn_800221BC(void);
+void gfxResetCombinerSwapModesCached(void);
 
 typedef struct GXBlock { u32 w[8]; } GXBlock;
 extern GXBlock lbl_803BFAD8[];
 extern void fn_80305FC4(const GXBlock*, int);
 
-void fn_80022254(const GXBlock* p, int n);
+void gfxLoadTextureObjectCached(const GXBlock* p, int n);
 
 extern void fn_803055E4(int ch, GXColor8 c);
 extern void fn_803056BC(int ch, GXColor8 c);
@@ -125,12 +126,12 @@ extern u8 lbl_804CB0E7;
 extern u8 lbl_804CB0E8;
 
 #pragma use_lmw_stmw on
-void fn_8002230C(void);
+void gfxStateCachesReset(void);
 #pragma use_lmw_stmw off
 
 #pragma use_lmw_stmw on
-/* fn_8002230C (GX state cache reset): every cached key is set to -1, the colours are re-sent and the
- * two "dirty" flush routines (fn_800221BC, then fn_800220B0) run inline. The inline copies below read the
+/* gfxStateCachesReset (GX state cache reset): every cached key is set to -1, the colours are re-sent and the
+ * two "dirty" flush routines (gfxResetCombinerSwapModesCached, then gfxResetCombinerConstantSelCached) run inline. The inline copies below read the
  * cache arrays as members of lbl_803B7878 (lbl_803BFA18/58/98 are a81A0/a81E0/a8220 of that object), which
  * is what makes the original keep one base register for the whole function. */
 extern const GXColor8 lbl_804CCC5C[2];
@@ -174,7 +175,7 @@ static inline void FillKeys(u32* k, int n) {
     }
 }
 
-void fn_8002230C(void) {
+void gfxStateCachesReset(void) {
     u8* hi = (u8*)&lbl_803B7878 + 0x10000;
     int i;
     {

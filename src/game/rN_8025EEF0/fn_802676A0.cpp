@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit slot menu: swap two slots, close the gap in the source group */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -86,7 +87,7 @@ static inline void swap(Slot& a, Slot& b) {
     b = t;
 }
 
-void fn_802676A0(SlotMenu* m) {
+void divForceUnitSwapCompact(SlotMenu* m) {
     Slot* s;
     swap(lbl_80430740[m->grp][m->idx], lbl_80430740[m->grp2][m->idx2]);
     if (lbl_80430740[m->grp2][m->idx2].unit == 0) {
@@ -104,7 +105,7 @@ void fn_802676A0(SlotMenu* m) {
             an->m30 = 0;
             an->m50 = 800.0f;
             an->m31 = 1;
-            fn_80083DC4(an, 2);
+            procScriptGotoState(an, 2);
         }
     }
     m->cur->unit = lbl_80430740[m->grp][m->idx].unit;

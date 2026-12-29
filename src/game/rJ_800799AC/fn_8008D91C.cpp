@@ -1,15 +1,16 @@
+#include "game/names.h"
 /* Script command 0xC handler: waits on a named flag, then hands the command
    to the event runner. Names guessed. */
 #include "game/rJ_800799AC/types.h"
 #pragma use_lmw_stmw on
 
 extern "C" {
-char* fn_8009D948(void* cmd, int ofs);
-u32 fn_80076D18(const char*);
+char* scriptNodeStringAt(void* cmd, int ofs);
+u32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
-void* fn_800C3558(void);
-void fn_801D0D58(void*, void*);
-void fn_801D0E18(void*);
+void* scriptVmGetCurrent(void);
+void scriptVmPushFrame(void*, void*);
+void scriptVmRunAndPop(void*);
 }
 
 #if TARGET_PC
@@ -30,7 +31,7 @@ struct FlagTable {
 extern "C" FlagTable lbl_803CAB38;
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     FlagTable* p = t;
     int i;
     for (i = 0; i < 0x80; i++) {
@@ -65,12 +66,12 @@ static inline bool flagGet(FlagTable* t, const char* name) {
 
 struct Cmd { u8 pad[0x14]; u16 x14; };
 
-extern "C" int fn_8008D91C(Cmd* cmd) {
-    char* name = fn_8009D948(cmd, cmd->x14);
+extern "C" int achievementScriptRunIfKnown(Cmd* cmd) {
+    char* name = scriptNodeStringAt(cmd, cmd->x14);
     if (*name != 0 && !flagGet(&lbl_803CAB38, name)) {
         return 0;
     }
-    fn_801D0D58(fn_800C3558(), cmd);
-    fn_801D0E18(fn_800C3558());
+    scriptVmPushFrame(scriptVmGetCurrent(), cmd);
+    scriptVmRunAndPop(scriptVmGetCurrent());
     return 1;
 }

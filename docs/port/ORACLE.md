@@ -104,7 +104,7 @@ None was a port bug; all were oracle problems or noise, fixed on port-oracle:
 | What | Cause | Fix |
 |---|---|---|
 | `convoy_wait.*.iid` = `!noid` / `!badptr:0x10` | lbl_803E9000 is `u32 count (16)`, pointer, then 16 Inv | entries from +8 |
-| `gamestate.bits_d8/ec/100` word 0 = heap/data address | vtable at +0xD8/+0xEC/+0x100 (fn_80063BB8), not 4 bytes earlier | bit words after the vtable; +0xD4/+0xE8/+0xFC compared as raw |
+| `gamestate.bits_d8/ec/100` word 0 = heap/data address | vtable at +0xD8/+0xEC/+0x100 (tutorialMenuTablesStaticInit), not 4 bytes earlier | bit words after the vtable; +0xD4/+0xE8/+0xFC compared as raw |
 | `units.*.raw[0x0c4]` (Wii `43806400`, port `80436400`) | u16 followed by two bytes: the word matcher knew only whole-word swaps | raw match `mix`: one half equal, the other byte-swapped |
 | `units.*.raw[0x01c..0x024]` (`43b41f25` / `43b41f26`) | f32 map positions differ in the last 1-4 bits (clang FMA / evaluation order vs MWCC) | raw match `f32~` (both normal floats, at most 16 ulp apart) |
 | `units.*.raw[0x000]` low half, `units.*.raw[0x080]` | map animation state: also change between two Dolphin dumps 3 s apart | named `map_anim_002` / `map_anim_080`, ignored by default |
@@ -139,46 +139,46 @@ units) and `ch1_5_pp1_exp99` (same, Edward and Leonardo EXP 99: two bytes + CRC 
 ### Port bug found (battle formulas, for port-verify)
 
 **Biorhythm reads big-endian FE10Data floats natively.** `BioData` / `BioParam` stay in file
-form (big-endian) in the port, but `src/game/rP_80105B04/fn_80106F98.cpp` (fn_80106F98,
-fn_8010701C, fn_801070A4, fn_801071C4, fn_801072E4, ...), `fn_80107864.cpp`, `fn_80107AE0.cpp`,
+form (big-endian) in the port, but `src/game/rP_80105B04/fn_80106F98.cpp` (biorhythmThresholdsScaled,
+unitBiorhythmWaveParams, unitBiorhythmWaveNow, unitBiorhythmWaveAt, unitBiorhythmPeakPhase, ...), `fn_80107864.cpp`, `fn_80107AE0.cpp`,
 `fn_80107F24.cpp`, `fn_801080CC.cpp` declare `struct BioRow { f32 a,b,c,d; }` and
-`BioParam { f32 v; ... }`. lldb: fn_80127868 (= fn_801070A4) returns 0.0 in the port.
-Effect in fn_8002F220 (base battle stats): hit (+0x44E) and avoid (+0x450) get the wrong
+`BioParam { f32 v; ... }`. lldb: unitBiorhythmValue (= unitBiorhythmWaveNow) returns 0.0 in the port.
+Effect in battleForecastCompute (base battle stats): hit (+0x44E) and avoid (+0x450) get the wrong
 biorhythm bonus. First enemy-phase battle of 1-5 (BEGNIONFMAGE vs Jill): Dolphin hit/avoid
-mage 117/27, Jill 113/36 after fn_8002F220; port 122/32 and 123/46; hit rates Dolphin 76/91,
+mage 117/27, Jill 113/36 after battleForecastCompute; port 122/32 and 123/46; hit rates Dolphin 76/91,
 port 71/96. Fix idea: `FE10_BEF32` for those float fields (a local test build with it removes
 this difference; not committed, the port thread decides).
 
 ### Not a bug (noise)
 
-- fn_800C6468 (portrait blink) draws `rnd(8)` while faces are shown, so the RNG after a
+- portraitMouthUpdate (portrait blink) draws `rnd(8)` while faces are shown, so the RNG after a
   conversation depends on how fast the text is advanced. Runs through dialogues are only
   comparable with the same frame timing; compare battles in the player phase instead (RNG set
   right before) or reset the RNG after the conversation.
-- Laura's death zeroes her support points on the other units in Dolphin (fn_8011D580 path ->
-  fn_8012ECF8/fn_8012ED88); in the port run she did not die in the same battle, so this needs a
+- Laura's death zeroes her support points on the other units in Dolphin (unitInitFromSpawnRecord path ->
+  unitClearSupportBytes/fn_8012ED88); in the port run she did not die in the same battle, so this needs a
   re-check once the battles match.
 
 ### Also seen
 
 - Port crash: selecting a unit in 1-5 turn 1 opens "Watch the Movement Cost tutorial?"
-  (Yes/No), then `fe10: unimplemented function fn_8006B528` (stub, called from fn_800D45A8).
+  (Yes/No), then `fe10: unimplemented function dialoguePaneDraw` (stub, called from menuNodeDrawRows).
   Dolphin shows the same prompt. Blocks the planned player-phase level-up test from this save.
 
 Open: the level-up comparison (stat gains +0x119, level, EXP, weapon EXP, item uses). Needs the
-biorhythm fix or a battle without enemy-phase dialogue, and the fn_8006B528 stub.
+biorhythm fix or a battle without enemy-phase dialogue, and the dialoguePaneDraw stub.
 
 ## Third comparison: port-verify, enemy phase and level-up (2026-11-21)
 
 Port: a local test merge of origin/port-verify 13cde140 (biorhythm big-endian, support break,
-bond pairs, AI fixes, fn_8006B528) with port-oracle. My local FE10_BEF32 patch and port-verify's
+bond pairs, AI fixes, dialoguePaneDraw) with port-oracle. My local FE10_BEF32 patch and port-verify's
 6bbf2931 change the same fields (BioRow a..d, BioParam v in the five rP files); port-verify also
 makes `BioParam.p[2]` big-endian (unused by the battle code) and keeps MWCC under `#if TARGET_PC`.
 
 Save `ch1_5_pp1_exp99`. Same RNG on both sides (`rngset 0x4671 0xba26 0x65ec` /
 `dolphin_gdb.py write 804CB5D0 4671ba2665ec` at the first player phase), End, enemy phase,
 turn 2; then `rngset 0x1234 0x5678 0x9abc` on both, End, enemy phase (Edward and Leonardo
-level up in battle), turn 3. For this run the portrait blink (fn_800C6468, `rnd(8)` while a
+level up in battle), turn 3. For this run the portrait blink (portraitMouthUpdate, `rnd(8)` while a
 face is shown) was pinned to 3 on both sides (local port patch, Dolphin `write 800C6518
 38600003` = `li r3,3`), so text speed cannot move the RNG.
 
@@ -198,10 +198,10 @@ index 69 on everyone else are 0 on both (fixed on port-verify, 71ea3a18).
 
 Turn 3, the 37 differences: at the start of turn 2 the game asks whether to watch a tutorial
 demonstration. In Dolphin my OK presses said Yes, the port bot's cancel presses said No. The
-demonstration resets all units (fn_8012CBF0: every slot cleared and appended to the free list
+demonstration resets all units (armiesInit: every slot cleared and appended to the free list
 `lbl_804CB814[4]`, traced in Dolphin: 3 calls, 762 appends) and restores them afterwards, so
 the free list comes back sorted by slot number. Then:
-- reinforcements spawn from the free-list head (fn_8010C8EC/fn_8010B964 `Spawn`): slots 11, 12
+- reinforcements spawn from the free-list head (disposJoinSpawn/fn_8010B964 `Spawn`): slots 11, 12
   in Dolphin, 35, 36 in the port (`units.11/12/35/36`, `units.34.link_e8`);
 - Laura's dead record is wiped by the reset in Dolphin, the port keeps the stale map-model
   words (`units.2.raw[...]`);
@@ -212,9 +212,9 @@ Not a port bug; the next run should answer the prompt the same way on both sides
 ### Without the blink pin (for reference)
 
 With the same RNG at the first player phase but free blinking, the RNG calls match until the
-first battle of the enemy phase, then the counts drift (fn_800C6468 draws while portraits are
+first battle of the enemy phase, then the counts drift (portraitMouthUpdate draws while portraits are
 shown). On port-plan (before port-verify) the first battle already differed in hit rates
-(biorhythm bug, see above); on port-verify the hit rolls match (`fn_80089DE8(37)` on both).
+(biorhythm bug, see above); on port-verify the hit rolls match (`randTwoRollCheck(37)` on both).
 
 ### New tools
 
@@ -222,7 +222,7 @@ shown). On port-plan (before port-verify) the first battle already differed in h
   'pc lr r3 r4 r5' per hit, the battle stat functions add `mem=` with BattleUnit +0x448),
   `untrace`; `write ADDR HEX`.
 - `rngcmp.py DOLPHIN_TRACE PORT_LOG [--from X --to Y]`: first differing random call (port side:
-  FE10_TRACE_RNG=1). Skips fn_800C6468 by default.
+  FE10_TRACE_RNG=1). Skips portraitMouthUpdate by default.
 - extract: `units.*.map_pos` (model world position, ignored by default); compare: a byte + u16
   run (unit +0x3BD) counts as swap2.
 - DSU input: hold presses 0.3 s (`T BUTTON 0.3`); 0.15 s presses were lost after Dolphin had
@@ -284,15 +284,15 @@ now compared as unit numbers (`unit_134`, `unit_13c`, bytes `b138`, `b140`).
 ### Port bug found
 
 **Convoy Give crashes the port**: Outfit > Items > (unit) > Convoy > Give > item > OK ends with
-`fe10: unimplemented function fn_801FA9BC called` (stack fn_800879C0 <- fn_80085F0C). The
-function (convoy "store item" confirm: full check, fn_801051D8, re-sort of the twelve category
+`fe10: unimplemented function convoyStoreSelectedItem called` (stack nodeOpCallOnce <- nodeRunOpcodes). The
+function (convoy "store item" confirm: full check, itemListAddItem, re-sort of the twelve category
 lists, cursor) only exists as the round-20 draft `src/game/rI_801DD7D4/wip/r20/fn_801FA9BC.cpp`
 (functionally equal per its header), `selection.tsv` lists it as `stub`. Dolphin stores the item
 (stock 127 -> 128). The Take path works.
 
 ## Sixth comparison: convoy Give, shop, trade (2026-11-21)
 
-Port: local test branch = origin/port-verify 990f14c3 (fn_801FA9BC and the last 9 stubs
+Port: local test branch = origin/port-verify 990f14c3 (convoyStoreSelectedItem and the last 9 stubs
 implemented) + port-oracle a2906022. Same presses on both sides.
 
 | Test | Save | Values | Result |
@@ -309,17 +309,17 @@ greyed out; the swap goes through List.
 ### Port bugs found
 
 1. **Sell Items does nothing** (base Shop > Sell Items, also on the first visit):
-   `fe10: null-page access 0x44 at fn_80204348+0x40`. `src/game/rI_801DD7D4/fn_80204348.cpp`
+   `fe10: null-page access 0x44 at procBaseSellShopSpawn+0x40`. `src/game/rI_801DD7D4/fn_80204348.cpp`
    creates the shop object from `static u8 s_t0[0x13c]` and selects `s_t1..s_t6[0x44]` - zero
    arrays standing in for the data. The original uses `lbl_8038E1D0` (+0, then +0x13C, +0x180,
-   +0x1C4, +0x208, +0x24C, +0x290). With the zero script fn_80081194/fn_80081050 return NULL and
+   +0x1C4, +0x208, +0x24C, +0x290). With the zero script spriteCreateActive/fn_80081050 return NULL and
    the sell screen never starts. A quick local test with `lbl_8038E1D0 + off` was not enough
-   (still NULL, plus null reads at 0x5000 in fn_80076F54/fn_800CA3DC): the host form of that
+   (still NULL, plus null reads at 0x5000 in residentSymbolFind/fn_800CA3DC): the host form of that
    data needs a look (gen_data kind of lbl_8038E1D0).
-2. **Convoy List crashes** (`signal 11 at 0xffffffff840785c5`, `isOk` <- `fn_801F5A44`):
+2. **Convoy List crashes** (`signal 11 at 0xffffffff840785c5`, `isOk` <- `itemTradeListRun`):
    `src/game/rI_801DD7D4/fn_801F5A44.cpp` `fB(int id)` reads `((u8*)id)[5]`, a 32-bit window
    address cast straight to a pointer (sign-extended). Needs `fe10_p32(id)` (as fA does through
-   fn_801116B8). The swap itself (fn_801F43E0) could not be reached in the port because of this.
+   itemSlotAttrsPtr). The swap itself (convoyExchangeSlotApply) could not be reached in the port because of this.
 
 ## Seventh comparison: port-verify cdf881bf, regression (2026-11-21)
 
@@ -337,7 +337,7 @@ Dolphin side is the dumps of the earlier comparisons (same saves, same presses).
 | Convoy Take (before / after) | 17817 / 17816 | **0 / 0** |
 | Convoy Give (before / after) | 17817 / 17818 | **0 / 0** |
 | Shop Buy (before / after) | 889 / 895 | **0 / 0** |
-| Convoy swap through List (Micaiah, forged Steel Sword "Dark Matter" <-> Elixir) | 17817 / 17817 | **0 / 0** (fn_801F43E0 reached, same result as Dolphin) |
+| Convoy swap through List (Micaiah, forged Steel Sword "Dark Matter" <-> Elixir) | 17817 / 17817 | **0 / 0** (convoyExchangeSlotApply reached, same result as Dolphin) |
 | Shop Sell | - | port crashes (below) |
 
 No regression from the gen_data change in these cases.
@@ -345,19 +345,19 @@ No regression from the gen_data change in these cases.
 ### Port bugs still open
 
 1. **Sell Items now opens but crashes** while it lists the convoy:
-   `signal 11 at 0xffffffff840776c0` in fn_80202344
+   `signal 11 at 0xffffffff840776c0` in sellShopSellListBuild
    (`src/game/rI_801DD7D4/wip/r15a/fn_80202344.cpp:160`):
-   `(Unit::Item*)((u8*)c[1] + k)` - c = fn_801059B0() is the convoy {count, items} block whose
-   item array is a 32-bit window address (same class as fn_801F2954); needs `fe10_p32(c[1])`.
-2. **Shop screens read address 0x5000** (`null-page access 0x5000 at fn_80076F54+0x1c`,
-   `fn_800CA3DC+0x100`, `__vfprintf+0x164`) when the Shop/Buy screen opens. Already present on
+   `(Unit::Item*)((u8*)c[1] + k)` - c = convoyListForCurrentArmy() is the convoy {count, items} block whose
+   item array is a 32-bit window address (same class as itemTradeScreenBuild); needs `fe10_p32(c[1])`.
+2. **Shop screens read address 0x5000** (`null-page access 0x5000 at residentSymbolFind+0x1c`,
+   `textWidthEscaped+0x100`, `__vfprintf+0x164`) when the Shop/Buy screen opens. Already present on
    990f14c3 (sixth comparison), not caused by cdf881bf; the buy itself matches Dolphin. Looks
    like a string pointer taken from data as a small offset (0x5000) instead of an address.
 
 ## Eighth comparison: port-verify bfb9341b, selling (2026-11-21)
 
-Port: origin/port-verify bfb9341b (sign-extended convoy slot addresses in fn_80202344,
-fn_802016AC, fn_80202FF4, fn_80206E14/fn_8020C3CC; 0x5000 reads from fn_801E7204/lbl_8038CC64)
+Port: origin/port-verify bfb9341b (sign-extended convoy slot addresses in sellShopSellListBuild,
+convoyCaptionPanelDrawContent, sellShopSellListRun, shopListInputHandle/fn_8020C3CC; 0x5000 reads from shopMessageByKind/lbl_8038CC64)
 + port-oracle 6fa8df38, rebuilt. All runs with FE10_NULLPAGE_BT=1: no null-page access and no
 crash in any of them. Dolphin side: the dumps of the earlier comparisons.
 
@@ -466,18 +466,18 @@ FE10_NULLPAGE_BT=1: no null-page access, no crash, no "raw wide-area" line.
 
 `units.64.hp [PID_ENA]` Dolphin 33, port 32 at turn 2 (start 70), RNG equal afterwards.
 Traced: the random calls of the enemy phase are identical (1183 calls, `rngcmp.py`), and the
-BattleUnit stat block (+0x448, 12 s16) at each of the 16 hit rolls (fn_8002FF14) is identical
-too (port: local fprintf in fn_8002FF14; Dolphin: `dolphin_gdb.py trace` with `mem=`). So the
+BattleUnit stat block (+0x448, 12 s16) at each of the 16 hit rolls (combatOutcomeCode) is identical
+too (port: local fprintf in combatOutcomeCode; Dolphin: `dolphin_gdb.py trace` with `mem=`). So the
 attacker side is equal; the difference is in what is applied to Ena (untransformed red dragon,
 gauge 0 -> 17): damage taken / defender side (halved laguz stats?) or an hp change outside the
 battle roll. In the eleventh comparison (other battles) Ena ended at 33 on both.
 
 ### Noise handled
 
-- unit +0x108 bit 0x4 (u64 bit 34, fn_800F7890): map model off screen, depends on camera and
+- unit +0x108 bit 0x4 (u64 bit 34, unitFigureGlowBoxAdd): map model off screen, depends on camera and
   16:9 - now `map_offscreen`, ignored.
-- turn start order: reinforcement fade-in (flags +0x108 bit 0x20 set in fn_800FF998, cleared in
-  fn_800FFC58), support points and event bits arrive over several frames; dumps must be taken
+- turn start order: reinforcement fade-in (flags +0x108 bit 0x20 set in muWalkProcSetup, cleared in
+  muWalkFinish), support points and event bits arrive over several frames; dumps must be taken
   at the same point (here: both again after ~15 s).
 - the Rebirth (1) map menu has 4 entries (no Guide): bot `phase` (4x down) lands on Unit; use
   0x800, up, OK.
@@ -487,7 +487,7 @@ battle roll. In the eleventh comparison (other battles) Ena ended at 33 on both.
 Same run as above, repeated with battle hooks on both sides: port origin/port-verify 58ea15a6
 (+ oracle, blink pinned locally) with `FE10_BHOOK=/tmp/oracle/bhook_port/r`; Dolphin 2609a
 `-d` with `dolphin_gdb.py bhook /tmp/oracle/bhook_dolphin 8002B2AC` (entry and return of
-fn_8002B2AC: 0x803C8E80+0x1648, 0x803C8DA0+0xD0, RNG).
+battleSequenceRunCommand: 0x803C8E80+0x1648, 0x803C8DA0+0xD0, RNG).
 
 Inputs (both sides): resume `eg_r4_pp1`; at map control (port: bot `wait 3000`, `side 0 6000`,
 i.e. ~frame 3091, nothing pressed; Dolphin: after the resume, cursor 21,18) set the RNG to
@@ -508,8 +508,8 @@ turn-start heal (Renewal / laguz untransformed halving).
 
 ### Rule: dump only after the phase-start work (2026-11-22)
 
-The Ena 33/32 case was dump timing, not a port bug (verify thread): fn_8005449C computes the
-turn-start heal (Renewal, +7), the hp bar counts up and fn_80054B28 -> fn_8002BCC4 writes the
+The Ena 33/32 case was dump timing, not a port bug (verify thread): unitTurnStartHealQueue computes the
+turn-start heal (Renewal, +7), the hp bar counts up and roundHpStepWriteBack -> battleResultsWriteBack writes the
 final hp only ~100-200 frames after the player phase starts. The port bot dumped 90 frames in
 (`side 0`), Dolphin later. Repeated with port origin/port-verify 58ea15a6 and the same inputs:
 dump after `settle` (or `wait 900`): Ena 33 on both sides, **0 differences** (17723 values).
@@ -546,10 +546,10 @@ both sides; the priest gets +2 more in the original (heal amount / healer choice
 
 ### Open (struct thread): raw wide-area accesses in Part 2 Ch.3
 
-At the first map menu of `p2_3_t4_port` (A, then End): 5 reports in fn_80081050 (proc start)
+At the first map menu of `p2_3_t4_port` (A, then End): 5 reports in procCreate (proc start)
 at +0x144/+0x14c/+0x17c/+0x218/+0x24c, addresses 0x8405937c/0x8405938b = widened
 lbl_803D9A58 + 0xF3C (a proc script or object inside that static read through a host pointer).
-Same time: ~3000 faults at fn_80076F54+0x1c/+0x44. The End itself did not start the enemy phase
+Same time: ~3000 faults at residentSymbolFind+0x1c/+0x44. The End itself did not start the enemy phase
 in the port at that press (bot `phase 1` timed out; the `until` OK presses went on).
 
 Part 2 Ch.1: the turn counter stays 2 after the enemy phase on both sides (survive map, same
@@ -564,18 +564,18 @@ x/y; not committed); Dolphin `-d` with `dolphin_gdb.py watch` on 0x80888DA4 (hp)
 0x80889047 (low byte of +0x3B4). Files: /tmp/oracle/w23_dolphin.trace, w23_port.watch.
 
 Dolphin (writes in order, value of hp / +0x3B7 after the write):
-- fn_80170F50 +0x3B7 01 -> 05, fn_80170D64 -> 85,
-- **fn_80126D9C hp 1 -> 16** (first heal, before the AI step),
-- fn_80170F50/fn_80170D64 again, AI fn_8015F680, fn_80159008 (x4), fn_80163080,
-- **fn_80126D9C hp 16 -> 23** (= max hp: JID_PRIEST base 16 + person 0 + gain 7),
-- fn_80171188 +0x3B7 -> 01, fn_80163178 -> 00, fn_80171188 -> 04, fn_80170D64 -> 84,
-  fn_8015F914 (from fn_800879C0).
+- aiRecomputeFlagsAll +0x3B7 01 -> 05, aiUpdateStaffFlags -> 85,
+- **unitSetHp hp 1 -> 16** (first heal, before the AI step),
+- aiRecomputeFlagsAll/fn_80170D64 again, AI procCpSetupOrderRun, aiSeqRunUnitAttack (x4), aiStateRestore,
+- **unitSetHp hp 16 -> 23** (= max hp: JID_PRIEST base 16 + person 0 + gain 7),
+- aiRecomputeFlagsForUnit +0x3B7 -> 01, aiUpdateLowHpFlag -> 00, aiRecomputeFlagsForUnit -> 04, aiUpdateStaffFlags -> 84,
+  aiCantoStartCheck (from nodeOpCallOnce).
 
 Port: hp stays 1 until the priest moves to 30,12 (frame 3939), then **1 -> 21** at frame 3943
 (one change, no random call in between); +0x3B4 stays 0x20185 (bit 0 never cleared).
 
-First difference: the heal amount/target in fn_80126D9C's callers - the original heals the
-priest twice (to 16, then to its max 23) and runs the fn_80171188/fn_80163178 path that clears
+First difference: the heal amount/target in unitSetHp's callers - the original heals the
+priest twice (to 16, then to its max 23) and runs the aiRecomputeFlagsForUnit/fn_80163178 path that clears
 bit 0 of +0x3B4; the port heals once to 21 (= the max hp of the soldiers next to it) and skips
 that path. Likely an AI heal action (healer / target / max-hp lookup on the wrong unit).
 Tool: `dolphin_gdb.py watch OUT ADDR...` (write watchpoints).
@@ -638,13 +638,13 @@ header at path-0x20, and the heap that is popped/pushed). Trace in private/oracl
 
 | # | function | LR | details |
 |---|---|---|---|
-| 1 | Mv end fn_800FFC58 | 800863ac | proc 803da558, unit 13 (80887cd0), path 81740580, heap BMAP_FILE |
+| 1 | Mv end muWalkFinish | 800863ac | proc 803da558, unit 13 (80887cd0), path 81740580, heap BMAP_FILE |
 | 2-8 | Mv end x7 | 800863ac | event units 43, 52, 47, 44, 70, 74, 43 (procs 803daad8..803db318) |
 | 9 | Mv end | **80081e7c** (PE end/clear) | proc 803dbaa8, unit 44, path 817b36e0, header heap = 80ceb860 BMAP_FILE |
-| 10 | fn_800787E4 pop | 800879e4 | BMAP_FILE (80ceb860, size ac8cc0) |
-| 11 | fn_800785FC push | 800896a4 | "BATTLE" at 80ceb860 (same place) |
-| 12 | fn_800787E4 pop | 800896d4 | BATTLE |
-| 13 | fn_800785FC push | 800448f0 | BMAP_FILE (next chapter) |
+| 10 | heapDestroyCurrent pop | 800879e4 | BMAP_FILE (80ceb860, size ac8cc0) |
+| 11 | heapCreate push | 800896a4 | "BATTLE" at 80ceb860 (same place) |
+| 12 | heapDestroyCurrent pop | 800896d4 | BATTLE |
+| 13 | heapCreate push | 800448f0 | BMAP_FILE (next chapter) |
 | 14 | Mv end | 800863ac | next chapter |
 
 Original: every Mv end of the old map, including the one via PE end/clear (#9), comes before
@@ -664,7 +664,7 @@ presses the buttons, game memory is read and written in the Dolphin process, the
 Dolphin user directory is the script's own. Its header lists the script commands. Settings that must match, or
 the comparison reports noise:
 
-- **Portrait blink.** Conversations draw `rnd(8)` per blink (`fn_800C6468`), so the random state drifts with the
+- **Portrait blink.** Conversations draw `rnd(8)` per blink (`portraitMouthUpdate`), so the random state drifts with the
   time spent in them. Port: bot command `blinkpin 1` (first line). Dolphin: `write 800C6518 38600003`, before the
   first conversation (code the JIT has compiled is not replaced). Needed when a map's opening event creates units with
   random stat rolls, i.e. before `rngset` can be used.
@@ -674,31 +674,31 @@ the comparison reports noise:
 ### Port bugs found
 
 1. **Ballista and onager shots took their position from the wrong fields** (id 30, 3-13: the archers on the ballistae
-   ended turned toward tile (0,0), 216 and 231 degrees instead of 0). `fn_800EAD10` fills a local view of the event process, `EvZ`,
+   ended turned toward tile (0,0), 216 and 231 degrees instead of 0). `onagerSceneStart` fills a local view of the event process, `EvZ`,
    with a host pointer at +0x78, so the tiles and heights after it were written 4 bytes late (+0x80..) while
-   `fn_800EAEA4` reads them through `EvProc` at +0x7C: start tile (0,0), wrong target and heights. Pattern 1 of PATTERNS.md.
+   `onagerAimAndTurnUser` reads them through `EvProc` at +0x7C: start tile (0,0), wrong target and heights. Pattern 1 of PATTERNS.md.
    `EvZ.o` is `FE10_P32` now, in the three files that declare it. Not Windows-specific.
-2. **Map icons over units read the skill set 3 bytes early** (`fn_800F8880`, found by `layoutdiff.py`, not by a dump). `MU2` derives
+2. **Map icons over units read the skill set 3 bytes early** (`unitStatusIconCycleDraw`, found by `layoutdiff.py`, not by a dump). `MU2` derives
    from `MapUnit`, and clang puts its first member into the base's tail padding (+0x115), MWCC after it (+0x118), so
    the skills were read at +0x129 instead of +0x12C. Concerns the icons for SID_BOSS / SID_FINALBOSS / SID_HERO and the laguz
    gauge icons (SID_ANIMALIZE / SID_HALFBEAST). `alignas(4)` on the first member. Not Windows-specific.
-3. **Unit table not cleared** (`fn_8012CB70`): hardening, no visible effect known. The allocator does not clear the block and the constructor
+3. **Unit table not cleared** (`unitsInit`): hardening, no visible effect known. The allocator does not clear the block and the constructor
    skips some bytes of a unit, which kept whatever was loaded there before (zeros in Dolphin, file data in the port; ids 6 and 11).
    The port clears the table once, when it is allocated.
 
 4. **Enemy arsonists never set anything on fire** (id 26, 3-9: three `PID_BEGNIONSOLDIER_FIRE`, AI move sequence
-   `SEQ_NEARESTTORCHMOVE_ARSON`). AI command 0xE2 (`fn_8015DC64`) looks for a tile to burn through a visitor object built by `fn_8016D5D4`,
-   `Ar {void* vt; bool k}`: k is at +8 on a 64-bit host, but the visitor `fn_80172C10` (m2c source, raw offsets) read it at +4, the high half
+   `SEQ_NEARESTTORCHMOVE_ARSON`). AI command 0xE2 (`aiCmdNearestTorchMove`) looks for a tile to burn through a visitor object built by `aiFindNearestTorchTile`,
+   `Ar {void* vt; bool k}`: k is at +8 on a 64-bit host, but the visitor `aiTileCallbackAddSceneryEntry` (m2c source, raw offsets) read it at +4, the high half
    of the pointer, always 0. The soldiers therefore looked for torches to light instead of houses to burn, found none and stayed on
    their tiles. No fires, no event flags, and Geoffrey's turn 2 conversation about the burning village never played. Fixed in the reader, as
-   `fn_80172B18` already does; the object must keep an 8-byte vptr because `fn_80039708` calls it through a native vtable. Not Windows-specific.
-5. Found by reading, effect not seen in a run: `fn_800FCD10` (sway of a map unit) used 8-byte `PSlot` slots on a Wii-layout process, so it read
-   the wrong fields; `fn_8002468C` / `fn_80024AD8` read the menu process through a host-layout `WinA` (`BMapAuxiliaryProc`; no caller of that menu
+   `aiTileCallbackAddMapObjects` already does; the object must keep an 8-byte vptr because `neighboursTilesVisitAll` calls it through a native vtable. Not Windows-specific.
+5. Found by reading, effect not seen in a run: `mapUnitQuakeUpdate` (sway of a map unit) used 8-byte `PSlot` slots on a Wii-layout process, so it read
+   the wrong fields; `reinforceMenuRowDraw` / `reinforceMenuHandleInput` read the menu process through a host-layout `WinA` (`BMapAuxiliaryProc`; no caller of that menu
    was found, it may be unused). Both follow the Wii layout now.
 
 6. **Crash when changing tab in the base's item list** (base, Items, a unit, List, left or right; every time). Found because the bot fell back into the
    base after a game over. The list's header child gets its tab callback, a 12-byte member pointer passed by value, through vtable slot 0x2C
-   (`fn_801FE504`); the drafts of `fn_801F4850` and `fn_801F2954` called the slot without it, having taken the argument for a dead copy. Not Windows-specific.
+   (`outfitIconPanelCallbackSet`); the drafts of `tradeScreenOpen` and `itemTradeScreenBuild` called the slot without it, having taken the argument for a dead copy. Not Windows-specific.
 7. The same kind of mistake in twelve other virtual calls (menu and list drawing: slots 0x94, 0xD0, 0x50 and 0x24 in `rI_801DD7D4`), found by comparing
    the machine code's untouched r4 with the sources. No visible effect was known: the value usually survived in its register. Passed explicitly now.
 
@@ -746,10 +746,10 @@ The runs that stop early are back at turn 1 in Dolphin, the sign of a reloaded s
 The state dumps do not see drawing, so one picture of turn 1 was taken on both sides for 26 chapter ids (same save, same camera) and compared
 by eye and by block averages. The bugs below are in the shared code or in the Aurora layer, not Windows-specific.
 
-8. **Fog colour** (seen on id 19: brown bog and red reflections instead of green and white). `fn_801368DC` read the colour as four
+8. **Fog colour** (seen on id 19: brown bog and red reflections instead of green and white). `sceneryFogApply` read the colour as four
    separate globals; pattern 21. The port picture is the same as Dolphin's now.
 9. **Light mask of the fog-of-war maps** (ids 5, 23, 35: lit and dark areas of another shape). Two causes: the mask was packed into words in host byte
-   order (`fn_801478F4`, pattern 23), and Aurora kept the first version of a texture whose pixels the game rewrites in place (pattern 22). Both were
+   order (`shadeBufferToTexture4bpp`, pattern 23), and Aurora kept the first version of a texture whose pixels the game rewrites in place (pattern 22). Both were
    needed: without the second fix id 35 is all dark on turn 1. Checked on ids 5, 23 and 35 at turn 1 and on id 35 at turn 2.
    The visibility grid itself, which the rules use, was right all along.
 
@@ -765,11 +765,11 @@ prompts, a conversation, map and preparations menus, weapon panel, forecast and 
 
 Three bugs, all fixed, all in shared code:
 
-10. **Gradient rectangles** had R/A and G/B swapped (`fn_800D306C`, pattern 23): the preparations menu did not darken the map.
-11. **Unit list, names of Micaiah and Sothe in teal** (`fn_801B7004`): the draft put the flag tests under `default:`; the Wii runs them
+10. **Gradient rectangles** had R/A and G/B swapped (`rectDrawSolid`, pattern 23): the preparations menu did not darken the map.
+11. **Unit list, names of Micaiah and Sothe in teal** (`unitListRowsDraw`): the draft put the flag tests under `default:`; the Wii runs them
     for list mode 4 only (801B70E4), so modes 0, 3 and 5 keep the plain colour. Mode 1 ("Choose Units") was right.
-12. **No help bar under the unit list** (`fn_8017A188`): the long-string flag of the MSL string header was read from a native word, so a
-    help text over 10 characters was taken for an empty short string (pattern 24). Same mistake in the destructor in `fn_8024BCAC`
+12. **No help bar under the unit list** (`captionPanelDraw`): the long-string flag of the MSL string header was read from a native word, so a
+    help text over 10 characters was taken for an empty short string (pattern 24). Same mistake in the destructor in `saveLoadGameStateFromGlobalStream`
     (found by reading).
 
 Not compared: ripple of ids 1, 23, 24 and of battle backgrounds, cinematic bars,
@@ -794,7 +794,7 @@ experience, item, weapon level or support value differs.
 
 On 10, 15 and 17 the bot found nothing to do, so they only repeat the passive result. 8, 27 and 28 stop where the Dolphin script lost an action of turn 2, 29 on a
 defeat. What differs is cosmetic: the pose (+0x38..+0x60, +0xC4) of units that moved, because the path, and so the last
-step, follows the cursor (`fn_8013FCE8`) and the two sides did not move it alike (traced 2026-12-19, GAMEPLAY_VERIFY.md round 10: 0 with the same steps); on id 44 also the drawing position of PID_NIKE at turn 3, one tile off in another direction on each side, with
+step, follows the cursor (`cursorPathSelectTile`) and the two sides did not move it alike (traced 2026-12-19, GAMEPLAY_VERIFY.md round 10: 0 with the same steps); on id 44 also the drawing position of PID_NIKE at turn 3, one tile off in another direction on each side, with
 the same tile; and the known ones: flag 120 (6), bit 0 of +0x00 (17), 1 ulp of +0x58 (19 25 41), facing of PID_ERINCIA (28), a heap address (15).
 
 Not covered in that pass: staves, items, trade, shops, chests, laguz transformation, skills chosen by the player, recruiting by conversation.
@@ -843,10 +843,10 @@ chapter id changed to 4 (1-3, where a door was opened on macOS) does not load th
 
 Bugs found and fixed, none of them visible in the dumps except the facing after Ward:
 
-1. **No staff animation and units not turned to face each other** after Ward and the Ashera Staff, in shared code. `fn_801C92D0` and
-   `fn_801C9980` read the item word with `*fn_80044FD0(...)`, declared `unsigned char*` in C files, so one byte instead of
-   the 32-bit address. The effect process did not know the item and stopped. `fn_801C7A04` had the same line.
-2. **Forge, coin card drawn too low**, over the text of the bonus, in shared code: `fn_8021C638` cleared the card slots of the list as
+1. **No staff animation and units not turned to face each other** after Ward and the Ashera Staff, in shared code. `itemUseMShield` and
+   `itemUseGoddessRod` read the item word with `*selectedItemSlotAddress(...)`, declared `unsigned char*` in C files, so one byte instead of
+   the 32-bit address. The effect process did not know the item and stopped. `unitKeyItemActionEnter` had the same line.
+2. **Forge, coin card drawn too low**, over the text of the bonus, in shared code: `forgeCardListRemoveCard` cleared the card slots of the list as
    8-byte pointers, the object has 32-bit slots.
 3. **Forge, the values of Mt, Hit, Crit and Wt missing** on the price screen, Windows only: a virtual call passed a `u8` on the stack to a
    method that takes an `int` (`docs/port/WINDOWS.md` 3.4).
@@ -872,8 +872,8 @@ So an event skipped with `+` leaves another state than one that is played, on th
 
 ### Second static pass, laguz pictures (2026-12-13)
 
-- **Virtual call with a missing argument**, in shared code: `fn_8004BEA4` (state of a row in the list of a unit's skills, shown when a unit gets a skill it has no
-  room for) calls slot 0x58, `fn_8006A70C(list, unit, index)`, and the Wii leaves the index in r5. The port passed no index, so the row
+- **Virtual call with a missing argument**, in shared code: `dropSkillLineSlot28RowCheck` (state of a row in the list of a unit's skills, shown when a unit gets a skill it has no
+  room for) calls slot 0x58, `dropSkillLineNthUsableSkillSlot(list, unit, index)`, and the Wii leaves the index in r5. The port passed no index, so the row
   state could be that of another skill or "empty". Fixed from the disassembly; that list was not opened in the game.
 - The rest of the pass found nothing: of 7,509 vtable slots, 15 have no game source, all in the sound library and never called by the port; 47 calls whose
   object has an unknown class were read in the disassembly, none wrong.
@@ -882,7 +882,7 @@ So an event skipped with `+` leaves another state than one that is played, on th
 
 ### Still open
 
-- `rN_8025EEF0/fn_8026C1C8.cpp` (reading a *Path of Radiance* save): its `Reader` is smaller than the `MemStream` that `fn_8008A4B0` writes
+- `rN_8025EEF0/fn_8026C1C8.cpp` (reading a *Path of Radiance* save): its `Reader` is smaller than the `MemStream` that `streamInitFile` writes
   into it, and it is passed as a native polymorphic `Buf`. Found by reading; the port has no way to reach that screen with data today.
 - A functor is written in one file and read in another, so `layoutdiff.py` cannot see mistakes like fix 4. The vtables of 95 such objects were
   listed and about 70 checked by hand (2026-12-13): fix 4 was the only wrong one that the game uses. A second static pass screened 40 more

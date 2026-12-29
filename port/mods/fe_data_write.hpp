@@ -25,13 +25,13 @@ struct FlagField {
     uint32_t mask;
 };
 
-// Item attribute bits that fn_8010FFFC sets from the file's attribute names. The low byte of
-// flags_lo (0x01..0x80) is set by fn_8010FE38 from the weapon type instead (0x04 by both), so it
+// Item attribute bits that itemFlagKeywordParse sets from the file's attribute names. The low byte of
+// flags_lo (0x01..0x80) is set by itemSetTypeFlags from the weapon type instead (0x04 by both), so it
 // is left out; so are the bits no attribute sets (flags_lo 0x10..0x80, 0x800; flags_hi
 // 0x20..0x100 and from 0x08000000).
 constexpr uint32_t itemFlagsHiMask = 0x07FFFE1Fu;
 constexpr uint32_t itemFlagsLoMask = 0xFFFFF708u;
-// SFXC_* bits of fn_801109FC (MAGE 0x1 ... DOORBREAK 0x1000). 0x8000 is what the function returns
+// SFXC_* bits of classTagBitFromName (MAGE 0x1 ... DOORBREAK 0x1000). 0x8000 is what the function returns
 // for a null or unknown name: not a class type, not writable.
 constexpr uint32_t sfxcMask = 0x1FFFu;
 
@@ -90,9 +90,9 @@ inline bool ref_field(int table, const char* name, RefField* out) {
     return true;
 }
 
-// The 8 bytes of a skill slot as the loader writes them (fn_8011AEA0 -> Slot(item, uses, flags)):
+// The 8 bytes of a skill slot as the loader writes them (skillTableAddByName -> Slot(item, uses, flags)):
 // the skill record's Wii address in host order, then uses and flags (person 0 and 2, job 1 and 0,
-// from fn_80109DF8 and fn_8010A2FC), flags | 1 when byte 0x20 of the skill record is 0, then two
+// from gameDatabasePersonsLoad and gameDatabaseJobsLoad), flags | 1 when byte 0x20 of the skill record is 0, then two
 // zero bytes. A cleared slot is 8 zero bytes.
 inline void skill_slot(uint8_t out[skillSlotSize], int table, uint32_t record, uint8_t record20) {
     memset(out, 0, skillSlotSize);

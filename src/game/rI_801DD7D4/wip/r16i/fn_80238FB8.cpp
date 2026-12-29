@@ -1,49 +1,50 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_fe.h"
 extern "C" {
 extern s8 lbl_804CAA9C;
 extern void* lbl_804CBF90;
 extern void* lbl_804CBF94;
-FE* fn_8023D9B8(void);
-int fn_8023A0BC(FE*, const char*, FE*, int, void*);
-void fn_802384F0(FE*, u32);
-int fn_80238EE8(FE*);
+FE* fileNodeAlloc(void);
+int fileNodeCreateCopy(FE*, const char*, FE*, int, void*);
+void fileEntryLoadFinished(FE*, u32);
+int fileNodeUnrefChain(FE*);
 int fn_8031D34C(void*, void*, int);
 int fn_8031D284(void*, void*, int);
-void fn_8023BE80(int, int, int, int);
-void fn_8023BEF8(void* p, void* arg);
+void fileChildReadyCallback(int, int, int, int);
+void fileDecompressDoneCallback(void* p, void* arg);
 #if TARGET_PC
-FE10_PROTO u32 fn_8017F658(p32arg);
+FE10_PROTO u32 lz77HeaderSize(p32arg);
 #else
-u32 fn_8017F658(u32);
+u32 lz77HeaderSize(u32);
 #endif
 u32 strlen(const char*);
-u32 fn_80079088(int);
-void fn_8023E264(int, int);
-void fn_8023E8EC(int, int);
-void* fn_80078D28(int, u32, const char*, u32);
-void fn_8007914C(void);
-void fn_8023DE84(void);
+u32 heapLargestFreeSize(int);
+void fileListPurge(int, int);
+void fileListPurgeMem2(int, int);
+void* heapAllocFromHeap(int, u32, const char*, u32);
+void scriptArenaDump(void);
+void fileTableDebugDump(void);
 u32 fn_8030E4C0(void*, int);
 #if TARGET_PC
 FE10_PROTO void* fn_8030E344(ptr32<const void>, u32, int);
-FE10_PROTO void fn_8017FBCC(p32arg, p32arg, void*, FE*);
+FE10_PROTO void decompressJobQueue(p32arg, p32arg, void*, FE*);
 #else
 void* fn_8030E344(void*, u32, int);
-void fn_8017FBCC(u32, u32, void*, FE*);
+void decompressJobQueue(u32, u32, void*, FE*);
 #endif
 void fn_802FAED4(void*);
 void fn_80320978(s64);
-void fn_8023B894(FE*);
-void fn_8023B9D8(FE*);
-void fn_8023B6C4(FE*);
+void fileArchiveReleaseCopies(FE*);
+void fileArchiveDeleteChildren(FE*);
+void fileNodeFinishLoad(FE*);
 #if TARGET_PC
-FE10_PROTO void fn_80078E24(p32arg);
+FE10_PROTO void gameHeapFree(p32arg);
 FE10_PROTO void fn_8030E3F4(ptr32<const void>, p32arg);
 #else
-void fn_80078E24(u32);
+void gameHeapFree(u32);
 void fn_8030E3F4(void*, u32);
 #endif
-void fn_802BC238(void*, FE*);
+void sound_ut_list_remove(void*, FE*);
 void fn_8030EC2C(void*, FE*);
 void DCFlushRange(u32, u32);
 }
@@ -63,10 +64,10 @@ static inline int nextMode(int m) {
     return r;
 }
 static inline void evict1(int& h, u32 size, int& m) {
-    if (fn_80079088(h) < size) {
+    if (heapLargestFreeSize(h) < size) {
         m = 0x2000;
-        while (m != -1 && fn_80079088(h) < size) {
-            fn_8023E264(h, m);
+        while (m != -1 && heapLargestFreeSize(h) < size) {
+            fileListPurge(h, m);
             m = nextMode(m);
         }
     }
@@ -75,9 +76,9 @@ static inline void evict2(int& h, u32 size, int& m) {
     if (fn_8030E4C0(lbl_804CBF90, 0x20) < size) {
         m = 0x2000;
         while (m != -1 && fn_8030E4C0(lbl_804CBF90, 0x20) < size) {
-            fn_8023E8EC(h, m);
+            fileListPurgeMem2(h, m);
             if (fn_8030E4C0(lbl_804CBF90, 0x20) < size) {
-                fn_8023E8EC(-1, m);
+                fileListPurgeMem2(-1, m);
             }
             m = nextMode(m);
         }
@@ -87,8 +88,8 @@ static inline void* tail1(u32 size, const char* hint, int& h, int& p, int& m) {
     h = lbl_804CAA9C;
     p = h;
     evict1(h, size, m);
-    p = (int)fn_80078D28(h, -size, hint, size);
-    if (p == 0) fn_8007914C();
+    p = (int)heapAllocFromHeap(h, -size, hint, size);
+    if (p == 0) scriptArenaDump();
     return (void*)p;
 }
 static inline void* tail2(u32 size, int& h, int& p, int& m) {
@@ -96,15 +97,15 @@ static inline void* tail2(u32 size, int& h, int& p, int& m) {
     p = h;
     evict2(h, size, m);
     p = (int)fn_8030E344(lbl_804CBF90, size, -0x20);
-    if (p == 0) fn_8007914C();
+    if (p == 0) scriptArenaDump();
     return (void*)p;
 }
 static inline void* head1(u32 size, const char* hint, int& h, int& p, int& m) {
     h = lbl_804CAA9C;
     p = h;
     evict1(h, size, m);
-    p = (int)fn_80078D28(h, size, hint, size);
-    if (p == 0) { fn_8007914C(); fn_8023DE84(); }
+    p = (int)heapAllocFromHeap(h, size, hint, size);
+    if (p == 0) { scriptArenaDump(); fileTableDebugDump(); }
     return (void*)p;
 }
 static inline void* head2(u32 size, int& h, int& p, int& m) {
@@ -112,7 +113,7 @@ static inline void* head2(u32 size, int& h, int& p, int& m) {
     p = h;
     evict2(h, size, m);
     p = (int)fn_8030E344(lbl_804CBF90, size, 0x20);
-    if (p == 0) { fn_8007914C(); fn_8023DE84(); }
+    if (p == 0) { scriptArenaDump(); fileTableDebugDump(); }
     return (void*)p;
 }
 #define SLP u32& src, u32& sz1, int& n, const char*& hint, u32& sz2, int& hA, int& pA, int& mA, int& hB, int& pB, int& mB, int& hC, int& pC, int& mC, int& hD, int& pD, int& mD
@@ -125,7 +126,7 @@ static inline void startLoad(FE* e, SLP) {
     e->flags |= 2;
 #endif
     if ((e->data & 0xF0000000) != 0x90000000) {
-        sz1 = fn_8017F658(src);
+        sz1 = lz77HeaderSize(src);
         n = strlen(e->name) - 0xf;
         hint = e->name + n;
         if (e->flags & 0x10) {
@@ -139,7 +140,7 @@ static inline void startLoad(FE* e, SLP) {
             e->size = sz1;
         }
     } else {
-        sz2 = fn_8017F658(src);
+        sz2 = lz77HeaderSize(src);
         strlen(e->name);
         if (e->flags & 0x10) {
             void* p = head2(sz2 + 4, hC, pC, mC);
@@ -152,11 +153,11 @@ static inline void startLoad(FE* e, SLP) {
             e->size = sz2;
         }
     }
-    fn_8017FBCC(src, e->data, fn_8023BEF8, e);
+    decompressJobQueue(src, e->data, fileDecompressDoneCallback, e);
 }
 static inline int flg(FE* e, int m) { return e->flags & m; }
 static inline FE* par(FE* e) { return e->parent; }
-static inline void dec4(FE* e) { if (flg(e, 0x10000000) != 0) fn_80238EE8(par(e)); --e->rc; }
+static inline void dec4(FE* e) { if (flg(e, 0x10000000) != 0) fileNodeUnrefChain(par(e)); --e->rc; }
 static inline void dec3(FE* e) { if (flg(e, 0x10000000) != 0) dec4(par(e)); --e->rc; }
 static inline void dec2(FE* e) { if (flg(e, 0x10000000) != 0) dec3(par(e)); --e->rc; }
 static inline void dec1(FE* e) { if (flg(e, 0x10000000) != 0) dec2(par(e)); --e->rc; }
@@ -165,21 +166,21 @@ static inline void freeData(FE* e, u32 p) {
     if (!p) p = e->data;
     if ((p & 0xF0000000) != 0x90000000) {
         if (!p) p = e->data;
-        fn_80078E24(p);
+        gameHeapFree(p);
     } else {
         if (!p) p = e->data;
         fn_8030E3F4(lbl_804CBF90, p);
     }
 }
 #if TARGET_PC
-struct Msg { s8 type; u8 p1[3]; FE10_P32(FE) e; u32 a8; };   /* Wii layout: also sent by m2c fn_8023BEF8 and Lmsg */
+struct Msg { s8 type; u8 p1[3]; FE10_P32(FE) e; u32 a8; };   /* Wii layout: also sent by m2c fileDecompressDoneCallback and Lmsg */
 #else
 struct Msg { s8 type; u8 p1[3]; FE* e; u32 a8; };
 #endif
 extern "C" {
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80238FB8(void) {
+void fileTableWorkerThread(void) {
 /*P*/
     u32 src1;
     FE* s;
@@ -212,14 +213,14 @@ void fn_80238FB8(void) {
         if (e->name[0] != 0) {
             switch (m->type) {
             case 0:
-                fn_802384F0(e, m->a8);
+                fileEntryLoadFinished(e, m->a8);
                 break;
             case 1: {
                 dec0(e->a98);
                 if ((e->flags & 0x04000000) && !(e->flags & 0x00100000)) {
                     startLoad(e, src1, sz11, n1, hint1, sz21, hA1, pA1, mA1, hB1, pB1, mB1, hC1, pC1, mC1, hD1, pD1, mD1);
                 } else {
-                    if (e->flags & 0x08000000) fn_8023B6C4(e);
+                    if (e->flags & 0x08000000) fileNodeFinishLoad(e);
                     DCFlushRange(e->data, e->size);
 #if TARGET_PC
                     FE_OR(e, 0x200020);
@@ -262,7 +263,7 @@ void fn_80238FB8(void) {
                 e->flags = f3;
 #endif
                 if (!(f3 & 4)) freeData(e, p3);
-                if (e->flags & 0x08000000) fn_8023B6C4(e);
+                if (e->flags & 0x08000000) fileNodeFinishLoad(e);
 #if TARGET_PC
                 DCFlushRange(e->data, e->size);
                 FE_OR(e, 0x200000);

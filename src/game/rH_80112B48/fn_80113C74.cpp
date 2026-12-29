@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Clear wall bits between tiles whose corner heights differ too much, 80113C74. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -6,7 +7,7 @@ extern Map lbl_803EC898;
 struct Hg { s16 c[4]; };
 static inline f32 Sq3(f32 s, int a, int b) { f32 t = s * (f32)(a - b); return t * t; }
 #define D2(a, b) Sq3(m->scale, a, b)
-void fn_80113C74(Map* m) {
+void mapGridEdgeFlagsFromHeights(Map* m) {
     /*P*/
     u16 v;
     int y;

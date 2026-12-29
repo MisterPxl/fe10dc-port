@@ -1,8 +1,9 @@
-/* fn_80023360: Sally (battle preparation) menu init: parses the proc's name string into a list of
+#include "game/names.h"
+/* reinforceProcInit: Sally (battle preparation) menu init: parses the proc's name string into a list of
    (x, y) byte pairs fed to the deploy table lbl_803E7320, starts the child proc lbl_80378968, adds the
    help bar (0x68 widget, id -0x1000, line 2 on), clears three field-config bytes and sets bit 16 of
    the global state word.
-   Exact (check_func.py --symbol-map fn_80023360.symbols.json --strict-references). */
+   Exact (check_func.py --symbol-map reinforceProcInit.symbols.json --strict-references). */
 #include "game/rA_800068A0/types.h"
 #include "game/helpbar.h"
 
@@ -34,20 +35,20 @@ extern u8 lbl_80378968[];
 extern u8 lbl_803CAB38[];
 extern u8 lbl_804CB140;
 extern u32 lbl_804CB700;
-extern void* fn_80081050(void*, void*);
-extern void fn_8012FC90(void);
-extern int fn_8010CF20(const char*, char*);
-extern void fn_800CFB34(void*);
+extern void* procCreate(void*, void*);
+extern void cameraLockCountSave(void);
+extern int spawnTableDestinationsList(const char*, char*);
+extern void pairListInit(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800CFC50(void*, int, int, int, p32arg);
+extern FE10_PROTO void recordListAppendInit(void*, int, int, int, p32arg);
 #else
-extern void fn_800CFC50(void*, int, int, int, int);
+extern void recordListAppendInit(void*, int, int, int, int);
 #endif
-extern Fld* fn_80060728(void*);
-extern void* fn_801E5640(void*, int, int);
-extern void fn_801E5448(void*, void*);
+extern Fld* gameDataSettingsPtr(void*);
+extern void* uiTaskWindowFindById(void*, int, int);
+extern void uiSlideTaskInsertEntry(void*, void*);
 
-void fn_80023360(SallyM* p) {
+void reinforceProcInit(SallyM* p) {
     char buf[0x80];
     int n;
     u8* q;
@@ -56,17 +57,17 @@ void fn_80023360(SallyM* p) {
     lbl_804CB140 = 0;
     lbl_804CB700 &= ~1;
 #if TARGET_PC
-    n = fn_8010CF20(!p->s.isLong ? (char*)&p->s + 1 : (char*)p->s.ptr, buf);
+    n = spawnTableDestinationsList(!p->s.isLong ? (char*)&p->s + 1 : (char*)p->s.ptr, buf);
 #else
-    n = fn_8010CF20(!p->s.isLong ? (char*)&p->s + 1 : p->s.ptr, buf);
+    n = spawnTableDestinationsList(!p->s.isLong ? (char*)&p->s + 1 : p->s.ptr, buf);
 #endif
-    fn_800CFB34(lbl_803E7320);
+    pairListInit(lbl_803E7320);
     q = (u8*)buf;
     for (i = 0; i < n; i++) {
-        fn_800CFC50(lbl_803E7320, (s8)q[0], (s8)q[1], 0, 0);
+        recordListAppendInit(lbl_803E7320, (s8)q[0], (s8)q[1], 0, 0);
         q += 2;
     }
-    c = (Sub2C*)fn_80081050(lbl_80378968, p);
+    c = (Sub2C*)procCreate(lbl_80378968, p);
     p->p50 = c;
     c->b2C |= 8;
     {
@@ -79,17 +80,17 @@ void fn_80023360(SallyM* p) {
         b->flags |= 0x10;
         b->a60 = 0;
         b->a28 = 8;
-        fn_801E5448(p, b);
-        x = (HbHelpBar*)fn_801E5640(p, -0x1000, 0);
+        uiSlideTaskInsertEntry(p, b);
+        x = (HbHelpBar*)uiTaskWindowFindById(p, -0x1000, 0);
         if (x != 0) x->a60 = one;
     }
     {
         Fld* f;
-        f = fn_80060728(lbl_803CAB38); f->b21 = 0;
-        f = fn_80060728(lbl_803CAB38); f->b22 = 0;
-        f = fn_80060728(lbl_803CAB38); f->w28 = 0;
+        f = gameDataSettingsPtr(lbl_803CAB38); f->b21 = 0;
+        f = gameDataSettingsPtr(lbl_803CAB38); f->b22 = 0;
+        f = gameDataSettingsPtr(lbl_803CAB38); f->w28 = 0;
     }
     lbl_804CB700 |= 0x10000;
-    fn_8012FC90();
+    cameraLockCountSave();
 }
 }

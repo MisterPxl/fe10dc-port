@@ -9,12 +9,12 @@
 
 namespace fe10::fe::maplogic {
 // Terrain ids: TerrainData has 199 records (tools/formats/fe10data.py parse_terrain) and the
-// map's cost table one u16 per id (Map +0x15294, 0xC7 entries, fn_801151BC): a larger id
+// map's cost table one u16 per id (Map +0x15294, 0xC7 entries, mapMoveCostGridBuildForUnit): a larger id
 // would read past it during the flood fill.
 constexpr int terrainCount = 199;
-// Fog-of-war modes of lbl_804CB830 (fn_8013A35C, from the map header flags & 0xC0000).
+// Fog-of-war modes of lbl_804CB830 (sceneryPickSightAndWeather, from the map header flags & 0xC0000).
 constexpr int fogModes = 4;
-// The map object list holds 0x80 entries (fn_80066070) and the game's add (fn_800661A0) has no
+// The map object list holds 0x80 entries (mapObjTableInit) and the game's add (mapObjFindOrInsert) has no
 // bound check: a write through the service is refused when the list already holds this many,
 // which leaves 16 entries for the game's own adds.
 constexpr int objectCapacity = 0x80, objectLimit = 0x70, objectSize = 8;
@@ -45,9 +45,9 @@ inline bool group_name_ok(const char* s) {
 // The object list as the game keeps it: a count and an array of 8-byte entries.
 inline bool object_count_ok(int n) { return n >= 0 && n <= objectCapacity; }
 
-// Range bits of one tile from the game's layers after the range display (fn_80067168):
+// Range bits of one tile from the game's layers after the range display (unitMoveRangeComputeWithExtras):
 // layer 6 (Map +0x710E) holds the move cost, -1 (0xFFFF) where the unit cannot go; layer 9
-// (Map +0xD18E) is 1 where fn_800673A0 marked an attack.
+// (Map +0xD18E) is 1 where mapRangeMarkFromStoppableSquares marked an attack.
 inline uint8_t range_bits(uint16_t cost, uint16_t attack) {
     return static_cast<uint8_t>((static_cast<int16_t>(cost) >= 0 ? 1 : 0) | (attack ? 2 : 0));
 }
@@ -80,7 +80,7 @@ struct DisposNumbers {
 };
 
 // The numeric fields of record `index` (offsets of tools/formats/dispos.py, read by the game's
-// fn_8010BCBC as a big-endian stream).
+// spawnRecordRead as a big-endian stream).
 inline bool dispos_unit(const uint8_t* g, size_t room, int index, DisposNumbers& out) {
     const int n = dispos_count(g, room);
     if (n < 0 || index < 0 || index >= n) return false;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -20,7 +21,7 @@ extern OSTime lbl_804CB8E0; /* previous frame time */
 extern OSTime lbl_804CB8E8; /* current frame time */
 
 /* random-ish int in [min(a,b), ...) from the timer */
-int fn_8017F990(int a, int b)
+int timeCycleMs(int a, int b)
 {
     int range = fn_8028DB54(b - a);
 #if TARGET_PC
@@ -34,17 +35,17 @@ int fn_8017F990(int a, int b)
     return r + b;
 }
 
-int fn_8017FA1C(void)
+int gameTimeCounterGet(void)
 {
     return lbl_804CB8D8;
 }
 
-OSTime fn_8017FA24(void)
+OSTime gameTimeElapsedTicks(void)
 {
     return lbl_804CB8E8 - lbl_804CB8E0;
 }
 
-void fn_8017FA40(void)
+void frameTimeStamp(void)
 {
     lbl_804CB8D8++;
     lbl_804CB8E0 = lbl_804CB8E8;
@@ -52,7 +53,7 @@ void fn_8017FA40(void)
 }
 
 /* OSTime -> hours/minutes/seconds */
-void fn_8017FA84(OSTime t, u32* h, u32* m, u32* s)
+void timeDecompose(OSTime t, u32* h, u32* m, u32* s)
 {
     u32 sec = t / OS_TIMER_CLOCK;
     *s = sec % 60;
@@ -65,7 +66,7 @@ typedef struct Rect16 {
 } Rect16;
 
 /* rects overlap (inclusive) */
-BOOL fn_8017FB24(Rect16* a, Rect16* b)
+BOOL rectsOverlap(Rect16* a, Rect16* b)
 {
     if (a->x1 < b->x0) {
         return 0;
@@ -91,7 +92,7 @@ static inline void Rect16_Move(Rect16* r, s16 dx, s16 dy)
 }
 
 /* move rect so its origin is at 0,0 */
-void fn_8017FB88(Rect16* r)
+void rectMoveToOrigin(Rect16* r)
 {
     Rect16_Move(r, -r->x0, -r->y0);
 }
@@ -106,7 +107,7 @@ typedef struct OSMessageQueue {
 typedef void* OSMessage;
 extern int fn_8031D34C(OSMessageQueue* q, OSMessage* msg, int flags); /* OSReceiveMessage */
 extern int fn_8031D284(OSMessageQueue* q, OSMessage msg, int flags);  /* OSSendMessage */
-extern int fn_8017F4C8(void* src, void* dst);
+extern int decompressLz77Stream(void* src, void* dst);
 
 #if TARGET_PC
 typedef struct DecompRequest {
@@ -132,7 +133,7 @@ static OSMessageQueue sReqQ;
 static OSMessageQueue sFreeQ;
 
 /* queue a background LZ decompression */
-void fn_8017FBCC(void* src, void* dst, void (*callback)(void*, void*, void*), void* arg)
+void decompressJobQueue(void* src, void* dst, void (*callback)(void*, void*, void*), void* arg)
 {
     DecompRequest* req;
     fn_8031D34C(&sFreeQ, (OSMessage*)&req, 1);
@@ -144,13 +145,13 @@ void fn_8017FBCC(void* src, void* dst, void (*callback)(void*, void*, void*), vo
 }
 
 /* decompression thread main loop */
-void fn_8017FC60(void)
+void decompressThreadLoop(void)
 {
     DecompRequest* req;
     for (;;) {
         req = NULL;
         fn_8031D34C(&sReqQ, (OSMessage*)&req, 1);
-        fn_8017F4C8(req->src, req->dst);
+        decompressLz77Stream(req->src, req->dst);
         if (req->callback != NULL) {
             req->callback(req->arg, req->src, req->dst);
         }
@@ -164,24 +165,24 @@ extern DecompRequest* lbl_804CB8F0; /* request pool */
 extern OSMessage* lbl_804CB8F4;     /* requestQ buffer */
 extern OSMessage* lbl_804CB8F8;     /* freeQ buffer */
 
-extern void* fn_80079940(u32 size, u32 align); /* alloc */
+extern void* heapAllocAligned(u32 size, u32 align); /* alloc */
 extern void fn_8031D224(OSMessageQueue* q, OSMessage* buf, int count); /* OSInitMessageQueue */
 extern int fn_8031FC48(OSThread* t, void (*func)(void), void* param, void* stack, u32 stackSize, int prio, u16 attr); /* OSCreateThread */
 extern int fn_803202B0(OSThread* t); /* OSResumeThread */
 
 /* init background decompression thread */
-void fn_8017FCE0(void)
+void decompressThreadInit(void)
 {
     int i;
-    lbl_804CB8F0 = (DecompRequest*)fn_80079940(0x1000, 0x40);
-    lbl_804CB8F4 = (OSMessage*)fn_80079940(0x400, 0x40);
-    lbl_804CB8F8 = (OSMessage*)fn_80079940(0x400, 0x40);
+    lbl_804CB8F0 = (DecompRequest*)heapAllocAligned(0x1000, 0x40);
+    lbl_804CB8F4 = (OSMessage*)heapAllocAligned(0x400, 0x40);
+    lbl_804CB8F8 = (OSMessage*)heapAllocAligned(0x400, 0x40);
     fn_8031D224(&sReqQ, lbl_804CB8F4, 0x100);
     fn_8031D224(&sFreeQ, lbl_804CB8F8, 0x100);
     for (i = 0; i < 0x100; i++) {
         fn_8031D284(&sFreeQ, &lbl_804CB8F0[i], 1);
     }
-    fn_8031FC48(&sThread, fn_8017FC60, NULL, sStack + sizeof(sStack), 0x4000, 0x10, 1);
+    fn_8031FC48(&sThread, decompressThreadLoop, NULL, sStack + sizeof(sStack), 0x4000, 0x10, 1);
     fn_803202B0(&sThread);
 }
 

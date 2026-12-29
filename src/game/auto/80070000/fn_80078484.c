@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 /* Host: Heap/Block keep the Wii layout with 32-bit link fields (window offsets). */
 #define P32F(p, off) ((s8*)fe10_p32(M2C_FIELD(p, u32*, off)))
-void fn_80078484(s8 *arg0) {
+void heapBlockListsWalk(s8 *arg0) {
     s8 *var_r3;
     s8 *var_r4;
     s8 *var_r4_2;
@@ -25,7 +26,7 @@ void fn_80078484(s8 *arg0) {
     }
 }
 #else
-void fn_80078484(s8 *arg0) {
+void heapBlockListsWalk(s8 *arg0) {
     s8 *var_r3;
     s8 *var_r4;
     s8 *var_r4_2;

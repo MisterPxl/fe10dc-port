@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 
 /* Map-unit effect processes (guessed): small processes that animate one
@@ -69,7 +70,7 @@ typedef struct CharFlags {
     u8 flags; /* 0x10 */
 } CharFlags;
 
-#if TARGET_PC   /* character data file (fn_800F43F0): big-endian 32-bit pointer */
+#if TARGET_PC   /* character data file (unitAnimRecordForUnit): big-endian 32-bit pointer */
 typedef struct CharDesc {   /* FE10_PROTO: host-only declaration */
     u8 pad0[0x10];
     u32 sub; /* 0x10 */
@@ -89,26 +90,26 @@ typedef struct NameEnt {
 } NameEnt;
 
 extern u8 lbl_80367D50[];
-extern CharDesc* fn_800F43F0(MapUnit*);
-extern NameEnt* fn_800F0AA8(int);
-extern int fn_800F0994(char*);
-extern int fn_800F4628(MapUnit*, int);
-extern void fn_800F651C(MapUnit*, int);
-extern BOOL fn_800F66F8(MapUnit*, int);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
+extern NameEnt* animModeRecordAt(int);
+extern int animModeIndexByName(char*);
+extern int unitAnimRecordHasSlot(MapUnit*, int);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern BOOL unitAnimFilesReady(MapUnit*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, s32, s32, s32, void *);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, s32, s32, s32, void *);
 #else
-extern void fn_80102928(MapUnit*, s32, s32, s32, s32);
+extern void unitAnimRecordStart(MapUnit*, s32, s32, s32, s32);
 #endif
-extern void fn_80083B78(void*);
+extern void nodeUnblock(void*);
 extern double fn_80295940(double);
-extern f32 fn_8001EF44(f32, f32, int, int);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern u32 fn_80175E7C(GXColor, GXColor, f32);
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_800F3EB0(MapUnit*, GXColor);
-extern void fn_800F3F08(MapUnit*, int);
-extern void fn_80081A90(void*);
+extern f32 lerpPingPongFloat(f32, f32, int, int);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern u32 colourRgbaLerp(GXColor, GXColor, f32);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void unitFigureTintSet(MapUnit*, GXColor);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern void nodeDestroy(void*);
 
 static inline void SetOff(MapUnit* m, f32 x, f32 y, f32 z) {
     m->offX = x;
@@ -123,81 +124,81 @@ static inline void ColorFromU32(GXColor* c, u32 v) {
     c->b = v >> 8;
 }
 
-void fn_800FCA40(UProc* p, MapUnit* m, u16 f) {
+void procMuRotateInit(UProc* p, MapUnit* m, u16 f) {
     p->unit = m;
     p->s34.h = f;
     p->s40.i = -1;
     p->s44.i = -1;
     if (f & 1) {
-        CharDesc* c = fn_800F43F0(m);
+        CharDesc* c = unitAnimRecordForUnit(m);
         if (c) {
             int j = m->unkC7;
-            NameEnt* e = fn_800F0AA8(j);
+            NameEnt* e = animModeRecordAt(j);
             int k;
             if ((FE10_SUB(c->sub)->flags & 8) && e->unkA) {
-                k = fn_800F0994((char*)lbl_80367D50);
+                k = animModeIndexByName((char*)lbl_80367D50);
             } else {
-                k = fn_800F0994((char*)lbl_80367D50 + 5);
+                k = animModeIndexByName((char*)lbl_80367D50 + 5);
             }
-            if (fn_800F4628(m, k)) {
+            if (unitAnimRecordHasSlot(m, k)) {
                 p->s40.i = j;
                 p->s44.i = k;
-                fn_800F651C(m, k);
+                unitAnimFilesPreload(m, k);
             }
         }
     }
 }
 
-BOOL fn_800FCB30(UProc* p) {
-    if (p->s44.i >= 0 && !fn_800F66F8(p->unit, p->s44.i)) {
+BOOL procMuRotateFilesReadyCond(UProc* p) {
+    if (p->s44.i >= 0 && !unitAnimFilesReady(p->unit, p->s44.i)) {
         return 1;
     }
     return 0;
 }
 
-void fn_800FCB74(UProc* p) {
+void procMuRotateWalkAnimStart(UProc* p) {
     if (p->s40.i != p->s44.i) {
-        fn_80102928(p->unit, p->s44.i, p->s38.i, 0x3A0, 0);
+        unitAnimRecordStart(p->unit, p->s44.i, p->s38.i, 0x3A0, 0);
         p->unit->flags |= 0x2000;
     }
 }
 
-void fn_800FCBD0(UProc* p) {
+void procMuRotateEnd(UProc* p) {
     if (p->unit->flags & 0x2000) {
-        fn_80102928(p->unit, p->s40.i, 0x10, 0x20, 0);
+        unitAnimRecordStart(p->unit, p->s40.i, 0x10, 0x20, 0);
     }
 }
 
-void fn_800FCCFC(UProc* p) {
+void procUnitQuakeInit(UProc* p) {
     p->s40.i = 0;
     p->s44.f = 0.0f;
 }
 
-void fn_800FCD90(UProc* p) {
+void procUnitQuakeEnd(UProc* p) {
     MapUnit* m = p->unit;
     m->offX = 0.0f;
     m->offY = 0.0f;
     m->offZ = 0.0f;
 }
 
-void fn_800FCDA8(UProc* p) {
+void muFlashSaveColour(UProc* p) {
     p->s34.c = p->unit->color;
     p->s44.i = 0;
 }
 
-void fn_800FCEBC(UProc* p) {
-    fn_80008F10(p->unit->model, p->s34.c.r, p->s34.c.g, p->s34.c.b);
+void procMuFlashEnd(UProc* p) {
+    gActorSetRgb(p->unit->model, p->s34.c.r, p->s34.c.g, p->s34.c.b);
 }
 
-void fn_800FCED8(UProc* p) {
+void procUnitTintInit(UProc* p) {
     p->s40.i = 0;
 }
 
-void fn_800FCFEC(UProc* p) {
-    fn_800F3EB0(p->unit, p->s38.c);
+void unitFigureTintSetFromRecord(UProc* p) {
+    unitFigureTintSet(p->unit, p->s38.c);
 }
 
-void fn_800FD034(UProc* p) {
+void procMuBounceInit(UProc* p) {
     MapUnit* m = p->unit;
     p->s34.f = m->x;
     p->s38.f = m->y;
@@ -205,7 +206,7 @@ void fn_800FD034(UProc* p) {
     p->s48.f = 0.0f;
 }
 
-void fn_800FD0CC(UProc* p) {
+void procMuBounceEnd(UProc* p) {
     f32 x, y, z;
     MapUnit* m;
     z = p->s3C.f;
@@ -217,13 +218,13 @@ void fn_800FD0CC(UProc* p) {
     m->z = z;
 }
 
-void fn_800FD0EC(UProc* p) {
+void procPositionTweenInit(UProc* p) {
     p->s50.i = 0;
     p->s54.i = 0x10;
-    fn_800F3F08(p->unit, 0);
+    unitModelSetAlpha(p->unit, 0);
 }
 
-void fn_800FD330(UProc* p) {
+void procPositionTweenEnd(UProc* p) {
     f32 x, y, z;
     MapUnit* m;
     z = p->s48.f;
@@ -233,38 +234,38 @@ void fn_800FD330(UProc* p) {
     m->x = x;
     m->y = y;
     m->z = z;
-    fn_800F3F08(p->unit, 0xFF);
+    unitModelSetAlpha(p->unit, 0xFF);
 }
 
-void fn_800FD358(UProc* p) {
+void procMuTraceInit(UProc* p) {
     p->s38.i = 0;
     p->s3C.i = 0;
 }
 
-void fn_800FD4D4(UProc* p) {
+void muTraceDestroy(UProc* p) {
     if (p->s38.p) {
-        fn_80081A90(p->s38.p);
+        nodeDestroy(p->s38.p);
         p->s38.p = NULL;
         p->s3C.p = NULL;
     }
 }
 
-void fn_800FD768(UProc* p) {
+void procMuStepInit(UProc* p) {
     p->s34.i = 0;
 }
 
-void fn_800FD774(UProc* p) {
+void procMuStepUpdate(UProc* p) {
     int k = p->s38.i - 12;
     if (p->b6C) {
         k = 0;
     }
     if (++p->s34.i >= k) {
         p->s34.i = 0;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_800FD7B0(UProc* p) {
+void procMuStepRestart(UProc* p) {
     p->s34.i = 0;
     p->s5C.f = p->s54.f;
     p->s60.f = p->s58.f;
@@ -272,7 +273,7 @@ void fn_800FD7B0(UProc* p) {
     p->s58.f = 0.0f;
 }
 
-void fn_800FD7D8(UProc* p) {
+void procMuStepEnd(UProc* p) {
     MapUnit* m = p->unit;
     m->offX = 0.0f;
     m->offY = 0.0f;

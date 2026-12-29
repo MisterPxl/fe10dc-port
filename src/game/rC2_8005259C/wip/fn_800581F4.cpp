@@ -1,4 +1,5 @@
-/* NEAR MISS: fn_800581F4 and fn_8005840C. GET still expands to the by-value wrapper here (88/87 words, wrong lbz form). Best: get0 taking const char* s, wrapped by get2(const char* const& s), and p then ends in r26 where the originals want r29 / r27: 12 and 10 words off. */
+#include "game/names.h"
+/* NEAR MISS: sallyProcStart and sallyProcCreateIfAllowed. GET still expands to the by-value wrapper here (88/87 words, wrong lbz form). Best: get0 taking const char* s, wrapped by get2(const char* const& s), and p then ends in r26 where the originals want r29 / r27: 12 and 10 words off. */
 /* Create the sortie process, unless the chapter's event flag says it has no scene. */
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
@@ -13,16 +14,16 @@ extern FlagTable lbl_803CAB38;
 extern char lbl_80361F9C[316];
 extern u32 lbl_804CB700;
 extern u8 lbl_8037E248[];
-u32 fn_80076D18(const char*);
+u32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
-Opt* fn_8006074C(FlagTable*);
-void* fn_80085708(const char*);
-Pr* fn_80081194(void*, void*);
-Pr* fn_80081050(void*, void*);
-void fn_801E4094(Pr*);
+Opt* gameDataCurrentChapterRecord(FlagTable*);
+void* nodeTableFindByName(const char*);
+Pr* spriteCreateActive(void*, void*);
+Pr* procCreate(void*, void*);
+void uiWindowTaskInit(Pr*);
 }
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -60,12 +61,12 @@ static inline bool get0(const char* s) { return flagGet(&lbl_803CAB38, s); }
 #define GET get0(lbl_80361F9C)
 #define MKPROC(p, parent, mode) \
     if (parent) { \
-        p = fn_80081194(lbl_8037E248, parent); \
+        p = spriteCreateActive(lbl_8037E248, parent); \
     } else { \
-        p = fn_80081050(lbl_8037E248, parent); \
+        p = procCreate(lbl_8037E248, parent); \
     } \
     if (p) { \
-        fn_801E4094(p); \
+        uiWindowTaskInit(p); \
         p->a40 = 0; \
         p->a44 = 0; \
         p->a48 = 0; \
@@ -73,19 +74,19 @@ static inline bool get0(const char* s) { return flagGet(&lbl_803CAB38, s); }
     p->a40 = mode;
 
 #pragma use_lmw_stmw on
-extern "C" Pr* fn_800581F4(void* parent) {
+extern "C" Pr* sallyProcStart(void* parent) {
     int mode;
     Pr* p;
     if (lbl_804CB700 & 0x10) {
         mode = 1;
     } else {
-        mode = fn_8006074C(&lbl_803CAB38)->b8c;
+        mode = gameDataCurrentChapterRecord(&lbl_803CAB38)->b8c;
     }
     if (mode == 0) {
         p = 0;
     } else {
         if (flagHas(&lbl_803CAB38, lbl_80361F9C) && GET) {
-            if (fn_80085708(lbl_80361F9C + 0xd) == 0) {
+            if (nodeTableFindByName(lbl_80361F9C + 0xd) == 0) {
                 p = 0;
                 goto end;
             }
@@ -96,13 +97,13 @@ end:
     return p;
 }
 
-extern "C" Pr* fn_8005840C(int mode, void* parent) {
+extern "C" Pr* sallyProcCreateIfAllowed(int mode, void* parent) {
     Pr* p;
     if (mode == 0) {
         return 0;
     }
     if (flagHas(&lbl_803CAB38, lbl_80361F9C) && GET) {
-        if (fn_80085708(lbl_80361F9C + 0xd) == 0) {
+        if (nodeTableFindByName(lbl_80361F9C + 0xd) == 0) {
             return 0;
         }
     }

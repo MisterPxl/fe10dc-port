@@ -1,10 +1,11 @@
-/* Sort comparator: true when b ranks below a by fn_80123BF0. */
+#include "game/names.h"
+/* Sort comparator: true when b ranks below a by unitEffectiveSpeed. */
 #include "game/rH_80112B48/types.h"
 extern "C" {
-extern s16 fn_80123BF0(void*);
-BOOL fn_8011EFC8(void* a, void* b) {
-    int y = fn_80123BF0(b);
-    int x = fn_80123BF0(a);
+extern s16 unitEffectiveSpeed(void*);
+BOOL unitIsFasterThan(void* a, void* b) {
+    int y = unitEffectiveSpeed(b);
+    int x = unitEffectiveSpeed(a);
     return y < x;
 }
 }

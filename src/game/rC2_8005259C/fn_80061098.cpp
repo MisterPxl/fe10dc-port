@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" void fn_80061098(void) {
-    fn_80060D68(&lbl_803CAB38);
+extern "C" void chapterStartInitForGameData(void) {
+    chapterStartInit(&lbl_803CAB38);
 }
 
-extern "C" void fn_800610A4(GameData* g) {
+extern "C" void gameDataPhaseFieldsReset(GameData* g) {
     g->t_a8 = 0;
     lbl_803CAB38.b9d = 0;
     lbl_803CAB38.b91 = 0;

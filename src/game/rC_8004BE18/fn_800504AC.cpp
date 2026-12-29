@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Round 16: unit command usability checks that try each carried item (rC item-loop family). The item loop is an inline returning 0/3. */
 #include "game/rC_8004BE18/helpbox.h"
 #pragma use_lmw_stmw on
@@ -7,9 +8,9 @@ static inline int useItemsR(int& i, ItemSlot*& s) {
         if (s == 0 || s->data == 0) {
             break;
         }
-        if ((fn_801116B8(s)->flags4 & 1) && (fn_801116B8(s)->flags4 & 0x10) == 0 &&
-            fn_8012BA20(lbl_803CA870.unit, s->data)) {
-            fn_80039AE4(lbl_803CA870.unit, s->data);
+        if ((itemSlotAttrsPtr(s)->flags4 & 1) && (itemSlotAttrsPtr(s)->flags4 & 0x10) == 0 &&
+            unitCanUseWeaponItem(lbl_803CA870.unit, s->data)) {
+            weaponRangeUnitsVisit(lbl_803CA870.unit, s->data);
             if (lbl_803E7320.i0) {
                 return 0;
             }
@@ -22,8 +23,8 @@ static inline int useItems(void) {
     ItemSlot* s;
     return useItemsR(i, s);
 }
-/* fn_800504AC */
-extern "C" int fn_800504AC(void) {
+/* menuIsActiveFairness */
+extern "C" int menuIsActiveFairness(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit record screen: frame draw and page switch */
 #include "game/rN_8025EEF0/prim2d.h"
 
@@ -5,18 +6,18 @@ struct C4 { u8 r, g, b, a; };
 
 extern "C" {
 
-f32 fn_8017F68C(f32 a, f32 b, f32 t, f32 d, int mode);
-void fn_80080388(f32 x, f32 y, f32 w, f32 h);
+f32 easeValue(f32 a, f32 b, f32 t, f32 d, int mode);
+void gfxSetQuadRect(f32 x, f32 y, f32 w, f32 h);
 #if TARGET_PC
-FE10_PROTO void fn_80080940(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080940(a0, a1, a2, a3) fn_80080940(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
+FE10_PROTO void gfxSetVertexColours(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080940(a0, a1, a2, a3) gfxSetVertexColours(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
 #else
-void fn_80080940(C4* a, C4* b, C4* c, C4* d);
+void gfxSetVertexColours(C4* a, C4* b, C4* c, C4* d);
 #endif
-void fn_800804D4(int r, int g, int b, int a);
-void fn_8007E7B4(void);
-void fn_802845C8(void* p);
-void fn_8028530C(void* p);
+void gfxSetColour(int r, int g, int b, int a);
+void gfxClearStateCallback(void);
+void recordRoomDrawRecords(void* p);
+void recordRoomDrawBattleCounts(void* p);
 
 static C4 kc = {0, 0, 0, 0xFF};
 
@@ -70,71 +71,71 @@ static inline void step(Rec* o) {
         break;
     case 3:
         if (o->m32 < 0x28F) {
-            o->m44 = (int)fn_8017F68C((f32)o->m44, 0.0f, 1.0f, 90.0f, 6);
+            o->m44 = (int)easeValue((f32)o->m44, 0.0f, 1.0f, 90.0f, 6);
         } else {
-            o->m44 = (int)fn_8017F68C((f32)o->m44, -60.0f, 1.0f, 90.0f, 6);
+            o->m44 = (int)easeValue((f32)o->m44, -60.0f, 1.0f, 90.0f, 6);
         }
         break;
     }
 }
 
-void fn_802841E0(Rec* o) {
+void unitRankingDraw(Rec* o) {
     C4 a1; C4 b1; C4 c1; C4 d1;
     C4 a2; C4 b2; C4 c2; C4 d2;
     C4 c = kc;
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 100.0f, 1.0f);
-    fn_8007E174(0, 2);
-    fn_8007E164();
-    fn_800800D4(3);
-    fn_80080388(0.0f, 0.0f, 608.0f, 24.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 100.0f, 1.0f);
+    gfxStateLoadTexture(0, 2);
+    gfxStateEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadRect(0.0f, 0.0f, 608.0f, 24.0f);
     *(u32*)&d1 = *(u32*)&c; *(u32*)&c1 = *(u32*)&c; *(u32*)&b1 = *(u32*)&c; *(u32*)&a1 = *(u32*)&c;
-    fn_80080940(&a1, &b1, &c1, &d1);
-    fn_80080578(0);
-    fn_80080308();
-    fn_800800D4(3);
-    fn_80080388(0.0f, 424.0f, 608.0f, 24.0f);
+    gfxSetVertexColours(&a1, &b1, &c1, &d1);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadRect(0.0f, 424.0f, 608.0f, 24.0f);
     *(u32*)&d2 = *(u32*)&c; *(u32*)&c2 = *(u32*)&c; *(u32*)&b2 = *(u32*)&c; *(u32*)&a2 = *(u32*)&c;
-    fn_80080940(&a2, &b2, &c2, &d2);
-    fn_80080578(0);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 950.0f, 1.0f);
-    fn_8007E164();
+    gfxSetVertexColours(&a2, &b2, &c2, &d2);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 950.0f, 1.0f);
+    gfxStateEnd();
     {
         void* tex = o->tex;
         u8 a = o->m50;
-        fn_8007E154();
-        fn_8007E374(tex, 0, 1);
-        fn_8007E7DC(0xFF);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_800804D4(a, a, a, 0xFF);
-        fn_80080430(0.0f, 24.0f, 0.0f, 0.0f, 608.0f, 400.0f);
-        fn_80080578(0);
-        fn_80080308();
+        gfxStateBegin();
+        gfxStateLoadSheetTexture(tex, 0, 1);
+        gfxSetAlphaScale(0xFF);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetColour(a, a, a, 0xFF);
+        gfxSetQuadRectOffset(0.0f, 24.0f, 0.0f, 0.0f, 608.0f, 400.0f);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
     }
     switch (o->m30) {
     case 1:
         step(o);
-        fn_802845C8(o);
+        recordRoomDrawRecords(o);
         break;
     case 0:
     case 2:
-        fn_802845C8(o);
+        recordRoomDrawRecords(o);
         break;
     case 3:
         step(o);
-        fn_8028530C(o);
+        recordRoomDrawBattleCounts(o);
         break;
     case 4:
     case 5:
-        fn_8028530C(o);
+        recordRoomDrawBattleCounts(o);
         break;
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }
 
 }

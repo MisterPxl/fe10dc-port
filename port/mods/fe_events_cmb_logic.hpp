@@ -8,10 +8,10 @@
 #include <cstring>
 
 namespace fe10::fe::cmb {
-// The game's builtin table (fn_800C3784(0x20, 0x300) in fn_8009CF6C) has 0x300 slots; Rev 0
+// The game's builtin table (scriptPoolsCreate(0x20, 0x300) in scriptSystemInit) has 0x300 slots; Rev 0
 // registers 656 natives. 64 mod builtins leave 48 slots free.
 constexpr int maxBuiltins = 64;
-// The dispatcher fn_801D20D4 has cases for 0..9 arguments; mod builtins take at most 8.
+// The dispatcher scriptVmCallNative has cases for 0..9 arguments; mod builtins take at most 8.
 constexpr int maxArgs = 8;
 // "Mod_" and 1 to 43 more characters.
 constexpr size_t maxName = 47;
@@ -52,7 +52,7 @@ inline int signature_argc(const char* sig) {
     return static_cast<int>(n);
 }
 
-// The game's global name hash (rO fn_80076D48 / fn_80076F54): bucket h37 % 0x7EB, and inside the
+// The game's global name hash (rO residentSymbolAdd / residentSymbolFind): bucket h37 % 0x7EB, and inside the
 // bucket only the 31-hash is compared. Two names with the same key are the same name to the game.
 inline uint32_t hash37(const char* s) {
     uint32_t h = 0;
@@ -69,7 +69,7 @@ inline bool same_key(const char* a, const char* b) {
 }
 
 // The arguments of a call are `argc` words from window address `args`, inside the VM's stack of
-// `words` words at window address `base` (VM +0 and +4, set by fn_801D0B20).
+// `words` words at window address `base` (VM +0 and +4, set by scriptVmStackAlloc).
 inline bool args_in_stack(uint32_t base, int32_t words, uint32_t args, int argc) {
     if (argc < 0 || argc > maxArgs || words <= 0 || words > 0x100000 || base == 0) return false;
     if (args < base || (args - base) % 4) return false;

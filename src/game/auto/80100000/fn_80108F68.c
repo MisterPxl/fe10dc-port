@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80108F68(s8 *arg0) {
+s32 unitStatusAnyActive(s8 *arg0) {
     u16 temp_r3;
     u16 temp_r4;
 

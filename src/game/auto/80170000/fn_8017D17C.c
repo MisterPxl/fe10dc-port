@@ -1,25 +1,26 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO int fn_80007630(void *, char *);
-FE10_PROTO void fn_800106AC(int, void *, void *);
+FE10_PROTO int gActorFindBoneByName(void *, char *);
+FE10_PROTO void gCameraRenderCommandAppend(int, void *, void *);
 #else
-s32 fn_80007630();
-M2C_UNK fn_800106AC();
+s32 gActorFindBoneByName();
+M2C_UNK gCameraRenderCommandAppend();
 #endif
-extern u8 fn_8017CD80[0x3fc];
+extern u8 waterDistortionDraw[0x3fc];
 extern u8 lbl_8036B4C8[0x150];
 extern u8 lbl_804CB8CA;
 
-void fn_8017D17C(
+void waveWaterDrawQueue(
 #if TARGET_PC
 void *arg0
 #else
 s32 arg0
 #endif
 ) {
-    if ((fn_80007630(arg0, lbl_8036B4C8 + 0xC3) >= 0) && ((s8) lbl_804CB8CA != 0)) {
-        fn_800106AC(5, fn_8017CD80, arg0);
+    if ((gActorFindBoneByName(arg0, lbl_8036B4C8 + 0xC3) >= 0) && ((s8) lbl_804CB8CA != 0)) {
+        gCameraRenderCommandAppend(5, waterDistortionDraw, arg0);
     }
 }
 

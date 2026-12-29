@@ -128,7 +128,7 @@ To try by hand when the user wants: change values in **Database**, a **Behaviour
 - **F5** says only when it starts that a class allows fewer HP than a character has (Bandit: 45). **Project checks** does not know the disc's limits.
 - `File → Open The River Post` still opens the format 1 example. Format 1 has no conversion to format 2 but [by hand](../formats/campaign.md#from-format-1-to-2).
 - Classes that transform (laguz) cannot be packaged.
-- Null-page reads in `fn_80018888` with some units (emulated as 0, no crash): which unit causes them is not known.
+- Null-page reads in `gModelLayerDraw` with some units (emulated as 0, no crash): which unit causes them is not known.
 - When Windows is available: `--ford`, `--reload`, `--tale`, `--fall`, `--fresh`, and a chapter built by hand; then mark M4.2d done in ROADMAP.md and PHASE4_NEXT.md.
 
 **Checks to run after a change in the editor** (all passed on 2026-12-22 with the bonuses of terrain). Build every target first: an old test binary has given a false pass.
@@ -306,15 +306,15 @@ A format 1 preview keeps the map path `bmap0101`: the prologue's `ChapterData` r
 - **Texture indices belong to the pack.** A prop of another pack needs its textures added to ours and its indices changed.
 - **Confirm during the turn banner** opens the map menu instead of selecting the unit: let the test settle first.
 - One placement, one model and no water section are enough, also in the `bmap0101` slot.
-- **Reload in place** (`host.cpp`, `reload()`): new VFS buffer, then the battle scene's sequence, `fn_80134DB0`, `fn_80062598` with
-  **no parent** (with one it starts a process and frees later), `fn_80062380`, `fn_80134E30`, `fn_80062454`, `fn_8012FF30`.
+- **Reload in place** (`host.cpp`, `reload()`): new VFS buffer, then the battle scene's sequence, `mapViewSettingsSaveToBuffer`, `sceneryRootReleaseOrSpawn` with
+  **no parent** (with one it starts a process and frees later), `mapLoadChapterData`, `mapViewSettingsLoadFromBuffer`, `hudPresetPlain`, `cameraSnapFocusAndEye`.
   A reload error still ends the host with `fail()`, like the first mount.
 - **Edit mode** (`compile(plan, true)`): the opening ends in `yield` and a jump back. The host starts the session on the map
-  model, not on turn 1, passes no key, and moves units with `fn_80126EB0` and the map refresh, not `fe10.units.move`
+  model, not on turn 1, passes no key, and moves units with `unitSetTilePosition` and the map refresh, not `fe10.units.move`
   (that needs the free cursor of the player phase).
 - **Units in edit mode:** `spawn`, `remove` and `give_item` refuse without the free cursor; `set_still_map` lifts that rule
-  around the editor's calls. A removed player unit stays in the army, so move it to side 1 first (`fn_8011FE74`).
-  `spawn` makes the model before the items: drop it and make it again (`fn_800F7410`, `fn_800F6AEC`). `fn_800F74D0` is
+  around the editor's calls. A removed player unit stays in the army, so move it to side 1 first (`unitMoveToStateList`).
+  `spawn` makes the model before the items: drop it and make it again (`unitModelStop`, `unitModelStart`). `unitModelRestartIfChanged` is
   not enough, it keeps the model when only the weapon changed.
 
 - **Bot scripts:** hurting a unit makes the game offer its lesson about items. Answer it with `tutno 1`.

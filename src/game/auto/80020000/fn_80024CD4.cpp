@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 struct B { int x; };
@@ -20,7 +21,7 @@ struct O : B {
 };
 #endif
 extern "C" {
-s32 fn_80024CD4(O *arg0) {
+s32 reinforceMenuPaneX(O *arg0) {
     return (0x260 - arg0->v18()) >> 1;
 }
 }

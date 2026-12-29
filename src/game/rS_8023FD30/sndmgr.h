@@ -7,7 +7,7 @@
    CodeWarrior pools statics of one file behind a shared base register, which is what the
    `addi rN, rBase, 0x0` in the original comes from. sMutex is at lbl_8042E798. */
 /* The two locks: classes with virtual functions (vtable pointer at +0, OSMutex at +4). The
-   original constructs them in the unit's __sinit (fn_8025EBF0, hand-written). So that the block
+   original constructs them in the unit's __sinit (soundManagerObjectsStaticInit, hand-written). So that the block
    needs no compiler-made constructor, the storage is a POD (SndLockRaw) and sMutex/sCmdMutex
    name it through the class type, which keeps the virtual calls as the original makes them. */
 struct SndLockRaw {
@@ -85,7 +85,7 @@ public:
 
 #if TARGET_PC
 /* Host: the statics of the Wii sound-manager unit are one object, lbl_8042E798 (also named
-   by fn_8025EBF0, fn_802577F8, ...); every file that includes this header must see the same
+   by soundManagerObjectsStaticInit, soundFlagBitTestLocked, ...); every file that includes this header must see the same
    memory, so they are views of it (offsets as on the Wii). The player pools keep host
    pointers (8 bytes) and stay per-file statics. */
 extern "C" u8 fe10_snd_base[] FE10_ASM_SYM("lbl_8042E798");   /* = lbl_8042E798 */
@@ -159,12 +159,12 @@ typedef u8 fe10_t_sPad1F50[0x1000];
 #else
 /* The block at lbl_8042E798 ("...bss.0" of every file including this header), in the
    original's order. The sChain... arrays are the compiler's destructor-chain records that
-   fn_8025EBF0 (__sinit) registers; the byte arrays stand for library objects whose classes are
+   soundManagerObjectsStaticInit (__sinit) registers; the byte arrays stand for library objects whose classes are
    not declared here.
    The objects that start at a symbols.txt label are global and carry that label as their name,
    so that a generated TU that also holds the files declaring them `extern` (audio.h, the
    pools/faders of fn_8024F3FC.cpp, fn_8025095C.cpp, ...) defines each label once, and so that
-   fn_8024CCF8 (outside the link unit) finds lbl_8042E798. MWCC pools globals and statics of one
+   soundWorkerThreadMain (outside the link unit) finds lbl_8042E798. MWCC pools globals and statics of one
    section alike (same code as all statics). lbl_8042E798 sits in a namespace because audio.h
    declares it with its class type at global scope (MWCC accepts the other declaration there).
    force_active: the whole block must stay in the object (MWLD keeps every symbol of an

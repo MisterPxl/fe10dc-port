@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* GModel: node binding, relocation and hierarchy walks. */
@@ -57,16 +58,16 @@ typedef struct KeyX {
     GQuat q;       /* 0x6C */
 } KeyX;
 
-extern void fn_8001D748(Mtx, int, f32, f32, f32);
+extern void matrixFromEulerDegrees(Mtx, int, f32, f32, f32);
 extern void fn_803135A8(GQuat*, const Mtx);
 extern void fn_80313774(const GQuat*, const GQuat*, GQuat*, f32);
 
-void fn_8000DA60(GModelH* m, GNode* n, KeyX* k, GQuat* out, f32 t) {
+void gAnimBoneRotationBlend(GModelH* m, GNode* n, KeyX* k, GQuat* out, f32 t) {
     GQuat q;
     Mtx r;
     u32 fl = (u32)m->nodes;
     if (fl & 1) {
-        fn_8001D748(r, n->mode, k->x, k->y, k->z);
+        matrixFromEulerDegrees(r, n->mode, k->x, k->y, k->z);
         fn_803135A8(&q, r);
     } else if (fl & 2) {
         q.x = k->q.x;
@@ -77,13 +78,13 @@ void fn_8000DA60(GModelH* m, GNode* n, KeyX* k, GQuat* out, f32 t) {
     fn_80313774(out, &q, out, t);
 }
 
-extern int fn_8001E548(const char*, const char*);
+extern int nameHasTag(const char*, const char*);
 
 #pragma use_lmw_stmw on
 #if TARGET_PC
 void fe10_g_native(void* g);
 #endif
-void fn_8000E9DC(GModelH* m) {
+void gAnimSkeletonRelocate(GModelH* m) {
     int off;
     int i;
     GNode* n;
@@ -121,7 +122,7 @@ void fn_8000E9DC(GModelH* m) {
             n->name = n->name + m->strings;
         }
         n->idx = i;
-        if (n->name != 0 && fn_8001E548(n->name, 0) != 0) {
+        if (n->name != 0 && nameHasTag(n->name, 0) != 0) {
             n->flags |= 0x80000000;
         }
         if (n->flags & 0x40) {
@@ -140,27 +141,27 @@ void fn_8000E9DC(GModelH* m) {
 }
 #pragma use_lmw_stmw off
 
-extern void fn_8001E638(const Mtx, Mtx);
+extern void matrixStripRotation(const Mtx, Mtx);
 extern int fn_80312494(const Mtx, Mtx);
 extern void fn_80312DB4(const Mtx, const Vec*, Vec*);
-extern void fn_8001E694(const Mtx, Mtx);
-extern void fn_8001E6D0(const Mtx, Mtx);
+extern void matrixTranslationOnly(const Mtx, Mtx);
+extern void matrixCopyWithoutTranslation(const Mtx, Mtx);
 extern void fn_80312378(const Mtx, const Mtx, Mtx);
 extern void fn_80312344(const Mtx, Mtx);
 
-void fn_8000EC30(GNode* n, Mtx* buf, Mtx* out) {
+void gAnimNodeWorldMatricesBuild(GNode* n, Mtx* buf, Mtx* out) {
     Mtx a;
     Mtx b;
     Mtx c;
     if (!(n->flags & 0x10000000)) {
         if (n->parent != 0) {
             if (n->flags & 0x2000) {
-                fn_8001E638(buf[n->parent->idx], a);
+                matrixStripRotation(buf[n->parent->idx], a);
                 if (fn_80312494(a, a) != 0) {
                     Vec v = {1.0f, 1.0f, 1.0f};
                     fn_80312DB4(a, &v, &v);
-                    fn_8001E694(buf[n->idx], b);
-                    fn_8001E6D0(buf[n->idx], c);
+                    matrixTranslationOnly(buf[n->idx], b);
+                    matrixCopyWithoutTranslation(buf[n->idx], c);
                     fn_80312378(a, c, c);
                     fn_80312378(b, c, buf[n->idx]);
                 }
@@ -176,25 +177,25 @@ void fn_8000EC30(GNode* n, Mtx* buf, Mtx* out) {
         }
     }
     if (n->child != 0) {
-        fn_8000EC30(n->child, buf, out);
+        gAnimNodeWorldMatricesBuild(n->child, buf, out);
     }
     if (n->sibling != 0) {
-        fn_8000EC30(n->sibling, buf, out);
+        gAnimNodeWorldMatricesBuild(n->sibling, buf, out);
     }
 }
 
 #pragma push
 #pragma inline_depth(1)
-void fn_8000EDEC(GNode* n, Mtx* buf) {
+void gAnimNodeWorldToLocalMatrices(GNode* n, Mtx* buf) {
     Mtx m;
     if (n->flags & 0x10000000) {
         return;
     }
     if (n->child != 0) {
-        fn_8000EDEC(n->child, buf);
+        gAnimNodeWorldToLocalMatrices(n->child, buf);
     }
     if (n->sibling != 0) {
-        fn_8000EDEC(n->sibling, buf);
+        gAnimNodeWorldToLocalMatrices(n->sibling, buf);
     }
     if (n->parent != 0) {
         if (fn_80312494(buf[n->parent->idx], m) != 0) {
@@ -207,24 +208,24 @@ void fn_8000EDEC(GNode* n, Mtx* buf) {
 extern void fn_8031292C(Mtx, f32, f32, f32);
 
 /* Hierarchy scale: recursive; d counts depth, siblings are visited only below
- * the root. fn_8000F1D4 carries the same walk inlined three levels deep. */
+ * the root. gAnimNodeSubtreeHide carries the same walk inlined three levels deep. */
 #pragma push
 #pragma inline_depth(2)
 #pragma use_lmw_stmw on
-void fn_8000EF88(GNode* n, Mtx* buf, const Mtx m, int d) {
+void gAnimNodeSubtreeConcat(GNode* n, Mtx* buf, const Mtx m, int d) {
     { Mtx* p = &buf[n->idx]; fn_80312378(m, *p, *p); }
     if (n->child != 0) {
-        fn_8000EF88(n->child, buf, m, d + 1);
+        gAnimNodeSubtreeConcat(n->child, buf, m, d + 1);
     }
     if (n->sibling != 0 && d != 0) {
-        fn_8000EF88(n->sibling, buf, m, d);
+        gAnimNodeSubtreeConcat(n->sibling, buf, m, d);
     }
 }
 #pragma use_lmw_stmw off
 #pragma pop
 
 
-#define CALL fn_8000EF88
+#define CALL gAnimNodeSubtreeConcat
 static inline void lv2(GNode* g, Mtx* buf, const Mtx m, int d0, int d1) {
     fn_80312378(m, buf[g->idx], buf[g->idx]);
     if (g->child != 0) {
@@ -234,7 +235,7 @@ static inline void lv2(GNode* g, Mtx* buf, const Mtx m, int d0, int d1) {
         CALL(g->sibling, buf, m, d1);
     }
 }
-void fn_8000F1D4(GNode* n, Mtx* buf) {
+void gAnimNodeSubtreeHide(GNode* n, Mtx* buf) {
     Mtx m;
     GNode* c;
     GNode* g;
@@ -316,6 +317,6 @@ static inline void* findChunk(AList* l, s32 type) {
     return 0;
 }
 
-extern GNode* fn_8000F3D4(void*, u16);
+extern GNode* gAnimSkeletonNodeAt(void*, u16);
 
-void fn_8000DB10(void* model, AList* a, Mtx* buf, f32 frame);
+void gAnimVisibilityTracksApply(void* model, AList* a, Mtx* buf, f32 frame);

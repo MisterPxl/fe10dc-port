@@ -1,11 +1,12 @@
-/* fn_80224554: d-pad navigation of a scrolling item grid (wraps on a fresh press, scrolls a row
+#include "game/names.h"
+/* uiGridCursorPadMove: d-pad navigation of a scrolling item grid (wraps on a fresh press, scrolls a row
    at a time and starts the row-scroll animation), then updates the scroll bar.
-   Same body as fn_801E8680 (equiv/fn_801E8680.cpp) for a class whose grid fields sit 4 bytes later. */
+   Same body as uiGridCursorMove (equiv/fn_801E8680.cpp) for a class whose grid fields sit 4 bytes later. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_80253EE4(const char*, f32);
-void fn_801E1CC0(void*, int);
+void soundSfxStart(const char*, f32);
+void uiPagedWindowSetPage(void*, int);
 extern char lbl_80371DE8[];
 }
 #if TARGET_PC
@@ -23,7 +24,7 @@ class Grid { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vc
 class Grid { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C(); virtual void v40(); virtual void v44(); virtual void v48(); virtual int v4C();
     u8 p4[0x48]; void* bar; u8 p50[6]; s16 cur; u8 p54[6]; s16 top; s16 cols; s16 rowH; f32 scroll; u8 p64[0xc]; int n; };
 #endif
-#define SND fn_80253EE4(lbl_80371DE8, 0.0f)
+#define SND soundSfxStart(lbl_80371DE8, 0.0f)
 #define BODY(T, FN) \
 extern "C" void FN(T* o) { \
     int vis = o->v4C(); \
@@ -102,6 +103,6 @@ extern "C" void FN(T* o) { \
         } \
         if (old != o->cur) SND; \
     } \
-    fn_801E1CC0(o->bar, (s16)(o->top * o->rowH - (int)o->scroll)); \
+    uiPagedWindowSetPage(o->bar, (s16)(o->top * o->rowH - (int)o->scroll)); \
 }
-BODY(Grid, fn_80224554)
+BODY(Grid, uiGridCursorPadMove)

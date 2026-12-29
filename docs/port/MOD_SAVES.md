@@ -25,15 +25,15 @@ map menu > Battle Save, 2026-12-15, macOS ARM64, Rev 0:
 
 | Game action | NAND traffic |
 |---|---|
-| Boot, file menu | 12 reads of 0x18000 bytes, one per block (`0x4000 + i*0x18000`, `0x94000 + i*0x18000`), each into a fresh buffer (`fn_80249BDC`, `fn_8024AC94`) |
+| Boot, file menu | 12 reads of 0x18000 bytes, one per block (`0x4000 + i*0x18000`, `0x94000 + i*0x18000`), each into a fresh buffer (`saveJobReadSlotHeaderA`, `saveJobReadSuspendHeader`) |
 | New Game (slot 1) | one safe open: write 0x4000 at 0 (system block), write 0x18000 at 0x4000, close |
 | Right after it | a read of slot 1 into `lbl_804CBFD0` (the game loads the slot it created) |
 | Battle Save | one safe open: system block, then 0x18000 at 0x94000 (suspend 1), close |
-| Resume Chapter | a read of suspend 1 into `lbl_804CBFD0` (`fn_80249FF4`) |
+| Resume Chapter | a read of suspend 1 into `lbl_804CBFD0` (`saveJobLoadSuspend`) |
 
 From the source: erasing a slot rewrites its block with 0xFF bytes (`CLEAR_SLOT`,
-`fn_802493B4` / `fn_8024AB04`); copying slot a to b reads block a into a buffer and writes
-that buffer to block b in one safe open (`fn_8024953C`). A slot block starts with
+`saveJobEraseSlotA` / `saveJobEraseSuspend`); copying slot a to b reads block a into a buffer and writes
+that buffer to block b in one safe open (`saveJobCopySlotA`). A slot block starts with
 `FE10ADAT`, its playthrough ID is at +0x10 (8 bytes) and its CRC at +0x18 (4 bytes)
 ([save.md](../formats/save.md)).
 
@@ -86,7 +86,7 @@ limits is ignored; at most 64 MiB of sidecars are loaded at one load.
 
 Not checked: copying and erasing in the real file menu (only from the source and the unit
 tests), loading a normal save from the file menu (the game's reload after New Game takes the
-same path, `fn_802488B8`), several mods.
+same path, `saveJobLoadSlotA`), several mods.
 
 ## Limits
 

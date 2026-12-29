@@ -1,20 +1,21 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_800F0994(char *, ...);
-FE10_PROTO void * fn_80102928(void *, int, int, unsigned short, void *);
+FE10_PROTO int animModeIndexByName(char *, ...);
+FE10_PROTO void * unitAnimRecordStart(void *, int, int, unsigned short, void *);
 #else
-s32 fn_800F0994();
-M2C_UNK fn_80102928();
+s32 animModeIndexByName();
+M2C_UNK unitAnimRecordStart();
 #endif
 extern u8 lbl_80367D50[0x140];
 
-void fn_801016A8(s8 *arg0) {
+void procMuSendAnimStart(s8 *arg0) {
     s32 temp_r31;
 
     temp_r31 = M2C_FIELD(arg0, s32 *, 0x34);
 #if TARGET_PC
-    fn_80102928(fe10_i2p(temp_r31), fn_800F0994(lbl_80367D50 + 5, lbl_80367D50), 4, 0, 0);
+    unitAnimRecordStart(fe10_i2p(temp_r31), animModeIndexByName(lbl_80367D50 + 5, lbl_80367D50), 4, 0, 0);
 #else
-    fn_80102928(temp_r31, fn_800F0994(lbl_80367D50 + 5, lbl_80367D50), 4, 0, 0);
+    unitAnimRecordStart(temp_r31, animModeIndexByName(lbl_80367D50 + 5, lbl_80367D50), 4, 0, 0);
 #endif
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO extern void *lbl_804CB0F4;
@@ -5,6 +6,6 @@ FE10_PROTO extern void *lbl_804CB0F4;
 extern s32 lbl_804CB0F4;
 #endif
 
-s32 fn_800226A0(void) {
+s32 mainThreadGet(void) {
     return lbl_804CB0F4;
 }

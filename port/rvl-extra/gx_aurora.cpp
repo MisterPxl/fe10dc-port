@@ -79,6 +79,7 @@ static inline void* dlsym(void*, const char* name) { return (void*)GetProcAddres
 #include <set>
 #include <unordered_map>
 #include <vector>
+#include "fe10/names.h"
 
 namespace {
 std::mutex gGfx;
@@ -146,7 +147,7 @@ template <class T> T* lookup(std::vector<T>& tab, const void* w, uint32_t magic,
     return &tab.back();
 }
 /* Texture objects are values on the Wii: the game copies a GXTexObj (0x20 bytes) into a draw
-   node and re-initialises its own object right after (rI fn_802291A8 builds the map talk window
+   node and re-initialises its own object right after (rI windowBarGradientDraw builds the map talk window
    from 9 parts with one stack GXTexObj, the draw queue renders the copies later). The handle in
    a copy still names the source entry, which by then holds the last texture. So every entry
    remembers the generation word of its current state (texm), the state before each re-init is
@@ -155,7 +156,7 @@ template <class T> T* lookup(std::vector<T>& tab, const void* w, uint32_t magic,
 std::vector<uint32_t> gTexGenOf;  /* per gTex entry: generation of its current state */
 /* Pixels rewritten in place. On the Wii a texture is read from memory at every draw, so the game
    rewrites the pixels, calls DCFlushRange and draws with the same GXTexObj (the fog-of-war mask,
-   rL fn_801478F4). Aurora decodes a texture object once and keeps it until its data version
+   rL shadeBufferToTexture4bpp). Aurora decodes a texture object once and keeps it until its data version
    changes. So every flushed range is counted, and an object whose pixels were flushed since its
    last load gets a new version (GXInitTexObjData); Aurora then hashes the pixels again and
    uploads them if they changed. The version is 1 + the flushes applied since the init, also in a
@@ -226,7 +227,7 @@ GXTexObj* tex(const void* w, bool fresh = false) {
 }
 /* for the Init* setters: also bumps a generation word in the game's object (bytes 0xC..0xF of
    the 0x20-byte Wii GXTexObj). The game compares texture objects byte by byte to skip reloads
-   (rA fn_80022254, a per-map cache); without it a re-initialised object (the text drawer's
+   (rA gfxLoadTextureObjectCached, a per-map cache); without it a re-initialised object (the text drawer's
    one GXTexObj for every glyph sheet) looked unchanged and kept the old texture. */
 uint32_t gTexGen;
 unsigned long gArrSets, gArrNew;
@@ -853,12 +854,12 @@ void fe10_gfx_frame(void) {
         }
         if (static int every = getenv("FE10_TRACE_FAST") ? 300 : 0; every && sFrames % every == 0) renderSkipReport(sFrames);
     }
-    /* FE10_TRACE_CAM=F1,F2,...: dump the map camera (fn_8000F470) floats at these frames */
+    /* FE10_TRACE_CAM=F1,F2,...: dump the map camera (gCameraGetActive) floats at these frames */
     if (static const char* tc = getenv("FE10_TRACE_CAM"); tc) {
         for (const char* q = tc; *q;) {
             if (atoi(q) == sFrames) {
-                extern void* fn_8000F470(void);
-                const float* c = (const float*)fn_8000F470();
+                extern void* gCameraGetActive(void);
+                const float* c = (const float*)gCameraGetActive();
                 fprintf(stderr, "fe10: cam f%d %p:", sFrames, (const void*)c);
                 for (int i = 0; c && i < 0x160 / 4; i++) fprintf(stderr, "%s%g", i % 8 ? " " : "\n   ", c[i]);
                 fprintf(stderr, "\n");
@@ -901,8 +902,8 @@ void fe10_gfx_frame(void) {
                         }
                     }
                 }
-                extern void* fn_8013B9A8(void);
-                const u8* mm = (const u8*)fn_8013B9A8();
+                extern void* sceneryRootGet(void);
+                const u8* mm = (const u8*)sceneryRootGet();
                 if (mm) fprintf(stderr, "fe10: map %p name '%.32s' nGroup %d nMesh %d version %d xb1 %d flags %#x scale %g\n", (const void*)mm,
                                 (const char*)mm + 0x8A, *(const s16*)(mm + 0x50), *(const s16*)(mm + 0x52), mm[0xAA], mm[0xB1],
                                 *(const u32*)(mm + 0xB4), *(const float*)(mm + 0xD0));
@@ -952,7 +953,7 @@ void fe10_GXBegin(GXPrimitive p, GXVtxFmt f, u16 n) {
 
 /* ---- GXSetArray: Wii signature ---- */
 extern "C" u32 fe10_mem_rest(const void* p);
-/* the game's own heaps (rJ fn_800785FC: table lbl_803CD868 of 16 heaps in Wii layout, used
+/* the game's own heaps (rJ heapCreate: table lbl_803CD868 of 16 heaps in Wii layout, used
    blocks with a 32-byte header and |size| = header + payload, links as window offsets) */
 struct GameBlk { u32 v0, v4, prev, next; s32 size; u32 heap; u8 p18[8]; };
 struct GameHeap { u32 magic; char name[12]; u32 below, used, free_, size; };
@@ -977,7 +978,7 @@ static u32 gameHeapRest(const void* p_) {
     return 0;
 }
 /* Arrays the CPU fills every frame, with their exact extent (fe10_gx_array_extent): the
-   envelope-skinned vertex buffers of the battle/cutscene models (rA fn_8001CD78, 16 bytes per
+   envelope-skinned vertex buffers of the battle/cutscene models (rA gActorSkinVerticesCompute, 16 bytes per
    slot, ~66 KiB for Edward and the bandit in the prologue battle, so the 64 KiB cap below cut
    off their last vertices, the head, which then stretched across the screen). Only extents
    reported in this or the previous frame count (the memory may be reused afterwards). */
@@ -1089,7 +1090,7 @@ void fe10_GXSetArray(GXAttr attr, const void* data, u8 stride) {
     }
 }
 /* GXInitFogAdjTable is not in Aurora (it was an inert stub, so GXSetFogRangeAdj got the
-   caller's uninitialised stack table: the battle fog (rA fn_800109B8, range adjustment on)
+   caller's uninitialised stack table: the battle fog (rA gFogApply, range adjustment on)
    then covered the whole background in fog colour). SDK algorithm (lib/ogws GXPixel.c). */
 void fe10_GXInitFogAdjTable(GXFogAdjTable* table, u16 width, const f32 proj[4][4]) {
     f32 nearZ, sideX;
@@ -1189,7 +1190,7 @@ void fe10_GXInitTlutObj(void* o, const void* data, GXTlutFmt fmt, u16 n) {
 void fe10_GXLoadTlut(const void* o, u32 idx) {
     TlutRec* r = const_cast<TlutRec*>(tlutc(o));
     const uint32_t serial = gFlushSerial.load(std::memory_order_acquire);
-    if (r->data && r->serial != serial) {   /* colours rewritten in place (tinted sprites, rK fn_800CE3C4) */
+    if (r->data && r->serial != serial) {   /* colours rewritten in place (tinted sprites, rK sheetIconDrawColoured) */
         r->serial = serial;
         const uint32_t n = flushesOver((uintptr_t)r->data, r->n * 2);
         if (n != r->flushes) {
@@ -1347,7 +1348,7 @@ s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
 
 extern "C" {
 /* PADRead: Aurora's PADStatus has a host-only `extButton` (16 bytes); the game passes the Wii
-   array of four 12-byte records (rJ fn_8007A868: status[4] right before the KPAD buffers, which
+   array of four 12-byte records (rJ inputPadUpdate: status[4] right before the KPAD buffers, which
    the wider records overwrote). Read into host records and copy the Wii part. */
 u32 fe10_PADRead(void* wii) {
     static_assert(offsetof(PADStatus, err) == 10, "PADStatus Wii part");
@@ -1510,7 +1511,7 @@ void fe10_GXSetTevSwapMode(GXTevStageID s, GXTevSwapSel r, GXTevSwapSel t) {
 }
 }
 
-/* FE10_TRACE_VM=1: every native call of the event script VM (rR fn_801D20D4): function and
+/* FE10_TRACE_VM=1: every native call of the event script VM (rR scriptVmCallNative): function and
    arguments; an argument that is a Wii address of a string is shown as the string */
 extern "C" void fe10_trace_vm(void* f, int argc, const int* a) {
     static int on = getenv("FE10_TRACE_VM") ? 1 : 0;
@@ -1531,7 +1532,7 @@ extern "C" void fe10_trace_vm(void* f, int argc, const int* a) {
     fprintf(stderr, ")\n");
 }
 
-/* fn_800879C0 (proc script opcode "call") found a NULL function word: name the script */
+/* nodeOpCallOnce (proc script opcode "call") found a NULL function word: name the script */
 extern "C" void fe10_proc_null_call(const void* p, const void* script, const void* cur) {
     Dl_info di{};
     const char* sn = dladdr(script, &di) && di.dli_sname ? di.dli_sname : "?";
@@ -1540,7 +1541,7 @@ extern "C" void fe10_proc_null_call(const void* p, const void* script, const voi
             (unsigned long)((const char*)cur - (const char*)script));
 }
 
-/* fn_80078D9C (heap alloc by current heap index) got an index or heap outside the table */
+/* heapAllocFileCacheMode (heap alloc by current heap index) got an index or heap outside the table */
 extern "C" void fe10_report_heap(int i, void* h, int size, void* ra) {
     Dl_info di{};
     fprintf(stderr, "fe10: heap alloc: current heap %d -> %p, size %#x, caller %s+%#lx\n", i, h, size,
@@ -1550,7 +1551,7 @@ extern "C" void fe10_report_heap(int i, void* h, int size, void* ra) {
         for (int k = 0; k < 18; k++) fprintf(stderr, "  heap[%d] = %p\n", k, heaps[k]);
 }
 
-/* fn_80175E04: show the Wii Remote notice pages at boot (off in the port) */
+/* openingLogoStart: show the Wii Remote notice pages at boot (off in the port) */
 extern "C" int fe10_strap_screen(void) {
     const char* e = getenv("FE10_STRAP_SCREEN");
     return e && atoi(e) != 0;
@@ -1709,7 +1710,7 @@ extern "C" void fe10_prim_snap(float* q) {
     snapAxis(q + 1, hy * p[3] * m[5], hy * (p[3] * m[7] + p[4] - 1.f) + vp[1] * sy);
 }
 
-/* Depth under the sun, for its lens flare (rG fn_800A8CC0, the only GXPeekZ of the game). The value comes from a capture
+/* Depth under the sun, for its lens flare (rG lensFlareDraw, the only GXPeekZ of the game). The value comes from a capture
    of an earlier frame. Where the GPU cannot read depth back (4x MSAA), only the sun's position decides, as if nothing
    stood in front of it. */
 extern "C" uint32_t fe10_peek_z(uint16_t x, uint16_t y) {

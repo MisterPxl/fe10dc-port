@@ -1,4 +1,5 @@
-/* fn_80167704: functionally equal (regs level per tools/check_regs.py; registers differ from the original).  */
+#include "game/names.h"
+/* aiBuildThreatMap: functionally equal (regs level per tools/check_regs.py; registers differ from the original).  */
 /* AI: build the threat grid (g3) of the army hostile to `team`: for every such unit on the map, its
  * strongest melee and strongest ranged weapon are spread over the tiles they can reach this turn,
  * keeping the larger value per tile, then added into g3 (capped at 255). Names guessed. */
@@ -7,22 +8,22 @@
 struct ItemInfo { u32 w0; u32 flags; };
 extern "C" {
 extern char lbl_8036B100[];
-void fn_80114B44(Map*, int, int);
-void* fn_80078CCC(int, const char*, int);
+void mapPlaneFill(Map*, int, int);
+void* heapAllocActive(int, const char*, int);
 void DCZeroRange(void*, u32);
-void fn_80078E24(void*);
-int fn_8012BA20(Unit*, u8*);
-u8 fn_801107C0(u8*, Unit*);
-u8 fn_80110DA8(Inv*);
-ItemInfo* fn_801116B8(Inv*);
-int fn_80123998(Unit*);
-int fn_8012386C(Unit*);
-void fn_80170910(Unit*, Inv*);
-s8 fn_8012408C(Unit*);
-void fn_80165F94(Unit*, int, int);
+void gameHeapFree(void*);
+int unitCanUseWeaponItem(Unit*, u8*);
+u8 itemMaxRangeWithSkill(u8*, Unit*);
+u8 itemSlotMight(Inv*);
+ItemInfo* itemSlotAttrsPtr(Inv*);
+int unitEffectiveMagic(Unit*);
+int unitEffectiveStrength(Unit*);
+void aiMarkItemThreatRangeWithSkills(Unit*, Inv*);
+s8 unitEffectiveMovement(Unit*);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
 }
-static inline u8 Rng(Inv* p, Unit* v) { return p->item ? fn_801107C0(p->item, v) : 0; }
-static inline BOOL SameP(u8* a, u8* b, int w) { return (u8)fn_8010E398(a, b) == w; }
+static inline u8 Rng(Inv* p, Unit* v) { return p->item ? itemMaxRangeWithSkill(p->item, v) : 0; }
+static inline BOOL SameP(u8* a, u8* b, int w) { return (u8)armyRelation(a, b) == w; }
 template <class T> inline const T& Max(const T& a, const T& b) { return a < b ? b : a; }
 
 #define SPREAD(W) \
@@ -38,20 +39,20 @@ template <class T> inline const T& Max(const T& a, const T& b) { return a < b ? 
         int x1; \
         int y1; \
         int xx; \
-        fn_80165F94(v, 6, -1); \
-        p8 = fn_80110DA8(W); \
-        if (fn_801116B8(W)->flags & 0x202) { \
-            t = fn_80123998(v); \
+        aiBuildMoveRangeOwnArmy(v, 6, -1); \
+        p8 = itemSlotMight(W); \
+        if (itemSlotAttrsPtr(W)->flags & 0x202) { \
+            t = unitEffectiveMagic(v); \
         } else { \
-            t = fn_8012386C(v); \
+            t = unitEffectiveStrength(v); \
         } \
         pow = (u16)(p8 + t); \
         if (pow != 0) { \
-            fn_80170910(v, W); \
+            aiMarkItemThreatRangeWithSkills(v, W); \
             vx = v->x; \
             vy = v->y; \
             rng = Rng(W, v); \
-            rng = fn_8012408C(v) + rng; \
+            rng = unitEffectiveMovement(v) + rng; \
             x0 = vx - rng; \
             if (x0 < m->x0) x0 = m->x0; \
             yy = vy - rng; \
@@ -75,7 +76,7 @@ template <class T> inline const T& Max(const T& a, const T& b) { return a < b ? 
         } \
     }
 
-extern "C" void fn_80167704(u8* team) {
+extern "C" void aiBuildThreatMap(u8* team) {
 /*P*/
     int i;
     int size;
@@ -89,9 +90,9 @@ extern "C" void fn_80167704(u8* team) {
     u8* buf;
     Inv* b;
 /*E*/
-    fn_80114B44(m, 8, 0);
+    mapPlaneFill(m, 8, 0);
     size = ((s16)(lbl_803EC898.w * m->h) + 0x1F) & ~0x1F;
-    buf = (u8*)fn_80078CCC(size, lbl_8036B100, 0);
+    buf = (u8*)heapAllocActive(size, lbl_8036B100, 0);
     DCZeroRange(buf, size);
     dirty = 0;
     for (y = m->y0; y <= m->y1 - 1; y++) {
@@ -104,13 +105,13 @@ extern "C" void fn_80167704(u8* team) {
                     b = 0;
                     for (i = 0; i < 7; i++, p++) {
                         if (!p || !p->item) break;
-                        if (fn_8012BA20(v, p->item)) {
+                        if (unitCanUseWeaponItem(v, p->item)) {
                             if (Rng(p, v) > 1) {
-                                if (!b || Rng(p, v) > Rng(b, v) || (Rng(p, v) == Rng(b, v) && fn_80110DA8(p) > fn_80110DA8(b))) {
+                                if (!b || Rng(p, v) > Rng(b, v) || (Rng(p, v) == Rng(b, v) && itemSlotMight(p) > itemSlotMight(b))) {
                                     b = p;
                                 }
                             } else {
-                                if (!a || fn_80110DA8(p) > fn_80110DA8(a)) {
+                                if (!a || itemSlotMight(p) > itemSlotMight(a)) {
                                     a = p;
                                 }
                             }
@@ -141,5 +142,5 @@ extern "C" void fn_80167704(u8* team) {
             }
         }
     }
-    fn_80078E24(buf);
+    gameHeapFree(buf);
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* List window: cursor item, list walk, row draw. */
 struct Pt16 { s16 x, y; };
@@ -58,7 +59,7 @@ struct ListWin {
 };
 #endif
 extern "C" {
-u32* fn_801E2204(ListWin*, void*, Pt16*);
+u32* uiNodeMapPoint(ListWin*, void*, Pt16*);
 
 static inline LNode* adv(LNode* it, s16 n) {
     if (n >= 0) {
@@ -78,16 +79,16 @@ static inline s16 cur(ListWin* w) { return w->cursor - w->top; }
 static inline s16 rowH(ListWin* w) { return 0x1E; }
 struct Pt { s16 x, y; Pt() {} Pt(s16 a, s16 b) { x = a; y = b; } };
 static inline u32* get(ListWin* w, void* t, Pt p);
-u32 fn_80240814(ListWin* w) {
-    u32 tmp; Pt16 p; s16 c = cur(w); p.x = w->v1E; p.y = c * 0x1E + w->v20; return *fn_801E2204(w, &tmp, &p);
+u32 conversationListCursorPoint(ListWin* w) {
+    u32 tmp; Pt16 p; s16 c = cur(w); p.x = w->v1E; p.y = c * 0x1E + w->v20; return *uiNodeMapPoint(w, &tmp, &p);
 }
-void* fn_80240868(ListWin* w) {
+void* conversationListSelectedEntry(ListWin* w) {
     if (w->count == 0) {
         return 0;
     }
     return adv(w->first, w->cursor)->val;
 }
-void fn_802419AC(ListWin* w) {
+void conversationFrameLayout(ListWin* w) {
     setR(w, 6, 3, (s16)(w->x1 - w->x0) - 6, (s16)(w->y1 - w->y0) - 3);
     w->v1E = 0x10;
     w->v20 = 0;

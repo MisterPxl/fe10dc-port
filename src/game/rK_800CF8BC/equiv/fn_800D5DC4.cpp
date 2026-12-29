@@ -1,14 +1,15 @@
-/* fn_800D5DC4: world position of the selected unit (its actor if it has one,
-   else its map square), transformed by fn_80011B90. Level: slots. Complete now
-   (the r20 draft lacked the body): the original inlines fn_800D5C44, which
-   inlines fn_800D5B4C; both are repeated here as `_i` inline copies (port:
+#include "game/names.h"
+/* unitScreenCentre: world position of the selected unit (its actor if it has one,
+   else its map square), transformed by gCameraProjectPoint. Level: slots. Complete now
+   (the r20 draft lacked the body): the original inlines effectActorUnitCentrePos, which
+   inlines effectActorUnitPosition; both are repeated here as `_i` inline copies (port:
    call the real functions).
    The four Vec temporaries are rotated: original v@0x08, call result @0x14,
    copy @0x20, inner v @0x2c; here 0x14, 0x20, 0x2c, 0x08. One consistent
    mapping, same registers. symcheck --anon flags 9 of 17 blocks, all for that
    reason: blocks 0, 5, 6, 10, 12, 13, 14 and 15 "stack bytes differ" (the same
    values land in the rotated slots; in 15 the value copied to r comes from
-   the rotated slot) and block 4 the address passed to fn_800F7790 for its
+   the rotated slot) and block 4 the address passed to unitModelCentrePosition for its
    result. No value or call argument differs otherwise.
    Helpers from equiv/fn_800D5C44.cpp; ax/ay/az declared in reverse so the
    three floats load into f0,f1,f2 as in the original. */
@@ -120,7 +121,7 @@ struct CamB {
 class Cam : public CamB {
 public:
     uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
-    void v08(Vec a0) { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x08, &a0); }   /* MWCC passes the struct by address (fn_8012F610(Cam*, Vec*)) */
+    void v08(Vec a0) { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x08, &a0); }   /* MWCC passes the struct by address (cameraSetOffset(Cam*, Vec*)) */
 };
 #else
 class Cam : public CamB {
@@ -178,79 +179,79 @@ struct Glob {
 };
 
 extern "C" {
-void fn_8013E7FC();
-void fn_80021BA4(int, int, int, int);
-f32 fn_8001EF44(int, int, f32, f32);
+void mapTileQuadDrawSetup();
+void gfxSetBlendModeCached(int, int, int, int);
+f32 lerpPingPongFloat(int, int, f32, f32);
 int fn_8028DB44(int);
-int fn_80117A0C(Map*, int, int);
-u8** fn_801181E8(Map*, int, int);
-void fn_8013EE5C(int, int, Color);
-void fn_80011838(int);
-void fn_800106AC(int, void*, void*);
-void fn_80083B78(void*);
-void* fn_80083B84(u8*);
+int mapCellIsOutside(Map*, int, int);
+u8** mapCellTerrainRecord(Map*, int, int);
+void mapTileQuadDrawUniform(int, int, Color);
+void gSceneDrawPassSet(int);
+void gCameraRenderCommandAppend(int, void*, void*);
+void nodeUnblock(void*);
+void* procFindByScript(u8*);
 #if TARGET_PC
-FE10_PROTO void fn_8010301C(p32arg, p32arg, int, int, void*);
+FE10_PROTO void unitTurnTowardUnit(p32arg, p32arg, int, int, void*);
 #else
-void fn_8010301C(u32, u32, int, int, void*);
+void unitTurnTowardUnit(u32, u32, int, int, void*);
 #endif
-void* fn_800E3A10(const char*, void*);
+void* effectSpawnByName(const char*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_800E5884(void*, p32arg, p32arg);
+FE10_PROTO void effectAimAtPair(void*, p32arg, p32arg);
 #else
-void fn_800E5884(void*, u32, u32);
+void effectAimAtPair(void*, u32, u32);
 #endif
-const char* fn_800D0864(const char*);
-int fn_8013B9B0();
-void fn_801CE2F4(const char*, int, int);
-void fn_8009F630(void*);
-f32 fn_801142F0(Map*, f32, f32);
-Vec fn_800F7790(Actor*);
+const char* messageTextResolve(const char*);
+int sceneryMapProcGet();
+void effectNameBannerSpawn(const char*, int, int);
+void triangleAttackTalkOpen(void*);
+f32 mapSurfaceHeightAt(Map*, f32, f32);
+Vec unitModelCentrePosition(Actor*);
 #if TARGET_PC
-FE10_PROTO void fn_80011B90(p32arg, Vec*, Vec*);
+FE10_PROTO void gCameraProjectPoint(p32arg, Vec*, Vec*);
 #else
-void fn_80011B90(int, Vec*, Vec*);
+void gCameraProjectPoint(int, Vec*, Vec*);
 #endif
-int fn_80008C98(void*, int);
-void* fn_800E45B0(int);
-int fn_800E46C4(void*, int);
-void fn_800F3F30(Actor*, int);
-void fn_800F3F1C(Actor*, int);
-void* fn_801CE474(Sel*);
-int fn_800F002C(void*, int);
-Sel* fn_801D07A4(Bat*);
-int fn_801D04D0(Bat*);
-Sel* fn_801D0784(Bat*, int);
-Sel* fn_801D07D8(Bat*);
-int fn_801CFA90(Bat*);
-BatEntry* fn_801CFF0C(Bat*, int);
-int fn_801CFB7C(Bat*);
-int fn_801CFED8(Bat*, int);
-int fn_801CFCE0(Bat*);
-u8** fn_800F43F0(Actor*);
-int fn_801D049C(Bat*);
-void fn_800620A8(void*, f32, f32);
-void fn_800F001C();
-void fn_800EE77C();
-void fn_800F6604(Actor*, const char*);
-void fn_801D0518(void*, void*);
-void fn_801CEC98(Bat*);
-void fn_800E24F8(const char*);
-int fn_801CEAE0(Bat*);
-void* fn_800E28AC(void*, int);
-Cam* fn_8012FCD0();
-void fn_8012F5CC(Cam*, int);
-void fn_8012FCC0();
-void fn_8012FCB0();
-Bat* fn_801CE7F4();
-void fn_80081050(u8*, void*);
-void fn_800846BC(u8*);
-void* fn_80010BB0(int);
-void fn_80010C38(void*, void*);
-void fn_80010C20(void*);
-void* fn_80068DE4();
-void fn_8017EA78(int, int, int, int, int, void*);
-void fn_8017F194(int, int, int, void*);
+int gActorHasEventId(void*, int);
+void* effectTaskFindById(int);
+int effectNodeChainMatchesId(void*, int);
+void unitModelSetWeaponAnimSlot(Actor*, int);
+void unitModelSetLightGroup(Actor*, int);
+void* fighterWeaponSlot(Sel*);
+int unitWeaponAnimKindId(void*, int);
+Sel* battleActingFighterSlot(Bat*);
+int battleFlagBit8Test(Bat*);
+Sel* battleFighterSlotAddress(Bat*, int);
+Sel* battleOtherFighterSlot(Bat*);
+int battleEventListFirstSkill(Bat*);
+BatEntry* battleEventSkillRecordForCode(Bat*, int);
+int battleEventListHasSkillCode(Bat*);
+int battleEventListContainsCode(Bat*, int);
+int battleEventHasCode6dWithoutExtra(Bat*);
+u8** unitAnimRecordForUnit(Actor*);
+int battleRoundCountGet(Bat*);
+void mapCursorSetTilePos(void*, f32, f32);
+void onBtVaryFilesPreload();
+void effectIconFilesPreload();
+void unitAnimFilesPreloadByName(Actor*, const char*);
+void battleEventRecordCopyFull(void*, void*);
+void scriptSeqReplay(Bat*);
+void effectRecordPreload(const char*);
+int battleEventNextSection(Bat*);
+void* itemEffectRecordAt(void*, int);
+Cam* cameraGetActive();
+void cameraSetZoomTier(Cam*, int);
+void cameraUnlock();
+void cameraLock();
+Bat* battleEventRecordTableGet();
+void procCreate(u8*, void*);
+void nodeTableDestroyByScript(u8*);
+void* gLightAt(int);
+void gLightArrayCopy(void*, void*);
+void gLightSetArray(void*);
+void* procBMapVisualizeFind();
+void lightChangeStart(int, int, int, int, int, void*);
+void fogChangeStart(int, int, int, void*);
 
 #pragma push
 #pragma inline_max_size(1000)
@@ -273,7 +274,7 @@ static inline Vec fn_800D5B4C_i(Sel* s){
     } else if (u) {
         v.x = 0.5f + u->x;
         v.y = 0.5f + u->y;
-        v.z = fn_801142F0(&lbl_803EC898, v.x, v.y);
+        v.z = mapSurfaceHeightAt(&lbl_803EC898, v.x, v.y);
     }
     return v;
 }
@@ -282,115 +283,115 @@ static inline Vec fn_800D5B4C_i(Sel* s){
 
 #pragma pop
 
-f32 fn_800D5F6C(Sel* s);
+f32 effectActorUnitFacingAngle(Sel* s);
 
-int fn_800D5FC8(Sel* s);
+int effectActorUnitAtAnimEvent0(Sel* s);
 
-int fn_800D6044(Sel* s);
+int effectActorUnitHasNode1(Sel* s);
 
-int fn_800D60C0(Sel* s);
+int effectActorUnitHasNode2(Sel* s);
 
-int fn_800D6114(Sel* s, int k);
+int effectActorUnitHasNodeKey(Sel* s, int k);
 
-void* fn_800D6164();
+void* effectTaskFindIdOneThunk();
 
-void fn_800D616C(Sel* s);
+void effectActorRestoreUnitWeaponAnim(Sel* s);
 
-void fn_800D619C(Sel* s, int k);
+void effectActorSaveAndSetUnitWeaponAnim(Sel* s, int k);
 
 
 static inline Sel* BatTarget(Bat* b) {
     Sel* s;
-    if (fn_801D04D0(b)) {
-        s = fn_801D0784(b, 1);
+    if (battleFlagBit8Test(b)) {
+        s = battleFighterSlotAddress(b, 1);
     } else {
-        s = fn_801D07D8(b);
+        s = battleOtherFighterSlot(b);
         if (s == 0 || SelActor(s) == 0) {
-            s = fn_801D07A4(b);
+            s = battleActingFighterSlot(b);
         }
     }
     return s;
 }
-const char* fn_800D621C(Bat* b);
+const char* battleEventEffectRecordFor(Bat* b);
 
 
 BatEntry* fn_800D64B0Inner(Bat* b, int k);
-void* fn_800D64B0(Bat* b, int k);
+void* battleEventSkillEffectName(Bat* b, int k);
 
-void fn_800D64E4(Bat* b);
+void battleEventAveragePoint(Bat* b);
 
-void fn_800D6624(Bat* b);
+void battleEventFilesPreload(Bat* b);
 
-void fn_800D6724(Bat* b);
+void battleEventPreloadAllEffects(Bat* b);
 
-void fn_800D679C(Bat* b);
+void battleEventPreloadWeaponEffects(Bat* b);
 
-Sel* fn_800D683C(Bat* b);
+Sel* battleEventCurrentFighterThunk(Bat* b);
 
-Sel* fn_800D6840(Bat* b);
+Sel* battleTargetedFighter(Bat* b);
 
-Bat* fn_800D68BC();
+Bat* battleEventListGet();
 
 
 static inline void CamV(Cam* c, Vec a) { c->v08(a); }
 
-void fn_800D68C0(CamProc* p);
-void fn_800D6950(CamProc* p);
+void procOnBtCameraEnd(CamProc* p);
+void procOnBtCameraInit(CamProc* p);
 
-void fn_800D6A44(void* parent);
+void procOnBtCameraSpawn(void* parent);
 
-void fn_800D6A64();
+void procOnBtCameraKill();
 
-void fn_800D6A70(SaveProc* p);
+void procOnBtLightInit(SaveProc* p);
 
-void fn_800D6B4C(SaveProc* p);
+void procOnBtLightEnd(SaveProc* p);
 
-void fn_800D6C28(void* parent);
+void procOnBtLightSpawn(void* parent);
 
-void fn_800D6C38();
+void procOnBtLightKill();
 
-void fn_800D6C44(int a, int b, int c);
+void onBtLightFadeMapTo(int a, int b, int c);
 
 
 #pragma use_lmw_stmw off
-void fn_800D6D10(RingProc* p);
+void onBtTileOverlayDraw(RingProc* p);
 #pragma use_lmw_stmw on
 
-void fn_800D6E78(RingProc* p);
+void procOnBtTileOverlayInit(RingProc* p);
 
-void fn_800D6E84(RingProc* p);
+void procOnBtTileOverlayUpdate(RingProc* p);
 
 
 static inline void ChatMsg(Glob* g, const char* s) {
     if (g) {
-        int t = fn_8013B9B0();
+        int t = sceneryMapProcGet();
         if (g->b48B) {
-            fn_801CE2F4(s, 9, t);
+            effectNameBannerSpawn(s, 9, t);
         } else {
-            fn_801CE2F4(s, 10, t);
+            effectNameBannerSpawn(s, 10, t);
         }
     }
 }
 
-int fn_800D70F4(void* p);
+int triangleAttackEffectStart(void* p);
 }
 
 extern "C" {
-/* Local inline copy of fn_800D5C44 (equiv/fn_800D5C44.cpp): the original inlines it here. */
+/* Local inline copy of effectActorUnitCentrePos (equiv/fn_800D5C44.cpp): the original inlines it here. */
 static inline Vec fn_800D5C44_i(Sel* s) {
     Vec v = {0.0f, 0.0f, 0.0f};
     Actor* a = SelActor(s);
     if (a) {
-        v = fn_800F7790(a);
+        v = unitModelCentrePosition(a);
     } else {
         v = fn_800D5B4C_i(s);
     }
     return v;
 }
 
-Vec fn_800D5DC4(Sel* s) {
+Vec unitScreenCentre(Sel* s) {
     Vec r = fn_800D5C44_i(s);
-    fn_80011B90(0, &r, &r);
+    gCameraProjectPoint(0, &r, &r);
     return r;
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* AI: target filter functors; side test, name lists, 80161E04..80162E1C. */
 #include "game/rM_8014C9F8/ai.h"
 
@@ -36,30 +37,30 @@ struct G {
 
 extern "C" {
 
-extern int fn_8010E398(void*, void*);
+extern int armyRelation(void*, void*);
 extern int fn_80291188(const char*, const char*);
 extern u8 lbl_803CAB38[];
 
 static inline BOOL Same(Unit* a, Unit* b, int w) {
-    return (u8)fn_8010E398(a->team, b->team) == w;
+    return (u8)armyRelation(a->team, b->team) == w;
 }
 
 static inline BOOL SameB(Unit* a, Unit* b) {
-    return (u8)fn_8010E398(a->team, b->team) == 1;
+    return (u8)armyRelation(a->team, b->team) == 1;
 }
 
 #pragma use_lmw_stmw off
-int fn_80161E04(void) { return 1; }
+int aiTileFilterAcceptAll(void) { return 1; }
 #pragma use_lmw_stmw off
-int fn_80161E0C(void) { return 1; }
+int aiUnitFilterAcceptAll(void) { return 1; }
 
 #pragma use_lmw_stmw off
-BOOL fn_80161E14(const F* f, Unit* v) {
-    return (u8)fn_8010E398(f->u->team, v->team) == 0;
+BOOL aiIsSameArmy(const F* f, Unit* v) {
+    return (u8)armyRelation(f->u->team, v->team) == 0;
 }
 
 #pragma use_lmw_stmw off
-int fn_80161E4C(const F* f, Unit* v) {
+int aiIsAllyOrSameTeam(const F* f, Unit* v) {
     int r = 1;
     if (!Same(f->u, v, 0) && !Same(f->u, v, 2)) {
         r = 0;
@@ -68,21 +69,21 @@ int fn_80161E4C(const F* f, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-BOOL fn_80161ED8(const F* f, Unit* v) {
-    return (u8)fn_8010E398(f->u->team, v->team) == 1;
+BOOL aiIsHostile(const F* f, Unit* v) {
+    return (u8)armyRelation(f->u->team, v->team) == 1;
 }
 
 static inline BOOL SideB(u8 k, Unit* me, Unit* v) {
     BOOL r = 0;
     switch (k) {
     case 0:
-        r = (u8)fn_8010E398(me->team, v->team) == 0;
+        r = (u8)armyRelation(me->team, v->team) == 0;
         break;
     case 1:
-        r = (u8)fn_8010E398(me->team, v->team) == 1;
+        r = (u8)armyRelation(me->team, v->team) == 1;
         break;
     case 2:
-        r = (u8)fn_8010E398(me->team, v->team) == 2;
+        r = (u8)armyRelation(me->team, v->team) == 2;
         break;
     case 3:
         r = 1;
@@ -95,13 +96,13 @@ static inline BOOL SideTest(Unit* me, u8 k, Unit* v) {
     BOOL r = 0;
     switch (k) {
     case 0:
-        r = (u8)fn_8010E398(me->team, v->team) == 0;
+        r = (u8)armyRelation(me->team, v->team) == 0;
         break;
     case 1:
-        r = (u8)fn_8010E398(me->team, v->team) == 1;
+        r = (u8)armyRelation(me->team, v->team) == 1;
         break;
     case 2:
-        r = (u8)fn_8010E398(me->team, v->team) == 2;
+        r = (u8)armyRelation(me->team, v->team) == 2;
         break;
     case 3:
         r = 1;
@@ -111,7 +112,7 @@ static inline BOOL SideTest(Unit* me, u8 k, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-int fn_80161FA4(const F* f, Unit* v) {
+int aiSelectPersonIs(const F* f, Unit* v) {
     BOOL t = SideTest(f->u, f->k, v);
     int r = 0;
     if (t != 0 && fn_80291188(F_STR(f), PNAME(v)) == 0) {
@@ -121,7 +122,7 @@ int fn_80161FA4(const F* f, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-int fn_801620A0(const F* f, Unit* v) {
+int aiSelectPersonIsNot(const F* f, Unit* v) {
     BOOL t = SideTest(f->u, f->k, v);
     int r = 0;
     if (t != 0 && fn_80291188(F_STR(f), PNAME(v)) != 0) {
@@ -161,7 +162,7 @@ static inline u32 NameInW(const char* n, u32 s) {
 #endif
 
 #pragma use_lmw_stmw off
-BOOL fn_8016219C(const F* f, Unit* v) {
+BOOL aiSelectPersonInList(const F* f, Unit* v) {
     BOOL r = SideB(f->k, f->u, v);
     if (r != 0) {
         r = F_NAMEIN(PNAME(v), f);
@@ -170,7 +171,7 @@ BOOL fn_8016219C(const F* f, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-BOOL fn_801622AC(const F* f, Unit* v) {
+BOOL aiSelectPersonNotInList(const F* f, Unit* v) {
     BOOL r = SideB(f->k, f->u, v);
     if (r != 0) {
         r = F_NAMEIN(PNAME(v), f) == 0;
@@ -179,7 +180,7 @@ BOOL fn_801622AC(const F* f, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-BOOL fn_801623C4(const F* f, Unit* v) {
+BOOL aiSelectClassInList(const F* f, Unit* v) {
     BOOL r = SideB(f->k, f->u, v);
     if (r != 0) {
         r = F_NAMEIN(JNAME(v), f);
@@ -188,7 +189,7 @@ BOOL fn_801623C4(const F* f, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-BOOL fn_801624D4(const F* f, Unit* v) {
+BOOL aiSelectClassNotInList(const F* f, Unit* v) {
     BOOL r = SideB(f->k, f->u, v);
     if (r != 0) {
         r = F_NAMEIN(JNAME(v), f) == 0;
@@ -197,7 +198,7 @@ BOOL fn_801624D4(const F* f, Unit* v) {
 }
 
 #pragma use_lmw_stmw off
-int fn_801625EC(const G* f, Unit* v) {
+int aiSelectCurrentTarget(const G* f, Unit* v) {
     BOOL t = SideTest(f->u, f->k, v);
     int r = 0;
 #if TARGET_PC
@@ -218,30 +219,30 @@ struct H {
     u8 k;      /* 0xC */
 };
 
-extern int fn_80121DEC(Unit*);
+extern int unitIsBoss(Unit*);
 
 #pragma use_lmw_stmw off
-int fn_80162D24(const G* f, Unit* v) {
+int aiSelectLinkedUnit(const G* f, Unit* v) {
     BOOL t = SideTest(f->u, f->k, v);
     int r = 0;
-    if (t != 0 && v == fn_80106F54(f->u->ai)) {
+    if (t != 0 && v == gameDataTeamRecordGetWord0(f->u->ai)) {
         r = 1;
     }
     return r;
 }
 
 #pragma use_lmw_stmw off
-int fn_80162E1C(const G* f, Unit* v) {
+int aiSelectBoss(const G* f, Unit* v) {
     BOOL t = SideTest(f->u, f->k, v);
     int r = 0;
-    if (t != 0 && fn_80121DEC(v) != 0) {
+    if (t != 0 && unitIsBoss(v) != 0) {
         r = 1;
     }
     return r;
 }
 
 #pragma use_lmw_stmw off
-BOOL fn_80162FDC(void* f, Unit* unused, int x, int y) {
+BOOL aiTileIsActionDestination(void* f, Unit* unused, int x, int y) {
     BOOL r = 0;
     if (x == lbl_803CA870.x && y == lbl_803CA870.y) {
         r = 1;
@@ -250,7 +251,7 @@ BOOL fn_80162FDC(void* f, Unit* unused, int x, int y) {
 }
 
 #pragma use_lmw_stmw off
-void fn_80163010(void) {}
+void aiHookNop(void) {}
 
 struct Sv {
     u8 pad[0x22D];
@@ -263,7 +264,7 @@ struct Sv {
 };
 
 #pragma use_lmw_stmw off
-void fn_80163014(Sv* s, Unit* u) {
+void aiStateSave(Sv* s, Unit* u) {
     s->b = lbl_804183F0.b1;
     s->p[0] = *(u32*)((u8*)u + 0x394);
     s->p[1] = *(u32*)((u8*)u + 0x398);
@@ -279,28 +280,28 @@ void fn_80163014(Sv* s, Unit* u) {
 }
 
 #if TARGET_PC
-extern FE10_PROTO void fn_801293F0(Unit*, p32arg);
-extern FE10_PROTO void fn_80129438(Unit*, p32arg);
-extern FE10_PROTO void fn_80129480(Unit*, p32arg);
-extern FE10_PROTO void fn_801294C8(Unit*, p32arg);
-extern FE10_PROTO void fn_80129510(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiAttackSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiMoveSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiTwiceMoveSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiHealSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiMoveTypeTable(Unit*, p32arg);
 #else
-extern void fn_801293F0(Unit*, u32);
-extern void fn_80129438(Unit*, u32);
-extern void fn_80129480(Unit*, u32);
-extern void fn_801294C8(Unit*, u32);
-extern void fn_80129510(Unit*, u32);
+extern void unitSetAiAttackSeq(Unit*, u32);
+extern void unitSetAiMoveSeq(Unit*, u32);
+extern void unitSetAiTwiceMoveSeq(Unit*, u32);
+extern void unitSetAiHealSeq(Unit*, u32);
+extern void unitSetAiMoveTypeTable(Unit*, u32);
 #endif
 
 #pragma use_lmw_stmw off
-void fn_80163080(Sv* s, Unit* u) {
+void aiStateRestore(Sv* s, Unit* u) {
     if (u != NULL) {
         lbl_804183F0.b1 = s->b;
-        fn_801293F0(u, s->p[0]);
-        fn_80129438(u, s->p[1]);
-        fn_80129480(u, s->p[2]);
-        fn_801294C8(u, s->p[3]);
-        fn_80129510(u, s->p[4]);
+        unitSetAiAttackSeq(u, s->p[0]);
+        unitSetAiMoveSeq(u, s->p[1]);
+        unitSetAiTwiceMoveSeq(u, s->p[2]);
+        unitSetAiHealSeq(u, s->p[3]);
+        unitSetAiMoveTypeTable(u, s->p[4]);
         u->w3B4 = s->fl;
         *(u16*)((u8*)u + 0x3B8) = s->h;
         ((u8*)u)[0x3B0] = s->c[0];
@@ -361,40 +362,40 @@ static inline BOOL NearT(const J* f, Unit* v) {
 /* from fn_80161E04.cpp */
 #pragma use_lmw_stmw off
 
-extern void fn_80167704(u8*);
-extern void fn_8010CC50(void*, s8*, s8*);
-extern u8* fn_80060728(u8*);
-extern void fn_80166720(Unit*);
+extern void aiBuildThreatMap(u8*);
+extern void spawnTableDestinationAverage(void*, s8*, s8*);
+extern u8* gameDataSettingsPtr(u8*);
+extern void aiBuildDangerMap(Unit*);
 extern void* lbl_803870A8[][5];
-extern int fn_80127520(Unit*);
-extern int fn_8016D144(Unit*);
-extern void fn_8002742C(u8*, int);
+extern int unitEquippedWeaponIndex(Unit*);
+extern int aiBestWeaponSlot(Unit*);
+extern void battleSequenceRunWithVantageRoll(u8*, int);
 extern u8 lbl_803C8E80[];
 #if TARGET_PC
 struct BA { FE10_P32(Unit) u; s8 x; s8 y; u8 p; u8 e; int a; int b; };
 #else
 struct BA { Unit* u; s8 x; s8 y; u8 p; u8 e; int a; int b; };
 #endif
-extern void fn_800269E4(u8*, const BA&, const BA&);
+extern void battleInitFromBlocks(u8*, const BA&, const BA&);
 #pragma use_lmw_stmw on
-void* fn_80161CD0(Unit* u) {
+void* aiSummonGroupPickSafest(Unit* u) {
     void* r;
     void** p;
     int best;
     s8 x;
     s8 y;
-    fn_80167704(u->team);
+    aiBuildThreatMap(u->team);
     r = NULL;
-    p = lbl_803870A8[fn_80060728(lbl_803CAB38)[0x11]];
+    p = lbl_803870A8[gameDataSettingsPtr(lbl_803CAB38)[0x11]];
     best = 0xFFFF;
     for (; *p != NULL; p++) {
-        fn_8010CC50(*p, &x, &y);
+        spawnTableDestinationAverage(*p, &x, &y);
         if (lbl_803EC898.g3[x + y * 0x40] < best) {
             r = *p;
             best = lbl_803EC898.g3[x + y * 0x40];
         }
     }
-    fn_80166720(u);
+    aiBuildDangerMap(u);
     return r;
 }
 #pragma use_lmw_stmw off

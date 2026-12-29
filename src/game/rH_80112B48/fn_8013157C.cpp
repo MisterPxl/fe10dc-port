@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_8013157C (round 22, exact; check with --symbol-map fn_8013157C.symbols.json).
+ * cameraVtablesStaticInit (round 22, exact; check with --symbol-map cameraVtablesStaticInit.symbols.json).
  *
  * This is the compiler-generated static initialiser (__sinit) of the file that defines three static
  * camera objects. In the original source they are something like
@@ -99,7 +100,7 @@ static inline Cam2* CtorC(Cam2* o)
     return o;
 }
 
-void fn_8013157C(void)
+void cameraVtablesStaticInit(void)
 {
     CtorA(&s0);
     CtorB(&s1);

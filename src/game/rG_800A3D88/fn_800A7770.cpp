@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Finds a record in table lbl_804CB654 by its name, or by its two secondary names.
@@ -8,10 +9,10 @@ struct Rec { FE10_P32(const char) m0; FE10_P32(const char) m4; FE10_P32(const ch
 struct Rec { const char* m0; const char* m4; const char* m8; u8 pc[8]; };
 #endif
 extern u8* lbl_804CB654;
-u32 fn_80109A2C(u8**);
+u32 bufReadBE16(u8**);
 int fn_80291188(const char*, const char*);
 #pragma use_lmw_stmw on
-Rec* fn_800A7770(const char* a, const char* b, const char* c) {
+Rec* battleAnimDataFind(const char* a, const char* b, const char* c) {
     u8* r;
 int j;
 int n;
@@ -23,8 +24,8 @@ Rec* p;
 int i;
 const char* s;
     r = lbl_804CB654;
-    n = (u16)fn_80109A2C(&r);
-    fn_80109A2C(&r);
+    n = (u16)bufReadBE16(&r);
+    bufReadBE16(&r);
     base = (Rec*)r;
     p = base;
     if (c != NULL && *c != 0) {

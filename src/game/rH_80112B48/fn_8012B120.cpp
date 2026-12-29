@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Item-usable checks, 8012B120..8012BA08. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
@@ -13,21 +14,21 @@ struct Item {
 #endif
 };
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern int fn_8012ADC8(Unit*, Item*);
-extern int fn_800CD4DC(void);
-extern u8* fn_80111850(Item*);
-extern int fn_801118C0(Unit*, Item*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern int unitCanUseItem(Unit*, Item*);
+extern int gameControllerWord60(void);
+extern u8* itemUseEffectHandlerFind(Item*);
+extern int itemUseEffectCanUse(Unit*, Item*);
 extern void* lbl_804CA4EC;
 extern void* lbl_804CA4FC;
 
 static inline BOOL ItemT(Unit* u, Item* it, u64 f) {
     if (f & 4) {
-        if (fn_8011B77C(u->skills, lbl_804CA4FC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4FC)) {
             return 1;
         }
-        if (fn_8011B77C(u->skills, lbl_804CA4EC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4EC)) {
             return 1;
         }
         return 0;
@@ -51,7 +52,7 @@ static inline BOOL ItemW1(Unit* u, Item* it, u64 f) {
     if (ItemT(u, it, f) == 0) {
         return 0;
     }
-    return fn_8012ADC8(u, it) != 0;
+    return unitCanUseItem(u, it) != 0;
 }
 
 static inline BOOL ItemW2(Unit* u, Item* it, u64 f) {
@@ -61,14 +62,14 @@ static inline BOOL ItemW2(Unit* u, Item* it, u64 f) {
     if (ItemT(u, it, f) == 0) {
         return 0;
     }
-    return fn_8012ADC8(u, it) != 0;
+    return unitCanUseItem(u, it) != 0;
 }
 
 static inline BOOL ItemA40(Unit* u, Item* it, u64 f) {
     if (!(f & 0x40)) {
         return 0;
     }
-    return fn_8012ADC8(u, it);
+    return unitCanUseItem(u, it);
 }
 
 static inline BOOL ItemA20(Item* it, u64 f) {
@@ -115,7 +116,7 @@ static inline BOOL ItemCanF(Unit* u, Item* it, u64 f) {
 }
 
 
-BOOL fn_8012B120(Unit* u, Item* it) {
+BOOL unitItemUseGateWithPrecheck(Unit* u, Item* it) {
     u64 f = it->flags;
     if (f & 0x20) {
         return 1;
@@ -124,7 +125,7 @@ BOOL fn_8012B120(Unit* u, Item* it) {
 }
 
 static inline BOOL ItemChk(Item* it, int k) {
-    u8* p = fn_80111850(it);
+    u8* p = itemUseEffectHandlerFind(it);
     if (p == 0) {
         return 0;
     }
@@ -139,29 +140,29 @@ static inline BOOL ItemChk(Item* it, int k) {
     return p[k];
 }
 
-BOOL fn_8012B35C(Unit* u, Item* it) {
+BOOL unitCanActOnItem(Unit* u, Item* it) {
     u64 f = it->flags;
     if (f & 0x20) {
-        if (fn_800CD4DC() == 0x13) {
+        if (gameControllerWord60() == 0x13) {
             if (ItemChk(it, 4) == 0) {
                 return 0;
             }
-            return fn_801118C0(u, it);
+            return itemUseEffectCanUse(u, it);
         }
         if (ItemChk(it, 5) == 0) {
             return 0;
         }
-        return fn_801118C0(u, it);
+        return itemUseEffectCanUse(u, it);
     }
     return ItemCanF(u, it, f);
 }
 
-BOOL fn_8012B63C(Unit* u, Item* it) {
+BOOL unitItemUseGateOffensive(Unit* u, Item* it) {
     u64 f = it->flags;
     return ItemCanF(u, it, f);
 }
 
-BOOL fn_8012B868(Unit* u, Item* it) {
+BOOL unitCanUseWeaponFlagItem(Unit* u, Item* it) {
     u64 f = it->flags;
     return ItemCanW(u, it, f);
 }

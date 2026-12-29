@@ -1,26 +1,27 @@
-/* fn_801B6B18 (round 22, agent r22b): class `regs`, 10 words differ.
+#include "game/names.h"
+/* unitListDrawSortieCaption (round 22, agent r22b): class `regs`, 10 words differ.
  * Unit list window draw. Mode 1: count the units of list 0 without flag 0x10 (deployed
  * count), mode 2: the units of list 5 with flag 0x400000; then print "label  d/n" against
  * the limit lbl_803E7320[0], with a different label when the count is short (and
- * fn_800D0AE4(0, n - d) to format the difference). Otherwise the current page's draw
+ * messageArgSetInt(0, n - d) to format the difference). Otherwise the current page's draw
  * (vfunc 0x18) at (48, 18).
  * Built with tools/equiv/mkself.py from ../fn_801B7644.cpp and wip/fn_801B6B18.cpp; the
  * parent's LPage slot 0x18 is declared here as draw(tex, x, y) (it was a no-argument v18).
  * Bugs fixed in the old fragment (checked against the original constants):
- *  - the alpha/depth value passed to fn_8007E720 is -0.1f (lbl_804CF334), not 5.0f;
+ *  - the alpha/depth value passed to gfxDepthAdd is -0.1f (lbl_804CF334), not 5.0f;
  *  - the page is drawn at (48.0f, 18.0f) (lbl_804CF338/33C), not (0, 0).
  * (check_func.py -v reports both as "constant ... but original has".)
  * Codegen: the 0x10 flag test is `s64 m = k;` from `int k = 0x10` (the unfolded zero high
  * word `srawi r0,r4,31`), and the counters are zeroed after the render-state calls.
  * Remaining: the count d and the limit n swap r29/r30 in mode 1 (so the `mr r7`/`mr r8`
- * before the two fn_800CB278 calls name the other register; d still goes in r7 and n in
+ * before the two textDrawFormattedSimple calls name the other register; d still goes in r7 and n in
  * r8). symcheck --anon --xargs: 50 blocks, 0 differ.
  */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
 
-/* unit list window: input handling. Same layout as fn_801B78F0. */
+/* unit list window: input handling. Same layout as unitListOpen. */
 struct W2 { u32 a, b; };
 struct LStat { W2 a; u16 hit; s8 atk; s8 avo; s8 crit; s8 cavo; u8 rmax; u8 rmin; };
 #if TARGET_PC   /* 0x1C-byte Wii records (allocated as 0xFE x 0x1C) */
@@ -128,58 +129,58 @@ extern u32 lbl_804CB700;
 extern char lbl_8036DEB0[];
 extern u8 lbl_803CAB38[];
 extern u32 lbl_8041EB20[];
-extern void fn_80253EE4(const char* s, f32 v);
-extern void fn_80083DC4(void* p, int r);
-extern void fn_80083B78(void* p);
-extern void fn_80081A90(void* p);
-extern void fn_8017A968(void* p, const char* s);
-extern void fn_80179888(void* p, int a);
-extern f32 fn_8001EBC8(int m, f32 a, f32 b, f32 c, f32 d);
-extern int fn_801B76F8(LView* p);
-extern void fn_801791E0(void* p);
-extern void fn_8005874C(LView* p);
-extern void fn_80024640(LView* p);
-extern void fn_800FAFF0(u8* u, int a);
-extern int fn_801A2224(void* h);
-extern void fn_801A1CFC(void* h);
-extern void fn_801A1AC4(void* h, void* p, const char* s, f32 x, f32 y);
-extern void fn_801A1DCC(void* h, const char* s, f32 x, f32 y);
-extern u8* fn_80060728(void* p);
+extern void soundSfxStart(const char* s, f32 v);
+extern void procScriptGotoState(void* p, int r);
+extern void nodeUnblock(void* p);
+extern void nodeDestroy(void* p);
+extern void captionPanelSetLabel(void* p, const char* s);
+extern void scrollbarSetScrollRow(void* p, int a);
+extern f32 easeOutCurve(int m, f32 a, f32 b, f32 c, f32 d);
+extern int unitListPageLeft(LView* p);
+extern void scrollArrowStartNudge(void* p);
+extern void prepBeginBattleAskOpen(LView* p);
+extern void confirmExitReinforce(LView* p);
+extern void cursorMoveToUnit(u8* u, int a);
+extern int helpWindowIsOpen(void* h);
+extern void helpWindowClose(void* h);
+extern void helpWindowOpenFromList(void* h, void* p, const char* s, f32 x, f32 y);
+extern void helpWindowShowText(void* h, const char* s, f32 x, f32 y);
+extern u8* gameDataSettingsPtr(void* p);
 extern void fn_80079210(void* p);
-extern void fn_80079474(void* p);
-extern void fn_80006EE0(void* p);
-extern void fn_8017AB5C(void* p, int a);
-extern void fn_801795E8(void* p, int a);
-extern void fn_8001D424(void* p);
+extern void heapFreeMainTwin(void* p);
+extern void gActorDestroy(void* p);
+extern void textEffectDtor(void* p, int a);
+extern void scrollArrowsDtor(void* p, int a);
+extern void sheetHandleRelease(void* p);
 
 
-extern const u8* fn_800CD204(int);
-extern void fn_800800D4(int);
-extern void fn_80080330(f32, f32);
-extern void fn_80080308(void);
+extern const u8* textColourGet(int);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadPos(f32, f32);
+extern void gfxDrawEnd(void);
 typedef struct C4 { u8 r, g, b, a; } C4;
-extern void fn_80080508(C4);
-extern void fn_80080B00(int, const u8*, f32);
-extern void fn_80080C24(const char*);
+extern void gfxSetColourPacked(C4);
+extern void gfxTextSetOffsetXColour(int, const u8*, f32);
+extern void gfxAppendText(const char*);
 extern int fn_80290C84(char*, const char*, void*);
-extern void fn_801B5EB4(int, int, const char*, f32, f32);
-extern void fn_801B6EBC(int, int, u32, const char*, ...);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E7B4(void);
-extern void fn_8007E7DC(int);
-extern void fn_8007E720(f32);
+extern void unitListTextDrawShaded(int, int, const char*, f32, f32);
+extern void textDrawFormatted(int, int, u32, const char*, ...);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxClearStateCallback(void);
+extern void gfxSetAlphaScale(int);
+extern void gfxDepthAdd(f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern const char* fn_800D0864(const char*);
-extern void fn_800CB278(int, int, int, const char*, ...);
-extern void fn_800D0AE4(int, int);
-extern const char* fn_80118C44(void*);
-extern void fn_801791D8(void*, int);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern const char* messageTextResolve(const char*);
+extern void textDrawFormattedSimple(int, int, int, const char*, ...);
+extern void messageArgSetInt(int, int);
+extern const char* personDisplayName(void*);
+extern void scrollArrowSetDirection(void*, int);
 #if TARGET_PC
 typedef struct LHead { FE10_P32(u8) head; u32 a, b; } LHead;
 #else
@@ -195,11 +196,11 @@ typedef struct va_list_ { char gpr; char fpr; char reserved[2]; FE10_P32(char) i
 #else
 typedef struct va_list_ { char gpr; char fpr; char reserved[2]; char* input_arg_area; char* reg_save_area; } va_list_;
 #endif
-void fn_801B6EBC(int x, int y, u32 col, const char* fmt, ...);
+void textDrawFormatted(int x, int y, u32 col, const char* fmt, ...);
 
-void fn_801B7644(LPage* g, void* a, void* e, int k, f32 x, f32 y);
+void helpListCellDrawClassAnim(LPage* g, void* a, void* e, int k, f32 x, f32 y);
 
-void fn_801BA814(LPage* g, void* a, void* e, int k, f32 x, f32 y);
+void helpListTalkCellDraw(LPage* g, void* a, void* e, int k, f32 x, f32 y);
 
 
 static inline BOOL Vis(LView* p, int i) {
@@ -209,7 +210,7 @@ static inline BOOL Vis(LView* p, int i) {
     if (i >= f && i <= l) return 1;
     return 0;
 }
-void fn_801B739C(LPage* g, LView* p, int page);
+void unitListPageContentDraw(LPage* g, LView* p, int page);
 
 }
 
@@ -217,30 +218,30 @@ void fn_801B739C(LPage* g, LView* p, int page);
 extern "C" {
 extern "C" {
 static inline void Count(int d, int n, const char* full, const char* rest) {
-    fn_8007E154();
-    fn_8007E720(-0.1f);
-    fn_8007E174(0, 0x13);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-0.1f);
+    gfxStateLoadTexture(0, 0x13);
+    gfxStateEnd();
     if (d == n) {
-        fn_800CB278(0x2C, 0x17, 0x33, fn_800D0864(full));
-        fn_800CB278(0xE8, 0x17, 1, STR(0x12), d, n);
+        textDrawFormattedSimple(0x2C, 0x17, 0x33, messageTextResolve(full));
+        textDrawFormattedSimple(0xE8, 0x17, 1, STR(0x12), d, n);
     } else {
-        fn_800D0AE4(0, n - d);
-        fn_800CB278(0x2C, 0x17, 0x33, fn_800D0864(rest));
-        fn_800CB278(0xE8, 0x17, 1, STR(0x2F), d, n);
+        messageArgSetInt(0, n - d);
+        textDrawFormattedSimple(0x2C, 0x17, 0x33, messageTextResolve(rest));
+        textDrawFormattedSimple(0xE8, 0x17, 1, STR(0x2F), d, n);
     }
 }
-void fn_801B6B18(LView* p) {
+void unitListDrawSortieCaption(LView* p) {
     switch (p->x6C) {
     case 1: {
         s16 d;
         int k = 0x10;
         s64 m = k;
         u8* u;
-        fn_8007E154();
-        fn_8007E7B4();
-        fn_8007E7DC(0xFF);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxClearStateCallback();
+        gfxSetAlphaScale(0xFF);
+        gfxStateEnd();
         d = 0;
         for (u = lbl_804CB814[0].head; u != 0; ) {
 #if TARGET_PC
@@ -261,10 +262,10 @@ void fn_801B6B18(LView* p) {
     case 2: {
         s16 d;
         u8* u;
-        fn_8007E154();
-        fn_8007E7B4();
-        fn_8007E7DC(0xFF);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxClearStateCallback();
+        gfxSetAlphaScale(0xFF);
+        gfxStateEnd();
         d = 0;
         for (u = lbl_804CB814[5].head; u != 0; ) {
 #if TARGET_PC

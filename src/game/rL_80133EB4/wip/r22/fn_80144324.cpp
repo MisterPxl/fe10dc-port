@@ -1,13 +1,14 @@
-/* fn_80144324 (round 22, agent r22b): complete draft, class `other` (0x188 bytes, original 0x194).
- * Cloud layer scroll: if the weather proc (fn_80083B84(lbl_80386540)) is active and
- * fn_80068D74() allows it, advance the cloud texture offset (+0x30, +0x34) by
+#include "game/names.h"
+/* procMapCloudUpdate (round 22, agent r22b): complete draft, class `other` (0x188 bytes, original 0x194).
+ * Cloud layer scroll: if the weather proc (procFindByScript(lbl_80386540)) is active and
+ * mapVisualizeIsUnheld() allows it, advance the cloud texture offset (+0x30, +0x34) by
  * wind (+0x48, +0x4C) * speed (+0x3C), build a look-at matrix from eye
  * (32 + x, 32 + y, 10) to target (32 + x, 32 + y, -10) with up (0, -1, 0)
  * (C_MTXLookAt = fn_80312AC0(m, eye, up, target)), a light-space ortho
  * (fn_80312D2C(m, -32, 32, -32, 32, 0.5, 0.5, 0.5, 0.5)) and store ortho * view at +0x3C
  * (fn_80312378 = PSMTXConcat).
  * sTab is the real .rodata table lbl_80369A08 (four Vecs; [2] is unused here), mapped by
- * fn_80144324.symbols.json.
+ * procMapCloudUpdate.symbols.json.
  *
  * What differs: scheduling and registers. The stack layout, word copies and the re-read
  * of c->x30/c->x34 for the eye (the aliasing store through T's reference) now follow the
@@ -43,8 +44,8 @@ struct WxP {
 static const Vec sTab[4] = {{0.0f, 0.0f, -10.0f}, {0.0f, 0.0f, 10.0f}, {0.0f, -1.0f, 0.0f}, {0.0f, -1.0f, 0.0f}};
 extern "C" {
 extern u8 lbl_80386540[];
-extern WxP* fn_80083B84(void*);
-extern int fn_80068D74(void);
+extern WxP* procFindByScript(void*);
+extern int mapVisualizeIsUnheld(void);
 extern void fn_80312AC0(Mtx*, Vec*, Vec*, Vec*);
 extern void fn_80312D2C(Mtx*, f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_80312378(Mtx*, Mtx*, Mtx*);
@@ -53,11 +54,11 @@ static inline Vec& T(Vec& t, f32 x, f32 y) { t.x = x; t.y = y; return t; }
 static inline Vec Mk(const Vec& s, f32 x, f32 y) { Vec t = s; t.x = x; t.y = y; return t; }
 static inline void Look(Mtx* m, Vec u, Vec e, Vec t) { fn_80312AC0(m, &e, &u, &t); }
 
-void fn_80144324(Cloud* c) {
+void procMapCloudUpdate(Cloud* c) {
     const Vec* tab = sTab;
-    WxP* w = fn_80083B84(lbl_80386540);
+    WxP* w = procFindByScript(lbl_80386540);
     if (w->x30 == 0) return;
-    if (fn_80068D74() == 0) return;
+    if (mapVisualizeIsUnheld() == 0) return;
     Mtx mp;
     Mtx mv;
 #if TARGET_PC

@@ -1,4 +1,5 @@
-/* fn_80138FF8 (0x96C): functionally equal at `regs` level (tools/check_regs.py, round 20; 194 words differ in
+#include "game/names.h"
+/* sceneryEntriesApplyOnLoad (0x96C): functionally equal at `regs` level (tools/check_regs.py, round 20; 194 words differ in
  * registers). From the round 14 draft in wip/near4.cpp, which was `other` for two reasons, both fixed here:
  *   - the adjacent-door search is now an inline (`Near`) that returns as soon as a mesh is found; `if (m) return m;`
  *     gives the original's `beq; b` pair where the old `if (m2 == 0) {...}` gave one `bne`;
@@ -25,31 +26,31 @@ struct Emit { u8 pad0[0x14]; Mesh* mesh; };
 extern "C" {
 extern MapEvVec lbl_803CB770;
 extern u8 lbl_803EC898[];
-extern int fn_800660E8(MapEvVec*);
-extern void fn_80065E4C(MapEv*, int);
-extern int fn_801CA274(Mesh*, int, int);
-extern void fn_801CA300(Mesh*);
-extern void fn_801CA4FC(Mesh*, int);
-extern void fn_801CA444(Mesh*, int);
-extern void fn_801CA3E4(Mesh*, int);
-extern void fn_801CA33C(Mesh*, int, int);
+extern int mapObjCountGet(MapEvVec*);
+extern void mapObjEffectSpawn(MapEv*, int);
+extern int sceneryEntryRectContains(Mesh*, int, int);
+extern void sceneryEntryAnimClampEnd(Mesh*);
+extern void sceneryEntryDoorOpenInstant(Mesh*, int);
+extern void sceneryEntryOpenInstant(Mesh*, int);
+extern void sceneryEntrySetVisible(Mesh*, int);
+extern void sceneryEntrySetLampLevel(Mesh*, int, int);
 #if TARGET_PC
-extern int fn_80135C44(MapModel*, Mesh*, ptr32<Mesh>*, int);
+extern int sceneryCollectAdjacent(MapModel*, Mesh*, ptr32<Mesh>*, int);
 #else
-extern int fn_80135C44(MapModel*, Mesh*, Mesh**, int);
+extern int sceneryCollectAdjacent(MapModel*, Mesh*, Mesh**, int);
 #endif
-extern int fn_8013599C(MapModel*, int, int, u32, u32, Mesh**);
-extern void fn_80272624(Emit*, f32);
-extern void fn_801379F8(MapModel*, int);
-extern void fn_80114D00(void*);
-extern void fn_8013A638(MapModel*);
-extern void fn_8012D908(void);
+extern int sceneryCollectEntriesAtPoint(MapModel*, int, int, u32, u32, Mesh**);
+extern void sceneryEntrySoundVolumeSet(Emit*, f32);
+extern void sceneryRefreshTerrainAfterChange(MapModel*, int);
+extern void mapUnitsAndFogRefresh(void*);
+extern void sceneryApplySightMode(MapModel*);
+extern void unitsRefreshMapPositionsActiveArmies(void);
 
 #define FIND(COND, M, I, O, X, Y, L) \
     for (I = mm->nMesh - 1, O = I * 0xD0; I >= 0; O -= 0xD0, I--) { \
         M = (Mesh*)((u8*)mm->mesh + O); \
         u32 f = M->group->flags; \
-        if (COND) { switch (fn_801CA274(M, X, Y)) { case 0: break; default: goto L; } } \
+        if (COND) { switch (sceneryEntryRectContains(M, X, Y)) { case 0: break; default: goto L; } } \
     } \
     M = 0; \
 L:
@@ -106,7 +107,7 @@ static inline Mesh* Near(MapModel* mm, int x, int y) {
     }
     return 0;
 }
-void fn_80138FF8(MapModel* mm) {
+void sceneryEntriesApplyOnLoad(MapModel* mm) {
     /*P*/
     int ii1;
     int oo1;
@@ -160,30 +161,30 @@ void fn_80138FF8(MapModel* mm) {
 #else
     Mesh* buf[16];
 #endif
-    for (i = 0, off0 = 0; i < fn_800660E8(&lbl_803CB770); off0 += 8, i++) {
+    for (i = 0, off0 = 0; i < mapObjCountGet(&lbl_803CB770); off0 += 8, i++) {
         MapEv* e = (MapEv*)((u8*)lbl_803CB770.p + off0);
         x = e->x;
         y = e->y;
         switch (e->kind) {
         case 0x24:
             FIND(A(0x40000), mm1, ii1, oo1, x, y, L1)
-            if (mm1) fn_801CA300(mm1);
+            if (mm1) sceneryEntryAnimClampEnd(mm1);
             break;
         case 0x21:
             FIND(B(0x1000), mm2, ii2, oo2, x, y, L2)
             if (mm2) {
-                fn_801CA4FC(mm2, 0);
+                sceneryEntryDoorOpenInstant(mm2, 0);
                 m2 = Near(mm, x, y);
                 mm2 = m2;
                 if (mm2) {
-                    int n = fn_80135C44(mm, mm2, buf, 0);
+                    int n = sceneryCollectAdjacent(mm, mm2, buf, 0);
 #if TARGET_PC
                     ptr32<Mesh>* p = buf;
 #else
                     Mesh** p = buf;
 #endif
                     for (int k = 0; k < n; k++) {
-                        fn_801CA444(*p, 0);
+                        sceneryEntryOpenInstant(*p, 0);
                         p++;
                     }
                 }
@@ -192,64 +193,64 @@ void fn_80138FF8(MapModel* mm) {
         case 0x22:
             FIND(A(0x800), mm3, ii3, oo3, x, y, L3)
             if (mm3) {
-                int n = fn_80135C44(mm, mm3, buf, 0);
+                int n = sceneryCollectAdjacent(mm, mm3, buf, 0);
 #if TARGET_PC
                 ptr32<Mesh>* p = buf;
 #else
                 Mesh** p = buf;
 #endif
                 for (int k = 0; k < n; k++) {
-                    fn_801CA444(*p, 0);
+                    sceneryEntryOpenInstant(*p, 0);
                     p++;
                 }
             }
             break;
         case 0x23:
             FIND(A(0x200), mm4, ii4, oo4, x, y, L4)
-            if (mm4) fn_801CA300(mm4);
+            if (mm4) sceneryEntryAnimClampEnd(mm4);
             break;
         case 0x25:
             FIND(((f & 0x20000) == 0 && (f & 0x800) == 0x800), mm5, ii5, oo5, x, y, L5)
             if (mm5) {
-                fn_801CA3E4(mm5, 0);
+                sceneryEntrySetVisible(mm5, 0);
                 FIND(B(0x20000), mm6, ii6, oo6, x, y, L6)
                 if (mm6) {
-                    fn_801CA300(mm6);
-                    fn_801CA3E4(mm6, 1);
+                    sceneryEntryAnimClampEnd(mm6);
+                    sceneryEntrySetVisible(mm6, 1);
                 }
             }
             break;
         case 0x26:
             FIND(A(0x800), mm7, ii7, oo7, x, y, L7)
-            if (mm7) fn_801CA444(mm7, 0);
+            if (mm7) sceneryEntryOpenInstant(mm7, 0);
             break;
         case 0x27:
             FIND(B(0x10000), mm8, ii8, oo8, x, y, L8)
-            if (mm8) fn_801CA444(mm8, 0);
+            if (mm8) sceneryEntryOpenInstant(mm8, 0);
             break;
         case 0x28:
             FIND(A(0x200), mm9, ii9, oo9, x, y, L9)
-            if (mm9) fn_801CA300(mm9);
+            if (mm9) sceneryEntryAnimClampEnd(mm9);
             break;
         case 0x29:
             FIND(A(0x80000), mm10, ii10, oo10, x, y, L10)
-            if (mm10) fn_801CA3E4(mm10, 0);
+            if (mm10) sceneryEntrySetVisible(mm10, 0);
             break;
         case 6:
             FIND(A(0x10000000), mm11, ii11, oo11, x, y, L11)
             if (mm11) {
-                fn_801CA33C(mm11, 0xFF, 0);
+                sceneryEntrySetLampLevel(mm11, 0xFF, 0);
                 Emit* s = FindEmit(mm, mm11);
-                if (s) fn_80272624(s, 1.0f);
+                if (s) sceneryEntrySoundVolumeSet(s, 1.0f);
             }
             break;
         case 0x12: {
-#if TARGET_PC   /* fn_8013599C fills host pointers; buf is the 32-bit list the loop below reads */
+#if TARGET_PC   /* sceneryCollectEntriesAtPoint fills host pointers; buf is the 32-bit list the loop below reads */
             Mesh* hb[16];
-            int n = fn_8013599C(mm, x, y, 0x1004200, 0x10, hb);
+            int n = sceneryCollectEntriesAtPoint(mm, x, y, 0x1004200, 0x10, hb);
             for (int k = 0; k < n && k < 16; k++) buf[k] = hb[k];
 #else
-            int n = fn_8013599C(mm, x, y, 0x1004200, 0x10, buf);
+            int n = sceneryCollectEntriesAtPoint(mm, x, y, 0x1004200, 0x10, buf);
 #endif
 #if TARGET_PC
             ptr32<Mesh>* p = buf;
@@ -257,23 +258,23 @@ void fn_80138FF8(MapModel* mm) {
             Mesh** p = buf;
 #endif
             for (int k = 0; k < n; k++) {
-                fn_801CA3E4(*p, 0);
+                sceneryEntrySetVisible(*p, 0);
                 p++;
             }
             break;
         }
         case 0x13:
             FIND(A(0x40000000), mm12, ii12, oo12, x, y, L12)
-            if (mm12) fn_801CA3E4(mm12, 1);
+            if (mm12) sceneryEntrySetVisible(mm12, 1);
             break;
         }
     }
-    fn_801379F8(mm, 1);
-    fn_80114D00(lbl_803EC898);
-    fn_8013A638(mm);
-    fn_8012D908();
-    for (int j = 0; j < fn_800660E8(&lbl_803CB770); j++) {
-        fn_80065E4C(&lbl_803CB770.p[j], 0);
+    sceneryRefreshTerrainAfterChange(mm, 1);
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    sceneryApplySightMode(mm);
+    unitsRefreshMapPositionsActiveArmies();
+    for (int j = 0; j < mapObjCountGet(&lbl_803CB770); j++) {
+        mapObjEffectSpawn(&lbl_803CB770.p[j], 0);
     }
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* THP video decode thread: file statics at lbl_80421DB0. */
 #include "game/rI_801DD7D4/fn_thp.h"
 #pragma auto_inline off
@@ -21,8 +22,8 @@ static u8 sQ2[0x20];
 static u32 mQ1[3];
 static u32 mQ2[3];
 #endif
-void fn_80237E24(void*);
-void fn_80237EF0(void*);
+void movieVideoThreadMain(void*);
+void movieVideoThreadMainFromMemory(void*);
 extern int lbl_804CBF78;
 extern int lbl_804CBF7C;
 #if TARGET_PC
@@ -31,24 +32,24 @@ struct RB { FE10_P32(int) ptr; int frame; };
 struct RB { int* ptr; int frame; };
 #endif
 #if TARGET_PC
-FE10_PROTO ptr32<RB> fn_80237C68(void);
-FE10_PROTO ptr32<RB> fn_80237CB0(void);
-FE10_PROTO void fn_80237C9C(ptr32<const void>);
+FE10_PROTO ptr32<RB> moviePopFilledReadBuffer(void);
+FE10_PROTO ptr32<RB> moviePopAudioDoneReadBuffer(void);
+FE10_PROTO void movieReadBufferFree(ptr32<const void>);
 #else
-RB* fn_80237C68(void);
-RB* fn_80237CB0(void);
-void fn_80237C9C(RB*);
+RB* moviePopFilledReadBuffer(void);
+RB* moviePopAudioDoneReadBuffer(void);
+void movieReadBufferFree(RB*);
 #endif
-int fn_80238020(RB*);
+int movieVideoDecodeBlock(RB*);
 
 /* CreateVideoDecodeThread */
-int fn_80237CF8(int prio, void* mem) {
+int movieVideoThreadStart(int prio, void* mem) {
     if (mem != NULL) {
-        if (fn_8031FC48(sThread, fn_80237EF0, mem, sStack + 0x1000, 0x1000, prio, 1) == 0) {
+        if (fn_8031FC48(sThread, movieVideoThreadMainFromMemory, mem, sStack + 0x1000, 0x1000, prio, 1) == 0) {
             return 0;
         }
     } else {
-        if (fn_8031FC48(sThread, fn_80237E24, 0, sStack + 0x1000, 0x1000, prio, 1) == 0) {
+        if (fn_8031FC48(sThread, movieVideoThreadMain, 0, sStack + 0x1000, 0x1000, prio, 1) == 0) {
             return 0;
         }
     }
@@ -58,43 +59,43 @@ int fn_80237CF8(int prio, void* mem) {
     lbl_804CBF7C = 1;
     return 1;
 }
-void fn_80237DCC(void) {
+void movieVideoThreadResume(void) {
     if (lbl_804CBF78 != 0) {
         fn_803202B0(sThread);
     }
 }
 /* VideoDecoder */
-void fn_80237E24(void*) {
+void movieVideoThreadMain(void*) {
     RB* b;
     int skip = 0;
     for (;;) {
         if (lbl_80420420.a7 != 0) {
             while (skip != 0) {
-                b = fn_80237CB0();
+                b = moviePopAudioDoneReadBuffer();
                 {
                     u32 f = (b->frame + lbl_80420420.c0) % lbl_80420420.a50;
                     if (f == lbl_80420420.a50 - 1 && !(lbl_80420420.a6 & 1)) {
-                        fn_80238020(b);
+                        movieVideoDecodeBlock(b);
                     }
                 }
-                fn_80237C9C(b);
+                movieReadBufferFree(b);
                 lbl_80420420.d8++;
                 skip--;
             }
         }
         if (lbl_80420420.a7 != 0) {
-            b = fn_80237CB0();
+            b = moviePopAudioDoneReadBuffer();
         } else {
-            b = fn_80237C68();
+            b = moviePopFilledReadBuffer();
         }
-        skip = fn_80238020(b);
-        fn_80237C9C(b);
+        skip = movieVideoDecodeBlock(b);
+        movieReadBufferFree(b);
     }
 }
 /* VideoDecoderForOnMemory */
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80237EF0(void* mem) {
+void movieVideoThreadMainFromMemory(void* mem) {
     RB rb;
     int size;
     int frame = 0;
@@ -125,7 +126,7 @@ void fn_80237EF0(void* mem) {
             }
         }
         rb.frame = frame;
-        skip = fn_80238020(&rb);
+        skip = movieVideoDecodeBlock(&rb);
         {
             u32 f = (frame + lbl_80420420.c0) % lbl_80420420.a50;
             if (f == lbl_80420420.a50 - 1) {
@@ -151,9 +152,9 @@ void fn_80237EF0(void* mem) {
 /* VideoDecode */
 int fn_8032A274(void*, void*, void*, void*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_80236A48(p32arg);
+FE10_PROTO void movieStartResultSend(p32arg);
 #else
-void fn_80236A48(int);
+void movieStartResultSend(int);
 #endif
 #if TARGET_PC
 struct TS { FE10_P32(void) y; FE10_P32(void) u; FE10_P32(void) v; int frame; };
@@ -165,7 +166,7 @@ static inline TS* popFreeTS(void) {
     fn_8031D34C(sQ1, &m, 1);
     return m;
 }
-int fn_80238020(RB* rb) {
+int movieVideoDecodeBlock(RB* rb) {
     TS* ts;
     u32 i;
     u32* sizes;
@@ -179,7 +180,7 @@ int fn_80238020(RB* rb) {
         case 0:
             if ((lbl_80420420.ac = fn_8032A274(ptr, ts->y, ts->u, ts->v, lbl_80420420.a9c)) != 0) {
                 if (lbl_804CBF7C != 0) {
-                    fn_80236A48(0);
+                    movieStartResultSend(0);
                     lbl_804CBF7C = 0;
                 }
                 fn_80320548(sThread);
@@ -198,7 +199,7 @@ int fn_80238020(RB* rb) {
         sizes++;
     }
     if (lbl_804CBF7C != 0) {
-        fn_80236A48(1);
+        movieStartResultSend(1);
         lbl_804CBF7C = 0;
     }
     return ret;

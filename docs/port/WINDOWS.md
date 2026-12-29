@@ -106,11 +106,11 @@ Windows x64 has three ABI differences from PowerPC EABI and ARM64 AAPCS64 that b
    - Win64 shares 4 positional slots (`rcx/xmm0`, `rdx/xmm1`, `r8/xmm2`, `r9/xmm3`, then stack).
    - `tools/port/win64_abi.py` scans all active `TARGET_PC=1` declarations against canonical definitions (game + forwarded SDK) and emits shadowed copies under `build/port-host/win64_abi/` with zero-overhead `static inline` reordering wrappers and `#line` directives — **without modifying upstream `src/game/` files**.
 2. **Narrow-to-wide integer parameter mismatches**:
-   - On x86-64, a caller declaring `u8`/`u16` may leave garbage in the upper bits of a 32/64-bit register when the callee expects `int`/`u16`/`u32` (e.g., `fn_8002A780`, `fn_80115DEC`).
+   - On x86-64, a caller declaring `u8`/`u16` may leave garbage in the upper bits of a 32/64-bit register when the callee expects `int`/`u16`/`u32` (e.g., `battleResolveHit`, `mapRangeFillFrom`).
    - `win64_abi.py` automatically shims these via `FE10_ASM_SYM` aliases widening arguments to `uintptr_t`, prepended via `FE10_WIN64_ABI_INC`.
    - From the 5th argument on (stack slots) a 4-byte `int` store also leaves the upper half of an 8-byte callee
      slot (pointer, `long long`) as it was. Those slots are widened too, zero-extended (a Wii address in an
-     `int` must not become `0xFFFFFFFF8xxxxxxx`). Found when `fn_800FDDE8` called `fn_80102928(..., int)`
+     `int` must not become `0xFFFFFFFF8xxxxxxx`). Found when `muWalkStart` called `unitAnimRecordStart(..., int)`
      whose 5th parameter is `void* parent`: the parent arrived as `0xC2808F5C00000000` (2026-12-12, 22 files).
    - Calls through a function pointer are not covered by the tool: a callback type must have the width of
      the functions behind it (`fe10_ctordtor`, `os_min.cpp`: `short` flag, `s32` in the destructors).
@@ -125,15 +125,15 @@ Windows x64 has three ABI differences from PowerPC EABI and ARM64 AAPCS64 that b
    - **Virtual calls** (`fe10_vcall`, `fe10_vcall_vt` in `port/include/fe10/vcall.h`): the argument types come
      from the slot as the calling file declares it, sometimes narrower than the method's parameter. On Windows
      and Linux every integer up to 32 bits therefore fills its 8-byte slot, upper half zero (an `int` handed to a
-     `void*` parameter as 6th argument crashed the skill list in the base, 2026-12-26). Found on the forge's price screen: `fn_8021ABE4` passes a
-     `u8` as the 5th argument (stack slot) to `fn_8021A8F4`, which takes an `int`; the values were not drawn (2026-12-13).
+     `void*` parameter as 6th argument crashed the skill list in the base, 2026-12-26). Found on the forge's price screen: `shopInfoDrawWeaponStats` passes a
+     `u8` as the 5th argument (stack slot) to `forgeStatRowDraw`, which takes an `int`; the values were not drawn (2026-12-13).
 3. **Return-to-arg0 implicit pass-through (`r3`/`x0` vs. `rax`/`rcx`)**:
    - On PPC (`r3`) and ARM64 (`x0`), the return register is the same register as argument 0; a few decompiled calls omitted arguments expecting the prior return value to still sit in `r3`/`x0`.
-   - On x86-64, return is `rax` while arg0 is `rcx`, so those sites pass arguments explicitly under `#if TARGET_PC` (e.g., `fn_80053A80 -> fn_800679EC(u)`, `fn_80062454 -> fn_80138FF8(fn_8013B9A8())`, `fn_8004CF18`/`fn_8004D0AC -> fn_8006A144(a, b, c)`).
+   - On x86-64, return is `rax` while arg0 is `rcx`, so those sites pass arguments explicitly under `#if TARGET_PC` (e.g., `activeUnitRefresh -> activeUnitMoveRangeShow(u)`, `hudPresetPlain -> sceneryEntriesApplyOnLoad(sceneryRootGet())`, `ballistaListOverlayStart`/`attackWeaponListOverlayStart -> menuRowItemBattlePrepare(a, b, c)`).
    - `tools/port/argcount_scan.py` (2026-12-12) preprocesses every selected file and lists the calls with fewer
-     arguments than the definition uses: 54,238 calls, two were left, both fixed: `fn_8017F194` (the fade took its
-     base colour from a garbage address) and `fn_800ECCCC -> fn_801125B4`. Calls through pointers and methods are not covered.
-4. **Variadic text formatting (`fn_800CB278` / `3A8` / `520`)**:
+     arguments than the definition uses: 54,238 calls, two were left, both fixed: `fogChangeStart` (the fade took its
+     base colour from a garbage address) and `battleSeqAttackMotionStart -> itemSlotColour`. Calls through pointers and methods are not covered.
+4. **Variadic text formatting (`textDrawFormattedSimple` / `3A8` / `520`)**:
    - Fixed with explicit Win64 variadic shims so text rendering receives arguments cleanly.
 
 ### 3.5 Fault Emulation (`port/rvl-extra/os_min.cpp`, Zydis v4.1.0 VEH)
@@ -230,27 +230,27 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
   address differs between the platforms.
 - **Fixed: return address overwritten by a visitor's tile coordinates** (Prologue, turn 1, enemy
   phase, bot frame 18854; deterministic with `FE10_FAST` on and off and preemption on and off).
-  `EXCEPTION_ILLEGAL_INSTRUCTION` at `0x40160A0C`, the last byte of `call fn_8007E164` in
-  `fn_80074718`. That function was not on the stack and the registers did not fit a return from
-  `fn_8007E164`: a function had returned to an address whose two low bytes had been replaced.
+  `EXCEPTION_ILLEGAL_INSTRUCTION` at `0x40160A0C`, the last byte of `call gfxStateEnd` in
+  `plateStackDraw`. That function was not on the stack and the registers did not fit a return from
+  `gfxStateEnd`: a function had returned to an address whose two low bytes had been replaced.
   A hardware write watchpoint on the slot (DR0/DR7 set from a temporary VEH hook, armed by a
-  `RaiseException` from game code on the crashing thread) showed `fn_8016CF78` storing tile
-  coordinates into its low bytes: `fn_8016CB18` builds an `F3` visitor (vtable, unit, filter:
+  `RaiseException` from game code on the crashing thread) showed `aiTileCallbackVisitNeighboursIfFree` storing tile
+  coordinates into its low bytes: `aiFillTargetListInReach` builds an `F3` visitor (vtable, unit, filter:
   3 pointers) on its stack and walks the map with it; the visitor callbacks of `lbl_80387790` /
-  `lbl_803877C0` (`fn_8016CF78`, `fn_8017293C`) take the object as an `FF`, which has `s8 x, y`
+  `lbl_803877C0` (`aiTileCallbackVisitNeighboursIfFree`, `aiTileCallbackAddIfFreeAlt`) take the object as an `FF`, which has `s8 x, y`
   after the 3 pointers, and write them. On the Wii (12-byte object) the 2 bytes land in stack
-  padding; on Win64 (24-byte object) they landed on `fn_8016CB18`'s return address, which then
+  padding; on Win64 (24-byte object) they landed on `aiFillTargetListInReach`'s return address, which then
   returned to `0x4016yyxx` (`yy`,`xx` = the last tile visited). `F3` (`fn_8016D070.cpp`) and `F3b`
   (`fn_8016CDEC.cpp`) now have the two bytes under `TARGET_PC`. Neither the preemption hijack
   (a ring buffer of hijacks showed none near the slot) nor the VEH emulation was involved. Why
   macOS did not crash was not checked (arm64 frame layout: probably padding after the object).
 - **Fixed: integer division by zero** (1-1, turn 3, enemy phase, frame 95105, and at the end of 1-1):
-  `fn_80009454` (GActor_CreateTrail) sets the trail list's `x2` to 0 and then runs the inlined
+  `gActorTrailBuild` (GActor_CreateTrail) sets the trail list's `x2` to 0 and then runs the inlined
   trail-colour update, which divides by `x2`. PPC `divw` by 0 gives 0 for a non-negative dividend
   (no exception; Dolphin does the same), arm64 gives 0 too; x86 `div` raises
   `EXCEPTION_INT_DIVIDE_BY_ZERO`, so only Windows (and a future Linux x64) crashed. The
   three compiled copies of the loop (`equiv/fn_80009454.c`, `equiv/fn_80009A2C.c`,
-  `fn_80006CF8.c` `fn_8000987C`) use 0 when `x2` is 0 under `TARGET_PC`. Other divisions with a
+  `fn_80006CF8.c` `gActorTrailSetColour`) use 0 when `x2` is 0 under `TARGET_PC`. Other divisions with a
   possibly zero divisor were not swept; the same pattern may exist elsewhere.
 - Debugging method that worked for a corrupted return address: a hardware write watchpoint set
   through the `CONTEXT` a VEH returns (`ContextFlags |= CONTEXT_DEBUG_REGISTERS`, `Dr0` = the
@@ -272,18 +272,18 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
   turn had already ended by itself, and then ended the next player turn too, without healing.
   Fixed in `bot.cpp`; `goto` accepts Arrive / Escape and a chapter id, and the phase log prints the
   chapter id.
-- **Fixed: crash in 1-2** (turn 2, enemy phase, frame 89917, read of `0xFF000000` in `fn_800CB69C`,
-  called through `fn_800CC8AC` from `fn_801CDD5C`, which draws a text label). Three causes at this call:
+- **Fixed: crash in 1-2** (turn 2, enemy phase, frame 89917, read of `0xFF000000` in `textDrawGlyphRun`,
+  called through `textDrawInFont2` from `effectNameBannerTextureRender`, which draws a text label). Three causes at this call:
   1. two colours declared by value where the definition takes their address (PATTERNS.md no. 6);
   2. integers declared before floats where the definition has the floats first. `win64_abi.py` should
      have handled it, but it only saw definitions written out in the source, not those made by a macro
-     (`WRAP(fn_800CC8AC, 2)`). It now expands such macros, and also compares with float-only or
+     (`WRAP(textDrawInFont2, 2)`). It now expands such macros, and also compares with float-only or
      int-only definitions.
   3. the generated shim passed a `const C4&` argument as the 4 bytes of the colour instead of its
-     address. Also fixes `fn_801BE154` (filled rectangle, 5 linked callers), not seen crashing yet.
+     address. Also fixes `unitInfoFrameQuadDraw` (filled rectangle, 5 linked callers), not seen crashing yet.
 - The second cause above affected 42 more declarations, all silently wrong on Windows only: sound play and
-  fade functions (`fn_80250D64`, `fn_80250E38`, `fn_80251838`, `fn_80253EE4`, `fn_802549C4`; name,
-  channel, volume and time in the wrong registers) and `fn_80006D00`. Not checked by ear.
+  fade functions (`soundBgmVolumeRamp`, `soundEnvVolumeRamp`, `soundBgmStartInSlot`, `soundSfxStart`, `soundSfxStartAt`; name,
+  channel, volume and time in the wrong registers) and `animTimeScaleSet`. Not checked by ear.
 - `sigcheck.py` now runs on Windows (same `-fgnuc-version` flag as `host_sources.py`). Its remaining
   `struct-byval` parameter rows in linked files were read: no other harmful one found.
 - `vtest` / `btest` on 1-1 after all this: roll / get / lv / bexp / auto 10,352 / 975 / 3,000 / 3,000 /
@@ -309,34 +309,34 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
     run alone is not frame-exact from one run to the next.
   - `chapter.py --base` does not leave the Ch.4 base (the next-chapter prompt ends in the Items menu);
     starting with `untilmenu 0 300 1 End` and the `SAVE_END` tail (Save, then End) works.
-- **Fixed: crash in chapter id 7**, frame 160887, enemy phase: `fn_80081050` stored the parent
+- **Fixed: crash in chapter id 7**, frame 160887, enemy phase: `procCreate` stored the parent
   `0xC2808F5C00000000` (see 3.4, stack slots). The low half was 0, so the proc was put on root layer 0
   with a 64-bit garbage parent.
-- **Fixed: crash in chapter id 5**, turn 4, enemy phase, frame 51259 (one run in five): `fn_80085F0C`
+- **Fixed: crash in chapter id 5**, turn 4, enemy phase, frame 51259 (one run in five): `nodeRunOpcodes`
   (script interpreter) got `rbx` = `0xbff9ddde411772df` (two floats, -1.95 and 9.47). Found with a
   `FE10_STACK_CHECK` build, which stopped in the same place and named the function: the m2c draft
-  `fn_801024F4` calls `fn_800F7790(&sp8, ...)`, which returns a `Vec` (12 bytes) by value, with a
+  `procMuTransformEffectSpawn` calls `unitModelCentrePosition(&sp8, ...)`, which returns a `Vec` (12 bytes) by value, with a
   4-byte `sp8`; 8 bytes of its caller's saved registers were overwritten. Not only Windows: on arm64 a
   `Vec` comes back in s0-s2, so that call passed `&sp8` as the unit. The same list of small locals
-  showed `fn_800231E4`: a unit list head (12 bytes, `fn_8010DF10`) in an 8-byte local, then its first
+  showed `reinforceChosenUnitsFirst`: a unit list head (12 bytes, `armyListInit`) in an 8-byte local, then its first
   two words read as one host pointer. That one was found by reading, no run had hit it.
 - **Fixed: heap corruption after a class change** (chapter id 11, enemy phase of turn 1). In one run the game thread waited for ever for a file
-  (`fn_8023BF78`), in the next `fn_80079210` unlinked a heap block with a `next` of `0xB5C00000`.
+  (`fileTableLoad`), in the next `fn_80079210` unlinked a heap block with a `next` of `0xB5C00000`.
   `__destroy_arr` (`fn_8028C0D0`, `os_min.cpp`) called the destructors with a `short` flag of -1; the
   destructors take an `s32`, Win64 leaves the upper half of a narrow argument undefined (`movw $0xffff,
-  %dx`), so 65535 > 0 and `fn_80111C24` freed the array elements inside the unit. arm64 macOS extends
+  %dx`), so 65535 > 0 and `itemSlotDtor` freed the array elements inside the unit. arm64 macOS extends
   narrow arguments in the caller: Windows only. The flag is an `int` now. With the fix the same save plays on
   to chapter id 12. The hang of the first run may have been the one below instead.
 - **Intermittent hang while the next map loads (cause found since, see `OSSleepTicks` below).** Twice: end of chapter id 11 (g3, frame 219375)
   and start of chapter id 14 (g5, frame 116249, with the fixes above and the stack check). The game
-  thread waits for ever in `waitLoaded` (`fn_8023BF78` <- `fn_8023F1A4` <- `fn_80139A7C`) for a file entry
+  thread waits for ever in `waitLoaded` (`fileTableLoad` <- `fileLoadByName` <- `zmapLoadResources`) for a file entry
   that never gets flag 0x200000. The stacks of all threads (g5) show the loader threads waiting for
-  messages, four threads suspended in `fn_80237B78` (line 239), and the sound thread running: the
+  messages, four threads suspended in `movieIoThreadMain` (line 239), and the sound thread running: the
   system is alive and the file request is lost, or one of its steps is. Three more loads of the same
   map from its base save went through.
   Not reproduced that day: 115 bot runs through those same loads without it, several games
   at once (CPU load), 45 of them with the builds of g3 and g5 themselves. Found on the way: plain
-  read-modify-writes of the entry's flags were left (`fn_802384F0`, `fn_8023B894`, `fn_8023F7EC`); a thread
+  read-modify-writes of the entry's flags were left (`fileEntryLoadFinished`, `fileArchiveReleaseCopies`, `fileTableSetFlags`); a thread
   switch inside one can drop the loader's 0x200000. They are atomic now, as in `fn_fe.h`, but nothing
   shows that this was the cause. `FE10_WATCHDOG` now prints the last 120 events of the file loader
   (`FE_EV` in `fn_fe.h`): opened, read, queued, copied, dropped, with the flags then and now. In the next
@@ -359,13 +359,13 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
   the queue, and the wake-up was lost. Interrupts now stay off until the thread is queued. Check: with a
   forced 12 ms gap at that place the old code hangs at frame 1 every time, the new one ran 6 of 6 loads
   (about 4,700 sleeps each). Port code, so macOS had it too.
-- **Silent "exit 3" on chapter id 21, enemy phase (every run): fixed.** The real exit code was 0x80000003: `fn_800EA810`
+- **Silent "exit 3" on chapter id 21, enemy phase (every run): fixed.** The real exit code was 0x80000003: `ballistaSceneOpen`
   (`void*`, no `return`) is a C file that the host compiles as C++, where clang puts an `int3` at the end of such a
   function. It returns now, and the game is compiled with `-fno-strict-return`. `-Wreturn-type` over all selected
   files finds no other function that does it unconditionally (two switch helpers in `fn_801DD7D4.cpp`).
 - The crash handler now also reports breakpoints and `abort()`, which ended the process without a word;
   `FE10_TRACE_EXIT=1` prints who calls `exit`.
-- `fn_800DADA0` handed a script string to `strcmp` as a sign-extended `s32`: every byte read was a fault that
+- `scriptUnitAnimEx` handed a script string to `strcmp` as a sign-extended `s32`: every byte read was a fault that
   the handler emulated. Mapped with `fe10_i2p`; it was the only such site on chapter ids 16 and 17 (`FE10_TRACE_RAWPTR=1`).
   Texture data passed the same way (chapter id 19) is mapped in `fe10_GXInitTexObj` / `CI`.
 - **The bot reaches the ending** (2026-12-12). Four runs from a chapter id 16 save went to chapter ids 47-50 without a
@@ -378,11 +378,11 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
   `soundroom.bin`, `conversationroom.bin` and `CONV_INFO_DATA` natively, but the data is big-endian, and
   `ConvSt::names` stepped through 4-byte slots as host pointers. The setup functions convert the tables
   (`fe10/extras_tables.h`). Shared code, so macOS should crash there too. All five Extras screens were opened
-  and left again. The second room (`E_ConversationRoomFe8`, `CONVERSATION_FE8_YELL_DATA`, `fn_8027D14C`) got the same
+  and left again. The second room (`E_ConversationRoomFe8`, `CONVERSATION_FE8_YELL_DATA`, `conversationRoomFe8LoadData`) got the same
   conversion, but was not reached.
 - **Sound Room: every track but the first shown as "???": fixed.** The room index of a sound record (s16 at +0x22,
   `sound_data*.cms`, big-endian) was read natively: index 1 became 256, outside the 128 "heard" bits, so a track was
-  never shown as heard (`fn_8024F3C8`) nor marked when it played (`fn_800CD7F4`). Index 0 is the same both ways, hence
+  never shown as heard (`soundCueIdFromName`) nor marked when it played (`soundMarkHeard`). Index 0 is the same both ways, hence
   the single track. With the finished Dolphin save the rows seen on screen (1-7 and 79-85) match the bits stored in that
   save, which Dolphin wrote: 67 of 85 tracks heard, track 85 (`BGM_ROOM_ED_SONG1`, bit 92) is not one of them, so its
   "???" is right. Tracks 2, 36 and 84, Random and View Art work. Marking a new track while playing was not tested. A save played on an older build lacks the tracks heard
@@ -390,15 +390,15 @@ mean this map. Hard mode has no Battle Save entry in the map menu.
 - File menu checked on 2026-12-12 with two finished saves: Start Chapter, Copy File, Delete File, New Game and the five
   Extras screens, no crash.
 - **Random crash "used as a pointer" at `fe10_win64_preempt_trampoline`: fixed** (seen once, chapter id 9). A
-  misaligned `movaps` (here `lbl_8036DE28` in `fn_801B486C`) faults and the handler emulates it. When the timer
+  misaligned `movaps` (here `lbl_8036DE28` in `speechBubbleDrawUnitInfo`) faults and the handler emulates it. When the timer
   thread suspended the thread between the fault and the call of the handler, `pokeThreadWin64` moved `rip` to the
   trampoline, so the handler looked at the trampoline's first instruction and gave up. `vehHandler` now goes back to
   the interrupted instruction first. The race was reproduced in a small separate program (200,000 faults, 5,588 hits,
   all recovered with the same correction), not in the game.
-- `fn_8009AC94` (`TstConversationFlag`) handed its string to `fn_80245368` sign-extended: emulated in the normal
+- `scriptTstConversationFlag` (`TstConversationFlag`) handed its string to `conversationFlagTest` sign-extended: emulated in the normal
   build, fatal under ASan at chapter id 23. Fixed with eight more sites of the same kind (`FE10_I2P`, `m2c_prelude.h`).
-- Variables read before they are set (pattern 18): `fn_80257154` (sound command queue) could drop a command,
-  `fn_800A1274` (battle events between given units) compared with leftover registers.
+- Variables read before they are set (pattern 18): `soundRequestAddOrUpdate` (sound command queue) could drop a command,
+  `kind18NodeMatchTest` (battle events between given units) compared with leftover registers.
 - **Victory conditions reached without `winafter`:** rout (chapter ids 5 and 9), defend 6 turns (id 6), the turn limit
   of id 16, arrive (id 21: Ike and Ranulf on 16,10 and 17,10, next chapter reached, two runs), boss (id 47: Tibarn
   kills `PID_IZCA`, turns 5 and 21, next map reached, two runs). Not won: rout with leaders to keep alive (id 50): the bot
@@ -435,7 +435,7 @@ handler. Use it when saved registers or locals hold values of another type (floa
 - `FE10_TRACE_FRAMES=1` / `FE10_TRACE_DVD=1` / `FE10_TRACE_NAND=1`: subsystem tracing.
 - `FE10_WATCHDOG=S`: if the game thread presents no frame for `S` seconds, print four unwound
   stacks of it (250 ms apart; a loop repeats the same frames), one stack of every other thread
-  (the file loader, for a wait in `fn_8023BF78`), the last 120 file loader events, the last process callback and
+  (the file loader, for a wait in `fileTableLoad`), the last 120 file loader events, the last process callback and
   script command, then exit with code 124. For hangs in unattended bot runs (no debugger in
   llvm-mingw). Symbolize addresses with `llvm-symbolizer --obj=fe10_host.exe ADDR` when the
   printed name is `?`. Keep `S` above the longest loading pause (30 s is safe with `FE10_FAST`).

@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
-void fn_80253EE4(void*, f32);
+void soundSfxStart(void*, f32);
 extern u8 lbl_8036EF08[];
 }
 #if TARGET_PC
@@ -44,7 +45,7 @@ static inline s16 nxt(O* o, s16 s) {
     }
     return res;
 }
-extern "C" void fn_801EA17C(O* o) {
+extern "C" void unitItemListMoveCursor(O* o) {
     if (inputBlocked()) return;
     int e = lbl_804CB5B8->v3C();
     int r = lbl_804CB5B8->v48();
@@ -71,6 +72,6 @@ extern "C" void fn_801EA17C(O* o) {
     }
     if ((s16)cur != (s16)n) {
         o->cur = n;
-        fn_80253EE4(lbl_8036EF08, 0.0f);
+        soundSfxStart(lbl_8036EF08, 0.0f);
     }
 }

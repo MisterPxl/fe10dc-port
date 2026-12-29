@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -18,94 +19,94 @@ typedef struct Arg { u8 pad[0x14]; Sub* s; } Arg;
 #endif
 extern "C" {
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_80011E28(void);
-extern FE10_PROTO ptr32<void> fn_80011EB4(void);
-extern FE10_PROTO ptr32<void> fn_80011F38(void);
-extern FE10_PROTO void fn_80021CB4(ptr32<const void>, int, int, int);
+extern FE10_PROTO ptr32<void> gMaterialTevStageAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexMapAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexCoordAlloc(void);
+extern FE10_PROTO void gfxSetCombinerOrderCached(ptr32<const void>, int, int, int);
 #else
-extern void* fn_80011E28(void);
-extern void* fn_80011EB4(void);
-extern void* fn_80011F38(void);
-extern void fn_80021CB4(void*, int, int, int);
+extern void* gMaterialTevStageAlloc(void);
+extern void* gMaterialTexMapAlloc(void);
+extern void* gMaterialTexCoordAlloc(void);
+extern void gfxSetCombinerOrderCached(void*, int, int, int);
 #endif
-extern void fn_80021EF8(void*, int);
-extern void fn_80006A64(void*, void*, u16);
+extern void gfxSetCombinerOpCached(void*, int);
+extern void tplGetTextureObject(void*, void*, u16);
 #if TARGET_PC
-extern FE10_PROTO void fn_80022254(void*, ptr32<const void>);
-extern FE10_PROTO void fn_80021F7C(ptr32<const void>, int, int, int);
-extern FE10_PROTO void fn_80021E20(ptr32<const void>, int, int, int, int);
-extern FE10_PROTO void fn_80021D18(ptr32<const void>, int, int, int, int, int);
-extern FE10_PROTO void fn_80021E8C(ptr32<const void>, int, int, int, int);
-extern FE10_PROTO void fn_80021D9C(ptr32<const void>, int, int, int, int, int);
+extern FE10_PROTO void gfxLoadTextureObjectCached(void*, ptr32<const void>);
+extern FE10_PROTO void gfxSetTextureCoordGenCached(ptr32<const void>, int, int, int);
+extern FE10_PROTO void gfxSetCombinerColorInputCached(ptr32<const void>, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerColorOpCached(ptr32<const void>, int, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerAlphaInputCached(ptr32<const void>, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerAlphaOpCached(ptr32<const void>, int, int, int, int, int);
 #else
-extern void fn_80022254(void*, void*);
-extern void fn_80021F7C(void*, int, int, int);
-extern void fn_80021E20(void*, int, int, int, int);
-extern void fn_80021D18(void*, int, int, int, int, int);
-extern void fn_80021E8C(void*, int, int, int, int);
-extern void fn_80021D9C(void*, int, int, int, int, int);
+extern void gfxLoadTextureObjectCached(void*, void*);
+extern void gfxSetTextureCoordGenCached(void*, int, int, int);
+extern void gfxSetCombinerColorInputCached(void*, int, int, int, int);
+extern void gfxSetCombinerColorOpCached(void*, int, int, int, int, int);
+extern void gfxSetCombinerAlphaInputCached(void*, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(void*, int, int, int, int, int);
 #endif
 extern void fn_80306FD8(int, int, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80022158(ptr32<const void>, int, int);
+extern FE10_PROTO void gfxSetCombinerSwapModeCached(ptr32<const void>, int, int);
 #else
-extern void fn_80022158(void*, int, int);
+extern void gfxSetCombinerSwapModeCached(void*, int, int);
 #endif
-extern int fn_801092C4(void*);
-extern int fn_8017FA1C(void);
-extern u8 fn_8001F060(int, int, int, int);
-extern void fn_800140A0(Mdl*, void*);
-extern void fn_80013CF0(Mdl*, void*, Arg*);
+extern int unitStatusAnyActiveAlt(void*);
+extern int gameTimeCounterGet(void);
+extern u8 lerpPingPongInt(int, int, int, int);
+extern void gMaterialCullModeSet(Mdl*, void*);
+extern void drawTevInputsSetup(Mdl*, void*, Arg*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800125A8(Mdl*, p32arg, void*, Arg*);
+extern FE10_PROTO void gMaterialTevSetup(Mdl*, p32arg, void*, Arg*);
 #else
-extern void fn_800125A8(Mdl*, int, void*, Arg*);
+extern void gMaterialTevSetup(Mdl*, int, void*, Arg*);
 #endif
-void fn_800FB9D0(Mdl* m, void* b, Arg* a, void* t) {
+void unitModelMaterialBuildPrimary(Mdl* m, void* b, Arg* a, void* t) {
     u8 tex[0x20];
     GXColor sv = m->c;
     UData* u = m->u;
-    void* g = fn_80011E28();
+    void* g = gMaterialTevStageAlloc();
     if ((m->flags & 0x800) || a->s == 0) {
-        fn_80021CB4(g, 0xFF, 0xFF, 4);
-        fn_80021EF8(g, 4);
+        gfxSetCombinerOrderCached(g, 0xFF, 0xFF, 4);
+        gfxSetCombinerOpCached(g, 4);
     } else {
-        void* x = fn_80011EB4();
-        void* y = fn_80011F38();
-        fn_80006A64(t, tex, a->s->tex);
-        fn_80022254(tex, x);
-        fn_80021F7C(y, 1, 4, 0x3C);
-        fn_80021CB4(g, (int)y, (int)x, 4);
-        fn_80021EF8(g, 0);
+        void* x = gMaterialTexMapAlloc();
+        void* y = gMaterialTexCoordAlloc();
+        tplGetTextureObject(t, tex, a->s->tex);
+        gfxLoadTextureObjectCached(tex, x);
+        gfxSetTextureCoordGenCached(y, 1, 4, 0x3C);
+        gfxSetCombinerOrderCached(g, (int)y, (int)x, 4);
+        gfxSetCombinerOpCached(g, 0);
     }
     if (u->h110 & 1) {
-        fn_80021E20(g, 0xF, 0xA, 0xA, 0xF);
-        fn_80021D18(g, 0, 0, 3, 1, 0);
-        fn_80021E8C(g, 7, 4, 5, 7);
-        fn_80021D9C(g, 0, 0, 0, 1, 0);
+        gfxSetCombinerColorInputCached(g, 0xF, 0xA, 0xA, 0xF);
+        gfxSetCombinerColorOpCached(g, 0, 0, 3, 1, 0);
+        gfxSetCombinerAlphaInputCached(g, 7, 4, 5, 7);
+        gfxSetCombinerAlphaOpCached(g, 0, 0, 0, 1, 0);
     } else {
         if (u->v10C & 1) {
             fn_80306FD8(1, 1, 1, 1, 3);
-            fn_80022158(g, 0, 1);
-            fn_80021E20(g, 0xF, 8, 0xA, 0xA);
-            fn_80021D18(g, 0, 2, 3, 1, 0);
-            fn_80021E8C(g, 7, 4, 5, 7);
-            fn_80021D9C(g, 0, 0, 0, 1, 0);
+            gfxSetCombinerSwapModeCached(g, 0, 1);
+            gfxSetCombinerColorInputCached(g, 0xF, 8, 0xA, 0xA);
+            gfxSetCombinerColorOpCached(g, 0, 2, 3, 1, 0);
+            gfxSetCombinerAlphaInputCached(g, 7, 4, 5, 7);
+            gfxSetCombinerAlphaOpCached(g, 0, 0, 0, 1, 0);
         }
-        if (fn_801092C4(&u->h110)) {
+        if (unitStatusAnyActiveAlt(&u->h110)) {
 #if TARGET_PC
-            u8 v = fn_8001F060(0x40, 0x80, 0x80, fe10_calm_frames());
+            u8 v = lerpPingPongInt(0x40, 0x80, 0x80, fe10_calm_frames());
 #else
-            u8 v = fn_8001F060(0x40, 0x80, 0x80, fn_8017FA1C());
+            u8 v = lerpPingPongInt(0x40, 0x80, 0x80, gameTimeCounterGet());
 #endif
             m->c.r = m->c.r * v >> 7;
             m->c.g = m->c.g * v >> 7;
             m->c.b = m->c.b * v >> 7;
         }
     }
-    fn_800140A0(m, b);
-    fn_80013CF0(m, b, a);
-    fn_800125A8(m, 0, b, a);
+    gMaterialCullModeSet(m, b);
+    drawTevInputsSetup(m, b, a);
+    gMaterialTevSetup(m, 0, b, a);
     m->c = sv;
 }
 }

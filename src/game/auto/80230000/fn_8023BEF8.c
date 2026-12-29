@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 M2C_UNK fn_8031D284();
 M2C_UNK fn_8031D34C();
 extern u8 lbl_804254B8[0x20];
 extern u8 lbl_804254D8[0x2338];
 
-void fn_8023BEF8(
+void fileDecompressDoneCallback(
 #if TARGET_PC
 s8 *arg0, void *arg1
 #else

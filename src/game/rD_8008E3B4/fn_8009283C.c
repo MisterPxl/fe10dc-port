@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rD_8008E3B4/types.h"
 
 #pragma use_lmw_stmw on
@@ -7,7 +8,7 @@
 extern char lbl_80363A40[];
 
 int fn_80290DDC(char* buf, const char* fmt, ...); /* sprintf */
-char* fn_800D0864(const char* s);
+char* messageTextResolve(const char* s);
 
 #if TARGET_PC
 /* host (compiled as C++, tools/port/host_cxx_c.txt): FE10Data records, big-endian */
@@ -22,12 +23,12 @@ typedef struct NamedObj {
 } NamedObj;
 #endif
 
-char* fn_8009283C(NamedObj* obj)
+char* nameStringOrBlank(NamedObj* obj)
 {
     if (obj->name == NULL) {
         return lbl_80363A40;
     }
-    return fn_800D0864(obj->name);
+    return messageTextResolve(obj->name);
 }
 
 #if TARGET_PC
@@ -40,7 +41,7 @@ char* func(NamedObj* obj)                           \
         return lbl_80363A40;                        \
     }                                               \
     fn_80290DDC(buf, lbl_80363A40 + off, (char*)obj->name); \
-    return fn_800D0864(buf);                        \
+    return messageTextResolve(buf);                        \
 }
 
 #else
@@ -52,15 +53,15 @@ char* func(NamedObj* obj)                           \
         return lbl_80363A40;                        \
     }                                               \
     fn_80290DDC(buf, lbl_80363A40 + off, obj->name); \
-    return fn_800D0864(buf);                        \
+    return messageTextResolve(buf);                        \
 }
 
 #endif
-NAME_WITH_SUFFIX(fn_8009285C, 0x1)  /* "%s_0" */
-NAME_WITH_SUFFIX(fn_800928B0, 0x6)  /* "%s_0_2" */
-NAME_WITH_SUFFIX(fn_80092904, 0xd)  /* "%s_1" */
-NAME_WITH_SUFFIX(fn_80092958, 0x12) /* "%s_2" */
-NAME_WITH_SUFFIX(fn_800929AC, 0x17) /* "%s_3" */
+NAME_WITH_SUFFIX(nameStringBuildSuffix0, 0x1)  /* "%s_0" */
+NAME_WITH_SUFFIX(nameStringBuildSuffix0Alt, 0x6)  /* "%s_0_2" */
+NAME_WITH_SUFFIX(nameStringBuildSuffix1, 0xd)  /* "%s_1" */
+NAME_WITH_SUFFIX(nameStringBuildSuffix2, 0x12) /* "%s_2" */
+NAME_WITH_SUFFIX(nameStringBuildSuffix3, 0x17) /* "%s_3" */
 
 #if TARGET_PC
 typedef struct ChapterData {   /* FE10Data record: big-endian */
@@ -89,26 +90,26 @@ extern char* lbl_8037AB10[]; /* per-language directory names */
 extern char lbl_804CA0C0[8]; /* "" (sdata) */
 extern void* lbl_804CB610;
 
-void* fn_8010B094(int id);
+void* chapterDataFind(int id);
 #if TARGET_PC
-#define fn_8010B094(a) (fe10_anyptr{fn_8010B094(a)})   /* FE10_PROTO: C file compiled as C++ */
+#define fn_8010B094(a) (fe10_anyptr{chapterDataFind(a)})   /* FE10_PROTO: C file compiled as C++ */
 #endif
 int fn_80290D04(char* buf, int n, const char* fmt, ...); /* snprintf */
-void fn_800C3840(char* path, int v);
+void scriptCmLoadScript(char* path, int v);
 #if TARGET_PC
 FE10_PROTO void fe10_scripts_chapter_start(int chapter, const char* script); /* port/mods: chapter script loaded */
 FE10_PROTO void fe10_scripts_chapter_end(void); /* port/mods: chapter script and messages about to be unloaded */
 #endif
-u8* fn_80060728(void* p);
-void* fn_8024BC94(void);
-void* fn_80075D78(char* path);
-void fn_8023F7EC(char* path, int v);
+u8* gameDataSettingsPtr(void* p);
+void* saveSystemBlockAddress(void);
+void* residentFileLoadLinked(char* path);
+void fileTableSetFlags(char* path, int v);
 
 /* Picks the message file by the difficulty-ish mode byte at +0x11. */
 static inline char* GetChapterMess(ChapterData* c)
 {
     char* mess = NULL;
-    switch (fn_80060728(lbl_803CAB38)[0x11]) {
+    switch (gameDataSettingsPtr(lbl_803CAB38)[0x11]) {
     case 3:
         mess = c->mess3;
         mess = mess != NULL ? mess : c->mess;
@@ -129,10 +130,10 @@ static inline char* GetChapterMess(ChapterData* c)
     return mess;
 }
 
-void fn_80092A00(int id)
+void chapterScriptAndMessageLoad(int id)
 {
     char buf[64];
-    ChapterData* c = fn_8010B094(id);
+    ChapterData* c = chapterDataFind(id);
     char* mess;
     s8 lang;
 #if TARGET_PC
@@ -140,7 +141,7 @@ void fn_80092A00(int id)
 #else
     fn_80290D04(buf, 0x40, lbl_80363A40 + 0x1c, c->script); /* "Scripts/%s.cmb" */
 #endif
-    fn_800C3840(buf, 0);
+    scriptCmLoadScript(buf, 0);
 #if TARGET_PC
     fe10_scripts_chapter_start(id, (const char*)c->script);
 #endif
@@ -149,24 +150,24 @@ void fn_80092A00(int id)
         return;
     }
     mess = GetChapterMess(c);
-    lang = *(s8*)((u8*)fn_8024BC94() + 0x1bc8);
+    lang = *(s8*)((u8*)saveSystemBlockAddress() + 0x1bc8);
     fn_80290DDC(buf, lbl_80363A40 + 0x2b, lang >= 0 ? lbl_8037AB10[lang] : lbl_804CA0C0, mess); /* "mess/%s%s.m" */
-    lbl_804CB610 = fn_80075D78(buf);
-    fn_8023F7EC(buf, 0x20);
+    lbl_804CB610 = residentFileLoadLinked(buf);
+    fileTableSetFlags(buf, 0x20);
 }
 
-void fn_800761F0(void* p);
-void fn_800C3974(void);
+void residentFileReleaseRef(void* p);
+void scriptCmFreeScript(void);
 
-void fn_80092BF8(void)
+void displayCloseReleaseResources(void)
 {
 #if TARGET_PC
     fe10_scripts_chapter_end();
 #endif
     if (lbl_804CB610 != NULL) {
-        fn_800761F0(lbl_804CB610);
+        residentFileReleaseRef(lbl_804CB610);
     }
-    fn_800C3974();
+    scriptCmFreeScript();
 }
 
 #if TARGET_PC
@@ -205,7 +206,7 @@ typedef struct ModeFlags {
 } ModeFlags;
 #endif
 
-u8 fn_80092C28(ModeFlags* m, int mode)
+u8 chapterFlagBitByKind(ModeFlags* m, int mode)
 {
     switch (mode) {
     case 3:
@@ -220,9 +221,9 @@ u8 fn_80092C28(ModeFlags* m, int mode)
     return 0;
 }
 
-u8 fn_80092C84(ModeFlags* m)
+u8 settingsAutoLevelGet(ModeFlags* m)
 {
-    switch (fn_80060728(lbl_803CAB38)[0x11]) {
+    switch (gameDataSettingsPtr(lbl_803CAB38)[0x11]) {
     case 3:
         return m->val3;
     case 0:

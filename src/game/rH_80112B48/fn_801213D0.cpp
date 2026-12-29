@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit save and load, map-range scan, 801213D0..80121A28. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -11,62 +12,62 @@ extern Side* lbl_804CB814;
 extern void* lbl_804CBFC8;
 extern char lbl_80369010[];
 
-extern void fn_8008A5AC(void*, u8);
-extern void fn_8008A5C0(void*, u16);
-extern void fn_8008A780(void*, u32, void*);
-extern u8 fn_8008A1A0(void*);
-extern u16 fn_8008A1B4(void*);
-extern void fn_8008A43C(void*, u8, void*);
+extern void streamWriteU8(void*, u8);
+extern void streamWriteU16(void*, u16);
+extern void streamWriteBytes(void*, u32, void*);
+extern u8 streamReadU8(void*);
+extern u16 streamReadU16Be(void*);
+extern void streamReadBytes(void*, u8, void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_801093EC(void*, void*);
-extern FE10_PROTO void fn_801093FC(void*, void*);
+extern FE10_PROTO void unitStatusWrite(void*, void*);
+extern FE10_PROTO void unitStatusRead(void*, void*);
 #else
-extern void fn_801093EC(void*, void*);
-extern void fn_801093FC(void*, void*);
+extern void unitStatusWrite(void*, void*);
+extern void unitStatusRead(void*, void*);
 #endif
-extern void fn_8011BAC8(void*, void*);
-extern void fn_8011BC50(void*, void*);
-extern void fn_80111D68(Inv*, void*);
-extern void fn_80111E48(Inv*, void*);
+extern void skillTableWriteStream(void*, void*);
+extern void skillTableReadStream(void*, void*);
+extern void itemSlotWriteToSave(Inv*, void*);
+extern void itemSlotReadFromSave(Inv*, void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80111210(void*, void*);
-extern FE10_PROTO void fn_80111220(void*, void*);
-extern FE10_PROTO void fn_80106CA8(void*, void*);
-extern FE10_PROTO void fn_80106D3C(void*, void*);
+extern FE10_PROTO void itemSlotWriteToStream(void*, void*);
+extern FE10_PROTO void itemSlotReadFromStream(void*, void*);
+extern FE10_PROTO void unitSubRecordWrite(void*, void*);
+extern FE10_PROTO void unitSubRecordRead(void*, void*);
 #else
-extern void fn_80111210(void*, void*);
-extern void fn_80111220(void*, void*);
-extern void fn_80106CA8(void*, void*);
-extern void fn_80106D3C(void*, void*);
+extern void itemSlotWriteToStream(void*, void*);
+extern void itemSlotReadFromStream(void*, void*);
+extern void unitSubRecordWrite(void*, void*);
+extern void unitSubRecordRead(void*, void*);
 #endif
-extern u8 fn_8012E830(Unit*);
-extern Person* fn_8012E390(Unit*);
-extern void fn_8012E388(Unit*, void*);
-extern void fn_80129650(Unit*, void*);
-extern void fn_8012978C(Unit*, void*);
-extern void fn_800FB2B8(Unit*, void*);
-extern void fn_800FB304(Unit*, void*);
-extern void fn_8024BCA0(Unit*);
-extern void* fn_80244470(void*, u16);
-extern void* fn_80244580(void*, u16);
-extern void* fn_8010B1D8(void*);
-extern void* fn_8010B200(void*);
-extern void* fn_8010B1B4(u16);
-extern void* fn_8010B1DC(u16);
-extern void fn_801223E0(Unit*, void*);
-extern void fn_80122460(Unit*);
-extern void fn_80114888(Map*, int);
-extern void fn_80114B44(Map*, int, int);
-extern void fn_801151BC(Map*, Unit*);
-extern s16 fn_80115CD8(Map*, int, int);
+extern u8 unitSupportPartnerCount(Unit*);
+extern Person* unitGetSupportTarget(Unit*);
+extern void unitSetSupportTarget(Unit*, void*);
+extern void unitSaveAiState(Unit*, void*);
+extern void unitLoadAiState(Unit*, void*);
+extern void unitHeadingWrite(Unit*, void*);
+extern void unitAnimFieldsInitFromRecord(Unit*, void*);
+extern void saveGameBlockAddress(Unit*);
+extern void* nameRegistryPidName(void*, u16);
+extern void* nameRegistryJidName(void*, u16);
+extern void* personRecordByName(void*);
+extern void* jobRecordByName(void*);
+extern void* personRecordById(u16);
+extern void* jobRecordById(u16);
+extern void unitSetArmyRecord(Unit*, void*);
+extern void unitTeamRefreshFromBlock(Unit*);
+extern void mapPlaneSelect(Map*, int);
+extern void mapPlaneFill(Map*, int, int);
+extern void mapMoveCostGridBuildForUnit(Map*, Unit*);
+extern s16 mapTileMoveCostForUnit(Map*, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8011567C(Map*, p32arg);
+extern FE10_PROTO void mapMoveCostArmyFlagsSet(Map*, p32arg);
 #else
-extern void fn_8011567C(Map*, int);
+extern void mapMoveCostArmyFlagsSet(Map*, int);
 #endif
-extern void fn_8011540C(Map*, void*);
-extern void fn_80115764(Map*, int, int, int);
-extern int fn_801658E4(Unit*, int, int);
+extern void mapMoveCostGridBuildForClass(Map*, void*);
+extern void mapMoveRangeFloodFill(Map*, int, int, int);
+extern int aiTileClosedToArmy2Unit(Unit*, int, int);
 
 #if TARGET_PC   /* bit-set members of the Wii-layout unit: MWCC vptr at +0 */
 struct VSave {
@@ -88,21 +89,21 @@ struct VSave {
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_801213D0(Unit* u, int r) {
+void unitWarpRangeMark(Unit* u, int r) {
     s8 ux = u->x;
     s8 uy = u->y;
     int y;
 
-    fn_80114888(&lbl_803EC898, 6);
-    fn_80114B44(&lbl_803EC898, 6, -1);
-    fn_801151BC(&lbl_803EC898, u);
+    mapPlaneSelect(&lbl_803EC898, 6);
+    mapPlaneFill(&lbl_803EC898, 6, -1);
+    mapMoveCostGridBuildForUnit(&lbl_803EC898, u);
     for (y = lbl_803EC898.y0; y <= lbl_803EC898.y1 - 1; y++) {
         int x;
         for (x = lbl_803EC898.x0; x <= lbl_803EC898.x1 - 1; x++) {
             if (ABS(ux - x) + ABS(uy - y) <= r) {
                 Map* q = (Map*)((u8*)&lbl_803EC898 + (s8)y * 0x40 + (s8)x);
                 if (q->ter[0][0] == 0 && *(s8*)q->g5 == 0 && q->ter[2][0] != 0) {
-                    if (fn_80115CD8(&lbl_803EC898, (s8)x, (s8)y) <= 30000) {
+                    if (mapTileMoveCostForUnit(&lbl_803EC898, (s8)x, (s8)y) <= 30000) {
                         lbl_803EC898.cur[(s8)x + (s8)y * 0x40] = 0;
                     }
                 }
@@ -115,82 +116,82 @@ void fn_801213D0(Unit* u, int r) {
 
 #define Uid(p) ((p) ? (p)->fc : 0)
 
-void fn_80121700(Unit* u, void* s) {
+void unitSaveToStream(Unit* u, void* s) {
     Person* p = u->person;
     if (p == 0) {
-        fn_8008A5C0(s, 0);
+        streamWriteU16(s, 0);
     } else {
-        fn_8008A5C0(s, p->id);
-        fn_8008A5C0(s, U16(u->job, 0xec));
-        fn_8008A5AC(s, u->team[8]);
-        fn_8008A5AC(s, u->prev ? U8(u->prev, 0xfc) : 0);
-        fn_8008A5AC(s, u->next ? U8(u->next, 0xfc) : 0);
-        fn_8008A5AC(s, u->actor ? U8(u->actor, 0xfc) : 0);
-        fn_8008A5AC(s, u->fd);
-        fn_8008A5AC(s, u->gauge);
-        fn_8008A5AC(s, u->ff);
-        fn_8008A5AC(s, u->u100);
-        fn_8008A5AC(s, u->pad101);
-        fn_8008A5AC(s, u->x);
-        fn_8008A5AC(s, u->y);
+        streamWriteU16(s, p->id);
+        streamWriteU16(s, U16(u->job, 0xec));
+        streamWriteU8(s, u->team[8]);
+        streamWriteU8(s, u->prev ? U8(u->prev, 0xfc) : 0);
+        streamWriteU8(s, u->next ? U8(u->next, 0xfc) : 0);
+        streamWriteU8(s, u->actor ? U8(u->actor, 0xfc) : 0);
+        streamWriteU8(s, u->fd);
+        streamWriteU8(s, u->gauge);
+        streamWriteU8(s, u->ff);
+        streamWriteU8(s, u->u100);
+        streamWriteU8(s, u->pad101);
+        streamWriteU8(s, u->x);
+        streamWriteU8(s, u->y);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
         fe10_save_raw(s, 8, &u->flags, "4");
 #else
-        fn_8008A780(s, 8, &u->flags);
+        streamWriteBytes(s, 8, &u->flags);
 #endif
-        fn_801093EC(u->skills110, s);
-        fn_8008A5AC(s, u->hp);
-        fn_8008A5AC(s, u->exp115);
-        fn_8008A5AC(s, u->u116);
-        fn_8008A780(s, 8, u->stat);
-        fn_8008A780(s, 8, u->pad121);
-        fn_8011BAC8(u->skills, s);
+        unitStatusWrite(u->skills110, s);
+        streamWriteU8(s, u->hp);
+        streamWriteU8(s, u->exp115);
+        streamWriteU8(s, u->u116);
+        streamWriteBytes(s, 8, u->stat);
+        streamWriteBytes(s, 8, u->pad121);
+        skillTableWriteStream(u->skills, s);
         {
             Inv* it = u->inv;
             int i;
             for (i = 0; i < 7; i++) {
-                fn_80111D68(it, s);
+                itemSlotWriteToSave(it, s);
                 it++;
             }
         }
-        fn_80111210(u->s2D4, s);
-        fn_80106CA8((u8*)u + 0x382, s);
-        if (fn_8012E830(u)) {
+        itemSlotWriteToStream(u->s2D4, s);
+        unitSubRecordWrite((u8*)u + 0x382, s);
+        if (unitSupportPartnerCount(u)) {
             VS(u, 0x2ec)->save(s);
-            fn_8008A5C0(s, fn_8012E390(u) ? fn_8012E390(u)->id : 0);
+            streamWriteU16(s, unitGetSupportTarget(u) ? unitGetSupportTarget(u)->id : 0);
             {
-                int c = fn_8012E830(u);
-                fn_8008A5AC(s, c);
+                int c = unitSupportPartnerCount(u);
+                streamWriteU8(s, c);
             }
-            fn_8008A780(s, fn_8012E830(u), u->sup);
+            streamWriteBytes(s, unitSupportPartnerCount(u), u->sup);
             VS(u, 0x348)->save(s);
             VS(u, 0x358)->save(s);
             VS(u, 0x368)->save(s);
         }
-        fn_8008A5AC(s, U8(u, 0x378));
-        fn_8008A5AC(s, U8(u, 0x379));
-        fn_8008A5C0(s, U16(u, 0x37a));
-        fn_8008A5C0(s, U16(u, 0x37c));
-        fn_80129650(u, s);
-        fn_800FB2B8(u, s);
-        fn_8008A5AC(s, u->u117);
-        fn_8008A5AC(s, u->u118);
-        fn_8008A5C0(s, u->h37E);
-        fn_8008A5AC(s, u->b380);
+        streamWriteU8(s, U8(u, 0x378));
+        streamWriteU8(s, U8(u, 0x379));
+        streamWriteU16(s, U16(u, 0x37a));
+        streamWriteU16(s, U16(u, 0x37c));
+        unitSaveAiState(u, s);
+        unitHeadingWrite(u, s);
+        streamWriteU8(s, u->u117);
+        streamWriteU8(s, u->u118);
+        streamWriteU16(s, u->h37E);
+        streamWriteU8(s, u->b380);
     }
 }
 
 static inline Unit* UnitRead(void* s) {
-    return UnitGet(fn_8008A1A0(s));
+    return UnitGet(streamReadU8(s));
 }
 
 #pragma push
 #pragma use_lmw_stmw on
-BOOL fn_80121A28(Unit* u, void* s) {
+BOOL unitLoadFromStream(Unit* u, void* s) {
     u16 id;
     void* g;
-    fn_8024BCA0(u);
-    id = fn_8008A1B4(s);
+    saveGameBlockAddress(u);
+    id = streamReadU16Be(s);
     if (id == 0) {
         return 0;
     }
@@ -199,76 +200,76 @@ BOOL fn_80121A28(Unit* u, void* s) {
         void* a;
         void* b;
         if (g) {
-            a = fn_8010B1D8(fn_80244470(g, id));
-            b = fn_8010B200(fn_80244580(g, fn_8008A1B4(s)));
+            a = personRecordByName(nameRegistryPidName(g, id));
+            b = jobRecordByName(nameRegistryJidName(g, streamReadU16Be(s)));
         } else {
-            a = fn_8010B1B4(id);
-            b = fn_8010B1DC(fn_8008A1B4(s));
+            a = personRecordById(id);
+            b = jobRecordById(streamReadU16Be(s));
         }
         u->person = (Person*)a;
         u->job = (Job*)b;
     }
     {
-        u8 c = fn_8008A1A0(s);
-        fn_801223E0(u, &lbl_804CB814[c]);
+        u8 c = streamReadU8(s);
+        unitSetArmyRecord(u, &lbl_804CB814[c]);
     }
     u->prev = UnitRead(s);
     u->next = UnitRead(s);
     u->actor = (u8*)UnitRead(s);
-    u->fd = fn_8008A1A0(s);
-    u->gauge = fn_8008A1A0(s);
-    u->ff = fn_8008A1A0(s);
-    u->u100 = fn_8008A1A0(s);
-    u->pad101 = fn_8008A1A0(s);
-    u->x = fn_8008A1A0(s);
-    u->y = fn_8008A1A0(s);
+    u->fd = streamReadU8(s);
+    u->gauge = streamReadU8(s);
+    u->ff = streamReadU8(s);
+    u->u100 = streamReadU8(s);
+    u->pad101 = streamReadU8(s);
+    u->x = streamReadU8(s);
+    u->y = streamReadU8(s);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_load_raw(s, 8, &u->flags, "4");
 #else
-    fn_8008A43C(s, 8, &u->flags);
+    streamReadBytes(s, 8, &u->flags);
 #endif
-    fn_801093FC(u->skills110, s);
-    u->hp = fn_8008A1A0(s);
-    u->exp115 = fn_8008A1A0(s);
-    u->u116 = fn_8008A1A0(s);
-    fn_8008A43C(s, 8, u->stat);
-    fn_8008A43C(s, 8, u->pad121);
-    fn_8011BC50(u->skills, s);
+    unitStatusRead(u->skills110, s);
+    u->hp = streamReadU8(s);
+    u->exp115 = streamReadU8(s);
+    u->u116 = streamReadU8(s);
+    streamReadBytes(s, 8, u->stat);
+    streamReadBytes(s, 8, u->pad121);
+    skillTableReadStream(u->skills, s);
     {
         Inv* it = u->inv;
         int i;
         for (i = 0; i < 7; i++) {
-            fn_80111E48(it, s);
+            itemSlotReadFromSave(it, s);
             it++;
         }
     }
-    fn_80111220(u->s2D4, s);
-    fn_80106D3C((u8*)u + 0x382, s);
-    if (fn_8012E830(u)) {
+    itemSlotReadFromStream(u->s2D4, s);
+    unitSubRecordRead((u8*)u + 0x382, s);
+    if (unitSupportPartnerCount(u)) {
         int k;
         VS(u, 0x2ec)->load(s);
-        k = fn_8008A1B4(s);
+        k = streamReadU16Be(s);
         if (g) {
-            fn_8012E388(u, k ? fn_8010B1D8(fn_80244470(g, k)) : 0);
+            unitSetSupportTarget(u, k ? personRecordByName(nameRegistryPidName(g, k)) : 0);
         } else {
-            fn_8012E388(u, k ? fn_8010B1B4(k) : 0);
+            unitSetSupportTarget(u, k ? personRecordById(k) : 0);
         }
-        fn_8008A43C(s, fn_8008A1A0(s), u->sup);
+        streamReadBytes(s, streamReadU8(s), u->sup);
         VS(u, 0x348)->load(s);
         VS(u, 0x358)->load(s);
         VS(u, 0x368)->load(s);
     }
-    U8(u, 0x378) = fn_8008A1A0(s);
-    U8(u, 0x379) = fn_8008A1A0(s);
-    U16(u, 0x37a) = fn_8008A1B4(s);
-    U16(u, 0x37c) = fn_8008A1B4(s);
-    fn_8012978C(u, s);
-    fn_800FB304(u, s);
-    u->u117 = fn_8008A1A0(s);
-    u->u118 = fn_8008A1A0(s);
-    u->h37E = fn_8008A1B4(s);
-    u->b380 = fn_8008A1A0(s);
-    fn_80122460(u);
+    U8(u, 0x378) = streamReadU8(s);
+    U8(u, 0x379) = streamReadU8(s);
+    U16(u, 0x37a) = streamReadU16Be(s);
+    U16(u, 0x37c) = streamReadU16Be(s);
+    unitLoadAiState(u, s);
+    unitAnimFieldsInitFromRecord(u, s);
+    u->u117 = streamReadU8(s);
+    u->u118 = streamReadU8(s);
+    u->h37E = streamReadU16Be(s);
+    u->b380 = streamReadU8(s);
+    unitTeamRefreshFromBlock(u);
     return 1;
 }
 #pragma pop

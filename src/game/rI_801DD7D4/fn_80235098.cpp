@@ -1,4 +1,5 @@
-/* fn_80235098 (round 22, agent r22b): exact.
+#include "game/names.h"
+/* displaySetRenderMode (round 22, agent r22b): exact.
  * Revolution DEMO library, __DEMOInitRenderMode(mode): copy the caller's GXRenderModeObj
  * into the static lbl_8041F030 (`rmodeobj = *mode`; the implicit C++ copy gives the bytewise
  * sample_pattern pairs), else pick the default mode for VIGetTvFormat() (NTSC, PAL, EURGB60,
@@ -24,7 +25,7 @@ extern char lbl_803726A8[];
 int VIGetTvFormat(void);
 void OSPanic(const char*, int, const char*, ...);
 void fn_80304638(const RM*, RM*, u16, u16);
-void fn_80235098(const RM* m) {
+void displaySetRenderMode(const RM* m) {
     if (m != NULL) {
         lbl_8041F030 = *m;
         lbl_804CBF28 = &lbl_8041F030;

@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
 /* lbl_804CB700 is read twice before either test, so the CSE-defeating volatile access is required to match. */
 #define VF (*(volatile u32*)&lbl_804CB700)
-extern "C" void fn_80057CBC(void) {
-    if (fn_80068D74()) {
+extern "C" void mapCursorStepIfWindowActive(void) {
+    if (mapVisualizeIsUnheld()) {
         u32 a = VF;
         int t = 0;
         u32 b = VF;
@@ -12,15 +13,15 @@ extern "C" void fn_80057CBC(void) {
             t = 1;
         }
         if (!t) {
-            fn_80131DE4();
+            mapCursorUpdate();
         }
-        fn_80133034();
+        mapCursorAnimateAndPlace();
     }
 }
 
-extern "C" void fn_80057D14(void) {
-    if (fn_80068D74()) {
-        fn_80131DE4();
-        fn_80133034();
+extern "C" void mapCursorUpdateIfActive(void) {
+    if (mapVisualizeIsUnheld()) {
+        mapCursorUpdate();
+        mapCursorAnimateAndPlace();
     }
 }

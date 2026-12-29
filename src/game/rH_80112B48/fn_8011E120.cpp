@@ -1,67 +1,68 @@
+#include "game/names.h"
 /* Item use by a staff or promotion item, 8011E120. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
 #if TARGET_PC
-extern FE10_PROTO int fn_8010B678(ptr32<const void>);
-extern FE10_PROTO struct Inv * fn_8012759C(Unit*);
+extern FE10_PROTO int unitHasDropItem(ptr32<const void>);
+extern FE10_PROTO struct Inv * unitEquippedWeaponSlot(Unit*);
 #else
-extern int fn_8010B678(void*);
-extern int fn_8012759C(Unit*);
+extern int unitHasDropItem(void*);
+extern int unitEquippedWeaponSlot(Unit*);
 #endif
-extern void fn_80129CB8(Unit*, int);
-extern int fn_8012ABFC(Unit*);
-extern s8 fn_8012AC88(Unit*);
-extern void fn_8012A80C(Unit*, int);
-extern void fn_8012A850(Unit*);
-extern void fn_80111B34(Inv*);
-extern void fn_80111C24(Inv*, int);
-extern void* fn_8010B528(void*, int);
-extern void fn_8010B5AC(void*, int);
-extern void* fn_8010B228(void*);
-extern int fn_8012B63C(Unit*, void*);
-extern void fn_80110BFC(Inv*, void*);
-extern void fn_8012A0F4(Unit*, Inv*);
-extern void fn_800F491C(Unit*);
-BOOL fn_8011E120(Unit* u, void* x) {
+extern void unitEquipWeapon(Unit*, int);
+extern int unitInventoryIsFull(Unit*);
+extern s8 unitCheapestDiscardableSlot(Unit*);
+extern void unitRemoveItemSlot(Unit*, int);
+extern void unitCompactItems(Unit*);
+extern void itemSlotClearReturnSelf(Inv*);
+extern void itemSlotDtor(Inv*, int);
+extern void* spawnRecordItemName(void*, int);
+extern void spawnRecordItemFlags(void*, int);
+extern void* itemRecordByName(void*);
+extern int unitItemUseGateOffensive(Unit*, void*);
+extern void itemSlotInitByName(Inv*, void*);
+extern void unitAddItemAndEquip(Unit*, Inv*);
+extern void unitAnimModeRefresh(Unit*);
+BOOL unitGiveTemporaryWeapon(Unit* u, void* x) {
     s8 k;
     int i;
     void* s;
     Inv t;
-    if (fn_8010B678(x) == 0) {
+    if (unitHasDropItem(x) == 0) {
         return 0;
     }
-    if (fn_8012759C(u)) {
+    if (unitEquippedWeaponSlot(u)) {
         return 0;
     }
-    fn_80129CB8(u, -1);
-    if (fn_8012759C(u)) {
+    unitEquipWeapon(u, -1);
+    if (unitEquippedWeaponSlot(u)) {
         return 0;
     }
-    if (fn_8012ABFC(u)) {
-        k = fn_8012AC88(u);
+    if (unitInventoryIsFull(u)) {
+        k = unitCheapestDiscardableSlot(u);
         if (k < 0) {
             return 0;
         }
-        fn_8012A80C(u, k);
+        unitRemoveItemSlot(u, k);
     }
-    fn_8012A850(u);
-    fn_80111B34(&t);
+    unitCompactItems(u);
+    itemSlotClearReturnSelf(&t);
     for (i = 0; i < 7; i++) {
-        s = fn_8010B528(x, i);
-        fn_8010B5AC(x, i);
-        if (s && fn_8012B63C(u, fn_8010B228(s))) {
-            fn_80110BFC(&t, s);
+        s = spawnRecordItemName(x, i);
+        spawnRecordItemFlags(x, i);
+        if (s && unitItemUseGateOffensive(u, itemRecordByName(s))) {
+            itemSlotInitByName(&t, s);
             t.bits2 = 1;
-            fn_8012A0F4(u, &t);
+            unitAddItemAndEquip(u, &t);
             break;
         }
     }
-    fn_80129CB8(u, -1);
-    fn_800F491C(u);
-    fn_80111C24(&t, -1);
+    unitEquipWeapon(u, -1);
+    unitAnimModeRefresh(u);
+    itemSlotDtor(&t, -1);
     return 1;
 }
 }

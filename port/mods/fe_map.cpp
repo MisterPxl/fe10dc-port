@@ -4,23 +4,24 @@
 // evidence for every offset and function is in docs/port/SCRIPTING.md (fe10.map).
 #include "fe_common.hpp"
 #include "fe_map_logic.hpp"
+#include "fe10/names.h"
 
 extern "C" {
 extern uint8_t lbl_803CB770[]; // map object list ("traps"): +0 entries (Wii address), +4 count
-extern uint8_t lbl_804CB830[]; // fog-of-war mode (fn_8013A35C), one byte
-void* fn_8013B9A8(void);       // the map model, NULL without a map
-void fn_801379F8(void* model, int redraw); // rebuild the tactical grid from the model and the overrides
-uint8_t* fn_80066130(void* list, int8_t x, int8_t y, uint32_t type); // find an object (type 0 = any)
-uint8_t* fn_800661A0(void* list, int8_t x, int8_t y, uint32_t type, int8_t ext); // find or add
-void fn_8006625C(void* list, int8_t x, int8_t y, uint32_t type); // remove
-void fn_80067168(void* unit);  // move and attack range display of a unit (layers 6 and 9)
-int fn_800DC0A8(int mode);     // script SetSight
-int fn_800DD7C4(int x, int y); // script InstantDoorOpen
-int fn_800DD940(int x, int y); // script InstantDoorClose
-int fn_800DDDAC(int x, int y); // script TBoxOpen
-void* fn_80135800(void* model, int x, int y, uint32_t need, uint32_t reject); // model object at a tile
-void fn_801CAA24(void* obj, void* parent, int k); // object animation: 3 start (closed), 4 end (open)
-void* fn_80077064(const char* name); // the game's name registry: data of a loaded label
+extern uint8_t lbl_804CB830[]; // fog-of-war mode (sceneryPickSightAndWeather), one byte
+void* sceneryRootGet(void);       // the map model, NULL without a map
+void sceneryRefreshTerrainAfterChange(void* model, int redraw); // rebuild the tactical grid from the model and the overrides
+uint8_t* mapObjFindAt(void* list, int8_t x, int8_t y, uint32_t type); // find an object (type 0 = any)
+uint8_t* mapObjFindOrInsert(void* list, int8_t x, int8_t y, uint32_t type, int8_t ext); // find or add
+void mapObjRemoveAt(void* list, int8_t x, int8_t y, uint32_t type); // remove
+void unitMoveRangeComputeWithExtras(void* unit);  // move and attack range display of a unit (layers 6 and 9)
+int scriptSetSight(int mode);     // script SetSight
+int scriptInstantDoorOpen(int x, int y); // script InstantDoorOpen
+int scriptInstantDoorClose(int x, int y); // script InstantDoorClose
+int scriptTBoxOpen(int x, int y); // script TBoxOpen
+void* sceneryFindEntryByFlags(void* model, int x, int y, uint32_t need, uint32_t reject); // model object at a tile
+void sceneryEntryApplyAction(void* obj, void* parent, int k); // object animation: 3 start (closed), 4 end (open)
+void* residentDataFindByName(const char* name); // the game's name registry: data of a loaded label
 }
 
 namespace fe10::fe {
@@ -89,7 +90,7 @@ int unit_side(const uint8_t* u) {
 }
 
 // A unit the range code can take: an occupied slot whose person and job are table records and
-// that stands on the map's unit layer (fn_80114D00 puts every unit shown on the map there).
+// that stands on the map's unit layer (mapUnitsAndFogRefresh puts every unit shown on the map there).
 uint8_t* placed_unit(int n) {
     const uint8_t* u = unit_rec(n);
     if (!u || !id_of(FE10_DATA_PERSON, u32at(u + 0xEC)) || !id_of(FE10_DATA_JOB, u32at(u + 0xF0))) return nullptr;
@@ -100,7 +101,7 @@ uint8_t* placed_unit(int n) {
 
 // Runs the range display for one unit (scratch already saved) and ORs its bits into out.
 void add_range(uint8_t* unit, uint8_t* out) {
-    fn_80067168(unit);
+    unitMoveRangeComputeWithExtras(unit);
     for (int i = 0; i < gridCells; ++i) {
         uint16_t cost, attack;
         memcpy(&cost, lbl_803EC898 + kMoveLayer + 2 * i, 2);
@@ -113,19 +114,19 @@ Fe10Result map_set_terrain(int x, int y, int id) {
     if (!terrain_ok(id)) return FE10_INVALID_ARGUMENT;
     if (!map_ok()) return FE10_UNAVAILABLE;
     if (!tile_ok(x, y)) return FE10_INVALID_ARGUMENT;
-    void* model = fn_8013B9A8();
+    void* model = sceneryRootGet();
     const uint8_t* e;
     int n;
     if (!model || !objects(e, n)) return FE10_UNAVAILABLE;
     if (id < 0) {
-        fn_8006625C(lbl_803CB770, static_cast<int8_t>(x), static_cast<int8_t>(y), objTerrain);
+        mapObjRemoveAt(lbl_803CB770, static_cast<int8_t>(x), static_cast<int8_t>(y), objTerrain);
     } else {
         if (!has_object(x, y, objTerrain) && n >= objectLimit) return FE10_ERROR;
-        uint8_t* q = fn_800661A0(lbl_803CB770, static_cast<int8_t>(x), static_cast<int8_t>(y), objTerrain, 0);
+        uint8_t* q = mapObjFindOrInsert(lbl_803CB770, static_cast<int8_t>(x), static_cast<int8_t>(y), objTerrain, 0);
         if (!q) return FE10_ERROR;
         q[4] = static_cast<uint8_t>(id);
     }
-    fn_801379F8(model, 0); // what SetTerrData (rK fn_800DE8EC) does after its change
+    sceneryRefreshTerrainAfterChange(model, 0); // what SetTerrData (rK scriptSetTerrData) does after its change
     return FE10_OK;
 }
 
@@ -158,15 +159,15 @@ Fe10Result map_danger(int side, uint8_t out[4096]) {
 
 int map_fog(void) { return map_ok() ? lbl_804CB830[0] : -1; }
 
-int map_visible(int x, int y) { // layer 2 (Map +0x200D), filled by fn_80114D00
+int map_visible(int x, int y) { // layer 2 (Map +0x200D), filled by mapUnitsAndFogRefresh
     const int v = map_cell(2, x, y);
     return v < 0 ? -1 : v != 0;
 }
 
 Fe10Result map_set_fog(int mode) {
     if (!fog_ok(mode)) return FE10_INVALID_ARGUMENT;
-    if (!map_ok() || !fn_8013B9A8()) return FE10_UNAVAILABLE;
-    return fn_800DC0A8(mode) ? FE10_OK : FE10_ERROR;
+    if (!map_ok() || !sceneryRootGet()) return FE10_UNAVAILABLE;
+    return scriptSetSight(mode) ? FE10_OK : FE10_ERROR;
 }
 
 int map_object_count(void) {
@@ -191,12 +192,12 @@ Fe10Result map_object(int index, Fe10MapObject* out) {
 
 // The model objects the game's own door and chest commands look up (rK fn_800D7D74.cpp).
 void* door_object(int x, int y) {
-    void* model = map_ok() && tile_ok(x, y) ? fn_8013B9A8() : nullptr;
-    return model ? fn_80135800(model, x, y, 0x1000, 0x10) : nullptr;
+    void* model = map_ok() && tile_ok(x, y) ? sceneryRootGet() : nullptr;
+    return model ? sceneryFindEntryByFlags(model, x, y, 0x1000, 0x10) : nullptr;
 }
 void* chest_object(int x, int y) {
-    void* model = map_ok() && tile_ok(x, y) ? fn_8013B9A8() : nullptr;
-    return model ? fn_80135800(model, x, y, 0x200, 0x410) : nullptr;
+    void* model = map_ok() && tile_ok(x, y) ? sceneryRootGet() : nullptr;
+    return model ? sceneryFindEntryByFlags(model, x, y, 0x200, 0x410) : nullptr;
 }
 
 int map_door(int x, int y) { return door_object(x, y) ? has_object(x, y, objDoorOpen) : -1; }
@@ -208,7 +209,7 @@ Fe10Result map_set_door(int x, int y, int open) {
     const uint8_t* e;
     int n;
     if (open && (!objects(e, n) || n >= objectLimit)) return FE10_ERROR;
-    return (open ? fn_800DD7C4(x, y) : fn_800DD940(x, y)) ? FE10_OK : FE10_ERROR;
+    return (open ? scriptInstantDoorOpen(x, y) : scriptInstantDoorClose(x, y)) ? FE10_OK : FE10_ERROR;
 }
 
 int map_chest(int x, int y) { return chest_object(x, y) ? has_object(x, y, objChestOpen) : -1; }
@@ -222,12 +223,12 @@ Fe10Result map_set_chest(int x, int y, int open) {
         const uint8_t* e;
         int n;
         if (!objects(e, n) || n >= objectLimit) return FE10_ERROR;
-        return fn_800DDDAC(x, y) ? FE10_OK : FE10_ERROR;
+        return scriptTBoxOpen(x, y) ? FE10_OK : FE10_ERROR;
     }
     // No game command closes a chest: remove the opened mark and put the lid animation back to
     // its start, as the rewind does (port/rvl-extra/rewind.cpp syncScenery).
-    fn_8006625C(lbl_803CB770, static_cast<int8_t>(x), static_cast<int8_t>(y), objChestOpen);
-    fn_801CAA24(obj, nullptr, 3);
+    mapObjRemoveAt(lbl_803CB770, static_cast<int8_t>(x), static_cast<int8_t>(y), objChestOpen);
+    sceneryEntryApplyAction(obj, nullptr, 3);
     return FE10_OK;
 }
 
@@ -238,7 +239,7 @@ char gGroupName[groupNameMax + 1]; // host copy for the registry lookup (game th
 int map_dispos(const char* group, int index, Fe10DisposUnit* out) {
     if (!group_name_ok(group)) return -1;
     strcpy(gGroupName, group);
-    const uint8_t* g = static_cast<const uint8_t*>(fn_80077064(gGroupName));
+    const uint8_t* g = static_cast<const uint8_t*>(residentDataFindByName(gGroupName));
     if (!g) return -1;
     const uintptr_t a = reinterpret_cast<uintptr_t>(g);
     if (a < fe10_win || a - fe10_win >= 0x100000000ull) return -1;

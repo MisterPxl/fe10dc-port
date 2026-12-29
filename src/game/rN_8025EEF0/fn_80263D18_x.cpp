@@ -1,4 +1,5 @@
-/* EXACT (round 23a): fn_80263D18 and fn_80263DE0, from equiv/fn_80263D18.cpp (fn_80263D18.cpp is an unrelated earlier file of this TU); declaration order ofs, c, n, col, l in both, found by a grid over declaration x initialisation orders. */
+#include "game/names.h"
+/* EXACT (round 23a): glossaryTextSplitLines and glossaryTextSplitLinesRaw, from equiv/fn_80263D18.cpp (fn_80263D18.cpp is an unrelated earlier file of this TU); declaration order ofs, c, n, col, l in both, found by a grid over declaration x initialisation orders. */
 /* symcheck: r21 review. Fixed in both functions: the parameter is `char* s`, not `const char* s`. With const the compiler
    read `*s` for the end test BEFORE the `l[col] = 0` store, the original reads it AFTER (same block, so `sched` accepted
    it); the two differ if the text being split lies in the line buffer being written. Now both are class `regs` (same
@@ -12,21 +13,21 @@
 
 extern "C" {
 
-void fn_8007E5C0(f32 x, f32 y, f32 z, f32 a, f32 b, f32 sx, f32 sy, f32 c);
-void fn_80266024(void);
-void fn_802652DC(void* e, int a);
-void fn_80265574(void* e);
-void fn_80265840(void* a, void* b, int c);
-void fn_8026654C(void);
-void fn_8026697C(void);
-void fn_802662EC(void);
-void fn_800712E8(int x, int y, int a);
-void fn_800C4AA8(void* p);
-void fn_800C4240(void* p);
-void fn_80263B64(void);
-void fn_800763E0(const char* s);
-void fn_801C6EAC(const char* a, const char* b, char* out);
-void fn_80068C08(void);
+void transformApply2D(f32 x, f32 y, f32 z, f32 a, f32 b, f32 sx, f32 sy, f32 c);
+void tiledFrameDraw(void);
+void relationChartPersonBoxDraw(void* e, int a);
+void relationChartLinkDraw(void* e);
+void relationChartGroupFrameDraw(void* a, void* b, int c);
+void relationChartCornersDraw(void);
+void relationChartPersonCardDraw(void);
+void relationChartHintLineDraw(void);
+void cursorArrowBounceDraw(int x, int y, int a);
+void faceTplRelease(void* p);
+void faceRelease(void* p);
+void glossaryNodesDestroy(void);
+void fileEntryReleaseInternal(const char* s);
+void pathBuildLanguage(const char* a, const char* b, char* out);
+void mapVisualizeHoldDrop(void);
 extern int* lbl_804CC00C;
 
 
@@ -46,16 +47,16 @@ public:
     virtual void dtor(int del);
 };
 #endif
-void fn_802636F0(void);
+void procDictionaryDtor(void);
 
 
 }
 
 /* ---- from rN_8025EEF0/wip/fn_80263D18.cpp ---- */
 extern "C" {
-/* fn_80263D18 (12 words) and fn_80263DE0 (10 words): loop-register colours and load of *s after the store. */
+/* glossaryTextSplitLines (12 words) and glossaryTextSplitLinesRaw (10 words): loop-register colours and load of *s after the store. */
 /* copies text into lines, skipping the 02 'm' 'c' and 02 'm' 'd' control sequences */
-void fn_80263D18(char* s) {
+void glossaryTextSplitLines(char* s) {
 /*P*/
     int ofs;
     int c;
@@ -97,7 +98,7 @@ void fn_80263D18(char* s) {
     lbl_804CC004->nlines = n;
 }
 
-void fn_80263DE0(char* s) {
+void glossaryTextSplitLinesRaw(char* s) {
 /*P*/
     int ofs;
     int c;

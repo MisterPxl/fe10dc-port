@@ -1,7 +1,8 @@
-/* fn_80204A08 (0x4AC), local-vector function, round 20: complete draft, class `other`.
+#include "game/names.h"
+/* sellShopListRemoveUnitEntries (0x4AC), local-vector function, round 20: complete draft, class `other`.
  * Removes from the eight category lists every entry whose owner is `owner`: per list, the matching values
  * are first collected in a local std::vector<void*> (reserve(7), push_back), then each collected value is
- * erased from whichever list holds it (cursor clamped). 8-list sibling of fn_801FEA10 (same instructions; offsets and string pool differ).
+ * erased from whichever list holds it (cursor clamped). 8-list sibling of outfitScrollListRemoveUnitEntries (same instructions; offsets and string pool differ).
  * State: 289 of 299 instructions; blocks, calls and references are right. What differs
  * (tools/equiv/dd.py), all an effect of register pressure (the original uses r14..r31 too):
  *   - ours hoists the addresses of __files, the string pool and lbl_80387C78 out of the loops into saved
@@ -10,7 +11,7 @@
  *     original has them in r14/r22 (frame 0xa0);
  *   - push_back: the original computes `0x3FFFFFFF - cap` twice, ours once;
  *   - ~vector: the original has `size - size` as lwz/subf, ours folds it to 0.
- * Same open point as wip/r18i/fn_8023E264.cpp (fn_8023E264 / fn_8023E8EC), whose vector code this reuses.
+ * Same open point as wip/r18i/fn_8023E264.cpp (fileListPurge / fileListPurgeMem2), whose vector code this reuses.
  * PVec/SplitBuffer/Buf3 stand in for MSL std::vector<T*> and its __split_buffer; a port should use
  * std::vector. The error paths print to stderr and abort (MSL's length_error/bad_alloc without exceptions). */
 #include "game/rI_801DD7D4/types.h"
@@ -57,7 +58,7 @@ static inline void lengthError() {
     msgOut(lbl_8036FBC0 + 0x68, __files + 0xa0);
 }
 struct PVec {
-#if TARGET_PC   /* Wii layout (as rS fn_80242E50) */
+#if TARGET_PC   /* Wii layout (as rS nameRegistryPushPid) */
     FE10_P32(T) data;
 #else
     T* data;
@@ -206,7 +207,7 @@ static inline void eraseItem(SS* s, void* it) {
     }
 }
 #pragma use_lmw_stmw on
-extern "C" void fn_80204A08(SS* s, void* owner) {
+extern "C" void sellShopListRemoveUnitEntries(SS* s, void* owner) {
     for (int c = 0; c < 8; c++) {
         PVec v;
         reserve(&v, 7);

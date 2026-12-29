@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Chapter clear records: 0x3c entries of 16 bytes. */
 #include "game/rC2_8005259C/base.h"
 struct Rec { u8 b0, b1; u16 h2; u32 w4; s16 h8; s16 ha; int wc; };
@@ -14,11 +15,11 @@ struct RE { u8 pad[0x1c]; s16 h1c; };
 extern "C" {
 extern void* lbl_804CBFC8;
 extern GS lbl_803CAB38;
-Ver* fn_8024BCA0(void);
-void fn_8008A43C(void*, int, void*);
-void* fn_80244470(void*, u16);
-RE* fn_8010B1D8(void*);
-UX* fn_80062914(GS*);
+Ver* saveGameBlockAddress(void);
+void streamReadBytes(void*, int, void*);
+void* nameRegistryPidName(void*, u16);
+RE* personRecordByName(void*);
+UX* unitMostChapterKillsPick(GS*);
 u64 fn_8028C418(u64, u64); /* __div2u */
 }
 #if TARGET_PC
@@ -37,10 +38,10 @@ static inline int firstFree(Rec* e) {
 }
 
 #pragma use_lmw_stmw on
-extern "C" void fn_800601E4(Rec* t, void* s) {
+extern "C" void saveReadWarRecords(Rec* t, void* s) {
     OldRec o;
     Rec* e;
-    Ver* v = fn_8024BCA0();
+    Ver* v = saveGameBlockAddress();
     int i;
     if (v->v < 0xc) {
         int h = 1;
@@ -49,7 +50,7 @@ extern "C" void fn_800601E4(Rec* t, void* s) {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
             fe10_load_raw(s, 8, t, "1124");
 #else
-            fn_8008A43C(s, 8, t);
+            streamReadBytes(s, 8, t);
 #endif
             t->h8 = h;
             t->ha = z;
@@ -65,7 +66,7 @@ extern "C" void fn_800601E4(Rec* t, void* s) {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
             fe10_load_raw(s, 0x10, &o, "1124224");
 #else
-            fn_8008A43C(s, 0x10, &o);
+            streamReadBytes(s, 0x10, &o);
 #endif
             e->b0 = o.b0;
             e->b1 = o.b1;
@@ -79,7 +80,7 @@ extern "C" void fn_800601E4(Rec* t, void* s) {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
         fe10_load_raw(s, 0x3c0, t, "1124224");
 #else
-        fn_8008A43C(s, 0x3c0, t);
+        streamReadBytes(s, 0x3c0, t);
 #endif
     }
     if (v->v < 0x11) {
@@ -93,7 +94,7 @@ extern "C" void fn_800601E4(Rec* t, void* s) {
         if (x) {
             for (k = 0; k < 0x3c; k++) {
                 if (t->h8 != 0) {
-                    t->h8 = fn_8010B1D8(fn_80244470(x, t->h8))->h1c;
+                    t->h8 = personRecordByName(nameRegistryPidName(x, t->h8))->h1c;
                 }
                 t++;
             }
@@ -102,7 +103,7 @@ extern "C" void fn_800601E4(Rec* t, void* s) {
 }
 #pragma use_lmw_stmw off
 
-extern "C" int fn_8006041C(Rec* e) {
+extern "C" int warRecordFirstFreeSlot(Rec* e) {
     int i;
     for (i = 0; i < 0x3c; e++, i++) {
         if (e->h2 == 0) {
@@ -112,9 +113,9 @@ extern "C" int fn_8006041C(Rec* e) {
     return -1;
 }
 
-extern "C" void fn_80060580(Rec* t, u8 k) {
+extern "C" void warRecordAppend(Rec* t, u8 k) {
     int i = firstFree(t);
-    UX* v = fn_80062914(&lbl_803CAB38);
+    UX* v = unitMostChapterKillsPick(&lbl_803CAB38);
     t[i].b0 = lbl_803CAB38.b10;
     t[i].b1 = k;
     t[i].h2 = lbl_803CAB38.h12;

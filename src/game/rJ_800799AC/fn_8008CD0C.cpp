@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* video.cpp: screen adjust menu setup. Names guessed. */
 #include "game/rJ_800799AC/types.h"
 
@@ -29,22 +30,22 @@ extern s16 lbl_804CA3D0;
 extern s16 lbl_804CA3D2;
 extern u8 lbl_804CA3D4;
 extern const char* lbl_80381300[][2];
-RenderMode* fn_802356AC(void);
-int fn_801D09F0(void);
-G1BC8* fn_8024BC94(void);
+RenderMode* displayRenderModeGet(void);
+int widescreenFlagGet(void);
+G1BC8* saveSystemBlockAddress(void);
 #if TARGET_PC
-void fn_800068A0(void*, const char*);
+void tplLoadAndBind(void*, const char*);
 #else
-void fn_800068A0(void**, const char*);
+void tplLoadAndBind(void**, const char*);
 #endif
-void* fn_80078CCC(int, const char*, int);
-void* fn_8017948C(void*, int);
-void fn_801791D8(void*, int);
-void fn_801791D0(void*, f32);
+void* heapAllocActive(int, const char*, int);
+void* scrollArrowsCreate(void*, int);
+void scrollArrowSetDirection(void*, int);
+void scrollArrowSetDepth(void*, f32);
 
-void fn_8008CD0C(AdjProc* p) {
+void screenAdjustOpen(AdjProc* p) {
     int i;
-    RenderMode* rm = fn_802356AC();
+    RenderMode* rm = displayRenderModeGet();
     if (lbl_804CA3D0 < 0 || lbl_804CA3D2 < 0) {
         lbl_804CA3D0 = rm->viXOrigin;
         lbl_804CA3D2 = rm->viYOrigin;
@@ -55,17 +56,17 @@ void fn_8008CD0C(AdjProc* p) {
         p->dirty = 0;
     }
     {
-        int wide = fn_801D09F0();
-        fn_800068A0(&p->img, lbl_80381300[fn_8024BC94()->lang][wide]);
+        int wide = widescreenFlagGet();
+        tplLoadAndBind(&p->img, lbl_80381300[saveSystemBlockAddress()->lang][wide]);
     }
     for (i = 0; i < 3; i++) {
-        void* m = fn_80078CCC(100, "", 0);
+        void* m = heapAllocActive(100, "", 0);
         if (m) {
-            m = fn_8017948C(m, 2);
+            m = scrollArrowsCreate(m, 2);
         }
         p->arrow[i] = m;
-        fn_801791D8(m, 2);
-        fn_801791D0(p->arrow[i], 5.0f);
+        scrollArrowSetDirection(m, 2);
+        scrollArrowSetDepth(p->arrow[i], 5.0f);
     }
 }
 }

@@ -126,7 +126,7 @@ inline bool sup_partner(const Space& s, const uint8_t* data, uint32_t n, uint32_
 }
 
 // ---- bonds (KiznaData): 0xC-byte records, the BE u32 count sits 4 bytes before the first ----
-// The game's own loop (fn_80112C84) scans until a null first pointer, and it turns an ID that is
+// The game's own loop (entryListResolveRecords) scans until a null first pointer, and it turns an ID that is
 // not a person into a null pointer: the last record of Rev 0 holds such an ID, so the game never
 // sees it. The table here is the file's: `count` records, each checked to be in the window.
 // Returns 0 when the header or a record is outside the window.

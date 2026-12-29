@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -20,44 +21,44 @@ typedef struct BtlProc {
 #endif
 
 extern "C" {
-extern BOOL fn_801CFCE0(BSeq*);
-extern BOOL fn_801CFC0C(BSeq*);
-extern void fn_800EBB74(BtlProc*);
-extern void fn_800EB988(BtlProc*);
-extern void fn_800EBE80(BtlProc*);
-extern void fn_800EFEB8(Handle*, int, BtlProc*);
-extern Vec fn_800D5C44(Handle*);
-extern void fn_800EE61C(const Vec&, int, BtlProc*);
-extern void* fn_80103234(void*, int, int, void*);
+extern BOOL battleEventHasCode6dWithoutExtra(BSeq*);
+extern BOOL battleEventCurrentRecordCheck(BSeq*);
+extern void battleSeqNoDamageEffectSpawn(BtlProc*);
+extern void battleSeqStrikeEffectSpawn(BtlProc*);
+extern void battleSeqMissEffectSpawn(BtlProc*);
+extern void onBtVaryNodeSpawn(Handle*, int, BtlProc*);
+extern Vec effectActorUnitCentrePos(Handle*);
+extern void numberPopupSpawn(const Vec&, int, BtlProc*);
+extern void* unitFlashReplaceSpawn(void*, int, int, void*);
 
 static inline void* HandleActorX(Handle* h) { return h->obj ? h->obj->actor : 0; }
 static inline void Pop(const Vec& v, int n, BtlProc* p) {
     Vec w = v;
-    fn_800EE61C(w, n, p);
+    numberPopupSpawn(w, n, p);
 }
 
-void fn_800ED7E4(BtlProc* p) {
+void battleSeqKindEffectEnd(BtlProc* p) {
     switch (p->seq->kind) {
     case 0x6E:
     case 0x6F:
-        if (fn_801CFCE0(p->seq)) {
-            fn_800EBB74(p);
+        if (battleEventHasCode6dWithoutExtra(p->seq)) {
+            battleSeqNoDamageEffectSpawn(p);
             break;
         }
-        fn_800EB988(p);
-        if (fn_801CFC0C(p->seq)) {
+        battleSeqStrikeEffectSpawn(p);
+        if (battleEventCurrentRecordCheck(p->seq)) {
             s16 n = p->h1->unkE;
             if (n) {
-                fn_800EFEB8(p->h1, n, p);
+                onBtVaryNodeSpawn(p->h1, n, p);
                 if (p->b40 != 2) {
-                    Pop(fn_800D5C44(p->h1), n, p);
+                    Pop(effectActorUnitCentrePos(p->h1), n, p);
                 }
-                fn_80103234(HandleActorX(p->h1), 1, 0x20, p);
+                unitFlashReplaceSpawn(HandleActorX(p->h1), 1, 0x20, p);
             }
         }
         break;
     case 0x70:
-        fn_800EBE80(p);
+        battleSeqMissEffectSpawn(p);
         break;
     }
 }

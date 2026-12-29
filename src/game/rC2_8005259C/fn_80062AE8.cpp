@@ -1,4 +1,5 @@
-/* Save and load of the global game data (lbl_803CAB38). The save version is at +0xC of fn_8024BCA0()'s result. */
+#include "game/names.h"
+/* Save and load of the global game data (lbl_803CAB38). The save version is at +0xC of saveGameBlockAddress()'s result. */
 #include "game/rC2_8005259C/types.h"
 #if TARGET_PC
 class SaveObj {
@@ -52,41 +53,41 @@ struct SaveData {
     SavePair pairs[1];
 };
 extern "C" {
-void fn_8008A780(void* s, int n, void* p);
+void streamWriteBytes(void* s, int n, void* p);
 #if TARGET_PC
-FE10_PROTO void fn_8008A6CC(void* s, int n, ptr32<const void>);
+FE10_PROTO void streamWriteStringPadded(void* s, int n, ptr32<const void>);
 #else
-void fn_8008A6CC(void* s, int n, void* p);
+void streamWriteStringPadded(void* s, int n, void* p);
 #endif
-void fn_8008A5AC(void* s, u8 v);
-void fn_8008A5C0(void* s, u16 v);
-void fn_8008A5E4(void* s, u32 v);
-void fn_8008A628(void* s, u64 v);
+void streamWriteU8(void* s, u8 v);
+void streamWriteU16(void* s, u16 v);
+void streamWriteU32Be(void* s, u32 v);
+void streamWriteU64Be(void* s, u64 v);
 #if TARGET_PC
-FE10_PROTO void fn_8010E890(void* p, void*);
+FE10_PROTO void unitLinkWrite(void* p, void*);
 #else
-void fn_8010E890(void* p, void* s);
+void unitLinkWrite(void* p, void* s);
 #endif
-void fn_8008A43C(void* s, int n, void* p);
-u8 fn_8008A1A0(void* s);
-u16 fn_8008A1B4(void* s);
-u32 fn_8008A1DC(void* s);
-u64 fn_8008A22C(void* s);
-f32 fn_8008A31C(void* s);
-u16 fn_80089ED0(void);
-void* fn_8024BCA0(void);
-void fn_8017F44C(void* p, int v, int n);
-void fn_800615DC(SaveData* g, u32 v);
-void fn_80061808(SaveData* g, f32 v);
-void fn_800601E4(void* p, void* s);
+void streamReadBytes(void* s, int n, void* p);
+u8 streamReadU8(void* s);
+u16 streamReadU16Be(void* s);
+u32 streamReadU32Be(void* s);
+u64 streamReadU64(void* s);
+f32 streamReadF32Be(void* s);
+u16 randStir(void);
+void* saveGameBlockAddress(void);
+void wordFill(void* p, int v, int n);
+void gameDataMoneySet(SaveData* g, u32 v);
+void gameDataBonusExpSet(SaveData* g, f32 v);
+void saveReadWarRecords(void* p, void* s);
 #if TARGET_PC
-FE10_PROTO void fn_8010E914(void* p, void*);
+FE10_PROTO void unitLinkRead(void* p, void*);
 #else
-void fn_8010E914(void* p, void* s);
+void unitLinkRead(void* p, void* s);
 #endif
 }
 
-extern "C" void fn_80062AE8(SaveData* g, void* s) {
+extern "C" void saveWriteGameData(SaveData* g, void* s) {
     s8 n;
     SaveData* q;
     int i;
@@ -94,73 +95,73 @@ extern "C" void fn_80062AE8(SaveData* g, void* s) {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(s, 0x10, g, "2");
 #else
-    fn_8008A780(s, 0x10, g);
+    streamWriteBytes(s, 0x10, g);
 #endif
-    fn_8008A5AC(s, g->b10);
-    fn_8008A5AC(s, g->b11);
-    fn_8008A5C0(s, g->h12);
+    streamWriteU8(s, g->b10);
+    streamWriteU8(s, g->b11);
+    streamWriteU16(s, g->h12);
     for (i = 0; i < 4; i++) {
-        fn_8008A5AC(s, g->c14[i]);
+        streamWriteU8(s, g->c14[i]);
     }
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(s, 0xc, g->a18, "4");
 #else
-    fn_8008A780(s, 0xc, g->a18);
+    streamWriteBytes(s, 0xc, g->a18);
 #endif
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(s, 0xc, g->a24, "4");
 #else
-    fn_8008A780(s, 0xc, g->a24);
+    streamWriteBytes(s, 0xc, g->a24);
 #endif
-    fn_8008A780(s, 0x24, g->a30);
-    fn_8008A780(s, 0x3c, g->a54);
-    fn_8008A5AC(s, g->b90);
-    fn_8008A5AC(s, g->b91);
-    fn_8008A5AC(s, g->b92);
+    streamWriteBytes(s, 0x24, g->a30);
+    streamWriteBytes(s, 0x3c, g->a54);
+    streamWriteU8(s, g->b90);
+    streamWriteU8(s, g->b91);
+    streamWriteU8(s, g->b92);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(s, 6, &g->h94, "2");
 #else
-    fn_8008A780(s, 6, &g->h94);
+    streamWriteBytes(s, 6, &g->h94);
 #endif
-    fn_8008A5AC(s, (u8)(int)g->x934);
-    fn_8008A5AC(s, (u8)(int)g->y938);
-    fn_8008A5AC(s, g->b9c);
-    fn_8008A5AC(s, g->b9d);
-    fn_8008A5AC(s, g->b9e);
-    fn_8008A5AC(s, g->b9f);
-    fn_8008A628(s, g->ta0);
-    fn_8008A628(s, g->ta8);
-    fn_8008A5E4(s, g->wb0);
-    fn_8008A5E4(s, g->wb4);
-    fn_8008A5C0(s, g->hb8);
-    fn_8008A5C0(s, g->hba);
-    fn_8008A5E4(s, g->wbc);
-    fn_8008A5C0(s, g->hc0);
-    fn_8008A5C0(s, g->hc2);
-    fn_8008A5C0(s, g->hc4);
-    fn_8008A5C0(s, g->hc6);
-    fn_8008A5E4(s, g->wc8);
-    fn_8008A5E4(s, g->wcc);
-    fn_8008A5E4(s, g->wd0);
-    fn_8008A5E4(s, g->wd4);
+    streamWriteU8(s, (u8)(int)g->x934);
+    streamWriteU8(s, (u8)(int)g->y938);
+    streamWriteU8(s, g->b9c);
+    streamWriteU8(s, g->b9d);
+    streamWriteU8(s, g->b9e);
+    streamWriteU8(s, g->b9f);
+    streamWriteU64Be(s, g->ta0);
+    streamWriteU64Be(s, g->ta8);
+    streamWriteU32Be(s, g->wb0);
+    streamWriteU32Be(s, g->wb4);
+    streamWriteU16(s, g->hb8);
+    streamWriteU16(s, g->hba);
+    streamWriteU32Be(s, g->wbc);
+    streamWriteU16(s, g->hc0);
+    streamWriteU16(s, g->hc2);
+    streamWriteU16(s, g->hc4);
+    streamWriteU16(s, g->hc6);
+    streamWriteU32Be(s, g->wc8);
+    streamWriteU32Be(s, g->wcc);
+    streamWriteU32Be(s, g->wd0);
+    streamWriteU32Be(s, g->wd4);
     g->od8.v08(s);
     g->oec.v08(s);
-    fn_8010E890(g->a134, s);
-    fn_8010E890(g->a13c, s);
-    fn_8008A780(s, 0x10, g->bits);
+    unitLinkWrite(g->a134, s);
+    unitLinkWrite(g->a13c, s);
+    streamWriteBytes(s, 0x10, g->bits);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(s, 0x3c0, g->a554, "1124224");
 #else
-    fn_8008A780(s, 0x3c0, g->a554);
+    streamWriteBytes(s, 0x3c0, g->a554);
 #endif
-    fn_8008A6CC(s, 0x18, g->a914);
+    streamWriteStringPadded(s, 0x18, g->a914);
     {
         n = (s8)g->n954;
-        fn_8008A5AC(s, n);
+        streamWriteU8(s, n);
         q = g;
         for (j = 0; j < n; j++) {
-            fn_8008A5AC(s, q->pairs[0].a);
-            fn_8008A5AC(s, q->pairs[0].b);
+            streamWriteU8(s, q->pairs[0].a);
+            streamWriteU8(s, q->pairs[0].b);
             q = (SaveData*)((u8*)q + 2);
         }
     }
@@ -187,36 +188,36 @@ static inline void clearBit(SaveData* g, int i) {
 }
 
 #pragma use_lmw_stmw on
-extern "C" void fn_80062DE0(SaveData* g, void* s) {
+extern "C" void saveReadGameData(SaveData* g, void* s) {
     OldData old;
-    u32* v = (u32*)fn_8024BCA0();
+    u32* v = (u32*)saveGameBlockAddress();
     int i;
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_load_raw(s, 0x10, g, "2");
 #else
-    fn_8008A43C(s, 0x10, g);
+    streamReadBytes(s, 0x10, g);
 #endif
-    g->b10 = fn_8008A1A0(s);
-    g->b11 = fn_8008A1A0(s);
-    g->h12 = fn_8008A1B4(s);
+    g->b10 = streamReadU8(s);
+    g->b11 = streamReadU8(s);
+    g->h12 = streamReadU16Be(s);
     for (i = 0; i < 4; i++) {
-        g->c14[i] = fn_8008A1A0(s);
+        g->c14[i] = streamReadU8(s);
     }
     if (v[3] < 0xc) {
-        fn_8017F44C(g->a18, 0, 0xc);
-        fn_8017F44C(g->a24, 0, 0xc);
-        fn_800615DC(g, fn_8008A1DC(s));
-        fn_80061808(g, fn_8008A31C(s));
+        wordFill(g->a18, 0, 0xc);
+        wordFill(g->a24, 0, 0xc);
+        gameDataMoneySet(g, streamReadU32Be(s));
+        gameDataBonusExpSet(g, streamReadF32Be(s));
     } else {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
         fe10_load_raw(s, 0xc, g->a18, "4");
 #else
-        fn_8008A43C(s, 0xc, g->a18);
+        streamReadBytes(s, 0xc, g->a18);
 #endif
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
         fe10_load_raw(s, 0xc, g->a24, "4");
 #else
-        fn_8008A43C(s, 0xc, g->a24);
+        streamReadBytes(s, 0xc, g->a24);
 #endif
     }
     if (v[3] < 0xe) {
@@ -224,57 +225,57 @@ extern "C" void fn_80062DE0(SaveData* g, void* s) {
         for (k = 0; k < 8; k++) {
             ((u8(*)[0xc])g->a30)[k][0] = 0;
         }
-        fn_8008A43C(s, 0x24, g->a30);
-        fn_8008A43C(s, 0x24, g->a54);
+        streamReadBytes(s, 0x24, g->a30);
+        streamReadBytes(s, 0x24, g->a54);
     } else {
-        fn_8008A43C(s, 0x24, g->a30);
-        fn_8008A43C(s, 0x3c, g->a54);
+        streamReadBytes(s, 0x24, g->a30);
+        streamReadBytes(s, 0x3c, g->a54);
     }
-    g->b90 = fn_8008A1A0(s);
-    g->b91 = fn_8008A1A0(s);
-    g->b92 = fn_8008A1A0(s);
+    g->b90 = streamReadU8(s);
+    g->b91 = streamReadU8(s);
+    g->b92 = streamReadU8(s);
     if (v[3] < 9) {
-        g->h94 = fn_80089ED0();
-        g->h96 = fn_80089ED0();
-        g->h98 = fn_80089ED0();
+        g->h94 = randStir();
+        g->h96 = randStir();
+        g->h98 = randStir();
     } else {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
         fe10_load_raw(s, 6, &g->h94, "2");
 #else
-        fn_8008A43C(s, 6, &g->h94);
+        streamReadBytes(s, 6, &g->h94);
 #endif
     }
-    g->b9a = fn_8008A1A0(s);
-    g->b9b = fn_8008A1A0(s);
-    g->b9c = fn_8008A1A0(s);
-    g->b9d = fn_8008A1A0(s);
-    g->b9e = fn_8008A1A0(s);
-    g->b9f = fn_8008A1A0(s);
-    g->ta0 = fn_8008A22C(s);
-    g->ta8 = fn_8008A22C(s);
-    g->wb0 = fn_8008A1DC(s);
-    g->wb4 = fn_8008A1DC(s);
-    g->hb8 = fn_8008A1B4(s);
-    g->hba = fn_8008A1B4(s);
+    g->b9a = streamReadU8(s);
+    g->b9b = streamReadU8(s);
+    g->b9c = streamReadU8(s);
+    g->b9d = streamReadU8(s);
+    g->b9e = streamReadU8(s);
+    g->b9f = streamReadU8(s);
+    g->ta0 = streamReadU64(s);
+    g->ta8 = streamReadU64(s);
+    g->wb0 = streamReadU32Be(s);
+    g->wb4 = streamReadU32Be(s);
+    g->hb8 = streamReadU16Be(s);
+    g->hba = streamReadU16Be(s);
     if (v[3] < 0x10) {
-        g->wbc = (s16)fn_8008A1B4(s);
+        g->wbc = (s16)streamReadU16Be(s);
     } else {
-        g->wbc = fn_8008A1DC(s);
+        g->wbc = streamReadU32Be(s);
     }
-    g->hc0 = fn_8008A1B4(s);
-    g->hc2 = fn_8008A1B4(s);
-    g->hc4 = fn_8008A1B4(s);
-    g->hc6 = fn_8008A1B4(s);
-    g->wc8 = fn_8008A1DC(s);
-    g->wcc = fn_8008A1DC(s);
-    g->wd0 = fn_8008A1DC(s);
-    g->wd4 = fn_8008A1DC(s);
+    g->hc0 = streamReadU16Be(s);
+    g->hc2 = streamReadU16Be(s);
+    g->hc4 = streamReadU16Be(s);
+    g->hc6 = streamReadU16Be(s);
+    g->wc8 = streamReadU32Be(s);
+    g->wcc = streamReadU32Be(s);
+    g->wd0 = streamReadU32Be(s);
+    g->wd4 = streamReadU32Be(s);
     g->od8.v0C(s);
     g->oec.v0C(s);
-    fn_8010E914(g->a134, s);
-    fn_8010E914(g->a13c, s);
+    unitLinkRead(g->a134, s);
+    unitLinkRead(g->a13c, s);
     if (v[3] < 0xf) {
-        fn_8008A43C(s, 0xc, old.bits);
+        streamReadBytes(s, 0xc, old.bits);
         for (i = 0; i < 0x80; i++) {
             clearBit(g, i);
         }
@@ -290,18 +291,18 @@ extern "C" void fn_80062DE0(SaveData* g, void* s) {
             }
         }
     } else {
-        fn_8008A43C(s, 0x10, g->bits);
+        streamReadBytes(s, 0x10, g->bits);
     }
-    fn_800601E4(g->a554, s);
-    fn_8008A43C(s, 0x18, g->a914);
+    saveReadWarRecords(g->a554, s);
+    streamReadBytes(s, 0x18, g->a914);
     {
-        s8 n = fn_8008A1A0(s);
+        s8 n = streamReadU8(s);
         s8 a;
         s8 j;
         g->n954 = 0;
         for (j = 0; j < n; j++) {
-            a = fn_8008A1A0(s);
-            s8 b = fn_8008A1A0(s);
+            a = streamReadU8(s);
+            s8 b = streamReadU8(s);
             g->pairs[(s8)g->n954].a = a;
             g->pairs[(s8)g->n954].b = b;
             g->n954++;

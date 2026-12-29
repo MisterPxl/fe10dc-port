@@ -93,8 +93,8 @@ object. Reader: `isbin.py`.
   the pointer table, then finds tables by label name (e.g. `PersonData`,
   `MESS_*`, `RID_*`). A pointer field with value 0 that is *not* in the table
   is a null pointer.
-* The model loader fn_80075874 treats table A as imports (resolved by name,
-  fn_80076D48) and B as exports; plain data files only use A, and the game
+* The model loader residentDataLink treats table A as imports (resolved by name,
+  residentSymbolAdd) and B as exports; plain data files only use A, and the game
   looks tables up by name there. See [graphics.md](graphics.md).
 * Labels are Shift-JIS (many are Japanese, e.g.
   `CONV_INFO_DATA_C0105_クルト`).
@@ -199,7 +199,7 @@ Standard Nintendo/Dolphin TPL (magic `00 20 AF 30`); see
   ("Crimea – palace – throne room") or `RID_472-涙のミカヤ02` (numbered event
   CG).
 * The message command `\x04R<name>|` / `\x04B<name>|` builds `"RID_" + name`
-  and looks it up here (fn_8014A5A8 / fn_8014A63C, string `RID_` at
+  and looks it up here (messageCmdShowPicture / messageCmdSetBackgroundByName, string `RID_` at
   0x804CA790; fallback `RID_ダミー`).
 
 Record layout (partly guessed):
@@ -249,16 +249,16 @@ record (0x30 bytes):
 
 **Images of a face [C]**: 0 is the balloon (192x128 for the overlays to fit), 1 the large one, used for a name that contains `FID_L_`. With flags 1 and 2 both set, 2 to 7 are
 mouths and 8 to 13 eyes. The icon is where +0x22 says. The size comes from the TPL, and the image stands at its bottom centre. The FID of a person in `FE10Data` (+0x10)
-gives the icon of the map panel and the face of the status screen. `fn_800C4C3C` does not check +0x2C for -1: it then draws image 0 of the minipack.
+gives the icon of the map panel and the face of the status screen. `faceMiniIconDrawByNameSized` does not check +0x2C for -1: it then draws image 0 of the minipack.
 
 **Moving parts stand behind the portrait** (2026-12-25, macOS ARM64, Rev 0): the game draws the frames of the eyes and the mouth first in depth, so the portrait must be clear where they stand. In `WAYU.cms` those
 rectangles have no opaque pixel, in images 0 and 1. A portrait without holes blinks and speaks unseen. All images of a face share one palette there, and frames have exact sizes (13x14), not whole blocks.
 Mouths 2 to 4 are those of the message command `[F:s]` (a smile), 5 to 7 the usual ones. When eye A has the same x as eye B, the game draws only one: one frame can hold both eyes.
 
-**A face needs a palette [C]**, seen to fail (2026-12-22): `fn_8007E41C` always draws with one. An RGBA8 image stops the port with "unhandled tcg src 21". CI8 with an RGB5A3
+**A face needs a palette [C]**, seen to fail (2026-12-22): `renderTextureLoadFromTable` always draws with one. An RGBA8 image stops the port with "unhandled tcg src 21". CI8 with an RGB5A3
 palette works. The files in `Face/wide/` are narrower around the centre, by about 0.77 (measured on a few faces), for the 16:9 picture that widens them again.
 
-**Adding records [C]**: `fn_800C3D30` reads the count from the file and registers each record by its FID in the global name table; bit 2 of the byte at +0x21 also
+**Adding records [C]**: `faceResidentFilesLoad` reads the count from the file and registers each record by its FID in the global name table; bit 2 of the byte at +0x21 also
 registers its FID_L. A name that is not found gives `FID_DUMMY`. New records at the end of a moved table work in the game (2026-12-22, macOS ARM64, Rev 0).
 `Face/wide/facedata.bin` is a second table, for 16:9: change both.
 
@@ -275,7 +275,7 @@ LZ10 + TPL with two CI8 images, RGB5A3 palettes. `window/icon_wide.cms` is the s
 | 0, 768x288 | 24x24, 32 a row | 4 rows of affinities, weapon types, buttons and marks, then 8 rows of items |
 | 1, 1024x96 | 32x32, 32 a row | skills, and marks of classes |
 
-**Which cell [C]** (`fn_800CE3C4`): the drawing functions take a frame, 0 for nothing, and cell = frame - 1. The icon of an item is frame `(u8)icon + 0x81`, so cell icon + 128: an item has
+**Which cell [C]** (`sheetIconDrawColoured`): the drawing functions take a frame, 0 for nothing, and cell = frame - 1. The icon of an item is frame `(u8)icon + 0x81`, so cell icon + 128: an item has
 256 icons to choose from, however tall the sheet. The disc's items use all but 59, 254 and 255 (Rev 0). `#Pnnn` in a text is a frame too.
 
 **Colors:** image 0 has a palette of 255 entries, 220 of them different. Merging the equal ones leaves about 36 for new icons without a change of the others. Moving the palette to the end of the file,

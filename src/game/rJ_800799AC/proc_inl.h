@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RJ_800799AC_PROC_INL_H
 #define RJ_800799AC_PROC_INL_H
 
@@ -12,9 +13,9 @@ extern "C" {
 extern u8 lbl_803E4E88[0x20];
 extern Proc* lbl_803E4E60[10];
 extern Proc** lbl_804CB5C8;
-void fn_8008130C(Proc* p);
-void fn_800815A8(Proc* p);
-void fn_80081948(Proc* p);
+void procTreeMarkForDestroy(Proc* p);
+void procTreeQueueFree(Proc* p);
+void procTreeDetach(Proc* p);
 }
 
 #define MARK_LAYER(name, callee)                                               \
@@ -27,7 +28,7 @@ void fn_80081948(Proc* p);
         }                                                                      \
         p->flags |= PROC_ENDED;                                                \
     }
-MARK_LAYER(mark0, fn_8008130C)
+MARK_LAYER(mark0, procTreeMarkForDestroy)
 MARK_LAYER(mark1, mark0)
 MARK_LAYER(mark2, mark1)
 MARK_LAYER(mark3, mark2)
@@ -44,10 +45,10 @@ MARK_LAYER(mark3, mark2)
 static inline void free0(Proc* p) {
     int lvl = OSDisableInterrupts();
     if (p->prev != 0) {
-        fn_800815A8(p->prev);
+        procTreeQueueFree(p->prev);
     }
     if (p->child != 0) {
-        fn_800815A8(p->child);
+        procTreeQueueFree(p->child);
     }
     FREE_TAIL(p, lvl)
 }
@@ -117,7 +118,7 @@ static inline void free2(Proc* p) {
             p->parent->lockCnt--;                                              \
         }                                                                      \
     }
-CLEAR_LAYER(clear0, fn_80081948)
+CLEAR_LAYER(clear0, procTreeDetach)
 CLEAR_LAYER(clear1, clear0)
 
 static inline void Proc_Unlink(Proc* p) {

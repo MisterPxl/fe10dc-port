@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rT_80026898/types.h"
 #pragma use_lmw_stmw on
 typedef struct BU {
@@ -48,48 +49,48 @@ extern "C" {
 extern u8 lbl_803EC898[];
 extern u8 lbl_803CB770[];
 extern void* lbl_804CA698;
-u8 fn_80089D68(int);
-void fn_8002600C(void*, int, int);
-void fn_80026324(void*, int, int, int);
-void fn_800282A0(Battle*, BU*, BU*, int);
-void fn_800275C4(Battle*, int, int);
-f32 fn_80127868(BU*);
-void fn_801278B8(BU*, f32);
-int fn_8011B77C(void*, void*);
-void fn_8011B430(void*, void*);
-void fn_8011A36C(void*);
-Slot* fn_80030CBC(BU*);
-s16 fn_80123AC4(BU*);
-void fn_80126D9C(void*, int);
-s16 fn_801237EC(void*);
-void fn_8002E7E0(BU*);
-void fn_8006CC40(BU*);
-void fn_8006DE7C(BU*);
-u8* fn_80066130(void*, int, int, int);
-void fn_8006625C(void*, int, int, int);
-s16 fn_80067858(int, int, int);
-void fn_8002CD5C(Battle*);
-void fn_80126EB0(void*, int, int);
-void fn_8002EF48(Battle*, int);
-void fn_8002FFDC(Battle*, Slot*);
+u8 randPercentCheck(int);
+void eventPushValue(void*, int, int);
+void eventReplaceType(void*, int, int, int);
+void battleStatsPrepare(Battle*, BU*, BU*, int);
+void battleCommandSequencer(Battle*, int, int);
+f32 unitBiorhythmValue(BU*);
+void unitBiorhythmBonus(BU*, f32);
+int skillTableHasName(void*, void*);
+void skillTableRemoveByName(void*, void*);
+void skillTableCompact(void*);
+Slot* battleUnitUsableWeaponSlotOrDefault(BU*);
+s16 unitEffectiveSkill(BU*);
+void unitSetHp(void*, int);
+s16 unitEffectiveMaxHp(void*);
+void battleFighterWriteBack(BU*);
+void battleFighterWriteBackExp(BU*);
+void battleTransformGaugeWriteBack(BU*);
+u8* mapObjFindAt(void*, int, int, int);
+void mapObjRemoveAt(void*, int, int, int);
+s16 clampStepWithin(int, int, int);
+void battleFacingFlagsCompute(Battle*);
+void unitSetTilePosition(void*, int, int);
+void weaponSlotSet(Battle*, int);
+void battleWeaponExpAward(Battle*, Slot*);
 #if TARGET_PC
-FE10_PROTO void fn_8003098C(Battle*, p32arg, int);
+FE10_PROTO void battleWeaponUseDecrement(Battle*, p32arg, int);
 #else
-void fn_8003098C(Battle*, int, int);
+void battleWeaponUseDecrement(Battle*, int, int);
 #endif
-void fn_80030988(Battle*);
-void fn_80030E54(Battle*, int);
-void fn_80110D38(Slot*);
-void fn_8002EA20(BU*, Battle*);
+void battleSequenceHookNop(Battle*);
+void battleTransformGaugeChange(Battle*, int);
+void itemSlotClear(Slot*);
+void equipClearIfFlaggedAlt(BU*, Battle*);
 #if TARGET_PC
-FE10_PROTO int fn_8002C774(Battle*, BU*, BU*);
+FE10_PROTO int battleBlowCountForSide(Battle*, BU*, BU*);
 #else
-void fn_8002C774(Battle*, BU*, BU*);
+void battleBlowCountForSide(Battle*, BU*, BU*);
 #endif
-int fn_8011F680(Unit*);
-int fn_801220A0(BU*);
+int unitIsHiddenInFog(Unit*);
+int unitSideFromFlags(BU*);
 
-void fn_8002A780(Battle* bt, BU* a, BU* d, int dmg, int code, int heal) {
+void battleResolveHit(Battle* bt, BU* a, BU* d, int dmg, int code, int heal) {
     int n;
     s8 c;
     s16 h;
@@ -101,209 +102,209 @@ void fn_8002A780(Battle* bt, BU* a, BU* d, int dmg, int code, int heal) {
     n = d->u.s114 - dmg;
     if (n < 0) n = 0;
     dmg = (s16)(d->u.s114 - n);
-    fn_80126D9C(d, n);
+    unitSetHp(d, n);
     heal += a->u.s114;
-    if (heal > fn_801237EC(a)) heal = fn_801237EC(a);
+    if (heal > unitEffectiveMaxHp(a)) heal = unitEffectiveMaxHp(a);
     c = a->u.s114;
     heal = (s16)(heal - c);
     if (heal > dmg) heal = dmg;
     h = heal;
     heal = h + c;
-    if (h != 0) fn_8002600C(bt->log, 0x8f, h);
-    fn_80126D9C(a, heal);
-    fn_8002600C(bt->log, 0x96, (s16)-dmg);
-    fn_8002600C(bt->log, code, 0);
+    if (h != 0) eventPushValue(bt->log, 0x8f, h);
+    unitSetHp(a, heal);
+    eventPushValue(bt->log, 0x96, (s16)-dmg);
+    eventPushValue(bt->log, code, 0);
 }
 
-void fn_8002BCC4(Battle* b) {
-    fn_8002E7E0(&b->a);
-    if (!(b->f15ec & 1)) fn_8002E7E0(&b->b);
-    fn_8006CC40(&b->a);
-    if (!(b->f15ec & 1)) fn_8006CC40(&b->b);
-    fn_8006DE7C(&b->a);
-    if (!(b->f15ec & 1)) fn_8006DE7C(&b->b);
+void battleResultsWriteBack(Battle* b) {
+    battleFighterWriteBack(&b->a);
+    if (!(b->f15ec & 1)) battleFighterWriteBack(&b->b);
+    battleFighterWriteBackExp(&b->a);
+    if (!(b->f15ec & 1)) battleFighterWriteBackExp(&b->b);
+    battleTransformGaugeWriteBack(&b->a);
+    if (!(b->f15ec & 1)) battleTransformGaugeWriteBack(&b->b);
     if (b->f15ec & 0x100) {
-        u8* t = fn_80066130(lbl_803CB770, b->b.u.x102, (s8)*(u8*)&b->b.u.y103, 4);
+        u8* t = mapObjFindAt(lbl_803CB770, b->b.u.x102, (s8)*(u8*)&b->b.u.y103, 4);
         t[4] = b->b.u.s114;
         if (b->b.u.s114 == 0) {
-            fn_8006625C(lbl_803CB770, b->b.u.x102, (s8)*(u8*)&b->b.u.y103, 4);
+            mapObjRemoveAt(lbl_803CB770, b->b.u.x102, (s8)*(u8*)&b->b.u.y103, 4);
         }
     }
 }
 
-void fn_8002BDA0(Battle* b, int a) {
+void battleHpChangeSecond(Battle* b, int a) {
     int c = b->b.u.s114;
-    a = fn_80067858(c, fn_801237EC(&b->b), a);
-    fn_80126D9C(&b->b, a + b->b.u.s114);
-    fn_8002600C(b->log, 0x24, 0);
-    fn_8002600C(b->log, 0x25, 0);
-    fn_8002600C(b->log, 0x14, a);
-    fn_8002600C(b->log, 0x6e, 0);
-    fn_8002600C(b->log, 0x2a, 0);
+    a = clampStepWithin(c, unitEffectiveMaxHp(&b->b), a);
+    unitSetHp(&b->b, a + b->b.u.s114);
+    eventPushValue(b->log, 0x24, 0);
+    eventPushValue(b->log, 0x25, 0);
+    eventPushValue(b->log, 0x14, a);
+    eventPushValue(b->log, 0x6e, 0);
+    eventPushValue(b->log, 0x2a, 0);
 }
 
-void fn_8002BE64(Battle* b, int a) {
+void battleHpChangeFirst(Battle* b, int a) {
     int c = b->a.u.s114;
-    a = fn_80067858(c, fn_801237EC(&b->a), a);
-    fn_80126D9C(&b->a, a + b->a.u.s114);
-    fn_8002600C(b->log, 0x24, 0);
-    fn_8002600C(b->log, 0x25, 0);
-    fn_8002600C(b->log, 9, a);
-    fn_8002600C(b->log, 0x6e, 0);
-    fn_8002600C(b->log, 0x2a, 0);
-    if (b->a.u.s114 <= 0) fn_8002600C(b->log, 0xb, 0);
+    a = clampStepWithin(c, unitEffectiveMaxHp(&b->a), a);
+    unitSetHp(&b->a, a + b->a.u.s114);
+    eventPushValue(b->log, 0x24, 0);
+    eventPushValue(b->log, 0x25, 0);
+    eventPushValue(b->log, 9, a);
+    eventPushValue(b->log, 0x6e, 0);
+    eventPushValue(b->log, 0x2a, 0);
+    if (b->a.u.s114 <= 0) eventPushValue(b->log, 0xb, 0);
 }
 
-void fn_8002BF40(Battle* b, int a) {
+void battleHpTransferToSecond(Battle* b, int a) {
     int c = b->b.u.s114;
-    a = fn_80067858(c, fn_801237EC(&b->b), a);
-    fn_80126D9C(&b->a, b->a.u.s114 - a);
-    fn_80126D9C(&b->b, a + b->b.u.s114);
-    fn_8002600C(b->log, 0x24, 0);
-    fn_8002600C(b->log, 0x25, 0);
-    fn_8002600C(b->log, 0x14, a);
-    fn_8002600C(b->log, 9, (s16)-a);
-    fn_8002600C(b->log, 0x6e, 0);
-    fn_8002600C(b->log, 0x2a, 0);
-    if (b->a.u.s114 <= 0) fn_8002600C(b->log, 0xb, 0);
-    if (b->b.u.s114 <= 0) fn_8002600C(b->log, 0x16, 0);
-    fn_8002CD5C(b);
+    a = clampStepWithin(c, unitEffectiveMaxHp(&b->b), a);
+    unitSetHp(&b->a, b->a.u.s114 - a);
+    unitSetHp(&b->b, a + b->b.u.s114);
+    eventPushValue(b->log, 0x24, 0);
+    eventPushValue(b->log, 0x25, 0);
+    eventPushValue(b->log, 0x14, a);
+    eventPushValue(b->log, 9, (s16)-a);
+    eventPushValue(b->log, 0x6e, 0);
+    eventPushValue(b->log, 0x2a, 0);
+    if (b->a.u.s114 <= 0) eventPushValue(b->log, 0xb, 0);
+    if (b->b.u.s114 <= 0) eventPushValue(b->log, 0x16, 0);
+    battleFacingFlagsCompute(b);
 }
 
-void fn_8002C0EC(Battle* b, s8 a) {
+void weaponSlotSetAndDispatch(Battle* b, s8 a) {
     b->f15ec |= 4;
-    fn_8002EF48(b, a);
-    fn_800282A0(b, &b->a, &b->b, 0);
-    fn_8002600C(b->log, 0x72, 0);
-    fn_8002FFDC(b, fn_80030CBC(&b->a));
-    fn_8003098C(b, 0, 1);
+    weaponSlotSet(b, a);
+    battleStatsPrepare(b, &b->a, &b->b, 0);
+    eventPushValue(b->log, 0x72, 0);
+    battleWeaponExpAward(b, battleUnitUsableWeaponSlotOrDefault(&b->a));
+    battleWeaponUseDecrement(b, 0, 1);
 }
 
-void fn_8002C170(Battle* b) {
+void battleActionPrepare(Battle* b) {
     b->f15ec |= 4;
-    fn_800282A0(b, &b->a, &b->b, 0);
-    fn_8002600C(b->log, 0x72, 0);
+    battleStatsPrepare(b, &b->a, &b->b, 0);
+    eventPushValue(b->log, 0x72, 0);
 }
 
-void fn_8002C270(Battle* b, s8 a, int v) {
+void battleSequenceRunHpChange(Battle* b, s8 a, int v) {
     int c;
     b->f15ec |= 8;
-    fn_8002EF48(b, a);
-    fn_800282A0(b, &b->a, &b->b, 0);
-    fn_8002600C(b->log, 0x72, 0);
-    fn_80030988(b);
+    weaponSlotSet(b, a);
+    battleStatsPrepare(b, &b->a, &b->b, 0);
+    eventPushValue(b->log, 0x72, 0);
+    battleSequenceHookNop(b);
     c = b->a.u.s114;
-    v = (s8)fn_80067858(c, fn_801237EC(&b->a), (s8)v);
-    fn_80126D9C(&b->a, v + b->a.u.s114);
-    fn_8002600C(b->log, 0x24, 0);
-    fn_8002600C(b->log, 0x25, 0);
-    fn_8002600C(b->log, 9, v);
-    fn_8002600C(b->log, 0x6e, 0);
-    fn_8002600C(b->log, 0x2a, 0);
-    fn_8002600C(b->log, 0x2b, 0);
-    fn_8003098C(b, 0, 1);
+    v = (s8)clampStepWithin(c, unitEffectiveMaxHp(&b->a), (s8)v);
+    unitSetHp(&b->a, v + b->a.u.s114);
+    eventPushValue(b->log, 0x24, 0);
+    eventPushValue(b->log, 0x25, 0);
+    eventPushValue(b->log, 9, v);
+    eventPushValue(b->log, 0x6e, 0);
+    eventPushValue(b->log, 0x2a, 0);
+    eventPushValue(b->log, 0x2b, 0);
+    battleWeaponUseDecrement(b, 0, 1);
 }
 
-void fn_8002C394(Battle* b, s8 a, s8 v) {
+void battleSequenceRunGaugeChange(Battle* b, s8 a, s8 v) {
     b->f15ec |= 8;
-    fn_8002EF48(b, a);
-    fn_800282A0(b, &b->a, &b->b, 0);
-    fn_8002600C(b->log, 0x72, 0);
-    fn_80030988(b);
-    fn_80030E54(b, v);
-    fn_8002600C(b->log, 0x24, 0);
-    fn_8002600C(b->log, 0x25, 0);
-    fn_8002600C(b->log, 0x6e, 0);
-    fn_8002600C(b->log, 0x2a, 0);
-    fn_8002600C(b->log, 0x2b, 0);
-    fn_8003098C(b, 0, 1);
+    weaponSlotSet(b, a);
+    battleStatsPrepare(b, &b->a, &b->b, 0);
+    eventPushValue(b->log, 0x72, 0);
+    battleSequenceHookNop(b);
+    battleTransformGaugeChange(b, v);
+    eventPushValue(b->log, 0x24, 0);
+    eventPushValue(b->log, 0x25, 0);
+    eventPushValue(b->log, 0x6e, 0);
+    eventPushValue(b->log, 0x2a, 0);
+    eventPushValue(b->log, 0x2b, 0);
+    battleWeaponUseDecrement(b, 0, 1);
 }
 
-void fn_8002C474(Battle* b, s8 a) {
+void battleSequenceInit(Battle* b, s8 a) {
     b->f15ec |= 8;
-    fn_8002EF48(b, a);
-    fn_800282A0(b, &b->a, &b->b, 0);
-    fn_8002600C(b->log, 0x72, 0);
-    fn_80030988(b);
-    fn_8002600C(b->log, 0x24, 0);
-    fn_8002600C(b->log, 0x25, 0);
-    fn_8002600C(b->log, 0x6e, 0);
-    fn_8002600C(b->log, 0x2a, 0);
-    fn_8002600C(b->log, 0x2b, 0);
-    fn_8003098C(b, 0, 1);
+    weaponSlotSet(b, a);
+    battleStatsPrepare(b, &b->a, &b->b, 0);
+    eventPushValue(b->log, 0x72, 0);
+    battleSequenceHookNop(b);
+    eventPushValue(b->log, 0x24, 0);
+    eventPushValue(b->log, 0x25, 0);
+    eventPushValue(b->log, 0x6e, 0);
+    eventPushValue(b->log, 0x2a, 0);
+    eventPushValue(b->log, 0x2b, 0);
+    battleWeaponUseDecrement(b, 0, 1);
 }
 
-void fn_8002C53C(Battle* b, s8 a) {
+void battleUnitWeaponSlotSetAndClear(Battle* b, s8 a) {
     b->f15ec |= 0x8000;
-    fn_8002EF48(b, a);
-    fn_80110D38(fn_80030CBC(&b->b));
-    fn_8002EA20(&b->b, b);
+    weaponSlotSet(b, a);
+    itemSlotClear(battleUnitUsableWeaponSlotOrDefault(&b->b));
+    equipClearIfFlaggedAlt(&b->b, b);
 }
 
 #if TARGET_PC
-int fn_8002C84C(Battle* b, int f) {
+int battleBlowCountOfSide(Battle* b, int f) {
     if (f == 0) {
-        return fn_8002C774(b, &b->a, &b->b);
+        return battleBlowCountForSide(b, &b->a, &b->b);
     } else {
-        return fn_8002C774(b, &b->b, &b->a);
+        return battleBlowCountForSide(b, &b->b, &b->a);
     }
 }
 #else
-void fn_8002C84C(Battle* b, int f) {
+void battleBlowCountOfSide(Battle* b, int f) {
     if (f == 0) {
-        fn_8002C774(b, &b->a, &b->b);
+        battleBlowCountForSide(b, &b->a, &b->b);
     } else {
-        fn_8002C774(b, &b->b, &b->a);
+        battleBlowCountForSide(b, &b->b, &b->a);
     }
 }
 #endif
 
-int fn_8002DD1C(Battle* b) {
+int battleEffectAttackerSideSelect(Battle* b) {
     BU* s;
-    if (b->a.u.u3f0 && fn_8011F680(b->a.u.u3f0)) return 2;
+    if (b->a.u.u3f0 && unitIsHiddenInFog(b->a.u.u3f0)) return 2;
     s = 0;
     if (b->a.u.u3f0 && b->a.u.f4[8] == 0) s = &b->a;
     if (b->b.u.u3f0 && b->b.u.f4[8] == 0) s = &b->b;
-    if (s) return fn_801220A0(s);
-    if (b->a.u.u3f0) return fn_801220A0(&b->a);
+    if (s) return unitSideFromFlags(s);
+    if (b->a.u.u3f0) return unitSideFromFlags(&b->a);
     return 2;
 }
 
 extern u8 lbl_803C8DA0[0xe0];
 
-u8 fn_80026950(int n) {
+u8 battleRandomRollOrForced(int n) {
     Battle* b = (Battle*)lbl_803C8E80;
     if (b->f15ec & 0x4000) {
         u8* p = lbl_803C8DA0;
         return p[0xa3];
     }
-    return fn_80089D68(n);
+    return randPercentCheck(n);
 }
 
 static inline int rollP(int n) {
     if (lbl_803C8E80[0x15ec] & 0x40) {
         return lbl_803C8E80[0xc3] ? 1 : 0;
     }
-    return fn_80089D68(n);
+    return randPercentCheck(n);
 }
 
 
-void fn_800269E4(Battle*, const Spec*, const Spec*);
+void battleInitFromBlocks(Battle*, const Spec*, const Spec*);
 
 
-void fn_8002E3D4(BU*);
-void fn_80025FE0(void*);
-void fn_8002E6FC(Battle*, Unit*);
-void fn_8002E738(BU*);
-void fn_80114888(void*, int);
+void battleFieldsReset(BU*);
+void eventClearBuffer(void*);
+void battleUnitCopy(Battle*, Unit*);
+void unitStandInInit(BU*);
+void mapPlaneSelect(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_80116098(void*, int, int, p32arg, p32arg);
+FE10_PROTO void mapRangeFillThroughObjects(void*, int, int, p32arg, p32arg);
 #else
-void fn_80116098(void*, int, int, int, int);
+void mapRangeFillThroughObjects(void*, int, int, int, int);
 #endif
-void fn_8002ED4C(Battle*, int, int);
-void fn_8002F14C(Battle*);
-u8 fn_80118130(void*, int, int);
+void weaponSlotSetByRange(Battle*, int, int);
+void battleTerrainBonusSet(Battle*);
+u8 mapCellTerrainGroup(void*, int, int);
 
 struct Pos {
     s8 x, y;

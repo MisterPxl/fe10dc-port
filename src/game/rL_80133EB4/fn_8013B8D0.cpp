@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
 struct Wx { u8 pad[0x31]; u8 x31; };
@@ -27,17 +28,17 @@ struct C5 { u8 pad[0x14]; P14* x14; };
 struct Cm { f32 x0, x4, x8, xc, x10; };
 extern "C" {
 extern u8 lbl_804CB834;
-extern void fn_80146BAC(Wx*, int);
-extern void fn_80146B40(Wx*);
-void fn_8013B8D0(MA* m) {
+extern void weatherNodeSetKind(Wx*, int);
+extern void weatherSparksFromLamps(Wx*);
+void sceneryApplyWeather(MA* m) {
     Wx* w = m->x18;
     if (w) {
         int cur = lbl_804CB834;
-        if (cur != w->x31) fn_80146BAC(w, cur);
-        fn_80146B40(w);
+        if (cur != w->x31) weatherNodeSetKind(w, cur);
+        weatherSparksFromLamps(w);
     }
 }
-void fn_8013C0F8(H44* h) {
+void procMapQuakeDtor(H44* h) {
     Vec a = {0.0f, 0.0f, 0.0f};
     Vec b = {0.0f, 0.0f, 0.0f};
     VO* o = h->x44;

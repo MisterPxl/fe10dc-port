@@ -1,17 +1,18 @@
+#include "game/names.h"
 // Round 8 near miss: 16 of 326 words. See NOTES_round8_a.md.
 #pragma auto_inline off
 extern "C" {
 #include "game/rI_801DD7D4/fn_shop.h"
 void* memcpy(void*, const void*, u32);
-void* fn_80081194(void*, void*);
-void fn_80204A08(void*, void*);
-void fn_802044F4(void*, void*);
-void fn_80205594(void*, int);
-int fn_80111094(void*);
-void* fn_801116B8(void*);
-void fn_80110D38(void*);
-void fn_8012A850(void*);
-void fn_80102C6C(void*, void*, int, int, int);
+void* spriteCreateActive(void*, void*);
+void sellShopListRemoveUnitEntries(void*, void*);
+void sellShopRowListMergeSort(void*, void*);
+void sellShopListCursorSet(void*, int);
+int itemSlotSellPrice(void*);
+void* itemSlotAttrsPtr(void*);
+void itemSlotClear(void*);
+void unitCompactItems(void*);
+void unitAnimRecordStartByName(void*, void*, int, int, int);
 extern u8 lbl_8038E4C0[];
 extern u8 lbl_804CA9B8[8];
 #if TARGET_PC
@@ -32,7 +33,7 @@ struct Msgs2 { int x0; int x4; int x8; int xc; u8 p[0x18]; FE10_P32(const char) 
 #else
 struct Msgs2 { int x0; int x4; int x8; int xc; u8 p[0x18]; const char* x28; };
 #endif
-#define HELPS(o, fld) {     const char* s = o->x48->fld;     W* p = fn_801E5640(o, -0x1000, 0);     if (p != NULL) {         p->x64 = s;     } }
+#define HELPS(o, fld) {     const char* s = o->x48->fld;     W* p = uiTaskWindowFindById(o, -0x1000, 0);     if (p != NULL) {         p->x64 = s;     } }
 #if TARGET_PC
 struct Sf { u8 p[0x40]; FE10_P32(PF) x40; u8 p44[4]; FE10_P32(Msgs2) x48; };
 #else
@@ -50,7 +51,7 @@ static inline void clamp(int j, Sl* l, s16* c) {
         if (*c >= (u32)l->size) *c = l->size - 1;
     }
 }
-void fn_802038BC(Sf* o) {
+void sellShopSellChosen(Sf* o) {
     /*P*/
     PF* w;
     int j;
@@ -75,22 +76,22 @@ void fn_802038BC(Sf* o) {
         s = atC((VL*)w, ((VL*)w)->v34());
         it = (It2*)s[0];
         u = (u8*)s[1];
-        a = fn_80111094(it);
-        { int m = fn_800626E0(lbl_803CAB38); fn_800615DC(lbl_803CAB38, m + a); }
-        if (it->f7 && (*(int*)fn_801116B8(it) & 0x100) && (*(u32*)(u + 0x10c) & 0x800000)) {
+        a = itemSlotSellPrice(it);
+        { int m = gameDataMoneyGet(lbl_803CAB38); gameDataMoneySet(lbl_803CAB38, m + a); }
+        if (it->f7 && (*(int*)itemSlotAttrsPtr(it) & 0x100) && (*(u32*)(u + 0x10c) & 0x800000)) {
             it->f7 = 0;
 #if TARGET_PC
             ((u32*)lbl_803CA870)[1] = fe10_c32(u);   /* 32-bit slot at +4 */
 #else
             ((u8**)lbl_803CA870)[1] = u;
 #endif
-            fn_80081194(lbl_8038E4C0, o);
+            spriteCreateActive(lbl_8038E4C0, o);
         }
-        fn_80110D38(it);
+        itemSlotClear(it);
         if (u != NULL) {
-            fn_8012A850(u);
+            unitCompactItems(u);
             memcpy(buf, w->cur, 0x10);
-            fn_80204A08(w, u);
+            sellShopListRemoveUnitEntries(w, u);
             p = (int*)(u + 0x1bc);
             for (i = 0; i < 7; i++, p += 10) {
                 if (p == NULL || *p == 0) break;
@@ -98,7 +99,7 @@ void fn_802038BC(Sf* o) {
             }
             memcpy(w->cur, buf, 0x10);
             clamp(0, w->l, w->cur);
-            fn_80102C6C(u, lbl_804CA9B8, 2, 0, 0);
+            unitAnimRecordStartByName(u, lbl_804CA9B8, 2, 0, 0);
         } else {
             l = w->l;
             for (j = 0; j < 8; l++, j++) {
@@ -117,20 +118,20 @@ void fn_802038BC(Sf* o) {
             }
         }
         i2 = 0;
-        while (1) { EC e; fn_802044F4((u8*)w + i2 * 0xc + 0x88, &e); if (++i2 == 8) break; }
+        while (1) { EC e; sellShopRowListMergeSort((u8*)w + i2 * 0xc + 0x88, &e); if (++i2 == 8) break; }
         {
             int q = ((VL*)w)->v34();
-            fn_80205594(w, w->cur[q]);
+            sellShopListCursorSet(w, w->cur[q]);
         }
-        fn_8014C2AC(o->x48->x8);
+        talkWindowResetForMessage(o->x48->x8);
         HELPS(o, x28);
-        fn_80083DC4(o, 5);
+        procScriptGotoState(o, 5);
         break;
     }
     case 0x80:
-        fn_8014C2AC(o->x48->xc);
+        talkWindowResetForMessage(o->x48->xc);
         HELPS(o, x28);
-        fn_80083DC4(o, 5);
+        procScriptGotoState(o, 5);
         break;
     }
 }

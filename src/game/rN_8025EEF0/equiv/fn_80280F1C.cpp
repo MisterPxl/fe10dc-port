@@ -1,5 +1,6 @@
-/* symcheck: r21 review, flag was an artefact. fn_80280F1C: (a) 3 blocks: int-to-float conversion temporaries left
-   in f2/f3 before fn_80253EE4(const char*, f32) (reads r3, f1); stores equal. See docs/SCHED_REVIEW.md. */
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. clearRecordInputUpdate: (a) 3 blocks: int-to-float conversion temporaries left
+   in f2/f3 before soundSfxStart(const char*, f32) (reads r3, f1); stores equal. See docs/SCHED_REVIEW.md. */
 /* r19: copied from wip/fn_80280F1C.cpp; `sched` level (same instructions per basic block, order differs). */
 /* NEAR MISS: 10 lines: float temporaries in the scroll helper differ by site. */
 /* Save record list: input */
@@ -15,9 +16,9 @@ struct RecScr {
 extern "C" {
 
 extern char lbl_80392BE8[], lbl_80392C08[];
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
 double fn_80295CF0(double a);
-void fn_80253EE4(const char* s, f32 v);
+void soundSfxStart(const char* s, f32 v);
 
 static inline void go(RecScr* o, u16 k, u16 t) {
     f32 w = k * -0x46;
@@ -26,10 +27,10 @@ static inline void go(RecScr* o, u16 k, u16 t) {
     o->to = w;
     o->tMax = t;
     o->t = t;
-    fn_80253EE4(lbl_80392BE8, 0.0f);
+    soundSfxStart(lbl_80392BE8, 0.0f);
 }
 
-void fn_80280F1C(RecScr* o) {
+void clearRecordInputUpdate(RecScr* o) {
 /*P*/
     u32 pr;
     u32 held;
@@ -38,8 +39,8 @@ void fn_80280F1C(RecScr* o) {
     pr = lbl_804CB5B8->v48();
     held = lbl_804CB5B8->v3C();
     if ((pr & 0x400) || (pr & 0x800)) {
-        fn_80253EE4(lbl_80392C08, 0.0f);
-        fn_80083B78(o);
+        soundSfxStart(lbl_80392C08, 0.0f);
+        nodeUnblock(o);
         return;
     }
     if (o->m4D == 4) return;
@@ -63,7 +64,7 @@ void fn_80280F1C(RecScr* o) {
         }
     }
     if (o->t > 0) {
-        o->cur = fn_8017F68C(o->from, o->to, o->tMax - o->t, o->tMax, 0);
+        o->cur = easeValue(o->from, o->to, o->tMax - o->t, o->tMax, 0);
         o->t--;
     } else if (o->t == 0) {
         o->cur = o->to;

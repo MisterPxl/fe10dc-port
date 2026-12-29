@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 struct Vec { f32 x, y, z; };
 typedef f32 Mtx[3][4];
 extern "C" {
-f32* fn_8007E4C4(f32*);
+f32* drawStateMatrixGet(f32*);
 void fn_80312344(const void*, Mtx);
 void fn_80312DB4(const Mtx, const Vec*, Vec*);
-f32 fn_8001EBC8(int, f32, f32, f32, f32);
-void fn_8007E478(Mtx, f32);
+f32 easeOutCurve(int, f32, f32, f32, f32);
+void drawStateMatrixSetDepth(Mtx, f32);
 }
 #if TARGET_PC
 class Sl {
@@ -26,15 +27,15 @@ public:
 #endif
 static inline BOOL has(Sl* o) { return o->x14 != 0; }
 static inline void dec(Sl* o) { o->x14--; }
-static inline f32 ez(f32 w, f32 t) { return fn_8001EBC8(2, 0.0f, w, 30.0f, t); }
-static inline f32 ez2(s16 w, s16 t) { return fn_8001EBC8(2, 0.0f, w, 30.0f, t); }
-static inline f32 ez3(int w, int t) { return fn_8001EBC8(2, 0.0f, w, 30.0f, t); }
-extern "C" void fn_801DD844(Sl* o, void* a) {
+static inline f32 ez(f32 w, f32 t) { return easeOutCurve(2, 0.0f, w, 30.0f, t); }
+static inline f32 ez2(s16 w, s16 t) { return easeOutCurve(2, 0.0f, w, 30.0f, t); }
+static inline f32 ez3(int w, int t) { return easeOutCurve(2, 0.0f, w, 30.0f, t); }
+extern "C" void arrowSpriteSlideAdvance(Sl* o, void* a) {
     f32 sv;
     Vec v;
     Mtx m;
     if (((const Sl*)o)->x14 != 0) o->x14--;
-    fn_80312344(fn_8007E4C4(&sv), m);
+    fn_80312344(drawStateMatrixGet(&sv), m);
     v.x = o->xe;
     v.y = o->x10;
     v.z = o->x12;
@@ -46,7 +47,7 @@ extern "C" void fn_801DD844(Sl* o, void* a) {
     if (o->x14 != 0 && o->xd) {
         s16 w = o->v28();
         f32 fw = w;
-        int d = fn_8001EBC8(2, 0.0f, fw, 30.0f, o->x14);
+        int d = easeOutCurve(2, 0.0f, fw, 30.0f, o->x14);
         switch (o->x8) {
         case 0: x -= d; break;
         case 1: x += d; break;
@@ -56,5 +57,5 @@ extern "C" void fn_801DD844(Sl* o, void* a) {
     }
     if (o->xc) o->v30(x, y, z, a);
     }
-    fn_8007E478(m, sv);
+    drawStateMatrixSetDepth(m, sv);
 }

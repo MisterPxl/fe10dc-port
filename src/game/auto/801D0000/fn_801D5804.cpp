@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 struct PadBase { s32 x; };
@@ -50,7 +51,7 @@ public:
 };
 #endif
 extern "C" {
-s16 fn_801D5804(VObj *arg0) {
+s16 windowInnerWidth(VObj *arg0) {
     s32 t;
     t = arg0->v18();
     return t - (arg0->v16() * 2);

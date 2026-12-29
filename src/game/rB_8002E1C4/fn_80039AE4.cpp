@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range functors. A functor is a stack object {vtable, unit, arg};
@@ -69,25 +70,25 @@ struct MapState {
 extern "C" {
 extern u8 lbl_803E7320[];
 extern MapState lbl_803EC898;
-void fn_800CFB34(void* layer);
+void pairListInit(void* layer);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, p32arg);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, p32arg);
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-void fn_800392FC(void* f, s8 x, s8 y);
-int fn_8012BCB0(MapUnit* u);
-int fn_80118098(MapState* m, s8 x, s8 y);
-void fn_801151BC(MapState* m, MapUnit* u);
+void neighbourUnitsOpenVisit(void* f, s8 x, s8 y);
+int unitInventoryIsEmpty(MapUnit* u);
+int mapCellTerrainId(MapState* m, s8 x, s8 y);
+void mapMoveCostGridBuildForUnit(MapState* m, MapUnit* u);
 extern u8* lbl_804CB810;
-void fn_80114888(MapState* m, int n);
-int fn_801107C0(void* it, MapUnit* u);
-int fn_801107A0(void* it, MapUnit* u);
-void fn_80115DEC(MapState* m, s8 x, s8 y, u8 a, u8 b);
+void mapPlaneSelect(MapState* m, int n);
+int itemMaxRangeWithSkill(void* it, MapUnit* u);
+int itemMinRangeBase(void* it, MapUnit* u);
+void mapRangeFillFrom(MapState* m, s8 x, s8 y, u8 a, u8 b);
 #if TARGET_PC
-FE10_PROTO void fn_80116098(MapState* m, s8 x, s8 y, p32arg, p32arg);
+FE10_PROTO void mapRangeFillThroughObjects(MapState* m, s8 x, s8 y, p32arg, p32arg);
 #else
-void fn_80116098(MapState* m, s8 x, s8 y, u8 a, u8 b);
+void mapRangeFillThroughObjects(MapState* m, s8 x, s8 y, u8 a, u8 b);
 #endif
 extern u8 lbl_80379708[];
 extern u8 lbl_803796F8[];
@@ -134,53 +135,53 @@ static inline void scanTiles(RangeFunctor* f, int lim0)
 }
 
 #pragma use_lmw_stmw on
-void fn_80039AE4(MapUnit* u, void* it)
+void weaponRangeUnitsVisit(MapUnit* u, void* it)
 {
     FObjI f;
     f.vt = lbl_80379708;
     f.u = u;
-    fn_800CFB34(lbl_803E7320);
-    fn_80114888(&lbl_803EC898, 7);
+    pairListInit(lbl_803E7320);
+    mapPlaneSelect(&lbl_803EC898, 7);
     {
         s8 y = f.u->y;
         s8 x = f.u->x;
-        int mx = fn_801107C0(it, f.u);
-        int mn = fn_801107A0(it, f.u);
-        fn_80115DEC(&lbl_803EC898, x, y, mn, mx);
+        int mx = itemMaxRangeWithSkill(it, f.u);
+        int mn = itemMinRangeBase(it, f.u);
+        mapRangeFillFrom(&lbl_803EC898, x, y, mn, mx);
     }
-    f.x10 = (u8)fn_801107A0(it, f.u);
+    f.x10 = (u8)itemMinRangeBase(it, f.u);
     scanUnits((RangeFunctor*)&f, f.x10);
 }
 
 struct MapThing { s8 x; s8 y; u8 b2; u8 b3; u8 b4; };
 extern u8 lbl_803CB770[];
 extern u8 lbl_803796E8[];
-MapThing* fn_80066130(void* p, s8 x, s8 y, int n);
-void* fn_8010B204(u8 id);
-void fn_80117E30(MapState* m, s8 x, s8 y, u8 n);
-void fn_80039D6C(MapUnit* u, MapThing* t)
+MapThing* mapObjFindAt(void* p, s8 x, s8 y, int n);
+void* itemRecordById(u8 id);
+void mapRangeClipToSide(MapState* m, s8 x, s8 y, u8 n);
+void ballistaTargetScan(MapUnit* u, MapThing* t)
 {
     FObjU f;
     if (t == 0) {
-        t = fn_80066130(lbl_803CB770, u->x, u->y, 7);
+        t = mapObjFindAt(lbl_803CB770, u->x, u->y, 7);
         if (t == 0) {
-            fn_800CFB34(lbl_803E7320);
+            pairListInit(lbl_803E7320);
             return;
         }
     }
     f.vt = lbl_803796E8;
     f.u = u;
-    fn_800CFB34(lbl_803E7320);
-    fn_80114888(&lbl_803EC898, 7);
+    pairListInit(lbl_803E7320);
+    mapPlaneSelect(&lbl_803EC898, 7);
     {
-        void* it = fn_8010B204(t->b4);
+        void* it = itemRecordById(t->b4);
         s8 y = t->y;
         s8 x = t->x;
-        int mx = fn_801107C0(it, f.u);
-        int mn = fn_801107A0(it, f.u);
-        fn_80115DEC(&lbl_803EC898, x, y, mn, mx);
-        fn_80117E30(&lbl_803EC898, t->x, t->y, t->b3);
-        scanUnits((RangeFunctor*)&f, fn_801107A0(it, f.u));
+        int mx = itemMaxRangeWithSkill(it, f.u);
+        int mn = itemMinRangeBase(it, f.u);
+        mapRangeFillFrom(&lbl_803EC898, x, y, mn, mx);
+        mapRangeClipToSide(&lbl_803EC898, t->x, t->y, t->b3);
+        scanUnits((RangeFunctor*)&f, itemMinRangeBase(it, f.u));
     }
 }
 #pragma use_lmw_stmw reset

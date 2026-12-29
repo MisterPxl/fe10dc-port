@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Process system: queries, the per-frame runner and the script interpreter.
  * Functions that inline Proc_End are in fn_80081A90.cpp. */
 #include "game/rJ_800799AC/proc.h"
@@ -12,11 +13,11 @@ extern Proc lbl_803D9A58[0x100];
 extern void* lbl_803E4EA8[8];
 extern const f32 lbl_804CD140;
 extern const f64 lbl_804CD148;
-void fn_80085F0C(Proc* p);
-Proc* fn_80081050(void* script, Proc* parent);
+void nodeRunOpcodes(Proc* p);
+Proc* procCreate(void* script, Proc* parent);
 
 /* Proc_SetBlocking */
-void fn_80083174(Proc* p) {
+void nodeHoldParent(Proc* p) {
     Proc* parent = p->parent;
     if (parent == 0) {
         return;
@@ -26,7 +27,7 @@ void fn_80083174(Proc* p) {
 }
 
 /* Proc_ClearBlocking */
-void fn_8008319C(Proc* p) {
+void nodeReleaseParent(Proc* p) {
     if (!(p->flags & PROC_BLOCKING)) {
         return;
     }
@@ -35,7 +36,7 @@ void fn_8008319C(Proc* p) {
 }
 
 /* Proc_CountFree */
-int fn_800839DC(void) {
+int nodeUsedCount(void) {
     int n;
     ((ProcLock*)lbl_803E4E88)->lock();
     n = lbl_804CB5C8 - lbl_803E4A58;
@@ -53,9 +54,9 @@ extern const void* fe10_last_proc;
 extern u32 fe10_last_fn;
 #define FE10_NOTE_CALL(p, slot) (fe10_last_proc = (p), fe10_last_fn = *(u32*)((u8*)(p) + (slot)))
 #endif
-void fn_80083A48(Proc* p) {
+void nodeUpdate(Proc* p) {
     if (p->prev != 0) {
-        fn_80083A48(p->prev);
+        nodeUpdate(p->prev);
     }
     if (p->script == 0) {
         return;
@@ -66,7 +67,7 @@ void fn_80083A48(Proc* p) {
     if (p->lockCnt == 0 && (!(p->flags & PROC_SYNC) || p->parent->lockCnt == 0)) {
         for (;;) {
             if (p->loop == 0) {
-                fn_80085F0C(p);
+                nodeRunOpcodes(p);
             }
             if (p->loop != 0) {
                 if (p->sleep >= 0) {
@@ -99,24 +100,24 @@ void fn_80083A48(Proc* p) {
 #endif
     }
     if (p->child != 0) {
-        fn_80083A48(p->child);
+        nodeUpdate(p->child);
     }
 }
 
 /* Proc_RunRoot */
-void fn_80083B58(int tree) {
+void taskRootUpdate(int tree) {
     if (lbl_803E4E60[tree] != 0) {
-        fn_80083A48(lbl_803E4E60[tree]);
+        nodeUpdate(lbl_803E4E60[tree]);
     }
 }
 
 /* Proc_Break: leave the current repeat function */
-void fn_80083B78(Proc* p) {
+void nodeUnblock(Proc* p) {
     p->loop = 0;
 }
 
 /* Proc_Find */
-Proc* fn_80083B84(void* script) {
+Proc* procFindByScript(void* script) {
     Proc* result = 0;
     ProcLock* lock = (ProcLock*)lbl_803E4E88;
     Proc* p;
@@ -138,7 +139,7 @@ Proc* fn_80083B84(void* script) {
 }
 
 /* Proc_Count */
-int fn_80083CB4(void* script) {
+int nodeCountWithScript(void* script) {
     int n = 0;
     ProcLock* lock = (ProcLock*)lbl_803E4E88;
     Proc* p;
@@ -159,7 +160,7 @@ int fn_80083CB4(void* script) {
 }
 
 /* Proc_Goto: jump to label */
-void fn_80083DC4(Proc* p, int label) {
+void procScriptGotoState(Proc* p, int label) {
     u32 w;
     u32* c = p->script;
     while ((w = *c) != 0) {
@@ -172,16 +173,16 @@ void fn_80083DC4(Proc* p, int label) {
     }
 }
 
-void fn_80083E10(Proc* p, ProcFunc f) {
+void nodeSetDestroyHook(Proc* p, ProcFunc f) {
     p->onEnd = f;
 }
 
-void fn_80083E18(Proc* p, ProcFunc f) {
+void nodeSetFrameHook(Proc* p, ProcFunc f) {
     p->onIdle = f;
 }
 
 /* Proc_ForEach */
-void fn_80083E20(ProcFunc f) {
+void nodeTableForEachLive(ProcFunc f) {
     Proc* p = lbl_803D9A58;
     int i = 0;
     do {
@@ -194,7 +195,7 @@ void fn_80083E20(ProcFunc f) {
 }
 
 /* Proc_ForEachOfClass */
-void fn_80083E90(void* script, ProcFunc f) {
+void nodeTableForEachWithDescriptor(void* script, ProcFunc f) {
     Proc* p = lbl_803D9A58;
     int i = 0;
     do {
@@ -211,7 +212,7 @@ void fn_80083E90(void* script, ProcFunc f) {
 }
 
 /* Proc_BreakAllOfClass */
-void fn_80084E64(void* script) {
+void nodeTableUnblockByScript(void* script) {
     Proc* p = lbl_803D9A58;
     int i;
     for (i = 0; i < 0x100; i++, p++) {
@@ -238,7 +239,7 @@ static inline int nameCmp(const char* s1, const char* s2) {
 }
 
 /* Proc_FindByName */
-Proc* fn_80085708(const char* name) {
+Proc* nodeTableFindByName(const char* name) {
     Proc* p = lbl_803D9A58;
     int i;
     for (i = 0; i < 0x100; i++, p++) {
@@ -249,7 +250,7 @@ Proc* fn_80085708(const char* name) {
     return 0;
 }
 
-Proc* fn_800857F8(Proc* p, Proc* parent) {
+Proc* procMatchIfOwner(Proc* p, Proc* parent) {
     if (p->parent == parent) {
         return p;
     }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RJ_800799AC_PROC_PM_H
 #define RJ_800799AC_PROC_PM_H
 
@@ -27,8 +28,8 @@ struct ProcM : Proc {
 
     /* run onEnd over the subtree */
     void clear0() {
-        if (prev != 0) fn_80081948(prev);
-        if (child != 0) fn_80081948(child);
+        if (prev != 0) procTreeDetach(prev);
+        if (child != 0) procTreeDetach(child);
         if (onEnd != 0) onEnd(this);
         script = 0;
         loop = 0;
@@ -46,8 +47,8 @@ struct ProcM : Proc {
     /* return the subtree to the free stack */
     void free0() {
         int l = OSDisableInterrupts();
-        if (prev != 0) fn_800815A8(prev);
-        if (child != 0) fn_800815A8(child);
+        if (prev != 0) procTreeQueueFree(prev);
+        if (child != 0) procTreeQueueFree(child);
         FREE_TAIL(this, l)
     }
     void free1() {

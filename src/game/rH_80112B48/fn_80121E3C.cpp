@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit checks and reset, stat limits, 80121E3C..80122F14. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -12,12 +13,12 @@ extern Map lbl_803EC898;
 extern u8 lbl_803CAB38[];
 extern u8 lbl_804CB830[1];
 extern void* lbl_804CA4EC;
-extern int fn_8011B77C(void*, void*);
-extern u8 fn_80126BA4(Unit*);
-extern Unit* fn_8012CECC(Person*);
-extern u32* fn_80060728(void*);
-extern void fn_80109078(void*);
-extern void fn_80110D38(Inv*);
+extern int skillTableHasName(void*, void*);
+extern u8 unitEffectiveLevel(Unit*);
+extern Unit* unitFindByPersonId(Person*);
+extern u32* gameDataSettingsPtr(void*);
+extern void unitStatusTimersClearAll(void*);
+extern void itemSlotClear(Inv*);
 extern void* memset(void*, int, u32);
 
 struct Sk {
@@ -25,14 +26,14 @@ struct Sk {
 };
 #define SKS(u) ((Sk*)(u)->skills)
 
-BOOL fn_80121E3C(Unit* u) {
+BOOL unitIsDuplicateOfOther(Unit* u) {
     u64 f = u->flags;
     if (f & 0x20000000) {
                 Person* p = u->person;
         u32 c;
         Unit* o;
         u->person = 0;
-        o = fn_8012CECC(p);
+        o = unitFindByPersonId(p);
         u->person = p;
         if (o == 0) {
             return 1;
@@ -41,8 +42,8 @@ BOOL fn_80121E3C(Unit* u) {
             return 0;
         }
         {
-            c = (u8)fn_80126BA4(u);
-            u32 d = (u8)fn_80126BA4(o);
+            c = (u8)unitEffectiveLevel(u);
+            u32 d = (u8)unitEffectiveLevel(o);
             if (d != c) {
                 return 0;
             }
@@ -89,8 +90,8 @@ static inline BOOL AtHome(Unit* u) {
     return lbl_803EC898.ter[2][u->x + u->y * 0x40] == 0;
 }
 
-int fn_801220A0(Unit* u) {
-    int r = *fn_80060728(lbl_803CAB38) >> 30;
+int unitSideFromFlags(Unit* u) {
+    int r = *gameDataSettingsPtr(lbl_803CAB38) >> 30;
 #if TARGET_PC   /* mod menu battle.anims (port/rvl-extra/gameplay.cpp) */
     r = fe10_animopt(r);
 #endif
@@ -136,7 +137,7 @@ static inline SkFn SkEach(Sk* a, Sk* e, SkFn f) {
 #pragma push
 #pragma use_lmw_stmw on
 static inline void SkEach2(Sk* a, Sk* e, SkFn f) { SkFn h = SkEach(a,e,f); }
-void fn_801221E8(Unit* u, int k) {
+void unitRecordReset(Unit* u, int k) {
     u->prev = 0;
     u->next = 0;
     u->person = 0;
@@ -150,7 +151,7 @@ void fn_801221E8(Unit* u, int k) {
     u->x = 0;
     u->y = 0;
     u->flags = 0;
-    fn_80109078(u->skills110);
+    unitStatusTimersClearAll(u->skills110);
     u->hp = 0;
     u->stat[7] = 0;
     u->stat[6] = 0;
@@ -175,7 +176,7 @@ void fn_801221E8(Unit* u, int k) {
         int i;
         Inv* e = u->inv;
         for (i = 0; i < 7; i++) {
-            fn_80110D38(e);
+            itemSlotClear(e);
             e++;
         }
     }
@@ -223,13 +224,13 @@ void fn_801221E8(Unit* u, int k) {
 
 static inline s16 StatLim(Unit* u, int i) {
     int m = u->job->max[i];
-    if (u->job->promoted && fn_8011B77C(u->skills, lbl_804CA4EC)) {
+    if (u->job->promoted && skillTableHasName(u->skills, lbl_804CA4EC)) {
         m = ((Job*)u->job->promoted)->max[i];
     }
     return m - (u->person->base[i] + u->job->base[i]);
 }
 
-s16 fn_80122F14(Unit* u, u32 k) {
+s16 unitStatRoomToCap(Unit* u, u32 k) {
     switch (k) {
     case 0:
         return StatLim(u, 0);

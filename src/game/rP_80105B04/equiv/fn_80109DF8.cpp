@@ -1,8 +1,9 @@
-/* EQUIVALENT (sched, round 19b): fn_80109DF8. Moved instruction (checked with dd.py): the dead pair-loop counter addi r8 is before the pointer step addi r7 instead of after it. From wip/fn_80109DF8.cpp. */
+#include "game/names.h"
+/* EQUIVALENT (sched, round 19b): gameDatabasePersonsLoad. Moved instruction (checked with dd.py): the dead pair-loop counter addi r8 is before the pointer step addi r7 instead of after it. From wip/fn_80109DF8.cpp. */
 #pragma push
 #pragma ppc_unroll_factor_limit 1
 /* 8 of 407 words differ: only registers. The hoisted 0 for +0x101 should be r26 and nB r31, ours swap them, and the record count should be r26, ours r25.
-   fn_80109DF8 and fn_8010A958 are the same kind of loader and should follow once this is solved. */
+   gameDatabasePersonsLoad and gameDatabaseItemsLoad are the same kind of loader and should follow once this is solved. */
 #include "game/rP_80105B04/rp.h"
 /* Job table loader: "BinData" block with one big-endian record per job, 0x11C bytes in memory. */
 struct JobRec {
@@ -15,39 +16,39 @@ extern char lbl_80367F68[];
 extern int lbl_804CB798;
 extern u8* lbl_804CB79C;
 extern void* lbl_804CA4E8;
-u8* fn_80077064(const char* s);
-void* fn_800791B0(int n);
+u8* residentDataFindByName(const char* s);
+void* heapAllocMain(int n);
 #if TARGET_PC
 FE10_PROTO u8* fn_8028BE18(void* p, void* ctor, p32arg, int sz, int n);
 #else
 u8* fn_8028BE18(void* p, void* ctor, int a, int sz, int n);
 #endif
-void fn_8017F44C(void* p, int v, int n);
-void fn_80118DF4(void* p);
+void wordFill(void* p, int v, int n);
+void jobRecordInit(void* p);
 #if TARGET_PC
 /* Host: pointer arguments the callers pass as 32-bit window offsets */
-void fn_801115A8(void* p, p32arg v);
+void itemWeaponRankArrayFromName(void* p, p32arg v);
 #else
-void fn_801115A8(void* p, u32 v);
+void itemWeaponRankArrayFromName(void* p, u32 v);
 #endif
-void fn_80119358(void* p, int i, u8 a, int b);
+void jobRecordSetPair(void* p, int i, u8 a, int b);
 #if TARGET_PC
-void fn_8011AEA0(void* p, p32arg id, int a, int b);
+void skillTableAddByName(void* p, p32arg id, int a, int b);
 #else
-void fn_8011AEA0(void* p, u32 id, int a, int b);
+void skillTableAddByName(void* p, u32 id, int a, int b);
 #endif
 #if TARGET_PC
-void fn_8011097C(void* p, p32arg v);
+void classTagsAddByName(void* p, p32arg v);
 #else
-void fn_8011097C(void* p, u32 v);
+void classTagsAddByName(void* p, u32 v);
 #endif
-int fn_8011B77C(void* p, void* id);
+int skillTableHasName(void* p, void* id);
 #if TARGET_PC
-void fn_80076D48(p32arg v, void* p);
+void residentSymbolAdd(p32arg v, void* p);
 #else
-void fn_80076D48(u32 v, void* p);
+void residentSymbolAdd(u32 v, void* p);
 #endif
-void fn_801192F0(void* p);
+void jobRecordResolvePointers(void* p);
 
 static inline u32 Rd(u8*& s) {
     u8* p;
@@ -65,17 +66,17 @@ static inline u32 Rd(u8*& s) {
 extern int lbl_804CB790;
 extern u8* lbl_804CB794;
 extern void* lbl_804CA4DC;
-void fn_80118D24(void*);
+void personRecordInit(void*);
 #if TARGET_PC
-u8 fn_801194FC(p32arg);
+u8 affinityIndexFromName(p32arg);
 #else
-u8 fn_801194FC(u32);
+u8 affinityIndexFromName(u32);
 #endif
-void fn_80119258(void*, u8*);
-void fn_8010A2FC() ;
+void personRecordSetBytesE8(void*, u8*);
+void gameDatabaseJobsLoad() ;
 struct DJ2 { u32 x, y; }; struct DJ { u8 p[0xEC]; DJ2 a[2]; };
 static inline void Rd4w(DJ2* o, u8*& q) { o->x = Rd(q); o->y = Rd(q); }
-void fn_80109DF8() {
+void gameDatabasePersonsLoad() {
     u8 buf[4];
     u8* pp;
     s16 tt;
@@ -89,12 +90,12 @@ void fn_80109DF8() {
     int t;
     u32 v;
     {
-        u8* d = fn_80077064(lbl_80367F68 + 0x93);
+        u8* d = residentDataFindByName(lbl_80367F68 + 0x93);
         n = (d[0] << 24) + (d[1] << 16) + (d[2] << 8) + d[3];
         q = d + 4;
         lbl_804CB790 = n;
-        lbl_804CB794 = fn_8028BE18(fn_800791B0(n * 0xFC + 0x10), (void*)fn_80118D24, 0, 0xFC, n);
-        fn_8017F44C(lbl_804CB794, 0, lbl_804CB790 * 0xFC);
+        lbl_804CB794 = fn_8028BE18(heapAllocMain(n * 0xFC + 0x10), (void*)personRecordInit, 0, 0xFC, n);
+        wordFill(lbl_804CB794, 0, lbl_804CB790 * 0xFC);
     }
     j = lbl_804CB794;
     for (i = 0; i < lbl_804CB790; i++) {
@@ -108,19 +109,19 @@ void fn_80109DF8() {
         W(j, 0x08) = Rd(q);
         W(j, 0x10) = Rd(q);
         W(j, 0x14) = Rd(q);
-        B(j, 0xE1) = fn_801194FC(Rd(q));
-        fn_801115A8(j + 0x32, Rd(q));
+        B(j, 0xE1) = affinityIndexFromName(Rd(q));
+        itemWeaponRankArrayFromName(j + 0x32, Rd(q));
 #if TARGET_PC
         /* lbl_804CA4DC points into the DOL data (outside the window): pass the pointer */
-        if (fl) fn_8011AEA0(j + 0x4C, lbl_804CA4DC, 0, 2);
+        if (fl) skillTableAddByName(j + 0x4C, lbl_804CA4DC, 0, 2);
 #else
-        if (fl) fn_8011AEA0(j + 0x4C, (u32)lbl_804CA4DC, 0, 2);
+        if (fl) skillTableAddByName(j + 0x4C, (u32)lbl_804CA4DC, 0, 2);
 #endif
         for (fl = 0; fl < nS; fl++) {
-            fn_8011AEA0(j + 0x4C, Rd(q), 0, 2);
+            skillTableAddByName(j + 0x4C, Rd(q), 0, 2);
         }
         v = Rd(q);
-        if (v) fn_8011AEA0(j + 0x4C, v, 0, 2);
+        if (v) skillTableAddByName(j + 0x4C, v, 0, 2);
 pp = j; for (tt = 0; tt < 2; ) { W(pp, 0xEC) = Rd(q); W(pp, 0xF0) = Rd(q); pp += 8; tt++; }
         B(j, 0xE4) = q[0];
         B(j, 0xE5) = q[1];
@@ -131,7 +132,7 @@ pp = j; for (tt = 0; tt < 2; ) { W(pp, 0xEC) = Rd(q); W(pp, 0xF0) = Rd(q); pp +=
         buf[1] = q[6];
         buf[2] = q[7];
         buf[3] = q[8];
-        fn_80119258(j, buf);
+        personRecordSetBytesE8(j, buf);
         B(j, 0x22) = q[9];
         B(j, 0x23) = q[0xA];
         B(j, 0x24) = q[0xB];
@@ -150,7 +151,7 @@ pp = j; for (tt = 0; tt < 2; ) { W(pp, 0xEC) = Rd(q); W(pp, 0xF0) = Rd(q); pp +=
         B(j, 0x2F) = q[0x18];
         B(j, 0x30) = q[0x19];
         B(j, 0x31) = q[0x1A];
-        fn_80076D48(W(j, 0), j);
+        residentSymbolAdd(W(j, 0), j);
         {
             u8* nq = q + 0x1E;
             j += 0xFC;

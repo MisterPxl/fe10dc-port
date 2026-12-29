@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Item slot lists with the real slot class, 8011ABCC..8011B958. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern u8* fn_8010B23C(void*);
+extern u8* skillRecordByName(void*);
 
 #if TARGET_PC
 /* Host: 8-byte slot as on the Wii (18 of them sit at fixed offsets in the person/job
@@ -66,33 +67,33 @@ static inline void SlotAdd(Slot* list, const Slot& s) {
     *e = s;
 }
 
-void fn_8011ABCC(Slot* list, const Slot& s) {
+void skillTableStoreEntry(Slot* list, const Slot& s) {
     SlotAdd(list, s);
 }
 
-void fn_8011AD1C(Slot* list, u8* item, u8 uses, u8 flags) {
+void skillTableAddRecord(Slot* list, u8* item, u8 uses, u8 flags) {
     if (item) {
 SlotAdd(list, Slot(item, uses, flags));
     }
 }
 
-void fn_8011AEA0(Slot* list, void* id, u8 uses, u8 flags) {
-    u8* item = fn_8010B23C(id);
+void skillTableAddByName(Slot* list, void* id, u8 uses, u8 flags) {
+    u8* item = skillRecordByName(id);
     if (item) {
 SlotAdd(list, Slot(item, uses, flags));
     }
 }
 
-void fn_8011B060(Slot* list, void* id, u8 uses, u8 flags) {
-    if (SlotFind(list, fn_8010B23C(id)) == 0) {
-        u8* item = fn_8010B23C(id);
+void skillTableAddByNameIfAbsent(Slot* list, void* id, u8 uses, u8 flags) {
+    if (SlotFind(list, skillRecordByName(id)) == 0) {
+        u8* item = skillRecordByName(id);
         if (item) {
 SlotAdd(list, Slot(item, uses, flags));
         }
     }
 }
 
-void fn_8011B958(Slot* list, Slot* src) {
+void skillTableMerge(Slot* list, Slot* src) {
     int i;
     for (i = 0; i < 18; i++) {
         if (src && src->item) {

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RN_8025EEF0_ROOM_H
 #define RN_8025EEF0_ROOM_H
 #include "game/rN_8025EEF0/calls.h"
@@ -110,7 +111,7 @@ extern u8* lbl_804CC06C;
 extern u8* lbl_804CC074;
 extern u8* lbl_804CC068;
 }
-static inline BOOL isProc(const char* s) { return fn_80085708(s) != 0; }
+static inline BOOL isProc(const char* s) { return nodeTableFindByName(s) != 0; }
 static inline Room* roomData(void) {
     if (isProc(lbl_8037359C)) {
         return (Room*)(lbl_804CC06C + 0x108);

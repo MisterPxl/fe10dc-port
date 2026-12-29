@@ -1,23 +1,24 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 extern u8 lbl_8041EB20[];
 extern char lbl_8036F03C[];
 struct Ps { s16 x, y; };
-void fn_801E5954(void*);
-int fn_801A2224(void*);
-void fn_801A1CFC(void*);
+void uiTaskWindowUpdateFirst(void*);
+int helpWindowIsOpen(void*);
+void helpWindowClose(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801A1F64(void*, p32arg, f32, f32);
-FE10_PROTO void fn_801A1BE0(void*, void*, p32arg, f32, f32);
+FE10_PROTO void helpWindowShowItem(void*, p32arg, f32, f32);
+FE10_PROTO void helpWindowOpenForItem(void*, void*, p32arg, f32, f32);
 #else
-void fn_801A1F64(void*, int, f32, f32);
-void fn_801A1BE0(void*, void*, int, f32, f32);
+void helpWindowShowItem(void*, int, f32, f32);
+void helpWindowOpenForItem(void*, void*, int, f32, f32);
 #endif
-void* fn_801E5640(void*, int, int);
-void fn_80253EE4(const char*, f32);
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_801E495C(void*, void*, void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void soundSfxStart(const char*, f32);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
 }
 #if TARGET_PC
 class Pad { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -62,7 +63,7 @@ static inline int* curVal(W* b) {
 }
 static inline Ps getPr(W* w) { Ps r = w->v48(); return r; }
 static inline void help(void* o, const char* const& s) {
-    void* w = fn_801E5640(o, -0x1000, 0);
+    void* w = uiTaskWindowFindById(o, -0x1000, 0);
 #if TARGET_PC
     if (w) *(u32*)((u8*)w + 0x64) = fe10_c32((const void*)s);   /* help text: 32-bit slot */
 #else
@@ -76,11 +77,11 @@ struct Sc { u8 p[0x54]; W* x54; Hd* x58; };
 #endif
 extern "C" {
 #if TARGET_PC
-FE10_PROTO u32* fn_801116B8(p32arg);
+FE10_PROTO u32* itemSlotAttrsPtr(p32arg);
 #else
-u32* fn_801116B8(int);
+u32* itemSlotAttrsPtr(int);
 #endif
-void fn_801E6B64(const char*, void*, f32, f32);
+void procBasePopupHelpSpawn(const char*, void*, f32, f32);
 #if TARGET_PC   /* unit command state: +0 unit, +4 ... are 32-bit Wii slots (an 8-byte read crashed in 1-5) */
 extern u32 lbl_803CA870[];
 #define CMDUNIT() fe10_p32(lbl_803CA870[0])
@@ -89,13 +90,13 @@ extern void* lbl_803CA870[];
 #define CMDUNIT() (lbl_803CA870[0])
 #endif
 extern u8 lbl_804CA990[8];
-int fn_80127520(void*);
-void fn_80129CB8(void*, int);
-void fn_80102C6C(void*, void*, int, int, int);
+int unitEquippedWeaponIndex(void*);
+void unitEquipWeapon(void*, int);
+void unitAnimRecordStartByName(void*, void*, int, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_801EA538(void*, p32arg);
+FE10_PROTO void unitPanelModelAttach(void*, p32arg);
 #else
-void fn_801EA538(void*, int);
+void unitPanelModelAttach(void*, int);
 #endif
 }
 #if TARGET_PC
@@ -105,7 +106,7 @@ struct Sc2 { u8 p[0x44]; Hd* x44; u8 p48[0xc]; W* x54; Hd* x58; };
 #endif
 static inline void setI3(Hd* h, int t) { h->x44 = t; if (h->x44 == 0) h->x40 = 0; }
 static inline Ps getPr2(W* w) { Ps r = w->v48(); return r; }
-static inline BOOL fA(int id) { return *fn_801116B8(id) & 0x1000000; }
+static inline BOOL fA(int id) { return *itemSlotAttrsPtr(id) & 0x1000000; }
 #if TARGET_PC   /* id is a 32-bit Wii address (item slot): rebase into the window, no sign extension */
 static inline BOOL fB(int id) { return (((u8*)fe10_p32((u32)id))[5] >> 2) & 1; }
 #else
@@ -113,18 +114,18 @@ static inline BOOL fB(int id) { return (((u8*)id)[5] >> 2) & 1; }
 #endif
 static inline BOOL isOk(int* a) { int id = a[0]; BOOL ok; ok = fA(id) || fB(id); return ok; }
 static inline void flush(Sc2* o) {
-    s8 v = fn_80127520(CMDUNIT());
-    if (v < 0) fn_80129CB8(CMDUNIT(), -1);
+    s8 v = unitEquippedWeaponIndex(CMDUNIT());
+    if (v < 0) unitEquipWeapon(CMDUNIT(), -1);
     {
     void* p = CMDUNIT();
-    if (p) fn_80102C6C(p, lbl_804CA990, 4, 0, 0);
+    if (p) unitAnimRecordStartByName(p, lbl_804CA990, 4, 0, 0);
     }
     {
     Hd* g = o->x44;
-    if (g && g->x40) fn_801EA538(g, g->x40);
+    if (g && g->x40) unitPanelModelAttach(g, g->x40);
     }
 }
-extern "C" void fn_801F5A44(Sc2* o) {
+extern "C" void itemTradeListRun(Sc2* o) {
 /*P*/
     W* b;
     Hd* h;
@@ -139,25 +140,25 @@ extern "C" void fn_801F5A44(Sc2* o) {
     } else {
         help(o, lbl_8036F03C + 0xca);
     }
-    fn_801E5954(o);
+    uiTaskWindowUpdateFirst(o);
     if (a != curVal(b)) {
         a = curVal(b);
-        if (fn_801A2224(lbl_8041EB20)) {
+        if (helpWindowIsOpen(lbl_8041EB20)) {
             if (a) {
                 Ps q = getPr(b);
-                fn_801A1F64(lbl_8041EB20, *a, q.x, q.y);
+                helpWindowShowItem(lbl_8041EB20, *a, q.x, q.y);
             } else {
-                fn_801A1CFC(lbl_8041EB20);
+                helpWindowClose(lbl_8041EB20);
             }
         }
     }
     if (a) { h->x40 = a[1]; setI3(h, a[0]); } else { h->x40 = 0; setI3(h, 0); }
     if (((SS*)b)->x50 == 0 && !inputBlocked()) {
         e = lbl_804CB5B8->v48();
-        if ((e & 0x400) && a && !fn_801A2224(lbl_8041EB20)) {
-            if ((fn_801116B8(a[0])[1] & 4) || isOk(a)) {
+        if ((e & 0x400) && a && !helpWindowIsOpen(lbl_8041EB20)) {
+            if ((itemSlotAttrsPtr(a[0])[1] & 4) || isOk(a)) {
                 Ps q = getPr(b);
-                fn_801E6B64(lbl_8036F03C + 0xe5, o, q.x, q.y);
+                procBasePopupHelpSpawn(lbl_8036F03C + 0xe5, o, q.x, q.y);
             } else {
                 if (a[1] == 0) {
                     ((SS*)b)->x52 = 1;
@@ -166,28 +167,28 @@ extern "C" void fn_801F5A44(Sc2* o) {
                     ((SS*)b)->x88 = ((SS*)b)->cur[i];
                     }
                     ((SS*)b)->x51 = 0;
-                    fn_80083DC4(o, 0x10);
+                    procScriptGotoState(o, 0x10);
                 } else {
                     flush(o);
                     ((int*)lbl_803CA870)[1] = a[1];
-                    fn_80083DC4(o, 0x11);
+                    procScriptGotoState(o, 0x11);
                 }
-                fn_80253EE4(lbl_8036F03C + 0x2b, 0.0f);
+                soundSfxStart(lbl_8036F03C + 0x2b, 0.0f);
             }
-        } else if ((e & 0x2000) && !fn_801A2224(lbl_8041EB20) && a) {
+        } else if ((e & 0x2000) && !helpWindowIsOpen(lbl_8041EB20) && a) {
             Ps q = getPr(b);
-            fn_801A1BE0(lbl_8041EB20, o, *a, q.x, q.y);
+            helpWindowOpenForItem(lbl_8041EB20, o, *a, q.x, q.y);
             *(u32*)lbl_8041EB20 |= 2;
-        } else if ((e & 0x1000) && !fn_801A2224(lbl_8041EB20)) {
+        } else if ((e & 0x1000) && !helpWindowIsOpen(lbl_8041EB20)) {
             flush(o);
-            fn_80083DC4(o, 10);
-            fn_80253EE4(lbl_8036F03C + 0x94, 0.0f);
-        } else if ((e & 0x2800) && fn_801A2224(lbl_8041EB20)) {
-            fn_801A1CFC(lbl_8041EB20);
-        } else if ((e & 0x800) && !fn_801A2224(lbl_8041EB20)) {
+            procScriptGotoState(o, 10);
+            soundSfxStart(lbl_8036F03C + 0x94, 0.0f);
+        } else if ((e & 0x2800) && helpWindowIsOpen(lbl_8041EB20)) {
+            helpWindowClose(lbl_8041EB20);
+        } else if ((e & 0x800) && !helpWindowIsOpen(lbl_8041EB20)) {
             flush(o);
-            fn_80083DC4(o, 0x12);
-            fn_80253EE4(lbl_8036F03C + 0x3b, 0.0f);
+            procScriptGotoState(o, 0x12);
+            soundSfxStart(lbl_8036F03C + 0x3b, 0.0f);
         }
     }
 }

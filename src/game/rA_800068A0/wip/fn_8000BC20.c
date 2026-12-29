@@ -1,13 +1,14 @@
-/* fn_8000BC20 (GAnim_Relocate): near miss, 12 of 71 words differ: inside the
+#include "game/names.h"
+/* gAnimClipRelocate (GAnim_Relocate): near miss, 12 of 71 words differ: inside the
  * chunk loop the chunk pointer is r4 instead of r3 (and the temp swapped).
  * Needs the types from ../fn_8000BD3C.c. */
 #define RELOC(base, f) if ((base)->f != NULL) { (base)->f = (void*)((u32)(base)->f + (u32)(base)); }
 
 /* GAnim_Relocate */
-void fn_8000BC20(GAnim* an) {
+void gAnimClipRelocate(GAnim* an) {
     GChunk* c;
     if (an->flags & 8) {
-        fn_8001E008(lbl_80360B08, 0x287, lbl_80360B08 + 0x5E);
+        gAssertStub(lbl_80360B08, 0x287, lbl_80360B08 + 0x5E);
     }
     RELOC(an, x4);
     RELOC(an, events);

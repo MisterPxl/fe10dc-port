@@ -1,34 +1,35 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_800893C4(void *);
-FE10_PROTO void * fn_800D4228(char *);
+FE10_PROTO void procHoldCountInc(void *);
+FE10_PROTO void * rectNodeFindByName(char *);
 #else
-void fn_800893C4(s32);
-s32 fn_800D4228(s32);
+void procHoldCountInc(s32);
+s32 rectNodeFindByName(s32);
 #endif
-void fn_801E5880(void*);
-void fn_80266F24(void*);
-void fn_801D2E60(u8 *arg0) {
+void procLockInc(void*);
+void dictionaryStartChartView(void*);
+void procBaseRelationChartMode1EnterHold(u8 *arg0) {
     s32 v;
 #if TARGET_PC
-    fn_800893C4(fe10_i2p(*(s32*)(arg0 + 0x4C)));
+    procHoldCountInc(fe10_i2p(*(s32*)(arg0 + 0x4C)));
 #else
-    fn_800893C4(*(s32*)(arg0 + 0x4C));
+    procHoldCountInc(*(s32*)(arg0 + 0x4C));
 #endif
     v = *(s32*)(arg0 + 0x40);
     if (v != 0) {
 #if TARGET_PC
-        v = fn_800D4228(fe10_i2p(v));
+        v = rectNodeFindByName(fe10_i2p(v));
 #else
-        v = fn_800D4228(v);
+        v = rectNodeFindByName(v);
 #endif
 #if TARGET_PC
-        fn_800893C4(fe10_i2p(v));
+        procHoldCountInc(fe10_i2p(v));
 #else
-        fn_800893C4(v);
+        procHoldCountInc(v);
 #endif
     }
-    fn_801E5880(arg0);
-    fn_80266F24(arg0);
+    procLockInc(arg0);
+    dictionaryStartChartView(arg0);
 }

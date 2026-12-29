@@ -1,15 +1,16 @@
-/* symcheck: r21 review, flag was an artefact. fn_8021C31C: (a) stale r4 before fn_80079150(size). See
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. forgeCardListLayout: (a) stale r4 before fn_80079150(size). See
    docs/SCHED_REVIEW.md. */
-/* fn_8021C31C: class `sched` (round 19): same instructions per basic block as the original, a few of them
+/* forgeCardListLayout: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-int* fn_80077064(const char*);
-void fn_80089BFC(void*);
-void fn_80089BDC(void*);
-u32 fn_80089C1C(void);
-u32 fn_80089ED0(void);
+int* residentDataFindByName(const char*);
+void randomStateSave(void*);
+void randomStateRestore(void*);
+u32 randomPercentRoll(void);
+u32 randStir(void);
 extern char lbl_80371974[];
 extern u8 lbl_803CAB38[];
 extern u8 lbl_8038F868[];
@@ -47,10 +48,10 @@ struct CD { int n; Card c[1]; };
 static inline Card* at(CD* d, int i) { return &d->c[i]; }
 static inline Card* at2(CD* d, int i) { Card* c = d->c; return &c[i]; }
 static inline Card* at3(CD* d, int i) { return (Card*)((char*)d + 4) + i; }
-static inline CD* cd() { return (CD*)fn_80077064(lbl_80371974 + 0x17d); }
-void fn_8021C31C(SO* o) {
+static inline CD* cd() { return (CD*)residentDataFindByName(lbl_80371974 + 0x17d); }
+void forgeCardListLayout(SO* o) {
 #if TARGET_PC
-    u8 st[8]; /* fn_80089BFC writes 6 bytes */
+    u8 st[8]; /* randomStateSave writes 6 bytes */
 #else
     u8 st[4];
 #endif
@@ -66,22 +67,22 @@ void fn_8021C31C(SO* o) {
 /*E*/
     int h=o->w.y1-o->w.y0; s16 ww=o->w.x1-o->w.x0; o->w.ix0 = 0; o->w.iy0 = 0; o->w.ix1 = ww; o->w.tx = 0; o->w.ty = 0; o->w.iy1 = h; o->w.a1c = (s16)h >> 1; o->w.a1a = (s16)ww >> 1;
 #if TARGET_PC
-    n = *(const FE10_BE32*)fn_80077064(lbl_80371974 + 0x17d);   /* FSHOP_CARD_DATA: BE card count */
+    n = *(const FE10_BE32*)residentDataFindByName(lbl_80371974 + 0x17d);   /* FSHOP_CARD_DATA: BE card count */
 #else
-    n = *fn_80077064(lbl_80371974 + 0x17d);
+    n = *residentDataFindByName(lbl_80371974 + 0x17d);
 #endif
-    fn_80089BFC(st);
-    fn_80089BDC(lbl_803CAB38 + 0x94);
-    r = fn_80089C1C();
+    randomStateSave(st);
+    randomStateRestore(lbl_803CAB38 + 0x94);
+    r = randomPercentRoll();
     sum = 0;
     o->a61 = sum;
     for (i = 0; i < n; i++) {
         {Card* q=(Card*)((char*)cd()+4); q+=i; sum = sum + q->a8;}
         if (r < sum) { o->a61 = i; break; }
     }
-    fn_80089BFC(o->a62);
-    fn_80089BDC(st);
-    sel = fn_80089ED0() % 5;
+    randomStateSave(o->a62);
+    randomStateRestore(st);
+    sel = randStir() % 5;
     xo = 0;
     for (k = 0; k < 5; k++, xo += 0x78) {
         if (o->a4c[k] != NULL) ((SC*)o)->v0C(o->a4c[k], 0);
@@ -94,7 +95,7 @@ void fn_8021C31C(SO* o) {
         } else {
             s8 v;
             do {
-                v = fn_80089ED0() % (u32)n;
+                v = randStir() % (u32)n;
                 if (v == o->a61) {
                     v = -1;
                 } else {
@@ -105,7 +106,7 @@ void fn_8021C31C(SO* o) {
             } while (v == -1);
             o->a4c[k]->a40 = v;
         }
-        fn_801E2F40(o, o->a4c[k]);
+        uiWindowAddChild(o, o->a4c[k]);
     }
 }
 }

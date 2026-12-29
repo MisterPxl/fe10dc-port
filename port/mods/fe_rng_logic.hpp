@@ -57,11 +57,11 @@ inline bool range_ok(double m, double n) {
 enum Kind { Percent = 1, Below = 2, Between = 3, Chance = 4, Chance2 = 5 };
 inline const char* kind_name(int kind) {
     switch (kind) {
-    case Percent: return "percent"; // fn_80089C1C()
-    case Below: return "below";     // fn_80089C88(n)
-    case Between: return "between"; // fn_80089CF4(lo, hi)
-    case Chance: return "chance";   // fn_80089D68(rate)
-    case Chance2: return "chance2"; // fn_80089DE8(rate)
+    case Percent: return "percent"; // randomPercentRoll()
+    case Below: return "below";     // scriptGetRnd(n)
+    case Between: return "between"; // randomRangeBelow(lo, hi)
+    case Chance: return "chance";   // randPercentCheck(rate)
+    case Chance2: return "chance2"; // randTwoRollCheck(rate)
     default: return nullptr;
     }
 }

@@ -1,32 +1,33 @@
+#include "game/names.h"
 #include "game/rC_8004BE18/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" const char* fn_80051408(void) {
-    return fn_800D0864(lbl_804CA2A8);
+extern "C" const char* cmdChestWarningText(void) {
+    return messageTextResolve(lbl_804CA2A8);
 }
 
-extern "C" int fn_80051410(void) {
+extern "C" int cmdChestActionState(void) {
     return 0xc;
 }
 
-extern "C" Mask fn_80051418(void) {
+extern "C" Mask cmdChestKeyKind(void) {
     Mask m;
     m.v = 0;
     m.v |= 1;
     return m;
 }
 
-extern "C" int fn_80051428(MaskObj* a) {
+extern "C" int menuIsActiveDoorOrChest(MaskObj* a) {
     if (lbl_803CA870.b16) {
         return 3;
     }
-    Mask m = fn_8012C5D8(lbl_803CA870.unit);
+    Mask m = unitUnlockFlags(lbl_803CA870.unit);
     if ((m.v & 0x38) == 0 && !m.test(a->v60())) {
         return 3;
     }
     {
         Unit* u = lbl_803CA870.unit;
-        fn_8003AA60(u, a->v60());
+        doorOrChestTargetsScan(u, a->v60());
     }
     if (lbl_803E7320.i0 == 0) {
         return 3;
@@ -37,46 +38,46 @@ extern "C" int fn_80051428(MaskObj* a) {
     return 0;
 }
 
-extern "C" Mask fn_80051540(void) {
+extern "C" Mask cmdDoorKeyKind(void) {
     Mask m;
     m.v = 0;
     m.v |= 2;
     return m;
 }
 
-extern "C" int fn_80051550(void) {
+extern "C" int cmdDoorActionState(void) {
     return 0xb;
 }
 
-extern "C" const char* fn_80051558(void) {
-    return fn_800D0864(lbl_804CA298);
+extern "C" const char* cmdDoorWarningText(void) {
+    return messageTextResolve(lbl_804CA298);
 }
 
-extern "C" const char* fn_80051560(void) {
-    return fn_800D0864(lbl_804CA290);
+extern "C" const char* menuHelpDoor(void) {
+    return messageTextResolve(lbl_804CA290);
 }
 
-extern "C" const char* fn_80051568(void) {
-    return fn_800D0864(lbl_8037D7C0);
+extern "C" const char* menuCaptionDoor(void) {
+    return messageTextResolve(lbl_8037D7C0);
 }
 
-extern "C" const char* fn_80051574(void) {
-    return fn_800D0864(lbl_804CA2A0);
+extern "C" const char* menuHelpChest(void) {
+    return messageTextResolve(lbl_804CA2A0);
 }
 
-extern "C" const char* fn_8005157C(void) {
-    return fn_800D0864(lbl_8037D7CC);
+extern "C" const char* menuCaptionChest(void) {
+    return messageTextResolve(lbl_8037D7CC);
 }
 
-extern "C" int fn_80051588(void) {
-    fn_800453B4(&lbl_803CA870, 0x9);
+extern "C" int menuSelectVisit(void) {
+    actionStateSet(&lbl_803CA870, 0x9);
     return 0x5;
 }
 
 #if TARGET_PC
 extern "C" int (*fe10_may_visit)(void* unit) = 0; /* a shop of a campaign that not everybody can enter (port/editor/campaign_shop.cpp) */
 #endif
-extern "C" int fn_800515B8(void) {
+extern "C" int menuIsActiveVisit(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
@@ -86,72 +87,72 @@ extern "C" int fn_800515B8(void) {
 #if TARGET_PC
     if (fe10_may_visit && !fe10_may_visit(lbl_803CA870.unit)) return 3;
 #endif
-    return fn_800A05B0(9, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
+    return kind5NodeExists(9, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
 }
 
-extern "C" const char* fn_80051780(void) {
-    return fn_800D0864(lbl_8037D7E4);
+extern "C" const char* menuHelpVisit(void) {
+    return messageTextResolve(lbl_8037D7E4);
 }
 
-extern "C" const char* fn_8005178C(void) {
-    return fn_800D0864(lbl_8037D7D8);
+extern "C" const char* menuCaptionVisit(void) {
+    return messageTextResolve(lbl_8037D7D8);
 }
 
-extern "C" int fn_80051798(void* a, void* b) {
-    fn_800453B4(&lbl_803CA870, 0xe);
-    fn_800D5448(lbl_803CAA8C, b, 0);
+extern "C" int menuSelectEscape(void* a, void* b) {
+    actionStateSet(&lbl_803CA870, 0xe);
+    menuNodeCreate(lbl_803CAA8C, b, 0);
     return 4;
 }
 
-extern "C" int fn_800517E8(void) {
+extern "C" int menuIsActiveEscape(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
     if (flagExists(&lbl_803CAB38, lbl_8037D808)) {
         return 3;
     }
-    return fn_800A05B0(0xe, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
+    return kind5NodeExists(0xe, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
 }
 
-extern "C" const char* fn_800519B0(void) {
-    return fn_800D0864(lbl_8037D7FC);
+extern "C" const char* menuHelpEscape(void) {
+    return messageTextResolve(lbl_8037D7FC);
 }
 
-extern "C" const char* fn_800519BC(void) {
-    return fn_800D0864(lbl_804CA2B0);
+extern "C" const char* menuCaptionEscape(void) {
+    return messageTextResolve(lbl_804CA2B0);
 }
 
-extern "C" int fn_800519C4(void* a, void* b) {
-    fn_800453B4(&lbl_803CA870, 0x2a);
-    fn_800D5448(lbl_803CAA80, b, 0);
+extern "C" int menuSelectArrive(void* a, void* b) {
+    actionStateSet(&lbl_803CA870, 0x2a);
+    menuNodeCreate(lbl_803CAA80, b, 0);
     return 4;
 }
 
-extern "C" int fn_80051A14(void) {
+extern "C" int menuIsActiveArrive(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
     if (flagExists(&lbl_803CAB38, lbl_8037D820)) {
         return 3;
     }
-    return fn_800A0ED4(0x2a, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
+    return kind5NodeCriteriaRunFirst(0x2a, lbl_803CA870.unit->x102, lbl_803CA870.unit->y103) == 0 ? 3 : 0;
 }
 
-extern "C" const char* fn_80051BDC(void) {
-    return fn_800D0864(lbl_8037D814);
+extern "C" const char* menuHelpArrive(void) {
+    return messageTextResolve(lbl_8037D814);
 }
 
-extern "C" const char* fn_80051BE8(void) {
-    return fn_800D0864(lbl_804CA2B8);
+extern "C" const char* menuCaptionArrive(void) {
+    return messageTextResolve(lbl_804CA2B8);
 }
 
-extern "C" int fn_80051BF0(void* a, void* b) {
-    fn_800453B4(&lbl_803CA870, 0xd);
-    fn_800D5448(lbl_803CAA74, b, 0);
+extern "C" int menuSelectConquer(void* a, void* b) {
+    actionStateSet(&lbl_803CA870, 0xd);
+    menuNodeCreate(lbl_803CAA74, b, 0);
     return 4;
 }
 
-extern "C" int fn_80051C40(void) {
+extern "C" int menuIsActiveConquer(void) {
     Unit* u;
     if (lbl_803CA870.b16) {
         return 3;
@@ -160,160 +161,160 @@ extern "C" int fn_80051C40(void) {
         return 3;
     }
     u = lbl_803CA870.unit;
-    if (fn_8011B560(u->x12c, lbl_804CA4D8) == 0) {
+    if (skillTableFindByName(u->x12c, lbl_804CA4D8) == 0) {
         return 3;
     }
-    return fn_800A05B0(0xd, u->x102, u->y103) == 0 ? 3 : 0;
+    return kind5NodeExists(0xd, u->x102, u->y103) == 0 ? 3 : 0;
 }
 
-extern "C" const char* fn_80051E24(void) {
-    return fn_800D0864(lbl_8037D838);
+extern "C" const char* menuHelpConquer(void) {
+    return messageTextResolve(lbl_8037D838);
 }
 
-extern "C" const char* fn_80051E30(void) {
-    return fn_800D0864(lbl_8037D82C);
+extern "C" const char* menuCaptionConquer(void) {
+    return messageTextResolve(lbl_8037D82C);
 }
 
-extern "C" int fn_80051E3C(void) {
-    fn_800453B4(&lbl_803CA870, 0x1);
+extern "C" int menuSelectWait(void) {
+    actionStateSet(&lbl_803CA870, 0x1);
     return 0x5;
 }
 
-extern "C" const char* fn_80051E6C(void) {
-    return fn_800D0864(lbl_8037D85C);
+extern "C" const char* menuHelpWait(void) {
+    return messageTextResolve(lbl_8037D85C);
 }
 
-extern "C" const char* fn_80051E78(void) {
-    return fn_800D0864(lbl_8037D850);
+extern "C" const char* menuCaptionWait(void) {
+    return messageTextResolve(lbl_8037D850);
 }
 
-extern "C" int fn_80051E84(void) {
+extern "C" int menuPaneSlot78ReturnZero(void) {
     return 0x0;
 }
 
-extern "C" int fn_80051E8C(void) {
+extern "C" int menuPaneSlot74ReturnZero(void) {
     return 0x0;
 }
 
-extern "C" int fn_80051E94(void) {
+extern "C" int menuPaneSlot64ReturnB4(void) {
     return 0xb4;
 }
 
-extern "C" int fn_80051E9C(void) {
+extern "C" int menuPaneSlot60Return28(void) {
     return 0x28;
 }
 
-extern "C" int fn_80051EA4(void) {
+extern "C" int menuPaneSlot5CReturn20(void) {
     return 0x20;
 }
 
-extern "C" int fn_80051EAC(void) {
+extern "C" int menuPaneSlot50Return10A(void) {
     return 0x10a;
 }
 
-extern "C" int fn_80051EB4(void) {
+extern "C" int menuPaneSlot4CReturnC(void) {
     return 0xc;
 }
 
-extern "C" int fn_80051EBC(void) {
+extern "C" int menuPaneSlot48Return1A(void) {
     return 0x1a;
 }
 
-extern "C" void fn_80051EC4(void) {
+extern "C" void menuPaneSlot18Nop(void) {
 }
 
-extern "C" int fn_80051EC8(void) {
+extern "C" int menuPaneBSlot5CReturn20(void) {
     return 0x20;
 }
 
-extern "C" void* fn_80051ED0(void) {
+extern "C" void* menuPaneSelect3Sound(void) {
     return lbl_8037D8A0;
 }
 
-extern "C" void* fn_80051EDC(void) {
+extern "C" void* menuPaneAttWindowCloseSound(void) {
     return lbl_8037D884;
 }
 
-extern "C" void* fn_80051EE8(void) {
+extern "C" void* menuPaneAttWindowOpenSound(void) {
     return lbl_8037D868;
 }
 
-extern "C" f32 fn_80051EF4(void) {
+extern "C" f32 menuPaneSlot70ReturnFloat(void) {
     return lbl_804CCEA0;
 }
 
-extern "C" int fn_80051EFC(void) {
+extern "C" int menuPaneSlot54Return80(void) {
     return 0x80;
 }
 
-extern "C" int fn_80051F04(void) {
+extern "C" int menuPaneSlot50Return110(void) {
     return 0x110;
 }
 
-extern "C" int fn_80051F0C(void) {
+extern "C" int menuPaneSlot48Return42(void) {
     return 0x42;
 }
 
-extern "C" int fn_80051F14(MenuOwner* o) {
+extern "C" int menuPaneCenterY(MenuOwner* o) {
     return (0x1c0 - o->v54()) >> 1;
 }
 
-extern "C" int fn_80051F4C(MenuOwner* o) {
+extern "C" int menuPaneCenterX(MenuOwner* o) {
     return (0x260 - o->v50()) >> 1;
 }
 
-extern "C" int fn_80051F84(void) {
+extern "C" int menuPaneSlot4CReturn4A(void) {
     return 0x50;
 }
 
-extern "C" int fn_80051F8C(void) {
+extern "C" int menuPaneBSlot64ReturnB4(void) {
     return 0xb4;
 }
 
-extern "C" int fn_80051F94(void) {
+extern "C" int menuPaneBSlot60Return28(void) {
     return 0x28;
 }
 
-extern "C" int fn_80051F9C(void) {
+extern "C" int menuPaneSlot5CReturn1C(void) {
     return 0x1c;
 }
 
-extern "C" int fn_80051FA4(void) {
+extern "C" int menuPaneBSlot50Return10A(void) {
     return 0x10a;
 }
 
-extern "C" int fn_80051FAC(void) {
+extern "C" int menuPaneBSlot4CReturnC(void) {
     return 0xc;
 }
 
-extern "C" int fn_80051FB4(void) {
+extern "C" int menuPaneBSlot48Return1A(void) {
     return 0x1a;
 }
 
-extern "C" int fn_80051FBC(void) {
+extern "C" int menuPaneSlot98Return18(void) {
     return 0x18;
 }
 
-extern "C" int fn_80051FC4(void) {
+extern "C" int menuPaneSlot4CReturn44(void) {
     return 0x44;
 }
 
-extern "C" int fn_80051FCC(void) {
+extern "C" int menuPaneSlot64Return60(void) {
     return 0x60;
 }
 
-extern "C" int fn_80051FD4(void) {
+extern "C" int menuPaneSlot60Return190(void) {
     return 0x190;
 }
 
-extern "C" int fn_80051FDC(void) {
+extern "C" int menuPaneSlot4CReturn14(void) {
     return 0x14;
 }
 
-extern "C" int fn_80051FE4(void) {
+extern "C" int menuPaneSlot58Return78(void) {
     return 0x78;
 }
 
-extern "C" int fn_80051FEC(void) {
+extern "C" int menuPaneSlot10ReturnZero(void) {
     return 0x0;
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Classic controller cursor emulation and capture loop (never returns) */
 #define RN_FLAGS_PLAIN
 #include "game/rN_8025EEF0/calls.h"
@@ -53,28 +54,28 @@ public:
     virtual void vA8(); virtual void vAC();
 };
 #endif
-PadObj* fn_8007B594(int i);
+PadObj* inputSlotAt(int i);
 void fn_80348D9C(int wide);
 void fn_80348B98(void);
 void* fn_8031F69C(void);
 void fn_80320548(void* thread);
-int fn_80022698(void);
+int discErrorActiveGet(void);
 void fn_80302B34(void);
 int fn_80336D18(int i, u32* type);
 int fn_8030CBF8(int i, KPad* k, int n);
 int fn_80348BCC(Cur* c);
-void fn_8023550C(void);
-void fn_8002230C(void);
-void fn_8028A540(void* tex);
+void displayFrameBegin(void);
+void gfxStateCachesReset(void);
+void displayState2dSetup(void* tex);
 void fn_80304314(int a, int b, int c);
 void fn_80312F48(void* m, f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
 void fn_80307D98(void* m, int a);
-void fn_80021B68(int a);
+void gfxSetCullModeCached(int a);
 void fn_80348C1C(void);
-void fn_802355D4(void);
+void displayFrameEnd(void);
 void fn_80348DB0(void);
-void fn_8017FA40(void);
-void fn_8008A15C(void);
+void frameTimeStamp(void);
+void resetSequencePollAndRun(void);
 }
 
 #if TARGET_PC
@@ -175,7 +176,7 @@ static inline void update(Cur* c) {
     }
 }
 
-extern "C" void fn_8028A88C(void) {
+extern "C" void homeButtonMenuMainLoop(void) {
     int cnt[4];
     int st[4];
     u8 m[0x40];
@@ -194,19 +195,19 @@ extern "C" void fn_8028A88C(void) {
     int e1;
 /*E*/
     lbl_804CB700 |= 0x100000;
-    for (i = 0; i < 4; i++) fn_8007B594(i)->vAC();
+    for (i = 0; i < 4; i++) inputSlotAt(i)->vAC();
     FastCast();
-    fn_80348D9C(fn_801D09F0());
+    fn_80348D9C(widescreenFlagGet());
     fn_80348B98();
     for (i = 0; i < 4; i++) {
         sCur[i].x = 0.0f;
         sCur[i].y = 0.0f;
         sCur[i].mode = 0xFD;
     }
-    hw = (fn_801D09F0() ? 0x31C : 0x260) >> 1;
+    hw = (widescreenFlagGet() ? 0x31C : 0x260) >> 1;
     nh = -hw;
     for (;;) {
-        while (fn_80022698()) {
+        while (discErrorActiveGet()) {
             fn_80320548(fn_8031F69C());
         }
         fn_80302B34();
@@ -245,9 +246,9 @@ extern "C" void fn_8028A88C(void) {
         }
         if (fn_80348BCC(sCur) >= 0) break;
         {
-            fn_8023550C();
-            fn_8002230C();
-            fn_8028A540(sTex);
+            displayFrameBegin();
+            gfxStateCachesReset();
+            displayState2dSetup(sTex);
             fn_80304314(0x98, 7, 4);
             WGPIPE = 0; WGPIPE = 0; WGPIPE = 0; WGPIPE = 0;
             WGPIPE = 0x260; WGPIPE = 0; WGPIPE = 1; WGPIPE = 0;
@@ -257,13 +258,13 @@ extern "C" void fn_8028A88C(void) {
             e1 = -0xE0;
             fn_80312F48(m, e0, e1, nh, hw, 0.0f, 0.1f);
             fn_80307D98(m, 1);
-            fn_80021B68(0);
+            gfxSetCullModeCached(0);
             fn_80348C1C();
-            fn_8002230C();
-            fn_802355D4();
+            gfxStateCachesReset();
+            displayFrameEnd();
             fn_80348DB0();
-            fn_8017FA40();
-            fn_8008A15C();
+            frameTimeStamp();
+            resetSequencePollAndRun();
         }
     }
 }

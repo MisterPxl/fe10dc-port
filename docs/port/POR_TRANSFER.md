@@ -24,16 +24,16 @@ A save without clear data (no finished game) is read but the game does not ask (
 
 * `port/rvl-extra/card_host.cpp`: the CARD functions the game calls (probe, mount, check,
   `CARDGetStatus` to find `GFEE`/`01`/`FIREEMBLEM8J`, `CARDFastOpen`, one `CARDReadAsync` of
-  0x26000 bytes, close, unmount; rJ fn_80079BE4..fn_8007A2E0). Read-only, callbacks run
+  0x26000 bytes, close, unmount; rJ cardFileFindAndOpen..cardReadFinish). Read-only, callbacks run
   synchronously. `CARDGetSerialNo` stays NOCARD (the game only uses it once as a seed, before any
   mount). Env: `FE10_POR_SAVE=path|off` (use this file/card/folder instead), `FE10_TRACE_CARD=1`.
 * Host fixes in the transfer path (it never ran in the port before):
-  * the card data is big-endian: PoR slot headers (rP `FHdr`/`SFile`/`TimeS`, fn_80105B88, the
-    validation pass fn_801062C0) read as big-endian;
-  * the transfer stream (fn_8026C1C8) and the file menu's stream object (fn_801959A0 state 0x96) use
+  * the card data is big-endian: PoR slot headers (rP `FHdr`/`SFile`/`TimeS`, saveFileHeaderCheck, the
+    validation pass saveCardImageValidate) read as big-endian;
+  * the transfer stream (fe8DataImportFile) and the file menu's stream object (fileMenuInheritUpdate state 0x96) use
     the host MemStream layout (vtable at +0x20) and call the generated vtable; the stream's counts
-    are big-endian words (fn_8026CA0C, fn_8026CDD0);
-  * the runtime ally pair array lbl_803EC418 has native slots in fn_801131D8 / fn_80113274
+    are big-endian words (inheritEntryStatsBuild, fe8DataReadSupports);
+  * the runtime ally pair array lbl_803EC418 has native slots in bondRecordsWrite / bondRecordsRead
     (saving crashed as soon as the array was not empty).
 
 ## Check

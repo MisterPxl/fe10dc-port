@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Draws one coloured map tile: a quad when it is flat, otherwise a fan around its centre. */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
@@ -18,9 +19,9 @@ union Fifo {
 
 extern "C" {
 extern u8 lbl_803EC898[];
-extern u8 fn_801147E4(void*, int, int);
-extern f32 fn_80114728(void*, int, int);
-extern f32 fn_801146A8(void*, int, int, int);
+extern u8 mapFlagGridTest(void*, int, int);
+extern f32 mapGridCellHeightAverage(void*, int, int);
+extern f32 mapGridCornerHeightChecked(void*, int, int, int);
 extern void fn_80304314(int, int, int);
 
 static inline void Pos(f32 x, f32 z, f32 y) {
@@ -45,25 +46,25 @@ static inline void Col(u8 r, u8 g, u8 b, u8 a) {
     *p = a;
 }
 
-void fn_8013EA08(s8 x, s8 y, C4* c, f32 r) {
+void mapTileQuadDraw(s8 x, s8 y, C4* c, f32 r) {
     f32 ax = (f32)x;
     f32 az = 1.0f + (f32)y - r;
     f32 bx = ax + r;
     f32 bz = (f32)(y + 1);
-    if (fn_801147E4(lbl_803EC898, x, y)) {
+    if (mapFlagGridTest(lbl_803EC898, x, y)) {
         fn_80304314(0x98, 0, 4);
-        Pos(ax, az, fn_801146A8(lbl_803EC898, x, y, 0));
+        Pos(ax, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 0));
         Col(c[0].r, c[0].g, c[0].b, c[0].a);
-        Pos(bx, az, fn_801146A8(lbl_803EC898, x, y, 1));
+        Pos(bx, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 1));
         Col(c[1].r, c[1].g, c[1].b, c[1].a);
-        Pos(ax, bz, fn_801146A8(lbl_803EC898, x, y, 2));
+        Pos(ax, bz, mapGridCornerHeightChecked(lbl_803EC898, x, y, 2));
         Col(c[2].r, c[2].g, c[2].b, c[2].a);
-        Pos(bx, bz, fn_801146A8(lbl_803EC898, x, y, 3));
+        Pos(bx, bz, mapGridCornerHeightChecked(lbl_803EC898, x, y, 3));
         Col(c[3].r, c[3].g, c[3].b, c[3].a);
     } else {
         f32 mx = 0.5f * (ax + bx);
         f32 mz = 0.5f * (az + bz);
-        f32 my = fn_80114728(lbl_803EC898, x, y);
+        f32 my = mapGridCellHeightAverage(lbl_803EC898, x, y);
         int cr = (c[0].r + c[1].r + c[2].r + c[3].r) >> 2;
         int cg = (c[3].g + c[2].g + (c[0].g + c[1].g)) >> 2;
         int cb = (c[3].b + c[2].b + (c[0].b + c[1].b)) >> 2;
@@ -71,15 +72,15 @@ void fn_8013EA08(s8 x, s8 y, C4* c, f32 r) {
         fn_80304314(0xA0, 0, 6);
         Pos(mx, mz, my);
         Col(cr, cg, cb, ca);
-        Pos(ax, az, fn_801146A8(lbl_803EC898, x, y, 0));
+        Pos(ax, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 0));
         Col(c[0].r, c[0].g, c[0].b, c[0].a);
-        Pos(bx, az, fn_801146A8(lbl_803EC898, x, y, 1));
+        Pos(bx, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 1));
         Col(c[1].r, c[1].g, c[1].b, c[1].a);
-        Pos(bx, bz, fn_801146A8(lbl_803EC898, x, y, 3));
+        Pos(bx, bz, mapGridCornerHeightChecked(lbl_803EC898, x, y, 3));
         Col(c[3].r, c[3].g, c[3].b, c[3].a);
-        Pos(ax, bz, fn_801146A8(lbl_803EC898, x, y, 2));
+        Pos(ax, bz, mapGridCornerHeightChecked(lbl_803EC898, x, y, 2));
         Col(c[2].r, c[2].g, c[2].b, c[2].a);
-        Pos(ax, az, fn_801146A8(lbl_803EC898, x, y, 0));
+        Pos(ax, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 0));
         Col(c[0].r, c[0].g, c[0].b, c[0].a);
     }
 }

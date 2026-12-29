@@ -1,7 +1,8 @@
-/* EXACT (round 23a): fn_80240814, from equiv/fn_80240814.cpp; const ListWin* parameter (load order), fields read into locals v20, top, cursor, the row offset in an int local (operand order of the add) */
-/* (older header, kept for history)  symcheck: r21 review, flag was an artefact. fn_80240814: (a) stale temporaries before fn_801E2204 (reads r3-r5);
+#include "game/names.h"
+/* EXACT (round 23a): conversationListCursorPoint, from equiv/fn_80240814.cpp; const ListWin* parameter (load order), fields read into locals v20, top, cursor, the row offset in an int local (operand order of the add) */
+/* (older header, kept for history)  symcheck: r21 review, flag was an artefact. conversationListCursorPoint: (a) stale temporaries before uiNodeMapPoint (reads r3-r5);
    the stack pair passed is equal. See docs/SCHED_REVIEW.md. */
-/* EQUIVALENT (sched, round 19b): fn_80240814. Moved instructions (checked with dd.py): LR save, two stack addresses and four independent lha loads are interleaved differently; same subf/extsh/mulli/add chain. From wip/fn_80240814_a.cpp. */
+/* EQUIVALENT (sched, round 19b): conversationListCursorPoint. Moved instructions (checked with dd.py): LR save, two stack addresses and four independent lha loads are interleaved differently; same subf/extsh/mulli/add chain. From wip/fn_80240814_a.cpp. */
 #include "game/rS_8023FD30/types.h"
 /* List window: cursor item, list walk, row draw. */
 struct Pt16 { s16 x, y; };
@@ -62,7 +63,7 @@ struct ListWin {
 };
 #endif
 extern "C" {
-u32* fn_801E2204(ListWin*, void*, Pt16*);
+u32* uiNodeMapPoint(ListWin*, void*, Pt16*);
 
 static inline LNode* adv(LNode* it, s16 n) {
     if (n >= 0) {
@@ -82,16 +83,16 @@ static inline s16 cur(ListWin* w) { return w->cursor - w->top; }
 static inline s16 rowH(ListWin* w) { return 0x1E; }
 struct Pt { s16 x, y; Pt() {} Pt(s16 a, s16 b) { x = a; y = b; } };
 static inline u32* get(ListWin* w, void* t, Pt p);
-u32 fn_80240814(const ListWin* wc) {
+u32 conversationListCursorPoint(const ListWin* wc) {
     ListWin* w = (ListWin*)wc;
     u32 tmp; Pt16 p; s16 y, cu, tp;
     y = w->v20; tp = w->top; cu = w->cursor;
     int d = (s16)(cu - tp) * 0x1E;
     p.y = d + y; p.x = w->v1E;
-    return *fn_801E2204(w, &tmp, &p);
+    return *uiNodeMapPoint(w, &tmp, &p);
 }
-void* fn_80240868(ListWin* w);
+void* conversationListSelectedEntry(ListWin* w);
 
-void fn_802419AC(ListWin* w);
+void conversationFrameLayout(ListWin* w);
 
 }

@@ -1,5 +1,6 @@
-/* near miss (round 13): fn_801951BC, 17 of 232 words; g wants r6 with lis 0x4330 in r7, and the move-rect block wants lha r0 sel first. */
-/* wip: fn_801951BC (202/232) and fn_8019555C (198/217), file-menu cursor tick. Remaining diffs are
+#include "game/names.h"
+/* near miss (round 13): procRankSeleWinDtor, 17 of 232 words; g wants r6 with lis 0x4330 in r7, and the move-rect block wants lha r0 sel first. */
+/* wip: procRankSeleWinDtor (202/232) and fileMenuRankBoxStep (198/217), file-menu cursor tick. Remaining diffs are
  * register colouring: the strength-reduced win[] pointer gets r28 instead of r29, and the
  * sel*0x73 / x6 operands swap. Other functions here are matched in ../fn_801945C0.cpp. */
 #include "game/rF_8017F400/types.h"
@@ -141,38 +142,38 @@ extern u8 lbl_8041DA88[0x1098];
 extern DtorChain lbl_8041C9F8;
 extern DtorChain lbl_8041DA78;
 extern int lbl_804CBFCC;
-extern void fn_8019FAC8(void* p, int del);
-extern void fn_80245C88(void* p);
+extern void saveBufferFreeIfPositive(void* p, int del);
+extern void saveSlotHeaderInit(void* p);
 extern void* __register_global_object(void* obj, void* dtor, void* chain);
-extern void fn_8024B978(int slot, void* buf, int x);
-extern void fn_8024BB8C(int slot, void* buf, int x);
-extern void fn_80246494(void);
-extern void* fn_80081194(void* cls, void* parent);
-extern void fn_80083B78(void* proc);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
-extern char* fn_800CEB4C(void);
-extern char* fn_800CEC24(void);
-extern char* fn_800CF3A4(void);
-extern char* fn_800CF470(void);
-extern char* fn_800D0864(const char* id);
+extern void saveStartReadSlotHeaderA(int slot, void* buf, int x);
+extern void saveStartReadSuspendHeader(int slot, void* buf, int x);
+extern void saveWaitUntilReady(void);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void nodeUnblock(void* proc);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
+extern char* controlGlyphA(void);
+extern char* controlGlyphB(void);
+extern char* controlGlyphBar(void);
+extern char* controlGlyphMinus(void);
+extern char* messageTextResolve(const char* id);
 extern int fn_80290DDC(char* buf, const char* fmt, ...);
-extern SysInfo* fn_8024BC94(void);
+extern SysInfo* saveSystemBlockAddress(void);
 extern Pad* lbl_804CB5B8;
 extern s16 lbl_804CB93A;
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern void fn_801795E8(void* w, int x);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern void scrollArrowsDtor(void* w, int x);
 extern void* memset(void* p, int c, u32 n);
 extern char lbl_804CA440[8];
-extern void* fn_80078CCC(u32 size, const char* tag, int arg); /* alloc */
-extern void* fn_8017948C(void* w, int type);
-extern void fn_8017918C(void* w, int x, int y);
-extern void fn_801791D0(void* w, f32 v);
-extern void fn_8017920C(void* w, int a);
-extern void fn_801791D8(void* w, int n);
-extern f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
-extern int fn_802450BC(SysInfo* s);
+extern void* heapAllocActive(u32 size, const char* tag, int arg); /* alloc */
+extern void* scrollArrowsCreate(void* w, int type);
+extern void scrollArrowPositionSet(void* w, int x, int y);
+extern void scrollArrowSetDepth(void* w, f32 v);
+extern void scrollArrowSetAlpha(void* w, int a);
+extern void scrollArrowSetDirection(void* w, int n);
+extern f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
+extern int saveSystemHeaderIsValid(SysInfo* s);
 
 static inline void FM_MoveRect(HelpBar::FMCursor* c, s16 x, s16 y, s16 w, s16 h)
 {
@@ -184,7 +185,7 @@ static inline void FM_MoveRect(HelpBar::FMCursor* c, s16 x, s16 y, s16 w, s16 h)
     c->x16 = w;
 }
 
-void fn_801951BC(void) {
+void procRankSeleWinDtor(void) {
     HelpBar::FMCursor* c;
 
     /*P*/
@@ -210,8 +211,8 @@ void fn_801951BC(void) {
     c->xc = -1000;
     if (c->x16 > 0) {
         c->x16--;
-        c->xa = fn_8017F68C(4, c->xe, c->x12, c->x18 - c->x16, c->x18);
-        c->xc = fn_8017F68C(4, c->x10, c->x14, c->x18 - c->x16, c->x18);
+        c->xa = easeValue(4, c->xe, c->x12, c->x18 - c->x16, c->x18);
+        c->xc = easeValue(4, c->x10, c->x14, c->x18 - c->x16, c->x18);
     }
     z = 0;
     switch (c->x2) {
@@ -226,17 +227,17 @@ void fn_801951BC(void) {
         c->alpha = 0.0f;
         q = c;
         for (i = 0; i < 2; q = (HelpBar::FMCursor*)((u8*)q + 4), i++) {
-            p = fn_80078CCC(0x64, lbl_804CA440, 0);
+            p = heapAllocActive(0x64, lbl_804CA440, 0);
             if (p != NULL) {
-                p = fn_8017948C(p, 2);
+                p = scrollArrowsCreate(p, 2);
             }
             q->win[0] = p;
-            fn_8017918C(p, c->xa, c->xc);
-            fn_801791D0(q->win[0], 107.0f);
-            fn_8017920C(q->win[0], 0xFF);
+            scrollArrowPositionSet(p, c->xa, c->xc);
+            scrollArrowSetDepth(q->win[0], 107.0f);
+            scrollArrowSetAlpha(q->win[0], 0xFF);
         }
-        fn_801791D8(c->win[0], 1);
-        fn_801791D8(c->win[1], 2);
+        scrollArrowSetDirection(c->win[0], 1);
+        scrollArrowSetDirection(c->win[1], 2);
     case 2:
         if (--c->x4 <= 0) {
             c->x4 = 0;
@@ -245,20 +246,20 @@ void fn_801951BC(void) {
             c->xa = c->x12;
             c->xc = c->x14;
         }
-        c->alpha = fn_8017F68C(0, 0.0f, 1.0f, 5 - c->x4, 5.0f);
+        c->alpha = easeValue(0, 0.0f, 1.0f, 5 - c->x4, 5.0f);
         break;
     case 4:
         if (--c->x4 <= 0) {
             c->x4 = 0;
             c->x2 = 5;
         }
-        c->alpha = fn_8017F68C(0, 1.0f, 0.0f, 5 - c->x4, 5.0f);
+        c->alpha = easeValue(0, 1.0f, 0.0f, 5 - c->x4, 5.0f);
         break;
     case 5:
         q2 = c;
         for (i2 = 0; i2 < 2; q2 = (HelpBar::FMCursor*)((u8*)q2 + 4), i2++) {
             if (q2->win[0] != NULL) {
-                fn_801795E8(q2->win[0], 1);
+                scrollArrowsDtor(q2->win[0], 1);
                 q2->win[0] = (void*)z;
             }
         }

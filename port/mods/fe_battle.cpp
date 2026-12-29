@@ -59,7 +59,7 @@ int fe10_fe_forecast_set(void* bu, int field, double value) {
 extern "C" uint8_t lbl_803C8DA0[]; // the battle's per-strike rolls; next slot at +0xA0 (fe_battle_rules.hpp)
 
 namespace {
-constexpr int triangleOff = 0x474; // s16 damage, then s16 hit (fn_8002A8A4 via fn_80112A3C)
+constexpr int triangleOff = 0x474; // s16 damage, then s16 hit (weaponTriangleBonus via weaponTriangleLookup)
 }
 
 extern "C" {

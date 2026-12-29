@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Prim2D command dispatcher: walks a node's command chain and draws each one. */
 #include "game/rJ_800799AC/types.h"
 
@@ -94,25 +95,25 @@ void fe10_prim_snap(f32* q);   /* gx_aurora.cpp */
 #endif
 void fn_80304314(int prim, int fmt, int n);
 void fn_80304538(int a, int b);
-void fn_80080CD4(PrimCmd* c, u8 r, u8 g, u8 b, u8 a);
+void renderTiledQuadDraw(PrimCmd* c, u8 r, u8 g, u8 b, u8 a);
 #if TARGET_PC
-FE10_PROTO void fn_800CC71C(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void textDrawInFont0(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
 #else
-void fn_800CC71C(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
+void textDrawInFont0(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800CC8AC(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void textDrawInFont2(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
 #else
-void fn_800CC8AC(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
+void textDrawInFont2(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800CCA3C(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
-FE10_PROTO void fn_800CCBCC(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
-FE10_PROTO void fn_800CCD5C(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void textDrawInFont3(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void textDrawInFont4(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void textDrawInFont5(f32, f32, f32, f32, f32, s16, s16, u8, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>, ptr32<const void>);
 #else
-void fn_800CCA3C(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
-void fn_800CCBCC(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
-void fn_800CCD5C(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
+void textDrawInFont3(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
+void textDrawInFont4(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
+void textDrawInFont5(f32, f32, f32, f32, f32, s16, s16, u8, RGBA*, u32*, void*, void*, void*);
 #endif
 
 static inline void pos3(f32 x, f32 y, f32 z) {
@@ -167,7 +168,7 @@ static inline void tex2(f32 u, f32 v) {
     } \
     break;
 
-void fn_8007F048(PrimCmd* c, u32 alpha, u8 s) {
+void drawQueuedObject(PrimCmd* c, u32 alpha, u8 s) {
     RGBA t;
     u32 w;
     RGBA t2;
@@ -223,17 +224,17 @@ void fn_8007F048(PrimCmd* c, u32 alpha, u8 s) {
             VTX(1)
             break;
         case 5:
-            TEXT(fn_800CC71C)
+            TEXT(textDrawInFont0)
         case 6:
-            TEXT(fn_800CC8AC)
+            TEXT(textDrawInFont2)
         case 7:
-            TEXT(fn_800CCA3C)
+            TEXT(textDrawInFont3)
         case 8:
-            TEXT(fn_800CCBCC)
+            TEXT(textDrawInFont4)
         case 9:
-            TEXT(fn_800CCD5C)
+            TEXT(textDrawInFont5)
         case 10:
-            fn_80080CD4(c, r, g, b, a);
+            renderTiledQuadDraw(c, r, g, b, a);
             break;
         case 11:
             c->cb.fn(c->cb.arg);

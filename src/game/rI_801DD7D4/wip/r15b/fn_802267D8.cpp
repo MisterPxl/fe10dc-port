@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-void* fn_801E5640(void*, int, int);
-void fn_801E495C(void*, void*, void*, int);
-void fn_80226BF0(void* p, void* arg);
-void fn_802236D8(void*);
-void* fn_80223998(void*);
-void* fn_8011A158(void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void scriptCanObtainSkill(void* p, void* arg);
+void eduSkillPanesSortList(void*);
+void* eduSkillListSelectedEntry(void*);
+void* skillGetItem(void*);
 extern u8 lbl_8038FEB4[], lbl_8038FB60[];
 extern u8 lbl_803CA870[];
 extern int lbl_804CB7A8;
@@ -15,7 +16,7 @@ struct It;
 typedef int (It::*PF)();
 extern "C" {
 extern PF lbl_803900D8;
-It* fn_8010B22C(int);
+It* skillRecordAt(int);
 }
 struct It { u8 p[0x1f]; u8 a1f; };
 #if TARGET_PC
@@ -52,7 +53,7 @@ struct S7 { u8 p[0x54]; FE10_P32(L88) a54; FE10_P32(WQ2) a58; };
 #else
 struct S7 { u8 p[0x54]; L88* a54; WQ2* a58; };
 #endif
-static inline void mv3(void* s, Wy* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; fn_801E495C(s, w, &p, f); }
+static inline void mv3(void* s, Wy* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; uiSlideTaskCreateModeC(s, w, &p, f); }
 static inline L88* newL(void) {
     L88* o = (L88*)fn_80079150(0x88);
     if (o != NULL) {
@@ -93,7 +94,7 @@ struct Pred2 { PF f; void* o; Pred2(PF a, void* b) : f(a), o(b) {} };
 static inline int call2(Pred2 p, It* it) { return (it->*p.f)(); }
 static inline void fillB(LV* l, Pred2 p) {
     for (int i = 0; i < lbl_804CB7A8; i++) {
-        It* it = fn_8010B22C(i);
+        It* it = skillRecordAt(i);
         if (it->a1f != 0) { if (call2(p, it)) l->v30(it); }
     }
 }
@@ -103,14 +104,14 @@ static inline int call(Pred p, It* it) { return (it->*p.f)(); }
 static inline int callR(const Pred& p, It* it) { return (it->*p.f)(); }
 static inline void fill(LV* l, Pred p) {
     for (int i = 0; i < lbl_804CB7A8; i++) {
-        It* it = fn_8010B22C(i);
+        It* it = skillRecordAt(i);
         if (it->a1f != 0) { if (call(p, it)) l->v30(it); }
     }
 }
 
-extern "C" void fn_802267D8(S7* s) {
+extern "C" void eduSkillPanesBuild(S7* s) {
     {
-        Wy* a = (Wy*)fn_801E5640(s, 0x81, 0);
+        Wy* a = (Wy*)uiTaskWindowFindById(s, 0x81, 0);
         if (a != NULL && a->y != -0x24) mv3(s, a, a->x, -0x24, 0);
     }
     {
@@ -121,9 +122,9 @@ extern "C" void fn_802267D8(S7* s) {
     s->a54->w.id = 0x85;
     s->a54->w.a28 = 8;
 #if TARGET_PC
-    { L88* l = s->a54; l->a80 = (void*)fn_80226BF0; l->a84 = ((void*)fe10_p32(*(u32*)(lbl_803CA870))); }
+    { L88* l = s->a54; l->a80 = (void*)scriptCanObtainSkill; l->a84 = ((void*)fe10_p32(*(u32*)(lbl_803CA870))); }
 #else
-    { L88* l = s->a54; l->a80 = (void*)fn_80226BF0; l->a84 = *(void**)lbl_803CA870; }
+    { L88* l = s->a54; l->a80 = (void*)scriptCanObtainSkill; l->a84 = *(void**)lbl_803CA870; }
 #endif
     s->a54->a54 = 0;
     s->a54->a50 = *(int*)lbl_803CA870;
@@ -133,8 +134,8 @@ extern "C" void fn_802267D8(S7* s) {
     fill((LV*)s->a54, mkp(lbl_803900D8, *(void**)lbl_803CA870));
 #endif
 
-    fn_802236D8(s->a54);
-    fn_801E5448(s, s->a54);
+    eduSkillPanesSortList(s->a54);
+    uiSlideTaskInsertEntry(s, s->a54);
     {
         WQ2* r = newV();
         s->a58 = r;
@@ -142,6 +143,6 @@ extern "C" void fn_802267D8(S7* s) {
     }
     s->a58->w.id = 0x88;
     s->a58->w.a28 = 8;
-    s->a58->a40 = fn_80223998(s->a54) != NULL ? fn_8011A158(fn_80223998(s->a54)) : NULL;
-    fn_801E5448(s, s->a58);
+    s->a58->a40 = eduSkillListSelectedEntry(s->a54) != NULL ? skillGetItem(eduSkillListSelectedEntry(s->a54)) : NULL;
+    uiSlideTaskInsertEntry(s, s->a58);
 }

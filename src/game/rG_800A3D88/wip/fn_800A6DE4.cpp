@@ -1,4 +1,5 @@
-// fn_800A6DE4: 13/84 words differ (buf at 0x18 not 0x14, colours). fn_800A75E8: 77/98, colours in the two Find154 inlines.
+#include "game/names.h"
+// fxResourcePreloadForEntry: 13/84 words differ (buf at 0x18 not 0x14, colours). battleUnitRecordForUnit: 77/98, colours in the two Find154 inlines.
 static inline RandSet* Get684(s8** t, int j) {
     int id = (*t)[j];
     if (id < 0) {
@@ -17,7 +18,7 @@ static inline Named4* Get680(RandSet* s, int j) {
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_800A6DE4(Lookups2* l, int i) {
+void fxResourcePreloadForEntry(Lookups2* l, int i) {
     char buf[0x40];
     int n;
     TBL_COUNT(n, lbl_804CB67C);
@@ -29,7 +30,7 @@ void fn_800A6DE4(Lookups2* l, int i) {
                 Named4* e = Get680(s, j);
                 if (e != NULL) {
                     if (MakePath(e, buf) != NULL) {
-                        fn_8023F1A0(buf, 0x40);
+                        filePreloadByName(buf, 0x40);
                     }
                 }
             }
@@ -38,13 +39,13 @@ void fn_800A6DE4(Lookups2* l, int i) {
 }
 #pragma pop
 
-void* fn_800F416C(void*);
+void* unitAnimSetName(void*);
 struct Rule {
     u8 pad[0xC];
     const char* a;
     const char* b;
 };
-Rule* fn_800A7770(void*, void*, void*);
+Rule* battleAnimDataFind(void*, void*, void*);
 
 struct UnitChr {
     u8 pad[0xEC];
@@ -69,10 +70,10 @@ static inline Entry154* Find154(const char* name) {
     return NULL;
 }
 
-Entry154* fn_800A75E8(UnitChr* u, int flag) {
+Entry154* battleUnitRecordForUnit(UnitChr* u, int flag) {
     void* x = *u->ec;
     void* y = *u->f0;
-    Rule* r = fn_800A7770(y, x, fn_800F416C(u));
+    Rule* r = battleAnimDataFind(y, x, unitAnimSetName(u));
     if (r == NULL) {
         return NULL;
     }

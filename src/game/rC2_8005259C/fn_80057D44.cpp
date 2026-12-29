@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 /* Camera path step (quadratic bezier) and map cursor helpers. */
 struct Pt3 { f32 x, y, z; };
@@ -19,11 +20,11 @@ struct Cam {
 struct Unit102 { u8 p[0x102]; s8 x, y; };
 extern "C" {
 extern u8 lbl_803EC898[];
-void fn_80083B78(Bez*);
-Job* fn_8010B094(u8);
-f32 fn_801142F0(void*, f32, f32);
+void nodeUnblock(Bez*);
+Job* chapterDataFind(u8);
+f32 mapSurfaceHeightAt(void*, f32, f32);
 u32 fn_8028C418(u32, u32, u32, u32);
-void fn_80057D44(Bez* b) {
+void nodeBezierMoveStep(Bez* b) {
     f32 k;f32 u;f32 t;f32 uu;f32 tt;f32 ax;f32 ay;f32 az;f32 bx;f32 by;f32 bz;f32 cx;f32 cy;f32 cz;f32 x;f32 y;f32 z;
     
     bx=b->b.x; by=b->b.y; t = (f32)b->t / (f32)b->end;
@@ -36,7 +37,7 @@ x = cx * tt + (ax * uu + bx * k); y = cy * tt + (ay * uu + by * k); z = cz * tt 
     n->pos.y = y;
     n->pos.z = z;
     if (b->t++ == b->end) {
-        fn_80083B78(b);
+        nodeUnblock(b);
     }
 }
 }

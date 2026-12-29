@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 #if TARGET_PC
 struct UCfg {   /* big-endian file record (sound_data_*.cms) */
@@ -488,11 +489,11 @@ out: \
 #define NOTHING
 #define HANDLES HRef s1; HRef s2;
 extern "C" {
-UPDATE_FN(fn_80259718, lbl_804CAACC)
-UPDATE2_FN(fn_8025A0C0, lbl_804CAAC8, HANDLES, HANDLE_TAIL(fn_802BAC48, hsetB, fn_802BAD54))
-UPDATE_FN(fn_8025A90C, lbl_804CAAC8)
-UPDATE2_FN(fn_8025B218, lbl_804CAAC4, NOTHING, NOTHING)
-UPDATE_FN(fn_8025B9B8, lbl_804CAAC4)
-UPDATE2_FN(fn_8025C2C4, lbl_804CAAC0, HANDLES, HANDLE_TAIL(fn_802AA628, hsetA, fn_802AA734))
-UPDATE_FN(fn_8025CB10, lbl_804CAAC0)
+UPDATE_FN(soundObjKindAFrameUpdate, lbl_804CAACC)
+UPDATE2_FN(soundObjKindBFrameUpdate, lbl_804CAAC8, HANDLES, HANDLE_TAIL(fn_802BAC48, hsetB, fn_802BAD54))
+UPDATE_FN(soundObjKindBFrameUpdateAlt, lbl_804CAAC8)
+UPDATE2_FN(soundObjKindCFrameUpdate, lbl_804CAAC4, NOTHING, NOTHING)
+UPDATE_FN(soundObjKindCStartPreparedAlt, lbl_804CAAC4)
+UPDATE2_FN(soundObjKindDFrameUpdate, lbl_804CAAC0, HANDLES, HANDLE_TAIL(fn_802AA628, hsetA, fn_802AA734))
+UPDATE_FN(soundObjKindDStartPreparedAlt, lbl_804CAAC0)
 }

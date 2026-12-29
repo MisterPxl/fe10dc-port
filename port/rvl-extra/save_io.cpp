@@ -4,9 +4,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "fe10/names.h"
 
-extern "C" void fn_8008A780(void* stream, int n, void* src);   /* raw write */
-extern "C" void fn_8008A43C(void* stream, int n, void* dst);   /* raw read */
+extern "C" void streamWriteBytes(void* stream, int n, void* src);   /* raw write */
+extern "C" void streamReadBytes(void* stream, int n, void* dst);   /* raw read */
 
 extern "C" void fe10_swap_raw(void* p, int n, const char* fmt) {
     uint8_t* b = (uint8_t*)p;
@@ -34,11 +35,11 @@ extern "C" void fe10_save_raw(void* stream, int n, const void* src, const char* 
     uint8_t* tmp = n <= (int)sizeof(stackbuf) ? stackbuf : (uint8_t*)malloc(n);
     memcpy(tmp, src, n);
     fe10_swap_raw(tmp, n, fmt);
-    fn_8008A780(stream, n, tmp);
+    streamWriteBytes(stream, n, tmp);
     if (tmp != stackbuf) free(tmp);
 }
 
 extern "C" void fe10_load_raw(void* stream, int n, void* dst, const char* fmt) {
-    fn_8008A43C(stream, n, dst);
+    streamReadBytes(stream, n, dst);
     fe10_swap_raw(dst, n, fmt);
 }

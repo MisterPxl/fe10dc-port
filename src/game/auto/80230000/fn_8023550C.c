@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 M2C_UNK fn_80303624();
@@ -17,7 +18,7 @@ extern s8 *lbl_804CBF28;
 extern f32 lbl_804CFF68;
 extern f32 lbl_804CFF6C;
 
-void fn_8023550C(void) {
+void displayFrameBegin(void) {
     u16 temp_r3;
     s32 t;
     u16 temp_r4;

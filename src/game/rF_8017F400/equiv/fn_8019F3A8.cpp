@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* r19: copied from wip/fn_8019F3A8.cpp; `sched` level (same instructions per basic block, order differs). */
-/* wip: fn_8019F3A8 (file menu entry init), 55/89 words. Code is identical except that
+/* wip: fileMenuBuildPresetLabel (file menu entry init), 55/89 words. Code is identical except that
  * the entry pointer gets r31 instead of r30 (the original keeps the constant 0 in r31). */
 #include "game/rF_8017F400/types.h"
 
@@ -135,23 +136,23 @@ extern char lbl_803889E8[9]; /* "FM_CLEAR" */
 extern char lbl_803889F4[9]; /* "FM_BASES" */
 extern char lbl_80388A00[9]; /* "FM_CLEAR" */
 extern char* strcpy(char* d, const char* s);
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void fn_800068EC(void* handle, const char* path, int flags);
-extern void fn_80250D64(f32 a, f32 b, int ch);
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void tplLoadAndBindFlags(void* handle, const char* path, int flags);
+extern void soundBgmVolumeRamp(f32 a, f32 b, int ch);
 #if TARGET_PC
-extern FE10_PROTO void* fn_80177284(ptr32<const void>, void* arg); /* register draw callback */
+extern FE10_PROTO void* procAutoSpawn(ptr32<const void>, void* arg); /* register draw callback */
 #else
-extern void* fn_80177284(void (*func)(void), void* arg); /* register draw callback */
+extern void* procAutoSpawn(void (*func)(void), void* arg); /* register draw callback */
 #endif
-extern void fn_80197BF0(void);
-extern void fn_80197928(void);
-extern void* fn_80078CCC(u32 size, const char* tag, int arg); /* alloc */
+extern void fileMenuUpdateAndDraw(void);
+extern void fileMenuWorkReset(void);
+extern void* heapAllocActive(u32 size, const char* tag, int arg); /* alloc */
 extern s16 lbl_804CB93A;
 extern s16 lbl_804CB93E;
 extern const MsgTable lbl_8036C52C;
 extern void* memset(void* p, int c, u32 n);
-extern char* fn_800D0864(const char* id);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
+extern char* messageTextResolve(const char* id);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
 
 static inline void FMEntry_SetLabel(FMEntry* e, s16 kind, const char* name, int a, int b, int c)
 {
@@ -165,7 +166,7 @@ static inline void FMEntry_SetLabel(FMEntry* e, s16 kind, const char* name, int 
     e->x36 = 0;
 }
 
-void fn_8019F3A8(FMEntry* e, int type)
+void fileMenuBuildPresetLabel(FMEntry* e, int type)
 {
     memset(e, 0, 0x7C);
     e->flags = 1;

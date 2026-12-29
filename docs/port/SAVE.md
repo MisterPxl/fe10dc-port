@@ -23,33 +23,33 @@ save) resumes in the port.
 
 Menus:
 - Map menu item lists in Wii layout (`lbl_80379060`, `lbl_804CA068`), the s32 parent `Proc*`
-  of the menu-opening callbacks (`fn_80025A08`, `fn_8023FC40`, `fn_8004AAF0/AB04/AB2C/AB54`),
-  the menu loop's close path in `fn_800D4FAC` (a menu that closes itself, e.g. the Yes/No dialog
-  after Yes, stayed open) and `fn_80138FF8`: found here and, at the same time, in the main port
+  of the menu-opening callbacks (`mapMenuOpenUnlessHidden`, `menuGaldrListWindowOpen`, `actionOpenIntrConfirmMenu/AB04/AB2C/AB54`),
+  the menu loop's close path in `menuNodeUpdate` (a menu that closes itself, e.g. the Yes/No dialog
+  after Yes, stayed open) and `sceneryEntriesApplyOnLoad`: found here and, at the same time, in the main port
   thread; the merge keeps port-plan's versions (commits 7a386c41 and earlier).
-- `fn_800257E4`: pad object `lbl_804CB5B8` through an MWCC-vptr class.
+- `cardStatusWaitButtonUnblock`: pad object `lbl_804CB5B8` through an MWCC-vptr class.
 
 Save data:
-- Convoy: the file statics of `fn_801059EC` (convoy-waiting list `lbl_803E9000`, FGPT
+- Convoy: the file statics of `convoyListsStaticInit` (convoy-waiting list `lbl_803E9000`, FGPT
   `lbl_803E9288`, item pool `lbl_803E92A0`) are now the window symbols the save code uses; the
   16 waiting items were missing from SOKO.
-- Item record (`fn_80111D68` / `fn_80111E48`): uses (+4) and flags (+5) are two bytes, written
+- Item record (`itemSlotWriteToSave` / `itemSlotReadFromSave`): uses (+4) and flags (+5) are two bytes, written
   as one big-endian u16; the native u16 swapped them (a uses value with bit 5 set looked like
   a forged weapon).
 - RelianceData (`person +0xdc`) is big-endian FE10Data: `fn_8012E830.cpp`, `fn_8012E854.cpp`,
   `fn_8012E944.cpp`, `equiv/fn_801197F4.cpp` now use `FE10_BP32` / `FE10_BE32` like the loader
-  `fn_801198C8`. Before, every unit had 0 support partners (no support block in the save, no
+  `supportResolvePartners`. Before, every unit had 0 support partners (no support block in the save, no
   support points in the game).
 - Unit bit-set members (+0x2ec, +0x348.. support bits) through an MWCC-vptr class
   (`VSave` in `fn_801213D0.cpp`).
 - Raw blocks: `fe10_save_raw` / `fe10_load_raw` (`port/include/fe10/saveio.h`,
-  `port/rvl-extra/save_io.cpp`) copy like `fn_8008A780` / `fn_8008A43C` but swap each element:
+  `port/rvl-extra/save_io.cpp`) copy like `streamWriteBytes` / `streamReadBytes` but swap each element:
 
   | Data | Element sizes | Sites |
   |---|---|---|
-  | bit-set objects (word based: `p[n >> 5] |= 1 << n`) | 4 | `fn_80063BE0/BF4/C08/C1C`, `fn_8002E1C4/D8`, `fn_8024CC5C/70/84/98` |
-  | weapon EXP 12 x u16 | 2 | `fn_80111210/220` |
-  | unit +0x110 (two u16 bit-field words) | 2 | `fn_801093EC/FC` |
+  | bit-set objects (word based: `p[n >> 5] |= 1 << n`) | 4 | `saveBlock16Write/BF4/C08/C1C`, `unitFlagGroupWrite/D8`, `saveRecordWrite8/70/84/98` |
+  | weapon EXP 12 x u16 | 2 | `itemSlotWriteToStream/220` |
+  | unit +0x110 (two u16 bit-field words) | 2 | `unitStatusWrite/FC` |
   | unit flags +0x108/+0x10C (two u32) | 4 | `fn_801213D0.cpp` |
   | options bit-field words | 4 | `fn_8010940C.c`, `rP fn_8010940C.cpp` |
   | BMST +0 (8 x u16), gold, bonus EXP, +0x94 (3 x u16) | 2 / 4 | `fn_80062AE8.cpp` |
@@ -81,9 +81,9 @@ Map menu input (remote sideways): `A` (0x800) opens it; `RIGHT` (0x2) moves the 
 
 ## Still open
 
-- Map menu: Guide (`fn_801B05F8` is an abort stub: "templates must have C++ linkage") and
-  Options (crash in `fn_8018708C`) were not fixed here; Unit (`fn_801B78F0`) has a fix on
+- Map menu: Guide (`tutorialMenuInit` is an abort stub: "templates must have C++ linkage") and
+  Options (crash in `optionMenuHeaderDraw`) were not fixed here; Unit (`unitListOpen`) has a fix on
   port-plan (0b5cc588) that was not retested here.
 - Normal saves between chapters (base) are not reached yet; the slot writer is the same
-  `fn_8024BD18` as the battle save, so they should work once the base screens run.
+  `saveGameStateToStream` as the battle save, so they should work once the base screens run.
 - Unit +0x121 (8 bytes) and DEBU are still raw (meaning unknown, probably bytes).

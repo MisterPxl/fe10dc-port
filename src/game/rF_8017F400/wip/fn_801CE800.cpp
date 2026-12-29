@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* near miss: 13 words; the second Find1 wants r4 for the pointer and r3 for the key. Declarations in ../fn_801CE800.cpp */
-void fn_801CEC98(SKC* s) {
+void scriptSeqReplay(SKC* s) {
     s->x2 = -1;
     s->x4 = 0;
-    fn_801CF3E4(s);
+    scriptSeqCollectTokens(s);
     {
     u8* e = (u8*)s + 0x50;
     int i;

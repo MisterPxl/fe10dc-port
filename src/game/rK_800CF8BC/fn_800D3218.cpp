@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Layout part fade, split from fn_800D2560.cpp. lbl_804CD7D0 is the 0.0f constant: as an extern it keeps fcmpu a,0, where the literal flips the operands. */
 #include "game/rK_800CF8BC/types.h"
 
@@ -365,23 +366,23 @@ extern WinProc* lbl_804CB71C;
 extern u8 lbl_804CB720;
 extern "C" {
 #if TARGET_PC
-FE10_PROTO ptr32<WinProc> fn_8014C828(void);
+FE10_PROTO ptr32<WinProc> talkBackgroundGet(void);
 #else
-WinProc* fn_8014C828();
+WinProc* talkBackgroundGet();
 #endif
-void fn_80083E90(u8*, void*);
+void nodeTableForEachWithDescriptor(u8*, void*);
 char* strcpy(char*, const char*);
-void fn_800800D4(int);
-void fn_80080308();
-void fn_80080578(int);
-void fn_80080940(Color, Color, Color, Color);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800803C8(f32, f32, f32, f32);
-void fn_80080494();
-void fn_800D2690(Mov2*, Color, int, int, f32);
-void fn_800D43B8(PartH*, int);
+void gfxDrawBegin(int);
+void gfxDrawEnd();
+void drawStateQuadFinish(int);
+void gfxSetVertexColours(Color, Color, Color, Color);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadUvRect(f32, f32, f32, f32);
+void gfxQuadFlipU();
+void moviePrimitiveCallback(Mov2*, Color, int, int, f32);
+void menuObjectKindInit(PartH*, int);
 
-void fn_800D2690(Mov2* p, Color c, int a, int b, f32 f);
+void moviePrimitiveCallback(Mov2* p, Color c, int a, int b, f32 f);
 
 #pragma use_lmw_stmw off
 
@@ -396,28 +397,28 @@ static inline void OutSet(Out6* o, s16 a, s16 b, u8 d) {
 static inline void FenceDraw() {
     Color c0 = {0xFF, 0xFF, 0xFF, 0xFF};
     Color c1 = {0xFF, 0xFF, 0xFF, 0x00};
-            fn_800800D4(1);
-            fn_80080388(0.0f, 0.0f, 72.0f, 448.0f);
-            fn_800803C8(0.0f, 0.0f, 72.0f, 448.0f);
-            fn_80080308();
-            fn_800800D4(3);
-            fn_80080388(72.0f, 0.0f, 20.0f, 448.0f);
-            fn_800803C8(72.0f, 0.0f, 20.0f, 448.0f);
-            fn_80080578(0);
-            fn_80080940(c0, c1, c0, c1);
-            fn_80080308();
-            fn_800800D4(3);
-            fn_80080388(516.0f, 0.0f, 20.0f, 448.0f);
-            fn_800803C8(72.0f, 0.0f, 20.0f, 448.0f);
-            fn_80080494();
-            fn_80080578(0);
-            fn_80080940(c1, c0, c1, c0);
-            fn_80080308();
-            fn_800800D4(1);
-            fn_80080388(536.0f, 0.0f, 72.0f, 448.0f);
-            fn_800803C8(0.0f, 0.0f, 72.0f, 448.0f);
-            fn_80080494();
-            fn_80080308();
+            gfxDrawBegin(1);
+            gfxSetQuadRect(0.0f, 0.0f, 72.0f, 448.0f);
+            gfxSetQuadUvRect(0.0f, 0.0f, 72.0f, 448.0f);
+            gfxDrawEnd();
+            gfxDrawBegin(3);
+            gfxSetQuadRect(72.0f, 0.0f, 20.0f, 448.0f);
+            gfxSetQuadUvRect(72.0f, 0.0f, 20.0f, 448.0f);
+            drawStateQuadFinish(0);
+            gfxSetVertexColours(c0, c1, c0, c1);
+            gfxDrawEnd();
+            gfxDrawBegin(3);
+            gfxSetQuadRect(516.0f, 0.0f, 20.0f, 448.0f);
+            gfxSetQuadUvRect(72.0f, 0.0f, 20.0f, 448.0f);
+            gfxQuadFlipU();
+            drawStateQuadFinish(0);
+            gfxSetVertexColours(c1, c0, c1, c0);
+            gfxDrawEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadRect(536.0f, 0.0f, 72.0f, 448.0f);
+            gfxSetQuadUvRect(0.0f, 0.0f, 72.0f, 448.0f);
+            gfxQuadFlipU();
+            gfxDrawEnd();
 }
 
 #if TARGET_PC
@@ -430,23 +431,23 @@ struct LayoutH {
 };
 #endif
 
-void fn_800D41E4(WinProc* p);
+void rectNodeNameMatch(WinProc* p);
 
 static inline WinProc* WinFind(char* s) {
     if (s[0] == 'T' && s[1] == 'B' && s[2] == 'G' && s[3] == 0) {
-        return fn_8014C828();
+        return talkBackgroundGet();
     }
     lbl_804CB71C = 0;
     lbl_804CB718 = s;
-    fn_80083E90(lbl_80383E1C, fn_800D41E4);
+    nodeTableForEachWithDescriptor(lbl_80383E1C, rectNodeNameMatch);
     return lbl_804CB71C;
 }
 
-void fn_800D43B8(PartH* p, int t);
+void menuObjectKindInit(PartH* p, int t);
 
 static inline int nz(f32 a) { return a != 0.0f; }
 extern f32 lbl_804CD7D0;
-void fn_800D3218(Layout* l, f32 f) {
+void objectFrameChildrenDraw(Layout* l, f32 f) {
     u8 m = l->mode;
     if (m == 0) {
         int i;

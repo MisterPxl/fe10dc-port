@@ -1,33 +1,34 @@
-/* fn_80200B18: draw of the two-line price / funds box (label, amount or dashes, unit). */
+#include "game/names.h"
+/* shopCostPanelDrawContent: draw of the two-line price / funds box (label, amount or dashes, unit). */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_801E6DA0(int, int, int, const char*, ...);
-void fn_800800D4(int);
-void fn_80080308(void);
+void gfxDepthAdd(f32);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void uiTextDrawColour(int, int, int, const char*, ...);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(C4*);
+void gfxSetColourPacked(C4*);
 #endif
-void fn_80080B00(int, void*, f32);
-C4* fn_800CD204(int);
-void fn_80176F7C(int, int, int, int, int);
-int fn_800626E0(void*);
+void gfxTextSetOffsetXColour(int, void*, f32);
+C4* textColourGet(int);
+void textDrawNumberAligned(int, int, int, int, int);
+int gameDataMoneyGet(void*);
 extern char lbl_8036F328[];
 extern char lbl_803CAB38[];
 }
@@ -46,52 +47,52 @@ class MV { public:
 };
 #endif
 static inline void numStyle() {
-    fn_800800D4(5);
+    gfxDrawBegin(5);
     {
         C4 k;
-        C4* p = fn_800CD204(0x1f);
+        C4* p = textColourGet(0x1f);
         k.r = p->r; k.g = p->g; k.b = p->b; k.a = p->a;
-        fn_80080508(&k);
+        gfxSetColourPacked(&k);
     }
-    fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
+    gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
 }
 static inline int adv(int y) { int r = y + 0x1c; return r; }
-extern "C" void fn_80200B18(MV* o, void* c) {
+extern "C" void shopCostPanelDrawContent(MV* o, void* c) {
     int x, y;
     int xr;
     const char* unit;
     s16 uw;
     o->v18(c);
     {
-        int t = 0x1c - fn_800CB0FC(1.0f, -1);
+        int t = 0x1c - textLineHeightScaled(1.0f, -1);
         y = ((t + 0xc) >> 1) + o->ty;
     }
     x = o->tx + 0x16;
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
-    unit = fn_800D0864(lbl_8036F328 + 0x2c);
-    uw = fn_800CA3DC(1.0f, unit, -1);
-    fn_800CB278((s16)x, (s16)y, 0x1e, fn_800D0864(lbl_8036F328 + 0x53));
-    fn_800CB278((s16)((s16)x + 0xb8 - uw), (s16)y, 0x1e, unit);
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
+    unit = messageTextResolve(lbl_8036F328 + 0x2c);
+    uw = textWidthEscaped(1.0f, unit, -1);
+    textDrawFormattedSimple((s16)x, (s16)y, 0x1e, messageTextResolve(lbl_8036F328 + 0x53));
+    textDrawFormattedSimple((s16)((s16)x + 0xb8 - uw), (s16)y, 0x1e, unit);
     if (o->a44 >= 0) {
         numStyle();
         xr = (s16)x + 0xb0;
-        fn_80176F7C(xr - uw, (s16)y, 0, 0, o->a44);
-        fn_80080308();
+        textDrawNumberAligned(xr - uw, (s16)y, 0, 0, o->a44);
+        gfxDrawEnd();
     } else {
         const char* s = lbl_8036F328 + 0x25;
-        s16 w = fn_800CA3DC(1.0f, s, -1);
+        s16 w = textWidthEscaped(1.0f, s, -1);
         xr = (s16)x + 0xb0;
-        fn_801E6DA0((s16)(xr - uw - w), (s16)y, 0x1f, s);
+        uiTextDrawColour((s16)(xr - uw - w), (s16)y, 0x1f, s);
     }
     y = adv(y);
-    unit = fn_800D0864(lbl_8036F328 + 0x2c);
-    uw = fn_800CA3DC(1.0f, unit, -1);
-    fn_800CB278((s16)x, (s16)y, 0x1e, fn_800D0864(lbl_8036F328 + 0x3f));
-    fn_800CB278((s16)((s16)x + 0xb8 - uw), (s16)y, 0x1e, unit);
+    unit = messageTextResolve(lbl_8036F328 + 0x2c);
+    uw = textWidthEscaped(1.0f, unit, -1);
+    textDrawFormattedSimple((s16)x, (s16)y, 0x1e, messageTextResolve(lbl_8036F328 + 0x3f));
+    textDrawFormattedSimple((s16)((s16)x + 0xb8 - uw), (s16)y, 0x1e, unit);
     numStyle();
-    fn_80176F7C(xr - uw, (s16)y, 0, 0, fn_800626E0(lbl_803CAB38));
-    fn_80080308();
+    textDrawNumberAligned(xr - uw, (s16)y, 0, 0, gameDataMoneyGet(lbl_803CAB38));
+    gfxDrawEnd();
 }

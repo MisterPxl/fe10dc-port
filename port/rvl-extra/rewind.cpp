@@ -2,18 +2,18 @@
    cursor of the player phase, restored in place on the running map.
 
    Snapshot = the game's own in-memory state stream, the one the tutorial demo saves and restores
-   the chapter with (rD fn_8009999C / fn_80099A90): rS fn_8024C2B4 writes the save header, BMST
+   the chapter with (rD scriptAllPush / scriptAllPop): rS gameSnapshotWrite writes the save header, BMST
    (game data, flags, turn, gold), UNIP (all 254 unit records: position, HP, EXP, items with
    uses, flags), SOKO (convoy), FGPT, the tile table (opened doors, chests, villages), RELD/KZND
-   (support and bond points), MIND (AI state) and the event flags; fn_8024C434 reads it back.
+   (support and bond points), MIND (AI state) and the event flags; gameSnapshotRead reads it back.
    It is the suspend-save layout minus the ID tables, so it only works inside one boot, which is
    all a rewind needs. The game's RNG (lbl_804CB5D0) is not part of it: it is kept with the
    snapshot and put back only with [rewind] rng = same.
 
-   Restore = what the demo's restore and its unit rebuild do (fn_80099A90, fn_80099898): drop the
-   unit map objects (fn_8012D78C), read the stream, apply the options record, rebuild the map
-   layers (fn_80114D00: unit grid, move/attack areas, danger zone marks), create the unit map
-   objects again (fn_8012D620) and place them (fn_8012D908). The player phase process keeps
+   Restore = what the demo's restore and its unit rebuild do (scriptAllPop, scriptUnitsPop): drop the
+   unit map objects (unitsStopModelsAllArmies), read the stream, apply the options record, rebuild the map
+   layers (mapUnitsAndFogRefresh: unit grid, move/attack areas, danger zone marks), create the unit map
+   objects again (unitsStartModelsActiveArmies) and place them (unitsRefreshMapPositionsActiveArmies). The player phase process keeps
    waiting on its free cursor (E_BMapPlph label 1) and simply continues with the older state;
    the cursor and camera stay where they are.
 
@@ -25,7 +25,7 @@
 
    Per-chapter counter: $FE10_USER_DIR/rewind_uses.txt, one line per (playthrough id of the save
    header, chapter). A battle map that starts fresh (the map process E_BMapMain appears without
-   a suspend having been resumed) sets it to 0; resuming a suspend (rT fn_80044588 calls
+   a suspend having been resumed) sets it to 0; resuming a suspend (rT mapMainResumeFromSuspend calls
    fe10_rewind_map_start) keeps it, so loading a battle save does not give the uses back. */
 #include "fe10/rewind.h"
 #include "fe10/checkpoints.h"
@@ -44,10 +44,11 @@
 #include <algorithm>
 #include <utility>
 #include <vector>
+#include "fe10/names.h"
 
 /* map objects (syncScenery) */
-extern "C" { void fn_80065FB0(void*, int); void fn_801CA2C4(uint8_t*); void fn_801CA3E4(void*, int); void fn_801CA3DC(uint8_t*, uint8_t); void fn_801CA49C(void*, int);
-void fn_8013E530(int, int, int, void*); int fn_8013599C(void*, int, int, uint32_t, uint32_t, void**); void fn_80138FF8(void*); }
+extern "C" { void mapObjEffectDismiss(void*, int); void sceneryEntryAnimClampZero(uint8_t*); void sceneryEntrySetVisible(void*, int); void sceneryEntrySetAlpha(uint8_t*, uint8_t); void sceneryEntryCloseInstant(void*, int);
+void fireSceneryStop(int, int, int, void*); int sceneryCollectEntriesAtPoint(void*, int, int, uint32_t, uint32_t, void**); void sceneryEntriesApplyOnLoad(void*); }
 extern "C" { extern int lbl_804CA7B4, lbl_804CA7B8, lbl_804CA6FC, lbl_804CA700, lbl_804CA340, lbl_804CA344; }
 /* state of the game's sort (which of equal AI units acts first): without it the same action does not give the
    same enemy phase. The original saves none of it */
@@ -60,8 +61,8 @@ extern uint8_t lbl_803CAB38[];   /* GameData: +0x10 chapter, +0x11 phase side, +
 extern uint8_t lbl_80429400[];   /* save header in memory (0x1070 with the PoR block), +0x10 playthrough id */
 extern uint8_t lbl_803EC898[];   /* map grids */
 extern uint32_t lbl_804CB700;    /* map flags; 0x400 = a unit's move range is shown */
-extern uint8_t* lbl_804CB618;    /* chapter state saved by a tutorial demonstration (rD fn_8009999C, freed
-                                    by fn_80098AB8's restore): set while a demo map replaces the chapter */
+extern uint8_t* lbl_804CB618;    /* chapter state saved by a tutorial demonstration (rD scriptAllPush, freed
+                                    by scriptSFXPlay's restore): set while a demo map replaces the chapter */
 extern uint8_t lbl_804181AC[];   /* Talk state; +0 its proc (0 = no conversation) */
 extern uint16_t lbl_804CB5D0[3]; /* game RNG state (rD fn_80089AA8.cpp) */
 extern uint8_t* lbl_804CB810;    /* unit table (host pointer), 0x3F0 per unit */
@@ -71,34 +72,34 @@ extern char lbl_80380940[];      /* MemStream vtable (destroyed) */
 extern void* fe10_snd_sPoolA[4];  /* BGM player pool (host pointers, game_cxx.cpp): +0x0C config (Wii
                                      address), whose first word is the label (big-endian Wii pointer) */
 extern void* fe10_snd_sPoolD[4];
-int fn_8024F7EC(const char* name); /* pool A slot holding NAME ready and playing, else -1 */
-int fn_80251838(int slot, const char* name, float ms);   /* play NAME into pool A slot (fade-in ms) */
-void fn_802525A0(int slot, float ms);   /* stop the player of pool A slot (fade-out ms) */
-void fn_80250E38(int ch, float to, float ms);   /* channel fader B: fade to TO over ms */
-uint8_t* fn_8006074C(void* gameData);   /* chapter record */
-const char* fn_80068424(uint8_t* chap, int side);   /* the chapter's event theme for a phase side */
-float* fn_80251174(signed char ch);   /* channel fader A (SndFader: t, frames, cur, from, to) */
-float* fn_8025121C(signed char ch);   /* channel fader B */
-char* fn_800D0864(const char* s);   /* message text of an id string (MPID_...) */
-int fn_8024C2B4(void* stream);   /* write the in-memory state stream (with MIND) */
-int fn_8024C434(void* stream);   /* read it */
-void fn_8008A48C(void* stream, void* buf);   /* reader on buf */
-void fn_8012D78C(void);          /* remove the map objects of all units */
-void fn_8012D620(void);          /* create the map objects of the deployed units */
-void fn_8012D908(void);          /* place them */
-void fn_80114D00(void* map);     /* rebuild the unit layers and the marked danger area */
-void* fn_80060728(void* gameData);   /* options record */
-void fn_801097FC(void* options); /* apply the options */
-void fn_800620A8(void* gameData, float x, float y);   /* cursor + camera onto a tile */
-void fn_8012FF30(void);          /* camera follows */
+int soundBgmFindByName(const char* name); /* pool A slot holding NAME ready and playing, else -1 */
+int soundBgmStartInSlot(int slot, const char* name, float ms);   /* play NAME into pool A slot (fade-in ms) */
+void soundBgmStopInSlot(int slot, float ms);   /* stop the player of pool A slot (fade-out ms) */
+void soundEnvVolumeRamp(int ch, float to, float ms);   /* channel fader B: fade to TO over ms */
+uint8_t* gameDataCurrentChapterRecord(void* gameData);   /* chapter record */
+const char* soundMapBgmSlotFind(uint8_t* chap, int side);   /* the chapter's event theme for a phase side */
+float* soundBgmRampGet(signed char ch);   /* channel fader A (SndFader: t, frames, cur, from, to) */
+float* soundEnvRampGet(signed char ch);   /* channel fader B */
+char* messageTextResolve(const char* s);   /* message text of an id string (MPID_...) */
+int gameSnapshotWrite(void* stream);   /* write the in-memory state stream (with MIND) */
+int gameSnapshotRead(void* stream);   /* read it */
+void streamInitRead(void* stream, void* buf);   /* reader on buf */
+void unitsStopModelsAllArmies(void);          /* remove the map objects of all units */
+void unitsStartModelsActiveArmies(void);          /* create the map objects of the deployed units */
+void unitsRefreshMapPositionsActiveArmies(void);          /* place them */
+void mapUnitsAndFogRefresh(void* map);     /* rebuild the unit layers and the marked danger area */
+void* gameDataSettingsPtr(void* gameData);   /* options record */
+void optionsApplyAll(void* options); /* apply the options */
+void mapCursorSetTilePos(void* gameData, float x, float y);   /* cursor + camera onto a tile */
+void cameraSnapFocusAndEye(void);          /* camera follows */
 /* map scenery (rK script commands, docs/port/REWIND.md "Scenery") */
-int fn_800DD7C4(int x, int y);   /* InstantDoorOpen */
-int fn_800DD940(int x, int y);   /* InstantDoorClose */
-int fn_800DDE60(int x, int y);   /* InstantRoofOpen */
-int fn_800DDF54(int x, int y);   /* InstantRoofClose */
-void* fn_8013B9A8(void);         /* current map */
-void* fn_80135800(void* map, int x, int y, int kind, int mask);   /* map object at a tile */
-void fn_801CAA24(void* obj, void* parent, int k);   /* object animation; 3 = start (closed), 4 = end (open) */
+int scriptInstantDoorOpen(int x, int y);   /* InstantDoorOpen */
+int scriptInstantDoorClose(int x, int y);   /* InstantDoorClose */
+int scriptInstantRoofOpen(int x, int y);   /* InstantRoofOpen */
+int scriptInstantRoofClose(int x, int y);   /* InstantRoofClose */
+void* sceneryRootGet(void);         /* current map */
+void* sceneryFindEntryByFlags(void* map, int x, int y, int kind, int mask);   /* map object at a tile */
+void sceneryEntryApplyAction(void* obj, void* parent, int k);   /* object animation; 3 = start (closed), 4 = end (open) */
 extern uint8_t lbl_803CB770[];   /* map object list ("traps"): +0 entries (32-bit), +4 count; 8 bytes
                                     each {s8 x, s8 y, u8 type, ...}; 0x21 door open, 0x22 roof open,
                                     0x23 chest open */
@@ -176,7 +177,7 @@ bool gMap;               /* E_BMapMain ran last frame */
 uint64_t gLastSig;
 int gStable;
 bool gReady;
-bool gResumed;           /* fn_80044588 resumed a suspend for the map about to appear */
+bool gResumed;           /* mapMainResumeFromSuspend resumed a suspend for the map about to appear */
 bool gRestored;          /* the newest snapshot was just restored: adopt the signature the
                             rebuilt state has (runtime-only unit fields may differ) */
 std::string gEmpty;
@@ -267,7 +268,7 @@ std::string musicState() {
     char b[96];
     for (int i = 0; i < 4; i++) {
         const char* n = playerLabel(fe10_snd_sPoolA[i]);
-        snprintf(b, sizeof b, "A%d=%s%s ", i, n ? n : "-", n && fn_8024F7EC(n) < 0 ? "(idle)" : "");
+        snprintf(b, sizeof b, "A%d=%s%s ", i, n ? n : "-", n && soundBgmFindByName(n) < 0 ? "(idle)" : "");
         o += b;
     }
     for (int i = 0; i < 4; i++) {
@@ -275,8 +276,8 @@ std::string musicState() {
         if (n) { snprintf(b, sizeof b, "D%d=%s ", i, n); o += b; }
     }
     for (int c = 0; c < 8; c++) {
-        float* fa = fn_80251174((signed char)c);
-        float* fb = fn_8025121C((signed char)c);
+        float* fa = soundBgmRampGet((signed char)c);
+        float* fb = soundEnvRampGet((signed char)c);
         snprintf(b, sizeof b, "c%d=%.2f/%.2f ", c, fa[4], fb[4]);
         o += b;
     }
@@ -294,42 +295,42 @@ void musicTrace() {
 }
 
 /* Music. Pool A holds the music players: slot 0 the map theme, slot 1 phase jingles, death
-   themes (fn_80092D04: BGM_DEAD1 for a lord, which keeps looping into the Game Over, BGM_DEAD2
+   themes (chapterVictoryConditionGet: BGM_DEAD1 for a lord, which keeps looping into the Game Over, BGM_DEAD2
    for others) and event themes, slot 3 the battle theme (kept paused until the phase ends).
-   Slot 0 needs nothing: the map's music keeper (rT fn_80043E50, every frame) plays the theme
-   the chapter table gives for the restored state (rO fn_80068398, chapter conditions + phase)
-   and pauses it while the chapter's event theme (fn_80068424) plays. The other slots are not
+   Slot 0 needs nothing: the map's music keeper (rT mapMusicStep, every frame) plays the theme
+   the chapter table gives for the restored state (rO soundMapBgmLookup, chapter conditions + phase)
+   and pauses it while the chapter's event theme (soundMapBgmSlotFind) plays. The other slots are not
    in the state stream, so a rewind left a death theme or an event theme running over the
    restored step. The snapshot keeps which labels were playing; the restore stops what the
    step did not have, starts the chapter's event theme again if the step had it, and resets
    the channel 6 duck the death sequence uses. */
 const char* playingLabel(int slot) {
     const char* n = playerLabel(fe10_snd_sPoolA[slot]);
-    return n && fn_8024F7EC(n) == slot ? n : nullptr;
+    return n && soundBgmFindByName(n) == slot ? n : nullptr;
 }
 void captureMusic(Snap& s) {
     for (int i = 0; i < 4; i++) {
         const char* n = playingLabel(i);
         s.bgm[i] = n ? n : "";
     }
-    s.duck = fn_8025121C(6)[4];
+    s.duck = soundEnvRampGet(6)[4];
 }
 void restoreMusic(const Snap& s) {
     static const bool tr = getenv("FE10_TRACE_REWIND") || getenv("FE10_TRACE_MUSIC");
-    const char* event = fn_80068424(fn_8006074C(lbl_803CAB38), lbl_803CAB38[0x11]);
+    const char* event = soundMapBgmSlotFind(gameDataCurrentChapterRecord(lbl_803CAB38), lbl_803CAB38[0x11]);
     for (int i = 1; i < 4; i++) {
         const char* n = playingLabel(i);
         if (n && s.bgm[i] != n) {
             if (tr) fprintf(stderr, "fe10-rewind: music: stop %s (slot %d)\n", n, i);
-            fn_802525A0(i, 500.0f);
+            soundBgmStopInSlot(i, 500.0f);
             n = nullptr;
         }
-        if (!n && i < 3 && event && *event && s.bgm[i] == event && fn_8024F7EC(event) < 0) {
+        if (!n && i < 3 && event && *event && s.bgm[i] == event && soundBgmFindByName(event) < 0) {
             if (tr) fprintf(stderr, "fe10-rewind: music: start %s again (slot %d)\n", event, i);
-            fn_80251838(i, event, 1000.0f);
+            soundBgmStartInSlot(i, event, 1000.0f);
         }
     }
-    if (fn_8025121C(6)[4] != s.duck) fn_80250E38(6, s.duck, 500.0f);
+    if (soundEnvRampGet(6)[4] != s.duck) soundEnvVolumeRamp(6, s.duck, 500.0f);
 }
 
 uint64_t signature(bool core) {
@@ -368,35 +369,35 @@ std::vector<uint32_t> openScenery() {
     return v;
 }
 /* what the map objects of the list look like: undo every entry that is gone, then let the game apply the
-   list as after a load (rL fn_80138FF8, which also makes the models of light barriers and marks) */
+   list as after a load (rL sceneryEntriesApplyOnLoad, which also makes the models of light barriers and marks) */
 void dropTrapModels() {
     uint32_t list = *(const uint32_t*)lbl_803CB770;
     int n = *(const int32_t*)(lbl_803CB770 + 4);
-    for (int i = 0; list && i < n && i < 0x80; i++) fn_80065FB0((uint8_t*)(fe10_win + list) + i * 8, 0);
+    for (int i = 0; list && i < n && i < 0x80; i++) mapObjEffectDismiss((uint8_t*)(fe10_win + list) + i * 8, 0);
 }
 void undoEntry(void* m, uint32_t k) {
     int x = (int8_t)(k & 0xFF), y = (int8_t)(k >> 8 & 0xFF), type = (int)(k >> 16);
-    auto at = [&](int with, int without) { return (uint8_t*)fn_80135800(m, x, y, with, without); };
+    auto at = [&](int with, int without) { return (uint8_t*)sceneryFindEntryByFlags(m, x, y, with, without); };
     uint8_t* e = nullptr;
     switch (type) {
-    case 0x21: fn_800DD940(x, y); break;
-    case 0x22: fn_800DDF54(x, y); break;
-    case 0x23: if ((e = at(0x200, 0x410))) fn_801CAA24(e, nullptr, 3); break;
-    case 0x24: if ((e = at(0x40000, 0x10))) fn_801CA2C4(e); break;
+    case 0x21: scriptInstantDoorClose(x, y); break;
+    case 0x22: scriptInstantRoofClose(x, y); break;
+    case 0x23: if ((e = at(0x200, 0x410))) sceneryEntryApplyAction(e, nullptr, 3); break;
+    case 0x24: if ((e = at(0x40000, 0x10))) sceneryEntryAnimClampZero(e); break;
     case 0x25:
-        if ((e = at(0x800, 0x20000))) fn_801CA3E4(e, 1), fn_801CA3DC(e, 0xFF);
-        if ((e = at(0x20000, 0))) fn_801CA2C4(e), fn_801CA3E4(e, 0);
+        if ((e = at(0x800, 0x20000))) sceneryEntrySetVisible(e, 1), sceneryEntrySetAlpha(e, 0xFF);
+        if ((e = at(0x20000, 0))) sceneryEntryAnimClampZero(e), sceneryEntrySetVisible(e, 0);
         break;
-    case 0x26: if ((e = at(0x800, 0x10))) fn_801CA49C(e, 0); break;
-    case 0x27: if ((e = at(0x10000, 0))) fn_801CA2C4(e), fn_801CA49C(e, 0); break;
-    case 0x28: if ((e = at(0x200, 0x10))) fn_801CA2C4(e); break;
-    case 0x29: if ((e = at(0x80000, 0x10))) fn_801CA3E4(e, 1); break;
-    case 6: fn_8013E530(x, y, 0, nullptr); break;
-    case 0x13: if ((e = at(0x40000000, 0x10))) fn_801CA3E4(e, 0); break;
+    case 0x26: if ((e = at(0x800, 0x10))) sceneryEntryCloseInstant(e, 0); break;
+    case 0x27: if ((e = at(0x10000, 0))) sceneryEntryAnimClampZero(e), sceneryEntryCloseInstant(e, 0); break;
+    case 0x28: if ((e = at(0x200, 0x10))) sceneryEntryAnimClampZero(e); break;
+    case 0x29: if ((e = at(0x80000, 0x10))) sceneryEntrySetVisible(e, 1); break;
+    case 6: fireSceneryStop(x, y, 0, nullptr); break;
+    case 0x13: if ((e = at(0x40000000, 0x10))) sceneryEntrySetVisible(e, 0); break;
     case 0x12: {
         void* l[16];
-        int n = fn_8013599C(m, x, y, 0x1004200, 0x10, l);
-        for (int i = 0; i < n && i < 16; i++) fn_801CA2C4((uint8_t*)l[i]), fn_801CA3E4(l[i], 1);
+        int n = sceneryCollectEntriesAtPoint(m, x, y, 0x1004200, 0x10, l);
+        for (int i = 0; i < n && i < 16; i++) sceneryEntryAnimClampZero((uint8_t*)l[i]), sceneryEntrySetVisible(l[i], 1);
         break;
     }
     default: return;
@@ -404,7 +405,7 @@ void undoEntry(void* m, uint32_t k) {
     if (getenv("FE10_TRACE_REWIND")) fprintf(stderr, "fe10-rewind: scenery %#x undone at %d,%d (%p)\n", type, x, y, (void*)e);
 }
 void syncScenery(const std::vector<uint32_t>& before) {
-    void* m = fn_8013B9A8();
+    void* m = sceneryRootGet();
     if (!m) return;
     std::vector<uint32_t> after = openScenery();
     uint8_t* list = (uint8_t*)(fe10_win + *(const uint32_t*)lbl_803CB770);
@@ -415,7 +416,7 @@ void syncScenery(const std::vector<uint32_t>& before) {
         if (std::find(after.begin(), after.end(), k) == after.end()) undoEntry(m, k);
     memcpy(list, keep.data(), keep.size());   /* the commands above change entries (a wall's hp) */
     n = n0;
-    fn_80138FF8(m);
+    sceneryEntriesApplyOnLoad(m);
 }
 int turnNow() { return *(const int16_t*)(lbl_803CAB38 + 0x12); }
 
@@ -454,7 +455,7 @@ std::string unitName(const UInfo& u) {
     if (u.person) {
         uint32_t mpid = *(const uint32_t*)(fe10_win + u.person + 4);
         if (mpid) {
-            const char* t = fn_800D0864((const char*)(fe10_win + mpid));
+            const char* t = messageTextResolve((const char*)(fe10_win + mpid));
             if (t && *t) {
                 std::string g;
                 for (const unsigned char* c = (const unsigned char*)t; *c >= 0x20 && g.size() < 40; c++) {
@@ -500,7 +501,7 @@ std::string objectAction(const std::vector<uint64_t>& before, const std::vector<
     auto hp = [](uint64_t e) { return (int)(e >> 32 & 0xFF); };
     for (uint64_t e : before) {
         const uint64_t* now = find(after, e);
-        /* 4 = the hp of a breakable tile: gone when a blow destroys it (rT fn_8002BCC4), 0 when it is opened */
+        /* 4 = the hp of a breakable tile: gone when a blow destroys it (rT battleResultsWriteBack), 0 when it is opened */
         if (type(e) == 4 && !now) return " broke a door or wall";
         if (type(e) == 4 && hp(*now) && hp(*now) < hp(e)) return " attacked a door or wall";
         if (type(e) == 7 && now && (*now >> 40 & 0xFF) < (e >> 40 & 0xFF)) return " attacked";   /* ballista: +5 = shots left */
@@ -606,7 +607,7 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
     w.vtbl = lbl_80380928;
     w.base = w.cur = s.data.data();
     w.size = (uint32_t)kStreamSize;
-    fn_8024C2B4(&w);
+    gameSnapshotWrite(&w);
     memcpy(lbl_80429400, hdr, kHeaderSize);
     size_t used = (size_t)(w.cur - w.base);
     if (used == 0 || used > kStreamSize) {
@@ -721,7 +722,7 @@ void fe10_rewind_frame(void) {
         gReady = false;
         return;
     }
-    if (!gMap) {   /* a battle map appeared: fresh unless fn_80044588 just resumed a suspend */
+    if (!gMap) {   /* a battle map appeared: fresh unless mapMainResumeFromSuspend just resumed a suspend */
         if (!gResumed) mapStart(false);
         gResumed = false;
     }
@@ -823,29 +824,29 @@ int restoreTo(int i, bool force) {
     memcpy(&cy, lbl_803CAB38 + 0x938, 4);
     static uint8_t hdr[kHeaderSize];
     memcpy(hdr, lbl_80429400, kHeaderSize);   /* save-slot metadata stays as it is now */
-    /* No fn_80063C30 here (the tutorial demo's restore trims the named flags its demo map
+    /* No gameDataFlagArraysClear here (the tutorial demo's restore trims the named flags its demo map
        added): on the running chapter that would drop every flag name the chapter script
        registered, and events conditioned on one (Talk: Laura -> Aran in 1-3, villages) stop
        being offered. The names of the snapshot go back instead; the bits come from the stream. */
-    fn_8012D78C();
+    unitsStopModelsAllArmies();
     std::vector<uint32_t> scenery = openScenery();
     dropTrapModels();
     MemStream r{};
-    fn_8008A48C(&r, s.data.data());
-    fn_8024C434(&r);
+    streamInitRead(&r, s.data.data());
+    gameSnapshotRead(&r);
     r.vtbl = lbl_80380940;
     memcpy(lbl_803CAB38 + kFlagNames, s.flagNames, kFlagNamesSize);
     memcpy(lbl_80429400, hdr, kHeaderSize);
     syncScenery(scenery);
-    fn_801097FC(fn_80060728(lbl_803CAB38));
-    fn_80114D00(lbl_803EC898);
-    fn_8012D620();
-    fn_8012D908();
+    optionsApplyAll(gameDataSettingsPtr(lbl_803CAB38));
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    unitsStartModelsActiveArmies();
+    unitsRefreshMapPositionsActiveArmies();
     if (fe10_rewind_same_rng()) memcpy(lbl_804CB5D0, s.rng, sizeof s.rng);
     for (int k = 0; k < gExtraCount && k < (int)s.extra.size(); k++) gExtra[k].restore(s.extra[k].data(), s.extra[k].size());
     for (int k = 0; k < 6; k++) *kSortState[k] = s.sort[k];
-    fn_800620A8(lbl_803CAB38, floorf(cx), floorf(cy));   /* takes the tile, adds 0.5 itself */
-    fn_8012FF30();
+    mapCursorSetTilePos(lbl_803CAB38, floorf(cx), floorf(cy));   /* takes the tile, adds 0.5 itself */
+    cameraSnapFocusAndEye();
     restoreMusic(s);
     fprintf(stderr, "fe10-rewind: back to \"%s\" (%d of %d), rng %s\n", s.label.c_str(), i, (int)gRing.size() - 1,
             fe10_rewind_same_rng() ? "as then" : "new");

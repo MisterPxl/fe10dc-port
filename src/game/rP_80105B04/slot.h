@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RP_SLOT_H
 #define RP_SLOT_H
 #include "game/rP_80105B04/rp.h"
@@ -70,12 +71,12 @@ extern "C" {
 extern u8 lbl_803E7290[];
 extern u8 lbl_803E72D8[];
 #if TARGET_PC   /* Wii-order words (fe10/endian.h fe10_wii_u64) */
-fe10_wii_u64* fn_801116B8(Slot* s);
+fe10_wii_u64* itemSlotAttrsPtr(Slot* s);
 #else
-u64* fn_801116B8(Slot* s);
+u64* itemSlotAttrsPtr(Slot* s);
 #endif
-char* fn_80110F08(Slot* s);
-u32 fn_80111074(Slot* s);
+char* itemSlotNameText(Slot* s);
+u32 itemSlotTotalPrice(Slot* s);
 }
 #define ICONS ((IconFont*)lbl_803E7290)
 #define ICONS2 ((IconFont*)lbl_803E72D8)

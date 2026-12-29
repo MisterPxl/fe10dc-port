@@ -1,4 +1,5 @@
-/* fn_80178364 (0x934): functionally equal at `regs` level (tools/check_regs.py, round 20; 42 words differ in
+#include "game/names.h"
+/* trailRebuild (0x934): functionally equal at `regs` level (tools/check_regs.py, round 20; 42 words differ in
  * registers). New this round, written from the disassembly.
  * Caveats a port must undo or know:
  *   - InitCast is OSInitFastCast (GQR2..5); U8F/ToU8 are the SDK's __OSu8tof32/__OSf32tou8 (psq_l/psq_st through
@@ -6,11 +7,11 @@
  *   - `tot` is unused: the original also computes count*sub and starts converting it to float without using it.
  *   - ToU8b and SetGrey exist only to place the stack slots (tmp 0xC, colour 0x10, its copy 0x14).
  *   - The grey {0x80,0x80,0x80} is the 3-byte constant at lbl_804CE470+0x28 (.sdata2), written here as a local
- *     initialiser; fn_8000987C is declared as taking a pointer to the colour copy (really a by-value colour).
+ *     initialiser; gActorTrailSetColour is declared as taking a pointer to the colour copy (really a by-value colour).
  *   - The arc length loops read verts[0] for the first midpoint, not verts[base]; that is what the original does.
  *   - Field names in Pt/Trail are guesses; Trail matches fn_8017794C.cpp (x4A is `nv` here).
  */
-/* fn_80178364: weapon trail update: resamples the ring of recorded segments with a Catmull-Rom style spline into
+/* trailRebuild: weapon trail update: resamples the ring of recorded segments with a Catmull-Rom style spline into
  * the vertex list (count * sub points), smooths the newest points, then sets each point's alpha and texture
  * coordinate from its distance along the trail, and uploads the trail colour. Names guessed. */
 #include "game/rR_80175E5C/types.h"
@@ -54,13 +55,13 @@ struct Trail {
     s16 speed;
 };
 extern "C" {
-void fn_8001F0A4(V3*, V3*, V3*, V3*);
-f32 fn_8001EFE4(f32, f32, f32, f32, f32);
-f32 fn_8001EF30(f32, f32, f32, f32);
+void splineTangentsBalance(V3*, V3*, V3*, V3*);
+f32 splineCatmullRomFloat(f32, f32, f32, f32, f32);
+f32 lerpFloat(f32, f32, f32, f32);
 void fn_80313484(const V3*, const V3*, V3*);
 f32 fn_80313508(const V3*);
-void fn_8000987C(void*, C4*);
-void fn_80009A2C(void*);
+void gActorTrailSetColour(void*, C4*);
+void gActorTrailRecordPose(void*);
 }
 #if TARGET_PC   /* OSInitFastCast and the SDK's u8 <-> f32 casts through GQR2 (fe10/gekko.h) */
 static inline void InitCast() { fe10_fastcast_init(); }
@@ -104,10 +105,10 @@ static inline void Mid(V3* o, Trail* t, int i) {
 static inline void SetGrey(Trail* t) {
     C4 c = {0x80, 0x80, 0x80, (u32)t->c0.a >> 1};
     C4 cc = c;
-    fn_8000987C(t->arch, &cc);
+    gActorTrailSetColour(t->arch, &cc);
 }
 static inline u8 ToU8b(f32 f) { return ToU8(f); }
-extern "C" void fn_80178364(Trail* t) {
+extern "C" void trailRebuild(Trail* t) {
     int i;
     int j;
     int base;
@@ -136,15 +137,15 @@ extern "C" void fn_80178364(Trail* t) {
             p[3] = p[2];
         }
         for (j = 0; j < 2; j++) {
-            fn_8001F0A4(&p[0].v[j], &p[1].v[j], &p[2].v[j], &p[3].v[j]);
+            splineTangentsBalance(&p[0].v[j], &p[1].v[j], &p[2].v[j], &p[3].v[j]);
         }
         for (k = 0; k < t->sub; k++) {
             f32 u = (1.0f + U8F(&k)) / U8F(&t->sub);
             int idx = k + i * t->sub;
             for (j = 0; j < 2; j++) {
-                t->verts[idx].v[j].x = fn_8001EFE4(p[0].v[j].x, p[1].v[j].x, p[2].v[j].x, p[3].v[j].x, u);
-                t->verts[idx].v[j].y = fn_8001EFE4(p[0].v[j].y, p[1].v[j].y, p[2].v[j].y, p[3].v[j].y, u);
-                t->verts[idx].v[j].z = fn_8001EFE4(p[0].v[j].z, p[1].v[j].z, p[2].v[j].z, p[3].v[j].z, u);
+                t->verts[idx].v[j].x = splineCatmullRomFloat(p[0].v[j].x, p[1].v[j].x, p[2].v[j].x, p[3].v[j].x, u);
+                t->verts[idx].v[j].y = splineCatmullRomFloat(p[0].v[j].y, p[1].v[j].y, p[2].v[j].y, p[3].v[j].y, u);
+                t->verts[idx].v[j].z = splineCatmullRomFloat(p[0].v[j].z, p[1].v[j].z, p[2].v[j].z, p[3].v[j].z, u);
             }
         }
     }
@@ -152,9 +153,9 @@ extern "C" void fn_80178364(Trail* t) {
     base = t->count * t->sub - t->nv;
     for (i = 0; i < t->nv; i++) {
         int idx = i + base;
-        t->verts[idx].mid.x = fn_8001EF30(t->verts[idx].v[0].x, t->verts[idx].v[1].x, 1.0f, 0.125f);
-        t->verts[idx].mid.y = fn_8001EF30(t->verts[idx].v[0].y, t->verts[idx].v[1].y, 1.0f, 0.125f);
-        t->verts[idx].mid.z = fn_8001EF30(t->verts[idx].v[0].z, t->verts[idx].v[1].z, 1.0f, 0.125f);
+        t->verts[idx].mid.x = lerpFloat(t->verts[idx].v[0].x, t->verts[idx].v[1].x, 1.0f, 0.125f);
+        t->verts[idx].mid.y = lerpFloat(t->verts[idx].v[0].y, t->verts[idx].v[1].y, 1.0f, 0.125f);
+        t->verts[idx].mid.z = lerpFloat(t->verts[idx].v[0].z, t->verts[idx].v[1].z, 1.0f, 0.125f);
     }
     if (t->nv != 0) {
         V3 prev;
@@ -179,17 +180,17 @@ extern "C" void fn_80178364(Trail* t) {
                 prev = cur;
             }
             if (t->tex != 0) {
-                f32 v = fn_8001EF30(0.0f, 1.0f, total, acc);
+                f32 v = lerpFloat(0.0f, 1.0f, total, acc);
                 t->verts[idx].tc = 256.0f * v;
                 t->verts[idx].alpha = al;
             } else {
-                u8 a = ToU8b(fn_8001EF30(0.0f, al, total, acc));
+                u8 a = ToU8b(lerpFloat(0.0f, al, total, acc));
                 t->verts[idx].alpha = a;
             }
         }
     }
     if (t->flags & 4) {
         SetGrey(t);
-        fn_80009A2C(t->arch);
+        gActorTrailRecordPose(t->arch);
     }
 }

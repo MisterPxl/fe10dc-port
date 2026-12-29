@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_thp.h"
 #pragma auto_inline off
 struct P2 { u8 a, b; };
@@ -23,8 +24,8 @@ FE10_PROTO void* fn_8030E294(p32arg, u32, int);
 void* fn_8030E294(u32, u32, int);
 #endif
 void fn_8030ECF8(void*, void*, int);
-void fn_800784E0(void);
-void fn_800785FC(const char*, u32);
+void heapSystemInit(void);
+void heapCreate(const char*, u32);
 #if TARGET_PC
 FE10_PROTO void * fn_8030ECD8(void*, u32);
 #else
@@ -41,11 +42,11 @@ FE10_PROTO extern unsigned int lbl_804CBF40;
 extern void* lbl_804CBF40;
 #endif
 extern u8 lbl_8041F070[0x10], lbl_8041F080[0x10];
-void fn_802352C8(void);
+void displayInitMemory(void);
 void DVDInit(void);
 void fn_8032FAD0(void);
 void fn_802F1AB0(void);
-void fn_80235098(const RM*);
+void displaySetRenderMode(const RM*);
 void* GXInit(u32, u32);
 extern void* lbl_804CBF24;
 void fn_80308090(f32,f32,f32,f32,f32,f32);
@@ -75,13 +76,13 @@ FE10_PROTO extern void *lbl_804CBF38;
 #else
 extern u32 lbl_804CBF38;
 #endif
-void fn_80234F1C(const RM* m) {
+void displayInitHardware(const RM* m) {
     u16 lines;
     DVDInit();
     fn_8032FAD0();
     fn_802F1AB0();
-    fn_80235098(m);
-    fn_802352C8();
+    displaySetRenderMode(m);
+    displayInitMemory();
     lbl_804CBF24 = GXInit(lbl_804CBF20, 0x80000);
     fn_80308090(0.0f, 0.0f, lbl_804CBF28->a4, lbl_804CBF28->a6, 0.0f, 1.0f);
     fn_803080DC(0, 0, lbl_804CBF28->a4, lbl_804CBF28->a6);

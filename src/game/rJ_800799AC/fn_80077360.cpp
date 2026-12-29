@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Font: glyph lookup by Shift-JIS code. */
 #include "game/rJ_800799AC/types.h"
 
@@ -74,16 +75,16 @@ void __register_global_object(void* o, void* dtor, void* chain);
 extern Font lbl_803CD858;
 extern Font* lbl_804CB598;
 extern int lbl_804CA3B0;
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-void fn_8023F1A8(void* p);
+void fileTableReleaseByHandle(void* p);
 #endif
-void* fn_8023F1A4(const char* name, int flags);
-int fn_8023F1A0(const char* name, int flags);
+void* fileLoadByName(const char* name, int flags);
+int filePreloadByName(const char* name, int flags);
 void fn_80079210(void* p);
-int fn_801D09F0(void);
+int widescreenFlagGet(void);
 
 static inline int dist(Glyph* const& a, Glyph* const& b) {
     return b - a;
@@ -175,13 +176,13 @@ static inline BOOL isSjis(const u8* s) {
         } \
     }
 
-void* fn_80077360(Font* f, int del) {
+void* bufferHolderDtor(Font* f, int del) {
     if (f != 0) {
         if (f->v0 != 0 && f->hdr != 0) {
-            fn_80078E24(f->hdr);
+            gameHeapFree(f->hdr);
             f->hdr = 0;
         } else if (f->hdr != 0) {
-            fn_8023F1A8(f->hdr);
+            fileTableReleaseByHandle(f->hdr);
         }
         f->hdr = 0;
         f->v0 = 0;
@@ -194,12 +195,12 @@ void* fn_80077360(Font* f, int del) {
     return f;
 }
 
-void fn_80077400(Font* f) {
+void bufferHolderClear(Font* f) {
     if (f->v0 != 0 && f->hdr != 0) {
-        fn_80078E24(f->hdr);
+        gameHeapFree(f->hdr);
         f->hdr = 0;
     } else if (f->hdr != 0) {
-        fn_8023F1A8(f->hdr);
+        fileTableReleaseByHandle(f->hdr);
     }
     f->hdr = 0;
     f->v0 = 0;
@@ -228,14 +229,14 @@ static inline void fontLoad(Font* f, FontHdr* h) {
 #endif
 }
 
-FontHdr* fn_80077478(Font* f, const char* name, int flags) {
-    FontHdr* h = (FontHdr*)fn_8023F1A4(name, flags | 0x20);
+FontHdr* gameFontLoad(Font* f, const char* name, int flags) {
+    FontHdr* h = (FontHdr*)fileLoadByName(name, flags | 0x20);
     fontLoad(f, h);
     return f->hdr;
 }
 
 /* Find a character's glyph; returns the next character */
-u8* fn_80077524(Font* f, const u8* s, void** pix, u32* w, u32* h, int* adv) {
+u8* fontGlyphLookup(Font* f, const u8* s, void** pix, u32* w, u32* h, int* adv) {
     Glyph* mid2;
     int half2;
     int len;
@@ -273,7 +274,7 @@ u8* fn_80077524(Font* f, const u8* s, void** pix, u32* w, u32* h, int* adv) {
     return n;
 }
 
-int fn_800778A8(const u8** ps) {
+int fontStringAdvanceGlyph(const u8** ps) {
     const u8* s;
     int key2;
     int code;
@@ -307,38 +308,38 @@ int fn_800778A8(const u8** ps) {
     }
 }
 
-int fn_80077C08(void) {
-    int wide = fn_801D09F0();
+int systemFontPreload(void) {
+    int wide = widescreenFlagGet();
     const char* a = lbl_80362350;
     const char* n = a + 0x13;
     if (wide) {
         n = a;
     }
-    fn_8023F1A0(n, 0x8A0);
+    filePreloadByName(n, 0x8A0);
     return 1;
 }
 
-int fn_80077C4C(void) {
+int fontLoadDefault(void) {
     FontHdr* h;
-    int wide = fn_801D09F0();
+    int wide = widescreenFlagGet();
     const char* a = lbl_80362350;
     const char* n = a + 0x13;
     if (wide) {
         n = a;
     }
-    h = (FontHdr*)fn_8023F1A4(n, 0x8A0);
+    h = (FontHdr*)fileLoadByName(n, 0x8A0);
     fontLoad(&lbl_803CD858, h);
     lbl_804CB598 = &lbl_803CD858;
     return 1;
 }
 
-Font* fn_80077DB0(Font* f) {
+Font* textSourceSwap(Font* f) {
     Font* old = lbl_804CB598;
     lbl_804CB598 = f ? f : &lbl_803CD858;
     return old;
 }
 
-Glyph* fn_80077DDC(const u8* s) {
+Glyph* fontGlyphEntry(const u8* s) {
     Font* f;
     Glyph* mid2;
     int half2;
@@ -364,13 +365,13 @@ u16 key;
     return f->cur;
 }
 
-void* fn_80077360(Font* f, int del);
-void fn_80077F68(void) {
+void* bufferHolderDtor(Font* f, int del);
+void fontBufferHolderStaticInit(void) {
     lbl_803CD858.v0 = 0;
     lbl_803CD858.hdr = 0;
     lbl_803CD858.count = 0;
     lbl_803CD858.cur = 0;
-    __register_global_object(&lbl_803CD858, fn_80077360, lbl_803CD848);
+    __register_global_object(&lbl_803CD858, bufferHolderDtor, lbl_803CD848);
 }
 
 }

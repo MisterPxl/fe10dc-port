@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 extern "C" {
@@ -167,34 +168,34 @@ extern int lbl_804CB928;
 extern u32 lbl_804CB700;
 extern u8 lbl_803887F8[0x60];
 extern u8 lbl_803EC180[0x50];
-extern void fn_80105EA0(void* p);
-extern void* fn_80081194(void* cls, void* parent);
-extern void fn_80081A90(void* proc);  /* delete process */
-extern void fn_80078E24(void* p);     /* free */
-extern void fn_80006A2C(void* handle); /* release resource handle */
-extern void* fn_8024BC94(void);
-extern int fn_802450BC(void* s);
+extern void saveSlotIdsClear(void* p);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void nodeDestroy(void* proc);  /* delete process */
+extern void gameHeapFree(void* p);     /* free */
+extern void tplRelease(void* handle); /* release resource handle */
+extern void* saveSystemBlockAddress(void);
+extern int saveSystemHeaderIsValid(void* s);
 extern int lbl_804CBFCC;
 extern s16 lbl_804CC0CC;
 extern const char lbl_8036C9C4[0x3C];
 extern void fn_80079210(void* p); /* delete */
-extern int fn_801D09F0(void);
-extern void* fn_800D433C(const char* id);
-extern void fn_802512C4(f32 ms);
-extern void fn_80251838(f32 vol, int ch, const char* name); /* play BGM */
+extern int widescreenFlagGet(void);
+extern void* scriptRectPreLoad(const char* id);
+extern void soundFinishAllVoices(f32 ms);
+extern void soundBgmStartInSlot(f32 vol, int ch, const char* name); /* play BGM */
 #if TARGET_PC
-extern FE10_PROTO void fn_800D4188(const char* id, p32arg);
+extern FE10_PROTO void menuObjectSpawn(const char* id, p32arg);
 #else
-extern void fn_800D4188(const char* id, int x);
+extern void menuObjectSpawn(const char* id, int x);
 #endif
-extern void fn_800D42A0(const char* id);
-extern void fn_8018569C(void);
-extern void fn_80192FC8(void);
-extern void fn_80083B78(void* proc);
-extern void fn_80252984(f32 ms);
+extern void rectNodeUnlinkNamed(const char* id);
+extern void infoPanelsKillAll(void);
+extern void procCtrlInfoKill(void);
+extern void nodeUnblock(void* proc);
+extern void soundBgmStopAll(f32 ms);
 extern u8 lbl_80388A10[0x60];
 extern u8 lbl_8041EB20[0x128];
-extern void fn_8019FFE4(void* p, void* arg);
+extern void helpWindowDraw(void* p, void* arg);
 
 #if TARGET_PC
 class Pad {
@@ -269,42 +270,42 @@ public:
     virtual void fadeOut(int ms); /* vtable +0x2c */
 };
 #endif
-extern SoundChan* fn_8024F3FC(int ch);
+extern SoundChan* soundBgmSlotGet(int ch);
 extern const char lbl_8036C5E8[0x3D0];
 extern char lbl_803889E8[9]; /* "FM_CLEAR" */
 extern char lbl_803889F4[9]; /* "FM_BASES" */
 extern char lbl_80388A00[9]; /* "FM_CLEAR" */
 extern char* strcpy(char* d, const char* s);
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void fn_800068EC(void* handle, const char* path, int flags);
-extern void fn_80250D64(f32 a, f32 b, int ch);
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void tplLoadAndBindFlags(void* handle, const char* path, int flags);
+extern void soundBgmVolumeRamp(f32 a, f32 b, int ch);
 #if TARGET_PC
-extern FE10_PROTO void* fn_80177284(ptr32<const void>, void* arg); /* register draw callback */
+extern FE10_PROTO void* procAutoSpawn(ptr32<const void>, void* arg); /* register draw callback */
 #else
-extern void* fn_80177284(void (*func)(void), void* arg); /* register draw callback */
+extern void* procAutoSpawn(void (*func)(void), void* arg); /* register draw callback */
 #endif
-extern void fn_80197BF0(void);
-extern void fn_80197928(void);
-extern void* fn_80078CCC(u32 size, const char* tag, int arg); /* alloc */
+extern void fileMenuUpdateAndDraw(void);
+extern void fileMenuWorkReset(void);
+extern void* heapAllocActive(u32 size, const char* tag, int arg); /* alloc */
 extern s16 lbl_804CB93A;
 extern s16 lbl_804CB93E;
 extern const MsgTable lbl_8036C52C;
 extern void* memset(void* p, int c, u32 n);
-extern char* fn_800D0864(const char* id);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
+extern char* messageTextResolve(const char* id);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
 
-s16 fn_8019F0F4(void)
+s16 fileMenuRankChoiceGet(void)
 {
     return lbl_804CB93A;
 }
 
-void fn_8019F0FC(FMWin* w)
+void fileMenuCardClearFlags(FMWin* w)
 {
     w->flags = 0;
 }
 
 
-void fn_8019F1E8(FMWin* w, s16 x, s16 y, s16 t, s16 mode)
+void fileMenuCardSlideSet(FMWin* w, s16 x, s16 y, s16 t, s16 mode)
 {
     w->fromX = w->x;
     w->fromY = w->y;
@@ -322,7 +323,7 @@ void fn_8019F1E8(FMWin* w, s16 x, s16 y, s16 t, s16 mode)
     w->flags |= 1;
 }
 
-void fn_8019F234(FMWin* w, int t)
+void fileMenuCardFadeIn(FMWin* w, int t)
 {
     w->a0 = 0;
     w->a1 = 0;
@@ -334,7 +335,7 @@ void fn_8019F234(FMWin* w, int t)
     }
 }
 
-void fn_8019F260(FMWin* w, BOOL on)
+void fileMenuCardSetHighlight(FMWin* w, BOOL on)
 {
     if (on) {
         w->flags |= 2;
@@ -358,27 +359,27 @@ static inline void Mover_MoveTo(Mover* m, s16 x, s16 y, s16 t)
     m->flags |= 1;
 }
 
-void fn_8019F288(Mover* m, FMWin* ref, s16 t)
+void fileMenuArrowMoveBesideCard(Mover* m, FMWin* ref, s16 t)
 {
     Mover_MoveTo(m, ref->x - 0x10, ref->y + 0x1A, t);
 }
 
-s16 fn_8019F2E0(FMWin* w)
+s16 fileMenuEntryXGet(FMWin* w)
 {
     return w->x;
 }
 
-s16 fn_8019F2E8(FMWin* w)
+s16 fileMenuEntryYGet(FMWin* w)
 {
     return w->y;
 }
 
-s16 fn_8019F2F0(FMWin* w)
+s16 fileMenuEntryKindGet(FMWin* w)
 {
     return w->id;
 }
 
-void fn_8019F2F8(Fade2* f, s16 t)
+void fileMenuTitleSlideAway(Fade2* f, s16 t)
 {
     f->fromA = f->a;
     f->fromB = f->b;
@@ -392,7 +393,7 @@ void fn_8019F2F8(Fade2* f, s16 t)
     }
 }
 
-void fn_8019F334(FMWin* w, int t)
+void fileMenuCardFadeOut(FMWin* w, int t)
 {
     w->adur = t;
     w->a1 = w->a0;
@@ -403,31 +404,31 @@ void fn_8019F334(FMWin* w, int t)
     }
 }
 
-BOOL fn_8019F35C(FMWin* w)
+BOOL fileMenuSlotHasData(FMWin* w)
 {
     return (w->flags & 4) != 0;
 }
 
-s16 fn_8019F368(void)
+s16 fileMenuInheritResultGet(void)
 {
     return lbl_804CB93E;
 }
 
-void fn_8019F370(FMWin* w, const char* sfx)
+void fileMenuSlotStartFlash(FMWin* w, const char* sfx)
 {
     w->flags |= 0x20;
     w->x = 0x46;
     if (sfx != NULL) {
-        fn_80253EE4(0.0f, sfx);
+        soundSfxStart(0.0f, sfx);
     }
 }
 
-BOOL fn_8019F39C(FMWin* w)
+BOOL fileMenuSlotHasFileB(FMWin* w)
 {
     return (w->flags & 8) != 0;
 }
 
-void fn_8019F50C(FMEntry* e, int t)
+void fileMenuSlotFadeOut(FMEntry* e, int t)
 {
     e->adur = t;
     e->a1 = e->a0;
@@ -438,44 +439,44 @@ void fn_8019F50C(FMEntry* e, int t)
     }
 }
 
-void fn_8019F534(void)
+void fileMenuLoadSheet(void)
 {
     char path[0x80];
     lbl_804CB934->draw = NULL;
     lbl_804CB934->res = NULL;
-    fn_801C6EAC(lbl_8036C5E8 + 0x3B1 /* "window/filemenu/filemenu" */, lbl_8036C5E8 + 0x3CA /* ".cms" */, path);
-    fn_800068EC(&lbl_804CB934->res, path, 0x2080);
+    pathBuildLanguage(lbl_8036C5E8 + 0x3B1 /* "window/filemenu/filemenu" */, lbl_8036C5E8 + 0x3CA /* ".cms" */, path);
+    tplLoadAndBindFlags(&lbl_804CB934->res, path, 0x2080);
     lbl_804CB92C = lbl_804CB934->res;
-    fn_80250D64(0.5f, 500.0f, 6);
-    lbl_804CB934->draw = fn_80177284(fn_80197BF0, lbl_804CB930);
-    fn_80197928();
-    lbl_804CB934->buf = fn_80078CCC(0x1000, lbl_8036C5E8 + 0x3CF /* "" */, 0);
+    soundBgmVolumeRamp(0.5f, 500.0f, 6);
+    lbl_804CB934->draw = procAutoSpawn(fileMenuUpdateAndDraw, lbl_804CB930);
+    fileMenuWorkReset();
+    lbl_804CB934->buf = heapAllocActive(0x1000, lbl_8036C5E8 + 0x3CF /* "" */, 0);
 }
 
 #define FM_FREE(p) \
     {                 \
-        fn_80078E24(p); \
+        gameHeapFree(p); \
         p = NULL;       \
     }
 
-void fn_8019F6D8(void)
+void procFileMenuDtor(void)
 {
     int i;
     if (lbl_804CB934->draw != NULL) {
-        fn_80081A90(lbl_804CB934->draw);
+        nodeDestroy(lbl_804CB934->draw);
     }
     if (lbl_804CB934->res != NULL) {
-        fn_80006A2C(&lbl_804CB934->res);
+        tplRelease(&lbl_804CB934->res);
     }
     for (i = 0; i < 2; i++) {
         FMMarker* m = &lbl_804CB934->mark[i];
         m->flags = 0;
         if (m->model != NULL) {
-            fn_80081A90(m->model);
+            nodeDestroy(m->model);
         }
     }
     if (lbl_804CB934->x84 != NULL) {
-        fn_80081A90(lbl_804CB934->x84);
+        nodeDestroy(lbl_804CB934->x84);
     }
     if (lbl_804CB934->buf != NULL) {
         FM_FREE(lbl_804CB934->buf);
@@ -488,8 +489,8 @@ void fn_8019F6D8(void)
 
 static inline void FM_Alloc(void* parent)
 {
-    lbl_804CB930 = (FMProc*)fn_80081194(lbl_803887F8, parent);
-    lbl_804CB930->g = (FMGlobal*)fn_80078CCC(0x4F0, lbl_8036C5E8 + 0x3CF /* "" */, 0);
+    lbl_804CB930 = (FMProc*)spriteCreateActive(lbl_803887F8, parent);
+    lbl_804CB930->g = (FMGlobal*)heapAllocActive(0x4F0, lbl_8036C5E8 + 0x3CF /* "" */, 0);
     lbl_804CB934 = lbl_804CB930->g;
     memset(lbl_804CB934, 0, 0x4F0);
 }
@@ -501,46 +502,46 @@ static inline void FM_Create(void* parent, u8 mode)
     lbl_804CB928 = 0;
 }
 
-void fn_8019F7CC(void* parent)
+void fileMenuSpawn(void* parent)
 {
-    fn_80105EA0(lbl_803EC180);
+    saveSlotIdsClear(lbl_803EC180);
     FM_Create(parent, 0);
 }
 
 
-void fn_8019F85C(void* parent)
+void fileMenuSpawnSave(void* parent)
 {
     if (lbl_804CB700 & 0x10) {
         FM_Create(parent, 3);
-    } else if (fn_802450BC(fn_8024BC94())) {
+    } else if (saveSystemHeaderIsValid(saveSystemBlockAddress())) {
         FM_Create(parent, 1);
     }
 }
 
-void fn_8019F964(void* parent)
+void fileMenuSpawnGameClear(void* parent)
 {
-    if (fn_802450BC(fn_8024BC94())) {
+    if (saveSystemHeaderIsValid(saveSystemBlockAddress())) {
         FM_Create(parent, 2);
     }
 }
 
-void fn_8019F9FC(void* parent)
+void fileMenuSpawnExtras(void* parent)
 {
     SoundChan* c;
     FM_Alloc(parent);
     lbl_804CB934->x14 = 5;
-    c = fn_8024F3FC(3);
+    c = soundBgmSlotGet(3);
     if (c != NULL && c->isPlaying()) {
         c->fadeOut(500);
     }
 }
 
-void fn_8019FABC(void)
+void fileMenuRememberedRowClear(void)
 {
     lbl_804CB928 = 0;
 }
 
-void* fn_8019FAC8(void* p, int del)
+void* saveBufferFreeIfPositive(void* p, int del)
 {
     if (p != NULL && del > 0) {
         fn_80079210(p);
@@ -548,7 +549,7 @@ void* fn_8019FAC8(void* p, int del)
     return p;
 }
 
-int fn_8019FB08(void)
+int saveJobResultGet(void)
 {
     return lbl_804CBFCC;
 }
@@ -562,27 +563,27 @@ static inline BOOL Bits_Test(u32* p, u32 n)
     return (*p & (1 << n)) != 0;
 }
 
-BOOL fn_8019FB10(u8* obj, u32 n)
+BOOL saveFlagsATestBit(u8* obj, u32 n)
 {
     return Bits_Test((u32*)(obj + 0x20), n);
 }
 
-u8 fn_8019FBA4(u8* obj)
+u8 saveSlotChapterGet(u8* obj)
 {
     return obj[0x36];
 }
 
-BOOL fn_8019FBAC(u8* obj, u32 n)
+BOOL saveFlagsBTestBit(u8* obj, u32 n)
 {
     return Bits_Test((u32*)(obj + 0x40), n);
 }
 
-u8 fn_8019FC40(u8* obj)
+u8 saveSlotPlaythroughCountGet(u8* obj)
 {
     return obj[0x34];
 }
 
-u32 fn_8019FC48(u8* obj)
+u32 saveFlagsAnyOfLow4(u8* obj)
 {
     u32 f = *(u32*)(obj + 0x20);
     u32 r = f & 1;
@@ -598,12 +599,12 @@ u32 fn_8019FC48(u8* obj)
     return r;
 }
 
-s8 fn_8019FC74(u8* sys)
+s8 saveSystemLastSlotGet(u8* sys)
 {
     return sys[0x1BC9];
 }
 
-void* fn_8019FC80(u8* obj)
+void* saveSlotBlockAt44(u8* obj)
 {
     return obj + 0x44;
 }
@@ -617,77 +618,77 @@ static inline void Bits_Set(u32* p, u32 n)
     *p |= 1 << n;
 }
 
-void fn_8019FC88(u8* obj, u32 n)
+void saveFlagsBSetBit(u8* obj, u32 n)
 {
     Bits_Set((u32*)(obj + 0x40), n);
 }
 
-s16 fn_8019FD14(void)
+s16 fileMenuConfirmAnswerGet(void)
 {
     return lbl_804CC0CC;
 }
 
-int fn_8019FDA0(void)
+int saveCheckAlwaysFalse(void)
 {
     return 0;
 }
 
-u8 fn_8019FDA8(u8* obj)
+u8 saveSlotGetByte11(u8* obj)
 {
     return obj[0x11];
 }
 
-u8 fn_8019FDB0(u8* obj)
+u8 gameStatePlaythroughCountGet(u8* obj)
 {
     return obj[0x9F];
 }
 
-void fn_8019FDB8(u8* obj, u8 v)
+void gameStatePlaythroughCountSet(u8* obj, u8 v)
 {
     obj[0x9F] = v;
 }
 
-void fn_8019FDC0(void)
+void gameOverPreloadRect(void)
 {
-    fn_800D433C(fn_801D09F0() ? lbl_8036C9C4 : lbl_8036C9C4 + 0x1A);
-    fn_802512C4(2000.0f);
+    scriptRectPreLoad(widescreenFlagGet() ? lbl_8036C9C4 : lbl_8036C9C4 + 0x1A);
+    soundFinishAllVoices(2000.0f);
 }
 
 static inline const char* GameOverRID(void)
 {
-    return fn_801D09F0() ? lbl_8036C9C4 : lbl_8036C9C4 + 0x1A;
+    return widescreenFlagGet() ? lbl_8036C9C4 : lbl_8036C9C4 + 0x1A;
 }
 
-void fn_8019FE04(void)
+void gameOverScreenShow(void)
 {
-    fn_802512C4(0.0f);
-    fn_80251838(0.0f, 0, lbl_8036C9C4 + 0x2D /* "BGM_GAMEOVER1" */);
-    fn_800D4188(GameOverRID(), 0);
-    fn_8018569C();
-    fn_80192FC8();
+    soundFinishAllVoices(0.0f);
+    soundBgmStartInSlot(0.0f, 0, lbl_8036C9C4 + 0x2D /* "BGM_GAMEOVER1" */);
+    menuObjectSpawn(GameOverRID(), 0);
+    infoPanelsKillAll();
+    procCtrlInfoKill();
 }
 
-void fn_8019FE6C(void* p)
+void procGameOverUpdate(void* p)
 {
     if (lbl_804CB5B8->getHeld() & 0xC00) {
-        fn_80083B78(p);
-        fn_80252984(2000.0f);
+        nodeUnblock(p);
+        soundBgmStopAll(2000.0f);
     }
 }
 
-void fn_8019FEC0(void)
+void procGameOverUnloadRect(void)
 {
-    fn_800D42A0(GameOverRID());
+    rectNodeUnlinkNamed(GameOverRID());
 }
 
-void* fn_8019FEFC(void* parent)
+void* procGameOverSpawn(void* parent)
 {
-    return fn_80081194(lbl_80388A10, parent);
+    return spriteCreateActive(lbl_80388A10, parent);
 }
 
-void fn_8019FFD4(void* arg)
+void procHelpUpdate(void* arg)
 {
-    fn_8019FFE4(lbl_8041EB20, arg);
+    helpWindowDraw(lbl_8041EB20, arg);
 }
 
 }

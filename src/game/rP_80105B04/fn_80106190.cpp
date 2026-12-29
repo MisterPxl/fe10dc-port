@@ -1,4 +1,5 @@
-/* Round 21 draft of fn_80106190 (writes three empty save-file headers), level
+#include "game/names.h"
+/* Round 21 draft of cardImageLayOut (writes three empty save-file headers), level
    `other`: complete and self-contained, 73 instructions against 76. Every
    store and constant is the original's. What differs: the original has a dead
    `li r3,0` after the constants (probably the high word of a 64-bit operand
@@ -28,9 +29,9 @@ FE10_PROTO void fn_8028C0D0(void* a, void* d, int sz, int n);
 #else
 void* fn_8028C0D0(void* a, void* d, int sz, int n);
 #endif
-void fn_80111C24(void* p, int d);
+void itemSlotDtor(void* p, int d);
 void fn_80079210(void* p);
-SlotArr* fn_80105B04(SlotArr* p, int d);
+SlotArr* convoyListDtor(SlotArr* p, int d);
 s64 fn_8028C418(s64 a, s64 b);
 #if TARGET_PC   /* big-endian card data */
 struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
@@ -39,7 +40,7 @@ struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
 struct TimeS { u8 pad[0x58]; s64 ticks; };
 #define TICKS(t) t->ticks   /* no extra tokens for MWCC (tools/port/ppcheck.py) */
 #endif
-void fn_80105EB0(SaveA* d, const SaveA* s);
+void saveHeaderCopy(SaveA* d, const SaveA* s);
 #if TARGET_PC
 struct Bank { FE10_P32(u8) base; };
 #else
@@ -65,19 +66,19 @@ static inline BOOL Valid(FHdr* h) {
     if (h->magic != 0x4645384A) return 0;
     return h->ver == 0x20050201;
 }
-int fn_80105BBC(FHdr* h);
+int saveHeaderIsLoadable(FHdr* h);
 }
 extern "C" {
-void* fn_80078D28(int a, int n, const char* s, int b);
+void* heapAllocFromHeap(int a, int n, const char* s, int b);
 #if TARGET_PC
 struct NProc { u8 pad[0x54]; FE10_P32(void) buf; u8 pad58[8]; FE10_P32(void) cb; };
 #else
 struct NProc { u8 pad[0x54]; void* buf; u8 pad58[8]; void* cb; };
 #endif
-NProc* fn_80081194(void* s, void* p);
-void fn_80106190(void** p);
+NProc* spriteCreateActive(void* s, void* p);
+void cardImageLayOut(void** p);
 void* memset(void* p, int v, u32 n);
-void fn_80079E70(int r);
+void cardWorkSetResult(int r);
 #if TARGET_PC   /* big-endian card data */
 struct SFile {
     u8 pad[0x40];
@@ -100,8 +101,8 @@ struct SFile {
 };
 #endif
 #define SF(p, o) ((SFile*)((u8*)(p) + (o)))
-void fn_80106190(void** p);
-void fn_80105EB0(SaveA* d, const SaveA* s);
+void cardImageLayOut(void** p);
+void saveHeaderCopy(SaveA* d, const SaveA* s);
 
 
 
@@ -110,8 +111,8 @@ void fn_80105EB0(SaveA* d, const SaveA* s);
 /* ---- from build/tmp/r21small/rP/frag_fn_80106190.cpp ---- */
 extern "C" {
 extern "C" {
-/* fn_80106190: 68 of 73 words: not solved. The constants are hoisted into r10..r12, r30 before the first block, so it probably stores them through locals */
-void fn_80106190(void** p) {
+/* cardImageLayOut: 68 of 73 words: not solved. The constants are hoisted into r10..r12, r30 before the first block, so it probably stores them through locals */
+void cardImageLayOut(void** p) {
     SFile* f;
     memset(*p, 0, 0x26000);
     f = SF(*p, 0x2000);
@@ -149,7 +150,7 @@ void fn_80106190(void** p) {
     f->x65 = 4;
     f->x66 = 0;
     f->pad67 = 1;
-    fn_80079E70(0);
+    cardWorkSetResult(0);
 }
 }
 }

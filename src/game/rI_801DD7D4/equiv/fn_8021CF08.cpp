@@ -1,18 +1,19 @@
-/* fn_8021CF08: draw of a small stat box: the (localised) title centred on the first line, then either
+#include "game/names.h"
+/* forgeItemCaptionDraw: draw of a small stat box: the (localised) title centred on the first line, then either
    one value line (when the fourth value is positive) or three value lines 0x1b apart. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-int fn_800CB0FC(f32, int);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_8007E154(void);
-void fn_8007E164(void);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+int textLineHeightScaled(f32, int);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
 extern char lbl_80371974[];
 }
@@ -37,7 +38,7 @@ class SB { public:
     f32 sx, sy, sz; u32 flags; void* parent; u8 p40[4]; St* st;
 };
 #endif
-extern "C" void fn_8021CF08(SB* o, void* c) {
+extern "C" void forgeItemCaptionDraw(SB* o, void* c) {
     s16 x;
     int cy;
     int cx;
@@ -47,14 +48,14 @@ extern "C" void fn_8021CF08(SB* o, void* c) {
     o->v18(c);
     x = o->tx;
     y = o->ty;
-    name = fn_800D0864(o->st->name);
+    name = messageTextResolve(o->st->name);
     cx = (s16)(o->ix1 - o->ix0);
-    cx = (cx - fn_800CA3DC(1.0f, name, -1)) >> 1;
-    cy = (0x1b - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
-    fn_800CB278(cx, (s16)(cy + 2), 1, name);
+    cx = (cx - textWidthEscaped(1.0f, name, -1)) >> 1;
+    cy = (0x1b - textLineHeightScaled(1.0f, -1)) >> 1;
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
+    textDrawFormattedSimple(cx, (s16)(cy + 2), 1, name);
     if (o->st->v3 > 0) {
         o->v34(x, y, lbl_80371974 + 0x1a4, o->st->v3);
     } else {

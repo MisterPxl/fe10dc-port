@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -93,37 +94,37 @@ typedef struct Probe { u8 pad[0x30]; void* a; } Probe;
 extern "C" {
 extern u8 lbl_803CAB38[];
 extern Pad* lbl_804CB5B8;
-extern Opt* fn_80060728(void*);
-extern void fn_800088A0(void*, f32);
-extern void fn_800F74D0(MapUnit*, int);
-extern int fn_8011B77C(void*, void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_802549C4(const char*, const Vec&, f32);
+extern Opt* gameDataSettingsPtr(void*);
+extern void gAnimSetSpeed(void*, f32);
+extern void unitModelRestartIfChanged(MapUnit*, int);
+extern int skillTableHasName(void*, void*);
+extern void procScriptGotoState(void*, int);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
 extern void* lbl_804CA58C;
 
 extern u8 lbl_80385120[];
 extern u8 lbl_80385148[];
 extern u8 lbl_80367D50[];
-extern UProc* fn_800811E4(void*, void*);
-extern void* fn_800893E4(void*, void*, Probe*);
+extern UProc* procChildSpawnByPriority(void*, void*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
 #if TARGET_PC
-extern FE10_PROTO UProc* fn_80081050(void*, p32arg);
+extern FE10_PROTO UProc* procCreate(void*, p32arg);
 #else
-extern UProc* fn_80081050(void*, int);
+extern UProc* procCreate(void*, int);
 #endif
-extern void fn_80104A70(void* a, void* b);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_800F0994(char*);
+extern FE10_PROTO ptr32<void> animModeIndexByName(char*);
 #else
-extern void* fn_800F0994(char*);
+extern void* animModeIndexByName(char*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, i32arg, int, int, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, i32arg, int, int, p32arg);
 #else
-extern void fn_80102928(MapUnit*, void*, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, void*, int, int, int);
 #endif
-extern GXColor fn_800F201C(int);
-extern int fn_80008C98(void*, int);
+extern GXColor unitTintColourAt(int);
+extern int gActorHasEventId(void*, int);
 
 
 #pragma pool_strings on
@@ -157,17 +158,17 @@ void pool_7d50() {
 }
 
 static inline void Play(MapUnit* u, char* n) {
-    fn_80102928(u, fn_800F0994(n), 2, 0, 0);
+    unitAnimRecordStart(u, animModeIndexByName(n), 2, 0, 0);
 }
 static inline UProc* Fade(MapUnit* u, int i, int n, void* parent) {
     Probe s;
     UProc* q;
     s.a = u;
-    fn_800893E4(lbl_80385148, fn_80104A70, &s);
-    q = fn_800811E4(lbl_80385148, parent);
+    nodeTableFirstResultForScript(lbl_80385148, unitProcNodeSameUnitDestroy, &s);
+    q = procChildSpawnByPriority(lbl_80385148, parent);
     q->unit = u;
     q->s3C.i = n;
-    q->s38.c = fn_800F201C(i);
+    q->s38.c = unitTintColourAt(i);
     q->s34.c = u->color;
     return q;
 }
@@ -175,15 +176,15 @@ static inline UProc* Fade2(MapUnit* u, int i, int n, int pri) {
     Probe s;
     UProc* q;
     s.a = u;
-    fn_800893E4(lbl_80385120, fn_80104A70, &s);
-    q = fn_80081050(lbl_80385120, pri);
+    nodeTableFirstResultForScript(lbl_80385120, unitProcNodeSameUnitDestroy, &s);
+    q = procCreate(lbl_80385120, pri);
     q->unit = u;
     q->s40.i = n;
-    q->s38.c = fn_800F201C(i);
+    q->s38.c = unitTintColourAt(i);
     return q;
 }
 
-void fn_80100760(UProc* p) {
+void procMuShoveStep(UProc* p) {
     Play(p->unit, "\x83""_\x83""\x81""\x81""[\x83""W");
     Fade2(p->unit, 1, 2, 3);
 }
@@ -194,22 +195,22 @@ typedef struct Task { u8 pad[0x18]; FE10_P32(UProc) owner; u8 pad1c[0x14]; FE10_
 typedef struct Task { u8 pad[0x18]; UProc* owner; u8 pad1c[0x14]; MapUnit** ctl; } Task;
 #endif
 
-void fn_801018F8(Task* t) {
+void warpSourceFlashStart(Task* t) {
     UProc* o = t->owner;
-    if (fn_80008C98(*t->ctl, 0)) {
+    if (gActorHasEventId(*t->ctl, 0)) {
         Fade(o->unit, 3, 0x10, 0);
     }
 }
-void fn_80101B80(Task* t) {
+void warpTargetFlashStart(Task* t) {
     UProc* o = t->owner;
-    if (fn_80008C98(*t->ctl, 0)) {
+    if (gActorHasEventId(*t->ctl, 0)) {
         Fade(o->unit, 0, 0x10, 0);
     }
 }
-void fn_80102858(UProc* p) {
+void procMuDeadFlash(UProc* p) {
     Fade(p->unit, 0xD, 0x10, p);
 }
-UProc* fn_80103234(
+UProc* unitFlashReplaceSpawn(
 #if TARGET_PC
 MapUnit* u, int i, int n, void* pri
 #else
@@ -219,16 +220,16 @@ MapUnit* u, int i, int n, int pri
     Probe s;
     UProc* q;
     s.a = u;
-    fn_800893E4(lbl_80385120, fn_80104A70, &s);
+    nodeTableFirstResultForScript(lbl_80385120, unitProcNodeSameUnitDestroy, &s);
 #if TARGET_PC
     if (pri == 0) pri = (void*)3;
 #else
     if (pri == 0) pri = 3;
 #endif
-    q = fn_80081050(lbl_80385120, pri);
+    q = procCreate(lbl_80385120, pri);
     q->unit = u;
     q->s40.i = n;
-    q->s38.c = fn_800F201C(i);
+    q->s38.c = unitTintColourAt(i);
     return q;
 }
 
@@ -250,18 +251,18 @@ typedef struct Ctl { MapUnit* m; u8 pad[0xA0]; R2438* owner; } Ctl;
 static inline BOOL Boost(R2438* p) {
     if (p->b36) {
         if (lbl_804CB5B8->Held() & 0xFFF0) return 1;
-        if (FE10_GAMESPEED(fn_80060728(lbl_803CAB38)->mode) == 2) return 1;
+        if (FE10_GAMESPEED(gameDataSettingsPtr(lbl_803CAB38)->mode) == 2) return 1;
     }
     return 0;
 }
-void fn_80102714(R2438* p) {
-    if (fn_8011B77C((u8*)p->u + 0x12c, lbl_804CA58C)) {
-        fn_80083DC4(p, 10);
+void procMuDeadFadeStart(R2438* p) {
+    if (skillTableHasName((u8*)p->u + 0x12c, lbl_804CA58C)) {
+        procScriptGotoState(p, 10);
     } else {
         Vec v = *(Vec*)&p->u->x;
         Vec w;
         w = v;
-        fn_802549C4("SFX_BMP_FADE_DIE_AWAY1", w, 0.0f);
+        soundSfxStartAt("SFX_BMP_FADE_DIE_AWAY1", w, 0.0f);
         Fade(p->u, 0xC, 8, p);
     }
 }
@@ -279,16 +280,16 @@ typedef struct MapData { u8 pad[0xD]; u8 g0[0x3000]; u8 g1[0x12183]; s16* g2; } 
 #endif
 extern MapData lbl_803EC898;
 extern u8 lbl_80385290[];
-extern void fn_80104AA4(void* a, void* b);
-extern void fn_80067230(MapUnit*);
-extern u8 fn_800F40F4(MapUnit*);
-extern int fn_8011799C(void*, int, int);
-extern Tile* fn_801181E8(void*, int, int);
-extern void* fn_80116658(void*, int, int);
-extern void* fn_80081194(void*, void*);
-extern void fn_800FF998(void*, MapUnit*, int);
-extern void fn_800FFFDC(void*, void*);
-extern void fn_80100384(void*);
+extern void unitProcNodeSameUnitFind(void* a, void* b);
+extern void unitMoveRangeCompute(MapUnit*);
+extern u8 headingOppositeOctant(MapUnit*);
+extern int mapSquareInBounds(void*, int, int);
+extern Tile* mapCellTerrainRecord(void*, int, int);
+extern void* mapPathDownhillWalkFrom(void*, int, int);
+extern void* spriteCreateActive(void*, void*);
+extern void muWalkProcSetup(void*, MapUnit*, int);
+extern void muWalkRouteAppend(void*, void*);
+extern void directionListHeightsSample(void*);
 
 static inline u8 DirBit(int i) {
     switch (i) {
@@ -314,40 +315,40 @@ static inline int DirY(u8 d) {
     return 0;
 }
 #pragma use_lmw_stmw on
-void* fn_80103A20(MapUnit* u, void* parent) {
+void* muRunAwaySpawn(MapUnit* u, void* parent) {
     int i;
     int x, y;
-    if (fn_8011B77C((u8*)u + 0x12c, lbl_804CA58C)) {
+    if (skillTableHasName((u8*)u + 0x12c, lbl_804CA58C)) {
         return 0;
     }
-    fn_80067230(u);
+    unitMoveRangeCompute(u);
     for (i = 0; i < 5; i++) {
         u8 d;
         if (i == 0) {
-            d = fn_800F40F4(u);
+            d = headingOppositeOctant(u);
         } else {
             d = DirBit(i - 1);
         }
         x = u->mapX + DirX(d);
         y = u->mapY + DirY(d);
-        if (fn_8011799C(&lbl_803EC898, (s8)x, (s8)y)) {
+        if (mapSquareInBounds(&lbl_803EC898, (s8)x, (s8)y)) {
             int k = ((s8)y << 6) + (s8)x;
             if (lbl_803EC898.g0[k] != 0) goto next;
             if (lbl_803EC898.g1[k] != 0) goto next;
             if (lbl_803EC898.g2[k] < 0) goto next;
-            if (fn_801181E8(&lbl_803EC898, (s8)x, (s8)y)->v8->b7 & 1) goto next;
+            if (mapCellTerrainRecord(&lbl_803EC898, (s8)x, (s8)y)->v8->b7 & 1) goto next;
             {
                 void* q;
                 Probe s;
-                void* t = fn_80116658(&lbl_803EC898, (s8)x, (s8)y);
+                void* t = mapPathDownhillWalkFrom(&lbl_803EC898, (s8)x, (s8)y);
                 s.a = u;
-                q = fn_800893E4(lbl_80385290, fn_80104AA4, &s);
+                q = nodeTableFirstResultForScript(lbl_80385290, unitProcNodeSameUnitFind, &s);
                 if (q == 0) {
-                    q = fn_80081194(lbl_80385290, parent);
-                    fn_800FF998(q, u, 0x20);
+                    q = spriteCreateActive(lbl_80385290, parent);
+                    muWalkProcSetup(q, u, 0x20);
                 }
-                fn_800FFFDC(q, t);
-                fn_80100384(q);
+                muWalkRouteAppend(q, t);
+                directionListHeightsSample(q);
                 return q;
             }
         }

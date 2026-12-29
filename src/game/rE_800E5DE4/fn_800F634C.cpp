@@ -1,31 +1,32 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
 extern "C" {
-extern void* fn_80007F3C(void*);
+extern void* gActorOwnerMeshData(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80014E24(void*, const char*, void*, p32arg);
+extern FE10_PROTO void gModelMaterialHookAddByName(void*, const char*, void*, p32arg);
 #else
-extern void fn_80014E24(void*, const char*, void*, int);
+extern void gModelMaterialHookAddByName(void*, const char*, void*, int);
 #endif
-extern void fn_80014F64(void*, const char*, void*);
+extern void gModelMaterialHookRemoveByName(void*, const char*, void*);
 #if TARGET_PC
-extern FE10_PROTO struct GEntry20 * fn_80008110(void*, const char*);
+extern FE10_PROTO struct GEntry20 * gAnimAncestorFindEntry(void*, const char*);
 #else
-extern int fn_80008110(void*, const char*);
+extern int gAnimAncestorFindEntry(void*, const char*);
 #endif
-extern void fn_800FB9D0(void* m, void* b, void* a, void* t);
-extern void fn_800FBC90(void* m, void* b, void* c, void* d);
-extern void* fn_800F0AF4(int);
-extern void* fn_800F0B04(const char*);
-extern char* fn_800F416C(MapUnit*);
-extern void* fn_8012759C(MapUnit*);
-extern int fn_800F002C(void*, int);
-extern void* fn_800F0CBC(void*, int, int);
+extern void unitModelMaterialBuildPrimary(void* m, void* b, void* a, void* t);
+extern void unitModelMaterialBuildSecondary(void* m, void* b, void* c, void* d);
+extern void* animRecordAt(int);
+extern void* residentRecordFindByName(const char*);
+extern char* unitAnimSetName(MapUnit*);
+extern void* unitEquippedWeaponSlot(MapUnit*);
+extern int unitWeaponAnimKindId(void*, int);
+extern void* unitAnimFilePathResolve(void*, int, int);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8023F8EC(void*);
+extern FE10_PROTO ptr32<void> fileTableDataOfName(void*);
 #else
-extern void* fn_8023F8EC(void*);
+extern void* fileTableDataOfName(void*);
 #endif
 
 #pragma pool_strings on
@@ -60,15 +61,15 @@ static inline void* Data(MapUnit* m) {
     char* s;
     void* r;
     if (m->unkDA >= 0) {
-        return fn_800F0AF4(m->unkDA);
+        return animRecordAt(m->unkDA);
     }
-    s = fn_800F416C(m);
+    s = unitAnimSetName(m);
     if (s == 0 || *s == 0) {
-        return fn_800F0B04("AID_DUMMY");
+        return residentRecordFindByName("AID_DUMMY");
     }
-    r = fn_800F0B04(s);
+    r = residentRecordFindByName(s);
     if (r == 0) {
-        r = fn_800F0B04("AID_DUMMY");
+        r = residentRecordFindByName("AID_DUMMY");
     }
     return r;
 }
@@ -79,25 +80,25 @@ static inline int Weapon(MapUnit* m) {
 #if TARGET_PC   /* mod: in a fight the set is fixed, no lookup */
     if (m->unkD8 >= 0) fe10_bm_weapon_held(m);
 #endif
-    return m->unkD8 >= 0 ? m->unkD8 : fn_800F002C(fn_8012759C(m), 0);
+    return m->unkD8 >= 0 ? m->unkD8 : unitWeaponAnimKindId(unitEquippedWeaponSlot(m), 0);
 }
 #pragma use_lmw_stmw on
-void fn_800F634C(MapUnit* m) {
+void unitModelMaterialsSetup(MapUnit* m) {
     Model* mdl = (Model*)m->model;
-    void* a = fn_80007F3C(mdl);
+    void* a = gActorOwnerMeshData(mdl);
     void* p;
-    fn_80014E24(a, 0, fn_800FB9D0, 1);
-    if (fn_80008110(mdl, "m_haze")) {
-        fn_80014E24(a, "m_haze1", fn_800FBC90, 1);
-        fn_80014E24(a, "m_haze2", fn_800FBC90, 1);
-        fn_80014E24(a, "m_light1", fn_800FBC90, 1);
-        fn_80014F64(a, "m_haze1", fn_800FB9D0);
-        fn_80014F64(a, "m_haze2", fn_800FB9D0);
-        fn_80014F64(a, "m_light1", fn_800FB9D0);
+    gModelMaterialHookAddByName(a, 0, unitModelMaterialBuildPrimary, 1);
+    if (gAnimAncestorFindEntry(mdl, "m_haze")) {
+        gModelMaterialHookAddByName(a, "m_haze1", unitModelMaterialBuildSecondary, 1);
+        gModelMaterialHookAddByName(a, "m_haze2", unitModelMaterialBuildSecondary, 1);
+        gModelMaterialHookAddByName(a, "m_light1", unitModelMaterialBuildSecondary, 1);
+        gModelMaterialHookRemoveByName(a, "m_haze1", unitModelMaterialBuildPrimary);
+        gModelMaterialHookRemoveByName(a, "m_haze2", unitModelMaterialBuildPrimary);
+        gModelMaterialHookRemoveByName(a, "m_light1", unitModelMaterialBuildPrimary);
         {void* b=0;
-        p = fn_800F0CBC(Data(m), Weapon(m), 0);
+        p = unitAnimFilePathResolve(Data(m), Weapon(m), 0);
         if (p) {
-            b = fn_8023F8EC(p);
+            b = fileTableDataOfName(p);
         }
         mdl->unk84 = b;}
     }

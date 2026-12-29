@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -10,49 +11,49 @@ extern char lbl_8038CEA8[];
 extern char lbl_8036EF28[];
 extern char lbl_8038D100[];
 extern void* lbl_804CBE38;
-extern char fn_80006EE0[];
-void fn_80011CBC(void*, void*);
-void* fn_801E2E00(void*, int);
-void fn_8012A850(void*);
+extern char gActorDestroy[];
+void gSceneDeferredCallAdd(void*, void*);
+void* uiListWindowDtor(void*, int);
+void unitCompactItems(void*);
 #if TARGET_PC
-FE10_PROTO int fn_8012B120(void*, p32arg);
-FE10_PROTO void fn_80107C80(p32arg, int, int, int);
+FE10_PROTO int unitItemUseGateWithPrecheck(void*, p32arg);
+FE10_PROTO void itemRowDrawInfoPanel(p32arg, int, int, int);
 #else
-int fn_8012B120(void*, int);
-void fn_80107C80(int, int, int, int);
+int unitItemUseGateWithPrecheck(void*, int);
+void itemRowDrawInfoPanel(int, int, int, int);
 #endif
-void fn_80072ACC(int, int, int, int, int, int, int);
-u32* fn_801E2204(void*, s16*, s16*);
-void* fn_80006E1C(void);
-void fn_80006F20(void*);
+void captionLabelDraw(int, int, int, int, int, int, int);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void* gActorCreate(void);
+void gActorBuffersAllocate(void*);
 #if TARGET_PC
-FE10_PROTO void * fn_800F4544(void*, const char*);
+FE10_PROTO void * unitAnimFilePathLookupByName(void*, const char*);
 #else
-int fn_800F4544(void*, const char*);
+int unitAnimFilePathLookupByName(void*, const char*);
 #endif
 #if TARGET_PC
-FE10_PROTO p32ret fn_8000BD3C(p32arg);
+FE10_PROTO p32ret gAnimClipOpenDefault(p32arg);
 #else
-int fn_8000BD3C(int);
+int gAnimClipOpenDefault(int);
 #endif
-void fn_801D74B4(int, int, int, int, int, int);
-void fn_801DB770(int, int, int, int, int);
-void fn_800720F4(void*, int, int);
-void fn_801D870C(int, int, int, int);
-void fn_801D88F4(int, int, int, int);
-void fn_801D8ADC(int, int, int, int);
-void fn_80107DC4(void*, void*, int, int, f32);
+void panelBorderDrawDepthAdd(int, int, int, int, int, int);
+void unitStatListFrameDraw(int, int, int, int, int);
+void listFrameDrawWithHp(void*, int, int);
+void scrollListBorderFrameDraw(int, int, int, int);
+void scrollListFramePiecesDraw(int, int, int, int);
+void scrollListRowFrameDraw(int, int, int, int);
+void itemRowDrawScrolling(void*, void*, int, int, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80107F24(void*, ptr32<const void>, int, int);
+FE10_PROTO void itemRowDrawWithPrice(void*, ptr32<const void>, int, int);
 #else
-void fn_80107F24(void*, void*, int, int);
+void itemRowDrawWithPrice(void*, void*, int, int);
 #endif
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void* fn_80081194(void*, void*);
-void fn_801E4094(void*);
-void fn_801E5448(void*, void*);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void* spriteCreateActive(void*, void*);
+void uiWindowTaskInit(void*);
+void uiSlideTaskInsertEntry(void*, void*);
 
 #if TARGET_PC
 typedef struct HNode { FE10_P32(struct HNode) prev; FE10_P32(struct HNode) next; FE10_P32(void) val; FE10_P32(void) handle; } HNode;
@@ -176,7 +177,7 @@ static inline void hFree(HMenu* o) {
                         HNode* t;
                         if (h != NULL) {
                             if (h[1] != NULL) {
-                                fn_80011CBC(fn_80006EE0, h[1]);
+                                gSceneDeferredCallAdd(gActorDestroy, h[1]);
                             }
                         }
                         t = p;
@@ -191,11 +192,11 @@ static inline void hFree(HMenu* o) {
 }
 
 #pragma use_lmw_stmw on
-void* fn_801E9270(HMenu* o, int del) {
+void* partnerListWindowDtor(HMenu* o, int del) {
     if (o != NULL) {
         if (o != NULL) {
             hFree(o);
-            fn_801E2E00(o, 0);
+            uiListWindowDtor(o, 0);
         }
         if (del > 0) {
             fn_80079210(o);
@@ -204,10 +205,10 @@ void* fn_801E9270(HMenu* o, int del) {
     return o;
 }
 
-void* fn_801E9348(HMenu* o, int del) {
+void* unitListWindowDtor(HMenu* o, int del) {
     if (o != NULL) {
         hFree(o);
-        fn_801E2E00(o, 0);
+        uiListWindowDtor(o, 0);
         if (del > 0) {
             fn_80079210(o);
         }
@@ -216,7 +217,7 @@ void* fn_801E9348(HMenu* o, int del) {
 }
 #pragma use_lmw_stmw off
 
-void* fn_801E97E4(void* p, int del) {
+void* arrowSpriteTintedDtor(void* p, int del) {
     if (p != NULL) {
         if (p != NULL) {
 #if TARGET_PC
@@ -233,13 +234,13 @@ void* fn_801E97E4(void* p, int del) {
     return p;
 }
 
-int fn_801E9850(void) { return 8; }
-int fn_801E9858(void) { return 0x10; }
-f32 fn_801E9860(void) { return 0.025f; }
+int arrowSpriteTintedFrameHeight(void) { return 8; }
+int arrowSpriteTintedFrameWidth(void) { return 0x10; }
+f32 arrowSpriteTintedScale(void) { return 0.025f; }
 
-void* fn_801E9868(void* p, int del) {
+void* unitItemListDtor(void* p, int del) {
     if (p != NULL) {
-        fn_801E2E00(p, 0);
+        uiListWindowDtor(p, 0);
         if (del > 0) {
             fn_80079210(p);
         }
@@ -299,7 +300,7 @@ static inline void lmSet(LMenu* o, s16 a, s16 b, s16 c, s16 d, s16 e, s16 f) {
     o->x20 = f;
 }
 
-void fn_801E98C0(LMenu* o) {
+void unitItemListLayout(LMenu* o) {
     lmSet(o, 2, 5, lmW(o) - 2, lmH(o) - 5, 0x15, 7);
 }
 
@@ -321,7 +322,7 @@ static inline BOOL slotOk(LMenu* o, int i) {
     return r;
 }
 
-u32 fn_801E9AC4(const LMenu* o) {
+u32 unitItemListCursorPoint(const LMenu* o) {
     s16 q[2];
     s16 p[2];
     int s = o->x50;
@@ -336,10 +337,10 @@ u32 fn_801E9AC4(const LMenu* o) {
     }
     p[0] = s;
     p[1] = y;
-    return *fn_801E2204((void*)o, q, p);
+    return *uiNodeMapPoint((void*)o, q, p);
 }
 
-Slot* fn_801E9B28(LMenu* o) {
+Slot* unitItemListSelectedSlot(LMenu* o) {
     int s = o->x50;
     if (s < 0 || s > 6) {
         return NULL;
@@ -347,34 +348,34 @@ Slot* fn_801E9B28(LMenu* o) {
     return &o->x5c->items[s];
 }
 
-void fn_801E9BE0(LMenu* o) {
+void unitItemListCompact(LMenu* o) {
     if (o->x5c != NULL) {
-        fn_8012A850(o->x5c);
+        unitCompactItems(o->x5c);
     }
 }
 
-Slot* fn_801E9BF4(LMenu* o, int i) {
+Slot* unitItemListSlotAt(LMenu* o, int i) {
     return &o->x5c->items[i];
 }
 
-int fn_801E9C08(LMenu* o, int* a) {
+int unitItemListSlotIsUsable(LMenu* o, int* a) {
     if (o->x74 != NULL) {
         return o->x74(a, o->x78) != 0;
     }
-    return fn_8012B120(o->x5c, *a);
+    return unitItemUseGateWithPrecheck(o->x5c, *a);
 }
 
-void fn_801E9C64(void* o, int a, int b, int c, int d, int e) {
-    fn_80107C80(d, e, a, b);
+void unitItemListRowDraw(void* o, int a, int b, int c, int d, int e) {
+    itemRowDrawInfoPanel(d, e, a, b);
 }
 
-void fn_801E9C7C(void* o, int x, int y, int w, int h, int k) {
-    fn_80072ACC(x + (w >> 1), y + (h >> 1), w, 0x18, 0x19, 0x4c, k);
+void unitItemListMarkerDraw(void* o, int x, int y, int w, int h, int k) {
+    captionLabelDraw(x + (w >> 1), y + (h >> 1), w, 0x18, 0x19, 0x4c, k);
 }
 
-void fn_801EA48C(VO0* o) { o->v24(); }
+void unitItemListUpdate(VO0* o) { o->v24(); }
 
-void* fn_801EA49C(MBase* o, int del) {
+void* unitInfoPanelDtor(MBase* o, int del) {
     if (o != NULL) {
 #if TARGET_PC
         *(uint32_t*)(o) = fe10_c32((const void*)(lbl_8038CEA8));
@@ -382,7 +383,7 @@ void* fn_801EA49C(MBase* o, int del) {
         *(void**)o = lbl_8038CEA8;
 #endif
         if (o->x4c != NULL) {
-            fn_80011CBC(fn_80006EE0, o->x4c);
+            gSceneDeferredCallAdd(gActorDestroy, o->x4c);
             o->x4c = NULL;
         }
         if (del > 0) {
@@ -392,7 +393,7 @@ void* fn_801EA49C(MBase* o, int del) {
     return o;
 }
 
-void fn_801EA518(MBase* o) {
+void unitInfoPanelLayout(MBase* o) {
     o->x12 = 0;
     o->x14 = 0;
     o->x16 = 0x128;
@@ -405,161 +406,161 @@ typedef struct TexH { u32 flags; FE10_P32(u8) x4; u8 pad8[0x44 - 8]; int x44; } 
 typedef struct TexH { u32 flags; u8* x4; u8 pad8[0x44 - 8]; int x44; } TexH;
 #endif
 
-void fn_801EA538(MBase* o, u8* a) {
+void unitPanelModelAttach(MBase* o, u8* a) {
     o->x40 = a;
     if (o->x4c != NULL) {
-        fn_80011CBC(fn_80006EE0, o->x4c);
+        gSceneDeferredCallAdd(gActorDestroy, o->x4c);
         o->x4c = NULL;
     }
     if (a != NULL) {
-        o->x4c = fn_80006E1C();
+        o->x4c = gActorCreate();
         ((TexH*)o->x4c)->x4 = a + 0x28;
         ((TexH*)o->x4c)->flags |= 0xE021A000;
-        ((TexH*)o->x4c)->x44 = fn_8000BD3C(fn_800F4544(a, lbl_8036EF28));
-        fn_80006F20(o->x4c);
+        ((TexH*)o->x4c)->x44 = gAnimClipOpenDefault(unitAnimFilePathLookupByName(a, lbl_8036EF28));
+        gActorBuffersAllocate(o->x4c);
     }
 }
 
-void fn_801EAC6C(MBase* o) {
+void unitParamListDrawFrame(MBase* o) {
     u8* u = o->x40;
     o->v14();
 #if TARGET_PC
-    fn_801D74B4(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (((u8*)fe10_p32(*(u32*)(u + 0xf4))))[8], o->x38);
+    panelBorderDrawDepthAdd(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (((u8*)fe10_p32(*(u32*)(u + 0xf4))))[8], o->x38);
 #else
-    fn_801D74B4(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (*(u8**)(u + 0xf4))[8], o->x38);
+    panelBorderDrawDepthAdd(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (*(u8**)(u + 0xf4))[8], o->x38);
 #endif
 }
 
-void fn_801EB3DC(MBase* o) {
+void unitStatListDrawFrame(MBase* o) {
     u8* u = o->x40;
     o->v14();
 #if TARGET_PC
-    fn_801D74B4(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (((u8*)fe10_p32(*(u32*)(u + 0xf4))))[8], o->x38);
+    panelBorderDrawDepthAdd(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (((u8*)fe10_p32(*(u32*)(u + 0xf4))))[8], o->x38);
 #else
-    fn_801D74B4(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (*(u8**)(u + 0xf4))[8], o->x38);
+    panelBorderDrawDepthAdd(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), (*(u8**)(u + 0xf4))[8], o->x38);
 #endif
-    fn_801DB770(0x8f, 0xb, 0x78, 0x58, o->x38);
+    unitStatListFrameDraw(0x8f, 0xb, 0x78, 0x58, o->x38);
     switch (o->x44) {
     case 1:
-        fn_800720F4(u, -6, -0x68);
+        listFrameDrawWithHp(u, -6, -0x68);
         break;
     }
 }
 
-int fn_801EB904(void) { return 0x1c; }
-int fn_801EB90C(void) { return 0x1c; }
+int unitParamListRowHeight(void) { return 0x1c; }
+int unitStatListRowHeight(void) { return 0x1c; }
 
-void fn_801EB914(LMenu* o) {
+void unitStatListLayout(LMenu* o) {
     lmSet(o, 5, 2, lmW(o) - 5, lmH(o) - 2, 8, 0xe);
 }
 
-void* fn_801EB968(void* p, int del) {
+void* unitStatListDtor(void* p, int del) {
     if (p != NULL && del > 0) {
         fn_80079210(p);
     }
     return p;
 }
 
-void fn_801EB9A8(LMenu* o) {
+void unitParamListLayout(LMenu* o) {
     lmSet(o, 5, 2, lmW(o) - 5, lmH(o) - 2, 0x17, 0xa);
 }
 
-void* fn_801EB9FC(void* p, int del) {
+void* unitParamListDtor(void* p, int del) {
     if (p != NULL && del > 0) {
         fn_80079210(p);
     }
     return p;
 }
 
-void fn_801EBA3C(MBase* o) {
+void pageScrollListBorderDraw(MBase* o) {
     o->v14();
-    fn_801D870C(0, 0, (s16)(o->xe - o->xa), 0x10);
+    scrollListBorderFrameDraw(0, 0, (s16)(o->xe - o->xa), 0x10);
 }
 
-void fn_801EBA94(MBase* o, int x, int y, int d, void** p, void* k) {
+void pageScrollListRowDraw(MBase* o, int x, int y, int d, void** p, void* k) {
 #if TARGET_PC
     void* v = fe10_p32(*(u32*)(void*)p);
 #else
     void* v = *p;
 #endif
     int w;
-    fn_80107DC4(v, k, x, y, o->v68());
-    fn_8007E154();
-    fn_8007E720(1.8f);
-    fn_8007E164();
+    itemRowDrawScrolling(v, k, x, y, o->v68());
+    gfxStateBegin();
+    gfxDepthAdd(1.8f);
+    gfxStateEnd();
     w = o->x1e;
     w = (s16)(o->v3C() - w * 2);
-    fn_801D8ADC(x, (s16)(y + o->v40() - 10), w, 0x10);
-    fn_8007E154();
-    fn_8007E720(-1.8f);
-    fn_8007E164();
+    scrollListRowFrameDraw(x, (s16)(y + o->v40() - 10), w, 0x10);
+    gfxStateBegin();
+    gfxDepthAdd(-1.8f);
+    gfxStateEnd();
 }
 
-void fn_801EBB6C(MBase* o) {
+void tabScrollListBorderDraw(MBase* o) {
     o->v14();
-    fn_801D870C(0, 0, (s16)(o->xe - o->xa), 0x10);
+    scrollListBorderFrameDraw(0, 0, (s16)(o->xe - o->xa), 0x10);
 }
 
-void fn_801EBBC4(MBase* o, int x, int y, int d, void** p, void* k) {
+void tabScrollListRowDraw(MBase* o, int x, int y, int d, void** p, void* k) {
 #if TARGET_PC
     void* v = fe10_p32(*(u32*)(void*)p);
 #else
     void* v = *p;
 #endif
     int w;
-    fn_80107DC4(v, k, x, y, o->v68());
-    fn_8007E154();
-    fn_8007E720(1.8f);
-    fn_8007E164();
+    itemRowDrawScrolling(v, k, x, y, o->v68());
+    gfxStateBegin();
+    gfxDepthAdd(1.8f);
+    gfxStateEnd();
     w = o->x1e;
     w = (s16)(o->v3C() - w * 2);
-    fn_801D8ADC(x, (s16)(y + o->v40() - 10), w, 0x10);
-    fn_8007E154();
-    fn_8007E720(-1.8f);
-    fn_8007E164();
+    scrollListRowFrameDraw(x, (s16)(y + o->v40() - 10), w, 0x10);
+    gfxStateBegin();
+    gfxDepthAdd(-1.8f);
+    gfxStateEnd();
 }
 
-void fn_801EBC9C(MBase* o) {
+void scrollListBorderDraw(MBase* o) {
     o->v14();
-    fn_801D88F4(0, 0, (s16)(o->xe - o->xa), 0x10);
+    scrollListFramePiecesDraw(0, 0, (s16)(o->xe - o->xa), 0x10);
 }
 
-void fn_801EBCF4(MBase* o, int x, int y, int d, void** p, void* k) {
+void scrollListRowDraw(MBase* o, int x, int y, int d, void** p, void* k) {
     int w;
 #if TARGET_PC   /* p -> 32-bit item slot (lwz) */
-    fn_80107F24(fe10_p32(*(u32*)(void*)p), k, x, y);
+    itemRowDrawWithPrice(fe10_p32(*(u32*)(void*)p), k, x, y);
 #else
-    fn_80107F24(*p, k, x, y);
+    itemRowDrawWithPrice(*p, k, x, y);
 #endif
-    fn_8007E154();
-    fn_8007E720(1.8f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(1.8f);
+    gfxStateEnd();
     w = o->x1e;
     w = (s16)(o->v3C() - w * 2);
-    fn_801D8ADC(x, (s16)(y + o->v40() - 10), w, 0x10);
-    fn_8007E154();
-    fn_8007E720(-1.8f);
-    fn_8007E164();
+    scrollListRowFrameDraw(x, (s16)(y + o->v40() - 10), w, 0x10);
+    gfxStateBegin();
+    gfxDepthAdd(-1.8f);
+    gfxStateEnd();
 }
 
-f32 fn_801EBDC4(u8* o) { return *(f32*)(o + 0xd8); }
-int fn_801EBDCC(void) { return 0x1c; }
-s16 fn_801EBDD4(MBase* o) { return o->x16 - o->x12; }
-f32 fn_801EBDE8(u8* o) { return *(f32*)(o + 0xa8); }
-int fn_801EBDF0(void) { return 0x1c; }
-s16 fn_801EBDF8(MBase* o) { return o->x16 - o->x12; }
-int fn_801EBE0C(void) { return 0x1c; }
-s16 fn_801EBE14(MBase* o) { return o->x16 - o->x12; }
+f32 pageScrollListPriceRate(u8* o) { return *(f32*)(o + 0xd8); }
+int pageScrollListRowHeight(void) { return 0x1c; }
+s16 pageScrollListInnerWidth(MBase* o) { return o->x16 - o->x12; }
+f32 tabScrollListPriceRate(u8* o) { return *(f32*)(o + 0xa8); }
+int tabScrollListRowHeight(void) { return 0x1c; }
+s16 tabScrollListInnerWidth(MBase* o) { return o->x16 - o->x12; }
+int scrollListRowHeight(void) { return 0x1c; }
+s16 scrollListInnerWidth(MBase* o) { return o->x16 - o->x12; }
 
 typedef struct PTw { u8 pad[0x42]; s16 x42; int x44; int x48; } PTw;
 
-void fn_801EBE28(MBase* o, void* a, int b, int c) {
+void procBaseItemListPageFlipSpawn(MBase* o, void* a, int b, int c) {
     if (b != o->v34()) {
-        PTw* p = (PTw*)fn_80081194(lbl_8038D100, a);
+        PTw* p = (PTw*)spriteCreateActive(lbl_8038D100, a);
         if (p != NULL) {
-            fn_801E4094(p);
+            uiWindowTaskInit(p);
         }
-        fn_801E5448(p, o);
+        uiSlideTaskInsertEntry(p, o);
         *((u8*)o + 0x50) = 1;
         p->x42 = 4;
         p->x44 = b;
@@ -568,14 +569,14 @@ void fn_801EBE28(MBase* o, void* a, int b, int c) {
 }
 
 #if TARGET_PC
-void* fn_801EBED0(u8* o) { return *(void**)(((u8*)fe10_p32(*(u32*)(o + 0xf8))) + 0x40); }
+void* scrollListGetListNumber(u8* o) { return *(void**)(((u8*)fe10_p32(*(u32*)(o + 0xf8))) + 0x40); }
 #else
-void* fn_801EBED0(u8* o) { return *(void**)(*(u8**)(o + 0xf8) + 0x40); }
+void* scrollListGetListNumber(u8* o) { return *(void**)(*(u8**)(o + 0xf8) + 0x40); }
 #endif
 
-void fn_801EBEDC(MBase* o) { o->v30(lbl_804CBE38); }
+void scrollListRestoreListNumber(MBase* o) { o->v30(lbl_804CBE38); }
 
-void fn_801EBEF0(u8* o, void* v) {
+void scrollListSetListNumber(u8* o, void* v) {
 #if TARGET_PC
     *(u32*)(((u8*)fe10_p32(*(u32*)(o + 0xf8))) + 0x40) = fe10_c32((const void*)(v));
 #else

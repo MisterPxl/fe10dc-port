@@ -2,7 +2,7 @@
    the current chapter, like Divine Pulse / the Turnwheel of later Fire Emblem games.
 
    Core (rewind.cpp, fe10_host_rt): snapshots in the game's own in-memory state stream (the one
-   the tutorial demo uses, rS fn_8024C2B4 / fn_8024C434), the per-chapter use counter and the
+   the tutorial demo uses, rS gameSnapshotWrite / gameSnapshotRead), the per-chapter use counter and the
    settings. UI (rewind_ui.cpp, fe10_gfx): the overlay and the mod menu section. */
 #ifndef FE10_REWIND_H
 #define FE10_REWIND_H
@@ -12,10 +12,10 @@ extern "C" {
 #endif
 
 /* ---- game hooks (TARGET_PC blocks) ---- */
-void fe10_rewind_map_start(int resume); /* rT fn_80044588: the map was resumed from a suspend
+void fe10_rewind_map_start(int resume); /* rT mapMainResumeFromSuspend: the map was resumed from a suspend
                                            save (a map that appears otherwise counts as fresh) */
 
-int fe10_rewind_gameover(void);         /* rT-side hook (rD fn_800A1D40): "gf_gameover" is set. 1 = caught:
+int fe10_rewind_gameover(void);         /* rT-side hook (rD gameEndFlagsDispatch): "gf_gameover" is set. 1 = caught:
                                            the caller clears the flag; the port rewinds to the newest
                                            step once the free cursor is back. 0 = real Game Over */
 void fe10_rewind_set_notify(void (*fn)(const char* text, int warn));   /* message sink (rewind_ui.cpp) */

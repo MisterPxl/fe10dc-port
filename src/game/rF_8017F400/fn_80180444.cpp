@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 extern "C" {
 
 /* bubble sort keys/vals by key */
-void fn_80180444(Track* p)
+void eventArrowSortPointsByFrame(Track* p)
 {
     int i, j;
     s32 tk;
@@ -22,23 +23,23 @@ void fn_80180444(Track* p)
     }
 }
 
-void fn_801804F8(Track* p, s32 key, const Vec& val)
+void eventArrowPathAddPoint(Track* p, s32 key, const Vec& val)
 {
     p->vals[p->count] = val;
     p->keys[p->count] = key;
     p->count++;
-    fn_80180444(p);
+    eventArrowSortPointsByFrame(p);
     p->unk18 = p->keys[p->count - 1];
 }
 
-void fn_80180598(Track* p, s32 x)
+void eventArrowStartExtend(Track* p, s32 x)
 {
     p->unk14 = p->unk10;
     p->unk18 = x;
     p->unk1C = 0.0f;
 }
 
-void fn_801805D4(Track* p)
+void moveArrowStartFadeOut(Track* p)
 {
     p->unk6 = 1;
 }

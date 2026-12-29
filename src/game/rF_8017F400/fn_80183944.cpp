@@ -1,4 +1,5 @@
-/* fn_80183944 (map country label): exact (round m6). fn_801813D0 (same Wide() body) is in its own file.
+#include "game/names.h"
+/* worldMapPointEffectCreate (map country label): exact (round m6). faceCoordAspectAdjust (same Wide() body) is in its own file.
    Lever: the halved red byte is a named int computed BEFORE the zero-initialised colour temp
    (`int r = col[0] >> 1; LCol c = {0,0,0,0}; c.r = r; c.g = col[1] >> 1; ...`), so it gets r5 and the zero r4,
    with the byte stores in r,g,b order. */
@@ -15,14 +16,14 @@ typedef struct Spr { u8 pad[0x30]; FE10_P32(Gfx) g; } Spr;
 #else
 typedef struct Spr { u8 pad[0x30]; Gfx* g; } Spr;
 #endif
-extern int fn_801D09F0(void);
-extern Spr* fn_800E3C04(const char*, void*);
-extern void fn_800E48AC(Spr*, f32, f32, f32);
-extern void fn_800E4AD4(Spr*, f32);
+extern int widescreenFlagGet(void);
+extern Spr* effectNodeCreateByNameOnScreen(const char*, void*);
+extern void effectSetPosition(Spr*, f32, f32, f32);
+extern void effectSetUniformSize(Spr*, f32);
 extern char lbl_8036BA4C[];
 static inline f32 Wide(GMap* m, f32 x) {
     f32 lo, w, c, hi, off;
-    if (fn_801D09F0() == 0) return x;
+    if (widescreenFlagGet() == 0) return x;
     c = (304.0f - m->x10) / m->x18;
     w = 608.0 / m->x18;
     lo = c - 0.5f * w;
@@ -38,7 +39,7 @@ static inline void Half(Spr* s, u8* col) {
     c.r = r; c.g = col[1] >> 1; c.b = col[2] >> 1;
     SetC(s->g, c);
 }
-void fn_80183944(
+void worldMapPointEffectCreate(
 #if TARGET_PC
 GMap* m, int idx, int x, int y, fe10_rgba colv, f32 sc
 #else
@@ -55,11 +56,11 @@ GMap* m, int idx, int x, int y, u8* col, f32 sc
     e = (GMap*)((u8*)m + idx * 8);
     e->lab[0].a = 1;
     e->lab[0].b = 0;
-    e->lab[0].obj = fn_800E3C04(lbl_8036BA4C + 0x8d, m->x248);
+    e->lab[0].obj = effectNodeCreateByNameOnScreen(lbl_8036BA4C + 0x8d, m->x248);
     s = (Spr*)e->lab[0].obj;
-    fn_800E48AC(s, Wide(m, x), y, 0.0f);
+    effectSetPosition(s, Wide(m, x), y, 0.0f);
     s->g->x8 = 0x3a7;
-    fn_800E4AD4(s, 0.2f * sc);
+    effectSetUniformSize(s, 0.2f * sc);
     Half(s, col);
     s->g->x18 |= 0x08001004;
 }

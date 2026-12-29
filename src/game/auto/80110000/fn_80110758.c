@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80110758(u32 arg0) {
+s32 weaponKindIsTome(u32 arg0) {
     if ((arg0 >= 6U) && (arg0 <= 0xAU)) {
         return 1;
     }

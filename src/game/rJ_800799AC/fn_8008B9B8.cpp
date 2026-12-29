@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* MSL-style red-black tree: rebalance after inserting x (the colour is bit 0 of the parent word, 1 = red).
  * Names follow the usual __tree_balance_after_insert shape; guessed. */
 #include "game/rJ_800799AC/types.h"
 #if TARGET_PC
-/* Host: Wii layout (0x10-byte nodes from the game heap; m2c fn_8008BD3C reads the
+/* Host: Wii layout (0x10-byte nodes from the game heap; m2c treeFindLowerBound reads the
    links at Wii offsets), links as 32-bit window addresses: docs/port/P3_BOOT.md 3 */
 struct Node {
     FE10_P32(Node) left;
@@ -51,7 +52,7 @@ static inline void rotateRight(Node* x, Node*& root) {
     x->setParent(y);
 }
 extern "C" {
-void fn_8008B9B8(Node* x, Node* root) {
+void rbTreeInsertFixup(Node* x, Node* root) {
     x->setRed();
     while (x != root && x->parent()->isRed()) {
         Node* g = x->parent()->parent();

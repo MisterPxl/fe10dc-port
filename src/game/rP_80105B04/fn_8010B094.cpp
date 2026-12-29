@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 /* Item table: lbl_804CB7D4, count lbl_804CB7D0, 0xB4 bytes each. */
 #if TARGET_PC
@@ -33,7 +34,7 @@ int fn_80291188(const char* a, const char* b);
 int fn_802912A4(const char* a, const char* b, int n);
 char* strcpy(char* a, const char* b);
 
-ItemRec* fn_8010B094(int id) {
+ItemRec* chapterDataFind(int id) {
     int n = lbl_804CB7D0;
     ItemRec* p = lbl_804CB7D4;
     int i;
@@ -43,7 +44,7 @@ ItemRec* fn_8010B094(int id) {
     }
     return 0;
 }
-ItemRec* fn_8010B100(const char* name) {
+ItemRec* chapterRecordByName(const char* name) {
     int n;
     ItemRec* p;
     int i;
@@ -55,7 +56,7 @@ ItemRec* fn_8010B100(const char* name) {
     }
     return 0;
 }
-int fn_8010B260(u8* s) {
+int idPrefixKindFromString(u8* s) {
     if (s == 0) return 0;
     if (s[1] == 'I' && s[2] == 'D' && s[3] == '_') {
         switch ((s8)s[0]) {
@@ -76,7 +77,7 @@ int fn_8010B260(u8* s) {
     if (fn_802912A4((char*)s, lbl_80367F68 + 0xBB, 5) == 0) return 0xA;
     return 0;
 }
-char* fn_8010B384(int a, int b) {
+char* articleTextForKind(int a, int b) {
     if (b) {
         switch (a) {
         case 0: return lbl_80367F68 + 0xC1;
@@ -94,11 +95,11 @@ char* fn_8010B384(int a, int b) {
     }
     return lbl_80367F68 + 0xC1;
 }
-#if TARGET_PC   /* these four read the deployment record (fn_8010BCBC, native 32-bit slots), not the BE item table */
+#if TARGET_PC   /* these four read the deployment record (spawnRecordRead, native 32-bit slots), not the BE item table */
 struct DepRec { FE10_P32(char) name; u8 pad4[0x10]; FE10_P32(char) a[7]; FE10_P32(char) b[5]; };
 #define ItemRec DepRec
 #endif
-char* fn_8010B528(ItemRec* r, int i) {
+char* spawnRecordItemName(ItemRec* r, int i) {
     char* p;
     if (r->a[i]) {
         strcpy(lbl_803EC2D8, r->a[i]);
@@ -114,7 +115,7 @@ char* fn_8010B528(ItemRec* r, int i) {
     }
     return 0;
 }
-u8 fn_8010B5AC(ItemRec* r, int i) {
+u8 spawnRecordItemFlags(ItemRec* r, int i) {
     u8 f = 0;
     char buf[0x20];
     char* p;
@@ -135,7 +136,7 @@ u8 fn_8010B5AC(ItemRec* r, int i) {
     }
     return f;
 }
-char* fn_8010B6D8(ItemRec* r, int i) {
+char* spawnRecordSkillName(ItemRec* r, int i) {
     char* p;
     if (r->b[i]) {
         strcpy(lbl_803EC2F8, r->b[i]);
@@ -151,7 +152,7 @@ char* fn_8010B6D8(ItemRec* r, int i) {
     }
     return 0;
 }
-u8 fn_8010B75C(ItemRec* r, int i) {
+u8 spawnRecordSkillFlags(ItemRec* r, int i) {
     u8 f = 0;
     char buf[0x20];
     char* p;
@@ -191,41 +192,41 @@ struct Tile { u8 pad[8]; u8* obj; };
 struct Tgt { u8 pad[0xA]; s8 x, y; };
 extern MapHdr lbl_803EC898;
 extern u8 lbl_803CB770[];
-int fn_80117A0C(void* u, s8 x, s8 y);
-Tile* fn_801181E8(void* m, s8 x, s8 y);
+int mapCellIsOutside(void* u, s8 x, s8 y);
+Tile* mapCellTerrainRecord(void* m, s8 x, s8 y);
 #if TARGET_PC
-FE10_PROTO struct Trap * fn_80066130(void* m, s8 x, s8 y, int k);
+FE10_PROTO struct Trap * mapObjFindAt(void* m, s8 x, s8 y, int k);
 #else
-int fn_80066130(void* m, s8 x, s8 y, int k);
+int mapObjFindAt(void* m, s8 x, s8 y, int k);
 #endif
 #if TARGET_PC
-FE10_PROTO p32ret fn_8012CF28(int x, int y);
+FE10_PROTO p32ret unitFindAtTile(int x, int y);
 #else
-int fn_8012CF28(int x, int y);
+int unitFindAtTile(int x, int y);
 #endif
 
 #pragma use_lmw_stmw on
-int fn_8010B7F8(UnitP* u, int x, int y, u32 t, int n, Tgt** list) {
+int spawnTileCheck(UnitP* u, int x, int y, u32 t, int n, Tgt** list) {
     int i;
     int r;
     if (x < 0 || y < 0 || x >= lbl_803EC898.w || y >= lbl_803EC898.h) return 0;
-    if (t != fn_80117A0C(&lbl_803EC898, x, y)) return 0;
+    if (t != mapCellIsOutside(&lbl_803EC898, x, y)) return 0;
     if (list) {
         for (i = 0; i < n; i++) {
             if (x == (*list)->x && y == (*list)->y) return 0;
             list++;
         }
     }
-    if (fn_801181E8(&lbl_803EC898, x, y)->obj[7] & 1) return 0;
-    if (fn_80066130(lbl_803CB770, x, y, 0xC)) return 0;
+    if (mapCellTerrainRecord(&lbl_803EC898, x, y)->obj[7] & 1) return 0;
+    if (mapObjFindAt(lbl_803CB770, x, y, 0xC)) return 0;
     u->flags |= 0x800000000ULL;
-    r = fn_8012CF28(x, y);
+    r = unitFindAtTile(x, y);
     u->flags &= ~0x800000000ULL;
     return r == 0;
 }
 
-#define R8() fn_80109A18(s)
-#define R32() fn_80109A88(s)
+#define R8() bufReadU8(s)
+#define R32() bufReadBE32(s)
 #if TARGET_PC
 struct ItemFull {   /* host: Wii layout (0x68 bytes, filled from deployment files) */
     u16 a0, a2;
@@ -253,24 +254,24 @@ struct ItemFull {
 };
 #endif
 extern char lbl_80368054[];
-u16 fn_80109A2C(u8** s);
-u8 fn_80109A18(u8** s);
+u16 bufReadBE16(u8** s);
+u8 bufReadU8(u8** s);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_80109A88(u8** s);
+FE10_PROTO ptr32<void> bufReadBE32(u8** s);
 #else
-void* fn_80109A88(u8** s);
+void* bufReadBE32(u8** s);
 #endif
-u8 fn_801194FC(void* s);
+u8 affinityIndexFromName(void* s);
 
 #if TARGET_PC
 void fe10_scripts_deploy(void* rec); /* port/mods */
 #endif
-void fn_8010BCBC(u8** s, ItemFull* r, u8 id, int kind) {
+void spawnRecordRead(u8** s, ItemFull* r, u8 id, int kind) {
     int i;
     switch (kind) {
     case 7:
-        r->a0 = fn_80109A2C(s);
-        r->a2 = fn_80109A2C(s);
+        r->a0 = bufReadBE16(s);
+        r->a2 = bufReadBE16(s);
         r->p4 = R32();
         r->p8 = R32();
         r->xe = R8();
@@ -293,7 +294,7 @@ void fn_8010BCBC(u8** s, ItemFull* r, u8 id, int kind) {
         r->x65 = R8();
         r->x66 = R8();
         R8();
-        r->x64 = fn_801194FC(R32());
+        r->x64 = affinityIndexFromName(R32());
         for (i = 0; i < 7; i++) r->w14[i] = R32();
         for (i = 0; i < 5; i++) r->w30[i] = R32();
         r->p44 = R32();

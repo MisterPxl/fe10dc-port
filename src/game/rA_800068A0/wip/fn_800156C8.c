@@ -1,7 +1,8 @@
-/* fn_800156C8: near miss, 47 of 141 words differ. Depends on types and helpers from ../fn_80016368.c; goes there in address order. */
-void fn_800156C8(PActor* a) {
+#include "game/names.h"
+/* gParticleEmittersTimeStep: near miss, 47 of 141 words differ. Depends on types and helpers from ../fn_80016368.c; goes there in address order. */
+void gParticleEmittersTimeStep(PActor* a) {
     PState* st = a->s;
-    f32 frame = fn_800081B4(a);
+    f32 frame = gAnimGetTime(a);
     PInfo* info = st->info;
     int i = 0;
     PBuf* b = st->buf;

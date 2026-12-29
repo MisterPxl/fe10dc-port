@@ -1,7 +1,8 @@
+#include "game/names.h"
 /* Free camera update, mode 0: pitch and distance from the pad axes. */
 #include "game/rH_80112B48/campad.h"
 extern "C" {
-void fn_80131628(Cam* c) {
+void todayCameraPadControl(Cam* c) {
     if (lbl_804CB5B8->v48() & 0x40) {
         c->mode = (c->mode + 1) & 3;
         c->f0C = c->v18(c->mode);

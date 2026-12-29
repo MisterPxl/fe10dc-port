@@ -13,7 +13,7 @@
 
 namespace fe10::fe::events_base {
 
-// Name registry hashes (rO fn_80076F54 / fn_80076D48): the bucket is hash37 % 0x7EB, a node
+// Name registry hashes (rO residentSymbolFind / residentSymbolAdd): the bucket is hash37 % 0x7EB, a node
 // matches by hash31 alone (the game never compares the names).
 constexpr uint32_t registryBuckets = 0x7EB;
 inline uint32_t hash37(const char* s) {
@@ -62,12 +62,12 @@ inline bool valid_chapter_id(const char* cid) {
     }
     return true;
 }
-// "WSHOP_ITEMS_<cid>" / "ISHOP_ITEMS_<cid>" (the labels fn_801D36B4 / fn_801D35E0 build), or "".
+// "WSHOP_ITEMS_<cid>" / "ISHOP_ITEMS_<cid>" (the labels basesWeaponShopOpen / basesItemShopOpen build), or "".
 inline std::string shop_label(int kind, const char* cid) {
     if ((kind != WeaponShop && kind != ItemShop) || !valid_chapter_id(cid)) return {};
     return std::string(kind == WeaponShop ? "WSHOP_ITEMS_" : "ISHOP_ITEMS_") + cid;
 }
-// One stock entry as the shop reads it (rI fn_80205778): a name slot, then byte +4 "one-time"
+// One stock entry as the shop reads it (rI procBaseWeaponShopSpawn): a name slot, then byte +4 "one-time"
 // and byte +5 the bit that marks it bought. 8 bytes per entry, a null name ends the list.
 inline void put_entry(uint8_t* slot, uint32_t name, bool limited, int flag) {
     memcpy(slot, &name, 4); // native order: the shop reads slots below 0x80430000 natively
@@ -136,7 +136,7 @@ inline PatchResult patch_messages(const std::vector<uint8_t>& in, const std::map
     return PatchOk;
 }
 
-// A loaded IS container (rO fn_80075874: header words and tables in native order, data still
+// A loaded IS container (rO residentDataLink: header words and tables in native order, data still
 // big-endian, +0x1F = 1 once its labels are registered) that holds the text at data offset
 // `offset` under label `id`, the way message files do: no pointer table, no second label table,
 // and a label of that name pointing exactly at the text. `bytes` is the container from its

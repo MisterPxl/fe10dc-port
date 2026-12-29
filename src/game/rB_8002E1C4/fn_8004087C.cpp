@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Range-action tile marking: five byte-identical callbacks (8004087C, 80040BE0, 80040F44, 800412A8,
  * 80041598) written from one macro. Mark every listed tile, then the target tile and the tile mirrored
  * through the acting unit. The gx/gy accessors set the register ranks. */
@@ -105,23 +106,23 @@ extern u8 lbl_803CB770[];
 extern Item lbl_803CA800;
 extern MapState lbl_803EC898;
 extern int lbl_803E7320[];
-MapThing* fn_80066130(void* p, s8 x, s8 y, int n);
-ItemData* fn_8010B204(u8 id);
-void fn_80110BB4(Item* it, ItemData* d);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32 x, f32 y, f32 a, f32 b);
-void fn_8007E7DC(u8 c);
-MapUnit* fn_800CFB0C(void* p);
-void fn_800E48AC(Effect* e, f32 x, f32 y, f32 z);
-Pos* fn_800CFD18(void* layer, int i);
+MapThing* mapObjFindAt(void* p, s8 x, s8 y, int n);
+ItemData* itemRecordById(u8 id);
+void itemSlotInit(Item* it, ItemData* d);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32 x, f32 y, f32 a, f32 b);
+void gfxSetAlphaScale(u8 c);
+MapUnit* armyUnitRecordFromIndex(void* p);
+void effectSetPosition(Effect* e, f32 x, f32 y, f32 z);
+Pos* recordListAt(void* layer, int i);
 #if TARGET_PC
-FE10_PROTO struct TileEntry * fn_800CFCB4(void* layer, s8 x, s8 y);
+FE10_PROTO struct TileEntry * recordListFindByPair(void* layer, s8 x, s8 y);
 #else
-int fn_800CFCB4(void* layer, s8 x, s8 y);
+int recordListFindByPair(void* layer, s8 x, s8 y);
 #endif
-void fn_80114B44(MapState* m, int a, int b);
-void fn_8013F1C4(void);
+void mapPlaneFill(MapState* m, int a, int b);
+void moveLimitViewStart(void);
 
 static inline void setTile(s8 x, s8 y)
 {
@@ -139,7 +140,7 @@ void name(Win* self, Ctx* c) \
 {\
     int i;\
     for (i = 0; i < lbl_803E7320[0]; i++) {\
-        Pos* p = fn_800CFD18(lbl_803E7320, i);\
+        Pos* p = recordListAt(lbl_803E7320, i);\
         lbl_803EC898.x710e[p->x + (p->y << 6)] = 1;\
         lbl_803EC898.xd18e[p->x + (p->y << 6)] = 0;\
     }\
@@ -148,21 +149,21 @@ void name(Win* self, Ctx* c) \
         s8 cy = gy(c);\
         s8 ux = lbl_803CA870.x11;\
         s8 uy = lbl_803CA870.x12;\
-        if (fn_800CFCB4(lbl_803E7320, cx, cy) == 0) return;\
+        if (recordListFindByPair(lbl_803E7320, cx, cy) == 0) return;\
         setTile(cx, cy);\
         {\
         s8 nx = ux * 2 - cx;\
         s8 ny = uy * 2 - cy;\
-        if (fn_800CFCB4(lbl_803E7320, nx, ny) == 0) return;\
+        if (recordListFindByPair(lbl_803E7320, nx, ny) == 0) return;\
         setTile(nx, ny);\
         }\
     }\
 }
 
-RANGE_TILES(fn_8004087C)
-RANGE_TILES(fn_80040BE0)
-RANGE_TILES(fn_80040F44)
-RANGE_TILES(fn_800412A8)
-RANGE_TILES(fn_80041598)
+RANGE_TILES(previewHurtOrStatusSlot1CMarkTargets)
+RANGE_TILES(previewValiantTargetsSlot1CMarkTargets)
+RANGE_TILES(previewHostileTwoFlagSlot1CMarkTargets)
+RANGE_TILES(previewFriendlyArrowSpawnSlot1CMarkTargets)
+RANGE_TILES(previewOwnTeamFlaggedSlot1CMarkTargets)
 #pragma use_lmw_stmw reset
 }

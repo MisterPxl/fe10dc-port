@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_8004B870 (round 22 draft, not compared at a counted level: `other`).
+ * commandMenuDescriptorsStaticInit (round 22 draft, not compared at a counted level: `other`).
  * Static initialiser (__sinit) of the translation unit around 0x8004xxxx whose file-static data pool
  * is lbl_8037B268 (.data, scripts) and whose .bss pool is lbl_803CAA20 (0x118 bytes of objects).
  * It sets, in this order in the original:
@@ -8,8 +9,8 @@
  *   - eighteen 12-byte objects {script, vtable, u16, u16} in the .bss pool and one 8-byte {script,
  *     vtable} object in .sbss (lbl_804CB3B0). Each constructor first stores the base vtable
  *     lbl_80383F28 and then its own; three classes have a middle class (lbl_803804E4, lbl_80380050);
- *   - an item slot (FSlot, 0x28 bytes) at lbl_803CAAE0, constructed by fn_80111B34 and registered
- *     for destruction (fn_80111C24) with its record at lbl_803CAAD4 (= pool + 0xB4);
+ *   - an item slot (FSlot, 0x28 bytes) at lbl_803CAAE0, constructed by itemSlotClearReturnSelf and registered
+ *     for destruction (itemSlotDtor) with its record at lbl_803CAAD4 (= pool + 0xB4);
  *   - an item reference at lbl_804CB3E8 (pointer 0, kind 2, flag: the `if (p) flag = ...` of the
  *     Ref constructor is kept by the compiler here as a real test of the constant 0).
  * Every store was extracted from the original by symbolic evaluation of the asm, and the same
@@ -62,7 +63,7 @@ struct ItemRef {            FE10_P32(u8) p;
     u8 flag;
 };
 #else
-struct ItemRef {            /* 8 bytes: item pointer, kind, flag (as in fn_8004B03C) */
+struct ItemRef {            /* 8 bytes: item pointer, kind, flag (as in skillTableStoreIfRoom) */
     u8* p;
     u8 kind;
     u8 flag;
@@ -219,8 +220,8 @@ extern u8 lbl_803CAAE0[0x28];            /* FSlot */
 extern ScriptObj lbl_803CAB08, lbl_803CAB14, lbl_803CAB20, lbl_803CAB2C;
 extern ScriptRef lbl_804CB3B0;
 extern ItemRef lbl_804CB3E8;
-void* fn_80111B34(void* slot);
-void* fn_80111C24(void* slot, int del);
+void* itemSlotClearReturnSelf(void* slot);
+void* itemSlotDtor(void* slot, int del);
 void* __register_global_object(void* obj, void* dtor, void* rec);
 
 }
@@ -253,7 +254,7 @@ static inline void Init(ScriptObj* o, const void* script, const void* vt)
     o->vt = vt;
 }
 
-extern "C" void fn_8004B870(void)
+extern "C" void commandMenuDescriptorsStaticInit(void)
 {
     u8* p;
     lbl_804CB2D8 = lbl_8037D210;
@@ -352,7 +353,7 @@ extern "C" void fn_8004B870(void)
     lbl_804CB3DC = lbl_8037BE08;
     lbl_804CB3F0 = lbl_8037BDA8;
 
-    __register_global_object(fn_80111B34(lbl_803CAAE0), (void*)fn_80111C24, &lbl_803CAAD4);
+    __register_global_object(itemSlotClearReturnSelf(lbl_803CAAE0), (void*)itemSlotDtor, &lbl_803CAAD4);
 
     Init(&lbl_803CAB08, FE10_PB(0x148), lbl_8037B690);
     Init(&lbl_803CAB14, FE10_PB(0x198), lbl_8037B5FC);

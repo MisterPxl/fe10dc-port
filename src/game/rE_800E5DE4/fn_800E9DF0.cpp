@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -27,16 +28,16 @@ struct V : Vec { V(const Vec& o) { x = o.x; y = o.y; z = o.z; } };
 extern "C" {
 extern Snd* lbl_804CB5B8;
 extern u8 lbl_803EC898[];
-extern f32 fn_801142F0(void*, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
+extern f32 mapSurfaceHeightAt(void*, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
 extern void fn_80312654(f32 (*)[4], int, f32);
 extern void fn_80312DB4(f32 (*)[4], const Vec*, Vec*);
-extern void fn_800E48AC(Cmd*, f32, f32, f32);
-extern void fn_800E4918(Cmd*, f32);
-extern void fn_8013C14C(int, int, void*, f32);
-extern void fn_802549C4(const char*, const Vec&, f32);
+extern void effectSetPosition(Cmd*, f32, f32, f32);
+extern void effectSetAngleXOrRandom(Cmd*, f32);
+extern void procMapQuakeSpawn(int, int, void*, f32);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
 #pragma pool_strings on
 void pool_707c() {
     const char* volatile s;
@@ -84,7 +85,7 @@ void pool_707c() {
 }
 
 static inline void SetCol(Cmd* c, int a) { GXColor col = {0x80, 0x80, 0x80, a}; GXColor t = col; c->ctl->col = t; }
-int fn_800E9DF0(Cmd* c) {
+int ballistaArrowFly(Cmd* c) {
     Sh* p = c->proc;
     if (p->h80 >= p->h82) return 0;
     p->h80++;
@@ -106,13 +107,13 @@ int fn_800E9DF0(Cmd* c) {
 /*E*/
     ax = (f32)p->x0 + 0.5f;
     ay = (f32)p->y0 + 0.5f;
-    az = fn_801142F0(lbl_803EC898, ax, ay);
+    az = mapSurfaceHeightAt(lbl_803EC898, ax, ay);
     bx = (f32)p->x1 + 0.5f;
     by = (f32)p->y1 + 0.5f;
-    bz = fn_801142F0(lbl_803EC898, bx, by);
-    x = fn_8001EF30(ax, bx, p->h82, p->h80);
-    y = fn_8001EF30(ay, by, p->h82, p->h80);
-    z = fn_8001EF30(az, bz, p->h82, p->h80);
+    bz = mapSurfaceHeightAt(lbl_803EC898, bx, by);
+    x = lerpFloat(ax, bx, p->h82, p->h80);
+    y = lerpFloat(ay, by, p->h82, p->h80);
+    z = lerpFloat(az, bz, p->h82, p->h80);
     int a = 0xFF;
     f32 m[3][4];
     Vec v = {0.0f, 0.0f, 0.0f};
@@ -122,16 +123,16 @@ int fn_800E9DF0(Cmd* c) {
     d = 0.75f * v.z;
     h = 0.5f * p->h82;
     if (p->h80 < h) {
-        r = z + fn_8001EBC8(2, -0.25f, -d, h, p->h80);
-        s = fn_8001EBC8(2, -5.0f, 0.0f, h, p->h80);
-        a = fn_8001EBC8(2, 0.0f, 255.0f, h, p->h80);
+        r = z + easeOutCurve(2, -0.25f, -d, h, p->h80);
+        s = easeOutCurve(2, -5.0f, 0.0f, h, p->h80);
+        a = easeOutCurve(2, 0.0f, 255.0f, h, p->h80);
     } else {
-        r = z + fn_8001ECE4(2, -d, 0.0f, h, p->h80 - h);
-        s = fn_8001ECE4(2, 0.0f, 5.0f, h, p->h80 - h);
+        r = z + easeInCurve(2, -d, 0.0f, h, p->h80 - h);
+        s = easeInCurve(2, 0.0f, 5.0f, h, p->h80 - h);
     }
-    fn_800E48AC(c, x, y, r);
+    effectSetPosition(c, x, y, r);
     SetCol(c, a);
-    fn_800E4918(c, s);
+    effectSetAngleXOrRandom(c, s);
     if (p->h80 >= p->h82) c->ctl->flags &= ~0x800;
     }
     return 0;

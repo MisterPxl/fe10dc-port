@@ -277,7 +277,7 @@ counts game frames beside it does not (title of the chapter card, movies without
 `FE10_FAST` runs stay fast. `FE10_TRACE_TURBO=1` prints the start and end of each movie.
 
 Units standing on the map keep their normal tempo while turbo or a scene tempo (`speed.enemy`
-etc.) is on: rE fn_800F7D04 steps every map unit, original map model or battle model, and
+etc.) is on: rE unitModelAnimAdvance steps every map unit, original map model or battle model, and
 advances idle motions (`wait_N` and `twait_N`, the wounded stance) by the real time since the last game
 frame (`fe10_map_idle_step`, gameplay.cpp) instead of one frame. Walking, attacks and everything
 else run at the turbo speed. At normal speed and in `FE10_FAST` runs the step is exactly one
@@ -293,12 +293,12 @@ for (attacks, spells, doors, fades) stay fast.
 ## Level-ups (item 17, 2026-11-19)
 
 Menu section "Game rules", settings.ini `[rules] levelups = original | fixed | max` (default
-original), live. The level-up stat roll is `fn_8006D2C8(growth, blossom)` (rO, one 0..99 roll per
-stat via `fn_80089D68`; growths of 100+ give whole points first, Blossom rolls twice), called
-for the 8 stats by `fn_8006D380` (caps each gain at the room left, at least one stat) and,
-for BEXP, by `fn_8006D790` (exactly three stats). Found by tracing the roll callers during a
+original), live. The level-up stat roll is `statGrowthRollCount(growth, blossom)` (rO, one 0..99 roll per
+stat via `randPercentCheck`; growths of 100+ give whole points first, Blossom rolls twice), called
+for the 8 stats by `levelUpGainsRoll` (caps each gain at the room left, at least one stat) and,
+for BEXP, by `levelUpGainsApply` (exactly three stats). Found by tracing the roll callers during a
 forced level-up (`FE10_TRACE_RNG=1` prints every chance roll with its caller; bot `setexp 6 99`
-+ `act 6 1 1` from prologue_pp1). On the host `fn_8006D380` calls `fe10_levelup_gain`
++ `act 6 1 1` from prologue_pp1). On the host `levelUpGainsRoll` calls `fe10_levelup_gain`
 (port/rvl-extra/gameplay.cpp): original = the game's roll; fixed = no randomness, gain =
 round((growth x level)/100) minus the same for level-1 (a counter starting at 50, Blossom as
 its doubled chance); max = every stat with growth > 0 rises. Caps, the at-least-one rule and the
@@ -311,11 +311,11 @@ Menu section "Game Rules", settings.ini `[rules] unlock_hard = on | off` (defaul
 In the US release the new-game difficulty window offers Easy / Normal / Hard (message ids
 `FM_NORMAL` / `FM_HARD` / `FM_MANIAC`, difficulty 0 / 1 / 2); Hard is drawn grey and refused
 (SFX_SYS_MISS1) until a game was cleared on Normal. That is the original lock, not a port bug:
-`fn_80194D58` (input, asm 0x80194DC0 `lwz r0, 0x20(r3); rlwinm. r0, r0, 0, 29, 29`) and
-`fn_8019A82C` (draw) test bit 2 of the system data clear flags (`fn_8024BC94()` +0x20, saved at
-system block 0x1C; `fn_80245614` sets 2/4/8/1 for clears on difficulty 0/1/2/3). On the host
+`procRankSeleWinUpdate` (input, asm 0x80194DC0 `lwz r0, 0x20(r3); rlwinm. r0, r0, 0, 29, 29`) and
+`fileMenuDrawRankPrompt` (draw) test bit 2 of the system data clear flags (`saveSystemBlockAddress()` +0x20, saved at
+system block 0x1C; `saveEntryAddRecord` sets 2/4/8/1 for clears on difficulty 0/1/2/3). On the host
 both checks also ask `fe10_unlock_hard()` (gameplay.cpp); the flag in the save stays as it is.
-The chosen value goes the normal way (`lbl_804CB93A` → `fn_800609D8(lbl_803CAB38, 1, 2, 1)`,
+The chosen value goes the normal way (`lbl_804CB93A` → `newGameStateInit(lbl_803CAB38, 1, 2, 1)`,
 header +0x35, options +0x11).
 Test (playtest.py --fast, fresh NAND): new_game presses to the difficulty window (frame 5800), UP
 (wraps Easy -> Hard), 2 = confirm: the prologue starts and the new slot has difficulty 2 in its
@@ -334,12 +334,12 @@ Everything defaults to the original behaviour; all switches are live.
 | `speed.enemy` | 1, 2, 3, 5 | ... for the whole phase of another army (`E_BMapMain` runs and the phase side lbl_803CAB38+0x11 is not the player), its battle scenes and EXP windows included (the higher of the two factors). At 3x and 5x outside battle scenes only every 3rd / 5th frame is drawn (dynamic render skip, `fe10_gfx_set_scene_render_every`, gx_aurora.cpp), so the host draws ~60 frames a second; vsync is off while any scene factor is above 1 |
 | `speed.enemy_button` | removed 2026-12-23 | A stepped `speed.enemy` during the enemy phase; the key is ignored in older settings files |
 | `speed.windows` | 1, 2, 3 | ... while `E_ExpWindow` / `E_GrowSeq` (EXP bar, level-up) run |
-| `battle.anims` | game, map, off | fn_801220A0 replaces the Attack Animations option (before the "at home" and By Unit rules) |
-| `text.instant` | off, on | fn_80148D44 prints whole pages and fn_80151DE8 skips `[W]` pauses, as Message Speed "Max" |
-| `text.auto` | off, slow, normal, fast | fn_80151AA0 (`[A]` wait) gives its wait proc (fn_801519B8, advances when its counter reaches 1) a timeout: 75/45/20 frames + 5/4/2 frames per character printed on the page |
-| `text.skip_read` | off, on | each conversation text is hashed (FNV-1a 64) when it starts (fn_8014BC80, fn_8014BED4, fn_8014C148) and added to `$FE10_USER_DIR/read_text.bin` when the next text starts or the Talk proc is gone; a text already in the set makes fn_8014D220 act as if the skip button (pad 0x800, Wii 1; see INPUT.md "Game pad bits") was pressed, so the game's own skip runs (flag rules such as `[sd]` still apply) |
-| `map.danger_zone` | off, on | fn_80117A84 (part of the per-move grid rebuild fn_80114D00) marks the threat area of every enemy unit as if the player had marked each one (unit flag 0x800, the game's own orange-bordered tiles drawn by fn_8013F3D8). Only armies hostile to the player are marked: the game's own filter (fn_8010E41C mode 1) is "hostile to the side whose phase it is", which without this check marked the player's own units during the enemy phase. Like single marks, the zone is hidden during the enemy phase. Switching it calls fn_80114D00 at the next free map cursor of the player phase |
-| `map.danger_color` | original (default), yellow, green, pink, white | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
+| `battle.anims` | game, map, off | unitSideFromFlags replaces the Attack Animations option (before the "at home" and By Unit rules) |
+| `text.instant` | off, on | talkMessageUpdate prints whole pages and procMessWaitSpawn skips `[W]` pauses, as Message Speed "Max" |
+| `text.auto` | off, slow, normal, fast | messageCmdKeyWaitFade (`[A]` wait) gives its wait proc (procTalkKeyWait2Update, advances when its counter reaches 1) a timeout: 75/45/20 frames + 5/4/2 frames per character printed on the page |
+| `text.skip_read` | off, on | each conversation text is hashed (FNV-1a 64) when it starts (talkOpenByName, talkOpenById, talkTextSetById) and added to `$FE10_USER_DIR/read_text.bin` when the next text starts or the Talk proc is gone; a text already in the set makes messageSkipReadyUpdate act as if the skip button (pad 0x800, Wii 1; see INPUT.md "Game pad bits") was pressed, so the game's own skip runs (flag rules such as `[sd]` still apply) |
+| `map.danger_zone` | off, on | mapDangerAreaRebuild (part of the per-move grid rebuild mapUnitsAndFogRefresh) marks the threat area of every enemy unit as if the player had marked each one (unit flag 0x800, the game's own orange-bordered tiles drawn by mapTerrainOverlayDraw). Only armies hostile to the player are marked: the game's own filter (armyRelationTableBuild mode 1) is "hostile to the side whose phase it is", which without this check marked the player's own units during the enemy phase. Like single marks, the zone is hidden during the enemy phase. Switching it calls mapUnitsAndFogRefresh at the next free map cursor of the player phase |
+| `map.danger_color` | original (default), yellow, green, pink, white | colour register 4 of the marked-area pass (rL mapTerrainOverlayDrawSetup, restored after the hidden-items veil in mapTerrainOverlayDraw) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
 | `map.battle_models_on_map` | off, on | Prototype, restart needed: chosen map units are drawn with their battle-scene model (zu/) instead of the map model (ymu/); see [BATTLE_MODELS.md](BATTLE_MODELS.md). `map.battle_models_scale` (default 1.8) and `map.battle_models_units` (`<ymu>=<zu>:<weapon pak>,...`) tune it; `map.battle_models_motions` = map (default: map-model motions retargeted by tools/mods/battle_retarget.py, mod folder `battle-models/motions`) or battle; env `FE10_BATTLE_MODELS=0/1`, `FE10_BATTLE_MODELS_SCALE`, `FE10_BATTLE_MODELS_UNITS`, `FE10_BATTLE_MODELS_MOTIONS`; `map.battle_models_weapons` = `<ymu>=<xwp>@<node>[*scale],...` overrides the weapon of the equipped item |
 | `map.battle_models_stances` | on, off | Units with a battle model stand and run like in battle where the review of 2026-12-26 chose it, by the weapon in hand (sword, lance, bow, none, ...); off = map motions everywhere. See [BATTLE_MODELS.md](BATTLE_MODELS.md) |
 
@@ -353,9 +353,9 @@ switch tests, e.g. `3000:map.danger_zone=on` from prologue_pp1).
 `map.hidden_items` (off | on, default off; menu "Mods" > "Hidden items"). Buried treasures
 are chapter-script events: kind 4 (area x0,y0,x1,y1,army,flag) whose flag name starts with the
 Shift-JIS text 埋宝 (埋宝１..), body `GetRndTreasure(item, flag)`; they fire only while the flag is
-unset (fn_8009F768). `fe10_hidden_begin()` (gameplay.cpp) walks the event list (fn_800C3BC8,
-names via fn_8009D948, flag table lbl_803CAB38 +0x144 names / +0x344 hashes / +0x544 bits) and
-builds a 64x64 mask of the tiles of every unfound treasure. fn_8013F3D8 (marked-tile draw) then
+unset (eventNodeMatchActionArea). `fe10_hidden_begin()` (gameplay.cpp) walks the event list (scriptNodeNext,
+names via scriptNodeStringAt, flag table lbl_803CAB38 +0x144 names / +0x344 hashes / +0x544 bits) and
+builds a 64x64 mask of the tiles of every unfound treasure. mapTerrainOverlayDraw (marked-tile draw) then
 draws a soft light veil per tile (Veil()): stacked translucent layers (corner texel of the
 tile-border texture, colour register 4 with low alpha) add up to a gradient: 12 ground octagons
 (halo) and 14 tapered columns in the x-z plane whose bases step up and tops sway, the whole
@@ -367,7 +367,7 @@ Found treasures vanish because the script sets the flag. Spoiler by nature (show
 Digging can fail: GetRndTreasure (startup.cmb) only works for force 0 and succeeds when unit
 field 0xC (UnitGet(u, 0xc)) >= GetRnd(101), or always on a tile with TT kind 0x15; only success
 calls `set(flag)`. A failed dig keeps the flag clear, so the veil stays, as the treasure does.
-`map.treasure_sure` (off | on, default off; menu "Mods" > "Always find treasure"): fn_80097DF8
+`map.treasure_sure` (off | on, default off; menu "Mods" > "Always find treasure"): scriptGetTT
 (script GetTT) answers 1 for kind 0x15, which only GetRndTreasure asks, so v3 = rnd and the dig
 always succeeds (the game's own "sure" path; the following ClrTT finds no entry and does nothing).
 Tested 2026-11-21 from ch1_5_pp1 with the bot (Ilyana unit 25: turn 1 to 4,6, turn 2 to 3,3, Wait):
@@ -376,11 +376,11 @@ veil stays). Bot notes: the first OK on a unit opens the Movement Cost tutorial 
 twice declines it and deselects.
 
 While a tutorial script (T0x.cmb) runs the chapter script is suspended (magic `cmbS`), the event
-walker fn_800C3BC8 skips it and no veil is drawn (the game does not check those events either).
+walker scriptNodeNext skips it and no veil is drawn (the game does not check those events either).
 
 Test: `FE10_NAND_TEMPLATE=private/saves/ch1_5_pp1` (1-5 = C0106, treasures at 3,3 and 11,11),
 settings `[map] hidden_items=on`, `FE10_TRACE_HIDDEN=1` (scripts, events, tile count),
-`FE10_HID_TEST_SET=N` calls the script command `set` (fn_8009317C) for 埋宝２ at the N-th draw:
+`FE10_HID_TEST_SET=N` calls the script command `set` (scriptSet) for 埋宝２ at the N-th draw:
 the count drops 2 -> 1 and the veil at 11,11 is gone in the next frame (checked 2026-11-21).
 
 ## Checkpoints (2026-12-24)

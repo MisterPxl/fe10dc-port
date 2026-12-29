@@ -1,4 +1,5 @@
-/* fn_801818E0: world map per-frame update. */
+#include "game/names.h"
+/* worldMapDispUpdateStep: world map per-frame update. */
 #include "game/rF_8017F400/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -49,12 +50,12 @@ typedef struct GMap {
 #define OS_BUS_CLOCK (*(u32*)0x800000F8)
 #endif
 extern OSTime OSGetTime(void);
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
-extern void fn_800E57B4(Spr*, int, int);
-extern int fn_801D09F0(void);
+extern f32 easeValue(int, f32, f32, f32, f32);
+extern void effectSetPositionOnGround(Spr*, int, int);
+extern int widescreenFlagGet(void);
 extern void fn_8031292C(f32*, f32, f32, f32);
 extern void fn_80312344(f32*, void*);
-extern void fn_80081A90(void*);
+extern void nodeDestroy(void*);
 typedef struct Col { u8 r, g, b, a; } Col;
 static inline void PutC(Gfx* g, Col c) { g->x64 = c.r; g->x65 = c.g; g->x66 = c.b; g->x67 = c.a; }
 static inline void PutC2(Gfx* g, Col c0, u8 a) { Col c; c.r = c0.r; c.g = c0.g; c.b = c0.b; c.a = a; PutC(g, c); }
@@ -65,7 +66,7 @@ static inline void SetA(Spr* s, u8 a) {
 }
 static inline void Wr1(Spr* s, u8 a) { SetA(s, a); }
 static inline void Wr2(Spr* s, u8 a) { Wr1(s, a); }
-void fn_801818E0(GMap* m) {
+void worldMapDispUpdateStep(GMap* m) {
     /*P*/
     E2* f;
     int i2;
@@ -81,14 +82,14 @@ void fn_801818E0(GMap* m) {
 #endif
     if (m->x252) {
         m->x252--;
-        m->x10 = fn_8017F68C(m->x2c, m->x258, m->x25c, m->x254 - m->x252, m->x254);
-        m->x14 = fn_8017F68C(m->x2c, m->x260, m->x264, m->x254 - m->x252, m->x254);
-        m->x18 = fn_8017F68C(m->x2c, m->x268, m->x26c, m->x254 - m->x252, m->x254);
-        m->x1c = fn_8017F68C(m->x2c, m->x270, m->x274, m->x254 - m->x252, m->x254);
+        m->x10 = easeValue(m->x2c, m->x258, m->x25c, m->x254 - m->x252, m->x254);
+        m->x14 = easeValue(m->x2c, m->x260, m->x264, m->x254 - m->x252, m->x254);
+        m->x18 = easeValue(m->x2c, m->x268, m->x26c, m->x254 - m->x252, m->x254);
+        m->x1c = easeValue(m->x2c, m->x270, m->x274, m->x254 - m->x252, m->x254);
     }
     if (m->x24c) {
         m->x24c--;
-        m->x28 = (int)fn_8017F68C(0, m->x250, m->x251, m->x24e - m->x24c, m->x24e);
+        m->x28 = (int)easeValue(0, m->x250, m->x251, m->x24e - m->x24c, m->x24e);
     }
     e = m->e1;
     for (i = 0; i < 10; i++, e++) {
@@ -99,10 +100,10 @@ void fn_801818E0(GMap* m) {
             o->g->x8 = (int)(m->x244 - 2.0f);
             a = 1.6842105f * m->x18;
             b = 1.6964285f * m->x1c;
-            fn_800E57B4(o, (int)(304.0f * a + m->x10), (int)(229.0f * b + m->x14));
+            effectSetPositionOnGround(o, (int)(304.0f * a + m->x10), (int)(229.0f * b + m->x14));
             {
             f32 off;
-            if (fn_801D09F0()) off = 0.022f; else off = 0.0f;
+            if (widescreenFlagGet()) off = 0.022f; else off = 0.0f;
             fn_8031292C(mtx[0], a + off, b, 1.0f);
             }
             fn_80312344(mtx[0], o->g->x68);
@@ -113,7 +114,7 @@ void fn_801818E0(GMap* m) {
             if (n <= 0) {
                 e->x1 = 0;
                 if (o) {
-                    fn_80081A90(e->x8);
+                    nodeDestroy(e->x8);
                     e->x8 = 0;
                 }
             } else {
@@ -145,7 +146,7 @@ void fn_801818E0(GMap* m) {
             if (n <= 0) {
                 f->x0 = 0;
                 if (o) {
-                    fn_80081A90(f->x4);
+                    nodeDestroy(f->x4);
                     f->x4 = 0;
                 }
             } else {
@@ -181,13 +182,13 @@ void fn_801818E0(GMap* m) {
     case 0:
         if (m->x216 > 0) {
             m->x216--;
-            m->x21a = (int)fn_8017F68C(0, 0.0f, 255.0f, m->x216, m->x218);
+            m->x21a = (int)easeValue(0, 0.0f, 255.0f, m->x216, m->x218);
         }
         break;
     case 1:
         if (m->x216 > 0) {
             m->x216--;
-            m->x21a = (int)fn_8017F68C(0, 0.0f, 255.0f, m->x216, m->x218);
+            m->x21a = (int)easeValue(0, 0.0f, 255.0f, m->x216, m->x218);
         }
         break;
     }

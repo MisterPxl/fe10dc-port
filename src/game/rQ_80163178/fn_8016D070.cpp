@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* AI: small predicates and map helpers. */
 #include "game/rQ_80163178/types.h"
 #pragma use_lmw_stmw on
@@ -51,10 +52,10 @@ struct F3 {
     void* a;
     void* b;
 #if TARGET_PC
-    /* port: the walks of fn_8016CB18 (vtable lbl_80387790) and fn_8017244C (lbl_803877C0) call
-       fn_8016CF78 / fn_8017293C, which take this object as an FF and store the tile they reach
+    /* port: the walks of aiFillTargetListInReach (vtable lbl_80387790) and aiSmiteTargetsInReachCollect (lbl_803877C0) call
+       aiTileCallbackVisitNeighboursIfFree / aiTileCallbackAddIfFreeAlt, which take this object as an FF and store the tile they reach
        in FF::x/y, the 2 bytes after these 3 pointers. On the Wii they land in the caller's stack
-       padding; on Win64 (3 x 8-byte pointers) they landed on fn_8016CB18's return address, which
+       padding; on Win64 (3 x 8-byte pointers) they landed on aiFillTargetListInReach's return address, which
        then returned into the middle of an instruction (EXCEPTION_ILLEGAL_INSTRUCTION in the
        Prologue's first enemy phase, docs/port/WINDOWS.md). Keep room for them. */
     s8 x;
@@ -75,9 +76,9 @@ static inline Unit* UnitGet(int id) {
     }
     return 0;
 }
-extern "C" int fn_8010E398(void*, void*);
+extern "C" int armyRelation(void*, void*);
 static inline BOOL Same0(Unit* a, Unit* b) {
-    return (u8)fn_8010E398(a->team, b->team) == 0;
+    return (u8)armyRelation(a->team, b->team) == 0;
 }
 extern "C" {
 extern ListHdr lbl_803E7320[];
@@ -92,12 +93,12 @@ FE10_PROTO extern void *lbl_804CA520;
 extern u32 lbl_804CA500;
 extern u32 lbl_804CA520;
 #endif
-u8* fn_80066130(u8*, int, int, int);
-u8** fn_80077064(u8*);
-int fn_8011F0E0(Unit*, Inv*);
+u8* mapObjFindAt(u8*, int, int, int);
+u8** residentDataFindByName(u8*);
+int unitCanStealItem(Unit*, Inv*);
 int fn_80291188(const char*, u8*);
-void fn_80116658(Map*, int, int);
-int fn_80116A68(Map*, s8*, s8*, int, u8*);
+void mapPathDownhillWalkFrom(Map*, int, int);
+int mapPathFindBest(Map*, s8*, s8*, int, u8*);
 extern Unit* lbl_804CB810;
 extern u8 lbl_803CAB38[];
 extern u8 lbl_8036B268[];
@@ -114,61 +115,61 @@ FE10_PROTO extern void *lbl_804CA5C0;
 #else
 extern u32 lbl_804CA5C0;
 #endif
-int fn_800A05B0(int, int, int);
-void fn_800CFB34(ListHdr*);
-void fn_80039708(void*, int, int);
-void fn_800398E0(void*, int);
-void fn_800392FC(void*, int, int);
-void fn_800394E0(void*, int, int);
+int kind5NodeExists(int, int, int);
+void pairListInit(ListHdr*);
+void neighboursTilesVisitAll(void*, int, int);
+void tilesInReachVisit(void*, int);
+void neighbourUnitsOpenVisit(void*, int, int);
+void neighboursTilesOpenVisit(void*, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(ListHdr*, int, int, u8, p32arg);
+FE10_PROTO void recordListAppendInit(ListHdr*, int, int, u8, p32arg);
 #else
-void fn_800CFC50(ListHdr*, int, int, u8, int);
+void recordListAppendInit(ListHdr*, int, int, u8, int);
 #endif
 #if TARGET_PC
-FE10_PROTO struct TileEntry * fn_800CFCB4(ListHdr*, int, int);
+FE10_PROTO struct TileEntry * recordListFindByPair(ListHdr*, int, int);
 #else
-int fn_800CFCB4(ListHdr*, int, int);
+int recordListFindByPair(ListHdr*, int, int);
 #endif
-int fn_8012BA20(Unit*, void*);
-u8 fn_80110DA8(Inv*);
-int fn_8010E398(void*, void*);
+int unitCanUseWeaponItem(Unit*, void*);
+u8 itemSlotMight(Inv*);
+int armyRelation(void*, void*);
 int fn_8028DB44(int);
-u8 fn_801107C0(u8*, Unit*);
-u8 fn_801107A0(u8*, Unit*);
-u8 fn_801107B8(u8*, Unit*);
-u8 fn_80110880(u8*, Unit*);
-s8 fn_8012408C(Unit*);
-void fn_80170738(Unit*, u8, u8);
-void fn_80170998(Unit*, u8, u8);
-int fn_8012BB48(Unit*, void*);
-void fn_801151BC(Map*, Unit*);
-int fn_801D09F0(void);
-s8 fn_80244CDC(void);
-void fn_8023F1A0(void*, int);
-int fn_8023F880(void*);
+u8 itemMaxRangeWithSkill(u8*, Unit*);
+u8 itemMinRangeBase(u8*, Unit*);
+u8 itemMinRangeByte(u8*, Unit*);
+u8 itemMaxRange(u8*, Unit*);
+s8 unitEffectiveMovement(Unit*);
+void aiMarkThreatRangeWithSkills(Unit*, u8, u8);
+void aiMarkThreatRangeNoSkills(Unit*, u8, u8);
+int unitCanUseStaffItem(Unit*, void*);
+void mapMoveCostGridBuildForUnit(Map*, Unit*);
+int widescreenFlagGet(void);
+s8 languageSlotIndex(void);
+void filePreloadByName(void*, int);
+int fileTableIsReady(void*);
 #if TARGET_PC
-FE10_PROTO void fn_80168BC0(void* p);
-FE10_PROTO int fn_8011B77C(void*, p32arg);
+FE10_PROTO void aiPerformStart(void* p);
+FE10_PROTO int skillTableHasName(void*, p32arg);
 #else
-int fn_80168BC0(void* p);
-int fn_8011B77C(void*, u32);
+int aiPerformStart(void* p);
+int skillTableHasName(void*, u32);
 #endif
-void fn_80114888(Map*, int);
-void fn_80114B44(Map*, int, int);
-void fn_80165F94(Unit*, int, int);
-u32 fn_8016CDEC(Unit*, void*);
+void mapPlaneSelect(Map*, int);
+void mapPlaneFill(Map*, int, int);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
+u32 aiStealFromBestListedUnit(Unit*, void*);
 
-u32 fn_8016D070(void) {
+u32 aiModeFlag1Set(void) {
     return (u16)(lbl_804183F0.flags & 1) != 0;
 }
-u32 fn_8016D090(void) {
+u32 aiVersusModeActive(void) {
     return (u16)(lbl_804183F0.flags & 0x10) != 0;
 }
 #if TARGET_PC
 extern int fe10_enraged(void*); /* fn_8010889C.cpp */
 #endif
-u32 fn_8016D0B0(Unit* u) {
+u32 aiTeamIsAutomatic(Unit* u) {
     int side;
 #if TARGET_PC
     if (u && fe10_enraged((u8*)u + 0x110)) return 0; /* no order holds it */
@@ -185,7 +186,7 @@ u32 fn_8016D0B0(Unit* u) {
     }
     return 1;
 }
-int fn_8016D11C(Unit* u) {
+int aiMoveLimitHpOrDefault(Unit* u) {
     int v = lbl_804183F0.op;
     int r;
     switch (v) {
@@ -199,57 +200,57 @@ int fn_8016D11C(Unit* u) {
     return r;
 }
 
-int fn_8016D144(Unit* u) {
+int aiBestWeaponSlot(Unit* u) {
     Inv* p = u->inv;
     int r = -1;
     u8 m = 0;
     int i;
     for (i = 0; i < 7; i++, p++) {
         if (!p || !p->item) break;
-        if (fn_8012BA20(u, p->item) && m < fn_80110DA8(p)) {
-            m = fn_80110DA8(p);
+        if (unitCanUseWeaponItem(u, p->item) && m < itemSlotMight(p)) {
+            m = itemSlotMight(p);
             r = (s8)i;
         }
     }
     return r;
 }
 
-u32 fn_8016D1DC(s8 x, s8 y, int k, int a) {
+u32 aiEventNodeAtOrAround(s8 x, s8 y, int k, int a) {
     if (!a) {
-        return fn_800A05B0((u8)k, x, y);
+        return kind5NodeExists((u8)k, x, y);
     } else {
         struct { void* vt; u32 k; } f;
         f.vt = lbl_80387800;
-        fn_800CFB34(lbl_803E7320);
+        pairListInit(lbl_803E7320);
         f.k = k;
-        fn_80039708(&f, x, y);
+        neighboursTilesVisitAll(&f, x, y);
         return lbl_803E7320->n != 0;
     }
 }
 
-int fn_8017062C(int x, int y, int x2, int y2, int r) {
+int mapDistanceWithin(int x, int y, int x2, int y2, int r) {
     return r >= ABS(x - x2) + ABS(y - y2);
 }
 
-void fn_80170910(Unit* u, Inv* p) {
-    s8 a = p->item ? fn_801107A0(p->item, u) : 0;
-    s8 b = p->item ? fn_801107C0(p->item, u) : 0;
-    fn_80170738(u, a, b);
+void aiMarkItemThreatRangeWithSkills(Unit* u, Inv* p) {
+    s8 a = p->item ? itemMinRangeBase(p->item, u) : 0;
+    s8 b = p->item ? itemMaxRangeWithSkill(p->item, u) : 0;
+    aiMarkThreatRangeWithSkills(u, a, b);
 }
-void fn_80170B70(Unit* u, Inv* p) {
-    s8 a = p->item ? fn_801107B8(p->item, u) : 0;
-    s8 b = p->item ? fn_80110880(p->item, u) : 0;
-    fn_80170998(u, a, b);
+void aiMarkItemThreatRangeNoSkills(Unit* u, Inv* p) {
+    s8 a = p->item ? itemMinRangeByte(p->item, u) : 0;
+    s8 b = p->item ? itemMaxRange(p->item, u) : 0;
+    aiMarkThreatRangeNoSkills(u, a, b);
 }
 
-int fn_80170D64(Unit* u) {
+int aiUpdateStaffFlags(Unit* u) {
     Inv* p = u->inv;
     int r = 0;
     int i;
     for (i = 0; i < 7; i++, p++) {
         u8 k;
         if (!p || !p->item) break;
-        if (fn_8012BB48(u, p->item)) {
+        if (unitCanUseStaffItem(u, p->item)) {
             r = 1;
             u->w3B4 |= 0x80;
             k = p->item ? p->item[0x14] : 0x13;
@@ -263,17 +264,17 @@ int fn_80170D64(Unit* u) {
     return r;
 }
 
-int fn_80170E60(Unit* u) {
+int aiUpdateWeaponRangeFlags(Unit* u) {
     Inv* p = u->inv;
     int r = 0;
     int i;
     for (i = 0; i < 7; i++, p++) {
         if (!p || !p->item) break;
-        if (fn_8012BA20(u, p->item)) {
-            if ((u8)(p->item ? fn_801107A0(p->item, u) : 0) == 1) {
+        if (unitCanUseWeaponItem(u, p->item)) {
+            if ((u8)(p->item ? itemMinRangeBase(p->item, u) : 0) == 1) {
                 u->w3B4 |= 0x800;
             }
-            if ((u8)(p->item ? fn_801107C0(p->item, u) : 0) > 1) {
+            if ((u8)(p->item ? itemMaxRangeWithSkill(p->item, u) : 0) > 1) {
                 u->w3B4 |= 0x1000;
             }
             r = 1;
@@ -282,89 +283,89 @@ int fn_80170E60(Unit* u) {
     return r;
 }
 
-void fn_8017244C(void* a, void* b) {
+void aiSmiteTargetsInReachCollect(void* a, void* b) {
     F3 f(lbl_803877C0, a, b);
     ListHdr* l = lbl_803E7320;
-    fn_800CFB34(l);
-    fn_800398E0(&f, 0);
+    pairListInit(l);
+    tilesInReachVisit(&f, 0);
 }
 
 void fn_8016CD04_(void);
 
-void fn_80174FAC(void) {
+void activeUnitMarkActedFlagAlt(void) {
     lbl_803CA870.unit->flags |= 1;
 }
 
-void fn_8017504C(void* parent) {
-    fn_80081194(lbl_80387878, parent);
+void procCpVersusSpawn(void* parent) {
+    spriteCreateActive(lbl_80387878, parent);
 }
 
-void fn_80175294(void) {
-    fn_8023F1A0(lbl_803878F0[fn_80244CDC()][fn_801D09F0()], 0x2a0);
+void openingLogoPreloadFile(void) {
+    filePreloadByName(lbl_803878F0[languageSlotIndex()][widescreenFlagGet()], 0x2a0);
 }
-void fn_801752E4(void* p) {
-    if (fn_8023F880(lbl_803878F0[fn_80244CDC()][fn_801D09F0()])) {
-        fn_80083B78(p);
+void openingLogoUnblockWhenReady(void* p) {
+    if (fileTableIsReady(lbl_803878F0[languageSlotIndex()][widescreenFlagGet()])) {
+        nodeUnblock(p);
     }
 }
-void fn_80175DC0(void* p) {
-    if (!fn_80083B84(lbl_80387928)) {
-        fn_80083B78(p);
+void procOpeningLogoWaitUpdate(void* p) {
+    if (!procFindByScript(lbl_80387928)) {
+        nodeUnblock(p);
     }
 }
 #if TARGET_PC
 int fe10_strap_screen(void);   /* gx_aurora.cpp */
 #endif
-void fn_80175E04(void* p) {
+void openingLogoStart(void* p) {
 #if TARGET_PC
     /* port: the Wii Remote notice pages (wrist strap, hold sideways) are skipped;
        FE10_STRAP_SCREEN=1 shows them as on the Wii */
     if (!fe10_strap_screen()) return;
 #endif
-    fn_80081194(lbl_803879D4, p);
-    fn_80081050(lbl_80387928, (void*)6);
+    spriteCreateActive(lbl_803879D4, p);
+    procCreate(lbl_80387928, (void*)6);
 }
-u32 fn_8016CD04(Unit* u, void* f) {
+u32 aiSearchStealTarget(Unit* u, void* f) {
     Map* m = &lbl_803EC898;
-    if (!fn_8011B77C(u->skills, lbl_804CA5C0)) {
+    if (!skillTableHasName(u->skills, lbl_804CA5C0)) {
         return 0;
     }
     if ((lbl_804183F0.flags & 2) || (u->w3B4 & 0x7000000)) {
-        fn_80114B44(m, 6, -1);
-        fn_80114888(m, 6);
+        mapPlaneFill(m, 6, -1);
+        mapPlaneSelect(m, 6);
         m->cur[u->x + u->y * 0x40] = 0;
     } else {
-        fn_80165F94(u, 6, -1);
+        aiBuildMoveRangeOwnArmy(u, 6, -1);
     }
-    return fn_8016CDEC(u, f);
+    return aiStealFromBestListedUnit(u, f);
 }
 
 u32 fn_80172494_(void);
-void fn_8016CB18(void* a, void* b) {
+void aiFillTargetListInReach(void* a, void* b) {
     F3 f(lbl_80387790, a, b);
     ListHdr* l = lbl_803E7320;
-    fn_800CFB34(l);
-    fn_800398E0(&f, 0);
+    pairListInit(l);
+    tilesInReachVisit(&f, 0);
 }
 static inline void fn_8017244C_(void* p, void* vt, Unit* u) {
     struct G { void* vt; Unit* u; };
     ((G*)p)->vt = vt;
     ((G*)p)->u = u;
 }
-void fn_80172494(Unit* u, int x, int y);
-void fn_8017252C(Unit* u, u8 k, s8 x, s8 y) {
+void aiTalkNeighboursCollect(Unit* u, int x, int y);
+void aiTrapNeighboursCollect(Unit* u, u8 k, s8 x, s8 y) {
     struct { void* vt; Unit* u; u8 k; } f;
     f.u = u;
     f.vt = lbl_803877A0;
     f.k = k;
-    fn_800CFB34(lbl_803E7320);
-    fn_801151BC(&lbl_803EC898, f.u);
-    fn_800394E0(&f, x, y);
+    pairListInit(lbl_803E7320);
+    mapMoveCostGridBuildForUnit(&lbl_803EC898, f.u);
+    neighboursTilesOpenVisit(&f, x, y);
 }
 #pragma use_lmw_stmw off
-int fn_80170664(Unit* u, Unit* v, Inv* p);
+int aiUnitCanReachTarget(Unit* u, Unit* v, Inv* p);
 #pragma use_lmw_stmw on
-u16 fn_80170C48(int x, int y, int x2, int y2) {
+u16 tileSideOpen(int x, int y, int x2, int y2) {
     if (ABS(x - x2) + ABS(y - y2) > 1) {
         return 0;
     }
@@ -382,7 +383,7 @@ u16 fn_80170C48(int x, int y, int x2, int y2) {
     }
     return 0;
 }
-int fn_80171378(s16 x, s16 y, Filter* f) {
+int aiCountFilteredNeighbourUnits(s16 x, s16 y, Filter* f) {
     int n = 0;
     s16* d;
     for (d = lbl_8036B278; *d != 0x7FFF; d += 2) {
@@ -402,60 +403,60 @@ int fn_80171378(s16 x, s16 y, Filter* f) {
     }
     return n;
 }
-int fn_801725A0(Unit* u) {
+int aiTeamMinMovement(Unit* u) {
     if (!*(int*)((u8*)u + 0x3C0)) {
-        return (u8)fn_8012408C(u);
+        return (u8)unitEffectiveMovement(u);
     } else {
         Unit* nx;
         u8 r = 0xFF;
         Unit* v;
         for (v = lbl_804CB814[u->team[8]].head; v; v = nx) {
             nx = v->next;
-            if (!(v->flags & 8) && ((u8*)v)[0x117] == ((u8*)u)[0x117] && r >= fn_8012408C(v)) {
-                r = fn_8012408C(v);
+            if (!(v->flags & 8) && ((u8*)v)[0x117] == ((u8*)u)[0x117] && r >= unitEffectiveMovement(v)) {
+                r = unitEffectiveMovement(v);
             }
         }
         return r;
     }
 }
-s32 fn_80172664(Unit* u, s8* ox, s8* oy) {
+s32 aiResolveMoveEndTile(Unit* u, s8* ox, s8* oy) {
     AiAct* act = &lbl_803CA870;
-    int s = fn_8011B77C(u->skills, lbl_804CA500);
+    int s = skillTableHasName(u->skills, lbl_804CA500);
     *ox = u->x;
     *oy = u->y;
     if (u->m3D0[0] == 0x40) {
-        if (fn_8011B77C(u->skills, lbl_804CA520)) {
+        if (skillTableHasName(u->skills, lbl_804CA520)) {
             return 0;
         }
-        fn_80165F94(u, 6, -1);
-        fn_80116658(&lbl_803EC898, act->x, (s8)*(u8*)&act->y);
-        return fn_80116A68(&lbl_803EC898, ox, oy, s, 0);
+        aiBuildMoveRangeOwnArmy(u, 6, -1);
+        mapPathDownhillWalkFrom(&lbl_803EC898, act->x, (s8)*(u8*)&act->y);
+        return mapPathFindBest(&lbl_803EC898, ox, oy, s, 0);
     }
-    return fn_80116A68(&lbl_803EC898, ox, oy, s, u->m3D0);
+    return mapPathFindBest(&lbl_803EC898, ox, oy, s, u->m3D0);
 }
-void fn_80172D7C(void* a, s8 x, s8 y) {
-    u8* p = fn_80066130(lbl_803CB770, x, y, 4);
+void aiTileCallbackAddMapObjKind4(void* a, s8 x, s8 y) {
+    u8* p = mapObjFindAt(lbl_803CB770, x, y, 4);
     if (p && p[4]) {
-        fn_800CFC50(lbl_803E7320, x, y, 0, p[4]);
+        recordListAppendInit(lbl_803E7320, x, y, 0, p[4]);
     }
 }
-void fn_8016CFFC(FF* f, Unit* v) {
+void aiUnitCallbackAddIfAccepted(FF* f, Unit* v) {
     if (f->f->check(v)) {
-        fn_800CFC50(lbl_803E7320, (s8)f->x, (s8)f->y, ((u8*)v)[0xFC], 0);
+        recordListAppendInit(lbl_803E7320, (s8)f->x, (s8)f->y, ((u8*)v)[0xFC], 0);
     }
 }
-void fn_8017505C(FF* f, Unit* v) {
-    if (Same0(f->u, v) && (v->flags & 1) && !fn_800CFCB4(lbl_803E7320, v->x, (s8)*(u8*)&v->y)) {
-        fn_800CFC50(lbl_803E7320, v->x, (s8)*(u8*)&v->y, ((u8*)v)[0xFC], 0);
+void aiVersusCallbackAddSameArmyUnit(FF* f, Unit* v) {
+    if (Same0(f->u, v) && (v->flags & 1) && !recordListFindByPair(lbl_803E7320, v->x, (s8)*(u8*)&v->y)) {
+        recordListAppendInit(lbl_803E7320, v->x, (s8)*(u8*)&v->y, ((u8*)v)[0xFC], 0);
     }
 }
 #if TARGET_PC
 extern "C" FE10_PROTO void *(*fe10_item_original)(void *);
 #endif
 static inline int TblFind(Unit* u, Inv* p) {
-    u8** t = fn_80077064(lbl_8036B268);
+    u8** t = residentDataFindByName(lbl_8036B268);
     int i;
-    if (!fn_8011F0E0(u, p)) {
+    if (!unitCanStealItem(u, p)) {
         return -1;
     }
 #if TARGET_PC
@@ -479,10 +480,10 @@ static inline int TblFind(Unit* u, Inv* p) {
 #endif
     return -1;
 }
-BOOL fn_8016CB60(Unit* u, Inv* p) {
+BOOL aiStealItemTableLookup(Unit* u, Inv* p) {
     return TblFind(u, p) >= 0;
 }
-int fn_8016CC18(Unit* u, Unit* v, int* out) {
+int aiStealItemTableLookupAlt(Unit* u, Unit* v, int* out) {
     Inv* p = v->inv;
     int res = -1;
     int i;
@@ -499,7 +500,7 @@ int fn_8016CC18(Unit* u, Unit* v, int* out) {
     }
     return res;
 }
-s16 fn_801751D8(Cls* c) {
+s16 askWindowColumnWidth(Cls* c) {
     s16 a = c->v50();
     s16 t = a - c->v48() * 2;
     return t / 3;

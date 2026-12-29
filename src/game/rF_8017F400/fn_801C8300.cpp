@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Set one bit in the current unit's 64-bit flags.
 extern "C" {
 struct UnitFlags {
@@ -21,7 +22,7 @@ struct UnitContext {
 #endif
 extern UnitContext lbl_803CA870;
 
-void fn_801C8300(void) {
+void activeUnitFlagUsedItemSet(void) {
     lbl_803CA870.unit->flags |= 0x100000000ULL;
 }
 }

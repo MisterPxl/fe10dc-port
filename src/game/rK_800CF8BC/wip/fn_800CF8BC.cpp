@@ -1,11 +1,12 @@
-/* fn_800D042C: ['DIFF fn_800D042C: 21 of 215 words differ'] */
-SelProc* fn_800D042C(Menu* m, void* parent) {
+#include "game/names.h"
+/* cursorProcSpawn: ['DIFF cursorProcSpawn: 21 of 215 words differ'] */
+SelProc* cursorProcSpawn(Menu* m, void* parent) {
     SelProc* p;
     int i;
     if (parent) {
-        p = fn_80081194(lbl_80383AC8, parent);
+        p = spriteCreateActive(lbl_80383AC8, parent);
     } else {
-        p = fn_80081050(lbl_80383AC8, 3);
+        p = procCreate(lbl_80383AC8, 3);
     }
     p->b48 = (int)lbl_803CAB38.f934;
     p->b49 = (int)lbl_803CAB38.f938;
@@ -29,7 +30,7 @@ SelProc* fn_800D042C(Menu* m, void* parent) {
         s8 iy = b->y;
         SetPos(p, 0.5f + ix, 0.5f + iy);
     }
-    fn_800620A8(&lbl_803CAB38, First()->x, First()->y);
+    mapCursorSetTilePos(&lbl_803CAB38, First()->x, First()->y);
     m->v0C(p);
     m->count = 0;
     m->v1C(p);
@@ -37,9 +38,9 @@ SelProc* fn_800D042C(Menu* m, void* parent) {
     return p;
 }
 
-/* fn_800D0BFC: ['DIFF fn_800D0BFC: 2 of 112 words differ'] */
-char* fn_800D0BFC(const char* s) {
-    int len = fn_800D0998(s);
+/* messageGlyphExpand: ['DIFF messageGlyphExpand: 2 of 112 words differ'] */
+char* messageGlyphExpand(const char* s) {
+    int len = messageGlyphExpandedLength(s);
     char* p = lbl_804CA480;
     if ((u32)(0x800 - (p - lbl_803E8528)) <= len) {
         p = lbl_803E8528;
@@ -65,8 +66,8 @@ char* fn_800D0BFC(const char* s) {
             case '[': {
                 int i = s[1];
                 s += 3;
-                strcpy(p, fn_800D0B90(i));
-                p += strlen(fn_800D0B90(i));
+                strcpy(p, messageControlGlyphLookup(i));
+                p += strlen(messageControlGlyphLookup(i));
                 continue;
             }
             default:

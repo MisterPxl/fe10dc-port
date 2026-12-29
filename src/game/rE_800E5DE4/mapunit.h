@@ -81,7 +81,7 @@ typedef struct UnitInfo {
 } UnitInfo;
 
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
-typedef struct UnitRef {   /* character data file (fn_800F43F0): big-endian */
+typedef struct UnitRef {   /* character data file (unitAnimRecordForUnit): big-endian */
     u8 pad0[0x10];
     FE10_BP32(UnitInfo) info; /* 0x10 */
 } UnitRef;

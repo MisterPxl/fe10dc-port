@@ -1,17 +1,18 @@
-/* fn_80020F04: near miss, about 44 words of float registers only. In the z test the target loads 0.0f into f0 first and z into f1, ours has them the other way, and that shifts every later float by one. */
+#include "game/names.h"
+/* boxClipCullTest: near miss, about 44 words of float registers only. In the z test the target loads 0.0f into f0 first and z into f1, ours has them the other way, and that shifts every later float by one. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef struct Vec { f32 x, y, z; } Vec;
-extern void* fn_8000FB94(void);
+extern void* sharedCameraViewProjMtx(void);
 extern void fn_803133E8(void* m, const Vec* a, Vec* b);
 static inline int inside(Vec* v) {
-    fn_803133E8(fn_8000FB94(), v, v);
+    fn_803133E8(sharedCameraViewProjMtx(), v, v);
     if (v->x * v->x < 1.0f && v->y * v->y < 1.0f && v->z > -1.0f && v->z < 0.0f) {
         return 0;
     }
     return 1;
 }
-int fn_80020F04(const Vec* a, const Vec* b) {
+int boxClipCullTest(const Vec* a, const Vec* b) {
     Vec c[8];
 
     f32 miny;

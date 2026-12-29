@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Confirm dialog: per-frame update and draw */
 #pragma inline_max_size(4000)
 #include "game/rN_8025EEF0/prim2d.h"
@@ -6,16 +7,16 @@ extern "C" {
 
 extern char lbl_80373AA0[];
 extern void* lbl_804CB58C;
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
-int fn_800CA3DC(const char* s, int a, f32 v);
-void fn_801BCA5C(f32 v);
-void fn_801BCA94(void);
-void fn_8006FE30(f32 a, f32 b, f32 c, f32 d, int e);
-u16** fn_80006A0C(void* tex, int i);
-void fn_80080348(f32 a, f32 b, f32 c, f32 d);
-void fn_80080368(f32 a, f32 b, f32 c, f32 d);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800712E8(int x, int y, int a);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
+int textWidthEscaped(const char* s, int a, f32 v);
+void gfxDepthAddInState(f32 v);
+void gfxSelectScreenMatrix(void);
+void sysMessWinPanelFrameDraw(f32 a, f32 b, f32 c, f32 d, int e);
+u16** tplGetEntry(void* tex, int i);
+void gfxSetQuadCorner0(f32 a, f32 b, f32 c, f32 d);
+void gfxSetQuadCorner1(f32 a, f32 b, f32 c, f32 d);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void cursorArrowBounceDraw(int x, int y, int a);
 
 struct Dlg {
     s16 fl;
@@ -33,7 +34,7 @@ enum WinKind { WK_3B = 0x3B, WK_3C = 0x3C };
 
 #define YF(v) (s16)((off + y) + (v - p->dy) + 4)
 #define XF(v) (s16)(x + v - p->dx)
-void fn_80282D00(Dlg* p) {
+void sysMessWinPanelStep(Dlg* p) {
 /*P*/
     s16 a;
     s16 b;
@@ -72,8 +73,8 @@ void fn_80282D00(Dlg* p) {
         }
         break;
     }
-    a = fn_800CA3DC(fn_800D0864(lbl_80373AA0), -1, 1.0f);
-    b = fn_800CA3DC(fn_800D0864(lbl_80373AA0 + 7), -1, 1.0f);
+    a = textWidthEscaped(messageTextResolve(lbl_80373AA0), -1, 1.0f);
+    b = textWidthEscaped(messageTextResolve(lbl_80373AA0 + 7), -1, 1.0f);
     k = (p->st & 4) ? 0x28 : 0;
     switch (p->sel) {
     case 0:
@@ -92,8 +93,8 @@ p->m26 = c;
     }
     if ((p->fl & 1) && p->cnt > 0) {
         p->cnt--;
-        p->cx = fn_8017F68C(p->m6, p->mA, p->max - p->cnt, p->max, 4);
-        p->cy = fn_8017F68C(p->m8, p->mC, p->max - p->cnt, p->max, 4);
+        p->cx = easeValue(p->m6, p->mA, p->max - p->cnt, p->max, 4);
+        p->cy = easeValue(p->m8, p->mC, p->max - p->cnt, p->max, 4);
     }
 }
 

@@ -1,36 +1,37 @@
+#include "game/names.h"
 /* Unit inventory management, 8012A7B8..8012AD38. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern int fn_80110C60(Inv*);
-extern void fn_80110D38(Inv*);
-extern void fn_80111B34(Inv*);
-extern void fn_80111C24(Inv*, int);
-extern void fn_80111C78(Inv*, Inv*);
-extern u8* fn_801116B8(Inv*);
-extern int fn_801116F4(Inv*);
-extern void fn_80129CB8(Unit*, int);
+extern int skillTableHasName(void*, void*);
+extern int itemSlotConsumeUse(Inv*);
+extern void itemSlotClear(Inv*);
+extern void itemSlotClearReturnSelf(Inv*);
+extern void itemSlotDtor(Inv*, int);
+extern void itemSlotAssign(Inv*, Inv*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern int itemSlotWorth(Inv*);
+extern void unitEquipWeapon(Unit*, int);
 extern void* lbl_804CA4EC;
 extern void* lbl_804CA4FC;
-void fn_8012A850(Unit* u);
+void unitCompactItems(Unit* u);
 
-BOOL fn_8012A7B8(Unit* u, int i) {
-    if (fn_80110C60(&u->inv[i])) {
-        fn_8012A850(u);
+BOOL unitConsumeItemUse(Unit* u, int i) {
+    if (itemSlotConsumeUse(&u->inv[i])) {
+        unitCompactItems(u);
         return 1;
     }
     return 0;
 }
 
-void fn_8012A80C(Unit* u, s8 i) {
-    fn_80110D38(&u->inv[i]);
-    fn_8012A850(u);
+void unitRemoveItemSlot(Unit* u, s8 i) {
+    itemSlotClear(&u->inv[i]);
+    unitCompactItems(u);
 }
 
-void fn_8012AA8C(Unit* u) {
+void unitClearDropMarks(Unit* u) {
     Inv* it = u->inv;
     int i;
     for (i = 0; i < 7; i++) {
@@ -41,20 +42,20 @@ void fn_8012AA8C(Unit* u) {
     }
 }
 
-void fn_8012AB70(Unit* u) {
+void unitRemoveTemporaryItems(Unit* u) {
     Inv* it = u->inv;
     int i;
     for (i = 0; i < 7; i++) {
         if (it && it->item && it->bits2) {
-            fn_80110D38(it);
+            itemSlotClear(it);
         }
         it++;
     }
-    fn_8012A850(u);
-    fn_80129CB8(u, -1);
+    unitCompactItems(u);
+    unitEquipWeapon(u, -1);
 }
 
-BOOL fn_8012ABFC(Unit* u) {
+BOOL unitInventoryIsFull(Unit* u) {
     u32 i;
     for (i = 0; i < 7; i++) {
         if (u->inv[i].item == 0) {
@@ -68,7 +69,7 @@ BOOL fn_8012ABFC(Unit* u) {
 }
 
 static inline u32 InvA(Inv* it) {
-    return *(u32*)fn_801116B8(it) & 0x20000;
+    return *(u32*)itemSlotAttrsPtr(it) & 0x20000;
 }
 
 static inline u32 InvB(Inv* it) {
@@ -77,7 +78,7 @@ static inline u32 InvB(Inv* it) {
 
 #pragma push
 #pragma use_lmw_stmw on
-s8 fn_8012AC88(Unit* u) {
+s8 unitCheapestDiscardableSlot(Unit* u) {
     Inv* it = u->inv;
     int idx = -1;
     int best = 1000000;
@@ -86,9 +87,9 @@ s8 fn_8012AC88(Unit* u) {
         if (it && it->item) {
             BOOL t = InvA(it) || InvB(it);
             if (!t) {
-                if (fn_801116F4(it) < best) {
+                if (itemSlotWorth(it) < best) {
                     idx = i;
-                    best = fn_801116F4(it);
+                    best = itemSlotWorth(it);
                 }
             }
         }
@@ -98,13 +99,13 @@ s8 fn_8012AC88(Unit* u) {
 }
 #pragma pop
 
-BOOL fn_8012AD38(Unit* u, u8* w) {
+BOOL unitWeaponUsableByFlags(Unit* u, u8* w) {
     u32 f = *(u32*)(w + 0x3c);
     if (f & 4) {
-        if (fn_8011B77C(u->skills, lbl_804CA4FC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4FC)) {
             return 1;
         }
-        return fn_8011B77C(u->skills, lbl_804CA4EC);
+        return skillTableHasName(u->skills, lbl_804CA4EC);
     }
     if (u->wt == 0) {
         return 1;

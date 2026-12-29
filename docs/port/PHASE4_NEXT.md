@@ -52,7 +52,7 @@ the repository, and the full game and editor were not built from that merge.
    `register_builtin`): most rules of another game can be tried in Luau before touching the engine.
 6. **A defect to fix first.** `mess.py build` appends texts without aligning them: two edits in
    `e_common.m` left one text off a 4-byte boundary, while all 4,202 of the disc are aligned. The editor
-   branch saw unaligned texts give cut names and a crash in `fn_801513E4`. Its own writer aligns.
+   branch saw unaligned texts give cut names and a crash in `talkLinesFull`. Its own writer aligns.
 
 ## 3. Order of work
 
@@ -105,7 +105,7 @@ Each spike is a small test with a written result, not a feature.
 | # | Question | Test | If no |
 |---|---|---|---|
 | 2a ✔ | Can a campaign add persons, classes and items? **Yes** (2026-12-19), also by hundreds. Items used from the menu need their effect registered by the host | Add one record of each **at the end** of the tables, boot, deploy the unit, fight, save, reload. Look for arrays sized by the old count and for ID limits | Take over unused records, as `sdk/examples/custom_skill_demo` does. Count how many are free: it sets the size of a campaign |
-| 2b ✔ | Can our chapters follow each other in one session? **Yes** (2026-12-19), in any order, with a base and an ending, without a host hook | Emit `set("gf_complete")` and an end event as retail scripts do, instead of stopping the child process. Trace what chooses the next chapter after `fn_80044850` | Let the host choose the next chapter through a hook |
+| 2b ✔ | Can our chapters follow each other in one session? **Yes** (2026-12-19), in any order, with a base and an ending, without a host hook | Emit `set("gf_complete")` and an end event as retail scripts do, instead of stopping the child process. Trace what chooses the next chapter after `displayClose` | Let the host choose the next chapter through a hook |
 | 2c ✔ | Is command 13 Seize? **Yes** (2026-12-19), for a unit with `SID_HERO`. Command 42 (Arrive) lets the script choose the unit | Put it on the River Post goal. Try the hero, another unit, and Wait on the tile | `register_builtin` plus an area event |
 | 2d ✔ | Do army, items and progress survive? **Yes** (2026-12-19), in the game's own saves, with the dead, the convoy and the flags | Finish chapter 1, save in the base, quit, resume; Battle Save in the middle of chapter 2 | Keep the missing part in `fe10.save` data |
 

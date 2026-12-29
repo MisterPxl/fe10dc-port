@@ -1,13 +1,14 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80078E24(void *);
+FE10_PROTO void gameHeapFree(void *);
 FE10_PROTO void fn_80079210(void *);
 #else
-M2C_UNK fn_80078E24();
+M2C_UNK gameHeapFree();
 M2C_UNK fn_80079210();
 #endif
 
-s8 *fn_8017AB5C(s8 *arg0, s32 arg1) {
+s8 *textEffectDtor(s8 *arg0, s32 arg1) {
     if (arg0 != NULL) {
 #if TARGET_PC
         if ((fe10_ld32(arg0 + 0x24) >> 0x1FU) != 0) {
@@ -32,7 +33,7 @@ s8 *fn_8017AB5C(s8 *arg0, s32 arg1) {
 #endif
         }
         if (arg1 > 0) {
-            fn_80078E24(arg0);
+            gameHeapFree(arg0);
         }
     }
     return arg0;

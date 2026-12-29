@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void *, void *);
-FE10_PROTO int fn_8011FF28(void *, int, ...);
+FE10_PROTO int skillTableHasName(void *, void *);
+FE10_PROTO int unitCanChangeClass(void *, int, ...);
 #else
-s32 fn_8011B77C();
-s32 fn_8011FF28();
+s32 skillTableHasName();
+s32 unitCanChangeClass();
 #endif
 #if TARGET_PC
 FE10_PROTO extern void *lbl_804CA4E0;
@@ -20,7 +21,7 @@ extern s32 lbl_804CA4E4;
 FE10_PROTO int (*fe10_promotes)(void *, void *) = 0;
 #endif
 
-s32 fn_801C6F48(
+s32 unitCanUsePromoteItemBasic(
 #if TARGET_PC
 s32 arg0, void *arg1
 #else
@@ -30,27 +31,27 @@ s32 arg0
 #if TARGET_PC
     int own = fe10_promotes ? fe10_promotes(fe10_i2p(arg0), arg1) : -1;
     if (own == 0) return 0;
-    if (own == 1) return fn_8011FF28(fe10_i2p(arg0), 1, 1);
+    if (own == 1) return unitCanChangeClass(fe10_i2p(arg0), 1, 1);
 #endif
 #if TARGET_PC
-    if (fn_8011B77C(fe10_i2p(arg0 + 0x12C), lbl_804CA4E0) != 0)
+    if (skillTableHasName(fe10_i2p(arg0 + 0x12C), lbl_804CA4E0) != 0)
 #else
-    if (fn_8011B77C(arg0 + 0x12C, lbl_804CA4E0) != 0)
-#endif
-    {
-        return 0;
-    }
-#if TARGET_PC
-    if (fn_8011B77C(fe10_i2p(arg0 + 0x12C), lbl_804CA4E4) != 0)
-#else
-    if (fn_8011B77C(arg0 + 0x12C, lbl_804CA4E4) != 0)
+    if (skillTableHasName(arg0 + 0x12C, lbl_804CA4E0) != 0)
 #endif
     {
         return 0;
     }
 #if TARGET_PC
-    return fn_8011FF28(fe10_i2p(arg0), 1, 1);
+    if (skillTableHasName(fe10_i2p(arg0 + 0x12C), lbl_804CA4E4) != 0)
 #else
-    return fn_8011FF28(arg0, 1, 1);
+    if (skillTableHasName(arg0 + 0x12C, lbl_804CA4E4) != 0)
+#endif
+    {
+        return 0;
+    }
+#if TARGET_PC
+    return unitCanChangeClass(fe10_i2p(arg0), 1, 1);
+#else
+    return unitCanChangeClass(arg0, 1, 1);
 #endif
 }

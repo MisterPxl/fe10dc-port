@@ -1,5 +1,6 @@
-/* fn_8000AE38 template (also 8000B100, 8000B3C8, 8000B690, 8000B958; only the chunk type and scale differ): 27 words differ, registers only. Expanding searchKey in place with goto (so declarations rank its variables) fixed n r12 and last r30. Left: a rotation of keys/f0/f1, which must be r8/r4/r3; a block search can get f0/f1 right but then keys and i swap (r9/r8). */
-/* fn_8000AE38 template (also 8000B100, 8000B3C8, 8000B690, 8000B958; only the chunk type and scale differ): about 28 words differ, registers only. Right shape: s16 locals read from a u16* key array keep the extsh at each use; searchKey is an inline, the rest is flat. Wanted: n r12, keys r8, kind r0, f0 r4, f1 r3, v1 r31, last r30. */
+#include "game/names.h"
+/* gAnimSampleTexTransU template (also 8000B100, 8000B3C8, 8000B690, 8000B958; only the chunk type and scale differ): 27 words differ, registers only. Expanding searchKey in place with goto (so declarations rank its variables) fixed n r12 and last r30. Left: a rotation of keys/f0/f1, which must be r8/r4/r3; a block search can get f0/f1 right but then keys and i swap (r9/r8). */
+/* gAnimSampleTexTransU template (also 8000B100, 8000B3C8, 8000B690, 8000B958; only the chunk type and scale differ): about 28 words differ, registers only. Right shape: s16 locals read from a u16* key array keep the extsh at each use; searchKey is an inline, the rest is flat. Wanted: n r12, keys r8, kind r0, f0 r4, f1 r3, v1 r31, last r30. */
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
 typedef struct AChunk { u32 type; FE10_P32(void) data; FE10_P32(struct AChunk) next; } AChunk;
@@ -18,7 +19,7 @@ typedef struct ASet { u16 count; u16* offs; } ASet;
 #endif
 typedef struct ATrack { u16 n; u16 kind; u16 keys[1]; } ATrack;
 typedef struct K { s16 f; s16 v; } K;
-extern "C" int fn_8000AE38(AList* an, int id, f32* out, f32 frame) {
+extern "C" int gAnimSampleTexTransU(AList* an, int id, f32* out, f32 frame) {
     int i;
     int kv2;
     s16 f1;

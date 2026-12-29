@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -15,7 +16,7 @@ typedef struct Probe { u8 pad[0x30]; void* a; } Probe;
 /* host: Proc_Find / Proc_ForEach / kill compare the script address, so these must be the
    window process scripts the game starts its map-unit procs from (gen_data kind script, Wii
    layout: offsets inside a merged object stay as on the Wii), not file statics (with statics
-   unit escape never stopped an E_MuWalk and fn_80104F18 never saw a running map-unit proc) */
+   unit escape never stopped an E_MuWalk and unitProcsAnyActive never saw a running map-unit proc) */
 extern "C" u8 lbl_80385050[], lbl_80385070[], lbl_80385090[], lbl_803850B0[], lbl_803850C8[], lbl_80385120[],
     lbl_80385148[], lbl_80385198[], lbl_803851C8[], lbl_80385290[], lbl_803853E8[], lbl_8038541C[],
     lbl_80385450[], lbl_80385518[], lbl_803855CC[], lbl_80385678[];
@@ -59,17 +60,17 @@ static u8 c628[0x50];
 #endif
 
 extern "C" {
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void fn_80104A70(void* a, void* b);
-extern void* fn_80083B84(void*);
-extern void fn_800846BC(void*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void* procFindByScript(void*);
+extern void nodeTableDestroyByScript(void*);
 
 static inline void Stop(u8* cls, void* u) {
     Probe s;
     s.a = u;
-    fn_800893E4(cls, fn_80104A70, &s);
+    nodeTableFirstResultForScript(cls, unitProcNodeSameUnitDestroy, &s);
 }
-void fn_80104ABC(void* u) {
+void unitProcNodesDestroyForUnit(void* u) {
     Stop(c000, u);
     Stop(c020, u);
     Stop(c078, u);
@@ -86,39 +87,39 @@ void fn_80104ABC(void* u) {
     Stop(c628, u);
     Stop(c240, u);
 }
-int fn_80104F18(void) {
-    if (fn_80083B84(c000)) return 1;
-    if (fn_80083B84(c020)) return 1;
-    if (fn_80083B84(c078)) return 1;
-    if (fn_80083B84(c0A8)) return 1;
-    if (fn_80083B84(c0D0)) return 1;
-    if (fn_80083B84(c120)) return 1;
-    if (fn_80083B84(c0F8)) return 1;
-    if (fn_80083B84(c4C8)) return 1;
-    if (fn_80083B84(c57C)) return 1;
-    if (fn_80083B84(c628)) return 1;
-    if (fn_80083B84(c148)) return 1;
-    if (fn_80083B84(c240)) return 1;
-    if (fn_80083B84(c398)) return 1;
-    if (fn_80083B84(c3CC)) return 1;
-    return fn_80083B84(c400) != 0;
+int unitProcsAnyActive(void) {
+    if (procFindByScript(c000)) return 1;
+    if (procFindByScript(c020)) return 1;
+    if (procFindByScript(c078)) return 1;
+    if (procFindByScript(c0A8)) return 1;
+    if (procFindByScript(c0D0)) return 1;
+    if (procFindByScript(c120)) return 1;
+    if (procFindByScript(c0F8)) return 1;
+    if (procFindByScript(c4C8)) return 1;
+    if (procFindByScript(c57C)) return 1;
+    if (procFindByScript(c628)) return 1;
+    if (procFindByScript(c148)) return 1;
+    if (procFindByScript(c240)) return 1;
+    if (procFindByScript(c398)) return 1;
+    if (procFindByScript(c3CC)) return 1;
+    return procFindByScript(c400) != 0;
 }
-void fn_801050A8(void) {
-    fn_800846BC(c000);
-    fn_800846BC(c020);
-    fn_800846BC(c078);
-    fn_800846BC(c0A8);
-    fn_800846BC(c0D0);
-    fn_800846BC(c120);
-    fn_800846BC(c0F8);
-    fn_800846BC(c4C8);
-    fn_800846BC(c57C);
-    fn_800846BC(c628);
-    fn_800846BC(c148);
-    fn_800846BC(c178);
-    fn_800846BC(c240);
-    fn_800846BC(c398);
-    fn_800846BC(c3CC);
-    fn_800846BC(c400);
+void unitProcsDestroyAll(void) {
+    nodeTableDestroyByScript(c000);
+    nodeTableDestroyByScript(c020);
+    nodeTableDestroyByScript(c078);
+    nodeTableDestroyByScript(c0A8);
+    nodeTableDestroyByScript(c0D0);
+    nodeTableDestroyByScript(c120);
+    nodeTableDestroyByScript(c0F8);
+    nodeTableDestroyByScript(c4C8);
+    nodeTableDestroyByScript(c57C);
+    nodeTableDestroyByScript(c628);
+    nodeTableDestroyByScript(c148);
+    nodeTableDestroyByScript(c178);
+    nodeTableDestroyByScript(c240);
+    nodeTableDestroyByScript(c398);
+    nodeTableDestroyByScript(c3CC);
+    nodeTableDestroyByScript(c400);
 }
 }

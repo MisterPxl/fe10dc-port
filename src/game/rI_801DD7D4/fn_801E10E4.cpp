@@ -1,6 +1,7 @@
-/* fn_801E10E4: draw of a multi-line text label: clips to the inner rectangle, then for every row that
+#include "game/names.h"
+/* uiTextBoxWindowDrawLines: draw of a multi-line text label: clips to the inner rectangle, then for every row that
    fits copies one line of the (localised) text into a std::string, character by character
-   (multi-byte aware through fn_80077D44), and draws it; '\n' advances y by the row height. */
+   (multi-byte aware through characterStepOver), and draws it; '\n' advances y by the row height. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 #if TARGET_PC   /* MSL string header in the Wii layout (fe10/msl_str.h): word 0 big-endian, 32-bit data pointer */
@@ -22,28 +23,28 @@ struct Str {
 #endif
 struct Tag { Tag() {} char c; };
 extern "C" {
-void fn_800250B0(Str*, u32, u32, const char*, const char*, Tag);
+void stringReplaceRange(Str*, u32, u32, const char*, const char*, Tag);
 void fn_80079210(void*);
-const char* fn_80077D44(const char*);
-const char* fn_800D0864(const char*);
-int fn_800CB0FC(f32, int);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_8007E154(void);
-void fn_8007E164(void);
+const char* characterStepOver(const char*);
+const char* messageTextResolve(const char*);
+int textLineHeightScaled(f32, int);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void uiWindowApplyScissor(void* p, void* arg);
 extern char lbl_8036ED78[];
 }
 #if TARGET_PC
@@ -64,14 +65,14 @@ static inline void setR(TL* o, s16 a, s16 b, s16 c, s16 d) { o->r0 = a; o->r1 = 
 static inline bool Small(const Str* s) { return !(s->w >> 31); }
 static inline u32 Size(const Str* s) { if (Small(s)) return s->s.l & 0x7F; return s->h.len; }
 static inline const char* CStr(const Str* s) { if (Small(s)) return s->s.d; return s->h.ptr; }
-static inline void PushBack(Str* s, char c) { Tag t; fn_800250B0(s, Size(s), 0, &c, &c + 1, t); }
+static inline void PushBack(Str* s, char c) { Tag t; stringReplaceRange(s, Size(s), 0, &c, &c + 1, t); }
 struct String : Str {
     String() { h.cap = 0; h.len = 0; h.ptr = 0; }
     ~String() { if (w >> 31) fn_80079210(h.ptr); }
     const char* c_str() const { return !(w >> 31) ? s.d : h.ptr; }
 };
-static inline const char* textOf(TL* o) { if (o->text != NULL) return fn_800D0864(o->text); return lbl_8036ED78; }
-extern "C" void fn_801E10E4(TL* o) {
+static inline const char* textOf(TL* o) { if (o->text != NULL) return messageTextResolve(o->text); return lbl_8036ED78; }
+extern "C" void uiTextBoxWindowDrawLines(TL* o) {
     s16 x;
     s16 y;
     s16 lineH;
@@ -82,17 +83,17 @@ extern "C" void fn_801E10E4(TL* o) {
     x = o->tx;
     lineH = o->lineH;
     ty = o->ty;
-    y = ty + ((lineH - fn_800CB0FC(1.0f, -1)) >> 1);
+    y = ty + ((lineH - textLineHeightScaled(1.0f, -1)) >> 1);
     p = textOf(o);
     if (p != NULL) {
         setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-        fn_801E2204(o, &o->r0, &o->r0);
-        fn_801E2204(o, &o->r2, &o->r2);
-        fn_8007E154();
-        fn_8007E74C(fn_801E2104, &o->r0);
-        fn_8007E720(-1.0f);
-        fn_8007E174(0, (u16)(o->flags | 3));
-        fn_8007E164();
+        uiNodeMapPoint(o, &o->r0, &o->r0);
+        uiNodeMapPoint(o, &o->r2, &o->r2);
+        gfxStateBegin();
+        gfxSetStateCallback(uiWindowApplyScissor, &o->r0);
+        gfxDepthAdd(-1.0f);
+        gfxStateLoadTexture(0, (u16)(o->flags | 3));
+        gfxStateEnd();
         for (row = 0; row < (s16)(((s16)(o->iy1 - o->iy0) - o->ty * 2) / o->lineH); row++, p++) {
             String line;
             BOOL done = FALSE;
@@ -104,21 +105,21 @@ extern "C" void fn_801E10E4(TL* o) {
                     done = TRUE;
                     break;
                 default: {
-                    const char* e = fn_80077D44(p);
+                    const char* e = characterStepOver(p);
                     for (; p != e; p++) PushBack(&line, *p);
                     break;
                 }
                 }
             }
-            fn_800CB278(x, y, 1, line.c_str());
+            textDrawFormattedSimple(x, y, 1, line.c_str());
             if (*p == '\n') {
                 y += o->lineH;
                 continue;
             }
             if (*p == '\0') break;
         }
-        fn_8007E154();
-        fn_8007E7B4();
-        fn_8007E164();
+        gfxStateBegin();
+        gfxClearStateCallback();
+        gfxStateEnd();
     }
 }

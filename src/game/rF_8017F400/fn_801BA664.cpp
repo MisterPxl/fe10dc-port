@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -43,15 +44,15 @@ typedef struct Row { FE10_P32(U) u; u8 pad[4]; FE10_P32(void) x8; FE10_P32(U) xC
 typedef struct Row { U* u; u8 pad[4]; void* x8; U* xC; U* x10; u16 x14; u8 x16; u8 x17; u8 x18, x19, x1A, x1B; } Row;
 #endif
 
-extern void* fn_80118F00(UEc*);
-extern const char* fn_800D0864(const char*);
-extern const char* fn_80118C44(UEc*);
+extern void* recordDisplayName(UEc*);
+extern const char* messageTextResolve(const char*);
+extern const char* personDisplayName(UEc*);
 extern int fn_80290DDC(char*, const char*, ...);
 extern char lbl_80389B48[], lbl_80389B3C[], lbl_80389B30[];
 extern char lbl_80389BA0[], lbl_80389B94[];
 extern char lbl_804CA804[4], lbl_804CA800[4];
 extern char lbl_80389BC0[], lbl_80389BAC[];
-extern void fn_801B5EB4(int, int, void*, f32, f32);
+extern void unitListTextDrawShaded(int, int, void*, f32, f32);
 
 static inline int SortKey(U* u) {
     int k;
@@ -66,7 +67,7 @@ static inline int SortKey(U* u) {
     return k;
 }
 
-int fn_801BA664(void* self, Row* e, int col) {
+int helpListClassAnimSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0:
@@ -86,19 +87,19 @@ int fn_801BA664(void* self, Row* e, int col) {
     return 0;
 }
 
-const void* fn_801BA760(void* self, Row* e, int col) {
+const void* helpListClassAnimCellText(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0:
         return 0;
     case 1:
-        return fn_80118F00(u->xF0);
+        return recordDisplayName(u->xF0);
     case 2: {
         u64 f = (u64)u->flags & 0xC0000000ULL;
         switch (f) {
-        case 0: return fn_800D0864(lbl_80389B48);
-        case 0x40000000: return fn_800D0864(lbl_80389B3C);
-        case 0x80000000: return fn_800D0864(lbl_80389B30);
+        case 0: return messageTextResolve(lbl_80389B48);
+        case 0x40000000: return messageTextResolve(lbl_80389B3C);
+        case 0x80000000: return messageTextResolve(lbl_80389B30);
         }
         break;
     }
@@ -106,7 +107,7 @@ const void* fn_801BA760(void* self, Row* e, int col) {
     return 0;
 }
 
-char* fn_801BA8C0(char* buf, Row* e, int col) {
+char* helpListTalkCellText(char* buf, Row* e, int col) {
     switch (col) {
     case 0:
         return 0;
@@ -114,14 +115,14 @@ char* fn_801BA8C0(char* buf, Row* e, int col) {
         if (e->xC == NULL) {
             fn_80290DDC(buf, lbl_80389BA0);
         } else {
-            fn_80290DDC(buf, lbl_804CA804, fn_80118C44(e->xC->ec));
+            fn_80290DDC(buf, lbl_804CA804, personDisplayName(e->xC->ec));
         }
         break;
     case 2:
         if (e->x10 == NULL) {
             fn_80290DDC(buf, lbl_80389B94);
         } else {
-            fn_80290DDC(buf, lbl_804CA800, fn_80118C44(e->x10->ec));
+            fn_80290DDC(buf, lbl_804CA800, personDisplayName(e->x10->ec));
         }
         break;
     }
@@ -130,7 +131,7 @@ char* fn_801BA8C0(char* buf, Row* e, int col) {
 
 #define CELLEND *a = 0; *c = 0x38; *d = *b + 0x14
 
-void fn_801BA994(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListTalkColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x2E4; break;
@@ -138,14 +139,14 @@ void fn_801BA994(void* self, int col, int* a, int* b, int* c, int* d) {
     CELLEND;
 }
 
-const char* fn_801BA9E0(void* self, int col) {
+const char* helpListColumnHelpTalk(void* self, int col) {
     switch (col) {
     case 1: return lbl_80389BC0;
     default: return lbl_80389BAC;
     }
 }
 
-int fn_801BAA04(void* self, Row* e, int col) {
+int helpListTalkSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     int r = 0;
     switch (col) {
@@ -159,7 +160,7 @@ int fn_801BAA04(void* self, Row* e, int col) {
     return 0;
 }
 
-void fn_801BAAA4(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListWeaponColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x1F4; break;
@@ -178,7 +179,7 @@ void fn_801BAAA4(void* self, int col, int* a, int* b, int* c, int* d) {
     CELLEND;
 }
 
-void fn_801BB26C(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListSkillColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x2F8; break;
@@ -187,7 +188,7 @@ void fn_801BB26C(void* self, int col, int* a, int* b, int* c, int* d) {
     }
     CELLEND;
 }
-void fn_801BB818(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListLinkColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x1CC; break;
@@ -195,7 +196,7 @@ void fn_801BB818(void* self, int col, int* a, int* b, int* c, int* d) {
     }
     CELLEND;
 }
-void fn_801BBA8C(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListBuildColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x154; break;
@@ -207,7 +208,7 @@ void fn_801BBA8C(void* self, int col, int* a, int* b, int* c, int* d) {
     }
     CELLEND;
 }
-void fn_801BBDE4(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListCombatColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x104; break;
@@ -244,38 +245,38 @@ extern u8 lbl_803E72D8[];
 #define ICONS ((IconFont*)lbl_803E7290)
 #define ICONS2 ((IconFont*)lbl_803E72D8)
 
-extern int fn_8012C250(U* u, int i);
-extern const char* fn_801113DC(int);
+extern int unitWeaponRankFor(U* u, int i);
+extern const char* weaponRankTextFromExp(int);
 extern char lbl_804CA834[4], lbl_804CA830[4], lbl_804CA82C[4], lbl_804CA828[4], lbl_804CA824[4], lbl_804CA820[4], lbl_804CA81C[4], lbl_804CA818[4], lbl_804CA814[4], lbl_804CA810[4], lbl_804CA80C[4], lbl_804CA808[4];
 extern char lbl_80389CC4[], lbl_80389CB0[], lbl_80389C9C[], lbl_80389C88[], lbl_80389C74[], lbl_80389C60[], lbl_80389C4C[], lbl_80389C38[], lbl_80389C24[], lbl_80389C10[], lbl_80389BFC[], lbl_80389BE8[], lbl_80389BD4[];
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void* tex, p32arg, int b);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void* tex, p32arg, int b);
 #else
-extern void fn_8007E374(void* tex, int a, int b);
+extern void gfxStateLoadSheetTexture(void* tex, int a, int b);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void* cb, s16* r);
+extern void gfxSetStateCallback(void* cb, s16* r);
 #endif
-extern void fn_8007E7DC(int a);
-extern u16 fn_800CEABC(int);
-extern void fn_801B5E64(void);
-extern void fn_801B5E3C(void);
-extern int fn_801196F0(int);
-extern U* fn_8012E3A4(U*);
-extern s8 fn_8012E9B4(U*, U*);
-extern u8 fn_8012E8A0(U*, int);
-extern int fn_80109174(void*);
-extern int fn_801091E0(void*, int);
+extern void gfxSetAlphaScale(int a);
+extern u16 buttonKindToGlyphIndex(int);
+extern void unitListSetScissorRightFull(void);
+extern void unitListSetScissorRightPane(void);
+extern int affinityIconIndex(int);
+extern U* unitFindSupportTargetUnit(U*);
+extern s8 unitSupportIndexOfUnit(U*, U*);
+extern u8 unitGetSupportPoints(U*, int);
+extern int unitStatusCountActiveSlots(void*);
+extern int unitStatusSlotKindAt(void*, int);
 extern void fn_80291110(char*, char*);
 extern char lbl_804CA844[4], lbl_804CA840[4], lbl_804CA838[8];
 extern char lbl_80389D4C[], lbl_80389D40[], lbl_80389CD8[];
 
-const char* fn_801BAB7C(void* self, int col) {
+const char* helpListColumnHelpWeapon(void* self, int col) {
     switch (col) {
     case 1: return lbl_80389CC4;
     case 2: return lbl_80389CB0;
@@ -294,29 +295,29 @@ const char* fn_801BAB7C(void* self, int col) {
     }
 }
 
-int fn_801BAC38(void* self, Row* e, int col) {
+int helpListWeaponSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return SortKey(u);
-    case 1: return (s16)fn_8012C250(u, 0);
-    case 2: return (s16)fn_8012C250(u, 1);
-    case 3: return (s16)fn_8012C250(u, 2);
-    case 4: return (s16)fn_8012C250(u, 3);
-    case 5: return (s16)fn_8012C250(u, 4);
-    case 6: return (s16)fn_8012C250(u, 5);
-    case 7: return (s16)fn_8012C250(u, 6);
-    case 8: return (s16)fn_8012C250(u, 7);
-    case 9: return (s16)fn_8012C250(u, 8);
-    case 10: return (s16)fn_8012C250(u, 9);
-    case 11: return (s16)fn_8012C250(u, 10);
-    case 12: return (s16)fn_8012C250(u, 11);
+    case 1: return (s16)unitWeaponRankFor(u, 0);
+    case 2: return (s16)unitWeaponRankFor(u, 1);
+    case 3: return (s16)unitWeaponRankFor(u, 2);
+    case 4: return (s16)unitWeaponRankFor(u, 3);
+    case 5: return (s16)unitWeaponRankFor(u, 4);
+    case 6: return (s16)unitWeaponRankFor(u, 5);
+    case 7: return (s16)unitWeaponRankFor(u, 6);
+    case 8: return (s16)unitWeaponRankFor(u, 7);
+    case 9: return (s16)unitWeaponRankFor(u, 8);
+    case 10: return (s16)unitWeaponRankFor(u, 9);
+    case 11: return (s16)unitWeaponRankFor(u, 10);
+    case 12: return (s16)unitWeaponRankFor(u, 11);
     }
     return 0;
 }
 
-#define WL(i, s) fn_80290DDC(buf, s, fn_801113DC((s16)fn_8012C250(u, i))); break
+#define WL(i, s) fn_80290DDC(buf, s, weaponRankTextFromExp((s16)unitWeaponRankFor(u, i))); break
 
-char* fn_801BAD90(char* buf, Row* e, int col) {
+char* helpListWeaponCellText(char* buf, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return 0;
@@ -336,25 +337,25 @@ char* fn_801BAD90(char* buf, Row* e, int col) {
     return buf;
 }
 
-void fn_801BAFF4(void* self, void* tex, f32 x, f32 y) {
-    fn_8007E154();
-    fn_8007E4E4(x, y, 300.0f, 1.0f);
-    fn_8007E374(tex, 1, 0x11);
-    fn_8007E74C((void*)fn_801B5E64, 0);
-    fn_8007E7DC(0xC0);
-    fn_8007E164();
-    ICONS->v4(0, 0, fn_800CEABC(0));
-    ICONS->v4(0x1B, 0, fn_800CEABC(1));
-    ICONS->v4(0x36, 0, fn_800CEABC(2));
-    ICONS->v4(0x51, 0, fn_800CEABC(3));
-    ICONS->v4(0x6C, 0, fn_800CEABC(4));
-    ICONS->v4(0x87, 0, fn_800CEABC(5));
-    ICONS->v4(0xA2, 0, fn_800CEABC(6));
-    ICONS->v4(0xBD, 0, fn_800CEABC(7));
-    ICONS->v4(0xD8, 0, fn_800CEABC(8));
-    ICONS->v4(0xF3, 0, fn_800CEABC(9));
-    ICONS->v4(0x10E, 0, fn_800CEABC(10));
-    ICONS->v4(0x129, 0, fn_800CEABC(11));
+void unitListWeaponPageIconsDraw(void* self, void* tex, f32 x, f32 y) {
+    gfxStateBegin();
+    transformSetTranslateScale(x, y, 300.0f, 1.0f);
+    gfxStateLoadSheetTexture(tex, 1, 0x11);
+    gfxSetStateCallback((void*)unitListSetScissorRightFull, 0);
+    gfxSetAlphaScale(0xC0);
+    gfxStateEnd();
+    ICONS->v4(0, 0, buttonKindToGlyphIndex(0));
+    ICONS->v4(0x1B, 0, buttonKindToGlyphIndex(1));
+    ICONS->v4(0x36, 0, buttonKindToGlyphIndex(2));
+    ICONS->v4(0x51, 0, buttonKindToGlyphIndex(3));
+    ICONS->v4(0x6C, 0, buttonKindToGlyphIndex(4));
+    ICONS->v4(0x87, 0, buttonKindToGlyphIndex(5));
+    ICONS->v4(0xA2, 0, buttonKindToGlyphIndex(6));
+    ICONS->v4(0xBD, 0, buttonKindToGlyphIndex(7));
+    ICONS->v4(0xD8, 0, buttonKindToGlyphIndex(8));
+    ICONS->v4(0xF3, 0, buttonKindToGlyphIndex(9));
+    ICONS->v4(0x10E, 0, buttonKindToGlyphIndex(10));
+    ICONS->v4(0x129, 0, buttonKindToGlyphIndex(11));
 }
 
 static inline s8 Aff(U* u) { s8 v = u->x118; if (v == -1) v = u->ec->xE1; return v; }
@@ -369,7 +370,7 @@ static inline SkillD* G(Slot* s) { return s->p; }
 static inline u8 X1F(SkillD* s) { return s->x1F; }
 static inline u8 X(Slot* s) { if (s) { SkillD* d = s->p; if (d) return d->x1F; } return 0; }
 
-int fn_801BB8B8(void* self, Row* e, int col) {
+int helpListLinkSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0:
@@ -377,12 +378,12 @@ int fn_801BB8B8(void* self, Row* e, int col) {
     case 1:
         return u->xF8 != 0;
     case 2:
-        return fn_80109174(&u->x110);
+        return unitStatusCountActiveSlots(&u->x110);
     }
     return 0;
 }
 
-char* fn_801BB958(char* buf, Row* e, int col) {
+char* helpListCellLink(char* buf, Row* e, int col) {
     U* u = e->u;
     void* l = &u->x110;
     switch (col) {
@@ -390,20 +391,20 @@ char* fn_801BB958(char* buf, Row* e, int col) {
         return 0;
     case 1:
         if (u->xF8) {
-            fn_80290DDC(buf, lbl_804CA844, fn_80118C44(u->xF8->ec));
+            fn_80290DDC(buf, lbl_804CA844, personDisplayName(u->xF8->ec));
         } else {
             fn_80290DDC(buf, lbl_80389D4C);
         }
         break;
     case 2:
-        if (fn_80109174(l) == 0) {
+        if (unitStatusCountActiveSlots(l) == 0) {
             fn_80290DDC(buf, lbl_80389D40);
         } else {
             int i;
             char t[8];
             fn_80290DDC(buf, lbl_804CA840);
-            for (i = 0; i < fn_80109174(l); i++) {
-                fn_80290DDC(t, lbl_804CA838, fn_801091E0(l, i) - 1);
+            for (i = 0; i < unitStatusCountActiveSlots(l); i++) {
+                fn_80290DDC(t, lbl_804CA838, unitStatusSlotKindAt(l, i) - 1);
                 fn_80291110(buf, t);
             }
         }
@@ -411,26 +412,26 @@ char* fn_801BB958(char* buf, Row* e, int col) {
     }
     return buf;
 }
-extern s8 fn_8012408C(void*);
-extern s8 fn_8012401C(void*);
-extern s8 fn_80124144(void*);
-int fn_801BBBA4(void* self, Row* e, int col) {
+extern s8 unitEffectiveMovement(void*);
+extern s8 unitWeightBase(void*);
+extern s8 unitWeightEffective(void*);
+int helpListBuildSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return SortKey(u);
     case 1: return e->x18;
     case 2: return e->x19;
     case 3: return e->x1A + e->x1B * 100;
-    case 4: return fn_8012408C(u);
-    case 5: return fn_8012401C(u);
-    case 6: return fn_80124144(u);
+    case 4: return unitEffectiveMovement(u);
+    case 5: return unitWeightBase(u);
+    case 6: return unitWeightEffective(u);
     }
     return 0;
 }
 
 extern char lbl_804CA874[4], lbl_804CA870[4], lbl_804CA868[8], lbl_804CA860[8], lbl_804CA858[8], lbl_804CA854[4], lbl_804CA850[4], lbl_804CA84C[4], lbl_804CA848[4];
 extern char lbl_80389D94[];
-char* fn_801BBC84(char* buf, Row* e, int col) {
+char* helpListCellBuild(char* buf, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return 0;
@@ -441,7 +442,7 @@ char* fn_801BBC84(char* buf, Row* e, int col) {
             fn_80290DDC(buf, lbl_804CA868);
         } else if (e->x1A != e->x1B) {
             if (e->x1B == 0xFF) {
-                fn_80290DDC(buf, lbl_804CA860, e->x1A, fn_800D0864(lbl_80389D94));
+                fn_80290DDC(buf, lbl_804CA860, e->x1A, messageTextResolve(lbl_80389D94));
             } else {
                 fn_80290DDC(buf, lbl_804CA858, e->x1A, e->x1B);
             }
@@ -449,13 +450,13 @@ char* fn_801BBC84(char* buf, Row* e, int col) {
             fn_80290DDC(buf, lbl_804CA854, e->x1A);
         }
         break;
-    case 4: fn_80290DDC(buf, lbl_804CA850, fn_8012408C(u)); break;
-    case 5: fn_80290DDC(buf, lbl_804CA84C, fn_8012401C(u)); break;
-    case 6: fn_80290DDC(buf, lbl_804CA848, fn_80124144(u)); break;
+    case 4: fn_80290DDC(buf, lbl_804CA850, unitEffectiveMovement(u)); break;
+    case 5: fn_80290DDC(buf, lbl_804CA84C, unitWeightBase(u)); break;
+    case 6: fn_80290DDC(buf, lbl_804CA848, unitWeightEffective(u)); break;
     }
     return buf;
 }
-int fn_801BBECC(void* self, Row* e, int col) {
+int helpListCombatSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return SortKey(u);
@@ -466,13 +467,13 @@ int fn_801BBECC(void* self, Row* e, int col) {
     }
     return 0;
 }
-extern const char* fn_8010F5E0(void*);
+extern const char* itemDisplayName(void*);
 extern char lbl_80389E3C[], lbl_804CA894[4], lbl_804CA88C[8], lbl_804CA888[4], lbl_804CA880[8], lbl_804CA87C[4], lbl_804CA878[4];
-char* fn_801BBF8C(char* buf, Row* e, int col) {
+char* helpListCellCombat(char* buf, Row* e, int col) {
     switch (col) {
     case 0: return 0;
     case 1:
-        if (e->x8 == 0) { fn_80290DDC(buf, lbl_80389E3C); } else { fn_80290DDC(buf, lbl_804CA894, fn_8010F5E0(e->x8)); }
+        if (e->x8 == 0) { fn_80290DDC(buf, lbl_80389E3C); } else { fn_80290DDC(buf, lbl_804CA894, itemDisplayName(e->x8)); }
         break;
     case 2:
         if (e->x16 == 0) { fn_80290DDC(buf, lbl_804CA88C); } else { fn_80290DDC(buf, lbl_804CA888, e->x16); }
@@ -486,7 +487,7 @@ char* fn_801BBF8C(char* buf, Row* e, int col) {
     }
     return buf;
 }
-void fn_801BC094(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListStatsColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x78; break;
@@ -500,7 +501,7 @@ void fn_801BC094(void* self, int col, int* a, int* b, int* c, int* d) {
     CELLEND;
 }
 extern char lbl_80389F94[], lbl_80389F80[], lbl_80389F6C[], lbl_80389F54[], lbl_80389F40[], lbl_80389F2C[], lbl_80389F18[], lbl_80389F04[];
-const char* fn_801BC130(void* self, int col) {
+const char* helpListColumnHelpStats(void* self, int col) {
     switch (col) {
     case 1: return lbl_80389F94;
     case 2: return lbl_80389F80;
@@ -513,22 +514,22 @@ const char* fn_801BC130(void* self, int col) {
     default: return lbl_80389F04;
     }
 }
-extern s16 fn_8012386C(U*), fn_80123998(U*), fn_80123AC4(U*), fn_80123BF0(U*), fn_80123D1C(U*), fn_80123DC4(U*), fn_80123EF0(U*);
-int fn_801BC1B0(void* self, Row* e, int col) {
+extern s16 unitEffectiveStrength(U*), unitEffectiveMagic(U*), unitEffectiveSkill(U*), unitEffectiveSpeed(U*), unitEffectiveLuck(U*), unitEffectiveDefense(U*), unitEffectiveResistance(U*);
+int helpListStatsSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return SortKey(u);
-    case 1: return fn_8012386C(u);
-    case 2: return fn_80123998(u);
-    case 3: return fn_80123AC4(u);
-    case 4: return fn_80123BF0(u);
-    case 5: return fn_80123D1C(u);
-    case 6: return fn_80123DC4(u);
-    case 7: return fn_80123EF0(u);
+    case 1: return unitEffectiveStrength(u);
+    case 2: return unitEffectiveMagic(u);
+    case 3: return unitEffectiveSkill(u);
+    case 4: return unitEffectiveSpeed(u);
+    case 5: return unitEffectiveLuck(u);
+    case 6: return unitEffectiveDefense(u);
+    case 7: return unitEffectiveResistance(u);
     }
     return 0;
 }
-void fn_801BC548(void* self, int col, int* a, int* b, int* c, int* d) {
+void helpListBasicColumnRect(void* self, int col, int* a, int* b, int* c, int* d) {
     switch (col) {
     case 0: *b = 0; break;
     case 1: *b = 0x14; break;
@@ -539,37 +540,37 @@ void fn_801BC548(void* self, int col, int* a, int* b, int* c, int* d) {
     }
     CELLEND;
 }
-extern u8 fn_80126B0C(U*);
-extern s16 fn_801237EC(U*);
-int fn_801BC654(void* self, Row* e, int col) {
+extern u8 unitGetExperience(U*);
+extern s16 unitEffectiveMaxHp(U*);
+int helpListBasicSortKey(void* self, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return SortKey(u);
     case 1: return -(int)u->xF0->xEC;
     case 2: return u->xFE;
-    case 3: return fn_80126B0C(u);
+    case 3: return unitGetExperience(u);
     case 4: return u->x114;
-    case 5: return fn_801237EC(u);
+    case 5: return unitEffectiveMaxHp(u);
     }
     return 0;
 }
 extern char lbl_804CA8EC[4], lbl_804CA8E4[8], lbl_804CA8E0[4], lbl_804CA8DC[4], lbl_804CA8D8[4], lbl_804CA8D0[8], lbl_80389FA8[];
-const char* fn_801BC740(char* buf, Row* e, int col) {
+const char* helpListCellBasic(char* buf, Row* e, int col) {
     U* u = e->u;
     switch (col) {
     case 0: return 0;
-    case 1: return (const char*)fn_80118F00(u->xF0);
+    case 1: return (const char*)recordDisplayName(u->xF0);
     case 2: fn_80290DDC(buf, lbl_804CA8EC, u->xFE); break;
     case 3:
-        if (fn_80126B0C(u) == 0xFF) {
+        if (unitGetExperience(u) == 0xFF) {
             fn_80290DDC(buf, lbl_804CA8E4);
         } else {
-            fn_80290DDC(buf, lbl_804CA8E0, fn_80126B0C(u));
+            fn_80290DDC(buf, lbl_804CA8E0, unitGetExperience(u));
         }
         break;
     case 4: fn_80290DDC(buf, lbl_804CA8DC, u->x114); break;
     case 5: {
-        int v = fn_801237EC(u);
+        int v = unitEffectiveMaxHp(u);
         if (v >= u->xF0->x104) {
             fn_80290DDC(buf, lbl_80389FA8, 0x27, v, lbl_804CA8D8);
         } else {
@@ -581,5 +582,5 @@ const char* fn_801BC740(char* buf, Row* e, int col) {
     return buf;
 }
 
-static inline void Txt(int px, int r5, const void* s, f32 x, f32 y) { fn_801B5EB4(2, r5, (void*)s, 32.0f + (x + (f32)px), y); }
+static inline void Txt(int px, int r5, const void* s, f32 x, f32 y) { unitListTextDrawShaded(2, r5, (void*)s, 32.0f + (x + (f32)px), y); }
 }

@@ -1,27 +1,28 @@
-/* fn_80221050 (round 19): state step of the unit-detail screen: waits for the fade counter, then builds
+#include "game/names.h"
+/* eduExpSelectUnitStep (round 19): state step of the unit-detail screen: waits for the fade counter, then builds
    the help bar, refreshes the unit's derived stats, attaches the four panels and drops the temporary
    widget at 0x58 unless it is still busy, plays the open sound and moves to state 4.
-   Exact (check_func.py --symbol-map fn_80221050.symbols.json --strict-references): help bar via game/helpbar.h. */
+   Exact (check_func.py --symbol-map eduExpSelectUnitStep.symbols.json --strict-references): help bar via game/helpbar.h. */
 #include "game/helpbar.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
 extern char lbl_80371CCC[];
 extern int lbl_803CA870[];
-int fn_80058718(void);
-int fn_8002460C(void);
-void* fn_801E5640(void*, int, int);
-void fn_80083DC4(void*, int);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
+void* uiTaskWindowFindById(void*, int, int);
+void procScriptGotoState(void*, int);
 #if TARGET_PC
-FE10_PROTO int fn_801237EC(p32arg);
-FE10_PROTO void fn_80126D9C(p32arg, s16);
+FE10_PROTO int unitEffectiveMaxHp(p32arg);
+FE10_PROTO void unitSetHp(p32arg, s16);
 #else
-int fn_801237EC(int);
-void fn_80126D9C(int, s16);
+int unitEffectiveMaxHp(int);
+void unitSetHp(int, s16);
 #endif
-void fn_801E4D1C(void*, void*, int);
-int fn_8021D964(void*);
-void fn_80253EE4(const char*, f32);
+void uiFadeTaskCreate(void*, void*, int);
+int eduExpPanelCostEnough(void*);
+void soundSfxStart(const char*, f32);
 }
 #if TARGET_PC
 class RO { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -44,9 +45,9 @@ static inline void release(RO*& r) {
         r = NULL;
     }
 }
-extern "C" void fn_80221050(Sc* s) {
+extern "C" void eduExpSelectUnitStep(Sc* s) {
     if (s->a44 > 0) {
-        fn_80083DC4(s, 0xb);
+        procScriptGotoState(s, 0xb);
     } else {
         int u = lbl_803CA870[0];
         HbHelpBar* b = new HbHelpBar;
@@ -57,29 +58,29 @@ extern "C" void fn_80221050(Sc* s) {
         b->flags |= 0x10;
         b->a60 = 0;
         b->a28 = 8;
-        fn_801E5448(s, b);
-        if (fn_80058718() != 0 && fn_8002460C() != 0) {
-            HbHelpBar* h = (HbHelpBar*)fn_801E5640(s, -0x1000, 0);
+        uiSlideTaskInsertEntry(s, b);
+        if (sallyProcIsRunning() != 0 && reinforceProcIsRunning() != 0) {
+            HbHelpBar* h = (HbHelpBar*)uiTaskWindowFindById(s, -0x1000, 0);
             if (h != NULL) h->a60 = one;
         }
-        fn_80126D9C(u, fn_801237EC(u));
+        unitSetHp(u, unitEffectiveMaxHp(u));
         ((Tmp*)s->a58)->a48 = 0;
-        fn_801E5448(s, s->a54);
-        fn_801E4D1C(s, s->a54, 0);
-        fn_801E5448(s, s->a48);
-        fn_801E4D1C(s, s->a48, 0);
-        fn_801E5448(s, s->a4c);
-        fn_801E4D1C(s, s->a4c, 0);
-        fn_801E5448(s, s->a50);
-        fn_801E4D1C(s, s->a50, 0);
-        if (fn_8021D964(s->a58) == 0) {
+        uiSlideTaskInsertEntry(s, s->a54);
+        uiFadeTaskCreate(s, s->a54, 0);
+        uiSlideTaskInsertEntry(s, s->a48);
+        uiFadeTaskCreate(s, s->a48, 0);
+        uiSlideTaskInsertEntry(s, s->a4c);
+        uiFadeTaskCreate(s, s->a4c, 0);
+        uiSlideTaskInsertEntry(s, s->a50);
+        uiFadeTaskCreate(s, s->a50, 0);
+        if (eduExpPanelCostEnough(s->a58) == 0) {
 #if TARGET_PC
             release(fe10_ref(s->a58));
 #else
             release(s->a58);
 #endif
-            fn_80253EE4(lbl_80371CCC + 0x65, 0.0f);
-            fn_80083DC4(s, 4);
+            soundSfxStart(lbl_80371CCC + 0x65, 0.0f);
+            procScriptGotoState(s, 4);
         }
     }
 }

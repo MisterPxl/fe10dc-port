@@ -148,7 +148,7 @@ int e2_cmb_tests() {
     check(cmb::handle_id(0xFE100000u) == 0 && cmb::handle_id(0xFE10003Fu) == 63, "handle decoding");
     check(cmb::handle_id(0xFE100040u) == -1 && cmb::handle_id(0xFE11FFFFu) == -1, "numbers past the limit");
     check(cmb::handle_id(0x8008DA3Cu) == -1 && cmb::handle_id(0) == -1 && cmb::handle_id(0xFE0F0000u) == -1, "game natives are not handles");
-    // the game's name hash: rO fn_80076D48 (h37 bucket, h31 compared)
+    // the game's name hash: rO residentSymbolAdd (h37 bucket, h31 compared)
     check(cmb::hash37("AB") == 'A' * 37u + 'B' && cmb::hash31("AB") == 'A' * 31u + 'B', "hash formulas");
     check(cmb::same_key("Mod_Add", "Mod_Add") && !cmb::same_key("Mod_Add", "Mod_Sub"), "same key");
     // "Aa" and "BB" share the 31-hash (65*31+97 == 66*31+66) but not the 37-hash bucket
@@ -209,7 +209,7 @@ std::string text_of(const std::vector<uint8_t>& f, const std::string& id) {
     }
     return {};
 }
-// The same file as the game holds it after fn_80075874: header and tables native, +0x1F = 1.
+// The same file as the game holds it after residentDataLink: header and tables native, +0x1F = 1.
 std::vector<uint8_t> loaded(std::vector<uint8_t> f) {
     const uint32_t data = eb::be32(&f[4]), n = eb::be32(&f[12]);
     for (size_t at = 0; at < 0x14; at += 4) {

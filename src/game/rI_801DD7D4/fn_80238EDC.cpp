@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Archive/file entry manager: reference counts run up the parent chain. */
 #include "game/rI_801DD7D4/fn_thp.h"
 
@@ -20,20 +21,20 @@ struct FE {
 };
 #endif
 extern "C" {
-inline int fn_80238EDC(FE* e, int m) { return e->flags & m; }
-inline FE* fn_80238FB0(FE* e) { return e->parent; }
+inline int fileNodeFlagsTest(FE* e, int m) { return e->flags & m; }
+inline FE* fileNodeParent(FE* e) { return e->parent; }
 #pragma push
 #pragma use_lmw_stmw on
 #pragma inline_depth(4)
-int fn_80238EE8(FE* e) {
-    if (fn_80238EDC(e, 0x10000000) != 0) {
-        fn_80238EE8(fn_80238FB0(e));
+int fileNodeUnrefChain(FE* e) {
+    if (fileNodeFlagsTest(e, 0x10000000) != 0) {
+        fileNodeUnrefChain(fileNodeParent(e));
     }
     return --e->rc;
 }
-int fn_8023AB4C(FE* e) {
-    if (fn_80238EDC(e, 0x10000000) != 0) {
-        fn_8023AB4C(fn_80238FB0(e));
+int fileNodeRefChain(FE* e) {
+    if (fileNodeFlagsTest(e, 0x10000000) != 0) {
+        fileNodeRefChain(fileNodeParent(e));
     }
     return ++e->rc;
 }

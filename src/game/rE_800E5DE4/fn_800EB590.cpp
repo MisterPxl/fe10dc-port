@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 typedef struct BSeq { u8 b0; u8 b1; s16 kind; } BSeq;
@@ -31,21 +32,21 @@ class Snd { public:
 struct V : Vec { V(const Vec& o) { x = o.x; y = o.y; z = o.z; } };
 extern "C" {
 extern Snd* lbl_804CB5B8;
-extern Vec fn_800D5B4C(Handle*);
-extern int fn_801CE5B8(Handle*);
-extern UR* fn_801CE474(Handle*);
-extern int fn_801CFA90(BSeq*);
-extern void fn_802549C4(const char*, const Vec&, f32);
-extern void fn_801CB920(void*, EP*, GXColor, int);
-extern void fn_8013C14C(int, int, void*, f32);
-extern void fn_800EFC38(Handle*);
-extern void fn_800EFCD4(Handle*);
-extern char* fn_800D621C(BSeq*);
-extern Cmd* fn_800E3810(char*, EP*);
-extern void fn_800E48AC(Cmd*, f32, f32, f32);
-extern void fn_800E5BB0(Cmd*, UnitObj*);
-extern f32 fn_800D5F6C(Handle*);
-extern void fn_800E49AC(Cmd*, f32);
+extern Vec effectActorUnitPosition(Handle*);
+extern int fighterHpDepletedCheck(Handle*);
+extern UR* fighterWeaponSlot(Handle*);
+extern int battleEventListFirstSkill(BSeq*);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
+extern void procBuildFlashSpawn(void*, EP*, GXColor, int);
+extern void procMapQuakeSpawn(int, int, void*, f32);
+extern void namePlatesShakeForUnit(Handle*);
+extern void namePlatesShakeNumbersForUnit(Handle*);
+extern char* battleEventEffectRecordFor(BSeq*);
+extern Cmd* effectNodeCreateByName(char*, EP*);
+extern void effectSetPosition(Cmd*, f32, f32, f32);
+extern void effectAimAtUnitRecord(Cmd*, UnitObj*);
+extern f32 effectActorUnitFacingAngle(Handle*);
+extern void effectSetAngleYOrRandom(Cmd*, f32);
 #pragma pool_strings on
 void pool_72a0() {
     const char* volatile s;
@@ -80,28 +81,28 @@ void pool_72a0() {
     s = ""; /* 0x15f */
 }
 
-#define S(s) fn_802549C4(s, V(pos), 0.0f);
-void fn_800EB590(EP* p) {
+#define S(s) soundSfxStartAt(s, V(pos), 0.0f);
+void unitActionEffectsSpawn(EP* p) {
     s16 kind = p->seq->kind;
-    Vec pos = fn_800D5B4C(p->h2);
+    Vec pos = effectActorUnitPosition(p->h2);
     switch (p->b40) {
     case 1:
-        if (fn_801CE5B8(p->h2)) {
+        if (fighterHpDepletedCheck(p->h2)) {
             S("SFX_BMP_DAMAGE_DOOR_FINISH1")
         } else {
             S("SFX_BMP_DAMAGE_DOOR1")
         }
         if (p->v3C) {
             GXColor c = {0xFF, 0xFF, 0xFF, 0xFF};
-            fn_801CB920(p->v3C, p, c, 2);
+            procBuildFlashSpawn(p->v3C, p, c, 2);
         }
         break;
     default:
-        if (fn_801CE5B8(p->h2)) {
+        if (fighterHpDepletedCheck(p->h2)) {
             S("SFX_BMP_DAMAGE_FINISH1")
         } else {
             u8 w = 5;
-            UR* u = fn_801CE474(p->h1);
+            UR* u = fighterWeaponSlot(p->h1);
             if (u) {
                 if (u->o) w = u->o->b12;
                 else w = 0x13;
@@ -124,34 +125,34 @@ void fn_800EB590(EP* p) {
         }
         break;
     }
-    if (fn_801CFA90(p->seq)) {
+    if (battleEventListFirstSkill(p->seq)) {
         S("SFX_BMP_DAMAGE_SPECIAL2")
     } else if (kind == 0x6F) {
         S("SFX_BMP_DAMAGE_SPECIAL1")
     }
     if (kind == 0x6F) {
-        fn_8013C14C(6, 2, p, 60.0f);
+        procMapQuakeSpawn(6, 2, p, 60.0f);
         lbl_804CB5B8->shake(0x10);
-        fn_800EFC38(p->h2);
+        namePlatesShakeForUnit(p->h2);
     } else {
-        fn_8013C14C(6, 2, p, 15.0f);
+        procMapQuakeSpawn(6, 2, p, 15.0f);
         lbl_804CB5B8->shake(8);
-        fn_800EFCD4(p->h2);
+        namePlatesShakeNumbersForUnit(p->h2);
     }
     {
-        char* n = fn_800D621C(p->seq);
+        char* n = battleEventEffectRecordFor(p->seq);
         if (n) {
-            Cmd* c = fn_800E3810(n, p);
+            Cmd* c = effectNodeCreateByName(n, p);
             if (c) {
                 switch (p->b40) {
                 case 1:
-                    fn_800E48AC(c, pos.x, pos.y, pos.z);
+                    effectSetPosition(c, pos.x, pos.y, pos.z);
                     break;
                 default:
-                    fn_800E5BB0(c, p->h2->obj);
+                    effectAimAtUnitRecord(c, p->h2->obj);
                     break;
                 }
-                fn_800E49AC(c, 180.0f + fn_800D5F6C(p->h1));
+                effectSetAngleYOrRandom(c, 180.0f + effectActorUnitFacingAngle(p->h1));
                 c->ctl->bE = 3;
             }
         }

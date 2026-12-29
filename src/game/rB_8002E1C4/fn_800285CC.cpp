@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 typedef unsigned long long u64;
 struct Rec7 { u8 a, b, c, d, e; s8 f; u8 g; };
@@ -50,39 +51,39 @@ extern void* lbl_804CA684;
 extern void* lbl_804CA688;
 extern void* lbl_804CA6AC;
 extern "C" {
-f32 fn_80127868(BU* p);
-Rec7 fn_801278B8(BU* p, f32 bio);
-s16 fn_801237EC(BU* p);
-void fn_8002600C(void* log, int code, int v);
-void fn_80026208(void* log, int code);
-void fn_80026288(void* log);
-int fn_8011B77C(void* list, void* key);
-Slot* fn_80030CBC(BU* p);
-ItemD* fn_801116B8(Slot* s);
-void fn_800282A0(Battle* b, BU* a, BU* d, int k);
-int fn_8002FF14(BU* a);
-void fn_80028A68(Battle* b, BU* a, BU* d, int f);
-void fn_8002A780(Battle* b, BU* a, BU* d, int v, u8 k, int w);
-void fn_8003098C(BU* a, void* log, int n);
-void fn_80025FD0(Roll* r);
+f32 unitBiorhythmValue(BU* p);
+Rec7 unitBiorhythmBonus(BU* p, f32 bio);
+s16 unitEffectiveMaxHp(BU* p);
+void eventPushValue(void* log, int code, int v);
+void eventBeginSlot(void* log, int code);
+void eventFinishSlot(void* log);
+int skillTableHasName(void* list, void* key);
+Slot* battleUnitUsableWeaponSlotOrDefault(BU* p);
+ItemD* itemSlotAttrsPtr(Slot* s);
+void battleStatsPrepare(Battle* b, BU* a, BU* d, int k);
+int combatOutcomeCode(BU* a);
+void skillsResolveAndAmendDamage(Battle* b, BU* a, BU* d, int f);
+void battleResolveHit(Battle* b, BU* a, BU* d, int v, u8 k, int w);
+void battleWeaponUseDecrement(BU* a, void* log, int n);
+void battleSceneCounterInc(Roll* r);
 #define R(m) (lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & (m))
 #if TARGET_PC
 int fe10_scripts_strike(void* battle, void* attacker, void* defender, int damage, int result); /* port/mods */
 /* A weapon of a campaign that may strike its user instead (port/editor/campaign_host.cpp): 1 when this strike does. */
 int (*fe10_weapon_strike)(void* a, void* d) = 0;
 #endif
-#define LOW(u, k) ((f32)(s8)(u)->x114 / (f32)fn_801237EC(u) <= k)
-void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
+#define LOW(u, k) ((f32)(s8)(u)->x114 / (f32)unitEffectiveMaxHp(u) <= k)
+void battleBlowResolve(Battle* b, BU* a, BU* d, int f) {
     /*P*/
     u8 a1, a2, a3, a4, a5, a6, a7, a8;
     u8 d1, d2, d3, d4, d5, d6, d7, d8;
     int fa, fd, fb;
     int hp;
     /*E*/
-    f32 bioA = fn_80127868(a);
-    fn_801278B8(a, bioA);
-    f32 bioB = fn_80127868(d);
-    fn_801278B8(d, bioB);
+    f32 bioA = unitBiorhythmValue(a);
+    unitBiorhythmBonus(a, bioA);
+    f32 bioB = unitBiorhythmValue(d);
+    unitBiorhythmBonus(d, bioB);
     a1 = a->s[0];
     a2 = a->s[1];
     a3 = a->s[2];
@@ -102,25 +103,25 @@ void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
     fa = 0;
     fd = 0;
     fb = 0;
-    if (fn_8011B77C(a->x12c, lbl_804CA684)) {
+    if (skillTableHasName(a->x12c, lbl_804CA684)) {
         hp = a->x114;
-        if ((f32)hp / (f32)fn_801237EC(a) <= 0.5f) {
+        if ((f32)hp / (f32)unitEffectiveMaxHp(a) <= 0.5f) {
             fa = 1;
             a->x108 |= 0x8000000000ULL;
         }
     }
-    if (fn_8011B77C(d->x12c, lbl_804CA684)) {
+    if (skillTableHasName(d->x12c, lbl_804CA684)) {
         hp = d->x114;
-        if ((f32)hp / (f32)fn_801237EC(d) <= 0.5f) {
+        if ((f32)hp / (f32)unitEffectiveMaxHp(d) <= 0.5f) {
             fd = 1;
             d->x108 |= 0x8000000000ULL;
         }
     }
-    fn_800282A0(b, a, d, 0);
-    if (fn_8011B77C(a->x12c, lbl_804CA688)) {
+    battleStatsPrepare(b, a, d, 0);
+    if (skillTableHasName(a->x12c, lbl_804CA688)) {
         hp = a->x114;
-        if ((f32)hp / (f32)fn_801237EC(a) <= 0.3f) {
-            if (!fn_8011B77C(d->x12c, lbl_804CA6AC) && fn_80030CBC(a)->data && !(fn_801116B8(fn_80030CBC(a))->flags & 0x8000ULL)) {
+        if ((f32)hp / (f32)unitEffectiveMaxHp(a) <= 0.3f) {
+            if (!skillTableHasName(d->x12c, lbl_804CA6AC) && battleUnitUsableWeaponSlotOrDefault(a)->data && !(itemSlotAttrsPtr(battleUnitUsableWeaponSlotOrDefault(a))->flags & 0x8000ULL)) {
                 a->x458 = a->x458 + 0x32;
                 if (a->x458 > 0x64) a->x458 = 0x64;
             }
@@ -130,7 +131,7 @@ void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
     a->x45a = a->x448 - d->x44a;
     if (a->x45a < 0) a->x45a = 0;
     a->x45c = 0;
-    a->x445 = fn_8002FF14(a);
+    a->x445 = combatOutcomeCode(a);
     if ((u8)a->x445 == 0x6f && R(1)) a->x445 = 0x6e;
     switch (a->x445) {
     case 0x70:
@@ -141,20 +142,20 @@ void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
         break;
     }
     if (lbl_803C8DA0.x60[lbl_803C8DA0.xa0] != 0x3039) a->x45a = lbl_803C8DA0.x60[lbl_803C8DA0.xa0];
-    fn_80026208(b->log, 0x74);
-    fn_80028A68(b, a, d, f);
-    if (fa) fn_8002600C(b->log, 0x46, 0);
-    if (fd) fn_8002600C(b->log, 0x47, 0);
-    if (fb) fn_8002600C(b->log, 0x49, 0);
+    eventBeginSlot(b->log, 0x74);
+    skillsResolveAndAmendDamage(b, a, d, f);
+    if (fa) eventPushValue(b->log, 0x46, 0);
+    if (fd) eventPushValue(b->log, 0x47, 0);
+    if (fb) eventPushValue(b->log, 0x49, 0);
 #if TARGET_PC
-    if (fe10_weapon_strike && fe10_weapon_strike(a, d)) fn_8002600C(b->log, 0x6d, 0); /* no damage; fn_80027AE0 gives it back */
+    if (fe10_weapon_strike && fe10_weapon_strike(a, d)) eventPushValue(b->log, 0x6d, 0); /* no damage; battleCounterBlowResolve gives it back */
     a->x45a = (s16)fe10_scripts_strike(b, a, d, a->x45a, a->x445); /* every strike, its skill logs written */
 #endif
-    fn_80026288(b->log);
-    fn_80026208(b->log, 0x75);
-    fn_8002A780(b, a, d, a->x45a, a->x445, a->x45c);
-    fn_8003098C(a, b->log, 1);
-    fn_80026288(b->log);
+    eventFinishSlot(b->log);
+    eventBeginSlot(b->log, 0x75);
+    battleResolveHit(b, a, d, a->x45a, a->x445, a->x45c);
+    battleWeaponUseDecrement(a, b->log, 1);
+    eventFinishSlot(b->log);
     a->x108 &= ~0x8000000000ULL;
     d->x108 &= ~0x8000000000ULL;
     a->s[0] = a1;
@@ -173,6 +174,6 @@ void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
     d->s[5] = d6;
     d->s[6] = d7;
     d->s[7] = d8;
-    fn_80025FD0(&lbl_803C8DA0);
+    battleSceneCounterInc(&lbl_803C8DA0);
 }
 }

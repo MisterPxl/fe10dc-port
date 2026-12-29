@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 struct CK { u8 pad[8]; u8 b8; };
 #if TARGET_PC
@@ -9,8 +10,8 @@ struct GS { u8 pad[0x92c]; u8 b92c; };
 extern "C" {
 extern UX* lbl_804CB810;
 extern GS lbl_803CAB38;
-UX* fn_800677E4(void);
-void fn_8010E41C(void*, int);
+UX* unitAtCursor(void);
+void armyRelationTableBuild(void*, int);
 }
 static inline UX* unitAt(u8 id) {
     if (id) {
@@ -19,13 +20,13 @@ static inline UX* unitAt(u8 id) {
     return 0;
 }
 
-extern "C" void fn_80052890(void) {
-    UX* c = fn_800677E4();
+extern "C" void cursorStateFromUnits(void) {
+    UX* c = unitAtCursor();
     if (c == 0) {
         u8 buf[0x10];
         int found = 0;
         int i;
-        fn_8010E41C(buf, 1);
+        armyRelationTableBuild(buf, 1);
         for (i = 1; i < 0xff; i++) {
             UX* u = unitAt(i);
             if (u->ec && buf[u->f4->b8] && (u->f10c & 0x800)) {

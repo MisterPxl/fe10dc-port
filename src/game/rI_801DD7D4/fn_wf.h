@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RI_WF_H
 #define RI_WF_H
 /* Widget base and common derived constructors, written as inlines. Field names are guesses. */
@@ -5,10 +6,10 @@
 #include "game/rI_801DD7D4/vobj.h"
 extern "C" {
 void* fn_80079150(u32);
-void fn_801E5448(void*, void*);
-void* fn_801E7A28(void*);
-void fn_801E459C(void*, void*, void*, int);
-void fn_801E2F40(void*, void*);
+void uiSlideTaskInsertEntry(void*, void*);
+void* unitListWindowEntryAtCursor(void*);
+void uiSlideTaskCreateModeB(void*, void*, void*, int);
+void uiWindowAddChild(void*, void*);
 extern u8 lbl_8038CB1C[], lbl_8038CAF0[], lbl_8038CD00[], lbl_8038F588[], lbl_8038C294[], lbl_8038C260[];
 extern u8 lbl_8038C9C8[], lbl_8038F4F8[], lbl_8038F740[], lbl_8038F4C0[], lbl_8038F548[], lbl_8038CC9C[];
 extern u8 lbl_8038FA04[], lbl_8038CAC0[];

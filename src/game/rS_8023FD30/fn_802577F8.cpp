@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 struct FlagSet {
     u32 pad;
@@ -5,7 +6,7 @@ struct FlagSet {
 };
 extern "C" {
 extern FlagSet lbl_804CBFE8;
-u32 fn_802577F8(u32 n) {
+u32 soundFlagBitTestLocked(u32 n) {
     SndMutex* m = &lbl_8042E798;
     m->lock();
     const u32* p = lbl_804CBFE8.w;

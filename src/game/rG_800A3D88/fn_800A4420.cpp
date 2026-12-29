@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Battle camera: start a camera effect on the body.
@@ -52,21 +53,21 @@ struct Body {
 #endif
 extern char lbl_80365064[];
 #if TARGET_PC
-FE10_PROTO char * fn_800A6BD4(Cam*, char*);
+FE10_PROTO char * fxResourcePathFormat(Cam*, char*);
 #else
-int fn_800A6BD4(Cam*, char*);
+int fxResourcePathFormat(Cam*, char*);
 #endif
-f32 fn_800A84A4(const char*);
-void fn_8000BE20(void*);
-void* fn_8017C288(Body*);
-void fn_8017C1AC(void*, int);
-void fn_80008F6C(Mod*, char*);
-int fn_800BD280(void*);
-void fn_800B2810(void*, int, f32);
-void fn_800A47AC(Body*, int);
-void* fn_8000BD3C(char*);
-void fn_800088B0(Mod*, void*);
-int fn_800A4420(Body* b, Cam* c, int t) {
+f32 battleSetupValue(const char*);
+void gAnimClipClose(void*);
+void* procPostEffectFindByOwner(Body*);
+void postEffectFadeToOff(void*, int);
+void gActorClipSwap(Mod*, char*);
+int fxEntityHasModel(void*);
+void fxEntityStartPositionSet(void*, int, f32);
+void fxSeqUpdateMotion(Body*, int);
+void* gAnimClipOpenDefault(char*);
+void gActorBlendCreate(Mod*, void*);
+int bcamSetMove(Body* b, Cam* c, int t) {
     char buf[0x40];
 /*P*/
 void* u;
@@ -87,24 +88,24 @@ int i;
     case 2:
         return 0;
     }
-    if (!fn_800A6BD4(c, buf)) return 0;
-    if (t < 0) t = (int)fn_800A84A4(lbl_80365064);
+    if (!fxResourcePathFormat(c, buf)) return 0;
+    if (t < 0) t = (int)battleSetupValue(lbl_80365064);
     if (b->m78->m44 != NULL && t > 0) {
         b->m84 = t;
         b->m86 = 0;
-        fn_800088B0(b->m78, fn_8000BD3C(buf));
+        gActorBlendCreate(b->m78, gAnimClipOpenDefault(buf));
         b->m80->m30 = 0;
         return 1;
     }
     if (b->m78 != NULL && b->m78->m44 != NULL) {
-        fn_8000BE20(b->m78->m44);
+        gAnimClipClose(b->m78->m44);
         b->m78->m44 = NULL;
         b->m84 = 0;
         b->m86 = 0;
-        void* q = fn_8017C288(b);
-        if (q != NULL) fn_8017C1AC(q, -1);
+        void* q = procPostEffectFindByOwner(b);
+        if (q != NULL) postEffectFadeToOff(q, -1);
     }
-    fn_80008F6C(b->m78, buf);
+    gActorClipSwap(b->m78, buf);
     b->m80->m30 = 0;
     if ((c->m8 & 8) && b->m76 == 4) b->m72 |= 8;
     if (c->m8 & 2) b->m72 |= 2;
@@ -124,11 +125,11 @@ int i;
         if (c->m8 & 0x100) k = 0;
         for (q = b, i = 0; i < 2; i++, q = (Body*)((u8*)q + 4)) {
             u = q->mA0[0];
-            if (fn_800BD280(u)) fn_800B2810(u, k, 0.0f);
+            if (fxEntityHasModel(u)) fxEntityStartPositionSet(u, k, 0.0f);
         }
     }
     b->m72 = (c->m8 & 0xE000) | (b->m72 & 0x1FFF);
-    fn_800A47AC(b, 0);
+    fxSeqUpdateMotion(b, 0);
     return 1;
 }
 }

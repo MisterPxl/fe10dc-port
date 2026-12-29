@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS: 11 words, registers for x/path swapped (x wants r30, path r28). */
 #include "game/rB_8002E1C4/types.h"
 
@@ -46,16 +47,16 @@ typedef struct Functor {
 } Functor;
 
 extern u8 lbl_803E7320[];
-void fn_800CFB34(void* map);
+void pairListInit(void* map);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, void *);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, void *);
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-MapUnit* fn_8012CF28(s8 x, s8 y);
-int fn_8010E398(void* a, void* b);
-s16 fn_801237EC(MapUnit* u);
-int fn_80108F68(void* p);
+MapUnit* unitFindAtTile(s8 x, s8 y);
+int armyRelation(void* a, void* b);
+s16 unitEffectiveMaxHp(MapUnit* u);
+int unitStatusAnyActive(void* p);
 
 static inline int dirX(u8 c)
 {
@@ -76,7 +77,7 @@ static inline int dirY(u8 c)
 }
 
 /* mark every unit along a move path (direction bytes, 0x40 = end) */
-void fn_8003B5C8(s8 x0, s8 y0, u8* p0)
+void unitLineTargetsCollect(s8 x0, s8 y0, u8* p0)
 {
     s8 x;
     s8 y;
@@ -84,10 +85,10 @@ void fn_8003B5C8(s8 x0, s8 y0, u8* p0)
     u8* path;
 
     x = x0; y = y0; path = p0;
-    fn_800CFB34(lbl_803E7320);
+    pairListInit(lbl_803E7320);
     for (;;) {
-        u = fn_8012CF28(x, y);
-        if (u != 0) fn_800CFC50(lbl_803E7320, u->x, u->y, u->xfc, 0);
+        u = unitFindAtTile(x, y);
+        if (u != 0) recordListAppendInit(lbl_803E7320, u->x, u->y, u->xfc, 0);
         if (*path == 0x40) break;
         x += dirX(*path);
         y += dirY(*path);

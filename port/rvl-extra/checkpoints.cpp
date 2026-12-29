@@ -3,12 +3,12 @@
 
    settings.ini   checkpoints.enabled = off | on    (default off: no map menu entry)
 
-   Save (free map cursor of the player phase): the game's own battle save (rS fn_8024BD18, stage
+   Save (free map cursor of the player phase): the game's own battle save (rS saveGameStateToStream, stage
    8), written into host memory (restart.cpp). The save file, and the battle saves in it, are never
    touched.
 
    Load: the running map is left and the main process goes to the label after a load in the File
-   Menu; rK fn_800CD5F4 resumes the image on the map like a battle save. Any chapter, any play-
+   Menu; rK gameControllerModeSwitch resumes the image on the map like a battle save. Any chapter, any play-
    through: everything comes from the image, options and difficulty too. A battle save does not hold
    the random numbers (lbl_804CB5D0); they are kept beside it and put back on the first free cursor
    after the load, unless Rewind is on with rewind.rng = new.
@@ -44,6 +44,7 @@
 #include <ctime>
 #include <filesystem>
 #include <system_error>
+#include "fe10/names.h"
 
 extern "C" { extern int lbl_804CA7B4, lbl_804CA7B8, lbl_804CA6FC, lbl_804CA700, lbl_804CA340, lbl_804CA344; }
 /* state of the game's sort, see rewind.cpp; in the header at 0x36 as value + 5 (0 = an older file) */
@@ -54,9 +55,9 @@ extern uint8_t lbl_803CAB38[];   /* GameData: +0x10 chapter, +0x12 turn */
 extern uint8_t lbl_80429400[];   /* save header in memory, +0x44 options (bits 0-1: 0 = story) */
 extern uint16_t lbl_804CB5D0[3]; /* game RNG state */
 extern char lbl_8037930C[];      /* flag "hide Battle Save" (tutorial maps) */
-int fn_8004A70C(const char* name);   /* a named flag exists */
-void* fn_8010B094(int chapter);  /* chapter record (big-endian file data): +4 name message */
-char* fn_800D0864(const char* id);   /* message text */
+int gameFlagNameIsSet(const char* name);   /* a named flag exists */
+void* chapterDataFind(int chapter);  /* chapter record (big-endian file data): +4 name message */
+char* messageTextResolve(const char* id);   /* message text */
 }
 
 namespace fs = std::filesystem;
@@ -130,9 +131,9 @@ std::string cut(std::string s, size_t n) {
     return s;
 }
 std::string chapterTitle(int ch) {
-    const uint8_t* rec = (const uint8_t*)fn_8010B094(ch);
+    const uint8_t* rec = (const uint8_t*)chapterDataFind(ch);
     const uint32_t id = rec ? rd32(rec + 4) : 0;
-    const unsigned char* t = id ? (const unsigned char*)fn_800D0864((const char*)(fe10_win + id)) : nullptr;
+    const unsigned char* t = id ? (const unsigned char*)messageTextResolve((const char*)(fe10_win + id)) : nullptr;
     std::string r;
     for (; t && *t >= 0x20 && r.size() < 60; t++) {   /* Windows-1252 */
         if (*t < 0x7F) r += (char)*t;
@@ -308,7 +309,7 @@ bool fe10_checkpoint_load(int i) {
     std::vector<uint8_t> d;
     Checkpoint c;
     std::string err = readBody(gList[i].path, d) ? parse(d, &c) : "not readable";
-    if (err.empty() && !fn_8010B094(c.chapter)) err = "unknown chapter";
+    if (err.empty() && !chapterDataFind(c.chapter)) err = "unknown chapter";
     if (!err.empty()) {
         fprintf(stderr, "fe10-checkpoint: %s not loaded: %s\n", gList[i].path.c_str(), err.c_str());
         return false;
@@ -372,7 +373,7 @@ std::string fe10_checkpoint_import(const std::string& path, bool* known) {
 extern "C" {
 int fe10_checkpoints_enabled(void) { return fe10_setting_bool("checkpoints.enabled", 0); }
 int fe10_checkpoint_ready(void) {
-    return gState == IDLE && fe10_restart_ready() && (lbl_80429400[0x44] & 3) == 0 && !fn_8004A70C(lbl_8037930C);
+    return gState == IDLE && fe10_restart_ready() && (lbl_80429400[0x44] & 3) == 0 && !gameFlagNameIsSet(lbl_8037930C);
 }
 int fe10_checkpoint_can_load(void) { return gState == IDLE && (fe10_restart_ready() || fe10_leave_possible()); }
 int fe10_checkpoint_loading(void) { return gState != IDLE; }

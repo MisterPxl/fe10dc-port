@@ -257,12 +257,12 @@ With the same ground unit, confirm that deep water blocks the chosen route
 and that both movement range and enemy pathfinding follow the relocated crossing.
 
 *Findings from `fe10.map` 1.1 (2026-12-17, Rev 0, prologue; [SCRIPTING.md](SCRIPTING.md#fe10map)).*
-The game rebuilds its tactical terrain layer (`Map + 0x100D`) in `fn_801379F8`: main panels,
+The game rebuilds its tactical terrain layer (`Map + 0x100D`) in `sceneryRefreshTerrainAfterChange`: main panels,
 then the roof panels of closed roof objects, then each type 0x11 entry of the map object list
 (`SetTerrData`), then the derived stop and wall flags. So the runtime grid equals the
 `mapdata.py` roof layer, not the main layer (28 house tiles differ in `bmap0101`), and a
 terrain-only change can live in the object list without touching `map.bin`: a blocked tile left
-a unit's range and the blue range on screen. The range flood fill (`fn_80115AC8`) reads terrain
+a unit's range and the blue range on screen. The range flood fill (`mapMoveCostRelax`) reads terrain
 only through that layer and the per-unit cost table; terrain 167 ("no entry") also stops the map cursor. Changing
 heights, panels or the visible mesh is not covered by this path.
 
@@ -493,11 +493,11 @@ What Chapter 4 of The Blazing Blade needs: a [talk](../formats/campaign.md#talks
 A place can be an `armory` or a `vendor`, an item has a `price`, and the campaign has `gold`. [The format](../formats/campaign.md#shops), [in Studio](EDITOR.md).
 
 - **How:** `port/editor/campaign_shop.cpp` gives the event scripts of a campaign four commands: `CampaignShopLoad`, `CampaignShopReady`, `CampaignShopOpen` and `CampaignShopClose`. The game asks the host for them through
-  `fe10_campaign_command` in `fn_801D20D4`, for function words `0xFE11xxxx` only, and the hook is set only while a campaign plays. The stock and the shopkeepers are labels that exist during the visit.
+  `fe10_campaign_command` in `scriptVmCallNative`, for function words `0xFE11xxxx` only, and the hook is set only while a campaign plays. The stock and the shopkeepers are labels that exist during the visit.
   `BMSetMoney` sets the gold in the first chapter. A shop registers the flag of its place but never sets it, so it stays open.
 - **The lists.** Armory: sword, lance, axe, bow with crossbows, knife, tome. Vendor: staff, item with cards, and Bargain, which stays empty. Anything else is not shown, without an error, so the builder refuses it.
-  Since 2026-12-27 a vendor sells tomes too: `fn_801ECEC0` picks the page of an item there, and puts them on the page of the staves while `fe10_campaign_shop` is set, which is only while a campaign's vendor is open.
-  Since 2026-12-29 there is a third kind, `secret`: with the value 2, `fn_801ECEC0` puts everything on the third page, that of the bargains, and `fn_80206310` opens the screen on it. `needs` of a shop goes to the host by chapter and tile; `fe10_may_visit`, in the test of the menu entry (`fn_800515B8`), looks for the item in the seven slots of the unit. `secret/check.sh` plays both, and a thief who steals the item.
+  Since 2026-12-27 a vendor sells tomes too: `tabScrollListEntryListIndex` picks the page of an item there, and puts them on the page of the staves while `fe10_campaign_shop` is set, which is only while a campaign's vendor is open.
+  Since 2026-12-29 there is a third kind, `secret`: with the value 2, `tabScrollListEntryListIndex` puts everything on the third page, that of the bargains, and `shopStockListBuild` opens the screen on it. `needs` of a shop goes to the host by chapter and tile; `fe10_may_visit`, in the test of the menu entry (`menuIsActiveVisit`), looks for the item in the seven slots of the unit. `secret/check.sh` plays both, and a thief who steals the item.
 - **In the game:** `tools/port/script_checks/shops/check.sh`, 10 checks: the gold at the start, prices, the visitor and somebody else who get an item, a visitor with a full pack, too little gold, a vendor, the refusals, and a Battle Save
   of turn 2 resumed with the shop open and the gold that was left. The pictures were looked at: both screens, the map after them.
 - **In the files:** `verify.py` compares the gold, the price of each item and what each shop sells.
@@ -512,21 +512,21 @@ Chapter 4 of The Blazing Blade does not need it: its event list in the ROM has n
 
 Question: can a unit walk into an armory or a vendor, as in the GBA games, with the game's own shop screen? **Yes.** A throwaway prototype opened both shops from a visit, bought a sword and went back to the map.
 
-**What the game has.** No map of the disc has a shop. The base and the preparations open them (`fn_80205778` weapons, `fn_80205AE4` items). The preparations do so over the loaded map. Both functions take a parent process and the label of a
+**What the game has.** No map of the disc has a shop. The base and the preparations open them (`procBaseWeaponShopSpawn` weapons, `procBaseItemShopSpawn` items). The preparations do so over the loaded map. Both functions take a parent process and the label of a
 stock list, any label. No function of the event scripts opens a shop, so the host has to add one.
 
-**What it needs**, in this order (as `fn_80058798`, `fn_80058848` and `fn_80059704` do for the preparations):
+**What it needs**, in this order (as `basesShopTablesLoad`, `shopItemListLoad` and `prepProcDtor` do for the preparations):
 
-1. Preload the interface pictures (`fn_801D5DC4`) and `shop/shopitem_{n,h,m}.bin`, wait until both are there, then register them with `fn_80075FB4`. Without this the game crashes: the labels are unknown.
+1. Preload the interface pictures (`basesRectFileNameByLanguage`) and `shop/shopitem_{n,h,m}.bin`, wait until both are there, then register them with `residentFileLoadLinkedFlags`. Without this the game crashes: the labels are unknown.
 2. A shopkeeper for the chapter: `SHOP_PERSON_<CID>`, 4 bytes, weapons first and items second. It is 0 in the first chapters of the disc, and 0 crashes. 1 is Muston, 2 is Aimee. There is one pair for each chapter, not for each shop.
-3. Open the shop as a child of the event process (`fn_8009E898`). The script must yield once (`WaitF`): it then stands still until the player leaves.
+3. Open the shop as a child of the event process (`eventParentGet`). The script must yield once (`WaitF`): it then stands still until the player leaves.
 4. Release both files. The shop leaves a black screen: `FadeIn` brings the map back. `Fade(3, 300)` does not.
 
 **Seen in the game** (hidden window, bot, pictures): both screens over the map, items of the disc and of the project with their prices, 5000 G to 4500 G, the sword in the bag of the unit that was chosen, the map again, and the next unit moving.
 
 **What a campaign lacks:**
 
-- **Gold.** A campaign starts with 0 G. `fn_800615DC` sets it, and saves have it already.
+- **Gold.** A campaign starts with 0 G. `gameDataMoneySet` sets it, and saves have it already.
 - **Prices.** The game counts a price for each use. A copy keeps that of its `base`: 2 uses of a Herb at 60 cost 120.
 
 **What differs from the GBA games:** the shop lists the whole army as buyers, not only the visitor. No way to sell was seen in it.
@@ -539,8 +539,8 @@ The [`mouth` and `eyes`](../formats/campaign.md#pictures) of a character had to 
 
 - **The place.** `place_of` looks for the frame that is most like a part of the portrait. The 16 characters with both in an existing campaign were made by a script that knows the places: it finds all 32 of them, in 1 to 2 ms each.
   The worst case, a flat picture of 2048 x 2048, takes half a second.
-- **The rhythm** is read in the decompilation. Mouth (`fn_800C6468`): open, half open, closed, half open, each for 1 to 8 frames. Eyes: a blink every 60 to 571 frames (`fn_800C6ADC`), and a lid that moves by one step of five in each frame
-  (`fn_800C6634`). The pauses of the mouth between sentences are our own: in the game the text makes them. The preview has not been compared with the game side by side.
+- **The rhythm** is read in the decompilation. Mouth (`portraitMouthUpdate`): open, half open, closed, half open, each for 1 to 8 frames. Eyes: a blink every 60 to 571 frames (`faceEyeCtrlRestWait`), and a lid that moves by one step of five in each frame
+  (`portraitEyeStep`). The pauses of the mouth between sentences are our own: in the game the text makes them. The preview has not been compared with the game side by side.
 - **The builder** and the editor cut the sheets with the same `cut`, so both refuse the same ones.
 - **Checked:** `fe10_editor_picture` (cut, place, pose, rhythm) and `fe10_editor_ui` (choosing, the place, drags, undo, wrong sheets, a larger portrait).
 - **In the real application**, on a copy of a campaign: a portrait that speaks, blinks and smiles, a drag, undo, and a mouth removed and chosen again in the file dialog, which came back to its place.
@@ -570,21 +570,21 @@ In that game the visit and a turn event share one flag: the archer comes with th
 - **In Campaign Studio:** `fe10_editor_ui` chooses whom a visit **Brings**, then the trigger **A unit arrives**, and removes the unit: the visit stays and brings nobody. Not looked at in the real application.
 - Not run: Windows, Rev 1, a Battle Save between the visit and the turn, a Seize by such a unit.
 
-**Found on the way:** the labels of the goals held the ID of the chapter, and the game keeps 11 letters of a label (`fn_80062318`, `fn_8006234C`). A longer ID showed `MW_mercenari` in place of the goal. They now hold the number of the chapter.
+**Found on the way:** the labels of the goals held the ID of the chapter, and the game keeps 11 letters of a label (`chapterWinTermSet`, `chapterLoseTermSet`). A longer ID showed `MW_mercenari` in place of the goal. They now hold the number of the chapter.
 
 ### Cracked walls, items to win and personal weapons, macOS ARM64, RFEE01 Rev 0, 2026-12-25
 
 What Chapter 2 of The Blazing Blade needed ([record](GBA_RULES.md#chapter-2)): [`places`](../formats/campaign.md#places) with the kind `wall`, `drop` of a unit, `item` of a victory, `only` and `effective` of an item.
 All are optional. Since 2026-12-28 an item also has `reaver`, which turns the [weapon triangle](../formats/campaign.md#reaver) around: the builder gives the copy the attribute `revatr`, and Campaign Studio has a box for it, only for a weapon that the triangle counts.
-And `effect`: a weapon that [drains, pierces or halves](../formats/campaign.md#effects). The builder gives a copy that drains the attribute `resire`; the host does the two others through `fe10_weapon_effects`, called at the end of `fn_800282A0`, after the scripts. Campaign Studio has the list **Beside the damage**.
-Since 2026-12-29 the list has `backfires` too, and an item has [`magic`](../formats/campaign.md#magic), with the box **Strikes as magic**. The host does both. For a strike that backfires, `fe10_weapon_strike` in `fn_800285CC` moves the damage to +0x488 of the user and sets +0x486 to 1:
-the game's own answer to a strike (`fn_80027AE0`, the skill Counter) then takes the HP and shows it, on the map and in animated battles. `weapons/check.sh` plays them.
-Since the same day two staves of the GBA games: `enrages` and `warps`, in the list **What it does** of a copy of Sleep or Rescue. The disc still has the handlers `IID_BERSERK_UFX` and `IID_WARP_UFX` without an item. That of Warp is whole (`fn_801C94C8`), and the host only gives it a least distance of 5 (`fn_8003D5D8`).
-That of Berserk only ended the other statuses (`fn_801C91D8`): it now sets the turns of Shock and a mark (`fe10_enrage` in `fn_8010889C.cpp`). The game already has a pass of the computer over the player's units after End; `fn_8016D0B0` lets an enraged unit in. `fe10_ai_unit`, called by `fn_8015F680` for each unit, gives it the orders of an attacker and sets `fe10_everyone_hostile` until it has chosen (`fn_8015F8D0`).
+And `effect`: a weapon that [drains, pierces or halves](../formats/campaign.md#effects). The builder gives a copy that drains the attribute `resire`; the host does the two others through `fe10_weapon_effects`, called at the end of `battleStatsPrepare`, after the scripts. Campaign Studio has the list **Beside the damage**.
+Since 2026-12-29 the list has `backfires` too, and an item has [`magic`](../formats/campaign.md#magic), with the box **Strikes as magic**. The host does both. For a strike that backfires, `fe10_weapon_strike` in `battleBlowResolve` moves the damage to +0x488 of the user and sets +0x486 to 1:
+the game's own answer to a strike (`battleCounterBlowResolve`, the skill Counter) then takes the HP and shows it, on the map and in animated battles. `weapons/check.sh` plays them.
+Since the same day two staves of the GBA games: `enrages` and `warps`, in the list **What it does** of a copy of Sleep or Rescue. The disc still has the handlers `IID_BERSERK_UFX` and `IID_WARP_UFX` without an item. That of Warp is whole (`procWarpSeqPlaceUnit`), and the host only gives it a least distance of 5 (`warpRangeShowForTarget`).
+That of Berserk only ended the other statuses (`itemUseBerserkStaff`): it now sets the turns of Shock and a mark (`fe10_enrage` in `fn_8010889C.cpp`). The game already has a pass of the computer over the player's units after End; `aiTeamIsAutomatic` lets an enraged unit in. `fe10_ai_unit`, called by `procCpSetupOrderRun` for each unit, gives it the orders of an attacker and sets `fe10_everyone_hostile` until it has chosen (`aiPerformStartIfEnabled`).
 The host compiles `equiv/fn_8015F680.cpp`, not the file of the same name beside it: `selection.tsv` in the build folder says which. `fury/check.sh` plays both staves.
 Since the same day `places` have the kind [`ballista`](../formats/campaign.md#ballistae). Campaign Studio has **Add a ballista** for a tile of a flat map, and brings the disc's Ballista when the project has none. `ballistae/check.sh` plays them, and `verify.py` compares the weapon, the model, the terrain and the orders.
 Since the same day a project can have its own lines of [promotion](../formats/campaign.md#promotion): `promotes` and `gains` of a class, `classes` of an item, `"promotion": "items"` in `campaign.json`.
-The builder writes the next class (+0x14) and the gains (last 8 bytes) of the class records. The host answers for the two tests of the game's items, `fn_801C6F48` and `fn_801C6FB8`, through `fe10_promotes`, and `fe10_promotion_by_item` ends the EXP past level 20 in `fn_80120378`.
+The builder writes the next class (+0x14) and the gains (last 8 bytes) of the class records. The host answers for the two tests of the game's items, `unitCanUsePromoteItemBasic` and `unitCanUsePromoteItemForItem`, through `fe10_promotes`, and `fe10_promotion_by_item` ends the EXP past level 20 in `unitExpUntilLevelCap`.
 A chapter tried alone brings the next classes of its units. Campaign Studio has **Promotes to** and **Gained on promotion to it** for a class, a box for each class that an item promotes, and **Promotion only by an item** in the campaign settings.
 
 - **In the game:** `tools/port/script_checks/walls/check.sh`, 11 checks in the game and 52 lines in all. Three walls close three lanes: nobody crosses, a wall of 1 HP falls at the first blow, one of 100 stays. After a Battle Save
@@ -805,7 +805,7 @@ disc's gate `gate_day01` on the tile and gives the map a roof layer, [as the dis
 Fourth part of step 5, item 2 of [PHASE4_NEXT.md](PHASE4_NEXT.md): [`places`](../formats/campaign.md#places) with the kind `chest`. The builder writes a location event with command 12 and puts the
 disc's model `trsr01` on the tile, [as the disc does](../formats/maps_events.md#42-trigger-kinds).
 
-- **Keys of a campaign:** the game compares an item with the two key records of the disc, so a copy opened nothing. `fn_8010F4F0` now asks the host which record a copy stands for. `ppcheck`: identical.
+- **Keys of a campaign:** the game compares an item with the two key records of the disc, so a copy opened nothing. `keyItemOpenFlags` now asks the host which record a copy stands for. `ppcheck`: identical.
 - **In the game:** `tools/port/script_checks/chests/check.sh`, 8 checks in the game and 41 lines in all: a copied key opens and is spent, a copy of Heather opens without one, a door key and empty hands do not,
   a chest opens once. The closed and open chest were seen in pictures.
 - **In the files:** `verify.py` compares the event, flag, item, model and terrain of each chest.
@@ -980,12 +980,12 @@ copies of one person and all four sides. The units show the disc's person and cl
 campaign; their own names and records only exist in the package.
 
 - **One person twice.** The game moves a player unit whose person is on the map already instead of adding another
-  (`fn_8012CE54` in `units_spawn`). Such a unit, and allies and others, come in as enemies and then change side
-  (`fn_8011FE74`), with a new map model for the colour (`join_side`, `port/editor/host.cpp`).
+  (`unitFindByPersonName` in `units_spawn`). Such a unit, and allies and others, come in as enemies and then change side
+  (`unitMoveToStateList`), with a new map model for the colour (`join_side`, `port/editor/host.cpp`).
 - **A crash of the reload, older than this change.** The host works between the game's update, which lists what to draw, and the
-  drawing. A reload frees the map model while `fn_80137724` is still listed for it. In all earlier tests the new model
+  drawing. A reload frees the map model while `sceneryOverlayDraw` is still listed for it. In all earlier tests the new model
   got the same address, which hid it; on this 5 x 3 map it moved (`0x...ba3220` to `0x...bef3e0`) and the game read freed memory. The
-  host now empties the list with the game's own `GCamera_ResetDisps` (`fn_80011B58`) and does not send the one incomplete picture.
+  host now empties the list with the game's own `GCamera_ResetDisps` (`gCameraRenderCommandsClear`) and does not send the one incomplete picture.
 - `fe10_editor_engine_tests --army` (7 s): both chapters of The River Post in format 2. Nell and Ivo, both copies of
   Edward, stand as players and swap tiles; Ike and Edward join; Ivo takes the free place; a second one stays empty; units
   become allies, others and enemies again in the running game; the leader comes back with other HP; a broken project
@@ -1066,7 +1066,7 @@ A temporary change, not kept, spawned every record of `JobData` and `PersonData`
 - **Seen on sample pages:** map models show, including mounted, laguz, bird and dragon ones. `JID_GODDESS_AURA` showed
   only its HP bar.
 - They come unarmed: neither record gives an inventory.
-- A page of classes printed null-page reads in `fn_80018888` (emulated as 0). Which class causes them is not known.
+- A page of classes printed null-page reads in `gModelLayerDraw` (emulated as 0). Which class causes them is not known.
 
 Not checked: every picture one by one, play (F5) with such a unit (AI, battle models, names), saves, Windows, Rev 1.
 The preview's projection still accepts only the two presets.
@@ -1120,7 +1120,7 @@ Windows x64 and Rev 1.
 ### Picking (M4.2e step 4), macOS ARM64, RFEE01 Rev 0, 2026-12-21
 
 Protocol `0x52440006`: each frame also carries `ground`, the four corner heights of every tile on the base layer, as
-`fn_801146A8` returns them (in tiles, down is positive; corner i at `x + i%2`, `y + i/2`). `rd::pick` (`port/editor/pick.cpp`)
+`mapGridCornerHeightChecked` returns them (in tiles, down is positive; corner i at `x + i%2`, `y + i/2`). `rd::pick` (`port/editor/pick.cpp`)
 turns a point of the picture, 0 to 1 from the top left, into a line in the world. That line is where clip x and clip y
 equal the normalized position times w, through `projection × view`. It starts at the camera and meets each tile as two
 triangles, corners 0 1 3 and 0 3 2, as the game's mouse code (`port/rvl-extra/mouse.cpp`) splits them. The nearest hit wins.
@@ -1172,7 +1172,7 @@ by the UI test with a hand-made catalogue. Also passing: `--edit`, `--reload`, `
 `--rd-smoke`, `ctest` in `build/ci-gfx/editor` (3 of 3) and in `port/campaign` (5 of 5).
 
 Not checked: the panel by hand with a real mouse, saves, Windows x64 and Rev 1, and classes or persons beyond those above
-in play. Adding units printed null-page reads in `fn_80018888` for one of them; nothing crashed and the unit at fault is
+in play. Adding units printed null-page reads in `gModelLayerDraw` for one of them; nothing crashed and the unit at fault is
 not identified.
 
 ### Free camera and matrices (M4.2e step 3), macOS ARM64, RFEE01 Rev 0, 2026-12-21
@@ -1187,7 +1187,7 @@ Where the camera lives (PC layout, read in `src/game/rH_80112B48/fn_8012F800.cpp
 
 | Object | Offset | Field |
 |---|---|---|
-| map camera (`fn_8012FCD0()`) | `0x00` | 32-bit window pointer to its `GCamera` |
+| map camera (`cameraGetActive()`) | `0x00` | 32-bit window pointer to its `GCamera` |
 | | `0x04` | wanted yaw, pitch, distance (degrees, degrees, world units) |
 | | `0x10` | shown yaw, pitch, distance; eased towards `0x04` |
 | | `0x38` / `0x44` | shown / wanted target; the shown one eases towards the wanted one |
@@ -1228,8 +1228,8 @@ decompilation) may be the game's limits; writing the shown camera directly passe
 starts. The host then compiles another `C0101.cmb`: `MapLoad`, both `InstantDisposRank`, `UnitFocusByPID_Wait`, `FadeIn`,
 `FadeWait`, then `yield` and a jump back to it, for ever. `tools/formats/cmb.py` reads the loop as `yield; jmp` to the
 yield. The session counts as started once the chapter has a map model; the host passes no key to the game. A reload
-does not wait for the player phase and moves the units as the event command `UnitSetPos` does (`fn_80126EB0` for each,
-then `fn_80114D00`, `fn_8012D908`, `fn_801476E8`).
+does not wait for the player phase and moves the units as the event command `UnitSetPos` does (`unitSetTilePosition` for each,
+then `mapUnitsAndFogRefresh`, `unitsRefreshMapPositionsActiveArmies`, `fogBufferRebuild`).
 
 - **Runs:** Across the ford with its seven pieces of scenery. The game reports turn 1, phase 0 during the opening. Five taps
   (Right, Down, Confirm, Plus, Confirm), Left held for 240 frames, then 600 frames: turn, phase, cursor, tiles and HP do
@@ -1249,10 +1249,10 @@ camera rules. Campaign Studio does not use edit mode yet.
 
 `fe10_editor_engine_tests --reload` (new). The editor writes a second snapshot to the session's `next` folder and raises
 `reload` in the mailbox (protocol `0x52440003`). In the player phase, `host.cpp` builds the new `map.cmp`, puts it in
-the VFS buffer of the slot, then calls the game's own sequence: `fn_80134DB0` (keeps the map objects' state),
-`fn_80062598` with no parent (MapFree, at once), `fn_80062380` (MapLoad: scene, then `fn_8011337C` and `fn_80114D00`
-for the tactical map), `fn_80134E30`, `fn_80062454`, `fn_8012FF30`. The battle scene does the same before and after each
-battle (`fn_800AE688`, `fn_800AE6C8`). Each unit then goes to its new tile through `fe10.units.move` (service 1.5).
+the VFS buffer of the slot, then calls the game's own sequence: `mapViewSettingsSaveToBuffer` (keeps the map objects' state),
+`sceneryRootReleaseOrSpawn` with no parent (MapFree, at once), `mapLoadChapterData` (MapLoad: scene, then `mapGridInitFromScenery` and `mapUnitsAndFogRefresh`
+for the tactical map), `mapViewSettingsLoadFromBuffer`, `hudPresetPlain`, `cameraSnapFocusAndEye`. The battle scene does the same before and after each
+battle (`mapBattleExitStep`, `mapBattleExitRestore`). Each unit then goes to its new tile through `fe10.units.move` (service 1.5).
 
 - **Runs:** the chapter starts with the ford in row 10, out of Nell's reach, and a house. Three reloads follow: ford in row 5
   without the house and the sentry one tile further on the hill, then back, then row 5 again. After each one the game's

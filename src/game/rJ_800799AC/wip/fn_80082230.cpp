@@ -1,15 +1,16 @@
+#include "game/names.h"
 /* Near misses that inline Proc_End. Fragments: these need fn_80081A90.cpp's includes.
  * Each is right except for a rotation of saved registers.
  *
- * fn_80082230, fn_800829CC: loop variable r24 should be r25, next r26 should be r24,
+ * nodeDestroyChildren, nodeDestroyChildrenWithScript: loop variable r24 should be r25, next r26 should be r24,
  *   and inlined mark locals r25 should be r26. Tried: declaration orders, for/while,
  *   parent reused as a variable, inline wrappers.
- * fn_80085FC4: p r28 should be r29, inlined prev r29 should be r28.
- * fn_80087F78: 47 words; script should be r28 (inline param gets close).
- * fn_80088948: returned process r31 should be r29.
+ * nodeOpDestroy: p r28 should be r29, inlined prev r29 should be r28.
+ * nodeOpKillAllOfScript: 47 words; script should be r28 (inline param gets close).
+ * nodeOpDestroyNamed: returned process r31 should be r29.
  */
 /* Proc_EndChildren */
-void fn_80082230(Proc* parent) {
+void nodeDestroyChildren(Proc* parent) {
     Proc* n;
     Proc* q;
     if (parent == 0) {
@@ -26,7 +27,7 @@ void fn_80082230(Proc* parent) {
 }
 
 /* Script command: end this process */
-int fn_80085FC4(Proc* p) {
+int nodeOpDestroy(Proc* p) {
     if (p != 0 && p->script != 0 && !(p->flags & PROC_ENDED)) {
         PROC_END_BODY_M(p)
     }
@@ -43,7 +44,7 @@ static inline void endClass(void* script) {
     }
 }
 
-int fn_80087F78(Proc* p) {
+int nodeOpKillAllOfScript(Proc* p) {
     endClass((void*)p->cur[1]);
     p->cur += 2;
     return 1;
@@ -76,7 +77,7 @@ static inline Proc* findName(const char* name) {
 }
 
 /* Script command: end a process by name */
-int fn_80088948(Proc* p) {
+int nodeOpDestroyNamed(Proc* p) {
     Proc* q = findName((const char*)p->cur[1]);
     if (q != 0) {
         procEnd(q);
@@ -86,7 +87,7 @@ int fn_80088948(Proc* p) {
 }
 
 
-void fn_800829CC(Proc* parent, void* script) {
+void nodeDestroyChildrenWithScript(Proc* parent, void* script) {
     Proc* q;
     if (parent == 0) {
         return;

@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
-// Battle character functions that inline the fn_800B5784 effect lookup.
+// Battle character functions that inline the modelChildSlotGet effect lookup.
 
 extern "C" {
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -60,35 +61,35 @@ struct ChrE {
     void* m98;
 };
 #endif
-int fn_800C09E0(Eff*, int);
-Eff* fn_800B5784(ChrE* c, int i);
+int fxWeaponKindForMode(Eff*, int);
+Eff* modelChildSlotGet(ChrE* c, int i);
 #if TARGET_PC
-FE10_PROTO void* fn_800A6F34(p32arg, int);
-FE10_PROTO unsigned char * fn_800A6D7C(void*, int, int);
+FE10_PROTO void* battleCamListAt(p32arg, int);
+FE10_PROTO unsigned char * battleCamGroupFromList(void*, int, int);
 #else
-void* fn_800A6F34(int, int);
-int fn_800A6D7C(void*, int, int);
+void* battleCamListAt(int, int);
+int battleCamGroupFromList(void*, int, int);
 #endif
-int fn_80008C98(Mdl*, int);
-u16 fn_80008CF0(Mdl*, int);
-void* fn_800E45B0(int);
-int fn_800E46C4(void*, int);
-int fn_800A8208(const char*);
+int gActorHasEventId(Mdl*, int);
+u16 gActorEventSlotValue(Mdl*, int);
+void* effectTaskFindById(int);
+int effectNodeChainMatchesId(void*, int);
+int battleMotionIndexByName(const char*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A7324(p32arg, int, int);
+FE10_PROTO ptr32<void> fxEntryFlagBitTest(p32arg, int, int);
 #else
-void* fn_800A7324(int, int, int);
+void* fxEntryFlagBitTest(int, int, int);
 #endif
-/* Stand-in for fn_800B5784 inlined four levels deep at a call site. The compiler
+/* Stand-in for modelChildSlotGet inlined four levels deep at a call site. The compiler
    would only inline one level here, so the levels are written out by hand and
    their counters and pointers are caller locals, because that declaration
    order is what fixes the register order. Almost certainly not the original source. */
-#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) != 0xF)
+#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) != 0xF)
 #define ADV(q) (q = (ChrE*)((u8*)q + 4))
 static inline Eff* E1(ChrE* c, int i, ChrE* q, int& j0, Eff*& x) {
     if (i < 0) {
         for (j0 = 0; j0 < 2; j0++) {
-            x = fn_800B5784(c, j0);
+            x = modelChildSlotGet(c, j0);
             if (LIVE(x)) return x;
         }
         return NULL;
@@ -134,7 +135,7 @@ static inline Eff* E4(ChrE* c, int i, ChrE* q, int& j3, ChrE*& q3, int& j2, ChrE
     }
     return q->e[0];
 }
-#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) == 0xF)
+#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) == 0xF)
 #define LOCALS2 int a0; int a1; int a2; int a3; int a4; ChrE* qa4; ChrE* qa3; ChrE* qa2; ChrE* qa1; Eff* x; int j3; int j2; int j1; int j0; ChrE* q3; ChrE* q2; ChrE* q1;
 /* Prefers an effect in state 0xF, otherwise the current one. */
 static inline Eff* CurF(ChrE* c, int& a4, ChrE*& qa4, int& a3, ChrE*& qa3, int& a2, ChrE*& qa2, int& a1, ChrE*& qa1, int& a0,
@@ -148,24 +149,24 @@ static inline Eff* CurF(ChrE* c, int& a4, ChrE*& qa4, int& a3, ChrE*& qa3, int& 
 #define CURF(c) (x = CurF(c, a4, qa4, a3, qa3, a2, qa2, a1, qa1, a0, j3, q3, j2, q2, j1, q1, j0, x))
 #pragma use_lmw_stmw on
 #define D5 Eff* x; int a0; int j3; int a1; int j2; int a2; int j1; int a3; int j0; int a4; ChrE* q3; ChrE* qa3; ChrE* q2; ChrE* qa4; ChrE* q1; ChrE* qa2; ChrE* qa1;
-int fn_800C0EE4(Eff*);
-void fn_800BF608(Eff*, int, int);
+int fxWeaponInFlight(Eff*);
+void fxWeaponChildrenRebuildCharged(Eff*, int, int);
 static inline int Moving(ChrE* c, int k) {
     if (c->mdl == NULL) return 0;
-    return fn_80008C98(c->mdl, k);
+    return gActorHasEventId(c->mdl, k);
 }
 static inline s16 Frame(ChrE* c, int k) {
     if (c->mdl == NULL) return -1;
-    return fn_80008CF0(c->mdl, k);
+    return gActorEventSlotValue(c->mdl, k);
 }
-int fn_800B8810(ChrE* c) {
+int fxEntityWeaponCopiesByEvent(ChrE* c) {
             int a0; int a1; int j2; int a2; int j1; int j3; int j0; int a3; int a4; ChrE* q3; ChrE* q2; Eff* x; ChrE* q1; ChrE* qa4; ChrE* qa3; ChrE* qa2; u16 f; ChrE* qa1;
     if (Moving(c, 0xE) != 0) {
         f = Frame(c, 0xE);
         CURF(c);
         if (x == NULL) return 0;
-        if (fn_800C0EE4(x) != 0) return 0;
-        fn_800BF608(x, f, -1);
+        if (fxWeaponInFlight(x) != 0) return 0;
+        fxWeaponChildrenRebuildCharged(x, f, -1);
         return 1;
     }
     return 0;
@@ -176,44 +177,44 @@ struct Fxc { u8 p[0xC]; FE10_P32(const char) mC; };
 struct Fxc { u8 p[0xC]; const char* mC; };
 #endif
 struct Sb { u8 m0, m1; s16 m2; };
-int fn_801CFA90(Sb*);
-int fn_801CFB7C(Sb*);
-int fn_801CFED8(Sb*, int);
-int fn_801CFCE0(Sb*);
-const char* fn_801CFF0C(Sb*, int);
-Fxc* fn_800A7E34(const char*);
-const char* fn_800C0A18(Eff*);
-const char* fn_800C0A34(Eff*);
+int battleEventListFirstSkill(Sb*);
+int battleEventListHasSkillCode(Sb*);
+int battleEventListContainsCode(Sb*, int);
+int battleEventHasCode6dWithoutExtra(Sb*);
+const char* battleEventSkillRecordForCode(Sb*, int);
+Fxc* battleSkillBySecondName(const char*);
+const char* fxWeaponHitEffectName(Eff*);
+const char* fxWeaponCritEffectName(Eff*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A7460(p32arg, const char*);
+FE10_PROTO ptr32<void> fxEntryHasNamedFlag(p32arg, const char*);
 #else
-void* fn_800A7460(int, const char*);
+void* fxEntryHasNamedFlag(int, const char*);
 #endif
 extern char lbl_803657E8[];
 #define STR(n) (lbl_803657E8 + (n))
-const char* fn_800BAB5C(ChrE* c, Sb* s) {
+const char* effectNamePick(ChrE* c, Sb* s) {
     int a0; int a1; int j2; int a2; int j1; int j3; int j0; int a3; int a4; ChrE* q3; ChrE* q2; Eff* x; ChrE* q1; ChrE* qa4; ChrE* qa3; ChrE* qa2; ChrE* qa1;
     CURF(c);
     if (s == NULL) {
-        if (x != NULL) return fn_800C0A18(x);
+        if (x != NULL) return fxWeaponHitEffectName(x);
         return NULL;
     }
-    if (fn_801CFA90(s) != 0) {
-        Fxc* f = fn_800A7E34(fn_801CFF0C(s, fn_801CFA90(s)));
+    if (battleEventListFirstSkill(s) != 0) {
+        Fxc* f = battleSkillBySecondName(battleEventSkillRecordForCode(s, battleEventListFirstSkill(s)));
         if (f != NULL && f->mC != NULL) return f->mC;
     }
-    if (fn_801CFB7C(s) != 0) {
-        Fxc* f = fn_800A7E34(fn_801CFF0C(s, fn_801CFB7C(s)));
+    if (battleEventListHasSkillCode(s) != 0) {
+        Fxc* f = battleSkillBySecondName(battleEventSkillRecordForCode(s, battleEventListHasSkillCode(s)));
         if (f != NULL && f->mC != NULL) return f->mC;
     }
-    if (fn_801CFED8(s, 0x7E) != 0) return STR(0x2C8);
+    if (battleEventListContainsCode(s, 0x7E) != 0) return STR(0x2C8);
     if (c->m80x != NULL) {
         switch (s->m2) {
         case 0x6E: case 0x6F:
-            if (fn_801CFCE0(s) != 0) return STR(0x2D7);
+            if (battleEventHasCode6dWithoutExtra(s) != 0) return STR(0x2D7);
             break;
         case 0x70:
-            if (fn_800A7460(c->m80x->data, STR(0x2E3)) != NULL) return STR(0x2D7);
+            if (fxEntryHasNamedFlag(c->m80x->data, STR(0x2E3)) != NULL) return STR(0x2D7);
             break;
         }
     }
@@ -222,10 +223,10 @@ const char* fn_800BAB5C(ChrE* c, Sb* s) {
     case 1: case 3: case 4: case 5: case 7:
         switch (s->m2) {
         case 0x6F:
-            if (x != NULL && fn_800C0A34(x) != NULL) return fn_800C0A34(x);
+            if (x != NULL && fxWeaponCritEffectName(x) != NULL) return fxWeaponCritEffectName(x);
             return STR(0x2EC);
         case 0x6E:
-            if (x != NULL && fn_800C0A18(x) != NULL) return fn_800C0A18(x);
+            if (x != NULL && fxWeaponHitEffectName(x) != NULL) return fxWeaponHitEffectName(x);
             return STR(0x2F8);
         }
         break;

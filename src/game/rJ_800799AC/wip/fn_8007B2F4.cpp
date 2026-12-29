@@ -1,15 +1,16 @@
+#include "game/names.h"
 /* Near misses (fragments, need fn_8007B2F4.cpp's declarations). 10 of 97 words.
- * The original computes &lbl_803D7918 before the call to fn_8007A868 and then
+ * The original computes &lbl_803D7918 before the call to inputPadUpdate and then
  * "addi r30, r31, 0": an induction variable pads[i] made from a base kept in a
  * register. Indexing gets the rest right, but here the base is only materialised
  * after the call.
  */
 #pragma use_lmw_stmw on
-void fn_8007B2F4(void) {
+void inputSlotsUpdate(void) {
     PadData* base = &lbl_803D7918;
     int i;
     Pad* p;
-    fn_8007A868();
+    inputPadUpdate();
     for (i = 0; i < 4; i++) {
         p = base->pads[i];
         if (p->v14() != 4) {
@@ -39,11 +40,11 @@ void fn_8007B2F4(void) {
     }
 }
 
-void fn_8007B458(void) {
+void discErrorInputSlotsUpdate(void) {
     PadData* base = &lbl_803D7918;
     int i;
     Pad* p;
-    fn_8007A868();
+    inputPadUpdate();
     for (i = 0; i < 4; i++) {
         p = base->pads[i];
         if (p->v14() != 4) {

@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8016CADC(void) {
+s32 aiSkillTackleNop(void) {
     return 0;
 }

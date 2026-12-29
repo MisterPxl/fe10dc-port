@@ -1,4 +1,5 @@
-/* fn_801F2954, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
+#include "game/names.h"
+/* itemTradeScreenBuild, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
  * Source: wip/r19zero/fn_801F2954.cpp, improved this round: 922 of 922 instructions (was 914).
  * Fix (a real bug of the earlier draft): lbl_8038D6C4 is a 12-byte constant {0,0x60,0} passed BY VALUE to
  * the header child's v2C, not a dead pointer-to-member copy. The older header below is superseded there.
@@ -8,27 +9,27 @@
  */
 /* WIP (round 19, zero-idiom family): complete draft for the port, class `other` like its sibling.
    Generated from wip/r18i/fn_801F4850.cpp: same body, but only the selector (x50) is attached with
-   fn_801E5448 here; the item box and the detail box are not. Same open points as the sibling
+   uiSlideTaskInsertEntry here; the item box and the detail box are not. Same open points as the sibling
    (zero idiom before the sort loop, dead pointer-to-member copy, `li` scheduling in the info box). */
-/* fn_801F2954: builds the three widgets of an item-list screen (a 0x7c selector, the 0x13c
+/* itemTradeScreenBuild: builds the three widgets of an item-list screen (a 0x7c selector, the 0x13c
    twelve-list item box with its 0x50 header child, and the 0x48 detail box), then fills the
    item box from the two unit lists and the convoy. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-void fn_801E77E8(void*, int);
-void fn_801F28F4(void* p, void* arg);
-void fn_801F28C0(void* p, void* arg);
-void fn_801FDAE0(void*);
-void fn_801FDAF8(void*, int);
+void gridCursorToCellScrolling(void*, int);
+void tradePairHasItems(void* p, void* arg);
+void outfitItemUsable(void* p, void* arg);
+void outfitScrollListInit(void*);
+void outfitScrollListNodesFreeDtor(void*, int);
 void fn_8028BFD8(void*, void*, void*, u32, u32);
 void* memset(void*, int, u32);
-int fn_8002460C(void);
-int fn_8011B77C(void*, void*);
-u32* fn_801116B8(void*);
-int fn_80060754(void*);
-int* fn_801059B0(void);
-void fn_801FDC38(void*, void*);
+int reinforceProcIsRunning(void);
+int skillTableHasName(void*, void*);
+u32* itemSlotAttrsPtr(void*);
+int gameDataHasConvoy(void*);
+int* convoyListForCurrentArmy(void);
+void rowListMergeSort(void*, void*);
 extern u8* lbl_803CA870[];
 extern u8 lbl_803CAB38[];
 extern void* lbl_804CA4E8;
@@ -173,7 +174,7 @@ static inline M13C* newBox() {
         o->a8a = -0x8000; o->a8c = -0x8000; o->a8e = 0;
         o->a90 = 0.0f;
         o->a94 = 0; o->a96 = 0;
-        fn_8028BFD8(o->l, fn_801FDAE0, fn_801FDAF8, 0xc, 0xc);
+        fn_8028BFD8(o->l, outfitScrollListInit, outfitScrollListNodesFreeDtor, 0xc, 0xc);
         o->cb.f = 0;
         memset(o->a58, 0, 0x18);
         memset(o->cur, 0, 0x18);
@@ -185,7 +186,7 @@ static inline M13C* newBox() {
         setW(&o->a138->w, (s16)(o->w.x1 - o->w.x0));
         o->a138->w.flags |= 0x10;
         ((VA3*)o->a138)->v2C(lbl_8038D6C4);
-        fn_801E2F40(o, o->a138);
+        uiWindowAddChild(o, o->a138);
         o->w.tx = 0x12;
         o->w.ty = 8;
         o->a8e = 7;
@@ -216,9 +217,9 @@ static inline BOOL usable(u8* u, int* it) {
     if (u == NULL) return TRUE;
     if (u == g) return FALSE;
 #if TARGET_PC
-    if (fn_8011B77C(((u8*)fe10_p32(*(u32*)(u + 0xf0))) + 0x24, lbl_804CA4E8) && (fn_801116B8(it)[1] & 4)) return FALSE;
+    if (skillTableHasName(((u8*)fe10_p32(*(u32*)(u + 0xf0))) + 0x24, lbl_804CA4E8) && (itemSlotAttrsPtr(it)[1] & 4)) return FALSE;
 #else
-    if (fn_8011B77C(*(u8**)(u + 0xf0) + 0x24, lbl_804CA4E8) && (fn_801116B8(it)[1] & 4)) return FALSE;
+    if (skillTableHasName(*(u8**)(u + 0xf0) + 0x24, lbl_804CA4E8) && (itemSlotAttrsPtr(it)[1] & 4)) return FALSE;
 #endif
     return TRUE;
 }
@@ -236,16 +237,16 @@ static inline void addUnits(M13C* m, u8* u) {
         }
     }
 }
-extern "C" void fn_801F2954(Sc* o) {
+extern "C" void itemTradeScreenBuild(Sc* o) {
     Lsel* l = o->x40;
     l->a54 = l->a52;
-    setCB(l, fn_801F28F4, *(int*)lbl_803CA870);
+    setCB(l, tradePairHasItems, *(int*)lbl_803CA870);
     if ((u32)l->a52 < l->a70 - 1) {
         s16 k = l->a52 + 1;
-        if ((u32)k < l->a70) fn_801E77E8(l, k);
+        if ((u32)k < l->a70) gridCursorToCellScrolling(l, k);
     } else {
         s16 k = l->a52 - 1;
-        if (k >= 0) fn_801E77E8(l, k);
+        if (k >= 0) gridCursorToCellScrolling(l, k);
     }
     {
         L7C* p = newSel();
@@ -254,9 +255,9 @@ extern "C" void fn_801F2954(Sc* o) {
     }
     o->x50->w.a28 = 8;
     o->x50->w.id = 0x104;
-    ((Wa*)o->x50)->v34(fn_801E7A28(l));
+    ((Wa*)o->x50)->v34(unitListWindowEntryAtCursor(l));
     o->x50->a4c = 0;
-    fn_801E5448(o, o->x50);
+    uiSlideTaskInsertEntry(o, o->x50);
     {
         M13C* p = newBox();
         o->x54 = p;
@@ -264,12 +265,12 @@ extern "C" void fn_801F2954(Sc* o) {
     }
     o->x54->w.id = 0x105;
     o->x54->w.a28 = 8;
-    if (fn_8002460C() == 0) {
+    if (reinforceProcIsRunning() == 0) {
         addUnits(o->x54, ((Units*)lbl_804CB814)->h0);
     }
     addUnits(o->x54, ((Units*)lbl_804CB814)->h3c);
-    if (fn_80060754(lbl_803CAB38)) {
-        int* c = fn_801059B0();
+    if (gameDataHasConvoy(lbl_803CAB38)) {
+        int* c = convoyListForCurrentArmy();
         M13C* m = o->x54;
         for (int i = 0; i < c[0]; i++) {
 #if TARGET_PC   /* convoy {count, items}: the item array is a 32-bit window address (as r19zero) */
@@ -283,9 +284,9 @@ extern "C" void fn_801F2954(Sc* o) {
     {
         M13C* m = o->x54;
         int i = 0;
-        while (1) { EC e; fn_801FDC38((u8*)m + i * 0xc + 0x98, &e); if (++i == 12) break; }
+        while (1) { EC e; rowListMergeSort((u8*)m + i * 0xc + 0x98, &e); if (++i == 12) break; }
     }
-    setCB2(o->x54, fn_801F28C0, *(int*)lbl_803CA870);
+    setCB2(o->x54, outfitItemUsable, *(int*)lbl_803CA870);
     ((Wv*)o->x54)->v38();
     {
         G48* p = newInfo();

@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* 18 of 184 words off: constructors match, function-wide r30/r31 swap remains (self wants r31). Maybe a member function with self = this. */
-/* fn_80241BF0: talk list ("ask whom") window: adds its title strip (0x50 widget, id 0x80) and the help bar
+/* infoAskWhomOpen: talk list ("ask whom") window: adds its title strip (0x50 widget, id 0x80) and the help bar
    (0x68 widget, id -0x1000), enables the help bar's second line in the two special modes and sets its
    message (names guessed). Like the original, the code writes to both new objects even if the allocation
    returned NULL. The three strings are literals pooled as in the original (lbl_803728A8 +0, +0x13, +0x14).
-   Exact (check_func.py --symbol-map fn_80241BF0.symbols.json --strict-references). */
+   Exact (check_func.py --symbol-map infoAskWhomOpen.symbols.json --strict-references). */
 #include "game/rS_8023FD30/types.h"
 #include "game/helpbar.h"
 #pragma pool_strings on
@@ -30,25 +31,25 @@ public:
 };
 
 extern "C" {
-void* fn_801E5640(void*, int, int);
-void fn_801E5448(void*, void*);
-int fn_80058718(void);
-int fn_8002460C(void);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskInsertEntry(void*, void*);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
 }
 
 static inline void setHelp(void* self, const char* msg) {
-    HbHelpBar* p = (HbHelpBar*)fn_801E5640(self, -0x1000, 0);
+    HbHelpBar* p = (HbHelpBar*)uiTaskWindowFindById(self, -0x1000, 0);
     if (p != 0) {
         p->a64 = msg;
     }
 }
 
-extern "C" void fn_80241BF0(void* self) {
+extern "C" void infoAskWhomOpen(void* self) {
     HbTitle* t = new HbTitle;
     t->a28 = 8;
     t->id = 0x80;
     t->a40 = "MESS_INFO_ASK_WHOM";
-    fn_801E5448(self, t);
+    uiSlideTaskInsertEntry(self, t);
     HbHelpBar* b = new HbHelpBar;
     int one = 1;
     b->id = -0x1000;
@@ -57,9 +58,9 @@ extern "C" void fn_80241BF0(void* self) {
     b->flags |= 0x10;
     b->a60 = 0;
     b->a28 = 8;
-    fn_801E5448(self, b);
-    if (fn_80058718() && fn_8002460C()) {
-        HbHelpBar* p = (HbHelpBar*)fn_801E5640(self, -0x1000, 0);
+    uiSlideTaskInsertEntry(self, b);
+    if (sallyProcIsRunning() && reinforceProcIsRunning()) {
+        HbHelpBar* p = (HbHelpBar*)uiTaskWindowFindById(self, -0x1000, 0);
         if (p != 0) {
             p->a60 = one;
         }

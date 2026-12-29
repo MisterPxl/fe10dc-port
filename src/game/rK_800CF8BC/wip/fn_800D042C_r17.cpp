@@ -1,9 +1,10 @@
-/* fn_800D042C (round 17 near miss): 15 of 215 words (was 21). Append to a copy of fn_800CF8BC.cpp inside its extern "C"
+#include "game/names.h"
+/* cursorProcSpawn (round 17 near miss): 15 of 215 words (was 21). Append to a copy of fn_800CF8BC.cpp inside its extern "C"
  * block with #pragma use_lmw_stmw on. The pv/nx locals fixed the modulo order; left: the loop counter, list base and
  * count rotate among r9/r10/r11 (volatile registers; loop forms and declaration order did not move them). */
 static inline void Link(TileList* l, int i) { int n = l->n; l->e[i].left = &l->e[(i + n - 1) % n]; l->e[i].right = &l->e[(i + 1) % n]; }
 static inline void Link2(TileList* l, int i, int n) { l->e[i].left = &l->e[(i + n - 1) % n]; l->e[i].right = &l->e[(i + 1) % n]; }
-SelProc* fn_800D042C(Menu* m, void* parent) {
+SelProc* cursorProcSpawn(Menu* m, void* parent) {
 /*P*/
     SelProc* p;
     int i;
@@ -13,9 +14,9 @@ SelProc* fn_800D042C(Menu* m, void* parent) {
     TileList* l;
 /*E*/
     if (parent) {
-        p = fn_80081194(lbl_80383AC8, parent);
+        p = spriteCreateActive(lbl_80383AC8, parent);
     } else {
-        p = fn_80081050(lbl_80383AC8, 3);
+        p = procCreate(lbl_80383AC8, 3);
     }
     p->b48 = (int)lbl_803CAB38.f934;
     p->b49 = (int)lbl_803CAB38.f938;
@@ -41,7 +42,7 @@ SelProc* fn_800D042C(Menu* m, void* parent) {
         s8 iy = b->y;
         SetPos(p, 0.5f + ix, 0.5f + iy);
     }
-    fn_800620A8(&lbl_803CAB38, First()->x, First()->y);
+    mapCursorSetTilePos(&lbl_803CAB38, First()->x, First()->y);
     m->v0C(p);
     m->count = 0;
     m->v1C(p);

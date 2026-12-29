@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 extern "C" {
@@ -102,7 +103,7 @@ typedef struct GCamera {
 
 extern GCamera* lbl_804CB080;
 extern char lbl_80360BEC[]; /* "" then "GCamera.c" */
-extern void* fn_80078CCC(u32 size, const char* name, u32 flags);
+extern void* heapAllocActive(u32 size, const char* name, u32 flags);
 extern void fn_80312344(Mtx src, Mtx dst);                              /* PSMTXCopy */
 extern void fn_80312E5C(Mtx44 m, f32 fovy, f32 aspect, f32 n, f32 f);   /* C_MTXPerspective */
 extern void fn_80312FE0(Mtx44 src, Mtx44 dst);                          /* PSMTX44Copy */
@@ -190,7 +191,7 @@ static inline void GCamera_UpdateView(GCamera* c) {
 }
 
 /* GCamera_Init */
-void fn_8000F48C(GCamera* c) {
+void gCameraReset(GCamera* c) {
     if (c == NULL) {
         c = lbl_804CB080;
     }
@@ -234,11 +235,11 @@ static inline void GCamera_ClearDisps(GCamera* c) {
 
 /* GCamera_Create: allocates a camera with room for maxDisps display entries and makes
  * it current. */
-GCamera* fn_8000F748(s32 maxDisps) {
-    GCamera* c = (GCamera*)fn_80078CCC(0x150, lbl_80360BEC, 0);
+GCamera* gCameraCreate(s32 maxDisps) {
+    GCamera* c = (GCamera*)heapAllocActive(0x150, lbl_80360BEC, 0);
     lbl_804CB080 = c;
-    fn_8000F48C(c);
-    c->disps = (GDisp*)fn_80078CCC(maxDisps << 4, lbl_80360BEC, 0);
+    gCameraReset(c);
+    c->disps = (GDisp*)heapAllocActive(maxDisps << 4, lbl_80360BEC, 0);
     c->maxDisps = maxDisps;
     GCamera_ClearDisps(c);
     return c;
@@ -246,7 +247,7 @@ GCamera* fn_8000F748(s32 maxDisps) {
 
 
 /* GCamera_Copy */
-void fn_8000F7F4(GCamera* src, GCamera* dst) {
+void gCameraCopyState(GCamera* src, GCamera* dst) {
     dst->flags = src->flags;
     dst->x2 = src->x2;
     dst->x3 = src->x3;
@@ -286,33 +287,33 @@ void fn_8000F7F4(GCamera* src, GCamera* dst) {
 }
 
 /* GCamera_UpdateProjection */
-void fn_8000F954(GCamera* c, Mtx44 proj, BOOL custom) {
+void gCameraSetPerspectiveFlag(GCamera* c, Mtx44 proj, BOOL custom) {
     GCamera_UpdateProjection(c, proj, custom);
 }
 
 /* GCamera_SetScissor */
-void fn_8000F9C8(GCamera* c, u16 x, u16 y, u16 w, u16 h) {
+void gCameraSetScissorBox(GCamera* c, u16 x, u16 y, u16 w, u16 h) {
     GCamera_SetScissor(c, x, y, w, h);
 }
 
 /* GCamera_SetViewport */
-void fn_8000F9E8(GCamera* c, f32 x, f32 y, f32 w, f32 h) {
+void gCameraSetViewport(GCamera* c, f32 x, f32 y, f32 w, f32 h) {
     GCamera_SetViewport(c, x, y, w, h);
 }
 
 /* GCamera_SetNearFar */
-void fn_8000FA18(GCamera* c, f32 n, f32 f) {
+void gCameraSetDepthRange(GCamera* c, f32 n, f32 f) {
     GCamera_SetNearFar(c, n, f);
 }
 
 /* GCamera_UpdateViewProj */
-void fn_8000FA30(GCamera* c) {
+void gCameraViewProjRebuild(GCamera* c) {
     GCamera_UpdateViewProj(c);
 }
 
 
 /* GCamera_UpdateView */
-void fn_8000FA98(GCamera* c) {
+void gCameraViewMatrixRebuild(GCamera* c) {
     if (c == NULL) {
         c = lbl_804CB080;
     }
@@ -322,16 +323,16 @@ void fn_8000FA98(GCamera* c) {
     fn_80313460(&c->offset, &eye, &eye);
     fn_80313460(&c->offset, &at, &at);
     fn_80312AC0(c->view, &eye, &up, &at);
-    fn_8000FA30(c);
+    gCameraViewProjRebuild(c);
 }
 
 /* GCamera_GetViewMtx */
-Mtx* fn_8000FB88(void) {
+Mtx* sharedCameraViewMtx(void) {
     return &lbl_804CB080->view;
 }
 
 /* GCamera_GetViewProjMtx */
-Mtx44* fn_8000FB94(void) {
+Mtx44* sharedCameraViewProjMtx(void) {
     return &lbl_804CB080->viewProj;
 }
 
@@ -345,7 +346,7 @@ extern void fn_80312444(Mtx src, Mtx dst);                             /* PSMTXI
 extern void fn_80312378(Mtx a, Mtx b, Mtx ab);                         /* PSMTXConcat */
 
 /* GCamera_GetNearPlaneMtx: matrix mapping a unit quad onto the near plane. */
-Mtx* fn_8000FBA0(GCamera* c, Mtx out) {
+Mtx* gCameraNearPlaneMatrix(GCamera* c, Mtx out) {
     Mtx tmp;
     Mtx scale;
     Mtx inv;
@@ -387,7 +388,7 @@ extern void fn_80312C34(Mtx m, f32 fovy, f32 aspect, f32 scaleS, f32 scaleT, f32
 extern void fn_80312D2C(Mtx m, f32 t, f32 b, f32 l, f32 r, f32 scaleS, f32 scaleT, f32 transS, f32 transT); /* C_MTXLightOrtho */
 
 /* GCamera_GetTexProjMtx: projection matrix for projected textures. */
-Mtx* fn_8000FEA0(GCamera* c, Mtx out) {
+Mtx* gCameraLightProjectionMatrix(GCamera* c, Mtx out) {
     Mtx m;
     f32 aspect;
     f32 fovy;
@@ -414,11 +415,11 @@ extern u8 lbl_804CB085;
 extern void fn_80312318(Mtx m);                                         /* PSMTXIdentity */
 extern void fn_80312F48(Mtx44 m, f32 t, f32 b, f32 l, f32 r, f32 n, f32 f); /* C_MTXOrtho */
 extern void fn_80307E48(Mtx m, u32 id);                                 /* GXLoadPosMtxImm */
-extern void fn_80021784(u32 id);
+extern void gfxSetCurrentMatrixCached(u32 id);
 extern void fn_803080DC(u32 x, u32 y, u32 w, u32 h);                    /* GXSetScissor */
 extern void fn_80308090(f32 x, f32 y, f32 w, f32 h, f32 n, f32 f);      /* GXSetViewport */
 extern void fn_80307D98(Mtx44 m, u32 type);                             /* GXSetProjection */
-extern void fn_800109B8(void);
+extern void gFogApply(void);
 
 static inline void GCamera_SetGX(GCamera* c) {
     if (c == NULL) {
@@ -433,7 +434,7 @@ static inline void GCamera_SetGX(GCamera* c) {
 
 #pragma auto_inline off
 /* GCamera_Begin2D */
-void fn_8000FF74(GCamera* c) {
+void gCameraSetScreenSpace(GCamera* c) {
     Mtx44 m;
     Mtx id;
     if (c == NULL) {
@@ -442,39 +443,39 @@ void fn_8000FF74(GCamera* c) {
     if (c != NULL) {
         lbl_804CB084 = (c->flags & 1) ? 1 : 2;
         fn_80312F48(m, 0.0f, c->vpH, 0.0f, c->vpW, 0.0f, -1000.0f);
-        fn_8000F954(c, m, FALSE);
+        gCameraSetPerspectiveFlag(c, m, FALSE);
         fn_80312318(id);
         fn_80307E48(id, 0);
-        fn_80021784(0);
+        gfxSetCurrentMatrixCached(0);
         fn_80312318(c->view);
         GCamera_SetGX(c);
         lbl_804CB085 = 0;
-        fn_800109B8();
+        gFogApply();
     }
 }
 
 /* GCamera_Begin3D */
-void fn_800100C8(GCamera* c) {
+void gCameraSetPerspective(GCamera* c) {
     Mtx id;
     if (c == NULL) {
         c = lbl_804CB080;
     }
     if (c != NULL) {
         lbl_804CB084 = (c->flags & 1) ? 1 : 2;
-        fn_8000F954(c, NULL, TRUE);
+        gCameraSetPerspectiveFlag(c, NULL, TRUE);
         fn_80312318(id);
         fn_80307E48(id, 0);
-        fn_80021784(0);
+        gfxSetCurrentMatrixCached(0);
         GCamera_SetGX(c);
-        fn_8000FA98(c);
+        gCameraViewMatrixRebuild(c);
         lbl_804CB085 = 1;
-        fn_800109B8();
+        gFogApply();
     }
 }
 #pragma auto_inline reset
 
 /* GCamera_BeginOrtho: centred orthographic projection of size w x h. */
-void fn_800102AC(GCamera* c, f32 w, f32 h) {
+void gCameraSetOrtho(GCamera* c, f32 w, f32 h) {
     Mtx44 m;
     Mtx id;
     if (c == NULL) {
@@ -483,19 +484,19 @@ void fn_800102AC(GCamera* c, f32 w, f32 h) {
     if (c != NULL) {
         lbl_804CB084 = (c->flags & 1) ? 1 : 2;
         fn_80312F48(m, h / 2.0f, -h / 2.0f, -w / 2.0f, w / 2.0f, c->near, c->far);
-        fn_8000F954(c, m, FALSE);
+        gCameraSetPerspectiveFlag(c, m, FALSE);
         fn_80312318(id);
         fn_80307E48(id, 0);
-        fn_80021784(0);
+        gfxSetCurrentMatrixCached(0);
         GCamera_SetGX(c);
-        fn_8000FA98(c);
+        gCameraViewMatrixRebuild(c);
         lbl_804CB085 = 1;
-        fn_800109B8();
+        gFogApply();
     }
 }
 
 /* GCamera_End: back to the full-screen viewport, then redo the last Begin. */
-void fn_800104DC(GCamera* c) {
+void gCameraResetScreenRect(GCamera* c) {
     GCamera_SetViewport(c, 0.0f, 0.0f, 608.0f, 448.0f);
     GCamera_SetScissor(c, 0, 0, 608, 448);
     if (lbl_804CB084) {
@@ -505,10 +506,10 @@ void fn_800104DC(GCamera* c) {
         if (c != NULL) {
             switch (lbl_804CB084) {
             case 1:
-                fn_800100C8(c);
+                gCameraSetPerspective(c);
                 break;
             case 2:
-                fn_8000FF74(c);
+                gCameraSetScreenSpace(c);
                 break;
             }
             lbl_804CB084 = 0;
@@ -516,8 +517,8 @@ void fn_800104DC(GCamera* c) {
     }
 }
 
-extern void fn_800105AC(GCamera* c); /* GCamera_SortDisps, see wip/ */
-extern void fn_8001E008(const char* file, int line, const char* msg);
+extern void gCameraRenderCommandsSort(GCamera* c); /* GCamera_SortDisps, see wip/ */
+extern void gAssertStub(const char* file, int line, const char* msg);
 
 static inline GDisp* GCamera_DispAlloc(int layer) {
     GCamera* c = lbl_804CB080;
@@ -525,7 +526,7 @@ static inline GDisp* GCamera_DispAlloc(int layer) {
     GCamera* cl = (GCamera*)((u8*)c + layer * 4);
     d = &c->disps[c->nDisps++];
     if (c->nDisps > c->maxDisps) {
-        fn_8001E008(lbl_80360BEC + 1, 0x212, lbl_80360BEC + 0xB);
+        gAssertStub(lbl_80360BEC + 1, 0x212, lbl_80360BEC + 0xB);
     }
     d->next = NULL;
     if (cl->lists[0] == NULL) {
@@ -540,7 +541,7 @@ static inline GDisp* GCamera_DispAlloc(int layer) {
 }
 
 /* GCameraDispAlloc(layer, func, arg) with the default prio 0x80 */
-void fn_800106AC(int layer, void* func, void* arg) {
+void gCameraRenderCommandAppend(int layer, void* func, void* arg) {
     GDisp* d = GCamera_DispAlloc(layer);
     d->next = NULL;
     d->prio = 0x80;
@@ -550,7 +551,7 @@ void fn_800106AC(int layer, void* func, void* arg) {
 
 #pragma use_lmw_stmw on
 /* GCameraDispAlloc(layer, prio, func, arg) */
-void fn_80010788(int layer, u8 prio, void* func, void* arg) {
+void sceneCallbackRegister(int layer, u8 prio, void* func, void* arg) {
     GDisp* d = GCamera_DispAlloc(layer);
     d->next = NULL;
     d->prio = prio;
@@ -559,28 +560,28 @@ void fn_80010788(int layer, u8 prio, void* func, void* arg) {
 }
 #pragma use_lmw_stmw reset
 
-extern void fn_80012268(void);
-extern void fn_800122F0(void);
-extern void fn_800119BC(GCamera* c);
+extern void gMaterialResourcesReset(void);
+extern void gMaterialTextureCacheReset(void);
+extern void sceneCallbacksRun(GCamera* c);
 
 /* GCamera_Draw */
-void fn_8001084C(GCamera* c) {
+void gCameraActivate(GCamera* c) {
     if (c == NULL) {
         c = lbl_804CB080;
     }
     if (c != NULL) {
-        fn_80012268();
-        fn_800122F0();
+        gMaterialResourcesReset();
+        gMaterialTextureCacheReset();
         lbl_804CB080 = c;
-        fn_800105AC(c);
+        gCameraRenderCommandsSort(c);
         GCamera_SetGX(c);
-        fn_800119BC(c);
+        sceneCallbacksRun(c);
         GCamera_ClearDisps(c);
     }
 }
 
 /* GCamera_IncFrame */
-void fn_8001093C(GCamera* c) {
+void gCameraFrameCountIncrement(GCamera* c) {
     if (c == NULL) {
         c = lbl_804CB080;
     }
@@ -592,21 +593,21 @@ void fn_8001093C(GCamera* c) {
 extern void* lbl_804CA04C;
 extern u8 lbl_803B6700[0x10];
 
-void* fn_80010960(void) {
+void* gFogGetRecord(void) {
     return lbl_804CA04C;
 }
 
-void fn_80010968(void* p) {
+void gFogSetRecord(void* p) {
     if (p == NULL) {
         p = lbl_803B6700;
     }
     lbl_804CA04C = p;
 }
 
-void fn_80010980(void) {
+void gFogApplyOff(void) {
     u8 save = lbl_804CB085;
     lbl_804CB085 = 0;
-    fn_800109B8();
+    gFogApply();
     lbl_804CB085 = save;
 }
 
@@ -637,7 +638,7 @@ extern void fn_80307624(u32 enable, u16 center, GXFogAdjTable* table);   /* GXSe
 extern void fn_803074C4(GXFogAdjTable* table, u16 width, Mtx44 proj);    /* GXInitFogAdjTable */
 
 /* GFog_Apply */
-void fn_800109B8(void) {
+void gFogApply(void) {
     GFog* f = (GFog*)lbl_804CA04C;
     int type = f->type;
     if (!lbl_804CB085) {
@@ -661,7 +662,7 @@ void fn_800109B8(void) {
 }
 
 /* GFog_Reset */
-void fn_80010AB8(void) {
+void gFogClearMode(void) {
     GFog* f = (GFog*)lbl_804CA04C;
     f->type = 0;
     f->r = 0xFF;
@@ -671,7 +672,7 @@ void fn_80010AB8(void) {
     f->end = 0.0f;
 }
 
-extern void fn_80021754(GXColor c);
+extern void gfxClearColourSet(GXColor c);
 
 static inline GXColor GFog_Color(GFog* f) {
     GXColor c = {0, 0, 0, 0};
@@ -682,18 +683,18 @@ static inline GXColor GFog_Color(GFog* f) {
 }
 
 /* GFog_SetClearColor */
-void fn_80010AE4(void) {
+void gFogApplyBackgroundColour(void) {
     GFog* f = (GFog*)lbl_804CA04C;
     if (f->type == 0) {
         GXColor c0 = {0, 0, 0, 0};
-        fn_80021754(c0);
+        gfxClearColourSet(c0);
     } else {
-        fn_80021754(GFog_Color(f));
+        gfxClearColourSet(GFog_Color(f));
     }
 }
 
 /* GFog_GetColor (returned as a packed u32) */
-u32 fn_80010B54(GFog* f) {
+u32 gFogRecordColour(GFog* f) {
     GXColor c = {0, 0, 0, 0};
     if (f != NULL) {
         c.r = f->r;
@@ -704,7 +705,7 @@ u32 fn_80010B54(GFog* f) {
 }
 
 /* GFog_SetColor */
-void fn_80010B8C(GFog* f, GXColor c) {
+void gFogRecordSetColour(GFog* f, GXColor c) {
     if (f != NULL) {
         f->r = c.r;
         f->g = c.g;
@@ -739,21 +740,21 @@ extern GLightSet* lbl_804CA050;
 extern GLightSet lbl_803B6710[8];
 
 /* GLightSet_Get: i < 0 means the current set */
-GLightSet* fn_80010BB0(int i) {
+GLightSet* gLightAt(int i) {
     if (i < 0) {
         return lbl_804CA050;
     }
     if (i > 8) {
-        fn_8001E008(lbl_80360BEC + 1, 0x362, lbl_80360BEC + 0xC0);
+        gAssertStub(lbl_80360BEC + 1, 0x362, lbl_80360BEC + 0xC0);
     }
     return &lbl_803B6710[i];
 }
 
-GLightSet* fn_80010C18(void) {
+GLightSet* gLightGetArray(void) {
     return lbl_804CA050;
 }
 
-void fn_80010C20(GLightSet* s) {
+void gLightSetArray(GLightSet* s) {
     if (s == NULL) {
         s = lbl_803B6710;
     }
@@ -761,7 +762,7 @@ void fn_80010C20(GLightSet* s) {
 }
 
 /* GLightSet_Copy */
-void fn_80010C38(GLightSet* src, GLightSet* dst) {
+void gLightArrayCopy(GLightSet* src, GLightSet* dst) {
     if (src == NULL || dst == NULL) {
         return;
     }
@@ -790,7 +791,7 @@ static inline void GLight_Clear(GLight* l) {
 }
 
 /* GLightSet_Init */
-void fn_80010CA4(GLightSet* s) {
+void gLightReset(GLightSet* s) {
     GLight* l;
     int i;
     if (s == NULL) {
@@ -809,7 +810,7 @@ void fn_80010CA4(GLightSet* s) {
 }
 
 /* GLightSet_FindType */
-GLight* fn_80010DA4(GLightSet* s, int type) {
+GLight* gLightFindByKind(GLightSet* s, int type) {
     int i;
     GLight* l;
     if (s == NULL) {
@@ -826,7 +827,7 @@ GLight* fn_80010DA4(GLightSet* s, int type) {
 }
 
 /* GLightSet_Free: also frees the lights allocated for this one */
-void fn_80010F94(GLightSet* s, GLight* l) {
+void gLightRelease(GLightSet* s, GLight* l) {
     GLight* o;
     int i;
     if (s == NULL) {
@@ -838,7 +839,7 @@ void fn_80010F94(GLightSet* s, GLight* l) {
     o = s->body.lights;
     for (i = 0; i < 8; i++) {
         if (o->type != 0 && o->link == l->id) {
-            fn_80010F94(s, o);
+            gLightRelease(s, o);
         }
         o++;
     }
@@ -852,7 +853,7 @@ extern void fn_80312A50(Mtx m, const Vec* p, const Vec* n);                 /* C
 extern void fn_80312DB4(Mtx m, const Vec* src, Vec* dst);                   /* PSMTXMultVec */
 
 /* GLightSet_Transform: rebuilds every light position from its rotation */
-void fn_800110F4(GLightSet* s, Mtx m) {
+void gLightDirectionsBuild(GLightSet* s, Mtx m) {
     GLight* l;
     int i;
     Mtx rx;
@@ -894,7 +895,7 @@ void fn_800110F4(GLightSet* s, Mtx m) {
 
 extern u32 lbl_804CB088;
 
-void fn_80011274(void) {
+void gLightsUploadCacheInvalidate(void) {
     lbl_804CB088 = 0;
 }
 
@@ -913,7 +914,7 @@ extern void fn_8030555C(GXLightObj* lt, GXColor color);                     /* G
 extern void fn_80305568(GXLightObj* lt, u32 id);                            /* GXLoadLightObjImm */
 
 /* GLightSet_Load: loads every used light into GX (once per set) */
-void fn_80011280(GLightSet* s) {
+void gLightsUpload(GLightSet* s) {
     GLight* l;
     BOOL scale;
     int i;
@@ -1001,18 +1002,18 @@ void fn_80011280(GLightSet* s) {
 }
 
 extern s8 lbl_804CA048;
-extern void fn_80021BA4(int type, int src, int dst, int op);   /* blend mode */
-extern void fn_800217CC(int enable);
-extern void fn_80021808(int a, int b, int c, int d, int e);
-extern void fn_80021860(int a, int b, int c);
-extern void fn_80021FEC(int a);
-extern void fn_80021FE8(int a);
-extern void fn_80021B68(int a);
-extern void fn_800221BC(void);
-extern void fn_800220B0(void);
+extern void gfxSetBlendModeCached(int type, int src, int dst, int op);   /* blend mode */
+extern void gfxSetZCompLocCached(int enable);
+extern void gfxSetAlphaCompareCached(int a, int b, int c, int d, int e);
+extern void gfxSetDepthModeCached(int a, int b, int c);
+extern void gfxSetColourUpdateThunk(int a);
+extern void gfxSetAlphaUpdateThunk(int a);
+extern void gfxSetCullModeCached(int a);
+extern void gfxResetCombinerSwapModesCached(void);
+extern void gfxResetCombinerConstantSelCached(void);
 
 /* GSetDrawMode: mode < 0 re-applies the current one */
-void fn_80011838(int mode) {
+void gSceneDrawPassSet(int mode) {
     if (mode < 0) {
         mode = lbl_804CA048;
     } else {
@@ -1021,96 +1022,96 @@ void fn_80011838(int mode) {
     switch (mode) {
     case 0:
     case 1:
-        fn_80021BA4(0, 1, 0, 7);
-        fn_800217CC(1);
-        fn_80021808(0, 0, 1, 7, 0);
-        fn_80021860(1, 3, 1);
+        gfxSetBlendModeCached(0, 1, 0, 7);
+        gfxSetZCompLocCached(1);
+        gfxSetAlphaCompareCached(0, 0, 1, 7, 0);
+        gfxSetDepthModeCached(1, 3, 1);
         break;
     case 2:
-        fn_80021BA4(0, 4, 5, 7);
-        fn_800217CC(0);
-        fn_80021808(4, 0x80, 1, 0, 0);
-        fn_80021860(1, 3, 1);
+        gfxSetBlendModeCached(0, 4, 5, 7);
+        gfxSetZCompLocCached(0);
+        gfxSetAlphaCompareCached(4, 0x80, 1, 0, 0);
+        gfxSetDepthModeCached(1, 3, 1);
         break;
     case 3:
     case 4:
     case 5:
-        fn_80021BA4(1, 4, 5, 7);
-        fn_800217CC(0);
-        fn_80021808(4, 0, 1, 0, 0);
-        fn_80021860(1, 3, 0);
+        gfxSetBlendModeCached(1, 4, 5, 7);
+        gfxSetZCompLocCached(0);
+        gfxSetAlphaCompareCached(4, 0, 1, 0, 0);
+        gfxSetDepthModeCached(1, 3, 0);
         break;
     case 6:
-        fn_80021808(7, 0, 1, 7, 0);
-        fn_80021860(1, 3, 0);
+        gfxSetAlphaCompareCached(7, 0, 1, 7, 0);
+        gfxSetDepthModeCached(1, 3, 0);
         break;
     }
-    fn_800109B8();
-    fn_80021FEC(1);
-    fn_80021FE8(0);
-    fn_80021B68(2);
-    fn_800221BC();
-    fn_800220B0();
+    gFogApply();
+    gfxSetColourUpdateThunk(1);
+    gfxSetAlphaUpdateThunk(0);
+    gfxSetCullModeCached(2);
+    gfxResetCombinerSwapModesCached();
+    gfxResetCombinerConstantSelCached();
 }
 
 typedef void (*GDispFunc)(void* arg);
-extern BOOL fn_8001AB10(void);
-extern void fn_8001AC30(void);
+extern BOOL gSceneCaptureScreen(void);
+extern void gSceneBlurCapture(void);
 
 /* GCamera_DrawDisps: loads the light sets, then runs each layer's list with
- * its draw mode. Layer 4 only runs when fn_8001AB10 allows it. */
-void fn_800119BC(GCamera* c) {
+ * its draw mode. Layer 4 only runs when gSceneCaptureScreen allows it. */
+void sceneCallbacksRun(GCamera* c) {
     GLightSet* s;
     GDisp* d;
     int i;
-    fn_80011274();
+    gLightsUploadCacheInvalidate();
     for (i = 0, s = lbl_803B6710; i < 8; i++, s++) {
-        fn_80011280(s);
+        gLightsUpload(s);
     }
     lbl_804CB085 = 1;
-    fn_80011838(0);
+    gSceneDrawPassSet(0);
     for (d = c->lists[0]; d != NULL; d = d->next) {
         ((GDispFunc)d->func)(d->arg);
     }
-    fn_80011838(1);
+    gSceneDrawPassSet(1);
     for (d = c->lists[1]; d != NULL; d = d->next) {
         ((GDispFunc)d->func)(d->arg);
     }
-    fn_80011838(2);
+    gSceneDrawPassSet(2);
     for (d = c->lists[2]; d != NULL; d = d->next) {
         ((GDispFunc)d->func)(d->arg);
     }
-    fn_80011838(3);
+    gSceneDrawPassSet(3);
     for (d = c->lists[3]; d != NULL; d = d->next) {
         ((GDispFunc)d->func)(d->arg);
     }
     d = c->lists[4];
     if (d != NULL) {
-        fn_80011838(4);
-        if (fn_8001AB10()) {
+        gSceneDrawPassSet(4);
+        if (gSceneCaptureScreen()) {
             for (; d != NULL; d = d->next) {
                 ((GDispFunc)d->func)(d->arg);
             }
-            fn_8001AC30();
+            gSceneBlurCapture();
         }
     }
-    fn_80011838(5);
+    gSceneDrawPassSet(5);
     for (d = c->lists[5]; d != NULL; d = d->next) {
         ((GDispFunc)d->func)(d->arg);
     }
     lbl_804CB085 = 0;
-    fn_80011838(6);
+    gSceneDrawPassSet(6);
 }
 
 /* GCamera_ResetDisps */
-void fn_80011B58(GCamera* c) {
+void gCameraRenderCommandsClear(GCamera* c) {
     GCamera_ClearDisps(c);
 }
 
 extern void fn_80307BCC(f32 x, f32 y, f32 z, Mtx mtx, const f32* pm, const f32* vp, f32* sx, f32* sy, f32* sz); /* GXProject */
 
 /* GCamera_Project: world position to screen coordinates */
-void fn_80011B90(GCamera* c, Vec* p, f32* out) {
+void gCameraProjectPoint(GCamera* c, Vec* p, f32* out) {
     f32 pm[7];
     f32 vp[6];
     if (c == NULL) {
@@ -1136,7 +1137,7 @@ extern void fn_803133E8(Mtx44 m, const Vec* src, Vec* dst);   /* PSMTX44MultVec 
 extern u32 fn_80313128(Mtx44 src, Mtx44 inv);                  /* PSMTX44Inverse */
 
 /* GCamera_ViewProjMultVec */
-void fn_80011C4C(GCamera* c, const Vec* src, Vec* dst) {
+void gCameraTransformPoint(GCamera* c, const Vec* src, Vec* dst) {
     if (c == NULL) {
         c = lbl_804CB080;
     }
@@ -1144,7 +1145,7 @@ void fn_80011C4C(GCamera* c, const Vec* src, Vec* dst) {
 }
 
 /* GCamera_Unproject */
-void fn_80011C60(GCamera* c, const Vec* src, Vec* dst) {
+void gCameraInverseTransformPoint(GCamera* c, const Vec* src, Vec* dst) {
     Mtx44 inv;
     if (c == NULL) {
         c = lbl_804CB080;
@@ -1172,10 +1173,10 @@ extern s16 lbl_804CB08E; /* head */
 extern s16 lbl_804CB090; /* entries that are due this frame */
 
 /* GDoneRenderEntry */
-void fn_80011CBC(GDispFunc func, void* arg) {
+void gSceneDeferredCallAdd(GDispFunc func, void* arg) {
     GDoneEntry* e;
     if (lbl_804CB08C >= 0x100) {
-        fn_8001E008(lbl_80360BEC + 1, 0x616, lbl_80360BEC + 0xD9);
+        gAssertStub(lbl_80360BEC + 1, 0x616, lbl_80360BEC + 0xD9);
     }
     e = &lbl_803B7050[(lbl_804CB08E + lbl_804CB08C++) % 256];
     e->func = func;
@@ -1183,7 +1184,7 @@ void fn_80011CBC(GDispFunc func, void* arg) {
 }
 
 /* GDoneRender_Run */
-void fn_80011D50(void) {
+void gSceneDeferredCallsRun(void) {
     int i;
     GDoneEntry* e;
     if (lbl_804CB08C > 0) {
@@ -1198,14 +1199,14 @@ void fn_80011D50(void) {
 }
 
 /* GDoneRender_Reset */
-void fn_80011E0C(void) {
+void gSceneDeferredCallsClear(void) {
     lbl_804CB08C = 0;
     lbl_804CB08E = 0;
     lbl_804CB090 = 0;
 }
 
 /* GDoneRender_GetCount */
-s32 fn_80011E20(void) {
+s32 gSceneDeferredCallCount(void) {
     return lbl_804CB08C;
 }
 

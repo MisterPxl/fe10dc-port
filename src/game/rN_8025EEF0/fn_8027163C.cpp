@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Conversation room: pick the next topic entry and set its caption text */
 #include "game/rN_8025EEF0/types.h"
 
@@ -8,20 +9,20 @@ extern void* lbl_80392768[3];
 extern void* lbl_80392750[3];
 extern char lbl_803927FC[];
 void* fn_80079150(u32 n);
-const char* fn_800D0864(const char* s);
+const char* messageTextResolve(const char* s);
 u32 strlen(const char* s);
-void fn_800250B0(u32* s, int a, u32 n, const char* b, const char* e, Empty t);
-u32* fn_80077064(const char* s);
-u8* fn_8012CE54(const char* s);
-u8* fn_8010B1D8(const char* s);
-u8* fn_8012E3A4(u8* u);
-s8 fn_8012E9B4(u8* u, u8* v);
-u8 fn_8012E8BC(u8* u, int k);
-void* fn_8010B094(u8 c);
-const char* fn_8009285C(void* c);
-const char* fn_80092904(void* c);
-const char* fn_80092958(void* c);
-void fn_800D0B38(int i, const char* s);
+void stringReplaceRange(u32* s, int a, u32 n, const char* b, const char* e, Empty t);
+u32* residentDataFindByName(const char* s);
+u8* unitFindByPersonName(const char* s);
+u8* personRecordByName(const char* s);
+u8* unitFindSupportTargetUnit(u8* u);
+s8 unitSupportIndexOfUnit(u8* u, u8* v);
+u8 unitSupportRankAt(u8* u, int k);
+void* chapterDataFind(u8 c);
+const char* nameStringBuildSuffix0(void* c);
+const char* nameStringBuildSuffix1(void* c);
+const char* nameStringBuildSuffix2(void* c);
+void messageArgSetString(int i, const char* s);
 }
 
 class Obj {
@@ -29,7 +30,7 @@ public:
     virtual ~Obj();
 };
 
-#if TARGET_PC   /* Wii layout: fn_80270348 / fn_802720CC read these objects with 32-bit fields */
+#if TARGET_PC   /* Wii layout: epilogueDraw / epilogueFilesLoad read these objects with 32-bit fields */
 struct Cap {
     FE10_P32(void) vt;
     int x4;
@@ -240,13 +241,13 @@ static inline Txt* newTxt(Room* r) {
 static inline void setText(Side* o, const char* key) {
     const char* s;
     Txt* t = o->x60;
-    s = fn_800D0864(key);
+    s = messageTextResolve(key);
     u32 n = (t->s0 >> 31) == 0 ? (*(u8*)&t->s0 & 0x7F) : t->slen;
     Empty e;
 #if TARGET_PC
-    fn_800250B0((u32*)&t->s0, 0, n, s, s + strlen(s), e);
+    stringReplaceRange((u32*)&t->s0, 0, n, s, s + strlen(s), e);
 #else
-    fn_800250B0(&t->s0, 0, n, s, s + strlen(s), e);
+    stringReplaceRange(&t->s0, 0, n, s, s + strlen(s), e);
 #endif
 #if TARGET_PC
     t->cur = (t->s0 >> 31) == 0 ? (char*)&t->s0 + 1 : (char*)t->sp;
@@ -263,7 +264,7 @@ static inline void setText(Side* o, const char* key) {
 
 extern "C" {
 
-void fn_8027163C(Room* r) {
+void epilogueStep(Room* r) {
 /*P*/
     Cap* c;
     Txt* x;
@@ -290,7 +291,7 @@ void fn_8027163C(Room* r) {
     o->x60 = newTxt(r);
     o->x50->x1C = 0.0f;
     o->x60->x104 = 0.0f;
-    tbl = fn_80077064(lbl_803927FC);
+    tbl = residentDataFindByName(lbl_803927FC);
     u = 0;
     b = 0;
     e = 0;
@@ -302,10 +303,10 @@ void fn_8027163C(Room* r) {
         u32 i = r->x3C;
         r->x3C = i + 1;
         e = (Ent*)(tbl + 1) + i;
-        u = fn_8012CE54(e->id);
+        u = unitFindByPersonName(e->id);
         if (u != 0) break;
         if (e->x28) {
-            b = fn_8010B1D8(e->id);
+            b = personRecordByName(e->id);
             break;
         }
     }
@@ -322,26 +323,26 @@ void fn_8027163C(Room* r) {
         if (!(*(u32*)(u + 0x10C) & 8)) {
             setText(o, e->m4);
             if (e->m10) {
-                v = fn_8012CE54(e->m10);
-                if (v != 0 && fn_8012E3A4(u) == v && fn_8012E8BC(u, fn_8012E9B4(u, v)) >= 3) {
+                v = unitFindByPersonName(e->m10);
+                if (v != 0 && unitFindSupportTargetUnit(u) == v && unitSupportRankAt(u, unitSupportIndexOfUnit(u, v)) >= 3) {
                     setText(o, e->m14);
                 }
             } else if (e->m18) {
-                v = fn_8012CE54(e->m18);
+                v = unitFindByPersonName(e->m18);
                 if (v != 0 && (!(*(u32*)(v + 0x10C) & 8) || (*(u32*)(v + 0x10C) & 0x20))) {
                     setText(o, e->m1C);
                 }
             } else if (e->m20) {
-                v = fn_8012CE54(e->m20);
+                v = unitFindByPersonName(e->m20);
                 if (v != 0 && (*(u32*)(v + 0x10C) & 8) && !(*(u32*)(v + 0x10C) & 0x20)) {
                     setText(o, e->m24);
                 }
             }
         } else {
-            cls = fn_8010B094(u[0x38E]);
-            fn_800D0B38(0, fn_8009285C(cls));
-            fn_800D0B38(1, fn_80092904(cls));
-            fn_800D0B38(2, fn_80092958(cls));
+            cls = chapterDataFind(u[0x38E]);
+            messageArgSetString(0, nameStringBuildSuffix0(cls));
+            messageArgSetString(1, nameStringBuildSuffix1(cls));
+            messageArgSetString(2, nameStringBuildSuffix2(cls));
             if (*(u32*)(u + 0x10C) & 0x20) {
                 setText(o, e->m8);
             } else {

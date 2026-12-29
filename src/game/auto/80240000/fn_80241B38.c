@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80241B38(s8 *arg0) {
+s32 conversationInfoStarCount(s8 *arg0) {
 #if TARGET_PC
     return (s32)fe10_ld32((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0xC)) + 0x2C);   /* CONV_INFO_DATA record: big-endian */
 #else

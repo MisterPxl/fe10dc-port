@@ -1,20 +1,21 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_801586C8(void *, void *, int *, int *, void *);
+FE10_PROTO int aiSimulateDuelOutcome(void *, void *, int *, int *, void *);
 #else
-s32 fn_801586C8();
+s32 aiSimulateDuelOutcome();
 #endif
 extern u8 lbl_803C8E80[0x1648];
 extern f32 lbl_804CE2DC;
 
-s32 fn_80158820(s8 *arg0, s8 *arg1) {
+s32 aiDuelOutcomeScore(s8 *arg0, s8 *arg1) {
     s32 spC;
     s32 sp8;
     s32 temp_r3;
     s32 var_r31;
 
     var_r31 = 0;
-    temp_r3 = fn_801586C8(lbl_803C8E80, lbl_803C8E80 + 0x4A0, &spC, &sp8, 0);
+    temp_r3 = aiSimulateDuelOutcome(lbl_803C8E80, lbl_803C8E80 + 0x4A0, &spC, &sp8, 0);
     if (temp_r3 & 1) {
         var_r31 = -0x32;
     }

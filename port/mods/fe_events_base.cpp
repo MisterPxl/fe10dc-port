@@ -5,13 +5,14 @@
 #include "fe_events_base_logic.hpp"
 
 #include <cstdio>
+#include "fe10/names.h"
 
 extern "C" {
 // The game's name registry (rO fn_80075AC0.cpp, NameTab): int n; u32 heap; u32 mem; u32 b[0x7EB],
 // 32-bit window addresses in native order. Nodes: u32 next, u32 hash31, u32 name, u32 data.
 // Its lock (lbl_803CD828) is a no-op object on the host (os_min.cpp HostLock).
 extern uint8_t lbl_803CB870[];
-void* fn_8006074C(void*); // the current chapter's record (FE10Data, big-endian fields)
+void* gameDataCurrentChapterRecord(void*); // the current chapter's record (FE10Data, big-endian fields)
 void* fe10_alloc(size_t size, size_t align);
 }
 
@@ -24,7 +25,7 @@ constexpr uint32_t hostLo = FE10_HOSTMEM_LO, hostHi = FE10_HOSTMEM_HI;
 
 inline uint8_t* at(uint32_t wii) { return reinterpret_cast<uint8_t*>(fe10_win + wii); }
 
-// The node the game's lookup answers for `id` (fn_80076F54: the last node of the bucket whose
+// The node the game's lookup answers for `id` (residentSymbolFind: the last node of the bucket whose
 // hash31 matches), if its name is `id`; null otherwise. Walks at most 65536 nodes.
 uint8_t* registry_node(const char* id) {
     const uint32_t g = eb::hash31(id);
@@ -132,7 +133,7 @@ Fe10Result fe10_fe_set_message(const char* id, const char* text) {
 
 int fe10_fe_chapter_cid(char* out, int size) {
     if (!out || size < 16 || !fe10::fe::live(FE10_DATA_ITEM).base) return 0; // tables not built yet
-    const uint8_t* chapter = static_cast<const uint8_t*>(fn_8006074C(lbl_803CAB38));
+    const uint8_t* chapter = static_cast<const uint8_t*>(gameDataCurrentChapterRecord(lbl_803CAB38));
     if (!chapter) return 0;
     const uintptr_t a = reinterpret_cast<uintptr_t>(chapter) - fe10_win;
     if (a >= 0x100000000ull || room_at(static_cast<uint32_t>(a)) < 4) return 0;
@@ -154,7 +155,7 @@ int fe10_fe_shop_stock(int kind, const char* cid, Fe10ShopEntry* out, int max) {
     for (; n < eb::maxStock; ++n) {
         const uint8_t* e = at(data + 8u * n);
         if (!ours && room_at(data + 8u * n) < 8) return -1;
-        // the shop's own rule (rI fn_80205778 EntName): slots below 0x80430000 are native
+        // the shop's own rule (rI procBaseWeaponShopSpawn EntName): slots below 0x80430000 are native
         const uint32_t name = data + 8u * n < 0x80430000u ? u32at(e) : eb::be32(e);
         if (!name) break;
         const char* item = fe10::fe::text_at(name);

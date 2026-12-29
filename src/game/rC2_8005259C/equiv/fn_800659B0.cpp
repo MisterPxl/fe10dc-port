@@ -1,6 +1,7 @@
+#include "game/names.h"
 /*
- * fn_800659B0 (round 22, `regs`: 21 words, all register choice; symcheck --anon --xargs: 58 blocks,
- * 0 differ). Start of the trade screen's alternative entry: same body as fn_800656BC
+ * baseTradeOpen (round 22, `regs`: 21 words, all register choice; symcheck --anon --xargs: 58 blocks,
+ * 0 differ). Start of the trade screen's alternative entry: same body as mapMenuTradeOpen
  * (auto/80060000/wip/fn_800656BC.cpp) with the cursor position passed in.
  *   parent: parent proc; x45: stored at proc+0x45; side/index: initial cursor (side < 0: none, then the
  *   cursor goes to the first usable slot and the proc starts at label 0 instead of jumping to label 1).
@@ -85,16 +86,16 @@ extern u8 lbl_803CAB38[];
 extern u8 lbl_8037F870[];
 extern char lbl_8037F8E4[];
 extern char lbl_804CA380[8];
-Proc* fn_80081194(void* script, Proc* parent);
-FSlot* fn_80111C78(FSlot* d, FSlot* s);
-void fn_8012CAD8(Unit* u);
-Flags2* fn_801116B8(FSlot* s);
-void fn_80193054(void);
-void* fn_80078CCC(int size, const char* file, int line);
-Panel* fn_8017AA08(Panel* p);
-void fn_8017A9F8(Panel* p, f32 a, f32 b, f32 c);
-void fn_8017A968(Panel* p, const char* name);
-void fn_80083DC4(Proc* p, int label);
+Proc* spriteCreateActive(void* script, Proc* parent);
+FSlot* itemSlotAssign(FSlot* d, FSlot* s);
+void unitRefreshTransformItemFlag(Unit* u);
+Flags2* itemSlotAttrsPtr(FSlot* s);
+void ctrlInfoStripStartHideNow(void);
+void* heapAllocActive(int size, const char* file, int line);
+Panel* textEffectCtor(Panel* p);
+void captionPanelSetPosition(Panel* p, f32 a, f32 b, f32 c);
+void captionPanelSetLabel(Panel* p, const char* name);
+void procScriptGotoState(Proc* p, int label);
 }
 
 static inline void RefreshSlots(TradeProc* o)
@@ -110,7 +111,7 @@ static inline void RefreshSlots(TradeProc* o)
         for (j = 0; j < 7; j++, p++) {
             if (o->filter) {
                 e = 0;
-                if (p->item.item && (fn_801116B8(&p->item)->l & 0x60)) {
+                if (p->item.item && (itemSlotAttrsPtr(&p->item)->l & 0x60)) {
                     e = 1;
                 }
                 p->enabled = e;
@@ -137,7 +138,7 @@ static inline int FirstEnabled(int side)
     return i;
 }
 
-extern "C" void fn_800659B0(Proc* parent, u8 x45, s8 side, s8 index)
+extern "C" void baseTradeOpen(Proc* parent, u8 x45, s8 side, s8 index)
 {
     TradeSlot* p;
     int i;
@@ -150,7 +151,7 @@ extern "C" void fn_800659B0(Proc* parent, u8 x45, s8 side, s8 index)
     int y;
     int off;
     Panel* m;
-    o = (TradeProc*)fn_80081194(lbl_8037F870, parent);
+    o = (TradeProc*)spriteCreateActive(lbl_8037F870, parent);
     Unit* ua = lbl_803CA870.a;
     Unit* ub = lbl_803CA870.b;
     o->a = ua;
@@ -173,15 +174,15 @@ extern "C" void fn_800659B0(Proc* parent, u8 x45, s8 side, s8 index)
                 p->x += 0x12a;
             }
             if (i) {
-                fn_80111C78(&p->item, (FSlot*)((u8*)o->b + off + 0x1bc));
+                itemSlotAssign(&p->item, (FSlot*)((u8*)o->b + off + 0x1bc));
             } else {
-                fn_80111C78(&p->item, (FSlot*)((u8*)o->a + off + 0x1bc));
+                itemSlotAssign(&p->item, (FSlot*)((u8*)o->a + off + 0x1bc));
             }
         }
     }
     o->filter = 0;
-    fn_8012CAD8(o->a);
-    fn_8012CAD8(o->b);
+    unitRefreshTransformItemFlag(o->a);
+    unitRefreshTransformItemFlag(o->b);
     RefreshSlots(o);
     o->side = 0;
     o->index = FirstEnabled(0);
@@ -191,15 +192,15 @@ extern "C" void fn_800659B0(Proc* parent, u8 x45, s8 side, s8 index)
     }
     o->oldSide = 0;
     o->oldIndex = 0;
-    fn_80193054();
+    ctrlInfoStripStartHideNow();
     lbl_803CAB38[0x92c] = 15;
-    m = (Panel*)fn_80078CCC(0x30, lbl_804CA380, 0);
+    m = (Panel*)heapAllocActive(0x30, lbl_804CA380, 0);
     if (m) {
-        m = fn_8017AA08(m);
+        m = textEffectCtor(m);
     }
     o->child = m;
-    fn_8017A9F8(m, 0.0f, 400.0f, 100.0f);
-    fn_8017A968(o->child, lbl_8037F8E4);
+    captionPanelSetPosition(m, 0.0f, 400.0f, 100.0f);
+    captionPanelSetLabel(o->child, lbl_8037F8E4);
     o->phase = 1;
     o->x45 = x45;
     o->x42 = 1;
@@ -209,6 +210,6 @@ extern "C" void fn_800659B0(Proc* parent, u8 x45, s8 side, s8 index)
         RefreshSlots(o);
         o->side = side;
         o->index = index;
-        fn_80083DC4((Proc*)o, 1);
+        procScriptGotoState((Proc*)o, 1);
     }
 }

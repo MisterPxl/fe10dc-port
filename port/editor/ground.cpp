@@ -229,7 +229,7 @@ Bytes model(Mesh& mesh, const std::vector<size_t>& used, int width, int height, 
         set_be(b, m + 12, 0x000000ff);
         point(m + 20, l);
         // The game multiplies a ground by the texture of its last layer, laid over the whole map: the shadows of
-        // the scenery on the disc's maps (fn_80141DCC, fn_80142D90). Ours is white. Without it the terrain would darken itself.
+        // the scenery on the disc's maps (mapOverheadTextureStageSetup, mapFieldProjectedTextureSetup). Ours is white. Without it the terrain would darken itself.
         for (int k = 0; k < 2; ++k) {
             const size_t at = l + 0x1c*k;
             set_be(b, at, k ? 0x00010001 : 0x00010000); // no transform; texture x light, which ends the usual chain

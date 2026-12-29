@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 #pragma pool_strings on
 #if TARGET_PC
-FE10_PROTO const char* fn_8022B6DC(ptr32<const void>, int, int);
+FE10_PROTO const char* nameEntryRowKeyAt(ptr32<const void>, int, int);
 #else
-const char* fn_8022B6DC(void*, int, int);
+const char* nameEntryRowKeyAt(void*, int, int);
 #endif
-void fn_80253EE4(const char*, f32);
+void soundSfxStart(const char*, f32);
 #if TARGET_PC
 struct VI { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
  void v08() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x08); } void v0c() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x0C); } void v10() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x10); } void v14() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x14); } void v18() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x18); } void v1c() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x1C); } void v20() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x20); } void v24() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x24); } void v28() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x28); } void v2c() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x2C); } void v30() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x30); } void v34() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x34); } void v38() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x38); } u32 v3c() { return fe10_vcall_vt<u32>(this, this->fe10_vt, 0x3C); } void v40() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x40); } void v44() { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x44); } u32 v48() { return fe10_vcall_vt<u32>(this, this->fe10_vt, 0x48); } };
@@ -27,14 +28,14 @@ struct VT2 { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) 
 struct VT2 { virtual void v08(); virtual void v0c(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1c(); virtual void v20(); virtual void v24(); virtual void v28(); virtual int v2c(); virtual int v30(); virtual int v34(); };
 #endif
 #if TARGET_PC
-FE10_PROTO int fn_8022B620(ptr32<const void>);
+FE10_PROTO int nameEntryRowCountForKind(ptr32<const void>);
 #else
-int fn_8022B620(void*);
+int nameEntryRowCountForKind(void*);
 #endif
 #if TARGET_PC
-FE10_PROTO int fn_8022B6A0(ptr32<const void>);
+FE10_PROTO int nameEntryColumnCount(ptr32<const void>);
 #else
-int fn_8022B6A0(void*);
+int nameEntryColumnCount(void*);
 #endif
 extern s16 lbl_804CAA78[4];
 #if TARGET_PC
@@ -51,10 +52,10 @@ static inline void teSet(TW* o, s16 w, s16 h) {
     o->x16 = w;
     o->x18 = h;
 }
-void fn_8022A6E4(TW* o) {
+void cellTableWindowSize(TW* o) {
     s16 w;
-    s16 n = fn_8022B620(o->x40);
-    int m = fn_8022B6A0(o->x40);
+    s16 n = nameEntryRowCountForKind(o->x40);
+    int m = nameEntryColumnCount(o->x40);
     o->x44 = n;
     o->x46 = mn(lbl_804CAA78[0], n);
     o->x48 = m;
@@ -69,7 +70,7 @@ struct TB { u8 p[0x40]; void* x40; s16 x44, x46, x48, x4a, x4c, x4e, x50, x52; u
 #endif
 static inline int flg(u32 v, u32 m) { return v & m; }
 const char* dummy1() { return "MH_BCHAR"; }
-void fn_8022B07C(TB* o) {
+void gridCursorInput(TB* o) {
     if (inputBlocked()) return;
     u32 press;
     u32 rep;
@@ -89,7 +90,7 @@ void fn_8022B07C(TB* o) {
         int done = 0;
         s8 dir = -1;
         while (done == 0) {
-            const char* c = fn_8022B6DC(o->x40, o->x4c, o->x4e);
+            const char* c = nameEntryRowKeyAt(o->x40, o->x4c, o->x4e);
             switch (*c) {
             case 10:
                 if (rep == press) {
@@ -115,7 +116,7 @@ void fn_8022B07C(TB* o) {
         int done = 0;
         s8 dir = 1;
         while (done == 0) {
-            const char* c = fn_8022B6DC(o->x40, o->x4c, o->x4e);
+            const char* c = nameEntryRowKeyAt(o->x40, o->x4c, o->x4e);
             switch (*c) {
             case 10:
                 if (rep == press) {
@@ -171,7 +172,7 @@ void fn_8022B07C(TB* o) {
         int done = 0;
         s8 dir = -1;
         while (done == 0) {
-            const char* c = fn_8022B6DC(o->x40, o->x4c, o->x4e);
+            const char* c = nameEntryRowKeyAt(o->x40, o->x4c, o->x4e);
             switch (*c) {
             case 10:
                 dir = dir - dir * 2;
@@ -186,7 +187,7 @@ void fn_8022B07C(TB* o) {
         }
     }
     if (ox != o->x4c || oy != o->x4e || oz != o->x4a) {
-        fn_80253EE4("SFX_SYS_NAME_WINDOW_MOVE2", 0.0f);
+        soundSfxStart("SFX_SYS_NAME_WINDOW_MOVE2", 0.0f);
     }
 }
 }

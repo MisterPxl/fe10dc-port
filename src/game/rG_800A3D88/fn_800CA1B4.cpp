@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
 // Parses n hex digits at *s, advancing *s, and returns the value.
 extern "C" {
-int fn_800CA1B4(char** s, u32 n) {
+int hexDigitsParse(char** s, u32 n) {
     u8* buf = (u8*)__alloca(n);
     int i;
     for (i = 0; (u8)i < n; i++) {

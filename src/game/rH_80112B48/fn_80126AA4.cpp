@@ -1,13 +1,14 @@
+#include "game/names.h"
 /* Unit helpers: equipped item, skills, position, 80126AA4..80127B28. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern u8* fn_80060728(void*);
-extern int fn_80060828(void*, Unit*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern u8* gameDataSettingsPtr(void*);
+extern int gameDataChapterMovementModifier(void*, Unit*);
 extern u8 lbl_803CAB38[];
 extern void* lbl_804CA6B4;
 extern void* lbl_804CA668;
@@ -17,16 +18,16 @@ extern void* lbl_804CA4E4;
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4F8;
 extern void* lbl_804CA5C0;
-extern s16 fn_8010ECA0(void);
-extern s16 fn_8010EC08(void);
-extern int fn_8010EDD0(void);
-extern u8 fn_8010EE68(void);
-extern s8 fn_801243F4(Unit*);
-extern void fn_800F3B50(u8*, f32, f32);
-extern void fn_8010701C(Unit*, f32*, f32*, f32*, f32*);
-extern f32 fn_801070A4(Unit*);
-extern void* fn_8010B180(int);
-extern char* fn_8010E9A4(void*);
+extern s16 difficultyExpLevelBonusUpper(void);
+extern s16 difficultyExpLevelBonusLower(void);
+extern int difficultyBossKillExp(void);
+extern u8 difficultyStealKillExp(void);
+extern s8 unitItemModifierMaxHp(Unit*);
+extern void mapPositionSet(u8*, f32, f32);
+extern void unitBiorhythmWaveParams(Unit*, f32*, f32*, f32*, f32*);
+extern f32 unitBiorhythmWaveNow(Unit*);
+extern void* groupRecordAt(int);
+extern char* armyRecordNameText(void*);
 extern char lbl_80369088[];
 
 static inline int EquipIdx(Unit* u) {
@@ -36,7 +37,7 @@ static inline int EquipIdx(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
         it++;
@@ -46,7 +47,7 @@ static inline int EquipIdx(Unit* u) {
 
 #pragma push
 #pragma use_lmw_stmw on
-s8 fn_801267F8(Unit* u) {
+s8 unitItemModifierWeight(Unit* u) {
     Inv* base = u->inv;
     int r = 0;
     Inv* e;
@@ -69,7 +70,7 @@ s8 fn_801267F8(Unit* u) {
         }
         t = base->item ? base->item[0x12] : 0x13;
         if (t == 0xe) {
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) {
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) {
                 r += (s8)base->item[0x2b];
             }
         }
@@ -85,12 +86,12 @@ s8 fn_801267F8(Unit* u) {
 }
 #pragma pop
 
-int fn_80126AA4(Unit* u) {
+int unitAggroModifier(Unit* u) {
     int r = 0;
-    if (fn_8011B77C(u->skills, lbl_804CA6B4)) {
+    if (skillTableHasName(u->skills, lbl_804CA6B4)) {
         r = 0x32;
     }
-    if (fn_8011B77C(u->skills, lbl_804CA668)) {
+    if (skillTableHasName(u->skills, lbl_804CA668)) {
         r = -0x32;
     }
     return r;
@@ -100,32 +101,32 @@ static inline BOOL TeamIs(Unit* u, int t) {
     return u->team[8] == t;
 }
 
-void fn_80126B80(Unit* u, int v) {
+void unitSetExperience(Unit* u, int v) {
     if (v != 0xff && (v < 0 || v > 100)) {
         return;
     }
     u->ff = v;
 }
 
-u8 fn_80126BA4(Unit* u) {
+u8 unitEffectiveLevel(Unit* u) {
     int r = u->gauge;
-    if (!fn_8011B77C(u->skills, lbl_804CA4E8)) {
-        if (fn_8011B77C(u->skills, lbl_804CA4E4)) {
+    if (!skillTableHasName(u->skills, lbl_804CA4E8)) {
+        if (skillTableHasName(u->skills, lbl_804CA4E4)) {
             r += 0x28;
-        } else if (fn_8011B77C(u->skills, lbl_804CA4E0)) {
+        } else if (skillTableHasName(u->skills, lbl_804CA4E0)) {
             r += 0x14;
         }
     }
     return r;
 }
 
-u8 fn_80126D28(Unit* u) {
+u8 unitExpKillBonus(Unit* u) {
     u8 r = 0;
-    if (fn_8011B77C(u->skills, lbl_804CA4F8)) {
-        r = (u8)fn_8010EDD0();
+    if (skillTableHasName(u->skills, lbl_804CA4F8)) {
+        r = (u8)difficultyBossKillExp();
     }
-    if (fn_8011B77C(u->skills, lbl_804CA5C0)) {
-        r += fn_8010EE68();
+    if (skillTableHasName(u->skills, lbl_804CA5C0)) {
+        r += difficultyStealKillExp();
     }
     return r;
 }
@@ -148,10 +149,10 @@ static inline s16 StatBaseF(Unit* u, int i) {
 
 static inline s16 MaxHp(Unit* u) {
     s16 v = StatBaseF(u, 0);
-    return v + fn_801243F4(u);
+    return v + unitItemModifierMaxHp(u);
 }
 
-void fn_80126D9C(Unit* u, int hp) {
+void unitSetHp(Unit* u, int hp) {
     if (hp > MaxHp(u)) {
         hp = MaxHp(u);
     }
@@ -161,7 +162,7 @@ void fn_80126D9C(Unit* u, int hp) {
     u->hp = hp;
 }
 
-void fn_80126EB0(Unit* u, s8 x, s8 y) {
+void unitSetTilePosition(Unit* u, s8 x, s8 y) {
     u8* m = u->actor;
     u->x = x;
     u->y = y;
@@ -170,18 +171,18 @@ void fn_80126EB0(Unit* u, s8 x, s8 y) {
         f32 fy = 0.5f + (f32)y;
         m[0x102] = x;
         m[0x103] = y;
-        fn_800F3B50(m, fx, fy);
+        mapPositionSet(m, fx, fy);
     }
 }
 
-s8 fn_80127520(Unit* u) {
+s8 unitEquippedWeaponIndex(Unit* u) {
     Inv* it = u->inv;
     int i;
     for (i = 0; i < 7; i++) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return i;
         }
         it++;
@@ -189,7 +190,7 @@ s8 fn_80127520(Unit* u) {
     return -1;
 }
 
-Inv* fn_8012759C(Unit* u) {
+Inv* unitEquippedWeaponSlot(Unit* u) {
     int idx = EquipIdx(u);
     if (idx < 0) {
         return 0;
@@ -197,7 +198,7 @@ Inv* fn_8012759C(Unit* u) {
     return &u->inv[idx];
 }
 
-int fn_80127640(void) {
+int unitAccessorySlotIndexNone(void) {
     return -1;
 }
 
@@ -205,24 +206,24 @@ int
 #if TARGET_PC
 *
 #endif
-fn_80127648(void) {
+unitAccessoryItemNone(void) {
     return 0;
 }
 
-extern int fn_8010B260(void*);
-extern void* fn_8010B1D8(void*);
-extern void* fn_8010B200(void*);
-extern void* fn_8010B228(void*);
-extern void* fn_801059B0(void);
-extern int fn_8010536C(void*, void*);
-extern void fn_8010E41C(void*, int);
-extern int fn_8012C9BC(Unit*, void*);
-extern int fn_801109B8(void*, void*);
+extern int idPrefixKindFromString(void*);
+extern void* personRecordByName(void*);
+extern void* jobRecordByName(void*);
+extern void* itemRecordByName(void*);
+extern void* convoyListForCurrentArmy(void);
+extern int itemListFindItemByName(void*, void*);
+extern void armyRelationTableBuild(void*, int);
+extern int unitIndexOfItem(Unit*, void*);
+extern int classTagsHaveByName(void*, void*);
 
-f32 fn_8012786C(Unit* u) {
+f32 unitBiorhythmRatio(Unit* u) {
     f32 a, b, c, d;
-    fn_8010701C(u, &a, &b, &c, &d);
-    return fn_801070A4(u) / a;
+    unitBiorhythmWaveParams(u, &a, &b, &c, &d);
+    return unitBiorhythmWaveNow(u) / a;
 }
 
 struct Weap {
@@ -233,25 +234,25 @@ struct Weap {
     Weap(const Weap& o) : a(o.a), b(o.b), c(o.c) {}
 };
 
-extern void fn_80107864(Weap*, u8*, f32);
-extern s8 fn_801252F8(Unit*);
+extern void bioParamRowPick(Weap*, u8*, f32);
+extern s8 unitItemModifierSkill(Unit*);
 extern void* lbl_804CA4EC;
 extern void* lbl_804CA4F4;
 extern void* lbl_804CA51C;
 
 static inline Weap WeapGet(Unit* u) {
     Weap t;
-    fn_80107864(&t, u->skills, fn_801070A4(u));
+    bioParamRowPick(&t, u->skills, unitBiorhythmWaveNow(u));
     return t;
 }
 
-u32 fn_80127A90(Unit* u) {
+u32 unitSkillCapacityMax(Unit* u) {
     u32 r;
     if (u->job == 0) {
         return 0;
     }
     r = u->job->f7;
-    if (fn_8011B77C(u->skills, lbl_804CA4E8)) {
+    if (skillTableHasName(u->skills, lbl_804CA4E8)) {
         s8 v = u->gauge;
         if (v >= 30) {
             r += 0x32;
@@ -268,12 +269,12 @@ u32 fn_80127A90(Unit* u) {
     return r;
 }
 
-char* fn_80127B28(Unit* u) {
-    void* x = fn_8010B180(u->fd);
+char* unitAffiliationName(Unit* u) {
+    void* x = groupRecordAt(u->fd);
     if (x == 0) {
         return lbl_80369088 + 0xd0;
     }
-    return fn_8010E9A4(x);
+    return armyRecordNameText(x);
 }
 
 }

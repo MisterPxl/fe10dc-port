@@ -1,6 +1,7 @@
-/* fn_801D5BB0: help window text setup. Resolves the message id at +0x64 into the string at +0x40; in the base
+#include "game/names.h"
+/* basesBuildHelpString: help window text setup. Resolves the message id at +0x64 into the string at +0x40; in the base
    (lbl_8041EB20 state) it rewrites the text: with mode 0 the part after "#P" is cut and MESS_BASE_HELP_STR appended,
-   otherwise the text is cleared. Then the common open (fn_801D5914). */
+   otherwise the text is cleared. Then the common open (windowCaptionTextDraw). */
 typedef signed char s8;
 typedef unsigned char u8;
 typedef signed short s16;
@@ -63,15 +64,15 @@ int strlen(const char*);
 char* strcpy(char*, const char*);
 char* fn_80291480(const char*, const char*); /* strstr */
 char* fn_80291110(char*, const char*);       /* strcat */
-void fn_800250B0(Str*, int, u32, const char*, const char*, Tag);
-const char* fn_800D0864(const char*);
-int fn_801A2224(BaseSt*);
+void stringReplaceRange(Str*, int, u32, const char*, const char*, Tag);
+const char* messageTextResolve(const char*);
+int helpWindowIsOpen(BaseSt*);
 #if TARGET_PC
-FE10_PROTO void fn_801D5914(HelpWin*, p32arg);
+FE10_PROTO void windowCaptionTextDraw(HelpWin*, p32arg);
 #else
-void fn_801D5914(HelpWin*, int);
+void windowCaptionTextDraw(HelpWin*, int);
 #endif
-void fn_801D5BB0(HelpWin* w, int a);
+void basesBuildHelpString(HelpWin* w, int a);
 }
 
 static inline bool Small(const Str* s) { return !(s->w >> 31); }
@@ -80,25 +81,25 @@ static inline const char* CStr(const Str* s) { if (Small(s)) return s->s.d; retu
 static inline u32 Len(const char* p) { return strlen(p); }
 static inline void Assign(Str* s, const char* p) {
     Tag t;
-    fn_800250B0(s, 0, Size(s), p, p + Len(p), t);
+    stringReplaceRange(s, 0, Size(s), p, p + Len(p), t);
 }
-void fn_801D5BB0(HelpWin* w, int a) {
+void basesBuildHelpString(HelpWin* w, int a) {
     char buf[0x108];
     if (w->mid != 0) {
-        Assign(&w->text, fn_800D0864(w->mid));
+        Assign(&w->text, messageTextResolve(w->mid));
     }
-    if (fn_801A2224(&lbl_8041EB20) && w->mid != 0) {
+    if (helpWindowIsOpen(&lbl_8041EB20) && w->mid != 0) {
         if (lbl_8041EB20.mode == 0) {
             strcpy(buf, CStr(&w->text));
             char* p = fn_80291480(buf, "#P");
             if (p == 0) goto done;
             p[5] = 0;
-            fn_80291110(buf, fn_800D0864("MESS_BASE_HELP_STR"));
+            fn_80291110(buf, messageTextResolve("MESS_BASE_HELP_STR"));
         } else {
             strcpy(buf, "");
         }
         Assign(&w->text, buf);
     }
 done:
-    fn_801D5914(w, a);
+    windowCaptionTextDraw(w, a);
 }

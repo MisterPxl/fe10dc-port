@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Classic Controller and Wii Remote sideways sample readers, all ending in the
  * SDK PADClamp stick and trigger clamps. */
 #include "game/rJ_800799AC/pad.h"
@@ -74,7 +75,7 @@ static inline void trigClamp(s16* t) {
 }
 
 /* Read a Classic Controller sample */
-void fn_8007C4B8(Pad* p, u8* wii, void* arg) {
+void classicControllerRead(Pad* p, u8* wii, void* arg) {
     p->vBC();
     if (*(u32*)(wii + 0x60) & 0x2) {
         p->raw |= 0x1;
@@ -174,7 +175,7 @@ int fe10_input_camera(short* x, short* y, int* mode);
     trigClamp(&p->axis[6]); \
     trigClamp(&p->axis[7]);
 
-void fn_8007CC1C(Pad* p, u8* wii, void* arg) {
+void nunchukControllerRead(Pad* p, u8* wii, void* arg) {
     p->vBC();
     if (!(lbl_804CB5BC & 1)) {
         if (!(W & 0x100) && (W & 0x1)) {
@@ -302,7 +303,7 @@ void fn_8007CC1C(Pad* p, u8* wii, void* arg) {
     TAIL
 }
 
-void fn_8007D5B8(Pad* p, u8* wii, void* arg) {
+void remoteControllerRead(Pad* p, u8* wii, void* arg) {
     p->vBC();
     if (!(lbl_804CB5BC & 1)) {
         if (!(W & 0x100) && (W & 0x1)) {

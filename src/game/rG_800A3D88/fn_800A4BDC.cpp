@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -42,12 +43,12 @@ struct Body {
 };
 #endif
 extern char lbl_80365064[];
-f32 fn_800A84A4(const char*);
-int fn_800BD280(Tgt*);
-Vec fn_800B3A1C(Tgt*, int, int);
+f32 battleSetupValue(const char*);
+int fxEntityHasModel(Tgt*);
+Vec fxEntityCameraPoint(Tgt*, int, int);
 void fn_80313484(Vec*, Vec*, Vec*);
-f32 fn_800A7370(void*, const char*);
-u32 fn_80089ED0();
+f32 battleParamValue(void*, const char*);
+u32 randStir();
 #if TARGET_PC
 class Snd {
 public:
@@ -143,7 +144,7 @@ public:
 extern Snd* lbl_804CB5B8;
 #define ADV(q) (q = (Body*)((u8*)q + 4))
 // Battle body: start a screen shake and a rumble for hit types 0x6D..0x6F.
-void fn_800A4BDC(Body* b, int k) {
+void bcamHitShake(Body* b, int k) {
     const char* s;
     int r = 0;
     int a = 0;
@@ -151,21 +152,21 @@ void fn_800A4BDC(Body* b, int k) {
     switch (k) {
     case 0x6E:
         s = lbl_80365064;
-        a = (int)fn_800A84A4(s + 0x1A);
-        v = fn_800A84A4(s + 0x27);
-        r = (int)fn_800A84A4(s + 0x36);
+        a = (int)battleSetupValue(s + 0x1A);
+        v = battleSetupValue(s + 0x27);
+        r = (int)battleSetupValue(s + 0x36);
         break;
     case 0x6F:
         s = lbl_80365064;
-        a = (int)fn_800A84A4(s + 0x45);
-        v = fn_800A84A4(s + 0x52);
-        r = (int)fn_800A84A4(s + 0x61);
+        a = (int)battleSetupValue(s + 0x45);
+        v = battleSetupValue(s + 0x52);
+        r = (int)battleSetupValue(s + 0x61);
         break;
     case 0x6D:
         s = lbl_80365064;
-        a = (int)fn_800A84A4(s + 0x70);
-        v = fn_800A84A4(s + 0x7D);
-        r = (int)fn_800A84A4(s + 0x8C);
+        a = (int)battleSetupValue(s + 0x70);
+        v = battleSetupValue(s + 0x7D);
+        r = (int)battleSetupValue(s + 0x8C);
         break;
     }
     if (a != 0 && b->m88 >= 0) {
@@ -173,7 +174,7 @@ void fn_800A4BDC(Body* b, int k) {
         b->m8a = a;
         b->m8c = 0;
         b->m90 = v;
-        b->m8e = fn_80089ED0() % 360;
+        b->m8e = randStir() % 360;
     }
     if (r != 0) lbl_804CB5B8->v40(r);
 }

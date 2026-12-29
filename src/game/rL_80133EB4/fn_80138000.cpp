@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map model: tile data from roof panels, setup, teardown and per-frame environment. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
@@ -10,50 +11,50 @@ extern u8 lbl_804CB834;
 extern u8 lbl_803CB770[];
 extern char lbl_803694D4[];
 
-extern int fn_801CA1E8(Mesh*);
-extern int fn_801CA228(Mesh*);
-extern int fn_801CA260(Mesh*);
-extern void fn_80134814(void);
-extern void fn_802729A8(MapEntry18*);
-extern int fn_800660E8(void*);
-extern void fn_80065FB0(void*, int);
-extern void fn_80081A90(void*);
-extern void fn_801CBA0C(void);
-extern void fn_8001D424(void*);
-extern void fn_8023F4EC(const char*);
+extern int sceneryEntryIsBlocking(Mesh*);
+extern int sceneryEntryIsDoorClass(Mesh*);
+extern int sceneryEntryIsClosed(Mesh*);
+extern void sceneryStateReset(void);
+extern void sceneryEntryReset(MapEntry18*);
+extern int mapObjCountGet(void*);
+extern void mapObjEffectDismiss(void*, int);
+extern void nodeDestroy(void*);
+extern void sceneryNodeTablesDestroy(void);
+extern void sheetHandleRelease(void*);
+extern void fileEntryRelease(const char*);
 #if TARGET_PC
-extern FE10_PROTO void fn_802726C8(MapEntry18*, ptr32<const void>);
+extern FE10_PROTO void sceneryEntrySoundStop(MapEntry18*, ptr32<const void>);
 #else
-extern void fn_802726C8(MapEntry18*, void*);
+extern void sceneryEntrySoundStop(MapEntry18*, void*);
 #endif
-extern void fn_80078E24(void*);
-extern void fn_8014857C(void);
-extern void fn_8010DC58(const char*);
-extern void fn_80250D64(f32, f32, int);
-extern void fn_80250E38(f32, f32, int);
-extern void fn_80006EE0(void*);
+extern void gameHeapFree(void*);
+extern void fogBuffersRelease(void);
+extern void disposFilesFree(const char*);
+extern void soundBgmVolumeRamp(f32, f32, int);
+extern void soundEnvVolumeRamp(f32, f32, int);
+extern void gActorDestroy(void*);
 extern void fn_80079210(void*);
-extern void fn_80079474(void*);
-extern void fn_800761F0(void*);
+extern void heapFreeMainTwin(void*);
+extern void residentFileReleaseRef(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+extern FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-extern void fn_8023F1A8(void*);
+extern void fileTableReleaseByHandle(void*);
 #endif
-extern void fn_8023FC00(void);
+extern void fileCachePurgeMem1(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8000FA18(f32, f32, p32arg);
+extern FE10_PROTO void gCameraSetDepthRange(f32, f32, p32arg);
 #else
-extern void fn_8000FA18(f32, f32, int);
+extern void gCameraSetDepthRange(f32, f32, int);
 #endif
-extern void fn_80010AB8(void);
+extern void gFogClearMode(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_80021754(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80021754(a0) fn_80021754(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+extern FE10_PROTO void gfxClearColourSet(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80021754(a0) gfxClearColourSet(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-extern void fn_80021754(void*);
+extern void gfxClearColourSet(void*);
 #endif
-extern void fn_8010E41C(u8*, int);
+extern void armyRelationTableBuild(u8*, int);
 
 static inline BOOL InRect(Mesh* m, int x, int y) {
     int x0 = m->x0;
@@ -63,13 +64,13 @@ static inline BOOL InRect(Mesh* m, int x, int y) {
     return x >= x0 && x <= x1 && y >= y0 && y <= y1;
 }
 
-BOOL fn_8013818C(MapModel* mm, int x, int y) {
+BOOL sceneryEntryCoversTile(MapModel* mm, int x, int y) {
     Mesh* m;
     int i;
     if (!(mm->flags & 0x10000000)) return 0;
     m = mm->mesh;
     for (i = 0; i < mm->nMesh; i++, m++) {
-        if (fn_801CA1E8(m) && fn_801CA228(m) == 0 && fn_801CA260(m)) {
+        if (sceneryEntryIsBlocking(m) && sceneryEntryIsDoorClass(m) == 0 && sceneryEntryIsClosed(m)) {
             int x0 = m->x0;
             int y0 = m->y0;
             int x1 = m->x1;
@@ -81,7 +82,7 @@ BOOL fn_8013818C(MapModel* mm, int x, int y) {
 }
 
 
-void fn_8013A35C(MapModel* mm) {
+void sceneryPickSightAndWeather(MapModel* mm) {
     switch (mm->flags & 0xC0000) {
     case 0x80000:
         lbl_804CB830 = 1;
@@ -132,7 +133,7 @@ static inline u8* UnitGet(int id) {
 
 static inline void Reset16(MapModel* mm) {
     int j;
-    for (j = 0; j < 16; j++) fn_802726C8(&mm->lights[j], 0);
+    for (j = 0; j < 16; j++) sceneryEntrySoundStop(&mm->lights[j], 0);
 }
 
 static inline u32 MapLoaded(MapModel* mm) { return *(volatile u32*)&mm->flags & 0x40000000; }
@@ -143,78 +144,78 @@ static inline u32 MapLoaded(MapModel* mm) { return *(volatile u32*)&mm->flags & 
 #else
 #define FE10_PV(...) __VA_ARGS__
 #endif
-void fn_8013A054(MapModel* mm) {
+void zmapReleaseResources(MapModel* mm) {
     u32* p = (u32*)mm;
     if (MapLoaded(mm)) {
         int i;
         u32 z;
         u8 tbl[0xB];
         mm->flags &= ~0x40000000;
-        for (i = 0; i < fn_800660E8(lbl_803CB770); i++) {
+        for (i = 0; i < mapObjCountGet(lbl_803CB770); i++) {
 #if TARGET_PC
-            fn_80065FB0(((u8*)fe10_p32(*(u32*)(lbl_803CB770))) + i * 8, 0);
+            mapObjEffectDismiss(((u8*)fe10_p32(*(u32*)(lbl_803CB770))) + i * 8, 0);
 #else
-            fn_80065FB0(*(u8**)lbl_803CB770 + i * 8, 0);
+            mapObjEffectDismiss(*(u8**)lbl_803CB770 + i * 8, 0);
 #endif
         }
-        fn_80081A90(FE10_PV((void*)p[6]));
-        fn_80081A90(FE10_PV((void*)p[5]));
-        fn_80081A90(FE10_PV((void*)p[4]));
+        nodeDestroy(FE10_PV((void*)p[6]));
+        nodeDestroy(FE10_PV((void*)p[5]));
+        nodeDestroy(FE10_PV((void*)p[4]));
         p[4] = 0;
         p[5] = 0;
         p[6] = 0;
-        fn_801CBA0C();
-        fn_8001D424(FE10_PV((void*)p[0x1F]));
-        fn_8023F4EC(lbl_803694D4 + 0x17F);
+        sceneryNodeTablesDestroy();
+        sheetHandleRelease(FE10_PV((void*)p[0x1F]));
+        fileEntryRelease(lbl_803694D4 + 0x17F);
         Reset16(mm);
         switch (mm->xb1) {
         case 0:
             if (p[0x2F]) {
-                fn_80078E24(FE10_PV((void*)p[0x2F]));
+                gameHeapFree(FE10_PV((void*)p[0x2F]));
                 p[0x2F] = 0;
             }
-            fn_8014857C();
-            fn_8010DC58(mm->name);
-            fn_80250D64(1.0f, 250.0f, 7);
-            fn_80250E38(1.0f, 250.0f, 7);
+            fogBuffersRelease();
+            disposFilesFree(mm->name);
+            soundBgmVolumeRamp(1.0f, 250.0f, 7);
+            soundEnvVolumeRamp(1.0f, 250.0f, 7);
         }
         {
             int k;
-            for (k = 0; k < mm->nMesh; k++) fn_80006EE0(mm->mesh[k].pos14);
+            for (k = 0; k < mm->nMesh; k++) gActorDestroy(mm->mesh[k].pos14);
         }
         {
             int k;
-            for (k = 0; k < mm->nGroup; k++) fn_80006EE0((u8*)&mm->group[k] + 4);
+            for (k = 0; k < mm->nGroup; k++) gActorDestroy((u8*)&mm->group[k] + 4);
         }
         if (mm->quad) {
             fn_80079210(mm->quad);
             mm->quad = 0;
         }
         if (mm->group) {
-            fn_80079474(mm->group);
+            heapFreeMainTwin(mm->group);
             mm->group = 0;
         }
         if (mm->mesh) {
-            fn_80079474(mm->mesh);
+            heapFreeMainTwin(mm->mesh);
             mm->mesh = 0;
         }
         if (mm->x04) {
-            fn_800761F0(mm->x04);
+            residentFileReleaseRef(mm->x04);
             mm->x04 = 0;
         }
         if (p[0]) {
-            fn_8023F1A8(FE10_PV((void*)p[0]));
+            fileTableReleaseByHandle(FE10_PV((void*)p[0]));
             p[0] = 0;
         }
         mm->nMesh = 0;
         mm->nGroup = 0;
-        fn_80134814();
-        fn_8023FC00();
-        fn_8000FA18(2.0f, 2000.0f, 0);
-        fn_80010AB8();
+        sceneryStateReset();
+        fileCachePurgeMem1();
+        gCameraSetDepthRange(2.0f, 2000.0f, 0);
+        gFogClearMode();
         z = 0;
-        fn_80021754(&z);
-        fn_8010E41C(tbl, 5);
+        gfxClearColourSet(&z);
+        armyRelationTableBuild(tbl, 5);
         for (i = 1; i < 0xFF; i++) {
             u8* u = UnitGet(i);
 #if TARGET_PC
@@ -227,17 +228,17 @@ void fn_8013A054(MapModel* mm) {
 }
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8011D1E4(void*);
+extern FE10_PROTO ptr32<void> databaseTerrainIdFind(void*);
 #else
-extern void* fn_8011D1E4(void*);
+extern void* databaseTerrainIdFind(void*);
 #endif
 extern void fn_80290DDC(char*, const char*, ...);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(char*);
+extern FE10_PROTO void * residentSymbolFind(char*);
 #else
-extern int fn_80076F54(char*);
+extern int residentSymbolFind(char*);
 #endif
-extern u8* fn_80077064(char*);
+extern u8* residentDataFindByName(char*);
 extern u8 lbl_803EC898[];
 
 struct MapH {
@@ -249,9 +250,9 @@ struct MapH {
     s16 hgt2[0x4000];    /* 0x1D42C */
 };
 
-extern void fn_80133EB4(void*);
-extern void fn_80134140(void*);
-extern void fn_80134024(void*);
+extern void sceneryQuadNodeReset(void*);
+extern void sceneryQuadNodeDistribute(void*);
+extern void sceneryQuadNodeHeightRange(void*);
 extern void fn_80010BB0_(void);
 
 } /* extern "C" */

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Game RNG, fatal handler, MemStream methods, system font metrics: 0x80089AA8..0x8008B19C. */
 #include "game/rD_8008E3B4/types.h"
 
@@ -86,7 +87,7 @@ static void trng(const char* f, void* ra, int v) {
 }
 #define TR(f, v) trng(f, __builtin_return_address(0), v)
 #endif
-void fn_80089AA8(u32 x)
+void randomSeedFromTick(u32 x)
 {
     U16x8 t = lbl_803625B0;
     u32 m = x % 7;
@@ -99,7 +100,7 @@ void fn_80089AA8(u32 x)
     }
 }
 
-int fn_80089C1C(void)
+int randomPercentRoll(void)
 {
 #if TARGET_PC
     TR("fn_80089C1C", 0);
@@ -108,7 +109,7 @@ int fn_80089C1C(void)
     return rnd() * 100 / 0x10000;
 }
 
-int fn_80089C88(int n)
+int scriptGetRnd(int n)
 {
 #if TARGET_PC
     TR("fn_80089C88", n);
@@ -117,7 +118,7 @@ int fn_80089C88(int n)
     return rnd() * n / 0x10000;
 }
 
-int fn_80089CF4(int a, int b)
+int randomRangeBelow(int a, int b)
 {
 #if TARGET_PC
     TR("fn_80089CF4", b);
@@ -126,7 +127,7 @@ int fn_80089CF4(int a, int b)
     return a + rnd() * (b - a) / 0x10000;
 }
 
-BOOL fn_80089D68(int v)
+BOOL randPercentCheck(int v)
 {
 #if TARGET_PC
     TR("fn_80089D68", v);
@@ -135,7 +136,7 @@ BOOL fn_80089D68(int v)
     return (int)(rnd() * 100 / 0x10000) < v;
 }
 
-BOOL fn_80089DE8(int v)
+BOOL randTwoRollCheck(int v)
 {
 #if TARGET_PC
     TR("fn_80089DE8", v);
@@ -146,7 +147,7 @@ BOOL fn_80089DE8(int v)
     return (a >> 1) < v;
 }
 
-u32 fn_80089ED0(void)
+u32 randStir(void)
 {
     u32 x = lbl_804CB5D8 * 4 + 2;
     x *= x + 1;
@@ -159,20 +160,20 @@ void fn_8033111C(int a);
 void fn_80330F9C(void);
 void fn_80330018(void);
 void fn_80303CB4(void);
-void fn_80236D3C(void);
-void fn_8023662C(void);
-void fn_80236334(void);
-void fn_800226C0(void);
+void moviePlayerStop(void);
+void moviePlayerCloseFile(void);
+void moviePlayerShutdown(void);
+void inputIdleThreadCancel(void);
 void fn_803208BC(int a, int b, int c, int d);
-u8* fn_8024BC94(void);
-void fn_8024F2F4(void);
-void fn_8024F364(void);
-void fn_8002277C(void);
-void fn_8024D810(void);
+u8* saveSystemBlockAddress(void);
+void soundPrepareResetLocked(void);
+void soundWaitResetReadyLocked(void);
+void soundUpdateThreadCancel(void);
+void soundWorkerThreadShutdown(void);
 void fn_802FAFA8(void);
-void fn_80023170(void);
-void fn_8007A734(void);
-u32 fn_800226A0(void);
+void discErrorThreadCancel(void);
+void inputSlotsCreate(void);
+u32 mainThreadGet(void);
 #if TARGET_PC
 FE10_PROTO p32ret fn_8031F69C(void);
 FE10_PROTO void fn_80320548(p32arg);
@@ -186,7 +187,7 @@ void fn_8031E5B8(u32 x);
 void fn_8031E644(void);
 void fn_8031E3F4(void);
 
-void fn_80089EF0(void)
+void resetSequenceBegin(void)
 {
     u32 f;
     u32 c;
@@ -200,10 +201,10 @@ void fn_80089EF0(void)
     fn_80330018();
     fn_80330018();
     fn_80330018();
-    fn_80236D3C();
-    fn_8023662C();
-    fn_80236334();
-    fn_800226C0();
+    moviePlayerStop();
+    moviePlayerCloseFile();
+    moviePlayerShutdown();
+    inputIdleThreadCancel();
     fn_803208BC(0, 0, 0, 0);
     f = 0;
     if (lbl_804CB5F4 & 0x90000) {
@@ -220,18 +221,18 @@ void fn_80089EF0(void)
     if (!(lbl_804CB700 & 0x10000000)) {
         f |= 0x10000;
     }
-    f |= *(s8*)(fn_8024BC94() + 0x1bc8) << 20;
-    fn_8024F2F4();
-    fn_8024F364();
-    fn_8002277C();
-    fn_8024D810();
+    f |= *(s8*)(saveSystemBlockAddress() + 0x1bc8) << 20;
+    soundPrepareResetLocked();
+    soundWaitResetReadyLocked();
+    soundUpdateThreadCancel();
+    soundWorkerThreadShutdown();
     fn_802FAFA8();
-    fn_80023170();
-    fn_8007A734();
-    c = fn_800226A0();
+    discErrorThreadCancel();
+    inputSlotsCreate();
+    c = mainThreadGet();
     d = fn_8031F69C();
     if (d != c) {
-        fn_80320548(fn_800226A0());
+        fn_80320548(mainThreadGet());
     }
     switch (lbl_804CA3C8) {
     case 1:
@@ -281,14 +282,14 @@ static inline u8 sGet(MemStream* s)
     return *s->cur++;
 }
 
-int fn_8008A1B4(MemStream* s)
+int streamReadU16Be(MemStream* s)
 {
     u32 a = sGet(s);
     a = (a << 8) & 0xff00;
     return a + sGet(s);
 }
 
-int fn_8008A1DC(MemStream* s)
+int streamReadU32Be(MemStream* s)
 {
     u32 a = sGet(s) << 24;
     a += sGet(s) << 16;
@@ -297,7 +298,7 @@ int fn_8008A1DC(MemStream* s)
 }
 
 
-f32 fn_8008A31C(MemStream* s)
+f32 streamReadF32Be(MemStream* s)
 {
     u32 a = sGet(s) << 24;
     a += sGet(s) << 16;
@@ -311,12 +312,12 @@ u32 strlen(const char* s);
 
 extern u8 lbl_803810B0[];
 #if TARGET_PC
-FE10_PROTO void* fn_80077064(p32arg);
+FE10_PROTO void* residentDataFindByName(p32arg);
 #else
-void* fn_80077064(u32 size);
+void* residentDataFindByName(u32 size);
 #endif
 
-MemStream* fn_8008A4B0(MemStream* s, u32 size)
+MemStream* streamInitFile(MemStream* s, u32 size)
 {
     u8* p;
     s->cur = NULL;
@@ -324,7 +325,7 @@ MemStream* fn_8008A4B0(MemStream* s, u32 size)
     s->size = 0;
     s->owned = 0;
     s->vtbl = lbl_803810B0;
-    p = (u8*)fn_80077064(size);
+    p = (u8*)residentDataFindByName(size);
     s->cur = p;
     s->base = p;
     s->owned = 0;
@@ -337,7 +338,7 @@ static inline BOOL sEq(MemStream* s, char* m)
     return c == *m;
 }
 
-BOOL fn_8008A518(MemStream* s, char* m)
+BOOL streamMatchTag(MemStream* s, char* m)
 {
     if (sEq(s, m) && sEq(s, m + 1) && sEq(s, m + 2) && sEq(s, m + 3)) {
         return 1;
@@ -350,7 +351,7 @@ static inline void sPut(MemStream* s, u8 v)
     *s->cur++ = v;
 }
 
-void fn_8008A5E4(MemStream* s, u32 v)
+void streamWriteU32Be(MemStream* s, u32 v)
 {
     sPut(s, v >> 24);
     sPut(s, v >> 16);
@@ -358,7 +359,7 @@ void fn_8008A5E4(MemStream* s, u32 v)
     sPut(s, v);
 }
 
-void fn_8008A628(
+void streamWriteU64Be(
 #if TARGET_PC
 MemStream* s, u64 v
 #else
@@ -376,7 +377,7 @@ MemStream* s, int pad, u64 v
     sPut(s, v);
 }
 
-void fn_8008A820(MemStream* s, u8* m)
+void streamWriteFourBytes(MemStream* s, u8* m)
 {
     *s->cur++ = m[0];
     *s->cur++ = m[1];
@@ -385,7 +386,7 @@ void fn_8008A820(MemStream* s, u8* m)
 }
 
 
-void fn_8008A868(void);
+void glyphWidthTableBuild(void);
 typedef struct Glyph {
     u8 pad0[0x120];
     u16 code;   /* 0x120 */
@@ -407,17 +408,17 @@ extern SysFont lbl_804CB5E8;
 extern u8* lbl_80381190[0x10];
 u32 fn_8031C044(void);
 
-void fn_8008AEA8(void)
+void bootGlyphTableBuildOnce(void)
 {
     SysFont* f = &lbl_804CB5E8;
     if (lbl_804CB5E8.glyphs == NULL) {
         f->glyphs = NULL;
         f->count = 0;
-        fn_8008A868();
+        glyphWidthTableBuild();
     }
 }
 
-void* fn_8008AECC(int i)
+void* languageStringPtrGet(int i)
 {
     return ((void**)lbl_80381190[1])[i];
 }
@@ -438,7 +439,7 @@ static inline BOOL isDbcs(const u8* p)
 #pragma use_lmw_stmw on
 #pragma pop
 
-int fn_8008B08C(const char* s)
+int textBlockHeight(const char* s)
 {
     /*P*/
     int d;

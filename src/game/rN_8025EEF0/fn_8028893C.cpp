@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Result report: teardown; staff-roll style timed procs */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -27,7 +28,7 @@ struct Rep { void* tex; RepWin* win; };
 extern Rep* lbl_804CC0D4;
 extern u8* lbl_804CC0D0;
 
-void fn_8028893C(void) {
+void procResultReportDtor(void) {
     RepWin* w = lbl_804CC0D4->win;
     if (w != 0) {
 #if TARGET_PC   /* RepWin: vptr at +0x28, deleting destructor at slot 0x14 */
@@ -37,12 +38,12 @@ void fn_8028893C(void) {
 #endif
     }
     if (lbl_804CC0D4->tex != 0) {
-        fn_80006A2C(lbl_804CC0D4);
+        tplRelease(lbl_804CC0D4);
     }
 #if TARGET_PC
-    fn_80078E24(((void*)fe10_p32(*(u32*)(lbl_804CC0D0 + 0x30))));
+    gameHeapFree(((void*)fe10_p32(*(u32*)(lbl_804CC0D0 + 0x30))));
 #else
-    fn_80078E24(*(void**)(lbl_804CC0D0 + 0x30));
+    gameHeapFree(*(void**)(lbl_804CC0D0 + 0x30));
 #endif
 #if TARGET_PC
     *(u32*)(lbl_804CC0D0 + 0x30) = fe10_c32((const void*)(0));
@@ -80,9 +81,9 @@ struct Roll {
     u32* k;
 };
 #endif
-f32 fn_8017F68C(f32 a, f32 b, f32 t, f32 d, int mode);
+f32 easeValue(f32 a, f32 b, f32 t, f32 d, int mode);
 
-void fn_80288E90(Roll* r) {
+void staffRollScrollUpdate(Roll* r) {
 /*P*/
     f32 t;
     u32 a;
@@ -106,23 +107,23 @@ void fn_80288E90(Roll* r) {
     if (t < (f32)a) {
         r->m7C = 0;
     } else if (b = k[2], t < (f32)b) {
-        r->m7C = (int)fn_8017F68C(0.0f, 255.0f, t - (f32)a, (f32)(b - a), 0);
+        r->m7C = (int)easeValue(0.0f, 255.0f, t - (f32)a, (f32)(b - a), 0);
     } else if (c = k[3], t < (f32)c) {
         r->m7C = 0xFF;
     } else if (d = k[4], t < (f32)d) {
-        r->m7C = (int)fn_8017F68C(255.0f, 0.0f, t - (f32)c, (f32)(d - c), 0);
+        r->m7C = (int)easeValue(255.0f, 0.0f, t - (f32)c, (f32)(d - c), 0);
     } else {
         r->m5A = 1;
         r->t = 0.0f;
         r->m7C = 0;
         r->k = k + 5;
-        fn_80083B78(r);
+        nodeUnblock(r);
         return;
     }
     if ((lbl_804CB5B8->v48() & 0x4000) && r->m38 != 0 && r->m34 >= 10000.0f) {
         r->m39 = 1;
         r->t = 0.0f;
-        fn_80083DC4(r, 1);
+        procScriptGotoState(r, 1);
     }
 }
 
@@ -144,9 +145,9 @@ public:
     virtual void v24(int a);
 };
 #endif
-Snd* fn_8024F3FC(int a);
+Snd* soundBgmSlotGet(int a);
 
-void fn_8028905C(Roll* r) {
+void staffRollFadeOutUpdate(Roll* r) {
     if (r->m7C != 0 || r->m7E != 0 || r->m80 != 0) {
         int a = r->m7C - 3;
         int b = r->m7E - 3;
@@ -159,7 +160,7 @@ void fn_8028905C(Roll* r) {
         }
     }
     if (0.0f == r->t) {
-        Snd* s = fn_8024F3FC(0);
+        Snd* s = soundBgmSlotGet(0);
         if (s != 0 && s->v10() != 0) {
             s->v24(4000);
         }
@@ -169,9 +170,9 @@ void fn_8028905C(Roll* r) {
         r->m39 = 1;
     }
     if (r->t > 7000.0f || (r->t > 4000.0f && r->m39 != 0)) {
-        fn_80083B78(r);
+        nodeUnblock(r);
     } else if (r->t < 2000.0f) {
-        r->m82 = (int)fn_8017F68C(0.0f, 255.0f, r->t, 2000.0f, 0);
+        r->m82 = (int)easeValue(0.0f, 255.0f, r->t, 2000.0f, 0);
     } else if (r->t < 5000.0f) {
         r->m82 = 0xFF;
     }

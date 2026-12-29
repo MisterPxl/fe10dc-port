@@ -1,9 +1,10 @@
-/* fn_8000FD20: 7-8 words differ (float register allocation of the
+#include "game/names.h"
+/* gCameraFarPlaneMatrix: 7-8 words differ (float register allocation of the
  * fovy*0.5 / 0.9*far prologue). It sits in GCamera (fn_8000F48C.cpp) right
- * after fn_8000FBA0, which matches with the same shape using 1.1f * near and
+ * after gCameraNearPlaneMatrix, which matches with the same shape using 1.1f * near and
  * `c->fovy / 2.0f`. Paste it back there to test. */
-/* GCamera_GetFarPlaneMtx: same as fn_8000FBA0 but at 0.9 * far. */
-Mtx* fn_8000FD20(GCamera* c, Mtx out) {
+/* GCamera_GetFarPlaneMtx: same as gCameraNearPlaneMatrix but at 0.9 * far. */
+Mtx* gCameraFarPlaneMatrix(GCamera* c, Mtx out) {
     Mtx tmp;
     Mtx scale;
     Mtx inv;

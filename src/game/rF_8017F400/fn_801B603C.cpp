@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -82,89 +83,89 @@ typedef struct GView {
 #endif
 
 extern char lbl_8036DEB0[];
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void* a, p32arg, int c);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void* a, p32arg, int c);
 #else
-extern void fn_8007E374(void* a, int b, int c);
+extern void gfxStateLoadSheetTexture(void* a, int b, int c);
 #endif
-extern void fn_8007E7B4(void);
-extern void fn_8007E7DC(int a);
+extern void gfxClearStateCallback(void);
+extern void gfxSetAlphaScale(int a);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int b);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int b);
 #else
-extern void fn_8007E174(int a, int b);
+extern void gfxStateLoadTexture(int a, int b);
 #endif
-extern void fn_800800D4(int a);
-extern void fn_80080430(f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
-extern void fn_80080578(int a);
-extern void fn_80080308(void);
-extern s8 fn_80244D88(void);
-extern void fn_8007E7F4(void);
-extern void fn_80072ACC(int a, int b, int c, int d, int e, int f, int g);
-extern void fn_800712E8(int a, int b, int c);
-extern void fn_80179204(void* p, int a);
-extern void fn_80179214(void* p);
-extern void fn_80179A84(void* p);
-extern void fn_8017A188(void* p);
+extern void gfxDrawBegin(int a);
+extern void gfxSetQuadRectOffset(f32 a, f32 b, f32 c, f32 d, f32 e, f32 f);
+extern void drawStateQuadFinish(int a);
+extern void gfxDrawEnd(void);
+extern s8 languageSlotFromSystemConfig(void);
+extern void gfxResetState(void);
+extern void captionLabelDraw(int a, int b, int c, int d, int e, int f, int g);
+extern void cursorArrowBounceDraw(int a, int b, int c);
+extern void scrollArrowSetVisible(void* p, int a);
+extern void scrollArrowsUpdate(void* p);
+extern void scrollGaugeDraw(void* p);
+extern void captionPanelDraw(void* p);
 extern void fn_80312318(void* m);
 extern void fn_80307E48(void* m, int a);
-extern void fn_80021784(int a);
+extern void gfxSetCurrentMatrixCached(int a);
 #if TARGET_PC
-extern FE10_PROTO void fn_80020764(int a, int b, int c, int d, p32arg);
+extern FE10_PROTO void screenRectDrawCornerAlpha(int a, int b, int c, int d, p32arg);
 #else
-extern void fn_80020764(int a, int b, int c, int d, int e);
+extern void screenRectDrawCornerAlpha(int a, int b, int c, int d, int e);
 #endif
-extern void fn_80020AE0(f32 z, int a, int b, int c, int d);
-extern void fn_80179888(void* p, int a);
-extern void fn_80083B78(void* p);
-extern f32 fn_8001EBC8(int m, f32 a, f32 b, f32 c, f32 d);
-extern void fn_80083DC4(void* p, int r);
-extern void fn_8017A968(void* p, const char* s);
+extern void screenRectDepthFill(f32 z, int a, int b, int c, int d);
+extern void scrollbarSetScrollRow(void* p, int a);
+extern void nodeUnblock(void* p);
+extern f32 easeOutCurve(int m, f32 a, f32 b, f32 c, f32 d);
+extern void procScriptGotoState(void* p, int r);
+extern void captionPanelSetLabel(void* p, const char* s);
 
-void fn_801B603C(GView* p) {
+void unitListBackgroundDraw(GView* p) {
     switch (p->x6C) {
     case 1:
     case 2:
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 500.0f, 1.0f);
-        fn_8007E374(p->tex, 5, 0x11);
-        fn_8007E7B4();
-        fn_8007E7DC(0xFF);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080430(10.0f, 6.0f, 0.0f, 0.0f, 376.0f, 56.0f);
-        fn_80080578(0);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 500.0f, 1.0f);
+        gfxStateLoadSheetTexture(p->tex, 5, 0x11);
+        gfxClearStateCallback();
+        gfxSetAlphaScale(0xFF);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadRectOffset(10.0f, 6.0f, 0.0f, 0.0f, 376.0f, 56.0f);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         break;
     default:
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 500.0f, 1.0f);
-        fn_8007E374(p->tex, 4, 0x11);
-        fn_8007E7B4();
-        fn_8007E7DC(0xFF);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080430(10.0f, 6.0f, 0.0f, 0.0f, 320.0f, 56.0f);
-        fn_80080578(0);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 500.0f, 1.0f);
+        gfxStateLoadSheetTexture(p->tex, 4, 0x11);
+        gfxClearStateCallback();
+        gfxSetAlphaScale(0xFF);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadRectOffset(10.0f, 6.0f, 0.0f, 0.0f, 320.0f, 56.0f);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         break;
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 600.0f, 1.0f);
-    fn_8007E374(p->tex, 0, 0x11);
-    fn_8007E7B4();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, 608.0f, 448.0f);
-    fn_80080578(0);
-    fn_80080308();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 600.0f, 1.0f);
+    gfxStateLoadSheetTexture(p->tex, 0, 0x11);
+    gfxClearStateCallback();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, 608.0f, 448.0f);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
 }
 
-void fn_801B61B8(GView* p) {
+void unitListPanelFrameDraw(GView* p) {
     int dy = 0;
     int w;
     int h;
@@ -172,15 +173,15 @@ void fn_801B61B8(GView* p) {
     int y0;
     int x1;
     int y1;
-    fn_8007E154();
-    fn_8007E4E4(374.0f, 33.0f, 300.0f, 1.0f);
-    fn_8007E374(p->tex, 3, 0x11);
-    fn_8007E7B4();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(374.0f, 33.0f, 300.0f, 1.0f);
+    gfxStateLoadSheetTexture(p->tex, 3, 0x11);
+    gfxClearStateCallback();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
     p->pages[p->x66 / 13]->getRect(p->x66 % 13, &x0, &y0, &x1, &y1);
     {
-        s8 m = fn_80244D88();
+        s8 m = languageSlotFromSystemConfig();
         if (m != 0 && m >= 0 && m < 7) {
             dy = -1;
             y0 = y0 / 20 * 0x17;
@@ -189,14 +190,14 @@ void fn_801B61B8(GView* p) {
     }
     w = x1 - x0;
     h = y1 - y0;
-    fn_800800D4(1);
-    fn_80080430((48 - w) / 2, dy, x0, y0, w, h);
-    fn_80080578(3);
-    fn_80080308();
-    fn_8007E7F4();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset((48 - w) / 2, dy, x0, y0, w, h);
+    drawStateQuadFinish(3);
+    gfxDrawEnd();
+    gfxResetState();
 }
 
-void fn_801B63A0(GView* p) {
+void scrollListPageDraw(GView* p) {
     int x;
     int y;
     int w;
@@ -227,14 +228,14 @@ void fn_801B63A0(GView* p) {
     y = p->x5A;
     w = p->x5C;
     h = p->x5E;
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     if (p->x62 >= 0) {
-        fn_8007E154();
-        fn_8007E4E4(x + 0x14, y + 5, 300.0f, 1.0f);
-        fn_8007E7DC(0xFF);
-        fn_8007E164();
+        gfxStateBegin();
+        transformSetTranslateScale(x + 0x14, y + 5, 300.0f, 1.0f);
+        gfxSetAlphaScale(0xFF);
+        gfxStateEnd();
         {
             int a;
             int hh;
@@ -242,54 +243,54 @@ void fn_801B63A0(GView* p) {
             a = 0.325f * (w + 0x10);
             hh = h / 2;
             b = 0.75f * (w + 0x10);
-            fn_80072ACC(a / 2, hh, a, 0x18, 0x19, 0x4B, 1);
-            fn_80072ACC(a + b / 2 + 4, hh, b, 0x18, 0x19, 0x4B, 1);
+            captionLabelDraw(a / 2, hh, a, 0x18, 0x19, 0x4B, 1);
+            captionLabelDraw(a + b / 2 + 4, hh, b, 0x18, 0x19, 0x4B, 1);
         }
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 50.0f, 1.0f);
-    fn_8007E174(0, 0x11);
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
-    fn_800712E8(x, y, 1);
-    fn_8007E7F4();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 50.0f, 1.0f);
+    gfxStateLoadTexture(0, 0x11);
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
+    cursorArrowBounceDraw(x, y, 1);
+    gfxResetState();
     if (p->x63 != 0) {
-        fn_80179204(p->x40, 1);
+        scrollArrowSetVisible(p->x40, 1);
     } else {
-        fn_80179204(p->x40, 0);
+        scrollArrowSetVisible(p->x40, 0);
     }
     if (p->x63 < p->x6D - 1) {
-        fn_80179204(p->x44, 1);
+        scrollArrowSetVisible(p->x44, 1);
     } else {
-        fn_80179204(p->x44, 0);
+        scrollArrowSetVisible(p->x44, 0);
     }
-    fn_80179214(p->x40);
-    fn_80179214(p->x44);
-    fn_80179214(p->x48);
-    fn_80179A84(p->x4C);
-    fn_8017A188(p->x50);
+    scrollArrowsUpdate(p->x40);
+    scrollArrowsUpdate(p->x44);
+    scrollArrowsUpdate(p->x48);
+    scrollGaugeDraw(p->x4C);
+    captionPanelDraw(p->x50);
 }
 
-void fn_801B6698(void) {
+void modelListClearOverlayDraw(void) {
     char m[0x30];
     fn_80312318(m);
     fn_80307E48(m, 0);
-    fn_80021784(0);
-    fn_80020764(0, 0, 0x260, 0x1C0, 0);
+    gfxSetCurrentMatrixCached(0);
+    screenRectDrawCornerAlpha(0, 0, 0x260, 0x1C0, 0);
 }
 
-void fn_801B66E8(void) {
+void modelListFillBlackDraw(void) {
     char m[0x30];
     fn_80312318(m);
     fn_80307E48(m, 0);
-    fn_80021784(0);
-    fn_80020AE0(400.0f, 0, 0, 0x260, 0x1C0);
+    gfxSetCurrentMatrixCached(0);
+    screenRectDepthFill(400.0f, 0, 0, 0x260, 0x1C0);
 }
 
-extern void fn_801B6738(GView* p);
-extern void fn_801B6B18(GView* p);
-extern void fn_801B7004(GView* p);
-extern void fn_801B739C(Face* f, GView* p, int i);
+extern void modelListDraw(GView* p);
+extern void unitListDrawSortieCaption(GView* p);
+extern void unitListRowsDraw(GView* p);
+extern void unitListPageContentDraw(Face* f, GView* p, int i);
 
 static inline BOOL IsVisible(GView* p, int i) {
     int b;
@@ -307,23 +308,23 @@ static inline BOOL IsVisible(GView* p, int i) {
 static inline void DrawPages(GView* p) {
     for (int i = 0; i < p->x6D; i++) {
         if (IsVisible(p, i)) {
-            fn_801B739C(p->pages[i], p, i);
+            unitListPageContentDraw(p->pages[i], p, i);
         }
     }
 }
 
-void fn_801B7290(GView* p) {
-    fn_801B603C(p);
-    fn_801B6738(p);
-    fn_801B6B18(p);
-    fn_801B7004(p);
-    fn_801B61B8(p);
+void unitListDrawAll(GView* p) {
+    unitListBackgroundDraw(p);
+    modelListDraw(p);
+    unitListDrawSortieCaption(p);
+    unitListRowsDraw(p);
+    unitListPanelFrameDraw(p);
     DrawPages(p);
-    fn_801B63A0(p);
+    scrollListPageDraw(p);
     p->x6E++;
 }
 
-u8 fn_801B76F0(void) {
+u8 helpListNoSelectKey(void) {
     return 0;
 }
 
@@ -351,10 +352,10 @@ public:
 };
 #endif
 extern Pad* lbl_804CB5B8;
-extern void fn_801791E0(void* p);
-extern void fn_80253EE4(const char* s, f32 v);
+extern void scrollArrowStartNudge(void* p);
+extern void soundSfxStart(const char* s, f32 v);
 
-int fn_801B76F8(GView* p) {
+int unitListPageLeft(GView* p) {
     int cur = p->x63;
     if (cur == 0) {
         if (lbl_804CB5B8->held() & 0x100001) {
@@ -374,9 +375,9 @@ int fn_801B76F8(GView* p) {
         p->x65 = 0;
     }
     p->x64 = 0;
-    fn_801791E0(p->x40);
-    fn_80083DC4(p, 4);
-    fn_80253EE4(lbl_8036DEB0 + 0x6F, 0.0f);
+    scrollArrowStartNudge(p->x40);
+    procScriptGotoState(p, 4);
+    soundSfxStart(lbl_8036DEB0 + 0x6F, 0.0f);
     return 1;
 }
 
@@ -384,31 +385,31 @@ extern char lbl_8041EC48[];
 extern const char* lbl_80389528[];
 extern char lbl_804CA8F0[8];
 extern void fn_80290DDC(char* out, const char* fmt, ...);
-extern void fn_8023F1A0(const char* path, int a);
-extern int fn_8023F880(const char* path);
+extern void filePreloadByName(const char* path, int a);
+extern int fileTableIsReady(const char* path);
 
 static inline const char* LangName(void) {
-    s8 m = fn_80244D88();
+    s8 m = languageSlotFromSystemConfig();
     if (m >= 0) {
         return lbl_80389528[m];
     }
     return lbl_804CA8F0;
 }
 
-void fn_801B7808(void) {
+void unitListLoadSheet(void) {
     fn_80290DDC(lbl_8041EC48, lbl_8036DEB0 + 0x8B, LangName());
-    fn_8023F1A0(lbl_8041EC48, 0x2080);
+    filePreloadByName(lbl_8041EC48, 0x2080);
 }
 
-BOOL fn_801B7874(void) {
+BOOL unitListSheetPending(void) {
     fn_80290DDC(lbl_8041EC48, lbl_8036DEB0 + 0x8B, LangName());
-    if (fn_8023F880(lbl_8041EC48) != 0) {
+    if (fileTableIsReady(lbl_8041EC48) != 0) {
         return FALSE;
     }
     return TRUE;
 }
 
-void fn_801B8B00(u32* p) {
+void unitListEntryCtor(u32* p) {
     p[0] = 0;
     p[1] = 0;
     p[2] = 0;
@@ -416,74 +417,74 @@ void fn_801B8B00(u32* p) {
     p[4] = 0;
 }
 
-void fn_801B8B1C(GView* p) {
+void unitListScrollDownStep(GView* p) {
     p->x6A += p->x6F;
-    fn_80179888(p->x4C, p->x6A);
+    scrollbarSetScrollRow(p->x4C, p->x6A);
     if (p->x6A % 32 == 0) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801B8B84(GView* p) {
+void unitListScrollUpStep(GView* p) {
     p->x6A -= p->x6F;
-    fn_80179888(p->x4C, p->x6A);
+    scrollbarSetScrollRow(p->x4C, p->x6A);
     if (p->x6A % 32 == 0) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801B8BEC(GView* p) {
+void unitListSlideToPrevPage(GView* p) {
     p->x64++;
-    p->x68 = fn_8001EBC8(2, (p->x63 + 1) * 0x150, p->x63 * 0x150, 16.0f, p->x64);
+    p->x68 = easeOutCurve(2, (p->x63 + 1) * 0x150, p->x63 * 0x150, 16.0f, p->x64);
     if (p->x64 == 16) {
         p->x64 = 0;
         if (p->x62 < 0) {
-            fn_80083DC4(p, 6);
+            procScriptGotoState(p, 6);
         } else {
-            fn_80083DC4(p, 1);
+            procScriptGotoState(p, 1);
         }
     }
 }
 
-void fn_801B8CD0(GView* p) {
+void unitListSlideToNextPage(GView* p) {
     p->x64++;
-    p->x68 = fn_8001EBC8(2, (p->x63 - 1) * 0x150, p->x63 * 0x150, 16.0f, p->x64);
+    p->x68 = easeOutCurve(2, (p->x63 - 1) * 0x150, p->x63 * 0x150, 16.0f, p->x64);
     if (p->x64 == 16) {
         p->x64 = 0;
         if (p->x62 < 0) {
-            fn_80083DC4(p, 6);
+            procScriptGotoState(p, 6);
         } else {
-            fn_80083DC4(p, 1);
+            procScriptGotoState(p, 1);
         }
     }
 }
 
-void fn_801B9384(GView* p) {
+void unitListCaptionSetDefault(GView* p) {
     p->x62 = -1;
     if (p->x62 < 0) {
         switch (p->x6C) {
         case 1:
         case 2:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xA3);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xA3);
             break;
         case 5:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xB4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xB4);
             break;
         default:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xC4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xC4);
             break;
         }
     } else {
         switch (p->x6C) {
         case 1:
         case 2:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xD3);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xD3);
             break;
         case 5:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xE4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xE4);
             break;
         default:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xF4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xF4);
             break;
         }
     }
@@ -495,60 +496,60 @@ static inline void SetTitle(GView* p) {
         switch (p->x6C) {
         case 1:
         case 2:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xA3);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xA3);
             break;
         case 5:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xB4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xB4);
             break;
         default:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xC4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xC4);
             break;
         }
     } else {
         switch (p->x6C) {
         case 1:
         case 2:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xD3);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xD3);
             break;
         case 5:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xE4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xE4);
             break;
         default:
-            fn_8017A968(p->x50, lbl_8036DEB0 + 0xF4);
+            captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xF4);
             break;
         }
     }
 }
 
-void fn_801B9C20(GView* p) {
+void unitListCaptionSetBySelection(GView* p) {
     SetTitle(p);
 }
 
-extern void fn_80081A90(void* p);
+extern void nodeDestroy(void* p);
 #if TARGET_PC
-extern FE10_PROTO void fn_801C6D2C(ptr32<const void>, GView* p, int m, ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void procXinfoSpawn(ptr32<const void>, GView* p, int m, ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_801C6D2C(void* a, GView* p, int m, void* cb, GView* q);
+extern void procXinfoSpawn(void* a, GView* p, int m, void* cb, GView* q);
 #endif
-extern u8* fn_80060728(void* p);
+extern u8* gameDataSettingsPtr(void* p);
 extern u8 lbl_803CAB38[];
-extern void fn_801B9F30(void* a, GView* p);
+extern void listSelectRowByKey(void* a, GView* p);
 #if TARGET_PC
-extern FE10_PROTO void* fn_80177284(ptr32<const void>, void* arg);
+extern FE10_PROTO void* procAutoSpawn(ptr32<const void>, void* arg);
 #else
-extern void* fn_80177284(void* cb, void* arg);
+extern void* procAutoSpawn(void* cb, void* arg);
 #endif
-extern GView* fn_80081194(void* cls, void* parent);
+extern GView* spriteCreateActive(void* cls, void* parent);
 extern u8 lbl_80389548[];
 extern u8 lbl_80389570[];
 extern u8 lbl_8038966C[];
 extern u8 lbl_80389758[];
 extern u8 lbl_803CA870[];
-extern void fn_801BA20C(void* p, void* arg);
+extern void unitAnimSettingCycle(void* p, void* arg);
 
-void fn_801BA094(GView* p) {
+void unitListDrawProcStop(GView* p) {
     if (p->x30 != NULL) {
-        fn_80081A90(p->x30);
+        nodeDestroy(p->x30);
         p->x30 = NULL;
     }
 }
@@ -565,7 +566,7 @@ typedef struct GHolder {
 } GHolder;
 #endif
 
-void fn_801BA0D8(GHolder* h) {
+void unitListXinfoSpawnSelected(GHolder* h) {
     GView* p = h->v;
 #if TARGET_PC
     void* e = ((void*)fe10_p32(*(u32*)((u8*)p->x38 + p->x62 * 0x1C)));
@@ -575,82 +576,82 @@ void fn_801BA0D8(GHolder* h) {
     switch (p->x6C) {
     case 0:
     case 5:
-        fn_801C6D2C(e, p, 0, (void*)fn_801BA094, p);
+        procXinfoSpawn(e, p, 0, (void*)unitListDrawProcStop, p);
         break;
     case 1:
     case 2:
     case 3:
-        fn_801C6D2C(e, p, 1, (void*)fn_801BA094, p);
+        procXinfoSpawn(e, p, 1, (void*)unitListDrawProcStop, p);
         break;
     case 4:
-        fn_801C6D2C(e, p, 2, (void*)fn_801BA094, p);
+        procXinfoSpawn(e, p, 2, (void*)unitListDrawProcStop, p);
         break;
     }
 }
 
-void fn_801BA158(GHolder* h) {
+void unitListXinfoStart(GHolder* h) {
     GView* p = h->v;
 #if TARGET_PC
-    fn_801B9F30(((void*)fe10_p32(*(u32*)(fn_80060728(lbl_803CAB38) + 0x24))), p);
+    listSelectRowByKey(((void*)fe10_p32(*(u32*)(gameDataSettingsPtr(lbl_803CAB38) + 0x24))), p);
 #else
-    fn_801B9F30(*(void**)(fn_80060728(lbl_803CAB38) + 0x24), p);
+    listSelectRowByKey(*(void**)(gameDataSettingsPtr(lbl_803CAB38) + 0x24), p);
 #endif
     if (p->x30 == NULL) {
-        p->x30 = fn_80177284((void*)fn_801B7290, p);
+        p->x30 = procAutoSpawn((void*)unitListDrawAll, p);
     }
 }
 
-void fn_801BA1B8(void* parent) {
-    fn_80081194(lbl_80389548, parent);
+void procUnitListXinfoSpawn(void* parent) {
+    spriteCreateActive(lbl_80389548, parent);
 }
 
-void fn_801BA1C8(u8 a, void* parent) {
-    GView* p = fn_80081194(lbl_80389570, parent);
+void unitListSpawnKind(u8 a, void* parent) {
+    GView* p = spriteCreateActive(lbl_80389570, parent);
     p->x60 = a;
     p->x54 = NULL;
     p->x6C = 0;
 }
 
-void fn_801BA354(void* parent) {
-    GView* p = fn_80081194(lbl_80389570, parent);
+void unitListAnimSettingSpawn(void* parent) {
+    GView* p = spriteCreateActive(lbl_80389570, parent);
     p->x60 = 0;
-    p->x54 = (void*)fn_801BA20C;
+    p->x54 = (void*)unitAnimSettingCycle;
     p->x6C = 5;
 }
 
-void fn_801BA39C(void* parent) {
-    GView* p = fn_80081194(lbl_8038966C, parent);
+void unitListWithoutFadeSpawn(void* parent) {
+    GView* p = spriteCreateActive(lbl_8038966C, parent);
     p->x54 = NULL;
     p->x6C = 3;
 }
 
-void fn_801BA3D8(u8 a, void* parent) {
-    GView* p = fn_80081194(lbl_8038966C, parent);
+void procUnitListWithoutFadeSpawn(u8 a, void* parent) {
+    GView* p = spriteCreateActive(lbl_8038966C, parent);
     p->x54 = NULL;
     p->x60 = a;
     p->x6C = 4;
 }
 
-void fn_801BA420(GView* p) {
+void unitListSetHelpText(GView* p) {
     if (lbl_803CA870[0xC] == 0x81) {
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
     }
     SetTitle(p);
 }
 
-void fn_801BA544(void* a, void* parent) {
-    GView* p = fn_80081194(lbl_80389758, parent);
+void prepListSpawnMode1(void* a, void* parent) {
+    GView* p = spriteCreateActive(lbl_80389758, parent);
     p->x54 = a;
     p->x6C = 1;
 }
 
-void fn_801BA584(void* a, void* parent) {
-    GView* p = fn_80081194(lbl_80389758, parent);
+void prepListSpawnMode2(void* a, void* parent) {
+    GView* p = spriteCreateActive(lbl_80389758, parent);
     p->x54 = a;
     p->x6C = 2;
 }
 
-void fn_801BA5C4(void* unused, int m, int* a, int* b, int* c, int* d) {
+void helpListClassAnimColumnRect(void* unused, int m, int* a, int* b, int* c, int* d) {
     switch (m) {
     case 0:
         *b = 0;
@@ -671,7 +672,7 @@ extern char lbl_80389B7C[];
 extern char lbl_80389B68[];
 extern char lbl_80389B54[];
 
-const char* fn_801BA628(void* unused, int m) {
+const char* helpListColumnHelpClassAnim(void* unused, int m) {
     switch (m) {
     case 1:
         return lbl_80389B7C;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
 class Snd { public:
@@ -36,25 +37,25 @@ extern u8 lbl_803EC898[];
 extern u8 lbl_804CB818;
 extern u32 lbl_804CB700;
 extern char lbl_80361F9C[316];
-void fn_80058094(void);
-void fn_8011FE74(MU*, int);
-int fn_8010E2F4(UL*);
-void fn_80185720(void);
-void fn_80114D00(void*);
-void fn_801D607C(void);
-void fn_800761F0(void*);
-void fn_8012FCC0(void);
-void fn_801E40B0(void*, int);
-void fn_80252418(const char*, f32);
-Snd* fn_8024F3FC(int);
-void fn_8012FC9C(void);
+void armyListMoveFlaggedLast(void);
+void unitMoveToStateList(MU*, int);
+int unitLinkChainLength(UL*);
+void infoPanelsHide(void);
+void mapUnitsAndFogRefresh(void*);
+void baseCardSheetsRelease(void);
+void residentFileReleaseRef(void*);
+void cameraUnlock(void);
+void uiWindowTaskDestroy(void*, int);
+void soundBgmStopByName(const char*, f32);
+Snd* soundBgmSlotGet(int);
+void cameraLockCountRestore(void);
 }
 static inline const s16& maxS(const s16& a, const s16& b) { return a < b ? b : a; }
 
 #if TARGET_PC
 extern "C" void fe10_scripts_screen(int screen, int open, const char* label); /* port/mods (lot E3) */
 #endif
-extern "C" void fn_80059704(BgObj* o) {
+extern "C" void prepProcDtor(BgObj* o) {
     MU* u;
 #if TARGET_PC
     fe10_scripts_screen(1, 0, 0); /* the preparations process ends */
@@ -68,41 +69,41 @@ extern "C" void fn_80059704(BgObj* o) {
             v = n;
         }
     }
-    fn_80058094();
+    armyListMoveFlaggedLast();
     u = lbl_804CB814->head;
     while (u) {
         MU* n = u->next;
         if (u->flags & 0x10000dcULL) {
             u->flags &= ~0x10000dcULL;
-            fn_8011FE74(u, 5);
+            unitMoveToStateList(u, 5);
         }
         u = n;
     }
     {
         int t = lbl_803E7320[0];
-        s16 c = t - fn_8010E2F4(lbl_804CB814);
+        s16 c = t - unitLinkChainLength(lbl_804CB814);
         lbl_803CAB38.b9e = maxS(c, lbl_804CA350);
     }
-    fn_80185720();
-    fn_80114D00(lbl_803EC898);
-    fn_801D607C();
-    fn_800761F0(o->a44);
-    fn_800761F0(o->a48);
+    infoPanelsHide();
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    baseCardSheetsRelease();
+    residentFileReleaseRef(o->a44);
+    residentFileReleaseRef(o->a48);
     while (lbl_804CB818) {
-        fn_8012FCC0();
+        cameraUnlock();
     }
     if (o) {
-        fn_801E40B0(o, 0);
+        uiWindowTaskDestroy(o, 0);
     }
     if (!(lbl_804CB700 & 0x10)) {
         Snd* v;
-        fn_80252418(lbl_80361F9C + 0x70, 0.0f);
-        v = fn_8024F3FC(0);
+        soundBgmStopByName(lbl_80361F9C + 0x70, 0.0f);
+        v = soundBgmSlotGet(0);
         if (v && v->v10()) {
             v->v24(0x1f4);
             v->v0C();
         }
     }
     lbl_804CB700 &= ~0x10000;
-    fn_8012FC9C();
+    cameraLockCountRestore();
 }

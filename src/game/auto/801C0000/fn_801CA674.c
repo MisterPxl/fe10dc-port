@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 *fn_801CA674(
+s8 *procBuildNodeMatchTarget(
 #if TARGET_PC
 s8 *arg0, void *arg1
 #else

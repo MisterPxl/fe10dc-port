@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 struct CKind { u8 pad[8]; u8 b8; };
 #if TARGET_PC
@@ -17,7 +18,7 @@ static inline UX* unitAt(u8 id) {
     return 0;
 }
 
-extern "C" UX* fn_80062914(void* g) {
+extern "C" UX* unitMostChapterKillsPick(void* g) {
     UX* best = 0;
     int top = 0;
     u8 mask[0x10];

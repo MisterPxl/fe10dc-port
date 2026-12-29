@@ -1,6 +1,6 @@
-/* fn_8002FFDC: 7 of 54 words differ - original keeps it->data in r4, we get r3.
-int fn_800D7D74(BUnit* p, Item* it);
-int fn_8012C260(BUnit* p);
+/* battleWeaponExpAward: 7 of 54 words differ - original keeps it->data in r4, we get r3.
+int eventStateIsBattle(BUnit* p, Item* it);
+int unitGainWeaponExp(BUnit* p);
 
 static inline u8 item_type(Item* it)
 {
@@ -17,7 +17,7 @@ static inline u8 data_type(ItemData* d)
     return d ? d->x12 : 0x13;
 }
 
-void fn_8002FFDC(BUnit* p, Item* it)
+void battleWeaponExpAward(BUnit* p, Item* it)
 {
 
 

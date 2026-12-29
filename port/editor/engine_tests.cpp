@@ -368,7 +368,7 @@ static int run_edit(const fs::path& sample, const fs::path& host, const fs::path
     return 0;
 }
 
-// The camera looks from `eye - at`: R_z(yaw) R_x(pitch) (0, 0, -1), the rotation of fn_8012F800. With a
+// The camera looks from `eye - at`: R_z(yaw) R_x(pitch) (0, 0, -1), the rotation of cameraBuildViewMatrices. With a
 // GX view matrix (C_MTXLookAt), the third row is that direction and the eye is -R^T t.
 struct Look { float eye[3], back[3]; };
 static Look look_of(const rd::Frame& f) {

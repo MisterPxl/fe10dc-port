@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -186,34 +187,34 @@ extern u8 lbl_80367D50[];
 extern u8* lbl_804CB810;
 extern u8 lbl_804CB830;
 extern Pad* lbl_804CB5B8;
-extern int fn_800FAE08(MapUnit*);
-extern void fn_800FAFF0(MapUnit*, int);
-extern Opt* fn_80060728(void*);
-extern int fn_800F7724(MapUnit*);
-extern void* fn_800811E4(void*, void*);
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void* fn_80081050(void*, void*);
-extern void fn_80104A70(void* a, void* b);
-extern void fn_800F651C(MapUnit*, int);
-extern int fn_800F66F8(MapUnit*, int);
-extern void fn_80083DC4(void*, int);
+extern int unitIsOffItsSquare(MapUnit*);
+extern void cursorMoveToUnit(MapUnit*, int);
+extern Opt* gameDataSettingsPtr(void*);
+extern int unitFigureIsShown(MapUnit*);
+extern void* procChildSpawnByPriority(void*, void*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void* procCreate(void*, void*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern int unitAnimFilesReady(MapUnit*, int);
+extern void procScriptGotoState(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, p32arg);
-extern FE10_PROTO void fn_80102E10(MapUnit*, int, p32arg, f32, void*);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, p32arg);
+extern FE10_PROTO void unitTurnAnimStart(MapUnit*, int, p32arg, f32, void*);
 #else
-extern void fn_80102928(MapUnit*, int, int, int, int);
-extern void fn_80102E10(MapUnit*, int, int, f32, void*);
+extern void unitAnimRecordStart(MapUnit*, int, int, int, int);
+extern void unitTurnAnimStart(MapUnit*, int, int, f32, void*);
 #endif
-extern void fn_800FFEB8(Mv*, Vec*);
-extern int fn_800F0994(char*);
-extern void fn_80062230(u8*, f32, f32);
-extern CharDesc* fn_800F43F0(MapUnit*);
+extern void muWalkFootstepSound(Mv*, Vec*);
+extern int animModeIndexByName(char*);
+extern void mapCameraTargetSet(u8*, f32, f32);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
 
 
 
 static inline BOOL Fast(Mv* p) {
     if ((p->h52 & 0x80) == 0) {
-        switch (FE10_GAMESPEED(fn_80060728(lbl_803CAB38)->mode)) {
+        switch (FE10_GAMESPEED(gameDataSettingsPtr(lbl_803CAB38)->mode)) {
         case 1:
             if (lbl_804CB5B8->Held() & 0xFFF0) return 1;
             break;
@@ -235,9 +236,9 @@ static inline void* Fx(u8* cls, MapUnit* u, void* parent) {
     Probe s;
     Mv* q;
     s.a = u;
-    fn_800893E4(cls, fn_80104A70, &s);
+    nodeTableFirstResultForScript(cls, unitProcNodeSameUnitDestroy, &s);
     if (parent == 0) parent = (void*)3;
-    q = (Mv*)fn_80081050(cls, parent);
+    q = (Mv*)procCreate(cls, parent);
     q->unit = u;
     return q;
 }
@@ -269,8 +270,8 @@ static inline BOOL G12() { return lbl_804CB830 == 1 || lbl_804CB830 == 2; }
 
 
 static inline P46B0* Step(MapUnit* u, int c, int fast, void* parent) {
-    P46B0* q = (P46B0*)fn_800811E4(lbl_803855CC, parent);
-    CharDesc* d = fn_800F43F0(u);
+    P46B0* q = (P46B0*)procChildSpawnByPriority(lbl_803855CC, parent);
+    CharDesc* d = unitAnimRecordForUnit(u);
     q->u = u;
     q->b = c;
     q->c = fast;
@@ -281,7 +282,7 @@ static inline P46B0* Step(MapUnit* u, int c, int fast, void* parent) {
 
 
 static inline void PA(MapUnit* u, char* name) {
-    fn_80102928(u, fn_800F0994(name), 4, 0x20, 0);
+    unitAnimRecordStart(u, animModeIndexByName(name), 4, 0x20, 0);
 }
 
 
@@ -297,14 +298,14 @@ typedef struct CD1 { u8 pad0[0x10]; FE10_BP32(CD2) v10; } CD1;
 #else
 typedef struct CD1 { u8 pad0[0x10]; CD2* v10; } CD1;
 #endif
-extern CD1* fn_800F47F4(MapUnit*);
+extern CD1* unitCurrentAnimRecord(MapUnit*);
 #if TARGET_PC
-extern FE10_PROTO s32 fn_80254F28(void*, const void*, f32, f32);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80254F28(a0, a1, a2, a3) fn_80254F28(a0, FE10_ADDR(a1), a2, a3)  /* FE10_PROTO */
+extern FE10_PROTO s32 soundSfxStartWithArgAndLevels(void*, const void*, f32, f32);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80254F28(a0, a1, a2, a3) soundSfxStartWithArgAndLevels(a0, FE10_ADDR(a1), a2, a3)  /* FE10_PROTO */
 #else
-extern s32 fn_80254F28(void*, Vec, f32, f32);
+extern s32 soundSfxStartWithArgAndLevels(void*, Vec, f32, f32);
 #endif
-extern Ev* fn_8024F50C(s8);
+extern Ev* soundSfxSlotGet(s8);
 extern double fn_80295CF0(double);
 
 #pragma pool_strings on
@@ -338,10 +339,10 @@ void pool_7d50() {
 }
 
 static inline BOOL CanFoot(Mv* p) {
-    CD1* d = fn_800F47F4(p->unit);
+    CD1* d = unitCurrentAnimRecord(p->unit);
     if (d == 0) return 0;
     if ((d->v10->b10 & 8) == 0) return 0;
-    return fn_800F0994("\x88""\xda""\x93""\xae""") == p->f3A;
+    return animModeIndexByName("\x88""\xda""\x93""\xae""") == p->f3A;
 }
 static inline void MkVec(Vec* o, f32 x, f32 y, f32 z) {
     o->x = x;
@@ -350,19 +351,19 @@ static inline void MkVec(Vec* o, f32 x, f32 y, f32 z) {
 }
 
 
-extern s8 fn_800D858C(void);
-extern s8 fn_800D907C(void);
-extern s16 fn_800D868C(void);
-extern s16 fn_800D878C(void);
-extern int fn_800F4628(MapUnit*, int);
-extern s8 fn_800F760C(MapUnit*);
-extern u8* fn_80078D9C(int, char*, int);
-extern void fn_800F3F08(MapUnit*, int);
-extern void fn_800F39DC(MapUnit*);
-extern void fn_800F4B94(MapUnit*, int);
-extern int fn_8011F680(MapUnit*);
-extern void fn_800F3F14(MapUnit*, f32);
-extern void fn_80078E24(u8*);
+extern s8 scriptUnitWalkAnimGet(void);
+extern s8 scriptUnitWaitAnimGet(void);
+extern s16 scriptUnitWalkTimeGet(void);
+extern s16 scriptUnitWalkSpeedGet(void);
+extern int unitAnimRecordHasSlot(MapUnit*, int);
+extern s8 unitAnimLowHpModeCheck(MapUnit*);
+extern u8* heapAllocFileCacheMode(int, char*, int);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern void unitMapPositionRefresh(MapUnit*);
+extern void unitAnimModeApply(MapUnit*, int);
+extern int unitIsHiddenInFog(MapUnit*);
+extern void unitModelSetAnimSpeed(MapUnit*, f32);
+extern void gameHeapFree(u8*);
 
 
 
@@ -374,11 +375,11 @@ typedef struct T1 { u8 pad[8]; FE10_BP32(T2) v8; } T1;
 #else
 typedef struct T1 { u8 pad[8]; T2* v8; } T1;
 #endif
-extern int fn_8011806C(const u8*);
-extern T1* fn_801181E8(void*, int, int);
-extern f32 fn_80113F00(void*, f32, f32);
-extern f32 fn_801142F0(void*, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern int mapRouteLength(const u8*);
+extern T1* mapCellTerrainRecord(void*, int, int);
+extern f32 mapHeightAt(void*, f32, f32);
+extern f32 mapSurfaceHeightAt(void*, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
 
 static inline int DX(int c) {
     switch (c) {
@@ -420,12 +421,12 @@ static inline void Tail(Mv* p) {
             int c = *q;
 switch (c) { case 1: dx = -1; break; case 2: dx = 1; break; default: dx = 0; break; }
 switch (c) { case 4: dy = 1; break; case 8: dy = -1; break; default: dy = 0; break; }
-            if (fn_801181E8(&lbl_803EC898, (s8)(x + dx), (s8)(y + dy))->v8->b7 & 8) {
-                f32 z = fn_80113F00(&lbl_803EC898, (f32)x, (f32)y);
-                if (fn_80113F00(&lbl_803EC898, (f32)(x + dx * 2), (f32)(y + dy * 2)) < z) {
-                    p->f3C = fn_800F0994("\x93""o\x82""\xe8""");
+            if (mapCellTerrainRecord(&lbl_803EC898, (s8)(x + dx), (s8)(y + dy))->v8->b7 & 8) {
+                f32 z = mapHeightAt(&lbl_803EC898, (f32)x, (f32)y);
+                if (mapHeightAt(&lbl_803EC898, (f32)(x + dx * 2), (f32)(y + dy * 2)) < z) {
+                    p->f3C = animModeIndexByName("\x93""o\x82""\xe8""");
                 } else {
-                    p->f3D = fn_800F0994("\x8d""~\x82""\xe8""");
+                    p->f3D = animModeIndexByName("\x8d""~\x82""\xe8""");
                 }
             }
             x += dx;
@@ -436,8 +437,8 @@ switch (c) { case 4: dy = 1; break; case 8: dy = -1; break; default: dy = 0; bre
 
 
 
-void fn_800FFFDC(Mv* p, const u8* s) {
-    int n = fn_8011806C(s);
+void muWalkRouteAppend(Mv* p, const u8* s) {
+    int n = mapRouteLength(s);
     int i;
     u8* d = p->path + p->b55;
     for (i = 0; i < n; i++) {

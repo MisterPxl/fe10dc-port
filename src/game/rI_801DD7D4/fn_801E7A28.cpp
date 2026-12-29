@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #if TARGET_PC
 struct LN { FE10_P32(LN) prev; FE10_P32(LN) next; FE10_P32(void) val; };
@@ -17,7 +18,7 @@ static inline LN* adv(LN* p, int n) {
     }
     return p;
 }
-extern "C" void* fn_801E7A28(O* o) {
+extern "C" void* unitListWindowEntryAtCursor(O* o) {
     if (o->size == 0) return 0;
     if (o->cur < 0 || !(o->size > o->cur)) return 0;
     return adv(o->next, o->cur)->val;

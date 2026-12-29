@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Face portrait: blink timer and sprite choice for the eyes.
@@ -13,12 +14,12 @@ struct Blink { u8 p[0x30]; FE10_P32(Face) m30; s16 m34, m36; };
 #else
 struct Blink { u8 p[0x30]; Face* m30; s16 m34, m36; };
 #endif
-int fn_80089C88(int);
+int scriptGetRnd(int);
 #if TARGET_PC
 extern int fe10_blink_pin;   /* bot command `blinkpin` (docs/port/ORACLE.md) */
 #endif
-void fn_800C57B0(Face*, int, int, int, int, int, f32);
-void fn_800C6468(Blink* b) {
+void faceMouthDraw(Face*, int, int, int, int, int, f32);
+void portraitMouthUpdate(Blink* b) {
     Face* f = b->m30;
     f32 z = f->m34->m25 / 255.0f;
     u32 fl = f->m48;
@@ -29,9 +30,9 @@ void fn_800C6468(Blink* b) {
         b->m36--;
         if (b->m36 == 0) {
 #if TARGET_PC
-            b->m36 = (fe10_blink_pin ? 3 : fn_80089C88(8)) + 1;
+            b->m36 = (fe10_blink_pin ? 3 : scriptGetRnd(8)) + 1;
 #else
-            b->m36 = fn_80089C88(8) + 1;
+            b->m36 = scriptGetRnd(8) + 1;
 #endif
             b->m34 = (b->m34 + 1) & 3;
         }
@@ -53,6 +54,6 @@ void fn_800C6468(Blink* b) {
         if (g & 8) b->m36 = -1;
         break;
     }
-    fn_800C57B0(f, (int)f->m38, (int)f->m3c, f->m42, k, 1, z);
+    faceMouthDraw(f, (int)f->m38, (int)f->m3c, f->m42, k, 1, z);
 }
 }

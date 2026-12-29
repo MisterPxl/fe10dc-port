@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 class ME;
 struct MO;
@@ -60,9 +61,9 @@ extern u32 lbl_804CB700;
 extern Pad* lbl_804CB5B8;
 extern u8 lbl_8041EB20[];
 extern u8 lbl_803CA870[];
-ME* fn_80085EF8(u8);
-int fn_801A2224(void*);
-void fn_800453B4(void*, int);
+ME* nodeTableAt(u8);
+int helpWindowIsOpen(void*);
+void actionStateSet(void*, int);
 }
 static inline int inputBlocked(void) {
     u32 f1 = *(volatile u32*)&lbl_804CB700;
@@ -74,14 +75,14 @@ static inline int inputBlocked(void) {
     return b;
 }
 
-extern "C" int fn_8005F7F4(void* a, MO* m) {
-    ME* e = fn_80085EF8(m->at40[m->cur]);
+extern "C" int menuNodeBHandleInput(void* a, MO* m) {
+    ME* e = nodeTableAt(m->at40[m->cur]);
     u32 k;
     if (inputBlocked()) {
         return e->ops->v40(m, e);
     }
     k = lbl_804CB5B8->v48();
-    if ((k & 0x400) && !fn_801A2224(lbl_8041EB20)) {
+    if ((k & 0x400) && !helpWindowIsOpen(lbl_8041EB20)) {
         return e->ops->v30(m, e);
     }
     if (k & 0x800) {
@@ -96,9 +97,9 @@ extern "C" int fn_8005F7F4(void* a, MO* m) {
     if (k & 0x10) {
         return e->ops->v38(m, e);
     }
-    if ((k & 0x4000) && !fn_801A2224(lbl_8041EB20)) {
+    if ((k & 0x4000) && !helpWindowIsOpen(lbl_8041EB20)) {
         m->p18->b50 = 1;
-        fn_800453B4(lbl_803CA870, 0x9a);
+        actionStateSet(lbl_803CA870, 0x9a);
         return 5;
     }
     return e->ops->v40(m, e);

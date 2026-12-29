@@ -64,7 +64,7 @@ Run: `build/port-gfx/fe10_host orig/RFEE01/files`. Environment:
 
 * **gen_data `is_proc_script`**: a zero word followed by more commands is a placeholder the
   game patches (`lbl_803832E0`, the **GameController** script, +0x43C/+0x490 set by
-  fn_800CDFA4). It was emitted as raw big-endian bytes since P3 round 2, so the main game
+  gameControllerTimingStaticInit). It was emitted as raw big-endian bytes since P3 round 2, so the main game
   process never ran (only the 4 fade processes). 364 scripts now (was 356).
 * **Pad/input object** `lbl_804CB5B8` (built with a 32-bit MWCC vptr): every class view of it
   dispatches through `fe10_vt` now: `vconv.py --force C` per file (139 files, `--force` now
@@ -78,8 +78,8 @@ Run: `build/port-gfx/fe10_host orig/RFEE01/files`. Environment:
   sound thread retried forever and thread 1 waited for `SND_GROUP_STATIC`).
 * **NAND** on a host folder (`nand_host.cpp`): home dir, create/delete/open/close/read/write/
   seek, safe open/close, user data, check, banner.
-* Smaller: IS-container counts and name pointers read big-endian in rI fn_801E74CC; a script
-  argument word passed to the heap creator (fn_80089668.c); rI fn_8023F9F4 uses the shared
+* Smaller: IS-container counts and name pointers read big-endian in rI conversationFlagsRegisterAll; a script
+  argument word passed to the heap creator (fn_80089668.c); rI fileTableFlagsOfName uses the shared
   file-manager statics.
 
 ## Verification (round 4)
@@ -92,7 +92,7 @@ Run: `build/port-gfx/fe10_host orig/RFEE01/files`. Environment:
 
 1. **Save load / title movie**: after the boot screens the GameController loads the save
    (NAND works, no save yet) and starts the title movie process (`MovProc`, rK equiv
-   fn_800D1D14); the heap allocation there returns a bad block (bus error in strncpy). Then
+   moviePlayWithCaptions); the heap allocation there returns a bad block (bus error in strncpy). Then
    THP movie playback (Aurora has a THP module, not enabled yet) or skip.
 2. More `s32`-as-pointer drafts and 32-bit vptr views will keep showing up one by one; the
    pattern tools are procarg.py, vconv.py --force, cptr/slotfix.
@@ -110,18 +110,18 @@ taken, the host views of the new names (sMutexRaw, sChain*, sHeap, sEffA/B, sCmd
 added to the TARGET_PC block of sndmgr.h.
 
 The GameController script now runs through its start-up chain until the **title process**
-(`TitleProc`, rN fn_8026B96C) draws; the stop is in the 3D model code (rA fn_80017FD0, `.gs`
+(`TitleProc`, rN titleScreenDraw) draws; the stop is in the 3D model code (rA gModelResourceOpenMode, `.gs`
 material sets). Fixes on the way, all host-only:
 
 * **Big-endian file data** (the stores of wstruct.py's FE10_P32 were wrong for structs that
   describe loaded files; those use FE10_BP32/FE10_BE16/FE10_BES16/FE10_BEF32 now; endian.h got
   `bes16` and `bef32`): caption list (rK CapName, 5 files), title-movie heap/caption path,
-  character table (rG fn_800C3D30/3DF0), person PidRec, dictionary records (rN dict.h, counts in
-  fn_802639D0), model definitions (rK ModelDef, 5 files), "pack" archive entries (rI
-  fn_8023B6C4 and two other functions), window layouts and parts (rK fn_800D2560: Layout,
+  character table (rG faceResidentFilesLoad/3DF0), person PidRec, dictionary records (rN dict.h, counts in
+  glossaryLoadDictionary), model definitions (rK ModelDef, 5 files), "pack" archive entries (rI
+  fileNodeFinishLoad and two other functions), window layouts and parts (rK chapterNamePlayEnd: Layout,
   PartB, PicPart, RectPart, TextPart, ListPart; the texture handle slot stays native).
 * **.cmb event scripts** are little-endian on disc (the Wii swaps them on load): the host skips
-  the swaps (rG fn_800C3840) and relocates with 32-bit slots (wip fn_800C358C_r20, the selected
+  the swaps (rG scriptCmLoadScript) and relocates with 32-bit slots (wip fn_800C358C_r20, the selected
   definition); the command table type is `FE10_P32(FE10_P32(CmbCmd))`.
 * **Event script VM** (rR fn_801D0EC0.cpp, rF fn_801D0D58.cpp): host copy of the interpreter
   where int stack slots that hold addresses go through `fe10_p32`/`fe10_c32` (IP/PI), pointer
@@ -130,9 +130,9 @@ material sets). Fixes on the way, all host-only:
   the window address).
 * **Literal Wii RAM addresses** (`*(u32*)0x800000F8`, uncached mirrors) used without the window
   base: the fault handler now performs the access on the window (os_min.cpp emulateHw).
-* Smaller: fn_80006CC8 was lost in the TPL-loader host block (restored); pointer-table struct
-  copy in rN fn_8026BBE8; clang view `VObj` of sound players forced to the 32-bit vptr
-  (auto fn_800CD7F4.cpp); the draw-queue macro `CUR()` (rJ fn_8007DEE4); `fe10_p32_fail` prints a
+* Smaller: tplEntryHasPalette was lost in the TPL-loader host block (restored); pointer-table struct
+  copy in rN titleScreenStart; clang view `VObj` of sound players forced to the 32-bit vptr
+  (auto fn_800CD7F4.cpp); the draw-queue macro `CUR()` (rJ irqScopeDtor); `fe10_p32_fail` prints a
   backtrace; `FE10_HEAPCHECK=1` walks the game heaps every retrace (heapcheck.cpp).
 
 Verification: ppcheck 55/55 identical; check_func 18/18 edited exact files MATCH; m1_check
@@ -142,7 +142,7 @@ Known: the frame counter stops at 2220 during the start-up chain (the main loop'
 not reached while the GameController runs its long synchronous steps); not investigated yet.
 
 Next: the 3D model formats in rA (`.g`, `.gs`, `.ga`; docs/formats/graphics.md,
-materials.md) need big-endian views (GMatSet count/entries/reloc in fn_80017FD0, then the
+materials.md) need big-endian views (GMatSet count/entries/reloc in gModelResourceOpenMode, then the
 model loader); after that the title screen itself.
 
 ## Round 5b (2026-11-14 night): 3D models, title screen background
@@ -157,8 +157,8 @@ in; build/port-gfx, FE10_SHOT). Merged port-sound 59c01aba (sound-player views).
   prototypes (fn_80021754.c, equiv fn_8000BC20.c, equiv fn_8001AB10.c).
 * **Model formats converted on load** (`port/rvl-extra/fmt_gs.cpp`): `.gs` header, materials,
   texture layers, groups, mesh lists and the envelope header to native order
-  (`fe10_gs_native`, from rA fn_80017FD0); `.g` node hierarchy (`fe10_g_native`, from
-  fn_8000E9DC; relocation with 32-bit slots). Vertex arrays, display lists and palettes stay
+  (`fe10_gs_native`, from rA gModelResourceOpenMode); `.g` node hierarchy (`fe10_g_native`, from
+  gAnimSkeletonRelocate; relocation with 32-bit slots). Vertex arrays, display lists and palettes stay
   big-endian for GX. `.ga` (`fe10_ga_native`, replaces GAnim_Relocate) is written but **off**
   (FE10_GA=1): with it on, a free-block header right after a title GActor gets overwritten
   (FE10_HEAPCHECK shows it); next thing to find.
@@ -166,9 +166,9 @@ in; build/port-gfx, FE10_SHOT). Merged port-sound 59c01aba (sound-player views).
   bit 0, MWCC from bit 31) and 32-bit pointers, 7 files. **Every MWCC bit-field struct needs
   this** (wstruct skipped 40 bit-field structs).
 * TPL views `GTexRes`/`GTexPair` big-endian; draw queue list as 32-bit slots
-  (`fn_8007FFDC` returns `ptr32<u8>*`); `PrimCmd` Wii layout; `fn_80080910/28` take pointers
-  and store `fe10_c32`; resource getters returning a 32-bit handle (fn_8001D3B4/D3EC);
-  proc +0x30 slot in rN fn_8026A94C; `AnimHost` slot in rK fn_800E36E4.
+  (`renderDrawListSort` returns `ptr32<u8>*`); `PrimCmd` Wii layout; `drawStateCallbackSet/28` take pointers
+  and store `fe10_c32`; resource getters returning a 32-bit handle (sheetLoad/D3EC);
+  proc +0x30 slot in rN introEffectHooksRegister; `AnimHost` slot in rK effectTaskFreeBuffers.
 * Fault handler: sign-extended Wii addresses (an `s32` that held a pointer) are accessed in the
   window like the zero-extended ones; `FE10_TRACE_RAWPTR=1` names each code site once.
   `fe10_c32` accepts them too.
@@ -177,7 +177,7 @@ in; build/port-gfx, FE10_SHOT). Merged port-sound 59c01aba (sound-player views).
 
 Verification: ppcheck 37/37 identical; check_func 27/27 edited exact files MATCH; m1_check PASS.
 
-Next: the `.ga` corruption, then the title animation (rA fn_8000C920), title menu input
+Next: the `.ga` corruption, then the title animation (rA gAnimModelUpdate), title menu input
 (KPAD/WPAD via Aurora's pad layer), the remaining bit-field structs.
 
 ## Round 6 (2026-11-15 night): input, file menu, dialogs
@@ -189,44 +189,44 @@ then button 2 = confirm on the sideways remote). Bug classes found and fixed:
 * **Aurora PADStatus is 16 bytes** (host `extButton`): `fe10_PADRead` copies the 12-byte Wii
   records. The wider records overwrote the first KPAD buffer, so no button ever arrived.
 * **.ga sub-blocks** converted (`convertBlock`, types 5..0xF); `.ga` on by default
-  (FE10_NO_GA=1 turns it off); `game_ps.cpp` has the paired-single curve sampler fn_8000D228.
-* **TPL archives native on relocation** (rA fn_800068A0.c); `fn_80006A0C` returns a host slot
+  (FE10_NO_GA=1 turns it off); `game_ps.cpp` has the paired-single curve sampler gAnimTrackSample.
+* **TPL archives native on relocation** (rA fn_800068A0.c); `tplGetEntry` returns a host slot
   pair (`fe10_tex_pair`) for the 73 files reading it as `T**`.
-* **Out-slots of resource loaders** (`res_slot.h`): `fn_800068A0/68EC(T** ...)` overloads
+* **Out-slots of resource loaders** (`res_slot.h`): `tplLoadAndBind/68EC(T** ...)` overloads
   widen the 32-bit handle for host pointer variables.
 * **WGPIPE objects** (`wgpipe.h`): `WGPIPE.f32 = x` goes to the GX layer without a fault.
 * **String literals in 32-bit slots**: `fe10_c32_slow` copies `__cstring` literals into the
   window once.
 * **Struct returns / arguments (AAPCS64 vs PPC EABI)**: `sretfix.py` (callers declaring
-  `void f(Vec* out, ...)` for `Vec f(...)`), fn_8006E098 returns Tex, `byvalfix.py` (131
+  `void f(Vec* out, ...)` for `Vec f(...)`), frameEdgeSegmentDraw returns Tex, `byvalfix.py` (131
   prototypes: small structs by value on one side, by pointer on the other; fixed all queued
   text/prim colours).
-* **GX texture objects re-initialised in place** get a generation word (rA fn_80022254 skips
+* **GX texture objects re-initialised in place** get a generation word (rA gfxLoadTextureObjectCached skips
   loads of unchanged objects; the text drawer reuses one object for every glyph sheet).
 * **Copies of GX texture objects keep their state** (gx_aurora.cpp `texSnap`): the game copies
-  a GXTexObj into a draw node and re-initialises its own object right away (rI fn_802291A8,
+  a GXTexObj into a draw node and re-initialises its own object right away (rI windowBarGradientDraw,
   the map talk window: 9 parts from one stack object). Each re-init keeps the previous state
   for a few frames under its old generation word, and a copy with an older generation resolves
   to that snapshot. Before, every part showed the last texture (repeated bracket caps, no
   pattern).
 * **`GXInitTexObjWrapMode` needs its wrapper too** (2026-12-25): without `fe10_GXInitTexObjWrapMode` the generated alias went straight to Aurora, which wrote into
-  the handle that stands in the Wii object. Its only caller draws the routes of the world map (rF fn_80182D24): the arrow heads showed, the lines did not, on the
+  the handle that stands in the Wii object. Its only caller draws the routes of the world map (rF worldMapCurvesDraw): the arrow heads showed, the lines did not, on the
   maps of the disc as well. Not compared with Dolphin.
 * m2c MemStream helpers use the host MemStream layout (cur at +8); save-object vtable
   methods take pointers; Pad / SObj views dispatch through `fe10_vt`.
 * Debug-print lesson: a function-local `extern int fprintf(...)` in a C++ function has C++
   linkage and silently binds to a generated stub. Include <stdio.h> instead.
 
-Open: **creating the save file** crashes in fn_8024CC5C/fn_8024CC70/fn_8024CC84/fn_8024CC98
+Open: **creating the save file** crashes in saveRecordWrite8/fn_8024CC70/fn_8024CC84/fn_8024CC98
 (auto/80240000, `s32 arg0, s32 arg1` but `this` + stream pointer), inside the address range
-reserved for the sound thread; the same one-line TARGET_PC signature fix as fn_80063BE0
+reserved for the sound thread; the same one-line TARGET_PC signature fix as saveBlock16Write
 waits for approval. Button icons in the help bar (#P escapes) are not drawn yet.
 
 ## Round 7 (2026-11-15 day): file menu to the first chapter's text
 
 Title -> File Menu -> new file -> New Game -> slot -> difficulty (text correct) -> chapter
 start: the slot is saved, read back and verified, and the chapter script starts. It stops at
-the first tutorial text box (rL fn_80148D44: no window, because the text string is read as a
+the first tutorial text box (rL talkMessageUpdate: no window, because the text string is read as a
 short string). Script: tools/port/playtest (merged from the playtest thread) or
 FE10_AUTOPRESS="3050:0x10,3450:0x100,4700:0x100,5800:0x100:5,7600:0x100:5,8000:0x100:5"
 with a fresh NAND folder.
@@ -250,19 +250,19 @@ kept big-endian with BE accessors), then the talk window.
 
 ## THP movies (branch port-thp, 2026-11-16)
 
-The game's own THP player (rI fn_80234F1C..fn_80238EDC, DolphinSDK THPPlayer shape) now plays
+The game's own THP player (rI displayInitHardware..fileNodeFlagsTest, DolphinSDK THPPlayer shape) now plays
 movies: title movie (gop_no_g), chapter cards (chapter_n), the prologue intro (s1).
 * Decoding: `port/rvl-extra/thp_host.cpp` forwards THPInit / THPVideoDecode / THPAudioDecode
   (fn_8032D5A8 / fn_8032A274 / fn_8032D644) to Aurora's THP module (`AURORA_ENABLE_THP ON`,
   aurora::thp); output = GX-tiled I8 planes as on the Wii, host-endian s16 audio.
-* Big-endian file data swapped once: header/component infos on open (fn_80236384), the frame
-  header (next/prev size + component sizes) after each read (read thread fn_80237B78), the
-  frame offset table and the whole in-memory movie (fn_80236A5C), volume table lbl_80390B58.
+* Big-endian file data swapped once: header/component infos on open (moviePlayerOpenFile), the frame
+  header (next/prev size + component sizes) after each read (read thread movieIoThreadMain), the
+  frame offset table and the whole in-memory movie (moviePlayerStartTransfer), volume table lbl_80390B58.
 * Split file statics mapped onto the Wii objects (player lbl_80420420, queues/threads of the
   read, video and audio units), message queue senders/receivers with 32-bit slots fixed.
 * Audio: THPPlayerInit is forced to mode 0 on the host (the sound engine has no AI callback to
   chain); snd_output.cpp mixes the AI block host-endian in right/left order.
-* Audio timing (fix 2026-11-23, branch fix-thp-audio): the AI DMA callback (fn_80237428, one
+* Audio timing (fix 2026-11-23, branch fix-thp-audio): the AI DMA callback (thpAudioDmaCallback, one
   96-sample block per call) runs as a posted interrupt, several ms after the mixer asks for it.
   The mixer used to read the block only if that callback had finished within the same 3 ms
   frame, so ~75 % of the movie audio frames were silent and blocks were skipped (chopped
@@ -273,13 +273,13 @@ movies: title movie (gop_no_g), chapter cards (chapter_n), the prologue intro (s
   fe10_os_console_ns was 1000x too large, which made the fast-forward mixer pacing run away.
   Check: title movie gop_no_g, 4096-sample chunks vs an ffmpeg decode: 90 % > 30 dB, all > 20 dB
   (median 39 dB = ADPCM rounding difference), speed ratio 1.0001 (fast mode, deterministic).
-* Draw-queue callback fn_800D1B4C takes its colour by address (fn_8007F048 case 12, Wii ABI).
+* Draw-queue callback moviePlayerDrawScaled takes its colour by address (drawQueuedObject case 12, Wii ABI).
 * s1.thp in this dump (RFEE01 Rev 1 WBFS) has ~74 KB of garbage at 0x5f5c00..0x608000
   (alternating 16-byte patterns: AES-decrypted blank sectors), over frames 322-325; all other
   21 movies walk cleanly and a fresh `dtk vfs cp` gives the same bytes. The game itself cannot
   play past it: in Dolphin the read thread takes a garbage frame length, OSReport "DVDRead():
   specified area is out of the file" and the picture freezes ~11 s in for good (2026-11-21).
-  The host read thread (fn_80237B78) recovers instead (branch port-thp-fix): a damaged frame
+  The host read thread (movieIoThreadMain) recovers instead (branch port-thp-fix): a damaged frame
   (component sizes beyond the frame, audio channel larger than its component, implausible next
   size) is replaced by the last good frame with silenced audio; when the next size is garbage
   it resyncs on the first offset where three frames link up (frame size = header + components
@@ -291,13 +291,13 @@ movies: title movie (gop_no_g), chapter cards (chapter_n), the prologue intro (s
 
 Symptom: Micaiah, Edward and the bandits on bmap0101 lay almost flat with limbs spread.
 Cause: map unit skeletons use rotation order 7 (`+0xEC & 0xF`, set at runtime), the
-sine-table path of rA fn_8001D748, which converts the angle with `__cvt_fp2unsigned`
+sine-table path of rA matrixFromEulerDegrees, which converts the angle with `__cvt_fp2unsigned`
 (fn_8028C1A0). All game callers declare it `(f32)`, the host definition in os_rvl.cpp took
 a `double`, so it read d0 instead of s0 and returned 0: every joint rotation (R and joint
 orient) became the identity. Fixed by taking a `float`.
 
 Check tool: `FE10_TRACE_POSE=NODES[:EVERY[:MAX]]` prints the local node matrices after
-fn_8000C920 for models with NODES nodes (Micaiah `ymu/mikaya1` = 50); compare with
+gAnimModelUpdate for models with NODES nodes (Micaiah `ymu/mikaya1` = 50); compare with
 `GNode.local_matrix` of `GAnim.sample` in tools/formats/gmodel.py. After the fix wait_1.ga
 matches to 0.0007. Lesson: host definitions of MWCC runtime helpers must use the argument
 type the game's prototypes use (f32 arrives in s0 on arm64, a double in d0).
@@ -312,7 +312,7 @@ only in not frame-locked animation: menu emblem, THP background movie phase).
 
 * Clock (os_rvl.cpp `gFast`, `gSkip`): while every game thread is blocked, the console clock
   jumps to the next alarm (normally the next VI retrace) instead of waiting for it. The game's
-  idle function (OSSetIdleFunction thread, fn_800227BC, priority 31) spins in game code and
+  idle function (OSSetIdleFunction thread, taskRootIdleFunction, priority 31) spins in game code and
   never blocks, so the timer thread signals it (SIGUSR2 -> preemptHandler -> poll ->
   `idleSkip`) and the jump happens on the CPU at that poll point. Game code sees time pass
   normally while it runs and gets every retrace one by one: frame-keyed `FE10_AUTOPRESS` and
@@ -334,7 +334,7 @@ only in not frame-locked animation: menu emblem, THP background movie phase).
 * Vsync is off while fast forward or turbo is on (mods.cpp applyGraphics).
 * Interactive: the turbo setting "Max" in the mod menu page "Tempo" (`[speed] turbo_factor =
   max`) switches fast forward on while the turbo key is held/toggled.
-* Found on the way: rJ fn_8007F048 (2D prims) and rG fn_800C99DC (font glyph quads) wrote
+* Found on the way: rJ drawQueuedObject (2D prims) and rG tileSpriteDraw (font glyph quads) wrote
   every vertex through a store fault on the write-gather pipe; they use fe10/wgpipe.h now
   (TARGET_PC only, ppcheck identical). That was about two thirds of the main thread's time.
   The other compiled files followed (branch port-wgpipe, 2026-11-16): 47 more game files
@@ -342,11 +342,11 @@ only in not frame-locked animation: menu emblem, THP background movie phase).
   -> lane, union macros -> `fe10_wgpipe`, pointer locals -> `auto* p = &fe10_wgpipe.lane`),
   ppcheck identical for all 50 edited files. `FE10_TRACE_WGPIPE=1` counts the stores that
   still take the fault path per function and prints them at FE10_QUIT_FRAME: with press6.txt
-  to frame 24100, 1.51 million before (fn_800F8044/fn_800F22E8 map units, fn_80020354/
-  fn_80020764 models, fn_8017659C, fn_80140E68, fn_80235FF4, ...), 0 after; run time 52-56 s
+  to frame 24100, 1.51 million before (minimapUnitMarkerDraw/fn_800F22E8 map units, screenRectDrawColourAtDepth/
+  screenRectDrawCornerAlpha models, textureRectBlurDraw, mapWaterReflectionRender, movieFrameQuadDraw, ...), 0 after; run time 52-56 s
   -> 48-49 s (about 10 %); screenshots at 11 frames identical except not frame-locked
   animation, which varies the same between two runs of the old build. THP read thread
-  fn_80237B78: a frame whose audio header claims more data than its component (s1.thp frame
+  movieIoThreadMain: a frame whose audio header claims more data than its component (s1.thp frame
   322 in this dump) is reported as a read error; fast forward decoded it and crashed in
   THPAudioDecode.
 
@@ -425,13 +425,13 @@ Input to reach it (fresh NAND, `--fast --sound`; without sound the prologue intr
 new_game.scn up to the slot, then `press 5300 2` and `press F 2 5` every 400 frames from
 5700. Prompt at ~23400-23800, demonstration from ~24000, map with both units at ~24300.
 Next stop: the demonstration's battle preview (frame ~31000, after "In this case, there's only
-one enemy") crashes in rE fn_800ED918: BtlProc and Handle (fn_800ECCCC.c) are host-layout
+one enemy") crashes in rE battleSeqEventInit: BtlProc and Handle (fn_800ECCCC.c) are host-layout
 views of Wii-layout objects (`HandleActor(h)` reads a 64-bit pointer from a 32-bit slot).
 
 ## Dark lines across portraits (2026-12-12)
 
-A portrait (`Face/*.cms` image 0) has transparent holes where the eyes and the mouth go; `fn_800C5A34` and
-`fn_800C57B0` draw these as sprites exactly the size of the hole. Above 1:1 scale a pixel centre can lie exactly on the
+A portrait (`Face/*.cms` image 0) has transparent holes where the eyes and the mouth go; `faceEyeDraw` and
+`faceMouthDraw` draw these as sprites exactly the size of the hole. Above 1:1 scale a pixel centre can lie exactly on the
 common edge (at 1440 lines the scale is 45/14: every 14th line of the 608x448 picture): the sprite does not cover its
 bottom edge, the portrait samples the hole, and the background shows as a one-pixel line. Seen with `MICAIAH_B` at
 3440x1440, under one eye and under the mouth.

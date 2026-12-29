@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern s32 lbl_804CB7C8;
 #if TARGET_PC
@@ -10,7 +11,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_8010AF20(s32 arg0) {
+effectRecordAt(s32 arg0) {
     if ((s32) lbl_804CB7C8 < arg0) {
         return 0;
     }

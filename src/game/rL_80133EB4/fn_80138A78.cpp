@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Minimap start: allocates the render target and queues the capture of the map. */
 #include "game/rL_80133EB4/map3d.h"
 #if TARGET_PC
@@ -23,13 +24,13 @@ extern u8 lbl_803EC898[];
 extern u8 lbl_80386090[];
 extern Mini* fn_80079150(int);
 extern int fn_8030585C(u16, u16, int, int, int);
-extern void* fn_80078D9C(int, char*, int);
+extern void* heapAllocFileCacheMode(int, char*, int);
 extern void DCInvalidateRange(void*, u32);
-extern void fn_801384E4(MapModel*);
-extern void fn_80138628(MapModel*);
-extern void fn_80010788(int, int, void (*)(MapModel*), MapModel*);
-extern void fn_801CC2BC(Mesh*, int, int);
-extern void fn_80081194(void*, void*);
+extern void mapOverviewCameraSetup(MapModel*);
+extern void mapOverviewCopyToTexture(MapModel*);
+extern void sceneCallbackRegister(int, int, void (*)(MapModel*), MapModel*);
+extern void sceneryEntryUpdate(Mesh*, int, int);
+extern void spriteCreateActive(void*, void*);
 
 static inline BOOL IsShadow() {
     BOOL r = 1;
@@ -47,7 +48,7 @@ static inline void Cull(MapModel* mm) {
     }
 }
 static inline void Start(MapModel* mm) {
-    fn_80010788(1, 0x41, fn_801384E4, mm);
+    sceneCallbackRegister(1, 0x41, mapOverviewCameraSetup, mm);
     if (mm->x04) {
         int i; Mesh* m = mm->mesh;
         for (i = 0; i < mm->nMesh; i++, m++) m->flags &= ~0x20;
@@ -55,11 +56,11 @@ static inline void Start(MapModel* mm) {
     if (IsShadow()) Cull(mm);
     {
         int i; Mesh* m = mm->mesh;
-        for (i = 0; i < mm->nMesh; i++, m++) fn_801CC2BC(m, 0, 0);
+        for (i = 0; i < mm->nMesh; i++, m++) sceneryEntryUpdate(m, 0, 0);
     }
-    fn_80010788(3, 0x9D, fn_80138628, mm);
+    sceneCallbackRegister(3, 0x9D, mapOverviewCopyToTexture, mm);
 }
-void fn_80138A78(MapModel* mm, void* proc, f32 x, f32 y, f32 s, f32 mn, f32 w, f32 h) {
+void mapOverviewCreate(MapModel* mm, void* proc, f32 x, f32 y, f32 s, f32 mn, f32 w, f32 h) {
     lbl_804CB85C = fn_80079150(0x20);
     lbl_804CB85C->x = x;
     lbl_804CB85C->y = y;
@@ -75,12 +76,12 @@ void fn_80138A78(MapModel* mm, void* proc, f32 x, f32 y, f32 s, f32 mn, f32 w, f
         lbl_804CB85C->sy *= h / w;
     }
     int sz = fn_8030585C((u16)w, (u16)h, 4, 0, 0);
-    lbl_804CB85C->tex = fn_80078D9C(-sz, lbl_803694D4 + 0x103, 0);
+    lbl_804CB85C->tex = heapAllocFileCacheMode(-sz, lbl_803694D4 + 0x103, 0);
     DCInvalidateRange(lbl_804CB85C->tex, sz);
     if (proc == 0) {
         Start(mm);
     } else {
-        fn_80081194(lbl_80386090, proc);
+        spriteCreateActive(lbl_80386090, proc);
     }
 }
 }

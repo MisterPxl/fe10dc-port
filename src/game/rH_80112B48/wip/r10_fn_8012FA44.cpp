@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_8012FA44: 39 words: zero constant and first camera swapped (r28/r29). Needs file statics at lbl_804133B8. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. cameraSystemInit: 39 words: zero constant and first camera swapped (r28/r29). Needs file statics at lbl_804133B8. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -66,7 +67,7 @@ public:
 #endif
 extern Cam* lbl_804CB81C;
 struct Fl { u8 pad[0x93c]; f32 x; f32 y; u8 pad2[8]; f32 z; };
-extern View* fn_8000F470(void);
+extern View* gCameraGetActive(void);
 struct C1 { u8 b[0x70]; };
 struct C2 { u8 b[0x74]; };
 #if TARGET_PC
@@ -83,7 +84,7 @@ static C2 s2;
 #endif
 static inline void CamI(Cam* c) {
     c->mode = 0;
-    c->view = fn_8000F470();
+    c->view = gCameraGetActive();
     c->b.x = 0.0f; c->a.x = 0.0f;
     c->b.y = 40.0f; c->a.y = 40.0f;
     {
@@ -105,7 +106,7 @@ static inline void CamI(Cam* c) {
 }
 static inline void CamJ(Cam* c, int z) {
     c->mode = z;
-    c->view = fn_8000F470();
+    c->view = gCameraGetActive();
     c->b.x = 0.0f; c->a.x = 0.0f;
     c->b.y = 40.0f; c->a.y = 40.0f;
     {
@@ -125,7 +126,7 @@ static inline void CamJ(Cam* c, int z) {
     c->v68 = 1.0f;
     }
 }
-void fn_8012FA44(void) {
+void cameraSystemInit(void) {
     CamI((Cam*)&s0);
     CamI((Cam*)&s1);
     CamI((Cam*)&s2);

@@ -1,4 +1,5 @@
-/* Round 20, functionally equal (check_regs.py: regs): fn_800C7A98. Self-contained: fn_800C725C.cpp with its exported bodies removed plus the function.
+#include "game/names.h"
+/* Round 20, functionally equal (check_regs.py: regs): sheetCacheRelease. Self-contained: fn_800C725C.cpp with its exported bodies removed plus the function.
    Uses the four pooled file statics of fn_800C7850.cpp (same translation unit in the original; base ...bss.0 = lbl_803E7200,
    check_regs.py cannot verify that one reference, check_func.py --symbol-map ../fn_800C7850.symbols.json does). */
 /* symcheck: (a) block 3: temporaries in other volatile registers, both sthx stores equal; leftover r3 at blr of a void function (clean with --ret=none). */
@@ -19,17 +20,17 @@ extern u32 lbl_804CB700;
 extern const f32 lbl_804CD560;
 extern const f32 lbl_804CD588;
 
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
-void* fn_80081050(void*, void*);
-void* fn_80081194(void*, void*);
-void fn_80081A90(void*);
-void fn_800C3E70(void*, char*);
-void fn_80006A2C(void*);
-void* fn_800C3FD0(void*);
-void fn_800068EC(void*, char*, int);
-void fn_800C3EE0(void*, u16);
-void fn_800C3F64(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
+void* procCreate(void*, void*);
+void* spriteCreateActive(void*, void*);
+void nodeDestroy(void*);
+void facePathForSheet(void*, char*);
+void tplRelease(void*);
+void* faceIdDummy(void*);
+void tplLoadAndBindFlags(void*, char*, int);
+void faceFilePreloadForKey(void*, u16);
+void faceImageNameBuild(void*);
 
 struct FaceX {
     u8 pad[0x40];
@@ -45,27 +46,27 @@ struct FadeP {
     int t;
     int from;
 };
-void fn_800C725C(FadeP* p);
+void faceFadeInUpdate(FadeP* p);
 
-FadeP* fn_800C7324(int idx, int n, void* parent);
+FadeP* faceFadeInStart(int idx, int n, void* parent);
 
-void fn_800C73D0(FadeP* p);
+void faceFadeOutInit(FadeP* p);
 
-void fn_800C7400(FadeP* p);
+void faceFadeOutUpdate(FadeP* p);
 
 
 static inline void FaceFree(FaceX* f) {
     if (f != NULL) {
         void** s = &lbl_803E50D0[f->id];
         if (*s != NULL) {
-            fn_80081A90(*s);
+            nodeDestroy(*s);
         }
         *s = NULL;
     }
 }
-void fn_800C74F0(FadeP* p);
+void faceFadeReleaseHook(FadeP* p);
 
-FadeP* fn_800C755C(int idx, int n, void* parent);
+FadeP* faceFadeOutStart(int idx, int n, void* parent);
 
 
 struct DimP {
@@ -77,9 +78,9 @@ struct DimP {
     int to;
     int mode;
 };
-void fn_800C7680(DimP* p);
+void faceBrightProcUpdate(DimP* p);
 
-DimP* fn_800C777C(int idx, int to, int n, void* parent);
+DimP* faceBrightSpawn(int idx, int to, int n, void* parent);
 
 
 /* Face resource cache: up to 8 loaded faces */
@@ -107,11 +108,11 @@ extern FaceCache lbl_803E7200;
 
 #pragma pop
 
-void fn_800C7B14();
+void heapReleaseHookNop();
 
-void fn_800C7B18(void* name, int f);
+void facePreloadForId(void* name, int f);
 
-void fn_800C7B50(void* name);
+void faceFileIsReadyForId(void* name);
 
 
 /* lbl_804CB6D4: pad/input state object */
@@ -123,15 +124,15 @@ struct PadS {
 };
 
 extern PadS* lbl_804CB6D4;
-u32 fn_800C7F90();
+u32 fadeOverlayIsRunning();
 
-BOOL fn_800C7FA0();
+BOOL scriptFadeIsBlackHolding();
 
-BOOL fn_800C7FC4();
+BOOL scriptFadeIsWhiteHolding();
 
-u16 fn_800C7FE8();
+u16 fadeOverlayGetStateBits();
 
-u8 fn_800C7FF4();
+u8 fadeOverlayGetKind();
 
 
 } // extern "C"
@@ -154,8 +155,8 @@ static s16 sDel[8];
 static s16 sRef[8];
 #endif
 extern "C" {
-void fn_800C7A98(void* name) {
-    void* k = fn_800C3FD0(name);
+void sheetCacheRelease(void* name) {
+    void* k = faceIdDummy(name);
     for (int i = 0; i < 8; i++) {
         if (k == sKey[i]) {
             sDel[i] = 2;

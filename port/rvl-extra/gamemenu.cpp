@@ -12,7 +12,7 @@
    Drawn with Dear ImGui's foreground draw list (Aurora uploads RGBA textures for it) on the game
    thread inside Aurora's ImGui frame; input comes from the port's logical actions (input.cpp:
    the directions, Confirm, Cancel) plus the mouse. Sounds are the game's own
-   SFX_SYS_* effects (fn_80253EE4, as the file menu calls them).
+   SFX_SYS_* effects (soundSfxStart, as the file menu calls them).
 
    Pages are lists of rows (fe10/gamemenu.h) built every frame by the code that owns the
    settings. */
@@ -49,11 +49,12 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#include "fe10/names.h"
 
 bool fe10_dvd_read_disc(const std::string& path, std::vector<uint8_t>& out);   /* dvd_rvl.cpp */
 extern "C" {
 void* fe10_alloc(size_t size, size_t align);   /* os_min.cpp: memory inside the game window */
-void fn_80253EE4(const char* name, float vol);  /* game: play a sound effect by name */
+void soundSfxStart(const char* name, float vol);  /* game: play a sound effect by name */
 }
 
 namespace {
@@ -527,7 +528,7 @@ void sound(const char* name) {
         memcpy(d, name, n);
         it = names.emplace(name, d).first;
     }
-    fn_80253EE4(it->second, 0.f);
+    soundSfxStart(it->second, 0.f);
 }
 
 /* ------------------------------------------------------------------ pages */
@@ -1492,7 +1493,7 @@ void fe10_gamemenu_message(const std::string& text_, int frames, bool warn) {
 extern "C" {
 
 /* ---- title / file menu: "(-) Mod Settings" in the help bar, Wii Minus (pad Select / key M) opens
-   the menu. Hook in rF fn_80194840 (help text) and fe10_filemenu_active (rF fn_801945C0.cpp). */
+   the menu. Hook in rF fileMenuSetHelpText (help text) and fe10_filemenu_active (rF fn_801945C0.cpp). */
 int fe10_filemenu_active(void);
 void fe10_filemenu_help(char* text, int size, const char* confirm) {
     /* the help bar glyphs are "#Pxxx" cells of window/icon.cms; 0x60.. = Wii Remote row, Minus = 0x73

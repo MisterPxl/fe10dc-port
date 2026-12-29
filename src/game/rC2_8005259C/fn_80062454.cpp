@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" void fn_80062454(GameData* g) {
+extern "C" void hudPresetPlain(GameData* g) {
 #if TARGET_PC
-    fn_80138FF8(fn_8013B9A8());
+    sceneryEntriesApplyOnLoad(sceneryRootGet());
 #else
-    fn_8013B9A8();
-    fn_80138FF8();
+    sceneryRootGet();
+    sceneryEntriesApplyOnLoad();
 #endif
-    fn_8012FF30();
+    cameraSnapFocusAndEye();
 }

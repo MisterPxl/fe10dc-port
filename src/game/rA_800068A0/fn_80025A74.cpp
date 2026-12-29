@@ -1,4 +1,5 @@
-/* fn_80025A74: exact (round 25). From equiv/fn_80025A74.cpp: the two objects are built by an inline derived constructor cD that first calls the base constructor cB (base vtable store, overwritten later), then sets the pointer and the derived vtable; statements in address order. */
+#include "game/names.h"
+/* mapMenuDefinitionsStaticInit: exact (round 25). From equiv/fn_80025A74.cpp: the two objects are built by an inline derived constructor cD that first calls the base constructor cB (base vtable store, overwritten later), then sets the pointer and the derived vtable; statements in address order. */
 /* Static initialiser of the pad unit (names guessed). Written as plain
    stores; the original is the compiler-generated __sinit of roughly
 
@@ -44,7 +45,7 @@ extern Obj lbl_804CB170;
 
 static inline void cB(Obj* o) { o->vt = lbl_80383F28; }
 static inline void cD(Obj* o, void* p) { cB(o); o->p = p; o->vt = lbl_80380360; }
-void fn_80025A74(void) {
+void mapMenuDefinitionsStaticInit(void) {
     lbl_804CB148 = lbl_80379230;
     lbl_804CB14C = lbl_803791D8;
     lbl_804CB150 = lbl_80379180;

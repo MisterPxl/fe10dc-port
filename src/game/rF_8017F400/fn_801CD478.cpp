@@ -1,4 +1,5 @@
-/* fn_801CD478: map object (bridge/plate) update: bend its bones under units standing on it, write the bone heights into
+#include "game/names.h"
+/* sceneryEntryNodeHeightUpdate: map object (bridge/plate) update: bend its bones under units standing on it, write the bone heights into
  * the map height tables, set the units' heights, then refresh the world matrices. */
 #include "game/rF_8017F400/types.h"
 #pragma use_lmw_stmw off
@@ -32,20 +33,20 @@ typedef struct HMap {
 extern HMap lbl_803EC898;
 extern MUnit* lbl_804CB810;
 extern char lbl_8036E9AC[];
-extern BAnim* fn_80007EE4(void*);
-extern Mat34* fn_800080B8(void*);
-extern Mat34* fn_800080E4(void*);
-extern void fn_8010E41C(u8*, int);
-extern void fn_801CD05C(void*, BN*, Mat34*, f32, f32);
-extern void fn_80007860(void*, int, Mat34*);
-extern void fn_8001E9E4(Mat34*, Vec3*);
-extern int fn_80007630(void*, const char*);
-extern f32 fn_80113F00(void*, f32, f32);
+extern BAnim* gActorOwnerSkeleton(void*);
+extern Mat34* gActorInheritedPoseMatrices(void*);
+extern Mat34* gActorInheritedBoneMatrices(void*);
+extern void armyRelationTableBuild(u8*, int);
+extern void nodeShiftByUnitDistance(void*, BN*, Mat34*, f32, f32);
+extern void gActorBoneSocketWorldPlace(void*, int, Mat34*);
+extern void matrixGetTranslation(Mat34*, Vec3*);
+extern int gActorFindBoneByName(void*, const char*);
+extern f32 mapHeightAt(void*, f32, f32);
 extern void fn_80312378(void*, void*, void*);
-extern void fn_8001CD78(void*);
+extern void gActorSkinVerticesCompute(void*);
 static inline MUnit* UnitAt(int id) { return (u8)id ? &lbl_804CB810[(u8)id - 1] : 0; }
 #define LIVE(nd) (((nd)->xc & 1) && (nd)->x8 && (nd)->x0)
-void fn_801CD478(MObj* o) {
+void sceneryEntryNodeHeightUpdate(MObj* o) {
     /*P*/
     BAnim* an;
     Mat34* mB;
@@ -71,15 +72,15 @@ void fn_801CD478(MObj* o) {
     u8 tbl[0xB];
     MUnit* list[0x20];
     a = o->mdl;
-    an = fn_80007EE4(a);
-    mA = fn_800080B8(a);
-    mB = fn_800080E4(a);
+    an = gActorOwnerSkeleton(a);
+    mA = gActorInheritedPoseMatrices(a);
+    mB = gActorInheritedBoneMatrices(a);
     x0 = o->x0l;
     y0 = o->y0l;
     x1 = o->x1l;
     y1 = o->y1l;
     n = 0;
-    fn_8010E41C(tbl, 3);
+    armyRelationTableBuild(tbl, 3);
     for (id = 1; id <= 0xFE; id++) {
         MUnit* u = UnitAt(id);
         if (u->person && tbl[u->team[8]]) {
@@ -92,7 +93,7 @@ void fn_801CD478(MObj* o) {
     if (n > 0) {
         for (i1 = 0, nd1 = an->nodes; i1 < an->n; i1++, nd1++) {
             if (LIVE(nd1)) {
-                for (j1 = 0, p1 = list; j1 < n; p1++, j1++) fn_801CD05C(a, nd1, mA, (*p1)->x, (*p1)->y);
+                for (j1 = 0, p1 = list; j1 < n; p1++, j1++) nodeShiftByUnitDistance(a, nd1, mA, (*p1)->x, (*p1)->y);
             }
         }
     }
@@ -102,8 +103,8 @@ void fn_801CD478(MObj* o) {
                 Mat34 t;
                 Vec3 v;
                 int tx, ty, h;
-                fn_80007860(a, nd2->xEC >> 20, &t);
-                fn_8001E9E4(&t, &v);
+                gActorBoneSocketWorldPlace(a, nd2->xEC >> 20, &t);
+                matrixGetTranslation(&t, &v);
                 { f32 sc = lbl_803EC898.scale; tx = 0.5f + v.x; ty = 0.5f + v.y; h = v.z / sc; }
                 if (tx <= x1 && ty <= y1) {
                     lbl_803EC898.hA[(s8)tx + (s8)ty * 0x40][0] = h;
@@ -125,13 +126,13 @@ void fn_801CD478(MObj* o) {
         }
     }
     {
-    int j = fn_80007630(a, lbl_8036E9AC + 0x2E);
+    int j = gActorFindBoneByName(a, lbl_8036E9AC + 0x2E);
     if (j >= 0) {
         Mat34 t;
         Vec3 v;
         int tx, ty, h, k, idx;
-        fn_80007860(a, an->nodes[j].xEC >> 20, &t);
-        fn_8001E9E4(&t, &v);
+        gActorBoneSocketWorldPlace(a, an->nodes[j].xEC >> 20, &t);
+        matrixGetTranslation(&t, &v);
         { f32 sc = lbl_803EC898.scale; tx = v.x; ty = v.y; h = v.z / sc; }
         idx = (s8)tx + (s8)ty * 0x40;
         for (k = 0; k < 4; k++) {
@@ -143,14 +144,14 @@ void fn_801CD478(MObj* o) {
     if (n > 0) {
         for (j3 = 0, p3 = list; j3 < n; p3++, j3++) {
             MUnit* u = *p3;
-            u->z = fn_80113F00(&lbl_803EC898, u->x, u->y);
+            u->z = mapHeightAt(&lbl_803EC898, u->x, u->y);
         }
     }
     if (mB) {
         for (i4 = 0, nd4 = an->nodes; i4 < an->n; i4++, nd4++) {
             if (LIVE(nd4)) fn_80312378(&mA[nd4->xEC >> 20], &nd4->x10, &mB[nd4->xEC >> 20]);
         }
-        fn_8001CD78(a);
+        gActorSkinVerticesCompute(a);
     }
 }
 }

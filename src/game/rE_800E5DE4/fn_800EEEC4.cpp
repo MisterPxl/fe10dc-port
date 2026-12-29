@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -9,27 +10,27 @@ extern "C" {
 extern int lbl_804CA498;
 extern int lbl_804CA49C;
 extern int lbl_804CA4A0;
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-extern void fn_8007E374(void*, int, int);
+extern void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7F4(void);
-extern void fn_8007E720(f32);
-extern void* fn_800CD204(int);
-extern void fn_80176B54(int, int, int, void*, int, int, int, int, int, int);
-extern void fn_800800D4(int);
-extern void fn_80080430(f32, f32, f32, f32, f32, f32);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_800803C8(f32, f32, f32, f32);
-extern void fn_800808F8(f32, f32);
-void fn_800EEEC4(GProc* p, int alpha, int idx, int flag, f32 x, f32 y) {
+extern void gfxSetAlphaScale(u8);
+extern void gfxResetState(void);
+extern void gfxDepthAdd(f32);
+extern void* textColourGet(int);
+extern void numberDrawDigits(int, int, int, void*, int, int, int, int, int, int);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRectOffset(f32, f32, f32, f32, f32, f32);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxSetQuadUvRect(f32, f32, f32, f32);
+extern void gfxSetQuadCorner2Pos(f32, f32);
+void gaugeIconDraw(GProc* p, int alpha, int idx, int flag, f32 x, f32 y) {
 /*P*/
     int d;
     int c;
@@ -56,24 +57,24 @@ void fn_800EEEC4(GProc* p, int alpha, int idx, int flag, f32 x, f32 y) {
     if (p->b47 == 0) c = 0x40;
     d = 0x58;
     if (p->b47 == 0) d = 0x48;
-    fn_8007E154();
-    fn_8007E4E4(x + ofs, y, z, 1.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(x + ofs, y, z, 1.0f);
     f2 = fl | 1;
-    fn_8007E374(p->font, a + idx, f2);
-    fn_8007E7DC(alpha);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, c, d);
-    fn_80080578(0);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E720(-0.1f);
-    fn_8007E374(p->font, b + idx, f2);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, c, d);
-    fn_80080578(0);
-    fn_80080308();
-    fn_8007E7F4();
+    gfxStateLoadSheetTexture(p->font, a + idx, f2);
+    gfxSetAlphaScale(alpha);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, c, d);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxDepthAdd(-0.1f);
+    gfxStateLoadSheetTexture(p->font, b + idx, f2);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, c, d);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxResetState();
 }
 }

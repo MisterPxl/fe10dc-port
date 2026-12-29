@@ -1,13 +1,14 @@
+#include "game/names.h"
 /* r19: copied from wip/fn_802828B4_r17.cpp; `sched` level (same instructions per basic block, order differs). */
-/* NEAR MISS: fn_802828B4, 2 words short, 18 masked lines. The 0x1A flag term wants extrwi/neg/or/srawi (bitfield-like test); registers after that. */
+/* NEAR MISS: sysMessWinInit, 2 words short, 18 masked lines. The 0x1A flag term wants extrwi/neg/or/srawi (bitfield-like test); registers after that. */
 /* Confirm dialog: layout from two messages and the YES/NO labels */
 #include "game/rN_8025EEF0/calls.h"
 
 extern "C" {
 void* memset(void* p, int v, u32 n);
 void* memcpy(void* d, const void* s, u32 n);
-int fn_800CA3DC(const char* s, int a, f32 v);
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
+int textWidthEscaped(const char* s, int a, f32 v);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
 extern char lbl_80373AA0[];
 
 struct Dlg {
@@ -18,7 +19,7 @@ struct Dlg {
     s8 cnt[2];
 };
 
-void fn_802828B4(Dlg* d, const char** msg, int flag, s16 type) {
+void sysMessWinInit(Dlg* d, const char** msg, int flag, s16 type) {
 /*P*/
     int i;
     const char* st;
@@ -50,7 +51,7 @@ void fn_802828B4(Dlg* d, const char** msg, int flag, s16 type) {
         break;
     }
     for (i = 0; i < 2; i++) {
-        s = fn_800D0864(msg[i]);
+        s = messageTextResolve(msg[i]);
         msg[i] = s;
         n = 0;
         st = s;
@@ -61,7 +62,7 @@ void fn_802828B4(Dlg* d, const char** msg, int flag, s16 type) {
                 if (n > 0) memcpy(d->line[i][k], st, n);
                 d->line[i][k][n] = 0;
                 {
-                    f32 w = fn_800CA3DC(d->line[i][k], -1, 1.0f);
+                    f32 w = textWidthEscaped(d->line[i][k], -1, 1.0f);
                     if (w > d->x1C) d->x1C = w;
                 }
                 k++;
@@ -82,8 +83,8 @@ int a = (d->x12 & 4) ? 0x28 : 0;
 int b = ((u16)((d->x12 >> 1) & 1) != 0) ? 0x1A : 0;
 d->x1E = d->cnt[0] * 0x14 + (d->cnt[1] ? d->cnt[1] * 0x14 + 8 : 0) + b + (a + 0x20);
     }
-    w1 = (s16)fn_800CA3DC(fn_800D0864(lbl_80373AA0), -1, 1.0f);
-    w2 = (s16)fn_800CA3DC(fn_800D0864(lbl_80373AA0 + 7), -1, 1.0f);
+    w1 = (s16)textWidthEscaped(messageTextResolve(lbl_80373AA0), -1, 1.0f);
+    w2 = (s16)textWidthEscaped(messageTextResolve(lbl_80373AA0 + 7), -1, 1.0f);
     {
         int a = (d->x12 & 4) ? 0x28 : 0;
         switch (d->x16) {
@@ -104,8 +105,8 @@ d->x1E = d->cnt[0] * 0x14 + (d->cnt[1] ? d->cnt[1] * 0x14 + 8 : 0) + b + (a + 0x
     }
     if ((d->x0 & 1) && d->xE > 0) {
         d->xE = d->xE - 1;
-        d->x2 = fn_8017F68C(d->x6, d->xA, d->x10 - d->xE, d->x10, 4);
-        d->x4 = fn_8017F68C(d->x8, d->xC, d->x10 - d->xE, d->x10, 4);
+        d->x2 = easeValue(d->x6, d->xA, d->x10 - d->xE, d->x10, 4);
+        d->x4 = easeValue(d->x8, d->xC, d->x10 - d->xE, d->x10, 4);
     }
 }
 }

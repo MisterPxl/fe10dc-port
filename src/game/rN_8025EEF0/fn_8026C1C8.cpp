@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* FE8 (Path of Radiance) save transfer: copies person data through a stream */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -12,7 +13,7 @@ struct BufData { u8* buf; u8* cur; int size; int sizeHi; u8 own; };
 class Buf : public BufData {
 public:
     void* vt;
-    void* v08() { return ((void*(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x08))(this); }   /* fn_8007A454: data */
+    void* v08() { return ((void*(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x08))(this); }   /* memRegionBegin: data */
     int v0C() { return ((int(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x0C))(this); }
     void* v10() { return ((void*(*)(Buf*))fe10_vslot((u32)(uintptr_t)vt, 0x10))(this); }
 };
@@ -34,39 +35,39 @@ extern u8 lbl_80380940[];
 extern char lbl_8037336C[];
 extern char lbl_804CA3B8[8];
 #if TARGET_PC
-FE10_PROTO void fn_8008A4B0(Reader* r, ptr32<const void> s, ...);
+FE10_PROTO void streamInitFile(Reader* r, ptr32<const void> s, ...);
 #else
-void fn_8008A4B0(Reader* r, const char* s, int a);
+void streamInitFile(Reader* r, const char* s, int a);
 #endif
-u32 fn_8008A1DC(Reader* r);
-int fn_8008A1A0(Reader* r);
-void fn_8008A5AC(Buf* w, u8 v);
+u32 streamReadU32Be(Reader* r);
+int streamReadU8(Reader* r);
+void streamWriteU8(Buf* w, u8 v);
 #if TARGET_PC
-FE10_PROTO void fn_80076D48(const char* s, p32arg);
+FE10_PROTO void residentSymbolAdd(const char* s, p32arg);
 #else
-void fn_80076D48(const char* s, u32 v);
+void residentSymbolAdd(const char* s, u32 v);
 #endif
-BOOL fn_8026C650(void* p, void* a);
-int fn_8026C75C(void*, Buf* w, void* src);
-void fn_80077174(const char* s);
-void fn_800763E0(void* p);
-void fn_8026CA0C(void*, u8* a);
-void fn_8026CDD0(void*, u8* a);
-int fn_8026C348(Buf* p, Buf* w);
-int fn_8026C4C0(Buf* p, Buf* w);
+BOOL fe8DataHeaderCheck(void* p, void* a);
+int fe8DataReadUnitsAndConvoy(void*, Buf* w, void* src);
+void residentSymbolRemove(const char* s);
+void fileEntryReleaseInternal(void* p);
+void inheritEntryStatsBuild(void*, u8* a);
+void fe8DataReadSupports(void*, u8* a);
+int fe8DataReadPersons(Buf* p, Buf* w);
+int fe8DataReadClasses(Buf* p, Buf* w);
 
 struct BufObj : public Buf { int m14; };
 
 static inline void readerDtor(Reader* r) {
     r->vt = lbl_80380940;
     if (r->own) {
-        fn_80078E24(r->buf);
+        gameHeapFree(r->buf);
         r->buf = 0;
         r->own = 0;
     }
 }
 
-BOOL fn_8026C1C8(BufObj* p, void* a, void* b) {
+BOOL fe8DataImportFile(BufObj* p, void* a, void* b) {
     Reader r;
     Reader& rr = r;
     u8* m;
@@ -75,161 +76,161 @@ BOOL fn_8026C1C8(BufObj* p, void* a, void* b) {
     r.size = 0;
     r.own = 0;
     r.vt = lbl_80380928;
-    m = (u8*)fn_80078CCC(0x2000, lbl_804CA3B8, 0);
+    m = (u8*)heapAllocActive(0x2000, lbl_804CA3B8, 0);
     r.buf = m;
     r.cur = m;
     r.size = 0x2000;
     r.own = 1;
-    if (fn_8026C650(p, b) == 0) {
+    if (fe8DataHeaderCheck(p, b) == 0) {
         readerDtor(&r);
         return 0;
     }
-    p->m14 = fn_8026C75C(p, p, b);
-    fn_80075D78((const char*)a);
-    fn_8026C348(p, (Buf*)&rr);
-    fn_8026C4C0(p, (Buf*)&rr);
-    fn_8026CA0C(p, (u8*)p->v08());
-    fn_8026CDD0(p, (u8*)p->v08());
-    fn_80077174(lbl_8037336C);
-    fn_80077174(lbl_8037336C + 5);
-    fn_800763E0(a);
+    p->m14 = fe8DataReadUnitsAndConvoy(p, p, b);
+    residentFileLoadLinked((const char*)a);
+    fe8DataReadPersons(p, (Buf*)&rr);
+    fe8DataReadClasses(p, (Buf*)&rr);
+    inheritEntryStatsBuild(p, (u8*)p->v08());
+    fe8DataReadSupports(p, (u8*)p->v08());
+    residentSymbolRemove(lbl_8037336C);
+    residentSymbolRemove(lbl_8037336C + 5);
+    fileEntryReleaseInternal(a);
     readerDtor(&r);
     return 1;
 }
 
-void fn_8008A5E4(Buf* w, int v);
-void fn_8008A48C(Reader* r, void* a);
-int fn_8008A1B4(Reader* r);
-void fn_8008A7D0(Buf* w, int a, int b);
+void streamWriteU32Be(Buf* w, int v);
+void streamInitRead(Reader* r, void* a);
+int streamReadU16Be(Reader* r);
+void streamWriteFill(Buf* w, int a, int b);
 
-int fn_8026C348(Buf*, Buf* w) {
+int fe8DataReadPersons(Buf*, Buf* w) {
     int n;
     int i;
     Reader r;
-    fn_8008A4B0(&r, lbl_8037336C + 0xA, 0);
-    n = fn_8008A1DC(&r);
+    streamInitFile(&r, lbl_8037336C + 0xA, 0);
+    n = streamReadU32Be(&r);
     if ((u32)n > 0x47) {
         n = 0x47;
     }
-    fn_80076D48(lbl_8037336C + 5, w->v10());
+    residentSymbolAdd(lbl_8037336C + 5, w->v10());
     for (i = 0; i < n; i++) {
-        fn_8008A5AC(w, i + 1);
+        streamWriteU8(w, i + 1);
         r.cur += 0x18;
-        fn_8008A1DC(&r);
+        streamReadU32Be(&r);
         r.cur += 0x1D;
-        fn_8008A5AC(w, 0);
-        { for (int j = 0; j < 8; j++) { int b = fn_8008A1A0(&r); fn_8008A5AC(w, b); } }
-        { for (int k = 0; k < 8; k++) { fn_8008A5AC(w, 0); } }
+        streamWriteU8(w, 0);
+        { for (int j = 0; j < 8; j++) { int b = streamReadU8(&r); streamWriteU8(w, b); } }
+        { for (int k = 0; k < 8; k++) { streamWriteU8(w, 0); } }
 #if TARGET_PC
         r.cur = (u8*)((FE10_PTRINT(r.cur) + 0x13) & ~(uintptr_t)3);
 #else
         r.cur = (u8*)(((u32)r.cur + 0x13) & ~3);
 #endif
     }
-    fn_8008A5AC(w, 0);
+    streamWriteU8(w, 0);
     readerDtor(&r);
     return n;
 }
 
 static inline const char* SS() { return lbl_8037336C; }
-int fn_8026C4C0(Buf*, Buf* w) {
+int fe8DataReadClasses(Buf*, Buf* w) {
     Reader r;
     int n;
     int v;
     int i;
-    fn_8008A4B0(&r, lbl_8037336C + 0x16, 0);
-    n = fn_8008A1DC(&r);
-    fn_80076D48(lbl_8037336C, w->v10());
+    streamInitFile(&r, lbl_8037336C + 0x16, 0);
+    n = streamReadU32Be(&r);
+    residentSymbolAdd(lbl_8037336C, w->v10());
     for (i = 0; i < n; i++) {
-        fn_8008A5AC(w, i + 1);
+        streamWriteU8(w, i + 1);
         r.cur += 0x14;
-        fn_8008A1DC(&r);
+        streamReadU32Be(&r);
         v = 0;
         { for (int m = 0; m < 5; m++) {
 #if TARGET_PC
-            const char* t = (const char*)fe10_p32(fn_8008A1DC(&r));
+            const char* t = (const char*)fe10_p32(streamReadU32Be(&r));
 #else
-            const char* t = (const char*)fn_8008A1DC(&r);
+            const char* t = (const char*)streamReadU32Be(&r);
 #endif
             if (t != 0 && fn_80291188(t, lbl_8037336C + 0x1F) == 0) {
                 v = 0x14;
             }
         } }
-        fn_8008A5AC(w, v);
+        streamWriteU8(w, v);
         r.cur += 0x18;
-        { for (int j = 0; j < 8; j++) { int b = fn_8008A1A0(&r); fn_8008A5AC(w, b); } }
-        { for (int k = 0; k < 8; k++) { int b = fn_8008A1A0(&r); fn_8008A5AC(w, b); } }
+        { for (int j = 0; j < 8; j++) { int b = streamReadU8(&r); streamWriteU8(w, b); } }
+        { for (int k = 0; k < 8; k++) { int b = streamReadU8(&r); streamWriteU8(w, b); } }
 #if TARGET_PC
         r.cur = (u8*)((FE10_PTRINT(r.cur) + 0x13) & ~(uintptr_t)3);
 #else
         r.cur = (u8*)(((u32)r.cur + 0x13) & ~3);
 #endif
     }
-    fn_8008A5AC(w, 0);
+    streamWriteU8(w, 0);
     readerDtor(&r);
     return n;
 }
 
-int fn_8026C75C(void*, Buf* w, void* src) {
+int fe8DataReadUnitsAndConvoy(void*, Buf* w, void* src) {
     int c1;
     Reader r;
     int c2;
     int i;
     c1 = 0;
     c2 = 0;
-    fn_8008A5E4(w, 0);
-    fn_8008A5E4(w, 0);
-    fn_8008A48C(&r, src);
+    streamWriteU32Be(w, 0);
+    streamWriteU32Be(w, 0);
+    streamInitRead(&r, src);
     r.cur += 0x70;
-    fn_8008A1DC(&r);
+    streamReadU32Be(&r);
     r.cur += 0x44;
-    fn_8008A1DC(&r);
+    streamReadU32Be(&r);
     r.cur += 0x214;
-    fn_8008A1DC(&r);
+    streamReadU32Be(&r);
     r.cur += 0x20;
-    fn_8008A1DC(&r);
+    streamReadU32Be(&r);
     for (i = 0; i < 0x9F; i++) {
-        int t = fn_8008A1B4(&r);
+        int t = streamReadU16Be(&r);
         if ((u16)t != 0) {
-            fn_8008A5AC(w, t);
+            streamWriteU8(w, t);
             {
-                int t2 = fn_8008A1B4(&r);
-                fn_8008A5AC(w, t2);
+                int t2 = streamReadU16Be(&r);
+                streamWriteU8(w, t2);
             }
             r.cur += 5;
             {
-                int t3 = fn_8008A1A0(&r);
-                fn_8008A5AC(w, t3);
+                int t3 = streamReadU8(&r);
+                streamWriteU8(w, t3);
             }
             r.cur += 0x10;
-            fn_8008A5AC(w, 0);
-            { for (int j = 0; j < 8; j++) { int b = fn_8008A1A0(&r); fn_8008A5AC(w, b); } }
+            streamWriteU8(w, 0);
+            { for (int j = 0; j < 8; j++) { int b = streamReadU8(&r); streamWriteU8(w, b); } }
             r.cur += 0x18;
             { for (int j = 0; j < 8; j++) {
-                if (fn_8008A1DC(&r) == 0xBB0100) {
+                if (streamReadU32Be(&r) == 0xBB0100) {
                     c1++;
                 }
             } }
-            { for (int j = 0; j < 8; j++) { int b = fn_8008A1A0(&r); fn_8008A5AC(w, b); } }
+            { for (int j = 0; j < 8; j++) { int b = streamReadU8(&r); streamWriteU8(w, b); } }
             r.cur += 0xE;
-            fn_8008A7D0(w, 8, 0);
-            { for (int j = 0; j < 8; j++) { int b = fn_8008A1A0(&r); fn_8008A5AC(w, b); } }
+            streamWriteFill(w, 8, 0);
+            { for (int j = 0; j < 8; j++) { int b = streamReadU8(&r); streamWriteU8(w, b); } }
             c2++;
             r.cur += 0x17;
         }
     }
-    fn_8008A5AC(w, 0);
-    fn_8008A1DC(&r);
+    streamWriteU8(w, 0);
+    streamReadU32Be(&r);
     { for (int j = 0; j < 0xC8; j++) {
-        if (fn_8008A1DC(&r) == 0xBB0100) {
+        if (streamReadU32Be(&r) == 0xBB0100) {
             c1++;
         }
     } }
-    fn_8008A1DC(&r);
+    streamReadU32Be(&r);
     i = w->v0C();
     w->cur = w->buf;
-    fn_8008A5E4(w, c1);
-    fn_8008A5E4(w, c2);
+    streamWriteU32Be(w, c1);
+    streamWriteU32Be(w, c2);
     readerDtor(&r);
     return i;
 }
@@ -276,12 +277,12 @@ static inline u8* findEntry(PairTbl* p, int id) {
     return 0;
 }
 
-u8* fn_8026D02C(PairTbl* p, u8* q) {
+u8* fe8DataFindUnitByPid(PairTbl* p, u8* q) {
     const char* s = (const char*)(q + 4);
     return findEntry(p, findId(s));
 }
 
-u8* fn_80077064(const char* s);
+u8* residentDataFindByName(const char* s);
 
 static inline u8* findRow(u8* tbl, int id) {
     u8* p;
@@ -304,20 +305,20 @@ static inline u8 grade(u8 v) {
 
 #define ADDS(i, j) e[i] += a[j] + b[j]
 
-void fn_8026CA0C(void*, u8* data) {
+void inheritEntryStatsBuild(void*, u8* data) {
     u32 n;
     u8* t2;
     u8* e;
     u32 i;
     u8* t1;
     e = data + 8;
-#if TARGET_PC   /* written by the stream (fn_8008A5E4): big-endian */
+#if TARGET_PC   /* written by the stream (streamWriteU32Be): big-endian */
     n = fe10_ld32(data + 4);
 #else
     n = *(u32*)(data + 4);
 #endif
-    t1 = fn_80077064(lbl_8037336C + 5);
-    t2 = fn_80077064(lbl_8037336C);
+    t1 = residentDataFindByName(lbl_8037336C + 5);
+    t2 = residentDataFindByName(lbl_8037336C);
     for (i = 0; i < n; e += 0x24, i++) {
         s8 id;
         u8* a;
@@ -373,7 +374,7 @@ static inline u8* findE(u8* e, int count, int id) {
     return 0;
 }
 
-void fn_8026CDD0(void*, u8* data) {
+void fe8DataReadSupports(void*, u8* data) {
 u8* q;
     u8* ent;
     int m;
@@ -392,14 +393,14 @@ u8* q;
 #else
     count = *(int*)(data + 4);
 #endif
-    fn_8008A4B0(&r, lbl_8037336C + 0x2A, 0);
-    n = fn_8008A1DC(&r);
+    streamInitFile(&r, lbl_8037336C + 0x2A, 0);
+    n = streamReadU32Be(&r);
     zero = 0;
     for (i = 0; i < n; i++) {
 #if TARGET_PC
-        s = (const char*)fe10_p32(fn_8008A1DC(&r));
+        s = (const char*)fe10_p32(streamReadU32Be(&r));
 #else
-        s = (const char*)fn_8008A1DC(&r);
+        s = (const char*)streamReadU32Be(&r);
 #endif
         if (s != 0) {
             s += 4;
@@ -407,14 +408,14 @@ u8* q;
         id = findId2(s);
         ent = findE(base, count, id);
         if (ent == 0) {
-            int sk = fn_8008A1DC(&r); r.cur += sk * 8;
+            int sk = streamReadU32Be(&r); r.cur += sk * 8;
         } else {
-            m = fn_8008A1DC(&r);
+            m = streamReadU32Be(&r);
             for (k = 0; k < m; k++) {
 #if TARGET_PC
-                const char* p = (const char*)fe10_p32(fn_8008A1DC(&r));
+                const char* p = (const char*)fe10_p32(streamReadU32Be(&r));
 #else
-                const char* p = (const char*)fn_8008A1DC(&r);
+                const char* p = (const char*)streamReadU32Be(&r);
 #endif
                 int id2 = 0;
                 if (p != 0) {
@@ -426,10 +427,10 @@ u8* q;
                     u8 old;
                     q[0x14] = id2;
                     old = q[0x1C];
-                    a = fn_8008A1A0(&r);
-                    b = fn_8008A1A0(&r);
-                    c = fn_8008A1A0(&r);
-                    fn_8008A1A0(&r);
+                    a = streamReadU8(&r);
+                    b = streamReadU8(&r);
+                    c = streamReadU8(&r);
+                    streamReadU8(&r);
                     q[0x1C] = zero;
                     if (old > (u8)a) q[0x1C]++;
                     if (old > (u8)b) q[0x1C]++;
@@ -438,7 +439,7 @@ u8* q;
                     q = ent + k;
                     q[0x14] = zero;
                     q[0x1C] = zero;
-                    fn_8008A1DC(&r);
+                    streamReadU32Be(&r);
                 }
             }
         }

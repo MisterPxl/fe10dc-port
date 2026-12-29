@@ -1,6 +1,7 @@
-/* fn_80263D18 (12 words) and fn_80263DE0 (10 words): loop-register colours and load of *s after the store. */
+#include "game/names.h"
+/* glossaryTextSplitLines (12 words) and glossaryTextSplitLinesRaw (10 words): loop-register colours and load of *s after the store. */
 /* copies text into lines, skipping the 02 'm' 'c' and 02 'm' 'd' control sequences */
-void fn_80263D18(const char* s) {
+void glossaryTextSplitLines(const char* s) {
 /*P*/
     int col;
     int n;
@@ -34,7 +35,7 @@ void fn_80263D18(const char* s) {
     lbl_804CC004->nlines = n;
 }
 
-void fn_80263DE0(const char* s) {
+void glossaryTextSplitLinesRaw(const char* s) {
 /*P*/
     int col;
     int n;

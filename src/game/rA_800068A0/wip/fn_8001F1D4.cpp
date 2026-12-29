@@ -1,15 +1,16 @@
-/* fn_8001F1D4: 52 of 193 words differ, float registers and FP scheduling in the blend; integer registers are right. */
+#include "game/names.h"
+/* splineSubdividePolyline: 52 of 193 words differ, float registers and FP scheduling in the blend; integer registers are right. */
 #include "game/rA_800068A0/types.h"
 /* Catmull-Rom subdivision of a Vec polyline. Returns the number of points written. */
 extern "C" {
 typedef struct Vec { f32 x, y, z; } Vec;
-extern void fn_8001F0A4(Vec* a, Vec* b, Vec* c, Vec* d);
+extern void splineTangentsBalance(Vec* a, Vec* b, Vec* c, Vec* d);
 static inline void put(Vec* o, int k, Vec* in){ o[k].x = in->x; o[k].y = in->y; o[k].z = in->z; }
 static inline void put2(Vec* q, Vec* in){ q->x = in->x; q->y = in->y; q->z = in->z; }
 static inline f32 ev(f32 b, f32 c, f32 a, f32 d, f32 h00, f32 h01, f32 h10, f32 h11) {
     return h00 * b + h01 * c + h10 * (0.5 * (c - a)) + h11 * (0.5 * (d - b));
 }
-int fn_8001F1D4(Vec* in0, Vec* out, int n, int seg, int smooth) {
+int splineSubdividePolyline(Vec* in0, Vec* out, int n, int seg, int smooth) {
 /*P*/
     Vec* p0;
     Vec* in;
@@ -59,7 +60,7 @@ int fn_8001F1D4(Vec* in0, Vec* out, int n, int seg, int smooth) {
         d.x = p3->x;
         d.y = p3->y;
         d.z = p3->z;
-        if (smooth != 0) fn_8001F0A4(&a, &b, &c, &d);
+        if (smooth != 0) splineTangentsBalance(&a, &b, &c, &d);
         o = &out[k];
         for (j = 1; j < seg; j++, o++) {
             t = (f32)j * dt;

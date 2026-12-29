@@ -1,5 +1,6 @@
+#include "game/names.h"
 // 1 word short: original has an unreachable `b end` after the first infinite loop. Everything else matches. Needs Swap32/Swap16 from fn_800C358C.cpp.
-void fn_800C358C(CmbFile* f, int swapped) {
+void scriptTableRegister(CmbFile* f, int swapped) {
     if (swapped) {
         for (int i = 0;; i++) {
             CmbCmd* c = f->cmds[i];
@@ -7,7 +8,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
                 return;
             }
             if (c->name != NULL) {
-                fn_80076D48(c->name, c);
+                residentSymbolAdd(c->name, c);
             }
             continue;
             return;
@@ -45,7 +46,7 @@ void fn_800C358C(CmbFile* f, int swapped) {
             c->file = f;
             if (c->name != NULL) {
                 c->name += (u32)f;
-                fn_80076D48(c->name, c);
+                residentSymbolAdd(c->name, c);
             }
             if (c->name2 != NULL) {
                 c->name2 += (u32)f;

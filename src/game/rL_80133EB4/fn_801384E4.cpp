@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Minimap camera setup and map view rectangle scroll. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -14,13 +15,13 @@ struct Cam {
 struct MapSize { int w, h; u8 pad[0x20]; };
 extern "C" {
 extern Mini* lbl_804CB85C;
-extern Cam* fn_8000F470(void);
-extern void fn_8000F9E8(Cam*, f32, f32, f32, f32);
-extern void fn_8000F9C8(Cam*, int, int, u16, u16);
-extern void fn_800102AC(Cam*, f32, f32);
-extern void fn_80011274(void);
+extern Cam* gCameraGetActive(void);
+extern void gCameraSetViewport(Cam*, f32, f32, f32, f32);
+extern void gCameraSetScissorBox(Cam*, int, int, u16, u16);
+extern void gCameraSetOrtho(Cam*, f32, f32);
+extern void gLightsUploadCacheInvalidate(void);
 
-void fn_801384E4(void*) {
+void mapOverviewCameraSetup(void*) {
     f32 x, y, z;
     z = 0.0f;
     x = lbl_804CB85C->x;
@@ -29,7 +30,7 @@ void fn_801384E4(void*) {
     f32 h = lbl_804CB85C->h;
     f32 sx = lbl_804CB85C->sx;
     f32 sy = lbl_804CB85C->sy;
-    Cam* c = fn_8000F470();
+    Cam* c = gCameraGetActive();
     c->xe0 = x;
     c->xe4 = y;
     c->xe8 = z;
@@ -39,10 +40,10 @@ void fn_801384E4(void*) {
     c->xd4 = x;
     c->xd8 = y;
     c->xdc = z - 30.0f;
-    fn_8000F9E8(c, 0.0f, 0.0f, w, h);
-    fn_8000F9C8(c, 0, 0, (u16)w, (u16)h);
-    fn_800102AC(c, sx, sy);
-    fn_80011274();
+    gCameraSetViewport(c, 0.0f, 0.0f, w, h);
+    gCameraSetScissorBox(c, 0, 0, (u16)w, (u16)h);
+    gCameraSetOrtho(c, sx, sy);
+    gLightsUploadCacheInvalidate();
 }
 
 extern u8 lbl_804CB84C;
@@ -55,9 +56,9 @@ extern u8 lbl_804CB852;
 extern f32 lbl_804CB854;
 extern f32 lbl_804CB858;
 extern MapSize lbl_803EC898;
-extern f32 fn_8001EBC8(f32, f32, f32, f32, int);
+extern f32 easeOutCurve(f32, f32, f32, f32, int);
 
-void fn_8013531C(void) {
+void sceneryGroundScrollStep(void) {
     if (lbl_804CB84C) {
         int t = lbl_804CB852;
         int mw = lbl_803EC898.w;
@@ -70,8 +71,8 @@ void fn_8013531C(void) {
             f32 x1 = (f32)(x + lbl_804CB84F) / (f32)mw;
             f32 y1 = (f32)(y + lbl_804CB850) / (f32)mh;
             int n = lbl_804CB851;
-            f32 a = fn_8001EBC8(x1, x0, (f32)n, (f32)t, 2);
-            f32 b = fn_8001EBC8(y1, y0, (f32)n, (f32)t, 2);
+            f32 a = easeOutCurve(x1, x0, (f32)n, (f32)t, 2);
+            f32 b = easeOutCurve(y1, y0, (f32)n, (f32)t, 2);
             t++;
             lbl_804CB854 = a;
             lbl_804CB858 = b;

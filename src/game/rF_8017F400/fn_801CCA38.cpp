@@ -1,4 +1,5 @@
-/* fn_801CCA38: model bounding box: transform the 8 corners of the def box (optionally squashed in y) and take min/max. */
+#include "game/names.h"
+/* sceneryEntryBoundsUpdate: model bounding box: transform the 8 corners of the def box (optionally squashed in y) and take min/max. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
 typedef struct Vec3 { f32 x, y, z; } Vec3;
@@ -11,7 +12,7 @@ typedef struct BObj { u8 pad[0x10]; BDef* def; u8 pad14[0x24 - 0x14]; f32 mtx[3]
 extern Vec3 lbl_8036E994;
 extern Vec3 lbl_8036E9A0;
 extern void fn_80312DB4(void*, Vec3*, Vec3*);
-void fn_801CCA38(BObj* o, f32 t) {
+void sceneryEntryBoundsUpdate(BObj* o, f32 t) {
     BDef* d = o->def;
     Vec3 a = d->lo;
     Vec3 b = d->hi;

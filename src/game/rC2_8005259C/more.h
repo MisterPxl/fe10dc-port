@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RC2_MORE_H
 #define RC2_MORE_H
 /* Types and prototypes for the second pass over this region. */
@@ -6,33 +7,33 @@ extern u8* lbl_804CB810;
 extern u8 lbl_8037DD48[]; extern u8 lbl_8037DE20[];
 typedef struct GD2 { u8 p[0x12]; s16 h12; u8 pad[0x92c-0x14]; u8 b92c; u8 pad2[0x934-0x92d]; f32 f934; f32 f938; } GD2;
 extern "C" {
-void fn_8010E41C(void* buf, int n);
-int fn_8011799C(void* m, s8 x, s8 y);
-int fn_80128744(Unit2* u);
-s8 fn_801284C4(Unit2* u);
+void armyRelationTableBuild(void* buf, int n);
+int mapSquareInBounds(void* m, s8 x, s8 y);
+int unitTransformGaugeTurnAdvance(Unit2* u);
+s8 unitGetTransformGauge(Unit2* u);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(Word* w, s8 x, s8 y, u8 v, p32arg);
+FE10_PROTO void recordListAppendInit(Word* w, s8 x, s8 y, u8 v, p32arg);
 #else
-void fn_800CFC50(Word* w, s8 x, s8 y, u8 v, int n);
+void recordListAppendInit(Word* w, s8 x, s8 y, u8 v, int n);
 #endif
-void fn_800CFB34(Word* w);
+void pairListInit(Word* w);
 #if TARGET_PC
-FE10_PROTO void fn_80045120(UnitCmdState* s, p32arg);
+FE10_PROTO void moveSessionStartForUnit(UnitCmdState* s, p32arg);
 #else
-void fn_80045120(UnitCmdState* s, int v);
+void moveSessionStartForUnit(UnitCmdState* s, int v);
 #endif
-void fn_800485C4(UnitCmdState* s, void* p);
-void fn_800484B8(UnitCmdState* s, void* p);
-void fn_80118098(void* m, s8 x, s8 y);
-void fn_80027088(BigState* b, void* u, int n);
-s16 fn_801237EC(BigState* b);
-void fn_8002BE64(BigState* b, s16 n);
+void actionSkyBlessingStart(UnitCmdState* s, void* p);
+void restTargetsScanAndSetup(UnitCmdState* s, void* p);
+void mapCellTerrainId(void* m, s8 x, s8 y);
+void battleInitFromTableSingle(BigState* b, void* u, int n);
+s16 unitEffectiveMaxHp(BigState* b);
+void battleHpChangeFirst(BigState* b, s16 n);
 #if TARGET_PC
-FE10_PROTO void fn_800E9608(void* p, p32arg);
+FE10_PROTO void attackEffectProcSpawnForStep(void* p, p32arg);
 #else
-void fn_800E9608(void* p, int n);
+void attackEffectProcSpawnForStep(void* p, int n);
 #endif
-int fn_80108D00(void* p, int n);
+int unitStatusWearsOffAfterTick(void* p, int n);
 }
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
 typedef struct UFull { u8 pad[0xec]; FE10_P32(void) ec; u8 padf0[4]; FE10_P32(UnitSub) f4; u8 padf8[4]; u8 fc; u8 padfd[5]; s8 x; s8 y; u8 pad104[8]; u32 flags; u8 sk[4]; } UFull;
@@ -52,22 +53,22 @@ typedef struct E3x { u8 pad[0x34]; s16 h34; u8 pad36[5]; u8 b3b; } E3x;
 
 extern u8 lbl_8037DE20[];
 extern "C" {
-int fn_80108D00(void* p, int n);
-void fn_8002697C(BigState* b);
+int unitStatusWearsOffAfterTick(void* p, int n);
+void battleFieldsResetAll(BigState* b);
 #if TARGET_PC
-FE10_PROTO void fn_800E9380(void* p, p32arg);
-FE10_PROTO void fn_800E9458(void* p, p32arg);
-FE10_PROTO void fn_800E96E0(void* p, s8 x, s8 y, int a, int b, p32arg);
+FE10_PROTO void roundHpEffectProcSpawn(void* p, p32arg);
+FE10_PROTO void roundHpEffectProcSpawnAlt(void* p, p32arg);
+FE10_PROTO void lavaEffectProcSpawn(void* p, s8 x, s8 y, int a, int b, p32arg);
 #else
-void fn_800E9380(void* p, int n);
-void fn_800E9458(void* p, int n);
-void fn_800E96E0(void* p, s8 x, s8 y, int a, int b, int n);
+void roundHpEffectProcSpawn(void* p, int n);
+void roundHpEffectProcSpawnAlt(void* p, int n);
+void lavaEffectProcSpawn(void* p, s8 x, s8 y, int a, int b, int n);
 #endif
-void fn_8011E414(void* u);
+void unitHandleZeroHp(void* u);
 #if TARGET_PC
-FE10_PROTO void fn_800E8844(void* p, p32arg);
+FE10_PROTO void useSceneStaffSpawnProc(void* p, p32arg);
 #else
-void fn_800E8844(void* p, int n);
+void useSceneStaffSpawnProc(void* p, int n);
 #endif
 void fn_80056338x(void* a, void* b, u8* c);
 }
@@ -82,9 +83,9 @@ extern void* lbl_804CA58C;
 #define GD ((GD3*)&lbl_803CAB38)
 
 extern "C" {
-void fn_801856F4(void);
-void fn_80026C44(BigState* b, void* a, void* c);
-void fn_8006C440(BigState* b);
+void infoPanelsFadeOut(void);
+void battleInitDuelFromTemplates(BigState* b, void* a, void* c);
+void battleExpAwardForUnit(BigState* b);
 }
 extern s8 lbl_804CB440; extern void* lbl_804CB444; extern u8 lbl_8037EC08[];
 extern s8 lbl_804CB448; extern void* lbl_804CB44C; extern u8 lbl_8037EBB0[];
@@ -94,12 +95,12 @@ extern s8 lbl_804CB424; extern void* lbl_804CB428; extern u8 lbl_8037E9F8[];
 extern s8 lbl_804CB42C; extern void* lbl_804CB430; extern u8 lbl_8037E9A0[];
 extern s8 lbl_804CB434; extern Lazy2 lbl_804CB438; extern u8 lbl_8037E168[]; extern u8 lbl_8037F0D8[];
 #define SALLY_TAIL(p) \
-    { void* r = fn_800D4228(lbl_80361F9C + 0x15); \
+    { void* r = rectNodeFindByName(lbl_80361F9C + 0x15); \
     if (r == 0 || ((s16*)r)[0x14] >= 0) { \
-        fn_800D3BCC(fn_800D4188(lbl_80361F9C + 0x15, p), 4); \
+        rectFadeProcSpawnIn(menuObjectSpawn(lbl_80361F9C + 0x15, p), 4); \
     } } \
     { const char* s = ((char**)lbl_804CB554)[1]; \
-    Spr* q = fn_801E5640(p, -0x1000, 0); \
+    Spr* q = uiTaskWindowFindById(p, -0x1000, 0); \
     if (q) { q->f64 = s; } }
 #define GD3P ((GD3*)&lbl_803CAB38)
 static inline void addStat(u8 k, U5* u) {

@@ -1,40 +1,41 @@
+#include "game/names.h"
 /* Map wall flags and terrain heights, 801135C0..80114A44. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern void fn_8017F464(void*, int, int);
-extern void fn_8017F4A0(void*, void*, int);
-extern int fn_8010E314(int, int);
-extern void* fn_80078D9C(int, char*, int);
-extern void fn_80078E24(void*);
+extern void wordFill8(void*, int, int);
+extern void copyDoubleWords(void*, void*, int);
+extern int armyRelationById(int, int);
+extern void* heapAllocFileCacheMode(int, char*, int);
+extern void gameHeapFree(void*);
 extern char lbl_80368760[];
 extern char lbl_803CB770[];
 extern Map lbl_803EC898;
 #if TARGET_PC
-extern FE10_PROTO struct Trap * fn_80066130(void*, int, int, int);
+extern FE10_PROTO struct Trap * mapObjFindAt(void*, int, int, int);
 #else
-extern int fn_80066130(void*, int, int, int);
+extern int mapObjFindAt(void*, int, int, int);
 #endif
-extern void fn_80113794(Map*, s8, s8, u32);
+extern void mapGridFlagOrWithNeighbours(Map*, s8, s8, u32);
 #if TARGET_PC
-extern FE10_PROTO void fn_80115DEC(Map*, int, int, ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void mapRangeFillFrom(Map*, int, int, ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_80115DEC(Map*, int, int, void*, void*);
-#endif
-#if TARGET_PC
-extern FE10_PROTO u8* fn_80116294(Map*, u8*, int, int, int);
-#else
-extern void fn_80116294(Map*, u8*, int, int, int);
+extern void mapRangeFillFrom(Map*, int, int, void*, void*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO u8* fn_80116680(Map*, u8*, int, int);
+extern FE10_PROTO u8* mapPathDownhillWalk(Map*, u8*, int, int, int);
 #else
-extern void fn_80116680(Map*, u8*, int, int);
+extern void mapPathDownhillWalk(Map*, u8*, int, int, int);
+#endif
+#if TARGET_PC
+extern FE10_PROTO u8* mapPathDownhillWalkBounded(Map*, u8*, int, int);
+#else
+extern void mapPathDownhillWalkBounded(Map*, u8*, int, int);
 #endif
 
-void fn_801136C0(Map* m) {
+void mapGridEdgeFlagsSet(Map* m) {
     int i;
     for (i = 0; i < m->w; i++) {
         m->flags[(s8)i] = (m->flags[(s8)i] & ~0x808) | 0x80;
@@ -58,11 +59,11 @@ static inline void FlagClr(Map* m, s8 x, s8 y, u32 f) {
     *FlagAt(m, x, y) &= ~f;
 }
 
-f32 fn_801141D4(Map* m, s8 x, s8 y, int k) {
+f32 mapGridCornerHeightScaled(Map* m, s8 x, s8 y, int k) {
     return m->scale * (f32)m->hgt[k + (x + (y << 6)) * 4];
 }
 
-f32 fn_80114230(Map* m, s8 x, s8 y) {
+f32 mapGridCellHeightChecked(Map* m, s8 x, s8 y) {
     int i;
     if (x < 0 || x >= m->w || y < 0 || y >= m->h) {
         return -100.0f;
@@ -71,14 +72,14 @@ f32 fn_80114230(Map* m, s8 x, s8 y) {
     return m->scale * (f32)((m->hgt[i] + m->hgt[i + 1] + m->hgt[i + 2] + m->hgt[i + 3]) >> 2);
 }
 
-f32 fn_801146A8(Map* m, s8 x, s8 y, int k) {
+f32 mapGridCornerHeightChecked(Map* m, s8 x, s8 y, int k) {
     if (x < 0 || x >= m->w || y < 0 || y >= m->h) {
         return -100.0f;
     }
     return m->scale * (f32)m->hgt2[k + (x + (y << 6)) * 4];
 }
 
-f32 fn_80114728(Map* m, s8 x, s8 y) {
+f32 mapGridCellHeightAverage(Map* m, s8 x, s8 y) {
     int i;
     if (x < 0 || x >= m->w || y < 0 || y >= m->h) {
         return -100.0f;
@@ -87,19 +88,19 @@ f32 fn_80114728(Map* m, s8 x, s8 y) {
     return m->scale * (f32)((m->hgt2[i] + m->hgt2[i + 1] + m->hgt2[i + 2] + m->hgt2[i + 3]) >> 2);
 }
 
-int fn_801147E4(Map* m, s8 x, s8 y) {
+int mapFlagGridTest(Map* m, s8 x, s8 y) {
     return m->bits[(x + (y << 6)) >> 3] & (1 << (x & 7));
 }
 
-void fn_80114818(Map* m, s8 x, s8 y) {
+void mapFlagGridSet(Map* m, s8 x, s8 y) {
     m->bits[(x + (y << 6)) >> 3] |= (1 << (x & 7));
 }
 
-void fn_80114850(Map* m, s8 x, s8 y) {
+void mapFlagGridClear(Map* m, s8 x, s8 y) {
     m->bits[(x + (y << 6)) >> 3] &= ~(1 << (x & 7));
 }
 
-void fn_80114888(Map* m, int k) {
+void mapPlaneSelect(Map* m, int k) {
     switch (k) {
     case 6:
         m->cur = m->cost;
@@ -112,11 +113,11 @@ void fn_80114888(Map* m, int k) {
     }
 }
 
-void fn_801148CC(Map* m, u16* p) {
+void scoreTablePtrSet(Map* m, u16* p) {
     m->cur = p;
 }
 
-int fn_801148D8(Map* m, u32 k) {
+int mapPlaneByteSize(Map* m, u32 k) {
     int r = 0;
     switch (k) {
     case 0:
@@ -152,81 +153,81 @@ int fn_801148D8(Map* m, u32 k) {
     return r;
 }
 
-void fn_80114944(Map* m, u32 k, void* d) {
-    int n = fn_801148D8(m, k);
+void mapPlaneCopyOut(Map* m, u32 k, void* d) {
+    int n = mapPlaneByteSize(m, k);
     switch (k) {
     case 0:
-        fn_8017F4A0(d, m->ter[0], n);
+        copyDoubleWords(d, m->ter[0], n);
         break;
     case 1:
-        fn_8017F4A0(d, m->ter[1], n);
+        copyDoubleWords(d, m->ter[1], n);
         break;
     case 2:
-        fn_8017F4A0(d, m->ter[2], n);
+        copyDoubleWords(d, m->ter[2], n);
         break;
     case 3:
-        fn_8017F4A0(d, m->ter[3], n);
+        copyDoubleWords(d, m->ter[3], n);
         break;
     case 5:
-        fn_8017F4A0(d, m->flags, n);
+        copyDoubleWords(d, m->flags, n);
         break;
     case 6:
-        fn_8017F4A0(d, m->cost, n);
+        copyDoubleWords(d, m->cost, n);
         break;
     case 7:
-        fn_8017F4A0(d, m->cost2, n);
+        copyDoubleWords(d, m->cost2, n);
         break;
     case 8:
-        fn_8017F4A0(d, m->g3, n);
+        copyDoubleWords(d, m->g3, n);
         break;
     case 9:
-        fn_8017F4A0(d, m->g4, n);
+        copyDoubleWords(d, m->g4, n);
         break;
     }
 }
 
-void fn_80114A44(Map* m, u32 k, void* d) {
-    int n = fn_801148D8(m, k);
+void mapPlaneCopyIn(Map* m, u32 k, void* d) {
+    int n = mapPlaneByteSize(m, k);
     switch (k) {
     case 0:
-        fn_8017F4A0(m->ter[0], d, n);
+        copyDoubleWords(m->ter[0], d, n);
         break;
     case 1:
-        fn_8017F4A0(m->ter[1], d, n);
+        copyDoubleWords(m->ter[1], d, n);
         break;
     case 2:
-        fn_8017F4A0(m->ter[2], d, n);
+        copyDoubleWords(m->ter[2], d, n);
         break;
     case 3:
-        fn_8017F4A0(m->ter[3], d, n);
+        copyDoubleWords(m->ter[3], d, n);
         break;
     case 5:
-        fn_8017F4A0(m->flags, d, n);
+        copyDoubleWords(m->flags, d, n);
         break;
     case 6:
-        fn_8017F4A0(m->cost, d, n);
+        copyDoubleWords(m->cost, d, n);
         break;
     case 7:
-        fn_8017F4A0(m->cost2, d, n);
+        copyDoubleWords(m->cost2, d, n);
         break;
     case 8:
-        fn_8017F4A0(m->g3, d, n);
+        copyDoubleWords(m->g3, d, n);
         break;
     case 9:
-        fn_8017F4A0(m->g4, d, n);
+        copyDoubleWords(m->g4, d, n);
         break;
     }
 }
 
 static inline void Fill8(void* p, u8 v, int n) {
-    fn_8017F464(p, (v + (v << 8)) + ((v << 24) + (v << 16)), n);
+    wordFill8(p, (v + (v << 8)) + ((v << 24) + (v << 16)), n);
 }
 
 static inline void Fill16(void* p, u16 v, int n) {
-    fn_8017F464(p, v + (v << 16), n);
+    wordFill8(p, v + (v << 16), n);
 }
 
-void fn_80114B44(Map* m, u32 k, int v) {
+void mapPlaneFill(Map* m, u32 k, int v) {
     switch (k) {
     case 0:
         Fill8(m->ter[0], v, 0x1000);
@@ -251,11 +252,11 @@ void fn_80114B44(Map* m, u32 k, int v) {
         return;
     case 12:
         if (m->cur == m->cost) {
-            fn_80114B44(m, 6, v);
+            mapPlaneFill(m, 6, v);
             return;
         }
         if (m->cur == m->cost2) {
-            fn_80114B44(m, 7, v);
+            mapPlaneFill(m, 7, v);
             return;
         }
         Fill16(m->cur, v, 0x2000);
@@ -275,7 +276,7 @@ void fn_80114B44(Map* m, u32 k, int v) {
     }
 }
 
-void fn_80115658(Map* m, int i, s8 v) {
+void mapMoveCostSetEntry(Map* m, int i, s8 v) {
     m->costTbl[i] = v;
     if (v < 0) {
         m->costTbl[i] = 0x7fff;
@@ -283,10 +284,10 @@ void fn_80115658(Map* m, int i, s8 v) {
 }
 
 static inline u8 IsAlly(int a, int b) {
-    return (u8)fn_8010E314(a, b) == 1;
+    return (u8)armyRelationById(a, b) == 1;
 }
 
-void fn_8011567C(Map* m, u8* u) {
+void mapMoveCostArmyFlagsSet(Map* m, u8* u) {
     if (u == 0) {
         m->team[0] = 0;
         m->team[1] = 0;
@@ -303,21 +304,21 @@ void fn_8011567C(Map* m, u8* u) {
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80116098(Map* m, s8 sx, s8 sy, void* a, void* b) {
-    void* p = fn_80078D9C(-fn_801148D8(&lbl_803EC898, 5), lbl_80368760, 0);
+void mapRangeFillThroughObjects(Map* m, s8 sx, s8 sy, void* a, void* b) {
+    void* p = heapAllocFileCacheMode(-mapPlaneByteSize(&lbl_803EC898, 5), lbl_80368760, 0);
     int y;
     int x;
-    fn_80114944(&lbl_803EC898, 5, p);
+    mapPlaneCopyOut(&lbl_803EC898, 5, p);
     for (y = m->y0; y < m->y1; y++) {
         for (x = m->x0; x < m->x1; x++) {
-            if (fn_80066130(lbl_803CB770, (s8)x, (s8)y, 4)) {
-                fn_80113794(m, (s8)x, (s8)y, 0xf00);
+            if (mapObjFindAt(lbl_803CB770, (s8)x, (s8)y, 4)) {
+                mapGridFlagOrWithNeighbours(m, (s8)x, (s8)y, 0xf00);
             }
         }
     }
-    fn_80115DEC(m, sx, sy, a, b);
-    fn_80114A44(&lbl_803EC898, 5, p);
-    fn_80078E24(p);
+    mapRangeFillFrom(m, sx, sy, a, b);
+    mapPlaneCopyIn(&lbl_803EC898, 5, p);
+    gameHeapFree(p);
 }
 #pragma pop
 
@@ -325,12 +326,12 @@ void
 #if TARGET_PC
 *
 #endif
-fn_80116658(Map* m, s8 x, s8 y) {
+mapPathDownhillWalkFrom(Map* m, s8 x, s8 y) {
     m->padC = 1;
 #if TARGET_PC
-    return fn_80116294(m, m->buf, x, y, 0x100);
+    return mapPathDownhillWalk(m, m->buf, x, y, 0x100);
 #else
-    fn_80116294(m, m->buf, x, y, 0x100);
+    mapPathDownhillWalk(m, m->buf, x, y, 0x100);
 #endif
 }
 
@@ -338,19 +339,19 @@ void
 #if TARGET_PC
 *
 #endif
-fn_80116A30(Map* m, s8 x, s8 y) {
+mapPathDownhillWalkBoundedFrom(Map* m, s8 x, s8 y) {
 #if TARGET_PC
-    return fn_80116680(m, m->buf, x, y);
+    return mapPathDownhillWalkBounded(m, m->buf, x, y);
 #else
-    fn_80116680(m, m->buf, x, y);
+    mapPathDownhillWalkBounded(m, m->buf, x, y);
 #endif
 }
 
-u8* fn_80116A4C(Map* m) {
+u8* moveTrailOf(Map* m) {
     return m->buf;
 }
 
-u8* fn_80116A58(Map* m) {
+u8* moveTrailReset(Map* m) {
     u8* b = m->buf;
     *b = 0x40;
     return b;

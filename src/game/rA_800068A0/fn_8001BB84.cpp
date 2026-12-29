@@ -1,15 +1,16 @@
-/* fn_8001BB84: curve resampling. The parameter copies only set register rank. */
+#include "game/names.h"
+/* gShapeRibbonSmooth: curve resampling. The parameter copies only set register rank. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
-extern f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 d);
-#if TARGET_PC   /* the caller fn_8001BD34 uses the point count that fn_8001F1D4 leaves in r3 */
-extern int fn_8001F1D4(void* a, void* b, int n, int seg, int f);
+extern f32 lerpFloat(f32 a, f32 b, f32 c, f32 d);
+#if TARGET_PC   /* the caller gShapeRibbonDraw uses the point count that splineSubdividePolyline leaves in r3 */
+extern int splineSubdividePolyline(void* a, void* b, int n, int seg, int f);
 #define BB84_RET int
 #else
-extern void fn_8001F1D4(void* a, void* b, int n, int seg, int f);
+extern void splineSubdividePolyline(void* a, void* b, int n, int seg, int f);
 #define BB84_RET void
 #endif
-BB84_RET fn_8001BB84(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, int pn, int pseg) {
+BB84_RET gShapeRibbonSmooth(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, int pn, int pseg) {
 /*P*/
     f32* w;
     void* a;
@@ -44,8 +45,8 @@ BB84_RET fn_8001BB84(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, 
         a0 = al[i];
         a1 = al[i + 1];
         for (j = 1; j < seg; j++) {
-            *p = fn_8001EF30(s0, s1, (f32)seg, (f32)j);
-            da[k] = (int)fn_8001EF30((f32)a0, (f32)a1, (f32)seg, (f32)j);
+            *p = lerpFloat(s0, s1, (f32)seg, (f32)j);
+            da[k] = (int)lerpFloat((f32)a0, (f32)a1, (f32)seg, (f32)j);
             p++;
             k++;
         }
@@ -55,9 +56,9 @@ BB84_RET fn_8001BB84(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, 
         w++;
     }
 #if TARGET_PC
-    return fn_8001F1D4(a, b, n, seg, 0);
+    return splineSubdividePolyline(a, b, n, seg, 0);
 #else
-    fn_8001F1D4(a, b, n, seg, 0);
+    splineSubdividePolyline(a, b, n, seg, 0);
 #endif
 }
 }

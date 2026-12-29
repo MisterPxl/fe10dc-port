@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -10,54 +11,54 @@ extern const f32 lbl_804CD32C;
 extern const f32 lbl_804CD330;
 extern const f32 lbl_804CD334;
 
-void fn_800A8CC0(void*);
-void fn_80079474(void*);
-void* fn_80081050(void*, void*);
-int fn_800BD280(void*);
-void fn_8013B270(void*);
-void fn_8013B1F4(void*);
-void fn_8013B21C(void*, void*);
-void* fn_800B5784(void*, int);
-f32 fn_800A84A4(const char*);
-void fn_800A9E64(void*, int, int);
-void fn_80250D64(int, f32, f32);
-void fn_80020EEC();
-void fn_80083F0C(int);
-void fn_800E4548();
-void fn_800A8B70();
-void fn_80011CBC(void (*)(), void*);
+void lensFlareDraw(void*);
+void heapFreeMainTwin(void*);
+void* procCreate(void*, void*);
+int fxEntityHasModel(void*);
+void sceneryClearEffectHandles(void*);
+void sceneryReflectModelsClear(void*);
+void sceneryReflectModelAdd(void*, void*);
+void* modelChildSlotGet(void*, int);
+f32 battleSetupValue(const char*);
+void battleSceneLightFogChange(void*, int, int);
+void soundBgmVolumeRamp(int, f32, f32);
+void gSceneCaptureBufferReleaseDeferred();
+void nodeTableDestroyByGroup(int);
+void effectsClearUnkept();
+void fxDataUnload();
+void gSceneDeferredCallAdd(void (*)(), void*);
 #if TARGET_PC
-FE10_PROTO void fn_8000FF74(p32arg);
-FE10_PROTO void fn_800104DC(p32arg);
-FE10_PROTO void fn_80020764(int, int, int, int, p32arg);
+FE10_PROTO void gCameraSetScreenSpace(p32arg);
+FE10_PROTO void gCameraResetScreenRect(p32arg);
+FE10_PROTO void screenRectDrawCornerAlpha(int, int, int, int, p32arg);
 #else
-void fn_8000FF74(int);
-void fn_800104DC(int);
-void fn_80020764(int, int, int, int, int);
+void gCameraSetScreenSpace(int);
+void gCameraResetScreenRect(int);
+void screenRectDrawCornerAlpha(int, int, int, int, int);
 #endif
 #if TARGET_PC
-FE10_PROTO p32ret fn_80020E74(void);
+FE10_PROTO p32ret gSceneCaptureBufferGet(void);
 #else
-int fn_80020E74();
+int gSceneCaptureBufferGet();
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_801764F8(int, int, int, int, p32arg);
+FE10_PROTO void screenCopyToTexture(int, int, int, int, p32arg);
 #else
-void fn_801764F8(int, int, int, int, int);
+void screenCopyToTexture(int, int, int, int, int);
 #endif
-void fn_8017659C(int, int, int, int, int, u8*, int, f32);
-unsigned long long fn_8017DA30(int, int);
-void* fn_800A7B38(const char*);
+void textureRectBlurDraw(int, int, int, int, int, u8*, int, f32);
+unsigned long long savedTimestampGetStub(int, int);
+void* battleMapDataByName(const char*);
 #if TARGET_PC
 struct AnimRes { FE10_P32(void) res; };
 #else
 struct AnimRes { void* res; };
 #endif
-AnimRes* fn_800A66C4(void*, int);
+AnimRes* battleMapDataModelForKind(void*, int);
 #if TARGET_PC
-FE10_PROTO int fn_80139964(void*, int, p32arg);
+FE10_PROTO int zmapPathBuildAndPreload(void*, int, p32arg);
 #else
-int fn_80139964(void*, int, int);
+int zmapPathBuildAndPreload(void*, int, int);
 #endif
 
 struct IVec {
@@ -92,7 +93,7 @@ struct BgmProc {
 };
 #endif
 
-void fn_800A9110(BgmProc* p) {
+void lensActorInit(BgmProc* p) {
     FVec v;
     *(u32*)&v.x = 0;
     *(u32*)&v.y = 0;
@@ -105,23 +106,23 @@ void fn_800A9110(BgmProc* p) {
     p->m4c = 0;
 }
 
-void fn_800A915C(void* p) {
-    fn_800A8CC0(p);
+void lensActorUpdate(void* p) {
+    lensFlareDraw(p);
 }
 
-void fn_800A9160(BgmProc* p) {
+void lensActorEnd(BgmProc* p) {
     p->m30 = 0;
     if (p->m48 != NULL) {
-        fn_80079474(p->m48);
+        heapFreeMainTwin(p->m48);
         p->m48 = NULL;
     }
 }
 
-void* fn_800A91B0(void* parent) {
-    return fn_80081050(lbl_80382188, parent);
+void* procBLensActorSpawn(void* parent) {
+    return procCreate(lbl_80382188, parent);
 }
 
-void fn_800A91C0() {
+void battleMainFrontUpdateNop() {
 }
 
 #if TARGET_PC
@@ -171,9 +172,9 @@ static inline Chan* DuoGet(Duo* d, int i) {
     return d->ch[i];
 }
 
-Chan* fn_800A93B8(Duo* d, int v) {
+Chan* battleSceneCombatantById(Duo* d, int v) {
     for (int i = 0; i < 2; i++) {
-        if (fn_800BD280(DuoGet(d, i)) != 0 && v == DuoGet(d, i)->m55) {
+        if (fxEntityHasModel(DuoGet(d, i)) != 0 && v == DuoGet(d, i)->m55) {
             return DuoGet(d, i);
         }
     }
@@ -210,21 +211,21 @@ struct Duo2 {
 };
 #endif
 
-void fn_800A98C0(Duo2* d) {
+void battleSceneSceneryReset(Duo2* d) {
     void* g = d->o->m50;
     if (g != NULL) {
-        fn_8013B270(g);
-        fn_8013B1F4(g);
+        sceneryClearEffectHandles(g);
+        sceneryReflectModelsClear(g);
 #if TARGET_PC
-        fn_8013B21C(g, ((void*)fe10_p32(*(u32*)((u8*)d->c + 0x3C))));
+        sceneryReflectModelAdd(g, ((void*)fe10_p32(*(u32*)((u8*)d->c + 0x3C))));
 #else
-        fn_8013B21C(g, *(void**)((u8*)d->c + 0x3C));
+        sceneryReflectModelAdd(g, *(void**)((u8*)d->c + 0x3C));
 #endif
         for (int i = 0; i < 2; i++) {
-            fn_8013B21C(g, DuoGet((Duo*)d, i)->m30);
+            sceneryReflectModelAdd(g, DuoGet((Duo*)d, i)->m30);
             for (int j = 0; j < 2; j++) {
-                if (fn_800B5784(DuoGet((Duo*)d, i), j) != NULL) {
-                    fn_8013B21C(g, ((Chan*)fn_800B5784(DuoGet((Duo*)d, i), j))->m34);
+                if (modelChildSlotGet(DuoGet((Duo*)d, i), j) != NULL) {
+                    sceneryReflectModelAdd(g, ((Chan*)modelChildSlotGet(DuoGet((Duo*)d, i), j))->m34);
                 }
             }
         }
@@ -233,42 +234,42 @@ void fn_800A98C0(Duo2* d) {
 
 static inline void SetFade(void* p, int a, int b) {
     if (a < 0) {
-        a = fn_800A84A4(lbl_803653B8 + 0x6D);
+        a = battleSetupValue(lbl_803653B8 + 0x6D);
     }
     if (b < 0) {
-        b = fn_800A84A4(lbl_803653B8 + 0x1D);
+        b = battleSetupValue(lbl_803653B8 + 0x1D);
         if (a != 100) {
             b *= 2;
         }
     }
-    fn_80250D64(3, lbl_804CD328 * a, b * lbl_804CD32C);
+    soundBgmVolumeRamp(3, lbl_804CD328 * a, b * lbl_804CD32C);
 }
 
-void fn_800A99C4(void* p) {
-    fn_800A9E64(p, 100, -1);
+void battleSceneCleanup(void* p) {
+    battleSceneLightFogChange(p, 100, -1);
     SetFade(p, 100, -1);
-    fn_80020EEC();
-    fn_80083F0C(100);
-    fn_800E4548();
-    fn_80011CBC(fn_800A8B70, NULL);
+    gSceneCaptureBufferReleaseDeferred();
+    nodeTableDestroyByGroup(100);
+    effectsClearUnkept();
+    gSceneDeferredCallAdd(fxDataUnload, NULL);
 }
 
-void fn_800A9FC8(void* p, int a, int b) {
+void battleSceneBgmVolumeSet(void* p, int a, int b) {
     if (a < 0) {
-        a = fn_800A84A4(lbl_803653B8 + 0x6D);
+        a = battleSetupValue(lbl_803653B8 + 0x6D);
     }
     if (b < 0) {
-        b = fn_800A84A4(lbl_803653B8 + 0x1D);
+        b = battleSetupValue(lbl_803653B8 + 0x1D);
         if (a != 100) {
             b *= 2;
         }
     }
-    fn_80250D64(3, lbl_804CD328 * a, b * lbl_804CD32C);
+    soundBgmVolumeRamp(3, lbl_804CD328 * a, b * lbl_804CD32C);
 }
 
-void fn_800AA2BC(Duo* d, Chan* c) {
+void battleSceneCombatantsApply(Duo* d, Chan* c) {
     for (int i = 0; i < 2; i++) {
-        if (fn_800BD280(DuoGet(d, i)) != 0) {
+        if (fxEntityHasModel(DuoGet(d, i)) != 0) {
             DuoGet(d, i)->flags &= ~0x800000;
         }
     }
@@ -277,25 +278,25 @@ void fn_800AA2BC(Duo* d, Chan* c) {
     }
 }
 
-void fn_800AA360(u8 a) {
+void screenFadeOutBehindScene(u8 a) {
     u8 col[4];
-    if (fn_8017DA30(0, 0x80) == 0) {
+    if (savedTimestampGetStub(0, 0x80) == 0) {
         col[0] = a;
         col[1] = a;
         col[2] = a;
         col[3] = a;
-        int t = fn_80020E74();
-        fn_8000FF74(0);
-        fn_801764F8(0, 0, 0x260, 0x1C0, t);
-        fn_8017659C(0, 0, 0x260, 0x1C0, 1, col, t, lbl_804CD318);
-        fn_800104DC(0);
+        int t = gSceneCaptureBufferGet();
+        gCameraSetScreenSpace(0);
+        screenCopyToTexture(0, 0, 0x260, 0x1C0, t);
+        textureRectBlurDraw(0, 0, 0x260, 0x1C0, 1, col, t, lbl_804CD318);
+        gCameraResetScreenRect(0);
     }
 }
 
-void fn_800AA400() {
-    fn_8000FF74(0);
-    fn_80020764(0, 0, 0x260, 0x1C0, 0);
-    fn_800104DC(0);
+void screenFadeQuadSceneCallback() {
+    gCameraSetScreenSpace(0);
+    screenRectDrawCornerAlpha(0, 0, 0x260, 0x1C0, 0);
+    gCameraResetScreenRect(0);
 }
 
 #if TARGET_PC
@@ -326,7 +327,7 @@ struct Ev {
 };
 #endif
 
-void fn_800AA444(Ev* e) {
+void battleMapActorFieldsInit(Ev* e) {
     e->m30 = 1;
     FVec v;
     *(u32*)&v.x = 0;
@@ -349,13 +350,13 @@ void fn_800AA444(Ev* e) {
 }
 
 
-BOOL fn_800AA4C0(Ev* e, const char* name, int i) {
-    void* a = fn_800A7B38(name);
+BOOL battleMapActorPreloadModel(Ev* e, const char* name, int i) {
+    void* a = battleMapDataByName(name);
     if (a == NULL) {
         return 0;
     }
-    AnimRes* r = fn_800A66C4(a, i);
-    if (fn_80139964(r->res, e->m31, e->m4e != 0 ? 0x20 : 0x2240) == 0) {
+    AnimRes* r = battleMapDataModelForKind(a, i);
+    if (zmapPathBuildAndPreload(r->res, e->m31, e->m4e != 0 ? 0x20 : 0x2240) == 0) {
         return 0;
     }
     return 1;

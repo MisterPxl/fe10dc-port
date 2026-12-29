@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -11,7 +12,7 @@ class V { public:
  virtual int s6(); virtual int s7(); virtual int s8(); virtual int s9(); virtual int s10(); virtual int s11(s32); };
 #endif
 extern "C" {
-void fn_80200DAC(V *arg0, s32 arg1) {
+void shopCostPanelDraw(V *arg0, s32 arg1) {
     arg0->s10();
     arg0->s11(arg1);
 }

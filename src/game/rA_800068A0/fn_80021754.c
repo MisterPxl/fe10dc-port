@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* GX state cache: each wrapper builds a key from its arguments and calls the
@@ -7,7 +8,7 @@ typedef struct GXColor8 { u8 r, g, b, a; } GXColor8;
 
 extern GXColor8 lbl_804CB0B4;
 
-void fn_80021754(GXColor8 c) {
+void gfxClearColourSet(GXColor8 c) {
     lbl_804CB0B4.r = c.r;
     lbl_804CB0B4.g = c.g;
     lbl_804CB0B4.b = c.b;
@@ -17,7 +18,7 @@ void fn_80021754(GXColor8 c) {
 extern void fn_80307054();
 extern u32 lbl_804CB0C0;
 
-void fn_80021808(int a0, u8 a1, int a2, int a3, u8 a4) {
+void gfxSetAlphaCompareCached(int a0, u8 a1, int a2, int a3, u8 a4) {
     u32 key = a0 + (a1 << 4) + (a2 << 8) + (a3 << 12) + (a4 << 16);
     if (lbl_804CB0C0 != key) {
         fn_80307054(a0, a1, a2, a3, a4);
@@ -28,7 +29,7 @@ void fn_80021808(int a0, u8 a1, int a2, int a3, u8 a4) {
 extern void fn_803077F0();
 extern u32 lbl_804CB0C4;
 
-void fn_80021860(int a0, int a1, u8 a2) {
+void gfxSetDepthModeCached(int a0, int a1, u8 a2) {
     u32 key = a0 + (a1 << 8) + (a2 << 16);
     if (key != lbl_804CB0C4) {
         fn_803077F0(a0, a1, a2);
@@ -41,7 +42,7 @@ extern void fn_803056BC();
 extern u32 lbl_804CB0C8;
 extern u32 lbl_804CB0CC;
 
-void fn_800218A8(int ch, GXColor8 c) {
+void gfxSetChannelAmbientColorCached(int ch, GXColor8 c) {
     u32 key = *(u32*)&c;
     switch (ch) {
     case 0:
@@ -58,7 +59,7 @@ void fn_800218A8(int ch, GXColor8 c) {
     }
 }
 
-void fn_80021958(int ch, GXColor8 c) {
+void gfxSetChannelMaterialColorCached(int ch, GXColor8 c) {
     u32 key = *(u32*)&c;
     switch (ch) {
     case 0:
@@ -81,7 +82,7 @@ extern u32 lbl_804CB0D4;
 
 #define CHANKEY (a1 + (a2 << 1) + (a3 << 2) + (a5 << 3) + (a6 << 5) + (a4 << 7))
 
-void fn_80021A08(int ch, int a1, int a2, int a3, int a4, int a5, int a6) {
+void gfxSetChannelControlCached(int ch, int a1, int a2, int a3, int a4, int a5, int a6) {
     u32 key;
     switch (ch) {
     case 4:
@@ -115,7 +116,7 @@ void fn_80021A08(int ch, int a1, int a2, int a3, int a4, int a5, int a6) {
 extern void fn_80307748();
 extern u32 lbl_804CB0E0;
 
-void fn_80021BA4(int a0, int a1, int a2, int a3) {
+void gfxSetBlendModeCached(int a0, int a1, int a2, int a3) {
     u32 key = a0 | (a1 << 8) | (a2 << 16) | (a3 << 24);
     if (key != lbl_804CB0E0) {
         fn_80307748(a0, a1, a2, a3);
@@ -126,7 +127,7 @@ void fn_80021BA4(int a0, int a1, int a2, int a3) {
 extern void fn_80307118();
 extern u32 lbl_803BF878[16];
 
-void fn_80021CB4(int i, int a1, int a2, int a3) {
+void gfxSetCombinerOrderCached(int i, int a1, int a2, int a3) {
     u32 key = a1 | (a2 << 8) | (a3 << 16);
     if (key != lbl_803BF878[i]) {
         fn_80307118(i, a1, a2, a3);
@@ -147,7 +148,7 @@ extern u32 lbl_803BF978[16];
 extern u32 lbl_803BF9B8[16];
 extern u32 lbl_803BF9F8[16];
 
-void fn_80021D18(int i, int a1, int a2, int a3, u8 a4, int a5) {
+void gfxSetCombinerColorOpCached(int i, int a1, int a2, int a3, u8 a4, int a5) {
     u32 key = a1 | (a2 << 4) | (a3 << 8) | (a4 << 12) | (a5 << 16);
     if (key != lbl_803BF8F8[i]) {
         fn_80306D2C(i, a1, a2, a3, a4, a5);
@@ -156,7 +157,7 @@ void fn_80021D18(int i, int a1, int a2, int a3, u8 a4, int a5) {
     }
 }
 
-void fn_80021D9C(int i, int a1, int a2, int a3, u8 a4, int a5) {
+void gfxSetCombinerAlphaOpCached(int i, int a1, int a2, int a3, u8 a4, int a5) {
     u32 key = a1 | (a2 << 4) | (a3 << 8) | (a4 << 12) | (a5 << 16);
     if (key != lbl_803BF938[i]) {
         fn_80306D84(i, a1, a2, a3, a4, a5);
@@ -165,7 +166,7 @@ void fn_80021D9C(int i, int a1, int a2, int a3, u8 a4, int a5) {
     }
 }
 
-void fn_80021E20(int i, int a1, int a2, int a3, int a4) {
+void gfxSetCombinerColorInputCached(int i, int a1, int a2, int a3, int a4) {
     u32 key = a1 | (a2 << 8) | (a3 << 16) | (a4 << 24);
     if (key != lbl_803BF978[i]) {
         fn_80306CAC(i, a1, a2, a3, a4);
@@ -173,7 +174,7 @@ void fn_80021E20(int i, int a1, int a2, int a3, int a4) {
     }
 }
 
-void fn_80021E8C(int i, int a1, int a2, int a3, int a4) {
+void gfxSetCombinerAlphaInputCached(int i, int a1, int a2, int a3, int a4) {
     u32 key = a1 | (a2 << 8) | (a3 << 16) | (a4 << 24);
     if (key != lbl_803BF9B8[i]) {
         fn_80306CEC(i, a1, a2, a3, a4);
@@ -198,9 +199,9 @@ typedef struct GXCache {
 } GXCache;
 extern GXCache lbl_803B7878;
 
-void fn_80021EF8(int i, u32 key);
+void gfxSetCombinerOpCached(int i, u32 key);
 
-void fn_80021F7C(int i, int a1, int a2, int a3) {
+void gfxSetTextureCoordGenCached(int i, int a1, int a2, int a3) {
     u32 lo = a1 | (a2 << 8);
     u32 hi = a3 << 16;
     u32 key = hi | lo;
@@ -220,7 +221,7 @@ extern u32 lbl_803BFA58[16];
 extern u32 lbl_803BFA98[16];
 
 #pragma use_lmw_stmw on
-void fn_800220B0(void) {
+void gfxResetCombinerConstantSelCached(void) {
     int i;
     if (lbl_804CB0E9 == 0) return;
     for (i = 0; i < 16; i++) {
@@ -239,7 +240,7 @@ void fn_800220B0(void) {
 }
 #pragma use_lmw_stmw off
 
-void fn_800221BC(void) {
+void gfxResetCombinerSwapModesCached(void) {
     int i;
     if (lbl_804CB0EA == 0) return;
     for (i = 0; i < 16; i++) {
@@ -256,7 +257,7 @@ typedef struct GXBlock { u32 w[8]; } GXBlock;
 extern GXBlock lbl_803BFAD8[];
 extern void fn_80305FC4(const GXBlock*, int);
 
-void fn_80022254(const GXBlock* p, int n) {
+void gfxLoadTextureObjectCached(const GXBlock* p, int n) {
     GXBlock* c = &lbl_803BFAD8[n];
     int i;
     for (i = 0; i < 8; i++) {
@@ -283,5 +284,5 @@ extern u8 lbl_804CB0E7;
 extern u8 lbl_804CB0E8;
 
 #pragma use_lmw_stmw on
-void fn_8002230C(void);
+void gfxStateCachesReset(void);
 #pragma use_lmw_stmw off

@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_8023CD24();
+M2C_UNK fileTableReleaseGroup();
 
-void fn_8023F7B0(s8 arg0) {
-    fn_8023CD24(arg0);
+void fileTableReleaseGroupThunk(s8 arg0) {
+    fileTableReleaseGroup(arg0);
 }
